@@ -1,0 +1,144 @@
+**English** · [日本語](BE-XXXX-file-upload-http-web-ja.md)
+
+# BE-XXXX — Send files with the http step and hand them to a web file input
+
+<!-- BE-METADATA -->
+| Field | Value |
+|---|---|
+| Proposal | [BE-XXXX](BE-XXXX-file-upload-http-web.md) |
+| Author | [@0x0c](https://github.com/0x0c) |
+| Status | **Approved** |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Topic | Scenario authoring features |
+| Related | [BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps.md), [BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md), [BE-0090](../BE-0090-uploaded-config-command-execution/BE-0090-uploaded-config-command-execution.md), [BE-0174](../BE-0174-scenario-ref-path-containment/BE-0174-scenario-ref-path-containment.md), [BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait.md) |
+<!-- /BE-METADATA -->
+
+## Introduction
+
+A scenario cannot send a file today. The `http` step sends a text body, and the web backend cannot fill a file input. This item closes both gaps.
+
+The `http` step gains two ways to send file contents. One is a raw binary body (`bodyFile`), and the other is a `multipart` form. A new web step, `chooseFiles`, hands files to an `<input type=file>`. It never opens the operating system's file dialog. Each step reads fixed files from disk, so the run stays deterministic.
+
+## Motivation
+
+Services often accept images, audio, documents, or Comma Separated Values (CSV) files. A flow that begins with an upload (ingest, process, show the result) has no test path. Neither an Application Programming Interface (API) call nor the UI can start it. The `http` step encodes its `body` string as Unicode Transformation Format 8-bit (UTF-8) text. A binary file or a multipart form never reaches the server intact.
+
+On the web, a "choose a file and upload" screen often leads into a main feature. A scenario stops at that screen. Mobile has `selectPhotos` for the system photo picker. The web backend answers that step with an unsupported-action error. A page has no photo picker.
+
+The change works when two scenarios pass. The first sends an audio file through the `http` step as `audio/wav`. The step's record then lists the file name and the size. It adds a Secure Hash Algorithm 256 (SHA-256) digest. The bytes stay out of it. The second hands a Portable Document Format (PDF) file to a web file input. It then continues to the screen after the upload.
+
+## Detailed design
+
+### The `http` step: `bodyFile` and `multipart`
+
+A step takes at most one of three body forms. The load check fails a step that sets two or more.
+
+| Form | Meaning |
+|---|---|
+| `body` | A text body, encoded as UTF-8 (today's behavior) |
+| `bodyFile` | The bytes of one file, sent unchanged |
+| `multipart` | A list of parts, each with a `name` and either a `value` or a `file` |
+
+A `multipart` part may carry its own `contentType` and `filename`. The filename defaults to the file's base name. The step builds the boundary and sets the request's `Content-Type` itself.
+
+A scenario that sets a `Content-Type` header together with `multipart` fails to load. The check ignores the header name's case. A hand-written header cannot carry the boundary that the step generates. With `bodyFile`, the scenario sets `Content-Type` in `headers`. The default is `application/octet-stream`.
+
+```yaml
+- http: { method: POST, url: "https://api.example.test/v1/audio", bodyFile: fixtures/sample.wav,
+          headers: { Content-Type: audio/wav }, status: 201, saveBody: uploaded }
+
+- http:
+    method: POST
+    url: https://api.example.test/v1/documents
+    multipart:
+      - { name: file, file: fixtures/sample.pdf, contentType: application/pdf }
+      - { name: title, value: "sample" }
+    status: 201
+```
+
+The step reads each file when it runs. The `timeout` wait ([BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait.md)) keeps its restriction to `GET` and `HEAD`. An upload is never repeated.
+
+### Paths
+
+A file path resolves from the directory of the scenario file. The result must stay inside the suite root, the scenarios directory the load started from. Components under `use:` and `dataFile` already follow this rule ([BE-0174](../BE-0174-scenario-ref-path-containment/BE-0174-scenario-ref-path-containment.md)). The new fields reuse its check, `contained_ref`. Like `seedPhotos`, the loader rewrites each path through that check in place. Both scenario loaders, `load_expanded.py` and `run/cli.py`, call the same resolver. A path fails when it leaves the root through `..` segments, an absolute path, or a symbolic link.
+
+A file path may not contain a `${...}` token, and the load check fails one that does. Every path is thus checked before the run starts. A step at run time knows no suite root, so a later check would have nothing to compare against.
+
+The containment rule matters for a hosted run, which unpacks an uploaded bundle ([BE-0090](../BE-0090-uploaded-config-command-execution/BE-0090-uploaded-config-command-execution.md)). Without it, a bundle could make the worker read a file the bundle did not ship. A missing file fails at load or at the step. It never becomes an empty body.
+
+### Evidence
+
+The `http` step leaves no record of its request today. The new forms record four facts for each file sent:
+
+- the file name
+- the size in bytes
+- the SHA-256 digest
+- the `Content-Type`
+
+The bytes stay out of the record. A reader can tell which fixture a run sent, and the evidence directory holds no copy of it. A text `body` keeps its current treatment. A value that came from `${secrets.X}` stays masked.
+
+### The web step: `chooseFiles`
+
+```yaml
+- chooseFiles: { into: { id: upload-input }, files: [fixtures/sample.pdf] }
+```
+
+The `into` field is a selector. The `files` field lists paths under the same rules as above. The Playwright driver gains a `choose_files` method. It resolves the selector with a dedicated query. The query covers every `input[type=file]`, hidden ones included. The ordinary snapshot skips an element with no box, so it would never find a hidden input. The uniqueness check still applies to the query's matches. The method then calls Playwright's `set_input_files` on the matched element handle. That call sets the files and triggers the page's `input` and `change` events without a dialog.
+
+The selector may match a hidden input, a common layout behind a styled button. The occlusion check refuses to act on a covered element. It does not apply here, because `set_input_files` sends no pointer input. An ambiguous selector still fails at once (prime directive 2). A match that is not a file input fails with a message naming the element.
+
+Every other driver raises the unsupported-action error that `select_photos` raises on the web backend. Preflight refuses a scenario that uses `chooseFiles` on a backend without the capability. It treats the step like other capability-bound steps.
+
+### Prime directives
+
+| Directive | How this item meets it |
+|---|---|
+| AI never judges | Both steps send fixed files. A check stays a status code or an assertion |
+| Determinism | No new wait or pause exists. The dialog never opens, so no operating-system timing enters the run |
+| App-agnostic | The steps name no app. Per scenario, the Uniform Resource Locator (URL), the selector, and the fixture paths differ |
+
+### Work breakdown
+
+| # | Work | Main files | Done when | Depends on |
+|---|---|---|---|---|
+| 1 | Add `bodyFile` and `multipart` with load checks and path containment | `http_request.py`, `scenario/load_expanded.py`, `run/cli.py` | Each rule in this section stops a bad scenario from loading | none |
+| 2 | Send the new bodies and record file evidence | `handlers/http.py`, `orchestrator/loop/_step_runner.py`, the report | A stub server receives identical bytes and correct parts, and the report shows each file's record | 1 |
+| 3 | Add `chooseFiles` with its capability, preflight entry, and Playwright method | `scenario/models`, `drivers/dom.py`, `drivers/base/capability.py`, `capability/capability_preflight.py`, `drivers/tracing.py`, `playwright_driver.py` | A test page's `change` handler gets the file through a hidden input, and preflight refuses the step elsewhere | 1 |
+| 4 | Update the documents in both languages | `docs/scenarios.md`, `docs/dsl-grammar.md`, `docs/architecture.md` | The three pages describe both steps and their limits | 2, 3 |
+
+### Open questions
+
+| Question | State |
+|---|---|
+| A size limit for one file | A large file read at once could exhaust memory. Streaming the file and a config cap are candidates |
+| `chooseFiles` in a mobile web view | It needs a mechanism other than `set_input_files`, so this item leaves it out |
+
+## Alternatives considered
+
+| Alternative | Why not |
+|---|---|
+| Run `curl` from a config lifecycle command | The exchange leaves the scenario, and the evidence and masking boundary no longer cover it |
+| Put base64 text in `body` | It works when the server accepts base64, and no other time |
+| Drive the file dialog with the pointer | The dialog belongs to the operating system, outside the page, and its timing varies |
+
+## Progress
+
+> Keep this current as work proceeds. The checklist mirrors the MECE work breakdown in
+> *Detailed design* (one box per unit of work); the log records what changed and when
+> (oldest first), linking the PRs.
+
+- [ ] Model and load checks for `bodyFile` and `multipart`
+- [ ] Sending the new bodies with file evidence
+- [ ] `chooseFiles` with its capability, preflight, and Playwright driver
+- [ ] Documents in both languages
+
+## References
+
+| Item | Why it matters here |
+|---|---|
+| [BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps.md) | The origin of the `http` step |
+| [BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md) | The web backend that gains `chooseFiles` |
+| [BE-0090](../BE-0090-uploaded-config-command-execution/BE-0090-uploaded-config-command-execution.md) | Why a hosted run must keep file paths inside the bundle |
+| [BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md) | The preflight that refuses a step a backend cannot run |
+| [BE-0174](../BE-0174-scenario-ref-path-containment/BE-0174-scenario-ref-path-containment.md) | The suite-root containment that `use:` and `dataFile` already follow |
+| [BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait.md) | The `timeout` wait that repeats the request |
