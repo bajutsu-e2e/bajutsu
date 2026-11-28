@@ -1,0 +1,175 @@
+[English](BE-XXXX-press-key-step.md) · **日本語**
+
+# BE-XXXX — 決まった語彙のキーをフォーカス中の要素へ送る press ステップを追加する
+
+<!-- BE-METADATA -->
+| 項目 | 値 |
+|---|---|
+| 提案 | [BE-XXXX](BE-XXXX-press-key-step-ja.md) |
+| 提案者 | [@0x0c](https://github.com/0x0c) |
+| 状態 | **承認済み** |
+| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| トピック | シナリオ記述機能 |
+| 関連 | [BE-0464](../BE-0464-web-navigate-step/BE-0464-web-navigate-step-ja.md)、[BE-0265](../BE-0265-text-editing-steps/BE-0265-text-editing-steps-ja.md)、[BE-0489](../BE-0489-paste-step/BE-0489-paste-step-ja.md)、[BE-0128](../BE-0128-device-step-capability-preflight/BE-0128-device-step-capability-preflight-ja.md)、[BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities-ja.md)、[BE-0062](../BE-0062-playwright-codegen/BE-0062-playwright-codegen-ja.md) |
+<!-- /BE-METADATA -->
+
+## はじめに
+
+[シナリオ](../../docs/ja/glossary.md#scenario-authoring)は文字を入力できますが、キーを 1 つ押すことはできません。`type` ステップが取るのは `text`、`into`、`submit` です。[BE-0265](../BE-0265-text-editing-steps/BE-0265-text-editing-steps-ja.md) のステップは、選択、消去、削除、コピーを扱います。候補を確定する Enter を押すステップはありません。ダイアログを閉じる Escape、フォーカスを動かす Tab、一覧を移動する矢印キーを押すステップもありません。
+
+この項目では `press` ステップを追加します。決まった語彙のキーを 1 つ、フォーカス中の要素へ送ります。回数を指定すると、同じキーを繰り返します。各バックエンドは、送れるキーを宣言します。バックエンドが持たないキーをシナリオが求めたときは、実行の前に preflight が止めます。
+
+## 動機
+
+キーボードで操作する UI は多く、いまのテストはそこへ届きません。オートコンプリートは、↓で候補を選び Enter で確定する作りが多くあります。候補をタップしても確定しない実装もあります。ダイアログは、Escape で閉じるのに閉じるボタンを持たないことがあります。日付入力には、Tab で離れたときに値を確定する部品があります。キーボードだけで流れを完了できることを、アクセシビリティの要件とする場合もあります。シナリオには、それを確かめる手段がありません。
+
+代わりになりそうな方法は、それぞれ別の理由で使えません。`type` の文字列に制御文字を入れると、意図が読み取りにくくなります。制御文字の届き方もバックエンドごとに違います。同じ働きのボタンをタップする方法は、ボタンのない UI では使えません。どちらも、キーボードの経路そのものは確かめられません。
+
+自由な文字列でキーを指定すれば、不足は埋まります。ただし決定性が弱まります。キーの名前と届け方は、バックエンドごとに違うからです。語彙を固定すれば、ステップは決定的なままです。同じキーと回数は、あるバックエンドで同じ入力になります。送れないキーは、実行の前に失敗します。
+
+この項目が入ると、web のシナリオで `press: Escape` を実行し、ダイアログが消えたことを確かめられます。実行の actionLog は、ドライバーが実際に行った操作の記録です。そこに押したキーと回数が残ります。キーを持たないバックエンドでは、同じシナリオが preflight で失敗します。エラーにはキーとバックエンドの名前が出ます。
+
+## 詳細設計
+
+### ステップの形
+
+```yaml
+- tap: { id: city-search }
+- type: { text: "Kyo" }
+- press: ArrowDown                        # { key: ArrowDown } の省略形
+- press: { key: Enter }
+- press: { key: Tab, count: 2 }
+- press: { key: Escape, into: { id: dialog.root } }
+```
+
+| フィールド | 意味 |
+|---|---|
+| `key` | 下の語彙にある名前を 1 つ指定します。必須です。 |
+| `count` | キーを押す回数です。デフォルトは 1 で、固定の上限があります。 |
+| `into` | 省略可能なセレクターです。`type` と同じく、先にタップしてフォーカスを移します。 |
+
+`into` がないときは、その時点でフォーカスを持つ要素へキーが届きます。文字列だけを書くと、`{ key: <文字列> }` の省略形になります。
+
+### 語彙
+
+語彙は 14 個のキーです。
+
+- `Enter`、`Escape`、`Tab`、`Space`
+- `Backspace`、`Delete`
+- `ArrowUp`、`ArrowDown`、`ArrowLeft`、`ArrowRight`
+- `Home`、`End`、`PageUp`、`PageDown`
+
+名前は Playwright のキー名に合わせます。シナリオモデルは、この名前を列挙型として検証します。語彙にない名前は、シナリオのロード時に失敗します。バックエンドを選ぶより前の段階です。
+
+この項目は修飾キーを含めません。Cmd+A のような組み合わせは、macOS では Meta、ほかでは Control を指します。バックエンドごとに届け方も違います。よく使う組み合わせには、すでに `select`、`copy`、`paste` のステップがあります。失うものとして大きいのは、フォーカスを戻す Shift+Tab です。具体的な必要とバックエンドごとの対応が揃った時点で、後続の項目が `modifiers` フィールドを足せます。
+
+### preflight と capability
+
+各バックエンドは、送れるキーを capability のトークンで宣言します。トークンはキーごとに 1 つです。形式は
+[BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities-ja.md)
+の操作ごとのトークンに合わせます。preflight は、すべての `press` ステップをキーのトークンへ対応づけます。
+[BE-0128](../BE-0128-device-step-capability-preflight/BE-0128-device-step-capability-preflight-ja.md)
+がデバイス制御ステップのために作った仕組みを、そのまま使います。
+
+宣言のないキーを求めるシナリオは、実行の前に失敗します。エラーにはキーとバックエンドの名前が出ます。バックエンドは、宣言していないキーを送りません。ステップが実行の途中で、キーがないことを理由に失敗することはありません。
+
+preflight は、デフォルトでは `web:` と `app:` のブロックの中のステップを検査しません。そのままでは、ブロック内の `press` が preflight を通り、実行の途中で失敗します。そこで preflight は、`navigate`（[BE-0464](../BE-0464-web-navigate-step/BE-0464-web-navigate-step-ja.md)）と同じく、`press` についてはブロックの中まで検査します。`web:` 内の `press` は弾きます。web ビューのコンテキストドライバーはキーを送らないからです。`app:` 内の `press` も弾きます。この項目は、別アプリの文脈からキーを送る手段を用意しないからです。
+
+### バックエンドごとの操作
+
+ドライバーには、`press_key(key, count)` というメソッドを 1 つ足します。各バックエンドは、語彙を自分の入力経路へ対応づけます。
+
+| バックエンド | 対応 |
+|---|---|
+| web (Playwright) | キー名を渡した `page.keyboard.press` を、`count` 回繰り返します。 |
+| Android (adb) | 対応するキーコードで `input keyevent` を実行します。 |
+| iOS (XCUITest) | 対応する `XCUIKeyboardKey` を入力する、ランナーのエンドポイントです。 |
+
+web では、Playwright が `Space` を名前で受け付けることを、実装時に確かめます。
+
+Android では、キーは次のキーコードに対応します。
+
+| キー | キーコード |
+|---|---|
+| Enter、Escape | `KEYCODE_ENTER`、`KEYCODE_ESCAPE` |
+| Tab、Space | `KEYCODE_TAB`、`KEYCODE_SPACE` |
+| Backspace、Delete | `KEYCODE_DEL`、`KEYCODE_FORWARD_DEL` |
+| 4 つの矢印 | `KEYCODE_DPAD_UP`、`_DOWN`、`_LEFT`、`_RIGHT` |
+| Home、End | `KEYCODE_MOVE_HOME`、`KEYCODE_MOVE_END` |
+| PageUp、PageDown | `KEYCODE_PAGE_UP`、`KEYCODE_PAGE_DOWN` |
+
+iOS のエンドポイントは、既存の `/deleteText` と同じ形にします。
+
+iOS の対応は、実装時に測ります。BE-0265 と BE-0489 も、それぞれのメソッドで同じ測定をしました。ハードウェアキーのイベントがアプリに届くのは、Simulator がキーボードを接続済みと扱うときです。アプリが観測しないキーは、届いても何も起こらないことがあります。実装では、Simulator 上で動作を示せたキーを記録します。iOS バックエンドは、そのキーだけを宣言します。ほかのキーは宣言しないので、preflight がわかりやすいエラーで止めます。
+
+Bajutsu は、Simulator のハードウェアキーボードの設定を変えません。ハードウェアキーボードを接続すると、デバイス全体でソフトウェアキーボードが隠れます。その変更は、同じデバイスで動くほかのシナリオの `type` やスクリーンショットを変えてしまいます。測定はデフォルトの設定で行い、iOS バックエンドはその設定でアプリに届くキーを宣言します。
+
+iOS の範囲が狭すぎたときは、web と Android で先に出す案が代わりになります。capability の宣言があるので、対応するバックエンドを減らしても追加の費用は要りません。
+
+web ビューのコンテキストドライバーは、テキスト編集ステップと同じく `UnsupportedAction` を送出します。
+
+### 決定性と記録
+
+キーを押す操作は固定の入力なので、ステップは決定性のモデルの内側に収まります。
+
+ステップは `sleep` を足しません。自分の結果に対する再試行もしません。Large Language Model (LLM) も呼びません。
+
+ステップは、キーの効果を待ちません。効果は、`tap` の後と同じく、後続のアサーションや条件待ちが観測します。
+
+ステップ自身には、アサートすべき状態がありません。検証は、キーが変えたものに向けます。消えた要素、変わった `value`、移ったフォーカスなどです。
+
+ドライバーは、`press` ステップごとに actuation を 1 つ記録します。記録するのは、gesture の `pressKey`、キー名、回数です。そのために `Actuation` へ `key` と `count` のフィールドを足します。`key` に入るのは語彙の名前で、作者が書いた文字列は入りません。`type` は、文字列が秘密になりうるので、記録から文字列を外しています。決まった語彙のキーに秘密はありません。記録しても費用は要らず、何が実行されたかを読み手が確かめられます。
+
+### 既存のステップとの関係
+
+`press: Backspace` は、生のキーを送ります。BE-0265 の `delete` は、フォーカスしたフィールドから指定した文字数を消します。`press: { key: Backspace, count: N }` は、フィールドを意識せずに同じキーを送ります。フィールドの文字を編集するなら `delete` を、キーそのものを確かめるなら `press` を使います。`submit` つきの `type` は、入力の後に Enter を押します。`press: Enter` は、直前に `type` がない場合を受け持ちます。`back` は、システムの戻るステップのままです。
+
+### コード生成
+
+各エミッターは、ステップをネイティブの呼び出しへ対応づけます。`// TODO` のスタブではなく、実際のコードを出力します。Playwright は `keyboard.press`、UI Automator は `pressKeyCode`、XCUITest は型付きの `XCUIKeyboardKey` を使います。iOS バックエンドが宣言していないキーには、XCUITest のエミッターが `CodegenError`（BE-0297）を送出します。効果の保証がない呼び出しは出力しません。
+
+### 作業分解（MECE）
+
+1. シナリオモデルとロード時の検証（語彙、省略形、`count`、`into`）。
+2. ドライバーのメソッドと web バックエンド、および `pressKey` の gesture と `key`、`count` のフィールド。
+3. Android バックエンドの対応づけ。
+4. iOS のランナーエンドポイントとドライバーの対応づけ、および実装時のキーの測定。
+5. capability のトークンと preflight の対応づけ。
+6. 3 つのエミッターのコード生成。
+7. 日英のドキュメントと、Escape でダイアログを閉じるショーケースのシナリオ。
+
+## 検討した代替案
+
+**`type` の文字列に制御文字を入れる。** 採用しません。意図が読み取りにくく、制御文字の届き方もバックエンドごとに違います。
+
+**同じ働きの画面上のボタンをタップする。** 代わりにはなりません。そのようなボタンのない UI があります。タップでは、キーボードの経路そのものも確かめられません。
+
+**自由な文字列でキーを指定する。** 採用しません。キーの名前がバックエンドごとに違うので、書き間違いや未対応の名前が、遅れて、あるいは気付かれずに失敗します。列挙型なら、ロード時に失敗します。
+
+**`enter` や `escape` のように、キーごとにステップを用意する。** 採用しません。ほぼ同じステップが 14 個になり、スキーマが膨らみます。列挙型の `key` を持つ 1 つのステップでも、同じ範囲に届きます。
+
+**この項目で修飾キーの組み合わせまで扱う。** 見送ります。修飾キーは macOS とほかのシステムで違います。よく使う組み合わせには、すでにステップがあります。
+
+## 進捗
+
+> 開発の進行に合わせて常に最新の状態に保ってください。チェックリストは *詳細設計* の MECE な
+> 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
+> ともに記録します。
+
+- [ ] シナリオモデルとロード時の検証
+- [ ] ドライバーのメソッド、web バックエンド、actuation のフィールド
+- [ ] Android バックエンドの対応づけ
+- [ ] iOS のランナーエンドポイントとドライバーの対応づけ
+- [ ] capability のトークンと preflight の対応づけ
+- [ ] 3 つのエミッターのコード生成
+- [ ] 日英のドキュメントとショーケースのシナリオ
+
+## 参考
+
+[BE-0265](../BE-0265-text-editing-steps/BE-0265-text-editing-steps-ja.md) は、この項目が形とバックエンドごとの実装時の確認を倣うテキスト編集ステップです。
+
+[BE-0489](../BE-0489-paste-step/BE-0489-paste-step-ja.md) は、約束する前に iOS のキーボードの挙動を測った、paste ステップの先例です。
+
+[BE-0128](../BE-0128-device-step-capability-preflight/BE-0128-device-step-capability-preflight-ja.md) と [BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities-ja.md) は、この項目が再利用する capability の preflight の仕組みと、操作ごとのトークンです。
+
+[BE-0062](../BE-0062-playwright-codegen/BE-0062-playwright-codegen-ja.md) は、`press` を `keyboard.press` に対応づける Playwright のエミッターです。
