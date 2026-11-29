@@ -77,7 +77,8 @@ A value outside a range is a scenario load error.
 
 The `json` key reads the body as JavaScript Object Notation (JSON). Its `path` follows the grammar of
 the `parseJson` step ([BE-0516](../BE-0516-parse-json-step/BE-0516-parse-json-step.md)). The
-grammar covers object keys and zero-based `[n]` indexes.
+grammar covers object keys and zero-based `[n]` indexes. A substituted value fills one segment of a
+`path` and cannot carry `.`, `[`, or `]`, as in `parseJson`.
 
 The step compares the text of the value, in the form `parseJson` would store. A string keeps its
 text. Any other value becomes compact JSON text, so the number 3 matches `equals: 3` in a scenario.
@@ -86,12 +87,21 @@ way: a number, `true`, `false`, or `null`. So `equals: true` matches the JSON va
 `matches` operator searches the text with a regular expression.
 
 A malformed `path` is a scenario load error, and so is a regular expression that does not
-compile. A regular expression that stops compiling after `${...}` substitution stops the step. A
-typo thus cannot turn off the `failOn` check unnoticed. A body that is not JSON means the
-condition does not hold. A well-formed path that does not resolve in the body means the same. A
-gateway that answers 502 with an HTML page during a deploy leads to the next attempt. That
-response alone never stops the step. Operands accept `${vars.*}` and `${secrets.*}`, like other
-step fields.
+compile. A typo thus cannot turn off the `failOn` check unnoticed. A body that is not JSON means a
+`json` condition does not hold. A well-formed path that does not resolve in the body means the
+same. A gateway that answers 502 with an HTML page during a deploy leads to the next attempt. A
+`json` condition never stops the step on such a page.
+
+A `bodyMatches` condition reads whatever text arrives. A pattern as loose as `failed` can match a
+gateway's error page and stop the step. A `failOn` that uses `bodyMatches` needs a pattern that the
+service's own body alone can match.
+
+Operands accept `${vars.*}` and `${secrets.*}`, like other step fields. Substitution needs one rule
+of its own. The runner rebuilds each step from its substituted fields and validates the result
+again. A condition check at that point would quote the substituted value in its error, a secret
+included. For that reason the runner keeps the authored condition, as it does for `parseJson`. The
+step checks the substituted condition itself. A malformed substituted `path` or regular expression
+stops the step. The message then quotes no value.
 
 ### Order of checks on each response
 
@@ -138,7 +148,12 @@ A wait that stops names the cause and keeps the evidence:
 | The deadline passed | The last status, the attempt count, and whether the last body lacked the path or was not JSON |
 
 The step quotes at most 200 characters of the body. Before it writes the text, it replaces every
-value the run knows as a secret. This is the same masking the run applies to the artifacts of every other step.
+value the run knows as a secret. The run masks the artifacts of every other step the same way.
+
+That masking covers declared secrets alone. A response body often carries a value nothing masks,
+such as an access token. For that reason [BE-0516](../BE-0516-parse-json-step/BE-0516-parse-json-step.md)
+keeps extracted body values off a step's manifest entry. This item accepts that cost for a
+200-character quote. A stop report that names no job state is the exact limit this item removes.
 
 ### Prime directives
 
@@ -152,7 +167,7 @@ value the run knows as a secret. This is the same masking the run applies to the
 
 | # | Work | Main files | Done when | Depends on |
 |---|---|---|---|---|
-| 1 | Add the condition model, the four fields, and their load checks | `http_request.py` | A scenario that breaks a rule or a range stops loading | none |
+| 1 | Add the condition model, the four fields, and their load checks | `http_request.py`, `substitution.py` | A scenario that breaks a rule or a range stops loading | none |
 | 2 | Evaluate conditions, `interval`, and `requestTimeout` in the wait | `handlers/http.py` | Tests with a stub server and a fake clock cover each rule and cancellation, and the pause between attempts checks for cancellation | 1 |
 | 3 | Build the stop report with the masked body | `handlers/http.py` | A test shows that a secret in the body never reaches the message | 2 |
 | 4 | Check the schema output and the code generators | `bajutsu/codegen/` | `bajutsu schema` lists the fields, and each generator treats them like `timeout` | 1 |
