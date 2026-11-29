@@ -31,12 +31,12 @@ service answers with a ready message. A bad configuration draws an error message
 Bajutsu cannot test this conversation today. The `http` step
 ([BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps.md)) speaks one request and one response.
 No roadmap item tests a WebSocket conversation.
-[BE-0027](../BE-0027-mock-server-external/BE-0027-mock-server-external.md) mentions one as a
-mock-server example alone. The `network.json`
+[BE-0027](../BE-0027-mock-server-external/BE-0027-mock-server-external.md) mentions WebSocket in a
+mock-server example, and nothing more. The `network.json`
 capture also misses a page's own WebSocket frames. It listens for finished requests.
 
 The error cases matter most. A screen cannot send a malformed configuration in most apps. A
-protocol-level step alone can check that the service answers with the agreed error code.
+protocol-level step is the one way to check that the service answers with the agreed error code.
 
 We can tell the change arrived when two scenarios behave as follows. The first sends a
 configuration and passes once a `ready` message comes back. The second sends a malformed
@@ -78,7 +78,8 @@ Each `send` entry takes one of three forms:
 | `json` | A text frame with compact JavaScript Object Notation (JSON) |
 | `file` | A binary frame with the bytes of the file |
 
-Values support the usual `${...}` interpolation, and `url` must use `ws://` or `wss://`.
+Values support the usual `${...}` interpolation. `url` must use `ws://` or `wss://`. The handler
+checks that prefix after substitution, as the `http` step checks its own.
 
 The `file` path resolves against the scenario file's directory. It must stay inside the suite root,
 under the same rules as a `use:` ref. That means no absolute path, no `..` escape, and no symlink
@@ -109,22 +110,29 @@ Binary frames never match `until`. They still count in the record.
 
 ### Time, closing, and rejection
 
-`timeout` has no default and takes seconds, up to 300. At the deadline the step fails. The
-message gives the frame count and the last text frame, masked and cut to the evidence cap. The wait is a condition wait. The step adds no fixed pause, and sending is immediate.
+`timeout` is mandatory and counts seconds, with 300 as the ceiling. It bounds the whole step, from the
+connection attempt through the sends to the match. A server that accepts the connection and never
+answers the handshake fails at the deadline too. At the deadline the step fails. The message gives the
+frame count and the last text frame, masked and cut to the evidence cap. The wait is a condition
+wait. The step adds no fixed pause, and sending is immediate.
 
-Two other endings fail the step at once, and a cancelled run ends the wait:
+Three other endings fail the step at once, and a cancelled run ends the wait:
 
 - The server refuses the opening handshake. The message names the HTTP status, such as 403. It
   never quotes the response body.
 - The peer closes the connection and no frame received before the close matches. A send can hit a
   connection the peer closed. Then the step stops sending and judges the frames it already got
   first. The message names the close code.
+- The step receives more than 1,000 frames before one matches. The message gives the cap and the
+  last text frame, masked and cut to the evidence cap.
 - A cancelled run leaves the wait, like every other condition wait.
 
 ### Results for later steps
 
 `saveMessages` stores every received frame as a JSON array in `vars.<name>`. A text frame is a
-string. A binary frame is the object `{ size, sha256 }`. `saveMatched` stores the matching frame
+string. A binary frame is the object `{ size, sha256 }`. The step keeps at most 1,000 received frames. A frame past
+that cap fails the step as the section on time, closing, and rejection describes. With the cap, a streaming
+peer cannot grow `vars` without bound. `saveMatched` stores the matching frame
 alone, so a later `parseJson` step can read its fields. A value read from a secret input stays
 masked, as everywhere else.
 
@@ -149,11 +157,13 @@ before it reaches the file. The step masks header values read from `${secrets.*}
 
 The Python standard library has no WebSocket client. The Android backend already adds the
 [`websockets`](https://websockets.readthedocs.io/) package as an optional extra
-([BE-0482](../BE-0482-android-webview-cdp/BE-0482-android-webview-cdp.md)). This item reuses that
-package and gives it an extra of its own. A user who never runs a `websocket` step installs
-nothing new. A run whose scenarios use the step checks for the extra before its first step.
-The check is an `importlib.util.find_spec` lookup, not an import. The run never stops midway, and the message gives
-the install command. Loading a scenario for codegen or editing does not need the extra.
+([BE-0482](../BE-0482-android-webview-cdp/BE-0482-android-webview-cdp.md)). This item adds a
+`websocket` extra. It holds `websockets>=13` as the one constraint on that package. The `android` extra then lists
+`bajutsu[websocket]` in place of its own copy. The two extras can never pin different versions.
+A user who never runs a `websocket` step or the Android backend installs nothing new. A run whose scenarios use the step checks for the extra before its first step.
+The check is an `importlib.util.find_spec` lookup, not an import. Either extra satisfies the
+check, because both install the same package. The run never stops midway, and the message gives
+the install command for `bajutsu[websocket]`. Loading a scenario for codegen or editing does not need the extra.
 
 ### Out of scope
 
@@ -169,7 +179,7 @@ the install command. Loading a scenario for codegen or editing does not need the
 | Directive | How the design keeps it |
 |---|---|
 | No model on the verdict path | The verdict is a handshake, a timeout, or a machine-checked match over frames. |
-| Determinism | The wait ends at a match or at a required deadline, and no fixed sleep exists. |
+| Determinism | The wait ends at a match, a required deadline, or a fixed frame cap. No fixed sleep exists. |
 | App-agnostic | Scenarios name the address, headers, and messages. The runner stays unchanged per app. |
 
 ### Where the step sits in the runner's scope
@@ -184,9 +194,9 @@ needs. The reason is that most apps expose no WebSocket contract worth testing a
 | # | Work | Main files | Done when | Depends on |
 |---|---|---|---|---|
 | 1 | Add the step model and load checks | `bajutsu/common/scenario/` | A scenario that breaks a rule stops loading | none |
-| 2 | Add the client, the wait, and the error messages | `orchestrator/actions/handlers/websocket.py`, `orchestrator/loop/_functions.py` (dispatch with clock and cancel source) | Tests against a local server cover match, timeout, rejection, and close | 1 |
+| 2 | Add the client, the wait, and the error messages | `orchestrator/actions/handlers/websocket.py`, `orchestrator/loop/_functions.py` (dispatch with clock and cancel source) | Tests against a local server cover match, timeout, rejection, close, and the frame cap | 1 |
 | 3 | Write the evidence file and the saved values | the same handler, `orchestrator/loop/_functions.py` (step evidence prefix) | The file masks secrets, and binary frames keep size and digest | 2 |
-| 4 | Add the optional extra and its pre-run check | `pyproject.toml`, provisioning | A missing extra stops the run before its first step, with the install command | 1 |
+| 4 | Add the `websocket` extra, point `android` at it, and add the pre-run check | `pyproject.toml`, provisioning | A missing extra stops the run before its first step, with the install command | 1 |
 | 5 | Update documents in both languages | `docs/scenarios.md`, `docs/dsl-grammar.md`, `docs/architecture.md` | All three pages describe the step and its limits | 3 |
 | 6 | Emit a labeled codegen placeholder | `codegen/common/_functions.py`, `codegen/{xcuitest,playwright,uiautomator}.py` | All three generators emit a placeholder comment specific to websocket | 1 |
 
@@ -197,7 +207,7 @@ needs. The reason is that most apps expose no WebSocket contract worth testing a
 | A lifecycle script does the exchange | The conversation and its checks leave the scenario and the evidence. |
 | Test through the user interface | A malformed configuration usually cannot be sent from the screen. |
 | Build on the `http` step | A WebSocket conversation has many frames over one connection, which one request cannot hold. |
-| Write the client on the standard library | Handshake, masking, and framing carry subtle errors, and the package exists already. |
+| Write the client on the standard library | Handshake, the protocol's frame masking, and framing carry subtle errors, and the package exists already. |
 
 ## Progress
 
