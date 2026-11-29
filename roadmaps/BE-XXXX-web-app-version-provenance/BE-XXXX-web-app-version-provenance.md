@@ -81,21 +81,23 @@ Neither read involves a Large Language Model (LLM). The value is metadata and en
 
 ### What the stamp records
 
-The runner adds an `app` group to the web target's entry under `provenance.targets`. BE-0506 omits the group for a target that configures nothing to read. This item keeps that rule. A web target without `subject.version` still has no `app` group.
+The runner adds an `app` group to the web target's entry under `provenance.targets`. It adds an `appSource` group when the config names a commit. BE-0506 omits a group for a target that configures nothing to read. This item keeps that rule. A web target without `subject.version` still has neither group.
 
 | Key | Content |
 |---|---|
 | `app.version` | The text read from the site or the `beforeRun` entry |
-| `app.commit` | The deployed commit, when `commitPath` or `commitKey` names a key |
+| `appSource.commit` | The deployed commit, when `commitPath` or `commitKey` names a key |
 
-A value the runner could not read follows BE-0506. The key stays in the stamp with `null`. The sibling `unavailable` mapping names a reason from a fixed set. A raw error message never enters the stamp, because it can carry a server name or a token. This item adds five codes.
+A value the runner could not read follows BE-0506. The key stays in the stamp with `null`. The sibling `unavailable` mapping names a reason from a fixed set. A raw error message never enters the stamp, because it can carry a server name or a token. The commit reuses the BE-0506 key for an app's build commit. A reader then finds that fact under one key on every platform. The group has no `uncommitted` key, since a deployed site has no working tree to compare.
+
+This item adds five codes. Each reason applies to the key that the runner could not read. A body with a readable `jsonPath` and nothing at `commitPath` still records the version.
 
 | Code | Meaning |
 |---|---|
 | `version-fetch-failed` | The request did not connect, timed out, or left the origin, or passed the redirect limit |
 | `version-http-error` | The response status was not 2xx |
-| `version-body-unparsable` | The body was too large, was not JSON, or held a value that is no string or number |
-| `version-key-missing` | The JSON body holds nothing at the configured path |
+| `version-body-unparsable` | The body was too large, was not JSON, or held a value that is neither a string nor a number |
+| `json-path-missing` | The JSON body holds nothing at a configured path |
 | `hook-output-missing` | The named entry wrote no value for the configured key |
 
 Readers treat a run without these keys as an older run, as they do for BE-0506. The manifest `schemaVersion` rises by one, following that item.
@@ -112,7 +114,7 @@ Guarding runner-side requests from an uploaded config is a separate concern. Tha
 
 ### Where the stamp surfaces
 
-BE-0506 already shows one line per target in the `report.html` header. It shows a gap as an `unavailable` entry. The line of a web target gains the version. A gap reads "unknown" with its reason. `ctrf.json` carries `app.version` and `app.commit` in `environment` the same way.
+BE-0506 already shows one line per target in the `report.html` header. It shows a gap as an `unavailable` entry. The line of a web target gains the version and, when configured, the commit. The line omits the hash and the uncommitted marker. A web target configures neither. The current fallback would print "unknown" for each, as if a read had not finished. A version gap reads "unknown" with its reason. `ctrf.json` carries both values in `environment` the same way.
 
 Today `_run_provenance` mirrors three scalars of the stamp onto the serve job record. They are `scenarioHash`, `toolVersion`, and `gitRevision`. A database migration adds a child table with one row per web target, keyed by job and target name. The run history list can filter on this table. A run can have more than one web target. The filter matches when any target's version equals the value. A reader can then list the runs of one deployed build.
 
