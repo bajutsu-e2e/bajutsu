@@ -73,7 +73,9 @@
 
 宣言のないキーを求めるシナリオは、実行の前に失敗します。エラーにはキーとバックエンドの名前が出ます。バックエンドは、宣言していないキーを送りません。ステップが実行の途中で、キーがないことを理由に失敗することはありません。
 
-preflight は、デフォルトでは `web:` と `app:` のブロックの中のステップを検査しません。そのままでは、ブロック内の `press` が preflight を通り、実行の途中で失敗します。そこで preflight は、`navigate`（[BE-0464](../BE-0464-web-navigate-step/BE-0464-web-navigate-step-ja.md)）と同じく、`press` についてはブロックの中まで検査します。`web:` 内の `press` は弾きます。web ビューのコンテキストドライバーはキーを送らないからです。`app:` 内の `press` も弾きます。この項目は、別アプリの文脈からキーを送る手段を用意しないからです。
+preflight は、デフォルトでは `web:` と `app:` のブロックの中のステップを検査しません。そのままでは、`web:` 内の `press` が preflight を通り、実行の途中で失敗します。web ビューのコンテキストドライバーはキーを送らないからです。そこで preflight は、`navigate`（[BE-0464](../BE-0464-web-navigate-step/BE-0464-web-navigate-step-ja.md)）と同じく、`press` については `web:` ブロックの中まで検査します。ブロック内で見つけた `press` は、バックエンドが宣言するキーのトークンにかかわらず、その位置を理由に弾きます。位置で弾く規則は新しく足すものです。`navigate` の検査はトークンだけで判定しますが、`web:` ブロックを動かすバックエンドはどれもキーのトークンを宣言するからです。
+
+`app:` ブロックの中のステップは、同じネイティブのドライバーで動きます。そのため `app:` 内の `press` はキーを送れます。preflight は、ほかのステップと同じく、バックエンドのキーのトークンで判定します。追加の規則はありません。
 
 ### バックエンドごとの操作
 
@@ -101,6 +103,8 @@ Android では、キーは次のキーコードに対応します。
 iOS のエンドポイントは、既存の `/deleteText` と同じ形にします。
 
 iOS の対応は、実装時に測ります。BE-0265 と BE-0489 も、それぞれのメソッドで同じ測定をしました。ハードウェアキーのイベントがアプリに届くのは、Simulator がキーボードを接続済みと扱うときです。アプリが観測しないキーは、届いても何も起こらないことがあります。実装では、Simulator 上で動作を示せたキーを記録します。iOS バックエンドは、そのキーだけを宣言します。ほかのキーは宣言しないので、preflight がわかりやすいエラーで止めます。
+
+実機のルート（`runsOn.ios.kind: device`）は、simctl に依存する機能と同じくキーのトークンを外します。実機で測るまでは宣言しません。live WebDriver のルートも宣言しません。
 
 Bajutsu は、Simulator のハードウェアキーボードの設定を変えません。ハードウェアキーボードを接続すると、デバイス全体でソフトウェアキーボードが隠れます。その変更は、同じデバイスで動くほかのシナリオの `type` やスクリーンショットを変えてしまいます。測定はデフォルトの設定で行い、iOS バックエンドはその設定でアプリに届くキーを宣言します。
 
@@ -134,7 +138,7 @@ web ビューのコンテキストドライバーは、テキスト編集ステ�
 2. ドライバーのメソッドと web バックエンド、および `pressKey` の gesture と `key`、`count` のフィールド。
 3. Android バックエンドの対応づけ。
 4. iOS のランナーエンドポイントとドライバーの対応づけ、および実装時のキーの測定。
-5. capability のトークンと preflight の対応づけ。
+5. capability のトークン、preflight の対応づけ、`web:` 内の位置の規則。
 6. 3 つのエミッターのコード生成。
 7. 日英のドキュメントと、Escape でダイアログを閉じるショーケースのシナリオ。
 
@@ -160,16 +164,16 @@ web ビューのコンテキストドライバーは、テキスト編集ステ�
 - [ ] ドライバーのメソッド、web バックエンド、actuation のフィールド
 - [ ] Android バックエンドの対応づけ
 - [ ] iOS のランナーエンドポイントとドライバーの対応づけ
-- [ ] capability のトークンと preflight の対応づけ
+- [ ] capability のトークン、preflight の対応づけ、`web:` 内の位置の規則
 - [ ] 3 つのエミッターのコード生成
 - [ ] 日英のドキュメントとショーケースのシナリオ
 
 ## 参考
 
-[BE-0265](../BE-0265-text-editing-steps/BE-0265-text-editing-steps-ja.md) は、この項目が形とバックエンドごとの実装時の確認を倣うテキスト編集ステップです。
+[BE-0265](../BE-0265-text-editing-steps/BE-0265-text-editing-steps-ja.md) は、テキスト編集ステップです。この項目は、ステップの形と、バックエンドごとの動作を実装時に確かめる進め方を、BE-0265 から受け継ぎます。
 
 [BE-0489](../BE-0489-paste-step/BE-0489-paste-step-ja.md) は、約束する前に iOS のキーボードの挙動を測った、paste ステップの先例です。
 
 [BE-0128](../BE-0128-device-step-capability-preflight/BE-0128-device-step-capability-preflight-ja.md) と [BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities-ja.md) は、この項目が再利用する capability の preflight の仕組みと、操作ごとのトークンです。
 
-[BE-0062](../BE-0062-playwright-codegen/BE-0062-playwright-codegen-ja.md) は、`press` を `keyboard.press` に対応づける Playwright のエミッターです。
+[BE-0062](../BE-0062-playwright-codegen/BE-0062-playwright-codegen-ja.md) は、この項目が `press` を `keyboard.press` に対応づけるよう拡張する、Playwright のエミッターです。

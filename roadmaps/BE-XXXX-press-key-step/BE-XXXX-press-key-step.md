@@ -97,11 +97,17 @@ A scenario that asks for an undeclared key fails before the run. The error names
 backend. A backend sends no key outside its declaration. The step cannot fail midway on a missing
 key.
 
-Preflight skips the steps inside `web:` and `app:` blocks by default. A `press` there would pass
-preflight and then fail midway. To close that gap, preflight walks into those blocks for `press`, as it
-does for `navigate` ([BE-0464](../BE-0464-web-navigate-step/BE-0464-web-navigate-step.md)). It blocks `press` inside `web:`, because the web-view context
-driver sends no keys. It blocks `press` inside `app:` too, because this item gives the cross-app
-context no way to send keys.
+Preflight skips the steps inside `web:` and `app:` blocks by default. A `press` inside `web:`
+would pass preflight and then fail midway. The web-view context driver sends no keys. To
+close that gap, preflight walks into `web:` blocks for `press`, as it does for `navigate`
+([BE-0464](../BE-0464-web-navigate-step/BE-0464-web-navigate-step.md)).
+
+Preflight blocks a `press` inside `web:` by its location, whatever key tokens the backend
+declares. This location rule is new. The `navigate` walk gates by token alone. Every backend that
+runs a `web:` block will declare key tokens. A token check alone would let the step through.
+
+An `app:` block runs its steps on the same native driver, so a `press` there can send keys. Preflight
+gates it by the backend's key tokens, as it gates any other step. No extra rule applies.
 
 ### Actuation per backend
 
@@ -132,8 +138,12 @@ On iOS, the endpoint follows the style of the existing `/deleteText`.
 The iOS mapping needs a measurement during implementation. BE-0265 and BE-0489 measured their own
 methods the same way. A hardware key event reaches the app when the Simulator treats the keyboard as
 attached. A key that the app does not observe may arrive and change nothing. The implementation
-records which keys it can show working on a device. The iOS backend declares those keys. The other
-keys stay undeclared, and preflight blocks them with a clear error.
+records which keys it can show working on the Simulator. The iOS backend declares those keys. The
+other keys stay undeclared, and preflight blocks them with a clear error.
+
+The real-device route (`runsOn.ios.kind: device`) leaves out the key tokens. It already leaves out
+the simctl-backed families the same way. A measurement on a physical device can add the tokens
+later. The live WebDriver route declares none.
 
 Bajutsu leaves the Simulator's hardware-keyboard setting as it finds it. Connecting the hardware
 keyboard hides the on-screen keyboard for the whole device. That change would alter `type` and
@@ -180,7 +190,7 @@ backend does not declare. It emits no call that may do nothing.
 2. Driver method and the web backend, with the `pressKey` gesture and the `key` and `count` fields.
 3. Android backend mapping.
 4. iOS runner endpoint and driver mapping, with the key measurement taken during implementation.
-5. Capability tokens and the preflight mapping.
+5. Capability tokens, the preflight mapping, and the `web:` location rule.
 6. Codegen for the three emitters.
 7. Bilingual docs and a showcase scenario that closes a dialog with Escape.
 
@@ -207,7 +217,7 @@ backend does not declare. It emits no call that may do nothing.
 - [ ] Driver method, the web backend, and the actuation fields
 - [ ] Android backend mapping
 - [ ] iOS runner endpoint and driver mapping
-- [ ] Capability tokens and the preflight mapping
+- [ ] Capability tokens, the preflight mapping, and the `web:` location rule
 - [ ] Codegen for the three emitters
 - [ ] Bilingual docs and a showcase scenario
 
@@ -221,4 +231,4 @@ backend does not declare. It emits no call that may do nothing.
   and [BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities.md):
   the preflight mechanism and per-operation tokens this item reuses.
 - [BE-0062](../BE-0062-playwright-codegen/BE-0062-playwright-codegen.md): the Playwright emitter that
-  maps `press` to `keyboard.press`.
+  this item extends to map `press` to `keyboard.press`.
