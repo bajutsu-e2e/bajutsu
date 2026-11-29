@@ -773,14 +773,15 @@ Each red run spent about half an hour of a runner billed at 10x. BE-0361 measure
   - `capturePolicy` firing.
   - **Redaction applied** to logs, element trees, and network exchanges before they are written.
 - **The in-app control channel** (BE-0365, iOS) lets `run` change one of BajutsuKit's in-app
-  capabilities mid-scenario, where the launch env alone reaches the app only once, at startup. The
-  run loop queues a command on the collector; the app polls `GET /commands` roughly every 0.15
-  seconds, applies the command, and acknowledges on `/commands/ack`. The run loop waits on that
-  acknowledgement as a condition, bounded at five seconds, so a command either provably took effect
-  or the step fails — never a fixed pause. The channel needs the `xcuitest` actuator with network
-  collection on, and stays closed unless both a `-DBAJUTSU_ENABLE_CONTROL_CHANNEL` compile flag and a
-  `BAJUTSU_CONTROL_CHANNEL=1` launch env are set. It carries only two commands, `touch_visualization`
-  and `stub_table`, and no assertion ever reads from it. See
+  capabilities mid-scenario. The launch env reaches the app only once, at startup, so a capability
+  would otherwise keep its launch-time setting for the life of the process. The run loop queues a
+  command on the collector; the app polls `GET /commands` roughly every 0.15 seconds, applies the
+  command, and acknowledges on `/commands/ack`. The run loop waits on that acknowledgement as a
+  condition, bounded at five seconds, so a command either provably took effect or the step fails —
+  never a fixed pause. The channel needs the `xcuitest` actuator with network collection on, and
+  stays closed unless both a `-DBAJUTSU_ENABLE_CONTROL_CHANNEL` compile flag and a
+  `BAJUTSU_CONTROL_CHANNEL=1` launch env are set. It carries only two commands,
+  `touch_visualization` and `stub_table`, and no assertion ever reads from it. See
   [`network.md#the-in-app-control-channel`](network.md#the-in-app-control-channel).
 - `bajutsu run --touch-markers` (BE-0371, iOS only, needs an app that links `BajutsuKit`) draws a marker at each touch that the app's `UIEvent` queue actually delivers.
   - The marker is evidence that a gesture was received, not merely sent. It appears in the recorded video and in each step's screenshot.
