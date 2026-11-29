@@ -71,35 +71,61 @@ baseline through the usual approve flow.
 
 ### Capture
 
-The web driver captures the page through Playwright's `page.screenshot(full_page=True)`. A new
-capability token, `fullPageScreenshot`, names this ability. The web driver advertises the token, and
-no other backend does. The same pattern already keeps `selectOption` and `attribute` on the web.
+The web driver captures the page through Playwright's `page.screenshot(full_page=True)`. The
+full-page capture shares the code path that `screenshot` already uses. That path holds the
+`_wedge_guard` wrapper and `_settle_navigation`. It also holds the retry ladder for a timeout or a
+refused capture (issues #2432 and #2509). A capture during navigation then recovers the same way in
+both modes. A later fix to that path reaches both.
+
+A new capability token, `fullPageScreenshot`, names this ability. The web driver advertises the
+token, and no other backend does. The same pattern already keeps `selectOption` and `attribute` on
+the web.
 
 The preflight (BE-0082) maps a `visual` assertion with `fullPage: true` to that token. A scenario
 aimed at iOS or Android then stops before the run starts. The message names the construct and the
-backends that support it.
+backends that support it. The scan follows `web:` and `app:` blocks and `interrupts`, the way
+`_attribute_locations` does (BE-0466). A `fullPage: true` assertion in any of those places fails the check before the run leases
+a device.
 
 The core reaches the capture through a narrow opt-in protocol. `ViewportProvider` in
-`bajutsu/common/drivers/base/` already follows that pattern. `Driver.screenshot` keeps its signature. A
-driver without the protocol raises at capture time. That error is a backstop behind the preflight.
+`bajutsu/common/drivers/base/` already follows that pattern. `Driver.screenshot` keeps its
+signature. A driver without the protocol raises at capture time. That error is a backstop behind
+the preflight.
 
-`VisualContext.capture_actual` takes the screenshot that the `visual` assertions compare against. A scenario can hold a viewport assertion and a full-page assertion together. The context
-captures one image per mode, and each assertion reads the image for its own mode.
+`VisualContext.capture_actual` takes the screenshot that the `visual` assertions compare against. A
+scenario can hold a viewport assertion and a full-page assertion together. The context captures one
+image per mode that the assertions at that capture point ask for. A scenario that never writes `fullPage: true`
+takes no extra capture. Each assertion reads the image for its own mode.
 
 The capture keeps the image at full size. A downscale would change which pixels `pixelmatch`
 compares. The compared image keeps the browser's device pixel ratio.
 
 ### Coordinates of `exclude` and `element`
 
-Element frames come from `getBoundingClientRect`, so each frame sits in viewport coordinates. A
-full-page image needs each frame shifted by the scroll offset. The capture reads that offset together
-with the frames. The resolver applies that shift first, then scales
-the rectangle into image pixels.
+Element frames come from `getBoundingClientRect`, so each frame sits in viewport coordinates. The
+current scale divides the image size by the viewport size on each axis. A full-page image is taller
+than the viewport, so its height ratio goes wrong. The width ratio goes wrong too on a page that
+overflows horizontally.
 
-The current scale divides the image height by the viewport height. A full-page image is taller than
-the viewport, so that ratio goes wrong. Dividing by the viewport width breaks the same way on a page
-that overflows horizontally. For a full-page image, the capture reads `window.devicePixelRatio`
-together with the frames. That ratio is the scale on both axes.
+The full-page protocol returns the image together with an element tree. The tree's frames are
+already in image pixels. The web driver does the mapping. It adds the scroll offset to each frame,
+then multiplies by `window.devicePixelRatio`. The backend-agnostic core derives no scale for a
+full-page image. It knows nothing of browser engines either.
+
+The tree and the image come from the same moment. Right before the shutter, the driver reads the
+scroll offset and the device pixel ratio. It reads the element tree at the same point. The tree comes through the same reads
+that `query()` makes, iframes included. Right after the shutter, the
+driver reads the scroll offset again. A changed offset means the page moved, and the driver retakes
+the capture. After a bounded number of attempts, the assertion fails. The message names the
+moving offset.
+Each attempt of the shared retry ladder runs its own evaluation, right before its shutter. The
+read after the shutter compares the document identity as well as the scroll offset. The
+identity is the Uniform Resource Locator (URL) and `performance.timeOrigin`. A destroyed JavaScript
+context counts as a refused capture.
+
+A full-page assertion resolves its `exclude` selectors and its `element` against that tree. The
+later tree read of the assertion poll never feeds a full-page assertion. A scroll between the two
+reads cannot move a mask without notice.
 
 The web query already returns elements outside the viewport. `query()` keeps off-screen Document
 Object Model (DOM) nodes in the tree. Their frames stay in viewport coordinates. The `viewport()`
@@ -112,8 +138,8 @@ resolves without a new query.
 
 The capture never scrolls to load lazy images. Pages with infinite scroll are out of scope. The
 author completes the page with an explicit wait before the assertion. A `wait` with `until:
-settled` or a content condition serves that purpose. Scrolling on the author's behalf would add a hidden,
-timing-dependent step. Prime directive 2 rules that step out.
+settled` or a content condition serves that purpose. Scrolling on the author's behalf would add a
+hidden, timing-dependent step. Prime directive 2 rules that step out.
 
 #### Fixed and sticky elements
 
@@ -122,34 +148,50 @@ edge keeps its frame too. Adding the scroll offset to such a frame can aim the r
 pixels. Each engine decides where it draws such an element in a full-page capture. The mapping
 rests on a measurement of that choice, not a guess.
 
-The implementation measures the placement on each engine that the web driver launches.
-Those engines are Chromium, Firefox, and WebKit. A fixture page carries a fixed header, a fixed footer, and a sticky heading. The
-test captures that page in full and finds where each element landed. The result is one rule per
-engine, kept in code. An example rule is "draw at the frame with no scroll offset".
+The implementation measures the placement on each engine that the web driver launches. Those
+engines are Chromium, Firefox, and WebKit. A fixture page carries a fixed header, a fixed footer,
+a sticky heading, and a `100vh` block. The last one shows whether an engine relays out the page
+during a full-page capture. The test captures that page in full and finds where each element landed. The
+result is one rule per engine. The rule lives in the web driver, not in the backend-agnostic mapping.
+An example rule is "draw at the frame with no scroll offset".
 
-At capture time, the driver reads the computed `position` of each element a selector resolved. It
-reads these values together with the frames. For a sticky element, the same read records whether the
-element sits stuck to an edge. A fixed or stuck element then takes the engine's measured rule in
-place of the scroll shift. The mapping never varies from run to run.
+The same reads that build the tree, iframes included, also read each element's computed `position`. For a
+sticky element, the read records whether the element sits stuck to an edge. The driver maps a fixed
+or stuck element by the engine's measured rule in place of the scroll shift. The core then receives
+every frame in image pixels, whatever its `position`. The mapping never varies from run to run.
 
 The fixture test stays in the suite. A Playwright upgrade that moves such an element breaks the
 fixture test before it breaks a scenario. Some engine may show no single stable placement. On that
-engine, a selector that resolves to such an element stops the assertion. The message names the
-element. A plain `{ x, y, w, h }` rectangle still masks it on every engine.
+engine, the driver marks such an element as unmappable in the tree. A selector that resolves to a
+marked element stops the assertion, and the message names the element. A plain `{ x, y, w, h }`
+rectangle still masks it on every engine.
 
 #### Very tall pages
 
 A browser caps the size of a single capture. A page over the cap fails the assertion with a clear
 message. The assertion never compares a truncated image. The check does not rely on the browser to
-raise. The expected size is the document's scroll size times the device pixel ratio,
-rounded down. The check fails when either image dimension falls short of it. Rounding at a fractional ratio then never reads as truncation. The
-capture reads both values with the frames. The implementation measures the exact cap.
+raise. The expected size is the document's scroll size times the device pixel ratio, rounded down.
+Engines may differ in whether a full-page capture widens past the viewport. The check looks
+at the axes that the measurement shows the engine expands. It fails when such an image dimension falls
+short of the expected size. Take an engine that keeps the viewport
+width. A page that overflows horizontally never reads as truncated there. On that engine,
+content beyond the viewport width stays outside the comparison. The scenario reference states this
+per engine once the measurement lands. Rounding at a fractional ratio never reads as truncation either. The
+implementation measures the exact cap and which axes each engine expands.
+
+#### Pages that scroll inside an element
+
+The capture extends the document's own scroll alone. Some pages pin the document and scroll an inner
+wrapper instead. Such a page is out of scope. The image of such a page comes back at viewport
+height. The truncation check cannot see that gap. A mapped `element` frame or `exclude` selector
+may then extend past the image bounds. In that case, the assertion fails, and the message names the
+selector. The assertion never crops or masks outside the image.
 
 #### Evidence policy
 
 The per-step evidence screenshots keep the viewport size. A full-page option for them would multiply
-file sizes, and no scenario needs one yet. The assertion's own actual and diff images always cover
-the whole page.
+file sizes, and no scenario needs one yet. A `fullPage: true` assertion's actual and diff images show
+the whole page. With `element`, they show that element's crop of the page.
 
 #### Other backends
 
@@ -162,18 +204,16 @@ confirms that `fullPage` takes the same path. Codegen never emits a viewport che
 
 ### Work breakdown (MECE)
 
-1. **Schema and preflight.** Add `fullPage` to `VisualMatch`. Map the assertion to
-   `fullPageScreenshot` in the capability preflight.
-2. **Capture.** Add the opt-in full-page protocol, with the web driver as its one provider. Make
-   `capture_actual` take one image per mode.
-3. **Coordinate mapping.** Shift frames by the scroll offset and scale them by the device pixel
-   ratio. Measure fixed and sticky placement per engine, and map such elements by the measured rule.
-4. **Tests.** Cover a page taller than the viewport and an `exclude` selector below the first
-   screen. Cover an `element` taller than the viewport and a page over the capture cap. Cover the
-   placement fixture on each engine, and the preflight rejection on iOS and Android. Each test must break once someone
-   reverts its fix.
-5. **Documentation.** Update the scenario reference, `docs/architecture.md`, and their `docs/ja/`
-   mirrors.
+| Unit | Work |
+|---|---|
+| Schema and preflight | Add `fullPage` to `VisualMatch`. Map the assertion to `fullPageScreenshot` in the capability preflight, scanning `web:`, `app:`, and `interrupts` too. |
+| Capture | Add the opt-in full-page protocol on the shared capture path, with the web driver as its one provider. Make `capture_actual` take one image per mode that a capture point asks for. |
+| Coordinate mapping | Return the tree from the same moment as the image. Map its frames to image pixels inside the web driver. Measure fixed and sticky placement per engine there. |
+| Tests | Cover a page taller than the viewport, an `exclude` selector below the first screen, and an `element` taller than the viewport. |
+| Tests, continued | Cover a page over the capture cap, the placement fixture on each engine, a scroll between the tree read and the shutter (the retake, then the error after the last attempt), a scroll
+before the poll's later tree read that must not move a mask, a navigation between the tree read and
+the shutter, and an element that maps outside the image. Cover the preflight rejection on iOS and Android, including a `web:` block and an interrupt. Each test breaks once someone reverts its fix. |
+| Documentation | Update the scenario reference and `docs/architecture.md`, together with their `docs/ja/` mirrors. |
 
 ## Alternatives considered
 
