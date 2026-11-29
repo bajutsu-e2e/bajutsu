@@ -89,8 +89,8 @@ The web tree reader is `QUERY_JS` in `bajutsu/common/drivers/dom.py`. It changes
 a native control:
 
 - **Name.** Precedence becomes `aria-label`, then the text of the control's first associated
-  `label`, then the control's own text. `HTMLInputElement.labels` lists the associated `label`
-  elements.
+  `label`, then the control's own text. Every labelable element lists its associated `label`
+  elements as `el.labels`. The rule reaches `<input>`, `<select>`, and `<textarea>` alike.
 - **Trait.** An `input` of type `checkbox` or `radio` without a `role` attribute reports its type
   as its role. The existing role map turns both into the `switch` trait. It already does the same
   for an Accessible Rich Internet Applications (ARIA) `role=radio`.
@@ -107,13 +107,22 @@ ambiguity error and needs a trait or an identifier added. A
 scenario that matched the old trait needs its selector updated. `docs/drivers.md` records the new
 naming rule and the trait change.
 
+Two more surfaces share this reader:
+
+- **The Swift copy.** `BajutsuKit` holds a copy of `QUERY_JS` named `queryJS` in its
+  `BajutsuWebView.swift` file. The test `tests/test_dom_query_js_sync.py` keeps the two copies
+  equal byte for byte in the regular suite. The Swift copy changes in the same pull request, so the
+  hybrid WebView bridge maps a page to the same elements as the Playwright backend.
+- **The hybrid WebView tree.** The bridge reads its records with the same parser and role map. The trait and name change reaches the iOS hybrid WebView tree as well as web
+  scenarios.
+
 ### The check
 
 `_point_hits` already walks the ancestor chain of the hit element, looking for the target. It gains
 one more way to accept. Suppose the hit element or one of its ancestors is a `label`. If that
-`label`'s `control` is the target, the point counts as a hit. The rule leaves out one case. An
-interactive element other than the target can sit between the hit element and the `label`. That
-element is a native control, a link, or an element whose `role` names an interactive control. The
+`label`'s `control` is the target, the point counts as a hit. The rule leaves out one case. The hit
+element, or an element between it and the `label`, can be interactive and not the target.
+Such an element is a native control, a link, or an element whose `role` names an interactive control. The
 browser does not forward that click. The check then reports the cover as it does today. The check finds the target as it does
 today, by `data-testid` or by matching rect and accessible name. The name it compares follows the
 new precedence. The check and the tree then give a control the same name. `_hit_result.py` gains a field that records
@@ -175,6 +184,7 @@ The fixtures from that step become driver conformance cases:
 
 - [ ] Measure the hit chain over hidden `input` controls in the common component libraries.
 - [ ] Name a labelled control after its `label`, and report a checkbox or radio as `switch`.
+      Mirror the `QUERY_JS` change into `BajutsuKit`'s `queryJS`, which the sync test pins equal.
 - [ ] Accept a hit through the owning `label` in `_point_hits`, with the new result field.
 - [ ] Resolve the `<select>` through `label.control` in `select_option`.
 - [ ] Add the `owningLabel` substitution token and record it from the web driver.
