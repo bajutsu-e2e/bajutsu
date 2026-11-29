@@ -9,6 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0522") |
+| Implementing PR | [#2638](https://github.com/bajutsu-e2e/bajutsu/pull/2638) |
 | Topic | Scenario authoring features |
 | Related | [BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps.md), [BE-0054](../BE-0054-web-backend-completion/BE-0054-web-backend-completion.md), [BE-0446](../BE-0446-multi-target-use-components/BE-0446-multi-target-use-components.md), [BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait.md), [BE-0516](../BE-0516-parse-json-step/BE-0516-parse-json-step.md) |
 <!-- /BE-METADATA -->
@@ -187,7 +188,7 @@ thus does not flake the test.
 
 Log:
 
-All four units ship together.
+[#2638](https://github.com/bajutsu-e2e/bajutsu/pull/2638): all four units ship together.
 
 The `Parallel` model sits in `scenario/models/steps/`. The other models that nest steps live there
 too, so the model is not in `scenario/models/actions/`.

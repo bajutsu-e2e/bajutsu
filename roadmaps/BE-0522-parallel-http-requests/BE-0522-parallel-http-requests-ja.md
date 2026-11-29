@@ -9,6 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0522") |
+| 実装 PR | [#2638](https://github.com/bajutsu-e2e/bajutsu/pull/2638) |
 | トピック | シナリオ記述機能 |
 | 関連 | [BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps-ja.md)、[BE-0054](../BE-0054-web-backend-completion/BE-0054-web-backend-completion-ja.md)、[BE-0446](../BE-0446-multi-target-use-components/BE-0446-multi-target-use-components-ja.md)、[BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait-ja.md)、[BE-0516](../BE-0516-parse-json-step/BE-0516-parse-json-step-ja.md) |
 <!-- /BE-METADATA -->
@@ -150,7 +151,7 @@
 
 ログは次のとおりです。
 
-4 つの作業単位をまとめて実装しました。
+[#2638](https://github.com/bajutsu-e2e/bajutsu/pull/2638) で、4 つの作業単位をまとめて実装しました。
 
 `Parallel` モデルは `scenario/models/steps/` に置いています。ステップを入れ子にするほかのモデルと同じ場所であり、`scenario/models/actions/` ではありません。
 
