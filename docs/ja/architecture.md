@@ -872,7 +872,8 @@ iOS 側の対になるジョブ `pool (xcuitest)` は、Simulator を 2 台起�
   文字数上限に収まらない分はさらに省きます。リリースが対象のときは、同じ内容をリリースノートの区切り
   ブロックとして書きます。スクリプトは何もアップロードせず、`bajutsu` から何もインポートしません。`--url`
   がこの run を指しているかを確認し、`--url` と `--archive-url` のどちらについても認証情報を含む値を
-  拒否します。書き込みの前には、必ず計画を表示して確認を求めます（`--dry-run`/`--yes`）。
+  拒否します。書き込みの前には計画を表示し、`--yes` がない場合は確認を求めます。`--dry-run` は
+  計画を表示するだけで、何も書き込みません。
 - **有効な config の binding とは独立した、job 単位のアーティファクト差し替え**（[BE-0431](../../roadmaps/BE-0431-job-scoped-artifact-override/BE-0431-job-scoped-artifact-override-ja.md)）。ホスト型デプロイでは、`POST /api/run` が `binaryArtifact` と `scenariosArtifact` を受け付けます。どちらも、保存済みのアーティファクトの sha256 です（BE-0268）。
   - 指定した方の脚は、そのアーティファクトだけを解決先とします。binary はその job 自身の target の `subject.path` に配置し、`scenarios` の zip はその target の scenarios ディレクトリを置き換えます。
   - 指定しなかった脚は、従来どおり org の有効な config の binding を解決先とするため、そちらは変更されません。この結果、1 つのデプロイに対する 2 つの同時 CI ディスパッチが、デプロイのフォールバック binding を奪い合ったり、org の記憶済み設定を書き換えたりすることがなくなります。

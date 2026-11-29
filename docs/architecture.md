@@ -884,8 +884,8 @@ Each red run spent about half an hour of a runner billed at 10x. BE-0361 measure
   and links the run that `scripts/upload_run.py` imported. For a release it writes the same text as a
   delimited block in the release notes instead. The script uploads nothing and imports nothing from
   `bajutsu`; it checks that `--url` addresses this very run, refuses a credential pasted into either
-  `--url` or `--archive-url`, and prints a plan and asks for confirmation before any write
-  (`--dry-run`/`--yes`).
+  `--url` or `--archive-url`, and prints a plan before any write. It then asks for confirmation unless
+  `--yes` is given. `--dry-run` only prints the plan and writes nothing.
 - **Per-job artifact overrides, independent of the active config binding** ([BE-0431](../roadmaps/BE-0431-job-scoped-artifact-override/BE-0431-job-scoped-artifact-override.md)): on a hosted deployment, `POST /api/run` accepts `binaryArtifact` and `scenariosArtifact`, each the sha256 of an already-stored artifact (BE-0268).
   - A named leg resolves against that artifact alone: the binary placed at the job's own target `subject.path`, or a `scenarios` zip replacing that target's scenarios directory.
   - An unnamed leg keeps resolving through the org's active config binding, untouched. Two concurrent CI dispatches against one deployment thus no longer contend for the deployment's fallback binding or write the org's remembered configuration.
