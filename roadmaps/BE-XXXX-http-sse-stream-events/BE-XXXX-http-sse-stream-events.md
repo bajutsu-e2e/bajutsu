@@ -81,12 +81,19 @@ leaves room for other protocols.
     saveEvents: chat
 ```
 
-- `until` names the event that ends the read. Without it, the step reads until the server closes the
-  stream.
+- `until` ends the read at the first matching event. It takes `event`, `data`, or both. When both are given, both must match.
+  `until: { event: done }` stops at an event with that name. `until: { data: "[DONE]" }` stops at an event
+  whose whole `data` equals the given text. That covers streams whose events all carry the default name
+  `message` and end with `data: [DONE]`. Without `until`, the step reads until the server closes the stream.
 - `timeout` is required and bounds the whole step. An unbounded wait would break the determinism rule.
 - `idleTimeout` bounds the gap between two chunks. It defaults to `timeout`.
-- `status` still checks the response status, once. A non-2xx status or a content type other than
-  `text/event-stream` fails the step.
+- `maxEvents` and `maxBytes` cap the event count and the total bytes received. They default to 10,000 events
+  and 16 MiB, and a scenario raises them for a stream that legitimately sends more.
+- `status` still checks the response status, once. A response whose status differs from `status`, or that is
+  not 2xx when `status` is omitted, fails the step. So does a response whose content type's media type is not
+  `text/event-stream`. The match ignores case and parameters, so a `text/event-stream; charset=utf-8`
+  response passes. Under `stream`, a `status` outside 2xx fails at load time. A plain `http` step already pins a
+  rejected request.
 - `stream` rejects `http.timeout` ([BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait.md)'s status
   wait) and `saveBody` at load time. A stream cannot repeat, and the raw body has no single value to save.
 
@@ -99,6 +106,8 @@ with a newline. An event with no `event` field is named `message`.
 The reader opens one connection and never reconnects, so it sends no `Last-Event-ID`. Reconnection is
 client behavior that a test must observe, not hide.
 
+The event that matches `until` is part of the saved list, so `include` and `count` see it.
+
 | Outcome | Result |
 |---|---|
 | The `until` event arrives | The step passes and the reader closes the connection |
@@ -109,7 +118,7 @@ client behavior that a test must observe, not hide.
 | The run is cancelled | The step raises the usual cancellation ([BE-0370](../BE-0370-graceful-run-cancel/BE-0370-graceful-run-cancel.md)) |
 
 The reader reads in short socket slices, so a cancellation and the clock are checked about once a second,
-like the other waits on a remote service. It caps the event count and the total bytes. Crossing a cap fails
+like the other waits on a remote service. It enforces `maxEvents` and `maxBytes`. Crossing a cap fails
 the step. Silent truncation would hide the very events a test wants to count.
 
 ### Evidence in `events.json`
@@ -120,9 +129,14 @@ milliseconds from the request start. The offset is evidence for a human. No asse
 item, because a latency check would make the verdict depend on timing.
 
 The file passes through the same redaction as `network.json`, so a secret in an event's `data` is masked
-before it reaches disk. A name that two steps can write fails at load time when both steps are visible
+before it reaches disk. The redaction applies to the file alone. `streamEvents` and `saveEventData` read the
+unmasked list held in memory, the same split that `network.json` and the `event` assertion already use, so a
+masked value never turns into a false failure or a `[REDACTED]` variable. A failed assertion names the
+position of the event it judged, so a reader finds the matching entry in `events.json`. A name that two steps can write fails at load time when both steps are visible
 statically. A second write to the same name at run time, such as an `http` step inside `forEach`, fails the
-step instead of overwriting the earlier list, because an overwrite would drop evidence silently.
+step instead of overwriting the earlier list, because an overwrite would drop evidence silently. A name may interpolate `${...}`, so a step inside a loop
+saves one list per iteration under a distinct name rather than failing on the second write. The load-time check compares names without `${...}` alone. An
+interpolated name is checked at run time.
 
 ### The `streamEvents` assertion
 
@@ -143,12 +157,17 @@ means an analytics event the app sent, and a near-identical name would invite co
 - `monotonic` reads the JSON in the `data` of each checked event (events named `name` only, when given) and
   requires the number at the given key to rise strictly. The key uses the same path grammar as `parseJson`
   ([BE-0516](../BE-0516-parse-json-step/BE-0516-parse-json-step.md)). A checked event whose `data` is not
-  JSON, or lacks the key, fails the assertion. Scoping by `name` lets a stream that ends with a non-JSON
-  marker such as `data: [DONE]` still pass.
+  JSON, or lacks the key, fails the assertion, and so does a list with no checked event at all, so a misspelled `name`
+  cannot pass by matching nothing. Scoping by `name` lets a stream whose non-JSON end marker carries its own event name still pass. In a stream
+  where every event is `message`, the event that matched `until` is saved too, so `monotonic` over `message`
+  fails on it.
 
-A `from` name that no step saved fails the assertion. It is never read as an empty list.
+A `from` name that no step saved fails the assertion. It is never read as an empty list. An assertion that
+carries only `from`, with none of `include`, `exclude`, `order`, `count`, or `monotonic`, fails at load time,
+like the `event` assertion's rule that it needs at least one criterion. A `name` with neither `count` nor
+`monotonic` fails at load time too.
 
-The assertion reads the saved list and nothing else, so the same list always gives the same verdict.
+The assertion reads the saved in-memory list and nothing else, so the same list always gives the same verdict.
 
 ### Event data in later steps
 
