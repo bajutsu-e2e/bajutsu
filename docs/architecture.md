@@ -881,7 +881,7 @@ Each red run spent about half an hour of a runner billed at 10x. BE-0361 measure
 - **Posting a run's address to a pull request, an issue, or a release** (BE-0508). The standalone
   `scripts/post_run_url.py` writes a sticky comment (created once, then edited on a rerun) that gives
   the verdict and counts, names each failing scenario with its first failing step and reason (up to
-  `--max-failures`, 10 by default, and fewer when the body would pass GitHub's size limit),
+  `--max-failures`, 10 by default, and fewer when the whole body would exceed GitHub's size limit),
   and links the run that `scripts/upload_run.py` imported. For a release it writes the same text as a
   delimited block in the release notes instead. The script uploads nothing and imports nothing from
   `bajutsu`; it checks that `--url` addresses this very run, refuses a credential pasted into either
