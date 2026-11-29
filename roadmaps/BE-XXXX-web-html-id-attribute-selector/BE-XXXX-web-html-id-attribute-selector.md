@@ -1,0 +1,81 @@
+**English** · [日本語](BE-XXXX-web-html-id-attribute-selector-ja.md)
+
+# BE-XXXX — Match a web element by its HTML id attribute through a config-selected id attribute list
+
+<!-- BE-METADATA -->
+| Field | Value |
+|---|---|
+| Proposal | [BE-XXXX](BE-XXXX-web-html-id-attribute-selector.md) |
+| Author | [@0x0c](https://github.com/0x0c) |
+| Status | **Approved** |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Topic | Scenario authoring features |
+<!-- /BE-METADATA -->
+
+## Introduction
+
+This item lets a web target choose which HyperText Markup Language (HTML) attributes the `id` selector reads. A target lists them in its config, as `subject.idAttributes: [data-testid, id]`. The default stays `[data-testid]`, so no existing config changes behavior.
+
+With that list, `id: checkout` matches an element whose `data-testid` is `checkout` or whose HTML `id` is `checkout`. A scenario can then drive an app that never added `data-testid`, without any change to the app.
+
+The ambiguity rule does not change. When two elements match, the step fails instead of tapping one of them.
+
+## Motivation
+
+A team that adds Bajutsu to an existing web app rarely has `data-testid` on every element. Adding it is a change to the product, which the tester often cannot make before the first scenario runs. The app does carry HTML `id` attributes, though, and the HTML standard requires each to be unique in a document. That uniqueness fits the rule that an ambiguous selector fails.
+
+Today the web driver never reads the `id` attribute to find an element. It uses the attribute only to name an element that covers another one, in a failure message. An author who cannot add `data-testid` falls back to `label` or `traits`. Those two collide on repeated names and miss elements without an accessible name.
+
+The outcome a reader can check after the change: a scenario that taps and asserts on an app with no `data-testid` attribute passes with `id:` selectors alone, once the target lists `id` under `idAttributes`.
+
+This is a per-app difference, so it belongs in config (prime directive 3). The selector grammar, the runner, and the other platforms stay untouched.
+
+## Detailed design
+
+**Config.** `subject.idAttributes` is a list of attribute names, tried in order, with the default `[data-testid]`. The schema accepts the key on a web target alone. Another platform fails validation with the unknown-key error that lists the accepted fields. Each entry must be a valid HTML attribute name. An empty list or a duplicate is rejected at load time.
+
+**Reading the identifier.** The in-page query that builds each element record computes `identifier` as the value of the first listed attribute that the element carries. The element record keeps its single `identifier` field, so the selector matcher, the audit, and the coverage report need no change. The Playwright driver derives a parameterized copy of `QUERY_JS` and passes the list to it, the way `ATTRIBUTE_QUERY_JS` is derived for BE-0466. Every walk the driver runs takes the list: the main query, the attribute-reading query (`ATTRIBUTE_QUERY_JS`), and both iframe walks in `bajutsu/common/drivers/playwright/_functions.py` (`_FRAME_QUERY_JS`, `_FRAME_ATTRIBUTE_QUERY_JS`). An `id` then resolves the same way in a tap, an `attribute` assertion, and an iframe. `QUERY_JS` and its BajutsuKit WebView mirror stay unchanged. The Playwright tap path's hit check (`_point_hits` in `bajutsu/common/drivers/playwright/playwright_driver.py`) finds the target by `[data-testid=…]` today. It must try each listed attribute in the same order, otherwise an element identified by `id` is falsely reported as covered.
+
+**Which elements the query lists.** The query today lists elements that match `[data-testid]`, a control tag, or `[role]`. When the list names an attribute, the query also lists an element that carries it, under one condition. The element must own a text node, or match a control tag or `[role]`. A `<span id="total">` with its own text then becomes addressable, and keeps the `staticText` normalization it has today, so opting in changes no `traits` match. Such an element still passes the text walk's existing skips: one inside a control, or one whose label repeats its nearest listed ancestor's, stays unlisted. So `<button aria-labelledby="l"><span id="l">Save</span></button>` lists only the button, and `label: Save` stays unique. A container that carries an `id` but owns no text, such as `<div id="actions"><button>Save</button></div>`, stays unlisted. Listing it would give it its descendants' text as a label, so an existing `label: Save` would turn ambiguous.
+
+**Both attributes on one element.** An element that carries two listed attributes with different values has the first one as its identifier. The second value does not match. This keeps `identifier` a single value. A scenario that needs the second value lists the attributes in the other order.
+
+**Ambiguity.** Two elements that match one `id`, such as one by `data-testid` and one by `id`, fail the step as ambiguous. The failure reason already counts the matches.
+
+**Authoring surfaces.** Coverage and the audit read identifiers from the same records, so they see the new ids with no change. The Playwright code generator receives the target's `idAttributes`. For `id` and `idMatches` it emits `page.locator()` over a comma-joined attribute selector, one entry per listed attribute (for example `[data-testid="checkout"], [id="checkout"]:not([data-testid])`). Each entry excludes the attributes listed before it, so the locator applies the same first-present rule as the runner. With the default list it keeps `getByTestId`.
+
+**Out of scope.** A CSS selector is a separate item, because it conflicts with the id-first policy and carries its own audit rules. Neither item needs the other.
+
+| Unit | Contents |
+|---|---|
+| 1 | Config key, validation, default |
+| 2 | Identifier computed from the list, query set widened, hit check follows the list, in every walk, iframes included |
+| 3 | Playwright code generator receives the list and emits an attribute locator |
+| 4 | Tests in real Chromium: both attributes, ambiguity, an `id`-only element, trait unchanged for a text element with an `id`, a text-less container with an `id` left unlisted, a labelled span inside a button left unlisted |
+| 5 | Docs in English and Japanese |
+
+## Alternatives considered
+
+- **Add `data-testid` to the product.** This is the best answer when the team owns the markup. It does not help a third-party component, or a screen that is frozen for the tester.
+- **Always treat the HTML `id` as an id.** This is simpler, but it changes how every existing web scenario resolves. A page with a generated `id` would start to match selectors it never matched before. An opt-in list keeps current runs unchanged.
+- **Select by `label` or `traits`.** These collide on repeated names and miss elements with no accessible name. They remain the right choice for elements that have a stable name.
+- **A new selector field such as `htmlId`.** It would put a web-only word into the shared grammar. The config list keeps one grammar across platforms.
+
+## Progress
+
+> Keep this current as work proceeds. The checklist mirrors the MECE work breakdown in
+> *Detailed design* (one box per unit of work); the log records what changed and when
+> (oldest first), linking the PRs.
+
+- [ ] Config key `subject.idAttributes`, its validation, and its default
+- [ ] Identifier computed from the list, query set widened, hit check follows the list, in every walk, iframes included
+- [ ] Playwright code generator receives the list and emits an attribute locator
+- [ ] Tests in real Chromium
+- [ ] Docs in English and Japanese
+
+## References
+
+- [BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md): the web backend, which fixed `data-testid` as the id convention.
+- Sibling item `web-css-selector-escape-hatch`: the CSS selector, split off because it conflicts with the id-first policy.
+- `bajutsu/common/drivers/dom.py`: the in-page query that computes `identifier`.
+- `bajutsu/common/config/schema/platform/_shared.py`: where `idNamespaces` is declared on the subject.
