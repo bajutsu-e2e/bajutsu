@@ -26,7 +26,7 @@
 
 現在の web ドライバーは、`id` 属性を要素の検索に使いません。ほかの要素を覆っている要素を、失敗メッセージで名指しするときに使うだけです。`data-testid` を足せない作者は、`label` や `traits` に頼ることになります。この 2 つは、同じ名前が並ぶと衝突し、アクセシブル名のない要素を拾えません。
 
-変更後に確かめられることがあります。`data-testid` を持たないアプリで、ターゲットが `idAttributes` に `id` を挙げれば、`id:` セレクタだけでタップとアサーションのシナリオが通ります。
+後から確かめられる成果は次のとおりです。`data-testid` を持たないアプリで、ターゲットが `idAttributes` に `id` を挙げれば、`id:` セレクタだけでタップとアサーションのシナリオが通ります。
 
 この違いはアプリごとのものなので、config に置きます（prime directive 3）。セレクタの文法、ランナー、ほかのプラットフォームには手を入れません。
 
@@ -34,11 +34,17 @@
 
 **config。** `subject.idAttributes` は属性名の一覧で、前から順に見ます。デフォルト値は `[data-testid]` です。スキーマは web ターゲットでだけこのキーを受け付けます。ほかのプラットフォームでは、受け付けるフィールドを列挙する未知キーのエラーで検証に失敗します。各要素は有効な HTML の属性名でなければなりません。空の一覧と重複は、ロード時に拒否します。
 
-**識別子の読み取り。** 要素の記録を作るページ内のクエリは、`identifier` を次のように計算します。一覧のうち、その要素が持つ最初の属性の値です。要素の記録は `identifier` という 1 つのフィールドを保ちます。そのため、セレクタの照合、audit、カバレッジのレポートは変更なしで動きます。Playwright ドライバーは、`QUERY_JS` をパラメーター化したコピーを導出し、この一覧を渡します。BE-0466 で `ATTRIBUTE_QUERY_JS` を導出したのと同じ方法です。ドライバーが実行するすべての走査がこの一覧を受け取ります。メインのクエリ、属性を読むクエリ（`ATTRIBUTE_QUERY_JS`）、`bajutsu/common/drivers/playwright/_functions.py` の 2 つの iframe 用の走査（`_FRAME_QUERY_JS`、`_FRAME_ATTRIBUTE_QUERY_JS`）です。これで、タップ、`attribute` アサーション、iframe の中で、`id` が同じように解決されます。`QUERY_JS` と、その BajutsuKit の WebView 側の写しは変えません。Playwright のタップ経路のヒット判定（`bajutsu/common/drivers/playwright/playwright_driver.py` の `_point_hits`）は、現在 `[data-testid=…]` で対象を探します。一覧の属性を同じ順序で試す必要があります。そうしないと、`id` で識別された要素が、覆われていないのに覆われていると報告されます。
+**識別子の読み取り。** 要素の記録を作るページ内のクエリは、`identifier` を次のように計算します。一覧のうち、その要素が持つ最初の属性の値です。要素の記録は `identifier` という 1 つのフィールドを保ちます。そのため、セレクタの照合、audit、カバレッジのレポートは変更なしで動きます。Playwright ドライバーは、`QUERY_JS` をパラメーター化したコピーを導出し、この一覧を渡します。BE-0466 で `ATTRIBUTE_QUERY_JS` を導出したのと同じ方法です。ドライバーが実行するすべての走査がこの一覧を受け取ります。メインのクエリ、属性を読むクエリ（`ATTRIBUTE_QUERY_JS`）、`bajutsu/common/drivers/playwright/_functions.py` の 2 つの iframe 用の走査（`_FRAME_QUERY_JS`、`_FRAME_ATTRIBUTE_QUERY_JS`）です。これで、タップ、`attribute` アサーション、iframe の中で、`id` が同じように解決されます。`QUERY_JS` と、その BajutsuKit の WebView 側の写しは変えません。Playwright のタップ経路のヒット判定（`bajutsu/common/drivers/playwright/playwright_driver.py` の `_point_hits`）は、現在 `[data-testid=…]` で対象を探します。クエリと同じく、最初に持つ属性を優先する規則を適用する必要があります。そのため、一覧の各属性の条件は、前に挙げた属性を除外します（`[id="x"]:not([data-testid])`）。下で述べる生成ロケーターと同じ形です。除外せずに属性を試すと、前の属性で別の値の識別子を持つ祖先を受け入れ、覆われたタップをヒットと報告します。後の属性を試さないと、逆に `id` で識別された要素を、覆われていると報告します。
 
 **クエリが挙げる要素。** 現在のクエリは、`[data-testid]`、操作用のタグ、`[role]` に一致する要素を挙げます。一覧に属性が入っているときは、その属性を持つ要素も挙げます。ただし、条件が 1 つあります。要素が自分でテキストノードを持つか、操作用のタグか `[role]` に一致することです。自分のテキストを持つ `<span id="total">` は指定できるようになり、現在の `staticText` への正規化も保ちます。そのため、オプトインしても `traits` の一致は変わりません。こうした要素にも、テキストの走査に今ある除外が働きます。操作用の要素の中にある要素と、ラベルが最も近い挙げられた祖先と同じ要素は挙げません。そのため `<button aria-labelledby="l"><span id="l">Save</span></button>` では button だけが挙がり、`label: Save` は一意のままです。`<div id="actions"><button>Save</button></div>` のように、`id` を持っていても自分のテキストを持たないコンテナは挙げません。挙げると子孫のテキストがラベルになり、既存の `label: Save` が曖昧になるからです。
 
 **1 つの要素に両方の属性があるとき。** 一覧にある 2 つの属性を、異なる値で持つ要素では、最初の属性の値が識別子になります。2 つ目の値には一致しません。こうして `identifier` を 1 つの値に保ちます。2 つ目の値が必要なシナリオは、一覧の順序を入れ替えます。
+
+**由来の記録。** 要素の記録に、`identifier` を与えた属性の名前を表す `identifierSource` を加えます。このフィールドは、`crossOriginFrame` と同じく `Element` の TypedDict で `NotRequired` にします。そのため、iOS や Android のように規約が 1 つのバックエンドは、このフィールドを設定しません。HTML の `id` は `data-testid` とは違うので、由来を使う処理が 2 つあります。
+
+`doctor.score` は、`id_coverage` と `namespace_conformance` を、`data-testid` 以外の属性を `identifierSource` に持つ id を除いて計算します。`identifierSource` のない id は、これまでどおり数えます。除いた id を持つ操作可能な要素は `actionable` に残り、id のない要素として数えます。そのため `with_id` を下げ、`missing_id` に載ります。クロスオリジンの要素のように取り除くことはしません。スコアは引き続き `idCoverageOk` と `idCoverageFail` のしきい値に対する `data-testid` の付与率を測り、`checkout` のような HTML の `id` が名前空間の外と数えられることもありません。`duplicates` は、すべての識別子を数え続けます。由来に関係なく、識別子が重なればセレクタは曖昧になるからです。
+
+静的な `audit` はシナリオだけから評価するので、`id` がどの属性に一致するかを知ることができず、`id` を stable と評価し続けます。既定でない一覧を持つ web ターゲットでは、ステップのランナーが操作の前に `driver.query()` を 1 回取り、操作のセレクタを `base.resolve_unique` で解決し直します。一致した要素の `identifierSource` を、セレクタごとに `StepOutcome` の新しい対応表へ記録し、マニフェストにも載せます。Driver のプロトコルは変えず、ほかのターゲットではクエリは増えません。アサーションはすでに `_resolve_one` で解決するので、`AssertionResult` はそこから由来を受け取ります。`RepeatReport` には `findings` の一覧を加えます。`audit --repeat` は、`data-testid` 以外の属性で解決した `id` セレクタごとに、`moderate-selector` の指摘をそこへ加えます。`:r3:` のような DOM の `id` は、フレームワークがリリースのたびに作り直すことがあるからです。この指摘は、決定的かどうかの判定とは別に扱います。`repeat_diff` は決定的と判定して早く返す経路でも指摘を埋め、由来の対応表はステップのシグネチャに含めません。由来の違いが、結果の食い違いと数えられることはありません。静的な評価にはこれが見えないことを、ドキュメントに書きます。
 
 **曖昧さ。** 1 つの `id` に 2 つの要素が一致するとき、たとえば `data-testid` で 1 つ、`id` で 1 つのときは、曖昧としてステップが失敗します。失敗の理由には、一致した数がすでに入ります。
 
@@ -51,8 +57,9 @@
 | 1 | config のキー、検証、デフォルト値 |
 | 2 | 一覧から計算する識別子、広げたクエリの集合、一覧に従うヒット判定、iframe を含むすべての走査で |
 | 3 | Playwright のコードジェネレーターが一覧を受け取り、属性ロケーターを出力する |
-| 4 | 実際の Chromium でのテスト（両方の属性、曖昧さ、`id` だけを持つ要素、`id` を持つテキスト要素で trait が変わらないこと、テキストを持たない `id` 付きコンテナが挙がらないこと、button の中のラベル用 span が挙がらないこと） |
-| 5 | 英語と日本語のドキュメント |
+| 4 | config の検証、派生させたページ内クエリへの属性一覧の受け渡し（最初に持つ属性を選ぶ処理はページ内で動くので、下の実際の Chromium でのテストで確かめます）、`doctor` の由来による採点、`audit --repeat` の由来の指摘、生成するロケーターの高速なテスト。実際の Chromium でのテスト（両方の属性、曖昧さ、`id` だけを持つ要素、`id` を持つテキスト要素で trait が変わらないこと、テキストを持たない `id` 付きコンテナが挙がらないこと、button の中のラベル用 span が挙がらないこと、`data-testid="y" id="x"` を持つ祖先へのヒットが覆われていると報告されること） |
+| 5 | `Element` の `identifierSource`、操作前の解決し直しと `StepOutcome` の対応表、`AssertionResult` の由来、`doctor` の由来による採点、`RepeatReport` の `findings` |
+| 6 | 英語と日本語のドキュメント |
 
 ## 検討した代替案
 
@@ -70,7 +77,8 @@
 - [ ] config のキー `subject.idAttributes`、その検証、デフォルト値
 - [ ] 一覧から計算する識別子、広げたクエリの集合、一覧に従うヒット判定、iframe を含むすべての走査で
 - [ ] Playwright のコードジェネレーターが一覧を受け取り、属性ロケーターを出力する
-- [ ] 実際の Chromium でのテスト
+- [ ] 高速なテストと、実際の Chromium でのテスト
+- [ ] `Element`、`StepOutcome`、`AssertionResult` の `identifierSource`、`doctor` の由来による採点、`RepeatReport` の `findings`
 - [ ] 英語と日本語のドキュメント
 
 ## 参考

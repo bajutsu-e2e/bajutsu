@@ -20,7 +20,7 @@ The field is an escape hatch, not a peer of `id`. It follows the ambiguity rule:
 
 The field works in three point actions alone: `tap`, `doubleTap`, and `longPress`. Assertions and waits cannot use it, so `css` never picks the element an assertion checks. It can fail a run only when its target is missing, ambiguous, or covered.
 
-A platform without a DOM rejects the field when the scenario loads, before a device is leased.
+A backend that does not advertise the `cssSelector` capability rejects the field in preflight, before a device is leased. In this item, the web backend alone advertises it.
 
 ## Motivation
 
@@ -40,17 +40,17 @@ The field conflicts with the id-first policy, which is why it sits in its own it
 
 **Standard CSS alone.** The driver resolves the field with the page's own `querySelectorAll`, so only standard CSS can run. Playwright's extensions (`:has-text`, `text=`, `>>`, `xpath=`) fail at load time with a message naming the construct. A selector the browser rejects as invalid fails the step with the browser's reason.
 
-**Resolution.** The driver returns the matched elements' count and the first rectangle. It counts only elements that pass the visibility filter the element query applies: not `display: none`, not `visibility: hidden`, and not zero-size. A hidden copy then neither makes a match ambiguous nor becomes the target. A single match proceeds. Zero or two or more fail the step, and the reason carries the count and the selector text. A `css` match need not appear in the element query's listing, since the query lists only semantic nodes. The tap path therefore acts on the matched element's rectangle through the BE-0349 hit check, which compares the hit against the matched node itself (`target.contains(hit)`) in the same page script that resolved it. It does not use the rect-and-label fallback that an element without an `identifier` uses today, because an icon-only target has no label and the rect alone would accept an overlay sized exactly to it. The runner's tap recovery (`_tap_with_recovery` in `bajutsu/common/orchestrator/actions/handlers/gestures.py`) re-resolves its target through the element snapshot, so it is skipped for a `css` selector, and the first `ElementNotTappable`, which names the cover, is the step's failure.
+**Resolution.** The driver returns the matched elements' count and the first rectangle. It counts only elements that pass the visibility filter the element query applies: not `display: none`, not `visibility: hidden`, and not zero-size. A hidden copy then neither makes a match ambiguous nor becomes the target. A single match proceeds. Two or more fail the step at once, and zero keeps the poll below running until its timeout. Either failure reason carries the count and the selector text. A `css` match need not appear in the element query's listing, since the query lists only semantic nodes. The tap path therefore acts on the matched element's rectangle through the BE-0349 hit check, which compares the hit against the matched node itself (`target.contains(hit)`) in the same page script that resolved it. It does not use the rect-and-label fallback that an element without an `identifier` uses today, because an icon-only target has no label and the rect alone would accept an overlay sized exactly to it. The runner's tap recovery (`_tap_with_recovery` in `bajutsu/common/orchestrator/actions/handlers/gestures.py`) re-resolves its target through the element snapshot, so it is skipped for a `css` selector, and the first `ElementNotTappable`, which names the cover, is the step's failure.
 
-**Waiting for the target.** A `wait` cannot name a `css` target, so the tap waits for its own target. The driver re-runs the search until exactly one visible element matches, or until a bounded timeout passes. The step sets the bound with an optional `timeout`, in seconds, which the schema accepts only alongside `css` and caps at 60; it defaults to 10. Zero matches keep the poll going, since the target may not have rendered yet. Two or more visible matches fail the step at once, as the ambiguity rule requires. When the timeout passes, the step fails with the count from the last search. This is a condition wait, so an author never needs a `sleep` before a `css` tap.
+**Waiting for the target.** A `wait` cannot name a `css` target, so the tap waits for its own target. The driver re-runs the search until exactly one visible element matches, or until a bounded timeout passes. The step sets the bound with an optional `timeout`, in seconds, which defaults to 10 and is capped at 60. `timeout` is a `Selector` field, because `tap` and `doubleTap` are a `Selector` themselves and `longPress` carries one as `sel`. The schema accepts it only alongside `css`. `Selector._non_empty` does not count it as a condition, so `tap: { timeout: 5 }` fails validation. `as_selector()` leaves it out of the shared `base.Selector`, so no backend's matcher and no audit description ever sees it; the runner reads it from the scenario model and hands it to the driver's `css` resolution. Zero matches keep the poll going, since the target may not have rendered yet. Two or more visible matches fail the step at once, as the ambiguity rule requires. When the timeout passes, the step fails with the count from the last search. This is a condition wait, so an author never needs a `sleep` before a `css` tap.
 
 **Scope of the search.** `querySelectorAll` does not enter a shadow root or an `<iframe>`. The first version searches the top document only. A selector that needs either fails with zero matches, and the docs say so.
 
-**Capability and preflight.** A new `cssSelector` capability follows the pattern BE-0466 set for `elementAttribute`. Only the web backend advertises it. A scenario that uses `css` on iOS or Android fails in preflight, naming the platform.
+**Capability and preflight.** A new `cssSelector` capability follows the pattern BE-0466 set for `elementAttribute`. Only the web backend advertises it. A scenario that uses `css` on iOS or Android fails in preflight, naming the platform. The gate keys on the capability, not on the platform. A WebView context on iOS or Android also has a DOM (BE-0037), but this item leaves it out of scope. Making that context advertise `cssSelector` later is an additive change to the capability set, with no change to the gate.
 
 **Audit.** The tier function places any selector with `css` in the fragile tier, the tier that `index` already uses. The audit report adds a count of `css` uses per scenario.
 
-**Code generation.** The Playwright generator emits `page.locator(<css>).filter({ visible: true })`, so a hidden copy does not trip Playwright's strict mode, which counts hidden matches the runner skips. Playwright's CSS engine reaches into open shadow roots and the runner's does not, so the generated locator can match more elements. The docs state this difference. The XCUITest and UI Automator generators raise, in line with the fail-loudly rule.
+**Code generation.** The Playwright generator emits `page.locator(<css>).filter({ visible: true })`. It writes the selector text through the same single-quoted string-literal escaper the other locators use (`_ts` in `bajutsu/codegen/playwright.py`), not raw. An author's selector often carries a `'`, as in `[aria-label='15']`, and the gate never parses generated test output. The `.filter({ visible: true })` keeps a hidden copy from tripping Playwright's strict mode, which counts hidden matches the runner skips. Playwright's CSS engine reaches into open shadow roots and the runner's does not, so the generated locator can match more elements. The docs state this difference. The XCUITest and UI Automator generators raise, in line with the fail-loudly rule.
 
 | Unit | Contents |
 |---|---|
@@ -59,7 +59,7 @@ The field conflicts with the id-first policy, which is why it sits in its own it
 | 3 | Capability and preflight |
 | 4 | Audit tier and per-scenario count |
 | 5 | Playwright code generation and the raise on other platforms |
-| 6 | Tests in real Chromium, and docs in English and Japanese |
+| 6 | Fast-suite tests (exclusivity and allow-list rejection, the `timeout` rules, the `base.matches` raise, the preflight gate, the audit tier and count, the emitted locator), tests in real Chromium for the poll and the hit check, and docs in English and Japanese |
 
 ## Alternatives considered
 
@@ -81,7 +81,7 @@ The field conflicts with the id-first policy, which is why it sits in its own it
 - [ ] Capability and preflight
 - [ ] Audit tier and per-scenario count
 - [ ] Playwright code generation and the raise on other platforms
-- [ ] Tests in real Chromium, and docs in English and Japanese
+- [ ] Fast-suite tests, tests in real Chromium for the poll and the hit check, and docs in English and Japanese
 
 ## References
 
