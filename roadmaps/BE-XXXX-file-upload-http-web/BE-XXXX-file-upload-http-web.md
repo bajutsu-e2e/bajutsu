@@ -39,7 +39,7 @@ A step takes at most one of three body forms. The load check fails a step that s
 | `bodyFile` | The bytes of one file, sent unchanged |
 | `multipart` | A list of parts, each with a `name` and either a `value` or a `file` |
 
-A `multipart` part may carry its own `contentType` and `filename`. The filename defaults to the file's base name. The step builds the boundary and sets the request's `Content-Type` itself.
+A `multipart` part may carry its own `contentType` and `filename`. The filename defaults to the file's base name. The step fails a `name`, `filename`, or `contentType` that holds a line break or a double quote. A line break here means a carriage return or a line feed. With this check, no `${...}` substitution can forge a part header. The step builds the boundary and confirms that no part's bytes contain it. It then sets the request's `Content-Type` itself.
 
 A scenario that sets a `Content-Type` header together with `multipart` fails to load. The check ignores the header name's case. A hand-written header cannot carry the boundary that the step generates. With `bodyFile`, the scenario sets `Content-Type` in `headers`. The default is `application/octet-stream`.
 
@@ -56,7 +56,7 @@ A scenario that sets a `Content-Type` header together with `multipart` fails to 
     status: 201
 ```
 
-The step reads each file when it runs. The `timeout` wait ([BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait.md)) keeps its restriction to `GET` and `HEAD`. An upload is never repeated.
+The step reads each file when it runs. The `timeout` wait ([BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait.md)) keeps its restriction to `GET` and `HEAD`. The load check also fails a step that sets `timeout` together with `bodyFile` or `multipart`. An upload is never repeated.
 
 ### Paths
 
@@ -85,7 +85,7 @@ The bytes stay out of the record. A reader can tell which fixture a run sent, an
 
 The `into` field is a selector. The `files` field lists paths under the same rules as above. The Playwright driver gains a `choose_files` method. It resolves the selector with a dedicated query. The query covers every `input[type=file]`, hidden ones included. The ordinary snapshot skips an element with no box, so it would never find a hidden input. The uniqueness check still applies to the query's matches. The method then calls Playwright's `set_input_files` on the matched element handle. That call sets the files and triggers the page's `input` and `change` events without a dialog.
 
-The selector may match a hidden input, a common layout behind a styled button. The occlusion check refuses to act on a covered element. It does not apply here, because `set_input_files` sends no pointer input. An ambiguous selector still fails at once (prime directive 2). A match that is not a file input fails with a message naming the element.
+The selector may match a hidden input, a common layout behind a styled button. The occlusion check refuses to act on a covered element. It does not apply here, because `set_input_files` sends no pointer input. An ambiguous selector still fails at once (prime directive 2). The check counts matches among the file inputs the query returned, not the whole snapshot. A selector that is ambiguous for `tap` can thus be unique here. A selector that matches no file input fails as not found, naming the selector.
 
 Every other driver raises the unsupported-action error that `select_photos` raises on the web backend. Preflight refuses a scenario that uses `chooseFiles` on a backend without the capability. It treats the step like other capability-bound steps.
 
@@ -102,7 +102,7 @@ Every other driver raises the unsupported-action error that `select_photos` rais
 | # | Work | Main files | Done when | Depends on |
 |---|---|---|---|---|
 | 1 | Add `bodyFile` and `multipart` with load checks and path containment | `http_request.py`, `scenario/load_expanded.py`, `run/cli.py` | Each rule in this section stops a bad scenario from loading | none |
-| 2 | Send the new bodies and record file evidence | `handlers/http.py`, `orchestrator/loop/_step_runner.py`, the report | A stub server receives identical bytes and correct parts, and the report shows each file's record | 1 |
+| 2 | Send the new bodies and record file evidence | `handlers/http.py`, `orchestrator/loop/_step_runner.py`, the report | A stub server receives identical bytes and correct parts. A part header with a line break or a double quote fails the step. The report shows each file's record | 1 |
 | 3 | Add `chooseFiles` with its capability, preflight entry, and Playwright method | `scenario/models`, `drivers/dom.py`, `drivers/base/capability.py`, `capability/capability_preflight.py`, `drivers/tracing.py`, `playwright_driver.py` | A test page's `change` handler gets the file through a hidden input, and preflight refuses the step elsewhere | 1 |
 | 4 | Update the documents in both languages | `docs/scenarios.md`, `docs/dsl-grammar.md`, `docs/architecture.md` | The three pages describe both steps and their limits | 2, 3 |
 

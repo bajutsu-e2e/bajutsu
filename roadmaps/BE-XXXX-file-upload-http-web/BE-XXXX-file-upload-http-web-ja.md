@@ -35,7 +35,7 @@
 | `bodyFile` | 1 つのファイルのバイト列を、そのまま送る |
 | `multipart` | パートの一覧。各パートは `name` と、`value` または `file` を持つ |
 
-`multipart` の各パートは、独自の `contentType` と `filename` を持てます。`filename` のデフォルトは、ファイルのベース名です。境界文字列の生成と、リクエストの `Content-Type` の設定は、ステップが行います。`multipart` と同時に `Content-Type` ヘッダー（大文字小文字を区別せずに照合）を指定したシナリオは、読み込みに失敗します。手書きのヘッダーでは、ステップが生成する境界文字列を表せないからです。`bodyFile` では、シナリオが `headers` に `Content-Type` を書きます。省略した場合は `application/octet-stream` を使います。
+`multipart` の各パートは、独自の `contentType` と `filename` を持てます。`filename` のデフォルトは、ファイルのベース名です。`name`、`filename`、`contentType` には、復帰、改行、二重引用符を含められず、含む場合はステップが失敗します。これにより、`${...}` の置換でパートのヘッダーを偽造できません。境界文字列はステップが生成し、どのパートのバイト列にも現れないことを確かめます。そのうえで、リクエストの `Content-Type` を設定します。`multipart` と同時に `Content-Type` ヘッダー（大文字小文字を区別せずに照合）を指定したシナリオは、読み込みに失敗します。手書きのヘッダーでは、ステップが生成する境界文字列を表せないからです。`bodyFile` では、シナリオが `headers` に `Content-Type` を書きます。省略した場合は `application/octet-stream` を使います。
 
 ```yaml
 - http: { method: POST, url: "https://api.example.test/v1/audio", bodyFile: fixtures/sample.wav,
@@ -50,7 +50,7 @@
     status: 201
 ```
 
-ステップは、実行するたびにファイルを読みます。`timeout` による待機（[BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait-ja.md)）は、`GET` と `HEAD` に限る制約を保ちます。アップロードを繰り返すことはありません。
+ステップは、実行するたびにファイルを読みます。`timeout` による待機（[BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait-ja.md)）は、`GET` と `HEAD` に限る制約を保ちます。`timeout` を `bodyFile` か `multipart` と同時に指定したステップも、読み込み検査で弾きます。アップロードを繰り返すことはありません。
 
 ### パス
 
@@ -70,7 +70,7 @@
 - chooseFiles: { into: { id: upload-input }, files: [fixtures/sample.pdf] }
 ```
 
-`into` はセレクターで、`files` は上記と同じ規則に従うパスの一覧です。Playwright ドライバーに `choose_files` メソッドを加え、隠れたものを含む `input[type=file]` 要素だけを対象にした専用の問い合わせで、セレクターを解決します。通常のスナップショットは大きさを持たない要素を除くため、隠れた入力要素を見つけられません。問い合わせの結果にも、一意性の検査を適用します。そのうえで、一致した要素のハンドルに対して Playwright の `set_input_files` を呼びます。ダイアログを開かずに、ファイルを設定し、ページの `input` イベントと `change` イベントを発火します。セレクターは、隠れた入力要素にも一致できます。装飾したボタンの裏に入力要素を隠すページが多いためです。覆われた要素への操作を拒む遮蔽の判定は、このステップには適用しません。`set_input_files` はポインターのイベントを送らないからです。曖昧なセレクターは、これまでどおり直ちに失敗します（最優先原則 2）。一致した要素がファイル入力でない場合は、その要素を示すメッセージで失敗します。
+`into` はセレクターで、`files` は上記と同じ規則に従うパスの一覧です。Playwright ドライバーに `choose_files` メソッドを加え、隠れたものを含む `input[type=file]` 要素だけを対象にした専用の問い合わせで、セレクターを解決します。通常のスナップショットは大きさを持たない要素を除くため、隠れた入力要素を見つけられません。問い合わせの結果にも、一意性の検査を適用します。そのうえで、一致した要素のハンドルに対して Playwright の `set_input_files` を呼びます。ダイアログを開かずに、ファイルを設定し、ページの `input` イベントと `change` イベントを発火します。セレクターは、隠れた入力要素にも一致できます。装飾したボタンの裏に入力要素を隠すページが多いためです。覆われた要素への操作を拒む遮蔽の判定は、このステップには適用しません。`set_input_files` はポインターのイベントを送らないからです。曖昧なセレクターは、これまでどおり直ちに失敗します（最優先原則 2）。一意性は、スナップショット全体ではなく、問い合わせが返したファイル入力の中で数えます。そのため、`tap` では曖昧なセレクターも、ここでは一意になりえます。どのファイル入力にも一致しないセレクターは、セレクターを示して「見つからない」として失敗します。
 
 ほかのドライバーは、web バックエンドの `select_photos` が返すのと同じ、未対応の操作のエラーを返します。この機能を持たないバックエンドで `chooseFiles` を使うシナリオは、事前検査が、機能に依存するほかのステップと同じ方法で弾きます。
 
@@ -87,7 +87,7 @@
 | # | 作業 | 主なファイル | 完了条件 | 依存 |
 |---|---|---|---|---|
 | 1 | `bodyFile` と `multipart` をモデルに加え、読み込み検査とパスの閉じ込めを付ける | `http_request.py`、`scenario/load_expanded.py`、`run/cli.py` | 本節の各規則が、不正なシナリオの読み込みを止める | なし |
-| 2 | 新しい本文を送り、ファイルの証跡を記録する | `handlers/http.py`、`orchestrator/loop/_step_runner.py`、レポート | スタブサーバーが一致する本文と正しいパートを受け取り、レポートに各ファイルの記録が出る | 1 |
+| 2 | 新しい本文を送り、ファイルの証跡を記録する | `handlers/http.py`、`orchestrator/loop/_step_runner.py`、レポート | スタブサーバーが一致する本文と正しいパートを受け取る。改行か二重引用符を含むパートのヘッダーでステップが失敗する。レポートに各ファイルの記録が出る | 1 |
 | 3 | `chooseFiles` を、機能の宣言、事前検査、Playwright ドライバーとともに加える | `scenario/models`、`drivers/dom.py`、`drivers/base/capability.py`、`capability/capability_preflight.py`、`drivers/tracing.py`、`playwright_driver.py` | 隠れた入力要素でも `change` ハンドラーがファイルを受け取り、ほかのバックエンドでは事前検査が弾く | 1 |
 | 4 | 日英の文書を更新する | `docs/scenarios.md`、`docs/dsl-grammar.md`、`docs/architecture.md` | 3 つのページが、両ステップとその制限を説明している | 2、3 |
 
