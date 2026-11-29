@@ -10,7 +10,7 @@
 | 状態 | **承認済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
 | トピック | シナリオ記述機能 |
-| 関連 | [BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps-ja.md)、[BE-0054](../BE-0054-web-backend-completion/BE-0054-web-backend-completion-ja.md)、[BE-0437](../BE-0437-multi-target-step-groups/BE-0437-multi-target-step-groups-ja.md)、[BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait-ja.md)、[BE-0516](../BE-0516-parse-json-step/BE-0516-parse-json-step-ja.md) |
+| 関連 | [BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps-ja.md)、[BE-0054](../BE-0054-web-backend-completion/BE-0054-web-backend-completion-ja.md)、[BE-0446](../BE-0446-multi-target-use-components/BE-0446-multi-target-use-components-ja.md)、[BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait-ja.md)、[BE-0516](../BE-0516-parse-json-step/BE-0516-parse-json-step-ja.md) |
 <!-- /BE-METADATA -->
 
 ## はじめに
@@ -57,9 +57,10 @@
 | `timeout` を持つ子 | 読み込みエラー。繰り返す待機は、各リクエストの開始時刻を曖昧にするため |
 | 子が 2 つ未満、または 32 を超える | 読み込みエラー。32 は安全のための上限で、後続の項目で引き上げられる |
 | 同じ変数を指す 2 つの保存（1 つの子の中でも、子どうしでも） | 読み込みエラー。最終的な値がタイミングで変わるため |
+| `status` を持つ子 | 読み込みエラー。子ごとの状態コードは勝者を名指しすることになり、勝者はサーバーが決めるため |
 | `statusCounts` の合計が子の数と違う | 読み込みエラー。検査がすべての子を覆う必要があるため |
 
-`parallel` ステップ自身は、通常の `target` の規則に従います。対象の検査は、ターゲットグループ（[BE-0437](../BE-0437-multi-target-step-groups/BE-0437-multi-target-step-groups-ja.md)）が中のステップを自分の対象に解決するのと同じく、子をこのステップの対象に解決します。
+`parallel` ステップ自身は、通常の `target` の規則に従います。対象の検査は、このステップの `target` を呼び出し元の対象として子をたどります。`group:` ステップの中のステップも、同じ方法でたどります（[BE-0446](../BE-0446-multi-target-use-components/BE-0446-multi-target-use-components-ja.md)）。子は自分の `target` を持つ必要がなく、ステップの下に入れ子のまま残ります。
 
 `parallel` ステップは、ステップを置ける場所ならどこにでも置けます。たとえば、`if`、`forEach`、コンポーネントの中です。
 
@@ -71,21 +72,20 @@
 
 ステップが始まる時点で、ランナーはすべての子の `${...}` を置換します。子が、兄弟の保存した変数を読むことはありません。次に、すべてのリクエストを用意し、1 つの開始ゲートで同時に放ちます。リクエストは、ごく短い間隔で出ていきます。各リクエストの上限は、`http` ステップと同じ 30 秒です。ステップは、すべての子が終わるまで待ちます。
 
-ランナーは、最後の子が終わってから結果を保存します。保存の順は、シナリオに書かれた順です。最終的な変数は、どのリクエストが先に終わったかに左右されません。`${secrets.*}` から読んだ値は、単独の `http` ステップと同じく、マスクされたままです。
+ランナーは、最後の子が終わってから結果を保存します。保存の順は、シナリオに書かれた順です。最終的な変数は、どのリクエストが先に終わったかに左右されません。保存は、ステップの合否によらず行います。そのため、`on: failure` の `cleanup` ルールで、競合が作ったデータを削除できます。単独の `http` ステップは、状態コードの検査に合格したときにしか `saveBody` を書かない点が異なります。応答を受け取らなかった子の変数は、未設定のまま残ります。`${secrets.*}` から読んだ値は、単独の `http` ステップと同じく、マスクされたままです。
 
-ステップが合格する条件は、次の 3 つがすべて成り立つことです。
+ステップが合格する条件は、次の 2 つがともに成り立つことです。
 
 | 条件 | 内容 |
 |---|---|
 | 応答の受信 | すべてのリクエストが応答を受け取った |
-| 子の `status` | `status` を持つ子が、その状態コードを受け取った |
 | `statusCounts` | 指定がある場合、受け取った状態コードの多重集合が一致した |
 
 条件を満たさないときは、すべての子が終わってからステップが失敗します。理由には、子ごとに位置と状態コード（またはエラーの種類）を並べ、受け取った状態コードごとの個数を添えます。エラーの種類は、許可されないスキーム、リクエストのエラー、時間切れの 3 つです。
 
 エラーメッセージ、Uniform Resource Locator（URL）、本文は、理由に引用しません。どれも秘密やホスト名を含みうるためです。
 
-実行がキャンセルされると、待機はすぐに終わります。すでに送ったリクエストは、それぞれの上限の範囲内で終わります。ランナーは、その結果を捨てます。
+実行がキャンセルされると、待機はすぐに終わります。すでに送ったリクエストは、それぞれの上限の範囲内で終わります。ランナーは、その結果を捨てます。各リクエストは、`usbmux` と `adb` のドライバーがすでに使っているのと同じく、デーモンスレッドで動かします。そのため、キャンセルの処理もインタプリタの終了も、30 秒の上限を待ちません。
 
 `sleep` や `timeout` の待機と同じく、このステップはアクションのハンドラーではなく、実行ループが直接実行します。そのため、実行の時計とキャンセルの通知を受け取れます。実行記録の開始時刻の差も、その時計から取ります。
 
@@ -122,7 +122,7 @@
 |---|---|---|---|---|
 | 1 | `http` ステップに `saveStatus` を追加 | `http_request.py`、`handlers/http.py` | 200、404、500 の状態コードが `vars.*` に入ることをテストで確認 | なし |
 | 2 | `parallel` のモデルと読み込み検査を追加 | `scenario/models/actions/`、`scenario/models/steps/step.py`、`scenario/models/scenario/_targets.py`、`scenario/expand.py`、`analysis/audit/_functions.py`、`capability/capability_preflight.py`、`orchestrator/evidence_rules.py`、`orchestrator/loop/_step_runner.py` | 規則ごとに読み込みに失敗するシナリオがあり、入れ子のステップをたどる処理がすべて `parallel.steps` を訪れる | 1 |
-| 3 | 子の同時実行と交換の記録を追加 | `orchestrator/loop/_functions.py`、`orchestrator/actions/handlers/`、`orchestrator/types/step_outcome.py`、`report/manifest.py`、`report/load.py`、レポートの描画 | 全リクエストが届くまで応答を保留するスタブサーバーで、ステップが合格 | 2 |
+| 3 | 子の同時実行と交換の記録を追加 | `orchestrator/loop/_functions.py`、`orchestrator/actions/handlers/`、`orchestrator/types/step_outcome.py`、`report/manifest.py`、`report/load.py`、レポートの描画 | 全リクエストが届くまで応答を保留するスタブサーバーで、ステップが合格し、キャンセルが保留中のリクエストを待たずに戻る | 2 |
 | 4 | 日英の文書とコード生成のラベルを更新 | `docs/scenarios.md`、`docs/dsl-grammar.md`、`docs/architecture.md` と日本語版、`codegen/common/_functions.py`、`codegen/xcuitest.py`、`codegen/playwright.py`、`codegen/uiautomator.py` | 3 ページにステップと限界を記載し、各エミッターが `parallel` にラベル付きの `// TODO` を書く | 3 |
 
 作業 3 のスタブサーバーは、ランナーの所要時間を測らずに重なりを証明します。スタブは、すべてのリクエストが届くまで応答を保留します。早めに解放したリクエストには、シナリオが期待しない 504 を返します。そのため、順に送るランナーは失敗します。解放までの時間は十分に長い固定値で、負荷の高いホストで 2 つのリクエストが届く間隔を大きく上回ります。遅いランナーでも、テストが不安定になることはありません。

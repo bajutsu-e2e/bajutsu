@@ -10,7 +10,7 @@
 | Status | **Approved** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
 | Topic | Scenario authoring features |
-| Related | [BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps.md), [BE-0054](../BE-0054-web-backend-completion/BE-0054-web-backend-completion.md), [BE-0437](../BE-0437-multi-target-step-groups/BE-0437-multi-target-step-groups.md), [BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait.md), [BE-0516](../BE-0516-parse-json-step/BE-0516-parse-json-step.md) |
+| Related | [BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps.md), [BE-0054](../BE-0054-web-backend-completion/BE-0054-web-backend-completion.md), [BE-0446](../BE-0446-multi-target-use-components/BE-0446-multi-target-use-components.md), [BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait.md), [BE-0516](../BE-0516-parse-json-step/BE-0516-parse-json-step.md) |
 <!-- /BE-METADATA -->
 
 ## Introduction
@@ -64,11 +64,13 @@ exchanges with their start offsets. A reader can then see that the requests over
 | A child with `timeout` | Load error, because a repeating wait blurs when each request starts |
 | Fewer than two children, or more than 32 | Load error, with 32 as a guard that a later item can raise |
 | Two saves naming one variable, within one child or across children | Load error, because the final value would depend on timing |
+| A child that sets `status` | Load error, because a per-child status names the winner, and the server picks it |
 | `statusCounts` that sum to a different number than the children | Load error, because the check must cover every child |
 
-The `parallel` step itself follows the ordinary `target` rule. The target checks resolve its
-children to that target. A target group
-([BE-0437](../BE-0437-multi-target-step-groups/BE-0437-multi-target-step-groups.md)) resolves its steps to its own target in the same way.
+The `parallel` step itself follows the ordinary `target` rule. The target checks walk its children
+with the step's own `target` as their caller. They walk a `group:` step's steps the same way
+([BE-0446](../BE-0446-multi-target-use-components/BE-0446-multi-target-use-components.md)). A child needs no `target` of its own, and the children
+stay nested under the step.
 
 A `parallel` step may sit wherever a step may sit, such as inside `if`, `forEach`, or a component.
 
@@ -88,13 +90,15 @@ start gate. The requests leave within a short time of each other. Each request k
 ceiling of the `http` step. The step waits until every child has finished.
 
 The runner stores the results after the last child finishes, in the order the scenario lists them.
-The final variables never depend on which request finished first. A value read from a `${secrets.*}`
+The final variables never depend on which request finished first. The runner stores them whether
+the step passes or fails. A `cleanup` rule with `on: failure` can then delete what the race created.
+A single `http` step differs here, because it writes `saveBody` after a passing status check alone.
+A child that got no response leaves its variables unset. A value read from a `${secrets.*}`
 token stays masked, as it does for a single `http` step.
 
-The step passes when all three conditions hold:
+The step passes when both conditions hold:
 
 - Every request received a response.
-- Every child that sets `status` received that status.
 - The received statuses match `statusCounts` as a multiset, when the step sets it.
 
 Otherwise the step fails, and it fails after every child has finished. The reason lists each child
@@ -105,7 +109,9 @@ The reason never quotes an error message, a Uniform Resource Locator (URL), or a
 may carry a secret or a server name.
 
 A cancelled run leaves the wait at once. A request already in flight ends within its own ceiling.
-The runner discards that result.
+The runner discards that result. Each request runs on a daemon thread, the pattern the `usbmux`
+and `adb` drivers already use. Neither the cancel path nor the interpreter's exit then waits out the
+30-second ceiling.
 
 Like `sleep` and a `timeout` wait, the run loop dispatches the step itself, not an action handler.
 The step thus receives the run's clock and its cancel source. The offsets in the run record come
@@ -149,8 +155,8 @@ deterministic. It uses no fixed pause, it bounds the wait, and its verdict ignor
 |---|---|---|---|---|
 | 1 | Add `saveStatus` to the `http` step | `http_request.py`, `handlers/http.py` | A test shows the status in `vars.*` for 200, 404, and 500 | none |
 | 2 | Add the `parallel` model and its load checks | `scenario/models/actions/`, `scenario/models/steps/step.py`, `scenario/models/scenario/_targets.py`, `scenario/expand.py`, `analysis/audit/_functions.py`, `capability/capability_preflight.py`, `orchestrator/evidence_rules.py`, `orchestrator/loop/_step_runner.py` | Each load rule has a scenario that fails to load, and every walker over nested steps visits `parallel.steps` | 1 |
-| 3 | Run the children together and record the exchanges | `orchestrator/loop/_functions.py`, `orchestrator/actions/handlers/`, `orchestrator/types/step_outcome.py`, `report/manifest.py`, `report/load.py`, the report renderer | A stub server that holds each request until all arrive lets the step pass | 2 |
-| 4 | Update the documents and the codegen label in both languages | `docs/scenarios.md`, `docs/dsl-grammar.md`, `docs/architecture.md`, `codegen/common/_functions.py`, `codegen/xcuitest.py`, `codegen/playwright.py`, `codegen/uiautomator.py` | The three pages describe the step, and each emitter writes a labeled `// TODO` for `parallel` | 3 |
+| 3 | Run the children together and record the exchanges | `orchestrator/loop/_functions.py`, `orchestrator/actions/handlers/`, `orchestrator/types/step_outcome.py`, `report/manifest.py`, `report/load.py`, the report renderer | A stub server that holds each request until all arrive lets the step pass, and a cancel returns without waiting for held requests | 2 |
+| 4 | Update the documents and the codegen label in both languages | `docs/scenarios.md`, `docs/dsl-grammar.md`, `docs/architecture.md` and their `docs/ja/` mirrors, `codegen/common/_functions.py`, `codegen/xcuitest.py`, `codegen/playwright.py`, `codegen/uiautomator.py` | The three pages describe the step in both languages, and each emitter writes a labeled `// TODO` for `parallel` | 3 |
 
 The stub server in work item 3 proves the overlap without timing the runner. The stub holds each
 request until all have arrived. When the release window ends first, the stub answers with 504 as
