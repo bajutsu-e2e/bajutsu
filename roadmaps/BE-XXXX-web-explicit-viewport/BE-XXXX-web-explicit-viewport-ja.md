@@ -23,7 +23,7 @@ web の[ターゲット](../../docs/ja/glossary.md#target-app-device)は、ブ�
 
 ## 動機
 
-[BE-0228](../BE-0228-web-device-mode-emulation/BE-0228-web-device-mode-emulation-ja.md) では、`runsOn.browser.emulate` に Playwright のデバイスプリセットを指定できます。プリセットは、viewport、device scale factor、`is_mobile`、`has_touch`、UA の 5 つをまとめて変えます。BE-0228 の設計には、viewport を指定できる明示モードも書かれていました。しかし出荷されたのはプリセットだけです。「デスクトップで幅 768 ピクセル」とは指定できず、実行が始まった後にサイズを変えるシナリオも書けません。
+[BE-0228](../BE-0228-web-device-mode-emulation/BE-0228-web-device-mode-emulation-ja.md) では、`runsOn.browser.emulate` に Playwright のデバイスプリセットを指定できます。プリセットは、viewport、device scale factor、`is_mobile`、`has_touch`、UA の 5 つをまとめて変えます。BE-0228 の設計には、viewport を指定できる明示モードも書かれていました。しかし出荷されたのはプリセットだけで、「デスクトップで幅 768 ピクセル」とは指定できません。また、BE-0228 は `setViewport` ステップを名指しで却下しました。命令的なリサイズが、シナリオ途中の非決定的な変化を招くという理由です。この項目は、その決定を覆し、理由には設計で答えます。リサイズの後には条件待ちを置き、各シナリオは target のサイズの新しいブラウザで始まります。
 
 この不足から、4 つの要望が生まれます。
 
@@ -65,18 +65,18 @@ targets:
 
 ```yaml
 steps:
-  - setViewport: { width: 375, height: 812 }
+  - setViewport: { width: 375, height: 812, timeout: 5 }
   - assert:
       - visible: { id: menu-toggle }
 ```
 
-このステップは、target のキーと同じ `width` と `height` を取ります。ドライバーは、ページに対して Playwright の `set_viewport_size` を呼びます。その後、`window.innerWidth` と `window.innerHeight` が新しいサイズを報告するまで待ちます。このステップは、待ちの上限を秒で示す任意の `timeout` を取ります。リサイズは通常すぐに反映されるため、デフォルトは 5 秒です。この待ちは条件待ちで、固定の待ち時間は入りません。ページがサイズを報告しない場合、ステップは両方のサイズをメッセージに含めて失敗します。
+このステップは、target のキーと同じ `width` と `height` を取ります。ドライバーは、ページに対して Playwright の `set_viewport_size` を呼びます。その後、`window.innerWidth` と `window.innerHeight` が新しいサイズを報告するまで待ちます。ほかの条件待ちのステップと同じく、このステップは待ちの上限を秒で示す `timeout` を必須とします。そのため、作成者が上げられる数値は常にシナリオに書かれます。この待ちは条件待ちで、固定の待ち時間は入りません。ページがサイズを報告しない場合、ステップは両方のサイズをメッセージに含めて失敗します。
 
 このステップが変えるのは viewport だけです。Playwright は、スケール、UA、タッチ入力をコンテキストの作成時に固定し、動いているページではこれらを変えられません。そのため、ステップは `deviceScaleFactor` を受け付けません。プリセットを切り替えるステップには新しいコンテキストが必要で、ページの状態が失われます。
 
 **リサイズの有効範囲。** リサイズは、シナリオの終わりまで続きます。`relaunch` ステップは同じページを開き直し、新しいサイズを保ちます。各シナリオは target の設定から作った新しいブラウザで動くため、target のサイズで始まります。クロールの `reset_context` と `relaunch` も、同じ値からコンテキストを作ります。2 つのシナリオが、実行の順序に依存することはありません。
 
-**capability による制限。** このステップは、新しい capability の `viewportResize` を必要とします。Playwright ドライバーは、この capability を `CAPABILITIES` に含めます。実行時の capability の集合は、`capabilities_for_run` が作ります。この関数は、iOS の実機向けバックエンドですでに設定に応じた絞り込みをしています。target の `emulate` がプリセットを指定するときは、この関数が `viewportResize` を集合から外します。動いているドライバーの `capabilities()` も同じように絞り込むため、2 つの集合は一致します。`emulate` にプリセットを指定したコンテキストは `is_mobile` を設定するため、ページ自身の viewport の meta タグがレイアウトの幅を決めることがあります。すると報告されるサイズが指定値と一致せず、正しいリサイズでも待ちがタイムアウトします。iOS と Android のバックエンドは、この capability を宣言しません。capability のプリフライトは、別のバックエンドでこのステップを使うシナリオを、シナリオの開始前に失敗させます。`navigate` と `selectOption` のステップも同じ形です。設定の読み込みが target のキーとプリセットの併用を拒むのと同じく、この検査はプリセットを指定した target でのステップを拒みます。
+**capability による制限。** このステップは、新しい capability の `viewportResize` を必要とします。Playwright ドライバーは、この capability を `CAPABILITIES` に含めます。実行時の capability の集合は、`capabilities_for_run` が作ります。この関数は、iOS の実機向けバックエンドですでに設定に応じた絞り込みをしています。target の `emulate` がプリセットを指定するときは、この関数が `viewportResize` を集合から外します。動いているドライバーの `capabilities()` も同じように絞り込むため、2 つの集合は一致します。`emulate` にプリセットを指定したコンテキストは `is_mobile` を設定するため、ページ自身の viewport の meta タグがレイアウトの幅を決めることがあります。すると報告されるサイズが指定値と一致せず、正しいリサイズでも待ちがタイムアウトします。iOS と Android のバックエンドは、この capability を宣言しません。capability のプリフライトは、別のバックエンドでこのステップを使うシナリオを、シナリオの開始前に失敗させます。ステップの位置は、`navigate` と同じく `_deep_step_locations` で集めます。この走査は、`web:` や `app:` のブロックと割り込みの中で入れ子になったステップにも届きます。`selectOption` が使う浅い走査では、入れ子の `setViewport` が通り抜け、遅い失敗になります。設定の読み込みが target のキーとプリセットの併用を拒むのと同じく、この検査はプリセットを指定した target でのステップを拒みます。serve のルーティングは静的なままです。ルートは target の設定を持たないため、`web` のルートは `viewportResize` を宣言します。プリセットの target のジョブは web のワーカーに届き、そのワーカーの実行時のプリフライトが、シナリオの開始前にステップを拒みます。
 
 **コード生成。** Playwright のジェネレーターは、このステップに対して `page.setViewportSize` を出力します。XCUITest と UI Automator のジェネレーターは、`navigate` と同じく、web 専用で生成しないことを示す `// TODO` 行を出力します。
 
@@ -90,9 +90,9 @@ steps:
 |---|---|
 | 設定項目 | web のブラウザモデルに `viewport` と `deviceScaleFactor` を加え、値の範囲を検査します。`emulate` のプリセットとの組み合わせは失敗にします。`unpack_conditions` が条件として扱わないキーの一覧に、`emulate` と並べて 2 つのキーを加えます。 |
 | コンテキストへの反映 | 値を `new_context` に渡し、`reset_context` と `relaunch` をまたいで保ちます。 |
-| `setViewport` ステップ | シナリオのスキーマとハンドラーにステップを加えます。リサイズの後、任意の `timeout` の範囲で、報告されたサイズを待ちます。 |
-| ドライバーのインタフェース、capability、コード生成 | `Driver` Protocol に `set_viewport` を加えます。web 以外の各ドライバー（XCUITest、XCUITest live、adb、WebView、fake）には、`UnsupportedAction` を送出するスタブを置きます。tracing のラッパーがメソッドを転送するよう、`_TRACED_METHODS` に `set_viewport` を加えます。Playwright ドライバーの `CAPABILITIES` に `viewportResize` を加えます。プリセットの target では、`capabilities_for_run` と動いているドライバーの `capabilities()` からこれを外します。Playwright のジェネレーターでステップを出力し、ほかのジェネレーターでは web 専用の `// TODO` 行を出力します。 |
-| テスト | コンテキストの引数、変わらないデフォルト、衝突エラーを確かめます。マトリックスの全ブラウザで同じサイズになることと、reset と relaunch をまたぐ安定性も確かめます。ステップの待ちとタイムアウトのメッセージ、次のシナリオが target のサイズで始まることも確かめます。モバイルのバックエンドでのプリフライトと、プリセットの target で `capabilities_for_run` が `viewportResize` を外すことも確かめます。 |
+| `setViewport` ステップ | シナリオのスキーマとハンドラーにステップを加えます。リサイズの後、必須の `timeout` の範囲で、報告されたサイズを待ちます。 |
+| ドライバーのインタフェース、capability、コード生成 | `Driver` Protocol に `set_viewport` を加えます。web 以外の各ドライバー（XCUITest、XCUITest live、adb、WebView）には、`UnsupportedAction` を送出するスタブを置きます。fake ドライバーは、`selectOption` や `navigate` と同じくリサイズを記録して `viewportResize` を宣言し、ハンドラーのテストに使えるようにします。tracing のラッパーがメソッドを転送するよう、`_TRACED_METHODS` に `set_viewport` を加えます。Playwright ドライバーの `CAPABILITIES` に `viewportResize` を加えます。プリセットの target では、`capabilities_for_run` と動いているドライバーの `capabilities()` からこれを外します。ルートと実行時の集合が常に一致するとする `capabilities_for_route` の docstring を更新します。ステップの位置は `_deep_step_locations` で集めます。Playwright のジェネレーターでステップを出力し、ほかのジェネレーターでは web 専用の `// TODO` 行を出力します。 |
+| テスト | コンテキストの引数、変わらないデフォルト、衝突エラーを確かめます。マトリックスの全ブラウザで同じサイズになることと、reset と relaunch をまたぐ安定性も確かめます。ステップの待ちとタイムアウトのメッセージ、次のシナリオが target のサイズで始まることも確かめます。モバイルのバックエンドでのプリフライトと、プリセットの target で `capabilities_for_run` が `viewportResize` を外すことも確かめます。モバイルの target で `web:` ブロックに入れ子になった `setViewport` も確かめます。`viewportResize` のドライバー適合テストを加え、capability を持たないバックエンドが `UnsupportedAction` を送出することを確かめます。 |
 | ドキュメント | キーを `docs/configuration.md` と `docs/drivers.md` に、ステップをシナリオのリファレンスに書き、`docs/ja/` の対応ページも更新します。プリセットとの併用を禁じる規則と、サイズを指定した target が専用の `paths.baselines` を持つ規則も書きます。`setViewport` の前後の `visual` アサーションには別の baseline 名が必要なことも書きます。 |
 
 この提案は、prime directives の範囲に収まります。viewport は固定のデータで、ステップの待ちは条件待ちなので、run と CI のゲートにモデルは入りません（原則 1）。固定のサイズと、待ちを伴うリサイズが、レイアウトの再現性を保ちます（原則 2）。サイズは target の設定に置き、ステップはほかの web 専用ステップと同じ capability の制限を通ります（原則 3）。
@@ -104,7 +104,7 @@ steps:
 | 近いプリセットを使う | プリセットは、サイズと一緒に UA とタッチ入力も変えます。この項目が取り除く混在そのものです。 |
 | プリセットの UA を残し、`viewport` で上書きする | プリセットが想定しないサイズにモバイルの UA が載ります。組み合わせを失敗にすれば、意味が 1 つに決まり、テストも 1 つで済みます。 |
 | 設定で独自のプリセットを定義する（例：`devices: { tablet-width: { viewport, userAgent } }`） | 柔軟ですが、よくある「幅だけ変えたい」には大げさです。ここで提案するキーを壊さずに、あとの項目で加えられます。 |
-| target の設定だけにし、ステップを設けない | BE-0228 は、実行中の環境を安定させるために、デバイス設定をシナリオから外しました。しかし target 単位のサイズでは、リサイズ時の挙動を試せません。このステップは新しいサイズを待ち、各シナリオを target のサイズから始めるので、必要な安定は保たれます。 |
+| target の設定だけにし、ステップを設けない | BE-0228 は、実行中の環境を安定させるために、ステップを却下しました。しかし target 単位のサイズでは、リサイズ時の挙動を試せません。このステップは新しいサイズを待ち、各シナリオを target のサイズから始めるので、必要な安定は保たれます。 |
 | 実行中にプリセットを切り替えるステップ | プリセットは UA とタッチ入力を変えるため、新しいコンテキストが必要です。新しいコンテキストはページの状態を失うので、このステップは relaunch と変わらなくなります。 |
 
 ## 進捗
@@ -115,7 +115,7 @@ steps:
 
 - [ ] 設定項目（`viewport` と `deviceScaleFactor`、`emulate` との衝突検査）
 - [ ] コンテキストへの反映（`new_context` の引数、`reset_context` と `relaunch` をまたぐ安定性）
-- [ ] `setViewport` ステップ（スキーマ、ハンドラー、サイズの待ち、`timeout`）
+- [ ] `setViewport` ステップ（スキーマ、ハンドラー、サイズの待ち、必須の `timeout`）
 - [ ] ドライバーのインタフェース、capability、コード生成（`set_viewport`、`viewportResize`、ジェネレーター）
 - [ ] テスト
 - [ ] ドキュメント（`configuration.md`、`drivers.md`、シナリオのリファレンス、両言語、baseline の規則を含む）
