@@ -106,10 +106,12 @@ runner は、コマンドの後、`new_context` の前に、ブロックを解�
 `storageState` のパスは、トークンの置換後に、suite のルートを基準に解決します。
 
 解決後のパスを置ける場所は 2 つです。
-シナリオに直接書いたパスは、suite のルートの内側に限ります（[BE-0174](../BE-0174-scenario-ref-path-containment/BE-0174-scenario-ref-path-containment-ja.md)）。
-コマンドが生成する状態ファイルは、シナリオごとの作業ディレクトリに置きます。
+`${hooks.*}` のトークンを含まないパスは、suite のルートの内側に限ります（[BE-0174](../BE-0174-scenario-ref-path-containment/BE-0174-scenario-ref-path-containment-ja.md)）。
+`${hooks.*}` のトークンから解決したパスは、シナリオごとの作業ディレクトリの内側に限ります。包含の検査は、この作業ディレクトリを 2 つ目のルートとして受け入れます。それ以外の場所に解決したパスは検査で失敗し、エラーはフィールド名を示します。
+コマンドが生成する状態ファイルは、この作業ディレクトリに置きます。
 Bajutsu は、シナリオの `beforeScenario` のコマンドより前にこのディレクトリを作り、そのパスを `BAJUTSU_SCRATCH_DIR` としてコマンドに渡します。シナリオの `afterScenario` のコマンドの後で、このディレクトリを削除します。
 作業ディレクトリは suite のツリーとも実行ディレクトリとも別の場所にあるので、生きたトークンが git の作業ツリーや証跡に残りません。
+BE-0491 の `sandbox` モードでは、作業ディレクトリを書き込み可能にしてコンテナへマウントし、`BAJUTSU_SCRATCH_DIR` をコンテナ内のパスに書き換えます。BE-0491 が `BAJUTSU_OUTPUT` を書き換えるのと同じ扱いです。解決した `storageState` のパスがコンテナ内のその場所を指すときは、包含の検査とドライバの読み込みより前に、ホスト側のパスへ戻します。これで、検査はホスト側の作業ディレクトリを見て、ドライバはエントリが書いたファイルを読めます。
 
 [BE-0031](../BE-0031-data-driven-scenarios/BE-0031-data-driven-scenarios-ja.md) は、`data` の行を、ロード時に 1 本ずつのシナリオへ展開します。
 展開された各シナリオは、自分のブラウザコンテキストを起動します。
@@ -155,7 +157,8 @@ route ハンドラが見るのも、リダイレクトの連鎖の最初の宛�
 同じ origin へのリクエストが外部の ID プロバイダへリダイレクトすると、注入したヘッダはすべてそこへ届きます。ハンドラは、その遷移を見ません。
 
 そこで、ハンドラはリダイレクトを自分で追います。
-条件に合うリクエストには、元のリクエストヘッダに注入するヘッダを（名前を小文字にそろえ、ページが送る同名のヘッダを置き換えます）重ねて `route.fetch(headers={**request.headers, **{k.lower(): v for k, v in values.items()}}, max_redirects=0)` を呼び、応答を `route.fulfill` で返します。
+条件に合うリクエストには、元のリクエストの全ヘッダに注入するヘッダを（名前を小文字にそろえ、ページが送る同名のヘッダを置き換えます）重ねて `route.fetch(headers={**request.all_headers(), **{k.lower(): v for k, v in values.items()}}, max_redirects=0)` を呼び、応答を `route.fulfill` で返します。
+`request.headers` は `Cookie` ヘッダを含まないため、これを土台にするとセッションが失われます。そこで `request.all_headers()` を使います。
 `3xx` の応答は、そのままブラウザへ返します。
 ブラウザは `Location` を新しいリクエストとして追い、そのリクエストは再びハンドラに届いて、自分の origin で判定されます。
 別 origin への遷移は `route.fallback()` に回り、注入したヘッダを持たずに出ていきます。
@@ -221,7 +224,7 @@ scope が守られたかは、別 origin の宛先で、リストが空でない
 > 作業の進行に合わせて更新してください。チェックリストは「詳細設計」の MECE な作業分解（作業単位ごとに
 > 1 つのチェックボックス）に対応し、ログには変更内容と時期を古い順に、PR へのリンクとともに記録します。
 
-- [ ] spike（実装に進むかの関門）：fulfill したリダイレクトが route ハンドラに再び届くか、流れ続ける応答と長く続く応答が動くかを確かめ、Web Worker と Service Worker も、Chromium、Firefox、WebKit で測る。
+- [ ] spike（実装に進むかの関門）：fulfill したリダイレクトが route ハンドラに再び届くか、ハンドラが fetch して fulfill した応答の `Set-Cookie` がブラウザコンテキストの Cookie に入るか、流れ続ける応答と長く続く応答が動くかを確かめ、Web Worker と Service Worker も、Chromium、Firefox、WebKit で測る。
 - [ ] スキーマ：`browser.context` の定義、統合規則、トークンの静的検査。
 - [ ] コンテキストへの配線：シナリオごとの作業ディレクトリ、`storage_state`、`add_cookies`、`reset_context` と `relaunch` での再適用。
 - [ ] リダイレクトを自分で追う scope 付きヘッダのハンドラと、モックのハンドラの `fallback()` への切り替え。

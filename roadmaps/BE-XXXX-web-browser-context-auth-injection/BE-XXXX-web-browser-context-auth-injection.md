@@ -109,14 +109,20 @@ The loader checks each `${hooks.*}` token statically against the visible `before
 `beforeScenario` entries, as it does for steps. A token naming no visible entry is a load error. A
 `storageState` path resolves against the suite root after token substitution.
 
-The resolved path must sit in one of two places. A path written in the scenario stays inside the
-suite root
+The resolved path must sit in one of two places. A path that carries no `${hooks.*}` token stays inside
+the suite root
 ([BE-0174](../BE-0174-scenario-ref-path-containment/BE-0174-scenario-ref-path-containment.md)). A
-state file that a command generates goes into a per-scenario scratch directory instead. Bajutsu
+path that a `${hooks.*}` token resolves to must sit inside the scenario's scratch directory, which
+the containment check accepts as a second root; any other resolved path fails the check, and the
+error names the field. A state file that a command generates goes into that scratch directory. Bajutsu
 creates that directory before the scenario's `beforeScenario` commands, passes its path to them as
 `BAJUTSU_SCRATCH_DIR`, and deletes it after the scenario's `afterScenario` commands. The scratch
 directory lies outside both the suite tree and the run directory, so a live token never lands in a
-git checkout or in evidence.
+git checkout or in evidence. Under BE-0491's `sandbox` mode the scratch directory is mounted
+writable into the container and `BAJUTSU_SCRATCH_DIR` is rewritten to its in-container path, the way
+BE-0491 already rewrites `BAJUTSU_OUTPUT`. A resolved `storageState` path under that in-container
+path maps back to the host path before the containment check runs and before the driver reads it,
+so the check sees the host scratch directory and the driver reads the file the entry wrote.
 
 [BE-0031](../BE-0031-data-driven-scenarios/BE-0031-data-driven-scenarios.md) expands a `data` row
 into its own scenario at load time, and each derived scenario launches its own browser context. A
@@ -165,8 +171,9 @@ external identity provider would carry every injected header there, and the hand
 hop.
 
 The handler therefore follows redirects itself. For a matching request, it calls
-`route.fetch(headers={**request.headers, **{k.lower(): v for k, v in values.items()}}, max_redirects=0)`,
-merging the injected headers over the request's own, with the injected names lower-cased so they
+`route.fetch(headers={**request.all_headers(), **{k.lower(): v for k, v in values.items()}}, max_redirects=0)`,
+merging the injected headers over the request's full header set (`request.headers` omits
+the `Cookie` header, which would drop the session), with the injected names lower-cased so they
 replace a header the page already sends, and returns the response with `route.fulfill`. A `3xx`
 response goes back to the browser unchanged. The browser follows the `Location` as a new request,
 which reaches the handler again and gets its own origin check. A cross-origin hop then falls to
@@ -179,8 +186,8 @@ returns to design before it claims `sameOrigin` on that engine.
 
 The design has a second cost. `route.fetch` runs the request from Playwright's own request context
 and reads the whole response before `route.fulfill` returns it, with a default timeout of 30
-seconds. A same-origin response that streams then reaches the page at once or not at all: a
-Server-Sent Events stream, a long poll, a chunked response, or a large download. The spike measures
+seconds. A same-origin response that streams — a Server-Sent Events stream, a long poll, a chunked
+response, or a large download — then reaches the page all at once or not at all. The spike measures
 these responses too. If they break a page that works without the block, the item returns to design,
 as it does for redirects.
 
@@ -246,7 +253,7 @@ line, so the default favors the safe side.
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Spike (go/no-go gate): confirm that a fulfilled redirect re-enters the route handler and that streaming and long-lived same-origin responses still work, and measure Web Workers and service workers, on Chromium, Firefox, and WebKit
+- [ ] Spike (go/no-go gate): confirm that a fulfilled redirect re-enters the route handler, that a `Set-Cookie` on a response the handler fetched and fulfilled reaches the browser context's cookie jar, and that streaming and long-lived same-origin responses still work, and measure Web Workers and service workers, on Chromium, Firefox, and WebKit
 - [ ] Schema, merge rules, and static token checks for `browser.context`
 - [ ] Context wiring: the per-scenario scratch directory, `storage_state`, `add_cookies`, and re-application on `reset_context` and `relaunch`
 - [ ] Scoped header handler with manual redirect following, and the mock handler's switch to `fallback()`
