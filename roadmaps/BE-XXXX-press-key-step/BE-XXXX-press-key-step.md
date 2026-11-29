@@ -97,17 +97,18 @@ A scenario that asks for an undeclared key fails before the run. The error names
 backend. A backend sends no key outside its declaration. The step cannot fail midway on a missing
 key.
 
-Preflight skips the steps inside `web:` and `app:` blocks by default. A `press` inside `web:`
-would pass preflight and then fail midway. The web-view context driver sends no keys. To
-close that gap, preflight walks into `web:` blocks for `press`, as it does for `navigate`
+Preflight skips the steps inside `web:` and `app:` blocks by default. A `press` inside either block
+would then pass preflight and could fail midway. To close that gap, preflight walks into both
+blocks for `press`, as it does for `navigate`
 ([BE-0464](../BE-0464-web-navigate-step/BE-0464-web-navigate-step.md)).
 
-Preflight blocks a `press` inside `web:` by its location, whatever key tokens the backend
-declares. This location rule is new. The `navigate` walk gates by token alone. Every backend that
-runs a `web:` block will declare key tokens. A token check alone would let the step through.
+Inside `web:`, preflight blocks a `press` by its location, whatever key tokens the backend declares.
+The web-view context driver sends no keys. This location rule is new. The `navigate` walk gates by
+token alone. Every backend that runs a `web:` block will declare key tokens. A token check alone
+would let the step through.
 
 An `app:` block runs its steps on the same native driver, so a `press` there can send keys. Preflight
-gates it by the backend's key tokens, as it gates any other step. No extra rule applies.
+gates a `press` found inside `app:` by the backend's key tokens. No location rule applies there.
 
 ### Actuation per backend
 
@@ -133,13 +134,16 @@ On Android, the keys map to these key codes:
 | Home, End | `KEYCODE_MOVE_HOME`, `KEYCODE_MOVE_END` |
 | PageUp, PageDown | `KEYCODE_PAGE_UP`, `KEYCODE_PAGE_DOWN` |
 
-On iOS, the endpoint follows the style of the existing `/deleteText`.
+On iOS, the endpoint follows the style of the existing `/deleteText`. Two keys need an explicit
+mapping, because the constants do not match the vocabulary by name. `XCUIKeyboardKey.delete` is
+backspace, and the `delete` step of BE-0265 types a run of it. `Backspace` maps to
+`XCUIKeyboardKey.delete`, and `Delete` maps to `XCUIKeyboardKey.forwardDelete`.
 
 The iOS mapping needs a measurement during implementation. BE-0265 and BE-0489 measured their own
-methods the same way. A hardware key event reaches the app when the Simulator treats the keyboard as
-attached. A key that the app does not observe may arrive and change nothing. The implementation
-records which keys it can show working on the Simulator. The iOS backend declares those keys. The
-other keys stay undeclared, and preflight blocks them with a clear error.
+methods the same way. Whether a key event reaches the app may depend on the Simulator's
+hardware-keyboard setting. A key that the app does not observe may arrive and change nothing. The
+implementation records which keys it can show working on the Simulator. The iOS backend declares
+those keys. The other keys stay undeclared, and preflight blocks them with a clear error.
 
 The real-device route (`runsOn.ios.kind: device`) leaves out the key tokens. It already leaves out
 the simctl-backed families the same way. A measurement on a physical device can add the tokens
@@ -148,7 +152,12 @@ later. The live WebDriver route declares none.
 Bajutsu leaves the Simulator's hardware-keyboard setting as it finds it. Connecting the hardware
 keyboard hides the on-screen keyboard for the whole device. That change would alter `type` and
 screenshots in other scenarios on the same device. The measurement uses the default setting.
-The iOS backend declares the keys that reach an app under it.
+
+The setting belongs to the Simulator on each machine, so it can differ from one run to the next. If the
+measurement shows that delivery depends on it, a static declaration cannot hold. The iOS route then
+reads the setting and narrows its key tokens in `capabilities_for_run`. That function already
+narrows the static set for the real-device route. A machine whose setting differs then fails in
+preflight, instead of sending a key that does nothing.
 
 If iOS proves too narrow, a first release on web and Android is a fallback. The capability
 declaration makes a smaller set of backends cost nothing extra.
@@ -165,10 +174,11 @@ A key press is a fixed input, so the step stays inside the determinism model.
 - The step has no state of its own to assert. Verification targets what the key changes. Examples
   are an element that disappears, a `value` that changes, and a focus that moves.
 
-The driver records one actuation per `press` step. The record holds the gesture `pressKey`, the
-key name, and the count. `Actuation` gains `key` and `count` fields for that purpose. The `key`
-field holds a vocabulary name and never authored text. `type` leaves its text out of that record because the text can be a secret. A key from the
-fixed vocabulary carries no secret. The record shows a reader what ran, at no cost.
+The driver records one `pressKey` actuation per `press` step. An `into` first records its own `tap`
+actuation, as it does for `type`. The `pressKey` record holds the key name and the count. `Actuation`
+gains `key` and `count` fields for that purpose. The `key` field holds a vocabulary name and never
+authored text. `type` leaves its text out of the record because the text can be a secret. A key from
+the fixed vocabulary carries no secret. The record shows a reader what ran, at no cost.
 
 ### Relation to existing steps
 
@@ -190,7 +200,7 @@ backend does not declare. It emits no call that may do nothing.
 2. Driver method and the web backend, with the `pressKey` gesture and the `key` and `count` fields.
 3. Android backend mapping.
 4. iOS runner endpoint and driver mapping, with the key measurement taken during implementation.
-5. Capability tokens, the preflight mapping, and the `web:` location rule.
+5. Capability tokens, the preflight walk into `web:` and `app:`, and the `web:` location rule.
 6. Codegen for the three emitters.
 7. Bilingual docs and a showcase scenario that closes a dialog with Escape.
 
