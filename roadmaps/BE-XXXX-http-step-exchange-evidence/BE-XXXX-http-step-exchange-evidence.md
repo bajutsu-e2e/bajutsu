@@ -10,7 +10,7 @@
 | Status | **Approved** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
 | Topic | Verification & coverage |
-| Related | [BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps.md), [BE-0048](../BE-0048-behavioral-protocol-assertions/BE-0048-behavioral-protocol-assertions.md), [BE-0130](../BE-0130-default-network-secret-redaction/BE-0130-default-network-secret-redaction.md), [BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary.md), [BE-0348](../BE-0348-absolute-timestamp-recording/BE-0348-absolute-timestamp-recording.md), [BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait.md), [BE-0444](../BE-0444-multi-target-evidence-per-target-folders/BE-0444-multi-target-evidence-per-target-folders.md) |
+| Related | [BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps.md), [BE-0048](../BE-0048-behavioral-protocol-assertions/BE-0048-behavioral-protocol-assertions.md), [BE-0130](../BE-0130-default-network-secret-redaction/BE-0130-default-network-secret-redaction.md), [BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary.md), [BE-0348](../BE-0348-absolute-timestamp-recording/BE-0348-absolute-timestamp-recording.md), [BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait.md), [BE-0444](../BE-0444-multi-target-evidence-per-target-folders/BE-0444-multi-target-evidence-per-target-folders.md), [BE-0472](../BE-0472-eval-step-value-operations/BE-0472-eval-step-value-operations.md) |
 <!-- /BE-METADATA -->
 
 ## Introduction
@@ -85,8 +85,10 @@ An example entry:
 ```
 
 `startedAt` is absolute wall-clock time, on the same footing as a step's own start
-([BE-0348](../BE-0348-absolute-timestamp-recording/BE-0348-absolute-timestamp-recording.md)). A
-request that got no response is recorded with no `status` and an `error` string, which the report's
+([BE-0348](../BE-0348-absolute-timestamp-recording/BE-0348-absolute-timestamp-recording.md)). The
+recorder stamps the same monotonic instant a collector entry carries. `_write_network`'s existing
+conversion (`received + wall_offset_s - duration`) then stays the one place a wall clock enters the
+file. A request that got no response is recorded with no `status` and an `error` string, which the report's
 network panel already renders.
 
 ### Recording is always on
@@ -107,7 +109,11 @@ the step's phase nor its outcome index. The handler signature therefore stays as
 
 Instead, the run loop owns a per-scenario recorder for step exchanges. The loop already assigns each
 step outcome its `index`, and it knows which phase it is running. Before it dispatches an `http`
-step, the loop hands the recorder the phase and index. The `http` handler adds its exchange to the
+step, the loop hands the recorder the phase and index. The handler reaches the recorder through an
+ambient `ContextVar`, the channel `bajutsu/common/drivers/tracing.py` already uses for the same
+problem. Each worker thread holds its own context, so two scenarios running under `workers > 1`
+never share a recorder. A caller with no run loop, such as the REPL, finds no recorder and records
+nothing. The `http` handler adds its exchange to the
 recorder, and the recorder stamps `phase` and `stepIndex` onto it. When the scenario ends, the
 pipeline reads the recorder and passes its entries to the sink along with the collector's exchanges.
 
@@ -128,15 +134,17 @@ masker that matches whole values, so the writer masks the full text first and cu
 The binary check decodes the body before `redact_exchange`, so a text body reaches the redactor as text.
 Truncation and hashing run as a new stage in the sink, after `redact_exchange`.
 
-- **Limit.** A body longer than 64 KiB is truncated to its first 64 KiB of text. `bodyTruncated` is
-  `true`, and `responseBodyBytes` carries the original length. The limit is a fixed constant in this
+- **Limit.** A body whose UTF-8 encoding exceeds 64 KiB is cut to its first 64 KiB of encoded
+  bytes, at a character boundary. `bodyTruncated` is `true`. `responseBodyBytes` carries the encoded
+  length of the masked body before the cut, the length this stage can still measure. The limit is a fixed constant in this
   item; making it configurable is left for a later item.
 - **Hash.** `responseBodySha256` exists only for text bodies. It is the hash of the masked, untruncated text. The hash of the raw
   body would let a reader test guesses against a low-entropy secret, so the hash follows the masking.
 - **Binary content.** A body that does not decode as UTF-8 is not stored and gets no hash. The entry
   carries only `responseBodyBytes`. Raw bytes cannot be masked, so their hash would be the same
-  guessing oracle the Hash bullet rules out. The step today decodes with
-  replacement characters, which turns binary content into noise; the stored text must not.
+  guessing oracle the Hash bullet rules out. The step today decodes with replacement characters.
+  `saveBody` keeps that lenient decode, so no scenario's variable changes. The strict decode belongs
+  to the recorder alone and decides only what the entry stores.
 
 ### Redaction
 
@@ -148,6 +156,15 @@ way to write an exchange. The configured `redact.headers` and `redact.fields`, t
 the credential patterns therefore apply to these entries as they do to the app's traffic. The URL is
 stored after interpolation, so the redactor also masks a secret in a query string. `redact_exchange`
 gains `error` among the keys it scrubs as free text, since the step's failure text can quote the URL.
+
+A credential the step *receives* is the one secret those rules cannot reach. An opaque access token
+in a `POST /oauth/token` response matches no configured name, no known `${secrets.*}` value, and no
+credential shape. An `http` step whose request carried a `${secrets.*}` value therefore registers its
+response body with the scenario's `DerivedSecrets`
+([BE-0472](../BE-0472-eval-step-value-operations/BE-0472-eval-step-value-operations.md)). Today
+`saveBody` registers nothing, and `parseJson` propagates a secret only from a secret input, so the
+taint chain breaks at the `http` step. With the registration, the redactor masks the body in this
+entry and in everything else the scenario writes.
 
 The failure reason keeps its current text. The response body goes into the exchange alone, because
 the reason travels through more writers than the exchange does.
@@ -161,7 +178,8 @@ body, and the row opens the matching panel entry.
 
 ### Consumers of `network.json`
 
-Four readers treat the file as the app's traffic, so each decides what to do with `source: "step"`.
+Four surfaces decide what to do with `source: "step"`, besides the Network panel above, which renders
+every entry unchanged. The first three read the file. The fourth reads the collector's live exchanges.
 
 - **Endpoint coverage** compares observed endpoints with the endpoints the suite asserts on. A call
   the runner made to a fixture service is not the app's endpoint, so coverage skips step entries.
@@ -190,8 +208,8 @@ Four readers treat the file as the app's traffic, so each decides what to do wit
 | # | Work | Done when | Depends on |
 |---|---|---|---|
 | 1 | Add the model fields | A page exchange serializes as before, and a step exchange carrying `error` round-trips | none |
-| 2 | Add the run loop's step-exchange recorder, and capture the exchange in the `http` step, with `attempts` and errors, decoding the body as strict UTF-8 at capture, keeping text as a string, or recording only the byte length when the body does not decode | The recorder stamps the right `phase` and `stepIndex`, and a fake server shows the exchange for success, a wrong status, a timeout, and a refused connection | 1 |
-| 3 | Merge step exchanges into the scenario's `network.json` through the sink (the primary target's file in a multi-target scenario), with recording always on. Truncate and hash after `redact_exchange`, and `redact_exchange` scrubs `error` | A run without `--network` writes the file, and a `${secrets.*}` value never appears in plaintext | 2 |
+| 2 | Add the run loop's step-exchange recorder, and capture the exchange in the `http` step, with `attempts` and errors, where the recorder alone decodes the body as strict UTF-8, keeping text as a string, or recording only the byte length when the body does not decode. `saveBody` keeps its lenient decode | The recorder stamps the right `phase` and `stepIndex`, and a fake server shows the exchange for success, a wrong status, a timeout, and a refused connection | 1 |
+| 3 | Merge step exchanges into the scenario's `network.json` through the sink (the primary target's file in a multi-target scenario), with recording always on. Truncate and hash after `redact_exchange`, and `redact_exchange` scrubs `error`. Register a secret-bearing step's response body with `DerivedSecrets` | A run without `--network` writes the file, a `${secrets.*}` value or a token received in exchange for one never appears in plaintext, and step and collector entries sort into one `startedAt` order | 2 |
 | 4 | Teach the readers about `source` and add the step-row summary | Coverage skips step entries in both readers, the Result table skips them too, and a failed step's row shows the masked body start | 3 |
 | 5 | Update the documents in both languages | `docs/scenarios.md`, `docs/architecture.md`, and their Japanese mirrors describe the entry | 4 |
 
@@ -228,3 +246,4 @@ Four readers treat the file as the app's traffic, so each decides what to do wit
 | [BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary.md) | The sink every exchange must pass through |
 | [BE-0348](../BE-0348-absolute-timestamp-recording/BE-0348-absolute-timestamp-recording.md) | The absolute timestamps a step exchange shares |
 | [BE-0444](../BE-0444-multi-target-evidence-per-target-folders/BE-0444-multi-target-evidence-per-target-folders.md) | The per-target evidence folders a multi-target scenario writes |
+| [BE-0472](../BE-0472-eval-step-value-operations/BE-0472-eval-step-value-operations.md) | The `DerivedSecrets` a received credential registers with |

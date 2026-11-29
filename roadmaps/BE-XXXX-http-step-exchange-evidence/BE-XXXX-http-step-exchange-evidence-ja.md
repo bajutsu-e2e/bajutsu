@@ -10,7 +10,7 @@
 | 状態 | **承認済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
 | トピック | 検証とカバレッジ |
-| 関連 | [BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps-ja.md)、[BE-0048](../BE-0048-behavioral-protocol-assertions/BE-0048-behavioral-protocol-assertions-ja.md)、[BE-0130](../BE-0130-default-network-secret-redaction/BE-0130-default-network-secret-redaction-ja.md)、[BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary-ja.md)、[BE-0348](../BE-0348-absolute-timestamp-recording/BE-0348-absolute-timestamp-recording-ja.md)、[BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait-ja.md)、[BE-0444](../BE-0444-multi-target-evidence-per-target-folders/BE-0444-multi-target-evidence-per-target-folders-ja.md) |
+| 関連 | [BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps-ja.md)、[BE-0048](../BE-0048-behavioral-protocol-assertions/BE-0048-behavioral-protocol-assertions-ja.md)、[BE-0130](../BE-0130-default-network-secret-redaction/BE-0130-default-network-secret-redaction-ja.md)、[BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary-ja.md)、[BE-0348](../BE-0348-absolute-timestamp-recording/BE-0348-absolute-timestamp-recording-ja.md)、[BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait-ja.md)、[BE-0444](../BE-0444-multi-target-evidence-per-target-folders/BE-0444-multi-target-evidence-per-target-folders-ja.md)、[BE-0472](../BE-0472-eval-step-value-operations/BE-0472-eval-step-value-operations-ja.md) |
 <!-- /BE-METADATA -->
 
 ## はじめに
@@ -65,7 +65,7 @@
 }
 ```
 
-`startedAt` は、絶対的な壁時計の時刻です。ステップ自身の開始時刻と同じ基準を使います（[BE-0348](../BE-0348-absolute-timestamp-recording/BE-0348-absolute-timestamp-recording-ja.md)）。応答が得られなかったリクエストは、`status` を持たず、`error` の文字列を持つ記録になります。レポートのネットワークパネルは、`error` をすでに表示できます。
+`startedAt` は、絶対的な壁時計の時刻です。ステップ自身の開始時刻と同じ基準を使います（[BE-0348](../BE-0348-absolute-timestamp-recording/BE-0348-absolute-timestamp-recording-ja.md)）。記録器は、コレクターの記録と同じ単調時計の時刻を付けます。壁時計の時刻への変換（`received + wall_offset_s - duration`）は、`_write_network` の既存の処理だけが行います。応答が得られなかったリクエストは、`status` を持たず、`error` の文字列を持つ記録になります。レポートのネットワークパネルは、`error` をすでに表示できます。
 
 ### 記録は常に行う
 
@@ -77,7 +77,7 @@
 
 ステップのハンドラーは、すべて同じシグネチャを共有しており、そのシグネチャは何も返しません。ステップのフェーズも、結果の `index` も受け取りません。そのため、ハンドラーのシグネチャは変えません。
 
-代わりに、ラン・ループが、シナリオごとにステップの交換の記録器を持ちます。ループは、各ステップの結果に `index` を割り当てており、実行中のフェーズも知っています。ループは、`http` ステップを振り分ける前に、フェーズと `index` を記録器に渡します。`http` のハンドラーは交換を記録器に加え、記録器が `phase` と `stepIndex` を付けます。シナリオが終わると、パイプラインは記録器を読み、その記録をコレクターの交換と一緒に書き込み側の入口へ渡します。
+代わりに、ラン・ループが、シナリオごとにステップの交換の記録器を持ちます。ループは、各ステップの結果に `index` を割り当てており、実行中のフェーズも知っています。ループは、`http` ステップを振り分ける前に、フェーズと `index` を記録器に渡します。ハンドラーは、`bajutsu/common/drivers/tracing.py` が同じ問題に使っている `ContextVar` を通して、記録器を見つけます。ワーカーのスレッドはそれぞれの文脈を持つので、`workers > 1` で並行して動く 2 つのシナリオが記録器を共有することはありません。REPL のようにラン・ループを持たない呼び出し側には記録器が無く、何も記録しません。`http` のハンドラーは交換を記録器に加え、記録器が `phase` と `stepIndex` を付けます。シナリオが終わると、パイプラインは記録器を読み、その記録をコレクターの交換と一緒に書き込み側の入口へ渡します。
 
 変更は、ラン・ループ、`http` のハンドラー、パイプラインの中に収まります。ほかのハンドラーは、記録器に触れません。
 
@@ -89,13 +89,15 @@
 
 マスクは、本文を短くするどの処理よりも先に行います。本文を途中で切ると、値全体に一致させるマスクをすり抜ける秘密が出かねません。そこで書き込み側は、全文をマスクしてから切ります。バイナリの判定（UTF-8 の復号）は `redact_exchange` の前に行い、テキストの本文は文字列のままマスクに渡します。切り詰めとハッシュは、書き込み側の新しい段として、`redact_exchange` の後に行います。
 
-- **上限**：64 KiB を超える本文は、先頭の 64 KiB の文字列に切り詰めます。`bodyTruncated` を `true` にし、`responseBodyBytes` に元の長さを入れます。上限は本項目では固定の定数です。設定可能にする作業は、後の項目に回します。
+- **上限**：UTF-8 で符号化した長さが 64 KiB を超える本文は、先頭の 64 KiB のバイト列に、文字の境界で切り詰めます。`bodyTruncated` を `true` にします。`responseBodyBytes` には、切る前のマスク済みの本文を符号化した長さを入れます。この段で測れるのは、その長さだからです。上限は本項目では固定の定数です。設定可能にする作業は、後の項目に回します。
 - **ハッシュ**：`responseBodySha256` は、テキストの本文にだけ付きます。マスク後で切り詰め前の文字列のハッシュです。元の本文のハッシュを残すと、エントロピーの低い秘密に対して推測を試せてしまいます。そのため、ハッシュはマスクの後に取ります。
-- **バイナリ**：UTF-8 として復号できない本文は、保存せず、ハッシュも付けません。記録が持つのは `responseBodyBytes` だけです。生のバイト列はマスクできないので、そのハッシュは、ハッシュの項が退けた推測の足がかりと同じになります。いまのステップは、置換文字で復号するので、バイナリがノイズになります。保存する文字列は、そうしてはいけません。
+- **バイナリ**：UTF-8 として復号できない本文は、保存せず、ハッシュも付けません。記録が持つのは `responseBodyBytes` だけです。生のバイト列はマスクできないので、そのハッシュは、ハッシュの項が退けた推測の足がかりと同じになります。いまのステップは、置換文字で復号します。`saveBody` はこの寛容な復号を保つので、どのシナリオの変数も変わりません。厳密な復号は記録器だけが行い、記録に何を保存するかだけを決めます。
 
 ### マスク
 
 記録は `RunArtifactWriter.write_exchanges` を通します。[BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary-ja.md) が、交換を書く唯一の入口にした、書き込み側の入口です。そのため、設定された `redact.headers` と `redact.fields`、既知の `${secrets.*}` の値（一般的なエンコードを含む）、[BE-0130](../BE-0130-default-network-secret-redaction/BE-0130-default-network-secret-redaction-ja.md) の既定の資格情報ヘッダー、資格情報の形のパターンが、これらの記録にも、アプリの通信と同じように効きます。URL は補間後の形で保存するので、クエリ文字列の中の秘密もマスクされます。`redact_exchange` は、自由なテキストとして消すキーに `error` を加えます。ステップの失敗の文面が URL を引用することがあるためです。
+
+ステップが**受け取る**資格情報だけは、これらの規則が届かない秘密です。`POST /oauth/token` の応答に入った不透明なアクセストークンは、設定した名前にも、既知の `${secrets.*}` の値にも、資格情報の形にも一致しません。そこで、リクエストに `${secrets.*}` の値を含んだ `http` ステップは、応答本文をシナリオの `DerivedSecrets`（[BE-0472](../BE-0472-eval-step-value-operations/BE-0472-eval-step-value-operations-ja.md)）に登録します。いまは `saveBody` が何も登録せず、`parseJson` は秘密の入力からしか秘密を伝えないので、`http` ステップで連鎖が途切れています。登録すれば、マスクは、この記録でも、シナリオが書くほかのすべてでも、本文を隠します。
 
 失敗の理由の文面は変えません。応答本文は交換だけに入れます。理由は、交換より多くの書き込み先を通るためです。
 
@@ -105,7 +107,7 @@
 
 ### `network.json` の読み手
 
-4 つの読み手が、このファイルをアプリの通信として扱っています。それぞれが `source: "step"` の扱いを決めます。
+上のネットワークパネルはすべての記録をそのまま表示します。それとは別に、`source: "step"` の扱いを決める箇所は 4 つです。はじめの 3 つはこのファイルを読み、4 つ目はコレクターの生の交換を読みます。
 
 - **エンドポイントのカバレッジ**は、観測したエンドポイントと、スイートが検証するエンドポイントを比べます。ランナーが検証用のサービスに行った呼び出しは、アプリのエンドポイントではありません。そのため、カバレッジはステップの記録を読み飛ばします。
   カバレッジは、このファイルを 2 つの読み手で読みます。`read_exchanges`（`bajutsu/analysis/coverage/`）と、`serve` 用の `read_exchanges_via_store`（`bajutsu/serve/operations/coverage/`）です。
@@ -127,8 +129,8 @@
 | # | 作業 | 完了条件 | 前提 |
 |---|---|---|---|
 | 1 | モデルにフィールドを追加 | ページの交換は従来どおりに直列化され、`error` を持つステップの交換も往復できる | なし |
-| 2 | ラン・ループに交換の記録器を追加し、`http` ステップで交換を取得（`attempts` とエラーを含み、本文を取得時に厳密な UTF-8 として復号し、テキストは文字列のまま保ち、復号できないときはバイト数だけを記録する） | 記録器が正しい `phase` と `stepIndex` を付け、代役のサーバーで成功、状態コードの不一致、タイムアウト、接続拒否の交換が見える | 1 |
-| 3 | ステップの交換を、書き込み側の入口を通してシナリオの `network.json`（複数ターゲットのシナリオでは主ターゲットのファイル）に統合し、記録を常時有効にする。`redact_exchange` の後で、切り詰めとハッシュを行い、`redact_exchange` が `error` をマスクする | `--network` なしの run でもファイルが書かれ、`${secrets.*}` の値が平文で現れない | 2 |
+| 2 | ラン・ループに交換の記録器を追加し、`http` ステップで交換を取得（`attempts` とエラーを含み、記録器だけが本文を厳密な UTF-8 として復号し、テキストは文字列のまま保ち、復号できないときはバイト数だけを記録する。`saveBody` は寛容な復号を保つ） | 記録器が正しい `phase` と `stepIndex` を付け、代役のサーバーで成功、状態コードの不一致、タイムアウト、接続拒否の交換が見える | 1 |
+| 3 | ステップの交換を、書き込み側の入口を通してシナリオの `network.json`（複数ターゲットのシナリオでは主ターゲットのファイル）に統合し、記録を常時有効にする。`redact_exchange` の後で、切り詰めとハッシュを行い、`redact_exchange` が `error` をマスクする。秘密を送ったステップの応答本文を `DerivedSecrets` に登録する | `--network` なしの run でもファイルが書かれ、`${secrets.*}` の値もそれと引き換えに受け取ったトークンも平文で現れず、ステップとコレクターの記録が 1 つの `startedAt` の順に並ぶ | 2 |
 | 4 | 読み手に `source` を教え、ステップの行の要約を追加 | カバレッジが両方の読み手でステップの記録を読み飛ばし、Result 表も読み飛ばし、失敗したステップの行にマスク済みの本文の先頭が出る | 3 |
 | 5 | 日英の文書を更新 | `docs/scenarios.md`、`docs/architecture.md` と日本語版が、記録を説明する | 4 |
 
@@ -165,3 +167,4 @@
 | [BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary-ja.md) | すべての交換が通る書き込み側の入口 |
 | [BE-0348](../BE-0348-absolute-timestamp-recording/BE-0348-absolute-timestamp-recording-ja.md) | ステップの交換が共有する絶対時刻 |
 | [BE-0444](../BE-0444-multi-target-evidence-per-target-folders/BE-0444-multi-target-evidence-per-target-folders-ja.md) | 複数ターゲットのシナリオが書く、ターゲットごとの証跡フォルダー |
+| [BE-0472](../BE-0472-eval-step-value-operations/BE-0472-eval-step-value-operations-ja.md) | 受け取った資格情報を登録する `DerivedSecrets` |
