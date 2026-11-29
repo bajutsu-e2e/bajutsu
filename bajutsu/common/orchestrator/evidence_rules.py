@@ -127,8 +127,8 @@ def _run_extract(
 
 
 def _all_steps(steps: list[Step]) -> Iterator[Step]:
-    """Every step, descending into the nested bodies of `if` / `forEach` so a nested step's
-    inline `capture` is seen too."""
+    """Every step, descending into the nested bodies of `if` / `forEach` / `parallel` so a nested
+    step's inline `capture` is seen too."""
     for step in steps:
         yield step
         if step.if_ is not None:
@@ -137,6 +137,8 @@ def _all_steps(steps: list[Step]) -> Iterator[Step]:
                 yield from _all_steps(step.if_.else_)
         if step.for_each is not None:
             yield from _all_steps(step.for_each.steps)
+        if step.parallel is not None:
+            yield from _all_steps(step.parallel.steps)
 
 
 def requested_intervals(scenario: Scenario, config_capture: list[str] | None = None) -> list[str]:

@@ -60,6 +60,8 @@ def _children(step: Step) -> list[tuple[list[Step], bool]]:
         return [(step.app.steps, False)]
     if step.group is not None:
         return [(step.group.steps, False)]
+    if step.parallel is not None:
+        return [(step.parallel.steps, False)]
     if step.steps is not None:
         return [(step.steps, False)]
     return []

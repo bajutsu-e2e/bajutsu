@@ -308,6 +308,7 @@ _NESTING = [
     ("forEach", "steps"),
     ("web", "steps"),
     ("app", "steps"),
+    ("parallel", "steps"),
 ]
 
 

@@ -32,6 +32,7 @@ from bajutsu.common.evidence import Artifact
 from bajutsu.common.orchestrator import (
     AlertEvent,
     IgnoredSetting,
+    ParallelExchange,
     RunResult,
     SkippedCapture,
     StepOutcome,
@@ -188,6 +189,39 @@ def _system_alert(stored: object) -> SystemAlertTap | None:
     return SystemAlertTap(label=label, rule=rule)
 
 
+def _parallel_exchange(entry: object) -> ParallelExchange | None:
+    """One stored record, or None when any field's type would break the report that formats it."""
+    if not isinstance(entry, dict):
+        return None
+    record = ParallelExchange(**_kw(ParallelExchange, entry))
+    times = (record.start_offset_s, record.duration_s)
+    if (
+        type(record.position) is not int
+        or record.position < 1
+        or any(type(t) not in (int, float) for t in times)
+        or (record.status is None) == (record.error is None)
+        or not isinstance(record.status, int | None)
+        or not isinstance(record.error, str | None)
+    ):
+        return None
+    return record
+
+
+def _parallel_exchanges(stored: object) -> list[ParallelExchange]:
+    # Absent on every run before schemaVersion 21. A record of the wrong shape is dropped with a
+    # note, as a malformed `system_alert` is.
+    if stored is None:
+        return []
+    out: list[ParallelExchange] = []
+    for entry in stored if isinstance(stored, list) else [stored]:
+        record = _parallel_exchange(entry)
+        if record is None:
+            _logger.warning("dropped a malformed parallel exchange record while loading a run")
+        else:
+            out.append(record)
+    return out
+
+
 def _step(d: dict[str, Any]) -> StepOutcome:
     actuations, dropped = _actuations(d.get("actuations"))
     kw = _kw(StepOutcome, d)
@@ -198,6 +232,7 @@ def _step(d: dict[str, Any]) -> StepOutcome:
             "artifacts": [Artifact(**_kw(Artifact, a)) for a in d.get("artifacts") or []],
             "alerts": [AlertEvent(**_kw(AlertEvent, a)) for a in d.get("alerts") or []],
             "system_alert": _system_alert(d.get("system_alert")),
+            "parallel_exchanges": _parallel_exchanges(d.get("parallel_exchanges")),
             # JSON has no tuple, and a run before schemaVersion 16 has no field at all (BE-0474).
             "warnings": tuple(w for w in d.get("warnings") or () if isinstance(w, str)),
             "actuations": actuations,

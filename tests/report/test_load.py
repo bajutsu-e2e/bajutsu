@@ -110,7 +110,7 @@ def test_manifest_carries_schema_version_and_source_name() -> None:
     data = manifest_dict("r1", [_result()], source_name="smoke.yaml")
     # bumped for a scenario's device notes (v20, BE-0520), after each target's build identity (v19)
     # and a scenario's read-channel record (v18)
-    assert data["schemaVersion"] == 20
+    assert data["schemaVersion"] == 21
     assert data["sourceName"] == "smoke.yaml"
 
 

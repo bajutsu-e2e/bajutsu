@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0522](BE-0522-parallel-http-requests.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0522") |
 | Topic | Scenario authoring features |
 | Related | [BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps.md), [BE-0054](../BE-0054-web-backend-completion/BE-0054-web-backend-completion.md), [BE-0446](../BE-0446-multi-target-use-components/BE-0446-multi-target-use-components.md), [BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait.md), [BE-0516](../BE-0516-parse-json-step/BE-0516-parse-json-step.md) |
@@ -180,10 +180,24 @@ thus does not flake the test.
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] `saveStatus` on the `http` step
-- [ ] The `parallel` model and load checks
-- [ ] Concurrent runs and the exchange record
-- [ ] Documents and codegen label in both languages
+- [x] `saveStatus` on the `http` step
+- [x] The `parallel` model and load checks
+- [x] Concurrent runs and the exchange record
+- [x] Documents and codegen label in both languages
+
+Log:
+
+All four units ship together.
+
+The `Parallel` model sits in `scenario/models/steps/`. The other models that nest steps live there
+too, so the model is not in `scenario/models/actions/`.
+
+Each start offset counts from the release of the requests. The time the step spends before sending
+stays out of it.
+
+A child that gets no response also drops an earlier value of its variables.
+
+The TipKit retry skips a `parallel` step. A second run would send every request twice.
 
 ## References
 

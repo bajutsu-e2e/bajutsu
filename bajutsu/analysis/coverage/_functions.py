@@ -102,6 +102,9 @@ def step_requests(step: Step) -> Iterator[RequestMatch]:
     if step.for_each is not None:
         for nested in step.for_each.steps:
             yield from step_requests(nested)
+    if step.parallel is not None:
+        for nested in step.parallel.steps:
+            yield from step_requests(nested)
 
 
 def _assertion_requests(a: Assertion) -> Iterator[RequestMatch]:

@@ -132,6 +132,12 @@ def _expand_bodies(
         updates["for_each"] = step.for_each.model_copy(
             update={"steps": expand_body(step.for_each.steps, "forEach", body_target)}
         )
+    if step.parallel is not None:
+        # No caller target: a child sets none, since it runs against the `parallel` step's own
+        # (BE-0522).
+        updates["parallel"] = step.parallel.model_copy(
+            update={"steps": expand_body(step.parallel.steps, "parallel", None)}
+        )
     if step.web is not None:
         updates["web"] = step.web.model_copy(
             update={"steps": expand_body(step.web.steps, "web", None)}

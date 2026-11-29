@@ -102,6 +102,7 @@ _ACTION_META = {
     "scroll": ("scroll", "act-move"),
     "wait": ("wait", "act-wait"),
     "sleep": ("sleep", "act-wait"),
+    "parallel": ("parallel", "act-wait"),
     "assert": ("assert", "act-assert"),
     "relaunch": ("relaunch", "act-wait"),
     "navigate": ("navigate", "act-move"),

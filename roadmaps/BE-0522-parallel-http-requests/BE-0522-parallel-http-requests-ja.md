@@ -7,7 +7,7 @@
 |---|---|
 | 提案 | [BE-0522](BE-0522-parallel-http-requests-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0522") |
 | トピック | シナリオ記述機能 |
 | 関連 | [BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps-ja.md)、[BE-0054](../BE-0054-web-backend-completion/BE-0054-web-backend-completion-ja.md)、[BE-0446](../BE-0446-multi-target-use-components/BE-0446-multi-target-use-components-ja.md)、[BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait-ja.md)、[BE-0516](../BE-0516-parse-json-step/BE-0516-parse-json-step-ja.md) |
@@ -143,10 +143,22 @@
 > 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
 > ともに記録します。
 
-- [ ] `http` ステップの `saveStatus`
-- [ ] `parallel` のモデルと読み込み検査
-- [ ] 同時実行と交換の記録
-- [ ] 日英の文書とコード生成のラベル
+- [x] `http` ステップの `saveStatus`
+- [x] `parallel` のモデルと読み込み検査
+- [x] 同時実行と交換の記録
+- [x] 日英の文書とコード生成のラベル
+
+ログは次のとおりです。
+
+4 つの作業単位をまとめて実装しました。
+
+`Parallel` モデルは `scenario/models/steps/` に置いています。ステップを入れ子にするほかのモデルと同じ場所であり、`scenario/models/actions/` ではありません。
+
+開始オフセットは、リクエストを解放した時点を 0 とします。送信前の処理時間は含みません。
+
+応答を受け取れなかった子の変数は、以前の値も削除します。
+
+TipKit の再試行は、`parallel` ステップを実行し直しません。実行し直すと、すべてのリクエストが二重に送られるためです。
 
 ## 参考
 

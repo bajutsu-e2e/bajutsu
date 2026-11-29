@@ -1213,7 +1213,8 @@ or more actions fails validation (`scenario/models/steps.py` `_one_action`).
 | `relaunch` | `relaunch: { env?: {...}, args?: [...] }` | terminate + relaunch the app (re-applying launch env/args, plus the given overrides), then wait until ready |
 | `setLocation` | `setLocation: { lat: <num>, lon: <num> }` | override the simulated GPS location (`simctl location set`) |
 | `push` | `push: { payload: {...} }` | deliver a simulated push notification with this APNs (Apple Push Notification service) payload: `simctl push` on iOS, the in-app BajutsuAndroid push receiver on Android |
-| `http` | `http: { method?, url, headers?, body?, status?, timeout?, saveBody? }` | issue an HTTP request (test-data setup / webhook / API); checks `status` and stores the body as `${vars.<saveBody>}`; `timeout` repeats the request until `status` ([below](#http-request-for-test-data-setup)) |
+| `http` | `http: { method?, url, headers?, body?, status?, timeout?, saveBody?, saveStatus? }` | issue an HTTP request (test-data setup / webhook / API); checks `status` and stores the body and status in `vars.*`; `timeout` repeats the request until `status` ([below](#http-request-for-test-data-setup)) |
+| `parallel` | `parallel: { steps: [ { http: ... }, ... ], statusCounts? }` | send several `http` requests at the same time and judge the set of statuses ([below](#parallel-send-requests-at-the-same-time)) |
 | `totp` | `totp: { secret, into?: { var }, name? }` | generate an RFC 6238 time-based one-time password (2FA) locally into `${vars.<var>}`; `name` also registers the secret for later `otp` steps |
 | `otp` | `otp: { from, into: { var }, minRemaining? }` | write the current code of the generator a `totp` step registered as `from` into `${vars.<var>}` ([below](#fetch-a-fresh-code-later-with-otp)) |
 | `email` | `email: { match: { to?, subject?, subjectMatches? }, extract: { var, bodyMatches }, timeout }` | poll the configured mailbox until a matching message arrives, extract a code into `${vars.<var>}` |
@@ -1857,6 +1858,11 @@ payload exceeds the limit fails at run time. Its message names the size and the 
 action here. To read single values out of a JSON response, follow it with a
 [`parseJson`](#parsejson-read-values-out-of-json-text) step.
 
+`saveStatus` stores the response status as decimal text in `${vars.<name>}`
+([BE-0522](../roadmaps/BE-0522-parallel-http-requests/BE-0522-parallel-http-requests.md)). A step
+without `status` accepts any status. A later step can then read a status the scenario did not
+predict. `saveStatus` and `saveBody` on one step must name different variables.
+
 #### Waiting for a status with `timeout`
 
 Some data appears later, such as a code that arrives seconds after a button press. An optional
@@ -1887,6 +1893,64 @@ The step repeats the request about once a second until the response status equal
 The status is the sole success condition. A service that answers 200 with an empty body before the
 data exists cannot use this wait. The wait also has no notion of new data, unlike `email`. To avoid a
 stale value, ask for something unique to the run. The `generate` step can build such an address.
+
+### `parallel` (send requests at the same time)
+
+Some defects appear when two requests meet, such as a double-submitted order. A `parallel` step
+sends its `http` children at the same time. The step then waits until every one has finished.
+[BE-0522](../roadmaps/BE-0522-parallel-http-requests/BE-0522-parallel-http-requests.md) records the
+design.
+
+```yaml
+- parallel:
+    steps:
+      - http: { method: POST, url: "${secrets.API}/v1/orders", body: '{"key":"k1"}', saveStatus: first }
+      - http: { method: POST, url: "${secrets.API}/v1/orders", body: '{"key":"k1"}', saveStatus: second }
+    statusCounts: { 201: 1, 409: 1 }
+```
+
+The server decides which request wins, and the runner cannot influence that choice. Check a
+property that holds in every order. One 201 response and one 409 response is such a property. Never
+name the winner.
+
+The step passes when both conditions hold:
+
+- Every request received a response.
+- The received statuses match `statusCounts` as a multiset, when the step sets it.
+
+The step stores each child's `saveBody` and `saveStatus` after the last request finishes. The order
+is the order the scenario lists the children. A step that does not pass stores them too. A `cleanup`
+rule with `on: failure` can then delete what the race created. A child that got no response leaves
+its variables unset. A child never reads a variable that a sibling saves.
+
+When the step does not pass, the reason lists each child by position. Each entry holds a status or
+an error kind. The kinds are `disallowed protocol`, `request error`, and `timeout`. The reason
+never quotes an error message, a URL (Uniform Resource Locator), or a body.
+
+The run's report lists each request with its start offset and its duration. The offset counts from
+the moment the runner releases the requests. Those times never affect the verdict. They show a
+reader whether the requests overlapped.
+
+A scenario that breaks one of these rules does not load:
+
+| Rule | Reason |
+|---|---|
+| Between 2 and 32 children, each an `http` step | An interface action has no place in a race |
+| A child takes no modifier besides `name` and `from` | `capture` and `extract` read the screen, and the step's own `target` covers its children |
+| No `timeout` on a child | A repeating wait blurs when each request starts |
+| No `status` on a child | The server picks which request gets which status; use `statusCounts` |
+| No two saves naming one variable | The final value would depend on timing |
+| `statusCounts` sums to the number of children | The check must cover every child |
+
+Each request keeps the 30-second ceiling of the `http` step. A cancelled run leaves the step at
+once and discards the requests still in flight. Every codegen target renders `parallel` as a
+labeled `// TODO` comment.
+
+Two limits apply:
+
+- Two requests sent together may reach a server that handles them one at a time. A passing run shows
+  that the property held for the interleaving it saw. It does not prove that the race is impossible.
+- A property that sometimes breaks under load points at the service, not at the scenario.
 
 ### `parseJson` (read values out of JSON text)
 

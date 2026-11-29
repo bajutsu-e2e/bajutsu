@@ -1259,6 +1259,7 @@ class _StepRunner:
                     channel=self.cfg.channel,
                     hide_markers=self.cfg.hide_markers,
                     resolving=resolving,
+                    exchanges=outcome.parallel_exchanges,
                 )
                 if guard is not None and guard.failure is not None:
                     # A mid-wait recovery failure is a decided outcome — fail on it now rather than
@@ -1296,7 +1297,9 @@ class _StepRunner:
                     # discarding the verdicts of every scenario that already passed. Convert it to this
                     # step's failure, which is what a refused actuation means everywhere else.
                     tip_cleared = False
-                    if not ok:
+                    # Never for `parallel`: a tip cannot block a request, and a re-run would send
+                    # every request a second time (BE-0522).
+                    if not ok and kind != "parallel":
                         try:
                             tip_cleared = _dismiss_blocking_tip(active_driver, self.cfg.scenario)
                         except (base.SelectorError, base.ElementNotTappable) as exc:

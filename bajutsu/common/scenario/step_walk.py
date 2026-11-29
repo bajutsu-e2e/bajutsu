@@ -18,6 +18,7 @@ STEP_CONTAINERS: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
     (("for_each", "steps"), ("forEach", "steps")),
     (("web", "steps"), ("web", "steps")),
     (("app", "steps"), ("app", "steps")),
+    (("parallel", "steps"), ("parallel", "steps")),
 )
 
 
