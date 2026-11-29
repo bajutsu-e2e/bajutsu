@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-parallel-http-requests-ja.md)
+**English** · [日本語](BE-0522-parallel-http-requests-ja.md)
 
-# BE-XXXX — Send several http requests at the same time from one scenario step
+# BE-0522 — Send several http requests at the same time from one scenario step
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-parallel-http-requests.md) |
+| Proposal | [BE-0522](BE-0522-parallel-http-requests.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0522") |
 | Topic | Scenario authoring features |
 | Related | [BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps.md), [BE-0054](../BE-0054-web-backend-completion/BE-0054-web-backend-completion.md), [BE-0446](../BE-0446-multi-target-use-components/BE-0446-multi-target-use-components.md), [BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait.md), [BE-0516](../BE-0516-parse-json-step/BE-0516-parse-json-step.md) |
 <!-- /BE-METADATA -->
