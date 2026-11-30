@@ -16,7 +16,7 @@
   ROOT.addEventListener('click', function(e){
     var b = e.target.closest('.nxjump'); if(!b) return;
     var scn = b.closest('.scn'); if(!scn) return;
-    var tab = scn.querySelector('.tab[data-tab="net"]'); if(tab) tab.click();
+    var tab = scn.querySelector('.tab[data-tab=net]'); if(tab) tab.click();
     var nx = scn.querySelector('.nx[data-nx="' + b.getAttribute('data-nx') + '"]'); if(!nx) return;
     nx.open = true; nx.scrollIntoView({block: 'nearest'});
   });
