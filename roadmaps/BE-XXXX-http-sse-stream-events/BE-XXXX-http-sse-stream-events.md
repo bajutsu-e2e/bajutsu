@@ -81,7 +81,7 @@ leaves room for other protocols.
     saveEvents: chat
 ```
 
-- `until` ends the read at the first matching event. It takes `event`, `data`, or both. When both are given, both must match.
+- `until` ends the read at the first matching event. It takes `event`, `data`, or both. When both are given, both must match. An `until` with neither fails at load time.
   `until: { event: done }` stops at an event with that name. `until: { data: "[DONE]" }` stops at an event
   whose whole `data` equals the given text. That covers streams whose events all carry the default name
   `message` and end with `data: [DONE]`. Without `until`, the step reads until the server closes the stream.
@@ -92,7 +92,7 @@ leaves room for other protocols.
 - `status` still checks the response status, once. A response whose status differs from `status`, or that is
   not 2xx when `status` is omitted, fails the step. So does a response whose content type's media type is not
   `text/event-stream`. The match ignores case and parameters, so a `text/event-stream; charset=utf-8`
-  response passes. Under `stream`, a `status` outside 2xx fails at load time. A plain `http` step already pins a
+  response passes. When the step has a `stream` block, a `status` outside 2xx fails at load time. A plain `http` step already pins a
   rejected request.
 - `stream` rejects `http.timeout` ([BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait.md)'s status
   wait) and `saveBody` at load time. A stream cannot repeat, and the raw body has no single value to save.
@@ -115,6 +115,8 @@ The event that matches `until` is part of the saved list, so `include` and `coun
 | The server closes the stream before `until` arrives | The step fails as "stream ended before `done`" |
 | No bytes arrive for `idleTimeout` seconds | The step fails |
 | `timeout` runs out | The step fails |
+| The response status or media type does not match | The step fails before reading events |
+| The events or bytes cross `maxEvents` or `maxBytes` | The step fails |
 | The run is cancelled | The step raises the usual cancellation ([BE-0370](../BE-0370-graceful-run-cancel/BE-0370-graceful-run-cancel.md)) |
 
 The reader reads in short socket slices, so a cancellation and the clock are checked about once a second,
@@ -131,11 +133,10 @@ item, because a latency check would make the verdict depend on timing.
 The file passes through the same redaction as `network.json`, so a secret in an event's `data` is masked
 before it reaches disk. The redaction applies to the file alone. `streamEvents` and `saveEventData` read the
 unmasked list held in memory, the same split that `network.json` and the `event` assertion already use, so a
-masked value never turns into a false failure or a `[REDACTED]` variable. A failed assertion names the
-position of the event it judged, so a reader finds the matching entry in `events.json`. A name that two steps can write fails at load time when both steps are visible
+masked value never turns into a false failure or a `[REDACTED]` variable. When a failure points at a specific event (an excluded name that appeared, an event out of order, a value that did not rise, or `data` that is not JSON or lacks the key), the message names that event's position, so a reader finds the matching entry in `events.json`. A name that two steps can write fails at load time when both steps are visible
 statically. A second write to the same name at run time, such as an `http` step inside `forEach`, fails the
 step instead of overwriting the earlier list, because an overwrite would drop evidence silently. A name may interpolate `${...}`, so a step inside a loop
-saves one list per iteration under a distinct name rather than failing on the second write. The load-time check compares names without `${...}` alone. An
+saves one list per iteration under a distinct name rather than failing on the second write. The load-time check compares only names that contain no `${...}`. An
 interpolated name is checked at run time.
 
 ### The `streamEvents` assertion
@@ -217,7 +218,7 @@ fails when its fix is reverted.
 
 - [ ] Measure what the web collector holds for an open and a closed event stream, and record the result here.
 - [ ] Add the `stream` block, its load-time checks, and the SSE reader with its caps.
-- [ ] Write `events.json` through redaction.
+- [ ] Add `saveEvents` with its duplicate-name checks, and write `events.json` through redaction.
 - [ ] Add the `streamEvents` assertion.
 - [ ] Add `saveEventData`.
 - [ ] Update the scenario docs, English and Japanese, and add a demo with a local SSE server.
