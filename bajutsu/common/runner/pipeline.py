@@ -2064,8 +2064,9 @@ def _record_target_evidence(
             wall_offset_s=result.wall_offset_s,
             provider=provider,
         )
-        if art is not None:
-            result.artifacts.append(art)
+        # The guard above leaves at least one entry, and `_write_network` skips only an empty list.
+        assert art is not None
+        result.artifacts.append(art)
 
 
 def _join(

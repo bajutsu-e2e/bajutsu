@@ -270,6 +270,15 @@ def test_a_secret_bearing_request_registers_what_it_received() -> None:
     assert "tok" not in derived.secret_vars
 
 
+def test_a_secret_bearing_request_without_save_body_registers_the_body_alone() -> None:
+    http = HttpRequest.model_validate({"url": "https://a.test/", "body": "${secrets.KEY}"})
+    derived = DerivedSecrets()
+    http_handler.record_http_secret(
+        http, NetworkExchange(responseBody="echo"), {}, derived, completed=True
+    )
+    assert derived.values == ["echo"] and derived.secret_vars == set()
+
+
 def test_a_plain_request_registers_nothing() -> None:
     http = HttpRequest.model_validate({"url": "https://a.test/"})
     derived = DerivedSecrets()
