@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-ci-bundle-artifact-dispatch-ja.md)
+**English** · [日本語](BE-0530-ci-bundle-artifact-dispatch-ja.md)
 
-# BE-XXXX — Run a CI dispatch from an uploaded project bundle named per request
+# BE-0530 — Run a CI dispatch from an uploaded project bundle named per request
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-ci-bundle-artifact-dispatch.md) |
+| Proposal | [BE-0530](BE-0530-ci-bundle-artifact-dispatch.md) |
 | Author | [@paihu](https://github.com/paihu) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0530") |
 | Topic | Configuration sourcing |
 | Related | [BE-0414](../BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity.md), [BE-0431](../BE-0431-job-scoped-artifact-override/BE-0431-job-scoped-artifact-override.md), [BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md), [BE-0243](../BE-0243-upload-bundle-durable-storage/BE-0243-upload-bundle-durable-storage.md), [BE-0268](../BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts.md), [BE-0393](../BE-0393-per-org-config-memory/BE-0393-per-org-config-memory.md), [BE-0492](../BE-0492-worker-command-execution-policy/BE-0492-worker-command-execution-policy.md), [BE-0484](../BE-0484-job-group-lease/BE-0484-job-group-lease.md), [BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch.md) |
 <!-- /BE-METADATA -->
