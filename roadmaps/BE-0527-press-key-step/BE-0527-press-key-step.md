@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-press-key-step-ja.md)
+**English** · [日本語](BE-0527-press-key-step-ja.md)
 
-# BE-XXXX — Add a press step that sends a fixed vocabulary of keys to the focused element
+# BE-0527 — Add a press step that sends a fixed vocabulary of keys to the focused element
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-press-key-step.md) |
+| Proposal | [BE-0527](BE-0527-press-key-step.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0527") |
 | Topic | Scenario authoring features |
 | Related | [BE-0464](../BE-0464-web-navigate-step/BE-0464-web-navigate-step.md), [BE-0265](../BE-0265-text-editing-steps/BE-0265-text-editing-steps.md), [BE-0489](../BE-0489-paste-step/BE-0489-paste-step.md), [BE-0128](../BE-0128-device-step-capability-preflight/BE-0128-device-step-capability-preflight.md), [BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities.md), [BE-0062](../BE-0062-playwright-codegen/BE-0062-playwright-codegen.md) |
 <!-- /BE-METADATA -->

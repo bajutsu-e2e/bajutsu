@@ -1,14 +1,14 @@
-[English](BE-XXXX-press-key-step.md) · **日本語**
+[English](BE-0527-press-key-step.md) · **日本語**
 
-# BE-XXXX — 決まった語彙のキーをフォーカス中の要素へ送る press ステップを追加する
+# BE-0527 — 決まった語彙のキーをフォーカス中の要素へ送る press ステップを追加する
 
 <!-- BE-METADATA -->
 | 項目 | 値 |
 |---|---|
-| 提案 | [BE-XXXX](BE-XXXX-press-key-step-ja.md) |
+| 提案 | [BE-0527](BE-0527-press-key-step-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **承認済み** |
-| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0527") |
 | トピック | シナリオ記述機能 |
 | 関連 | [BE-0464](../BE-0464-web-navigate-step/BE-0464-web-navigate-step-ja.md)、[BE-0265](../BE-0265-text-editing-steps/BE-0265-text-editing-steps-ja.md)、[BE-0489](../BE-0489-paste-step/BE-0489-paste-step-ja.md)、[BE-0128](../BE-0128-device-step-capability-preflight/BE-0128-device-step-capability-preflight-ja.md)、[BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities-ja.md)、[BE-0062](../BE-0062-playwright-codegen/BE-0062-playwright-codegen-ja.md) |
 <!-- /BE-METADATA -->
