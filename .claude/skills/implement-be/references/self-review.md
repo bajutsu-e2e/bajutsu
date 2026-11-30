@@ -1,8 +1,8 @@
 # Step 7 — the self-review pass in full
 
 Read this at step 7, once the diff exists. It expands the step's summary in the skill body: the
-two-role procedure, the two inputs that differ from `ideation`'s, the specialized lenses, and the
-loop's cap.
+two-role procedure, the two inputs that differ from `ideation`'s, and the two passes that end the
+review.
 
 ## The two roles
 
@@ -20,9 +20,8 @@ code. For a product-code fix the two land on the same model, so it is the separa
 a model difference, that keeps the judge from patching its own finding.
 
 **Where the host has no Agent tool or no `pr-review-toolkit`** — a subagent running `implement-be`
-has neither — keep the two roles as two passes of your own rather than dropping the procedure: judge
-the diff against the contract first and write the findings down, then fix them in a second pass, and
-read the lenses below as a checklist you apply yourself. Say in your report that the pass ran
+has neither — keep the two roles as separate steps of your own rather than dropping the procedure:
+judge the diff against the contract first and write the findings down, then fix them. Say in your report that the pass ran
 single-handed, so the reader knows which findings had no independent second opinion behind them.
 
 Two inputs differ from `ideation`'s procedure:
@@ -38,25 +37,16 @@ Two inputs differ from `ideation`'s procedure:
 The implement pass needs neither input: it applies the instructions it is given without re-judging
 them.
 
-## The specialized lenses
+## No extra lenses
 
-Then review the diff through the `code-simplifier` agent. Apply justified fixes before the gate. For
-a non-trivial change, run the `pr-review-toolkit` plugin's lenses as fresh, independent agents:
+Run no review beyond the contract, such as `code-simplifier` or the `pr-review-toolkit` agents. The
+contract already covers silent failures, type design, and test coverage, and an extra reviewer
+raises findings CI never would.
 
-- **`silent-failure-hunter`** — swallowed errors and weak fallbacks. This *is* "determinism first,
-  fail loudly": a test tool that hides failures is worse than none.
-- **`type-design-analyzer`** — type invariants and encapsulation under strict `mypy`.
-- **`pr-test-analyzer`** — whether the regression-net tests actually cover the new logic.
+## The two passes and the end
 
-Weigh every suggestion against the prime directives and the surrounding code before taking it; drop
-anything that fights the codebase grain.
-
-## The loop and its cap
-
-**Don't open the PR (step 10) until this pass is clear.** Keep fixing and re-running a fresh
-review/plan pass against the updated diff until it comes back empty, per `ideation` step 5's
-loop-until-empty rule and its 3-round cap. What's left standing may only be a finding you judged a
-false positive or a deliberate, already-noted trade-off — never an unresolved real finding. Route
-anything that calls for a genuine design change to the user instead of the PR, the same escalation
-`ideation` step 5 uses. And if the 3rd round still returns a real finding, the cap has been reached:
-stop there, leave the PR unopened, and let the user make the call rather than looping further.
+**Don't open the PR (step 10) until this review has ended.** Follow `ideation` step 5's two passes:
+one full pass, then one verification pass over the fixes, and no third. What's left standing may only
+be a finding you judged a false positive or a deliberate, already-noted trade-off. Route anything
+that calls for a genuine design change to the user instead of the PR. If a real finding from the
+verification pass can't be fixed mechanically, leave the PR unopened and let the user decide.

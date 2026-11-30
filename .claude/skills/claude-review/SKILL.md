@@ -14,8 +14,8 @@ human, or another skill's own self-review step — decides what to do with its f
 escalate them, or note them as a deliberate trade-off.
 
 This packages the same judge-only review/plan pass [`ideation`](../../../.apm/skills/ideation/SKILL.md) step 5
-describes inline as its canonical procedure — the two restate the same cap, taxonomy, and dedup
-rule independently, so keep them in sync if either changes.
+describes inline as its canonical procedure — the two restate the same passes, taxonomy, and
+dedup rule independently, so keep them in sync if either changes.
 
 ## When to use this directly
 
@@ -57,17 +57,18 @@ what is already on the thread — `--paginate` matters once a PR has accumulated
 prior comments. Hold yourself to the contract's own dedup rule: never restate a point a
 human, GitHub's native reviewer, or an earlier pass already made; treat a thread a human already
 resolved as settled; and still raise a genuinely new problem anywhere in the diff, even on code an
-earlier pass overlooked — dedupe by suppressing repeats, never by narrowing what you read.
+earlier pass overlooked, within the scope of the current pass.
 
-### 3. Review cold, against the whole diff, in one pass
+### 3. Review cold, within the pass's scope
 
-Apply every lens in the contract to the entire diff named in the Inputs section above — the prime directives,
+On a full pass, apply every lens in the contract to the entire diff named in the Inputs section
+above (a verification pass narrows to what the contract states) — the prime directives,
 design/architecture, security, the silent-failures/type-design/test-coverage lenses, the semantic
 bug classes, test quality, and the two prose lenses. The prose lenses' own scope is the contract's,
 not a path filter: the Japanese lens covers any Japanese the diff adds or edits, including Japanese
 in a code comment, and the English lens covers `docs/*.md` and roadmap `BE-NNNN-<slug>.md` prose.
 Read every changed file in full before finishing; a shallow first pass that leaves the rest for
-"next time" is the dribble the contract explicitly forbids, and there may be no next time.
+"next time" leaves them unreviewed, because the verification pass skips unchanged lines.
 
 When another skill's self-review step spawns this pass, it runs as a fresh Agent-tool subagent with
 no memory of the calling conversation, and the caller may override the model for that call. Give
@@ -108,18 +109,16 @@ floor comes back as one of:
   rejected or anchors the comment to the wrong diff context. When nothing clears the floor, post
   nothing — silence is a complete review.
 
-## Looping until clean (no live PR)
+## Two passes, then stop
 
-When there is no PR yet, re-run this whole procedure against the *updated* diff after your own
-implement pass applies its fix instructions, carrying forward this round's noted-and-left-as-is
-findings (with their rationale) into the next round's input, since each round is spawned cold with
-no memory of earlier dispositions and would otherwise re-flag them forever. Stop when a pass returns
-nothing (an empty pass is a complete review, per the contract's own closing rule) or once you've run
-3 review/plan passes, whichever comes first — an LLM-based reviewer is not fully deterministic and
-could keep surfacing a fresh marginal finding every round, possibly one its own previous fix just
-introduced. On the 3rd round still returning a real finding, stop and let the user decide rather
-than looping further. The cap counts review/plan passes (this skill's own invocations), not fix
-attempts.
+This skill runs the contract's two passes, so its scope matches CI's. The first run on a change is
+the full pass. One more run after the fixes is the verification pass, and there is no third.
+
+- **Working diff:** the caller stages the reviewed state before fixing, and hands the verification
+  pass `git diff -- <paths>` plus the dismissed findings with their rationale.
+- **Live PR:** the pass comment `<!-- bajutsu-claude-review:passes count=N sha=X -->` shows what CI
+  has covered. With `count` of 1 or more, run a verification pass over the changes since `sha`. With
+  `count` of 2 or more, tell the caller the review has ended unless they ask for a full pass.
 
 ## What this skill does NOT do
 
