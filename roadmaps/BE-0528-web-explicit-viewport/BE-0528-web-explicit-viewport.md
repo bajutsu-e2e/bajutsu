@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-web-explicit-viewport-ja.md)
+**English** · [日本語](BE-0528-web-explicit-viewport-ja.md)
 
-# BE-XXXX — Set a web target's viewport size without changing its user agent
+# BE-0528 — Set a web target's viewport size without changing its user agent
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-web-explicit-viewport.md) |
+| Proposal | [BE-0528](BE-0528-web-explicit-viewport.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0528") |
 | Topic | Platform support |
 <!-- /BE-METADATA -->
 
