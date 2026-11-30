@@ -89,7 +89,8 @@ refusal. That check is a pure function of the scenario and the capability
 set. `capabilities_for_run` reads
 one resolved `platform_config.browser`. The refusal sits in `bajutsu/run/cli.py`, where the
 run's kinds are still a list. It covers the `--browsers` engines. It also covers a listed
-`runsOn.browser.kind`, which the device matrix fans out (BE-0452). The
+`runsOn.browser.kind` (BE-0468). The device matrix (BE-0452) fans that list out into one run per
+kind. A `--browser` flag that names one kind leaves a single kind, and the run proceeds. The
 `chromium` and `chrome` kinds count as two, though they share an engine. The message names the
 assertion. Engine-scoped baselines can lift this limit in a later item.
 
@@ -101,9 +102,10 @@ full-page capture shares the code path that `screenshot` already uses. That path
 refused capture (issues #2432 and #2509). A capture during navigation then recovers the same way in
 both modes. A later fix to that path reaches both.
 
-A new capability token, `fullPageScreenshot`, names this ability. The web driver advertises the
-token, and no other backend does. The same pattern already keeps `selectOption` and `attribute` on
-the web.
+A new capability token, `fullPageScreenshot`, names this ability. Among the backends that drive a device or a browser, the web driver
+alone advertises the token. The same pattern already keeps `selectOption` and `elementAttribute` on
+the web. The fake driver advertises those two as well, so tests can drive their paths. The
+implementation decides whether it also provides the full-page protocol.
 
 The web driver keeps a table of this token for each browser kind. The fixture run decides each
 entry. The table leaves the token out for a kind whose engine shows a relayout or a started load.
@@ -132,6 +134,11 @@ aimed at iOS or Android then stops before the run starts. The message names the 
 backends that support it. The scan follows `web:` and `app:` blocks and `interrupts`, the way
 `_attribute_locations` does (BE-0466). A `fullPage: true` assertion in any of those places fails the
 check before the run leases a device.
+
+The `hooks.interrupts` of a target sit outside the scenario, so the preflight never reads them.
+BE-0466 checks an `attribute` there in `TargetConfig._attribute_needs_web` for that reason. Config
+validation refuses a `fullPage: true` assertion in `hooks.interrupts` on every target. Neither the
+per-kind table nor the multi-kind refusal then needs to read the config.
 
 The core reaches the capture through a narrow opt-in protocol. `ViewportProvider` in
 `bajutsu/common/drivers/base/` already follows that pattern. `Driver.screenshot` keeps its
@@ -297,14 +304,16 @@ resolves to a marked element stops the assertion, and the message names the elem
 
 A browser caps the size of a single capture. A page over the cap fails the assertion with a clear
 message. The assertion never compares a truncated image. The check does not rely on the browser to
-raise. The expected size is the document's scroll size times the device pixel ratio, rounded down.
+raise. The expected size uses `document.documentElement`. The value is that
+element's `scrollWidth` and `scrollHeight` times the device pixel ratio, rounded down. The overflow rule below reads the same
+element.
 
 Engines may differ in whether a full-page capture widens past the viewport. The check looks at the
-axes that the measurement shows the engine expands. It fails when that dimension falls short
-by more than the device pixel ratio. The reason is rounding.
-`scrollWidth` and `scrollHeight` return rounded, whole Cascading Style Sheets (CSS) pixels. An expected size can sit up to one CSS
-pixel above a faithful capture. That holds at any ratio, an integer one included. Rounding never reads as
-truncation.
+axes that the measurement shows the engine expands. On such an axis, the image may fall short of the
+expected size. The check fails when the gap exceeds the device pixel ratio, counted in device pixels.
+That allowance equals one Cascading Style Sheets (CSS) pixel. `scrollWidth` and `scrollHeight` return
+whole CSS pixels, rounded. An expected size can sit up to one CSS pixel above a faithful capture.
+That holds at any ratio, an integer one included. Rounding never reads as truncation.
 
 Take an engine that keeps the viewport width. The truncation check skips the horizontal axis there. Content beyond the viewport width never reaches
 the image. A separate check keeps the assertion from passing over that band. It fails when
@@ -346,8 +355,7 @@ The set also leaves out scrollers the user cannot see.
 A scroller whose frame an `exclude` mask covers wholly also stays out of the set. Its pixels are already outside the comparison. An author can acknowledge a panel on an otherwise
 suitable page this way.
 
-Layout rounding alone can leave a hidden height of one pixel. A hidden height of one Cascading Style
-Sheets (CSS) pixel or less counts as zero. The other exclusions read the same computed values as the
+Layout rounding alone can leave a hidden height of one pixel. A hidden height of one CSS pixel or less counts as zero. The other exclusions read the same computed values as the
 rest of the rule.
 
 The assertion fails when the qualifying scrollers hide more than the document overflows. The test
@@ -406,12 +414,12 @@ confirms that `fullPage` takes the same path. Codegen never emits a viewport che
 
 | Unit | Work |
 |---|---|
-| Schema and preflight | Add `fullPage` to `VisualMatch`. Map the assertion to `fullPageScreenshot` in the capability preflight, scanning `web:`, `app:`, and `interrupts` too. Refuse `fullPage` in `run/cli.py` for a run with more than one browser kind. Record the `chrome` and `edge` exception in the docstring of `capabilities_for_route`, and rewrite the docstring of `capabilities_for_run`. Narrow the token per browser kind in `capabilities_for_run`, from the fixture's relayout and load results. Leave it out for `chrome` and `edge`. |
+| Schema and preflight | Add `fullPage` to `VisualMatch`. Map the assertion to `fullPageScreenshot` in the capability preflight, scanning `web:`, `app:`, and `interrupts` too. Refuse `fullPage` in `run/cli.py` for a run with more than one browser kind. Refuse `fullPage: true` in a target's `hooks.interrupts` at config validation. Record the `chrome` and `edge` exception in the docstring of `capabilities_for_route`, and rewrite the docstring of `capabilities_for_run`. Narrow the token per browser kind in `capabilities_for_run`, from the fixture's relayout and load results. Leave it out for `chrome` and `edge`. |
 | Capture | First run the relayout and lazy-load fixture on each engine. If the default engine shows either, stop and return to design. Run the fixture by name in `web-e2e.yml`, and install Firefox and WebKit there. Then add the opt-in full-page protocol on the shared capture path, with the web driver as its one provider. Make `capture_actual` take one image per mode that a capture point asks for. Refuse an image over the capture budget before the shutter. Check the compared image against the compare budget. Name the changed axis on a size mismatch. Fail on a horizontal band that the engine did not capture. |
 | Coordinate mapping | Return the tree from the same moment as the image. Mark the elements of an iframe that changed around the shutter. Count a frame that the tree read skipped as a refused capture, and retake. Map its frames to image pixels inside the web driver. Measure fixed and sticky placement per engine there. Return the document's vertical overflow and each qualifying scroller's hidden height alongside the tree, read at that same moment. Decide the inner-scroll verdict from those numbers in the visual assertion layer, with a message naming the largest scroller. |
 | Tests | Cover a page taller than the viewport, an `exclude` selector below the first screen, and an `element` taller than the viewport. |
-| Tests, boundary cases | Cover a page over the browser's capture cap, the placement fixture on each engine, a scroll between the tree read and the shutter (the retake, then the error after the last attempt), a scroll before the poll's later tree read that must not move a mask, a navigation between the tree read and the shutter, an element that maps outside the image, a pinned document with a scrolling wrapper and no selector, a pinned document that overflows only horizontally and scrolls a wrapper (must fail), a pinned shell whose document overflows by a margin's height (must fail), a wrapper whose content fits but holds a scrolling list (must fail), a selector that resolves to an element marked unmappable (must fail, naming the element), a long document whose root sets `overflow-y: scroll` (must pass), a hidden `html` with a scrolling body (must fail), an off-canvas drawer and a `visibility: hidden` scroller on a short page (must pass), a scroller hiding one pixel (must pass), a long document with a scrollable component (must pass), several panels that each hide less than the overflow but more once added up (must fail), a closed panel with `opacity: 0` (must pass), and a page whose hidden panels an `exclude` mask covers (must pass). Cover a fragment-only URL change around the shutter (no retake), a selector inside an iframe that navigates around the shutter (must fail), a changed iframe that no selector names (must not retake), a scroll height that differs from the baseline (the message names the axis), a horizontally overflowing page on an engine that keeps the viewport width (must fail), and a shell that embeds a tall, internally scrolling iframe (must fail). Cover a capture point with both a viewport and a full-page assertion (one image each, each assertion reading its own), a scenario without `fullPage` (no full-page capture taken), an image over the capture budget, a crop within the compare budget on a page over it (must pass), a crop over the compare budget (must fail), a frame that detaches or navigates during the tree read (retake, then an error after the last attempt), a zero-area iframe on the page (no retake, must pass), a multi-engine run that asks for `fullPage`, an engine that relays out during capture, an engine whose capture starts a lazy load, and the preflight rejection on such an engine. Cover the preflight rejection on iOS and Android, including a `web:` block and an interrupt. Each test breaks once someone reverts its fix. |
-| Documentation | Update the scenario reference and `docs/architecture.md`, together with their `docs/ja/` mirrors. |
+| Tests, boundary cases | Cover a page over the browser's capture cap, the placement fixture on each engine, a scroll between the tree read and the shutter (the retake, then the error after the last attempt), a scroll before the poll's later tree read that must not move a mask, a navigation between the tree read and the shutter, an element that maps outside the image, a pinned document with a scrolling wrapper and no selector, a pinned document that overflows only horizontally and scrolls a wrapper (must fail), a pinned shell whose document overflows by a margin's height (must fail), a wrapper whose content fits but holds a scrolling list (must fail), a selector that resolves to an element marked unmappable (must fail, naming the element), a long document whose root sets `overflow-y: scroll` (must pass), a hidden `html` with a scrolling body (must fail), an off-canvas drawer and a `visibility: hidden` scroller on a short page (must pass), a scroller hiding one pixel (must pass), a long document with a scrollable component (must pass), several panels that each hide less than the overflow but more once added up (must fail), a closed panel with `opacity: 0` (must pass), and a page whose hidden panels an `exclude` mask covers (must pass). Cover a fragment-only URL change around the shutter (no retake), a selector inside an iframe that navigates around the shutter (must fail), a changed iframe that no selector names (must not retake), a scroll height that differs from the baseline (the message names the axis), a horizontally overflowing page on an engine that keeps the viewport width (must fail), and a shell that embeds a tall, internally scrolling iframe (must fail). Cover a capture point with both a viewport and a full-page assertion (one image each, each assertion reading its own), a scenario without `fullPage` (no full-page capture taken), an image over the capture budget, a crop within the compare budget on a page over it (must pass), a crop over the compare budget (must fail), a frame that detaches or navigates during the tree read (retake, then an error after the last attempt), a zero-area iframe on the page (no retake, must pass), a run that asks for `fullPage` on two browser kinds, through `--browsers` and through a listed `runsOn.browser.kind` (both stop before the run), a page whose fractional height makes `scrollHeight` round up at a ratio of 2 (must pass), the preflight rejection on `chrome` and `edge`, a `fullPage: true` assertion in a target's `hooks.interrupts` (refused at config load), an engine that relays out during capture, an engine whose capture starts a lazy load, and the preflight rejection on such an engine. Cover the preflight rejection on iOS and Android, including a `web:` block and an interrupt. Each test breaks once someone reverts its fix. |
+| Documentation | Update the scenario reference and `docs/architecture.md`, together with their `docs/ja/` mirrors. Add the `fullPageScreenshot` row to the capability tables in `docs/drivers.md` and `docs/platform-parity.md` and their mirrors, which `tests/test_platform_parity.py` pins. Widen the `web` marker's description in `pyproject.toml` beyond Chromium. |
 
 ## Alternatives considered
 
