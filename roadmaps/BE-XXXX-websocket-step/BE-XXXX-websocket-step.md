@@ -68,7 +68,10 @@ The step runs in this order:
 2. The runner sends each `send` entry in order, as one frame per entry.
 3. The runner receives frames until one satisfies `until`. Frames that arrive while the runner
    still sends count too.
-4. The step stores what the scenario asked for and passes.
+4. The step stores what the scenario asked for. It passes after step 5.
+5. The runner closes the connection before the step ends, whichever ending the step takes. Closing
+   never changes the verdict. The runner abandons a close that the peer does not acknowledge within
+   a short fixed bound.
 
 Each `send` entry takes one of three forms:
 
@@ -111,30 +114,31 @@ Binary frames never match `until`. They still count in the record.
 ### Time, closing, and rejection
 
 `timeout` is mandatory and counts seconds, with 300 as the ceiling. It bounds the whole step, from the
-connection attempt through the sends to the match. A server that accepts the connection and never
-answers the handshake fails at the deadline too. At the deadline the step fails. The message gives the
-frame count and the last text frame, masked and cut to the evidence cap. The wait is a condition
-wait. The step adds no fixed pause, and sending is immediate.
+connection attempt through the sends to the match. The step fails when it expires. A server that
+accepts the connection and never answers the handshake runs into the same deadline. The message at
+that point gives the frame count. It also gives the last text frame, masked and cut to the evidence
+cap. The wait is a condition wait. The step adds no fixed pause, and sending is immediate.
 
 Three other endings fail the step at once, and a cancelled run ends the wait:
 
 - The server refuses the opening handshake. The message names the HTTP status, such as 403. It
   never quotes the response body.
 - The peer closes the connection and no frame received before the close matches. A send can hit a
-  connection the peer closed. Then the step stops sending and judges the frames it already got
-  first. The message names the close code.
-- The step receives more than 1,000 frames before one matches. The message gives the cap and the
-  last text frame, masked and cut to the evidence cap.
+  connection the peer closed. Then the step stops sending. It tests the frames it already received
+  against `until` before it fails. The message names the close code.
+- The step receives a 1,001st frame that does not match `until`. The step tests each frame against
+  `until` before applying this cap, so the cap never fails a matching frame. The message gives the
+  cap and the last text frame, masked and cut to the evidence cap.
 - A cancelled run leaves the wait, like every other condition wait.
 
 ### Results for later steps
 
-`saveMessages` stores every received frame as a JSON array in `vars.<name>`. A text frame is a
-string. A binary frame is the object `{ size, sha256 }`. The step keeps at most 1,000 received frames. A frame past
-that cap fails the step as the section on time, closing, and rejection describes. With the cap, a streaming
-peer cannot grow `vars` without bound. `saveMatched` stores the matching frame
-alone, so a later `parseJson` step can read its fields. A value read from a secret input stays
-masked, as everywhere else.
+`saveMessages` stores the received frames as a JSON array in `vars.<name>`. A text frame is a
+string. A binary frame is the object `{ size, sha256 }`. Saved or not, the step keeps at most 1,000
+frames that do not match, plus the matching frame. One more non-matching frame fails the step as the
+section on time, closing, and rejection describes. With the cap, a streaming peer cannot grow `vars`
+without bound. `saveMatched` stores the matching frame alone, so a later `parseJson` step can read
+its fields. A value read from a secret input stays masked, as everywhere else.
 
 ### Evidence
 
@@ -149,9 +153,11 @@ already works. Each entry has four fields:
 | `kind` | `text` or `binary` |
 | `payload` | The text, or for a binary frame its byte size and Secure Hash Algorithm 256 (SHA-256) digest |
 
-The step cuts a text payload at a fixed length. Every payload passes through the run's secret
-masking ([BE-0153](../BE-0153-encode-aware-secret-redaction/BE-0153-encode-aware-secret-redaction.md))
-before it reaches the file. The step masks header values read from `${secrets.*}` the same way.
+The run's secret masking covers every payload first
+([BE-0153](../BE-0153-encode-aware-secret-redaction/BE-0153-encode-aware-secret-redaction.md)).
+The step then cuts a text payload at a fixed length, the evidence cap, and writes the file. With this order, the
+masking sees a secret that straddles the cut as a whole. A cut made first could leave a prefix that
+the masking no longer recognizes. No error message quotes a header value.
 
 ### Client and dependency
 
@@ -174,7 +180,7 @@ the install command for `bajutsu[websocket]`. Loading a scenario for codegen or 
 
 | Left out | Why |
 |---|---|
-| Alternating send and wait several times in one step | A first version covers the start-then-reply contract, and one step per phase can chain two steps |
+| Alternating send and wait several times in one step | A first version covers the start-then-reply contract. One step per phase can chain two steps, each on its own connection |
 | Failing at once on a matching message (`failOn`) | A scenario that expects `ready` and gets `error` waits to the deadline, which is slow but correct |
 | Frames of the page's own WebSocket in `network.json` | That is a capture problem in the collectors, a separate item |
 | Codegen output | The step runs in the runner and has no XCUITest equivalent, so codegen emits a labeled placeholder comment ([BE-0026](../BE-0026-shrink-unsupported-syntax/BE-0026-shrink-unsupported-syntax.md)) |
@@ -199,11 +205,11 @@ needs. The reason is that most apps expose no WebSocket contract worth testing a
 | # | Work | Main files | Done when | Depends on |
 |---|---|---|---|---|
 | 1 | Add the step model and load checks | `bajutsu/common/scenario/` | A scenario that breaks a rule stops loading | none |
-| 2 | Add the client, the wait, and the error messages | `orchestrator/actions/handlers/websocket.py`, `orchestrator/loop/_functions.py` (dispatch with clock and cancel source) | Tests against a local server cover match, timeout, rejection, close, and the frame cap | 1 |
-| 3 | Write the evidence file and the saved values | the same handler, `orchestrator/loop/_functions.py` (step evidence prefix) | The file masks secrets, and binary frames keep size and digest | 2 |
+| 2 | Add the client, the wait, and the error messages | `bajutsu/common/orchestrator/actions/handlers/websocket.py`, `bajutsu/common/orchestrator/loop/_functions.py` (dispatch with clock and cancel source) | Tests against a local server cover match, timeout, rejection, close, and the frame cap | 1 |
+| 3 | Write the evidence file and the saved values | the same handler, `bajutsu/common/orchestrator/loop/_functions.py` (step evidence prefix) | The file masks secrets, and binary frames keep size and digest | 2 |
 | 4 | Add the `websocket` extra, point `android` at it, add it to the worker closures, and add the pre-run check | `pyproject.toml`, provisioning, `docs/self-hosting.md` | A missing extra stops the run before its first step, with the install command | 1 |
 | 5 | Update documents in both languages | `docs/scenarios.md`, `docs/dsl-grammar.md`, `docs/architecture.md` | All three pages describe the step and its limits | 3 |
-| 6 | Emit a labeled codegen placeholder | `codegen/common/_functions.py`, `codegen/{xcuitest,playwright,uiautomator}.py` | All three generators emit a placeholder comment specific to websocket | 1 |
+| 6 | Emit a labeled codegen placeholder | `bajutsu/codegen/common/_functions.py`, `bajutsu/codegen/{xcuitest,playwright,uiautomator}.py` | All three generators emit a placeholder comment specific to websocket | 1 |
 
 ## Alternatives considered
 
