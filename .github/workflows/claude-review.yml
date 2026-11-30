@@ -19,13 +19,14 @@
 # review` from a maintainer is its only review), and any commit pushed outside these Claude Code
 # skills.
 #
+# HOW OFTEN AND HOW WIDE: a reviewer asked to find everything never runs out of findings, so the
+# review does not end on its own. `scripts/claude_review_pass.py` ends it: the first pass reads the
+# full diff, the second checks only what changed since the first and posts only functional defects,
+# and later requests are skipped unless one writes `@claude review full`. The trade is that a problem
+# the first pass missed on an unchanged line goes unraised, in exchange for a review that finishes.
+#
 # Every event — the automatic open/reopen run and the on-demand comment runs alike — gets the same
-# contract prompt and the same prior-findings input, so a requested pass is not a weaker review than
-# an automatic one. To stop it repeating the SAME findings across a PR's runs while still missing
-# nothing, each run reads the FULL diff (so no changed line goes unreviewed) but is also handed every
-# finding already posted on the PR (the "Compute the review inputs" step below) and told never to
-# re-post one — it dedupes by suppressing repeats, not by narrowing what it looks at. A genuinely new
-# issue, even on code an earlier run overlooked, is still raised. The on-demand path is gated to
+# contract prompt and the same prior-findings input. The on-demand path is gated to
 # trusted actors (OWNER / MEMBER / COLLABORATOR), so a comment from anyone else is ignored — and
 # because that drop is silent, a requester must confirm the run's `claude review` job actually started
 # (a dropped request still leaves a completed green run with that job `skipped`, since the gate is a
@@ -105,6 +106,10 @@ jobs:
       )
     # Scope the review credential to this Environment so an unrelated job can't read it.
     environment: claude-review
+    # The prefix the contract gives every finding. One literal serves every jq filter below, because
+    # the no-findings step subtracts two counts and would silently misfire if they drifted apart.
+    env:
+      FINDING_PREFIX: "🤖 **Claude Code**"
     steps:
       - name: Pick the AI provider (or no-op)
         id: gate
@@ -149,14 +154,9 @@ jobs:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
 
-      # Compute WHAT the reviewer dedupes against, at the mechanism level — the prompt used to just
-      # say "on a re-run, comment only on what the latest push changed", yet the run re-read the whole
-      # PR diff (`gh pr diff`) every time. A non-deterministic reviewer re-reading the full diff
-      # each time re-mines unchanged code and dribbles fresh findings, so the review never settles —
-      # but narrowing WHAT it reads to only the pushed delta would make it MISS a real problem outside
-      # that delta. So keep it reading the full diff (miss nothing) and instead hand it the findings
-      # already posted inline, with an instruction never to re-post one — it dedupes by suppressing
-      # repeats, not by narrowing its view. Fetching prior findings here is reliable where the
+      # Compute WHAT the reviewer dedupes against: the findings already posted inline, with an
+      # instruction never to re-post one. What a pass may comment on is the next step's job.
+      # Fetching prior findings here is reliable where the
       # prompt's own `gh pr view --comments` is not (that does not return inline review comments
       # reliably), and needs no PR-head checkout, so the "never check out untrusted head" property
       # (above) holds.
@@ -178,18 +178,20 @@ jobs:
         run: |
           set -euo pipefail
           echo "pr=$PR" >> "$GITHUB_OUTPUT"
+          # Snapshot how many Claude findings the PR already carries, so the no-findings step after
+          # the review can tell whether this run added any.
+          COUNT=$(gh api --paginate "repos/$REPO/pulls/$PR/comments" \
+            --jq '.[] | select(.body | startswith(env.FINDING_PREFIX)) | .id' | wc -l | tr -d ' ')
+          echo "finding_count=$COUNT" >> "$GITHUB_OUTPUT"
           # Every finding already posted inline on this PR, compacted to `path:line — first body line`.
-          # The review reads the FULL diff on every run so no changed line ever goes unreviewed (missing
-          # a real problem is the failure to avoid); it dedupes by never re-posting a finding on this
-          # list, NOT by narrowing what it looks at. Cap generously so a long-running PR's history fits;
-          # `printf -v` (not a heredoc, whose column-0 body would close this YAML block scalar) builds
-          # the multi-line value.
+          # Cap generously so a long-running PR's history fits; `printf -v` (not a heredoc, whose
+          # column-0 body would close this YAML block scalar) builds the multi-line value.
           PRIOR=$(gh api --paginate "repos/$REPO/pulls/$PR/comments" \
-            --jq '.[] | select(.body | startswith("🤖 **Claude Code**")) | "- " + .path + ":" + ((.line // .original_line // 0)|tostring) + " — " + (.body|split("\n")[0])' \
+            --jq '.[] | select(.body | startswith(env.FINDING_PREFIX)) | "- " + .path + ":" + ((.line // .original_line // 0)|tostring) + " — " + (.body|split("\n")[0])' \
             | head -c 32000 || true)
           if [ -n "$PRIOR" ]; then
             printf -v PRIOR_SECTION '%s\n%s' \
-              'The following findings are ALREADY posted as inline comments on this PR. Do NOT repeat, restate, or re-post any of them — match by file and line and by substance, and treat them as settled. Every OTHER real issue you find anywhere in the diff you must still raise, even on code an earlier pass overlooked.' \
+              'The following findings are ALREADY posted as inline comments on this PR. Do NOT repeat, restate, or re-post any of them — match by file and line and by substance, and treat them as settled.' \
               "$PRIOR"
           else
             PRIOR_SECTION=""
@@ -201,6 +203,25 @@ jobs:
             echo "__BAJUTSU_EOF__"
           } >> "$GITHUB_OUTPUT"
 
+      # Decide whether this run reviews, and how wide (see the header). The script comes from the
+      # trusted default-branch checkout. The file test covers only the pull request that introduces
+      # it, whose own open event runs this workflow against a default branch without the script.
+      - name: Plan the review pass
+        id: pass
+        if: steps.gate.outputs.provider != 'none'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR: ${{ steps.inputs.outputs.pr }}
+          COMMENT_BODY: ${{ github.event.comment.body }}
+        run: |
+          if [ -f scripts/claude_review_pass.py ]; then
+            python3 scripts/claude_review_pass.py plan
+          else
+            echo "::warning::scripts/claude_review_pass.py is missing: reviewing the full diff and recording no pass. Expected only on the pull request that introduces the script."
+            echo "mode=full" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Exchange OIDC token for Bedrock AWS credentials
         if: steps.gate.outputs.provider == 'bedrock'
         uses: aws-actions/configure-aws-credentials@e6de054238d6b7531b4efff3b6587d9aade6a06c  # v6.2.3
@@ -209,7 +230,7 @@ jobs:
           aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
 
       - name: Run the advisory Claude review
-        if: steps.gate.outputs.provider != 'none'
+        if: steps.gate.outputs.provider != 'none' && steps.pass.outputs.mode != 'skip'
         uses: anthropics/claude-code-action@be7b93b1907a4abad570368f3c74b6fe3807510b  # v1.0.183
         env:
           # Bedrock needs an explicit model id (a Bedrock inference-profile id); set it as the
@@ -245,11 +266,10 @@ jobs:
           # subscription (OAuth) path pass the `opus` alias here; on Bedrock the model is the
           # BEDROCK_MODEL_ID inference-profile the org configures (point it at an Opus profile).
           claude_args: |
-            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr diff:*),Bash(gh pr view:*)"
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr diff:*),Bash(gh pr view:*),Read(./.claude-review/**)"
             ${{ steps.gate.outputs.provider == 'oauth' && '--model opus' || '' }}
-          # Review against the repo-flavored contract and post inline via the native tool. The reviewer
-          # reads the FULL diff every run so no changed line is missed; {1} lists the findings already
-          # on the PR so it dedupes by not re-posting them, not by narrowing what it looks at.
+          # Review against the repo-flavored contract and post inline via the native tool. {1} lists the
+          # findings already on the PR; {2} states what this pass may comment on.
           #
           # This prompt is now supplied on EVERY event, comment events included (BE-0347). A comment
           # event used to pass an empty prompt and fall through to the action's default `@claude`
@@ -259,4 +279,91 @@ jobs:
           # trade-off is that `@claude review` in a review-thread reply also runs a full contract pass
           # rather than answering that thread alone; the dedup input keeps it from re-raising what the
           # thread already settled.
-          prompt: ${{ format('Review this pull request (#{0}) as an advisory (non-gating) reviewer. Read the review contract at .github/claude-review-prompt.md and follow it exactly, including its "Identify yourself as Claude Code" rule (prefix every inline comment so the review reads as Claude Code, since it posts under github-actions[bot]). Read the diff with `gh pr diff {0}` and review the ENTIRE diff exhaustively in this single pass — raise every finding at once, and do NOT treat unchanged code as settled just because an earlier run did not flag it; if you find a real issue anywhere in the diff, raise it, so nothing is missed. {1} Post each finding as an inline comment with the mcp__github_inline_comment__create_inline_comment tool, adding a GitHub suggestion block wherever a concrete, mechanical fix fits. Do NOT post any top-level summary comment — post inline findings only, because a fresh summary from each of this PR''s runs leaves stale, contradictory overviews on it. If nothing warrants a comment, post nothing. This review is advisory only, never a merge gate.', steps.inputs.outputs.pr, steps.inputs.outputs.prior_section) }}
+          prompt: ${{ format('Review this pull request (#{0}) as an advisory (non-gating) reviewer. Read the review contract at .github/claude-review-prompt.md and follow it exactly, including its "Identify yourself as Claude Code" rule (prefix every inline comment so the review reads as Claude Code, since it posts under github-actions[bot]). Read the diff with `gh pr diff {0}`. {2} {1} Post each finding as an inline comment with the mcp__github_inline_comment__create_inline_comment tool, adding a GitHub suggestion block wherever a concrete, mechanical fix fits. Do NOT post any top-level summary comment — post inline findings only, because a fresh summary from each of this PR''s runs leaves stale, contradictory overviews on it. If nothing warrants a comment, post nothing. This review is advisory only, never a merge gate.', steps.inputs.outputs.pr, steps.inputs.outputs.prior_section, steps.pass.outputs.scope_section) }}
+
+      # Say so when a pass found nothing, since silence is otherwise indistinguishable from a review
+      # that never ran. Deterministic shell, not the reviewer: the step compares the PR's Claude
+      # finding count before and after the review. The PR keeps at most one such comment, identified
+      # by a hidden marker. Two on-demand runs can overlap (the `concurrency` group above does not
+      # cancel comment-triggered runs), so after posting, the step sweeps again and keeps only the
+      # newest marked note; whichever run sweeps last leaves exactly one. It is deleted and re-created rather than edited in
+      # place, because an edited comment keeps its original timeline position, and the note must
+      # sit at the latest pass's point in the PR's history. A pass that posts findings deletes the
+      # note without replacing it, so a stale "no findings" never contradicts newer findings. This
+      # is not the per-run summary the prompt withholds: it carries no review content and never
+      # accumulates.
+      - name: Post or clear the no-findings note
+        if: steps.gate.outputs.provider != 'none' && steps.pass.outputs.mode != 'skip'
+        # The note is cosmetic: an API failure here (a 5xx, a rate limit, a read-only fork token)
+        # must not turn this advisory job red after the review itself succeeded.
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR: ${{ steps.inputs.outputs.pr }}
+          BEFORE: ${{ steps.inputs.outputs.finding_count }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          MARKER='<!-- bajutsu-claude-review:no-findings -->'
+          finding_count() {
+            gh api --paginate "repos/$REPO/pulls/$PR/comments" \
+              --jq '.[] | select(.body | startswith(env.FINDING_PREFIX)) | .id' | wc -l | tr -d ' '
+          }
+          AFTER=$(finding_count)
+          # Only the bot's own marked comments, so a human quoting the marker is never touched.
+          marked_ids() {
+            gh api --paginate "repos/$REPO/issues/$PR/comments" \
+              --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | contains(\"$MARKER\"))) | .id"
+          }
+          for id in $(marked_ids); do
+            # A concurrent run may already have deleted it; that is the outcome we want.
+            gh api -X DELETE "repos/$REPO/issues/comments/$id" >/dev/null || true
+          done
+          if [ "$AFTER" -gt "$BEFORE" ]; then
+            echo "This pass posted $((AFTER - BEFORE)) finding(s); no-findings note cleared."
+            exit 0
+          fi
+          # The live head, not the event payload's: the review reads `gh pr diff` at run time, so a
+          # push after the triggering event would make the payload SHA name a commit never reviewed.
+          SHA=$(gh pr view "$PR" --repo "$REPO" --json headRefOid --jq .headRefOid)
+          # "No new findings", not "nothing found": the reviewer suppresses repeats, so earlier
+          # findings may still stand. The REST list has no thread resolution, so the count says
+          # resolved ones are included rather than claiming they all stand.
+          STANDING=''
+          # Re-sample just before posting: an overlapping run may have posted findings while this
+          # one was deleting, and a note below those findings would contradict them.
+          AFTER=$(finding_count)
+          if [ "$AFTER" -gt "$BEFORE" ]; then
+            echo "A concurrent pass posted findings; skipping the note."
+            exit 0
+          fi
+          if [ "$AFTER" -gt 0 ]; then
+            STANDING=" $AFTER earlier Claude finding(s) are on this PR (resolved ones included)."
+          fi
+          printf -v BODY '%s\n%s reviewed this pull request at %s and added no new findings.%s ([run](%s))' \
+            "$MARKER" "$FINDING_PREFIX" "$SHA" "$STANDING" "$RUN_URL"
+          gh api "repos/$REPO/issues/$PR/comments" -f body="$BODY" >/dev/null
+          # Comment ids grow monotonically, so the newest note is the largest id.
+          for id in $(marked_ids | sort -n | sed '$d'); do
+            gh api -X DELETE "repos/$REPO/issues/comments/$id" >/dev/null || true
+          done
+          echo "Posted the no-findings note for $SHA."
+
+      # Runs only after a successful review (or a skipped request), so a failed run does not use up a
+      # pass. A skipped request re-posts the same ledger with the reason, so it is not silent.
+      - name: Record the review pass
+        if: steps.gate.outputs.provider != 'none' && steps.pass.outputs.scope_section != ''
+        # Without the ledger the posted findings still count as one pass, so a failure here must not
+        # turn this advisory job red.
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR: ${{ steps.inputs.outputs.pr }}
+          MODE: ${{ steps.pass.outputs.mode }}
+          COUNT: ${{ steps.pass.outputs.count }}
+          BASE: ${{ steps.pass.outputs.base }}
+          HEAD_SHA: ${{ steps.pass.outputs.head }}
+          REASON: ${{ steps.pass.outputs.reason }}
+        run: python3 scripts/claude_review_pass.py record
