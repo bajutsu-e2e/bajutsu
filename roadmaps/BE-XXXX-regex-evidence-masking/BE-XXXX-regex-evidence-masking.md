@@ -190,6 +190,12 @@ needs a structured counterpart to `scrub_reserved`, which reads the file back an
 that does not parse goes to the free-text path rather than shipping unmasked. The sink drops a file
 that it cannot read, as `scrub_reserved` does today.
 
+`crawl --continue` and `--resume-src` replay the actions in a crawl's screen map. The pass skips each
+action's `target`, `label`, `value`, and `fields` in that map. A masked selector would not resolve on
+the device. `_replay_value` re-derives a stand-in value for the `[REDACTED]` placeholder and no other. The
+pass still reaches every other string leaf of the map. The existing `redact` rules keep applying to
+the skipped fields as they do today.
+
 **Free-text artifacts.** These are the `hooks` logs and the device log. The rule runs over the text
 where the credential-shape backstop runs. No run-directory writer streams line by line today. The
 sink copies each `hooks` log whole with `write_text`. It scrubs the device log whole through
@@ -287,6 +293,7 @@ also shows a second rule written against the percent-encoded form.
   goes to the model carries no mask.
 - **Triage suggestions.** `triage` reads evidence that the pass already masked. Its suggestion can
   carry a placeholder that no table resolves.
+- **Crawl actions.** A screen-map action keeps its real `target`, `label`, `value`, and `fields`.
 - **Over-masking.** A broad rule hides text that debugging needs. The manifest count signals a rule
   that matches more often than intended.
 
@@ -342,6 +349,8 @@ also shows a second rule written against the percent-encoded form.
      body before inserting `redactionRules`.
    - On the AI paths, number the placeholders and restore real values in the steps from the model.
      Keep the pattern pass off the step text that `record` and the crawl repro write. Test both.
+   - Skip the screen map's action `target`, `label`, `value`, and `fields`. Test a `--continue`
+     replay.
 4. **The end-to-end proof.**
    - Add a test that seeds one address into every artifact in the run directory.
    - Exclude `scenario.yaml` and opaque media (screenshots, video).
