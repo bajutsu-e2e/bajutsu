@@ -531,3 +531,11 @@ def test_start_offsets_leave_out_the_cost_of_starting_threads(
         records: list[ParallelExchange] = []
         _do_parallel(step.parallel, {}, clock, not_cancelled, records)
     assert [r.start_offset_s for r in records] == [0.0, 0.0]
+
+
+def test_unsetting_skips_a_save_the_child_does_not_name() -> None:
+    step = Step.model_validate(_parallel(_http(url="file:///x"), _http(url="file:///y")))
+    assert step.parallel is not None
+    bindings = {"vars.None": "kept"}
+    _do_parallel(step.parallel, bindings, _Clock(), not_cancelled, [])
+    assert bindings == {"vars.None": "kept"}

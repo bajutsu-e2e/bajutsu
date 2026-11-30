@@ -1943,8 +1943,9 @@ A scenario that breaks one of these rules does not load:
 | `statusCounts` sums to the number of children | The check must cover every child |
 
 Each request keeps the 30-second ceiling of the `http` step. A cancelled run leaves the step at
-once and discards the requests still in flight. Every codegen target renders `parallel` as a
-labeled `// TODO` comment.
+once. The step then stores no variable and records no request. That holds for an answered child
+too. A `cleanup` rule has no value from the step to read. Every codegen target renders `parallel`
+as a labeled `// TODO` comment.
 
 Two limits apply:
 

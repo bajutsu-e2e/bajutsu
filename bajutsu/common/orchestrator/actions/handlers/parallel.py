@@ -82,7 +82,8 @@ def _store_result(http: HttpRequest, result: _Result, bindings: dict[str, str] |
     elif bindings is not None:
         # Unset, not stale: an earlier iteration's value would send a cleanup after the wrong record.
         for name in (http.save_body, http.save_status):
-            bindings.pop(f"vars.{name}", None)
+            if name is not None:
+                bindings.pop(f"vars.{name}", None)
 
 
 def _do_parallel(
@@ -104,8 +105,8 @@ def _do_parallel(
         The failure reason, or an empty string when the step passes.
 
     Raises:
-        RunCancelled: The run was cancelled. Requests in flight run out on their daemon threads and
-            their results are discarded.
+        RunCancelled: The run was cancelled. No variable is stored and no request is recorded, for
+            an answered child too; requests in flight run out on their daemon threads.
     """
     if cancelled():
         raise RunCancelled
