@@ -141,8 +141,10 @@ truncation would hide the events that a test wants to count.
 
 ### Evidence in `events.json`
 
-`saveEvents: <name>` stores the parsed list under that name. The run writes every saved list to one
-`events.json` file, keyed by name. Each entry holds these fields:
+`saveEvents: <name>` stores the parsed list under that name for the current scenario. The runner writes
+the lists of a scenario to one `<sid>/events.json` file, keyed by name. The file sits next to
+`network.json`. A retry under `crash_retries` starts with no saved lists. Each entry holds these
+fields:
 
 - Position
 - Event name
