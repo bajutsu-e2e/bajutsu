@@ -1,14 +1,14 @@
-[English](BE-XXXX-websocket-step.md) · **日本語**
+[English](BE-0533-websocket-step.md) · **日本語**
 
-# BE-XXXX — メッセージを送って返事を待ち、やり取りを記録する websocket ステップを追加する
+# BE-0533 — メッセージを送って返事を待ち、やり取りを記録する websocket ステップを追加する
 
 <!-- BE-METADATA -->
 | 項目 | 値 |
 |---|---|
-| 提案 | [BE-XXXX](BE-XXXX-websocket-step-ja.md) |
+| 提案 | [BE-0533](BE-0533-websocket-step-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **承認済み** |
-| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0533") |
 | トピック | 検証とカバレッジ |
 | 関連 | [BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps-ja.md), [BE-0048](../BE-0048-behavioral-protocol-assertions/BE-0048-behavioral-protocol-assertions-ja.md), [BE-0153](../BE-0153-encode-aware-secret-redaction/BE-0153-encode-aware-secret-redaction-ja.md), [BE-0482](../BE-0482-android-webview-cdp/BE-0482-android-webview-cdp-ja.md), [BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait-ja.md) |
 <!-- /BE-METADATA -->

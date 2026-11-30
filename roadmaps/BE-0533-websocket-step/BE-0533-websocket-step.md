@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-websocket-step-ja.md)
+**English** · [日本語](BE-0533-websocket-step-ja.md)
 
-# BE-XXXX — Add a websocket step that sends messages, waits for a reply, and records the exchange
+# BE-0533 — Add a websocket step that sends messages, waits for a reply, and records the exchange
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-websocket-step.md) |
+| Proposal | [BE-0533](BE-0533-websocket-step.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0533") |
 | Topic | Verification & coverage |
 | Related | [BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps.md), [BE-0048](../BE-0048-behavioral-protocol-assertions/BE-0048-behavioral-protocol-assertions.md), [BE-0153](../BE-0153-encode-aware-secret-redaction/BE-0153-encode-aware-secret-redaction.md), [BE-0482](../BE-0482-android-webview-cdp/BE-0482-android-webview-cdp.md), [BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait.md) |
 <!-- /BE-METADATA -->
