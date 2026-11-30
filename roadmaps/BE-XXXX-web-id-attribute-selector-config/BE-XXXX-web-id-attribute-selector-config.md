@@ -81,6 +81,11 @@ Two examples are `<div id="save-row">` around a button and `<span id="s">Save</s
 Either would otherwise repeat the button's label `Save`.
 A `label: Save` selector that passes today would then turn ambiguous after the config change.
 The rule covers the added attributes alone, so labels under the default list stay as they are today.
+The text walk also keeps finding a text element's tagged ancestor with today's selector.
+Hence an element that enters through an added attribute alone never becomes that ancestor.
+Take `<div data-testid="row"><div id="inner"><p>Save</p></div></div>`.
+Today the `<p>` repeats the row's label and stays out of the snapshot.
+With `#inner` as that ancestor, the `<p>` would appear as a second `Save`.
 A unit test covers each case and the default.
 
 The list reaches both the page query and the walk over each iframe.
