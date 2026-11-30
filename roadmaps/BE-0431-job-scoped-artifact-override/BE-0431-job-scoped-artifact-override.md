@@ -9,7 +9,7 @@
 | Author | [@paihu](https://github.com/paihu) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0431") |
-| Implementing PR | [#2034](https://github.com/bajutsu-e2e/bajutsu/pull/2034) |
+| Implementing PR | [#2034](https://github.com/bajutsu-e2e/bajutsu/pull/2034), [#2649](https://github.com/bajutsu-e2e/bajutsu/pull/2649) (extended both fields to `run-set`) |
 | Topic | Configuration sourcing |
 | Related | [BE-0393](../BE-0393-per-org-config-memory/BE-0393-per-org-config-memory.md), [BE-0413](../BE-0413-worker-app-binary-delivery/BE-0413-worker-app-binary-delivery.md), [BE-0268](../BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts.md), [BE-0160](../BE-0160-worker-credential-free-uploads/BE-0160-worker-credential-free-uploads.md), [BE-0336](../BE-0336-serve-device-farm-bounded-fan-out/BE-0336-serve-device-farm-bounded-fan-out.md) |
 <!-- /BE-METADATA -->
@@ -252,7 +252,8 @@ A job reaches one of two dispatch topologies, and an override leg lands differen
 
 The hosted worker topology is the one that this item exists to serve. The rest of this unit describes
 it before returning to the refusal. The cloud-batch fan-out `run-set` is a deliberate non-goal, for a
-reason that this unit gives once the worker path is set out.
+reason that this unit gives once the worker path is set out. [#2649](https://github.com/bajutsu-e2e/bajutsu/pull/2649) later lifted that non-goal, as the
+note under *The cloud-batch fan-out* records.
 
 #### Signing and fetching
 
@@ -394,6 +395,11 @@ workspace.
 
 #### The cloud-batch fan-out
 
+> **Update ([#2649](https://github.com/bajutsu-e2e/bajutsu/pull/2649)).** `run-set` now accepts both fields. The worker has since gained override trees
+> for cloud-batch jobs, so the blocker below no longer holds. One case stays refused: a
+> `scenariosArtifact` on a server whose scenarios travel as materials and whose config is not an
+> uploaded bundle. The text below records the reasoning when this item shipped.
+
 The cloud-batch fan-out `run-set` carries neither override. The reason is not that the legs are hard to
 deliver there. **On the split topology that this item targets, `run-set` does not run at all today.**
 
@@ -485,7 +491,7 @@ The gate covers each seam without a network or a Simulator:
 - A job dispatched on a `LocalExecutor` deployment gets either override field refused, leaving the
   operator's `appPath` binary and scenarios directory untouched.
 - A `run-set` request carrying either override field is refused, so the non-goal is enforced rather
-  than left to a reader of the prose.
+  than left to a reader of the prose. [#2649](https://github.com/bajutsu-e2e/bajutsu/pull/2649) replaced this check with tests of the fields on `run-set`.
 
 `docs/self-hosting.md`, `docs/cli.md`, and their Japanese mirrors gain a paragraph on the two
 override fields and what a job's manifest records for them.
@@ -537,6 +543,9 @@ Log:
     store), since a replica other than the uploading one holds no local copy.
   - The worker's tree key also covers the target, because the binary lands at that target's
     `appPath` alone and two targets of one config would otherwise share a tree.
+- [#2649](https://github.com/bajutsu-e2e/bajutsu/pull/2649) — `run-set` accepts both fields and applies them to every job of the group. That change
+  lifts the Unit 2 refusal. The override digests join the group's request digest. A `scenariosArtifact` on a
+  materials-backed config that is not an uploaded bundle stays refused.
 
 ## References
 

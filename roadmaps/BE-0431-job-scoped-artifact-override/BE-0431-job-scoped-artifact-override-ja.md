@@ -9,7 +9,7 @@
 | 提案者 | [@paihu](https://github.com/paihu) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0431") |
-| 実装 PR | [#2034](https://github.com/bajutsu-e2e/bajutsu/pull/2034) |
+| 実装 PR | [#2034](https://github.com/bajutsu-e2e/bajutsu/pull/2034)、[#2649](https://github.com/bajutsu-e2e/bajutsu/pull/2649)（両フィールドを`run-set`へ拡張） |
 | トピック | config の取得元 |
 | 関連 | [BE-0393](../BE-0393-per-org-config-memory/BE-0393-per-org-config-memory-ja.md)、[BE-0413](../BE-0413-worker-app-binary-delivery/BE-0413-worker-app-binary-delivery-ja.md)、[BE-0268](../BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts-ja.md)、[BE-0160](../BE-0160-worker-credential-free-uploads/BE-0160-worker-credential-free-uploads-ja.md)、[BE-0336](../BE-0336-serve-device-farm-bounded-fan-out/BE-0336-serve-device-farm-bounded-fan-out-ja.md) |
 <!-- /BE-METADATA -->
@@ -261,7 +261,8 @@ OAuthのデプロイでCIのジョブに固有の身元を与えることは、�
 
 本項目が応えようとしているのは、ホスティングされたworkerのトポロジーです。この単位では、まずその配送を
 述べたうえで、拒否に戻ります。クラウドバッチのファンアウトである`run-set`は、意図的な非ゴールです。
-その理由は、workerの経路を述べたあとに一度だけ示します。
+その理由は、workerの経路を述べたあとに一度だけ示します。この非ゴールは、のちに[#2649](https://github.com/bajutsu-e2e/bajutsu/pull/2649)で解除しました。
+経緯は「クラウドバッチのファンアウト」の注記に記録しています。
 
 #### 署名と取得
 
@@ -405,6 +406,11 @@ compose用のキャッシュキーをすでに作っているのと、同じ方�
 
 #### クラウドバッチのファンアウト
 
+> **更新（[#2649](https://github.com/bajutsu-e2e/bajutsu/pull/2649)）。** `run-set`は、現在どちらのフィールドも受け付けます。workerがクラウドバッチの
+> ジョブにも上書きのツリーを作るようになったため、以下に述べる障害はもうありません。拒否が残るのは、
+> scenariosをmaterialsとして送るサーバーで、configがアップロードされたbundleでない場合の
+> `scenariosArtifact`だけです。以下の本文は、本項目を実装した時点の判断を記録したものです。
+
 クラウドバッチのファンアウトである`run-set`は、どちらの上書きも運びません。その理由は、レッグを届ける
 のが難しいからではありません。**本項目が対象とする分離構成では、`run-set`は今日そもそも動きません。**
 
@@ -497,7 +503,7 @@ runのマニフェストには、上書きした各sha256を、BE-0073がすで�
 - `LocalExecutor`のデプロイでdispatchされたジョブは、どちらの上書きフィールドも拒否され、運用者の
   `appPath`のbinaryとscenariosディレクトリはそのまま残ります。
 - どちらの上書きフィールドを持つ`run-set`のリクエストも拒否されます。非ゴールが、散文の読み手任せでは
-  なく実際に強制されることを確かめます。
+  なく実際に強制されることを確かめます。[#2649](https://github.com/bajutsu-e2e/bajutsu/pull/2649)以降は、`run-set`上のフィールドのテストへ置き換え。
 - `scenariosArtifact`を伴う`run-set`のリクエストは、既存の`materials`拒否と同じ姿勢で拒否されます。
 
 `docs/self-hosting.md`、`docs/cli.md`、およびそれぞれの日本語ミラーに、2つの上書きフィールドと、
@@ -550,6 +556,9 @@ runのマニフェストには、上書きした各sha256を、BE-0073がすで�
     ストア）で読みます。アップロードを受けたのと別のレプリカには、ローカルのコピーがないためです。
   - worker のツリーのキーには target も含めます。バイナリはその target の `appPath` だけに置くので、
     含めないと同じ config の2つの target が1つのツリーを共有してしまいます。
+- [#2649](https://github.com/bajutsu-e2e/bajutsu/pull/2649) — `run-set`での両フィールドの受け付けと、グループの全ジョブへの適用（単位2の拒否の解除）。
+  上書きのダイジェストは、グループのリクエストダイジェストの一部。materialsで送るconfigが
+  アップロードされたbundleでない場合の`scenariosArtifact`は、引き続き拒否。
 
 ## 参考
 
