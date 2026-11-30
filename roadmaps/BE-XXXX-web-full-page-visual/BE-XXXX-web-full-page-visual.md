@@ -148,13 +148,14 @@ budget covers that case.
 Two pixel budgets bound that cost. The compare code
 holds both as documented constants.
 
-The capture budget sizes one full-page image in memory. The core passes it to the capture call. The
-capture checks the expected size against it before the shutter. An image over that budget is then
+The capture budget caps the memory that one full-page image takes. The core passes it to the capture
+call. The capture checks the expected size against it before the shutter. An image over that budget is then
 never allocated.
 
-The compare budget sizes the compare loop. The visual assertion layer checks the image it compares
-against this budget. With `element`, that image is the crop, not the whole page. The capture budget sits above the
-compare budget. Narrowing a tall page with `element` thus stays the remedy above.
+The compare budget caps the length of the compare loop. The visual assertion layer checks the image
+it compares against this budget. With `element`, that image is the crop, not the whole page. The
+capture budget sits above the compare budget. A page may exceed the compare budget. An author can still
+compare an `element` crop that fits within it.
 
 A second provider of the protocol inherits both constants. The layer also checks the
 returned image against the capture budget. That provider cannot skip the ceiling. Either budget fails
