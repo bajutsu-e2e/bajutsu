@@ -23,7 +23,7 @@ step's `status` name a list of acceptable codes.
 ## Motivation
 
 Today the status code alone judges a web service call. A call that returns `200` with an empty
-list passes. A `4xx` that carries the wrong error code passes too. Negative tests depend on the body:
+body passes. A `4xx` that carries the wrong error code passes too. Negative tests depend on the body:
 the error code, the fixed message, the field that must be absent. A scenario cannot compare a value from `extract` with a service value either.
 
 The workaround stores the body with `saveBody` and runs an `eval` step. Its `regex` operation stops the
@@ -56,14 +56,15 @@ Any step that sets a variable can be the writer, such as `saveBody` or `parseJso
 The kind needs no device, so it runs on every backend.
 
 ```yaml
-- http: { url: "https://api.example.test/v1/items/${vars.id}", status: [200, 304], saveBody: item }
+- http: { url: "https://api.example.test/v1/items/${vars.id}", status: 200, saveBody: item }
 - assert:
     - var: { name: item, contains: ['"state":"ready"'], excludes: ['"error"'] }
     - var: { name: item, json: { path: owner.id, equals: "${vars.user_id}" } }
     - var: { name: title, matches: '^Report \d{4}-\d{2}$', normalize: nfkc }
 ```
 
-A `var` entry needs a `name` and at least one condition. Every condition written must hold:
+A `var` entry needs a `name` and at least one of the conditions below. Every condition written must
+hold:
 
 | Condition | Meaning |
 |---|---|
@@ -71,20 +72,45 @@ A `var` entry needs a `name` and at least one condition. Every condition written
 | `excludes` | A list of strings. None occurs in the value. |
 | `matches` | A regular expression that matches somewhere in the value. |
 | `json` | A `path` plus one of `equals`, `exists`, `notExists`, or `matches`. |
-| `normalize` | `none`, `casefold`, `nfkc`, or a list of them. Off unless written. |
+
+`normalize` is an option on the comparison, not a condition. An entry with `normalize` and no
+condition is a scenario load error. A `var` entry never passes while checking nothing.
+An empty `contains` or `excludes` list is a load error too. So is a `json` condition that has no operator
+or more than one of its four operators. The operators `exists` and `notExists` take `true` alone.
+An empty string inside `contains` or `excludes` is a load error. So is an empty `matches` pattern,
+at the top level or inside `json`. At run time, an argument in one of those places can substitute
+to an empty string. The assertion then does not pass, and the reason names the argument's tokens.
+An `equals` value may be empty.
+
+| Option | Meaning |
+|---|---|
+| `normalize` | `none`, `casefold`, `nfkc`, or a list of them. A list applies `nfkc` first, then `casefold`. Off unless written. |
 
 The `json` condition parses the value as JavaScript Object Notation (JSON). The path grammar comes from
 [BE-0516](../BE-0516-parse-json-step/BE-0516-parse-json-step.md). It has object keys and zero-based
 `[n]` indexes, as in `a.b[0].c`. The option `equals` takes a scalar. A string compares as written. A
-number, a boolean, or `null` compares by its JSON text. A path that resolves to an object or an array
-never matches `equals`, and the reason says so. The `matches` option inside `json` applies the
-regular expression to the scalar's text.
+number, a boolean, or `null` compares by its JSON text.
+A YAML number or boolean in `equals` reads by its JSON text too.
+So `equals: true` and `equals: "true"` are the same check, and `equals: "null"` matches a JSON `null`.
+A YAML `null` in `equals` is a load error. A number reads as `parseJson` stores it.
+A body's `1.50` thus reads `1.5`.
+The comparison ignores type. A JSON `"42"` and a JSON `42` both equal `"42"`.
+A path that resolves to an object or an array never matches `equals` or `matches`.
+The reason says so. The `matches` option inside `json` applies the regular expression to the
+scalar's text.
+
+The `var` kind follows the path grammar of `parseJson`. The `json` condition performs the same
+lookup as a `parseJson` step, inline. One path then reads the same in both places. The `request` kind keeps the nested maps of
+[BE-0463](../BE-0463-network-expect-dict-matchers/BE-0463-network-expect-dict-matchers.md). The two
+grammars coexist, one per kind, and neither replaces the other. A key that holds a dot cannot appear
+in a `var` path, the same limit `parseJson` has.
 
 `normalize` rewrites the value and each expected string the same way before the comparison. One
 scenario can then absorb full-width and half-width forms, or letter case.
 Under `json`, it applies to the scalar at the path and to `equals`. It never touches the text
-before parsing, nor the path. The pattern of `matches`
-stays as written.
+before parsing, nor the path. The pattern of `matches` stays as written.
+A `casefold` run beside a pattern that requires an uppercase letter can never match.
+Put the case-insensitive flag `(?i)` at the start of the pattern instead.
 
 The assertion does not pass in these cases, each with its own reason:
 
@@ -92,13 +118,15 @@ The assertion does not pass in these cases, each with its own reason:
 - The variable is unset. A typo in `name` must not pass `excludes` on an empty string.
 - A `json` condition meets text that is not valid JSON.
 - A `json` path does not resolve, unless the condition is `notExists`.
+- An argument holds a token with no binding.
+- An argument of `contains`, `excludes`, or `matches` substitutes to an empty string.
 
-An argument may hold `${vars.*}` and `${secrets.*}` tokens. The runner substitutes them before it
-evaluates. Like `eval` and `parseJson`, the generic substitution keeps a `var` entry as authored.
-That holds on both substitution paths. One is `_interp_step`, for an `assert` step.
-The other is `_interp_asserts`, for `expect` and for an `if` or `interrupts` condition. The evaluator substitutes its own tokens instead. No
-validation error can then quote a substituted value. An unbound token ends the assertion and names the token, as the `eval`
-step does.
+An argument may hold `${vars.*}` and `${secrets.*}` tokens. Like `eval` and `parseJson`, the generic
+substitution keeps a `var` entry as authored. That holds on both substitution paths. One is
+`_interp_step`, for an `assert` step. The other is `_interp_asserts`, for `expect` and for an `if` or
+`interrupts` condition. The evaluator substitutes the tokens itself. No validation error can then
+quote a substituted value. An unbound token makes the assertion fail.
+Like the `eval` step's error, the reason names the token.
 
 The `var` kind joins the read-once kinds (`_READ_ONCE_KINDS`).
 A variable changes through a step alone. A tree re-read can never fix a failing entry of that kind.
@@ -124,24 +152,37 @@ A response body can hold a secret too. An authenticated call often returns a tok
 The `http` step flags its `saveBody` variable as unquotable when its request used a secret.
 That means a `${secrets.*}` token or a secret variable in the request. The Uniform Resource Locator
 (URL), the headers, and the body all count. A `var` reason quotes no value from a flagged variable.
+The same holds for an argument.
+Where a token names a flagged variable, the reason and the `detail` show the token as authored.
+They show `${vars.login_token}`, never its value.
 A flagged variable in a request counts as a secret too.
-The flag then follows a login token into the next `http` call. The flag passes from one `http` step to another and to nothing else. A token pulled
+Suppose the whole body is a login token.
+Then the next `http` call that sends it flags its own saved body in turn. The flag passes from one `http` step to another and to nothing else. A token pulled
 out with `parseJson` carries no flag. A reason can still quote the body of a call that sends it. A later `http`
 step that writes the same name without a secret clears the flag.
 
 The flag stays apart from `secret_vars` on purpose. A `secret_vars` entry spreads to later steps.
 A `parseJson` or `eval` step that reads one registers each value it writes as a secret. A short field
 such as `1` or `true` would then mask every matching substring in later reports. The flag has no
-such reach. It governs the `var` reason alone, and values pulled from the body keep their usual
-treatment. Today `saveBody` sets no mark at all. No report has quoted a saved body before this item.
+such reach. It governs the `var` reason and `detail` alone.
+Values pulled from the body keep their usual treatment. Today `saveBody` sets no mark at all. No report has quoted a saved body before this item.
 
 The excerpt has a fixed length cap and ends in an ellipsis when cut. The cap keeps a large response body out of `result.json` and the reports.
 
-The evaluator receives the scenario's variables as a resolved value. They ride on the per-run
-evaluation context, as `clipboard` does
+Each evaluation site fills the evaluation context from the live bindings when it evaluates. The sites
+are the `assert` step, `expect`, `_run_if`, and the interrupt guard. At `expect`, the fill reaches the
+context of each per-target group. A group that names another target evaluates against that
+target's own context
+([BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md)). The `clipboard` field already
+works this way, with a per-block replace
 ([BE-0250](../BE-0250-assertions-package-eval-context/BE-0250-assertions-package-eval-context.md)).
-No new parameter threads through the runner. The set of secret variable names rides on the same
-context.
+A single snapshot taken at the start of the run would miss a `saveBody` written later. The bindings
+hold both the `vars.*` and the `secrets.*` namespaces, and a `var` argument may name either. This
+item is the first to put secret values on the context of the assertions package. The set of secret
+variable names and the set of flagged `saveBody` variables ride on the same context.
+
+`_run_if` and the interrupt guard build a bare context today. Both change, or a `var` condition there
+would always read an unset variable.
 
 ### A list of statuses on the `http` step
 
@@ -156,7 +197,9 @@ With `timeout` ([BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait.m
 at the first response whose status is in the list. At the deadline the step reports the last status it
 saw and the list it expected. An empty list is a scenario load error. So is a status outside 100 to 599, in a list or as a single
 integer. A single integer in that range keeps its meaning. A scenario that newly stops loading
-named a status no server returns, so it could never pass before.
+named a status outside the range HTTP defines. A nonstandard server can return a code from 600 to
+999, so such a scenario could pass before. This item accepts that break. A status outside the
+standard range is a typo more often than a deliberate match.
 
 ### Why a separate kind
 
@@ -172,10 +215,14 @@ Each unit ends in a testable state, in this order:
    Also the load-time checks and the `_READ_ONCE_KINDS` entry.
 2. The evaluator: variables on the evaluation context and token substitution.
    Also a `var` entry kept as authored on both substitution paths.
+   Also the four evaluation sites that fill the context from the live bindings.
+   At `expect`, the fill covers each per-target group.
    Also each condition, `normalize`, and a reason that omits a secret variable's value.
-   Also the cap on the excerpt's length.
-3. The `status` list on the `http` step, with the `timeout` wait.
+   Also the cap on the excerpt's length, and the run-time check for an empty substituted argument.
    Also the unquotable flag on a `saveBody` variable from a request that used a secret.
+   No unit then ends in a state where a reason quotes the body of a request that used a secret.
+3. The `status` list on the `http` step, with the `timeout` wait.
+   Also the 100 to 599 range check on both forms.
 4. Documentation in both languages, with the `eval` workaround rewritten as a `var` assertion.
 
 ## Alternatives considered
@@ -190,7 +237,8 @@ Each unit ends in a testable state, in this order:
 
 The last row marks one open boundary. The `request` kind could gain `responseBodyContains` and
 `responseJson` for a page's own traffic. The response body is already captured there. That follow-up
-would reuse the condition vocabulary of this item. Decide it once the `http` step's exchange reaches
+would reuse the condition names of this item. Its JSON paths would use the nested maps of BE-0463.
+Decide it once the `http` step's exchange reaches
 the evidence.
 
 ## Progress
@@ -200,8 +248,8 @@ the evidence.
 > (oldest first), linking the PRs.
 
 - [ ] `VarMatch` model, `var` key, load-time validation, and `_READ_ONCE_KINDS`
-- [ ] Evaluator: variables, tokens, and conditions; a reason without secret values and the excerpt cap
-- [ ] `status` list on the `http` step, the `timeout` wait, and the `saveBody` flag
+- [ ] Evaluator with conditions and tokens; safe reasons with the excerpt cap and the `saveBody` flag
+- [ ] `status` list on the `http` step, the `timeout` wait, and the range check
 - [ ] Documentation in both languages, with the `eval` migration example
 
 ## References
