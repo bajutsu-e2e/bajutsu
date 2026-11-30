@@ -188,16 +188,17 @@ run on that input first. A rule that rewrites part of a token first breaks the t
 backstop then misses that token, and its other characters reach the artifact. On a string leaf, the
 backstop runs on the leaf itself. The sink's own backstop sees the serialized text too late.
 
-The pass skips the strings that Bajutsu itself generates and reads back:
+The pass skips the strings that Bajutsu reads back to find or join a run:
 
 - the run id and artifact names
 - device names and hashes
 - crawl screen fingerprints
+- scenario names, which a re-render and the `serve` history match by value
 
-`mask_derived_text` keeps its
-own pass off such strings for the same reason. A member-number rule such as `\b\d{8}\b` would
-otherwise rewrite the run id. A run id such as `20261201-093000` starts with eight digits. A `serve`
-import of that run then fails, because the manifest names a different run.
+`mask_derived_text` already keeps its own pass off artifact paths and device names. Without the
+skip, a member-number rule such as `\b\d{8}\b` would rewrite the run id. A run id such as
+`20261201-093000` starts with eight digits. A `serve` import of that run then fails, because the
+manifest names a different run.
 
 `redact_exchange` and `redact_elements` scrub a fixed set of fields today. The pass reaches every
 string leaf of an exchange and an element instead. It skips an element's `identifier`. The pass
@@ -318,6 +319,7 @@ also shows a second rule written against the percent-encoded form.
 - **Crawl actions.** A screen-map action keeps its real `target`, `label`, `value`, and `fields`.
   The crawl's `crashes/*.yaml` and `flows/*.yaml` keep the real values too.
 - **Element identifiers.** An `identifier` keeps its real value, because `coverage` reads it back.
+- **Scenario names.** A scenario name keeps its real value in every artifact.
 - **Over-masking.** A broad rule hides text that debugging needs. The manifest count signals a rule
   that matches more often than intended.
 
@@ -352,7 +354,7 @@ also shows a second rule written against the percent-encoded form.
    - Run the pass over every string leaf of an exchange and an element. Include `path`. Skip an
      element's `identifier`, and test that `coverage --crawl` still matches a visited screen.
    - Run the pass after the secret-value pass and the credential-shape backstop on the same input.
-   - Skip the strings that Bajutsu generates, as *Where a rule applies* lists them. Test that a
+   - Skip the strings that Bajutsu reads back, as *Where a rule applies* lists them. Test that a
      `serve` import still accepts the run.
 3. **Wire the sink and the manifest.**
    - Apply the pass at the sink's structured and text paths. Exempt the snapshot and the crawl's
