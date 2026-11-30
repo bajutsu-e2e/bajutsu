@@ -145,4 +145,4 @@ def _do_parallel(
         assert child.http is not None
         _store_result(child.http, result, bindings)
     exchanges.extend(r.exchange for r in results)
-    return _failure(exchanges, parallel.status_counts)
+    return _failure([r.exchange for r in results], parallel.status_counts)

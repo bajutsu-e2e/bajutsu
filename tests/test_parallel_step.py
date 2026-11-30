@@ -22,7 +22,7 @@ from bajutsu.common.cancellation import RunCancelled, not_cancelled
 from bajutsu.common.capability.capability_preflight import _walk_steps, unsupported
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.fake import FakeDriver
-from bajutsu.common.orchestrator import RunResult, run_scenario
+from bajutsu.common.orchestrator import ParallelExchange, RunResult, run_scenario
 from bajutsu.common.orchestrator.actions.handlers import http as http_handler
 from bajutsu.common.orchestrator.actions.handlers.parallel import _do_parallel
 from bajutsu.common.orchestrator.evidence_rules import _all_steps, requested_intervals
@@ -494,3 +494,11 @@ def test_enrich_replay_continues_past_a_passing_step() -> None:
     with _serving(_gated({"/a": 201, "/b": 409})) as url:
         step = Step.model_validate(_race(url, "/a", "/b", statusCounts={201: 1, 409: 1}))
         execute(FakeDriver([el("x", "X")]), step, _Clock())
+
+
+def test_the_verdict_ignores_records_the_caller_already_holds() -> None:
+    with _serving(_gated({"/a": 201, "/b": 409})) as url:
+        step = Step.model_validate(_race(url, "/a", "/b", statusCounts={201: 1, 409: 1}))
+        assert step.parallel is not None
+        earlier = [ParallelExchange(position=1, status=500)]
+        assert _do_parallel(step.parallel, {}, _Clock(), not_cancelled, earlier) == ""
