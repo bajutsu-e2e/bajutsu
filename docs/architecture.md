@@ -891,7 +891,8 @@ Each red run spent about half an hour of a runner billed at 10x. BE-0361 measure
   - A named leg resolves against that artifact alone: the binary placed at the job's own target `subject.path`, or a `scenarios` zip replacing that target's scenarios directory.
   - An unnamed leg keeps resolving through the org's active config binding, untouched. Two concurrent CI dispatches against one deployment thus no longer contend for the deployment's fallback binding or write the org's remembered configuration.
   - The worker keys the job's workspace by override identity, so a later job on the same worker is never contaminated by it. It reuses the cached bundle tree and does not re-fetch it.
-  - The override is refused with no job queue (`UnqueuedExecutor`, BE-0449). The `run-set` fan-out refuses it too. A Device Farm worker (BE-0448) may lease a fan-out job, and it maps no override onto its request.
+  - A server with no job queue (`UnqueuedExecutor`, BE-0449) refuses the override.
+  - `POST /api/run-set` accepts the same two fields and applies them to every job of its group. An override job shares no upload with its group. A Device Farm worker (BE-0448) thus uploads the binary once per job.
   - Each overridden sha256 is recorded on the run's manifest provenance.
 - The **cross-target comparison dashboard** (BE-0226, repointed to the target axis by BE-0404) is a `serve` **Comparison** tab. It ranks the bound config's targets side by side: pass-rate, flaky-rate, and p50/p95 run duration, plus a per-target trend sparkline.
   - It reuses BE-0102's per-config aggregation, computed once per target (`GET /api/metrics/targets`). It is read-only and advisory, like BE-0102.

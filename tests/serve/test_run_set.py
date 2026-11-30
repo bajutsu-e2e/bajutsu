@@ -982,3 +982,288 @@ def test_a_cancelled_leased_job_keeps_the_group_pending_until_its_worker_stops(
     view, _ = ops.job_group_view(state, "g1")
     assert [j["status"] for j in view["jobs"]] == ["leased", "cancelled"]
     assert view["conclusion"] == "pending"
+
+
+# --- per-job artifact overrides on a fan-out (#2639) -------------------------------------------
+
+_APK = b"APK-override"
+_SCENARIO_TEXT = b"- name: a\n  steps:\n    - tap: { id: x }\n"
+
+
+def _zip_of(entries: dict[str, bytes]) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        for name, content in entries.items():
+            zf.writestr(name, content)
+    return buf.getvalue()
+
+
+def _stored(state: ServeState, kind: str, blob: bytes) -> str:
+    from bajutsu.serve.upload_artifacts import artifact_store_key
+
+    sha = hashlib.sha256(blob).hexdigest()
+    assert isinstance(state.object_store, FakeObjectStore)
+    state.object_store.objects[artifact_store_key("", "default", kind, sha)] = blob  # type: ignore[arg-type]
+    return sha
+
+
+_ADDED = _zip_of(
+    {
+        "scenarios/added.yaml": _SCENARIO_TEXT,
+        "scenarios/other.yaml": _SCENARIO_TEXT,
+        "scenarios/nested/deep.yaml": _SCENARIO_TEXT,
+    }
+)
+
+
+def test_a_binary_override_reaches_every_job(tmp_path: Path) -> None:
+    scn_dir, cfg = _android_batch_project(tmp_path, scenarios=["one.yaml", "two.yaml"])
+    state, registered = _state(tmp_path, cfg, scn_dir)
+    sha = _stored(state, "binary", _APK)
+
+    payload, status = start_run_set(state, {**_DF, "binaryArtifact": sha})
+
+    assert status == 200, payload
+    assert len(registered.jobs) == 2
+    for job in registered.jobs:
+        assert job.overrides is not None and job.overrides.binary == sha
+        assert job.overrides.scenarios is None
+        assert job.provenance == {"binaryArtifact": sha}
+        assert job.batch_app is None
+    assert sorted(j.intent.scenario for j in registered.jobs if j.intent) == [
+        "scenarios/one.yaml",
+        "scenarios/two.yaml",
+    ]
+
+
+def test_a_binary_override_needs_no_bound_binary_on_the_server(tmp_path: Path) -> None:
+    scn_dir, cfg = _android_batch_project(tmp_path, scenarios=["one.yaml"])
+    (tmp_path / "app.apk").unlink()
+    state, _ = _state(tmp_path, cfg, scn_dir)
+
+    _payload, status = start_run_set(
+        state, {**_DF, "binaryArtifact": _stored(state, "binary", _APK)}
+    )
+
+    assert status == 200
+
+
+def test_a_scenarios_override_fans_out_its_own_top_level_scenarios(tmp_path: Path) -> None:
+    scn_dir, cfg = _android_batch_project(tmp_path, scenarios=["bound.yaml"])
+    state, registered = _state(tmp_path, cfg, scn_dir)
+    sha = _stored(state, "scenarios", _ADDED)
+
+    payload, status = start_run_set(state, {**_DF, "scenariosArtifact": sha})
+
+    assert status == 200, payload
+    assert sorted(j.intent.scenario for j in registered.jobs if j.intent) == [
+        "scenarios/added.yaml",
+        "scenarios/other.yaml",
+    ]
+    for job in registered.jobs:
+        assert job.overrides is not None and job.overrides.scenarios == sha
+        assert job.scenario_source == "uploaded"
+        assert job.materials == {}
+
+
+def test_a_scenarios_override_runs_the_named_subset(tmp_path: Path) -> None:
+    scn_dir, cfg = _android_batch_project(tmp_path, scenarios=["bound.yaml"])
+    state, registered = _state(tmp_path, cfg, scn_dir)
+    sha = _stored(state, "scenarios", _ADDED)
+
+    _payload, status = start_run_set(
+        state, {**_DF, "scenariosArtifact": sha, "scenarios": ["added.yaml"]}
+    )
+
+    assert status == 200
+    assert [j.intent.scenario for j in registered.jobs if j.intent] == ["scenarios/added.yaml"]
+
+
+def test_a_name_the_scenarios_override_lacks_refuses_the_whole_set(tmp_path: Path) -> None:
+    scn_dir, cfg = _android_batch_project(tmp_path, scenarios=["bound.yaml"])
+    state, registered = _state(tmp_path, cfg, scn_dir)
+    sha = _stored(state, "scenarios", _ADDED)
+
+    payload, status = start_run_set(
+        state, {**_DF, "scenariosArtifact": sha, "scenarios": ["added.yaml", "bound.yaml"]}
+    )
+
+    assert status == 400
+    assert "bound.yaml" in payload["error"]
+    assert registered.jobs == []
+
+
+def test_a_single_yaml_scenarios_override_is_refused_on_a_fan_out(tmp_path: Path) -> None:
+    scn_dir, cfg = _android_batch_project(tmp_path, scenarios=["bound.yaml"])
+    state, _ = _state(tmp_path, cfg, scn_dir)
+
+    payload, status = start_run_set(
+        state, {**_DF, "scenariosArtifact": _stored(state, "scenarios", _SCENARIO_TEXT)}
+    )
+
+    assert status == 400
+    assert "zip" in payload["error"]
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "status"),
+    [
+        ("binaryArtifact", "not-a-digest", 400),
+        ("binaryArtifact", "b" * 64, 400),
+        ("scenariosArtifact", "c" * 64, 400),
+    ],
+)
+def test_an_override_the_org_does_not_hold_is_refused_before_any_job(
+    tmp_path: Path, field: str, value: str, status: int
+) -> None:
+    scn_dir, cfg = _android_batch_project(tmp_path, scenarios=["one.yaml"])
+    state, registered = _state(tmp_path, cfg, scn_dir)
+
+    payload, code = start_run_set(state, {**_DF, field: value})
+
+    assert code == status
+    assert field in payload["error"]
+    assert registered.jobs == []
+
+
+def test_a_group_key_reused_with_another_build_is_a_conflict(tmp_path: Path) -> None:
+    scn_dir, cfg = _android_batch_project(tmp_path, scenarios=["one.yaml"])
+    state, _ = _state(tmp_path, cfg, scn_dir)
+    first = {**_DF, "groupKey": "gha/1/1", "binaryArtifact": _stored(state, "binary", _APK)}
+
+    created, status = start_run_set(state, first)
+    assert status == 200
+    again, status = start_run_set(state, first)
+    assert status == 200 and again["groupId"] == created["groupId"]
+
+    other = {**first, "binaryArtifact": _stored(state, "binary", b"APK-other")}
+    _payload, status = start_run_set(state, other)
+    assert status == 409
+    _payload, status = start_run_set(state, {**_DF, "groupKey": "gha/1/1"})
+    assert status == 409
+
+
+def _worker_tree(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, state: ServeState, job: Job
+) -> Path:
+    """The tree a worker builds for *job*, its signed URLs served from the fake object store."""
+    from bajutsu.serve.cli import worker as worker_cli
+    from bajutsu.serve.server.object_store import upload_store_key
+    from bajutsu.serve.server.worker_job import job_spec
+    from bajutsu.serve.upload_artifacts import artifact_store_key
+
+    assert isinstance(state.object_store, FakeObjectStore)
+    objects = state.object_store.objects
+
+    def fake_get(url: str, dest: Path, *, timeout: float | None = None) -> None:
+        dest.write_bytes(objects[url])
+
+    monkeypatch.setattr(worker_cli, "_get_file", fake_get)
+    spec = job_spec(job)
+    bundle_urls = (
+        {"bundle": upload_store_key("", "default", job.bundle["id"])} if job.bundle else {}
+    )
+    assert job.overrides is not None
+    override_urls: dict[str, str] = {
+        kind: artifact_store_key("", "default", kind, sha)
+        for kind, sha in job.overrides.shas.items()
+    }
+    tree, failure = worker_cli._workspace_or_failure(
+        tmp_path / "work", spec, bundle_urls, override_urls
+    )
+    assert failure is None, failure
+    return tree
+
+
+@pytest.mark.parametrize("legs", ["binary", "scenarios", "both"])
+def test_the_worker_tree_of_a_bundled_fan_out_holds_what_the_intent_names(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, legs: str
+) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    scn_dir, cfg = _android_batch_project(project, scenarios=["added.yaml"])
+    state, registered = _state(project, cfg, scn_dir)
+    body: dict[str, object] = dict(_DF)
+    if legs in ("binary", "both"):
+        body["binaryArtifact"] = _stored(state, "binary", _APK)
+    if legs in ("scenarios", "both"):
+        body["scenariosArtifact"] = _stored(state, "scenarios", _ADDED)
+        body["scenarios"] = ["added.yaml"]
+
+    payload, status = start_run_set(state, body)
+    assert status == 200, payload
+    (job,) = registered.jobs
+    assert job.intent is not None and job.bundle is not None
+
+    tree = _worker_tree(tmp_path, monkeypatch, state, job)
+
+    assert (tree / job.intent.config).is_file()
+    app = (tree / job.intent.app_path).read_bytes()
+    assert app == (_APK if legs != "scenarios" else b"APK")
+    scenario = (tree / job.intent.scenario).read_bytes()
+    assert scenario == _SCENARIO_TEXT
+
+
+def test_the_worker_tree_of_a_materials_fan_out_names_its_config_conventionally(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A config of another name still lands where the worker's override tree reads one.
+    from unittest import mock
+
+    from bajutsu.serve.scenarios import Runnable
+
+    project = tmp_path / "project"
+    project.mkdir()
+    scn_dir, default_cfg = _android_batch_project(project, scenarios=["one.yaml"])
+    cfg = default_cfg.rename(project / "demo.config.yaml")
+    text = _SCENARIO_TEXT.decode()
+
+    class _MaterialsScope:
+        def list(self) -> list[dict[str, str]]:
+            return [{"file": "one.yaml"}]
+
+        def runnable(self, name: str) -> Runnable:
+            return Runnable(arg="scenarios/one.yaml", materials={"scenarios/one.yaml": text})
+
+        def read(self, name: str) -> str:
+            return text
+
+        def directory(self) -> None:
+            return None
+
+    bundle = mock.MagicMock()
+    bundle.scenarios.scope.return_value = _MaterialsScope()
+    state, registered = _state(project, cfg, scn_dir)
+    sha = _stored(state, "binary", _APK)
+    with mock.patch.object(state, "for_org", return_value=bundle):
+        payload, status = start_run_set(state, {**_DF, "binaryArtifact": sha})
+    assert status == 200, payload
+    (job,) = registered.jobs
+    assert job.intent is not None and job.intent.config == "bajutsu.config.yaml"
+    assert set(job.materials) == {"bajutsu.config.yaml", "scenarios/one.yaml"}
+
+    tree = _worker_tree(tmp_path, monkeypatch, state, job)
+
+    assert (tree / "bajutsu.config.yaml").read_text(encoding="utf-8") == cfg.read_text(
+        encoding="utf-8"
+    )
+    assert (tree / job.intent.app_path).read_bytes() == _APK
+
+
+def test_a_scenarios_override_routes_by_the_zips_text_not_the_bound_copy(tmp_path: Path) -> None:
+    target = (
+        "    platform: ios\n"
+        "    runsOn: {ios: {kind: device}}\n"
+        "    subject: {id: com.example.demo, path: app.ipa}\n"
+    )
+    # The bound copy needs a push; the branch's copy of the same scenario no longer does.
+    scn_dir, cfg = _project(tmp_path, target, {"push.yaml": _PUSH})
+    (tmp_path / "app.ipa").write_text("IPA", encoding="utf-8")
+    state, registered = _state(tmp_path, cfg, scn_dir)
+    sha = _stored(state, "scenarios", _zip_of({"scenarios/push.yaml": _TAP.encode()}))
+
+    payload, status = start_run_set(state, {**_DF, "scenariosArtifact": sha})
+
+    assert status == 200, payload
+    (job,) = registered.jobs
+    assert not [t for t in job.capabilities if t.startswith("cap:ios-device:device")]

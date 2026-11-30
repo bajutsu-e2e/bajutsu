@@ -754,9 +754,9 @@ curl -X POST "$SERVER/api/run" -H "Authorization: Bearer $TOKEN" \
 - `subject.path` を持たない target（web の target）に `binaryArtifact` を指定すると `400` を返します。
 - 単一プロセスの `serve` は、どちらのフィールドも拒否します。その構成では job がオペレータ自身の
   プロジェクトディレクトリで動くため、差し替えで上書きするわけにはいかないからです。
-- `POST /api/run-set` も、どちらのフィールドも拒否します。ファンアウトのジョブは、ターゲットのプラットフォームを
-  扱う worker ならどれでもリースでき、Device Farm の worker もその1つです。差し替えを Device Farm への
-  リクエストに対応づける作業は、まだ済んでいません。
+- `POST /api/run-set` でも、どちらのフィールドも指定可能。グループのすべての job に適用
+  （[Device Farm](devicefarm.md#ターゲットの-fan-out)）。Device Farm の worker もその job をリース可能。
+  その job はグループとアップロードを共有しないため、バイナリのアップロードは job ごと。
 
 リースは、指定された差し替えごとに presigned GET（`binary_url`、`scenarios_url`）を、リースした job の
 org の下で署名します。worker は各ダウンロードを sha256 で検証し、その job 専用のツリーを組み立てます。

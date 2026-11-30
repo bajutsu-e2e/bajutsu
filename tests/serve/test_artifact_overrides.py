@@ -348,14 +348,6 @@ def test_the_override_fields_stay_at_the_editor_role() -> None:
     assert ops.required_role("POST", "/api/run") == "editor"
 
 
-def test_run_set_refuses_either_override_field(tmp_path: Path) -> None:
-    state, _ = _hosted(tmp_path)
-    for field in ("binaryArtifact", "scenariosArtifact"):
-        resp, code = ops.start_run_set(state, {"target": "demo", field: "b" * 64})
-        assert code == 400
-        assert field in resp["error"]
-
-
 # --- placing an override into a job's own tree ------------------------------------------------
 
 _MIXED_CONFIG = (

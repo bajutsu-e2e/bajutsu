@@ -470,6 +470,30 @@ request outright when it cannot honor it at all:
   the device cloud.
 - a `scenarios` list that names one scenario more than once.
 
+A request may also name the per-job artifact overrides that `POST /api/run` accepts. The two
+fields are `binaryArtifact` and `scenariosArtifact`. Each names an artifact the org already stores,
+by its sha256 ([self-hosting](self-hosting.md#per-job-artifact-overrides-for-a-ci-run-be-0431)).
+The override applies to every job of the group. A CI pipeline can thus fan out its own build
+without rebinding the org's config:
+
+```json
+{ "target": "demo", "binaryArtifact": "<sha256>", "scenariosArtifact": "<sha256>" }
+```
+
+With `scenariosArtifact`, each scenario resolves against the entries of the zip. The target's
+directory plays no part. Omitting `scenarios` runs every `.yaml` file directly under the target's
+scenarios directory in the zip. A name the zip lacks fails the whole request, as an unknown name
+does without an override. serve refuses either field with a 400 error in the cases where
+`POST /api/run` refuses it:
+
+- a digest that is not 64 lowercase hexadecimal digits;
+- an artifact the org does not hold;
+- a `scenariosArtifact` that is a single YAML file rather than a zip;
+- a `binaryArtifact` on a target with no `subject.path`, such as a web target.
+
+A job with an override shares no upload with the rest of its group. A Device Farm worker thus
+uploads the overriding binary once per job.
+
 The jobs of one request form a **group** (BE-0484). The response names the group as `groupId`,
 beside the `jobIds` it queued:
 
@@ -509,6 +533,7 @@ Two requests count as the same when they agree on each of these:
 - the run label
 - the `failFast` flag
 - the `notify` selections and the repository they publish to, when the request names any
+- the `binaryArtifact` and `scenariosArtifact` digests, when the request names either
 
 The comparison leaves the placement out, since a request names none. A key registered before
 BE-0484 unit 5 also covered the environment. Repeating that key after the upgrade returns 409.

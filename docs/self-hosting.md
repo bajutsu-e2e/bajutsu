@@ -774,9 +774,9 @@ The control plane checks the request before any job exists:
 - `binaryArtifact` on a target with no `subject.path`, such as a web target, returns `400`.
 - A single-process `serve` refuses both fields. It runs the job in the operator's own project
   directory, which no override may overwrite.
-- `POST /api/run-set` refuses both fields. Any worker serving the target's platform may lease a
-  fan-out job, a Device Farm worker included. Mapping an override onto a Device Farm request is
-  separate work.
+- `POST /api/run-set` accepts both fields and applies them to every job of its group
+  ([Device Farm](devicefarm.md#fanning-a-target-out)). A Device Farm worker may lease such a job
+  too. The job shares no upload with its group, so the worker uploads the binary once per job.
 
 The lease signs one presigned HTTP GET URL per named override: `binary_url` and `scenarios_url`.
 It signs each under the leased job's org. The worker checks each download against its sha256. It

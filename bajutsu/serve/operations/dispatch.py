@@ -471,6 +471,82 @@ def _override_runnable(
     return Runnable(arg=wanted, client_written=True, text=text), None
 
 
+def _override_scenario_names(
+    state: ServeState, org: str, cfg: Path, target: str, sha: str
+) -> tuple[list[str], tuple[Any, int] | None]:
+    """Every scenario a `scenariosArtifact` holds directly under *target*'s scenarios dir.
+
+    A fan-out that names no subset runs these, as it runs every scenario of the bound dir otherwise.
+    Each name still resolves through `_override_runnable`, which judges the zip itself.
+    """
+    path, code = _fetch_artifact(state, org, "scenarios", sha)
+    if not isinstance(path, Path):
+        return [], (path, 400 if code == 404 else 503)
+    if not zipfile.is_zipfile(path):
+        return [], ({"error": "scenariosArtifact must be a zip of the scenario tree"}, 400)
+    scenarios_dir = target_scenarios_dir(cfg, target)
+    if scenarios_dir is None:
+        return [], (
+            {"error": f"scenariosArtifact needs target '{target}' to name a scenarios dir"},
+            400,
+        )
+    rel = PurePosixPath(scenarios_dir.as_posix())
+    try:
+        with zipfile.ZipFile(path) as archive:
+            entries = [PurePosixPath(entry) for entry in archive.namelist()]
+    except zipfile.BadZipFile:
+        return [], ({"error": "scenariosArtifact is not a readable zip"}, 400)
+    return sorted(e.name for e in entries if e.parent == rel and valid_scenario_ref(e.name)), None
+
+
+class _OverrideScope:
+    """A fan-out's scenarios resolved against its `scenariosArtifact` rather than the bound store.
+
+    Shaped like the `ScenarioScope` calls `_run_intents` and `_group_routes` make, so both read the
+    override's own entries. Each runnable names its absolute place under the config's directory,
+    which `_run_intents` makes relative to the bundle as it does a bound scenario on disk.
+    """
+
+    def __init__(self, cfg: Path, runnables: dict[str, Runnable]) -> None:
+        self._runnables = {
+            name: replace(r, arg=str(cfg.parent / r.arg)) for name, r in runnables.items()
+        }
+
+    def runnable(self, name: str) -> Runnable | None:
+        return self._runnables.get(name)
+
+    def read(self, name: str) -> str | None:
+        runnable = self._runnables.get(name)
+        return runnable.text if runnable is not None else None
+
+    def directory(self) -> None:
+        # The zip's component refs are not on disk here; the bound dir's would route by stale needs.
+        return None
+
+
+def _override_scope(
+    state: ServeState,
+    org: str,
+    cfg: Path,
+    target: str,
+    sha: str,
+    names: list[str],
+) -> tuple[_OverrideScope | None, tuple[Any, int] | None]:
+    """Resolve every named scenario against the override, all or nothing, as a bound set is."""
+    runnables: dict[str, Runnable] = {}
+    for name in names:
+        runnable, err = _override_runnable(state, org, cfg, target, sha, name)
+        if err:
+            return None, err
+        if runnable is None:
+            return None, (
+                {"error": f"scenario '{name}' is not a .yaml in the scenariosArtifact"},
+                400,
+            )
+        runnables[name] = runnable
+    return _OverrideScope(cfg, runnables), None
+
+
 def _provenance(
     binding: ConfigBinding, overrides: ArtifactOverrides | None
 ) -> dict[str, str] | None:
@@ -689,7 +765,7 @@ def start_run(  # noqa: C901, PLR0911
 
 
 def _run_intents(
-    scope: ScenarioScope,
+    scope: ScenarioScope | _OverrideScope,
     names: list[str],
     *,
     bundle_dir: Path,
@@ -822,7 +898,9 @@ def _put_once(
     return None
 
 
-def _bundle_refusal(cfg: Path, root: Path, requests: list[RunIntent]) -> tuple[Any, int] | None:
+def _bundle_refusal(
+    cfg: Path, root: Path, requests: list[RunIntent], *, needs_app: bool = True
+) -> tuple[Any, int] | None:
     """Why the config's directory cannot travel as a fan-out's bundle, or None.
 
     Each refusal names what the worker would otherwise only find on the device cloud, after the
@@ -847,7 +925,7 @@ def _bundle_refusal(cfg: Path, root: Path, requests: list[RunIntent]) -> tuple[A
     for rel in (first.app_path, *(r.scenario for r in requests)):
         if is_package_excluded(PurePosixPath(rel).parts):
             return {"error": f"{rel!r} is under a directory a Device Farm package leaves out"}, 400
-    if first.app_path and not (root / first.app_path).is_file():
+    if needs_app and first.app_path and not (root / first.app_path).is_file():
         return {"error": f"appPath {first.app_path!r} names no file on this server"}, 400
     return None
 
@@ -885,6 +963,7 @@ def _config_dir_bundle(
     requests: list[tuple[RunIntent, dict[str, str]]],
     *,
     ships_files: bool,
+    needs_app: bool = True,
 ) -> tuple[dict[str, Any] | None, list[tuple[RunIntent, dict[str, str]]], tuple[Any, int] | None]:
     """Ship the config's directory as the bundle of a fan-out off the server's disk, or say why not.
 
@@ -911,7 +990,7 @@ def _config_dir_bundle(
         )
     cfg, root = binding.config, binding.cwd
     assert cfg is not None  # start_run_set refused a binding with no config
-    if refused := _bundle_refusal(cfg, root, [r for r, _ in requests]):
+    if refused := _bundle_refusal(cfg, root, [r for r, _ in requests], needs_app=needs_app):
         return None, requests, refused
     sha, store_err = _store_config_dir(state, cfg, root, org)
     if store_err:
@@ -989,11 +1068,6 @@ def _notify_selections(
 
 def _run_set_refusal(state: ServeState, body: dict[str, Any]) -> tuple[Any, int] | None:
     """Why `run-set` refuses *body* on this server before reading any target, or None."""
-    # Refused rather than ignored: mapping an override onto a Device Farm request is separate work,
-    # so an override here would silently install nothing (BE-0448).
-    for field in _OVERRIDE_FIELDS:
-        if body.get(field) is not None:
-            return {"error": f"{field} is not supported by run-set (BE-0431)"}, 400
     if body.get("deviceBudget") is not None:
         return {
             "error": "deviceBudget was removed (BE-0452): the device-cloud worker bounds its jobs "
@@ -1020,7 +1094,7 @@ def _group_routes(
     state: ServeState,
     cfg: Path,
     target: str,
-    scope: ScenarioScope,
+    scope: ScenarioScope | _OverrideScope,
     names: list[str],
     command_needs: dict[str, list[str]],
     sources: Mapping[str, ConfigSource],
@@ -1232,9 +1306,17 @@ def start_run_set(  # noqa: C901, PLR0911, PLR0912
     # install; a browser installs nothing.
     if not app_path and platform != "web":
         return {"error": f"target '{target}' has no subject.path to install on the device"}, 400
+    overrides, override_err = _artifact_overrides(state, body, cfg, target, org)
+    if override_err:
+        return override_err
+    override_scenarios = overrides.scenarios if overrides is not None else None
     # Which scenarios to fan out: the requested subset, or every scenario in the target's dir.
     requested = body.get("scenarios")
-    if requested is None:
+    if requested is None and override_scenarios is not None:
+        names, listing_err = _override_scenario_names(state, org, cfg, target, override_scenarios)
+        if listing_err:
+            return listing_err
+    elif requested is None:
         names = [entry["file"] for entry in scope.list()]
     elif isinstance(requested, list) and all(isinstance(s, str) for s in requested):
         names = requested
@@ -1250,8 +1332,19 @@ def start_run_set(  # noqa: C901, PLR0911, PLR0912
     config_arg = os.path.relpath(cfg, binding.cwd)
     if _escapes(config_arg):
         return {"error": f"config is not under its bundle directory {binding.cwd}"}, 400
+    resolved: ScenarioScope | _OverrideScope = scope
+    if override_scenarios is not None:
+        # An override's entries ship no materials, so the fan-out takes a bundle's path below and
+        # the worker copies that tree, binary included, before placing the override.
+        override_scope, scope_err = _override_scope(
+            state, org, cfg, target, override_scenarios, names
+        )
+        if scope_err:
+            return scope_err
+        assert override_scope is not None
+        resolved = override_scope
     requests, sources, requests_err = _run_intents(
-        scope,
+        resolved,
         names,
         bundle_dir=binding.cwd,
         target=target,
@@ -1265,7 +1358,7 @@ def start_run_set(  # noqa: C901, PLR0911, PLR0912
         state,
         cfg,
         target,
-        scope,
+        resolved,
         names,
         _command_needs(cfg, target, binding),
         {name: source or _config_source(binding) for name, source in sources.items()},
@@ -1287,13 +1380,18 @@ def start_run_set(  # noqa: C901, PLR0911, PLR0912
     # Last of the checks: snapshotting the binary reads and copies it whole, so every plain body
     # refusal above stays free.
     ships_files = bool(requests[0][1])
-    batch_app, app_err = _batch_application(
-        state, binding, org, app_path or "", ships_files=ships_files
-    )
+    if overrides is not None and ships_files:
+        # The worker builds an override tree from the config material of this name alone
+        # (`_override_workspace`), as `start_run` names it.
+        requests = [(replace(r, config=_BUNDLE_CONFIG), m) for r, m in requests]
+    # A binary override replaces the bound binary, so neither the snapshot nor the bundle check
+    # needs it on this server.
+    bound_app = "" if overrides is not None and overrides.binary is not None else app_path or ""
+    batch_app, app_err = _batch_application(state, binding, org, bound_app, ships_files=ships_files)
     if app_err:
         return app_err
     bundle, requests, bundle_err = _config_dir_bundle(
-        state, binding, org, requests, ships_files=ships_files
+        state, binding, org, requests, ships_files=ships_files, needs_app=bool(bound_app)
     )
     if bundle_err:
         return bundle_err
@@ -1311,7 +1409,8 @@ def start_run_set(  # noqa: C901, PLR0911, PLR0912
             materials=materials,
             scenario_source=sources[name] or "",
             materialize_baselines=binding.upload is None,
-            provenance=_provenance(binding, None),
+            provenance=_provenance(binding, overrides),
+            overrides=overrides,
             actor=actor,
             org=org,
             label=label,
@@ -1333,6 +1432,7 @@ def start_run_set(  # noqa: C901, PLR0911, PLR0912
             label,
             fail_fast,
             notify,
+            overrides,
         ),
         compat_key=_compat_key(config_text, app_digest, platform, target),
         fail_fast=fail_fast,
@@ -1405,6 +1505,7 @@ def _request_digest(
     label: str | None,
     fail_fast: bool,
     notify: dict[str, Any] | None = None,
+    overrides: ArtifactOverrides | None = None,
 ) -> str:
     """What a `run-set` request asks to run, so a repeated group key tells a retry from another
     request (BE-0484). The scenarios are a set: a retry need not list them in the same order. The
@@ -1414,6 +1515,9 @@ def _request_digest(
     parts: list[Any] = [target, sorted(scenarios), config_digest, app_digest, label, fail_fast]
     if notify is not None:
         parts.append(notify)
+    if overrides is not None:
+        # Joins only when present, as notify does, so a group registered before it keeps its digest.
+        parts.append({"overrides": overrides.provenance})
     return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
 
 

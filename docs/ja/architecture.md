@@ -879,7 +879,8 @@ iOS 側の対になるジョブ `pool (xcuitest)` は、Simulator を 2 台起�
   - 指定した方の脚は、そのアーティファクトだけを解決先とします。binary はその job 自身の target の `subject.path` に配置し、`scenarios` の zip はその target の scenarios ディレクトリを置き換えます。
   - 指定しなかった脚は、従来どおり org の有効な config の binding を解決先とするため、そちらは変更されません。この結果、1 つのデプロイに対する 2 つの同時 CI ディスパッチが、デプロイのフォールバック binding を奪い合ったり、org の記憶済み設定を書き換えたりすることがなくなります。
   - worker は、ジョブのワークスペースを override の識別子でキー付けするため、同じ worker 上の後続ジョブが汚染されることはありません。bundle のキャッシュ木も、再取得せずに再利用します。
-  - job のキューがない状態（`UnqueuedExecutor`。BE-0449）では、拒否されます。`run-set` のファンアウトでも拒否されます。ファンアウトの job は Device Farm worker（BE-0448）もリースでき、この worker は差し替えをリクエストへ対応づけないためです。
+  - job のキューがない状態（`UnqueuedExecutor`。BE-0449）では拒否。
+  - `POST /api/run-set` でも同じ2つのフィールドを指定可能で、グループのすべての job に適用。差し替えを持つ job はグループとアップロードを共有しないため、Device Farm worker（BE-0448）によるバイナリのアップロードは job ごと。
   - 差し替えた sha256 は、それぞれ run の manifest の provenance に記録されます。
 - **target を横断する比較ダッシュボード**（BE-0226。BE-0404 で軸を target に付け替え）は、`serve` の **Comparison** タブです。bind している config の target を、pass 率、flaky 率、p50/p95 の run 所要時間、そして target ごとのトレンドスパークラインで、横並びに順位付けします。
   - BE-0102 の config 単位の集計を、target ごとに 1 回ずつ実行して再利用します（`GET /api/metrics/targets`）。BE-0102 と同じく、読み取り専用でアドバイザリです。
