@@ -85,3 +85,13 @@ def test_the_no_findings_note_is_recreated_not_edited() -> None:
     assert "bajutsu-claude-review:no-findings" in run
     assert "-X DELETE" in run
     assert "PATCH" not in run
+
+
+def test_every_finding_filter_shares_one_prefix() -> None:
+    """The no-findings step subtracts two counts; a filter with its own copy of the prefix could drift
+    from the others and make a pass that posted findings look like one that posted none."""
+    job = _workflow()["jobs"]["review"]
+    assert job["env"]["FINDING_PREFIX"] == "🤖 **Claude Code**"
+    runs = [s.get("run", "") for s in job["steps"]]
+    assert not any('startswith("' in run for run in runs)
+    assert sum(run.count("startswith(env.FINDING_PREFIX)") for run in runs) == 3

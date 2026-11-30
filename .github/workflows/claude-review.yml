@@ -105,6 +105,10 @@ jobs:
       )
     # Scope the review credential to this Environment so an unrelated job can't read it.
     environment: claude-review
+    # The prefix the contract gives every finding. One literal serves every jq filter below, because
+    # the no-findings step subtracts two counts and would silently misfire if they drifted apart.
+    env:
+      FINDING_PREFIX: "🤖 **Claude Code**"
     steps:
       - name: Pick the AI provider (or no-op)
         id: gate
@@ -181,7 +185,7 @@ jobs:
           # Snapshot how many Claude findings the PR already carries, so the no-findings step after
           # the review can tell whether this run added any.
           COUNT=$(gh api --paginate "repos/$REPO/pulls/$PR/comments" \
-            --jq '.[] | select(.body | startswith("🤖 **Claude Code**")) | .id' | wc -l | tr -d ' ')
+            --jq '.[] | select(.body | startswith(env.FINDING_PREFIX)) | .id' | wc -l | tr -d ' ')
           echo "finding_count=$COUNT" >> "$GITHUB_OUTPUT"
           # Every finding already posted inline on this PR, compacted to `path:line — first body line`.
           # The review reads the FULL diff on every run so no changed line ever goes unreviewed (missing
@@ -190,7 +194,7 @@ jobs:
           # `printf -v` (not a heredoc, whose column-0 body would close this YAML block scalar) builds
           # the multi-line value.
           PRIOR=$(gh api --paginate "repos/$REPO/pulls/$PR/comments" \
-            --jq '.[] | select(.body | startswith("🤖 **Claude Code**")) | "- " + .path + ":" + ((.line // .original_line // 0)|tostring) + " — " + (.body|split("\n")[0])' \
+            --jq '.[] | select(.body | startswith(env.FINDING_PREFIX)) | "- " + .path + ":" + ((.line // .original_line // 0)|tostring) + " — " + (.body|split("\n")[0])' \
             | head -c 32000 || true)
           if [ -n "$PRIOR" ]; then
             printf -v PRIOR_SECTION '%s\n%s' \
@@ -282,13 +286,12 @@ jobs:
           REPO: ${{ github.repository }}
           PR: ${{ steps.inputs.outputs.pr }}
           BEFORE: ${{ steps.inputs.outputs.finding_count }}
-          SHA: ${{ github.event.pull_request.head.sha || '' }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
           MARKER='<!-- bajutsu-claude-review:no-findings -->'
           AFTER=$(gh api --paginate "repos/$REPO/pulls/$PR/comments" \
-            --jq '.[] | select(.body | startswith("🤖 **Claude Code**")) | .id' | wc -l | tr -d ' ')
+            --jq '.[] | select(.body | startswith(env.FINDING_PREFIX)) | .id' | wc -l | tr -d ' ')
           # Only the bot's own marked comments, so a human quoting the marker is never touched.
           OLD_IDS=$(gh api --paginate "repos/$REPO/issues/$PR/comments" \
             --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | contains(\"$MARKER\"))) | .id")
@@ -299,10 +302,16 @@ jobs:
             echo "This pass posted $((AFTER - BEFORE)) finding(s); no-findings note cleared."
             exit 0
           fi
-          if [ -z "$SHA" ]; then
-            SHA=$(gh pr view "$PR" --repo "$REPO" --json headRefOid --jq .headRefOid)
+          # The live head, not the event payload's: the review reads `gh pr diff` at run time, so a
+          # push after the triggering event would make the payload SHA name a commit never reviewed.
+          SHA=$(gh pr view "$PR" --repo "$REPO" --json headRefOid --jq .headRefOid)
+          # "No new findings", not "nothing found": the reviewer suppresses repeats, so earlier
+          # findings may still stand.
+          STANDING=''
+          if [ "$AFTER" -gt 0 ]; then
+            STANDING=" $AFTER earlier finding(s) already on this PR still stand."
           fi
-          printf -v BODY '%s\n🤖 **Claude Code** reviewed this pull request at %s and found nothing to comment on. ([run](%s))' \
-            "$MARKER" "$SHA" "$RUN_URL"
+          printf -v BODY '%s\n%s reviewed this pull request at %s and added no new findings.%s ([run](%s))' \
+            "$MARKER" "$FINDING_PREFIX" "$SHA" "$STANDING" "$RUN_URL"
           gh api "repos/$REPO/issues/$PR/comments" -f body="$BODY" >/dev/null
           echo "Posted the no-findings note for $SHA."
