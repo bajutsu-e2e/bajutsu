@@ -59,7 +59,8 @@ rule. Then search the run directory for a known address. The search finds nothin
 - `report.html`
 - the `hooks` logs
 
-The search excludes `scenario.yaml` and opaque media (screenshots, video). `manifest.json` reports how
+The search excludes `scenario.yaml` and opaque media (screenshots, video). The other limits under
+*What this does not guarantee* apply too. `manifest.json` reports how
 often the email rule matched, and that number is greater than zero.
 
 ## Detailed design
@@ -197,8 +198,10 @@ otherwise rewrite the run id. A run id such as `20261201-093000` starts with eig
 import of that run then fails, because the manifest names a different run.
 
 `redact_exchange` and `redact_elements` scrub a fixed set of fields today. The pass reaches every
-string leaf of an exchange and an element instead. That set includes an exchange's `path` and an
-element's `identifier`, which neither function scrubs now.
+string leaf of an exchange and an element instead. It skips an element's `identifier`. The pass
+also reaches an exchange's `path`, which neither function scrubs now. `bajutsu coverage` reads each
+`identifier` in `elements.json` and rebuilds screen fingerprints from them. A masked identifier
+would make a visited screen miss the crawl's map.
 
 `appTrace.json` is a JSON document that the free-text path scrubs today. Unit 3 routes it through the
 structured path. An external recorder writes the file into a path that the sink reserved. The sink
@@ -311,6 +314,7 @@ also shows a second rule written against the percent-encoded form.
 - **Triage suggestions.** `triage` reads evidence that the pass already masked. Its suggestion can
   carry a placeholder that no table resolves.
 - **Crawl actions.** A screen-map action keeps its real `target`, `label`, `value`, and `fields`.
+- **Element identifiers.** An `identifier` keeps its real value, because `coverage` reads it back.
 - **Over-masking.** A broad rule hides text that debugging needs. The manifest count signals a rule
   that matches more often than intended.
 
@@ -342,8 +346,8 @@ also shows a second rule written against the percent-encoded form.
      clones.
    - Count `patterns` in `Redactor.active`. Today `redact_structure` returns its input unchanged
      when `active` is false. A config with rules and no secret value would then mask nothing.
-   - Run the pass over every string leaf of an exchange and an element. Include `path` and
-     `identifier`.
+   - Run the pass over every string leaf of an exchange and an element. Include `path`. Skip an
+     element's `identifier`, and test that `coverage --crawl` still matches a visited screen.
    - Run the pass after the secret-value pass and the credential-shape backstop on the same input.
    - Skip the strings that Bajutsu generates, as *Where a rule applies* lists them. Test that a
      `serve` import still accepts the run.
