@@ -283,6 +283,9 @@ jobs:
       # accumulates.
       - name: Post or clear the no-findings note
         if: steps.gate.outputs.provider != 'none'
+        # The note is cosmetic: an API failure here (a 5xx, a rate limit, a read-only fork token)
+        # must not turn this advisory job red after the review itself succeeded.
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
@@ -292,8 +295,11 @@ jobs:
         run: |
           set -euo pipefail
           MARKER='<!-- bajutsu-claude-review:no-findings -->'
-          AFTER=$(gh api --paginate "repos/$REPO/pulls/$PR/comments" \
-            --jq '.[] | select(.body | startswith(env.FINDING_PREFIX)) | .id' | wc -l | tr -d ' ')
+          finding_count() {
+            gh api --paginate "repos/$REPO/pulls/$PR/comments" \
+              --jq '.[] | select(.body | startswith(env.FINDING_PREFIX)) | .id' | wc -l | tr -d ' '
+          }
+          AFTER=$(finding_count)
           # Only the bot's own marked comments, so a human quoting the marker is never touched.
           marked_ids() {
             gh api --paginate "repos/$REPO/issues/$PR/comments" \
@@ -311,10 +317,18 @@ jobs:
           # push after the triggering event would make the payload SHA name a commit never reviewed.
           SHA=$(gh pr view "$PR" --repo "$REPO" --json headRefOid --jq .headRefOid)
           # "No new findings", not "nothing found": the reviewer suppresses repeats, so earlier
-          # findings may still stand.
+          # findings may still stand. The REST list has no thread resolution, so the count says
+          # resolved ones are included rather than claiming they all stand.
           STANDING=''
+          # Re-sample just before posting: an overlapping run may have posted findings while this
+          # one was deleting, and a note below those findings would contradict them.
+          AFTER=$(finding_count)
+          if [ "$AFTER" -gt "$BEFORE" ]; then
+            echo "A concurrent pass posted findings; skipping the note."
+            exit 0
+          fi
           if [ "$AFTER" -gt 0 ]; then
-            STANDING=" $AFTER earlier finding(s) already on this PR still stand."
+            STANDING=" $AFTER earlier Claude finding(s) are on this PR (resolved ones included)."
           fi
           printf -v BODY '%s\n%s reviewed this pull request at %s and added no new findings.%s ([run](%s))' \
             "$MARKER" "$FINDING_PREFIX" "$SHA" "$STANDING" "$RUN_URL"

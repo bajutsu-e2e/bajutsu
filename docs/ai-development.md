@@ -856,8 +856,8 @@ stale, contradictory overviews on it.
 
 When a pass posts no new finding, the workflow itself (deterministic shell, not the reviewer)
 leaves a short "no new findings" note naming the reviewed commit, so a quiet pass is
-distinguishable from one that never ran. The note also counts the earlier findings that still
-stand, since the reviewer suppresses repeats rather than re-posting them. The PR carries at most one
+distinguishable from one that never ran. The note also counts the earlier Claude findings on the
+PR, resolved ones included, since the reviewer suppresses repeats rather than re-posting them. The PR carries at most one
 such note. Each pass deletes the previous note, then posts a new one only if it added nothing. Re-creating rather than editing keeps the note at the
 latest pass's point in the timeline, and a pass with findings leaves no stale note behind.
 

@@ -89,11 +89,21 @@ def test_the_no_findings_note_is_recreated_not_edited() -> None:
     assert "sort -n" in run
 
 
+def test_the_no_findings_note_never_fails_the_advisory_job() -> None:
+    """A failed cosmetic note must not turn the advisory review check red."""
+    step = _step(_workflow()["jobs"]["review"], "Post or clear the no-findings note")
+    assert step["continue-on-error"] is True
+
+
 def test_every_finding_filter_shares_one_prefix() -> None:
     """The no-findings step subtracts two counts; a filter with its own copy of the prefix could drift
     from the others and make a pass that posted findings look like one that posted none."""
     job = _workflow()["jobs"]["review"]
-    assert job["env"]["FINDING_PREFIX"] == "🤖 **Claude Code**"
+    prefix = job["env"]["FINDING_PREFIX"]
+    # The contract defines the prefix the reviewer emits; a reworded contract with a stale copy here
+    # would make every filter match nothing and every pass look clean.
+    contract = (WORKFLOW.parent.parent / "claude-review-prompt.md").read_text(encoding="utf-8")
+    assert f"`{prefix} — `" in contract
     runs = [s.get("run", "") for s in job["steps"]]
     assert not any('startswith("' in run for run in runs)
     assert sum(run.count("startswith(env.FINDING_PREFIX)") for run in runs) == 3
