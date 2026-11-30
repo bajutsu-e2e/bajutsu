@@ -68,3 +68,20 @@ def test_the_review_prompt_is_supplied_on_every_event() -> None:
     prompt = step["with"]["prompt"]
     assert "github.event_name" not in prompt
     assert ".github/claude-review-prompt.md" in prompt
+
+
+def test_the_no_findings_note_follows_the_review() -> None:
+    """The note must run after the review, or it compares the finding count before any were posted."""
+    names = [s.get("name") for s in _workflow()["jobs"]["review"]["steps"]]
+    assert names.index("Post or clear the no-findings note") > names.index(
+        "Run the advisory Claude review"
+    )
+
+
+def test_the_no_findings_note_is_recreated_not_edited() -> None:
+    """Editing in place would leave the note at its first timeline position, so the step deletes the
+    marked comment and posts a fresh one; the marker is what keeps it to a single comment."""
+    run = _step(_workflow()["jobs"]["review"], "Post or clear the no-findings note")["run"]
+    assert "bajutsu-claude-review:no-findings" in run
+    assert "-X DELETE" in run
+    assert "PATCH" not in run

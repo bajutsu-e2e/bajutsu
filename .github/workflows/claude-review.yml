@@ -178,6 +178,11 @@ jobs:
         run: |
           set -euo pipefail
           echo "pr=$PR" >> "$GITHUB_OUTPUT"
+          # Snapshot how many Claude findings the PR already carries, so the no-findings step after
+          # the review can tell whether this run added any.
+          COUNT=$(gh api --paginate "repos/$REPO/pulls/$PR/comments" \
+            --jq '.[] | select(.body | startswith("🤖 **Claude Code**")) | .id' | wc -l | tr -d ' ')
+          echo "finding_count=$COUNT" >> "$GITHUB_OUTPUT"
           # Every finding already posted inline on this PR, compacted to `path:line — first body line`.
           # The review reads the FULL diff on every run so no changed line ever goes unreviewed (missing
           # a real problem is the failure to avoid); it dedupes by never re-posting a finding on this
@@ -260,3 +265,44 @@ jobs:
           # rather than answering that thread alone; the dedup input keeps it from re-raising what the
           # thread already settled.
           prompt: ${{ format('Review this pull request (#{0}) as an advisory (non-gating) reviewer. Read the review contract at .github/claude-review-prompt.md and follow it exactly, including its "Identify yourself as Claude Code" rule (prefix every inline comment so the review reads as Claude Code, since it posts under github-actions[bot]). Read the diff with `gh pr diff {0}` and review the ENTIRE diff exhaustively in this single pass — raise every finding at once, and do NOT treat unchanged code as settled just because an earlier run did not flag it; if you find a real issue anywhere in the diff, raise it, so nothing is missed. {1} Post each finding as an inline comment with the mcp__github_inline_comment__create_inline_comment tool, adding a GitHub suggestion block wherever a concrete, mechanical fix fits. Do NOT post any top-level summary comment — post inline findings only, because a fresh summary from each of this PR''s runs leaves stale, contradictory overviews on it. If nothing warrants a comment, post nothing. This review is advisory only, never a merge gate.', steps.inputs.outputs.pr, steps.inputs.outputs.prior_section) }}
+
+      # Say so when a pass found nothing, since silence is otherwise indistinguishable from a review
+      # that never ran. Deterministic shell, not the reviewer: the step compares the PR's Claude
+      # finding count before and after the review. Exactly one such comment lives on the PR at a
+      # time, identified by a hidden marker. It is deleted and re-created rather than edited in
+      # place, because an edited comment keeps its original timeline position, and the note must
+      # sit at the latest pass's point in the PR's history. A pass that posts findings deletes the
+      # note without replacing it, so a stale "no findings" never contradicts newer findings. This
+      # is not the per-run summary the prompt withholds: it carries no review content and never
+      # accumulates.
+      - name: Post or clear the no-findings note
+        if: steps.gate.outputs.provider != 'none'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR: ${{ steps.inputs.outputs.pr }}
+          BEFORE: ${{ steps.inputs.outputs.finding_count }}
+          SHA: ${{ github.event.pull_request.head.sha || '' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          MARKER='<!-- bajutsu-claude-review:no-findings -->'
+          AFTER=$(gh api --paginate "repos/$REPO/pulls/$PR/comments" \
+            --jq '.[] | select(.body | startswith("🤖 **Claude Code**")) | .id' | wc -l | tr -d ' ')
+          # Only the bot's own marked comments, so a human quoting the marker is never touched.
+          OLD_IDS=$(gh api --paginate "repos/$REPO/issues/$PR/comments" \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | contains(\"$MARKER\"))) | .id")
+          for id in $OLD_IDS; do
+            gh api -X DELETE "repos/$REPO/issues/comments/$id" >/dev/null
+          done
+          if [ "$AFTER" -gt "$BEFORE" ]; then
+            echo "This pass posted $((AFTER - BEFORE)) finding(s); no-findings note cleared."
+            exit 0
+          fi
+          if [ -z "$SHA" ]; then
+            SHA=$(gh pr view "$PR" --repo "$REPO" --json headRefOid --jq .headRefOid)
+          fi
+          printf -v BODY '%s\n🤖 **Claude Code** reviewed this pull request at %s and found nothing to comment on. ([run](%s))' \
+            "$MARKER" "$SHA" "$RUN_URL"
+          gh api "repos/$REPO/issues/$PR/comments" -f body="$BODY" >/dev/null
+          echo "Posted the no-findings note for $SHA."

@@ -854,6 +854,12 @@ inline line-level comments, with `suggestion` blocks where a fix is mechanical. 
 findings and no top-level summary, since a fresh summary from each of a PR's runs would leave
 stale, contradictory overviews on it.
 
+When a pass posts no finding, the workflow itself (deterministic shell, not the reviewer) leaves a
+short "no findings" note naming the reviewed commit, so a clean review is distinguishable from one
+that never ran. The PR carries at most one such note. Each pass deletes the previous note, then
+posts a new one only if it found nothing. Re-creating rather than editing keeps the note at the
+latest pass's point in the timeline, and a pass with findings leaves no stale note behind.
+
 Two measures stop the reviewer from repeating the same findings across runs while still missing
 nothing:
 
