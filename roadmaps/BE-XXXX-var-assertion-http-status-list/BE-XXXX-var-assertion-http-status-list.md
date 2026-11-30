@@ -103,7 +103,10 @@ The reason says so. The `matches` option inside `json` applies the regular expre
 scalar's text.
 
 The `var` kind follows the path grammar of `parseJson`. The `json` condition performs the same
-lookup as a `parseJson` step, inline. One path then reads the same in both places. The `request` kind keeps the nested maps of
+lookup as a `parseJson` step, inline. The path grammar and its input cap move to the assertions
+package, beside `dict_match`. The `parseJson` and `eval` steps then read them from there. An import
+the other way would be circular. One path and one cap then read the same in both places.
+The `request` kind keeps the nested maps of
 [BE-0463](../BE-0463-network-expect-dict-matchers/BE-0463-network-expect-dict-matchers.md). The two
 grammars coexist, one per kind, and neither replaces the other. A key that holds a dot cannot appear
 in a `var` path, the same limit `parseJson` has.
@@ -121,7 +124,7 @@ The assertion does not pass in these cases, each with its own reason:
 - The variable is unset. A typo in `name` must not pass `excludes` on an empty string.
 - A `json` condition meets text that is not valid JSON.
 - The variable's text is over the input cap of `parseJson` (`MAX_CHARS`), for any condition.
-  The two share one number.
+  The `eval` and `parseJson` steps already share this cap.
 - A `json` path does not resolve, unless the condition is `notExists`.
 - A `json` path is empty or malformed after token substitution. So is a path where a substituted
   value supplies other than one segment. This holds for every operator,
@@ -177,13 +180,12 @@ one. The reason leaves a secret variable's value out instead of masking it.
 
 A response body can hold a secret too. An authenticated call often returns a token or personal data.
 The `http` step flags its `saveBody` variable as unquotable when its request used a secret.
-That means a `${secrets.*}` token or a secret variable in the request. The Uniform Resource Locator
+That means a `${secrets.*}` token, a secret variable, or an already flagged variable in the request. The Uniform Resource Locator
 (URL), the headers, and the body all count. A `var` reason quotes no value from a flagged variable.
 The same holds for an argument.
 A token may name a secret, a secret variable, or a flagged variable. The reason and the `detail`
 then show the token as authored.
 They show `${vars.login_token}`, never its value.
-A flagged variable in a request counts as a secret too.
 
 The flag also follows the value. An `eval` or `parseJson` step that reads a flagged variable flags
 every variable it writes. Every input counts, one that goes through `count` included. Suppose a login
@@ -195,6 +197,9 @@ complete, and none of its inputs may be secret or flagged. Any other writer leav
 
 The flag has a cost. A value pulled from an authenticated response, such as a user identifier, is not
 quoted either. Its failing reason names the unmet condition alone. This item accepts that cost.
+
+The flag set is scenario-scoped, beside `secret_vars` in the derived-secret state of the scenario.
+The key is a bare variable name, and parallel workers run more than one scenario at once.
 
 The flag stays apart from `secret_vars` on purpose. A `secret_vars` entry masks. A `parseJson` or
 `eval` step that reads one registers each value it writes as a secret. A short field such as `1` or
@@ -233,7 +238,9 @@ equals any listed value:
 
 With `timeout` ([BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait.md)), the repeat ends
 at the first response whose status is in the list. At the deadline the step reports the last status it
-saw and the list it expected. An empty list is a scenario load error. So is a status outside 100 to 599, in a list or as a single
+saw and the list it expected. The wait still takes `GET` or `HEAD` alone, since repeating another
+method can create data twice. The `POST` above gains the list and no wait.
+An empty list is a scenario load error. So is a status outside 100 to 599, in a list or as a single
 integer. A single integer in that range keeps its meaning. One kind of scenario newly stops loading.
 It names a status outside the range HTTP defines. A nonstandard server can return a code from 600 to
 999, so such a scenario could pass before. This item accepts that break. A status outside the
@@ -251,6 +258,8 @@ Each unit ends in a testable state, in this order:
 
 1. The `VarMatch` model and the `var` key on the assertion.
    Also the load-time checks and the `_READ_ONCE_KINDS` entry.
+   Also a `var` entry in `_EVALUATORS` that fails closed until unit 2 fills it in. The kind list
+   comes from the model, and one test holds `_EVALUATORS` equal to that list.
 2. The evaluator: variables on the evaluation context and token substitution.
    Also a `var` entry kept as authored on both substitution paths.
    Also the four evaluation sites that fill the context from the live bindings.
@@ -260,6 +269,7 @@ Each unit ends in a testable state, in this order:
    Also the escaping in `matches`, and the run-time checks for a bad pattern or path.
    Also the unquotable flag on a `saveBody` variable from a request that used a secret.
    Also the flag's carry-over through `eval` and `parseJson`, and the input cap.
+   Also the move of the path grammar and the cap into the assertions package.
    No unit then ends in a state where a reason quotes the body of a request that used a secret.
 3. The `status` list on the `http` step, with the `timeout` wait.
    Also the 100 to 599 range check on both forms.
