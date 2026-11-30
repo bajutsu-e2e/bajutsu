@@ -1269,7 +1269,9 @@ def start_run_set(  # noqa: C901, PLR0911, PLR0912
 
     A neutral dispatch surface: the request names a `target`, the batch provider its runs go to as
     `environment` (BE-0452: where a run happens is a choice per run, not a property of the target),
-    and, optionally, a `scenarios` subset (omitted = every scenario in the target's dir). Each
+    and, optionally, a `scenarios` subset (omitted = every scenario in the target's dir, or in the
+    `scenariosArtifact` zip when one is named). `binaryArtifact` / `scenariosArtifact` override
+    those legs for every job, as on `start_run` (BE-0431). Each
     scenario becomes its own Job carrying a per-scenario run intent (BE-0484). The jobs are written
     as one group, all or nothing, and the concurrency caps apply when a worker leases them. Returns
     the job ids and the id of the group they form, which `job_group_view` reads back. An optional
@@ -1319,7 +1321,8 @@ def start_run_set(  # noqa: C901, PLR0911, PLR0912
         listing, listing_err = _override_listing(state, org, cfg, target, overrides.scenarios)
         if listing_err:
             return listing_err
-    # Which scenarios to fan out: the requested subset, or every scenario in the target's dir.
+    # Which scenarios to fan out: the requested subset, or every scenario in the target's dir (or
+    # in the override zip).
     requested = body.get("scenarios")
     if requested is None and listing is not None:
         names = listing.names()

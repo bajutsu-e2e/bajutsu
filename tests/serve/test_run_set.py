@@ -1271,13 +1271,9 @@ def test_a_scenarios_override_routes_by_the_zips_text_not_the_bound_copy(tmp_pat
     assert not [t for t in job.capabilities if t.startswith("cap:ios-device:device")]
 
 
-def test_a_scenarios_override_on_a_materials_store_is_refused(tmp_path: Path) -> None:
-    # Without an on-disk dir or a bundle, the override would ship the config's whole directory.
-    from unittest import mock
-
+def _materials_scope() -> object:
     from bajutsu.serve.scenarios import Runnable
 
-    scn_dir, cfg = _android_batch_project(tmp_path, scenarios=["one.yaml"])
     text = _SCENARIO_TEXT.decode()
 
     class _MaterialsScope:
@@ -1293,8 +1289,16 @@ def test_a_scenarios_override_on_a_materials_store_is_refused(tmp_path: Path) ->
         def directory(self) -> None:
             return None
 
+    return _MaterialsScope()
+
+
+def test_a_scenarios_override_on_a_materials_store_is_refused(tmp_path: Path) -> None:
+    # Without an on-disk dir or a bundle, the override would ship the config's whole directory.
+    from unittest import mock
+
+    scn_dir, cfg = _android_batch_project(tmp_path, scenarios=["one.yaml"])
     bundle = mock.MagicMock()
-    bundle.scenarios.scope.return_value = _MaterialsScope()
+    bundle.scenarios.scope.return_value = _materials_scope()
     state, registered = _state(tmp_path, cfg, scn_dir)
     sha = _stored(state, "scenarios", _ADDED)
     with mock.patch.object(state, "for_org", return_value=bundle):
@@ -1303,6 +1307,35 @@ def test_a_scenarios_override_on_a_materials_store_is_refused(tmp_path: Path) ->
     assert status == 400
     assert "scenariosArtifact" in payload["error"]
     assert registered.jobs == []
+
+
+def test_a_scenarios_override_on_a_materials_store_runs_from_an_uploaded_bundle(
+    tmp_path: Path,
+) -> None:
+    # The workaround the refusal names: the bundle carries the config, the zip the scenarios.
+    from unittest import mock
+
+    upload = SimpleNamespace(
+        worker_ref={"id": "a" * 64}, sha256="a" * 64, provenance={"bundle": "a" * 64}
+    )
+    scn_dir, cfg = _android_batch_project(tmp_path, scenarios=["one.yaml"])
+    bundle = mock.MagicMock()
+    bundle.scenarios.scope.return_value = _materials_scope()
+    state, registered = _state(tmp_path, cfg, scn_dir)
+    state.binding = replace(state.binding, upload=upload)  # type: ignore[arg-type]
+    sha = _stored(state, "scenarios", _ADDED)
+    with mock.patch.object(state, "for_org", return_value=bundle):
+        payload, status = start_run_set(state, {**_DF, "scenariosArtifact": sha})
+
+    assert status == 200, payload
+    assert sorted(j.intent.scenario for j in registered.jobs if j.intent) == [
+        "scenarios/added.yaml",
+        "scenarios/other.yaml",
+    ]
+    for job in registered.jobs:
+        assert job.bundle == upload.worker_ref
+        assert job.materials == {}
+        assert job.overrides is not None and job.overrides.scenarios == sha
 
 
 def test_a_corrupt_scenarios_override_is_refused_on_a_fan_out(tmp_path: Path) -> None:

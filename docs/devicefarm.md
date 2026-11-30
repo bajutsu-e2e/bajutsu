@@ -500,7 +500,7 @@ directory. For a Git source, that directory holds the whole repository. Upload t
 compose it, to use the field. A `binaryArtifact` alone still works on such a config.
 
 A job with an override shares no upload with the rest of its group. A Device Farm worker thus
-uploads the overriding binary once per job.
+uploads the binary once per job, overridden or not.
 
 The jobs of one request form a **group** (BE-0484). The response names the group as `groupId`,
 beside the `jobIds` it queued:
