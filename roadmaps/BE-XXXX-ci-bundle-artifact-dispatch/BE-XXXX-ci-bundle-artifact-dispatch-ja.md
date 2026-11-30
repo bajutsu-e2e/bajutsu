@@ -55,7 +55,7 @@ multi-orgのデプロイでは、orgごとにconfigが異なるため、運用�
 （[BE-0393](../BE-0393-per-org-config-memory/BE-0393-per-org-config-memory-ja.md)）も書き込むため、メンバーの次のログインがそれを引き継ぎます。同じorgの2つのパイプラインは、
 1つのバインディングを取り合います。その結果、一方のジョブがもう一方の求めたものを実行します。
 [BE-0414](../BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity-ja.md)は、dispatch時に指定するジョブ単位の参照という答えを示しました。ただし、そのフィールドは後の
-項目に委ねており、本項目がそれを定めます。
+項目に委ねています。本項目は、[BE-0414](../BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity-ja.md)が想定した3つの組み合わせの代わりに、bundleへの参照としてそれを定めます。
 
 shared tokenによるバインドにも、より広い範囲で同じ問題があります。ログインを持たない呼び出し元が
 読むフォールバックを、すべてのorgについて置き換えてしまいます。
@@ -67,9 +67,9 @@ shared tokenによるバインドにも、より広い範囲で同じ問題が�
 
 | 足りない点 | 理由 |
 |---|---|
-| 別ディレクトリのファイル | 上書きのzipはターゲットのscenariosディレクトリにだけ置かれ、configが別のディレクトリに置くfixtureやcomponentはworkerに届かない |
-| configからの相対パス | 上書きのツリーには`bajutsu.config.yaml`とscenariosディレクトリしかなく、その外を指すパスは何も指さない |
-| レッグ間の整合 | 別々にアップロードした3つのレッグには整合の検査が要るが、1つのチェックアウトをzipにしたbundleは最初から整合している |
+| 別ディレクトリのファイル | 上書きのzipはターゲットのscenariosディレクトリにだけ置かれ、configが別のディレクトリに置くfixtureやcomponentはworkerに届きません |
+| configからの相対パス | 上書きのツリーには`bajutsu.config.yaml`とscenariosディレクトリしかなく、その外を指すパスは何も指しません |
+| レッグ間の整合 | 別々にアップロードした3つのレッグには整合の検査が要るが、1つのチェックアウトをzipにしたbundleは最初から整合しています |
 
 `run-set`は、今は`_run_set_refusal`で両方の上書きを拒否しています。Issue [#2639](https://github.com/bajutsu-e2e/bajutsu/issues/2639)は、この拒否を
 外すことを求めています。
@@ -161,7 +161,13 @@ bundleのsha256は、`exists`が確認するキーです。そのため、中身
 チェックアウトした時刻にします。`git archive`は代わりにコミットの時刻を入れるので、コミットごとに
 バイト列が変わります。
 
-新しいコマンド`bajutsu bundle <config> --out <zip>`は、次の規則でzipを書きます。
+zipを書く仕組みの大半は、すでにあります。`build_package`は、ツリーをソートした順に走査し、
+`is_package_excluded`を適用し、シンボリックリンクを飛ばします。`_store_config_dir`は、run-setの
+bundleをこれで書き、configを決まった名前でルートに置いています。`build_package`に欠けているのは
+再現性です。各ファイル自身の更新日時とmodeを記録してしまいます。
+
+本単位は、`build_package`を再現可能にします。そのうえで、新しいコマンド
+`bajutsu bundle <config> --out <zip>`をその上に作ります。コマンドは、次の規則でzipを書きます。
 
 | 性質 | 規則 |
 |---|---|
@@ -172,10 +178,13 @@ bundleのsha256は、`exists`が確認するキーです。そのため、中身
 | 拡張フィールド | なし |
 | 圧縮 | 固定のレベルのDeflate |
 | config | `_locate_config_or_heal`が探す名前`bajutsu.config.yaml`で、元のファイル名にかかわらずbundleのルートに置きます |
-| 外を指すパス | ターゲットのパスのフィールドがconfigのディレクトリの外を指すと、そのフィールドを示して失敗します。アップロード時と同じ検査です |
+| 外を指すパス | ターゲットのパスのフィールドがbundleの外を指すと、そのフィールドを示して失敗します。`_bundle_refusal`の閉じ込めの手順を再利用し、アップロード時と同じく元とは別のディレクトリを基準に閉じ込めます |
 
 `--no-app`を付けると、各ターゲットの`appPath`を除きます。これにより、ビルドが変わってもbundleの
 sha256は変わりません。アプリは、パイプラインが`binaryArtifact`で送ります。
+
+副次的な効果として、`_store_config_dir`がrun-setのために書くbundleのダイジェストも安定します。
+このダイジェストは`_compat_key`に入るので、変わらないツリーに対する2つのfan-outがアップロードを共有できます。
 
 コマンドはzipのsha256を出力するので、パイプラインはアップロードの前に`exists`で確認できます。
 コマンドはパイプラインのマシンで動き、サーバーとは通信しません。デバイスとAIは使いません。

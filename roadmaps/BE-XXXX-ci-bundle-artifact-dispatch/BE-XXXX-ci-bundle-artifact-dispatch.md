@@ -49,7 +49,8 @@ a pipeline answers `open a config first` (400). Such a deployment cannot run a C
 rebinds the org's active config. It also writes the org's remembered configuration ([BE-0393](../BE-0393-per-org-config-memory/BE-0393-per-org-config-memory.md)), which a
 member's next login inherits. Two pipelines of one org also race for one binding. One job then runs
 what the other asked for. [BE-0414](../BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity.md) answered with a per-job reference named at dispatch. It left that
-field to a later item, and this item specifies it.
+field to a later item. This item specifies it as a bundle reference, in place of the triple that
+[BE-0414](../BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity.md) sketched.
 
 A shared-token bind has the same flaw at a wider scope. It replaces the fallback that every caller
 without a login reads, in every org.
@@ -155,7 +156,13 @@ modification time, its mode, and extra fields. A GitHub Actions checkout sets ev
 time to the checkout's own time. `git archive` stamps the commit's time instead, so the bytes still
 change with every commit.
 
-A new command, `bajutsu bundle <config> --out <zip>`, writes the archive with fixed rules:
+Most of the zipper already exists. `build_package` walks a tree in sorted order, applies
+`is_package_excluded`, and skips symlinks. `_store_config_dir` already writes a run-set's bundle
+through it. It also puts the config at the root under the conventional name. What `build_package` lacks is
+reproducibility: it stamps each file's own modification time and mode.
+
+This unit makes `build_package` reproducible. It then adds a command on top of it. The
+command, `bajutsu bundle <config> --out <zip>`, writes its archive by these rules:
 
 | Property | Rule |
 |---|---|
@@ -166,10 +173,13 @@ A new command, `bajutsu bundle <config> --out <zip>`, writes the archive with fi
 | Extra fields | None |
 | Compression | Deflate at one fixed level |
 | Config | Written at the bundle root as `bajutsu.config.yaml`, the name `_locate_config_or_heal` looks for, whatever the source file is called |
-| Escaping paths | The command fails and names the field when a target's path field resolves outside the config's directory. Upload runs the same check |
+| Escaping paths | The command fails and names the field when a target's path field resolves outside the bundle. It reuses the confinement step of `_bundle_refusal`, which confines against a directory other than the source, as upload does |
 
 With `--no-app`, the command leaves out each target's `appPath`. The bundle's sha256 then holds
 across builds. The pipeline sends the app as `binaryArtifact` instead.
+
+The bundle that `_store_config_dir` writes for a run-set gains a stable digest as a side effect. That
+digest feeds `_compat_key`, so two fan-outs over one unchanged tree then share their uploads.
 
 The command prints the archive's sha256, so a pipeline can probe `exists` before it uploads. It
 runs on the pipeline's machine and talks to no server. It needs no device and no AI.
