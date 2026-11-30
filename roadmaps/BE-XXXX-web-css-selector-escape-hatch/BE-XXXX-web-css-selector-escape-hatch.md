@@ -72,6 +72,9 @@ A `css` selector resolves inside the driver.
 A new driver method runs the page's own `document.querySelectorAll` on the string.
 The method returns each match as a normalized `Element`.
 The same field rules as the page query build each one.
+The method also applies the page query's visibility filter.
+It drops an element with `display: none`, with `visibility: hidden`, or with a zero-size box.
+A `wait` on a `css` selector then waits for a visible element, as it does for any other selector.
 Hence the tap goes through the same coordinate path and hit test as any other element.
 
 A new `cssSelector` capability marks the method, and the web backend alone advertises it.
@@ -96,6 +99,9 @@ The driver evaluates the string with the browser's own `querySelectorAll`.
 It does not use Playwright's locator engine.
 The browser refuses Playwright extensions such as `:has-text`, `text=`, and `>>`.
 The error message names the string and the syntax error.
+The method catches that error inside the page and raises a selector error.
+A typo then fails the step, the same way a bad `navigate` address does (BE-0464).
+It never reaches the browser-fault path, which would end the run as a device fault.
 This item adds no CSS parser to the tool.
 
 ### Every place a selector appears
