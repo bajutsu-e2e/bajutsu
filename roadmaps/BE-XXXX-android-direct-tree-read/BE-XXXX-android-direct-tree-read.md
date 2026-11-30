@@ -98,7 +98,9 @@ asks for it. An environment variable serves, since a benchmark variant can set o
 nothing else in the driver changes.
 
 An equivalence test guards the switch. On fixed screens of the showcase app, the test reads each
-screen both ways. It parses both bodies with `parse_hierarchy` and requires equal element lists. The
+screen both ways. It narrows both bodies to the app with `narrowed_root`.
+The status-bar clock then cannot differ. It then parses both bodies with
+`parse_hierarchy` and requires equal element lists. The
 test runs in the Android end-to-end job, since the server code builds there alone. It also runs the
 driver conformance suite (BE-0114) against the `read=traverse` path.
 
@@ -126,7 +128,8 @@ kept the mark moving.
 
 The traversal changes what the server asks of the accessibility service. It might change the event
 flow the same way. Rerun that `scroll` measurement with `read=traverse`, using the method of the first unit.
-The gate passes when the confidence interval of the step median overlaps the baseline interval. On a
+The baseline is a `read=dump` variant in the same interleaved benchmark run. The gate passes when
+the two confidence intervals of the step median overlap. On a
 fail, the item stops here and records the finding. The default read stays `dumpWindowHierarchy`.
 
 ### 5. Gate on dropping the idle waits
@@ -142,8 +145,9 @@ fails. Its gate keeps that case from shipping.
 
 ### 6. Default flip and the fallback
 
-Make `read=traverse` the default once both gates pass. Keep `read=dump` for one release as a fallback
-and as the A/B baseline. A later change removes the dump path. That change also removes the
+Make `read=traverse` the default once both gates pass. Keep `read=dump` for one release as the A/B
+baseline and as a fallback for maintainers. The environment variable of unit 2 stays the sole switch.
+The dump path is due for removal, so the switch does not become a user setting under `targets.<name>`. A later change removes the dump path. That change also removes the
 `Configurator` bound, which nothing will need any more.
 
 ### 7. Documentation and cross-links

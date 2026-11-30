@@ -77,17 +77,18 @@ target wraps it and passes flags through `ARGS`. The script takes these argument
 
 Each repetition calls `bajutsu run --trace-driver` into a run directory of its own. The loop runs the
 warm-up repetitions first. It then alternates the variants in a fixed round-robin order.
-A repetition whose scenario does not pass still contributes the steps that passed. The failing step
-stays out of the sample. The report marks each
-such repetition. A reader can then tell when the sample includes a run that stopped partway.
+A repetition whose scenario does not pass stays out of the compared sample. The `--keep-partial`
+flag opts its passing steps back in. The report marks each such repetition and carries the sample
+count of each step. A reader can then tell when the sample includes a run that stopped partway.
 
 ### 2. Variant specification
 
 A variant spec sets the extra environment variables and the extra arguments for `bajutsu run`. A spec
 can also replace the command that starts `bajutsu`. That replacement lets a variant run the `bajutsu`
 of another worktree. Two revisions of the code then compete on the same device. A spec holds
-`KEY=VALUE` pairs joined by commas. The keys `args` and `cmd` carry the extra arguments and the command. Each pair splits at its first
-`=`. A value cannot contain a comma, and the up-front check refuses a value that does. The script checks every
+`KEY=VALUE` pairs joined by commas. The keys `args` and `cmd` carry the extra arguments and the command.
+Every other key becomes an environment variable for the runs of that variant. Each pair splits at its
+first `=`. A value cannot contain a comma, and the up-front check refuses a value that does. The script checks every
 spec before the first repetition. A typo then stops the command in seconds, not after an hour of
 device time.
 
@@ -97,8 +98,9 @@ After each repetition, the script reads two files from the run directory:
 
 - `manifest.json`: the `duration_s` of each step, keyed by scenario, step index, and action.
 - `driver_trace.json`: the elapsed time of each `driver` record, by step and method.
-- `driver_trace.json`: the round-trip count of each `driver` record, as the `transport` records under
-  it.
+- `driver_trace.json`: the round-trip count of each `driver` record. The trace is one flat list. The
+  count takes each `transport` record that shares the `step` and `attempt` of that record. Each counted record
+  starts inside the time window of the `driver` record.
 - `driver_trace.json`: the elapsed time of each `transport` record, by name such as `GET /source`.
 
 The script reads the records of the final attempt of each scenario alone, by their `attempt` field.
