@@ -40,13 +40,13 @@ an A/B bucket, and a tenant. Another is a check that decides whether to serve th
 
 A header set on the whole context would also reach every third-party request. Map tiles, an analytics
 tag, and a fetch from a Web Worker are examples. A custom header can break a cross-origin request.
-It triggers a Cross-Origin Resource Sharing preflight. It also leaks an internal header
-to a server that must never see it. The header needs a scope that defaults to the app's own origin.
+It triggers a Cross-Origin Resource Sharing preflight there. Such a broad header also hands an
+internal value to a server that must never see it. The header needs a scope that defaults to the app's own origin.
 
 Once this item ships, three differences are observable. A scenario with no login step starts on an
 authenticated page and passes. The report lists the names of the injected cookies and headers, and
 none of their values. The file `network.json` marks which exchanges carried an injected header. A
-reader can then confirm that no cross-origin request the page itself made carried one.
+reader can then confirm that no request the page itself made carried a header outside its scope.
 
 ## Detailed design
 
@@ -105,13 +105,18 @@ Cookies merge by the triple of `name`, `domain`, and `path`, and the scenario's 
 part of the triple takes its default before the comparison. A scenario may omit `domain`. Its entry
 still overrides a target entry that spells out the hostname of `subject.url`.
 
-The `headers.values` map merges key by key. A scenario that writes `headers.scope` or
-`storageState` replaces the target's value whole. This behavior follows the merge rule of
-`subject.launch.env` in BE-0452 and BE-0470.
+The `headers.values` map merges key by key. A scenario that writes `storageState` replaces the
+target's value whole. This behavior follows the merge rule of `subject.launch.env` in BE-0452 and
+BE-0470.
+
+A `headers.scope` governs the headers written at its own level alone. A level that omits the field
+uses `sameOrigin`. An inherited header keeps the target's scope. A header that the scenario writes takes
+the scenario's scope. A scenario thus cannot widen where a header it never wrote travels.
 
 A scenario can drop the inherited block with `preconditions.subject.context: null`. A scenario with
 `inheritSetup: false` skips the target's `beforeScenario` entries. It still inherits the block. A
-token that names a skipped entry fails the load, so such a scenario writes `null`.
+token that names a skipped entry fails the load if it survives the merge. Such a scenario overrides
+each Cookie, header, or `storageState` that holds the token, or writes `null`.
 
 The two-level merge also departs from BE-0228, which limits device emulation to the target.
 Emulation is the same for every scenario of a target, while credentials are not.
@@ -125,10 +130,14 @@ exist before the browser context does. The runner resolves the block after the c
 the command never wrote fails the scenario before the launch. The message names the command entry and the key.
 
 The loader checks each `${hooks.*}` token statically, as it does for steps. The check covers the
-visible `beforeRun` and `beforeScenario` entries. A token naming no visible entry is a load error. The loader
-also checks a target-level token against every scenario that inherits it. The `record`, `crawl`,
-and `repl` commands run no `beforeScenario` entry. A target token naming one fails their load. A
-`storageState` path resolves against the suite root after token substitution.
+visible `beforeRun` and `beforeScenario` entries. A token naming no visible entry is a load error.
+The loader runs this check on each scenario's merged block. An overridden target token thus does not
+count.
+
+The `record`, `crawl`, and `repl` commands run no `beforeScenario` entry. A target token naming one
+fails their load. Such a target can be neither recorded nor crawled. A target that needs those
+commands reads a `beforeRun` entry instead, which all three run. A `storageState` path resolves
+against the suite root after token substitution.
 
 The resolved path must sit in one of two places:
 
@@ -160,8 +169,12 @@ The check then sees the scratch directory outside the container. The driver also
 the command wrote.
 
 [BE-0031](../BE-0031-data-driven-scenarios/BE-0031-data-driven-scenarios.md) expands a `data` row into its own scenario at load time. Each derived scenario launches its
-own browser context. A row gets its Cookie from `${row.token}` with no extra isolation work, and
-rows never share state.
+own browser context, and rows never share state.
+
+A data row must not carry a credential. BE-0031 renames each derived scenario
+`"<name> [row N: col=val, …]"`. A row value thus reaches the report and the JUnit output in the
+clear. A `dataFile` holding one also sits inside the suite root. A credential comes from
+`${hooks.*}` or `${secrets.*}` instead.
 
 ### Applying the state to the context
 
@@ -185,20 +198,20 @@ any device work, and the message names the field.
 
 ### Scoping the headers
 
-The scope decides which requests get the headers.
+The scope decides which requests get a header.
 
 | Scope | Requests that get the headers |
 |---|---|
 | `sameOrigin` | Requests **to** the origin of the target's `subject.url` |
 | `all` | Every request |
-| A list | Requests to the exact origins listed, each written with its protocol, hostname, and port |
+| A list | The `sameOrigin` requests, plus each listed origin with its protocol, hostname, and port |
 
-The implementation is a context-level route handler. It sends a matching request with the headers
-added. It follows redirects itself, as the next subsection describes. For any other request, it calls
+The implementation is a context-level route handler. It adds to each request the headers whose scope matches
+it. It follows redirects itself, as the next subsection describes. For any other request, it calls
 `route.fallback()`. It does not use `set_extra_http_headers`, which has no scope.
 
 Routing disables the browser's HTTP cache. A target with `headers` thus runs uncached, and the
-manifest records this fact next to the scope.
+manifest records this fact next to the scopes.
 
 The web network collector already registers a page-level handler when a scenario declares mocks. That
 handler ends with `route.continue_()`, which ends the handler chain. An unmocked request would never
@@ -209,7 +222,7 @@ records it as mocked.
 ### Redirects
 
 A plain `route.continue_(headers=…)` cannot hold the scope across a redirect. Playwright applies the
-`headers` option to the routed request and to every redirect it starts. A route handler also sees the
+`headers` option to the routed request and to every redirect it starts. Meanwhile, a route handler sees the
 first address of a redirect chain alone. Suppose a same-origin request redirects to an external
 identity provider. Every injected header would travel there, and the handler would never see the hop.
 
@@ -229,8 +242,8 @@ are lower-cased, so they replace a header that the page already sends. The handl
 response with `route.fulfill`.
 
 A `3xx` response goes back to the browser unchanged. The browser follows the `Location` as a new
-request. That request reaches the handler again and gets its own origin check. A cross-origin hop
-then falls to `route.fallback()` and leaves with no injected header.
+request. That request reaches the handler again and gets its own origin check. A hop that no scope matches
+falls to `route.fallback()` and leaves with no injected header.
 
 This design rests on one behavior. A redirect that the handler fulfills must reach the route handler
 again on every engine. The spike unit measures that behavior on Chromium, Firefox, and WebKit. The
@@ -239,17 +252,22 @@ stops. It returns to design before it claims `sameOrigin` on that engine.
 
 The design has a second cost. `route.fetch` runs the request from Playwright's own request context.
 It reads the whole response before `route.fulfill` returns it. The default timeout is 30 seconds.
-Some same-origin responses stream. Examples are a Server-Sent Events stream and a long poll. A
-chunked response and a large download are others. Such a response reaches the page all at once or not
-at all. The spike measures these responses too. They may break a page that works without the block. In
+A matching request that exceeds it fails the scenario. The message names the request and the
+timeout. The handler never falls back on a timeout. A request sent without its header would fail
+later on an assertion and hide the cause.
+
+Some matching responses stream. Examples are a Server-Sent Events stream and a long poll. A
+chunked response and a large download are others. Such a response reaches the page all
+at once, or its timeout fails the scenario. The spike measures these responses too. They may break a page that works without the block. In
 that case, the item returns to design, as it does for redirects.
 
 ### Evidence and masking
 
-The manifest records the names of the injected cookies and headers, plus the scope. It records no
-value. Each `network.json` exchange gains an `injectedHeaders` list. The list names the headers
+The manifest records the names of the injected cookies and headers, plus each header's scope. It
+records no value. Each `network.json` exchange gains an `injectedHeaders` list. The list names the headers
 that the handler added to that request. A missing or empty list means none, so older evidence stays
-valid. A reader checks the scope by looking for a cross-origin exchange with a non-empty list.
+valid. A scope breach shows up as an
+exchange that lists a header whose scope excludes its origin.
 
 The handler sends the injected headers, so the page's own request object never carries them. The
 collector thus merges each one into the exchange's `requestHeaders` and masks its value.
@@ -280,7 +298,7 @@ thus stays app-agnostic.
 
 The block does not save a browser's state back into a file. A later item can add a `saveState` step
 for that. The block also does not write `document.cookie` or run script in the page. A target with
-`headers` pays one more cost. A matching same-origin response does not stream to the page, as
+`headers` pays one more cost. A matching response does not stream to the page, as
 *Redirects* describes.
 
 ## Alternatives considered
@@ -316,7 +334,7 @@ one line. The default thus favors the safe side.
 - [ ] Spike (go/no-go gate) on Chromium, Firefox, and WebKit.
   Confirm that a fulfilled redirect re-enters the route handler.
   Confirm that `Set-Cookie` on a fetched and fulfilled response reaches the context's Cookie jar.
-  Confirm that streaming and long-lived same-origin responses still work.
+  Confirm that streaming and long-lived matching responses still work.
   Measure Web Workers and Service Workers.
   Check whether a Web Worker's request reaches the network collector.
 - [ ] Schema, merge rules, and static token checks for `subject.context`
