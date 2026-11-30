@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-rerun-failed-scenarios-ja.md)
+**English** · [日本語](BE-0531-rerun-failed-scenarios-ja.md)
 
-# BE-XXXX — Rerun the scenarios that did not pass in an earlier run, on the user's request
+# BE-0531 — Rerun the scenarios that did not pass in an earlier run, on the user's request
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-rerun-failed-scenarios.md) |
+| Proposal | [BE-0531](BE-0531-rerun-failed-scenarios.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0531") |
 | Topic | Authoring experience |
 | Related | [BE-0370](../BE-0370-graceful-run-cancel/BE-0370-graceful-run-cancel.md), [BE-0021](../BE-0021-ai-triage/BE-0021-ai-triage.md), [BE-0110](../BE-0110-evidence-store-uri/BE-0110-evidence-store-uri.md), [BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit.md), [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md) |
 <!-- /BE-METADATA -->
