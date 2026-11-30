@@ -103,7 +103,7 @@ same protection:
 Run-level artifacts use a union across targets, `_union_redact`. It lives in
 `bajutsu/common/runner/pipeline.py`
 ([BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md)).
-Two targets might declare one name with different expressions. The run then stops before any device
+Two targets might declare one name with a different `regex` or `replace`. The run then stops before any device
 work and names both targets.
 
 A scenario-level `patterns` is out of scope. Scenario `redact` reaches no `Redactor` today, so the
@@ -135,17 +135,22 @@ supported developer machines use. *Alternatives considered* records the other op
 
 A rule runs inside the run-directory sink
 ([BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary.md)). A writer
-that already holds the run's redactor needs no opt-in. Three construction sites hold no rules today:
+that already holds the run's redactor needs no opt-in. Two construction sites in `pipeline.py` hold
+no rules today:
 
 | Site | What it builds today | What it writes |
 |---|---|---|
 | `bajutsu/common/runner/pipeline.py` | `RunArtifactWriter(run_dir, Redactor(None, values=secret_values))` | The run-level artifacts |
-| `write_report` fallback in `bajutsu/common/report/html.py` | `Redactor(None)` | The report files |
 | `result_redactor` in `pipeline.py` | A `Redactor` without the rules | `<sid>/result.json`, with step `reason` and `detail` |
 
 The run-level artifacts include `manifest.json`, `junit.xml`, and `report.html`. They also include
-`scenario.yaml` and `ctrf.json`. Unit 3 passes the rules to all three sites. Each of the sink's paths applies the pass
-where the artifact stays valid.
+`scenario.yaml` and `ctrf.json`. Unit 3 passes the rules to both sites. Each of the sink's paths
+applies the pass where the artifact stays valid.
+
+The `write_report` fallback in `bajutsu/common/report/html.py` also builds `Redactor(None)`. The
+offline re-render (`rebake`) reaches it, and that path holds no config. The re-render reads the
+stored manifest, whose string leaves the pass already masked. It also reads `scenario.yaml`, which
+the pass never touches. *What this does not guarantee* names that limit.
 
 `report.html` and `junit.xml` reach the sink today through `write_text`, already rendered. Their pass
 runs on every render input, before `html_report` and `junit_xml` render it:
@@ -180,6 +185,10 @@ sink copies each `hooks` log whole with `write_text`. It scrubs the device log w
 `reserve` and `scrub_reserved`. The pass splits that input on `\n` and matches each line, as for
 string leaves. Otherwise RE2 `\s` and negated classes would match a newline.
 
+Under `serve`, the worker also writes `console.log` into the run directory. It holds what the run
+printed, including step `reason` text. Its writer holds no rules today. The run applies the pass to
+its own printed output, as it already does for `${secrets.*}` values.
+
 **Opaque bytes.** No rule applies to screenshots or video. This item states that limit, as
 [BE-0151](../BE-0151-screenshot-secret-capture-warning/BE-0151-screenshot-secret-capture-warning.md)
 does. Selector masking covers pixels
@@ -210,8 +219,8 @@ The first write already carries `redactionRules` with the counts so far. Such a 
 every loaded rule. After the other three files, the sink rewrites the manifest with the final counts.
 The rewrite reuses the already redacted body, so no match counts twice.
 Both writes insert `redactionRules` after the body passes through the redactor. No rule can rewrite
-a count. The count covers every
-artifact, including the manifest itself.
+a count. The count covers every artifact that the run's sink writes, including the manifest
+itself. It leaves out matches in printed output.
 
 The manifest never records a matched string, an offset, or the artifact that held it. A rule with no
 match appears with `0`. A reader can then tell "the rule ran and found nothing" from "the run never
@@ -235,7 +244,8 @@ also shows a second rule written against the percent-encoded form.
 - **Pixels.** A screenshot or video still shows whatever the screen shows.
 - **A shape without a rule.** A format that no rule covers passes through.
 - **Encoded matches.** See *Encoded forms*.
-- **The scenario snapshot.** A literal in the author's own scenario source stays in `scenario.yaml`.
+- **The scenario snapshot.** A literal in the author's own scenario source stays in `scenario.yaml`. An offline
+  re-render copies that literal into the new `report.html`.
 - **Over-masking.** A broad rule hides text that debugging needs. The manifest count signals a rule
   that matches more often than intended.
 
@@ -257,8 +267,8 @@ also shows a second rule written against the percent-encoded form.
      borrow the empty-clears behavior of `_merge_interrupts`.
    - Keep `patterns` out of `_UNION_LISTS`. Add `("evidence", "redact", "patterns")` to `_NO_NULL`.
      An empty `patterns` in a target then keeps the inherited rules. A null one stops the load.
-   - In `_union_redact`, stop the run before any device work when one name has different expressions.
-     Name both targets.
+   - In `_union_redact`, check each name for a different `regex` or `replace`. On a conflict, stop
+     the run before any device work. Name both targets.
    - Keep scenario-level `patterns` out of scope.
 2. **The pattern pass in the `Redactor`.**
    - Add the entry points for string leaves and free text.
@@ -271,12 +281,14 @@ also shows a second rule written against the percent-encoded form.
      pattern pass off the rendered output.
    - Route `appTrace.json` through the structured path. Add the read-back counterpart to
      `scrub_reserved`, with its free-text fallback.
-   - Give each of the three construction sites a `Redact` that holds the run's union `patterns`
+   - Give both construction sites in `pipeline.py` a `Redact` that holds the run's union `patterns`
      alone. Leave out `fields`, `labels`, and `headers`. The full `_union_redact(...)` config would
      mask the entries' own schema keys
      ([BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary.md)). The
      `result_redactor` comment in `pipeline.py` explains why.
    - Create the shared counter once per run and pass it to every `Redactor`.
+   - Apply the pass to the run's printed output, so the `serve` worker's `console.log` holds no
+     match.
    - Keep the first write of `manifest.json`, with `redactionRules` from the counts so far. Rewrite
      the manifest after `report.html`, `junit.xml`, and `ctrf.json` with the final counts. Redact the
      body before inserting `redactionRules`.

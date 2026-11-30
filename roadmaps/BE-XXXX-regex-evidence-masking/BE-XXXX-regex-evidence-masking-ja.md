@@ -109,7 +109,7 @@ null でロードが失敗するのは、`("evidence", "redact", "patterns")` �
 
 run レベルの成果物は、target をまたぐ和集合 `_union_redact`
 （[BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md)、
-`bajutsu/common/runner/pipeline.py`）を使います。2 つの target が、同じ名前で異なる正規表現を宣言したとします。
+`bajutsu/common/runner/pipeline.py`）を使います。2 つの target が、同じ名前で異なる `regex` か `replace` を宣言したとします。
 その場合、run はデバイスを操作する前に失敗し、両方の target 名を示します。
 
 シナリオ単位の `patterns` は対象外です。シナリオの `redact` は、現状どの `Redactor` にも届きません。そのため、
@@ -140,18 +140,22 @@ wheel があることを確かめます。代替案は「検討した代替案�
 
 規則は、run ディレクトリの書き込み口
 （[BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary-ja.md)）の内側で
-動きます。run の redactor をすでに持つ書き手は、自分で呼ぶ必要がありません。次の 3 か所の生成箇所は、
-現状は規則を持ちません。
+動きます。run の redactor をすでに持つ書き手は、自分で呼ぶ必要がありません。`pipeline.py` の次の 2 か所の
+生成箇所は、現状は規則を持ちません。
 
 | 生成箇所 | 現状の生成内容 | 書き出すもの |
 |---|---|---|
 | `bajutsu/common/runner/pipeline.py` | `RunArtifactWriter(run_dir, Redactor(None, values=secret_values))` | run レベルの成果物 |
-| `bajutsu/common/report/html.py` の `write_report` のフォールバック | `Redactor(None)` | レポートのファイル |
 | `pipeline.py` の `result_redactor` | 規則を持たない `Redactor` | `<sid>/result.json`（ステップの `reason` と `detail`） |
 
 run レベルの成果物とは、`scenario.yaml`、`manifest.json`、`junit.xml`、`report.html`、`ctrf.json` です。
-単位 3 で、この 3 か所に規則を渡します。書き込み口の各経路には、成果物の妥当性を保てる位置でパターンの
+単位 3 で、この 2 か所に規則を渡します。書き込み口の各経路には、成果物の妥当性を保てる位置でパターンの
 処理を加えます。
+
+`bajutsu/common/report/html.py` の `write_report` のフォールバックも `Redactor(None)` を作ります。この
+フォールバックを使うのはオフラインの再描画（`rebake`）で、再描画は config を持ちません。再描画が読む保存済みの
+manifest は、文字列の葉がマスク済みです。一方で、再描画は処理の対象外である `scenario.yaml` も読みます。
+この限界は「保証しないこと」に挙げます。
 
 `report.html` と `junit.xml` は、現状は描画済みのテキストとして `write_text` から書き込み口に届きます。
 そのため、`html_report` と `junit_xml` が描画する前の、すべての入力に処理を適用します。対象は次の入力です。
@@ -186,6 +190,10 @@ run レベルの成果物とは、`scenario.yaml`、`manifest.json`、`junit.xml
 そのため、処理は入力を `\n` で分割し、文字列の葉と同じく 1 行ずつ照合します。分割しないと、RE2 の `\s` や
 否定文字クラスが改行に一致してしまいます。
 
+`serve` のワーカーは、run ディレクトリに `console.log` も書きます。このファイルは run が出力した内容で、
+ステップの `reason` も含みます。現状、その書き手は規則を持ちません。そこで run は、`${secrets.*}` の値と
+同じく、自身の出力にもパターンの処理を適用します。
+
 **不透明なバイト列。** スクリーンショットと動画には、規則を適用しません。この限界は、
 [BE-0151](../BE-0151-screenshot-secret-capture-warning/BE-0151-screenshot-secret-capture-warning-ja.md)と
 同じく明記します。画素は、セレクタによるマスク
@@ -217,8 +225,8 @@ run は、次のように多くの `Redactor` のインスタンスを作りま�
 読み込まれた規則がすべて載ります。書き込み口は、ほかの 3 ファイルの後で、最終的な件数を入れて manifest を
 書き直します。書き直しにはマスク済みの本体を再利用するので、同じ一致を二重に数えません。
 どちらの書き込みでも、`redactionRules` は本体をマスクした後に差し込みます。そのため、規則が件数を書き換える
-ことはありません。件数は、manifest
-自身を含むすべての成果物を数えます。
+ことはありません。件数は、run の書き込み口が
+書くすべての成果物を、manifest 自身も含めて数えます。出力した内容での一致は数えません。
 
 manifest に、一致した文字列、位置、それを含んでいた成果物は記録しません。一度も一致しなかった規則は `0` で
 載せます。これにより「規則は動いたが何も見つからなかった」と「規則がそもそも読み込まれていない」を区別
@@ -243,7 +251,7 @@ manifest に、一致した文字列、位置、それを含んでいた成果�
 | 画素 | スクリーンショットと動画には、画面に映ったものがそのまま残ります。 |
 | 規則のない形 | どの規則にも含まれない形式は、そのまま通ります。 |
 | エンコードされた一致 | 「エンコードされた形」のとおりです。 |
-| シナリオのスナップショット | 作者自身のシナリオ原本に書いたリテラルは、`scenario.yaml` に残ります。 |
+| シナリオのスナップショット | 作者自身のシナリオ原本に書いたリテラルは、`scenario.yaml` に残ります。オフラインの再描画は、そのリテラルを新しい `report.html` に写します。 |
 | マスクのしすぎ | 広すぎる規則は、デバッグに必要な文字まで隠します。意図より頻繁に一致する規則には、manifest の件数で気付けます。 |
 
 ### 守られる主要原則
@@ -263,7 +271,7 @@ manifest に、一致した文字列、位置、それを含んでいた成果�
    - 名前をキーにした統合の追加（`_merge_interrupts` から借りるのは同名の置き換えのみ）
    - `patterns` は `_UNION_LISTS` に入れず、`("evidence", "redact", "patterns")` を `_NO_NULL` に追加
    - target の `patterns` が空なら継承した規則を維持し、null ならロード失敗
-   - `_union_redact` で同名の異なる正規表現を検出したら、デバイス操作の前に両方の target 名を示して失敗
+   - `_union_redact` で同名の規則の `regex` か `replace` が異なれば、デバイス操作の前に両方の target 名を示して失敗
    - シナリオ単位の `patterns` は対象外のまま
 2. **`Redactor` のパターン処理**
    - 文字列の葉と自由記述のテキスト向けの入口の追加
@@ -274,11 +282,12 @@ manifest に、一致した文字列、位置、それを含んでいた成果�
    - 「規則を適用する場所」に挙げた描画へのすべての入力への適用（描画後の出力には自由記述の処理を当てない）
    - `appTrace.json` を構造を持つ経路に切り替え、`scrub_reserved` の構造版（読み戻してパースする処理）と、
      自由記述へのフォールバックを追加
-   - 3 か所の生成箇所への、run の `patterns` の和集合だけを持つ `Redact` の受け渡し
+   - `pipeline.py` の 2 か所の生成箇所への、run の `patterns` の和集合だけを持つ `Redact` の受け渡し
    - `Redact` からの `fields`、`labels`、`headers` の除外
    - 理由の参照先は、`pipeline.py` の `result_redactor` のコメントと
      [BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary-ja.md)
    - run ごとに 1 回だけ作る共有カウンタと、すべての `Redactor` へのその受け渡し
+   - run 自身の出力へのパターン処理の適用（`serve` の `console.log` に一致を残さないため）
    - `manifest.json` の最初の書き込みは、その時点までの件数の `redactionRules` を含めて維持
    - `report.html`、`junit.xml`、`ctrf.json` の後での、最終的な件数による manifest の書き直し
    - 両方の書き込みで、本体のマスクの後に行う `redactionRules` の差し込み
