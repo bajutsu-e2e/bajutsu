@@ -139,6 +139,10 @@ second, like other waits on a remote service.
 The reader enforces `maxEvents` and `maxBytes`. Crossing a cap fails the step. Silent
 truncation would hide the events that a test wants to count.
 
+A step that fails while reading still saves the events that arrived before that point. A reader
+needs them to see why the step did not pass. A response refused on its status or media type has no events to
+save.
+
 ### Evidence in `events.json`
 
 `saveEvents: <name>` stores the parsed list under that name for the current scenario. The runner writes
@@ -166,9 +170,11 @@ When a check fails on one event, the message names that event's position. A read
 matching entry in `events.json`. These cases point at one event:
 
 - An excluded name appeared.
-- An event came out of order.
 - A value did not rise.
 - The `data` is not JSON or lacks the key.
+
+An `order` check that does not pass has no single event to point at. Its message names the first listed name that
+found no match.
 
 Bajutsu also guards each saved name against a second write:
 
@@ -196,7 +202,7 @@ means an analytics event from the app
 | Key | Check |
 |---|---|
 | `include`, `exclude` | List the event names that must, or must not, appear. |
-| `order` | Lists names that must appear in that relative order. Other events may sit between them. A listed name that never appears fails the assertion. |
+| `order` | Lists names to find as a subsequence of the saved list. Each name must appear after the match for the name before it. Other events, repeats included, may sit between them. A name with no such match fails the assertion. |
 | `count` | Reuses the existing count comparison (`equals`, `atLeast`, `atMost`). Without a `name`, it counts every saved event. With a `name`, it counts the events of that name alone. |
 | `monotonic` | Reads the JSON in the `data` of each checked event and requires the number at the given key to rise strictly. |
 
@@ -231,11 +237,17 @@ verdict.
 
 ### Event data in later steps
 
-The `saveEventData` key stores the `data` of one matching event in a variable. For example,
+The `saveEventData` key stores the `data` of one matching event in a variable. It sits on an `http`
+step with a `stream` block and reads the list that the step parsed. The loader refuses it on any
+other step. For example,
 `saveEventData: { event: done, which: last, var: finalData }` sets `vars.finalData`. The `which`
 key picks the first or the last match. A later `parseJson` step
 ([BE-0516](../BE-0516-parse-json-step/BE-0516-parse-json-step.md)) reads single values out of it.
 This route adds no expression grammar for events inside `${...}`. A missing event fails the step.
+
+An `until` with `data` names an end marker, such as `[DONE]`. In that case `saveEventData` skips the event that matched `until`.
+A `which: last` thus returns the last match before the marker. An `until` with
+`event` alone skips nothing, so the example above can read the `done` event.
 
 ### Docs and demo
 
@@ -274,7 +286,7 @@ that each test breaks when someone reverts its fix.
 
 - [ ] Measure what the web collector holds for an open and a closed stream. Record the result here.
 - [ ] Add the `stream` block, its load-time checks, and the SSE reader with its caps.
-- [ ] Add `saveEvents` with its duplicate-name checks, and write `events.json` through masking.
+- [ ] Add `saveEvents` with its duplicate-name checks, and write `events.json` through masking. Include steps that fail.
 - [ ] Add the `streamEvents` assertion.
 - [ ] Add `saveEventData`.
 - [ ] Update the scenario docs in both languages, and add a demo with a local SSE server.
