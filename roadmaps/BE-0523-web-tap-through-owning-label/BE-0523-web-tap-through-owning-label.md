@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-web-tap-through-owning-label-ja.md)
+**English** · [日本語](BE-0523-web-tap-through-owning-label-ja.md)
 
-# BE-XXXX — Treat a tap on a target's own label as a hit on the web backend
+# BE-0523 — Treat a tap on a target's own label as a hit on the web backend
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-web-tap-through-owning-label.md) |
+| Proposal | [BE-0523](BE-0523-web-tap-through-owning-label.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0523") |
 | Topic | Driver & backend architecture |
 | Related | [BE-0349](../BE-0349-tap-target-hittability-check/BE-0349-tap-target-hittability-check.md), [BE-0373](../BE-0373-xcuitest-refused-tap-descendant-redirect/BE-0373-xcuitest-refused-tap-descendant-redirect.md) |
 <!-- /BE-METADATA -->

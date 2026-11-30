@@ -1,14 +1,14 @@
-[English](BE-XXXX-web-tap-through-owning-label.md) · **日本語**
+[English](BE-0523-web-tap-through-owning-label.md) · **日本語**
 
-# BE-XXXX — web バックエンドで、対象に関連付けられた label へのタップを当たりとみなす
+# BE-0523 — web バックエンドで、対象に関連付けられた label へのタップを当たりとみなす
 
 <!-- BE-METADATA -->
 | 項目 | 値 |
 |---|---|
-| 提案 | [BE-XXXX](BE-XXXX-web-tap-through-owning-label-ja.md) |
+| 提案 | [BE-0523](BE-0523-web-tap-through-owning-label-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **承認済み** |
-| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0523") |
 | トピック | Driver & backend architecture |
 | 関連 | [BE-0349](../BE-0349-tap-target-hittability-check/BE-0349-tap-target-hittability-check-ja.md), [BE-0373](../BE-0373-xcuitest-refused-tap-descendant-redirect/BE-0373-xcuitest-refused-tap-descendant-redirect-ja.md) |
 <!-- /BE-METADATA -->
