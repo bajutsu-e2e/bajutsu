@@ -24,6 +24,7 @@ from bajutsu.common.drivers import base
 from bajutsu.common.drivers.fake import FakeDriver
 from bajutsu.common.orchestrator import ParallelExchange, RunResult, run_scenario
 from bajutsu.common.orchestrator.actions.handlers import http as http_handler
+from bajutsu.common.orchestrator.actions.handlers import parallel as parallel_handler
 from bajutsu.common.orchestrator.actions.handlers.parallel import _do_parallel
 from bajutsu.common.orchestrator.evidence_rules import _all_steps, requested_intervals
 from bajutsu.common.orchestrator.loop import _step_runner as step_runner
@@ -257,6 +258,28 @@ def test_cancel_returns_without_waiting_for_held_requests() -> None:
             assert bindings == {}
         finally:
             release.set()
+
+
+def test_cancel_is_seen_when_every_request_answered_before_the_join(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class Finished(Thread):
+        # Done before the join loop looks, so the loop body never reads the cancel source.
+        def is_alive(self) -> bool:
+            self.join()
+            return False
+
+    monkeypatch.setattr("threading.Thread", Finished)
+    monkeypatch.setattr(parallel_handler, "_fetch", lambda *_: (200, "ok"))
+    step = Step.model_validate(_race("http://127.0.0.1:1", "/a", "/b"))
+    assert step.parallel is not None
+    bindings: dict[str, str] = {}
+    exchanges: list[ParallelExchange] = []
+    answers = iter([False, True])
+    with pytest.raises(RunCancelled):
+        _do_parallel(step.parallel, bindings, _Clock(), lambda: next(answers), exchanges)
+    assert bindings == {}
+    assert exchanges == []
 
 
 def test_secrets_and_vars_are_substituted_into_children() -> None:

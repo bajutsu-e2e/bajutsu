@@ -1297,9 +1297,10 @@ class _StepRunner:
                     # discarding the verdicts of every scenario that already passed. Convert it to this
                     # step's failure, which is what a refused actuation means everywhere else.
                     tip_cleared = False
-                    # Never for `parallel`: a tip cannot block a request, and a re-run would send
-                    # every request a second time (BE-0522).
-                    if not ok and kind != "parallel":
+                    # Neither retry below runs for `parallel`: a re-run would send every request a
+                    # second time (BE-0522).
+                    resendable = kind != "parallel"
+                    if not ok and resendable:
                         try:
                             tip_cleared = _dismiss_blocking_tip(active_driver, self.cfg.scenario)
                         except (base.SelectorError, base.ElementNotTappable) as exc:
@@ -1320,7 +1321,7 @@ class _StepRunner:
                     # must not be followed by an alert dismiss against the screen it left.
                     if guard is not None and guard.failure is not None:
                         ok, reason = False, guard.failure
-                    elif not ok and not guard_done and resolving is not None:
+                    elif not ok and resendable and not guard_done and resolving is not None:
                         # The narrowed retry (BE-0461 Unit 5): at most one per step, here and never
                         # inside the body, so the TipKit retry's second run cannot spend another.
                         hsa_by_position = hsa is not None and hsa.role() is not None

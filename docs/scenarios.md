@@ -1921,7 +1921,8 @@ The step passes when both conditions hold:
 The step stores each child's `saveBody` and `saveStatus` after the last request finishes. The order
 is the order the scenario lists the children. A step that does not pass stores them too. A `cleanup`
 rule with `on: failure` can then delete what the race created. A child that got no response leaves
-its variables unset. A child never reads a variable that a sibling saves.
+its variables unset. The step also removes any value an earlier iteration stored there. A child never reads a
+variable that a sibling saves.
 
 When the step does not pass, the reason lists each child by position. Each entry holds a status or
 an error kind. The kinds are `disallowed protocol`, `request error`, and `timeout`. The reason

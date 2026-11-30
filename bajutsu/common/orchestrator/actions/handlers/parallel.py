@@ -144,6 +144,9 @@ def _do_parallel(
             if cancelled():
                 raise RunCancelled
             thread.join(_JOIN_SLICE)
+    # Again after the join: requests that all answered at once never entered the loop above.
+    if cancelled():
+        raise RunCancelled
     for child, result in zip(parallel.steps, results, strict=True):
         assert child.http is not None
         _store_result(child.http, result, bindings)
