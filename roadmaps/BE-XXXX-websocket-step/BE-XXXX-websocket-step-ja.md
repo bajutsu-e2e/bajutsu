@@ -151,8 +151,13 @@ Python の標準ライブラリには、WebSocket のクライアントがあり
 [`websockets`](https://websockets.readthedocs.io/) を任意の extra として追加しています
 （[BE-0482](../BE-0482-android-webview-cdp/BE-0482-android-webview-cdp-ja.md)）。この項目は、
 `websockets>=13` の制約を 1 つだけ持つ `websocket` の extra を足します。`android` の extra は自前の制約の代わりに
-`bajutsu[websocket]` を挙げるので、2 つの extra が別々の版を指定することはありません。`websocket` ステップと
-Android バックエンドのどちらも使わない利用者が、新しく入れるものはありません。このステップを使う
+`bajutsu[websocket]` を挙げるので、2 つの extra が別々の版を指定することはありません。
+`worker-web` と `worker-ios` のクロージャも `websocket` を挙げます。どちらも、ワーカーの実行が使うものを
+すべて挙げる、バックエンドごとのランタイムクロージャです
+（[BE-0173](../BE-0173-slim-web-worker-image/BE-0173-slim-web-worker-image-ja.md)）。
+どのバックエンドのシナリオもこのステップを使えるので、クロージャは、シナリオがステップを使うかどうかにかかわらず
+パッケージを入れます。ワーカーのクロージャも、`websocket` と `android` の extra も入れない利用者には、
+新しく入るものはありません。このステップを使う
 シナリオを含む実行は、最初のステップの前に extra の有無を調べます。調べ方は import ではなく、
 `importlib.util.find_spec` による所在の確認です。最初のステップの前に調べるので、実行が途中で止まることは
 ありません。どちらの extra でも同じパッケージが入るので、検査はどちらでも通ります。メッセージには
@@ -172,8 +177,8 @@ Android バックエンドのどちらも使わない利用者が、新しく入
 
 | 方針 | 設計での守り方 |
 |---|---|
-| 判定に AI を使わない | 判定は、ハンドシェイク、タイムアウト、フレームに対する機械的な一致のどれかです。 |
-| 決定性 | 待ちは、一致するか、必須の期限が来るか、フレーム数の上限に達するかで終わります。固定の待機はありません。 |
+| 判定に AI を使わない | 判定は、ハンドシェイクの結果、タイムアウト、切断のコード、フレーム数の上限、フレームに対する機械的な一致のどれかです。 |
+| 決定性 | 待ちは、一致するか、ハンドシェイクが拒否されるか、相手が接続を閉じるか、必須の期限が来るか、フレーム数の上限に達するかで終わります。固定の待機はありません。 |
 | アプリに依存しない | シナリオがアドレス、ヘッダー、メッセージを指定します。ランナーはアプリごとに変わりません。 |
 
 ### 守備範囲は広がるのか
@@ -190,7 +195,7 @@ Android バックエンドのどちらも使わない利用者が、新しく入
 | 1 | ステップのモデルと読み込み時の検査を足す | `bajutsu/common/scenario/` | 規則に反するシナリオが読み込めない | なし |
 | 2 | クライアント、待ち、失敗の理由を足す | `orchestrator/actions/handlers/websocket.py`、`orchestrator/loop/_functions.py`（クロックとキャンセル元を渡すディスパッチ） | ローカルのサーバーに対するテストが、一致、期限、拒否、切断、フレーム数の上限を確かめる | 1 |
 | 3 | 証跡ファイルと保存する値を書く | 同じハンドラー、`orchestrator/loop/_functions.py`（ステップの証跡の接頭辞） | ファイルが秘密をマスクし、バイナリはサイズとダイジェストを残す | 2 |
-| 4 | `websocket` の extra を足し、`android` をそれに向け、実行前の検査を足す | `pyproject.toml`、プロビジョニング | extra がないとき、実行が最初のステップの前に、インストールのコマンドつきで止まる | 1 |
+| 4 | `websocket` の extra を足し、`android` をそれに向け、ワーカーのクロージャへ加え、実行前の検査を足す | `pyproject.toml`、プロビジョニング、`docs/self-hosting.md` | extra がないとき、実行が最初のステップの前に、インストールのコマンドつきで止まる | 1 |
 | 5 | 両言語のドキュメントを更新する | `docs/scenarios.md`、`docs/dsl-grammar.md`、`docs/architecture.md` | 3 つのページがステップと制限を説明する | 3 |
 | 6 | ラベルつきのコード生成の注記を出す | `codegen/common/_functions.py`、`codegen/{xcuitest,playwright,uiautomator}.py` | 3 つの生成器すべてが、websocket 専用の注記コメントを出す | 1 |
 
@@ -223,5 +228,6 @@ Android バックエンドのどちらも使わない利用者が、新しく入
 | [BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps-ja.md) | `http` ステップ。ランナー側のプロトコルステップの手本です |
 | [BE-0048](../BE-0048-behavioral-protocol-assertions/BE-0048-behavioral-protocol-assertions-ja.md) | アプリ自身の収集した通信に対する検査で、このステップと補い合います |
 | [BE-0153](../BE-0153-encode-aware-secret-redaction/BE-0153-encode-aware-secret-redaction-ja.md) | 記録するすべてのフレームが通るマスクです |
+| [BE-0173](../BE-0173-slim-web-worker-image/BE-0173-slim-web-worker-image-ja.md) | `websocket` の extra が加わる、ワーカーのランタイムクロージャです |
 | [BE-0482](../BE-0482-android-webview-cdp/BE-0482-android-webview-cdp-ja.md) | `websockets` パッケージを任意の extra として使った先行例です |
 | [BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait-ja.md) | 必須の期限を持つ条件待ちです |

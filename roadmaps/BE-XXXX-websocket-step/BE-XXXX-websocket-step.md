@@ -160,7 +160,12 @@ The Python standard library has no WebSocket client. The Android backend already
 ([BE-0482](../BE-0482-android-webview-cdp/BE-0482-android-webview-cdp.md)). This item adds a
 `websocket` extra. It holds `websockets>=13` as the one constraint on that package. The `android` extra then lists
 `bajutsu[websocket]` in place of its own copy. The two extras can never pin different versions.
-A user who never runs a `websocket` step or the Android backend installs nothing new. A run whose scenarios use the step checks for the extra before its first step.
+The `worker-web` and `worker-ios` closures list `websocket` too. BE-0173 defines a closure as the
+one extra that names everything a backend's run reaches. A run on any backend can reach the step.
+Each closure installs the package even when no scenario uses the step. A user with no closure
+and no `websocket` or `android` extra installs nothing new.
+
+A run whose scenarios use the step checks for the extra before its first step.
 The check is an `importlib.util.find_spec` lookup, not an import. Either extra satisfies the
 check, because both install the same package. The run never stops midway, and the message gives
 the install command for `bajutsu[websocket]`. Loading a scenario for codegen or editing does not need the extra.
@@ -178,8 +183,8 @@ the install command for `bajutsu[websocket]`. Loading a scenario for codegen or 
 
 | Directive | How the design keeps it |
 |---|---|
-| No model on the verdict path | The verdict is a handshake, a timeout, or a machine-checked match over frames. |
-| Determinism | The wait ends at a match, a required deadline, or a fixed frame cap. No fixed sleep exists. |
+| No model on the verdict path | The verdict is a handshake result, a timeout, a close code, a frame cap, or a machine-checked match over frames. |
+| Determinism | The wait ends at a match, a refused handshake, a peer close, a required deadline, or a fixed frame cap. No fixed sleep exists. |
 | App-agnostic | Scenarios name the address, headers, and messages. The runner stays unchanged per app. |
 
 ### Where the step sits in the runner's scope
@@ -196,7 +201,7 @@ needs. The reason is that most apps expose no WebSocket contract worth testing a
 | 1 | Add the step model and load checks | `bajutsu/common/scenario/` | A scenario that breaks a rule stops loading | none |
 | 2 | Add the client, the wait, and the error messages | `orchestrator/actions/handlers/websocket.py`, `orchestrator/loop/_functions.py` (dispatch with clock and cancel source) | Tests against a local server cover match, timeout, rejection, close, and the frame cap | 1 |
 | 3 | Write the evidence file and the saved values | the same handler, `orchestrator/loop/_functions.py` (step evidence prefix) | The file masks secrets, and binary frames keep size and digest | 2 |
-| 4 | Add the `websocket` extra, point `android` at it, and add the pre-run check | `pyproject.toml`, provisioning | A missing extra stops the run before its first step, with the install command | 1 |
+| 4 | Add the `websocket` extra, point `android` at it, add it to the worker closures, and add the pre-run check | `pyproject.toml`, provisioning, `docs/self-hosting.md` | A missing extra stops the run before its first step, with the install command | 1 |
 | 5 | Update documents in both languages | `docs/scenarios.md`, `docs/dsl-grammar.md`, `docs/architecture.md` | All three pages describe the step and its limits | 3 |
 | 6 | Emit a labeled codegen placeholder | `codegen/common/_functions.py`, `codegen/{xcuitest,playwright,uiautomator}.py` | All three generators emit a placeholder comment specific to websocket | 1 |
 
@@ -229,5 +234,6 @@ needs. The reason is that most apps expose no WebSocket contract worth testing a
 | [BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps.md) | The `http` step, the model for a runner-side protocol step |
 | [BE-0048](../BE-0048-behavioral-protocol-assertions/BE-0048-behavioral-protocol-assertions.md) | Assertions over the app's own captured traffic, which this step complements |
 | [BE-0153](../BE-0153-encode-aware-secret-redaction/BE-0153-encode-aware-secret-redaction.md) | The masking every recorded frame passes through |
+| [BE-0173](../BE-0173-slim-web-worker-image/BE-0173-slim-web-worker-image.md) | The worker runtime closures that gain the `websocket` extra |
 | [BE-0482](../BE-0482-android-webview-cdp/BE-0482-android-webview-cdp.md) | The earlier use of the `websockets` package as an optional extra |
 | [BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait.md) | The condition wait with a required deadline |
