@@ -86,8 +86,10 @@ The `in` operator takes a list of such texts. A scalar operand in the scenario b
 way: a number, `true`, `false`, or `null`. So `equals: true` matches the JSON value true. The
 `matches` operator searches the text with a regular expression.
 
-A malformed `path` is a scenario load error, and so is a regular expression that does not
-compile. A typo thus cannot turn off the `failOn` check unnoticed. A body that is not JSON means a
+A malformed `path` is a scenario load error. The `parseJson` step checks the same grammar when it
+runs. This item checks it at load. The load check reads each `${...}` token as one segment,
+so `items[${vars.i}]` still loads. A regular expression that does not compile is a load error too.
+A typo thus cannot turn off the `failOn` check unnoticed. A body that is not JSON means a
 `json` condition does not hold. A well-formed path that does not resolve in the body means the
 same. A gateway that answers 502 with an HTML page during a deploy leads to the next attempt. A
 `json` condition never stops the step on such a page.
@@ -145,10 +147,12 @@ A wait that stops names the cause and keeps the evidence:
 | Cause | The report holds |
 |---|---|
 | `failOn` held | The attempt number, the last status, and the start of the body |
-| The deadline passed | The last status, the attempt count, and whether the last body lacked the path or was not JSON |
+| The deadline passed | The last status, the attempt count, and why the last body missed `until`: it was not JSON, it lacked the path, or it held another value there |
 
-The step quotes at most 200 characters of the body. Before it writes the text, it replaces every
-value the run knows as a secret. The run masks the artifacts of every other step the same way.
+The step masks the whole body first. It replaces every value the run knows as a secret. Then it
+quotes at most 200 characters of the result. A cut made first could split a secret at the 200th
+character. The prefix left behind would match no mask. The run masks the artifacts of every other step
+the same way.
 
 That masking covers declared secrets alone. A response body often carries a value nothing masks,
 such as an access token. For that reason [BE-0516](../BE-0516-parse-json-step/BE-0516-parse-json-step.md)
@@ -167,9 +171,9 @@ keeps extracted body values off a step's manifest entry. This item accepts that 
 
 | # | Work | Main files | Done when | Depends on |
 |---|---|---|---|---|
-| 1 | Add the condition model, the four fields, and their load checks | `http_request.py`, `substitution.py` | A scenario that breaks a rule or a range stops loading | none |
+| 1 | Add the condition model, the four fields, and their load checks | `http_request.py`, `substitution.py`, and the path parser moved from `handlers/parse_json.py` into `bajutsu/common/scenario/` | A scenario that breaks a rule or a range stops loading, and `parseJson` and `http` share one path parser | none |
 | 2 | Evaluate conditions, `interval`, and `requestTimeout` in the wait | `handlers/http.py` | Tests with a stub server and a fake clock cover each rule and cancellation, and the pause between attempts checks for cancellation | 1 |
-| 3 | Build the stop report with the masked body | `handlers/http.py` | A test shows that a secret in the body never reaches the message | 2 |
+| 3 | Build the stop report with the masked body | `handlers/http.py` | A test shows that a secret in the body never reaches the message, including one that crosses the 200-character cut | 2 |
 | 4 | Check the schema output and the code generators | `bajutsu/codegen/` | `bajutsu schema` lists the fields, and each generator treats them like `timeout` | 1 |
 | 5 | Update the documents in both languages | `docs/scenarios.md`, `docs/dsl-grammar.md`, `docs/architecture.md`, and the `docs/ja/` mirrors | The three pages describe the fields, ranges, and cancellation delay | 3 |
 
@@ -180,7 +184,7 @@ keeps extracted body values off a step's manifest entry. This item accepts that 
 | Wait in a script that runs before the scenario | The condition and the result live outside the scenario, so the report cannot show them. |
 | Put `http` and `sleep` steps side by side | A fixed pause breaks the determinism rule, and `sleep` stops at 30 seconds. |
 | Put the wait in an assertion | A wait and a check have different jobs. BE-0515 already made the wait part of the step. |
-| Stop on a status list as well | The request named the body. A later item can add statuses to `failOn`. |
+| Stop on a status list as well | The need behind this item is a body condition. A later item can add statuses to `failOn`. |
 | Exponential backoff for `interval` | A fixed interval covers the stated need. We can add a backoff once a service shows the cost. |
 | Repeat `POST` requests | A repeated `POST` can create data twice, so the rule from BE-0515 stays. |
 | Cancel a request in flight | It needs the request on a worker thread. The 300-second cap bounds the delay without it. |
