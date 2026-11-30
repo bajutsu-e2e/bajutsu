@@ -13,7 +13,7 @@ import uuid
 import zipfile
 import zlib
 from collections.abc import Mapping
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -421,17 +421,45 @@ def _scenario_source(runnable: Runnable) -> ConfigSource | None:
     return "uploaded" if runnable.client_written else None
 
 
-def _override_runnable(
-    state: ServeState, org: str, cfg: Path, target: str, sha: str, scenario: str
-) -> tuple[Runnable | None, tuple[Any, int] | None]:
-    """Resolve *scenario* against the `scenarios` override's own entry listing (BE-0431).
+@dataclass(frozen=True)
+class _OverrideListing:
+    """A `scenarios` override zip, checked once and listed by normalized entry name (BE-0431)."""
 
-    The worker extracts the zip at the job's root, as compose does, so the scenario runs from
-    `<target's scenarios dir>/<name>` relative to the config. The client string is reduced to a
-    basename and matched against the listing, so it never becomes a path by itself (BE-0051). No
-    scenario text ships as materials: the worker places the whole artifact instead. Returns a None
-    runnable when the name matches no entry, for the caller's existing confinement error.
-    """
+    path: Path
+    rel: PurePosixPath
+    entries: dict[str, str]
+
+    def names(self) -> list[str]:
+        """Every scenario directly under the target's scenarios dir, as a bare fan-out runs them."""
+        listed = (PurePosixPath(entry) for entry in self.entries)
+        return sorted(e.name for e in listed if e.parent == self.rel and valid_scenario_ref(e.name))
+
+    def runnables(self, names: list[str]) -> dict[str, Runnable | None]:
+        """Each of *names* resolved against the listing, None where the zip holds no such entry.
+
+        The worker extracts the zip at the job's root, as compose does, so a scenario runs from
+        `<target's scenarios dir>/<name>` relative to the config. The client string is reduced to a
+        basename and matched against the listing, so it never becomes a path by itself (BE-0051).
+        """
+        with zipfile.ZipFile(self.path) as archive:
+            return {name: self._runnable(archive, name) for name in names}
+
+    def _runnable(self, archive: zipfile.ZipFile, scenario: str) -> Runnable | None:
+        name = PurePosixPath(scenario.replace("\\", "/")).name
+        if not valid_scenario_ref(name):
+            return None
+        wanted = str(self.rel / name)
+        if wanted not in self.entries:
+            return None
+        # Read for routing alone (BE-0501): the worker still places the whole artifact.
+        text = _zip_text(archive, self.entries[wanted])
+        return Runnable(arg=wanted, client_written=True, text=text)
+
+
+def _override_listing(
+    state: ServeState, org: str, cfg: Path, target: str, sha: str
+) -> tuple[_OverrideListing | None, tuple[Any, int] | None]:
+    """Fetch and judge *target*'s `scenarios` override once, however many scenarios resolve on it."""
     path, code = _fetch_artifact(state, org, "scenarios", sha)
     if not isinstance(path, Path):
         return None, (path, 400 if code == 404 else 503)
@@ -449,15 +477,9 @@ def _override_runnable(
             },
             400,
         )
-    name = PurePosixPath(scenario.replace("\\", "/")).name
-    if not valid_scenario_ref(name):
-        return None, None
-    wanted = str(rel / name)
     try:
         with zipfile.ZipFile(path) as archive:
-            listed = {str(PurePosixPath(entry)): entry for entry in archive.namelist()}
-            # Read for routing alone (BE-0501): the worker still places the whole artifact.
-            text = _zip_text(archive, listed[wanted]) if wanted in listed else None
+            entries = {str(PurePosixPath(entry)): entry for entry in archive.namelist()}
         strays = scenarios_zip_strays(path, rel)
     except zipfile.BadZipFile:
         return None, ({"error": "scenariosArtifact is not a readable zip"}, 400)
@@ -466,37 +488,21 @@ def _override_runnable(
             {"error": f"scenariosArtifact entries must all sit under {rel}/: {strays[:3]}"},
             400,
         )
-    if wanted not in listed:
-        return None, None
-    return Runnable(arg=wanted, client_written=True, text=text), None
+    return _OverrideListing(path=path, rel=rel, entries=entries), None
 
 
-def _override_scenario_names(
-    state: ServeState, org: str, cfg: Path, target: str, sha: str
-) -> tuple[list[str], tuple[Any, int] | None]:
-    """Every scenario a `scenariosArtifact` holds directly under *target*'s scenarios dir.
+def _override_runnable(
+    state: ServeState, org: str, cfg: Path, target: str, sha: str, scenario: str
+) -> tuple[Runnable | None, tuple[Any, int] | None]:
+    """Resolve *scenario* against the `scenarios` override's own entry listing (BE-0431).
 
-    A fan-out that names no subset runs these, as it runs every scenario of the bound dir otherwise.
-    Each name still resolves through `_override_runnable`, which judges the zip itself.
+    No scenario text ships as materials: the worker places the whole artifact instead. Returns a
+    None runnable when the name matches no entry, for the caller's existing confinement error.
     """
-    path, code = _fetch_artifact(state, org, "scenarios", sha)
-    if not isinstance(path, Path):
-        return [], (path, 400 if code == 404 else 503)
-    if not zipfile.is_zipfile(path):
-        return [], ({"error": "scenariosArtifact must be a zip of the scenario tree"}, 400)
-    scenarios_dir = target_scenarios_dir(cfg, target)
-    if scenarios_dir is None:
-        return [], (
-            {"error": f"scenariosArtifact needs target '{target}' to name a scenarios dir"},
-            400,
-        )
-    rel = PurePosixPath(scenarios_dir.as_posix())
-    try:
-        with zipfile.ZipFile(path) as archive:
-            entries = [PurePosixPath(entry) for entry in archive.namelist()]
-    except zipfile.BadZipFile:
-        return [], ({"error": "scenariosArtifact is not a readable zip"}, 400)
-    return sorted(e.name for e in entries if e.parent == rel and valid_scenario_ref(e.name)), None
+    listing, err = _override_listing(state, org, cfg, target, sha)
+    if listing is None:
+        return None, err
+    return listing.runnables([scenario])[scenario], None
 
 
 class _OverrideScope:
@@ -525,19 +531,11 @@ class _OverrideScope:
 
 
 def _override_scope(
-    state: ServeState,
-    org: str,
-    cfg: Path,
-    target: str,
-    sha: str,
-    names: list[str],
+    cfg: Path, listing: _OverrideListing, names: list[str]
 ) -> tuple[_OverrideScope | None, tuple[Any, int] | None]:
     """Resolve every named scenario against the override, all or nothing, as a bound set is."""
     runnables: dict[str, Runnable] = {}
-    for name in names:
-        runnable, err = _override_runnable(state, org, cfg, target, sha, name)
-        if err:
-            return None, err
+    for name, runnable in listing.runnables(names).items():
         if runnable is None:
             return None, (
                 {"error": f"scenario '{name}' is not a .yaml in the scenariosArtifact"},
@@ -1309,13 +1307,27 @@ def start_run_set(  # noqa: C901, PLR0911, PLR0912
     overrides, override_err = _artifact_overrides(state, body, cfg, target, org)
     if override_err:
         return override_err
-    override_scenarios = overrides.scenarios if overrides is not None else None
-    # Which scenarios to fan out: the requested subset, or every scenario in the target's dir.
-    requested = body.get("scenarios")
-    if requested is None and override_scenarios is not None:
-        names, listing_err = _override_scenario_names(state, org, cfg, target, override_scenarios)
+    listing: _OverrideListing | None = None
+    if overrides is not None and overrides.scenarios is not None:
+        if scope.directory() is None and binding.upload is None:
+            # This store ships scenarios as materials, so an override would leave nothing for them
+            # to travel in but the config's whole directory, a Git checkout included (#2646).
+            return {
+                "error": "scenariosArtifact on run-set needs an uploaded config bundle when this "
+                "server's scenarios travel as materials"
+            }, 400
+        listing, listing_err = _override_listing(state, org, cfg, target, overrides.scenarios)
         if listing_err:
             return listing_err
+    # Which scenarios to fan out: the requested subset, or every scenario in the target's dir.
+    requested = body.get("scenarios")
+    if requested is None and listing is not None:
+        names = listing.names()
+        if not names:
+            return {
+                "error": f"scenariosArtifact holds no .yaml directly under {listing.rel}/, "
+                f"the scenarios dir of target '{target}'"
+            }, 400
     elif requested is None:
         names = [entry["file"] for entry in scope.list()]
     elif isinstance(requested, list) and all(isinstance(s, str) for s in requested):
@@ -1333,19 +1345,10 @@ def start_run_set(  # noqa: C901, PLR0911, PLR0912
     if _escapes(config_arg):
         return {"error": f"config is not under its bundle directory {binding.cwd}"}, 400
     resolved: ScenarioScope | _OverrideScope = scope
-    if override_scenarios is not None and scope.directory() is None and binding.upload is None:
-        # This store ships scenarios as materials, so an override would leave nothing for them to
-        # travel in but the config's whole directory, a Git checkout included (#2646).
-        return {
-            "error": "scenariosArtifact on run-set needs an uploaded config bundle when this "
-            "server's scenarios travel as materials"
-        }, 400
-    if override_scenarios is not None:
+    if listing is not None:
         # An override's entries ship no materials, so the fan-out takes a bundle's path below and
         # the worker copies that tree, binary included, before placing the override.
-        override_scope, scope_err = _override_scope(
-            state, org, cfg, target, override_scenarios, names
-        )
+        override_scope, scope_err = _override_scope(cfg, listing, names)
         if scope_err:
             return scope_err
         assert override_scope is not None

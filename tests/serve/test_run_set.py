@@ -988,6 +988,7 @@ def test_a_cancelled_leased_job_keeps_the_group_pending_until_its_worker_stops(
 
 _APK = b"APK-override"
 _SCENARIO_TEXT = b"- name: a\n  steps:\n    - tap: { id: x }\n"
+_OVERRIDDEN_TEXT = b"- name: overridden\n  steps:\n    - tap: { id: x }\n"
 
 
 def _zip_of(entries: dict[str, bytes]) -> bytes:
@@ -1187,7 +1188,8 @@ def test_the_worker_tree_of_a_bundled_fan_out_holds_what_the_intent_names(
     if legs in ("binary", "both"):
         body["binaryArtifact"] = _stored(state, "binary", _APK)
     if legs in ("scenarios", "both"):
-        body["scenariosArtifact"] = _stored(state, "scenarios", _ADDED)
+        overridden = _zip_of({"scenarios/added.yaml": _OVERRIDDEN_TEXT})
+        body["scenariosArtifact"] = _stored(state, "scenarios", overridden)
         body["scenarios"] = ["added.yaml"]
 
     payload, status = start_run_set(state, body)
@@ -1201,7 +1203,7 @@ def test_the_worker_tree_of_a_bundled_fan_out_holds_what_the_intent_names(
     app = (tree / job.intent.app_path).read_bytes()
     assert app == (_APK if legs != "scenarios" else b"APK")
     scenario = (tree / job.intent.scenario).read_bytes()
-    assert scenario == _SCENARIO_TEXT
+    assert scenario == (_OVERRIDDEN_TEXT if legs != "binary" else _SCENARIO_TEXT)
 
 
 def test_the_worker_tree_of_a_materials_fan_out_names_its_config_conventionally(
@@ -1331,4 +1333,34 @@ def test_a_scenarios_override_with_entries_outside_the_dir_is_refused(tmp_path: 
 
     assert status == 400
     assert "scenarios/" in payload["error"]
+    assert registered.jobs == []
+
+
+def test_a_scenarios_override_zipped_from_above_the_config_names_its_strays(
+    tmp_path: Path,
+) -> None:
+    scn_dir, cfg = _android_batch_project(tmp_path, scenarios=["one.yaml"])
+    state, registered = _state(tmp_path, cfg, scn_dir)
+    rooted = _zip_of({"myapp/scenarios/a.yaml": _SCENARIO_TEXT})
+
+    payload, status = start_run_set(
+        state, {**_DF, "scenariosArtifact": _stored(state, "scenarios", rooted)}
+    )
+
+    assert status == 400
+    assert "must all sit under scenarios/" in payload["error"]
+    assert registered.jobs == []
+
+
+def test_a_scenarios_override_with_no_top_level_yaml_blames_the_zip(tmp_path: Path) -> None:
+    scn_dir, cfg = _android_batch_project(tmp_path, scenarios=["one.yaml"])
+    state, registered = _state(tmp_path, cfg, scn_dir)
+    nested = _zip_of({"scenarios/nested/deep.yaml": _SCENARIO_TEXT})
+
+    payload, status = start_run_set(
+        state, {**_DF, "scenariosArtifact": _stored(state, "scenarios", nested)}
+    )
+
+    assert status == 400
+    assert "scenariosArtifact holds no .yaml" in payload["error"]
     assert registered.jobs == []
