@@ -127,8 +127,12 @@ def _run_extract(
 
 
 def _all_steps(steps: list[Step]) -> Iterator[Step]:
-    """Every step, descending into the nested bodies of `if` / `forEach` / `parallel` so a nested
-    step's inline `capture` is seen too."""
+    """Every step, descending into the nested bodies of `if` / `forEach` / `parallel`.
+
+    An `if` / `forEach` body is walked so a nested step's inline `capture` is seen too. A
+    `parallel` child can carry none (BE-0522), so that body is walked only to keep this pass
+    uniform with the other nested step lists.
+    """
     for step in steps:
         yield step
         if step.if_ is not None:
