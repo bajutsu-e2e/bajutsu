@@ -606,6 +606,9 @@ merits. The review/plan role is narrower. It classifies findings against a fixed
 the local loop, and never reviews a pull request as a whole. The two rows answer different
 questions.
 
+**Local and CI reviews share one scope.** Both follow the contract's two passes: a full pass, then a
+verification pass over the fixes. The local review runs no other reviewer.
+
 **The CI trigger narrows to match.** The local pass now converges before a push. The
 [`claude-review`](../.github/workflows/claude-review.yml) workflow stopped reviewing on every
 push. It runs automatically when a pull request opens or reopens. Later passes need an

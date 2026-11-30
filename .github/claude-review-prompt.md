@@ -38,8 +38,8 @@ Review against **this repository's own contract**, which a generic reviewer cann
 
 ## Two passes, then the review ends
 
-A pull request gets two passes, and the prompt states which one this is. A review with no stated
-pass, such as a local one, is a full pass.
+CI and a local self-review follow the same two passes. The prompt states which one this is; with no
+stated pass, it is the full one.
 
 - **Full pass (the first).** Read the entire diff and apply every lens below. Cover every changed
   file and raise everything at once, because no later pass looks at unchanged lines again. If a file
