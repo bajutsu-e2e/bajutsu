@@ -14,42 +14,54 @@
 
 ## Introduction
 
-This item lets the `http` step receive a Server-Sent Events (SSE) response, a `text/event-stream` body that
-the server keeps open and fills with events. The step parses the stream into events, stops at a chosen
-event, and saves the event list as evidence. A new `streamEvents` assertion then checks which events
-arrived, in what order, and how many. Every check is a pure function over the saved list, so the work
-fits the Tier-2 run/CI gate and adds no model call.
+This item lets the `http` step receive a Server Sent Events (SSE) response. Such a response is a
+`text/event-stream` body that the server keeps open and fills with events. The step parses the stream
+into events and stops at a chosen event. It then saves the event list as evidence.
+
+A new `streamEvents` assertion checks which events arrived, their order, and their count. Every check
+is a pure function over the saved list. The work thus fits the Tier-2 run/CI gate and adds no model
+call.
 
 ## Motivation
 
-APIs that answer with a stream are now common: generative-AI replies, progress feeds for long jobs, and
-live updates. The final body alone cannot show whether such an API behaved. A scenario needs to know that a
-terminal `done` event arrived, that no `error` event mixed in, that events came in a fixed order, that a
-sequence number kept rising, and how many tool-result events appeared.
+Streaming is now common in an Application Programming Interface (API). Examples include
+generative-AI replies, progress feeds for long jobs, and live updates. The final body alone cannot
+show whether such an API behaved. A scenario needs to know these facts:
 
-The `http` step cannot answer these questions today. It reads the whole response with one `read()` call
-([`http.py`](../../bajutsu/common/orchestrator/actions/handlers/http.py)), so it never splits the body into
-events. The request has no overall limit. The 30-second timeout applies to each socket read. A stream that keeps
-sending keepalives holds `read()` open until the server closes it. A stream that never closes hangs the step.
-No scenario construct receives SSE today. The existing SSE code (`bajutsu/serve/operations/sse.py`) serves
-the web UI's live log only.
+- A terminal `done` event arrived, with no `error` event mixed in.
+- The events came in a fixed order.
+- A sequence number kept rising.
+- A certain count of tool-result events arrived.
+
+The `http` step cannot answer these questions today. It reads the whole response with one `read()`
+call ([`http.py`](../../bajutsu/common/orchestrator/actions/handlers/http.py)). It never splits the
+body into events.
+
+The request also has no total limit. The 30-second timeout applies to each socket read. A stream that
+keeps sending keepalives holds `read()` open until the server closes it. A stream that never closes
+hangs the step.
+
+No scenario construct receives SSE today. The existing SSE code (`bajutsu/serve/operations/sse.py`)
+serves the live log of the web UI alone.
 
 The page's own traffic does not fill the gap either. The web collector records an exchange when
-Playwright fires `requestfinished`
-([`web_network.py`](../../bajutsu/common/drivers/web_network.py)). From reading that code, an
-`EventSource` that never closes produces no exchange at all, and a stream that does close yields one body
-with no per-event arrival times. We have not run this against a live stream, so the first unit of work
-measures it.
+Playwright emits `requestfinished`
+([`web_network.py`](../../bajutsu/common/drivers/web_network.py)). We read that code and expect no
+exchange at all from an `EventSource` that never closes. A stream that does close should yield one
+body with no per-event arrival times. We have not run this code against a live stream. The first unit
+of work thus measures the behavior.
 
-**What a reader can check after it ships.** A scenario that calls a chat API asserts that `done` arrived and
-`error` did not. The run directory then holds an `events.json` with the received events, with secrets
-masked, so a failed run shows the exact sequence the server sent.
+**What a reader can check after it ships.**
+A scenario that calls a chat API asserts that `done` arrived. The same scenario asserts that `error`
+did not. The run directory then holds an `events.json` file. That file lists the received events with
+secrets masked. A reader of an unsuccessful run can see the exact sequence that the server sent.
 
-Bajutsu's centre is driving a screen and checking what it shows. This
-item reaches toward API testing. It stays small because the `http` step and the `email` and `otp` steps
+Bajutsu's center is driving a screen and checking what it shows. This item reaches toward API
+testing. It stays small because some steps already call services next to the UI. Those steps are
+`http`, `email`, and `otp`
 ([BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps.md),
-[BE-0046](../BE-0046-otp-email-steps/BE-0046-otp-email-steps.md)) already call services next to the UI.
-The item adds no new kind of step and no way to run a scenario without a UI.
+[BE-0046](../BE-0046-otp-email-steps/BE-0046-otp-email-steps.md)). The item adds no new kind of step.
+It also adds no way to run a scenario without a UI.
 
 ## Detailed design
 
@@ -57,14 +69,15 @@ The work splits into six units. Each owns one concern, and none overlaps another
 
 ### Measuring the web collector
 
-Open an `EventSource` against a local stream that never closes, and against one that closes. Record what
-`network.json` holds for each. The questions are whether an exchange appears and whether the body holds
-every event. The result goes in Progress. It decides whether a later item runs `streamEvents` over page
-traffic.
+Open an `EventSource` against two local streams, one that never closes and one that closes. Record
+what `network.json` holds for each. The questions are whether an exchange appears and whether the
+body holds every event.
+
+The result goes in Progress. It decides whether a later item runs `streamEvents` over page traffic.
 
 ### The `stream` block on `http`
 
-The `http` step gains an optional `stream` block. `kind: sse` is the only value in this item, and the key
+The `http` step gains an optional `stream` block. `kind: sse` is the sole value in this item. The key
 leaves room for other protocols.
 
 ```yaml
@@ -81,32 +94,33 @@ leaves room for other protocols.
     saveEvents: chat
 ```
 
-- `until` ends the read at the first matching event. It takes `event`, `data`, or both. When both are given, both must match. An `until` with neither fails at load time.
-  `until: { event: done }` stops at an event with that name. `until: { data: "[DONE]" }` stops at an event
-  whose whole `data` equals the given text. That covers streams whose events all carry the default name
-  `message` and end with `data: [DONE]`. Without `until`, the step reads until the server closes the stream.
-- `timeout` is required and bounds the whole step. An unbounded wait would break the determinism rule.
-- `idleTimeout` bounds the gap between two chunks. It defaults to `timeout`.
-- `maxEvents` and `maxBytes` cap the event count and the total bytes received. They default to 10,000 events
-  and 16 MiB, and a scenario raises them for a stream that legitimately sends more.
-- `status` still checks the response status, once. A response whose status differs from `status`, or that is
-  not 2xx when `status` is omitted, fails the step. So does a response whose content type's media type is not
-  `text/event-stream`. The match ignores case and parameters, so a `text/event-stream; charset=utf-8`
-  response passes. When the step has a `stream` block, a `status` outside 2xx fails at load time. A plain `http` step already pins a
-  rejected request.
-- `stream` rejects `http.timeout` ([BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait.md)'s status
-  wait) and `saveBody` at load time. A stream cannot repeat, and the raw body has no single value to save.
+| Key or rule | Behavior |
+|---|---|
+| `until` | Ends the read at the first matching event. It takes `event`, `data`, or both. With both keys, both must match. An `until` with neither key fails at load time. Without `until`, the step reads until the server closes the stream. |
+| `until: { event: done }` | Stops at an event with that name. |
+| `until: { data: "[DONE]" }` | Stops at an event whose whole `data` equals the given text. This form covers streams whose events all carry the default name `message` and end with `data: [DONE]`. |
+| `timeout` | A required bound on the whole step. An unbounded wait would break the determinism rule. |
+| `idleTimeout` | Bounds the gap between two chunks. It defaults to `timeout`. |
+| `maxEvents`, `maxBytes` | Cap the event count and the total bytes received. The defaults are 10,000 events and 16 MiB. A scenario raises them for a stream that legitimately sends more. |
+| `status` | The step still checks the response status once. A status other than `status` fails the step. With `status` omitted, a status outside 2xx does the same. A `status` outside 2xx on a step with a `stream` block fails at load time. A plain `http` step already covers a request that the server turns down. |
+| Media type | A media type other than `text/event-stream` fails the step. The match ignores case and parameters, so a `text/event-stream; charset=utf-8` response passes. |
+| `http.timeout`, `saveBody` | The `stream` block refuses both at load time. `http.timeout` is the status wait of [BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait.md). A stream cannot repeat, and the raw body has no single value to save. |
 
 #### Parsing and stopping
 
-The reader follows the SSE wire format. A blank line ends an event. The fields `event`, `data`, `id`, and
-`retry` are read, and a line that starts with `:` is a comment and dropped. Consecutive `data` lines join
-with a newline. An event with no `event` field is named `message`.
+The reader follows the SSE wire format:
 
-The reader opens one connection and never reconnects, so it sends no `Last-Event-ID`. Reconnection is
-client behavior that a test must observe, not hide.
+- A blank line ends an event.
+- The reader reads the fields `event`, `data`, `id`, and `retry`.
+- A line that starts with `:` is a comment, and the reader drops it.
+- Consecutive `data` lines join with a newline.
+- An event with no `event` field gets the name `message`.
 
-The event that matches `until` is part of the saved list, so `include` and `count` see it.
+The reader opens one connection and never reconnects. It thus sends no `Last-Event-ID`. Reconnection
+is client behavior that a test must observe, not hide.
+
+The saved list includes the event that matches `until`. The `include` and `count` checks see that
+event.
 
 | Outcome | Result |
 |---|---|
@@ -117,33 +131,58 @@ The event that matches `until` is part of the saved list, so `include` and `coun
 | `timeout` runs out | The step fails |
 | The response status or media type does not match | The step fails before reading events |
 | The events or bytes cross `maxEvents` or `maxBytes` | The step fails |
-| The run is cancelled | The step raises the usual cancellation ([BE-0370](../BE-0370-graceful-run-cancel/BE-0370-graceful-run-cancel.md)) |
+| Cancellation reaches the run | The step raises the usual cancellation ([BE-0370](../BE-0370-graceful-run-cancel/BE-0370-graceful-run-cancel.md)) |
 
-The reader reads in short socket slices, so a cancellation and the clock are checked about once a second,
-like the other waits on a remote service. It enforces `maxEvents` and `maxBytes`. Crossing a cap fails
-the step. Silent truncation would hide the very events a test wants to count.
+The reader works in short socket slices. It checks the clock and any cancellation about once a
+second, like other waits on a remote service.
+
+The reader enforces `maxEvents` and `maxBytes`. Crossing a cap fails the step. Silent
+truncation would hide the events that a test wants to count.
 
 ### Evidence in `events.json`
 
-`saveEvents: <name>` stores the parsed list under `<name>`. The run writes every saved list to one
-`events.json`, keyed by name. Each entry holds its position, event name, `id`, `data`, and the offset in
-milliseconds from the request start. The offset is evidence for a human. No assertion reads it in this
-item, because a latency check would make the verdict depend on timing.
+`saveEvents: <name>` stores the parsed list under that name. The run writes every saved list to one
+`events.json` file, keyed by name. Each entry holds these fields:
 
-The file passes through the same redaction as `network.json`, so a secret in an event's `data` is masked
-before it reaches disk. The redaction applies to the file alone. `streamEvents` and `saveEventData` read the
-unmasked list held in memory, the same split that `network.json` and the `event` assertion already use, so a
-masked value never turns into a false failure or a `[REDACTED]` variable. When a failure points at a specific event (an excluded name that appeared, an event out of order, a value that did not rise, or `data` that is not JSON or lacks the key), the message names that event's position, so a reader finds the matching entry in `events.json`. A name that two steps can write fails at load time when both steps are visible
-statically. A second write to the same name at run time, such as an `http` step inside `forEach`, fails the
-step instead of overwriting the earlier list, because an overwrite would drop evidence silently. A name may interpolate `${...}`, so a step inside a loop
-saves one list per iteration under a distinct name rather than failing on the second write. The load-time check compares only names that contain no `${...}`. An
-interpolated name is checked at run time.
+- Position
+- Event name
+- `id`
+- `data`
+- Offset in milliseconds from the request start
+
+The offset is evidence for a human. No assertion reads it in this item. A latency check would make
+the verdict depend on timing.
+
+The file passes through the same masking as `network.json`. A secret in an event's `data` is thus
+hidden before it reaches disk. The masking applies to the file alone.
+
+`streamEvents` and `saveEventData` read the unmasked list held in memory. `network.json` and the
+`event` assertion already use the same split. A masked value thus never turns into a false fail verdict or a
+`[REDACTED]` variable.
+
+When a check fails on one event, the message names that event's position. A reader can find the
+matching entry in `events.json`. These cases point at one event:
+
+- An excluded name appeared.
+- An event came out of order.
+- A value did not rise.
+- The `data` is not JSON or lacks the key.
+
+Bajutsu also guards each saved name against a second write:
+
+| Case | Behavior |
+|---|---|
+| Two statically visible steps can write the same name | Fails at load time. This check compares only names that contain no `${...}`. |
+| A second write happens at run time, such as an `http` step inside `forEach` | The step fails instead of overwriting the earlier list. An overwrite would drop evidence without notice. |
+| A name interpolates `${...}` | A step inside a loop saves one list per iteration under a distinct name. The runner checks such a name at run time. |
 
 ### The `streamEvents` assertion
 
-The new assertion reads a saved list by name. It is called `streamEvents` because the `event` assertion
-([BE-0048](../BE-0048-behavioral-protocol-assertions/BE-0048-behavioral-protocol-assertions.md)) already
-means an analytics event the app sent, and a near-identical name would invite confusion.
+The new assertion reads a saved list by name.
+
+Its name is `streamEvents` to avoid confusion with the `event` assertion. That assertion already
+means an analytics event from the app
+([BE-0048](../BE-0048-behavioral-protocol-assertions/BE-0048-behavioral-protocol-assertions.md)).
 
 ```yaml
 - assert:
@@ -152,63 +191,75 @@ means an analytics event the app sent, and a near-identical name would invite co
     - streamEvents: { from: chat, name: delta, monotonic: seq }
 ```
 
-- `include` and `exclude` list event names that must, or must not, appear.
-- `order` lists names that must appear in that relative order. Other events may sit between them.
-- `name` with `count` reuses the existing count comparison (`equals`, `atLeast`, `atMost`).
-- `monotonic` reads the JSON in the `data` of each checked event (events named `name` only, when given) and
-  requires the number at the given key to rise strictly. The key uses the same path grammar as `parseJson`
-  ([BE-0516](../BE-0516-parse-json-step/BE-0516-parse-json-step.md)). A checked event whose `data` is not
-  JSON, or lacks the key, fails the assertion, and so does a list with no checked event at all, so a misspelled `name`
-  cannot pass by matching nothing. Scoping by `name` lets a stream whose non-JSON end marker carries its own event name still pass. In a stream
-  where every event is `message`, the event that matched `until` is saved too, so `monotonic` over `message`
-  fails on it.
+| Key | Check |
+|---|---|
+| `include`, `exclude` | List the event names that must, or must not, appear. |
+| `order` | Lists names that must appear in that relative order. Other events may sit between them. |
+| `name` with `count` | Reuses the existing count comparison (`equals`, `atLeast`, `atMost`). |
+| `monotonic` | Reads the JSON in the `data` of each checked event and requires the number at the given key to rise strictly. |
 
-A `from` name that no step saved fails the assertion. It is never read as an empty list. An assertion that
-carries only `from`, with none of `include`, `exclude`, `order`, `count`, or `monotonic`, fails at load time,
-like the `event` assertion's rule that it needs at least one criterion. A `name` with neither `count` nor
-`monotonic` fails at load time too.
+By default, `monotonic` checks all events. With a `name`, it checks the events of that name alone. The key uses the path grammar of the
+`parseJson` step from [BE-0516](../BE-0516-parse-json-step/BE-0516-parse-json-step.md). The assertion
+does not pass in these cases:
 
-The assertion reads the saved in-memory list and nothing else, so the same list always gives the same verdict.
+- A checked event's `data` is not JSON.
+- A checked event lacks the key.
+- The list holds no checked event, so a misspelled `name` cannot pass by matching nothing.
+
+Scoping by `name` has one more use. A stream may end with a non-JSON marker under its own event name.
+Such a stream can still pass.
+
+In a stream where every event is `message`, the saved list also holds the `until` match. A
+`monotonic` check over `message` does not pass on that event.
+
+A `from` name that no step saved fails the assertion. The assertion never reads it as an empty list.
+
+The loader also refuses a check that would test nothing:
+
+- An assertion with `from` alone. It lacks every one of the operators in the table above.
+- A `name` with neither `count` nor `monotonic`.
+
+The `event` assertion has a similar rule that it needs at least one criterion.
+
+The assertion reads the saved in-memory list and nothing else. The same list always gives the same
+verdict.
 
 ### Event data in later steps
 
-`saveEventData: { event: done, which: last, var: finalData }` stores the `data` of the first or last
-matching event as `vars.finalData`. A later `parseJson` step
-([BE-0516](../BE-0516-parse-json-step/BE-0516-parse-json-step.md)) reads single values out of it. This
-route adds no expression grammar for events inside `${...}`. A missing event fails the step.
+The `saveEventData` key stores the `data` of one matching event in a variable. For example,
+`saveEventData: { event: done, which: last, var: finalData }` sets `vars.finalData`. The `which`
+key picks the first or the last match. A later `parseJson` step
+([BE-0516](../BE-0516-parse-json-step/BE-0516-parse-json-step.md)) reads single values out of it.
+This route adds no expression grammar for events inside `${...}`. A missing event fails the step.
 
 ### Docs and demo
 
-Update the scenario docs in English and Japanese, and add a demo that uses the local SSE server.
+Update the scenario docs in both languages. Add a demo that uses the local SSE server.
 
-Tests run against a local SSE server built on the standard library, so they need no outside network. They
-cover each row of the outcome table and each `streamEvents` operator, and a mutation check confirms each
-fails when its fix is reverted.
+Tests run against a local SSE server built on the standard library. They need no outside network.
+They cover each row of the outcome table and each `streamEvents` operator. A mutation check confirms
+that each test breaks when someone reverts its fix.
 
 ### Out of scope
 
 - WebSocket support. It gets its own item and shares the `stream.kind` key, so the two shapes line up.
-- Reconnection, and the `retry` field's effect on timing.
-- Capturing a page's own `EventSource` traffic into `network.json`. The first unit measures how much of it
-  the collector already holds. If the answer is "enough", a later item can run `streamEvents` over that
-  traffic too.
-- Codegen for a streaming `http` step. Like every `http` step today, it falls through to codegen's
-  generic `// TODO: unsupported step` comment rather than raising. A labeled TODO for `http` is a
-  separate change.
+- Reconnection, and the timing effect of the `retry` field.
+- Capture of a page's own `EventSource` traffic into `network.json`. The first unit measures how much
+  of it the collector already holds. If the answer is "enough", a later item can run `streamEvents`
+  over that traffic too.
+- Codegen for a streaming `http` step.
+  Codegen does not raise on it. Like every `http` step today, it gets the generic comment
+  `// TODO: unsupported step`. A labeled comment for `http` is a separate change.
 
 ## Alternatives considered
 
-- **Check the on-screen text through the UI.** The screen shows the result of the stream, not the stream.
-  An `error` event the page swallows, or an event order the page hides, stays invisible.
-- **Run an outside script from a hook.** Sending and checking then happen outside the scenario and its
-  evidence, and masking no longer applies.
-- **Inspect the page's traffic in `network.json` alone.** This works for traffic the page itself makes, if
-  the collector holds enough of the stream, which the first unit measures. It cannot cover a call the
-  scenario makes on its own, such as a setup request, so it complements this item without replacing it.
-- **Add a separate `sse` step.** It would copy the method, URL, header, body, and status fields of `http`.
-  A `stream` block keeps one request model.
-- **Extend `event` to cover stream events.** The two kinds differ in source, in meaning, and in the data
-  they match, so a shared name would blur them.
+| Alternative | Why we did not take it |
+|---|---|
+| Check the on-screen text through the UI | The screen shows the result of the stream, not the stream. A page can hide an `error` event or the event order. |
+| Run an outside script from a `hooks` entry (`beforeScenario` or `afterScenario`) | Sending and checking would happen outside the scenario and its evidence. Masking would no longer apply. |
+| Inspect the page's traffic in `network.json` alone | This works for the page's own traffic, if the collector holds enough of the stream. The first unit measures that. It cannot cover a call that the scenario makes on its own, such as a setup request. The route complements this item without replacing it. |
+| Add a separate `sse` step | It would copy the method, Uniform Resource Locator (URL), header, body, and status fields of `http`. A `stream` block keeps one request model. |
+| Extend `event` to cover stream events | The two kinds differ in source, meaning, and matched data. A shared name would blur them. |
 
 ## Progress
 
@@ -216,21 +267,23 @@ fails when its fix is reverted.
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Measure what the web collector holds for an open and a closed event stream, and record the result here.
+- [ ] Measure what the web collector holds for an open and a closed stream. Record the result here.
 - [ ] Add the `stream` block, its load-time checks, and the SSE reader with its caps.
-- [ ] Add `saveEvents` with its duplicate-name checks, and write `events.json` through redaction.
+- [ ] Add `saveEvents` with its duplicate-name checks, and write `events.json` through masking.
 - [ ] Add the `streamEvents` assertion.
 - [ ] Add `saveEventData`.
-- [ ] Update the scenario docs, English and Japanese, and add a demo with a local SSE server.
+- [ ] Update the scenario docs in both languages, and add a demo with a local SSE server.
 
 ## References
 
-- [BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps.md): the `http` step this item extends.
-- [BE-0046](../BE-0046-otp-email-steps/BE-0046-otp-email-steps.md): the `email` and `otp` steps, a precedent for steps that call a service.
-- [BE-0048](../BE-0048-behavioral-protocol-assertions/BE-0048-behavioral-protocol-assertions.md): the `event` assertion over captured traffic.
-- [BE-0027](../BE-0027-mock-server-external/BE-0027-mock-server-external.md): the deferred external mock server, which names WebSocket as a case it would serve.
-- [BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait.md): the step-level `timeout` that `stream` rejects.
-- [BE-0516](../BE-0516-parse-json-step/BE-0516-parse-json-step.md): the `parseJson` step that reads values out of saved event data.
-- [BE-0370](../BE-0370-graceful-run-cancel/BE-0370-graceful-run-cancel.md): how a read honors run cancellation.
-- [BE-0297](../BE-0297-codegen-xcuitest-dsl-coverage/BE-0297-codegen-xcuitest-dsl-coverage.md): how codegen treats a construct it cannot emit.
-- [`web_network.py`](../../bajutsu/common/drivers/web_network.py): the web network collector.
+| Item | Why it matters here |
+|---|---|
+| [BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps.md) | The `http` step that this item extends |
+| [BE-0046](../BE-0046-otp-email-steps/BE-0046-otp-email-steps.md) | The `email` and `otp` steps, a precedent for steps that call a service |
+| [BE-0048](../BE-0048-behavioral-protocol-assertions/BE-0048-behavioral-protocol-assertions.md) | The `event` assertion over captured traffic |
+| [BE-0027](../BE-0027-mock-server-external/BE-0027-mock-server-external.md) | The deferred external mock server, which names WebSocket as a case it would serve |
+| [BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait.md) | The step-level `timeout` that `stream` refuses |
+| [BE-0516](../BE-0516-parse-json-step/BE-0516-parse-json-step.md) | The `parseJson` step that reads values out of saved event data |
+| [BE-0370](../BE-0370-graceful-run-cancel/BE-0370-graceful-run-cancel.md) | How a read honors run cancellation |
+| [BE-0297](../BE-0297-codegen-xcuitest-dsl-coverage/BE-0297-codegen-xcuitest-dsl-coverage.md) | How codegen treats a construct that it cannot emit |
+| [`web_network.py`](../../bajutsu/common/drivers/web_network.py) | The web network collector |
