@@ -51,12 +51,14 @@ A negative check will confirm that the scenario stops passing without the config
 ### Config
 
 The web target gains an optional ordered list of attribute names.
+The key sits in the web `driver` group, beside `headless`.
+That group holds web settings, so a target on another platform refuses the key as unknown.
 
 ```yaml
 targets:
   web:
     platform: web
-    selectors:
+    driver:
       idAttributes: [data-testid, id]   # default: [data-testid]
 ```
 

@@ -30,13 +30,13 @@ web バックエンドは、`data-testid` だけを要素の id として読み�
 
 ### Config
 
-web ターゲットに、属性名を並べた任意のリストを足します。
+web ターゲットに、属性名を並べた任意のリストを足します。キーは、web の `driver` グループの `headless` の隣に置きます。このグループは web の設定を持つので、他のプラットフォームのターゲットはこのキーを未知のキーとして拒否します。
 
 ```yaml
 targets:
   web:
     platform: web
-    selectors:
+    driver:
       idAttributes: [data-testid, id]   # デフォルトは [data-testid]
 ```
 
