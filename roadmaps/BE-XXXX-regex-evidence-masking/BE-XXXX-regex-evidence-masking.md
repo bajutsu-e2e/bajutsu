@@ -108,8 +108,13 @@ Run-level artifacts use a union across targets, `_union_redact`. It lives in
 Two targets might declare one name with a different `regex` or `replace`. The run then stops before any device
 work and names both targets.
 
+`FileSink` writes per-lease evidence, such as `elements.json` and the device log. It uses the
+lease's own target config. A rule that one target declares does not reach another target's lease.
+
 A scenario-level `patterns` is out of scope. Scenario `redact` reaches no `Redactor` today, so the
-merge covers config alone.
+merge covers config alone. `Scenario.redact` shares the `Redact` model. The new field would pass
+validation there and mask nothing. The scenario loader refuses `redact.patterns` with an error that
+names the file.
 
 A rule is opt-in. Bajutsu ships no default pattern. A default email rule would rewrite an address
 that debugging needs. A locale-specific phone rule would be wrong elsewhere. The cookbook carries
@@ -175,6 +180,10 @@ surrounding quotes, braces, or markup, so a rule cannot break the document. Jinj
 A rule cannot match into markup or inline script. Header values, bodies, element labels, and element
 values are string leaves. So are the `reason` and `detail` fields of a step.
 
+`redact_exchange` and `redact_elements` scrub a fixed set of fields today. The pass reaches every
+string leaf of an exchange and an element instead. That set includes an exchange's `path` and an
+element's `identifier`, which neither function scrubs now.
+
 `appTrace.json` is a JSON document that the free-text path scrubs today. Unit 3 routes it through the
 structured path. An external recorder writes the file into a path that the sink reserved. The sink
 needs a structured counterpart to `scrub_reserved`, which reads the file back and parses it. A file
@@ -206,6 +215,23 @@ The `scenario.yaml` snapshot is exempt. It records the author's own checked-in i
 inside it would stop the snapshot from replaying what ran. *What this does not guarantee* lists this
 exemption.
 
+### The AI authoring paths
+
+The rules live on `Redact`, so every `Redactor(eff.redact)` picks them up. The AI paths build one
+through `_ai_redactor` in `bajutsu/cli/_shared.py`. The rules mask the text that goes to the model.
+They never change the text of an authored step.
+
+A selector on a masked label could not resolve on the device. For that reason the AI paths ignore
+`replace`. They number the placeholders instead, one per distinct value. The form is
+`[masked:email#1]` for the first address.
+
+Bajutsu keeps a table from each placeholder to its value in memory. Before it runs or writes a step
+from the model, it puts the real value back. The table never reaches evidence or the model.
+
+`_text` in `bajutsu/crawl/repro.py` and the capture path in `bajutsu/record/capture.py` write step
+text. Neither applies the pattern pass. An authored scenario holds real values, as one that a person
+writes does. Matches on these paths do not enter the manifest count.
+
 ### The count, never the value
 
 One run builds separate `Redactor` instances:
@@ -215,9 +241,10 @@ One run builds separate `Redactor` instances:
 - the per-scenario file sink
 - the `with_values` clones
 
-Each run creates one counter object, guarded by a lock. The run passes that object into every
-`Redactor` it constructs. The shallow copy in `with_values` shares it. The counter holds one count
-per rule.
+Each run creates one counter object, guarded by a lock. `bajutsu/run/cli.py` creates it before the
+`hooks` setup in that file builds its writer. It then passes the counter into `run_and_report`, which hands it to
+every `Redactor` the run constructs. The shallow copy in `with_values` shares it. The counter holds
+one count per rule.
 
 `manifest.json` gains a `redactionRules` object that maps each rule name to its count. Today
 `write_report` writes `manifest.json` first, then `report.html`, `junit.xml`, and `ctrf.json`. That
@@ -254,6 +281,10 @@ also shows a second rule written against the percent-encoded form.
 - **Encoded matches.** See *Encoded forms*.
 - **The scenario snapshot.** A literal in the author's own scenario source stays in `scenario.yaml`. An offline
   re-render copies that literal into the new `report.html`.
+- **Authored scenarios and model images.** An authored step keeps its real value. A screenshot that
+  goes to the model carries no mask.
+- **Triage suggestions.** `triage` reads evidence that the pass already masked. Its suggestion can
+  carry a placeholder that no table resolves.
 - **Over-masking.** A broad rule hides text that debugging needs. The manifest count signals a rule
   that matches more often than intended.
 
@@ -277,7 +308,7 @@ also shows a second rule written against the percent-encoded form.
      An empty `patterns` in a target then keeps the inherited rules. A null one stops the load.
    - In `_union_redact`, check each name for a different `regex` or `replace`. On a conflict, stop
      the run before any device work. Name both targets.
-   - Keep scenario-level `patterns` out of scope.
+   - Refuse `redact.patterns` in a scenario at load. `Scenario.redact` shares the `Redact` model.
 2. **The pattern pass in the `Redactor`.**
    - Add the entry points for string leaves and free text.
    - Split on `\n`, match line by line, and skip zero-length matches.
@@ -285,6 +316,8 @@ also shows a second rule written against the percent-encoded form.
      clones.
    - Count `patterns` in `Redactor.active`. Today `redact_structure` returns its input unchanged
      when `active` is false. A config with rules and no secret value would then mask nothing.
+   - Run the pass over every string leaf of an exchange and an element. Include `path` and
+     `identifier`.
 3. **Wire the sink and the manifest.**
    - Apply the pass at the sink's structured and text paths. Exempt the snapshot.
    - Apply the pass to every render input that *Where a rule applies* lists. Keep the free-text
@@ -296,7 +329,8 @@ also shows a second rule written against the percent-encoded form.
      mask the entries' own schema keys
      ([BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary.md)). The
      `result_redactor` comment in `pipeline.py` explains why.
-   - Create the shared counter once per run and pass it to every `Redactor`.
+   - Create the shared counter once per run in `bajutsu/run/cli.py`, before the `hooks` writer. Pass it
+     to every `Redactor`, including that writer and `FileSink`.
    - Apply the pass to the run's printed output, so the `serve` worker's `console.log` holds no
      match.
    - Apply the pass to each result's `failure` text before the webhook and the CI job summary read
@@ -304,6 +338,8 @@ also shows a second rule written against the percent-encoded form.
    - Keep the first write of `manifest.json`, with `redactionRules` from the counts so far. Rewrite
      the manifest after `report.html`, `junit.xml`, and `ctrf.json` with the final counts. Redact the
      body before inserting `redactionRules`.
+   - On the AI paths, number the placeholders and restore real values in the steps from the model.
+     Keep the pattern pass off the step text that `record` and the crawl repro write. Test both.
 4. **The end-to-end proof.**
    - Add a test that seeds one address into every artifact in the run directory.
    - Exclude `scenario.yaml` and opaque media (screenshots, video).
