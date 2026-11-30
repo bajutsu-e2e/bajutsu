@@ -21,8 +21,8 @@ acts as one org. It can upload artifacts and dispatch runs. It cannot bind a con
 `POST /api/config`, `POST /api/upload`, and `POST /api/compose` all stay off its allowlist.
 
 This item lets the pipeline bring its own project. A new artifact kind, `bundle`, stores a project
-zip and binds nothing. The zip holds the config, its scenario tree, and every file the config refers
-to. A new command, `bajutsu bundle`, writes that zip. Given the same Bajutsu
+zip and binds nothing. The zip holds the config and its scenario tree. It also holds every file
+the config refers to inside its directory. A new command, `bajutsu bundle`, writes that zip. Given the same Bajutsu
 and Python, the same tree always yields the same sha256. A new request field, `bundleArtifact`, names a stored bundle by sha256. `POST /api/run` and
 `POST /api/run-set` both accept it. Such a request runs against the named bundle in place of any
 binding. The `binaryArtifact` override ([BE-0431](../BE-0431-job-scoped-artifact-override/BE-0431-job-scoped-artifact-override.md)) can swap the app binary on top, on `run-set` too.
@@ -94,7 +94,7 @@ The route reuses what `POST /api/upload` runs before its bind:
 - The streaming size cap, `MAX_UPLOAD_BYTES`.
 - `materialize_bundle`. It extracts the zip into the org-scoped, sha256-keyed cache and validates
   the tree.
-- `_locate_config_or_heal`. It requires one config at the bundle root.
+- `_locate_config_or_heal`. It finds the bundle's `bajutsu.config.yaml`.
 - The object-store write under `upload_store_key`. Every replica and every worker then resolves
   the same key.
 
@@ -106,7 +106,9 @@ that the store already holds. For that kind, it looks under `upload_store_key` a
 cache.
 
 `POST /api/artifacts/bundle` joins the machine allowlist in `bajutsu/serve/gate.py`. It sits beside
-the three kinds that [BE-0414](../BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity.md) admitted. The probe is already on the list.
+the three kinds that [BE-0414](../BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity.md) admitted. The probe is already on the list. The route also joins
+`_ADMIN_PATHS` in `bajutsu/serve/authz.py`, as its three siblings do. Otherwise any signed-in
+member, a viewer included, could store bundles.
 
 ### Unit 2 — `bundleArtifact` on `run` and `run-set`
 
@@ -130,7 +132,7 @@ The two existing overrides combine with the bundle this way:
 | Field with `bundleArtifact` | Effect |
 |---|---|
 | `binaryArtifact` | Allowed. The binary lands at the target's `appPath` in the bundle's tree, inside the override workspace that [BE-0431](../BE-0431-job-scoped-artifact-override/BE-0431-job-scoped-artifact-override.md) keys per bundle |
-| No `binaryArtifact`, and no `appPath` in the bundle | Refused (400). The target would have nothing to install. Nothing checks for a missing `appPath` today, so the check is new |
+| An iOS or Android target, no `binaryArtifact`, and no file at `appPath` in the bundle | Refused (400). The target would have nothing to install. Nothing checks today that this file exists inside an uploaded bundle, so the check is new. A web target installs nothing and stays exempt |
 | `scenariosArtifact` | Refused (400). The bundle already carries the scenario tree. Two sources for it would leave the run's provenance unclear |
 
 On `run-set`, `_run_set_refusal` stops refusing `binaryArtifact` when the request also names a
@@ -164,6 +166,7 @@ A new command, `bajutsu bundle <config> --out <zip>`, writes the archive with fi
 | Extra fields | None |
 | Compression | Deflate at one fixed level |
 | Config | Written at the bundle root as `bajutsu.config.yaml`, the name `_locate_config_or_heal` looks for, whatever the source file is called |
+| Escaping paths | The command fails and names the field when a target's path field resolves outside the config's directory. Upload runs the same check |
 
 With `--no-app`, the command leaves out each target's `appPath`. The bundle's sha256 then holds
 across builds. The pipeline sends the app as `binaryArtifact` instead.
@@ -179,11 +182,13 @@ The fast suite covers each seam without a network or a device:
 - A run and a run-set dispatch against a bundle on a state with no fallback config.
 - The request refuses an unknown digest and another org's digest.
 - The request refuses a `scenariosArtifact` beside the bundle.
-- The request refuses a bundle without the target's `appPath` when no `binaryArtifact` comes with it.
+- The request refuses a bundle with no app file for an iOS or Android target and no `binaryArtifact`.
 - The request digest changes with the bundle and with the binary. A worker builds the right tree for
   a bundle with a `binaryArtifact`.
 - `bajutsu bundle` writes identical bytes for one tree, whatever the files' times and modes.
 - `bajutsu bundle` leaves out the excluded paths, and each `appPath` under `--no-app`.
+- `bajutsu bundle` fails on a path field that leaves the config's directory.
+- The upload route refuses a viewer.
 
 The documentation gains the field, the new artifact kind, the command, and a GitHub Actions example.
 It lands in both languages, in these pages:

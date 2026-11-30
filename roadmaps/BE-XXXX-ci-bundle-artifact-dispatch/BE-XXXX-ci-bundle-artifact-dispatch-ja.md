@@ -23,7 +23,7 @@ Connectトークンをserveのログインに交換します。このログイ�
 
 本項目は、パイプラインが自分のプロジェクトを持ち込めるようにします。新しいアーティファクトの種類
 `bundle`は、プロジェクトのzipを保存するだけで、何もバインドしません。zipには、config、シナリオの
-ツリー、configが参照するすべてのファイルが入ります。新しいリクエストフィールド`bundleArtifact`は、
+ツリー、configが参照するファイルのうちconfigのディレクトリ内にあるものが入ります。新しいリクエストフィールド`bundleArtifact`は、
 保存したbundleをsha256で指定します。新しいコマンド`bajutsu bundle`は、同じBajutsuとPythonであれば、同じツリーから常に同じ
 sha256になるように、そのzipを書きます。`POST /api/run`と`POST /api/run-set`の両方がこのフィールドを
 受け付けます。そうしたリクエストは、どのバインディングでもなく、指定したbundleに対して実行されます。
@@ -98,10 +98,10 @@ workflowは、bundleとバイナリをアップロードします。続いて、
 
 | 処理 | 役割 |
 |---|---|
-| ストリーミング時のサイズ上限`MAX_UPLOAD_BYTES` | 受け取るzipの大きさを抑える |
-| `materialize_bundle` | orgごと、sha256ごとのキャッシュへ展開し、ツリーを検証する |
-| `_locate_config_or_heal` | bundleのルートにconfigが1つあることを求める |
-| `upload_store_key`へのオブジェクトストア書き込み | すべてのレプリカとworkerが同じキーで解決できるようにする |
+| ストリーミング時のサイズ上限`MAX_UPLOAD_BYTES` | 受け取るzipの大きさを抑えます |
+| `materialize_bundle` | orgごと、sha256ごとのキャッシュへ展開し、ツリーを検証します |
+| `_locate_config_or_heal` | bundleの`bajutsu.config.yaml`を見つけます |
+| `upload_store_key`へのオブジェクトストア書き込み | すべてのレプリカとworkerが同じキーで解決できるようにします |
 
 この経路はそこで止まり、`state.bind_upload`と`remember_org_config_source`は呼びません。
 レスポンスは、ほかの種類と同じ形の`{ok, kind, sha256, size}`です。
@@ -112,6 +112,8 @@ workflowは、bundleとバイナリをアップロードします。続いて、
 
 `POST /api/artifacts/bundle`は、`bajutsu/serve/gate.py`にあるmachine identityの許可リストに
 加わります。[BE-0414](../BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity-ja.md)が許可した3つの種類と並ぶ形です。存在の確認は、すでに許可リストにあります。
+この経路は、3つの同類の経路と同じく、`bajutsu/serve/authz.py`の`_ADMIN_PATHS`にも加えます。加えないと、
+viewerを含むサインイン済みのすべてのメンバーがbundleを保存できてしまいます。
 
 ### 単位2 — `run`と`run-set`の`bundleArtifact`
 
@@ -123,21 +125,21 @@ workflowは、bundleとバイナリをアップロードします。続いて、
 
 | 問い | 答え |
 |---|---|
-| bundleを指定できる呼び出し元 | dispatchできるすべての呼び出し元。machine identityも含む |
-| sha256が指すbundle | 呼び出し元のorgの下に保存されたもの。別のorgが同じ内容をアップロードしていても、それは解決しない |
-| 存在しないsha256 | 400。ストアが答えられなければ503。`artifact_presence`と同じ3状態の確認を、`upload_store_key`に対して行う |
-| パスの閉じ込め | 各ターゲットのパスのフィールドを、bundleの中へ付け替える（`Effective.rebased`、BE-0051） |
-| コマンドの信頼 | ジョブは`uploaded`のconfigの取得元を持ち、workerはそのコマンドポリシーを適用する（[BE-0492](../BE-0492-worker-command-execution-policy/BE-0492-worker-command-execution-policy-ja.md)） |
-| ジョブが運ぶもの | バインドしたアップロードと同じく、`Job.bundle`にbundleの`worker_ref`を入れる |
-| org外のターゲット | `_target_forbidden`で拒否する。この関数と`ServeState.targets_for`は、`org`を呼び出し元のorgとしたリクエスト限りのバインディングを読む。`binding_for`のままでは、どちらも空のフォールバックを読んでしまう |
+| bundleを指定できる呼び出し元 | dispatchできるすべての呼び出し元です。machine identityも含みます |
+| sha256が指すbundle | 呼び出し元のorgの下に保存されたものです。別のorgが同じ内容をアップロードしていても、それには解決しません |
+| 存在しないsha256 | 400を返し、ストアが答えられなければ503を返します。`artifact_presence`と同じ3状態の確認を、`upload_store_key`に対して行います |
+| パスの閉じ込め | 各ターゲットのパスのフィールドを、bundleの中へ付け替えます（`Effective.rebased`、BE-0051） |
+| コマンドの信頼 | ジョブは`uploaded`のconfigの取得元を持ち、workerはそのコマンドポリシーを適用します（[BE-0492](../BE-0492-worker-command-execution-policy/BE-0492-worker-command-execution-policy-ja.md)） |
+| ジョブが運ぶもの | バインドしたアップロードと同じく、`Job.bundle`にbundleの`worker_ref`を入れます |
+| org外のターゲット | `_target_forbidden`で拒否します。この関数と`ServeState.targets_for`は、`org`を呼び出し元のorgとしたリクエスト限りのバインディングを読みます。`binding_for`のままでは、どちらも空のフォールバックを読んでしまいます |
 
 既存の2つの上書きは、bundleと次のように組み合わさります。
 
 | `bundleArtifact`と併せるフィールド | 結果 |
 |---|---|
-| `binaryArtifact` | 受け付ける。バイナリは、[BE-0431](../BE-0431-job-scoped-artifact-override/BE-0431-job-scoped-artifact-override-ja.md)がbundleごとにキー付けする上書き用のワークスペースの中で、bundleのツリーにあるターゲットの`appPath`へ置かれる |
-| `binaryArtifact`がなく、bundleにも`appPath`がない | 拒否する（400）。ターゲットにインストールするものがない。今は`appPath`の欠落を誰も確かめていないので、新しい検査になる |
-| `scenariosArtifact` | 拒否する（400）。bundleがすでにシナリオのツリーを持っており、取得元が2つあるとrunのプロベナンスが曖昧になる |
+| `binaryArtifact` | 受け付けます。バイナリは、[BE-0431](../BE-0431-job-scoped-artifact-override/BE-0431-job-scoped-artifact-override-ja.md)がbundleごとにキー付けする上書き用のワークスペースの中で、bundleのツリーにあるターゲットの`appPath`へ置かれます |
+| iOSかAndroidのターゲットで、`binaryArtifact`がなく、bundleの`appPath`にファイルもない | 拒否します（400）。ターゲットにインストールするものがないからです。アップロードしたbundleの中にこのファイルがあるかは、今は誰も確かめていないので、新しい検査になります。webのターゲットは何もインストールしないので、対象外です |
+| `scenariosArtifact` | 拒否します（400）。bundleがすでにシナリオのツリーを持っており、取得元が2つあるとrunのプロベナンスが曖昧になります |
 
 `run-set`では、リクエストがbundleも指定している場合に限り、`_run_set_refusal`は`binaryArtifact`を
 拒否しなくなります。bundleがなければ、`run-set`は引き続き両方の上書きを拒否します。[BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch-ja.md)は、各上書きを
@@ -163,13 +165,14 @@ bundleのsha256は、`exists`が確認するキーです。そのため、中身
 
 | 性質 | 規則 |
 |---|---|
-| エントリ | configのディレクトリを、パスの順にソートして走査し、書き込む |
+| エントリ | configのディレクトリを、パスの順にソートして走査し、書き込みます |
 | 除くもの | シンボリックリンクと、`.git`、`.venv`、`.env`など`is_package_excluded`が除くパス |
 | 日時 | すべてのエントリで1つの固定値。runのzipで`zip_tree`がすでに行っている方法（[BE-0060](../BE-0060-run-report-zip-export/BE-0060-run-report-zip-export-ja.md)） |
 | mode | 0644。実行ビットが立ったファイルだけ0755 |
 | 拡張フィールド | なし |
 | 圧縮 | 固定のレベルのDeflate |
-| config | `_locate_config_or_heal`が探す名前`bajutsu.config.yaml`で、元のファイル名にかかわらずbundleのルートに置く |
+| config | `_locate_config_or_heal`が探す名前`bajutsu.config.yaml`で、元のファイル名にかかわらずbundleのルートに置きます |
+| 外を指すパス | ターゲットのパスのフィールドがconfigのディレクトリの外を指すと、そのフィールドを示して失敗します。アップロード時と同じ検査です |
 
 `--no-app`を付けると、各ターゲットの`appPath`を除きます。これにより、ビルドが変わってもbundleの
 sha256は変わりません。アプリは、パイプラインが`binaryArtifact`で送ります。
@@ -185,8 +188,9 @@ sha256は変わりません。アプリは、パイプラインが`binaryArtifac
 |---|---|
 | 保存 | 保存したbundleが何もバインドせず、記憶された設定も書かないこと |
 | 実行 | フォールバックのconfigがない状態で、bundleに対してrunとrun-setをdispatchできること |
-| 拒否 | 存在しないダイジェスト、別のorgのダイジェスト、bundleと併せた`scenariosArtifact`、`appPath`も`binaryArtifact`もないbundleを拒否すること |
-| bundleコマンド | 同じツリーなら、ファイルの日時やmodeが違っても同じバイト列を書くこと。除くパスと、`--no-app`での各`appPath`を除くこと |
+| 拒否 | 存在しないダイジェスト、別のorgのダイジェスト、bundleと併せた`scenariosArtifact`、iOSかAndroidのターゲットでアプリのファイルも`binaryArtifact`もないbundleを拒否すること |
+| bundleコマンド | 同じツリーなら、ファイルの日時やmodeが違っても同じバイト列を書くこと。除くパスと、`--no-app`での各`appPath`を除くこと。configのディレクトリの外を指すパスで失敗すること |
+| 権限 | アップロードの経路がviewerを拒否すること |
 | ダイジェストとworker | リクエストダイジェストがbundleとバイナリで変わること。`binaryArtifact`を伴うbundleで、workerが正しいツリーを作ること |
 
 ドキュメントには、フィールド、新しいアーティファクトの種類、コマンド、GitHub Actionsの例を加えます。
@@ -203,10 +207,10 @@ sha256は変わりません。アプリは、パイプラインが`binaryArtifac
 
 | 本項目で扱わないこと | 今のままのこと |
 |---|---|
-| machine identityのデフォルトのconfig | `bundleArtifact`がなければ、machine identityは引き続きデプロイのフォールバックを読む |
-| シナリオの再帰的な列挙 | run-setは、どのシナリオストアとも同じく、ディレクトリ直下のシナリオだけをfan-outする |
-| configだけの上書き | configを変えるパイプラインは、bundleをアップロードする |
-| bundleなしの`run-set`での上書き | `run-set`は`binaryArtifact`と`scenariosArtifact`を引き続き拒否する |
+| machine identityのデフォルトのconfig | `bundleArtifact`がなければ、machine identityは引き続きデプロイのフォールバックを読みます |
+| シナリオの再帰的な列挙 | run-setは、どのシナリオストアとも同じく、ディレクトリ直下のシナリオだけをfan-outします |
+| configだけの上書き | configを変えるパイプラインは、bundleをアップロードします |
+| bundleなしの`run-set`での上書き | `run-set`は`binaryArtifact`と`scenariosArtifact`を引き続き拒否します |
 
 `run-set`の上書きを求めるIssueが2つ開いています。Issue [#2639](https://github.com/bajutsu-e2e/bajutsu/issues/2639)は、両方のフィールドを求めています。
 Issue [#2646](https://github.com/bajutsu-e2e/bajutsu/issues/2646)は、Gitを取得元とするconfigでの`scenariosArtifact`を求めています。CIにとっては、
