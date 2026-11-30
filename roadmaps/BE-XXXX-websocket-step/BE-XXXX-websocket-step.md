@@ -73,6 +73,9 @@ The step runs in this order:
    never changes the verdict. The runner abandons a close that the peer does not acknowledge within
    a short fixed bound.
 
+`url`, `until`, and `timeout` are mandatory. The other fields are optional. A step without
+`send` waits and sends nothing.
+
 Each `send` entry takes one of three forms:
 
 | Form | Frame the runner sends |
@@ -81,21 +84,24 @@ Each `send` entry takes one of three forms:
 | `json` | A text frame with compact JavaScript Object Notation (JSON) |
 | `file` | A binary frame with the bytes of the file |
 
-Values support the usual `${...}` interpolation. `url` must use `ws://` or `wss://`. The handler
+Values support the usual `${...}` interpolation. The `file` path of a `send` entry is the exception. It takes no
+substitution at run time, such as `${vars.*}`. Component parameters and data rows still fill it at
+load time, before the containment check below. `url` must use `ws://` or `wss://`. The handler
 checks that prefix after substitution, as the `http` step checks its own.
 
-The loader resolves each `file` path through `contained_ref` after expansion. It then rewrites the
+The loader resolves each `file` path through `contained_ref` after component and
+data-row expansion. It then rewrites the
 path to the resolved one, as `resolve_seed_photos` does for `seedPhotos`. A path in a scenario
 resolves against the scenario file's directory. A path in a target's `hooks` resolves against the
 config file's directory, as a `use:` there does.
 `contained_ref` is the one containment check that `use:` and `dataFile` refs already share
 ([BE-0174](../BE-0174-scenario-ref-path-containment/BE-0174-scenario-ref-path-containment.md)). The
 path must stay inside the suite root. That means no absolute path, no `..` escape, and no symlink pointing
-outside. The `file` path takes no `${...}` substitution, so the load-time check covers it.
+outside. The `file` path takes no run-time substitution, so the load-time check covers it.
 
 ### The condition
 
-`until` takes one of two forms.
+`until` is mandatory, like `timeout`. It takes one of two forms.
 
 | Form | Matches a message when |
 |---|---|
@@ -114,17 +120,21 @@ until:
     - { path: code, equals: INVALID_CONFIG }
 ```
 
+The step compares the value at `path` in the text form that `parseJson` stores. It reads `equals` and
+each `in` entry as text too. A string stays unchanged, and any other value becomes compact JSON.
+
 Binary frames never match `until`. They still count in the record.
 
 ### Time, closing, and rejection
 
-`timeout` is mandatory and counts seconds, with 300 as the ceiling. It bounds the whole step, from the
-connection attempt through the sends to the match. The step fails when it expires. A server that
-accepts the connection and never answers the handshake runs into the same deadline. The message at
-that point gives the frame count. It also gives the last text frame, masked and cut to the evidence
-cap. The wait is a condition wait. The step adds no fixed pause, and sending is immediate.
+`timeout` is mandatory and counts seconds. The value must be greater than zero, with 300 as the ceiling. It bounds the
+whole step, from the connection attempt through the sends to the match. The step fails when it
+expires. A server that accepts the connection and never answers the handshake runs into the same
+deadline. The message at that point gives the frame count. It also gives the last text frame, masked
+and cut to the evidence cap. The wait is a condition wait. The step adds no fixed pause, and sending
+is immediate.
 
-Three other endings fail the step at once, and a cancelled run ends the wait:
+Four other endings fail the step at once, and a cancelled run ends the wait:
 
 - The server refuses the opening handshake. The message names the HTTP status, such as 403. It
   never quotes the response body.
@@ -134,6 +144,7 @@ Three other endings fail the step at once, and a cancelled run ends the wait:
 - The step receives a 1,001st frame that does not match `until`. The step tests each frame against
   `until` before applying this cap, so the cap never fails a matching frame. The message gives the
   cap and the last text frame, masked and cut to the evidence cap.
+- A frame is larger than 1 MiB, the `max_size` limit of the client. The message gives the limit.
 - A cancelled run leaves the wait, like every other condition wait.
 
 ### Results for later steps
@@ -141,7 +152,8 @@ Three other endings fail the step at once, and a cancelled run ends the wait:
 `saveMessages` stores the received frames as a JSON array in `vars.<name>`. A text frame is a
 string. A binary frame is the object `{ size, sha256 }`. Saved or not, the step keeps at most 1,000
 frames that do not match, plus the matching frame. One more non-matching frame fails the step as the
-section on time, closing, and rejection describes. With the cap, a streaming peer cannot grow `vars`
+section on time, closing, and rejection describes. A frame over 1 MiB fails the step too. The two
+caps bound the number of frames and the size of each. A streaming peer cannot grow `vars`
 without bound. `saveMatched` stores the matching frame alone, so a later `parseJson` step can read
 its fields. A frame reaches `vars.<name>` as received. The `http` step
 keeps a response body the same way through `saveBody`. A later step can then send a value back. The
@@ -150,9 +162,9 @@ report. The masking does not change the variable itself.
 
 ### Evidence
 
-The step writes `websocket-<n>.json` into its own evidence directory under every ending. A step
-that does not pass writes it too. The deadline and a refused
-handshake are two such endings. A peer close, the frame cap, and a cancelled run are others. Here
+The step writes one file, `websocket-<n>.json`, into its own evidence directory. It does so under
+every ending, a failing one included. That covers a match and each ending under time, closing, and
+rejection. Here
 `<n>` is the step's outcome index. A retry or a `forEach` iteration never overwrites another file,
 as `visual-<n>` already works. Each entry has four fields:
 
@@ -181,10 +193,11 @@ one extra that names everything a backend's run reaches. A run on any backend ca
 Each closure installs the package even when no scenario uses the step. A user with no closure
 and no `websocket` or `android` extra installs nothing new.
 
-A run whose scenarios use the step checks for the extra before its first step. The check counts a
-`websocket` step wherever a step can sit. One example is a referenced component. Others are an `if`
-branch or a `forEach` body. The same holds for a `web` block. It also holds for a target group and
-a `cleanup` rule.
+A run whose scenarios use the step checks for the extra before it runs anything. That is ahead of
+the target's `hooks.setup` and the scenario's own `setup` phase. The check counts a `websocket` step
+wherever a step can sit. That includes a referenced component, an `if` branch, and a `forEach` body. It also
+includes a `web` block, an `app` block, and a target group. An `interrupts` handler, a
+`setup` list, and a `cleanup` rule count too.
 The check is an `importlib.util.find_spec` lookup, not an import. Either extra satisfies the
 check, because both install the same package. The run never stops midway, and the message gives
 the install command for `bajutsu[websocket]`. Loading a scenario for codegen or editing does not need the extra.
@@ -202,8 +215,8 @@ the install command for `bajutsu[websocket]`. Loading a scenario for codegen or 
 
 | Directive | How the design keeps it |
 |---|---|
-| No model on the verdict path | The verdict is a handshake result, a timeout, a close code, a frame cap, or a machine-checked match over frames. |
-| Determinism | The wait ends at a match, a refused handshake, a peer close, a required deadline, or a fixed frame cap. No fixed sleep exists. |
+| No model on the verdict path | The verdict is a handshake result, a timeout, a close code, a frame cap or size limit, or a machine-checked match over frames. |
+| Determinism | The wait ends at a match, a refused handshake, a peer close, a required deadline, or a fixed cap on frames or their size. No fixed sleep exists. |
 | App-agnostic | Scenarios name the address, headers, and messages. The runner stays unchanged per app. |
 
 ### Where the step sits in the runner's scope
@@ -218,10 +231,10 @@ needs. The reason is that most apps expose no WebSocket contract worth testing a
 | # | Work | Main files | Done when | Depends on |
 |---|---|---|---|---|
 | 1 | Add the step model and load checks | `bajutsu/common/scenario/`, `bajutsu/run/cli.py`, `bajutsu/common/config/` | A scenario that breaks a rule stops loading | none |
-| 2 | Add the client, the wait, and the error messages | `bajutsu/common/orchestrator/actions/handlers/websocket.py`, `bajutsu/common/orchestrator/loop/_functions.py` (dispatch with clock and cancel source) | Tests against a local server cover match, timeout, rejection, close, and the frame cap | 1 |
+| 2 | Add the client, the wait, and the error messages | `bajutsu/common/orchestrator/actions/handlers/websocket.py`, `bajutsu/common/orchestrator/loop/_functions.py` (dispatch with clock and cancel source) | Tests against a local server cover match, timeout, rejection, close, and both caps | 1 |
 | 3 | Write the evidence file and the saved values | the same handler, `bajutsu/common/orchestrator/loop/_functions.py` (step evidence prefix) | The file masks secrets, and binary frames keep size and digest | 2 |
-| 4 | Add the `websocket` extra, point `android` at it, add it to the worker closures, and add the pre-run check | `pyproject.toml`, provisioning, `docs/self-hosting.md` | A missing extra stops the run before its first step, with the install command | 1 |
-| 5 | Update documents in both languages | `docs/scenarios.md`, `docs/dsl-grammar.md`, `docs/architecture.md` | All three pages describe the step and its limits | 3 |
+| 4 | Add the `websocket` extra, point `android` at it, add it to the worker closures, and add the pre-run check | `pyproject.toml`, provisioning, `docs/self-hosting.md` | A missing extra stops the run before it runs anything, with the install command | 1 |
+| 5 | Update documents in both languages | `docs/scenarios.md`, `docs/dsl-grammar.md`, `docs/architecture.md`, and their `docs/ja/` mirrors | All six pages describe the step and its limits | 3 |
 | 6 | Emit a labeled codegen placeholder | `bajutsu/codegen/common/_functions.py`, `bajutsu/codegen/{xcuitest,playwright,uiautomator}.py` | All three generators emit a placeholder comment specific to websocket | 1 |
 
 ## Alternatives considered
