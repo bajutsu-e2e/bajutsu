@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-web-app-version-provenance-ja.md)
+**English** · [日本語](BE-0532-web-app-version-provenance-ja.md)
 
-# BE-XXXX — Record the deployed app version a web run exercised
+# BE-0532 — Record the deployed app version a web run exercised
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-web-app-version-provenance.md) |
+| Proposal | [BE-0532](BE-0532-web-app-version-provenance.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0532") |
 | Topic | Verification & coverage |
 <!-- /BE-METADATA -->
 
