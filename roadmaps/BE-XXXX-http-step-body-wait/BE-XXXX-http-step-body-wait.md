@@ -10,7 +10,7 @@
 | Status | **Approved** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
 | Topic | Scenario authoring features |
-| Related | [BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait.md), [BE-0516](../BE-0516-parse-json-step/BE-0516-parse-json-step.md) |
+| Related | [BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait.md), [BE-0516](../BE-0516-parse-json-step/BE-0516-parse-json-step.md), [BE-0522](../BE-0522-parallel-http-requests/BE-0522-parallel-http-requests.md), [BE-0524](../BE-0524-http-step-exchange-evidence/BE-0524-http-step-exchange-evidence.md) |
 <!-- /BE-METADATA -->
 
 ## Introduction
@@ -18,7 +18,7 @@
 The `http` step can wait for a status ([BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait.md)).
 This item lets the wait read the response body and stop at once on a terminal error state. It also
 gives the step its own repeat interval and a per-request time limit. A scenario can then wait for an
-asynchronous job and report why the job stopped.
+asynchronous job and report which condition stopped the wait.
 
 ## Motivation
 
@@ -38,7 +38,7 @@ The step has three limits:
 
 We can tell the change arrived in three ways. A scenario that waits for `state: done` passes. A job
 that reaches `failed` stops the step within one interval. The report then names the last status and
-the start of the body. An API that answers in 90 seconds succeeds once the scenario sets a longer
+the condition that held. An API that answers in 90 seconds succeeds once the scenario sets a longer
 `requestTimeout`.
 
 ## Detailed design
@@ -82,14 +82,15 @@ grammar covers object keys and zero-based `[n]` indexes. A substituted value fil
 
 The step compares the text of the value, in the form `parseJson` would store. A string keeps its
 text. Any other value becomes compact JSON text, so the number 3 matches `equals: 3` in a scenario.
-The `in` operator takes a list of such texts. A scalar operand in the scenario becomes text the same
-way: a number, `true`, `false`, or `null`. So `equals: true` matches the JSON value true. The
+The `in` operator takes a list of such texts. A scalar operand in the scenario becomes text the same way. This covers a number and the
+literals `true`, `false`, and `null`. So `equals: true` matches the JSON value true. The
 `matches` operator searches the text with a regular expression.
 
 A malformed `path` is a scenario load error. The `parseJson` step checks the same grammar when it
 runs. This item checks it at load. The load check reads each `${...}` token as one segment,
 so `items[${vars.i}]` still loads. A regular expression that does not compile is a load error too.
-A typo thus cannot turn off the `failOn` check unnoticed. A body that is not JSON means a
+Both checks keep a typo from turning off `failOn` unnoticed. The compile check skips a pattern that holds
+a `${...}` token. The step compiles that pattern after substitution. A body that is not JSON means a
 `json` condition does not hold. A well-formed path that does not resolve in the body means the
 same. A gateway that answers 502 with an HTML page during a deploy leads to the next attempt. A
 `json` condition never stops the step on such a page.
@@ -98,10 +99,11 @@ A `bodyMatches` condition reads whatever text arrives. A pattern as loose as `fa
 gateway's error page and stop the step. A `failOn` that uses `bodyMatches` needs a pattern that the
 service's own body alone can match.
 
-A condition accepts a body of at most 1,048,576 characters, the input cap of `parseJson`. A longer
-body stops the step, and the message names the cap. Reading such a body as a miss would turn off
-`failOn` without notice. The cap covers `bodyMatches` too, so it limits the text each attempt reads.
-A step with neither `until` nor `failOn` has no such cap.
+A condition reads a body of at most 1,048,576 characters, the input cap of `parseJson`. A longer
+body counts as a miss for both conditions. The wait goes to the next attempt, as for a body that is
+not JSON. The deadline report names the cap when the last body exceeded it. The cap covers `bodyMatches`
+too, so it limits the text each attempt matches. A step with neither `until` nor `failOn` has no such
+cap.
 
 Operands accept `${vars.*}` and `${secrets.*}`, like other step fields. Substitution needs one rule
 of its own. The runner rebuilds each step from its substituted fields and validates the result
@@ -110,6 +112,10 @@ included. For that reason the runner keeps the authored condition, as it does fo
 step substitutes and checks the condition itself, as `parseJson` does. A token with no bound value
 stops the step. A malformed substituted `path` or regular expression stops it too. The message names
 the token or the field, and quotes no value.
+
+The step escapes each value it substitutes into a `bodyMatches` or `matches` pattern. The value then
+matches as literal text. A value that came from a response thus cannot change what the pattern
+matches. A scenario cannot pass a pattern through a variable.
 
 ### Order of checks on each response
 
@@ -133,6 +139,10 @@ The rules for the fields follow:
 - The repeat needs the `GET` or `HEAD` method, since another method can create data twice.
 - `until` and `failOn` need the `GET` method, since a `HEAD` response carries no body to read.
 - `requestTimeout` has no such rule and applies to every method.
+- A child of a `parallel` step
+  ([BE-0522](../BE-0522-parallel-http-requests/BE-0522-parallel-http-requests.md)) that sets
+  `requestTimeout` is a load error. The 30-second limit that BE-0522 states for each child thus
+  stays. Whichever item lands second adds this check, and reuses the daemon-thread send of the first.
 
 ### Time limits
 
@@ -153,32 +163,42 @@ gives a cancelled run a grace window, 90 seconds by default. Today a step withou
 cancel source. We pass the clock and the cancel source from the run loop to every `http` step. A
 single request then obeys cancellation too.
 
-The step does not close the connection of a request it leaves. The request goes on in its daemon
-thread until the socket times out or the process exits. The step discards the result. A server may
-still finish the work a `POST` asked for. Inside a wait, a request left at its time limit can thus
-overlap the next attempt. The repeat allows `GET` and `HEAD` alone, so we accept the overlap.
+The step does not wait for a request it leaves. The worker is a daemon thread, and its socket timeout
+is the share of time the request got. The worker reads the body in pieces and closes the connection
+once that share has passed. The step discards the result. A server may still finish the work a `POST`
+asked for.
+
+A wait holds one request at a time. The next attempt starts after the thread of the last one ends.
+Meanwhile the step keeps checking the deadline and cancellation. A step thus leaves at most one thread
+behind.
 
 An API that needs more than five minutes for one response should start a job instead. The scenario
 then polls the job.
 
 ### The stop report
 
-A wait that stops names the cause and keeps the evidence:
+A wait that stops names the cause:
 
 | Cause | The report holds |
 |---|---|
-| `failOn` held | The attempt number, the last status, and the start of the body |
-| The deadline passed | The last status, the attempt count, and why the last body missed `until`: it was not JSON, it lacked the path, it held another value there, or the `bodyMatches` pattern found no match |
+| `failOn` held | The attempt number, the last status, and the `failOn` condition as authored |
+| The deadline passed | The last status, the attempt count, and why the last body missed `until` |
 
-The step masks the whole body first. It replaces every value the run knows as a secret. Then it
-quotes at most 200 characters of the result. A cut made first could split a secret at the 200th
-character. The prefix left behind would match no mask. The run masks the artifacts of every other step
-the same way.
+The reasons for a missed `until` are these:
 
-That masking covers declared secrets alone. A response body often carries a value nothing masks,
-such as an access token. For that reason [BE-0516](../BE-0516-parse-json-step/BE-0516-parse-json-step.md)
-keeps extracted body values off a step's manifest entry. This item accepts that cost for a
-200-character quote. A stop report that names no job state is the exact limit this item removes.
+- The body was not JSON.
+- The body lacked the path.
+- The path held another value.
+- The `bodyMatches` pattern found no match.
+- The body exceeded the cap.
+
+The report quotes no response body.
+[BE-0524](../BE-0524-http-step-exchange-evidence/BE-0524-http-step-exchange-evidence.md) records the
+exchange of each `http` step in `network.json` and shows it on the step's row. That item keeps the
+body out of the step's reason text. A reason travels through more writers than an exchange does.
+This item follows that decision. A reader opens the exchange to see the job state. The attempt count
+is the `attempts` field of BE-0524, so both items share one counter. The report thus needs BE-0524
+first.
 
 ### Prime directives
 
@@ -193,8 +213,8 @@ keeps extracted body values off a step's manifest entry. This item accepts that 
 | # | Work | Main files | Done when | Depends on |
 |---|---|---|---|---|
 | 1 | Add the condition model, the four fields, and their load checks | `http_request.py`, `substitution.py`, and the path parser moved from `handlers/parse_json.py` into `bajutsu/common/scenario/` | A scenario that breaks a rule or a range stops loading, one with `until` and `timeout` but no `status` loads, and `parseJson` and `http` share one path parser | none |
-| 2 | Evaluate conditions, `interval`, and `requestTimeout` in the wait | `handlers/http.py`, `loop/_functions.py` | Tests with a stub server and a fake clock cover each rule, the body cap, and the total request limit, and a cancel during a request or a pause ends the step at once, with or without `timeout` | 1 |
-| 3 | Build the stop report with the masked body | `handlers/http.py` | A test shows that a secret in the body never reaches the message, including one that crosses the 200-character cut | 2 |
+| 2 | Evaluate conditions, `interval`, and `requestTimeout` in the wait | `handlers/http.py`, `loop/_functions.py` | Tests with a stub server and a fake clock cover each rule, the body cap, escaping, the `parallel` child check, and the total request limit, and a cancel during a request or a pause ends the step at once, with or without `timeout` | 1 |
+| 3 | Build the stop report | `handlers/http.py` | A test shows that the report names the condition as authored and quotes no body | 2, BE-0524 |
 | 4 | Check the schema output and the code generators | `bajutsu/codegen/` | `bajutsu schema` lists the fields, and each generator treats them like `timeout` | 1 |
 | 5 | Update the documents in both languages | `docs/scenarios.md`, `docs/dsl-grammar.md`, `docs/architecture.md`, and the `docs/ja/` mirrors | The three pages describe the fields, ranges, and cancellation behavior | 3 |
 
@@ -219,7 +239,7 @@ keeps extracted body values off a step's manifest entry. This item accepts that 
 
 - [ ] Condition model, fields, and load checks
 - [ ] Body conditions, `interval`, and `requestTimeout` in the wait
-- [ ] Stop report with the masked body
+- [ ] Stop report
 - [ ] Schema output and code generators
 - [ ] Documents in both languages
 
@@ -232,3 +252,5 @@ keeps extracted body values off a step's manifest entry. This item accepts that 
 | [BE-0516](../BE-0516-parse-json-step/BE-0516-parse-json-step.md) | The path grammar and the stored text of a value |
 | [BE-0451](../BE-0451-explicit-sleep-step/BE-0451-explicit-sleep-step.md) | The capped fixed pause this item avoids |
 | [BE-0370](../BE-0370-graceful-run-cancel/BE-0370-graceful-run-cancel.md) | The cancellation the wait obeys |
+| [BE-0522](../BE-0522-parallel-http-requests/BE-0522-parallel-http-requests.md) | The `parallel` step whose children take no `requestTimeout` |
+| [BE-0524](../BE-0524-http-step-exchange-evidence/BE-0524-http-step-exchange-evidence.md) | The record of the response body this report relies on |
