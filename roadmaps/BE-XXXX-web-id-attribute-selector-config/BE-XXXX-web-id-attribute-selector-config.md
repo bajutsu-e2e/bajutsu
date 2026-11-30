@@ -70,18 +70,16 @@ It collects every element that carries a listed attribute.
 It also keeps collecting buttons, links, form fields, and elements with an ARIA role.
 Each element's `identifier` is the value of the first listed attribute the element has.
 
-One kind of element gets no label.
-The query collects it because of a listed attribute beyond the default `data-testid`.
-It also owns no text of its own.
-An example is `<div id="save-row">` wrapping a button.
-Its inner text would otherwise duplicate the label of the button.
+An element can enter the query through an added attribute alone.
+An added attribute is any listed attribute beyond the default `data-testid`.
+Such an element keeps a label where today's query already reports it as a text element.
+An example is `<h1 id="title">Welcome</h1>`, which keeps its label and `staticText` trait.
+Any other such element gains the identifier and no label.
+Two examples are `<div id="save-row">` around a button and `<span id="s">Save</span>` inside one.
+Either would otherwise repeat the button's label `Save`.
 A `label: Save` selector that passes today would then turn ambiguous after the config change.
-
-An element that owns text, such as `<h1 id="title">Welcome</h1>`, behaves differently.
-It keeps the label and `staticText` trait it has today, and it gains the identifier.
-The rule covers the added attributes alone.
-As a result, labels under the default list stay as they are today.
-A unit test covers both cases and the default.
+The rule covers the added attributes alone, so labels under the default list stay as they are today.
+A unit test covers each case and the default.
 
 The list reaches both the page query and the walk over each iframe.
 The query's parameter defaults to `['data-testid']`.
@@ -118,6 +116,8 @@ Hence the emitter takes the list as a new input.
 It emits a locator that accepts any listed attribute, such as `[data-testid="x"], [id="x"]`.
 The generated test can differ from the run in one case.
 That case is an element that carries two listed attributes with different values.
+The `idMatches` path writes a `data-testid` attribute selector today, so it takes the list too.
+It emits one attribute selector per listed attribute, joined by commas.
 
 ### Documentation and tests
 
@@ -125,8 +125,8 @@ That case is an element that carries two listed attributes with different values
 They also state that tools can generate unstable `id` values.
 A unit test covers the identifier rule and the ambiguity case.
 A demo scenario and its negative check cover the end-to-end outcome.
-The determinism audit keeps grading an `id` selector as stable.
-As a result, it cannot tell a hand-written `id` from a generated one.
+The determinism audit cannot tell a hand-written `id` from a generated one.
+It keeps grading every `id` selector as stable.
 
 ## Alternatives considered
 
@@ -156,7 +156,7 @@ As a result, it cannot tell a hand-written `id` from a generated one.
 - [ ] Config key `idAttributes` with load-time validation
 - [ ] Page query, iframe walk, and attribute query use the list, with the WebView mirror in step
 - [ ] Hit test and cover naming read the configured list
-- [ ] Playwright codegen emits a locator for the list
+- [ ] Playwright codegen emits a locator for the list, for both `id` and `idMatches`
 - [ ] Docs in both languages, unit tests, and a demo scenario with a negative check
 
 ## References

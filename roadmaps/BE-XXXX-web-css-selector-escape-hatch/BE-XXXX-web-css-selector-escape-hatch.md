@@ -22,8 +22,8 @@ A step that needs a single element fails unless the selector matches one element
 
 The determinism audit counts every `css` selector as a fragile construct.
 As a result, a team can track its number of uses.
-A scenario may also use `css` on a platform other than web.
-Such a scenario stops at preflight, before the run leases any device.
+A scenario that uses `css` on a platform other than web stops at preflight.
+That happens before the run leases any device.
 
 ## Motivation
 
@@ -111,6 +111,14 @@ The runner hands the matches to the evaluator, the way BE-0466 passes an `attrib
 Every `css` assertion in one block then judges one page state.
 A test covers each of the three places.
 
+Other places take a selector too, and some of them resolve it on the snapshot.
+Examples are the `forEach`, `extract`, `scroll`, and `drag` steps.
+A `wait` with `until: gone` is another.
+The golden `SelectorRegion` mask and the `attribute` assertion are two more.
+Each such place either routes `css` the same way, or the loader refuses `css` there.
+The shared `matches` also raises on a `css` key, so a missed place stops with an error.
+Today it ignores an unknown key, so a `css` selector there would match every element.
+
 ### Audit and report
 
 The audit places a selector with `css` on the fragile tier.
@@ -142,7 +150,7 @@ A WebView context (BE-0037) keeps its own selector grammar.
 
 ## Alternatives considered
 
-- **XPath as well.** It breaks often, and CSS covers nearly every case.
+- **XPath as well.** XPath expressions break with small markup changes, and CSS covers nearly every case.
 - **Playwright's selector engine, with `:has-text` and `text=`.**
 
   The engine routes matching around the shared resolution core.
@@ -169,6 +177,7 @@ A WebView context (BE-0037) keeps its own selector grammar.
 - [ ] `css` field, exclusivity rule, and the ban inside `within`
 - [ ] `cssSelector` capability, preflight platform check, and the driver method on the web backend
 - [ ] Routing through steps, `wait`, and assertions, with a test for each
+- [ ] Routing or loader refusal at every other selector place, and a `css` guard in `matches`
 - [ ] Audit finding `css-selector` in the fragile tier, counted in the report
 - [ ] Codegen: Playwright locator for `css`, and a loud error in the other emitters
 - [ ] Docs in both languages and a demo scenario
