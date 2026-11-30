@@ -103,9 +103,12 @@ The reason says so. The `matches` option inside `json` applies the regular expre
 scalar's text.
 
 The `var` kind follows the path grammar of `parseJson`. The `json` condition performs the same
-lookup as a `parseJson` step, inline. The path grammar and its input cap move to the assertions
-package, beside `dict_match`. The `parseJson` and `eval` steps then read them from there. An import
-the other way would be circular. One path and one cap then read the same in both places.
+lookup as a `parseJson` step, inline. The path grammar and its input cap move to
+`bajutsu/common/scenario/`.
+[BE-0534](../BE-0534-http-step-body-wait/BE-0534-http-step-body-wait.md) also plans to move the
+parser there. Whichever item lands first moves it. The `parseJson` step, the `eval` step, and the
+assertions package then read from that place. No import becomes circular. One path and one cap read
+the same everywhere.
 The `request` kind keeps the nested maps of
 [BE-0463](../BE-0463-network-expect-dict-matchers/BE-0463-network-expect-dict-matchers.md). The two
 grammars coexist, one per kind, and neither replaces the other. A key that holds a dot cannot appear
@@ -198,8 +201,9 @@ complete, and none of its inputs may be secret or flagged. Any other writer leav
 The flag has a cost. A value pulled from an authenticated response, such as a user identifier, is not
 quoted either. Its failing reason names the unmet condition alone. This item accepts that cost.
 
-The flag set is scenario-scoped, beside `secret_vars` in the derived-secret state of the scenario.
-The key is a bare variable name, and parallel workers run more than one scenario at once.
+The flag set lives beside `secret_vars` in the `DerivedSecrets` of the scenario, never run-wide. Its
+key is a bare variable name. Parallel workers run more than one scenario at a time. A run-wide set
+would thus mix the flags of same-named variables from different scenarios.
 
 The flag stays apart from `secret_vars` on purpose. A `secret_vars` entry masks. A `parseJson` or
 `eval` step that reads one registers each value it writes as a secret. A short field such as `1` or
@@ -246,6 +250,16 @@ It names a status outside the range HTTP defines. A nonstandard server can retur
 999, so such a scenario could pass before. This item accepts that break. A status outside the
 standard range is a typo more often than a deliberate match.
 
+### Other proposals on the `http` step
+
+Three approved items change the same step. This item composes with them as follows:
+
+| Item | How the two compose |
+|---|---|
+| [BE-0522](../BE-0522-parallel-http-requests/BE-0522-parallel-http-requests.md) | A `parallel` child writes `saveBody` after any status. The flag rule applies to that write too. |
+| [BE-0524](../BE-0524-http-step-exchange-evidence/BE-0524-http-step-exchange-evidence.md) | It masks the whole body of a request that used a secret. The flag covers the excerpts that masking misses. |
+| [BE-0534](../BE-0534-http-step-body-wait/BE-0534-http-step-body-wait.md) | Its success check on `status` reads a list as membership. Its `until` and `failOn` stay body conditions. |
+
 ### Why a separate kind
 
 The existing kinds read a UI element, a page's traffic, or the device's pasteboard. Their names and
@@ -269,7 +283,7 @@ Each unit ends in a testable state, in this order:
    Also the escaping in `matches`, and the run-time checks for a bad pattern or path.
    Also the unquotable flag on a `saveBody` variable from a request that used a secret.
    Also the flag's carry-over through `eval` and `parseJson`, and the input cap.
-   Also the move of the path grammar and the cap into the assertions package.
+   Also the move of the path grammar and the cap into `bajutsu/common/scenario/`.
    No unit then ends in a state where a reason quotes the body of a request that used a secret.
 3. The `status` list on the `http` step, with the `timeout` wait.
    Also the 100 to 599 range check on both forms.
