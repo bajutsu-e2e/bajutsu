@@ -194,6 +194,12 @@ manifest は、文字列の葉がマスク済みです。一方で、再描画�
 ステップの `reason` も含みます。現状、その書き手は規則を持ちません。そこで run は、`${secrets.*}` の値と
 同じく、自身の出力にもパターンの処理を適用します。
 
+run ディレクトリの外にも、失敗したシナリオの `failure` の文字列を読む処理が 2 つあります。run 完了時の
+webhook（[BE-0099](../BE-0099-webhook-run-notifications/BE-0099-webhook-run-notifications-ja.md)）は、
+失敗の要約にこの文字列を載せて送ります。CI のジョブの中では、`github_actions.emit` がジョブのサマリの
+ファイルに書き足します。run は、`notify.emit` と `github_actions.emit` が読む前に、この文字列にもパターンの
+処理を適用します。
+
 **不透明なバイト列。** スクリーンショットと動画には、規則を適用しません。この限界は、
 [BE-0151](../BE-0151-screenshot-secret-capture-warning/BE-0151-screenshot-secret-capture-warning-ja.md)と
 同じく明記します。画素は、セレクタによるマスク
@@ -277,6 +283,8 @@ manifest に、一致した文字列、位置、それを含んでいた成果�
    - 文字列の葉と自由記述のテキスト向けの入口の追加
    - `\n` で分割した 1 行ずつの照合と、長さ 0 の一致の読み飛ばし
    - `with_values` の複製を含むすべての `Redactor` が共有する、ロック付きのカウンタの追加
+   - `Redactor.active` の判定への `patterns` の追加
+   - 追加の理由：現状の `redact_structure` は、`active` が偽なら入力をそのまま返すため
 3. **書き込み口と manifest の接続**
    - 書き込み口の構造を持つ経路とテキストの経路への適用と、スナップショットの除外
    - 「規則を適用する場所」に挙げた描画へのすべての入力への適用（描画後の出力には自由記述の処理を当てない）
@@ -288,6 +296,7 @@ manifest に、一致した文字列、位置、それを含んでいた成果�
      [BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary-ja.md)
    - run ごとに 1 回だけ作る共有カウンタと、すべての `Redactor` へのその受け渡し
    - run 自身の出力へのパターン処理の適用（`serve` の `console.log` に一致を残さないため）
+   - webhook と CI のジョブのサマリが読む前の、各結果の `failure` へのパターン処理の適用
    - `manifest.json` の最初の書き込みは、その時点までの件数の `redactionRules` を含めて維持
    - `report.html`、`junit.xml`、`ctrf.json` の後での、最終的な件数による manifest の書き直し
    - 両方の書き込みで、本体のマスクの後に行う `redactionRules` の差し込み

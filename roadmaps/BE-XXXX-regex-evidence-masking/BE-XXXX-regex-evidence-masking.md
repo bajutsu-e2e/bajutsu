@@ -189,6 +189,12 @@ Under `serve`, the worker also writes `console.log` into the run directory. It h
 printed, including step `reason` text. Its writer holds no rules today. The run applies the pass to
 its own printed output, as it already does for `${secrets.*}` values.
 
+Two more consumers read a failing scenario's `failure` text outside the run directory. The
+run-completion webhook posts it for each scenario that did not pass
+([BE-0099](../BE-0099-webhook-run-notifications/BE-0099-webhook-run-notifications.md)). Inside
+a CI job, `github_actions.emit` appends it to the job summary file. The run applies the pass to that
+text before `notify.emit` and `github_actions.emit` read it.
+
 **Opaque bytes.** No rule applies to screenshots or video. This item states that limit, as
 [BE-0151](../BE-0151-screenshot-secret-capture-warning/BE-0151-screenshot-secret-capture-warning.md)
 does. Selector masking covers pixels
@@ -275,6 +281,8 @@ also shows a second rule written against the percent-encoded form.
    - Split on `\n`, match line by line, and skip zero-length matches.
    - Add the counter object with its lock. Every `Redactor` shares it, including `with_values`
      clones.
+   - Count `patterns` in `Redactor.active`. Today `redact_structure` returns its input unchanged
+     when `active` is false. A config with rules and no secret value would then mask nothing.
 3. **Wire the sink and the manifest.**
    - Apply the pass at the sink's structured and text paths. Exempt the snapshot.
    - Apply the pass to every render input that *Where a rule applies* lists. Keep the free-text
@@ -289,6 +297,8 @@ also shows a second rule written against the percent-encoded form.
    - Create the shared counter once per run and pass it to every `Redactor`.
    - Apply the pass to the run's printed output, so the `serve` worker's `console.log` holds no
      match.
+   - Apply the pass to each result's `failure` text before the webhook and the CI job summary read
+     it.
    - Keep the first write of `manifest.json`, with `redactionRules` from the counts so far. Rewrite
      the manifest after `report.html`, `junit.xml`, and `ctrf.json` with the final counts. Redact the
      body before inserting `redactionRules`.
