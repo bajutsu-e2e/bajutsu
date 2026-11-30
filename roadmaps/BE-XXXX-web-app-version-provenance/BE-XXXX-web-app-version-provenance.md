@@ -73,9 +73,9 @@ The second form reads the output of a `beforeRun` entry.
 
 The runner reads the value once per run. It reads after the target's `beforeRun` entries finish. An entry may start the server that answers. The read comes before the first scenario lease.
 
-For `from: url`, the runner sends one `GET` request. The whole read, redirects included, has a 10-second timeout. It sends no credentials. It follows at most five redirects, all inside the same origin. It reads at most 64 KiB of the body and parses the body as JSON. It takes the value at `jsonPath`, and the value at `commitPath` when given. A value must be a string or a number. For a number, the runner keeps the digits as the body wrote them, so `1.10` stays `1.10`. The runner stores the text with surrounding spaces removed. It makes no retry and waits for nothing. The read adds at most six requests to the run.
+For `from: url`, the runner sends one `GET` request. The whole read, redirects included, has a 10-second timeout. It sends no credentials. It follows at most five redirects, all inside the same origin. It reads at most 64 KiB of the body and parses the body as JSON. Any parse error, an excessive nesting depth included, records `version-body-unparsable`. It takes the value at `jsonPath`, and the value at `commitPath` when given. A value must be a string or a number. For a number, the runner keeps the digits as the body wrote them, so `1.10` stays `1.10`. The runner stores the text with surrounding spaces removed. A value left empty counts as missing and records `json-path-missing`. It makes no retry and waits for nothing. The read adds at most six requests to the run.
 
-For `from: hook`, the runner takes the value from the named `beforeRun` entry's output. The entry already wrote it to `$BAJUTSU_OUTPUT`, the sole source.
+For `from: hook`, the runner takes the value from the named `beforeRun` entry's output. The entry already wrote it to `$BAJUTSU_OUTPUT`, the sole source. The runner removes surrounding spaces here too. A value left empty counts as missing and records `hook-output-missing`.
 
 Neither read involves a Large Language Model (LLM). The value is metadata and enters no verdict.
 
@@ -88,17 +88,17 @@ The runner adds an `app` group to the web target's entry under `provenance.targe
 | `app.version` | The text read from the site or the `beforeRun` entry |
 | `appSource.commit` | The deployed commit, when `commitPath` or `commitKey` names a key |
 
-A value the runner could not read follows BE-0506. The key stays in the stamp with `null`. The sibling `unavailable` mapping names a reason from a fixed set. A raw error message never enters the stamp, because it can carry a server name or a token. The commit reuses the BE-0506 key for an app's build commit. A reader then finds that fact under one key on every platform. The group has no `uncommitted` key, since a deployed site has no working tree to compare.
+A value the runner could not read follows BE-0506. The key stays in the stamp with `null`. The sibling `unavailable` mapping names a reason from a fixed set. A raw error message never enters the stamp, because it can carry a server name or a token. The commit reuses the BE-0506 key for an app's build commit. A reader then finds that fact under one key on every platform. The group has no `uncommitted` key, since a deployed site has no working tree to compare. The `app` group likewise carries `version` alone. It has no `hash`, `hashKind`, or `buildNumber` key, since a deployed site serves no binary to hash. Their absence is an omission rather than a gap, so no writer prints a reason for them.
 
 This item adds five codes. Each reason applies to the key that the runner could not read. A body with a readable `jsonPath` and nothing at `commitPath` still records the version.
 
 | Code | Meaning |
 |---|---|
-| `version-fetch-failed` | The request did not connect, timed out, or left the origin, or passed the redirect limit |
+| `version-fetch-failed` | The request did not connect, timed out, left the origin, or exceeded the redirect limit |
 | `version-http-error` | The response status was not 2xx |
 | `version-body-unparsable` | The body was too large, was not JSON, or held a value that is neither a string nor a number |
-| `json-path-missing` | The JSON body holds nothing at a configured path |
-| `hook-output-missing` | The named entry wrote no value for the configured key |
+| `json-path-missing` | The JSON body holds nothing, or empty text, at a configured path |
+| `hook-output-missing` | The named entry wrote no value, or an empty one, for the configured key |
 
 Readers treat a run without these keys as an older run, as they do for BE-0506. The manifest `schemaVersion` rises by one, following that item.
 
@@ -132,7 +132,7 @@ Today `_run_provenance` mirrors three scalars of the stamp onto the serve job re
 4. Show the version in `ctrf.json`, `report.html`, and the serve record. Add the history filter and the new serve record child table with its database migration.
 5. Document the keys in `docs/` and `docs/ja/`. Update `DESIGN.md` and `docs/architecture.md` where they describe `provenance`.
 
-Each unit carries its own unit tests. The reader test serves a small JSON document from a local test server. It checks the value and the optional commit. It also checks each of the five codes, one setup per code. The setups are a closed port and a 500 response. They also include a body that is not JSON, a missing path, and an entry that wrote no key. A body `{"version": 1.10}` records `"1.10"`.
+Each unit carries its own unit tests. The reader test serves a small JSON document from a local test server. It checks the value and the optional commit. It also checks each of the five codes, one setup per code. The setups are a closed port and a 500 response. They also include a body that is not JSON, a missing path, and an entry that wrote no key. A body `{"version": 1.10}` records `"1.10"`. A body over 64 KiB records `version-body-unparsable`. So does an object at `jsonPath`. A body nested deeper than the parser allows records the same code, and the run keeps its verdict. An empty value records the missing code of its form.
 A schema test loads a `from: hook` block with a masked entry and expects a refusal.
 
 A redirect test checks that a redirect off the origin records `version-fetch-failed`. A redirect loop records the same code. A gap test points a target at an endpoint that is down. It checks that the verdict equals the verdict of the same run without `subject.version`.
