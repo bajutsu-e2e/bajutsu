@@ -43,8 +43,8 @@ run that does not pass. The actual image and the diff show the whole page. A rea
 layout broke without paging through screens.
 
 Take a page taller than the viewport whose footer changes. After this ships, a `visual` assertion
-with `fullPage: true` fails on that page. The run's evidence then holds the full-page actual image
-and its diff. The same change passes a viewport assertion today, and that gap is what this item
+with `fullPage: true` fails on that page. The run's evidence then holds the full-page actual image. When the change keeps
+the page's height, it also holds the diff. The same change passes a viewport assertion today, and that gap is what this item
 closes.
 
 ## Detailed design
@@ -182,7 +182,7 @@ comes through the reads that `query()` makes, iframes included.
 Right after the shutter, the driver reads the scroll offset and the document identity again. The
 identity is the Uniform Resource Locator (URL) without its fragment, and `performance.timeOrigin`.
 The identity ignores a change of fragment alone. A scroll it causes already shows in the offset. A scroll-spy
-that rewrites the fragment as the reader moves would otherwise fail the assertion. As a result, the identity misses a hash router that swaps the view on a fragment change. It misses any other change
+that rewrites the fragment as the reader moves would otherwise fail the assertion. The trade-off is that the identity misses a hash router that swaps the view on a fragment change. It misses any other change
 without a document navigation or a scroll too. The author waits for that content before the
 assertion.
 
@@ -295,8 +295,12 @@ Horizontal overflow does not count.
 
 The second quantity is the hidden height of each qualifying scroller. A qualifying scroller has a
 computed `overflow-y` of `auto` or `scroll`. Its hidden height is its `scrollHeight` minus its
-`clientHeight`. The set leaves out the document's scrolling element. It also leaves out the body
-when the body's overflow propagates to the viewport.
+`clientHeight`. The set leaves out the top
+document's scrolling element. It also leaves out the top document's body when the body's overflow
+propagates to the viewport. The document inside each iframe counts as a scroller, cross-origin
+iframes included. A full-page capture never expands an iframe. Its hidden height uses its scrolling
+element. The value is that element's `scrollHeight` minus its `clientHeight`. The exclusions below
+apply to the iframe element.
 
 The set also leaves out scrollers the user cannot see.
 
@@ -374,7 +378,7 @@ confirms that `fullPage` takes the same path. Codegen never emits a viewport che
 | Capture | First run the relayout and lazy-load fixture on each engine. If the default engine shows either, stop and return to design. Then add the opt-in full-page protocol on the shared capture path, with the web driver as its one provider. Make `capture_actual` take one image per mode that a capture point asks for. Refuse an image over the pixel budget before the shutter, and check it again before the compare. Name the changed axis on a size mismatch. Fail on a horizontal band that the engine did not capture. |
 | Coordinate mapping | Return the tree from the same moment as the image. Mark the elements of an iframe that changed around the shutter. Map its frames to image pixels inside the web driver. Measure fixed and sticky placement per engine there. Return the document's vertical overflow and each qualifying scroller's hidden height alongside the tree, read at that same moment. Decide the inner-scroll verdict from those numbers in the visual assertion layer, with a message naming the largest scroller. |
 | Tests | Cover a page taller than the viewport, an `exclude` selector below the first screen, and an `element` taller than the viewport. |
-| Tests, continued | Cover a page over the capture cap, the placement fixture on each engine, a scroll between the tree read and the shutter (the retake, then the error after the last attempt), a scroll before the poll's later tree read that must not move a mask, a navigation between the tree read and the shutter, an element that maps outside the image, a pinned document with a scrolling wrapper and no selector, a pinned document that overflows only horizontally and scrolls a wrapper (must fail), a pinned shell whose document overflows by a margin's height (must fail), a wrapper whose content fits but holds a scrolling list (must fail), a selector that resolves to an element marked unmappable (must fail, naming the element), a long document whose root sets `overflow-y: scroll` (must pass), a hidden `html` with a scrolling body (must fail), an off-canvas drawer and a `visibility: hidden` scroller on a short page (must pass), a scroller hiding one pixel (must pass), a long document with a scrollable component (must pass), several panels that each hide less than the overflow but more once added up (must fail), a closed panel with `opacity: 0` (must pass), and a page whose hidden panels an `exclude` mask covers (must pass). Cover a fragment-only URL change around the shutter (no retake), a selector inside an iframe that navigates around the shutter (must fail), a changed iframe that no selector names (must not retake), a scroll height that differs from the baseline (the message names the axis), and a horizontally overflowing page on an engine that keeps the viewport width (must fail). Cover a capture point with both a viewport and a full-page assertion (one image each, each assertion reading its own), a scenario without `fullPage` (no full-page capture taken), an image over the pixel budget, a multi-engine run that asks for `fullPage`, an engine that relays out during capture, an engine whose capture starts a lazy load, and the preflight rejection on such an engine. Cover the preflight rejection on iOS and Android, including a `web:` block and an interrupt. Each test breaks once someone reverts its fix. |
+| Tests, continued | Cover a page over the capture cap, the placement fixture on each engine, a scroll between the tree read and the shutter (the retake, then the error after the last attempt), a scroll before the poll's later tree read that must not move a mask, a navigation between the tree read and the shutter, an element that maps outside the image, a pinned document with a scrolling wrapper and no selector, a pinned document that overflows only horizontally and scrolls a wrapper (must fail), a pinned shell whose document overflows by a margin's height (must fail), a wrapper whose content fits but holds a scrolling list (must fail), a selector that resolves to an element marked unmappable (must fail, naming the element), a long document whose root sets `overflow-y: scroll` (must pass), a hidden `html` with a scrolling body (must fail), an off-canvas drawer and a `visibility: hidden` scroller on a short page (must pass), a scroller hiding one pixel (must pass), a long document with a scrollable component (must pass), several panels that each hide less than the overflow but more once added up (must fail), a closed panel with `opacity: 0` (must pass), and a page whose hidden panels an `exclude` mask covers (must pass). Cover a fragment-only URL change around the shutter (no retake), a selector inside an iframe that navigates around the shutter (must fail), a changed iframe that no selector names (must not retake), a scroll height that differs from the baseline (the message names the axis), a horizontally overflowing page on an engine that keeps the viewport width (must fail), and a shell that embeds a tall, internally scrolling iframe (must fail). Cover a capture point with both a viewport and a full-page assertion (one image each, each assertion reading its own), a scenario without `fullPage` (no full-page capture taken), an image over the pixel budget, a multi-engine run that asks for `fullPage`, an engine that relays out during capture, an engine whose capture starts a lazy load, and the preflight rejection on such an engine. Cover the preflight rejection on iOS and Android, including a `web:` block and an interrupt. Each test breaks once someone reverts its fix. |
 | Documentation | Update the scenario reference and `docs/architecture.md`, together with their `docs/ja/` mirrors. |
 
 ## Alternatives considered
