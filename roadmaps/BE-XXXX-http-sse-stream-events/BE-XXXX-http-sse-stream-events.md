@@ -102,7 +102,7 @@ leaves room for other protocols.
 | `timeout` | A required bound on the whole step. An unbounded wait would break the determinism rule. |
 | `idleTimeout` | Bounds the gap between two chunks. It defaults to `timeout`. |
 | `maxEvents`, `maxBytes` | Cap the event count and the total bytes received. The defaults are 10,000 events and 16 MiB. A scenario raises them for a stream that legitimately sends more. |
-| `status` | The step still checks the response status once. A status other than `status` fails the step. With `status` omitted, a status outside 2xx does the same. A `status` outside 2xx on a step with a `stream` block fails at load time. A plain `http` step already covers a request that the server turns down. |
+| `status` | The step still checks the response status once. A response whose status differs from the configured value fails the step. With the key omitted, any status outside 2xx fails it instead. A configured value outside 2xx on a step with a `stream` block fails at load time, since a plain `http` step already covers a request that the server turns down. |
 | Media type | A media type other than `text/event-stream` fails the step. The match ignores case and parameters, so a `text/event-stream; charset=utf-8` response passes. |
 | `http.timeout`, `saveBody` | The `stream` block refuses both at load time. `http.timeout` is the status wait of [BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait.md). A stream cannot repeat, and the raw body has no single value to save. |
 
@@ -194,8 +194,8 @@ means an analytics event from the app
 | Key | Check |
 |---|---|
 | `include`, `exclude` | List the event names that must, or must not, appear. |
-| `order` | Lists names that must appear in that relative order. Other events may sit between them. |
-| `name` with `count` | Reuses the existing count comparison (`equals`, `atLeast`, `atMost`). |
+| `order` | Lists names that must appear in that relative order. Other events may sit between them. A listed name that never appears fails the assertion. |
+| `count` | Reuses the existing count comparison (`equals`, `atLeast`, `atMost`). Without a `name`, it counts every saved event. With a `name`, it counts the events of that name alone. |
 | `monotonic` | Reads the JSON in the `data` of each checked event and requires the number at the given key to rise strictly. |
 
 By default, `monotonic` checks all events. With a `name`, it checks the events of that name alone. The key uses the path grammar of the
@@ -204,6 +204,7 @@ does not pass in these cases:
 
 - A checked event's `data` is not JSON.
 - A checked event lacks the key.
+- A checked event's value at the key is not a number.
 - The list holds no checked event, so a misspelled `name` cannot pass by matching nothing.
 
 Scoping by `name` has one more use. A stream may end with a non-JSON marker under its own event name.
