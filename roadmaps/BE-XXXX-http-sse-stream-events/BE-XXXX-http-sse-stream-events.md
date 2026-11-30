@@ -24,7 +24,7 @@ call.
 
 ## Motivation
 
-Streaming is now common in an Application Programming Interface (API). Examples include
+An Application Programming Interface (API) now often streams its response. Examples include
 generative-AI replies, progress feeds for long jobs, and live updates. The final body alone cannot
 show whether such an API behaved. A scenario needs to know these facts:
 
