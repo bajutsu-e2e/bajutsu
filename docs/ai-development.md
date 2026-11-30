@@ -848,7 +848,8 @@ request from a branch in this repository automatically. The credential is a Clau
 subscription token, or an Amazon Bedrock role plus a `BEDROCK_MODEL_ID` variable. The
 [`claude-review`](../.github/workflows/claude-review.yml) workflow runs the review.
 
-It reviews when a PR opens or reopens. Someone requests each later pass (BE-0347; see **On demand**
+It reviews when a PR opens, and on a reopen while the limit below leaves a pass unspent. Someone
+requests each later pass (BE-0347; see **On demand**
 below), up to the limit described next. It does not re-review on every push. It reviews against the
 [`.github/claude-review-prompt.md`](../.github/claude-review-prompt.md) contract. It posts inline
 line-level comments, with `suggestion` blocks where a fix is mechanical. It posts no top-level

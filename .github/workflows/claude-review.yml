@@ -218,6 +218,7 @@ jobs:
           if [ -f scripts/claude_review_pass.py ]; then
             python3 scripts/claude_review_pass.py plan
           else
+            echo "::warning::scripts/claude_review_pass.py is missing: reviewing the full diff and recording no pass. Expected only on the pull request that introduces the script."
             echo "mode=full" >> "$GITHUB_OUTPUT"
           fi
 

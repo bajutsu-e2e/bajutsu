@@ -780,7 +780,7 @@ tests cover <…>.
 `claude-review` Environment にプロバイダーの資格情報が設定されると、**Claude Code** が pull request を自動でレビューします。
 資格情報は、Claude Code サブスクリプションのトークン、または Amazon Bedrock のロールと `BEDROCK_MODEL_ID` 変数です。
 対象は同一リポジトリのブランチからの pull request で、フォークの PR はオンデマンドです（後述します）。
-[`claude-review`](../../.github/workflows/claude-review.yml) ワークフローから走り、PR がオープンしたときと再オープンしたときにレビューします。
+[`claude-review`](../../.github/workflows/claude-review.yml) ワークフローから走ります。PR がオープンしたときにレビューし、再オープンのときは次に述べる上限に残りがある場合だけレビューします。
 以後は依頼を受けたときだけ、次に述べる上限まで走ります。プッシュのたびの再レビューはあえてしません（BE-0347。後述の「オンデマンド」を参照してください）。
 
 レビューは、[`.github/claude-review-prompt.md`](../../.github/claude-review-prompt.md) の契約に照らして行います。
@@ -805,7 +805,7 @@ tests cover <…>.
 
 上限は [`scripts/claude_review_pass.py`](../../scripts/claude_review_pass.py) が適用し、実行した回数は pull request 上の 1 件のコメントに記録します。失敗した実行は回数に数えません。
 各回には投稿済みの指摘の一覧も渡し、再投稿しないよう指示します。
-その代わり、1 回目が変更のない行で見落とした問題は指摘されないままになります。この取引は意図したものです。
+その代わり、1 回目が変更のない行で見落とした問題は指摘されないままになります。これは意図したトレードオフです。
 
 資格情報を用意するまでは、ワークフローは休眠状態の green no-op で、何も投稿せず、マージを妨げることもありません。
 したがって、まだレビューが付かないのは Environment が未設定なだけです。

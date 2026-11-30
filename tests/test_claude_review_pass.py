@@ -64,11 +64,18 @@ def test_the_ledger_comment_is_not_counted_as_a_finding() -> None:
     assert not crp.ledger_body(crp.Ledger(1, "aaa"), PREFIX).startswith(PREFIX)
 
 
-@pytest.mark.parametrize("has_delta", [True, False])
-def test_a_verification_pass_forbids_unchanged_lines(has_delta: bool) -> None:
-    text = crp.scope_section(crp.Plan("verify", 1, "aaa"), has_delta=has_delta)
+def test_a_verification_pass_forbids_unchanged_lines() -> None:
+    text = crp.scope_section(crp.Plan("verify", 1, "aaa"), has_delta=True)
     assert "nothing on unchanged lines" in text
-    assert (str(crp.DELTA_PATH) in text) is has_delta
+    assert str(crp.DELTA_PATH) in text
+
+
+def test_a_verification_pass_without_a_delta_narrows_by_severity_alone() -> None:
+    """The reviewer cannot tell which lines changed, so it must not be told to skip unchanged ones."""
+    text = crp.scope_section(crp.Plan("verify", 1, "aaa"), has_delta=False)
+    assert "whole pull request diff is in scope" in text
+    assert "unchanged lines" not in text
+    assert "no prose-quality findings" in text
 
 
 class _FakeGh:
@@ -137,7 +144,7 @@ def test_plan_survives_a_delta_that_cannot_be_fetched(
     finding: dict[str, object] = {"body": f"{PREFIX} — issue", "sha": "aaa"}
     output = _install(monkeypatch, tmp_path, _FakeGh([], [finding], diff_status=1))
     crp.main(["plan"])
-    assert "Comment only on lines changed since commit aaa" in output.read_text(encoding="utf-8")
+    assert "changes since commit aaa could not be fetched" in output.read_text(encoding="utf-8")
     assert not (tmp_path / crp.DELTA_PATH).exists()
 
 

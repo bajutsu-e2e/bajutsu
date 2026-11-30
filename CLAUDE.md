@@ -232,8 +232,8 @@ colliding or regressing each other. Full guide: [`docs/ai-development.md`](docs/
   human still decides when it goes ready.
 - **The live review is two passes, then it ends.** The first pass reads the whole diff. The second
   checks only what changed since, and later requests are skipped unless one writes
-  `@claude review full`. A finding is advisory: fix a real defect, and decline any other finding with
-  a stated reason before resolving the thread. Mechanism:
+  `@claude review full`. A finding is advisory: fix a real defect, and fix or decline any other
+  finding with a stated reason before resolving the thread. Mechanism:
   [`docs/ai-development.md`](docs/ai-development.md#responding-to-pr-review-comments).
 
 ## Conventions

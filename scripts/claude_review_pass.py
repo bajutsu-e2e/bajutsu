@@ -90,17 +90,19 @@ def scope_section(plan: Plan, *, has_delta: bool) -> str:
     """The sentence of the review prompt that states what this pass may comment on."""
     if plan.mode != "verify":
         return _FULL_SCOPE
-    source = (
-        f"Read {DELTA_PATH} for the changes since commit {plan.base}, and comment only on lines "
-        "that appear both there and in the pull request diff."
-        if has_delta
-        else f"Comment only on lines changed since commit {plan.base}."
-    )
+    floor = "Post only a correctness bug, a security hole, or a prime-directive violation"
+    if not has_delta:
+        # The reviewer's tools cannot diff from an arbitrary commit, so only severity can narrow it.
+        return (
+            f"This is a verification pass, the last one. The changes since commit {plan.base} could "
+            f"not be fetched, so the whole pull request diff is in scope. {floor}, and no "
+            "prose-quality findings."
+        )
     return (
-        f"This is a verification pass, the last one. {source} Post only a correctness bug, a "
-        "security hole, or a prime-directive violation that those changes introduced, including a "
-        "fix of an earlier finding that is wrong. Post no prose-quality findings and nothing on "
-        "unchanged lines."
+        f"This is a verification pass, the last one. Read {DELTA_PATH} for the changes since commit "
+        f"{plan.base}, and comment only on lines that appear both there and in the pull request diff. "
+        f"{floor} that those changes introduced, including a fix of an earlier finding that is "
+        "wrong. Post no prose-quality findings and nothing on unchanged lines."
     )
 
 
