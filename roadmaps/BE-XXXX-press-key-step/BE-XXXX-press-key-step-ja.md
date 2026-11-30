@@ -39,14 +39,16 @@
 - press: ArrowDown                        # { key: ArrowDown } の省略形
 - press: { key: Enter }
 - press: { key: Tab, count: 2 }
-- press: { key: Escape, into: { id: dialog.root } }
+- press: { key: Escape, into: { id: city-search } }
 ```
 
 | フィールド | 意味 |
 |---|---|
 | `key` | 下の語彙にある名前を 1 つ指定します。必須です。 |
 | `count` | キーを押す回数です。デフォルトは 1 で、固定の上限があります。 |
-| `into` | 省略可能なセレクターです。`type` と同じく、先にタップしてフォーカスを移します。 |
+| `into` | フォーカスできる要素を指す、省略可能なセレクターです。`type` と同じく、先にタップしてフォーカスを移します。 |
+
+フォーカスできない入れ物をタップしても、フォーカスは移らず、キーはそこへ届きません。preflight はそれを検出できません。作者は、入れ物ではなくフィールドを指定します。
 
 `into` がないときは、その時点でフォーカスを持つ要素へキーが届きます。文字列だけを書くと、`{ key: <文字列> }` の省略形になります。
 
@@ -65,7 +67,7 @@
 
 ### preflight と capability
 
-各バックエンドは、送れるキーを capability のトークンで宣言します。トークンはキーごとに 1 つです。形式は
+各バックエンドは、送れるキーを capability のトークンで宣言します。トークンはキーごとに 1 つです。バックエンドは、対応づけを足す単位と同じ単位で、自分のトークンを宣言します。バックエンドがキーのトークンを宣言するのは、そのキーを送れるようになってからです。そうすれば、下の保証は、マージされたどの単位の後でも成り立ちます。最初の単位がトークンの名前を足した時点では、まだどのバックエンドも宣言しないので、preflight はすべての `press` を止めます。形式は
 [BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities-ja.md)
 の操作ごとのトークンに合わせます。preflight は、すべての `press` ステップをキーのトークンへ対応づけます。
 [BE-0128](../BE-0128-device-step-capability-preflight/BE-0128-device-step-capability-preflight-ja.md)
@@ -102,7 +104,9 @@ Android では、キーは次のキーコードに対応します。
 | Home、End | `KEYCODE_MOVE_HOME`、`KEYCODE_MOVE_END` |
 | PageUp、PageDown | `KEYCODE_PAGE_UP`、`KEYCODE_PAGE_DOWN` |
 
-iOS のエンドポイントは、既存の `/deleteText` と同じ形にします。2 つのキーは、定数の名前が語彙と合わないので、対応を明記します。`XCUIKeyboardKey.delete` はバックスペースです。BE-0265 の `delete` ステップも、この定数を続けて入力しています。そこで `Backspace` は `XCUIKeyboardKey.delete` に、`Delete` は `XCUIKeyboardKey.forwardDelete` に対応づけます。
+iOS のエンドポイントは、既存の `/deleteText` と同じ形にします。いくつかのキーは、定数の名前が語彙と合わないので、対応を明記します。`Enter` は、テンキーの Enter である `XCUIKeyboardKey.enter` ではなく、`XCUIKeyboardKey.return` に対応づけます。矢印キーは、`upArrow`、`downArrow`、`leftArrow`、`rightArrow` に対応づけます。
+
+`XCUIKeyboardKey.delete` はバックスペースです。BE-0265 の `delete` ステップも、この定数を続けて入力しています。そこで `Backspace` は `XCUIKeyboardKey.delete` に、`Delete` は `XCUIKeyboardKey.forwardDelete` に対応づけます。
 
 iOS の対応は、実装時に測ります。BE-0265 と BE-0489 も、それぞれのメソッドで同じ測定をしました。キーイベントがアプリに届くかは、Simulator のハードウェアキーボードの設定によって変わる可能性があります。アプリが観測しないキーは、届いても何も起こらないことがあります。実装では、Simulator 上で動作を示せたキーを記録します。iOS バックエンドは、そのキーだけを宣言します。ほかのキーは宣言しないので、preflight がわかりやすいエラーで止めます。
 
@@ -130,21 +134,20 @@ web ビューのコンテキストドライバーは、テキスト編集ステ�
 
 ### 既存のステップとの関係
 
-`press: Backspace` は、生のキーを送ります。BE-0265 の `delete` は、フォーカスしたフィールドから指定した文字数を消します。`press: { key: Backspace, count: N }` は、フィールドを意識せずに同じキーを送ります。フィールドの文字を編集するなら `delete` を、キーそのものを確かめるなら `press` を使います。`submit` つきの `type` は、入力の後に Enter を押します。`press: Enter` は、直前に `type` がない場合を受け持ちます。`back` は、システムの戻るステップのままです。
+`press: Backspace` は、生のキーを送ります。BE-0265 の `delete` は、フォーカスしたフィールドから指定した文字数を消します。`press: { key: Backspace, count: N }` は、フィールドを意識せずに同じキーを送ります。フィールドの文字を編集するなら `delete` を、キーそのものを確かめるなら `press` を使います。`type` は `submit` フラグを宣言していますが、いまは、ハンドラーとドライバーのどちらも、このフラグに従って動きません。シナリオで Enter を押すには、`press: Enter` を使います。`back` は、システムの戻るステップのままです。
 
 ### コード生成
 
-各エミッターは、ステップをネイティブの呼び出しへ対応づけます。`// TODO` のスタブではなく、実際のコードを出力します。Playwright は `keyboard.press`、UI Automator は `pressKeyCode`、XCUITest は型付きの `XCUIKeyboardKey` を使います。iOS バックエンドが宣言していないキーには、XCUITest のエミッターが `CodegenError`（BE-0297）を送出します。効果の保証がない呼び出しは出力しません。
+各エミッターは、ステップをネイティブの呼び出しへ対応づけます。`// TODO` のスタブではなく、実際のコードを出力します。Playwright は `keyboard.press`、UI Automator は `pressKeyCode`、XCUITest は型付きの `XCUIKeyboardKey` を使います。iOS バックエンドの静的な宣言に含まれないキーには、XCUITest のエミッターが `CodegenError`（BE-0297）を送出します。静的な宣言とは、ドライバーが公開する集合です。`capabilities_for_run` がホストごとに絞る集合ではありません。コード生成は Simulator につながらないので、後者を評価できないからです。エミッターは、iOS バックエンドが宣言しないキーの呼び出しを出力しません。ただし、キーボードの設定で実行時の集合が絞られるホストでは、出力した呼び出しが何も起こさないことがあります。実行時なら preflight がその呼び出しを止めます。
 
 ### 作業分解（MECE）
 
-1. シナリオモデルとロード時の検証（語彙、省略形、`count`、`into`）。
-2. ドライバーのメソッドと web バックエンド、および `pressKey` の gesture と `key`、`count` のフィールド。
-3. Android バックエンドの対応づけ。
-4. iOS のランナーエンドポイントとドライバーの対応づけ、および実装時のキーの測定。
-5. capability のトークン、`web:` と `app:` の中までの検査、`web:` 内の位置の規則。
-6. 3 つのエミッターのコード生成。
-7. 日英のドキュメントと、Escape でダイアログを閉じるショーケースのシナリオ。
+1. シナリオモデルとロード時の検証（語彙、省略形、`count`、`into`）、まだどのバックエンドも宣言しないキーのトークン、`web:` と `app:` の中までの検査、`web:` 内の位置の規則。
+2. ドライバーのメソッド、web バックエンドとそのキーのトークン、`pressKey` の gesture と `key`、`count` のフィールド。
+3. Android バックエンドの対応づけと、そのキーのトークン。
+4. iOS のランナーエンドポイントとドライバーの対応づけ（そのキーのトークン、実装時のキーの測定）。
+5. 3 つのエミッターのコード生成。
+6. 日英のドキュメントと、Escape でダイアログを閉じるショーケースのシナリオ。
 
 ## 検討した代替案
 
@@ -164,11 +167,10 @@ web ビューのコンテキストドライバーは、テキスト編集ステ�
 > 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
 > ともに記録します。
 
-- [ ] シナリオモデルとロード時の検証
-- [ ] ドライバーのメソッド、web バックエンド、actuation のフィールド
-- [ ] Android バックエンドの対応づけ
-- [ ] iOS のランナーエンドポイントとドライバーの対応づけ
-- [ ] capability のトークン、preflight の対応づけ、`web:` 内の位置の規則
+- [ ] シナリオモデル、ロード時の検証、preflight の検査
+- [ ] ドライバーのメソッド、web バックエンドとキーのトークン、actuation のフィールド
+- [ ] Android バックエンドの対応づけとキーのトークン
+- [ ] iOS のランナーエンドポイント、ドライバーの対応づけ、キーのトークン
 - [ ] 3 つのエミッターのコード生成
 - [ ] 日英のドキュメントとショーケースのシナリオ
 

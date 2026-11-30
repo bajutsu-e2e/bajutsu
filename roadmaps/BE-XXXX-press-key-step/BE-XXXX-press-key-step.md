@@ -55,14 +55,16 @@ without the key, the same scenario fails in preflight. The error names the key a
 - press: ArrowDown                        # shorthand for { key: ArrowDown }
 - press: { key: Enter }
 - press: { key: Tab, count: 2 }
-- press: { key: Escape, into: { id: dialog.root } }
+- press: { key: Escape, into: { id: city-search } }
 ```
 
 | Field | Meaning |
 |---|---|
 | `key` | One name from the vocabulary below. Required. |
 | `count` | How many times to press the key. Defaults to 1. A fixed upper bound caps it. |
-| `into` | An optional selector. The step taps it first to focus it, as `type` does. |
+| `into` | An optional selector naming a focusable element. The step taps it first to focus it, as `type` does. |
+
+A tap on a non-focusable container leaves focus elsewhere, so the key would not reach it. Preflight cannot see that. The author names a field, not a container.
 
 Without `into`, the key goes to the element that holds focus at that moment. A bare string is the
 shorthand for `{ key: <string> }`.
@@ -92,6 +94,12 @@ per-operation tokens of
 Preflight maps each `press` step to its key's token. It reuses the mechanism that
 [BE-0128](../BE-0128-device-step-capability-preflight/BE-0128-device-step-capability-preflight.md)
 built for device-control steps.
+
+A backend declares its tokens in the same unit that adds its mapping. It declares a key's token once
+it can send that key. The guarantee below then holds after every merged unit.
+
+Until a backend's unit lands, no backend declares the tokens that unit 1 adds. Preflight blocks
+every `press` in the meantime.
 
 A scenario that asks for an undeclared key fails before the run. The error names the key and the
 backend. A backend sends no key outside its declaration. The step cannot fail midway on a missing
@@ -134,10 +142,13 @@ On Android, the keys map to these key codes:
 | Home, End | `KEYCODE_MOVE_HOME`, `KEYCODE_MOVE_END` |
 | PageUp, PageDown | `KEYCODE_PAGE_UP`, `KEYCODE_PAGE_DOWN` |
 
-On iOS, the endpoint follows the style of the existing `/deleteText`. Two keys need an explicit
-mapping, because the constants do not match the vocabulary by name. `XCUIKeyboardKey.delete` is
-backspace, and the `delete` step of BE-0265 types a run of it. `Backspace` maps to
-`XCUIKeyboardKey.delete`, and `Delete` maps to `XCUIKeyboardKey.forwardDelete`.
+On iOS, the endpoint follows the style of the existing `/deleteText`. Some keys need an explicit
+mapping, because the constants do not match the vocabulary by name. `Enter` maps to
+`XCUIKeyboardKey.return`, not `XCUIKeyboardKey.enter`, which is the numeric-keypad Enter. The arrows
+map to `upArrow`, `downArrow`, `leftArrow`, and `rightArrow`.
+
+`XCUIKeyboardKey.delete` is backspace, and the `delete` step of BE-0265 types a run of it. `Backspace`
+maps to `XCUIKeyboardKey.delete`, and `Delete` maps to `XCUIKeyboardKey.forwardDelete`.
 
 The iOS mapping needs a measurement during implementation. BE-0265 and BE-0489 measured their own
 methods the same way. Whether a key event reaches the app may depend on the Simulator's
@@ -184,25 +195,33 @@ the fixed vocabulary carries no secret. The record shows a reader what ran, at n
 
 `press: Backspace` sends a raw key. `delete` from BE-0265 removes a given number of characters from a
 field it focuses. `press: { key: Backspace, count: N }` sends the same key with no field in mind.
-Use `delete` to edit a field's text, and `press` when the test is about the key itself. `type` with `submit` presses Enter after typing.
-The `press: Enter` step covers the cases where no `type` precedes it. `back` stays the system-back step.
+Use `delete` to edit a field's text, and `press` when the test is about the key itself. `type` declares a `submit` flag, but no handler or driver acts on it today. The `press: Enter` step is how a scenario presses Enter. `back` stays the system-back step.
 
 ### Codegen
 
 Each emitter maps the step to a native call. Codegen emits real code and no `// TODO` stub.
 Playwright gets `keyboard.press`. UI Automator gets `pressKeyCode`. XCUITest gets a typed
-`XCUIKeyboardKey`. The XCUITest emitter raises `CodegenError` (BE-0297) for a key that the iOS
-backend does not declare. It emits no call that may do nothing.
+`XCUIKeyboardKey`.
+
+For iOS, the emitter works from the backend's static declaration, which the driver advertises. A key
+missing from that set raises `CodegenError` (BE-0297). Suppose the measurement makes
+`capabilities_for_run` narrow the set per machine. Codegen cannot follow that, because it has no
+Simulator attached. On a machine whose keyboard setting narrows the run's set, an emitted call may
+then do nothing. The run's preflight would have blocked that call.
 
 ### Work breakdown (MECE)
 
 1. Scenario model and load-time validation: the vocabulary, the shorthand, `count`, and `into`.
-2. Driver method and the web backend, with the `pressKey` gesture and the `key` and `count` fields.
-3. Android backend mapping.
-4. iOS runner endpoint and driver mapping, with the key measurement taken during implementation.
-5. Capability tokens, the preflight walk into `web:` and `app:`, and the `web:` location rule.
-6. Codegen for the three emitters.
-7. Bilingual docs and a showcase scenario that closes a dialog with Escape.
+   Preflight work lands in the same unit. It adds the key tokens, which no backend declares yet. It
+   adds the walk into `web:` and `app:`, and the `web:` location rule. Preflight then blocks every
+   `press` until a backend's own unit declares its tokens.
+2. Driver method and the web backend. The unit adds the web backend's key tokens, the `pressKey`
+   gesture, and its `key` and `count` fields.
+3. Android backend mapping, with its key tokens.
+4. iOS runner endpoint and driver mapping, with its key tokens. The key measurement taken during
+   implementation belongs here too.
+5. Codegen for the three emitters.
+6. Bilingual docs and a showcase scenario that closes a dialog with Escape.
 
 ## Alternatives considered
 
@@ -223,11 +242,10 @@ backend does not declare. It emits no call that may do nothing.
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Scenario model and load-time validation
-- [ ] Driver method, the web backend, and the actuation fields
-- [ ] Android backend mapping
-- [ ] iOS runner endpoint and driver mapping
-- [ ] Capability tokens, the preflight mapping, and the `web:` location rule
+- [ ] Scenario model, load-time validation, and the preflight check
+- [ ] Driver method, the web backend, its key tokens, and the actuation fields
+- [ ] Android backend mapping and key tokens
+- [ ] iOS runner endpoint, driver mapping, and key tokens
 - [ ] Codegen for the three emitters
 - [ ] Bilingual docs and a showcase scenario
 
