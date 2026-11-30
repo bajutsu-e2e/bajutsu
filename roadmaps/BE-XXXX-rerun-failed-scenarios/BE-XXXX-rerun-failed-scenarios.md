@@ -59,7 +59,9 @@ flakiness statistics.
 `--rerun-failed` takes a run ID or an evidence-store Uniform Resource Identifier (URI). A store URI
 looks like `s3://bucket/runs/<runId>`. The form comes from
 [BE-0110](../BE-0110-evidence-store-uri/BE-0110-evidence-store-uri.md), which defined it for uploads.
-A bare ID resolves under the local `runs/` directory. The command reads a store URI without writing.
+A bare ID resolves under the local `runs/` directory. It first passes the check for one path segment
+that `valid_run_id` applies. The selection logic then stays safe when a serve request supplies the ID.
+The command reads a store URI without writing.
 
 The command reads the earlier run's `manifest.json`. It collects every scenario entry whose verdict
 is not a pass. It also collects every cell under the manifest's top-level `notApplicable` key.
@@ -91,6 +93,12 @@ entry. A device-matrix run records the device coordinates. The same name can pas
 and not on another. The key pairs the name with those coordinates.
 The rerun replays each cell that did not pass on its own engine or device.
 It leaves the passing cells alone.
+The runner cannot do that today. A `--browsers` run runs one scenario list once for each engine.
+The device matrix forms its cells from `runsOn` conditions, with no per-cell input. This item adds
+both inputs to the runner:
+
+- `run_matrix_and_report` takes a scenario list for each engine.
+- `plan_device_matrix` takes an allow list of coordinates.
 
 Suppose every scenario passed and the manifest lists no `notApplicable` cell.
 The command says so and exits 0. It creates no run.
@@ -151,6 +159,11 @@ with an empty selection does. With a non-empty list and no cell to run, the comm
 run with no results. The evidence then records the list.
 
 The target comes from `--target`, or from the earlier run's manifest when it recorded one.
+The manifest fallback does not apply when every selected scenario declares its own `targets`.
+The command then derives the primary target as an ordinary run does
+([BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md)).
+The earlier run derived its recorded target the same way. Passing it back as `--target` could refuse a later
+file that declares a disjoint set.
 The command refuses a `--target` that differs from the recorded target.
 Such a rerun would confirm a different app than the one that did not pass.
 Some manifests record no target, such as one written before
@@ -160,9 +173,12 @@ It then refuses the rerun unless every selected scenario declares its own `targe
 
 ### Starting and recording the new run
 
-The new run is an ordinary run with a new run ID. Its manifest gains two additive fields.
+The new run is an ordinary run with a new run ID. Its manifest gains two fields and bumps
+`schemaVersion`, because the report renders one of them.
 One is `rerunOf: <runId>`. The other is `notFound`, which lists the scenarios the command could not
 match. A manifest without these fields reads as before.
+The rule that `manifest_dict` documents for `ok` changes with it. Today a run with passing results
+and a `notApplicable` record is `ok: true`. A rerun is the exception.
 The command never opens the earlier run's directory or its store objects for writing.
 
 The exit code follows the new run's verdict. A scenario in the "not found" list counts as not passing.
@@ -198,6 +214,10 @@ By default, `flakiness`, `audit --history`, and the
 [stats dashboard](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md) skip runs that carry
 `rerunOf`. An opt-in flag counts them. The earlier run stays counted.
 
+The manifest field alone does not reach every surface. The database-backed surfaces read the columns
+of a run record. `rerunOf` thus joins the run record as its own column, mirrored at record time
+beside `target`. A row older than the column reads as an ordinary run and stays counted.
+
 ### Out of scope
 
 A serve run-view button that reruns a run's non-passing scenarios waits for a later item. The button would call the same
@@ -208,9 +228,9 @@ selection logic. The command line needs to settle that logic first.
 | Unit | Content |
 |---|---|
 | 1 | Read the earlier run, local or store URI, and collect the cells that did not pass or did not apply |
-| 2 | Name and cell filter before the self-declaring check, the not-found list, and the snapshot-hash warning |
-| 3 | `--rerun-failed` flag, the target check, `rerunOf` and `notFound` in the manifest and reports, and the exit-code rule |
-| 4 | `stats`, `flakiness`, and `audit --history` skip rerun runs by default |
+| 2 | Name and cell filter (per-engine lists, coordinate allow list) before the self-declaring check, the not-found list, and the snapshot-hash warning |
+| 3 | `--rerun-failed` flag, the target check, `rerunOf` and `notFound` with a schema bump, and the exit-code rule |
+| 4 | Run record column, and `stats`, `flakiness`, `audit --history` skip rerun runs by default |
 | 5 | `docs/cli.md`, `docs/reporting.md`, and their `docs/ja/` mirrors |
 
 ## Alternatives considered
@@ -236,7 +256,7 @@ selection logic. The command line needs to settle that logic first.
 - [ ] Unit 1: read the earlier run and collect the cells that did not pass or did not apply
 - [ ] Unit 2: name and cell filter, not-found list, snapshot-hash warning
 - [ ] Unit 3: `--rerun-failed` and target check, `rerunOf` and `notFound` in reports, exit-code rule
-- [ ] Unit 4: `stats`, `flakiness`, and `audit --history` skip rerun runs by default
+- [ ] Unit 4: run record column, and rerun runs skipped by default
 - [ ] Unit 5: docs in both languages
 
 ## References
@@ -247,6 +267,7 @@ selection logic. The command line needs to settle that logic first.
 - [BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit.md) and
   [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md): `flakiness` and the stats dashboard.
 - [BE-0404](../BE-0404-collapse-project-layer/BE-0404-collapse-project-layer.md): the recorded `target`.
+- [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md): self-declaring scenarios.
 - [BE-0452](../BE-0452-target-config-restructure/BE-0452-target-config-restructure.md): the `notApplicable` records.
 - [BE-0513](../BE-0513-declarative-hook-conditions/BE-0513-declarative-hook-conditions.md): conditional `setup` and `cleanup` blocks.
 - [`roadmaps/README.md`](../README.md): the *Not adopting* entry on automatic retry.

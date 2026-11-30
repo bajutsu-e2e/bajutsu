@@ -40,8 +40,8 @@
 確かめる機能です。run を読んで、通らなかったものを探しはしません。
 
 この機能が入った後は、結果を直接確かめられます。`--rerun-failed` で始めた run には、指定した run で通らなかった
-シナリオと行だけが入ります。manifest の `rerunOf` から、その run へたどれます。対応付けられない
-シナリオは名前で一覧し、コマンドは 0 以外で終了します。利用者が `--tag` や `--exclude` で
+シナリオと行だけが入ります。manifest の `rerunOf` から、その run へたどれます。コマンドは、
+対応付けられないシナリオを名前で一覧に出し、0 以外で終了します。利用者が `--tag` や `--exclude` で
 外したものを除き、実行していないシナリオについて再実行が緑を報告することはありません。
 
 ## 詳細設計
@@ -55,7 +55,8 @@
 `--rerun-failed` は、run id か、evidence store の Uniform Resource Identifier（URI）を受け取ります。
 URI の例は `s3://bucket/runs/<runId>` です。この形式は、アップロード用に
 [BE-0110](../BE-0110-evidence-store-uri/BE-0110-evidence-store-uri-ja.md) が定めています。
-id だけを渡すと、ローカルの `runs/` 以下から探します。store の URI は、書き込まずに読み取ります。
+id だけを渡すと、ローカルの `runs/` 以下から探します。探す前に、`valid_run_id` と同じく
+パスの1要素であることを検査します。serve のリクエストが id を渡すようになっても、選択ロジックは安全です。store の URI は、書き込まずに読み取ります。
 
 コマンドは前の run の `manifest.json` を読み、verdict が pass でない項目をすべて集めます。
 manifest の最上位の `notApplicable` キーにあるセルも、すべて集めます。使える端末がなく、実行されなかった
@@ -80,6 +81,12 @@ matrix の run では、キーにもう1つ要素が加わります。`--browser
 記録し、device matrix の run はデバイスの座標を記録します。同じ名前でも、ある engine では通り、別の
 engine では通らないことがあります。そこでキーは、名前とその座標の組にします。再実行するのは通らなかった
 セルだけで、それぞれ元の engine やデバイスで動かします。通ったセルには触れません。
+今の runner には、この実行経路がありません。`--browsers` の run は、1つのシナリオ一覧を engine ごとに
+一度ずつ実行します。device matrix はセルを `runsOn` の条件から組み立て、セル単位の入力を持ちません。
+本項目は、runner に次の2つの入力を加えます。
+
+- `run_matrix_and_report` が engine ごとのシナリオ一覧を受け取る
+- `plan_device_matrix` が座標の許可リストを受け取る
 
 すべてのシナリオが通り、manifest に `notApplicable` のセルもない場合は、その旨を表示して終了コード 0 で
 終わります。run は作りません。
@@ -134,6 +141,11 @@ target の run、ディレクトリ外のファイルの run、`targets` を自�
 終了します。実行するセルがなくても一覧が空でなければ、結果が0件の run を作り、証跡に一覧を残します。
 
 対象は `--target` で指定します。前の run の manifest が記録していれば、そこから取ります。
+選んだシナリオのすべてが `targets` を自分で宣言する場合は、manifest の値を使いません。コマンドは、
+通常の run と同じように primary の target を導きます
+（[BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md)）。
+そのような run が記録した target も、導いた値です。`--target` として渡し直すと、別の組を宣言する
+後続のファイルを拒否しかねません。
 記録された target と違う `--target` は拒否します。通らなかったアプリとは別のアプリを確かめることに
 なるためです。target を記録していない manifest もあります。たとえば、
 [BE-0404](../BE-0404-collapse-project-layer/BE-0404-collapse-project-layer-ja.md) がフィールドを加える前の
@@ -142,9 +154,12 @@ manifest です。この manifest では照合できないので、選んだシ�
 
 ### 新しい run の開始と記録
 
-新しい run は、新しい run id を持つ通常の run です。manifest には、追加のフィールドが2つ増えます。
-1つは `rerunOf: <runId>` です。もう1つは、対応付けられなかったシナリオを並べる `notFound` です。
-これらのフィールドがない manifest は従来どおりに読めます。前の run のディレクトリと store 上のオブジェクトを、書き込み用に開くことは
+新しい run は、新しい run id を持つ通常の run です。manifest にはフィールドが2つ増え、`schemaVersion` を上げます。
+レポートが一方を描画するためです。1つは `rerunOf: <runId>` です。もう1つは、対応付けられなかったシナリオを並べる `notFound` です。
+これらのフィールドがない manifest は従来どおりに読めます。
+`manifest_dict` が文書化している `ok` の規則も、合わせて変えます。今は、通った結果と `notApplicable` の
+記録を持つ run は `ok: true` です。再実行の run は例外とします。
+前の run のディレクトリと store 上のオブジェクトを、書き込み用に開くことは
 ありません。
 
 終了コードは、新しい run の verdict に従います。「見つからない」の一覧にあるシナリオは、通らなかった
@@ -179,6 +194,10 @@ run と違います。どちらの設定でも入れ替わりは見えません�
 `rerunOf` を持つ run をデフォルトでは数えません。数えたい場合は、オプトインのフラグを使います。
 前の run は、引き続き数えます。
 
+manifest のフィールドだけでは、すべての画面に届きません。データベースを使う画面は、run record の列を
+読みます。そこで `rerunOf` は run record の独立した列にも持たせ、記録の時点で `target` と並べて写します。
+列を追加する前の行は通常の run として読み、引き続き数えます。
+
 ### 対象外
 
 serve の run 画面に再実行のボタンを置くことは、後の項目に回します。ボタンは同じ選択ロジックを
@@ -189,9 +208,9 @@ serve の run 画面に再実行のボタンを置くことは、後の項目に
 | 単位 | 内容 |
 |---|---|
 | 1 | 前の run をローカルか store URI から読み、通らなかったセルと該当端末のなかったセルを集める |
-| 2 | 自己宣言の検査より前の名前とセルによるフィルタ、「見つからない」の一覧、snapshot のハッシュによる警告 |
-| 3 | `--rerun-failed` フラグ、target の検査、manifest とレポートの `rerunOf` と `notFound`、終了コードの規則 |
-| 4 | `stats`、`flakiness`、`audit --history` が再実行の run をデフォルトで数えない |
+| 2 | 自己宣言の検査より前の名前とセルによるフィルタ（engine ごとの一覧と座標の許可リスト）、「見つからない」の一覧、snapshot のハッシュによる警告 |
+| 3 | `--rerun-failed` フラグ、target の検査、`rerunOf` と `notFound` とスキーマ版の更新、終了コードの規則 |
+| 4 | run record の列と、`stats`、`flakiness`、`audit --history` での再実行の除外 |
 | 5 | `docs/cli.md`、`docs/reporting.md`、`docs/ja/` の対応ページ |
 
 ## 検討した代替案
@@ -221,7 +240,7 @@ serve の run 画面に再実行のボタンを置くことは、後の項目に
 - [ ] 単位1: 前の run を読み、通らなかったセルと該当端末のなかったセルを集める
 - [ ] 単位2: 名前とセルによるフィルタ、「見つからない」の一覧、snapshot のハッシュによる警告
 - [ ] 単位3: `--rerun-failed`、target の検査、manifest とレポートの `rerunOf` と `notFound`、終了コードの規則
-- [ ] 単位4: `stats`、`flakiness`、`audit --history` が再実行の run をデフォルトで数えない
+- [ ] 単位4: run record の列と、再実行の run のデフォルト除外
 - [ ] 単位5: 両言語のドキュメント
 
 ## 参考
@@ -232,6 +251,7 @@ serve の run 画面に再実行のボタンを置くことは、後の項目に
 - [BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit-ja.md): `flakiness`
 - [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard-ja.md): stats ダッシュボード
 - [BE-0404](../BE-0404-collapse-project-layer/BE-0404-collapse-project-layer-ja.md): 記録される `target`
+- [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md): `targets` を自分で宣言するシナリオ
 - [BE-0452](../BE-0452-target-config-restructure/BE-0452-target-config-restructure-ja.md): `notApplicable` の記録
 - [BE-0513](../BE-0513-declarative-hook-conditions/BE-0513-declarative-hook-conditions-ja.md): 条件付きの `setup` と `cleanup`
 - [`roadmaps/README.md`](../README.md): 自動リトライについての *Not adopting* の項目
