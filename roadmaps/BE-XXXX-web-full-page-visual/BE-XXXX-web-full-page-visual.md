@@ -69,6 +69,19 @@ different image from a viewport baseline. A baseline that the author recorded in
 match the other. The existing size-mismatch check reports that case. The author then records a new
 baseline through the usual approve flow.
 
+`threshold` reads differently in this mode, and the scenario reference says so. The value
+measures against the whole image. A fixed regression then dilutes as the page grows. A footer change worth
+1.5 percent of a viewport image is 0.15 percent of a ten-screen one. The `threshold: 0.2` above would
+pass it. The masked `exclude` pixels count toward the total as well. An author who wants a bounded
+tolerance below the first screen scopes the assertion with `element`.
+
+A cross-browser run (BE-0076) refuses `fullPage`. Engines differ in whether a full-page capture
+widens past the viewport. One baseline would then differ in size across engines. No `threshold`
+reaches a size mismatch. Each approve would also overwrite the same file with another engine's
+image. The preflight stops a run that combines `fullPage: true` with more than one browser kind. The
+`chromium` and `chrome` kinds count as two, though they share an engine. The message names the
+assertion. Engine-scoped baselines can lift this limit in a later item.
+
 ### Capture
 
 The web driver captures the page through Playwright's `page.screenshot(full_page=True)`. The
@@ -81,11 +94,30 @@ A new capability token, `fullPageScreenshot`, names this ability. The web driver
 token, and no other backend does. The same pattern already keeps `selectOption` and `attribute` on
 the web.
 
+The web driver keeps a table of this token for each browser kind. The fixture run decides each
+entry. The table leaves the token out for a kind whose engine shows a relayout or a started load.
+
+The preflight reads capabilities through `capabilities_for_run`, not from a driver instance. That
+function looks up the run's browser kind (`platform_config.browser`) in the table. BE-0238 narrows the
+set for an XCUITest real device in the same way. The preflight then stops the run on that kind.
+
+The table lists the three kinds that Playwright bundles: `chromium`, `firefox`, and `webkit`. The
+`chrome` and `edge` kinds run system-installed builds that update outside Playwright. Nothing
+measures those builds, so the table leaves the token out for them. The run refuses `fullPage` there.
+The scenario reference states that the measurement covers the bundled builds alone.
+
+The serve dispatch route reads the static capability set, not `capabilities_for_run`. The route
+still advertises the token for every web kind. A `chrome` or `edge` job that asks for `fullPage`
+goes to a worker. That worker's preflight then refuses the job.
+
+This is a known exception. The route set and the run set otherwise agree. Narrowing the route per
+kind can follow in a later item.
+
 The preflight (BE-0082) maps a `visual` assertion with `fullPage: true` to that token. A scenario
 aimed at iOS or Android then stops before the run starts. The message names the construct and the
 backends that support it. The scan follows `web:` and `app:` blocks and `interrupts`, the way
-`_attribute_locations` does (BE-0466). A `fullPage: true` assertion in any of those places fails the check before the run leases
-a device.
+`_attribute_locations` does (BE-0466). A `fullPage: true` assertion in any of those places fails the
+check before the run leases a device.
 
 The core reaches the capture through a narrow opt-in protocol. `ViewportProvider` in
 `bajutsu/common/drivers/base/` already follows that pattern. `Driver.screenshot` keeps its
@@ -94,11 +126,22 @@ the preflight.
 
 `VisualContext.capture_actual` takes the screenshot that the `visual` assertions compare against. A
 scenario can hold a viewport assertion and a full-page assertion together. The context captures one
-image per mode that the assertions at that capture point ask for. A scenario that never writes `fullPage: true`
-takes no extra capture. Each assertion reads the image for its own mode.
+image per mode that the assertions at that capture point ask for. A scenario that never writes
+`fullPage: true` takes no extra capture. Each assertion reads the image for its own mode.
 
 The capture keeps the image at full size. A downscale would change which pixels `pixelmatch`
 compares. The compared image keeps the browser's device pixel ratio.
+
+The comparison cost grows with the pixel count. The compare code walks both images in pure Python.
+A five-screen page at a device pixel ratio of 2 holds about 20 million pixels. The two images then
+occupy hundreds of megabytes. A differing pair costs a loop of that length. Byte-identical images
+skip the loop. A run that passes within `threshold` still pays for it. The budget measurement
+covers that case.
+
+The capture refuses an image over a pixel budget. The assertion then fails with a clear message that
+gives the size and the budget. The budget is a documented constant. The implementation sets it from
+a measurement of time and memory on the motivating page shape. A faster compare path stays an option
+for a later item.
 
 ### Coordinates of `exclude` and `element`
 
@@ -107,21 +150,30 @@ current scale divides the image size by the viewport size on each axis. A full-p
 than the viewport, so its height ratio goes wrong. The width ratio goes wrong too on a page that
 overflows horizontally.
 
-The full-page protocol returns the image together with an element tree. The tree's frames are
-already in image pixels. The web driver does the mapping. It adds the scroll offset to each frame,
-then multiplies by `window.devicePixelRatio`. The backend-agnostic core derives no scale for a
-full-page image. It knows nothing of browser engines either.
+The full-page protocol returns a dedicated capture result. The result holds the image and an element
+tree. The tree's frames are already in image pixels.
 
-The tree and the image come from the same moment. Right before the shutter, the driver reads the
-scroll offset and the device pixel ratio. It reads the element tree at the same point. The tree comes through the same reads
-that `query()` makes, iframes included. Right after the shutter, the
-driver reads the scroll offset again. A changed offset means the page moved, and the driver retakes
-the capture. After a bounded number of attempts, the assertion fails. The message names the
-moving offset.
-Each attempt of the shared retry ladder runs its own evaluation, right before its shutter. The
-read after the shutter compares the document identity as well as the scroll offset. The
-identity is the Uniform Resource Locator (URL) and `performance.timeOrigin`. A destroyed JavaScript
-context counts as a refused capture.
+The tree's frame type differs from `base.Frame`. A reader of viewport-space frames cannot take
+the tree by mistake.
+
+The result holds three more items. They are the document's vertical overflow, each scroller's hidden
+height, and the unmappable marker. The driver reads every one of them at the same moment.
+
+The web driver does the mapping. It adds the scroll offset to each frame. It then multiplies by
+`window.devicePixelRatio`. The backend-agnostic core derives no scale for a full-page image. It knows
+nothing of browser engines either.
+
+Right before the shutter, the driver reads three values. They are the scroll offset, the device
+pixel ratio, and the document identity. It reads the element tree at the same point. The tree
+comes through the reads that `query()` makes, iframes included.
+
+Right after the shutter, the driver reads the scroll offset and the document identity again. The
+identity is the Uniform Resource Locator (URL) and `performance.timeOrigin`.
+
+A changed offset or identity means the page moved, and the driver retakes the capture. A destroyed
+JavaScript context counts as a refused capture. Each attempt of the shared retry ladder runs its own
+reads, right before its own shutter. After a bounded number of attempts, the assertion fails. The
+message names the cause.
 
 A full-page assertion resolves its `exclude` selectors and its `element` against that tree. The
 later tree read of the assertion poll never feeds a full-page assertion. A scroll between the two
@@ -136,10 +188,17 @@ resolves without a new query.
 
 #### Lazy loading and infinite scroll
 
-The capture never scrolls to load lazy images. Pages with infinite scroll are out of scope. The
-author completes the page with an explicit wait before the assertion. A `wait` with `until:
-settled` or a content condition serves that purpose. Scrolling on the author's behalf would add a
-hidden, timing-dependent step. Prime directive 2 rules that step out.
+The capture never scrolls to load lazy images. An engine that relays out the page during capture
+would start such loads by itself. The fixture below measures both a relayout and a started load. An engine that shows either refuses
+`fullPage`. On every other engine, the measurement shows that the capture starts no load. Pages with infinite scroll are out of scope.
+
+The author completes the page with an explicit wait before the assertion. A `wait` on a content
+condition serves that purpose. The condition names the element that the lazy content produces. The
+wait `until: settled` does not serve it. That wait is best-effort and never fails the step. A
+half-loaded page then proceeds into the baseline.
+
+Scrolling on the author's behalf would add a hidden, timing-dependent step. Prime directive 2 rules
+that step out.
 
 #### Fixed and sticky elements
 
@@ -149,35 +208,54 @@ pixels. Each engine decides where it draws such an element in a full-page captur
 rests on a measurement of that choice, not a guess.
 
 The implementation measures the placement on each engine that the web driver launches. Those
-engines are Chromium, Firefox, and WebKit. A fixture page carries a fixed header, a fixed footer,
-a sticky heading, and a `100vh` block. The last one shows whether an engine relays out the page
-during a full-page capture. The test captures that page in full and finds where each element landed. The
-result is one rule per engine. The rule lives in the web driver, not in the backend-agnostic mapping.
-An example rule is "draw at the frame with no scroll offset".
+engines are Chromium, Firefox, and WebKit. A fixture page carries these items:
 
-The same reads that build the tree, iframes included, also read each element's computed `position`. For a
-sticky element, the read records whether the element sits stuck to an edge. The driver maps a fixed
-or stuck element by the engine's measured rule in place of the scroll shift. The core then receives
-every frame in image pixels, whatever its `position`. The mapping never varies from run to run.
+- a fixed header and a fixed footer
+- a sticky heading
+- a `100vh` block
+- a `loading="lazy"` image below every engine's lazy-load margin
+
+The `100vh` block shows whether an engine relays out the page during a full-page capture. The lazy
+image shows whether a capture starts a lazy load. Chromium's margin reaches 2,500 pixels. The test first confirms that the lazy image has not loaded.
+It then captures the page in full and finds where each element landed.
+
+The result is one rule per engine. The web driver keeps the rule, and the backend-agnostic mapping
+never sees it. An example rule is "draw at the frame with no scroll offset".
+
+An engine whose fixture shows a relayout or a started load during capture refuses `fullPage`. The
+preflight stops the run on that engine. A capture-time message that names the engine stays behind
+it as a backstop. The tree read before the shutter would otherwise describe a layout that the image
+no longer has.
+
+Suppose the measurement shows the default engine relaying out or starting a load. Then this item
+returns to design, and the Capture unit waits.
+
+The same reads that build the tree, iframes included, also read each element's computed `position`.
+For a sticky element, the read records whether the element sits stuck to an edge. The driver maps a
+fixed or stuck element by the engine's measured rule in place of the scroll shift. The core then
+receives every frame in image pixels, whatever its `position`. The mapping never varies from run to
+run.
 
 The fixture test stays in the suite. A Playwright upgrade that moves such an element breaks the
 fixture test before it breaks a scenario. Some engine may show no single stable placement. On that
-engine, the driver marks such an element as unmappable in the tree. A selector that resolves to a
-marked element stops the assertion, and the message names the element. A plain `{ x, y, w, h }`
-rectangle still masks it on every engine.
+engine, the driver marks such an element as unmappable in the capture result. A selector that
+resolves to a marked element stops the assertion, and the message names the element. A plain
+`{ x, y, w, h }` rectangle still masks it on every engine.
 
 #### Very tall pages
 
 A browser caps the size of a single capture. A page over the cap fails the assertion with a clear
 message. The assertion never compares a truncated image. The check does not rely on the browser to
 raise. The expected size is the document's scroll size times the device pixel ratio, rounded down.
-Engines may differ in whether a full-page capture widens past the viewport. The check looks
-at the axes that the measurement shows the engine expands. It fails when such an image dimension falls
-short of the expected size. Take an engine that keeps the viewport
-width. A page that overflows horizontally never reads as truncated there. On that engine,
-content beyond the viewport width stays outside the comparison. The scenario reference states this
-per engine once the measurement lands. Rounding at a fractional ratio never reads as truncation either. The
-implementation measures the exact cap and which axes each engine expands.
+
+Engines may differ in whether a full-page capture widens past the viewport. The check looks at the
+axes that the measurement shows the engine expands. It fails when such an image dimension falls
+short of the expected size. Rounding at a fractional ratio never reads as truncation.
+
+Take an engine that keeps the viewport width. A page that overflows horizontally never reads as
+truncated there. On that engine, content beyond the viewport width stays outside the comparison. The
+scenario reference states this per engine once the measurement lands. The implementation measures
+the exact cap and which axes each engine expands.
 
 #### Pages that scroll inside an element
 
@@ -186,42 +264,63 @@ wrapper instead. The image of such a page comes back at viewport height. The tru
 see that gap, because the document's scroll size equals the viewport. Without a further check, a
 full-page assertion would pass on content it never compared.
 
-The capture detects this pattern, with or without a selector in the assertion. The same reads that
-build the tree record two quantities. The first is the document's vertical overflow. That value equals
-the scroll height minus the viewport height, or zero when negative. Horizontal overflow does not count. The second is the
-hidden height of each element that scrolls vertically. Such an element has a computed `overflow-y`
-of `auto` or `scroll`. Its hidden height is its scroll height minus its client height. The set leaves out the
-document's scrolling element. It also leaves out the body when the body's overflow propagates to the
-viewport. The viewport height here is the root element's client height.
+The visual assertion layer detects this pattern, with or without a selector in the assertion. The
+same reads that build the tree record two quantities, and the capture result carries them. The first is the document's vertical overflow. That value
+equals the document's `scrollHeight` minus the root element's `clientHeight`. A negative value
+counts as zero.
+Horizontal overflow does not count.
 
-The set also leaves out scrollers the user cannot see. A scroller with computed `visibility:
-hidden` stays out. A scroller with a zero-area frame stays out as well. A scroller whose frame sits
-wholly outside the document's bounds stays out too. An off-canvas drawer is an example. Layout
-rounding alone can leave a hidden height of one pixel. A hidden height of one Cascading Style Sheets
-(CSS) pixel or less counts as zero. These exclusions read the same computed values as the
+The second quantity is the hidden height of each qualifying scroller. A qualifying scroller has a
+computed `overflow-y` of `auto` or `scroll`. Its hidden height is its `scrollHeight` minus its
+`clientHeight`. The set leaves out the document's scrolling element. It also leaves out the body
+when the body's overflow propagates to the viewport.
+
+The set also leaves out scrollers the user cannot see.
+
+- A scroller with computed `visibility: hidden` stays out.
+- A scroller whose computed `opacity` is 0, on itself or on an ancestor, stays out. A closed dropdown
+  panel with an opacity transition is the common case.
+- A scroller with a zero-area frame stays out.
+- A scroller whose frame sits wholly outside the document's bounds stays out. An off-canvas drawer
+  is an example.
+
+Layout rounding alone can leave a hidden height of one pixel. A hidden height of one Cascading Style
+Sheets (CSS) pixel or less counts as zero. These exclusions read the same computed values as the
 rest of the rule.
 
-The assertion fails when some element's hidden height exceeds the document's vertical overflow. The
-message names that element. It suggests dropping `fullPage` for a viewport assertion. An `element`
-scope can narrow it to part of the wrapper. The rule needs no tuned threshold, because it compares
-two heights from the same read.
+The assertion fails when the qualifying scrollers hide more than the document overflows. The test
+sums their hidden heights and compares the sum with the document's vertical overflow. Nested scrollers count too. A scroller clips its own overflow. An inner scroller's hidden height
+never appears in the outer one's `scrollHeight`. The sum counts each hidden pixel once.
+
+The message names the largest scroller. It suggests a viewport assertion in place of `fullPage`. An
+`element` scope can narrow that viewport assertion to part of the wrapper. The rule applies whatever
+selector the full-page assertion carries. The rule needs no tuned threshold, because it compares two
+heights from the same read.
+
+The visual assertion layer decides this verdict from the numbers that the capture result carries.
+The rule is arithmetic with no engine knowledge, so a test needs no browser. A second provider of
+the protocol gets the same verdict. The verdict is an assertion result with `VisualEvidence`. The driver raises no error for
+it.
 
 The comparison closes the gap that a plain "does the document scroll" test leaves open. A pinned
 shell often overflows by a margin's height. `body { height: 100vh }` plus a default margin does so.
 Its document then scrolls, yet the wrapper hides far more. The wrapper's hidden height exceeds that
-margin, so the assertion fails. A document that does not scroll at all has an overflow of zero.
-Any vertical scroller on it fails the rule. The message then also notes that `fullPage: true`
-adds nothing there.
+margin, so the assertion fails. A document that does not scroll at all has an overflow of zero. Any
+vertical scroller on it fails the rule. The message then also notes that `fullPage: true` adds
+nothing there.
 
 The rule reads computed values alone, so the same page always gets the same verdict. A long document
 with a scrollable component, such as a code block or a list box, passes the rule. The component
 hides less than the document overflows. Its hidden part stays outside the comparison, the same as in
-a viewport assertion. Some pages overflow a little yet hold a component that hides more. Such a page fails.
-On that page, most hidden content sits inside the component. A full-page assertion cannot cover
-it. The message says so and points the author to viewport assertions, scoped with `element` where
-needed.
+a viewport assertion.
 
-A mapped `element` frame or `exclude` selector may also extend past the image bounds. In that case,
+Some pages overflow a little yet hold a component that hides more. Such a page fails. On that page,
+most hidden content sits inside the component. A full-page assertion cannot cover it. The message
+says so and points the author to viewport assertions, scoped with `element` where needed.
+
+#### Elements that map outside the image
+
+A mapped `element` frame or `exclude` selector may extend past the image bounds. In that case,
 the assertion fails, and the message names the selector. The assertion never crops or masks outside
 the image.
 
@@ -244,11 +343,11 @@ confirms that `fullPage` takes the same path. Codegen never emits a viewport che
 
 | Unit | Work |
 |---|---|
-| Schema and preflight | Add `fullPage` to `VisualMatch`. Map the assertion to `fullPageScreenshot` in the capability preflight, scanning `web:`, `app:`, and `interrupts` too. |
-| Capture | Add the opt-in full-page protocol on the shared capture path, with the web driver as its one provider. Make `capture_actual` take one image per mode that a capture point asks for. |
-| Coordinate mapping | Return the tree from the same moment as the image. Map its frames to image pixels inside the web driver. Measure fixed and sticky placement per engine there. Record the document's vertical overflow and each vertical scroller's hidden height in the same reads. Fail the assertion, in the web driver, when a scroller's hidden height exceeds that overflow, with a message naming the element. |
+| Schema and preflight | Add `fullPage` to `VisualMatch`. Map the assertion to `fullPageScreenshot` in the capability preflight, scanning `web:`, `app:`, and `interrupts` too. Refuse `fullPage` in a run with more than one browser kind. Narrow the token per browser kind in `capabilities_for_run`, from the fixture's relayout and load results. Leave it out for `chrome` and `edge`. |
+| Capture | First run the relayout and lazy-load fixture on each engine. If the default engine shows either, stop and return to design. Then add the opt-in full-page protocol on the shared capture path, with the web driver as its one provider. Make `capture_actual` take one image per mode that a capture point asks for. Refuse an image over the pixel budget. |
+| Coordinate mapping | Return the tree from the same moment as the image. Map its frames to image pixels inside the web driver. Measure fixed and sticky placement per engine there. Return the document's vertical overflow and each qualifying scroller's hidden height alongside the tree, read at that same moment. Decide the inner-scroll verdict from those numbers in the visual assertion layer, with a message naming the largest scroller. |
 | Tests | Cover a page taller than the viewport, an `exclude` selector below the first screen, and an `element` taller than the viewport. |
-| Tests, continued | Cover a page over the capture cap, the placement fixture on each engine, a scroll between the tree read and the shutter (the retake, then the error after the last attempt), a scroll before the poll's later tree read that must not move a mask, a navigation between the tree read and the shutter, an element that maps outside the image, a pinned document with a scrolling wrapper and no selector, a pinned document that overflows only horizontally and scrolls a wrapper, a pinned shell whose document overflows by a margin's height, a long document whose root sets `overflow-y: scroll` (must pass), a hidden `html` with a scrolling body (must fail), an off-canvas drawer and a `visibility: hidden` scroller on a short page (must pass), a scroller hiding one pixel (must pass), and a long document with a scrollable component that must still pass. Cover the preflight rejection on iOS and Android, including a `web:` block and an interrupt. Each test breaks once someone reverts its fix. |
+| Tests, continued | Cover a page over the capture cap, the placement fixture on each engine, a scroll between the tree read and the shutter (the retake, then the error after the last attempt), a scroll before the poll's later tree read that must not move a mask, a navigation between the tree read and the shutter, an element that maps outside the image, a pinned document with a scrolling wrapper and no selector, a pinned document that overflows only horizontally and scrolls a wrapper (must fail), a pinned shell whose document overflows by a margin's height (must fail), a wrapper whose content fits but holds a scrolling list (must fail), a selector that resolves to an element marked unmappable (must fail, naming the element), a long document whose root sets `overflow-y: scroll` (must pass), a hidden `html` with a scrolling body (must fail), an off-canvas drawer and a `visibility: hidden` scroller on a short page (must pass), a scroller hiding one pixel (must pass), a long document with a scrollable component (must pass), several panels that each hide less than the overflow but more once added up (must fail), and a closed panel with `opacity: 0` (must pass). Cover a capture point with both a viewport and a full-page assertion (one image each, each assertion reading its own), a scenario without `fullPage` (no full-page capture taken), an image over the pixel budget, a multi-engine run that asks for `fullPage`, an engine that relays out during capture, an engine whose capture starts a lazy load, and the preflight rejection on such an engine. Cover the preflight rejection on iOS and Android, including a `web:` block and an interrupt. Each test breaks once someone reverts its fix. |
 | Documentation | Update the scenario reference and `docs/architecture.md`, together with their `docs/ja/` mirrors. |
 
 ## Alternatives considered
