@@ -1,14 +1,14 @@
-[English](BE-XXXX-web-css-selector-escape-hatch.md) · **日本語**
+[English](BE-0525-web-css-selector-escape-hatch.md) · **日本語**
 
-# BE-XXXX — 監査対象の最後の手段として、web 専用の CSS セレクタを加える
+# BE-0525 — 監査対象の最後の手段として、web 専用の CSS セレクタを加える
 
 <!-- BE-METADATA -->
 | 項目 | 値 |
 |---|---|
-| 提案 | [BE-XXXX](BE-XXXX-web-css-selector-escape-hatch-ja.md) |
+| 提案 | [BE-0525](BE-0525-web-css-selector-escape-hatch-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **承認済み** |
-| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0525") |
 | トピック | シナリオ記述機能 |
 <!-- /BE-METADATA -->
 

@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-web-css-selector-escape-hatch-ja.md)
+**English** · [日本語](BE-0525-web-css-selector-escape-hatch-ja.md)
 
-# BE-XXXX — Add a web-only CSS selector as an audited last-resort escape hatch
+# BE-0525 — Add a web-only CSS selector as an audited last-resort escape hatch
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-web-css-selector-escape-hatch.md) |
+| Proposal | [BE-0525](BE-0525-web-css-selector-escape-hatch.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0525") |
 | Topic | Scenario authoring features |
 <!-- /BE-METADATA -->
 

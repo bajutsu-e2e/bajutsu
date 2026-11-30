@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-web-html-id-attribute-selector-ja.md)
+**English** · [日本語](BE-0526-web-html-id-attribute-selector-ja.md)
 
-# BE-XXXX — Match a web element by its HTML id attribute through a config-selected id attribute list
+# BE-0526 — Match a web element by its HTML id attribute through a config-selected id attribute list
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-web-html-id-attribute-selector.md) |
+| Proposal | [BE-0526](BE-0526-web-html-id-attribute-selector.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0526") |
 | Topic | Scenario authoring features |
 <!-- /BE-METADATA -->
 
