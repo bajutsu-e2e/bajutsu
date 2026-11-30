@@ -272,8 +272,10 @@ jobs:
 
       # Say so when a pass found nothing, since silence is otherwise indistinguishable from a review
       # that never ran. Deterministic shell, not the reviewer: the step compares the PR's Claude
-      # finding count before and after the review. Exactly one such comment lives on the PR at a
-      # time, identified by a hidden marker. It is deleted and re-created rather than edited in
+      # finding count before and after the review. The PR keeps at most one such comment, identified
+      # by a hidden marker. Two on-demand runs can overlap (the `concurrency` group above does not
+      # cancel comment-triggered runs), so after posting, the step sweeps again and keeps only the
+      # newest marked note; whichever run sweeps last leaves exactly one. It is deleted and re-created rather than edited in
       # place, because an edited comment keeps its original timeline position, and the note must
       # sit at the latest pass's point in the PR's history. A pass that posts findings deletes the
       # note without replacing it, so a stale "no findings" never contradicts newer findings. This
@@ -293,10 +295,13 @@ jobs:
           AFTER=$(gh api --paginate "repos/$REPO/pulls/$PR/comments" \
             --jq '.[] | select(.body | startswith(env.FINDING_PREFIX)) | .id' | wc -l | tr -d ' ')
           # Only the bot's own marked comments, so a human quoting the marker is never touched.
-          OLD_IDS=$(gh api --paginate "repos/$REPO/issues/$PR/comments" \
-            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | contains(\"$MARKER\"))) | .id")
-          for id in $OLD_IDS; do
-            gh api -X DELETE "repos/$REPO/issues/comments/$id" >/dev/null
+          marked_ids() {
+            gh api --paginate "repos/$REPO/issues/$PR/comments" \
+              --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | contains(\"$MARKER\"))) | .id"
+          }
+          for id in $(marked_ids); do
+            # A concurrent run may already have deleted it; that is the outcome we want.
+            gh api -X DELETE "repos/$REPO/issues/comments/$id" >/dev/null || true
           done
           if [ "$AFTER" -gt "$BEFORE" ]; then
             echo "This pass posted $((AFTER - BEFORE)) finding(s); no-findings note cleared."
@@ -314,4 +319,8 @@ jobs:
           printf -v BODY '%s\n%s reviewed this pull request at %s and added no new findings.%s ([run](%s))' \
             "$MARKER" "$FINDING_PREFIX" "$SHA" "$STANDING" "$RUN_URL"
           gh api "repos/$REPO/issues/$PR/comments" -f body="$BODY" >/dev/null
+          # Comment ids grow monotonically, so the newest note is the largest id.
+          for id in $(marked_ids | sort -n | sed '$d'); do
+            gh api -X DELETE "repos/$REPO/issues/comments/$id" >/dev/null || true
+          done
           echo "Posted the no-findings note for $SHA."

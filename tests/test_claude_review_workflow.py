@@ -85,6 +85,8 @@ def test_the_no_findings_note_is_recreated_not_edited() -> None:
     assert "bajutsu-claude-review:no-findings" in run
     assert "-X DELETE" in run
     assert "PATCH" not in run
+    # Overlapping on-demand runs both post; the post-publish sweep keeps only the newest note.
+    assert "sort -n" in run
 
 
 def test_every_finding_filter_shares_one_prefix() -> None:
