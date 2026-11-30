@@ -230,11 +230,10 @@ colliding or regressing each other. Full guide: [`docs/ai-development.md`](docs/
   [`docs/ai-development.md`](docs/ai-development.md#responding-to-pr-review-comments)). An open
   conversation keeps the PR in Draft until `pr-followup` or the paced `/loop` has cleared it. The
   human still decides when it goes ready.
-- **A wording-only review finding is fixed like any other finding.** The automated reviewer has two
-  prose-quality lenses (Japanese, and English `docs/*.md`/roadmap prose). Their findings carry the
-  same plain `(non-blocking)` decoration as every other finding, and a concrete `suggestion` block
-  wherever the fix is mechanical. Push the rewrite to the same PR that raised the finding, then
-  resolve the thread. Mechanism:
+- **The live review is two passes, then it ends.** The first pass reads the whole diff. The second
+  checks only what changed since, and later requests are skipped unless one writes
+  `@claude review full`. A finding is advisory: fix a real defect, and decline any other finding with
+  a stated reason before resolving the thread. Mechanism:
   [`docs/ai-development.md`](docs/ai-development.md#responding-to-pr-review-comments).
 
 ## Conventions

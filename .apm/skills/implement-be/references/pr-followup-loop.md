@@ -52,20 +52,12 @@ against the draft the human actually saw, rather than re-drafting the issue.
 - a **merge conflict** (the `mergeable` check in the skill body);
 - `CHANGES_REQUESTED` with **no inline threads ever left to act on** (stop condition 2's
   never-had-threads branch — the resolved-threads branch nudges instead, so this covers only the
-  case where `pr-followup` has nothing to fix);
-- **three churn rounds** against the live reviewer (BE-0347). Increment a third counter whenever an
-  iteration reports that its local self-review was clean, a live review was requested, and the next
-  poll still found a new **bot** review comment; reset it whenever a requested live review comes back
-  clean. A new *human* comment is not churn — that is review working, and stop condition 3 already
-  keeps the loop running for it. Three such bot-churn rounds means the local pass and the live
-  reviewer keep disagreeing, and a fourth is unlikely to settle what three did not — the cap matches
-  the local self-review loop's own 3-round cap, and holds for the same reason: an LLM-based reviewer
-  is not fully deterministic and can keep surfacing a fresh marginal finding, possibly one its own
-  previous fix introduced.
+  case where `pr-followup` has nothing to fix).
+
+The live reviewer needs no churn counter: the workflow itself stops after the verification pass.
 
 ## Two backstops on the loop's total length
 
-They bound the loop alongside the churn counter above (which escalates rather than merely stopping).
 Count the two kinds of iteration **separately**, classifying each as **CI-wait whenever any required
 check is not yet green** (so the common post-open state — CI running, no review yet — counts as
 CI-wait) and **review-wait otherwise**:
