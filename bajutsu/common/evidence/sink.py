@@ -18,6 +18,7 @@ the structural rules did not reach.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 from collections.abc import Callable, Sequence
@@ -34,6 +35,32 @@ from bajutsu.common.run_meta.artifact_perms import restrict_file
 from bajutsu.common.run_meta.root import run_dir_for_write as _run_dir_for_write
 
 _logger = logging.getLogger(__name__)
+
+
+# The most of an `http` step's response body `network.json` keeps, in UTF-8 bytes (BE-0524). A
+# fixed constant for now; making it configurable is left to a later item.
+STEP_BODY_LIMIT = 64 * 1024
+
+
+def _bound_step_body(exchange: dict[str, Any]) -> dict[str, Any]:
+    """Cut an already-masked step response body to `STEP_BODY_LIMIT` and record what it omits.
+
+    The hash is of the masked, uncut text: a hash of the raw body would let a reader test guesses
+    against a low-entropy secret. The app's own traffic passes through unchanged, so its entries
+    keep their shape.
+    """
+    body = exchange.get("responseBody")
+    if exchange.get("source") != "step" or not isinstance(body, str):
+        return exchange
+    encoded = body.encode("utf-8")
+    out = dict(exchange)
+    out["responseBodySha256"] = hashlib.sha256(encoded).hexdigest()
+    if len(encoded) > STEP_BODY_LIMIT:
+        # `ignore` drops only the character the byte cut split, so the text ends on a boundary.
+        out["responseBody"] = encoded[:STEP_BODY_LIMIT].decode("utf-8", errors="ignore")
+        out["bodyTruncated"] = True
+        out["responseBodyBytes"] = len(encoded)
+    return out
 
 
 def prepare_run_dir(runs_dir: str | Path, run_id: str) -> None:
@@ -85,9 +112,12 @@ class RunArtifactWriter:
         """Write captured network exchanges, masking sensitive headers, urls and bodies.
 
         The exchange entry point exists so BE-0130's default header masking keeps running inside the
-        boundary rather than being left behind in the caller.
+        boundary rather than being left behind in the caller. An `http` step's response body is cut
+        to size only after the masking, so no secret is halved past a whole-value masker (BE-0524).
         """
-        return self._write_json(name, [self._redactor.redact_exchange(e) for e in exchanges])
+        return self._write_json(
+            name, [_bound_step_body(self._redactor.redact_exchange(e)) for e in exchanges]
+        )
 
     def write_screen_map(self, name: str, screen_map: dict[str, Any]) -> Path:
         """Write a crawl's screen map, masking the input values its actions carry.

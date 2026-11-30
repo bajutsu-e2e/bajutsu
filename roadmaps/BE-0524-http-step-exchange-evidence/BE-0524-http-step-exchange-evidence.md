@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0524](BE-0524-http-step-exchange-evidence.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0524") |
 | Topic | Verification & coverage |
 | Related | [BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps.md), [BE-0048](../BE-0048-behavioral-protocol-assertions/BE-0048-behavioral-protocol-assertions.md), [BE-0130](../BE-0130-default-network-secret-redaction/BE-0130-default-network-secret-redaction.md), [BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary.md), [BE-0348](../BE-0348-absolute-timestamp-recording/BE-0348-absolute-timestamp-recording.md), [BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait.md), [BE-0444](../BE-0444-multi-target-evidence-per-target-folders/BE-0444-multi-target-evidence-per-target-folders.md), [BE-0472](../BE-0472-eval-step-value-operations/BE-0472-eval-step-value-operations.md) |
@@ -229,11 +229,15 @@ every entry unchanged. The first three read the file. The fourth reads the colle
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Model fields
-- [ ] Capture in the `http` step
-- [ ] Merge into `network.json` through the sink
-- [ ] Readers and the step-row summary
-- [ ] Documents in both languages
+- [x] Model fields
+- [x] Capture in the `http` step
+- [x] Merge into `network.json` through the sink
+- [x] Readers and the step-row summary
+- [x] Documents in both languages
+
+Log:
+
+- [#PRNUM](https://github.com/bajutsu-e2e/bajutsu/pull/PRNUM), 2026-11-30: Recorded each `http` step's exchange in `network.json` through the sink, with truncation and hashing after masking, secret registration of a secret-bearing response, the coverage and report readers, and the documents.
 
 ## References
 

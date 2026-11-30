@@ -290,11 +290,11 @@ def test_http_wait_bounds_each_request_and_reports_a_cut_off_one_as_the_deadline
     clock = FakeClock()
     timeouts: list[float] = []
 
-    def send(_request: object, timeout: float) -> tuple[int, str]:
+    def send(_request: object, timeout: float) -> http_handler._Response:
         timeouts.append(timeout)
         if len(timeouts) == 1:
             clock.sleep(20)
-            return 503, ""
+            return http_handler._Response(503, {}, b"")
         clock.sleep(timeout)
         raise base.SelectorError("http: request failed: timed out")
 
@@ -313,12 +313,12 @@ def test_http_wait_retries_a_request_that_reaches_the_per_request_ceiling(
     clock = FakeClock()
     timeouts: list[float] = []
 
-    def send(_request: object, timeout: float) -> tuple[int, str]:
+    def send(_request: object, timeout: float) -> http_handler._Response:
         timeouts.append(timeout)
         if len(timeouts) == 1:
             clock.sleep(timeout)
             raise base.SelectorError("http: request failed: timed out")
-        return 200, "ready"
+        return http_handler._Response(200, {}, b"ready")
 
     monkeypatch.setattr(http_handler, "_send", send)
     http = HttpRequest.model_validate(

@@ -120,6 +120,64 @@ def _note_red_step(rows: list[dict[str, Any]], notes: list[str]) -> bool:
     return False
 
 
+# How much of a step exchange's masked response body its row previews (BE-0524).
+_HTTP_PREVIEW_LINES = 3
+_HTTP_PREVIEW_CHARS = 300
+
+
+def _http_summary(d: dict[str, Any], position: int, video_anchor_s: float) -> dict[str, Any]:
+    """A step row's view of its `http` exchange: the status, the duration, and the body's start.
+
+    *position* is the exchange's place in the Network panel, which the row's link opens.
+    """
+    item = _network_item(d, video_anchor_s)
+    body = d.get("responseBody")
+    preview = ""
+    if isinstance(body, str) and body:
+        lines = body.splitlines()
+        preview = "\n".join(lines[:_HTTP_PREVIEW_LINES])[:_HTTP_PREVIEW_CHARS]
+        if len(lines) > _HTTP_PREVIEW_LINES or len(preview) < len(body):
+            preview += "…"
+    return {
+        "status": item["status"],
+        "status_cls": item["status_cls"],
+        "dur": item["dur"],
+        "error": str(d.get("error") or ""),
+        "attempts": d.get("attempts"),
+        "preview": preview,
+        "nx": position,
+    }
+
+
+def _http_items(
+    exchanges: list[dict[str, Any]], video_anchor_s: float
+) -> dict[tuple[str, int], dict[str, Any]]:
+    """Each `http` step's summary, keyed by its (`phase`, `stepIndex`) pair (BE-0524).
+
+    Each phase numbers its outcomes from zero, so the index alone would put a setup exchange on
+    a main step's row.
+    """
+    out: dict[tuple[str, int], dict[str, Any]] = {}
+    for position, d in enumerate(exchanges):
+        index = d.get("stepIndex")
+        if d.get("source") == "step" and isinstance(index, int) and not isinstance(index, bool):
+            out[(str(d.get("phase") or ""), index)] = _http_summary(d, position, video_anchor_s)
+    return out
+
+
+def _attach_http(
+    rows: list[dict[str, Any]],
+    phase: str,
+    items: dict[tuple[str, int], dict[str, Any]] | None,
+) -> None:
+    if not items:
+        return
+    for row in rows:
+        index = row.get("index")
+        if isinstance(index, int) and (phase, index) in items:
+            row["http"] = items[(phase, index)]
+
+
 def _result_panel(
     r: RunResult,
     definition: dict[str, Any] | None,
@@ -127,6 +185,7 @@ def _result_panel(
     exchanges: list[dict[str, Any]],
     run_dir: Path | None,
     step_lines: list[int] | None,
+    http_items: dict[tuple[str, int], dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     plan = (definition or {}).get("steps") or []
     # The lifecycle phases render as their own blocks (BE-0392), never folded into the numbered
@@ -135,6 +194,8 @@ def _result_panel(
     setuprows = _phase_rows(r.before_outcomes, (definition or {}).get("setup") or [], r, run_dir)
     steprows = _merged_rows(r, plan, exchanges, run_dir, step_lines)
     cleanuprows = _cleanup_rows(r, (definition or {}).get("cleanup") or [], run_dir)
+    for phase, rows in (("setup", setuprows), ("", steprows), ("cleanup", cleanuprows)):
+        _attach_http(rows, phase, http_items)
     noted = _note_red_step(setuprows + steprows + cleanuprows, r.device_notes)
     return {
         "kind": "result",
@@ -250,6 +311,7 @@ def _network_item(d: dict[str, Any], video_anchor_s: float) -> dict[str, Any]:
         if isinstance(dur, (int, float)) and not isinstance(dur, bool)
         else "",
         "mocked": bool(d.get("mocked")),
+        "step": d.get("source") == "step",
         "sections": sections,
     }
 
@@ -341,13 +403,24 @@ def _scenario_data(
     )
     net_filter = ((definition or {}).get("network") or {}).get("filter") or {}
     domains = net_filter.get("domains") or []
+    # An `http` step's own exchange stays off the interleaved timeline: its step row already
+    # summarizes it, and a setup or cleanup one does not belong among the main steps (BE-0524).
     step_exchanges = [
         d
         for d in all_exchanges
-        if _domain_allowed(_exchange_host(str(d.get("url") or "")), domains)
+        if d.get("source") != "step"
+        and _domain_allowed(_exchange_host(str(d.get("url") or "")), domains)
     ]
     panels: list[dict[str, Any]] = [
-        _result_panel(r, definition, source, step_exchanges, run_dir, step_lines),
+        _result_panel(
+            r,
+            definition,
+            source,
+            step_exchanges,
+            run_dir,
+            step_lines,
+            _http_items(all_exchanges, r.video_anchor_s),
+        ),
         _environment_panel(r),
     ]
     if net is not None:

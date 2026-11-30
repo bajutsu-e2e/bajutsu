@@ -16,6 +16,7 @@ from ._functions import _env as _env
 from ._functions import _evidence_files as _evidence_files
 from ._functions import _is_literal_id as _is_literal_id
 from ._functions import (
+    app_exchanges,
     coverage,
     endpoint_coverage,
     observed_id_coverage,
@@ -47,6 +48,7 @@ __all__ = [
     "ObservedIdCoverage",
     "ScreenCoverage",
     "ScreenRef",
+    "app_exchanges",
     "coverage",
     "endpoint_coverage",
     "observed_id_coverage",

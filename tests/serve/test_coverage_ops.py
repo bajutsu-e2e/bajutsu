@@ -217,6 +217,24 @@ def test_read_exchanges_via_store_drops_a_batch_with_one_bad_entry_wholesale() -
     assert read_exchanges_via_store(store, manifests) == []
 
 
+def test_read_exchanges_via_store_skips_an_http_step_entry() -> None:
+    """The runner's own request (`source: "step"`, BE-0524) is not an endpoint of the app."""
+    manifests = [
+        {
+            "runId": "r1",
+            "scenarios": [
+                {"sid": "s1", "artifacts": [{"name": "s1/network.json", "kind": "network"}]}
+            ],
+        }
+    ]
+    app = {"method": "GET", "url": "https://api.example.com/a", "path": "/a", "status": 200}
+    step = {**app, "path": "/fixture", "source": "step", "stepIndex": 0}
+    store = ObjectStorageArtifactStore(
+        FakeObjectStore({"r1/s1/network.json": json.dumps([app, step]).encode()}), prefix=""
+    )
+    assert [ex.path for ex in read_exchanges_via_store(store, manifests)] == ["/a"]
+
+
 def test_read_exchanges_via_store_skips_an_artifact_the_store_cannot_read() -> None:
     """A store I/O error reading one artifact is skipped, not raised — matching the "unreadable
     ones are skipped" promise the local-`runs_dir` glob readers already make."""

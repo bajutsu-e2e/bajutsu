@@ -271,6 +271,9 @@ def _step_run_row(
         ],
         "group": group,
         "group_id": group_id,
+        # The outcome's own index, so a phase's `http` exchange finds its row (BE-0524).
+        "index": out.index,
+        "http": None,
     }
 
 

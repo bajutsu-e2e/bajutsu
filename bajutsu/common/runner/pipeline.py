@@ -64,6 +64,7 @@ from bajutsu.common.orchestrator import (
     scenario_slug,
 )
 from bajutsu.common.orchestrator.evidence_rules import requested_intervals
+from bajutsu.common.orchestrator.step_exchanges import StepExchangeRecorder, recording
 from bajutsu.common.orchestrator.types import (
     DerivedSecrets,
     IgnoredSetting,
@@ -239,6 +240,12 @@ def _write_network(
     name = f"{sid}/network.json"
     writer.write_exchanges(name, data)
     return Artifact(name, "network", provider)
+
+
+def _started_monotonic(entry: tuple[NetworkExchange, float]) -> float:
+    """When an exchange began, on the monotonic clock its receive time is stamped in."""
+    ex, received = entry
+    return received - (ex.duration_ms or 0.0) / 1000.0
 
 
 @dataclass(frozen=True)
@@ -1791,76 +1798,80 @@ class _ScenarioRunner:
             # and would also give the primary two different contexts depending on whether a step or
             # an `expect` entry reads it (BE-0428 review finding).
             primary_ctx = EvalContext(visual=vc, schema=sc, golden=gc_with_screen)
-            result = run_scenario(
-                lz.driver,
-                s,
-                self.clock,
-                sink=lz.sink,
-                alert_guard=handler,
-                scenario_id=sid,
-                network=(lz.collector.snapshot if lz.collector is not None else _no_network),
-                relaunch=lz.relaunch,
-                bindings=self._bindings_with_hooks(hook_outputs),
-                control=lz.control,
-                progress=self.progress,
-                ctx=primary_ctx,
-                mailbox=self.mailbox,
-                webview_bridge=lz.webview_bridge,
-                transitions=(
-                    lz.collector.transitions_snapshot_timed
-                    if lz.collector is not None
-                    else _no_transitions
-                ),
-                # Config-level interrupts first, then the scenario's own (BE-0314): an app-wide
-                # interstitial handler composes with a per-scenario addition, the config-then-scenario
-                # order a `systemAlert` entry's layering already follows. The scenario's own are
-                # narrowed to the entries the primary watches (BE-0438).
-                interrupts=(
-                    # A self-declaring scenario's own entries reach the step loop through its
-                    # roster instead, resolved against the primary in force at each step (BE-0447).
-                    list(self.eff.run_defaults.interrupts)
-                    if primary_target
-                    else [
-                        *self.eff.run_defaults.interrupts,
-                        *_scenario_interrupts_for(s, primary_target, primary_target),
-                    ]
-                ),
-                # The locale this scenario runs under — the same value the lease pinned the
-                # Simulator's system language to, so a `handleSystemAlert` naming a prompt and a
-                # choice resolves to the label SpringBoard is actually rendering (BE-0320).
-                locale=s.preconditions.resolved_locale(self.eff.locale, self.eff.platform),
-                # The config's baseline capture guarantee (`defaults.capture`), applied on top of
-                # every step alongside capturePolicy rules and inline `capture:` tokens.
-                capture=self.eff.capture,
-                # A cancel request reaches the step loop and its condition waits (BE-0370), so this
-                # scenario stops at its next safe boundary and comes back as an ordinary failure.
-                cancelled=self.cancelled,
-                step_gate=self.step_gate,
-                # The collector itself, not one of its callables: the control channel (BE-0365) is
-                # the one direction that runs *into* the app, so it has no snapshot to hand over.
-                # A collector that carries no channel is caught at the command, not skipped here.
-                channel=lz.collector,
-                # The target's own `subject.launch.env`, merged underneath the scenario's own the same way
-                # the launch itself merges them, so a target-level touch-marker pin is seen here
-                # exactly as the app that launched sees it, not read as if the scenario pinned
-                # nothing (BE-0365 unit 3).
-                target_launch_env=self.eff.launch_env,
-                # One runtime per declared target (BE-0428), the primary's included so the step
-                # loop resolves every `step.target` through one map rather than special-casing it.
-                target_runtimes=self._target_runtimes(
-                    s, lz, others, handler, writer, sid, primary_ctx
-                ),
-                primary_target=primary_target,
-                # Called from inside the step loop, not here, so the sweep runs at the moment the
-                # crash is confirmed — strictly before a teardown step in this scenario's own `cleanup`
-                # phase can re-stamp the launch marker it matches against (BE-0424).
-                capture_app_crash=lz.app_crash_artifacts,
-                app_launch_unconfirmed=_launch_unconfirmed(lz.readiness),
-                roster=self._roster_for(
-                    s, lz, others, handler, writer, sid, primary_ctx, primary_target
-                ),
-                derived_secrets=derived,
-            )
+            # The `http` steps' own exchanges (BE-0524), kept per attempt like the collector's
+            # and merged into this scenario's `network.json` below.
+            step_exchanges = StepExchangeRecorder()
+            with recording(step_exchanges):
+                result = run_scenario(
+                    lz.driver,
+                    s,
+                    self.clock,
+                    sink=lz.sink,
+                    alert_guard=handler,
+                    scenario_id=sid,
+                    network=(lz.collector.snapshot if lz.collector is not None else _no_network),
+                    relaunch=lz.relaunch,
+                    bindings=self._bindings_with_hooks(hook_outputs),
+                    control=lz.control,
+                    progress=self.progress,
+                    ctx=primary_ctx,
+                    mailbox=self.mailbox,
+                    webview_bridge=lz.webview_bridge,
+                    transitions=(
+                        lz.collector.transitions_snapshot_timed
+                        if lz.collector is not None
+                        else _no_transitions
+                    ),
+                    # Config-level interrupts first, then the scenario's own (BE-0314): an app-wide
+                    # interstitial handler composes with a per-scenario addition, the config-then-scenario
+                    # order a `systemAlert` entry's layering already follows. The scenario's own are
+                    # narrowed to the entries the primary watches (BE-0438).
+                    interrupts=(
+                        # A self-declaring scenario's own entries reach the step loop through its
+                        # roster instead, resolved against the primary in force at each step (BE-0447).
+                        list(self.eff.run_defaults.interrupts)
+                        if primary_target
+                        else [
+                            *self.eff.run_defaults.interrupts,
+                            *_scenario_interrupts_for(s, primary_target, primary_target),
+                        ]
+                    ),
+                    # The locale this scenario runs under — the same value the lease pinned the
+                    # Simulator's system language to, so a `handleSystemAlert` naming a prompt and a
+                    # choice resolves to the label SpringBoard is actually rendering (BE-0320).
+                    locale=s.preconditions.resolved_locale(self.eff.locale, self.eff.platform),
+                    # The config's baseline capture guarantee (`defaults.capture`), applied on top of
+                    # every step alongside capturePolicy rules and inline `capture:` tokens.
+                    capture=self.eff.capture,
+                    # A cancel request reaches the step loop and its condition waits (BE-0370), so this
+                    # scenario stops at its next safe boundary and comes back as an ordinary failure.
+                    cancelled=self.cancelled,
+                    step_gate=self.step_gate,
+                    # The collector itself, not one of its callables: the control channel (BE-0365) is
+                    # the one direction that runs *into* the app, so it has no snapshot to hand over.
+                    # A collector that carries no channel is caught at the command, not skipped here.
+                    channel=lz.collector,
+                    # The target's own `subject.launch.env`, merged underneath the scenario's own the same way
+                    # the launch itself merges them, so a target-level touch-marker pin is seen here
+                    # exactly as the app that launched sees it, not read as if the scenario pinned
+                    # nothing (BE-0365 unit 3).
+                    target_launch_env=self.eff.launch_env,
+                    # One runtime per declared target (BE-0428), the primary's included so the step
+                    # loop resolves every `step.target` through one map rather than special-casing it.
+                    target_runtimes=self._target_runtimes(
+                        s, lz, others, handler, writer, sid, primary_ctx
+                    ),
+                    primary_target=primary_target,
+                    # Called from inside the step loop, not here, so the sweep runs at the moment the
+                    # crash is confirmed — strictly before a teardown step in this scenario's own `cleanup`
+                    # phase can re-stamp the launch marker it matches against (BE-0424).
+                    capture_app_crash=lz.app_crash_artifacts,
+                    app_launch_unconfirmed=_launch_unconfirmed(lz.readiness),
+                    roster=self._roster_for(
+                        s, lz, others, handler, writer, sid, primary_ctx, primary_target
+                    ),
+                    derived_secrets=derived,
+                )
             result.sid = sid  # the evidence-dir slug, so the matrix links to the real dir (BE-0076)
             if multi:
                 # A multi-target run has no single device to attribute the scenario to, so the
@@ -1898,7 +1909,12 @@ class _ScenarioRunner:
             # primary's — an extra target's lease is exactly as capable of skipping a capture kind
             # or carrying `request`-asserted traffic as the primary's (BE-0428).
             _record_target_evidence(
-                result, {primary_target: lz, **others}, writer, sid, multi=multi
+                result,
+                {primary_target: lz, **others},
+                writer,
+                sid,
+                multi=multi,
+                step_exchanges=step_exchanges.snapshot_timed(),
             )
             # Only a scenario that reached a lease went without them; one the preflight refused
             # ignored nothing.
@@ -2013,6 +2029,7 @@ def _record_target_evidence(
     sid: str,
     *,
     multi: bool,
+    step_exchanges: Sequence[tuple[NetworkExchange, float]] = (),
 ) -> None:
     """Fold every declared target's capture gaps and network traffic into *result* (BE-0428).
 
@@ -2024,18 +2041,28 @@ def _record_target_evidence(
     units 5 and 6).
     """
     written: set[int] = set()
+    # The `http` steps' exchanges are bound to no target, so they go with the first — the primary —
+    # and are written whether or not the run captures the app's traffic (BE-0524).
+    pending = list(step_exchanges)
     for name, target_lz in leases.items():
         result.skipped_captures += target_lz.skipped_captures
         collector = target_lz.collector
-        if collector is None or writer is None or id(collector) in written:
+        if writer is None:
             continue
-        written.add(id(collector))
+        timed: list[tuple[NetworkExchange, float]] = []
+        if collector is not None and id(collector) not in written:
+            written.add(id(collector))
+            timed = collector.snapshot_timed()
+        if not timed and not pending:
+            continue
+        provider = target_lz.collector_provider if timed else "step"
+        timed, pending = sorted([*timed, *pending], key=_started_monotonic), []
         art = _write_network(
-            collector.snapshot_timed(),
+            timed,
             writer,
             f"{sid}/{name}" if multi else sid,
             wall_offset_s=result.wall_offset_s,
-            provider=target_lz.collector_provider,
+            provider=provider,
         )
         if art is not None:
             result.artifacts.append(art)

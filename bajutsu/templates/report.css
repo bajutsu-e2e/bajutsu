@@ -652,3 +652,6 @@ tr.visrow>td{background:#fafafb}
 /* The declared target a step ran against (BE-0428): a quiet chip beside the action badge,
    absent entirely on a scenario that declares no targets. */
 .tgt{display:inline-block;margin-left:.35em;padding:0 .35em;border-radius:3px;font-size:.78em;color:var(--muted);border:1px solid var(--line)}
+/* An http step's summary row (BE-0524): a link into the Network tab, then the body's start. */
+.nxjump{display:inline;border:0;background:none;padding:0;margin:0;font:inherit;color:inherit;cursor:pointer;border-bottom:1px dotted var(--mut)}
+.httprow .nxpre{margin:4px 0 0}

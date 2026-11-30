@@ -12,6 +12,14 @@
     scn.querySelectorAll('.tab').forEach(function(b){ b.classList.toggle('active', b===t); });
     scn.querySelectorAll('.panel').forEach(function(p){ p.classList.toggle('active', p.getAttribute('data-panel')===name); });
   });
+  // An http step's summary row opens its exchange in the Network tab (BE-0524).
+  ROOT.addEventListener('click', function(e){
+    var b = e.target.closest('.nxjump'); if(!b) return;
+    var scn = b.closest('.scn'); if(!scn) return;
+    var tab = scn.querySelector('.tab[data-tab="net"]'); if(tab) tab.click();
+    var nx = scn.querySelector('.nx[data-nx="' + b.getAttribute('data-nx') + '"]'); if(!nx) return;
+    nx.open = true; nx.scrollIntoView({block: 'nearest'});
+  });
   // A network request/response row expands its full settings table in the row below.
   ROOT.addEventListener('click', function(e){
     var row = e.target.closest('tr.xrow'); if(!row) return;

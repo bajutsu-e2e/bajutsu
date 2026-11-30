@@ -276,6 +276,9 @@ def _net_event(exchange: dict[str, Any], video_anchor_s: float) -> tuple[float, 
         desc += f"  {dur:.0f}ms"
     if exchange.get("mocked"):
         desc += "  [mock]"
+    # An `http` step's own request (BE-0524), not the app's traffic.
+    if exchange.get("source") == "step":
+        desc += "  [step]"
     return _video_at(exchange.get("startedAt"), video_anchor_s=video_anchor_s), desc
 
 

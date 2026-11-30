@@ -1863,6 +1863,44 @@ action here. To read single values out of a JSON response, follow it with a
 without `status` accepts any status. A later step can then read a status the scenario did not
 predict. `saveStatus` and `saveBody` on one step must name different variables.
 
+#### What the run records of the request
+
+Each `http` step leaves one entry in the scenario's `network.json`
+([BE-0524](../roadmaps/BE-0524-http-step-exchange-evidence/BE-0524-http-step-exchange-evidence.md)).
+The run writes the entry even when it captures none of the app's traffic. The entry holds the
+request as sent, after `${...}` substitution, and the response that came back. The run masks the
+entry the same way it masks the app's own exchanges. In `report.html`, an `http` step's row shows
+its status and duration. The row also shows the first lines of the masked response body. A click
+on the row opens the full entry in the Network tab.
+
+| Field | Meaning |
+|---|---|
+| `source` | `"step"`. An entry without it is the app's own traffic |
+| `stepIndex` | The index of the step outcome, as `manifest.json` records it |
+| `phase` | `setup` or `cleanup` for a step in those phases. Absent for the main steps |
+| `attempts` | How many requests a `timeout` wait sent, when it sent more than one |
+| `error` | Why the request got no response. Present only without a `status` |
+| `bodyTruncated` | `true` when the stored body was cut to its first 64 KiB |
+| `responseBodyBytes` | The length of the masked body before the cut, or of a body that is not text |
+| `responseBodySha256` | The hash of the masked, uncut text body |
+
+The masking decides the rules for the body.
+
+- The run masks the full body first and cuts it afterward. A cut could otherwise split a secret
+  into a part the masker no longer recognizes.
+- For a body that does not decode as text, the run keeps the length alone. The masker cannot read
+  raw bytes. The `saveBody` variable still receives the body as before.
+- A request may carry a `${secrets.*}` value. The run then treats its response as secret and masks
+  that body in every later artifact. A token received for a credential stays hidden this way.
+
+With `timeout`, the entry describes the last request alone. A scenario with more than one target
+writes the entry into the file of its primary target.
+
+Step entries describe the runner's own calls, not the app. Endpoint coverage leaves them out. So
+does the Result table, whose request rows show the app's traffic. The `request` and
+`responseSchema` assertions do not see step entries either. The children of a `parallel` step
+leave no entry here, since that step's own row lists each request.
+
 #### Waiting for a status with `timeout`
 
 Some data appears later, such as a code that arrives seconds after a button press. An optional

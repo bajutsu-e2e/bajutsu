@@ -29,6 +29,16 @@ class NetworkExchange(BaseModel):
     started_at: float | None = Field(default=None, alias="startedAt")
     duration_ms: float | None = Field(default=None, alias="durationMs")
     mocked: bool = False  # served by a bajutsu mock stub (not a real network call)
+    # Set only on an exchange the `http` step made (BE-0524); the app's own traffic leaves them
+    # unset, so its entries keep their shape under `exclude_none`.
+    source: str | None = None  # "step"; absent means the app's own traffic
+    step_index: int | None = Field(default=None, alias="stepIndex")
+    phase: str | None = None  # "setup" / "cleanup"; absent for the main steps
+    attempts: int | None = None  # set only when a `timeout` wait sent more than one request
+    error: str | None = None  # why the request got no response; set only without a `status`
+    body_truncated: bool | None = Field(default=None, alias="bodyTruncated")
+    response_body_bytes: int | None = Field(default=None, alias="responseBodyBytes")
+    response_body_sha256: str | None = Field(default=None, alias="responseBodySha256")
 
     # Cached because the `query` / `body` matchers (BE-0463) run once per matcher-exchange pair
     # and on every `until: {request}` poll; an exchange is never mutated after capture.

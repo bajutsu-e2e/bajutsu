@@ -98,7 +98,7 @@ flowchart TB
 | `common/drivers/zorder` | z 順応答クライアントです。BajutsuKit の `nativeZ` チャネルの Python 側です（BE-0355）。 | [drivers](drivers.md) |
 | `common/scenario/` | シナリオスキーマ（pydantic 厳格検証）と YAML 読込 / 書出です。パッケージの構成は `models` / `load` / `load_expanded` / `expand` / `select` / `serialize` / `edit` です。`tags` は、シナリオの選択と hook の `when` が共有するタグの規則を持ちます（BE-0497）。 | [scenarios](scenarios.md) |
 | `common/assertions/` | 機械アサーション評価です。総関数であり、例外を投げません。パッケージの構成は `evaluate` / `network` / `visual` / `schema` / `_common` です（BE-0250）。 | [selectors](selectors.md#アサーション評価) |
-| `common/orchestrator/` | 決定的 Tier 2 run ループ（act → wait → verify）です。パッケージの構成は `loop` / `waits` / `substitution` / `evidence_rules` / `actions` / `control_channel` です。 | [run-loop](run-loop.md) |
+| `common/orchestrator/` | 決定的 Tier 2 run ループ（act → wait → verify）です。パッケージの構成は `loop` / `waits` / `substitution` / `evidence_rules` / `actions` / `control_channel` / `step_exchanges` です。 | [run-loop](run-loop.md) |
 | `common/cancellation.py` | 協調的キャンセル（BE-0370）です。orchestrator の wait ループと runner がポーリングする、読み取り専用の `CancelSource` を持ちます。あわせて、poll ループが安全な境界まで巻き戻すために投げる `RunCancelled` 例外と、`bajutsu run` のエントリポイントが組み込む `SIGTERM` → イベントのブリッジを持ちます。Bajutsu の他モジュールを一切 import しないため、決定的コア、CLI、`serve` のいずれからも参照できます。 | [run-loop](run-loop.md) |
 | `common/evidence/` | 証跡の取得を役割ごとに分けたパッケージです（BE-0257）。`core` は瞬時 / 区間の取得と Sink を担います。`intervals` は video / deviceLog の simctl 子プロセスを管理します。`media` は完了した録画の再生時間をファイルから読み取ります。`network` は collector とプロトコル内の決定的モックです。`visual` はビジュアルリグレッションの画像比較です。`golden` は要素ツリー比較です。`redaction` は、ラベル / ヘッダ / フィールドとシークレット値を対象にします。 | [evidence](evidence.md) |
 | `common/report/` | `manifest.json` / JUnit XML / CTRF JSON / インタラクティブ HTML のほか、完了した run の `.zip` エクスポートと、オフライン再読込（再描画用）を持ちます。構成は `format` / `manifest` / `ctrf` / `rows` / `panels` / `html` / `richtext` / `archive` / `load` です。`from_grouping.py` は `rows.py` が使う行グルーピングのヘルパーです。 | [reporting](reporting.md) |
@@ -758,6 +758,10 @@ iOS 側の対になるジョブ `pool (xcuitest)` は、Simulator を 2 台起�
   - 瞬時の証跡：`screenshot`、`elements`、`actionLog`、`rawTree`。`actionLog` は、ステップごとの具体的な actuation、つまり送った座標、ジェスチャの形状、それを運んだ経路を持ちます。`rawTree` は `elements` の元になった生ダンプで、opt-in、adb と XCUITest が対応します。
   - 区間の証跡：`video`、`deviceLog`、`appTrace`。
   - ネットワーク collector（`network.json`）。
+    - 各 `http` ステップ自身のやり取りも `source: "step"` 付きで記録。ネットワーク取得が無効でも記録（BE-0524）。
+    - run ループは、シナリオごとの recorder（`common/orchestrator/step_exchanges.py`）にステップのフェーズと結果インデックスを通知。`http` ハンドラは `ContextVar` 経由で recorder を参照。
+    - パイプラインは、recorder のエントリと collector のエントリを `startedAt` 順に統合。
+    - sink は各エントリを先に秘匿化。そのあとでステップのレスポンスボディを 64 KiB で切り、秘匿化済みテキストのハッシュを付与。
   - **ビジュアルリグレッション**：baseline に対する `visual`。`approve` コマンドで baseline を昇格します。
   - `capturePolicy` 発火。
   - 書き出し前の、ログ、要素ツリー、ネットワーク exchange への **redaction 適用**。

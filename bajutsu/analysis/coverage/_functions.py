@@ -350,6 +350,20 @@ def read_element_lists(runs_dir: Path, run_ids: Iterable[str] | None = None) -> 
     return out
 
 
+def app_exchanges(data: list[Any]) -> list[NetworkExchange]:
+    """The app's own exchanges in one ``network.json`` list, validated as a whole batch.
+
+    An `http` step's entry (`source: "step"`, BE-0524) is the runner's call to a fixture service,
+    not an endpoint of the app, so it is left out. Both readers call this one helper so the local
+    and the `serve` view cannot disagree.
+
+    Raises:
+        ValueError: An entry fails validation, so the caller drops the whole file's batch.
+    """
+    batch = [NetworkExchange.model_validate(e) for e in data if isinstance(e, dict)]
+    return [ex for ex in batch if ex.source != "step"]
+
+
 def read_exchanges(runs_dir: Path, run_ids: Iterable[str] | None = None) -> list[NetworkExchange]:
     """Every network exchange recorded across the run set.
 
@@ -362,7 +376,7 @@ def read_exchanges(runs_dir: Path, run_ids: Iterable[str] | None = None) -> list
             data = json.loads(net.read_text(encoding="utf-8"))
             if not isinstance(data, list):  # a scalar/object file isn't an exchange list — skip it
                 continue
-            batch = [NetworkExchange.model_validate(e) for e in data if isinstance(e, dict)]
+            batch = app_exchanges(data)
         except (OSError, ValueError):
             continue
         exchanges.extend(batch)
