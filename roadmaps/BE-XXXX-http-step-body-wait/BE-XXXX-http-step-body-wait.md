@@ -140,11 +140,23 @@ Inside a wait, each request gets the smaller of `requestTimeout` and the time le
 uses its whole share leads to the next attempt, as in BE-0515. A request that errors sooner stops the
 step. Outside a wait, a request that exceeds `requestTimeout` stops the step and names the limit.
 
-The runner checks for cancellation between attempts
+Each request runs on a worker thread, and the step waits for the result in short slices. The step
+thus enforces `requestTimeout` as a limit on the whole request. Today's 30-second limit, by
+contrast, applies to each socket operation alone. A server that sends its answer in small pieces can thus
+hold one request far longer.
+
+Each slice checks for cancellation
 ([BE-0370](../BE-0370-graceful-run-cancel/BE-0370-graceful-run-cancel.md)). The pause between
-attempts takes `interval` in short slices. Each slice checks for cancellation, like the `sleep`
-step. A cancelled run leaves the wait once the request in flight ends, which takes at most
-`requestTimeout`. The cap of 300 seconds bounds that delay.
+attempts takes `interval` in the same slices, like the `sleep` step. A cancelled run leaves the step
+within one slice, even with a request in flight. The run can then write its report in time. BE-0370
+gives a cancelled run a grace window, 90 seconds by default. Today a step without `timeout` gets no
+cancel source. We pass the clock and the cancel source from the run loop to every `http` step. A
+single request then obeys cancellation too.
+
+The step does not close the connection of a request it leaves. The request goes on in its daemon
+thread until the socket times out or the process exits. The step discards the result. A server may
+still finish the work a `POST` asked for. Inside a wait, a request left at its time limit can thus
+overlap the next attempt. The repeat allows `GET` and `HEAD` alone, so we accept the overlap.
 
 An API that needs more than five minutes for one response should start a job instead. The scenario
 then polls the job.
@@ -181,10 +193,10 @@ keeps extracted body values off a step's manifest entry. This item accepts that 
 | # | Work | Main files | Done when | Depends on |
 |---|---|---|---|---|
 | 1 | Add the condition model, the four fields, and their load checks | `http_request.py`, `substitution.py`, and the path parser moved from `handlers/parse_json.py` into `bajutsu/common/scenario/` | A scenario that breaks a rule or a range stops loading, one with `until` and `timeout` but no `status` loads, and `parseJson` and `http` share one path parser | none |
-| 2 | Evaluate conditions, `interval`, and `requestTimeout` in the wait | `handlers/http.py` | Tests with a stub server and a fake clock cover each rule, the body cap, and cancellation, and the pause between attempts checks for cancellation | 1 |
+| 2 | Evaluate conditions, `interval`, and `requestTimeout` in the wait | `handlers/http.py`, `loop/_functions.py` | Tests with a stub server and a fake clock cover each rule, the body cap, and the total request limit, and a cancel during a request or a pause ends the step at once, with or without `timeout` | 1 |
 | 3 | Build the stop report with the masked body | `handlers/http.py` | A test shows that a secret in the body never reaches the message, including one that crosses the 200-character cut | 2 |
 | 4 | Check the schema output and the code generators | `bajutsu/codegen/` | `bajutsu schema` lists the fields, and each generator treats them like `timeout` | 1 |
-| 5 | Update the documents in both languages | `docs/scenarios.md`, `docs/dsl-grammar.md`, `docs/architecture.md`, and the `docs/ja/` mirrors | The three pages describe the fields, ranges, and cancellation delay | 3 |
+| 5 | Update the documents in both languages | `docs/scenarios.md`, `docs/dsl-grammar.md`, `docs/architecture.md`, and the `docs/ja/` mirrors | The three pages describe the fields, ranges, and cancellation behavior | 3 |
 
 ## Alternatives considered
 
@@ -196,7 +208,8 @@ keeps extracted body values off a step's manifest entry. This item accepts that 
 | Stop on a status list as well | The need behind this item is a body condition. A later item can add statuses to `failOn`. |
 | Exponential backoff for `interval` | A fixed interval covers the stated need. We can add a backoff once a service shows the cost. |
 | Repeat `POST` requests | A repeated `POST` can create data twice, so the rule from BE-0515 stays. |
-| Cancel a request in flight | It needs the request on a worker thread. The 300-second cap bounds the delay without it. |
+| Wait for the request in flight on cancel | A 300-second request outlasts the grace window, so the run ends with no report. |
+| Cap `requestTimeout` inside the grace window | The cap would fall near 60 seconds, so an API that answers in 90 seconds stays out of reach. |
 
 ## Progress
 
