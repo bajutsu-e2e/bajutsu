@@ -98,12 +98,18 @@ A `bodyMatches` condition reads whatever text arrives. A pattern as loose as `fa
 gateway's error page and stop the step. A `failOn` that uses `bodyMatches` needs a pattern that the
 service's own body alone can match.
 
+A condition accepts a body of at most 1,048,576 characters, the input cap of `parseJson`. A longer
+body stops the step, and the message names the cap. Reading such a body as a miss would turn off
+`failOn` without notice. The cap covers `bodyMatches` too, so it limits the text each attempt reads.
+A step with neither `until` nor `failOn` has no such cap.
+
 Operands accept `${vars.*}` and `${secrets.*}`, like other step fields. Substitution needs one rule
 of its own. The runner rebuilds each step from its substituted fields and validates the result
 again. A condition check at that point would quote the substituted value in its error, a secret
 included. For that reason the runner keeps the authored condition, as it does for `parseJson`. The
-step checks the substituted condition itself. A malformed substituted `path` or regular expression
-stops the step. The message then quotes no value.
+step substitutes and checks the condition itself, as `parseJson` does. A token with no bound value
+stops the step. A malformed substituted `path` or regular expression stops it too. The message names
+the token or the field, and quotes no value.
 
 ### Order of checks on each response
 
@@ -119,7 +125,10 @@ when that time is shorter than `interval`.
 
 The rules for the fields follow:
 
-- `timeout` requires `status` or `until`.
+- `timeout` requires `status` or `until`. This replaces the BE-0515 rule that `timeout` without
+  `status` is a load error. Work unit 1 thus rewrites that check in `http_request.py`. Work unit 5
+  corrects the old rule where `docs/scenarios.md`, `docs/dsl-grammar.md`, and their `docs/ja/`
+  mirrors state it.
 - `until`, `failOn`, and `interval` require `timeout`.
 - The repeat needs the `GET` or `HEAD` method, since another method can create data twice.
 - `until` and `failOn` need the `GET` method, since a `HEAD` response carries no body to read.
@@ -147,7 +156,7 @@ A wait that stops names the cause and keeps the evidence:
 | Cause | The report holds |
 |---|---|
 | `failOn` held | The attempt number, the last status, and the start of the body |
-| The deadline passed | The last status, the attempt count, and why the last body missed `until`: it was not JSON, it lacked the path, or it held another value there |
+| The deadline passed | The last status, the attempt count, and why the last body missed `until`: it was not JSON, it lacked the path, it held another value there, or the `bodyMatches` pattern found no match |
 
 The step masks the whole body first. It replaces every value the run knows as a secret. Then it
 quotes at most 200 characters of the result. A cut made first could split a secret at the 200th
@@ -171,8 +180,8 @@ keeps extracted body values off a step's manifest entry. This item accepts that 
 
 | # | Work | Main files | Done when | Depends on |
 |---|---|---|---|---|
-| 1 | Add the condition model, the four fields, and their load checks | `http_request.py`, `substitution.py`, and the path parser moved from `handlers/parse_json.py` into `bajutsu/common/scenario/` | A scenario that breaks a rule or a range stops loading, and `parseJson` and `http` share one path parser | none |
-| 2 | Evaluate conditions, `interval`, and `requestTimeout` in the wait | `handlers/http.py` | Tests with a stub server and a fake clock cover each rule and cancellation, and the pause between attempts checks for cancellation | 1 |
+| 1 | Add the condition model, the four fields, and their load checks | `http_request.py`, `substitution.py`, and the path parser moved from `handlers/parse_json.py` into `bajutsu/common/scenario/` | A scenario that breaks a rule or a range stops loading, one with `until` and `timeout` but no `status` loads, and `parseJson` and `http` share one path parser | none |
+| 2 | Evaluate conditions, `interval`, and `requestTimeout` in the wait | `handlers/http.py` | Tests with a stub server and a fake clock cover each rule, the body cap, and cancellation, and the pause between attempts checks for cancellation | 1 |
 | 3 | Build the stop report with the masked body | `handlers/http.py` | A test shows that a secret in the body never reaches the message, including one that crosses the 200-character cut | 2 |
 | 4 | Check the schema output and the code generators | `bajutsu/codegen/` | `bajutsu schema` lists the fields, and each generator treats them like `timeout` | 1 |
 | 5 | Update the documents in both languages | `docs/scenarios.md`, `docs/dsl-grammar.md`, `docs/architecture.md`, and the `docs/ja/` mirrors | The three pages describe the fields, ranges, and cancellation delay | 3 |
