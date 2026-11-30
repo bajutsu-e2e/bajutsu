@@ -88,9 +88,10 @@ evidence:
 | `regex` | RE2 の式です。処理は入力を `\n` で分割して 1 行ずつ照合するので、規則が行をまたぐことはありません。 |
 | `replace` | 文字列そのもので、省略時は `[masked:<name>]` です。グループ参照は展開しません。展開を許すと、一致した文字列を書き戻せるからです。 |
 
-`patterns` は、config の層をまたいで名前をキーに統合します。target のエントリは、同じ名前の `defaults` の
-エントリを置き換えます。`_merge_interrupts` から借りるのは、同名の置き換えだけです。空の上書きでリストを
-消す挙動は借りません。
+`patterns` は、config の層をまたいで名前をキーに統合します。target は、`regex` と `replace` が同じ場合に限り、
+`defaults` と同じ名前を使えます。同じ定義のエントリは 1 つにまとめます。定義が異なる場合は、規則の名前を示して
+ロードを失敗させます。そのため、ほかの `redact` のリストと同じく、target は規則を追加できても、チーム全体の
+規則を弱められません。
 
 ほかの `redact` のリストは、単純な文字列の和集合です。`bajutsu/common/config/schema/_merge.py` の
 `_UNION_LISTS` に並んでいます。`patterns` を `_UNION_LISTS` へ加えるだけでは、名前をキーとする統合は
@@ -274,7 +275,8 @@ manifest に、一致した文字列、位置、それを含んでいた成果�
    - `RedactPattern` と `Redact.patterns` の追加
    - RE2 への依存の追加（対応する各プラットフォームの wheel を確認したうえで）
    - 名前の重複と空一致の拒否
-   - 名前をキーにした統合の追加（`_merge_interrupts` から借りるのは同名の置き換えのみ）
+   - 名前をキーにした統合の追加（同じ定義のエントリは 1 つに集約）
+   - `defaults` と同じ名前で `regex` か `replace` が異なる場合は、規則の名前を示してロード失敗（テストで確認）
    - `patterns` は `_UNION_LISTS` に入れず、`("evidence", "redact", "patterns")` を `_NO_NULL` に追加
    - target の `patterns` が空なら継承した規則を維持し、null ならロード失敗
    - `_union_redact` で同名の規則の `regex` か `replace` が異なれば、デバイス操作の前に両方の target 名を示して失敗

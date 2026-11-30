@@ -85,9 +85,10 @@ Each entry has three keys:
 - `replace` is a literal. It defaults to `[masked:<name>]`. It never expands group references,
   because a template could write the matched text back out.
 
-`patterns` merges by name across config layers. A target entry replaces the `defaults` entry of the
-same name. The design borrows that same-name replacement from `_merge_interrupts`. It does not borrow
-the clearing of the list on an empty override.
+`patterns` merges by name across config layers. A target entry can reuse a `defaults` name with the
+same `regex` and `replace`, and the merge keeps one copy. A different definition stops the load with
+an error that names the rule. A target can then add a rule. It can never weaken a team-wide one, which matches the other
+`redact` lists.
 
 The other `redact` lists are plain string unions. They appear in `_UNION_LISTS` in
 `bajutsu/common/config/schema/_merge.py`. Adding `patterns` to `_UNION_LISTS` would not give the
@@ -269,8 +270,8 @@ also shows a second rule written against the percent-encoded form.
    - Add `RedactPattern` and `Redact.patterns`.
    - Add the RE2 dependency after confirming a wheel for each supported platform.
    - Refuse duplicate names and empty matches.
-   - Add the keyed merge. A target entry replaces the `defaults` entry of the same name. Do not
-     borrow the empty-clears behavior of `_merge_interrupts`.
+   - Add the keyed merge. Identical entries of one name collapse into one. A different `regex` or
+     `replace` under a `defaults` name stops the load and names the rule. Test that case.
    - Keep `patterns` out of `_UNION_LISTS`. Add `("evidence", "redact", "patterns")` to `_NO_NULL`.
      An empty `patterns` in a target then keeps the inherited rules. A null one stops the load.
    - In `_union_redact`, check each name for a different `regex` or `replace`. On a conflict, stop
