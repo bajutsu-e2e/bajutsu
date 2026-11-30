@@ -84,7 +84,7 @@ An `equals` value may be empty.
 
 | Option | Meaning |
 |---|---|
-| `normalize` | `none`, `casefold`, `nfkc`, or a list of them. A list applies `nfkc` first, then `casefold`. Off unless written. |
+| `normalize` | `none`, `casefold`, `nfkc`, or a list of `nfkc` and `casefold`. A list applies `nfkc` first, then `casefold`. An empty list, or a list that holds `none`, is a load error. Off unless written. |
 
 The `json` condition parses the value as JavaScript Object Notation (JSON). The path grammar comes from
 [BE-0516](../BE-0516-parse-json-step/BE-0516-parse-json-step.md). It has object keys and zero-based
@@ -108,7 +108,7 @@ in a `var` path, the same limit `parseJson` has.
 `normalize` rewrites the value and each expected string the same way before the comparison. One
 scenario can then absorb full-width and half-width forms, or letter case.
 Under `json`, it applies to the scalar at the path and to `equals`. It never touches the text
-before parsing, nor the path. The pattern of `matches` stays as written.
+before parsing, nor the path. The authored text of a `matches` pattern stays as written.
 A `casefold` run beside a pattern that requires an uppercase letter can never match.
 Put the case-insensitive flag `(?i)` at the start of the pattern instead.
 
@@ -118,8 +118,12 @@ The assertion does not pass in these cases, each with its own reason:
 - The variable is unset. A typo in `name` must not pass `excludes` on an empty string.
 - A `json` condition meets text that is not valid JSON.
 - A `json` path does not resolve, unless the condition is `notExists`.
+- A `json` path is empty or malformed after token substitution. So is a path where a substituted
+  value supplies other than one segment. This holds for every operator,
+  `notExists` included: such a path is a typo, not an absent key.
 - An argument holds a token with no binding.
 - An argument of `contains`, `excludes`, or `matches` substitutes to an empty string.
+- A `matches` pattern is not a valid regular expression after token substitution.
 
 An argument may hold `${vars.*}` and `${secrets.*}` tokens. Like `eval` and `parseJson`, the generic
 substitution keeps a `var` entry as authored. That holds on both substitution paths. One is
@@ -127,6 +131,15 @@ substitution keeps a `var` entry as authored. That holds on both substitution pa
 `interrupts` condition. The evaluator substitutes the tokens itself. No validation error can then
 quote a substituted value. An unbound token makes the assertion fail.
 Like the `eval` step's error, the reason names the token.
+
+Two arguments need more care than a plain splice. In a `matches` pattern, at the top level or inside
+`json`, the evaluator escapes each substituted value. The value then matches as literal text, as in
+`contains` and `excludes`. A value such as `1.50` cannot act as a wildcard, and a value of `.*`
+cannot match everything. Under `normalize`, the evaluator rewrites
+the substituted value first and escapes it afterwards. A `json` path follows the rule of `parseJson`. Each substituted
+value there must supply one path segment and no more. The `parseJson` helpers raise one error type for three cases. The first is a malformed path.
+The second is a substituted value that breaks this rule. The third is a path that does not resolve.
+The evaluator must tell them apart. Then `notExists` passes on the third case alone.
 
 The `var` kind joins the read-once kinds (`_READ_ONCE_KINDS`).
 A variable changes through a step alone. A tree re-read can never fix a failing entry of that kind.
@@ -145,8 +158,9 @@ When the variable is secret, the reason names the unmet condition and quotes no 
 `secret_vars` set of [BE-0472](../BE-0472-eval-step-value-operations/BE-0472-eval-step-value-operations.md).
 An `eval` or `parseJson` step marks what it writes when an input traces back to a secret.
 
-The `eval` and `parseJson` steps go further and quote no value at all. Masking cannot cover this case. The mask replaces a whole registered value.
-An excerpt or a path value is merely part of one.
+The `eval` and `parseJson` steps go further and quote no value at all. Masking cannot cover a `var`
+reason. The mask replaces a whole registered value, and an excerpt or a path value is merely part of
+one. The reason leaves a secret variable's value out instead of masking it.
 
 A response body can hold a secret too. An authenticated call often returns a token or personal data.
 The `http` step flags its `saveBody` variable as unquotable when its request used a secret.
@@ -219,6 +233,7 @@ Each unit ends in a testable state, in this order:
    At `expect`, the fill covers each per-target group.
    Also each condition, `normalize`, and a reason that omits a secret variable's value.
    Also the cap on the excerpt's length, and the run-time check for an empty substituted argument.
+   Also the escaping in `matches`, and the run-time checks for a bad pattern or path.
    Also the unquotable flag on a `saveBody` variable from a request that used a secret.
    No unit then ends in a state where a reason quotes the body of a request that used a secret.
 3. The `status` list on the `http` step, with the `timeout` wait.
