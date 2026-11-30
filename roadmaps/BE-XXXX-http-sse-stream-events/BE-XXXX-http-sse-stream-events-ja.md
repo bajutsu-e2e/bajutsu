@@ -188,7 +188,7 @@ Bajutsu の中心は、画面を操作して画面の表示を確かめること
 | 対象 | 条件 |
 |---|---|
 | `from` だけの assertion | `include`、`exclude`、`order`、`count`、`monotonic` のいずれも持たない |
-| `name` だけの指定 | `count` も `monotonic` も持たない |
+| `name` を持つ指定 | `count` も `monotonic` も持たない |
 
 `event` assertion が少なくとも 1 つの条件を求める規則と同じ考え方です。
 
