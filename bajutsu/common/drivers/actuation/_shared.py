@@ -25,6 +25,7 @@ GESTURES: tuple[str, ...] = (
     "back",
     "navigate",
     "openUrl",
+    "setViewport",
 )
 
 # How a gesture reached its target. `coordinate` and `resident` are the values that imply `points`.
@@ -40,6 +41,7 @@ CHANNELS: tuple[str, ...] = (
     # a page load by URL (`navigate`) or a URL handed to the OS (`openUrl`); the URL itself stays out
     # of the record
     "url",
+    "window",  # the browser window's size (`setViewport`), addressing no element
 )
 
 # Why the element actuated is not the one the driver's default rule would have named. Absent on the

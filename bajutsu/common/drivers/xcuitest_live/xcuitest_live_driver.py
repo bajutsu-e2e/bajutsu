@@ -348,6 +348,9 @@ class XcuitestLiveDriver:
     def goto(self, url: str) -> None:  # noqa: ARG002  # Driver shape
         raise base.UnsupportedAction("navigate is web-backend-only; iOS uses openUrl")
 
+    def set_viewport(self, width: int, height: int, timeout: float) -> None:  # noqa: ARG002  # Driver shape
+        raise base.UnsupportedAction("setViewport is web-backend-only; a device's screen is fixed")
+
     def open_url(self, url: str) -> None:  # noqa: ARG002  # Driver shape
         raise base.UnsupportedAction(
             "openUrl needs the XCUITest runner; xcuitest-live has no route"

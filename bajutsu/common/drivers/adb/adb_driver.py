@@ -1922,6 +1922,9 @@ class AdbDriver(CoordinateTreeDriver):
         # An Android intent is `openUrl` (BE-0487), not a `navigate` alias.
         raise base.UnsupportedAction("navigate is web-backend-only; Android uses openUrl")
 
+    def set_viewport(self, width: int, height: int, timeout: float) -> None:  # noqa: ARG002  # Driver shape
+        raise base.UnsupportedAction("setViewport is web-backend-only; a device's screen is fixed")
+
     def pinch(self, sel: base.Selector, scale: float) -> None:
         # Two contacts spread from / close to the target centre by `scale`, driven as a raw two-slot
         # `sendevent` sweep (BE-0232) — the machinery the double-tap established, one slot to two.

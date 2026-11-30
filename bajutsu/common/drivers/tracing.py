@@ -41,6 +41,7 @@ _TRACED_METHODS = frozenset(
         "back",
         "goto",
         "open_url",
+        "set_viewport",
         "pinch",
         "rotate",
         "type_text",

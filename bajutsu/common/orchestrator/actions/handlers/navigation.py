@@ -1,11 +1,12 @@
-"""Navigation handlers: `back`, `navigate`, and `openUrl`.
+"""Navigation handlers: `back`, `navigate`, `openUrl`, and `setViewport`.
 
 Driver-direct like the gestures — no injected device control — but a navigation intent rather than a
 gesture, so it lives on its own. Each backend's `back()` performs its platform-correct primitive
 (Android system key / iOS OS back button / web history); this handler just dispatches to it (BE-0210).
 `navigate` hands its URL to `goto()`, which only a backend advertising `urlNavigation` performs
 (BE-0464); `openUrl` hands its URL to `open_url()`, which only a backend advertising `openUrl`
-performs (BE-0487).
+performs (BE-0487). `setViewport` hands its size and bound to `set_viewport()`, which only a backend
+advertising `viewportResize` performs (BE-0528).
 """
 
 from __future__ import annotations
@@ -47,3 +48,10 @@ def _do_open_url(driver: base.Driver, step: Step, _r: object, _c: object, _b: ob
     if problem is not None:
         raise base.SelectorError(problem)
     driver.open_url(url.strip())
+
+
+@_handler("set_viewport")
+def _do_set_viewport(driver: base.Driver, step: Step, _r: object, _c: object, _b: object) -> None:
+    assert step.set_viewport is not None
+    v = step.set_viewport
+    driver.set_viewport(v.width, v.height, v.timeout)

@@ -316,11 +316,17 @@ def capabilities_for_run(
       same fail-fast the permission preconditions already get in the XCUITest lifecycle (Unit 1). This
       keys on config (`deviceType`), which a udid spec cannot express, so it stays an `eff` check.
 
+    A web target that names a device preset in `runsOn.browser.emulate` loses `viewportResize`
+    (BE-0528): a preset sets `is_mobile`, so the page's own viewport meta tag can set the layout
+    width and the size a `setViewport` waits for may never be reported. The live driver's own
+    `capabilities()` narrows the same way.
+
     Every other backend is unchanged.
     """
     # Lazy import: `bajutsu.common.config` imports this module (`resolve` -> `platform_of`), so a top-level
     # import would close the cycle. By call time config is fully loaded.
     from bajutsu.common.config import xcuitest_targets_real_device
+    from bajutsu.common.config.effective import WebConfig
 
     caps = capabilities_for(actuator)
     provider = eff.device_provider
@@ -339,6 +345,9 @@ def capabilities_for_run(
             return capabilities_for_route("ios-live")
         if xcuitest_targets_real_device(eff):
             return capabilities_for_route("ios-device")
+    web = eff.platform_config
+    if actuator == "playwright" and isinstance(web, WebConfig) and web.device_mode != "desktop":
+        return caps - {base.Capability.VIEWPORT_RESIZE}
     return caps
 
 
@@ -346,8 +355,11 @@ def capabilities_for_route(route: str) -> frozenset[str]:
     """The capability set of one environment route (BE-0467), with no target config to read.
 
     The routes are the columns of the settings table (`settings_support.Route`). serve's dispatch
-    reads this to advertise what a worker's routes can run before any target is resolved, and
-    `capabilities_for_run` narrows a target to the same sets, so the two never disagree.
+    reads this to advertise what a worker's routes can run before any target is resolved.
+    `capabilities_for_run` narrows a target to the same sets, with one exception that needs the
+    target's config a route does not carry: a web target with a device preset drops
+    `viewportResize` (BE-0528). Such a job still routes to a web worker, whose run preflight refuses
+    the step before the scenario starts.
 
     Raises:
         ValueError: *route* is not a known route.
@@ -538,6 +550,8 @@ def make_driver(
     headless: bool = True,
     browser: str = "chromium",
     device_mode: str = "desktop",
+    viewport: tuple[int, int] | None = None,
+    device_scale_factor: float | None = None,
     record_video_dir: Path | None = None,
     runner_port: int = 0,
     runner_alive: Callable[[], bool] | None = None,
@@ -638,6 +652,8 @@ def make_driver(
             headless=headless,
             browser=browser,
             device_mode=device_mode,
+            viewport=viewport,
+            device_scale_factor=device_scale_factor,
             record_video_dir=record_video_dir,
         )
     if actuator in KNOWN_ACTUATORS:

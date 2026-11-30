@@ -178,10 +178,15 @@ def probe_screen(
         # Lazy import keeps Playwright (a heavy optional dep) off the default path.
         from bajutsu.common.drivers.playwright import PlaywrightDriver, _playwright_error_types
 
-        # Probe the same device mode the run will use (BE-0228): a mobile context can render a
-        # different element tree, so the id-coverage doctor assesses the real target.
+        # Probe the same device mode and size the run will use (BE-0228, BE-0528): a mobile or
+        # narrow context can render a different element tree, so the doctor assesses the real target.
         driver = PlaywrightDriver(
-            base_url, headless=web.headless, browser=web.browser, device_mode=web.device_mode
+            base_url,
+            headless=web.headless,
+            browser=web.browser,
+            device_mode=web.device_mode,
+            viewport=web.viewport,
+            device_scale_factor=web.device_scale_factor,
         )
         try:
             driver.navigate()
