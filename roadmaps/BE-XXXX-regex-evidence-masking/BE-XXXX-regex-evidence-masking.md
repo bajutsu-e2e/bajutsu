@@ -168,7 +168,9 @@ runs on every render input, before `html_report` and `junit_xml` render it:
 - the strings of each not-applicable record, including its `reason`
 - the notices, `hooks` phases, and per-target build lines from the run's provenance
 
-The free-text pattern pass skips these two files, as it skips `scenario.yaml`.
+The free-text pattern pass skips these two files, as it skips `scenario.yaml`. It also skips the
+crawl's repro files, `crashes/*.yaml` and `flows/*.yaml`. They reach the sink through `write_text`
+as well. A masked typed value or label would stop a repro from replaying the crawl.
 
 **Structured artifacts.** These are the following:
 
@@ -314,6 +316,7 @@ also shows a second rule written against the percent-encoded form.
 - **Triage suggestions.** `triage` reads evidence that the pass already masked. Its suggestion can
   carry a placeholder that no table resolves.
 - **Crawl actions.** A screen-map action keeps its real `target`, `label`, `value`, and `fields`.
+  The crawl's `crashes/*.yaml` and `flows/*.yaml` keep the real values too.
 - **Element identifiers.** An `identifier` keeps its real value, because `coverage` reads it back.
 - **Over-masking.** A broad rule hides text that debugging needs. The manifest count signals a rule
   that matches more often than intended.
@@ -352,7 +355,8 @@ also shows a second rule written against the percent-encoded form.
    - Skip the strings that Bajutsu generates, as *Where a rule applies* lists them. Test that a
      `serve` import still accepts the run.
 3. **Wire the sink and the manifest.**
-   - Apply the pass at the sink's structured and text paths. Exempt the snapshot.
+   - Apply the pass at the sink's structured and text paths. Exempt the snapshot and the crawl's
+     repro files.
    - Apply the pass to every render input that *Where a rule applies* lists. Keep the free-text
      pattern pass off the rendered output.
    - Route `appTrace.json` through the structured path. Add the read-back counterpart to
