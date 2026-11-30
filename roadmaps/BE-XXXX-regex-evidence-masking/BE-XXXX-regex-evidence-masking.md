@@ -172,6 +172,10 @@ The free-text pattern pass skips these two files, as it skips `scenario.yaml`. I
 crawl's repro files, `crashes/*.yaml` and `flows/*.yaml`. They reach the sink through `write_text`
 as well. A masked typed value or label would stop a repro from replaying the crawl.
 
+The crawl's `screenmap.html` gets the same treatment as `report.html`. Its pass runs on the render
+inputs and skips each screen fingerprint. A masked fingerprint would break the page's link to
+`screens/<fingerprint>.png`.
+
 **Structured artifacts.** These are the following:
 
 - `network.json`, `elements.json`, and `appTrace.json`
@@ -359,7 +363,8 @@ also shows a second rule written against the percent-encoded form.
 3. **Wire the sink and the manifest.**
    - Apply the pass at the sink's structured and text paths. Exempt the snapshot and the crawl's
      repro files.
-   - Apply the pass to every render input that *Where a rule applies* lists. Keep the free-text
+   - Apply the pass to every render input that *Where a rule applies* lists, `screenmap.html`
+     included. Keep the free-text
      pattern pass off the rendered output.
    - Route `appTrace.json` through the structured path. Add the read-back counterpart to
      `scrub_reserved`, with its free-text fallback.
