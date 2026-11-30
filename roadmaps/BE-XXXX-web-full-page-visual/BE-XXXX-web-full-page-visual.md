@@ -182,10 +182,48 @@ implementation measures the exact cap and which axes each engine expands.
 #### Pages that scroll inside an element
 
 The capture extends the document's own scroll alone. Some pages pin the document and scroll an inner
-wrapper instead. Such a page is out of scope. The image of such a page comes back at viewport
-height. The truncation check cannot see that gap. A mapped `element` frame or `exclude` selector
-may then extend past the image bounds. In that case, the assertion fails, and the message names the
-selector. The assertion never crops or masks outside the image.
+wrapper instead. The image of such a page comes back at viewport height. The truncation check cannot
+see that gap, because the document's scroll size equals the viewport. Without a further check, a
+full-page assertion would pass on content it never compared.
+
+The capture detects this pattern, with or without a selector in the assertion. The same reads that
+build the tree record two quantities. The first is the document's vertical overflow. That value equals
+the scroll height minus the viewport height, or zero when negative. Horizontal overflow does not count. The second is the
+hidden height of each element that scrolls vertically. Such an element has a computed `overflow-y`
+of `auto` or `scroll`. Its hidden height is its scroll height minus its client height. The set leaves out the
+document's scrolling element. It also leaves out the body when the body's overflow propagates to the
+viewport. The viewport height here is the root element's client height.
+
+The set also leaves out scrollers the user cannot see. A scroller with computed `visibility:
+hidden` stays out. A scroller with a zero-area frame stays out as well. A scroller whose frame sits
+wholly outside the document's bounds stays out too. An off-canvas drawer is an example. Layout
+rounding alone can leave a hidden height of one pixel. A hidden height of one Cascading Style Sheets
+(CSS) pixel or less counts as zero. These exclusions read the same computed values as the
+rest of the rule.
+
+The assertion fails when some element's hidden height exceeds the document's vertical overflow. The
+message names that element. It suggests dropping `fullPage` for a viewport assertion. An `element`
+scope can narrow it to part of the wrapper. The rule needs no tuned threshold, because it compares
+two heights from the same read.
+
+The comparison closes the gap that a plain "does the document scroll" test leaves open. A pinned
+shell often overflows by a margin's height. `body { height: 100vh }` plus a default margin does so.
+Its document then scrolls, yet the wrapper hides far more. The wrapper's hidden height exceeds that
+margin, so the assertion fails. A document that does not scroll at all has an overflow of zero.
+Any vertical scroller on it fails the rule. The message then also notes that `fullPage: true`
+adds nothing there.
+
+The rule reads computed values alone, so the same page always gets the same verdict. A long document
+with a scrollable component, such as a code block or a list box, passes the rule. The component
+hides less than the document overflows. Its hidden part stays outside the comparison, the same as in
+a viewport assertion. Some pages overflow a little yet hold a component that hides more. Such a page fails.
+On that page, most hidden content sits inside the component. A full-page assertion cannot cover
+it. The message says so and points the author to viewport assertions, scoped with `element` where
+needed.
+
+A mapped `element` frame or `exclude` selector may also extend past the image bounds. In that case,
+the assertion fails, and the message names the selector. The assertion never crops or masks outside
+the image.
 
 #### Evidence policy
 
@@ -208,11 +246,9 @@ confirms that `fullPage` takes the same path. Codegen never emits a viewport che
 |---|---|
 | Schema and preflight | Add `fullPage` to `VisualMatch`. Map the assertion to `fullPageScreenshot` in the capability preflight, scanning `web:`, `app:`, and `interrupts` too. |
 | Capture | Add the opt-in full-page protocol on the shared capture path, with the web driver as its one provider. Make `capture_actual` take one image per mode that a capture point asks for. |
-| Coordinate mapping | Return the tree from the same moment as the image. Map its frames to image pixels inside the web driver. Measure fixed and sticky placement per engine there. |
+| Coordinate mapping | Return the tree from the same moment as the image. Map its frames to image pixels inside the web driver. Measure fixed and sticky placement per engine there. Record the document's vertical overflow and each vertical scroller's hidden height in the same reads. Fail the assertion, in the web driver, when a scroller's hidden height exceeds that overflow, with a message naming the element. |
 | Tests | Cover a page taller than the viewport, an `exclude` selector below the first screen, and an `element` taller than the viewport. |
-| Tests, continued | Cover a page over the capture cap, the placement fixture on each engine, a scroll between the tree read and the shutter (the retake, then the error after the last attempt), a scroll
-before the poll's later tree read that must not move a mask, a navigation between the tree read and
-the shutter, and an element that maps outside the image. Cover the preflight rejection on iOS and Android, including a `web:` block and an interrupt. Each test breaks once someone reverts its fix. |
+| Tests, continued | Cover a page over the capture cap, the placement fixture on each engine, a scroll between the tree read and the shutter (the retake, then the error after the last attempt), a scroll before the poll's later tree read that must not move a mask, a navigation between the tree read and the shutter, an element that maps outside the image, a pinned document with a scrolling wrapper and no selector, a pinned document that overflows only horizontally and scrolls a wrapper, a pinned shell whose document overflows by a margin's height, a long document whose root sets `overflow-y: scroll` (must pass), a hidden `html` with a scrolling body (must fail), an off-canvas drawer and a `visibility: hidden` scroller on a short page (must pass), a scroller hiding one pixel (must pass), and a long document with a scrollable component that must still pass. Cover the preflight rejection on iOS and Android, including a `web:` block and an interrupt. Each test breaks once someone reverts its fix. |
 | Documentation | Update the scenario reference and `docs/architecture.md`, together with their `docs/ja/` mirrors. |
 
 ## Alternatives considered
