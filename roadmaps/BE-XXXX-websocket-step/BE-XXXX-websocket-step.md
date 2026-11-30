@@ -84,9 +84,14 @@ Each `send` entry takes one of three forms:
 Values support the usual `${...}` interpolation. `url` must use `ws://` or `wss://`. The handler
 checks that prefix after substitution, as the `http` step checks its own.
 
-The `file` path resolves against the scenario file's directory. It must stay inside the suite root,
-under the same rules as a `use:` ref. That means no absolute path, no `..` escape, and no symlink
-pointing outside. The `file` path takes no `${...}` substitution, so the load-time check covers it.
+The loader resolves each `file` path through `contained_ref` after expansion. It then rewrites the
+path to the resolved one, as `resolve_seed_photos` does for `seedPhotos`. A path in a scenario
+resolves against the scenario file's directory. A path in a target's `hooks` resolves against the
+config file's directory, as a `use:` there does.
+`contained_ref` is the one containment check that `use:` and `dataFile` refs already share
+([BE-0174](../BE-0174-scenario-ref-path-containment/BE-0174-scenario-ref-path-containment.md)). The
+path must stay inside the suite root. That means no absolute path, no `..` escape, and no symlink pointing
+outside. The `file` path takes no `${...}` substitution, so the load-time check covers it.
 
 ### The condition
 
@@ -138,13 +143,18 @@ string. A binary frame is the object `{ size, sha256 }`. Saved or not, the step 
 frames that do not match, plus the matching frame. One more non-matching frame fails the step as the
 section on time, closing, and rejection describes. With the cap, a streaming peer cannot grow `vars`
 without bound. `saveMatched` stores the matching frame alone, so a later `parseJson` step can read
-its fields. A value read from a secret input stays masked, as everywhere else.
+its fields. A frame reaches `vars.<name>` as received. The `http` step
+keeps a response body the same way through `saveBody`. A later step can then send a value back. The
+run's secret masking applies to what the run writes out. Examples are the evidence file and the
+report. The masking does not change the variable itself.
 
 ### Evidence
 
-The step writes `websocket-<n>.json` into its own evidence directory. Here `<n>` is the step's
-outcome index. A retry or a `forEach` iteration never overwrites another file, as `visual-<n>`
-already works. Each entry has four fields:
+The step writes `websocket-<n>.json` into its own evidence directory under every ending. A step
+that does not pass writes it too. The deadline and a refused
+handshake are two such endings. A peer close, the frame cap, and a cancelled run are others. Here
+`<n>` is the step's outcome index. A retry or a `forEach` iteration never overwrites another file,
+as `visual-<n>` already works. Each entry has four fields:
 
 | Field | Value |
 |---|---|
@@ -171,7 +181,10 @@ one extra that names everything a backend's run reaches. A run on any backend ca
 Each closure installs the package even when no scenario uses the step. A user with no closure
 and no `websocket` or `android` extra installs nothing new.
 
-A run whose scenarios use the step checks for the extra before its first step.
+A run whose scenarios use the step checks for the extra before its first step. The check counts a
+`websocket` step wherever a step can sit. One example is a referenced component. Others are an `if`
+branch or a `forEach` body. The same holds for a `web` block. It also holds for a target group and
+a `cleanup` rule.
 The check is an `importlib.util.find_spec` lookup, not an import. Either extra satisfies the
 check, because both install the same package. The run never stops midway, and the message gives
 the install command for `bajutsu[websocket]`. Loading a scenario for codegen or editing does not need the extra.
@@ -180,7 +193,7 @@ the install command for `bajutsu[websocket]`. Loading a scenario for codegen or 
 
 | Left out | Why |
 |---|---|
-| Alternating send and wait several times in one step | A first version covers the start-then-reply contract. One step per phase can chain two steps, each on its own connection |
+| Alternating send and wait several times in one step | A first version covers the start-then-reply contract. A scenario can chain one step per phase, each on its own connection |
 | Failing at once on a matching message (`failOn`) | A scenario that expects `ready` and gets `error` waits to the deadline, which is slow but correct |
 | Frames of the page's own WebSocket in `network.json` | That is a capture problem in the collectors, a separate item |
 | Codegen output | The step runs in the runner and has no XCUITest equivalent, so codegen emits a labeled placeholder comment ([BE-0026](../BE-0026-shrink-unsupported-syntax/BE-0026-shrink-unsupported-syntax.md)) |
@@ -204,7 +217,7 @@ needs. The reason is that most apps expose no WebSocket contract worth testing a
 
 | # | Work | Main files | Done when | Depends on |
 |---|---|---|---|---|
-| 1 | Add the step model and load checks | `bajutsu/common/scenario/` | A scenario that breaks a rule stops loading | none |
+| 1 | Add the step model and load checks | `bajutsu/common/scenario/`, `bajutsu/run/cli.py`, `bajutsu/common/config/` | A scenario that breaks a rule stops loading | none |
 | 2 | Add the client, the wait, and the error messages | `bajutsu/common/orchestrator/actions/handlers/websocket.py`, `bajutsu/common/orchestrator/loop/_functions.py` (dispatch with clock and cancel source) | Tests against a local server cover match, timeout, rejection, close, and the frame cap | 1 |
 | 3 | Write the evidence file and the saved values | the same handler, `bajutsu/common/orchestrator/loop/_functions.py` (step evidence prefix) | The file masks secrets, and binary frames keep size and digest | 2 |
 | 4 | Add the `websocket` extra, point `android` at it, add it to the worker closures, and add the pre-run check | `pyproject.toml`, provisioning, `docs/self-hosting.md` | A missing extra stops the run before its first step, with the install command | 1 |
