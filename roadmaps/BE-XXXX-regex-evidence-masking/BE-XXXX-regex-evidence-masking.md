@@ -180,6 +180,22 @@ surrounding quotes, braces, or markup, so a rule cannot break the document. Jinj
 A rule cannot match into markup or inline script. Header values, bodies, element labels, and element
 values are string leaves. So are the `reason` and `detail` fields of a step.
 
+The pattern pass runs last on each input. The secret-value pass and the credential-shape backstop
+run on that input first. A rule that rewrites part of a token first breaks the token's shape. The
+backstop then misses that token, and its other characters reach the artifact. On a string leaf, the
+backstop runs on the leaf itself. The sink's own backstop sees the serialized text too late.
+
+The pass skips the strings that Bajutsu itself generates and reads back:
+
+- the run id and artifact names
+- device names and hashes
+- crawl screen fingerprints
+
+`mask_derived_text` keeps its
+own pass off such strings for the same reason. A member-number rule such as `\b\d{8}\b` would
+otherwise rewrite the run id. A run id such as `20261201-093000` starts with eight digits. A `serve`
+import of that run then fails, because the manifest names a different run.
+
 `redact_exchange` and `redact_elements` scrub a fixed set of fields today. The pass reaches every
 string leaf of an exchange and an element instead. That set includes an exchange's `path` and an
 element's `identifier`, which neither function scrubs now.
@@ -193,7 +209,7 @@ that it cannot read, as `scrub_reserved` does today.
 `crawl --continue` and `--resume-src` replay the actions in a crawl's screen map. The pass skips each
 action's `target`, `label`, `value`, and `fields` in that map. A masked selector would not resolve on
 the device. `_replay_value` re-derives a stand-in value for the `[REDACTED]` placeholder and no other. The
-pass still reaches every other string leaf of the map. The existing `redact` rules keep applying to
+pass still reaches the map's other string leaves, except the screen fingerprints. The existing `redact` rules keep applying to
 the skipped fields as they do today.
 
 **Free-text artifacts.** These are the `hooks` logs and the device log. The rule runs over the text
@@ -250,8 +266,9 @@ One run builds separate `Redactor` instances:
 Each run creates one counter object, guarded by a lock. `bajutsu/run/cli.py` creates it before the
 `hooks` setup in that file builds its writer. That file then hands the counter to every site that
 builds a `Redactor` for the run. `device_pool` is one such site, since it builds each lease's
-`FileSink`. Each of the three dispatch paths is another. The single-engine path enters
-`run_and_report`. The other two enter `run_matrix_and_report` and `report_run_matrix`. The shallow
+`FileSink`. Each dispatch path is another. The single-engine path enters
+`run_and_report`. So does `_fail_before_scenarios`, which reports a run whose `beforeRun` did not pass.
+The other two paths enter `run_matrix_and_report` and `report_run_matrix`. The shallow
 copy in `with_values` shares the counter. The counter holds one count per rule.
 
 `manifest.json` gains a `redactionRules` object that maps each rule name to its count. Today
@@ -327,6 +344,9 @@ also shows a second rule written against the percent-encoded form.
      when `active` is false. A config with rules and no secret value would then mask nothing.
    - Run the pass over every string leaf of an exchange and an element. Include `path` and
      `identifier`.
+   - Run the pass after the secret-value pass and the credential-shape backstop on the same input.
+   - Skip the strings that Bajutsu generates, as *Where a rule applies* lists them. Test that a
+     `serve` import still accepts the run.
 3. **Wire the sink and the manifest.**
    - Apply the pass at the sink's structured and text paths. Exempt the snapshot.
    - Apply the pass to every render input that *Where a rule applies* lists. Keep the free-text
