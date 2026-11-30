@@ -24,7 +24,8 @@ Connectトークンをserveのログインに交換します。このログイ�
 本項目は、パイプラインが自分のプロジェクトを持ち込めるようにします。新しいアーティファクトの種類
 `bundle`は、プロジェクトのzipを保存するだけで、何もバインドしません。zipには、config、シナリオの
 ツリー、configが参照するすべてのファイルが入ります。新しいリクエストフィールド`bundleArtifact`は、
-保存したbundleをsha256で指定します。`POST /api/run`と`POST /api/run-set`の両方がこのフィールドを
+保存したbundleをsha256で指定します。新しいコマンド`bajutsu bundle`は、同じBajutsuとPythonであれば、同じツリーから常に同じ
+sha256になるように、そのzipを書きます。`POST /api/run`と`POST /api/run-set`の両方がこのフィールドを
 受け付けます。そうしたリクエストは、どのバインディングでもなく、指定したbundleに対して実行されます。
 `binaryArtifact`による上書き（[BE-0431](../BE-0431-job-scoped-artifact-override/BE-0431-job-scoped-artifact-override-ja.md)）を重ねて、アプリのバイナリを差し替えることもできます。
 `run-set`でも同じです。
@@ -82,7 +83,8 @@ GitHub Actionsのworkflowが、`--config`なしで起動したmulti-orgのデプ
 workflowは、bundleとバイナリをアップロードします。続いて、`bundleArtifact`と`binaryArtifact`を
 付けて`POST /api/run-set`を送ります。グループが実行され、各runのマニフェストにbundleのsha256が
 記録されます。本項目の前は、同じリクエストが`open a config first`を返します。実行の後も、orgの
-記憶された設定と、どのメンバーのバインディングも変わりません。
+記憶された設定と、どのメンバーのバインディングも変わりません。アプリのソースを含まないconfigのディレクトリから`--no-app`で作っていれば、アプリのコードだけを変えた後の
+コミットでは、新しいbundleをアップロードしません。そのsha256に対して、`exists`がすでに真を返すからです。
 
 ## 詳細設計
 
@@ -134,6 +136,7 @@ workflowは、bundleとバイナリをアップロードします。続いて、
 | `bundleArtifact`と併せるフィールド | 結果 |
 |---|---|
 | `binaryArtifact` | 受け付ける。バイナリは、[BE-0431](../BE-0431-job-scoped-artifact-override/BE-0431-job-scoped-artifact-override-ja.md)がbundleごとにキー付けする上書き用のワークスペースの中で、bundleのツリーにあるターゲットの`appPath`へ置かれる |
+| `binaryArtifact`がなく、bundleにも`appPath`がない | 拒否する（400）。ターゲットにインストールするものがない。今は`appPath`の欠落を誰も確かめていないので、新しい検査になる |
 | `scenariosArtifact` | 拒否する（400）。bundleがすでにシナリオのツリーを持っており、取得元が2つあるとrunのプロベナンスが曖昧になる |
 
 `run-set`では、リクエストがbundleも指定している場合に限り、`_run_set_refusal`は`binaryArtifact`を
@@ -148,7 +151,33 @@ bundleのsha256と`binaryArtifact`のsha256は、グループのリクエスト�
 そのため、同じ`groupKey`を別のbundleや別のバイナリで再利用すると、409 Conflictを返します。各runのマニフェストは、プロベナンスにsha256を
 記録します。`binaryArtifact`のダイジェストは、その隣に記録します。
 
-### 単位3 — テストとドキュメント
+### 単位3 — 再現可能なzipを書く`bajutsu bundle`コマンド
+
+bundleのsha256は、`exists`が確認するキーです。そのため、中身が変わらない限り、zipも変わってはいけません。
+チェックアウトをそのまま`zip`にすると、この条件を満たせません。zipは、エントリごとの更新日時、mode、
+拡張フィールドを記録するからです。GitHub Actionsのチェックアウトは、すべてのファイルの更新日時を
+チェックアウトした時刻にします。`git archive`は代わりにコミットの時刻を入れるので、コミットごとに
+バイト列が変わります。
+
+新しいコマンド`bajutsu bundle <config> --out <zip>`は、次の規則でzipを書きます。
+
+| 性質 | 規則 |
+|---|---|
+| エントリ | configのディレクトリを、パスの順にソートして走査し、書き込む |
+| 除くもの | シンボリックリンクと、`.git`、`.venv`、`.env`など`is_package_excluded`が除くパス |
+| 日時 | すべてのエントリで1つの固定値。runのzipで`zip_tree`がすでに行っている方法（[BE-0060](../BE-0060-run-report-zip-export/BE-0060-run-report-zip-export-ja.md)） |
+| mode | 0644。実行ビットが立ったファイルだけ0755 |
+| 拡張フィールド | なし |
+| 圧縮 | 固定のレベルのDeflate |
+| config | `_locate_config_or_heal`が探す名前`bajutsu.config.yaml`で、元のファイル名にかかわらずbundleのルートに置く |
+
+`--no-app`を付けると、各ターゲットの`appPath`を除きます。これにより、ビルドが変わってもbundleの
+sha256は変わりません。アプリは、パイプラインが`binaryArtifact`で送ります。
+
+コマンドはzipのsha256を出力するので、パイプラインはアップロードの前に`exists`で確認できます。
+コマンドはパイプラインのマシンで動き、サーバーとは通信しません。デバイスとAIは使いません。
+
+### 単位4 — テストとドキュメント
 
 高速なテストスイートで、ネットワークとデバイスを使わずに、次の接続点を確かめます。
 
@@ -156,11 +185,19 @@ bundleのsha256と`binaryArtifact`のsha256は、グループのリクエスト�
 |---|---|
 | 保存 | 保存したbundleが何もバインドせず、記憶された設定も書かないこと |
 | 実行 | フォールバックのconfigがない状態で、bundleに対してrunとrun-setをdispatchできること |
-| 拒否 | 存在しないダイジェスト、別のorgのダイジェスト、bundleと併せた`scenariosArtifact`を拒否すること |
+| 拒否 | 存在しないダイジェスト、別のorgのダイジェスト、bundleと併せた`scenariosArtifact`、`appPath`も`binaryArtifact`もないbundleを拒否すること |
+| bundleコマンド | 同じツリーなら、ファイルの日時やmodeが違っても同じバイト列を書くこと。除くパスと、`--no-app`での各`appPath`を除くこと |
 | ダイジェストとworker | リクエストダイジェストがbundleとバイナリで変わること。`binaryArtifact`を伴うbundleで、workerが正しいツリーを作ること |
 
-ドキュメントには、フィールド、新しいアーティファクトの種類、GitHub Actionsの例を加えます。対象は
-`docs/self-hosting.md`、`docs/devicefarm.md`、`docs/architecture.md`で、英語と日本語の両方です。
+ドキュメントには、フィールド、新しいアーティファクトの種類、コマンド、GitHub Actionsの例を加えます。
+英語と日本語の両方で、次のページに加えます。
+
+| ページ | 加える内容 |
+|---|---|
+| `docs/self-hosting.md` | CIからのdispatchの手引きと、GitHub Actionsの例 |
+| `docs/devicefarm.md` | `run-set`のフィールド |
+| `docs/architecture.md` | アーティファクトの種類と、リクエスト限りのバインディング |
+| `docs/cli.md` | `bajutsu bundle`コマンド |
 
 ### 範囲外
 
@@ -183,6 +220,8 @@ Issue [#2646](https://github.com/bajutsu-e2e/bajutsu/issues/2646)は、Gitを取
 | machine identityにorgの記憶された設定を読ませる | 記憶された設定は、メンバーが最後にバインドしたものです。メンバーがブランチのconfigを試すと、CIが実行する内容が、CI側の変更なしに変わります。また、pull request自身のconfigはrunに届かないままです。 |
 | `configArtifact`のレッグを加え、リクエストごとに3つを組み合わせる | 上書きはscenariosディレクトリにだけ置かれるため、その外のfixtureやcomponentはworkerに届きません。3つのレッグには整合の検査も必要ですが、1つのチェックアウトをzipにすれば不要です。 |
 | `POST /api/upload`をmachine identityに開放する | この経路はbundleをバインドし、orgの記憶された設定も書き込みます。その書き込みこそ、本項目が避けたいメンバー側への影響です。 |
+| 展開したツリーのダイジェストをbundleのキーにする | 同じツリーなら、どう作ったzipでも一致するようになります。代わりに、[BE-0243](../BE-0243-upload-bundle-durable-storage/BE-0243-upload-bundle-durable-storage-ja.md)が作った、zipのsha256が保存のキーでありworkerが取得するキーでもあるという前提が崩れます。そのキーを読むすべての箇所が変わります。 |
+| 再現可能なzipの作り方を各パイプラインに任せる | 各パイプラインが、更新日時、mode、エントリの順序の規則を見つけ直すことになります。どれかを誤ったパイプラインは毎回新しいbundleをアップロードし、その理由を知る手がかりもありません。 |
 | バイナリをbundleの中に必須とする | ビルドはコミットごとに変わりますが、configとシナリオはあまり変わりません。`binaryArtifact`を分ければbundleのsha256が安定し、bundleは一度、バイナリはビルドごとにアップロードすれば済みます。バイナリを含むbundleも、引き続き使えます。 |
 | バインドされたconfigのまま、`run-set`で両方の上書きを受け付ける | 閉じたpull request [#2649](https://github.com/bajutsu-e2e/bajutsu/pull/2649)がこれを実装しました。Gitを取得元とするconfigでは、fan-outがリポジトリ全体を送るため、`scenariosArtifact`を拒否するしかありませんでした。また、multi-orgのデプロイではバインドされたconfigが空のままです。 |
 
@@ -196,7 +235,8 @@ Issue [#2646](https://github.com/bajutsu-e2e/bajutsu/issues/2646)は、Gitを取
       アップロードの経路のmachine identityの許可リストへの追加。
 - [ ] 単位2 — `POST /api/run`と`POST /api/run-set`の`bundleArtifact`。リクエスト限りの
       バインディング、orgの検査、組み合わせの規則、リクエストダイジェスト。
-- [ ] 単位3 — 各接続点のテスト。`self-hosting`、`devicefarm`、`architecture`の各ページの英日両方。
+- [ ] 単位3 — 再現可能なzipを書く`bajutsu bundle`と、その`--no-app`。
+- [ ] 単位4 — 各接続点のテスト。`self-hosting`、`devicefarm`、`architecture`、`cli`の各ページの英日両方。
 
 ## 参考
 

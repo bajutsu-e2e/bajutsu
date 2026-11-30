@@ -22,7 +22,8 @@ acts as one org. It can upload artifacts and dispatch runs. It cannot bind a con
 
 This item lets the pipeline bring its own project. A new artifact kind, `bundle`, stores a project
 zip and binds nothing. The zip holds the config, its scenario tree, and every file the config refers
-to. A new request field, `bundleArtifact`, names a stored bundle by sha256. `POST /api/run` and
+to. A new command, `bajutsu bundle`, writes that zip. Given the same Bajutsu
+and Python, the same tree always yields the same sha256. A new request field, `bundleArtifact`, names a stored bundle by sha256. `POST /api/run` and
 `POST /api/run-set` both accept it. Such a request runs against the named bundle in place of any
 binding. The `binaryArtifact` override ([BE-0431](../BE-0431-job-scoped-artifact-override/BE-0431-job-scoped-artifact-override.md)) can swap the app binary on top, on `run-set` too.
 
@@ -77,7 +78,9 @@ A GitHub Actions workflow targets a multi-org deployment that started with no `-
 workflow uploads a bundle and a binary. It then posts `POST /api/run-set` with `bundleArtifact`
 and `binaryArtifact`. The group runs, and each run's manifest records the bundle's sha256. Before
 this item, the same request answers `open a config first`. After the run, the org's remembered
-configuration and every member's binding stay unchanged.
+configuration and every member's binding stay unchanged. Suppose `--no-app` built the bundle from a
+config directory without app source. A later commit that changes app code alone then uploads no new
+bundle. The `exists` probe already answers true for its sha256.
 
 ## Detailed design
 
@@ -127,6 +130,7 @@ The two existing overrides combine with the bundle this way:
 | Field with `bundleArtifact` | Effect |
 |---|---|
 | `binaryArtifact` | Allowed. The binary lands at the target's `appPath` in the bundle's tree, inside the override workspace that [BE-0431](../BE-0431-job-scoped-artifact-override/BE-0431-job-scoped-artifact-override.md) keys per bundle |
+| No `binaryArtifact`, and no `appPath` in the bundle | Refused (400). The target would have nothing to install. Nothing checks for a missing `appPath` today, so the check is new |
 | `scenariosArtifact` | Refused (400). The bundle already carries the scenario tree. Two sources for it would leave the run's provenance unclear |
 
 On `run-set`, `_run_set_refusal` stops refusing `binaryArtifact` when the request also names a
@@ -141,7 +145,33 @@ sha256 and any `binaryArtifact` sha256 join the group's request digest ([BE-0484
 `groupKey` with another bundle or another binary thus answers 409 Conflict. Each run's manifest records the sha256 in its provenance. Any
 `binaryArtifact` digest sits beside it.
 
-### Unit 3 — Tests and documentation
+### Unit 3 — A `bajutsu bundle` command that writes a reproducible zip
+
+A bundle's sha256 is the key that `exists` probes. The zip has to stay the same while its
+content does. A plain `zip` of a checkout fails that test. The archive records each entry's
+modification time, its mode, and extra fields. A GitHub Actions checkout sets every modification
+time to the checkout's own time. `git archive` stamps the commit's time instead, so the bytes still
+change with every commit.
+
+A new command, `bajutsu bundle <config> --out <zip>`, writes the archive with fixed rules:
+
+| Property | Rule |
+|---|---|
+| Entries | The config's directory, walked and written in sorted path order |
+| Left out | Symlinks, and every path that `is_package_excluded` skips, such as `.git`, `.venv`, and `.env` |
+| Timestamps | One pinned value for every entry, as `zip_tree` already does for a run archive ([BE-0060](../BE-0060-run-report-zip-export/BE-0060-run-report-zip-export.md)) |
+| Modes | 0644, or 0755 for a file with its executable bit set |
+| Extra fields | None |
+| Compression | Deflate at one fixed level |
+| Config | Written at the bundle root as `bajutsu.config.yaml`, the name `_locate_config_or_heal` looks for, whatever the source file is called |
+
+With `--no-app`, the command leaves out each target's `appPath`. The bundle's sha256 then holds
+across builds. The pipeline sends the app as `binaryArtifact` instead.
+
+The command prints the archive's sha256, so a pipeline can probe `exists` before it uploads. It
+runs on the pipeline's machine and talks to no server. It needs no device and no AI.
+
+### Unit 4 — Tests and documentation
 
 The fast suite covers each seam without a network or a device:
 
@@ -149,11 +179,21 @@ The fast suite covers each seam without a network or a device:
 - A run and a run-set dispatch against a bundle on a state with no fallback config.
 - The request refuses an unknown digest and another org's digest.
 - The request refuses a `scenariosArtifact` beside the bundle.
-- The request digest changes with the bundle and with the binary. A worker builds the right tree for a bundle with a
-  `binaryArtifact`.
+- The request refuses a bundle without the target's `appPath` when no `binaryArtifact` comes with it.
+- The request digest changes with the bundle and with the binary. A worker builds the right tree for
+  a bundle with a `binaryArtifact`.
+- `bajutsu bundle` writes identical bytes for one tree, whatever the files' times and modes.
+- `bajutsu bundle` leaves out the excluded paths, and each `appPath` under `--no-app`.
 
-The documentation gains the field, the new artifact kind, and a GitHub Actions example. The pages
-are `docs/self-hosting.md`, `docs/devicefarm.md`, and `docs/architecture.md`, in both languages.
+The documentation gains the field, the new artifact kind, the command, and a GitHub Actions example.
+It lands in both languages, in these pages:
+
+| Page | What it gains |
+|---|---|
+| `docs/self-hosting.md` | The CI dispatch guide, with the GitHub Actions example |
+| `docs/devicefarm.md` | The field on `run-set` |
+| `docs/architecture.md` | The artifact kind and the request-local binding |
+| `docs/cli.md` | The `bajutsu bundle` command |
 
 ### Out of scope
 
@@ -178,6 +218,8 @@ once this item ships.
 | Let a machine identity read the org's remembered configuration | The remembered configuration is whatever a member bound last. A member trying a branch config would silently change what CI runs. The pull request's own config would still never reach the run. |
 | Add a `configArtifact` leg and compose a triple per request | An override lands in the scenarios directory alone. Fixtures and components outside it never reach the worker. Three legs also need a coherence check that one zipped checkout does not. |
 | Open `POST /api/upload` to a machine identity | That route binds the bundle and writes the org's remembered configuration. That write is the member-facing effect this item exists to avoid. |
+| Key a bundle by a digest of its extracted tree | Any zip of the same tree would then match. The cost is the chain that [BE-0243](../BE-0243-upload-bundle-durable-storage/BE-0243-upload-bundle-durable-storage.md) set up, in which the zip's sha256 is the store key and the key a worker fetches. Every reader of that key would change. |
+| Leave a reproducible zip to each pipeline | Each pipeline would rediscover the rules for modification times, modes, and entry order. A pipeline that got one wrong would upload a new bundle every run, with nothing to tell it why. |
 | Require the binary inside the bundle | A build changes with every commit, while the config and scenarios rarely do. A separate `binaryArtifact` keeps the bundle's sha256 stable. The pipeline then uploads the bundle once and the binary per build. A bundle that carries its binary still works. |
 | Accept both overrides on `run-set` over the bound config | Closed pull request [#2649](https://github.com/bajutsu-e2e/bajutsu/pull/2649) built that. A Git-sourced config then had to refuse `scenariosArtifact`, since the fan-out would ship the whole repository. The bound config also stays empty on a multi-org deployment. |
 
@@ -191,8 +233,9 @@ once this item ships.
       upload route on the machine allowlist.
 - [ ] Unit 2 — `bundleArtifact` on `POST /api/run` and `POST /api/run-set`. The request-local
       binding, the org check, the combination rules, and the request digest.
-- [ ] Unit 3 — Tests for each seam. The `self-hosting`, `devicefarm`, and `architecture` pages
-      in both languages.
+- [ ] Unit 3 — `bajutsu bundle`, writing a reproducible zip, with `--no-app`.
+- [ ] Unit 4 — Tests for each seam. The `self-hosting`, `devicefarm`, `architecture`, and
+      `cli` pages in both languages.
 
 ## References
 
