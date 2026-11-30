@@ -85,10 +85,11 @@ Each entry has three keys:
 - `replace` is a literal. It defaults to `[masked:<name>]`. It never expands group references,
   because a template could write the matched text back out.
 
-`patterns` merges by name across config layers. A target entry can reuse a `defaults` name with the
-same `regex` and `replace`, and the merge keeps one copy. A different definition stops the load with
-an error that names the rule. A target can then add a rule. It can never weaken a team-wide one, which matches the other
-`redact` lists.
+`patterns` merges by name across config layers. A target entry can reuse a `defaults` name. It must
+then carry the same `regex` and `replace`, and the merge keeps one copy.
+
+A different definition stops the load with an error that names the rule. A target can then add a
+rule. It can never weaken a team-wide one, which matches the other `redact` lists.
 
 The other `redact` lists are plain string unions. They appear in `_UNION_LISTS` in
 `bajutsu/common/config/schema/_merge.py`. Adding `patterns` to `_UNION_LISTS` would not give the
