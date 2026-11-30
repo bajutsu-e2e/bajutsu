@@ -178,8 +178,9 @@ command, `bajutsu bundle <config> --out <zip>`, writes its archive by these rule
 With `--no-app`, the command leaves out each target's `appPath`. The bundle's sha256 then holds
 across builds. The pipeline sends the app as `binaryArtifact` instead.
 
-The bundle that `_store_config_dir` writes for a run-set gains a stable digest as a side effect. That
-digest feeds `_compat_key`, so two fan-outs over one unchanged tree then share their uploads.
+The bundle that `_store_config_dir` writes for a run-set gains a stable digest as a side effect.
+`_app_digest` passes that digest on to `_compat_key` for the group. Two fan-outs over one unchanged tree can then
+share the app upload while their jobs overlap.
 
 The command prints the archive's sha256, so a pipeline can probe `exists` before it uploads. It
 runs on the pipeline's machine and talks to no server. It needs no device and no AI.
