@@ -1267,3 +1267,68 @@ def test_a_scenarios_override_routes_by_the_zips_text_not_the_bound_copy(tmp_pat
     assert status == 200, payload
     (job,) = registered.jobs
     assert not [t for t in job.capabilities if t.startswith("cap:ios-device:device")]
+
+
+def test_a_scenarios_override_on_a_materials_store_is_refused(tmp_path: Path) -> None:
+    # Without an on-disk dir or a bundle, the override would ship the config's whole directory.
+    from unittest import mock
+
+    from bajutsu.serve.scenarios import Runnable
+
+    scn_dir, cfg = _android_batch_project(tmp_path, scenarios=["one.yaml"])
+    text = _SCENARIO_TEXT.decode()
+
+    class _MaterialsScope:
+        def list(self) -> list[dict[str, str]]:
+            return [{"file": "one.yaml"}]
+
+        def runnable(self, name: str) -> Runnable:
+            return Runnable(arg="scenarios/one.yaml", materials={"scenarios/one.yaml": text})
+
+        def read(self, name: str) -> str:
+            return text
+
+        def directory(self) -> None:
+            return None
+
+    bundle = mock.MagicMock()
+    bundle.scenarios.scope.return_value = _MaterialsScope()
+    state, registered = _state(tmp_path, cfg, scn_dir)
+    sha = _stored(state, "scenarios", _ADDED)
+    with mock.patch.object(state, "for_org", return_value=bundle):
+        payload, status = start_run_set(state, {**_DF, "scenariosArtifact": sha})
+
+    assert status == 400
+    assert "scenariosArtifact" in payload["error"]
+    assert registered.jobs == []
+
+
+def test_a_corrupt_scenarios_override_is_refused_on_a_fan_out(tmp_path: Path) -> None:
+    # `is_zipfile` reads only the end record, so a damaged central directory still gets this far.
+    scn_dir, cfg = _android_batch_project(tmp_path, scenarios=["one.yaml"])
+    state, registered = _state(tmp_path, cfg, scn_dir)
+    blob = bytearray(_ADDED)
+    central = blob.rfind(b"PK\x01\x02")
+    blob[central : central + 4] = b"XXXX"
+
+    payload, status = start_run_set(
+        state, {**_DF, "scenariosArtifact": _stored(state, "scenarios", bytes(blob))}
+    )
+
+    assert status == 400
+    assert "zip" in payload["error"]
+    assert registered.jobs == []
+
+
+def test_a_scenarios_override_with_entries_outside_the_dir_is_refused(tmp_path: Path) -> None:
+    scn_dir, cfg = _android_batch_project(tmp_path, scenarios=["one.yaml"])
+    state, registered = _state(tmp_path, cfg, scn_dir)
+    stray = _zip_of({"scenarios/added.yaml": _SCENARIO_TEXT, "app.apk": b"APK-swapped"})
+
+    payload, status = start_run_set(
+        state, {**_DF, "scenariosArtifact": _stored(state, "scenarios", stray)}
+    )
+
+    assert status == 400
+    assert "scenarios/" in payload["error"]
+    assert registered.jobs == []

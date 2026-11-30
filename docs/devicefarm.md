@@ -491,6 +491,13 @@ does without an override. serve refuses either field with a 400 error in the cas
 - a `scenariosArtifact` that is a single YAML file rather than a zip;
 - a `binaryArtifact` on a target with no `subject.path`, such as a web target.
 
+serve also refuses a `scenariosArtifact` in one more case. The server ships scenarios as
+materials, and the config is not an uploaded bundle. A hosted server ships scenarios that way.
+serve thus refuses the field for a Git-sourced config on such a server. It refuses the field for a
+config bound from the server's disk too. Otherwise the fan-out would ship the config's whole
+directory. For a Git source, that directory holds the whole repository. Upload the config, or
+compose it, to use the field. A `binaryArtifact` alone still works on such a config.
+
 A job with an override shares no upload with the rest of its group. A Device Farm worker thus
 uploads the overriding binary once per job.
 

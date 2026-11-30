@@ -1333,6 +1333,13 @@ def start_run_set(  # noqa: C901, PLR0911, PLR0912
     if _escapes(config_arg):
         return {"error": f"config is not under its bundle directory {binding.cwd}"}, 400
     resolved: ScenarioScope | _OverrideScope = scope
+    if override_scenarios is not None and scope.directory() is None and binding.upload is None:
+        # This store ships scenarios as materials, so an override would leave nothing for them to
+        # travel in but the config's whole directory, a Git checkout included (#2646).
+        return {
+            "error": "scenariosArtifact on run-set needs an uploaded config bundle when this "
+            "server's scenarios travel as materials"
+        }, 400
     if override_scenarios is not None:
         # An override's entries ship no materials, so the fan-out takes a bundle's path below and
         # the worker copies that tree, binary included, before placing the override.

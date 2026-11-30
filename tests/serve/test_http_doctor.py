@@ -34,7 +34,7 @@ def test_doctor_returns_checks_for_target(tmp_path: Path) -> None:
     state = srv.ServeState(config=cfg, runs_dir=runs, cwd=tmp_path)
     server, port = _serve(state)
     try:
-        status, resp = _post(port, "/api/doctor", {"target": "demo"})
+        status, resp = _post(port, "/api/doctor", {"target": "demo", "backend": "fake"})
         assert status == 200
         assert "checks" in resp
         assert "ok" in resp
