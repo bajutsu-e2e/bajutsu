@@ -242,9 +242,11 @@ One run builds separate `Redactor` instances:
 - the `with_values` clones
 
 Each run creates one counter object, guarded by a lock. `bajutsu/run/cli.py` creates it before the
-`hooks` setup in that file builds its writer. It then passes the counter into `run_and_report`, which hands it to
-every `Redactor` the run constructs. The shallow copy in `with_values` shares it. The counter holds
-one count per rule.
+`hooks` setup in that file builds its writer. That file then hands the counter to every site that
+builds a `Redactor` for the run. `device_pool` is one such site, since it builds each lease's
+`FileSink`. Each of the three dispatch paths is another. The single-engine path enters
+`run_and_report`. The other two enter `run_matrix_and_report` and `report_run_matrix`. The shallow
+copy in `with_values` shares the counter. The counter holds one count per rule.
 
 `manifest.json` gains a `redactionRules` object that maps each rule name to its count. Today
 `write_report` writes `manifest.json` first, then `report.html`, `junit.xml`, and `ctrf.json`. That

@@ -245,9 +245,10 @@ run は、次のように多くの `Redactor` のインスタンスを作りま�
 - `with_values` の複製
 
 そこで、ロックで守ったカウンタオブジェクトを、run ごとに 1 つだけ作ります。作る場所は `bajutsu/run/cli.py` で、
-フックのセッションが書き手を作る前です。カウンタは `run_and_report` に渡し、run が作るすべての `Redactor` に
-行き渡らせます。`with_values` の浅いコピーも、同じカウンタを共有します。カウンタは、規則ごとに件数を 1 つ
-持ちます。
+フックのセッションが書き手を作る前です。カウンタは、run のために `Redactor` を作るすべての箇所に渡します。
+lease ごとの `FileSink` を作る `device_pool` と、3 つの実行経路がその箇所です。単一エンジンの経路は
+`run_and_report` に入ります。残る 2 つの経路は、`run_matrix_and_report` と `report_run_matrix` に入ります。
+`with_values` の浅いコピーも、同じカウンタを共有します。カウンタは、規則ごとに件数を 1 つ持ちます。
 
 `manifest.json` には `redactionRules` というオブジェクトを加え、規則名から件数への対応を記録します。現状の
 `write_report` は、`manifest.json` を最初に書き、続けて `report.html`、`junit.xml`、`ctrf.json` を書きます。
