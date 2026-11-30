@@ -73,6 +73,7 @@ target wraps it and passes flags through `ARGS`. The script takes these argument
 | `--runs` | Measured repetitions per variant | Thirty |
 | `--warmup` | Repetitions per variant that run first and stay out of the result | Three |
 | `--variant NAME=SPEC` | A named variant, repeated for a comparison | One variant named `base` |
+| `--keep-partial` | Keep the passing steps of a stopped repetition in the sample | Off |
 | `--out` | The directory for every run and the report | A dated folder under `runs/bench/` |
 
 Each repetition calls `bajutsu run --trace-driver` into a run directory of its own. The loop runs the
@@ -88,7 +89,8 @@ can also replace the command that starts `bajutsu`. That replacement lets a vari
 of another worktree. Two revisions of the code then compete on the same device. A spec holds
 `KEY=VALUE` pairs joined by commas. The keys `args` and `cmd` carry the extra arguments and the command.
 Every other key becomes an environment variable for the runs of that variant. Each pair splits at its
-first `=`. A value cannot contain a comma, and the up-front check refuses a value that does. The script checks every
+first `=`. A value cannot contain a comma, and the up-front check refuses a value that does.
+The script checks every
 spec before the first repetition. A typo then stops the command in seconds, not after an hour of
 device time.
 

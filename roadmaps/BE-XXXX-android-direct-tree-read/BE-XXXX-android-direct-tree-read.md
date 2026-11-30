@@ -99,8 +99,8 @@ nothing else in the driver changes.
 
 An equivalence test guards the switch. On fixed screens of the showcase app, the test reads each
 screen both ways. It narrows both bodies to the app with `narrowed_root`.
-The status-bar clock then cannot differ. It then parses both bodies with
-`parse_hierarchy` and requires equal element lists. The
+The status-bar clock then cannot differ. It builds each element list from the
+narrowed tree with `_elements_from_nodes`, as the driver does. The two lists must be equal. The
 test runs in the Android end-to-end job, since the server code builds there alone. It also runs the
 driver conformance suite (BE-0114) against the `read=traverse` path.
 
@@ -147,7 +147,8 @@ fails. Its gate keeps that case from shipping.
 
 Make `read=traverse` the default once both gates pass. Keep `read=dump` for one release as the A/B
 baseline and as a fallback for maintainers. The environment variable of unit 2 stays the sole switch.
-The dump path is due for removal, so the switch does not become a user setting under `targets.<name>`. A later change removes the dump path. That change also removes the
+A later change removes the dump path. For that reason, the switch does
+not become a user setting under `targets.<name>`. That change also removes the
 `Configurator` bound, which nothing will need any more.
 
 ### 7. Documentation and cross-links
