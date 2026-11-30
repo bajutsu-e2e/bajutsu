@@ -116,8 +116,9 @@ The serve dispatch route reads the static capability set, not `capabilities_for_
 still advertises the token for every web kind. A `chrome` or `edge` job that asks for `fullPage`
 goes to a worker. That worker's preflight then refuses the job.
 
-This is a known exception. The route set and the run set otherwise agree. Narrowing the route per
-kind can follow in a later item.
+This is a known exception. The route set and the run set otherwise agree. The docstring of
+`capabilities_for_route` states that the two never disagree. The same change records this exception
+there. Narrowing the route per kind can follow in a later item.
 
 The preflight (BE-0082) maps a `visual` assertion with `fullPage: true` to that token. A scenario
 aimed at iOS or Android then stops before the run starts. The message names the construct and the
@@ -144,12 +145,22 @@ occupy hundreds of megabytes. A differing pair costs a loop of that length. Byte
 skip the loop. A run that passes within `threshold` still pays for it. The budget measurement
 covers that case.
 
-A pixel budget bounds that cost. The budget is a documented constant that lives beside the compare
-code. The core passes it to the capture call. The capture checks the expected size against it before
-the shutter. An image over the budget is then never allocated. The visual assertion layer checks the returned image against the same constant before the compare.
-A second provider of the protocol cannot skip the ceiling. In both cases the assertion fails with a message that gives the size and the
-budget. The implementation sets the value from a measurement of time and memory. The measurement uses the
-motivating page shape. A faster compare path stays an option for a later item.
+Two pixel budgets bound that cost. The compare code
+holds both as documented constants.
+
+The capture budget sizes one full-page image in memory. The core passes it to the capture call. The
+capture checks the expected size against it before the shutter. An image over that budget is then
+never allocated.
+
+The compare budget sizes the compare loop. The visual assertion layer checks the image it compares
+against this budget. With `element`, that image is the crop, not the whole page. Narrowing a tall page with
+`element` thus stays the remedy above.
+
+A second provider of the protocol inherits both constants. The layer also checks the
+returned image against the capture budget. That provider cannot skip the ceiling. Either budget fails
+the assertion. The message gives the size and the budget. The implementation sets the two values
+from a measurement of time and memory. The measurement uses the motivating page shape. A faster
+compare path stays an option for a later item.
 
 ### Coordinates of `exclude` and `element`
 
@@ -170,6 +181,7 @@ The result also holds these items, all read at the same moment:
 - the document's vertical overflow
 - each qualifying scroller's hidden height and its frame in image pixels
 - the unmappable marker
+- whether the tree read skipped a frame
 
 The web driver does the mapping. It adds the scroll offset to each frame. It then multiplies by
 `window.devicePixelRatio`. The backend-agnostic core derives no scale for a full-page image. It knows
@@ -196,6 +208,12 @@ scroll offset of that iframe at the same two moments. A changed iframe does not 
 advertising iframe that reloads itself would otherwise use up every attempt. Instead, the driver
 marks the elements of that iframe, nested iframes included, as unmappable. A selector that resolves
 to a marked element stops the assertion. The message names that element.
+
+The tree read skips a frame that detaches or navigates mid-snapshot. Such a frame contributes no
+element to mark. The capture result records the skip. In that case, an `exclude` selector that matches
+nothing stops the assertion. The message names the selector. Without this record, the mask would
+resolve to nothing without any notice. A not-found mask selector is a no-op. The comparison would then
+run over pixels the author excluded.
 
 A full-page assertion resolves its `exclude` selectors and its `element` against that tree. The
 later tree read of the assertion poll never feeds a full-page assertion. A scroll between the two
@@ -335,9 +353,9 @@ it.
 The comparison closes the gap that a plain "does the document scroll" test leaves open. A pinned
 shell often overflows by a margin's height. `body { height: 100vh }` plus a default margin does so.
 Its document then scrolls, yet the wrapper hides far more. The wrapper's hidden height exceeds that
-margin, so the assertion fails. A document that does not scroll at all has an overflow of zero. Any
-vertical scroller on it fails the rule. The message then also notes that `fullPage: true` adds
-nothing there.
+margin, so the assertion fails. A document that does not scroll at all has an overflow of zero. A
+scroller that hides anything on it then exceeds that overflow and fails the rule. The message then
+also notes that `fullPage: true` adds nothing there.
 
 The rule reads computed values and the assertion's masks alone. The same page and assertion always
 get the same verdict. A long document with a scrollable component, such as a code block or a list box, passes the rule. The component
@@ -374,11 +392,11 @@ confirms that `fullPage` takes the same path. Codegen never emits a viewport che
 
 | Unit | Work |
 |---|---|
-| Schema and preflight | Add `fullPage` to `VisualMatch`. Map the assertion to `fullPageScreenshot` in the capability preflight, scanning `web:`, `app:`, and `interrupts` too. Refuse `fullPage` in a run with more than one browser kind. Narrow the token per browser kind in `capabilities_for_run`, from the fixture's relayout and load results. Leave it out for `chrome` and `edge`. |
-| Capture | First run the relayout and lazy-load fixture on each engine. If the default engine shows either, stop and return to design. Then add the opt-in full-page protocol on the shared capture path, with the web driver as its one provider. Make `capture_actual` take one image per mode that a capture point asks for. Refuse an image over the pixel budget before the shutter, and check it again before the compare. Name the changed axis on a size mismatch. Fail on a horizontal band that the engine did not capture. |
+| Schema and preflight | Add `fullPage` to `VisualMatch`. Map the assertion to `fullPageScreenshot` in the capability preflight, scanning `web:`, `app:`, and `interrupts` too. Refuse `fullPage` in a run with more than one browser kind. Record the `chrome` and `edge` exception in the docstring of `capabilities_for_route`. Narrow the token per browser kind in `capabilities_for_run`, from the fixture's relayout and load results. Leave it out for `chrome` and `edge`. |
+| Capture | First run the relayout and lazy-load fixture on each engine. If the default engine shows either, stop and return to design. Then add the opt-in full-page protocol on the shared capture path, with the web driver as its one provider. Make `capture_actual` take one image per mode that a capture point asks for. Refuse an image over the capture budget before the shutter. Check the compared image against the compare budget. Name the changed axis on a size mismatch. Fail on a horizontal band that the engine did not capture. |
 | Coordinate mapping | Return the tree from the same moment as the image. Mark the elements of an iframe that changed around the shutter. Map its frames to image pixels inside the web driver. Measure fixed and sticky placement per engine there. Return the document's vertical overflow and each qualifying scroller's hidden height alongside the tree, read at that same moment. Decide the inner-scroll verdict from those numbers in the visual assertion layer, with a message naming the largest scroller. |
 | Tests | Cover a page taller than the viewport, an `exclude` selector below the first screen, and an `element` taller than the viewport. |
-| Tests, continued | Cover a page over the capture cap, the placement fixture on each engine, a scroll between the tree read and the shutter (the retake, then the error after the last attempt), a scroll before the poll's later tree read that must not move a mask, a navigation between the tree read and the shutter, an element that maps outside the image, a pinned document with a scrolling wrapper and no selector, a pinned document that overflows only horizontally and scrolls a wrapper (must fail), a pinned shell whose document overflows by a margin's height (must fail), a wrapper whose content fits but holds a scrolling list (must fail), a selector that resolves to an element marked unmappable (must fail, naming the element), a long document whose root sets `overflow-y: scroll` (must pass), a hidden `html` with a scrolling body (must fail), an off-canvas drawer and a `visibility: hidden` scroller on a short page (must pass), a scroller hiding one pixel (must pass), a long document with a scrollable component (must pass), several panels that each hide less than the overflow but more once added up (must fail), a closed panel with `opacity: 0` (must pass), and a page whose hidden panels an `exclude` mask covers (must pass). Cover a fragment-only URL change around the shutter (no retake), a selector inside an iframe that navigates around the shutter (must fail), a changed iframe that no selector names (must not retake), a scroll height that differs from the baseline (the message names the axis), a horizontally overflowing page on an engine that keeps the viewport width (must fail), and a shell that embeds a tall, internally scrolling iframe (must fail). Cover a capture point with both a viewport and a full-page assertion (one image each, each assertion reading its own), a scenario without `fullPage` (no full-page capture taken), an image over the pixel budget, a multi-engine run that asks for `fullPage`, an engine that relays out during capture, an engine whose capture starts a lazy load, and the preflight rejection on such an engine. Cover the preflight rejection on iOS and Android, including a `web:` block and an interrupt. Each test breaks once someone reverts its fix. |
+| Tests, boundary cases | Cover a page over the browser's capture cap, the placement fixture on each engine, a scroll between the tree read and the shutter (the retake, then the error after the last attempt), a scroll before the poll's later tree read that must not move a mask, a navigation between the tree read and the shutter, an element that maps outside the image, a pinned document with a scrolling wrapper and no selector, a pinned document that overflows only horizontally and scrolls a wrapper (must fail), a pinned shell whose document overflows by a margin's height (must fail), a wrapper whose content fits but holds a scrolling list (must fail), a selector that resolves to an element marked unmappable (must fail, naming the element), a long document whose root sets `overflow-y: scroll` (must pass), a hidden `html` with a scrolling body (must fail), an off-canvas drawer and a `visibility: hidden` scroller on a short page (must pass), a scroller hiding one pixel (must pass), a long document with a scrollable component (must pass), several panels that each hide less than the overflow but more once added up (must fail), a closed panel with `opacity: 0` (must pass), and a page whose hidden panels an `exclude` mask covers (must pass). Cover a fragment-only URL change around the shutter (no retake), a selector inside an iframe that navigates around the shutter (must fail), a changed iframe that no selector names (must not retake), a scroll height that differs from the baseline (the message names the axis), a horizontally overflowing page on an engine that keeps the viewport width (must fail), and a shell that embeds a tall, internally scrolling iframe (must fail). Cover a capture point with both a viewport and a full-page assertion (one image each, each assertion reading its own), a scenario without `fullPage` (no full-page capture taken), an image over the capture budget, a crop within the compare budget on a page over it (must pass), a crop over the compare budget (must fail), an `exclude` selector that matches nothing after a skipped frame (must fail), a multi-engine run that asks for `fullPage`, an engine that relays out during capture, an engine whose capture starts a lazy load, and the preflight rejection on such an engine. Cover the preflight rejection on iOS and Android, including a `web:` block and an interrupt. Each test breaks once someone reverts its fix. |
 | Documentation | Update the scenario reference and `docs/architecture.md`, together with their `docs/ja/` mirrors. |
 
 ## Alternatives considered
@@ -402,6 +420,7 @@ confirms that `fullPage` takes the same path. Codegen never emits a viewport che
 - [ ] Capture
 - [ ] Coordinate mapping
 - [ ] Tests
+- [ ] Tests, boundary cases
 - [ ] Documentation
 
 ## References
