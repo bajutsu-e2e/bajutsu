@@ -42,12 +42,12 @@ class _Result:
 
 
 def _send_one(
-    req: Request, result: _Result, gate: threading.Event, origin: float, clock: Clock
+    req: Request, result: _Result, gate: threading.Event, released: list[float], clock: Clock
 ) -> None:
     gate.wait()
     exchange = result.exchange
     started = clock.now()
-    exchange.start_offset_s = started - origin
+    exchange.start_offset_s = started - released[0]
     try:
         exchange.status, result.body = _fetch(req, _REQUEST_TIMEOUT)
     except _HttpError as e:
@@ -122,12 +122,12 @@ def _do_parallel(
         except ValueError as e:  # urllib rejects a malformed URL while building the request
             _log_failure(result.exchange.position, e)
             result.exchange.error = "request error"
-    origin = clock.now()
+    released: list[float] = []  # filled just before the gate opens, so no child reads it early
     # Daemon threads, so neither a cancel nor the interpreter's exit waits out a request.
     threads = [
         threading.Thread(
             target=_send_one,
-            args=(req, result, gate, origin, clock),
+            args=(req, result, gate, released, clock),
             name=f"bajutsu-parallel-http-{result.exchange.position}",
             daemon=True,
         )
@@ -135,6 +135,8 @@ def _do_parallel(
     ]
     for thread in threads:
         thread.start()
+    # Read after every thread has started, so no offset carries the cost of starting them.
+    released.append(clock.now())
     gate.set()
     for thread in threads:
         while thread.is_alive():

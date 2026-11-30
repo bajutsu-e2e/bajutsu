@@ -502,3 +502,32 @@ def test_the_verdict_ignores_records_the_caller_already_holds() -> None:
         assert step.parallel is not None
         earlier = [ParallelExchange(position=1, status=500)]
         assert _do_parallel(step.parallel, {}, _Clock(), not_cancelled, earlier) == ""
+
+
+def test_start_offsets_leave_out_the_cost_of_starting_threads(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class Clock:
+        t = 0.0
+
+        def now(self) -> float:
+            return self.t
+
+        def sleep(self, seconds: float) -> None:
+            self.t += seconds
+
+    clock = Clock()
+    start = Thread.start
+
+    def slow_start(thread: Thread) -> None:
+        if thread.name.startswith("bajutsu-parallel-http-"):
+            clock.t += 1.0
+        start(thread)
+
+    with _serving(_gated({"/a": 200, "/b": 200})) as url:
+        step = Step.model_validate(_race(url, "/a", "/b"))
+        assert step.parallel is not None
+        monkeypatch.setattr(Thread, "start", slow_start)
+        records: list[ParallelExchange] = []
+        _do_parallel(step.parallel, {}, clock, not_cancelled, records)
+    assert [r.start_offset_s for r in records] == [0.0, 0.0]
