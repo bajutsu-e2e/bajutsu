@@ -14,17 +14,37 @@
 
 ## Introduction
 
-This item lets a web target choose which HyperText Markup Language (HTML) attributes count as an element id. A target lists the attributes in priority order, for example `idAttributes: [data-testid, id]`. The selector `id: foo` then matches an element whose first present listed attribute equals `foo`.
+This item lets a web target choose which HyperText Markup Language (HTML) attributes act as an id.
+A target lists the attributes in priority order, for example `idAttributes: [data-testid, id]`.
+Take the selector `id: foo`.
+It matches an element whose first present listed attribute equals `foo`.
 
-The default stays `[data-testid]`, so no existing scenario changes. The ambiguity rule does not change: a selector that matches zero elements or two or more fails the step.
+The default stays `[data-testid]`, so no existing scenario changes.
+The ambiguity rule does not change.
+A selector that matches zero elements, or two or more, stops the step with an error.
 
 ## Motivation
 
-The web backend reads only `data-testid` as an element id. A page that lacks it exposes elements by role and accessible name alone. A scenario author then has no stable handle on a form field, a container, or an icon button with no accessible name.
+The web backend reads `data-testid` and no other attribute as an element id.
+A page that lacks it exposes elements by role and accessible name alone.
+Role here means an Accessible Rich Internet Applications (ARIA) role or the tag name.
+A scenario author then has no stable handle on a form field or a container.
+The same holds for an icon button with no accessible name.
 
-Most pages already carry `id` attributes. The HTML specification requires an `id` to be unique within a document, which suits a tool that fails on ambiguity. Which attribute serves as the id differs per application, so the choice belongs in the target's config (prime directive 3). The rule that an id is the preferred selector stays intact.
+Most pages already carry `id` attributes.
+The HTML specification requires an `id` to be unique within a document.
+That property suits a tool that stops on ambiguity.
+Each application picks its own id attribute.
+Hence the choice belongs in the target's config (prime directive 3).
+The rule that an id is the preferred selector stays intact.
 
-The observable outcome is this. A scenario can tap and assert elements that carry only an `id` attribute, after one config line and with no change to the app. Today the same scenario fails with no matching element. A web demo page whose elements have no `data-testid` will prove it in the web end-to-end (E2E) lane. A negative check will confirm that the scenario fails when the config line is removed.
+The observable outcome is this.
+A scenario can tap and assert elements that carry an `id` attribute and no `data-testid`.
+It takes one config line and no change to the app.
+Today the same scenario finds no matching element.
+A web demo page whose elements have no `data-testid` will prove it.
+It runs in the web end-to-end (E2E) lane.
+A negative check will confirm that the scenario stops passing without the config line.
 
 ## Detailed design
 
@@ -40,36 +60,92 @@ targets:
       idAttributes: [data-testid, id]   # default: [data-testid]
 ```
 
-Each entry is an HTML attribute name. An empty list or a repeated name fails at config load.
+Each entry is an HTML attribute name.
+Config load refuses an empty list or a repeated name.
 
 ### Element collection and identifier
 
-The page query takes the list as an input. It collects every element that carries a listed attribute, besides the buttons, links, form fields, and ARIA-role elements it collects now. Each element's `identifier` is the value of the first listed attribute the element has.
+The page query takes the list as an input.
+It collects every element that carries a listed attribute.
+It also keeps collecting buttons, links, form fields, and elements with an ARIA role.
+Each element's `identifier` is the value of the first listed attribute the element has.
 
-An element that the query collects only because it carries a listed attribute, and that owns no text of its own, gets no label. An example is `<div id="save-row">` wrapping a button. An element that owns text, such as `<h1 id="title">Welcome</h1>`, keeps the label and `staticText` trait it has today and only gains the identifier. Its inner text would otherwise duplicate the label of the button inside it, and a `label: Save` selector that passes today would become ambiguous after the config line is added. A unit test covers both cases.
+One kind of element gets no label.
+The query collects it because of a listed attribute beyond the default `data-testid`.
+It also owns no text of its own.
+An example is `<div id="save-row">` wrapping a button.
+Its inner text would otherwise duplicate the label of the button.
+A `label: Save` selector that passes today would then turn ambiguous after the config change.
 
-The list reaches both the page query and the walk over each iframe. The attribute variant of the query (BE-0466) derives from the same source and takes the list too. The WebView bridge in BajutsuKit mirrors the query by hand, and keeps the default `[data-testid]`. The test that pins that mirror is updated rather than broken.
+An element that owns text, such as `<h1 id="title">Welcome</h1>`, behaves differently.
+It keeps the label and `staticText` trait it has today, and it gains the identifier.
+The rule covers the added attributes alone.
+As a result, labels under the default list stay as they are today.
+A unit test covers both cases and the default.
 
-The normalized `Element` keeps a single `identifier`, so the runner, the assertions, and the other backends see no change. An element that carries both `data-testid="a"` and `id="b"` is matched by `id: a` and not by `id: b`. Two different elements that resolve to the same identifier make the selector ambiguous, and the step fails.
+The list reaches both the page query and the walk over each iframe.
+The query's parameter defaults to `['data-testid']`.
+Hence a caller that passes nothing behaves as it does today.
+The attribute variant of the query (BE-0466) derives from the same source and takes the list too.
+Its derivation is `ATTRIBUTE_QUERY_JS`.
+That derivation and its guarding assertion change with the new function head.
+
+The WebView bridge in BajutsuKit mirrors the query by hand and evaluates it with no argument.
+The mirror copies the new query, and the default keeps the bridge on `[data-testid]`.
+We update the test that pins the mirror, so it keeps passing.
+
+The normalized `Element` keeps a single `identifier`.
+The runner, the assertions, and the other backends see no change.
+Take an element that carries both `data-testid="a"` and `id="b"`.
+The selector `id: a` matches it, and `id: b` does not.
+Two different elements may resolve to the same identifier.
+The selector is then ambiguous, and the step stops with an error.
 
 ### Hit test and cover naming
 
-The tappability check (BE-0349) finds the element under a point with `closest('[data-testid="…"]')`. The check also names a covering element by `data-testid`, or else by tag and `id`. Both read the configured list, so a tap on an `id`-only element is not reported as covered by itself.
+The tappability check (BE-0349) finds the element under a point.
+It uses `closest('[data-testid="…"]')` to do so.
+The check also names a covering element by `data-testid`, or else by tag and `id`.
+Both read the configured list.
+Hence a tap on an element that has an `id` alone does not report that element as its own cover.
 
 ### Codegen
 
-The Playwright codegen emitter writes `getByTestId` for an id today. Whenever the list differs from the default `[data-testid]`, `getByTestId` no longer names the right attribute. With several entries, the emitter also cannot know which attribute matched at run time. The emitter therefore takes the list as a new input and emits a locator that accepts any listed attribute, such as `[data-testid="x"], [id="x"]`. The generated test differs from the run only for an element that carries two listed attributes with different values.
+The Playwright codegen emitter writes `getByTestId` for an id today.
+A list that differs from `[data-testid]` makes `getByTestId` name the wrong attribute.
+With two or more entries, the emitter also cannot know which attribute matched at run time.
+Hence the emitter takes the list as a new input.
+It emits a locator that accepts any listed attribute, such as `[data-testid="x"], [id="x"]`.
+The generated test can differ from the run in one case.
+That case is an element that carries two listed attributes with different values.
 
 ### Documentation and tests
 
-`docs/` and its Japanese mirror describe the key and state that `id` attributes can be generated and unstable. A unit test covers the identifier rule and the ambiguity case. A demo scenario and its negative check cover the end-to-end outcome. The determinism audit keeps grading an `id` selector as stable, so it cannot tell a hand-written `id` from a generated one.
+`docs/` and its mirror under `docs/ja/` describe the key.
+They also state that tools can generate unstable `id` values.
+A unit test covers the identifier rule and the ambiguity case.
+A demo scenario and its negative check cover the end-to-end outcome.
+The determinism audit keeps grading an `id` selector as stable.
+As a result, it cannot tell a hand-written `id` from a generated one.
 
 ## Alternatives considered
 
-- **Add `data-testid` to the product.** This is the best option, but it cannot reach third-party widgets or screens the team cannot edit.
-- **Select by `label` or `traits`.** An element with no accessible name, or a row among identical names, becomes ambiguous.
-- **Let an element carry several identifiers.** A matching `id: b` on the element above would be convenient. The change adds a list to the shared `Element` and touches every backend, for a rare case.
-- **Hard-code `id` as a second fallback.** This changes behavior for every existing web scenario. The id of a page that never meant it as a handle could then make a selector ambiguous.
+- **Add `data-testid` to the product.**
+
+  This is the best option.
+  It cannot reach third-party widgets or screens the team cannot edit.
+- **Select by `label` or `traits`.**
+
+  An element with no accessible name, or a row among identical names, becomes ambiguous.
+- **Let an element carry two or more identifiers.**
+
+  A matching `id: b` on the element above would be convenient.
+  The change adds a list to the shared `Element` and touches every backend, for a rare case.
+- **Hard-code `id` as a second fallback.**
+
+  This changes behavior for every existing web scenario.
+  Some pages never meant their `id` values as handles.
+  Such a value could then make a selector ambiguous.
 
 ## Progress
 
@@ -78,7 +154,7 @@ The Playwright codegen emitter writes `getByTestId` for an id today. Whenever th
 > (oldest first), linking the PRs.
 
 - [ ] Config key `idAttributes` with load-time validation
-- [ ] Page query, iframe walk, and attribute query collect and name elements by the configured attributes, with the WebView mirror and its sync test kept in step
+- [ ] Page query, iframe walk, and attribute query use the list, with the WebView mirror in step
 - [ ] Hit test and cover naming read the configured list
 - [ ] Playwright codegen emits a locator for the list
 - [ ] Docs in both languages, unit tests, and a demo scenario with a negative check
@@ -88,4 +164,4 @@ The Playwright codegen emitter writes `getByTestId` for an id today. Whenever th
 - [BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md): the web backend and its `data-testid` convention.
 - [BE-0349](../BE-0349-tap-target-hittability-check/BE-0349-tap-target-hittability-check.md): the tappability check that reads the identifier.
 - [BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit.md): the audit that grades selectors.
-- The sibling item that adds a web-only CSS selector escape hatch.
+- The sibling item that adds a Cascading Style Sheets (CSS) selector escape hatch for web scenarios.
