@@ -72,10 +72,10 @@ A `css` selector resolves inside the driver.
 A new driver method runs the page's own `document.querySelectorAll` on the string.
 The method returns each match as a normalized `Element`.
 The same field rules as the page query build each one.
+Hence the tap goes through the same coordinate path and hit test as any other element.
 The method also applies the page query's visibility filter.
 It drops an element with `display: none`, with `visibility: hidden`, or with a zero-size box.
 A `wait` on a `css` selector then waits for a visible element, as it does for any other selector.
-Hence the tap goes through the same coordinate path and hit test as any other element.
 
 A new `cssSelector` capability marks the method, and the web backend alone advertises it.
 The capability check turns a use on another platform into a preflight error.
