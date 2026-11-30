@@ -119,8 +119,8 @@ The reader follows the SSE wire format:
 The reader opens one connection and never reconnects. It thus sends no `Last-Event-ID`. Reconnection
 is client behavior that a test must observe, not hide.
 
-The saved list includes the event that matches `until`. The `include` and `count` checks see that
-event.
+The saved list includes the event that matches `until` and records which event that was. The
+`include`, `exclude`, `order`, and `count` checks see that event. A `monotonic` check skips it.
 
 | Outcome | Result |
 |---|---|
@@ -172,7 +172,7 @@ Bajutsu also guards each saved name against a second write:
 
 | Case | Behavior |
 |---|---|
-| Two statically visible steps can write the same name | Fails at load time. This check compares only names that contain no `${...}`. |
+| Two statically visible steps can write the same name | Fails at load time. This check compares only names that contain no `${...}`. It exempts a pair split between the `then` and `else` branches of one `if` step, since a run takes only one branch. |
 | A second write happens at run time, such as an `http` step inside `forEach` | The step fails instead of overwriting the earlier list. An overwrite would drop evidence without notice. |
 | A name interpolates `${...}` | A step inside a loop saves one list per iteration under a distinct name. The runner checks such a name at run time. |
 
@@ -198,7 +198,8 @@ means an analytics event from the app
 | `count` | Reuses the existing count comparison (`equals`, `atLeast`, `atMost`). Without a `name`, it counts every saved event. With a `name`, it counts the events of that name alone. |
 | `monotonic` | Reads the JSON in the `data` of each checked event and requires the number at the given key to rise strictly. |
 
-By default, `monotonic` checks all events. With a `name`, it checks the events of that name alone. The key uses the path grammar of the
+By default, `monotonic` checks all events. With a `name`, it checks the events of that name alone.
+Either way, it skips the event that matched `until`. The key uses the path grammar of the
 `parseJson` step from [BE-0516](../BE-0516-parse-json-step/BE-0516-parse-json-step.md). The assertion
 does not pass in these cases:
 
@@ -207,11 +208,12 @@ does not pass in these cases:
 - A checked event's value at the key is not a number.
 - The list holds no checked event, so a misspelled `name` cannot pass by matching nothing.
 
-Scoping by `name` has one more use. A stream may end with a non-JSON marker under its own event name.
-Such a stream can still pass.
+The `until` match often carries a non-JSON marker such as `[DONE]`. Because of the skip, a stream
+where every event is `message` can still check its sequence numbers. The skip covers that one event
+alone. Any other checked event with non-JSON `data` still fails the assertion.
 
-In a stream where every event is `message`, the saved list also holds the `until` match. A
-`monotonic` check over `message` does not pass on that event.
+Scoping by `name` helps with a marker that `until` does not match. A marker under its own event name
+stays outside the check.
 
 A `from` name that no step saved fails the assertion. The assertion never reads it as an empty list.
 
