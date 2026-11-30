@@ -41,7 +41,8 @@ A precondition step has a related gap. A call that creates a resource may answer
 
 After this change, a `var` assertion that does not pass reports the unmet condition in its `reason`.
 The `reason` also carries the value the assertion saw. That means the missing word, the forbidden word
-that appeared, or the actual value at a path.
+that appeared, or the actual value at a path. A secret or flagged variable is the exception, described
+under *What the reason shows*.
 
 Two checks show the change works. A failing `var` assertion's reason names the cause without a rerun. A
 scenario that once guarded a body with `eval` now says so with a `var` assertion.
@@ -81,6 +82,8 @@ An empty string inside `contains` or `excludes` is a load error. So is an empty 
 at the top level or inside `json`. At run time, an argument in one of those places can substitute
 to an empty string. The assertion then does not pass, and the reason names the argument's tokens.
 An `equals` value may be empty.
+The `name` is a literal variable name and takes no token. A `name` that holds a `${...}` token is a
+load error.
 
 | Option | Meaning |
 |---|---|
@@ -117,6 +120,8 @@ The assertion does not pass in these cases, each with its own reason:
 - A condition does not hold.
 - The variable is unset. A typo in `name` must not pass `excludes` on an empty string.
 - A `json` condition meets text that is not valid JSON.
+- The variable's text is over the input cap of `parseJson` (`MAX_CHARS`), for any condition.
+  The two share one number.
 - A `json` path does not resolve, unless the condition is `notExists`.
 - A `json` path is empty or malformed after token substitution. So is a path where a substituted
   value supplies other than one segment. This holds for every operator,
@@ -128,7 +133,15 @@ The assertion does not pass in these cases, each with its own reason:
 An argument may hold `${vars.*}` and `${secrets.*}` tokens. Like `eval` and `parseJson`, the generic
 substitution keeps a `var` entry as authored. That holds on both substitution paths. One is
 `_interp_step`, for an `assert` step. The other is `_interp_asserts`, for `expect` and for an `if` or
-`interrupts` condition. The evaluator substitutes the tokens itself. No validation error can then
+`interrupts` condition.
+
+Neither path can reuse the `_AUTHORED_ACTIONS` table. That table restores an action when its keys
+equal one fixed set. The keys of a `var` entry vary with the conditions written. The restore
+instead applies to the `var` key of an assertion, wherever an assertion sits. A key named `var`
+outside an assertion keeps its current treatment. The `_interp_asserts` path has
+no restore step today and gains one.
+
+The evaluator substitutes the tokens itself. No validation error can then
 quote a substituted value. An unbound token makes the assertion fail.
 Like the `eval` step's error, the reason names the token.
 
@@ -150,8 +163,8 @@ The assertion poll ends at once instead of idling to the wait floor.
 The `reason` names each unmet condition and the value that broke it. The `detail` names the variable and the conditions checked:
 
 ```text
-var item: contains '"state":"ready"' not found; value starts '{"state":"pending","owner":…'
-var item: json owner.id expected '42', found '17'
+var item: contains "\"state\":\"ready\"" not found; value starts "{\"state\":\"pending\",\"owner\":…
+var item: json owner.id expected "42", found "17"
 ```
 
 When the variable is secret, the reason names the unmet condition and quotes no value. A variable is secret when the run has marked it so. The mark lives in the per-scenario
@@ -167,21 +180,32 @@ The `http` step flags its `saveBody` variable as unquotable when its request use
 That means a `${secrets.*}` token or a secret variable in the request. The Uniform Resource Locator
 (URL), the headers, and the body all count. A `var` reason quotes no value from a flagged variable.
 The same holds for an argument.
-Where a token names a flagged variable, the reason and the `detail` show the token as authored.
+A token may name a secret, a secret variable, or a flagged variable. The reason and the `detail`
+then show the token as authored.
 They show `${vars.login_token}`, never its value.
 A flagged variable in a request counts as a secret too.
-Suppose the whole body is a login token.
-Then the next `http` call that sends it flags its own saved body in turn. The flag passes from one `http` step to another and to nothing else. A token pulled
-out with `parseJson` carries no flag. A reason can still quote the body of a call that sends it. A later `http`
-step that writes the same name without a secret clears the flag.
 
-The flag stays apart from `secret_vars` on purpose. A `secret_vars` entry spreads to later steps.
-A `parseJson` or `eval` step that reads one registers each value it writes as a secret. A short field
-such as `1` or `true` would then mask every matching substring in later reports. The flag has no
-such reach. It governs the `var` reason and `detail` alone.
-Values pulled from the body keep their usual treatment. Today `saveBody` sets no mark at all. No report has quoted a saved body before this item.
+The flag also follows the value. An `eval` or `parseJson` step that reads a flagged variable flags
+every variable it writes. Every input counts, one that goes through `count` included. Suppose a login
+response carries the flag, and `parseJson` pulls a token out of it. The token carries the flag.
+The `http` call that sends the token then flags its own saved body.
 
-The excerpt has a fixed length cap and ends in an ellipsis when cut. The cap keeps a large response body out of `result.json` and the reports.
+A later `http`, `eval`, or `parseJson` step that writes the same name clears the flag. The step must
+complete, and none of its inputs may be secret or flagged. Any other writer leaves the flag in place.
+
+The flag has a cost. A value pulled from an authenticated response, such as a user identifier, is not
+quoted either. Its failing reason names the unmet condition alone. This item accepts that cost.
+
+The flag stays apart from `secret_vars` on purpose. A `secret_vars` entry masks. A `parseJson` or
+`eval` step that reads one registers each value it writes as a secret. A short field such as `1` or
+`true` would then mask every matching substring in later reports. The flag spreads through the same
+two steps, yet it masks nothing. It governs the `var` reason and `detail` alone. Masking of values
+pulled from the body stays as today. Today `saveBody` sets no mark at all. No report has quoted a saved
+body before this item.
+
+The excerpt reuses the cut of the assertions package, `_shown` and its `_SHOWN_CHARS`
+([BE-0463](../BE-0463-network-expect-dict-matchers/BE-0463-network-expect-dict-matchers.md)). One cap
+and one quoting form then serve every kind. The cap keeps a large response body out of `result.json` and the reports.
 
 Each evaluation site fills the evaluation context from the live bindings when it evaluates. The sites
 are the `assert` step, `expect`, `_run_if`, and the interrupt guard. At `expect`, the fill reaches the
@@ -193,7 +217,7 @@ works this way, with a per-block replace
 A single snapshot taken at the start of the run would miss a `saveBody` written later. The bindings
 hold both the `vars.*` and the `secrets.*` namespaces, and a `var` argument may name either. This
 item is the first to put secret values on the context of the assertions package. The set of secret
-variable names and the set of flagged `saveBody` variables ride on the same context.
+variable names and the set of flagged variables ride on the same context.
 
 `_run_if` and the interrupt guard build a bare context today. Both change, or a `var` condition there
 would always read an unset variable.
@@ -210,8 +234,8 @@ equals any listed value:
 With `timeout` ([BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait.md)), the repeat ends
 at the first response whose status is in the list. At the deadline the step reports the last status it
 saw and the list it expected. An empty list is a scenario load error. So is a status outside 100 to 599, in a list or as a single
-integer. A single integer in that range keeps its meaning. A scenario that newly stops loading
-named a status outside the range HTTP defines. A nonstandard server can return a code from 600 to
+integer. A single integer in that range keeps its meaning. One kind of scenario newly stops loading.
+It names a status outside the range HTTP defines. A nonstandard server can return a code from 600 to
 999, so such a scenario could pass before. This item accepts that break. A status outside the
 standard range is a typo more often than a deliberate match.
 
@@ -235,6 +259,7 @@ Each unit ends in a testable state, in this order:
    Also the cap on the excerpt's length, and the run-time check for an empty substituted argument.
    Also the escaping in `matches`, and the run-time checks for a bad pattern or path.
    Also the unquotable flag on a `saveBody` variable from a request that used a secret.
+   Also the flag's carry-over through `eval` and `parseJson`, and the input cap.
    No unit then ends in a state where a reason quotes the body of a request that used a secret.
 3. The `status` list on the `http` step, with the `timeout` wait.
    Also the 100 to 599 range check on both forms.
@@ -263,7 +288,7 @@ the evidence.
 > (oldest first), linking the PRs.
 
 - [ ] `VarMatch` model, `var` key, load-time validation, and `_READ_ONCE_KINDS`
-- [ ] Evaluator with conditions and tokens; safe reasons with the excerpt cap and the `saveBody` flag
+- [ ] Evaluator with conditions and tokens; safe reasons with the excerpt cap and the unquotable flag
 - [ ] `status` list on the `http` step, the `timeout` wait, and the range check
 - [ ] Documentation in both languages, with the `eval` migration example
 
