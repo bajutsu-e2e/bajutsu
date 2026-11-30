@@ -1,14 +1,14 @@
-[English](BE-XXXX-http-step-body-wait.md) · **日本語**
+[English](BE-0534-http-step-body-wait.md) · **日本語**
 
-# BE-XXXX — `http` ステップの応答本文を待ち、失敗状態で即座に打ち切る
+# BE-0534 — `http` ステップの応答本文を待ち、失敗状態で即座に打ち切る
 
 <!-- BE-METADATA -->
 | 項目 | 値 |
 |---|---|
-| 提案 | [BE-XXXX](BE-XXXX-http-step-body-wait-ja.md) |
+| 提案 | [BE-0534](BE-0534-http-step-body-wait-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **承認済み** |
-| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0534") |
 | トピック | シナリオ記述機能 |
 | 関連 | [BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait-ja.md)、[BE-0516](../BE-0516-parse-json-step/BE-0516-parse-json-step-ja.md)、[BE-0522](../BE-0522-parallel-http-requests/BE-0522-parallel-http-requests-ja.md)、[BE-0524](../BE-0524-http-step-exchange-evidence/BE-0524-http-step-exchange-evidence-ja.md) |
 <!-- /BE-METADATA -->

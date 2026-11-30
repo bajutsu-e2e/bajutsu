@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-http-step-body-wait-ja.md)
+**English** · [日本語](BE-0534-http-step-body-wait-ja.md)
 
-# BE-XXXX — Wait on the http step's response body and fail fast on a terminal state
+# BE-0534 — Wait on the http step's response body and fail fast on a terminal state
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-http-step-body-wait.md) |
+| Proposal | [BE-0534](BE-0534-http-step-body-wait.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0534") |
 | Topic | Scenario authoring features |
 | Related | [BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait.md), [BE-0516](../BE-0516-parse-json-step/BE-0516-parse-json-step.md), [BE-0522](../BE-0522-parallel-http-requests/BE-0522-parallel-http-requests.md), [BE-0524](../BE-0524-http-step-exchange-evidence/BE-0524-http-step-exchange-evidence.md) |
 <!-- /BE-METADATA -->
