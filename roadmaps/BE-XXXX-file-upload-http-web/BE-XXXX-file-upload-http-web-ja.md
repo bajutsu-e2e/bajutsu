@@ -54,9 +54,9 @@
 
 ### パス
 
-ファイルのパスは、シナリオファイルのあるディレクトリから解決します。解決した結果は、スイートのルート（読み込みを始めたシナリオのディレクトリ）の内側に収まる必要があります。`use:` のコンポーネントと `dataFile` は、すでにこの規則に従っています（[BE-0174](../BE-0174-scenario-ref-path-containment/BE-0174-scenario-ref-path-containment-ja.md)）。新しいフィールドも、同じ検査 `contained_ref` を使います。`seedPhotos` と同じく、ローダーが各パスをこの検査で解決し、その場で書き換えます。2 つのシナリオローダー（`load_expanded.py` と `run/cli.py`）は、同じ解決の処理を呼びます。ルートの外へ出る `..` を含むパス、ルートの外を指す絶対パス、ルートの外へ向かうシンボリックリンクは失敗します。
+ファイルのパスは、シナリオファイルのあるディレクトリから解決します。解決した結果は、スイートのルート（読み込みを始めたシナリオのディレクトリ）の内側に収まる必要があります。`use:` のコンポーネントと `dataFile` は、すでにこの規則に従っています（[BE-0174](../BE-0174-scenario-ref-path-containment/BE-0174-scenario-ref-path-containment-ja.md)）。新しいフィールドも、同じ検査 `contained_ref` を使います。`seedPhotos` と同じく、ローダーが各パスをこの検査で解決し、その場で書き換えます。2 つのシナリオローダー（`load_expanded.py` と `run/cli.py`）は、同じ解決の処理を呼びます。書き換えは、シナリオが持つすべてのステップの一覧（`setup`、`steps`、`cleanup`、`interrupts` と、それぞれの入れ子の本体）に及びます。config の `hooks` にあるステップも、同じ方法で解決します。基準は config ファイルのディレクトリ、ルートはスイートのルートで、`hooks.use` がすでに解決する方法と同じです。ルートの外へ出る `..` を含むパス、ルートの外を指す絶対パス、ルートの外へ向かうシンボリックリンクは失敗します。
 
-ファイルのパスには `${...}` を書けず、読み込み検査が弾きます。これにより、すべてのパスを実行の前に検査できます。実行時のステップはスイートのルートを持たないため、後から検査しようにも比べる対象がありません。
+コンポーネントとデータ行を展開した後に、ファイルのパスに `${...}` が残ってはならず、残ったものは読み込み検査が弾きます。`${params.*}` と `${row.*}` は先に置換されます。そのため、コンポーネントやデータ駆動のシナリオでも、フィクスチャを指定できます。`${vars.*}` のように展開後も残るトークンは失敗します。これにより、すべてのパスを実行の前に検査できます。実行時のステップはスイートのルートを持たないため、後から検査しようにも比べる対象がありません。
 
 パスの閉じ込めの規則により、アップロードされたバンドルを展開して動くホスト型の実行（[BE-0090](../BE-0090-uploaded-config-command-execution/BE-0090-uploaded-config-command-execution-ja.md)）が、バンドルに含まれないワーカー上のファイルを読むことを防ぎます。ファイルが存在しない場合は、読み込み時かステップの実行時に失敗します。空の本文として送ることはありません。
 
@@ -86,9 +86,9 @@
 
 | # | 作業 | 主なファイル | 完了条件 | 依存 |
 |---|---|---|---|---|
-| 1 | `bodyFile` と `multipart` をモデルに加え、読み込み検査とパスの閉じ込めを付ける | `http_request.py`、`scenario/load_expanded.py`、`run/cli.py` | 本節の各規則が、不正なシナリオの読み込みを止める | なし |
+| 1 | `bodyFile` と `multipart` をモデルに加え、読み込み検査とパスの閉じ込めを付ける | `http_request.py`、`scenario/load_expanded.py`、`run/cli.py`、`config/schema/hooks.py` | 本節の各規則が、不正なシナリオの読み込みを止める。`${params.*}` や `${row.*}` で組んだパスは読み込めて閉じ込めの対象になり、`${vars.*}` を含むパスは失敗する。入れ子の本体、`setup`、`cleanup`、`interrupts`、config の `hooks` にあるパスも、書き換えと閉じ込めの対象になる | なし |
 | 2 | 新しい本文を送り、ファイルの証跡を記録する | `handlers/http.py`、`orchestrator/loop/_step_runner.py`、レポート | スタブサーバーが一致する本文と正しいパートを受け取る。改行か二重引用符を含むパートのヘッダーでステップが失敗する。小文字の `content-type` ヘッダーを書いた `bodyFile` のステップは、`application/octet-stream` ではなく、そのメディアタイプを送る。レポートに各ファイルの記録が出る | 1 |
-| 3 | `chooseFiles` を、機能の宣言、事前検査、Playwright ドライバーとともに加える | `scenario/models`、`drivers/dom.py`、`drivers/base/capability.py`、`capability/capability_preflight.py`、`drivers/tracing.py`、`playwright_driver.py` | 隠れた入力要素でも `change` ハンドラーがファイルを受け取る。空の `files` と、単一ファイル用の入力への複数のパスが失敗する。ほかのバックエンドでは事前検査が弾く | 1 |
+| 3 | `chooseFiles` を、機能の宣言、事前検査、Playwright ドライバーとともに加える | `scenario/models`、`scenario/load_expanded.py`、`run/cli.py`、`config/schema/hooks.py`、`drivers/dom.py`、`drivers/base/capability.py`、`capability/capability_preflight.py`、`drivers/tracing.py`、`playwright_driver.py` | 隠れた入力要素でも `change` ハンドラーがファイルを受け取る。スイートのルートの外を指すパスや `${...}` を含むパスを `files` に書いたシナリオは、読み込みに失敗する。入れ子の本体、`setup`、`cleanup`、`interrupts`、config の `hooks` にある `files` のパスも、書き換えと閉じ込めの対象になる。空の `files` と、単一ファイル用の入力への複数のパスが失敗する。ほかのバックエンドでは事前検査が弾く | 1 |
 | 4 | 日英の文書を更新する | `docs/scenarios.md`、`docs/dsl-grammar.md`、`docs/architecture.md` | 3 つのページが、両ステップとその制限を説明している | 2、3 |
 
 ### 未決事項
