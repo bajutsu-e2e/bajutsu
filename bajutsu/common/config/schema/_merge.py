@@ -5,6 +5,8 @@ from __future__ import annotations
 import os
 from typing import Any
 
+from bajutsu.common.scenario import default_replacement
+
 # The lists that union rather than replace: replacing `evidence.secrets` would let a target that adds
 # one secret stop masking every team-wide one, and the same holds for each `redact` rule list.
 _UNION_LISTS: frozenset[tuple[str, ...]] = frozenset(
@@ -19,7 +21,11 @@ _UNION_LISTS: frozenset[tuple[str, ...]] = frozenset(
 
 # A `null` here would clear the union, or the block that holds it, and so silently drop every
 # team-wide secret or redaction rule; a target may add to them but never wipe them.
+# The list that merges by each entry's `name` (BE-0539), joined by `_merge_patterns`.
+_PATTERNS: tuple[str, ...] = ("evidence", "redact", "patterns")
+
 _NO_NULL: frozenset[tuple[str, ...]] = _UNION_LISTS | {
+    _PATTERNS,
     ("evidence",),
     ("evidence", "redact"),
 }
@@ -103,18 +109,52 @@ def _merge_uses(base: list[Any], over: list[Any]) -> list[Any]:
     return out
 
 
+def _pattern_definition(entry: dict[str, Any]) -> tuple[object, object]:
+    # An omitted `replace` and the default written out are one definition.
+    return entry.get("regex"), entry.get("replace", default_replacement(str(entry.get("name"))))
+
+
+def _merge_patterns(base: list[Any], over: list[Any]) -> list[Any]:
+    """*over*'s `redact.patterns` joined onto *base*'s by name (BE-0539).
+
+    A layer can add a rule but never weaken one: an entry reusing a name of *base*'s must carry the
+    same definition, and the two collapse into one. Only *base* is matched, each entry once, so a
+    name one layer declares twice still reaches the model's duplicate check, as does any entry of no
+    readable shape.
+
+    Raises:
+        ValueError: *over* redefines one of *base*'s names.
+    """
+    inherited = {
+        e["name"]: e for e in base if isinstance(e, dict) and isinstance(e.get("name"), str)
+    }
+    out = list(base)
+    for entry in over:
+        name = entry.get("name") if isinstance(entry, dict) else None
+        known = inherited.pop(name, None) if isinstance(name, str) else None
+        if known is None:
+            out.append(entry)
+        elif _pattern_definition(known) != _pattern_definition(entry):
+            raise ValueError(
+                f"evidence.redact.patterns: rule {name!r} is already declared with a different "
+                "`regex` or `replace`; a target can add a rule but never change an inherited one"
+            )
+    return out
+
+
 def merge_layer(
     base: dict[str, Any], over: dict[str, Any], path: tuple[str, ...] = ()
 ) -> dict[str, Any]:
     """*over* laid on *base*: dictionaries merge key by key, *over* wins, and None clears a key.
 
     Lists replace, except the ones `_UNION_LISTS` names, which keep both sides in order without a
-    repeat, `hooks.interrupts`, which merges form by form (`_merge_interrupts`), and `hooks.use`,
+    repeat, `evidence.redact.patterns`, which merges by name (`_merge_patterns`), `hooks.interrupts`, which merges form by form (`_merge_interrupts`), and `hooks.use`,
     which joins (`_merge_uses`). Neither argument
     is changed.
 
     Raises:
-        ValueError: *over* writes `null` on a union list or a block holding one (`_NO_NULL`).
+        ValueError: *over* writes `null` on a union list or a block holding one (`_NO_NULL`), or
+            redefines an inherited `redact.patterns` rule.
     """
     out = dict(base)
     for key, value in over.items():
@@ -131,6 +171,8 @@ def merge_layer(
             out[key] = merge_layer(current, value, here)
         elif here in _UNION_LISTS and isinstance(current, list) and isinstance(value, list):
             out[key] = list(dict.fromkeys([*current, *value]))
+        elif here == _PATTERNS and isinstance(current, list) and isinstance(value, list):
+            out[key] = _merge_patterns(current, value)
         elif here == _INTERRUPTS and isinstance(current, list) and isinstance(value, list):
             out[key] = _merge_interrupts(current, value)
         elif here == _USES and isinstance(current, list) and isinstance(value, list):

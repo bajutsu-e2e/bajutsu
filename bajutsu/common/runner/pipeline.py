@@ -117,6 +117,7 @@ from bajutsu.common.scenario import (
     CleanupRule,
     Interrupt,
     Redact,
+    RedactPattern,
     Scenario,
     Step,
     UncoveredSystemAlertLocale,
@@ -2095,6 +2096,32 @@ def _release_all(leases: Mapping[str, Lease]) -> None:
             _logger.warning("releasing target %s's lease failed: %s", name, exc, exc_info=True)
 
 
+class RedactPatternConflict(ValueError):
+    """Two targets of one run declare one `redact.patterns` name with different rules (BE-0539)."""
+
+
+def union_redact_patterns(effs: Iterable[Effective]) -> list[RedactPattern]:
+    """Every declared target's `redact.patterns`, one rule per name (BE-0539).
+
+    The run-level artifacts are written under every target's rules at once, so one name must mean
+    one rule across them.
+
+    Raises:
+        RedactPatternConflict: two targets give one name a different `regex` or `replace`; the
+            message names both targets.
+    """
+    seen: dict[str, tuple[str, RedactPattern]] = {}
+    for eff in effs:
+        for pattern in eff.redact.patterns:
+            first_target, first = seen.setdefault(pattern.name, (eff.target, pattern))
+            if first != pattern:
+                raise RedactPatternConflict(
+                    f"evidence.redact.patterns: targets {first_target!r} and {eff.target!r} declare "
+                    f"rule {pattern.name!r} with a different `regex` or `replace`"
+                )
+    return [pattern for _, pattern in seen.values()]
+
+
 def _union_redact(effs: Iterable[Effective]) -> Redact:
     """The union of every declared target's own `redact` config (BE-0428).
 
@@ -2102,8 +2129,10 @@ def _union_redact(effs: Iterable[Effective]) -> Redact:
     that another target's config never named as secret is strictly safer than the reverse. An
     `unmask_*` opt-out applies only when every one of the targets agrees to release it — one
     target still asking for that protection keeps it on for the whole run, the same asymmetry the
-    list union already gives.
+    list union already gives. `patterns` unions by name and refuses a conflicting definition
+    (`union_redact_patterns`).
     """
+    effs = list(effs)
     labels: dict[str, None] = {}
     headers: dict[str, None] = {}
     fields: dict[str, None] = {}
@@ -2126,6 +2155,7 @@ def _union_redact(effs: Iterable[Effective]) -> Redact:
         labels=list(labels),
         headers=list(headers),
         fields=list(fields),
+        patterns=union_redact_patterns(effs),
         unmaskHeaders=list(unmask_headers),
         unmaskSecureFields=unmask_secure_fields,
         unmaskCredentialNames=unmask_credential_names,

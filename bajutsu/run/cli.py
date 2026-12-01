@@ -623,6 +623,17 @@ def _resolve_target_effs(
     return effs
 
 
+def _reject_redact_pattern_conflict(target_effs: Mapping[str, Effective]) -> None:
+    """Exit 2, before any device work, when two targets define one masking rule differently."""
+    from bajutsu.common.runner.pipeline import RedactPatternConflict, union_redact_patterns
+
+    try:
+        union_redact_patterns(target_effs.values())
+    except RedactPatternConflict as e:
+        typer.echo(str(e))
+        raise typer.Exit(2) from None
+
+
 def _reject_two_grid_targets(
     scenarios: list[Scenario], target_effs: Mapping[str, Effective], primary: str
 ) -> None:
@@ -3648,6 +3659,7 @@ def run_body(
     }
     eff = target_effs.get(target_name, eff)
     _reject_two_grid_targets(scenarios, target_effs, target_name)
+    _reject_redact_pattern_conflict({**target_effs, target_name: eff})
     # Every declared target's own `secrets` names, not only the primary's — a `${secrets.X}` a step
     # routed elsewhere uses may be declared only on that target's own config (BE-0428).
     secret_bindings, secret_values = _resolve_secrets(target_effs.values())
