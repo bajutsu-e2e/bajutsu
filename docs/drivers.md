@@ -26,9 +26,9 @@ Every backend satisfies this common interface (`base.py`, a `runtime_checkable` 
 ```python
 class Driver(Protocol):
     def query(self) -> list[Element]: ...           # the screen's element tree
-    def tap(self, sel: Selector) -> None: ...
+    def tap(self, sel: Selector, *, timeout: float | None = None) -> None: ...   # timeout: css only (BE-0525)
     def tap_point(self, p: Point) -> None: ...       # raw coordinate tap (system alerts, etc.)
-    def long_press(self, sel: Selector, duration: float) -> None: ...
+    def long_press(self, sel: Selector, duration: float, *, timeout: float | None = None) -> None: ...
     def swipe(self, frm: Point, to: Point) -> None: ...    # a raw pointer drag (coordinate form)
     def scroll(self, frm: Point, to: Point) -> None: ...   # a non-inertial directional scroll (BE-0227, BE-0326)
     def type_text(self, text: str) -> None: ...
@@ -76,6 +76,7 @@ The two mobile backends differ in what they support.
 | `viewportResize` | resize the page mid-scenario with `setViewport` (web only, and dropped for a target with a device preset in `runsOn.browser.emulate`; BE-0528) | — | — | ✅ | ✅ |
 | `openUrl` | hand a URL to the operating system mid-scenario with `openUrl` (iOS and Android; BE-0487) | ✅ | ✅ | — | ✅ |
 | `elementAttribute` | read one HTML attribute of an element for the `attribute` assertion (web only; BE-0466) | — | — | ✅ | ✅ |
+| `cssSelector` | resolve a standard CSS selector against the page for `tap` / `doubleTap` / `longPress` (web only; BE-0525) | — | — | ✅ | — |
 | `handleSystemAlert` | tap an iOS SpringBoard permission-prompt button natively | ✅ | — | — | ✅ |
 | `resolveAlerts` | answer the policy's system alert inside the request that reads the screen (BE-0461; iOS only) | ✅ | — | — | — |
 | `pickerWheel` | set a wheel-style picker to a named row (an Android `NumberPicker` through the resident server; BE-0480) | ✅ | ✅ | — | ✅ |
@@ -172,14 +173,17 @@ The check gates only the **hard** requirements the capability set cleanly decide
 - `openUrl` needs the `openUrl` token (iOS and Android).
   The check catches it inside an `app:` block too.
   The scenario model already refuses an `openUrl` inside a `web:` block when the file loads.
-  `navigate`, `openUrl`, `setViewport`, and `attribute` are the four constructs the check follows
-  into those blocks.
+  `navigate`, `openUrl`, `setViewport`, `attribute`, and a `css` selector are the five constructs the
+  check follows into those blocks.
 - `setViewport` needs `viewportResize` (web only; BE-0528).
   A target with a device preset in `runsOn.browser.emulate` does not get it, so the check refuses
   the step there too.
 - An `attribute` assertion needs `elementAttribute` (web only; BE-0466).
   The check finds it anywhere. The places are `expect`, a step's `assert`, an `if` or `interrupts` condition, a `web:` or `app:` block, and `interrupts` recovery steps.
   The iOS WebView context is thus rejected too.
+- A `css` selector in `tap` / `doubleTap` / `longPress` needs `cssSelector` (web; BE-0525).
+  The check follows `web:` and `app:` blocks and `interrupts` recovery steps.
+  Neither the iOS WebView context nor the cross-app context resolves CSS.
 - `select` / `copy` / `paste` need `textSelection` (select-all + clipboard copy and paste).
   The web context is
   coordinate-only for these and refuses all three.

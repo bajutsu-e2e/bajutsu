@@ -136,7 +136,12 @@ class FakeDriver:
         base.raise_if_covered(self.screen, target, sel)
         return target
 
-    def tap(self, sel: base.Selector) -> None:
+    def tap(
+        self,
+        sel: base.Selector,
+        *,
+        timeout: float | None = None,  # noqa: ARG002  # css only; preflight keeps it off here (BE-0525)
+    ) -> None:
         # Like a real semantic tap, require a unique match (ambiguous/not-found -> SelectorError).
         self._log_target("tap", self._check_tappable(sel))
         self._record("tap", sel)
@@ -157,11 +162,22 @@ class FakeDriver:
         self._actuations.record(Actuation(gesture="tap", via="coordinate", unit=_UNIT, points=(p,)))
         self._record("tap_point", p)
 
-    def double_tap(self, sel: base.Selector) -> None:
+    def double_tap(
+        self,
+        sel: base.Selector,
+        *,
+        timeout: float | None = None,  # noqa: ARG002  # css only; preflight keeps it off here (BE-0525)
+    ) -> None:
         self._log_target("doubleTap", self._check_tappable(sel))
         self._record("double_tap", sel)
 
-    def long_press(self, sel: base.Selector, duration: float) -> None:
+    def long_press(
+        self,
+        sel: base.Selector,
+        duration: float,
+        *,
+        timeout: float | None = None,  # noqa: ARG002  # css only; preflight keeps it off here (BE-0525)
+    ) -> None:
         self._log_target("longPress", self._check_tappable(sel), duration_s=duration)
         self._record("long_press", (sel, duration))
 

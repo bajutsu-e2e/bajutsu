@@ -112,6 +112,71 @@ _HOST_HIT_JS = (
     "}"
 )
 
+# BE-0525: resolve a `css` point-action target against the page itself, in one script, so the count,
+# the rect, and the hit check all read the same DOM. An element counts only when it renders: not
+# `display: none`, not `visibility: hidden` (the element query's own filter), and with width *and*
+# height above zero (stricter than that filter, so the count agrees with Playwright's `visible`,
+# which the generated locator filters on). The hit check compares the hit against the matched node
+# itself (`target.contains(hit)`): an icon-only target has no name for `_point_hits`'s rect-and-label
+# fallback, under which an overlay sized exactly to it would pass. Unlike `_point_hits`, a center
+# outside the viewport is not reported as hit: a click there lands on nothing, and a `scroll` step
+# cannot name a `css` target to bring it in, so the tap must fail rather than pass having done
+# nothing. `reason` tells the failure message which of the three misses it was.
+_CSS_RESOLVE_JS = (
+    "(sel) => {"
+    f"{_DESCRIBE_COVER_JS}"
+    "let nodes;"
+    "try { nodes = document.querySelectorAll(sel); }"
+    "catch (e) { return {error: String((e && e.message) || e)}; }"
+    "const shown = [];"
+    "for (const node of nodes) {"
+    "  const s = getComputedStyle(node);"
+    "  if (s.display === 'none' || s.visibility === 'hidden') continue;"
+    "  const r = node.getBoundingClientRect();"
+    "  if (r.width > 0 && r.height > 0) shown.push(node);"
+    "}"
+    "if (shown.length !== 1) return {count: shown.length};"
+    "const target = shown[0];"
+    "const r = target.getBoundingClientRect();"
+    "const frame = [r.x, r.y, r.width, r.height];"
+    "const x = r.x + r.width / 2, y = r.y + r.height / 2;"
+    "if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) "
+    "return {count: 1, frame: frame, ok: false, reason: 'offscreen', cover: null, rect: null};"
+    "if (getComputedStyle(target).pointerEvents === 'none') "
+    "return {count: 1, frame: frame, ok: false, reason: 'pointerEvents', cover: null, rect: null};"
+    "const hit = document.elementFromPoint(x, y);"
+    "if (!hit) return {count: 1, frame: frame, ok: false, reason: 'noHit', cover: null, rect: null};"
+    "if (target.contains(hit)) return {count: 1, frame: frame, ok: true, cover: null, rect: null};"
+    "return Object.assign({count: 1, frame: frame, reason: 'covered'}, describe(hit));"
+    "}"
+)
+
+
+def _css_miss(result: dict[str, Any]) -> str:
+    """Why a single `css` match could not be clicked, as the failure message words it."""
+    reason = result.get("reason")
+    if reason == "offscreen":
+        x, y, w, h = result["frame"]
+        return (
+            f"its center ({x + w / 2:g}, {y + h / 2:g}) stayed outside the viewport"
+            " (scroll the page first)"
+        )
+    if reason == "pointerEvents":
+        return "it has `pointer-events: none`, so a click at its center never reaches it"
+    if reason == "noHit":
+        return "nothing rendered at its center"
+    cover = result.get("cover")
+    named = f" ({cover!r} at {tuple(result['rect'])})" if cover is not None else ""
+    return f"stayed covered by another element{named}"
+
+
+# How long a `css` point action waits for its target when the step names no `timeout` (BE-0525).
+CSS_TAP_TIMEOUT_DEFAULT_S = 10.0
+# The css poll's first and longest gap: short enough that a target appearing mid-wait is tapped
+# promptly, capped so a long timeout does not hammer the page.
+_CSS_POLL_INIT_S = 0.05
+_CSS_POLL_MAX_S = 0.5
+
 
 # Whether the page reports the requested viewport (BE-0528), the condition `set_viewport` waits on.
 _VIEWPORT_IS_JS = "([w, h]) => window.innerWidth === w && window.innerHeight === h"
@@ -796,9 +861,70 @@ class PlaywrightDriver:
             )
         )
 
+    def _css_target(self, css: str, timeout: float | None) -> tuple[base.Point, base.Element]:
+        """Poll until exactly one visible element matches `css` and its center hits it (BE-0525).
+
+        A condition wait standing in for the `wait` a `css` target cannot be named in: zero matches
+        keep polling (the target may not have rendered yet), and a covered match keeps polling (a
+        toast still animating out delays the tap rather than failing it). Two or more visible
+        matches fail at once, per the ambiguity rule. The search covers the top document alone:
+        `querySelectorAll` enters neither a shadow root nor an `<iframe>`.
+
+        Returns:
+            The target's center and a synthetic element carrying its frame, for the actuation log.
+
+        Raises:
+            SelectorError: the browser rejected `css` as an invalid selector.
+            AmbiguousSelector: two or more visible elements matched.
+            ElementNotFound: no visible element matched before the timeout.
+            ElementNotTappable: one element matched, but stayed covered until the timeout.
+        """
+        bound = CSS_TAP_TIMEOUT_DEFAULT_S if timeout is None else timeout
+        script = f"({_CSS_RESOLVE_JS})({json.dumps(css)})"
+        # The last single match is kept apart: a target that stayed covered and then re-rendered on
+        # the final poll is reported as unreachable, not as never found.
+        single: dict[str, Any] | None = None
+        for _ in base.deadline_ticks(bound, _CSS_POLL_INIT_S, _CSS_POLL_MAX_S):
+            result = self._evaluate_across_navigation(script)
+            if "error" in result:
+                raise base.SelectorError(f"invalid css selector {css!r}: {result['error']}")
+            count = result["count"]
+            if count > 1:
+                raise base.AmbiguousSelector(
+                    f"{count} {base.AMBIGUOUS_MATCH_MARKER} css {css!r} (visible elements only)"
+                )
+            if count == 1 and not result["ok"]:
+                single = result
+            if count == 1 and result["ok"]:
+                x, y, w, h = result["frame"]
+                frame: base.Frame = (x, y, w, h)
+                el = base.Element(
+                    identifier=None, label=None, traits=[], value=None, frame=frame, nativeZ=None
+                )
+                return base.frame_center(frame), el
+        if single is not None:
+            raise base.ElementNotTappable(
+                f"1 element matched css {css!r} but {_css_miss(single)} for {bound:g}s"
+            )
+        raise base.ElementNotFound(f"0 visible elements matched css {css!r} within {bound:g}s")
+
+    def _point_target(
+        self, sel: base.Selector, timeout: float | None
+    ) -> tuple[base.Point, base.Element, bool]:
+        """Where a tap / doubleTap / longPress aims: a `css` poll, or the snapshot path.
+
+        The last value says the point landed on `sel`'s own `<label>` (BE-0523); a `css` hit check
+        accepts only the matched node itself, so it is never a label substitution.
+        """
+        if "css" in sel:
+            point, el = self._css_target(sel["css"], timeout)
+            return point, el, False
+        point, el, _, via_label = self._center_checked(sel)
+        return point, el, via_label
+
     @_wedge_guard
-    def tap(self, sel: base.Selector) -> None:
-        (x, y), el, _, via_label = self._center_checked(sel)
+    def tap(self, sel: base.Selector, *, timeout: float | None = None) -> None:
+        (x, y), el, via_label = self._point_target(sel, timeout)
         self._log_coordinate("tap", (x, y), el, via_label=via_label)
         self._page.mouse.click(x, y)
 
@@ -808,14 +934,16 @@ class PlaywrightDriver:
         self._page.mouse.click(p[0], p[1])
 
     @_wedge_guard
-    def double_tap(self, sel: base.Selector) -> None:
-        (x, y), el, _, via_label = self._center_checked(sel)
+    def double_tap(self, sel: base.Selector, *, timeout: float | None = None) -> None:
+        (x, y), el, via_label = self._point_target(sel, timeout)
         self._log_coordinate("doubleTap", (x, y), el, via_label=via_label)
         self._page.mouse.dblclick(x, y)
 
     @_wedge_guard
-    def long_press(self, sel: base.Selector, duration: float) -> None:
-        (x, y), el, _, via_label = self._center_checked(sel)
+    def long_press(
+        self, sel: base.Selector, duration: float, *, timeout: float | None = None
+    ) -> None:
+        (x, y), el, via_label = self._point_target(sel, timeout)
         self._log_coordinate("longPress", (x, y), el, duration_s=duration, via_label=via_label)
         self._page.mouse.move(x, y)
         self._page.mouse.down()
@@ -1217,6 +1345,7 @@ class PlaywrightDriver:
             base.Capability.URL_NAVIGATION,
             base.Capability.VIEWPORT_RESIZE,
             base.Capability.ELEMENT_ATTRIBUTE,
+            base.Capability.CSS_SELECTOR,
             # The context's recording and the browser console (`driver_interval`); no appTrace.
             base.Capability.VIDEO,
             base.Capability.DEVICE_LOG,

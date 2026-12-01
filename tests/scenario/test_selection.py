@@ -5,8 +5,8 @@ from __future__ import annotations
 import pytest
 
 from bajutsu.common.scenario import (
+    PointSelector,
     Scenario,
-    Selector,
     Step,
     load_scenarios,
     select_scenarios,
@@ -15,11 +15,11 @@ from bajutsu.common.scenario import (
 
 
 def _scn(name: str, tags: list[str]) -> Scenario:
-    return Scenario(name=name, tags=tags, steps=[Step(tap=Selector(id="x"))])
+    return Scenario(name=name, tags=tags, steps=[Step(tap=PointSelector(id="x"))])
 
 
 def test_tags_default_empty() -> None:
-    s = Scenario(name="s", steps=[Step(tap=Selector(id="x"))])
+    s = Scenario(name="s", steps=[Step(tap=PointSelector(id="x"))])
     assert s.tags == []
 
 

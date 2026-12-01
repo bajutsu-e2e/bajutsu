@@ -57,6 +57,7 @@ from .background_screenshot_provider import BackgroundScreenshotProvider
 from .banner_dismissal_reporter import BannerDismissalReporter
 from .capability import Capability
 from .channel_health_reporter import ChannelHealthReporter
+from .css_selector_unsupported import CssSelectorUnsupported
 from .display_scale_provider import DisplayScaleProvider
 from .drained_interruptions import DrainedInterruptions
 from .driver import Driver
@@ -110,6 +111,7 @@ __all__ = [
     "BannerDismissalReporter",
     "Capability",
     "ChannelHealthReporter",
+    "CssSelectorUnsupported",
     "DisplayScaleProvider",
     "DrainedInterruptions",
     "Driver",

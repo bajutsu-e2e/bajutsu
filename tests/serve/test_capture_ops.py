@@ -322,7 +322,12 @@ def test_mark_tap_not_tappable_returns_a_clean_error_not_a_crash(tmp_path: Path)
     # surface as a clean, structured error response, not an uncaught exception the route's generic
     # handler would otherwise turn into an opaque 500.
     class _CoveredDriver(FakeDriver):
-        def tap(self, sel: base.Selector) -> None:
+        def tap(
+            self,
+            sel: base.Selector,
+            *,
+            timeout: float | None = None,
+        ) -> None:
             raise base.ElementNotTappable(
                 f"element resolved but covered by another element: {sel!r}"
             )

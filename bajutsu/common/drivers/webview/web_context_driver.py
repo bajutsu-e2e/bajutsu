@@ -80,7 +80,12 @@ class WebContextDriver:
             return False
         return True
 
-    def tap(self, sel: Selector) -> None:
+    def tap(
+        self,
+        sel: Selector,
+        *,
+        timeout: float | None = None,  # noqa: ARG002  # css only; preflight keeps it off here (BE-0525)
+    ) -> None:
         el = resolve_unique(self.query(), sel)
         eid = el.get("identifier")
         if eid:
@@ -101,13 +106,24 @@ class WebContextDriver:
         self._actuations.record(Actuation(gesture="tap", via="coordinate", unit=_UNIT, points=(p,)))
         self._bridge.tap_element(self._webview_id, p)
 
-    def double_tap(self, sel: Selector) -> None:
+    def double_tap(
+        self,
+        sel: Selector,
+        *,
+        timeout: float | None = None,  # noqa: ARG002  # css only; preflight keeps it off here (BE-0525)
+    ) -> None:
         el = resolve_unique(self.query(), sel)
         point = frame_center(el["frame"])
         self._log_point("doubleTap", point, el)
         self._bridge.tap_element(self._webview_id, point)
 
-    def long_press(self, sel: Selector, duration: float) -> None:  # noqa: ARG002  # Driver shape
+    def long_press(
+        self,
+        sel: Selector,  # noqa: ARG002  # Driver shape
+        duration: float,  # noqa: ARG002  # Driver shape
+        *,
+        timeout: float | None = None,  # noqa: ARG002  # css only; preflight keeps it off here (BE-0525)
+    ) -> None:
         raise UnsupportedAction("long_press is not supported in web context (first slice)")
 
     def swipe(self, frm: Point, to: Point) -> None:  # noqa: ARG002  # Driver shape

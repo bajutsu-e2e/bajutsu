@@ -20,7 +20,7 @@ from collections.abc import Sequence
 from bajutsu.common.drivers import base
 from bajutsu.common.evidence.redaction import Redactor
 from bajutsu.common.evidence.sink import RunArtifactWriter
-from bajutsu.common.scenario.models import Scenario, Selector, Step, TypeText
+from bajutsu.common.scenario.models import PointSelector, Scenario, Selector, Step, TypeText
 from bajutsu.common.scenario.serialize import dump_scenario_file
 from bajutsu.crawl.core import Action, Crash, ScreenMap, value_for_field
 
@@ -71,7 +71,7 @@ def _steps(action: Action, redactor: Redactor) -> list[Step] | None:
     """
     if action.kind == "tap":
         sel = _selector(action)
-        return [Step(tap=sel)] if sel is not None else None
+        return [Step(tap=PointSelector.model_validate(sel))] if sel is not None else None
     if action.kind == "type":
         sel = _selector(action)
         if sel is None:

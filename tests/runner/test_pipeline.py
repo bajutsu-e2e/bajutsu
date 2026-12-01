@@ -88,7 +88,12 @@ def _crashing_driver() -> base.Driver:
     (the real failure surfaced as `POST /tap failed: … crashed mid-run`)."""
 
     class _Crashing(FakeDriver):
-        def tap(self, sel: base.Selector) -> None:
+        def tap(
+            self,
+            sel: base.Selector,
+            *,
+            timeout: float | None = None,
+        ) -> None:
             raise base.BackendCrashError("runner crashed mid-run (test)")
 
     return _Crashing([_el("ok", "OK", ["button"])])

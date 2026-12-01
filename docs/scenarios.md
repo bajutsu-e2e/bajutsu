@@ -1152,6 +1152,7 @@ A selector identifies **which element** to act on or assert against. Provide one
 | `value` | str | Exact accessibility value |
 | `within` | Selector | Scope to a container — the match must sit inside an element the nested selector resolves to (nestable) |
 | `index` | int | Pick the k-th of multiple matches (negatives allowed) — last resort, order-sensitive |
+| `css` | str | A standard CSS selector, for the web alone and in `tap` / `doubleTap` / `longPress` alone; it combines with no other field — the escape hatch when nothing else reaches the element ([below](#a-css-selector-on-the-web-the-last-resort-be-0525)) |
 
 ```yaml
 - tap: { id: counter.increment }                               # by id (recommended)
@@ -1177,6 +1178,38 @@ To keep **one** scenario running unchanged everywhere, give `id` / `idMatches` a
 The dotted form matches on iOS and Android Compose (which reproduce it verbatim); the underscore form matches on Android Views. Only one form is ever on screen for a given app, so the selection stays deterministic: if **both** candidate forms happened to be present at once, the selector is ambiguous and fails fast — an OR never turns a two-or-more match into a silent pick. The candidate list keeps the id convention **explicit in the scenario**, rather than a hidden driver-side `.`↔`_` rewrite that could conflate distinct ids. The showcase's shared scenarios use this so `showcase-swiftui` / `showcase-compose` / `showcase-views` all run the same files.
 
 List the underscore form only in a scenario a Views target actually runs: `E2E_VIEWS_SCENARIOS` in [`demos/showcase/android/Makefile`](../demos/showcase/android/Makefile), or a lane that drives `showcase-views` directly. In any other scenario no lane resolves that candidate, so a typo in it never fails and a reader cannot tell a needed candidate from a dead one; such a scenario carries the single dotted id.
+
+### A CSS selector on the web, the last resort (BE-0525)
+
+Some elements on a web page cannot carry an `id`. A third-party date picker, a map, or a chart
+renders markup the team does not own. A button that shows an icon and no text often has no
+accessible name. A `tap`,
+`doubleTap`, or `longPress` selector can name such an element in `css`. The value is a standard
+Cascading Style Sheets (CSS) selector:
+
+```yaml
+- tap: { css: ".date-picker__day[aria-label='15']" }
+- longPress: { sel: { css: "#map canvas", timeout: 5 }, duration: 1 }
+```
+
+The field is an escape hatch, not a peer of `id`. The rules below keep its cost visible and its
+reach small.
+
+| Rule | Behavior |
+|---|---|
+| Positions | `tap`, `doubleTap`, and `longPress` accept `css`. Every other selector position fails when the file loads, with the step and field named. That covers the other actions, every assertion, `wait`, `if`, `forEach`, `extract`, `within`, and config selectors such as `startWhen`. An assertion thus never checks an element that `css` picked |
+| Alone | `css` combines with no other field. The intersection of two query languages has no clear meaning, and `index` is the nth-of-many pattern the audit already grades fragile |
+| Syntax | Standard CSS alone, since the page's own `querySelectorAll` runs it. Playwright's extensions (`:has-text`, `text=`, `>>`, `xpath=`) fail when the file loads. A selector the browser refuses fails the step with the browser's reason |
+| Matching | The driver counts an element only when it renders. It skips `display: none` and `visibility: hidden`, and it needs a width and a height above zero. Two or more matches fail the step at once, with the count |
+| Waiting | The step waits until exactly one element matches and a click at its center reaches that element rather than a cover. The optional `timeout`, in seconds, bounds the wait: 10 by default, at most 60, and accepted beside `css` alone. No `sleep` is needed before the step |
+| Timeout | Zero matches fail with the count. A single match that stays unreachable fails with `ElementNotTappable`, saying why: a named cover, `pointer-events: none`, or a center outside the viewport. A `scroll` step cannot name a `css` target, so a target below the fold needs a `scroll` that names another element first |
+| Scope | The top document. The search enters neither a shadow root nor an `<iframe>`, so a selector that needs either finds zero matches |
+| Platforms | A run needs the `cssSelector` capability, which the web backend alone declares. On iOS and Android the preflight stops the scenario before any device work |
+| Audit | `bajutsu audit` grades every `css` selector fragile and counts the uses per scenario, so a team can track and retire them |
+| Codegen | The Playwright generator emits `page.locator(...).filter({ visible: true })`. Playwright's CSS engine also enters open shadow roots, so the generated locator can match more than the runner does. The XCUITest and UI Automator generators fail on a `css` selector |
+
+Reach for an `id` first. When the team owns the markup, adding a `data-testid` beats any `css`
+selector.
 
 ## Step grammar (`steps`)
 
@@ -1249,6 +1282,7 @@ Modifiers (a `use` step takes `target` alone — see the table row above):
 ```yaml
 - tap: { id: counter.increment }      # exact id (recommended)
 - tap: { label: "Delete" }            # exact label (for an in-app alert etc. with no id)
+- tap: { css: "button.icon-close" }   # web only, last resort (see "A CSS selector on the web")
 ```
 
 ### `type`

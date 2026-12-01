@@ -64,6 +64,7 @@ iOS の実機では、`simctl` が提供する能力がなくなります。こ�
 | `viewportResize` | n/a | n/a | `setViewport` でシナリオの途中にブラウザのページのサイズを変える能力です。端末やエミュレータの画面のサイズは固定なので、モバイルの2つのバックエンドには相当する能力がありません。 |
 | `openUrl` | ✅ | ✅ | その時点でシナリオが操作しているアプリに向けて、URL を OS へ渡す能力です（[BE-0487](../../roadmaps/BE-0487-mobile-open-url-step/BE-0487-mobile-open-url-step-ja.md)）。iOS は 16.4 以降が必要です。web バックエンドは代わりに `navigate` でページを開きます。 |
 | `elementAttribute` | n/a | n/a | web ページの要素の属性を読む能力で、web バックエンドだけが持ちます。 |
+| `cssSelector` | n/a | n/a | web ページに対して Cascading Style Sheets (CSS) のセレクタを解決する能力で、web バックエンドだけが持ちます（BE-0525）。 |
 | `handleSystemAlert` | ✅ | n/a | Android のシステムダイアログは取得した要素ツリーに現れるので、通常の `tap` で操作できます。 |
 | `resolveAlerts` | ✅ | n/a | `handleSystemAlert` と同じ理由です。 |
 | `pickerWheel` | ✅ | ✅ | 常駐サーバーが Android の `NumberPicker` を 1 行ずつ回します。スピナー表示の `DatePicker` と `TimePicker` のホイールも含みます（BE-0480）。Jetpack Compose が自前で描くホイールは、Compose に標準のホイールがないため対象外です。 |

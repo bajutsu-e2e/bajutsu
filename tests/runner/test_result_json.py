@@ -70,7 +70,12 @@ def test_config_redact_fields_do_not_mask_the_entrys_own_keys(tmp_path: Path) ->
 
 
 class _Crashing(FakeDriver):
-    def tap(self, sel: base.Selector) -> None:
+    def tap(
+        self,
+        sel: base.Selector,
+        *,
+        timeout: float | None = None,
+    ) -> None:
         raise BackendCrashError("runner crashed mid-run (test)")
 
 

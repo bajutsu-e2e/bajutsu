@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Self, cast
+from typing import Any, ClassVar, Self, cast
 
-from pydantic import Field, model_validator
+from pydantic import ConfigDict, Field, model_validator
 
 from bajutsu.common.drivers import base
 from bajutsu.common.scenario.models._base import _Model
@@ -36,9 +36,35 @@ class Selector(_Model):
     within: Selector | None = None
     index: int | None = None
 
+    # Only `PointSelector` (tap / doubleTap / longPress) may carry `css` / `timeout` (BE-0525).
+    _accepts_css: ClassVar[bool] = False
+    # Pydantic accepts a subclass instance into a `Selector` field as-is by default, which would let
+    # a `PointSelector` built in code carry `css` past the check below; revalidate it instead.
+    model_config = ConfigDict(**_Model.model_config, revalidate_instances="subclass-instances")
+
+    @model_validator(mode="before")
+    @classmethod
+    def _css_only_in_point_actions(cls, data: Any) -> Any:
+        # An allow-list, not a deny-list: every selector position except the three point actions is
+        # this class, so a new action or assertion refuses `css` without being listed anywhere. The
+        # message names the rule; pydantic's error location names the step and field.
+        if cls._accepts_css:
+            return data
+        if not isinstance(data, dict):
+            return data
+        for key in ("css", "timeout"):
+            if data.get(key) is not None:
+                raise ValueError(
+                    f"`{key}` is accepted only in a tap / doubleTap / longPress selector (BE-0525)"
+                )
+        # A revalidated `PointSelector` arrives as a full dump, its unset `css` / `timeout` as None;
+        # drop them so `extra="forbid"` does not reject keys that carry nothing.
+        return {k: v for k, v in data.items() if k not in ("css", "timeout")}
+
     @model_validator(mode="after")
     def _non_empty(self) -> Self:
-        if not self.model_dump(exclude_none=True, by_alias=True):
+        # `timeout` bounds a `css` tap's wait; it addresses nothing, so it is not a condition.
+        if not self.model_dump(exclude_none=True, by_alias=True, exclude={"timeout"}):
             raise ValueError("selector requires at least one condition (§5)")
         # Reject a malformed candidate list (empty / blank / non-canonical-first) the same way a
         # config `startWhen` is checked — shared in `base` so the rule holds wherever a selector is
@@ -48,8 +74,15 @@ class Selector(_Model):
         return self
 
     def as_selector(self) -> base.Selector:
-        """Convert to the TypedDict consumed by base.resolve_unique."""
-        return cast("base.Selector", self.model_dump(exclude_none=True, by_alias=True))
+        """Convert to the TypedDict consumed by base.resolve_unique.
+
+        A `css` tap's `timeout` is dropped: it is a wait bound the runner passes to the driver, not
+        a condition any matcher or audit description should see (BE-0525).
+        """
+        return cast(
+            "base.Selector",
+            self.model_dump(exclude_none=True, by_alias=True, exclude={"timeout"}),
+        )
 
     def first_id(self) -> str | None:
         """The primary id candidate (the first when `id` is a list), or None (BE-0221).

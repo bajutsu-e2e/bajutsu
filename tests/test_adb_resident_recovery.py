@@ -474,7 +474,12 @@ class _ReportingDriver(FakeDriver):
         self.loss: str | None = None
         self.taps_before_loss = taps_before_loss
 
-    def tap(self, sel: base.Selector) -> None:
+    def tap(
+        self,
+        sel: base.Selector,
+        *,
+        timeout: float | None = None,
+    ) -> None:
         super().tap(sel)
         if self.taps_before_loss > 0:
             self.taps_before_loss -= 1

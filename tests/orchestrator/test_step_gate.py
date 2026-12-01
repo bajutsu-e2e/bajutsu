@@ -268,7 +268,12 @@ def test_a_value_typed_at_the_prompt_never_reaches_the_result() -> None:
 
 
 class _CrashingDriver(FakeDriver):
-    def tap(self, target: object) -> None:
+    def tap(
+        self,
+        target: object,
+        *,
+        timeout: float | None = None,
+    ) -> None:
         raise XcuitestRunnerCrashError("runner gone")
 
 
@@ -280,7 +285,12 @@ def test_a_dead_backend_at_the_prompt_propagates_instead_of_prompting_again() ->
 
 
 class _InterruptingDriver(FakeDriver):
-    def tap(self, target: object) -> None:
+    def tap(
+        self,
+        target: object,
+        *,
+        timeout: float | None = None,
+    ) -> None:
         raise KeyboardInterrupt
 
 

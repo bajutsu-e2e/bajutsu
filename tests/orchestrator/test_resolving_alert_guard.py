@@ -281,7 +281,12 @@ def test_a_refused_tap_takes_one_forced_read_and_re_runs_on_an_answer() -> None:
             self._record("query_resolving", (mode, force_check))
             return base.ResolvingRead(self.query(), base.DrainedInterruptions.empty())
 
-        def tap(self, sel: base.Selector) -> None:
+        def tap(
+            self,
+            sel: base.Selector,
+            *,
+            timeout: float | None = None,
+        ) -> None:
             if sel == {"id": "go"} and any(e["label"] == "Not Now" for e in self.screen):
                 raise base.ElementNotTappable("covered by the sheet")
             super().tap(sel)
@@ -710,7 +715,12 @@ def test_a_tap_whose_outcome_is_unknown_takes_no_recovery_read() -> None:
     guard = _guard(_NOTIFICATIONS)
 
     class _Lost(ResolvingFakeDriver):
-        def tap(self, sel: base.Selector) -> None:
+        def tap(
+            self,
+            sel: base.Selector,
+            *,
+            timeout: float | None = None,
+        ) -> None:
             self._record("tap", sel)
             raise XcuitestChannelError("response lost after delivery")
 

@@ -94,6 +94,7 @@ from bajutsu.common.scenario.models.evidence import (
     Trigger,
 )
 from bajutsu.common.scenario.models.mocks import Mock, MockResponse
+from bajutsu.common.scenario.models.point_selector import PointSelector
 from bajutsu.common.scenario.models.scenario import (
     Component,
     Preconditions,
@@ -192,6 +193,7 @@ __all__ = [
     "Paste",
     "Pinch",
     "Point",
+    "PointSelector",
     "Preconditions",
     "Push",
     "RandomValue",
