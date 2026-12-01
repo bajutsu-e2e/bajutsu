@@ -11,9 +11,13 @@ real bucket on the gate.
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
+import pytest
+from _run_import import RUN_ID, real_run
 from _shared import FakeObjectStore
 
+from bajutsu.common.report.load import rerender_html
 from bajutsu.serve.server.artifacts import ObjectStorageArtifactStore
 
 
@@ -202,3 +206,68 @@ def test_list_crawl_runs_is_scoped_to_the_stores_prefix() -> None:
     other_org = ObjectStorageArtifactStore(shared, prefix="other/artifacts/")
     assert [r["id"] for r in default_org.list_crawl_runs()] == ["acme-run"]
     assert [r["id"] for r in other_org.list_crawl_runs()] == ["beta-run"]
+
+
+class _CountingStore(FakeObjectStore):
+    """Records which objects were downloaded."""
+
+    def __init__(self, objects: dict[str, bytes]) -> None:
+        super().__init__(objects)
+        self.read: list[str] = []
+
+    def get_bytes(self, key: str) -> bytes | None:
+        self.read.append(key)
+        return super().get_bytes(key)
+
+
+def _stored_run(tmp_path: Path) -> tuple[Path, _CountingStore]:
+    run_dir = real_run(tmp_path)
+    objects = {
+        f"runs/{RUN_ID}/{p.relative_to(run_dir).as_posix()}": p.read_bytes()
+        for p in run_dir.rglob("*")
+        if p.is_file()
+    }
+    return run_dir, _CountingStore(objects)
+
+
+def test_render_report_serves_the_page_inline_so_its_relative_links_resolve(
+    tmp_path: Path,
+) -> None:
+    # A redirect to a signed URL would resolve the report's relative screenshot links against that
+    # URL, unsigned, and every one of them would be refused.
+    run_dir, objects = _stored_run(tmp_path)
+
+    art = ObjectStorageArtifactStore(objects, prefix="runs/").render_report(RUN_ID)
+
+    assert art is not None and art.redirect is None
+    assert art.body == rerender_html(run_dir).encode()
+    assert b".png" in art.body
+    # Media is only linked, so a view never downloads it.
+    assert not [key for key in objects.read if key.endswith((".png", ".mp4"))]
+
+
+@pytest.mark.parametrize(
+    "name", ["/etc/hosts", "../../secret.txt", "javascript:alert(1)", "a/../../b.log"]
+)
+def test_render_report_refuses_a_manifest_that_names_a_file_outside_the_run(
+    tmp_path: Path, name: str
+) -> None:
+    _, objects = _stored_run(tmp_path)
+    key = f"runs/{RUN_ID}/manifest.json"
+    manifest = json.loads(objects.objects[key])
+    manifest["scenarios"][0]["artifacts"] = [{"kind": "deviceLog", "name": name}]
+    objects.objects[key] = json.dumps(manifest).encode()
+
+    assert ObjectStorageArtifactStore(objects, prefix="runs/").render_report(RUN_ID) is None
+
+
+def test_render_report_falls_back_when_the_run_cannot_be_rendered(tmp_path: Path) -> None:
+    _, objects = _stored_run(tmp_path)
+    store = ObjectStorageArtifactStore(objects, prefix="runs/")
+
+    assert store.render_report("nope") is None
+    assert store.render_report(f"{RUN_ID}/nested") is None
+    objects.objects[f"runs/{RUN_ID}/manifest.json"] = b"not json"
+    assert store.render_report(RUN_ID) is None
+    del objects.objects[f"runs/{RUN_ID}/scenario.yaml"]
+    assert store.render_report(RUN_ID) is None
