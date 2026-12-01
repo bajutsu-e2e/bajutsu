@@ -958,6 +958,7 @@ Mac も Simulator も要らず Linux で動くため、`make check` と同じツ
 - `query()`: 文書ごと（メインページ、続いて各 iframe）に 1 本の `evaluate()` が、可視、操作可能、アクセシビリティ関連の DOM ノードを走査します。
   純粋なパーサ（`parse_dom`）が各ノードを `Element` に写像します。id 規約は iOS の accessibilityIdentifier の web 版です。
   - `data-testid` → `Selector.id`。
+  - `driver.idAttributes`（BE-0543）→ `Selector.id` の読み取り元になる、優先順の属性リスト（例：`[data-testid, id]`）。
   - ARIA `role`（またはタグ）→ `traits`。
     ネイティブの checkbox と radio は、タグではなく type を報告。どちらも ARIA の checkbox や radio の role と同じ `switch` trait。
   - accessible name → `label`。フォームの入力要素での優先順位は `aria-label`、関連付いた最初の `<label>` のテキスト、要素自身のテキストの順。

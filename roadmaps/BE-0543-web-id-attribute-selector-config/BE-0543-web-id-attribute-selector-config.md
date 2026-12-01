@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0543](BE-0543-web-id-attribute-selector-config.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0543") |
 | Topic | Scenario authoring features |
 <!-- /BE-METADATA -->
@@ -172,11 +172,11 @@ It keeps grading every `id` selector as stable.
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Config key `idAttributes` with load-time validation
-- [ ] Page query, iframe walk, and attribute query use the list, with the WebView mirror in step
-- [ ] Hit test and cover naming read the configured list
-- [ ] Playwright codegen emits a locator for the list, for both `id` and `idMatches`
-- [ ] Docs in both languages, unit tests, and a demo scenario with a negative check
+- [x] Config key `idAttributes` with load-time validation
+- [x] Page query, iframe walk, and attribute query use the list, with the WebView mirror in step
+- [x] Hit test and cover naming read the configured list
+- [x] Playwright codegen emits a locator for the list, for both `id` and `idMatches`
+- [x] Docs in both languages, unit tests, and a demo scenario with a negative check
 
 ## References
 

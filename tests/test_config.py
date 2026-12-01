@@ -466,6 +466,58 @@ def test_web_app_headless_override() -> None:
     assert _web(resolve(cfg, "web")).headless is False
 
 
+_ID_ATTRIBUTES_CFG = (
+    "targets:\n"
+    "  web:\n"
+    "    platform: web\n"
+    "    subject: {{url: 'http://127.0.0.1:8787/'}}\n"
+    "    driver: {{idAttributes: {value}}}\n"
+)
+
+
+def test_web_id_attributes_default_keeps_data_testid() -> None:
+    # An existing target reads `data-testid` alone, so no scenario changes (BE-0543).
+    cfg = load_config(
+        "targets:\n  web:\n    platform: web\n    subject: {url: 'http://127.0.0.1:8787/'}\n"
+    )
+    assert _web(resolve(cfg, "web")).id_attributes == ("data-testid",)
+
+
+def test_web_id_attributes_keep_their_priority_order() -> None:
+    cfg = load_config(_ID_ATTRIBUTES_CFG.format(value="[data-testid, id]"))
+    assert _web(resolve(cfg, "web")).id_attributes == ("data-testid", "id")
+
+
+@pytest.mark.parametrize(
+    ("value", "fragment"),
+    [
+        ("[]", "at least one"),
+        ("[id, ID]", "more than once"),
+        ("[id, id]", "more than once"),
+        ("['data-x]y']", "not an HTML attribute name"),
+        ("['a b']", "not an HTML attribute name"),
+        ("['a:b']", "not an HTML attribute name"),
+        ("['a.b']", "not an HTML attribute name"),
+        ("['1abc']", "not an HTML attribute name"),
+        ("['']", "not an HTML attribute name"),
+    ],
+)
+def test_web_id_attributes_refuses_a_name_that_would_break_the_page_query(
+    value: str, fragment: str
+) -> None:
+    # Each name is spliced into a CSS selector in the page, so a bad one must fail at load.
+    with pytest.raises(ValidationError, match=fragment):
+        load_config(_ID_ATTRIBUTES_CFG.format(value=value))
+
+
+def test_id_attributes_is_a_web_only_key() -> None:
+    with pytest.raises(ValidationError):
+        load_config(
+            "targets:\n  a:\n    platform: android\n    subject: {id: com.x}\n"
+            "    driver: {idAttributes: [id]}\n"
+        )
+
+
 def test_web_app_browser_defaults_to_chromium() -> None:
     # The browser engine defaults to chromium, preserving today's single-engine behaviour (BE-0076).
     cfg = load_config(

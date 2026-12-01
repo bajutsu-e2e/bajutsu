@@ -116,6 +116,11 @@ jobs:
       - name: Web smoke (demos/web)
         run: make -C demos/web e2e
 
+      # A page with no `data-testid`, addressed through `driver.idAttributes` (BE-0543), plus the
+      # negative twin that must fail without the key.
+      - name: Web id attributes (demos/web)
+        run: make -C demos/web e2e-id-attributes
+
       # First user of the post-evidence action (BE-0504): one sticky comment per job on the PR, with
       # the failing step's screenshot and video. `always()` so a red run is the case it exists for;
       # the action never changes the job's result. A fork PR gets a read-only token, so the comment

@@ -19,8 +19,31 @@ from bajutsu.common.drivers import base
 #   assert on plain copy. Text inside an interactive control is skipped, since the control's own
 #   label already carries it, as is text that only repeats its nearest tagged ancestor's label —
 #   either would turn a selector that resolved to one element into an ambiguous one.
-QUERY_JS = """
-() => {
+#
+# Which attributes name an element is the caller's choice (BE-0543): `idAttrs`, in priority order,
+# defaults to `data-testid` so a caller that passes nothing behaves as it always did. An element a
+# listed attribute adds to the walk and nothing else would have (an `id` on a `<div>`) is *extra*:
+# it never becomes a text element's tagged ancestor, and it carries no label unless it is a text
+# element the walk already reported, so a `label` selector that resolves to one element today does
+# not turn ambiguous after the list grows.
+DEFAULT_ID_ATTRIBUTES: tuple[str, ...] = ("data-testid",)
+
+# The identifier rule, shared with the driver's hit test so the two read the same attribute: the
+# value of the first listed attribute the element has. Expects `idAttrs` in scope.
+ID_OF_JS = """const idOf = (el) => {
+    for (const a of idAttrs) {
+      const v = el.getAttribute(a);
+      if (v !== null) return v;
+    }
+    return null;
+  };"""
+
+_QUERY_TEMPLATE = """
+(idAttrs) => {
+  // Playwright hands a function `null` for an argument left out, which a default parameter would
+  // not replace, so the default is applied here.
+  if (!idAttrs) idAttrs = ['data-testid'];
+  /*ID_OF*/
   // A link, image, or <time> keeps its meaningful value in an attribute, not the `value`
   // property. A custom ARIA range widget (role=slider/progressbar/…) reports through aria-value*,
   // which wins even when its host element has a `value` of its own (`<button>`'s "", `<li>`'s 0).
@@ -74,7 +97,9 @@ QUERY_JS = """
     return tag === 'input' && (el.type === 'checkbox' || el.type === 'radio') ? el.type : tag;
   };
   const out = [];
-  const sel = '[data-testid], button, a, input, select, textarea, [role]';
+  const base = '[data-testid], button, a, input, select, textarea, [role]';
+  const added = idAttrs.filter((a) => a !== 'data-testid').map((a) => '[' + a + ']');
+  const sel = added.length ? base + ', ' + added.join(', ') : base;
   const controls = 'button, a, input, select, textarea, [role=button], [role=link], '
     + '[role=tab], [role=menuitem], [role=menuitemcheckbox], [role=menuitemradio], [role=option], '
     + '[role=checkbox], [role=radio], [role=switch], [role=combobox], [role=listbox], '
@@ -89,8 +114,20 @@ QUERY_JS = """
     }
     return false;
   };
+  // Whether a plain element is reported as a text element: its own copy, outside any control, that
+  // does not merely repeat its nearest tagged ancestor's label.
+  const isText = (el, label) => {
+    if (!ownsText(el) || el.closest(skip)) return false;
+    // A stray text node directly under <body> would otherwise make the whole page one label.
+    if (el === document.body || el === document.documentElement) return false;
+    const parent = el.parentElement;
+    if (parent && parent.closest(controls)) return false;
+    const host = parent && parent.closest(base);
+    return !(host && labels.get(host) === label);
+  };
   for (const el of document.querySelectorAll('*')) {
     const tagged = el.matches(sel);
+    const extra = tagged && !el.matches(base);
     if (!tagged && (!ownsText(el) || el.closest(skip))) continue;
     // A stray text node directly under <body> would otherwise make the whole page one label.
     if (!tagged && (el === document.body || el === document.documentElement)) continue;
@@ -99,23 +136,21 @@ QUERY_JS = """
     if (style.display === 'none' || style.visibility === 'hidden') continue;
     if (r.width === 0 && r.height === 0) continue;
     const label = nameOf(el);
-    if (!tagged) {
-      const parent = el.parentElement;
-      if (parent && parent.closest(controls)) continue;
-      const host = parent && parent.closest(sel);
-      if (host && labels.get(host) === label) continue;
+    const asText = (!tagged || extra) && isText(el, label);
+    if (!tagged && !asText) continue;
+    if (asText) {
       out.push({
-        identifier: null, role: null, label: label, value: null, text: true,
+        identifier: tagged ? idOf(el) : null, role: null, label: label, value: null, text: true,
         secure: false, disabled: false, selected: false,
         frame: [r.x, r.y, r.width, r.height],
       });
       continue;
     }
-    labels.set(el, label);
+    if (!extra) labels.set(el, label);
     out.push({
-      identifier: el.getAttribute('data-testid'),
+      identifier: idOf(el),
       role: el.getAttribute('role') || nativeRole(el),
-      label: label,
+      label: extra ? null : label,
       value: valueOf(el),
       secure: el.type === 'password',
       disabled: el.disabled === true || el.getAttribute('aria-disabled') === 'true',
@@ -128,6 +163,7 @@ QUERY_JS = """
   return out;
 }
 """
+QUERY_JS = _QUERY_TEMPLATE.replace("/*ID_OF*/", ID_OF_JS)
 
 # The accessible-name rule `QUERY_JS` applies, lifted out so the web driver's hit check compares the
 # very name the tree reported (BE-0523) rather than a second copy that could drift from it.
@@ -141,8 +177,9 @@ NAME_OF_JS = QUERY_JS[
 # `resolve_unique` sees — cannot drift from the query's; `QUERY_JS` itself stays the string the
 # BajutsuKit WebView bridge mirrors (`tests/test_dom_query_js_sync.py`), which reads no attribute.
 _FRAME_FIELD = "frame: [r.x, r.y, r.width, r.height],"
-assert QUERY_JS.count(_FRAME_FIELD) == 2 and QUERY_JS.startswith("\n() => {")
-ATTRIBUTE_QUERY_JS = QUERY_JS.replace("() => {", "(attrs) => {", 1).replace(
+_QUERY_HEAD = "(idAttrs) => {"
+assert QUERY_JS.count(_FRAME_FIELD) == 2 and QUERY_JS.startswith("\n" + _QUERY_HEAD)
+ATTRIBUTE_QUERY_JS = QUERY_JS.replace(_QUERY_HEAD, "(attrs, idAttrs) => {", 1).replace(
     _FRAME_FIELD, f"{_FRAME_FIELD} attributes: attrs.map((a) => el.getAttribute(a)),"
 )
 

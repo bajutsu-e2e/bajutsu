@@ -10,6 +10,8 @@
 |---|---|
 | `app/index.html` | テスト対象アプリ。onboarding → login → counter、`/api/sync` へ POST する Sync ボタン（ネットワークレーンのリクエスト）、加えてハンドオフデモ用のデバイス検証フロー。素の JS、安定した `data-testid` の id |
 | `app/help.html` | `index.html` のどこからもリンクされておらず、アドレスでしか開けないページ。`scenarios/navigate.yaml` が開きます |
+| `app/ids.html` | `data-testid` を持たないページ。アクセシブルな名前のないアイコンボタンを含め、要素は素の `id` 属性だけを持ちます。`scenarios-ids/plain_ids.yaml` が操作します（[BE-0543](../../roadmaps/BE-0543-web-id-attribute-selector-config/BE-0543-web-id-attribute-selector-config-ja.md)） |
+| `scenarios-ids/plain_ids.yaml` | `ids.html` の要素を `id` だけで指定します。`web-ids` ターゲットでは成功し、`idAttributes` を持たない `web-ids-off` では失敗しなければなりません |
 | `app/signin.html` と `app/welcome.html` | 送信で別ページへ遷移するフォームと、遷移先のページ。`scenarios/form_navigation.yaml` が操作します |
 | `scenarios/smoke.yaml` | 決定論的なスモークシナリオ（iOS デモと同じ step/expect スキーマ） |
 | `scenarios/navigate.yaml` | `navigate` ステップで `help.html` を開き、相対参照で元のページへ戻ります（[BE-0464](../../roadmaps/BE-0464-web-navigate-step/BE-0464-web-navigate-step-ja.md)） |
@@ -20,10 +22,10 @@
 | `record/goals.txt` | `make -C demos/web record` が記述の起点にする自然言語ゴール |
 | `record/record_offline.py` | `record` のオフライン版（API キー不要）。同じループを keyword agent と FakeDriver で回す |
 | `record/record_handoff_offline.py` | human-in-the-loop ハンドオフデモのオフライン版（キー不要）。実際の一時停止・再開を、台本化したエージェントと応答者で回す |
-| `demo.config.yaml` | `targets.web`（`platform: web` ＋ `subject.url` ＋ `paths.scenarios` ＋ `evidence.redact`、`subject.id` なし） |
+| `demo.config.yaml` | `targets.web`（`platform: web` ＋ `subject.url` ＋ `paths.scenarios` ＋ `evidence.redact`、`subject.id` なし）。id 属性のレーン用に `web-ids` と `web-ids-off` のターゲットも持ちます |
 | `codegen/smoke.spec.ts` | `scenarios/smoke.yaml` から**生成**してチェックインした Playwright テスト。codegen 実コンパイルゲートのフィクスチャ（[BE-0293](../../roadmaps/BE-0293-codegen-playwright-real-compile/BE-0293-codegen-playwright-real-compile-ja.md)）で、iOS 側の `ComponentsUITests.swift` の web 版です |
 | `codegen/package.json`・`codegen/playwright.config.ts` | `@playwright/test` ランナー（Python の `web` extra と同じ Playwright バージョンにピン留め）とその設定。spec に焼き込まれたポートで `app/` を配信します |
-| `Makefile` | `web-deps` / `app-serve` / `e2e` / `e2e-network` / `codegen-e2e` / `record` / `record-handoff` / `record-offline` / `record-handoff-offline` |
+| `Makefile` | `web-deps` / `app-serve` / `e2e` / `e2e-network` / `e2e-id-attributes` / `codegen-e2e` / `record` / `record-handoff` / `record-offline` / `record-handoff-offline` |
 
 ## 実行
 

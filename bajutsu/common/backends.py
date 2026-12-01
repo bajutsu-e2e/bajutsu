@@ -16,12 +16,13 @@ See `docs/vision.md` for the per-platform actuator/environment/id design.
 from __future__ import annotations
 
 import shutil
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from bajutsu.common.devices.browsers import browser_launch
 from bajutsu.common.drivers import base
+from bajutsu.common.drivers.dom import DEFAULT_ID_ATTRIBUTES
 from bajutsu.common.drivers.fake import FakeDriver
 
 if TYPE_CHECKING:
@@ -556,6 +557,7 @@ def make_driver(
     device_mode: str = "desktop",
     viewport: tuple[int, int] | None = None,
     device_scale_factor: float | None = None,
+    id_attributes: Sequence[str] = DEFAULT_ID_ATTRIBUTES,
     record_video_dir: Path | None = None,
     runner_port: int = 0,
     runner_alive: Callable[[], bool] | None = None,
@@ -661,6 +663,7 @@ def make_driver(
             device_mode=device_mode,
             viewport=viewport,
             device_scale_factor=device_scale_factor,
+            id_attributes=id_attributes,
             record_video_dir=record_video_dir,
         )
     if actuator in KNOWN_ACTUATORS:

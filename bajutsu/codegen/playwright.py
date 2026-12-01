@@ -21,6 +21,8 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Sequence
+from contextvars import ContextVar
 from typing import Any
 
 from bajutsu.codegen._playwright_dict_match import DICT_MATCH_JS
@@ -42,6 +44,7 @@ from bajutsu.codegen.common import (
 )
 from bajutsu.common.assertions import request_label
 from bajutsu.common.drivers import base
+from bajutsu.common.drivers.dom import DEFAULT_ID_ATTRIBUTES
 from bajutsu.common.scenario import (
     Assertion,
     CleanupRule,
@@ -87,6 +90,12 @@ _RE_SPECIAL = re.compile(r"[.*+?^${}()|[\]\\/]")
 # A selector carrying either (beside its primary field) is rendered as `// TODO` rather than
 # silently dropped, which would target a broader element set than the scenario means.
 _UNSUPPORTED_FIELDS = ("within", "value")
+
+
+# The id attributes the current render targets (BE-0543); set by `to_playwright`.
+_id_attributes: ContextVar[tuple[str, ...]] = ContextVar(
+    "_id_attributes", default=DEFAULT_ID_ATTRIBUTES
+)
 
 
 def _ts(text: str) -> str:
@@ -254,8 +263,13 @@ def _network_matchers(scenario: Scenario) -> list[RequestMatch]:
     return matchers + from_assertions(scenario.expect)
 
 
+def _attr_selector(op: str, value: str) -> str:
+    """One CSS attribute selector per id attribute the target lists, joined as alternatives (BE-0543)."""
+    return ", ".join(f'[{a}{op}"{_css_attr_value(value)}"]' for a in _id_attributes.get())
+
+
 def _glob_to_css(glob: str) -> str | None:
-    """Render an `idMatches` fnmatch glob as a `data-testid` CSS attribute selector.
+    """Render an `idMatches` fnmatch glob as a CSS attribute selector over the id attributes.
 
     A leading/trailing `*` maps to the `$=` / `^=` / `*=` operators; an exact glob to `=`. A glob
     with an interior `*`, a `?`, or a `[…]` class has no CSS equivalent and returns None (→ TODO).
@@ -267,7 +281,7 @@ def _glob_to_css(glob: str) -> str | None:
     if not core or "*" in core:  # empty, or an interior `*` a CSS operator cannot express
         return None
     op = {(True, True): "*=", (False, True): "^=", (True, False): "$="}.get((lead, trail), "=")
-    return f'[data-testid{op}"{_css_attr_value(core)}"]'
+    return _attr_selector(op, core)
 
 
 def describe_name_for(stem: str) -> str:
@@ -286,7 +300,13 @@ def _primary_locator(sel: base.Selector) -> str | None:
     # A generated test targets one platform, so an `id` / `idMatches` list of cross-platform OR
     # candidates (BE-0221) emits its primary (first) form — the id the web build actually surfaces.
     if "id" in sel:
-        return f"page.getByTestId({_ts(base.id_candidates(sel['id'])[0])})"
+        ident = base.id_candidates(sel["id"])[0]
+        if _id_attributes.get() == DEFAULT_ID_ATTRIBUTES:
+            return f"page.getByTestId({_ts(ident)})"
+        # `getByTestId` names `data-testid` alone, and at run time the matching attribute is not
+        # known, so any listed one may match. A element carrying two listed attributes with different
+        # values is the one case the generated test can resolve differently from the run.
+        return f"page.locator({_ts(_attr_selector('=', ident))})"
     traits = sel.get("traits")
     if "label" in sel:
         if traits:
@@ -296,7 +316,7 @@ def _primary_locator(sel: base.Selector) -> str | None:
         return f"page.getByRole({_ts(traits[0])})"
     if "idMatches" in sel:
         css = _glob_to_css(base.id_candidates(sel["idMatches"])[0])
-        return f"page.locator('{css}')" if css is not None else None
+        return f"page.locator({_ts(css)})" if css is not None else None
     if "labelMatches" in sel:
         # `labelMatches` is a regex (re.search); a JS RegExp preserves that, unlike a plain string.
         return f"page.getByText({_re_raw(sel['labelMatches'])})"
@@ -730,6 +750,17 @@ def to_playwright(
     describe_name: str,
     base_url: str,
     app_launch_env: dict[str, str] | None = None,
+    id_attributes: Sequence[str] = DEFAULT_ID_ATTRIBUTES,
 ) -> str:
-    """Render scenarios as one `test.describe` block with a `test(...)` per scenario."""
-    return render_test_file(scenarios, app_launch_env, _PlaywrightGen(describe_name, base_url))
+    """Render scenarios as one `test.describe` block with a `test(...)` per scenario.
+
+    `id_attributes` is the target's `driver.idAttributes`: the default list emits `getByTestId`, and
+    any other list a CSS locator that accepts each listed attribute (BE-0543).
+    """
+    # The locator helpers are free functions many layers below the emitter, so the list rides a
+    # context variable for the one render rather than a parameter through every one of them.
+    token = _id_attributes.set(tuple(id_attributes))
+    try:
+        return render_test_file(scenarios, app_launch_env, _PlaywrightGen(describe_name, base_url))
+    finally:
+        _id_attributes.reset(token)

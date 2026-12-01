@@ -1228,6 +1228,7 @@ Implementation:
   `Element`.
   The id convention is the web equivalent of iOS accessibilityIdentifier:
   - `data-testid` → `Selector.id`.
+  - `driver.idAttributes` (BE-0543) picks an ordered list such as `[data-testid, id]` instead.
   - ARIA `role` (or tag) → `traits`.
     A native checkbox or radio reports its type, not its tag.
     Both read as the `switch` trait, like an ARIA checkbox or radio role.

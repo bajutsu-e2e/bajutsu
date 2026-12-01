@@ -98,6 +98,7 @@ targets:
         # viewport: { width: 768, height: 1024 }  # a desktop context at this size; refused beside a preset
         # deviceScaleFactor: 1                    # the context's device scale; refused beside a preset
     driver: { headless: true }                 # false = a visible (headed) browser; --headed overrides per run
+    # driver: { idAttributes: [data-testid, id] }  # which HTML attributes name an element, first match wins (BE-0543)
     hooks:
       beforeRun:
         - { name: server, cmd: "./scripts/serve-demo.sh", timeout: 30 }   # exits once :8787 answers
@@ -113,7 +114,7 @@ so a key another platform takes fails as unknown on this one, with the accepted 
 |---|---|---|---|
 | `subject` | `id`, `path`, `build`, `sourceRoot`, `reinstall`, `launch.env`, `launch.args`, `launch.deeplink`, `startWhen`, `idNamespaces` | `id`, `path`, `build`, `sourceRoot`, `reinstall`, `launch.env`, `launch.deeplink`, `grantPermissions`, `startWhen`, `idNamespaces` | `url`, `launch.env`, `startWhen`, `idNamespaces` |
 | `runsOn` | `ios.model`, `ios.os`, `ios.kind`, `ios.family`, `ios.locale`, `ios.seedPhotos` | `android.avd`, `android.apiLevel`, `android.locale`, `android.seedPhotos` | `browser.kind`, `browser.version`, `browser.emulate`, `browser.viewport`, `browser.deviceScaleFactor` |
-| `driver` | `runner.testRunner`, `runner.build`, `runner.hostAddress` | `nativeZ`, `residentRecovery.readRetries`, `residentRecovery.restart` | `headless` |
+| `driver` | `runner.testRunner`, `runner.build`, `runner.hostAddress` | `nativeZ`, `residentRecovery.readRetries`, `residentRecovery.restart` | `headless`, `idAttributes` |
 
 `runsOn` also takes `ignoredSettings` on every platform. That key names no destination. It lists
 the settings the target's environment cannot apply
@@ -130,6 +131,43 @@ The shared groups hold the same fields on every platform:
 | `hooks` | `setup`, `cleanup`, `interrupts` (screens, system alerts, and TipKit, [below](#system-alerts-and-tipkit-in-hooksinterrupts)), and the four external-command lists `beforeRun` / `afterRun` / `beforeScenario` / `afterScenario` with their `sandbox` block ([below](#external-commands-around-a-run-and-each-scenario-hooks-be-0491)) |
 | `evidence` | `capture`, `redact`, `collectNetwork`, `visualCompare`, `secrets` |
 | `paths` | `scenarios`, `baselines`, `schemas`, `goldens` |
+
+### Choosing the id attributes on the web (`driver.idAttributes`)
+
+A web target reads `data-testid` as an element's identifier. Some pages lack that attribute. On such a
+page, a form field, a container, or an unnamed icon button has no stable handle. The
+`idAttributes` key lists the attributes to read, in priority order. An element's identifier is the
+value of the first listed attribute that the element carries.
+
+```yaml
+targets:
+  web:
+    platform: web
+    subject: { url: "http://127.0.0.1:8787/ids.html" }
+    driver:
+      idAttributes: [data-testid, id]   # default: [data-testid]
+```
+
+With this list, the selector `id: foo` matches an element whose `data-testid` is `foo`. It also
+matches an element with no `data-testid` whose `id` is `foo`. An element with both attributes answers
+to its `data-testid` alone. A selector that matches zero elements, or two or more, still stops the
+step with an error. The default list leaves every existing scenario unchanged.
+
+Config load refuses an empty list and a repeated name. Names that differ in letter case count as
+repeated. Config load also refuses a name outside `[A-Za-z_][A-Za-z0-9_-]*`. The page query splices
+each name into a CSS selector. A bracket or a quote would break that selector.
+
+An element that a listed attribute brings into the snapshot gets its identifier. It gets no label,
+unless the snapshot already reports it as a plain text element. A wrapper `<div id="save-row">` around
+a button would otherwise repeat the button's label. A `label: Save` selector that passes today would
+then turn ambiguous after the list grows.
+
+The Playwright code generator emits `getByTestId` for the default list. For any other list, it emits
+a CSS locator that accepts every listed attribute. A generated test can then differ from the run for
+one kind of element. That element carries two listed attributes with different values.
+
+Tools can generate unstable `id` values. The determinism audit cannot tell a hand-written `id` from a
+generated one. It keeps grading every `id` selector as stable.
 
 ### Defaults
 

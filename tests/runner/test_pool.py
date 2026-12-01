@@ -2006,6 +2006,7 @@ def test_device_pool_web_lease(monkeypatch: pytest.MonkeyPatch) -> None:
         device_mode: str = "desktop",
         viewport: tuple[int, int] | None = None,
         device_scale_factor: float | None = None,
+        id_attributes: tuple[str, ...] = ("data-testid",),
         record_video_dir: object = None,
     ) -> base.Driver:
         assert actuator == "playwright"
@@ -2062,6 +2063,7 @@ def test_device_pool_web_lease_starts_video_from_config_defaults(
         device_mode: str = "desktop",
         viewport: tuple[int, int] | None = None,
         device_scale_factor: float | None = None,
+        id_attributes: tuple[str, ...] = ("data-testid",),
         record_video_dir: object = None,
     ) -> base.Driver:
         captured["record_video_dir"] = record_video_dir
@@ -2099,6 +2101,7 @@ def test_device_pool_web_lease_builds_a_page_hooked_collector(
         device_mode: str = "desktop",
         viewport: tuple[int, int] | None = None,
         device_scale_factor: float | None = None,
+        id_attributes: tuple[str, ...] = ("data-testid",),
         record_video_dir: object = None,
     ) -> base.Driver:
         d = _FakeWeb([_el("home", "H"), _el("ok", "OK")])
@@ -2141,6 +2144,7 @@ def test_device_pool_release_swallows_a_page_hooked_collector_stop_failure(
         device_mode: str = "desktop",
         viewport: tuple[int, int] | None = None,
         device_scale_factor: float | None = None,
+        id_attributes: tuple[str, ...] = ("data-testid",),
         record_video_dir: object = None,
     ) -> base.Driver:
         d = _FakeWeb([_el("home", "H"), _el("ok", "OK")], fail_collector_stop=True)

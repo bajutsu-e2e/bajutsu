@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bajutsu Web Demo — Plain ids</title>
+    <style>
+      body { font-family: system-ui, sans-serif; margin: 2rem; max-width: 28rem; }
+      h1 { font-size: 1.4rem; }
+      button, input { font-size: 1rem; margin: 0.25rem 0; }
+    </style>
+  </head>
+  <body>
+    <!--
+      A page with no `data-testid` anywhere: its elements carry plain `id` attributes, the case a
+      target's `driver.idAttributes` (BE-0543, scenarios-ids/plain_ids.yaml) exists for. The icon-only
+      button has no accessible name, so only its `id` can address it.
+    -->
+    <h1 id="ids.title">Plain ids</h1>
+    <input id="ids.name" type="text" />
+    <button id="ids.icon" type="button" onclick="document.getElementById('ids.status').textContent = 'Saved'">★</button>
+    <p id="ids.status">Idle</p>
+  </body>
+</html>
