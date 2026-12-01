@@ -210,8 +210,8 @@ class _StepRunner:
                 derived.unquotable.add(otp_target.var)
         if step.parallel is not None:
             for child in step.parallel.steps:
-                if child.http is not None:
-                    flag_saved_body(child.http, derived, completed=completed)
+                assert child.http is not None  # the loader allows `http` children alone
+                flag_saved_body(child.http, derived, completed=completed)
 
     def _shares_device(self) -> bool:
         """Whether this runner's target sits in a device group of two or more (BE-0447)."""

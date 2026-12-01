@@ -38,11 +38,15 @@ class PathUnresolved(JsonPathError):
 
 @dataclass(frozen=True)
 class KeySeg:
+    """An object key."""
+
     name: str
 
 
 @dataclass(frozen=True)
 class IndexSeg:
+    """A zero-based array index."""
+
     n: int
 
 

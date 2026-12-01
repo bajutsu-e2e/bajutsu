@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -15,6 +16,7 @@ from bajutsu.common.orchestrator import run_scenario
 from bajutsu.common.orchestrator.actions.handlers.eval_ import record_eval
 from bajutsu.common.orchestrator.actions.handlers.http import flag_saved_body
 from bajutsu.common.orchestrator.actions.handlers.parse_json import record_parse_json
+from bajutsu.common.orchestrator.loop._step_runner import _StepRunner
 from bajutsu.common.orchestrator.substitution import _interp_asserts, _interp_step
 from bajutsu.common.orchestrator.types import DerivedSecrets
 from bajutsu.common.scenario import Assertion, Eval, HttpRequest, ParseJson, Step
@@ -168,13 +170,14 @@ def test_a_bad_pattern_after_substitution_fails_without_quoting_it() -> None:
     assert not ok and "not a valid regular expression" in reason
 
 
-@pytest.mark.parametrize("kw", [{"quiet": True}, {"flagged": True}])
-def test_a_quiet_variable_shows_no_value(kw: dict[str, bool]) -> None:
+@pytest.mark.parametrize(("quiet", "flagged"), [(True, False), (False, True)])
+def test_a_quiet_variable_shows_no_value(quiet: bool, flagged: bool) -> None:
     secret = "hunter2-token-value"
     ok, reason, detail = _check(
         {"contains": ["zzz"], "json": {"path": "t", "equals": "nope"}},
         json.dumps({"t": secret}),
-        **kw,
+        quiet=quiet,
+        flagged=flagged,
     )
     assert not ok
     assert secret not in reason and secret not in detail and "value:" not in reason
@@ -381,3 +384,63 @@ def test_totp_otp_and_email_outputs_are_flagged_in_a_run() -> None:
     code = next(o for o in result.steps if o.assertion_results).assertion_results[0]
     # The code is a generated one-time password: its value must not be quoted.
     assert "value:" not in code.reason
+
+
+# --- values that can grant access are flagged whatever their inputs were ---
+
+
+class _Runner:
+    """Just enough of a step runner for `_flag_access_values`, which reads `state.derived` alone."""
+
+    def __init__(self, derived: DerivedSecrets) -> None:
+        self.state = SimpleNamespace(derived=derived)
+
+
+def _flag(step: dict[str, Any], *, completed: bool = True) -> DerivedSecrets:
+    derived = DerivedSecrets()
+    runner: Any = _Runner(derived)
+    _StepRunner._flag_access_values(runner, Step.model_validate(step), completed=completed)
+    return derived
+
+
+def test_email_totp_and_otp_outputs_are_flagged() -> None:
+    email = {
+        "email": {
+            "match": {"subjectMatches": "code"},
+            "extract": {"bodyMatches": r"\d{6}", "var": "mail_code"},
+            "timeout": 5,
+        }
+    }
+    assert _flag(email).unquotable == {"mail_code"}
+    assert _flag({"totp": {"secret": "JBSWY3DPEHPK3PXP", "into": {"var": "a"}}}).unquotable == {"a"}
+    assert _flag({"otp": {"from": "gen", "into": {"var": "b"}}}).unquotable == {"b"}
+    # A register-only `totp` writes no variable.
+    assert _flag({"totp": {"secret": "JBSWY3DPEHPK3PXP", "name": "gen"}}).unquotable == set()
+
+
+def test_a_parallel_child_that_used_a_secret_flags_its_saved_body() -> None:
+    step = {
+        "parallel": {
+            "steps": [
+                {
+                    "http": {
+                        "url": "https://e.test/a",
+                        "headers": {"A": "${secrets.T}"},
+                        "saveBody": "x",
+                    }
+                },
+                {"http": {"url": "https://e.test/b", "saveBody": "y"}},
+            ]
+        }
+    }
+    assert _flag(step).unquotable == {"x"}
+
+
+def test_parse_json_clears_the_flag_only_on_a_completed_clean_write() -> None:
+    d = DerivedSecrets()
+    d.unquotable.add("tok")
+    spec = ParseJson.model_validate({"from": '{"t":1}', "extract": [{"var": "tok", "path": "t"}]})
+    record_parse_json(spec, ["tok"], {"vars.tok": "1"}, d, completed=False)
+    assert d.unquotable == {"tok"}
+    record_parse_json(spec, ["tok"], {"vars.tok": "1"}, d, completed=True)
+    assert d.unquotable == set()
