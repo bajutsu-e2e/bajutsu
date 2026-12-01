@@ -234,6 +234,7 @@ def _status_sequence_handler(statuses: list[int], calls: list[int]) -> type[Base
 
 def _wait_scenario(port: int, **fields: object) -> Scenario:
     http = {"url": f"http://127.0.0.1:{port}/code", "status": 200, "timeout": 3, **fields}
+    http = {k: v for k, v in http.items() if v is not None}
     return _scenario({"name": "http wait", "steps": [{"http": http}]})
 
 
@@ -494,3 +495,69 @@ def test_http_status_mismatch_saves_nothing() -> None:
             HttpRequest(url=f"http://127.0.0.1:{port}/", status=200, saveStatus="code"), bindings
         )
     assert bindings == {}
+
+
+# --- a list of acceptable statuses (BE-0541) ---
+
+
+@pytest.mark.parametrize(
+    "status", [[], [99], [600], [200, 1000], 99, 600, 0, 1000, [200, "ok"]], ids=repr
+)
+def test_http_status_load_errors(status: object) -> None:
+    with pytest.raises(ValueError, match="status"):
+        Step.model_validate({"http": {"url": "https://example.com", "status": status}})
+
+
+def test_http_status_accepts_one_code_or_a_list() -> None:
+    one = HttpRequest.model_validate({"url": "https://e.test", "status": 409})
+    many = HttpRequest.model_validate({"url": "https://e.test", "status": [200, 409]})
+    assert one.status_codes == [409] and many.status_codes == [200, 409]
+    assert HttpRequest.model_validate({"url": "https://e.test"}).status_codes is None
+
+
+@pytest.mark.parametrize("served", [200, 409])
+def test_http_step_passes_on_any_listed_status(served: int) -> None:
+    calls: list[int] = []
+    with _serving(_status_sequence_handler([served], calls)) as port:
+        result = run_scenario(
+            FakeDriver([el("x", "X")]),
+            _wait_scenario(port, status=[200, 409], timeout=None, saveStatus="code"),
+            clock=FakeClock(),
+        )
+    assert result.ok, result.failure
+
+
+def test_http_step_names_the_list_when_the_status_is_not_in_it() -> None:
+    calls: list[int] = []
+    with _serving(_status_sequence_handler([500], calls)) as port:
+        result = run_scenario(
+            FakeDriver([el("x", "X")]),
+            _wait_scenario(port, status=[200, 409], timeout=None),
+            clock=FakeClock(),
+        )
+    assert not result.ok
+    assert "expected status in [200, 409], got 500" in (result.failure or "")
+
+
+def test_http_wait_ends_at_the_first_listed_status() -> None:
+    calls: list[int] = []
+    clock = FakeClock()
+    with _serving(_status_sequence_handler([503, 409, 200], calls)) as port:
+        result = run_scenario(
+            FakeDriver([el("x", "X")]),
+            _wait_scenario(port, status=[200, 409], saveStatus="code"),
+            clock=clock,
+        )
+    assert result.ok, result.failure
+    assert calls == [503, 409]
+
+
+def test_http_wait_deadline_names_the_list_and_the_last_status() -> None:
+    calls: list[int] = []
+    with _serving(_status_sequence_handler([503], calls)) as port:
+        result = run_scenario(
+            FakeDriver([el("x", "X")]),
+            _wait_scenario(port, status=[200, 409]),
+            clock=FakeClock(),
+        )
+    assert "no status in [200, 409] within 3s; last status was 503" in (result.failure or "")

@@ -150,8 +150,11 @@ def _store_response(
 
 def _await_status(
     http: HttpRequest, timeout: float, clock: Clock, cancelled: CancelSource, log: _Attempts
-) -> str:
-    """Repeat the request until the response carries `http.status`, and return that body (BE-0515).
+) -> tuple[int, str]:
+    """Repeat the request until the response carries a status `http.status` names, and return it.
+
+    The first response whose status is any listed code ends the wait (BE-0515, BE-0541); the result
+    is that status and the body.
 
     A condition wait bounded by `timeout`: another status leads to the next attempt, and so does a
     request that used up its own time. A request that errors sooner fails at once.
@@ -160,6 +163,7 @@ def _await_status(
         base.SelectorError: The deadline passed, or a request got no response.
         RunCancelled: The run was cancelled mid-wait (BE-0370).
     """
+    wanted = http.status_codes or []
     deadline = clock.now() + timeout
     last: int | None = None
     cut_off: base.SelectorError | None = None
@@ -180,8 +184,8 @@ def _await_status(
             cut_off = e
             continue
         cut_off = None
-        if response.status == http.status:
-            return response.text
+        if response.status in wanted:
+            return response.status, response.text
         last = response.status
         clock.sleep(max(0.0, min(_HTTP_POLL, deadline - clock.now())))
     seen = "no response arrived" if last is None else f"last status was {last}"
@@ -189,7 +193,7 @@ def _await_status(
     if cut_off is not None:
         seen += f"; last attempt: {cut_off}"
     raise base.SelectorError(
-        f"http: no status {http.status} within {timeout:g}s; {seen}"
+        f"http: no status {http.status_label} within {timeout:g}s; {seen}"
     ) from cut_off
 
 
@@ -244,15 +248,13 @@ def _do_http(
     log = _Attempts()
     try:
         if http.timeout is not None:
-            body = _await_status(http, http.timeout, clock or RealClock(), cancelled, log)
-            # A wait returns only on the awaited status, which `_check_timeout` requires.
-            assert http.status is not None
-            status = http.status
+            status, body = _await_status(http, http.timeout, clock or RealClock(), cancelled, log)
         else:
             response = _attempt(http, _REQUEST_TIMEOUT, log)
             status, body = response.status, response.text
-            if http.status is not None and status != http.status:
-                raise base.SelectorError(f"http: expected status {http.status}, got {status}")
+            wanted = http.status_codes
+            if wanted is not None and status not in wanted:
+                raise base.SelectorError(f"http: expected status {http.status_label}, got {status}")
         _store_response(http, status, body, bindings)
     finally:
         recorder = current_recorder()
