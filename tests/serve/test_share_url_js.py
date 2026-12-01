@@ -1,0 +1,107 @@
+"""The share URL's reading, writing, and carrying across a sign-in (BE-0544).
+
+`serve.share.mjs` imports nothing, so node runs the shipped module itself.
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from bajutsu import serve as srv
+
+_MODULE = Path(srv.__file__).parents[1] / "templates" / "serve.share.mjs"
+
+# A Web Storage stand-in, and a way to name it that throws as a blocked sessionStorage does.
+_PRELUDE = """
+const m = await import(process.argv[1]);
+const store = () => {
+  const d = new Map();
+  const s = {getItem: k => d.has(k) ? d.get(k) : null, setItem: (k, v) => d.set(k, v),
+             removeItem: k => d.delete(k)};
+  return () => s;
+};
+const blocked = () => { throw new Error('SecurityError'); };
+"""
+
+
+def _node(expression: str) -> Any:
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    script = f"{_PRELUDE}\nconsole.log(JSON.stringify({expression}));"
+    done = subprocess.run(
+        [node, "--input-type=module", "-e", script, _MODULE.as_uri()],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return json.loads(done.stdout)
+
+
+def test_a_url_round_trips_through_the_parser() -> None:
+    url = _node(
+        "m.shareUrl('https://h.test', {run: 'r1', scenario: 'webkit/00-決済', step: 'main-3', org: 'acme'})"
+    )
+    assert url.startswith("https://h.test/?tab=evidence&run=r1&")
+    assert _node(f"m.parseShareQuery(new URL({json.dumps(url)}).search)") == {
+        "run": "r1",
+        "scenario": "webkit/00-決済",
+        "step": "main-3",
+        "org": "acme",
+    }
+
+
+def test_a_step_without_a_scenario_is_dropped() -> None:
+    assert _node("m.shareQuery({run: 'r1', step: 'main-0'})") == "?tab=evidence&run=r1"
+    assert _node("m.parseShareQuery('?tab=evidence&run=r1&step=main-0')")["step"] is None
+
+
+@pytest.mark.parametrize(
+    "search",
+    ["", "?tab=evidence", "?run=r1", "?tab=history&run=r1", "?tab=evidence&run=..%2Fapi"],
+)
+def test_a_query_that_names_no_run_is_not_a_link(search: str) -> None:
+    assert _node(f"m.parseShareQuery({json.dumps(search)})") is None
+
+
+def test_the_query_is_restored_once_after_a_sign_in() -> None:
+    assert _node(
+        "(() => { const s = store(); m.stashReturnQuery(s, '?tab=evidence&run=r1');"
+        " const at = {pathname: '/', search: ''};"
+        " return [m.takeReturnQuery(s, at), m.takeReturnQuery(s, at)]; })()"
+    ) == ["?tab=evidence&run=r1", None]
+
+
+@pytest.mark.parametrize(
+    ("stored", "at"),
+    [
+        ("https://evil.example/", "{pathname: '/', search: ''}"),  # not a query string
+        ("?tab=evidence&run=r1", "{pathname: '/', search: '?tab=history'}"),  # a newer destination
+        ("?tab=evidence&run=r1", "{pathname: '/index.html', search: ''}"),
+        ("", "{pathname: '/', search: ''}"),
+    ],
+)
+def test_nothing_else_is_restored(stored: str, at: str) -> None:
+    assert (
+        _node(
+            f"(() => {{ const s = store(); m.stashReturnQuery(s, {json.dumps(stored)});"
+            f" return m.takeReturnQuery(s, {at}); }})()"
+        )
+        is None
+    )
+
+
+def test_blocked_storage_does_not_stop_the_sign_in() -> None:
+    assert (
+        _node(
+            "(m.stashReturnQuery(blocked, '?a=1'),"
+            " m.takeReturnQuery(blocked, {pathname: '/', search: ''}))"
+        )
+        is None
+    )

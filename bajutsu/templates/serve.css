@@ -328,6 +328,8 @@ pre.out:empty::before{content:attr(data-empty);color:var(--mut)}
 /* Triage panel (BE-0147): sits between the report bar and the report, expanding on demand. */
 .repbtn{font-size:.8rem;background:var(--acc);color:var(--on-acc);border:0;border-radius:6px;padding:.22rem .6rem;cursor:pointer;font-weight:600}
 .repbtn:disabled{opacity:.5;cursor:default}
+.repcopy.copied::after{content:' ✓'}
+.sharenotice{flex:0 0 auto;padding:.45rem .6rem;font-size:.82rem;border-bottom:1px solid var(--line);background:var(--bg2)}
 .repbtn.running{background:var(--run)}
 .triagepanel{flex:0 0 auto;border-bottom:1px solid var(--line);background:var(--bg2);padding:.55rem .7rem;max-height:45%;overflow:auto}
 .triagepanel[hidden]{display:none}
