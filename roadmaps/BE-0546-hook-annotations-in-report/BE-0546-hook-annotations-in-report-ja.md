@@ -1,14 +1,14 @@
-[English](BE-XXXX-hook-annotations-in-report.md) · **日本語**
+[English](BE-0546-hook-annotations-in-report.md) · **日本語**
 
-# BE-XXXX — 指定したフックのログとファイルを、合否に影響しない注釈として report にまとめる
+# BE-0546 — 指定したフックのログとファイルを、合否に影響しない注釈として report にまとめる
 
 <!-- BE-METADATA -->
 | 項目 | 値 |
 |---|---|
-| 提案 | [BE-XXXX](BE-XXXX-hook-annotations-in-report-ja.md) |
+| 提案 | [BE-0546](BE-0546-hook-annotations-in-report-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **承認済み** |
-| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0546") |
 | トピック | Verification & coverage |
 | 関連 | [BE-0040](../BE-0040-ai-assertions/BE-0040-ai-assertions-ja.md), [BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary-ja.md), [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks-ja.md), [BE-0501](../BE-0501-scenario-command-hooks/BE-0501-scenario-command-hooks-ja.md) |
 <!-- /BE-METADATA -->

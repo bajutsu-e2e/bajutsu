@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-hook-annotations-in-report-ja.md)
+**English** · [日本語](BE-0546-hook-annotations-in-report-ja.md)
 
-# BE-XXXX — Gather chosen `hooks` logs and files into the report as annotations that never affect the verdict
+# BE-0546 — Gather chosen `hooks` logs and files into the report as annotations that never affect the verdict
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-hook-annotations-in-report.md) |
+| Proposal | [BE-0546](BE-0546-hook-annotations-in-report.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0546") |
 | Topic | Verification & coverage |
 | Related | [BE-0040](../BE-0040-ai-assertions/BE-0040-ai-assertions.md), [BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary.md), [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md), [BE-0501](../BE-0501-scenario-command-hooks/BE-0501-scenario-command-hooks.md) |
 <!-- /BE-METADATA -->
