@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+import json
 import time
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
@@ -120,6 +122,9 @@ class XcuitestDriver:
                 base.Capability.QUERY,
                 base.Capability.ELEMENTS,
                 base.Capability.SCREENSHOT,
+                # The runner's `/render-grid` (BE-0547); `capabilities_for_route` drops it on a real
+                # device, where nothing has measured it.
+                base.Capability.RENDER_GRID,
                 base.Capability.SEMANTIC_TAP,
                 base.Capability.CONDITION_WAIT,
                 base.Capability.MULTI_TOUCH,
@@ -1440,6 +1445,44 @@ class XcuitestDriver:
         deadline poll lives in `base.wait_until`, so the timeout is honoured identically (BE-0251).
         """
         return base.default_wait_for(self, sel)
+
+    def render_grid(self, cell_points: int) -> base.RenderGrid:
+        """The screen's luminance grid, computed by the runner (`base.RenderGridProvider`).
+
+        Raises:
+            XcuitestRouteMissingError: The runner build predates `/render-grid`.
+            XcuitestChannelError: Any other reply: the capture failed in the runner, or it answered a
+                grid that disagrees with itself. Never read as an unchanged screen.
+        """
+        reply = self._transport("GET", f"/render-grid?cell={cell_points}", None)
+        if reply.status != _OK:
+            if reply.raw and b"unknown endpoint" in reply.raw:
+                raise XcuitestRouteMissingError(
+                    "runner error capturing the render grid: the runner predates the /render-grid "
+                    "route; rebuild the runner (make runner-build)"
+                )
+            raise XcuitestChannelError(
+                f"runner error capturing the render grid (status={reply.status})"
+            )
+        try:
+            data = json.loads(reply.raw or b"")
+            return base.RenderGrid(
+                cell_points=cell_points,
+                columns=int(data["columns"]),
+                rows=int(data["rows"]),
+                luma=base64.b64decode(data["luma"], validate=True),
+                captured_at=int(data["capturedAt"]),
+            )
+        except (ValueError, KeyError, TypeError) as exc:
+            raise XcuitestChannelError(f"runner answered a malformed render grid: {exc}") from exc
+
+    def render_clock_ms(self) -> int | None:
+        """The runner's monotonic clock, the one `render_grid` stamps, or None if it cannot be read."""
+        try:
+            reply = self._transport("GET", "/clock", None)
+            return int(json.loads(reply.raw or b"")["ms"]) if reply.status == _OK else None
+        except (XcuitestChannelError, ValueError, KeyError, TypeError):
+            return None
 
     def screenshot(self, path: str) -> None:
         reply = self._transport("GET", "/screenshot", None)

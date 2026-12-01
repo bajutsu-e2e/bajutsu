@@ -16,7 +16,7 @@ import XCTest
 /// operations at once, because the second operation's `DispatchQueue.main.sync` cannot be drained
 /// while the first's main block is executing. That suite's docstring carries the measurement.
 final class LegacyBackedTransportTests: XCTestCase {
-    /// Registration is one generated call covering all twenty-five operations, so an operation
+    /// Registration is one generated call covering every operation in the contract, so an operation
     /// dropped from `openapi.yaml` — or a path renamed in it — would leave the driver with a 404
     /// discovered only on a device. Pinning the table against the contract's own paths catches it
     /// here. `/app/enter`, `/app/leave`, `/app/openUrl` (BE-0487), `/location` (BE-0475), and `/systemAlert/resolve` (BE-0461) are new to the
@@ -29,6 +29,7 @@ final class LegacyBackedTransportTests: XCTestCase {
             transport.registeredRoutes,
             [
                 "GET /health", "GET /elements", "GET /screen", "GET /screenshot",
+                "GET /render-grid", "GET /clock",
                 "POST /tap", "POST /isHittable", "POST /gesture", "POST /swipe", "POST /scroll",
                 "POST /setPickerValue",
                 "POST /type", "POST /deleteText", "POST /pressKey",

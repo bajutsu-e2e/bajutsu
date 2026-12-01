@@ -93,6 +93,47 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorReply"
+  /render-grid:
+    get:
+      operationId: renderGrid
+      summary: The screen as one mean-luminance byte per cell (BE-0547).
+      description: >-
+        The runner captures the whole screen and averages each cell in its own process, so only the
+        cells cross the transport.
+      parameters:
+        - name: cell
+          in: query
+          required: true
+          description: The edge of one cell, in points.
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: The grid.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RenderGridReply"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "500":
+          description: The capture failed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorReply"
+  /clock:
+    get:
+      operationId: clock
+      summary: The runner's monotonic clock, the one `/render-grid` stamps captures with (BE-0547).
+      responses:
+        "200":
+          description: Milliseconds since the machine booted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClockReply"
   /tap:
     post:
       operationId: tap
@@ -610,6 +651,28 @@ components:
           description: >-
             The driver's readiness wait compares this against the literal `ready`, so it is an enum
             for the same reason `ActuationReply.status` is: a rename has to stop compiling.
+    RenderGridReply:
+      type: object
+      required: [columns, rows, capturedAt, luma]
+      properties:
+        columns:
+          type: integer
+        rows:
+          type: integer
+        capturedAt:
+          type: integer
+          format: int64
+          description: The clock `/clock` answers with, read just before the capture, in milliseconds.
+        luma:
+          type: string
+          description: One byte per cell in row order, base64-encoded.
+    ClockReply:
+      type: object
+      required: [ms]
+      properties:
+        ms:
+          type: integer
+          format: int64
     ScreenReply:
       type: object
       required: [width, height]

@@ -190,6 +190,42 @@ final class APIHandler: APIProtocol {
         return .ok(.init(body: .png(.init(png))))
     }
 
+    func renderGrid(
+        _ input: Operations.renderGrid.Input
+    ) async throws -> Operations.renderGrid.Output {
+        let cell = input.query.cell
+        guard cell >= 1 else {
+            return .badRequest(
+                .init(body: .json(.init(status: .error, message: "no usable cell")))
+            )
+        }
+        guard
+            let grid = await caught(RenderGridCapture?.none, {
+                self.provider.renderGrid(cellPoints: cell)
+            })
+        else {
+            return .internalServerError(
+                .init(body: .json(.init(status: .error, message: "render grid failed")))
+            )
+        }
+        return .ok(
+            .init(
+                body: .json(
+                    .init(
+                        columns: grid.columns, rows: grid.rows, capturedAt: grid.capturedAt,
+                        luma: grid.luma.base64EncodedString()
+                    )
+                )
+            )
+        )
+    }
+
+    func clock(_ input: Operations.clock.Input) async throws -> Operations.clock.Output {
+        // Off the `operations` queue, like `health`: reading a clock touches no UI, and the mark the
+        // host takes after a gesture must not wait behind one.
+        .ok(.init(body: .json(.init(ms: RunnerClock.nowMs()))))
+    }
+
     // MARK: - Actuation
 
     func tap(_ input: Operations.tap.Input) async throws -> Operations.tap.Output {

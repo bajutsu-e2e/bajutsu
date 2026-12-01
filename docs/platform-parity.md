@@ -91,7 +91,7 @@ column.
 | `handleTipkitTip` | ✅ | n/a | TipKit is an iOS framework. |
 | `handleNotificationBanner` | ✅ | ✅ | Android reads a heads-up notification from SystemUI's own window, which the resident UI Automator server's read carries beside the app's tree ([BE-0496](../roadmaps/BE-0496-android-heads-up-notification-dismiss/BE-0496-android-heads-up-notification-dismiss.md)). Without that server, reads go through `uiautomator dump`, which sees the active window alone, so the banner guard is off. |
 | `deviceGroup` | ✅ | ✅ | |
-| `renderGrid` | gap | gap | Captures the rendered screen as a luminance grid. [BE-0547](../roadmaps/BE-0547-rendered-screen-settle-signal/BE-0547-rendered-screen-settle-signal.md) adds the capture route to both device-side servers. |
+| `renderGrid` | ✅ | ✅ | Captures the rendered screen as a luminance grid, computed by the device-side server. On iOS a Simulator only; a physical device is not measured. On Android it needs the resident server ([BE-0547](../roadmaps/BE-0547-rendered-screen-settle-signal/BE-0547-rendered-screen-settle-signal.md)). |
 | `deviceControl.setLocation` | ✅ | ✅ | Off a local emulator, Android needs the BajutsuAndroid library in the app. See the behavior table. |
 | `deviceControl.clipboard` | ✅ | ✅ | Android needs the BajutsuAndroid library in the app. See the behavior table. |
 | `deviceControl.push` | ✅ | ✅ | Android needs the BajutsuAndroid library in the app. See the behavior table. |
