@@ -754,9 +754,10 @@ curl -X POST "$SERVER/api/run" -H "Authorization: Bearer $TOKEN" \
 - `subject.path` を持たない target（web の target）に `binaryArtifact` を指定すると `400` を返します。
 - 単一プロセスの `serve` は、どちらのフィールドも拒否します。その構成では job がオペレータ自身の
   プロジェクトディレクトリで動くため、差し替えで上書きするわけにはいかないからです。
-- `POST /api/run-set` も、どちらのフィールドも拒否します。ファンアウトのジョブは、ターゲットのプラットフォームを
-  扱う worker ならどれでもリースでき、Device Farm の worker もその1つです。差し替えを Device Farm への
-  リクエストに対応づける作業は、まだ済んでいません。
+
+`POST /api/run-set` も、プロジェクト bundle を指定しない限り、どちらのフィールドも拒否します（次の節）。
+ファンアウトのジョブは、ターゲットのプラットフォームを扱う worker ならどれでもリースでき、Device Farm の
+worker もその1つです。差し替えを Device Farm へのリクエストに対応づける作業は、まだ済んでいません。
 
 リースは、指定された差し替えごとに presigned GET（`binary_url`、`scenarios_url`）を、リースした job の
 org の下で署名します。worker は各ダウンロードを sha256 で検証し、その job 専用のツリーを組み立てます。
@@ -766,6 +767,88 @@ job を終了します。ダイジェストが一致しない場合はリース�
 run の `manifest.json` は、`provenance` の下に `binaryArtifact` / `scenariosArtifact` を記録します。
 バインドした bundle の識別子がある場合は、その隣に並びます。差し替え用のツリーは worker の `.overrides/`
 ディレクトリに置かれるので、`.bundles/` のキャッシュと一緒に整理してください。
+
+### プロジェクト bundle で CI の判定を実行する（BE-0530）
+
+前の節の差し替えでも、config は org の binding から読みます。マルチ org のデプロイは `--config` を付けずに
+`serve` を起動するので、パイプラインから見える config はありません。そのため、パイプラインからの run の
+リクエストは、どれも `open a config first` を返します。
+
+代わりに、パイプラインはプロジェクト全体を **プロジェクト bundle** として持ち込めます。bundle は1つの zip で、
+config と scenario のツリーに加え、config がそのディレクトリ内で参照するファイルをすべて含みます。run の
+リクエストは、保存済みの bundle を `bundleArtifact` フィールドで sha256 によって指定します。run は、config、
+scenario、ルーティングをその bundle だけから読みます。bundle は何にもバインドされません。org の記憶された構成も、
+メンバーの binding も変わりません。
+
+パイプラインの手順は次の4つです。
+
+| 手順 | 内容 |
+|---|---|
+| bundle を作る | `bajutsu bundle` が config のディレクトリを zip にし、その sha256 を出力します |
+| 確認してからアップロードする | `GET /api/artifacts/exists?kind=bundle` で保持を確かめ、なければ `POST /api/artifacts/bundle` に送ります |
+| バイナリをアップロードする | 同じ要領で `POST /api/artifacts/binary` に送ります |
+| ディスパッチする | `POST /api/run` か `POST /api/run-set` に、2つのダイジェストを指定します |
+
+同じツリーからは、どのチェックアウトでも同じダイジェストが得られます。`--no-app` を付けると、各 target の
+`subject.path` を除外します。ダイジェストはアプリのビルドをまたいで変わらず、アプリは `binaryArtifact` と
+して別に送ります。フラグの説明は [CLI リファレンス](cli.md#bundle) にあります。org が bundle を保持して
+いれば、確認の応答は `{"exists": true}` です。bundle のアップロードは zip を生のボディとして送り、応答の形は
+ほかの種類のアーティファクトと同じです。
+
+次の GitHub Actions のステップが、この4つの手順を実行します。ランナーには Bajutsu が必要です。
+OpenID Connect（OIDC）の交換で書き出した `cookies.txt` も使います。交換の手順は
+[CI ジョブを認証する](#ci-ジョブを認証するbe-0414)にあります。
+
+```yaml
+      - name: Upload the project and the build, then dispatch the scenarios
+        run: |
+          set -euo pipefail
+          bundle=$(bajutsu bundle e2e/bajutsu.config.yaml --out bundle.zip --no-app)
+          exists=$(curl -sSf -b cookies.txt \
+            "$BAJUTSU_URL/api/artifacts/exists?kind=bundle&sha256=$bundle" | jq -r .exists)
+          if [ "$exists" != true ]; then
+            curl -sSf -b cookies.txt --data-binary @bundle.zip \
+              -H 'Content-Type: application/zip' "$BAJUTSU_URL/api/artifacts/bundle"
+          fi
+          binary=$(curl -sSf -b cookies.txt --data-binary @build/Demo.ipa \
+            -H 'Content-Type: application/octet-stream' \
+            "$BAJUTSU_URL/api/artifacts/binary" | jq -er .sha256)
+          curl -sSf -b cookies.txt -X POST "$BAJUTSU_URL/api/run-set" \
+            -H 'Content-Type: application/json' \
+            -d "{\"target\": \"demo\", \"bundleArtifact\": \"$bundle\",
+                 \"binaryArtifact\": \"$binary\",
+                 \"groupKey\": \"gha/$GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT\"}"
+        env:
+          BAJUTSU_URL: https://bajutsu.example.com
+```
+
+ディスパッチは、グループの `groupId` と `jobIds` を返します。config は、config、scenario、その fixture
+だけを含むディレクトリに置きます。そうすれば、アプリだけを変えたコミットは新しい bundle をアップロードしません。
+確認の段階で、bundle のダイジェストに対して true が返るからです。リポジトリのルートに置いた config は
+チェックアウト全体を詰めるので、コミットのたびにダイジェストが変わります。
+
+コントロールプレーンは、job を作る前にリクエストを検査します。
+
+| リクエスト | 応答 |
+|---|---|
+| 呼び出し元の org が保持していないダイジェスト | `400` |
+| 別の org が同じ内容をアップロードしたもの | `400` |
+| オブジェクトストアが応答できない | 再試行できる `503` |
+| bundle と並べた `scenariosArtifact` | `400` |
+| `subject.path` にアプリがないデバイスの target | `400`。`subject.build` を宣言した `run` は受け付けます |
+| bundle と並べた `binaryArtifact` | 受け付けます。`run-set` でも同じです |
+
+bundle が scenario のツリーを持つので、`serve` は2つ目の出所を拒否します。デバイスの target とは、iOS か
+Android の target です。bundle にアプリがなければ、`binaryArtifact` がアプリを補い、そのバイナリは
+target の `subject.path` に置かれます。
+
+bundle の中の target は、すべて bundle を保存した org のものです。メンバーがアップロードした bundle と同じ
+扱いです。bundle から作った job は `uploaded` の config の出所を持つので、worker はコマンドのポリシーを
+適用します（[worker が実行する config のコマンド](#worker-が実行する-config-のコマンドbe-0492)）。各 run の
+`manifest.json` は、`provenance` の下に bundle を記録し、`binaryArtifact` があればその隣に並べます。
+`run-set` では、バイナリもリクエストのダイジェストに含まれます。そのため、同じ `groupKey` を別の bundle や
+別のバイナリで使い回すと `409` を返します。bundle のアップロードには、ほかのアーティファクトと同じく
+*admin* ロールが必要です。CI ジョブのマシン ID もアップロードできます。
 
 ### 1. コントロールプレーンを起動する
 

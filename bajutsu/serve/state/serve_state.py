@@ -6,7 +6,9 @@ import logging
 import subprocess
 import threading
 from collections import OrderedDict
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import InitVar, dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -41,6 +43,12 @@ if TYPE_CHECKING:
     from bajutsu.serve.server.db import ConcurrencyCaps, Repository
 
 Popen = Callable[..., Any]
+
+# The binding a request pinned with `ServeState.pinned_binding` (BE-0530), with the state it
+# pinned it on, so a second `ServeState` in one process never answers with another's pin.
+_PINNED: ContextVar[tuple[ServeState, ConfigBinding] | None] = ContextVar(
+    "bajutsu_pinned_binding", default=None
+)
 
 
 # How many (session, org) bindings one process keeps before evicting the least recently bound
@@ -388,6 +396,22 @@ class ServeState:
             return active_key_env(self)
         return name
 
+    @contextmanager
+    def pinned_binding(self, binding: ConfigBinding) -> Iterator[None]:
+        """Answer `binding_for` with *binding* for its org, for this request alone (BE-0530).
+
+        A request naming a stored bundle runs against it without binding it, so no slot, fallback,
+        or remembered configuration changes. Every reader of the request's binding — the target
+        guard, the target list, the scenario store — goes through `binding_for`; pinning there
+        reaches all of them, rather than threading a parameter through each store's protocol. The
+        pin is a context variable, so a concurrent request on another thread never sees it.
+        """
+        token = _PINNED.set((self, replace(binding, origin="request")))
+        try:
+            yield
+        finally:
+            _PINNED.reset(token)
+
     def rebind(self, session: str | None, org: str, binding: ConfigBinding) -> None:
         """Make *binding* what *session*, acting as *org*, is bound to (BE-0393 unit 2).
 
@@ -461,7 +485,13 @@ class ServeState:
 
         This is the only way a request path should reach the bound configuration. Reading
         `state.binding` from one would restore the ambient default this unit exists to remove.
+
+        Inside `pinned_binding`, a request acting as the pinned binding's org gets that binding
+        before any of the above (BE-0530).
         """
+        pinned = _PINNED.get()
+        if pinned is not None and pinned[0] is self and pinned[1].org == org:
+            return pinned[1]
         if session is None:
             return self.binding
         key = (session, org)

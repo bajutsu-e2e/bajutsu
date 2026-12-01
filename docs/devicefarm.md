@@ -470,6 +470,19 @@ request outright when it cannot honor it at all:
   the device cloud.
 - a `scenarios` list that names one scenario more than once.
 
+A continuous integration (CI) pipeline can fan out a project it uploaded (BE-0530). The request names a stored project bundle by its sha256 in `bundleArtifact`.
+The fan-out then lists that bundle's scenarios directory. Each job carries the bundle, so the worker
+packages the bundle's own tree. The request may also name a `binaryArtifact`, which replaces the
+app at the target's `subject.path`:
+
+```json
+{ "target": "demo", "bundleArtifact": "<sha256>", "binaryArtifact": "<sha256>" }
+```
+
+Without a bundle, `serve` refuses both `binaryArtifact` and `scenariosArtifact` on a fan-out.
+With one, `serve` refuses `scenariosArtifact` alone. The self-hosting guide shows how to build and
+upload a bundle. See [the guide](self-hosting.md#running-a-ci-verdict-off-a-project-bundle-be-0530).
+
 The jobs of one request form a **group** (BE-0484). The response names the group as `groupId`,
 beside the `jobIds` it queued:
 

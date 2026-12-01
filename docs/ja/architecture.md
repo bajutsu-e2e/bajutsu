@@ -131,6 +131,7 @@ flowchart TB
 | `common/github/` | GitHub ヘルパです。`actions` は、CI（継続的インテグレーション）のアノテーションとジョブサマリを扱います。`app` は、プライベートリポジトリの config source 向けの App インストールトークンです。`errors` は共有するアクセスエラーです。 | [ci](ci.md) |
 | `common/analytics/` | 役割で分けたトークン/コストの集計です（BE-0257）。`usage` はプロセスグローバルでインメモリのベストエフォートです。`ledger` は、帰属付きで永続化する AI 使用量/コスト台帳です（BE-0196）。`stats` は、serve の使用量ダッシュボード向けに台帳を集計します（BE-0195）。 | [web-ui](web-ui.md#usage-の-ai-トークン利用量とコストのダッシュボード) |
 | `common/cloud/` | 決定的な `run`/CI の判定パスの外側で、バッチ送信先として利用するクラウドデバイスバックエンドです。`devicefarm.py` が最初の具体的プロバイダです。 | [devicefarm](devicefarm.md) |
+| `common/project_bundle.py` | `bajutsu bundle`（BE-0530）の本体です。config のディレクトリを、内容だけで sha256 が決まるプロジェクト bundle に固めます。CI のパイプラインは bundle をアップロードし、リクエストごとに指定します。 | [cli](cli.md#bundle) |
 | `serve/` | ローカル Web UI（`serve` コマンド）です。オーサリング / 実行 / レポート / 失敗した run の triage を行います。サーバ自身は job を実行しないので、それぞれを job として `bajutsu worker` のキューに積みます（BE-0449）。`serve`/`worker`/`approve` の CLI コマンドは `cli/`（機能ごとに 1 ファイル）にあります。`leased` の worker は、引き受けた job のデバイスを heartbeat を送りながら借ります。借りられない job は `/api/worker/decline` でキューに戻します（BE-0511）。`capabilities.py` は、キューのジョブを、そのジョブが必要とするトークンをすべて広告するワーカーへ振り分けます。必要とするトークンは、プラットフォームと、ドライバが 1 つの OS でしか動かない場合の `host:<os>` です。ターゲットの `runsOn.ios.family` があれば、そのデバイスファミリーのトークンも必要とし、ファミリーの優先順位リストは any-of のグループ 1 つになります。ステップと設定が必要とする環境ルートごとの `cap:` / `setting:` トークンも使います（`common/capability/route_tokens.py`、BE-0467）。ワーカーは自分のマシンの `host:<os>` を広告します。ファミリーのトークンは Simulator の在庫から、`device:<family>` は接続中の実機から広告します（BE-0166、BE-0450、BE-0468）。`run-set` のジョブは `job:run-intent` と、iOS なら実行する種類ごとに 1 つの `kind:<kind>` トークンとターゲットのファミリーのトークンを必要とします。`host:` と `environment:` のトークンは必要としないので、そのプラットフォームを扱い、条件に合うデバイスを持つワーカーなら、Device Farm のワーカーも含めて受け取れます。ただし、`runsOn.ios.family` を指定したターゲットは、Device Farm のワーカーには届きません。Device Farm のワーカーはファミリーのトークンを広告しないためです（BE-0484）。config が `services.server.cmd` を宣言するジョブは、`command-execution:<source>` も必要とします。`serve` は config の出所（`uploaded`、`remote`、`operator`）にラベルを付けるだけで、コマンドそのものについては決めません。決めるのはワーカーの `worker.yaml` です（BE-0492）。 | [cli](cli.md) · [self-hosting](self-hosting.md#能力に基づくキューの振り分けbe-0166) |
 | `mcp/` | MCP サーバです。`run`/`doctor` をツールとして、実行証跡をリソースとして公開します。CLI コマンドは `cli.py` です。 | [cli](cli.md) |
 | `common/lint.py` | シナリオ linter と JSON Schema 生成です（`lint` / `schema` コマンド）。 | [cli](cli.md) |
@@ -855,7 +856,7 @@ iOS 側の対になるジョブ `pool (xcuitest)` は、Simulator を 2 台起�
 - **CI ジョブ自身の識別情報**（BE-0414）：`permissions: id-token: write` を宣言した GitHub Actions のワークフローは、GitHub が発行する OpenID Connect（OIDC）トークンを `POST /api/oidc/exchange` へ一度だけ提示します。
   - serve は、発行者、JWKS（JSON Web Key Set）、デプロイが設定した `aud`（未設定なら OIDC 経路そのものを無効化）を検証します。そして、以後の呼び出しが使う短命な**マシンセッション**を発行します。
   - どの org として振る舞うかは、リクエスト自身が指定します。org の指定は選択であって、権限の付与ではありません。1 つのリポジトリを複数の org が列挙できるため、指定された org の `allowedRepositories` が受け入れたときにだけ、セッションを発行します。判定は、トークンの `repository` クレームへの完全一致で行います（`sub` はパースしません）。エントリごとに、`environment` / `ref` / `workflowRef` で絞り込めます。
-  - マシンセッションは、人間の OAuth セッション、worker の共有トークンに次ぐ 3 つ目の呼び出し元です。ロールではなく、`gate.py` の明示的なエンドポイント許可リストで権限が決まります。許可リストは、`GET /api/artifacts/exists` によるアーティファクトの有無の確認、3 種類のアーティファクトのアップロード、`POST /api/run`、`POST /api/run-set` と `GET /api/run-set/<groupId>`（BE-0484）、自 org の run と発行したジョブの読み取りです。
+  - マシンセッションは、人間の OAuth セッション、worker の共有トークンに次ぐ 3 つ目の呼び出し元です。ロールではなく、`gate.py` の明示的なエンドポイント許可リストで権限が決まります。許可リストには、`GET /api/artifacts/exists` によるアーティファクトの有無の確認と、アーティファクトのアップロードが入ります。アップロードは、compose の 3 種類とプロジェクト bundle（BE-0530）を含みます。`POST /api/run`、`POST /api/run-set`、`GET /api/run-set/<groupId>`（BE-0484）も入ります。自 org の run と発行したジョブの読み取りも許可します。
   - リポジトリ単位で失効できます。データベースなしのデプロイや、セッションの有効期限を守れないストアでは拒否されます。
 - **org 単位の API キー**（BE-0509）：admin が `/api/orgs/<slug>/keys` で org 1 つ分のキーを発行します。スクリプトはそれを bearer トークンとして送ります。
   - キーは、セッションを持たない 4 つ目の呼び出し元です。2 つの backend は、セッションのゲートより先にキーを判定します。判定に使うのは、`gate.py` の専用の許可リスト（載っていない route は拒否）と、キーの role（`viewer` か `editor`）です。
@@ -880,8 +881,15 @@ iOS 側の対になるジョブ `pool (xcuitest)` は、Simulator を 2 台起�
   - 指定した方の脚は、そのアーティファクトだけを解決先とします。binary はその job 自身の target の `subject.path` に配置し、`scenarios` の zip はその target の scenarios ディレクトリを置き換えます。
   - 指定しなかった脚は、従来どおり org の有効な config の binding を解決先とするため、そちらは変更されません。この結果、1 つのデプロイに対する 2 つの同時 CI ディスパッチが、デプロイのフォールバック binding を奪い合ったり、org の記憶済み設定を書き換えたりすることがなくなります。
   - worker は、ジョブのワークスペースを override の識別子でキー付けするため、同じ worker 上の後続ジョブが汚染されることはありません。bundle のキャッシュ木も、再取得せずに再利用します。
-  - job のキューがない状態（`UnqueuedExecutor`。BE-0449）では、拒否されます。`run-set` のファンアウトでも拒否されます。ファンアウトの job は Device Farm worker（BE-0448）もリースでき、この worker は差し替えをリクエストへ対応づけないためです。
+  - job のキューがない状態（`UnqueuedExecutor`。BE-0449）では、拒否されます。`run-set` のファンアウトでも、bundle を指定しない限り拒否されます（次の項目）。ファンアウトの job は Device Farm worker（BE-0448）もリースでき、この worker は差し替えをリクエストへ対応づけないためです。
   - 差し替えた sha256 は、それぞれ run の manifest の provenance に記録されます。
+- **リクエストごとに指定するプロジェクト bundle での実行**（[BE-0530](../../roadmaps/BE-0530-ci-bundle-artifact-dispatch/BE-0530-ci-bundle-artifact-dispatch-ja.md)）。`POST /api/artifacts/bundle` は、プロジェクトの zip を保存するだけで、何もバインドしません。run のリクエストは、その zip を `bundleArtifact` に sha256 で指定します。
+  - リクエストは、保存済みの bundle から組み立てたリクエスト限りの binding で動きます。`ServeState.pinned_binding` は、呼び出し元の org について、`binding_for` がその binding を返すようにします。この固定はそのリクエストの間だけ続きます。
+  - target の検査、target の一覧、シナリオストアは、どれも `binding_for` を通して bundle を読みます。メンバーの binding、フォールバック、記憶された構成は変わりません。
+  - bundle は呼び出し元の org の下でだけ解決します。保持しているかはオブジェクトストアが決め、ストアがないときだけ展開済みキャッシュが答えます。未知のダイジェストには 400 を、ストアが応答できないときは 503 を返します。
+  - `binaryArtifact` でアプリを差し替えられ、`run-set` でも使えます。bundle と並べた `scenariosArtifact` は拒否します。`subject.path` にアプリがなく `binaryArtifact` もないデバイスの target も拒否します。ただし、target が `subject.build` を宣言した `run` は、worker がアプリをビルドするので拒否しません。`run-set` では拒否します。デバイスクラウドの worker はビルドしないからです。
+  - job は bundle を `Job.bundle` として、`uploaded` の config の出所とともに運びます。manifest の provenance は `source: bundleArtifact` と bundle のダイジェストを記録します。
+  - `binaryArtifact` は `run-set` のリクエストのダイジェストに含まれます。同じ `groupKey` を別のバイナリで使い回すと 409 を返します。
 - **target を横断する比較ダッシュボード**（BE-0226。BE-0404 で軸を target に付け替え）は、`serve` の **Comparison** タブです。bind している config の target を、pass 率、flaky 率、p50/p95 の run 所要時間、そして target ごとのトレンドスパークラインで、横並びに順位付けします。
   - BE-0102 の config 単位の集計を、target ごとに 1 回ずつ実行して再利用します（`GET /api/metrics/targets`）。BE-0102 と同じく、読み取り専用でアドバイザリです。
   - 行を選ぶと、その target の run 履歴が読み取り専用で開きます。ポインタでもキーボードでも到達できます。

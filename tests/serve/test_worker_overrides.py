@@ -133,6 +133,22 @@ def test_a_bundle_job_installs_the_overrides_over_its_bound_tree(
     assert sorted(p.name for p in (job_work / "scenarios").iterdir()) == ["added.yaml"]
 
 
+def test_a_bundle_without_its_app_gets_the_binary_override_at_subject_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A bundle built with `bajutsu bundle --no-app` names no app on disk (BE-0530); the job's
+    # `binaryArtifact` is the only app it ever has, so it must land at the target's subject.path.
+    appless = _zip({"bajutsu.config.yaml": _CONFIG.encode(), "scenarios/bound.yaml": _SCENARIO})
+    _serve_urls(monkeypatch, {**_URLS, "https://signed/bundle": appless})
+    spec = _bundle_spec(binary=_BINARY)
+    spec["bundle"]["id"] = _digest(appless)
+
+    job_work = _workspace(tmp_path, spec)
+
+    assert (job_work / "build" / "Demo.app" / "Demo").read_bytes() == b"\x7fELF-override"
+    assert (job_work / "scenarios" / "bound.yaml").read_bytes() == _SCENARIO
+
+
 def test_an_override_reuses_the_cached_bundle_rather_than_fetching_it_again(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

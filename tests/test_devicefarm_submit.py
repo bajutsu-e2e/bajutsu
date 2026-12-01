@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import stat
 import time
 import zipfile
@@ -1262,3 +1263,71 @@ def test_main_still_accepts_the_legacy_app_apk_flag(
     assert captured["app_path"] == apk
     # The default platform (android) must thread through to the Android app upload type end to end.
     assert captured["app_upload_type"] == "ANDROID_APP"
+
+
+# --- a reproducible package (BE-0530) -------------------------------------------------------
+
+
+def _tree(root: Path) -> None:
+    (root / "scenarios").mkdir(parents=True)
+    (root / "scenarios" / "b.yaml").write_text("b", encoding="utf-8")
+    (root / "scenarios" / "a.yaml").write_text("a", encoding="utf-8")
+    (root / "tool.sh").write_text("#!/bin/sh\n", encoding="utf-8")
+
+
+def test_build_package_writes_identical_bytes_whatever_the_files_times_and_modes(
+    tmp_path: Path,
+) -> None:
+    first, second = tmp_path / "one", tmp_path / "two"
+    _tree(first)
+    _tree(second)
+    for path in (p for p in second.rglob("*") if p.is_file()):
+        os.utime(path, (1_900_000_000, 1_900_000_000))
+        path.chmod(0o600)
+    (first / "tool.sh").chmod(0o755)
+    (second / "tool.sh").chmod(0o700)
+
+    one = build_package([(first, ".")], tmp_path / "one.zip", extra_texts={"cfg.yaml": "x"})
+    two = build_package([(second, ".")], tmp_path / "two.zip", extra_texts={"cfg.yaml": "x"})
+
+    assert one.read_bytes() == two.read_bytes()
+
+
+def test_build_package_pins_each_entrys_metadata_and_sorts_them(tmp_path: Path) -> None:
+    _tree(tmp_path / "src")
+    (tmp_path / "src" / "tool.sh").chmod(0o755)
+    out = build_package(
+        [(tmp_path / "src", ".")], tmp_path / "out.zip", extra_texts={"bajutsu.config.yaml": "x"}
+    )
+
+    with zipfile.ZipFile(out) as zf:
+        infos = zf.infolist()
+    assert [i.filename for i in infos] == [
+        "bajutsu.config.yaml",
+        "scenarios/a.yaml",
+        "scenarios/b.yaml",
+        "tool.sh",
+    ]
+    modes = {i.filename: stat.S_IMODE(i.external_attr >> 16) for i in infos}
+    assert modes == {
+        "bajutsu.config.yaml": 0o644,
+        "scenarios/a.yaml": 0o644,
+        "scenarios/b.yaml": 0o644,
+        "tool.sh": 0o755,
+    }
+    for info in infos:
+        assert info.date_time == (1980, 1, 1, 0, 0, 0)
+        assert info.extra == b""
+        assert info.compress_type == zipfile.ZIP_DEFLATED
+
+
+def test_build_package_never_zips_an_earlier_archive_it_left_in_the_source(tmp_path: Path) -> None:
+    # The walk now runs before the archive opens, so only an archive from an earlier build sits in
+    # the tree; it must stay out, or every rebuild would nest the previous one.
+    _tree(tmp_path / "src")
+    out = tmp_path / "src" / "out.zip"
+    first = build_package([(tmp_path / "src", ".")], out).read_bytes()
+    second = build_package([(tmp_path / "src", ".")], out).read_bytes()
+    assert first == second
+    with zipfile.ZipFile(out) as zf:
+        assert "out.zip" not in zf.namelist()

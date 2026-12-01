@@ -231,6 +231,20 @@ Replay タブは、ブラウザから fan-out を投入できます（[Web UI](w
 - サーバのディスク上の設定ファイルで、アーカイブで運べないパスを含む場合。ディレクトリの外へ出る設定のパス（絶対パスの `paths.scenarios` など）や、`tmp/` のように除外されるディレクトリの下にある `subject.path` やシナリオが該当します。拒否しなければ、ワーカーがアップロードした後に、Device Farm 上で初めて欠落に気づくことになります
 - `scenarios` に同じシナリオを2回以上指定したリクエスト
 
+継続的インテグレーション（CI）のパイプラインは、自分でアップロードしたプロジェクトもファンアウトできます（BE-0530）。
+リクエストは、保存済みのプロジェクト bundle を `bundleArtifact` に sha256 で指定します。ファンアウトは、
+その bundle の scenarios ディレクトリを一覧します。各ジョブは bundle を運ぶので、worker は bundle 自身の
+ツリーをパッケージにします。リクエストには `binaryArtifact` も指定でき、target の `subject.path` のアプリを
+置き換えます。
+
+```json
+{ "target": "demo", "bundleArtifact": "<sha256>", "binaryArtifact": "<sha256>" }
+```
+
+bundle がなければ、`serve` はファンアウトでの `binaryArtifact` と `scenariosArtifact` をどちらも拒否します。
+bundle があれば、拒否するのは `scenariosArtifact` だけです。bundle の作り方とアップロードの手順は、
+[セルフホストのガイド](self-hosting.md#プロジェクト-bundle-で-ci-の判定を実行するbe-0530)にあります。
+
 1回のリクエストで積まれたジョブは、1つの**グループ**になります（BE-0484）。レスポンスは、積んだジョブの `jobIds` と並べて、グループを `groupId` で示します。
 
 ```json

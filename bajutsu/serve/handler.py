@@ -32,7 +32,7 @@ from bajutsu.serve.helpers import (
 from bajutsu.serve.routes import ROUTES, json_body_cap, match_route
 from bajutsu.serve.sessions import MACHINE
 from bajutsu.serve.state import ServeState
-from bajutsu.serve.upload_artifacts import ArtifactKind
+from bajutsu.serve.upload_artifacts import StoredKind
 from bajutsu.serve.uploads import (
     MAX_SCENARIO_ZIP_TOTAL_BYTES,
     MAX_UPLOAD_BYTES,
@@ -44,13 +44,14 @@ from bajutsu.serve.uploads.run_bundle import MAX_RUN_IMPORT_BYTES
 # Stream an uploaded bundle to disk in 1 MiB chunks so a large app binary never loads into memory.
 _UPLOAD_CHUNK = 1024 * 1024
 
-# The three independently-uploadable artifact routes (BE-0268), each a raw-body POST mirroring
+# The independently-uploadable artifact routes (BE-0268, BE-0530), each a raw-body POST mirroring
 # `/api/upload`'s own streaming shape — mapping path to kind lets `do_POST` dispatch with one lookup
 # instead of a per-kind `if`.
-_ARTIFACT_UPLOAD_PATHS: dict[str, ArtifactKind] = {
+_ARTIFACT_UPLOAD_PATHS: dict[str, StoredKind] = {
     "/api/artifacts/config": "config",
     "/api/artifacts/scenarios": "scenarios",
     "/api/artifacts/binary": "binary",
+    "/api/artifacts/bundle": "bundle",
 }
 
 # Session cookie set at login when a serve token is configured (BE-0051).
@@ -638,9 +639,10 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
             finally:
                 receiver.cleanup()
 
-        def _handle_artifact_upload(self, kind: ArtifactKind) -> None:
+        def _handle_artifact_upload(self, kind: StoredKind) -> None:
             """Stream one independently-uploaded artifact (BE-0268: `config` / `scenarios` /
-            `binary`) to a temp file (bounded), then store it (`ops.bind_artifact`). Raw body, no
+            `binary`, BE-0530: `bundle`) to a temp file (bounded), then store it
+            (`ops.store_artifact`). Raw body, no
             `?name=` — an artifact's provenance name lives on the *composition*'s source record,
             not the artifact itself."""
             receiver = self._stream_bounded_body()
@@ -651,7 +653,7 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
             # connection empty-bodied (the same BE-0264 fix `_handle_upload` applies).
             try:
                 self._json(
-                    *ops.bind_artifact(
+                    *ops.store_artifact(
                         state,
                         kind,
                         receiver.path,

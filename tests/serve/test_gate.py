@@ -155,12 +155,13 @@ def test_actor_for_returns_the_session_identity() -> None:
 
 
 def test_the_machine_allowlist_is_exactly_the_pipelines_own_sequence() -> None:
-    """Probe for a build, publish the three artifact kinds, dispatch a run, then watch it."""
+    """Probe for a build, publish the artifact kinds, dispatch a run, then watch it."""
     for method, path in (
         ("GET", "/api/artifacts/exists"),
         ("POST", "/api/artifacts/config"),
         ("POST", "/api/artifacts/scenarios"),
         ("POST", "/api/artifacts/binary"),
+        ("POST", "/api/artifacts/bundle"),  # a project bundle named per request (BE-0530)
         ("POST", "/api/run"),
         ("GET", "/api/runs"),
         ("GET", "/api/jobs/j-1"),

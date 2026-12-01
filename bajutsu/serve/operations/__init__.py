@@ -136,6 +136,8 @@ from bajutsu.serve.operations.upload import (
     compose_current,
     restore_org_config,
     restore_uploaded_config,
+    store_artifact,
+    store_bundle_artifact,
     upload_scenarios,
 )
 from bajutsu.serve.operations.version import server_checkout, server_version
@@ -267,6 +269,8 @@ __all__ = [
     "start_run_set",
     "start_triage",
     "stats_html",
+    "store_artifact",
+    "store_bundle_artifact",
     "sweep_expired_trash",
     "sweep_stale_imports",
     "target_metrics_view",

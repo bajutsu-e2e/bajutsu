@@ -135,6 +135,8 @@ def test_required_role_maps_endpoints() -> None:
     assert ops.required_role("POST", "/api/artifacts/config") == "admin"
     assert ops.required_role("POST", "/api/artifacts/scenarios") == "admin"
     assert ops.required_role("POST", "/api/artifacts/binary") == "admin"
+    # A stored project bundle (BE-0530) is what a run naming it executes, so a viewer may not store one.
+    assert ops.required_role("POST", "/api/artifacts/bundle") == "admin"
     assert ops.required_role("GET", "/api/artifacts/exists") == "admin"
     # A scenario zip added straight to a bound config's scope (BE-0340) sits at the same tier as
     # /api/scenario, not the content-addressed compose leg above.

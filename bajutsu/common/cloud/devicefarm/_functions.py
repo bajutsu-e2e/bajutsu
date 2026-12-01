@@ -7,6 +7,7 @@ import json
 import logging
 import posixpath
 import shlex
+import shutil
 import stat
 import time
 import zipfile
@@ -34,6 +35,12 @@ _HARD_CAP_SECONDS = 150 * 60
 # (gentle on the Device Farm API). `_POLL_INTERVAL_SECONDS` is that ceiling — the old fixed interval.
 _POLL_INITIAL_SECONDS = 3
 _POLL_INTERVAL_SECONDS = 30
+
+# Every package entry's timestamp, so the archive does not change with the files' own (BE-0530).
+_PINNED_TIME = (1980, 1, 1, 0, 0, 0)
+# One deflate level for every entry, so two builds of one tree compress alike.
+_COMPRESS_LEVEL = 6
+_COPY_CHUNK = 1024 * 1024
 
 
 Platform = Literal["android", "ios"]
@@ -347,38 +354,55 @@ def build_package(
     # doing so reads back its own growing bytes and balloons the upload without bound.
     out_resolved = out_zip.resolve()
     excluded = set(exclude_arcnames)
-    with zipfile.ZipFile(out_zip, "w", zipfile.ZIP_DEFLATED) as zf:
-        for source, arcname in entries:
-            if not source.exists():
-                raise DeviceFarmError(f"package source not found: {source}")
-            if source.is_dir():
-                # `.` packs the directory at the zip root (no prefix); any other arcname nests
-                # under it. Device Farm's APPIUM_PYTHON_TEST_PACKAGE validation needs the repo's
-                # tests/ (and pyproject.toml for `pip install`) at the root, hence `--package .=.`.
-                prefix = "" if arcname == "." else f"{arcname}/"
-                for path in sorted(source.rglob("*")):
-                    rel = path.relative_to(source)
-                    # Skip noise dirs, credential files (`.env`, `.aws`), and symlinks — so
-                    # `--package .=.` on the checkout root neither bloats the upload nor leaks a
-                    # secret to the shared Device Farm host (mirrors `archive_run_dir`).
-                    if is_package_excluded(rel.parts):
-                        continue
-                    if path.resolve() == out_resolved:
-                        continue
-                    if path.is_file() and not path.is_symlink():
-                        arc = f"{prefix}{rel.as_posix()}"
-                        if arc not in excluded:
-                            zf.write(path, arc)
-            else:
-                if arcname not in excluded:
-                    zf.write(source, arcname)
-        for arc, text in (extra_texts or {}).items():
-            # A bare arcname would stamp the current time, so the archive's digest would change
-            # with the clock; a run-set's compat key reads that digest (BE-0484).
-            info = zipfile.ZipInfo(arc)
-            info.external_attr = 0o600 << 16
-            zf.writestr(info, text, compress_type=zf.compression)
+    files: dict[str, Path] = {}
+    for source, arcname in entries:
+        if not source.exists():
+            raise DeviceFarmError(f"package source not found: {source}")
+        if source.is_dir():
+            # `.` packs the directory at the zip root (no prefix); any other arcname nests
+            # under it. Device Farm's APPIUM_PYTHON_TEST_PACKAGE validation needs the repo's
+            # tests/ (and pyproject.toml for `pip install`) at the root, hence `--package .=.`.
+            prefix = "" if arcname == "." else f"{arcname}/"
+            for path in source.rglob("*"):
+                rel = path.relative_to(source)
+                # Skip noise dirs, credential files (`.env`, `.aws`), and symlinks — so
+                # `--package .=.` on the checkout root neither bloats the upload nor leaks a
+                # secret to the shared Device Farm host (mirrors `archive_run_dir`).
+                if is_package_excluded(rel.parts):
+                    continue
+                if path.resolve() == out_resolved:
+                    continue
+                if path.is_file() and not path.is_symlink():
+                    files[f"{prefix}{rel.as_posix()}"] = path
+        else:
+            files[arcname] = source
+    texts = dict(extra_texts or {})
+    # A bundle's sha256 is the key a pipeline probes before it uploads (BE-0530), and a run-set's
+    # compat key reads it (BE-0484), so the bytes depend on the content alone: one sorted order, and
+    # no file time, owner mode, or host-specific field.
+    with zipfile.ZipFile(out_zip, "w", zipfile.ZIP_DEFLATED, compresslevel=_COMPRESS_LEVEL) as zf:
+        for arc in sorted({*(a for a in files if a not in excluded), *texts}):
+            if arc in texts:
+                zf.writestr(_pinned_info(arc, 0o644), texts[arc])
+                continue
+            path = files[arc]
+            info = _pinned_info(arc, 0o755 if path.stat().st_mode & 0o111 else 0o644)
+            # Known up front, so whether the entry needs a zip64 field never depends on the stream.
+            info.file_size = path.stat().st_size
+            with path.open("rb") as src, zf.open(info, "w") as dst:
+                shutil.copyfileobj(src, dst, _COPY_CHUNK)
     return out_zip
+
+
+def _pinned_info(arc: str, mode: int) -> zipfile.ZipInfo:
+    """A zip entry whose header carries nothing but *arc* and *mode* (see `build_package`)."""
+    info = zipfile.ZipInfo(arc, date_time=_PINNED_TIME)
+    # Unix, so the mode bits read the same whichever host built the archive.
+    info.create_system = 3
+    info.external_attr = (stat.S_IFREG | mode) << 16
+    info.compress_type = zipfile.ZIP_DEFLATED
+    info.compress_level = _COMPRESS_LEVEL
+    return info
 
 
 # ---------------------------------------------------------------------------

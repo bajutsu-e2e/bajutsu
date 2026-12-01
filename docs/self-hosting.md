@@ -774,9 +774,9 @@ The control plane checks the request before any job exists:
 - `binaryArtifact` on a target with no `subject.path`, such as a web target, returns `400`.
 - A single-process `serve` refuses both fields. It runs the job in the operator's own project
   directory, which no override may overwrite.
-- `POST /api/run-set` refuses both fields. Any worker serving the target's platform may lease a
-  fan-out job, a Device Farm worker included. Mapping an override onto a Device Farm request is
-  separate work.
+- `POST /api/run-set` refuses both fields without a project bundle (see the next section). Any
+  worker serving the target's platform may lease a fan-out job, a Device Farm worker included.
+  Mapping an override onto a Device Farm request is separate work.
 
 The lease signs one presigned HTTP GET URL per named override: `binary_url` and `scenarios_url`.
 It signs each under the leased job's org. The worker checks each download against its sha256. It
@@ -788,6 +788,85 @@ A `404` ends the job. A digest mismatch leaves the lease to lapse, so another at
 The run's `manifest.json` records `binaryArtifact` and `scenariosArtifact` under `provenance`. A
 bound bundle's identity sits beside them. Override trees live in the worker's `.overrides/`
 directory. Prune it together with the `.bundles/` cache.
+
+### Running a CI verdict off a project bundle (BE-0530)
+
+The overrides above still read the config from the org's binding. A multi-org deployment starts
+`serve` with no `--config`, so a pipeline finds no config there. Every run request from the
+pipeline then answers `open a config first`.
+
+A pipeline can bring its whole project instead, as a **project bundle**. The bundle is one zip. It
+holds the config, the scenario tree, and every file the config refers to inside its directory. A
+run request names the stored bundle by its sha256 in the `bundleArtifact` field. The run then
+reads its config, scenarios, and routing from that bundle alone. Nothing binds the bundle. The
+org's remembered configuration and every member's binding stay as they were.
+
+The pipeline goes through four steps:
+
+1. **Build the bundle.** `bajutsu bundle` zips the config's directory. The command prints the
+   zip's sha256, and the [CLI reference](cli.md#bundle) covers its flags. The same tree yields the
+   same digest on every checkout. The `--no-app` flag leaves each target's `subject.path` out. The
+   digest then holds across app builds. The pipeline sends the app as `binaryArtifact` instead.
+2. **Probe, then upload.** `GET /api/artifacts/exists?kind=bundle&sha256=<digest>` answers
+   `{"exists": true}` once the org holds the bundle. Otherwise, the pipeline posts the zip as the
+   raw body of `POST /api/artifacts/bundle`. The response has the same shape as the other kinds.
+3. **Upload the binary** through `POST /api/artifacts/binary`, the same way.
+4. **Dispatch.** `POST /api/run` or `POST /api/run-set` names both digests.
+
+The GitHub Actions step below runs the four steps. It needs Bajutsu on the runner. It also needs
+the `cookies.txt` file from the OpenID Connect (OIDC) exchange. The section
+[Authenticating a CI job](#authenticating-a-ci-job-be-0414) covers that exchange.
+
+```yaml
+      - name: Upload the project and the build, then dispatch the scenarios
+        run: |
+          set -euo pipefail
+          bundle=$(bajutsu bundle e2e/bajutsu.config.yaml --out bundle.zip --no-app)
+          exists=$(curl -sSf -b cookies.txt \
+            "$BAJUTSU_URL/api/artifacts/exists?kind=bundle&sha256=$bundle" | jq -r .exists)
+          if [ "$exists" != true ]; then
+            curl -sSf -b cookies.txt --data-binary @bundle.zip \
+              -H 'Content-Type: application/zip' "$BAJUTSU_URL/api/artifacts/bundle"
+          fi
+          binary=$(curl -sSf -b cookies.txt --data-binary @build/Demo.ipa \
+            -H 'Content-Type: application/octet-stream' \
+            "$BAJUTSU_URL/api/artifacts/binary" | jq -er .sha256)
+          curl -sSf -b cookies.txt -X POST "$BAJUTSU_URL/api/run-set" \
+            -H 'Content-Type: application/json' \
+            -d "{\"target\": \"demo\", \"bundleArtifact\": \"$bundle\",
+                 \"binaryArtifact\": \"$binary\",
+                 \"groupKey\": \"gha/$GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT\"}"
+        env:
+          BAJUTSU_URL: https://bajutsu.example.com
+```
+
+The dispatch answers with the group's `groupId` and `jobIds`. Keep the config in a directory
+that holds only the config, its scenarios, and their fixtures. A commit that changes the app alone
+then uploads no new bundle. The probe already answers true for the bundle's digest. A config at the
+repository root packs the whole checkout, so every commit yields a new digest.
+
+The control plane checks the request before any job exists:
+
+| Request | Answer |
+|---|---|
+| A digest the caller's org does not hold | `400` |
+| Another org's identical upload | `400` |
+| An object store that cannot answer | `503`, retryable |
+| `scenariosArtifact` beside the bundle | `400` |
+| A device target with no app at its `subject.path` | `400`, unless a `run` target declares `subject.build` |
+| `binaryArtifact` beside the bundle | Accepted, on `run-set` as well. |
+
+The bundle carries the scenario tree, so `serve` refuses a second source. A device target means
+an iOS or Android target. When the bundle lacks the app, `binaryArtifact` supplies it. The binary
+lands at the target's `subject.path`.
+
+The org that stored the bundle owns every target in it, as for a bundle a member uploads. A job
+off the bundle carries the `uploaded` config source. The worker then applies its command policy
+([Which config commands a worker runs](#which-config-commands-a-worker-runs-be-0492)). Each run's
+`manifest.json` records the bundle under `provenance`, with any `binaryArtifact` beside it. On
+`run-set`, the binary joins the request digest. A reused `groupKey` with another bundle or
+another binary answers `409`. A bundle upload needs the *admin* role, like the other artifact
+uploads. A CI job's machine identity may make one.
 
 ### 1. Bring up the control plane
 

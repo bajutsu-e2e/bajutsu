@@ -2,7 +2,7 @@
 
 # CLI リファレンス
 
-> 実装: `bajutsu/cli/`（Typer。各コマンドは所属する機能のディレクトリに置かれます。例：`run/cli.py`、`record/cli.py`）。`cli/commands/` に残るのは、機能を持たない `doctor`、`lint`、`schema`、`config`、`report`、`runner` だけです。エントリポイントは `pyproject.toml` の `bajutsu = "bajutsu.cli:app"`。
+> 実装: `bajutsu/cli/`（Typer。各コマンドは所属する機能のディレクトリに置かれます。例：`run/cli.py`、`record/cli.py`）。`cli/commands/` に残るのは、機能を持たないコマンドだけです（`doctor` / `lint` / `schema` / `config` / `report` / `runner` / `bundle`）。エントリポイントは `pyproject.toml` の `bajutsu = "bajutsu.cli:app"`。
 > この CLI（コマンドラインインターフェース）のすべてのコマンドは `--target <name>` で 1 [アプリ](glossary.md#target-app-device)を選び、
 > `--config`（既定 `bajutsu.config.yaml`）で設定を指します。アプリ固有の差分は config 側にあります（[configuration](configuration.md)）。
 
@@ -1192,6 +1192,39 @@ bajutsu runner build --device [--signing PATH] [--out DIR] [--force]
 | `--force` | 一致するビルドがキャッシュにあっても、ビルドし直します。 |
 
 ビルドに成功すると、キャッシュした runner のパスを表示し、終了コード 0 で終了します。`--device` を省くと使い方の誤りとして終了コード 2 で終了します。それ以外の場合は終了コード 1 で終了し、原因を示します。原因は、前提条件の不足、署名ファイルの誤り、ビルドの失敗のいずれかです。
+
+## `bundle`
+
+config のディレクトリを **プロジェクト bundle** の zip に固め、その sha256 を出力します。継続的
+インテグレーション（CI）のパイプラインは、bundle を `serve` にアップロードし、run ごとに指定します（BE-0530）。
+このコマンドはパイプラインのマシンで動きます。サーバーとは通信せず、デバイスと AI は使いません。
+
+```bash
+bajutsu bundle bajutsu.config.yaml --out bundle.zip [--no-app]
+```
+
+| オプション | 意味 |
+|---|---|
+| `CONFIG` | config ファイル。bundle にはこのファイルのディレクトリを詰めます |
+| `--out PATH` | zip の書き出し先。必須です |
+| `--no-app` | 各 target の `subject.path` を除外します。アプリは `binaryArtifact` として送ります |
+
+同じツリーからは、ファイルの時刻やモードに関係なく同じバイト列、つまり同じ sha256 が得られます。パイプラインは、
+アップロードの前に `GET /api/artifacts/exists?kind=bundle` で確かめられます。アーカイブは次の規則で書きます。
+
+| 性質 | 規則 |
+|---|---|
+| エントリ | config のディレクトリの下にあるすべてのファイル。パスの順に並べます |
+| 除外するもの | シンボリックリンクと、`.git`、`.venv`、`.env` などのパス |
+| タイムスタンプ | すべてのエントリで同じ固定値 |
+| モード | 0644。実行可能なファイルは 0755 |
+| 圧縮 | 固定レベルの Deflate |
+| config | ルートに `bajutsu.config.yaml` として置きます。元のファイル名は問いません |
+
+終了ステータス 2 は、config を bundle にできなかったことを表します。config のディレクトリの外を指すパスの
+フィールドがその原因の1つで、メッセージは target を名指しします。config がない、または読めない場合も同じです。
+アップロードと run のリクエストは、
+[セルフホストのガイド](self-hosting.md#プロジェクト-bundle-で-ci-の判定を実行するbe-0530)にあります。
 
 ## 環境変数（.env）
 

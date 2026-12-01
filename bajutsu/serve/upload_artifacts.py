@@ -29,6 +29,12 @@ ArtifactKind = Literal["config", "scenarios", "binary"]
 # closed set a caller can iterate to validate a triple's keys.
 ARTIFACT_KINDS: tuple[ArtifactKind, ...] = ("config", "scenarios", "binary")
 
+# What `POST /api/artifacts/<kind>` and the `exists` probe accept (BE-0530): the three legs, plus a
+# whole project zip. A bundle is kept out of `ArtifactKind` because it is no compose leg: it lives
+# under the bundle key `upload_store_key` names, which a worker fetches as `Job.bundle`.
+StoredKind = Literal["config", "scenarios", "binary", "bundle"]
+STORED_KINDS: tuple[StoredKind, ...] = (*ARTIFACT_KINDS, "bundle")
+
 # The kinds a single `run` job may override on its own (BE-0431); `config` is not one of them.
 OVERRIDE_KINDS: tuple[ArtifactKind, ...] = ("binary", "scenarios")
 

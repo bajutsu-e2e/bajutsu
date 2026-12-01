@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0530](BE-0530-ci-bundle-artifact-dispatch.md) |
 | Author | [@paihu](https://github.com/paihu) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0530") |
 | Topic | Configuration sourcing |
 | Related | [BE-0414](../BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity.md), [BE-0431](../BE-0431-job-scoped-artifact-override/BE-0431-job-scoped-artifact-override.md), [BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md), [BE-0243](../BE-0243-upload-bundle-durable-storage/BE-0243-upload-bundle-durable-storage.md), [BE-0268](../BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts.md), [BE-0393](../BE-0393-per-org-config-memory/BE-0393-per-org-config-memory.md), [BE-0492](../BE-0492-worker-command-execution-policy/BE-0492-worker-command-execution-policy.md), [BE-0484](../BE-0484-job-group-lease/BE-0484-job-group-lease.md), [BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch.md) |
@@ -245,13 +245,28 @@ once this item ships.
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Unit 1 — A `bundle` artifact kind that stores without binding. Its `exists` probe. The
+- [x] Unit 1 — A `bundle` artifact kind that stores without binding. Its `exists` probe. The
       upload route on the machine allowlist.
-- [ ] Unit 2 — `bundleArtifact` on `POST /api/run` and `POST /api/run-set`. The request-local
+- [x] Unit 2 — `bundleArtifact` on `POST /api/run` and `POST /api/run-set`. The request-local
       binding, the org check, the combination rules, and the request digest.
-- [ ] Unit 3 — `bajutsu bundle`, writing a reproducible zip, with `--no-app`.
-- [ ] Unit 4 — Tests for each seam. The `self-hosting`, `devicefarm`, `architecture`, and
+- [x] Unit 3 — `bajutsu bundle`, writing a reproducible zip, with `--no-app`.
+- [x] Unit 4 — Tests for each seam. The `self-hosting`, `devicefarm`, `architecture`, and
       `cli` pages in both languages.
+
+Log:
+
+- [#PRNUM](PRURL) — Units 1–4 in one change. `POST /api/artifacts/bundle` stores a bundle unbound,
+  and `exists?kind=bundle` probes it. `bundleArtifact` on `run` and `run-set` pins a
+  request-local binding through `ServeState.pinned_binding`. Every reader of `binding_for` then
+  sees the bundle, and nothing binds it. `build_package` became reproducible, and
+  `bajutsu bundle` builds on it. Four deviations from the design follow today's code:
+  - The design calls the app's config field `appPath`. BE-0470 renamed it `subject.path`, and
+    messages and docs use that name. `--no-app` keeps its name.
+  - The app check accepts a directory, because a simulator `.app` is one.
+  - A bundle's targets all belong to the org that stored it, as for a bound upload (BE-0375). The
+    org boundary is the store key, which another org's request never resolves.
+  - A `run` whose target declares `subject.build` skips the app check, since the worker builds
+    the app. A `run-set` keeps the check, because a device-cloud worker never builds.
 
 ## References
 
