@@ -72,9 +72,11 @@ The Python side decides three questions from the settled tree:
 | Whether another node covers the target | The nodes that overlap the target, in document order |
 | Where to inject, on the coordinate fallback path | The target's frame and the screen size |
 
-No row reads the frame of a node that neither matches the selector nor overlaps the target. The
-three exit conditions above cover every row. The narrower exit ignores motion outside them and
-nothing else.
+The first two rows read no frame outside the selector's matches and the target's neighborhood. The
+three exit conditions above cover both of them. The third row reads more.
+`screen_size_from_elements` takes the screen size as the largest extent over every node's frame.
+An off-target node crossing the viewport edge moves that extent. That row explains why the
+coordinate fallback path keeps the whole-screen comparison.
 
 A later reader can check the result through the settle's read count. Take a unit test whose fake
 tree moves one off-target node on every read. Today `_settle()` runs to its deadline in that test.
@@ -94,13 +96,25 @@ The narrower exit covers `tap`, `doubleTap`, and `longPress` when `/act` serves 
 `pinch` and `rotate` keep the whole-screen comparison.
 They place both contacts from the Python-side frame, even with the resident server.
 
-The narrower exit also needs three preconditions:
+The narrower exit also needs four preconditions:
 
 | Precondition | Why |
 |---|---|
 | The device-side actuation channel serves this gesture | `/act` re-reads the target's bounds on the device before it injects |
 | The device reported both reads as settled | A read the device could not settle proves nothing |
 | `_await_catchup()` has closed | The read-lag barrier keeps a tree older than the last gesture out of the test |
+| The resident clock channel is configured | The next barrier then closes on a device mark rather than on a changed key |
+
+The fourth precondition protects the read-lag barrier that the gesture arms. `_device_act()` sets
+that barrier's baseline to `_last_stable_key`, the key of the settled tree. Without a device mark,
+the barrier closes once the key has changed and then held for a dwell. Suppose the baseline came
+from a read mid-animation. The animation alone could then change the key before the gesture
+published. For that reason the narrower exit requires a configured clock probe, `_fetch_clock`,
+in the driver.
+
+The clock probe can still answer None for one gesture. In that case the barrier armed after a
+scoped exit ignores the dwell. It closes on its wall-clock budget and read floor alone. That path
+costs the budget on that gesture, and it never accepts a read that predates the gesture.
 
 The call site decides the first precondition, not the channel's state.
 `_device_act()` passes the selector to its own `_resolve_target()` call.
@@ -160,7 +174,9 @@ left in place would let one later read skip the poll through a chance match.
 
 ### Determinism
 
-A reader may worry about a duplicate that appears after the narrower exit has tapped. The worry concerns a duplicate absent from both reads. The structure check catches one that reaches B. Against such a late duplicate, today's whole-screen settle protects no better.
+A reader may worry that the narrower exit taps a unique match before a duplicate appears. The worry
+concerns a duplicate absent from both reads. The structure check catches one that reaches B.
+Against such a late duplicate, today's whole-screen settle protects no better.
 
 On a still screen the whole-screen settle stops after the same two reads. The whole-screen settle
 waits longer when an unrelated frame keeps moving, and at no other time. A duplicate that appears
@@ -185,6 +201,8 @@ The unit tests drive `_settle()` with a fake resident channel and a fake clock:
 | A scoped exit follows a key proven earlier | `_settled_key` is `None` afterwards |
 | No device-side actuation channel | The whole-screen behavior holds |
 | The device reports a read as unsettled | No scoped exit |
+| No clock probe configured | No scoped exit |
+| The clock probe answers None after a scoped exit | The barrier closes on its budget, not on the dwell |
 | A `pinch` or `rotate` on a screen with off-target motion | No scoped exit |
 | `_device_act()` falls back to coordinates after its settle | The fallback's settle uses the whole-screen comparison |
 | A resolution through coordinates or `set_picker_value` scrolls toward its target | The post-scroll settle uses the whole-screen comparison |
