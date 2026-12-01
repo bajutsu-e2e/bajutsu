@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-http-sse-stream-events-ja.md)
+**English** · [日本語](BE-0540-http-sse-stream-events-ja.md)
 
-# BE-XXXX — Receive a Server-Sent Events response in the http step and assert on its events
+# BE-0540 — Receive a Server-Sent Events response in the http step and assert on its events
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-http-sse-stream-events.md) |
+| Proposal | [BE-0540](BE-0540-http-sse-stream-events.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0540") |
 | Topic | Verification & coverage |
 <!-- /BE-METADATA -->
 
