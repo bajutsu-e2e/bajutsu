@@ -281,6 +281,20 @@ def test_traced_type_passes_through_once_the_trace_has_closed() -> None:
     assert typed == ["馬"]
 
 
+def test_adb_server_key_entry_records_its_transport_call_without_the_text() -> None:
+    with tracing.open_trace() as ctx:
+        driver = AdbDriver("U", run=lambda _args: _DUMP, keys_on_device=lambda _t, _since: None)
+        driver.type_text("s3cret")
+    record = next(r for r in ctx.records if r.category == "transport" and r.name == "keys")
+    assert "s3cret" not in repr(record)
+
+
+def test_traced_keys_passes_the_mark_through_once_the_trace_has_closed() -> None:
+    from bajutsu.common.drivers.adb.adb_driver import _traced_keys
+
+    assert _traced_keys(lambda _t, _since: 4.0)("a", None) == 4.0
+
+
 def test_adb_server_gesture_records_its_transport_call() -> None:
     sent: list[object] = []
     with tracing.open_trace() as ctx:

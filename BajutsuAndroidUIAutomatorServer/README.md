@@ -30,6 +30,9 @@ whatever app is on screen. For that reason it lives in its own Gradle project, n
   no HTTP or JSON dependency. The server answers a small, fixed set of paths.
 - `GET /source` returns the XML of `UiDevice.dumpWindowHierarchy()`. The XML uses the same
   `AccessibilityNodeInfoDumper` format that bajutsu's `parse_hierarchy` already parses.
+- `POST /keys` types text into the focused editable field as key events, a password field included.
+  The text arrives as a base64 request body. The reply names the field's text-change event when the
+  server saw one. A focused node that is not editable gets `412`, with nothing injected.
 - `POST /type` enters text into the field that holds input focus, for text that
   `adb shell input text` cannot carry. The text arrives as a base64 request body, and the server
   applies it with `ACTION_SET_TEXT`.
