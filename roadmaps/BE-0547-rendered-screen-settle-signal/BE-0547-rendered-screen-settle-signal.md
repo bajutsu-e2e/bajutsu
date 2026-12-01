@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0547](BE-0547-rendered-screen-settle-signal.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0547") |
 | Topic | Driver & backend architecture |
 | Related | [BE-0029](../BE-0029-visual-regression-assertions/BE-0029-visual-regression-assertions.md), [BE-0310](../BE-0310-ios-accessibility-screen-change-readiness/BE-0310-ios-accessibility-screen-change-readiness.md), [BE-0329](../BE-0329-scroll-observed-motion-decisions/BE-0329-scroll-observed-motion-decisions.md), [BE-0332](../BE-0332-read-lag-barrier/BE-0332-read-lag-barrier.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md), [BE-0505](../BE-0505-adb-read-lag-attempt-bound/BE-0505-adb-read-lag-attempt-bound.md) |
@@ -331,7 +331,7 @@ longer blocks a judgment. A driver without the capability keeps the exact checks
 > (oldest first), linking the PRs.
 
 - [ ] Unit 1 — measure the showcase app and derive the defaults
-- [ ] Unit 2 — grid type, capability, and `changed_area`
+- [x] Unit 2 — grid type, capability, and `changed_area`
 - [ ] Unit 3 — Android `GET /render-grid`
 - [ ] Unit 4 — iOS `GET /render-grid`
 - [ ] Unit 5 — `renderSettle` target configuration
@@ -340,6 +340,16 @@ longer blocks a judgment. A driver without the capability keeps the exact checks
 - [ ] Unit 8 — `scroll` handler on the grid
 - [ ] Unit 9 — on-device check
 - [ ] Unit 10 — documentation, both languages
+
+Log:
+
+- 2026-12-01: Unit 2. Added `RenderGrid`, `ChangedArea`, `changed_area`, `Capability.RENDER_GRID`,
+  and the `RenderGridProvider` protocol, tested over synthetic grids. No backend advertises the
+  capability yet. Two points the design text left open:
+  - `changed_area` treats grids with different cell sizes as a full change, like grids of different
+    shapes.
+  - The capability tables in `docs/drivers.md` and `docs/platform-parity.md` carry the new row now,
+    since a test requires one for every capability token.
 
 ## References
 

@@ -106,6 +106,7 @@ class Driver(Protocol):
 | `deviceControl.permissions.calendar` | `calendar` の権限を付与 / 取り消す（BE-0276） | ✅ | ✅ | — | — |
 | `deviceControl.permissions.notifications` | `notifications` の権限を付与 / 取り消す（BE-0276） | — | ✅ | — | — |
 | `deviceGroup` | デバイスグループのターゲットで 1 台のデバイスを共有する（BE-0447、iOS は Simulator のみ） | ✅ | ✅ | — | ✅ |
+| `renderGrid` | 描画された画面を輝度グリッドとして取得する（BE-0547。対応するバックエンドはまだありません） | — | — | — | — |
 
 > `deviceControl.*` トークンは、`DeviceControl` 一族を操作ごとに分割したものです
 > （BE-0212。BE-0128 の粗い `deviceControl` から分割しました）。

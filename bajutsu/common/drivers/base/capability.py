@@ -96,6 +96,10 @@ class Capability:
     # backend. A token rather than a runtime refusal so preflight names the group before any device is
     # leased; a backend advertises it once its environment implements `start_member`.
     DEVICE_GROUP = "deviceGroup"
+    # Capture the rendered screen as a small luminance grid (`RenderGridProvider`, BE-0547), the
+    # signal behind a render-based settle. No backend advertises it until its device-side capture
+    # route lands, so a scenario that needs it fails preflight rather than settling on a weaker signal.
+    RENDER_GRID = "renderGrid"
     # The `DeviceControl` family, one token per operation (BE-0212, split from the coarse
     # `deviceControl` of BE-0128). A backend advertises exactly the operations it can honor, so
     # preflight gates each device-control step on its own operation — a backend that backs only part
