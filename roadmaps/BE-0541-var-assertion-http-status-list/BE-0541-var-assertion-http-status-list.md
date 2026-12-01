@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-var-assertion-http-status-list-ja.md)
+**English** · [日本語](BE-0541-var-assertion-http-status-list-ja.md)
 
-# BE-XXXX — Assert on a variable's value and accept several statuses on the http step
+# BE-0541 — Assert on a variable's value and accept several statuses on the http step
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-var-assertion-http-status-list.md) |
+| Proposal | [BE-0541](BE-0541-var-assertion-http-status-list.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0541") |
 | Topic | Verification & coverage |
 | Related | [BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps.md), [BE-0048](../BE-0048-behavioral-protocol-assertions/BE-0048-behavioral-protocol-assertions.md), [BE-0440](../BE-0440-http-step-field-extraction/BE-0440-http-step-field-extraction.md), [BE-0463](../BE-0463-network-expect-dict-matchers/BE-0463-network-expect-dict-matchers.md), [BE-0472](../BE-0472-eval-step-value-operations/BE-0472-eval-step-value-operations.md), [BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait.md), [BE-0516](../BE-0516-parse-json-step/BE-0516-parse-json-step.md) |
 <!-- /BE-METADATA -->

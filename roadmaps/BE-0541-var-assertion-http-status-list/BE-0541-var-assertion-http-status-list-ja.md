@@ -1,14 +1,14 @@
-[English](BE-XXXX-var-assertion-http-status-list.md) · **日本語**
+[English](BE-0541-var-assertion-http-status-list.md) · **日本語**
 
-# BE-XXXX — 変数の値を検査する assertion を足し、http ステップの状態コードを複数指定できるようにする
+# BE-0541 — 変数の値を検査する assertion を足し、http ステップの状態コードを複数指定できるようにする
 
 <!-- BE-METADATA -->
 | 項目 | 値 |
 |---|---|
-| 提案 | [BE-XXXX](BE-XXXX-var-assertion-http-status-list-ja.md) |
+| 提案 | [BE-0541](BE-0541-var-assertion-http-status-list-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **承認済み** |
-| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0541") |
 | トピック | 検証とカバレッジ |
 | 関連 | [BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps-ja.md)、[BE-0048](../BE-0048-behavioral-protocol-assertions/BE-0048-behavioral-protocol-assertions-ja.md)、[BE-0440](../BE-0440-http-step-field-extraction/BE-0440-http-step-field-extraction-ja.md)、[BE-0463](../BE-0463-network-expect-dict-matchers/BE-0463-network-expect-dict-matchers-ja.md)、[BE-0472](../BE-0472-eval-step-value-operations/BE-0472-eval-step-value-operations-ja.md)、[BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait-ja.md)、[BE-0516](../BE-0516-parse-json-step/BE-0516-parse-json-step-ja.md) |
 <!-- /BE-METADATA -->
