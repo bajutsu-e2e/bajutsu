@@ -166,10 +166,17 @@ count as a full change, which covers a rotation between captures.
 `timeout`, like every other condition.
 
 **Phase 1, onset.** A `wait` step performs no actuation of its own. The onset window thus opens at
-the last actuation of an earlier step. The runner passes that moment to the wait as a mark. With no
-earlier actuation, the window opens when the wait starts. When the window has already run past
-`onsetTimeout` at the start of the wait, phase 1 ends at once. Phase 1 ends at the first of three
-exits:
+the last actuation of an earlier step. The runner passes that moment to the wait as a mark on the device's
+clock. With no earlier actuation, the window opens when the wait starts. When the window has already run past
+`onsetTimeout` at the start of the wait, phase 1 ends at once.
+
+Both phases measure time on the device's monotonic clock, the clock of `captured_at`. Each grid
+then counts by its capture time rather than its arrival time. On Android, the mark comes from the
+resident server's `GET /clock`, read after the actuation. The BE-0332 barrier reads
+the same time. The iOS Simulator runs on the same machine as the runner. The runner thus reports
+both the mark and `captured_at` on that machine's monotonic clock.
+
+Phase 1 ends at the first of three exits:
 
 | Exit | Condition |
 |---|---|
@@ -194,18 +201,22 @@ moves on to the quiet phase. The wait trace records which exit ended phase 1.
 | Condition | Rule |
 |---|---|
 | Size of change | Within the trailing `quietWindow`, no grid differs from the first grid of the window by `quietArea` or more |
-| Number of comparisons | Bajutsu compared at least `minSamples` grids within the same window |
+| Number of comparisons | Bajutsu compared at least `minSamples` grids since the last change |
 
 Each grid meets the first grid of the window, not merely its neighbor. A slow fade then adds up
 across the window and cannot hide under `tolerance`.
 
 Phase 2 may count grids that phase 1 already captured, as long as they follow the last change. When
-phase 1 ends by the cap, its grids were all quiet. Phase 2 can then pass at once. A step timeout below
-the sum of `onsetTimeout` and `quietWindow` still passes such an action.
+phase 1 ends by the cap, its grids were all quiet. Phase 2 can then pass at once. An action with no visible
+effect then still passes. The pass holds even when the step's `timeout` is below the sum of
+`onsetTimeout` and `quietWindow`.
 
-The floor on comparisons keeps a slow machine honest. Otherwise, a slow machine could call a
-window quiet after a single comparison. BE-0505 applies the same
-floor of completed reads to the adb settle.
+Phase 2 thus ends on the later of two moments. One is the end of `quietWindow`. The other is
+the completion of `minSamples` comparisons. The floor on comparisons keeps a slow machine honest.
+Without the floor, a slow machine could call a window quiet after a single comparison. The window
+stretches until Bajutsu reaches the floor. A slow capture then delays phase 2 and never makes the
+condition unreachable. The adb `_settle` likewise stops on the later of a deadline and a
+read floor (BE-0505).
 
 When the step's timeout elapses first, the wait fails. The reason names the largest changed area
 in the last quiet window. The reason also names the bounding box of that area, as in this example:
@@ -232,8 +243,9 @@ measurements.
 | `onsetArea` | The changed fraction that ends phase 1 |
 | `quietArea` | The changed fraction that phase 2 must stay below |
 | `quietWindow` | The seconds without such a change that end phase 2 |
-| `minSamples` | The grid comparisons that phase 2 requires within `quietWindow` |
+| `minSamples` | The grid comparisons that phase 2 requires since the last change |
 | `onsetTimeout` | The seconds that phase 1 may spend, capped by the schema |
+| `regionOnsetArea`, `regionQuietArea` | The two thresholds of the `scroll` handler, as fractions of the scrolled region |
 
 The schema caps `onsetTimeout`, as it caps the `sleep` step. The cap exit spends the whole window
 on an action with no visible effect. A step cannot override these values. Thresholds scattered
@@ -265,18 +277,23 @@ The wait never falls back to a weaker signal without notice.
 
 `_settled_render` keeps its role and its `_RENDER_SETTLE_S` ceiling. When the driver has
 `RENDER_GRID`, the handler takes two grids a poll apart. The screen counts as settled once their
-changed area stays below `quietArea`. The handler then compares the settled grid with the grid of
-the previous step, against `onsetArea`. Both comparisons count the cells inside the scrolled
-region alone. That region is the `within` container or the screen. The area is a fraction of that region. A
-small container that moves is then never read as the end of its content. A caret or a spinner no
+changed area stays below `regionQuietArea`. The handler then compares the settled grid with the
+previous step's grid. That comparison uses the `regionOnsetArea` threshold. Both comparisons count the cells inside the
+scrolled region alone. That region is the `within` container or the screen. The area is a fraction
+of that region. A small container that moves is then never read as the end of its content.
+
+The handler takes its own pair of thresholds, because one number cannot serve two denominators. A
+caret covers a far larger fraction of a small container than of the whole screen. A `quietArea`
+set for the screen would then block every judgment inside that container. A caret or a spinner no
 longer blocks a judgment. A driver without the capability keeps the exact checksum of today.
 
 ### Work breakdown
 
 1. **Measure the showcase app.** Prototype the grid from full screenshots, with no product change.
    Record the distribution of changed area on both backends. Cover small motion (a caret, a spinner,
-   and a toggle). Cover large motion (a screen transition and a scroll) and an idle screen too. Set `onsetArea` above the motion of idle
-   screens. Store the result under this item's
+   and a toggle). Cover large motion (a screen transition and a scroll) and an idle screen too. Record
+   each distribution twice: against the whole screen, and against a small scrolled container. Set
+   `onsetArea` above the motion of idle screens. Store the result under this item's
    `misc/render-settle/`, and derive every default in the configuration table from it.
 2. **Grid type and comparison.** Add `RenderGrid`, `ChangedArea`, `Capability.RENDER_GRID`, and
    `changed_area`. Test them over synthetic grids.
