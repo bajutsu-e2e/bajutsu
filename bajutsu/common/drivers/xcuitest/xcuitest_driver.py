@@ -1492,6 +1492,10 @@ class XcuitestDriver:
         Path(path).write_bytes(reply.png)
 
     def capabilities(self) -> set[str]:
+        # Narrowed as `capabilities_for_route("ios-device")` narrows it, so a `scroll` on a real
+        # iPhone keeps the screenshot checksum: nothing has measured the grid there (BE-0547).
+        if self.is_real_device:
+            return set(self.CAPABILITIES - {base.Capability.RENDER_GRID})
         return set(self.CAPABILITIES)
 
     def enter_app(self, bundle_id: str) -> None:

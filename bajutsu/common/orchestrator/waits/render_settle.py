@@ -30,7 +30,7 @@ class ActuationMark:
 
     # The device clock `captured_at` counts on, None when the backend could not read it.
     device_ms: int | None
-    # The runner's own clock, which a screen-transition report is stamped with.
+    # The runner's own clock, which a screen-transition report is stamped with: when that step began.
     host_s: float
 
 
@@ -149,8 +149,10 @@ def wait_render_settled(
             transitioned = any(received >= opened_host for _, received in transitions())
             ended = onset = _onset_exit(params, first, grid, transitioned, opened_ms)
         if ended in ("change", "transition"):
-            # Phase 2 counts only grids that follow the change.
+            # Phase 2 counts only grids that follow the change, and a timeout must not blame the
+            # change that ended phase 1.
             quiet.restart(grid)
+            quiet.recent.clear()
         else:
             quiet.add(grid)
         remaining = _POLL - (clock.now() - before)

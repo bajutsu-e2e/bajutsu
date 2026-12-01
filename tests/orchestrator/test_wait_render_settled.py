@@ -10,6 +10,7 @@ from _orch import FakeClock, _scenario
 
 from bajutsu.common.cancellation import RunCancelled
 from bajutsu.common.capability import capability_preflight
+from bajutsu.common.config import load_config
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.fake import FakeDriver
 from bajutsu.common.evidence.network import ScreenTransition
@@ -258,3 +259,27 @@ def test_preflight_refuses_a_backend_without_the_capability() -> None:
 def test_the_onset_timeout_is_capped() -> None:
     with pytest.raises(ValueError, match="onsetTimeout"):
         RenderSettle(onsetTimeout=11)
+
+
+def test_a_timeout_names_what_kept_moving_rather_than_the_onset_change() -> None:
+    # The screen changes once, in a large area, then keeps flickering in a smaller one.
+    def screen(t: float) -> bytes:
+        if t < 0.25:
+            return IDLE
+        flicker = 255 if round(t * 10) % 2 else 120
+        return bytes([200] * 60 + [flicker] * 10 + [0] * 30)
+
+    ok, reason, _, _ = _run(screen, timeout=0.6)
+
+    assert not ok
+    assert "10% of the screen still changing" in reason
+
+
+def test_a_web_target_cannot_declare_the_wait_in_a_config_interrupt() -> None:
+    with pytest.raises(ValueError, match="captures no render grid"):
+        load_config(
+            "targets:\n  w:\n    platform: web\n    subject: {url: 'https://example.com'}\n"
+            "    hooks:\n      interrupts:\n"
+            "        - condition: {exists: {id: x}}\n"
+            "          steps:\n            - wait: {until: renderSettled, timeout: 1}\n"
+        )

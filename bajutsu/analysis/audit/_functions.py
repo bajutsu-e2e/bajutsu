@@ -272,7 +272,7 @@ def _written[M: BaseModel](node: object, model: type[M]) -> Iterator[M]:
 
 
 def _render_wait_finding(params: RenderSettle, from_target: bool) -> Finding:
-    source = "" if from_target else " (schema defaults: no target given)"
+    source = "" if from_target else " (schema defaults: no target resolved)"
     return Finding(
         "wait",
         "render-wait",

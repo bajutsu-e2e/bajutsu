@@ -30,7 +30,7 @@ def test_without_a_target_the_finding_says_it_read_the_defaults() -> None:
     report = audit.audit_scenario(_scenario(_RENDER))
 
     (finding,) = [f for f in report.findings if f.kind == "render-wait"]
-    assert "schema defaults: no target given" in finding.detail
+    assert "schema defaults: no target resolved" in finding.detail
     assert report.grade == "Stable"
 
 

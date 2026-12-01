@@ -214,13 +214,17 @@ class _StepRunner:
         marks = self.state.actuation_marks
         return None if marks is None else marks.get(self.target)
 
-    def _mark_actuation(self) -> None:
-        """Record when this target's screen was last acted on, on both clocks (BE-0547)."""
+    def _mark_actuation(self, started: float) -> None:
+        """Record when this target's screen was last acted on, on both clocks (BE-0547).
+
+        The runner-clock side is the step's *start*: a screen-transition report can arrive while the
+        step is still finishing, and a later stamp would discard it.
+        """
         marks = self.state.actuation_marks
         driver = self.cfg.driver
         if marks is None or not isinstance(driver, base.RenderGridProvider):
             return
-        marks[self.target] = ActuationMark(driver.render_clock_ms(), self.cfg.clock.now())
+        marks[self.target] = ActuationMark(driver.render_clock_ms(), started)
 
     def _bring_up(self, target: str) -> None:
         """Start a later device-group member at its first `foreground` and route to it (BE-0447)."""
@@ -1386,7 +1390,7 @@ class _StepRunner:
         outcome.ok, outcome.reason, outcome.assertion_results = ok, reason, results
         outcome.duration_s = self.cfg.clock.now() - start
         if kind in _ACTUATING:
-            self._mark_actuation()
+            self._mark_actuation(start)
         if reserved_alerts or reserved_undeclared:
             outcome.alerts.extend(reserved_alerts)
             if reserved_undeclared:

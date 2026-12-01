@@ -94,3 +94,9 @@ def test_the_capability_covers_the_simulator_and_not_a_real_device() -> None:
     assert base.Capability.RENDER_GRID not in backends.capabilities_for_route("ios-device")
     assert base.Capability.RENDER_GRID not in backends.capabilities_for_route("ios-live")
     assert isinstance(_driver(_json({})), base.RenderGridProvider)
+
+
+def test_a_real_device_driver_does_not_offer_the_grid() -> None:
+    driver = XcuitestDriver(transport=lambda _m, _p, _b: _Reply(status="ok"), is_real_device=True)
+
+    assert base.Capability.RENDER_GRID not in driver.capabilities()

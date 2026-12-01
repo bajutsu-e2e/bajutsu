@@ -19,6 +19,7 @@ import yaml
 from bajutsu.analysis import audit as _audit
 from bajutsu.common.config import load_config_file, resolve
 from bajutsu.common.scenario import RenderSettle, load_scenario_file
+from bajutsu.serve.authz import _target_forbidden
 from bajutsu.serve.operations.reads import read_scenario
 from bajutsu.serve.state import ServeState
 
@@ -70,8 +71,10 @@ def _target_render_settle(
 
     The audit is advisory, so a config that cannot resolve the target must not fail it.
     """
-    config = state.binding_for(session, state.org_of(actor)).config if target else None
-    if config is None:
+    org = state.org_of(actor)
+    config = state.binding_for(session, org).config if target else None
+    if config is None or _target_forbidden(state, org, str(target), session):
+        # Another org's target reads as unresolved, so its settings never reach this one (BE-0015).
         return None
     try:
         return resolve(load_config_file(config), str(target)).render_settle

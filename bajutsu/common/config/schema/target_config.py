@@ -150,6 +150,23 @@ class TargetConfig(_Model):
         return self
 
     @model_validator(mode="after")
+    def _render_settled_needs_the_grid(self) -> TargetConfig:
+        # The capability preflight reads the scenario alone, so a config-declared interrupt is
+        # checked here: otherwise the wait fails only once the interrupt fires (BE-0547).
+        if self.platform in ("ios", "android"):
+            return self
+        for i, entry in enumerate(self.hooks.interrupts):
+            if isinstance(entry, Interrupt) and any(
+                step.wait is not None and step.wait.until == "renderSettled"
+                for step in nested_steps(entry.steps)
+            ):
+                raise ValueError(
+                    f"hooks.interrupts[{i}]: `wait until: renderSettled` needs an iOS or Android "
+                    f"target; platform {self.platform!r} captures no render grid (BE-0547)"
+                )
+        return self
+
+    @model_validator(mode="after")
     def _tip_kit_needs_ios(self) -> TargetConfig:
         # TipKit is Apple's, so the entry has nothing to dismiss on another platform.
         if self.platform != "ios" and tip_kit_entry(self.hooks.interrupts) is not None:

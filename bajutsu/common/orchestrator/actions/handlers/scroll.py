@@ -432,6 +432,9 @@ def _settled_render(
             grid = _settled_grid(driver, region, params)
         except base.BackendCrashError:
             raise
+        except base.UnsupportedAction as exc:
+            # A lease with no resident server says so on every step, so it is not worth a warning.
+            _logger.debug("scroll: no render grid, using the screenshot checksum: %s", exc)
         except Exception as exc:
             # Absorbed like a failed screenshot: the checksum below is what this step had before.
             _logger.warning(
