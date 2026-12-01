@@ -611,6 +611,7 @@ iOS 側の対になるジョブ `pool (xcuitest)` は、Simulator を 2 台起�
   - オーケストレータは、小さく回数を区切ったスクロール（まず `down`、それでも届かなければ上端に固定された遮蔽物向けに範囲を広げた `up` フォールバック）を試したうえで再確認し、操作をもう一度だけ再試行します。
   - それでも対象へ到達できない場合は、誤解を招く `ElementNotFound` の代わりに、専用の `ElementNotTappable` エラーでステップが失敗します。
   - XCUITest バックエンドでは、中心が画面内にある対象への tap が拒否された場合に限り、スクロールの前にドライバが動きます。たとえば iOS が、コンテナの accessibility 要素を、そのコンテナが包む control の上に膨らませて報告する場合です。ドライバは対象の名前付き子要素を探索します。到達可能な要素がちょうど 1 つであれば、それをタップして `substitution: soleHittableDescendant` を記録します。0 個または複数であれば、どちらを選ぶかは決めずに候補を名指ししたうえで失敗します（BE-0373）。
+  - web バックエンドでの、対象自身の `<label>` へのヒットは命中扱い。ブラウザがそのクリックを control へ転送するため。ステップの記録は `owningLabel` の置き換え。ほかの control の `<label>` と、対象自身の `<label>` の中にあるリンクは、引き続き覆いの扱い（BE-0523）。
 - DSL のテキスト編集ステップ（BE-0265）：`clear` / `delete` / `select` / `copy` が、`type` だけでは埋まらない部分を補います。adb・Playwright・XCUITest・fake の各バックエンドに実装済みです。`paste` はこの組を補い、フィールドにフォーカスしてクリップボードの内容を入れます。
   - web コンテキストは、`select`/`copy`/`paste` で `UnsupportedAction` を送出します（codegen 側は代わりに XCUITest へ誘導します）。`clear`/`delete` でも同様に非対応です。
   - ステップをまたぐ `SelectionState` が、「`copy` の前に `select` が必要」という前提条件を担保します。どのバックエンドも選択状態を照会可能な形で公開しないため、検証は既存の `clipboard` 読み戻しだけで行います。

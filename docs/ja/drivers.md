@@ -918,7 +918,16 @@ Mac も Simulator も要らず Linux で動くため、`make check` と同じツ
   純粋なパーサ（`parse_dom`）が各ノードを `Element` に写像します。id 規約は iOS の accessibilityIdentifier の web 版です。
   - `data-testid` → `Selector.id`。
   - ARIA `role`（またはタグ）→ `traits`。
-  - accessible name / `aria-label` / テキスト → `label`。
+    ネイティブの checkbox と radio は、タグではなく type を報告。どちらも ARIA の checkbox や radio の role と同じ `switch` trait。
+  - accessible name → `label`。優先順位は `aria-label`、要素に関連付いた最初の `<label>` のテキスト、要素自身のテキストの順。
+    `el.labels` には、`for` 属性で結ばれた `<label>` と、要素を包む `<label>` の両方が並ぶ仕組み。
+    コンポーネントライブラリが装飾したチェックボックスも、利用者が読む文字列で指定可能。
+    `<label>` の付いた control では、`<label>` 自身も同じ名前のテキスト要素として出現（[BE-0523](../../roadmaps/BE-0523-web-tap-through-owning-label/BE-0523-web-tap-through-owning-label-ja.md)）。
+    control を選ぶには、セレクタに control の `id` か次の trait を追加。
+    - チェックボックスとラジオ：`switch`
+    - `<input>`：`textField`
+    - `<textarea>`：`textView`
+    - `<select>`：`button`
   - `value` は、タグごとに異なる出どころから読みます。`<a>` は `href`、`<img>` は `src`、`<time>` は `datetime` です。
   - `<input>`、`<select>`、`<textarea>`、`<meter>`、および `value` 属性を持つ `<progress>` は、`role` を併せ持つ場合でも、その時点の `value` プロパティを読みます。
     これらの `aria-valuenow` は実際の値に追いつかないことがあるためです。
@@ -957,6 +966,11 @@ Mac も Simulator も要らず Linux で動くため、`make check` と同じツ
   - `tap` と `selectOption` は、`elementFromPoint` によるヒットテストを要素自身の文書の中で行います。
     その前に、点が外側の各 `<iframe>` に当たっているかをドライバーが確かめます。
     iframe の上にオーバーレイがあると `ElementNotTappable` になり、エラーがそのオーバーレイを名指しします。
+  - 点が対象自身の `<label>` に当たった場合は命中扱い。ブラウザが `<label>` へのクリックを、関連付いた control へ転送するため。
+    コンポーネントライブラリには、ネイティブの `input` を見えないように切り抜き、その位置に `<label>` を描く作りも存在。利用者が押すのはその `<label>`。
+    このときのステップの記録は `owningLabel` の置き換え。
+    ほかの control に属する `<label>` と、対象自身の `<label>` の中にあるリンクのような操作可能な要素は、引き続き覆いの扱い。
+    リンクへのクリックはリンク自身の動作を起こすだけで、control へは転送されないため。
 - `tap(sel)`: adb バックエンドと同様、`query()` のスナップショットに対し共有の `resolve_unique`/`find_all` で要素を**一意に**確定し、**frame 中心**を座標クリック（`page.mouse.click`）します。
   Playwright 自身の `get_by_test_id().click()` は**あえて使いません**。これによりセレクタの意味が他のどの backend ともバイト単位で一致します。
 - `read_attributes(reads)`（BE-0466）は `attribute` アサーションを支えます。アサーションのブロックに含まれる `(sel, name)` の組をすべてまとめて受け取ります。

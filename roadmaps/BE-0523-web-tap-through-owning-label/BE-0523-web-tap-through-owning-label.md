@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0523](BE-0523-web-tap-through-owning-label.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0523") |
 | Topic | Driver & backend architecture |
 | Related | [BE-0349](../BE-0349-tap-target-hittability-check/BE-0349-tap-target-hittability-check.md), [BE-0373](../BE-0373-xcuitest-refused-tap-descendant-redirect/BE-0373-xcuitest-refused-tap-descendant-redirect.md) |
@@ -182,14 +182,41 @@ The fixtures from that step become driver conformance cases:
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Measure the hit chain over hidden `input` controls in the common component libraries.
-- [ ] Name a labelled control after its `label`, and report a checkbox or radio as `switch`.
+- [x] Measure the hit chain over hidden `input` controls in the common component libraries.
+- [x] Name a labelled control after its `label`, and report a checkbox or radio as `switch`.
       Mirror the `QUERY_JS` change into `BajutsuKit`'s `queryJS`, which the sync test pins equal.
-- [ ] Accept a hit through the owning `label` in `_point_hits`, with the new result field.
-- [ ] Resolve the `<select>` through `label.control` in `select_option`.
-- [ ] Add the `owningLabel` substitution token and record it from the web driver.
-- [ ] Add driver conformance fixtures, two positive and three negative.
-- [ ] Update `docs/drivers.md`, `docs/evidence.md`, and the `docs/ja/` mirrors.
+- [x] Accept a hit through the owning `label` in `_point_hits`, with the new result field.
+- [x] Resolve the `<select>` through `label.control` in `select_option`.
+- [x] Add the `owningLabel` substitution token and record it from the web driver.
+- [x] Add driver conformance fixtures, two positive and three negative.
+- [x] Update `docs/drivers.md`, `docs/evidence.md`, and the `docs/ja/` mirrors.
+
+Log:
+
+- We measured three component libraries on their public demo pages. The libraries came one each
+  from the Material, utility-class, and headless-component families. Each probe read what the browser
+  hits at a hidden control's own center.
+  - The Material-family library draws a transparent `input` over its icon, inside a wrapping
+    label. The point hits the control itself, so the check already passed. The gap was the name:
+    the tree gave the radio no name and the `textField` trait.
+  - The utility-class framework's toggle-button build clips the `input` to nothing. A sibling label
+    sits over it. The point hits the `label`, which is not an ancestor of the
+    hidden control. This build is the one the `label` rule exists for.
+  - The headless-component library renders a `button` with `role=radio`, named by a `label for`.
+    The point hits the button itself. The tree now names the button after that label, since a
+    button lists its labels the same way.
+  - No measured library moved the control off screen, so the label rule is enough. That build
+    needs no design of its own.
+- This change ships all seven units.
+  - The tree script and its `BajutsuKit` copy name a control after its first label.
+  - The tree script reports a checkbox or radio as a switch.
+  - `_point_hits` accepts a hit through the target's own label and marks the result as a label hit.
+  - `select_option` takes the select element from the label's control.
+  - The new `owningLabel` token marks the substitution in the actuation record.
+  - The web conformance suite pins two positive and three negative cases.
+  - The docs describe the naming rule and the token.
+  - A new token value needs no `schemaVersion` bump. Version 7 added the field, and a reader shows
+    an unlisted token as opaque text.
 
 ## References
 

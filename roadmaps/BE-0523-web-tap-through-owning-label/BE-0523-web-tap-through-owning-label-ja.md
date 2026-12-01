@@ -7,7 +7,7 @@
 |---|---|
 | 提案 | [BE-0523](BE-0523-web-tap-through-owning-label-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0523") |
 | トピック | Driver & backend architecture |
 | 関連 | [BE-0349](../BE-0349-tap-target-hittability-check/BE-0349-tap-target-hittability-check-ja.md), [BE-0373](../BE-0373-xcuitest-refused-tap-descendant-redirect/BE-0373-xcuitest-refused-tap-descendant-redirect-ja.md) |
@@ -101,13 +101,29 @@ web の要素ツリーを読む `QUERY_JS`（`bajutsu/common/drivers/dom.py`）�
 > 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
 > ともに記録します。
 
-- [ ] 主なコンポーネントライブラリで、隠れた `input` 上の当たりの連鎖を計測する。
-- [ ] label の付いた入力要素に `label` の名前を付け、チェックボックスとラジオを `switch` として報告する。`QUERY_JS` の変更を、同期テストが一致を保つ `BajutsuKit` の `queryJS` にも写す。
-- [ ] `_point_hits` で、関連付けられた `label` への当たりを受け入れ、新しい結果フィールドを足す。
-- [ ] `select_option` で、`label.control` から `<select>` を解決する。
-- [ ] `owningLabel` の置き換えトークンを足し、web ドライバーから記録する。
-- [ ] ドライバー適合性のフィクスチャーを、正 2 件と負 3 件で足す。
-- [ ] `docs/drivers.md`、`docs/evidence.md`、`docs/ja/` の対応ページを更新する。
+- [x] 主なコンポーネントライブラリで、隠れた `input` 上の当たりの連鎖を計測する。
+- [x] label の付いた入力要素に `label` の名前を付け、チェックボックスとラジオを `switch` として報告する。`QUERY_JS` の変更を、同期テストが一致を保つ `BajutsuKit` の `queryJS` にも写す。
+- [x] `_point_hits` で、関連付けられた `label` への当たりを受け入れ、新しい結果フィールドを足す。
+- [x] `select_option` で、`label.control` から `<select>` を解決する。
+- [x] `owningLabel` の置き換えトークンを足し、web ドライバーから記録する。
+- [x] ドライバー適合性のフィクスチャーを、正 2 件と負 3 件で足す。
+- [x] `docs/drivers.md`、`docs/evidence.md`、`docs/ja/` の対応ページを更新する。
+
+ログを次に記します。
+
+Material 系、ユーティリティクラス系、ヘッドレスコンポーネント系から 1 つずつ選んだライブラリの公開デモページで、隠れた control の中心点を計測しました。
+
+Material 系のライブラリは、包む `label` の中で、アイコンの上に透明な `input` を重ねます。点は `input` 自身に当たるので、確認はもともと通っていました。足りなかったのは名前です。要素ツリーはこのラジオに名前を付けず、`textField` の trait を与えていました。
+
+ユーティリティクラス系のフレームワークのトグルボタンは、`input` を大きさのない形に切り抜き、兄弟の `label for` をその上に置きます。点は `label` に当たり、その `label` は `input` の祖先ではありません。`label` の規則が対象とするのは、この組み方です。
+
+ヘッドレスコンポーネント系のライブラリは、`role=radio` を持つ `button` を描き、`label for` で名前を付けます。点はボタン自身に当たります。`button` も `el.labels` にその `label` を並べるので、要素ツリーはボタンにその `label` の名前を付けるようになりました。
+
+計測したライブラリには、`input` を画面外へ動かすものはありませんでした。そのため `label` の規則で足り、画面外へ動かす組み方に別の設計は要りません。
+
+この変更で 7 つの単位をすべて実装しました。要素ツリーのスクリプトとその `BajutsuKit` の写しは、control に最初の `label` の名前を付け、チェックボックスとラジオを `switch` として報告します。`_point_hits` は、対象自身の `label` を通したヒットを受け入れ、その結果に印を付けます。`select_option` は `label` の control から `<select>` を取ります。新しい `owningLabel` トークンが、アクチュエーション記録で置き換えを示します。web の適合性テストは、正例 2 件と負例 3 件を固定します。ドキュメントは、命名の規則とトークンを説明します。
+
+新しいトークン値に `schemaVersion` の更新は要りません。フィールドを足したのはバージョン 7 で、読み手は一覧にないトークンを不透明な文字列として表示するからです。
 
 ## 参考
 

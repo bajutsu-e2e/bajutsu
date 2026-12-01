@@ -79,3 +79,45 @@ def test_query_js_reads_each_tags_own_value_source(page: Any) -> None:
     assert values["gauge"] == "7"
     # An empty aria-valuetext (an unfilled template) must not hide a published aria-valuenow.
     assert values["emptytext"] == "40"
+
+
+_LABELLED = """
+<label><input data-testid="wrapped" type="radio" name="ship"> Express shipping</label>
+<input data-testid="forced" type="checkbox" id="terms"><label for="terms">Accept terms</label>
+<input data-testid="aria" type="checkbox" aria-label="Own name" id="a"><label for="a">Label</label>
+<label for="email">Email</label><input data-testid="email" id="email">
+<label for="size">Size</label><select data-testid="size" id="size"><option>S</option></select>
+<label>Country <select data-testid="country"><option>Japan</option><option>USA</option></select></label>
+<label>Notes <textarea data-testid="notes">draft text</textarea></label>
+<input data-testid="bare" type="checkbox">
+<input data-testid="aria-radio" role="radio" type="checkbox">
+<label for="pick">Pick</label><button data-testid="pick" id="pick" role="radio"></button>
+"""
+
+
+@pytest.mark.web
+def test_query_js_names_a_control_after_its_label_and_reports_toggles_as_switch(
+    page: Any,
+) -> None:
+    """A control takes its first associated `<label>`'s text after `aria-label` (BE-0523).
+
+    Both the wrapping and the `for` association resolve through `el.labels`, so either build of a
+    component library's styled control is addressable by the name its user reads. A native checkbox
+    or radio reports its type, which the role map turns into `switch`, as for an ARIA toggle.
+    """
+    page.set_content(_LABELLED)
+    elements = {e["identifier"]: e for e in parse_dom(page.evaluate(QUERY_JS)) if e["identifier"]}
+    assert elements["wrapped"]["label"] == "Express shipping"
+    assert elements["forced"]["label"] == "Accept terms"
+    assert elements["aria"]["label"] == "Own name"
+    assert elements["email"]["label"] == "Email"
+    assert elements["size"]["label"] == "Size"
+    # A wrapping label leaves the control's own options and text out of the name.
+    assert elements["country"]["label"] == "Country"
+    assert elements["notes"]["label"] == "Notes"
+    assert elements["bare"]["label"] is None
+    assert elements["pick"]["label"] == "Pick"
+    for toggle in ("wrapped", "forced", "bare", "aria-radio"):
+        assert elements[toggle]["traits"][0] == "switch"
+    # A text field keeps its trait: only a checkbox or radio reports its type.
+    assert elements["email"]["traits"][0] == "textField"

@@ -50,6 +50,9 @@ SUBSTITUTIONS: tuple[str, ...] = (
     # The tap resolved uniquely but was refused, and exactly one named descendant inside its frame
     # was reachable — a container inflated over the control it wraps (BE-XXXX).
     "soleHittableDescendant",
+    # A web tap whose point landed on the target's own `<label>`, which the browser forwards to the
+    # control: the label is what was clicked, the control what it actuates (BE-0523).
+    "owningLabel",
 )
 
 # The coordinate space a record's numbers live in. iOS reports points, Android raw pixels, a browser
