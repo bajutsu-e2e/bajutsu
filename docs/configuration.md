@@ -941,8 +941,11 @@ requires the tool to run adds a second entry without `annotate`. A `before` list
 **Attached files.** Bajutsu copies each file in `files` into the run directory's `annotations/`.
 The copy happens once the entry ends, whatever its exit.
 
-- A relative path starts at the entry's `cwd`. A `$BAJUTSU_*` variable in a path expands, so
-  parallel workers can avoid one shared path.
+- A relative path starts at the entry's `cwd`. The run's own variables expand in a path:
+  `BAJUTSU_RUN_ID`, `BAJUTSU_TARGET`, `BAJUTSU_RUN_DIR`, `BAJUTSU_SCENARIO`,
+  `BAJUTSU_SCENARIO_FILE`, `BAJUTSU_WORKER`, and `BAJUTSU_VERDICT`. Parallel workers can thus avoid
+  one shared path. `BAJUTSU_OUTPUT` and the `BAJUTSU_HOOK__*` outputs do not expand, because a path
+  a config wrote reads nothing else out of the worker's environment.
 - Regular files qualify, and nothing else: no symbolic link, directory, or glob. A missing file
   appears in the panel with its reason, and the verdict stays the same.
 - The copy reads what sits at the path, so the command removes any earlier output itself.

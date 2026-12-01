@@ -452,7 +452,10 @@ def _read_regular_bytes(path: Path, limit: int | None = None) -> bytes | None:
         os.close(fd)
         return None
     with os.fdopen(fd, "rb") as fh:
-        return fh.read()
+        # Bounded on the read itself: a file still growing after the `fstat` above (a background
+        # process the entry left running) must not be buffered past *limit*.
+        data = fh.read() if limit is None else fh.read(limit + 1)
+    return None if limit is not None and len(data) > limit else data
 
 
 def _unreadable_file(path: Path) -> str:

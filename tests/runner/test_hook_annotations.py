@@ -11,7 +11,7 @@ from _runner import _eff, _lease
 from pydantic import ValidationError
 
 from bajutsu.common.capability.command_gate import CommandGate
-from bajutsu.common.capability.command_policy import CommandExecution, CommandPolicy
+from bajutsu.common.capability.command_policy import CommandExecution, CommandPolicy, NamedCommand
 from bajutsu.common.capability.route_tokens import report_annotations
 from bajutsu.common.config import HookCommand, HookPhases
 from bajutsu.common.config.schema.hooks import Hooks
@@ -215,18 +215,42 @@ def test_bajutsu_variables_in_a_path_expand(tmp_path: Path) -> None:
 
 
 def test_files_are_not_read_where_the_policy_will_not_run_the_command(tmp_path: Path) -> None:
-    # Under `named` the worker runs no command line on the host, so a config's `use` entry may run
-    # while the paths it names stay unread: a config must not be able to pull files off the worker.
+    # Under `named` the worker runs no command line on the host, but a `use` entry still runs, so
+    # the gate that keeps a config from pulling files off the worker is the one that must hold.
     gate = CommandGate(
         policy=CommandPolicy(source="uploaded", execution=CommandExecution(uploaded="named"))
     )
-    runner, run_dir = _runner(tmp_path, gate=gate)
+    config = tmp_path / "config"
+    config.mkdir()
+    probe = _script(tmp_path, "probe.sh", "exit 0")  # outside the config's directory
+    run_dir = tmp_path / "runs" / "20260101-000000"
+    runner = HookRunner(
+        raw_dir=raw_root(tmp_path / "runs", "20260101-000000"),
+        base_dir=config,
+        writer=RunArtifactWriter(run_dir, Redactor(Redact(), [])),
+        gate=gate,
+        named_commands={"probe": NamedCommand(path=probe)},
+    )
     (tmp_path / "x.txt").write_text("host", encoding="utf-8")
-    entry = HookCommand(cmd="true", annotate="A", files=["x.txt"])
-    ctx = _ctx(verdict="success")
-    why = runner._files_refusal(ctx, entry, sandboxed=False)
-    assert why is not None and "policy" in why
+    entry = HookCommand(use="probe", annotate="A", files=[str(tmp_path / "x.txt")])
+    result = runner.run_list("afterRun", [entry], _ctx(verdict="success"))
+    assert result.ok, result.reason
+    [attached] = result.records[0].files
+    assert "policy" in str(attached["skipped"])
     assert not (run_dir / "annotations").exists()
+
+
+def test_a_file_that_grows_past_the_cap_is_refused_not_buffered(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(hc, "_ANNOTATION_FILE_LIMIT", 8)
+    runner, run_dir = _runner(tmp_path)
+    (tmp_path / "big.txt").write_text("0123456789", encoding="utf-8")
+    entry = HookCommand(cmd=_script(tmp_path, "a.sh", "exit 0"), annotate="A", files=["big.txt"])
+    [attached] = runner.run_list("afterRun", [entry], _ctx(verdict="success")).records[0].files
+    assert "skipped" in attached and not (run_dir / "annotations").exists()
+    assert hc._read_regular_bytes(tmp_path / "big.txt", 10) == b"0123456789"
+    assert hc._read_regular_bytes(tmp_path / "big.txt", 9) is None
 
 
 # --- the manifest record and the report ----------------------------------------------------------
@@ -367,3 +391,27 @@ def test_the_panel_words_a_timeout_and_skips_what_is_not_a_record() -> None:
         ]
     )
     assert [(r["name"], r["ending"]) for r in rows] == [("Slow", "timed out")]
+
+
+def test_a_run_level_row_names_the_scenario_it_could_not_be_placed_under() -> None:
+    rows = [
+        {
+            "name": "A",
+            "entry": "e",
+            "scenario": 3,
+            "prefix": "webkit",
+            "ending": "exit code 1",
+            "files": [],
+        },
+        {
+            "name": "B",
+            "entry": "e",
+            "scenario": None,
+            "prefix": "",
+            "ending": "exit code 0",
+            "files": [],
+        },
+    ]
+    html = html_report("r1", [], None, annotations=rows)
+    assert 'muted">scenario 3 / webkit</span>' in html
+    assert html.count('muted">scenario ') == 1  # the unplaced-scenario-less row stays unlabelled
