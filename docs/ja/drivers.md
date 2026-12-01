@@ -450,7 +450,7 @@ semantic tap を持たないため、抽象側で **id → frame 中心 → 座�
     すると常駐サーバーは、アクセシビリティノードを自分でたどって同じ XML を書きます。
     `UiDevice.dumpWindowHierarchy` は呼びません。
     デフォルトの経路は、この呼び出しを残します。
-    切り替えは `GET /source` と、`POST /act` の座標の読み取りおよび返すツリーに効きます
+    切り替えは `GET /source` と、`POST /act` の bounds の読み取りおよび返すツリーに効きます
     （ロードマップ [BE-0537](../../roadmaps/BE-0537-android-direct-tree-read/BE-0537-android-direct-tree-read-ja.md)）。
   - **待ちの上限。** 端末側のすべての待ちには、ホストの読み取りの待ち時間 5 秒に収まる上限があります。
     そのため、idle にならない画面でも、読み取りに約 3.6 秒かかるだけでチャネルは失いません。
