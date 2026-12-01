@@ -624,6 +624,13 @@ Each red run spent about half an hour of a runner billed at 10x. BE-0361 measure
 - DSL text-editing steps (BE-0265): `clear` / `delete` / `select` / `copy` close the gap left by `type` on every backend (adb, Playwright, XCUITest, fake). `paste` completes the set. It focuses a field and inserts the clipboard.
   - The web context raises `UnsupportedAction` for `select`/`copy`/`paste`. Codegen routes those to XCUITest instead. It raises for `clear`/`delete` too.
   - A cross-step `SelectionState` enforces the precondition that `copy` requires a prior `select`. The precondition is verified through the existing `clipboard` read-back alone, since no backend exposes selection as queryable state.
+- DSL `press` step (BE-0527) sends one key from a fixed vocabulary to the focused element.
+  - It sends the key `count` times, and taps `into` first when the step names a field.
+  - Each backend declares one `pressKey.<Key>` token per key it can send. Preflight stops any other key before the run.
+  - Playwright passes the name to `keyboard.press`. adb sends `input keyevent`. The iOS runner's `/pressKey` types the matching `XCUIKeyboardKey`.
+  - A Simulator measurement saw `Enter`, `Space`, and `Backspace` reach the app, and no other key. iOS declares those three keys, and a real device declares none.
+  - Preflight stops a `press` inside a `web:` block by location, since the WebView context sends no keys.
+  - The action log records a `pressKey` gesture with its `key` and `count`.
 - DSL `navigate` step (BE-0464, web only) loads a URL mid-scenario. It serves a page that no control links to (an email link, a shared-item URL), a deep page that a UI walk would otherwise have to reach, or a redirect to exercise.
   - The value is a plain string resolved against the target's `baseUrl` the way a browser resolves a link (`urljoin`).
   - The step rejects any scheme other than `http`/`https`: at load time for a literal value, and at run time for a value that carries a `${...}` token.

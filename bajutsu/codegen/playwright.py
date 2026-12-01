@@ -42,7 +42,15 @@ from bajutsu.codegen.common import (
 )
 from bajutsu.common.assertions import request_label
 from bajutsu.common.drivers import base
-from bajutsu.common.scenario import Assertion, CleanupRule, Gone, RequestMatch, Scenario, Step
+from bajutsu.common.scenario import (
+    Assertion,
+    CleanupRule,
+    Gone,
+    Press,
+    RequestMatch,
+    Scenario,
+    Step,
+)
 from bajutsu.common.scenario.models.assertions import (
     AttributeMatch,
     CountMatch,
@@ -371,6 +379,21 @@ def _emit_drag_direction(loc: str, direction: str) -> list[str]:
     ]
 
 
+def _press(press: Press) -> list[str]:
+    """Focus `into` when given, then `keyboard.press` the key `count` times (BE-0527).
+
+    The vocabulary is Playwright's own key names, so the driver's call is emitted verbatim.
+    """
+    lines: list[str] = []
+    if press.into is not None:
+        sel = press.into.as_selector()
+        loc = _locator(sel)
+        if loc is None:
+            return [_unsupported_selector_todo(sel)]
+        lines.append(f"await {loc}.focus();")
+    return lines + [f"await page.keyboard.press({_ts(press.key)});"] * press.count
+
+
 # One branch per scenario step kind: the count tracks the schema's size, not tangled logic, and a
 # split would leave no single place a new scenario step kind clearly belongs (BE-0386).
 def _emit_step(step: Step) -> list[str]:  # noqa: C901, PLR0911, PLR0912
@@ -432,6 +455,8 @@ def _emit_step(step: Step) -> list[str]:  # noqa: C901, PLR0911, PLR0912
             return [_unsupported_selector_todo(sel)]
         # Focus, then the paste chord — `ControlOrMeta` so the generated spec pastes on a macOS host too.
         return [f"await {loc}.focus();", "await page.keyboard.press('ControlOrMeta+v');"]
+    if step.press is not None:
+        return _press(step.press)
     if step.swipe is not None:
         sw = step.swipe
         if sw.on is not None and sw.direction is not None:

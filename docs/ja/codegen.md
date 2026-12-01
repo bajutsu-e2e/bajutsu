@@ -111,6 +111,7 @@ final class ComponentsUITests: XCTestCase {
 | `select` | `.tap()` のあと、1 秒以内に `app.staticTexts["Select All"]` が現れなければ `.press(forDuration: 0.6)` で長押しを加え、その項目の出現を `waitForExistence(timeout: 5.0)` で待ってからタップします。ドライバーと同じく編集メニューを使います。別のプロセスが pasteboard に書き込むと、Simulator ではハードウェアの ⌘A が効かなくなるためです（BE-0493） |
 | `copy` | 直前の `select` が画面に残した `app.staticTexts["Copy"]` の出現を `waitForExistence(timeout: 5.0)` で待ってからタップします。書き出したテストはドライバーのように選択し直さないので、`copy` を続けて 2 回行うには、2 回目の前にも `select` の手順が必要です |
 | `paste` | `.tap()` のあと、編集メニューがまだ出ていなければ `.press(forDuration: 0.6)` で長押しを加え、`app.staticTexts["Paste"]` の出現を `waitForExistence(timeout: 5.0)` で待ってからタップし、編集メニューから貼り付けます。ドライバーと同じ方法です。`select`、`copy`、`paste` のラベルは英語なので、ほかの言語にローカライズしたアプリでは書き換えが必要です |
+| `press` | `into` があれば `.tap()` し、`app.typeText(XCUIKeyboardKey.<key>.rawValue)` を `count` 回分送ります。生成するのは iOS バックエンドが宣言するキー（`Enter`、`Space`、`Backspace`）だけで、ほかのキーは `CodegenError` で失敗します（BE-0527） |
 | `back` | OS のナビゲーション戻るボタンを tap します。XCUITest ドライバが実行時に tap するのと同じ要素（共有定数、BE-0210） |
 | `navigate` | `// TODO: navigate(url: …) — web-only; not generated`（BE-0464） |
 | `openUrl` | `if #available(iOS 16.4, *)` の中の `app.open(URL(string: "<url>")!)`。それより前のシステムでは `XCTFail` にします。ランナーの `/app/openUrl` ルートと同じ呼び出しです。`${...}` トークンを含む値は `// TODO` になります（BE-0487） |
@@ -233,6 +234,7 @@ test.describe('Components', () => {
 | `select` | `await loc.selectText()`。web における全選択の対応物です（BE-0265） |
 | `copy` | `await page.keyboard.press('ControlOrMeta+c')` |
 | `paste` | フォーカス + `await page.keyboard.press('ControlOrMeta+v')` |
+| `press` | `into` があればフォーカスし、`await page.keyboard.press('<Key>')` を `count` 回出力します。語彙は Playwright のキー名そのものです（BE-0527） |
 | `back` | `await page.goBack()`。ブラウザ履歴で、ドライバの `back()` と同じ基本操作です（BE-0210） |
 | `navigate` | `await page.goto(new URL('<value>', BASE_URL).toString())`。ドライバが `baseUrl` を基準に解決するのと同じ規則で、値を `BASE_URL` を基準に解決します。`${...}` トークンを含む値は、生成したテストに展開元の値がないので `// TODO` になります（BE-0464） |
 | `openUrl` | `// TODO: openUrl('<url>') — iOS / Android only; not generated`。web バックエンドは `navigate` でページを開きます（BE-0487） |
@@ -659,6 +661,7 @@ Gradle 自身のレポートとあわせて回収済みのディレクトリを�
 | `select` | `.click()` + `device.pressKeyCode(KeyEvent.KEYCODE_A, KeyEvent.META_CTRL_ON)`（BE-0265） |
 | `copy` | `device.pressKeyCode(KeyEvent.KEYCODE_C, KeyEvent.META_CTRL_ON)` |
 | `paste` | `.click()` + `device.pressKeyCode(KeyEvent.KEYCODE_V, KeyEvent.META_CTRL_ON)` |
+| `press` | `into` があれば `.click()` し、`device.pressKeyCode(KeyEvent.KEYCODE_…)` を出力します。`count` が 2 以上なら `repeat(count) { … }` で囲みます。キーコードは adb ドライバーと同じです（BE-0527） |
 | `back` | `device.pressBack()`。UI Automator ネイティブのシステム戻る操作で、adb ドライバの `keyevent 4` に対応します（BE-0210） |
 | `navigate` | `// TODO: navigate(url: …) — web-only; not generated`（BE-0464） |
 | `openUrl` | `// TODO: openUrl("<url>") — am start VIEW intent; not generated`。driver が送る受け取り先を絞った intent を、生成したテストから送る経路がないためです（BE-0487） |

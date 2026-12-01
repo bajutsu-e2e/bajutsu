@@ -71,6 +71,20 @@ The two mobile backends differ in what they support.
 | `multiTouch` | two-finger gestures (pinch / rotate) | ✅ | ✅ | ✅ | ✅ |
 | `webView` | query and tap the DOM inside a WebView the app embeds; granted per run, by the BajutsuKit WebView bridge on iOS (BE-0037) and over the Chrome DevTools Protocol on Android (BE-0482), so no backend declares it statically | — | — | — | — |
 | `textSelection` | select-all + clipboard copy and paste on the focused field | ✅ | ✅ | ✅ | ✅ |
+| `pressKey.Enter` | send the `Enter` key with `press` (BE-0527) | ✅ | ✅ | ✅ | ✅ |
+| `pressKey.Escape` | send the `Escape` key with `press` (BE-0527) | — | ✅ | ✅ | ✅ |
+| `pressKey.Tab` | send the `Tab` key with `press` (BE-0527) | — | ✅ | ✅ | ✅ |
+| `pressKey.Space` | send the `Space` key with `press` (BE-0527) | ✅ | ✅ | ✅ | ✅ |
+| `pressKey.Backspace` | send the `Backspace` key with `press` (BE-0527) | ✅ | ✅ | ✅ | ✅ |
+| `pressKey.Delete` | send the `Delete` key with `press` (BE-0527) | — | ✅ | ✅ | ✅ |
+| `pressKey.ArrowUp` | send the `ArrowUp` key with `press` (BE-0527) | — | ✅ | ✅ | ✅ |
+| `pressKey.ArrowDown` | send the `ArrowDown` key with `press` (BE-0527) | — | ✅ | ✅ | ✅ |
+| `pressKey.ArrowLeft` | send the `ArrowLeft` key with `press` (BE-0527) | — | ✅ | ✅ | ✅ |
+| `pressKey.ArrowRight` | send the `ArrowRight` key with `press` (BE-0527) | — | ✅ | ✅ | ✅ |
+| `pressKey.Home` | send the `Home` key with `press` (BE-0527) | — | ✅ | ✅ | ✅ |
+| `pressKey.End` | send the `End` key with `press` (BE-0527) | — | ✅ | ✅ | ✅ |
+| `pressKey.PageUp` | send the `PageUp` key with `press` (BE-0527) | — | ✅ | ✅ | ✅ |
+| `pressKey.PageDown` | send the `PageDown` key with `press` (BE-0527) | — | ✅ | ✅ | ✅ |
 | `selectOption` | set a native `<select>` by value (web only) | — | — | ✅ | ✅ |
 | `urlNavigation` | open a URL mid-scenario with `navigate` (web only; BE-0464) | — | — | ✅ | ✅ |
 | `openUrl` | hand a URL to the operating system mid-scenario with `openUrl` (iOS and Android; BE-0487) | ✅ | ✅ | — | ✅ |
@@ -180,6 +194,10 @@ The check gates only the **hard** requirements the capability set cleanly decide
   coordinate-only for these and refuses all three.
   `delete` / `clear` stay ungated, because every backend
   backs `delete_text`.
+- A `press` step needs the token for its own key, `pressKey.<Key>` (BE-0527).
+  The check follows `app:` blocks and `interrupts` recovery steps too.
+  Preflight stops a `press` inside a `web:` block whatever the backend declares.
+  The WebView context sends no keys.
 - A `visual` assertion needs `screenshot`.
 - `handleSystemAlert` needs the `handleSystemAlert` token, which only xcuitest declares.
 - `setPickerValue` needs the `pickerWheel` token, which xcuitest and adb declare.

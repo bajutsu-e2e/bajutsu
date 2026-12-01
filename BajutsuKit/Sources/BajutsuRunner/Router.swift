@@ -56,6 +56,8 @@ final class Router {
             return handleType(request)
         case ("POST", "/deleteText"):
             return handleDeleteText(request)
+        case ("POST", "/pressKey"):
+            return handlePressKey(request)
         case ("POST", "/setPickerValue"):
             return handleSetPickerValue(request)
         case ("POST", "/interruptionPolicy"):
@@ -343,6 +345,20 @@ final class Router {
             return .error(400, "missing or non-positive count")
         }
         return tapResultResponse(onMainCatching { self.provider.deleteText(count: count) })
+    }
+
+    private func handlePressKey(_ request: HTTPRequest) -> HTTPResponse {
+        guard let body = request.body,
+              let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else {
+            return .error(400, "missing or invalid JSON body")
+        }
+        guard let key = json["key"] as? String, PressKeys.names.contains(key) else {
+            return .error(400, "missing or unknown key")
+        }
+        guard let count = (json["count"] as? NSNumber)?.intValue, count > 0 else {
+            return .error(400, "missing or non-positive count")
+        }
+        return tapResultResponse(onMainCatching { self.provider.pressKey(key, count: count) })
     }
 
     // Set a picker wheel to a named row (BE-0356). `handleTap`'s store-lookup handle shape, over the

@@ -34,6 +34,7 @@ final class FakeElementProvider: ElementProviding {
     var scrollCalls: [(fromX: Double, fromY: Double, toX: Double, toY: Double)] = []
     var typeCalls: [String] = []
     var deleteTextCalls: [Int] = []
+    var pressKeyCalls: [(key: String, count: Int)] = []
     // The picker-wheel rows `setPickerValue` records, and the result it reports (BE-0356). Kept apart
     // from the shared `tapResult` so a test can script a `.valueNotFound` wheel without changing what
     // every other actuation returns.
@@ -128,6 +129,11 @@ final class FakeElementProvider: ElementProviding {
 
     func deleteText(count: Int) -> TapResult {
         deleteTextCalls.append(count)
+        return tapResult
+    }
+
+    func pressKey(_ key: String, count: Int) -> TapResult {
+        pressKeyCalls.append((key, count))
         return tapResult
     }
 

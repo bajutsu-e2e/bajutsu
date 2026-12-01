@@ -330,6 +330,34 @@ final class XcuitestElementProvider: ElementProviding {
         return .ok
     }
 
+    func pressKey(_ key: String, count: Int) -> TapResult {
+        // Typed on the app, like `deleteText`: the orchestrator taps a `press` step's `into` first,
+        // so the key lands on whatever that left focused (BE-0527).
+        guard let mapped = Self.pressKeys[key] else { return .notFound }
+        app.typeText(String(repeating: mapped.rawValue, count: count))
+        return .ok
+    }
+
+    // The `XCUIKeyboardKey` for each `press` name. `Enter` is `.return`, not `.enter` (the keypad's
+    // Enter), and `Backspace` is `.delete`, the backspace `deleteText` types; `Delete` is the forward
+    // delete.
+    private static let pressKeys: [String: XCUIKeyboardKey] = [
+        "Enter": .return,
+        "Escape": .escape,
+        "Tab": .tab,
+        "Space": .space,
+        "Backspace": .delete,
+        "Delete": .forwardDelete,
+        "ArrowUp": .upArrow,
+        "ArrowDown": .downArrow,
+        "ArrowLeft": .leftArrow,
+        "ArrowRight": .rightArrow,
+        "Home": .home,
+        "End": .end,
+        "PageUp": .pageUp,
+        "PageDown": .pageDown,
+    ]
+
     func setPickerValue(backingElement: AnyObject, value: String) -> TapResult {
         guard let backing = backingElement as? PositionPathBacking else { return .notFound }
         guard let el = liveElement(for: backing) else { return .stale }

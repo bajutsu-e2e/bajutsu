@@ -300,6 +300,9 @@ final class AlertResolutionTests: XCTestCase {
             ("deleteText", {
                 _ = try await self.handler.deleteText(.init(body: .json(.init(count: 1))))
             }),
+            ("pressKey", {
+                _ = try await self.handler.pressKey(.init(body: .json(.init(key: "Tab", count: 1))))
+            }),
         ]
         for (name, actuate) in actuations {
             _ = try await read()

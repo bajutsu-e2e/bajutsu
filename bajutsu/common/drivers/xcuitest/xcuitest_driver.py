@@ -85,6 +85,14 @@ _EDIT_MENU_PRESS = 0.6
 _EDIT_MENU_LABELS = PASTE_MENU_LABELS | SELECT_ALL_MENU_LABELS | COPY_MENU_LABELS
 
 
+# The `press` keys a Simulator measurement showed reaching the app through the runner's `/pressKey`
+# (BE-0527; iOS 27.0, default keyboard setting). The caret keys, Delete, and Tab arrived and changed
+# nothing, and Escape found no keyboard focus to type into over a sheet, so they stay undeclared and
+# preflight blocks them with a clear error.
+IOS_PRESS_KEYS: tuple[str, ...] = ("Enter", "Space", "Backspace")
+IOS_PRESS_KEY_CAPABILITIES = frozenset(base.press_key_capability(k) for k in IOS_PRESS_KEYS)
+
+
 class XcuitestDriver:
     """Driver for the iOS Simulator via a resident XCUITest runner (semantic, identifier-based)."""
 
@@ -134,6 +142,7 @@ class XcuitestDriver:
         | base.DEVICE_CONTROL_ALL
         | base.IOS_PERMISSION_CAPABILITIES
         | base.SIMCTL_EVIDENCE_CAPABILITIES
+        | IOS_PRESS_KEY_CAPABILITIES
     )
 
     def __init__(
@@ -1127,10 +1136,14 @@ class XcuitestDriver:
         # re-issuing the actuate call (BE-0210).
         self.tap({"id": base.OS_BACK_BUTTON})
 
-    def press_key(self, key: str, count: int) -> None:  # noqa: ARG002  # Driver shape
-        # TODO(BE-0527): map the vocabulary onto iOS key events. Until then this backend declares
-        # no `pressKey.*` token, so preflight stops a `press` before it reaches here.
-        raise base.UnsupportedAction(f"press {key} is not supported on this backend yet")
+    def press_key(self, key: str, count: int) -> None:
+        # The runner types the key's `XCUIKeyboardKey` on the app, `count` times (BE-0527).
+        self._actuations.record(
+            Actuation(gesture="pressKey", via="key", unit=_UNIT, key=key, count=count)
+        )
+        reply = self._transport("POST", "/pressKey", {"key": key, "count": count})
+        if reply.status != _OK:
+            raise XcuitestChannelError(f"pressKey {key} failed ({reply.status})")
 
     def goto(self, url: str) -> None:  # noqa: ARG002  # Driver shape
         # An iOS deep link is `openUrl` (BE-0487), not a `navigate` alias.

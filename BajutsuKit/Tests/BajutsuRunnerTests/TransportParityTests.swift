@@ -252,8 +252,14 @@ final class TransportParityTests: XCTestCase {
             try reference("POST", "/deleteText", json: ["count": 3]),
             "/deleteText"
         )
+        try assertSame(
+            try wire("POST", "/pressKey", json: ["key": "Tab", "count": 2]),
+            try reference("POST", "/pressKey", json: ["key": "Tab", "count": 2]),
+            "/pressKey"
+        )
         XCTAssertEqual(provider.typeCalls, ["hello"])
         XCTAssertEqual(provider.deleteTextCalls, [3])
+        XCTAssertEqual(provider.pressKeyCalls.map(\.key), ["Tab"])
     }
 
     /// The alert pair resolves against a store of its own (BE-0316), so reading a handle minted by

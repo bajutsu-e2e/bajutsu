@@ -224,6 +224,12 @@ final class APIHandlerParityTests: XCTestCase {
                 guard case .ok(let ok) = out, case .json(let p) = ok.body else { throw ParityError.shape }
                 return try self.generated(p)
             }),
+            ("/pressKey", "/pressKey", ["key": "Enter", "count": 1], {
+                let out = try await APIHandler(provider: FakeElementProvider())
+                    .pressKey(.init(body: .json(.init(key: "Enter", count: 1))))
+                guard case .ok(let ok) = out, case .json(let p) = ok.body else { throw ParityError.shape }
+                return try self.generated(p)
+            }),
         ]
         for (name, path, body, run) in cases {
             assertSame(
@@ -427,6 +433,15 @@ final class APIHandlerParityTests: XCTestCase {
         assertSame(
             try legacy("POST", "/deleteText", body: ["count": 0], provider: FakeElementProvider()),
             try generated(payload), "/deleteText (count 0)"
+        )
+        let unknown = try await APIHandler(provider: FakeElementProvider())
+            .pressKey(.init(body: .json(.init(key: "F1", count: 1))))
+        guard case .badRequest(let badKey) = unknown, case .json(let keyPayload) = badKey.body else {
+            return XCTFail("expected a 400 for a key outside the vocabulary")
+        }
+        assertSame(
+            try legacy("POST", "/pressKey", body: ["key": "F1", "count": 1], provider: FakeElementProvider()),
+            try generated(keyPayload), "/pressKey (unknown key)"
         )
     }
 

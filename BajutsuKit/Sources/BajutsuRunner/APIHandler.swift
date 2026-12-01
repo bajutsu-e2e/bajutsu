@@ -297,6 +297,25 @@ final class APIHandler: APIProtocol {
         return .ok(.init(body: .json(actuationReply(result))))
     }
 
+    func pressKey(
+        _ input: Operations.pressKey.Input
+    ) async throws -> Operations.pressKey.Output {
+        let request: Components.Schemas.PressKeyRequest
+        switch input.body { case .json(let body): request = body }
+        let key = request.key
+        guard PressKeys.names.contains(key) else {
+            return .badRequest(.init(body: .json(.init(status: .error, message: "missing or unknown key"))))
+        }
+        let count = request.count
+        guard count > 0 else {
+            return .badRequest(
+                .init(body: .json(.init(status: .error, message: "missing or non-positive count")))
+            )
+        }
+        let result = await appActuation { self.provider.pressKey(key, count: count) }
+        return .ok(.init(body: .json(actuationReply(result))))
+    }
+
     /// Move a picker wheel to the row carrying `value` (BE-0356). Unlike the other actuations this
     /// can report `value-not-found`: the wheel resolved and moved, but never showed the value.
     func setPickerValue(

@@ -68,11 +68,12 @@
 
 | フィールド | 意味 |
 |---|---|
-| `gesture` | ドライバのプリミティブ。`tap`、`doubleTap`、`longPress`、`swipe`、`scroll`、`pinch`、`rotate`、文字系のプリミティブ、`selectOption`、`setPickerValue`、`systemAlert`、`back`、`navigate`、`openUrl` |
-| `via` | ジェスチャが対象へ届いた方法。`coordinate`（ドライバが点を計算して送った）、`handle`（XCUITest がスナップショットの handle を操作した）、`identity`（Android の端末が要素を解決して点を選んだ）、`bridge`（WebView を要素 id で呼んだ）、`focused`（フォーカスを持つ入力欄に対する文字系のプリミティブ）、`key`、`history`、`url`（`navigate` によるページの読み込み、または `openUrl` による OS への URL の受け渡し。URL 自体は記録しません） |
+| `gesture` | ドライバのプリミティブ。`tap`、`doubleTap`、`longPress`、`swipe`、`scroll`、`pinch`、`rotate`、文字系のプリミティブ、`selectOption`、`setPickerValue`、`systemAlert`、`back`、`navigate`、`openUrl`、`pressKey` |
+| `via` | ジェスチャが対象へ届いた方法。`coordinate`（ドライバが点を計算して送った）、`handle`（XCUITest がスナップショットの handle を操作した）、`identity`（Android の端末が要素を解決して点を選んだ）、`bridge`（WebView を要素 id で呼んだ）、`focused`（フォーカスを持つ入力欄に対する文字系のプリミティブ）、`key`（キーイベント。Android のシステムの戻る操作と、`press` ステップ）、`history`、`url`（`navigate` によるページの読み込み、または `openUrl` による OS への URL の受け渡し。URL 自体は記録しません） |
 | `unit` | 座標系。`point`（iOS）、`pixel`（Android）、`cssPixel`（ブラウザのページ、または WebView 自身の空間） |
 | `points` | ドライバが送った座標を順に並べたもの。タップは 1 点、ドラッグは始点と終点の 2 点です。二本指のジェスチャでは、2 つの接触点そのものではなく、そこから導いた単一のアンカーを記録します |
 | `frame` / `target` | 解決した要素の領域と、そのアクセシビリティ識別子 |
+| `key` / `count` | `press` ステップのキーの名前と、送った回数（BE-0527）。キーは固定の語彙の名前で、シナリオが書いた文字列は入りません |
 | `accepted` | その試行をプラットフォームが受け入れたかどうか。答えを返す 2 つの経路（XCUITest の handle 操作と Android の端末側エンドポイント）で設定されます。拒否された試行は打ち消し線で表示されるので、stale で再試行したタップが複数回のタップには見えません。`None` はその経路が個別の答えを返さなかったことを意味します |
 | `substitution` | 操作した要素が、ドライバの既定の規則が指すはずだった要素と異なる理由。拒まれたタップが、frame の内側にある到達可能な名前付きの子孫 1 つへ振り向けられたときに `soleHittableDescendant` になります。読み手はどちらも表示します。レポートは `via` の隣のバッジとして、`trace` のタイムラインは `↷<トークン>` として出します。通常の経路では付きません。`schemaVersion` 7 より前に記録された実行にも付かず、どちらも「置き換えは起きていない」と読めます |
 | `duration_s` / `scale` / `radians` | ジェスチャが持つ場合の、位置以外のパラメータ |

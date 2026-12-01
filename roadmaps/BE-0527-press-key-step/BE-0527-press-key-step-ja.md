@@ -7,9 +7,9 @@
 |---|---|
 | 提案 | [BE-0527](BE-0527-press-key-step-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **実装中** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0527") |
-| 実装 PR | [#2679](https://github.com/bajutsu-e2e/bajutsu/pull/2679)（単位 1–3） |
+| 実装 PR | [#2679](https://github.com/bajutsu-e2e/bajutsu/pull/2679)（単位 1–6） |
 | トピック | シナリオ記述機能 |
 | 関連 | [BE-0464](../BE-0464-web-navigate-step/BE-0464-web-navigate-step-ja.md)、[BE-0265](../BE-0265-text-editing-steps/BE-0265-text-editing-steps-ja.md)、[BE-0489](../BE-0489-paste-step/BE-0489-paste-step-ja.md)、[BE-0128](../BE-0128-device-step-capability-preflight/BE-0128-device-step-capability-preflight-ja.md)、[BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities-ja.md)、[BE-0062](../BE-0062-playwright-codegen/BE-0062-playwright-codegen-ja.md) |
 <!-- /BE-METADATA -->
@@ -171,25 +171,35 @@ web ビューのコンテキストドライバーは、テキスト編集ステ�
 - [x] シナリオモデル、ロード時の検証、preflight の検査
 - [x] ドライバーのメソッド、web バックエンドとキーのトークン、actuation のフィールド
 - [x] Android バックエンドの対応づけとキーのトークン
-- [ ] iOS のランナーエンドポイント、ドライバーの対応づけ、キーのトークン
-- [ ] 3 つのエミッターのコード生成
-- [ ] 日英のドキュメントとショーケースのシナリオ
+- [x] iOS のランナーエンドポイント、ドライバーの対応づけ、キーのトークン
+- [x] 3 つのエミッターのコード生成
+- [x] 日英のドキュメントとショーケースのシナリオ
 
 ログ：
 
-- 提案。
-- [#2679](https://github.com/bajutsu-e2e/bajutsu/pull/2679) — 単位 1 と 2 を実装しました。`press` ステップは 14 キーの語彙、上限 50 の `count`、省略できる
-  `into` を持ってロードされます。preflight は、キーごとに `pressKey.<Key>` トークンで `app:` ブロックと
-  割り込みの中まで判定し、`web:` 内の `press` は位置で拒否します。すべてのドライバーに `press_key`
-  が加わりました。web バックエンドとフェイクドライバーは 14 個のトークンをすべて宣言し、actionLog は
-  `key` と `count` を持つ `pressKey` を記録します。Playwright のキーボード配列には `Space` を含む語彙の
-  名前がすべてあることを確かめました。adb と XCUITest のドライバーは、単位 3 と 4 で対応づけとトークンが
-  入るまで `UnsupportedAction` を送出します。
-- [#2679](https://github.com/bajutsu-e2e/bajutsu/pull/2679) — 同じ PR で単位 3 を実装しました。adb
-  バックエンドは、上の表のキーコードを 1 回の `input keyevent` で `count` 回送ります。14 個の
-  トークンもすべて宣言します。キーで画面が
-  何も変わらない場合があるため、読み取りのバリアは `select_all` と同じく、デバイスの時計が応答した
-  ときだけ張ります。`pressKey` の記録は、どのバックエンドでも `key` チャネルにそろえました。
+- 提案
+- [#2679](https://github.com/bajutsu-e2e/bajutsu/pull/2679)：単位 1 と 2
+  - `press` ステップ：14 キーの語彙、上限 50 の `count`、省略できる `into`
+  - preflight の判定：キーごとの `pressKey.<Key>` トークン。`app:` ブロックと割り込みの中まで対象
+  - `web:` 内の `press`：位置で停止
+  - ドライバー：すべてに `press_key` を追加。web バックエンドとフェイクドライバーは 14 トークンを宣言
+  - actionLog の記録：`key` と `count` を持つ `pressKey`
+  - Playwright のキーボード配列：`Space` を含む語彙の名前をすべて確認
+- [#2679](https://github.com/bajutsu-e2e/bajutsu/pull/2679)：単位 3
+  - adb バックエンド：キーコードを 1 回の `input keyevent` で `count` 回送信。14 トークンを宣言
+  - 読み取りのバリア：`select_all` と同じく、デバイスの時計が応答したときだけ設定
+  - `pressKey` の記録：どのバックエンドでも `key` チャネル
+- [#2679](https://github.com/bajutsu-e2e/bajutsu/pull/2679)：単位 4〜6、項目の完了
+  - 単位 4：iOS のランナーに `POST /pressKey` を追加。2 つのトランスポートで応答
+  - 単位 4 の計測：iOS 27.0 の Simulator で、生成した XCUITest を標準のキーボード設定のまま実行
+  - 計測の結果：アプリに届いたキーは `Enter`、`Space`、`Backspace` の 3 つ
+  - 届かなかったキー：カーソル移動のキー、`Delete`、`Tab`、シートの上の `Escape`
+  - 単位 4 の宣言：iOS Simulator の経路は 3 つのトークン。実機と WebDriver の経路は宣言なし
+  - 今後の余地：ハードウェアキーボードを接続した状態での計測による、対応キーの拡大
+  - 単位 5：Playwright、UI Automator、XCUITest の 3 エミッターがネイティブのキー入力を出力
+  - 単位 5 の制約：iOS バックエンドが宣言しないキーは、XCUITest のエミッターが `CodegenError` で拒否
+  - 単位 6：日英のドキュメントへの記載と、web デモの `<dialog>` と `press.yaml` の追加
+  - `press.yaml` の確認：入力欄の編集と `Escape` によるダイアログの終了を Chromium で実行し、成功
 
 ## 参考
 

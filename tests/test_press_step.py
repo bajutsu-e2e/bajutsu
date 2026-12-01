@@ -139,11 +139,9 @@ def test_report_row_and_trace_show_the_key_and_count() -> None:
 
 def test_backends_without_a_key_mapping_raise_unsupported() -> None:
     from bajutsu.common.drivers.webview.web_context_driver import WebContextDriver
-    from bajutsu.common.drivers.xcuitest.xcuitest_driver import XcuitestDriver
     from bajutsu.common.drivers.xcuitest_live.xcuitest_live_driver import XcuitestLiveDriver
 
     classes: tuple[type[base.Driver], ...] = (
-        XcuitestDriver,
         XcuitestLiveDriver,
         WebContextDriver,
     )
@@ -187,3 +185,77 @@ def test_android_maps_every_press_key_to_a_key_code() -> None:
     assert set(adb.PRESS_KEYCODES) == set(PRESS_KEYS)
     assert len(set(adb.PRESS_KEYCODES.values())) == len(PRESS_KEYS)
     assert base.PRESS_KEY_CAPABILITIES <= AdbDriver.CAPABILITIES
+
+
+def test_a_real_ios_device_and_the_live_route_declare_no_press_keys() -> None:
+    from bajutsu.common.backends import capabilities_for_route
+
+    for route in ("ios-device", "ios-live"):
+        assert not capabilities_for_route(route) & base.PRESS_KEY_CAPABILITIES
+    assert base.press_key_capability("Enter") in capabilities_for_route("ios-simulator")
+    assert capabilities_for_route("android-emulator") >= base.PRESS_KEY_CAPABILITIES
+
+
+@pytest.mark.parametrize(
+    ("emit", "expected"),
+    [
+        (
+            "playwright",
+            [
+                "await page.getByTestId('f').focus();",
+                "await page.keyboard.press('Tab');",
+                "await page.keyboard.press('Tab');",
+            ],
+        ),
+        (
+            "uiautomator",
+            ['act(byId("f")).click()', "repeat(2) { device.pressKeyCode(KeyEvent.KEYCODE_TAB) }"],
+        ),
+    ],
+)
+def test_codegen_emits_the_native_key_press(emit: str, expected: list[str]) -> None:
+    from bajutsu.codegen import playwright, uiautomator
+    from bajutsu.common.scenario import Press
+
+    press = Press.model_validate({"key": "Tab", "count": 2, "into": {"id": "f"}})
+    module = playwright if emit == "playwright" else uiautomator
+    assert module._press(press) == expected
+
+
+def test_xcuitest_codegen_emits_a_declared_key_and_refuses_the_rest() -> None:
+    from bajutsu.codegen.common.codegen_error import CodegenError
+    from bajutsu.codegen.xcuitest import _press
+    from bajutsu.common.scenario import Press
+
+    assert _press(Press.model_validate("Enter")) == [
+        "app.typeText(XCUIKeyboardKey.return.rawValue)"
+    ]
+    assert _press(Press.model_validate({"key": "Space", "count": 3, "into": {"id": "f"}})) == [
+        'el("f").tap()',
+        "app.typeText(String(repeating: XCUIKeyboardKey.space.rawValue, count: 3))",
+    ]
+    with pytest.raises(CodegenError, match="press Escape"):
+        _press(Press.model_validate("Escape"))
+
+
+def test_codegen_press_without_into_and_with_an_untranslatable_selector() -> None:
+    from bajutsu.codegen import playwright, uiautomator
+    from bajutsu.common.scenario import Press
+
+    once = Press.model_validate("Escape")
+    assert playwright._press(once) == ["await page.keyboard.press('Escape');"]
+    assert uiautomator._press(once) == ["device.pressKeyCode(KeyEvent.KEYCODE_ESCAPE)"]
+    # A `within` scope has no translation in either emitter, so each says so instead of guessing.
+    scoped = Press.model_validate({"key": "Tab", "into": {"id": "f", "within": {"id": "w"}}})
+    for module in (playwright, uiautomator):
+        (line,) = module._press(scoped)
+        assert line.startswith("// TODO")
+
+
+def test_each_emitter_routes_a_press_step_to_its_key_press() -> None:
+    from bajutsu.codegen import playwright, uiautomator, xcuitest
+
+    step = Step.model_validate({"press": "Enter"})
+    assert playwright._emit_step(step) == ["await page.keyboard.press('Enter');"]
+    assert uiautomator._emit_step(step) == ["device.pressKeyCode(KeyEvent.KEYCODE_ENTER)"]
+    assert xcuitest._emit_step(step) == ["app.typeText(XCUIKeyboardKey.return.rawValue)"]

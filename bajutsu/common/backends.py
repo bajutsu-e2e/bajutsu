@@ -370,6 +370,9 @@ def capabilities_for_route(route: str) -> frozenset[str]:
             - base.IOS_PERMISSION_CAPABILITIES
             - base.SIMCTL_EVIDENCE_CAPABILITIES
             - {base.Capability.DEVICE_GROUP}
+            # The `press` keys were measured on a Simulator only (BE-0527); a physical device has
+            # not shown them reaching an app, so it declares none until a measurement there does.
+            - base.PRESS_KEY_CAPABILITIES
         )
     if route in ("android-emulator", "android-device"):
         return capabilities_for("adb")

@@ -33,7 +33,8 @@ def _all_tokens() -> set[str]:
         for name, value in vars(base.Capability).items()
         if name.isupper() and isinstance(value, str)
     }
-    return named | {base.permission_capability(s) for s in base.PERMISSION_SERVICES}
+    permissions = {base.permission_capability(s) for s in base.PERMISSION_SERVICES}
+    return named | permissions | base.PRESS_KEY_CAPABILITIES
 
 
 def _rows(page: Path, marker: str = _MARKER) -> dict[str, tuple[str, str, str]]:
