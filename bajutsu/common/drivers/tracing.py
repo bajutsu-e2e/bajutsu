@@ -24,10 +24,11 @@ from typing import Any, get_protocol_members
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.actuation import ActuationReporter
 
-# The `Driver` protocol's own methods (`base.Driver`), plus the two capability-protocol methods
-# BE-0407's trace_run.py also measured — `drain_interruptions` / `settled_query` — present only on
-# a driver that opts into the matching capability protocol. Fixed set, not introspected from the
-# protocol at runtime, so a traced call is decided by a plain membership check.
+# The `Driver` protocol's own methods (`base.Driver`), plus the capability-protocol methods a trace
+# should also measure — `drain_interruptions` / `settled_query` (BE-0407's trace_run.py) and
+# `render_grid` (BE-0547) — each present only on a driver that opts into the matching capability
+# protocol. Fixed set, not introspected from the protocol at runtime, so a traced call is decided by
+# a plain membership check.
 _TRACED_METHODS = frozenset(
     {
         "query",
@@ -60,6 +61,7 @@ _TRACED_METHODS = frozenset(
         "dismiss_blocking_tip",
         "wait_for",
         "screenshot",
+        "render_grid",
         "capabilities",
         "drain_interruptions",
         "settled_query",
@@ -90,6 +92,7 @@ _PROTOCOLS: tuple[type, ...] = (
     base.RawSourceProvider,
     base.ReadLagProvider,
     base.ReadOrderProvider,
+    base.RenderGridProvider,
     base.SettledCacheInvalidator,
     base.SettledReadProvider,
     base.ViewportProvider,

@@ -70,6 +70,7 @@ from .element_not_found import ElementNotFound
 from .element_not_tappable import ElementNotTappable
 from .evidence_provider import EvidenceProvider
 from .gave_up_alert import GaveUpAlert
+from .grid_comparison import ChangedArea, changed_area
 from .interruption_policy_target import InterruptionPolicyTarget
 from .manual_step_required import ManualStepRequired
 from .notification_banner_blocking import NotificationBannerBlocking
@@ -78,6 +79,8 @@ from .raw_source import RawSource
 from .raw_source_provider import RawSourceProvider
 from .read_lag_provider import ReadLagProvider
 from .read_order_provider import ReadOrderProvider
+from .render_grid import RenderGrid
+from .render_grid_provider import RenderGridProvider
 from .resolving_read import (
     ResolveMode,
     ResolvingRead,
@@ -116,6 +119,7 @@ __all__ = [
     "BackgroundScreenshotProvider",
     "BannerDismissalReporter",
     "Capability",
+    "ChangedArea",
     "ChannelHealthReporter",
     "CssSelectorUnsupported",
     "DisplayScaleProvider",
@@ -137,6 +141,8 @@ __all__ = [
     "RawSourceProvider",
     "ReadLagProvider",
     "ReadOrderProvider",
+    "RenderGrid",
+    "RenderGridProvider",
     "ResolveMode",
     "ResolvingRead",
     "Selector",
@@ -148,6 +154,7 @@ __all__ = [
     "Trait",
     "UnsupportedAction",
     "ViewportProvider",
+    "changed_area",
     "contains",
     "deadline_ticks",
     "default_wait_for",
