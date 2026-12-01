@@ -17,7 +17,8 @@
 >
 > - **Every item's status** lives on the
 >   [roadmap dashboard](https://bajutsu-e2e.github.io/bajutsu/api/roadmap.html), not on this page.
->   An item moves from Approved through In progress to Implemented, or ends as Deferred or Rejected.
+>   An item moves from Approved to Implemented, or ends as Deferred or Rejected. In progress marks
+>   one whose delivery has only partly landed.
 >   The dashboard lets you browse, filter, and search every item, grouped by topic with live progress
 >   bars. This page covers what a roadmap item *is* and how to add one, never a snapshot of who stands
 >   where.
