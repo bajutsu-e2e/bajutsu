@@ -80,6 +80,7 @@ from bajutsu.common.devices import errors as device_errors
 from bajutsu.common.devices import facts as device_facts
 from bajutsu.common.devices.browsers import BROWSER_KINDS
 from bajutsu.common.drivers import base
+from bajutsu.common.evidence.patterns import PatternCounter, PatternMasker
 from bajutsu.common.github import actions as github_actions
 from bajutsu.common.orchestrator import (
     DEFAULT_ALERT_POLL_INTERVAL,
@@ -612,6 +613,8 @@ def _resolve_target_effs(
     twice; every other target gets them applied here, so a run's single web target still sees them
     when it is not the primary — `_reject_web_flags_across_targets` is what refuses them outright
     once a run declares two web targets, since which one they would mean has no answer there.
+
+    Two targets defining one `redact.patterns` rule differently exits 2 here too (BE-0539).
     """
     effs = {primary: primary_eff}
     for s in scenarios:
@@ -620,7 +623,15 @@ def _resolve_target_effs(
                 effs[name] = _resolve_browser(
                     _with_headed(_effective_for(loaded, name), headed), browser
                 )
+    _reject_redact_pattern_conflict(effs)
     return effs
+
+
+def _printed_masker(effs: Mapping[str, Effective]) -> PatternMasker:
+    """The run's `redact.patterns` rules for app text leaving by a route other than a run artifact."""
+    from bajutsu.common.runner.pipeline import union_redact_patterns
+
+    return PatternMasker(union_redact_patterns(effs.values()))
 
 
 def _reject_redact_pattern_conflict(target_effs: Mapping[str, Effective]) -> None:
@@ -2383,6 +2394,8 @@ class _RunPlan:
     matrix: DeviceMatrix | None = None
     # Which app builds and sources this run exercises (BE-0506), read once by `_dispatch`.
     identity: RunIdentity = field(default_factory=RunIdentity)
+    # How often each `redact.patterns` rule matched in this run's artifacts (BE-0539).
+    pattern_counter: PatternCounter = field(default_factory=PatternCounter)
 
 
 def _finish_hooks(plan: _RunPlan) -> None:
@@ -2439,6 +2452,7 @@ def _hook_session_or_exit(
     gate: CommandGate,
     worker: WorkerCapability | None,
     secret_values: list[str],
+    pattern_counter: PatternCounter,
     base_dir: Path | None,
     scenario_targets: set[str],
     component_targets: set[str],
@@ -2461,9 +2475,10 @@ def _hook_session_or_exit(
 
     if not phases_of(target_effs, scenario_targets):
         return None, conditions
-    writer = RunArtifactWriter(
-        runs_dir / run_id, Redactor(_union_redact(target_effs.values()), values=secret_values)
+    redactor = Redactor(
+        _union_redact(target_effs.values()), values=secret_values, counter=pattern_counter
     )
+    writer = RunArtifactWriter(runs_dir / run_id, redactor)
     try:
         session = start_session(
             target_effs,
@@ -2543,6 +2558,7 @@ def _dispatch(plan: _RunPlan) -> tuple[list[RunResult], Path, list[dict[str, str
                 label=plan.label,
                 gate=plan.command_gate,
                 hooks=plan.hooks,
+                pattern_counter=plan.pattern_counter,
             ),
             before.reason,
         )
@@ -2587,6 +2603,7 @@ class _UnstartedRun:
     # The run's hook session, so a run that failed in `beforeRun` still renders the hook block and
     # the link to the log its command wrote (BE-0491).
     hooks: HookSession | None = None
+    pattern_counter: PatternCounter = field(default_factory=PatternCounter)
 
 
 def _fail_before_scenarios(run: _UnstartedRun, message: str) -> NoReturn:
@@ -2615,8 +2632,9 @@ def _fail_before_scenarios(run: _UnstartedRun, message: str) -> NoReturn:
         config_source=run.config_source,
         command_executions=run.gate.records,
         label=run.label or None,
+        pattern_counter=run.pattern_counter,
     )
-    typer.echo(message)
+    typer.echo(_printed_masker({run.eff.target: run.eff}).mask(message))
     typer.echo(f"FAIL  {manifest}")
     raise typer.Exit(2)
 
@@ -2656,6 +2674,7 @@ def _open_pools(plan: _RunPlan) -> dict[str, tuple[LeaseFn, Callable[[], None]]]
                 secret_values=plan.secret_values,
                 provision=setup.device.provision,
                 identity=plan.identity,
+                pattern_counter=plan.pattern_counter,
             )
     except BaseException:
         # `mid_run=True`: a pool that came up before a later one failed to must not have its own
@@ -2722,6 +2741,7 @@ def _dispatch_single(
             workers=plan.workers,
             bindings=plan.secret_bindings,
             secret_values=plan.secret_values,
+            pattern_counter=plan.pattern_counter,
             source_name=plan.source_name,
             description=plan.description,
             plan_sources=plan.plan_sources,
@@ -2781,6 +2801,7 @@ def _dispatch_matrix(
             secret_values=plan.secret_values,
             provision=plan.provision,
             identity=plan.identity,
+            pattern_counter=plan.pattern_counter,
         )
         try:
             return run_all(
@@ -2792,6 +2813,7 @@ def _dispatch_matrix(
                 run_dir=engine_run_dir,
                 bindings=plan.secret_bindings,
                 secret_values=plan.secret_values,
+                pattern_counter=plan.pattern_counter,
                 progress=progress_fn,
                 baselines_dir=plan.baselines_dir,
                 schemas_dir=plan.schemas_dir,
@@ -2825,6 +2847,7 @@ def _dispatch_matrix(
         description=plan.description,
         plan_sources=plan.plan_sources,
         secret_values=plan.secret_values,
+        pattern_counter=plan.pattern_counter,
         label=plan.label or None,
         config_source=plan.config_source,
         identity=plan.identity,
@@ -2913,6 +2936,7 @@ def _dispatch_runs(
         description=plan.description,
         plan_sources=plan.plan_sources,
         secret_values=plan.secret_values,
+        pattern_counter=plan.pattern_counter,
         config_source=plan.config_source,
         identity=plan.identity,
         command_executions=plan.command_gate.records,
@@ -2982,6 +3006,7 @@ def _run_cell(
                 secret_values=plan.secret_values,
                 provision=setup.device.provision,
                 identity=plan.identity,
+                pattern_counter=plan.pattern_counter,
             )
         # Each worker holds one device per participant on a pool for the scenario's whole length.
         demand: dict[tuple[str, tuple[str, ...], str], int] = {}
@@ -3011,6 +3036,7 @@ def _run_cell(
             run_dir=run_dir,
             bindings=plan.secret_bindings,
             secret_values=plan.secret_values,
+            pattern_counter=plan.pattern_counter,
             progress=progress_fn,
             baselines_dir=plan.baselines_dir,
             schemas_dir=plan.schemas_dir,
@@ -3092,6 +3118,11 @@ def _finish(
     """
     for record in not_applicable:
         typer.echo(render_not_applicable(record))
+    masker = _printed_masker({name: setup.eff for name, setup in plan.targets.items()})
+    # The webhook and the CI job summary read each failure text outside the run directory (BE-0539).
+    reported = [
+        replace(r, failure=masker.mask(r.failure)) if masker and r.failure else r for r in results
+    ]
     ok = all(r.ok for r in results) and bool(results or not not_applicable)
     if plan.matrix is not None:
         passed = sum(1 for r in results if r.ok)
@@ -3100,7 +3131,7 @@ def _finish(
         )
         if not results:
             typer.echo("no run executed: every run was not applicable")
-    github_actions.emit(results, manifest.parent / "report.html")  # annotations + summary in CI
+    github_actions.emit(reported, manifest.parent / "report.html")  # annotations + summary in CI
     # Webhook: post-verdict notification (BE-0099).
     if plan.eff.notify:
         from bajutsu.run import notify
@@ -3112,7 +3143,7 @@ def _finish(
         # already imports it across the boundary the same way).
         ran = _run_backend(results)
         notify.emit(
-            results,
+            reported,
             run_id=plan.run_id,
             source_name=plan.source_name,
             backend=ran or plan.actuator,
@@ -3131,7 +3162,7 @@ def _finish(
     # teardown misbehaved is exactly the run someone wants the evidence of.
     teardown = plan.hooks.finished if plan.hooks is not None else None
     if teardown is not None and not teardown.ok:
-        typer.echo(f"afterRun failed: {teardown.reason}")
+        typer.echo(f"afterRun failed: {masker.mask(teardown.reason)}")
         raise typer.Exit(2)
     raise typer.Exit(0 if ok else 1)
 
@@ -3659,7 +3690,6 @@ def run_body(
     }
     eff = target_effs.get(target_name, eff)
     _reject_two_grid_targets(scenarios, target_effs, target_name)
-    _reject_redact_pattern_conflict({**target_effs, target_name: eff})
     # Every declared target's own `secrets` names, not only the primary's — a `${secrets.X}` a step
     # routed elsewhere uses may be declared only on that target's own config (BE-0428).
     secret_bindings, secret_values = _resolve_secrets(target_effs.values())
@@ -3791,7 +3821,8 @@ def run_body(
         )
         # The run id is settled before the hook session, which stamps it into every command's
         # `BAJUTSU_RUN_ID` and names the raw area the commands write their output and logs to.
-        run_id = new_run_id()
+        # One match counter per run (BE-0539), handed to every site that builds a redactor.
+        run_id, pattern_counter = new_run_id(), PatternCounter()
         hook_session, conditions = _hook_session_or_exit(
             {**target_effs, target_name: eff},
             run_id=run_id,
@@ -3799,6 +3830,7 @@ def run_body(
             gate=gate,
             worker=worker,
             secret_values=secret_values,
+            pattern_counter=pattern_counter,
             base_dir=loaded.root or eff.base_dir,
             scenario_targets=sandbox_targets(scenarios, target_name),
             component_targets=component_targets(scenarios, target_name),
@@ -3859,6 +3891,7 @@ def run_body(
                 cancelled=cancelled,
                 worker_failures=worker_failures,
                 matrix=matrix,
+                pattern_counter=pattern_counter,
             )
             # No usage ledger and no token accounting here: since BE-0402 removed the alert guard's
             # vision fallback, nothing in `run` can reach a model, so there is nothing to attribute.

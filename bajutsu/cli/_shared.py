@@ -144,9 +144,10 @@ def _ai_redactor(eff: Effective) -> Redactor:
 
     Same construction as `FileSink`/`pipeline`: the target's `redact` keys plus the literal secret
     values resolved from the environment, so a secret in an element / instruction the model would
-    see is masked exactly as it is in written evidence.
+    see is masked exactly as it is in written evidence. `redact.patterns` matches are numbered
+    rather than replaced, so a step the model writes can get its real value back (BE-0539).
     """
-    return Redactor(eff.redact, values=_secret_values(eff))
+    return Redactor(eff.redact, values=_secret_values(eff)).numbered()
 
 
 def _credential_gap_message(gap: str, eff: Effective) -> str:

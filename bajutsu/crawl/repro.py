@@ -165,8 +165,11 @@ def write_repros(writer: RunArtifactWriter, screen_map: ScreenMap) -> list[str]:
         if scenario is None:
             continue
         artifact = f"crashes/{name}.yaml"
+        # No `redact.patterns` (BE-0539): a masked typed value or label would stop the replay.
         writer.write_text(
-            artifact, dump_scenario_file([scenario], description=f"Crash repro from crawl: {name}")
+            artifact,
+            dump_scenario_file([scenario], description=f"Crash repro from crawl: {name}"),
+            patterns=False,
         )
         written.append(artifact)
     return written

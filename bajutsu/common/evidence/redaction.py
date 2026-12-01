@@ -14,13 +14,23 @@ import binascii
 import copy
 import html
 import json
+import logging
 import re
 import urllib.parse
 from collections.abc import Sequence
 from typing import Any
 
 from bajutsu.common.drivers import base
+from bajutsu.common.evidence.patterns import (
+    PatternCounter,
+    PatternMasker,
+    PlaceholderTable,
+    Scope,
+    mask_tree,
+)
 from bajutsu.common.scenario import Redact
+
+_logger = logging.getLogger(__name__)
 
 PLACEHOLDER = "[REDACTED]"
 
@@ -225,10 +235,30 @@ class Redactor:
     they appear — this catches a secret the app echoes into a log / element / response,
     which key-based patterns alone would miss. Longest values are masked first so a value
     that is a substring of another does not leave a partial leak.
+
+    `redact.patterns` (BE-0539) has entry points of its own (`mask_patterns`, `mask_tree`,
+    `mask_printed`), which the sink runs after the passes above: a rule that rewrote part of a token
+    first would hide it from the credential backstop. `redact_text` and the other `redact_*` methods
+    never apply a rule, so a writer that must keep the author's text intact stays untouched.
+
+    `counter` records how often each rule matched. `placeholders`, set on the AI authoring paths,
+    numbers the placeholders instead of writing each rule's `replace`.
     """
 
-    def __init__(self, redact: Redact | None, values: list[str] | None = None) -> None:
+    def __init__(
+        self,
+        redact: Redact | None,
+        values: list[str] | None = None,
+        *,
+        counter: PatternCounter | None = None,
+        placeholders: PlaceholderTable | None = None,
+    ) -> None:
         redact = redact or Redact()
+        self._rules = PatternMasker(redact.patterns)
+        self._counter = counter
+        self._placeholders = placeholders
+        if counter is not None:
+            counter.register(self._rules.names)
         self._keys: list[str] = [*redact.headers, *redact.fields]
         # The same configured names, matched against a *structure's* keys rather than serialized
         # text, so `redact_structure` can mask a value the key patterns must never be shown.
@@ -269,7 +299,67 @@ class Redactor:
 
     @property
     def active(self) -> bool:
-        return bool(self._keys or self._labels or self._values or self._derived_terms)
+        return bool(
+            self._keys or self._labels or self._values or self._derived_terms or self._rules
+        )
+
+    @property
+    def has_patterns(self) -> bool:
+        """Whether any `redact.patterns` rule is configured."""
+        return bool(self._rules)
+
+    @property
+    def pattern_counts(self) -> dict[str, int] | None:
+        """The run's match count per rule, or None when this redactor counts nothing."""
+        counts = self._counter.snapshot() if self._counter is not None else None
+        return counts or None
+
+    def mask_patterns(self, text: str) -> str:
+        """Apply the `redact.patterns` rules to free text, line by line, counting the matches."""
+        return self._rules.mask(text, counter=self._counter, table=self._placeholders)
+
+    def mask_printed(self, text: str) -> str:
+        """`mask_patterns` for app text the run prints, which no manifest count includes."""
+        return self._rules.mask(text, table=self._placeholders)
+
+    def mask_leaf(self, text: str) -> str:
+        """One string leaf: the secret values, then the credential shapes, then the rules."""
+        masked, shapes = mask_credential_shapes(self.redact_derived(self.redact_values(text)))
+        if shapes:
+            _logger.warning(
+                "masked a recognizable credential shape (%s) — an earlier redaction rule should "
+                "have covered it",
+                ", ".join(shapes),
+            )
+        return self.mask_patterns(masked)
+
+    def mask_tree(self, data: Any, scope: Scope) -> Any:
+        """Apply `mask_leaf` to every string leaf *scope* does not keep; a no-op without rules."""
+        if not self._rules:
+            return data
+        return mask_tree(data, self.mask_leaf, scope)
+
+    def numbered(self) -> Redactor:
+        """A copy whose rules write numbered placeholders, for text sent to a model (BE-0539)."""
+        clone = copy.copy(self)
+        clone._placeholders = PlaceholderTable()  # noqa: SLF001  # this class's own copy
+        return clone
+
+    @property
+    def numbers_placeholders(self) -> bool:
+        return self._placeholders is not None
+
+    def for_evidence(self) -> Redactor:
+        """A copy that writes each rule's `replace`, for the artifacts of a `numbered` redactor."""
+        if self._placeholders is None:
+            return self
+        clone = copy.copy(self)
+        clone._placeholders = None  # noqa: SLF001  # this class's own copy
+        return clone
+
+    def restore_placeholders(self, data: Any) -> Any:
+        """What the model returned, with each numbered placeholder replaced by its real value."""
+        return data if self._placeholders is None else self._placeholders.restore(data)
 
     @property
     def has_label_rules(self) -> bool:

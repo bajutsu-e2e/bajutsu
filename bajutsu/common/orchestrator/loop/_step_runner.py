@@ -34,6 +34,7 @@ from bajutsu.common.orchestrator.types import (
     StepPause,
     SystemAlertTap,
     UndeclaredInterruption,
+    app_text,
     drain_actuations,
     drain_banner_dismissals,
     drain_channel_notes,
@@ -391,7 +392,8 @@ class _StepRunner:
         outcome = StepOutcome(index=idx, action=kind, target=self.target)
         if self.cfg.progress is not None:
             label = f"{self.cfg.phase} step" if self.cfg.phase else "step"
-            self.cfg.progress(f"{self.cfg.sid} · {label} {idx + 1}: {_step_label(step, kind)}")
+            shown = app_text(self.cfg.progress, _step_label(step, kind))
+            self.cfg.progress(f"{self.cfg.sid} · {label} {idx + 1}: {shown}")
         start = self.cfg.clock.now()
         # The absolute instant this step began, converted through the scenario's anchor pair
         # (BE-0348). The video correction is deliberately not applied here — the report derives it
@@ -1147,7 +1149,7 @@ class _StepRunner:
         # so the run log shows what it is blocked on, live. Only when progress is wired.
         wait_tick: WaitTick | None = None
         if self.cfg.progress is not None and kind == "wait" and interp_step.wait is not None:
-            desc = describe_wait(interp_step.wait)
+            desc = app_text(self.cfg.progress, describe_wait(interp_step.wait))
             phase_label = f"{self.cfg.phase} step" if self.cfg.phase else "step"
             prefix = f"{self.cfg.sid} · {phase_label} {idx + 1}"
 

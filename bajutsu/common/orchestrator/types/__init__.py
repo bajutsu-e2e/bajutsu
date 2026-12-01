@@ -28,7 +28,15 @@ from ._functions import (
 )
 from ._functions import _alert_button as _alert_button
 from ._functions import _no_network as _no_network
-from ._shared import BlockedHandler, NetworkSource, ProgressFn, RelaunchFn, WallClock
+from ._shared import (
+    BlockedHandler,
+    MaskingProgress,
+    NetworkSource,
+    ProgressFn,
+    RelaunchFn,
+    WallClock,
+    app_text,
+)
 from .alert_event import AlertEvent
 from .alert_guard_config import (
     DEFAULT_ALERT_POLL_INTERVAL,
@@ -71,6 +79,7 @@ __all__ = [
     "IgnoredSetting",
     "MailboxReader",
     "MailboxTimeout",
+    "MaskingProgress",
     "NetworkSource",
     "ParallelExchange",
     "ProgressFn",
@@ -89,6 +98,7 @@ __all__ = [
     "UndeclaredInterruption",
     "WallClock",
     "alert_block_note",
+    "app_text",
     "channel_degraded",
     "collapsed_tree_note",
     "drain_actuations",

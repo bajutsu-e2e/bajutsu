@@ -8,6 +8,7 @@ from pathlib import Path, PurePosixPath
 
 from jinja2 import Environment, FileSystemLoader
 
+from bajutsu.common.evidence.patterns import SCREEN_MAP_PAGE
 from bajutsu.common.evidence.sink import RunArtifactWriter
 from bajutsu.common.run_meta.files import RunArtifactReader
 from bajutsu.crawl.core import ScreenMap
@@ -156,5 +157,8 @@ def write_html(
     """
     have = frozenset(PurePosixPath(n).stem for n in reader.names("screens/*.png"))
     name = "screenmap.html"
-    writer.write_text(name, render_html(screen_map, run_id or reader.run_id, have))
+    # The `redact.patterns` rules run over the render inputs, never the rendered page (BE-0539); a
+    # fingerprint stays as it is, since the page links `screens/<fingerprint>.png` by it.
+    masked = writer.redactor.mask_tree(screen_map, SCREEN_MAP_PAGE)
+    writer.write_text(name, render_html(masked, run_id or reader.run_id, have), patterns=False)
     return name
