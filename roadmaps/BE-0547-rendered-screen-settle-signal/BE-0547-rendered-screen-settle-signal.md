@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0547") |
-| Implementing PR | [#2691](https://github.com/bajutsu-e2e/bajutsu/pull/2691) (unit 2) |
+| Implementing PR | [#2691](https://github.com/bajutsu-e2e/bajutsu/pull/2691) (unit 2), [#2705](https://github.com/bajutsu-e2e/bajutsu/pull/2705) (units 1, 3–10) |
 | Topic | Driver & backend architecture |
 | Related | [BE-0029](../BE-0029-visual-regression-assertions/BE-0029-visual-regression-assertions.md), [BE-0310](../BE-0310-ios-accessibility-screen-change-readiness/BE-0310-ios-accessibility-screen-change-readiness.md), [BE-0329](../BE-0329-scroll-observed-motion-decisions/BE-0329-scroll-observed-motion-decisions.md), [BE-0332](../BE-0332-read-lag-barrier/BE-0332-read-lag-barrier.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md), [BE-0505](../BE-0505-adb-read-lag-attempt-bound/BE-0505-adb-read-lag-attempt-bound.md) |
 <!-- /BE-METADATA -->
@@ -352,7 +352,7 @@ Log:
   - The capability tables in `docs/drivers.md` and `docs/platform-parity.md` carry the new row now,
     since a test requires one for every capability token.
 
-- PRLINK, 2026-12-01: Units 1 and 3 to 10.
+- [#2705](https://github.com/bajutsu-e2e/bajutsu/pull/2705), 2026-12-01: Units 1 and 3 to 10.
   - Measured the showcase app and derived the defaults, recorded under `misc/render-settle/`. The
     showcase has no spinner, so none was measured.
   - Served `/render-grid` from the Android resident server and the XCUITest runner. The iOS

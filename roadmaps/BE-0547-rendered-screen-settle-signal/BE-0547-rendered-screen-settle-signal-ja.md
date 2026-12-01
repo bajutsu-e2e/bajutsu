@@ -9,7 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0547") |
-| 実装 PR | [#2691](https://github.com/bajutsu-e2e/bajutsu/pull/2691)（作業単位2） |
+| 実装 PR | [#2691](https://github.com/bajutsu-e2e/bajutsu/pull/2691)（作業単位2）、[#2705](https://github.com/bajutsu-e2e/bajutsu/pull/2705)（作業単位1、3–10） |
 | トピック | Driver & backend architecture |
 | 関連 | [BE-0029](../BE-0029-visual-regression-assertions/BE-0029-visual-regression-assertions-ja.md)、[BE-0310](../BE-0310-ios-accessibility-screen-change-readiness/BE-0310-ios-accessibility-screen-change-readiness-ja.md)、[BE-0329](../BE-0329-scroll-observed-motion-decisions/BE-0329-scroll-observed-motion-decisions-ja.md)、[BE-0332](../BE-0332-read-lag-barrier/BE-0332-read-lag-barrier-ja.md)、[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md)、[BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md)、[BE-0505](../BE-0505-adb-read-lag-attempt-bound/BE-0505-adb-read-lag-attempt-bound-ja.md) |
 <!-- /BE-METADATA -->
@@ -217,7 +217,7 @@ wait timeout: renderSettled (5s): 41% of the screen still changing in (0,88)–(
   - `docs/drivers.md` と `docs/platform-parity.md` の能力の表には、この時点で行を追加しました。
     テストが、すべてのケイパビリティのトークンに行を要求するためです。
 
-- PRLINK、2026-12-01：作業単位1と、作業単位3から10を実装しました。実施した内容は次のとおりです。
+- [#2705](https://github.com/bajutsu-e2e/bajutsu/pull/2705)、2026-12-01：作業単位1と、作業単位3から10を実装しました。実施した内容は次のとおりです。
 
   showcase アプリを計測してデフォルト値を決め、`misc/render-settle/` に記録しました。showcase にはスピナーがないため、スピナーは計測していません。
 
