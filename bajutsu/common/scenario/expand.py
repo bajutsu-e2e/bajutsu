@@ -47,7 +47,6 @@ class ScopedResolve(Protocol):
 
     def key_for(self, ref: str) -> str:
         """What tells *ref*'s component apart from another written the same way."""
-        ...
 
     def scope_for(self, ref: str) -> Callable[[str], Component]:
         """The resolver *ref*'s own steps expand under."""
