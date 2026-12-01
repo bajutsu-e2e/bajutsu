@@ -445,7 +445,7 @@ iOS 側の対になるジョブ `pool (xcuitest)` は、Simulator を 2 台起�
 #### シナリオ、アサーション、run ループ
 
 - シナリオスキーマ（厳格検証）と YAML ラウンドトリップ。`id` / `idMatches` は、プラットフォーム別の id 形に対応する OR 候補のリストを受け付けます（BE-0221）。
-- アサーション評価：`exists`、`value`、`label`、`count`、`enabled`、`disabled`、`selected`、`request`、`requestSequence`、`event`、`responseSchema`、`visual`、`clipboard`、`golden`、`attribute`。
+- アサーション評価：`exists`、`value`、`label`、`count`、`enabled`、`disabled`、`selected`、`request`、`requestSequence`、`event`、`responseSchema`、`visual`、`clipboard`、`var`、`golden`、`attribute`。
 - Tier 2 run ループ（act → wait → verify）。`FakeDriver` で検証しています。
 - **複数ターゲットにまたがるシナリオ実行**（BE-0428）。シナリオのトップレベル `targets: list[str]` とステップ単位の `target: str` により、複数の宣言済みターゲット（たとえば iOS ターゲットと web ターゲット）へ、ステップを自由に織り交ぜて振り分けられます。1 回の `bajutsu run` 呼び出しとして 1 つの合否判定にまとまります。
   - `${vars.*}` はすべてのターゲットで共有されます。あるターゲットの `extract` ステップが取り込んだ値を、同じ run 内の別ターゲットに対するアサーションから読み取れます。
@@ -555,6 +555,11 @@ iOS 側の対になるジョブ `pool (xcuitest)` は、Simulator を 2 台起�
   - シークレットの入力から読んだ値は、`eval` と同じ規則でシークレットとして登録します。取り出した値は、ステップの manifest エントリに記録しません。
   - どの codegen ターゲットも、ラベル付きの `// TODO` を出力します。
   - `http` の `extractBody` オプションを置き換えるステップです。`extractBody` を含むシナリオは読み込めません。
+- DSL の `var` アサーション（BE-0541）は、先行ステップが書いた変数のテキストを、`contains`、`excludes`、`matches`、`json` パスの比較で判定します。
+  - この種類はデバイスを読まないため、すべてのバックエンドで動きます。ツリーを読み直しても結果が変わらない読み取り 1 回の種類なので、アサーションのポーリングは即座に終わります。
+  - 汎用の置換は `var` のエントリを書いたままにするため、評価器が `${vars.*}` と `${secrets.*}` のトークンを自分で置換します。`matches` のパターンに差し込む値はエスケープします。評価する 4 か所（`assert` ステップ、`expect`、`if` の条件、割り込みガード）は、評価のたびに最新のバインディングから文脈を埋めます。
+  - JSON パスの文法と入力上限は `bajutsu/common/scenario/json_path.py` にあり、`parseJson` と `eval` も同じものを読みます。
+  - 失敗の理由は、満たされなかった条件と値の短い抜粋を示します。秘密情報の変数や引用不可の印が付いた変数では、値を一切引用しません。印は `DerivedSecrets` の `unquotable` に持ちます。対象は、秘密を使ったリクエストの `saveBody` 変数、`email`・`totp`・`otp` が書く値、印の付いた変数から `eval` や `parseJson` が導いた値です。この印はマスクをしません。
 - DSL の `sleep` ステップ（BE-0451）は、条件待ちのみという原則に対する唯一の正式な例外です。画面にも、ツリーにも、ネットワークログにも、どの条件も観測できない待ちのための固定の一時停止です。サーバー側のスロットルや、`until: settled` より長く続くアニメーションが当たります。
   - `seconds`（strict、`0 < seconds ≤ 30`）と、空でない `reason` の両方が必須です。これより長い、あるいは理由のない一時停止はローダーが拒否し、代わりに `wait` を使うよう示します。
   - run ループは、`wait` と並べてこのステップを実行します。注入された `Clock` を 0.25 秒刻みで呼ぶため、キャンセルされた run は 1 刻み以内で抜けます。fake clock を使うテストは、実際の待ち時間なしに時刻を進められます。ドライバには一切触れず、capability トークンも要りません。
@@ -652,7 +657,7 @@ iOS 側の対になるジョブ `pool (xcuitest)` は、Simulator を 2 台起�
 - DSL のデバイス / システムアクション（iOS）：
   - `background`、`clearKeychain`、`clearClipboard`。
   - `overrideStatusBar` / `clearStatusBar`（決定的なステータスバー）。
-  - テストデータ準備 / Webhook 用の `http` アクション。`saveBody` はレスポンスボディ全体を保存します。任意の `timeout`（BE-0515）を指定すると、`GET` / `HEAD` のリクエストは条件待ちになり、レスポンスが `status` を返すまで繰り返します。`saveStatus` はステータスを文字列として保存します。
+  - テストデータ準備 / Webhook 用の `http` アクション。`saveBody` はレスポンスボディ全体を保存します。任意の `timeout`（BE-0515）を指定すると、`GET` / `HEAD` のリクエストは条件待ちになり、レスポンスが `status` を返すまで繰り返します。`status` は 1 つのコード、または空でないコードのリスト（BE-0541）で、各値は 100〜599 です。リストのどれか 1 つが返れば待機は終わります。`saveStatus` はステータスを文字列として保存します。
   - `parallel` ステップ（BE-0522）は、2〜32 個の `http` リクエストを 1 つの開始ゲートから送り、すべての完了を待ちます。判定の基準は、全リクエストがレスポンスを受け取ることです。`statusCounts` を指定した場合は、ステータスの多重集合の一致も求めます。到着順は合否に影響しません。実行ループは `sleep` と同じくこのステップを直接実行し、レポートは各リクエストの開始オフセットを記録します。
 - DSL の `setPickerValue`（BE-0356）は、ホイール式のピッカーを指定した行へ動かします。iOS のピッカーは `UIPickerView`、またはホイールのみのモードに切り替えた `UIDatePicker` です。解決済みのホイールに対して、XCUITest 自身の `adjust(toPickerWheelValue:)` を呼び出します。
   - Android（BE-0480）のピッカーは `android.widget.NumberPicker` で、スピナー表示の `DatePicker` や `TimePicker` も含みます。adb ドライバは、タップ対象と同じ手順でホイールを解決し、その識別情報を常駐サーバーの `/setPickerValue` エンドポイントへ送ります。サーバーは `NumberPicker` のアクセシビリティのスクロール操作でホイールを 1 行ずつ進め、1 行ごとに行を読み直します。回す行数は 400 行を上限とし、期限も設けています。座標によるフォールバックはありません。

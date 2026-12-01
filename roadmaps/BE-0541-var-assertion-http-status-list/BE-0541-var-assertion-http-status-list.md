@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0541](BE-0541-var-assertion-http-status-list.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0541") |
 | Topic | Verification & coverage |
 | Related | [BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps.md), [BE-0048](../BE-0048-behavioral-protocol-assertions/BE-0048-behavioral-protocol-assertions.md), [BE-0440](../BE-0440-http-step-field-extraction/BE-0440-http-step-field-extraction.md), [BE-0463](../BE-0463-network-expect-dict-matchers/BE-0463-network-expect-dict-matchers.md), [BE-0472](../BE-0472-eval-step-value-operations/BE-0472-eval-step-value-operations.md), [BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait.md), [BE-0516](../BE-0516-parse-json-step/BE-0516-parse-json-step.md) |
@@ -318,10 +318,10 @@ the evidence.
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] `VarMatch` model, `var` key, load-time validation, and `_READ_ONCE_KINDS`
-- [ ] Evaluator with conditions and tokens; safe reasons with the excerpt cap and the unquotable flag
-- [ ] `status` list on the `http` step, the `timeout` wait, and the range check
-- [ ] Documentation in both languages, with the `eval` migration example
+- [x] `VarMatch` model, `var` key, load-time validation, and `_READ_ONCE_KINDS`
+- [x] Evaluator with conditions and tokens; safe reasons with the excerpt cap and the unquotable flag
+- [x] `status` list on the `http` step, the `timeout` wait, and the range check
+- [x] Documentation in both languages, with the `eval` migration example
 
 ## References
 

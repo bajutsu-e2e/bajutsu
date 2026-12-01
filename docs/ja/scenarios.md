@@ -936,7 +936,7 @@ Web ページには、`id` を付けられない要素があります。サー�
 | `relaunch` | `relaunch: { env?: {...}, args?: [...] }` | アプリを terminate + 再起動し（launch env/args を再適用し、指定分で上書き）、ready まで待つ |
 | `setLocation` | `setLocation: { lat: <num>, lon: <num> }` | シミュレータの GPS 位置を上書きする（`simctl location set`） |
 | `push` | `push: { payload: {...} }` | この APNs（Apple Push Notification service）ペイロードで疑似プッシュ通知を配信する（iOS は `simctl push`、Android はアプリ内の BajutsuAndroid のプッシュレシーバ） |
-| `http` | `http: { method?, url, headers?, body?, status?, timeout?, saveBody?, saveStatus? }` | HTTP リクエストを送る（テストデータ準備 / Webhook / API）。`status` を検証し（`timeout` を指定すると一致するまで繰り返し）、ボディとステータスを `vars.*` に保存する（[後述](#httpテストデータ準備用のリクエスト)） |
+| `http` | `http: { method?, url, headers?, body?, status?, timeout?, saveBody?, saveStatus? }` | HTTP リクエストを送る（テストデータ準備 / Webhook / API）。`status`（1 つのコード、またはリスト）を検証し（`timeout` を指定すると一致するまで繰り返し）、ボディとステータスを `vars.*` に保存する（[後述](#httpテストデータ準備用のリクエスト)） |
 | `parallel` | `parallel: { steps: [ { http: ... }, ... ], statusCounts? }` | 複数の `http` リクエストを同時に送り、ステータスの集まりを判定する（[後述](#parallelリクエストの同時送信)） |
 | `totp` | `totp: { secret, into?: { var }, name? }` | RFC 6238 の時刻ベースワンタイムパスワード（2FA）をローカルで生成し `${vars.<var>}` に入れる。`name` を指定すると、後続の `otp` ステップ向けにシークレットも登録する |
 | `otp` | `otp: { from, into: { var }, minRemaining? }` | `totp` ステップが `from` の名前で登録したジェネレータの現在のコードを `${vars.<var>}` に入れる（[後述](#otp-で後から新しいコードを取得する)） |
@@ -1425,7 +1425,15 @@ Android では、`setLocation` はローカルのエミュレータならエミ�
     - exists: { id: home.title }
 ```
 
-`http` はリクエストを runner から HTTP で送ります。UI ドライバは経由しません。そのため `status` の不一致はステップ失敗になり、`saveBody` はレスポンスボディのテキストを `${vars.<name>}` に保存して後続ステップで使えます。デバイスに触れない、ここで唯一のデバイス非依存アクションです。JSON のレスポンスから個々の値を読むには、続けて [`parseJson`](#parsejsonjson-テキストからの値の読み出し) ステップを書きます。
+`http` はリクエストを runner から HTTP で送ります。UI ドライバは経由しません。そのため `status` の不一致はステップ失敗になり、`saveBody` はレスポンスボディのテキストを `${vars.<name>}` に保存して後続ステップで使えます。デバイスに触れない、ここで唯一のデバイス非依存アクションです。JSON のレスポンスから個々の値を読むには、続けて [`parseJson`](#parsejsonjson-テキストからの値の読み出し) ステップを書きます。ボディそのものを判定するには、続けて [`var` アサーション](#var変数のテキストのアサーション)を書きます。
+
+`status` には、1 つのコード、または許容するコードの空でないリストを書けます（[BE-0541](../../roadmaps/BE-0541-var-assertion-http-status-list/BE-0541-var-assertion-http-status-list-ja.md)）。リソースを作る呼び出しが、200 か 409（作成済み）のどちらかを返す場合、どちらも前提条件が成り立っていることを意味します。
+
+```yaml
+- http: { method: POST, url: "${secrets.API}/users", body: '{"name":"e2e"}', status: [200, 409] }
+```
+
+ステップは、レスポンスのステータスがリストのどれかと等しければ成功します。リストに書いたコードも単独のコードも、100〜599 の範囲に収めます。空のリストと範囲外のコードは、シナリオの読み込みエラーです。
 
 `saveStatus` は、レスポンスのステータスを 10 進数の文字列として `${vars.<name>}` に保存します（[BE-0522](../../roadmaps/BE-0522-parallel-http-requests/BE-0522-parallel-http-requests-ja.md)）。`status` を持たないステップはどのステータスも受け付けます。そのため、シナリオが予測していないステータスも後続ステップで読めます。1 つのステップの `saveStatus` と `saveBody` には、別々の変数名を指定します。
 
@@ -1466,7 +1474,7 @@ Android では、`setLocation` はローカルのエミュレータならエミ�
     saveBody: response
 ```
 
-ステップは、レスポンスのステータスが `status` と一致するまで、約 1 秒ごとにリクエストを繰り返します。`saveBody` が保存するのは、一致したレスポンスのボディだけです。
+ステップは、レスポンスのステータスが `status` と一致するまで（`status` がリストなら、リストのどれかと一致するまで）、約 1 秒ごとにリクエストを繰り返します。`saveBody` が保存するのは、一致したレスポンスのボディだけです。
 
 | 状況 | ステップの動き |
 |---|---|
@@ -1475,7 +1483,7 @@ Android では、`setLocation` はローカルのエミュレータならエミ�
 | 違うステータスが返る | 次の試行に進む |
 | 接続エラー | すぐに失敗する |
 | 1 回のリクエスト | 残り時間まで使える。上限は 30 秒。使い切った場合は次の試行に進む |
-| 期限に達する | 最後に受け取ったステータスを報告して失敗する |
+| 期限に達する | 最後に受け取ったステータスと、期待したステータスまたはリストを報告して失敗する |
 | 実行のキャンセル | 待機を抜ける |
 
 成功の条件はステータスだけです。そのため、データができる前から空のボディと 200 を返すサービスには、この待機を使えません。`email` と違い、新しいデータかどうかも区別しません。古い値を読まないように、実行ごとに固有のものを問い合わせます。たとえば `generate` ステップでアドレスを組み立てます。
@@ -1562,6 +1570,58 @@ Android では、`setLocation` はローカルのエミュレータならエミ�
 `from`、`var`、`path` のいずれかが `${secrets.*}` を読むと、取り出した値はシークレットになります。以前の `eval` や `parseJson` がシークレットとした変数を読む場合も同じです。実行は、[`eval`](#eval変数に入った値の変換) と同じように、シークレットになった値を以後のすべての証跡でマスクします。取り出した値は、実行の記録に載りません。どの codegen ターゲットも、`parseJson` をラベル付きの `// TODO` として出力します。
 
 以前の `http` ステップにあった `extractBody` オプションは削除しました。`extractBody` を使うシナリオは読み込みに失敗し、メッセージが `saveBody` と `parseJson` の組み合わせを案内します。
+
+### `var`（変数のテキストのアサーション）
+
+`http` のレスポンスは `saveBody` で変数に保存でき、保存したあとで判定できます。`var` アサーションは、`saveBody` や `parseJson` など、先行ステップが書いた変数を読みます（[BE-0541](../../roadmaps/BE-0541-var-assertion-http-status-list/BE-0541-var-assertion-http-status-list-ja.md)）。デバイスを読まないので、すべてのバックエンドで動きます。
+
+```yaml
+- http: { url: "https://api.example.test/v1/items/${vars.id}", status: 200, saveBody: item }
+- assert:
+    - var: { name: item, contains: ['"state":"ready"'], excludes: ['"error"'] }
+    - var: { name: item, json: { path: owner.id, equals: "${vars.user_id}" } }
+    - var: { name: title, matches: '^Report \d{4}-\d{2}$', normalize: nfkc }
+```
+
+エントリには `name` と、1 つ以上の条件が必要です。書いた条件はすべて成り立たなければなりません。
+
+| 条件 | 意味 |
+|---|---|
+| `contains` | 文字列のリスト。どの文字列も値に含まれる |
+| `excludes` | 文字列のリスト。どの文字列も値に含まれない |
+| `matches` | 値のどこかに一致する正規表現 |
+| `json` | `path` と、`equals`・`exists`・`notExists`・`matches` のうち 1 つ |
+
+`normalize` は条件ではなくオプションで、`none`、`casefold`、`nfkc`、または `nfkc` と `casefold` のリストを書けます（`nfkc` が先に働きます）。値と期待する各文字列に同じ書き換えを施すので、1 つのシナリオで全角と半角、あるいは大文字と小文字の違いを吸収できます。`json` の下では、パスにあるスカラーと `equals` に適用します。パースの前のテキストには触れません。`matches` のパターンは書いたままなので、大文字小文字を区別しないパターンには `(?i)` を書きます。
+
+`json` 条件は値を JSON として読み、[`parseJson`](#parsejsonjson-テキストからの値の読み出し) と同じ文法で `path` をたどります。`equals` はスカラーを受け取り、JSON テキストとして比べます。そのため `equals: true` と `equals: "true"` は同じ検証で、ボディの `1.50` は `1.5` として読みます。パスの先がオブジェクトまたは配列のときは、`equals` に一致せず、`matches` にも一致しません。
+
+次の場合、アサーションはそれぞれ固有の理由を付けて失敗します。
+
+- 条件が成り立たない。
+- 変数が未設定である。`name` の打ち間違いが、空文字列への `excludes` として通ることはありません。
+- `json` 条件が JSON ではないテキストに出会う、または値が 1,048,576 文字を超える。
+- `json` のパスが解決しない（条件が `notExists` の場合を除く）。
+- 置換後の `json` のパスが空、または不正である。演算子は問わず失敗し、`notExists` も例外ではありません。
+- 引数に、値のない `${...}` トークンがある、または置換の結果が空文字列になる。
+
+引数には `${vars.*}` と `${secrets.*}` のトークンを書けます。置換は評価器自身が行います。`matches` のパターンに差し込む値はエスケープされ、文字どおりに一致します。`name` はリテラルの変数名で、トークンは書けません。
+
+失敗の理由には、満たされなかった条件と、見えた値の短い抜粋を示します。
+
+```text
+var item: contains "\"state\":\"ready\"" not found; value: "{\"state\":\"pending\",\"owner\":…
+var item: json owner.id expected "42", found "17"
+```
+
+秘密情報の変数と引用不可の変数では、理由に値を引用しません。次の変数が引用不可になります。
+
+- 秘密情報を使ったリクエストを送った `http` ステップが保存した変数
+- アクセスを許しうる値を持つ変数（`email` ステップが抽出した値、`totp` や `otp` ステップのコード）
+
+引用不可の変数を読む `eval` や `parseJson` ステップは、書き込むすべての変数も引用不可にします。そうした変数の理由には、満たされなかった条件だけが残ります。秘密情報や引用不可の変数を指すトークンは、値ではなく書いたまま（`${vars.login_token}`）で表示されます。同じ名前に、秘密でない入力から `http`・`eval`・`parseJson` ステップが書き込むと、印は外れます。
+
+このアサーションが入る前は、保存したボディに `eval` の `regex` 演算を当てて代用していました。この方法では「含まない」を書くのに否定先読みが必要で、失敗の理由に値も出ません。同じ意図は `var` アサーションで書きます。
 
 ### `totp`（二要素認証のワンタイムパスワード）
 
@@ -2291,6 +2351,7 @@ showcase のデモは、この 2 つの流れを iOS と Android の両方で実
 | `requestSequence` | 複数のマッチャがこの順序で観測されたか検証（`--network` が必要） | `requestSequence: [ { urlMatches: "/auth/refresh" }, { urlMatches: "/api/account" } ]` |
 | `responseSchema` | 捕捉したレスポンスボディが JSON Schema に適合するか検証（`--network` が必要） | `responseSchema: { request: { urlMatches: "/api/items" }, schema: items.json }` |
 | `visual` | 画面が baseline 画像に一致する（ビジュアルリグレッション） | `visual: { baseline: home.png, threshold: 0.02 }` |
+| `var` | 先行ステップが書いた変数のテキストが一致する。デバイスは不要 | `var: { name: item, contains: ["ready"], excludes: ["error"] }` / `var: { name: item, json: { path: owner.id, equals: 42 } }` |
 | `clipboard` | デバイスのクリップボードが一致する（iOS は `simctl pbpaste`、Android は BajutsuAndroid の受信側で読み戻す） | `clipboard: { equals: "COUPON123" }` / `clipboard: { matches: "\\d{6}" }` |
 | `attribute` | 要素の HTML 属性が一致する、または属性がない（web のみ） | `attribute: { sel: { id: docs.link }, name: href, equals: /docs }` / `attribute: { sel: { id: panel }, name: aria-busy, absent: true }` |
 
@@ -2303,6 +2364,7 @@ showcase のデモは、この 2 つの流れを iOS と Android の両方で実
 - `requestSequence` は複数の request マッチャが **順序どおりに観測された**かを検証します（[下記](#requestsequence順序付きリクエスト)）。`--network` 実行フラグが必要です。
 - `responseSchema` は捕捉した **レスポンスボディが JSON Schema に適合する**かを検証します（[下記](#responseschemaレスポンスの-json-schema)）。`--network` 実行フラグが必要です。
 - `visual` はスクリーンショットを baseline 画像とピクセル比較します（[下記](#visualビジュアルリグレッション)）。
+- `var` は変数のテキストを判定します（[後述](#var変数のテキストのアサーション)）。
 - `clipboard` はデバイスのクリップボードを読み戻し、`equals` / `matches`（正規表現）の **いずれか 1 つ**を検証します。読み戻しには、iOS では `simctl pbpaste` を、Android ではアプリに組み込んだ BajutsuAndroid の受信側を使います（[BE-0233](../../roadmaps/BE-0233-adb-clipboard-fidelity/BE-0233-adb-clipboard-fidelity-ja.md)）。`setClipboard` の読み戻し側で、「コピー」操作の検証に使います。デバイスごとの制御チャネルが必要なため、fake ドライバや並列実行では利用できず、その場合はクリーンに失敗します（[BE-0052](../../roadmaps/BE-0052-device-state-timezone-clipboard-shake/BE-0052-device-state-timezone-clipboard-shake-ja.md)）。
 - `attribute` は `sel:` と `name:` に加えて、`equals` / `contains` / `matches` / `absent: true` の **いずれか 1 つ**を取ります。詳細は[後述](#attribute要素の-html-属性)と [BE-0466](../../roadmaps/BE-0466-web-attribute-assertion/BE-0466-web-attribute-assertion-ja.md) を参照してください。属性は web（Playwright）バックエンドから必要なときに読み取ります。ほかのバックエンドでは、デバイスの確保前に失敗します。
 

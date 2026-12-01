@@ -455,7 +455,7 @@ Each red run spent about half an hour of a runner billed at 10x. BE-0361 measure
 #### Scenarios, assertions, and the run loop
 
 - Scenario schema (strict validation) and YAML round-trip. `id` / `idMatches` accept a list of OR candidates for cross-platform id forms (BE-0221).
-- Evaluation of the assertion kinds: `exists`, `value`, `label`, `count`, `enabled`, `disabled`, `selected`, `request`, `requestSequence`, `event`, `responseSchema`, `visual`, `clipboard`, `golden`, and `attribute`.
+- Evaluation of the assertion kinds: `exists`, `value`, `label`, `count`, `enabled`, `disabled`, `selected`, `request`, `requestSequence`, `event`, `responseSchema`, `visual`, `clipboard`, `var`, `golden`, and `attribute`.
 - The Tier 2 run loop (act → wait → verify), verified with `FakeDriver`.
 - **Multi-target scenario execution** (BE-0428). A scenario's top-level `targets: list[str]` plus a per-step `target: str` interleave steps across more than one declared target, such as an iOS target and a web target. The steps run as one `bajutsu run` invocation with one pass/fail verdict.
   - All declared targets share `${vars.*}`. A value that one target's `extract` step captures is readable by an assertion against a different target in the same run.
@@ -566,6 +566,11 @@ Each red run spent about half an hour of a runner billed at 10x. BE-0361 measure
   - A value read from a secret input is registered as a secret, under the same rules as `eval`. The extracted values are not recorded on the step's manifest entry.
   - Every codegen target emits a labeled `// TODO`.
   - It replaces the `extractBody` option of `http`, which no longer loads.
+- DSL `var` assertion (BE-0541): judges the text of a variable an earlier step wrote, with `contains`, `excludes`, `matches`, and a `json` path comparison.
+  - The kind reads no device, so it runs on every backend. It is a read-once kind: a tree re-read cannot change its result, so the assertion poll ends at once.
+  - The evaluator substitutes `${vars.*}` and `${secrets.*}` tokens itself, since the generic substitution keeps a `var` entry as authored. A value substituted into a `matches` pattern is escaped. Each evaluation site (the `assert` step, `expect`, an `if` condition, and an interrupt guard) fills the context from the live bindings when it evaluates.
+  - The JSON path grammar and its input cap live in `bajutsu/common/scenario/json_path.py`, shared with `parseJson` and `eval`.
+  - A failing reason names the unmet condition and a short excerpt of the value. It quotes nothing for a variable that is secret or flagged unquotable. The `unquotable` set of `DerivedSecrets` marks a `saveBody` variable of a request that used a secret, what `email`, `totp`, and `otp` write, and whatever `eval` or `parseJson` derives from a flagged variable. It masks nothing.
 - DSL `sleep` step (BE-0451) is the one sanctioned exception to condition waits. It is a fixed pause for a wait that no condition on the screen, the tree, or the network log can observe, such as a server-side throttle or an animation that outlives `until: settled`.
   - `seconds` (strict, `0 < seconds ≤ 30`) and a non-blank `reason` are both required. The loader rejects a longer or unexplained pause and points at `wait` instead.
   - The run loop executes the step beside `wait`, through the injected `Clock`, in quarter-second slices. A cancelled run leaves promptly, and a fake-clock test advances time with no wall-clock wait. The step touches no driver and needs no capability token.
@@ -665,7 +670,7 @@ Each red run spent about half an hour of a runner billed at 10x. BE-0361 measure
 - DSL device and system actions (iOS):
   - `background`, `clearKeychain`, `clearClipboard`.
   - `overrideStatusBar` / `clearStatusBar` (deterministic status bar).
-  - The `http` action for test-data setup and webhooks. `saveBody` stores the whole response body. An optional `timeout` (BE-0515) turns a `GET` or `HEAD` request into a condition wait. The request repeats until the response carries `status`. `saveStatus` stores the status as text.
+  - The `http` action for test-data setup and webhooks. `saveBody` stores the whole response body. An optional `timeout` (BE-0515) turns a `GET` or `HEAD` request into a condition wait. The request repeats until the response carries `status`. `status` is one code or a non-empty list of codes (BE-0541), each from 100 to 599, and any listed code ends the wait. `saveStatus` stores the status as text.
   - The `parallel` step (BE-0522) sends 2 to 32 `http` requests through one start gate. It waits for every request. Each request must get a response. With `statusCounts`, the multiset of statuses must match too. Arrival order never affects the verdict. The run loop dispatches the step itself, as it does `sleep`. The report records each request's start offset.
 - DSL `setPickerValue` (BE-0356) moves a wheel-style picker to a named row. On iOS the picker is a `UIPickerView`, or a `UIDatePicker` in a wheel mode. The step calls XCUITest's own `adjust(toPickerWheelValue:)` on the resolved wheel.
   - On Android (BE-0480) the picker is an `android.widget.NumberPicker`, spinner-mode `DatePicker` and `TimePicker` included. The adb driver resolves the wheel as it resolves a tap target. It sends the wheel's identity to the resident server's `/setPickerValue` endpoint. The server steps the wheel one row at a time through `NumberPicker`'s accessibility scroll actions. It reads the row back after each step. A 400-row cap and a deadline bound the walk. The step has no coordinate fallback.

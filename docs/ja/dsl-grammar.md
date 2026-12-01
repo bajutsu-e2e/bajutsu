@@ -262,7 +262,7 @@ Action    ::=
   | { relaunch:    { env?: map(string,string), args?: list(string) } }
   | { setLocation: { lat: number, lon: number } }
   | { push:        { payload: map(string,any) } }          # APNs ペイロード 例 {aps:{alert:"…"}}。`aps` オブジェクトが必須、`aps.alert` は文字列か {title?: string, body?: string}、既定の json.dumps テキストで 4,096 バイト以内（BE-0498）
-  | { http:        { method?: string, url: string, headers?: map(string,string), body?: string, status?: integer, timeout?: number, saveBody?: string, saveStatus?: string } }  # method 既定 GET; saveBody / saveStatus → vars.<name>。timeout は status が返るまで繰り返す（BE-0515）
+  | { http:        { method?: string, url: string, headers?: map(string,string), body?: string, status?: integer | list(integer), timeout?: number, saveBody?: string, saveStatus?: string } }  # method 既定 GET; saveBody / saveStatus → vars.<name>。status は 1 つのコード、または許容するコードの空でないリスト（各 100〜599、BE-0541）。timeout は status が返るまで繰り返す（BE-0515）
   | { totp:        { secret: string, into?: { var: string }, name?: string, minRemaining?: integer } }  # RFC 6238 OTP → vars.<var>（secret は base32）。name は otp 向けにシークレットを登録する（into と name の少なくとも一方が必要）。minRemaining は 1〜30（into が必要）で、残りがそれ未満なら次の 30 秒ウィンドウを待つ（BE-0474）
   | { otp:         { from: string, into: { var: string }, minRemaining?: integer } }  # totp ステップが from の名前で登録したジェネレータの現在のコード → vars.<var>。minRemaining は totp と同じ
   | { email:       { match: { to?: string, subject?: string, subjectMatches?: string }, extract: { var: string, bodyMatches: string }, timeout: number } }  # メールボックスをポーリング → vars.<var>
@@ -387,6 +387,7 @@ Assertion ::=
   | { requestSequence: list(<RequestMatch>) }   # 1 つ以上のマッチャ。マッチしたやり取りの順序付き集合
   | { responseSchema: <ResponseSchemaMatch> }   # 取得したレスポンスボディを JSON Schema で検証する（BE-0048）
   | { visual:   <VisualMatch> }
+  | { var:      <VarMatch> }         # 先行ステップが書いた変数のテキスト。デバイス不要（BE-0541）
   | { clipboard: <ClipboardMatch> }   # デバイスのクリップボードの読み戻し（simctl pbpaste、Android は BajutsuAndroid）
   | { attribute: <AttributeMatch> }   # 1 つの要素の HTML 属性を必要なときに読み取る（web のみ。BE-0466）
   | { golden:   <GoldenMatch> }       # 実行中の要素ツリーを記録済みの golden ファイルと比較する（BE-0006）
@@ -502,6 +503,8 @@ MockResponse ::= { status?: integer, headers?: map(string,string), body?: string
 | `Assertion` | 種類（`exists` … `request` … `visual`）**ちょうど 1 つ** | `scenario/models/assertions.py` |
 | `TextMatch`（`value`/`label`） | `equals` / `contains` / `matches` の **ちょうど 1 つ** | `scenario/models/assertions.py` |
 | `CountMatch`（`count`） | `equals` / `atLeast` / `atMost` の **ちょうど 1 つ** | `scenario/models/assertions.py` |
+| `VarMatch`（`var`） | `name` はリテラルの変数名（`${...}` トークン不可）。`contains` / `excludes`（空でない文字列の空でないリスト）/ `matches`（空でない有効なパターン）/ `json` の **1 つ以上**。`normalize` だけの指定は不可。`json` は `path` と、`equals`（スカラー。`null` は不可）/ `exists: true` / `notExists: true` / `matches` の **ちょうど 1 つ** | `scenario/models/assertions/var_match.py` |
+| `HttpRequest.status` | 整数 1 つ、または整数の空でないリスト。各値は **100〜599** | `scenario/models/actions/http_request.py` |
 | `ClipboardMatch`（`clipboard`） | `equals` / `matches` の **ちょうど 1 つ** | `scenario/models/assertions.py` |
 | `AttributeMatch`（`attribute`） | `equals` / `contains` / `matches` / `absent: true` の **ちょうど 1 つ**。`absent: false` は拒否します。`name` は空でない正しい HTML 属性名です | `scenario/models/assertions/attribute_match.py` |
 | `RequestMatch` | `method`/`url`/`urlMatches`/`path`/`pathMatches`/`query`/`body`/`status`/`bodyMatches` の **1 つ以上**（`count` はマッチフィールドではない）。`query`/`body` の辞書は空にできず、引用符付きのスカラー、`$matches`/`$exists` の演算子 map、（`body` では）入れ子の map とリストだけを含む | `scenario/models/assertions.py` |
