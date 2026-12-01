@@ -200,7 +200,7 @@ sha256は変わりません。アプリは、パイプラインが`binaryArtifac
 | 保存 | 保存したbundleが何もバインドせず、記憶された設定も書かないこと |
 | 実行 | フォールバックのconfigがない状態で、bundleに対してrunとrun-setをdispatchできること |
 | 拒否 | 存在しないダイジェスト、別のorgのダイジェスト、bundleと併せた`scenariosArtifact`、iOSかAndroidのターゲットでアプリのファイルも`binaryArtifact`もないbundleを拒否すること |
-| bundleコマンド | 同じツリーなら、ファイルの日時やmodeが違っても同じバイト列を書くこと。除くパスと、`--no-app`での各`appPath`を除くこと。configのディレクトリの外を指すパスで失敗すること |
+| bundleコマンド | 同じツリーなら、ファイルの日時や、実行ビット以外のmodeが違っても同じバイト列を書くこと。除くパスと、`--no-app`での各`appPath`を除くこと。configのディレクトリの外を指すパスで失敗すること |
 | 権限 | アップロードの経路がviewerを拒否すること |
 | ダイジェストとworker | リクエストダイジェストがbundleとバイナリで変わること。`binaryArtifact`を伴うbundleで、workerが正しいツリーを作ること |
 

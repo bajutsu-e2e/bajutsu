@@ -2,7 +2,7 @@
 
 A CI pipeline uploads the bundle as a `bundle` artifact and names it per request by
 `bundleArtifact`. Its sha256 is the key the pipeline probes before it uploads, so the same tree zips
-to the same bytes whatever its files' times and modes (`build_package`). Pure packaging: no server,
+to the same bytes whatever its files' times and any mode bit but the executable one (`build_package`). Pure packaging: no server,
 no device, no AI.
 """
 
@@ -12,7 +12,7 @@ import hashlib
 import tempfile
 from pathlib import Path
 
-from bajutsu.common.cloud.devicefarm import build_package
+from bajutsu.common.cloud.devicefarm import build_package, is_package_excluded
 from bajutsu.common.config import load_config_file, resolve
 from bajutsu.common.config.schema import Config
 
@@ -46,13 +46,16 @@ def write_bundle(config: Path, out: Path, *, no_app: bool = False) -> str:
             the pipeline sends the app as `binaryArtifact` instead.
 
     Raises:
-        ValueError: A target's path field resolves outside the config's directory.
+        ValueError: A target's path field resolves outside the config's directory, or under a
+            directory the bundle leaves out.
         OSError: The config or its directory cannot be read, or *out* cannot be written.
     """
     loaded = load_config_file(config)
     if refusal := confinement_error(loaded):
         raise ValueError(refusal)
     root = config.resolve().parent
+    if refusal := _excluded_field(loaded, root, no_app=no_app):
+        raise ValueError(refusal)
     excluded = {config.resolve().relative_to(root).as_posix()}
     if no_app:
         excluded |= _app_files(loaded, root)
@@ -63,6 +66,19 @@ def write_bundle(config: Path, out: Path, *, no_app: bool = False) -> str:
         exclude_arcnames=excluded | {BUNDLE_CONFIG},
     )
     return hashlib.sha256(out.read_bytes()).hexdigest()
+
+
+def _excluded_field(config: Config, root: Path, *, no_app: bool) -> str | None:
+    """Which target's path field lies under a directory `build_package` leaves out, or None."""
+    for name in config.targets:
+        eff = resolve(config, name).rebased(root, confine=True)
+        dirs = eff.evidence_dirs
+        app = None if no_app else getattr(eff.platform_config, "app_path", None)
+        for value in (dirs.scenarios, dirs.baselines, dirs.schemas, dirs.goldens, app):
+            rel = Path(value).resolve().relative_to(root) if value else None
+            if rel is not None and is_package_excluded(rel.parts):
+                return f"target '{name}': the bundle leaves out {rel.as_posix()}"
+    return None
 
 
 def _app_files(config: Config, root: Path) -> set[str]:

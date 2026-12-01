@@ -62,6 +62,13 @@ def test_the_same_tree_zips_to_the_same_bytes_whatever_its_times_and_modes(tmp_p
     assert one == hashlib.sha256((tmp_path / "one.zip").read_bytes()).hexdigest()
 
 
+def test_the_executable_bit_is_the_one_mode_bit_the_bytes_keep(tmp_path: Path) -> None:
+    cfg = _project(tmp_path / "p")
+    before = write_bundle(cfg, tmp_path / "before.zip")
+    (tmp_path / "p" / "fixtures" / "data.json").chmod(0o755)
+    assert write_bundle(cfg, tmp_path / "after.zip") != before
+
+
 def test_the_bundle_carries_the_whole_directory_but_the_excluded_paths(tmp_path: Path) -> None:
     cfg = _project(tmp_path / "p")
     write_bundle(cfg, tmp_path / "out.zip")
@@ -71,6 +78,31 @@ def test_the_bundle_carries_the_whole_directory_but_the_excluded_paths(tmp_path:
         "fixtures/data.json",
         "scenarios/smoke.yaml",
     ]
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [("./scenarios", "./tmp/scenarios"), ("./build/Demo.app", "./node_modules/Demo.app")],
+)
+def test_a_path_field_under_an_excluded_directory_fails_and_names_it(
+    tmp_path: Path, old: str, new: str
+) -> None:
+    cfg = _project(tmp_path / "p", config=_CONFIG.replace(old, new))
+    with pytest.raises(ValueError, match=f"demo.*{new.removeprefix('./')}"):
+        write_bundle(cfg, tmp_path / "out.zip")
+    assert not (tmp_path / "out.zip").exists()
+
+
+def test_a_path_only_passing_through_an_excluded_name_bundles(tmp_path: Path) -> None:
+    cfg = _project(tmp_path / "p", config=_CONFIG.replace("./scenarios", "./tmp/../scenarios"))
+    write_bundle(cfg, tmp_path / "out.zip")
+    assert "scenarios/smoke.yaml" in _names(tmp_path / "out.zip")
+
+
+def test_no_app_takes_an_app_under_an_excluded_directory(tmp_path: Path) -> None:
+    cfg = _project(tmp_path / "p", config=_CONFIG.replace("./build/", "./tmp/"))
+    write_bundle(cfg, tmp_path / "out.zip", no_app=True)
+    assert "scenarios/smoke.yaml" in _names(tmp_path / "out.zip")
 
 
 def test_no_app_leaves_out_each_targets_app(tmp_path: Path) -> None:

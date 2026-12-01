@@ -1209,7 +1209,7 @@ bajutsu bundle bajutsu.config.yaml --out bundle.zip [--no-app]
 | `--out PATH` | zip の書き出し先。必須です |
 | `--no-app` | 各 target の `subject.path` を除外します。アプリは `binaryArtifact` として送ります |
 
-同じツリーからは、ファイルの時刻やモードに関係なく同じバイト列、つまり同じ sha256 が得られます。パイプラインは、
+同じツリーからは、ファイルの時刻や、実行ビット以外のモードビットに関係なく同じバイト列、つまり同じ sha256 が得られます。パイプラインは、
 アップロードの前に `GET /api/artifacts/exists?kind=bundle` で確かめられます。アーカイブは次の規則で書きます。
 
 | 性質 | 規則 |
@@ -1222,7 +1222,9 @@ bajutsu bundle bajutsu.config.yaml --out bundle.zip [--no-app]
 | config | ルートに `bajutsu.config.yaml` として置きます。元のファイル名は問いません |
 
 終了ステータス 2 は、config を bundle にできなかったことを表します。config のディレクトリの外を指すパスの
-フィールドがその原因の1つで、メッセージは target を名指しします。config がない、または読めない場合も同じです。
+フィールドがその原因の1つで、メッセージは target を名指しします。`tmp` や `node_modules` のように bundle が除外する
+ディレクトリの下を指すパスのフィールドも原因になります。そのパスを含まない bundle が届くことになるためです。
+`--no-app` を付けた場合、`subject.path` はもともと除外されるので対象外です。config がない、または読めない場合も同じです。
 アップロードと run のリクエストは、
 [セルフホストのガイド](self-hosting.md#プロジェクト-bundle-で-ci-の判定を実行するbe-0530)にあります。
 

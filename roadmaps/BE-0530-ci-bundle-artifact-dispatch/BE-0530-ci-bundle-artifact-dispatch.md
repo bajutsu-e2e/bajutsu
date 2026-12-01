@@ -197,7 +197,7 @@ The fast suite covers each seam without a network or a device:
 - The request refuses a bundle with no app file for an iOS or Android target and no `binaryArtifact`.
 - The request digest changes with the bundle and with the binary. A worker builds the right tree for
   a bundle with a `binaryArtifact`.
-- `bajutsu bundle` writes identical bytes for one tree, whatever the files' times and modes.
+- `bajutsu bundle` writes identical bytes for one tree, whatever the files' times and any mode bit but the executable one.
 - `bajutsu bundle` leaves out the excluded paths, and each `appPath` under `--no-app`.
 - `bajutsu bundle` fails on a path field that leaves the config's directory.
 - The upload route refuses a viewer.

@@ -476,6 +476,9 @@ def test_a_run_set_without_a_bundle_still_refuses_either_override(tmp_path: Path
         resp, code = _run_set(state, **{field: "b" * 64})
         assert code == 400
         assert field in resp["error"]
+    # Only the binary is lifted by a bundle, so only its refusal offers one as the way out.
+    resp, _ = _run_set(state, scenariosArtifact="b" * 64)
+    assert "bundleArtifact" not in resp["error"]
 
 
 def test_a_run_set_refuses_a_scenarios_override_beside_a_bundle(tmp_path: Path) -> None:

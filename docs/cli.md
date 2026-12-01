@@ -1550,7 +1550,8 @@ bajutsu bundle bajutsu.config.yaml --out bundle.zip [--no-app]
 | `--out PATH` | Where to write the zip. Required. |
 | `--no-app` | Leave out each target's `subject.path`. Send the app as `binaryArtifact` instead. |
 
-The same tree yields the same bytes, and so the same sha256, whatever the files' times and modes.
+The same tree yields the same bytes, and so the same sha256, whatever the files' times and any mode
+bit but the executable one.
 A pipeline can then probe `GET /api/artifacts/exists?kind=bundle` before it uploads. The command
 writes the archive by these rules:
 
@@ -1564,7 +1565,10 @@ writes the archive by these rules:
 | Config | At the root as `bajutsu.config.yaml`, whatever the source file is called |
 
 Exit status 2 means the command could not bundle the config. A path field that leaves the config's
-directory is one cause, and the message names the target. A missing or unreadable config is another.
+directory is one cause, and the message names the target. A path field under a directory the bundle
+leaves out, such as `tmp` or `node_modules`, is another, since the bundle would arrive without it.
+`--no-app` exempts `subject.path`, which the bundle leaves out anyway. A missing or unreadable config
+is a third.
 The
 [self-hosting guide](self-hosting.md#running-a-ci-verdict-off-a-project-bundle-be-0530) shows the
 upload and the run request.

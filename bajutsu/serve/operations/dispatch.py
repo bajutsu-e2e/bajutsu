@@ -1071,8 +1071,10 @@ def _run_set_refusal(state: ServeState, body: dict[str, Any]) -> tuple[Any, int]
     # binary (BE-0530): the worker builds the override tree on top of the bundle's.
     bundled = body.get("bundleArtifact") is not None
     for field in _OVERRIDE_FIELDS:
-        if body.get(field) is not None and not (bundled and field == "binaryArtifact"):
-            return {"error": f"{field} is not supported by run-set without a bundleArtifact"}, 400
+        if body.get(field) is None or (bundled and field == "binaryArtifact"):
+            continue
+        unless = " without a bundleArtifact" if field == "binaryArtifact" else ""
+        return {"error": f"{field} is not supported by run-set{unless}"}, 400
     if body.get("deviceBudget") is not None:
         return {
             "error": "deviceBudget was removed (BE-0452): the device-cloud worker bounds its jobs "
