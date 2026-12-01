@@ -32,7 +32,9 @@ from bajutsu.serve.server.object_store import org_prefix, upload_store_key
 from bajutsu.serve.state import ServeState
 from bajutsu.serve.upload_artifacts import (
     ARTIFACT_KINDS,
+    STORED_KINDS,
     ArtifactKind,
+    StoredKind,
     artifact_store_key,
     local_artifact_dir,
     materialize_artifact,
@@ -169,6 +171,57 @@ def remember_org_config_source(state: ServeState, org: str, source: dict[str, An
         _logger.warning("failed to remember the org's config source", exc_info=True)
 
 
+def _persist_bundle(
+    state: ServeState, org: str, sha256: str, zip_path: Path
+) -> tuple[Any, int] | None:
+    """Write the bundle's zip under the key every replica and worker resolves (BE-0243), or say why
+    not. A no-op without an object store, and for a zip the store already holds."""
+    if state.object_store is None:
+        return None
+    key = _upload_store_key(state, org, sha256)
+    try:
+        if not state.object_store.exists(key):
+            state.object_store.put_file(key, zip_path, content_type="application/zip")
+    except Exception as e:  # SDK-specific errors vary by backend (S3 vs GCS), same broad catch
+        # object_store.py's upload_tree already uses around a store write; exists() itself can
+        # raise too (e.g. S3ObjectStore.exists re-raises a non-"not found" ClientError), so it
+        # shares this try rather than crashing the request with an unhandled exception.
+        return {"error": f"could not persist the uploaded bundle: {e}"}, 400
+    return None
+
+
+def store_bundle_artifact(
+    state: ServeState,
+    zip_path: Path,
+    *,
+    sha256: str,
+    actor: str | None = None,
+    machine_org: str | None = None,
+    ci_job: dict[str, str] | None = None,
+) -> tuple[Any, int]:
+    """Store a project bundle for a later request to name by `bundleArtifact` (BE-0530).
+
+    Validated and persisted exactly as `bind_upload_config` does, and then left unbound: no session
+    slot, no fallback, and no remembered configuration changes, so a pipeline's upload never moves
+    what a member runs. The org comes from `org_for`, because a machine identity has no user row.
+
+    Returns:
+        `{ok, kind, sha256, size}`, the shape every other artifact kind answers with.
+    """
+    size = zip_path.stat().st_size
+    org = state.org_for(actor, machine_org)
+    dest, status = _materialize_or_error(zip_path, _org_uploads_dir(state, org), sha256)
+    if status != 200:
+        return dest, status
+    _config_path, status = _locate_config_or_heal(dest)
+    if status != 200:
+        return _config_path, status
+    if persist_err := _persist_bundle(state, org, sha256, zip_path):
+        return persist_err
+    _record_audit(state, actor, org, "artifact:bundle", sha256, {"sha256": sha256}, ci_job=ci_job)
+    return {"ok": True, "kind": "bundle", "sha256": sha256, "size": size}, 200
+
+
 def bind_upload_config(
     state: ServeState,
     zip_path: Path,
@@ -205,16 +258,8 @@ def bind_upload_config(
     config_path, status = _locate_config_or_heal(dest)
     if status != 200:
         return config_path, status
-    if state.object_store is not None:
-        key = _upload_store_key(state, org, sha256)
-        try:
-            if not state.object_store.exists(key):
-                state.object_store.put_file(key, zip_path, content_type="application/zip")
-        except Exception as e:  # SDK-specific errors vary by backend (S3 vs GCS), same broad catch
-            # object_store.py's upload_tree already uses around a store write; exists() itself can
-            # raise too (e.g. S3ObjectStore.exists re-raises a non-"not found" ClientError), so it
-            # shares this try rather than crashing the request with an unhandled exception.
-            return {"error": f"could not persist the uploaded bundle: {e}"}, 400
+    if persist_err := _persist_bundle(state, org, sha256, zip_path):
+        return persist_err
     upload = Upload(
         dir=dest,
         config=config_path,
@@ -363,6 +408,49 @@ def artifact_presence(state: ServeState, org: str, kind: ArtifactKind, sha256: s
         return None
 
 
+def store_artifact(
+    state: ServeState,
+    kind: StoredKind,
+    src_path: Path,
+    *,
+    sha256: str,
+    actor: str | None = None,
+    machine_org: str | None = None,
+    ci_job: dict[str, str] | None = None,
+) -> tuple[Any, int]:
+    """Store what `POST /api/artifacts/<kind>` received: a compose leg, or a bundle (BE-0530)."""
+    if kind == "bundle":
+        return store_bundle_artifact(
+            state, src_path, sha256=sha256, actor=actor, machine_org=machine_org, ci_job=ci_job
+        )
+    return bind_artifact(
+        state, kind, src_path, sha256=sha256, actor=actor, machine_org=machine_org, ci_job=ci_job
+    )
+
+
+def bundle_presence(state: ServeState, org: str, sha256: str) -> bool | None:
+    """Whether *org* holds the bundle *sha256* (BE-0530), in `artifact_presence`'s three states.
+
+    The object store answers when one is configured: a cache entry alone may outlive a store write
+    that failed, and workers fetch the bundle from the store. The replica's extraction cache answers
+    only without a store, and it is listed rather than joined with *sha256*, for the reason
+    `artifact_presence` gives. *sha256* must already be validated (`valid_sha256`).
+    """
+    if state.object_store is not None:
+        try:
+            return state.object_store.exists(_upload_store_key(state, org, sha256))
+        except Exception:  # SDK-specific errors vary by backend (S3 vs GCS), same broad catch
+            _logger.warning("could not confirm bundle %s is stored", sha256, exc_info=True)
+            return None
+    try:
+        return sha256 in {entry.name for entry in _org_uploads_dir(state, org).iterdir()}
+    except FileNotFoundError:  # nothing extracted for this org yet
+        return False
+    except OSError:
+        _logger.warning("could not read the bundle cache", exc_info=True)
+        return None
+
+
 def artifact_exists(
     state: ServeState,
     kind: str | None,
@@ -376,14 +464,19 @@ def artifact_exists(
     client skip re-uploading bytes it already sent, whether or not an object store is configured.
     *kind*/*sha256* are raw query-string values (untrusted), validated the same way any other
     artifact sha is before it is ever turned into a path or object-store key."""
-    if kind not in ARTIFACT_KINDS:
+    if kind not in STORED_KINDS:
         return {"error": f"unknown artifact kind: {kind!r}"}, 400
     if not valid_sha256(sha256):
         return {"error": "sha256 must be a full lowercase hex digest"}, 400
     org = state.org_for(actor, machine_org)
+    presence = (
+        bundle_presence(state, org, sha256)
+        if kind == "bundle"
+        else artifact_presence(state, org, kind, sha256)
+    )
     # Both "confirmed absent" and "could not confirm" answer False: a dedup caller reads either as
     # "upload it again", which is safe, so this endpoint keeps its two-state contract (BE-0431).
-    exists = artifact_presence(state, org, kind, sha256) is True
+    exists = presence is True
     # A read, and the only org-resolving artifact route that recorded nothing. A pipeline's probe is
     # the first call in its sequence, so without this the audit trail for a CI run starts at the
     # upload and never shows the job that probed, found the build already stored, and skipped it
@@ -796,33 +889,13 @@ def restore_uploaded_config(
     sha256 = source.get("sha256")
     if not valid_sha256(sha256):
         return None
-    uploads_dir = _org_uploads_dir(state, org)
-    dest = uploads_dir / sha256
-    if not dest.exists():
-        store = state.object_store
-        if store is None:
-            return None
-        try:
-            data = store.get_bytes(_upload_store_key(state, org, sha256))
-        except Exception as e:  # a transient store error (not "key absent") must not be folded
-            # into the None/409 fallback — that would misreport a real infra failure as "nothing
-            # to restore from".
-            return {"error": f"could not fetch the uploaded bundle: {e}"}, 400
-        if data is None:
-            return None
-        fd, tmp_name = tempfile.mkstemp(suffix=".zip")
-        tmp_zip = Path(tmp_name)
-        try:
-            with os.fdopen(fd, "wb") as f:
-                f.write(data)
-            dest, status = _materialize_or_error(tmp_zip, uploads_dir, sha256)
-        finally:
-            tmp_zip.unlink(missing_ok=True)
-        if status != 200:
-            return dest, status
-    config_path, status = _locate_config_or_heal(dest)
+    resolved = resolve_stored_bundle(state, org, sha256, fetch_error_status=400)
+    if resolved is None:
+        return None
+    config_path, status = resolved
     if status != 200:
         return config_path, status
+    dest = _org_uploads_dir(state, org) / sha256
     filename = source.get("filename")
     size = source.get("size")
     upload = Upload(
@@ -836,3 +909,71 @@ def restore_uploaded_config(
     )
     state.bind_upload(upload, session)
     return {"ok": True, "config": str(config_path)}, 200
+
+
+def named_bundle(
+    state: ServeState, org: str, sha256: str
+) -> tuple[Upload | None, tuple[Any, int] | None]:
+    """The stored bundle a request names by `bundleArtifact`, extracted and unbound (BE-0530).
+
+    A confirmed miss is a 400 and a store that could not answer is a retryable 503, the split
+    `artifact_presence` gives the per-job overrides. *sha256* must already be validated.
+    """
+    present = bundle_presence(state, org, sha256)
+    if present is None:
+        return None, (
+            {"error": f"could not confirm bundleArtifact {sha256} is stored; try again shortly"},
+            503,
+        )
+    resolved = (
+        resolve_stored_bundle(state, org, sha256, fetch_error_status=503) if present else None
+    )
+    if resolved is None:
+        return None, ({"error": f"bundleArtifact {sha256} is not stored for this org"}, 400)
+    config_path, status = resolved
+    if status != 200:
+        return None, (config_path, status)
+    return Upload(
+        dir=_org_uploads_dir(state, org) / sha256,
+        config=config_path,
+        filename="",
+        sha256=sha256,
+        size=0,
+        org=org,
+        request_named=True,
+    ), None
+
+
+def resolve_stored_bundle(
+    state: ServeState, org: str, sha256: str, *, fetch_error_status: int
+) -> tuple[Any, int] | None:
+    """The config of *org*'s stored bundle *sha256*, extracted on this replica if it was not yet.
+
+    `(config_path, 200)` on success, None when neither the extraction cache nor the object store
+    holds it, or `(error, status)` otherwise. A store error answers *fetch_error_status*: never
+    folded into None, which would misreport a real infra failure as "nothing to restore from".
+    *sha256* must already be validated (`valid_sha256`), since it becomes a path and a key.
+    """
+    uploads_dir = _org_uploads_dir(state, org)
+    dest = uploads_dir / sha256
+    if not dest.exists():
+        store = state.object_store
+        if store is None:
+            return None
+        try:
+            data = store.get_bytes(_upload_store_key(state, org, sha256))
+        except Exception as e:  # SDK-specific errors vary by backend (S3 vs GCS), same broad catch
+            return {"error": f"could not fetch the uploaded bundle: {e}"}, fetch_error_status
+        if data is None:
+            return None
+        fd, tmp_name = tempfile.mkstemp(suffix=".zip")
+        tmp_zip = Path(tmp_name)
+        try:
+            with os.fdopen(fd, "wb") as f:
+                f.write(data)
+            dest, status = _materialize_or_error(tmp_zip, uploads_dir, sha256)
+        finally:
+            tmp_zip.unlink(missing_ok=True)
+        if status != 200:
+            return dest, status
+    return _locate_config_or_heal(dest)

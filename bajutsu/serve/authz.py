@@ -470,6 +470,8 @@ _ADMIN_PATHS = frozenset(
         "/api/artifacts/config",
         "/api/artifacts/scenarios",
         "/api/artifacts/binary",
+        # A stored project bundle (BE-0530) is what a run naming it executes, commands included.
+        "/api/artifacts/bundle",
         # Composing a stored triple into a bound configuration (BE-0268) materializes uploaded
         # content, exactly like binding a bundle — the same admin tier as `/api/upload`.
         "/api/compose",

@@ -46,6 +46,10 @@ class Upload:
     # *different* tree under the same composition id. None for a single-zip bind, for a zip
     # `scenarios` leg (whose names live inside the zip), and for the reactivation path.
     scenarios_name: str | None = None
+    # Set when one request named this bundle by `bundleArtifact` instead of binding it (BE-0530). No
+    # upload carried a file name, and the zip's size is not on this replica, so provenance names the
+    # field and the digest alone.
+    request_named: bool = False
 
     @property
     def root(self) -> Path:
@@ -82,6 +86,8 @@ class Upload:
         A composed triple bind (BE-0268, ``artifact_shas`` set) reports ``compositionId`` and one
         ``<kind>Sha`` entry per supplied artifact instead of a top-level ``sha256`` — which would
         otherwise misleadingly imply a single hash verifiable against the composed tree's bytes."""
+        if self.request_named:
+            return {"source": "bundleArtifact", "sha256": self.sha256}
         if self.artifact_shas is not None:
             return {
                 "source": "upload",

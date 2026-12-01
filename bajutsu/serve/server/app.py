@@ -65,7 +65,7 @@ from bajutsu.serve.routes import ROUTES, Handle, Route, json_body_cap
 from bajutsu.serve.server.file_object_store import FileObjectStore, PendingPut
 from bajutsu.serve.sessions import MACHINE, Principal
 from bajutsu.serve.state import ServeState
-from bajutsu.serve.upload_artifacts import ArtifactKind
+from bajutsu.serve.upload_artifacts import StoredKind
 from bajutsu.serve.uploads import (
     MAX_SCENARIO_ZIP_TOTAL_BYTES,
     MAX_UPLOAD_BYTES,
@@ -759,17 +759,17 @@ def make_app(state: ServeState) -> FastAPI:  # noqa: C901, PLR0915
         finally:
             received.cleanup()
 
-    async def _artifact_upload(kind: ArtifactKind, request: Request) -> Response:
-        """Stream one independently-uploaded artifact (BE-0268: `config` / `scenarios` / `binary`)
-        to a temp file (bounded), then store it (`ops.bind_artifact`) — the FastAPI mirror of the
-        stdlib handler's `_handle_artifact_upload`."""
+    async def _artifact_upload(kind: StoredKind, request: Request) -> Response:
+        """Stream one independently-uploaded artifact (BE-0268, BE-0530: `bundle` too) to a temp
+        file (bounded), then store it (`ops.store_artifact`) — the FastAPI mirror of the stdlib
+        handler's `_handle_artifact_upload`."""
         received = await _stream_bounded_body(request)
         if not isinstance(received, BoundedZipReceiver):
             return _result(received)
         try:
             return _result(
                 await run_in_threadpool(
-                    ops.bind_artifact,
+                    ops.store_artifact,
                     state,
                     kind,
                     received.path,
@@ -793,6 +793,10 @@ def make_app(state: ServeState) -> FastAPI:  # noqa: C901, PLR0915
     @app.post("/api/artifacts/binary")
     async def upload_binary_artifact(request: Request) -> Response:
         return await _artifact_upload("binary", request)
+
+    @app.post("/api/artifacts/bundle")
+    async def upload_bundle_artifact(request: Request) -> Response:
+        return await _artifact_upload("bundle", request)
 
     @app.post("/api/scenarios/upload")
     async def scenarios_upload(request: Request) -> Response:

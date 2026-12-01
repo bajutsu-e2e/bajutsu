@@ -34,10 +34,10 @@ class ConfigBinding:
         org: The org that bound this configuration through the API — an uploaded bundle, a composed
             triple, or a Git source (BE-0375). None for the launch configuration, whose own `orgs:`
             block then partitions targets as the operator wrote it.
-        origin: Which of the three answers `binding_for` gave, for the header to name (unit 7):
+        origin: Which answer `binding_for` gave, for the header to name (unit 7):
             `session` for what the member bound themselves, `inherited` for the org's remembered
             configuration restored into their slot, `deployment` for the one every sessionless
-            request reads. Never set by a binder — the two funnels that decide which slot a value
+            request reads, `request` for a stored bundle one request named (BE-0530). Never set by a binder — the two funnels that decide which slot a value
             lands in stamp it, so it cannot disagree with where the value actually is.
     """
 
@@ -47,4 +47,4 @@ class ConfigBinding:
     upload: Upload | None = None
     git_from_api: bool = False
     org: str | None = None
-    origin: Literal["deployment", "session", "inherited"] = "deployment"
+    origin: Literal["deployment", "session", "inherited", "request"] = "deployment"

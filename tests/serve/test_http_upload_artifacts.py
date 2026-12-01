@@ -180,6 +180,24 @@ def test_config_and_binary_uploads_of_identical_bytes_do_not_collide(tmp_path: P
         server.server_close()
 
 
+def test_upload_a_bundle_artifact_and_probe_it(tmp_path: Path) -> None:
+    # A project bundle (BE-0530) rides the same raw-body route shape and binds nothing.
+    server, port = _serve(_state(tmp_path))
+    try:
+        blob = _zip({"bajutsu.config.yaml": b"targets: {}\n"})
+        status, resp = _post_bytes(port, "/api/artifacts/bundle", blob)
+        assert status == 200
+        sha = hashlib.sha256(blob).hexdigest()
+        assert resp == {"ok": True, "kind": "bundle", "sha256": sha, "size": len(blob)}
+        assert _get_json(port, f"/api/artifacts/exists?kind=bundle&sha256={sha}") == {
+            "exists": True
+        }
+        assert _get_json(port, "/api/config")["config"] is None
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
 def _post_truncated(port: int, path: str, declared_length: int, sent: bytes) -> tuple[int, Any]:
     """POST *sent* bytes while declaring a larger `Content-Length` (*declared_length*), simulating a
     connection that drops mid-upload — regression coverage for the temp-file cleanup on that path

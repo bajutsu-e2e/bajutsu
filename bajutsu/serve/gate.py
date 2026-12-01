@@ -46,7 +46,7 @@ OIDC_EXCHANGE_PATH = "/api/oidc/exchange"
 _WORKER_PREFIX = "/api/worker/"
 
 # Every endpoint a machine principal may reach (BE-0414 unit 3), as `(method, path)` pairs — the
-# pipeline's whole sequence: probe for a build, publish the three artifact kinds, dispatch a run or
+# pipeline's whole sequence: probe for a build, publish the artifact kinds, dispatch a run or
 # a group of runs (BE-0484), then watch it. `GET /api/runs` and the job and group polls below are
 # how it learns the outcome; all are
 # scoped to the machine's own org at the operation, since the gate admits a path and never a tenant.
@@ -55,6 +55,8 @@ _MACHINE_PATHS = frozenset(
         ("POST", "/api/artifacts/config"),
         ("POST", "/api/artifacts/scenarios"),
         ("POST", "/api/artifacts/binary"),
+        # A project bundle named per request (BE-0530): stored, never bound.
+        ("POST", "/api/artifacts/bundle"),
         ("GET", "/api/artifacts/exists"),
         ("POST", "/api/run"),
         ("POST", "/api/run-set"),

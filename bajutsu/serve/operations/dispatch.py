@@ -12,7 +12,7 @@ import tempfile
 import uuid
 import zipfile
 import zlib
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -32,6 +32,7 @@ from bajutsu.common.cloud.devicefarm import (
     is_package_excluded,
 )
 from bajutsu.common.config import load_config_file, resolve
+from bajutsu.common.project_bundle import BUNDLE_CONFIG, confinement_error
 from bajutsu.common.report.manifest import MAX_LABEL_LENGTH
 from bajutsu.common.run_meta.id import new_run_id
 from bajutsu.common.scenario import load_scenario_file
@@ -64,7 +65,7 @@ from bajutsu.serve.helpers import (
 from bajutsu.serve.operations._common import _device_args, _resolve_org_or_forbid
 from bajutsu.serve.operations.composition import scenarios_zip_strays
 from bajutsu.serve.operations.config import launch_label, resolve_provider_env
-from bajutsu.serve.operations.upload import _fetch_artifact, artifact_presence
+from bajutsu.serve.operations.upload import _fetch_artifact, artifact_presence, named_bundle
 from bajutsu.serve.scenarios import Runnable, ScenarioScope
 from bajutsu.serve.server.object_store import upload_store_key
 from bajutsu.serve.state import ConfigBinding, Job, ServeState
@@ -73,8 +74,7 @@ from bajutsu.serve.upload_artifacts import ArtifactKind, ArtifactOverrides, arti
 
 _logger = logging.getLogger("bajutsu.serve.operations")
 
-# The name `find_bundle_config` looks for first, so a worker finds the config a fan-out bundles.
-_BUNDLE_CONFIG = "bajutsu.config.yaml"
+_BUNDLE_CONFIG = BUNDLE_CONFIG
 
 
 def _config_source(binding: ConfigBinding) -> ConfigSource:
@@ -482,10 +482,94 @@ def _provenance(
     return merged or None
 
 
+def _with_named_bundle(
+    state: ServeState,
+    body: dict[str, Any],
+    org: str,
+    dispatch: Callable[[], tuple[Any, int]],
+    *,
+    allow_build: bool,
+) -> tuple[Any, int]:
+    """Run *dispatch* against the stored bundle the request names by `bundleArtifact` (BE-0530).
+
+    A request naming none dispatches exactly as before. One naming a bundle has it pinned as the
+    request's binding (`ServeState.pinned_binding`), so the target guard, the scenario store, and
+    the job all read the bundle while nothing is bound.
+    """
+    raw = body.get("bundleArtifact")
+    if raw is None:
+        return dispatch()
+    if not valid_sha256(raw):
+        return {"error": "bundleArtifact must be a full lowercase hex sha256 digest"}, 400
+    if body.get("scenariosArtifact") is not None:
+        # Two sources for one scenario tree would leave the run's provenance unclear.
+        return {
+            "error": "scenariosArtifact cannot be combined with bundleArtifact, which already "
+            "carries the scenario tree"
+        }, 400
+    upload, err = named_bundle(state, org, raw)
+    if err:
+        return err
+    assert upload is not None  # named_bundle pairs a missing upload with its error
+    binding = ConfigBinding(config=upload.config, cwd=upload.root, upload=upload, org=org)
+    if refused := _named_bundle_app_refusal(binding, body, allow_build=allow_build):
+        return refused
+    with state.pinned_binding(binding):
+        return dispatch()
+
+
+def _named_bundle_app_refusal(
+    binding: ConfigBinding, body: dict[str, Any], *, allow_build: bool
+) -> tuple[Any, int] | None:
+    """Why a device target off a named bundle would have nothing to install, or None (BE-0530).
+
+    An uploaded bundle is otherwise never checked for its app. The check accepts a directory, since
+    a simulator `.app` is one; a `binaryArtifact` supplies the app instead, and a web target
+    installs nothing. A `run` whose target declares `subject.build` builds its app on the worker,
+    while a fan-out's device-cloud worker never builds, so only `run` takes that exemption.
+    """
+    target = body.get("target")
+    if not isinstance(target, str) or body.get("binaryArtifact") is not None:
+        return None
+    assert binding.config is not None  # built from a located bundle config
+    platform, app_path = target_batch_info(binding.config, target)
+    if platform not in ("ios", "android"):
+        return None
+    if allow_build and target_build_info(binding.config, target)[1]:
+        return None
+    if app_path and (binding.cwd / app_path).exists():
+        return None
+    return {
+        "error": f"target '{target}' has no app at its subject.path {app_path!r} in the bundle; "
+        "include it or send binaryArtifact"
+    }, 400
+
+
+def start_run(
+    state: ServeState,
+    body: dict[str, Any],
+    *,
+    actor: str | None = None,
+    session: str | None = None,
+    machine_org: str | None = None,
+    ci_job: dict[str, str] | None = None,
+) -> tuple[Any, int]:
+    """Dispatch one scenario run against the request's binding, or the bundle it names (BE-0530)."""
+    return _with_named_bundle(
+        state,
+        body,
+        state.org_for(actor, machine_org),
+        lambda: _start_run(
+            state, body, actor=actor, session=session, machine_org=machine_org, ci_job=ci_job
+        ),
+        allow_build=True,
+    )
+
+
 # Each return is a distinct validation guard's HTTP status — the early-return shape RET505 asks for
 # (BE-0386), the same reason `start_run_set` below carries this suppression. Those same guards are
 # what push the complexity count past the ceiling, so C901 is exempted for the same reason.
-def start_run(  # noqa: C901, PLR0911
+def _start_run(  # noqa: C901, PLR0911
     state: ServeState,
     body: dict[str, Any],
     *,
@@ -834,15 +918,8 @@ def _bundle_refusal(cfg: Path, root: Path, requests: list[RunIntent]) -> tuple[A
         loaded = load_config_file(cfg)
     except (OSError, ValueError, yaml.YAMLError) as e:
         return {"error": f"cannot read the config: {e}"}, 400
-    # The worker confines the bundle's config to wherever it extracts it (`validate_bundle_config`),
-    # so confine against a directory that is not this one: an absolute path into this directory
-    # passes here and escapes there.
-    with tempfile.TemporaryDirectory(prefix="bajutsu-bundle-root-") as elsewhere:
-        for name in loaded.targets:
-            try:
-                resolve(loaded, name).rebased(Path(elsewhere), confine=True)
-            except ValueError as e:
-                return {"error": f"target '{name}': {e}"}, 400
+    if refusal := confinement_error(loaded):
+        return {"error": refusal}, 400
     first = requests[0]
     for rel in (first.app_path, *(r.scenario for r in requests)):
         if is_package_excluded(PurePosixPath(rel).parts):
@@ -990,10 +1067,14 @@ def _notify_selections(
 def _run_set_refusal(state: ServeState, body: dict[str, Any]) -> tuple[Any, int] | None:
     """Why `run-set` refuses *body* on this server before reading any target, or None."""
     # Refused rather than ignored: mapping an override onto a Device Farm request is separate work,
-    # so an override here would silently install nothing (BE-0448).
+    # so an override here would silently install nothing (BE-0448). A named bundle lifts that for the
+    # binary (BE-0530): the worker builds the override tree on top of the bundle's.
+    bundled = body.get("bundleArtifact") is not None
     for field in _OVERRIDE_FIELDS:
-        if body.get(field) is not None:
-            return {"error": f"{field} is not supported by run-set (BE-0431)"}, 400
+        if body.get(field) is None or (bundled and field == "binaryArtifact"):
+            continue
+        unless = " without a bundleArtifact" if field == "binaryArtifact" else ""
+        return {"error": f"{field} is not supported by run-set{unless}"}, 400
     if body.get("deviceBudget") is not None:
         return {
             "error": "deviceBudget was removed (BE-0452): the device-cloud worker bounds its jobs "
@@ -1184,7 +1265,28 @@ def _run_environment(body: dict[str, Any]) -> tuple[list[str] | None, tuple[Any,
 # itself asks for (BE-0386). Those guards are also what the complexity and branch counts tally, so
 # C901 and PLR0912 are exempted for the same reason; the self-contained steps, `_batch_requests` and
 # `_batch_application`, are already split.
-def start_run_set(  # noqa: C901, PLR0911, PLR0912
+def start_run_set(
+    state: ServeState,
+    body: dict[str, Any],
+    *,
+    actor: str | None = None,
+    session: str | None = None,
+    machine_org: str | None = None,
+    ci_job: dict[str, str] | None = None,
+) -> tuple[Any, int]:
+    """Fan out a scenario set against the request's binding, or the bundle it names (BE-0530)."""
+    return _with_named_bundle(
+        state,
+        body,
+        state.org_for(actor, machine_org),
+        lambda: _start_run_set(
+            state, body, actor=actor, session=session, machine_org=machine_org, ci_job=ci_job
+        ),
+        allow_build=False,
+    )
+
+
+def _start_run_set(  # noqa: C901, PLR0911, PLR0912
     state: ServeState,
     body: dict[str, Any],
     *,
@@ -1232,6 +1334,10 @@ def start_run_set(  # noqa: C901, PLR0911, PLR0912
     # install; a browser installs nothing.
     if not app_path and platform != "web":
         return {"error": f"target '{target}' has no subject.path to install on the device"}, 400
+    # Only a named bundle gets here with an override (`_run_set_refusal`).
+    overrides, override_err = _artifact_overrides(state, body, cfg, target, org)
+    if override_err:
+        return override_err
     # Which scenarios to fan out: the requested subset, or every scenario in the target's dir.
     requested = body.get("scenarios")
     if requested is None:
@@ -1311,7 +1417,8 @@ def start_run_set(  # noqa: C901, PLR0911, PLR0912
             materials=materials,
             scenario_source=sources[name] or "",
             materialize_baselines=binding.upload is None,
-            provenance=_provenance(binding, None),
+            provenance=_provenance(binding, overrides),
+            overrides=overrides,
             actor=actor,
             org=org,
             label=label,
@@ -1333,6 +1440,7 @@ def start_run_set(  # noqa: C901, PLR0911, PLR0912
             label,
             fail_fast,
             notify,
+            overrides.binary if overrides is not None else None,
         ),
         compat_key=_compat_key(config_text, app_digest, platform, target),
         fail_fast=fail_fast,
@@ -1405,15 +1513,19 @@ def _request_digest(
     label: str | None,
     fail_fast: bool,
     notify: dict[str, Any] | None = None,
+    binary: str | None = None,
 ) -> str:
     """What a `run-set` request asks to run, so a repeated group key tells a retry from another
     request (BE-0484). The scenarios are a set: a retry need not list them in the same order. The
-    notify selections and their repository join only when present (BE-0500), so a group registered
-    before them keeps its digest."""
+    notify selections and their repository join only when present (BE-0500), and so does a
+    `binaryArtifact` (BE-0530), so a group registered before either keeps its digest. A named
+    bundle needs no part of its own: its sha256 is the app digest."""
     config_digest = hashlib.sha256(config_text.encode()).hexdigest()
     parts: list[Any] = [target, sorted(scenarios), config_digest, app_digest, label, fail_fast]
     if notify is not None:
         parts.append(notify)
+    if binary is not None:
+        parts.append({"binaryArtifact": binary})
     return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
 
 

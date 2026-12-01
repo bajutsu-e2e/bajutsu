@@ -237,6 +237,29 @@ def test_artifact_upload_routes_bind_like_stdlib(tmp_path: Path) -> None:
     assert exists == {"exists": True}
 
 
+def test_bundle_artifact_route_delegates_like_stdlib(tmp_path: Path) -> None:
+    # The FastAPI `/api/artifacts/bundle` route (BE-0530) reaches the same `ops.store_bundle_artifact`.
+    import hashlib
+    import io
+    import zipfile
+
+    state = _state(tmp_path)
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("bajutsu.config.yaml", "targets: {}\n")
+    blob = buf.getvalue()
+    resp = _client(state).post(
+        "/api/artifacts/bundle", content=blob, headers={"content-type": "application/zip"}
+    )
+    assert resp.status_code == 200
+    assert resp.json() == {
+        "ok": True,
+        "kind": "bundle",
+        "sha256": hashlib.sha256(blob).hexdigest(),
+        "size": len(blob),
+    }
+
+
 def test_scenarios_upload_route_delegates_like_stdlib(tmp_path: Path) -> None:
     # The FastAPI shell's `/api/scenarios/upload` route (BE-0340) reaches the same shared
     # `ops.upload_scenarios` as the stdlib handler; the zip/scope logic itself is covered once via

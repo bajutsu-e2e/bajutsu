@@ -2,7 +2,7 @@
 
 # CLI reference
 
-> Implementation: `bajutsu/cli/`, built on Typer. Each command lives beside its owning feature, such as `run/cli.py` or `record/cli.py`. `cli/commands/` holds only the commands that belong to no feature: `doctor`, `lint`, `schema`, `config`, `report`, and `runner`. The entry point is `bajutsu = "bajutsu.cli:app"` in
+> Implementation: `bajutsu/cli/`, built on Typer. Each command lives beside its owning feature, such as `run/cli.py` or `record/cli.py`. `cli/commands/` holds only the commands that belong to no feature: `doctor` / `lint` / `schema` / `config` / `report` / `runner` / `bundle`. The entry point is `bajutsu = "bajutsu.cli:app"` in
 > `pyproject.toml`. Every command in this command-line interface (CLI) selects one [app](glossary.md#target-app-device) with `--target <name>` and points at config with
 > `--config` (default `bajutsu.config.yaml`). App-specific differences live in config
 > ([configuration](configuration.md)).
@@ -1534,6 +1534,46 @@ bajutsu runner build --device [--signing PATH] [--out DIR] [--force]
 A successful build prints the path of the cached runner, with exit status zero. Omitting `--device` exits with
 status 2. Any other outcome exits with status 1 and names the cause. The cause is a missing prerequisite, an error in the
 signing file, or a build error.
+
+## `bundle`
+
+Zips a config's directory into a **project bundle**. The command prints the zip's sha256 digest.
+A continuous integration (CI) pipeline uploads the bundle to `serve` and names it per run
+(BE-0530). The command runs on the pipeline's machine. It talks to no server and needs no device
+and no AI.
+
+```bash
+bajutsu bundle bajutsu.config.yaml --out bundle.zip [--no-app]
+```
+
+| Option | Meaning |
+|---|---|
+| `CONFIG` | The config file. The bundle packs this file's directory. |
+| `--out PATH` | Where to write the zip. Required. |
+| `--no-app` | Leave out each target's `subject.path`. Send the app as `binaryArtifact` instead. |
+
+The same tree yields the same bytes, and so the same sha256, whatever the files' times and any mode
+bit but the executable one.
+A pipeline can then probe `GET /api/artifacts/exists?kind=bundle` before it uploads. The command
+writes the archive by these rules:
+
+| Property | Rule |
+|---|---|
+| Entries | Every file under the config's directory, in sorted path order |
+| Left out | Symlinks and paths such as `.git`, `.venv`, and `.env` |
+| Timestamps | One fixed value for every entry |
+| Modes | 0644, or 0755 for an executable file |
+| Compression | Deflate at one fixed level |
+| Config | At the root as `bajutsu.config.yaml`, whatever the source file is called |
+
+Exit status 2 means the command could not bundle the config. A path field that leaves the config's
+directory is one cause, and the message names the target. A path field under a directory the bundle
+leaves out, such as `tmp` or `node_modules`, is another, since the bundle would arrive without it.
+`--no-app` exempts `subject.path`, which the bundle leaves out anyway. A missing or unreadable config
+is a third.
+The
+[self-hosting guide](self-hosting.md#running-a-ci-verdict-off-a-project-bundle-be-0530) shows the
+upload and the run request.
 
 ## Environment variables (.env)
 

@@ -87,13 +87,13 @@ def test_upload_operation_raise_becomes_json_500(
 def test_artifact_upload_operation_raise_becomes_json_500(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # Same boundary for the three independently-uploaded artifact routes (BE-0268): a raise from
-    # `bind_artifact` must be a JSON 500, not the pre-BE-0264 empty-body connection drop.
+    # Same boundary for the independently-uploaded artifact routes (BE-0268, BE-0530): a raise from
+    # `store_artifact` must be a JSON 500, not the pre-BE-0264 empty-body connection drop.
     scn_dir, cfg, runs = project(tmp_path)
     server, port = _serve(
         srv.ServeState(scenarios_dir=scn_dir, config=cfg, runs_dir=runs, cwd=tmp_path)
     )
-    monkeypatch.setattr(ops, "bind_artifact", _boom)
+    monkeypatch.setattr(ops, "store_artifact", _boom)
     try:
         code, body = _post_bytes(port, "/api/artifacts/config", _zip_bytes())
         assert code == 500

@@ -7,8 +7,9 @@
 |---|---|
 | 提案 | [BE-0530](BE-0530-ci-bundle-artifact-dispatch-ja.md) |
 | 提案者 | [@paihu](https://github.com/paihu) |
-| 状態 | **承認済み** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0530") |
+| 実装 PR | [#2667](https://github.com/bajutsu-e2e/bajutsu/pull/2667) |
 | トピック | config の取得元 |
 | 関連 | [BE-0414](../BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity-ja.md)、[BE-0431](../BE-0431-job-scoped-artifact-override/BE-0431-job-scoped-artifact-override-ja.md)、[BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload-ja.md)、[BE-0243](../BE-0243-upload-bundle-durable-storage/BE-0243-upload-bundle-durable-storage-ja.md)、[BE-0268](../BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts-ja.md)、[BE-0393](../BE-0393-per-org-config-memory/BE-0393-per-org-config-memory-ja.md)、[BE-0492](../BE-0492-worker-command-execution-policy/BE-0492-worker-command-execution-policy-ja.md)、[BE-0484](../BE-0484-job-group-lease/BE-0484-job-group-lease-ja.md)、[BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch-ja.md) |
 <!-- /BE-METADATA -->
@@ -199,7 +200,7 @@ sha256は変わりません。アプリは、パイプラインが`binaryArtifac
 | 保存 | 保存したbundleが何もバインドせず、記憶された設定も書かないこと |
 | 実行 | フォールバックのconfigがない状態で、bundleに対してrunとrun-setをdispatchできること |
 | 拒否 | 存在しないダイジェスト、別のorgのダイジェスト、bundleと併せた`scenariosArtifact`、iOSかAndroidのターゲットでアプリのファイルも`binaryArtifact`もないbundleを拒否すること |
-| bundleコマンド | 同じツリーなら、ファイルの日時やmodeが違っても同じバイト列を書くこと。除くパスと、`--no-app`での各`appPath`を除くこと。configのディレクトリの外を指すパスで失敗すること |
+| bundleコマンド | 同じツリーなら、ファイルの日時や、実行ビット以外のmodeが違っても同じバイト列を書くこと。除くパスと、`--no-app`での各`appPath`を除くこと。configのディレクトリの外を指すパスで失敗すること |
 | 権限 | アップロードの経路がviewerを拒否すること |
 | ダイジェストとworker | リクエストダイジェストがbundleとバイナリで変わること。`binaryArtifact`を伴うbundleで、workerが正しいツリーを作ること |
 
@@ -245,12 +246,26 @@ Issue [#2646](https://github.com/bajutsu-e2e/bajutsu/issues/2646)は、Gitを取
 > 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
 > ともに記録します。
 
-- [ ] 単位1 — バインドせずに保存する`bundle`アーティファクトの種類、その`exists`の確認、
+- [x] 単位1 — バインドせずに保存する`bundle`アーティファクトの種類、その`exists`の確認、
       アップロードの経路のmachine identityの許可リストへの追加。
-- [ ] 単位2 — `POST /api/run`と`POST /api/run-set`の`bundleArtifact`。リクエスト限りの
+- [x] 単位2 — `POST /api/run`と`POST /api/run-set`の`bundleArtifact`。リクエスト限りの
       バインディング、orgの検査、組み合わせの規則、リクエストダイジェスト。
-- [ ] 単位3 — 再現可能なzipを書く`bajutsu bundle`と、その`--no-app`。
-- [ ] 単位4 — 各接続点のテスト。`self-hosting`、`devicefarm`、`architecture`、`cli`の各ページの英日両方。
+- [x] 単位3 — 再現可能なzipを書く`bajutsu bundle`と、その`--no-app`。
+- [x] 単位4 — 各接続点のテスト。`self-hosting`、`devicefarm`、`architecture`、`cli`の各ページの英日両方。
+
+ログ：
+
+- [#2667](https://github.com/bajutsu-e2e/bajutsu/pull/2667) — 単位 1〜4 を1つの変更で実装しました。`POST /api/artifacts/bundle` は bundle を
+  バインドせずに保存し、`exists?kind=bundle` で保持を確かめられます。`run` と `run-set` の
+  `bundleArtifact` は、`ServeState.pinned_binding` でリクエスト限りの binding を固定します。何も
+  バインドしないまま、`binding_for` を読む箇所はすべて bundle を読みます。`build_package` を再現可能にし、
+  その上に `bajutsu bundle` を作りました。設計とは、今のコードに合わせて次の4点が異なります。
+  設計が `appPath` と呼ぶ config のフィールドは、BE-0470 以降 `subject.path` なので、メッセージと
+  文書はその名前を使います。`--no-app` の名前は変えていません。アプリの確認はディレクトリも受け付けます。
+  シミュレータの `.app` はディレクトリだからです。bundle の target は、バインドしたアップロードと同じく、
+  すべて保存した org のものです（BE-0375）。org の境界は保存キーで、別の org のリクエストからは解決できません。
+  `subject.build` を宣言した target の `run` は、worker がアプリをビルドするのでアプリの確認を省きます。
+  `run-set` では確認を残します。デバイスクラウドの worker はビルドしないからです。
 
 ## 参考
 
