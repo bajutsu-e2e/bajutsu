@@ -57,10 +57,10 @@ Fraction of the small scrolled container:
 The idle change on iOS comes from the status-bar clock. The showcase app on Android draws the status-bar
 icons in the background shade. The Android numbers thus hold no clock change.
 
-The tables above exclude one iOS capture (see *Limits*). Its peak stayed under 0.1 percent at a
-tolerance of 4. That capture is a full-screen scroll. At a tolerance of 0 it shows a change of
-23 percent. The rows for different tolerances thus cover different captures. We cannot explain that
-gap without the raw frames, which no longer exist.
+The tables above exclude the captures whose peak stayed under 0.1 percent at the chosen tolerance.
+They number one on iOS and four on Android (see *Limits*). The iOS one is a full-screen scroll. At a
+tolerance of 0 it shows a change of 23 percent. The rows for different tolerances thus cover
+different captures. We cannot explain that gap without the raw frames, which no longer exist.
 
 ## Cell size and tolerance
 
