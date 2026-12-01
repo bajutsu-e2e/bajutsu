@@ -55,6 +55,11 @@ class _LogLane:
 
         class _Proc:
             def stop(self, sig: int, timeout: float) -> None: ...
+            def await_stderr(self, needle: str, timeout: float) -> float | None:
+                return None
+
+            def await_stdout(self, timeout: float) -> float | None:
+                return None
 
         return intervals.Interval(
             kind=kind, path=path, provider="fake", _proc=_Proc(), _transform=transform
