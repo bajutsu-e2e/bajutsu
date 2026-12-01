@@ -435,10 +435,10 @@ also shows a second rule written against the percent-encoded form.
 Log:
 
 - 2026-12-01: All five units landed. `redact.patterns` loads with RE2 checks and runs at the sink.
-  Its counts reach `manifest.json`, at `schemaVersion` 23. One point differs from the design above.
+  Its counts reach `manifest.json`, at `schemaVersion` 23. Three points differ from the design above.
   The crawl's screen map also keeps its operation descriptions and keys. `--continue` matches on
-  them. The manifest keeps `sourceName`, which the webhook reads back. An empty `replace` is
-  refused, since a screen fingerprint reads whether a field holds a value.
+  them. The manifest keeps `sourceName`, which the webhook reads back. The load refuses an empty
+  `replace`, since a screen fingerprint reads whether a field holds a value.
 
 ## References
 
