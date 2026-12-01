@@ -134,7 +134,10 @@ Seven places need a rule of their own.
 
 - `forEach` iterates over every match, as today, so zero matches runs no iteration.
   It calls the method once, before the first iteration.
-  Each match still needs an identifier, as it does today.
+  Each match still needs an identifier, because the `as` variable holds that identifier.
+  The nested steps address the element by it, and no other handle reaches them.
+  Hence `forEach` takes a `css` selector that narrows elements which already carry an identifier.
+  A match without one stops the step with an error that names the CSS string.
 - `extract` needs one match and reads the property from it.
   The method runs beside the tree that the step reads.
 - `scroll` calls the method again after each scroll step, for `to` and for its own `within` field.
