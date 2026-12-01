@@ -45,13 +45,12 @@ The attribute forms part of how a scenario names an element, the same as the id 
 
 ## Detailed design
 
-**Schema.** `Selector` gains an optional `idAttribute` string. The value takes one of three forms:
+**Schema.** `Selector` gains an optional `idAttribute` string. The value takes one of two forms:
 
 - `id`, for the HTML `id` attribute
-- `data-testid`, which behaves the same as leaving the field out
-- `data-` and a rest made of lowercase letters, digits, and the marks `._-`
+- `data-` and a rest made of lowercase letters, digits, and the marks `._-`, other than `data-testid`
 
-HTML lowercases attribute names, so an uppercase name could never match. The schema refuses any other name at load time, such as `class` or `href`. Those attributes do not identify an element.
+HTML lowercases attribute names, so an uppercase name could never match. The schema refuses any other name at load time, such as `class` or `href`. Those attributes do not identify an element. The schema refuses `data-testid` as well. The default reads that attribute already. Naming it would merely cost the scenario its portability.
 
 The field qualifies `id` and `idMatches`. A selector that carries the field without either one stops at load time. The field applies to every candidate of an `id` list. The field applies to every glob of an `idMatches` list too. A `within` selector counts as a selector of its own and carries its own field.
 
@@ -93,11 +92,13 @@ Take `<button data-testid="pay" id="checkout">` as an example. The selector `id:
 
 The check then accepts an ancestor that carries the attribute with the same value. The ancestor's rectangle must also equal the target's frame. An unlisted node can carry the same value, as with a duplicated `id` on a page. The HTML standard forbids a duplicated `id`, but pages still ship one. Without the rectangle condition, the check would accept that node. A covered tap would then pass as a hit.
 
-**Audit and coverage.** The static audit grades a selector with a non-default attribute as moderate. Its `moderate-selector` finding names the attribute. A framework can regenerate a Document Object Model (DOM) `id` such as `:r3:` on any release. The grade signals that such a selector holds up less well than a `data-testid` selector.
+**Audit and coverage.** The static audit grades a selector that names `id` as moderate. Its `moderate-selector` finding names the attribute. A framework can regenerate a Document Object Model (DOM) `id` such as `:r3:` on any release. The grade signals that such a selector holds up less well than a `data-testid` selector.
+
+A selector that names a `data-*` attribute keeps the grade of a `data-testid` selector. A team picks a name such as `data-qa` on purpose, the same as `data-testid`. Grading it as moderate would fill the moderate bucket with findings the team has no way to clear.
 
 The coverage report compares the ids that scenarios reference against the snapshot identifiers. Those identifiers come from `data-testid` alone. The report thus leaves a selector with the field out of the referenced ids. An HTML `id` never shows up as an untested or unknown `data-testid` value.
 
-The `doctor` score reads the `identifier` field alone and needs no change. The score keeps measuring how widely an app adopts `data-testid` across its elements.
+The `doctor` score reads the `identifier` field alone and needs no change. The score keeps measuring how widely an app adopts `data-testid` across its elements. An app that follows a `data-qa` convention throughout still scores low. For `doctor` to recognize such a convention, a target would need to declare it. This item leaves that declaration out.
 
 **Code generation.** The Playwright code generator keeps `getByTestId` for a selector without the field. With the field, `id` emits `page.locator()` over an attribute selector. An example is `[id="checkout"]` for the step in the introduction. For `idMatches`, the generator converts a glob to Cascading Style Sheets (CSS) as it does now. The named attribute takes the place of `data-testid` in the output.
 
@@ -108,6 +109,7 @@ The value goes through `_css_attr_value` for escaping. The finished selector goe
 - The `record` and `crawl` commands proposing the field for an element without `data-testid` at all. That proposal builds on the map as an additive change.
 - A CSS selector, which [BE-0525](../BE-0525-web-css-selector-escape-hatch/BE-0525-web-css-selector-escape-hatch.md) covers. Neither item needs the other.
 - A WebView context on iOS or Android advertising the capability later on.
+- A target-level declaration of a `data-*` convention for the `doctor` score to measure.
 
 | Unit | Contents |
 |---|---|
