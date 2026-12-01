@@ -74,7 +74,17 @@ def _excluded_field(config: Config, root: Path, *, no_app: bool) -> str | None:
         eff = resolve(config, name).rebased(root, confine=True)
         dirs = eff.evidence_dirs
         app = None if no_app else getattr(eff.platform_config, "app_path", None)
-        for value in (dirs.scenarios, dirs.baselines, dirs.schemas, dirs.goldens, app):
+        xcuitest = getattr(eff.platform_config, "xcuitest", None)
+        for value in (
+            dirs.scenarios,
+            dirs.baselines,
+            dirs.schemas,
+            dirs.goldens,
+            app,
+            getattr(eff.platform_config, "source_root", None),
+            xcuitest.test_runner if xcuitest is not None else None,
+            *eff.seed_photos,
+        ):
             rel = Path(value).resolve().relative_to(root) if value else None
             if rel is not None and is_package_excluded(rel.parts):
                 return f"target '{name}': the bundle leaves out {rel.as_posix()}"

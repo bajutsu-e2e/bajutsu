@@ -93,6 +93,33 @@ def test_a_path_field_under_an_excluded_directory_fails_and_names_it(
     assert not (tmp_path / "out.zip").exists()
 
 
+@pytest.mark.parametrize(
+    ("extra", "named"),
+    [
+        ("    runsOn: {ios: {seedPhotos: [./tmp/photo.jpg]}}\n", "tmp/photo.jpg"),
+        (
+            "    driver: {runner: {testRunner: ./_xcuitest_runner/R.xctestrun}}\n",
+            "_xcuitest_runner",
+        ),
+    ],
+)
+def test_every_rebased_path_field_under_an_excluded_directory_fails(
+    tmp_path: Path, extra: str, named: str
+) -> None:
+    cfg = _project(tmp_path / "p", config=_CONFIG + extra)
+    with pytest.raises(ValueError, match=f"demo.*{named}"):
+        write_bundle(cfg, tmp_path / "out.zip")
+
+
+def test_a_source_root_under_an_excluded_directory_fails(tmp_path: Path) -> None:
+    config = _CONFIG.replace(
+        "path: ./build/Demo.app", "path: ./build/Demo.app, sourceRoot: ./tmp/app"
+    )
+    cfg = _project(tmp_path / "p", config=config)
+    with pytest.raises(ValueError, match=r"demo.*tmp/app"):
+        write_bundle(cfg, tmp_path / "out.zip")
+
+
 def test_a_path_only_passing_through_an_excluded_name_bundles(tmp_path: Path) -> None:
     cfg = _project(tmp_path / "p", config=_CONFIG.replace("./scenarios", "./tmp/../scenarios"))
     write_bundle(cfg, tmp_path / "out.zip")
