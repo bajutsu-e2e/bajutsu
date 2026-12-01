@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-adb-target-scoped-settle-ja.md)
+**English** · [日本語](BE-0550-adb-target-scoped-settle-ja.md)
 
-# BE-XXXX — End the adb pre-actuation settle once the target and what overlaps it are at rest
+# BE-0550 — End the adb pre-actuation settle once the target and what overlaps it are at rest
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-adb-target-scoped-settle.md) |
+| Proposal | [BE-0550](BE-0550-adb-target-scoped-settle.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0550") |
 | Topic | Driver & backend architecture |
 | Related | [BE-0332](../BE-0332-read-lag-barrier/BE-0332-read-lag-barrier.md), [BE-0339](../BE-0339-adb-device-side-actuation/BE-0339-adb-device-side-actuation.md), [BE-0351](../BE-0351-adb-settle-proven-key/BE-0351-adb-settle-proven-key.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md) |
 <!-- /BE-METADATA -->
