@@ -54,7 +54,9 @@ class _LogLane:
             return json_path
 
         class _Proc:
-            def stop(self, sig: int, timeout: float) -> None: ...
+            def stop(self, sig: int, timeout: float) -> None:
+                """Nothing runs, so there is nothing to stop."""
+
             def await_stderr(self, needle: str, timeout: float) -> float | None:
                 return None
 
