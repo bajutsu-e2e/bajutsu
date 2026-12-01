@@ -12,6 +12,7 @@ from bajutsu.common.cancellation import RunCancelled
 from bajutsu.common.capability import capability_preflight
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.fake import FakeDriver
+from bajutsu.common.evidence.network import ScreenTransition
 from bajutsu.common.orchestrator import run_scenario
 from bajutsu.common.orchestrator.waits import ActuationMark, WaitTrace, wait_render_settled
 from bajutsu.common.scenario import RenderSettle
@@ -160,7 +161,7 @@ def test_a_transition_report_after_the_window_opens_ends_phase_one() -> None:
     ok, _, trace, _ = _run(
         lambda _t: IDLE,
         params=_params(onsetTimeout=10),
-        transitions=lambda: [("viewDidAppear", 0.2)],
+        transitions=lambda: [(ScreenTransition(), 0.2)],
     )
 
     assert ok
@@ -177,7 +178,7 @@ def test_a_transition_reported_before_the_window_is_ignored() -> None:
         5,
         clock,
         mark=ActuationMark(device_ms=1000, host_s=1.0),
-        transitions=lambda: [("viewDidAppear", 0.5)],
+        transitions=lambda: [(ScreenTransition(), 0.5)],
         trace=trace,
     )
 

@@ -45,9 +45,7 @@ def test_a_render_wait_inside_a_block_is_still_listed() -> None:
     scenario = Scenario.model_validate(
         {
             "name": "s",
-            "steps": [
-                {"if": {"condition": {"exists": {"id": "x"}}, "then": [{"wait": _RENDER}]}}
-            ],
+            "steps": [{"if": {"condition": {"exists": {"id": "x"}}, "then": [{"wait": _RENDER}]}}],
         }
     )
 

@@ -7,7 +7,7 @@ from conftest import el
 from pydantic import ValidationError
 
 from bajutsu.analysis.audit import audit_scenario
-from bajutsu.analysis.audit._functions import _sleeps
+from bajutsu.analysis.audit._functions import _written
 from bajutsu.codegen.playwright import to_playwright
 from bajutsu.codegen.uiautomator import to_uiautomator
 from bajutsu.codegen.xcuitest import to_xcuitest
@@ -280,4 +280,4 @@ def test_the_audit_walk_reaches_a_sleep_held_in_a_mapping() -> None:
     # No scenario field maps names to steps today, but `components` already uses that shape, so a
     # future dict-valued container must not hide a pause from the audit.
     pause = Sleep(seconds=1, reason="x")
-    assert list(_sleeps({"name": [pause]})) == [pause]
+    assert list(_written({"name": [pause]}, Sleep)) == [pause]
