@@ -117,6 +117,47 @@ def report_hook_phases(records: object) -> list[dict[str, object]]:
     return list(blocks.values())
 
 
+def report_annotations(records: object) -> list[dict[str, object]]:
+    """The annotation rows the report's panel shows, read from the manifest's hook records (BE-0546).
+
+    Only an entry that carries `annotate` and actually ran appears; a skipped one stays in the
+    `hook commands` block alone. A row holds how the command ended and the links to its log and
+    attached files, and says nothing about pass or fail, since the verdict never reads it. Anything
+    that is not a list of records yields no rows.
+    """
+    if not isinstance(records, list):
+        return []
+    rows: list[dict[str, object]] = []
+    for record in records:
+        if not isinstance(record, dict) or not record.get("annotate") or record.get("skipped"):
+            continue
+        if record.get("failure"):
+            # A refusal, a start failure, or a malformed output file: the reason, which fails the
+            # scenario, outranks an exit code the command may also have left.
+            ending = str(record["failure"])
+        elif record.get("timedOut"):
+            ending = "timed out"
+        else:
+            ending = f"exit code {record.get('exitCode')}"
+        scenario = record.get("scenario")
+        files = record.get("files")
+        rows.append(
+            {
+                "name": str(record["annotate"]),
+                "entry": str(record.get("entry", "")),
+                "list": str(record.get("list", "")),
+                "scenario": scenario if isinstance(scenario, int) else None,
+                "prefix": str(record.get("evidencePrefix") or ""),
+                "ending": ending,
+                "log": record.get("log"),
+                "files": [f for f in files if isinstance(f, dict)]
+                if isinstance(files, list)
+                else [],
+            }
+        )
+    return rows
+
+
 def report_notices(provenance: Mapping[str, object] | None) -> list[str]:
     """The run-level notices a report shows for its manifest *provenance* (BE-0467, BE-0484, BE-0492)."""
     provenance = provenance or {}

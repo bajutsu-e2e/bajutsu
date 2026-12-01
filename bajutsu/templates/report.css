@@ -655,3 +655,7 @@ tr.visrow>td{background:#fafafb}
 /* An http step's summary row (BE-0524): a link into the Network tab, then the body's start. */
 .nxjump{display:inline;border:0;background:none;padding:0;margin:0;font:inherit;color:inherit;cursor:pointer;border-bottom:1px dotted var(--mut)}
 .httprow .nxpre{margin:4px 0 0}
+/* An annotation is a reviewer's note, never a verdict, so it takes neither verdict color (BE-0546). */
+.annots{border-style:dashed}
+.annots li{display:flex;flex-wrap:wrap;gap:.2rem .6rem;align-items:baseline}
+.annotfile{margin-left:.2rem}

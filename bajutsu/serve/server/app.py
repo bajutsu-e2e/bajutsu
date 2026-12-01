@@ -61,6 +61,7 @@ from bajutsu.serve.helpers import (
     range_reply,
     valid_run_id,
 )
+from bajutsu.serve.operations.reads import ANNOTATION_HEADERS, is_annotation_path
 from bajutsu.serve.routes import ROUTES, Handle, Route, json_body_cap
 from bajutsu.serve.server.file_object_store import FileObjectStore, PendingPut
 from bajutsu.serve.sessions import MACHINE, Principal
@@ -149,11 +150,14 @@ class _FastapiCtx:
         return self._ci_job()
 
 
-def _serve_artifact(art: Any, request: Request, *, filename: str | None = None) -> Response:
+def _serve_artifact(
+    art: Any, request: Request, *, filename: str | None = None, sandboxed: bool = False
+) -> Response:
     """Emit an `Artifact` (404 if None): a 302 to its signed URL (server store) or its inline bytes
     (local), honoring a `Range` request (a report's `<video>` needs 206/`Content-Range` to seek).
     `filename`, when given, forces a download via Content-Disposition (the archive route); a redirect
-    relies on the signed URL's own disposition. Mirrors the stdlib handler's `_serve_artifact`."""
+    relies on the signed URL's own disposition. `sandboxed` adds a sandbox Content-Security-Policy,
+    for a file a hook command produced (BE-0546). Mirrors the stdlib handler's `_serve_artifact`."""
     if art is None:
         return _result(({"error": "not found"}, 404))
     if art.redirect is not None:  # a server store hands back a signed URL
@@ -168,6 +172,8 @@ def _serve_artifact(art: Any, request: Request, *, filename: str | None = None) 
         return Response(status_code=416, headers=headers)
     if filename is not None:
         headers = {**headers, "Content-Disposition": f'attachment; filename="{filename}"'}
+    if sandboxed:
+        headers = {**headers, **ANNOTATION_HEADERS}
     return Response(chunk, status_code=status, media_type=art.content_type, headers=headers)
 
 
@@ -559,7 +565,11 @@ def make_app(state: ServeState) -> FastAPI:  # noqa: C901, PLR0915
         # (BE-0015 multi-tenancy). report.html renders on view from the stored model (BE-0068).
         store = state.for_org(state.org_of(_actor(request))).artifacts
         # Off the loop: viewing a report can download the run from the store and render it.
-        return _serve_artifact(await run_in_threadpool(ops.run_file, store, rel), request)
+        return _serve_artifact(
+            await run_in_threadpool(ops.run_file, store, rel),
+            request,
+            sandboxed=is_annotation_path(rel),
+        )
 
     # --- SSE (off_loop) ---
 

@@ -235,3 +235,37 @@ def test_relative_runs_dir_is_anchored_at_launch_cwd(tmp_path: Path, monkeypatch
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_serve_run_file_sandboxes_a_hook_annotation_file(tmp_path: Path) -> None:
+    # An attached file may hold any HTML or SVG; the run's files share the UI's origin, so it is
+    # served under a sandbox that keeps its scripts from acting with the UI's authority (BE-0546).
+    scn_dir, cfg, runs = project(tmp_path)
+    write_run(runs, "r1", ok=True, scenarios=[("smoke", True)])
+    attached = runs / "r1" / "annotations" / "afterRun" / "web" / "0" / "f.html"
+    attached.parent.mkdir(parents=True)
+    attached.write_text("<script>alert(1)</script>", encoding="utf-8")
+    server, port = _serve(srv.ServeState(scenarios_dir=scn_dir, config=cfg, runs_dir=runs))
+    try:
+        base = f"http://127.0.0.1:{port}/runs/r1"
+        with urllib.request.urlopen(f"{base}/annotations/afterRun/web/0/f.html") as r:
+            assert r.headers.get("Content-Security-Policy") == "sandbox"
+            assert r.headers.get("X-Content-Type-Options") == "nosniff"
+        with urllib.request.urlopen(f"{base}/report.html") as r:
+            assert r.headers.get("Content-Security-Policy") is None
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_fastapi_run_file_sandboxes_a_hook_annotation_file(tmp_path: Path) -> None:
+    scn_dir, cfg, runs = project(tmp_path)
+    write_run(runs, "r1", ok=True, scenarios=[("smoke", True)])
+    attached = runs / "r1" / "annotations" / "afterRun" / "web" / "0" / "f.html"
+    attached.parent.mkdir(parents=True)
+    attached.write_text("<b>x</b>", encoding="utf-8")
+    client = TestClient(make_app(srv.ServeState(scenarios_dir=scn_dir, config=cfg, runs_dir=runs)))
+    res = client.get("/runs/r1/annotations/afterRun/web/0/f.html")
+    assert res.status_code == 200
+    assert res.headers["content-security-policy"] == "sandbox"
+    assert "content-security-policy" not in client.get("/runs/r1/report.html").headers

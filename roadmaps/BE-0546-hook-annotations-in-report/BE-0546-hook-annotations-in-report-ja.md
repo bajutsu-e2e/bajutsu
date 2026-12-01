@@ -7,7 +7,7 @@
 |---|---|
 | 提案 | [BE-0546](BE-0546-hook-annotations-in-report-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0546") |
 | トピック | Verification & coverage |
 | 関連 | [BE-0040](../BE-0040-ai-assertions/BE-0040-ai-assertions-ja.md), [BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary-ja.md), [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks-ja.md), [BE-0501](../BE-0501-scenario-command-hooks/BE-0501-scenario-command-hooks-ja.md) |
@@ -163,11 +163,18 @@ run の `manifest.json` は、フックのエントリの記録をすでに持�
 > 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
 > ともに記録します。
 
-- [ ] config の `annotate` キーと、読み込み時の検査。
-- [ ] `files` の収集、マスク、配信時の保護と、そのテスト。
-- [ ] 注釈のエントリの終了を合否から外す扱いと、そのテスト。
-- [ ] manifest の記録への項目名と終了の状況の追加。
-- [ ] report の注釈の欄と、ドキュメント（`docs/` と `docs/ja/`）。
+- [x] config の `annotate` キーと、読み込み時の検査。
+- [x] `files` の収集、マスク、配信時の保護と、そのテスト。
+- [x] 注釈のエントリの終了を合否から外す扱いと、そのテスト。
+- [x] manifest の記録への項目名と終了の状況の追加。
+- [x] report の注釈の欄と、ドキュメント（`docs/` と `docs/ja/`）。
+
+ログ：
+
+- 2026-12-02 — 5 つの単位をまとめて実装しました。
+  - 注釈のエントリでは、終了の状況を失敗の理由と分けて `_run_entry` に持たせました。非ゼロ終了とタイムアウトは記録だけにとどめ、起動の失敗、ポリシーによる拒否、壊れた `$BAJUTSU_OUTPUT` は引き続き失敗にします。
+  - パネルは、`afterScenario` の行を、証跡ディレクトリの先頭にある実行順の番号で置きます。シナリオを繰り返すクロスブラウザーの matrix 実行でも、同じ方法で置けます。
+  - `Content-Security-Policy: sandbox` ヘッダーは、実行の `annotations/` 配下のすべてに対して、`serve` の 2 つのバックエンドで付けます。
 
 ## 参考
 

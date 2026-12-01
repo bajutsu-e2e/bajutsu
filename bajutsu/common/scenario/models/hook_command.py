@@ -334,6 +334,10 @@ class HookCommand(_Model):
     mask: bool = False
     # Runs the entry only where the condition holds (BE-0497, BE-0513); absent, it always runs.
     when: HookWhen | None = None
+    # Names the entry's row in the report's annotation panel (BE-0546). An annotated entry's exit
+    # code and timeout never reach the verdict; `files` are copied into the run directory.
+    annotate: str | None = None
+    files: list[str] = Field(default_factory=list)
     # Set by `hooks` component expansion (BE-0512): a component's names are scoped to its target, and
     # an alias qualifies them.
     origin: Annotated[HookOrigin | None, SkipJsonSchema()] = Field(default=None, alias="_origin")
@@ -354,6 +358,12 @@ class HookCommand(_Model):
             raise ValueError(f"hook `name` {why}")
         if self.timeout <= 0:
             raise ValueError(f"a hook entry's `timeout` must be positive, got {self.timeout}")
+        if "annotate" in self.model_fields_set and not (self.annotate or "").strip():
+            raise ValueError("a hook entry's `annotate` must be a non-empty name")
+        if self.files and self.annotate is None:
+            raise ValueError("a hook entry's `files` needs `annotate`, which names where they show")
+        if any(not f.strip() for f in self.files):
+            raise ValueError("a hook entry's `files` cannot hold an empty path")
         return self
 
     @property
@@ -371,12 +381,17 @@ class HookCommand(_Model):
 
 
 def reject_outcome_on_before(entries: Iterable[HookCommand], where: str) -> None:
-    """Fail a `before` entry that sets `on`, which has no verdict to answer yet.
+    """Fail a `before` entry that sets `on` or `annotate`, which belong after a verdict exists.
 
     Raises:
-        ValueError: An entry of *entries* sets `on`.
+        ValueError: An entry of *entries* sets `on` or `annotate`.
     """
     for i, entry in enumerate(entries):
+        if entry.annotate is not None:
+            raise ValueError(
+                f"{where}[{i}] cannot set `annotate`: an annotation reports on what ran, so it "
+                "belongs to afterRun / afterScenario"
+            )
         if "on" in entry.model_fields_set:
             raise ValueError(
                 f"{where}[{i}] cannot set `on`: no verdict exists before the thing it precedes, so "

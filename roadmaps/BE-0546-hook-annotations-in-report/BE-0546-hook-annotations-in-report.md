@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0546](BE-0546-hook-annotations-in-report.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0546") |
 | Topic | Verification & coverage |
 | Related | [BE-0040](../BE-0040-ai-assertions/BE-0040-ai-assertions.md), [BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary.md), [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md), [BE-0501](../BE-0501-scenario-command-hooks/BE-0501-scenario-command-hooks.md) |
@@ -160,11 +160,18 @@ A test pins this isolation. It runs one scenario four times. The first run has n
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] The `annotate` config key and its load-time checks.
-- [ ] Collecting `files`, with masking and safe serving, and its tests.
-- [ ] Keeping an annotation entry's ending off the verdict, with its test.
-- [ ] The name and the ending in the manifest record.
-- [ ] The report panel and the documentation (`docs/` and `docs/ja/`).
+- [x] The `annotate` config key and its load-time checks.
+- [x] Collecting `files`, with masking and safe serving, and its tests.
+- [x] Keeping an annotation entry's ending off the verdict, with its test.
+- [x] The name and the ending in the manifest record.
+- [x] The report panel and the documentation (`docs/` and `docs/ja/`).
+
+Log:
+
+- 2026-12-02 — All five units landed together.
+  - An annotated entry's ending is kept apart from its failure reason in `_run_entry`, so a nonzero exit or a timeout is recorded while a start failure, a refusal, and a malformed `$BAJUTSU_OUTPUT` file still fail.
+  - The panel places an `afterScenario` row by the run-order index its evidence directory starts with, which also serves a cross-browser matrix run, whose results repeat the scenarios.
+  - The `Content-Security-Policy: sandbox` header covers both `serve` backends for anything under a run's `annotations/`.
 
 ## References
 

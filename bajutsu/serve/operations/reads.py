@@ -51,6 +51,17 @@ from bajutsu.serve.state import ServeState
 
 _REPORT_SUFFIX = "/report.html"
 
+# An attached file may hold any HTML or SVG, and a run's files are served from the UI's own origin.
+# A sandbox without `allow-same-origin` keeps its scripts from acting with the UI's authority
+# (BE-0546); the same two headers the store's signed route already sends.
+ANNOTATION_HEADERS = {"Content-Security-Policy": "sandbox", "X-Content-Type-Options": "nosniff"}
+
+
+def is_annotation_path(rel: str) -> bool:
+    """Whether *rel* names a file a hook command attached to the run (`<run>/annotations/...`)."""
+    # Case-folded: a case-insensitive filesystem serves `ANNOTATIONS/` from the same directory.
+    return "annotations" in (part.casefold() for part in rel.split("/")[1:-1])
+
 
 def run_file(store: ArtifactStore, rel: str) -> Artifact | None:
     """Serve a run-relative artifact, rendering `report.html` **on view** (BE-0068).

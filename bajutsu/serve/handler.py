@@ -29,6 +29,7 @@ from bajutsu.serve.helpers import (
     range_reply,
     valid_run_id,
 )
+from bajutsu.serve.operations.reads import ANNOTATION_HEADERS, is_annotation_path
 from bajutsu.serve.routes import ROUTES, json_body_cap, match_route
 from bajutsu.serve.sessions import MACHINE
 from bajutsu.serve.state import ServeState
@@ -760,7 +761,9 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
             # not-found (BE-0015 multi-tenancy).
             return state.for_org(state.org_of(self._actor())).artifacts
 
-        def _serve_artifact(self, art: Any, *, filename: str | None = None) -> None:
+        def _serve_artifact(
+            self, art: Any, *, filename: str | None = None, sandboxed: bool = False
+        ) -> None:
             """Emit an `Artifact` (404 if None): a 302 to its signed URL (server store) or its
             inline bytes (local). For the inline case, `filename` (when given) forces a download via
             Content-Disposition; a redirect relies on the signed URL's own disposition. Honors a
@@ -783,6 +786,9 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
                 self.send_header("Content-Type", art.content_type)
                 if filename is not None:
                     self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
+            if sandboxed:
+                for name, value in ANNOTATION_HEADERS.items():
+                    self.send_header(name, value)
             for name, value in headers.items():
                 self.send_header(name, value)
             self.send_header("Content-Length", str(len(chunk)))
@@ -791,7 +797,9 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
 
         def _serve_run_file(self, rel: str) -> None:
             # report.html is rendered on view from the stored model (BE-0068); other files served as-is.
-            self._serve_artifact(ops.run_file(self._artifacts(), rel))
+            self._serve_artifact(
+                ops.run_file(self._artifacts(), rel), sandboxed=is_annotation_path(rel)
+            )
 
         def _serve_capture_screenshot(self) -> None:
             session = state.capture

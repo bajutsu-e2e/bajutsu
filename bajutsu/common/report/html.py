@@ -16,6 +16,7 @@ from jinja2 import Environment, FileSystemLoader
 
 from bajutsu.common.capability.route_tokens import (
     HOOKS_KEY,
+    report_annotations,
     report_hook_phases,
     report_notices,
 )
@@ -138,6 +139,23 @@ def _run_matrix_view(
 # --- Jinja rendering ---
 
 
+def _annotation_place(row: Mapping[str, Any]) -> tuple[str, int] | None:
+    """Where an annotation row belongs, in the terms `_evidence_place` gives a scenario."""
+    index = row.get("scenario")
+    return (str(row.get("prefix") or ""), index) if isinstance(index, int) else None
+
+
+def _evidence_place(evidence_dir: object) -> tuple[str, int] | None:
+    """The evidence prefix and run-order index of an `[<prefix>/]NN-slug` directory, or None.
+
+    A `--browsers` pass or a `runsOn` run nests each scenario under its own prefix, so the same
+    index recurs once per prefix and a row must match both.
+    """
+    prefix, _, leaf = str(evidence_dir or "").rpartition("/")
+    head = leaf.split("-", 1)[0]
+    return (prefix, int(head)) if head.isdigit() else None
+
+
 @functools.lru_cache(maxsize=1)
 def _env() -> Environment:
     return Environment(loader=FileSystemLoader(str(_TEMPLATE_DIR)), autoescape=True)
@@ -162,6 +180,7 @@ def html_report(
     notices: Sequence[str] = (),
     hook_phases: Sequence[Mapping[str, Any]] = (),
     identity: Sequence[Mapping[str, object]] = (),
+    annotations: Sequence[Mapping[str, Any]] = (),
 ) -> str:
     """A self-contained interactive HTML report (inline CSS + JS, no external assets).
 
@@ -180,6 +199,9 @@ def html_report(
     link to that entry's log — apart from the scenarios' numbered steps, the way `setup` and
     `cleanup` already are, so a reader can tell preparation and teardown from what was under test.
     `identity` is the header's per-target build line (`identity_lines`, BE-0506).
+    `annotations` are the rows `report_annotations` reads (BE-0546): each `afterScenario` row sits in
+    its scenario's section by run-order index, the rest in one run-level panel, all in neutral
+    styling and counted toward no total.
     """
     passed = sum(1 for r in results if r.ok)
 
@@ -201,6 +223,15 @@ def html_report(
         )
         for i, r in enumerate(results)
     ]
+    placed: set[tuple[str, int]] = set()
+    for scenario in scenarios:
+        place = _evidence_place(scenario.get("evidence_dir"))
+        scenario["annotations"] = [
+            a for a in annotations if place is not None and _annotation_place(a) == place
+        ]
+        if scenario["annotations"] and place is not None:
+            placed.add(place)
+    run_annotations = [a for a in annotations if _annotation_place(a) not in placed]
     # Ordered-unique device count. A multi-target scenario names one device per declared target
     # rather than one for itself (BE-0428), so those count too — otherwise a run every one of whose
     # scenarios was multi-target would report "0 devices".
@@ -240,6 +271,7 @@ def html_report(
             notices=list(notices),
             hook_phases=list(hook_phases),
             identity=list(identity),
+            run_annotations=run_annotations,
         )
     )
 
@@ -298,6 +330,7 @@ def write_html_and_junit(
             report_notices(provenance),
             report_hook_phases((provenance or {}).get(HOOKS_KEY)),
             identity_lines(provenance),
+            report_annotations((provenance or {}).get(HOOKS_KEY)),
         ),
     )
 

@@ -713,6 +713,8 @@ A scenario then reads the seeded value with no preparation step of its own:
 | `timeout` | all | Seconds the command may take. Default 300 |
 | `on` | `afterRun`, `afterScenario` | `always`, `success`, or `failure`. Default `always`. The same words a scenario's `cleanup` rule uses |
 | `mask` | all | When true, this entry's output values are masked in evidence, as a `${secrets.*}` value is. Default false |
+| `annotate` | `afterRun`, `afterScenario` | A name that shows this entry in the report's annotation panel, and keeps its exit code and timeout off the verdict ([below](#annotating-a-review-annotate-be-0546)) |
+| `files` | entries with `annotate` | Files to copy into the run directory and link from that annotation |
 | `when` | all | Where and for which scenarios the entry runs: scenario tags, targets, platforms, routes, and environment variables ([below](#running-an-entry-for-some-scenarios-when-be-0497)). Absent, the entry always runs |
 
 #### Lifecycle and order
@@ -903,6 +905,60 @@ A later `afterScenario` or `afterRun` entry still runs after an earlier entry fa
 rest of a teardown is the outcome teardown exists to avoid. A cancelled run still runs both `after`
 lists — a `SIGTERM`, or the Web UI's Cancel button. The slice of the cancellation grace window a
 scenario's own `cleanup` uses bounds them.
+
+#### Annotating a review (`annotate`, BE-0546)
+
+Teams often review a run with tools outside the verdict. An accessibility checker is one. A
+screenshot comparison is another. Such a tool exits nonzero on a finding, and that fails the entry
+like any other. An `afterScenario` or `afterRun` entry with `annotate` behaves differently. Its name becomes a
+row in a panel titled "Annotations (not part of the verdict)". The row shows how the command ended
+and links to its log and attached files. An `afterScenario` row sits in its scenario's section. An
+`afterRun` row sits at the run level.
+
+```yaml
+hooks:
+  afterScenario:
+    - cmd: "sh -c 'a11y-check --out /tmp/a11y-$BAJUTSU_WORKER.html'"
+      annotate: Accessibility
+      files: ["/tmp/a11y-$BAJUTSU_WORKER.html"]
+```
+
+Bajutsu parses neither the log nor the files, and it defines no schema for them. The tool needs no
+change.
+
+| What happened | Effect on the verdict | Shown in the panel |
+|---|---|---|
+| Exit 0 | None | Exit code 0 |
+| Nonzero exit | None | The exit code |
+| `timeout` exceeded | None | Timed out |
+| The worker's policy refuses the command, or `use` names an unknown command | Fails, as for any entry | The reason |
+| The command cannot start, or writes a malformed `$BAJUTSU_OUTPUT` file | Fails, as for any entry | The reason |
+
+The last two rows come from a mistake in the config or the setup, not from a review. A team that
+requires the tool to run adds a second entry without `annotate`. A `before` list that carries
+`annotate` fails to load. So does an entry that sets `files` without `annotate`.
+
+**Attached files.** Bajutsu copies each file in `files` into the run directory's `annotations/`.
+The copy happens once the entry ends, whatever its exit.
+
+- A relative path starts at the entry's `cwd`. A `$BAJUTSU_*` variable in a path expands, so
+  parallel workers can avoid one shared path.
+- Regular files qualify, and nothing else: no symbolic link, directory, or glob. A missing file
+  appears in the panel with its reason, and the verdict stays the same.
+- The copy reads what sits at the path, so the command removes any earlier output itself.
+- Bajutsu masks secrets in UTF-8 text. Images and other binaries stay as they are, and the panel
+  marks them as not scanned for secrets.
+- The worker reads these paths itself. A config free to name any path could pull files off the
+  worker.
+- Bajutsu copies a file when the worker's policy runs this source's command lines on its own
+  machine. Under `sandbox` or a refusing policy, the panel states why nothing came across.
+
+An attached file may hold any HTML or Scalable Vector Graphics (SVG). `serve` sends it with a
+sandbox header. Its scripts then cannot act with the authority of `serve`.
+
+The `hook commands` block keeps listing annotation entries too. The JUnit and Common Test Report
+Format (CTRF) outputs carry no annotation. An offline `bajutsu report <run>` redraws the panel from
+`manifest.json` alone.
 
 #### Passing values: the output file and the environment
 

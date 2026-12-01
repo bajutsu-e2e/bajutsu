@@ -1074,6 +1074,10 @@ relative `cwd` resolves against the scenario file's directory. A key that belong
 the load, and the error names its place. `beforeRun`, `afterRun`, and `sandbox` belong to the
 target. `setup`, `cleanup`, and `interrupts` are the scenario's own top-level fields.
 
+An `afterScenario` entry can carry `annotate` and `files` to publish a review in this scenario's
+section of the report. Its exit code and timeout never reach the verdict. See
+[annotations](configuration.md#annotating-a-review-annotate-be-0546).
+
 A command is no step. It runs before the launch or after the verdict, so it can seed data that the
 app reads at startup. It asserts nothing about the app. It fails the scenario when a precondition or
 a teardown did not hold.
