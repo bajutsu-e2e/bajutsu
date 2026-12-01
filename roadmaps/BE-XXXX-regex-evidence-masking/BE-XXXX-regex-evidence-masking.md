@@ -183,7 +183,9 @@ inputs and skips each screen fingerprint. A masked fingerprint would break the p
 - the render inputs of `report.html` and `junit.xml`
 
 The rule runs over each string leaf before serialization or templating. A regex never sees the
-surrounding quotes, braces, or markup, so a rule cannot break the document. Jinja escapes `replace`.
+quotes, braces, or markup around a leaf, so a rule cannot break the artifact. A leaf can hold a
+document of its own, such as a JSON request body. A rule that spans that body's quotes can leave
+the body unparseable. The cookbook recipes exclude `"`, `&`, and `=` for that reason. Jinja escapes `replace`.
 A rule cannot match into markup or inline script. Header values, bodies, element labels, and element
 values are string leaves. So are the `reason` and `detail` fields of a step.
 
@@ -192,12 +194,18 @@ run on that input first. A rule that rewrites part of a token first breaks the t
 backstop then misses that token, and its other characters reach the artifact. On a string leaf, the
 backstop runs on the leaf itself. The sink's own backstop sees the serialized text too late.
 
-The pass skips the strings that Bajutsu reads back to find or join a run:
+The pass skips the strings that Bajutsu reads back to find, join, or replay a run:
 
-- the run id and artifact names
-- device names and hashes
-- crawl screen fingerprints
+- every JSON key
+- the run id, step ids, and artifact names and paths
+- device names, target names, hashes, and coordinates
+- statuses, kinds, and timestamps
+- versions and build numbers
+- run-history labels and visual baseline names
+- crawl screen fingerprints and element traits
 - scenario names, which a re-render and the `serve` history match by value
+
+A unit test checks that a `serve` import, `approve`, and `flakiness` still read a masked run.
 
 `mask_derived_text` already keeps its own pass off artifact paths and device names. Without the
 skip, a member-number rule such as `\b\d{8}\b` would rewrite the run id. A run id such as
@@ -205,9 +213,9 @@ skip, a member-number rule such as `\b\d{8}\b` would rewrite the run id. A run i
 manifest names a different run.
 
 `redact_exchange` and `redact_elements` scrub a fixed set of fields today. The pass reaches every
-string leaf of an exchange and an element instead. It skips an element's `identifier`. The pass
+string leaf of an exchange and an element instead. It skips an element's `identifier` and `traits`. The pass
 also reaches an exchange's `path`, which neither function scrubs now. `bajutsu coverage` reads each
-`identifier` in `elements.json` and rebuilds screen fingerprints from them. A masked identifier
+`identifier` in `elements.json` and rebuilds screen fingerprints from them. A masked one
 would make a visited screen miss the crawl's map.
 
 `appTrace.json` is a JSON document that the free-text path scrubs today. Unit 3 routes it through the
@@ -230,7 +238,10 @@ string leaves. Otherwise RE2 `\s` and negated classes would match a newline.
 
 Under `serve`, the worker also writes `console.log` into the run directory. It holds what the run
 printed, including step `reason` text. Its writer holds no rules today. The run applies the pass to
-its own printed output, as it already does for `${secrets.*}` values.
+the app text it prints, before it formats each line. It never applies the pass to a whole line.
+`serve` reads the run id from the final `PASS` or `FAIL` line, through `_RUN_ID_RE`. The
+`bajutsu_run` Model Context Protocol (MCP) tool reads the manifest path from that line. A rule such as `\b\d{8}\b` would
+otherwise rewrite the run id inside it.
 
 Two more consumers read a failing scenario's `failure` text outside the run directory. The
 run-completion webhook posts it for each scenario that did not pass
@@ -323,7 +334,10 @@ also shows a second rule written against the percent-encoded form.
 - **Crawl actions.** A screen-map action keeps its real `target`, `label`, `value`, and `fields`.
   The crawl's `crashes/*.yaml` and `flows/*.yaml` keep the real values too.
 - **Element identifiers.** An `identifier` keeps its real value, because `coverage` reads it back.
-- **Scenario names.** A scenario name keeps its real value in every artifact.
+- **Bajutsu's own strings.** The strings that the pass skips keep their real values. An address
+  inside a scenario name stays, for example.
+- **Endpoint coverage.** `bajutsu coverage --runs` reads the stored `network.json`. It matches
+  each `request` matcher against that file. A matcher that names a masked part reads as unobserved.
 - **Over-masking.** A broad rule hides text that debugging needs. The manifest count signals a rule
   that matches more often than intended.
 
@@ -359,7 +373,7 @@ also shows a second rule written against the percent-encoded form.
      element's `identifier`, and test that `coverage --crawl` still matches a visited screen.
    - Run the pass after the secret-value pass and the credential-shape backstop on the same input.
    - Skip the strings that Bajutsu reads back, as *Where a rule applies* lists them. Test that a
-     `serve` import still accepts the run.
+     `serve` import, `approve`, and `flakiness` still read the run.
 3. **Wire the sink and the manifest.**
    - Apply the pass at the sink's structured and text paths. Exempt the snapshot and the crawl's
      repro files.
@@ -375,8 +389,8 @@ also shows a second rule written against the percent-encoded form.
      `result_redactor` comment in `pipeline.py` explains why.
    - Create the shared counter once per run in `bajutsu/run/cli.py`, before the `hooks` writer. Pass it
      to every `Redactor`, including that writer and `FileSink`.
-   - Apply the pass to the run's printed output, so the `serve` worker's `console.log` holds no
-     match.
+   - Apply the pass to the app text in the run's printed output, never to a whole line. Test that
+     `serve` still reads the run id from the verdict line.
    - Apply the pass to each result's `failure` text before the webhook and the CI job summary read
      it.
    - Keep the first write of `manifest.json`, with `redactionRules` from the counts so far. Rewrite
