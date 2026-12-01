@@ -195,11 +195,17 @@ every variable it writes. Every input counts, one that goes through `count` incl
 response carries the flag, and `parseJson` pulls a token out of it. The token carries the flag.
 The `http` call that sends the token then flags its own saved body.
 
+Three more steps write values that can grant access, so they always flag what they write. An `email`
+step flags the variable it extracts from a message. A `totp` or `otp` step flags the variable that
+holds its code. The flag needs no secret input there. A request that sends such a value flags its own
+saved body, as above.
+
 A later `http`, `eval`, or `parseJson` step that writes the same name clears the flag. The step must
 complete, and none of its inputs may be secret or flagged. Any other writer leaves the flag in place.
 
 The flag has a cost. A value pulled from an authenticated response, such as a user identifier, is not
-quoted either. Its failing reason names the unmet condition alone. This item accepts that cost.
+quoted either. Its failing reason names the unmet condition alone. The same holds for a code from a message. This
+item accepts that cost.
 
 The flag set lives beside `secret_vars` in the `DerivedSecrets` of the scenario, never run-wide. Its
 key is a bare variable name. Parallel workers run more than one scenario at a time. A run-wide set
@@ -283,6 +289,7 @@ Each unit ends in a testable state, in this order:
    Also the escaping in `matches`, and the run-time checks for a bad pattern or path.
    Also the unquotable flag on a `saveBody` variable from a request that used a secret.
    Also the flag's carry-over through `eval` and `parseJson`, and the input cap.
+   Also the flag on each variable that an `email`, `totp`, or `otp` step writes.
    Also the move of the path grammar and the cap into `bajutsu/common/scenario/`.
    No unit then ends in a state where a reason quotes the body of a request that used a secret.
 3. The `status` list on the `http` step, with the `timeout` wait.
