@@ -453,6 +453,11 @@ _BAJUTSU_VARIABLE = re.compile(
 )
 
 
+# An attached file is read whole and a config may name any path, so the read is bounded: a refusal
+# row beats a MemoryError that would take the run down with it (BE-0546).
+_ATTACHMENT_MAX_BYTES = 32 * 1024 * 1024
+
+
 def _read_attachment(path: Path) -> bytes:
     """The bytes of the regular file at *path* (BE-0546).
 
@@ -460,7 +465,7 @@ def _read_attachment(path: Path) -> bytes:
     named pipe.
 
     Raises:
-        ValueError: Nothing is there, or it is not a regular file.
+        ValueError: Nothing is there, it is not a regular file, or it is over the size cap.
         OSError: The file could not be opened or read.
     """
     try:
@@ -476,7 +481,10 @@ def _read_attachment(path: Path) -> bytes:
         os.close(fd)
         raise ValueError("only a regular file is collected")
     with os.fdopen(fd, "rb") as fh:
-        return fh.read()
+        data = fh.read(_ATTACHMENT_MAX_BYTES + 1)
+    if len(data) > _ATTACHMENT_MAX_BYTES:
+        raise ValueError(f"larger than the {_ATTACHMENT_MAX_BYTES}-byte cap for an attached file")
+    return data
 
 
 def _as_text(data: bytes) -> str | None:

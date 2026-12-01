@@ -236,3 +236,17 @@ def test_a_masked_value_never_reaches_a_stored_file_name(tmp_path: Path) -> None
     (attached,) = result.records[0].files
     assert attached.stored is not None and "s3cr3t" not in attached.stored
     assert (run_dir / attached.stored).read_text(encoding="utf-8") == "ok\n"
+
+
+def test_a_file_over_the_size_cap_is_not_collected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(hc, "_ATTACHMENT_MAX_BYTES", 4)
+    (tmp_path / "fits.txt").write_text("1234", encoding="utf-8")
+    (tmp_path / "over.txt").write_text("12345", encoding="utf-8")
+    entry = HookCommand(cmd="true", annotate="A11y", files=["fits.txt", "over.txt"])
+    result, _ = _run(tmp_path, entry)
+    assert result.ok, result.reason
+    fits, over = result.records[0].files
+    assert fits.stored is not None
+    assert over.stored is None and "larger than the 4-byte cap" in (over.reason or "")

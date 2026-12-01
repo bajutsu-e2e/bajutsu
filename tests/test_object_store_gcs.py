@@ -52,11 +52,13 @@ class _FakeBlob:
         content_type: str = "",
         service_account_email: str = "",
         access_token: str = "",
+        response_disposition: str = "",
     ) -> str:
         secs = int(expiration.total_seconds())
         ct = f"&ct={content_type}" if content_type else ""
         sa = f"&sa={service_account_email}&tok={access_token}" if service_account_email else ""
-        return f"https://signed.gcs/{self.name}?v={version}&m={method}&exp={secs}{ct}{sa}"
+        disp = f"&disp={response_disposition}" if response_disposition else ""
+        return f"https://signed.gcs/{self.name}?v={version}&m={method}&exp={secs}{ct}{sa}{disp}"
 
 
 class _FakeBucket:
@@ -97,6 +99,13 @@ def test_put_file_streams_from_disk(tmp_path: Path) -> None:
     GCSObjectStore(bucket).put_file("r1/after.png", src, content_type="image/png")
     assert bucket._store["r1/after.png"] == b"\x89PNG"
     assert bucket._store["__ct__r1/after.png"] == b"image/png"
+
+
+def test_presigned_url_can_ask_for_a_download() -> None:
+    # An attached annotation file must not open in the browser (BE-0546).
+    store = GCSObjectStore(_FakeBucket({"k": b"x"}), presign_ttl=60)
+    assert store.presigned_url("k", download=True).endswith("&disp=attachment")
+    assert "disp=" not in store.presigned_url("k")
 
 
 def test_presigned_urls_sign_get_and_put() -> None:
