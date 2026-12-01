@@ -120,7 +120,7 @@ The reader opens one connection and never reconnects. It thus sends no `Last-Eve
 is client behavior that a test must observe, not hide.
 
 The saved list includes the event that matches `until` and records which event that was. The
-`include`, `exclude`, `order`, and `count` checks see that event. A `monotonic` check skips it.
+`include`, `exclude`, `order`, and `count` checks see that event. A `monotonic` check skips it when `until` specifies `data`.
 
 | Outcome | Result |
 |---|---|
@@ -181,7 +181,7 @@ Bajutsu also guards each saved name against a second write:
 
 | Case | Behavior |
 |---|---|
-| Two statically visible steps can write the same name | Fails at load time. This check compares only names that contain no `${...}`. It exempts a pair split between the `then` and `else` branches of one `if` step, since a run takes only one branch. |
+| Two statically visible steps can write the same name | Fails at load time. This check compares only names that contain no `${...}`. It exempts a pair split between the `then` and `else` branches of one `if` step, since a run takes only one branch. It runs after `hooks` expansion, so a component applied twice needs distinct names, such as `chat-${params.tag}`. |
 | A second write happens at run time, such as an `http` step inside `forEach` | The step fails instead of overwriting the earlier list. An overwrite would drop evidence without notice. |
 | A name interpolates `${...}` | A step inside a loop saves one list per iteration under a distinct name. The runner checks such a name at run time. |
 
@@ -208,7 +208,8 @@ means an analytics event from the app
 | `monotonic` | Reads the JSON in the `data` of each checked event and requires the number at the given key to rise strictly. |
 
 By default, `monotonic` checks all events. With a `name`, it checks the events of that name alone.
-Either way, it skips the event that matched `until`. The key uses the path grammar of the
+When `until` specifies `data`, either form skips the event that matched it. An `until` with `event`
+alone skips nothing. The key uses the path grammar of the
 `parseJson` step from [BE-0516](../BE-0516-parse-json-step/BE-0516-parse-json-step.md). The assertion
 does not pass in these cases:
 
@@ -221,7 +222,7 @@ The `until` match often carries a non-JSON marker such as `[DONE]`. Because of t
 where every event is `message` can still check its sequence numbers. The skip covers that one event
 alone. Any other checked event with non-JSON `data` still fails the assertion.
 
-Scoping by `name` helps with a marker that `until` does not match. A marker under its own event name
+Scoping by `name` helps with a marker that the skip does not cover. A marker under its own event name
 stays outside the check.
 
 A `from` name that no step saved fails the assertion. The assertion never reads it as an empty list.
@@ -243,7 +244,7 @@ The `saveEventData` key stores the `data` of one matching event in a variable. I
 step with a `stream` block and reads the list that the step parsed. The loader refuses it on any
 other step. For example,
 `saveEventData: { event: done, which: last, var: finalData }` sets `vars.finalData`. The `which`
-key picks the first or the last match. A later `parseJson` step
+key has no default and picks the first or the last match. The loader refuses a `saveEventData` without it. A later `parseJson` step
 ([BE-0516](../BE-0516-parse-json-step/BE-0516-parse-json-step.md)) reads single values out of it.
 This route adds no expression grammar for events inside `${...}`. A missing event fails the step.
 
