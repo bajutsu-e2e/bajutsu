@@ -946,12 +946,17 @@ The copy happens once the entry ends, whatever its exit.
 - Regular files qualify, and nothing else: no symbolic link, directory, or glob. A missing file
   appears in the panel with its reason, and the verdict stays the same.
 - The copy reads what sits at the path, so the command removes any earlier output itself.
-- Bajutsu masks secrets in UTF-8 text. Images and other binaries stay as they are, and the panel
-  marks them as not scanned for secrets.
+- Bajutsu masks secrets in text, even when a byte is not valid UTF-8. A file with a NUL byte counts
+  as binary. Images and other binaries stay as they are, and the panel marks them as not scanned
+  for secrets.
 - The worker reads these paths itself. A config free to name any path could pull files off the
   worker.
-- Bajutsu copies a file when the worker's policy runs this source's command lines on its own
-  machine. Under `sandbox` or a refusing policy, the panel states why nothing came across.
+- Bajutsu copies a file when the worker's policy runs this source's command lines locally.
+  Under `sandbox`, the panel states per file why nothing came across.
+- A `use:` entry under `named` gets the same per-file reason. The entry runs, but the policy runs
+  no command line of this source directly.
+- A policy that refuses the command outright fails the entry before the copy. The row names the
+  refusal and lists no file.
 
 An attached file may hold any HTML or Scalable Vector Graphics (SVG). `serve` sends it with a
 sandbox header. Its scripts then cannot act with the authority of `serve`.

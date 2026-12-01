@@ -657,5 +657,7 @@ tr.visrow>td{background:#fafafb}
 .httprow .nxpre{margin:4px 0 0}
 /* An annotation is a reviewer's note, never a verdict, so it takes neither verdict color (BE-0546). */
 .annots{border-style:dashed}
+/* `.body` is a two-column grid (media | detail), so a scenario's panel spans both and neither moves. */
+.scn .body>.annots{grid-column:1/-1}
 .annots li{display:flex;flex-wrap:wrap;gap:.2rem .6rem;align-items:baseline}
 .annotfile{margin-left:.2rem}

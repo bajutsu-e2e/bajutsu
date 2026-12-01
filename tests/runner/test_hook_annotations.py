@@ -148,6 +148,31 @@ def test_a_named_file_is_copied_with_secrets_masked(tmp_path: Path) -> None:
     assert "s3cr3t" not in copied.read_text()
 
 
+def test_text_with_an_undecodable_byte_is_still_masked(tmp_path: Path) -> None:
+    runner, run_dir = _runner(tmp_path, secrets=["s3cr3t"])
+    (tmp_path / "report.txt").write_bytes(b"caf\xe9 token=s3cr3t\n")
+    entry = HookCommand(cmd=_script(tmp_path, "a.sh", "exit 0"), annotate="A", files=["report.txt"])
+    [attached] = runner.run_list("afterRun", [entry], _ctx(verdict="success")).records[0].files
+    assert attached["uninspected"] is False
+    assert "s3cr3t" not in (run_dir / str(attached["path"])).read_text()
+
+
+def test_two_files_that_would_share_a_name_never_overwrite_each_other(tmp_path: Path) -> None:
+    runner, run_dir = _runner(tmp_path)
+    for d, body in [("a", "one"), ("b", "two"), ("c", "three")]:
+        (tmp_path / d).mkdir()
+        (tmp_path / d / ("2-x.txt" if d == "b" else "x.txt")).write_text(body, encoding="utf-8")
+    entry = HookCommand(
+        cmd=_script(tmp_path, "a.sh", "exit 0"),
+        annotate="A",
+        files=["a/x.txt", "b/2-x.txt", "c/x.txt"],
+    )
+    files = runner.run_list("afterRun", [entry], _ctx(verdict="success")).records[0].files
+    paths = [str(f["path"]) for f in files]
+    assert len(set(paths)) == 3
+    assert sorted((run_dir / p).read_text() for p in paths) == ["one", "three", "two"]
+
+
 def test_a_binary_file_is_copied_as_it_is_and_marked_uninspected(tmp_path: Path) -> None:
     runner, run_dir = _runner(tmp_path)
     payload = bytes([0x89, 0x50, 0xFF, 0xFE, 0x00, 0x01])

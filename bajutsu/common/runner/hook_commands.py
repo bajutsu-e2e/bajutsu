@@ -821,21 +821,23 @@ class HookRunner:
                 out.append({"name": written, "skipped": _unreadable_file(path)})
                 continue
             leaf = path.name
-            if leaf in taken:
+            while leaf in taken:
                 leaf = f"{len(taken)}-{leaf}"
             taken.add(leaf)
             try:
                 name = f"{dest}/{safe_segment(leaf, 'an attached file name')}"
                 writer = self._writer
                 assert writer is not None  # `_files_refusal` returned None only with a writer
-                try:
-                    # Text is masked on the way in; anything that is not UTF-8 stays as it is and is
-                    # recorded as uninspected, since no secret can be found in it by value.
-                    writer.write_text(name, data.decode("utf-8"))
-                    out.append({"path": name, "uninspected": False})
-                except UnicodeDecodeError:
+                if b"\0" in data:
+                    # A true binary stays byte-exact and is recorded as uninspected, the way the
+                    # artifact sink already treats an image (BE-0331).
                     writer.write_bytes(name, data)
                     out.append({"path": name, "uninspected": True})
+                else:
+                    # Masked even when a byte is not UTF-8, as `_read_regular` reads a log: a secret
+                    # must not ride out in the clear on one undecodable byte.
+                    writer.write_text(name, data.decode("utf-8", errors="replace"))
+                    out.append({"path": name, "uninspected": False})
             except (OSError, ValueError) as e:
                 out.append({"name": written, "skipped": str(e)})
         return tuple(out)
