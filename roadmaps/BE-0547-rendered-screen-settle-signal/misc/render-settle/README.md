@@ -57,9 +57,11 @@ Fraction of the small scrolled container:
 The idle change on iOS comes from the status-bar clock. The showcase app on Android draws the status-bar
 icons in the background shade. The Android numbers thus hold no clock change.
 
-The tables above exclude the captures whose peak stayed under 0.1 percent at the chosen tolerance.
-They number one on iOS and four on Android (see *Limits*). The iOS one is a full-screen scroll. At a
-tolerance of 0 it shows a change of 23 percent. The rows for different tolerances thus cover
+The tables above exclude some motion captures. The rule looks at the whole-screen
+peak of each motion capture. A peak under 0.1 percent drops the capture for that cell size and
+tolerance. The idle, caret, and spinner
+groups keep every capture. The excluded captures number one on iOS and four on Android, as the
+*Limits* section records. The iOS one is a full-screen scroll. At a tolerance of 0 it shows a change of 23 percent. The rows for different tolerances thus cover
 different captures. We cannot explain that gap without the raw frames, which no longer exist.
 
 ## Cell size and tolerance
