@@ -95,6 +95,8 @@ targets:
       browser:
         kind: chromium                         # chromium / chrome / edge / firefox / webkit; --browser overrides per run
         emulate: iPhone 13                     # omitted = a desktop context; else a Playwright device preset
+        # viewport: { width: 768, height: 1024 }  # a desktop context at this size; refused beside a preset
+        # deviceScaleFactor: 1                    # the context's device scale; refused beside a preset
     driver: { headless: true }                 # false = a visible (headed) browser; --headed overrides per run
     hooks:
       beforeRun:
@@ -110,7 +112,7 @@ so a key another platform takes fails as unknown on this one, with the accepted 
 | Group | iOS | Android | Web |
 |---|---|---|---|
 | `subject` | `id`, `path`, `build`, `sourceRoot`, `reinstall`, `launch.env`, `launch.args`, `launch.deeplink`, `startWhen`, `idNamespaces` | `id`, `path`, `build`, `sourceRoot`, `reinstall`, `launch.env`, `launch.deeplink`, `grantPermissions`, `startWhen`, `idNamespaces` | `url`, `launch.env`, `startWhen`, `idNamespaces` |
-| `runsOn` | `ios.model`, `ios.os`, `ios.kind`, `ios.family`, `ios.locale`, `ios.seedPhotos` | `android.avd`, `android.apiLevel`, `android.locale`, `android.seedPhotos` | `browser.kind`, `browser.version`, `browser.emulate` |
+| `runsOn` | `ios.model`, `ios.os`, `ios.kind`, `ios.family`, `ios.locale`, `ios.seedPhotos` | `android.avd`, `android.apiLevel`, `android.locale`, `android.seedPhotos` | `browser.kind`, `browser.version`, `browser.emulate`, `browser.viewport`, `browser.deviceScaleFactor` |
 | `driver` | `runner.testRunner`, `runner.build`, `runner.hostAddress` | `nativeZ`, `residentRecovery.readRetries`, `residentRecovery.restart` | `headless` |
 
 `runsOn` also takes `ignoredSettings` on every platform. That key names no destination. It lists
@@ -269,7 +271,7 @@ Each field thus names what it limits, so `runsOn.ios.os` reads as an iOS version
 |---|---|---|
 | iOS | `runsOn.ios` | `model`, `os`, `kind`, `family`, `locale`, `seedPhotos` |
 | Android | `runsOn.android` | `kind`, `avd`, `apiLevel`, `locale`, `seedPhotos` |
-| Web | `runsOn.browser` | `kind`, `version`, `emulate` |
+| Web | `runsOn.browser` | `kind`, `version`, `emulate`, `viewport`, `deviceScaleFactor` |
 | fake | none | none |
 
 `platform` and `runsOn` are separate settings. `platform` names the kind of app under test, which
@@ -454,7 +456,33 @@ Three `runsOn.ios` fields are device state rather than conditions. A single `kin
 scenario may replace `locale` and `seedPhotos` under `preconditions.device.ios`. On Android,
 `runsOn.android.locale` and `runsOn.android.seedPhotos` are device state in the same way, and a
 scenario may replace either under `preconditions.device.android`. The web block's
-`emulate` likewise selects a device mode rather than matching a device.
+`emulate` likewise selects a device mode rather than matching a device, and `viewport` and
+`deviceScaleFactor` set the size the browser context is created with.
+
+#### Web viewport size
+
+`runsOn.browser.viewport` takes a positive integer `width` and `height` in CSS pixels, and
+`runsOn.browser.deviceScaleFactor` takes a positive number. Every scenario on the target then starts
+at that size with the desktop user agent and pointer input, so a team can check the layout at a
+chosen breakpoint without the mobile user agent a device preset brings. Either key may appear alone.
+A target with neither key gets the browser's own default size, as before.
+
+```yaml
+runsOn:
+  browser:
+    kind: [chromium, firefox, webkit]   # each browser of the matrix gets the same size
+    viewport: { width: 768, height: 1024 }
+    deviceScaleFactor: 1
+```
+
+The two keys cannot be combined with a device preset in `emulate`. A preset sets its own size and
+scale, so config load fails on the combination with an error that names both keys. The default
+`emulate: desktop` combines freely with them. A scenario can still resize the page mid-run with the
+[`setViewport`](scenarios.md#setviewport) step; the next scenario starts at the target's size again.
+
+A baseline image records one size, so a `visual` assertion compared at another size reports a size
+mismatch. Give a target that sets `viewport`, or a preset in `emulate`, its own `paths.baselines`
+when another target runs the same scenarios.
 
 #### Android app locale (`runsOn.android.locale`, BE-0478)
 
@@ -517,6 +545,7 @@ platforms — rather than `effective.bundle_id` directly, which does not exist.
 | `platform_config.headless` (`WebConfig`) | `driver.headless` | web only: `true` (default) runs headless; `false` shows a visible (headed) browser, in slow-motion. `bajutsu run --headed / --no-headed` and the Web UI's "show browser" toggle override per run |
 | `platform_config.browser` (`WebConfig`) | `runsOn.browser.kind` | web only: the browser to drive — `chromium` (default), `chrome`, `edge`, `firefox`, or `webkit`. `chrome` and `edge` launch the Google Chrome or Microsoft Edge installed on the host, through Playwright's `chromium` engine on a channel; `webkit` stands in for Safari, which Playwright cannot drive. `bajutsu run/record --browser <kind>` overrides per run (flag > config > default), and `bajutsu run --browsers <list>` runs the cross-browser matrix (below). A missing Playwright engine is installed on demand; a missing Chrome or Edge fails the run, because installing one would change the host's own browser. An unknown value is rejected at config load ([BE-0468](../roadmaps/BE-0468-runson-family-and-any-of/BE-0468-runson-family-and-any-of.md)) ([BE-0076](../roadmaps/BE-0076-web-cross-browser-engines/BE-0076-web-cross-browser-engines.md)) |
 | `platform_config.device_mode` (`WebConfig`) | `runsOn.browser.emulate` | web only: the device mode a browser context is created with — omitted for a desktop context, or a Playwright device preset name (e.g. `iPhone 13`) that emulates its viewport / touch / device scale / user agent, driving the web target as that mobile device. It is desktop-browser emulation (Chrome DevTools' device toolbar), not a real device ([drivers → Playwright](drivers.md#playwright-web)). Resolved **lazily** against `playwright.devices` in the driver, so config load never imports Playwright; an unknown preset fails loudly at driver start, not at config load ([BE-0228](../roadmaps/BE-0228-web-device-mode-emulation/BE-0228-web-device-mode-emulation.md)) |
+| `platform_config.viewport` / `.device_scale_factor` (`WebConfig`) | `runsOn.browser.viewport` / `runsOn.browser.deviceScaleFactor` | web only: the `(width, height)` and the scale every browser context is created with, keeping the desktop user agent and pointer input; `None` leaves the browser's default. Refused at config load beside a device preset ([BE-0528](../roadmaps/BE-0528-web-explicit-viewport/BE-0528-web-explicit-viewport.md)) |
 | `conditions` | `runsOn` | the device conditions the target declares ([above](#device-conditions-runson)), ranges as written; `run` forms its runs from them, and `doctor` lists those runs |
 | `device_provider` | `--worker-config` | where this target's devices come from. The config no longer names it: an `appium` environment in the `worker.yaml` the command runs under hands the grid's endpoint to the targets of the grid's platform ([what a machine can run](#what-a-machine-can-run-outside-the-config-be-0450)). A `leased` environment lends the targets of its `platforms` a device from a [lease broker](self-hosting.md#borrowing-devices-from-a-lease-broker-be-0511). Every other target takes the built-in `local` provider (the `--udid` path). Bajutsu drives that endpoint end to end over a live W3C WebDriver transport ([iOS device cloud](ios-device-cloud.md#live--an-appium-endpoint-provider), [BE-0236](../roadmaps/BE-0236-device-cloud-provider-abstraction/BE-0236-device-cloud-provider-abstraction.md), [BE-0238](../roadmaps/BE-0238-ios-device-cloud-execution/BE-0238-ios-device-cloud-execution.md)) |
 | `hooks.before_run` / `.after_run` / `.before_scenario` / `.after_scenario` / `.sandbox` | `hooks.beforeRun` / `.afterRun` / `.beforeScenario` / `.afterScenario` / `.sandbox` | the external commands that run around the run and around each scenario, each entry `{cmd | use, name, cwd, env, timeout, on, mask}` ([below](#external-commands-around-a-run-and-each-scenario-hooks-be-0491)). A command hands values back through `$BAJUTSU_OUTPUT`, which a scenario reads as `${hooks.<name>.<key>}`. Whether a command runs, and where, is the decision of the worker that executes the run: the `commandExecution` block of its `worker.yaml` sets a mode per config source, and an uploaded bundle's commands run in one Docker container per run by default ([self-hosting](self-hosting.md#which-config-commands-a-worker-runs-be-0492), [BE-0492](../roadmaps/BE-0492-worker-command-execution-policy/BE-0492-worker-command-execution-policy.md)). These lists replaced `services.server`, whose readiness probe now lives in the script that starts the server ([BE-0491](../roadmaps/BE-0491-target-command-hooks/BE-0491-target-command-hooks.md)) |

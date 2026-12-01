@@ -139,7 +139,7 @@ def test_defaults_are_what_an_omitted_block_means() -> None:
             "runsOn",
             {"browser": {"engin": "webkit"}},
             "runsOn.browser.engin",
-            "kind, version, emulate",
+            "kind, version, emulate, viewport, deviceScaleFactor",
         ),
         (
             "android",

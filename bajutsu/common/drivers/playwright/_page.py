@@ -25,6 +25,14 @@ class _Page(Protocol):
     def goto(self, url: str) -> object:
         """Navigate to *url* and wait for it to load."""
 
+    def set_viewport_size(self, viewport_size: dict[str, int]) -> None:
+        """Resize the page to *viewport_size*'s `width` and `height` in CSS pixels."""
+
+    def wait_for_function(
+        self, expression: str, *, arg: Any = None, timeout: float | None = None
+    ) -> object:
+        """Wait until *expression*, called with *arg*, returns a truthy value, or *timeout* ms pass."""
+
     def go_back(self) -> object:
         """Navigate one entry back in the session history."""
 

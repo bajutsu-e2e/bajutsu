@@ -65,6 +65,8 @@ class WebEnvironment:
             headless=web.headless,
             browser=web.browser,
             device_mode=web.device_mode,
+            viewport=web.viewport,
+            device_scale_factor=web.device_scale_factor,
             record_video_dir=record_video_dir,
         )
         cast(base.BackendLifecycle, driver).navigate()  # web-only lifecycle, confined to this env

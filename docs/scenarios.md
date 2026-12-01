@@ -1236,6 +1236,7 @@ or more actions fails validation (`scenario/models/steps.py` `_one_action`).
 | `scroll` | `scroll: { to: <Selector>, direction?: up\|down\|left\|right, within?: <Selector>, amount?: <frac>, maxScrolls?: <int> }` | scroll (non-inertially) until `to` is on-screen, or fail at a bound; `direction` is **scroll** direction (default `down`), the inverse of `swipe`'s |
 | `back` | `back: {}` | navigate back one level, each backend using its platform-correct primitive — the Android system back key, the iOS OS-provided back button, or web history ([BE-0210](../roadmaps/BE-0210-android-actuation-fidelity/BE-0210-android-actuation-fidelity.md)) |
 | `navigate` | `navigate: "<url>"` | load a URL in the current page, resolved against the target's `baseUrl` ([below](#navigate)); web only (iOS / Android fail in preflight) |
+| `setViewport` | `setViewport: { width, height, timeout }` | resize the page, then wait until it reports the new size ([below](#setviewport)); web only |
 | `openUrl` | `openUrl: "<url>"` | hand an absolute URL, such as a deep link, to the operating system for the app the scenario drives at that point, and wait until that app is in front ([below](#openurl)); iOS (16.4 or later) and Android (the web backend fails in preflight) |
 | `pinch` | `pinch: { sel: <Selector>, scale: <num> }` | two-finger magnify; `scale > 0` (`>1` zooms in, `<1` out) |
 | `rotate` | `rotate: { sel: <Selector>, radians: <num> }` | two-finger rotation; `>0` is clockwise |
@@ -1337,6 +1338,36 @@ causes, such as an unresolvable host or a timeout, fails the step with the brows
 `navigate` needs the `urlNavigation` capability, which only the web backend declares. A scenario that
 uses it on iOS or Android fails in preflight, before any device is leased, including a `navigate`
 nested inside a `web:` block.
+
+### `setViewport`
+
+```yaml
+- setViewport: { width: 375, height: 812, timeout: 5 }
+- assert:
+    - visible: { id: menu-toggle }
+```
+
+`setViewport` resizes the page in the middle of a scenario, so a scenario can check how the page
+reacts to a resize, such as a menu that collapses at a narrow width
+([BE-0528](../roadmaps/BE-0528-web-explicit-viewport/BE-0528-web-explicit-viewport.md)). `width`
+and `height` are positive integers in CSS pixels. After the resize, the step waits until the page's
+`window.innerWidth` and `window.innerHeight` report the new size. The required `timeout` in seconds
+bounds that wait, as it bounds every condition wait. A page that never reports the size fails the
+step, and the message names both the requested and the reported size.
+
+Only the size changes. The device scale, the user agent, and touch input are fixed when the browser
+context is created, so the step takes no `deviceScaleFactor`. The new size lasts until the scenario
+ends, across a `relaunch` step too. The next scenario starts in a fresh browser at the target's own
+size, set by `runsOn.browser.viewport` ([configuration](configuration.md#web-viewport-size)).
+
+`setViewport` needs the `viewportResize` capability. Only the web backend declares it, and not for a
+target with a device preset in `runsOn.browser.emulate`: a preset's page can set its own layout
+width, so the reported size might never match. A scenario that uses the step anywhere else fails in
+preflight, before any device is leased, including a `setViewport` nested inside a `web:` block.
+
+Each `visual` assertion names its own baseline file, and a baseline records one size. Give the
+assertions before and after a `setViewport` different baseline names, or the comparison reports a
+size mismatch.
 
 ### `openUrl`
 

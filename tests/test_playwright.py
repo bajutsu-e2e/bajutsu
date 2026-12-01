@@ -301,6 +301,14 @@ class _FakePage:
         self.went_back = True
         return None
 
+    def set_viewport_size(self, viewport_size: dict[str, int]) -> None:
+        pass
+
+    def wait_for_function(
+        self, expression: str, *, arg: Any = None, timeout: float | None = None
+    ) -> object:
+        return None
+
     def screenshot(self, *, path: str, timeout: float | None = None) -> object:
         self.shot = path
         return None
@@ -588,7 +596,7 @@ def test_is_a_driver() -> None:
 
 def test_tap_clicks_frame_center() -> None:
     drv, page = _driver([_rec(identifier="counter.increment", frame=[10, 20, 40, 10])])
-    page.evaluate_returns = [{"ok": True, "cover": None, "rect": None}]
+    page.evaluate_returns = [{"ok": True, "cover": None, "rect": None, "viaLabel": False}]
     drv.tap({"id": "counter.increment"})
     assert page.mouse.calls == [("click", 30.0, 25.0)]
 
@@ -620,7 +628,7 @@ def test_tap_point() -> None:
 
 def test_double_tap() -> None:
     drv, page = _driver([_rec(identifier="x", frame=[0, 0, 10, 10])])
-    page.evaluate_returns = [{"ok": True, "cover": None, "rect": None}]
+    page.evaluate_returns = [{"ok": True, "cover": None, "rect": None, "viaLabel": False}]
     drv.double_tap({"id": "x"})
     assert page.mouse.calls == [("dblclick", 5.0, 5.0)]
 
@@ -629,7 +637,7 @@ def test_tap_raises_element_not_tappable_when_covered() -> None:
     # elementFromPoint's hit chain never reaches the resolved target: an unrelated element covers
     # its point, so `tap` fails with the dedicated error rather than clicking through it.
     drv, page = _driver([_rec(identifier="x", frame=[0, 0, 10, 10])])
-    page.evaluate_returns = [{"ok": False, "cover": None, "rect": None}]
+    page.evaluate_returns = [{"ok": False, "cover": None, "rect": None, "viaLabel": False}]
     with pytest.raises(base.ElementNotTappable, match="covered by another element"):
         drv.tap({"id": "x"})
     assert page.mouse.calls == []  # never clicked
@@ -641,7 +649,12 @@ def test_tap_raises_element_not_tappable_naming_the_cover() -> None:
     # way to tell a sticky header from a toast from a modal backdrop.
     drv, page = _driver([_rec(identifier="x", frame=[0, 0, 10, 10])])
     page.evaluate_returns = [
-        {"ok": False, "cover": "modal-backdrop", "rect": [0.0, 0.0, 400.0, 800.0]}
+        {
+            "ok": False,
+            "cover": "modal-backdrop",
+            "rect": [0.0, 0.0, 400.0, 800.0],
+            "viaLabel": False,
+        }
     ]
     with pytest.raises(
         base.ElementNotTappable,
@@ -652,7 +665,7 @@ def test_tap_raises_element_not_tappable_naming_the_cover() -> None:
 
 def test_double_tap_raises_element_not_tappable_when_covered() -> None:
     drv, page = _driver([_rec(identifier="x", frame=[0, 0, 10, 10])])
-    page.evaluate_returns = [{"ok": False, "cover": None, "rect": None}]
+    page.evaluate_returns = [{"ok": False, "cover": None, "rect": None, "viaLabel": False}]
     with pytest.raises(base.ElementNotTappable):
         drv.double_tap({"id": "x"})
     assert page.mouse.calls == []
@@ -660,7 +673,7 @@ def test_double_tap_raises_element_not_tappable_when_covered() -> None:
 
 def test_long_press_raises_element_not_tappable_when_covered() -> None:
     drv, page = _driver([_rec(identifier="x", frame=[0, 0, 10, 10])])
-    page.evaluate_returns = [{"ok": False, "cover": None, "rect": None}]
+    page.evaluate_returns = [{"ok": False, "cover": None, "rect": None, "viaLabel": False}]
     with pytest.raises(base.ElementNotTappable):
         drv.long_press({"id": "x"}, 0.0)
     assert page.mouse.calls == []
@@ -668,20 +681,22 @@ def test_long_press_raises_element_not_tappable_when_covered() -> None:
 
 def test_tap_clicks_when_the_point_hits_the_element() -> None:
     drv, page = _driver([_rec(identifier="x", frame=[0, 0, 10, 10])])
-    page.evaluate_returns = [{"ok": True, "cover": None, "rect": None}]
+    page.evaluate_returns = [{"ok": True, "cover": None, "rect": None, "viaLabel": False}]
     drv.tap({"id": "x"})
     assert page.mouse.calls == [("click", 5.0, 5.0)]
 
 
 def test_is_tappable_true_when_the_point_hits_the_element() -> None:
     drv, page = _driver([_rec(identifier="x", frame=[0, 0, 10, 10])])
-    page.evaluate_returns = [{"ok": True, "cover": None, "rect": None}]
+    page.evaluate_returns = [{"ok": True, "cover": None, "rect": None, "viaLabel": False}]
     assert drv.is_tappable({"id": "x"}) is True
 
 
 def test_is_tappable_false_when_covered() -> None:
     drv, page = _driver([_rec(identifier="x", frame=[0, 0, 10, 10])])
-    page.evaluate_returns = [{"ok": False, "cover": "div#overlay", "rect": [0.0, 0.0, 10.0, 10.0]}]
+    page.evaluate_returns = [
+        {"ok": False, "cover": "div#overlay", "rect": [0.0, 0.0, 10.0, 10.0], "viaLabel": False}
+    ]
     assert drv.is_tappable({"id": "x"}) is False
 
 
@@ -703,14 +718,14 @@ def test_is_tappable_propagates_ambiguous_selector() -> None:
 
 def test_is_tappable_never_clicks() -> None:
     drv, page = _driver([_rec(identifier="x", frame=[0, 0, 10, 10])])
-    page.evaluate_returns = [{"ok": True, "cover": None, "rect": None}]
+    page.evaluate_returns = [{"ok": True, "cover": None, "rect": None, "viaLabel": False}]
     drv.is_tappable({"id": "x"})
     assert page.mouse.calls == []
 
 
 def test_is_tappable_checks_element_from_point_at_the_frame_center() -> None:
     drv, page = _driver([_rec(identifier="x", frame=[10, 20, 40, 10])])
-    page.evaluate_returns = [{"ok": True, "cover": None, "rect": None}]
+    page.evaluate_returns = [{"ok": True, "cover": None, "rect": None, "viaLabel": False}]
     drv.is_tappable({"id": "x"})
     assert "elementFromPoint(30.0, 25.0)" in page.evaluated[-1]
 
@@ -721,7 +736,7 @@ def test_is_tappable_guards_against_a_below_viewport_point_before_hit_testing() 
     # emitted JS carries the viewport guard ahead of the `elementFromPoint` call, since the fake
     # page returns a canned value rather than evaluating real JavaScript.
     drv, page = _driver([_rec(identifier="x", frame=[10, 20, 40, 10])])
-    page.evaluate_returns = [{"ok": True, "cover": None, "rect": None}]
+    page.evaluate_returns = [{"ok": True, "cover": None, "rect": None, "viaLabel": False}]
     drv.is_tappable({"id": "x"})
     script = page.evaluated[-1]
     assert "window.innerWidth" in script and "window.innerHeight" in script
@@ -734,11 +749,11 @@ def test_is_tappable_fallback_requires_a_name_match_not_just_a_rect_match() -> N
     # accessible name (`label`) into the fallback's match condition, since the fake page returns a
     # canned value rather than evaluating real JavaScript.
     drv, page = _driver([_rec(identifier=None, label="Submit", frame=[10, 20, 40, 10])])
-    page.evaluate_returns = [{"ok": True, "cover": None, "rect": None}]
+    page.evaluate_returns = [{"ok": True, "cover": None, "rect": None, "viaLabel": False}]
     drv.is_tappable({"label": "Submit"})
     script = page.evaluated[-1]
     assert '"Submit"' in script
-    assert "sameName" in script and "sameRect" in script
+    assert "nameOf(node) === label" in script and "sameRect" in script
     assert script.index("window.innerHeight") < script.index("elementFromPoint")
 
 
@@ -751,7 +766,7 @@ def test_back_goes_back_in_history() -> None:
 
 def test_long_press() -> None:
     drv, page = _driver([_rec(identifier="x", frame=[0, 0, 10, 10])])
-    page.evaluate_returns = [{"ok": True, "cover": None, "rect": None}]
+    page.evaluate_returns = [{"ok": True, "cover": None, "rect": None, "viaLabel": False}]
     drv.long_press({"id": "x"}, 0.0)
     assert [c[0] for c in page.mouse.calls] == ["move", "down", "up"]
 
@@ -829,7 +844,7 @@ def test_delete_text_presses_backspace_count_times() -> None:
 def test_select_all_focuses_the_field_then_presses_control_or_meta_a() -> None:
     # `ControlOrMeta`, not `Control`: Ctrl+A selects nothing in Chromium on a macOS host (#2390).
     drv, page = _driver([_rec(identifier="form.coupon", frame=[10, 20, 40, 10])])
-    page.evaluate_returns = [{"ok": True, "cover": None, "rect": None}]
+    page.evaluate_returns = [{"ok": True, "cover": None, "rect": None, "viaLabel": False}]
     drv.select_all({"id": "form.coupon"})
     assert page.mouse.calls == [("click", 30.0, 25.0)]
     assert page.keyboard.pressed == ["ControlOrMeta+a"]
@@ -843,7 +858,7 @@ def test_copy_selection_presses_control_or_meta_c() -> None:
 
 def test_paste_focuses_the_field_then_presses_control_or_meta_v() -> None:
     drv, page = _driver([_rec(identifier="form.coupon", frame=[10, 20, 40, 10])])
-    page.evaluate_returns = [{"ok": True, "cover": None, "rect": None}]
+    page.evaluate_returns = [{"ok": True, "cover": None, "rect": None, "viaLabel": False}]
     drv.paste({"id": "form.coupon"})
     assert page.mouse.calls == [("click", 30.0, 25.0)]
     assert page.keyboard.pressed == ["ControlOrMeta+v"]
@@ -865,7 +880,7 @@ def test_select_option_sets_value_at_resolved_point() -> None:
     )
     # First return serves `_center_checked`'s own occlusion check (`_point_hits`); second is the
     # select JS's own result.
-    page.evaluate_returns = [{"ok": True, "cover": None, "rect": None}, "ok"]
+    page.evaluate_returns = [{"ok": True, "cover": None, "rect": None, "viaLabel": False}, "ok"]
     drv.select_option({"id": "nav.theme-picker"}, "midnight")
     # The last evaluate() is the select JS; it reads the resolved center (30, 25) via
     # elementFromPoint and assigns the requested option value.
@@ -893,7 +908,10 @@ def test_select_option_raises_element_not_found_when_not_a_select() -> None:
     # ElementNotFound rather than letting _wedge_guard turn it into a DeviceError crash. First
     # return serves the occlusion check (`_center_checked`); the <select> itself is not covered.
     drv, page = _driver([_rec(identifier="nav.theme-picker", role="select", frame=[0, 0, 10, 10])])
-    page.evaluate_returns = [{"ok": True, "cover": None, "rect": None}, "no-select"]
+    page.evaluate_returns = [
+        {"ok": True, "cover": None, "rect": None, "viaLabel": False},
+        "no-select",
+    ]
     with pytest.raises(base.ElementNotFound, match="not a <select>"):
         drv.select_option({"id": "nav.theme-picker"}, "midnight")
 
@@ -902,7 +920,10 @@ def test_select_option_raises_element_not_found_when_no_matching_option() -> Non
     # When JS returns 'no-option' (no <option> has the requested value), the driver raises
     # ElementNotFound — the same taxonomy as a missing element, not a browser crash.
     drv, page = _driver([_rec(identifier="nav.theme-picker", role="select", frame=[0, 0, 10, 10])])
-    page.evaluate_returns = [{"ok": True, "cover": None, "rect": None}, "no-option"]
+    page.evaluate_returns = [
+        {"ok": True, "cover": None, "rect": None, "viaLabel": False},
+        "no-option",
+    ]
     with pytest.raises(base.ElementNotFound, match="no option with value"):
         drv.select_option({"id": "nav.theme-picker"}, "midnight")
 
@@ -913,7 +934,9 @@ def test_select_option_raises_element_not_tappable_when_covered() -> None:
     # wrong "not a <select>". Checking via `_center_checked` first raises `ElementNotTappable`
     # naming the actual cover instead, before the select JS ever runs.
     drv, page = _driver([_rec(identifier="nav.theme-picker", role="select", frame=[0, 0, 10, 10])])
-    page.evaluate_returns = [{"ok": False, "cover": "div#overlay", "rect": [0.0, 0.0, 10.0, 10.0]}]
+    page.evaluate_returns = [
+        {"ok": False, "cover": "div#overlay", "rect": [0.0, 0.0, 10.0, 10.0], "viaLabel": False}
+    ]
     with pytest.raises(base.ElementNotTappable, match="covered by another element"):
         drv.select_option({"id": "nav.theme-picker"}, "midnight")
     # The select JS itself never ran: only the occlusion check's own evaluate() was consumed.
@@ -1504,7 +1527,7 @@ def test_the_tap_hit_check_reruns_on_the_new_document_when_navigation_destroys_i
             return super().evaluate(expression)
 
     page = _CommitBeforeHitCheck([_rec(identifier="go", label="Go")])
-    page.evaluate_returns = [{"ok": True, "cover": None, "rect": None}]
+    page.evaluate_returns = [{"ok": True, "cover": None, "rect": None, "viaLabel": False}]
 
     assert PlaywrightDriver("http://app.test/", page=page).is_tappable({"id": "go"}) is True
     assert page.load_waits == ["domcontentloaded"]
@@ -1920,7 +1943,7 @@ def test_enter_app_and_leave_app_unsupported() -> None:
 
 # --- iframes: every frame's elements in one snapshot, actions reaching into the element's frame ---
 
-_HIT = {"ok": True, "cover": None, "rect": None}
+_HIT = {"ok": True, "cover": None, "rect": None, "viaLabel": False}
 
 
 class _FakeIframeHost:
@@ -2085,7 +2108,12 @@ def test_tap_on_an_iframe_element_checks_the_hit_inside_its_frame() -> None:
 
 
 def test_tap_on_an_iframe_element_fails_when_the_iframe_is_covered() -> None:
-    cover = {"ok": False, "cover": "div#overlay", "rect": [0.0, 0.0, 400.0, 400.0]}
+    cover = {
+        "ok": False,
+        "cover": "div#overlay",
+        "rect": [0.0, 0.0, 400.0, 400.0],
+        "viaLabel": False,
+    }
     child = _FakeChildFrame(
         [_rec(identifier="inner", frame=[10, 20, 30, 10])],
         _FakeIframeHost([100, 50, 200, 150], hit=cover),
@@ -2101,7 +2129,9 @@ def test_tap_on_an_iframe_element_reports_an_inner_cover_in_main_page_pixels() -
     child = _FakeChildFrame(
         [_rec(identifier="inner", frame=[10, 20, 30, 10])], _FakeIframeHost([100, 50, 200, 150])
     )
-    child.evaluate_returns = [{"ok": False, "cover": "modal", "rect": [0.0, 0.0, 50.0, 50.0]}]
+    child.evaluate_returns = [
+        {"ok": False, "cover": "modal", "rect": [0.0, 0.0, 50.0, 50.0], "viaLabel": False}
+    ]
     drv, _ = _framed_driver([], [child])
     with pytest.raises(
         base.ElementNotTappable, match=r"'modal' at \(100\.0, 50\.0, 50\.0, 50\.0\)"
@@ -2204,3 +2234,45 @@ def test_read_attributes_reads_a_whole_block_in_one_walk() -> None:
     assert page.evaluated[before:] == [f'() => ({ATTRIBUTE_QUERY_JS})(["data-state", "aria-busy"])']
     assert values[:2] == ["ready", None]
     assert isinstance(values[2], base.ElementNotFound)
+
+
+@pytest.mark.parametrize(
+    ("action", "gesture"),
+    [
+        (lambda d: d.tap({"id": "ship"}), "tap"),
+        (lambda d: d.double_tap({"id": "ship"}), "doubleTap"),
+        (lambda d: d.long_press({"id": "ship"}, 0.0), "longPress"),
+    ],
+)
+def test_a_hit_through_the_owning_label_is_recorded_as_a_substitution(
+    action: Any, gesture: str
+) -> None:
+    # The click still lands on the label, which the browser forwards to its control (BE-0523): the
+    # record names that, so a reader sees the press went through the label, not onto the control.
+    drv, page = _driver([_rec(identifier="ship", role="radio", frame=[10, 20, 40, 10])])
+    page.evaluate_returns = [{"ok": True, "cover": None, "rect": None, "viaLabel": True}]
+    action(drv)
+    (record,) = drv.drain_actuations().records
+    assert record.gesture == gesture
+    assert record.substitution == "owningLabel"
+
+
+def test_a_direct_hit_records_no_substitution() -> None:
+    drv, page = _driver([_rec(identifier="ship", role="radio", frame=[10, 20, 40, 10])])
+    page.evaluate_returns = [{"ok": True, "cover": None, "rect": None, "viaLabel": False}]
+    drv.tap({"id": "ship"})
+    (record,) = drv.drain_actuations().records
+    assert record.substitution is None
+
+
+def test_select_option_through_the_owning_label_takes_the_labels_control() -> None:
+    # A hit on the <select>'s label finds no <select> by `closest`, so the script reads the label's
+    # control instead, and only when the hit check accepted the point through that label (BE-0523).
+    drv, page = _driver([_rec(identifier="size", role="select", frame=[10, 20, 40, 10])])
+    page.evaluate_returns = [{"ok": True, "cover": None, "rect": None, "viaLabel": True}, "ok"]
+    drv.select_option({"id": "size"}, "M")
+    select_js = page.evaluated[-1]
+    assert "const tie = true && el && el.closest('label');" in select_js
+    assert "tie.control" in select_js
+    (record,) = drv.drain_actuations().records
+    assert record.substitution == "owningLabel"

@@ -20,6 +20,14 @@ class WebApp(AppCommon):
     launch: LaunchEnv = Field(default_factory=LaunchEnv)
 
 
+class WebViewport(_Model):
+    """`runsOn.browser.viewport`: the page's size in CSS pixels (BE-0528)."""
+
+    # Strict, so a YAML `"768"` or `768.5` is refused rather than coerced into another size.
+    width: int = Field(gt=0, strict=True)
+    height: int = Field(gt=0, strict=True)
+
+
 class WebBrowser(_Model):
     """`runsOn.browser`: which browser runs the page, its version range, and the device it emulates."""
 
@@ -29,6 +37,10 @@ class WebBrowser(_Model):
     # A Playwright device preset name (BE-0228), resolved when the driver starts so loading never
     # imports Playwright; "desktop" is the plain desktop context.
     emulate: str = "desktop"
+    # An explicit size and scale with the desktop user agent and pointer input (BE-0528). Unset
+    # leaves the context's own default, so a target with neither key runs unchanged.
+    viewport: WebViewport | None = None
+    device_scale_factor: float | None = Field(default=None, gt=0, alias="deviceScaleFactor")
 
     @model_validator(mode="before")
     @classmethod
@@ -62,6 +74,27 @@ class WebBrowser(_Model):
                 "runsOn.browser.version cannot be combined with a list of browser kinds: "
                 "each browser numbers its versions differently"
             )
+        return self
+
+    @model_validator(mode="after")
+    def _no_size_with_a_preset(self) -> Self:
+        # A preset carries its own size and scale, so a second answer would put a mobile user agent
+        # at a size the preset never describes (BE-0528).
+        if self.emulate != "desktop":
+            given = [
+                key
+                for key, value in (
+                    ("viewport", self.viewport),
+                    ("deviceScaleFactor", self.device_scale_factor),
+                )
+                if value is not None
+            ]
+            if given:
+                raise ValueError(
+                    f"runsOn.browser.{' and runsOn.browser.'.join(given)} cannot be combined with "
+                    f"runsOn.browser.emulate {self.emulate!r}: a device preset sets its own size "
+                    "and scale; drop emulate to keep the desktop user agent at this size"
+                )
         return self
 
 

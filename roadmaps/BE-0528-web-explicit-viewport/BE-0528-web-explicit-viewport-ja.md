@@ -7,8 +7,9 @@
 |---|---|
 | 提案 | [BE-0528](BE-0528-web-explicit-viewport-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0528") |
+| 実装 PR | [#2678](https://github.com/bajutsu-e2e/bajutsu/pull/2678) |
 | トピック | プラットフォーム対応 |
 <!-- /BE-METADATA -->
 
@@ -113,12 +114,16 @@ steps:
 > 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
 > ともに記録します。
 
-- [ ] 設定項目（`viewport` と `deviceScaleFactor`、`emulate` との衝突検査）
-- [ ] コンテキストへの反映（`new_context` の引数、`reset_context` と `relaunch` をまたぐ安定性）
-- [ ] `setViewport` ステップ（スキーマ、ハンドラー、サイズの待ち、必須の `timeout`）
-- [ ] ドライバーのインタフェース、capability、コード生成（`set_viewport`、`viewportResize`、ジェネレーター）
-- [ ] テスト
-- [ ] ドキュメント（`configuration.md`、`drivers.md`、シナリオのリファレンス、両言語、baseline の規則を含む）
+- [x] 設定項目（`viewport` と `deviceScaleFactor`、`emulate` との衝突検査）
+- [x] コンテキストへの反映（`new_context` の引数、`reset_context` と `relaunch` をまたぐ安定性）
+- [x] `setViewport` ステップ（スキーマ、ハンドラー、サイズの待ち、必須の `timeout`）
+- [x] ドライバーのインタフェース、capability、コード生成（`set_viewport`、`viewportResize`、ジェネレーター）
+- [x] テスト
+- [x] ドキュメント（`configuration.md`、`drivers.md`、シナリオのリファレンス、両言語、baseline の規則を含む）
+
+ログ：
+
+- [#2678](https://github.com/bajutsu-e2e/bajutsu/pull/2678) — 6 つの単位を 1 つの変更でまとめて実装しました。ステップの失敗メッセージには、要求したサイズに加えて、ページが返したサイズも示します。actuation の記録には、新しい `window` チャネルを使う `setViewport` ジェスチャを加えました。`platform-parity.md` のテストはすべての capability トークンに行を求めるため、このページにも `viewportResize` の行を加えました。
 
 ## 参考
 

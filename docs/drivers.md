@@ -73,6 +73,7 @@ The two mobile backends differ in what they support.
 | `textSelection` | select-all + clipboard copy and paste on the focused field | ✅ | ✅ | ✅ | ✅ |
 | `selectOption` | set a native `<select>` by value (web only) | — | — | ✅ | ✅ |
 | `urlNavigation` | open a URL mid-scenario with `navigate` (web only; BE-0464) | — | — | ✅ | ✅ |
+| `viewportResize` | resize the page mid-scenario with `setViewport` (web only, and dropped for a target with a device preset in `runsOn.browser.emulate`; BE-0528) | — | — | ✅ | ✅ |
 | `openUrl` | hand a URL to the operating system mid-scenario with `openUrl` (iOS and Android; BE-0487) | ✅ | ✅ | — | ✅ |
 | `elementAttribute` | read one HTML attribute of an element for the `attribute` assertion (web only; BE-0466) | — | — | ✅ | ✅ |
 | `cssSelector` | resolve a standard CSS selector against the page for `tap` / `doubleTap` / `longPress` (web only; BE-0525) | — | — | ✅ | — |
@@ -172,7 +173,11 @@ The check gates only the **hard** requirements the capability set cleanly decide
 - `openUrl` needs the `openUrl` token (iOS and Android).
   The check catches it inside an `app:` block too.
   The scenario model already refuses an `openUrl` inside a `web:` block when the file loads.
-  `navigate`, `openUrl`, `attribute`, and a `css` selector are the four constructs the check follows into those blocks.
+  `navigate`, `openUrl`, `setViewport`, `attribute`, and a `css` selector are the five constructs the
+  check follows into those blocks.
+- `setViewport` needs `viewportResize` (web only; BE-0528).
+  A target with a device preset in `runsOn.browser.emulate` does not get it, so the check refuses
+  the step there too.
 - An `attribute` assertion needs `elementAttribute` (web only; BE-0466).
   The check finds it anywhere. The places are `expect`, a step's `assert`, an `if` or `interrupts` condition, a `web:` or `app:` block, and `interrupts` recovery steps.
   The iOS WebView context is thus rejected too.
@@ -1190,7 +1195,20 @@ Implementation:
   The id convention is the web equivalent of iOS accessibilityIdentifier:
   - `data-testid` → `Selector.id`.
   - ARIA `role` (or tag) → `traits`.
-  - Accessible name / `aria-label` / text → `label`.
+    A native checkbox or radio reports its type, not its tag.
+    Both read as the `switch` trait, like an ARIA checkbox or radio role.
+  - Accessible name → `label`.
+    The name comes from `aria-label` first.
+    For a form field, next comes the text of its first associated label, and last its own text.
+    Any other element, such as a button, takes its own text before its label.
+    The browser resolves a `for` attribute and a wrapping label into one list of labels.
+    A component library's styled checkbox is thus addressable by the text its user reads.
+    Every labelled control shares that name with the label's own plain-text element ([BE-0523](../roadmaps/BE-0523-web-tap-through-owning-label/BE-0523-web-tap-through-owning-label.md)).
+    A selector tells the two apart by the control's `id` or by its trait:
+    - `switch` for a checkbox or radio
+    - `textField` for an `<input>`
+    - `textView` for a `<textarea>`
+    - `button` for a `<select>`
   - `value` comes from each tag's own source: `href` for `<a>`, `src` for `<img>`, and `datetime` for
     `<time>`.
   - These elements report their live `value` property even when they also carry a `role`: `<input>`, `<select>`, `<textarea>`, `<meter>`, and a `<progress>` that carries a `value` attribute. Their `aria-valuenow` can lag the property.
@@ -1262,6 +1280,14 @@ Implementation:
     First, the driver checks that the point lands on each enclosing `<iframe>`.
     An overlay above
     the iframe raises `ElementNotTappable`, naming the overlay.
+  - A point on the target's own `<label>` counts as a hit.
+    The browser forwards a click on a label to its control.
+    A component library can clip its native input out of sight and draw the label in its place.
+    A user then presses that label.
+    The step records this hit as an `owningLabel` substitution.
+    A label of another control still covers the target.
+    An interactive element inside the target's own label, such as a link, covers it too.
+    A click on that link runs the link's own action, and the browser does not forward the click.
 - `tap(sel)`: like the adb backend, it resolves a **unique** element through the shared
   `resolve_unique`/`find_all` against a `query()` snapshot and clicks the **frame center** by
   coordinate (`page.mouse.click`).
@@ -1309,6 +1335,12 @@ Implementation:
     It is **not** a real mobile browser on
     a real device or a device cloud.
     For a real mobile OS, the Android backend is the path.
+- **Explicit size** (BE-0528): `runsOn.browser.viewport` and `runsOn.browser.deviceScaleFactor` pass
+  `viewport` and `device_scale_factor` to `new_context` and set no other emulation field. The user
+  agent, `is_mobile`, and `has_touch` keep their desktop values. `reset_context` and `relaunch`
+  build the same context, so every scenario starts at the target's size. Config load refuses either
+  key beside a preset. The `setViewport` step resizes the live page with `set_viewport_size`, then
+  waits until `window.innerWidth` and `window.innerHeight` report the new size.
 - **Directional `swipe` scrolls** (BE-0227): the directional form `swipe: { on, direction }` means
   "scroll", and a mouse drag does not scroll a web page.
   The web backend thus dispatches the input primitive that actually scrolls. The context's input mode (the `runsOn.browser.emulate` above) picks the primitive.

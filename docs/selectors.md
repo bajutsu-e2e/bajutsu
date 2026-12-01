@@ -199,6 +199,12 @@ inside its frame, carrying an identifier).
 Only `tap` does this. A long-press redirected to a child is a different intent, not the same intent
 reaching its target.
 
+On the web backend, the target's own `<label>` is no cover. The browser forwards a click on a label
+to its control. A styled checkbox drawn by its label thus works for a user. The check accepts that
+hit for the tap, double-tap, long-press, and select-option actions. The step then records an
+`owningLabel` substitution. Another control's label, or a link inside the target's own label, still
+refuses the action.
+
 The bounded scroll is a safety net for an obstruction an author could not have anticipated, such as
 a transient overlay or a sticky header settling into place. It is not a substitute for the explicit
 [`scroll` action](scenarios.md#scroll). An author who already knows a target starts off-screen

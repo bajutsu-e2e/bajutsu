@@ -186,7 +186,7 @@ def test_the_command_prints_the_schema() -> None:
     [
         ("ios", "ios", {"model", "os", "kind", "family", "locale", "seedPhotos"}),
         ("android", "android", {"kind", "avd", "apiLevel", "locale", "seedPhotos"}),
-        ("web", "browser", {"kind", "version", "emulate"}),
+        ("web", "browser", {"kind", "version", "emulate", "viewport", "deviceScaleFactor"}),
     ],
 )
 def test_runs_on_is_one_block_per_destination(

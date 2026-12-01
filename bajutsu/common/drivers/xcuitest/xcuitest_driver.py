@@ -1147,6 +1147,9 @@ class XcuitestDriver:
         # An iOS deep link is `openUrl` (BE-0487), not a `navigate` alias.
         raise base.UnsupportedAction("navigate is web-backend-only; iOS uses openUrl")
 
+    def set_viewport(self, width: int, height: int, timeout: float) -> None:  # noqa: ARG002  # Driver shape
+        raise base.UnsupportedAction("setViewport is web-backend-only; a device's screen is fixed")
+
     def open_url(self, url: str) -> None:
         """Hand *url* to the OS for the app the runner addresses, then wait for it in front (BE-0487).
 

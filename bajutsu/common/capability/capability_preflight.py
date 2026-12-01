@@ -199,6 +199,8 @@ _css_selector_locations = _deep_step_locations(
     )
 )
 _open_url_locations = _deep_step_locations(lambda s: s.open_url is not None)
+# Deep for the reason `navigate` is: no backend that runs a `web:` / `app:` block can resize a page.
+_set_viewport_locations = _deep_step_locations(lambda s: s.set_viewport is not None)
 
 
 def _attribute_locations(sc: Scenario) -> list[str]:
@@ -298,6 +300,11 @@ _REQUIREMENTS = (
         base.Capability.URL_NAVIGATION,
         "navigate (open a URL; web only, not supported on iOS / Android)",
         _navigate_locations,
+    ),
+    _Requirement(
+        base.Capability.VIEWPORT_RESIZE,
+        "setViewport (resize the page; web only, not with a runsOn.browser.emulate device preset)",
+        _set_viewport_locations,
     ),
     _Requirement(
         base.Capability.OPEN_URL,

@@ -107,4 +107,5 @@ _ACTION_META = {
     "relaunch": ("relaunch", "act-wait"),
     "navigate": ("navigate", "act-move"),
     "openUrl": ("openUrl", "act-move"),
+    "setViewport": ("setViewport", "act-move"),
 }

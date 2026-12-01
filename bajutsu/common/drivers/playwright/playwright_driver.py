@@ -17,6 +17,7 @@ from bajutsu.common.drivers.actuation import Actuation, ActuationLog, Drained
 from bajutsu.common.drivers.base import _collapse_identical_duplicates
 from bajutsu.common.drivers.dom import (
     ATTRIBUTE_QUERY_JS,
+    NAME_OF_JS,
     QUERY_JS,
     parse_dom,
     parse_dom_with_attributes,
@@ -36,6 +37,7 @@ from ._functions import (
     _nav_reason,
     _playwright_error_types,
     _rotate_point,
+    _size_context_kwargs,
     _start_browser,
     _wedge_guard,
 )
@@ -76,8 +78,19 @@ _DESCRIBE_COVER_JS = (
     "  const r = node.getBoundingClientRect();"
     "  const testid = node.getAttribute('data-testid');"
     "  const cover = testid || (node.tagName.toLowerCase() + (node.id ? '#' + node.id : ''));"
-    "  return {ok: false, cover: cover, rect: [r.x, r.y, r.width, r.height]};"
+    "  return {ok: false, cover: cover, rect: [r.x, r.y, r.width, r.height], viaLabel: false};"
     "};"
+)
+
+# What the browser treats as interactive content inside a `<label>`: a click on one of these runs that
+# element's own action and is not forwarded to the label's control, so a hit on it is a cover even
+# inside the target's own label (BE-0523). The ARIA roles are kept too: a scripted widget behaves the
+# same way to the user, and counting it as a cover can only refuse a tap, never pass a false one.
+_INTERACTIVE_SELECTOR = (
+    "a[href], button, input, select, textarea, summary, [role=button], [role=link], [role=tab], "
+    "[role=menuitem], [role=menuitemcheckbox], [role=menuitemradio], [role=option], "
+    "[role=checkbox], [role=radio], [role=switch], [role=combobox], [role=listbox], "
+    "[role=slider], [role=spinbutton], [role=textbox], [role=searchbox]"
 )
 
 # Whether a point in an `<iframe>`'s owner document lands on that iframe, not on a cover above it.
@@ -165,6 +178,10 @@ _CSS_POLL_INIT_S = 0.05
 _CSS_POLL_MAX_S = 0.5
 
 
+# Whether the page reports the requested viewport (BE-0528), the condition `set_viewport` waits on.
+_VIEWPORT_IS_JS = "([w, h]) => window.innerWidth === w && window.innerHeight === h"
+
+
 class PlaywrightDriver:
     """Driver implementation for the web via Playwright."""
 
@@ -181,6 +198,8 @@ class PlaywrightDriver:
         headless: bool = True,
         browser: str = "chromium",
         device_mode: str = "desktop",
+        viewport: tuple[int, int] | None = None,
+        device_scale_factor: float | None = None,
         page: _Page | None = None,
         starter: Starter | None = None,
         record_video_dir: Path | None = None,
@@ -195,7 +214,14 @@ class PlaywrightDriver:
         # `devices` registry, cached so reset/relaunch re-apply the identical descriptor.
         self._device_mode = device_mode
         self._device_kwargs: dict[str, Any] | None = None
-        self._starter = starter if starter is not None else _start_browser(browser, device_mode)
+        # The target's explicit size (BE-0528), applied to every context alike, so a reset or a
+        # relaunch starts at the target's size rather than wherever a `setViewport` left the page.
+        self._size_kwargs = _size_context_kwargs(viewport, device_scale_factor)
+        self._starter = (
+            starter
+            if starter is not None
+            else _start_browser(browser, device_mode, viewport, device_scale_factor)
+        )
         # When set, contexts are created with Playwright's record_video_dir so the whole scenario is
         # filmed (BE-0054); the `video` interval finalizes and collects it. None = no recording.
         self._record_video_dir = record_video_dir
@@ -240,10 +266,15 @@ class PlaywrightDriver:
 
         Every context carries `reduced_motion="reduce"` — the determinism lever (BE-0191 unit 5) that
         collapses the app-under-test's CSS transitions to instant — and the resolved device
-        descriptor (BE-0228), so a fresh context (the crawl's `reset_context` erase) keeps emulating
-        the same phone rather than falling back to desktop. Both match the starter's context.
+        descriptor (BE-0228) or the explicit size (BE-0528), so a fresh context (the crawl's
+        `reset_context` erase) keeps the same device rather than falling back to the default. All
+        match the starter's context.
         """
-        kwargs: dict[str, Any] = {"reduced_motion": "reduce", **self._resolved_device_kwargs()}
+        kwargs: dict[str, Any] = {
+            "reduced_motion": "reduce",
+            **self._resolved_device_kwargs(),
+            **self._size_kwargs,
+        }
         if self._record_video_dir:
             kwargs["record_video_dir"] = str(self._record_video_dir)
         return self._browser.new_context(**kwargs)
@@ -675,8 +706,8 @@ class PlaywrightDriver:
         hit's ancestor chain looking for `el` — by its `data-testid` (the same attribute `QUERY_JS`,
         `bajutsu/common/drivers/dom.py`, reads into `identifier`) when it has one, or, when it does not (an element
         `QUERY_JS` matched by tag/role/`aria-label` instead), by matching bounding rects *and* the
-        same accessible name `el["label"]` carries (`bajutsu/common/drivers/dom.py`'s own `aria-label` /
-        `textContent` precedence, truncated to the same 200 chars). The name check guards against the
+        same accessible name `el["label"]` carries (the tree's own `NAME_OF_JS` rule, run here as the
+        same script, so the two cannot disagree about a name). The name check guards against the
         geometry-only ambiguity a rect match alone would have: a transparent click-blocking overlay
         sized to exactly cover a button shares its rect but, unlike the button itself, essentially
         never shares its name. When `el["label"]` is `None` (no accessible name at all), the rect
@@ -686,6 +717,12 @@ class PlaywrightDriver:
         `_HitResult.cover` / `.rect` (by `data-testid`, else tag plus DOM `id`) the same way
         `base.raise_if_covered` names a cover on the other backends, so a failure message does not
         force reproducing the screen by hand to learn what blocked the tap.
+
+        A hit chain that misses `el` still counts when its nearest enclosing `<label>` is `el`'s own
+        (`label.control`), since the browser forwards a click on a label to its control — a styled
+        control drawn by its label over a transparent or clipped `input` (BE-0523). The result marks
+        that with `via_label`. An interactive element between the hit and the label (a link inside
+        it) runs its own action instead, so it stays a cover, as does a label for another control.
 
         An element read from an iframe (`scope` set) is checked in its own document, at the point
         and frame shifted by the frame's origin, after `_hosts_hit` confirms that each enclosing
@@ -714,28 +751,33 @@ class PlaywrightDriver:
         script = (
             "(() => {"
             f"{_DESCRIBE_COVER_JS}"
+            f"{NAME_OF_JS}"
             f"if ({x} < 0 || {y} < 0 || {x} >= window.innerWidth || {y} >= window.innerHeight) "
-            "return {ok: true, cover: null, rect: null};"
+            "return {ok: true, cover: null, rect: null, viaLabel: false};"
             f"const hit = document.elementFromPoint({x}, {y});"
-            "if (!hit) return {ok: false, cover: null, rect: null};"
+            "if (!hit) return {ok: false, cover: null, rect: null, viaLabel: false};"
             f"const identifier = {identifier};"
-            "if (identifier !== null) {"
-            '  return hit.closest(`[data-testid="${CSS.escape(identifier)}"]`) !== null'
-            "    ? {ok: true, cover: null, rect: null} : describe(hit);"
-            "}"
             f"const label = {label};"
-            "let node = hit;"
-            "while (node) {"
+            "const isTarget = (node) => {"
+            "  if (identifier !== null) return node.getAttribute('data-testid') === identifier;"
             "  const r = node.getBoundingClientRect();"
             f"  const sameRect = Math.abs(r.x - {tx}) < 1 && Math.abs(r.y - {ty}) < 1"
             f"      && Math.abs(r.width - {tw}) < 1 && Math.abs(r.height - {th}) < 1;"
-            "  const t = (node.innerText || node.textContent || '').trim();"
-            "  const name = node.getAttribute('aria-label') || (t ? t.slice(0, 200) : null);"
-            "  const sameName = label === null || name === label;"
-            "  if (sameRect && sameName) {"
-            "    return {ok: true, cover: null, rect: null};"
+            "  return sameRect && (label === null || nameOf(node) === label);"
+            "};"
+            "for (let node = hit; node; node = node.parentElement) {"
+            "  if (isTarget(node)) return {ok: true, cover: null, rect: null, viaLabel: false};"
+            "}"
+            # Not on the target's own chain: accept the nearest enclosing <label> whose control is
+            # the target, unless an interactive element sits between the hit and that label (BE-0523).
+            "for (let node = hit; node; node = node.parentElement) {"
+            "  if (node.tagName === 'LABEL') {"
+            "    if (node.control && isTarget(node.control)) {"
+            "      return {ok: true, cover: null, rect: null, viaLabel: true};"
+            "    }"
+            "    break;"
             "  }"
-            "  node = node.parentElement;"
+            f"  if (node.matches({json.dumps(_INTERACTIVE_SELECTOR)})) break;"
             "}"
             "return describe(hit);"
             "})()"
@@ -752,6 +794,7 @@ class PlaywrightDriver:
             ok=result["ok"],
             cover=result["cover"],
             rect=(rect[0] + ox, rect[1] + oy, rect[2], rect[3]) if rect is not None else None,
+            via_label=result["viaLabel"],
         )
 
     @_wedge_guard
@@ -771,11 +814,12 @@ class PlaywrightDriver:
 
     def _center_checked(
         self, sel: base.Selector
-    ) -> tuple[base.Point, base.Element, _FrameScope | None]:
+    ) -> tuple[base.Point, base.Element, _FrameScope | None, bool]:
         """`_center_with_element`, but raises `ElementNotTappable` when the point does not hit `sel`.
 
-        The one seam `tap` / `double_tap` / `long_press` route through, so the check applies once
-        rather than being duplicated at each call site.
+        The one seam `tap` / `double_tap` / `long_press` / `select_option` route through, so the
+        check applies once rather than being duplicated at each call site. The last value says the
+        point landed on `sel`'s own `<label>` (BE-0523), which each caller records as a substitution.
         """
         point, el, scope = self._center_with_element(sel)
         hit = self._point_hits(point, el, scope)
@@ -784,7 +828,7 @@ class PlaywrightDriver:
             raise base.ElementNotTappable(
                 f"element resolved but covered by another element{named}: {sel!r}"
             )
-        return point, el, scope
+        return point, el, scope, hit.via_label
 
     def drain_actuations(self) -> Drained:
         """The concrete actuations performed since the last drain (`ActuationReporter`)."""
@@ -799,6 +843,7 @@ class PlaywrightDriver:
         duration_s: float | None = None,
         scale: float | None = None,
         radians: float | None = None,
+        via_label: bool = False,
     ) -> None:
         """Record a click / gesture the driver aimed at a point it computed itself."""
         self._record_actuation(
@@ -812,6 +857,7 @@ class PlaywrightDriver:
                 duration_s=duration_s,
                 scale=scale,
                 radians=radians,
+                substitution="owningLabel" if via_label else None,
             )
         )
 
@@ -864,17 +910,22 @@ class PlaywrightDriver:
 
     def _point_target(
         self, sel: base.Selector, timeout: float | None
-    ) -> tuple[base.Point, base.Element]:
-        """The point a tap / doubleTap / longPress aims at: a `css` poll, or the snapshot path."""
+    ) -> tuple[base.Point, base.Element, bool]:
+        """Where a tap / doubleTap / longPress aims: a `css` poll, or the snapshot path.
+
+        The last value says the point landed on `sel`'s own `<label>` (BE-0523); a `css` hit check
+        accepts only the matched node itself, so it is never a label substitution.
+        """
         if "css" in sel:
-            return self._css_target(sel["css"], timeout)
-        point, el, _ = self._center_checked(sel)
-        return point, el
+            point, el = self._css_target(sel["css"], timeout)
+            return point, el, False
+        point, el, _, via_label = self._center_checked(sel)
+        return point, el, via_label
 
     @_wedge_guard
     def tap(self, sel: base.Selector, *, timeout: float | None = None) -> None:
-        (x, y), el = self._point_target(sel, timeout)
-        self._log_coordinate("tap", (x, y), el)
+        (x, y), el, via_label = self._point_target(sel, timeout)
+        self._log_coordinate("tap", (x, y), el, via_label=via_label)
         self._page.mouse.click(x, y)
 
     @_wedge_guard
@@ -884,16 +935,16 @@ class PlaywrightDriver:
 
     @_wedge_guard
     def double_tap(self, sel: base.Selector, *, timeout: float | None = None) -> None:
-        (x, y), el = self._point_target(sel, timeout)
-        self._log_coordinate("doubleTap", (x, y), el)
+        (x, y), el, via_label = self._point_target(sel, timeout)
+        self._log_coordinate("doubleTap", (x, y), el, via_label=via_label)
         self._page.mouse.dblclick(x, y)
 
     @_wedge_guard
     def long_press(
         self, sel: base.Selector, duration: float, *, timeout: float | None = None
     ) -> None:
-        (x, y), el = self._point_target(sel, timeout)
-        self._log_coordinate("longPress", (x, y), el, duration_s=duration)
+        (x, y), el, via_label = self._point_target(sel, timeout)
+        self._log_coordinate("longPress", (x, y), el, duration_s=duration, via_label=via_label)
         self._page.mouse.move(x, y)
         self._page.mouse.down()
         time.sleep(duration)
@@ -982,6 +1033,34 @@ class PlaywrightDriver:
     def open_url(self, url: str) -> None:  # noqa: ARG002  # Driver shape
         # A browser loads a URL with `navigate`; `openUrl` hands one to a mobile OS (BE-0487).
         raise base.UnsupportedAction("openUrl is iOS / Android only; the web backend uses navigate")
+
+    @_wedge_guard
+    def set_viewport(self, width: int, height: int, timeout: float) -> None:
+        """Resize the page, then wait until it reports the new size (BE-0528).
+
+        Playwright resizes at once, but the page's own `innerWidth` / `innerHeight` is the size the
+        next step's layout follows, so the wait reads that, bounded by `timeout` seconds. A page that
+        never reports it fails the step as a `SelectorError` naming both sizes; any other browser
+        error stays a wedge.
+        """
+        # Through the wrapper, so a page whose router swaps the document on a width change is settled
+        # before the next read, as after any other input (issue #2432).
+        self._record_actuation(Actuation(gesture="setViewport", via="window", unit=_UNIT))
+        self._page.set_viewport_size({"width": width, "height": height})
+        try:
+            self._page.wait_for_function(
+                _VIEWPORT_IS_JS, arg=[width, height], timeout=timeout * 1000
+            )
+        except _playwright_error_types() as exc:
+            # Only the bound running out is the page's answer; a closed or crashed page is a browser
+            # fault, which `_wedge_guard` reports as one.
+            if not _is_playwright_timeout(exc):
+                raise
+            got_w, got_h = self.viewport()
+            raise base.SelectorError(
+                f"setViewport: the page reports {got_w:g}x{got_h:g} after {timeout:g}s, not the "
+                f"requested {width}x{height}"
+            ) from exc
 
     @_wedge_guard
     def goto(self, url: str) -> None:
@@ -1131,9 +1210,9 @@ class PlaywrightDriver:
         # null, and the old unchecked path raise the factually wrong "not a <select>" — the selector
         # did resolve to a <select>, occlusion is why the point misses it. Checking first raises
         # `ElementNotTappable` naming the actual cover, like every other web tap-family failure.
-        (x, y), el, scope = self._center_checked(sel)
+        (x, y), el, scope, via_label = self._center_checked(sel)
         # `option` never reaches the record: like a typed string, it can hold a resolved secret.
-        self._log_coordinate("selectOption", (x, y), el)
+        self._log_coordinate("selectOption", (x, y), el, via_label=via_label)
         opt = json.dumps(option)
         # Located in the element's own document: `elementFromPoint` in the main one would stop at
         # the `<iframe>`.
@@ -1142,8 +1221,11 @@ class PlaywrightDriver:
         result = target.evaluate(
             "(() => {"
             f"const el = document.elementFromPoint({lx}, {ly});"
-            "const select = el && el.closest('select');"
-            "if (!select) return 'no-select';"
+            # A hit on the <select>'s own <label> finds no <select> above it: take the label's
+            # control, the element `_center_checked` just accepted the hit for (BE-0523).
+            f"const tie = {json.dumps(via_label)} && el && el.closest('label');"
+            "const select = tie ? tie.control : el && el.closest('select');"
+            "if (!select || select.tagName !== 'SELECT') return 'no-select';"
             f"if (![...select.options].some(o => o.value === {opt})) return 'no-option';"
             f"select.value = {opt};"
             "select.dispatchEvent(new Event('change', {bubbles: true}));"
@@ -1261,6 +1343,7 @@ class PlaywrightDriver:
             base.Capability.SELECT_OPTION,
             base.Capability.TEXT_SELECTION,
             base.Capability.URL_NAVIGATION,
+            base.Capability.VIEWPORT_RESIZE,
             base.Capability.ELEMENT_ATTRIBUTE,
             base.Capability.CSS_SELECTOR,
             # The context's recording and the browser console (`driver_interval`); no appTrace.
@@ -1270,7 +1353,11 @@ class PlaywrightDriver:
     )
 
     def capabilities(self) -> set[str]:
-        return set(self.CAPABILITIES)
+        caps = set(self.CAPABILITIES)
+        # Narrowed as `capabilities_for_run` narrows a preset target, so the two sets agree (BE-0528).
+        if self._device_mode != "desktop":
+            caps.discard(base.Capability.VIEWPORT_RESIZE)
+        return caps
 
 
 def _attribute_of(

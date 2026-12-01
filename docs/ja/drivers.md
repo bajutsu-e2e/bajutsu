@@ -66,6 +66,7 @@ class Driver(Protocol):
 | `textSelection` | フォーカス中フィールドの全選択と、クリップボードへのコピーとペースト | ✅ | ✅ | ✅ | ✅ |
 | `selectOption` | ネイティブ `<select>` を値で設定（web のみ） | — | — | ✅ | ✅ |
 | `urlNavigation` | `navigate` でシナリオの途中に URL を開く（web のみ。BE-0464） | — | — | ✅ | ✅ |
+| `viewportResize` | `setViewport` でシナリオの途中にページのサイズを変える（web のみ。`runsOn.browser.emulate` にデバイスプリセットを指定したターゲットでは外れる。BE-0528） | — | — | ✅ | ✅ |
 | `openUrl` | `openUrl` でシナリオの途中に URL を OS へ渡す（iOS と Android。BE-0487） | ✅ | ✅ | — | ✅ |
 | `elementAttribute` | `attribute` アサーションのために要素の HTML 属性を 1 つ読み取る（web のみ。BE-0466） | — | — | ✅ | ✅ |
 | `cssSelector` | `tap` / `doubleTap` / `longPress` のために、標準の CSS セレクタをページに対して解決する（web のみ。BE-0525） | — | — | ✅ | — |
@@ -152,7 +153,9 @@ runner は各シナリオを actuator の能力と照合します（`bajutsu/com
 - `navigate` は `urlNavigation` を必要とします（web 専用）。`web:` / `app:` ブロックの中にあっても拒否されます。
 - `openUrl` は `openUrl` を必要とします（iOS と Android）。`app:` ブロックの中にあっても拒否されます。
   `web:` ブロックの中の `openUrl` は、ファイルを読み込む時点でシナリオのモデルが拒否します。
-  検査がブロックの中まで追う構文は、`navigate`、`openUrl`、`attribute`、`css` セレクタの 4 つです。
+  検査がブロックの中まで追う構文は、`navigate`、`openUrl`、`setViewport`、`attribute`、`css` セレクタの 5 つです。
+- `setViewport` は `viewportResize` を必要とします（web 専用。BE-0528）。
+  `runsOn.browser.emulate` にデバイスプリセットを指定したターゲットはこのトークンを持たないので、そこでも拒否されます。
 - `attribute` アサーションは `elementAttribute` を必要とします（web 専用。BE-0466）。
   `expect`、ステップの `assert`、`if` と `interrupts` の条件、`web:` / `app:` ブロックの中、
   `interrupts` の復旧ステップのどこにあっても見つけます。そのため、iOS の WebView コンテキストも拒否されます。
@@ -921,7 +924,17 @@ Mac も Simulator も要らず Linux で動くため、`make check` と同じツ
   純粋なパーサ（`parse_dom`）が各ノードを `Element` に写像します。id 規約は iOS の accessibilityIdentifier の web 版です。
   - `data-testid` → `Selector.id`。
   - ARIA `role`（またはタグ）→ `traits`。
-  - accessible name / `aria-label` / テキスト → `label`。
+    ネイティブの checkbox と radio は、タグではなく type を報告。どちらも ARIA の checkbox や radio の role と同じ `switch` trait。
+  - accessible name → `label`。フォームの入力要素での優先順位は `aria-label`、関連付いた最初の `<label>` のテキスト、要素自身のテキストの順。
+    ボタンのようなそれ以外の要素では、`<label>` より要素自身のテキストが優先。
+    `el.labels` には、`for` 属性で結ばれた `<label>` と、要素を包む `<label>` の両方が並ぶ仕組み。
+    コンポーネントライブラリが装飾したチェックボックスも、利用者が読む文字列で指定可能。
+    `<label>` の付いた control では、`<label>` 自身も同じ名前のテキスト要素として出現（[BE-0523](../../roadmaps/BE-0523-web-tap-through-owning-label/BE-0523-web-tap-through-owning-label-ja.md)）。
+    control を選ぶには、セレクタに control の `id` か次の trait を追加。
+    - チェックボックスとラジオ：`switch`
+    - `<input>`：`textField`
+    - `<textarea>`：`textView`
+    - `<select>`：`button`
   - `value` は、タグごとに異なる出どころから読みます。`<a>` は `href`、`<img>` は `src`、`<time>` は `datetime` です。
   - `<input>`、`<select>`、`<textarea>`、`<meter>`、および `value` 属性を持つ `<progress>` は、`role` を併せ持つ場合でも、その時点の `value` プロパティを読みます。
     これらの `aria-valuenow` は実際の値に追いつかないことがあるためです。
@@ -960,6 +973,11 @@ Mac も Simulator も要らず Linux で動くため、`make check` と同じツ
   - `tap` と `selectOption` は、`elementFromPoint` によるヒットテストを要素自身の文書の中で行います。
     その前に、点が外側の各 `<iframe>` に当たっているかをドライバーが確かめます。
     iframe の上にオーバーレイがあると `ElementNotTappable` になり、エラーがそのオーバーレイを名指しします。
+  - 点が対象自身の `<label>` に当たった場合は命中扱い。ブラウザが `<label>` へのクリックを、関連付いた control へ転送するため。
+    コンポーネントライブラリには、ネイティブの `input` を見えないように切り抜き、その位置に `<label>` を描く作りも存在。利用者が押すのはその `<label>`。
+    このときのステップの記録は `owningLabel` の置き換え。
+    ほかの control に属する `<label>` と、対象自身の `<label>` の中にあるリンクのような操作可能な要素は、引き続き覆いの扱い。
+    リンクへのクリックはリンク自身の動作を起こすだけで、control へは転送されないため。
 - `tap(sel)`: adb バックエンドと同様、`query()` のスナップショットに対し共有の `resolve_unique`/`find_all` で要素を**一意に**確定し、**frame 中心**を座標クリック（`page.mouse.click`）します。
   Playwright 自身の `get_by_test_id().click()` は**あえて使いません**。これによりセレクタの意味が他のどの backend ともバイト単位で一致します。
 - `read_attributes(reads)`（BE-0466）は `attribute` アサーションを支えます。アサーションのブロックに含まれる `(sel, name)` の組をすべてまとめて受け取ります。
@@ -985,6 +1003,12 @@ Mac も Simulator も要らず Linux で動くため、`make check` と同じツ
   - 不明なプリセットは、ドライバー起動時に `ValueError` で明示的に失敗します。
   - これは**デスクトップ級ブラウザでのエミュレーション**です。デスクトップ級ブラウザの中でモバイルの viewport とタッチ入力を用いる、Chrome DevTools のデバイスツールバーが行うのと同じものです。
     実機のモバイルブラウザやデバイスクラウドではありません。本物のモバイル OS が必要なら、Android バックエンドが経路です。
+- **明示的なサイズ**（BE-0528）: `runsOn.browser` の `viewport` と `deviceScaleFactor` を、`new_context` に渡します。
+  ほかのエミュレーション項目は設定しません。
+  ユーザーエージェント、`is_mobile`、`has_touch` はデスクトップの値のままです。
+  `reset_context` と `relaunch` も同じコンテキストを組み直すので、どのシナリオもターゲットのサイズで始まります。
+  プリセットと併用すると、config の読み込みで拒否します。
+  `setViewport` ステップは、動いているページを `set_viewport_size` でリサイズし、`window.innerWidth` と `window.innerHeight` が新しいサイズを返すまで待ちます。
 - **方向指定の `swipe` はスクロールになる**（BE-0227）: 方向指定形式 `swipe: { on, direction }` の意味は「スクロール」であり、マウスドラッグは web ページをスクロールしません。
   そこで web バックエンドは、実際にスクロールを起こす入力プリミティブへ、コンテキストの入力モード（上記の `runsOn.browser.emulate`）に応じて振り分けます。
   - **デスクトップ**（ポインター）コンテキストでは、ジェスチャーの起点で `page.mouse.wheel(...)` を発火します。
