@@ -9,6 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0523") |
+| Implementing PR | [#2677](https://github.com/bajutsu-e2e/bajutsu/pull/2677) |
 | Topic | Driver & backend architecture |
 | Related | [BE-0349](../BE-0349-tap-target-hittability-check/BE-0349-tap-target-hittability-check.md), [BE-0373](../BE-0373-xcuitest-refused-tap-descendant-redirect/BE-0373-xcuitest-refused-tap-descendant-redirect.md) |
 <!-- /BE-METADATA -->
@@ -207,7 +208,7 @@ Log:
     button lists its labels the same way.
   - No measured library moved the control off screen, so the label rule is enough. That build
     needs no design of its own.
-- This change ships all seven units.
+- [#2677](https://github.com/bajutsu-e2e/bajutsu/pull/2677): this change ships all seven units.
   - The tree script and its `BajutsuKit` copy name a control after its first label.
   - The tree script reports a checkbox or radio as a switch.
   - `_point_hits` accepts a hit through the target's own label and marks the result as a label hit.

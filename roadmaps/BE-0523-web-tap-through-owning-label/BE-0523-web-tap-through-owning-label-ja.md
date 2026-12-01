@@ -9,6 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0523") |
+| 実装 PR | [#2677](https://github.com/bajutsu-e2e/bajutsu/pull/2677) |
 | トピック | Driver & backend architecture |
 | 関連 | [BE-0349](../BE-0349-tap-target-hittability-check/BE-0349-tap-target-hittability-check-ja.md), [BE-0373](../BE-0373-xcuitest-refused-tap-descendant-redirect/BE-0373-xcuitest-refused-tap-descendant-redirect-ja.md) |
 <!-- /BE-METADATA -->
@@ -121,7 +122,7 @@ Material 系のライブラリは、包む `label` の中で、アイコンの�
 
 計測したライブラリには、`input` を画面外へ動かすものはありませんでした。そのため `label` の規則で足り、画面外へ動かす組み方に別の設計は要りません。
 
-この変更で 7 つの単位をすべて実装しました。要素ツリーのスクリプトとその `BajutsuKit` の写しは、control に最初の `label` の名前を付け、チェックボックスとラジオを `switch` として報告します。`_point_hits` は、対象自身の `label` を通したヒットを受け入れ、その結果に印を付けます。`select_option` は `label` の control から `<select>` を取ります。新しい `owningLabel` トークンが、アクチュエーション記録で置き換えを示します。web の適合性テストは、正例 2 件と負例 3 件を固定します。ドキュメントは、命名の規則とトークンを説明します。
+[#2677](https://github.com/bajutsu-e2e/bajutsu/pull/2677) で 7 つの単位をすべて実装しました。要素ツリーのスクリプトとその `BajutsuKit` の写しは、control に最初の `label` の名前を付け、チェックボックスとラジオを `switch` として報告します。`_point_hits` は、対象自身の `label` を通したヒットを受け入れ、その結果に印を付けます。`select_option` は `label` の control から `<select>` を取ります。新しい `owningLabel` トークンが、アクチュエーション記録で置き換えを示します。web の適合性テストは、正例 2 件と負例 3 件を固定します。ドキュメントは、命名の規則とトークンを説明します。
 
 新しいトークン値に `schemaVersion` の更新は要りません。フィールドを足したのはバージョン 7 で、読み手は一覧にないトークンを不透明な文字列として表示するからです。
 
