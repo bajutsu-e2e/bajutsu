@@ -310,6 +310,7 @@ def audit_scenario(scenario: Scenario, render_settle: RenderSettle | None = None
     """Grade one scenario's determinism, statically. Pure: no device, no model, no side effects.
 
     Args:
+        scenario: The scenario to grade.
         render_settle: The resolved target's `renderSettle`, whose effective values the
             `render-wait` findings and the fixed-pause total use (BE-0547). None, for a caller with
             no target, reads the schema defaults and says so in each finding.

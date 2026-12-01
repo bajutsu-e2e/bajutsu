@@ -1015,3 +1015,45 @@ def test_a_look_back_step_cannot_trigger_another_look_back() -> None:
     back = [to_y > from_y for (_, from_y), (_, to_y) in gestures]
     assert any(back), "expected the recovery to look back at least once"
     assert not any(a and b for a, b in itertools.pairwise(back))
+
+
+def test_a_grid_that_never_settles_gives_the_loop_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    class _Churning(_GridDriver):
+        def render_grid(self, cell_points: int) -> base.RenderGrid:
+            self.captured += 1
+            return base.RenderGrid(
+                cell_points=cell_points,
+                columns=10,
+                rows=10,
+                luma=bytes([self.captured % 2 * 200] * 100),
+                captured_at=self.captured,
+            )
+
+    monkeypatch.setattr(scroll, "_RENDER_SETTLE_S", 0.05)
+    assert _settled_render(_Churning(content_h=4000.0)) is None
+
+
+def test_a_within_container_the_read_does_not_show_judges_nothing() -> None:
+    driver = _GridDriver(content_h=4000.0)
+    assert _settled_render(driver, [], {"id": "gone"}, _VIEWPORT) is None
+    assert driver.captured == 0
+
+
+def test_a_crashed_backend_is_not_absorbed_by_the_grid_fallback() -> None:
+    class _Crashing(_GridDriver):
+        def render_grid(self, cell_points: int) -> base.RenderGrid:
+            raise base.BackendCrashError("gone")
+
+    with pytest.raises(base.BackendCrashError):
+        _settled_render(_Crashing(content_h=4000.0))
+
+
+def test_a_checksum_that_stops_being_capturable_yields_nothing() -> None:
+    class _CapturesOnce(_ClippedDriver):
+        calls = 0
+
+        def screenshot(self, path: str) -> None:
+            self.calls += 1
+            Path(path).write_bytes(b"x" if self.calls == 1 else b"")
+
+    assert _settled_render(_CapturesOnce(content_h=4000.0)) is None

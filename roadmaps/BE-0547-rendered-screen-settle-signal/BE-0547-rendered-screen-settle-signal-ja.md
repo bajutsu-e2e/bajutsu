@@ -7,7 +7,7 @@
 |---|---|
 | 提案 | [BE-0547](BE-0547-rendered-screen-settle-signal-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **実装中** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0547") |
 | 実装 PR | [#2691](https://github.com/bajutsu-e2e/bajutsu/pull/2691)（作業単位2） |
 | トピック | Driver & backend architecture |
@@ -197,16 +197,16 @@ wait timeout: renderSettled (5s): 41% of the screen still changing in (0,88)–(
 
 > 作業の進行に合わせて更新します。チェックリストは「詳細設計」の MECE な作業分解に対応します（作業単位ごとに1項目）。ログには、何がいつ変わったかを古い順に記録し、PR へのリンクを添えます。
 
-- [ ] 作業単位1：showcase アプリを計測し、デフォルト値を決める
+- [x] 作業単位1：showcase アプリを計測し、デフォルト値を決める
 - [x] 作業単位2：グリッドの型、ケイパビリティ、`changed_area`
-- [ ] 作業単位3：Android の `GET /render-grid`
-- [ ] 作業単位4：iOS の `GET /render-grid`
-- [ ] 作業単位5：`renderSettle` のターゲット設定
-- [ ] 作業単位6：`until: renderSettled`
-- [ ] 作業単位7：`render-wait` の監査の指摘
-- [ ] 作業単位8：グリッドを使う `scroll` ハンドラ
-- [ ] 作業単位9：実機での確認
-- [ ] 作業単位10：両言語のドキュメント
+- [x] 作業単位3：Android の `GET /render-grid`
+- [x] 作業単位4：iOS の `GET /render-grid`
+- [x] 作業単位5：`renderSettle` のターゲット設定
+- [x] 作業単位6：`until: renderSettled`
+- [x] 作業単位7：`render-wait` の監査の指摘
+- [x] 作業単位8：グリッドを使う `scroll` ハンドラ
+- [x] 作業単位9：実機での確認
+- [x] 作業単位10：両言語のドキュメント
 
 ログ：
 
@@ -216,6 +216,26 @@ wait timeout: renderSettled (5s): 41% of the screen still changing in (0,88)–(
   - `changed_area` は、セルの大きさが違うグリッドも、形が違うグリッドと同じく全面の変化として扱います。
   - `docs/drivers.md` と `docs/platform-parity.md` の能力の表には、この時点で行を追加しました。
     テストが、すべてのケイパビリティのトークンに行を要求するためです。
+
+- PRLINK、2026-12-01：作業単位1と、作業単位3から10を実装しました。実施した内容は次のとおりです。
+
+  showcase アプリを計測してデフォルト値を決め、`misc/render-settle/` に記録しました。showcase にはスピナーがないため、スピナーは計測していません。
+
+  Android の常駐サーバーと XCUITest ランナーに `/render-grid` を追加しました。iOS の計算には Accelerate を使います。Debug ビルドのランナーでは、Swift のループに約 1 秒かかったためです。
+
+  `renderSettle`、`until: renderSettled`、監査の `render-wait`、`scroll` でのグリッド利用も追加しました。コード生成は、この待ちを `TODO` として残します。両バックエンドの実機テストも追加しました。CI ではまだ実行しません。
+
+  設計の記述と実装が異なる点は、次の表のとおりです。
+
+  | 項目 | 実装 |
+  |---|---|
+  | 時計 | `RenderGridProvider` に `render_clock_ms()` を追加し、ランナーが `/clock` を提供する |
+  | 待機中のガード | 要素ツリーを読まないため、システムアラートのガードと `interrupts` は働かない |
+  | iOS 実機 | 未計測のため `renderGrid` を宣言しない |
+  | 取得の失敗 | `scroll` はスクリーンショットのチェックサムの完全一致に戻る |
+  | 作業単位1 | 全画面のスクリーンショットではなく、各バックエンドの `render_grid` で計測した |
+  | 作業単位9 | 失敗する待ちは、点滅するカーソルと厳しい閾値で代用した |
+  | `scroll` の実機確認 | ステップ全体ではなく、描画の判定だけを確認した |
 
 ## 参考
 

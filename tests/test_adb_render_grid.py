@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import http.client
 import http.server
 import threading
 from collections.abc import Iterator
@@ -10,8 +11,13 @@ from typing import ClassVar
 import pytest
 
 from bajutsu.common.backend_cli import adb_resident
-from bajutsu.common.drivers import base
-from bajutsu.common.drivers.adb import AdbDriver, AdbResidentError, RenderGridFn
+from bajutsu.common.drivers import base, tracing
+from bajutsu.common.drivers.adb import (
+    AdbDriver,
+    AdbResidentError,
+    AdbResidentTimeout,
+    RenderGridFn,
+)
 
 
 class _GridHandler(http.server.BaseHTTPRequestHandler):
@@ -156,3 +162,22 @@ def test_the_resident_channel_serves_the_grid_through_the_leased_port() -> None:
     assert channel.render_grid is not None
     channel.render_grid(11, 4)
     assert asked == [(4321, 11, 4)]
+
+
+def test_a_traced_driver_records_the_grid_round_trip_while_its_trace_is_open() -> None:
+    with tracing.open_trace() as ctx:
+        driver = _driver(lambda _px, points: _flat(points))
+        driver.render_grid(4)
+    # Once the trace closes the wrap passes straight through.
+    assert driver.render_grid(4) == _flat(4)
+    assert [r.name for r in ctx.records if r.name == "render_grid"] == ["render_grid"]
+
+
+def test_a_timed_out_grid_is_reported_as_a_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    class _Slow(http.client.HTTPConnection):
+        def request(self, *args: object, **kwargs: object) -> None:
+            raise TimeoutError("slow")
+
+    monkeypatch.setattr("http.client.HTTPConnection", _Slow)
+    with pytest.raises(AdbResidentTimeout):
+        adb_resident.fetch_render_grid(1, 11, 4)

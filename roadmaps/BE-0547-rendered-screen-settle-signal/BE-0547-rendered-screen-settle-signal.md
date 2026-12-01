@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0547](BE-0547-rendered-screen-settle-signal.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **In progress** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0547") |
 | Implementing PR | [#2691](https://github.com/bajutsu-e2e/bajutsu/pull/2691) (unit 2) |
 | Topic | Driver & backend architecture |
@@ -331,16 +331,16 @@ longer blocks a judgment. A driver without the capability keeps the exact checks
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Unit 1 — measure the showcase app and derive the defaults
+- [x] Unit 1 — measure the showcase app and derive the defaults
 - [x] Unit 2 — grid type, capability, and `changed_area`
-- [ ] Unit 3 — Android `GET /render-grid`
-- [ ] Unit 4 — iOS `GET /render-grid`
-- [ ] Unit 5 — `renderSettle` target configuration
-- [ ] Unit 6 — `until: renderSettled`
-- [ ] Unit 7 — `render-wait` audit finding
-- [ ] Unit 8 — `scroll` handler on the grid
-- [ ] Unit 9 — on-device check
-- [ ] Unit 10 — documentation, both languages
+- [x] Unit 3 — Android `GET /render-grid`
+- [x] Unit 4 — iOS `GET /render-grid`
+- [x] Unit 5 — `renderSettle` target configuration
+- [x] Unit 6 — `until: renderSettled`
+- [x] Unit 7 — `render-wait` audit finding
+- [x] Unit 8 — `scroll` handler on the grid
+- [x] Unit 9 — on-device check
+- [x] Unit 10 — documentation, both languages
 
 Log:
 
@@ -351,6 +351,26 @@ Log:
     shapes.
   - The capability tables in `docs/drivers.md` and `docs/platform-parity.md` carry the new row now,
     since a test requires one for every capability token.
+
+- PRLINK, 2026-12-01: Units 1 and 3 to 10.
+  - Measured the showcase app and derived the defaults, recorded under `misc/render-settle/`. The
+    showcase has no spinner, so none was measured.
+  - Served `/render-grid` from the Android resident server and the XCUITest runner. The iOS
+    computation goes through Accelerate, since a Swift loop in the Debug runner took about a second.
+  - Added `renderSettle`, `until: renderSettled`, the `render-wait` audit finding, and the grid in
+    `scroll`. Code generation leaves a `TODO` for the wait.
+  - Added on-device tests for both backends. CI does not run them yet.
+
+  Where the shipped code differs from the design text:
+  - `RenderGridProvider` also has `render_clock_ms()`. The XCUITest runner serves `/clock`, so the
+    mark and the captures share one clock without assuming the host's.
+  - The wait reads no element tree, so the system-alert guard and `interrupts` do not act during it.
+  - A physical iPhone does not advertise `renderGrid`. Nothing has measured one.
+  - A `scroll` whose grid capture raises falls back to the exact screenshot checksum.
+  - Unit 1 measured through each backend's own `render_grid`, not from full screenshots.
+  - The failing on-device wait uses a blinking caret with strict thresholds. The showcase has no
+    screen that animates in full. The scroll case checks the render judgment alone, not a whole
+    `scroll` step.
 
 ## References
 
