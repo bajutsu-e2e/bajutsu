@@ -85,12 +85,12 @@ flags `--port`, `--config`, `--root`, `--runs`, `--baselines`, `--themes`, `--ho
 
 ## The layout
 
-The header holds nine top-level tabs: **Record**, **Replay**, **Crawl**, **Author**, **Stats**,
-**Flaky**, **Usage**, **Coverage**, and **Trash**. The **Trash** tab lists soft-deleted runs, which
+The header holds ten top-level tabs: **Record**, **Replay**, **Evidence**, **Crawl**, **Author**,
+**Stats**, **Flaky**, **Usage**, **Coverage**, and **Trash**. The **Trash** tab lists soft-deleted runs, which
 stay restorable within a retention window (see
 [Trash](#trash--restore-or-permanently-delete-a-deleted-run)).
 
-A tenth tab, **Comparison**, appears only once the bound config declares more than one
+An eleventh tab, **Comparison**, appears only once the bound config declares more than one
 [target](glossary.md#target-app-device), since the tab compares targets against each other (see
 [Comparing targets](#comparing-targets)). The tab is named for what it shows, not for the Prometheus
 scrape endpoint that the same server exposes at `/metrics`, which is a different surface entirely.
@@ -120,7 +120,8 @@ Each tab is a full screen of its own, and switching tabs never discards what ano
 Some forms change with the backend. Against the iOS Simulator (XCUITest), you see a **Device**
 picker, a **Simulators** multi-select, and an **erase device first** option. Against a web target
 (Playwright / Chromium), those give way to a **show browser (headed)** option. The rest of each tab is
-the same across backends. The **Replay** tab also carries a **History** list of past runs (see below).
+the same across backends. The **Replay** tab also carries a **History** list of past runs (see below),
+and the [Evidence](#evidence--read-past-runs-without-running-anything) tab lists the same runs for reading.
 
 **Theme.** The header's picker chooses the visual theme. The picker lists every registered theme,
 grouped by dark and light: the built-in **Midnight** (dark) and **Daylight** (light), plus any theme
@@ -228,7 +229,7 @@ configs' runs land in one history, interleaved. The [label](glossary.md#label) k
 ([BE-0404](../roadmaps/BE-0404-collapse-project-layer/BE-0404-collapse-project-layer.md)). Every run
 records a short string naming the config it ran, taken from the config's own name: its file stem for
 a local file, or its repository and in-repo path for a config fetched from Git. The run list,
-Replay, and the [Stats](#stats--the-run-history-dashboard) dashboard show that label's runs by
+Replay, Evidence, and the [Stats](#stats--the-run-history-dashboard) dashboard show that label's runs by
 default. Choose **all labels** to see the whole history again. A deployment whose runs predate the
 label has no run carrying it, so its views open unfiltered rather than on an empty page.
 
@@ -523,6 +524,29 @@ pass/fail verdict is read from the deterministic run, never recomputed by AI. Tr
 applies against the scenario currently selected in the **Run** sub-tab, so pick the matching scenario
 and target before triaging a run from History.
 
+## Evidence — read past runs without running anything
+
+**What it does** ([BE-0545](../roadmaps/BE-0545-serve-evidence-tab/BE-0545-serve-evidence-tab.md)).
+Lists past runs on the left and shows the report of the run you pick on the right. The report holds
+the run's evidence: screenshots, video, logs, and network captures. The tab carries no control that
+starts a run, so a reviewer who only reads results passes through no target picker.
+
+**The list.** Runs appear newest first, each with its pass/fail dot, run id, counts, and scenario
+names, as in Replay's History. The list follows the same [label](glossary.md#label) selector. An
+empty list says `no runs yet`, and a list that could not be read says so instead.
+
+**The report.** Clicking a row opens its report inline, with the **download .zip** and **open full
+report** links. The tab's copy of the report offers neither **Triage** nor **Approve as baseline**,
+since both change stored state. Leaving them out is a matter of screen layout, not access control:
+the full-page report still shows **Approve as baseline**, and the server enforces roles as before.
+Each screen keeps its own selected row, so a click here never moves Replay's History.
+
+**Delete.** A row's trash button, or **select all** with **Delete selected**, moves runs to the
+[Trash](#trash--restore-or-permanently-delete-a-deleted-run). Deleting is an editor-level action.
+
+**Open it directly.** The address `/?tab=evidence` opens this tab. A page opened that way skips the
+**Open config** dialog, because reading past runs needs no config.
+
 ## Crawl — explore the app and map its screens live
 
 **What it does.** Explores the app breadth-first and draws the reachable screens and the transitions
@@ -587,7 +611,7 @@ the web-versus-iOS differences.
 ## Trash — restore or permanently delete a deleted run
 
 **What it does** ([BE-0239](../roadmaps/BE-0239-deletable-runs-serve/BE-0239-deletable-runs-serve.md)).
-Lists the runs that a delete from Replay or Crawl History moved to the trash, each with its deletion
+Lists the runs that a delete from Replay History, Evidence, or Crawl History moved to the trash, each with its deletion
 time. Regular runs and crawl runs share one trash. A soft delete is not destructive: the run leaves
 the history lists but its bytes stay, so **Restore** returns the run, intact, to the history it came
 from.

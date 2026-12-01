@@ -85,12 +85,12 @@ worker も、別の端末で `bajutsu worker` を実行して自分で起動し�
 
 ## 画面の全体像
 
-ヘッダには 9 つのトップレベルタブがあります。**Record**、**Replay**、**Crawl**、**Author**、
-**Stats**、**Flaky**、**Usage**、**Coverage**、**Trash** です。**Trash** タブには、ソフトデリートした run が
+ヘッダには 10 個のトップレベルタブがあります。**Record**、**Replay**、**Evidence**、**Crawl**、
+**Author**、**Stats**、**Flaky**、**Usage**、**Coverage**、**Trash** です。**Trash** タブには、ソフトデリートした run が
 並びます。保持期間内なら復元できます（[Trash](#trash-で削除した-run-を復元するか完全に削除する)を
 参照してください）。
 
-10 番目の **Comparison** タブは、bind している config が
+11 番目の **Comparison** タブは、bind している config が
 [target](glossary.md#target-アプリデバイス) を 2 つ以上宣言しているときだけ現れます。target どうしを
 比較するタブだからです（[target を比較する](#target-を比較する)を参照してください）。タブの名前は
 表示する内容から採っています。同じサーバが `/metrics` で公開する Prometheus 向けのエンドポイントとは
@@ -123,6 +123,7 @@ GitHub 上のメンバーシップが複数の org へのアクセスを許す�
 **Simulators** の複数選択、**erase device first** が現れます。web ターゲット（Playwright / Chromium）では、
 それらの代わりに **show browser (headed)** が現れます。それ以外は backend をまたいで共通です。
 **Replay** タブには、過去の run を並べる **History** の一覧もあります（後述）。
+[Evidence](#evidence-で何も実行せずに過去の-run-を読む) タブは、同じ run を読むための一覧です。
 
 **テーマ。** ヘッダのピッカーで見た目のテーマを選びます。ピッカーには登録済みのテーマがすべて、ダークと
 ライトに分けて並びます。組み込みの **Midnight**（ダーク）と **Daylight**（ライト）に加え、`--themes` で
@@ -230,7 +231,7 @@ config 名の隣の **View** を押すと、タブが実際に動かしている
 run が 1 つの履歴に混ざって並びます。これを分けるのが[ラベル](glossary.md#label)です
 （[BE-0404](../../roadmaps/BE-0404-collapse-project-layer/BE-0404-collapse-project-layer-ja.md)）。
 どの run も、実行した config を指す短い文字列を記録します。ローカルファイルならファイル名の語幹、
-Git から取得した config ならリポジトリ名とリポジトリ内のパスです。run 一覧、Replay、
+Git から取得した config ならリポジトリ名とリポジトリ内のパスです。run 一覧、Replay、Evidence、
 [Stats](#stats-の-run-履歴ダッシュボード) ダッシュボードは、既定でそのラベルの run だけを表示します。
 履歴全体に戻すには **all labels** を選びます。ラベルより前に記録された run しか持たないデプロイでは、
 bind したラベルに一致する run が 1 件もないので、空のページではなく絞り込みなしの履歴が開きます。
@@ -518,6 +519,29 @@ triage がセレクタ id の改名、一致の絞り込み、タイムアウト
 いま選んでいるシナリオに対してプレビューと適用を行うので、History から run を triage するときは、対応する
 シナリオとターゲットを先に選んでおいてください。
 
+## Evidence で何も実行せずに過去の run を読む
+
+**何をする画面か**（[BE-0545](../../roadmaps/BE-0545-serve-evidence-tab/BE-0545-serve-evidence-tab-ja.md)）。
+左に過去の run を並べ、右に選んだ run のレポートを表示します。レポートには、その run の証跡である
+スクリーンショット、動画、ログ、ネットワークキャプチャが入っています。このタブには run を始める操作が
+ないので、結果を読むだけの人はターゲットの選択欄などを経由せずに済みます。
+
+**一覧。** run は新しい順に並び、Replay の History と同じように pass/fail のドット、run の ID、件数、
+シナリオ名が付きます。[ラベル](glossary.md#label)の選択にも同じように従います。run が 1 件もなければ
+`no runs yet` と表示し、読み込めなかったときはその旨を表示します。
+
+**レポート。** 行をクリックするとレポートがその場で開き、**download .zip** と **open full report** の
+リンクが付きます。このタブのレポートには **Triage** も **Approve as baseline** もありません。どちらも
+保存された状態を変える操作だからです。省いているのは画面の配置の都合であって、アクセス制御ではありません。
+全画面のレポートには引き続き **Approve as baseline** があり、ロールの検査はこれまでどおりサーバが行います。
+選択中の行は画面ごとに別々に持つので、ここでクリックしても Replay の History の選択は動きません。
+
+**削除。** 行のゴミ箱ボタン、または **select all** と **Delete selected** で、run を
+[Trash](#trash-で削除した-run-を復元するか完全に削除する) へ移します。削除は editor 権限の操作です。
+
+**直接開く。** `/?tab=evidence` というアドレスでこのタブが開きます。この方法で開いたページは、
+**Open config** のダイアログを出しません。過去の run を読むのに config は要らないからです。
+
 ## Crawl でアプリを探索して画面マップをその場で描く
 
 **何をする画面か。** アプリを幅優先で探索し、到達できる画面と画面間の遷移を、発見に合わせて描きます。
@@ -579,7 +603,7 @@ Replay の History と同じく、各 crawl の行にゴミ箱ボタンがあり
 ## Trash で削除した run を復元するか完全に削除する
 
 **何をする画面か**（[BE-0239](../../roadmaps/BE-0239-deletable-runs-serve/BE-0239-deletable-runs-serve-ja.md)）。
-Replay や Crawl の History で削除した run が、ここにゴミ箱として並びます。通常の run と crawl の run は
+Replay の History、Evidence、Crawl の History で削除した run が、ここにゴミ箱として並びます。通常の run と crawl の run は
 1 つのゴミ箱を共有し、それぞれに削除した時刻が付きます。ソフトデリートは消し去る操作ではありません。run は
 履歴の一覧から外れますが実体は残るので、**Restore** を押せば元の履歴へそのまま戻ります。
 

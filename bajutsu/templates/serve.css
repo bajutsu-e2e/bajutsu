@@ -71,6 +71,8 @@ header .brand{font-weight:700}
 .themepick #theme:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 main{flex:1 1 0;min-height:0;overflow:hidden;display:grid;grid-template-columns:var(--rep-left,340px) var(--gw) var(--rep-mid,340px) var(--gw) 1fr;grid-template-rows:1fr;gap:0;padding:1rem;align-items:stretch;--gw:14px}
 main[hidden]{display:none}
+/* Evidence view (BE-0545): the run list, a splitter, and the report. */
+#view-evidence{grid-template-columns:var(--ev-left,380px) var(--gw) 1fr}
 /* Record view: form on the left, the log + generated-YAML panels stacked vertically beside it. */
 /* Record & Replay are tiled (see initTiling); the tile-root fills the block-level <main>.
    The :not([hidden]) keeps these id-level rules from overriding main[hidden]{display:none}. */

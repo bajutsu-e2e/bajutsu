@@ -1,0 +1,25 @@
+# Evidence tab (BE-0545) — reading a past run, with nothing that runs a scenario or changes a
+# baseline. Driven off the committed failed run under fixtures/crawl-runs/20250101-000000: a failed
+# run is exactly where Replay's History offers Triage, so its absence here is meaningful. The
+# report body renders into a shadow root the element query does not pierce, so the report is
+# asserted through its light-DOM download link, and the removed approve button is left to the
+# pytest structural test. Nothing is deleted: that would rewrite the committed fixture.
+description: >-
+  Evidence — the tab lists past runs and opens a failed run's report with a download link, and
+  offers no run control and no Triage.
+scenarios:
+  - name: a past failed run opens read-only in the Evidence tab
+    description: Open Evidence, pick the fixture run, and check that the report offers a download but no Triage or run control.
+    steps:
+      - tap: { id: nav.evidence }
+      - wait: { for: { id: evidence.history, labelMatches: "20250101-000000" }, timeout: 10 }
+      - assert:
+          - exists: { id: evidence.refresh }
+          - exists: { id: replay.run, negate: true }
+          - label: { sel: { id: evidence.report }, contains: "Pick a run" }
+      - tap: { label: "20250101-000000" }
+      - wait: { for: { id: report.download }, timeout: 10 }
+    expect:
+      - exists: { id: replay.triage, negate: true }
+      - exists: { id: replay.run, negate: true }
+      - exists: { id: replay.target, negate: true }

@@ -147,7 +147,7 @@ different word: it matches the subject header of a received mail, and the two ne
 defaults to the bound configuration's own name (a local file's stem, or a Git-sourced
 configuration's repository plus its in-repo path), and an operator overrides it per run with
 `bajutsu run --label`. A label exists to keep two configurations' runs readable apart after a
-`serve` restart, so the run list, Replay, and the run-stats dashboard show one label's runs by
+`serve` restart, so the run list, Replay, Evidence, and the run-stats dashboard show one label's runs by
 default.
 
 A label is **opaque to the tool**: never parsed, never matched against configuration, and never

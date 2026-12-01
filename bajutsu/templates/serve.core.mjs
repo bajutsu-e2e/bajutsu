@@ -12,6 +12,7 @@ import {loadHistory, loadStats, loadFlaky, loadUsage, coverageInit, showInfo, re
 import {loadMetrics} from './serve.metrics.mjs';
 import {syncFanOutForm} from './serve.runset.mjs';
 import {loadOrgs} from './serve.orgs.mjs';
+import {loadEvidence} from './serve.evidence.mjs';
 import {onCrawlSimChange} from './serve.crawl.mjs';
 import {applyCaptureCapability, authorInit, authorRefresh, syncPlatform, replayCodegen} from './serve.author.mjs';
 
@@ -492,11 +493,12 @@ function openModal(el){
 // ---- top-level Record / Replay / Crawl views ----
 function showView(name){
   document.querySelectorAll('.toptab').forEach(t=>t.classList.toggle('active',t.dataset.view===name));
-  $('#view-record').hidden=name!=='record';$('#view-replay').hidden=name!=='replay';$('#view-crawl').hidden=name!=='crawl';$('#view-author').hidden=name!=='author';$('#view-stats').hidden=name!=='stats';$('#view-flaky').hidden=name!=='flaky';$('#view-usage').hidden=name!=='usage';$('#view-coverage').hidden=name!=='coverage';$('#view-metrics').hidden=name!=='metrics';$('#view-orgs').hidden=name!=='orgs';$('#view-trash').hidden=name!=='trash';
+  $('#view-record').hidden=name!=='record';$('#view-replay').hidden=name!=='replay';$('#view-evidence').hidden=name!=='evidence';$('#view-crawl').hidden=name!=='crawl';$('#view-author').hidden=name!=='author';$('#view-stats').hidden=name!=='stats';$('#view-flaky').hidden=name!=='flaky';$('#view-usage').hidden=name!=='usage';$('#view-coverage').hidden=name!=='coverage';$('#view-metrics').hidden=name!=='metrics';$('#view-orgs').hidden=name!=='orgs';$('#view-trash').hidden=name!=='trash';
   // The incoming view animates in (enter-only: the outgoing one is hidden instantly, so two sibling
   // views never overlap in the flex column). The picked theme decides the motion via --motion-view-*.
   const shown=$('#view-'+name);if(shown)playEnter(shown,'--motion-view-enter');
   if(name==='replay')loadHistory();
+  if(name==='evidence')loadEvidence();
   if(name==='author')authorInit();
   if(name==='stats')loadStats();
   if(name==='flaky')loadFlaky();
@@ -512,7 +514,9 @@ document.querySelectorAll('.toptab').forEach(t=>t.addEventListener('click',()=>s
 // Whether the file-browser source is offered — a hosted deployment omits `fs` from configSources
 // (BE-0108), so we hide that block and never call browseFs. Git + Upload are always offered.
 export let fsSourceEnabled=true;
-async function loadConfig(){
+// `skipOpenFs` is set for a page that opened on the Evidence tab: reading past runs needs no config
+// (BE-0545), so the Open config dialog would only be in the way.
+async function loadConfig({skipOpenFs=false}={}){
   const c=await getJSON('/api/config',{hasConfig:false});
   if(typeof c.retentionDays==='number')retentionDays=c.retentionDays;  // BE-0239: trash window for the delete confirms
   // Keep the last block on a failed re-read, like retentionDays above: loadConfig runs again on a
@@ -532,7 +536,7 @@ async function loadConfig(){
   // its own lazy init too, so whichever of the two happens first, the other still lands.
   applyCaptureCapability();
   loadOrgs();
-  if(c.hasConfig){await loadShared()}else{openFs()}
+  if(c.hasConfig){await loadShared()}else if(!skipOpenFs){openFs()}
 }
 // Show which org this session acts as, next to the config it acts on (BE-0375). Both come from the
 // same boot read; the badge stays hidden unless the server named an identity, so a local or

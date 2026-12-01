@@ -98,6 +98,7 @@ def test_http_serves_each_js_module(tmp_path: Path) -> None:
             "serve.metrics.mjs": "function renderMetrics",  # cross-target comparison
             "serve.orgs.mjs": "function renderOrgsView",  # the Orgs page (BE-0375)
             "serve.runset.mjs": "function dispatchRunSet",  # device-cloud fan-out (BE-0465)
+            "serve.evidence.mjs": "function loadEvidence",  # the Evidence tab (BE-0545)
             "serve.author.mjs": "function initTiling",  # layout + Author + boot
         }
         assert set(markers) == set(srv.handler._JS_MODULES)  # every served module is covered here
@@ -164,9 +165,9 @@ def test_http_index_carries_responsive_layout(tmp_path: Path) -> None:
         # The phone breakpoint — the load-bearing decision the desktop CSS never had.
         assert "@media (max-width:640px)" in text
         # The per-view switcher: markup (one container per view) + the active-pane CSS class.
-        # Four views since BE-0098 folded Capture + Editor into one Author tab: record, replay,
-        # crawl, author.
-        assert text.count('class="viewswitch"') == 4
+        # Four views since BE-0098 folded Capture + Editor into one Author tab (record, replay,
+        # crawl, author), plus Evidence (BE-0545).
+        assert text.count('class="viewswitch"') == 5
         for label in ("Form", "Log", "Report", "Progress", "Output", "Graph", "Plan", "Console"):
             assert f">{label}</button>" in text
         assert ".viewswitch" in text  # the switcher's own styling ships (inline CSS)

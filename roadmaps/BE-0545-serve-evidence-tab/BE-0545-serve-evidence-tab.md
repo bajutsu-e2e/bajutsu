@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0545](BE-0545-serve-evidence-tab.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0545") |
 | Topic | Hosting the web UI |
 <!-- /BE-METADATA -->
@@ -100,13 +100,18 @@ The tab reads stored results. The change adds no Large Language Model (LLM) call
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Shared list and report rendering, with separate selection state per screen.
-- [ ] The Evidence tab itself: list, label filter, report pane, and empty states.
-- [ ] Deletion in the tab, single and bulk.
-- [ ] No Triage and no approve button in the tab's report.
-- [ ] The `?tab=evidence` entry, without the config dialog.
-- [ ] Tests: the `serve` UI scenarios under `demos/serve-ui/`, including the left-out controls.
-- [ ] Documentation: `docs/web-ui.md` and its `docs/ja/` mirror.
+- [x] Shared list and report rendering, with separate selection state per screen.
+- [x] The Evidence tab itself: list, label filter, report pane, and empty states.
+- [x] Deletion in the tab, single and bulk.
+- [x] No Triage and no approve button in the tab's report.
+- [x] The `?tab=evidence` entry, without the config dialog.
+- [x] Tests: the `serve` UI scenarios under `demos/serve-ui/`, including the left-out controls.
+- [x] Documentation: `docs/web-ui.md` and its `docs/ja/` mirror.
+
+Log:
+
+- 2026-12-01: Shipped every unit: the shared list and report rendering, the Evidence tab with single
+  and bulk deletion, the read-only report, the `?tab=evidence` entry, tests, and documentation.
 
 ## References
 
