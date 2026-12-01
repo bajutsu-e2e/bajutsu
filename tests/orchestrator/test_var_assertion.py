@@ -444,3 +444,13 @@ def test_parse_json_clears_the_flag_only_on_a_completed_clean_write() -> None:
     assert d.unquotable == {"tok"}
     record_parse_json(spec, ["tok"], {"vars.tok": "1"}, d, completed=True)
     assert d.unquotable == set()
+
+
+def test_a_failed_excludes_on_a_quiet_token_shows_no_excerpt() -> None:
+    derived = DerivedSecrets()
+    derived.unquotable.add("code")
+    a = Assertion.model_validate({"var": {"name": "page", "excludes": ["${vars.code}"]}})
+    scope = derived.scope({"vars.page": "hello code=839201 bye", "vars.code": "839201"})
+    r = evaluate_one([], a, ctx=EvalContext(vars=scope))
+    assert not r.ok and "839201" not in r.reason + r.detail and "value:" not in r.reason
+    assert "${vars.code}" in r.reason

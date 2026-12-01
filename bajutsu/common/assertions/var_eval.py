@@ -79,6 +79,10 @@ class _Args:
             return True
         return token.startswith("vars.") and self._scope.is_quiet(token.removeprefix("vars."))
 
+    def names_quiet(self, raw: str) -> bool:
+        """Whether *raw* holds a token for a secret, a secret variable, or a flagged variable."""
+        return any(self._quiet(t) for t in find_tokens(raw))
+
     def check_bound(self, *texts: str) -> None:
         missing = sorted(find_tokens(list(texts)) - self._scope.bindings.keys())
         if missing:
@@ -218,7 +222,10 @@ def _problems(
         raise _Unusable(f"var {m.name} exceeds {MAX_CHARS} characters")
     problems = _text_problems(m, norm(text), args)
     # A text condition's failure shows the value's start; a `json` one already names what it found.
-    excerpt = bool(problems)
+    # An argument naming a quiet token also withholds it: a failed `excludes` means the value holds
+    # that token's value, and an excerpt cut through a secret would escape whole-value masking.
+    text_args = [*(m.contains or []), *(m.excludes or []), *([m.matches] if m.matches else [])]
+    excerpt = bool(problems) and not any(args.names_quiet(a) for a in text_args)
     if m.json_ is not None:
         failure = _eval_json(m.json_, text, args, scope.bindings, norm, quiet)
         if failure is not None:
