@@ -15,8 +15,8 @@ targets:
     # server this run started is stopped (BE-0491). The inner serve loads inner.config.yaml
     # (demos/web's target, so its dropdowns show a real app + scenario, plus an Android target the
     # device-cloud fan-out dogfood dispatches), confines its file browser to demos/serve-ui via
-    # --root, and serves runs from the committed crawl-history fixture (BE-0181) so the Crawl
-    # History tab has a deterministic past run to reopen.
+    # --root, and serves runs from the committed fixtures: a crawl run (BE-0181) for the Crawl
+    # History tab and a failed regular run (BE-0545) for the Evidence tab.
     # A relative path in an entry resolves against this config file's own directory, so each script
     # is named from here and finds the repository root itself.
     hooks:
