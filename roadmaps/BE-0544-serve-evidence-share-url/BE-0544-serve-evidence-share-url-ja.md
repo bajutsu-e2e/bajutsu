@@ -9,6 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0544") |
+| 実装 PR | [#2693](https://github.com/bajutsu-e2e/bajutsu/pull/2693) |
 | トピック | Web UI のホスティング |
 <!-- /BE-METADATA -->
 
@@ -144,7 +145,7 @@ URL が変えるのは、画面に表示する内容だけです。Large Languag
 
 ログ：2026-12-01 の記録です。
 
-すべての単位を実装しました。上の設計と異なる点は次の 2 つです。
+[#2693](https://github.com/bajutsu-e2e/bajutsu/pull/2693) ですべての単位を実装しました。上の設計と異なる点は次の 2 つです。
 
 | 異なる点 | 内容 |
 |---|---|

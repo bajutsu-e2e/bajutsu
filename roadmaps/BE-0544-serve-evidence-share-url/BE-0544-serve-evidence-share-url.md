@@ -9,6 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0544") |
+| Implementing PR | [#2693](https://github.com/bajutsu-e2e/bajutsu/pull/2693) |
 | Topic | Hosting the web UI |
 <!-- /BE-METADATA -->
 
@@ -142,7 +143,7 @@ The URL changes what a screen shows. The change adds no Large Language Model (LL
 
 Log:
 
-- 2026-12-01: Shipped every unit. Two points differ from the design above.
+- 2026-12-01: [#2693](https://github.com/bajutsu-e2e/bajutsu/pull/2693) shipped every unit. Two points differ from the design above.
   - The server backend also renders a report on view. The notice for a missing spot thus appears
     where that backend falls back to the stored file.
   - A run split by `runsOn` conditions nests its evidence under `run-NN`. The `scenario` value
