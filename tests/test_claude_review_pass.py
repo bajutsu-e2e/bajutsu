@@ -256,6 +256,14 @@ def test_report_posts_a_skipped_request_before_deleting_the_old(
     assert "DELETE" in writes[1]
 
 
+def test_a_skip_leaves_another_run_in_progress(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A skipped request must not replace the status comment of a review still running."""
+    fake = _FakeGh([_running_row("99")])
+    assert _report(monkeypatch, tmp_path, fake, MODE="skip", OUTCOME="skipped") == []
+
+
 def test_report_creates_the_comment_when_none_was_posted(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

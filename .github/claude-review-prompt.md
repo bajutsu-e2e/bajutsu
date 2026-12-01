@@ -49,7 +49,7 @@ stated pass, it is the full one.
   introduced, including a fix of an earlier finding that is wrong. Post no prose-quality finding,
   nothing on unchanged lines, and no restatement of an earlier finding that is still open.
 
-In both passes, never re-post a finding the "already posted" list carries (match it by file and line
+In every pass, never re-post a finding the "already posted" list carries (match it by file and line
 and by substance).
 
 ## Roadmap proposals: review the direction, not the implementation detail

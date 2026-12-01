@@ -882,7 +882,7 @@ A functional defect means a correctness bug, a security hazard, or a prime-direc
 comment that starts a line with `@claude review full` forces another full pass. The workflow skips a request that
 follows no new push. The number of passes has no limit.
 
-[`scripts/claude_review_pass.py`](../scripts/claude_review_pass.py) enforces this. It keeps the
+[`scripts/claude_review_pass.py`](../scripts/claude_review_pass.py) enforces that scope. It keeps the
 count in that status comment. An unsuccessful run counts no pass. Each pass also
 receives the findings already posted, with the instruction never to re-post one. The trade-off is
 deliberate. A problem the first pass missed on an unchanged line goes unraised.

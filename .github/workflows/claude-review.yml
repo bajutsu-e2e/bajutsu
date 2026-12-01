@@ -287,8 +287,8 @@ jobs:
       # request says why, so it is not silent.
       - name: Report the review status
         if: always() && steps.gate.outputs.provider != 'none' && steps.pass.outputs.scope_section != ''
-        # The comment only informs: an API failure here must not turn this advisory job red. Without
-        # it the posted findings still count as one pass.
+        # The comment only informs: an API failure here must not turn this advisory job red. The
+        # cost is that the pass goes unrecorded, so the next request covers the same changes again.
         continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
