@@ -1299,12 +1299,6 @@ Implementation:
     `device_scale_factor` / `is_mobile` / `has_touch` / `user_agent`) is merged into
     `new_context(**kwargs)` alongside `reduced_motion="reduce"`, so the target is driven as that
     mobile device.
-- **Explicit size** (BE-0528): `runsOn.browser.viewport` and `runsOn.browser.deviceScaleFactor` pass
-  `viewport` and `device_scale_factor` to `new_context` and set no other emulation field. The user
-  agent, `is_mobile`, and `has_touch` keep their desktop values. `reset_context` and `relaunch`
-  build the same context, so every scenario starts at the target's size. Config load refuses either
-  key beside a preset. The `setViewport` step resizes the live page with `set_viewport_size`, then
-  waits until `window.innerWidth` and `window.innerHeight` report the new size.
   - The descriptor is resolved **lazily** (config load never imports Playwright) and memoized.
     A
     `reset_context` (crawl clean start) and a `relaunch` (BE-0077) thus rebuild the identical
@@ -1316,6 +1310,12 @@ Implementation:
     It is **not** a real mobile browser on
     a real device or a device cloud.
     For a real mobile OS, the Android backend is the path.
+- **Explicit size** (BE-0528): `runsOn.browser.viewport` and `runsOn.browser.deviceScaleFactor` pass
+  `viewport` and `device_scale_factor` to `new_context` and set no other emulation field. The user
+  agent, `is_mobile`, and `has_touch` keep their desktop values. `reset_context` and `relaunch`
+  build the same context, so every scenario starts at the target's size. Config load refuses either
+  key beside a preset. The `setViewport` step resizes the live page with `set_viewport_size`, then
+  waits until `window.innerWidth` and `window.innerHeight` report the new size.
 - **Directional `swipe` scrolls** (BE-0227): the directional form `swipe: { on, direction }` means
   "scroll", and a mouse drag does not scroll a web page.
   The web backend thus dispatches the input primitive that actually scrolls. The context's input mode (the `runsOn.browser.emulate` above) picks the primitive.

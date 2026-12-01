@@ -301,6 +301,14 @@ class _FakePage:
         self.went_back = True
         return None
 
+    def set_viewport_size(self, viewport_size: dict[str, int]) -> None:
+        pass
+
+    def wait_for_function(
+        self, expression: str, *, arg: Any = None, timeout: float | None = None
+    ) -> object:
+        return None
+
     def screenshot(self, *, path: str, timeout: float | None = None) -> object:
         self.shot = path
         return None
