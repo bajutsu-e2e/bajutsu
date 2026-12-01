@@ -9,6 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0545") |
+| 実装 PR | [#2685](https://github.com/bajutsu-e2e/bajutsu/pull/2685) |
 | トピック | Web UI のホスティング |
 <!-- /BE-METADATA -->
 
@@ -106,7 +107,7 @@ run の一覧、右がレポートです。
 
 ログ：
 
-- 2026-12-01：すべての単位を実装しました。内容は、一覧とレポートの描画の共通化、削除（1 件と一括）を持つ
+- 2026-12-01：[#2685](https://github.com/bajutsu-e2e/bajutsu/pull/2685) ですべての単位を実装しました。内容は、一覧とレポートの描画の共通化、削除（1 件と一括）を持つ
   Evidence タブ、読み取り専用のレポート、`?tab=evidence` による直接表示、テスト、ドキュメントです。
 
 ## 参考

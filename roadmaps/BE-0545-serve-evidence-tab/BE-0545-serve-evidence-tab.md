@@ -9,6 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0545") |
+| Implementing PR | [#2685](https://github.com/bajutsu-e2e/bajutsu/pull/2685) |
 | Topic | Hosting the web UI |
 <!-- /BE-METADATA -->
 
@@ -110,7 +111,7 @@ The tab reads stored results. The change adds no Large Language Model (LLM) call
 
 Log:
 
-- 2026-12-01: Shipped every unit: the shared list and report rendering, the Evidence tab with single
+- 2026-12-01: [#2685](https://github.com/bajutsu-e2e/bajutsu/pull/2685) shipped every unit: the shared list and report rendering, the Evidence tab with single
   and bulk deletion, the read-only report, the `?tab=evidence` entry, tests, and documentation.
 
 ## References
