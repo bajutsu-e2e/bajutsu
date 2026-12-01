@@ -40,13 +40,16 @@ from bajutsu.codegen.common import (
     sleep_comment,
     totp_todo,
 )
+from bajutsu.codegen.common.codegen_error import CodegenError
 from bajutsu.common.assertions import request_label
 from bajutsu.common.drivers import base
+from bajutsu.common.drivers.xcuitest.xcuitest_driver import IOS_PRESS_KEYS
 from bajutsu.common.scenario import (
     Assertion,
     AttributeMatch,
     CleanupRule,
     Gone,
+    Press,
     Scenario,
     Step,
     WaitRequest,
@@ -57,6 +60,49 @@ from bajutsu.common.scenario import (
 # one naming the endpoint and the reason (like the device-control steps), not a bare "unsupported".
 # `request_label` (the same matcher description the runner / coverage use) names the endpoint.
 _NO_NETWORK = network_unsupported("XCUITest")
+
+# The `XCUIKeyboardKey` the runner types for each `press` key (BE-0527): `Enter` is `.return`, not the
+# keypad's `.enter`, and `Backspace` is `.delete`, the backspace; `Delete` is the forward delete.
+_SWIFT_PRESS_KEY = {
+    "Enter": "return",
+    "Escape": "escape",
+    "Tab": "tab",
+    "Space": "space",
+    "Backspace": "delete",
+    "Delete": "forwardDelete",
+    "ArrowUp": "upArrow",
+    "ArrowDown": "downArrow",
+    "ArrowLeft": "leftArrow",
+    "ArrowRight": "rightArrow",
+    "Home": "home",
+    "End": "end",
+    "PageUp": "pageUp",
+    "PageDown": "pageDown",
+}
+
+
+def _press(press: Press) -> list[str]:
+    """Tap `into` when given, then type the key's `XCUIKeyboardKey` `count` times, as the runner does.
+
+    Only a key the iOS backend declares is emitted: one it leaves out was not shown reaching the app
+    on a Simulator, so an emitted call could do nothing. That fails here rather than emitting it
+    (BE-0527).
+
+    Raises:
+        CodegenError: the key is outside the iOS backend's declared set.
+    """
+    if press.key not in IOS_PRESS_KEYS:
+        raise CodegenError(
+            f"press {press.key}: the iOS backend does not declare this key, so no XCUITest call is "
+            "generated for it"
+        )
+    raw = f"XCUIKeyboardKey.{_SWIFT_PRESS_KEY[press.key]}.rawValue"
+    text = raw if press.count == 1 else f"String(repeating: {raw}, count: {press.count})"
+    if press.into is None:
+        return [f"app.typeText({text})"]
+    target = _element(press.into.as_selector())
+    return [f"{target}.tap()", f"app.typeText({text})"]
+
 
 _SWIFT_DIRECTION = {
     "up": "swipeUp",
@@ -359,6 +405,8 @@ def _emit_step(step: Step) -> list[str]:  # noqa: C901, PLR0911, PLR0912
         # The edit menu's Paste, as the driver taps it: Cmd+V pastes nothing from another process's
         # clipboard (BE-0489).
         return _raise_edit_menu_item(_element(step.paste.into.as_selector()), "Paste")
+    if step.press is not None:
+        return _press(step.press)
     if step.sleep is not None:
         return [
             sleep_comment(step.sleep.reason),

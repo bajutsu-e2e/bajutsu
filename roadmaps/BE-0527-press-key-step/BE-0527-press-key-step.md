@@ -7,8 +7,9 @@
 |---|---|
 | Proposal | [BE-0527](BE-0527-press-key-step.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0527") |
+| Implementing PR | [#2679](https://github.com/bajutsu-e2e/bajutsu/pull/2679) (units 1–6) |
 | Topic | Scenario authoring features |
 | Related | [BE-0464](../BE-0464-web-navigate-step/BE-0464-web-navigate-step.md), [BE-0265](../BE-0265-text-editing-steps/BE-0265-text-editing-steps.md), [BE-0489](../BE-0489-paste-step/BE-0489-paste-step.md), [BE-0128](../BE-0128-device-step-capability-preflight/BE-0128-device-step-capability-preflight.md), [BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities.md), [BE-0062](../BE-0062-playwright-codegen/BE-0062-playwright-codegen.md) |
 <!-- /BE-METADATA -->
@@ -242,12 +243,46 @@ then do nothing. The run's preflight would have blocked that call.
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Scenario model, load-time validation, and the preflight check
-- [ ] Driver method, the web backend, its key tokens, and the actuation fields
-- [ ] Android backend mapping and key tokens
-- [ ] iOS runner endpoint, driver mapping, and key tokens
-- [ ] Codegen for the three emitters
-- [ ] Bilingual docs and a showcase scenario
+- [x] Scenario model, load-time validation, and the preflight check
+- [x] Driver method, the web backend, its key tokens, and the actuation fields
+- [x] Android backend mapping and key tokens
+- [x] iOS runner endpoint, driver mapping, and key tokens
+- [x] Codegen for the three emitters
+- [x] Bilingual docs and a showcase scenario
+
+Log:
+
+- Proposed.
+- [#2679](https://github.com/bajutsu-e2e/bajutsu/pull/2679): units 1 and 2.
+  - The `press` step loads with its fourteen-key vocabulary and an optional `into`. A cap of 50
+    bounds its `count`.
+  - Preflight gates each key on its own `pressKey.<Key>` token. It follows `app:` blocks and
+    interrupts, and stops a `press` inside `web:` by location.
+  - Every driver gains `press_key`. The web backend and the fake driver declare all fourteen tokens.
+  - The action log records a `pressKey` gesture with its `key` and `count`.
+  - Playwright's keyboard layout lists every vocabulary name, `Space` included.
+- [#2679](https://github.com/bajutsu-e2e/bajutsu/pull/2679): unit 3.
+  - The adb backend sends each key's code `count` times in one `input keyevent` call. It declares
+    all fourteen tokens.
+  - It arms the read barrier when the device clock answers, as `select_all` does. A key may change
+    nothing on screen, and the dump path could then wait out its whole budget.
+  - Every backend now records a `pressKey` on the `key` channel.
+- [#2679](https://github.com/bajutsu-e2e/bajutsu/pull/2679): units 4 to 6, which complete the item.
+  - Unit 4 adds `POST /pressKey` to the iOS runner, on both transports. It types the key's
+    `XCUIKeyboardKey` on the app.
+  - The Simulator measurement ran a generated XCUITest on iOS 27.0. The keyboard setting stayed at
+    its default. `Enter`, `Space`, and `Backspace` reached the app.
+  - The caret keys, `Delete`, and `Tab` arrived and changed nothing. `Escape` over a sheet found no
+    keyboard focus to type into.
+  - The iOS Simulator route declares the three keys that worked. A real device and the live
+    WebDriver route declare none.
+  - The measurement covered the default setting alone. So `capabilities_for_run` does not read the
+    setting. A measurement with the hardware keyboard connected could widen the set later.
+  - Unit 5: the Playwright, UI Automator, and XCUITest emitters emit native key presses. The
+    XCUITest emitter refuses a key the iOS backend does not declare with a `CodegenError`.
+  - Unit 6 documents the step in both doc languages. The web demo gains a native `<dialog>` and
+    `press.yaml`. The scenario edits a field with arrow and delete keys, then closes the dialog with
+    `Escape`. It passes against Chromium.
 
 ## References
 

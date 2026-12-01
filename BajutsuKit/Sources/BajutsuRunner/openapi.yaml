@@ -232,6 +232,25 @@ paths:
                 $ref: "#/components/schemas/ActuationReply"
         "400":
           $ref: "#/components/responses/BadRequest"
+  /pressKey:
+    post:
+      operationId: pressKey
+      summary: Press one named key on whatever holds focus, `count` times (BE-0527).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PressKeyRequest"
+      responses:
+        "200":
+          description: The actuation outcome.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActuationReply"
+        "400":
+          $ref: "#/components/responses/BadRequest"
   /setPickerValue:
     post:
       operationId: setPickerValue
@@ -1203,3 +1222,15 @@ components:
         count:
           type: integer
           description: Characters to delete; must be positive, else the runner answers 400.
+    PressKeyRequest:
+      type: object
+      required: [key, count]
+      properties:
+        key:
+          type: string
+          description: >-
+            A `press` vocabulary name (`Enter`, `Escape`, `Tab`, `Space`, `Backspace`, `Delete`, the
+            four `Arrow*` keys, `Home`, `End`, `PageUp`, `PageDown`); any other name answers 400.
+        count:
+          type: integer
+          description: Times to press the key; must be positive, else the runner answers 400.

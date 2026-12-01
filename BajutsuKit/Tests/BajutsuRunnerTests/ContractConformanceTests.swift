@@ -243,6 +243,12 @@ final class ContractConformanceTests: XCTestCase {
         )
         XCTAssertEqual(delete.count, 3)
 
+        let press = try decoder.decode(
+            Components.Schemas.PressKeyRequest.self, from: Data(#"{"key": "Escape", "count": 2}"#.utf8)
+        )
+        XCTAssertEqual(press.key, "Escape")
+        XCTAssertEqual(press.count, 2)
+
         // `/app/leave`, `/systemAlert/query`, and `/notificationBanner/query` are sent an empty
         // object, not an absent body, so the schema has to accept `{}`.
         XCTAssertNoThrow(

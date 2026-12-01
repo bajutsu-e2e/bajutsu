@@ -339,6 +339,32 @@ def test_delete_text_raises_on_a_non_ok_reply() -> None:
         _driver(lambda m, p, b: _Reply(status="error")).delete_text(1)
 
 
+def test_press_key_posts_the_key_and_count() -> None:
+    # The runner types the key's XCUIKeyboardKey `count` times on the app (BE-0527).
+    sent: list[tuple[str, str, Mapping[str, Any] | None]] = []
+
+    def transport(method: str, path: str, body: Mapping[str, Any] | None) -> _Reply:
+        sent.append((method, path, body))
+        return _Reply(status="ok")
+
+    driver = _driver(transport)
+    driver.press_key("Enter", 2)
+    assert sent == [("POST", "/pressKey", {"key": "Enter", "count": 2})]
+    (record,) = driver.drain_actuations().records
+    assert (record.gesture, record.via, record.key, record.count) == ("pressKey", "key", "Enter", 2)
+
+
+def test_press_key_raises_on_a_non_ok_reply() -> None:
+    with pytest.raises(XcuitestChannelError):
+        _driver(lambda m, p, b: _Reply(status="error")).press_key("Space", 1)
+
+
+def test_ios_declares_only_the_measured_press_keys() -> None:
+    # BE-0527's Simulator measurement: only Enter, Space, and Backspace reached the app.
+    declared = {c for c in XcuitestDriver.CAPABILITIES if c.startswith("pressKey.")}
+    assert declared == {base.press_key_capability(k) for k in ("Enter", "Space", "Backspace")}
+
+
 def test_select_option_unsupported() -> None:
     # <select> is a web control with no iOS-native counterpart, so the backend refuses (BE-0191).
     d = _driver(lambda m, p, b: _Reply(status="ok"))

@@ -170,6 +170,11 @@ class WebContextDriver:
     def paste(self, sel: Selector) -> None:  # noqa: ARG002  # Driver shape
         raise UnsupportedAction("paste is not supported in web context (first slice)")
 
+    def press_key(self, key: str, count: int) -> None:  # noqa: ARG002  # Driver shape
+        # Preflight already refuses a `press` inside `web:`; this reaches only an interrupt's
+        # recovery step that fired mid-block (BE-0527).
+        raise UnsupportedAction("press is not supported in web context")
+
     def select_option(self, sel: Selector, option: str) -> None:  # noqa: ARG002  # Driver shape
         raise UnsupportedAction("selectOption is not supported in web context (first slice)")
 

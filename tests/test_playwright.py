@@ -2236,6 +2236,21 @@ def test_read_attributes_reads_a_whole_block_in_one_walk() -> None:
     assert isinstance(values[2], base.ElementNotFound)
 
 
+def test_press_key_presses_the_named_key_count_times_and_records_it() -> None:
+    # The `press` vocabulary is Playwright's own key names, so the key passes through (BE-0527).
+    drv, page = _driver([])
+    drv.press_key("Space", 2)
+    assert page.keyboard.pressed == ["Space", "Space"]
+    (record,) = drv.drain_actuations().records
+    assert (record.gesture, record.key, record.count) == ("pressKey", "Space", 2)
+
+
+def test_web_backend_declares_every_press_key_token() -> None:
+    from bajutsu.common.scenario import PRESS_KEYS
+
+    assert {base.press_key_capability(k) for k in PRESS_KEYS} <= PlaywrightDriver.CAPABILITIES
+
+
 @pytest.mark.parametrize(
     ("action", "gesture"),
     [

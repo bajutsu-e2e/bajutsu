@@ -617,6 +617,13 @@ iOS 側の対になるジョブ `pool (xcuitest)` は、Simulator を 2 台起�
 - DSL のテキスト編集ステップ（BE-0265）：`clear` / `delete` / `select` / `copy` が、`type` だけでは埋まらない部分を補います。adb・Playwright・XCUITest・fake の各バックエンドに実装済みです。`paste` はこの組を補い、フィールドにフォーカスしてクリップボードの内容を入れます。
   - web コンテキストは、`select`/`copy`/`paste` で `UnsupportedAction` を送出します（codegen 側は代わりに XCUITest へ誘導します）。`clear`/`delete` でも同様に非対応です。
   - ステップをまたぐ `SelectionState` が、「`copy` の前に `select` が必要」という前提条件を担保します。どのバックエンドも選択状態を照会可能な形で公開しないため、検証は既存の `clipboard` 読み戻しだけで行います。
+- DSL の `press` ステップ（BE-0527）：固定の語彙から選んだキー 1 つを、フォーカスを持つ要素へ `count` 回送るステップ
+  - `into` の指定：先にタップするフィールド
+  - キーの宣言：バックエンドごとに、送れるキー 1 つにつき `pressKey.<Key>` トークン 1 つ。宣言のないキーは preflight で停止
+  - 送り方：Playwright は `keyboard.press`、adb は `input keyevent`、iOS のランナーは `/pressKey` で `XCUIKeyboardKey` を入力
+  - iOS の対応キー：Simulator の計測でアプリに届いた `Enter`、`Space`、`Backspace` の 3 つ。実機は宣言なし
+  - `web:` ブロックの中の `press`：WebView コンテキストがキーを送れないため、位置で停止
+  - actionLog の記録：`key` と `count` を持つ `pressKey`
 - DSL の `navigate` ステップ（BE-0464、web 限定）は、シナリオの途中で URL を読み込みます。どの control からもリンクされていないページ（メールのリンク、共有アイテムの URL）、UI を歩かないと届かない深いページ、リダイレクトの検証などに使います。
   - 値は単純な文字列で、ブラウザがリンクを解決する方法（`urljoin`）と同じ形で、ターゲットの `baseUrl` に対して解決します。
   - `http`/`https` 以外のスキームは拒否されます。リテラル値ならロード時に、`${...}` トークンを含む値なら実行時に失敗します。

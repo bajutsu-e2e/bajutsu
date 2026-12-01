@@ -1,0 +1,25 @@
+# press real-backend coverage (BE-0527): send named keys to the focused element. The dialog is a
+# native <dialog> opened with showModal(), which the browser closes on Escape, so `press: Escape`
+# is checked by the dialog disappearing, not by anything the step records.
+description: >-
+  Web press — edit a field with arrow and delete keys, then close a modal dialog with Escape.
+scenarios:
+  - name: press edits a field and closes a dialog with Escape
+    steps:
+      - wait: { for: { id: onboarding.title }, timeout: 5 }
+      - tap: { id: about.open }
+      - wait: { for: { id: about.title }, timeout: 5 }
+      - type: { text: "abcd", into: { id: about.note } }
+      # Two steps left puts the caret between "b" and "c"; Backspace then removes "b".
+      - press: { key: ArrowLeft, count: 2 }
+      - press: Backspace
+      - wait: { for: { id: about.note, value: "acd" }, timeout: 5 }
+      # Home moves the caret to the start; Delete then removes the "a" after it.
+      - press: Home
+      - press: Delete
+      - wait: { for: { id: about.note, value: "cd" }, timeout: 5 }
+      - press: Escape
+      - wait: { until: { gone: { id: about.title } }, timeout: 5 }
+    expect:
+      - exists: { id: about.dialog, negate: true }
+      - exists: { id: onboarding.start }

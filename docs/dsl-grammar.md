@@ -244,6 +244,7 @@ Action    ::=
   | { select:      { into: <Selector>, mode?: "all" } }    # focus the field and select its content (mode default "all"; web-context raises; codegen emits the native XCUITest equivalent)
   | { copy:        {} }                                    # copy the active selection to the clipboard (requires a prior select; web-context raises)
   | { paste:       { into: <Selector> } }                  # focus the field and paste the clipboard at the caret (web-context raises)
+  | { press:       <PressKey> | { key: <PressKey>, count?: integer, into?: <Selector> } }  # send one key to the focused element, count times (1..50, default 1); into taps first; each key gated by its pressKey.<Key> token (BE-0527)
   | { selectOption:{ sel: <Selector>, option: string } }   # set a web <select> to the option with this value (web only; iOS/Android raise)
   | { navigate:    string }                                # load a URL resolved against baseUrl; http/https only (web only; BE-0464)
   | { setViewport: { width: int, height: int, timeout: number } }  # resize the page, wait for the size (web only; BE-0528)
@@ -303,6 +304,9 @@ App ::= { bundleId: string, steps: list(<Step>) }
     # `com.apple.springboard` names the Home Screen itself (edit mode, the widget gallery); its
     # measured constraints — `erase`, a pinned `locale`, no tree rows for gallery search results —
     # are in scenarios.md.
+
+PressKey ::= "Enter" | "Escape" | "Tab" | "Space" | "Backspace" | "Delete"
+           | "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight" | "Home" | "End" | "PageUp" | "PageDown"   # Playwright's key names; any other name fails at load (BE-0527)
 
 Swipe ::=
     { on: <Selector>, direction: ("up"|"down"|"left"|"right"), amount?: number }   # selector form  ┐ XOR

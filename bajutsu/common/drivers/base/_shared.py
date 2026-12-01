@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from ._functions import permission_capability
+from typing import Literal, get_args
+
+from ._functions import permission_capability, press_key_capability
 from .capability import Capability
 
 # The iOS navigation bar's OS-provided back button (accessibility identifier "BackButton"). iOS has
@@ -28,6 +30,32 @@ PERMISSION_SERVICES: tuple[str, ...] = (
     "calendar",
     "notifications",
 )
+
+
+# The keys a `press` step may send (BE-0527), in Playwright's names. Here rather than in the scenario
+# model for `PERMISSION_SERVICES`' reason: the `Press` model imports it, and the drivers declare
+# tokens from it without reaching up into the scenario layer. A closed enumeration, so a typo or a
+# key some backend names differently fails at load instead of late or silently.
+PressKeyName = Literal[
+    "Enter",
+    "Escape",
+    "Tab",
+    "Space",
+    "Backspace",
+    "Delete",
+    "ArrowUp",
+    "ArrowDown",
+    "ArrowLeft",
+    "ArrowRight",
+    "Home",
+    "End",
+    "PageUp",
+    "PageDown",
+]
+PRESS_KEYS: tuple[str, ...] = get_args(PressKeyName)
+
+# Every `pressKey.<Key>` token: what a backend that sends the whole vocabulary advertises.
+PRESS_KEY_CAPABILITIES = frozenset(press_key_capability(k) for k in PRESS_KEYS)
 
 
 # The whole `DeviceControl` family as a set of per-operation tokens (BE-0212). A backend that backs

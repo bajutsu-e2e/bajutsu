@@ -138,6 +138,7 @@ _SCREEN_ACTIONS = frozenset(
         "delete",
         "copy_",
         "paste",
+        "press",
         "select_option",
         "select_photos",
         "set_picker_value",
@@ -154,13 +155,13 @@ _SCREEN_ACTIONS = frozenset(
 )
 
 # The screen actions that resolve no selector before they act — a `tapPoint`, a coordinate `swipe`,
-# `type` with no `into`, `back`, `navigate`, `openUrl`, `setViewport`, `copy` — so on a device a group shares they would land
-# on whichever member is in front (BE-0447). Every other screen action resolves a required selector
-# through a read that raises `AppNotInFront`, a `SelectorError` the step body already turns into a
-# named failure before anything actuates. `swipe` and `type` stay whole: their selector-free forms
-# are not distinguishable by kind alone.
+# `type` or `press` with no `into`, `back`, `navigate`, `openUrl`, `setViewport`, `copy` — so on a
+# device a group shares they would land on whichever member is in front (BE-0447). Every other screen
+# action resolves a required selector through a read that raises `AppNotInFront`, a `SelectorError`
+# the step body already turns into a named failure before anything actuates. `swipe`, `type`, and
+# `press` stay whole: their selector-free forms are not distinguishable by kind alone.
 _UNRESOLVED_ACTIONS = frozenset(
-    {"tap_point", "type", "copy_", "swipe", "back", "navigate", "open_url", "set_viewport"}
+    {"tap_point", "type", "press", "copy_", "swipe", "back", "navigate", "open_url", "set_viewport"}
 )
 
 

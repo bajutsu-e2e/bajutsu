@@ -160,6 +160,8 @@ def _step_desc_parts(action: str, payload: Any) -> list[Part]:  # noqa: C901, PL
         if payload.get("submit"):
             out += [("", " + submit")]
         return out
+    if action == "press":
+        return _press_parts(payload)
     if action == "swipe":
         if payload.get("on"):
             return _directional_parts(payload)
@@ -206,6 +208,22 @@ def _step_desc_parts(action: str, payload: Any) -> list[Part]:  # noqa: C901, PL
     if action == "setViewport":
         return [("num", f"{payload['width']}×{payload['height']}")]
     return []
+
+
+def _press_parts(payload: Any) -> list[Part]:
+    """A `press` step's key, its repeat count when not 1, and its `into` field (BE-0527).
+
+    A dumped `press` is always the mapping form; a hand-written report payload may be the shorthand
+    string.
+    """
+    if isinstance(payload, str):
+        return [("str", payload)]
+    parts: list[Part] = [("str", str(payload.get("key", "")))]
+    if (count := payload.get("count", 1)) != 1:
+        parts += [("", " × "), ("num", _gnum(count))]
+    if payload.get("into"):
+        parts += [("", " into "), *_sel_parts(payload["into"])]
+    return parts
 
 
 def _wait_parts(payload: dict[str, Any]) -> list[Part]:

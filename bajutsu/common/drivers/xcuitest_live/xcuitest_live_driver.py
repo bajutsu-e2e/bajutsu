@@ -361,6 +361,12 @@ class XcuitestLiveDriver:
             "driver's edit-menu paste is not wired onto this route"
         )
 
+    def press_key(self, key: str, count: int) -> None:  # noqa: ARG002  # Driver shape
+        # The route declares no `pressKey.*` token, so preflight stops a `press` first (BE-0527).
+        raise base.UnsupportedAction(
+            "press is not reachable over the live Appium / WebDriver route (BE-0527)"
+        )
+
     def goto(self, url: str) -> None:  # noqa: ARG002  # Driver shape
         raise base.UnsupportedAction("navigate is web-backend-only; iOS uses openUrl")
 

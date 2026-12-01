@@ -64,6 +64,20 @@ class Driver(Protocol):
 | `multiTouch` | 2 本指ジェスチャ（pinch / rotate） | ✅ | ✅ | ✅ | ✅ |
 | `webView` | アプリが埋め込んだ WebView の DOM を問い合わせてタップする（実行ごとに付与し、静的な宣言はなし。iOS は BajutsuKit の WebView ブリッジ（BE-0037）、Android は Chrome DevTools Protocol（BE-0482）が付与） | — | — | — | — |
 | `textSelection` | フォーカス中フィールドの全選択と、クリップボードへのコピーとペースト | ✅ | ✅ | ✅ | ✅ |
+| `pressKey.Enter` | `press` で `Enter` キーを送る（BE-0527） | ✅ | ✅ | ✅ | ✅ |
+| `pressKey.Escape` | `press` で `Escape` キーを送る（BE-0527） | — | ✅ | ✅ | ✅ |
+| `pressKey.Tab` | `press` で `Tab` キーを送る（BE-0527） | — | ✅ | ✅ | ✅ |
+| `pressKey.Space` | `press` で `Space` キーを送る（BE-0527） | ✅ | ✅ | ✅ | ✅ |
+| `pressKey.Backspace` | `press` で `Backspace` キーを送る（BE-0527） | ✅ | ✅ | ✅ | ✅ |
+| `pressKey.Delete` | `press` で `Delete` キーを送る（BE-0527） | — | ✅ | ✅ | ✅ |
+| `pressKey.ArrowUp` | `press` で `ArrowUp` キーを送る（BE-0527） | — | ✅ | ✅ | ✅ |
+| `pressKey.ArrowDown` | `press` で `ArrowDown` キーを送る（BE-0527） | — | ✅ | ✅ | ✅ |
+| `pressKey.ArrowLeft` | `press` で `ArrowLeft` キーを送る（BE-0527） | — | ✅ | ✅ | ✅ |
+| `pressKey.ArrowRight` | `press` で `ArrowRight` キーを送る（BE-0527） | — | ✅ | ✅ | ✅ |
+| `pressKey.Home` | `press` で `Home` キーを送る（BE-0527） | — | ✅ | ✅ | ✅ |
+| `pressKey.End` | `press` で `End` キーを送る（BE-0527） | — | ✅ | ✅ | ✅ |
+| `pressKey.PageUp` | `press` で `PageUp` キーを送る（BE-0527） | — | ✅ | ✅ | ✅ |
+| `pressKey.PageDown` | `press` で `PageDown` キーを送る（BE-0527） | — | ✅ | ✅ | ✅ |
 | `selectOption` | ネイティブ `<select>` を値で設定（web のみ） | — | — | ✅ | ✅ |
 | `urlNavigation` | `navigate` でシナリオの途中に URL を開く（web のみ。BE-0464） | — | — | ✅ | ✅ |
 | `viewportResize` | `setViewport` でシナリオの途中にページのサイズを変える（web のみ。`runsOn.browser.emulate` にデバイスプリセットを指定したターゲットでは外れる。BE-0528） | — | — | ✅ | ✅ |
@@ -164,6 +178,9 @@ runner は各シナリオを actuator の能力と照合します（`bajutsu/com
 - `select` / `copy` / `paste` は `textSelection`（全選択と、クリップボードへのコピーとペースト）を必要とします。
   web コンテキストはこれらについて座標専用で、3 つとも拒否します。
   `delete` / `clear` は、どのバックエンドも `delete_text` を実現できるので門にしません。
+- `press` ステップ：そのキーのトークン `pressKey.<Key>` が必要（BE-0527）。
+  調べる範囲は `app:` ブロックと `interrupts` の復旧ステップの中まで。
+  `web:` ブロックの中の `press` は、WebView コンテキストがキーを送れないので、バックエンドの宣言によらず停止。
 - `visual` アサーションは `screenshot` を必要とします。
 - `handleSystemAlert` は `handleSystemAlert` トークンを必要とします。公開するのは xcuitest だけです。
 - `setPickerValue` は `pickerWheel` トークンを必要とします。公開するのは xcuitest と adb です。

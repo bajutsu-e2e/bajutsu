@@ -39,6 +39,10 @@ The map gates only the **true hard requirements** the capability set cleanly dec
   `delete` actuates `delete_text` (a run of backspaces), which every backend backs, and `clear` only
   *opportunistically* uses `textSelection` (select-all then one backspace) when a backend advertises
   it, falling back to a counted `delete_text` run when it doesn't — so neither ever needs the token.
+- a `press` step needs the token for its own key (BE-0527): `press: Escape` needs
+  `pressKey.Escape`, so a backend that sends only some keys fails fast for the rest, each missing
+  key named. A `press` inside a `web:` block is rejected by location instead, whatever the backend
+  declares: the web-view context driver sends no keys, while the backend running the block does.
 - a `visual` assertion needs `screenshot`.
 - a device-control step needs the capability token for its own operation (BE-0212 split the coarse
   `deviceControl` of BE-0128 into per-operation tokens): `setLocation` needs
@@ -70,7 +74,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from bajutsu.common.drivers import base
-from bajutsu.common.scenario import Assertion, Interrupt, Scenario, Step
+from bajutsu.common.scenario import PRESS_KEYS, Assertion, Interrupt, Scenario, Step
 
 if TYPE_CHECKING:
     from bajutsu.common.capability.worker_capability import WorkerCapability
@@ -201,6 +205,53 @@ _css_selector_locations = _deep_step_locations(
 _open_url_locations = _deep_step_locations(lambda s: s.open_url is not None)
 # Deep for the reason `navigate` is: no backend that runs a `web:` / `app:` block can resize a page.
 _set_viewport_locations = _deep_step_locations(lambda s: s.set_viewport is not None)
+
+
+def _press_steps(sc: Scenario) -> Iterator[tuple[str, Step, bool]]:
+    """Every `press` step with its path, and whether it sits inside a `web:` block (BE-0527).
+
+    Wider than `_walk_scenario` for `_deep_step_locations`' reason: a `press` in a `web:` / `app:`
+    block or an interrupt's recovery steps would otherwise pass preflight and fail mid-run. A
+    `web:` block's steps run on the web-view context, so its flag carries into everything nested.
+    """
+
+    def found(pairs: Iterator[tuple[str, Step]], in_web: bool) -> Iterator[tuple[str, Step, bool]]:
+        for path, step in pairs:
+            if step.press is not None:
+                yield path, step, in_web
+            if step.web is not None:
+                yield from found(_walk_steps(step.web.steps, f"{path} > web"), True)
+            if step.app is not None:
+                yield from found(_walk_steps(step.app.steps, f"{path} > app"), in_web)
+
+    yield from found(_walk_scenario(sc), False)
+    for i, entry in enumerate(sc.interrupts):
+        if isinstance(entry, Interrupt):
+            yield from found(_walk_steps(entry.steps, f"interrupts[{i}] "), False)
+
+
+def _press_key_locations(key: str) -> Callable[[Scenario], list[str]]:
+    """The paths of every `press` of *key* outside a `web:` block, which `_press_in_web` judges."""
+    return lambda sc: [
+        path
+        for path, step, in_web in _press_steps(sc)
+        if not in_web and step.press is not None and step.press.key == key
+    ]
+
+
+def _press_in_web(sc: Scenario) -> list[str]:
+    """The reasons for every `press` inside a `web:` block, which no backend can run (BE-0527).
+
+    A location rule rather than a token: every backend that runs a `web:` block will declare key
+    tokens for its own native driver, so a token check alone would let the step through to the
+    web-view context driver, which sends no keys.
+    """
+    return [
+        f"{path}: press inside a web: block (the web-view context sends no keys; move it out of "
+        "the block)"
+        for path, _, in_web in _press_steps(sc)
+        if in_web
+    ]
 
 
 def _attribute_locations(sc: Scenario) -> list[str]:
@@ -336,6 +387,14 @@ _REQUIREMENTS = (
         "select / copy / paste (select-all + clipboard copy/paste; not supported by this backend)",
         _text_selection_locations,
     ),
+    *(
+        _Requirement(
+            base.press_key_capability(key),
+            f"press {key} (key press; not supported by this backend)",
+            _press_key_locations(key),
+        )
+        for key in PRESS_KEYS
+    ),
     _Requirement(
         base.Capability.SCREENSHOT,
         "visual assertion",
@@ -417,6 +476,8 @@ def unsupported(scenario: Scenario, capabilities: Set[str]) -> list[str]:
             reasons.extend(
                 f"{path}: {req.label} needs '{req.capability}'" for path in req.locations(scenario)
             )
+    # No capability set satisfies a location rule, so it fails on every backend alike.
+    reasons.extend(_press_in_web(scenario))
     return reasons
 
 

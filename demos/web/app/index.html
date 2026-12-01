@@ -29,6 +29,13 @@
            `record` hands off to a human. Kept separate from onboarding.start so the smoke flow
            (onboarding -> auth -> home) is unaffected. -->
       <button data-testid="verify.start">Verify a device</button>
+      <!-- A modal dialog for the `press` step (BE-0527). A native <dialog> opened with showModal()
+           closes on Escape by itself, so the scenario tests the keyboard path with no app code. -->
+      <button data-testid="about.open">About</button>
+      <dialog data-testid="about.dialog" id="about">
+        <h2 data-testid="about.title">About this demo</h2>
+        <input data-testid="about.note" type="text" aria-label="Note" />
+      </dialog>
     </section>
 
     <section data-testid="verify.screen" id="verify" hidden>
@@ -109,6 +116,8 @@
       const show = (id) => {
         for (const s of document.querySelectorAll("section")) s.hidden = s.id !== id;
       };
+      document.querySelector('[data-testid="about.open"]').addEventListener("click", () =>
+        document.getElementById("about").showModal());
       document.querySelector('[data-testid="onboarding.start"]').addEventListener("click", () =>
         show("auth")
       );

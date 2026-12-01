@@ -37,6 +37,7 @@ _SELECTOR_SLOT: dict[str, str | None] = {
     "doubleTap": None,
     "longPress": "sel",
     "type": "into",
+    "press": "into",
     "selectOption": "sel",
     "scroll": "to",
 }

@@ -31,6 +31,7 @@ from bajutsu.common.scenario.load_expanded import (
 )
 from bajutsu.common.scenario.models import (
     ASSERTION_KINDS,
+    PRESS_KEYS,
     STEP_ACTIONS,
     App,
     Assertion,
@@ -86,6 +87,7 @@ from bajutsu.common.scenario.models import (
     Point,
     PointSelector,
     Preconditions,
+    Press,
     Push,
     RandomValue,
     Redact,
@@ -161,6 +163,7 @@ from bajutsu.common.scenario.tags import tags_match
 
 __all__ = [
     "ASSERTION_KINDS",
+    "PRESS_KEYS",
     "STEP_ACTIONS",
     "AlertSurfaces",
     "App",
@@ -218,6 +221,7 @@ __all__ = [
     "Point",
     "PointSelector",
     "Preconditions",
+    "Press",
     "Push",
     "RandomValue",
     "RawScenario",

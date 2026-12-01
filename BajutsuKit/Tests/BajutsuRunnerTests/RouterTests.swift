@@ -607,6 +607,33 @@ final class RouterTests: XCTestCase {
         XCTAssertEqual(response.statusCode, 400)
     }
 
+    // MARK: - /pressKey (BE-0527)
+
+    func testPressKeySendsKeyAndCountToProvider() throws {
+        let provider = FakeElementProvider()
+        let router = makeRouter(provider)
+
+        let body = try JSONSerialization.data(withJSONObject: ["key": "Escape", "count": 2])
+        let response = router.handle(HTTPRequest(method: "POST", path: "/pressKey", body: body))
+        XCTAssertEqual(parseJSON(response)?["status"] as? String, "ok")
+        XCTAssertEqual(provider.pressKeyCalls.map(\.key), ["Escape"])
+        XCTAssertEqual(provider.pressKeyCalls.map(\.count), [2])
+    }
+
+    func testPressKeyUnknownKeyReturns400() throws {
+        let provider = FakeElementProvider()
+        let body = try JSONSerialization.data(withJSONObject: ["key": "F1", "count": 1])
+        let response = makeRouter(provider).handle(HTTPRequest(method: "POST", path: "/pressKey", body: body))
+        XCTAssertEqual(response.statusCode, 400)
+        XCTAssertTrue(provider.pressKeyCalls.isEmpty)
+    }
+
+    func testPressKeyNonPositiveCountReturns400() throws {
+        let body = try JSONSerialization.data(withJSONObject: ["key": "Tab", "count": 0])
+        let response = makeRouter().handle(HTTPRequest(method: "POST", path: "/pressKey", body: body))
+        XCTAssertEqual(response.statusCode, 400)
+    }
+
     // MARK: - /systemAlert (BE-0316)
 
     func testSystemAlertQueryReturnsButtonsWithHandles() {

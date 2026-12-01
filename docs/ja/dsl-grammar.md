@@ -242,6 +242,7 @@ Action    ::=
   | { select:      { into: <Selector>, mode?: "all" } }    # フィールドをフォーカスして内容を選択（mode 既定 "all"。web コンテキストは非対応。codegen は XCUITest の同等コードを出力）
   | { copy:        {} }                                    # 選択中の内容をクリップボードにコピー（事前に select が必要。web コンテキストは非対応）
   | { paste:       { into: <Selector> } }                  # フィールドにフォーカスし、カーソル位置にクリップボードをペースト（web コンテキストは非対応）
+  | { press:       <PressKey> | { key: <PressKey>, count?: integer, into?: <Selector> } }  # フォーカスを持つ要素へキーを 1 つ count 回送る（1〜50、既定 1）。into があれば先にタップする。キーごとに pressKey.<Key> トークンで判定する（BE-0527）
   | { selectOption:{ sel: <Selector>, option: string } }   # web の <select> をこの value を持つ option に設定（web 専用。iOS/Android は非対応）
   | { navigate:    string }                                # baseUrl を基準に解決した URL を開く。http/https のみ（web 専用。BE-0464）
   | { setViewport: { width: int, height: int, timeout: number } }  # ページのサイズを変え、そのサイズになるまで待つ（web 専用。BE-0528）
@@ -302,6 +303,9 @@ App ::= { bundleId: string, steps: list(<Step>) }
     # `com.apple.springboard` はホーム画面そのもの（編集モード、ウィジェットギャラリー）を名指しする。
     # 実測した制約（`erase`、`locale` の固定、ギャラリー検索結果の行がツリーに現れないこと）は
     # scenarios.md にある。
+
+PressKey ::= "Enter" | "Escape" | "Tab" | "Space" | "Backspace" | "Delete"
+           | "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight" | "Home" | "End" | "PageUp" | "PageDown"   # Playwright のキー名。ほかの名前はロード時に失敗する（BE-0527）
 
 Swipe ::=
     { on: <Selector>, direction: ("up"|"down"|"left"|"right"), amount?: number }   # セレクタ形  ┐ XOR

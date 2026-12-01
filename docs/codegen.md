@@ -116,6 +116,7 @@ against. The XCUITest target raises a generation error instead, listed with the 
 | `select` | `.tap()`, a `.press(forDuration: 0.6)` unless `app.staticTexts["Select All"]` appears within a second, then a `waitForExistence(timeout: 5.0)` on that item and its `.tap()`. This is the edit menu, as the driver uses it: the hardware ⌘A stops working on a Simulator once another process writes the pasteboard (BE-0493) |
 | `copy` | a `waitForExistence(timeout: 5.0)` on `app.staticTexts["Copy"]`, the item the preceding `select` left on screen, and its `.tap()`. The exported test does not select again the way the driver does, so a second `copy` in a row needs the `select` sequence before it again |
 | `paste` | `.tap()`, a `.press(forDuration: 0.6)` unless the edit menu is already up, then a `waitForExistence(timeout: 5.0)` on `app.staticTexts["Paste"]` and its `.tap()` — the edit menu, as the driver uses it. The `select`, `copy`, and `paste` labels are English, so an app localized elsewhere needs its own |
+| `press` | `.tap()` on `into` when given, then `app.typeText(XCUIKeyboardKey.<key>.rawValue)`, repeated `count` times. Only the keys the iOS backend declares (`Enter`, `Space`, `Backspace`) are emitted; any other key fails with a `CodegenError` (BE-0527) |
 | `back` | taps the OS navigation back button — the same element (and shared constant) the XCUITest driver taps at run time (BE-0210) |
 | `navigate` | `// TODO: navigate(url: …) — web-only; not generated` (BE-0464) |
 | `setViewport` | `// TODO: setViewport(width: …, height: …) — web-only; not generated` (BE-0528) |
@@ -247,6 +248,7 @@ test.describe('Components', () => {
 | `select` | `await loc.selectText()` — the web peer of select-all (BE-0265) |
 | `copy` | `await page.keyboard.press('ControlOrMeta+c')` |
 | `paste` | focus + `await page.keyboard.press('ControlOrMeta+v')` |
+| `press` | focus on `into` when given, then `count` × `await page.keyboard.press('<Key>')`; the vocabulary is Playwright's own key names (BE-0527) |
 | `back` | `await page.goBack()` — browser history, the same primitive the driver's `back()` uses (BE-0210) |
 | `navigate` | `await page.goto(new URL('<value>', BASE_URL).toString())` — resolves the value against `BASE_URL` exactly as the driver resolves it against `baseUrl`; a value with a `${...}` token becomes a `// TODO`, since the generated test has no binding to substitute (BE-0464) |
 | `openUrl` | `// TODO: openUrl('<url>') — iOS / Android only; not generated` — the web backend opens a page with `navigate` (BE-0487) |
@@ -688,6 +690,7 @@ same limit the XCUITest emitter hits for NSPredicate `MATCHES`), so it stays a `
 | `select` | `.click()` + `device.pressKeyCode(KeyEvent.KEYCODE_A, KeyEvent.META_CTRL_ON)` (BE-0265) |
 | `copy` | `device.pressKeyCode(KeyEvent.KEYCODE_C, KeyEvent.META_CTRL_ON)` |
 | `paste` | `.click()` + `device.pressKeyCode(KeyEvent.KEYCODE_V, KeyEvent.META_CTRL_ON)` |
+| `press` | `.click()` on `into` when given, then `device.pressKeyCode(KeyEvent.KEYCODE_…)`, inside `repeat(count) { … }` when `count` > 1; the key codes are the adb driver's (BE-0527) |
 | `back` | `device.pressBack()` — UI Automator's native system back, the peer of the adb driver's `keyevent 4` (BE-0210) |
 | `navigate` | `// TODO: navigate(url: …) — web-only; not generated` (BE-0464) |
 | `setViewport` | `// TODO: setViewport(width: …, height: …) — web-only; not generated` (BE-0528) |

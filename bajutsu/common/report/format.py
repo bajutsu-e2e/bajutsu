@@ -95,6 +95,7 @@ _ACTION_META = {
     "doubleTap": ("double-tap", "act-tap"),
     "longPress": ("long-press", "act-tap"),
     "type": ("type", "act-type"),
+    "press": ("press", "act-type"),
     "swipe": ("swipe", "act-move"),
     "pinch": ("pinch", "act-move"),
     "rotate": ("rotate", "act-move"),

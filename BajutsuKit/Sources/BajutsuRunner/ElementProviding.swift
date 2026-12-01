@@ -123,6 +123,10 @@ public protocol ElementProviding: AnyObject {
     /// Delete `count` characters from the end of the focused field (backspace; BE-0265).
     func deleteText(count: Int) -> TapResult
 
+    /// Press the key named `key`, one of `PressKeys.names`, `count` times on whatever holds focus
+    /// (BE-0527). The transports reject any other name before this is called.
+    func pressKey(_ key: String, count: Int) -> TapResult
+
     /// Move the picker wheel identified by its backing reference to the row whose value is `value`
     /// (BE-0356), reporting `.valueNotFound` when the wheel never shows it.
     ///
@@ -200,4 +204,13 @@ public enum AppRunState: String, Sendable {
     case runningBackgroundSuspended
     case runningBackground
     case runningForeground
+}
+
+/// The key names a `press` step may send (BE-0527), the scenario vocabulary verbatim. Both transports
+/// check a request against it, so a provider only ever sees a name it has a mapping for.
+public enum PressKeys {
+    public static let names: Set<String> = [
+        "Enter", "Escape", "Tab", "Space", "Backspace", "Delete",
+        "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown",
+    ]
 }

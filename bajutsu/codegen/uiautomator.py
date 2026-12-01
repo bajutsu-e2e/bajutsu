@@ -56,6 +56,7 @@ from bajutsu.common.scenario import (
     AttributeMatch,
     CleanupRule,
     Gone,
+    Press,
     Scenario,
     Step,
     WaitRequest,
@@ -223,6 +224,38 @@ def _act(sel: base.Selector, call: str) -> list[str]:
     return [f"act({by}).{call}"]
 
 
+# The `KeyEvent` constant the adb driver sends for each `press` key (its `PRESS_KEYCODES`), by name.
+_PRESS_KEYCODE_NAMES = {
+    "Enter": "KEYCODE_ENTER",
+    "Escape": "KEYCODE_ESCAPE",
+    "Tab": "KEYCODE_TAB",
+    "Space": "KEYCODE_SPACE",
+    "Backspace": "KEYCODE_DEL",
+    "Delete": "KEYCODE_FORWARD_DEL",
+    "ArrowUp": "KEYCODE_DPAD_UP",
+    "ArrowDown": "KEYCODE_DPAD_DOWN",
+    "ArrowLeft": "KEYCODE_DPAD_LEFT",
+    "ArrowRight": "KEYCODE_DPAD_RIGHT",
+    "Home": "KEYCODE_MOVE_HOME",
+    "End": "KEYCODE_MOVE_END",
+    "PageUp": "KEYCODE_PAGE_UP",
+    "PageDown": "KEYCODE_PAGE_DOWN",
+}
+
+
+def _press(press: Press) -> list[str]:
+    """Click `into` when given, then `pressKeyCode` the key `count` times, as the driver does (BE-0527)."""
+    lines: list[str] = []
+    if press.into is not None:
+        by = _by(press.into.as_selector())
+        if by is None:
+            return [_unsupported_selector_todo(press.into.as_selector())]
+        lines.append(f"act({by}).click()")
+    call = f"device.pressKeyCode(KeyEvent.{_PRESS_KEYCODE_NAMES[press.key]})"
+    lines.append(call if press.count == 1 else f"repeat({press.count}) {{ {call} }}")
+    return lines
+
+
 # One branch per scenario step kind: the count tracks the schema's size, not tangled logic, and a
 # split would leave no single place a new scenario step kind clearly belongs (BE-0386).
 def _emit_step(step: Step) -> list[str]:  # noqa: C901, PLR0911, PLR0912
@@ -281,6 +314,8 @@ def _emit_step(step: Step) -> list[str]:  # noqa: C901, PLR0911, PLR0912
             f"act({by}).click()",
             "device.pressKeyCode(KeyEvent.KEYCODE_V, KeyEvent.META_CTRL_ON)",
         ]
+    if step.press is not None:
+        return _press(step.press)
     if step.swipe is not None:
         sw = step.swipe
         if sw.on is not None and sw.direction is not None:

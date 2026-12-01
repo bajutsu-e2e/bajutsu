@@ -55,6 +55,15 @@ def permission_capability(service: str) -> str:
     return f"deviceControl.permissions.{service}"
 
 
+def press_key_capability(key: str) -> str:
+    """The token a backend advertises to say it can send *key* for a `press` step (BE-0527).
+
+    One token per vocabulary key, in the style of `permission_capability`: a backend whose input
+    path reaches only some keys advertises exactly those, and preflight names the missing key.
+    """
+    return f"pressKey.{key}"
+
+
 def without_cross_origin_frames(elements: list[Element]) -> list[Element]:
     """The elements the app itself serves, dropping those read from a cross-origin iframe.
 

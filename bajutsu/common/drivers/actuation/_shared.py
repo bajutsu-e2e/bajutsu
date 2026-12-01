@@ -19,6 +19,7 @@ GESTURES: tuple[str, ...] = (
     "selectAll",
     "copy",
     "paste",
+    "pressKey",
     "selectOption",
     "setPickerValue",
     "systemAlert",
@@ -36,7 +37,7 @@ CHANNELS: tuple[str, ...] = (
     "resident",  # the driver computed the points and the Android resident server injected them
     "bridge",  # a WebView bridge call addressed by element id, which picks its own coordinate
     "focused",  # a text primitive on whatever field holds focus, addressing no element
-    "key",  # a key event (Android's system back), no coordinate at all
+    "key",  # a key event (Android's system back, a `press` step), no coordinate at all
     "history",  # browser history navigation
     # a page load by URL (`navigate`) or a URL handed to the OS (`openUrl`); the URL itself stays out
     # of the record
