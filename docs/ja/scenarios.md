@@ -1341,14 +1341,40 @@ Androidでは、`bundleId`にパッケージ名（たとえば`com.android.setti
 - wait: { until: { gone: { id: home.spinner } }, timeout: 15 }  # until an element disappears
 - wait: { until: screenChanged, timeout: 5 }              # until query() changes
 - wait: { until: settled, timeout: 3 }                    # until the screen stops changing
+- wait: { until: renderSettled, timeout: 5 }              # until the rendered screen stops changing
 - wait: { until: { request: { method: GET, path: /items, status: 200 } }, timeout: 8 }  # until a matching request is observed
 ```
 
-`for` と `until` は排他です（片方のみ）。`until` の値は `screenChanged` / `settled` / `{ gone: <Selector> }` / `{ request: <RequestMatch> }` のいずれかです。
+`for` と `until` は排他です（片方のみ）。`until` の値は次のいずれかです。
+
+- `screenChanged`、`settled`、`renderSettled`
+- `{ gone: <Selector> }`、`{ request: <RequestMatch> }`
 
 `request` 形式はネットワーク collector（[evidence](evidence.md)、`--network` 実行フラグ）をポーリングし、観測した通信が 1 件でも一致するまで待ちます。マッチャは [`request` アサーション](#requestネットワークアサーション)と同じで、`method` / `url` / `urlMatches` / `path` / `pathMatches` / `status` / `bodyMatches` を AND で評価し、`count` で閾値を上げられます。エンドポイントは `url`（完全一致の URL）か `urlMatches`（正規表現/部分一致）、または `path` だけで指定します。
 
-タイムアウトの扱いは種別で異なります（[run-loop](run-loop.md#待機条件待機)）。`for` / `gone` / `screenChanged` / `request` はタイムアウトするとステップ失敗になります。`settled` は安定化のヒントなので、タイムアウトしても現在の画面で続行し、失敗にはなりません。
+タイムアウトの扱いは種別で異なります（[run-loop](run-loop.md#待機条件待機)）。`for` / `gone` / `screenChanged` / `request` / `renderSettled` はタイムアウトするとステップ失敗になります。`settled` は安定化のヒントなので、タイムアウトしても現在の画面で続行し、失敗にはなりません。
+
+#### `renderSettled`
+
+`renderSettled` は、要素ツリーではなく画面に描画された画素で判定します（[BE-0547](../../roadmaps/BE-0547-rendered-screen-settle-signal/BE-0547-rendered-screen-settle-signal-ja.md)）。デバイスは画面を、セルごとに明るさを 1 バイトで表すグリッドに縮めます。Bajutsu はグリッド同士を比べ、変化した面積を画面全体に対する割合として測ります。待ちは 2 段階です。
+
+| 段階 | 終了する条件 |
+|---|---|
+| onset（変化の開始） | 最初の変化が `onsetArea` に達する。iOS では画面遷移の報告も該当する |
+| onset の上限 | 画面を操作した直前のステップから `onsetTimeout` が経過する |
+| quiet（静止） | `quietArea` 以上の変化がない状態で `quietWindow` が経過し、比較が `minSamples` 回に達する |
+
+見た目が変わらない操作は正当です。そのため onset は上限で終わっても次の段階へ進みます。
+
+タイムアウトするとステップは失敗し、変化し続けた領域を理由に示します。
+
+```text
+wait timeout: renderSettled (5s): 41% of the screen still changing in (0,88)–(402,760)
+```
+
+閾値はターゲットの [`renderSettle`](configuration.md#render-settle) から読みます。ステップ単位の上書きはできません。ステップの証跡には、phase 1 の終わり方を記録した `render-settle.json` が残ります。
+
+`renderSettled` には `renderGrid` ケイパビリティが必要です。iOS Simulator と、常駐サーバーを使う Android のターゲットが対応します。それ以外のバックエンドは事前検査で失敗します。この待ちは要素ツリーを読みません。そのため待機中は、システムアラートのガードと `interrupts` が働きません。コード生成は、この待ちを `TODO` として残します。
 
 ### `sleep`（固定の待機）
 

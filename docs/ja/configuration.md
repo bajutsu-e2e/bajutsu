@@ -14,7 +14,7 @@
 
 `bajutsu.config.yaml` は 3 層で構成されています。値の解決順は **既定 < テンプレート < ターゲット < シナリオ** で、テストに近い方が優先されます。テンプレートは省略でき、ターゲットが名前を挙げたときだけ間に入ります（[後述](#テンプレートtemplatesbe-0471)）。
 
-ターゲットが受け付けるキーは 9 個です。各キーは 1 つの目的の設定をまとめます（[BE-0452](../../roadmaps/BE-0452-target-config-restructure/BE-0452-target-config-restructure-ja.md)）。`platform` はすべてのターゲットで必須です。ローダは 9 個以外のキーをエラーにし、ターゲットが受け付けるキーを列挙します。以前のリリースの平坦なキー（`bundleId` や `appPath` など）は読まずに拒否します。
+ターゲットが受け付けるキーは 10 個です。各キーは 1 つの目的の設定をまとめます（[BE-0452](../../roadmaps/BE-0452-target-config-restructure/BE-0452-target-config-restructure-ja.md)）。`platform` はすべてのターゲットで必須です。ローダは 10 個以外のキーをエラーにし、ターゲットが受け付けるキーを列挙します。以前のリリースの平坦なキー（`bundleId` や `appPath` など）は読まずに拒否します。
 
 `run` グループは [BE-0473](../../roadmaps/BE-0473-config-run-group-and-interrupts/BE-0473-config-run-group-and-interrupts-ja.md) で廃止されました。ターゲット、`defaults`、`defaults.platforms.<platform>` のいずれにも書けません。各フィールドは、同じ問いにすでに答えているグループへ移りました。まだ `run` と書いた config は読み込みに失敗し、エラーメッセージが含まれる各フィールドの移行先を示します。
 
@@ -39,6 +39,7 @@
 | `evidence` | run が残すもの、その比較方法、マスクするもの | 変わりません |
 | `paths` | ファイルの置き場所 | 変わりません |
 | `ai` | AI 経路を担うプロバイダ | 変わりません |
+| `renderSettle` | 描画された画面の静止を判定する閾値（[下記](#render-settle)） | 変わりません |
 
 `bajutsu config schema` は、このファイルの JavaScript Object Notation（JSON）Schema を出力します（[cli](cli.md#config-schema)）。スキーマの各ターゲットは、`platform` をキーにした `oneOf` です。そのため、エディタはターゲットが指定したプラットフォームのキーを補完できます。
 
@@ -1028,6 +1029,32 @@ OAuth を使う構成では、`orgs:` ブロックの宣言が必須です。た
 同じ名前の target を2つの org がそれぞれ要求してもよく、どちらの org もその target に対して認可されます。bind している config が1つである以上、その名前が解決する `targets:` の定義は両者で共有されます。
 
 **API 経由で bind した config――アップロードした bundle、compose した組、Git ソース――は、target の所有について `orgs:` ブロックを一切参照しません。** その config はある org **として** bind されたので、宣言されている target はすべてその org のものであり、ほかのどの org のものでもありません。ブロックに何が書かれていても変わりません。デプロイが管理していないファイルから所有を読むことは、そのファイルにメンバーシップを書かせないのと同じ信頼の問題であり、しかも黙って失敗していました。bundle の `orgs:` が唯一の target を自分の所属しない org のものだと主張していると、target の一覧が空になり、理由は何も示されませんでした。アップロードする bundle からは `orgs:` を外してください。そこでは何も決めません。データベースを繋いでいないデプロイは、以上のいずれとも無関係で、引き続きすべてのフィールドをこのファイルから読みます。
+
+<a id="render-settle"></a>
+
+## 描画画面の静止判定（`renderSettle`、BE-0547）
+
+`targets.<name>.renderSettle` には、[`wait until: renderSettled`](scenarios.md#rendersettled) と、描画された画面で判定する `scroll` の閾値を置きます。キーはすべて省略できます。デフォルト値は [showcase アプリの計測結果](../../roadmaps/BE-0547-rendered-screen-settle-signal/misc/render-settle/README.md)に基づきます。
+
+```yaml
+targets:
+  showcase-swiftui:
+    renderSettle:
+      quietArea: 0.02        # raise it for a screen with a large spinner
+      onsetTimeout: 2
+```
+
+| キー | デフォルト値 | 意味 |
+|---|---|---|
+| `cellSize` | 4 | グリッドの 1 セルの辺。iOS は pt、Android は dp |
+| `tolerance` | 4 | この輝度差を超えたセルを変化とみなす |
+| `onsetArea` | 0.001 | onset の段階を終える、画面の変化割合 |
+| `quietArea` | 0.01 | quiet の段階で下回る必要がある変化割合 |
+| `quietWindow` | 0.5 | その変化がない状態を保つ秒数 |
+| `minSamples` | 3 | 直前の変化以降に必要な比較回数 |
+| `onsetTimeout` | 1.0 | onset の段階に使える秒数。上限は 10 |
+| `regionOnsetArea` | 0.03 | `scroll`：移動とみなす、スクロール領域の変化割合 |
+| `regionQuietArea` | 0.03 | `scroll`：静止とみなす、スクロール領域の変化割合の上限 |
 
 ## CLI からの選択
 

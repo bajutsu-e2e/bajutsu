@@ -566,6 +566,15 @@ Each red run spent about half an hour of a runner billed at 10x. BE-0361 measure
   - A value read from a secret input is registered as a secret, under the same rules as `eval`. The extracted values are not recorded on the step's manifest entry.
   - Every codegen target emits a labeled `// TODO`.
   - It replaces the `extractBody` option of `http`, which no longer loads.
+- `wait until: renderSettled` (BE-0547) is a strict condition wait on the rendered screen. Its details:
+  - The device computes a luminance grid (`render_grid`, `Capability.RENDER_GRID`).
+  - The Android resident server and the XCUITest runner each serve `/render-grid`.
+  - `changed_area` compares grids by arithmetic alone.
+  - Phase 1 ends on a first change, a screen-transition report, or the `onsetTimeout` cap.
+  - The cap counts from the last actuating step, on the device's clock.
+  - Phase 2 needs a `quietWindow` without a change of `quietArea`, across `minSamples` comparisons.
+  - A timeout fails the step.
+  - The thresholds live in `targets.<name>.renderSettle`. `audit` lists every such wait.
 - DSL `sleep` step (BE-0451) is the one sanctioned exception to condition waits. It is a fixed pause for a wait that no condition on the screen, the tree, or the network log can observe, such as a server-side throttle or an animation that outlives `until: settled`.
   - `seconds` (strict, `0 < seconds ≤ 30`) and a non-blank `reason` are both required. The loader rejects a longer or unexplained pause and points at `wait` instead.
   - The run loop executes the step beside `wait`, through the injected `Clock`, in quarter-second slices. A cancelled run leaves promptly, and a fake-clock test advances time with no wall-clock wait. The step touches no driver and needs no capability token.
@@ -597,7 +606,7 @@ Each red run spent about half an hour of a runner billed at 10x. BE-0361 measure
   - What counts as showing that stillness is BE-0329's subject. Any one of three cases suffices:
     - An element that the loop watched move is still there, unclipped, has stopped, and is not chrome sitting outside the scrolling region. A collapsing app bar shifts once and then pins, which would otherwise stand for a list still scrolling behind it.
     - The region's bounds cut nothing off, so no frame can be hiding motion. A tree that reports a window or root view spanning the screen never meets this case.
-    - The tree can show neither of the above. A backend that clips an element taller than the screen to the screen reports the same frame while content scrolls behind it. In this case the captured screen's checksum did not change across the step either. The checksum is taken only on such a step and trusted only once two captures agree.
+    - The tree can show neither of the above. A backend that clips an element taller than the screen to the screen reports the same frame while content scrolls behind it. In this case the rendered screen did not change across the step either. A backend with `renderGrid` compares the cells of the scrolled region (BE-0547). A blinking caret thus stays below `regionOnsetArea`. Any other backend compares an exact screenshot checksum. The loop captures the screen on such a step alone. It trusts a capture once two of them agree.
   - A step after which nothing that had been in view is on screen at all (partly counts) is read as a possible overshoot. The loop halves the step fraction (floor 0.125) and takes one look-back step to read the span that passed. At the floor, it fails naming the overshoot.
   - The re-read confirmation exists because a queried tree can lag a gesture that has already moved the content.
     - Android publishes the accessibility update after the scroll. A read taken meanwhile describes the pre-scroll screen, and one read cannot tell that screen from a bottomed-out region.
