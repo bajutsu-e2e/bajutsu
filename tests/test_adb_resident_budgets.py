@@ -178,6 +178,13 @@ def test_keys_fits_inside_its_timeout_before_its_per_character_allowance() -> No
     waits = (
         budgets.WAIT_BUDGET_MS / 1000
         + _seconds("FOCUS_BUDGET_MS")
+        + _seconds("ACT_PUBLISH_BUDGET_MS")
         + _seconds("KEYS_IDLE_BUDGET_MS")
     )
     assert waits < budgets.ACTION_TIMEOUT_S
+
+
+def test_a_timed_out_keys_idle_wait_spends_its_whole_budget() -> None:
+    # `/keys` withholds its confirmation on a spent budget, which says "never idle" only while one
+    # idle wait may take all of it.
+    assert _seconds("KEYS_IDLE_BUDGET_MS") <= _seconds("IDLE_WAIT_MS")

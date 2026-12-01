@@ -890,6 +890,9 @@ class ResidentServerTest {
         }
         val lastKeyDown = injectKeys(events)
             ?: return respond(out, INJECT_FAILED_STATUS, TEXT, "a key was rejected by the platform\n".bytes())
+        // Idle is judged by the last event delivered, so on a screen quiet until now it would be reported
+        // before the keys' own events arrive. Wait for one of those first.
+        readMark.awaitPostdate(lastKeyDown.toDouble(), ACT_PUBLISH_BUDGET_MS)
         val budget = WaitBudget("keys landed", device, KEYS_IDLE_BUDGET_MS)
         budget.awaitIdle()
         budget.report()

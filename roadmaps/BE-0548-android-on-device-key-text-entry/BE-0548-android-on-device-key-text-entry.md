@@ -209,6 +209,9 @@ Log:
 - 2026-12-01: Added `/keys` and routed 7-bit text to it, with unit tests and docs. A request that
   never left the computer now falls back to `input text`. The on-device run is still open. So is the
   measurement, because the benchmark it names does not exist yet.
+- 2026-12-01: On an Android 14 emulator, `text_entry_android` passed on both showcase apps. A password
+  entry on the Compose app showed one dot per typed character. The Views app has no password field,
+  which keeps the run box open. The server now waits for an event from the keys before it judges idle.
 
 ## References
 
