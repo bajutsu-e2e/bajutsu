@@ -2,7 +2,13 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
+from typer.testing import CliRunner
+
 from bajutsu.analysis import audit
+from bajutsu.cli import app
 from bajutsu.common.scenario import RenderSettle, Scenario
 
 
@@ -50,3 +56,24 @@ def test_a_render_wait_inside_a_block_is_still_listed() -> None:
     )
 
     assert any(f.kind == "render-wait" for f in audit.audit_scenario(scenario).findings)
+
+
+def test_the_static_audit_survives_a_target_it_cannot_resolve(tmp_path: Path) -> None:
+    scenario = tmp_path / "s.yaml"
+    scenario.write_text("- name: s\n  steps:\n    - wait: {until: renderSettled, timeout: 5}\n")
+
+    result = CliRunner().invoke(
+        app,
+        [
+            "audit",
+            str(scenario),
+            "--target",
+            "nope",
+            "--config",
+            str(tmp_path / "missing.yaml"),
+            "--json",
+        ],
+    )
+
+    assert result.exit_code == 0, result.output
+    assert "schema defaults" in json.loads(result.stdout)[0]["findings"][0]["detail"]

@@ -19,7 +19,7 @@ from bajutsu.common.orchestrator.waits import ActuationMark, WaitTrace, wait_ren
 from bajutsu.common.scenario import RenderSettle
 
 _CELLS = 100
-# Screen contents: `IDLE` is the resting screen, `TOGGLE` differs in 1 cell (1%... see `_params`),
+# Screen contents: `IDLE` is the resting screen, `CARET` differs in 1 cell (1% — see `_params`),
 # `MOVED` in most of them.
 IDLE = bytes(_CELLS)
 CARET = bytes([200] + [0] * (_CELLS - 1))

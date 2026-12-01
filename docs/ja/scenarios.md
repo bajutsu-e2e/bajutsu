@@ -1374,7 +1374,7 @@ wait timeout: renderSettled (5s): 41% of the screen still changing in (0,88)–(
 
 閾値はターゲットの [`renderSettle`](configuration.md#render-settle) から読みます。ステップ単位の上書きはできません。ステップの証跡には、phase 1 の終わり方を記録した `render-settle.json` が残ります。
 
-`renderSettled` には `renderGrid` ケイパビリティが必要です。iOS Simulator と、常駐サーバーを使う Android のターゲットが対応します。それ以外のバックエンドは事前検査で失敗します。この待ちは要素ツリーを読みません。そのため待機中は、システムアラートのガードと `interrupts` が働きません。コード生成は、この待ちを `TODO` として残します。
+`renderSettled` には `renderGrid` ケイパビリティが必要です。iOS Simulator と Android のターゲットが対応します。それ以外のバックエンドは事前検査で失敗します。Android のグリッドは常駐サーバーが返します。事前検査はデバイスを読まないため、常駐サーバーのないリースは、事前検査ではなく待ちのステップで失敗します。この待ちは要素ツリーを読みません。そのため待機中は、システムアラートのガードと `interrupts` が働きません。コード生成は、この待ちを `TODO` として残します。
 
 ### `sleep`（固定の待機）
 

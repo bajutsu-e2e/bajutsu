@@ -1836,7 +1836,8 @@ and measures the changed area as a fraction of the screen. The wait has two phas
 | Onset, at the latest | `onsetTimeout` has run since the last step that acted on the screen. |
 | Quiet | No change of `quietArea` occurred for `quietWindow`, over `minSamples` comparisons. |
 
-An action with no visible effect is legitimate. The onset cap thus passes on to the quiet phase.
+An action with no visible effect is legitimate. A wait whose onset phase ends at the cap thus
+moves on to the quiet phase rather than failing.
 
 A timeout fails the step and names the area that kept changing:
 
@@ -1848,8 +1849,9 @@ The thresholds come from the target's [`renderSettle`](configuration.md#render-s
 cannot override them. The step's evidence includes `render-settle.json`, which records how phase 1
 ended.
 
-`renderSettled` needs the `renderGrid` capability. An iOS Simulator and an Android target with the
-resident server have it. Any other backend fails in preflight. The wait reads no element tree. The
+`renderSettled` needs the `renderGrid` capability. An iOS Simulator and an Android target have it.
+Any other backend fails in preflight. On Android the grid comes from the resident server. Preflight
+reads no device, so a lease without that server fails at the wait step instead. The wait reads no element tree. The
 system-alert guard and `interrupts` thus do not act while it runs. Code generation leaves a
 `TODO` for it.
 

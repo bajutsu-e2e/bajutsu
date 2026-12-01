@@ -18,12 +18,15 @@ runs dir; or, for `--repeat`, an unavailable target / backend) exits 2.
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import json
+import sys
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated
 
 import typer
+import yaml
 
 from bajutsu.analysis import audit as _audit
 from bajutsu.cli._shared import (
@@ -61,7 +64,12 @@ from bajutsu.common.runner.scenario_hooks import (
     scope_hook_tokens,
 )
 from bajutsu.common.runner.types import LeaseFn
-from bajutsu.common.scenario import Scenario, _scenarios_declaring_targets, load_expanded_scenarios
+from bajutsu.common.scenario import (
+    RenderSettle,
+    Scenario,
+    _scenarios_declaring_targets,
+    load_expanded_scenarios,
+)
 from bajutsu.run.device_matrix import (
     TargetLanes,
     any_conditions,
@@ -153,12 +161,31 @@ def audit(
 
     # The target's own `renderSettle`, when one is named; otherwise the findings read the schema
     # defaults and say so (BE-0547).
-    render_settle = _load_effective(config, target_name).render_settle if target_name else None
+    render_settle = _target_render_settle(config, target_name)
     reports = [_audit.audit_scenario(s, render_settle) for s in scenarios]
     if as_json:
         typer.echo(json.dumps([dataclasses.asdict(r) for r in reports], indent=2))
     else:
         typer.echo("\n\n".join(_audit.render(r) for r in reports))
+
+
+def _target_render_settle(config: str, target_name: str) -> RenderSettle | None:
+    """The named target's `renderSettle`, or None so the findings say they read the defaults.
+
+    The static audit is advisory and needs no config, so one that cannot resolve the target never
+    fails it. The reason goes to stderr, leaving `--json` output parseable.
+    """
+    if not target_name:
+        return None
+    try:
+        with contextlib.redirect_stdout(sys.stderr):
+            return _load_effective(config, target_name).render_settle
+    except (typer.Exit, OSError, ValueError, KeyError, yaml.YAMLError) as e:
+        typer.echo(
+            f"audit: cannot resolve --target {target_name!r}, using the renderSettle defaults: {e}",
+            err=True,
+        )
+        return None
 
 
 def _history_audit(history: str, as_json: bool) -> None:

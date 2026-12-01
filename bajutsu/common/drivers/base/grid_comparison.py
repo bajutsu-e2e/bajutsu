@@ -57,6 +57,10 @@ def changed_area(
             for row in range(max(0, top), min(b.rows, top + height))
             for column in range(max(0, left), min(b.columns, left + width))
         ]
+        if not cells:
+            # A region wholly outside the grid says nothing about the screen, so it counts as a full
+            # change, as a shape mismatch does, rather than reading as a still one.
+            return ChangedArea(1.0, (0, 0, b.columns, b.rows))
     changed = [i for i in cells if abs(a.luma[i] - b.luma[i]) > tolerance]
     if not changed:
         return ChangedArea(0.0, None)
