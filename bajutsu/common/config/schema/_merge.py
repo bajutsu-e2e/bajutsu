@@ -19,11 +19,11 @@ _UNION_LISTS: frozenset[tuple[str, ...]] = frozenset(
     }
 )
 
-# A `null` here would clear the union, or the block that holds it, and so silently drop every
-# team-wide secret or redaction rule; a target may add to them but never wipe them.
 # The list that merges by each entry's `name` (BE-0539), joined by `_merge_patterns`.
 _PATTERNS: tuple[str, ...] = ("evidence", "redact", "patterns")
 
+# A `null` here would clear the union, or the block that holds it, and so silently drop every
+# team-wide secret or redaction rule; a target may add to them but never wipe them.
 _NO_NULL: frozenset[tuple[str, ...]] = _UNION_LISTS | {
     _PATTERNS,
     ("evidence",),

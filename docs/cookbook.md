@@ -278,7 +278,8 @@ request body unparseable. The `email-in-url` rule covers the percent-encoded for
 encodings, such as base64, still pass through.
 
 Run a scenario, then read `redactionRules` in `manifest.json`. A count of `0` for data you expected
-means the rule did not match it. A surprising high count points to a rule that is too broad.
+means the rule did not match it. A count far above that expectation points to a rule that is too
+broad.
 
 ---
 
