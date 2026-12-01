@@ -9,6 +9,7 @@ logic itself is covered once, through the stdlib suite, since both backends call
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from pathlib import Path
@@ -119,6 +120,27 @@ def test_run_file_honors_a_range_request(tmp_path: Path) -> None:
 
     unsatisfiable = client.get("/runs/r1/report.html", headers={"Range": "bytes=999-1000"})
     assert unsatisfiable.status_code == 416
+
+
+def test_run_file_is_read_off_the_event_loop(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A report view can download a run from the store and render it, which would stall every other
+    # request if it ran on the loop.
+    on_loop: list[bool] = []
+
+    def spy(_store: object, _rel: str) -> None:
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            on_loop.append(False)
+        else:
+            on_loop.append(True)
+
+    monkeypatch.setattr(ops, "run_file", spy)
+
+    assert _client(_state(tmp_path)).get("/runs/r1/report.html").status_code == 404
+    assert on_loop == [False]
 
 
 def test_lint_and_schema_routes_delegate_to_operations(tmp_path: Path) -> None:

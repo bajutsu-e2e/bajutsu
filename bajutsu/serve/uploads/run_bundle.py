@@ -25,7 +25,7 @@ import yaml
 
 from bajutsu.common.evidence.redaction import Redactor
 from bajutsu.common.evidence.sink import RunArtifactWriter
-from bajutsu.common.report.load import load_run, rebake
+from bajutsu.common.report.load import load_run, rebake, rerender_html
 from bajutsu.common.run_meta.files import RUN_TOMBSTONE
 from bajutsu.serve.helpers import valid_run_id
 
@@ -106,6 +106,32 @@ def unpack_run(zip_path: Path, staging: Path) -> ImportedRun:
         _raise_server_error(e)
         raise BundleError(f"the run's report cannot be rendered ({type(e).__name__})") from e
     return ImportedRun(run_id=run_id, run_dir=run_dir, manifest=manifest, dropped=dropped)
+
+
+def render_stored_run(run_dir: Path) -> str:
+    """Render the report of a stored run whose files came from a client, such as a worker.
+
+    The renderer reads the files the manifest names, so a name that leaves *run_dir* would put a
+    file of the server's into the page. The import's other bounds on rendering apply too.
+
+    Raises:
+        BundleError: The run names a file outside itself, or breaks another rendering bound.
+        OSError: A file of the run is missing.
+        ValueError: The run model is malformed.
+    """
+    for name in ("manifest.json", "scenario.yaml"):
+        if (run_dir / name).stat().st_size > MAX_MANIFEST_BYTES:
+            raise BundleError(f"the run is too large: {name} is over {MAX_MANIFEST_BYTES} bytes")
+    manifest = _read_json(run_dir / "manifest.json", "manifest.json")
+    _refuse_yaml_aliases(run_dir / "scenario.yaml")
+    try:
+        for path in _linked_paths(manifest):
+            if not _is_relative_artifact_path(path):
+                raise BundleError(f"not a relative artifact path: {path!r}")
+        _check_render_size(run_dir, manifest)
+    except RecursionError as e:
+        raise BundleError("the run's JSON is nested too deeply") from e
+    return rerender_html(run_dir)
 
 
 def _raise_server_error(error: BaseException | None) -> None:
@@ -234,18 +260,22 @@ def _linked_paths(node: Any) -> Iterator[Any]:
         yield from _linked_paths(value)
 
 
+def _is_relative_artifact_path(path: Any) -> bool:
+    return (
+        isinstance(path, str)
+        # A browser strips these before it reads a URL, which would hide a scheme.
+        and path.isprintable()
+        and path == path.strip()
+        and "\\" not in path
+        and not path.startswith("/")
+        and not _SCHEME.match(path)
+        and ".." not in path.split("/")
+    )
+
+
 def _check_artifact_paths(document: Any, files: frozenset[str], *, base: str = "") -> None:
     for path in _linked_paths(document):
-        if not (
-            isinstance(path, str)
-            # A browser strips these before it reads a URL, which would hide a scheme.
-            and path.isprintable()
-            and path == path.strip()
-            and "\\" not in path
-            and not path.startswith("/")
-            and not _SCHEME.match(path)
-            and ".." not in path.split("/")
-        ):
+        if not _is_relative_artifact_path(path):
             raise BundleError(f"not a relative artifact path: {path!r}")
         if base + path not in files:
             raise BundleError(f"an artifact the zip does not hold: {path!r}")

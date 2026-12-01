@@ -576,7 +576,9 @@ bajutsu report --all [--runs runs]     # re-render every run dir (with a manifes
 - `report` re-presents recorded outcomes. It never re-evaluates an assertion or alters a verdict, so it
   sits inside the determinism contract. `serve` uses the **same renderer on view**: it renders
   `report.html` fresh from each run's stored model on every request (falling back to the baked file
-  if the model can't be loaded), so upgrading `serve` refreshes every report with no re-bake.
+  if the model can't be loaded), so upgrading `serve` refreshes every report with no re-bake. This
+  holds for a run kept in the object store too
+  ([self-hosting](self-hosting.md)).
 - **Exits 2** if the run (or, with `--all`, the runs root) has no readable `manifest.json`.
 
 ## `triage`

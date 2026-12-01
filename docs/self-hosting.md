@@ -649,6 +649,15 @@ names the `--host` the server was given, or `127.0.0.1` for a wildcard bind. The
 serves these routes. A server without a bucket switches itself to `--asgi` and says so at
 startup. The URLs carry the port fixed at startup, and such a server refuses `--port 0`.
 
+A run's `report.html` is the exception to the signed URL. The server renders the page from the run's
+`manifest.json` and `scenario.yaml` and serves it at `/runs/<run id>/report.html` itself. The report
+names its screenshots and videos by relative paths, so each one resolves under `/runs/<run id>/` and
+redirects to its own signed URL. A server with a bucket does the same. Rendering reads the run's
+logs and JSON files from the store on each view, but not its images or videos. It lays them out under
+the cache directory for the duration of the view, up to 128 MiB. When the run cannot be rendered, or
+holds more than that, the server redirects to the stored `report.html`. That copy opens without its scripts on a
+server without a bucket, and its images and videos do not load.
+
 The run history comes from the runs table and not from the directory listing. At
 startup the server indexes every run tree under `runs/` into the runs table, under the `default`
 org. The index skips a tree with no readable `manifest.json`. It also skips a run that a job is

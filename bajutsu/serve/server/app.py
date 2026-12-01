@@ -558,7 +558,8 @@ def make_app(state: ServeState) -> FastAPI:  # noqa: C901, PLR0915
         # The actor's org-scoped artifact store: a run in another org's prefix reads as not-found
         # (BE-0015 multi-tenancy). report.html renders on view from the stored model (BE-0068).
         store = state.for_org(state.org_of(_actor(request))).artifacts
-        return _serve_artifact(ops.run_file(store, rel), request)
+        # Off the loop: viewing a report can download the run from the store and render it.
+        return _serve_artifact(await run_in_threadpool(ops.run_file, store, rel), request)
 
     # --- SSE (off_loop) ---
 
