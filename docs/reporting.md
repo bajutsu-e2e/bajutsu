@@ -744,7 +744,7 @@ the target, the action, and the full text. It then asks for confirmation.
 | Input | Behavior |
 |---|---|
 | `--to` | Where the text goes. The forms are listed below the table. |
-| `--url` | Required. Its path must hold `/runs/<runId>/` for this run. |
+| `--url` | Required. Its path holds `/runs/<runId>/`, or it is a share Uniform Resource Locator (URL) of this run. |
 | `--archive-url` | Optional. Links the zip of the run. A query string is refused. |
 | `--marker` | The slot of the sticky comment, `local` by default. |
 | `--author` | The comment's owner, for a token that has no user. |
@@ -769,9 +769,14 @@ Behavior to know:
   A comment needs write access to pull requests or issues. A release needs write access to contents.
 - **A bare `#123` is refused.** In a fork workflow, `origin` names the fork. A guessed repository
   would post to the wrong thread.
-- **Both addresses refuse user information and queries.** A pasted secret would sit there. The
-  thread may be public, so the script never publishes either part. The rule covers `--url` and
-  `--archive-url`. A signed zip address with a query string is thus refused.
+- **Both addresses refuse user information.** A pasted secret would sit there. The thread may be
+  public, so the script never publishes that part.
+- **Queries are refused, apart from a share URL's.** The exception covers `--url`. It accepts a
+  [share URL](web-ui.md#share-a-run-scenario-or-step-by-url). The names are
+  `tab`, `run`, `scenario`, `step`, and `org`. Each appears at most once. Each value holds the
+  characters of ids and slugs. A `scenario` value may also hold one `/`. A `run` value must equal
+  the posted run's id. The path may be `/` when the query holds `tab=evidence` and `run`.
+  `--archive-url` refuses every query string. A signed zip address is thus refused.
 - **A marker cannot start with `bajutsu_`.** That prefix marks a server API key. A marker takes
   letters and digits, plus dots, hyphens, and underscores.
 - **Run text cannot change the comment's markup.** Each scenario name and reason sits in a code span.

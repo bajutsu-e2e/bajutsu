@@ -7,7 +7,7 @@
 |---|---|
 | 提案 | [BE-0544](BE-0544-serve-evidence-share-url-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0544") |
 | トピック | Web UI のホスティング |
 <!-- /BE-METADATA -->
@@ -133,14 +133,23 @@ URL が変えるのは、画面に表示する内容だけです。Large Languag
 > 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
 > ともに記録します。
 
-- [ ] レポートのテンプレートへの、シナリオとステップの属性の追加
-- [ ] URL の表示（run、シナリオ、ステップ、箇所を表示できない場合の案内）
-- [ ] URL の作成（アドレスバーと **Copy link** ボタン）
-- [ ] GitHub ログインをまたぐ行き先の保持
-- [ ] organization の切り替えと、見つからない場合の表示
-- [ ] `scripts/post_run_url.py` のクエリの許可リスト
-- [ ] テスト（URL の解析、レポートの属性、スクリプトの許可リスト、`serve` の UI シナリオ）
-- [ ] 文書（`docs/web-ui.md`、`docs/reporting.md` と `docs/ja/` の対訳）
+- [x] レポートのテンプレートへの、シナリオとステップの属性の追加
+- [x] URL の表示（run、シナリオ、ステップ、箇所を表示できない場合の案内）
+- [x] URL の作成（アドレスバーと **Copy link** ボタン）
+- [x] GitHub ログインをまたぐ行き先の保持
+- [x] organization の切り替えと、見つからない場合の表示
+- [x] `scripts/post_run_url.py` のクエリの許可リスト
+- [x] テスト（URL の解析、レポートの属性、スクリプトの許可リスト、`serve` の UI シナリオ）
+- [x] 文書（`docs/web-ui.md`、`docs/reporting.md` と `docs/ja/` の対訳）
+
+ログ：2026-12-01 の記録です。
+
+すべての単位を実装しました。上の設計と異なる点は次の 2 つです。
+
+| 異なる点 | 内容 |
+|---|---|
+| サーバー構成のレポート | サーバー構成のバックエンドも表示のたびに生成します。箇所を表示できない案内が出るのは、保存済みのファイルを返す場合です |
+| `runsOn` の条件で分かれた run | 証跡を `run-NN` の下に置きます。`scenario` の値はそのディレクトリも含みます |
 
 ## 参考
 

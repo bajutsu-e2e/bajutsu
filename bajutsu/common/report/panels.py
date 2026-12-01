@@ -6,6 +6,7 @@ panels together.
 
 from __future__ import annotations
 
+import itertools
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -387,6 +388,24 @@ def _trace_panel(run_dir: Path | None, art: Artifact) -> dict[str, Any]:
     }
 
 
+def _evidence_dir(r: RunResult) -> str | None:
+    """The scenario's evidence directory inside the run, which a share URL names (BE-0544).
+
+    A `--browsers` pass or a `runsOn` run nests `<sid>` under its own directory, which only the
+    re-rooted artifact paths record. None when the directory cannot be told apart from a sibling's.
+    """
+    if not r.sid:
+        return None
+    for a in itertools.chain(r.artifacts, *(step.artifacts for step in r.steps)):
+        parts = a.name.split("/")
+        if r.sid in parts[:-1]:
+            return "/".join(parts[: parts.index(r.sid) + 1])
+    if r.engine:
+        return f"{r.engine}/{r.sid}"
+    # Runs that `runsOn` conditions formed share one `sid`, so a bare one would be ambiguous.
+    return None if r.coordinates else r.sid
+
+
 def _scenario_data(
     r: RunResult,
     run_dir: Path | None,
@@ -433,6 +452,7 @@ def _scenario_data(
         panels.append(_trace_panel(run_dir, trace))
     return {
         "name": r.scenario,
+        "evidence_dir": _evidence_dir(r),
         # The run's coordinates when `runsOn` conditions formed it (BE-0452), shown beside the name
         # so one scenario's runs read apart; empty for a run no condition formed.
         "coordinates": r.coordinates,

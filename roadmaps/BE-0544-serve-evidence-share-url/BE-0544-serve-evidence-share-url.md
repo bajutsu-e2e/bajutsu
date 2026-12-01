@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0544](BE-0544-serve-evidence-share-url.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0544") |
 | Topic | Hosting the web UI |
 <!-- /BE-METADATA -->
@@ -131,14 +131,22 @@ The URL changes what a screen shows. The change adds no Large Language Model (LL
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Scenario and step attributes in the report template.
-- [ ] Following a URL: run, scenario, step, and the unavailable-spot notice.
-- [ ] Making a URL: the address bar and the **Copy link** buttons.
-- [ ] Keeping the destination across the GitHub sign-in.
-- [ ] Organization switching and the not-found message.
-- [ ] The query allowlist in `scripts/post_run_url.py`.
-- [ ] Tests: URL parsing, report attributes, the script's allowlist, and the `serve` UI scenarios.
-- [ ] Documentation: `docs/web-ui.md`, `docs/reporting.md`, and their `docs/ja/` mirrors.
+- [x] Scenario and step attributes in the report template.
+- [x] Following a URL: run, scenario, step, and the unavailable-spot notice.
+- [x] Making a URL: the address bar and the **Copy link** buttons.
+- [x] Keeping the destination across the GitHub sign-in.
+- [x] Organization switching and the not-found message.
+- [x] The query allowlist in `scripts/post_run_url.py`.
+- [x] Tests: URL parsing, report attributes, the script's allowlist, and the `serve` UI scenarios.
+- [x] Documentation: `docs/web-ui.md`, `docs/reporting.md`, and their `docs/ja/` mirrors.
+
+Log:
+
+- 2026-12-01: Shipped every unit. Two points differ from the design above.
+  - The server backend also renders a report on view. The notice for a missing spot thus appears
+    where that backend falls back to the stored file.
+  - A run split by `runsOn` conditions nests its evidence under `run-NN`. The `scenario` value
+    carries that directory too.
 
 ## References
 
