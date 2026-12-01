@@ -9,6 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0527") |
+| Implementing PR | [#2679](https://github.com/bajutsu-e2e/bajutsu/pull/2679) (units 1–2) |
 | Topic | Scenario authoring features |
 | Related | [BE-0464](../BE-0464-web-navigate-step/BE-0464-web-navigate-step.md), [BE-0265](../BE-0265-text-editing-steps/BE-0265-text-editing-steps.md), [BE-0489](../BE-0489-paste-step/BE-0489-paste-step.md), [BE-0128](../BE-0128-device-step-capability-preflight/BE-0128-device-step-capability-preflight.md), [BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities.md), [BE-0062](../BE-0062-playwright-codegen/BE-0062-playwright-codegen.md) |
 <!-- /BE-METADATA -->
@@ -252,7 +253,7 @@ then do nothing. The run's preflight would have blocked that call.
 Log:
 
 - Proposed.
-- PR_LINK — Shipped units 1 and 2. The `press` step loads with its fourteen-key vocabulary, a
+- [#2679](https://github.com/bajutsu-e2e/bajutsu/pull/2679) — Shipped units 1 and 2. The `press` step loads with its fourteen-key vocabulary, a
   `count` capped at 50, and an optional `into`. Preflight gates each key on its own `pressKey.<Key>`
   token through `app:` blocks and interrupts, and refuses a `press` inside `web:` by location. Every
   driver gains `press_key`. The web backend and the fake driver declare all fourteen tokens, and the

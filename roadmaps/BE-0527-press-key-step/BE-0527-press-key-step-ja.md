@@ -9,6 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0527") |
+| 実装 PR | [#2679](https://github.com/bajutsu-e2e/bajutsu/pull/2679)（単位 1–2） |
 | トピック | シナリオ記述機能 |
 | 関連 | [BE-0464](../BE-0464-web-navigate-step/BE-0464-web-navigate-step-ja.md)、[BE-0265](../BE-0265-text-editing-steps/BE-0265-text-editing-steps-ja.md)、[BE-0489](../BE-0489-paste-step/BE-0489-paste-step-ja.md)、[BE-0128](../BE-0128-device-step-capability-preflight/BE-0128-device-step-capability-preflight-ja.md)、[BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities-ja.md)、[BE-0062](../BE-0062-playwright-codegen/BE-0062-playwright-codegen-ja.md) |
 <!-- /BE-METADATA -->
@@ -177,7 +178,7 @@ web ビューのコンテキストドライバーは、テキスト編集ステ�
 ログ：
 
 - 提案。
-- PR_LINK — 単位 1 と 2 を実装しました。`press` ステップは 14 キーの語彙、上限 50 の `count`、省略できる
+- [#2679](https://github.com/bajutsu-e2e/bajutsu/pull/2679) — 単位 1 と 2 を実装しました。`press` ステップは 14 キーの語彙、上限 50 の `count`、省略できる
   `into` を持ってロードされます。preflight は、キーごとに `pressKey.<Key>` トークンで `app:` ブロックと
   割り込みの中まで判定し、`web:` 内の `press` は位置で拒否します。すべてのドライバーに `press_key`
   が加わりました。web バックエンドとフェイクドライバーは 14 個のトークンをすべて宣言し、actionLog は
