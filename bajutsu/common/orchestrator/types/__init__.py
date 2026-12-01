@@ -41,6 +41,7 @@ from .device_control import DeviceControl
 from .drained_interruption_events import DrainedInterruptionEvents
 from .ignored_setting import IgnoredSetting
 from .mailbox_reader import MailboxReader, MailboxTimeout
+from .parallel_exchange import ParallelExchange
 from .real_clock import RealClock
 from .resolved_alert_rule import ResolvedAlertRule
 from .run_result import RunResult
@@ -71,6 +72,7 @@ __all__ = [
     "MailboxReader",
     "MailboxTimeout",
     "NetworkSource",
+    "ParallelExchange",
     "ProgressFn",
     "RealClock",
     "RelaunchFn",

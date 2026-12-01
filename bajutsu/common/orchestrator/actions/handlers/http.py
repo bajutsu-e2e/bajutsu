@@ -1,8 +1,13 @@
 """The `http` step: issue an HTTP request (test-data setup, webhook triggers, API calls) and
-optionally save the response body (`saveBody`) to vars.*. With `timeout`, the request repeats until
+optionally save the response body (`saveBody`) and status (`saveStatus`) to vars.*. With `timeout`, the request repeats until
 the expected status (BE-0515)."""
 
 from __future__ import annotations
+
+import urllib.error
+import urllib.request
+from http.client import HTTPException
+from urllib.request import Request
 
 from bajutsu.common.cancellation import CancelSource, RunCancelled, not_cancelled
 from bajutsu.common.drivers import base
@@ -16,21 +21,35 @@ _REQUEST_TIMEOUT = 30.0
 _HTTP_POLL = 1.0
 
 
-def _send(request: HttpRequest, timeout: float) -> tuple[int, str]:
-    """Issue the request once and return the status and body, whatever the status is."""
-    import urllib.error
-    import urllib.request
-    from http.client import HTTPException
+class _HttpError(base.SelectorError):
+    """A request that got no response. `kind` names why without quoting the URL or the error,
+    which a `parallel` step's reason must not do (BE-0522)."""
 
+    def __init__(self, message: str, kind: str) -> None:
+        super().__init__(message)
+        self.kind = kind
+
+
+def _prepare(request: HttpRequest) -> Request:
+    """Build the request, refusing any protocol but http/https."""
     if not request.url.startswith(("http://", "https://")):
-        raise base.SelectorError(f"http: only http/https URLs are allowed, got {request.url!r}")
-
-    req = urllib.request.Request(  # noqa: S310 (scheme restricted to http/https above)
+        raise _HttpError(
+            f"http: only http/https URLs are allowed, got {request.url!r}", "disallowed protocol"
+        )
+    return Request(  # noqa: S310 (scheme restricted to http/https above)
         request.url,
         data=request.body.encode("utf-8") if request.body else None,
         headers=dict(request.headers or {}),
         method=request.method,
     )
+
+
+def _error_kind(cause: object) -> str:
+    return "timeout" if isinstance(cause, TimeoutError) else "request error"
+
+
+def _fetch(req: Request, timeout: float) -> tuple[int, str]:
+    """Send a prepared request once and return the status and body, whatever the status is."""
     # `OSError` / `HTTPException` as well as `URLError`: urllib wraps only a failure to send, so a
     # read timeout or a dropped connection would otherwise escape the step's own failure handling.
     try:
@@ -40,15 +59,26 @@ def _send(request: HttpRequest, timeout: float) -> tuple[int, str]:
         except urllib.error.HTTPError as e:
             return e.code, e.read().decode("utf-8", errors="replace")
     except urllib.error.URLError as e:
-        raise base.SelectorError(f"http: request failed: {e.reason}") from e
+        raise _HttpError(f"http: request failed: {e.reason}", _error_kind(e.reason)) from e
     except (OSError, HTTPException) as e:
-        raise base.SelectorError(f"http: request failed: {e!r}") from e
+        raise _HttpError(f"http: request failed: {e!r}", _error_kind(e)) from e
 
 
-def _store_body(http: HttpRequest, body: str, bindings: dict[str, str] | None) -> None:
-    """Apply `saveBody` to the body of a response that passed the status check."""
-    if http.save_body is not None and bindings is not None:
+def _send(request: HttpRequest, timeout: float) -> tuple[int, str]:
+    """Issue the request once and return the status and body, whatever the status is."""
+    return _fetch(_prepare(request), timeout)
+
+
+def _store_response(
+    http: HttpRequest, status: int, body: str, bindings: dict[str, str] | None
+) -> None:
+    """Apply `saveBody` / `saveStatus` to a response whose variables the step keeps."""
+    if bindings is None:
+        return
+    if http.save_body is not None:
         bindings[f"vars.{http.save_body}"] = body
+    if http.save_status is not None:
+        bindings[f"vars.{http.save_status}"] = str(status)
 
 
 def _await_status(http: HttpRequest, timeout: float, clock: Clock, cancelled: CancelSource) -> str:
@@ -100,18 +130,21 @@ def _do_http(
     clock: Clock | None = None,
     cancelled: CancelSource = not_cancelled,
 ) -> None:
-    """Execute an HTTP request and optionally save the response body to vars.*.
+    """Execute an HTTP request and optionally save the response body and status to vars.*.
 
     `clock` and `cancelled` matter only under `http.timeout`: the run loop passes its own, while a
     caller with no run loop (the REPL) waits on the real clock.
     """
     if http.timeout is not None:
         body = _await_status(http, http.timeout, clock or RealClock(), cancelled)
+        # A wait returns only on the awaited status, which `_check_timeout` requires.
+        assert http.status is not None
+        status = http.status
     else:
         status, body = _send(http, _REQUEST_TIMEOUT)
         if http.status is not None and status != http.status:
             raise base.SelectorError(f"http: expected status {http.status}, got {status}")
-    _store_body(http, body, bindings)
+    _store_response(http, status, body, bindings)
 
 
 @_handler("http")

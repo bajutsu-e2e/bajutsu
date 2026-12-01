@@ -347,7 +347,7 @@ def test_http_wait_runs_without_a_selection_state() -> None:
     bindings: dict[str, str] = {}
     with _serving(_status_sequence_handler([200], calls)) as port:
         step = _wait_scenario(port, saveBody="resp").steps[0]
-        _do_clocked_step(step, FakeClock(), bindings, not_cancelled, None)
+        _do_clocked_step(step, FakeClock(), bindings, not_cancelled, None, None)
     assert bindings == {"vars.resp": "body-200"}
 
 
@@ -444,3 +444,53 @@ def test_pbcopy_cmd() -> None:
     from bajutsu.common.backend_cli.simctl import pbcopy_cmd
 
     assert pbcopy_cmd("U") == ["xcrun", "simctl", "pbcopy", "U"]
+
+
+# --- saveStatus (BE-0522) ---
+
+
+@pytest.mark.parametrize("status", [200, 404, 500])
+def test_http_save_status_stores_the_status_as_text(status: int) -> None:
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            self.send_response(status)
+            self.end_headers()
+            self.wfile.write(b"x")
+
+        def log_message(self, *args: object) -> None:
+            pass
+
+    bindings: dict[str, str] = {}
+    with _serving(Handler) as port:
+        http_handler._do_http(
+            HttpRequest(url=f"http://127.0.0.1:{port}/", saveStatus="code", saveBody="resp"),
+            bindings,
+        )
+    assert bindings == {"vars.code": str(status), "vars.resp": "x"}
+
+
+def test_http_save_status_must_differ_from_save_body() -> None:
+    with pytest.raises(ValueError, match="saveStatus and saveBody must name different"):
+        Step.model_validate({"http": {"url": "https://x", "saveBody": "a", "saveStatus": "a"}})
+
+
+def test_http_save_status_with_a_wait_stores_the_awaited_status() -> None:
+    calls: list[int] = []
+    bindings: dict[str, str] = {}
+    with _serving(_status_sequence_handler([404, 200], calls)) as port:
+        http_handler._do_http(
+            HttpRequest(url=f"http://127.0.0.1:{port}/", status=200, timeout=30, saveStatus="code"),
+            bindings,
+            FakeClock(),
+        )
+    assert bindings == {"vars.code": "200"}
+
+
+def test_http_status_mismatch_saves_nothing() -> None:
+    # A `parallel` stores on failure (BE-0522); a single `http` step does not.
+    bindings: dict[str, str] = {}
+    with _serving(_status_sequence_handler([500], [])) as port, pytest.raises(base.SelectorError):
+        http_handler._do_http(
+            HttpRequest(url=f"http://127.0.0.1:{port}/", status=200, saveStatus="code"), bindings
+        )
+    assert bindings == {}

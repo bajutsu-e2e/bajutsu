@@ -29,6 +29,8 @@ def _iter_steps(steps: list[Step]) -> Iterator[Step]:
             yield from _iter_steps(step.app.steps)
         elif step.group is not None:
             yield from _iter_steps(step.group.steps)
+        elif step.parallel is not None:
+            yield from _iter_steps(step.parallel.steps)
         elif step.steps is not None:
             yield from _iter_steps(step.steps)
 

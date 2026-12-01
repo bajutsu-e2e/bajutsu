@@ -191,6 +191,13 @@ def _step_desc_parts(action: str, payload: Any) -> list[Part]:  # noqa: C901, PL
             ("", " — "),
             ("str", str(payload["reason"])),
         ]
+    if action == "parallel":
+        out = [("num", str(len(payload.get("steps") or []))), ("", " requests")]
+        expected = payload.get("statusCounts")
+        if expected:
+            wanted = ", ".join(f"{status}: {n}" for status, n in expected.items())
+            out += [("", " · expecting "), ("str", wanted)]
+        return out
     if action == "relaunch":
         return [("", "relaunch")]
     if action in ("navigate", "openUrl"):

@@ -260,6 +260,15 @@ def _step_run_row(
             else None
         ),
         "warnings": list(out.warnings),
+        "parallel_exchanges": [
+            {
+                "position": e.position,
+                "start": f"+{e.start_offset_s:.3f}s",
+                "duration": f"{e.duration_s:.3f}s",
+                "result": str(e.status) if e.status is not None else e.error,
+            }
+            for e in out.parallel_exchanges
+        ],
         "group": group,
         "group_id": group_id,
     }

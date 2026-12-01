@@ -70,6 +70,7 @@ if TYPE_CHECKING:
     from .for_each import ForEach
     from .group import Group
     from .if_ import If
+    from .parallel import Parallel
     from .web import Web
 
 
@@ -159,6 +160,8 @@ class Step(_Model):
     if_: If | None = Field(default=None, alias="if")
     for_each: ForEach | None = Field(default=None, alias="forEach")
     group: Group | None = None
+    # `http` steps released together (BE-0522).
+    parallel: Parallel | None = None
     capture: list[str] | None = None
     extract: dict[str, Extract] | None = None
     name: str | None = None
