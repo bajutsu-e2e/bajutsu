@@ -91,7 +91,7 @@ def read_exchanges_via_store(
             # Build the batch before extending: a `NetworkExchange` mid-list that fails validation
             # must drop the *whole* file's batch, not just the entries seen before it — matching
             # `bajutsu.analysis.coverage.read_exchanges`'s "a bad entry never leaves a half-read batch".
-            batch = [NetworkExchange.model_validate(e) for e in data if isinstance(e, dict)]
+            batch = _coverage.app_exchanges(data)
         except ValueError:
             continue
         exchanges.extend(batch)

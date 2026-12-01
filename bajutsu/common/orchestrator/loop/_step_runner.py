@@ -17,11 +17,13 @@ from bajutsu.common.orchestrator.actions import (
     _step_label,
 )
 from bajutsu.common.orchestrator.actions.handlers.eval_ import record_eval
+from bajutsu.common.orchestrator.actions.handlers.http import record_http_secret
 from bajutsu.common.orchestrator.actions.handlers.parse_json import (
     record_parse_json,
     target_names,
 )
 from bajutsu.common.orchestrator.evidence_rules import _collect_captures, _kind_of, _run_extract
+from bajutsu.common.orchestrator.step_exchanges import current_recorder
 from bajutsu.common.orchestrator.substitution import _interp_step, _resolve_system_alert
 from bajutsu.common.orchestrator.types import (
     AlertEvent,
@@ -863,6 +865,11 @@ class _StepRunner:
         start: float,
     ) -> str | None:
         prefix = f"{self.cfg.phase}-" if self.cfg.phase else ""
+        # The handler signature carries neither, so the recorder learns which step its next
+        # exchange belongs to before the `http` handler runs (BE-0524).
+        exchanges = current_recorder() if step.http is not None else None
+        if exchanges is not None:
+            exchanges.at(self.cfg.phase, idx)
         # Every declared target's own steps nest under its own name once the scenario declares a
         # second one — otherwise two targets' steps would sit in the same flat `<sid>/<stepId>/`
         # folders with nothing but `manifest.json`'s own `StepOutcome.target` to tell them apart.
@@ -1548,6 +1555,16 @@ class _StepRunner:
                 record_parse_json(
                     step.parse_json,
                     parse_json_names,
+                    self.state.bindings,
+                    self.state.derived,
+                    completed=outcome.ok,
+                )
+            # Marked before the capture too: a token a secret-bearing request received must be
+            # masked in this step's own evidence and the exchange the pipeline writes (BE-0524).
+            if step.http is not None:
+                record_http_secret(
+                    step.http,
+                    exchanges.latest(self.cfg.phase, idx) if exchanges is not None else None,
                     self.state.bindings,
                     self.state.derived,
                     completed=outcome.ok,
