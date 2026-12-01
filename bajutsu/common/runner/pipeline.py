@@ -2505,6 +2505,9 @@ def run_all(
             host-device round trips, and (on Android) which fell back to a subprocess — attributed
             to the step it happened during. False (the default) writes nothing; diagnostic only,
             never on the verdict path.
+        pattern_counter: The run's `redact.patterns` match counter (BE-0539).
+        patterns: The `redact.patterns` rules to apply instead of the union of `targets`' own,
+            for a run that never started and so pooled no target.
         step_gate: `bajutsu run --step`: the pause hook the step loop calls at each step boundary.
             It may raise `RunCancelled` to end the run and never chooses a verdict. None (the
             default) never pauses.
