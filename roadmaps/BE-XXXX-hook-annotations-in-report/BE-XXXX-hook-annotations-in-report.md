@@ -1,6 +1,6 @@
 **English** · [日本語](BE-XXXX-hook-annotations-in-report-ja.md)
 
-# BE-XXXX — Attach external tools' findings to a run as annotations that never affect the verdict
+# BE-XXXX — Gather chosen `hooks` logs into the report as annotations that never affect the verdict
 
 <!-- BE-METADATA -->
 | Field | Value |
@@ -10,125 +10,113 @@
 | Status | **Approved** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
 | Topic | Verification & coverage |
-| Related | [BE-0040](../BE-0040-ai-assertions/BE-0040-ai-assertions.md), [BE-0099](../BE-0099-webhook-run-notifications/BE-0099-webhook-run-notifications.md), [BE-0196](../BE-0196-ai-usage-cost-ledger/BE-0196-ai-usage-cost-ledger.md), [BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary.md), [BE-0392](../BE-0392-scenario-before-after-hooks/BE-0392-scenario-before-after-hooks.md), [BE-0452](../BE-0452-target-config-restructure/BE-0452-target-config-restructure.md), [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md), [BE-0492](../BE-0492-worker-command-execution-policy/BE-0492-worker-command-execution-policy.md), [BE-0501](../BE-0501-scenario-command-hooks/BE-0501-scenario-command-hooks.md) |
+| Related | [BE-0040](../BE-0040-ai-assertions/BE-0040-ai-assertions.md), [BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary.md), [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md), [BE-0501](../BE-0501-scenario-command-hooks/BE-0501-scenario-command-hooks.md) |
 <!-- /BE-METADATA -->
 
 ## Introduction
 
-A run's pass or fail comes from deterministic assertions alone. Teams also run reviews outside that verdict. Examples are an accessibility checker, a perceptual comparison of screenshots, a human reviewer, and a generative model that judges whether a layout looks broken.
+The `hooks` block of a config names external commands that run before or after a scenario or a run. [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md) introduced that block. This item lets an `afterScenario` or `afterRun` entry carry an annotation name under a new `annotate` key.
 
-This item lets an `afterScenario` or `afterRun` hook write such findings as annotation files. Bajutsu validates the files, masks them, and stores them in the run directory. It then shows them in `report.html` and in `serve`, under a heading that says they are not part of the verdict.
+`report.html` gathers the named entries into a panel titled "Annotations (not part of the verdict)". Each row shows the name, how the command ended, and a link to that entry's log file.
 
-An annotation never changes the manifest's `ok`, the exit code, or the JUnit and Common Test Report Format (CTRF) results. Bajutsu calls no model and reads no annotation when it decides the verdict. It parses a file that a hook wrote and nothing more, so prime directive 1 (AI never judges) holds by construction.
+Bajutsu does not parse the log, and it defines no schema for recording an annotation. An annotation entry may exit nonzero or time out, and the run's verdict stays the same.
 
 ## Motivation
 
-Some qualities resist a deterministic assertion. Examples are whether a message reads well, whether a footer overlaps the body, and what an accessibility checker reports. Teams review these anyway, with tools Bajutsu does not run.
+A run's pass or fail comes from deterministic assertions alone. Teams also review outside that verdict. Examples are an accessibility checker and a perceptual comparison of screenshots. Another is a generative model that judges layouts.
 
-Today those findings live elsewhere, apart from the run that produced them. A reader cannot tell which run, scenario, or screenshot a finding concerns without searching.
+An `afterScenario` entry can already run such a tool. Bajutsu saves the command's standard output and standard error in the run directory. The report links that log under `hook commands`. Two problems remain.
 
-Hooks already receive the run directory through `BAJUTSU_RUN_DIR`, so a hook can write a file next to the evidence. Bajutsu does not read that file, and no report shows it.
+- The block covers the whole run. Review findings mix with teardown logs, such as stopping a server or deleting data. A reader has to search for the scenario a finding concerns.
+- A reviewing tool that exits nonzero on a finding fails the scenario, as any `hooks` command does. Avoiding that takes a wrapper script that discards the exit code.
 
-A finding cannot join the verdict. [BE-0040](../BE-0040-ai-assertions/BE-0040-ai-assertions.md) stays Deferred because a model that decides pass or fail makes the verdict non-reproducible. This item takes the other path: Bajutsu displays the finding and never decides on it.
+Receiving findings through a schema that Bajutsu defines does not solve this. External tools each have their own output format. Matching a schema takes a change to the tool or a conversion script. Teams cannot keep up that work as the number of tools grows.
 
-**The outcome to check after shipping.** A hook writes an annotation with status `concern` and a link to a screenshot. The scenario's section in `report.html` then shows that annotation beside the screenshot. The verdict stays the same as in a run whose hook wrote no annotation. The comparison covers the manifest `ok` and each scenario's status, the exit code, and each test's status in JUnit and CTRF. It normalizes timing fields and the run id first.
+**The outcome to check after shipping** is as follows. Suppose an `afterScenario` entry carries `annotate` and runs a tool that exits nonzero. The scenario's section of the report then shows the name, the exit code, and a link to the log. The tool needs no change. The run's verdict stays the same as in a run without the entry.
 
 ## Detailed design
 
-The design has five units. Each unit owns one concern, and no two overlap.
+The design has four units.
 
-### 1. The channel: where a hook writes
+### 1. The config key
 
-Every `afterScenario` and `afterRun` entry gets a new environment variable, `BAJUTSU_ANNOTATIONS_DIR`. It names a fresh, empty directory, as `BAJUTSU_OUTPUT` names a fresh file. A hook writes up to a capped number of `<name>.json` files there.
+A `hooks` entry gains an optional string key, `annotate`. Its value is the name the report shows.
 
-- **The phase sets the scope.** Files from an `afterScenario` entry belong to that scenario. Files from an `afterRun` entry belong to the run. A file cannot claim a different scope.
-- **The directory works under `sandbox`.** [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md) leaves `BAJUTSU_RUN_DIR` unset there and mounts the raw `out/` area writable. The annotations directory is a directory under that `out/` area, and Bajutsu rewrites `BAJUTSU_ANNOTATIONS_DIR` to its path inside the container. Bajutsu hands the directory to the container's user (`grant_container_access`) the same way it hands over the `BAJUTSU_OUTPUT` file, so a root worker's `nobody` container can write into it.
-- **The worker controls evidence access.** The `sandbox` mode of [BE-0492](../BE-0492-worker-command-execution-policy/BE-0492-worker-command-execution-policy.md) keeps a distrusted config's commands away from the host. Run evidence includes screenshots, video, and archives that Bajutsu writes without masking. The container also keeps outbound network access. A command that reads the run directory can send that evidence elsewhere. Hence the config cannot turn the mount on. `worker.yaml` gains an optional `sandboxEvidence` list that names config sources (`uploaded`, `remote`, `operator`). The list is empty by default.
-- **A listed source gets a mount.** Bajutsu mounts the run directory read-only as it starts a target's container. That container serves the whole run. Bajutsu first creates the run directory owner-only (`prepare_run_dir`), because Docker would create a missing bind-mount source as root. It points `BAJUTSU_RUN_DIR` at the mount for `afterScenario` and `afterRun` entries alone. The container cannot change any evidence through a read-only mount. Every entry in the container can still read the mount, whatever its phase. The variable names the path for after-phase entries, and it is not an access boundary.
-- **No mount otherwise.** Bajutsu skips the mount for a source that the list leaves out. A root worker gets no mount either. Its `nobody` container cannot read the owner-only run directory. In both cases Bajutsu leaves `BAJUTSU_RUN_DIR` and `BAJUTSU_SCENARIO_DIR` unset and logs a warning. The hook can still write annotations, but it cannot read the evidence.
-- **The scenario's evidence directory.** An `afterScenario` entry also gets `BAJUTSU_SCENARIO_DIR`, the scenario's directory inside the run directory, as a container path under `sandbox`.
-- **No other phase gets the variable.** A `beforeRun` or `beforeScenario` entry has no evidence to review yet.
-- **A run with no artifact sink gets no variable.** A run whose hooks have no run artifact writer (`repl`) sets no `BAJUTSU_ANNOTATIONS_DIR`, since Bajutsu has nowhere to store the annotations. The ingest in unit 3 writes through that sink alone.
-
-### 2. The schema
-
-Each file holds one JSON object. Bajutsu validates it against a schema and requires nothing beyond that.
-
-```json
-{
-  "source": "layout-review",
-  "items": [
-    {
-      "id": "layout_intact",
-      "status": "concern",
-      "note": "The footer overlaps the body text.",
-      "evidence": ["after.png"]
-    }
-  ]
-}
+```yaml
+targets:
+  web:
+    hooks:
+      afterScenario:
+        - cmd: "a11y-check --scenario \"$BAJUTSU_SCENARIO\""
+          annotate: Accessibility
 ```
 
-| Field | Rule |
+| Rule | Detail |
 |---|---|
-| `source` | A short string naming the tool or reviewer. Shown as the label, escaped on display like `note`, in text and attribute context alike. |
-| `items[].id` | A short identifier, unique within the file, escaped on display the same way. |
-| `items[].status` | `ok`, `concern`, `info`, or `error`. `error` means the reviewing tool failed, not the app. |
-| `items[].note` | Plain text. Bajutsu escapes it on display and never renders markup. |
-| `items[].evidence` | Optional paths inside the run directory, relative to the scenario's directory for an `afterScenario` entry and to the run directory for an `afterRun` entry. A path that resolves outside the run directory, or names no regular file, is dropped with a warning. Bajutsu escapes the path text it renders, the same way. |
+| Where it applies | `afterScenario` and `afterRun` entries. As with `on`, a `before` list that carries it fails to load. |
+| Value | A non-empty string. Several entries may share one name. |
+| Combination | `use`, `on`, `when`, `timeout`, `mask`, and the other existing keys keep their meaning. |
+| Where it is declared | The target's config, a scenario's own `hooks` ([BE-0501](../BE-0501-scenario-command-hooks/BE-0501-scenario-command-hooks.md)), and a `hooks` component |
 
-The status words avoid `pass` and `fail` on purpose. Next to the verdict, a `fail` reads as a verdict. That misreading is what this item exists to prevent. The file size, the number of files per entry, the item count, and the note length have caps. Bajutsu reads the files in sorted name order, and a file past the file-count cap is recorded as skipped like any other refusal.
+The external tool owes Bajutsu nothing. Its standard output and standard error become the annotation's log as they are. For a tool that writes its result to a file, the entry's command prints that file.
 
-### 3. Ingest and storage
+### 2. How an entry's ending counts
 
-After an entry ends, Bajutsu reads the directory and validates each file. Bajutsu opens each file the way [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md) opens a raw log. It refuses a symbolic link or any file that is not a regular file. It accepts a `<name>` that is a single safe path segment, ignores subdirectories, and refuses `skipped.json` as a reserved name. Bajutsu records each refusal as a skipped file. It writes the parsed, validated object, never the file's raw text. The write goes through the structured JSON write (`write_json`) of the artifact sink that [BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary.md) defines. The sink masks bound secret values in the note text. Bajutsu then removes the entry's annotations directory from the raw area.
+What the command does while it runs never fails the scenario or the run for an `annotate` entry.
 
-The written file lands in one of two places under the run directory:
+| What happened | Effect on the verdict | Shown in the panel |
+|---|---|---|
+| Exit 0 | None | Exit code 0 |
+| Nonzero exit | None | The exit code |
+| `timeout` exceeded | None | Timed out |
+| A refusal before the command starts (the worker's policy, an unknown `use`) | Fails, as in BE-0491 | The reason |
+| A malformed `$BAJUTSU_OUTPUT` file | Fails, as in BE-0491 | The reason |
 
-- `annotations/run/<owner>/<entry>/` for a run-level entry
-- `annotations/[<pass>/]scenario/<NN-slug>/<owner>/<entry>/` for a scenario-level entry
+The last two rows keep failing. Each comes from a mistake in the config or the setup, not a review. Entries that lack the key behave as before.
 
-| Segment | Meaning |
-|---|---|
-| `<pass>` | One pass of a matrix run: the engine under `--browsers`, or `run-NN` under a `runsOn` matrix ([BE-0452](../BE-0452-target-config-restructure/BE-0452-target-config-restructure.md)). It applies to scenario-level entries alone, and a run without a matrix omits it. |
-| `<NN-slug>` | The scenario's evidence id. |
-| `<owner>` | The entry's target, or the fixed name `_scenario` for a scenario's own list ([BE-0501](../BE-0501-scenario-command-hooks/BE-0501-scenario-command-hooks.md)). |
-| `<entry>` | The entry's name (`<alias>.<name>` for a component's entry), or its position in the list when it has none. |
+A broken reviewing tool thus leaves the run passing. A reader notices through the exit code and the log. A team that requires the tool to run checks that in a separate entry that lacks the key.
 
-Today the hook context carries the pass under `--browsers` alone. This item also hands it `run-NN` under a `runsOn` matrix. No two entries, owners, or passes then overwrite each other.
+### 3. The record
 
-A file that fails validation does not fail the run. Bajutsu skips the file and logs a warning. It also lists the file name and the reason in that entry's own `skipped.json`, beside the annotations it accepted. The report shows what Bajutsu left out. The list stays out of the hook record, because the hook record goes into `manifest.json`.
+The run's `manifest.json` already holds a record for each `hooks` entry. Each record of an `annotate` entry adds the name and how the command ended: an exit code or a timeout.
 
-The ingest is a pure function of the files. An offline `bajutsu report <run>` re-render reads the stored `annotations/` directory and shows the same panels. `afterRun` runs before the report assembly, so the first render already includes run-level annotations.
+Log capture reuses BE-0491 unchanged. Bajutsu writes the log under `hooks/`. The artifact sink of [BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary.md) masks secret values on the way. This item adds no directory, environment variable, or file format.
+
+An offline `bajutsu report <run>` can draw the same panel again from the manifest alone.
 
 ### 4. Presentation
 
-`report.html` and the `serve` run view get a panel titled "External annotations (not part of the verdict)". The panel sits at scenario level and at run level.
+`report.html` gains the panel titled "Annotations (not part of the verdict)".
 
-- The panel uses a neutral color, never the green and red of the verdict.
-- No annotation counts toward the pass and fail totals, and none appears in the verdict row.
-- Each item shows its `source`, status, note, and evidence links. A link opens the evidence inside the run.
-- A `concern` looks distinct from an `info`, yet it stays one visual step away from the verdict.
+- An `afterScenario` entry appears in its scenario's section. An `afterRun` entry appears at run level.
+- Each row shows the name, the entry's label, how the command ended, and the log link.
+- The panel uses neutral styling, never the green and red of the verdict. No row counts toward the pass and fail totals.
+- The name comes from a config, so the report escapes it like any other label.
+- An entry that `on` or `when` skipped does not appear in the panel. The existing `hook commands` block still records the skip.
 
-### 5. Verdict isolation
+The `hook commands` block keeps listing annotation entries too. The JUnit and Common Test Report Format (CTRF) outputs carry no annotation.
 
-The code that computes the verdict never reads the annotations directory. The same holds for the exit code, the manifest `ok`, and the JUnit and CTRF output. A test enforces this. It runs one scenario four times: with no annotation, with an `ok` annotation, with a `concern` annotation, and with a malformed file. It asserts that the verdict is the same across the four runs: the manifest `ok` and each scenario's status, the exit code, and each test's status in JUnit and CTRF, with timing fields and the run id normalized.
-
-The hook's own exit code keeps the meaning that [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md) gives it. A reviewing tool that exits nonzero on a finding would fail the scenario under `afterScenario`, or make the run exit 2 under `afterRun`. A hook script reports findings through the annotation file and reserves a nonzero exit for a tool it could not run at all. A tool that ran and could not reach a conclusion is an `error` item, which leaves the verdict alone. The documentation shows an example.
+A test pins this isolation. It runs one scenario four times. The first run has no annotation entry. The others end it with exit 0, exit 1, and a timeout. Three results must match every time: the manifest `ok`, each status, and the exit code.
 
 ### Out of scope
 
-- **Feeding `usage` into the AI usage ledger.** An earlier sketch carried a `usage` object so the ledger from [BE-0196](../BE-0196-ai-usage-cost-ledger/BE-0196-ai-usage-cost-ledger.md) could record a hook's token spend. The ledger records calls that Bajutsu measured itself. Bajutsu never observed a figure that a hook reports. Recording it would let the ledger vouch for the figure. A later item can add a labeled source if teams ask.
-- **Writing annotations from a scenario step or from `record`.** The two hook phases alone write annotations.
-- **Any use of an annotation as a gate.** A team that wants a finding to block a merge writes a deterministic assertion for it.
+**Interpreting a log.** Bajutsu reads no status, severity, or finding count from it.
+
+**Links to other files a tool writes.** HTML reports and images stay out. Opening external HTML in `serve` would need separate protection against running scripts.
+
+**More input for a reviewing tool** stays out too. This item adds no variable for the scenario's evidence directory. A `sandbox` container gets no new access. A `sandbox` command still cannot read any of it.
+
+**An annotation as a gate** is not offered. To block a merge on a finding, a team writes a deterministic assertion. An entry that lacks the key also works.
 
 ## Alternatives considered
 
-- **AI assertions ([BE-0040](../BE-0040-ai-assertions/BE-0040-ai-assertions.md)).** A model decides the verdict, which prime directive 1 rules out. This item shares BE-0040's goal of covering qualities that resist assertions. It puts no model in Bajutsu and gives no annotation any effect on the verdict.
-- **Do nothing.** Findings from reviews outside the verdict stay scattered across other tools, apart from the run's evidence.
-- **Let the config turn on the evidence mount.** A field under `hooks.sandbox` would keep the choice beside the reviewing tool. The sandbox distrusts the config, though, so a hostile config would set the field itself.
-- **Send the findings out through `notify` ([BE-0099](../BE-0099-webhook-run-notifications/BE-0099-webhook-run-notifications.md)).** A webhook posts a summary elsewhere. The finding then sits away from the run's screenshots, so a reader cannot see both together.
-- **Keep `pass` and `fail` as the status words.** They match what a checker reports. A `fail` on a run page reads as the run's verdict, though. The four neutral words cost a small mapping in the hook script and remove that reading.
-- **Store annotations in `manifest.json`.** The manifest carries the verdict. A separate directory keeps the verdict file free of anything an external tool wrote.
+| Alternative | Why not |
+|---|---|
+| Define an annotation schema for a JSON file | Each external tool needs a change or a conversion script. Bajutsu would also maintain schema versions, validation, and caps. |
+| Link every file that lands in a dedicated directory | Each tool needs an output path. Masking and safe serving of arbitrary formats come on top. |
+| Use the existing `hook commands` block as it is | Findings mix with teardown logs. A nonzero exit fails the scenario. |
+| Fail on a nonzero exit, as an ordinary entry does | Many tools report findings through a nonzero exit. Each would need a wrapper script. |
+| AI assertions ([BE-0040](../BE-0040-ai-assertions/BE-0040-ai-assertions.md)) | A model would decide the verdict, which prime directive 1 rules out. |
 
 ## Progress
 
@@ -136,15 +124,13 @@ The hook's own exit code keeps the meaning that [BE-0491](../BE-0491-target-comm
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Channel: `BAJUTSU_ANNOTATIONS_DIR` for `afterScenario` and `afterRun`, and `BAJUTSU_SCENARIO_DIR` for `afterScenario`.
-- [ ] Sandbox: the directory's hand-over to the container's user, and the read-only run-directory mount for a source that `sandboxEvidence` lists (none for a root worker).
-- [ ] Schema, validation, and caps, with skipped files recorded in each entry's own `skipped.json`.
-- [ ] Ingest into `annotations/` through the artifact sink, the `run-NN` pass for a `runsOn` matrix, and the offline re-render.
-- [ ] Report and `serve` panels, with the neutral styling.
-- [ ] Verdict-isolation test, and the documentation with the exit-code example (`docs/` and `docs/ja/`).
+- [ ] The `annotate` config key and its load-time checks.
+- [ ] Keeping an annotation entry's ending off the verdict, with its test.
+- [ ] The name and the ending in the manifest record.
+- [ ] The report panel and the documentation (`docs/` and `docs/ja/`).
 
 ## References
 
 - [DESIGN §2 / §3.1](../../DESIGN.md)
-- [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md): the hook phases, the environment, and the raw-to-masked copy this item reuses.
-- [BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary.md): the artifact sink that masks the note text.
+- [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md): the phases, how an entry fails, and the log capture this item reuses.
+- [BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary.md): the artifact sink that masks the log.
