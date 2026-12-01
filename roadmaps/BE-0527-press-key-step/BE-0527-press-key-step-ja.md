@@ -9,7 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0527") |
-| 実装 PR | [#2679](https://github.com/bajutsu-e2e/bajutsu/pull/2679)（単位 1–2） |
+| 実装 PR | [#2679](https://github.com/bajutsu-e2e/bajutsu/pull/2679)（単位 1–3） |
 | トピック | シナリオ記述機能 |
 | 関連 | [BE-0464](../BE-0464-web-navigate-step/BE-0464-web-navigate-step-ja.md)、[BE-0265](../BE-0265-text-editing-steps/BE-0265-text-editing-steps-ja.md)、[BE-0489](../BE-0489-paste-step/BE-0489-paste-step-ja.md)、[BE-0128](../BE-0128-device-step-capability-preflight/BE-0128-device-step-capability-preflight-ja.md)、[BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities-ja.md)、[BE-0062](../BE-0062-playwright-codegen/BE-0062-playwright-codegen-ja.md) |
 <!-- /BE-METADATA -->
@@ -170,7 +170,7 @@ web ビューのコンテキストドライバーは、テキスト編集ステ�
 
 - [x] シナリオモデル、ロード時の検証、preflight の検査
 - [x] ドライバーのメソッド、web バックエンドとキーのトークン、actuation のフィールド
-- [ ] Android バックエンドの対応づけとキーのトークン
+- [x] Android バックエンドの対応づけとキーのトークン
 - [ ] iOS のランナーエンドポイント、ドライバーの対応づけ、キーのトークン
 - [ ] 3 つのエミッターのコード生成
 - [ ] 日英のドキュメントとショーケースのシナリオ
@@ -185,6 +185,11 @@ web ビューのコンテキストドライバーは、テキスト編集ステ�
   `key` と `count` を持つ `pressKey` を記録します。Playwright のキーボード配列には `Space` を含む語彙の
   名前がすべてあることを確かめました。adb と XCUITest のドライバーは、単位 3 と 4 で対応づけとトークンが
   入るまで `UnsupportedAction` を送出します。
+- [#2679](https://github.com/bajutsu-e2e/bajutsu/pull/2679) — 同じ PR で単位 3 を実装しました。adb
+  バックエンドは、上の表のキーコードを 1 回の `input keyevent` で `count` 回送ります。14 個の
+  トークンもすべて宣言します。キーで画面が
+  何も変わらない場合があるため、読み取りのバリアは `select_all` と同じく、デバイスの時計が応答した
+  ときだけ張ります。`pressKey` の記録は、どのバックエンドでも `key` チャネルにそろえました。
 
 ## 参考
 

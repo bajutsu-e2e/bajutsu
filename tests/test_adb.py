@@ -3251,3 +3251,46 @@ def test_a_failed_install_never_waits() -> None:
     with pytest.raises(subprocess.CalledProcessError):
         adb.Env("U", run=run).install("a.apk")
     assert calls == [adb.install_cmd("U", "a.apk")]
+
+
+@pytest.mark.parametrize(
+    ("key", "code"),
+    [("Enter", "66"), ("Escape", "111"), ("Backspace", "67"), ("Delete", "112"), ("Home", "122")],
+)
+def test_press_key_sends_count_key_codes_in_one_keyevent(key: str, code: str) -> None:
+    # One `input keyevent` call with the code repeated `count` times, like `delete_text` (BE-0527).
+    calls: list[list[str]] = []
+
+    def run(args: list[str]) -> str:
+        calls.append(args)
+        return ""
+
+    driver = AdbDriver("U", run=run)
+    driver.press_key(key, 2)
+    # The dump path has no device clock, so no barrier baseline is read: only the key event goes out.
+    assert calls == [["adb", "-s", "U", "shell", "input", "keyevent", code, code]]
+    (record,) = driver.drain_actuations().records
+    assert (record.gesture, record.via, record.key, record.count) == ("pressKey", "key", key, 2)
+
+
+def test_press_key_arms_the_read_barrier_with_a_device_clock(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # With a device clock the read after a key press must postdate it, as after `select_all`.
+    clock = _Clock()
+    monkeypatch.setattr(adb_driver_impl, "time", clock)
+    driver, _ = _resident_driver(
+        reads=[(FIXTURE, 1000.0), (FIXTURE, 1000.0), (FIXTURE, 1001.0)],
+        clocks=[1000.0],
+    )
+    driver.query()
+    driver.press_key("Escape", 1)
+    driver.query()  # same mark — still stale
+    assert driver._catchup is not None
+    driver.query()  # mark 1001 postdates the key press → caught up
+    assert driver._catchup is None
+
+
+def test_press_key_rejects_a_name_outside_the_vocabulary() -> None:
+    with pytest.raises(base.UnsupportedAction):
+        AdbDriver("U", run=lambda a: "").press_key("F1", 1)

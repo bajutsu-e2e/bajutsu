@@ -993,7 +993,7 @@ class PlaywrightDriver:
     def press_key(self, key: str, count: int) -> None:
         # The vocabulary is Playwright's own key names (BE-0527), so `key` passes through unmapped.
         self._record_actuation(
-            Actuation(gesture="pressKey", via="focused", unit=_UNIT, key=key, count=count)
+            Actuation(gesture="pressKey", via="key", unit=_UNIT, key=key, count=count)
         )
         for _ in range(count):
             self._page.keyboard.press(key)

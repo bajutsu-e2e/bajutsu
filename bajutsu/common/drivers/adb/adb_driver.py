@@ -1918,10 +1918,24 @@ class AdbDriver(CoordinateTreeDriver):
             raise base.SelectorError(f"openUrl: {package} did not receive the URL: {problem}")
         self._await_front(package)
 
-    def press_key(self, key: str, count: int) -> None:  # noqa: ARG002  # Driver shape
-        # TODO(BE-0527): map the vocabulary onto Android key events. Until then this backend declares
-        # no `pressKey.*` token, so preflight stops a `press` before it reaches here.
-        raise base.UnsupportedAction(f"press {key} is not supported on this backend yet")
+    def press_key(self, key: str, count: int) -> None:
+        # `count` presses of the key's code in one `input keyevent` call, like `delete_text` (BE-0527).
+        code = adb.PRESS_KEYCODES.get(key)
+        if code is None:
+            raise base.UnsupportedAction(f"press {key} has no Android key code")
+        self._actuations.record(
+            Actuation(gesture="pressKey", via="key", unit=_UNIT, key=key, count=count)
+        )
+        # Armed only with a device clock, as `select_all` is: a key may change nothing on screen (a
+        # Tab between unlabelled fields, an Escape with nothing to close), and on the dump path the
+        # barrier could then end only by spending its whole budget.
+        tap = self._catchup
+        marked = self._fetch_clock is not None and (tap is None or tap.actuation_mark is not None)
+        pre_key = self._pan_baseline() if marked else None
+        mark = self._capture_mark()
+        self._act(adb.keyevents_cmd(self.serial, [code] * count))
+        if mark is not None:
+            self._arm_catchup(pre_key, mark)
 
     def goto(self, url: str) -> None:  # noqa: ARG002  # Driver shape
         # An Android intent is `openUrl` (BE-0487), not a `navigate` alias.
@@ -2914,6 +2928,8 @@ class AdbDriver(CoordinateTreeDriver):
             }
         )
         | base.ANDROID_PERMISSION_CAPABILITIES
+        # `input keyevent` reaches every `press` key (BE-0527).
+        | base.PRESS_KEY_CAPABILITIES
     )
 
     def capabilities(self) -> set[str]:

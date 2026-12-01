@@ -247,7 +247,7 @@ class FakeDriver:
 
     def press_key(self, key: str, count: int) -> None:
         self._actuations.record(
-            Actuation(gesture="pressKey", via="focused", unit=_UNIT, key=key, count=count)
+            Actuation(gesture="pressKey", via="key", unit=_UNIT, key=key, count=count)
         )
         self._record("press_key", (key, count))
 

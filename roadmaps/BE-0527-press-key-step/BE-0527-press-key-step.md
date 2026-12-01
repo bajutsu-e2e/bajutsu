@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0527") |
-| Implementing PR | [#2679](https://github.com/bajutsu-e2e/bajutsu/pull/2679) (units 1–2) |
+| Implementing PR | [#2679](https://github.com/bajutsu-e2e/bajutsu/pull/2679) (units 1–3) |
 | Topic | Scenario authoring features |
 | Related | [BE-0464](../BE-0464-web-navigate-step/BE-0464-web-navigate-step.md), [BE-0265](../BE-0265-text-editing-steps/BE-0265-text-editing-steps.md), [BE-0489](../BE-0489-paste-step/BE-0489-paste-step.md), [BE-0128](../BE-0128-device-step-capability-preflight/BE-0128-device-step-capability-preflight.md), [BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities.md), [BE-0062](../BE-0062-playwright-codegen/BE-0062-playwright-codegen.md) |
 <!-- /BE-METADATA -->
@@ -245,7 +245,7 @@ then do nothing. The run's preflight would have blocked that call.
 
 - [x] Scenario model, load-time validation, and the preflight check
 - [x] Driver method, the web backend, its key tokens, and the actuation fields
-- [ ] Android backend mapping and key tokens
+- [x] Android backend mapping and key tokens
 - [ ] iOS runner endpoint, driver mapping, and key tokens
 - [ ] Codegen for the three emitters
 - [ ] Bilingual docs and a showcase scenario
@@ -260,6 +260,11 @@ Log:
   action log records a `pressKey` gesture with its `key` and `count`. Playwright's keyboard layout
   lists every vocabulary name, `Space` included. The adb and XCUITest drivers raise
   `UnsupportedAction` until units 3 and 4 add their mappings and tokens.
+- [#2679](https://github.com/bajutsu-e2e/bajutsu/pull/2679) — Shipped unit 3 in the same PR. The adb
+  backend sends each key's code (`KEYCODE_ENTER`, `KEYCODE_FORWARD_DEL`, `KEYCODE_MOVE_HOME`, and so
+  on, per the table above) `count` times in one `input keyevent` call, and declares all fourteen
+  tokens. It arms the read barrier only when the device clock answers, as `select_all` does, since a
+  key may change nothing on screen. Every backend now records a `pressKey` on the `key` channel.
 
 ## References
 

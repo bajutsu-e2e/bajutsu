@@ -98,7 +98,7 @@ def test_press_records_key_and_count_in_the_actuation() -> None:
     (record,) = driver.drain_actuations().records
     assert (record.gesture, record.via, record.key, record.count) == (
         "pressKey",
-        "focused",
+        "key",
         "Escape",
         3,
     )
@@ -126,25 +126,23 @@ def test_report_row_and_trace_show_the_key_and_count() -> None:
     from bajutsu.common.report.load import _actuation
     from bajutsu.common.report.rows import _actuation_rows
 
-    raw = {"gesture": "pressKey", "via": "focused", "unit": "pt", "key": "Tab", "count": 2}
+    raw = {"gesture": "pressKey", "via": "key", "unit": "pt", "key": "Tab", "count": 2}
     record = _actuation(raw)
     assert record is not None
     assert (record.key, record.count) == ("Tab", 2)
     (row,) = _actuation_rows([record])
     assert "key Tab" in str(row) and "× 2" in str(row)
-    assert _actuation_summary({"actuations": [raw]}) == "pressKey [focused] Tab×2"
+    assert _actuation_summary({"actuations": [raw]}) == "pressKey [key] Tab×2"
     once = {**raw, "count": 1}
-    assert _actuation_summary({"actuations": [once]}) == "pressKey [focused] Tab"
+    assert _actuation_summary({"actuations": [once]}) == "pressKey [key] Tab"
 
 
 def test_backends_without_a_key_mapping_raise_unsupported() -> None:
-    from bajutsu.common.drivers.adb.adb_driver import AdbDriver
     from bajutsu.common.drivers.webview.web_context_driver import WebContextDriver
     from bajutsu.common.drivers.xcuitest.xcuitest_driver import XcuitestDriver
     from bajutsu.common.drivers.xcuitest_live.xcuitest_live_driver import XcuitestLiveDriver
 
     classes: tuple[type[base.Driver], ...] = (
-        AdbDriver,
         XcuitestDriver,
         XcuitestLiveDriver,
         WebContextDriver,
@@ -180,3 +178,12 @@ def test_the_drivers_share_one_press_token_set() -> None:
     assert len(base.PRESS_KEY_CAPABILITIES) == len(PRESS_KEYS) == 14
     assert base.PRESS_KEY_CAPABILITIES <= PlaywrightDriver.CAPABILITIES
     assert base.PRESS_KEY_CAPABILITIES <= FakeDriver.CAPABILITIES
+
+
+def test_android_maps_every_press_key_to_a_key_code() -> None:
+    from bajutsu.common.backend_cli import adb
+    from bajutsu.common.drivers.adb.adb_driver import AdbDriver
+
+    assert set(adb.PRESS_KEYCODES) == set(PRESS_KEYS)
+    assert len(set(adb.PRESS_KEYCODES.values())) == len(PRESS_KEYS)
+    assert base.PRESS_KEY_CAPABILITIES <= AdbDriver.CAPABILITIES
