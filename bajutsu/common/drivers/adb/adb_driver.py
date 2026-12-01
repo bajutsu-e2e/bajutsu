@@ -35,6 +35,7 @@ from .act_request import ActRequest
 from .adb_act_uncertain import AdbActUncertain
 from .adb_act_unsupported import AdbActUnsupported
 from .adb_gesture_rejected import AdbGestureRejected
+from .adb_keys_declined import AdbKeysDeclined
 from .adb_picker_refused import AdbPickerRefused
 from .adb_resident_error import AdbResidentError
 from .adb_resident_unreachable import AdbResidentUnreachable
@@ -2689,9 +2690,9 @@ class AdbDriver(CoordinateTreeDriver):
         """Type `text` through the resident server's key events (BE-0548).
 
         Returns False only where nothing can have been typed and `input text` can enter it instead:
-        no server on this lease, one without `/keys`, or a request that never went out. A refusal the
-        device answered fails the step, since some keys may already be in the field and `input text`
-        would meet the same focus and character map.
+        no server on this lease, one without `/keys`, a request that never went out, or a focused node
+        that is not editable. Any other refusal the device answered fails the step, since some keys may
+        already be in the field, or `input text` would meet the same missing focus or character map.
         """
         if self._keys_fn is None or self._keys_unavailable or self._channel_loss is not None:
             return False
@@ -2702,7 +2703,7 @@ class AdbDriver(CoordinateTreeDriver):
             self._keys_unavailable = True
             logger.warning("%s; typing with `adb shell input text` for this lease", exc)
             return False
-        except AdbResidentUnreachable as exc:
+        except (AdbResidentUnreachable, AdbKeysDeclined) as exc:
             logger.warning("%s; typing with `adb shell input text`", exc)
             return False
         except AdbActUncertain as exc:

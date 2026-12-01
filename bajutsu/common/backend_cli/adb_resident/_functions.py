@@ -21,6 +21,7 @@ from bajutsu.common.drivers.adb import (
     AdbActUncertain,
     AdbActUnsupported,
     AdbGestureRejected,
+    AdbKeysDeclined,
     AdbPickerRefused,
     AdbResidentError,
     AdbResidentTimeout,
@@ -79,6 +80,8 @@ _INJECT_FAILED_STATUS = 500
 
 # What `/setPickerValue` answers when it will not, or cannot, land the wheel (BE-0480). The body leads
 # with one of `_PICKER_REFUSALS` ahead of a colon, kept in step with the server's reason tokens.
+# `/keys` injected nothing because the focused node is not editable (BE-0548).
+_NOT_EDITABLE_STATUS = 412
 _REFUSED_STATUS = 422
 _PICKER_REFUSALS = frozenset(
     {
@@ -446,6 +449,7 @@ def press_keys(
     Raises:
         AdbActUnsupported: the server predates `/keys`. Nothing was injected.
         AdbResidentUnreachable: the request never went out, so nothing was injected.
+        AdbKeysDeclined: the focused node is not editable. Nothing was injected.
         AdbActUncertain: the request went out but its reply was lost, so the text may be in the field.
         AdbResidentError: the device refused — no focused field, a character with no key, or a key the
             platform rejected partway, which leaves the keys before it typed. Its message never quotes
@@ -481,6 +485,8 @@ def press_keys(
         raise AdbResidentUnreachable(str(exc)) from exc
     if resp.status == _NO_ENDPOINT_STATUS:
         raise AdbActUnsupported(f"resident server has no /keys endpoint (HTTP {resp.status})")
+    if resp.status == _NOT_EDITABLE_STATUS:
+        raise AdbKeysDeclined("the focused node is not editable")
     if resp.status != 200:
         reason = raw.decode("utf-8", "replace").strip()
         raise AdbResidentError(f"resident key entry returned HTTP {resp.status}: {reason}")

@@ -69,6 +69,7 @@ from .adb_driver import (
     TypeFn,
 )
 from .adb_gesture_rejected import AdbGestureRejected
+from .adb_keys_declined import AdbKeysDeclined
 from .adb_picker_refused import AdbPickerRefused
 from .adb_resident_error import AdbResidentError
 from .adb_resident_timeout import AdbResidentTimeout
@@ -86,6 +87,7 @@ __all__ = [
     "AdbActUnsupported",
     "AdbDriver",
     "AdbGestureRejected",
+    "AdbKeysDeclined",
     "AdbPickerRefused",
     "AdbResidentError",
     "AdbResidentTimeout",

@@ -154,6 +154,10 @@ step, because the fallback would meet the same state and enter nothing useful.
 A request that never left the computer is not a refusal. The server saw nothing, so no key can
 arrive twice. The driver types such an entry with `input text`.
 
+A focused node that is not editable is not a missing focus. A custom key pad can take key events
+that way, and `input text` types into it today. The server answers 412 before it injects anything,
+and the driver types the entry with `input text`.
+
 A confirmed reply sets the read barrier from the returned mark, as a confirmed tap does. An
 unconfirmed reply arms the catch-up barrier that pans and `delete_text` already arm.
 Today's 7-bit entry arms no barrier at all.
@@ -213,6 +217,8 @@ Log:
 - 2026-12-01: On an Android 14 emulator, `text_entry_android` passed on both showcase apps. A password
   entry on the Compose app showed one dot per typed character. The Views app has no password field,
   which keeps the run box open. The server now waits for an event from the keys before it judges idle.
+- 2026-12-01: A focused node that is not editable now falls back to `input text`. The step no longer
+  stops on it.
 
 ## References
 

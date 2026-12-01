@@ -639,7 +639,7 @@ Implementation:
     It then waits for idle and reports the field's text-change event.
     With that report, the next read needs no catch-up wait.
     Without it, the driver waits for a tree newer than the entry.
-    The server refuses three cases: no focused editable field, an unmapped character, or a rejected key.
+    The server refuses three cases: no input focus, an unmapped character, or a rejected key.
     Each refusal fails the step.
     The driver never retypes after one, since some keys may already be in the field.
   - **ASCII text without the server.** The driver runs `input text`, with spaces sent as its `%s`
@@ -649,6 +649,7 @@ Implementation:
     This route serves a lease with no server, even after one revive attempt.
     It also serves a server too old to have `/keys`.
     A request that never left the computer takes it too.
+    An entry whose focused node is not editable takes it as well, such as a custom key pad.
   - **Non-ASCII text.** The virtual keyboard has no key for it.
     That text goes to the resident server's `POST /type` instead, as a base64 body.
     The server builds the new value from the focused field's text and selection.

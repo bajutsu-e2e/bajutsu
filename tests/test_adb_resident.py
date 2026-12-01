@@ -29,6 +29,7 @@ from bajutsu.common.drivers.adb import (
     AdbActUncertain,
     AdbActUnsupported,
     AdbGestureRejected,
+    AdbKeysDeclined,
     AdbResidentError,
     AdbResidentUnreachable,
     HierarchyRead,
@@ -1592,6 +1593,7 @@ def test_press_keys_returns_the_text_change_mark_only_when_the_server_saw_one(
     [
         (404, AdbActUnsupported, "no /keys endpoint"),
         (409, AdbResidentError, "HTTP 409"),
+        (412, AdbKeysDeclined, "not editable"),
         (422, AdbResidentError, "HTTP 422"),
         (500, AdbResidentError, "HTTP 500"),
     ],

@@ -32,6 +32,7 @@ from bajutsu.common.drivers.adb import (
     AdbActUnsupported,
     AdbDriver,
     AdbGestureRejected,
+    AdbKeysDeclined,
     AdbResidentError,
     AdbResidentUnreachable,
     HierarchyRead,
@@ -1086,6 +1087,22 @@ def test_a_request_that_never_left_falls_back_without_latching(
     driver.type_text("two")
     assert calls == ["one", "two"]
     assert scripts == ["input text one", "input text two"]
+
+
+def test_a_focused_node_that_is_not_editable_takes_input_text_without_latching(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[str] = []
+
+    def _declined(text: str, _since: float | None) -> float | None:
+        calls.append(text)
+        raise AdbKeysDeclined("the focused node is not editable")
+
+    driver, scripts = _keys_driver(monkeypatch, _declined)
+    driver.type_text("1234")
+    driver.type_text("5678")
+    assert calls == ["1234", "5678"]
+    assert scripts == ["input text 1234", "input text 5678"]
 
 
 def test_an_answered_refusal_fails_the_step_and_never_retypes(

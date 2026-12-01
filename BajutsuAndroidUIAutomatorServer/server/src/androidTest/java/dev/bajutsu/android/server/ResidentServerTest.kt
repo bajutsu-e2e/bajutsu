@@ -877,8 +877,11 @@ class ResidentServerTest {
             ?: return respond(out, BAD_REQUEST, TEXT, "body is not base64\n".bytes())
         awaitTextScreen("keys", device, readMark, target)
         val field = awaitInputFocus()
-        if (field?.isEditable != true) {
-            return respond(out, STALE_STATUS, TEXT, "no editable field holds input focus\n".bytes())
+            ?: return respond(out, STALE_STATUS, TEXT, "no field holds input focus\n".bytes())
+        // A view can take key events without reporting itself editable. Its publish cannot be awaited
+        // here, so say nothing was injected and leave the entry to the host's `input text`.
+        if (!field.isEditable) {
+            return respond(out, NOT_EDITABLE_STATUS, TEXT, "the focused node is not editable\n".bytes())
         }
         val events: Array<KeyEvent>? = if (text.isEmpty()) {
             emptyArray()
@@ -1734,6 +1737,10 @@ class ResidentServerTest {
         // this one gesture to the coordinate path without latching the channel — exactly right here,
         // since nothing was injected and a coordinate retry is not a second touch.
         const val INJECT_FAILED_STATUS = "500 Internal Server Error"
+
+        // `/keys` found input focus on a node that is not editable and injected nothing; the host types
+        // that entry with `input text` instead.
+        const val NOT_EDITABLE_STATUS = "412 Precondition Failed"
 
         // The device understood a `/type` request and will not perform it on this field. Any non-200
         // fails the step on the host, so the distinct status only keeps the wire honest.
