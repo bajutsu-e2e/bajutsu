@@ -1042,7 +1042,7 @@ the log. A team that requires the tool to run checks that in a separate entry wi
 | Aspect | Rule |
 |---|---|
 | Path | A file anywhere. The entry's `cwd` is the base of a relative path. Without one, and for a `use` entry, the base is the declaring file's directory |
-| Variables | A path expands the `BAJUTSU_*` variables of the entry. Parallel workers can thus avoid one shared path. The output file's variable stays as written. So do variables from the worker itself |
+| Variables | A path expands the `BAJUTSU_*` variables of the entry. Parallel workers can thus avoid one shared path. A path naming any other one collects nothing, and the row names it. Examples are the output file's variable and the worker's own |
 | Kind | Regular files alone. No symbolic link, directory, or glob |
 | Size | 32 MiB per file at most. The row shows why a larger one was left out |
 | Missing file | The row shows why. The verdict stays the same |
