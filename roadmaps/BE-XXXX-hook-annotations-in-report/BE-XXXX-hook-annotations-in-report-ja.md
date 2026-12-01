@@ -39,7 +39,7 @@ run の合否は、決定的な assertion だけで決まります。一方で�
 
 ### 1. 経路：フックが書き込む場所
 
-`afterScenario` と `afterRun` の各エントリに、新しい環境変数 `BAJUTSU_ANNOTATIONS_DIR` を渡します。`BAJUTSU_OUTPUT` が空の新しいファイルを指すのと同じように、空の新しいディレクトリを指します。フックはそこに、上限の範囲で `<名前>.json` を何個でも書けます。
+`afterScenario` と `afterRun` の各エントリに、新しい環境変数 `BAJUTSU_ANNOTATIONS_DIR` を渡します。`BAJUTSU_OUTPUT` が空の新しいファイルを指すのと同じように、空の新しいディレクトリを指します。フックはそこに、上限の個数まで `<名前>.json` を書けます。
 
 スコープはフェーズが決めます。`afterScenario` のエントリが書いたファイルはそのシナリオに属し、`afterRun` のエントリが書いたファイルは run に属します。ファイルの内容から別のスコープを名乗ることはできません。
 
