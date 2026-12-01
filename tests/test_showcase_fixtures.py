@@ -11,17 +11,25 @@ import textwrap
 from dataclasses import replace
 from pathlib import Path
 
+import pytest
 from conftest import json_list
 
 from bajutsu.common import _yaml
-from bajutsu.common.config import AndroidConfig, Config, IosConfig, load_config, resolve
-from bajutsu.common.scenario import load_scenarios
+from bajutsu.common.config import (
+    AndroidConfig,
+    Config,
+    IosConfig,
+    load_config,
+    load_config_file,
+    resolve,
+)
+from bajutsu.common.scenario import load_scenarios, load_scenarios_dir
 
 ROOT = Path(__file__).resolve().parent.parent
 SCENARIO_DIR = ROOT / "demos" / "showcase" / "scenarios"
 MENU_DIR = SCENARIO_DIR / "menu"  # the demo menu's tour/features scenarios (non-globbed subdir)
 SHOWCASE_CONFIG = ROOT / "demos" / "showcase" / "showcase.config.yaml"
-LIVE_CONFIG = ROOT / "demos" / "showcase" / "live" / "showcase.live.config.yaml"
+LIVE_CONFIG = ROOT / "demos" / "showcase" / "showcase.live.config.yaml"
 DEMO_CONFIG = ROOT / "demos" / "demo.config.yaml"
 DEVICEFARM_CONFIG = ROOT / "demos" / "showcase" / "devicefarm" / "showcase.devicefarm.config.yaml"
 
@@ -162,7 +170,7 @@ def test_showcase_live_config_routes_to_the_live_transport() -> None:
     eff = resolve(cfg, "showcase-swiftui-live")
     assert isinstance(eff.platform_config, IosConfig)
     assert eff.platform_config.bundle_id == "com.bajutsu.showcase.ios.swiftui"
-    worker = load_worker_capability(LIVE_CONFIG.with_name("worker.yaml"))
+    worker = load_worker_capability(LIVE_CONFIG.parent / "live" / "worker.yaml")
     eff = replace(eff, device_provider=worker.device_provider_for(eff.platform))
 
     # The provider hands the run the endpoint as its udid spec; that URL is the live-route signal.
@@ -273,3 +281,22 @@ def test_hybrid_page_is_the_same_on_every_platform() -> None:
         # Swift indents the literal to its closing delimiter, which strips that indent at compile time.
         pages.append(first + "\n" + textwrap.dedent(rest))
     assert pages[0] == pages[1] == pages[2]
+
+
+@pytest.mark.parametrize(
+    "config",
+    sorted((ROOT / "demos").rglob("*.config.yaml")),
+    ids=lambda p: p.relative_to(ROOT / "demos").as_posix(),
+)
+def test_every_demo_targets_suite_expands_under_its_config(config: Path) -> None:
+    # A component file ref must stay below its config's own directory (BE-0549), so a config that
+    # points `paths.scenarios` elsewhere breaks at load. Expanding each suite catches that here.
+    cfg = load_config_file(config)
+    for target in cfg.targets:
+        scenarios = resolve(cfg, target).evidence_dirs.scenarios
+        if scenarios is None:
+            continue
+        for directory in [config.parent / scenarios, *(config.parent / scenarios).glob("*/")]:
+            if directory.name.startswith("_"):
+                continue
+            load_scenarios_dir(directory, config_dir=config.parent)

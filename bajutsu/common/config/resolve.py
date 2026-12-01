@@ -346,9 +346,10 @@ def parse_config_dict(
 
     Args:
         data: The parsed YAML document.
-        path: The config file, which a component called from a target's `hooks` resolves against.
-            None for a document with no file, whose hooks may then call no component.
-        root: The suite root a component reference must stay inside (BE-0174): the checkout of a
+        path: The config file, which a component called from a target's `hooks` resolves against
+            and must stay beside or below (BE-0549). None for a document with no file, whose hooks
+            may then call no component.
+        root: The root a template file reference must stay inside (BE-0174): the checkout of a
             Git source, the bundle root of an upload or a composition. None means the config file's
             own directory.
     """

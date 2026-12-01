@@ -518,6 +518,7 @@ def scenario_route_needs(
                 lambda name: resolve(config, name),
                 target,
                 root=root,
+                config_dir=config_path.parent if directory else root,
                 backend=backend,
                 tags=[t.strip() for t in tags.split(",") if t.strip()],
                 exclude=[t.strip() for t in exclude.split(",") if t.strip()],

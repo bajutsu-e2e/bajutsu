@@ -990,6 +990,26 @@ def test_a_shipped_job_may_not_upload_a_binary_outside_its_workspace(
     assert client.schedule_calls == 0 and transfer.uploads == {}
 
 
+@pytest.mark.parametrize("how", ["absolute", "dotdot"])
+def test_a_shipped_job_may_not_name_a_config_outside_its_workspace(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, how: str
+) -> None:
+    # The config's directory bounds component refs, so it must not be one of the worker's own.
+    monkeypatch.delenv("BAJUTSU_DATABASE_URL", raising=False)
+    spec = _shipped_spec(f"j-config-{how}", "app.apk")
+    spec["batch"]["config"] = "/x.yaml" if how == "absolute" else "../../../x.yaml"
+    job_work = worker_mod._bundle_workspace(tmp_path / "worker", spec, None)
+    (job_work / "app.apk").write_bytes(b"app")
+    provider, client, transfer = _provider(_source_tree(tmp_path / "src"))
+    bp.register("devicefarm", provider)
+
+    ran = execute_job_spec(spec, cwd=job_work, bus=InMemoryLogBus())
+
+    assert ran.view()["ok"] is False
+    assert any("cloud-batch config" in line for line in ran.lines)
+    assert client.schedule_calls == 0 and transfer.uploads == {}
+
+
 @pytest.mark.parametrize(("inherit_stdio", "one_shot"), [(True, False), (False, True)])
 def test_only_the_one_shot_flag_lifts_a_batch_jobs_path_confinement(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, inherit_stdio: bool, one_shot: bool

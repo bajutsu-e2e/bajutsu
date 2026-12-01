@@ -7,7 +7,7 @@
 |---|---|
 | 提案 | [BE-0549](BE-0549-component-config-directory-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0549") |
 | トピック | Scenario authoring features |
 | 関連 | [BE-0174](../BE-0174-scenario-ref-path-containment/BE-0174-scenario-ref-path-containment-ja.md), [BE-0422](../BE-0422-inline-scenario-components/BE-0422-inline-scenario-components-ja.md), [BE-0512](../BE-0512-reusable-hook-components/BE-0512-reusable-hook-components-ja.md) |
@@ -114,11 +114,13 @@ Bajutsu は、ファイル参照を **suite root**（参照が出られない境
 
 ## 進捗
 
-- [ ] コンポーネントとフックコンポーネントの読み込みエラーから中身を除く
-- [ ] コンポーネント参照で隠しパスを拒否する
-- [ ] 入れ子の参照をコンポーネント基準にし、キャッシュと循環検出を実パスで判定する
-- [ ] コンポーネント参照の境界を設定ディレクトリにし、全呼び出し元から渡す
-- [ ] `docs/scenarios.md`、`docs/dsl-grammar.md`、`docs/cli.md` と `docs/ja/` の対応ページを更新する
+- [x] コンポーネントとフックコンポーネントの読み込みエラーから中身を除く
+- [x] コンポーネント参照で隠しパスを拒否する
+- [x] 入れ子の参照をコンポーネント基準にし、キャッシュと循環検出を実パスで判定する
+- [x] コンポーネント参照の境界を設定ディレクトリにし、全呼び出し元から渡す
+- [x] `docs/scenarios.md`、`docs/dsl-grammar.md`、`docs/cli.md` と `docs/ja/` の対応ページを更新する
+
+ログ：2026-12-01 に、5つの単位をまとめて実装しました。値を引用する検証メッセージは、validator ごとには書き換えていません。代わりに、エラーを整形する段階で入力値を `…` へ置き換えます。worker のコマンドポリシーがシナリオ側とみなす範囲は、シナリオのスイートルートのままです。
 
 ## 参考
 

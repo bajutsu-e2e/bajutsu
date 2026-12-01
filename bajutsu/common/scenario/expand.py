@@ -11,7 +11,10 @@ import re
 from collections.abc import Callable
 from typing import Any, Protocol, cast, runtime_checkable
 
+from pydantic import ValidationError
+
 from bajutsu.common.scenario import interp
+from bajutsu.common.scenario.component_file import redacted_errors
 from bajutsu.common.scenario.models import (
     Component,
     Scenario,
@@ -41,6 +44,10 @@ class ScopedResolve(Protocol):
     """
 
     def __call__(self, ref: str) -> Component: ...
+
+    def key_for(self, ref: str) -> str:
+        """What tells *ref*'s component apart from another written the same way."""
+        ...
 
     def scope_for(self, ref: str) -> Callable[[str], Component]:
         """The resolver *ref*'s own steps expand under."""
@@ -155,7 +162,7 @@ def _step_expander(max_depth: int) -> Callable[..., list[Step]]:  # noqa: C901
     # One branch per container a step may hold; a conditional block (BE-0513) adds the last one.
     def expand(  # noqa: C901
         steps: list[Step],
-        stack: list[str],
+        stack: list[tuple[str, str]],
         resolve: Callable[[str], Component],
         *,
         group_ctx: str | None = None,
@@ -172,7 +179,8 @@ def _step_expander(max_depth: int) -> Callable[..., list[Step]]:  # noqa: C901
         # caller target came through, for the conflict error; *body* names the `if` / `forEach` /
         # `web` / `app` body this list sits in, if any.
         if len(stack) > max_depth:
-            raise ValueError(f"component nesting too deep (>{max_depth}): {' -> '.join(stack)}")
+            chain = " -> ".join(ref for _, ref in stack)
+            raise ValueError(f"component nesting too deep (>{max_depth}): {chain}")
         out: list[Step] = []
         for st in steps:
             if st.group is not None:
@@ -263,8 +271,11 @@ def _step_expander(max_depth: int) -> Callable[..., list[Step]]:  # noqa: C901
                 out.append(stamped.model_copy(update=updates) if updates else stamped)
                 continue
             ref = st.use.component
-            if ref in stack:
-                raise ValueError(f"component cycle detected: {' -> '.join([*stack, ref])}")
+            # The key identifies the component; the ref as written is what an error shows.
+            key = resolve.key_for(ref) if isinstance(resolve, ScopedResolve) else ref
+            if any(key == seen for seen, _ in stack):
+                chain = " -> ".join([*(written for _, written in stack), ref])
+                raise ValueError(f"component cycle detected: {chain}")
             comp = resolve(ref)
             args = st.use.with_
             missing = sorted(set(comp.params) - set(args))
@@ -273,7 +284,10 @@ def _step_expander(max_depth: int) -> Callable[..., list[Step]]:  # noqa: C901
                 raise ValueError(f"component {ref!r} missing required params: {missing}")
             if unknown:
                 raise ValueError(f"component {ref!r} has unknown params: {unknown}")
-            substituted = _interp_steps(comp.steps, {f"params.{k}": v for k, v in args.items()})
+            try:
+                substituted = _interp_steps(comp.steps, {f"params.{k}": v for k, v in args.items()})
+            except ValidationError as e:
+                raise ValueError(f"component {ref!r}: {redacted_errors(e)}") from None
             dumps = [s.model_dump(by_alias=True, exclude_none=True) for s in substituted]
             residual = sorted(t for t in interp.find_tokens(dumps) if t.startswith("params."))
             if residual:
@@ -291,7 +305,7 @@ def _step_expander(max_depth: int) -> Callable[..., list[Step]]:  # noqa: C901
             out.extend(
                 expand(
                     substituted,
-                    [*stack, ref],
+                    [*stack, (key, ref)],
                     nested,
                     group_ctx=group_ctx,
                     group_id=group_id,

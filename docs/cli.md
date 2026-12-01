@@ -271,8 +271,11 @@ score (AI-independent; [selectors](selectors.md); [BE-0049](../roadmaps/BE-0049-
 scenario, how reproducible the scenario is, without running it.
 
 ```bash
-bajutsu audit <scenario.yaml> [--json]
+bajutsu audit <scenario.yaml> [--json] [--config bajutsu.config.yaml]
 ```
+
+`--config` names the config whose directory bounds
+[component file refs](scenarios.md#where-a-component-file-may-live).
 
 - Grades each selector on the **stability ladder** ([selectors](selectors.md)): a unique `id` /
   `idMatches` is **stable**; `label` / `labelMatches` / `traits` / `value` is **moderate** (auxiliary,
@@ -545,6 +548,7 @@ summary. Read-only (reads the saved `manifest.json` / `network.json` / `appTrace
 ```bash
 bajutsu trace [<run-dir>] [--scenario <substr>] [--runs runs]
 bajutsu trace --explain <scenario.yaml>     # pre-run dry run (no device)
+bajutsu trace --explain <scenario.yaml> --config <config.yaml>
 ```
 
 - With no `<run-dir>`, `trace` uses the latest run under `runs/`. `--scenario` filters by name substring.
@@ -556,6 +560,9 @@ bajutsu trace --explain <scenario.yaml>     # pre-run dry run (no device)
   broadly-matching rule is flagged with ⚠ so you can tighten the match before a run pays for it.
   Read-only and deterministic — no device, no LLM. (Components and data rows are expanded;
   a target's `hooks.setup` is not included.) **Exits 2** if the scenario file is missing.
+- **`--config`** (with `--explain`) names the config whose directory bounds
+  [component file refs](scenarios.md#where-a-component-file-may-live). The default is
+  `bajutsu.config.yaml` in the working directory.
 
 ## `report`
 

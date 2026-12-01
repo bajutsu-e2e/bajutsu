@@ -143,6 +143,7 @@ from bajutsu.common.scenario import (
     system_alert_entries,
     tip_kit_entry,
 )
+from bajutsu.common.scenario.component_file import NO_CONFIG, ConfigDir
 from bajutsu.common.scenario.hook_components import expand_scenario_hook_uses
 from bajutsu.common.scenario.system_alerts import (
     UncoveredSystemAlertLocale,
@@ -332,13 +333,14 @@ def _scenario_files(
 
 
 def _expand_file(
-    path: Path, root: Path
+    path: Path, root: Path, *, config_dir: ConfigDir = NO_CONFIG
 ) -> tuple[list[Scenario], str | None, dict[str, ScenarioPlanSource]]:
     """Load one scenario file and expand its component and data refs.
 
     Each ref is resolved relative to THIS file's directory, so a multi-file dir run keeps every
-    file's refs local. Component and data refs are confined to *root* (the suite dir, or the file's
-    own dir for a single-file run), so a scenario cannot read outside its suite (BE-0174). Returns
+    file's refs local. Data refs and seed photos are confined to *root* (the suite dir, or the
+    file's own dir for a single-file run), so a scenario cannot read outside its suite (BE-0174);
+    component refs are confined to *config_dir* (BE-0549). Returns
     the expanded scenarios, the file-level description, and — keyed by each *expanded* scenario's
     declared name — its report plan source: the scenario's own verbatim YAML as authored
     in *path*, and its steps' original line numbers there. A scenario whose component
@@ -365,10 +367,12 @@ def _expand_file(
     base_dir = path.parent
 
     try:
-        expand_scenario_hook_uses(scenarios, root=root, base=base_dir)
+        expand_scenario_hook_uses(scenarios, config_dir=config_dir, base=base_dir)
         expand_components(
             scenarios,
-            ComponentResolver(scenario_file.components, root=root, base=base_dir, source=path),
+            ComponentResolver(
+                scenario_file.components, config_dir=config_dir, base=base_dir, source=path
+            ),
         )
     except (OSError, ValueError) as e:
         typer.echo(f"component の展開に失敗: {e}")
@@ -478,7 +482,7 @@ def _ref_root(eff: Effective, scenario: Sequence[str], files: Sequence[Path]) ->
 
 
 def _load_scenarios(
-    eff: Effective, scenario: list[str], target_name: str
+    eff: Effective, scenario: list[str], target_name: str, *, config_dir: Path
 ) -> tuple[list[Scenario], str | None, str, list[Path], dict[str, ScenarioPlanSource]]:
     """Load and fully expand the run's scenarios: the `--scenario` files, or the target's dir.
 
@@ -498,7 +502,7 @@ def _load_scenarios(
     # rather than let one file's source silently attach to the other file's scenario.
     ambiguous: set[str] = set()
     for path in files:
-        expanded, file_desc, file_plan_sources = _expand_file(path, root)
+        expanded, file_desc, file_plan_sources = _expand_file(path, root, config_dir=config_dir)
         scenarios.extend(expanded)
         ambiguous.update(file_plan_sources.keys() & plan_sources.keys())
         plan_sources.update(file_plan_sources)
@@ -3181,7 +3185,7 @@ def device_demand(params: Mapping[str, Any]) -> dict[str, Any]:
             browsers=params["browsers"],
             kind=params["kind"],
         )
-        scenarios, *_rest = _load_scenarios(eff, files, target)
+        scenarios, *_rest = _load_scenarios(eff, files, target, config_dir=loaded.path.parent)
         selected = _filter_scenarios(scenarios, params["tag"], params["exclude"], erase)
         return loaded, eff, selected
 
@@ -3533,7 +3537,7 @@ def run_body(
             kind=kind,
         )
         scenarios, description, source_name, files, plan_sources = _load_scenarios(
-            eff, scenario or [], primary
+            eff, scenario or [], primary, config_dir=loaded.path.parent
         )
         scenarios = _filter_scenarios(
             scenarios,
@@ -3659,8 +3663,9 @@ def run_body(
         config_dir=loaded.root or eff.base_dir,
         secret_values=secret_values,
         scenario_source=scenario_source,
-        # A hooks component anywhere a scenario's ref may reach came with the scenario files
-        # (BE-0512): the root their refs are confined to, never narrower.
+        # A hooks component under the scenarios' own suite root came with the scenario files
+        # (BE-0512). One elsewhere under the config directory is judged by the stricter of the two
+        # sources.
         client_roots=[_ref_root(eff, scenario or [], files)],
     )
     # A hook command the policy refuses — or one it sandboxes with no `hooks.sandbox` block to run
