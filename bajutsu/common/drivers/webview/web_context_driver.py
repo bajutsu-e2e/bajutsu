@@ -122,6 +122,10 @@ class WebContextDriver:
     def goto(self, url: str) -> None:  # noqa: ARG002  # Driver shape
         raise UnsupportedAction("navigate is not supported in web context (first slice)")
 
+    def set_viewport(self, width: int, height: int, timeout: float) -> None:  # noqa: ARG002  # Driver shape
+        # An embedded WebView takes the size of the native view around it, which no step resizes.
+        raise UnsupportedAction("setViewport is not supported in web context")
+
     def open_url(self, url: str) -> None:  # noqa: ARG002  # Driver shape
         # The scenario model already refuses an `openUrl` inside `web:`; this reaches only an
         # interrupt's recovery step that fired mid-block (BE-0487).

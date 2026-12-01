@@ -114,6 +114,7 @@ final class ComponentsUITests: XCTestCase {
 | `press` | `into` があれば `.tap()` し、`app.typeText(XCUIKeyboardKey.<key>.rawValue)` を `count` 回分送ります。生成するのは iOS バックエンドが宣言するキー（`Enter`、`Space`、`Backspace`）だけで、ほかのキーは `CodegenError` で失敗します（BE-0527） |
 | `back` | OS のナビゲーション戻るボタンを tap します。XCUITest ドライバが実行時に tap するのと同じ要素（共有定数、BE-0210） |
 | `navigate` | `// TODO: navigate(url: …) — web-only; not generated`（BE-0464） |
+| `setViewport` | `// TODO: setViewport(width: …, height: …) — web-only; not generated`（BE-0528） |
 | `openUrl` | `if #available(iOS 16.4, *)` の中の `app.open(URL(string: "<url>")!)`。それより前のシステムでは `XCTFail` にします。ランナーの `/app/openUrl` ルートと同じ呼び出しです。`${...}` トークンを含む値は `// TODO` になります（BE-0487） |
 | `sleep` | `// fixed pause: <reason>` と `Thread.sleep(forTimeInterval: <秒>)` |
 | `swipe { on, direction }` | `.swipeUp/Down/Left/Right()` |
@@ -238,6 +239,7 @@ test.describe('Components', () => {
 | `back` | `await page.goBack()`。ブラウザ履歴で、ドライバの `back()` と同じ基本操作です（BE-0210） |
 | `navigate` | `await page.goto(new URL('<value>', BASE_URL).toString())`。ドライバが `baseUrl` を基準に解決するのと同じ規則で、値を `BASE_URL` を基準に解決します。`${...}` トークンを含む値は、生成したテストに展開元の値がないので `// TODO` になります（BE-0464） |
 | `openUrl` | `// TODO: openUrl('<url>') — iOS / Android only; not generated`。web バックエンドは `navigate` でページを開きます（BE-0487） |
+| `setViewport` | `await page.setViewportSize({ width, height })` のあと、ステップの `timeout` で `window.innerWidth` / `innerHeight` を `page.waitForFunction` で待ちます。ドライバが待つ条件と同じです（BE-0528） |
 | `sleep` | `// fixed pause: <reason>` と `await page.waitForTimeout(<ミリ秒>)` |
 | `swipe { on, direction }` | 要素中心からその方向への `page.mouse.wheel` スクロール（BE-0227） |
 | `swipe { from, to }` | `// TODO`（座標スワイプは生成しない） |
@@ -664,6 +666,7 @@ Gradle 自身のレポートとあわせて回収済みのディレクトリを�
 | `press` | `into` があれば `.click()` し、`device.pressKeyCode(KeyEvent.KEYCODE_…)` を出力します。`count` が 2 以上なら `repeat(count) { … }` で囲みます。キーコードは adb ドライバーと同じです（BE-0527） |
 | `back` | `device.pressBack()`。UI Automator ネイティブのシステム戻る操作で、adb ドライバの `keyevent 4` に対応します（BE-0210） |
 | `navigate` | `// TODO: navigate(url: …) — web-only; not generated`（BE-0464） |
+| `setViewport` | `// TODO: setViewport(width: …, height: …) — web-only; not generated`（BE-0528） |
 | `openUrl` | `// TODO: openUrl("<url>") — am start VIEW intent; not generated`。driver が送る受け取り先を絞った intent を、生成したテストから送る経路がないためです（BE-0487） |
 | `sleep` | `// fixed pause: <reason>` と `Thread.sleep(<ミリ秒>)` |
 | `swipe { on, direction }` | `.swipe(Direction.<UP/DOWN/LEFT/RIGHT>, 0.75f)` |

@@ -69,6 +69,11 @@ class Driver(Protocol):
     # raises SelectorError (a test outcome); a lost device stays the backend's own fault. Only a
     # backend advertising OPEN_URL supports it; the rest raise UnsupportedAction.
     def open_url(self, url: str) -> None: ...
+    # Resize the page to `width` x `height` CSS pixels, then return once the page reports that size,
+    # waiting at most `timeout` seconds (BE-0528). A page that never reports it raises SelectorError
+    # naming both sizes. Only a backend advertising VIEWPORT_RESIZE supports it; the rest raise
+    # UnsupportedAction.
+    def set_viewport(self, width: int, height: int, timeout: float) -> None: ...
     # Two-finger gestures. scale > 1 zooms in, < 1 zooms out; radians > 0 rotates
     # clockwise. Only backends advertising MULTI_TOUCH support these.
     def pinch(self, sel: Selector, scale: float) -> None: ...

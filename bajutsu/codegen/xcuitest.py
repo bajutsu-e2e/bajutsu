@@ -469,6 +469,12 @@ def _emit_step(step: Step) -> list[str]:  # noqa: C901, PLR0911, PLR0912
     if step.navigate is not None:
         # Web-only (BE-0464); an iOS deep link is a separate item, so there is nothing to generate.
         return [f"// TODO: navigate(url: {_s(step.navigate.url)}) — web-only; not generated"]
+    if step.set_viewport is not None:
+        # Web-only (BE-0528): a device's screen has no size a test can set.
+        v = step.set_viewport
+        return [
+            f"// TODO: setViewport(width: {v.width}, height: {v.height}) — web-only; not generated"
+        ]
     if step.open_url is not None:
         url = step.open_url.url
         if "${" in url:

@@ -63,16 +63,35 @@ def _device_context_kwargs(pw: Any, device_mode: str) -> dict[str, Any]:
     return dict(descriptor)
 
 
+def _size_context_kwargs(
+    viewport: tuple[int, int] | None, device_scale_factor: float | None
+) -> dict[str, Any]:
+    """A target's explicit size (BE-0528) as `new_context` kwargs; none for a key left unset.
+
+    Only the two screen fields are set, so the user agent, `is_mobile`, and `has_touch` keep their
+    desktop values. Config load refuses either beside a preset, so the two never both answer.
+    """
+    out: dict[str, Any] = {}
+    if viewport is not None:
+        out["viewport"] = {"width": viewport[0], "height": viewport[1]}
+    if device_scale_factor is not None:
+        out["device_scale_factor"] = device_scale_factor
+    return out
+
+
 def _start_browser(
-    kind: str, device_mode: str = "desktop"
+    kind: str,
+    device_mode: str = "desktop",
+    viewport: tuple[int, int] | None = None,
+    device_scale_factor: float | None = None,
 ) -> Starter:  # pragma: no cover - needs a browser
     """A `Starter` that launches the browser a `runsOn.browser.kind` names (BE-0076, BE-0468).
 
     Each engine is reached the same way — `getattr(pw, engine)` — so firefox / webkit launch through
     the identical path that was hard-wired to Chromium, and Chrome / Edge are chromium on a channel.
     A fresh context is the `erase` equivalent (no cookies / storage carried over). `device_mode`
-    emulates a phone (BE-0228); desktop is unchanged. Playwright is imported lazily so the default
-    path stays free.
+    emulates a phone (BE-0228); desktop is unchanged. `viewport` and `device_scale_factor` size a
+    desktop context (BE-0528). Playwright is imported lazily so the default path stays free.
     """
     engine, channel = browser_launch(kind)
 
@@ -91,7 +110,9 @@ def _start_browser(
         # never briefly duplicated mid-transition. Motion is a look, never part of the verdict. The
         # device descriptor (BE-0228) rides alongside it, empty for the desktop default.
         context = browser.new_context(
-            reduced_motion="reduce", **_device_context_kwargs(pw, device_mode)
+            reduced_motion="reduce",
+            **_device_context_kwargs(pw, device_mode),
+            **_size_context_kwargs(viewport, device_scale_factor),
         )
         page = context.new_page()
         # cast bridges playwright's real Page to our structural _Page: mypy only sees the real type

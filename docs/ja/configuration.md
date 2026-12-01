@@ -80,6 +80,8 @@ targets:
       browser:
         kind: chromium                         # chromium / chrome / edge / firefox / webkit。--browser が実行ごとに上書き
         emulate: iPhone 13                     # 省略するとデスクトップのコンテキスト。それ以外は Playwright のデバイスプリセット
+        # viewport: { width: 768, height: 1024 }  # このサイズのデスクトップのコンテキスト。プリセットとは併用できない
+        # deviceScaleFactor: 1                    # コンテキストのデバイススケール。プリセットとは併用できない
     driver: { headless: true }                 # false でブラウザを画面に表示。--headed が実行ごとに上書き
     hooks:
       beforeRun:
@@ -94,7 +96,7 @@ targets:
 | グループ | iOS | Android | Web |
 |---|---|---|---|
 | `subject` | `id`、`path`、`build`、`sourceRoot`、`reinstall`、`launch.env`、`launch.args`、`launch.deeplink`、`startWhen`、`idNamespaces` | `id`、`path`、`build`、`sourceRoot`、`reinstall`、`launch.env`、`launch.deeplink`、`grantPermissions`、`startWhen`、`idNamespaces` | `url`、`launch.env`、`startWhen`、`idNamespaces` |
-| `runsOn` | `ios.model`、`ios.os`、`ios.kind`、`ios.family`、`ios.locale`、`ios.seedPhotos` | `android.avd`、`android.apiLevel`、`android.locale`、`android.seedPhotos` | `browser.kind`、`browser.version`、`browser.emulate` |
+| `runsOn` | `ios.model`、`ios.os`、`ios.kind`、`ios.family`、`ios.locale`、`ios.seedPhotos` | `android.avd`、`android.apiLevel`、`android.locale`、`android.seedPhotos` | `browser.kind`、`browser.version`、`browser.emulate`、`browser.viewport`、`browser.deviceScaleFactor` |
 | `driver` | `runner.testRunner`、`runner.build`、`runner.hostAddress` | `nativeZ`、`residentRecovery.readRetries`、`residentRecovery.restart` | `headless` |
 
 `runsOn` は、どのプラットフォームでも `ignoredSettings` も受け付けます。このキーは宛先を表しません。ターゲットの環境が適用できない設定を列挙します（[後述](#環境ごとの設定runsonignoredsettingsbe-0467)）。
@@ -199,7 +201,7 @@ targets:
 |---|---|---|
 | iOS | `runsOn.ios` | `model`、`os`、`kind`、`family`、`locale`、`seedPhotos` |
 | Android | `runsOn.android` | `kind`、`avd`、`apiLevel`、`locale`、`seedPhotos` |
-| Web | `runsOn.browser` | `kind`、`version`、`emulate` |
+| Web | `runsOn.browser` | `kind`、`version`、`emulate`、`viewport`、`deviceScaleFactor` |
 | fake | なし | なし |
 
 `platform` と `runsOn` は別のことを表します。`platform` はテスト対象のアプリの種類を表し、`subject` と `driver` の形を決めます。`runsOn` は、そのアプリを動かす場所を制限します。そこでローダは、2 つの名前が一致するかではなく、組み合わせが上の表で許されているかを検査します。たとえば `runsOn.browser` を書いた `platform: ios` のターゲットは失敗し、iOS が許す宛先を示します。`fake` のターゲットには宛先がないので、`runsOn` の下にキーを書くと失敗します。チームの既定値も、同じブロックを `defaults.platforms.<platform>.runsOn` の下に書きます。
@@ -322,7 +324,23 @@ Android のターゲットは、`runsOn.android.kind` でデバイスの種類�
 
 `kind: any` を書くと、ターゲットはどちらの種類でも受け入れます。iOS と Android の両方で使えます。ただし、各 run は具体的な 1 つの種類で動きます。リストに `any` は入れられません。リストは種類ごとに 1 回ずつ実行するという意味だからです。`any` のターゲットは、`device` のターゲットが宣言できない条件を同じく宣言できません。iOS の `any` のターゲットは、`driver.runner.testRunner` で作成済みのランナーも指定できません。空いているデバイスが種類を決めるので、1 つの作成済みランナーが合うかどうかが偶然で決まってしまうからです。空いているデバイスから種類を選ぶ機能は、まだありません。`any` のターゲットの run は、デバイスを操作する前に止まり、実行する種類を 1 つ指定する `--kind` を求めます。
 
-`runsOn.ios` の 3 つのフィールドは、条件ではなくデバイスの状態です。単一の `kind`（`simulator` か `device`）は XCUITest の接続先を選びます。`locale` は run が適用する言語を固定します。`locale` が未指定なら、iOS はビルトインの `en_US` を使います。`seedPhotos` は写真ライブラリに投入する画像を並べます。シナリオは `preconditions.device.ios` の下で `locale` と `seedPhotos` を置き換えられます。Android の `runsOn.android.locale` と `runsOn.android.seedPhotos` も、同じくデバイスの状態です。シナリオは `preconditions.device.android` の下でどちらも置き換えられます。web のブロックの `emulate` も、デバイスを照合するのではなく、デバイスモードを選びます。
+`runsOn.ios` の 3 つのフィールドは、条件ではなくデバイスの状態です。単一の `kind`（`simulator` か `device`）は XCUITest の接続先を選びます。`locale` は run が適用する言語を固定します。`locale` が未指定なら、iOS はビルトインの `en_US` を使います。`seedPhotos` は写真ライブラリに投入する画像を並べます。シナリオは `preconditions.device.ios` の下で `locale` と `seedPhotos` を置き換えられます。Android の `runsOn.android.locale` と `runsOn.android.seedPhotos` も、同じくデバイスの状態です。シナリオは `preconditions.device.android` の下でどちらも置き換えられます。web のブロックの `emulate` も、デバイスを照合するのではなく、デバイスモードを選びます。`viewport` と `deviceScaleFactor` は、ブラウザコンテキストを作るときのサイズを決めます。
+
+#### Web のビューポートサイズ
+
+`runsOn.browser.viewport` は、CSS ピクセル単位の正の整数 `width` と `height` を取ります。`runsOn.browser.deviceScaleFactor` は正の数を取ります。指定したターゲットのシナリオはどれも、デスクトップのユーザーエージェントとポインター入力のまま、このサイズで始まります（BE-0528）。デバイスプリセットのようにモバイルのユーザーエージェントへ切り替えずに、決めたブレークポイントでレイアウトを確かめられます。2 つのキーは片方だけでも指定できます。どちらも指定しないターゲットは、従来どおりブラウザのデフォルトのサイズで動きます。
+
+```yaml
+runsOn:
+  browser:
+    kind: [chromium, firefox, webkit]   # マトリクスのどのブラウザも同じサイズになる
+    viewport: { width: 768, height: 1024 }
+    deviceScaleFactor: 1
+```
+
+2 つのキーは、`emulate` に指定したデバイスプリセットとは併用できません。プリセットは自前のサイズとスケールを持つため、併用すると config の読み込みが両方のキー名を示すエラーで失敗します。デフォルトの `emulate: desktop` とは自由に併用できます。シナリオの途中では [`setViewport`](scenarios.md) ステップでページのサイズを変えられます。次のシナリオは、ふたたびターゲットのサイズから始まります。
+
+ベースライン画像は 1 つのサイズを記録します。そのため、別のサイズで比べた `visual` アサーションはサイズの不一致を報告します。サイズを決めたターゲットがほかのターゲットと同じシナリオを実行するなら、専用の `paths.baselines` を設定します。ここでいうサイズを決めたターゲットとは、`viewport` か `emulate` のプリセットを指定したものです。
 
 #### Android アプリの言語
 
@@ -367,6 +385,7 @@ targets:
 | `platform_config.headless`（`WebConfig`） | `driver.headless` | web のみ: `true`（既定）はヘッドレス、`false` はブラウザを画面に表示し低速再生します。`bajutsu run --headed / --no-headed` と Web UI の「show browser」トグルが実行ごとに上書きします |
 | `platform_config.browser`（`WebConfig`） | `runsOn.browser.kind` | web のみ: 駆動するブラウザです。`chromium`（既定）、`chrome`、`edge`、`firefox`、`webkit` から選びます。`chrome` と `edge` は、ホストにインストールされた Google Chrome と Microsoft Edge を、Playwright の `chromium` エンジンのチャネルとして起動します。`webkit` は、Playwright が駆動できない Safari の代わりです。`bajutsu run/record --browser <kind>` が実行ごとに上書きし（フラグ > config > 既定）、`bajutsu run --browsers <list>` はクロスブラウザマトリクスを実行します（後述）。Playwright のエンジンが無ければ実行時に取得します。Chrome や Edge が無いときは、その run が失敗します。取得するとホスト自身のブラウザが変わってしまうからです。未知の値は config 読み込み時に拒否されます（[BE-0468](../../roadmaps/BE-0468-runson-family-and-any-of/BE-0468-runson-family-and-any-of-ja.md)） |
 | `platform_config.device_mode`（`WebConfig`） | `runsOn.browser.emulate` | web のみ: ブラウザコンテキストを生成するときのデバイスモードです。省略するとデスクトップのコンテキストになり、Playwright のデバイスプリセット名（例 `iPhone 13`）を指定すると、viewport / `device_scale_factor` / `is_mobile` / `has_touch` / `user_agent` をエミュレートし、web ターゲットをそのモバイル端末として駆動します。これはデスクトップ級ブラウザでのエミュレーション（Chrome DevTools のデバイスツールバー）であり、実機ではありません（[drivers → Playwright](drivers.md#playwrightweb)）。ドライバーの中で `playwright.devices` に対して**遅延**して解決するため、config 読み込みが Playwright を import することはありません。不明なプリセットは config 読み込み時ではなくドライバー起動時に明示的なエラーで失敗します（[BE-0228](../../roadmaps/BE-0228-web-device-mode-emulation/BE-0228-web-device-mode-emulation-ja.md)） |
+| `platform_config.viewport` / `.device_scale_factor`（`WebConfig`） | `runsOn.browser.viewport` / `runsOn.browser.deviceScaleFactor` | web のみ: すべてのブラウザコンテキストを作るときの `(width, height)` とスケールです。ユーザーエージェントとポインター入力はデスクトップのまま保ちます。`None` ならブラウザのデフォルト値を使います。デバイスプリセットとの併用は config 読み込み時に拒否します（[BE-0528](../../roadmaps/BE-0528-web-explicit-viewport/BE-0528-web-explicit-viewport-ja.md)） |
 | `conditions` | `runsOn` | ターゲットが宣言するデバイスの条件です（[前述](#デバイスの条件runson)）。範囲は書いたままの文字列で持ちます。`run` はここから run を作り、`doctor` はその run を一覧にします |
 | `device_provider` | `--worker-config` | このターゲットのデバイスの取得元です。config はこれを指定しなくなりました。コマンドが従う `worker.yaml` の `appium` environment が、グリッドのエンドポイントを、グリッドのプラットフォームのターゲットに渡します（[マシンが実行できるもの](#マシンが実行できるもの設定の外be-0450)）。`leased` environment は、`platforms` に含まれるターゲットに [lease broker](self-hosting.md#lease-broker-からのデバイスの借用be-0511) のデバイスを貸します。ほかのターゲットはビルトインの `local` provider（`--udid` の経路）を使います。このエンドポイントは live の W3C WebDriver トランスポートで端から端まで駆動します（[iOS デバイスクラウド](ios-device-cloud.md#ライブ--appium-エンドポイントのプロバイダー)、[BE-0236](../../roadmaps/BE-0236-device-cloud-provider-abstraction/BE-0236-device-cloud-provider-abstraction-ja.md)、[BE-0238](../../roadmaps/BE-0238-ios-device-cloud-execution/BE-0238-ios-device-cloud-execution-ja.md)） |
 | `hooks.before_run` / `.after_run` / `.before_scenario` / `.after_scenario` / `.sandbox` | `hooks.beforeRun` / `.afterRun` / `.beforeScenario` / `.afterScenario` / `.sandbox` | run の前後と各シナリオの前後で実行する外部コマンドです。各エントリは `{cmd | use, name, cwd, env, timeout, on, mask}` の形を取ります（[後述](#run-とシナリオの前後で実行する外部コマンドhooksbe-0491)）。コマンドは `$BAJUTSU_OUTPUT` を通じて値を返し、シナリオは `${hooks.<name>.<key>}` として読みます。コマンドを実行するかどうか、どこで実行するかは、run を実行する worker が決めます。worker の `worker.yaml` の `commandExecution` ブロックが config の出所ごとにモードを定め、アップロードされたバンドルのコマンドは既定で run ごとに 1 つの Docker コンテナの中で実行します（[セルフホスティング](self-hosting.md#worker-が実行する-config-のコマンドbe-0492)、[BE-0492](../../roadmaps/BE-0492-worker-command-execution-policy/BE-0492-worker-command-execution-policy-ja.md)）。この 4 リストは `services.server` を置き換えました。準備完了の判定は、サーバを起動するスクリプトの側に移っています（[BE-0491](../../roadmaps/BE-0491-target-command-hooks/BE-0491-target-command-hooks-ja.md)） |

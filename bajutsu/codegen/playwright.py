@@ -417,6 +417,14 @@ def _emit_step(step: Step) -> list[str]:  # noqa: C901, PLR0911, PLR0912
             return [f"// TODO: navigate({_ts(url)}) — runtime-substituted URL; not generated"]
         # `new URL(ref, base)` resolves a reference exactly as the driver's `urljoin` does (BE-0464).
         return [f"await page.goto(new URL({_ts(url)}, BASE_URL).toString());"]
+    if step.set_viewport is not None:
+        v = step.set_viewport
+        # The same condition the driver waits on (BE-0528): the page reporting the new size.
+        return [
+            f"await page.setViewportSize({{ width: {v.width}, height: {v.height} }});",
+            "await page.waitForFunction(([w, h]) => window.innerWidth === w && "
+            f"window.innerHeight === h, [{v.width}, {v.height}], {{ timeout: {ms(v.timeout)} }});",
+        ]
     if step.open_url is not None:
         # Mobile-only (BE-0487): the web backend opens a URL with `navigate`.
         return [f"// TODO: openUrl({_ts(step.open_url.url)}) — iOS / Android only; not generated"]

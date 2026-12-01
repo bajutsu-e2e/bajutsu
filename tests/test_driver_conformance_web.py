@@ -508,3 +508,102 @@ def test_only_cross_origin_iframe_elements_are_marked(chromium: Any) -> None:
         assert marks == [False, True]
     finally:
         page.close()
+
+
+# A component library's styled control: the native input kept for semantics but clipped out of
+# sight, with its `<label>` drawn over the same spot (the build BE-0523's measurement found).
+_HIDDEN = "position:absolute;left:0;top:0;width:20px;height:20px;clip:rect(0 0 0 0)"
+_OVER = "position:absolute;left:0;top:0;width:200px;height:40px;background:#eee"
+
+
+@pytest.mark.web
+def test_tap_through_the_owning_label_toggles_a_hidden_radio(chromium: Any) -> None:
+    """A tap whose point lands on the target's own `<label>` is a hit, and the record says so.
+
+    The browser forwards a click on a label to its control, so the press works for a user; the check
+    accepts it, and the actuation names the substitution (BE-0523). Addressed by role and name: the
+    tree names the radio after its label, and the `switch` trait sets it apart from the label's own
+    text record of the same name.
+    """
+    page = chromium.new_page()
+    try:
+        driver = PlaywrightDriver("about:blank", page=page)
+        page.set_content(
+            f'<input type="radio" name="ship" id="express" style="{_HIDDEN}">'
+            f'<label for="express" style="{_OVER}">Express shipping</label>'
+        )
+        target: base.Selector = {"label": "Express shipping", "traits": ["switch"]}
+        assert driver.is_tappable(target) is True
+        driver.drain_actuations()
+        driver.tap(target)
+        assert page.evaluate("document.getElementById('express').checked") is True
+        (record,) = driver.drain_actuations().records
+        assert record.substitution == "owningLabel"
+    finally:
+        page.close()
+
+
+@pytest.mark.web
+def test_select_option_through_the_owning_label_sets_the_select(chromium: Any) -> None:
+    """`select_option` takes the `<select>` from the label's control when the hit lands on the label."""
+    page = chromium.new_page()
+    try:
+        driver = PlaywrightDriver("about:blank", page=page)
+        page.set_content(
+            f'<select data-testid="size" id="size" style="{_HIDDEN}">'
+            '<option value="S">S</option><option value="M">M</option></select>'
+            f'<label for="size" style="{_OVER}">Size</label>'
+        )
+        driver.select_option({"id": "size"}, "M")
+        assert page.evaluate("document.getElementById('size').value") == "M"
+        (record,) = driver.drain_actuations().records
+        assert record.substitution == "owningLabel"
+    finally:
+        page.close()
+
+
+@pytest.mark.web
+@pytest.mark.parametrize(
+    ("html_content", "target"),
+    [
+        pytest.param(
+            '<button style="position:absolute;left:0;top:0;width:100px;height:40px">Pay</button>'
+            '<div data-testid="backdrop" '
+            'style="position:fixed;left:0;top:0;width:100%;height:100%"></div>',
+            {"label": "Pay", "traits": ["button"]},
+            id="button-behind-a-modal-backdrop",
+        ),
+        pytest.param(
+            f'<input type="checkbox" data-testid="mine" id="mine" style="{_HIDDEN}">'
+            '<input type="checkbox" id="other">'
+            f'<label for="other" style="{_OVER}">Other</label>',
+            {"id": "mine"},
+            id="covered-by-another-controls-label",
+        ),
+        pytest.param(
+            f'<input type="checkbox" data-testid="terms" id="terms" style="{_HIDDEN}">'
+            f'<label for="terms" style="{_OVER}">I accept the '
+            '<a href="#terms" style="position:absolute;left:0;top:0;width:20px;height:20px">'
+            "terms</a></label>",
+            {"id": "terms"},
+            id="point-on-a-link-inside-its-own-label",
+        ),
+    ],
+)
+def test_a_cover_that_is_not_the_targets_own_label_still_refuses_the_tap(
+    chromium: Any, html_content: str, target: base.Selector
+) -> None:
+    """Only the target's own label forwards the click: every other cover keeps BE-0349's refusal.
+
+    A backdrop and another control's label run no action on the target, and a link inside the
+    target's label runs its own action instead of forwarding, so each still ends the tap.
+    """
+    page = chromium.new_page()
+    try:
+        driver = PlaywrightDriver("about:blank", page=page)
+        page.set_content(html_content)
+        assert driver.is_tappable(target) is False
+        with pytest.raises(base.ElementNotTappable):
+            driver.tap(target)
+    finally:
+        page.close()

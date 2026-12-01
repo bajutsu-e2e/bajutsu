@@ -372,6 +372,20 @@ def _emit_step(step: Step) -> list[str]:  # noqa: C901, PLR0911, PLR0912
     return [_device_control_todo(step)]
 
 
+def _web_only_todo(step: Step) -> str | None:
+    """A labeled `// TODO` for a step only the web backend runs, or None for any other step."""
+    if step.navigate is not None:
+        # Web-only (BE-0464); an Android intent is a separate item, so there is nothing to generate.
+        return f"// TODO: navigate(url: {_s(step.navigate.url)}) — web-only; not generated"
+    if step.set_viewport is not None:
+        # Web-only (BE-0528): a device's screen has no size a test can set.
+        v = step.set_viewport
+        return (
+            f"// TODO: setViewport(width: {v.width}, height: {v.height}) — web-only; not generated"
+        )
+    return None
+
+
 def _device_control_todo(step: Step) -> str:
     """A labeled `// TODO` for a step a generated test does not drive (device control / helpers)."""
     if step.set_location is not None:
@@ -402,9 +416,9 @@ def _device_control_todo(step: Step) -> str:
     # Work only the bajutsu runner does (BE-0472, BE-0516, BE-0522).
     if (todo := eval_todo(step) or parse_json_todo(step) or parallel_todo(step)) is not None:
         return todo
-    if step.navigate is not None:
-        # Web-only (BE-0464); an Android intent is a separate item, so there is nothing to generate.
-        return f"// TODO: navigate(url: {_s(step.navigate.url)}) — web-only; not generated"
+    web_only = _web_only_todo(step)
+    if web_only is not None:
+        return web_only
     if step.open_url is not None:
         # The adb driver sends a scoped `am start` VIEW intent (BE-0487); the generated test has no
         # shell channel to send one from.

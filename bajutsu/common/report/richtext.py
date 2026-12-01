@@ -205,6 +205,8 @@ def _step_desc_parts(action: str, payload: Any) -> list[Part]:  # noqa: C901, PL
     if action in ("navigate", "openUrl"):
         # The string-valued actions (BE-0464, BE-0487): the payload is the URL itself.
         return [("str", str(payload))]
+    if action == "setViewport":
+        return [("num", f"{payload['width']}×{payload['height']}")]
     return []
 
 

@@ -70,6 +70,37 @@ public enum BajutsuWebView {
         if ('value' in el) return el.value;
         return aria;
       };
+      // A labelled form field takes its name from its first associated <label> (`for` or wrapping, as
+      // the browser resolves `el.labels`) after `aria-label` and before its own text, so a styled
+      // checkbox whose <label> draws it is addressable by the name a user reads (BE-0523). Any other
+      // labelable element (a <button>, an <output>) is named from its own content first, as the
+      // accessibility mapping names it, and falls back to its <label> only when empty. A label
+      // wrapping a <select> or <textarea> would otherwise fold the control's own options or text into
+      // the name, so that subtree is left out of a copy of the label.
+      const labelText = (tie, el) => {
+        if (!(tie.contains(el) && el.matches('select, textarea'))) {
+          return (tie.innerText || tie.textContent || '').trim();
+        }
+        const copy = tie.cloneNode(true);
+        for (const inner of copy.querySelectorAll('select, textarea')) inner.remove();
+        return (copy.textContent || '').trim();
+      };
+      const nameOf = (el) => {
+        const aria = el.getAttribute('aria-label');
+        if (aria) return aria;
+        const text = (el.innerText || el.textContent || '').trim();
+        if (text && !el.matches('input, select, textarea')) return text.slice(0, 200);
+        const tie = el.labels && el.labels.length ? el.labels[0] : null;
+        const tied = tie ? labelText(tie, el) : '';
+        if (tied) return tied.slice(0, 200);
+        return text ? text.slice(0, 200) : null;
+      };
+      // A native checkbox or radio reports its type, which the role map reads as the toggle trait an
+      // ARIA role=checkbox / role=radio already gets; any other element reports its tag.
+      const nativeRole = (el) => {
+        const tag = el.tagName.toLowerCase();
+        return tag === 'input' && (el.type === 'checkbox' || el.type === 'radio') ? el.type : tag;
+      };
       const out = [];
       const sel = '[data-testid], button, a, input, select, textarea, [role]';
       const controls = 'button, a, input, select, textarea, [role=button], [role=link], '
@@ -95,8 +126,7 @@ public enum BajutsuWebView {
         const style = getComputedStyle(el);
         if (style.display === 'none' || style.visibility === 'hidden') continue;
         if (r.width === 0 && r.height === 0) continue;
-        const text = (el.innerText || el.textContent || '').trim();
-        const label = el.getAttribute('aria-label') || (text ? text.slice(0, 200) : null);
+        const label = nameOf(el);
         if (!tagged) {
           const parent = el.parentElement;
           if (parent && parent.closest(controls)) continue;
@@ -112,7 +142,7 @@ public enum BajutsuWebView {
         labels.set(el, label);
         out.push({
           identifier: el.getAttribute('data-testid'),
-          role: el.getAttribute('role') || el.tagName.toLowerCase(),
+          role: el.getAttribute('role') || nativeRole(el),
           label: label,
           value: valueOf(el),
           secure: el.type === 'password',

@@ -36,7 +36,7 @@ from bajutsu.common.config.schema.hooks import Hooks
 from bajutsu.common.config.schema.platform._shared import ANY_KIND, AppCommon, RunsOnGroup
 from bajutsu.common.config.schema.platform.android import AndroidApp, AndroidDriver, AndroidRunsOn
 from bajutsu.common.config.schema.platform.ios import IosApp, IosDriver, IosKind, IosRunsOn
-from bajutsu.common.config.schema.platform.web import WebApp, WebDriver, WebRunsOn
+from bajutsu.common.config.schema.platform.web import WebApp, WebDriver, WebRunsOn, WebViewport
 from bajutsu.common.scenario import (
     CleanupRule,
     Interrupt,
@@ -163,6 +163,8 @@ def _platform_config(a: TargetConfig) -> PlatformConfig:
             # first stands in so the resolved type stays one browser.
             browser=kind[0] if isinstance(kind, list) else kind,
             device_mode=runs_on.browser.emulate,
+            viewport=_viewport(runs_on.browser.viewport),
+            device_scale_factor=runs_on.browser.device_scale_factor,
         )
     if isinstance(app, AndroidApp):
         driver = a.driver
@@ -190,6 +192,10 @@ def _platform_config(a: TargetConfig) -> PlatformConfig:
             xcuitest=_xcuitest(a.driver, a.runs_on),
         )
     return IosConfig(bundle_id=getattr(app, "id", None) or "")
+
+
+def _viewport(viewport: WebViewport | None) -> tuple[int, int] | None:
+    return (viewport.width, viewport.height) if viewport is not None else None
 
 
 def _launch(app: _Model) -> tuple[dict[str, str], list[str], str | None]:
