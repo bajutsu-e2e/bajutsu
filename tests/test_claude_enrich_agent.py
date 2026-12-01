@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pytest
 from conftest import FakeBackend, FakeBlock
 
 from bajutsu.common.agents.claude_enrich import ClaudeEnrichmentAgent, _render_enrichment
@@ -287,3 +288,32 @@ def test_secret_in_elements_is_masked() -> None:
     text = next(c.text for c in backend.requests[0].messages[0].content if isinstance(c, TextPart))
     assert "s3cret" not in text
     assert "[REDACTED]" in text
+
+
+@pytest.mark.parametrize(
+    ("into", "screen"),
+    [
+        # The label rule names the field the selector addresses by label.
+        ({"label": "Card Number"}, []),
+        # Addressed by id: only the screen tells which label that field carries.
+        ({"id": "pay.card"}, [_el("pay.card", "Card Number", ["textField"])]),
+        # A field whose name says it holds a credential needs no configuration (BE-0331).
+        ({"id": "login.password"}, []),
+    ],
+)
+def test_text_typed_into_a_masked_field_is_masked_in_the_step_line(
+    into: dict[str, str], screen: list[base.Element]
+) -> None:
+    step = Step.model_validate({"type": {"text": "literal-4111", "into": into}})
+    redactor = Redactor(Redact(labels=["Card Number"]))
+
+    rendered = _render_enrichment(_scenario([step]), [_ctx(step, screen)], redactor)
+
+    assert "literal-4111" not in rendered
+    assert "[REDACTED]" in rendered
+
+
+def test_text_typed_into_an_ordinary_field_stays_in_the_step_line() -> None:
+    step = Step.model_validate({"type": {"text": "hello", "into": {"id": "search"}}})
+    rendered = _render_enrichment(_scenario([step]), [_ctx(step, [])], Redactor(Redact()))
+    assert "hello" in rendered
