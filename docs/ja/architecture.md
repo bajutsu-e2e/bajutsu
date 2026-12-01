@@ -407,6 +407,7 @@ iOS 側の対になるジョブ `pool (xcuitest)` は、Simulator を 2 台起�
   - `multiTouch`（ピンチ / 回転）のエミュレーション。
   - N 個の `BrowserContext` レーンにまたがる並列実行。
   - ターゲット単位の `runsOn.browser.emulate`。既定はデスクトップで、Playwright のデバイスプリセットを指定するとモバイルをエミュレーションします（BE-0228）。
+  - ターゲット単位の `runsOn.browser.viewport` と `deviceScaleFactor`。デスクトップのユーザーエージェントのままサイズを決めます。プリセットとの併用は拒否します（BE-0528）。
   - `navigate` ステップ（`Driver.goto`）を支える `URL_NAVIGATION` 能力。driver が相対参照をターゲットの `baseUrl` を基準に解決します（BE-0464）。この `URL_NAVIGATION` を申告する実バックエンドは Playwright だけです。
   - web には `appTrace` がありません。流すアプリのログがないためです。iOS は `os_log` を、Android はタグで絞った `logcat` を流します（BE-0478）。
   - Playwright の `query()` は、`value` を各タグ自身の値の出所から埋めます。
@@ -619,6 +620,9 @@ iOS 側の対になるジョブ `pool (xcuitest)` は、Simulator を 2 台起�
   - `http`/`https` 以外のスキームは拒否されます。リテラル値ならロード時に、`${...}` トークンを含む値なら実行時に失敗します。
   - ステップは、ページの `load` イベントが発火した時点で戻ります。レスポンスのステータスは読まないため、cookie とストレージはそのまま引き継がれます。
   - 新設の `Driver.goto(url)` メソッドに乗り、`urlNavigation` capability でゲートされています。これを宣言するのは Playwright バックエンドだけなので、`web:` ブロックの中に入れ子にした `navigate` を含め、デバイス側の作業に入る前に preflight で iOS や Android を拒否します。
+- DSL の `setViewport` ステップ（BE-0528、web 限定）は、シナリオの途中でページのサイズを変えます。そのあと必須の `timeout` の範囲で、`window.innerWidth` / `innerHeight` が新しいサイズを返すまで条件待ちします。
+  - `Driver.set_viewport` に乗り、`viewportResize` capability でゲートされています。これを宣言するのは Playwright バックエンドだけで、デバイスプリセットを指定したターゲットでは `capabilities_for_run` が外します。preflight は `web:` / `app:` ブロックと interrupts の中まで追います。
+  - `reset_context` と `relaunch` が config からコンテキストを作るので、どのシナリオもターゲット自身のサイズで始まります。
 - DSL の `openUrl` ステップ（BE-0487、iOS と Android）は、シナリオの途中で URL を OS へ渡します。サインインの後ろにある画面のように、起動時のディープリンクでは届かない画面に移れます。
   - 値は単純な文字列で、`javascript:`、`data:`、`file:` 以外の任意のスキームを持つ絶対 URL です。リテラル値ならロード時に、`${...}` トークンを含む値なら実行時に、この規則で検査します。`web:` ブロックの中の `openUrl` は、ファイルの読み込み時にシナリオのモデルが拒否します。
   - URL を受け取るのは、driver がその時点で操作しているアプリ（テスト対象のアプリか、囲んでいる `app:` ブロックが指定したアプリ）です。ステップはその後、`app:` ブロックと同じ上限で、そのアプリが前面に来るまで待ちます。

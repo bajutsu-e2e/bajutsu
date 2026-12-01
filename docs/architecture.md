@@ -418,6 +418,7 @@ Each red run spent about half an hour of a runner billed at 10x. BE-0361 measure
   - Emulated `multiTouch` (pinch and rotate).
   - Parallel runs across N `BrowserContext` lanes.
   - A target-level `runsOn.browser.emulate`: the desktop default, or a Playwright device preset for mobile emulation (BE-0228).
+  - A target-level `runsOn.browser.viewport` and `deviceScaleFactor`: an explicit size with the desktop user agent, refused beside a preset (BE-0528).
   - The web has no `appTrace`: it has no app log to stream. iOS streams `os_log`, and Android streams a tag-filtered `logcat` (BE-0478).
   - The Playwright `query()` fills `value` from each element's own source:
     - `href` for `<a>`, `src` for `<img>`, and `datetime` for `<time>`.
@@ -629,6 +630,9 @@ Each red run spent about half an hour of a runner billed at 10x. BE-0361 measure
   - The step rejects any scheme other than `http`/`https`: at load time for a literal value, and at run time for a value that carries a `${...}` token.
   - The step returns once the page's `load` event fires, without reading the response status. Cookies and storage persist across it.
   - It rides on a new `Driver.goto(url)` method, gated on the `urlNavigation` capability. Only the Playwright backend declares the capability. Preflight therefore rejects the step on iOS or Android before any device work, including a `navigate` nested inside a `web:` block.
+- DSL `setViewport` step (BE-0528, web only) resizes the page mid-scenario, then condition-waits until `window.innerWidth` / `innerHeight` report the new size within the step's required `timeout`.
+  - It rides on `Driver.set_viewport`, gated on the `viewportResize` capability. Only the Playwright backend declares it, and `capabilities_for_run` drops it for a target with a device preset. Preflight follows it into `web:` / `app:` blocks and interrupts.
+  - Each scenario starts at the target's own size, since `reset_context` and `relaunch` build the context from config.
 - DSL `openUrl` step (BE-0487, iOS and Android) hands a URL to the operating system mid-scenario. It reaches a screen that the launch deep link cannot, such as one behind a sign-in.
   - The value is a plain string: an absolute URL, except a `javascript:`, `data:`, or `file:` one.
   - The loader checks a literal value; the run checks a value with a `${...}` token. The scenario model refuses an `openUrl` inside a `web:` block.

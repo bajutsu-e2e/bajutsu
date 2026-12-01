@@ -73,6 +73,7 @@ The two mobile backends differ in what they support.
 | `textSelection` | select-all + clipboard copy and paste on the focused field | ✅ | ✅ | ✅ | ✅ |
 | `selectOption` | set a native `<select>` by value (web only) | — | — | ✅ | ✅ |
 | `urlNavigation` | open a URL mid-scenario with `navigate` (web only; BE-0464) | — | — | ✅ | ✅ |
+| `viewportResize` | resize the page mid-scenario with `setViewport` (web only, and dropped for a target with a device preset in `runsOn.browser.emulate`; BE-0528) | — | — | ✅ | ✅ |
 | `openUrl` | hand a URL to the operating system mid-scenario with `openUrl` (iOS and Android; BE-0487) | ✅ | ✅ | — | ✅ |
 | `elementAttribute` | read one HTML attribute of an element for the `attribute` assertion (web only; BE-0466) | — | — | ✅ | ✅ |
 | `handleSystemAlert` | tap an iOS SpringBoard permission-prompt button natively | ✅ | — | — | ✅ |
@@ -171,7 +172,11 @@ The check gates only the **hard** requirements the capability set cleanly decide
 - `openUrl` needs the `openUrl` token (iOS and Android).
   The check catches it inside an `app:` block too.
   The scenario model already refuses an `openUrl` inside a `web:` block when the file loads.
-  `navigate`, `openUrl`, and `attribute` are the three constructs the check follows into those blocks.
+  `navigate`, `openUrl`, `setViewport`, and `attribute` are the four constructs the check follows
+  into those blocks.
+- `setViewport` needs `viewportResize` (web only; BE-0528).
+  A target with a device preset in `runsOn.browser.emulate` does not get it, so the check refuses
+  the step there too.
 - An `attribute` assertion needs `elementAttribute` (web only; BE-0466).
   The check finds it anywhere. The places are `expect`, a step's `assert`, an `if` or `interrupts` condition, a `web:` or `app:` block, and `interrupts` recovery steps.
   The iOS WebView context is thus rejected too.
@@ -1294,6 +1299,12 @@ Implementation:
     `device_scale_factor` / `is_mobile` / `has_touch` / `user_agent`) is merged into
     `new_context(**kwargs)` alongside `reduced_motion="reduce"`, so the target is driven as that
     mobile device.
+- **Explicit size** (BE-0528): `runsOn.browser.viewport` and `runsOn.browser.deviceScaleFactor` pass
+  `viewport` and `device_scale_factor` to `new_context` and set no other emulation field. The user
+  agent, `is_mobile`, and `has_touch` keep their desktop values. `reset_context` and `relaunch`
+  build the same context, so every scenario starts at the target's size. Config load refuses either
+  key beside a preset. The `setViewport` step resizes the live page with `set_viewport_size`, then
+  waits until `window.innerWidth` and `window.innerHeight` report the new size.
   - The descriptor is resolved **lazily** (config load never imports Playwright) and memoized.
     A
     `reset_context` (crawl clean start) and a `relaunch` (BE-0077) thus rebuild the identical
