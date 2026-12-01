@@ -151,7 +151,7 @@ def test_a_moving_node_overlapping_the_target_takes_no_scoped_exit(clock: _Clock
     assert not driver._scoped_exit
 
 
-def test_a_node_appearing_between_two_reads_takes_no_scoped_exit(clock: _Clock) -> None:
+def test_a_node_appearing_between_two_reads_defers_the_scoped_exit(clock: _Clock) -> None:
     extra = _node("late", 500, 500, 10, 10)
     channel = _Channel(lambda n: _tree(ticker_y=n * 10, extra=extra if n >= 2 else ""), clock)
     driver = _driver(channel)
@@ -349,3 +349,18 @@ def test_a_device_gesture_scrolling_toward_its_target_settles_on_the_target_afte
     driver.tap(SEL)
     assert swiped[0]
     assert seen and all(s == SEL for s in seen)
+
+
+def test_a_target_without_area_keeps_the_whole_screen_comparison(clock: _Clock) -> None:
+    # A node with no usable `bounds` parses to the origin frame, which overlaps nothing, so the
+    # neighborhood check would pass vacuously and a sliding overlay would go unseen.
+    channel = _Channel(
+        lambda n: _tree(ticker_y=n * 10).replace(
+            'bounds="[0,100][200,200]"', 'bounds="[0,0][0,0]"'
+        ),
+        clock,
+    )
+    driver = _driver(channel)
+    driver._settle(SEL)
+    assert not driver._scoped_exit
+    assert channel.count > 2

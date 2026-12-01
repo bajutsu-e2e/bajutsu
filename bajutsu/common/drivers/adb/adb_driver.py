@@ -147,6 +147,10 @@ def _scoped_agree(a: list[base.Element], b: list[base.Element], sel: base.Select
     if [e["identifier"] or "" for e in a] != [e["identifier"] or "" for e in b]:
         return False
     frame = target_a["frame"]
+    if frame[2] <= 0.0 or frame[3] <= 0.0:
+        # A node with absent or malformed `bounds` parses to the origin frame. It overlaps nothing,
+        # not even its own ancestors, so the neighborhood below would pass vacuously.
+        return False
 
     def neighborhood(els: list[base.Element]) -> list[tuple[str, base.Frame]]:
         return sorted(

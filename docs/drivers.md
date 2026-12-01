@@ -813,8 +813,9 @@ A `tap`, `doubleTap`, or `longPress` that the resident `POST /act` path serves t
   A probe that answers nothing after such an exit sends the gesture only after a whole-screen settle, and no later gesture takes the narrower exit.
 - The narrower exit proves no whole-screen rest, so it clears the proven key.
 - An ambiguous selector never takes it, and the gesture still raises `AmbiguousSelector`.
-- `pinch`, `rotate`, the coordinate fallback, `settled_query()`, and `is_tappable()` keep the whole-screen comparison.
+- `pinch`, `rotate`, and the coordinate fallback keep the whole-screen comparison.
   They place a touch from the Python-side frame, or read the screen size from every node.
+- `settled_query()` and `is_tappable()` keep it too, because neither feeds a gesture the device re-resolves.
 
 **The settle also guards against the platform's own node cache**
 ([BE-0490](../roadmaps/BE-0490-adb-accessibility-cache-drop/BE-0490-adb-accessibility-cache-drop.md)).
