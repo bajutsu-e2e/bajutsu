@@ -888,7 +888,9 @@ class PlaywrightDriver:
         never reports it fails the step as a `SelectorError` naming both sizes; any other browser
         error stays a wedge.
         """
-        self._actuations.record(Actuation(gesture="setViewport", via="window", unit=_UNIT))
+        # Through the wrapper, so a page whose router swaps the document on a width change is settled
+        # before the next read, as after any other input (issue #2432).
+        self._record_actuation(Actuation(gesture="setViewport", via="window", unit=_UNIT))
         self._page.set_viewport_size({"width": width, "height": height})
         try:
             self._page.wait_for_function(
@@ -897,7 +899,7 @@ class PlaywrightDriver:
         except _playwright_error_types() as exc:
             # Only the bound running out is the page's answer; a closed or crashed page is a browser
             # fault, which `_wedge_guard` reports as one.
-            if not any(cls.__name__ == "TimeoutError" for cls in type(exc).__mro__):
+            if not _is_playwright_timeout(exc):
                 raise
             got_w, got_h = self.viewport()
             raise base.SelectorError(

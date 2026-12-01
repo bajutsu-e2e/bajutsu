@@ -217,6 +217,10 @@ class FakeDriver:
         # The page reports the new size at once, so the wait the real backend runs is satisfied here.
         self._actuations.record(Actuation(gesture="setViewport", via="window", unit=_UNIT))
         self._resized = (float(width), float(height))
+        if self._viewport is not None:
+            # Scrollable mode clamps the pan against `_viewport`, so a resize has to move it as
+            # well, or `scroll` bottoms out at the old height that `viewport()` no longer reports.
+            self._viewport = self._resized
         self._record("set_viewport", (width, height, timeout))
 
     def open_url(self, url: str) -> None:

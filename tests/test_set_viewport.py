@@ -475,3 +475,18 @@ def test_mobile_codegen_emits_a_labeled_comment() -> None:
     expected = "// TODO: setViewport(width: 375, height: 812) — web-only; not generated"
     assert xc_codegen._emit_step(_step()) == [expected]
     assert ua_codegen._emit_step(_step()) == [expected]
+
+
+def test_a_resize_arms_the_navigation_settle_like_any_input() -> None:
+    # A router may swap the document on a width change, so the next read settles first (#2432).
+    drv = PlaywrightDriver("http://app.test/", page=cast(Any, _Page()))
+    drv.set_viewport(375, 812, 5)
+    assert drv._input_since_read is True
+
+
+def test_a_resize_moves_the_scrollable_fake_viewport_too() -> None:
+    # In scrollable mode `scroll` clamps against `_viewport`, so it must follow the new size.
+    driver = FakeDriver(screen=[], viewport=(1280.0, 720.0))
+    driver.set_viewport(375, 812, 5)
+    assert driver.viewport() == (375.0, 812.0)
+    assert driver._viewport == (375.0, 812.0)
