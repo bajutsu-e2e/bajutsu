@@ -11,7 +11,7 @@ client is injectable for testing.
 
 from __future__ import annotations
 
-from typing import Any, cast
+from typing import Any
 
 from bajutsu.common.agents.ai_config import AiConfig, language_instruction
 from bajutsu.common.agents.claude import _TARGET_PROPS, _to_assertion
@@ -130,10 +130,14 @@ def _step_line(step: Step, screens: list[list[base.Element]], redactor: Redactor
     if step.type is not None and (into := step.type.into) is not None:
         # A label rule and the element defaults mask by field, which a text pass over the line cannot
         # see. The selector's own names count too, for a field no screen after a step still shows.
-        named = cast(
-            "base.Element",
-            {"identifier": into.first_id(), "label": into.label, "traits": into.traits or []},
-        )
+        named: base.Element = {
+            "identifier": into.first_id(),
+            "label": into.label,
+            "traits": into.traits or [],
+            "value": None,
+            "frame": (0.0, 0.0, 0.0, 0.0),
+            "nativeZ": None,
+        }
         fields = [el for screen in screens for el in base.find_all(screen, into.as_selector())]
         if any(el.get("value") == PLACEHOLDER for el in redactor.redact_elements([named, *fields])):
             typed = step.type.model_copy(update={"text": PLACEHOLDER})
