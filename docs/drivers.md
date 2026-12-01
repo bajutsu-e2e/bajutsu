@@ -172,7 +172,7 @@ The check gates only the **hard** requirements the capability set cleanly decide
 - `openUrl` needs the `openUrl` token (iOS and Android).
   The check catches it inside an `app:` block too.
   The scenario model already refuses an `openUrl` inside a `web:` block when the file loads.
-  `navigate`, `openUrl`, and `attribute` are the three constructs the check follows into those blocks.
+  `navigate`, `openUrl`, `attribute`, and a `css` selector are the four constructs the check follows into those blocks.
 - An `attribute` assertion needs `elementAttribute` (web only; BE-0466).
   The check finds it anywhere. The places are `expect`, a step's `assert`, an `if` or `interrupts` condition, a `web:` or `app:` block, and `interrupts` recovery steps.
   The iOS WebView context is thus rejected too.

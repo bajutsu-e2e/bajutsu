@@ -152,7 +152,7 @@ runner は各シナリオを actuator の能力と照合します（`bajutsu/com
 - `navigate` は `urlNavigation` を必要とします（web 専用）。`web:` / `app:` ブロックの中にあっても拒否されます。
 - `openUrl` は `openUrl` を必要とします（iOS と Android）。`app:` ブロックの中にあっても拒否されます。
   `web:` ブロックの中の `openUrl` は、ファイルを読み込む時点でシナリオのモデルが拒否します。
-  検査がブロックの中まで追う構文は、`navigate`、`openUrl`、`attribute` の 3 つです。
+  検査がブロックの中まで追う構文は、`navigate`、`openUrl`、`attribute`、`css` セレクタの 4 つです。
 - `attribute` アサーションは `elementAttribute` を必要とします（web 専用。BE-0466）。
   `expect`、ステップの `assert`、`if` と `interrupts` の条件、`web:` / `app:` ブロックの中、
   `interrupts` の復旧ステップのどこにあっても見つけます。そのため、iOS の WebView コンテキストも拒否されます。

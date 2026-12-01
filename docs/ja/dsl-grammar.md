@@ -232,10 +232,10 @@ StepMods  ::= { capture?: list(<CaptureToken>), extract?: map(string, <Extract>)
                 # 走るため
 Extract   ::= { sel: <Selector>, prop?: ("value"|"label"|"identifier") }   # 既定 "value"
 Action    ::=
-    { tap:         <Selector> }
+    { tap:         <PointSelector> }
   | { tapPoint:    { x: number, y: number } }   # 正規化座標 0..1（左上原点）。ツリーに現れない要素（ID なしアプリのタブバーのタブなど）への画像フォールバック
-  | { doubleTap:   <Selector> }
-  | { longPress:   { sel: <Selector>, duration: number } }
+  | { doubleTap:   <PointSelector> }
+  | { longPress:   { sel: <PointSelector>, duration: number } }
   | { type:        { text: string, into?: <Selector>, submit?: boolean } }   # submit 既定 false
   | { clear:       { into: <Selector> } }                  # フィールドをフォーカスして現在の内容をすべて削除（web コンテキストは非対応）
   | { delete:      { into: <Selector>, count: integer } }  # フィールドをフォーカスして末尾から count 文字削除（count > 0。web コンテキストは非対応）
@@ -354,6 +354,12 @@ Selector ::= {
   within?:       <Selector>,    # コンテナの部分木に限定
   index?:        integer,       # 意図的に非一意なとき k 番目を選ぶ
 }
+
+# ── PointSelector（tap / doubleTap / longPress 専用。BE-0525）──────────
+PointSelector ::=
+    <Selector>
+  | { css: string, timeout?: number }   # web 専用（cssSelector）。標準の Cascading Style Sheets (CSS) で、ほかのフィールドと AND しない
+                                         # timeout は秒で、0 より大きく 60 以下。デフォルトは 10
 
 # ── Wait（for / until のどちらか一方）──────────────────────────────────
 Wait  ::= { for: <Selector>, timeout: number }
@@ -484,6 +490,7 @@ MockResponse ::= { status?: integer, headers?: map(string,string), body?: string
 | `Step.use` | **取れる修飾子は `target` だけ**。`capture` / `extract` / `name` / `from` を拒否する（展開が警告なく捨ててしまうため）。`target` は展開後のステップへ刻印する（BE-0446） | `scenario/models/steps/step.py` |
 | `Swipe` | 形は `{on,direction}` か `{from,to}` の **ちょうど 1 つ**（混在も片側だけの指定も不可） | `scenario/models/actions.py` |
 | `Pinch` | `scale` **> 0** | `scenario/models/actions.py` |
+| `PointSelector` | `css` は**単独**で使う（`index` を含むほかのフィールドと併用不可）。標準の Cascading Style Sheets (CSS) だけを受け付け、`text=` / `>>` / `:has-text` のような Playwright の構文は拒否。`timeout` は **0 より大きく 60 以下**で、`css` と一緒のときだけ。通常の `Selector` の位置はすべて `css` / `timeout` を拒否 | `scenario/models/point_selector.py` |
 | `HandleSystemAlert` | `sel` を `label` / `labelMatches` / `index` に限定（`id`/`idMatches`/`traits`/`value`/`within` を拒否） | `scenario/models/actions.py` |
 | `Wait` | `for` / `until` の **どちらか一方** | `scenario/models/assertions.py` |
 | `HttpRequest.timeout` | **0 より大きい**有限の数値。`status` と、`GET` か `HEAD` と書いた `method` が必要 | `scenario/models/actions/http_request.py` |

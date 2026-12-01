@@ -234,10 +234,10 @@ StepMods  ::= { capture?: list(<CaptureToken>), extract?: map(string, <Extract>)
                 # resolved target
 Extract   ::= { sel: <Selector>, prop?: ("value"|"label"|"identifier") }   # default "value"
 Action    ::=
-    { tap:         <Selector> }
+    { tap:         <PointSelector> }
   | { tapPoint:    { x: number, y: number } }   # normalized 0..1 (top-left origin); vision fallback for a control absent from the tree (e.g. a no-id tab-bar tab)
-  | { doubleTap:   <Selector> }
-  | { longPress:   { sel: <Selector>, duration: number } }
+  | { doubleTap:   <PointSelector> }
+  | { longPress:   { sel: <PointSelector>, duration: number } }
   | { type:        { text: string, into?: <Selector>, submit?: boolean } }   # submit default false
   | { clear:       { into: <Selector> } }                  # focus the field and remove its entire current content (web-context raises)
   | { delete:      { into: <Selector>, count: integer } }  # focus the field and delete count characters from the end (count > 0; web-context raises)
@@ -355,6 +355,12 @@ Selector ::= {
   within?:       <Selector>,    # restrict to a container's subtree
   index?:        integer,       # pick the k-th match when intentionally non-unique
 }
+
+# ── PointSelector (tap / doubleTap / longPress only; BE-0525) ──────────
+PointSelector ::=
+    <Selector>
+  | { css: string, timeout?: number }   # web only (cssSelector); standard Cascading Style Sheets (CSS), never AND-ed with
+                                         # another field; timeout in seconds, > 0 and <= 60, default 10
 
 # ── Wait (exactly one of for / until) ──────────────────────────────────
 Wait  ::= { for: <Selector>, timeout: number }
@@ -493,6 +499,7 @@ error. The table is the **authoritative list of "exactly one", "at least one", a
 | `Step.use` | **no modifier but `target`** — refuses `capture` / `extract` / `name` / `from`, which expansion would otherwise discard with no warning; expansion stamps `target` onto the steps it produces instead (BE-0446) | `scenario/models/steps/step.py` |
 | `Swipe` | **exactly one** form: `{on,direction}` **or** `{from,to}` — never mixed, never half-specified | `scenario/models/actions.py` |
 | `Pinch` | `scale` **> 0** | `scenario/models/actions.py` |
+| `PointSelector` | `css` **alone** (no other field, `index` included); standard Cascading Style Sheets (CSS) only (Playwright syntax such as `text=` / `>>` / `:has-text` refused); `timeout` **> 0**, **≤ 60**, and only beside `css`. Every plain `Selector` position refuses `css` / `timeout` | `scenario/models/point_selector.py` |
 | `HandleSystemAlert` | `sel` restricted to `label` / `labelMatches` / `index` (rejects `id`/`idMatches`/`traits`/`value`/`within`) | `scenario/models/actions.py` |
 | `Wait` | **exactly one** of `for` / `until` | `scenario/models/assertions.py` |
 | `Sleep` | `seconds` a number **> 0** and **≤ 30**; `reason` **not blank** | `scenario/models/actions/sleep.py` |
