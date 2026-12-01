@@ -102,7 +102,7 @@ leaves room for other protocols.
 | `timeout` | A required bound on the whole step. An unbounded wait would break the determinism rule. |
 | `idleTimeout` | Bounds the gap between two chunks. It defaults to `timeout`. |
 | `maxEvents`, `maxBytes` | Cap the event count and the total bytes received. The defaults are 10,000 events and 16 MiB. A scenario raises them for a stream that legitimately sends more. |
-| `status` | The step still checks the response status once. A response whose status differs from the configured value fails the step. With the key omitted, any status outside 2xx fails it instead. A configured value outside 2xx on a step with a `stream` block fails at load time, since a plain `http` step already covers a request that the server turns down. |
+| `status` | The step checks the response status once. A response whose status differs from the configured value fails the step. With the key omitted, any status outside 2xx fails it instead. This departs on purpose from a plain `http` step, which skips the check then ([`http.py`](../../bajutsu/common/orchestrator/actions/handlers/http.py)). A stream must not parse an error body as events. A configured value outside 2xx on a step with a `stream` block fails at load time, since a plain `http` step already covers a request that the server turns down. |
 | Media type | A media type other than `text/event-stream` fails the step. The match ignores case and parameters, so a `text/event-stream; charset=utf-8` response passes. |
 | `http.timeout`, `saveBody` | The `stream` block refuses both at load time. `http.timeout` is the status wait of [BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait.md). A stream cannot repeat, and the raw body has no single value to save. |
 
@@ -111,7 +111,7 @@ leaves room for other protocols.
 The reader follows the SSE wire format:
 
 - A blank line ends an event.
-- The reader reads the fields `event`, `data`, `id`, and `retry`.
+- The reader reads the fields `event`, `data`, and `id`. It discards a `retry` field, since reconnection is out of scope.
 - A line that starts with `:` is a comment, and the reader drops it.
 - Consecutive `data` lines join with a newline.
 - An event with no `event` field gets the name `message`.
@@ -145,7 +145,8 @@ save.
 
 ### Evidence in `events.json`
 
-`saveEvents: <name>` stores the parsed list under that name for the current scenario. The runner writes
+`saveEvents: <name>` stores the parsed list under that name for the current scenario. The loader refuses
+it on a step with no `stream` block. The runner writes
 the lists of a scenario to one `<sid>/events.json` file, keyed by name. The file sits next to
 `network.json`. A retry under `crash_retries` starts with no saved lists. Each entry holds these
 fields:
@@ -171,7 +172,7 @@ matching entry in `events.json`. These cases point at one event:
 
 - An excluded name appeared.
 - A value did not rise.
-- The `data` is not JSON or lacks the key.
+- The `data` is not JSON, lacks the key, or holds a non-number at the key.
 
 An `order` check that does not pass has no single event to point at. Its message names the first listed name that
 found no match.
@@ -229,6 +230,7 @@ The loader also refuses a check that would test nothing:
 
 - An assertion with `from` alone. It lacks every one of the operators in the table above.
 - A `name` with neither `count` nor `monotonic`.
+- An empty `include`, `exclude`, or `order` list. Such a list requires nothing.
 
 The `event` assertion has a similar rule that it needs at least one criterion.
 
@@ -255,7 +257,7 @@ Update the scenario docs in both languages. Add a demo that uses the local SSE s
 
 Tests run against a local SSE server built on the standard library. They need no outside network.
 They cover each row of the outcome table and each `streamEvents` operator. A mutation check confirms
-that each test breaks when someone reverts its fix.
+that each test fails when someone breaks the behavior it covers.
 
 ### Out of scope
 
