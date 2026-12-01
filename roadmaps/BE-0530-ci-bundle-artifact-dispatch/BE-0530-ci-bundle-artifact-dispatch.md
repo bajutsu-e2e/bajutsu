@@ -9,6 +9,7 @@
 | Author | [@paihu](https://github.com/paihu) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0530") |
+| Implementing PR | [#2667](https://github.com/bajutsu-e2e/bajutsu/pull/2667) |
 | Topic | Configuration sourcing |
 | Related | [BE-0414](../BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity.md), [BE-0431](../BE-0431-job-scoped-artifact-override/BE-0431-job-scoped-artifact-override.md), [BE-0073](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md), [BE-0243](../BE-0243-upload-bundle-durable-storage/BE-0243-upload-bundle-durable-storage.md), [BE-0268](../BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts.md), [BE-0393](../BE-0393-per-org-config-memory/BE-0393-per-org-config-memory.md), [BE-0492](../BE-0492-worker-command-execution-policy/BE-0492-worker-command-execution-policy.md), [BE-0484](../BE-0484-job-group-lease/BE-0484-job-group-lease.md), [BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch.md) |
 <!-- /BE-METADATA -->
@@ -255,7 +256,7 @@ once this item ships.
 
 Log:
 
-- [#PRNUM](PRURL) — Units 1–4 in one change. `POST /api/artifacts/bundle` stores a bundle unbound,
+- [#2667](https://github.com/bajutsu-e2e/bajutsu/pull/2667) — Units 1–4 in one change. `POST /api/artifacts/bundle` stores a bundle unbound,
   and `exists?kind=bundle` probes it. `bundleArtifact` on `run` and `run-set` pins a
   request-local binding through `ServeState.pinned_binding`. Every reader of `binding_for` then
   sees the bundle, and nothing binds it. `build_package` became reproducible, and
