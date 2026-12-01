@@ -57,9 +57,10 @@ Fraction of the small scrolled container:
 The idle change on iOS comes from the status-bar clock. The showcase app on Android draws the status-bar
 icons in the background shade. The Android numbers thus hold no clock change.
 
-The excluded iOS capture is a full-screen scroll. At a tolerance of 0 it shows a change of 23
-percent. The tolerance rows thus differ in the captures they cover. We cannot explain it without the raw
-frames, which no longer exist.
+The tables above exclude one iOS capture (see *Limits*). Its peak stayed under 0.1 percent at a
+tolerance of 4. That capture is a full-screen scroll. At a tolerance of 0 it shows a change of
+23 percent. The rows for different tolerances thus cover different captures. We cannot explain that
+gap without the raw frames, which no longer exist.
 
 ## Cell size and tolerance
 
@@ -109,7 +110,7 @@ holds one to four changed frames. The pause data thus rests on a small sample.
 |---|---|---|
 | `cellSize` | 4 | Separates the caret from the switch with a small payload |
 | `tolerance` | 4 | Removes the idle noise and keeps faint motion |
-| `onsetArea` | 0.0025 | Above the idle maximum of 0.20 percent and below the switch at 0.41 percent, but above the button-style toggle |
+| `onsetArea` | 0.0025 | Above the idle maximum of 0.20 percent and below the switch at 0.41 percent. The Android button-style toggle, at 0.18 percent, stays below it. The iOS one, at 0.29 percent and up, does not. |
 | `quietArea` | 0.01 | Above small motion at 0.47 percent and below the smallest total change of a large motion, 4.49 percent |
 | `quietWindow` | 0.5 s | Above the 0.27 s pause, though two iOS scroll recordings hold 1.19 s |
 | `minSamples` | 3 | A judged floor that binds when a capture takes over 0.17 s |
@@ -119,8 +120,8 @@ holds one to four changed frames. The pause data thus rests on a small sample.
 
 ## Limits
 
-- The margin between `onsetArea` and the iOS clock tick is 0.05 points. A minute change that
-  redraws more digits can end phase 1 too soon. Phase 2 still has to pass after that.
+- The margin between `onsetArea` and the iOS clock tick is 0.05 percentage points. A minute
+  rollover that redraws more digits can end phase 1 too soon. Phase 2 still has to pass after that.
 - The Android button-style toggle, at 0.18 percent, stays below `onsetArea`. Phase 1 then ends by the cap.
 - The caret has two captures per platform. The spinner has one.
 - The device grid of the product does not exist yet. Units 3 and 4 add it, and their capture path

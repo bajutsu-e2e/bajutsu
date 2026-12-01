@@ -229,7 +229,7 @@ wait timeout: renderSettled (5s): 41% of the screen still changing in (0,88)–(
 `onsetArea` stays small, so that a switch counts as an onset. A fainter control, such as a
 button-style toggle, may end phase 1 by the cap instead. The threshold still sits above the largest
 motion that an idle screen shows on its own. A caret then cannot end phase 1 by itself. Unit 1
-measures that motion. `quietArea` sits higher, so that a caret, a spinner, or a clock does not hold
+measured that motion. `quietArea` sits higher, so that a caret, a spinner, or a clock does not hold
 phase 2 open. Phase 2 thus accepts a screen whose own
 small motion goes on. That tolerance is the purpose of the threshold, and the audit shows its size.
 
@@ -359,7 +359,7 @@ Log:
 - [#2704](https://github.com/bajutsu-e2e/bajutsu/pull/2704), 2026-12-01: Unit 1. The showcase app
   ran on the iOS Simulator and the Android emulator. Every default now comes from that data. The
   report in `misc/render-settle/` records the limits. The `onsetArea` text now promises a switch.
-  A button-style toggle changes less than the iOS clock does.
+  The Android button-style toggle changes less than the iOS clock does.
 
 ## References
 

@@ -226,13 +226,23 @@ class Session:
         thread.start()
         try:
             time.sleep(lead_s)
+            deadline = time.monotonic() + 180
             while not shots:
+                if not thread.is_alive():
+                    raise RuntimeError(f"{name}: the screenshot thread stopped before any frame")
+                if time.monotonic() > deadline:
+                    raise TimeoutError(f"{name}: no frame within 180 s")
                 time.sleep(0.05)
             before = time.monotonic()
             if action is not None:
                 action()
             after = time.monotonic()
             time.sleep(seconds)
+            # A thread that died mid-run would leave a short capture that reads as complete.
+            if not thread.is_alive():
+                raise RuntimeError(
+                    f"{name}: the screenshot thread stopped after {len(shots)} frames"
+                )
         finally:
             stop.set()
             thread.join()

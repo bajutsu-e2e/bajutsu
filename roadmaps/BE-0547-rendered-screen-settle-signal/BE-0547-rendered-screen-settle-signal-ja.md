@@ -133,7 +133,7 @@ def changed_area(a: RenderGrid, b: RenderGrid, tolerance: int) -> ChangedArea: .
 wait timeout: renderSettled (5s): 41% of the screen still changing in (0,88)–(402,760)
 ```
 
-`onsetArea` はスイッチの切り替えに気付けるよう小さくします。ボタン型のトグルのような、より小さな変化の場合は、第1段階が上限時間で終わることがあります。ただし、静止した画面が自分で示す最大の動きよりは大きくし、キャレットだけで第1段階が終わらないようにします。その動きは作業単位1で計測します。`quietArea` はキャレット、スピナー、時計を許容できるよう大きくします。そのため、第2段階は、画面が自分で続ける小さな動きを受け入れます。この許容こそがしきい値を置く目的であり、その大きさは監査が見える形にします。
+`onsetArea` はスイッチの切り替えに気付けるよう小さくします。ただし、静止した画面が自分で示す最大の動きよりは大きくし、キャレットだけで第1段階が終わらないようにします。その動きは作業単位1で計測しました。ボタン型のトグルのように変化がより小さい場合は、第1段階が上限時間で終わることがあります。`quietArea` はキャレット、スピナー、時計を許容できるよう大きくします。そのため、第2段階は、画面が自分で続ける小さな動きを受け入れます。この許容こそがしきい値を置く目的であり、その大きさは監査が見える形にします。
 
 ### ターゲットの設定
 
@@ -215,7 +215,7 @@ wait timeout: renderSettled (5s): 41% of the screen still changing in (0,88)–(
 
 **2026-12-01、[#2691](https://github.com/bajutsu-e2e/bajutsu/pull/2691)。** 作業単位2を実装しました。追加した型と関数は `RenderGrid`、`ChangedArea`、`changed_area` です。`Capability.RENDER_GRID` と `RenderGridProvider` プロトコルも追加しました。テストには合成したグリッドを使います。このケイパビリティを宣言するバックエンドは、まだありません。設計の記述で決まっていなかった点は、次の2つです。`changed_area` は、セルの大きさが違うグリッドも、形が違うグリッドと同じく全面の変化として扱います。`docs/drivers.md` と `docs/platform-parity.md` の能力の表には、この時点で行を追加しました。テストが、すべてのケイパビリティのトークンに行を要求するためです。
 
-**2026-12-01、[#2704](https://github.com/bajutsu-e2e/bajutsu/pull/2704)。** 作業単位1を実施しました。iOS Simulator と Android のエミュレータで showcase アプリを計測し、すべてのデフォルト値を決めました。計測の限界は `misc/render-settle/` の報告に記録しています。ボタン型トグルの変化は iOS の時刻表示の更新より小さいため、`onsetArea` の説明はスイッチの切り替えを対象にする記述へ改めました。
+**2026-12-01、[#2704](https://github.com/bajutsu-e2e/bajutsu/pull/2704)。** 作業単位1を実施しました。iOS Simulator と Android のエミュレータで showcase アプリを計測し、すべてのデフォルト値を決めました。計測の限界は `misc/render-settle/` の報告に記録しています。Android のボタン型トグルの変化は iOS の時刻表示の更新より小さいため、`onsetArea` の説明はスイッチの切り替えを対象にする記述へ改めました。
 
 ## 参考
 
