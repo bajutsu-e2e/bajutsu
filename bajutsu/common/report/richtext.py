@@ -161,16 +161,7 @@ def _step_desc_parts(action: str, payload: Any) -> list[Part]:  # noqa: C901, PL
             out += [("", " + submit")]
         return out
     if action == "press":
-        # A dumped `press` is always the mapping form; a hand-written report payload may be the
-        # shorthand string (BE-0527).
-        if isinstance(payload, str):
-            return [("str", payload)]
-        keys: list[Part] = [("str", str(payload.get("key", "")))]
-        if (count := payload.get("count", 1)) != 1:
-            keys += [("", " × "), ("num", _gnum(count))]
-        if payload.get("into"):
-            keys += [("", " into "), *_sel_parts(payload["into"])]
-        return keys
+        return _press_parts(payload)
     if action == "swipe":
         if payload.get("on"):
             return _directional_parts(payload)
@@ -215,6 +206,22 @@ def _step_desc_parts(action: str, payload: Any) -> list[Part]:  # noqa: C901, PL
         # The string-valued actions (BE-0464, BE-0487): the payload is the URL itself.
         return [("str", str(payload))]
     return []
+
+
+def _press_parts(payload: Any) -> list[Part]:
+    """A `press` step's key, its repeat count when not 1, and its `into` field (BE-0527).
+
+    A dumped `press` is always the mapping form; a hand-written report payload may be the shorthand
+    string.
+    """
+    if isinstance(payload, str):
+        return [("str", payload)]
+    parts: list[Part] = [("str", str(payload.get("key", "")))]
+    if (count := payload.get("count", 1)) != 1:
+        parts += [("", " × "), ("num", _gnum(count))]
+    if payload.get("into"):
+        parts += [("", " into "), *_sel_parts(payload["into"])]
+    return parts
 
 
 def _wait_parts(payload: dict[str, Any]) -> list[Part]:
