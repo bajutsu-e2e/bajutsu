@@ -12,7 +12,7 @@ from pydantic import BaseModel
 from bajutsu.common.devices import os as device_os
 from bajutsu.common.devices.os import DeviceOS
 from bajutsu.common.drivers import base
-from bajutsu.common.scenario import Assertion, Gone, Scenario, Sleep, Step
+from bajutsu.common.scenario import Assertion, Gone, RenderSettle, Scenario, Sleep, Step, Wait
 
 from .audit_report import AuditReport
 from .finding import Finding
@@ -251,24 +251,36 @@ def _step_findings(step: Step) -> Iterator[Finding]:
             yield from _step_findings(nested)
 
 
-def _sleeps(node: object) -> Iterator[Sleep]:
-    """Every `sleep` written anywhere in a scenario, nested blocks included.
+def _written[M: BaseModel](node: object, model: type[M]) -> Iterator[M]:
+    """Every *model* written anywhere in a scenario, nested blocks included.
 
     Covers `setup`, `steps`, `cleanup`, `interrupts`, and the insides of `if` / `forEach` / `group` /
     `web` / `app`, by walking the model tree rather than naming each container, so a new nesting
     construct cannot hide a fixed pause from the audit.
     """
-    if isinstance(node, Sleep):
+    if isinstance(node, model):
         yield node
     elif isinstance(node, BaseModel):
         for name in type(node).model_fields:
-            yield from _sleeps(getattr(node, name))
+            yield from _written(getattr(node, name), model)
     elif isinstance(node, list | tuple):
         for item in node:
-            yield from _sleeps(item)
+            yield from _written(item, model)
     elif isinstance(node, dict):
         for item in node.values():
-            yield from _sleeps(item)
+            yield from _written(item, model)
+
+
+def _render_wait_finding(params: RenderSettle, from_target: bool) -> Finding:
+    source = "" if from_target else " (schema defaults: no target given)"
+    return Finding(
+        "wait",
+        "render-wait",
+        f"waits on 'renderSettled' with cellSize {params.cell_size}, tolerance {params.tolerance}, "
+        f"onsetArea {params.onset_area:g}, quietArea {params.quiet_area:g}, "
+        f"quietWindow {params.quiet_window:g}s, minSamples {params.min_samples}{source}; "
+        f"its onset cap of {params.onset_timeout:g}s counts as a bounded pause",
+    )
 
 
 def _sleep_finding(sleep: Sleep) -> Finding:
@@ -294,8 +306,14 @@ def _selector_finding(where: str, sel: base.Selector, tier: str) -> Finding:
     return Finding(where, "moderate-selector", f"{_describe(sel)} is auxiliary; prefer a unique id")
 
 
-def audit_scenario(scenario: Scenario) -> AuditReport:
-    """Grade one scenario's determinism, statically. Pure: no device, no model, no side effects."""
+def audit_scenario(scenario: Scenario, render_settle: RenderSettle | None = None) -> AuditReport:
+    """Grade one scenario's determinism, statically. Pure: no device, no model, no side effects.
+
+    Args:
+        render_settle: The resolved target's `renderSettle`, whose effective values the
+            `render-wait` findings and the fixed-pause total use (BE-0547). None, for a caller with
+            no target, reads the schema defaults and says so in each finding.
+    """
     # A `within` scope is itself resolved at runtime, so grade nested selectors too — a fragile
     # `within` (e.g. by index) is a determinism risk that would otherwise slip through. The walk
     # (steps + assertions, each with its nested scopes) is shared with the coverage map.
@@ -307,14 +325,19 @@ def audit_scenario(scenario: Scenario) -> AuditReport:
     # Counted per written `sleep`, not per execution: a static audit cannot know how often a
     # `forEach` body runs or which `if` branch is taken, and each written pause is one a reviewer
     # has to justify either way.
-    sleeps = list(_sleeps(scenario))
+    sleeps = list(_written(scenario, Sleep))
+    render_waits = [w for w in _written(scenario, Wait) if w.until == "renderSettled"]
+    params = render_settle or RenderSettle()
     findings = [
         *(_selector_finding(w, sel, tier) for w, sel, tier in graded if tier != "stable"),
         *gesture_findings,
         *(_sleep_finding(s) for s in sleeps),
+        *(_render_wait_finding(params, render_settle is not None) for _ in render_waits),
     ]
     total = len(located)
-    grade = _grade(tiers, gesture_findings, sum(s.seconds for s in sleeps))
+    # Each `renderSettled` wait can spend its onset cap in full on an action with no visible effect.
+    paused = sum(s.seconds for s in sleeps) + len(render_waits) * params.onset_timeout
+    grade = _grade(tiers, gesture_findings, paused)
     return AuditReport(
         scenario=scenario.name,
         selectors=total,

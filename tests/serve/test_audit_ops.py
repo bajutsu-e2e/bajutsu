@@ -149,3 +149,25 @@ def test_schema_invalid_scenario_returns_400(tmp_path: Path) -> None:
     )
     assert status == 400
     assert "error" in payload
+
+
+_RENDER_WAIT = "- name: a\n  steps:\n    - wait: { until: renderSettled, timeout: 5 }\n"
+
+
+def test_the_targets_render_settle_reaches_the_render_wait_finding(tmp_path: Path) -> None:
+    _scn_dir, cfg, runs = project(tmp_path)
+    cfg.write_text(cfg.read_text() + "    renderSettle: {onsetTimeout: 3}\n")
+    state = ServeState(runs_dir=runs, config=cfg, cwd=tmp_path)
+
+    # The block was appended under the last target, `other`.
+    payload, _ = ops.audit_scenario(state, {"yaml": _RENDER_WAIT, "target": "other"})
+    detail = payload["reports"][0]["findings"][0]["detail"]
+    assert "onset cap of 3s" in detail
+
+
+def test_an_unresolvable_target_falls_back_to_the_defaults_and_says_so(tmp_path: Path) -> None:
+    payload, status = ops.audit_scenario(
+        _state(tmp_path), {"yaml": _RENDER_WAIT, "target": "missing"}
+    )
+    assert status == 200
+    assert "schema defaults" in payload["reports"][0]["findings"][0]["detail"]

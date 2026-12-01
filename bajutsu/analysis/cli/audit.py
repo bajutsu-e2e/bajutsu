@@ -34,6 +34,7 @@ from bajutsu.cli._shared import (
     _effective_for,
     _load_config_with_source,
     _load_device_worker_or_exit,
+    _load_effective,
     _precondition_checks,
     _refuse_bad_preconditions,
     _reject_unmet_hook_conditions,
@@ -91,7 +92,9 @@ def audit(
         help="dir of past runs to mine for flakiness, grouping by scenario fingerprint",
     ),
     target_name: str = typer.Option(
-        "", "--target", help="app/target to run against (for --repeat)"
+        "",
+        "--target",
+        help="app/target to run against (for --repeat), or whose renderSettle the static audit reads",
     ),
     backend: str = typer.Option("", "--backend"),
     udid: str = typer.Option("booted", "--udid"),
@@ -148,7 +151,10 @@ def audit(
         _repeat_audit(scenarios, repeat, target_name, backend, udid, config, as_json, worker_config)
         return
 
-    reports = [_audit.audit_scenario(s) for s in scenarios]
+    # The target's own `renderSettle`, when one is named; otherwise the findings read the schema
+    # defaults and say so (BE-0547).
+    render_settle = _load_effective(config, target_name).render_settle if target_name else None
+    reports = [_audit.audit_scenario(s, render_settle) for s in scenarios]
     if as_json:
         typer.echo(json.dumps([dataclasses.asdict(r) for r in reports], indent=2))
     else:

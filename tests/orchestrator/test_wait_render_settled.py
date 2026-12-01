@@ -91,7 +91,7 @@ def test_passes_after_a_transition_ends() -> None:
 
 def test_a_screen_that_keeps_changing_fails_and_names_the_area_in_cells() -> None:
     frames = [MOVED, IDLE]
-    ok, reason, trace, _ = _run(lambda t: frames[int(round(t * 10)) % 2], timeout=2)
+    ok, reason, trace, _ = _run(lambda t: frames[round(t * 10) % 2], timeout=2)
 
     assert not ok
     assert reason == (
@@ -108,7 +108,7 @@ def test_the_box_uses_the_backends_frame_unit() -> None:
     clock = FakeClock()
     frames = [MOVED, IDLE]
     ok, reason = wait_render_settled(
-        Scaled(clock, lambda t: frames[int(round(t * 10)) % 2]), _params(), 1, clock
+        Scaled(clock, lambda t: frames[round(t * 10) % 2]), _params(), 1, clock
     )
 
     assert not ok
