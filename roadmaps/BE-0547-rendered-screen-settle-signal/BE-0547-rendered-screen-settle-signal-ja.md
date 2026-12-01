@@ -9,7 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0547") |
-| 実装 PR | [#2691](https://github.com/bajutsu-e2e/bajutsu/pull/2691)（作業単位2） |
+| 実装 PR | [#2691](https://github.com/bajutsu-e2e/bajutsu/pull/2691)（作業単位2）、[#2704](https://github.com/bajutsu-e2e/bajutsu/pull/2704)（作業単位1） |
 | トピック | Driver & backend architecture |
 | 関連 | [BE-0029](../BE-0029-visual-regression-assertions/BE-0029-visual-regression-assertions-ja.md)、[BE-0310](../BE-0310-ios-accessibility-screen-change-readiness/BE-0310-ios-accessibility-screen-change-readiness-ja.md)、[BE-0329](../BE-0329-scroll-observed-motion-decisions/BE-0329-scroll-observed-motion-decisions-ja.md)、[BE-0332](../BE-0332-read-lag-barrier/BE-0332-read-lag-barrier-ja.md)、[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md)、[BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md)、[BE-0505](../BE-0505-adb-read-lag-attempt-bound/BE-0505-adb-read-lag-attempt-bound-ja.md) |
 <!-- /BE-METADATA -->
@@ -214,6 +214,8 @@ wait timeout: renderSettled (5s): 41% of the screen still changing in (0,88)–(
 ログは次のとおりです。
 
 **2026-12-01、[#2691](https://github.com/bajutsu-e2e/bajutsu/pull/2691)。** 作業単位2を実装しました。追加した型と関数は `RenderGrid`、`ChangedArea`、`changed_area` です。`Capability.RENDER_GRID` と `RenderGridProvider` プロトコルも追加しました。テストには合成したグリッドを使います。このケイパビリティを宣言するバックエンドは、まだありません。設計の記述で決まっていなかった点は、次の2つです。`changed_area` は、セルの大きさが違うグリッドも、形が違うグリッドと同じく全面の変化として扱います。`docs/drivers.md` と `docs/platform-parity.md` の能力の表には、この時点で行を追加しました。テストが、すべてのケイパビリティのトークンに行を要求するためです。
+
+**2026-12-01、[#2704](https://github.com/bajutsu-e2e/bajutsu/pull/2704)。** 作業単位1を実施しました。iOS Simulator と Android のエミュレータで showcase アプリを計測し、すべてのデフォルト値を決めました。計測の限界は `misc/render-settle/` の報告に記録しています。ボタン型トグルの変化は iOS の時刻表示の更新より小さいため、`onsetArea` の説明はスイッチの切り替えを対象にする記述へ改めました。
 
 ## 参考
 
