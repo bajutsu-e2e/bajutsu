@@ -9,6 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0543") |
+| Implementing PR | [#2710](https://github.com/bajutsu-e2e/bajutsu/pull/2710) |
 | Topic | Scenario authoring features |
 <!-- /BE-METADATA -->
 
@@ -177,6 +178,14 @@ It keeps grading every `id` selector as stable.
 - [x] Hit test and cover naming read the configured list
 - [x] Playwright codegen emits a locator for the list, for both `id` and `idMatches`
 - [x] Docs in both languages, unit tests, and a demo scenario with a negative check
+
+Log:
+
+- [#2710](https://github.com/bajutsu-e2e/bajutsu/pull/2710), 2026-12-02: All five units landed. The item adds `driver.idAttributes` with load-time
+  validation. The page query reads the list, and so do the iframe walk and the attribute query. The
+  hit test, the cover naming, and the Playwright codegen read it too.
+  The WebView mirror, the docs in both languages, and a demo lane with a negative check came with it.
+  The page scripts apply the default themselves. Playwright passes `null` for an omitted argument.
 
 ## References
 
