@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from bajutsu.common.drivers import base
+from bajutsu.common.drivers.tracing import _TRACED_METHODS
 
 
 def _grid(*rows: list[int], cell_points: int = 4) -> base.RenderGrid:
@@ -78,3 +79,8 @@ def test_a_driver_opts_in_by_implementing_render_grid() -> None:
     assert isinstance(Capturing(), base.RenderGridProvider)
     assert not isinstance(object(), base.RenderGridProvider)
     assert Capturing().render_grid(8).cell_points == 8
+
+
+def test_render_grid_is_traced() -> None:
+    # `_TRACED_METHODS` is hand-maintained, so nothing else notices if the capture drops out.
+    assert "render_grid" in _TRACED_METHODS

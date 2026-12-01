@@ -30,8 +30,8 @@ def changed_area(a: RenderGrid, b: RenderGrid, tolerance: int) -> ChangedArea:
             which absorbs rendering noise.
 
     Returns:
-        The changed area. Grids of different shapes count as a full change, which covers a rotation
-        between captures.
+        The changed area. Grids of different shapes, or of different cell sizes, count as a full
+        change; the former covers a rotation between captures.
     """
     if (a.cell_points, a.columns, a.rows) != (b.cell_points, b.columns, b.rows):
         return ChangedArea(1.0, (0, 0, b.columns, b.rows))
