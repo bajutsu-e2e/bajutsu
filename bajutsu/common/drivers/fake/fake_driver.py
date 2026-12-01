@@ -8,7 +8,6 @@ from collections.abc import Callable, Sequence
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.actuation import Actuation, ActuationLog, Drained
 from bajutsu.common.evidence.network import NetworkExchange
-from bajutsu.common.scenario.models.actions.press import PRESS_KEYS
 
 from .fake_network_collector import FakeNetworkCollector
 
@@ -444,7 +443,7 @@ class FakeDriver:
             base.Capability.HANDLE_TIPKIT_TIP,
             base.Capability.HANDLE_NOTIFICATION_BANNER,
             base.Capability.DEVICE_GROUP,
-            *(base.press_key_capability(k) for k in PRESS_KEYS),
+            *base.PRESS_KEY_CAPABILITIES,
         }
     )
 

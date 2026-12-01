@@ -2,35 +2,19 @@
 
 from __future__ import annotations
 
-from typing import Any, Literal, get_args
+from typing import Any
 
 from pydantic import Field, model_validator
 
+from bajutsu.common.drivers.base import PRESS_KEYS, PressKeyName
 from bajutsu.common.scenario.models._base import _Model
 from bajutsu.common.scenario.models.selector import Selector
 
-# Playwright's key names. A closed enumeration rather than a free-form string, so a typo or a key
-# some backend names differently fails at load instead of late or silently (BE-0527).
-PressKeyName = Literal[
-    "Enter",
-    "Escape",
-    "Tab",
-    "Space",
-    "Backspace",
-    "Delete",
-    "ArrowUp",
-    "ArrowDown",
-    "ArrowLeft",
-    "ArrowRight",
-    "Home",
-    "End",
-    "PageUp",
-    "PageDown",
-]
-PRESS_KEYS: tuple[str, ...] = get_args(PressKeyName)
-
 # Caps a repeat the way `sleep` caps a pause: a runaway count is an authoring slip, not a test.
 PRESS_MAX_COUNT = 50
+
+
+__all__ = ["PRESS_KEYS", "PRESS_MAX_COUNT", "Press", "PressKeyName"]
 
 
 class Press(_Model):

@@ -41,9 +41,12 @@ from ._shared import (
     MAX_REDIRECT_CANDIDATES,
     OS_BACK_BUTTON,
     PERMISSION_SERVICES,
+    PRESS_KEY_CAPABILITIES,
+    PRESS_KEYS,
     SIMCTL_EVIDENCE_CAPABILITIES,
     Frame,
     Point,
+    PressKeyName,
 )
 from .alert_pacing import AlertPacing
 from .alert_resolving_target import AlertResolvingTarget
@@ -97,6 +100,8 @@ __all__ = [
     "MAX_REDIRECT_CANDIDATES",
     "OS_BACK_BUTTON",
     "PERMISSION_SERVICES",
+    "PRESS_KEYS",
+    "PRESS_KEY_CAPABILITIES",
     "SIMCTL_EVIDENCE_CAPABILITIES",
     "AlertPacing",
     "AlertResolvingTarget",
@@ -124,6 +129,7 @@ __all__ = [
     "ManualStepRequired",
     "NotificationBannerBlocking",
     "Point",
+    "PressKeyName",
     "Queryable",
     "RawSource",
     "RawSourceProvider",

@@ -159,7 +159,9 @@ def _actuation(d: dict[str, Any]) -> Actuation | None:
         scale=_scalar(known.get("scale")),
         radians=_scalar(known.get("radians")),
         key=_typed(known.get("key"), str),
-        count=_typed(known.get("count"), int),
+        # `bool` is an `int` subclass, so `_typed(…, int)` would let a JSON `true` reach `count`;
+        # read it the bool-excluding way `_scalar` and `_dropped_count` do.
+        count=c if isinstance(c := known.get("count"), int) and not isinstance(c, bool) else None,
         substitution=_typed(known.get("substitution"), str),
         at=_scalar(known.get("at")),
     )

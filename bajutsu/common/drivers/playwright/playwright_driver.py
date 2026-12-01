@@ -22,7 +22,6 @@ from bajutsu.common.drivers.dom import (
     parse_dom_with_attributes,
 )
 from bajutsu.common.evidence import intervals
-from bajutsu.common.scenario.models.actions.press import PRESS_KEYS
 
 from ._frame_scope import _FrameScope
 from ._functions import (
@@ -1153,7 +1152,7 @@ class PlaywrightDriver:
             base.Capability.VIDEO,
             base.Capability.DEVICE_LOG,
             # `keyboard.press` takes every `press` key by its own name (BE-0527).
-            *(base.press_key_capability(k) for k in PRESS_KEYS),
+            *base.PRESS_KEY_CAPABILITIES,
         }
     )
 

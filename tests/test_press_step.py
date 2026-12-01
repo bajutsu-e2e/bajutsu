@@ -162,3 +162,21 @@ def test_press_without_into_sends_the_key_to_whatever_holds_focus() -> None:
     result = run_scenario(driver, load_scenarios("- name: s\n  steps:\n    - press: Escape\n")[0])
     assert result.ok, result.failure
     assert driver.actions == [("press_key", ("Escape", 1))]
+
+
+def test_a_boolean_count_in_a_manifest_degrades_to_none() -> None:
+    from bajutsu.common.report.load import _actuation
+
+    record = _actuation(
+        {"gesture": "pressKey", "via": "focused", "unit": "pt", "key": "Tab", "count": True}
+    )
+    assert record is not None
+    assert record.count is None
+
+
+def test_the_drivers_share_one_press_token_set() -> None:
+    from bajutsu.common.drivers.playwright.playwright_driver import PlaywrightDriver
+
+    assert len(base.PRESS_KEY_CAPABILITIES) == len(PRESS_KEYS) == 14
+    assert base.PRESS_KEY_CAPABILITIES <= PlaywrightDriver.CAPABILITIES
+    assert base.PRESS_KEY_CAPABILITIES <= FakeDriver.CAPABILITIES
