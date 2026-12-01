@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-component-config-directory-ja.md)
+**English** · [日本語](BE-0549-component-config-directory-ja.md)
 
-# BE-XXXX — Bound scenario component refs by the config file's directory
+# BE-0549 — Bound scenario component refs by the config file's directory
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-component-config-directory.md) |
+| Proposal | [BE-0549](BE-0549-component-config-directory.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0549") |
 | Topic | Scenario authoring features |
 | Related | [BE-0174](../BE-0174-scenario-ref-path-containment/BE-0174-scenario-ref-path-containment.md), [BE-0422](../BE-0422-inline-scenario-components/BE-0422-inline-scenario-components.md), [BE-0512](../BE-0512-reusable-hook-components/BE-0512-reusable-hook-components.md) |
 <!-- /BE-METADATA -->

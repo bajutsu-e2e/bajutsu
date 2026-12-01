@@ -1,14 +1,14 @@
-[English](BE-XXXX-component-config-directory.md) · **日本語**
+[English](BE-0549-component-config-directory.md) · **日本語**
 
-# BE-XXXX — シナリオのコンポーネント参照の境界を設定ファイルのディレクトリにする
+# BE-0549 — シナリオのコンポーネント参照の境界を設定ファイルのディレクトリにする
 
 <!-- BE-METADATA -->
 | 項目 | 値 |
 |---|---|
-| 提案 | [BE-XXXX](BE-XXXX-component-config-directory-ja.md) |
+| 提案 | [BE-0549](BE-0549-component-config-directory-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **承認済み** |
-| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0549") |
 | トピック | Scenario authoring features |
 | 関連 | [BE-0174](../BE-0174-scenario-ref-path-containment/BE-0174-scenario-ref-path-containment-ja.md), [BE-0422](../BE-0422-inline-scenario-components/BE-0422-inline-scenario-components-ja.md), [BE-0512](../BE-0512-reusable-hook-components/BE-0512-reusable-hook-components-ja.md) |
 <!-- /BE-METADATA -->
