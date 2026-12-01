@@ -70,9 +70,11 @@ public enum BajutsuWebView {
         if ('value' in el) return el.value;
         return aria;
       };
-      // A labelled control takes its name from its first associated <label> (`for` or wrapping, as
+      // A labelled form field takes its name from its first associated <label> (`for` or wrapping, as
       // the browser resolves `el.labels`) after `aria-label` and before its own text, so a styled
-      // checkbox whose <label> draws it is addressable by the name a user reads (BE-0523). A label
+      // checkbox whose <label> draws it is addressable by the name a user reads (BE-0523). Any other
+      // labelable element (a <button>, an <output>) is named from its own content first, as the
+      // accessibility mapping names it, and falls back to its <label> only when empty. A label
       // wrapping a <select> or <textarea> would otherwise fold the control's own options or text into
       // the name, so that subtree is left out of a copy of the label.
       const labelText = (tie, el) => {
@@ -86,10 +88,11 @@ public enum BajutsuWebView {
       const nameOf = (el) => {
         const aria = el.getAttribute('aria-label');
         if (aria) return aria;
+        const text = (el.innerText || el.textContent || '').trim();
+        if (text && !el.matches('input, select, textarea')) return text.slice(0, 200);
         const tie = el.labels && el.labels.length ? el.labels[0] : null;
         const tied = tie ? labelText(tie, el) : '';
         if (tied) return tied.slice(0, 200);
-        const text = (el.innerText || el.textContent || '').trim();
         return text ? text.slice(0, 200) : null;
       };
       // A native checkbox or radio reports its type, which the role map reads as the toggle trait an

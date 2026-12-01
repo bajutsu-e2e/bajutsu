@@ -1190,7 +1190,8 @@ Implementation:
     Both read as the `switch` trait, like an ARIA checkbox or radio role.
   - Accessible name → `label`.
     The name comes from `aria-label` first.
-    Next comes the text of the element's first associated label, and last the element's own text.
+    For a form field, next comes the text of its first associated label, and last its own text.
+    Any other element, such as a button, takes its own text before its label.
     The browser resolves a `for` attribute and a wrapping label into one list of labels.
     A component library's styled checkbox is thus addressable by the text its user reads.
     Every labelled control shares that name with the label's own plain-text element ([BE-0523](../roadmaps/BE-0523-web-tap-through-owning-label/BE-0523-web-tap-through-owning-label.md)).

@@ -919,7 +919,8 @@ Mac も Simulator も要らず Linux で動くため、`make check` と同じツ
   - `data-testid` → `Selector.id`。
   - ARIA `role`（またはタグ）→ `traits`。
     ネイティブの checkbox と radio は、タグではなく type を報告。どちらも ARIA の checkbox や radio の role と同じ `switch` trait。
-  - accessible name → `label`。優先順位は `aria-label`、要素に関連付いた最初の `<label>` のテキスト、要素自身のテキストの順。
+  - accessible name → `label`。フォームの入力要素での優先順位は `aria-label`、関連付いた最初の `<label>` のテキスト、要素自身のテキストの順。
+    ボタンのようなそれ以外の要素では、`<label>` より要素自身のテキストが優先。
     `el.labels` には、`for` 属性で結ばれた `<label>` と、要素を包む `<label>` の両方が並ぶ仕組み。
     コンポーネントライブラリが装飾したチェックボックスも、利用者が読む文字列で指定可能。
     `<label>` の付いた control では、`<label>` 自身も同じ名前のテキスト要素として出現（[BE-0523](../../roadmaps/BE-0523-web-tap-through-owning-label/BE-0523-web-tap-through-owning-label-ja.md)）。

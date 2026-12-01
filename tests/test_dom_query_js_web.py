@@ -92,6 +92,8 @@ _LABELLED = """
 <input data-testid="bare" type="checkbox">
 <input data-testid="aria-radio" role="radio" type="checkbox">
 <label for="pick">Pick</label><button data-testid="pick" id="pick" role="radio"></button>
+<label for="go">Confirm</label><button data-testid="go" id="go">Go</button>
+<label for="sum">Total</label><output data-testid="sum" id="sum" role="status">42</output>
 """
 
 
@@ -117,6 +119,9 @@ def test_query_js_names_a_control_after_its_label_and_reports_toggles_as_switch(
     assert elements["notes"]["label"] == "Notes"
     assert elements["bare"]["label"] is None
     assert elements["pick"]["label"] == "Pick"
+    # Anything but a form field keeps the name its own content gives it, label or not.
+    assert elements["go"]["label"] == "Go"
+    assert elements["sum"]["label"] == "42"
     for toggle in ("wrapped", "forced", "bare", "aria-radio"):
         assert elements[toggle]["traits"][0] == "switch"
     # A text field keeps its trait: only a checkbox or radio reports its type.
