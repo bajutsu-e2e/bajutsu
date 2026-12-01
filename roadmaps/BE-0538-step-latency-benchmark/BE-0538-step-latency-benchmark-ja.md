@@ -1,14 +1,14 @@
-[English](BE-XXXX-step-latency-benchmark.md) · **日本語**
+[English](BE-0538-step-latency-benchmark.md) · **日本語**
 
-# BE-XXXX — 信頼区間つきで繰り返し測るステップ所要時間のベンチマーク
+# BE-0538 — 信頼区間つきで繰り返し測るステップ所要時間のベンチマーク
 
 <!-- BE-METADATA -->
 | 項目 | 値 |
 |---|---|
-| 提案 | [BE-XXXX](BE-XXXX-step-latency-benchmark-ja.md) |
+| 提案 | [BE-0538](BE-0538-step-latency-benchmark-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **承認済み** |
-| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0538") |
 | トピック | コントリビューターワークフロー |
 | 関連 | [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard-ja.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md), [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md), [BE-0415](../BE-0415-driver-call-trace-per-scenario/BE-0415-driver-call-trace-per-scenario-ja.md) |
 <!-- /BE-METADATA -->
