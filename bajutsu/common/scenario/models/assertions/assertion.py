@@ -18,6 +18,7 @@ from .golden_match import GoldenMatch
 from .request_match import RequestMatch
 from .response_schema_match import ResponseSchemaMatch
 from .text_match import TextMatch
+from .var_match import VarMatch
 from .visual_match import VisualMatch
 
 
@@ -39,6 +40,8 @@ class Assertion(_Model):
     response_schema: ResponseSchemaMatch | None = Field(default=None, alias="responseSchema")
     visual: VisualMatch | None = None
     clipboard: ClipboardMatch | None = None
+    # Reads a variable an earlier step wrote (BE-0541), so it needs no device or tree.
+    var: VarMatch | None = None
     # Web only (BE-0466): read on demand through `Driver.read_attributes`, gated by `elementAttribute`.
     attribute: AttributeMatch | None = None
     golden: GoldenMatch | None = None

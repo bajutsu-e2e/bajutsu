@@ -437,6 +437,17 @@ def _do_clipboard(
     return _eval_clipboard(ctx.clipboard, a.clipboard)
 
 
+@_evaluator("var")
+def _do_var(
+    a: Assertion, _el: list[base.Element], _e: list[NetworkExchange], _ctx: EvalContext
+) -> AssertionResult:
+    assert a.var is not None
+    # Fails closed until the evaluator lands: a `var` check must never pass while unevaluated.
+    return AssertionResult(
+        False, "var", f"var {a.var.name}", "var assertions are not evaluated yet"
+    )
+
+
 @_evaluator("attribute")
 def _do_attribute(
     a: Assertion, _el: list[base.Element], _e: list[NetworkExchange], ctx: EvalContext

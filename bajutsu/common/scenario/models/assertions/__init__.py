@@ -20,6 +20,7 @@ from .request_match import RequestMatch
 from .response_schema_match import ResponseSchemaMatch
 from .selector_region import SelectorRegion
 from .text_match import TextMatch
+from .var_match import VarJson, VarMatch
 from .visual_match import VisualMatch
 from .wait import Wait
 from .wait_request import WaitRequest
@@ -39,6 +40,8 @@ __all__ = [
     "ResponseSchemaMatch",
     "SelectorRegion",
     "TextMatch",
+    "VarJson",
+    "VarMatch",
     "VisualMatch",
     "Wait",
     "WaitRequest",
