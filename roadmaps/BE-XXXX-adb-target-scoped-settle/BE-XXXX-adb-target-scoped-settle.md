@@ -115,10 +115,13 @@ in the driver.
 A configured probe can still answer None. An older resident server without the clock endpoint
 does so on every gesture. The driver captures the mark before it sends the request, in
 `_device_act()` itself. Suppose that mark is None after a scoped exit. The driver then runs today's
-whole-screen settle before the send. It takes the baseline key from that settled tree. The markless
-barrier keeps its dwell and closes as it does today. That gesture pays one whole-screen settle and
-no read-lag timeout. The driver also latches the None answer for the channel. Later gestures on it
-take no scoped exit. An older server pays the extra settle once and then behaves as it does today.
+whole-screen settle before the send. It takes the baseline key from the tree that settle returns.
+On a screen with off-target motion, that settle ends at its deadline rather than on agreement. It
+spends the full budget and logs `settle: the tree was still changing` as a warning. The key it
+returns comes from a read mid-animation. The markless barrier then has today's protection and no
+more. The fourth precondition's protection does not extend to this one gesture. The
+driver latches the None answer for the channel. Later gestures on it take no scoped exit. An older
+server pays that cost once and then behaves as it does today.
 
 The call site decides the first precondition, not the channel's state.
 `_device_act()` passes the selector to its own `_resolve_target()` call.
@@ -206,7 +209,7 @@ The unit tests drive `_settle()` with a fake resident channel and a fake clock:
 | No device-side actuation channel | The whole-screen behavior holds |
 | The device reports a read as unsettled | No scoped exit |
 | No clock probe configured | No scoped exit |
-| The clock probe answers None after a scoped exit | A whole-screen settle runs before the send, and the barrier closes on the dwell |
+| The clock probe answers None after a scoped exit | A whole-screen settle runs before the send, and the barrier takes its baseline from that settle |
 | A later gesture follows a None answer | No scoped exit |
 | A `pinch` or `rotate` on a screen with off-target motion | No scoped exit |
 | `_device_act()` falls back to coordinates after its settle | The fallback's settle uses the whole-screen comparison |
