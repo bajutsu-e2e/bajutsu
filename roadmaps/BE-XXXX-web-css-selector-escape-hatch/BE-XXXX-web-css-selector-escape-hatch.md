@@ -20,7 +20,7 @@ An example is `css: ".date-picker__day[aria-label='15']"`.
 The selector is an escape hatch of last resort.
 A step that needs a single element fails unless the selector matches one element and no more.
 
-The determinism audit counts every `css` selector as a fragile construct.
+The determinism audit counts every `css` selector in a scenario as a fragile construct.
 As a result, a team can track its number of uses.
 A scenario that uses `css` on a platform other than web stops at preflight.
 That happens before the run leases any device.
@@ -54,7 +54,7 @@ A web demo scenario that drives an element with no id will pass in the web end-t
 A selector that carries `css` carries no other field, including `index`.
 A CSS selector already says everything it needs to say.
 The scenario loader enforces this rule.
-The loader also refuses `css` anywhere inside a `within` scope.
+The loader also refuses `css` inside the `within` field of a selector.
 The reason is that `within` resolves on the snapshot, which cannot read a CSS string.
 
 ```yaml
@@ -71,8 +71,17 @@ The runner never parses CSS.
 A `css` selector resolves inside the driver.
 A new driver method runs the page's own `document.querySelectorAll` on the string.
 The method returns each match as a normalized `Element`.
-The same field rules as the page query build each one.
-Hence the tap goes through the same coordinate path and hit test as any other element.
+The page query's field rules for a tagged element build each one.
+`identifier` is the value of the first id attribute the element carries.
+That attribute is `data-testid` by default, and the sibling item makes the list configurable.
+`role` is the `role` attribute or the tag name.
+`label` is `aria-label`, or else the element's rendered `innerText`.
+The page query trims that text and cuts it to 200 characters, and so does this method.
+The value and state fields follow the same rules.
+The page query's collection filters do not apply.
+Hence a `<canvas>` or a plain `<div>` that the page query never collects can still match.
+Each match is a normalized `Element`.
+Hence a tap uses the same coordinate path and hit test as for any other element.
 The method also applies the page query's visibility filter.
 It drops an element with `display: none`, with `visibility: hidden`, or with a zero-size box.
 A `wait` on a `css` selector then waits for a visible element, as it does for any other selector.
@@ -80,6 +89,9 @@ A `wait` on a `css` selector then waits for a visible element, as it does for an
 A new `cssSelector` capability marks the method, and the web backend alone advertises it.
 The capability check turns a use on another platform into a preflight error.
 That error arrives before the run leases any device.
+The check walks `setup`, `cleanup`, and `expect`.
+It walks the steps and the bodies of `if` and `forEach`.
+It also walks `web:` and `app:` blocks, and the conditions and recovery steps of `interrupts`.
 The step reads the page's top-level document.
 Shadow roots and every iframe, same-origin or cross-origin, are out of scope for this item.
 
@@ -106,29 +118,61 @@ This item adds no CSS parser to the tool.
 
 ### Every place a selector appears
 
-Steps, `wait`, and assertions all take the `Selector` type.
-A step and a `wait` resolve `css` through the new driver method.
+Every place that takes a selector accepts `css`, apart from the `within` field of a selector.
+Each one resolves it through the driver method, never on the snapshot.
+Steps and `wait` call the method themselves.
 
 An assertion evaluator receives the polled elements and no driver.
 Hence it never calls the driver during evaluation.
 The runner instead resolves the `css` selectors of a block in one call.
 That call runs beside every tree the runner polls.
 The runner hands the matches to the evaluator, the way BE-0466 passes an `attribute` read.
-Every `css` assertion in one block then judges one page state.
-A test covers each of the three places.
+Every `css` assertion other than `attribute` in one block then judges one page state.
+Conditions of `if` and `interrupts` get their matches the same way.
 
-Other places take a selector too, and some of them resolve it on the snapshot.
-Examples are the `forEach`, `extract`, `scroll`, and `drag` steps.
-A `wait` with `until: gone` is another.
-The golden `SelectorRegion` mask and the `attribute` assertion are two more.
-Each such place either routes `css` the same way, or the loader refuses `css` there.
+Seven places need a rule of their own.
+
+- `forEach` iterates over every match, as today, so zero matches runs no iteration.
+  It calls the method once, before the first iteration.
+  Each match still needs an identifier, as it does today.
+- `extract` needs one match and reads the property from it.
+  The method runs beside the tree that the step reads.
+- `scroll` calls the method again after each scroll step, for `to` and for its own `within` field.
+  No match for `to` means the loop keeps scrolling.
+  Two or more stop the step with an error, and so does a `within` that lacks a single match.
+- `drag` and a directional `swipe` with `on` need one match and take their end points from its frame.
+- `wait` with `until: gone` calls the method on every poll and passes once nothing matches.
+- A `SelectorRegion` mask in the `exclude` of `visual` resolves with the block's other matches.
+  No match masks nothing, one match masks its frame, and two or more fail the assertion.
+- For the `attribute` assertion, `read_attributes` resolves `css` in the page call that reads (BE-0466).
+  It needs one match.
+
+The config key `subject.startWhen` also takes a selector.
+Today the readiness wait ignores a key it does not know and falls back to counting elements.
+On web, the wait resolves `css` through the driver method and passes once something matches.
+On any other platform, config load refuses `css` there.
+Config load also refuses `css` in the `hooks.interrupts` of a target on such a platform.
+The preflight reads the scenario alone, and BE-0466 refuses `attribute` there for the same reason.
+
+Tests cover steps, `wait`, and assertions.
+They also cover `if` and `interrupts` conditions and the seven places.
+Further tests cover `startWhen` on web and its refusal elsewhere.
 The shared `matches` also raises on a `css` key, so a missed place stops with an error.
+The error is a programming error, outside `SelectorError` and `ValueError`.
+Some callers treat those two as a miss or a passing fault, which would hide the mistake.
 Today it ignores an unknown key, so a `css` selector there would match every element.
 
 ### Audit and report
 
 The audit places a selector with `css` on the fragile tier.
 The finding has its own kind, `css-selector`.
+Today the audit walks the steps and `expect` alone, and it skips some fields there.
+The walk grows to cover `setup`, `cleanup`, and the conditions and recovery steps of `interrupts`.
+It also covers the text editing steps, `selectOption`, and `web:` and `app:` blocks.
+`visual.element` and the `exclude` masks of `visual` join the walk too.
+The wider walk feeds the `css-selector` finding alone.
+Grades of other selectors, the stability score, and the coverage map (BE-0050) stay as today.
+The audit reads no config, so a `css` in `subject.startWhen` stays outside the count.
 The audit report and its summary count the finding, so a team can track the number across runs.
 The docs describe `css` as a last resort and point to `id`.
 
@@ -136,10 +180,13 @@ The docs describe `css` as a last resort and point to `id`.
 
 The Playwright codegen emitter renders a `css` selector as `page.locator(...)`.
 It escapes the string for TypeScript.
+The generated test can differ from the run.
+Playwright's CSS engine also reaches open shadow roots and counts hidden elements.
+The docs state this difference.
 Today the emitter has no branch for `css`.
 Without one, it would write a `// TODO` that blames `idMatches`.
-The XCUITest and UI Automator emitters raise `CodegenError` for `css` (BE-0297).
-That error matches the preflight refusal on those platforms.
+The XCUITest and UI Automator emitters write a labeled `// TODO` that names `css` as for the web alone.
+They do the same today for `navigate` and `attribute`, which preflight also refuses off the web.
 A unit test covers each emitter.
 
 ### Out of scope
@@ -183,15 +230,18 @@ A WebView context (BE-0037) keeps its own selector grammar.
 - [ ] `css` field, exclusivity rule, and the ban inside `within`
 - [ ] `cssSelector` capability, preflight platform check, and the driver method on the web backend
 - [ ] Routing through steps, `wait`, and assertions, with a test for each
-- [ ] Routing or loader refusal at every other selector place, and a `css` guard in `matches`
+- [ ] Routing through the seven places with their own rules, and a `css` guard in `matches`
+- [ ] `subject.startWhen` on web, and config load refusal elsewhere, also for `hooks.interrupts`
 - [ ] Audit finding `css-selector` in the fragile tier, counted in the report
-- [ ] Codegen: Playwright locator for `css`, and a loud error in the other emitters
+- [ ] Codegen: Playwright locator for `css`, and a labeled `// TODO` in the other emitters
 - [ ] Docs in both languages and a demo scenario
 
 ## References
 
 - [BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md): the web backend and its resolution through a normalized snapshot.
 - [BE-0037](../BE-0037-webview-hybrid-support/BE-0037-webview-hybrid-support.md): the WebView design, whose selector grammar stays `id`, `label`, and `traits`.
+- [BE-0050](../BE-0050-e2e-coverage-map/BE-0050-e2e-coverage-map.md): the coverage map that shares the audit's selector walk.
+- [BE-0464](../BE-0464-web-navigate-step/BE-0464-web-navigate-step.md): the precedent for a step error from a bad `navigate` address.
 - [BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit.md): the audit that grades selectors.
 - [BE-0466](../BE-0466-web-attribute-assertion/BE-0466-web-attribute-assertion.md): the precedent for a driver method that the web backend alone offers.
 - The sibling item that lets a web target choose which HTML attribute counts as an id.

@@ -64,6 +64,13 @@ targets:
 
 Each entry is an HTML attribute name.
 Config load refuses an empty list or a repeated name.
+Names that differ in letter case alone count as a repeat, as in HTML.
+It also refuses a name outside the pattern `[A-Za-z_][A-Za-z0-9_-]*`.
+The page query splices each name into a CSS selector.
+Some characters would break that selector inside the page.
+Examples are brackets, quotes, and spaces.
+A colon and a dot do the same.
+Every query of the run would then fail, in place of the config load.
 
 ### Element collection and identifier
 
@@ -120,7 +127,12 @@ The Playwright codegen emitter writes `getByTestId` for an id today.
 A list that differs from `[data-testid]` makes `getByTestId` name the wrong attribute.
 With two or more entries, the emitter also cannot know which attribute matched at run time.
 Hence the emitter takes the list as a new input.
+With the default list, it keeps emitting `getByTestId` as today.
+The next sentences apply to any other list.
 It emits a locator that accepts any listed attribute, such as `[data-testid="x"], [id="x"]`.
+The whole CSS string passes through the TypeScript string escape, after the attribute value escape.
+Today `getByTestId` escapes an id, but the `page.locator` path leaves an apostrophe as is.
+Without the escape, an id with an apostrophe would produce a file that does not parse.
 The generated test can differ from the run in one case.
 That case is an element that carries two listed attributes with different values.
 The `idMatches` path writes a `data-testid` attribute selector today, so it takes the list too.
@@ -170,5 +182,6 @@ It keeps grading every `id` selector as stable.
 
 - [BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md): the web backend and its `data-testid` convention.
 - [BE-0349](../BE-0349-tap-target-hittability-check/BE-0349-tap-target-hittability-check.md): the tappability check that reads the identifier.
+- [BE-0466](../BE-0466-web-attribute-assertion/BE-0466-web-attribute-assertion.md): the attribute read whose query derives from the page query.
 - [BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit.md): the audit that grades selectors.
 - The sibling item that adds a Cascading Style Sheets (CSS) selector escape hatch for web scenarios.

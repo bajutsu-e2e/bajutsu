@@ -40,7 +40,7 @@ targets:
       idAttributes: [data-testid, id]   # デフォルトは [data-testid]
 ```
 
-各要素は HTML の属性名です。空のリストや、同じ名前の重複は、config のロード時に失敗します。
+リストの各項目は HTML の属性名です。空のリストや、同じ名前の重複は、config のロード時に失敗します。重複の判定では、HTML と同じく大文字と小文字を区別しません。パターン `[A-Za-z_][A-Za-z0-9_-]*` に合わない名前も、ロード時に失敗します。ページのクエリは、各名前を CSS セレクタに埋め込むからです。角括弧、引用符、空白、コロン、ドットを含む名前は、ページの中でセレクタを壊します。その場合は config のロードではなく、実行中のすべてのクエリが失敗してしまいます。
 
 ### 要素の収集と identifier
 
@@ -62,7 +62,7 @@ BajutsuKit の WebView ブリッジはクエリを手で写しており、引数
 
 ### Codegen
 
-Playwright の codegen は、今は id に対して `getByTestId` を出力します。リストがデフォルトの `[data-testid]` と違えば、`getByTestId` は正しい属性を指しません。複数の属性があると、実行時にどの属性が一致したかも codegen は知りません。そこで codegen はリストを新しい入力として受け取り、 `[data-testid="x"], [id="x"]` のように、列挙したどの属性にも一致するロケータを出力します。生成したテストが実行と食い違うのは、値の異なる 2 つの列挙属性を持つ要素だけです。
+Playwright の codegen は、今は id に対して `getByTestId` を出力します。リストがデフォルトの `[data-testid]` と違えば、`getByTestId` は正しい属性を指しません。複数の属性があると、実行時にどの属性が一致したかも codegen は知りません。そこで codegen はリストを新しい入力として受け取ります。デフォルトのリストでは、今と同じく `getByTestId` を出力します。それ以外のリストでは、`[data-testid="x"], [id="x"]` のように、列挙したどの属性にも一致するロケータを出力します。生成したテストが実行と食い違うのは、値の異なる 2 つの列挙属性を持つ要素だけです。組み立てた CSS の文字列は、属性値のエスケープの後で、全体を TypeScript の文字列としてもエスケープします。今の `getByTestId` は id をエスケープしますが、`page.locator` の経路はアポストロフィをそのまま書きます。このエスケープがないと、アポストロフィを含む id で、構文解析できないファイルができてしまいます。
 
 `idMatches` の出力も、今は `data-testid` の属性セレクタを書きます。そのため同じリストを受け取り、列挙した属性ごとの属性セレクタをカンマで並べます。
 
@@ -79,6 +79,7 @@ Playwright の codegen は、今は id に対して `getByTestId` を出力し�
 **1 つの要素に複数の identifier を持たせる。** 上の例の要素に `id: b` が一致すれば便利です。ただし、共有の `Element` にリストを足すことになり、全バックエンドに影響します。得られるのはまれなケースだけです。
 
 **`id` を 2 番目のデフォルトの候補として固定する。** 既存のすべての web シナリオの挙動が変わります。手がかりとして使うつもりのない `id` のせいで、セレクタが曖昧になる可能性があります。
+
 ## 進捗
 
 > 開発の進行に合わせて常に最新の状態に保ってください。チェックリストは *詳細設計* の MECE な
@@ -96,6 +97,8 @@ Playwright の codegen は、今は id に対して `getByTestId` を出力し�
 [BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md)：web バックエンドと `data-testid` の規約。
 
 [BE-0349](../BE-0349-tap-target-hittability-check/BE-0349-tap-target-hittability-check-ja.md)：identifier を読むタップ可能性の検査。
+
+[BE-0466](../BE-0466-web-attribute-assertion/BE-0466-web-attribute-assertion-ja.md)：ページのクエリから派生するクエリを使う属性の読み取り。
 
 [BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit-ja.md)：セレクタを評価する監査。
 
