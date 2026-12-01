@@ -9,6 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0528") |
+| Implementing PR | [#2678](https://github.com/bajutsu-e2e/bajutsu/pull/2678) |
 | Topic | Platform support |
 <!-- /BE-METADATA -->
 
@@ -113,6 +114,10 @@ The item stays within the prime directives. A viewport is constant data, and the
 - [x] Driver interface, capability, and code generation
 - [x] Tests
 - [x] Docs (configuration, drivers, and the scenario reference in both languages, with the baseline rule)
+
+Log:
+
+- [#2678](https://github.com/bajutsu-e2e/bajutsu/pull/2678) — Shipped all six units in one change. The step's failure message names the size the page reports, not only the requested one. The actuation record gains a `setViewport` gesture over a new `window` channel. The `platform-parity.md` page gains a `viewportResize` row, because its test requires a row for every capability token.
 
 ## References
 

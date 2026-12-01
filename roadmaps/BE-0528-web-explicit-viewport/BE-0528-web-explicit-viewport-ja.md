@@ -9,6 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0528") |
+| 実装 PR | [#2678](https://github.com/bajutsu-e2e/bajutsu/pull/2678) |
 | トピック | プラットフォーム対応 |
 <!-- /BE-METADATA -->
 
@@ -119,6 +120,10 @@ steps:
 - [x] ドライバーのインタフェース、capability、コード生成（`set_viewport`、`viewportResize`、ジェネレーター）
 - [x] テスト
 - [x] ドキュメント（`configuration.md`、`drivers.md`、シナリオのリファレンス、両言語、baseline の規則を含む）
+
+ログ：
+
+- [#2678](https://github.com/bajutsu-e2e/bajutsu/pull/2678) — 6 つの単位を 1 つの変更でまとめて実装しました。ステップの失敗メッセージには、要求したサイズに加えて、ページが返したサイズも示します。actuation の記録には、新しい `window` チャネルを使う `setViewport` ジェスチャを加えました。`platform-parity.md` のテストはすべての capability トークンに行を求めるため、このページにも `viewportResize` の行を加えました。
 
 ## 参考
 
