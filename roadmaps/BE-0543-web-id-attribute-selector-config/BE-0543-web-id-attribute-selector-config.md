@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-web-id-attribute-selector-config-ja.md)
+**English** · [日本語](BE-0543-web-id-attribute-selector-config-ja.md)
 
-# BE-XXXX — Let a web target choose which HTML attribute counts as an element id
+# BE-0543 — Let a web target choose which HTML attribute counts as an element id
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-web-id-attribute-selector-config.md) |
+| Proposal | [BE-0543](BE-0543-web-id-attribute-selector-config.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0543") |
 | Topic | Scenario authoring features |
 <!-- /BE-METADATA -->
 

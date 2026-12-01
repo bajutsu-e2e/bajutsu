@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-web-css-selector-escape-hatch-ja.md)
+**English** · [日本語](BE-0542-web-css-selector-escape-hatch-ja.md)
 
-# BE-XXXX — Add a CSS selector escape hatch for web scenarios that the determinism audit counts
+# BE-0542 — Add a CSS selector escape hatch for web scenarios that the determinism audit counts
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-web-css-selector-escape-hatch.md) |
+| Proposal | [BE-0542](BE-0542-web-css-selector-escape-hatch.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0542") |
 | Topic | Scenario authoring features |
 <!-- /BE-METADATA -->
 

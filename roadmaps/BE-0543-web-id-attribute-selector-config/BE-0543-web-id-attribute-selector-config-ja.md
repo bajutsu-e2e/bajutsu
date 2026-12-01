@@ -1,14 +1,14 @@
-[English](BE-XXXX-web-id-attribute-selector-config.md) · **日本語**
+[English](BE-0543-web-id-attribute-selector-config.md) · **日本語**
 
-# BE-XXXX — web ターゲットが要素の id として扱う HTML 属性を選べるようにする
+# BE-0543 — web ターゲットが要素の id として扱う HTML 属性を選べるようにする
 
 <!-- BE-METADATA -->
 | 項目 | 値 |
 |---|---|
-| 提案 | [BE-XXXX](BE-XXXX-web-id-attribute-selector-config-ja.md) |
+| 提案 | [BE-0543](BE-0543-web-id-attribute-selector-config-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **承認済み** |
-| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0543") |
 | トピック | シナリオ記述機能 |
 <!-- /BE-METADATA -->
 
