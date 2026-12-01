@@ -22,8 +22,8 @@ Java virtual machine of the `input` command on the device.
 
 This item moves the same key events into the resident UI Automator server. That server is the
 instrumentation process Bajutsu keeps running on the device. It already reads the hierarchy, taps,
-and enters every other text. The server builds the events from the virtual-keyboard character map that
-`input text` uses. It injects them with `UiAutomation.injectInputEvent`. It then confirms the entry
+and enters all text outside the 7-bit range. The server builds the events from the
+virtual-keyboard character map that `input text` uses. It injects them with `UiAutomation.injectInputEvent`. It then confirms the entry
 from the accessibility event stream.
 
 The field still receives real key events, so password fields and key listeners keep working. The
@@ -90,16 +90,18 @@ path answers 404 instead. The driver can then fall back to `input text` with the
    qualifies. Key events need neither `ACTION_SET_TEXT` nor a read of the field's text.
 3. Turn the text into key events with
    `KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD).getEvents(chars)`. A character with no
-   mapping yields no events, and the server answers 422. The driver never sends such text, because
-   it routes any text beyond 7 bits to `/type`.
+   mapping yields no events, and the server answers 422. The 7-bit range still holds such a
+   character: `input_text_can_type` admits every `str.isascii()` character, and the map has no key
+   for a control character such as `\x1b`. Such text fails the step today too. The
+   `input` command stops with an error on the same unmapped character.
 4. Inject each event with `UiAutomation.injectInputEvent(event, true)`. The server already injects
    taps through that call. Each event gets a fresh event time, as a key pressed on a keyboard would.
    When the platform refuses an injection, the loop stops. The reply then carries the server's
    existing inject-error status.
 5. After the last injection returns, wait for the app to go idle, within a bounded budget. Then
    take the newest text-change event that postdates the last key-down. The platform names that
-   event `TYPE_VIEW_TEXT_CHANGED`. The reply carries the event's device-clock mark, the field a
-   confirmed tap returns. With no such event, the reply marks the entry as unconfirmed.
+   event `TYPE_VIEW_TEXT_CHANGED`. The reply carries the event's device-clock mark. A confirmed tap
+   uses the same reply field for its mark. With no such event, the reply marks the entry as unconfirmed.
 
 Step 5 waits for idle because toolkits publish a text change at different times. A View-based field
 sends the event while it handles the key. A Compose field sends it from a later pass over its
@@ -130,15 +132,23 @@ asks whether the next read must wait for the device to publish the text.
 | Text | Resident server | Route |
 |---|---|---|
 | 7-bit | Running, and answers `/keys` | `POST /keys` |
-| 7-bit | Not running, or answered 404 once on this lease | `adb shell input text`, as today |
+| 7-bit | Not running after a revive attempt, or answered 404 once on this lease | `adb shell input text`, as today |
 | Beyond 7 bits | Any state | `POST /type`, as today |
 
-The choice depends on no timing, so every run repeats it (prime directive 2). The driver remembers a
-404 for the rest of the lease. An older server thus costs one extra request.
+The text and the server's version decide the route, so every run repeats it (prime directive 2). The
+driver remembers a 404 for the rest of the lease. An older server thus costs one extra request.
 
-Any other refusal fails the step and never falls back to `input text`. Such a refusal is a 422, a
-missing focus, or the inject-error status. Some keys may already have landed by then, and a fallback
-would enter them twice.
+A server lost in the middle of a lease is the one case that timing can reach. The driver first calls
+`_revive_channel_for_text` to bring the server back. Text outside the 7-bit range takes that same
+step today. A revived server keeps the text on `/keys`, with its barrier. The fallback to `input text` takes
+over when the revive does not bring the server back. That fallback arms no barrier, as every 7-bit
+entry does today. We accept that loss on a lease that has lost its server. The dump path that
+replaces the server's reads offers no barrier either.
+
+Any other refusal fails the step and never falls back to `input text`. Step 4 returns the inject-error
+status after some keys may already have landed. A fallback would then enter those keys twice. A 422
+and a missing focus both precede every injection, so nothing has landed yet. They still fail the
+step, because the fallback would meet the same state and enter nothing useful.
 
 A confirmed reply sets the read barrier from the returned mark, as a confirmed tap does. An
 unconfirmed reply arms the catch-up barrier that pans and `delete_text` already arm.
