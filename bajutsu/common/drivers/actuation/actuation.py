@@ -36,6 +36,9 @@ class Actuation:
         duration_s: How long a press or drag was held.
         scale: A pinch's spread factor.
         radians: A rotation's angle.
+        key: A `press` step's key name (BE-0527). Rule 3 holds: a name from the fixed vocabulary,
+            never authored text, so no secret can reach it the way one could through `type`.
+        count: How many times a `press` step sent `key`.
         substitution: Why the element actuated is not the one the driver's default rule would have
             named, from `SUBSTITUTIONS`; absent on the ordinary path. Rule 3 holds: a fixed token,
             never a string a scenario authored.
@@ -58,5 +61,7 @@ class Actuation:
     duration_s: float | None = None
     scale: float | None = None
     radians: float | None = None
+    key: str | None = None
+    count: int | None = None
     substitution: str | None = None
     at: float | None = None

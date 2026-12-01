@@ -1127,6 +1127,11 @@ class XcuitestDriver:
         # re-issuing the actuate call (BE-0210).
         self.tap({"id": base.OS_BACK_BUTTON})
 
+    def press_key(self, key: str, count: int) -> None:  # noqa: ARG002  # Driver shape
+        # TODO(BE-0527): map the vocabulary onto iOS key events. Until then this backend declares
+        # no `pressKey.*` token, so preflight stops a `press` before it reaches here.
+        raise base.UnsupportedAction(f"press {key} is not supported on this backend yet")
+
     def goto(self, url: str) -> None:  # noqa: ARG002  # Driver shape
         # An iOS deep link is `openUrl` (BE-0487), not a `navigate` alias.
         raise base.UnsupportedAction("navigate is web-backend-only; iOS uses openUrl")

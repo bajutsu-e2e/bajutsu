@@ -141,6 +141,16 @@ def _do_type(driver: base.Driver, step: Step, _r: object, _c: object, _b: object
     driver.type_text(step.type.text)
 
 
+@_handler("press")
+def _do_press(driver: base.Driver, step: Step, _r: object, _c: object, _b: object) -> None:
+    assert step.press is not None
+    # Focus `into` first, as `type` does; the key's effect is left to a later assertion (BE-0527).
+    if step.press.into is not None:
+        sel = step.press.into.as_selector()
+        _tap_with_recovery(lambda: driver.tap(sel), driver, sel)
+    driver.press_key(step.press.key, step.press.count)
+
+
 @_handler("select_option")
 def _do_select_option(driver: base.Driver, step: Step, _r: object, _c: object, _b: object) -> None:
     assert step.select_option is not None

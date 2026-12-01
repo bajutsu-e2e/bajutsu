@@ -236,6 +236,11 @@ def _actuation_summary(step: dict[str, Any]) -> str:
         # Guarded like the loader's `_typed`: a damaged token degrades to no segment rather than
         # printing whatever the manifest held.
         sub = f" ↷{token}" if isinstance(token := a.get("substitution"), str) and token else ""
+        # A `press` record's key and count say which key went out (BE-0527); guarded the same way.
+        if isinstance(key := a.get("key"), str) and key:
+            count = a.get("count")
+            plain_int = isinstance(count, int) and not isinstance(count, bool)
+            sub = f" {key}{f'×{count}' if plain_int and count != 1 else ''}{sub}"
         # How long after the step began this went out: the gap between the step's own timeline
         # offset and the moment its recording changes. Absent on an older run's records.
         lag = ""

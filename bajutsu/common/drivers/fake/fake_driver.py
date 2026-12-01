@@ -8,6 +8,7 @@ from collections.abc import Callable, Sequence
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.actuation import Actuation, ActuationLog, Drained
 from bajutsu.common.evidence.network import NetworkExchange
+from bajutsu.common.scenario.models.actions.press import PRESS_KEYS
 
 from .fake_network_collector import FakeNetworkCollector
 
@@ -245,6 +246,12 @@ class FakeDriver:
         self._actuations.record(Actuation(gesture="paste", via="focused", unit=_UNIT))
         self._record("paste", sel)
 
+    def press_key(self, key: str, count: int) -> None:
+        self._actuations.record(
+            Actuation(gesture="pressKey", via="focused", unit=_UNIT, key=key, count=count)
+        )
+        self._record("press_key", (key, count))
+
     def select_option(self, sel: base.Selector, option: str) -> None:
         # Like a real driver, require a unique match; state changes are scripted via `react`.
         # `option` never reaches the record (it can hold a resolved secret).
@@ -437,6 +444,7 @@ class FakeDriver:
             base.Capability.HANDLE_TIPKIT_TIP,
             base.Capability.HANDLE_NOTIFICATION_BANNER,
             base.Capability.DEVICE_GROUP,
+            *(base.press_key_capability(k) for k in PRESS_KEYS),
         }
     )
 

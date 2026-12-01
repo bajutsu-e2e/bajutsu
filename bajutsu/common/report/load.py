@@ -158,6 +158,8 @@ def _actuation(d: dict[str, Any]) -> Actuation | None:
         duration_s=_scalar(known.get("duration_s")),
         scale=_scalar(known.get("scale")),
         radians=_scalar(known.get("radians")),
+        key=_typed(known.get("key"), str),
+        count=_typed(known.get("count"), int),
         substitution=_typed(known.get("substitution"), str),
         at=_scalar(known.get("at")),
     )

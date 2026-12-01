@@ -19,6 +19,7 @@ GESTURES: tuple[str, ...] = (
     "selectAll",
     "copy",
     "paste",
+    "pressKey",
     "selectOption",
     "setPickerValue",
     "systemAlert",

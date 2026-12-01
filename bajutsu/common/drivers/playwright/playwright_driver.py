@@ -22,6 +22,7 @@ from bajutsu.common.drivers.dom import (
     parse_dom_with_attributes,
 )
 from bajutsu.common.evidence import intervals
+from bajutsu.common.scenario.models.actions.press import PRESS_KEYS
 
 from ._frame_scope import _FrameScope
 from ._functions import (
@@ -990,6 +991,15 @@ class PlaywrightDriver:
         self._page.keyboard.press("ControlOrMeta+v")
 
     @_wedge_guard
+    def press_key(self, key: str, count: int) -> None:
+        # The vocabulary is Playwright's own key names (BE-0527), so `key` passes through unmapped.
+        self._record_actuation(
+            Actuation(gesture="pressKey", via="focused", unit=_UNIT, key=key, count=count)
+        )
+        for _ in range(count):
+            self._page.keyboard.press(key)
+
+    @_wedge_guard
     def select_option(self, sel: base.Selector, option: str) -> None:
         # A native <select>'s dropdown isn't in the DOM, so a coordinate click can't switch it
         # deterministically. Resolve the <select> through the determinism core (unique match), then
@@ -1142,6 +1152,8 @@ class PlaywrightDriver:
             # The context's recording and the browser console (`driver_interval`); no appTrace.
             base.Capability.VIDEO,
             base.Capability.DEVICE_LOG,
+            # `keyboard.press` takes every `press` key by its own name (BE-0527).
+            *(base.press_key_capability(k) for k in PRESS_KEYS),
         }
     )
 

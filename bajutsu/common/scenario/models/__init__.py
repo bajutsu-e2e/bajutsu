@@ -21,6 +21,7 @@ from __future__ import annotations
 
 from bajutsu.common.scenario.models._base import Point
 from bajutsu.common.scenario.models.actions import (
+    PRESS_KEYS,
     Background,
     ClearClipboard,
     ClearKeychain,
@@ -47,6 +48,7 @@ from bajutsu.common.scenario.models.actions import (
     ParseJsonField,
     Paste,
     Pinch,
+    Press,
     Push,
     RandomValue,
     Relaunch,
@@ -138,6 +140,7 @@ from bajutsu.common.scenario.models.steps import (
 
 __all__ = [
     "ASSERTION_KINDS",
+    "PRESS_KEYS",
     "STEP_ACTIONS",
     "App",
     "Assertion",
@@ -192,6 +195,7 @@ __all__ = [
     "Pinch",
     "Point",
     "Preconditions",
+    "Press",
     "Push",
     "RandomValue",
     "Redact",

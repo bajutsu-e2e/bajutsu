@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0527](BE-0527-press-key-step.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0527") |
 | Topic | Scenario authoring features |
 | Related | [BE-0464](../BE-0464-web-navigate-step/BE-0464-web-navigate-step.md), [BE-0265](../BE-0265-text-editing-steps/BE-0265-text-editing-steps.md), [BE-0489](../BE-0489-paste-step/BE-0489-paste-step.md), [BE-0128](../BE-0128-device-step-capability-preflight/BE-0128-device-step-capability-preflight.md), [BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities.md), [BE-0062](../BE-0062-playwright-codegen/BE-0062-playwright-codegen.md) |
@@ -242,12 +242,23 @@ then do nothing. The run's preflight would have blocked that call.
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Scenario model, load-time validation, and the preflight check
-- [ ] Driver method, the web backend, its key tokens, and the actuation fields
+- [x] Scenario model, load-time validation, and the preflight check
+- [x] Driver method, the web backend, its key tokens, and the actuation fields
 - [ ] Android backend mapping and key tokens
 - [ ] iOS runner endpoint, driver mapping, and key tokens
 - [ ] Codegen for the three emitters
 - [ ] Bilingual docs and a showcase scenario
+
+Log:
+
+- Proposed.
+- PR_LINK — Shipped units 1 and 2. The `press` step loads with its fourteen-key vocabulary, a
+  `count` capped at 50, and an optional `into`. Preflight gates each key on its own `pressKey.<Key>`
+  token through `app:` blocks and interrupts, and refuses a `press` inside `web:` by location. Every
+  driver gains `press_key`. The web backend and the fake driver declare all fourteen tokens, and the
+  action log records a `pressKey` gesture with its `key` and `count`. Playwright's keyboard layout
+  lists every vocabulary name, `Space` included. The adb and XCUITest drivers raise
+  `UnsupportedAction` until units 3 and 4 add their mappings and tokens.
 
 ## References
 

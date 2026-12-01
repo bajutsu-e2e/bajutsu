@@ -1918,6 +1918,11 @@ class AdbDriver(CoordinateTreeDriver):
             raise base.SelectorError(f"openUrl: {package} did not receive the URL: {problem}")
         self._await_front(package)
 
+    def press_key(self, key: str, count: int) -> None:  # noqa: ARG002  # Driver shape
+        # TODO(BE-0527): map the vocabulary onto Android key events. Until then this backend declares
+        # no `pressKey.*` token, so preflight stops a `press` before it reaches here.
+        raise base.UnsupportedAction(f"press {key} is not supported on this backend yet")
+
     def goto(self, url: str) -> None:  # noqa: ARG002  # Driver shape
         # An Android intent is `openUrl` (BE-0487), not a `navigate` alias.
         raise base.UnsupportedAction("navigate is web-backend-only; Android uses openUrl")

@@ -39,6 +39,7 @@ from bajutsu.common.scenario.models.actions import (
     ParseJson,
     Paste,
     Pinch,
+    Press,
     Push,
     Relaunch,
     Rotate,
@@ -97,6 +98,8 @@ class Step(_Model):
     # Python field is suffixed so it doesn't shadow pydantic `BaseModel.copy`.
     copy_: Copy | None = Field(default=None, alias="copy")
     paste: Paste | None = None
+    # One key from a fixed vocabulary, gated per key by a `pressKey.<Key>` token (BE-0527).
+    press: Press | None = None
     select_option: SelectOption | None = Field(default=None, alias="selectOption")
     select_photos: SelectPhotos | None = Field(default=None, alias="selectPhotos")
     set_picker_value: SetPickerValue | None = Field(default=None, alias="setPickerValue")

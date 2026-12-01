@@ -307,6 +307,12 @@ def _actuation_rows(
             for name, v in (("for", a.duration_s), ("scale", a.scale), ("rad", a.radians))
             if v is not None
         ]
+        # A `press` record names its key and repeat count (BE-0527): without them the row cannot say
+        # which key went out. `key` is a fixed vocabulary name, never authored text.
+        if a.key is not None:
+            params.append(f"key {a.key}")
+        if a.count is not None:
+            params.append(f"× {a.count}")
         rows.append(
             {
                 "gesture": a.gesture,

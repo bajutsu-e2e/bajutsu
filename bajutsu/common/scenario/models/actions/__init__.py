@@ -36,6 +36,7 @@ from .override_status_bar import OverrideStatusBar
 from .parse_json import ParseJson, ParseJsonField
 from .paste import Paste
 from .pinch import Pinch
+from .press import PRESS_KEYS, PRESS_MAX_COUNT, Press, PressKeyName
 from .push import Push
 from .random_float import RandomFloat
 from .random_int import RandomInt
@@ -61,6 +62,8 @@ from .var_target import VarTarget
 
 __all__ = [
     "MAX_SLEEP_SECONDS",
+    "PRESS_KEYS",
+    "PRESS_MAX_COUNT",
     "Back",
     "Background",
     "Clear",
@@ -91,6 +94,8 @@ __all__ = [
     "ParseJsonField",
     "Paste",
     "Pinch",
+    "Press",
+    "PressKeyName",
     "Push",
     "RandomFloat",
     "RandomInt",

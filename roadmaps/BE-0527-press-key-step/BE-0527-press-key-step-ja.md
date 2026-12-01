@@ -7,7 +7,7 @@
 |---|---|
 | 提案 | [BE-0527](BE-0527-press-key-step-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0527") |
 | トピック | シナリオ記述機能 |
 | 関連 | [BE-0464](../BE-0464-web-navigate-step/BE-0464-web-navigate-step-ja.md)、[BE-0265](../BE-0265-text-editing-steps/BE-0265-text-editing-steps-ja.md)、[BE-0489](../BE-0489-paste-step/BE-0489-paste-step-ja.md)、[BE-0128](../BE-0128-device-step-capability-preflight/BE-0128-device-step-capability-preflight-ja.md)、[BE-0212](../BE-0212-granular-device-control-capabilities/BE-0212-granular-device-control-capabilities-ja.md)、[BE-0062](../BE-0062-playwright-codegen/BE-0062-playwright-codegen-ja.md) |
@@ -167,12 +167,23 @@ web ビューのコンテキストドライバーは、テキスト編集ステ�
 > 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
 > ともに記録します。
 
-- [ ] シナリオモデル、ロード時の検証、preflight の検査
-- [ ] ドライバーのメソッド、web バックエンドとキーのトークン、actuation のフィールド
+- [x] シナリオモデル、ロード時の検証、preflight の検査
+- [x] ドライバーのメソッド、web バックエンドとキーのトークン、actuation のフィールド
 - [ ] Android バックエンドの対応づけとキーのトークン
 - [ ] iOS のランナーエンドポイント、ドライバーの対応づけ、キーのトークン
 - [ ] 3 つのエミッターのコード生成
 - [ ] 日英のドキュメントとショーケースのシナリオ
+
+ログ：
+
+- 提案。
+- PR_LINK — 単位 1 と 2 を実装しました。`press` ステップは 14 キーの語彙、上限 50 の `count`、省略できる
+  `into` を持ってロードされます。preflight は、キーごとに `pressKey.<Key>` トークンで `app:` ブロックと
+  割り込みの中まで判定し、`web:` 内の `press` は位置で拒否します。すべてのドライバーに `press_key`
+  が加わりました。web バックエンドとフェイクドライバーは 14 個のトークンをすべて宣言し、actionLog は
+  `key` と `count` を持つ `pressKey` を記録します。Playwright のキーボード配列には `Space` を含む語彙の
+  名前がすべてあることを確かめました。adb と XCUITest のドライバーは、単位 3 と 4 で対応づけとトークンが
+  入るまで `UnsupportedAction` を送出します。
 
 ## 参考
 
