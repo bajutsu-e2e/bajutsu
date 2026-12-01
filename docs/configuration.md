@@ -97,8 +97,9 @@ targets:
         emulate: iPhone 13                     # omitted = a desktop context; else a Playwright device preset
         # viewport: { width: 768, height: 1024 }  # a desktop context at this size; refused beside a preset
         # deviceScaleFactor: 1                    # the context's device scale; refused beside a preset
-    driver: { headless: true }                 # false = a visible (headed) browser; --headed overrides per run
-    # driver: { idAttributes: [data-testid, id] }  # which HTML attributes name an element, first match wins (BE-0543)
+    driver:
+      headless: true                           # false = a visible (headed) browser; --headed overrides per run
+      # idAttributes: [data-testid, id]        # which HTML attributes name an element, first match wins (BE-0543)
     hooks:
       beforeRun:
         - { name: server, cmd: "./scripts/serve-demo.sh", timeout: 30 }   # exits once :8787 answers

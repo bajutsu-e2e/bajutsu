@@ -185,7 +185,8 @@ Log:
   validation. The page query reads the list, and so do the iframe walk and the attribute query. The
   hit test, the cover naming, and the Playwright codegen read it too.
   The WebView mirror, the docs in both languages, and a demo lane with a negative check came with it.
-  The page scripts apply the default themselves. Playwright passes `null` for an omitted argument.
+  Playwright passes `null` for an omitted argument, so the page scripts apply the default
+  themselves.
 
 ## References
 

@@ -17,6 +17,7 @@ from bajutsu.common.drivers.actuation import Actuation, ActuationLog, Drained
 from bajutsu.common.drivers.base import _collapse_identical_duplicates
 from bajutsu.common.drivers.dom import (
     DEFAULT_ID_ATTRIBUTES,
+    ID_ATTRIBUTES_DEFAULT_JS,
     ID_OF_JS,
     NAME_OF_JS,
     parse_dom,
@@ -155,6 +156,11 @@ _CSS_RESOLVE_JS = (
     "return Object.assign({count: 1, frame: frame, reason: 'covered'}, describe(hit));"
     "}"
 )
+
+# The driver omits the id-attribute argument for the default list, so each page script's own default
+# has to be that list (`QUERY_JS` is guarded the same way in `dom.py`).
+assert f"idAttrs = {ID_ATTRIBUTES_DEFAULT_JS}]" in _HOST_HIT_JS
+assert f"idAttrs = {ID_ATTRIBUTES_DEFAULT_JS}) => {{" in _CSS_RESOLVE_JS
 
 
 def _css_miss(result: dict[str, Any]) -> str:

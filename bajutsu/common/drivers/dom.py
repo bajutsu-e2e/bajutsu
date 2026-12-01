@@ -164,6 +164,11 @@ _QUERY_TEMPLATE = """
 }
 """
 QUERY_JS = _QUERY_TEMPLATE.replace("/*ID_OF*/", ID_OF_JS)
+# The page scripts carry their own default (Playwright hands a function `null` for an argument left
+# out), and the driver omits that argument whenever the configured list equals the constant, so the
+# literal in the script and `DEFAULT_ID_ATTRIBUTES` have to stay equal.
+ID_ATTRIBUTES_DEFAULT_JS = repr(list(DEFAULT_ID_ATTRIBUTES))
+assert f"if (!idAttrs) idAttrs = {ID_ATTRIBUTES_DEFAULT_JS};" in QUERY_JS
 
 # The accessible-name rule `QUERY_JS` applies, lifted out so the web driver's hit check compares the
 # very name the tree reported (BE-0523) rather than a second copy that could drift from it.

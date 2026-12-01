@@ -82,8 +82,9 @@ targets:
         emulate: iPhone 13                     # 省略するとデスクトップのコンテキスト。それ以外は Playwright のデバイスプリセット
         # viewport: { width: 768, height: 1024 }  # このサイズのデスクトップのコンテキスト。プリセットとは併用できない
         # deviceScaleFactor: 1                    # コンテキストのデバイススケール。プリセットとは併用できない
-    driver: { headless: true }                 # false でブラウザを画面に表示。--headed が実行ごとに上書き
-    # driver: { idAttributes: [data-testid, id] }  # 要素の名前として読む HTML 属性。先に見つかったものを使う（BE-0543）
+    driver:
+      headless: true                           # false でブラウザを画面に表示。--headed が実行ごとに上書き
+      # idAttributes: [data-testid, id]        # 要素の名前として読む HTML 属性。先に見つかったものを使う（BE-0543）
     hooks:
       beforeRun:
         - { name: server, cmd: "./scripts/serve-demo.sh", timeout: 30 }   # :8787 が応答したら終了する
@@ -126,7 +127,7 @@ targets:
       idAttributes: [data-testid, id]   # デフォルトは [data-testid]
 ```
 
-このリストでは、セレクタ `id: foo` は、`data-testid` が `foo` の要素に一致します。`data-testid` を持たず `id` が `foo` の要素にも一致します。両方の属性を持つ要素は、`data-testid` の値だけで答えます。一致する要素が 0 個、または 2 個以上のセレクタは、これまでどおりエラーでステップを止めます。デフォルトのリストなら、既存のシナリオは変わりません。
+このリストでは、セレクタ `id: foo` は、`data-testid` が `foo` の要素に一致します。`data-testid` を持たず `id` が `foo` の要素にも一致します。両方の属性を持つ要素は、`data-testid` の値にだけ一致します。一致する要素が 0 個、または 2 個以上のセレクタは、これまでどおりエラーでステップを止めます。デフォルトのリストなら、既存のシナリオは変わりません。
 
 空のリストと、重複した名前は、設定の読み込み時に拒否します。大文字小文字だけが異なる名前も重複です。名前は `[A-Za-z_][A-Za-z0-9_-]*` に合う必要があります。ページ側のクエリが、各名前を CSS セレクタへ埋め込むためです。
 

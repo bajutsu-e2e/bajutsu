@@ -215,6 +215,11 @@ jobs:
       - name: read_attributes (Playwright)
         run: uv run --no-sync pytest tests/test_playwright_read_attribute_web.py -m web -n0
 
+      # Which elements a custom `driver.idAttributes` list collects, and which of them keeps a
+      # label (BE-0543), is only observable in a real DOM; same `-m web -n0` reasoning as above.
+      - name: QUERY_JS id attributes (Playwright)
+        run: uv run --no-sync pytest tests/test_dom_id_attributes_web.py -m web -n0
+
   # Web network smoke (BE-0282): the one job that drives the real network path — page.route
   # interception, requestfinished capture, the `mocked` provenance flag, and redaction of
   # really-captured evidence — which the demo `smoke` above opts out of with --no-network. It runs
