@@ -1,6 +1,7 @@
 package dev.bajutsu.android.server
 
 import android.app.UiAutomation
+import android.graphics.Bitmap
 import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
@@ -152,6 +153,7 @@ class ResidentServerTest {
                 "/type" -> respondType(out, device, readMark, target, request.body)
                 "/setPickerValue" -> respondSetPickerValue(out, device, readMark, target)
                 "/gesture" -> respondGesture(out, target)
+                "/render-grid" -> respondRenderGrid(out, target)
                 "/clock" ->
                     respond(
                         out,
@@ -683,6 +685,82 @@ class ResidentServerTest {
             return respond(out, INJECT_FAILED_STATUS, TEXT, "gesture rejected by the platform\n".bytes())
         }
         respond(out, "200 OK", TEXT, "ok\n".bytes())
+    }
+
+    /**
+     * Answer `GET /render-grid?cell=<pixels>`: one mean-luminance byte per cell of the screen
+     * (BE-0547 unit 3).
+     *
+     * The grid is computed here, so no image is encoded and no `screencap` subprocess runs, and only
+     * the cells cross the transport. The body is the cells in row order; the grid's shape and capture
+     * time ride in headers. The capture time is read *before* the screenshot, so a grid never claims
+     * to be newer than its pixels. It is on the same clock `GET /clock` answers with.
+     */
+    private fun respondRenderGrid(out: OutputStream, target: String) {
+        val cell = paramOf(target, "cell")?.toIntOrNull()?.takeIf { it > 0 }
+            ?: return respond(out, BAD_REQUEST, TEXT, "no usable cell\n".bytes())
+        val capturedAt = SystemClock.uptimeMillis()
+        val shot = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+            ?: return respond(out, INJECT_FAILED_STATUS, TEXT, "no screenshot\n".bytes())
+        // The capture may be a hardware bitmap, whose pixels cannot be read directly.
+        val readable = if (shot.config == Bitmap.Config.ARGB_8888) {
+            shot
+        } else {
+            val copy = shot.copy(Bitmap.Config.ARGB_8888, false)
+            shot.recycle()
+            copy ?: return respond(out, INJECT_FAILED_STATUS, TEXT, "no readable bitmap\n".bytes())
+        }
+        val columns = (readable.width + cell - 1) / cell
+        val rows = (readable.height + cell - 1) / cell
+        val luma = luminanceGrid(readable, cell, columns, rows)
+        readable.recycle()
+        respond(
+            out,
+            "200 OK",
+            "application/octet-stream",
+            luma,
+            mapOf(
+                GRID_COLUMNS_HEADER to columns.toString(),
+                GRID_ROWS_HEADER to rows.toString(),
+                GRID_CAPTURED_AT_HEADER to capturedAt.toString(),
+            ),
+        )
+    }
+
+    /**
+     * The mean luminance of each `cell`-pixel square, in row order.
+     *
+     * One band of cell rows is read at a time, so the whole screen is never held twice. A cell at the
+     * right or bottom edge averages only the pixels that exist. The weights are Rec. 601's, in 8-bit
+     * fixed point.
+     */
+    private fun luminanceGrid(bitmap: Bitmap, cell: Int, columns: Int, rows: Int): ByteArray {
+        val width = bitmap.width
+        val luma = ByteArray(columns * rows)
+        val band = IntArray(width * cell)
+        val sums = LongArray(columns)
+        for (row in 0 until rows) {
+            val top = row * cell
+            val height = minOf(cell, bitmap.height - top)
+            bitmap.getPixels(band, 0, width, 0, top, width, height)
+            sums.fill(0L)
+            for (y in 0 until height) {
+                val offset = y * width
+                for (x in 0 until width) {
+                    val color = band[offset + x]
+                    sums[x / cell] += (
+                        (77 * ((color shr 16) and 0xFF) +
+                            150 * ((color shr 8) and 0xFF) +
+                            29 * (color and 0xFF)) shr 8
+                        ).toLong()
+                }
+            }
+            for (column in 0 until columns) {
+                val pixels = minOf(cell, width - column * cell) * height
+                luma[row * columns + column] = (sums[column] / pixels).toByte()
+            }
+        }
+        return luma
     }
 
     /** One finger's straight path, from (`xs`, `ys`) to (`xe`, `ye`). */
@@ -1528,6 +1606,11 @@ class ResidentServerTest {
         // two consecutive dumps agreed, `false` when [settled] gave up (BE-0505). An older server
         // sends none. Kept in sync with the host side (`adb_resident` `_SETTLED_HEADER`).
         const val SETTLED_HEADER = "X-Bajutsu-Settled"
+
+        // The shape and capture time of a `/render-grid` reply, whose body is the cells alone.
+        const val GRID_COLUMNS_HEADER = "X-Bajutsu-Grid-Columns"
+        const val GRID_ROWS_HEADER = "X-Bajutsu-Grid-Rows"
+        const val GRID_CAPTURED_AT_HEADER = "X-Bajutsu-Grid-Captured-At"
 
         // The response headers GET /source?events=1 stamps with [ReadMark]'s event records (BE-0490 Unit 3):
         // the newest cache-evicting event per window, and the bounded log of recent event types. Read

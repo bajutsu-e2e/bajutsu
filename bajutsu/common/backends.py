@@ -34,6 +34,7 @@ if TYPE_CHECKING:
         GestureFn,
         HierarchyFetch,
         PickerFn,
+        RenderGridFn,
         TypeFn,
     )
     from bajutsu.common.drivers.xcuitest import UrlSchemeSource
@@ -565,6 +566,7 @@ def make_driver(
     type_on_device: TypeFn | None = None,
     set_picker_value: PickerFn | None = None,
     gesture_on_device: GestureFn | None = None,
+    render_grid_on_device: RenderGridFn | None = None,
     channel_recovery: ChannelRecovery | None = None,
     channel_start_failure: str | None = None,
     device_os: DeviceOS | None = None,
@@ -583,8 +585,9 @@ def make_driver(
     resolves its target on the device, so no host-computed coordinate is injected; without it the
     coordinate actuators stand in. `type_on_device` is its text endpoint, the route for text `input
     text` cannot carry, `gesture_on_device` its two-finger endpoint, the route for `pinch` /
-    `rotate` that needs no root, and `set_picker_value` its wheel endpoint (BE-0480). Every other
-    actuator ignores all six. The xcuitest backend reads
+    `rotate` that needs no root, `set_picker_value` its wheel endpoint (BE-0480), and
+    `render_grid_on_device` its luminance-grid capture (BE-0547). Every other actuator ignores all
+    seven. The xcuitest backend reads
     `runner_alive` — the environment's `xcodebuild`-process liveness check — so crash-recovery can fail
     fast on a runner whose process has exited. It also takes `on_stall`, the environment's bounded
     diagnostics capture (BE-0361), called when that same layer declares a mid-run crash, and
@@ -619,6 +622,7 @@ def make_driver(
             type_on_device=type_on_device,
             set_picker_value=set_picker_value,
             gesture_on_device=gesture_on_device,
+            render_grid_on_device=render_grid_on_device,
             channel_recovery=channel_recovery,
             channel_start_failure=channel_start_failure,
             package=package,

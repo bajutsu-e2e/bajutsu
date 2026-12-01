@@ -64,6 +64,7 @@ from .adb_driver import (
     GestureFn,
     HierarchyFetch,
     PickerFn,
+    RenderGridFn,
     RunFn,
     TypeFn,
 )
@@ -95,6 +96,7 @@ __all__ = [
     "HierarchyRead",
     "NodeIdentity",
     "PickerFn",
+    "RenderGridFn",
     "RunFn",
     "TypeFn",
     "elements_with_identities",

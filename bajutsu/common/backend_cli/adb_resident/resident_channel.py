@@ -11,6 +11,7 @@ from bajutsu.common.drivers.adb import (
     GestureFn,
     HierarchyFetch,
     PickerFn,
+    RenderGridFn,
     TypeFn,
 )
 
@@ -24,8 +25,9 @@ class ResidentChannel:
     its read-lag barrier before a gesture; `act` performs a gesture on the device against an element the
     host already resolved, so no coordinate crosses; `type_text` enters text `input text` cannot carry
     into the focused field; `gesture` injects a two-finger gesture along host-computed paths without
-    root; `set_picker_value` walks a resolved `NumberPicker` to a named row (BE-0480). The last two
-    are None only where a caller builds a channel without them. All of them follow the lease's
+    root; `set_picker_value` walks a resolved `NumberPicker` to a named row (BE-0480); `render_grid`
+    returns the screen's luminance grid (BE-0547). The last three are None only where a caller builds
+    a channel without them. All of them follow the lease's
     forwarded host port, which a restart moves;
     `recovery` is what a driver that fell back to `uiautomator dump` can ask of the server.
     """
@@ -38,3 +40,4 @@ class ResidentChannel:
     # Last, and optional, so a channel built before the endpoint existed still constructs.
     gesture: GestureFn | None = None
     set_picker_value: PickerFn | None = None
+    render_grid: RenderGridFn | None = None

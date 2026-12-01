@@ -18,3 +18,11 @@ class RenderGridProvider(Protocol):
     def render_grid(self, cell_points: int) -> RenderGrid:
         """Capture the screen now, with cells `cell_points` density-independent units on a side."""
         ...
+
+    def render_clock_ms(self) -> int | None:
+        """The clock `RenderGrid.captured_at` counts on, read now; None if it cannot be read.
+
+        The runner takes it right after an actuation, so a later wait's onset window is measured on
+        the same clock as its captures.
+        """
+        ...

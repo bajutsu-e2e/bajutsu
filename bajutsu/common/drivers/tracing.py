@@ -62,6 +62,7 @@ _TRACED_METHODS = frozenset(
         "wait_for",
         "screenshot",
         "render_grid",
+        "render_clock_ms",
         "capabilities",
         "drain_interruptions",
         "settled_query",

@@ -57,6 +57,12 @@ HierarchyFetch = Callable[[float | None], HierarchyRead]
 ClockFetch = Callable[[], float | None]
 
 
+# The screen's luminance grid (BE-0547): the cell edge in device pixels, which the server works in,
+# then the same edge in dp, which the returned grid records. Raises `AdbResidentError` on a channel
+# fault.
+RenderGridFn = Callable[[int, int], base.RenderGrid]
+
+
 # Perform one gesture on the device, against an element the host already resolved. `acted` is False when
 # it answered `stale` — the identity no longer names the same nodes there, so the host re-resolves rather
 # than letting a coordinate be guessed. Raises `AdbResidentError` when the channel itself fails, which
@@ -163,6 +169,21 @@ def _traced_fetch_hierarchy(fetch: HierarchyFetch) -> HierarchyFetch:
             return fetch(deadline)
         finally:
             ctx.record("transport", "fetch_hierarchy", started_at, time.perf_counter() - t0)
+
+    return _wrapped
+
+
+def _traced_render_grid(render_grid: RenderGridFn) -> RenderGridFn:
+    def _wrapped(cell_px: int, cell_points: int) -> base.RenderGrid:
+        ctx = tracing.current_trace()
+        if ctx is None:
+            return render_grid(cell_px, cell_points)
+        started_at = time.time()
+        t0 = time.perf_counter()
+        try:
+            return render_grid(cell_px, cell_points)
+        finally:
+            ctx.record("transport", "render_grid", started_at, time.perf_counter() - t0)
 
     return _wrapped
 
@@ -376,6 +397,7 @@ class AdbDriver(CoordinateTreeDriver):
         type_on_device: TypeFn | None = None,
         gesture_on_device: GestureFn | None = None,
         set_picker_value: PickerFn | None = None,
+        render_grid_on_device: RenderGridFn | None = None,
         channel_recovery: ChannelRecovery | None = None,
         channel_start_failure: str | None = None,
         package: str | None = None,
@@ -428,6 +450,8 @@ class AdbDriver(CoordinateTreeDriver):
                 gesture_on_device = _traced_gesture(gesture_on_device)
             if set_picker_value is not None:
                 set_picker_value = _traced_picker(set_picker_value)
+            if render_grid_on_device is not None:
+                render_grid_on_device = _traced_render_grid(render_grid_on_device)
         self._run = run
         # When set, reads go through the resident channel and fall back to `uiautomator dump` only on
         # failure (BE-0245). Unset (the default) keeps today's dump-every-read behavior exactly.
@@ -449,6 +473,9 @@ class AdbDriver(CoordinateTreeDriver):
         # older server costs one round trip rather than one per gesture.
         self._gesture_fn = gesture_on_device
         self._gesture_unavailable = False
+        # The resident server's `/render-grid` (BE-0547), the only route to a grid: the dump path has
+        # no capture that skips encoding a full image.
+        self._render_grid_fn = render_grid_on_device
         # The resident server's wheel endpoint (BE-0480), the step's only route: a coordinate drag
         # cannot promise to stop on a named row, so there is nothing to degrade to.
         self._picker_fn = set_picker_value
@@ -2770,6 +2797,29 @@ class AdbDriver(CoordinateTreeDriver):
         self._act(adb.keycombination_cmd(self.serial, [adb.KEYCODE_CTRL_LEFT, adb.KEYCODE_V]))
         self._arm_catchup(pre_key, mark)
 
+    def render_grid(self, cell_points: int) -> base.RenderGrid:
+        """The screen's luminance grid, with cells `cell_points` dp on a side (`RenderGridProvider`).
+
+        Raises:
+            UnsupportedAction: This lease has no resident server, or the server did not answer. A
+                grid that cannot be taken fails the step rather than reading as an unchanged screen.
+        """
+        if self._render_grid_fn is None:
+            raise base.UnsupportedAction(
+                "the rendered screen needs the resident server's /render-grid, which this lease "
+                "does not have"
+            )
+        cell_px = max(1, round(cell_points * self.display_scale()))
+        try:
+            return self._render_grid_fn(cell_px, cell_points)
+        except AdbResidentError as exc:
+            raise base.UnsupportedAction(f"resident render grid failed: {exc}") from exc
+
+    def render_clock_ms(self) -> int | None:
+        """The clock `render_grid` stamps its captures with, or None if it cannot be read."""
+        mark = self._capture_mark()
+        return None if mark is None else int(mark)
+
     def screenshot(self, path: str) -> None:
         adb.Env(self.serial, run=self._run).screenshot(path)
 
@@ -2910,6 +2960,9 @@ class AdbDriver(CoordinateTreeDriver):
                 base.Capability.QUERY,
                 base.Capability.ELEMENTS,
                 base.Capability.SCREENSHOT,
+                # Through the resident server's `/render-grid` (BE-0547); without the channel the call
+                # raises UnsupportedAction.
+                base.Capability.RENDER_GRID,
                 base.Capability.MULTI_TOUCH,
                 base.Capability.TEXT_SELECTION,
                 # Through the resident server's `/setPickerValue` (BE-0480); without the channel the

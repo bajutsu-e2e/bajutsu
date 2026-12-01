@@ -18,6 +18,7 @@ from bajutsu.common.drivers.adb import (
     ChannelRecovery,
     HierarchyRead,
 )
+from bajutsu.common.drivers.base import RenderGrid
 
 from ._functions import (
     Pair,
@@ -26,6 +27,7 @@ from ._functions import (
     _parse_forward_port,
     act,
     fetch_clock,
+    fetch_render_grid,
     fetch_source,
     gesture,
     narrowed_root,
@@ -50,6 +52,7 @@ _MAX_RESTARTS_IN_A_ROW = 2
 TypeProbe = Callable[[int, str, float | None], None]
 GestureProbe = Callable[[int, Pair, Pair], None]
 PickerProbe = Callable[[int, ActRequest, str], ActOutcome]
+RenderGridProbe = Callable[[int, int, int], RenderGrid]
 
 
 class ResidentServer:
@@ -78,6 +81,7 @@ class ResidentServer:
         type_probe: TypeProbe | None = None,
         gesture_probe: GestureProbe | None = None,
         picker_probe: PickerProbe | None = None,
+        render_grid_probe: RenderGridProbe | None = None,
         server_apk: Path = _SERVER_APK,
         test_apk: Path = _TEST_APK,
         installed: dict[str, tuple[str, str]] | None = None,
@@ -128,6 +132,11 @@ class ResidentServer:
                 port, request, value, keepalive=self._keepalive, want_tree=not native_z
             )
         )
+        self._render_grid = render_grid_probe or (
+            lambda port, cell_px, cell_points: fetch_render_grid(
+                port, cell_px, cell_points, keepalive=self._keepalive
+            )
+        )
         self._server_apk = server_apk
         self._test_apk = test_apk
         # Which APK pair this run already put on which device (BE-0407 unit 22). Owned by the caller
@@ -174,6 +183,10 @@ class ResidentServer:
             # Like `act_on_device`, a fault here leaves the read channel up.
             return self._set_picker_value(self._port(), request, value)
 
+        def render_grid_on_device(cell_px: int, cell_points: int) -> RenderGrid:
+            # Like `act_on_device`, a fault here leaves the read channel up.
+            return self._render_grid(self._port(), cell_px, cell_points)
+
         return ResidentChannel(
             self._read,
             clock,
@@ -186,6 +199,7 @@ class ResidentServer:
             ),
             gesture=gesture_on_device,
             set_picker_value=set_picker_value_on_device,
+            render_grid=render_grid_on_device,
         )
 
     def _port(self) -> int:

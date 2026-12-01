@@ -337,6 +337,7 @@ class AndroidEnvironment:
             type_on_device=channel.type_text if channel is not None else None,
             set_picker_value=channel.set_picker_value if channel is not None else None,
             gesture_on_device=channel.gesture if channel is not None else None,
+            render_grid_on_device=channel.render_grid if channel is not None else None,
             package=package,
             api_level=self._read_api_level(),
             launched_at=launched_at,
