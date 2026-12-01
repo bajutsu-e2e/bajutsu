@@ -394,7 +394,7 @@ def test_the_panel_words_a_timeout_and_skips_what_is_not_a_record() -> None:
 
 
 def test_a_run_level_row_names_the_scenario_it_could_not_be_placed_under() -> None:
-    rows = [
+    rows: list[dict[str, Any]] = [
         {
             "name": "A",
             "entry": "e",
