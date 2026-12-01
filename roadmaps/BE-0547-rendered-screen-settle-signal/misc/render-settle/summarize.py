@@ -110,7 +110,6 @@ def main() -> None:
     result = summarize(json.loads(args.raw.read_text()))
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(result, indent=1) + "\n")
-    row = result["changed_fraction"][f"cell{CELL}/tol{TOLERANCE}/screen"]
     for region in ("screen", "region"):
         row = result["changed_fraction"][f"cell{CELL}/tol{TOLERANCE}/{region}"]
         print(
