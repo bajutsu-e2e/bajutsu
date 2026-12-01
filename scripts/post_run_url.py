@@ -55,6 +55,16 @@ _TO_URL = re.compile(
 _TO_RELEASE = re.compile(r"release:" + _REPO + r"@(?P<tag>[^\s]+)")
 # Characters that would end or break the Markdown link the URL goes into.
 _BAD_URL_CHARS = re.compile(r"[\s<>)]")
+# The share URL's parameters (BE-0544) and what each may hold: the characters of ids and slugs, with
+# one `/` in a scenario for the directory a matrix pass nests it under. Anything else in a query is
+# where a credential would travel, so it is refused. `run` is compared with the run's own id.
+_SHARE_PARAMS = {
+    "tab": re.compile(r"evidence"),
+    "run": re.compile(r"[\w.-]+"),
+    "scenario": re.compile(r"[\w.-]+(?:/[\w.-]+)?"),
+    "step": re.compile(r"(?:setup|main|cleanup)-[0-9]+"),
+    "org": re.compile(r"[\w.-]+"),  # a config-seeded org name may hold capitals or a dot
+}
 
 
 class UsageError(Exception):
@@ -115,8 +125,14 @@ def parse_target(value: str) -> Target:
     )
 
 
-def check_link(value: str, flag: str) -> urllib.parse.SplitResult:
-    """Refuse a URL that could break the comment's Markdown or publish a credential."""
+def check_link(value: str, flag: str, *, share_query: bool = False) -> urllib.parse.SplitResult:
+    """Refuse a URL that could break the comment's Markdown or publish a credential.
+
+    Args:
+        value: The URL as given.
+        flag: The option it came from, named in the refusal.
+        share_query: Whether a query of share-URL parameters is allowed; any other query never is.
+    """
     if _BAD_URL_CHARS.search(value):
         raise UsageError(f"{flag}: the URL holds whitespace, '<', '>', or ')'")
     parts = urllib.parse.urlsplit(value)
@@ -127,15 +143,44 @@ def check_link(value: str, flag: str) -> urllib.parse.SplitResult:
     if "@" in parts.netloc:
         raise UsageError(f"{flag}: the URL carries user information (user:password@)")
     # A bare trailing `?` leaves `parts.query` empty, so test the raw value too.
-    if parts.query or "?" in value:
+    if "?" in value and not (share_query and parts.query and "?" not in parts.fragment):
         raise UsageError(f"{flag}: the URL carries a query string")
+    # Checked here, so no caller can allow a query and forget the allowlist that makes it safe.
+    if share_query:
+        _share_params(parts.query, flag)
     return parts
+
+
+def _share_params(query: str, flag: str) -> dict[str, str]:
+    """The query's share-URL parameters, refusing any other name, a repeat, or an odd value."""
+    if not query:
+        return {}
+    try:
+        pairs = urllib.parse.parse_qsl(query, keep_blank_values=True, strict_parsing=True)
+    except ValueError:
+        pairs = []
+    params = dict(pairs)
+    allowed = len(params) == len(pairs) > 0 and all(
+        name in _SHARE_PARAMS and _SHARE_PARAMS[name].fullmatch(value)
+        for name, value in params.items()
+    )
+    # The refusal never echoes the query: it may be the credential this check exists to stop.
+    if not allowed:
+        raise UsageError(
+            f"{flag}: the query may hold only {', '.join(_SHARE_PARAMS)}, once each, as a share URL does"
+        )
+    return params
 
 
 def check_run_url(value: str, run_id: str) -> str:
     """Refuse a ``--url`` that is not this run's, so a verdict never links another run."""
-    parts = check_link(value, "--url")
-    if f"/runs/{run_id}/" not in parts.path:
+    parts = check_link(value, "--url", share_query=True)
+    params = _share_params(parts.query, "--url")
+    if params.get("run", run_id) != run_id:
+        raise UsageError(f"--url: the query's run is not {run_id}")
+    # The Evidence tab's share URL names the run in its query, under the page's own path.
+    shared = parts.path in ("", "/") and params.get("tab") == "evidence" and "run" in params
+    if not shared and f"/runs/{run_id}/" not in parts.path:
         raise UsageError(f"--url: the path does not contain /runs/{run_id}/")
     return value
 

@@ -16,7 +16,8 @@ import {initCrawl} from './serve.crawl.mjs';
 import {initMetrics} from './serve.metrics.mjs';
 import {initOrgsView} from './serve.orgs.mjs';
 import {initRunSet} from './serve.runset.mjs';
-import {initEvidence} from './serve.evidence.mjs';
+import {initEvidence, holdShareAddress, followShareLink} from './serve.evidence.mjs';
+import {parseShareQuery, takeReturnQuery} from './serve.share.mjs';
 
 // authorInit / authorRefresh / applyCaptureCapability are assigned by the Author-tab IIFE below and
 // imported by core's showView / loadShared / loadConfig; declared here so they are real module
@@ -1129,10 +1130,18 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
 })();
 
 initTheme();
+// A sign-in that went through GitHub lands on a bare `/`; put back the query it left with (BE-0544)
+// before anything below reads it.
+const _returnQuery=takeReturnQuery(()=>sessionStorage,location);
+if(_returnQuery)history.replaceState(null,'','/'+_returnQuery);
+const _shared=parseShareQuery(location.search);
+if(_shared)holdShareAddress(location.search);
 // The Evidence deep link (BE-0545): /?tab=evidence opens that tab, and skips the config dialog.
 const _startsOnEvidence=new URLSearchParams(location.search).get('tab')==='evidence';
 if(_startsOnEvidence)showView('evidence');
-loadConfig({skipOpenFs:_startsOnEvidence});
+const _booted=loadConfig({skipOpenFs:_startsOnEvidence});
+// Following waits for the boot read, which says what org this session acts as.
+if(_shared)_booted.then(()=>followShareLink(_shared));
 loadVersion();
 loadLabels();
 // The orgs probe is no longer booted here: it needs the capability block to know whether this

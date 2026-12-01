@@ -335,6 +335,7 @@ class AndroidEnvironment:
             channel_recovery=channel.recovery if channel is not None else None,
             channel_start_failure=self._channel_start_failure,
             type_on_device=channel.type_text if channel is not None else None,
+            keys_on_device=channel.press_keys if channel is not None else None,
             set_picker_value=channel.set_picker_value if channel is not None else None,
             gesture_on_device=channel.gesture if channel is not None else None,
             render_grid_on_device=channel.render_grid if channel is not None else None,

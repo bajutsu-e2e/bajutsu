@@ -630,19 +630,34 @@ Implementation:
     The gap does not depend on a round trip's incidental timing.
     See **On-device actuation fidelity** below for its coordinate fallback.
   - **`swipe`.** It adds a finite duration, so it is a real drag.
-  - **`type_text`.** For ASCII text it is `input text`, with spaces sent as its `%s` escape.
-    A literal
-    `%s` splits between its two characters into separate calls, because `input text` has no escape for
-    its own escape.
-  - **Non-ASCII text.** It has no key in the command's character map and crashes the command.
-    That
-    text goes to the resident server's `POST /type` instead, as a base64 body.
-    The server builds the
-    new value from the focused field's text and selection, then applies it with `ACTION_SET_TEXT`.
-    This
-    route thus exercises no input method editor (IME).
-    On that route, four cases fail the step and name the reason: a password field, a field without the action, no focused field, or no resident server.
-    ASCII text reaches a password field through `input text` as usual.
+  - **`type_text`.** The driver picks a route from the text and from the resident server.
+    The 7-bit range, called ASCII below, becomes key events on either of its routes.
+    A password field and a key listener thus receive ASCII text.
+  - **ASCII text with the server** goes to `POST /keys`.
+    The body carries the text as base64
+    ([BE-0548](../roadmaps/BE-0548-android-on-device-key-text-entry/BE-0548-android-on-device-key-text-entry.md)).
+    The server builds the events from the virtual keyboard's character map, as `input text` does.
+    It then waits for idle and reports the field's text-change event.
+    With that report, the next read needs no catch-up wait.
+    Without it, the driver waits for a tree newer than the entry.
+    The server refuses three cases: no input focus, an unmapped character, or a rejected key.
+    Each refusal fails the step.
+    The driver never retypes after one, since some keys may already be in the field.
+  - **ASCII text without the server.** The driver runs `input text`, with spaces sent as its `%s`
+    escape.
+    A literal `%s` splits between its two characters into separate calls.
+    The command has no escape for its own escape.
+    This route serves a lease with no server, even after one revive attempt.
+    It also serves a server too old to have `/keys`.
+    A request that never left the computer takes it too.
+    An entry whose focused node is not editable takes it as well, such as a custom key pad.
+  - **Non-ASCII text.** The virtual keyboard has no key for it.
+    That text goes to the resident server's `POST /type` instead, as a base64 body.
+    The server builds the new value from the focused field's text and selection.
+    It then applies the value with `ACTION_SET_TEXT`.
+    This route thus exercises no input method editor (IME).
+    On this route, four cases fail the step and name the reason.
+    They are a password field, a field without the action, no focused field, and no resident server.
 
 ### Waiting for the tree to catch up with a pan
 

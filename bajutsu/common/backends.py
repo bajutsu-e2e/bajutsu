@@ -33,6 +33,7 @@ if TYPE_CHECKING:
         ClockFetch,
         GestureFn,
         HierarchyFetch,
+        KeysFn,
         PickerFn,
         RenderGridFn,
         TypeFn,
@@ -566,6 +567,7 @@ def make_driver(
     fetch_clock: ClockFetch | None = None,
     act: ActFn | None = None,
     type_on_device: TypeFn | None = None,
+    keys_on_device: KeysFn | None = None,
     set_picker_value: PickerFn | None = None,
     gesture_on_device: GestureFn | None = None,
     render_grid_on_device: RenderGridFn | None = None,
@@ -586,10 +588,11 @@ def make_driver(
     read-lag barrier (BE-0332 Unit 3). `act` is that channel's actuation endpoint: with it a `tap`
     resolves its target on the device, so no host-computed coordinate is injected; without it the
     coordinate actuators stand in. `type_on_device` is its text endpoint, the route for text `input
-    text` cannot carry, `gesture_on_device` its two-finger endpoint, the route for `pinch` /
+    text` cannot carry, `keys_on_device` its key-event endpoint for the text it can (BE-0548),
+    `gesture_on_device` its two-finger endpoint, the route for `pinch` /
     `rotate` that needs no root, `set_picker_value` its wheel endpoint (BE-0480), and
     `render_grid_on_device` its luminance-grid capture (BE-0547). Every other actuator ignores all
-    seven. The xcuitest backend reads
+    eight. The xcuitest backend reads
     `runner_alive` — the environment's `xcodebuild`-process liveness check — so crash-recovery can fail
     fast on a runner whose process has exited. It also takes `on_stall`, the environment's bounded
     diagnostics capture (BE-0361), called when that same layer declares a mid-run crash, and
@@ -622,6 +625,7 @@ def make_driver(
             fetch_clock=fetch_clock,
             act=act,
             type_on_device=type_on_device,
+            keys_on_device=keys_on_device,
             set_picker_value=set_picker_value,
             gesture_on_device=gesture_on_device,
             render_grid_on_device=render_grid_on_device,

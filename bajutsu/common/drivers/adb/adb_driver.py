@@ -35,8 +35,10 @@ from .act_request import ActRequest
 from .adb_act_uncertain import AdbActUncertain
 from .adb_act_unsupported import AdbActUnsupported
 from .adb_gesture_rejected import AdbGestureRejected
+from .adb_keys_declined import AdbKeysDeclined
 from .adb_picker_refused import AdbPickerRefused
 from .adb_resident_error import AdbResidentError
+from .adb_resident_unreachable import AdbResidentUnreachable
 from .channel_recovery import ChannelRecovery
 from .heads_up_banner import HeadsUpBanner
 from .hierarchy_read import HierarchyRead
@@ -69,6 +71,9 @@ RenderGridFn = Callable[[int, int], base.RenderGrid]
 # the driver degrades to its own coordinate path.
 ActFn = Callable[[ActRequest], ActOutcome]
 TypeFn = Callable[[str, float | None], None]
+# Types text as key events (BE-0548): the device-clock mark of the field's text change, or None when
+# the server saw none.
+KeysFn = Callable[[str, float | None], float | None]
 # Inject one two-finger gesture on the device: both fingers' start points, then both end points, in the
 # tree's pixel space. Raises the `AdbResidentError` family, like `ActFn`.
 GestureFn = Callable[
@@ -281,6 +286,22 @@ def _traced_type(type_text: TypeFn) -> TypeFn:
     return _wrapped
 
 
+def _traced_keys(press_keys: KeysFn) -> KeysFn:
+    def _wrapped(text: str, since: float | None) -> float | None:
+        ctx = tracing.current_trace()
+        if ctx is None:
+            return press_keys(text, since)
+        started_at = time.time()
+        t0 = time.perf_counter()
+        try:
+            return press_keys(text, since)
+        finally:
+            # The name and the timing only: a typed value may be a secret.
+            ctx.record("transport", "keys", started_at, time.perf_counter() - t0)
+
+    return _wrapped
+
+
 # The refusals the server gives before stepping any row, so the cached tree still holds.
 _UNMOVED_REFUSALS = frozenset({"not-a-picker-wheel", "picker-immovable", "picker-wheel-ambiguous"})
 
@@ -395,6 +416,7 @@ class AdbDriver(CoordinateTreeDriver):
         fetch_clock: ClockFetch | None = None,
         act: ActFn | None = None,
         type_on_device: TypeFn | None = None,
+        keys_on_device: KeysFn | None = None,
         gesture_on_device: GestureFn | None = None,
         set_picker_value: PickerFn | None = None,
         render_grid_on_device: RenderGridFn | None = None,
@@ -446,6 +468,8 @@ class AdbDriver(CoordinateTreeDriver):
                 act = _traced_act(act)
             if type_on_device is not None:
                 type_on_device = _traced_type(type_on_device)
+            if keys_on_device is not None:
+                keys_on_device = _traced_keys(keys_on_device)
             if gesture_on_device is not None:
                 gesture_on_device = _traced_gesture(gesture_on_device)
             if set_picker_value is not None:
@@ -468,6 +492,11 @@ class AdbDriver(CoordinateTreeDriver):
         self._act_fn = act
         # The resident server's text endpoint, the only route for text `input text` cannot carry.
         self._type_fn = type_on_device
+        # The resident server's key-event endpoint (BE-0548), the route for text `input text` can carry
+        # while the server is up. Latched off for the lease once the server answers that it lacks the
+        # endpoint, so an older server costs one round trip.
+        self._keys_fn = keys_on_device
+        self._keys_unavailable = False
         # The resident server's two-finger endpoint: the route for `pinch` / `rotate` that needs no
         # root. Latched off for the lease once the server answers that it lacks the endpoint, so an
         # older server costs one round trip rather than one per gesture.
@@ -482,7 +511,7 @@ class AdbDriver(CoordinateTreeDriver):
         # Set once the server proves it predates `/setPickerValue`. Its own flag, apart from
         # `_act_unavailable`: an older server can still serve `/act`, and taps keep that route.
         self._picker_unavailable = False
-        # The device clock as of the latest text entry, on either route. `/type` rewrites the whole
+        # The device clock as of the latest text entry, on any route. `/type` rewrites the whole
         # field from what it reads, so its read must postdate the text the last entry put there.
         self._text_mark: float | None = None
         # Each element's device-addressable identity, keyed by `id()` of the element dict the last read
@@ -2665,28 +2694,77 @@ class AdbDriver(CoordinateTreeDriver):
     def type_text(self, text: str) -> None:
         # `text` is deliberately absent from the record — not even its length (see `actuation.py`).
         self._actuations.record(Actuation(gesture="typeText", via="focused", unit=_UNIT))
-        # Feed the `input text` command to `adb shell` over stdin, not on the argv, so a secret / OTP
-        # never lands in the adb process command line where `ps` could read it (BE-0155). Routed
-        # through a class-level attribute so tests can patch it.
-        # `_run_text` bypasses `_act`, so invalidate by hand: the input may have just changed the
-        # screen exactly as any other actuation would.
+        # Both `adb` routes feed the text over stdin or a request body, never on the argv, so a secret /
+        # OTP never lands in a process command line where `ps` could read it (BE-0155). Neither goes
+        # through `_act`, so invalidate by hand: the input may have just changed the screen.
         self.invalidate_settled_cache()
         can_type = adb.input_text_can_type(text)
-        if not can_type:
+        if not can_type or self._keys_route_offered():
             # Before the marks below, so a revived channel's clock anchors this entry.
             self._revive_channel_for_text()
         since = self._text_mark
         self._text_mark = self._capture_mark()
-        if can_type:
-            self._run_text(adb.shell_cmd(self.serial), adb.text_script(text))
-        else:
+        if not can_type:
             self._type_through_server(text, since)
+        elif not self._type_as_keys(text, since):
+            # Routed through a class-level attribute so tests can patch it.
+            self._run_text(adb.shell_cmd(self.serial), adb.text_script(text))
+
+    def _keys_route_offered(self) -> bool:
+        return self._keys_fn is not None and not self._keys_unavailable
+
+    def _type_as_keys(self, text: str, since: float | None) -> bool:
+        """Type `text` through the resident server's key events (BE-0548).
+
+        Returns False only where nothing can have been typed and `input text` can enter it instead:
+        no server on this lease, one without `/keys`, a request that never went out, or a focused node
+        that is not editable. Any other refusal the device answered fails the step, since some keys may
+        already be in the field, or `input text` would meet the same missing focus or character map.
+        """
+        if self._keys_fn is None or self._keys_unavailable or self._channel_loss is not None:
+            return False
+        mark = self._text_mark  # the clock as of this entry, taken just before it
+        try:
+            published = self._keys_fn(text, self._text_since(since))
+        except AdbActUnsupported as exc:
+            self._keys_unavailable = True
+            logger.warning("%s; typing with `adb shell input text` for this lease", exc)
+            return False
+        except (AdbResidentUnreachable, AdbKeysDeclined) as exc:
+            logger.warning("%s; typing with `adb shell input text`", exc)
+            return False
+        except AdbActUncertain as exc:
+            self._warn_text_uncertain(exc)
+            published = None
+        except AdbResidentError as exc:
+            raise base.UnsupportedAction(str(exc)) from exc
+        if published is None or (mark is not None and published <= mark):
+            # Unconfirmed: wait for a read that postdates the entry, as after a pan. The mark decides
+            # that, so the last read's projection stands in rather than spending a read on a baseline,
+            # and an empty one where nothing has read yet, which `_arm_catchup` would otherwise skip.
+            self._arm_catchup(self._last_stable_key or (), mark)
+        return True
+
+    def _text_since(self, since: float | None) -> float | None:
+        """The mark the server's read of the focused field must postdate."""
+        # The `into` tap may be newer than the last entry, and its barrier's mark is the later bound.
+        tap = self._catchup.actuation_mark if self._catchup is not None else None
+        return max((mark for mark in (since, tap) if mark is not None), default=None)
+
+    @staticmethod
+    def _warn_text_uncertain(exc: AdbActUncertain) -> None:
+        # The same call `_device_act` makes on a lost reply: resending could enter the text twice,
+        # while a text that never arrived fails the scenario's own assertion.
+        logger.warning(
+            "resident text entry may or may not have landed (%s); continuing as if it did", exc
+        )
 
     def _revive_channel_for_text(self) -> None:
-        """Bring a lost channel back for text only it can enter, rather than fail the step on the loss.
+        """Bring a lost channel back for a text entry the server serves, rather than lose it to the loss.
 
         The dump path can read and tap, so nothing else needs the server badly enough to wait for a
-        start. A failed revive leaves the step to `_type_through_server`'s own refusal. Asks the server
+        start. A failed revive leaves 7-bit text to `input text` and other text to
+        `_type_through_server`'s own refusal. Asks the server
         rather than this driver's own loss, because another driver of a device group can have stopped
         the server since this one last read.
         """
@@ -2715,21 +2793,14 @@ class AdbDriver(CoordinateTreeDriver):
                 "this text needs the resident UI Automator server, which is not running on this "
                 "lease: `input text` can only enter ASCII"
             )
-        # The `into` tap may be newer than the last entry, and its barrier's mark is the later bound.
-        tap = self._catchup.actuation_mark if self._catchup is not None else None
-        marks = [mark for mark in (since, tap) if mark is not None]
         try:
-            self._type_fn(text, max(marks, default=None))
+            self._type_fn(text, self._text_since(since))
         except AdbActUnsupported as exc:
             raise base.UnsupportedAction(
                 f"{exc}; rebuild it with `make -C BajutsuAndroidUIAutomatorServer build`"
             ) from exc
         except AdbActUncertain as exc:
-            # The same call `_device_act` makes on a lost reply: resending could enter the text
-            # twice, while a text that never arrived fails the scenario's own assertion.
-            logger.warning(
-                "resident text entry may or may not have landed (%s); continuing as if it did", exc
-            )
+            self._warn_text_uncertain(exc)
         except AdbResidentError as exc:
             raise base.UnsupportedAction(str(exc)) from exc
 

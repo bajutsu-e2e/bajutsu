@@ -23,3 +23,18 @@ scenarios:
       - exists: { id: replay.triage, negate: true }
       - exists: { id: replay.run, negate: true }
       - exists: { id: replay.target, negate: true }
+
+  # A share URL (BE-0544) opens the run without a click in the list. Where it lands inside the report
+  # is in the shadow root, so the scenario and step anchors are asserted in pytest instead.
+  - name: a share URL opens its run in the Evidence tab
+    description: Follow a copied run URL, then one naming a run that does not exist.
+    steps:
+      - navigate: /?tab=evidence&run=20250101-000000
+      - wait: { for: { id: report.download }, timeout: 10 }
+      - assert:
+          - exists: { id: report.copy-link }
+      - navigate: /?tab=evidence&run=19990101-000000
+      - wait: { for: { id: report.error }, timeout: 10 }
+    expect:
+      - label: { sel: { id: report.error }, contains: "Run not found" }
+      - exists: { id: report.download, negate: true }

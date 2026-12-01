@@ -302,8 +302,14 @@ class _Channel:
     def type_text(self, text: str, since: float | None) -> None:
         self.typed.append((text, since))
 
+    def press_keys(self, text: str, since: float | None) -> float | None:
+        self.typed.append((text, since))
+        return None
 
-def _driver(channel: _Channel, dumps: list[list[str]] | None = None) -> AdbDriver:
+
+def _driver(
+    channel: _Channel, dumps: list[list[str]] | None = None, *, keys: bool = False
+) -> AdbDriver:
     def run(args: list[str]) -> str:
         if dumps is not None:
             dumps.append(args)
@@ -315,12 +321,15 @@ def _driver(channel: _Channel, dumps: list[list[str]] | None = None) -> AdbDrive
         fetch_hierarchy=channel.fetch,
         fetch_clock=lambda: 5.0,
         type_on_device=channel.type_text,
+        keys_on_device=channel.press_keys if keys else None,
         channel_recovery=channel.recovery,
     )
 
 
-def _lost(channel: _Channel, dumps: list[list[str]] | None = None) -> AdbDriver:
-    driver = _driver(channel, dumps)
+def _lost(
+    channel: _Channel, dumps: list[list[str]] | None = None, *, keys: bool = False
+) -> AdbDriver:
+    driver = _driver(channel, dumps, keys=keys)
     channel.up = False
     driver.query()
     return driver
@@ -371,6 +380,30 @@ def test_ascii_text_does_not_restart_anything(monkeypatch: pytest.MonkeyPatch) -
     driver.type_text("horse")
     assert channel.revive_calls == 0
     assert driver.channel_degraded() == "channel lost"
+
+
+def test_7_bit_text_brings_a_lost_channel_back_for_the_keys_route() -> None:
+    channel = _Channel()
+    driver = _lost(channel, keys=True)
+    driver.type_text("horse")
+    assert channel.revive_calls == 1
+    assert [text for text, _ in channel.typed] == ["horse"]
+
+
+def test_7_bit_text_uses_input_text_when_the_server_will_not_come_back(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    scripts: list[str] = []
+    monkeypatch.setattr(
+        AdbDriver, "_run_text", staticmethod(lambda _cmd, script: scripts.append(script))
+    )
+    channel = _Channel(revives=False)
+    driver = _lost(channel, keys=True)
+    driver.type_text("horse")
+    driver.type_text("mane")
+    assert channel.revive_calls == 1
+    assert channel.typed == []
+    assert scripts == ["input text horse", "input text mane"]
 
 
 def test_a_driver_rejoins_a_server_another_driver_brought_back() -> None:

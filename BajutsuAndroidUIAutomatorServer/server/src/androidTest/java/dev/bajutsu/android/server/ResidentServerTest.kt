@@ -10,6 +10,8 @@ import android.util.Base64
 import android.util.Log
 import android.util.Xml
 import android.view.InputDevice
+import android.view.KeyCharacterMap
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -151,6 +153,7 @@ class ResidentServerTest {
                 "/source" -> respondSource(out, device, readMark, target)
                 "/act" -> respondAct(out, device, readMark, target)
                 "/type" -> respondType(out, device, readMark, target, request.body)
+                "/keys" -> respondKeys(out, device, readMark, target, request.body)
                 "/setPickerValue" -> respondSetPickerValue(out, device, readMark, target)
                 "/gesture" -> respondGesture(out, target)
                 "/render-grid" -> respondRenderGrid(out, target)
@@ -180,7 +183,7 @@ class ResidentServerTest {
      *
      * Always consumes the whole body, which became load-bearing once the connection is reused: bytes
      * left unread would be parsed as the *next* request on it, so a desynchronized connection would
-     * answer wrong rather than fail. Only `/type` reads what it holds. Nothing here logs the body or
+     * answer wrong rather than fail. Only `/type` and `/keys` read what it holds. Nothing here logs the body or
      * its length, because a typed value may be a secret.
      */
     private fun readRequest(reader: BufferedReader, started: Started): Request? {
@@ -883,24 +886,13 @@ class ResidentServerTest {
         target: String,
         encoded: String,
     ) {
-        val text = try {
-            String(Base64.decode(encoded, Base64.NO_WRAP), StandardCharsets.UTF_8)
-        } catch (e: IllegalArgumentException) {
-            Log.w(TAG, "a /type body was not base64", e)
-            return respond(out, BAD_REQUEST, TEXT, "body is not base64\n".bytes())
-        }
+        val text = decodeText(encoded)
+            ?: return respond(out, BAD_REQUEST, TEXT, "body is not base64\n".bytes())
         // The new value is built from this read and replaces the whole field, so a read older than the
         // previous step's text would erase that text. The host's `since` mark predates that step, so
         // an event newer than it proves the app has started publishing the text; idle then lets the
         // publishing finish, and the `refresh` in `awaitInputFocus` keeps a cached node from answering.
-        val budget = WaitBudget("type", device, budgetOf(target))
-        budget.awaitIdle()
-        sinceOf(target)?.let {
-            readMark.awaitPostdate(it, POSTDATE_BUDGET_MS)
-            budget.lap("postdate")
-            budget.awaitIdle()
-        }
-        budget.report()
+        awaitTextScreen("type", device, readMark, target)
         val field = awaitInputFocus()
             ?: return respond(out, STALE_STATUS, TEXT, "no field holds input focus\n".bytes())
         val refusal = when {
@@ -933,6 +925,109 @@ class ResidentServerTest {
             Log.w(TAG, "the field refused ACTION_SET_SELECTION; its caret stays at the end")
         }
         respond(out, "200 OK", TEXT, "typed\n".bytes())
+    }
+
+    /** A text entry's body, or null when it is not base64. The text is never logged. */
+    private fun decodeText(encoded: String): String? = try {
+        String(Base64.decode(encoded, Base64.NO_WRAP), StandardCharsets.UTF_8)
+    } catch (e: IllegalArgumentException) {
+        Log.w(TAG, "a text entry body was not base64", e)
+        null
+    }
+
+    /** The wait both text endpoints open with: an event newer than `since`, then idle. */
+    private fun awaitTextScreen(label: String, device: UiDevice, readMark: ReadMark, target: String) {
+        val budget = WaitBudget(label, device, budgetOf(target))
+        budget.awaitIdle()
+        sinceOf(target)?.let {
+            readMark.awaitPostdate(it, POSTDATE_BUDGET_MS)
+            budget.lap("postdate")
+            budget.awaitIdle()
+        }
+        budget.report()
+    }
+
+    /**
+     * Type text into the focused field as key events, the ones `adb shell input text` would send
+     * (BE-0548), then say whether the field published the change.
+     *
+     * Both routes build the events from the virtual keyboard's character map, so password fields, key
+     * listeners and IMEs see what they see today; this one only spares the two processes `input text`
+     * starts. A character the map has no key for yields no events, and nothing is injected.
+     *
+     * The confirmation waits for idle first, because toolkits publish a text change at different times:
+     * a View field while it handles the key, a Compose field from a later semantics pass. The reply
+     * names the newest `TYPE_VIEW_TEXT_CHANGED` after the last key-down, and carries no header when
+     * none came. The value is never compared: filters, formatters and masking all reshape it, and the
+     * scenario's own assertion judges it.
+     */
+    private fun respondKeys(
+        out: OutputStream,
+        device: UiDevice,
+        readMark: ReadMark,
+        target: String,
+        encoded: String,
+    ) {
+        val text = decodeText(encoded)
+            ?: return respond(out, BAD_REQUEST, TEXT, "body is not base64\n".bytes())
+        awaitTextScreen("keys", device, readMark, target)
+        val field = awaitInputFocus()
+            ?: return respond(out, STALE_STATUS, TEXT, "no field holds input focus\n".bytes())
+        // A view can take key events without reporting itself editable. Its publish cannot be awaited
+        // here, so say nothing was injected and leave the entry to the host's `input text`.
+        if (!field.isEditable) {
+            val held = "${field.className} in ${field.packageName}"
+            return respond(out, NOT_EDITABLE_STATUS, TEXT, "the focused node ($held) is not editable\n".bytes())
+        }
+        val events: Array<KeyEvent>? = if (text.isEmpty()) {
+            emptyArray()
+        } else {
+            KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD).getEvents(text.toCharArray())
+        }
+        if (events == null || (events.isEmpty() && text.isNotEmpty())) {
+            return respond(out, UNPROCESSABLE_STATUS, TEXT, "the text holds a character with no key\n".bytes())
+        }
+        val lastKeyDown = injectKeys(events)
+            ?: return respond(out, INJECT_FAILED_STATUS, TEXT, "a key was rejected by the platform\n".bytes())
+        // Idle is judged by the last event delivered, so on a screen quiet until now it would be reported
+        // before the keys' own events arrive. Wait for one of those first.
+        readMark.awaitPostdate(lastKeyDown.toDouble(), ACT_PUBLISH_BUDGET_MS)
+        val budget = WaitBudget("keys landed", device, KEYS_IDLE_BUDGET_MS)
+        budget.awaitIdle()
+        budget.report()
+        val changed = readMark.lastTextChange(field.windowId)
+        // A wait that ran out its budget never saw idle, so the newest change may cover a prefix only.
+        val header =
+            if (!budget.spent() && events.isNotEmpty() && changed > lastKeyDown) {
+                mapOf(ACT_PUBLISH_HEADER to changed.toString())
+            } else {
+                emptyMap()
+            }
+        respond(out, "200 OK", TEXT, "typed\n".bytes(), header)
+    }
+
+    /**
+     * Inject `events` as a keyboard would, each stamped with its own time; the last key-down's time,
+     * or null once the platform rejects one (the keys before it may have landed).
+     */
+    private fun injectKeys(events: Array<KeyEvent>): Long? {
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        val downTimes = HashMap<Int, Long>()
+        var lastKeyDown = SystemClock.uptimeMillis()
+        for (event in events) {
+            val now = SystemClock.uptimeMillis()
+            if (event.action == KeyEvent.ACTION_DOWN) {
+                downTimes[event.keyCode] = now
+                lastKeyDown = now
+            }
+            val stamped = KeyEvent(
+                downTimes[event.keyCode] ?: now, now, event.action, event.keyCode, event.repeatCount,
+                event.metaState, event.deviceId, event.scanCode, event.flags, InputDevice.SOURCE_KEYBOARD,
+            )
+            // Synchronous for the reason [inject] gives: a key must not overtake the one before it.
+            if (!automation.injectInputEvent(stamped, true)) return null
+        }
+        return lastKeyDown
     }
 
     /**
@@ -1546,6 +1641,9 @@ class ResidentServerTest {
         // Seeded with the current clock so a read taken before any event still reports a sensible,
         // pre-actuation mark.
         private var eventTime = SystemClock.uptimeMillis()
+        // Window id → its newest TYPE_VIEW_TEXT_CHANGED, which `/keys` confirms an entry by (BE-0548).
+        // Keyed by window like [evictions], so another window's field cannot confirm this entry.
+        private val textChanges = LinkedHashMap<Int, Long>()
         // Window id → "<package>=<time>" of its newest evicting event. Keyed by window so an eviction
         // in an unrelated window (the status-bar clock every dump carries) cannot pass for one in the
         // window under test; re-inserted on update so the eldest entry is the one bounded out.
@@ -1561,6 +1659,11 @@ class ResidentServerTest {
             val time = event.eventTime
             val pkg = event.packageName?.toString() ?: "-"
             eventTime = time
+            if (event.eventType == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED) {
+                textChanges.remove(event.windowId)
+                textChanges[event.windowId] = time
+                if (textChanges.size > EVICTION_WINDOWS_MAX) textChanges.remove(textChanges.keys.first())
+            }
             if (event.eventType !in NON_EVICTING_EVENT_TYPES) {
                 evictions.remove(event.windowId)
                 evictions[event.windowId] = "$pkg=$time"
@@ -1578,6 +1681,9 @@ class ResidentServerTest {
 
         /** [EVENT_LOG_HEADER]'s value: `<time>:<type>:<windowId>:<package>`, oldest first. */
         fun eventLogHeader(): String = lock.withLock { events.joinToString(";") }
+
+        /** The newest text change's device-clock time in one window, or 0 before the first. */
+        fun lastTextChange(windowId: Int): Long = lock.withLock { textChanges[windowId] ?: 0L }
 
         /** The most recent event's device-clock time, as of now. */
         fun current(): Long = lock.withLock { eventTime }
@@ -1742,6 +1848,10 @@ class ResidentServerTest {
         // since nothing was injected and a coordinate retry is not a second touch.
         const val INJECT_FAILED_STATUS = "500 Internal Server Error"
 
+        // `/keys` found input focus on a node that is not editable and injected nothing; the host types
+        // that entry with `input text` instead.
+        const val NOT_EDITABLE_STATUS = "412 Precondition Failed"
+
         // The device understood a `/type` request and will not perform it on this field. Any non-200
         // fails the step on the host, so the distinct status only keeps the wire honest.
         const val UNPROCESSABLE_STATUS = "422 Unprocessable Entity"
@@ -1749,7 +1859,10 @@ class ResidentServerTest {
         // POST /gesture's contact fields: each finger's start then end, first finger then second.
         val GESTURE_FIELDS = listOf("x0s", "y0s", "x0e", "y0e", "x1s", "y1s", "x1e", "y1e")
 
-        // How long `/type` waits for input focus to arrive after the tap that asked for it.
+        // What `/keys` waits for idle after its last key, before reading the text-change event.
+        const val KEYS_IDLE_BUDGET_MS = 1_000L
+
+        // How long `/type` and `/keys` wait for input focus to arrive after the tap that asked for it.
         const val FOCUS_BUDGET_MS = 2_000L
         const val FOCUS_POLL_MS = 20L
 

@@ -21,9 +21,11 @@ from bajutsu.common.drivers.adb import (
     AdbActUncertain,
     AdbActUnsupported,
     AdbGestureRejected,
+    AdbKeysDeclined,
     AdbPickerRefused,
     AdbResidentError,
     AdbResidentTimeout,
+    AdbResidentUnreachable,
     HeadsUpBanner,
     HierarchyRead,
     heads_up_banner,
@@ -33,7 +35,13 @@ from bajutsu.common.drivers.base import RenderGrid
 
 from ._process import _Process
 from ._shared import _SERVER_APK, _TEST_APK, logger
-from .budgets import ACTION_TIMEOUT_S, PICKER_TIMEOUT_S, READ_TIMEOUT_S, WAIT_BUDGET_MS
+from .budgets import (
+    ACTION_TIMEOUT_S,
+    KEY_TIMEOUT_S_PER_CHAR,
+    PICKER_TIMEOUT_S,
+    READ_TIMEOUT_S,
+    WAIT_BUDGET_MS,
+)
 
 if TYPE_CHECKING:
     from .keepalive import Keepalive
@@ -77,6 +85,8 @@ _INJECT_FAILED_STATUS = 500
 
 # What `/setPickerValue` answers when it will not, or cannot, land the wheel (BE-0480). The body leads
 # with one of `_PICKER_REFUSALS` ahead of a colon, kept in step with the server's reason tokens.
+# `/keys` injected nothing because the focused node is not editable (BE-0548).
+_NOT_EDITABLE_STATUS = 412
 _REFUSED_STATUS = 422
 _PICKER_REFUSALS = frozenset(
     {
@@ -422,6 +432,71 @@ def set_picker_value(
     if resp.status == _REFUSED_STATUS and sep and reason in _PICKER_REFUSALS:
         raise AdbPickerRefused(reason, detail.strip())
     raise AdbPickerRefused("failed", f"HTTP {resp.status}: {body}")
+
+
+def press_keys(
+    host_port: int,
+    text: str,
+    since: float | None = None,
+    *,
+    timeout: float = ACTION_TIMEOUT_S,
+    keepalive: Keepalive | None = None,
+) -> float | None:
+    """Ask the resident server to type `text` into the focused field as key events (BE-0548).
+
+    The text and `since` cross as they do for `type_text`. These are the events `input text` would
+    send, so a password field takes them too.
+
+    Returns:
+        The device-clock time of the text-change event that followed the last key, or None when the
+        server saw none and so cannot confirm the field published the text.
+
+    Raises:
+        AdbActUnsupported: the server predates `/keys`. Nothing was injected.
+        AdbResidentUnreachable: the request never went out, so nothing was injected.
+        AdbKeysDeclined: the focused node is not editable. Nothing was injected.
+        AdbActUncertain: the request went out but its reply was lost, so the text may be in the field.
+        AdbResidentError: the device refused — no focused field, a character with no key, or a key the
+            platform rejected partway, which leaves the keys before it typed. Its message never quotes
+            the text.
+    """
+    body = base64.b64encode(text.encode("utf-8"))
+    query: dict[str, float] = {"budgetMs": WAIT_BUDGET_MS}
+    if since is not None:
+        query["since"] = since
+    path = "/keys?" + urllib.parse.urlencode(query)
+    timeout += len(text) * KEY_TIMEOUT_S_PER_CHAR
+    connected = False
+    try:
+        with _channel(host_port, keepalive, timeout) as conn:
+            connected = True
+            try:
+                conn.request("POST", path, body=body)
+            except (OSError, http.client.HTTPException) as exc:
+                raise AdbResidentUnreachable(
+                    f"resident key entry unreachable on port {host_port}: {exc}"
+                ) from exc
+            try:
+                resp = conn.getresponse()
+                raw = resp.read()
+            except (OSError, http.client.HTTPException) as exc:
+                raise AdbActUncertain(
+                    f"resident key entry was sent but its reply was lost on port {host_port}: {exc}"
+                ) from exc
+    except AdbResidentError as exc:
+        if connected:
+            raise
+        # `_channel` failed to hand out a connection at all, so no byte of the request left.
+        raise AdbResidentUnreachable(str(exc)) from exc
+    if resp.status == _NO_ENDPOINT_STATUS:
+        raise AdbActUnsupported(f"resident server has no /keys endpoint (HTTP {resp.status})")
+    if resp.status == _NOT_EDITABLE_STATUS:
+        # The device's reason names the node's class and package, never the text.
+        raise AdbKeysDeclined(raw.decode("utf-8", "replace").strip() or "nothing was typed")
+    if resp.status != 200:
+        reason = raw.decode("utf-8", "replace").strip()
+        raise AdbResidentError(f"resident key entry returned HTTP {resp.status}: {reason}")
+    return _parse_mark(resp.getheader(_ACT_PUBLISH_HEADER))
 
 
 def type_text(

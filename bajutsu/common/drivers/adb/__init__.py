@@ -63,15 +63,18 @@ from .adb_driver import (
     ClockFetch,
     GestureFn,
     HierarchyFetch,
+    KeysFn,
     PickerFn,
     RenderGridFn,
     RunFn,
     TypeFn,
 )
 from .adb_gesture_rejected import AdbGestureRejected
+from .adb_keys_declined import AdbKeysDeclined
 from .adb_picker_refused import AdbPickerRefused
 from .adb_resident_error import AdbResidentError
 from .adb_resident_timeout import AdbResidentTimeout
+from .adb_resident_unreachable import AdbResidentUnreachable
 from .channel_recovery import ChannelRecovery
 from .heads_up_banner import HeadsUpBanner
 from .hierarchy_read import HierarchyRead
@@ -85,15 +88,18 @@ __all__ = [
     "AdbActUnsupported",
     "AdbDriver",
     "AdbGestureRejected",
+    "AdbKeysDeclined",
     "AdbPickerRefused",
     "AdbResidentError",
     "AdbResidentTimeout",
+    "AdbResidentUnreachable",
     "ChannelRecovery",
     "ClockFetch",
     "GestureFn",
     "HeadsUpBanner",
     "HierarchyFetch",
     "HierarchyRead",
+    "KeysFn",
     "NodeIdentity",
     "PickerFn",
     "RenderGridFn",

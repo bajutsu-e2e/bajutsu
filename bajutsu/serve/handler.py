@@ -857,6 +857,7 @@ _JS_MODULES = (
     "serve.orgs.mjs",
     "serve.runset.mjs",
     "serve.evidence.mjs",
+    "serve.share.mjs",
     "serve.author.mjs",
 )
 _JS_ENTRY = "serve.author.mjs"  # the module <script type="module"> loads; pulls in the rest
