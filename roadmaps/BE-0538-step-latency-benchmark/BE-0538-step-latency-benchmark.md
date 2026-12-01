@@ -171,17 +171,23 @@ the current speed. The recovery that halves a step after an overshoot should the
 serve unchanged. The result is one table with the median and the interval of `POST /scroll` for each
 step size. The scenario files and the reports belong in the `misc/` directory of this item.
 
+One invocation takes one scenario, so the four sizes run as four invocations in sequence. The
+comparison across them then lacks the interleaving that a comparison of two variants gets. The
+drag length spans a twelvefold range over these four sizes. That range is far beyond the drift
+that interleaving exists to cancel.
+
 ### 8. The parts of an iOS element read
 
 The BE-0407 report attributes the cost of an iOS element read to three parts. The first two alone
 run inside the 63-millisecond mean of `GET /elements`. The `/zorder` round trip is a separate
-request that the driver sends after it:
+request. The driver sends it after a public `query()` read alone. BE-0407 unit 10 dropped it from
+the internal reads that resolve a handle:
 
 | Part | What is known |
 |---|---|
-| `app.snapshot()` | About 34 milliseconds, measured by [BE-0105](../BE-0105-xcuitest-single-snapshot-query/BE-0105-xcuitest-single-snapshot-query.md) |
+| `app.snapshot()` | About 34 milliseconds. [BE-0105](../BE-0105-xcuitest-single-snapshot-query/BE-0105-xcuitest-single-snapshot-query.md) recorded that median for the whole `GET /elements` read. The BE-0407 report reads it as the share of the snapshot. Unit 8 confirms which reading holds |
 | The `safariViewService.state` query | A call to another process on every read, never timed alone |
-| The `/zorder` round trip | A second request for an app linked with BajutsuKit, never timed alone |
+| The `/zorder` round trip | A second request on a public `query()` read of an app linked with BajutsuKit, never timed alone |
 
 BE-0407 unit 9 tried to skip the call to another process. The unit gated the call on a node in the
 snapshot of the app. [#2117](https://github.com/bajutsu-e2e/bajutsu/pull/2117) reverted that gate.
@@ -197,7 +203,9 @@ Two of the parts are runner code. The target must then take its runner from that
 bundled runner meets that need. A development checkout rebuilds the bundled runner from its own
 BajutsuKit source. A target with a `testRunner` path keeps the unmodified runner instead. That path
 resolves against the shared config.
-Unit 8 summarizes the logged times with the statistics that unit 4 computes. The table goes
+The collection of unit 3 reads `manifest.json` and `driver_trace.json` alone. Unit 8 instead
+reads the logged times with a parser of its own. It then summarizes them with the statistics that
+unit 4 computes. The table goes
 into the `misc/` directory of this item. It sets the first two parts against the `GET /elements`
 total. The time of the `/zorder` round trip sits beside them.
 
@@ -280,5 +288,5 @@ and its iOS version.
 - [BE-0400](../BE-0400-scroll-step-amount/BE-0400-scroll-step-amount.md): the fixed scroll speed of
   the iOS runner, and the overshoot data behind units 7 and 9.
 - [BE-0105](../BE-0105-xcuitest-single-snapshot-query/BE-0105-xcuitest-single-snapshot-query.md): the
-  single-snapshot element read, whose 34-millisecond median unit 8 starts from.
+  single-snapshot element read. Its 34-millisecond median for a whole read is where unit 8 starts.
 - Efron and Tibshirani, *An Introduction to the Bootstrap* (1993): the percentile bootstrap.
