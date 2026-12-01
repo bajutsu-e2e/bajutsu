@@ -46,7 +46,7 @@ where the component lives. Say a component calls its neighbor as `./inner.yaml`.
 loads from one scenario and breaks from another.
 
 The outcome to look for is concrete: one shared directory. A component folder below the config file serves every
-target in the config. The same scenario then loads through `run`, the web UI, and `audit` alike.
+target in the config. Given the same config, one scenario loads through `run`, the web UI, and `audit` alike.
 
 ## Detailed design
 
@@ -78,7 +78,7 @@ text or binary file. The contents then reach the app under test.
 ### Hidden paths
 
 Bajutsu refuses a component ref whose resolved path holds a part that starts with a dot. The check
-counts the parts below the config directory. A project under a hidden directory keeps working. `.env`, `.git`, and `.ssh` stay out of reach, even when a config file sits in a home
+checks the parts below the config directory and no others. A project under a hidden directory keeps working. `.env`, `.git`, and `.ssh` stay out of reach, even when a config file sits in a home
 directory. The same applies to a plainly named symlink that points at `.env`.
 
 The rule also covers the config's `hooks` components, which share the resolver. A team that keeps components
@@ -124,8 +124,12 @@ affected commands:
 - the lint target checks
 - the web UI counterparts of these commands
 
-`trace` gains a `--config` option. Without a readable config file, no config directory exists.
-`audit` and `trace` then keep today's suite root.
+`trace` gains a `--config` option. `audit` and `trace` read the config that `--config` names. The
+default stays `bajutsu.config.yaml` in the working directory.
+
+Without a readable config file, no config directory exists. A component file ref then fails to
+load. The error names the missing config and asks for `--config`. A scenario with no component file
+ref still loads.
 
 A cloud batch already uploads the whole config directory and skips credential files. Shared
 components travel with it. A server deployment that stores scenario text alone resolves no component
@@ -134,7 +138,8 @@ file today. This item does not change that deployment.
 ### Remaining risk
 
 Any scenario can now call any component below the config file, across targets.
-Organizations that share one config should keep there what each of them may see. A
+Say organizations share one config. Every component below it must be safe for each of them to
+see. A
 `use.hook` component can carry commands. A scenario can already declare such commands inline. The
 worker command policy still judges each one.
 
@@ -143,10 +148,12 @@ every app, and a rejected ref fails the load.
 
 ## Alternatives considered
 
-- **Widen as far as `paths.scenarios` and stop.** This choice evens out the two kinds of run.
-  Components beside the scenario directory stay out of reach.
+- **Widen as far as `paths.scenarios` and stop**: rejected. This choice evens out the two kinds of
+  run. But components beside the scenario directory stay out of reach.
 - **Keep today's suite roots as a second admitting rule**: rejected. No working ref would break.
   But the boundary would still depend on how a run starts.
+- **Fall back to a suite root when no config is readable**: rejected. `audit` would then draw a
+  different boundary from `run`, with no notice to the user.
 - **Use the whole checkout for a Git source**: rejected. A Git source and a local config would
   then draw different boundaries.
 - **Declare extra component directories in the config**: rejected. An uploaded bundle or a Git repository
