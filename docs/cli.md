@@ -276,13 +276,14 @@ bajutsu audit <scenario.yaml> [--json]
 
 - Grades each selector on the **stability ladder** ([selectors](selectors.md)): a unique `id` /
   `idMatches` is **stable**; `label` / `labelMatches` / `traits` / `value` is **moderate** (auxiliary,
-  no id); an `index` (nth-of-many) is **fragile**. The audit also flags **coordinate gestures**
+  no id); an `index` (the nth of several matches) or a web `css` selector (BE-0525) is **fragile**. The audit also flags **coordinate gestures**
   (`swipe {from,to}`, which a stable id could replace), **over-loose waits** (`until:
   screenChanged` / `settled`, which wait for no concrete condition), and every **fixed sleep**
   (`sleep`, with its reason); more than 10 seconds of fixed sleep in one scenario grades it
   `Moderate`.
 - Emits a per-scenario `grade` (`Stable` / `Moderate` / `Fragile`), a stability fraction, and the
-  located findings, as text or as `--json` for tooling.
+  located findings, as text or as `--json` for tooling. A scenario with `css` selectors also reports
+  their count (`css` in the JSON). A team can track that count and retire them over time.
 - **Advisory and read-only**: it never runs the scenario, never edits it, and **never gates CI** —
   a successful audit **exits 0 even with findings** (only a missing / unreadable scenario file
   exits 2). A finding is something to harden, not a verdict — the opposite of retry-to-pass, which

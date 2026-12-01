@@ -847,6 +847,7 @@ Bajutsu は、シナリオの最初のステップより前に、すべてのブ
 | `value` | str | 完全一致の accessibility value |
 | `within` | Selector | コンテナに限定する。一致要素は、ネストしたセレクタが解決する要素の内側になければならない（入れ子可） |
 | `index` | int | 複数一致の k 番目を選ぶ（負数可）。最終手段であり、順序に依存する |
+| `css` | str | 標準の CSS セレクタ。Web 専用、`tap` / `doubleTap` / `longPress` 専用で、ほかのフィールドとの組み合わせは不可。ほかに要素へ届く手段がないときの逃げ道（[後述](#web-の-css-セレクタ最後の手段be-0525)） |
 
 ```yaml
 - tap: { id: counter.increment }                               # by id (recommended)
@@ -870,6 +871,34 @@ Bajutsu は、シナリオの最初のステップより前に、すべてのブ
 ドット形は iOS と Android Compose（どちらもそのまま再現します）に、アンダースコア形は Android Views に一致します。あるアプリの画面に現れる形は常に一方だけなので、決定的なままです。仮に両方の形が同時に画面にあれば、そのセレクタは曖昧として即座に失敗します。OR が 2 件以上の一致を暗黙に 1 つへ絞ることはありません。これにより id 規約はシナリオに**明示的に**残り、別々の id を取り違えかねないドライバ側の暗黙の `.`↔`_` 書き換えに頼りません。showcase の共有シナリオはこれを使い、`showcase-swiftui` / `showcase-compose` / `showcase-views` が同じファイルで走ります。
 
 アンダースコア形は、Views ターゲットが実際に実行するシナリオにだけ書きます。対象は [`demos/showcase/android/Makefile`](../../demos/showcase/android/Makefile) の `E2E_VIEWS_SCENARIOS` と、`showcase-views` を直接駆動するレーンです。それ以外のシナリオでは、どのレーンもアンダースコア形の候補を解決しません。候補にタイポがあってもテストは失敗せず、読み手には必要な候補と使われない候補の区別がつきません。そうしたシナリオにはドット形の id だけを書きます。
+
+### Web の CSS セレクタ：最後の手段（BE-0525）
+
+Web ページには、`id` を付けられない要素があります。サードパーティ製のデートピッカー、地図、グラフは、チームが手を入れられないマークアップを描画します。アイコンだけのボタンは、アクセシブルな名前を持たないことがよくあります。
+
+こうした要素は、`tap`、`doubleTap`、`longPress` のセレクタの `css` に、標準の Cascading Style Sheets（CSS）セレクタを書いて指定します。
+
+```yaml
+- tap: { css: ".date-picker__day[aria-label='15']" }
+- longPress: { sel: { css: "#map canvas", timeout: 5 }, duration: 1 }
+```
+
+`css` は逃げ道であり、`id` と同格の指定ではありません。次の規則で、使ったことの代償を見えるようにし、使える範囲を狭く保ちます。
+
+| 規則 | 振る舞い |
+|---|---|
+| 使える位置 | `css` を受け付けるのは `tap`、`doubleTap`、`longPress` だけです。ほかのセレクタの位置に書くと、ファイルの読み込み時にステップとフィールドを示して失敗します。対象は、ほかのアクション、すべてのアサーション、`wait`、`if`、`forEach`、`extract`、`within`、`startWhen` などの設定のセレクタです。そのため、`css` で選んだ要素をアサーションが検証することはありません |
+| 単独で使う | `css` は、ほかのフィールドと組み合わせられません。2 つの問い合わせ言語の積集合には明確な意味がないためです。`index` も同様で、複数一致の n 番目という指定は監査がすでに fragile と判定する形です |
+| 構文 | 実行するのはページ自身の `querySelectorAll` なので、標準の CSS だけを書けます。Playwright の拡張（`:has-text`、`text=`、`>>`、`xpath=`）は、ファイルの読み込み時に失敗します。ブラウザが無効と判断したセレクタは、ブラウザの理由を添えてステップを失敗させます |
+| 一致の数え方 | ドライバが数えるのは描画される要素だけです。`display: none` と `visibility: hidden` の要素を除き、幅と高さがどちらも 0 より大きい要素だけを数えます。2 件以上一致すると、件数を添えてすぐにステップを失敗させます |
+| 待機 | 一致がちょうど 1 件になり、その中心へのクリックが覆いではなくその要素に届くまで、ステップは待ちます。待つ時間の上限は省略可能な `timeout`（秒）で決めます。デフォルトは 10 秒、上限は 60 秒で、`css` と一緒に書いたときだけ受け付けます。ステップの前に `sleep` を置く必要はありません |
+| 時間切れ | 一致が 0 件のままなら、件数を添えて失敗します。1 件に一致したまま届かなければ、`ElementNotTappable` で失敗し、理由を示します。理由は、名前を挙げた覆い、`pointer-events: none`、ビューポートの外にある中心のいずれかです。`scroll` ステップは `css` の対象を指定できないので、画面外の対象には、先に別の要素を指定した `scroll` が必要です |
+| 探索の範囲 | 探すのは最上位の文書だけです。shadow root と `<iframe>` の中には入らないので、そこにある要素を指すセレクタは 0 件になります |
+| 対応するプラットフォーム | 実行には `cssSelector` capability が必要で、宣言しているのは Web バックエンドだけです。iOS と Android では、デバイス側の作業に入る前に preflight がシナリオを拒否します |
+| 監査 | `bajutsu audit` は、すべての `css` セレクタを fragile と判定し、シナリオごとの使用数を数えます。チームは残りの数を追い、順に `id` へ置き換えられます |
+| コード生成 | Playwright の生成器は `page.locator(...).filter({ visible: true })` を出力します。Playwright の CSS エンジンは open shadow root の中にも入るので、生成したロケータは runner より多くの要素に一致することがあります。XCUITest と UI Automator の生成器は、`css` セレクタがあると失敗します |
+
+まず `id` を検討します。チームがマークアップに手を入れられるなら、`data-testid` を足すほうが、どの `css` セレクタよりも安定します。
 
 ## ステップ文法（`steps`）
 
@@ -940,6 +969,7 @@ Bajutsu は、シナリオの最初のステップより前に、すべてのブ
 ```yaml
 - tap: { id: counter.increment }      # exact id (recommended)
 - tap: { label: "Delete" }            # exact label (for an in-app alert etc. with no id)
+- tap: { css: "button.icon-close" }   # web only, last resort (see "A CSS selector on the web")
 ```
 
 ### `type`

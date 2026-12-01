@@ -57,7 +57,12 @@ class _ClearsBeforeGestures(FakeDriver):
         super().__init__(elements)
         self.dismissed: list[str] = []
 
-    def tap(self, sel: base.Selector) -> None:
+    def tap(
+        self,
+        sel: base.Selector,
+        *,
+        timeout: float | None = None,
+    ) -> None:
         self.dismissed.append("Order shipped — Track it")
         super().tap(sel)
 

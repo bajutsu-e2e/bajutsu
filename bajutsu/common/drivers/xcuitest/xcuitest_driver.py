@@ -552,7 +552,12 @@ class XcuitestDriver:
             drained=_parse_resolving_drain_fold(reply.raw),
         )
 
-    def tap(self, sel: base.Selector) -> None:
+    def tap(
+        self,
+        sel: base.Selector,
+        *,
+        timeout: float | None = None,  # noqa: ARG002  # css only; preflight keeps it off here (BE-0525)
+    ) -> None:
         handle, el = self._resolve_handle(sel)
         try:
             self._actuate("/tap", {"handle": handle}, sel, gesture="tap", element=el)
@@ -665,11 +670,22 @@ class XcuitestDriver:
             f"runner error checking isHittable (status={reply.status}): {sel!r}"
         )
 
-    def double_tap(self, sel: base.Selector) -> None:
+    def double_tap(
+        self,
+        sel: base.Selector,
+        *,
+        timeout: float | None = None,  # noqa: ARG002  # css only; preflight keeps it off here (BE-0525)
+    ) -> None:
         handle, el = self._resolve_handle(sel)
         self._actuate("/tap", {"handle": handle, "taps": 2}, sel, gesture="doubleTap", element=el)
 
-    def long_press(self, sel: base.Selector, duration: float) -> None:
+    def long_press(
+        self,
+        sel: base.Selector,
+        duration: float,
+        *,
+        timeout: float | None = None,  # noqa: ARG002  # css only; preflight keeps it off here (BE-0525)
+    ) -> None:
         handle, el = self._resolve_handle(sel)
         self._actuate(
             "/tap",

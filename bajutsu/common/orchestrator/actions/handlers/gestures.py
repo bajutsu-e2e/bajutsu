@@ -92,6 +92,26 @@ def _tap_with_recovery(
     ) from exhausted
 
 
+def _point_action(
+    css: Callable[[float | None], None],
+    plain: Callable[[], None],
+    driver: base.Driver,
+    sel: base.Selector,
+    timeout: float | None,
+) -> None:
+    """Run a tap / doubleTap / longPress, with the scroll recovery only for a snapshot selector.
+
+    The recovery re-resolves its target through the element snapshot, which cannot evaluate `css`
+    (BE-0525). A `css` target instead waits inside the driver, bounded by the step's `timeout`,
+    until exactly one visible match is uncovered, so it goes straight to the actuation. The schema
+    allows `timeout` only beside `css`, so `plain` actuates a snapshot selector without the keyword.
+    """
+    if "css" in sel:
+        css(timeout)
+    else:
+        _tap_with_recovery(plain, driver, sel)
+
+
 def _require_multi_touch(driver: base.Driver, action: str) -> None:
     """Fail clearly before a two-finger gesture if the actuator can't do multi-touch
     (e.g. a single-touch backend), rather than emitting a single-touch approximation that silently passes."""
@@ -105,7 +125,13 @@ def _require_multi_touch(driver: base.Driver, action: str) -> None:
 def _do_tap(driver: base.Driver, step: Step, _r: object, _c: object, _b: object) -> None:
     assert step.tap is not None
     sel = step.tap.as_selector()
-    _tap_with_recovery(lambda: driver.tap(sel), driver, sel)
+    _point_action(
+        lambda t: driver.tap(sel, timeout=t),
+        lambda: driver.tap(sel),
+        driver,
+        sel,
+        step.tap.timeout,
+    )
 
 
 @_handler("tap_point")
@@ -121,7 +147,13 @@ def _do_tap_point(driver: base.Driver, step: Step, _r: object, _c: object, _b: o
 def _do_double_tap(driver: base.Driver, step: Step, _r: object, _c: object, _b: object) -> None:
     assert step.double_tap is not None
     sel = step.double_tap.as_selector()
-    _tap_with_recovery(lambda: driver.double_tap(sel), driver, sel)
+    _point_action(
+        lambda t: driver.double_tap(sel, timeout=t),
+        lambda: driver.double_tap(sel),
+        driver,
+        sel,
+        step.double_tap.timeout,
+    )
 
 
 @_handler("long_press")
@@ -129,7 +161,14 @@ def _do_long_press(driver: base.Driver, step: Step, _r: object, _c: object, _b: 
     assert step.long_press is not None
     sel = step.long_press.sel.as_selector()
     duration = step.long_press.duration
-    _tap_with_recovery(lambda: driver.long_press(sel, duration), driver, sel)
+    timeout = step.long_press.sel.timeout
+    _point_action(
+        lambda t: driver.long_press(sel, duration, timeout=t),
+        lambda: driver.long_press(sel, duration),
+        driver,
+        sel,
+        timeout,
+    )
 
 
 @_handler("type")

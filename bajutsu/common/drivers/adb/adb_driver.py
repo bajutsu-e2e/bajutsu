@@ -1655,7 +1655,12 @@ class AdbDriver(CoordinateTreeDriver):
         )
         return False
 
-    def tap(self, sel: base.Selector) -> None:
+    def tap(
+        self,
+        sel: base.Selector,
+        *,
+        timeout: float | None = None,  # noqa: ARG002  # css only; preflight keeps it off here (BE-0525)
+    ) -> None:
         if self._device_act(sel, "tap"):
             return
         (x, y), el = self._center(sel)
@@ -1667,7 +1672,12 @@ class AdbDriver(CoordinateTreeDriver):
         self._actuations.record(Actuation(gesture="tap", via="coordinate", unit=_UNIT, points=(p,)))
         self._act(adb.tap_cmd(self.serial, p[0], p[1]))
 
-    def double_tap(self, sel: base.Selector) -> None:
+    def double_tap(
+        self,
+        sel: base.Selector,
+        *,
+        timeout: float | None = None,  # noqa: ARG002  # css only; preflight keeps it off here (BE-0525)
+    ) -> None:
         # Unlike the other actuators, this one goes to the device for its *timing*, not its
         # coordinate. Every host recipe below leaves the gap between the two taps to something
         # incidental and bets it lands inside the platform's double-tap window; the device builds the
@@ -1786,7 +1796,13 @@ class AdbDriver(CoordinateTreeDriver):
                 self._touch_dev = None
         return self._touch_dev
 
-    def long_press(self, sel: base.Selector, duration: float) -> None:
+    def long_press(
+        self,
+        sel: base.Selector,
+        duration: float,
+        *,
+        timeout: float | None = None,  # noqa: ARG002  # css only; preflight keeps it off here (BE-0525)
+    ) -> None:
         ms = round(duration * 1000)
         if self._device_act(sel, "longPress", duration_ms=ms):
             return

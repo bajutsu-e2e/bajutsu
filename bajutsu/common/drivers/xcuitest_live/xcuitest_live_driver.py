@@ -164,7 +164,12 @@ class XcuitestLiveDriver:
         base.raise_if_covered(elements, el, sel)
         return handles[id(el)], el
 
-    def tap(self, sel: base.Selector) -> None:
+    def tap(
+        self,
+        sel: base.Selector,
+        *,
+        timeout: float | None = None,  # noqa: ARG002  # css only; preflight keeps it off here (BE-0525)
+    ) -> None:
         handle, el = self._resolve_handle_checked(sel)
         self._log_element("tap", el)
         self._client.click(handle)
@@ -229,12 +234,23 @@ class XcuitestLiveDriver:
         self._actuations.record(Actuation(gesture="tap", via="coordinate", unit=_UNIT, points=(p,)))
         self._client.execute("mobile: tap", [{"x": p[0], "y": p[1]}])
 
-    def double_tap(self, sel: base.Selector) -> None:
+    def double_tap(
+        self,
+        sel: base.Selector,
+        *,
+        timeout: float | None = None,  # noqa: ARG002  # css only; preflight keeps it off here (BE-0525)
+    ) -> None:
         handle, el = self._resolve_handle_checked(sel)
         self._log_element("doubleTap", el)
         self._client.execute("mobile: doubleTap", [{"elementId": handle}])
 
-    def long_press(self, sel: base.Selector, duration: float) -> None:
+    def long_press(
+        self,
+        sel: base.Selector,
+        duration: float,
+        *,
+        timeout: float | None = None,  # noqa: ARG002  # css only; preflight keeps it off here (BE-0525)
+    ) -> None:
         handle, el = self._resolve_handle_checked(sel)
         self._log_element("longPress", el, duration_s=duration)
         self._client.execute("mobile: touchAndHold", [{"elementId": handle, "duration": duration}])

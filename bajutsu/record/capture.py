@@ -12,7 +12,7 @@ from typing import Literal
 from bajutsu.common import doctor
 from bajutsu.common.drivers import base
 from bajutsu.common.evidence.redaction import Redactor
-from bajutsu.common.scenario.models import Selector, Step, Swipe, TypeText
+from bajutsu.common.scenario.models import PointSelector, Selector, Step, Swipe, TypeText
 
 
 @dataclass(frozen=True)
@@ -132,7 +132,7 @@ def resolve_capture(
 
 def step_for_tap(sel: Selector) -> Step:
     """Emit a tap step."""
-    return Step(tap=sel)
+    return Step(tap=PointSelector.model_validate(sel))
 
 
 def step_for_type(sel: Selector, text: str, redactor: Redactor | None = None) -> Step:

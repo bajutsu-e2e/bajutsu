@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0525](BE-0525-web-css-selector-escape-hatch.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0525") |
 | Topic | Scenario authoring features |
 <!-- /BE-METADATA -->
@@ -76,12 +76,29 @@ The field conflicts with the id-first policy, which is why it sits in its own it
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] `css` field, exclusivity checks, accepted positions, load-time rejection of extensions, a `SelectorError` subclass raised in `base.matches`
-- [ ] Driver protocol keyword `timeout` on the three point actions, driver resolution with a bounded poll, count in the failure reason, hit check inside the poll against the matched node
-- [ ] Capability and preflight
-- [ ] Audit tier and per-scenario count
-- [ ] Playwright code generation and the raise on other platforms
-- [ ] Fast-suite tests, tests in real Chromium for the poll and the hit check, and docs in English and Japanese
+- [x] `css` field, exclusivity checks, accepted positions, load-time rejection of extensions, a `SelectorError` subclass raised in `base.matches`
+- [x] Driver protocol keyword `timeout` on the three point actions, driver resolution with a bounded poll, count in the failure reason, hit check inside the poll against the matched node
+- [x] Capability and preflight
+- [x] Audit tier and per-scenario count
+- [x] Playwright code generation and the raise on other platforms
+- [x] Fast-suite tests, tests in real Chromium for the poll and the hit check, and docs in English and Japanese
+
+Log:
+
+- Proposed.
+- PR_LINK — Shipped all six units in one change. The change departs from the design text in four
+  places, to fit today's tree:
+  - The allow-list is a type. A new `PointSelector` subclass carries `css` and `timeout` for the
+    three point actions. The plain `Selector` refuses both keys, so a new action or assertion refuses
+    `css` with no list to update.
+  - The runner passes `timeout=` to the driver for a `css` selector alone. The schema allows
+    `timeout` beside `css` alone, and a snapshot selector keeps its old call.
+  - The load-time check refuses more Playwright syntax than the four named constructs. It covers the
+    `css=`, `id=`, and `internal:` engines, a leading `//`, and pseudo-classes such as `:visible`.
+    The check skips quoted attribute values.
+  - A target whose center sits outside the viewport fails the step. The existing check for an `id`
+    tap counts that case as hit. A click there lands on nothing, and no `scroll` step can name a
+    `css` target. The message names the miss: a cover, `pointer-events: none`, or the viewport.
 
 ## References
 

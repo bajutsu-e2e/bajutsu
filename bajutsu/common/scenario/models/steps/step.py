@@ -59,7 +59,7 @@ from bajutsu.common.scenario.models.actions import (
 from bajutsu.common.scenario.models.assertions import Assertion, Wait
 from bajutsu.common.scenario.models.hook_command import HookWhen
 from bajutsu.common.scenario.models.mocks import Mock
-from bajutsu.common.scenario.models.selector import Selector
+from bajutsu.common.scenario.models.point_selector import PointSelector
 
 from ._shared import _MODIFIERS
 from .extract import Extract
@@ -85,9 +85,10 @@ _UNSAFE_STEP_NAME_CHARS = ("/", "\\")
 class Step(_Model):
     """One action plus optional modifiers (capture / name / extract)."""
 
-    tap: Selector | None = None
+    # The three point actions take a `PointSelector`, the one selector that may carry `css` (BE-0525).
+    tap: PointSelector | None = None
     tap_point: TapPoint | None = Field(default=None, alias="tapPoint")
-    double_tap: Selector | None = Field(default=None, alias="doubleTap")
+    double_tap: PointSelector | None = Field(default=None, alias="doubleTap")
     long_press: LongPress | None = Field(default=None, alias="longPress")
     type: TypeText | None = None
     select: SelectText | None = None

@@ -11,6 +11,7 @@ from collections.abc import Iterator
 from typing import TYPE_CHECKING, cast
 
 from .ambiguous_selector import AmbiguousSelector
+from .css_selector_unsupported import CssSelectorUnsupported
 from .element_not_found import ElementNotFound
 from .element_not_tappable import ElementNotTappable
 from .selector import Selector
@@ -125,7 +126,14 @@ def matches(el: Element, sel: Selector) -> bool:
 
     Returns:
         True when every per-element field set on the selector matches the element.
+
+    Raises:
+        CssSelectorUnsupported: the selector carries `css`, which the snapshot cannot evaluate.
     """
+    if "css" in sel:
+        raise CssSelectorUnsupported(
+            f"a css selector resolves only in tap / doubleTap / longPress on the web: {sel!r}"
+        )
     ident = el["identifier"]
     if "id" in sel and ident not in id_candidates(sel["id"]):
         return False

@@ -230,7 +230,12 @@ def test_a_step_failing_with_no_tip_present_is_not_retried() -> None:
     attempts = 0
 
     class _CountingDriver(FakeDriver):
-        def tap(self, sel: base.Selector) -> None:
+        def tap(
+            self,
+            sel: base.Selector,
+            *,
+            timeout: float | None = None,
+        ) -> None:
             nonlocal attempts
             attempts += 1
             super().tap(sel)

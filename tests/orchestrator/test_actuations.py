@@ -131,7 +131,12 @@ class _FlakyTapDriver(AlertingDriver):
         super().__init__(screen)
         self.attempts = 0
 
-    def tap(self, sel: base.Selector) -> None:
+    def tap(
+        self,
+        sel: base.Selector,
+        *,
+        timeout: float | None = None,
+    ) -> None:
         super().tap(sel)  # resolves and records, exactly as the real driver does before it sends
         self.attempts += 1
         if self.attempts == 1:

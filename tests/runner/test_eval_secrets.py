@@ -113,7 +113,12 @@ def test_with_values_widens_a_copy_and_leaves_the_original_alone() -> None:
 
 
 class _CrashingOnTap(FakeDriver):
-    def tap(self, sel: base.Selector) -> None:
+    def tap(
+        self,
+        sel: base.Selector,
+        *,
+        timeout: float | None = None,
+    ) -> None:
         raise BackendCrashError("runner crashed mid-run (test)")
 
 

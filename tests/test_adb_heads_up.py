@@ -382,7 +382,12 @@ def test_a_banner_that_never_clears_fails_the_gesture_by_name() -> None:
 
 def test_the_blocking_failure_is_no_occlusion_so_the_tap_recovery_never_scrolls() -> None:
     class _Blocked(FakeDriver):
-        def tap(self, sel: base.Selector) -> None:
+        def tap(
+            self,
+            sel: base.Selector,
+            *,
+            timeout: float | None = None,
+        ) -> None:
             raise base.NotificationBannerBlocking("a notification banner covered the point")
 
     driver = _Blocked([])

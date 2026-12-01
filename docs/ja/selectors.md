@@ -54,10 +54,13 @@ class Element(TypedDict):
 | `value` | accessibility value の完全一致 | 補助 |
 | `within` | コンテナでスコープ限定（幾何: 候補の frame が `within` の解決先の内側にあること。ネスト可） | 一意化 |
 | `index` | 複数マッチ時の n 番目（負数可） | 最終手段、フレーキー |
+| `css` | Web ドライバがページに対して解決する標準の Cascading Style Sheets (CSS) セレクタ。`tap` / `doubleTap` / `longPress` だけで使える（BE-0525） | 逃げ道、fragile |
 
 > `id` / `idMatches` のマッチは `fnmatch.fnmatchcase`（大小区別あり glob）、`labelMatches` は `re.search`（正規表現 / 部分一致）、`traits` は「指定集合 ⊆ 要素のトレイト集合」です。
 
 > `id` / `idMatches` は**候補のリスト**も受け付けます。OR として、要素の id がいずれかの候補に一致（または glob 一致）すればマッチします（BE-0221）。これにより 1 つの共有シナリオがプラットフォームごとに異なる id 表記を持てます（例: Android Views の `android:id` は `.`/`-` を許さないので `id: [stable.refresh, stable_refresh]`）。あるアプリの画面に現れる形は常に一方だけなので決定的なままで、2 件以上一致すれば従来どおり即失敗します。[scenarios](scenarios.md#プラットフォームをまたぐ-id候補のリストbe-0221) を参照してください。
+
+> `css` は、下で述べる照合関数には届きません。要素のスナップショットは意味を持つノードだけを保持するので、`matches` は `css` キーを受け取ると、すべての要素に一致させる代わりに `CssSelectorUnsupported`（`SelectorError` の一種）を送出します。`css` を解決するのは Web ドライバ自身です。詳しくは [scenarios](scenarios.md#web-の-css-セレクタ最後の手段be-0525) を参照してください。
 
 ### オーサリング表現と実行時表現
 

@@ -15,7 +15,9 @@ class AuditReport:
     selectors: int  # selectors graded
     stable: int  # resolve by a unique id (id / idMatches)
     moderate: int  # resolve by label / traits / value (auxiliary, no id)
-    fragile: int  # rely on index (the flaky last resort)
+    fragile: int  # rely on index or css (the flaky last resorts)
     stability: float  # stable / selectors (1.0 when no selectors)
     grade: str  # "Stable" | "Moderate" | "Fragile"
     findings: list[Finding]
+    # How many selectors use the BE-0525 `css` escape hatch, so a team can track and retire them.
+    css: int = 0

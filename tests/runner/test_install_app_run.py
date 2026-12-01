@@ -271,7 +271,12 @@ class _Backgrounded(FakeDriver):
             raise base.AppNotInFront("auth is not in front")
         return super().query()
 
-    def tap(self, sel: base.Selector) -> None:
+    def tap(
+        self,
+        sel: base.Selector,
+        *,
+        timeout: float | None = None,
+    ) -> None:
         # A real driver resolves the selector through the same read, so it fails the same way.
         self.query()
         super().tap(sel)
@@ -583,7 +588,12 @@ class _LeavesOnTap(_Backgrounded):
         self._after_read = after_read
         self._leaving = False
 
-    def tap(self, sel: base.Selector) -> None:
+    def tap(
+        self,
+        sel: base.Selector,
+        *,
+        timeout: float | None = None,
+    ) -> None:
         super().tap(sel)
         if self.actions[-1] == ("tap", {"id": "away"}):
             if self._after_read:

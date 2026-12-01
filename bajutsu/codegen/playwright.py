@@ -270,6 +270,11 @@ def describe_name_for(stem: str) -> str:
 
 def _primary_locator(sel: base.Selector) -> str | None:
     """The base Playwright locator for a selector's primary field, before `index` narrowing."""
+    if "css" in sel:
+        # BE-0525. `_ts`, not raw text: an author's selector often holds a `'` (`[aria-label='15']`),
+        # and the gate never parses generated output. The visible filter keeps a hidden copy out of
+        # Playwright's strict mode, matching the runner's count; open shadow roots still differ.
+        return f"page.locator({_ts(sel['css'])}).filter({{ visible: true }})"
     # A generated test targets one platform, so an `id` / `idMatches` list of cross-platform OR
     # candidates (BE-0221) emits its primary (first) form — the id the web build actually surfaces.
     if "id" in sel:

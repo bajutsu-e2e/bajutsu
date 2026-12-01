@@ -25,3 +25,6 @@ class Selector(TypedDict, total=False):
     value: str  # accessibility value match
     within: Selector  # scope to a parent (needs a hierarchical query; not implemented)
     index: int  # nth of multiple matches (last resort; flaky)
+    # Standard CSS, resolved against the page by the web driver's point actions alone (BE-0525). It
+    # stands alone in a selector; the element-snapshot matcher refuses it (`CssSelectorUnsupported`).
+    css: str

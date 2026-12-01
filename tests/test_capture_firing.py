@@ -499,7 +499,12 @@ def test_screen_changed_shares_query_with_evidence(tmp_path: Path) -> None:
                 state.queries_after_tap += 1
             return super().query()
 
-        def tap(self, sel: base.Selector) -> None:
+        def tap(
+            self,
+            sel: base.Selector,
+            *,
+            timeout: float | None = None,
+        ) -> None:
             super().tap(sel)
             state.tapped = True
 

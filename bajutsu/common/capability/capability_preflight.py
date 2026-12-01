@@ -22,6 +22,9 @@ The map gates only the **true hard requirements** the capability set cleanly dec
 - an `attribute` assertion needs `elementAttribute` (BE-0466): only the web backend reads an HTML
   attribute, so the assertion — in `expect`, a step's `assert`, an `if` or `interrupts` condition,
   or inside a `web:` / `app:` block — is rejected before any device work everywhere else.
+- a `css` selector in `tap` / `doubleTap` / `longPress` needs `cssSelector` (BE-0525): only the web
+  backend resolves CSS against the page, so the scenario is rejected before any device work on
+  iOS / Android, and inside a `web:` / `app:` block or an interrupt's steps as well.
 - `setPickerValue` needs `pickerWheel` (BE-0356, BE-0480): only the resident-runner XCUITest
   backend (`adjust(toPickerWheelValue:)`) and the adb backend (the resident server's
   `/setPickerValue`, which steps an `android.widget.NumberPicker` one row at a time) land a wheel on
@@ -186,6 +189,15 @@ def _deep_step_locations(matches: Callable[[Step], bool]) -> Callable[[Scenario]
 
 
 _navigate_locations = _deep_step_locations(lambda s: s.navigate is not None)
+# BE-0525: a `css` target reaches the driver only through the three point actions (the schema
+# refuses it elsewhere). Deep, because the WebView and cross-app contexts resolve no CSS either.
+_css_selector_locations = _deep_step_locations(
+    lambda s: (
+        (s.tap is not None and s.tap.css is not None)
+        or (s.double_tap is not None and s.double_tap.css is not None)
+        or (s.long_press is not None and s.long_press.sel.css is not None)
+    )
+)
 _open_url_locations = _deep_step_locations(lambda s: s.open_url is not None)
 
 
@@ -296,6 +308,11 @@ _REQUIREMENTS = (
         base.Capability.ELEMENT_ATTRIBUTE,
         "attribute (read an HTML attribute; web only, not supported on iOS / Android)",
         _attribute_locations,
+    ),
+    _Requirement(
+        base.Capability.CSS_SELECTOR,
+        "css selector (tap / doubleTap / longPress by CSS; web only, not supported on iOS / Android)",
+        _css_selector_locations,
     ),
     _Requirement(
         base.Capability.PICKER_WHEEL,

@@ -8,7 +8,7 @@ from bajutsu.common.drivers import base
 from bajutsu.common.drivers.fake import FakeDriver
 from bajutsu.common.evidence.redaction import PLACEHOLDER, Redactor
 from bajutsu.common.orchestrator import run_scenario
-from bajutsu.common.scenario import Redact, Scenario, Selector, Step, TypeText
+from bajutsu.common.scenario import PointSelector, Redact, Scenario, Step, TypeText
 
 # --- config ---
 
@@ -91,7 +91,7 @@ def test_interp_step_returns_original_when_no_tokens_match() -> None:
     _interp_step returns the original step object (skipping model_validate)."""
     from bajutsu.common.orchestrator import _interp_step
 
-    step = Step(tap=Selector(id="home.submit"))
+    step = Step(tap=PointSelector(id="home.submit"))
     result = _interp_step(step, {"secrets.pw": "hunter2"})
     # Same object — no dump/validate cycle happened
     assert result is step

@@ -34,6 +34,9 @@ _FIXED_SLEEP_MODERATE_S = 10.0
 
 def _tier(sel: base.Selector) -> str:
     """Place a selector on the stability ladder by its strongest field."""
+    # A `css` selector is the BE-0525 escape hatch: it names page structure, not a stable id.
+    if "css" in sel:
+        return "fragile"
     if "index" in sel:  # nth-of-many: a flaky last resort, even alongside an id / idMatches
         return "fragile"
     if "id" in sel or "idMatches" in sel:
@@ -278,6 +281,12 @@ def _sleep_finding(sleep: Sleep) -> Finding:
 
 
 def _selector_finding(where: str, sel: base.Selector, tier: str) -> Finding:
+    if "css" in sel:
+        return Finding(
+            where,
+            "fragile-selector",
+            f"{_describe(sel)} is a css selector (a last-resort escape hatch; prefer an id)",
+        )
     if tier == "fragile":
         return Finding(
             where, "fragile-selector", f"{_describe(sel)} relies on index (a flaky last resort)"
@@ -315,6 +324,7 @@ def audit_scenario(scenario: Scenario) -> AuditReport:
         stability=tiers["stable"] / total if total else 1.0,
         grade=grade,
         findings=findings,
+        css=sum(1 for _, sel in located if "css" in sel),
     )
 
 
@@ -339,6 +349,8 @@ def render(report: AuditReport) -> str:
         f"({report.stable}/{report.selectors} selectors id-based)"
     )
     lines = [f"scenario: {report.scenario}", f"grade: {report.grade}", stability]
+    if report.css:
+        lines.append(f"css selectors: {report.css} (escape hatch; retire each with an id)")
     lines.extend(f"  {f.where}: {f.detail}" for f in report.findings)
     return "\n".join(lines)
 

@@ -23,9 +23,9 @@
 ```python
 class Driver(Protocol):
     def query(self) -> list[Element]: ...           # 画面の要素ツリー
-    def tap(self, sel: Selector) -> None: ...
+    def tap(self, sel: Selector, *, timeout: float | None = None) -> None: ...   # timeout は css 専用（BE-0525）
     def tap_point(self, p: Point) -> None: ...       # 生座標 tap（システムアラート等）
-    def long_press(self, sel: Selector, duration: float) -> None: ...
+    def long_press(self, sel: Selector, duration: float, *, timeout: float | None = None) -> None: ...
     def swipe(self, frm: Point, to: Point) -> None: ...    # 素のポインタドラッグ（座標形）
     def scroll(self, frm: Point, to: Point) -> None: ...   # 慣性なしの方向指定スクロール（BE-0227, BE-0326）
     def type_text(self, text: str) -> None: ...
@@ -68,6 +68,7 @@ class Driver(Protocol):
 | `urlNavigation` | `navigate` でシナリオの途中に URL を開く（web のみ。BE-0464） | — | — | ✅ | ✅ |
 | `openUrl` | `openUrl` でシナリオの途中に URL を OS へ渡す（iOS と Android。BE-0487） | ✅ | ✅ | — | ✅ |
 | `elementAttribute` | `attribute` アサーションのために要素の HTML 属性を 1 つ読み取る（web のみ。BE-0466） | — | — | ✅ | ✅ |
+| `cssSelector` | `tap` / `doubleTap` / `longPress` のために、標準の CSS セレクタをページに対して解決する（web のみ。BE-0525） | — | — | ✅ | — |
 | `handleSystemAlert` | iOS SpringBoard の許可プロンプトのボタンをネイティブにタップ | ✅ | — | — | ✅ |
 | `resolveAlerts` | 画面を読むリクエストの中で、ポリシーが指定するシステムアラートに答える（BE-0461、iOS のみ） | ✅ | — | — | — |
 | `pickerWheel` | ホイール型のピッカーを指定した行へ設定（Android の `NumberPicker` は常駐サーバー経由。BE-0480） | ✅ | ✅ | — | ✅ |
@@ -155,6 +156,8 @@ runner は各シナリオを actuator の能力と照合します（`bajutsu/com
 - `attribute` アサーションは `elementAttribute` を必要とします（web 専用。BE-0466）。
   `expect`、ステップの `assert`、`if` と `interrupts` の条件、`web:` / `app:` ブロックの中、
   `interrupts` の復旧ステップのどこにあっても見つけます。そのため、iOS の WebView コンテキストも拒否されます。
+- `tap` / `doubleTap` / `longPress` の `css` セレクタは `cssSelector` を必要とします（web 専用。BE-0525）。
+  検査の範囲は `web:` / `app:` ブロックと `interrupts` の復旧ステップの中まで。iOS の WebView コンテキストもアプリをまたぐコンテキストも、CSS を解決しないため。
 - `select` / `copy` / `paste` は `textSelection`（全選択と、クリップボードへのコピーとペースト）を必要とします。
   web コンテキストはこれらについて座標専用で、3 つとも拒否します。
   `delete` / `clear` は、どのバックエンドも `delete_text` を実現できるので門にしません。
