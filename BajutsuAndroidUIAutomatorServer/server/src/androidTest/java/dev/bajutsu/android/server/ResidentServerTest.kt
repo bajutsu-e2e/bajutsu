@@ -699,8 +699,7 @@ class ResidentServerTest {
     private fun respondRenderGrid(out: OutputStream, target: String) {
         val cell = paramOf(target, "cell")?.toIntOrNull()?.takeIf { it > 0 }
             ?: return respond(out, BAD_REQUEST, TEXT, "no usable cell\n".bytes())
-        val capturedAt = SystemClock.uptimeMillis()
-        val shot = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        val (capturedAt, shot) = captureWhenAvailable()
             ?: return respond(out, INJECT_FAILED_STATUS, TEXT, "no screenshot\n".bytes())
         // The capture may be a hardware bitmap, whose pixels cannot be read directly.
         val readable = if (shot.config == Bitmap.Config.ARGB_8888) {
@@ -725,6 +724,24 @@ class ResidentServerTest {
                 GRID_CAPTURED_AT_HEADER to capturedAt.toString(),
             ),
         )
+    }
+
+    /**
+     * The screen and the device-clock time read just before it, or null once the budget is spent.
+     *
+     * `takeScreenshot` returns null while the compositor has no frame to hand out, which an emulator
+     * does briefly while a window animates in, such as the keyboard. Retrying until a capture exists
+     * is a condition wait with a ceiling, not a fixed pause.
+     */
+    private fun captureWhenAvailable(): Pair<Long, Bitmap>? {
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        val deadline = SystemClock.uptimeMillis() + CAPTURE_BUDGET_MS
+        while (true) {
+            val capturedAt = SystemClock.uptimeMillis()
+            automation.takeScreenshot()?.let { return Pair(capturedAt, it) }
+            if (SystemClock.uptimeMillis() >= deadline) return null
+            SystemClock.sleep(CAPTURE_POLL_MS)
+        }
     }
 
     /**
@@ -1611,6 +1628,10 @@ class ResidentServerTest {
         const val GRID_COLUMNS_HEADER = "X-Bajutsu-Grid-Columns"
         const val GRID_ROWS_HEADER = "X-Bajutsu-Grid-Rows"
         const val GRID_CAPTURED_AT_HEADER = "X-Bajutsu-Grid-Captured-At"
+
+        // How long a `/render-grid` waits for a capture to become available, and how often it asks.
+        const val CAPTURE_BUDGET_MS = 1_500L
+        const val CAPTURE_POLL_MS = 50L
 
         // The response headers GET /source?events=1 stamps with [ReadMark]'s event records (BE-0490 Unit 3):
         // the newest cache-evicting event per window, and the bounded log of recent event types. Read
