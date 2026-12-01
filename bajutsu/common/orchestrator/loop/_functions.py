@@ -9,7 +9,7 @@ from dataclasses import replace
 from typing import cast
 
 from bajutsu.common import assertions
-from bajutsu.common.assertions import AssertionResult, EvalContext, VisualContext
+from bajutsu.common.assertions import AssertionResult, EvalContext, VarScope, VisualContext
 from bajutsu.common.cancellation import (
     CANCELLED_FAILURE,
     CancelSource,
@@ -199,6 +199,7 @@ def _evaluate_expect(
     target_runtimes: Mapping[str, TargetRuntime] | None = None,
     primary_target: str = "",
     expect_alerts: list[AlertEvent] | None = None,
+    scope: VarScope | None = None,
 ) -> tuple[list[AssertionResult], int]:
     """Evaluate the trailing `expect` block as a condition wait (BE-0245), via `_poll_asserts`.
 
@@ -251,7 +252,10 @@ def _evaluate_expect(
             group_entries,
             network if rt is None else rt.network,
             clock,
-            ctx=replace(group_ctx, clipboard=clip),
+            # Every group gets the scenario's one variable scope: a group naming another target
+            # evaluates against that target's own context, and a `var` entry still reads the
+            # scenario's variables (BE-0541).
+            ctx=replace(group_ctx, clipboard=clip, vars=scope),
         )
         for i, r in zip(indexes, results, strict=True):
             merged[i] = replace(r, target=name)
@@ -1186,6 +1190,7 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
                         expect_actuations=expect_actuations,
                         wall_offset_s=wall_offset_s,
                         expect_alerts=expect_alerts,
+                        scope=derived.scope(live_bindings),
                         target_runtimes=(
                             roster.live(target_runtimes) if roster is not None else target_runtimes
                         ),
@@ -1225,6 +1230,7 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
                                 expect_actuations=expect_actuations,
                                 wall_offset_s=wall_offset_s,
                                 expect_alerts=expect_alerts,
+                                scope=derived.scope(live_bindings),
                                 target_runtimes=(
                                     roster.live(target_runtimes)
                                     if roster is not None
@@ -1566,11 +1572,12 @@ def _run_if(
     network: NetworkSource,
     bindings: dict[str, str],
     exec_steps: _ExecSteps,
+    scope: VarScope | None = None,
 ) -> tuple[bool, str]:
     """Evaluate the condition (with interpolation) and run the matching branch."""
     interp_condition = _interp_asserts([if_block.condition], bindings)[0]
     elements = driver.query()
-    ctx = _with_attributes(EvalContext(), driver, [interp_condition])
+    ctx = _with_attributes(EvalContext(vars=scope), driver, [interp_condition])
     results = assertions.evaluate(elements, [interp_condition], network(), ctx=ctx)
     branch = if_block.then if assertions.passed(results) else (if_block.else_ or [])
     if not branch:

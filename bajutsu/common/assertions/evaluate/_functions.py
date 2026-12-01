@@ -17,6 +17,7 @@ from bajutsu.common.assertions.network import (
     request_label,
 )
 from bajutsu.common.assertions.schema import _eval_response_schema
+from bajutsu.common.assertions.var_eval import eval_var
 from bajutsu.common.assertions.visual import _eval_visual
 from bajutsu.common.drivers import base
 from bajutsu.common.evidence.network import NetworkExchange
@@ -439,13 +440,10 @@ def _do_clipboard(
 
 @_evaluator("var")
 def _do_var(
-    a: Assertion, _el: list[base.Element], _e: list[NetworkExchange], _ctx: EvalContext
+    a: Assertion, _el: list[base.Element], _e: list[NetworkExchange], ctx: EvalContext
 ) -> AssertionResult:
     assert a.var is not None
-    # Fails closed until the evaluator lands: a `var` check must never pass while unevaluated.
-    return AssertionResult(
-        False, "var", f"var {a.var.name}", "var assertions are not evaluated yet"
-    )
+    return eval_var(a.var, ctx.vars)
 
 
 @_evaluator("attribute")

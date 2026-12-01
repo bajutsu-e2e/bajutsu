@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from bajutsu.common import assertions
-from bajutsu.common.assertions import EvalContext
+from bajutsu.common.assertions import EvalContext, VarScope
 from bajutsu.common.drivers import base
 from bajutsu.common.orchestrator.substitution import _interp_asserts
 from bajutsu.common.orchestrator.types import NetworkSource
@@ -43,6 +43,8 @@ class _InterruptGuard:
     network: NetworkSource
     bindings: dict[str, str]
     run_recovery: _ExecSteps
+    # The live variables a `var` condition reads (BE-0541); without it such a condition never holds.
+    scope: VarScope | None = None
     _fires: dict[int, int] = field(default_factory=dict)
     failure: str | None = None
     # Conditions interpolated once against the step's bindings (below), not per poll: `observe` runs
@@ -65,7 +67,7 @@ class _InterruptGuard:
             if self._fires.get(i, 0) >= _INTERRUPT_MAX_FIRES:
                 continue
             # An `attribute` condition reads its element beside this tree, so it repeats each tick.
-            ctx = _with_attributes(EvalContext(), self.driver, [condition])
+            ctx = _with_attributes(EvalContext(vars=self.scope), self.driver, [condition])
             if not assertions.passed(assertions.evaluate(elements, [condition], net, ctx=ctx)):
                 self._fires[i] = 0
                 continue

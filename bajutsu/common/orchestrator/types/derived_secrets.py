@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
-from bajutsu.common.assertions import AssertionResult
+from bajutsu.common.assertions import AssertionResult, VarScope
 from bajutsu.common.evidence.redaction import Redactor
 
 from .alert_event import AlertEvent
@@ -27,9 +27,25 @@ class DerivedSecrets:
     # The `vars.*` names whose current value is secret, so an `eval` reading one of them derives a
     # secret in turn.
     secret_vars: set[str] = field(default_factory=set)
+    # Variables no `var` assertion reason may quote (BE-0541): a superset of `secret_vars` in effect,
+    # and kept apart because it masks nothing. A value pulled from an authenticated response, or a
+    # code from a message, can grant access without matching any known secret. Bare names, per
+    # scenario, for the same reason as `secret_vars`.
+    unquotable: set[str] = field(default_factory=set)
     # Called with each batch of new values, so a sink already writing this scenario's evidence masks
     # them from the next artifact on.
     listeners: list[Callable[[Sequence[str]], None]] = field(default_factory=list)
+
+    def scope(self, bindings: Mapping[str, str]) -> VarScope:
+        """The live view a `var` assertion reads: *bindings* and both quote-suppression sets."""
+        return VarScope(bindings, self.secret_vars, self.unquotable)
+
+    def is_flagged_input(self, token: str) -> bool:
+        """Whether a `${...}` token names a secret, a secret variable, or a flagged variable."""
+        if token.startswith("secrets."):
+            return True
+        name = token.removeprefix("vars.")
+        return token.startswith("vars.") and (name in self.secret_vars or name in self.unquotable)
 
     def register(self, values: Sequence[str]) -> None:
         """Add *values* to the set every later artifact of this scenario masks."""

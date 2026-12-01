@@ -260,6 +260,23 @@ def _do_http(
             recorder.add(_exchange(http, log), log.completed)
 
 
+def flag_saved_body(spec: HttpRequest, derived: DerivedSecrets, *, completed: bool) -> None:
+    """Flag the `saveBody` variable unquotable when the request used a secret (BE-0541).
+
+    A `var` assertion reason quotes an excerpt of the body it judges, and an authenticated call's
+    body can hold a token or personal data that no masking rule knows. The flag covers a `${secrets.*}`
+    token, a secret variable, or an already flagged variable anywhere in the request (URL, headers,
+    body). Fail-closed like `record_http_secret`: only a *completed* step clears an earlier flag.
+    """
+    if spec.save_body is None:
+        return
+    tokens = find_tokens(spec.model_dump(by_alias=True))
+    if any(derived.is_flagged_input(t) for t in tokens):
+        derived.unquotable.add(spec.save_body)
+    elif completed:
+        derived.unquotable.discard(spec.save_body)
+
+
 def record_http_secret(
     spec: HttpRequest,
     exchange: NetworkExchange | None,
@@ -283,6 +300,7 @@ def record_http_secret(
         for t in tokens
     )
     saved = f"vars.{spec.save_body}" if spec.save_body is not None else None
+    flag_saved_body(spec, derived, completed=completed)
     if secret:
         values = [exchange.response_body] if exchange and exchange.response_body else []
         if saved is not None and saved in bindings:
