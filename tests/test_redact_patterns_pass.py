@@ -346,3 +346,22 @@ def test_writing_a_redacted_document_again_counts_nothing_more(tmp_path: Path) -
     writer.write_redacted_document("manifest.json", document)
     writer.write_redacted_document("manifest.json", document)
     assert counter.snapshot() == {"email": 1}
+
+
+def test_a_plain_redactor_is_its_own_evidence_redactor() -> None:
+    plain = _redactor()
+    assert plain.for_evidence() is plain
+
+
+def test_a_missing_app_trace_is_safe_and_an_unreadable_one_is_not(tmp_path: Path) -> None:
+    writer = RunArtifactWriter(tmp_path / "run", _redactor())
+    assert writer.scrub_reserved_json("absent.json")
+    writer.reserve("folder.json").mkdir()  # reading a directory raises `OSError`
+    assert not writer.scrub_reserved_json("folder.json")
+
+
+def test_a_run_without_rules_scrubs_its_app_trace_as_free_text(tmp_path: Path) -> None:
+    writer = RunArtifactWriter(tmp_path / "run", Redactor(None, values=["hunter2"]))
+    writer.reserve("appTrace.json").write_text('[{"name": "hunter2"}]', encoding="utf-8")
+    assert writer.scrub_reserved_json("appTrace.json")
+    assert "hunter2" not in writer.reserve("appTrace.json").read_text(encoding="utf-8")

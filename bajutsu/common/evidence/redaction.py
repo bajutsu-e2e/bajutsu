@@ -345,10 +345,6 @@ class Redactor:
         clone._placeholders = PlaceholderTable()  # noqa: SLF001  # this class's own copy
         return clone
 
-    @property
-    def numbers_placeholders(self) -> bool:
-        return self._placeholders is not None
-
     def for_evidence(self) -> Redactor:
         """A copy that writes each rule's `replace`, for the artifacts of a `numbered` redactor."""
         if self._placeholders is None:
