@@ -399,3 +399,9 @@ def test_css_tap_keeps_a_covered_match_that_vanished_on_the_last_poll() -> None:
 
 def test_a_point_selector_without_css_still_fits_a_plain_position() -> None:
     assert Exists(sel=PointSelector(id="a")).sel.as_selector() == {"id": "a"}
+
+
+def test_a_non_mapping_selector_fails_as_a_type_error_not_a_crash() -> None:
+    # The allow-list check passes anything but a mapping through, so pydantic reports the bad shape.
+    with pytest.raises(ValidationError, match="valid dictionary"):
+        _step({"type": {"into": "search", "text": "x"}})
