@@ -26,7 +26,7 @@ class RenderSettle(_Model):
     # A cell counts as changed when its luminance differs by more than this.
     tolerance: int = Field(default=4, ge=0, le=254, strict=True)
     # The changed fraction of the screen that ends the onset phase.
-    onset_area: float = Field(default=0.001, alias="onsetArea", gt=0, le=1)
+    onset_area: float = Field(default=0.0025, alias="onsetArea", gt=0, le=1)
     # The changed fraction of the screen the quiet phase must stay below.
     quiet_area: float = Field(default=0.01, alias="quietArea", gt=0, le=1)
     # Seconds without such a change that end the quiet phase.
@@ -35,14 +35,14 @@ class RenderSettle(_Model):
     min_samples: int = Field(default=3, alias="minSamples", ge=1, le=1000, strict=True)
     # Seconds the onset phase may spend.
     onset_timeout: float = Field(
-        default=1.0,
+        default=2.0,
         alias="onsetTimeout",
         gt=0,
         json_schema_extra={"maximum": MAX_ONSET_TIMEOUT_SECONDS},
     )
     # The `scroll` handler's thresholds, as fractions of the scrolled region rather than the screen.
-    region_onset_area: float = Field(default=0.03, alias="regionOnsetArea", gt=0, le=1)
-    region_quiet_area: float = Field(default=0.03, alias="regionQuietArea", gt=0, le=1)
+    region_onset_area: float = Field(default=0.01, alias="regionOnsetArea", gt=0, le=1)
+    region_quiet_area: float = Field(default=0.01, alias="regionQuietArea", gt=0, le=1)
 
     @field_validator("onset_timeout")
     @classmethod

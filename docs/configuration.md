@@ -1509,13 +1509,13 @@ targets:
 |---|---|---|
 | `cellSize` | 4 | The edge of one grid cell, in points on iOS and dp on Android |
 | `tolerance` | 4 | A cell counts as changed above this luminance difference |
-| `onsetArea` | 0.001 | The changed fraction of the screen that ends the onset phase |
+| `onsetArea` | 0.0025 | The changed fraction of the screen that ends the onset phase |
 | `quietArea` | 0.01 | The changed fraction the quiet phase must stay below |
 | `quietWindow` | 0.5 | Seconds without such a change |
 | `minSamples` | 3 | Comparisons the quiet phase needs since the last change |
-| `onsetTimeout` | 1.0 | Seconds the onset phase may spend, at most 10 |
-| `regionOnsetArea` | 0.03 | `scroll`: the changed fraction of the scrolled region that counts as motion |
-| `regionQuietArea` | 0.03 | `scroll`: the changed fraction of the region below which it is still |
+| `onsetTimeout` | 2 | Seconds the onset phase may spend, at most 10 |
+| `regionOnsetArea` | 0.01 | `scroll`: the changed fraction of the scrolled region that counts as motion |
+| `regionQuietArea` | 0.01 | `scroll`: the changed fraction of the region below which it is still |
 
 ## Selecting from the CLI
 

@@ -1048,13 +1048,13 @@ targets:
 |---|---|---|
 | `cellSize` | 4 | グリッドの 1 セルの辺。iOS は pt、Android は dp |
 | `tolerance` | 4 | この輝度差を超えたセルを変化とみなす |
-| `onsetArea` | 0.001 | onset の段階を終える、画面の変化割合 |
+| `onsetArea` | 0.0025 | onset の段階を終える、画面の変化割合 |
 | `quietArea` | 0.01 | quiet の段階で下回る必要がある変化割合 |
 | `quietWindow` | 0.5 | その変化がない状態を保つ秒数 |
 | `minSamples` | 3 | 直前の変化以降に必要な比較回数 |
-| `onsetTimeout` | 1.0 | onset の段階に使える秒数。上限は 10 |
-| `regionOnsetArea` | 0.03 | `scroll`：移動とみなす、スクロール領域の変化割合 |
-| `regionQuietArea` | 0.03 | `scroll`：静止とみなす、スクロール領域の変化割合の上限 |
+| `onsetTimeout` | 2 | onset の段階に使える秒数。上限は 10 |
+| `regionOnsetArea` | 0.01 | `scroll`：移動とみなす、スクロール領域の変化割合 |
+| `regionQuietArea` | 0.01 | `scroll`：静止とみなす、スクロール領域の変化割合の上限 |
 
 ## CLI からの選択
 

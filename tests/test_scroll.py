@@ -401,8 +401,8 @@ def test_the_bound_stays_silent_about_observation_when_the_region_was_observable
 class _GridDriver(_ClippedDriver):
     """The clipped region above on a backend with the render grid, beside a caret that blinks.
 
-    The grid is 10 x 10 cells over the whole screen. Content paints its first 90 cells from the scroll
-    offset, and the caret flips one cell on every capture.
+    The grid is 20 x 20 cells over the whole screen. Content paints all but the last cell from the
+    scroll offset, and the caret flips that last cell on every capture, which is 0.25 percent.
     """
 
     def __init__(self, content_h: float) -> None:
@@ -418,9 +418,9 @@ class _GridDriver(_ClippedDriver):
         caret = 255 if self.captured % 2 else 0
         return base.RenderGrid(
             cell_points=cell_points,
-            columns=10,
-            rows=10,
-            luma=bytes([shade] * 90 + [0] * 9 + [caret]),
+            columns=20,
+            rows=20,
+            luma=bytes([shade] * 399 + [caret]),
             captured_at=self.captured,
         )
 
@@ -465,7 +465,7 @@ def test_a_grid_the_lease_cannot_capture_falls_back_to_the_checksum() -> None:
 
 
 def test_the_scope_hands_the_targets_thresholds_to_the_loop() -> None:
-    # A threshold below the caret's one cell in a hundred keeps the screen from ever settling.
+    # A threshold below the caret's one cell in four hundred keeps the screen from ever settling.
     driver = _GridDriver(content_h=_VIEWPORT[1])
     strict = RenderSettle(regionQuietArea=0.001, regionOnsetArea=0.001)
     with scroll.render_settle_scope(strict):
@@ -1023,9 +1023,9 @@ def test_a_grid_that_never_settles_gives_the_loop_nothing(monkeypatch: pytest.Mo
             self.captured += 1
             return base.RenderGrid(
                 cell_points=cell_points,
-                columns=10,
-                rows=10,
-                luma=bytes([self.captured % 2 * 200] * 100),
+                columns=20,
+                rows=20,
+                luma=bytes([self.captured % 2 * 200] * 400),
                 captured_at=self.captured,
             )
 

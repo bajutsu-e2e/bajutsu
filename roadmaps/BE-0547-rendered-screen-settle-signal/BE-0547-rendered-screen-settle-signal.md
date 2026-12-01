@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0547") |
-| Implementing PR | [#2691](https://github.com/bajutsu-e2e/bajutsu/pull/2691) (unit 2), [#2705](https://github.com/bajutsu-e2e/bajutsu/pull/2705) (units 1, 3–10) |
+| Implementing PR | [#2691](https://github.com/bajutsu-e2e/bajutsu/pull/2691) (unit 2), [#2704](https://github.com/bajutsu-e2e/bajutsu/pull/2704) (unit 1), [#2705](https://github.com/bajutsu-e2e/bajutsu/pull/2705) (units 3–10) |
 | Topic | Driver & backend architecture |
 | Related | [BE-0029](../BE-0029-visual-regression-assertions/BE-0029-visual-regression-assertions.md), [BE-0310](../BE-0310-ios-accessibility-screen-change-readiness/BE-0310-ios-accessibility-screen-change-readiness.md), [BE-0329](../BE-0329-scroll-observed-motion-decisions/BE-0329-scroll-observed-motion-decisions.md), [BE-0332](../BE-0332-read-lag-barrier/BE-0332-read-lag-barrier.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md), [BE-0505](../BE-0505-adb-read-lag-attempt-bound/BE-0505-adb-read-lag-attempt-bound.md) |
 <!-- /BE-METADATA -->
@@ -226,9 +226,10 @@ in the last quiet window. The reason also names the bounding box of that area, a
 wait timeout: renderSettled (5s): 41% of the screen still changing in (0,88)–(402,760)
 ```
 
-`onsetArea` stays small, so that a toggle counts as an onset. It still sits above the largest
+`onsetArea` stays small, so that a switch counts as an onset. A fainter control, such as a
+button-style toggle, may end phase 1 by the cap instead. The threshold still sits above the largest
 motion that an idle screen shows on its own. A caret then cannot end phase 1 by itself. Unit 1
-measures that motion. `quietArea` sits higher, so that a caret, a spinner, or a clock does not hold
+measured that motion. `quietArea` sits higher, so that a caret, a spinner, or a clock does not hold
 phase 2 open. Phase 2 thus accepts a screen whose own
 small motion goes on. That tolerance is the purpose of the threshold, and the audit shows its size.
 
@@ -237,16 +238,19 @@ small motion goes on. That tolerance is the purpose of the threshold, and the au
 `targets.<name>.renderSettle` holds the parameters. Each default comes from the Unit 1
 measurements.
 
-| Key | Meaning |
-|---|---|
-| `cellSize` | The edge of one cell, in points on iOS and dp on Android |
-| `tolerance` | The luminance difference of one cell that counts as a change |
-| `onsetArea` | The changed fraction that ends phase 1 |
-| `quietArea` | The changed fraction that phase 2 must stay below |
-| `quietWindow` | The seconds without such a change that end phase 2 |
-| `minSamples` | The grid comparisons that phase 2 requires since the last change |
-| `onsetTimeout` | The seconds that phase 1 may spend, capped by the schema |
-| `regionOnsetArea`, `regionQuietArea` | The two thresholds of the `scroll` handler, as fractions of the scrolled region |
+| Key | Default | Meaning |
+|---|---|---|
+| `cellSize` | 4 | The edge of one cell, in points on iOS and dp on Android |
+| `tolerance` | 4 | The luminance difference of one cell that counts as a change |
+| `onsetArea` | 0.0025 | The changed fraction that ends phase 1 |
+| `quietArea` | 0.01 | The changed fraction that phase 2 must stay below |
+| `quietWindow` | 0.5 | The seconds without such a change that end phase 2 |
+| `minSamples` | 3 | The grid comparisons that phase 2 requires since the last change |
+| `onsetTimeout` | 2 | The seconds that phase 1 may spend, capped by the schema |
+| `regionOnsetArea` | 0.01 | The onset threshold of the `scroll` handler, as a fraction of the scrolled region |
+| `regionQuietArea` | 0.01 | The quiet threshold of the `scroll` handler, as a fraction of the scrolled region |
+
+The [Unit 1 report](misc/render-settle/README.md) records the data and the limits of each default.
 
 The schema caps `onsetTimeout`, as it caps the `sleep` step. The cap exit spends the whole window
 on an action with no visible effect. A step cannot override these values. Thresholds scattered
@@ -344,17 +348,21 @@ longer blocks a judgment. A driver without the capability keeps the exact checks
 
 Log:
 
-- [#2691](https://github.com/bajutsu-e2e/bajutsu/pull/2691), 2026-12-01: Unit 2. Added `RenderGrid`, `ChangedArea`, `changed_area`, `Capability.RENDER_GRID`,
-  and the `RenderGridProvider` protocol, tested over synthetic grids. No backend advertises the
-  capability yet. Two points the design text left open:
-  - `changed_area` treats grids with different cell sizes as a full change, like grids of different
-    shapes.
-  - The capability tables in `docs/drivers.md` and `docs/platform-parity.md` carry the new row now,
-    since a test requires one for every capability token.
+- [#2691](https://github.com/bajutsu-e2e/bajutsu/pull/2691), 2026-12-01: Unit 2. Added
+  `RenderGrid`, `ChangedArea`, `changed_area`, `Capability.RENDER_GRID`, and the
+  `RenderGridProvider` protocol. Synthetic grids test them. No backend advertises the capability
+  yet. Two points the design text left open:
+  - `changed_area` treats grids with different cell sizes as a full change. Grids of different
+    shapes count the same way.
+  - The capability tables in `docs/drivers.md` and `docs/platform-parity.md` carry the new row now.
+    A test requires one row for every capability token.
+- [#2704](https://github.com/bajutsu-e2e/bajutsu/pull/2704), 2026-12-01: Unit 1. The showcase app
+  ran on the iOS Simulator and the Android emulator. Every default now comes from that data. The
+  report in `misc/render-settle/` records the limits. The `onsetArea` text now promises a switch.
+  The Android button-style toggle changes less than the iOS clock does.
 
-- [#2705](https://github.com/bajutsu-e2e/bajutsu/pull/2705), 2026-12-01: Units 1 and 3 to 10.
-  - Measured the showcase app and derived the defaults, recorded under `misc/render-settle/`. The
-    showcase has no spinner, so none was measured.
+- [#2705](https://github.com/bajutsu-e2e/bajutsu/pull/2705), 2026-12-01: Units 3 to 10.
+  - Took the `renderSettle` defaults from the Unit 1 measurements of #2704.
   - Served `/render-grid` from the Android resident server and the XCUITest runner. The iOS
     computation goes through Accelerate, since a Swift loop in the Debug runner took about a second.
   - Added `renderSettle`, `until: renderSettled`, the `render-wait` audit finding, and the grid in
@@ -367,7 +375,6 @@ Log:
   - The wait reads no element tree, so the system-alert guard and `interrupts` do not act during it.
   - A physical iPhone does not advertise `renderGrid`. Nothing has measured one.
   - A `scroll` whose grid capture raises falls back to the exact screenshot checksum.
-  - Unit 1 measured through each backend's own `render_grid`, not from full screenshots.
   - The failing on-device wait uses a blinking caret with strict thresholds. The showcase has no
     screen that animates in full. The scroll case checks the render judgment alone, not a whole
     `scroll` step.
