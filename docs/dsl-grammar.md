@@ -69,6 +69,7 @@ graph LR
   ST -->|assert| AS
   ST -->|use| CMP["Component"]
   ST -->|group| GRP["Group"]
+  ST -->|parallel| PAR["Parallel"]
   ST -->|web| WEB["Web"]
   ST -->|app| APP["App"]
   ST -->|capture| CT["CaptureToken"]
@@ -77,6 +78,7 @@ graph LR
   ST -->|setMocks| MK
   CMP -->|steps| ST
   GRP -->|steps| ST
+  PAR -->|steps| ST
   WEB -->|within| SEL
   WEB -->|steps| ST
   APP -->|steps| ST
@@ -260,7 +262,7 @@ Action    ::=
   | { relaunch:    { env?: map(string,string), args?: list(string) } }
   | { setLocation: { lat: number, lon: number } }
   | { push:        { payload: map(string,any) } }          # APNs payload, e.g. {aps:{alert:"…"}}; needs an `aps` object, `aps.alert` a string or {title?: string, body?: string}, at most 4,096 bytes of default json.dumps text (BE-0498)
-  | { http:        { method?: string, url: string, headers?: map(string,string), body?: string, status?: integer, timeout?: number, saveBody?: string } }  # method default GET; saveBody → vars.<name>; timeout repeats the request until status (BE-0515)
+  | { http:        { method?: string, url: string, headers?: map(string,string), body?: string, status?: integer, timeout?: number, saveBody?: string, saveStatus?: string } }  # method default GET; saveBody / saveStatus → vars.<name>; timeout repeats the request until status (BE-0515)
   | { totp:        { secret: string, into?: { var: string }, name?: string, minRemaining?: integer } }  # RFC 6238 OTP → vars.<var> (secret is base32); name registers the secret for `otp` (into and/or name required); minRemaining 1–30 (needs into): wait for the next 30s window when fewer seconds are left (BE-0474)
   | { otp:         { from: string, into: { var: string }, minRemaining?: integer } }  # current code of the generator a totp step registered as `from` → vars.<var>; minRemaining as for totp
   | { email:       { match: { to?: string, subject?: string, subjectMatches?: string }, extract: { var: string, bodyMatches: string }, timeout: number } }  # poll mailbox → vars.<var>
@@ -279,6 +281,7 @@ Action    ::=
   | { clearStatusBar:   {} }                               # restore the live status bar
   | { use:         { component: string, with?: map(string,string) } }   # macro (§6.2; no modifier but target)
   | { group:       <Group> }                                            # named run of steps, folded in report.html (§6.2; no capture/extract; does not nest)
+  | { parallel:    <Parallel> }                                         # `http` steps sent at the same time (BE-0522)
   | { if:          <If> }                                               # conditional (no capture/extract)
   | { forEach:     <ForEach> }                                          # loop (no capture/extract)
   | { web:         <Web> }                                              # enter a WebView's DOM context (BE-0037; no capture/extract)
@@ -288,6 +291,7 @@ Action    ::=
 Group ::= { name: string, steps: list(<Step>) }   # both required, non-empty; compile-time macro, gone before `run` (§6.2)
 If ::= { condition: <Assertion>, then: list(<Step>), else?: list(<Step>) }
 ForEach ::= { sel: <Selector>, as: string, steps: list(<Step>) }
+Parallel ::= { steps: list(<Step>), statusCounts?: map(integer, integer) }   # 2–32 `http` steps; statusCounts sums to their number (BE-0522)
 Web ::= { within: <Selector>, steps: list(<Step>) }
     # `within` resolves natively to exactly one WKWebView host; nested `steps` address the
     # normalized DOM (`data-testid` → Element.identifier), not the native accessibility tree.
@@ -500,6 +504,8 @@ error. The table is the **authoritative list of "exactly one", "at least one", a
 | `AttributeMatch` (`attribute`) | **exactly one** of `equals` / `contains` / `matches` / `absent: true` (`absent: false` is rejected); `name` a non-empty, valid HTML attribute name | `scenario/models/assertions/attribute_match.py` |
 | `RequestMatch` | **≥ 1** of `method`/`url`/`urlMatches`/`path`/`pathMatches`/`query`/`body`/`status`/`bodyMatches` (`count` is not a match field); a `query`/`body` dictionary is non-empty and holds only quoted scalars, `$matches`/`$exists` operator maps, and (in `body`) nested maps and lists | `scenario/models/assertions.py` |
 | `EventMatch` (`event`) | **≥ 1** of `method`/`url`/`urlMatches`/`path`/`pathMatches`/`query`/`body` | `scenario/models/assertions.py` |
+| `Parallel` | **2–32** `steps`, each an `http` step with no modifier besides `name` / `from`, no `status`, and no `timeout`; no two saves naming one variable; `statusCounts`, when set, sums to the number of steps (BE-0522) | `scenario/models/steps/parallel.py` |
+| `HttpRequest` | `saveStatus` and `saveBody` name different variables (BE-0522) | `scenario/models/actions/http_request.py` |
 | `CountOp` (`event.count`) | **exactly one** of `equals` / `atLeast` / `atMost` | `scenario/models/assertions.py` |
 | `Assertion.requestSequence` | **≥ 1** item | `scenario/models/assertions.py` |
 | `Trigger` (`capturePolicy[].on`) | **exactly one** of `action` / `event` / `result`; `idMatches` only **with** `action` | `scenario/models/evidence.py` |

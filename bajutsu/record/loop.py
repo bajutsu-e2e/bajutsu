@@ -15,6 +15,7 @@ from typing import Literal
 
 from bajutsu.common.agents.protocols import Agent, HumanValueClass, Observation, Proposal
 from bajutsu.common.analytics import usage as _usage
+from bajutsu.common.cancellation import not_cancelled
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.elements import shows_app_ui
 from bajutsu.common.handoff import Handoff, HandoffRequest, HumanHandoffUnavailable
@@ -26,6 +27,7 @@ from bajutsu.common.orchestrator import (
     _do_action,
     _wait,
 )
+from bajutsu.common.orchestrator.actions.handlers.parallel import _do_parallel
 from bajutsu.common.orchestrator.types import SelectionState
 from bajutsu.common.scenario import Assertion, Scenario, Selector, Step
 from bajutsu.common.scenario.models.actions import bypass_hint
@@ -381,6 +383,13 @@ def execute(
         assert step.sleep is not None
         # The pause stands in for a delay nothing on screen shows, so a replay honors it too.
         clock.sleep(step.sleep.seconds)
+    elif kind == "parallel":
+        # No registered handler: replayed as the run loop runs it, so the requests still happen
+        # and a step that does not pass stops an `enrich` replay (BE-0522).
+        assert step.parallel is not None
+        failure = _do_parallel(step.parallel, None, clock, not_cancelled, [])
+        if failure:
+            raise base.SelectorError(failure)
     elif kind == "assert_":
         return  # assertions are checks, not actions to perform while recording
     else:

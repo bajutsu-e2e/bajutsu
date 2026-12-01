@@ -83,8 +83,8 @@ suggestion to what is already planned, in progress, or deliberately not adopted.
    - A finding that calls for a genuine design change: the skill escalates it to you and does not
      attempt it.
 
-   The review runs for at most 3 rounds. If the findings have not converged by then, the skill
-   escalates to you.
+   The review has the same scope as CI: the full diff once, then the fixes. The skill
+   escalates anything still open to you.
 6. **Verify and (when you ask) open the PR.** `make check` keeps the gate green even for a
    docs-only change. The PR body notes that CI will allocate the real ID.
 
@@ -134,13 +134,10 @@ deterministic gate (`make check`) is the judge, never an LLM.
    [`.github/claude-review-prompt.md`](../.github/claude-review-prompt.md). These are the same
    lenses that CI's automated reviewer applies (BE-0203). The skill reads them from the contract and
    applies them to the diff in a fresh review context, not through a review command, so the pass
-   depends on no installed skill. Alongside the contract, the skill runs the built-in
-   [`simplify`](../.claude/skills) skill. For a non-trivial change, it also runs the
-   **pr-review-toolkit** agents. These are *authoring aids*: they advise the author and never judge,
-   so directive #1 holds and no LLM touches the `run`/CI path. The skill re-runs the review
-   contract against the updated diff until the pass comes back empty. It opens the PR (step 10)
-   after every real finding is fixed. The cap is 3 rounds, like step 5 above. If a real finding
-   still stands, the skill escalates to you with the PR left unopened.
+   depends on no installed skill. No other review runs. These are *authoring aids*: they advise the
+   author and never judge, so directive #1 holds and no LLM touches the `run`/CI path. The review
+   runs the same passes as step 5. The skill opens the PR (step 10) after every real finding is
+   fixed. If a real finding still stands, the skill escalates to you with the PR left unopened.
 8. **Flip the item to Implemented.** In both language files, set `Status: Implemented` and add the
    `Implementing PR` line. Nothing else needs regenerating, because the dashboard reads `Status`
    straight off the item's metadata. The directory never moves (BE-0159). The `Status` and its

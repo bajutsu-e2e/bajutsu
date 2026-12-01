@@ -78,7 +78,10 @@ itself.
   ```
 - For each comment:
   1. Read the comment and understand the request.
-  2. Make the code change if it's a targeted fix.
+  2. Fix a real defect: a correctness bug, a security hole, or a prime-directive violation. Any
+     other finding is optional. Fix it when the change is small and clearly better; otherwise decline
+     it with the reason. When you do fix one, fix every instance of the same pattern in the diff,
+     because the verification pass will not search unchanged lines.
   3. Run `make check` to verify.
   4. Reply to the comment stating the outcome and its grounds — the change you made (cite the
      file/line or commit), or, when you decline, the specific reason it does not apply. A bare
@@ -99,7 +102,9 @@ If step 2 or 3 made a change this iteration, mirror the CI "Claude review" workf
 pushing whatever hasn't shipped yet, following [`ideation`](../ideation/SKILL.md) step 5's
 two-role procedure exactly — a review/plan pass that classifies findings and never edits, then an
 implement pass that applies its instructions (BE-0347) — as separate, freshly-spawned Agent-tool
-subagents with non-overlapping instructions, judge-only and apply-only: `opus` for the
+subagents with non-overlapping instructions, judge-only and apply-only.
+A follow-up fix takes verification passes under the contract: scoped to this iteration's changes,
+posting functional defects and no prose-quality finding, repeated until one returns nothing to fix. Use `opus` for the
 review/plan pass, and for the implement pass `sonnet` when the fix stays within `roadmaps/` or
 `docs/`, `opus` when it touches product code. For a product-code fix the two land on the same
 model, so it is the separate cold spawn, not a model difference, that keeps the judge from
@@ -127,17 +132,19 @@ green and no new comments arrived), since there is nothing new to self-review or
 ### 5. Push, request a live review, and report
 
 - Push all fixes in one commit (or logical commits if changes are independent).
-- **Request the live review on demand.** The "Claude review" workflow no longer re-reviews on every
-  push (BE-0347): it runs automatically only when a pull request opens or reopens, and every later
-  pass is requested. So when this iteration pushed something and step 4's self-review came back
-  clean, ask for that pass yourself — capturing a timestamp first, because that is how the run is
-  found again below:
+- **Request a verification pass only for a product-code fix.** The "Claude review" workflow runs
+  automatically when a pull request opens or reopens, reading the whole diff. Each later request
+  checks only what changed since the previous pass. So request it only when this iteration pushed a
+  fix to product code (anything outside `docs/`, `roadmaps/`, and `*.md` files) and step 4's
+  self-review came back clean. Never post `@claude review full`; that override is the human's.
+  Capture a timestamp first, because that is how the run is found again below:
   ```bash
   REQUESTED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
   gh pr comment <PR> --body "@claude review"
   ```
-  Skip the request when nothing was pushed this iteration, or when step 4 escalated instead of
-  clearing — the PR is not yet in a stable state to review. Then confirm the review actually ran,
+  Skip the request when nothing was pushed this iteration, when only prose changed, or when step 4
+  escalated instead of clearing. A run that finds nothing pushed since the last pass still succeeds and
+  records the reason in a PR comment; treat that as a review with nothing new. Then confirm the review actually ran,
   checking the **job** rather than the run. The workflow's trusted-actor gate is a job-level `if:`,
   so a comment event creates a workflow run even when the request is dropped: the run appears,
   completed and green, with its `claude review` job merely `skipped`. Run existence proves nothing.

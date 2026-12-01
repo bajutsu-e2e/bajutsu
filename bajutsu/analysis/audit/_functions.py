@@ -116,7 +116,7 @@ def _step_selectors(step: Step) -> Iterator[tuple[str, base.Selector]]:  # noqa:
 
 
 def _nested_step_selectors(step: Step) -> Iterator[tuple[str, base.Selector]]:
-    """Selectors inside a step's own nested step list (`if` / `forEach` / `group`).
+    """Selectors inside a step's own nested step list (`if` / `forEach` / `group` / `parallel`).
 
     Split from `_step_selectors` to keep that function's branch count under the lint limit —
     `group` is compile-time-only, like `use` (BE-0030), and gone by the time a scenario reaches
@@ -134,6 +134,9 @@ def _nested_step_selectors(step: Step) -> Iterator[tuple[str, base.Selector]]:
             yield from _step_selectors(nested)
     if step.group is not None:
         for nested in step.group.steps:
+            yield from _step_selectors(nested)
+    if step.parallel is not None:
+        for nested in step.parallel.steps:
             yield from _step_selectors(nested)
 
 
@@ -239,6 +242,9 @@ def _step_findings(step: Step) -> Iterator[Finding]:
             yield from _step_findings(nested)
     if step.group is not None:
         for nested in step.group.steps:
+            yield from _step_findings(nested)
+    if step.parallel is not None:
+        for nested in step.parallel.steps:
             yield from _step_findings(nested)
 
 

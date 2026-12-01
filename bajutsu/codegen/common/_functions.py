@@ -193,6 +193,20 @@ def parse_json_todo(step: Step) -> str | None:
     return f"// TODO: parseJson(into: {names}) — runner-computed values; not generated"
 
 
+def parallel_todo(step: Step) -> str | None:
+    """The `// TODO` for a `parallel` step (BE-0522), else None.
+
+    The bajutsu runner sends the requests together and judges their statuses; no generated test does
+    either, so it renders as a labeled comment giving the count, never a URL.
+    """
+    if step.parallel is None:
+        return None
+    return (
+        f"// TODO: parallel({len(step.parallel.steps)} http requests) — "
+        "sent together by the runner; not generated"
+    )
+
+
 def totp_todo(step: Step) -> str | None:
     """The `// TODO` for a `totp` or `otp` step (BE-0046), else None.
 

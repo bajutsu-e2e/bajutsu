@@ -181,8 +181,8 @@ next round, or the live bot after the push — to raise again. This is the canon
 [`pr-followup`](../../../.apm/skills/pr-followup/SKILL.md), [`propose-and-build`](../../../.apm/skills/propose-and-build/SKILL.md),
 and [`implement-be`](../../../.apm/skills/implement-be/SKILL.md) all run it rather than restating it. The
 [`claude-review`](../../../.apm/skills/claude-review/SKILL.md) skill packages the same judge-only review/plan pass
-as a standalone, directly-invocable skill; keep the two in sync if either one's cap, taxonomy, or
-dedup rule changes.
+as a standalone, directly-invocable skill; keep the two in sync if either one's passes, taxonomy,
+or dedup rule changes.
 
 **The review/plan pass.** Spawn a fresh Agent-tool subagent on `opus` that has **not** seen this
 ideation conversation —
@@ -235,17 +235,19 @@ already done, and scope creep here is what re-opens the diff to a fresh round of
 instruction looks unsafe or wrong, report that back rather than silently deviating from it — a
 disputed instruction is the user's call, like an escalation.
 
-**The loop.** Re-run a *fresh* review/plan pass against the updated diff after non-trivial fixes,
-carrying forward this round's dismissed findings (with their rationale) into the next round's prompt
-— each round's reviewer is spawned fresh with no memory of earlier dispositions, so without this a
-dismissed false positive or trade-off would simply get re-flagged every round and never let the pass
-come back empty. Repeat until a pass comes back empty (an empty pass is a complete review, per the
-contract's own closing rule — "when nothing warrants a comment, post nothing"). "Advisory" describes
-the CI workflow's relationship to the merge gate, not license to leave a real finding unfixed here.
-Cap this at 3 rounds — an LLM-based reviewer is not fully deterministic and could keep surfacing a
-fresh marginal finding each round, possibly one its own previous fix introduced; if the 3rd round
-still returns findings, stop and let the user make the final call instead of looping further. The
-cap counts **review/plan passes**, not fix attempts.
+**The same scope as CI.** The contract's "One full pass, then verification passes" section governs
+the local review too, so the local and CI reviewers may raise the same things.
+
+1. **Full pass.** Stage the paths with `git add <paths>` before the implement pass edits them, so the
+   index holds what this pass reviewed.
+2. **Verification pass.** Only when the implement pass changed something: spawn one more fresh
+   review/plan pass, tell it this is a verification pass, and give it `git diff -- <paths>` (the
+   working tree against that index) plus the dismissed findings with their rationale. Add new files
+   with `git add -N` first. Stage the paths again, then apply what it returns.
+3. Repeat step 2 until a pass returns nothing to fix.
+
+If a verification fix is more than mechanical, or a finding stays disputed, report it to the user
+instead of reviewing again.
 
 ### 6. Verify
 

@@ -98,7 +98,7 @@ The `bajutsu/` package (Python 3.13+, pydantic v2 / typer / anthropic / pyyaml /
 | `common/drivers/zorder` | Z-order responder client: the Python side of the BajutsuKit `nativeZ` channel (BE-0355). | [drivers](drivers.md) |
 | `common/scenario/` | Scenario schema (strict pydantic validation) and YAML load / dump. Package modules: `models` / `load` / `load_expanded` / `expand` / `select` / `serialize` / `edit`. `tags` holds the tag rule that selection and a hook's `when` share (BE-0497). | [scenarios](scenarios.md) |
 | `common/assertions/` | Machine assertion evaluation, a total function that never raises. Package modules: `evaluate` / `network` / `visual` / `schema` / `_common` (BE-0250). | [selectors](selectors.md#assertion-evaluation) |
-| `common/orchestrator/` | The deterministic Tier 2 run loop (act → wait → verify). Package modules: `loop` / `waits` / `substitution` / `evidence_rules` / `actions` / `control_channel`. | [run-loop](run-loop.md) |
+| `common/orchestrator/` | The deterministic Tier 2 run loop (act → wait → verify). Package modules: `loop` / `waits` / `substitution` / `evidence_rules` / `actions` / `control_channel` / `step_exchanges`. | [run-loop](run-loop.md) |
 | `common/cancellation.py` | Cooperative cancellation (BE-0370). `CancelSource` is read-only, and the orchestrator's wait loops and the runner poll it. `RunCancelled` is the unwind exception that a poll loop raises to the nearest safe boundary. The module also holds the `SIGTERM`→event bridge that `bajutsu run`'s entry point installs. It imports nothing from Bajutsu, so the deterministic core, the CLI, and `serve` all reach it. | [run-loop](run-loop.md) |
 | `common/evidence/` | Evidence capture, split by role (BE-0257). `core`: instant / interval capture and Sinks. `intervals`: video / deviceLog as simctl child processes. `media`: a finished recording's duration, read from the file. `network`: collector and in-protocol deterministic mocks. `visual`: visual-regression image comparison. `golden`: element-tree comparison. `redaction`: labels / headers / fields and secret values. | [evidence](evidence.md) |
 | `common/report/` | `manifest.json`, JUnit XML, CTRF JSON, and interactive HTML. The package also exports a finished run's `.zip` and reloads it offline for re-rendering. Package modules: `format` / `manifest` / `ctrf` / `rows` / `panels` / `html` / `richtext` / `archive` / `load`. `from_grouping.py` is the row-grouping helper that `rows.py` builds on. | [reporting](reporting.md) |
@@ -645,7 +645,8 @@ Each red run spent about half an hour of a runner billed at 10x. BE-0361 measure
 - DSL device and system actions (iOS):
   - `background`, `clearKeychain`, `clearClipboard`.
   - `overrideStatusBar` / `clearStatusBar` (deterministic status bar).
-  - The `http` action for test-data setup and webhooks. `saveBody` stores the whole response body. An optional `timeout` (BE-0515) turns a `GET` or `HEAD` request into a condition wait. The request repeats until the response carries `status`.
+  - The `http` action for test-data setup and webhooks. `saveBody` stores the whole response body. An optional `timeout` (BE-0515) turns a `GET` or `HEAD` request into a condition wait. The request repeats until the response carries `status`. `saveStatus` stores the status as text.
+  - The `parallel` step (BE-0522) sends 2 to 32 `http` requests through one start gate. It waits for every request. Each request must get a response. With `statusCounts`, the multiset of statuses must match too. Arrival order never affects the verdict. The run loop dispatches the step itself, as it does `sleep`. The report records each request's start offset.
 - DSL `setPickerValue` (BE-0356) moves a wheel-style picker to a named row. On iOS the picker is a `UIPickerView`, or a `UIDatePicker` in a wheel mode. The step calls XCUITest's own `adjust(toPickerWheelValue:)` on the resolved wheel.
   - On Android (BE-0480) the picker is an `android.widget.NumberPicker`, spinner-mode `DatePicker` and `TimePicker` included. The adb driver resolves the wheel as it resolves a tap target. It sends the wheel's identity to the resident server's `/setPickerValue` endpoint. The server steps the wheel one row at a time through `NumberPicker`'s accessibility scroll actions. It reads the row back after each step. A 400-row cap and a deadline bound the walk. The step has no coordinate fallback.
   - The step is handle-based like `tap`, not coordinate-based like `swipe`/`drag`/`scroll`. A wheel's rows are not separately addressable elements that a coordinate drag could reliably stop on.
@@ -769,6 +770,10 @@ Each red run spent about half an hour of a runner billed at 10x. BE-0361 measure
   - Instant evidence: `screenshot`, `elements`, `actionLog`, and `rawTree`. `actionLog` carries each step's concrete actuations: the coordinate sent, the gesture's geometry, and the channel that carried it. `rawTree` carries the raw dump behind `elements`. It is opt-in, on adb and XCUITest.
   - Interval evidence: `video`, `deviceLog`, and `appTrace`.
   - The network collector (`network.json`).
+    - The file also holds each `http` step's own exchange, marked `source: "step"` (BE-0524). The run writes that entry even when network capture is off.
+    - The run loop tells a per-scenario recorder the step's phase and outcome index. The recorder lives in `common/orchestrator/step_exchanges.py`. The `http` handler reaches it through a `ContextVar`.
+    - The pipeline merges the recorder's entries with the collector's, in `startedAt` order.
+    - The sink masks each entry first. It then cuts a step's response body to 64 KiB and hashes the masked text.
   - **Visual regression**: `visual` against a baseline, where the `approve` command promotes baselines.
   - `capturePolicy` firing.
   - **Redaction applied** to logs, element trees, and network exchanges before they are written.

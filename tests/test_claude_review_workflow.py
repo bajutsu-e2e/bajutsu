@@ -68,3 +68,39 @@ def test_the_review_prompt_is_supplied_on_every_event() -> None:
     prompt = step["with"]["prompt"]
     assert "github.event_name" not in prompt
     assert ".github/claude-review-prompt.md" in prompt
+
+
+def test_the_status_report_follows_the_review_whatever_its_result() -> None:
+    """Without ``always()`` a failed review would stay shown as in progress."""
+    job = _workflow()["jobs"]["review"]
+    names = [s.get("name") for s in job["steps"]]
+    assert names.index("Report the review status") > names.index("Run the advisory Claude review")
+    step = _step(job, "Report the review status")
+    assert step["if"].startswith("always()")
+    assert step["env"]["OUTCOME"] == "${{ steps.review.outcome }}"
+    assert _step(job, "Run the advisory Claude review")["id"] == "review"
+
+
+def test_the_status_comment_never_fails_the_advisory_job() -> None:
+    """A failed status comment must not turn the advisory review check red."""
+    step = _step(_workflow()["jobs"]["review"], "Report the review status")
+    assert step["continue-on-error"] is True
+
+
+def test_only_the_status_script_comments_on_the_pull_request() -> None:
+    """A second step posting its own note would bring back several status comments."""
+    runs = [s.get("run", "") for s in _workflow()["jobs"]["review"]["steps"]]
+    assert not any("issues/$PR/comments" in run for run in runs)
+
+
+def test_every_finding_filter_shares_one_prefix() -> None:
+    """A filter with its own copy of the prefix could drift from the status script's."""
+    job = _workflow()["jobs"]["review"]
+    prefix = job["env"]["FINDING_PREFIX"]
+    # The contract defines the prefix the reviewer emits; a reworded contract with a stale copy here
+    # would make every filter match nothing and every pass look clean.
+    contract = (WORKFLOW.parent.parent / "claude-review-prompt.md").read_text(encoding="utf-8")
+    assert f"`{prefix} — `" in contract
+    runs = [s.get("run", "") for s in job["steps"]]
+    assert not any('startswith("' in run for run in runs)
+    assert sum(run.count("startswith(env.FINDING_PREFIX)") for run in runs) == 1

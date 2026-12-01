@@ -606,13 +606,16 @@ merits. The review/plan role is narrower. It classifies findings against a fixed
 the local loop, and never reviews a pull request as a whole. The two rows answer different
 questions.
 
-**The CI trigger narrows to match.** The local pass now converges before a push, so the
-[`claude-review`](../.github/workflows/claude-review.yml) workflow no longer re-reviews on every
-push. It runs automatically when a pull request opens or reopens. Every later pass is requested
-with an `@claude review` comment — typically by `pr-followup` itself, once its own self-review
-comes back clean. The workflow stays rather than being removed, because two paths never reach the
-local pass and would otherwise get no review at all: a fork pull request, whose `pull_request` run
-carries no secrets by design, and any commit pushed outside these skills.
+**Local and CI reviews share one scope.** Both follow the contract: a full pass, then verification
+passes over the fixes. The local review runs no other reviewer.
+
+**The CI trigger narrows to match.** The local pass now converges before a push. The
+[`claude-review`](../.github/workflows/claude-review.yml) workflow stopped reviewing on every
+push. It runs automatically when a pull request opens or reopens. Later passes need an
+`@claude review` comment, which `pr-followup` posts after a product-code fix. The workflow stays in place because two paths never reach the local pass:
+
+- a fork pull request, whose `pull_request` run carries no secrets by design
+- a commit pushed outside these skills
 
 ## Authoring and shipping roadmap items: the three skills
 
@@ -847,22 +850,42 @@ request from a branch in this repository automatically. The credential is a Clau
 subscription token, or an Amazon Bedrock role plus a `BEDROCK_MODEL_ID` variable. The
 [`claude-review`](../.github/workflows/claude-review.yml) workflow runs the review.
 
-It reviews when a PR opens or reopens, and after that whenever someone requests a pass (BE-0347 —
-see **On demand** below). It deliberately does **not** re-review on every push. It reviews against
-the [`.github/claude-review-prompt.md`](../.github/claude-review-prompt.md) contract and posts
-inline line-level comments, with `suggestion` blocks where a fix is mechanical. It posts inline
-findings and no top-level summary, since a fresh summary from each of a PR's runs would leave
-stale, contradictory overviews on it.
+It reviews when a PR opens, and on a reopen with something new to read. Someone
+requests each later pass (BE-0347; see **On demand**
+below), in the scope described next. It does not re-review on every push. It reviews against the
+[`.github/claude-review-prompt.md`](../.github/claude-review-prompt.md) contract. It posts inline
+line-level comments, with `suggestion` blocks where a fix is mechanical. It posts no top-level
+summary. A fresh summary from each run would leave stale overviews on the PR.
 
-Two measures stop the reviewer from repeating the same findings across runs while still missing
-nothing:
+The PR carries **one status comment** for the review. Deterministic workflow code writes it, not the
+reviewer. While a run lasts, the comment says that a review is in progress. Afterwards it gives one
+of these results:
 
-- Each run reads the **full diff**, so no changed line goes unreviewed.
-- Each run is also handed every finding **already posted** on the PR (via the API, no PR-head
-  checkout), with instruction never to re-post one.
+- the reviewed commit and the number of new findings
+- why the workflow skipped a request
+- that the run did not finish
 
-The reviewer dedupes by suppressing repeats, not by narrowing what it looks at. A genuinely new
-issue is still raised even on code an earlier run overlooked.
+It also counts the passes so far.
+GitHub cannot move a comment, so the workflow deletes the old one
+and posts a new one at the start and end of each run. The latest status then sits at the bottom of
+the timeline.
+
+A pull request gets **one full pass, then verification passes**. A reviewer asked to find everything
+never runs out of findings. Re-reading the whole diff each time does not converge.
+
+| Pass | Reads | Posts |
+|---|---|---|
+| First | the full diff | findings from every lens |
+| Later | changes since the previous pass | functional defects |
+
+A functional defect means a correctness bug, a security hazard, or a prime-directive violation. A
+comment that starts a line with `@claude review full` forces another full pass. The workflow skips a request that
+follows no new push. The number of passes has no limit.
+
+[`scripts/claude_review_pass.py`](../scripts/claude_review_pass.py) enforces that scope. It keeps the
+count in that status comment. An unsuccessful run counts no pass. Each pass also
+receives the findings already posted, with the instruction never to re-post one. The trade-off is
+deliberate. A problem the first pass missed on an unchanged line goes unraised.
 
 Until a credential is provisioned, the workflow is a dormant green no-op. It posts nothing and
 never blocks. A PR with no review yet therefore means the Environment isn't configured.
@@ -892,11 +915,10 @@ sole merge arbiters, because this is a reviewer, not a judge (prime directive 1)
 comments exactly as you would any reviewer's, under the reply rules above.
 
 - **On demand.** Every pass after the open/reopen review is requested. A maintainer or
-  collaborator writes `@claude review` on the PR (or in a review-thread reply). `pr-followup` does
-  the same automatically once its own self-review of a pushed fix comes back clean. A requested
-  pass is the same review as an automatic one: it gets the same contract, the same severity floor,
-  and the same prior-findings dedup. A thread reply therefore also runs a full pass rather than
-  answering that thread alone.
+  collaborator writes `@claude review` on the PR, or in a review-thread reply. `pr-followup` does
+  the same once a pushed product-code fix passes its self-review. A requested pass gets the same
+  contract and prior-findings list, in the scope described above. A thread reply also runs a
+  pass rather than answering that thread alone.
 
   This path is gated to trusted actors (OWNER / MEMBER / COLLABORATOR), because comment events run
   with repo secrets even on fork PRs. `@claude review` from anyone else is ignored. GitHub shows
@@ -918,19 +940,16 @@ comments exactly as you would any reviewer's, under the reply rules above.
   That is admin state a PR cannot carry (the same shape as the branch-protection ruleset edits
   BE-0122 and BE-0089 call out), so it is an explicit manual step.
 
-### Wording-only findings are fixed like any other (BE-0343, retired)
+### Which findings to fix
 
-Two of the reviewer's lenses judge wording alone: Japanese prose quality, and its English
-`docs/*.md`/roadmap-prose counterpart. A finding from either carries the same plain `(non-blocking)`
-decoration every other finding does, and a `suggestion` block wherever the fix is mechanical. Fix it
-the way you fix any other review comment. Push the rewrite to the same pull request that raised it,
-then reply and resolve the thread, under the rules above.
+Every finding is advisory. Fix a real defect: a correctness bug, a security hazard, or a
+prime-directive violation. For any other finding, fix it or decline it with a stated reason. Then
+reply and resolve the thread, under the rules above. A finding outside the pull request's scope
+becomes a GitHub Issue.
 
-BE-0343 used to route such a finding through an automated companion pull request instead. That was
-a second branch and pull request, opened against your own, that shipped the fix without re-running
-your pull request's CI. A later item retired that automation. A companion pull request is a second
-pull request every contributor has to separately notice, review, and merge, and that standing cost
-outweighed the occasional CI cycle it was built to save.
+The two prose-quality lenses cover documentation in both languages. They run in the first
+pass. A wording fix goes to the same pull request. BE-0343 once opened a companion pull request for
+such fixes, and that automation no longer exists.
 
 ### The scheduled refreshers (Claude Code, BE-0222)
 

@@ -9,6 +9,7 @@ from bajutsu.common.drivers.actuation import Actuation
 from bajutsu.common.evidence import Artifact
 
 from .alert_event import AlertEvent
+from .parallel_exchange import ParallelExchange
 from .system_alert_tap import SystemAlertTap
 
 
@@ -55,6 +56,9 @@ class StepOutcome:
     # jump (BE-0474). Evidence only: `ok` and `reason` are untouched, so a passing step never carries
     # failure text. Plural so a later item can add its own note beside this one.
     warnings: tuple[str, ...] = ()
+    # One record per request of a `parallel` step, in child order (BE-0522). Evidence only. Empty for
+    # every other action, and for a `parallel` step that never saw all its requests finish.
+    parallel_exchanges: list[ParallelExchange] = field(default_factory=list)
     # Set by the step loop's reactive check when a driver positively confirmed the app under test had
     # crashed while settling this step (BE-0424). `pipeline.py` scans every phase's outcomes for it to
     # decide whether to write an `app-crash/` directory. At most one outcome per scenario carries it:

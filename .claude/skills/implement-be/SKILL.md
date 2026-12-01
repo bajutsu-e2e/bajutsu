@@ -282,10 +282,9 @@ judge — the gate (step 9) is still the only verdict, and no LLM touches the `r
 
 **Read [`references/self-review.md`](references/self-review.md) now and follow it.** It holds the
 two-role procedure (a judge-only review/plan pass, then an implement pass), the two inputs that
-differ from `ideation`'s, the specialized review lenses, and the loop's 3-round cap.
+differ from `ideation`'s, and the passes that end the review.
 
-If this host offers no Agent tool or no `pr-review-toolkit` — a subagent running this skill has
-neither — apply the review contract to the diff yourself and record in your report that the pass ran
+If this host offers no Agent tool — a subagent running this skill has none — apply the review contract to the diff yourself and record in your report that the pass ran
 single-handed. A degraded review beats a skipped one.
 
 **Don't open the PR (step 10) until that pass is clear.**
@@ -447,8 +446,7 @@ rather than a repeat of your investigation.
   small, settled item: author the proposal and implement it together in one BE-creation PR,
   reusing this skill's steps 3–9 against the still-placeholder item (CI allocates the id on merge).
 - [`.github/claude-review-prompt.md`](../../../.github/claude-review-prompt.md) — the review
-  contract step 7 applies to the diff, alongside the `pr-review-toolkit` lenses it names. They
-  advise the author; only `make check` judges.
+  contract step 7 applies to the diff. It advises the author; only `make check` judges.
 - [`references/self-review.md`](references/self-review.md) and
   [`references/pr-followup-loop.md`](references/pr-followup-loop.md) — the depth behind steps 7
   and 12, loaded at those steps rather than up front.

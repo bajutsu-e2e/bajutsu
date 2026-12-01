@@ -126,7 +126,10 @@ def _run_backend(results: list[RunResult]) -> str:
 # v20 (BE-0520): a scenario carries "device_notes" — what the run observed about the device under a
 # result that did not pass, e.g. a video recording that never confirmed it started. Evidence only.
 # Absent on an older run, which a reader treats as nothing observed.
-SCHEMA_VERSION = 20
+# v21 (BE-0522): a `parallel` step carries "parallel_exchanges" — per request, its position among
+#   the children, its start offset and duration, and its status or the kind of its error. Evidence
+#   only. Empty on every other step and absent on older runs, which a reader treats as none.
+SCHEMA_VERSION = 21
 
 # How the run matrix heads the column of a run no condition formed: a scenario without conditions,
 # run in an invocation where other scenarios' conditions formed runs.

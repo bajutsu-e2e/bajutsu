@@ -22,6 +22,7 @@ from .interrupt import (
     system_alert_entries,
     tip_kit_entry,
 )
+from .parallel import Parallel
 from .step import _STEP_ACTIONS as _STEP_ACTIONS
 from .step import _UNSAFE_STEP_NAME_CHARS as _UNSAFE_STEP_NAME_CHARS
 from .step import Step
@@ -37,6 +38,7 @@ __all__ = [
     "If",
     "Interrupt",
     "InterruptEntry",
+    "Parallel",
     "Step",
     "SystemAlertInterrupt",
     "TipKitInterrupt",
@@ -52,6 +54,7 @@ __all__ = [
 If.model_rebuild()
 ForEach.model_rebuild()
 Group.model_rebuild()
+Parallel.model_rebuild()
 Interrupt.model_rebuild()
 SystemAlertInterrupt.model_rebuild()
 TipKitInterrupt.model_rebuild()

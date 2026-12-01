@@ -527,6 +527,16 @@ def _check_target_requirements(scenario: Scenario) -> None:  # noqa: C901
                     top=top,
                     entry_target=entry_target,
                 )
+            if step.parallel is not None:
+                # The children run against the `parallel` step's own target, so they are walked
+                # the way a `group:`'s are (BE-0522).
+                walk_steps(
+                    step.parallel.steps,
+                    mode=mode,
+                    caller=step.target or caller,
+                    primary=primary,
+                    entry_target=entry_target,
+                )
             if step.web is not None:
                 walk_steps(step.web.steps, mode="forbidden")
             if step.app is not None:

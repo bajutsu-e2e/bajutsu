@@ -67,6 +67,7 @@ graph LR
   ST -->|assert| AS
   ST -->|use| CMP["Component"]
   ST -->|group| GRP["Group"]
+  ST -->|parallel| PAR["Parallel"]
   ST -->|web| WEB["Web"]
   ST -->|app| APP["App"]
   ST -->|capture| CT["CaptureToken"]
@@ -75,6 +76,7 @@ graph LR
   ST -->|setMocks| MK
   CMP -->|steps| ST
   GRP -->|steps| ST
+  PAR -->|steps| ST
   WEB -->|within| SEL
   WEB -->|steps| ST
   APP -->|steps| ST
@@ -258,7 +260,7 @@ Action    ::=
   | { relaunch:    { env?: map(string,string), args?: list(string) } }
   | { setLocation: { lat: number, lon: number } }
   | { push:        { payload: map(string,any) } }          # APNs ペイロード 例 {aps:{alert:"…"}}。`aps` オブジェクトが必須、`aps.alert` は文字列か {title?: string, body?: string}、既定の json.dumps テキストで 4,096 バイト以内（BE-0498）
-  | { http:        { method?: string, url: string, headers?: map(string,string), body?: string, status?: integer, timeout?: number, saveBody?: string } }  # method 既定 GET; saveBody → vars.<name>。timeout は status が返るまで繰り返す（BE-0515）
+  | { http:        { method?: string, url: string, headers?: map(string,string), body?: string, status?: integer, timeout?: number, saveBody?: string, saveStatus?: string } }  # method 既定 GET; saveBody / saveStatus → vars.<name>。timeout は status が返るまで繰り返す（BE-0515）
   | { totp:        { secret: string, into?: { var: string }, name?: string, minRemaining?: integer } }  # RFC 6238 OTP → vars.<var>（secret は base32）。name は otp 向けにシークレットを登録する（into と name の少なくとも一方が必要）。minRemaining は 1〜30（into が必要）で、残りがそれ未満なら次の 30 秒ウィンドウを待つ（BE-0474）
   | { otp:         { from: string, into: { var: string }, minRemaining?: integer } }  # totp ステップが from の名前で登録したジェネレータの現在のコード → vars.<var>。minRemaining は totp と同じ
   | { email:       { match: { to?: string, subject?: string, subjectMatches?: string }, extract: { var: string, bodyMatches: string }, timeout: number } }  # メールボックスをポーリング → vars.<var>
@@ -277,6 +279,7 @@ Action    ::=
   | { clearStatusBar:   {} }                               # ライブのステータスバーに戻す
   | { use:         { component: string, with?: map(string,string) } }   # マクロ（§6.2。修飾子は target のみ）
   | { group:       <Group> }                                            # ステップに名前を付け、report.htmlで折りたたむ（§6.2。capture/extract 不可。入れ子不可）
+  | { parallel:    <Parallel> }                                         # 同時に送る `http` ステップ（BE-0522）
   | { if:          <If> }                                               # 条件分岐（capture/extract 不可）
   | { forEach:     <ForEach> }                                          # ループ（capture/extract 不可）
   | { web:         <Web> }                                              # WebView の DOM コンテキストに入る（BE-0037。capture/extract 不可）
@@ -286,6 +289,7 @@ Action    ::=
 Group ::= { name: string, steps: list(<Step>) }   # どちらも必須、空を許さない。コンパイル時マクロで、runの前に消える（§6.2）
 If ::= { condition: <Assertion>, then: list(<Step>), else?: list(<Step>) }
 ForEach ::= { sel: <Selector>, as: string, steps: list(<Step>) }
+Parallel ::= { steps: list(<Step>), statusCounts?: map(integer, integer) }   # `http` ステップ 2〜32 個。statusCounts の合計はその個数（BE-0522）
 Web ::= { within: <Selector>, steps: list(<Step>) }
     # `within` はネイティブに解決してちょうど1つの WKWebView ホストを指す。内側の `steps` はネイティブの
     # アクセシビリティツリーではなく、正規化された DOM（`data-testid` → Element.identifier）を対象にする。
@@ -490,6 +494,8 @@ MockResponse ::= { status?: integer, headers?: map(string,string), body?: string
 | `AttributeMatch`（`attribute`） | `equals` / `contains` / `matches` / `absent: true` の **ちょうど 1 つ**。`absent: false` は拒否します。`name` は空でない正しい HTML 属性名です | `scenario/models/assertions/attribute_match.py` |
 | `RequestMatch` | `method`/`url`/`urlMatches`/`path`/`pathMatches`/`query`/`body`/`status`/`bodyMatches` の **1 つ以上**（`count` はマッチフィールドではない）。`query`/`body` の辞書は空にできず、引用符付きのスカラー、`$matches`/`$exists` の演算子 map、（`body` では）入れ子の map とリストだけを含む | `scenario/models/assertions.py` |
 | `EventMatch`（`event`） | `method`/`url`/`urlMatches`/`path`/`pathMatches`/`query`/`body` の **1 つ以上** | `scenario/models/assertions.py` |
+| `Parallel` | `steps` は **2〜32** 個で、すべて `http` ステップ。子の修飾子は `name` / `from` だけで、`status` と `timeout` は不可。同じ変数への保存は不可。`statusCounts` を指定した場合は合計がステップ数と一致（BE-0522） | `scenario/models/steps/parallel.py` |
+| `HttpRequest` | `saveStatus` と `saveBody` は別の変数名（BE-0522） | `scenario/models/actions/http_request.py` |
 | `CountOp`（`event.count`） | `equals` / `atLeast` / `atMost` の **ちょうど 1 つ** | `scenario/models/assertions.py` |
 | `Assertion.requestSequence` | **1 件以上** | `scenario/models/assertions.py` |
 | `Trigger`（`capturePolicy[].on`） | `action` / `event` / `result` の **ちょうど 1 つ**。`idMatches` は `action` と **併用時のみ** | `scenario/models/evidence.py` |

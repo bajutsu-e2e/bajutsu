@@ -194,6 +194,11 @@ meaning after the run that produced it exits
   A note states an observation and never changes `ok` or `failure`. The list is empty on a passing
   scenario and on a run that observed nothing. Every run recorded before `schemaVersion` 20 lacks
   the list.
+- `steps[].parallel_exchanges`: one record per request of a `parallel` step
+  ([BE-0522](../roadmaps/BE-0522-parallel-http-requests/BE-0522-parallel-http-requests.md)). Each
+  holds the position, the start offset, and the duration. Each also holds the status or the kind of
+  the error. The values are evidence and never change `ok`. The list is empty on every other step.
+  Every run recorded before `schemaVersion` 21 lacks it.
 - `ignored_settings`: the settings a target's route could not apply, as `{target, key, reason}`.
   It lists each setting that the scenario put in effect and the target declared under
   `runsOn.ignoredSettings`
@@ -221,7 +226,7 @@ meaning after the run that produced it exits
 
   The stamp groups accumulated runs by identity. A verdict may flip while the fingerprint stays the
   same. Such a flip is **true flakiness** rather than an edited scenario. The stamp is pure metadata
-  and never enters `ok`. The `schemaVersion` is `3` or higher once this block can appear, and `20`
+  and never enters `ok`. The `schemaVersion` is `3` or higher once this block can appear, and `21`
   today.
 
   A `run-set` job also records `workerEnvironment`. It names the environment of the worker

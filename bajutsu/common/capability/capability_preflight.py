@@ -84,7 +84,7 @@ class _Requirement:
 
 
 def _walk_steps(steps: list[Step], prefix: str = "") -> Iterator[tuple[str, Step]]:
-    """Every step with its human-readable path, recursing into `if` / `forEach`.
+    """Every step with its human-readable path, recursing into `if` / `forEach` / `parallel`.
 
     Those blocks run at runtime (only `use` is expanded away before the run), so a construct
     nested inside them must still be seen — otherwise the preflight misses it and the run
@@ -98,6 +98,8 @@ def _walk_steps(steps: list[Step], prefix: str = "") -> Iterator[tuple[str, Step
             yield from _walk_steps(step.if_.else_ or [], f"{path} > if > else")
         if step.for_each is not None:
             yield from _walk_steps(step.for_each.steps, f"{path} > forEach")
+        if step.parallel is not None:
+            yield from _walk_steps(step.parallel.steps, f"{path} > parallel")
         # `web.steps` and `app.steps` are deliberately not recursed into. A `web:`/`app:` step
         # itself is still walked and gated (its own `_Requirement` fires wherever it sits), but
         # what happens *inside* the block is not separately visible here — a construct needing a

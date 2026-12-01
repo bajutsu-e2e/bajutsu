@@ -271,6 +271,11 @@ def _joserfc_installed() -> bool:
         return False
 
 
+def _report_scratch_dir() -> Path:
+    # Real disk beside serve's other cached trees, since a container's `/tmp` is often held in memory.
+    return _bajutsu_cache_root() / "report-scratch"
+
+
 def _provider_settings_file(runs_dir: Path) -> Path:
     """The file both backends keep the Settings panel's provider choice in (BE-0184, BE-0449).
 
@@ -614,7 +619,9 @@ def _build_server_state(  # noqa: C901
             repo,
             live_log_bus_from_env(),
             artifacts_fn=lambda org: ObjectStorageArtifactStore(
-                store, prefix=artifact_prefix(org_prefix(prefix, org))
+                store,
+                prefix=artifact_prefix(org_prefix(prefix, org)),
+                scratch_dir=_report_scratch_dir(),
             ),
         ),
         repository=repo,
@@ -676,7 +683,9 @@ def _build_server_state(  # noqa: C901
             # source of truth. Another org keeps the bucket layout, so no tenant writes into the
             # default org's tree.
             return StoreBundle(
-                artifacts=ObjectStorageArtifactStore(store, prefix=artifact_prefix(base)),
+                artifacts=ObjectStorageArtifactStore(
+                    store, prefix=artifact_prefix(base), scratch_dir=_report_scratch_dir()
+                ),
                 scenarios=local_scenarios,
                 baselines=LocalBaselineStore(baselines_dir),
                 secrets=secrets,
@@ -691,7 +700,9 @@ def _build_server_state(  # noqa: C901
         # only the session is left for the storage to supply per call.
         object_scenarios = ObjectScenarioStorage(store, partial(_apps_for_org, org), prefix=base)
         return StoreBundle(
-            artifacts=ObjectStorageArtifactStore(store, prefix=artifact_prefix(base)),
+            artifacts=ObjectStorageArtifactStore(
+                store, prefix=artifact_prefix(base), scratch_dir=_report_scratch_dir()
+            ),
             scenarios=StorageScenarioStore(LocalTreeScenarioStorage(state, object_scenarios)),
             baselines=ObjectBaselineStore(store, prefix=base),
             secrets=secrets,

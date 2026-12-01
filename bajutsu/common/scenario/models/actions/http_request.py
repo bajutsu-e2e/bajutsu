@@ -19,7 +19,8 @@ class HttpRequest(_Model):
     The response status is checked against ``status`` (if given); a mismatch
     fails the step. ``saveBody`` stores the response body text as
     ``vars.<saveBody>`` for subsequent ``${vars.*}`` interpolation; a `parseJson` step reads
-    single values out of it.
+    single values out of it. ``saveStatus`` stores the response status the same way, as decimal
+    text, so a later step can read a status the scenario did not predict (BE-0522).
 
     ``timeout`` (BE-0515), in seconds, turns the step into a condition wait: the request repeats until
     the response carries ``status`` or the deadline passes.
@@ -32,6 +33,7 @@ class HttpRequest(_Model):
     status: int | None = None
     timeout: float | None = Field(default=None, gt=0, allow_inf_nan=False)
     save_body: str | None = Field(default=None, alias="saveBody")
+    save_status: str | None = Field(default=None, alias="saveStatus")
 
     @model_validator(mode="before")
     @classmethod
@@ -54,5 +56,14 @@ class HttpRequest(_Model):
             raise ValueError(
                 f"http: timeout requires method GET or HEAD, got {self.method!r} "
                 "(repeating another method can create data twice)"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _check_save_names(self) -> HttpRequest:
+        if self.save_status is not None and self.save_status == self.save_body:
+            raise ValueError(
+                f"http: saveStatus and saveBody must name different variables, both are "
+                f"{self.save_status!r}"
             )
         return self

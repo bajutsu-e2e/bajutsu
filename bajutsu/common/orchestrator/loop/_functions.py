@@ -31,6 +31,7 @@ from bajutsu.common.evidence.network import (
 from bajutsu.common.mailbox import UnknownNewestError, extract_value, select
 from bajutsu.common.orchestrator.actions import _do_action, handle_system_alert_selector
 from bajutsu.common.orchestrator.actions.handlers.http import _do_http
+from bajutsu.common.orchestrator.actions.handlers.parallel import _do_parallel
 from bajutsu.common.orchestrator.actions.handlers.totp import generator_key
 from bajutsu.common.orchestrator.control_channel import (
     ControlChannelError,
@@ -50,6 +51,7 @@ from bajutsu.common.orchestrator.types import (
     MailboxReader,
     MailboxTimeout,
     NetworkSource,
+    ParallelExchange,
     ProgressFn,
     RealClock,
     RelaunchFn,
@@ -423,16 +425,26 @@ def _do_clocked_step(
     bindings: dict[str, str] | None,
     cancelled: CancelSource,
     selection: SelectionState | None,
-) -> None:
-    """Run a `sleep` step, or an `http` step that waits for its status under `timeout` (BE-0515)."""
+    exchanges: list[ParallelExchange] | None,
+) -> str:
+    """Run a step that needs the clock: `sleep`, `parallel`, or an `http` that waits for its status
+    under `timeout` (BE-0515). Returns the failure reason of a `parallel` that did not pass
+    (BE-0522), or an empty string; the other two fail by raising.
+    """
     if step.sleep is not None:
         _do_sleep(step.sleep.seconds, clock, cancelled)
-        return
-    assert step.http is not None
-    _do_http(step.http, bindings, clock, cancelled)
+        return ""
+    failure = ""
+    if step.parallel is not None:
+        records = exchanges if exchanges is not None else []
+        failure = _do_parallel(step.parallel, bindings, clock, cancelled, records)
+    else:
+        assert step.http is not None
+        _do_http(step.http, bindings, clock, cancelled)
     # Bypassing `_do_action` skips its selection invalidation, so repeat it, as a one-shot `http` does.
     if selection is not None:
         selection.invalidate()
+    return failure
 
 
 def _wait_for_totp_window(
@@ -539,6 +551,7 @@ def _run_step_body(
     channel: Collector | None = None,
     hide_markers: bool = False,
     resolving: ResolvingReads | None = None,
+    exchanges: list[ParallelExchange] | None = None,
 ) -> tuple[bool, str, list[AssertionResult], list[base.Element] | None]:
     """Execute one step's effect, returning (ok, reason, assertion_results, snapshot).
 
@@ -564,7 +577,8 @@ def _run_step_body(
     given for an ``assert`` step whose block carries a ``visual`` entry, back that entry's own
     single-shot screenshot: ``step_id`` and ``step_index`` scope the capture's evidence path to this
     step's own execution, and ``channel``/``hide_markers`` back the same touch-marker suspension
-    ``expect``'s own visual capture already gets. ``resolving`` (reset by the caller with
+    ``expect``'s own visual capture already gets. ``exchanges`` receives a ``parallel`` step's
+    per-request records (BE-0522). ``resolving`` (reset by the caller with
     ``start_body`` before each run), on a backend that answers alerts
     inside its own reads under a governing guard (BE-0461 Unit 4), carries a ``wait``'s polls, a
     ``handleSystemAlert`` step's tree reads, and an action's selector-resolution reads; an
@@ -622,11 +636,13 @@ def _run_step_body(
             except ControlChannelError as exc:
                 return False, f"control channel: {exc}", [], None
             return True, "", [], None
-        if kind == "sleep" or (step.http is not None and step.http.timeout is not None):
-            # Here rather than through `_do_action`, like `wait`: both need the clock and the
+        if kind in ("sleep", "parallel") or (
+            step.http is not None and step.http.timeout is not None
+        ):
+            # Here rather than through `_do_action`, like `wait`: each needs the clock and the
             # cancel source, which the action-handler signature carries neither of.
-            _do_clocked_step(step, clock, bindings, cancelled, selection)
-            return True, "", [], None
+            failure = _do_clocked_step(step, clock, bindings, cancelled, selection, exchanges)
+            return not failure, failure, [], None
         if kind == "email":
             assert step.email is not None
             ok, reason = _do_email(step.email, clock, mailbox, bindings, cancelled)

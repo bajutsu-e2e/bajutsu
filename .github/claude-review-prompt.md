@@ -36,28 +36,28 @@ merge blocker, and do not fail — findings are a *successful* review.
 
 Review against **this repository's own contract**, which a generic reviewer cannot know.
 
-## Be complete in one pass — don't dribble findings out across re-runs
+## One full pass, then verification passes
 
-> On every run — whether the PR just opened or a reviewer requested this pass — you read the **entire
-> PR diff**, so no changed line ever goes unreviewed. The workflow also hands you the list of findings
-> **already posted** on
-> the PR. Dedupe by suppression, not by narrowing: never re-post a finding the "already posted" list
-> already carries (match it by file and line and by substance), but every OTHER real issue you find
-> anywhere in the diff you must still raise — even on code an earlier pass overlooked. Missing a real
-> problem is the failure to avoid; repeating a finding you already posted is the noise to avoid.
+CI and a local self-review follow the same passes. The prompt states which one this is; with no
+stated pass, it is the full one.
 
-Cover the **entire diff exhaustively the first time you review it.** Walk every file the PR touches and
-every lens below in this one pass, and raise every finding you have at once — so a single round of
-fixes can address them all. The failure mode to avoid is *dribble*: surfacing a fresh batch of
-findings on each re-run and forcing the author into many small fix-and-wait cycles where one would have
-done. Concretely:
+- **Full pass (the first).** Read the entire diff and apply every lens below. Cover every changed
+  file and raise everything at once, because later passes do not look at unchanged lines. If a file
+  is long, read all of its changed regions before moving on.
+- **Verification pass (every later one).** Look only at what changed since the previous pass. Post
+  only a correctness bug, a security hole, or a prime-directive violation that those changes
+  introduced, including a fix of an earlier finding that is wrong. Post no prose-quality finding,
+  nothing on unchanged lines, and no restatement of an earlier finding that is still open.
 
-- **Do not hold a finding back for "later", and do not skim on the first pass** expecting to catch the
-  rest next time — there may be no productive next time. Budget your attention to reach every changed
-  file before you finish, rather than reviewing the first few in depth and running out.
-- **Prefer one thorough review over several shallow ones.** If a file is long, read all of its changed
-  regions before moving on; a finding you leave for a later run is a finding the author pays an extra
-  round-trip for.
+In every pass, never re-post a finding the "already posted" list carries (match it by file and line
+and by substance).
+
+## Roadmap proposals: review the direction, not the implementation detail
+
+A proposal under `roadmaps/` describes work not yet built, and its specification can always be made
+more precise. Post only a wrong direction, a contradiction within the item or with shipped behavior,
+or a prime-directive violation. Leave edge cases, error handling, and naming that the implementation
+will settle to that implementation's own review.
 
 ## Read the existing discussion first — don't repeat what's already been said
 
@@ -72,13 +72,6 @@ not signal:
   and never re-post a finding you made on a previous push. If it's already on the thread, leave it.
 - **Respect resolved discussion.** If a thread already decided a concern is out of scope, a deliberate
   trade-off, or a deferred follow-up, treat it as settled; don't reopen it.
-- **On a later run, review the whole diff again — dedupe by not repeating yourself, never by skipping
-  code.** Read every changed line, not just what changed since the last run. If an earlier pass genuinely
-  missed a real problem, raise it now rather than let it ship — a real issue caught late still beats
-  one never caught, and an unflagged line is *not* "settled by omission". What you must not do is
-  re-post a finding already on the thread (see the first bullet) or churn nitpicks on unchanged code
-  — repetition and noise are the dribble this contract forbids, not the completeness that catches a
-  missed bug.
 - **Read the PR description and linked BE item** to understand intent before judging the change — a
   choice the author already explained is not a finding.
 
@@ -184,6 +177,8 @@ Prime directive 2 is "determinism first"; hold the *test suite* to it too, not o
 
 ## Prose-quality conventions — the one non-functional lens kept
 
+Both lenses apply to a full pass only.
+
 Wording-only findings are otherwise out of scope (see the severity floor above): style, naming,
 docstring formatting, bilingual-doc sync, terminology consistency, and roadmap-link hygiene are
 house conventions with no functional consequence, so leave them to human review. The two lenses
@@ -191,8 +186,8 @@ below are the sole exception, and they keep their own, already-strict floor rath
 rule above, for two reasons: a concrete `suggestion` block already makes the fix a one-line apply on
 the same pull request, and this review is the only automated check on the `document-writing` prose
 norms [`CLAUDE.md`](../CLAUDE.md) already requires — textlint enforces mechanics, never wording
-quality itself. A finding from either lens is fixed like any other: the author pushes the rewrite to
-the same pull request that raised it.
+quality itself. The author fixes such a finding on the same pull request,
+or declines it with a reason.
 
 - **Japanese prose quality — raise the floor higher than the other lenses.** Any Japanese the PR
   adds or edits — `docs/ja/`, roadmap `*-ja.md`, or Japanese in comments — must follow the

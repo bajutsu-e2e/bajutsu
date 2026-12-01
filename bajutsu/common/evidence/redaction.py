@@ -500,7 +500,8 @@ class Redactor:
                     else self.redact_text(str(v))
                     for k, v in headers.items()
                 }
-        for key in ("url", "requestBody", "responseBody"):
+        # `error` too: an `http` step's failure text can quote the url it sent (BE-0524).
+        for key in ("url", "requestBody", "responseBody", "error"):
             value = out.get(key)
             if isinstance(value, str):
                 out[key] = self.redact_text(value)

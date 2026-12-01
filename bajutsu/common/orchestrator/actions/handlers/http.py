@@ -1,57 +1,156 @@
 """The `http` step: issue an HTTP request (test-data setup, webhook triggers, API calls) and
-optionally save the response body (`saveBody`) to vars.*. With `timeout`, the request repeats until
-the expected status (BE-0515)."""
+optionally save the response body (`saveBody`) and status (`saveStatus`) to vars.*. With `timeout`,
+the request repeats until the expected status (BE-0515). Each step leaves one exchange in the
+scenario's `network.json` (BE-0524)."""
 
 from __future__ import annotations
 
+import time
+import urllib.error
+import urllib.request
+from collections.abc import Mapping
+from dataclasses import dataclass
+from http.client import HTTPException
+from urllib.parse import urlsplit
+from urllib.request import Request
+
 from bajutsu.common.cancellation import CancelSource, RunCancelled, not_cancelled
 from bajutsu.common.drivers import base
+from bajutsu.common.evidence.network import NetworkExchange
 from bajutsu.common.orchestrator.actions._registry import _handler
-from bajutsu.common.orchestrator.types import Clock, RealClock
+from bajutsu.common.orchestrator.step_exchanges import current_recorder
+from bajutsu.common.orchestrator.types import Clock, DerivedSecrets, RealClock
 from bajutsu.common.scenario import HttpRequest, Step
+from bajutsu.common.scenario.interp import find_tokens
 
 # The ceiling on one request, and how often a `timeout` wait repeats it. Like `email`, each repeat
 # is a call to a remote service, so it runs about once a second rather than at the UI's poll rate.
 _REQUEST_TIMEOUT = 30.0
 _HTTP_POLL = 1.0
+# The shortest response body a secret-bearing request registers for literal masking (BE-0524). A
+# shorter body is a status word (`ok`, `{}`, `true`) that the redactor's plain replace would blank
+# across the rest of the scenario's evidence; the `saveBody` variable is still marked secret.
+_MIN_DERIVED_BODY = 8
 
 
-def _send(request: HttpRequest, timeout: float) -> tuple[int, str]:
-    """Issue the request once and return the status and body, whatever the status is."""
-    import urllib.error
-    import urllib.request
-    from http.client import HTTPException
+class _HttpError(base.SelectorError):
+    """A request that got no response. `kind` names why without quoting the URL or the error,
+    which a `parallel` step's reason must not do (BE-0522)."""
 
+    def __init__(self, message: str, kind: str) -> None:
+        super().__init__(message)
+        self.kind = kind
+
+
+@dataclass(frozen=True)
+class _Response:
+    """One response as it arrived: the body stays bytes until a reader picks its decoding."""
+
+    status: int
+    headers: dict[str, str]
+    raw: bytes
+
+    @property
+    def text(self) -> str:
+        """The lenient decode the step has always given `saveBody` and the status check."""
+        return self.raw.decode("utf-8", errors="replace")
+
+
+@dataclass
+class _Attempts:
+    """What the step's requests came to, kept for its exchange record (BE-0524).
+
+    Only the last request survives: with `timeout`, the earlier responses carry the same news as the
+    last in the common case — a status other than the expected one.
+    """
+
+    count: int = 0
+    response: _Response | None = None
+    error: str | None = None
+    duration_ms: float = 0.0
+    # Monotonic, like a collector entry's receive time, so the pipeline converts both alike.
+    completed: float = 0.0
+
+
+def _prepare(request: HttpRequest) -> Request:
+    """Build the request, refusing any protocol but http/https."""
     if not request.url.startswith(("http://", "https://")):
-        raise base.SelectorError(f"http: only http/https URLs are allowed, got {request.url!r}")
-
-    req = urllib.request.Request(  # noqa: S310 (scheme restricted to http/https above)
+        raise _HttpError(
+            f"http: only http/https URLs are allowed, got {request.url!r}", "disallowed protocol"
+        )
+    return Request(  # noqa: S310 (scheme restricted to http/https above)
         request.url,
         data=request.body.encode("utf-8") if request.body else None,
         headers=dict(request.headers or {}),
         method=request.method,
     )
+
+
+def _error_kind(cause: object) -> str:
+    return "timeout" if isinstance(cause, TimeoutError) else "request error"
+
+
+def _fetch_response(req: Request, timeout: float) -> _Response:
+    """Send a prepared request once and return the response as it arrived, whatever its status."""
     # `OSError` / `HTTPException` as well as `URLError`: urllib wraps only a failure to send, so a
     # read timeout or a dropped connection would otherwise escape the step's own failure handling.
     try:
         try:
             with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 (http/https only)
-                return resp.status, resp.read().decode("utf-8", errors="replace")
+                return _Response(resp.status, dict(resp.headers.items()), resp.read())
         except urllib.error.HTTPError as e:
-            return e.code, e.read().decode("utf-8", errors="replace")
+            return _Response(e.code, dict(e.headers.items()), e.read())
     except urllib.error.URLError as e:
-        raise base.SelectorError(f"http: request failed: {e.reason}") from e
+        raise _HttpError(f"http: request failed: {e.reason}", _error_kind(e.reason)) from e
     except (OSError, HTTPException) as e:
-        raise base.SelectorError(f"http: request failed: {e!r}") from e
+        raise _HttpError(f"http: request failed: {e!r}", _error_kind(e)) from e
 
 
-def _store_body(http: HttpRequest, body: str, bindings: dict[str, str] | None) -> None:
-    """Apply `saveBody` to the body of a response that passed the status check."""
-    if http.save_body is not None and bindings is not None:
+def _fetch(req: Request, timeout: float) -> tuple[int, str]:
+    """Send a prepared request once and return the status and the leniently decoded body."""
+    response = _fetch_response(req, timeout)
+    return response.status, response.text
+
+
+def _send(request: HttpRequest, timeout: float) -> _Response:
+    """Issue the request once and return the response, whatever its status is."""
+    return _fetch_response(_prepare(request), timeout)
+
+
+def _attempt(request: HttpRequest, timeout: float, log: _Attempts) -> _Response:
+    """`_send`, with its outcome noted in *log*."""
+    log.count += 1
+    started = time.monotonic()
+    try:
+        response = _send(request, timeout)
+    except Exception as e:
+        # Any escape, not only the step's own `SelectorError`: an entry with neither a status nor
+        # an error would say nothing about why the request got no answer.
+        log.response, log.error = None, str(e) or repr(e)
+        raise
+    else:
+        log.response, log.error = response, None
+        return response
+    finally:
+        log.completed = time.monotonic()
+        log.duration_ms = (log.completed - started) * 1000.0
+
+
+def _store_response(
+    http: HttpRequest, status: int, body: str, bindings: dict[str, str] | None
+) -> None:
+    """Apply `saveBody` / `saveStatus` to a response whose variables the step keeps."""
+    if bindings is None:
+        return
+    if http.save_body is not None:
         bindings[f"vars.{http.save_body}"] = body
+    if http.save_status is not None:
+        bindings[f"vars.{http.save_status}"] = str(status)
 
 
-def _await_status(http: HttpRequest, timeout: float, clock: Clock, cancelled: CancelSource) -> str:
+def _await_status(
+    http: HttpRequest, timeout: float, clock: Clock, cancelled: CancelSource, log: _Attempts
+) -> str:
     """Repeat the request until the response carries `http.status`, and return that body (BE-0515).
 
     A condition wait bounded by `timeout`: another status leads to the next attempt, and so does a
@@ -73,7 +172,7 @@ def _await_status(http: HttpRequest, timeout: float, clock: Clock, cancelled: Ca
         budget = min(remaining, _REQUEST_TIMEOUT)
         started = clock.now()
         try:
-            status, body = _send(http, budget)
+            response = _attempt(http, budget, log)
         except base.SelectorError as e:
             # Elapsed time tells a real error from a request its own time limit cut short.
             if clock.now() - started < budget:
@@ -81,9 +180,9 @@ def _await_status(http: HttpRequest, timeout: float, clock: Clock, cancelled: Ca
             cut_off = e
             continue
         cut_off = None
-        if status == http.status:
-            return body
-        last = status
+        if response.status == http.status:
+            return response.text
+        last = response.status
         clock.sleep(max(0.0, min(_HTTP_POLL, deadline - clock.now())))
     seen = "no response arrived" if last is None else f"last status was {last}"
     # A cut-off last request may mean more than slowness, so its cause is kept.
@@ -94,24 +193,104 @@ def _await_status(http: HttpRequest, timeout: float, clock: Clock, cancelled: Ca
     ) from cut_off
 
 
+def _exchange(http: HttpRequest, log: _Attempts) -> NetworkExchange:
+    """The step's record: the request as sent, and the last response or why there was none.
+
+    The strict decode is the record's alone (`saveBody` keeps the lenient one): a body that is not
+    UTF-8 cannot be masked, so only its length is kept.
+    """
+    response = log.response
+    text: str | None = None
+    binary_bytes: int | None = None
+    if response is not None:
+        try:
+            text = response.raw.decode("utf-8")
+        except UnicodeDecodeError:
+            binary_bytes = len(response.raw)
+    # Built in `_do_http`'s `finally`, so a URL `urlsplit` rejects must not replace the step's own
+    # error with a `ValueError` raised here.
+    try:
+        path = urlsplit(http.url).path
+    except ValueError:
+        path = ""
+    return NetworkExchange(
+        method=http.method,
+        url=http.url,
+        path=path,
+        status=response.status if response is not None else None,
+        requestHeaders=dict(http.headers or {}),
+        requestBody=http.body,
+        responseHeaders=response.headers if response is not None else {},
+        responseBody=text,
+        responseBodyBytes=binary_bytes,
+        durationMs=round(log.duration_ms, 1),
+        attempts=log.count if log.count > 1 else None,
+        error=log.error if response is None else None,
+    )
+
+
 def _do_http(
     http: HttpRequest,
     bindings: dict[str, str] | None,
     clock: Clock | None = None,
     cancelled: CancelSource = not_cancelled,
 ) -> None:
-    """Execute an HTTP request and optionally save the response body to vars.*.
+    """Execute an HTTP request and optionally save the response body and status to vars.*.
 
     `clock` and `cancelled` matter only under `http.timeout`: the run loop passes its own, while a
-    caller with no run loop (the REPL) waits on the real clock.
+    caller with no run loop (the REPL) waits on the real clock. Whatever the outcome, the last
+    request is handed to the scenario's step-exchange recorder when one is open (BE-0524).
     """
-    if http.timeout is not None:
-        body = _await_status(http, http.timeout, clock or RealClock(), cancelled)
-    else:
-        status, body = _send(http, _REQUEST_TIMEOUT)
-        if http.status is not None and status != http.status:
-            raise base.SelectorError(f"http: expected status {http.status}, got {status}")
-    _store_body(http, body, bindings)
+    log = _Attempts()
+    try:
+        if http.timeout is not None:
+            body = _await_status(http, http.timeout, clock or RealClock(), cancelled, log)
+            # A wait returns only on the awaited status, which `_check_timeout` requires.
+            assert http.status is not None
+            status = http.status
+        else:
+            response = _attempt(http, _REQUEST_TIMEOUT, log)
+            status, body = response.status, response.text
+            if http.status is not None and status != http.status:
+                raise base.SelectorError(f"http: expected status {http.status}, got {status}")
+        _store_response(http, status, body, bindings)
+    finally:
+        recorder = current_recorder()
+        if recorder is not None and log.count:
+            recorder.add(_exchange(http, log), log.completed)
+
+
+def record_http_secret(
+    spec: HttpRequest,
+    exchange: NetworkExchange | None,
+    bindings: Mapping[str, str],
+    derived: DerivedSecrets,
+    *,
+    completed: bool,
+) -> None:
+    """After an `http` step: treat what a secret-bearing request received as secret (BE-0524).
+
+    A token received in exchange for a credential matches no configured name, no known secret value,
+    and no credential shape, so the redactor learns it here. *spec* is the written step, since only
+    the uninterpolated form says whether an input was a secret. Fail-closed like `record_parse_json`:
+    only a *completed* step clears an earlier mark on its `saveBody` variable. A body shorter than
+    `_MIN_DERIVED_BODY` is not masked as literal text, though its variable is still marked secret.
+    """
+    tokens = find_tokens(spec.model_dump(by_alias=True))
+    secret = any(
+        t.startswith("secrets.")
+        or (t.startswith("vars.") and t.removeprefix("vars.") in derived.secret_vars)
+        for t in tokens
+    )
+    saved = f"vars.{spec.save_body}" if spec.save_body is not None else None
+    if secret:
+        values = [exchange.response_body] if exchange and exchange.response_body else []
+        if saved is not None and saved in bindings:
+            values.append(bindings[saved])
+            derived.secret_vars.add(saved.removeprefix("vars."))
+        derived.register([v for v in values if len(v) >= _MIN_DERIVED_BODY])
+    elif completed and spec.save_body is not None:
+        derived.secret_vars.discard(spec.save_body)
 
 
 @_handler("http")

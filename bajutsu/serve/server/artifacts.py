@@ -15,8 +15,10 @@ in the injected client, so the same store serves either — what BE-0016 Tier B 
 from __future__ import annotations
 
 import json
+import logging
+import tempfile
 from datetime import UTC, datetime
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from bajutsu.common.report.archive import zip_tree
@@ -26,6 +28,17 @@ from bajutsu.common.run_meta.object_store import content_type_for
 from bajutsu.serve.artifacts import Artifact
 from bajutsu.serve.helpers import crawl_run_summary, valid_run_id
 from bajutsu.serve.server.object_store import ObjectStore
+from bajutsu.serve.uploads.run_bundle import render_stored_run
+
+_LOG = logging.getLogger(__name__)
+
+# What a report only links, so rendering needs the file to exist and never reads it.
+_MEDIA_SUFFIXES = frozenset({".png", ".jpg", ".jpeg", ".webp", ".gif", ".mp4", ".webm"})
+# The run's baked outputs, which rendering does not read.
+_BAKED_OUTPUTS = frozenset({"report.html", "junit.xml", "ctrf.json"})
+# What one view may pull from the store: distinct object bytes, so not the import's embed bound. A
+# view holds them on disk and the logs again in memory, with no limit on concurrent views.
+_MAX_MATERIALIZED_BYTES = 128 * 1024 * 1024
 
 # A soft-deleted run is marked by a tombstone object at ``<run_id>/.deleted`` whose body is the
 # deletion time (ISO-8601). Object storage has no filesystem `.trash/` to move a tree into, so the
@@ -38,12 +51,16 @@ class ObjectStorageArtifactStore:
     """Serves run artifacts from object storage via signed-URL redirects (the ArtifactStore seam).
 
     *prefix* is prepended to every run-relative path (e.g. a tenant prefix ``artifacts/<org>/``),
-    so one bucket can hold many projects' runs.
+    so one bucket can hold many projects' runs. *scratch_dir* is where a report view lays a run out;
+    None uses the system's temporary directory, which on a container may be held in memory.
     """
 
-    def __init__(self, store: ObjectStore, *, prefix: str = "") -> None:
+    def __init__(
+        self, store: ObjectStore, *, prefix: str = "", scratch_dir: Path | None = None
+    ) -> None:
         self._store = store
         self._prefix = prefix
+        self._scratch_dir = scratch_dir
 
     def _key(self, rel: str) -> str | None:
         """The object key for run-relative *rel*, or None if *rel* escapes the run tree.
@@ -69,11 +86,50 @@ class ObjectStorageArtifactStore:
         key = self._key(rel)
         return key is not None and self._store.exists(key)
 
-    def render_report(self, run_id: str) -> Artifact | None:  # noqa: ARG002  # ArtifactStore shape
-        # Render-on-view (BE-0068) is a filesystem path for now: it loads the run dir's model with
-        # the local renderer. The object store keeps the run in storage, not on disk, so serve the
-        # baked report.html (via `get`) here — dynamic render on the hosted backend is BE-0015 scope.
-        return None
+    def render_report(self, run_id: str) -> Artifact | None:
+        # Served inline rather than redirected: on a signed URL the report's relative links resolve
+        # unsigned and are refused, and a worker-written page may not run its scripts. Rendering with
+        # the server's template (BE-0068) keeps the page the server's own. None falls back to the
+        # redirect to the baked file.
+        if not valid_run_id(run_id):
+            return None
+        prefix = self._prefix + f"{run_id}/"
+        if not all(self._store.exists(prefix + n) for n in ("manifest.json", "scenario.yaml")):
+            return None
+        try:
+            if self._scratch_dir is not None:
+                self._scratch_dir.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryDirectory(dir=self._scratch_dir) as scratch:
+                run_dir = Path(scratch) / run_id
+                self._materialize(prefix, run_dir)
+                html = render_stored_run(run_dir)
+        except Exception:
+            # Anything: the renderer reads client data, and not every failure of it is documented.
+            _LOG.warning("cannot render the report of run %s", run_id, exc_info=True)
+            return None
+        return Artifact(content_type="text/html; charset=utf-8", body=html.encode("utf-8"))
+
+    def _materialize(self, prefix: str, run_dir: Path) -> None:
+        """Lay out on disk what rendering reads of the run stored under *prefix*."""
+        total = 0
+        for key in self._store.list_keys(prefix):
+            name = key[len(prefix) :]
+            # A bucket can hold zero-byte directory markers; one written as a file would leave
+            # every object under it unwritable.
+            if not name or name.endswith("/"):
+                continue
+            rel = PurePosixPath(name)
+            if rel.is_absolute() or ".." in rel.parts or str(rel) in _BAKED_OUTPUTS:
+                continue
+            data = b""
+            if rel.suffix.lower() not in _MEDIA_SUFFIXES:
+                data = self._store.get_bytes(key) or b""
+                total += len(data)
+                if total > _MAX_MATERIALIZED_BYTES:
+                    raise ValueError(f"the run's files are over {_MAX_MATERIALIZED_BYTES} bytes")
+            target = run_dir / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
 
     def archive(self, run_id: str) -> Artifact | None:
         # Zip the run's objects on read (the same confinement as `_key`); entries are rooted under

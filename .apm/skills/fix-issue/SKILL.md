@@ -132,11 +132,9 @@ Run the two roles as separate, freshly-spawned Agent-tool subagents with non-ove
 instructions — judge-only and apply-only: `opus` for the review/plan pass, and for the implement
 pass `sonnet` when the fix stays within `docs/`, `opus` when it touches product code. For a
 product-code fix the two land on the same model, so it is the separate cold spawn, not a model
-difference, that keeps the judge from patching its own finding. The `pr-review-toolkit` plugin
-supplies the specialized lenses.
+difference, that keeps the judge from patching its own finding.
 One input differs from `implement-be`'s: there is no roadmap `Status` flip pending here, so the
-review/plan pass needs no note about one. Keep fixing and re-running a fresh review/plan pass until
-it comes back empty, under the 3-round cap that step's
+review/plan pass needs no note about one. Run the passes that step's
 [`references/self-review.md`](../implement-be/references/self-review.md) defines, and don't open the
 PR while a real finding still stands. A finding that calls for a genuine design change means the fix
 no longer fits this skill:
