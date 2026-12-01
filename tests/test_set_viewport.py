@@ -461,10 +461,13 @@ def _step() -> Step:
 
 
 def test_playwright_codegen_resizes_and_waits() -> None:
+    wait = (
+        "await page.waitForFunction(([w, h]) => window.innerWidth === w && "
+        "window.innerHeight === h, [375, 812], { timeout: 5000 });"
+    )
     assert pw_codegen._emit_step(_step()) == [
         "await page.setViewportSize({ width: 375, height: 812 });",
-        "await page.waitForFunction(([w, h]) => window.innerWidth === w && "
-        "window.innerHeight === h, [375, 812], { timeout: 5000 });",
+        wait,
     ]
 
 
