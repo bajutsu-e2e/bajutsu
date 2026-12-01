@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0548") |
-| Implementing PR | [#2695](https://github.com/bajutsu-e2e/bajutsu/pull/2695) |
+| Implementing PR | [#2695](https://github.com/bajutsu-e2e/bajutsu/pull/2695) (units 1–4, 7), [#2712](https://github.com/bajutsu-e2e/bajutsu/pull/2712) (units 5–6) |
 | Topic | Platform support |
 | Related | [BE-0476](../BE-0476-android-non-ascii-text-entry/BE-0476-android-non-ascii-text-entry.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), [BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol.md), [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md), [BE-0233](../BE-0233-adb-clipboard-fidelity/BE-0233-adb-clipboard-fidelity.md), [BE-0489](../BE-0489-paste-step/BE-0489-paste-step.md) |
 <!-- /BE-METADATA -->
@@ -225,7 +225,7 @@ Log:
 - 2026-12-01: The confirming event now comes from the field's own window. The Views app confirmed its
   entries on the emulator. The Compose app published no text-change event. Its entries stay
   unconfirmed and arm the barrier.
-- 2026-12-02: PR_LINK gave both Android showcase apps the sign-in screen
+- 2026-12-02: [#2712](https://github.com/bajutsu-e2e/bajutsu/pull/2712) gave both Android showcase apps the sign-in screen
   (`SHOWCASE_SIGNIN`). A new scenario, `text_entry_password_android`, types 7-bit text with `%s`
   into both of its fields. On an Android 15 emulator, that scenario and `text_entry_android` passed
   on both apps. Under heavy load, one Views run lost the `/keys` reply after the first key

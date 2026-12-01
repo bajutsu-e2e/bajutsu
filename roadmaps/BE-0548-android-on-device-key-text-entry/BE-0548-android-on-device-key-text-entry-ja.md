@@ -9,7 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0548") |
-| 実装 PR | [#2695](https://github.com/bajutsu-e2e/bajutsu/pull/2695) |
+| 実装 PR | [#2695](https://github.com/bajutsu-e2e/bajutsu/pull/2695)（単位 1〜4、7）、[#2712](https://github.com/bajutsu-e2e/bajutsu/pull/2712)（単位 5〜6） |
 | トピック | Platform support |
 | 関連 | [BE-0476](../BE-0476-android-non-ascii-text-entry/BE-0476-android-non-ascii-text-entry-ja.md)、[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md)、[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)、[BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md)、[BE-0233](../BE-0233-adb-clipboard-fidelity/BE-0233-adb-clipboard-fidelity-ja.md)、[BE-0489](../BE-0489-paste-step/BE-0489-paste-step-ja.md) |
 <!-- /BE-METADATA -->
@@ -221,7 +221,7 @@ Views アプリにはパスワード欄がないため、実行の項目は残�
 エミュレーターでは、Views アプリの入力が確認済みになりました。
 Compose アプリはテキスト変更イベントを発行しなかったため、入力は未確認のまま、バリアを張ります。
 
-PR_LINK で、2026-12-02 に Android の両方のショーケースアプリへサインイン画面（`SHOWCASE_SIGNIN`）を加えました。
+[#2712](https://github.com/bajutsu-e2e/bajutsu/pull/2712) で、2026-12-02 に Android の両方のショーケースアプリへサインイン画面（`SHOWCASE_SIGNIN`）を加えました。
 新しいシナリオ `text_entry_password_android` は、`%s` を含む 7 ビットのテキストをユーザー名とパスワードの欄へ入力します。
 Android 15 のエミュレーターでは、このシナリオと `text_entry_android` が両方のアプリで成功しました。
 ホストの負荷が高いときに、Views の 1 回の実行で、最初のキーが入った後に `/keys` の応答が失われました。
