@@ -1892,6 +1892,8 @@ The masking decides the rules for the body.
   raw bytes. The `saveBody` variable still receives the body as before.
 - A request may carry a `${secrets.*}` value. The run then treats its response as secret and masks
   that body in every later artifact. A token received for a credential stays hidden this way.
+- The run skips that masking for a body shorter than eight characters, such as `ok`. Masking it
+  would blank ordinary words. The `saveBody` variable still counts as secret.
 
 With `timeout`, the entry describes the last request alone. A scenario with more than one target
 writes the entry into the file of its primary target.

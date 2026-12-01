@@ -274,9 +274,21 @@ def test_a_secret_bearing_request_without_save_body_registers_the_body_alone() -
     http = HttpRequest.model_validate({"url": "https://a.test/", "body": "${secrets.KEY}"})
     derived = DerivedSecrets()
     http_handler.record_http_secret(
-        http, NetworkExchange(responseBody="echo"), {}, derived, completed=True
+        http, NetworkExchange(responseBody="echoed-body"), {}, derived, completed=True
     )
-    assert derived.values == ["echo"] and derived.secret_vars == set()
+    assert derived.values == ["echoed-body"] and derived.secret_vars == set()
+
+
+def test_a_short_body_is_not_masked_but_its_variable_stays_secret() -> None:
+    http = HttpRequest.model_validate(
+        {"url": "https://a.test/reset", "headers": {"X-Key": "${secrets.KEY}"}, "saveBody": "r"}
+    )
+    derived = DerivedSecrets()
+    http_handler.record_http_secret(
+        http, NetworkExchange(responseBody="ok"), {"vars.r": "ok"}, derived, completed=True
+    )
+    assert derived.values == []
+    assert "r" in derived.secret_vars
 
 
 def test_a_plain_request_registers_nothing() -> None:
@@ -381,7 +393,8 @@ def test_coverage_skips_step_entries(tmp_path: Path) -> None:
 
 def test_a_failed_step_row_shows_its_status_and_the_body_start(tmp_path: Path) -> None:
     html = (_failed_http_run(tmp_path) / "report.html").read_text(encoding="utf-8")
-    assert "httprow" in html and 'data-nx="0"' in html
+    # The jump button: only a step row emits it, unlike the CSS class or a Network entry's index.
+    assert 'class="nxjump" type="button" data-nx="0"' in html
     assert "first line\nsecond line\nthird line…" in html
     # The Result table does not interleave the step's own exchange as an app request row.
     assert "nrow xrow" not in html

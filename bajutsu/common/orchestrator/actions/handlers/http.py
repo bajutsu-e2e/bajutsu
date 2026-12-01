@@ -27,6 +27,10 @@ from bajutsu.common.scenario.interp import find_tokens
 # is a call to a remote service, so it runs about once a second rather than at the UI's poll rate.
 _REQUEST_TIMEOUT = 30.0
 _HTTP_POLL = 1.0
+# The shortest response body a secret-bearing request registers for literal masking (BE-0524). A
+# shorter body is a status word (`ok`, `{}`, `true`) that the redactor's plain replace would blank
+# across the rest of the scenario's evidence; the `saveBody` variable is still marked secret.
+_MIN_DERIVED_BODY = 8
 
 
 class _HttpError(base.SelectorError):
@@ -269,7 +273,8 @@ def record_http_secret(
     A token received in exchange for a credential matches no configured name, no known secret value,
     and no credential shape, so the redactor learns it here. *spec* is the written step, since only
     the uninterpolated form says whether an input was a secret. Fail-closed like `record_parse_json`:
-    only a *completed* step clears an earlier mark on its `saveBody` variable.
+    only a *completed* step clears an earlier mark on its `saveBody` variable. A body shorter than
+    `_MIN_DERIVED_BODY` is not masked as literal text, though its variable is still marked secret.
     """
     tokens = find_tokens(spec.model_dump(by_alias=True))
     secret = any(
@@ -283,7 +288,7 @@ def record_http_secret(
         if saved is not None and saved in bindings:
             values.append(bindings[saved])
             derived.secret_vars.add(saved.removeprefix("vars."))
-        derived.register(values)
+        derived.register([v for v in values if len(v) >= _MIN_DERIVED_BODY])
     elif completed and spec.save_body is not None:
         derived.secret_vars.discard(spec.save_body)
 
