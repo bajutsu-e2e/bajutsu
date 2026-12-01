@@ -172,7 +172,7 @@ def test_plan_marks_one_status_comment_as_in_progress(
     crp.main(["plan"])
     posted, *deleted = fake.writes
     assert crp.parse_ledger([_body_of(posted)]) == crp.Ledger(1, "aaa", "42")
-    assert "Review in progress" in posted[-1]
+    assert "🔄 **Review in progress**" in posted[-1]
     assert [call[-1].rsplit("/", 1)[1] for call in deleted] == ["3", "7"]
 
 
@@ -236,6 +236,14 @@ def test_report_counts_the_findings_this_run_added(
     finding: dict[str, object] = {"body": f"{PREFIX} — issue", "sha": "bbb"}
     writes = _report(monkeypatch, tmp_path, _FakeGh([_running_row("42")], [finding]))
     assert "1 new finding(s)" in writes[0][-1]
+
+
+@pytest.mark.parametrize(
+    ("outcome", "new", "mark"),
+    [("success", 0, "✅ "), ("success", 2, "⛔️ "), ("failure", 0, "")],
+)
+def test_the_status_line_is_marked_by_its_state(outcome: str, new: int, mark: str) -> None:
+    assert crp.outcome_line(outcome, "bbb", new, new, "url").startswith(f"{mark}**")
 
 
 def test_report_keeps_showing_another_run_in_progress(

@@ -20,10 +20,29 @@ describes what one iteration does; this file holds the rules that decide when th
    once per stale-review episode (skip re-posting while your nudge is still the latest comment), so
    an away reviewer isn't paged on every poll.
 3. **Two consecutive quiet polls** — no new review comments across two polls in a row (one empty
-   poll can race a reviewer mid-comment; the second confirms quiescence). Read the bot half of
-   "quiet" against what was actually requested, since the live reviewer no longer runs on every push
-   (BE-0347): a poll is quiet when it finds no new **human** review comment, and either no live
-   review was requested this iteration or the one requested came back with nothing new.
+   poll can race a reviewer mid-comment; the second confirms quiescence). The bot half of "quiet"
+   needs a finished review of the current head. The live reviewer runs on every push (BE-0347).
+   Read the review's status comment, because a run from any event may have reviewed the head:
+
+   ```bash
+   gh api --paginate repos/{owner}/{repo}/issues/<PR>/comments --jq '.[]
+     | select(.user.login == "github-actions[bot]") | .body
+     | select(startswith("<!-- bajutsu-claude-review:"))'
+   ```
+
+   A poll is quiet when `sha=` names the head, no `running=` appears, and no new finding arrived. It
+   also needs no new **human** review comment. Wait while a "Claude review" run of this pull request
+   is unfinished. Re-run the head's run once only when `sha=` does not name the head and no
+   `running=` appears, because no review of the head then landed:
+
+   ```bash
+   gh run list --workflow "Claude review" --event pull_request --commit <head-sha> \
+     --json databaseId,status,conclusion
+   gh run rerun <run-id>
+   ```
+
+   Do not pass `--failed`: a run cancelled by the concurrency group has no failed job to retry.
+   Escalate if the head still has no review after the re-run.
 
 When all three hold, **report that the PR is quiet-and-green, and stop — do not call
 `gh pr ready`.** Draft → Ready is a deliberate human sign-off: the human inspects the conversation,
@@ -50,6 +69,7 @@ against the draft the human actually saw, rather than re-drafting the issue.
 - a `pr-followup` comment that needs a **design or spec change** (its existing, unchanged
   escalation rule — a design call is the human's, and outranks the stop conditions above);
 - a **merge conflict** (the `mergeable` check in the skill body);
+- a head that still has no live review after one re-run (stop condition 3);
 - `CHANGES_REQUESTED` with **no inline threads ever left to act on** (stop condition 2's
   never-had-threads branch — the resolved-threads branch nudges instead, so this covers only the
   case where `pr-followup` has nothing to fix).
