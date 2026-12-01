@@ -109,16 +109,16 @@ floor comes back as one of:
   rejected or anchors the comment to the wrong diff context. When nothing clears the floor, post
   nothing — silence is a complete review.
 
-## Two passes, then stop
+## One full pass, then verification passes
 
-This skill runs the contract's two passes, so its scope matches CI's. The first run on a change is
-the full pass. One more run after the fixes is the verification pass, and there is no third.
+This skill runs the contract's passes, so its scope matches CI's. The first run on a change is the
+full pass. Each run after fixes is a verification pass.
 
 - **Working diff:** the caller stages the reviewed state before fixing, and hands the verification
   pass `git diff -- <paths>` plus the dismissed findings with their rationale.
-- **Live PR:** the pass comment `<!-- bajutsu-claude-review:passes count=N sha=X -->` shows what CI
-  has covered. With `count` of 1 or more, run a verification pass over the changes since `sha`. With
-  `count` of 2 or more, tell the caller the review has ended unless they ask for a full pass.
+- **Live PR:** the status comment, which opens with `<!-- bajutsu-claude-review:passes count=N
+  sha=X`, shows what CI has covered, and `running=` marks a review in progress. With `count` of 1 or
+  more, run a verification pass over the changes since `sha`.
 
 ## What this skill does NOT do
 

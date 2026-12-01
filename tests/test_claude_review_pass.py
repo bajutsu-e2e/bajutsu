@@ -1,4 +1,4 @@
-"""The advisory review's pass limit: what each run covers, and when a request is skipped."""
+"""The advisory review's passes: what each run covers, and when a request is skipped."""
 
 from __future__ import annotations
 
@@ -30,22 +30,23 @@ def test_the_second_run_verifies_only_what_changed() -> None:
     assert (plan.mode, plan.base) == ("verify", "aaa")
 
 
-def test_a_third_request_is_skipped() -> None:
-    assert crp.decide(crp.Ledger(2, "aaa"), [], "bbb", "@claude review").mode == "skip"
+def test_a_later_request_verifies_again() -> None:
+    plan = crp.decide(crp.Ledger(5, "aaa"), [], "bbb", "@claude review")
+    assert (plan.mode, plan.base) == ("verify", "aaa")
 
 
 def test_a_request_with_nothing_pushed_is_skipped() -> None:
     assert crp.decide(crp.Ledger(1, "aaa"), [], "aaa", "@claude review").mode == "skip"
 
 
-def test_the_override_forces_a_full_pass_past_the_limit() -> None:
+def test_the_override_forces_a_full_pass() -> None:
     body = "Reworked the design.\n@claude review full"
     assert crp.decide(crp.Ledger(5, "aaa"), [], "aaa", body).mode == "full"
 
 
 def test_mentioning_the_override_does_not_trigger_it() -> None:
     body = "@claude review (not `@claude review full`)"
-    assert crp.decide(crp.Ledger(2, "aaa"), [], "bbb", body).mode == "skip"
+    assert crp.decide(crp.Ledger(2, "aaa"), [], "bbb", body).mode == "verify"
 
 
 def test_findings_without_a_ledger_count_as_one_pass() -> None:
@@ -54,14 +55,14 @@ def test_findings_without_a_ledger_count_as_one_pass() -> None:
 
 
 def test_the_ledger_round_trips_and_the_newest_wins() -> None:
-    bodies = [crp.ledger_body(crp.Ledger(n, f"{n}ab"), PREFIX) for n in (1, 2)]
+    bodies = [crp.status_body(crp.Ledger(n, f"{n}ab"), PREFIX, "done") for n in (1, 2)]
     assert crp.parse_ledger(bodies) == crp.Ledger(2, "2ab")
     assert crp.parse_ledger(["no marker"]) is None
 
 
 def test_the_ledger_comment_is_not_counted_as_a_finding() -> None:
     """Finding filters match on the prefix at the start, where the ledger has its marker."""
-    assert not crp.ledger_body(crp.Ledger(1, "aaa"), PREFIX).startswith(PREFIX)
+    assert not crp.status_body(crp.Ledger(1, "aaa"), PREFIX, "done").startswith(PREFIX)
 
 
 def test_a_verification_pass_forbids_unchanged_lines() -> None:
@@ -107,8 +108,8 @@ class _FakeGh:
         return subprocess.CompletedProcess(args, self.diff_status, "diff --git\n", "")
 
 
-def _ledger_row(count: int) -> dict[str, object]:
-    return {"id": 7, "body": crp.ledger_body(crp.Ledger(count, "aaa"), PREFIX)}
+def _ledger_row(count: int, sha: str = "aaa") -> dict[str, object]:
+    return {"id": 7, "body": crp.status_body(crp.Ledger(count, sha), PREFIX, "done")}
 
 
 def _install(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, fake: _FakeGh, **extra: str) -> Path:
@@ -121,6 +122,8 @@ def _install(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, fake: _FakeGh, **e
         "PR": "1",
         "FINDING_PREFIX": PREFIX,
         "GITHUB_OUTPUT": str(output),
+        "RUN_ID": "42",
+        "RUN_URL": "https://example.test/run/42",
         **extra,
     }
     for key, value in env.items():
@@ -151,21 +154,114 @@ def test_plan_survives_a_delta_that_cannot_be_fetched(
 def test_plan_reports_a_skipped_request(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    _install(monkeypatch, tmp_path, _FakeGh([_ledger_row(2)]))
+    _install(monkeypatch, tmp_path, _FakeGh([_ledger_row(2, "bbb")]))
     crp.main(["plan"])
     assert "::notice::" in capsys.readouterr().out
 
 
+def _body_of(call: list[str]) -> str:
+    return call[-1].removeprefix("body=")
+
+
+def test_plan_marks_one_status_comment_as_in_progress(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    note: dict[str, object] = {"id": 3, "body": "<!-- bajutsu-claude-review:no-findings -->\nold"}
+    fake = _FakeGh([note, _ledger_row(1)])
+    _install(monkeypatch, tmp_path, fake)
+    crp.main(["plan"])
+    posted, *deleted = fake.writes
+    assert crp.parse_ledger([_body_of(posted)]) == crp.Ledger(1, "aaa", "42")
+    assert "Review in progress" in posted[-1]
+    assert [call[-1].rsplit("/", 1)[1] for call in deleted] == ["3", "7"]
+
+
+def test_a_skipped_request_posts_nothing_in_progress(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    fake = _FakeGh([_ledger_row(2, "bbb")])
+    _install(monkeypatch, tmp_path, fake)
+    crp.main(["plan"])
+    assert fake.writes == []
+
+
+def _report(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, fake: _FakeGh, **extra: str
+) -> list[list[str]]:
+    env = {
+        "MODE": "verify",
+        "COUNT": "1",
+        "BASE": "aaa",
+        "HEAD_SHA": "bbb",
+        "REASON": "why",
+        "OUTCOME": "success",
+        "FINDING_COUNT": "0",
+        **extra,
+    }
+    _install(monkeypatch, tmp_path, fake, **env)
+    crp.main(["report"])
+    return fake.writes
+
+
+def _running_row(run_id: str) -> dict[str, object]:
+    ledger = crp.Ledger(1, "aaa", run_id)
+    return {"id": 7, "body": crp.status_body(ledger, PREFIX, f"in progress {run_id}")}
+
+
 @pytest.mark.parametrize(
-    ("mode", "expected"), [("verify", "count=2 sha=bbb"), ("skip", "count=1 sha=aaa")]
+    ("outcome", "ledger", "phrase"),
+    [
+        ("success", crp.Ledger(2, "bbb"), "no new findings"),
+        ("failure", crp.Ledger(1, "aaa"), "did not finish"),
+        ("cancelled", crp.Ledger(1, "aaa"), "did not finish"),
+    ],
 )
-def test_record_posts_the_new_ledger_before_deleting_the_old(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, mode: str, expected: str
+def test_report_reposts_the_status_comment_with_the_outcome(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    outcome: str,
+    ledger: object,
+    phrase: str,
+) -> None:
+    writes = _report(monkeypatch, tmp_path, _FakeGh([_running_row("42")]), OUTCOME=outcome)
+    assert len(writes) == 2
+    assert "DELETE" in writes[1]
+    assert crp.parse_ledger([_body_of(writes[0])]) == ledger
+    assert phrase in writes[0][-1]
+
+
+def test_report_counts_the_findings_this_run_added(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    finding: dict[str, object] = {"body": f"{PREFIX} — issue", "sha": "bbb"}
+    writes = _report(monkeypatch, tmp_path, _FakeGh([_running_row("42")], [finding]))
+    assert "1 new finding(s)" in writes[0][-1]
+
+
+def test_report_keeps_showing_another_run_in_progress(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    writes = _report(monkeypatch, tmp_path, _FakeGh([_running_row("99")]))
+    assert crp.parse_ledger([_body_of(writes[0])]) == crp.Ledger(2, "bbb", "99")
+    assert "in progress 99" in writes[0][-1]
+
+
+def test_report_posts_a_skipped_request_before_deleting_the_old(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     fake = _FakeGh([_ledger_row(1)])
-    _install(
-        monkeypatch, tmp_path, fake, MODE=mode, COUNT="1", BASE="aaa", HEAD_SHA="bbb", REASON="why"
-    )
-    crp.main(["record"])
-    assert expected in fake.writes[0][-1]
-    assert "DELETE" in fake.writes[1]
+    writes = _report(monkeypatch, tmp_path, fake, MODE="skip", OUTCOME="skipped")
+    assert crp.parse_ledger([_body_of(writes[0])]) == crp.Ledger(1, "aaa")
+    assert "Request skipped" in writes[0][-1]
+    assert "DELETE" in writes[1]
+
+
+def test_report_creates_the_comment_when_none_was_posted(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    writes = _report(monkeypatch, tmp_path, _FakeGh([]), MODE="full", COUNT="0", BASE="")
+    assert crp.parse_ledger([_body_of(writes[0])]) == crp.Ledger(1, "bbb")
+
+
+def test_a_failed_first_run_still_gets_a_full_pass() -> None:
+    assert crp.decide(crp.Ledger(0, ""), ["aaa"], "bbb", "@claude review").mode == "full"

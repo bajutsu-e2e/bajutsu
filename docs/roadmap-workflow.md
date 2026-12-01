@@ -83,7 +83,7 @@ suggestion to what is already planned, in progress, or deliberately not adopted.
    - A finding that calls for a genuine design change: the skill escalates it to you and does not
      attempt it.
 
-   The review runs two passes, the same scope as CI: the full diff, then the fixes. The skill
+   The review has the same scope as CI: the full diff once, then the fixes. The skill
    escalates anything still open to you.
 6. **Verify and (when you ask) open the PR.** `make check` keeps the gate green even for a
    docs-only change. The PR body notes that CI will allocate the real ID.
@@ -136,7 +136,7 @@ deterministic gate (`make check`) is the judge, never an LLM.
    applies them to the diff in a fresh review context, not through a review command, so the pass
    depends on no installed skill. No other review runs. These are *authoring aids*: they advise the
    author and never judge, so directive #1 holds and no LLM touches the `run`/CI path. The review
-   runs the same two passes as step 5. The skill opens the PR (step 10) after every real finding is
+   runs the same passes as step 5. The skill opens the PR (step 10) after every real finding is
    fixed. If a real finding still stands, the skill escalates to you with the PR left unopened.
 8. **Flip the item to Implemented.** In both language files, set `Status: Implemented` and add the
    `Implementing PR` line. Nothing else needs regenerating, because the dashboard reads `Status`

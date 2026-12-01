@@ -235,18 +235,19 @@ already done, and scope creep here is what re-opens the diff to a fresh round of
 instruction looks unsafe or wrong, report that back rather than silently deviating from it — a
 disputed instruction is the user's call, like an escalation.
 
-**Two passes, the same scope as CI.** The contract's "Two passes, then the review ends" section
-governs the local review too, so the local and CI reviewers may raise the same things.
+**The same scope as CI.** The contract's "One full pass, then verification passes" section governs
+the local review too, so the local and CI reviewers may raise the same things.
 
 1. **Full pass.** Stage the paths with `git add <paths>` before the implement pass edits them, so the
    index holds what this pass reviewed.
 2. **Verification pass.** Only when the implement pass changed something: spawn one more fresh
-   review/plan pass, tell it this is the verification pass, and give it `git diff -- <paths>` (the
+   review/plan pass, tell it this is a verification pass, and give it `git diff -- <paths>` (the
    working tree against that index) plus the dismissed findings with their rationale. Add new files
-   with `git add -N` first. Apply what it returns.
+   with `git add -N` first. Stage the paths again, then apply what it returns.
+3. Repeat step 2 until a pass returns nothing to fix.
 
-There is no third pass. If a verification fix is more than mechanical, or a finding stays disputed,
-report it to the user instead of reviewing again.
+If a verification fix is more than mechanical, or a finding stays disputed, report it to the user
+instead of reviewing again.
 
 ### 6. Verify
 

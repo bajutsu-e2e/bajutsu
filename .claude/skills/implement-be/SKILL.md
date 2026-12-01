@@ -282,7 +282,7 @@ judge — the gate (step 9) is still the only verdict, and no LLM touches the `r
 
 **Read [`references/self-review.md`](references/self-review.md) now and follow it.** It holds the
 two-role procedure (a judge-only review/plan pass, then an implement pass), the two inputs that
-differ from `ideation`'s, and the two passes that end the review.
+differ from `ideation`'s, and the passes that end the review.
 
 If this host offers no Agent tool — a subagent running this skill has none — apply the review contract to the diff yourself and record in your report that the pass ran
 single-handed. A degraded review beats a skipped one.

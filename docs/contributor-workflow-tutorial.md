@@ -115,7 +115,7 @@ every finding, with two exceptions:
 - A false positive or an already-explained trade-off: the skill notes it and leaves it as-is.
 - A finding that calls for a genuine design change: the skill escalates it to you instead.
 
-The review runs two passes, the same scope as CI: the full diff, then the fixes. See [`ideation`](../.apm/skills/ideation/SKILL.md) step 5
+The review has the same scope as CI: the full diff once, then the fixes. See [`ideation`](../.apm/skills/ideation/SKILL.md) step 5
 for the exact procedure.
 
 The gate stays green even for a docs-only change:
@@ -255,7 +255,7 @@ instead of `sleep`, and new knobs in `targets.<name>` config. Any behavior chang
 the regression net.
 
 The skill then refines the diff with a review pass against the `.github/claude-review-prompt.md`
-contract, which advises and never judges. The review runs the same two passes as Step A4 above. If a
+contract, which advises and never judges. The review runs the same passes as Step A4 above. If a
 real finding still stands, the skill escalates to you and leaves the PR unopened.
 
 Only then does the skill flip the item to `Status: Implemented` in both language files and add the
