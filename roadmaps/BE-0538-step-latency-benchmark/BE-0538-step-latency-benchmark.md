@@ -180,14 +180,14 @@ that interleaving exists to cancel.
 
 The BE-0407 report attributes the cost of an iOS element read to three parts. The first two alone
 run inside the 63-millisecond mean of `GET /elements`. The `/zorder` round trip is a separate
-request. The driver sends it after a public `query()` read alone. BE-0407 unit 10 dropped it from
-the internal reads that resolve a handle:
+request. The driver sends it after a public tree read, either `query()` or `query_resolving()`.
+BE-0407 unit 10 dropped it from the internal reads that resolve a handle:
 
 | Part | What is known |
 |---|---|
 | `app.snapshot()` | About 34 milliseconds. [BE-0105](../BE-0105-xcuitest-single-snapshot-query/BE-0105-xcuitest-single-snapshot-query.md) recorded that median for the whole `GET /elements` read. The BE-0407 report reads it as the share of the snapshot. Unit 8 confirms which reading holds |
 | The `safariViewService.state` query | A call to another process on every read, never timed alone |
-| The `/zorder` round trip | A second request on a public `query()` read of an app linked with BajutsuKit, never timed alone |
+| The `/zorder` round trip | A second request on a public tree read of an app linked with BajutsuKit, never timed alone |
 
 BE-0407 unit 9 tried to skip the call to another process. The unit gated the call on a node in the
 snapshot of the app. [#2117](https://github.com/bajutsu-e2e/bajutsu/pull/2117) reverted that gate.
