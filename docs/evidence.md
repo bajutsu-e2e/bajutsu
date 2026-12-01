@@ -875,7 +875,7 @@ A rule has three keys:
 |---|---|
 | `name` | The rule's name in errors and in the manifest, unique in the list |
 | `regex` | An expression in RE2 syntax, matched one line at a time |
-| `replace` | Literal text, which never expands a group reference |
+| `replace` | Non-empty literal text, which never expands a group reference |
 
 RE2 matches in time linear in the input, and offers no backreference or lookaround. The load stops
 on a malformed expression. An expression that matches an empty string also stops the load. A
@@ -939,8 +939,9 @@ remain, and an operator deciding whether to share a report should weigh them.
 - **A shape without a rule passes through.** `redact.patterns` masks the formats it names.
 - **An encoded match passes through.** A rule sees text as the artifact holds it. A rule does not
   try percent-encoding, HTML escaping, or base64.
-- **The scenario snapshot keeps its literals.** `redact.patterns` never rewrites `scenario.yaml`. An
-  offline re-render copies a literal from that file into the new `report.html`.
+- **The scenario snapshot keeps its literals.** `redact.patterns` never rewrites `scenario.yaml`. A
+  re-render copies a literal from that file into the new `report.html`. `bajutsu report` re-renders,
+  and so does `serve` when it shows a report.
 - **A model still receives images.** A screenshot sent to a model carries no mask.
 - **A `triage` suggestion can carry a placeholder** that no table resolves.
 - **A crawl keeps what it replays.** The screen map keeps each action's `target` and `label`. It

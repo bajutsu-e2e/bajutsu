@@ -27,10 +27,17 @@ from bajutsu.common.drivers import base
 from bajutsu.common.evidence.patterns import PatternCounter
 from bajutsu.common.evidence.redaction import Redactor
 from bajutsu.common.evidence.sink import RunArtifactWriter
-from bajutsu.common.scenario import Redact, RedactPattern, load_scenarios
-from bajutsu.crawl.core import Action, Node, ScreenMap
+from bajutsu.common.orchestrator import RunResult
+from bajutsu.common.report import html as report_html
+from bajutsu.common.run_meta.files import RunArtifactReader
+from bajutsu.common.scenario import Redact, RedactPattern, Selector, load_scenarios
+from bajutsu.crawl.core import Action, Crash, Node, ScreenMap
 from bajutsu.crawl.flows import write_flows
+from bajutsu.crawl.report import write_html
+from bajutsu.crawl.repro import write_repros
 from bajutsu.crawl.serialize import screenmap_dict, screenmap_from_dict
+from bajutsu.record.capture import step_for_type
+from bajutsu.run.notify._functions import _find_prior_verdict
 
 _EMAIL = RedactPattern(name="email", regex=r"[a-z]+@[a-z]+\.com")
 _DIGITS = RedactPattern(name="digits", regex=r"[0-9]{8}")
@@ -259,3 +266,83 @@ def test_evidence_from_a_numbered_redactor_takes_the_rules_own_replacement() -> 
 @pytest.mark.parametrize("text", ["plain", "", "a\n\nb"])
 def test_text_without_a_match_is_unchanged(text: str) -> None:
     assert _redactor().mask_patterns(text) == text
+
+
+def test_a_crash_repro_keeps_the_values_it_replays(tmp_path: Path) -> None:
+    writer = RunArtifactWriter(tmp_path / "run", _redactor())
+    crashed = ScreenMap(
+        crashes=[Crash(("type",), (Action(kind="type", label="a", value=_ADDRESS),))]
+    )
+
+    (name,) = write_repros(writer, crashed)
+
+    (scenario,) = load_scenarios(writer.reserve(name).read_text(encoding="utf-8"))
+    assert scenario.steps[0].type is not None
+    assert scenario.steps[0].type.text == _ADDRESS
+
+
+def test_a_recorded_type_step_keeps_the_real_value() -> None:
+    step = step_for_type(Selector(id="mail"), _ADDRESS, _redactor().numbered())
+    assert step.type is not None
+    assert step.type.text == _ADDRESS
+
+
+def test_a_model_sees_a_whole_value_rule_applied_to_each_element() -> None:
+    # Rendered into a prompt line, the value no longer starts or ends the line.
+    anchored = RedactPattern(name="card", regex=r"^[0-9]{16}$")
+    element = _element("card", "Card")
+    element["value"] = "4111111111111111"
+    (masked,) = _redactor(anchored).numbered().redact_elements([element])
+    assert masked["value"] == "[masked:card#1]"
+    # Evidence keeps going through the sink, where each leaf is masked once.
+    (kept,) = _redactor(anchored).redact_elements([element])
+    assert kept["value"] == "4111111111111111"
+
+
+def test_the_crawl_page_is_masked_but_still_links_its_screenshots(tmp_path: Path) -> None:
+    run_dir = tmp_path / "run"
+    both = RedactPattern(name="both", regex=r"[a-z]+@[a-z]+\.com|deadbeef")
+    writer = RunArtifactWriter(run_dir, _redactor(both))
+    node = Node(fingerprint="deadbeef", kind="id", ids=("ok",), actions=(_ADDRESS,))
+    writer.write_bytes("screens/deadbeef.png", b"pixels")
+
+    write_html(writer, RunArtifactReader(run_dir), ScreenMap(nodes={"deadbeef": node}))
+
+    page = (run_dir / "screenmap.html").read_text(encoding="utf-8")
+    assert _ADDRESS not in page
+    assert "screens/deadbeef.png" in page
+
+
+def test_a_rule_matching_the_source_name_leaves_the_prior_verdict_findable(tmp_path: Path) -> None:
+    name = "suite-12345678.yaml"
+    writer = RunArtifactWriter(tmp_path / "runs" / "r1", _redactor(_DIGITS))
+    writer.write_json("manifest.json", {"sourceName": name, "ok": True})
+
+    assert _find_prior_verdict(tmp_path / "runs", name, "r2") is True
+
+
+def test_a_render_that_raises_still_leaves_a_manifest_with_counts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def boom(*_args: object, **_kwargs: object) -> str:
+        raise RuntimeError("render")
+
+    monkeypatch.setattr(report_html, "html_report", boom)
+    writer = RunArtifactWriter(tmp_path / "run", _redactor(counter=PatternCounter()))
+    result = RunResult(scenario="s", ok=False, steps=[], failure=_ADDRESS)
+
+    with pytest.raises(RuntimeError, match="render"):
+        report_html.write_report(tmp_path / "run", "run", [result], writer=writer)
+
+    manifest = json.loads((tmp_path / "run" / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["scenarios"][0]["failure"] == "[masked:email]"
+    assert manifest["redactionRules"]["email"] > 0
+
+
+def test_writing_a_redacted_document_again_counts_nothing_more(tmp_path: Path) -> None:
+    counter = PatternCounter()
+    writer = RunArtifactWriter(tmp_path / "run", _redactor(counter=counter))
+    document = writer.redact_document({"failure": _ADDRESS})
+    writer.write_redacted_document("manifest.json", document)
+    writer.write_redacted_document("manifest.json", document)
+    assert counter.snapshot() == {"email": 1}

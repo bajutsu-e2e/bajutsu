@@ -2402,6 +2402,7 @@ def run_all(
     conditions: ConditionContext | None = None,
     evidence_prefix: str = "",
     pattern_counter: PatternCounter | None = None,
+    patterns: Sequence[RedactPattern] | None = None,
 ) -> list[RunResult]:
     """Run every scenario, each on a freshly leased device, and return one result per scenario.
 
@@ -2549,6 +2550,8 @@ def run_all(
     # redaction set here (a scenario's own join its `DerivedSecrets`, per scenario).
     masked_by_hooks = hooks.outputs.secret_values() if hooks is not None else []
     redact = _union_redact(target_effs.values() if target_effs else [eff])
+    if patterns is not None:
+        redact = redact.model_copy(update={"patterns": list(patterns)})
     redactor = Redactor(
         redact, values=[*(secret_values or []), *masked_by_hooks], counter=pattern_counter
     )
@@ -2664,6 +2667,7 @@ def run_and_report(
     hooks: HookSession | None = None,
     conditions: ConditionContext | None = None,
     pattern_counter: PatternCounter | None = None,
+    patterns: Sequence[RedactPattern] | None = None,
 ) -> tuple[list[RunResult], Path]:
     """Run the scenarios, then write the run's artifacts under `runs_dir/run_id`.
 
@@ -2714,6 +2718,7 @@ def run_and_report(
         hooks=hooks,
         conditions=conditions,
         pattern_counter=counter,
+        patterns=patterns,
     )
     # The run's teardown, before the report is assembled, so the report shows the `afterRun` block
     # it recorded rather than a teardown that happened after it was written (BE-0491). The command's
@@ -2752,7 +2757,11 @@ def run_and_report(
         target=eff.target,
         label=label,
         hook_records=hooks.records if hooks is not None else (),
-        patterns=union_redact_patterns(_effs_of(targets).values() or [eff]),
+        patterns=(
+            patterns
+            if patterns is not None
+            else union_redact_patterns(_effs_of(targets).values() or [eff])
+        ),
         pattern_counter=counter,
     )
     return results, manifest

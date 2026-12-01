@@ -43,6 +43,12 @@ def test_printed_and_ci_text_is_masked_while_the_verdict_line_still_names_the_ru
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     summary = tmp_path / "summary.md"
+    posted: list[str] = []
+    monkeypatch.setattr(
+        "bajutsu.run.notify.emit",
+        lambda results, **_kwargs: posted.extend(r.failure or "" for r in results),
+    )
+    monkeypatch.setattr("bajutsu.run.notify.emit_start", lambda **_kwargs: None)
     monkeypatch.setenv("GITHUB_ACTIONS", "true")
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
     # The digit rule matches the run id, which only a pass over whole printed lines would rewrite.
@@ -53,6 +59,7 @@ def test_printed_and_ci_text_is_masked_while_the_verdict_line_still_names_the_ru
         "      patterns:\n"
         "        - {name: email, regex: '[a-z]+@[a-z]+\\.com'}\n"
         "        - {name: digits, regex: '[0-9]{8}'}\n"
+        "notify: [{url: 'http://127.0.0.1:9/hook'}]\n"
         "targets:\n"
         "  site: {platform: web, subject: {url: 'http://127.0.0.1:9/'}}\n"
     )
@@ -64,6 +71,8 @@ def test_printed_and_ci_text_is_masked_while_the_verdict_line_still_names_the_ru
     assert _ADDRESS not in result.output
     assert "[masked:email]" in result.output
     assert _ADDRESS not in summary.read_text(encoding="utf-8")
+    assert posted
+    assert _ADDRESS not in "".join(posted)
     verdict = next(line for line in result.output.splitlines() if line.startswith("FAIL  "))
     found = _RUN_ID_RE.search(verdict)
     assert found is not None
@@ -90,3 +99,33 @@ def test_two_targets_defining_one_rule_differently_stop_the_run(tmp_path: Path) 
     assert result.exit_code == 2, result.output
     assert "'site' and 'admin' declare rule 'id'" in result.output
     assert not (tmp_path / "runs").exists()
+
+
+@pytest.mark.parametrize("exit_code", [0, 1])
+def test_a_hook_log_is_masked_even_when_the_run_never_starts(
+    tmp_path: Path, exit_code: int
+) -> None:
+    script = tmp_path / "seed.sh"
+    script.write_text(f"#!/bin/sh\necho seeded {_ADDRESS}\nexit {exit_code}\n", encoding="utf-8")
+    script.chmod(0o755)
+    config = (
+        "targets:\n"
+        "  site:\n"
+        "    platform: web\n"
+        "    subject: {url: 'http://127.0.0.1:9/'}\n"
+        "    evidence: {redact: {patterns: [{name: email, regex: '[a-z]+@[a-z]+\\.com'}]}}\n"
+        f"    hooks: {{beforeRun: [{{name: seed, cmd: '{script}'}}]}}\n"
+    )
+
+    result = _run(tmp_path, config, "- name: quiet\n  steps: []\n")
+
+    assert _ADDRESS not in result.output
+    (manifest_path,) = (tmp_path / "runs").glob("*/manifest.json")
+    run_dir = manifest_path.parent
+    texts = [
+        p.read_text(encoding="utf-8", errors="replace") for p in run_dir.rglob("*") if p.is_file()
+    ]
+    assert any("[masked:email]" in text for text in texts), result.output
+    assert not any(_ADDRESS in text for text in texts)
+    manifest = json.loads((run_dir / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["redactionRules"]["email"] > 0

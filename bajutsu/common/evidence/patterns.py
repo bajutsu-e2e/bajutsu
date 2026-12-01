@@ -195,6 +195,8 @@ RUN_DOCUMENT = Scope(
             "scenarioHash",
             "scenarios",
             "sid",
+            # The webhook's `change` / `recovery` events find the prior run by it.
+            "sourceName",
             "specVersion",
             "status",
             "target",

@@ -39,8 +39,10 @@ def test_replace_defaults_to_the_rule_name() -> None:
     assert RedactPattern.model_validate(_EMAIL).replace == "[masked:email]"
 
 
-def test_an_explicit_empty_replace_is_kept() -> None:
-    assert RedactPattern.model_validate({**_EMAIL, "replace": ""}).replace == ""
+def test_an_empty_replace_stops_the_load() -> None:
+    # A masked field must still read as filled to the screen fingerprint.
+    with pytest.raises(ValidationError, match="cannot be empty"):
+        RedactPattern.model_validate({**_EMAIL, "replace": ""})
 
 
 @pytest.mark.parametrize(
@@ -96,7 +98,7 @@ def test_a_different_definition_under_an_inherited_name_stops_the_load(entry: st
 
 
 def test_a_null_target_list_stops_the_load() -> None:
-    with pytest.raises(ValueError, match="evidence.redact.patterns: null cannot clear it"):
+    with pytest.raises(ValueError, match=r"evidence\.redact\.patterns: null cannot clear it"):
         load_config(_config(defaults="[{ name: a, regex: x }]", target="null"))
 
 

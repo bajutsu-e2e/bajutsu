@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import json
+import shutil
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 
+import pytest
 from _runner import _eff, _el
 
 from bajutsu.common.config import Effective
@@ -14,8 +16,11 @@ from bajutsu.common.drivers.fake import FakeDriver
 from bajutsu.common.evidence import FileSink, intervals
 from bajutsu.common.evidence.network import NetworkCollector
 from bajutsu.common.evidence.patterns import PatternCounter
+from bajutsu.common.orchestrator import RunResult
 from bajutsu.common.runner import Lease, run_and_report
+from bajutsu.common.runner.pipeline import report_run_matrix, run_matrix_and_report
 from bajutsu.common.scenario import Redact, RedactPattern, Scenario
+from bajutsu.serve.uploads.run_bundle import unpack_run
 
 _ADDRESS = "alice@example.com"
 _EMAIL = RedactPattern(name="email", regex=r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
@@ -106,9 +111,9 @@ def _lease(run_dir: Path, counter: PatternCounter | None) -> Callable[[Effective
     return lease
 
 
-def _run(tmp_path: Path, patterns: list[RedactPattern]) -> tuple[Path, str]:
+def _run(tmp_path: Path, patterns: list[RedactPattern], run_id: str = "run1") -> tuple[Path, str]:
     runs = tmp_path / "runs"
-    run_dir = runs / "run1"
+    run_dir = runs / run_id
     counter = PatternCounter()
     eff = replace(_eff(), redact=Redact(patterns=patterns))
     printed: list[str] = []
@@ -117,7 +122,7 @@ def _run(tmp_path: Path, patterns: list[RedactPattern]) -> tuple[Path, str]:
         [_scenario()],
         _lease(run_dir, counter),
         runs,
-        "run1",
+        run_id,
         description=f"signs in {_ADDRESS}",
         progress=printed.append,
         pattern_counter=counter,
@@ -194,3 +199,47 @@ def test_element_identifiers_and_the_run_id_keep_their_values(tmp_path: Path) ->
                 assert (run_dir / artifact["name"]).exists()
     tree = next(run_dir.rglob("elements.json"))
     assert {e["identifier"] for e in json.loads(tree.read_text(encoding="utf-8"))} == {"ok", "who"}
+
+
+def test_a_serve_import_still_reads_a_masked_run(tmp_path: Path) -> None:
+    run_id = "20261201-093000"
+    digits = RedactPattern(name="digits", regex=r"[0-9]{8}")
+    run_dir, _ = _run(tmp_path, [digits], run_id)
+    # The fake driver names screenshots it never writes, which an import refuses.
+    stored = json.loads((run_dir / "manifest.json").read_text(encoding="utf-8"))
+    for step in stored["scenarios"][0]["steps"]:
+        for artifact in step["artifacts"]:
+            if not (run_dir / artifact["name"]).exists():
+                (run_dir / artifact["name"]).write_bytes(b"pixels")
+    archive = shutil.make_archive(str(tmp_path / "run"), "zip", tmp_path / "runs", run_id)
+    staging = tmp_path / "staging"
+    staging.mkdir()
+
+    imported = unpack_run(Path(archive), staging)
+
+    assert imported.run_id == run_id
+
+
+@pytest.mark.parametrize("path", ["browsers", "conditions"])
+def test_the_matrix_reports_are_masked_and_counted(tmp_path: Path, path: str) -> None:
+    eff = replace(_eff(), redact=Redact(patterns=[_EMAIL]))
+    result = RunResult(scenario="sign in", ok=False, steps=[], failure=f"no {_ADDRESS}")
+    counter = PatternCounter()
+    if path == "browsers":
+        run_matrix_and_report(
+            eff,
+            [_scenario()],
+            ["chromium"],
+            lambda _engine, _dir: [result],
+            tmp_path,
+            "run1",
+            pattern_counter=counter,
+        )
+    else:
+        report_run_matrix(
+            eff, [_scenario()], [result], [0], tmp_path, "run1", pattern_counter=counter
+        )
+
+    assert _holding_the_address(tmp_path / "run1") == set()
+    manifest = json.loads((tmp_path / "run1" / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["redactionRules"]["email"] > 0

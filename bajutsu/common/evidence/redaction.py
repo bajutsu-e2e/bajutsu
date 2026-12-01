@@ -503,6 +503,13 @@ class Redactor:
                     traits=el.get("traits"),
                 ):
                     new["value"] = PLACEHOLDER
+            if self._placeholders is not None:
+                # A model's tree is rendered into prompt lines afterwards, where a rule anchored to
+                # the whole value would no longer match, so the numbered pass runs on each value
+                # here as well as at the model boundary (BE-0539).
+                for field in ("value", "label"):
+                    if isinstance(text := new.get(field), str):
+                        new[field] = self.mask_patterns(text)
             out.append(new)  # type: ignore[arg-type]
         return out
 

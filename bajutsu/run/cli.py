@@ -2559,6 +2559,7 @@ def _dispatch(plan: _RunPlan) -> tuple[list[RunResult], Path, list[dict[str, str
                 gate=plan.command_gate,
                 hooks=plan.hooks,
                 pattern_counter=plan.pattern_counter,
+                target_effs={name: setup.eff for name, setup in plan.targets.items()},
             ),
             before.reason,
         )
@@ -2604,6 +2605,8 @@ class _UnstartedRun:
     # the link to the log its command wrote (BE-0491).
     hooks: HookSession | None = None
     pattern_counter: PatternCounter = field(default_factory=PatternCounter)
+    # Every declared target's config, so the report applies each one's `redact.patterns` (BE-0539).
+    target_effs: Mapping[str, Effective] = field(default_factory=dict)
 
 
 def _fail_before_scenarios(run: _UnstartedRun, message: str) -> NoReturn:
@@ -2616,6 +2619,10 @@ def _fail_before_scenarios(run: _UnstartedRun, message: str) -> NoReturn:
 
     def no_device(*_args: object, **_kwargs: object) -> NoReturn:
         raise AssertionError("a run whose beforeRun hooks never came up leases no device")
+
+    from bajutsu.common.runner.pipeline import union_redact_patterns
+
+    patterns = union_redact_patterns({run.eff.target: run.eff, **run.target_effs}.values())
 
     _, manifest = run_and_report(
         run.eff,
@@ -2633,8 +2640,9 @@ def _fail_before_scenarios(run: _UnstartedRun, message: str) -> NoReturn:
         command_executions=run.gate.records,
         label=run.label or None,
         pattern_counter=run.pattern_counter,
+        patterns=patterns,
     )
-    typer.echo(_printed_masker({run.eff.target: run.eff}).mask(message))
+    typer.echo(PatternMasker(patterns).mask(message))
     typer.echo(f"FAIL  {manifest}")
     raise typer.Exit(2)
 
@@ -3724,6 +3732,7 @@ def run_body(
                 config_source=config_source,
                 label=label,
                 gate=gate,
+                target_effs=effs,
             ),
             refusal,
         )

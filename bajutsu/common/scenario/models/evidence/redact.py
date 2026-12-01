@@ -27,7 +27,8 @@ class RedactPattern(_Model):
     """One user-defined masking rule: text matching `regex` is overwritten with `replace` (BE-0539).
 
     `regex` has RE2 semantics and matches one line at a time. `replace` is a literal, never a
-    template, so a rule cannot write the matched text back out.
+    template, so a rule cannot write the matched text back out. It cannot be empty: a screen
+    fingerprint reads whether a field holds a value, and a masked field must still read as filled.
     """
 
     name: str = Field(min_length=1)
@@ -50,6 +51,8 @@ class RedactPattern(_Model):
             )
         if "replace" not in self.model_fields_set:
             self.replace = default_replacement(self.name)
+        elif not self.replace:
+            raise ValueError(f"redact.patterns rule {self.name!r}: `replace` cannot be empty")
         return self
 
 
