@@ -32,7 +32,8 @@ describes what one iteration does; this file holds the rules that decide when th
 
    A poll is quiet when `sha=` names the head, no `running=` appears, and no new finding arrived. It
    also needs no new **human** review comment. Wait while a "Claude review" run of this pull request
-   is unfinished. Otherwise, re-run the head's run once:
+   is unfinished. Re-run the head's run once only when `sha=` does not name the head and no
+   `running=` appears, because no review of the head then landed:
 
    ```bash
    gh run list --workflow "Claude review" --event pull_request --commit <head-sha> \
