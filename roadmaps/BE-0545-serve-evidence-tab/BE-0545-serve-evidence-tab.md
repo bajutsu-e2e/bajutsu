@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-serve-evidence-tab-ja.md)
+**English** · [日本語](BE-0545-serve-evidence-tab-ja.md)
 
-# BE-XXXX — An Evidence tab in serve for browsing past runs
+# BE-0545 — An Evidence tab in serve for browsing past runs
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-serve-evidence-tab.md) |
+| Proposal | [BE-0545](BE-0545-serve-evidence-tab.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0545") |
 | Topic | Hosting the web UI |
 <!-- /BE-METADATA -->
 

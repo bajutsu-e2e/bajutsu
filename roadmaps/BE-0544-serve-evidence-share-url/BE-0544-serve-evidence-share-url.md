@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-serve-evidence-share-url-ja.md)
+**English** · [日本語](BE-0544-serve-evidence-share-url-ja.md)
 
-# BE-XXXX — Share a run, scenario, or step in serve by URL
+# BE-0544 — Share a run, scenario, or step in serve by URL
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-serve-evidence-share-url.md) |
+| Proposal | [BE-0544](BE-0544-serve-evidence-share-url.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0544") |
 | Topic | Hosting the web UI |
 <!-- /BE-METADATA -->
 

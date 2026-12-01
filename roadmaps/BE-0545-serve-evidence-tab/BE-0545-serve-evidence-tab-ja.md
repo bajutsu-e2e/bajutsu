@@ -1,14 +1,14 @@
-[English](BE-XXXX-serve-evidence-tab.md) · **日本語**
+[English](BE-0545-serve-evidence-tab.md) · **日本語**
 
-# BE-XXXX — 過去の run を閲覧する Evidence タブを serve に追加
+# BE-0545 — 過去の run を閲覧する Evidence タブを serve に追加
 
 <!-- BE-METADATA -->
 | 項目 | 値 |
 |---|---|
-| 提案 | [BE-XXXX](BE-XXXX-serve-evidence-tab-ja.md) |
+| 提案 | [BE-0545](BE-0545-serve-evidence-tab-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **承認済み** |
-| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0545") |
 | トピック | Web UI のホスティング |
 <!-- /BE-METADATA -->
 
