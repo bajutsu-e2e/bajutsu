@@ -241,6 +241,13 @@ def test_a_tap_renders_its_selector(action: str) -> None:
     assert _text(_step_desc_parts(action, {"id": "ok"})) == "#ok"
 
 
+def test_set_viewport_renders_its_size() -> None:
+    # BE-0528: the size is the step's whole payload worth showing; the timeout stays in the YAML.
+    payload = {"width": 375, "height": 812, "timeout": 5}
+    assert _step_desc_parts("setViewport", payload) == [("num", "375×812")]
+    assert _step_detail({"setViewport": payload})["parts"] == [("num", "375×812")]
+
+
 def test_navigate_renders_its_url_as_a_string() -> None:
     # The one string-valued action (BE-0464): the payload is the URL itself, not a mapping.
     assert _step_desc_parts("navigate", "/settings") == [("str", "/settings")]

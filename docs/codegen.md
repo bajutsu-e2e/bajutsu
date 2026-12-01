@@ -115,6 +115,7 @@ the selector at `el("UNSUPPORTED_SELECTOR")`, an honest gap rather than a wrong 
 | `paste` | `.tap()`, a `.press(forDuration: 0.6)` unless the edit menu is already up, then a `waitForExistence(timeout: 5.0)` on `app.staticTexts["Paste"]` and its `.tap()` — the edit menu, as the driver uses it. The `select`, `copy`, and `paste` labels are English, so an app localized elsewhere needs its own |
 | `back` | taps the OS navigation back button — the same element (and shared constant) the XCUITest driver taps at run time (BE-0210) |
 | `navigate` | `// TODO: navigate(url: …) — web-only; not generated` (BE-0464) |
+| `setViewport` | `// TODO: setViewport(width: …, height: …) — web-only; not generated` (BE-0528) |
 | `openUrl` | `app.open(URL(string: "<url>")!)` inside `if #available(iOS 16.4, *)`, with an `XCTFail` on an earlier system — the call the runner's `/app/openUrl` route makes; a value with a `${...}` token becomes a `// TODO` (BE-0487) |
 | `sleep` | `// fixed pause: <reason>` + `Thread.sleep(forTimeInterval: <seconds>)` |
 | `swipe { on, direction }` | `.swipeUp/Down/Left/Right()` |
@@ -241,6 +242,7 @@ test.describe('Components', () => {
 | `back` | `await page.goBack()` — browser history, the same primitive the driver's `back()` uses (BE-0210) |
 | `navigate` | `await page.goto(new URL('<value>', BASE_URL).toString())` — resolves the value against `BASE_URL` exactly as the driver resolves it against `baseUrl`; a value with a `${...}` token becomes a `// TODO`, since the generated test has no binding to substitute (BE-0464) |
 | `openUrl` | `// TODO: openUrl('<url>') — iOS / Android only; not generated` — the web backend opens a page with `navigate` (BE-0487) |
+| `setViewport` | `await page.setViewportSize({ width, height })`, then `page.waitForFunction` on `window.innerWidth` / `innerHeight` with the step's `timeout` — the same condition the driver waits on (BE-0528) |
 | `sleep` | `// fixed pause: <reason>` + `await page.waitForTimeout(<milliseconds>)` |
 | `swipe { on, direction }` | a `page.mouse.wheel` scroll from the element center in the direction (BE-0227) |
 | `swipe { from, to }` | `// TODO` (coordinate swipes are not generated) |
@@ -679,6 +681,7 @@ same limit the XCUITest emitter hits for NSPredicate `MATCHES`), so it stays a `
 | `paste` | `.click()` + `device.pressKeyCode(KeyEvent.KEYCODE_V, KeyEvent.META_CTRL_ON)` |
 | `back` | `device.pressBack()` — UI Automator's native system back, the peer of the adb driver's `keyevent 4` (BE-0210) |
 | `navigate` | `// TODO: navigate(url: …) — web-only; not generated` (BE-0464) |
+| `setViewport` | `// TODO: setViewport(width: …, height: …) — web-only; not generated` (BE-0528) |
 | `openUrl` | `// TODO: openUrl("<url>") — am start VIEW intent; not generated` — the generated test has no shell channel for the driver's scoped intent (BE-0487) |
 | `sleep` | `// fixed pause: <reason>` + `Thread.sleep(<milliseconds>)` |
 | `swipe { on, direction }` | `.swipe(Direction.<UP/DOWN/LEFT/RIGHT>, 0.75f)` |

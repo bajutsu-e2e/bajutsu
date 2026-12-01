@@ -36,6 +36,7 @@ from ._functions import (
     _nav_reason,
     _playwright_error_types,
     _rotate_point,
+    _size_context_kwargs,
     _start_browser,
     _wedge_guard,
 )
@@ -100,6 +101,10 @@ _HOST_HIT_JS = (
 )
 
 
+# Whether the page reports the requested viewport (BE-0528), the condition `set_viewport` waits on.
+_VIEWPORT_IS_JS = "([w, h]) => window.innerWidth === w && window.innerHeight === h"
+
+
 class PlaywrightDriver:
     """Driver implementation for the web via Playwright."""
 
@@ -116,6 +121,8 @@ class PlaywrightDriver:
         headless: bool = True,
         browser: str = "chromium",
         device_mode: str = "desktop",
+        viewport: tuple[int, int] | None = None,
+        device_scale_factor: float | None = None,
         page: _Page | None = None,
         starter: Starter | None = None,
         record_video_dir: Path | None = None,
@@ -130,7 +137,14 @@ class PlaywrightDriver:
         # `devices` registry, cached so reset/relaunch re-apply the identical descriptor.
         self._device_mode = device_mode
         self._device_kwargs: dict[str, Any] | None = None
-        self._starter = starter if starter is not None else _start_browser(browser, device_mode)
+        # The target's explicit size (BE-0528), applied to every context alike, so a reset or a
+        # relaunch starts at the target's size rather than wherever a `setViewport` left the page.
+        self._size_kwargs = _size_context_kwargs(viewport, device_scale_factor)
+        self._starter = (
+            starter
+            if starter is not None
+            else _start_browser(browser, device_mode, viewport, device_scale_factor)
+        )
         # When set, contexts are created with Playwright's record_video_dir so the whole scenario is
         # filmed (BE-0054); the `video` interval finalizes and collects it. None = no recording.
         self._record_video_dir = record_video_dir
@@ -175,10 +189,15 @@ class PlaywrightDriver:
 
         Every context carries `reduced_motion="reduce"` — the determinism lever (BE-0191 unit 5) that
         collapses the app-under-test's CSS transitions to instant — and the resolved device
-        descriptor (BE-0228), so a fresh context (the crawl's `reset_context` erase) keeps emulating
-        the same phone rather than falling back to desktop. Both match the starter's context.
+        descriptor (BE-0228) or the explicit size (BE-0528), so a fresh context (the crawl's
+        `reset_context` erase) keeps the same device rather than falling back to the default. All
+        match the starter's context.
         """
-        kwargs: dict[str, Any] = {"reduced_motion": "reduce", **self._resolved_device_kwargs()}
+        kwargs: dict[str, Any] = {
+            "reduced_motion": "reduce",
+            **self._resolved_device_kwargs(),
+            **self._size_kwargs,
+        }
         if self._record_video_dir:
             kwargs["record_video_dir"] = str(self._record_video_dir)
         return self._browser.new_context(**kwargs)
@@ -861,6 +880,34 @@ class PlaywrightDriver:
         raise base.UnsupportedAction("openUrl is iOS / Android only; the web backend uses navigate")
 
     @_wedge_guard
+    def set_viewport(self, width: int, height: int, timeout: float) -> None:
+        """Resize the page, then wait until it reports the new size (BE-0528).
+
+        Playwright resizes at once, but the page's own `innerWidth` / `innerHeight` is the size the
+        next step's layout follows, so the wait reads that, bounded by `timeout` seconds. A page that
+        never reports it fails the step as a `SelectorError` naming both sizes; any other browser
+        error stays a wedge.
+        """
+        # Through the wrapper, so a page whose router swaps the document on a width change is settled
+        # before the next read, as after any other input (issue #2432).
+        self._record_actuation(Actuation(gesture="setViewport", via="window", unit=_UNIT))
+        self._page.set_viewport_size({"width": width, "height": height})
+        try:
+            self._page.wait_for_function(
+                _VIEWPORT_IS_JS, arg=[width, height], timeout=timeout * 1000
+            )
+        except _playwright_error_types() as exc:
+            # Only the bound running out is the page's answer; a closed or crashed page is a browser
+            # fault, which `_wedge_guard` reports as one.
+            if not _is_playwright_timeout(exc):
+                raise
+            got_w, got_h = self.viewport()
+            raise base.SelectorError(
+                f"setViewport: the page reports {got_w:g}x{got_h:g} after {timeout:g}s, not the "
+                f"requested {width}x{height}"
+            ) from exc
+
+    @_wedge_guard
     def goto(self, url: str) -> None:
         """Load *url*, resolved against the base URL as a browser resolves a link (BE-0464).
 
@@ -1138,6 +1185,7 @@ class PlaywrightDriver:
             base.Capability.SELECT_OPTION,
             base.Capability.TEXT_SELECTION,
             base.Capability.URL_NAVIGATION,
+            base.Capability.VIEWPORT_RESIZE,
             base.Capability.ELEMENT_ATTRIBUTE,
             # The context's recording and the browser console (`driver_interval`); no appTrace.
             base.Capability.VIDEO,
@@ -1146,7 +1194,11 @@ class PlaywrightDriver:
     )
 
     def capabilities(self) -> set[str]:
-        return set(self.CAPABILITIES)
+        caps = set(self.CAPABILITIES)
+        # Narrowed as `capabilities_for_run` narrows a preset target, so the two sets agree (BE-0528).
+        if self._device_mode != "desktop":
+            caps.discard(base.Capability.VIEWPORT_RESIZE)
+        return caps
 
 
 def _attribute_of(

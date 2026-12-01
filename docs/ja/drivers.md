@@ -66,6 +66,7 @@ class Driver(Protocol):
 | `textSelection` | フォーカス中フィールドの全選択と、クリップボードへのコピーとペースト | ✅ | ✅ | ✅ | ✅ |
 | `selectOption` | ネイティブ `<select>` を値で設定（web のみ） | — | — | ✅ | ✅ |
 | `urlNavigation` | `navigate` でシナリオの途中に URL を開く（web のみ。BE-0464） | — | — | ✅ | ✅ |
+| `viewportResize` | `setViewport` でシナリオの途中にページのサイズを変える（web のみ。`runsOn.browser.emulate` にデバイスプリセットを指定したターゲットでは外れる。BE-0528） | — | — | ✅ | ✅ |
 | `openUrl` | `openUrl` でシナリオの途中に URL を OS へ渡す（iOS と Android。BE-0487） | ✅ | ✅ | — | ✅ |
 | `elementAttribute` | `attribute` アサーションのために要素の HTML 属性を 1 つ読み取る（web のみ。BE-0466） | — | — | ✅ | ✅ |
 | `handleSystemAlert` | iOS SpringBoard の許可プロンプトのボタンをネイティブにタップ | ✅ | — | — | ✅ |
@@ -151,7 +152,9 @@ runner は各シナリオを actuator の能力と照合します（`bajutsu/com
 - `navigate` は `urlNavigation` を必要とします（web 専用）。`web:` / `app:` ブロックの中にあっても拒否されます。
 - `openUrl` は `openUrl` を必要とします（iOS と Android）。`app:` ブロックの中にあっても拒否されます。
   `web:` ブロックの中の `openUrl` は、ファイルを読み込む時点でシナリオのモデルが拒否します。
-  検査がブロックの中まで追う構文は、`navigate`、`openUrl`、`attribute` の 3 つです。
+  検査がブロックの中まで追う構文は、`navigate`、`openUrl`、`setViewport`、`attribute` の 4 つです。
+- `setViewport` は `viewportResize` を必要とします（web 専用。BE-0528）。
+  `runsOn.browser.emulate` にデバイスプリセットを指定したターゲットはこのトークンを持たないので、そこでも拒否されます。
 - `attribute` アサーションは `elementAttribute` を必要とします（web 専用。BE-0466）。
   `expect`、ステップの `assert`、`if` と `interrupts` の条件、`web:` / `app:` ブロックの中、
   `interrupts` の復旧ステップのどこにあっても見つけます。そのため、iOS の WebView コンテキストも拒否されます。
@@ -982,6 +985,12 @@ Mac も Simulator も要らず Linux で動くため、`make check` と同じツ
   - 不明なプリセットは、ドライバー起動時に `ValueError` で明示的に失敗します。
   - これは**デスクトップ級ブラウザでのエミュレーション**です。デスクトップ級ブラウザの中でモバイルの viewport とタッチ入力を用いる、Chrome DevTools のデバイスツールバーが行うのと同じものです。
     実機のモバイルブラウザやデバイスクラウドではありません。本物のモバイル OS が必要なら、Android バックエンドが経路です。
+- **明示的なサイズ**（BE-0528）: `runsOn.browser` の `viewport` と `deviceScaleFactor` を、`new_context` に渡します。
+  ほかのエミュレーション項目は設定しません。
+  ユーザーエージェント、`is_mobile`、`has_touch` はデスクトップの値のままです。
+  `reset_context` と `relaunch` も同じコンテキストを組み直すので、どのシナリオもターゲットのサイズで始まります。
+  プリセットと併用すると、config の読み込みで拒否します。
+  `setViewport` ステップは、動いているページを `set_viewport_size` でリサイズし、`window.innerWidth` と `window.innerHeight` が新しいサイズを返すまで待ちます。
 - **方向指定の `swipe` はスクロールになる**（BE-0227）: 方向指定形式 `swipe: { on, direction }` の意味は「スクロール」であり、マウスドラッグは web ページをスクロールしません。
   そこで web バックエンドは、実際にスクロールを起こす入力プリミティブへ、コンテキストの入力モード（上記の `runsOn.browser.emulate`）に応じて振り分けます。
   - **デスクトップ**（ポインター）コンテキストでは、ジェスチャーの起点で `page.mouse.wheel(...)` を発火します。

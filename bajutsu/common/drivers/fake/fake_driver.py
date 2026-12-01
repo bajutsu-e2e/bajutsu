@@ -41,6 +41,9 @@ class FakeDriver:
         # condition testable on the fast gate. Left None, the fake is the plain record-and-react
         # driver, and `scroll` only logs the gesture for `react` to script the screen change.
         self._viewport = viewport
+        # The size a `set_viewport` last asked for (BE-0528), which `viewport()` then reports. Kept
+        # apart from `_viewport`, whose presence switches the fake into its scrollable mode.
+        self._resized: base.Point | None = None
         self._scroll_offset: base.Point = (0.0, 0.0)
         # The SpringBoard alert buttons `handle_system_alert` resolves over (BE-0316); tests seed
         # this to stand in for the out-of-process prompt the real backend queries on-device.
@@ -192,6 +195,8 @@ class FakeDriver:
         # extent overshoots the viewport (as a web DOM tree does), so report the model's viewport;
         # in plain mode every element is on-screen, so the screen extent *is* the viewport — the
         # same value the handler's `screen_size_from_elements` fallback would compute.
+        if self._resized is not None:
+            return self._resized
         if self._viewport is not None:
             return self._viewport
         w = max((el["frame"][0] + el["frame"][2] for el in self.screen), default=0.0)
@@ -207,6 +212,16 @@ class FakeDriver:
         # actuation record, which carries no author-written string (`actuation` rule 3).
         self._actuations.record(Actuation(gesture="navigate", via="url", unit=_UNIT))
         self._record("goto", url)
+
+    def set_viewport(self, width: int, height: int, timeout: float) -> None:
+        # The page reports the new size at once, so the wait the real backend runs is satisfied here.
+        self._actuations.record(Actuation(gesture="setViewport", via="window", unit=_UNIT))
+        self._resized = (float(width), float(height))
+        if self._viewport is not None:
+            # Scrollable mode clamps the pan against `_viewport`, so a resize has to move it as
+            # well, or `scroll` bottoms out at the old height that `viewport()` no longer reports.
+            self._viewport = self._resized
+        self._record("set_viewport", (width, height, timeout))
 
     def open_url(self, url: str) -> None:
         # Kept out of the actuation record for the reason `goto` gives.
@@ -427,6 +442,7 @@ class FakeDriver:
             base.Capability.MULTI_TOUCH,
             base.Capability.SELECT_OPTION,
             base.Capability.URL_NAVIGATION,
+            base.Capability.VIEWPORT_RESIZE,
             base.Capability.OPEN_URL,
             base.Capability.ELEMENT_ATTRIBUTE,
             base.Capability.TEXT_SELECTION,

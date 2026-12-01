@@ -895,6 +895,7 @@ Bajutsu は、シナリオの最初のステップより前に、すべてのブ
 | `scroll` | `scroll: { to: <Selector>, direction?: up\|down\|left\|right, within?: <Selector>, amount?: <frac>, maxScrolls?: <int> }` | `to` が画面に入るまで（慣性なしに）スクロールし、上限に達したら失敗する。`direction` は**スクロール**方向（既定 `down`）で、`swipe` とは逆向き |
 | `back` | `back: {}` | 1 階層戻ります。各バックエンドがプラットフォームに合った手段（Android のシステム戻るキー、iOS の OS 提供の戻るボタン、web の履歴）を使います（[BE-0210](../../roadmaps/BE-0210-android-actuation-fidelity/BE-0210-android-actuation-fidelity-ja.md)） |
 | `navigate` | `navigate: "<url>"` | 現在のページで URL を開きます。値はターゲットの `baseUrl` を基準に解決します（[後述](#navigate)）。web 専用です（iOS / Android は preflight で失敗します） |
+| `setViewport` | `setViewport: { width, height, timeout }` | ページのサイズを変え、ページが新しいサイズを返すまで待ちます（[後述](#setviewport)）。web 専用です |
 | `openUrl` | `openUrl: "<url>"` | ディープリンクなどの絶対 URL を、その時点でシナリオが操作しているアプリに向けて OS へ渡し、そのアプリが前面に来るまで待ちます（[後述](#openurl)）。iOS（16.4 以降）と Android で使えます（web バックエンドは preflight で失敗します） |
 | `pinch` | `pinch: { sel: <Selector>, scale: <num> }` | 2 本指の拡縮。`scale > 0`（`>1` で拡大, `<1` で縮小） |
 | `rotate` | `rotate: { sel: <Selector>, radians: <num> }` | 2 本指の回転。`>0` で時計回り |
@@ -987,6 +988,36 @@ Cookie とストレージは保たれるので、`navigate` はセッション�
 `navigate` には `urlNavigation` ケーパビリティが必要で、これを公開するのは web バックエンドだけです。
 そのため iOS や Android で `navigate` を使うシナリオは、デバイスを確保する前の preflight で失敗します。
 `web:` ブロックの中に置いた `navigate` も同じく preflight で失敗します。
+
+### `setViewport`
+
+```yaml
+- setViewport: { width: 375, height: 812, timeout: 5 }
+- assert:
+    - visible: { id: menu-toggle }
+```
+
+`setViewport` は、シナリオの途中でページのサイズを変えるステップです（[BE-0528](../../roadmaps/BE-0528-web-explicit-viewport/BE-0528-web-explicit-viewport-ja.md)）。
+狭い幅でメニューが折りたたまれるといった、リサイズに対するページの反応を確かめるのに使います。
+`width` と `height` は CSS ピクセル単位の正の整数です。
+リサイズしたあと、ページの `window.innerWidth` と `window.innerHeight` が新しいサイズを返すまで待ちます。
+この待機の上限は必須の `timeout`（秒）で、ほかの条件待ちと同じく書き手が明示します。
+ページがそのサイズを返さないまま上限に達すると、ステップは失敗し、メッセージは要求したサイズと実際のサイズの両方を示します。
+
+変わるのはサイズだけです。
+デバイススケール、ユーザーエージェント、タッチ入力はブラウザコンテキストを作るときに決まるので、このステップは `deviceScaleFactor` を受け付けません。
+新しいサイズは、`relaunch` ステップをはさんでもシナリオの終わりまで続きます。
+次のシナリオは新しいブラウザで始まり、`runsOn.browser.viewport` で決めたターゲット自身のサイズに戻ります（[設定](configuration.md)）。
+
+`setViewport` には `viewportResize` ケーパビリティが必要です。
+これを公開するのは web バックエンドだけで、`runsOn.browser.emulate` にデバイスプリセットを指定したターゲットでは外れます。
+プリセットのページは自分でレイアウト幅を決められるので、要求したサイズが返ってこないことがあるからです。
+ほかの環境でこのステップを使うシナリオは、デバイスを確保する前の preflight で失敗します。
+`web:` ブロックの中に置いた `setViewport` も同じです。
+
+`visual` アサーションはそれぞれ自分のベースラインファイルを指定し、ベースラインは 1 つのサイズを記録します。
+`setViewport` の前と後のアサーションには別のベースライン名を付けます。
+同じ名前を使うと、比較はサイズの不一致を報告します。
 
 ### `openUrl`
 

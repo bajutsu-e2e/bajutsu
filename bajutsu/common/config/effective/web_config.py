@@ -20,3 +20,8 @@ class WebConfig:
     # a Playwright device preset name (e.g. "iPhone 13") emulating a mobile viewport / touch / user
     # agent. Resolved against `playwright.devices` in the driver, lazily.
     device_mode: str = "desktop"
+    # An explicit viewport (width, height) and device scale factor (BE-0528), with the desktop user
+    # agent and pointer input. None leaves Playwright's own default; config load refuses either
+    # beside a preset `device_mode`.
+    viewport: tuple[int, int] | None = None
+    device_scale_factor: float | None = None

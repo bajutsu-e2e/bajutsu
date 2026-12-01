@@ -17,6 +17,7 @@ this module — or the default CLI path — never pulls in the heavy dependency.
 from ._functions import _device_context_kwargs as _device_context_kwargs
 from ._functions import _playwright_error_types as _playwright_error_types
 from ._functions import _rotate_point as _rotate_point
+from ._functions import _size_context_kwargs as _size_context_kwargs
 from ._functions import _start_browser as _start_browser
 from ._functions import _wedge_guard as _wedge_guard
 from ._functions import web_is_alive

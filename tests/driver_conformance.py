@@ -53,7 +53,7 @@ import time
 import uuid
 from collections import Counter
 from collections.abc import Callable
-from typing import Protocol, runtime_checkable
+from typing import Protocol, cast, runtime_checkable
 
 import pytest
 
@@ -582,6 +582,17 @@ class DriverConformanceContract:
         else:
             with pytest.raises(base.UnsupportedAction):
                 driver.goto("about:blank")
+
+    def test_viewport_resize_capability_matches_behavior(self, harness: ConformanceHarness) -> None:
+        # capabilities() is a promise (BE-0528): a VIEWPORT_RESIZE backend resizes and returns once
+        # the page reports the new size; one without it refuses with UnsupportedAction.
+        driver = harness.with_screen([element(identifier="a")])
+        if base.Capability.VIEWPORT_RESIZE in driver.capabilities():
+            driver.set_viewport(400, 300, 5)
+            assert cast(base.ViewportProvider, driver).viewport() == (400.0, 300.0)
+        else:
+            with pytest.raises(base.UnsupportedAction):
+                driver.set_viewport(400, 300, 5)
 
     def test_element_attribute_capability_matches_behavior(
         self, harness: ConformanceHarness

@@ -2004,6 +2004,8 @@ def test_device_pool_web_lease(monkeypatch: pytest.MonkeyPatch) -> None:
         headless: bool = True,
         browser: str = "chromium",
         device_mode: str = "desktop",
+        viewport: tuple[int, int] | None = None,
+        device_scale_factor: float | None = None,
         record_video_dir: object = None,
     ) -> base.Driver:
         assert actuator == "playwright"
@@ -2011,6 +2013,7 @@ def test_device_pool_web_lease(monkeypatch: pytest.MonkeyPatch) -> None:
         assert headless is True  # threaded from eff.headless (default headless)
         assert browser == "chromium"  # threaded from eff.browser (default engine, BE-0076)
         assert device_mode == "desktop"  # threaded from eff.device_mode (default, BE-0228)
+        assert viewport is None  # no explicit size by default (BE-0528)
         d = _FakeWeb([_el("home.title", "H"), _el("ok", "OK")])
         fakes.append(d)
         return d
@@ -2057,6 +2060,8 @@ def test_device_pool_web_lease_starts_video_from_config_defaults(
         headless: bool = True,
         browser: str = "chromium",
         device_mode: str = "desktop",
+        viewport: tuple[int, int] | None = None,
+        device_scale_factor: float | None = None,
         record_video_dir: object = None,
     ) -> base.Driver:
         captured["record_video_dir"] = record_video_dir
@@ -2092,6 +2097,8 @@ def test_device_pool_web_lease_builds_a_page_hooked_collector(
         headless: bool = True,
         browser: str = "chromium",
         device_mode: str = "desktop",
+        viewport: tuple[int, int] | None = None,
+        device_scale_factor: float | None = None,
         record_video_dir: object = None,
     ) -> base.Driver:
         d = _FakeWeb([_el("home", "H"), _el("ok", "OK")])
@@ -2132,6 +2139,8 @@ def test_device_pool_release_swallows_a_page_hooked_collector_stop_failure(
         headless: bool = True,
         browser: str = "chromium",
         device_mode: str = "desktop",
+        viewport: tuple[int, int] | None = None,
+        device_scale_factor: float | None = None,
         record_video_dir: object = None,
     ) -> base.Driver:
         d = _FakeWeb([_el("home", "H"), _el("ok", "OK")], fail_collector_stop=True)

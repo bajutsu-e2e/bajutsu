@@ -658,14 +658,19 @@ def condition_path(platform: str, name: str) -> str:
     return f"runsOn.{name}" if platform == "web" else f"runsOn.{platform}.{name}"
 
 
+# Device state and how a target is driven, never a condition a pool matches on (BE-0528 adds the
+# browser's explicit size, which every run of the target applies alike).
+_NOT_CONDITIONS = frozenset({"locale", "seedPhotos", "emulate", "viewport", "deviceScaleFactor"})
+
+
 def unpack_conditions(
     value: Mapping[str, object],
 ) -> dict[str, str | list[str]]:
     """A raw `runsOn` group's condition fields, keyed by their path under `runsOn` (`ios.model`).
 
     Reads each destination block (BE-0469). Device state (`locale`, `seedPhotos`) and how a target is
-    driven (a single iOS or Android `kind`, `emulate`) are not conditions; `kind: any` is one, since
-    the pool settles it. An integer range (`apiLevel: 34`)
+    driven (a single iOS or Android `kind`, `emulate`, `viewport`, `deviceScaleFactor`) are not
+    conditions; `kind: any` is one, since the pool settles it. An integer range (`apiLevel: 34`)
     becomes its text, as the target's model reads it.
     """
     out: dict[str, str | list[str]] = {}
@@ -682,7 +687,7 @@ def unpack_conditions(
                 and not isinstance(raw, list)
                 and raw != _ANY_KIND
             )
-            if key in ("locale", "seedPhotos", "emulate") or driven or raw is None:
+            if key in _NOT_CONDITIONS or driven or raw is None:
                 continue
             out[f"{destination}.{key}"] = _text(raw)
     return out

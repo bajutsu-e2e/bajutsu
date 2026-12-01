@@ -50,6 +50,7 @@ from bajutsu.common.scenario.models.actions import (
     SetLocation,
     SetPickerValue,
     SetPrimaryTarget,
+    SetViewport,
     Sleep,
     Swipe,
     TapPoint,
@@ -110,6 +111,9 @@ class Step(_Model):
     # The mobile counterpart, gated by the `openUrl` capability (BE-0487): hands an absolute URL to
     # the OS for the app the driver addresses. A plain string too, mapped to `OpenUrl.url`.
     open_url: OpenUrl | None = Field(default=None, alias="openUrl")
+    # A web-only resize gated by the `viewportResize` capability (BE-0528), which waits for the page
+    # to report the new size before the next step.
+    set_viewport: SetViewport | None = Field(default=None, alias="setViewport")
     pinch: Pinch | None = None
     rotate: Rotate | None = None
     wait: Wait | None = None
