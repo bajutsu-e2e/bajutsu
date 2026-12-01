@@ -9,6 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0541") |
+| 実装 PR | [#2711](https://github.com/bajutsu-e2e/bajutsu/pull/2711) |
 | トピック | 検証とカバレッジ |
 | 関連 | [BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps-ja.md)、[BE-0048](../BE-0048-behavioral-protocol-assertions/BE-0048-behavioral-protocol-assertions-ja.md)、[BE-0440](../BE-0440-http-step-field-extraction/BE-0440-http-step-field-extraction-ja.md)、[BE-0463](../BE-0463-network-expect-dict-matchers/BE-0463-network-expect-dict-matchers-ja.md)、[BE-0472](../BE-0472-eval-step-value-operations/BE-0472-eval-step-value-operations-ja.md)、[BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait-ja.md)、[BE-0516](../BE-0516-parse-json-step/BE-0516-parse-json-step-ja.md) |
 <!-- /BE-METADATA -->
@@ -176,6 +177,10 @@ var item: json owner.id expected "42", found "17"
 - [x] 評価器。変数、トークンの置換、各条件、`normalize`、秘密の変数の値を引用しない reason、抜粋の上限、引用しない印
 - [x] `http` ステップの `status` の一覧、`timeout` による待機、範囲の検査
 - [x] 日英の文書と、`eval` から移行する例
+
+ログ：
+
+- [#2711](https://github.com/bajutsu-e2e/bajutsu/pull/2711)：`var` アサーションと評価器、引用しない印、共有の `json_path` モジュールを追加し、`http.status` に一覧を書けるようにしました。設計に加えて 1 点を決めました。引数が秘密や印の付いたトークンを指す場合、`var` の reason は値の抜粋も出しません。そうした値を途中で切った抜粋は、値全体を対象とするマスクをすり抜けるためです。
 
 ## 参考
 

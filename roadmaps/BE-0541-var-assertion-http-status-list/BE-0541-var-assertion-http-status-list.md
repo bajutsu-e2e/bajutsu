@@ -9,6 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0541") |
+| Implementing PR | [#2711](https://github.com/bajutsu-e2e/bajutsu/pull/2711) |
 | Topic | Verification & coverage |
 | Related | [BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps.md), [BE-0048](../BE-0048-behavioral-protocol-assertions/BE-0048-behavioral-protocol-assertions.md), [BE-0440](../BE-0440-http-step-field-extraction/BE-0440-http-step-field-extraction.md), [BE-0463](../BE-0463-network-expect-dict-matchers/BE-0463-network-expect-dict-matchers.md), [BE-0472](../BE-0472-eval-step-value-operations/BE-0472-eval-step-value-operations.md), [BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait.md), [BE-0516](../BE-0516-parse-json-step/BE-0516-parse-json-step.md) |
 <!-- /BE-METADATA -->
@@ -322,6 +323,10 @@ the evidence.
 - [x] Evaluator with conditions and tokens; safe reasons with the excerpt cap and the unquotable flag
 - [x] `status` list on the `http` step, the `timeout` wait, and the range check
 - [x] Documentation in both languages, with the `eval` migration example
+
+Log:
+
+- [#2711](https://github.com/bajutsu-e2e/bajutsu/pull/2711): Added the `var` assertion kind with its evaluator, the unquotable flag, and the shared `json_path` module, and let `http.status` take a list. One choice goes beyond the design: a `var` reason also drops the value excerpt whenever an argument names a secret or flagged token, since an excerpt cut through such a value would escape masking.
 
 ## References
 
