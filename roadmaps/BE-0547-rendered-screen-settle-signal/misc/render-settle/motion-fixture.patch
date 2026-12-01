@@ -1,0 +1,182 @@
+diff --git a/demos/showcase/android/compose/src/main/java/com/bajutsu/showcase/compose/AppModel.kt b/demos/showcase/android/compose/src/main/java/com/bajutsu/showcase/compose/AppModel.kt
+index f06335340..c86e1bfe5 100644
+--- a/demos/showcase/android/compose/src/main/java/com/bajutsu/showcase/compose/AppModel.kt
++++ b/demos/showcase/android/compose/src/main/java/com/bajutsu/showcase/compose/AppModel.kt
+@@ -57,6 +57,8 @@ class AppModel(env: Map<String, String>) {
+     // AppModel. When set, RootScreen swaps the whole five-tab UI for the flat picker screen.
+     val pickersMode: Boolean = env["SHOWCASE_PICKERS"] != null
+ 
++    val motionMode: Boolean = env["SHOWCASE_MOTION"] != null
++
+     // Hybrid mode (BE-0482): gated on the SHOWCASE_WEBVIEW launch env, mirroring the iOS AppModel.
+     // When set, RootScreen swaps the whole five-tab UI for the WebView screen a `web:` block enters.
+     val webViewMode: Boolean = env["SHOWCASE_WEBVIEW"] != null
+diff --git a/demos/showcase/android/compose/src/main/java/com/bajutsu/showcase/compose/MainActivity.kt b/demos/showcase/android/compose/src/main/java/com/bajutsu/showcase/compose/MainActivity.kt
+index 12eaab679..6622d4366 100644
+--- a/demos/showcase/android/compose/src/main/java/com/bajutsu/showcase/compose/MainActivity.kt
++++ b/demos/showcase/android/compose/src/main/java/com/bajutsu/showcase/compose/MainActivity.kt
+@@ -48,7 +48,7 @@ class MainActivity : ComponentActivity() {
+         val keys = listOf(
+             "SHOWCASE_UITEST", "SHOWCASE_TAB", "SHOWCASE_API_URL", "SHOWCASE_HTTP_BASE",
+             "SHOWCASE_GESTURES", "SHOWCASE_CONFORMANCE", "SHOWCASE_CRASH", "SHOWCASE_SAVED_NOTE",
+-            "SHOWCASE_PICKERS", "SHOWCASE_WEBVIEW",
++            "SHOWCASE_PICKERS", "SHOWCASE_WEBVIEW", "SHOWCASE_MOTION",
+             // The network collector bajutsu injects (BE-0283); BajutsuNet.configure reads these, AppModel ignores them.
+             "BAJUTSU_COLLECTOR", "BAJUTSU_COLLECTOR_TOKEN",
+         )
+diff --git a/demos/showcase/android/compose/src/main/java/com/bajutsu/showcase/compose/MotionScreen.kt b/demos/showcase/android/compose/src/main/java/com/bajutsu/showcase/compose/MotionScreen.kt
+new file mode 100644
+index 000000000..1a15007a4
+--- /dev/null
++++ b/demos/showcase/android/compose/src/main/java/com/bajutsu/showcase/compose/MotionScreen.kt
+@@ -0,0 +1,54 @@
++package com.bajutsu.showcase.compose
++
++import androidx.compose.foundation.border
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.rememberScrollState
++import androidx.compose.foundation.verticalScroll
++import androidx.compose.material3.CircularProgressIndicator
++import androidx.compose.material3.OutlinedTextField
++import androidx.compose.material3.Switch
++import androidx.compose.material3.Text
++import androidx.compose.material3.TextButton
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.setValue
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.platform.LocalFocusManager
++import androidx.compose.ui.unit.dp
++
++// BE-0547 Unit 1 measurement fixture (applied from a patch, never committed to the app): the small
++// motions sit inside a small scrolled container, measured against both the screen and the container.
++@Composable
++fun MotionScreen() {
++    var note by remember { mutableStateOf("") }
++    var spinning by remember { mutableStateOf(false) }
++    var on by remember { mutableStateOf(false) }
++    val focus = LocalFocusManager.current
++    Column(Modifier.fillMaxSize().enableTestTagsAsResourceId().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
++        Text("Motion fixture")
++        Column(
++            Modifier.fillMaxWidth().height(200.dp).border(1.dp, Color.Gray).aid("motion.box")
++                .verticalScroll(rememberScrollState()).padding(8.dp),
++            verticalArrangement = Arrangement.spacedBy(8.dp),
++        ) {
++            OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth().aid("motion.field"))
++            Row {
++                Switch(on, { on = it }, Modifier.aid("motion.toggle"))
++                if (spinning) CircularProgressIndicator(Modifier.padding(start = 16.dp).aid("motion.spinner"))
++            }
++            for (n in 1..20) Text("Row $n — a line of content to scroll", Modifier.aid("motion.row.$n"))
++        }
++        TextButton({ spinning = !spinning }, Modifier.aid("motion.spin")) { Text("Spin") }
++        TextButton({ focus.clearFocus() }, Modifier.aid("motion.blur")) { Text("Dismiss keyboard") }
++        Text("Static text below the container.")
++    }
++}
+diff --git a/demos/showcase/android/compose/src/main/java/com/bajutsu/showcase/compose/RootScreen.kt b/demos/showcase/android/compose/src/main/java/com/bajutsu/showcase/compose/RootScreen.kt
+index 5ee2e7d2d..68110c443 100644
+--- a/demos/showcase/android/compose/src/main/java/com/bajutsu/showcase/compose/RootScreen.kt
++++ b/demos/showcase/android/compose/src/main/java/com/bajutsu/showcase/compose/RootScreen.kt
+@@ -57,6 +57,10 @@ fun RootScreen(model: AppModel) {
+     }
+     // BE-0482: the SHOWCASE_WEBVIEW launch env swaps the whole five-tab UI for the hybrid WebView
+     // screen (mirroring the iOS RootView). Otherwise the normal tab app (BE-0079) is untouched.
++    if (model.motionMode) {
++        MotionScreen()
++        return
++    }
+     if (model.webViewMode) {
+         HybridScreen()
+         return
+diff --git a/demos/showcase/ios/swiftui/Sources/AppModel.swift b/demos/showcase/ios/swiftui/Sources/AppModel.swift
+index f6d89014b..fc46fd6e2 100644
+--- a/demos/showcase/ios/swiftui/Sources/AppModel.swift
++++ b/demos/showcase/ios/swiftui/Sources/AppModel.swift
+@@ -100,6 +100,8 @@ final class AppModel: ObservableObject {
+     /// unpredictable) list layout.
+     let notificationBannerMode: Bool
+ 
++    let motionMode: Bool
++
+     private let env: [String: String]
+ 
+     init(env: [String: String]) {
+@@ -115,6 +117,7 @@ final class AppModel: ObservableObject {
+         crashMode = env["SHOWCASE_CRASH"] != nil
+         savedNoteMode = env["SHOWCASE_SAVED_NOTE"] != nil
+         webViewMode = env["SHOWCASE_WEBVIEW"] != nil
++        motionMode = env["SHOWCASE_MOTION"] != nil
+         notificationBannerMode = env["SHOWCASE_NOTIFICATION_BANNER"] != nil
+         tipKitMode = env["SHOWCASE_TIPKIT"] != nil
+         conformanceIDs = Self.conformanceIDs(env["SHOWCASE_CONFORMANCE"])
+diff --git a/demos/showcase/ios/swiftui/Sources/MotionView.swift b/demos/showcase/ios/swiftui/Sources/MotionView.swift
+new file mode 100644
+index 000000000..52321c7f2
+--- /dev/null
++++ b/demos/showcase/ios/swiftui/Sources/MotionView.swift
+@@ -0,0 +1,41 @@
++import SwiftUI
++
++// BE-0547 Unit 1 measurement fixture (applied from a patch, never committed to the app): one screen
++// holding the small motions inside a small scrolled container, so each can be measured against both
++// the whole screen and the container.
++struct MotionView: View {
++    @State private var note = ""
++    @State private var spinning = false
++    @State private var on = false
++
++    var body: some View {
++        VStack(spacing: 16) {
++            Text("Motion fixture").font(.title)
++            ScrollView {
++                VStack(alignment: .leading, spacing: 8) {
++                    TextField("Note", text: $note).textFieldStyle(.roundedBorder)
++                        .accessibilityIdentifier("motion.field")
++                    HStack {
++                        Toggle("Switch", isOn: $on).accessibilityIdentifier("motion.toggle")
++                        if spinning { ProgressView().accessibilityIdentifier("motion.spinner") }
++                    }
++                    ForEach(1 ... 20, id: \.self) { n in
++                        Text("Row \(n) — a line of content to scroll").accessibilityIdentifier("motion.row.\(n)")
++                    }
++                }
++                .padding(8)
++            }
++            .frame(height: 200)
++            .border(Color.gray)
++            .accessibilityIdentifier("motion.box")
++            Button("Spin") { spinning.toggle() }.accessibilityIdentifier("motion.spin")
++            Button("Dismiss keyboard") {
++                UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
++            }
++            .accessibilityIdentifier("motion.blur")
++            Text("Static text below the container.")
++            Spacer()
++        }
++        .padding()
++    }
++}
+diff --git a/demos/showcase/ios/swiftui/Sources/RootView.swift b/demos/showcase/ios/swiftui/Sources/RootView.swift
+index 75d879a2a..11abd4c87 100644
+--- a/demos/showcase/ios/swiftui/Sources/RootView.swift
++++ b/demos/showcase/ios/swiftui/Sources/RootView.swift
+@@ -26,6 +26,8 @@ struct RootView: View {
+             NotificationBannerTargetView()
+         } else if model.savedNoteMode {
+             SavedNoteView()
++        } else if model.motionMode {
++            MotionView()
+         } else if model.webViewMode {
+             HybridWebView()
+         } else {

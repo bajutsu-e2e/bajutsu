@@ -226,7 +226,8 @@ in the last quiet window. The reason also names the bounding box of that area, a
 wait timeout: renderSettled (5s): 41% of the screen still changing in (0,88)–(402,760)
 ```
 
-`onsetArea` stays small, so that a toggle counts as an onset. It still sits above the largest
+`onsetArea` stays small, so that a switch counts as an onset. A fainter control, such as a
+button-style toggle, may end phase 1 by the cap instead. The threshold still sits above the largest
 motion that an idle screen shows on its own. A caret then cannot end phase 1 by itself. Unit 1
 measures that motion. `quietArea` sits higher, so that a caret, a spinner, or a clock does not hold
 phase 2 open. Phase 2 thus accepts a screen whose own
@@ -237,16 +238,19 @@ small motion goes on. That tolerance is the purpose of the threshold, and the au
 `targets.<name>.renderSettle` holds the parameters. Each default comes from the Unit 1
 measurements.
 
-| Key | Meaning |
-|---|---|
-| `cellSize` | The edge of one cell, in points on iOS and dp on Android |
-| `tolerance` | The luminance difference of one cell that counts as a change |
-| `onsetArea` | The changed fraction that ends phase 1 |
-| `quietArea` | The changed fraction that phase 2 must stay below |
-| `quietWindow` | The seconds without such a change that end phase 2 |
-| `minSamples` | The grid comparisons that phase 2 requires since the last change |
-| `onsetTimeout` | The seconds that phase 1 may spend, capped by the schema |
-| `regionOnsetArea`, `regionQuietArea` | The two thresholds of the `scroll` handler, as fractions of the scrolled region |
+| Key | Default | Meaning |
+|---|---|---|
+| `cellSize` | 4 | The edge of one cell, in points on iOS and dp on Android |
+| `tolerance` | 4 | The luminance difference of one cell that counts as a change |
+| `onsetArea` | 0.0025 | The changed fraction that ends phase 1 |
+| `quietArea` | 0.01 | The changed fraction that phase 2 must stay below |
+| `quietWindow` | 0.5 | The seconds without such a change that end phase 2 |
+| `minSamples` | 3 | The grid comparisons that phase 2 requires since the last change |
+| `onsetTimeout` | 2 | The seconds that phase 1 may spend, capped by the schema |
+| `regionOnsetArea` | 0.01 | The onset threshold of the `scroll` handler, as a fraction of the scrolled region |
+| `regionQuietArea` | 0.01 | The quiet threshold of the `scroll` handler, as a fraction of the scrolled region |
+
+The [Unit 1 report](misc/render-settle/README.md) records the data and the limits of each default.
 
 The schema caps `onsetTimeout`, as it caps the `sleep` step. The cap exit spends the whole window
 on an action with no visible effect. A step cannot override these values. Thresholds scattered
@@ -331,7 +335,7 @@ longer blocks a judgment. A driver without the capability keeps the exact checks
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Unit 1 — measure the showcase app and derive the defaults
+- [x] Unit 1 — measure the showcase app and derive the defaults
 - [x] Unit 2 — grid type, capability, and `changed_area`
 - [ ] Unit 3 — Android `GET /render-grid`
 - [ ] Unit 4 — iOS `GET /render-grid`
@@ -344,13 +348,14 @@ longer blocks a judgment. A driver without the capability keeps the exact checks
 
 Log:
 
-- [#2691](https://github.com/bajutsu-e2e/bajutsu/pull/2691), 2026-12-01: Unit 2. Added `RenderGrid`, `ChangedArea`, `changed_area`, `Capability.RENDER_GRID`,
-  and the `RenderGridProvider` protocol, tested over synthetic grids. No backend advertises the
-  capability yet. Two points the design text left open:
-  - `changed_area` treats grids with different cell sizes as a full change, like grids of different
-    shapes.
-  - The capability tables in `docs/drivers.md` and `docs/platform-parity.md` carry the new row now,
-    since a test requires one for every capability token.
+- [#2691](https://github.com/bajutsu-e2e/bajutsu/pull/2691), 2026-12-01: Unit 2. Added
+  `RenderGrid`, `ChangedArea`, `changed_area`, `Capability.RENDER_GRID`, and the
+  `RenderGridProvider` protocol. Synthetic grids test them. No backend advertises the capability
+  yet. Two points the design text left open:
+  - `changed_area` treats grids with different cell sizes as a full change. Grids of different
+    shapes count the same way.
+  - The capability tables in `docs/drivers.md` and `docs/platform-parity.md` carry the new row now.
+    A test requires one row for every capability token.
 
 ## References
 
