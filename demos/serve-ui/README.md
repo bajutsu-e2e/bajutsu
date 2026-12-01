@@ -29,6 +29,7 @@ comes from machine assertions alone, never an LLM.
 | `scenarios/record-form.yaml` | Record's Save stays disabled until a scenario exists; the goal field takes input |
 | `scenarios/author-modes.yaml` | the Author Capture / Edit / Enrich mode switcher shows each mode's controls |
 | `scenarios/author-editor.yaml` | Edit-mode Load fills the YAML editor and grades it; invalid YAML surfaces the inline problems panel (BE-0138) |
+| `scenarios/evidence.yaml` | the Evidence tab opens a past failed run read-only: a download link, no run control, and no Triage (BE-0545) |
 | `scenarios/stats.yaml` | the Stats view loads the run dashboard (BE-0102) |
 | `scenarios/coverage.yaml` | Compute renders the target's coverage map (BE-0146) |
 | `scenarios/replay-fan-out.yaml` | Replay's fan-out toggle hides the fields a run-set ignores; an Android target fans its scenarios out to the run-set panel, whose Stop all cancels every row (BE-0465, BE-0484) |

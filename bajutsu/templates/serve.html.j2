@@ -90,6 +90,8 @@
       <div class="viewtabs">
         <button class="toptab active" data-view="record" data-testid="nav.record">Record</button>
         <button class="toptab" data-view="replay" data-testid="nav.replay">Replay</button>
+        {#- Evidence (BE-0545): past runs and their reports, with nothing that runs a scenario. #}
+        <button class="toptab" data-view="evidence" data-testid="nav.evidence">Evidence</button>
         <button class="toptab" data-view="crawl" data-testid="nav.crawl">Crawl</button>
         <button class="toptab" data-view="author" data-testid="nav.author">Author</button>
         <button class="toptab" data-view="stats" data-testid="nav.stats">Stats</button>
@@ -334,6 +336,31 @@
   </div>
   <div class="gutter" data-var="--rep-mid" data-min="220" data-max="640"></div>
   <div class="report" id="report" data-testid="replay.report" data-pane="report"><div class="empty">Run a scenario to see its report here.</div></div>
+</main>
+
+<!-- ===== Evidence (BE-0545): read past runs. Deliberately carries no control that runs a scenario
+     or changes a baseline. Its JS ships as the serve.evidence.mjs ES module. ===== -->
+<main id="view-evidence" data-testid="view.evidence" data-pane="form" hidden>
+  <div class="viewswitch" role="tablist" data-testid="evidence.switch">
+    <button class="vstab active" data-pane="form">Runs</button>
+    <button class="vstab" data-pane="report">Report</button>
+  </div>
+  <div class="left" data-pane="form">
+    <div class="card">
+      <div class="panel">
+        <div class="hhead"><span>Past runs</span><button class="refresh" id="ev-refresh" data-testid="evidence.refresh" title="refresh">&#8635;</button></div>
+        <div class="bulkbar" id="ev-bulk" data-testid="evidence.bulk-bar" hidden>
+          <label class="bulksel"><input type="checkbox" id="ev-bulk-all" data-testid="evidence.bulk-all"> select all</label>
+          <span class="bulkcount" id="ev-bulk-count"></span>
+          <button type="button" class="cfgbtn prjremove" id="ev-bulk-del" data-testid="evidence.bulk-delete" disabled>Delete selected</button>
+          <button type="button" class="linklike" id="ev-bulk-clear" data-testid="evidence.bulk-clear">clear</button>
+        </div>
+        <ul class="history" id="ev-list" data-testid="evidence.history"><li class="muted">Loading…</li></ul>
+      </div>
+    </div>
+  </div>
+  <div class="gutter" data-var="--ev-left" data-min="260" data-max="640"></div>
+  <div class="report" id="ev-report" data-testid="evidence.report" data-pane="report"><div class="empty">Pick a run to read its report here.</div></div>
 </main>
 
 <!-- ===== Crawl: explore the app breadth-first and map its screens live ===== -->

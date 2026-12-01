@@ -16,6 +16,7 @@ import {initCrawl} from './serve.crawl.mjs';
 import {initMetrics} from './serve.metrics.mjs';
 import {initOrgsView} from './serve.orgs.mjs';
 import {initRunSet} from './serve.runset.mjs';
+import {initEvidence} from './serve.evidence.mjs';
 
 // authorInit / authorRefresh / applyCaptureCapability are assigned by the Author-tab IIFE below and
 // imported by core's showView / loadShared / loadConfig; declared here so they are real module
@@ -34,6 +35,7 @@ initCrawl();
 initMetrics();
 initOrgsView();
 initRunSet();
+initEvidence();
 
 // Device UI is platform-specific: iOS controls (simulators, device pickers, erase, alert-dismiss)
 // show only for an iOS backend, web controls (the headed/show-browser toggle) only for web. The
@@ -1127,7 +1129,10 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
 })();
 
 initTheme();
-loadConfig();
+// The Evidence deep link (BE-0545): /?tab=evidence opens that tab, and skips the config dialog.
+const _startsOnEvidence=new URLSearchParams(location.search).get('tab')==='evidence';
+if(_startsOnEvidence)showView('evidence');
+loadConfig({skipOpenFs:_startsOnEvidence});
 loadVersion();
 loadLabels();
 // The orgs probe is no longer booted here: it needs the capability block to know whether this

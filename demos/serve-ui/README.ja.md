@@ -29,6 +29,7 @@ Linux 上で動きます。Web UI の決定的なリグレッション網であ�
 | `scenarios/record-form.yaml` | Record の Save はシナリオが存在するまで disabled。goal フィールドは入力を受け取る |
 | `scenarios/author-modes.yaml` | Author の Capture / Edit / Enrich モード切り替えが各モードのコントロールを出し分ける |
 | `scenarios/author-editor.yaml` | Edit モードの Load が YAML エディタを埋めて grade を付ける。不正な YAML はインラインの problems パネルに出る（BE-0138） |
+| `scenarios/evidence.yaml` | Evidence タブで過去の失敗した run を読み取り専用で開く。ダウンロードのリンクはあり、run の操作と Triage はない（BE-0545） |
 | `scenarios/stats.yaml` | Stats ビューが run のダッシュボードを読み込む（BE-0102） |
 | `scenarios/coverage.yaml` | Compute がターゲットの coverage マップを描画する（BE-0146） |
 | `scenarios/replay-fan-out.yaml` | Replay の fan-out の切り替えで、run-set が使わない欄が隠れる。Android target ではシナリオを run-set パネルへ fan-out し、Stop all が全行を取り消す（BE-0465、BE-0484） |

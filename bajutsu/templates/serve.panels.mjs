@@ -12,6 +12,7 @@ import {
 } from './serve.core.mjs';
 import {replayCodegen} from './serve.author.mjs';
 import {fanOut, dispatchRunSet} from './serve.runset.mjs';
+import {loadEvidence} from './serve.evidence.mjs';
 
 // ---- Record: author a scenario from a goal ----
 async function recDone(j){
@@ -223,21 +224,30 @@ function runDone(j){
 // Show a run's report inline (no iframe): render report.html into a shadow root so its CSS/JS stay
 // isolated, plus an "open full report ↗" link to view it as its own page. report.js is root-aware
 // (window.__bajutsuReportRoot), so its queries + delegated listeners run against the shadow root.
-async function setReport(id,ok,repSel){
+function setReport(id,ok,repSel){
   state.selectedRun=id;
-  const rep=$(repSel||'#report');
+  return renderRunReport($(repSel||'#report'),id,{ok});
+}
+// The report body setReport shares with the Evidence tab (BE-0545), which tracks its own selection.
+// `readOnly` leaves out the two controls that change stored state: Triage (it can apply a fix and
+// re-run) and the report's "Approve as baseline". This is screen layout, not access control — the
+// server keeps enforcing roles on both routes.
+async function renderRunReport(rep,id,{ok,readOnly=false}){
   // Offer "Triage" only on a failed run — the "why did this fail?" the Replay/History view asks
   // right where the red report is (BE-0147). A passed run has nothing to diagnose.
-  const triageBtn=ok===false?`<button class="repbtn" id="triagebtn" data-testid="replay.triage">🔧 Triage</button>`:'';
+  const offerTriage=ok===false&&!readOnly;
+  const triageBtn=offerTriage?`<button class="repbtn" id="triagebtn" data-testid="replay.triage">🔧 Triage</button>`:'';
+  // The triage panel's ids are singletons, so a read-only copy must not duplicate them.
+  const triagePanel=readOnly?'':'<div class="triagepanel" id="triagepanel" data-testid="replay.triage-panel" hidden></div>';
   // Replay's #report IS its tiled panel, so the drag grip (.tile-grip) and size readout (.tile-size)
   // are direct children the tiling engine owns. innerHTML would wipe them, and the grip — created
   // once at init, unlike the rebuild-healed .tile-size — would never return, leaving the report panel
   // un-draggable. Detach and re-attach them around the rewrite. (Record's #rec-report is nested inside
   // its gripped panel, so it has none of these and this is a no-op there.)
   const gripped=[...rep.querySelectorAll(':scope>.tile-grip,:scope>.tile-size')];
-  rep.innerHTML=`<div class="repbar"><a class="repdl" href="/runs/${esc(id)}/archive.zip" download>⬇ download .zip</a><a class="repopen" href="/runs/${esc(id)}/report.html" target="_blank" rel="noopener">open full report ↗</a>${triageBtn}</div><div class="triagepanel" id="triagepanel" data-testid="replay.triage-panel" hidden></div><div class="rephost"></div>`;
+  rep.innerHTML=`<div class="repbar"><a class="repdl" data-testid="report.download" href="/runs/${esc(id)}/archive.zip" download>⬇ download .zip</a><a class="repopen" href="/runs/${esc(id)}/report.html" target="_blank" rel="noopener">open full report ↗</a>${triageBtn}</div>${triagePanel}<div class="rephost"></div>`;
   gripped.forEach(el=>rep.appendChild(el));
-  if(ok===false)$('#triagebtn').addEventListener('click',()=>openTriage(id));
+  if(offerTriage)$('#triagebtn').addEventListener('click',()=>openTriage(id));
   const host=rep.querySelector('.rephost');
   let html;
   try{html=await (await fetch(`/runs/${encodeURIComponent(id)}/report.html`)).text();}
@@ -252,6 +262,7 @@ async function setReport(id,ok,repSel){
     .replace(/(^|[\s,>}])body([\s{])/g,'$1:host$2');
   const sh=host.attachShadow({mode:'open'});
   sh.innerHTML=`<style>:host{display:block}\n${css}</style><div data-run-id="${esc(id)}">${doc.body.innerHTML}</div>`;
+  if(readOnly)sh.querySelectorAll('.vapprove').forEach(b=>b.remove());
   window.__bajutsuReportRoot=sh;                 // report.js reads this to scope to the shadow root
   // A <script> inside a shadow root doesn't execute, so run it from the document (it still targets
   // the shadow via window.__bajutsuReportRoot); inline scripts run synchronously, so remove it after.
@@ -424,6 +435,11 @@ function renderHistFilter(shown){
 // confirm, and row-click delegation live in one place. `histSel` is the selector wireHistoryList
 // returns (assigned in initPanels); loadHistory re-syncs it after each re-render.
 let histSel=null;
+// The run rows the History sub-tab and the Evidence tab (BE-0545) both draw from `GET /api/runs`.
+// `testid` namespaces each screen's controls so a scenario can tell the two lists apart.
+function renderRunRows(ul,runs,{selectedId,testid}){
+  ul.innerHTML=runs.map(r=>`<li data-id="${esc(r.id)}" data-ok="${r.ok?1:0}"${r.id===selectedId?' class="sel"':''}><input type="checkbox" class="rowck" aria-label="select run for deletion" data-testid="${testid}-select" value="${esc(r.id)}"><span class="dot ${r.ok?'ok':'ng'}"></span><span class="hid">${esc(r.id)}</span><span class="hsum">${r.passed}/${r.total}${r.notApplicable?' · '+r.notApplicable+' n/a':''}${r.scenarios.length?' · '+esc(r.scenarios.join(', ')):''}</span><button type="button" class="rowdel" title="Delete this run" aria-label="Delete run" data-testid="${testid}-delete">&#128465;</button></li>`).join('');
+}
 async function loadHistory(){
   // FETCH_ERROR rather than a bare null-and-return (#1716): returning early left the list showing
   // whatever was there — at boot, the "no runs yet" placeholder — so a failed read was
@@ -447,7 +463,7 @@ async function loadHistory(){
   renderHistFilter(shown.length);
   const ul=$('#history');
   if(!shown.length){ul.innerHTML=`<li class="muted">${historyFilter?'no matching runs':'no runs yet'}</li>`;if(histSel)histSel.sync();return;}
-  ul.innerHTML=shown.map(r=>`<li data-id="${esc(r.id)}" data-ok="${r.ok?1:0}"${r.id===state.selectedRun?' class="sel"':''}><input type="checkbox" class="rowck" aria-label="select run for deletion" data-testid="replay.history-select" value="${esc(r.id)}"><span class="dot ${r.ok?'ok':'ng'}"></span><span class="hid">${esc(r.id)}</span><span class="hsum">${r.passed}/${r.total}${r.notApplicable?' · '+r.notApplicable+' n/a':''}${r.scenarios.length?' · '+esc(r.scenarios.join(', ')):''}</span><button type="button" class="rowdel" title="Delete this run" aria-label="Delete run" data-testid="replay.history-delete">&#128465;</button></li>`).join('');
+  renderRunRows(ul,shown,{selectedId:state.selectedRun,testid:'replay.history'});
   if(histSel)histSel.sync();
 }
 // ---- Trash view (BE-0239): soft-deleted runs (regular + crawl share the trash), each restorable or,
@@ -834,6 +850,7 @@ function initPanels(){
 async function onLabelChange(value){
   setLabelChoice(value);
   await loadHistory();
+  if(!$('#view-evidence').hidden)loadEvidence();
   if(!$('#view-stats').hidden)loadStats();
   if(!$('#view-flaky').hidden)loadFlaky();
 }
@@ -841,4 +858,5 @@ async function onLabelChange(value){
 export {
   loadHistory, loadStats, loadFlaky, loadUsage, coverageInit, showInfo, replayAudit, onSimChange,
   setHistoryFilter, showTab, initPanels, loadTrash, seedComposeFromCurrent, onLabelChange, setReport,
+  renderRunReport, renderRunRows,
 };

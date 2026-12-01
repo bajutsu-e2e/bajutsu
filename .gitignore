@@ -29,6 +29,8 @@ pip-audit-requirements.txt
 # Bajutsu run artifacts (evidence / reports)
 runs/
 projects.json
+# The soft-delete marker a Delete click leaves in the serve-ui dogfood's committed runs (BE-0545).
+demos/serve-ui/fixtures/**/.deleted
 
 # serve's persisted provider settings (LocalProviderSettingsStore) — runtime state, never committed
 provider-settings.json
