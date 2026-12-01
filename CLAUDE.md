@@ -323,3 +323,13 @@ colliding or regressing each other. Full guide: [`docs/ai-development.md`](docs/
   references the item. The item records every delivering PR under its `Implementing PR` row (`実装
   PR`, both languages), including `In progress` items, and the row is updated in the same change
   that lands the PR.
+- **Mention the matching GitHub Issue in every PR that has one**. Search the Issues before you open
+  the PR, and name each match in the PR body:
+  - Write `Closes #N` when the PR resolves the Issue. For BE work, write it when the PR
+    also moves the item to `Implemented`, and not otherwise. Never change a `Status` to justify the
+    keyword.
+  - Write `Refs #N` in every other case, so the Issue stays open. A proposal PR and a partial
+    implementation are two such cases.
+  - Take extra care with an item's `roadmap-tracking` Issue, which a sync opens and closes from the
+    `Status` (BE-0109). Closing that Issue while the item is still open makes the sync create a
+    duplicate.
