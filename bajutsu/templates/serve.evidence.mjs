@@ -66,7 +66,7 @@ function revealSpot(sh,{scenario,step}){
   if(!scn)return false;
   scn.open=true;
   const row=step&&[...scn.querySelectorAll('tr[data-step]')].find(r=>r.dataset.step===step);
-  if(!row){scn.scrollIntoView({block:'start'});return !step}
+  if(!row){scn.scrollIntoView({block:'start'});return !step;}
   // report.js owns the tabs and the folds, so they are driven through its own controls.
   scn.querySelector('.tab[data-tab=steps]')?.click();
   scn.querySelector('.vt[data-view=rich]')?.click();
