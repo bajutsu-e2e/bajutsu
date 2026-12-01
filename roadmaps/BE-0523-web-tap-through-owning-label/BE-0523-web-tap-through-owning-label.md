@@ -206,8 +206,8 @@ Log:
   - The headless-component library renders a `button` with `role=radio`, named by a `label for`.
     The point hits the button itself. The tree now names the button after that label, since a
     button lists its labels the same way.
-  - No measured library moved the control off screen, so the label rule is enough. That build
-    needs no design of its own.
+  - No measured library moved the control off screen, so the label rule is enough. An off-screen
+    build needs no design of its own.
 - [#2677](https://github.com/bajutsu-e2e/bajutsu/pull/2677): this change ships all seven units.
   - The tree script and its `BajutsuKit` copy name a control after its first label.
   - The tree script reports a checkbox or radio as a switch.
