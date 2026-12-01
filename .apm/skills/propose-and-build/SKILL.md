@@ -214,11 +214,11 @@ id to the roadmap item, which is the one place the allocator fixes.
 ## Merge must trigger allocation
 
 The `roadmap-id` workflow fires on a push to `main`, but a merge performed with the default
-`GITHUB_TOKEN` (native auto-merge) does not re-trigger `push`-driven workflows, so allocation would
-never run and the PR would land with `BE-XXXX` — code and all — unallocated on `main`. Merge this PR
-in a way that fires `roadmap-id`: a manual merge, or auto-merge configured with the roadmap App
-token. This is the same constraint an `ideation` proposal already lives under; it only matters more
-here because the implementation lands with the item.
+`GITHUB_TOKEN` does not re-trigger `push`-driven workflows, so allocation would never run and the PR
+would land with `BE-XXXX` — code and all — unallocated on `main`. Merge this PR in a way that fires
+`roadmap-id`: under your own account or with the roadmap App token, never from a workflow using
+`GITHUB_TOKEN`. This is the same constraint an `ideation` proposal already lives under; it only
+matters more here because the implementation lands with the item.
 
 ## Machine-checkable outcome
 
