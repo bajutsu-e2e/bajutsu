@@ -61,20 +61,35 @@ targets:
 
 The external tool owes Bajutsu nothing. Its standard output and standard error become the annotation's log as they are. For a tool that writes a file, the config names its path in `files`.
 
+**Scenario `hooks`.** The same keys work under `afterScenario` in a scenario's own `hooks` block. A scenario can thus declare its own review without touching the config.
+
+```yaml
+- name: checkout with an expired card
+  hooks:
+    afterScenario:
+      - cmd: "./scripts/review-layout.sh"
+        annotate: Layout
+        files: ["out/layout.html"]
+  steps:
+    - tap: { id: checkout.pay }
+```
+
+The annotation appears in that scenario's section. When a target's entries annotate the same scenario, the panel lists both in run order.
+
 ### 2. The attached files
 
 `files` is an optional list of file paths. An entry that carries it without `annotate` fails to load. After the entry ends, Bajutsu copies each file into the run directory. The ending does not matter. Each entry gets its own destination under `annotations/`.
 
 | Aspect | Rule |
 |---|---|
-| Path | A file anywhere. A relative path starts at the entry's `cwd`, or the config directory for `use` |
+| Path | A file anywhere. A relative path starts at the entry's `cwd`. That base is the scenario file's directory for a scenario entry, and the config directory otherwise |
 | Variables | `$BAJUTSU_*` in a path expands, so parallel workers can avoid one shared path |
 | Kind | Regular files alone. No symbolic link, directory, or glob |
 | Missing file | The panel shows why. The verdict stays the same |
 | Old file | Bajutsu copies what sits at the path. The command removes any earlier output |
 | Masking | Unicode Transformation Format (UTF) text, as UTF-8, gets secrets masked. Images and other binaries stay as they are, recorded as uninspected |
 
-The worker itself makes the copy. A config free to name any path could pull files off the worker. Bajutsu thus collects `files` in one case alone. The worker's policy must run this config's command lines outside any container. Under `sandbox` or a refusing policy, Bajutsu copies nothing, even for a `use` entry. The panel states the reason.
+The worker itself makes the copy. A config free to name any path could pull files off the worker. Bajutsu thus collects `files` in one case alone. The worker's policy must run command lines of the entry's source outside any container. The source is the one that already decides whether the command runs. A scenario entry takes the scenario's source. A scenario uploaded apart from its config counts as `uploaded`. Under `sandbox` or a refusing policy, Bajutsu copies nothing, even for a `use` entry. The panel states the reason.
 
 An attached file may hold any HTML or Scalable Vector Graphics (SVG). No surface that serves `annotations/` may let its scripts act with the authority of `serve`. `serve` sends a `Content-Security-Policy: sandbox` header with such a file. A surface that cannot set headers returns the file as a download.
 
