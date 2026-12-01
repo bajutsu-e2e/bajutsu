@@ -161,6 +161,9 @@ colliding or regressing each other. Full guide: [`docs/ai-development.md`](docs/
   setup` best-effort installs a personal shell safeguard for this (`make git-guard-install` runs it
   standalone). CI's independent `make check` re-run before merge is what makes the rule hold
   regardless of what runs locally.
+- **Push coherent units of work.** The "Claude review" workflow reviews every push to a pull
+  request. A newer push cancels the review still running. Commit as often as you like. Push once the
+  unit is complete, such as one round of CI fixes and review replies.
 - **Git defenses are wired the same way (BE-0043).** `make hooks` also self-heals the local git
   settings that ease parallel work: a `uv.lock` merge driver, the matching `apm.lock.yaml` one
   (BE-0390), and `rerere`. No manual `git config` is needed. Mechanism:
@@ -231,9 +234,10 @@ colliding or regressing each other. Full guide: [`docs/ai-development.md`](docs/
   conversation keeps the PR in Draft until `pr-followup` or the paced `/loop` has cleared it. The
   human still decides when it goes ready.
 - **A review reads the whole diff once, then only the changes, locally and in CI alike.** Every pass
-  after the first checks what changed since the previous one. In CI, a request with nothing new
-  pushed is skipped, and `@claude review full` asks for the whole diff again. A finding is advisory: fix a real defect, and fix or decline any other
-  finding with a stated reason before resolving the thread. Mechanism:
+  after the first checks what changed since the previous one. CI reviews every push, so repeat the
+  fix-and-push cycle until a pass finds nothing. CI skips a run with nothing new pushed.
+  `@claude review full` asks for the whole diff again. A finding is advisory: fix a real defect, and
+  fix or decline any other finding with a stated reason before resolving the thread. Mechanism:
   [`docs/ai-development.md`](docs/ai-development.md#responding-to-pr-review-comments).
 
 ## Conventions
@@ -319,3 +323,13 @@ colliding or regressing each other. Full guide: [`docs/ai-development.md`](docs/
   references the item. The item records every delivering PR under its `Implementing PR` row (`実装
   PR`, both languages), including `In progress` items, and the row is updated in the same change
   that lands the PR.
+- **Mention the matching GitHub Issue in every PR that has one**. Search the Issues before you open
+  the PR, and name each match in the PR body:
+  - Write `Closes #N` when the PR resolves the Issue. For BE work, write it when the PR
+    also moves the item to `Implemented`, and not otherwise. Never change a `Status` to justify the
+    keyword.
+  - Write `Refs #N` in every other case, so the Issue stays open. A proposal PR and a partial
+    implementation are two such cases.
+  - Take extra care with an item's `roadmap-tracking` Issue, which a sync opens and closes from the
+    `Status` (BE-0109). Closing that Issue while the item is still open makes the sync create a
+    duplicate.

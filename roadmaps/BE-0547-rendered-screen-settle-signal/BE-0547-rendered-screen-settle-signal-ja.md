@@ -7,8 +7,9 @@
 |---|---|
 | 提案 | [BE-0547](BE-0547-rendered-screen-settle-signal-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0547") |
+| 実装 PR | [#2691](https://github.com/bajutsu-e2e/bajutsu/pull/2691)（作業単位2） |
 | トピック | Driver & backend architecture |
 | 関連 | [BE-0029](../BE-0029-visual-regression-assertions/BE-0029-visual-regression-assertions-ja.md)、[BE-0310](../BE-0310-ios-accessibility-screen-change-readiness/BE-0310-ios-accessibility-screen-change-readiness-ja.md)、[BE-0329](../BE-0329-scroll-observed-motion-decisions/BE-0329-scroll-observed-motion-decisions-ja.md)、[BE-0332](../BE-0332-read-lag-barrier/BE-0332-read-lag-barrier-ja.md)、[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md)、[BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md)、[BE-0505](../BE-0505-adb-read-lag-attempt-bound/BE-0505-adb-read-lag-attempt-bound-ja.md) |
 <!-- /BE-METADATA -->
@@ -197,7 +198,7 @@ wait timeout: renderSettled (5s): 41% of the screen still changing in (0,88)–(
 > 作業の進行に合わせて更新します。チェックリストは「詳細設計」の MECE な作業分解に対応します（作業単位ごとに1項目）。ログには、何がいつ変わったかを古い順に記録し、PR へのリンクを添えます。
 
 - [ ] 作業単位1：showcase アプリを計測し、デフォルト値を決める
-- [ ] 作業単位2：グリッドの型、ケイパビリティ、`changed_area`
+- [x] 作業単位2：グリッドの型、ケイパビリティ、`changed_area`
 - [ ] 作業単位3：Android の `GET /render-grid`
 - [ ] 作業単位4：iOS の `GET /render-grid`
 - [ ] 作業単位5：`renderSettle` のターゲット設定
@@ -206,6 +207,15 @@ wait timeout: renderSettled (5s): 41% of the screen still changing in (0,88)–(
 - [ ] 作業単位8：グリッドを使う `scroll` ハンドラ
 - [ ] 作業単位9：実機での確認
 - [ ] 作業単位10：両言語のドキュメント
+
+ログ：
+
+- [#2691](https://github.com/bajutsu-e2e/bajutsu/pull/2691)、2026-12-01：作業単位2を実装しました。`RenderGrid`、`ChangedArea`、`changed_area`、
+  `Capability.RENDER_GRID`、`RenderGridProvider` プロトコルを追加し、合成したグリッドでテストしました。
+  このケイパビリティを宣言するバックエンドは、まだありません。設計の記述で決まっていなかった点は、次の 2 つです。
+  - `changed_area` は、セルの大きさが違うグリッドも、形が違うグリッドと同じく全面の変化として扱います。
+  - `docs/drivers.md` と `docs/platform-parity.md` の能力の表には、この時点で行を追加しました。
+    テストが、すべてのケイパビリティのトークンに行を要求するためです。
 
 ## 参考
 

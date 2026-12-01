@@ -1,8 +1,8 @@
 """Bound what each run of the advisory Claude review covers on one pull request.
 
 A reviewer asked to "find everything" never runs out of findings, so re-reading the whole diff on
-every request cannot converge. The first pass reads the whole diff. Every later pass reads only what
-changed since the previous one, and a request with nothing new to read is skipped.
+every push cannot converge. The first pass reads the whole diff. Every later pass reads only what
+changed since the previous completed one, and a run with nothing new to read is skipped.
 ``@claude review full`` asks for the whole diff again. The state lives in one bot comment on the
 pull request, the only status comment the review leaves there.
 
@@ -34,6 +34,12 @@ DELTA_PATH = Path(".claude-review/delta.diff")
 _LEDGER = re.compile(re.escape(MARKER) + r" count=(\d+) sha=([0-9a-f]*)(?: running=(\d+))? -->")
 # Anchored to a line start, so a sentence that only mentions the override does not trigger it.
 _FULL_REQUEST = re.compile(r"^[ \t]*@claude review full\b", re.MULTILINE)
+
+# Lets a reader tell the review's state at a glance. A skipped or unfinished run carries none,
+# because it says nothing about the code.
+_RUNNING = "🔄"
+_CLEAN = "✅"
+_FINDINGS = "⛔️"
 
 _FULL_SCOPE = (
     "This is a full pass. Review the ENTIRE diff exhaustively and raise every finding at once, "
@@ -79,7 +85,7 @@ def decide(
     Args:
         finding_shas: The commit of each Claude finding already posted, oldest first. A pull request
             reviewed before the ledger existed counts as having had one pass.
-        comment_body: The requesting comment, empty for the automatic open/reopen run.
+        comment_body: The requesting comment, empty for an automatic pull-request run.
     """
     if ledger is None and finding_shas:
         ledger = Ledger(1, finding_shas[-1])
@@ -119,9 +125,9 @@ def status_body(ledger: Ledger, prefix: str, status: str) -> str:
         status: One line about the latest run.
     """
     if ledger.count:
-        outlook = f"The next `@claude review` checks only what changed since {ledger.sha}"
+        outlook = f"The next push or `@claude review` checks only what changed since {ledger.sha}"
     else:
-        outlook = "The next `@claude review` runs the full pass"
+        outlook = "The next push or `@claude review` runs the full pass"
     running = f" running={ledger.running}" if ledger.running else ""
     return (
         f"{MARKER} count={ledger.count} sha={ledger.sha}{running} -->\n"
@@ -143,10 +149,10 @@ def outcome_line(outcome: str, head: str, new: int, total: int, run_url: str) ->
     if outcome != "success":
         return f"**Review did not finish** for {head}, so no pass was counted. {run}"
     if new > 0:
-        return f"**Reviewed** {head}: {new} new finding(s). {run}"
+        return f"{_FINDINGS} **Reviewed** {head}: {new} new finding(s). {run}"
     # The reviewer suppresses repeats, so earlier findings may still stand.
     earlier = f" {total} earlier Claude finding(s) are on this PR (resolved ones included)."
-    return f"**Reviewed** {head}: no new findings.{earlier if total else ''} {run}"
+    return f"{_CLEAN} **Reviewed** {head}: no new findings.{earlier if total else ''} {run}"
 
 
 def _status_line(body: str, prefix: str) -> str:
@@ -249,7 +255,9 @@ def _plan(env: Mapping[str, str]) -> None:
         print(f"::notice::Claude review skipped because {plan.reason}.")
         return
     kind = "full" if plan.mode == "full" else "verification"
-    status = f"**Review in progress**: {kind} pass over {head}. ([run]({env['RUN_URL']}))"
+    status = (
+        f"{_RUNNING} **Review in progress**: {kind} pass over {head}. ([run]({env['RUN_URL']}))"
+    )
     body = status_body(Ledger(plan.count, plan.base, env["RUN_ID"]), prefix, status)
     try:
         _post(repo, pr, body, [comment_id for comment_id, _ in comments])

@@ -8,8 +8,7 @@ import {
   $, esc, getJSON, isFetchError, FETCH_ERROR, postJSON, setStatus, setBusy, streamJob, cancelJob, appendLine, startJob,
   openModal, closeModal, renderGradeBadge, setCfgName, closeFs, loadShared, loadScenarios, loadSims,
   state, scnFiles, aiAvailable,
-  restoreRun, purgeRun, wireHistoryList, retentionDays, labelParam, loadLabels, setLabelChoice,
-} from './serve.core.mjs';
+  restoreRun, purgeRun, wireHistoryList, retentionDays, labelParam, loadLabels, setLabelChoice, copyShareLink} from './serve.core.mjs';
 import {replayCodegen} from './serve.author.mjs';
 import {fanOut, dispatchRunSet} from './serve.runset.mjs';
 import {loadEvidence} from './serve.evidence.mjs';
@@ -232,6 +231,7 @@ function setReport(id,ok,repSel){
 // `readOnly` leaves out the two controls that change stored state: Triage (it can apply a fix and
 // re-run) and the report's "Approve as baseline". This is screen layout, not access control — the
 // server keeps enforcing roles on both routes.
+// Resolves to the report's shadow root, or null when there is no report to show.
 async function renderRunReport(rep,id,{ok,readOnly=false}){
   // Offer "Triage" only on a failed run — the "why did this fail?" the Replay/History view asks
   // right where the red report is (BE-0147). A passed run has nothing to diagnose.
@@ -245,13 +245,24 @@ async function renderRunReport(rep,id,{ok,readOnly=false}){
   // un-draggable. Detach and re-attach them around the rewrite. (Record's #rec-report is nested inside
   // its gripped panel, so it has none of these and this is a no-op there.)
   const gripped=[...rep.querySelectorAll(':scope>.tile-grip,:scope>.tile-size')];
-  rep.innerHTML=`<div class="repbar"><a class="repdl" data-testid="report.download" href="/runs/${esc(id)}/archive.zip" download>⬇ download .zip</a><a class="repopen" href="/runs/${esc(id)}/report.html" target="_blank" rel="noopener">open full report ↗</a>${triageBtn}</div>${triagePanel}<div class="rephost"></div>`;
+  rep.innerHTML=`<div class="repbar"><a class="repdl" data-testid="report.download" href="/runs/${esc(id)}/archive.zip" download>⬇ download .zip</a><a class="repopen" href="/runs/${esc(id)}/report.html" target="_blank" rel="noopener">open full report ↗</a><button type="button" class="repbtn repcopy" data-testid="report.copy-link">Copy link</button>${triageBtn}</div>${triagePanel}<div class="rephost"></div>`;
   gripped.forEach(el=>rep.appendChild(el));
   if(offerTriage)$('#triagebtn').addEventListener('click',()=>openTriage(id));
+  rep.querySelector('.repcopy').addEventListener('click',e=>copyShareLink(e.currentTarget,{run:id}));
   const host=rep.querySelector('.rephost');
   let html;
-  try{html=await (await fetch(`/runs/${encodeURIComponent(id)}/report.html`)).text();}
-  catch(e){host.textContent='report unavailable';return;}
+  try{
+    const res=await fetch(`/runs/${encodeURIComponent(id)}/report.html`);
+    if(!res.ok){
+      // One message for a missing run and another org's run, so a URL reveals neither (BE-0544).
+      const gone=res.status===404||res.status===403;
+      host.innerHTML=`<div class="empty" data-testid="report.error">${gone?'Run not found.':'report unavailable'}</div>`;
+      if(gone)rep.querySelectorAll('.repbar>*').forEach(el=>el.remove());
+      return null;
+    }
+    html=await res.text();
+  }
+  catch(e){host.textContent='report unavailable';return null;}
   // No <base> inside a shadow root, so resolve the report's relative asset URLs against its run dir.
   html=html.replace(/\b(src|href|poster)="(?!https?:|data:|\/|#)([^"]*)"/g,`$1="/runs/${id}/$2"`);
   const doc=new DOMParser().parseFromString(html,'text/html');
@@ -267,6 +278,7 @@ async function renderRunReport(rep,id,{ok,readOnly=false}){
   // A <script> inside a shadow root doesn't execute, so run it from the document (it still targets
   // the shadow via window.__bajutsuReportRoot); inline scripts run synchronously, so remove it after.
   const s=document.createElement('script');s.textContent=js;document.body.appendChild(s);s.remove();
+  return sh;
 }
 // Render a self-contained report page (no scripts, no relative assets) into a host's shadow root so
 // its inline CSS stays isolated — only retarget its :root/body rules to :host. Reusing the host's

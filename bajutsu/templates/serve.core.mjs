@@ -12,7 +12,8 @@ import {loadHistory, loadStats, loadFlaky, loadUsage, coverageInit, showInfo, re
 import {loadMetrics} from './serve.metrics.mjs';
 import {syncFanOutForm} from './serve.runset.mjs';
 import {loadOrgs} from './serve.orgs.mjs';
-import {loadEvidence} from './serve.evidence.mjs';
+import {loadEvidence, syncShareAddress} from './serve.evidence.mjs';
+import {shareUrl, stashReturnQuery} from './serve.share.mjs';
 import {onCrawlSimChange} from './serve.crawl.mjs';
 import {applyCaptureCapability, authorInit, authorRefresh, syncPlatform, replayCodegen} from './serve.author.mjs';
 
@@ -32,7 +33,10 @@ async function _bjLogin(){
   // and navigate there. A non-redirect (404) means OAuth is off — fall back to the token prompt.
   try{
     const probe=await _bjFetch('/api/oauth/login',{redirect:'manual'});
-    if(probe.type==='opaqueredirect'||probe.status===302){window.location='/api/oauth/login';return}
+    if(probe.type==='opaqueredirect'||probe.status===302){
+      stashReturnQuery(()=>sessionStorage,location.search);  // the callback lands on `/` (BE-0544)
+      window.location='/api/oauth/login';return;
+    }
   }catch(e){}
   const t=prompt('This bajutsu server requires a token:');
   if(!t){_bjLoginShown=false;return;}
@@ -498,6 +502,7 @@ function showView(name){
   // views never overlap in the flex column). The picked theme decides the motion via --motion-view-*.
   const shown=$('#view-'+name);if(shown)playEnter(shown,'--motion-view-enter');
   if(name==='replay')loadHistory();
+  syncShareAddress(name);
   if(name==='evidence')loadEvidence();
   if(name==='author')authorInit();
   if(name==='stats')loadStats();
@@ -514,6 +519,19 @@ document.querySelectorAll('.toptab').forEach(t=>t.addEventListener('click',()=>s
 // Whether the file-browser source is offered — a hosted deployment omits `fs` from configSources
 // (BE-0108), so we hide that block and never call browseFs. Git + Upload are always offered.
 export let fsSourceEnabled=true;
+// The org this session acts as and those it may switch to, which a share URL names (BE-0544). Null
+// on a deployment that names no identity, where a URL carries no org.
+export let activeOrg=null;
+export let orgChoices=[];
+// Put a run's, scenario's, or step's URL on the clipboard (BE-0544). The clipboard exists only in a
+// secure context, so a plain-HTTP deployment gets the URL in a field to copy by hand.
+async function copyShareLink(btn,spot){
+  const url=shareUrl(location.origin,{...spot,org:activeOrg});
+  try{await navigator.clipboard.writeText(url)}
+  catch(e){prompt('Copy this link:',url);return}
+  btn.classList.add('copied');
+  setTimeout(()=>btn.classList.remove('copied'),1500);
+}
 // `skipOpenFs` is set for a page that opened on the Evidence tab: reading past runs needs no config
 // (BE-0545), so the Open config dialog would only be in the way.
 async function loadConfig({skipOpenFs=false}={}){
@@ -527,6 +545,8 @@ async function loadConfig({skipOpenFs=false}={}){
   $('#fssrc').hidden=!fsSourceEnabled;
   setCfgName(c.hasConfig?c.config:'no config bound — open one →',c.hasConfig);
   setOrgBadge(c.actor,c.org,c.orgs);
+  activeOrg=c.actor&&c.org?c.org:null;
+  orgChoices=Array.isArray(c.orgs)?c.orgs:[];
   setCfgOrigin(c.actor&&c.org?c.configOrigin:null,c.org);
   // The bind modal says what a bind reaches only where the org actually remembers one: no org store
   // means nothing is inherited, and a member who may not administer orgs may not bind either.
@@ -664,7 +684,11 @@ async function loadLabels(){
   sw.innerHTML=opts.join('');
 }
 
-$('#orgsw').addEventListener('change',e=>switchOrg(e.target.value));
+$('#orgsw').addEventListener('change',e=>{
+  // A share URL left in the address bar names the org being left, and would ask to switch back.
+  history.replaceState(null,'',location.pathname);
+  switchOrg(e.target.value);
+});
 
 // ---- Git config-source credential (BE-0224): the write-once token for a private repo, stored via
 // the SecretStore seam. Masked-only, like the API key — the plaintext is never read back.
@@ -1340,6 +1364,7 @@ if(window.__bajutsuThemesWritable){$('#themesave-upload').hidden=false;$('#theme
 // Public surface the other section modules import. `state`, `scnFiles`, `aiAvailable` are already
 // exported at their declarations above; everything here is a plain shared helper or orchestrator.
 export {
+  copyShareLink, switchOrg,
   $, setBusy, cancelJob, streamJob, appendLine, esc, setStatus, getJSON, postJSON, startJob,
   FETCH_ERROR, isFetchError, unavailableReason,
   renderGradeBadge, wireDoctor, NARROW_MQ, prefersReducedMotion, motionOff, initTheme,

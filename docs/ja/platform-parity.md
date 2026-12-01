@@ -87,6 +87,7 @@ iOS の実機では、`simctl` が提供する能力がなくなります。こ�
 | `handleTipkitTip` | ✅ | n/a | TipKit は iOS のフレームワークです。 |
 | `handleNotificationBanner` | ✅ | ✅ | Android は、ヘッドアップ通知を SystemUI 自身のウィンドウから読みます。常駐 UI Automator サーバーの読み取りは、アプリのツリーと並べてこのウィンドウも運びます（[BE-0496](../../roadmaps/BE-0496-android-heads-up-notification-dismiss/BE-0496-android-heads-up-notification-dismiss-ja.md)）。サーバーがない場合は `uiautomator dump` で読みます。`uiautomator dump` はアクティブなウィンドウしか見ないため、バナーのガードは働きません。 |
 | `deviceGroup` | ✅ | ✅ | |
+| `renderGrid` | gap | gap | 描画された画面を輝度グリッドとして取得する能力です。[BE-0547](../../roadmaps/BE-0547-rendered-screen-settle-signal/BE-0547-rendered-screen-settle-signal-ja.md) で、両方のデバイス側サーバーに取得の経路を追加します。 |
 | `deviceControl.setLocation` | ✅ | ✅ | ローカルのエミュレータ以外では、Android のアプリに BajutsuAndroid ライブラリが要ります。振る舞いの差の表を参照してください。 |
 | `deviceControl.clipboard` | ✅ | ✅ | Android ではアプリに BajutsuAndroid ライブラリが必要です。振る舞いの差の表を参照してください。 |
 | `deviceControl.push` | ✅ | ✅ | Android のアプリに BajutsuAndroid ライブラリが要ります。振る舞いの差の表を参照してください。 |

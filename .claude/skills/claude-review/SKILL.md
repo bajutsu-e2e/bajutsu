@@ -8,8 +8,8 @@ description: Judge a working diff or pull request against this repo's CI review 
 
 Mirror the "Claude review" GitHub Actions workflow's judgment (BE-0203) on demand, against any
 diff — a pre-push working diff, or an already-open pull request — so the same contract audits a
-change before it ever reaches CI, or again on a live PR beyond what `@claude review`'s own trigger
-rules cover (BE-0347). This skill only **judges**; it never edits a file. Whatever invokes it — a
+change before it ever reaches CI, or again on a live PR between the pushes the workflow reviews
+(BE-0347). This skill only **judges**; it never edits a file. Whatever invokes it — a
 human, or another skill's own self-review step — decides what to do with its findings: apply them,
 escalate them, or note them as a deliberate trade-off.
 
@@ -21,7 +21,7 @@ dedup rule independently, so keep them in sync if either changes.
 
 Invoke it yourself when you want the CI reviewer's exact read on a change without waiting for a push
 and a bot round-trip: mid-session, on a working diff nobody has committed yet, or against an open PR
-when you want a fresh contract pass right now rather than posting `@claude review` and waiting.
+when you want a fresh contract pass right now rather than pushing and waiting.
 
 ## Inputs
 

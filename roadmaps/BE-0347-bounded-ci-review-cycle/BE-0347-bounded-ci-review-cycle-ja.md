@@ -9,7 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0347") |
-| 実装 PR | [#1535](https://github.com/bajutsu-e2e/bajutsu/pull/1535) |
+| 実装 PR | [#1535](https://github.com/bajutsu-e2e/bajutsu/pull/1535), [#2690](https://github.com/bajutsu-e2e/bajutsu/pull/2690) |
 | トピック | Contributor workflow |
 <!-- /BE-METADATA -->
 
@@ -109,6 +109,9 @@
 - [x] ユニット6 ── `claude-review.yml`の自動トリガーを`opened`/`reopened`に絞り込む。
 - [x] ユニット7 ── `docs/ai-development.md`(および日本語版)に分割とトリガー変更を記録する。
 - [x] ユニット8 ── 影響を受ける4つの`SKILL.md`アダプターに使用するモデルを明記する。
+
+2026-12-01：ユニット6を取り消しました。ワークフローは再び push のたびにレビューし、新しい push は
+実行中のレビューを中断します。繰り返しは、全体のレビューを 1 回、以後は確認パスとする範囲で抑えます。
 
 ## 参考
 

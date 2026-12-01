@@ -58,7 +58,8 @@ overlap.
 
 ## Detailed design
 
-The work splits into six units. Each unit owns one concern.
+The work splits into nine units. Each unit owns one concern. Units 1–6 build the command. Units 7–9
+take three iOS measurements that later latency work needs, and unit 9 is optional.
 
 ### 1. The repetition loop
 
@@ -149,12 +150,97 @@ and stays out of the gate. A new section next to `--trace-driver` in `docs/cli.m
 command. It covers the variant syntax and how to read the report. The `docs/ja/cli.md` mirror gets
 the same section.
 
+### 7. iOS scroll time by step fraction
+
+A `scroll` step on iOS is slow, and nobody has measured how its cost depends on the step size. The
+BE-0407 report timed one `POST /scroll` call to the iOS runner at 3.1–3.5 seconds per call. The same
+report timed a `GET /elements` read at 63 milliseconds on average. That report broke down `tap`
+alone. Its open questions list no iOS candidate for cutting the cost of `scroll`.
+
+The runner drags every scroll at a fixed speed of 200 points per second.
+[BE-0400](../BE-0400-scroll-step-amount/BE-0400-scroll-step-amount.md) chose that speed. The
+constant is `scrollVelocity` in `BajutsuKit/Runner/Sources/XcuitestElementProvider.swift` today. The
+drag time should then grow in proportion to the drag length. On an 874-point viewport, a 0.6 step
+drags 524 points and takes about 2.6 seconds at that speed.
+
+Unit 7 runs the command on an iOS Simulator with four scenario files. Each file scrolls a long list
+toward a row more than one step away. The `amount` field of its `scroll` action sets the step size of the
+file. The four sizes are 0.05, 0.125, 0.3, and 0.6 of the viewport. BE-0400 measured no overshoot at
+the current speed. The recovery that halves a step after an overshoot should then stay idle. Every
+`POST /scroll` record of a report keeps the step size of its file. The statistics of unit 4 then
+serve unchanged. The result is one table with the median and the interval of `POST /scroll` for each
+step size. The scenario files and the reports belong in the `misc/` directory of this item.
+
+One invocation takes one scenario, so the four sizes run as four invocations in sequence. The
+comparison across them then lacks the interleaving that a comparison of two variants gets. The
+drag length spans a twelvefold range over these four sizes. That range is far beyond the drift
+that interleaving exists to cancel.
+
+### 8. The parts of an iOS element read
+
+The BE-0407 report attributes the cost of an iOS element read to three parts. The first two alone
+run inside the 63-millisecond mean of `GET /elements`. The `/zorder` round trip is a separate
+request. The driver sends it after a public tree read, either `query()` or `query_resolving()`.
+BE-0407 unit 10 dropped it from the internal reads that resolve a handle:
+
+| Part | What is known |
+|---|---|
+| `app.snapshot()` | About 34 milliseconds. [BE-0105](../BE-0105-xcuitest-single-snapshot-query/BE-0105-xcuitest-single-snapshot-query.md) recorded that median for the whole `GET /elements` read. The BE-0407 report reads it as the share of the snapshot. Unit 8 confirms which reading holds |
+| The `safariViewService.state` query | A call to another process on every read, never timed alone |
+| The `/zorder` round trip | A second request on a public tree read of an app linked with BajutsuKit, never timed alone |
+
+BE-0407 unit 9 tried to skip the call to another process. The unit gated the call on a node in the
+snapshot of the app. [#2117](https://github.com/bajutsu-e2e/bajutsu/pull/2117) reverted that gate.
+On an iOS 26.5 Simulator the node never reached the snapshot of the app. The gate then kept every
+browser element out of the tree. A new gate needs the cost of each part first, so that a reviewer can
+weigh its expected saving.
+
+Unit 8 times the three parts apart. The driver trace cannot split them. The snapshot and the
+`safariViewService.state` query run inside the runner, behind one round trip. The `/zorder` request
+leaves no `transport` record. Unit 8 runs one variant whose `cmd` starts the `bajutsu` of a scratch
+worktree. That worktree carries an uncommitted change that logs the time of each part on every read.
+Two of the parts are runner code. The target must then take its runner from that worktree. The
+bundled runner meets that need. A development checkout rebuilds the bundled runner from its own
+BajutsuKit source. A target with a `testRunner` path keeps the unmodified runner instead. That path
+resolves against the shared config.
+The collection of unit 3 reads `manifest.json` and `driver_trace.json` alone. Unit 8 instead
+reads the logged times with a parser of its own. It then summarizes them with the statistics that
+unit 4 computes. The table goes
+into the `misc/` directory of this item. It sets the first two parts against the `GET /elements`
+total. The time of the `/zorder` round trip sits beside them.
+
+### 9. Overshoot onset by drag speed
+
+Unit 9 is optional. It exists to decide whether a later proposal should scale the scroll speed with
+the drag length. It changes no gesture. A slow, fixed speed costs a long step the most time, and a
+long step tolerates a faster drag. BE-0400 found the following on one device, an iPhone 17 Pro with
+iOS 26.5:
+
+| Speed (points per second) | Result |
+|---|---|
+| 400 | A 0.6 step travelled the distance it asked for. A 0.05 step travelled five times its request. |
+| About 500, the `.default` speed | A 0.6 step overshot by 133 points. |
+
+The margin between those two speeds is thin, and one device is a single sample. Unit 9 records the
+lowest speed at which a drag starts to overshoot its request. It does so for each step size of unit
+7, on more than one device or iOS version. It reads the travel the way BE-0400 did. Two element-tree
+reads bracket the drag, and a row present in both reads gives the displacement.
+
+The command cannot vary the speed, because the speed is a constant of the runner. Unit 9 runs scratch
+builds of the runner instead, each with another constant. The builds follow the method of unit 8.
+Unit 9 adds no runner setting for the speed. If the measurement proves to need one, that setting
+belongs to the later proposal. The results belong in the `misc/` directory of this item. Each row names its device
+and its iOS version.
+
 ### Not doing
 
 - **No latency gate in CI.** A latency threshold would turn device noise into red builds. A benchmark
   is diagnostic evidence, like `--trace-driver`. It never touches the verdict of a run.
 - **No new timing code in the run command.** It reads the manifest and the driver trace as they
-  are. The driver and the orchestrator stay unchanged.
+  are. The driver and the orchestrator stay unchanged. Unit 8 keeps its timing
+  change in a scratch worktree, and unit 9 keeps its speed builds there too. Neither enters the tree.
+- **No change to the scroll gesture.** Units 7 and 9 measure the gesture as it ships. A change to its
+  speed waits for a proposal of its own.
 - **No device reset between repetitions.** The setup of the scenario decides the app state. A fresh
   device for each repetition would turn a thirty-run benchmark into hours of boot time.
 
@@ -185,6 +271,9 @@ the same section.
 - [ ] Unit 4 — the median, p90, and bootstrap confidence intervals, with a fixed seed.
 - [ ] Unit 5 — `bench.json` and `bench.md`, with the conditions of the measurement.
 - [ ] Unit 6 — fixture-based unit tests, plus the section in `docs/cli.md` and `docs/ja/cli.md`.
+- [ ] Unit 7 — iOS `POST /scroll` time at 0.05, 0.125, 0.3, and 0.6 of the viewport.
+- [ ] Unit 8 — the three parts of the iOS `GET /elements` time, timed apart.
+- [ ] Unit 9 (optional) — the overshoot onset by drag speed, on more than one device or iOS version.
 - [ ] Once the `roadmap-id` workflow allocates the id of this item on `main`, backfill a reciprocal
   `Related` link on BE-0407, BE-0410, and BE-0415.
 
@@ -196,4 +285,8 @@ the same section.
   driver trace for each scenario, which this item reads.
 - [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md): the run-stats dashboard,
   weighed as another home for this command.
+- [BE-0400](../BE-0400-scroll-step-amount/BE-0400-scroll-step-amount.md): the fixed scroll speed of
+  the iOS runner, and the overshoot data behind units 7 and 9.
+- [BE-0105](../BE-0105-xcuitest-single-snapshot-query/BE-0105-xcuitest-single-snapshot-query.md): the
+  single-snapshot element read. Its 34-millisecond median for a whole read is where unit 8 starts.
 - Efron and Tibshirani, *An Introduction to the Bootstrap* (1993): the percentile bootstrap.

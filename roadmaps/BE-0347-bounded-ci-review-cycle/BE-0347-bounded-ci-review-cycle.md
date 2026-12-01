@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0347") |
-| Implementing PR | [#1535](https://github.com/bajutsu-e2e/bajutsu/pull/1535) |
+| Implementing PR | [#1535](https://github.com/bajutsu-e2e/bajutsu/pull/1535), [#2690](https://github.com/bajutsu-e2e/bajutsu/pull/2690) |
 | Topic | Contributor workflow |
 <!-- /BE-METADATA -->
 
@@ -215,6 +215,9 @@ something adjacent after each push.
 - [x] Unit 6 — narrow `claude-review.yml`'s automatic trigger to `opened`/`reopened`.
 - [x] Unit 7 — document the split and the trigger change in `docs/ai-development.md` (+ Japanese).
 - [x] Unit 8 — pin the concrete models in the four affected `SKILL.md` adapters.
+
+- 2026-12-01 — Reversed Unit 6. The workflow reviews every push again. A newer push cancels the
+  running review. The one-full-pass-then-verification scope now bounds the cycle.
 
 ## References
 
