@@ -65,8 +65,12 @@ DUPLICATED = """\
 
 
 def test_file_scoped_component_expands_like_hand_duplicated_steps(tmp_path: Path) -> None:
-    inline = load_expanded_scenarios(_write(tmp_path / "inline" / "s.yaml", INLINE))
-    duplicated = load_expanded_scenarios(_write(tmp_path / "flat" / "s.yaml", DUPLICATED))
+    inline = load_expanded_scenarios(
+        _write(tmp_path / "inline" / "s.yaml", INLINE), config_dir=tmp_path
+    )
+    duplicated = load_expanded_scenarios(
+        _write(tmp_path / "flat" / "s.yaml", DUPLICATED), config_dir=tmp_path
+    )
     assert _dump(inline) == _dump(duplicated)
     assert all(s.use is None for s in inline[0].steps)
 
@@ -89,7 +93,10 @@ scenarios:
       - use: { component: shared.yaml }
 """,
     )
-    assert _tap_ids(load_expanded_scenarios(scenario)[0]) == ["from.inline", "from.file"]
+    assert _tap_ids(load_expanded_scenarios(scenario, config_dir=scenario.parent)[0]) == [
+        "from.inline",
+        "from.file",
+    ]
 
 
 def test_a_target_group_inside_a_component_still_expands_a_nested_use(tmp_path: Path) -> None:
@@ -118,7 +125,7 @@ scenarios:
       - use: { component: outer }
 """,
     )
-    scenarios = load_expanded_scenarios(scenario)
+    scenarios = load_expanded_scenarios(scenario, config_dir=scenario.parent)
     assert _tap_ids(scenarios[0]) == ["from.inner", "from.outer"]
     assert [s.target for s in scenarios[0].steps] == ["web", "web"]
     assert all(s.use is None and s.steps is None for s in scenarios[0].steps)
@@ -131,7 +138,7 @@ def test_undefined_bare_name_fails_with_a_clear_error(tmp_path: Path) -> None:
         "scenarios:\n  - name: s\n    steps:\n      - use: { component: nope }\n",
     )
     with pytest.raises(ValueError, match=r"component 'nope' is not defined: no such entry"):
-        load_expanded_scenarios(scenario)
+        load_expanded_scenarios(scenario, config_dir=scenario.parent)
 
 
 def test_a_name_stays_invisible_from_a_sibling_file(tmp_path: Path) -> None:
@@ -158,15 +165,17 @@ scenarios:
     )
     # The message names the file that came up short, so a suite-wide load says which one.
     with pytest.raises(ValueError, match=r"component 'helper' is not defined.*b\.yaml"):
-        load_scenarios_dir(suite)
+        load_scenarios_dir(suite, config_dir=suite)
 
 
 def test_run_and_the_device_free_loader_expand_identically(tmp_path: Path) -> None:
     # The two loaders built separate resolvers before BE-0422; the shared one is what keeps the
     # deterministic `run` gate and every device-free reader seeing the same expanded steps.
     scenario = _write(tmp_path / "s.yaml", INLINE)
-    from_run, _desc, _plans = _expand_file(scenario, root=tmp_path)
-    assert _dump(from_run) == _dump(load_expanded_scenarios(scenario, root=tmp_path))
+    from_run, _desc, _plans = _expand_file(scenario, root=tmp_path, config_dir=tmp_path)
+    assert _dump(from_run) == _dump(
+        load_expanded_scenarios(scenario, root=tmp_path, config_dir=tmp_path)
+    )
 
 
 def test_a_file_scoped_component_may_use_both_kinds(tmp_path: Path) -> None:
@@ -198,7 +207,7 @@ scenarios:
       - use: { component: shared.yaml }
 """,
     )
-    assert _tap_ids(load_expanded_scenarios(scenario)[0]) == [
+    assert _tap_ids(load_expanded_scenarios(scenario, config_dir=scenario.parent)[0]) == [
         "from.inner",
         "from.nested",
         "from.file",
@@ -230,7 +239,7 @@ scenarios:
     with pytest.raises(
         ValueError, match=r"component 'helper' is not defined: a component file declares no"
     ):
-        load_expanded_scenarios(scenario)
+        load_expanded_scenarios(scenario, config_dir=scenario.parent)
 
 
 def test_a_cycle_through_a_component_file_is_still_caught(tmp_path: Path) -> None:
@@ -255,7 +264,7 @@ scenarios:
 """,
     )
     with pytest.raises(ValueError, match=r"component cycle detected"):
-        load_expanded_scenarios(scenario)
+        load_expanded_scenarios(scenario, config_dir=scenario.parent)
 
 
 def test_a_yml_ref_resolves_as_a_file_and_a_yml_key_is_rejected(tmp_path: Path) -> None:
@@ -265,14 +274,16 @@ def test_a_yml_ref_resolves_as_a_file_and_a_yml_key_is_rejected(tmp_path: Path) 
         tmp_path / "s.yaml",
         "scenarios:\n  - name: s\n    steps:\n      - use: { component: shared.yml }\n",
     )
-    assert _tap_ids(load_expanded_scenarios(scenario)[0]) == ["from.yml"]
+    assert _tap_ids(load_expanded_scenarios(scenario, config_dir=scenario.parent)[0]) == [
+        "from.yml"
+    ]
 
     rejected = _write(
         tmp_path / "bad.yaml",
         "components:\n  shared.yml:\n    steps:\n      - tap: { id: x }\n\nscenarios: []\n",
     )
     with pytest.raises(ValueError, match=r"components: keys must be bare names"):
-        load_expanded_scenarios(rejected)
+        load_expanded_scenarios(rejected, config_dir=rejected.parent)
 
 
 def test_a_component_file_scope_refuses_to_carry_names(tmp_path: Path) -> None:
@@ -280,7 +291,7 @@ def test_a_component_file_scope_refuses_to_carry_names(tmp_path: Path) -> None:
     # carries names anyway would reopen the leak silently, so the constructor refuses it.
     with pytest.raises(ValueError, match=r"component-file scope declares no"):
         ComponentResolver(
-            {"helper": Component(steps=[])}, root=tmp_path, base=tmp_path, source=None
+            {"helper": Component(steps=[])}, config_dir=tmp_path, base=tmp_path, source=None
         )
 
 
@@ -292,7 +303,7 @@ def test_a_scenario_setup_prelude_is_rejected(tmp_path: Path) -> None:
         "- name: s\n  preconditions: { setup: prelude.yaml }\n  steps:\n    - tap: { id: own }\n",
     )
     with pytest.raises(ValueError, match="setup"):
-        load_expanded_scenarios(scenario)
+        load_expanded_scenarios(scenario, config_dir=scenario.parent)
 
 
 def test_a_path_shaped_components_key_is_rejected_at_load(tmp_path: Path) -> None:
@@ -314,7 +325,7 @@ scenarios:
     )
     _write(tmp_path / "login.yaml", "steps:\n  - tap: { id: from.file }\n")
     with pytest.raises(ValueError, match=r"components: keys must be bare names"):
-        load_expanded_scenarios(scenario)
+        load_expanded_scenarios(scenario, config_dir=scenario.parent)
 
 
 def test_run_reports_a_malformed_component_file_the_same_way(
@@ -328,7 +339,7 @@ def test_run_reports_a_malformed_component_file_the_same_way(
         "- name: s\n  steps:\n    - use: { component: broken.yaml }\n",
     )
     with pytest.raises(ValueError, match=r"invalid YAML in .*broken\.yaml"):
-        load_expanded_scenarios(scenario, root=tmp_path)
+        load_expanded_scenarios(scenario, root=tmp_path, config_dir=tmp_path)
     with pytest.raises(typer.Exit):
-        _expand_file(scenario, root=tmp_path)
+        _expand_file(scenario, root=tmp_path, config_dir=tmp_path)
     assert "invalid YAML in" in capsys.readouterr().out

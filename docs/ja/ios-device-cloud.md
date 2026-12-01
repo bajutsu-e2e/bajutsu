@@ -236,10 +236,10 @@ WebDriver トランスポートが駆動できないものは、実機の経路�
 
 そのためライブルートの preflight（[BE-0082](../../roadmaps/BE-0082-capability-preflight-check/BE-0082-capability-preflight-check-ja.md)）は、トランスポートが実際に駆動するものだけを宣言します。縮退したケーパビリティのいずれかを必要とするシナリオは、デバイス操作を始める前に明確な理由とともに**スキップ**します。実行の途中で `UnsupportedAction` として遅れて失敗することはありません。
 
-動く例の設定は [`demos/showcase/live/showcase.live.config.yaml`](../../demos/showcase/live/showcase.live.config.yaml) にあります。この設定はローカルの `showcase-swiftui` ターゲットを写し取りつつ、ローカルの `subject.path` と `driver.runner.testRunner` は持ちません。予約されたデバイスはすでにビルドを抱えており、ライブルートはランナーチャネルではなく WebDriver で話すからです。グリッドは、隣の [`demos/showcase/live/worker.yaml`](../../demos/showcase/live/worker.yaml) で指定します。このファイルの `endpoint` を自分のグリッドに向けてから、共有の showcase スイートをそのグリッドに対して実行します。
+動く例の設定は [`demos/showcase/showcase.live.config.yaml`](../../demos/showcase/showcase.live.config.yaml) にあります。この設定はローカルの `showcase-swiftui` ターゲットを写し取りつつ、ローカルの `subject.path` と `driver.runner.testRunner` は持ちません。予約されたデバイスはすでにビルドを抱えており、ライブルートはランナーチャネルではなく WebDriver で話すからです。グリッドは [`demos/showcase/live/worker.yaml`](../../demos/showcase/live/worker.yaml) で指定します。このファイルの `endpoint` を自分のグリッドに向けてから、共有の showcase スイートをそのグリッドに対して実行します。
 
 ```bash
-bajutsu run --target showcase-swiftui-live --config demos/showcase/live/showcase.live.config.yaml \
+bajutsu run --target showcase-swiftui-live --config demos/showcase/showcase.live.config.yaml \
   --worker-config demos/showcase/live/worker.yaml
 ```
 

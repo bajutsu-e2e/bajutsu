@@ -3315,12 +3315,12 @@ A scenario file carries `components:` in its `{description, scenarios}` mapping 
 
 | Ref | Resolves as |
 |---|---|
-| holds a `/`, or ends in `.yaml` / `.yml` | a **component file**, resolved against the scenario file's own directory and confined to the suite root |
+| holds a `/`, or ends in `.yaml` / `.yml` | a **component file**, resolved against the referring file's own directory and confined to the [config directory](#where-a-component-file-may-live) |
 | anything else (a bare name) | an entry in **this file's own `components:`** |
 
 A bare name the map does not define is an error naming the ref. No fallback opens a file. The map is **scoped to one file**. The loader reads it per file and never merges it across a suite directory. A name declared in one file stays invisible from its siblings. Reuse that spans files stays the component file's job. Crossing into a component file drops the map entirely. A component file declares no `components:`, so a bare `use` inside one is always undefined. A file-scoped component's own steps expand in the declaring file's scope. One may `use` another by bare name, or `use` a file by path.
 
-A target's `hooks` may call a component too ([above](#the-targets-hooks-hookssetup-and-hookscleanup)). Such a `use` resolves when the config loads. It resolves against the config file's directory, confined to the suite root. A config declares no `components:` map, so a hook's `use` names a component file by path. Its `with` values substitute at load, and `${secrets.*}` and `${vars.*}` still resolve when the step runs. A hook may not use `group:` or `setMocks`, directly or through a component.
+A target's `hooks` may call a component too ([above](#the-targets-hooks-hookssetup-and-hookscleanup)). Such a `use` resolves when the config loads. It resolves against the config file's directory and stays [inside it](#where-a-component-file-may-live). A config declares no `components:` map, so a hook's `use` names a component file by path. Its `with` values substitute at load, and `${secrets.*}` and `${vars.*}` still resolve when the step runs. A hook may not use `group:` or `setMocks`, directly or through a component.
 
 #### Components in a multi-target scenario
 
@@ -3440,13 +3440,43 @@ A scenario with `data` (inline rows) or `dataFile` (a CSV path — the two are *
 
 A CSV `dataFile` has a header row naming the columns; each subsequent row becomes one scenario.
 
-> **Refs stay inside the suite.** A `use` component and a `dataFile` path resolve relative to the
-> scenario file, and the resolved file must stay **within the suite root** (the scenarios dir the
-> load started from). A ref that leaves it — an absolute path, a `../` chain that escapes the root,
-> or a symlink pointing outside — is rejected with a clear error and never read, so a scenario cannot
-> make the loader open a file outside its own tree ([BE-0174](../roadmaps/BE-0174-scenario-ref-path-containment/BE-0174-scenario-ref-path-containment.md)).
-> A relative ref that stays inside the root keeps working — a sibling `components/shared.yaml`, or,
-> from a scenario in a subdirectory, a `../shared.yaml` that climbs no higher than the root.
+#### Where a component file may live
+
+A component file ref passes when its resolved real path stays inside the **config directory**. That
+is the directory of the config file
+([BE-0549](../roadmaps/BE-0549-component-config-directory/BE-0549-component-config-directory.md)).
+The rule covers `use: { component: <path> }` and `hooks.use`. Every target of one config can thus
+share a component folder, whichever way a run starts.
+
+```
+project/
+  bajutsu.config.yaml
+  components/login.yaml      # both targets can call it
+  ios/scenarios/smoke.yaml   # use: { component: ../../components/login.yaml }
+  web/scenarios/smoke.yaml
+```
+
+| Topic | Rule |
+|---|---|
+| Base of a ref | The directory of the file that holds it. A ref in a component file resolves beside that file, at every depth |
+| Second location | Never tried |
+| Leaving the directory | An absolute path, a `../` chain, or a symlink that leaves it stops the load |
+| Git-sourced config | The same line, even when the checkout holds more above the config file |
+| Hidden paths | A resolved path with a dot-prefixed part below the directory stops the load. `.env`, `.git`, and `.ssh` stay out of reach |
+| Errors | The message names the file and position, or the field. No value from the file appears |
+
+Every loader draws the boundary from the config, including `audit`, `trace --explain`, and the web
+UI. Without a readable config file, a component file ref stops the
+load. The error asks for `--config`. A scenario with no component file ref still loads.
+
+Any scenario can call any component below the config file. Suppose organizations share one
+config. Every component below it must then be safe for each of them to see.
+
+> **Data refs stay inside the suite.** A `dataFile` path and the seeded photos resolve relative to
+> the scenario file. The resolved file must stay **within the suite root**. For a single
+> `--scenario` file, that root is its own directory. Several files use their common parent. A whole
+> target uses its scenarios directory. A ref that leaves the root stops the load unread
+> ([BE-0174](../roadmaps/BE-0174-scenario-ref-path-containment/BE-0174-scenario-ref-path-containment.md)).
 
 ### Tags and selection
 

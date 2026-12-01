@@ -80,7 +80,7 @@ class Hooks(_Model):
         # again never applies a component twice.
         if not self.use:
             return self
-        config_path, root = _paths(info, "hooks apply a hooks component (`use`)")
+        config_dir = _config_dir(info, "hooks apply a hooks component (`use`)")
         # Imported here for the reason `_resolve_components` gives.
         from bajutsu.common.scenario.hook_components import (
             apply_hook_component,
@@ -91,7 +91,7 @@ class Hooks(_Model):
         )
 
         applications = [
-            apply_hook_component(u, root=root, base=config_path.parent) for u in self.use
+            apply_hook_component(u, config_dir=config_dir, base=config_dir) for u in self.use
         ]
         reject_repeated(applications, "hooks.use")
         self.before_run = wrap_commands(applications, "beforeRun", self.before_run)
@@ -160,12 +160,12 @@ class Hooks(_Model):
         reject_scenario_only(self._all_steps(), "hooks")
         if not any(s.use is not None for s in self._all_steps()):
             return self
-        config_path, root = _paths(info, "hooks call a component (`use`)")
+        config_dir = _config_dir(info, "hooks call a component (`use`)")
         # Imported here: the resolver reaches the scenario loader, which this schema module keeps
         # off its import path at load.
         from bajutsu.common.scenario import ComponentResolver, expand_steps
 
-        resolver = ComponentResolver({}, root=root, base=config_path.parent, source=None)
+        resolver = ComponentResolver({}, config_dir=config_dir, base=config_dir, source=None)
         try:
             self.setup = expand_steps(self.setup, resolver)
             for rule in self.cleanup:
@@ -214,8 +214,10 @@ class Hooks(_Model):
         return self
 
 
-def _paths(info: ValidationInfo, what: str) -> tuple[Path, Path]:
-    """The config file and the suite root its references must stay inside, from the load context.
+def _config_dir(info: ValidationInfo, what: str) -> Path:
+    """The config file's directory, which bounds the components its hooks call (BE-0549).
+
+    A Git source holds more above that directory, and the checkout does not widen it.
 
     Raises:
         ValueError: The config was loaded without its path, so *what* has nothing to resolve against.
@@ -227,5 +229,4 @@ def _paths(info: ValidationInfo, what: str) -> tuple[Path, Path]:
             f"{what}, which resolves against the config file's directory, but this config was "
             "loaded without its path"
         )
-    suite_root = context.get("suite_root")
-    return config_path, suite_root if isinstance(suite_root, Path) else config_path.parent
+    return config_path.parent

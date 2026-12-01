@@ -42,6 +42,7 @@ from bajutsu.cli._shared import (
     _select_actuator_or_exit,
     _start_hooks_or_exit,
     _with_worker_device,
+    component_config_dir,
     read_manifests,
 )
 from bajutsu.common.backends import ensure_web_runtime, select_actuator_for_scenario
@@ -132,7 +133,7 @@ def audit(
         typer.echo(f"scenario not found: {scenario}")
         raise typer.Exit(2)
     try:
-        scenarios = load_expanded_scenarios(path)
+        scenarios = load_expanded_scenarios(path, config_dir=component_config_dir(config))
     except (OSError, ValueError) as e:
         typer.echo(f"failed to load scenario: {e}")
         raise typer.Exit(2) from None

@@ -34,6 +34,7 @@ from bajutsu.common.scenario import (
     scenario_sources,
     tip_kit_entry,
 )
+from bajutsu.common.scenario.component_file import NO_CONFIG, ConfigDir
 
 if TYPE_CHECKING:
     from bajutsu.common.config import Effective
@@ -83,6 +84,7 @@ def lint_against_targets(
     target: str | None,
     *,
     root: Path | None = None,
+    config_dir: ConfigDir = NO_CONFIG,
 ) -> list[TargetFinding]:
     """Every reason a scenario in *path* cannot run on the targets it would run on.
 
@@ -91,15 +93,16 @@ def lint_against_targets(
         path: Where the file lives (or would): its component and data refs resolve beside it.
         effective: Resolves a target name to its effective config; raises for an unknown name.
         target: The target a scenario declaring no `targets` runs on; None when none was named.
-        root: The containment root for component and data refs; the file's own directory if None.
+        root: The containment root for data refs and seed photos; the file's own directory if None.
+        config_dir: The directory every component file ref must stay inside (BE-0549).
 
     Raises:
         TargetRequired: A scenario declares no `targets` and *target* is None.
         OSError: A referenced component or CSV cannot be read.
         ValueError: A component or data ref does not expand.
     """
-    expanded = load_expanded_scenarios(path, root, text=text)
-    lines = _step_lines(text, path, root, expanded)
+    expanded = load_expanded_scenarios(path, root, config_dir=config_dir, text=text)
+    lines = _step_lines(text, path, config_dir, expanded)
     findings: list[TargetFinding] = []
     # Lint has no `--backend` or `--udid` to place a target on a route, so every conditional
     # block counts as kept and its steps are checked whatever route a run picks (BE-0513).
@@ -133,6 +136,7 @@ def required_route_tokens(
     target: str,
     *,
     root: Path | None = None,
+    config_dir: ConfigDir = NO_CONFIG,
     backend: str = "",
     tags: Sequence[str] = (),
     exclude: Sequence[str] = (),
@@ -148,7 +152,8 @@ def required_route_tokens(
         path: Where the file lives (or would): its component and data refs resolve beside it.
         effective: Resolves a target name to its effective config.
         target: The job's `--target`, which a scenario declaring no `targets` runs on.
-        root: The containment root for component and data refs; the file's own directory if None.
+        root: The containment root for data refs and seed photos; the file's own directory if None.
+        config_dir: The directory every component file ref must stay inside (BE-0549).
         backend: The job's checked `--backend`; a fake backend has no route and needs no token.
         tags: The job's `--tag` selection; empty runs every scenario.
         exclude: The job's `--exclude` selection.
@@ -162,7 +167,7 @@ def required_route_tokens(
     from bajutsu.common.capability.route_tokens import target_route_needs
     from bajutsu.common.scenario import select_scenarios
 
-    expanded = load_expanded_scenarios(path, root, text=text)
+    expanded = load_expanded_scenarios(path, root, config_dir=config_dir, text=text)
     if tags or exclude:
         expanded = select_scenarios(expanded, list(tags), list(exclude))
     needs: dict[str, list[str]] = {}
@@ -308,7 +313,7 @@ def _line_of(reason: str, kept: list[int], step_lines: list[int] | None) -> int 
 
 
 def _step_lines(
-    text: str, path: Path, root: Path | None, expanded: list[Scenario]
+    text: str, path: Path, config_dir: ConfigDir, expanded: list[Scenario]
 ) -> dict[str, list[int]]:
     """Each scenario's authored line per *expanded* main step, keyed by its declared name.
 
@@ -320,7 +325,7 @@ def _step_lines(
     raw_file = load_scenario_file(text)
     base_dir = path.parent
     resolver = ComponentResolver(
-        raw_file.components, root=root or base_dir, base=base_dir, source=path
+        raw_file.components, config_dir=config_dir, base=base_dir, source=path
     )
     counts_by_name = {s.name: len(s.steps) for s in expanded}
     out: dict[str, list[int]] = {}

@@ -7,8 +7,9 @@
 |---|---|
 | Proposal | [BE-0549](BE-0549-component-config-directory.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0549") |
+| Implementing PR | [#2694](https://github.com/bajutsu-e2e/bajutsu/pull/2694) |
 | Topic | Scenario authoring features |
 | Related | [BE-0174](../BE-0174-scenario-ref-path-containment/BE-0174-scenario-ref-path-containment.md), [BE-0422](../BE-0422-inline-scenario-components/BE-0422-inline-scenario-components.md), [BE-0512](../BE-0512-reusable-hook-components/BE-0512-reusable-hook-components.md) |
 <!-- /BE-METADATA -->
@@ -174,11 +175,17 @@ every app, and a rejected ref fails the load.
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Keep file contents out of component load errors, `use.hook` included.
-- [ ] Refuse hidden paths for component refs.
-- [ ] Resolve nested refs beside their component, and key the cache and cycle check on real paths.
-- [ ] Bound component refs by the config directory, and pass it from every caller.
-- [ ] Update `docs/scenarios.md`, `docs/dsl-grammar.md`, `docs/cli.md`, and the `docs/ja/` mirrors.
+- [x] Keep file contents out of component load errors, `use.hook` included.
+- [x] Refuse hidden paths for component refs.
+- [x] Resolve nested refs beside their component, and key the cache and cycle check on real paths.
+- [x] Bound component refs by the config directory, and pass it from every caller.
+- [x] Update `docs/scenarios.md`, `docs/dsl-grammar.md`, `docs/cli.md`, and the `docs/ja/` mirrors.
+
+Log:
+
+- [#2694](https://github.com/bajutsu-e2e/bajutsu/pull/2694) (2026-12-01): Landed all five units in one change. A validator that quotes a value keeps its own
+  code. The load error replaces each input value with an ellipsis when it formats the message. The
+  worker command policy still treats the suite root of the scenarios as their side.
 
 ## References
 

@@ -303,7 +303,7 @@ def test_a_scenario_and_its_target_apply_one_component_apart(tmp_path: Path) -> 
   steps: [{ type: { text: "${hooks.premium.user.id}", into: { id: f } } }]
 """,
     )
-    [s] = load_expanded_scenarios(path, root=tmp_path)
+    [s] = load_expanded_scenarios(path, root=tmp_path, config_dir=tmp_path)
     assert sh.scenario_hook_error(s, effs, "web") is None
     # A scenario's own component stores under the scenario's name, so its token stays as written.
     sh.scope_hook_tokens(s, effs, "web")
@@ -315,7 +315,7 @@ def test_a_scenario_and_its_target_apply_one_component_apart(tmp_path: Path) -> 
         "- name: t\n  hooks: { use: [{ hook: ../hooks/user.hook.yaml }] }\n"
         "  steps: [{ tap: { id: ok } }]\n",
     )
-    [t] = load_expanded_scenarios(unaliased, root=tmp_path)
+    [t] = load_expanded_scenarios(unaliased, root=tmp_path, config_dir=tmp_path)
     assert "also declared by target 'web'" in (sh.scenario_hook_error(t, effs, "web") or "")
 
 
@@ -381,7 +381,7 @@ def test_an_aliased_data_row_keeps_apart_from_its_own_entry_of_the_same_name(
   steps: [{ tap: { id: ok } }]
 """,
     )
-    rows = load_expanded_scenarios(path, root=tmp_path)
+    rows = load_expanded_scenarios(path, root=tmp_path, config_dir=tmp_path)
     assert [[e.qualified_name for e in r.hooks.before_scenario] for r in rows if r.hooks] == [
         ["premium.user", "user"],
         ["premium.user", "user"],

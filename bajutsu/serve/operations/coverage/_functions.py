@@ -183,7 +183,7 @@ def _aggregate(
     if scenarios_dir is None or not scenarios_dir.is_dir():
         raise _CoverageError(f"target '{target}' has no scenarios dir")
     try:
-        scenarios = load_scenarios_dir(scenarios_dir)
+        scenarios = load_scenarios_dir(scenarios_dir, config_dir=binding.config.parent)
     except (OSError, ValueError) as e:
         raise _CoverageError(f"failed to load scenarios: {e}") from None
 

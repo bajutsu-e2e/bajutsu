@@ -192,7 +192,7 @@ def test_a_component_marks_the_steps_it_adds(tmp_path: Path) -> None:
     )
     app = apply_hook_component(
         HookUse.model_validate({"hook": "./hooks/u.hook.yaml", "when": {"tags": ["y"]}}),
-        root=tmp_path,
+        config_dir=tmp_path,
         base=tmp_path,
     )
     plain, block = app.setup

@@ -629,8 +629,9 @@ scenarios:
 
 **The ref's own shape decides how it resolves.** One `component:` field carries both forms, with no new
 syntax. A ref holding a `/` or ending in `.yaml` / `.yml` is a path. A path ref resolves as a component
-file against the referring scenario file's own directory, and stays confined to the suite root
-([BE-0174](../roadmaps/BE-0174-scenario-ref-path-containment/BE-0174-scenario-ref-path-containment.md)).
+file against the directory of the file that holds the ref. That file stays inside the
+[config directory](scenarios.md#where-a-component-file-may-live)
+([BE-0549](../roadmaps/BE-0549-component-config-directory/BE-0549-component-config-directory.md)).
 Anything else is a bare name, which resolves in the calling file's own `components:` map. A bare name
 that the map does not define is an error, never a fallback file read.
 
@@ -647,7 +648,7 @@ missing or unknown param, a residual `${params.*}` referencing something undecla
 name, or a reference cycle.
 
 `ComponentResolver` (`scenario/load_expanded.py`) is the one place that binds a `resolve` to a file. The
-resolver carries that file's map, the suite root, and the base directory refs resolve against, so `run`
+resolver carries that file's map, the config directory, and the base directory refs resolve against, so `run`
 and every device-free reader expand a file identically.
 
 Expansion descends into every `if` / `else` branch, every `forEach` body, and every `web:` / `app:`
@@ -697,7 +698,7 @@ keys are mutually exclusive. Each derived scenario is renamed `"<name> [row N: c
 - **Shared setup**: a login / navigation flow written once is a component (§6.2). A `use` step
   calls it from the scenario's own `setup`, or from a target's `hooks.setup` in config. A target's
   component resolves when the config loads, against the config file's directory. It must stay
-  inside the suite root (BE-0174).
+  inside that directory (BE-0549).
   [BE-0452](../roadmaps/BE-0452-target-config-restructure/BE-0452-target-config-restructure.md)
   removed the former `preconditions.setup` prelude file.
   A scenario that must not run its targets' `hooks.setup` sets `preconditions.inheritSetup: false`.

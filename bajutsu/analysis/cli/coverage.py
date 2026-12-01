@@ -17,7 +17,11 @@ from pathlib import Path
 import typer
 
 from bajutsu.analysis import coverage as _coverage
-from bajutsu.cli._shared import DEFAULT_CONFIG, _load_effective
+from bajutsu.cli._shared import (
+    DEFAULT_CONFIG,
+    _effective_for,
+    _load_config_with_source,
+)
 from bajutsu.common.scenario import load_scenarios_dir
 
 
@@ -161,7 +165,8 @@ def coverage(
     and advisory: it never runs a scenario and never gates CI — it exits 0 even with gaps; only a
     missing config / scenarios dir or an unreadable scenario exits 2.
     """
-    eff = _load_effective(config, target_name)
+    loaded = _load_config_with_source(config)
+    eff = _effective_for(loaded, target_name)
     if eff.evidence_dirs.scenarios is None:
         typer.echo(
             f"target '{target_name}' has no scenarios dir (set targets.{target_name}.scenarios)"
@@ -172,7 +177,7 @@ def coverage(
         typer.echo(f"scenarios dir not found: {eff.evidence_dirs.scenarios}")
         raise typer.Exit(2)
     try:
-        scenarios = load_scenarios_dir(scenarios_dir)
+        scenarios = load_scenarios_dir(scenarios_dir, config_dir=loaded.path.parent)
     except (OSError, ValueError) as e:
         typer.echo(f"failed to load scenarios: {e}")
         raise typer.Exit(2) from None
