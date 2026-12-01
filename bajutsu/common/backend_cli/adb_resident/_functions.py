@@ -412,6 +412,10 @@ def set_picker_value(
     }
     if request.since is not None:
         fields["since"] = str(request.since)
+    # The reply's tree is written by the same reader as every `/source` and `/act` body in a run,
+    # so a divergence between the two writers cannot show up on the picker path alone (BE-0537).
+    if (read := _tree_read_param()) is not None:
+        fields["read"] = read
     with _channel(host_port, keepalive, timeout) as conn:
         try:
             conn.request("POST", "/setPickerValue?" + urllib.parse.urlencode(fields))

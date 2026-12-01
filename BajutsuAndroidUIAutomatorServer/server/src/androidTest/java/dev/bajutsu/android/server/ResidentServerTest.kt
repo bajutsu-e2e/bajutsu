@@ -430,6 +430,8 @@ class ResidentServerTest {
             budget.lap("postdate")
             budget.awaitIdle()
         }
+        // The wheel lookup keeps the dump: its idle waits guard the picker rows (BE-0537 Not doing).
+        // Only the tree the landed reply carries follows `read=traverse`.
         val matches = settledActBounds(device, want, budget, traverse = false)
         budget.report()
         if (matches.size != count || index !in matches.indices) {
@@ -482,7 +484,8 @@ class ResidentServerTest {
         when (walk.end) {
             WalkEnd.LANDED ->
                 respondLanded(
-                    out, device, readMark, injectedAt, paramOf(target, "tree") != "0", traverse = false,
+                    out, device, readMark, injectedAt, paramOf(target, "tree") != "0",
+                    readsByTraversal(target),
                 )
             WalkEnd.ABSENT ->
                 refusePicker(out, PICKER_VALUE_ABSENT, "the wheel holds no row \"$value\" ($rows rows walked)")
@@ -1648,6 +1651,8 @@ class ResidentServerTest {
         return clean.toString()
     }
 
+    // The ranges are inclusive, as the 2.3.0 bytecode compares them (`c <= 8` replaces, `c < 1` keeps),
+    // not strict as its source comment's W3C ranges would suggest.
     private fun isXmlIllegal(c: Char): Boolean = c.code.let {
         it in 1..8 || it in 11..12 || it in 14..31 || it in 127..132 || it in 134..159 || it in 64976..64991
     }

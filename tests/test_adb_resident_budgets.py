@@ -79,9 +79,10 @@ def test_no_idle_wait_escapes_the_budget() -> None:
 def test_every_dump_runs_under_a_bound_of_its_own() -> None:
     # `dumpWindowHierarchy` waits for idle inside itself, where no argument reaches it. `settled` is
     # the only caller, and it sets the bound before each read.
-    assert (
-        _CODE.count("dumpHierarchy(device, traverse)") == 2
-    )  # `settledDump` and `settledActBounds`
+    # Every call, not only the ones that forward `traverse`: a third call site would otherwise slip
+    # past, and a dump outside `settled` waits under whatever bound `Configurator` last held.
+    calls = re.findall(r"dumpHierarchy\(device[,)]", _CODE)
+    assert len(calls) == 2, calls  # `settledDump` and `settledActBounds`
     settled = _CODE[_CODE.index("private fun <T> settled") : _CODE.index("private fun settledDump")]
     assert settled.count("budget.capDumpWaits()") == settled.count("read()")
 

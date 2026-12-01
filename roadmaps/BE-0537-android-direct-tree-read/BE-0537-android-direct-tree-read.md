@@ -166,8 +166,10 @@ as delivered here. The removal of the XML round trip stays with BE-0410. Add rec
 - **No change to the wire format.** The body stays XML, so `parse_hierarchy` stays unchanged. BE-0408
   owns any new format between the driver and the device.
 - **No change to screenshots or input.** Both stay on their current paths.
-- **No change to typing or to the picker path.** Their idle waits guard input focus and picker rows.
-  Neither returns a tree.
+- **No change to typing or to the picker's waits.** Their idle waits guard input focus and picker rows.
+  Typing returns no tree, so it has nothing to switch. The picker's reply does carry a tree.
+  That tree follows `read=traverse`, so every body in a run comes from one writer. The picker's own
+  bounds lookup stays on the dump.
 
 ## Alternatives considered
 

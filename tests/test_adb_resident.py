@@ -434,6 +434,35 @@ def test_act_asks_for_the_direct_tree_read_only_when_opted_in(
         server.shutdown()
 
 
+def test_set_picker_value_forwards_the_direct_tree_read_when_opted_in(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The picker's reply carries a tree, so it follows the switch like `/source` and `/act` do.
+    seen: list[str] = []
+
+    class _Picker(http.server.BaseHTTPRequestHandler):
+        def do_POST(self) -> None:
+            seen.append(self.path)
+            self.send_response(200)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, *args: object) -> None:
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), _Picker)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        monkeypatch.delenv(adb_resident.TREE_READ_ENV, raising=False)
+        adb_resident.set_picker_value(server.server_port, _act_request(), "opt")
+        monkeypatch.setenv(adb_resident.TREE_READ_ENV, "traverse")
+        adb_resident.set_picker_value(server.server_port, _act_request(), "opt")
+    finally:
+        server.shutdown()
+    assert "read=" not in seen[0]
+    assert "read=traverse" in seen[1]
+
+
 class _KeepaliveHandler(_SourceHandler):
     """The stub speaking HTTP/1.1 with the connection kept open, as the resident server now does.
 
