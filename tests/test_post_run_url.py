@@ -288,6 +288,13 @@ def test_archive_url_refuses_even_a_share_query() -> None:
         pru.check_link(SHARE, "--archive-url")
 
 
+def test_allowing_a_share_query_still_refuses_any_other() -> None:
+    with pytest.raises(pru.UsageError, match="--comment-url: the query"):
+        pru.check_link(
+            "https://s3.example/x.zip?X-Amz-Signature=1", "--comment-url", share_query=True
+        )
+
+
 def test_a_refused_argument_exits_2_and_never_reads_the_token(
     tmp_path: Path, github: FakeGitHub, monkeypatch: pytest.MonkeyPatch
 ) -> None:

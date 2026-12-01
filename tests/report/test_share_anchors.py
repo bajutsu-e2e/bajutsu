@@ -12,6 +12,7 @@ from bajutsu.common.evidence import Artifact
 from bajutsu.common.orchestrator import RunResult, run_scenario
 from bajutsu.common.report import html_report
 from bajutsu.common.report.html import scenario_render_inputs
+from bajutsu.common.runner.pipeline import reroot_evidence
 from bajutsu.common.scenario import Scenario
 
 
@@ -79,3 +80,35 @@ def test_no_scenario_anchor_where_the_directory_is_unknown() -> None:
     # Runs formed by `runsOn` conditions share a sid, and an unwritten evidence dir has none.
     for ambiguous in (replace(bare, coordinates="iPhone / iOS 17"), replace(bare, sid="")):
         assert _scenario_anchors(_html(ambiguous, scenario)) == []
+
+
+def test_a_scenario_that_stopped_in_setup_is_still_named() -> None:
+    result, scenario = _run(
+        {"setup": [{"tap": {"id": "missing"}}], "steps": [{"tap": {"id": "a"}}]}
+    )
+    shot = [Artifact("run-02/00-share/setup0/after.png", "screenshot", "t")]
+    stopped = replace(
+        result,
+        artifacts=[],
+        steps=[],
+        before_outcomes=[replace(result.before_outcomes[0], artifacts=shot)],
+        coordinates="iPhone / iOS 17",
+    )
+    assert _scenario_anchors(_html(stopped, scenario)) == ["run-02/00-share"]
+
+
+def test_a_matrix_pass_re_roots_every_phase_of_a_result() -> None:
+    result, _ = _run(
+        {
+            "setup": [{"tap": {"id": "a"}}],
+            "steps": [{"tap": {"id": "a"}}],
+            "cleanup": [{"on": "always", "steps": [{"tap": {"id": "a"}}]}],
+        }
+    )
+    outcomes = (*result.before_outcomes, *result.steps, *result.after_outcomes)
+    for step in outcomes:
+        step.artifacts = [Artifact("00-share/after.png", "screenshot", "t")]
+    reroot_evidence(result, "run-02")
+    assert [a.name for step in outcomes for a in step.artifacts] == [
+        "run-02/00-share/after.png"
+    ] * 3

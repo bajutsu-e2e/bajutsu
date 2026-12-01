@@ -145,10 +145,13 @@ def check_link(value: str, flag: str, *, share_query: bool = False) -> urllib.pa
     # A bare trailing `?` leaves `parts.query` empty, so test the raw value too.
     if "?" in value and not (share_query and parts.query and "?" not in parts.fragment):
         raise UsageError(f"{flag}: the URL carries a query string")
+    # Checked here, so no caller can allow a query and forget the allowlist that makes it safe.
+    if share_query:
+        _share_params(parts.query, flag)
     return parts
 
 
-def _share_params(query: str) -> dict[str, str]:
+def _share_params(query: str, flag: str) -> dict[str, str]:
     """The query's share-URL parameters, refusing any other name, a repeat, or an odd value."""
     if not query:
         return {}
@@ -164,7 +167,7 @@ def _share_params(query: str) -> dict[str, str]:
     # The refusal never echoes the query: it may be the credential this check exists to stop.
     if not allowed:
         raise UsageError(
-            f"--url: the query may hold only {', '.join(_SHARE_PARAMS)}, once each, as a share URL does"
+            f"{flag}: the query may hold only {', '.join(_SHARE_PARAMS)}, once each, as a share URL does"
         )
     return params
 
@@ -172,7 +175,7 @@ def _share_params(query: str) -> dict[str, str]:
 def check_run_url(value: str, run_id: str) -> str:
     """Refuse a ``--url`` that is not this run's, so a verdict never links another run."""
     parts = check_link(value, "--url", share_query=True)
-    params = _share_params(parts.query)
+    params = _share_params(parts.query, "--url")
     if params.get("run", run_id) != run_id:
         raise UsageError(f"--url: the query's run is not {run_id}")
     # The Evidence tab's share URL names the run in its query, under the page's own path.

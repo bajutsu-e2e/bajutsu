@@ -2940,7 +2940,8 @@ def _reroot_evidence(r: RunResult, engine: str) -> None:
 
     r.artifacts = [artifact(a) for a in r.artifacts]
     r.expect_results = [assertion(a) for a in r.expect_results]
-    for step in r.steps:
+    # `setup` and `cleanup` steps write under the same dir as the scenario's own.
+    for step in (*r.before_outcomes, *r.steps, *r.after_outcomes):
         step.artifacts = [artifact(a) for a in step.artifacts]
         step.assertion_results = [assertion(a) for a in step.assertion_results]
 

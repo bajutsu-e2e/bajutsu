@@ -396,10 +396,16 @@ def _evidence_dir(r: RunResult) -> str | None:
     """
     if not r.sid:
         return None
-    for a in itertools.chain(r.artifacts, *(step.artifacts for step in r.steps)):
+    nested = bool(r.engine or r.coordinates)
+    # A scenario that stopped in `setup` has artifacts in no other list.
+    phases = (*r.steps, *r.before_outcomes, *r.after_outcomes)
+    for a in itertools.chain(r.artifacts, *(step.artifacts for step in phases)):
         parts = a.name.split("/")
         if r.sid in parts[:-1]:
-            return "/".join(parts[: parts.index(r.sid) + 1])
+            directory = "/".join(parts[: parts.index(r.sid) + 1])
+            # A stored matrix run may hold a phase path that was never re-rooted; it names no dir.
+            if directory != r.sid or not nested:
+                return directory
     if r.engine:
         return f"{r.engine}/{r.sid}"
     # Runs that `runsOn` conditions formed share one `sid`, so a bare one would be ambiguous.
