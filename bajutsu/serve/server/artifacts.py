@@ -28,7 +28,7 @@ from bajutsu.common.run_meta.object_store import content_type_for
 from bajutsu.serve.artifacts import Artifact
 from bajutsu.serve.helpers import crawl_run_summary, valid_run_id
 from bajutsu.serve.server.object_store import ObjectStore
-from bajutsu.serve.uploads.run_bundle import MAX_EMBEDDED_BYTES, render_stored_run
+from bajutsu.serve.uploads.run_bundle import render_stored_run
 
 _LOG = logging.getLogger(__name__)
 
@@ -36,6 +36,9 @@ _LOG = logging.getLogger(__name__)
 _MEDIA_SUFFIXES = frozenset({".png", ".jpg", ".jpeg", ".webp", ".gif", ".mp4", ".webm"})
 # The run's baked outputs, which rendering does not read.
 _BAKED_OUTPUTS = frozenset({"report.html", "junit.xml", "ctrf.json"})
+# What one view may pull from the store: distinct object bytes, so not the import's embed bound. A
+# view holds them on disk and the logs again in memory, with no limit on concurrent views.
+_MAX_MATERIALIZED_BYTES = 128 * 1024 * 1024
 
 # A soft-deleted run is marked by a tombstone object at ``<run_id>/.deleted`` whose body is the
 # deletion time (ISO-8601). Object storage has no filesystem `.trash/` to move a tree into, so the
@@ -48,12 +51,16 @@ class ObjectStorageArtifactStore:
     """Serves run artifacts from object storage via signed-URL redirects (the ArtifactStore seam).
 
     *prefix* is prepended to every run-relative path (e.g. a tenant prefix ``artifacts/<org>/``),
-    so one bucket can hold many projects' runs.
+    so one bucket can hold many projects' runs. *scratch_dir* is where a report view lays a run out;
+    None uses the system's temporary directory, which on a container may be held in memory.
     """
 
-    def __init__(self, store: ObjectStore, *, prefix: str = "") -> None:
+    def __init__(
+        self, store: ObjectStore, *, prefix: str = "", scratch_dir: Path | None = None
+    ) -> None:
         self._store = store
         self._prefix = prefix
+        self._scratch_dir = scratch_dir
 
     def _key(self, rel: str) -> str | None:
         """The object key for run-relative *rel*, or None if *rel* escapes the run tree.
@@ -90,7 +97,9 @@ class ObjectStorageArtifactStore:
         if not all(self._store.exists(prefix + n) for n in ("manifest.json", "scenario.yaml")):
             return None
         try:
-            with tempfile.TemporaryDirectory() as scratch:
+            if self._scratch_dir is not None:
+                self._scratch_dir.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryDirectory(dir=self._scratch_dir) as scratch:
                 run_dir = Path(scratch) / run_id
                 self._materialize(prefix, run_dir)
                 html = render_stored_run(run_dir)
@@ -104,15 +113,20 @@ class ObjectStorageArtifactStore:
         """Lay out on disk what rendering reads of the run stored under *prefix*."""
         total = 0
         for key in self._store.list_keys(prefix):
-            rel = PurePosixPath(key[len(prefix) :])
+            name = key[len(prefix) :]
+            # A bucket can hold zero-byte directory markers; one written as a file would leave
+            # every object under it unwritable.
+            if not name or name.endswith("/"):
+                continue
+            rel = PurePosixPath(name)
             if rel.is_absolute() or ".." in rel.parts or str(rel) in _BAKED_OUTPUTS:
                 continue
             data = b""
             if rel.suffix.lower() not in _MEDIA_SUFFIXES:
                 data = self._store.get_bytes(key) or b""
                 total += len(data)
-                if total > MAX_EMBEDDED_BYTES:
-                    raise ValueError(f"the run's files are over {MAX_EMBEDDED_BYTES} bytes")
+                if total > _MAX_MATERIALIZED_BYTES:
+                    raise ValueError(f"the run's files are over {_MAX_MATERIALIZED_BYTES} bytes")
             target = run_dir / rel
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)

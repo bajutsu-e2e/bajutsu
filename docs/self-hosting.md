@@ -653,8 +653,9 @@ A run's `report.html` is the exception to the signed URL. The server renders the
 `manifest.json` and `scenario.yaml` and serves it at `/runs/<run id>/report.html` itself. The report
 names its screenshots and videos by relative paths, so each one resolves under `/runs/<run id>/` and
 redirects to its own signed URL. A server with a bucket does the same. Rendering reads the run's
-logs and JSON files from the store on each view, but not its images or videos. When the run cannot be
-rendered, the server redirects to the stored `report.html`. That copy opens without its scripts on a
+logs and JSON files from the store on each view, but not its images or videos. It lays them out under
+the cache directory for the duration of the view, up to 128 MiB. When the run cannot be rendered, or
+holds more than that, the server redirects to the stored `report.html`. That copy opens without its scripts on a
 server without a bucket, and its images and videos do not load.
 
 The run history comes from the runs table and not from the directory listing. At

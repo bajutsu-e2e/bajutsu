@@ -18,6 +18,7 @@ from _run_import import RUN_ID, real_run
 from _shared import FakeObjectStore
 
 from bajutsu.common.report.load import rerender_html
+from bajutsu.serve.server import artifacts
 from bajutsu.serve.server.artifacts import ObjectStorageArtifactStore
 
 
@@ -271,3 +272,37 @@ def test_render_report_falls_back_when_the_run_cannot_be_rendered(tmp_path: Path
     assert store.render_report(RUN_ID) is None
     del objects.objects[f"runs/{RUN_ID}/scenario.yaml"]
     assert store.render_report(RUN_ID) is None
+
+
+def test_render_report_skips_directory_markers_in_a_bucket(tmp_path: Path) -> None:
+    # Bucket consoles create zero-byte `<dir>/` objects. Written as a file, one would block every
+    # object under it.
+    run_dir, objects = _stored_run(tmp_path)
+    child = next(p for p in run_dir.iterdir() if p.is_dir())
+    objects.objects[f"runs/{RUN_ID}/"] = b""
+    objects.objects[f"runs/{RUN_ID}/{child.name}/"] = b""
+
+    art = ObjectStorageArtifactStore(objects, prefix="runs/").render_report(RUN_ID)
+
+    assert art is not None and art.body == rerender_html(run_dir).encode()
+
+
+def test_render_report_builds_its_scratch_tree_where_it_is_told_and_removes_it(
+    tmp_path: Path,
+) -> None:
+    _, objects = _stored_run(tmp_path / "run")
+    scratch = tmp_path / "cache" / "report-scratch"
+
+    store = ObjectStorageArtifactStore(objects, prefix="runs/", scratch_dir=scratch)
+
+    assert store.render_report(RUN_ID) is not None
+    assert scratch.is_dir() and not list(scratch.iterdir())
+
+
+def test_render_report_gives_up_on_a_run_too_large_to_download(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, objects = _stored_run(tmp_path)
+    monkeypatch.setattr(artifacts, "_MAX_MATERIALIZED_BYTES", 10)
+
+    assert ObjectStorageArtifactStore(objects, prefix="runs/").render_report(RUN_ID) is None
