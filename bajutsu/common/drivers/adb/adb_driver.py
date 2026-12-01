@@ -123,6 +123,39 @@ def _covers(frame: base.Frame, point: base.Point) -> bool:
     return base.contains(frame, (point[0], point[1], 0.0, 0.0))
 
 
+def _frames_overlap(a: base.Frame, b: base.Frame) -> bool:
+    """Whether two `(x, y, w, h)` frames share area; frames that only touch at an edge do not."""
+    ax, ay, aw, ah = a
+    bx, by, bw, bh = b
+    return ax < bx + bw and bx < ax + aw and ay < by + bh and by < ay + ah
+
+
+def _scoped_agree(a: list[base.Element], b: list[base.Element], sel: base.Selector) -> bool:
+    """Whether two reads agree on everything a gesture aimed at `sel` decides from the tree.
+
+    The settle's narrower exit (BE-0550): one unique target with one frame, the same node
+    identifiers in the same document order, and an unmoved neighborhood (every node overlapping the
+    target, ancestors included). Motion elsewhere on screen decides nothing the Python side reads.
+    """
+    try:
+        target_a = base.resolve_unique(a, sel)
+        target_b = base.resolve_unique(b, sel)
+    except (base.ElementNotFound, base.AmbiguousSelector):
+        return False
+    if (target_a["identifier"], target_a["frame"]) != (target_b["identifier"], target_b["frame"]):
+        return False
+    if [e["identifier"] or "" for e in a] != [e["identifier"] or "" for e in b]:
+        return False
+    frame = target_a["frame"]
+
+    def neighborhood(els: list[base.Element]) -> list[tuple[str, base.Frame]]:
+        return sorted(
+            (e["identifier"] or "", e["frame"]) for e in els if _frames_overlap(e["frame"], frame)
+        )
+
+    return neighborhood(a) == neighborhood(b)
+
+
 def _has_cell(state: PickerState, *, index: int) -> bool:
     """Whether the picker's grid currently shows cell `index`."""
     return len(state.cells) > index
@@ -563,6 +596,14 @@ class AdbDriver(CoordinateTreeDriver):
         # got treated as settled in the `gestures` flake this field exists to fix. None until proved,
         # and reset to None whenever a poll runs out its budget without converging.
         self._settled_key: StableKey | None = None
+        # Whether the latest `_settle` ended on the narrower, target-scoped agreement (BE-0550) rather
+        # than a whole-screen one. `_device_act` reads it to decide whether a mark-less clock probe
+        # needs the whole-screen settle back before the send.
+        self._scoped_exit = False
+        # Latched once the clock probe answered None after a scoped exit (an older resident server):
+        # the read-lag barrier then has no device mark to close on, so no later gesture may take the
+        # scoped exit, whose baseline key could come from a read mid-animation.
+        self._clock_answered_none = False
         # Whether the cached projection still describes the screen. False after anything actuates, so
         # a pan re-reads its catch-up baseline instead of inheriting a pre-actuation one
         # (`_pan_baseline`). Actuators clear it by routing through `_act`, and every read sets it,
@@ -1141,7 +1182,7 @@ class AdbDriver(CoordinateTreeDriver):
         """
         return self._settle()
 
-    def _settle(self) -> list[base.Element]:
+    def _settle(self, sel: base.Selector | None = None) -> list[base.Element]:
         """Wait until the tree's identifier-frame projection stops changing, or give up.
 
         Compares (identifier, frame) only — ignoring volatile value/traits/label — so data changes on
@@ -1166,8 +1207,22 @@ class AdbDriver(CoordinateTreeDriver):
         Both halves are needed: the first gets past a wholly pre-pan tree, and the second gets past
         the *torn* tree that the catch-up passes through — Android republishes node bounds one node at
         a time, so the read that first differs can still carry most of the old frames.
+
+        With `sel` (BE-0550), a gesture the device-side channel will re-resolve may also end the wait
+        on `_scoped_agree`: two reads that agree on the target and what overlaps it, whatever moves
+        elsewhere. Only where the device re-reads the target's bounds itself, both reads were settled
+        on the device, and the clock probe can still supply the barrier's mark. Such an exit proves no
+        whole-screen rest, so it clears `_settled_key` instead of setting it.
         """
         self._await_catchup()
+        self._scoped_exit = False
+        scoped = (
+            sel is not None
+            and self._act_fn is not None
+            and not self._act_unavailable
+            and self._fetch_clock is not None
+            and not self._clock_answered_none
+        )
         t0 = time.monotonic()
         tree = self._read_once()
         key = self._last_stable_key
@@ -1183,11 +1238,30 @@ class AdbDriver(CoordinateTreeDriver):
         deadline = time.monotonic() + self._SETTLE_DEADLINE_S
         reads = 1
         agreed = False  # whether the last two reads' frames agreed, whatever the device said
+        prev_tree, prev_settled = tree, self._device_settled
         while time.monotonic() < deadline or reads - 1 < self._MIN_DEVICE_WAITS:
             time.sleep(self._SETTLE_POLL_S)
             tree = self._read_once()
             reads += 1
             new_key = self._last_stable_key
+            if (
+                scoped
+                and sel is not None
+                and prev_settled is True
+                and self._device_settled is True
+                and new_key != key
+                and _scoped_agree(prev_tree, tree, sel)
+            ):
+                self._settled_key = None
+                self._scoped_exit = True
+                logger.debug(
+                    "settled for %r after %d reads in %.2fs (target and its neighbors at rest)",
+                    sel,
+                    reads,
+                    time.monotonic() - t0,
+                )
+                return tree
+            prev_tree, prev_settled = tree, self._device_settled
             # A tree the device could not settle proves nothing, even when its frames agree.
             agreed = new_key == key
             if agreed and self._device_settled is not False:
@@ -1297,7 +1371,9 @@ class AdbDriver(CoordinateTreeDriver):
         # tree (measured on-device during this feature's design spike, not merely theorized).
         return el["frame"], screen_size_from_elements(tree), el
 
-    def _resolve_target(self, sel: base.Selector) -> tuple[base.Element, list[base.Element]]:
+    def _resolve_target(
+        self, sel: base.Selector, *, scoped: bool = False
+    ) -> tuple[base.Element, list[base.Element]]:
         """Settle, resolve `sel` uniquely, and make sure nothing covers it; the element and its tree.
 
         Shared by both actuation paths, the device-side one (`_device_act`) and the coordinate one
@@ -1309,10 +1385,14 @@ class AdbDriver(CoordinateTreeDriver):
         open the notification's app instead. The banner arrives with the read the resolve already
         took, so the check costs no read of its own. The number of banners one gesture clears is
         bounded, so a stream of them fails the step rather than holding it forever.
+
+        `scoped` lets the settle end on the target's own neighborhood (BE-0550). Only `_device_act`
+        passes it: the device re-reads the target's bounds before it injects, whereas the coordinate
+        path lands a touch on the Python-side frame and keeps the whole-screen proof.
         """
         cleared = 0
         while True:
-            tree = self._settle()
+            tree = self._settle(sel if scoped else None)
             try:
                 el, tree = self._resolve(sel, timeout=self._RESOLVE_TIMEOUT_S, initial_tree=tree)
             except base.AppNotInFront:
@@ -1325,7 +1405,7 @@ class AdbDriver(CoordinateTreeDriver):
                 # `resolve_unique`'s AmbiguousSelector propagates unchanged. The settled tree seeds
                 # the first scroll so it is oriented on stable frames rather than a fresh (possibly
                 # mid-transition) read.
-                el, tree = self._scroll_into_view(sel, tree)
+                el, tree = self._scroll_into_view(sel, tree, scoped=scoped)
             center = base.frame_center(el["frame"])
             if self._heads_up is not None and _covers(self._heads_up.frame, center):
                 if cleared == self._BANNER_CLEARS_PER_GESTURE:
@@ -1372,7 +1452,7 @@ class AdbDriver(CoordinateTreeDriver):
         return base.topmost_at_point(tree, base.frame_center(el["frame"]), el) is None
 
     def _scroll_into_view(
-        self, sel: base.Selector, tree: list[base.Element]
+        self, sel: base.Selector, tree: list[base.Element], *, scoped: bool = False
     ) -> tuple[base.Element, list[base.Element]]:
         """Scroll toward `sel` and re-query, bounded by `_SCROLL_RETRIES`, then fail deterministically.
 
@@ -1387,7 +1467,7 @@ class AdbDriver(CoordinateTreeDriver):
         """
         for attempt in range(1, self._SCROLL_RETRIES + 1):
             self._scroll_toward(tree)
-            tree = self._settle()
+            tree = self._settle(sel if scoped else None)
             try:
                 el = base.resolve_unique(tree, sel)
             except base.ElementNotFound:
@@ -1551,8 +1631,9 @@ class AdbDriver(CoordinateTreeDriver):
         """
         if self._act_fn is None or self._act_unavailable:
             return False
-        for _ in range(self._STALE_MAX_ATTEMPTS):
-            el, _tree = self._resolve_target(sel)
+        attempts = 0
+        while attempts < self._STALE_MAX_ATTEMPTS:
+            el, _tree = self._resolve_target(sel, scoped=True)
             ordinal = self._device_ordinal(el, kind, sel)
             if ordinal is None:
                 return False
@@ -1587,6 +1668,16 @@ class AdbDriver(CoordinateTreeDriver):
                 duration_ms=duration_ms,
             )
             mark = self._capture_mark()
+            if mark is None and self._scoped_exit and self._fetch_clock is not None:
+                # No device mark, so the barrier this gesture arms closes on a changed key that then
+                # holds, and its baseline came from a read that may be mid-animation. Latch the
+                # channel off the scoped exit and resolve again on a whole-screen settle (BE-0550).
+                self._clock_answered_none = True
+                logger.debug(
+                    "device %s on %r: no clock mark after a scoped settle; re-settling", kind, sel
+                )
+                continue  # not a device attempt: nothing was sent, so it costs none
+            attempts += 1
             # Recorded per attempt, before the endpoint answers, so a declined or faulted request still
             # shows what it aimed at — and a gesture that then falls back records the coordinate
             # injection after this, in the order the two happened. The device picks the touch point

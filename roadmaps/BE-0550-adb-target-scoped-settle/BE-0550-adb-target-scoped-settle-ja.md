@@ -7,7 +7,7 @@
 |---|---|
 | 提案 | [BE-0550](BE-0550-adb-target-scoped-settle-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0550") |
 | トピック | Driver & backend architecture |
 | 関連 | [BE-0332](../BE-0332-read-lag-barrier/BE-0332-read-lag-barrier-ja.md)、[BE-0339](../BE-0339-adb-device-side-actuation/BE-0339-adb-device-side-actuation-ja.md)、[BE-0351](../BE-0351-adb-settle-proven-key/BE-0351-adb-settle-proven-key-ja.md)、[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md)、[BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md) |
@@ -141,9 +141,9 @@ Android の[ドライバ](../../docs/ja/glossary.md#driver-backend-actuator-plat
 > 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
 > ともに記録します。
 
-- [ ] `_device_act()` の解決経路からだけ `_settle()` へセレクタを渡す
-- [ ] 対象に絞った一致判定を画面全体の比較と並べて加え、狭い終了条件では `_settled_key` を `None` に戻す
-- [ ] 「テスト」に挙げたユニットテストを加える
+- [x] `_device_act()` の解決経路からだけ `_settle()` へセレクタを渡す
+- [x] 対象に絞った一致判定を画面全体の比較と並べて加え、狭い終了条件では `_settled_key` を `None` に戻す
+- [x] 「テスト」に挙げたユニットテストを加える
 - [ ] 対象以外が動く画面で、タップステップの settle 部分を変更の前後で計測し、ここに数値を記録する
 
 ## 参考
