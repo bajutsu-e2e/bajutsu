@@ -3465,8 +3465,8 @@ project/
 | Hidden paths | A resolved path with a dot-prefixed part below the directory stops the load. `.env`, `.git`, and `.ssh` stay out of reach |
 | Errors | The message names the file and position, or the field. No value from the file appears |
 
-Each loader draws the boundary from the config. That covers `run`, `coverage`, and `impact`. It
-covers `audit`, `trace --explain`, `lint`, and the web UI as well. Without a readable config file, a component file ref stops the
+Every loader draws the boundary from the config, including `audit`, `trace --explain`, and the web
+UI. Without a readable config file, a component file ref stops the
 load. The error asks for `--config`. A scenario with no component file ref still loads.
 
 Any scenario can call any component below the config file. Suppose organizations share one

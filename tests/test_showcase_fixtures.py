@@ -292,6 +292,7 @@ def test_every_demo_targets_suite_expands_under_its_config(config: Path) -> None
     # A component file ref must stay below its config's own directory (BE-0549), so a config that
     # points `paths.scenarios` elsewhere breaks at load. Expanding each suite catches that here.
     cfg = load_config_file(config)
+    loaded = 0
     for target in cfg.targets:
         scenarios = resolve(cfg, target).evidence_dirs.scenarios
         if scenarios is None:
@@ -299,4 +300,7 @@ def test_every_demo_targets_suite_expands_under_its_config(config: Path) -> None
         for directory in [config.parent / scenarios, *(config.parent / scenarios).glob("*/")]:
             if directory.name.startswith("_"):
                 continue
-            load_scenarios_dir(directory, config_dir=config.parent)
+            loaded += len(load_scenarios_dir(directory, config_dir=config.parent))
+    if not loaded:
+        # A missing directory globs to nothing, which must not read as a passing expansion.
+        pytest.skip(f"{config.name} ships no suite in the tree (packaged or generated at run time)")

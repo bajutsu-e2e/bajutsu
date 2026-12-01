@@ -1162,6 +1162,11 @@ def _run_batch_job(state: ServeState, job: Job, *, one_shot: bool = False) -> No
         reason := _outside_bundle("application", request.app_path, bundle_dir)
         # The config's directory bounds the scenario's component refs (BE-0549).
         or _outside_bundle("config", request.config, bundle_dir)
+        # An empty or `.` value passes that check yet leaves `.parent` at the bundle's own parent,
+        # so the directory the loader is bounded by is confined too.
+        or _outside_bundle(
+            "config directory", str((bundle_dir / request.config).parent), bundle_dir
+        )
     ):
         _fail_batch(job, reason)
         return
