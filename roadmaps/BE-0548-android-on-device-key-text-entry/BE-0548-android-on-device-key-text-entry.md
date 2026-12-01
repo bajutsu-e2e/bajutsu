@@ -219,6 +219,9 @@ Log:
   which keeps the run box open. The server now waits for an event from the keys before it judges idle.
 - 2026-12-01: A focused node that is not editable now falls back to `input text`. The step no longer
   stops on it.
+- 2026-12-01: The confirming event now comes from the field's own window. The Views app confirmed its
+  entries on the emulator. The Compose app published no text-change event, so its entries stay
+  unconfirmed and arm the barrier.
 
 ## References
 

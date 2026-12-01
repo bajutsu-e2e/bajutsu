@@ -486,7 +486,8 @@ def press_keys(
     if resp.status == _NO_ENDPOINT_STATUS:
         raise AdbActUnsupported(f"resident server has no /keys endpoint (HTTP {resp.status})")
     if resp.status == _NOT_EDITABLE_STATUS:
-        raise AdbKeysDeclined("the focused node is not editable")
+        # The device's reason names the node's class and package, never the text.
+        raise AdbKeysDeclined(raw.decode("utf-8", "replace").strip() or "nothing was typed")
     if resp.status != 200:
         reason = raw.decode("utf-8", "replace").strip()
         raise AdbResidentError(f"resident key entry returned HTTP {resp.status}: {reason}")

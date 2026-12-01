@@ -881,7 +881,8 @@ class ResidentServerTest {
         // A view can take key events without reporting itself editable. Its publish cannot be awaited
         // here, so say nothing was injected and leave the entry to the host's `input text`.
         if (!field.isEditable) {
-            return respond(out, NOT_EDITABLE_STATUS, TEXT, "the focused node is not editable\n".bytes())
+            val held = "${field.className} in ${field.packageName}"
+            return respond(out, NOT_EDITABLE_STATUS, TEXT, "the focused node ($held) is not editable\n".bytes())
         }
         val events: Array<KeyEvent>? = if (text.isEmpty()) {
             emptyArray()
@@ -899,7 +900,7 @@ class ResidentServerTest {
         val budget = WaitBudget("keys landed", device, KEYS_IDLE_BUDGET_MS)
         budget.awaitIdle()
         budget.report()
-        val changed = readMark.lastTextChange()
+        val changed = readMark.lastTextChange(field.windowId)
         // A wait that ran out its budget never saw idle, so the newest change may cover a prefix only.
         val header =
             if (!budget.spent() && events.isNotEmpty() && changed > lastKeyDown) {
@@ -1545,8 +1546,9 @@ class ResidentServerTest {
         // Seeded with the current clock so a read taken before any event still reports a sensible,
         // pre-actuation mark.
         private var eventTime = SystemClock.uptimeMillis()
-        // The newest TYPE_VIEW_TEXT_CHANGED, which `/keys` confirms an entry by (BE-0548).
-        private var textChangeTime = 0L
+        // Window id → its newest TYPE_VIEW_TEXT_CHANGED, which `/keys` confirms an entry by (BE-0548).
+        // Keyed by window like [evictions], so another window's field cannot confirm this entry.
+        private val textChanges = LinkedHashMap<Int, Long>()
         // Window id → "<package>=<time>" of its newest evicting event. Keyed by window so an eviction
         // in an unrelated window (the status-bar clock every dump carries) cannot pass for one in the
         // window under test; re-inserted on update so the eldest entry is the one bounded out.
@@ -1562,7 +1564,11 @@ class ResidentServerTest {
             val time = event.eventTime
             val pkg = event.packageName?.toString() ?: "-"
             eventTime = time
-            if (event.eventType == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED) textChangeTime = time
+            if (event.eventType == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED) {
+                textChanges.remove(event.windowId)
+                textChanges[event.windowId] = time
+                if (textChanges.size > EVICTION_WINDOWS_MAX) textChanges.remove(textChanges.keys.first())
+            }
             if (event.eventType !in NON_EVICTING_EVENT_TYPES) {
                 evictions.remove(event.windowId)
                 evictions[event.windowId] = "$pkg=$time"
@@ -1581,8 +1587,8 @@ class ResidentServerTest {
         /** [EVENT_LOG_HEADER]'s value: `<time>:<type>:<windowId>:<package>`, oldest first. */
         fun eventLogHeader(): String = lock.withLock { events.joinToString(";") }
 
-        /** The newest text change's device-clock time, or 0 before the first. */
-        fun lastTextChange(): Long = lock.withLock { textChangeTime }
+        /** The newest text change's device-clock time in one window, or 0 before the first. */
+        fun lastTextChange(windowId: Int): Long = lock.withLock { textChanges[windowId] ?: 0L }
 
         /** The most recent event's device-clock time, as of now. */
         fun current(): Long = lock.withLock { eventTime }

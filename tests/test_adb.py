@@ -1143,8 +1143,7 @@ def test_only_a_text_change_after_the_entry_spares_the_read_barrier(
     monkeypatch: pytest.MonkeyPatch, published: float | None, armed: bool
 ) -> None:
     driver, _ = _keys_driver(monkeypatch, lambda _t, _s: published, fetch_clock=lambda: 10.0)
-    driver._last_stable_key = ()
-    driver.type_text("abc")
+    driver.type_text("abc")  # no read yet, so there is no projection to lend the barrier
     assert (driver._catchup is not None) is armed
     if driver._catchup is not None:
         assert driver._catchup.actuation_mark == 10.0

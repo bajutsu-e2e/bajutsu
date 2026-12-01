@@ -2713,8 +2713,9 @@ class AdbDriver(CoordinateTreeDriver):
             raise base.UnsupportedAction(str(exc)) from exc
         if published is None or (mark is not None and published <= mark):
             # Unconfirmed: wait for a read that postdates the entry, as after a pan. The mark decides
-            # that, so the last read's projection stands in rather than spending a read on a baseline.
-            self._arm_catchup(self._last_stable_key, mark)
+            # that, so the last read's projection stands in rather than spending a read on a baseline,
+            # and an empty one where nothing has read yet, which `_arm_catchup` would otherwise skip.
+            self._arm_catchup(self._last_stable_key or (), mark)
         return True
 
     def _text_since(self, since: float | None) -> float | None:
