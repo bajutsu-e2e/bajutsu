@@ -550,6 +550,11 @@ def _emit_wait(w: Wait) -> list[str]:
         # Poll the recorded exchanges to the step's timeout, so an already-observed request passes at
         # once and a future one is awaited — matching the runtime (BE-0085).
         return _emit_until_request(w.until.request, timeout)
+    if w.until == "renderSettled":
+        # A strict condition with no equivalent here, so never passed off as an auto-wait (BE-0547).
+        return [
+            "// TODO: wait until renderSettled — the generated test cannot compare render grids"
+        ]
     # "screenChanged" / "settled" — Playwright auto-waits, so a comment suffices.
     return [f"// {w.until} — Playwright auto-waits"]
 
