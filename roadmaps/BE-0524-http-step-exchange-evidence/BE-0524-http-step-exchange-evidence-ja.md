@@ -9,6 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0524") |
+| 実装 PR | [#2666](https://github.com/bajutsu-e2e/bajutsu/pull/2666) |
 | トピック | 検証とカバレッジ |
 | 関連 | [BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps-ja.md)、[BE-0048](../BE-0048-behavioral-protocol-assertions/BE-0048-behavioral-protocol-assertions-ja.md)、[BE-0130](../BE-0130-default-network-secret-redaction/BE-0130-default-network-secret-redaction-ja.md)、[BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary-ja.md)、[BE-0348](../BE-0348-absolute-timestamp-recording/BE-0348-absolute-timestamp-recording-ja.md)、[BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait-ja.md)、[BE-0444](../BE-0444-multi-target-evidence-per-target-folders/BE-0444-multi-target-evidence-per-target-folders-ja.md)、[BE-0472](../BE-0472-eval-step-value-operations/BE-0472-eval-step-value-operations-ja.md) |
 <!-- /BE-METADATA -->
@@ -158,7 +159,7 @@
 
 ログ：
 
-- [#PRNUM](https://github.com/bajutsu-e2e/bajutsu/pull/PRNUM)、2026-11-30：各 `http` ステップの交換を、書き込み側の入口を通して `network.json` に記録しました。マスクのあとに行う切り詰めとハッシュ、秘密を含む要求の応答本文の登録、カバレッジとレポートの読み手、日英の文書もあわせて追加しました。
+- [#2666](https://github.com/bajutsu-e2e/bajutsu/pull/2666)、2026-11-30：各 `http` ステップの交換を、書き込み側の入口を通して `network.json` に記録しました。マスクのあとに行う切り詰めとハッシュ、秘密を含む要求の応答本文の登録、カバレッジとレポートの読み手、日英の文書もあわせて追加しました。
 
 ## 参考
 
