@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-web-full-page-visual-ja.md)
+**English** · [日本語](BE-0536-web-full-page-visual-ja.md)
 
-# BE-XXXX — Compare a whole web page in one full-page visual assertion
+# BE-0536 — Compare a whole web page in one full-page visual assertion
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-web-full-page-visual.md) |
+| Proposal | [BE-0536](BE-0536-web-full-page-visual.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0536") |
 | Topic | Verification & coverage |
 <!-- /BE-METADATA -->
 
