@@ -9,6 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0539") |
+| 実装 PR | [#2702](https://github.com/bajutsu-e2e/bajutsu/pull/2702) |
 | トピック | Security hardening |
 | 関連 | [BE-0032](../BE-0032-secret-variables/BE-0032-secret-variables-ja.md), [BE-0110](../BE-0110-evidence-store-uri/BE-0110-evidence-store-uri-ja.md), [BE-0130](../BE-0130-default-network-secret-redaction/BE-0130-default-network-secret-redaction-ja.md), [BE-0151](../BE-0151-screenshot-secret-capture-warning/BE-0151-screenshot-secret-capture-warning-ja.md), [BE-0153](../BE-0153-encode-aware-secret-redaction/BE-0153-encode-aware-secret-redaction-ja.md), [BE-0171](../BE-0171-element-scoped-visual-assertions/BE-0171-element-scoped-visual-assertions-ja.md), [BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary-ja.md), [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md), [BE-0504](../BE-0504-pr-evidence-comment-action/BE-0504-pr-evidence-comment-action-ja.md) |
 <!-- /BE-METADATA -->
@@ -418,7 +419,7 @@ manifest に、一致した文字列、位置、それを含んでいた成果�
 - [x] 端から端までの証明
 - [x] ドキュメント
 
-ログ：2026-12-01 に5つの作業単位をすべて実装しました。`redact.patterns` は読み込み時に RE2 の検査を受け、
+ログ：[#2702](https://github.com/bajutsu-e2e/bajutsu/pull/2702) として、2026-12-01 に5つの作業単位をすべて実装しました。`redact.patterns` は読み込み時に RE2 の検査を受け、
 書き込み口で適用されます。一致件数は `manifest.json`（`schemaVersion` 23）に記録します。上の設計と
 異なる点が3つあります。1つめに、クロールの画面マップは、操作の説明とキーもそのまま残します。`--continue` が
 これらの文字列で照合するためです。2つめに、webhook が読み戻す `sourceName` は manifest にそのまま残します。
