@@ -76,9 +76,12 @@ jobs:
     # runner and burn Actions minutes for hours.
     timeout-minutes: 20
     # One review per PR at a time. A push (or reopen) cancels the run in progress, whatever started
-    # it, so the review always follows the newest head. A comment request never cancels: it waits its
-    # turn, so it cannot throw away a review already under way. The group sits on the job rather than
-    # the workflow so that an unrelated comment, whose job the `if:` below skips, never enters it.
+    # it, so the review always follows the newest head. A comment request never cancels a review
+    # under way: it waits its turn. GitHub keeps one waiting run per group, though, so a later event
+    # drops a run still waiting: a push can drop a requested pass (`full` included), and a request
+    # can drop a waiting push run, then reviews the current head itself. The group sits on the job
+    # rather than the workflow so that an unrelated comment, whose job the `if:` below skips, never
+    # enters it.
     concurrency:
       group: claude-review-${{ github.event.pull_request.number || github.event.issue.number }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}

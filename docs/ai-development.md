@@ -853,11 +853,11 @@ request from a branch in this repository automatically. The credential is a Clau
 subscription token, or an Amazon Bedrock role plus a `BEDROCK_MODEL_ID` variable. The
 [`claude-review`](../.github/workflows/claude-review.yml) workflow runs the review.
 
-It reviews when a PR opens, on every push to it, and on a reopen with something new to read. Each
-run covers the scope described next. A push during a review cancels that run.
-The workflow then reviews the new head. A cancelled run counts no pass, so the next one still
-covers its changes. Push coherent units of work rather than one commit at a time, because every push
-costs a run. It reviews against the
+It reviews when a PR opens, on every push to it, and on a reopen with something new to read. Because
+every push costs a run, push coherent units of work rather than one commit at a time. Each run covers
+the scope described next. A push during a review cancels that run. The workflow then reviews the new
+head. A cancelled run counts no pass, so the next one still covers its changes. It reviews against
+the
 [`.github/claude-review-prompt.md`](../.github/claude-review-prompt.md) contract. It posts inline
 line-level comments, with `suggestion` blocks where a fix is mechanical. It posts no top-level
 summary. A fresh summary from each run would leave stale overviews on the PR.
@@ -922,7 +922,9 @@ comments exactly as you would any reviewer's, under the reply rules above.
 - **On demand.** A maintainer or collaborator can request a run. Write `@claude review` on the PR
   or in a review-thread reply. A requested pass gets the same contract and prior-findings list, in the scope
   described above. A thread reply also runs a pass rather than answering that thread alone. A request
-  never cancels a running review: the request waits for that review to end.
+  never cancels a running review: the request waits for that review to end. GitHub keeps one waiting
+  run per pull request, though. A later push or request drops the waiting one. After a push drops a
+  `@claude review full`, post the request again.
 
   This path is gated to trusted actors (OWNER / MEMBER / COLLABORATOR), because comment events run
   with repo secrets even on fork PRs. `@claude review` from anyone else is ignored. GitHub shows

@@ -54,7 +54,9 @@ def test_a_push_cancels_the_running_review() -> None:
     doc = _workflow()
     assert "concurrency" not in doc
     concurrency = doc["jobs"]["review"]["concurrency"]
-    assert "github.event_name" not in concurrency["group"]
+    assert concurrency["group"] == (
+        "claude-review-${{ github.event.pull_request.number || github.event.issue.number }}"
+    )
     assert concurrency["cancel-in-progress"] == "${{ github.event_name == 'pull_request' }}"
 
 

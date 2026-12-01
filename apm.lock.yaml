@@ -190,7 +190,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:70cc51d320adbee8208c14ee9c8f67cff2dec7302d154983182a8c9ee256a254
+  content_hash: sha256:85f28d881e8f1e2d40075dfdf776818cc192176c4187e574238ce4631370f265
 - kind: project-relative
   target: claude
   value: .claude/skills/implement-be/references/self-review.md
@@ -445,7 +445,7 @@ local_deployed_file_hashes:
   .claude/skills/git-sync/SKILL.md: sha256:f9c2eb3a39c02a4a415294e9874c7dca8feb1654ffc5950d1705f84fe68970ea
   .claude/skills/ideation/SKILL.md: sha256:0e511d2f4b9bfa529032884f260acf858cf56f650963118e2d92c9d30edb9854
   .claude/skills/implement-be/SKILL.md: sha256:2a0d2869897342eb4baa734512f9003944ca120d8b02a21f180140a395566ad8
-  .claude/skills/implement-be/references/pr-followup-loop.md: sha256:70cc51d320adbee8208c14ee9c8f67cff2dec7302d154983182a8c9ee256a254
+  .claude/skills/implement-be/references/pr-followup-loop.md: sha256:85f28d881e8f1e2d40075dfdf776818cc192176c4187e574238ce4631370f265
   .claude/skills/implement-be/references/self-review.md: sha256:f324ce9be4397e623035253643aca81254ff08896d2191d0e1031e2ce02bff4f
   .claude/skills/investigate-ci-failure/SKILL.md: sha256:0e495a1ec2f9ff4c6ede8c666b5091efb235f3a115b9d4377386c2ddcf6ed057
   .claude/skills/investigate-ci-failure/references/known-ci-failure-patterns.md: sha256:f097a37319d95e9c52824caf18ea49ba213d419d75fd62515e189e6518ee68aa

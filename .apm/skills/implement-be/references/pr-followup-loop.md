@@ -22,16 +22,26 @@ describes what one iteration does; this file holds the rules that decide when th
 3. **Two consecutive quiet polls** — no new review comments across two polls in a row (one empty
    poll can race a reviewer mid-comment; the second confirms quiescence). The bot half of "quiet"
    needs a finished review of the current head. The live reviewer runs on every push (BE-0347).
-   Find the run with this command:
+   Read the review's status comment, because a run from any event may have reviewed the head:
+
+   ```bash
+   gh api --paginate repos/{owner}/{repo}/issues/<PR>/comments --jq '.[]
+     | select(.user.login == "github-actions[bot]") | .body
+     | select(startswith("<!-- bajutsu-claude-review:"))'
+   ```
+
+   A poll is quiet when `sha=` names the head, no `running=` appears, and no new finding arrived. It
+   also needs no new **human** review comment. Wait while a "Claude review" run of this pull request
+   is unfinished. Otherwise, re-run the head's run once:
 
    ```bash
    gh run list --workflow "Claude review" --event pull_request --commit <head-sha> \
      --json databaseId,status,conclusion
+   gh run rerun <run-id>
    ```
 
-   A poll is quiet when that run succeeded and left no new finding. It also needs no new **human**
-   review comment. Wait until the run finishes. Re-run an unsuccessful run once with
-   `gh run rerun --failed <run-id>`. Escalate if the re-run does not succeed.
+   Do not pass `--failed`: a run cancelled by the concurrency group has no failed job to retry.
+   Escalate if the head still has no review after the re-run.
 
 When all three hold, **report that the PR is quiet-and-green, and stop — do not call
 `gh pr ready`.** Draft → Ready is a deliberate human sign-off: the human inspects the conversation,
@@ -58,7 +68,7 @@ against the draft the human actually saw, rather than re-drafting the issue.
 - a `pr-followup` comment that needs a **design or spec change** (its existing, unchanged
   escalation rule — a design call is the human's, and outranks the stop conditions above);
 - a **merge conflict** (the `mergeable` check in the skill body);
-- a live review of the head that did not succeed even after one re-run (stop condition 3);
+- a head that still has no live review after one re-run (stop condition 3);
 - `CHANGES_REQUESTED` with **no inline threads ever left to act on** (stop condition 2's
   never-had-threads branch — the resolved-threads branch nudges instead, so this covers only the
   case where `pr-followup` has nothing to fix).
