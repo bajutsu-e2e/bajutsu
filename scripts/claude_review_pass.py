@@ -35,6 +35,12 @@ _LEDGER = re.compile(re.escape(MARKER) + r" count=(\d+) sha=([0-9a-f]*)(?: runni
 # Anchored to a line start, so a sentence that only mentions the override does not trigger it.
 _FULL_REQUEST = re.compile(r"^[ \t]*@claude review full\b", re.MULTILINE)
 
+# Lets a reader tell the review's state at a glance. A skipped or unfinished run carries none,
+# because it says nothing about the code.
+_RUNNING = "🔄"
+_CLEAN = "✅"
+_FINDINGS = "⛔️"
+
 _FULL_SCOPE = (
     "This is a full pass. Review the ENTIRE diff exhaustively and raise every finding at once, "
     "because later passes look only at what changed since."
@@ -143,10 +149,10 @@ def outcome_line(outcome: str, head: str, new: int, total: int, run_url: str) ->
     if outcome != "success":
         return f"**Review did not finish** for {head}, so no pass was counted. {run}"
     if new > 0:
-        return f"**Reviewed** {head}: {new} new finding(s). {run}"
+        return f"{_FINDINGS} **Reviewed** {head}: {new} new finding(s). {run}"
     # The reviewer suppresses repeats, so earlier findings may still stand.
     earlier = f" {total} earlier Claude finding(s) are on this PR (resolved ones included)."
-    return f"**Reviewed** {head}: no new findings.{earlier if total else ''} {run}"
+    return f"{_CLEAN} **Reviewed** {head}: no new findings.{earlier if total else ''} {run}"
 
 
 def _status_line(body: str, prefix: str) -> str:
@@ -249,7 +255,9 @@ def _plan(env: Mapping[str, str]) -> None:
         print(f"::notice::Claude review skipped because {plan.reason}.")
         return
     kind = "full" if plan.mode == "full" else "verification"
-    status = f"**Review in progress**: {kind} pass over {head}. ([run]({env['RUN_URL']}))"
+    status = (
+        f"{_RUNNING} **Review in progress**: {kind} pass over {head}. ([run]({env['RUN_URL']}))"
+    )
     body = status_body(Ledger(plan.count, plan.base, env["RUN_ID"]), prefix, status)
     try:
         _post(repo, pr, body, [comment_id for comment_id, _ in comments])

@@ -863,8 +863,9 @@ line-level comments, with `suggestion` blocks where a fix is mechanical. It post
 summary. A fresh summary from each run would leave stale overviews on the PR.
 
 The PR carries **one status comment** for the review. Deterministic workflow code writes it, not the
-reviewer. While a run lasts, the comment says that a review is in progress. Afterwards it gives one
-of these results:
+reviewer. While a run lasts, the comment says that a review is in progress, marked 🔄. A finished review
+is marked ✅ with no new finding, or ⛔️ with new findings. A skipped or unfinished run carries no
+mark. After a run the comment gives one of these results:
 
 - the reviewed commit and the number of new findings
 - why the workflow skipped a run
