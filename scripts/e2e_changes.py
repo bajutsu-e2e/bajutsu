@@ -345,6 +345,7 @@ _LANE_PATHS: dict[str, str] = {
         r"|IdentifierTool/"  # the app-side identifier-tagging library the showcase APKs build in (BE-0405)
         r"|tests/test_driver_conformance_ondevice_android\.py$"
         r"|tests/test_fault_injection_ondevice_android\.py$"
+        r"|tests/test_tree_traverse_ondevice_android\.py$"
         # The pool-isolation assertion this lane's two-device job gates on — see the iOS fragment.
         r"|scripts/assert_pool_isolation\.py$"
         # The heads-up proof the `notification-banner (adb)` job gates on (BE-0496); no other lane

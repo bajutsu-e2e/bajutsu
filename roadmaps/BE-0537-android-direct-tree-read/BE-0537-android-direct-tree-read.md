@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0537](BE-0537-android-direct-tree-read.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0537") |
 | Topic | Platform support |
 | Related | [BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md), [BE-0245](../BE-0245-adb-resident-uiautomator-server/BE-0245-adb-resident-uiautomator-server.md), [BE-0332](../BE-0332-read-lag-barrier/BE-0332-read-lag-barrier.md), [BE-0355](../BE-0355-native-z-position/BE-0355-native-z-position.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md) |
@@ -186,7 +186,7 @@ as delivered here. The removal of the XML round trip stays with BE-0410. Add rec
 > (oldest first), linking the PRs.
 
 - [ ] Unit 1 — baseline by stage, including the zero-idle-timeout variant.
-- [ ] Unit 2 — the traversal writer on both paths, with the opt-in and the equivalence test.
+- [x] Unit 2 — the traversal writer on both paths, with the opt-in and the equivalence test.
 - [ ] Unit 3 — prefetch flags on API level 33 and later, the cache drop, and the added API levels.
 - [ ] Unit 4 — the read-mark gate on the `scroll` step.
 - [ ] Unit 5 — the idle waits dropped on the traversal path, behind the same gate.

@@ -7,7 +7,7 @@
 |---|---|
 | 提案 | [BE-0537](BE-0537-android-direct-tree-read-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0537") |
 | トピック | プラットフォーム対応 |
 | 関連 | [BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md), [BE-0245](../BE-0245-adb-resident-uiautomator-server/BE-0245-adb-resident-uiautomator-server-ja.md), [BE-0332](../BE-0332-read-lag-barrier/BE-0332-read-lag-barrier-ja.md), [BE-0355](../BE-0355-native-z-position/BE-0355-native-z-position-ja.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md), [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md) |
@@ -111,7 +111,7 @@ BE-0407 では、以前にセトル段階の2回目の確認用ダンプを省�
 > 作業が進むたびに更新してください。チェックリストは「詳細設計」の MECE な作業分解（作業単位ごとに1項目）に対応し、ログには変更内容と時期を（古い順に）PR へのリンク付きで記録します。
 
 - [ ] 単位 1：アイドル待ちの上限を0にする変種を含む、段階ごとの基準値
-- [ ] 単位 2：2つの経路での走査の書き出し処理、ドライバー側のオプトイン、同等性のテスト
+- [x] 単位 2：2つの経路での走査の書き出し処理、ドライバー側のオプトイン、同等性のテスト
 - [ ] 単位 3：API レベル33以降のプリフェッチのフラグ、キャッシュの消去、追加の API レベル
 - [ ] 単位 4：`scroll` ステップでの読み取りマークの関門
 - [ ] 単位 5：走査の経路でアイドル待ちを外すことと、同じ関門

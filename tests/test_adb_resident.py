@@ -395,6 +395,45 @@ def test_fetch_source_asks_for_native_z_only_when_the_target_opted_in() -> None:
         server.shutdown()
 
 
+def test_fetch_source_asks_for_the_direct_tree_read_only_when_opted_in(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # BE-0537: `read=traverse` is an opt-in A/B switch. Without it the request is the bare path an
+    # older server expects, and any value but `traverse` stays off rather than guessing a mode.
+    port, server = _serve_once()
+    try:
+        monkeypatch.delenv(adb_resident.TREE_READ_ENV, raising=False)
+        adb_resident.fetch_source(port)
+        assert _SourceHandler.last_source_path == "/source?budgetMs=3500"
+        monkeypatch.setenv(adb_resident.TREE_READ_ENV, "dump")
+        adb_resident.fetch_source(port)
+        assert _SourceHandler.last_source_path == "/source?budgetMs=3500"
+        monkeypatch.setenv(adb_resident.TREE_READ_ENV, "traverse")
+        adb_resident.fetch_source(port, since=98765.0)
+        assert (
+            _SourceHandler.last_source_path == "/source?budgetMs=3500&since=98765.0&read=traverse"
+        )
+    finally:
+        server.shutdown()
+
+
+def test_act_asks_for_the_direct_tree_read_only_when_opted_in(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # `POST /act` reads bounds and returns a tree through the same dump, so the switch covers it too.
+    port, server = _serve_once()
+    _SourceHandler.act_status = 200
+    try:
+        monkeypatch.delenv(adb_resident.TREE_READ_ENV, raising=False)
+        adb_resident.act(port, _act_request())
+        assert "read=" not in (_SourceHandler.last_act_path or "")
+        monkeypatch.setenv(adb_resident.TREE_READ_ENV, "traverse")
+        adb_resident.act(port, _act_request())
+        assert "read=traverse" in (_SourceHandler.last_act_path or "")
+    finally:
+        server.shutdown()
+
+
 class _KeepaliveHandler(_SourceHandler):
     """The stub speaking HTTP/1.1 with the connection kept open, as the resident server now does.
 

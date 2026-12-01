@@ -555,6 +555,12 @@ Implementation:
   - **Fallback.** Without the built server, or on a channel failure the lease cannot recover from, `query()` falls back to
     `uiautomator dump`.
     `BAJUTSU_ADB_RESIDENT` (`0`/`1`) pins either path.
+  - **Direct tree read (opt-in).** Set `BAJUTSU_ADB_TREE_READ=traverse`.
+    The resident server then walks the accessibility nodes itself and writes the same XML.
+    It skips the `UiDevice.dumpWindowHierarchy` call.
+    The default path keeps that call.
+    The switch covers `GET /source`, and both the bounds lookup and the returned tree of `POST /act`
+    (roadmap [BE-0537](../roadmaps/BE-0537-android-direct-tree-read/BE-0537-android-direct-tree-read.md)).
   - **Bounded waits.** Every wait on the device has a bound that fits inside the host's 5-second read timeout.
     A screen that never goes idle thus costs a read about 3.6 s, rather than the channel.
   - **Recovery order.** A timeout does not show that the server is gone.

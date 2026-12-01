@@ -7,6 +7,7 @@ import contextlib
 import hashlib
 import http.client
 import math
+import os
 import select
 import subprocess
 import urllib.parse
@@ -211,6 +212,18 @@ def _channel(
     keepalive.succeeded()
 
 
+# Set to `traverse` to have the resident server read the element tree by walking the accessibility
+# nodes instead of calling `UiDevice.dumpWindowHierarchy` (BE-0537). An environment variable rather
+# than a `targets.<name>` setting: it is an A/B switch for benchmarking and for maintainers, and the
+# dump path it falls back to is slated for removal.
+TREE_READ_ENV = "BAJUTSU_ADB_TREE_READ"
+
+
+def _tree_read_param() -> str | None:
+    """`traverse` when the opt-in asks for the direct tree read, else None (the server's own default)."""
+    return "traverse" if os.environ.get(TREE_READ_ENV) == "traverse" else None
+
+
 def fetch_source(
     host_port: int,
     since: float | None = None,
@@ -242,11 +255,13 @@ def fetch_source(
         AdbResidentError: the channel could not be reached or did not answer 200 — an infrastructure
             failure the driver catches to fall back to `uiautomator dump`, never a test outcome.
     """
-    query: dict[str, float] = {"budgetMs": WAIT_BUDGET_MS}
+    query: dict[str, float | str] = {"budgetMs": WAIT_BUDGET_MS}
     if since is not None:
         query["since"] = since
     if native_z:
         query["nativeZ"] = 1
+    if (read := _tree_read_param()) is not None:
+        query["read"] = read
     path = f"/source?{urllib.parse.urlencode(query)}"
     try:
         with _channel(host_port, keepalive, timeout) as conn:
@@ -318,6 +333,8 @@ def act(
         timeout += request.duration_ms / 1000
     if request.since is not None:
         fields["since"] = str(request.since)
+    if (read := _tree_read_param()) is not None:
+        fields["read"] = read
     # A longer timeout than a read: the server honors the `since` mark and settles before it injects,
     # and a press-and-hold then holds for its own duration on top of that.
     with _channel(host_port, keepalive, timeout) as conn:
