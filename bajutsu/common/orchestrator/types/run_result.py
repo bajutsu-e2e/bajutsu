@@ -40,6 +40,9 @@ class RunResult:
     # named the dir, so anything cross-linking to that evidence reads the authoritative value
     # instead of re-deriving it (BE-0076). Empty when no evidence dir was written (e.g. tests).
     sid: str = ""
+    # The subtree of the run dir a matrix pass wrote this scenario's evidence under (`<engine>` or
+    # `run-NN`), empty at the top level. `sid` repeats across passes; the two together do not.
+    evidence_prefix: str = ""
     # The simulator udid this scenario ran on — shows how a parallel pool split the work.
     device: str = ""
     # The simulator's device model / OS runtime (e.g. "iPhone 15" / "iOS 17.2"), for the

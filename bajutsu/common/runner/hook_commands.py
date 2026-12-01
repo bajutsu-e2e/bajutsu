@@ -22,7 +22,9 @@ file by file, by the names it created itself.
 from __future__ import annotations
 
 import contextlib
+import errno
 import os
+import re
 import shlex
 import shutil
 import signal
@@ -34,6 +36,7 @@ import threading
 import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
+from functools import partial
 from pathlib import Path
 
 from bajutsu.common.capability import command_gate
@@ -168,6 +171,9 @@ class HookContext:
     verdict: str | None = None
     # The scenario's run-order index, which separates one scenario's logs from another's.
     scenario_index: int | None = None
+    # The run's id for that scenario (`RunResult.sid`), which places an annotation in the
+    # scenario's own report section (BE-0546).
+    scenario_id: str = ""
     # The evidence subdirectory this pass writes under (`<engine>` in a cross-browser matrix), so
     # one pass's logs never overwrite another's. Empty for a run that writes at the top level.
     log_prefix: str = ""
@@ -288,6 +294,20 @@ class HookFailure:
 
 
 @dataclass(frozen=True)
+class AttachedFile:
+    """One path an annotation entry's `files` named, and what became of it (BE-0546)."""
+
+    # The path as the entry wrote it, before any `$BAJUTSU_*` variable expands.
+    path: str
+    # The run-dir-relative copy, or None when nothing was copied.
+    stored: str | None = None
+    # Why nothing was copied.
+    reason: str | None = None
+    # A binary the sink could not mask, so the evidence never claims it was.
+    uninspected: bool = False
+
+
+@dataclass(frozen=True)
 class HookRecord:
     """What one entry did, for the report's own hook block (BE-0491)."""
 
@@ -313,6 +333,14 @@ class HookRecord:
     declared_by: str | None = None
     # The `hooks` component file that added the entry (BE-0512), as the config's directory names it.
     component: str | None = None
+    # The entry's `annotate` name (BE-0546); the fields below are set for such an entry alone.
+    annotate: str | None = None
+    # How the command ended: its exit code, or a timeout. Neither when it never started.
+    exit_code: int | None = None
+    timed_out: bool = False
+    files: tuple[AttachedFile, ...] = ()
+    scenario_id: str = ""
+    evidence_prefix: str = ""
 
 
 @dataclass
@@ -420,6 +448,59 @@ def _read_regular(path: Path) -> str | None:
         return fh.read()
 
 
+_BAJUTSU_VARIABLE = re.compile(
+    r"\$(?:\{(?P<braced>BAJUTSU_[A-Za-z0-9_]+)\}|(?P<bare>BAJUTSU_[A-Za-z0-9_]+))"
+)
+
+
+def _read_attachment(path: Path) -> bytes:
+    """The bytes of the regular file at *path* (BE-0546).
+
+    The same open as `_read_regular`: no symbolic link as the file itself, and no blocking on a
+    named pipe.
+
+    Raises:
+        ValueError: Nothing is there, or it is not a regular file.
+        OSError: The file could not be opened or read.
+    """
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except FileNotFoundError:
+        raise ValueError("no file at this path") from None
+    except OSError as e:
+        if e.errno == errno.ELOOP:
+            raise ValueError("a symbolic link is not collected") from None
+        raise
+    # Checked before `fdopen`, which raises on a directory's descriptor and leaves it open.
+    if not stat.S_ISREG(os.fstat(fd).st_mode):
+        os.close(fd)
+        raise ValueError("only a regular file is collected")
+    with os.fdopen(fd, "rb") as fh:
+        return fh.read()
+
+
+def _as_text(data: bytes) -> str | None:
+    """*data* as UTF-8 text the sink can mask, or None for a binary it cannot inspect."""
+    if b"\x00" in data:
+        return None
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+
+
+def _annotated(record: HookRecord, entry: HookCommand, context: HookContext) -> HookRecord:
+    """*record* carrying what the report's annotation panel needs, for an `annotate` entry."""
+    if entry.annotate is None:
+        return record
+    return replace(
+        record,
+        annotate=entry.annotate,
+        scenario_id=context.scenario_id,
+        evidence_prefix=context.log_prefix,
+    )
+
+
 def parse_outputs(text: str) -> tuple[dict[str, str], str | None]:
     """The `key=value` lines of an output file, or the reason the file is malformed.
 
@@ -521,8 +602,9 @@ class HookRunner:
         )
         after = list_name.startswith("after")
         for index, entry in enumerate(entries):
+            keep = partial(self._keep, result, entry, context)
             if entry.when is not None and not entry.when.holds(context.facts):
-                result.records.append(
+                keep(
                     HookRecord(
                         list_name,
                         entry.label,
@@ -544,7 +626,7 @@ class HookRunner:
                 # The report shows a bare skip otherwise, and a caller that forgot the verdict
                 # would silently skip every conditional entry of the list.
                 assert context.verdict is not None, "an after list needs the run's verdict"
-                result.records.append(
+                keep(
                     HookRecord(
                         list_name,
                         entry.label,
@@ -560,7 +642,7 @@ class HookRunner:
             left = None if deadline is None else deadline - time.monotonic()
             if left is not None and left <= 0:
                 self._say(f"{list_name}: {entry.label} — teardown budget spent; not run")
-                result.records.append(
+                keep(
                     HookRecord(
                         list_name,
                         entry.label,
@@ -576,7 +658,7 @@ class HookRunner:
             record, failure, values = self._run_entry(
                 list_name, index, entry, context, result, sandbox, cwd_base, left
             )
-            result.records.append(record)
+            keep(record)
             if (stored := stored_name(entry, context)) is not None:
                 # Recorded even for an entry that failed: its paired teardown reads these as
                 # `BAJUTSU_HOOK__<name>__<key>`, and a half-finished `before` script is exactly the
@@ -596,6 +678,12 @@ class HookRunner:
         if context.level is not None:
             result.records = [replace(r, declared_by=context.scenario) for r in result.records]
         return result
+
+    @staticmethod
+    def _keep(
+        result: HookPhaseResult, entry: HookCommand, context: HookContext, record: HookRecord
+    ) -> None:
+        result.records.append(_annotated(record, entry, context))
 
     def _run_entry(
         self,
@@ -660,18 +748,23 @@ class HookRunner:
                 {},
             )
         self._say(f"{list_name}: {entry.label} — running")
-        reason: str | None = None
+        # Two kinds of failure, kept apart because `annotate` forgives one of them (BE-0546): how
+        # the command *ended*, and what kept it from starting or handing back its values.
+        ended: str | None = None
+        broken: str | None = None
+        timed_out = False
+        exit_code: int | None = None
         timeout = entry.timeout if budget is None else min(entry.timeout, budget)
         try:
-            code = self._run(argv, env, cwd, timeout, raw_log)
+            code = exit_code = self._run(argv, env, cwd, timeout, raw_log)
         except subprocess.TimeoutExpired as expired:
             note = expired.output.decode(errors="replace") if expired.output else ""
-            code = -1
-            reason = f"timed out after {timeout:g}s{f' {note}' if note else ''}"
+            code, timed_out = -1, True
+            ended = f"timed out after {timeout:g}s{f' {note}' if note else ''}"
         except OSError as e:  # the executable is missing / not executable
-            code, reason = -1, f"could not start: {e}"
-        if reason is None and code != 0:
-            reason = f"exited {code}"
+            code, broken = -1, f"could not start: {e}"
+        if exit_code:
+            ended = f"exited {exit_code}"
         self._gate_for(context, entry).record(
             field_name,
             entry.cmd if entry.cmd is not None else f"use:{entry.use}",
@@ -689,19 +782,30 @@ class HookRunner:
                 # Three causes read the same through `None` — the file is gone, it is no longer the
                 # regular file Bajutsu created, or it could not be opened — and all three mean the
                 # entry's values are lost. Reporting them as an empty file would mark it green.
-                reason = reason or (
+                broken = broken or (
                     "its $BAJUTSU_OUTPUT file could not be read: it is gone, or is no longer the "
                     f"regular file Bajutsu created ({raw_out})"
                 )
             else:
                 values, why = parse_outputs(text)
                 if why is not None:
-                    reason = reason or f"wrote a malformed $BAJUTSU_OUTPUT file: {why}"
+                    broken = broken or f"wrote a malformed $BAJUTSU_OUTPUT file: {why}"
         if entry.mask:
             # Registered before the log is copied, so this entry's *own* log is masked too. The
             # writer masks every artifact written from that call on, and its log comes next.
             self._mask(values.values())
         log = self.copy_log(raw_log, log_name)
+        # A command that never started wrote nothing, so whatever sits at its paths is not its own.
+        files = (
+            self._collect_files(
+                entry, context, so_far.outputs, cwd_base, ["annotations", *segments, slot]
+            )
+            if exit_code is not None or timed_out
+            else ()
+        )
+        # A failure already recorded outranks a broken output file, except where `annotate` takes
+        # the ending out of the verdict and leaves the broken file as the entry's only failure.
+        reason = broken if entry.annotate is not None else (ended or broken)
         failure = HookFailure(list_name, entry.label, reason) if reason is not None else None
         record = HookRecord(
             list_name,
@@ -711,8 +815,82 @@ class HookRunner:
             scenario=context.scenario_index,
             component=self._gate_for(context, entry).component,
             failure=reason,
+            exit_code=exit_code,
+            timed_out=timed_out,
+            files=files,
         )
         return record, failure, values
+
+    def _collect_files(
+        self,
+        entry: HookCommand,
+        context: HookContext,
+        outputs: HookOutputs,
+        cwd_base: Path | None,
+        destination: Sequence[str],
+    ) -> tuple[AttachedFile, ...]:
+        """Copy the entry's `files` into the run directory, one record per path (BE-0546).
+
+        The worker makes the copy, and the config names the path, so it happens only where the
+        policy already lets a command line of the entry's source read the worker's files: outside
+        any container. Nothing here fails the run.
+        """
+        if not entry.files:
+            return ()
+        refused: str | None = None
+        if self._writer is None:
+            refused = "this run keeps no run directory"
+        else:
+            gate = self._gate_for(context, entry)
+            if gate.policy.action("command") != "host":
+                refused = (
+                    f"not collected: the worker's commandExecution sets {gate.policy.mode} for "
+                    "this entry's source, which gives its commands no access to the worker's files"
+                )
+        if refused is not None:
+            return tuple(AttachedFile(path, reason=refused) for path in entry.files)
+        variables = {**context.env(), **outputs.env(context.output_targets, entry.origin)}
+        # A named command ignores `cwd`, so its relative paths start where it was declared: the
+        # `hooks` component file for an entry one added, else the config or scenario file.
+        cwd = entry.cwd if entry.cmd is not None else None
+        if entry.cmd is None and (component := component_of(entry)) is not None:
+            cwd = str(Path(component).parent)
+        base = self._cwd(cwd, cwd_base) or Path.cwd()
+        return tuple(
+            self._attach(path, variables, base, "/".join([*destination, f"{n}"]))
+            for n, path in enumerate(entry.files)
+        )
+
+    def _attach(
+        self, declared: str, variables: Mapping[str, str], base: Path, directory: str
+    ) -> AttachedFile:
+        """Copy one declared path under *directory*, masked when it is UTF-8 text."""
+        assert self._writer is not None
+        unset: list[str] = []
+
+        def expand(match: re.Match[str]) -> str:
+            name = match["braced"] or match["bare"]
+            if name not in variables:
+                unset.append(name)
+            return variables.get(name, match[0])
+
+        path = Path(_BAJUTSU_VARIABLE.sub(expand, declared))
+        if unset:
+            return AttachedFile(declared, reason=f"${unset[0]} is not set for this entry")
+        try:
+            data = _read_attachment(path if path.is_absolute() else base / path)
+            safe_segment(path.name, "a file name")
+            # The sink masks content, not names, so a name holding a masked value is replaced.
+            redacted = self._writer.redactor.redact_text(path.name) != path.name
+            name = f"{directory}/{'attachment' if redacted else path.name}"
+            text = _as_text(data)
+            if text is None:
+                self._writer.write_bytes(name, data)
+            else:
+                self._writer.write_text(name, text)
+        except (OSError, ValueError) as e:
+            return AttachedFile(declared, reason=str(e))
+        return AttachedFile(declared, stored=name, uninspected=text is None)
 
     def _gate_for(self, context: HookContext, entry: HookCommand) -> CommandGate:
         """The gate that judges *entry*, by its level's source and its component file's.
@@ -998,8 +1176,34 @@ def hook_record_dicts(records: Iterable[HookRecord]) -> list[dict[str, object]]:
             entry["reason"] = record.reason
         if record.failure is not None:
             entry["failure"] = record.failure
+        if record.annotate is not None:
+            entry.update(_annotation_keys(record))
         out.append(entry)
     return out
+
+
+def _annotation_keys(record: HookRecord) -> dict[str, object]:
+    """The manifest keys an annotation adds to its entry's record (BE-0546)."""
+    keys: dict[str, object] = {"annotate": record.annotate}
+    if record.exit_code is not None:
+        keys["exitCode"] = record.exit_code
+    if record.timed_out:
+        keys["timedOut"] = True
+    if record.scenario_id:
+        keys["scenarioId"] = record.scenario_id
+    if record.evidence_prefix:
+        keys["evidencePrefix"] = record.evidence_prefix
+    if record.files:
+        keys["files"] = [
+            {
+                "path": f.path,
+                **({"stored": f.stored} if f.stored is not None else {}),
+                **({"reason": f.reason} if f.reason is not None else {}),
+                **({"uninspected": True} if f.uninspected else {}),
+            }
+            for f in record.files
+        ]
+    return keys
 
 
 def stored_name(entry: HookCommand, context: HookContext) -> str | None:

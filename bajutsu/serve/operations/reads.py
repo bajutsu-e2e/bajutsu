@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable, Iterable
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -22,7 +23,7 @@ from bajutsu.common.evidence import StepView, step_view
 from bajutsu.common.scenario import declared_name, load_scenario_file
 from bajutsu.common.scenario.models import STEP_ACTIONS, Scenario, Step
 from bajutsu.serve import jobs
-from bajutsu.serve.artifacts import Artifact, ArtifactStore
+from bajutsu.serve.artifacts import Artifact, ArtifactStore, is_attachment
 from bajutsu.serve.authz import _record_audit, _target_forbidden, role_allows
 from bajutsu.serve.helpers import (
     list_fs,
@@ -65,7 +66,8 @@ def run_file(store: ArtifactStore, rel: str) -> Artifact | None:
         rendered = store.render_report(rel[: -len(_REPORT_SUFFIX)])
         if rendered is not None:
             return rendered
-    return store.get(rel)
+    art = store.get(rel)
+    return replace(art, sandbox=True) if art is not None and is_attachment(rel) else art
 
 
 def list_scenarios(

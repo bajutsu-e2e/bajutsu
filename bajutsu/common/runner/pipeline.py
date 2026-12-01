@@ -594,6 +594,7 @@ class _ScenarioRunner:
             scenario_file=str(s.source_path) if s.source_path is not None else None,
             worker=self.worker_index.current(),
             scenario_index=index,
+            scenario_id=sid,
             log_prefix=self.evidence_prefix,
             # A scenario-level `when` reads this scenario alone, never the run's set (BE-0497).
             scenario_tags=(tuple(s.tags),),
@@ -2938,6 +2939,7 @@ def _reroot_evidence(r: RunResult, engine: str) -> None:
     def assertion(a: AssertionResult) -> AssertionResult:
         return replace(a, visual=visual(a.visual))
 
+    r.evidence_prefix = engine
     r.artifacts = [artifact(a) for a in r.artifacts]
     r.expect_results = [assertion(a) for a in r.expect_results]
     for step in r.steps:

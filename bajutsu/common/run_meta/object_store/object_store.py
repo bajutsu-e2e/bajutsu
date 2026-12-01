@@ -28,8 +28,8 @@ class ObjectStore(Protocol):
         """Upload the file at *path* to *key*, streaming from disk (no full read into memory) — for
         large run artifacts like videos — tagging its MIME type when *content_type* is given."""
 
-    def presigned_url(self, key: str) -> str:
-        """A short-lived signed GET URL for *key*."""
+    def presigned_url(self, key: str, *, download: bool = False) -> str:
+        """A short-lived signed GET URL for *key*; *download* has a browser save it, not open it."""
 
     def presigned_put_url(self, key: str, *, content_type: str = "", ttl: int = _PUT_TTL) -> str:
         """A signed PUT URL for *key*, valid *ttl* seconds — lets a caller upload without holding

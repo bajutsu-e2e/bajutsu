@@ -26,7 +26,7 @@ class _FakeStore(FakeObjectStore):
     def presigned_put_url(self, key: str, *, content_type: str = "", ttl: int = 3600) -> str:
         return f"https://signed.example/put/{key}?ct={content_type}"
 
-    def presigned_url(self, key: str) -> str:
+    def presigned_url(self, key: str, *, download: bool = False) -> str:
         return f"https://signed.example/get/{key}"
 
     def list_keys(self, prefix: str) -> list[str]:

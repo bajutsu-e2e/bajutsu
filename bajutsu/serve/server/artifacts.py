@@ -25,7 +25,7 @@ from bajutsu.common.report.archive import zip_tree
 from bajutsu.common.report.manifest import history_summary
 from bajutsu.common.run_meta.files import RUN_TOMBSTONE
 from bajutsu.common.run_meta.object_store import content_type_for
-from bajutsu.serve.artifacts import Artifact
+from bajutsu.serve.artifacts import Artifact, is_attachment
 from bajutsu.serve.helpers import crawl_run_summary, valid_run_id
 from bajutsu.serve.server.object_store import ObjectStore
 from bajutsu.serve.uploads.run_bundle import render_stored_run
@@ -76,7 +76,13 @@ class ObjectStorageArtifactStore:
         key = self._key(rel)
         if key is None or not self._store.exists(key):
             return None
-        return Artifact(content_type=content_type_for(rel), redirect=self._store.presigned_url(key))
+        # A signed URL carries no header of ours, so an attached file downloads instead of opening.
+        url = (
+            self._store.presigned_url(key, download=True)
+            if is_attachment(rel)
+            else self._store.presigned_url(key)
+        )
+        return Artifact(content_type=content_type_for(rel), redirect=url)
 
     def open_bytes(self, rel: str) -> bytes | None:
         key = self._key(rel)

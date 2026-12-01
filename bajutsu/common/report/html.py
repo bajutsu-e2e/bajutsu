@@ -16,6 +16,7 @@ from jinja2 import Environment, FileSystemLoader
 
 from bajutsu.common.capability.route_tokens import (
     HOOKS_KEY,
+    report_annotations,
     report_hook_phases,
     report_notices,
 )
@@ -162,6 +163,7 @@ def html_report(
     notices: Sequence[str] = (),
     hook_phases: Sequence[Mapping[str, Any]] = (),
     identity: Sequence[Mapping[str, object]] = (),
+    annotations: Sequence[Mapping[str, Any]] = (),
 ) -> str:
     """A self-contained interactive HTML report (inline CSS + JS, no external assets).
 
@@ -179,7 +181,9 @@ def html_report(
     `hook_phases` are the target's external hook commands (BE-0491), each list its own block with a
     link to that entry's log — apart from the scenarios' numbered steps, the way `setup` and
     `cleanup` already are, so a reader can tell preparation and teardown from what was under test.
-    `identity` is the header's per-target build line (`identity_lines`, BE-0506).
+    `identity` is the header's per-target build line (`identity_lines`, BE-0506). `annotations`
+    are the `report_annotations` rows (BE-0546): each shows in its scenario's section, and the rest
+    at run level, in a panel that stays outside every pass and fail count.
     """
     passed = sum(1 for r in results if r.ok)
 
@@ -201,6 +205,21 @@ def html_report(
         )
         for i, r in enumerate(results)
     ]
+    run_annotations = []
+    for row in annotations:
+        # A matrix run repeats each scenario id once per pass, so the evidence subtree picks.
+        section = next(
+            (
+                scenarios[i]
+                for i, r in enumerate(results)
+                if r.sid == row["sid"] and r.evidence_prefix == row["prefix"]
+            ),
+            None,
+        )
+        if row["sid"] and section is not None:
+            section.setdefault("annotations", []).append(row)
+        else:
+            run_annotations.append(row)
     # Ordered-unique device count. A multi-target scenario names one device per declared target
     # rather than one for itself (BE-0428), so those count too — otherwise a run every one of whose
     # scenarios was multi-target would report "0 devices".
@@ -240,6 +259,7 @@ def html_report(
             notices=list(notices),
             hook_phases=list(hook_phases),
             identity=list(identity),
+            annotations=run_annotations,
         )
     )
 
@@ -298,6 +318,7 @@ def write_html_and_junit(
             report_notices(provenance),
             report_hook_phases((provenance or {}).get(HOOKS_KEY)),
             identity_lines(provenance),
+            report_annotations((provenance or {}).get(HOOKS_KEY)),
         ),
     )
 

@@ -54,9 +54,12 @@ class S3ObjectStore:
         extra = {"ExtraArgs": {"ContentType": content_type}} if content_type else {}
         self._client.upload_file(str(path), self._bucket, key, **extra)
 
-    def presigned_url(self, key: str) -> str:
+    def presigned_url(self, key: str, *, download: bool = False) -> str:
+        params: dict[str, str] = {"Bucket": self._bucket, "Key": key}
+        if download:
+            params["ResponseContentDisposition"] = "attachment"
         url: str = self._client.generate_presigned_url(
-            "get_object", Params={"Bucket": self._bucket, "Key": key}, ExpiresIn=self._ttl
+            "get_object", Params=params, ExpiresIn=self._ttl
         )
         return url
 
