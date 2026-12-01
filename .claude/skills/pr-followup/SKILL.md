@@ -47,12 +47,13 @@ where the diagnostics that explain a failure are uploaded as artifacts and never
 output at all. Guessing there costs a full CI cycle when a host flake is read as a regression, and
 ships a defect when a regression is waved off as the usual flake.
 
-Then act on each classification:
+Then act on each classification. Commit each fix here, and leave the push to step 5, so one
+iteration pushes once:
 
 - **`gate-mechanical`** — run the fix command the report carries (`uv lock`, `make format`, or
-  `make skills`), then `make check` and push.
+  `make skills`), then `make check` and commit.
 - **`code-defect`** — the original procedure: identify the root cause from the report's log excerpt,
-  make the targeted fix on the PR's branch, run `make check` locally, push.
+  make the targeted fix on the PR's branch, run `make check` locally, commit.
 - **`e2e-known-flake`** — do **not** change code. Ask for a re-run:
   ```bash
   gh run rerun --failed <run-id>
@@ -99,7 +100,7 @@ itself.
 ### 4. Self-review against the CI review contract
 
 If step 2 or 3 made a change this iteration, mirror the CI "Claude review" workflow locally before
-pushing whatever hasn't shipped yet, following [`ideation`](../../../.apm/skills/ideation/SKILL.md) step 5's
+pushing, following [`ideation`](../../../.apm/skills/ideation/SKILL.md) step 5's
 two-role procedure exactly — a review/plan pass that classifies findings and never edits, then an
 implement pass that applies its instructions (BE-0347) — as separate, freshly-spawned Agent-tool
 subagents with non-overlapping instructions, judge-only and apply-only.
@@ -123,54 +124,21 @@ summary rather than leaving a review thread open, since there is no PR conversat
 unresolved for a self-review-only finding. Run `make check` after every fix, the same as steps 2
 and 3.
 
-This step pays off most directly for step 3's review-comment fixes, which wait until step 5's push
-to go out; a step 2 CI-failure fix already went out with its own push, so here this step is an
-extra local check rather than the round-trip savings it buys for step 3 (BE-0203). Skip it entirely
-when nothing changed this iteration (for example, a follow-up poll where CI is already
-green and no new comments arrived), since there is nothing new to self-review or push.
+This step catches a defect before the push. A defect the live review finds costs another push
+(BE-0203). Skip the step when nothing changed this iteration. An example is a poll with green CI and
+no new comment.
 
-### 5. Push, request a live review, and report
+### 5. Push once and report
 
-- Push all fixes in one commit (or logical commits if changes are independent).
-- **Request a verification pass only for a product-code fix.** The "Claude review" workflow runs
-  automatically when a pull request opens or reopens, reading the whole diff. Each later request
-  checks only what changed since the previous pass. So request it only when this iteration pushed a
-  fix to product code (anything outside `docs/`, `roadmaps/`, and `*.md` files) and step 4's
-  self-review came back clean. Never post `@claude review full`; that override is the human's.
-  Capture a timestamp first, because that is how the run is found again below:
-  ```bash
-  REQUESTED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-  gh pr comment <PR> --body "@claude review"
-  ```
-  Skip the request when nothing was pushed this iteration, when only prose changed, or when step 4
-  escalated instead of clearing. A run that finds nothing pushed since the last pass still succeeds and
-  records the reason in a PR comment; treat that as a review with nothing new. Then confirm the review actually ran,
-  checking the **job** rather than the run. The workflow's trusted-actor gate is a job-level `if:`,
-  so a comment event creates a workflow run even when the request is dropped: the run appears,
-  completed and green, with its `claude review` job merely `skipped`. Run existence proves nothing.
-  Pin the run to this request's own comment with `--user`, since any comment in the repository
-  creates a run in the same window; filter by creation time rather than `--branch`, since a
-  comment-triggered run executes against the default branch and its `head_branch` is never the PR
-  branch; and allow a few seconds for the run to be created, retrying rather than querying once —
-  a run is not normally listable the instant `gh pr comment` returns:
-  ```bash
-  for _ in $(seq 1 10); do
-    RUN_ID=$(gh run list --workflow "Claude review" --event issue_comment \
-      --user "$(gh api user --jq .login)" --created ">$REQUESTED_AT" \
-      --json databaseId --jq '.[0].databaseId')
-    [ -n "$RUN_ID" ] && break
-    sleep 3
-  done
-  gh run view "$RUN_ID" --json jobs \
-    --jq '.jobs[] | select(.name == "claude review") | .conclusion // .status'
-  ```
-  The review counts as started only when that job is `queued`, `in_progress`, or completed with a
-  conclusion other than `skipped`. A dropped request's run completes within seconds with the job
-  `skipped`, and the workflow leaves no trace on the pull request when it drops one — so the silence
-  is indistinguishable from a review that found nothing, and a follow-up poll would read it as a
-  quiet PR. Escalate on `skipped`, or when no run by this account appears.
-- Report what was fixed and what remains, and carry any **pending draft** the `record-issue`
-  sub-step returned in a field of its own, kept separate from an escalation.
+- **Push the iteration's work as one unit.** Collect the CI fixes and the review fixes, then run
+  `git push` once. The "Claude review" workflow reviews every push, and a push cancels the review
+  still running, so pushing commit by commit spends a run on each and finishes none. Separate commits
+  are fine within the one push.
+- Do not post `@claude review`. The push already requests the verification pass. That pass reads
+  what changed since the last completed one. Never post `@claude review full` either; that override is the
+  human's.
+- Report the pushed head commit, the fixes, and the open work. Carry any **pending draft** the
+  `record-issue` sub-step returned in a field of its own, kept separate from an escalation.
 
 ## Record an out-of-scope finding
 
@@ -193,12 +161,7 @@ What comes back depends on whether a human is in the turn:
 
 ## Escalation
 
-Escalate, rather than pressing on, when step 5 finds its `@claude review` request was dropped — its
-run's `claude review` job `skipped`, or no run by this account at all: the live pass a later poll is
-waiting for will never arrive, and only a human can grant the trusted-actor association the workflow
-requires.
-
-Escalate too when step 2's classification comes back **`e2e-unclassified`**: the failure matched no
+Escalate, rather than pressing on, when step 2's classification comes back **`e2e-unclassified`**: the failure matched no
 known pattern and the run history could not call the scenario flaky either. Guessing from there is
 the failure mode the classification exists to prevent, and a re-run of a genuine regression only
 spends another CI cycle to fail the same way. Carry what the investigation ruled out — the patterns

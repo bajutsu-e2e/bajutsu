@@ -1,8 +1,8 @@
 """Bound what each run of the advisory Claude review covers on one pull request.
 
 A reviewer asked to "find everything" never runs out of findings, so re-reading the whole diff on
-every request cannot converge. The first pass reads the whole diff. Every later pass reads only what
-changed since the previous one, and a request with nothing new to read is skipped.
+every push cannot converge. The first pass reads the whole diff. Every later pass reads only what
+changed since the previous completed one, and a run with nothing new to read is skipped.
 ``@claude review full`` asks for the whole diff again. The state lives in one bot comment on the
 pull request, the only status comment the review leaves there.
 
@@ -79,7 +79,7 @@ def decide(
     Args:
         finding_shas: The commit of each Claude finding already posted, oldest first. A pull request
             reviewed before the ledger existed counts as having had one pass.
-        comment_body: The requesting comment, empty for the automatic open/reopen run.
+        comment_body: The requesting comment, empty for an automatic pull-request run.
     """
     if ledger is None and finding_shas:
         ledger = Ledger(1, finding_shas[-1])
@@ -119,9 +119,9 @@ def status_body(ledger: Ledger, prefix: str, status: str) -> str:
         status: One line about the latest run.
     """
     if ledger.count:
-        outlook = f"The next `@claude review` checks only what changed since {ledger.sha}"
+        outlook = f"The next push or `@claude review` checks only what changed since {ledger.sha}"
     else:
-        outlook = "The next `@claude review` runs the full pass"
+        outlook = "The next push or `@claude review` runs the full pass"
     running = f" running={ledger.running}" if ledger.running else ""
     return (
         f"{MARKER} count={ledger.count} sha={ledger.sha}{running} -->\n"

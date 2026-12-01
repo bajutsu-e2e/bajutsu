@@ -1,14 +1,14 @@
 """Deterministic checks on the advisory review workflow's trigger and event reach (BE-0347).
 
-BE-0347 narrows `.github/workflows/claude-review.yml` from reviewing on every push to reviewing on
-open/reopen plus an explicit `@claude review` request, so that a fix-push-review cycle cannot run
-unbounded. Everything else the item changes is procedure prose no test can judge; what *is*
-machine-checkable is the workflow's own wiring, and each assertion below pins one way the narrowing
+The workflow reviews on open/reopen, on every push, and on an explicit `@claude review` request.
+What is machine-checkable is the workflow's own wiring, and each assertion below pins one way it
 silently breaks:
 
-- `synchronize` creeping back into the trigger would restore the per-push cycle;
-- the prior-findings step or the review prompt staying gated to `pull_request` would leave the
-  on-demand run — now the common path — without dedup or the review contract.
+- a missing `synchronize` would leave the fix for a finding unreviewed;
+- a wrong concurrency group would let a review of a stale head keep running after a push, or let an
+  unrelated comment cancel one;
+- the prior-findings step or the review prompt gated to `pull_request` would leave the on-demand run
+  without dedup or the review contract.
 """
 
 from __future__ import annotations
@@ -42,14 +42,24 @@ def _step(job: dict[str, Any], name: str) -> dict[str, Any]:
     raise AssertionError(f"no step named {name!r}")
 
 
-def test_the_automatic_trigger_excludes_pushes() -> None:
-    """A push to the PR branch must not start a review — only opening or reopening it does."""
+def test_the_automatic_trigger_includes_pushes() -> None:
+    """Every push to the PR branch is reviewed, so a fix for a finding is reviewed too."""
     types = _triggers(_workflow())["pull_request"]["types"]
-    assert sorted(types) == ["opened", "reopened"]
+    assert sorted(types) == ["opened", "reopened", "synchronize"]
+
+
+def test_a_push_cancels_the_running_review() -> None:
+    """One group per PR, cancelled by pull-request events only, and set on the job: a workflow-level
+    group would let a comment the job's ``if:`` skips displace a running or waiting review."""
+    doc = _workflow()
+    assert "concurrency" not in doc
+    concurrency = doc["jobs"]["review"]["concurrency"]
+    assert "github.event_name" not in concurrency["group"]
+    assert concurrency["cancel-in-progress"] == "${{ github.event_name == 'pull_request' }}"
 
 
 def test_the_on_demand_comment_events_still_trigger() -> None:
-    """The `@claude review` path is what replaces the per-push runs, so both comment events stay."""
+    """The `@claude review` path is a fork PR's only review, so both comment events stay."""
     triggers = _triggers(_workflow())
     assert triggers["issue_comment"]["types"] == ["created"]
     assert triggers["pull_request_review_comment"]["types"] == ["created"]

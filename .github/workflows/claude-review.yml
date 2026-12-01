@@ -7,27 +7,24 @@
 # summary, which would leave stale, contradictory overviews across a PR's several runs — via the
 # action's native inline-comment tool (see the claude_args allowlist below).
 #
-# WHEN IT RUNS (BE-0347): automatically when a PR opens or reopens, and after that only when a
-# maintainer or collaborator asks, by writing `@claude review` on the PR — typically the `pr-followup`
-# skill itself, once its local two-role self-review of the pushed fix comes back clean. It deliberately
-# does NOT re-review on every push (`synchronize` is not in the trigger's types): a per-push re-review
-# can post a finding on the fix for its own previous finding, so the fix-push-review cycle need never
-# converge, and the follow-up loop that waits for the PR to go quiet then has no exit. Requesting the
-# pass instead puts a bounded, locally-reviewed change in front of it each time. The workflow stays
-# rather than being removed, because two paths never go through that local pass and would otherwise
-# get no review at all: a fork PR (whose `pull_request` run carries no secrets by design, so `@claude
-# review` from a maintainer is its only review), and any commit pushed outside these Claude Code
-# skills.
+# WHEN IT RUNS (BE-0347, amended): when a PR opens or reopens, on every push to it, and when a
+# maintainer or collaborator writes `@claude review` on it. Each push gets its own review, so a fix
+# for a finding is reviewed too, until a pass finds nothing. A push that lands mid-review cancels
+# that run and reviews the new head instead (see `concurrency` on the job). Because every push costs
+# a run, push coherent units of work rather than one commit at a time. The on-demand path stays for
+# a fork PR (whose `pull_request` run carries no secrets by design, so `@claude review` from a
+# maintainer is its only review).
 #
 # HOW WIDE: a reviewer asked to find everything never runs out of findings, so re-reading the whole
-# diff on every request cannot converge. `scripts/claude_review_pass.py` narrows it: the first pass
-# reads the full diff, every later pass checks only what changed since the previous one and posts only
-# functional defects, and a request with nothing new pushed is skipped. `@claude review full` asks
-# for the whole diff again. The script also keeps the review's one status comment on the PR (in
-# progress, reviewed, skipped, or unfinished). The trade is that a problem the first pass missed on
-# an unchanged line goes unraised.
+# diff on every push could not converge. `scripts/claude_review_pass.py` narrows it: the first pass
+# reads the full diff, every later pass checks only what changed since the previous completed one and
+# posts only functional defects, and a run with nothing new pushed is skipped. A cancelled run counts
+# no pass, so the next one still covers its changes. `@claude review full` asks for the whole diff
+# again. The script also keeps the review's one status comment on the PR (in progress, reviewed,
+# skipped, or unfinished). The trade is that a problem the first pass missed on an unchanged line
+# goes unraised.
 #
-# Every event — the automatic open/reopen run and the on-demand comment runs alike — gets the same
+# Every event — the automatic pull-request runs and the on-demand comment runs alike — gets the same
 # contract prompt and the same prior-findings input. The on-demand path is gated to
 # trusted actors (OWNER / MEMBER / COLLABORATOR), so a comment from anyone else is ignored — and
 # because that drop is silent, a requester must confirm the run's `claude review` job actually started
@@ -54,7 +51,7 @@ name: Claude review
 
 on:
   pull_request:
-    types: [opened, reopened]
+    types: [opened, reopened, synchronize]
   issue_comment:
     types: [created]
   pull_request_review_comment:
@@ -68,18 +65,6 @@ permissions:
   pull-requests: write
   id-token: write
 
-# The group is split by event type, and cancel-in-progress is true only for `pull_request` — so a
-# reopen supersedes a still-running open review, while comment-triggered runs stay independent.
-# Independent is the deliberate choice for them, not an oversight: a comment posted mid-review (a bot
-# reply, a reviewer note, even `@claude review` itself) sharing the group would cancel the running
-# review and surface a red "cancelled" check on a pass someone explicitly asked for. The cost is that
-# two on-demand requests in quick succession run concurrently rather than superseding each other; each
-# still reads the prior findings and suppresses repeats, so the overlap costs Actions minutes, not
-# duplicate comments.
-concurrency:
-  group: claude-review-${{ github.event.pull_request.number || github.event.issue.number || github.ref }}-${{ github.event_name }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 jobs:
   # NOTE: this job's name is intentionally NOT listed in main's required_status_checks — the review
   # is advisory and must never gate a merge (prime directive 1). Keep it off that list.
@@ -90,12 +75,18 @@ jobs:
     # far exceeds this is a hang (provider outage, runaway tool loop) — cap it rather than tie up a
     # runner and burn Actions minutes for hours.
     timeout-minutes: 20
-    # Auto-review on the open/reopen events the trigger still carries; every later pass comes through
-    # the on-demand path, which is hardened against fork-PR secret exposure: a comment event runs only
-    # when it is a PR comment, contains the `@claude review` phrase, AND comes from a trusted actor
-    # (OWNER/MEMBER/COLLABORATOR). Because `issue_comment` runs with repo secrets even on fork PRs,
-    # restricting the association is what stops an untrusted commenter from triggering a credentialed
-    # run.
+    # One review per PR at a time. A push (or reopen) cancels the run in progress, whatever started
+    # it, so the review always follows the newest head. A comment request never cancels: it waits its
+    # turn, so it cannot throw away a review already under way. The group sits on the job rather than
+    # the workflow so that an unrelated comment, whose job the `if:` below skips, never enters it.
+    concurrency:
+      group: claude-review-${{ github.event.pull_request.number || github.event.issue.number }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    # Auto-review on the pull-request events. The on-demand path is hardened against fork-PR secret
+    # exposure: a comment event runs only when it is a PR comment, contains the `@claude review`
+    # phrase, AND comes from a trusted actor (OWNER/MEMBER/COLLABORATOR). Because `issue_comment`
+    # runs with repo secrets even on fork PRs, restricting the association is what stops an untrusted
+    # commenter from triggering a credentialed run.
     if: >-
       github.event_name == 'pull_request' ||
       (
@@ -163,13 +154,12 @@ jobs:
       # reliably), and needs no PR-head checkout, so the "never check out untrusted head" property
       # (above) holds.
       #
-      # This runs for EVERY event, not just `pull_request` (BE-0347). An on-demand run is now the
-      # common case rather than the exception, and one starting with an empty prior-findings list
-      # would re-post findings already settled on the PR — exactly the churn the narrowed trigger
-      # exists to stop. The PR number therefore comes from whichever payload carries it: `issue_comment`
-      # has only `issue.number`, while `pull_request` and `pull_request_review_comment` carry
-      # `pull_request.number`. It is re-emitted as an output so the review prompt below can address
-      # the same PR without repeating the fallback.
+      # This runs for EVERY event, not just `pull_request` (BE-0347): a run starting with an empty
+      # prior-findings list would re-post findings already settled on the PR — the churn the pass
+      # scope exists to stop. The PR number therefore comes from whichever payload carries it:
+      # `issue_comment` has only `issue.number`, while `pull_request` and
+      # `pull_request_review_comment` carry `pull_request.number`. It is re-emitted as an output so
+      # the review prompt below can address the same PR without repeating the fallback.
       - name: Compute the review inputs (prior findings)
         id: inputs
         if: steps.gate.outputs.provider != 'none'
@@ -273,7 +263,7 @@ jobs:
           #
           # This prompt is now supplied on EVERY event, comment events included (BE-0347). A comment
           # event used to pass an empty prompt and fall through to the action's default `@claude`
-          # mention handling — which would have run the on-demand path, now the common one, without the
+          # mention handling — which would have run the on-demand path without the
           # contract, its functional-impact severity floor, its `🤖 **Claude Code**` prefix, or the
           # dedup input. A requested pass is the same review as an automatic one, not a weaker one. The
           # trade-off is that `@claude review` in a review-thread reply also runs a full contract pass

@@ -407,9 +407,10 @@ interval while waiting on human review. Each iteration does three things:
    [`record-issue`](../record-issue/SKILL.md) would otherwise wait on an approval nobody is there to
    give. Its task for
    the PR: assess CI and review comments, make targeted fixes, self-review the fix against the CI
-   review contract, run `make check`, push, request the live review on demand, reply to and resolve
-   threads, and **return a short structured summary** — what it changed, whether it pushed, whether
-   its self-review came back clean and whether it therefore requested a live review, the resulting
+   review contract, run `make check`, push the iteration's work once (the push starts the live
+   review), reply to and resolve
+   threads, and **return a short structured summary** — what it changed, the head commit it pushed, if
+   any, whether its self-review came back clean, the resulting
    CI/review state, any **pending draft** the `record-issue` sub-step returned, and whether it hit
    one of `pr-followup`'s escalations. A pending draft sits in a field of its own, never in the
    escalation field, so an out-of-scope note never stops the loop. The

@@ -609,13 +609,16 @@ questions.
 **Local and CI reviews share one scope.** Both follow the contract: a full pass, then verification
 passes over the fixes. The local review runs no other reviewer.
 
-**The CI trigger narrows to match.** The local pass now converges before a push. The
-[`claude-review`](../.github/workflows/claude-review.yml) workflow stopped reviewing on every
-push. It runs automatically when a pull request opens or reopens. Later passes need an
-`@claude review` comment, which `pr-followup` posts after a product-code fix. The workflow stays in place because two paths never reach the local pass:
+**CI reviews every push.**
 
-- a fork pull request, whose `pull_request` run carries no secrets by design
-- a commit pushed outside these skills
+The
+[`claude-review`](../.github/workflows/claude-review.yml) workflow runs when a pull request opens
+or reopens, and on each push to it. Each fix for a finding gets its own review, until a pass
+finds nothing. The local pass still runs before a push, so each pushed unit arrives already checked.
+
+BE-0347 had first dropped the per-push runs, because a fix-push-review cycle need not converge. The
+narrow verification pass described [below](#the-automated-reviewer-claude-code-be-0203) now bounds
+that cycle instead.
 
 ## Authoring and shipping roadmap items: the three skills
 
@@ -850,9 +853,11 @@ request from a branch in this repository automatically. The credential is a Clau
 subscription token, or an Amazon Bedrock role plus a `BEDROCK_MODEL_ID` variable. The
 [`claude-review`](../.github/workflows/claude-review.yml) workflow runs the review.
 
-It reviews when a PR opens, and on a reopen with something new to read. Someone
-requests each later pass (BE-0347; see **On demand**
-below), in the scope described next. It does not re-review on every push. It reviews against the
+It reviews when a PR opens, on every push to it, and on a reopen with something new to read. Each
+run covers the scope described next. A push during a review cancels that run.
+The workflow then reviews the new head. A cancelled run counts no pass, so the next one still
+covers its changes. Push coherent units of work rather than one commit at a time, because every push
+costs a run. It reviews against the
 [`.github/claude-review-prompt.md`](../.github/claude-review-prompt.md) contract. It posts inline
 line-level comments, with `suggestion` blocks where a fix is mechanical. It posts no top-level
 summary. A fresh summary from each run would leave stale overviews on the PR.
@@ -862,7 +867,7 @@ reviewer. While a run lasts, the comment says that a review is in progress. Afte
 of these results:
 
 - the reviewed commit and the number of new findings
-- why the workflow skipped a request
+- why the workflow skipped a run
 - that the run did not finish
 
 It also counts the passes so far.
@@ -879,11 +884,11 @@ never runs out of findings. Re-reading the whole diff each time does not converg
 | Later | changes since the previous pass | functional defects |
 
 A functional defect means a correctness bug, a security hazard, or a prime-directive violation. A
-comment that starts a line with `@claude review full` forces another full pass. The workflow skips a request that
+comment that starts a line with `@claude review full` forces another full pass. The workflow skips a run that
 follows no new push. The number of passes has no limit.
 
 [`scripts/claude_review_pass.py`](../scripts/claude_review_pass.py) enforces that scope. It keeps the
-count in that status comment. An unsuccessful run counts no pass. Each pass also
+count in that status comment. An unsuccessful or cancelled run counts no pass. Each pass also
 receives the findings already posted, with the instruction never to re-post one. The trade-off is
 deliberate. A problem the first pass missed on an unchanged line goes unraised.
 
@@ -914,11 +919,10 @@ job goes red on an infrastructure failure alone. The deterministic `check` / `E2
 sole merge arbiters, because this is a reviewer, not a judge (prime directive 1). Treat its
 comments exactly as you would any reviewer's, under the reply rules above.
 
-- **On demand.** Every pass after the open/reopen review is requested. A maintainer or
-  collaborator writes `@claude review` on the PR, or in a review-thread reply. `pr-followup` does
-  the same once a pushed product-code fix passes its self-review. A requested pass gets the same
-  contract and prior-findings list, in the scope described above. A thread reply also runs a
-  pass rather than answering that thread alone.
+- **On demand.** A maintainer or collaborator can request a run. Write `@claude review` on the PR
+  or in a review-thread reply. A requested pass gets the same contract and prior-findings list, in the scope
+  described above. A thread reply also runs a pass rather than answering that thread alone. A request
+  never cancels a running review: the request waits for that review to end.
 
   This path is gated to trusted actors (OWNER / MEMBER / COLLABORATOR), because comment events run
   with repo secrets even on fork PRs. `@claude review` from anyone else is ignored. GitHub shows

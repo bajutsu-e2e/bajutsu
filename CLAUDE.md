@@ -161,6 +161,9 @@ colliding or regressing each other. Full guide: [`docs/ai-development.md`](docs/
   setup` best-effort installs a personal shell safeguard for this (`make git-guard-install` runs it
   standalone). CI's independent `make check` re-run before merge is what makes the rule hold
   regardless of what runs locally.
+- **Push coherent units of work.** The "Claude review" workflow reviews every push to a pull
+  request. A newer push cancels the review still running. Commit as often as you like. Push once the
+  unit is complete, such as one round of CI fixes and review replies.
 - **Git defenses are wired the same way (BE-0043).** `make hooks` also self-heals the local git
   settings that ease parallel work: a `uv.lock` merge driver, the matching `apm.lock.yaml` one
   (BE-0390), and `rerere`. No manual `git config` is needed. Mechanism:
@@ -231,9 +234,10 @@ colliding or regressing each other. Full guide: [`docs/ai-development.md`](docs/
   conversation keeps the PR in Draft until `pr-followup` or the paced `/loop` has cleared it. The
   human still decides when it goes ready.
 - **A review reads the whole diff once, then only the changes, locally and in CI alike.** Every pass
-  after the first checks what changed since the previous one. In CI, a request with nothing new
-  pushed is skipped, and `@claude review full` asks for the whole diff again. A finding is advisory: fix a real defect, and fix or decline any other
-  finding with a stated reason before resolving the thread. Mechanism:
+  after the first checks what changed since the previous one. CI reviews every push, so repeat the
+  fix-and-push cycle until a pass finds nothing. CI skips a run with nothing new pushed.
+  `@claude review full` asks for the whole diff again. A finding is advisory: fix a real defect, and
+  fix or decline any other finding with a stated reason before resolving the thread. Mechanism:
   [`docs/ai-development.md`](docs/ai-development.md#responding-to-pr-review-comments).
 
 ## Conventions
