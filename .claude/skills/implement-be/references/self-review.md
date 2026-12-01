@@ -1,7 +1,7 @@
 # Step 7 — the self-review pass in full
 
 Read this at step 7, once the diff exists. It expands the step's summary in the skill body: the
-two-role procedure, the two inputs that differ from `ideation`'s, and the two passes that end the
+two-role procedure, the two inputs that differ from `ideation`'s, and the passes that end the
 review.
 
 ## The two roles
@@ -43,10 +43,10 @@ Run no review beyond the contract, such as `code-simplifier` or the `pr-review-t
 contract already covers silent failures, type design, and test coverage, and an extra reviewer
 raises findings CI never would.
 
-## The two passes and the end
+## The passes and the end
 
-**Don't open the PR (step 10) until this review has ended.** Follow `ideation` step 5's two passes:
-one full pass, then one verification pass over the fixes, and no third. What's left standing may only
+**Don't open the PR (step 10) until this review has ended.** Follow `ideation` step 5's passes:
+one full pass, then verification passes over the fixes until one returns nothing to fix. What's left standing may only
 be a finding you judged a false positive or a deliberate, already-noted trade-off. Route anything
 that calls for a genuine design change to the user instead of the PR. If a real finding from the
 verification pass can't be fixed mechanically, leave the PR unopened and let the user decide.

@@ -36,20 +36,20 @@ merge blocker, and do not fail — findings are a *successful* review.
 
 Review against **this repository's own contract**, which a generic reviewer cannot know.
 
-## Two passes, then the review ends
+## One full pass, then verification passes
 
-CI and a local self-review follow the same two passes. The prompt states which one this is; with no
+CI and a local self-review follow the same passes. The prompt states which one this is; with no
 stated pass, it is the full one.
 
 - **Full pass (the first).** Read the entire diff and apply every lens below. Cover every changed
-  file and raise everything at once, because no later pass looks at unchanged lines again. If a file
+  file and raise everything at once, because later passes do not look at unchanged lines. If a file
   is long, read all of its changed regions before moving on.
-- **Verification pass (the second and last).** Look only at what changed since the first pass. Post
+- **Verification pass (every later one).** Look only at what changed since the previous pass. Post
   only a correctness bug, a security hole, or a prime-directive violation that those changes
   introduced, including a fix of an earlier finding that is wrong. Post no prose-quality finding,
   nothing on unchanged lines, and no restatement of an earlier finding that is still open.
 
-In both passes, never re-post a finding the "already posted" list carries (match it by file and line
+In every pass, never re-post a finding the "already posted" list carries (match it by file and line
 and by substance).
 
 ## Roadmap proposals: review the direction, not the implementation detail

@@ -606,14 +606,13 @@ merits. The review/plan role is narrower. It classifies findings against a fixed
 the local loop, and never reviews a pull request as a whole. The two rows answer different
 questions.
 
-**Local and CI reviews share one scope.** Both follow the contract's two passes: a full pass, then a
-verification pass over the fixes. The local review runs no other reviewer.
+**Local and CI reviews share one scope.** Both follow the contract: a full pass, then verification
+passes over the fixes. The local review runs no other reviewer.
 
 **The CI trigger narrows to match.** The local pass now converges before a push. The
 [`claude-review`](../.github/workflows/claude-review.yml) workflow stopped reviewing on every
 push. It runs automatically when a pull request opens or reopens. Later passes need an
-`@claude review` comment, which `pr-followup` posts after a product-code fix. The workflow runs at
-most two passes. It stays in place because two paths never reach the local pass:
+`@claude review` comment, which `pr-followup` posts after a product-code fix. The workflow stays in place because two paths never reach the local pass:
 
 - a fork pull request, whose `pull_request` run carries no secrets by design
 - a commit pushed outside these skills
@@ -851,34 +850,40 @@ request from a branch in this repository automatically. The credential is a Clau
 subscription token, or an Amazon Bedrock role plus a `BEDROCK_MODEL_ID` variable. The
 [`claude-review`](../.github/workflows/claude-review.yml) workflow runs the review.
 
-It reviews when a PR opens, and on a reopen while the limit below leaves a pass unspent. Someone
+It reviews when a PR opens, and on a reopen with something new to read. Someone
 requests each later pass (BE-0347; see **On demand**
-below), up to the limit described next. It does not re-review on every push. It reviews against the
+below), in the scope described next. It does not re-review on every push. It reviews against the
 [`.github/claude-review-prompt.md`](../.github/claude-review-prompt.md) contract. It posts inline
 line-level comments, with `suggestion` blocks where a fix is mechanical. It posts no top-level
 summary. A fresh summary from each run would leave stale overviews on the PR.
 
-When a pass posts no new finding, the workflow itself (deterministic shell, not the reviewer)
-leaves a short "no new findings" note naming the reviewed commit, so a quiet pass is
-distinguishable from one that never ran. The note also counts the earlier Claude findings on the
-PR, resolved ones included, since the reviewer suppresses repeats rather than re-posting them. The PR carries at most one
-such note. Each pass deletes the previous note, then posts a new one only if it added nothing. Re-creating rather than editing keeps the note at the
-latest pass's point in the timeline, and a pass with findings leaves no stale note behind.
+The PR carries **one status comment** for the review. Deterministic workflow code writes it, not the
+reviewer. While a run lasts, the comment says that a review is in progress. Afterwards it gives one
+of these results:
 
-A pull request gets **two passes, and then the review ends**. A reviewer asked to find everything
-never runs out of findings. Waiting for it to fall silent does not work.
+- the reviewed commit and the number of new findings
+- why the workflow skipped a request
+- that the run did not finish
+
+It also counts the passes so far.
+GitHub cannot move a comment, so the workflow deletes the old one
+and posts a new one at the start and end of each run. The latest status then sits at the bottom of
+the timeline.
+
+A pull request gets **one full pass, then verification passes**. A reviewer asked to find everything
+never runs out of findings. Re-reading the whole diff each time does not converge.
 
 | Pass | Reads | Posts |
 |---|---|---|
 | First | the full diff | findings from every lens |
-| Second | changes since the first | functional defects |
-| Later | nothing; skipped | nothing |
+| Later | changes since the previous pass | functional defects |
 
 A functional defect means a correctness bug, a security hazard, or a prime-directive violation. A
-comment that starts a line with `@claude review full` forces another full pass.
+comment that starts a line with `@claude review full` forces another full pass. The workflow skips a request that
+follows no new push. The number of passes has no limit.
 
-[`scripts/claude_review_pass.py`](../scripts/claude_review_pass.py) enforces the limit. It keeps the
-count in one comment on the pull request. An unsuccessful run uses up no pass. Each pass also
+[`scripts/claude_review_pass.py`](../scripts/claude_review_pass.py) enforces that scope. It keeps the
+count in that status comment. An unsuccessful run counts no pass. Each pass also
 receives the findings already posted, with the instruction never to re-post one. The trade-off is
 deliberate. A problem the first pass missed on an unchanged line goes unraised.
 
@@ -912,7 +917,7 @@ comments exactly as you would any reviewer's, under the reply rules above.
 - **On demand.** Every pass after the open/reopen review is requested. A maintainer or
   collaborator writes `@claude review` on the PR, or in a review-thread reply. `pr-followup` does
   the same once a pushed product-code fix passes its self-review. A requested pass gets the same
-  contract and prior-findings list, within the two-pass limit above. A thread reply also runs a
+  contract and prior-findings list, in the scope described above. A thread reply also runs a
   pass rather than answering that thread alone.
 
   This path is gated to trusted actors (OWNER / MEMBER / COLLABORATOR), because comment events run

@@ -143,8 +143,8 @@ does not restate those rules, it runs them:
   contract the "Claude review" GitHub Actions workflow uses — and classifies what it finds into fix
   instructions and escalations without editing anything; a separate implement pass then applies
   those instructions. A false positive or an already-explained trade-off is noted and left as-is,
-  and a finding calling for a genuine design change is escalated to the user instead; two passes,
-  then it ends.
+  and a finding calling for a genuine design change is escalated to the user instead; one full pass,
+  then verification passes over the fixes.
 
 ### Phase B — implement against the placeholder (delegates to `implement-be` steps 3–9)
 
@@ -152,7 +152,7 @@ On the **same branch**, treat the `BE-XXXX-<slug>/` proposal as the spec and run
 steps 3–7 — ground yourself in the code, plan and confirm before writing, implement with tests, and
 review the diff against [`.github/claude-review-prompt.md`](../../../.github/claude-review-prompt.md)
 (step 7's procedure). Phase B's implement pass
-runs on `opus`, since the diff here is product code rather than Phase A's roadmap prose. Run the contract's two
+runs on `opus`, since the diff here is product code rather than Phase A's roadmap prose. Run the contract's
 passes as in Phase A, escalating to the user with the branch left unpushed if a real finding still
 stands, since this phase has no step 10 to gate on (the human opens this PR, not the skill; see
 below). Only once the pass is clear does this phase run `implement-be`'s promotion steps 8–9 — and

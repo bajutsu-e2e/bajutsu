@@ -54,7 +54,8 @@ against the draft the human actually saw, rather than re-drafting the issue.
   never-had-threads branch — the resolved-threads branch nudges instead, so this covers only the
   case where `pr-followup` has nothing to fix).
 
-The live reviewer needs no churn counter: the workflow itself stops after the verification pass.
+The live reviewer needs no churn counter: each later pass reads only the new changes and posts only
+functional defects.
 
 ## Two backstops on the loop's total length
 

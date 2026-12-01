@@ -70,34 +70,31 @@ def test_the_review_prompt_is_supplied_on_every_event() -> None:
     assert ".github/claude-review-prompt.md" in prompt
 
 
-def test_the_no_findings_note_follows_the_review() -> None:
-    """The note must run after the review, or it compares the finding count before any were posted."""
-    names = [s.get("name") for s in _workflow()["jobs"]["review"]["steps"]]
-    assert names.index("Post or clear the no-findings note") > names.index(
-        "Run the advisory Claude review"
-    )
+def test_the_status_report_follows_the_review_whatever_its_result() -> None:
+    """Without ``always()`` a failed review would stay shown as in progress."""
+    job = _workflow()["jobs"]["review"]
+    names = [s.get("name") for s in job["steps"]]
+    assert names.index("Report the review status") > names.index("Run the advisory Claude review")
+    step = _step(job, "Report the review status")
+    assert step["if"].startswith("always()")
+    assert step["env"]["OUTCOME"] == "${{ steps.review.outcome }}"
+    assert _step(job, "Run the advisory Claude review")["id"] == "review"
 
 
-def test_the_no_findings_note_is_recreated_not_edited() -> None:
-    """Editing in place would leave the note at its first timeline position, so the step deletes the
-    marked comment and posts a fresh one; the marker is what keeps it to a single comment."""
-    run = _step(_workflow()["jobs"]["review"], "Post or clear the no-findings note")["run"]
-    assert "bajutsu-claude-review:no-findings" in run
-    assert "-X DELETE" in run
-    assert "PATCH" not in run
-    # Overlapping on-demand runs both post; the post-publish sweep keeps only the newest note.
-    assert "sort -n" in run
-
-
-def test_the_no_findings_note_never_fails_the_advisory_job() -> None:
-    """A failed cosmetic note must not turn the advisory review check red."""
-    step = _step(_workflow()["jobs"]["review"], "Post or clear the no-findings note")
+def test_the_status_comment_never_fails_the_advisory_job() -> None:
+    """A failed status comment must not turn the advisory review check red."""
+    step = _step(_workflow()["jobs"]["review"], "Report the review status")
     assert step["continue-on-error"] is True
 
 
+def test_only_the_status_script_comments_on_the_pull_request() -> None:
+    """A second step posting its own note would bring back several status comments."""
+    runs = [s.get("run", "") for s in _workflow()["jobs"]["review"]["steps"]]
+    assert not any("issues/$PR/comments" in run for run in runs)
+
+
 def test_every_finding_filter_shares_one_prefix() -> None:
-    """The no-findings step subtracts two counts; a filter with its own copy of the prefix could drift
-    from the others and make a pass that posted findings look like one that posted none."""
+    """A filter with its own copy of the prefix could drift from the status script's."""
     job = _workflow()["jobs"]["review"]
     prefix = job["env"]["FINDING_PREFIX"]
     # The contract defines the prefix the reviewer emits; a reworded contract with a stale copy here
@@ -106,4 +103,4 @@ def test_every_finding_filter_shares_one_prefix() -> None:
     assert f"`{prefix} — `" in contract
     runs = [s.get("run", "") for s in job["steps"]]
     assert not any('startswith("' in run for run in runs)
-    assert sum(run.count("startswith(env.FINDING_PREFIX)") for run in runs) == 3
+    assert sum(run.count("startswith(env.FINDING_PREFIX)") for run in runs) == 1
