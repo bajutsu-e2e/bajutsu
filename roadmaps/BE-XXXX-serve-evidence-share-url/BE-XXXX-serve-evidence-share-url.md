@@ -100,6 +100,9 @@ the five parameters above and no other. The `run` value must equal the posted ru
 Today the script also requires `/runs/<runId>/` in the path. It will accept the path `/` as well, when
 `tab=evidence` is present and `run` matches. Each value may use the characters of ids and slugs. The `scenario` value may also hold one `/`.
 
+The allowlist covers `--url` alone. `--archive-url` keeps refusing every query string. An object-store
+archive URL carries its signature there. The script also has no run id to check that URL against.
+
 ### What stays out
 
 - A link that works without signing in.

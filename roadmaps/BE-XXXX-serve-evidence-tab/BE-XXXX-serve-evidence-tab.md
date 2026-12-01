@@ -56,7 +56,8 @@ identity has no roles, as today.
 
 ### What the tab leaves out
 
-The tab offers neither Triage nor **Approve as baseline**. Both places show the same report document. The Evidence tab hides the approve button in its own copy. Hiding a button is a matter of
+The tab offers neither Triage nor **Approve as baseline**. The Replay tab and the Evidence tab show the same report document. The Evidence tab hides the
+approve button in its own copy. Hiding a button is a matter of
 screen layout, not of access control. The role checks on the server stay as they are.
 
 ### Shared code with the History sub-tab
