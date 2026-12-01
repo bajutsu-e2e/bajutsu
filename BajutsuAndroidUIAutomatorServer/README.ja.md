@@ -32,6 +32,8 @@ BajutsuAndroidUIAutomatorServer は、自己完結した UI Automator インス�
   JSON の依存はありません。サーバは少数の決まった経路だけに答えます。
 - `GET /source` は `UiDevice.dumpWindowHierarchy()` の XML を返します。XML の形式は、bajutsu の
   `parse_hierarchy` がすでに解析している `AccessibilityNodeInfoDumper` の形式と同じです。
+- `POST /keys` は、フォーカス中の編集可能な欄（パスワード欄を含みます）に、キーイベントで文字列を入力します。
+  文字列は base64 のリクエスト本文で届きます。入力欄のテキスト変更イベントを観測できたときは、応答で知らせます。
 - `POST /type` は、`adb shell input text` で入力できない文字列を、入力フォーカスを持つ欄に入力します。
   文字列は base64 のリクエスト本文で届き、サーバは `ACTION_SET_TEXT` で設定します。
 

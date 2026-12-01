@@ -33,6 +33,7 @@ from bajutsu.common.drivers.adb import (
     AdbDriver,
     AdbGestureRejected,
     AdbResidentError,
+    AdbResidentUnreachable,
     HierarchyRead,
     parse_hierarchy,
 )
@@ -1017,6 +1018,135 @@ def test_type_text_does_not_resend_after_a_lost_reply(caplog: pytest.LogCaptureF
     assert calls == ["秘密"]
     assert "may or may not have landed" in caplog.text
     assert "秘密" not in caplog.text
+
+
+def _keys_driver(
+    monkeypatch: pytest.MonkeyPatch,
+    keys: Callable[[str, float | None], float | None],
+    **kwargs: Any,
+) -> tuple[AdbDriver, list[str]]:
+    """A driver offered the `/keys` route, and the scripts its `input text` route ran."""
+    scripts: list[str] = []
+    monkeypatch.setattr(
+        AdbDriver, "_run_text", staticmethod(lambda _cmd, script: scripts.append(script))
+    )
+    return AdbDriver("U", run=lambda a: "", keys_on_device=keys, **kwargs), scripts
+
+
+@pytest.mark.parametrize("text", ["horse", " 100%sure"])
+def test_type_text_types_7_bit_text_through_the_servers_key_events(
+    monkeypatch: pytest.MonkeyPatch, text: str
+) -> None:
+    # `%s` included: only `input text` needs it split into two calls.
+    typed: list[str] = []
+    driver, scripts = _keys_driver(monkeypatch, lambda t, _since: typed.append(t))
+    driver.type_text(text)
+    assert typed == [text]
+    assert scripts == []
+
+
+def test_type_text_keeps_text_beyond_7_bits_on_type(monkeypatch: pytest.MonkeyPatch) -> None:
+    typed: list[str] = []
+
+    def _no_keys(_text: str, _since: float | None) -> float | None:
+        raise AssertionError("no key map holds this text")
+
+    driver, _ = _keys_driver(monkeypatch, _no_keys, type_on_device=lambda t, _s: typed.append(t))
+    driver.type_text("馬")
+    assert typed == ["馬"]
+
+
+def test_a_server_without_keys_costs_one_request_per_lease(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[str] = []
+
+    def _old(text: str, _since: float | None) -> float | None:
+        calls.append(text)
+        raise AdbActUnsupported("resident server has no /keys endpoint (HTTP 404)")
+
+    driver, scripts = _keys_driver(monkeypatch, _old)
+    driver.type_text("one")
+    driver.type_text("two")
+    assert calls == ["one"]
+    assert scripts == ["input text one", "input text two"]
+
+
+def test_a_request_that_never_left_falls_back_without_latching(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[str] = []
+
+    def _unreachable(text: str, _since: float | None) -> float | None:
+        calls.append(text)
+        raise AdbResidentUnreachable("connect refused")
+
+    driver, scripts = _keys_driver(monkeypatch, _unreachable)
+    driver.type_text("one")
+    driver.type_text("two")
+    assert calls == ["one", "two"]
+    assert scripts == ["input text one", "input text two"]
+
+
+def test_an_answered_refusal_fails_the_step_and_never_retypes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def _rejected(_text: str, _since: float | None) -> float | None:
+        raise AdbResidentError("resident key entry returned HTTP 500: a key was rejected")
+
+    driver, scripts = _keys_driver(monkeypatch, _rejected)
+    with pytest.raises(base.UnsupportedAction, match="HTTP 500"):
+        driver.type_text("abc")
+    assert scripts == []
+
+
+def test_a_lost_keys_reply_is_not_resent(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    calls: list[str] = []
+
+    def _lost(text: str, _since: float | None) -> float | None:
+        calls.append(text)
+        raise AdbActUncertain("reply lost")
+
+    driver, scripts = _keys_driver(monkeypatch, _lost)
+    driver.type_text("s3cret")
+    assert calls == ["s3cret"]
+    assert scripts == []
+    assert "may or may not have landed" in caplog.text
+    assert "s3cret" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("published", "armed"),
+    [(11.0, False), (None, True), (10.0, True)],
+    ids=["confirmed", "unconfirmed", "mark-not-after-entry"],
+)
+def test_only_a_text_change_after_the_entry_spares_the_read_barrier(
+    monkeypatch: pytest.MonkeyPatch, published: float | None, armed: bool
+) -> None:
+    driver, _ = _keys_driver(monkeypatch, lambda _t, _s: published, fetch_clock=lambda: 10.0)
+    driver._last_stable_key = ()
+    driver.type_text("abc")
+    assert (driver._catchup is not None) is armed
+    if driver._catchup is not None:
+        assert driver._catchup.actuation_mark == 10.0
+
+
+def test_a_keys_entry_postdates_the_previous_text_entry(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock = iter([10.0, 20.0])
+    sent: list[float | None] = []
+
+    def _record(_text: str, since: float | None) -> float | None:
+        sent.append(since)
+        return 100.0
+
+    driver, _ = _keys_driver(monkeypatch, _record, fetch_clock=lambda: next(clock))
+    driver.type_text("a")
+    driver.type_text("b")
+    assert sent == [None, 10.0]
 
 
 def test_delete_text_sends_count_backspaces_in_one_keyevent() -> None:

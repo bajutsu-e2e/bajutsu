@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0548](BE-0548-android-on-device-key-text-entry.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0548") |
 | Topic | Platform support |
 | Related | [BE-0476](../BE-0476-android-non-ascii-text-entry/BE-0476-android-non-ascii-text-entry.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), [BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol.md), [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md), [BE-0233](../BE-0233-adb-clipboard-fidelity/BE-0233-adb-clipboard-fidelity.md), [BE-0489](../BE-0489-paste-step/BE-0489-paste-step.md) |
@@ -150,6 +150,9 @@ status after some keys may already have landed. A fallback would then enter thos
 and a missing focus both precede every injection, so nothing has landed yet. They still fail the
 step, because the fallback would meet the same state and enter nothing useful.
 
+A request that never left the computer is not a refusal. The server saw nothing, so no key can
+arrive twice. The driver types such an entry with `input text`.
+
 A confirmed reply sets the read barrier from the returned mark, as a confirmed tap does. An
 unconfirmed reply arms the catch-up barrier that pans and `delete_text` already arm.
 Today's 7-bit entry arms no barrier at all.
@@ -192,14 +195,20 @@ would leave a typed secret on the device.
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Add `POST /keys` to the resident server, with the screen and focus waits and synchronous
+- [x] Add `POST /keys` to the resident server, with the screen and focus waits and synchronous
   injection.
-- [ ] Confirm the entry with the newest `TYPE_VIEW_TEXT_CHANGED` event after idle.
-- [ ] Route 7-bit text to the new endpoint in the driver, with the 404 fallback and the barrier.
-- [ ] Add unit tests for the route table, the fallback, and the lost-reply warning.
+- [x] Confirm the entry with the newest `TYPE_VIEW_TEXT_CHANGED` event after idle.
+- [x] Route 7-bit text to the new endpoint in the driver, with the 404 fallback and the barrier.
+- [x] Add unit tests for the route table, the fallback, and the lost-reply warning.
 - [ ] Run `text_entry_android` and a 7-bit password-field entry on both showcase apps.
 - [ ] Measure a 7-bit `type` step with the step-latency benchmark before and after the change.
-- [ ] Update the driver documentation and the server README in both languages.
+- [x] Update the driver documentation and the server README in both languages.
+
+Log:
+
+- 2026-12-01: Added `/keys` and routed 7-bit text to it, with unit tests and docs. A request that
+  never left the computer now falls back to `input text`. The on-device run is still open. So is the
+  measurement, because the benchmark it names does not exist yet.
 
 ## References
 

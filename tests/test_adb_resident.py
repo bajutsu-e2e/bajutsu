@@ -21,6 +21,7 @@ from pathlib import Path
 import pytest
 
 from bajutsu.common.backend_cli import adb, adb_resident
+from bajutsu.common.backend_cli.adb_resident import Keepalive
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.adb import (
     ActOutcome,
@@ -29,6 +30,7 @@ from bajutsu.common.drivers.adb import (
     AdbActUnsupported,
     AdbGestureRejected,
     AdbResidentError,
+    AdbResidentUnreachable,
     HierarchyRead,
     elements_with_identities,
     parse_hierarchy,
@@ -137,6 +139,12 @@ class _SourceHandler(http.server.BaseHTTPRequestHandler):
     last_type_path: str | None = None  # the full POST /type target the client last sent
     last_type_body: bytes | None = None  # the body of that request
 
+    keys_status = 200  # what POST /keys answers
+    keys_publish: str | None = None  # its X-Bajutsu-Act-Publish header, when set
+    keys_drop_reply = False  # accept the request, then hang up without answering
+    last_keys_path: str | None = None  # the full POST /keys target the client last sent
+    last_keys_body: bytes | None = None  # the body of that request
+
     gesture_status = 200  # what POST /gesture answers
     gesture_drop_reply = False  # accept the request, then hang up without answering
     last_gesture_path: str | None = None  # the full POST /gesture target the client last sent
@@ -147,6 +155,9 @@ class _SourceHandler(http.server.BaseHTTPRequestHandler):
             return
         if self.path.split("?", 1)[0] == "/gesture":
             self._do_gesture()
+            return
+        if self.path.split("?", 1)[0] == "/keys":
+            self._do_keys()
             return
         if self.path.split("?", 1)[0] != "/act":
             self.send_error(404)
@@ -160,6 +171,19 @@ class _SourceHandler(http.server.BaseHTTPRequestHandler):
         self.send_header("Content-Length", "0")
         if self.act_publish is not None:
             self.send_header(adb_resident._ACT_PUBLISH_HEADER, self.act_publish)
+        self.end_headers()
+
+    def _do_keys(self) -> None:
+        type(self).last_keys_path = self.path
+        type(self).last_keys_body = self.rfile.read(int(self.headers["Content-Length"]))
+        if self.keys_drop_reply:
+            self.close_connection = True
+            self.wfile.close()
+            return
+        self.send_response(self.keys_status)
+        self.send_header("Content-Length", "0")
+        if self.keys_publish is not None:
+            self.send_header(adb_resident._ACT_PUBLISH_HEADER, self.keys_publish)
         self.end_headers()
 
     def _do_gesture(self) -> None:
@@ -222,6 +246,12 @@ def _serve_once(status: int = 200, mark: str | None = None) -> tuple[int, http.s
     server = http.server.HTTPServer(("127.0.0.1", 0), _SourceHandler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server.server_port, server
+
+
+def _closed_port() -> int:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return int(probe.getsockname()[1])
 
 
 def test_fetch_source_reads_the_hierarchy_over_http() -> None:
@@ -1536,3 +1566,93 @@ def test_start_returned_fetch_carries_the_heads_up_banner(tmp_path: Path) -> Non
     assert read.heads_up.text == "Showcase notification — A heads-up banner over the app"
     assert read.root is not None
     assert not [n for n in read.root.iter("node") if n.get("package") == "com.android.systemui"]
+
+
+# --- POST /keys: 7-bit text typed as key events on the device (BE-0548) ---
+
+
+@pytest.mark.parametrize(("header", "published"), [("812", 812.0), (None, None)])
+def test_press_keys_returns_the_text_change_mark_only_when_the_server_saw_one(
+    header: str | None, published: float | None
+) -> None:
+    port, server = _serve_once()
+    _SourceHandler.keys_publish = header
+    try:
+        assert adb_resident.press_keys(port, "s3cret", 42.0) == published
+    finally:
+        _SourceHandler.keys_publish = None
+        server.shutdown()
+    # The text crosses in the body only, for the reason `/type`'s does.
+    assert _SourceHandler.last_keys_path == "/keys?budgetMs=3500&since=42.0"
+    assert base64.b64decode(_SourceHandler.last_keys_body or b"") == b"s3cret"
+
+
+@pytest.mark.parametrize(
+    ("status", "error", "match"),
+    [
+        (404, AdbActUnsupported, "no /keys endpoint"),
+        (409, AdbResidentError, "HTTP 409"),
+        (422, AdbResidentError, "HTTP 422"),
+        (500, AdbResidentError, "HTTP 500"),
+    ],
+)
+def test_press_keys_maps_each_answer_to_its_fault(
+    status: int, error: type[Exception], match: str
+) -> None:
+    port, server = _serve_once()
+    _SourceHandler.keys_status = status
+    try:
+        with pytest.raises(error, match=match) as raised:
+            adb_resident.press_keys(port, "abc")
+    finally:
+        _SourceHandler.keys_status = 200
+        server.shutdown()
+    # An answered refusal must never read as "nothing was sent", which would let the driver retype.
+    assert not isinstance(raised.value, AdbResidentUnreachable)
+
+
+@pytest.mark.parametrize("keepalive", [False, True])
+def test_press_keys_names_a_request_that_never_left(keepalive: bool) -> None:
+    with pytest.raises(AdbResidentUnreachable):
+        adb_resident.press_keys(
+            _closed_port(), "abc", timeout=0.2, keepalive=Keepalive() if keepalive else None
+        )
+
+
+def test_press_keys_reports_a_lost_reply_as_uncertain() -> None:
+    port, server = _serve_once()
+    _SourceHandler.keys_drop_reply = True
+    try:
+        with pytest.raises(AdbActUncertain, match="sent but its reply was lost"):
+            adb_resident.press_keys(port, "abc")
+    finally:
+        _SourceHandler.keys_drop_reply = False
+        server.shutdown()
+
+
+def test_the_lease_channel_hands_keys_to_the_keys_probe(tmp_path: Path) -> None:
+    server_apk, test_apk = tmp_path / "s.apk", tmp_path / "t.apk"
+    server_apk.write_bytes(b"s")
+    test_apk.write_bytes(b"t")
+    typed: list[tuple[int, str, float | None]] = []
+
+    def _probe(port: int, text: str, since: float | None) -> float | None:
+        typed.append((port, text, since))
+        return 9.0
+
+    resident = adb_resident.ResidentServer(
+        "S",
+        run=lambda argv: "4321\n" if "forward" in argv else "",
+        spawn=lambda argv: _FakeProc(),
+        fetch=lambda port, since: HierarchyRead("<hierarchy/>"),
+        keys_probe=_probe,
+        server_apk=server_apk,
+        test_apk=test_apk,
+    )
+    press = resident.start().press_keys
+    assert press is not None
+    assert press("abc", 7.0) == 9.0
+    assert typed == [(4321, "abc", 7.0)]
+    resident.stop()
+    with pytest.raises(AdbResidentUnreachable, match="stopped"):
+        press("abc", None)
