@@ -157,7 +157,7 @@ runner は各シナリオを actuator の能力と照合します（`bajutsu/com
   `expect`、ステップの `assert`、`if` と `interrupts` の条件、`web:` / `app:` ブロックの中、
   `interrupts` の復旧ステップのどこにあっても見つけます。そのため、iOS の WebView コンテキストも拒否されます。
 - `tap` / `doubleTap` / `longPress` の `css` セレクタは `cssSelector` を必要とします（web 専用。BE-0525）。
-  検査の範囲は `web:` / `app:` ブロックと `interrupts` の復旧ステップの中まで。iOS の WebView コンテキストもアプリをまたぐコンテキストも、CSS を解決しないため。
+  検査の範囲は `web:` / `app:` ブロックと `interrupts` の復旧ステップの中まで。iOS の WebView コンテキストもアプリをまたぐコンテキストも CSS を解決せず、どちらのブロックの中でも拒否の対象。
 - `select` / `copy` / `paste` は `textSelection`（全選択と、クリップボードへのコピーとペースト）を必要とします。
   web コンテキストはこれらについて座標専用で、3 つとも拒否します。
   `delete` / `clear` は、どのバックエンドも `delete_text` を実現できるので門にしません。

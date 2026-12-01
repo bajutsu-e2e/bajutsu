@@ -87,7 +87,7 @@ The field conflicts with the id-first policy, which is why it sits in its own it
 Log:
 
 - Proposed.
-- [#2680](https://github.com/bajutsu-e2e/bajutsu/pull/2680) — Shipped all six units in one change. The change departs from the design text in four
+- [#2680](https://github.com/bajutsu-e2e/bajutsu/pull/2680), 2026-12-01: Shipped all six units in one change. The change departs from the design text in four
   places, to fit today's tree:
   - The allow-list is a type. A new `PointSelector` subclass carries `css` and `timeout` for the
     three point actions. The plain `Selector` refuses both keys, so a new action or assertion refuses
