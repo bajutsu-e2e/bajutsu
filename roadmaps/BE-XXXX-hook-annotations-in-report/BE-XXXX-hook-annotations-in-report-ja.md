@@ -10,7 +10,7 @@
 | 状態 | **承認済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
 | トピック | Verification & coverage |
-| 関連 | [BE-0040](../BE-0040-ai-assertions/BE-0040-ai-assertions-ja.md), [BE-0099](../BE-0099-webhook-run-notifications/BE-0099-webhook-run-notifications-ja.md), [BE-0196](../BE-0196-ai-usage-cost-ledger/BE-0196-ai-usage-cost-ledger-ja.md), [BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary-ja.md), [BE-0392](../BE-0392-scenario-before-after-hooks/BE-0392-scenario-before-after-hooks-ja.md), [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks-ja.md), [BE-0501](../BE-0501-scenario-command-hooks/BE-0501-scenario-command-hooks-ja.md) |
+| 関連 | [BE-0040](../BE-0040-ai-assertions/BE-0040-ai-assertions-ja.md), [BE-0099](../BE-0099-webhook-run-notifications/BE-0099-webhook-run-notifications-ja.md), [BE-0196](../BE-0196-ai-usage-cost-ledger/BE-0196-ai-usage-cost-ledger-ja.md), [BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary-ja.md), [BE-0392](../BE-0392-scenario-before-after-hooks/BE-0392-scenario-before-after-hooks-ja.md), [BE-0452](../BE-0452-target-config-restructure/BE-0452-target-config-restructure-ja.md), [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks-ja.md), [BE-0492](../BE-0492-worker-command-execution-policy/BE-0492-worker-command-execution-policy-ja.md), [BE-0501](../BE-0501-scenario-command-hooks/BE-0501-scenario-command-hooks-ja.md) |
 <!-- /BE-METADATA -->
 
 ## はじめに
@@ -45,9 +45,16 @@ run の合否は、決定的な assertion だけで決まります。一方で�
 
 ディレクトリは `sandbox` の下でも使えます。[BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks-ja.md) は、`sandbox` で `BAJUTSU_RUN_DIR` を未設定にし、raw の `out/` 領域を書き込み可能でマウントします。注釈のディレクトリはこの `out/` 領域の下に作ります。Bajutsu は `BAJUTSU_ANNOTATIONS_DIR` を、コンテナ内でのパスに書き換えます。`BAJUTSU_OUTPUT` のファイルと同じく、Bajutsu はこのディレクトリをコンテナのユーザーに引き渡します（`grant_container_access`）。そのため、ワーカーが root のときに `nobody` で動くコンテナからも書き込めます。
 
-`sandbox` の下でも、レビューするツールは証跡を読めます。コンテナは run 全体で 1 つなので、Bajutsu はコンテナの起動時に run のディレクトリを読み取り専用でマウントします。Bajutsu は、コンテナを起動する前に run のディレクトリを所有者のみの権限で作成します（`prepare_run_dir`）。bind mount の元が存在しないと、Docker が root の所有で作成してしまうからです。`BAJUTSU_RUN_DIR` をコンテナ内のパスに設定するのは、`afterScenario` と `afterRun` のエントリだけです。このマウントがなければ、ツールは注釈を書けても、レビュー対象のスクリーンショットを開けません。読み取り専用なので、コンテナから証跡を書き換えることはできません。マウントは、フェーズを問わずコンテナが実行するすべてのエントリから読めます。この変数は after フェーズのエントリに場所を伝えるもので、アクセスを制限するものではありません。
+**`sandbox` で証跡を読めるかは、ワーカーが決めます。** [BE-0492](../BE-0492-worker-command-execution-policy/BE-0492-worker-command-execution-policy-ja.md) の `sandbox` モードは、信頼しない config のコマンドをホストから隔離します。一方、run の証跡には、Bajutsu がマスクせずに書き出すスクリーンショット、動画、アーカイブが含まれます。コンテナは外向きの通信もできます。そのため、run のディレクトリを読めるコマンドは、証跡を外部へ送れます。この理由から、config の側ではマウントを有効にできません。`worker.yaml` に、config の提供元（`uploaded`、`remote`、`operator`）を並べる任意の一覧 `sandboxEvidence` を追加します。デフォルトは空です。
 
-ワーカーが root で動くときは、マウントしません。このときコンテナは `nobody` で動き、所有者のみが読める run のディレクトリを `nobody` は読めないからです。Bajutsu はマウントを省き、`BAJUTSU_RUN_DIR` と `BAJUTSU_SCENARIO_DIR` を渡さずに警告を出します。フックは注釈を書けますが、証跡は読めません。
+一覧にある提供元には、run のディレクトリを読み取り専用でマウントします。マウントするのはターゲットのコンテナを起動するときで、コンテナは run の終わりまで使います。Bajutsu は先に、run のディレクトリを所有者のみの権限で作成します（`prepare_run_dir`）。bind mount の元が存在しないと、Docker が root の所有で作成してしまうからです。`BAJUTSU_RUN_DIR` をコンテナ内のパスに設定するのは、`afterScenario` と `afterRun` のエントリだけです。読み取り専用なので、コンテナから証跡を書き換えることはできません。ただし、コンテナが実行するすべてのエントリは、フェーズを問わずマウントを読めます。この変数は after フェーズのエントリに場所を伝えるもので、アクセスを制限するものではありません。
+
+次の 2 つの場合はマウントしません。
+
+- ジョブの提供元が一覧にない場合
+- ワーカーが root で動く場合（`nobody` のコンテナは、所有者のみが読める run のディレクトリを読めません）
+
+どちらの場合も、Bajutsu は `BAJUTSU_RUN_DIR` と `BAJUTSU_SCENARIO_DIR` を渡さずに警告を出します。フックは注釈を書けますが、証跡は読めません。
 
 **シナリオの証跡ディレクトリ。** `afterScenario` のエントリには `BAJUTSU_SCENARIO_DIR` も渡します。run のディレクトリ内にあるそのシナリオのディレクトリで、`sandbox` の下ではコンテナ内のパスです。
 
@@ -85,9 +92,25 @@ run の合否は、決定的な assertion だけで決まります。一方で�
 
 ### 3. 取り込みと保存
 
-エントリが終わると、Bajutsu はディレクトリを読み、ファイルを 1 つずつ検証します。ファイルは、[BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks-ja.md) が raw のログを開くのと同じ方法で開き、シンボリックリンクを含め、通常ファイル以外は拒否します。`<名前>` は安全な単一のパスセグメントだけを受け付け、サブディレクトリは無視します。`skipped` は予約名なので、`skipped.json` は拒否します。拒否したファイルは、スキップしたファイルとして記録します。書き出すのは、解析して検証したオブジェクトです。ファイルの生のテキストは書きません。書き出しには、[BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary-ja.md) が定める artifact の書き込み口の、構造化 JSON 書き込み（`write_json`）を使います。書き込み口は、note に含まれる束縛済みの秘密値をマスクします。書き出し先は、`annotations/[<engine>/]run/<entry>/` か、`annotations/[<engine>/]scenario/<NN-slug>/<entry>/` です。engine の pass、シナリオの証跡 id、エントリの位置で分けるので、エントリや pass どうしが上書きし合うことはありません。その後、raw 領域からそのエントリの注釈ディレクトリを削除します。
+エントリが終わると、Bajutsu はディレクトリを読み、ファイルを 1 つずつ検証します。ファイルは、[BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks-ja.md) が raw のログを開くのと同じ方法で開きます。シンボリックリンクを含め、通常ファイル以外は拒否します。`<名前>` は安全な単一のパスセグメントだけを受け付け、サブディレクトリは無視します。`skipped.json` は予約名なので拒否します。拒否したファイルは、スキップしたファイルとして記録します。
 
-検証に失敗したファイルは、run を失敗させません。Bajutsu はそのファイルを読み飛ばして警告を出し、ファイル名と理由を、そのエントリ自身の `skipped.json` に残します。置き場所は、受け付けた注釈の隣です。run 単位なら `annotations/[<engine>/]run/<entry>/skipped.json` です。シナリオ単位なら `annotations/[<engine>/]scenario/<NN-slug>/<entry>/skipped.json` です。これにより、レポートは何を除外したかを示せます。エントリや pass どうしで一覧が上書きし合うこともありません。フックの記録は `manifest.json` に入るので、この一覧はフックの記録には入れません。
+書き出すのは、解析して検証したオブジェクトです。ファイルの生のテキストは書きません。書き出しには、[BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary-ja.md) が定める artifact の書き込み口の、構造化 JSON 書き込み（`write_json`）を使います。書き込み口は、note に含まれる束縛済みの秘密値をマスクします。その後、raw 領域からそのエントリの注釈ディレクトリを削除します。
+
+書き出し先は、run のディレクトリ内の次のどちらかです。
+
+- run 単位のエントリ：`annotations/run/<owner>/<entry>/`
+- シナリオ単位のエントリ：`annotations/[<pass>/]scenario/<NN-slug>/<owner>/<entry>/`
+
+| 要素 | 意味 |
+|---|---|
+| `<pass>` | matrix の run の 1 回分。`--browsers` では engine、`runsOn` の matrix（[BE-0452](../BE-0452-target-config-restructure/BE-0452-target-config-restructure-ja.md)）では `run-NN`。付くのはシナリオ単位のエントリだけで、matrix でない run では省きます。 |
+| `<NN-slug>` | シナリオの証跡 id。 |
+| `<owner>` | エントリのターゲット。シナリオ自身の一覧（[BE-0501](../BE-0501-scenario-command-hooks/BE-0501-scenario-command-hooks-ja.md)）では、固定の名前 `_scenario`。 |
+| `<entry>` | エントリの名前（コンポーネントのエントリでは `<alias>.<name>`）。名前がなければ、一覧内の位置。 |
+
+現状では、フックのコンテキストに pass が渡るのは `--browsers` の場合だけです。本項目では、`runsOn` の matrix でも `run-NN` を渡します。これにより、エントリ、owner、pass のどれが違っても、上書きは起きません。
+
+検証に失敗したファイルは、run を失敗させません。Bajutsu はそのファイルを読み飛ばして警告を出します。ファイル名と理由は、受け付けた注釈の隣にある、そのエントリ自身の `skipped.json` に残します。これにより、レポートは何を除外したかを示せます。フックの記録は `manifest.json` に入るので、この一覧はフックの記録には入れません。
 
 取り込みはファイルだけで決まる関数です。オフラインの `bajutsu report <run>` による再描画も、保存済みの `annotations/` を読んで同じ欄を表示します。`afterRun` はレポートの組み立てより前に走るので、最初の描画から run 単位の注釈が含まれます。
 
@@ -118,6 +141,8 @@ run の合否は、決定的な assertion だけで決まります。一方で�
 
 **何もしない。** 合否の外のレビューの所見は、run の証跡から離れた別のツールに散らばったままです。
 
+**証跡のマウントを config の側で有効にする。** `hooks.sandbox` のフィールドにすれば、レビューするツールの隣で指定できます。しかし `sandbox` は config を信頼しないための仕組みなので、悪意のある config は自分でそのフィールドを設定します。
+
 **`notify`（[BE-0099](../BE-0099-webhook-run-notifications/BE-0099-webhook-run-notifications-ja.md)）で外へ送る。** Webhook は要約を別の場所へ送ります。所見が run のスクリーンショットから離れるので、読み手は両方を並べて見られません。
 
 **状態の語に `pass` と `fail` を使う。** 検査ツールの出力とは合います。しかし、run の画面に出る `fail` は run の合否として読まれます。中立な 4 つの語に直すには、フックのスクリプトで小さな対応付けをするだけで済み、この誤読を無くせます。
@@ -131,9 +156,10 @@ run の合否は、決定的な assertion だけで決まります。一方で�
 > 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
 > ともに記録します。
 
-- [ ] 経路：`BAJUTSU_ANNOTATIONS_DIR` と `BAJUTSU_SCENARIO_DIR`（`sandbox` の読み取り専用マウントと root での省略、ディレクトリの引き渡しを含む）。
+- [ ] 経路：`afterScenario` と `afterRun` の `BAJUTSU_ANNOTATIONS_DIR`、`afterScenario` の `BAJUTSU_SCENARIO_DIR`。
+- [ ] `sandbox`：ディレクトリの引き渡しと、`sandboxEvidence` にある提供元だけの読み取り専用マウント（root では省略）。
 - [ ] スキーマ、検証、上限。読み飛ばしたファイルは、エントリごとの `skipped.json` に残す。
-- [ ] 書き込み口を通した `annotations/` への取り込みと、オフライン再描画。
+- [ ] 書き込み口を通した `annotations/` への取り込み、`runsOn` の matrix で渡す `run-NN`、オフライン再描画。
 - [ ] レポートと `serve` の欄、および中立な配色。
 - [ ] 合否からの隔離テストと、終了コードの例を含むドキュメント（`docs/` と `docs/ja/`）。
 
