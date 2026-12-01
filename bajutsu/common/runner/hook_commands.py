@@ -409,14 +409,18 @@ def _read_regular(path: Path) -> str | None:
     `O_NOFOLLOW` admits and whose open blocks for as long as no one writes to it. The entry's own
     `timeout` has already been spent by then, so a blocking open would hold the run with nothing
     left to bound it. The flag is a no-op for the regular file this is meant to read.
+
+    The check also precedes `os.fdopen`, which raises on a directory's descriptor instead of
+    returning a file object the check could refuse.
     """
     try:
         fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     except OSError:
         return None
+    if not stat.S_ISREG(os.fstat(fd).st_mode):
+        os.close(fd)
+        return None
     with os.fdopen(fd, encoding="utf-8", errors="replace") as fh:
-        if not stat.S_ISREG(os.fstat(fh.fileno()).st_mode):
-            return None
         return fh.read()
 
 
