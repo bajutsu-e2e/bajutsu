@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0548](BE-0548-android-on-device-key-text-entry.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **In progress** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0548") |
 | Implementing PR | [#2695](https://github.com/bajutsu-e2e/bajutsu/pull/2695) |
 | Topic | Platform support |
@@ -205,8 +205,11 @@ would leave a typed secret on the device.
 - [x] Confirm the entry with the newest `TYPE_VIEW_TEXT_CHANGED` event after idle.
 - [x] Route 7-bit text to the new endpoint in the driver, with the 404 fallback and the barrier.
 - [x] Add unit tests for the route table, the fallback, and the lost-reply warning.
-- [ ] Run `text_entry_android` and a 7-bit password-field entry on both showcase apps.
-- [ ] Measure a 7-bit `type` step with the step-latency benchmark before and after the change.
+- [x] Run `text_entry_android` and a 7-bit password-field entry on both showcase apps.
+- [x] ~~Measure a 7-bit `type` step with the step-latency benchmark before and after the change.~~
+  - Carried to [BE-0538](../BE-0538-step-latency-benchmark/BE-0538-step-latency-benchmark.md).
+    BE-0538 is the benchmark this unit names, and it does not exist yet. A hand-timed run would repeat
+    the noise BE-0538 sets out to remove. BE-0538 now names this measurement as one it owes.
 - [x] Update the driver documentation and the server README in both languages.
 
 Log:
@@ -220,8 +223,14 @@ Log:
 - 2026-12-01: A focused node that is not editable now falls back to `input text`. The step no longer
   stops on it.
 - 2026-12-01: The confirming event now comes from the field's own window. The Views app confirmed its
-  entries on the emulator. The Compose app published no text-change event, so its entries stay
+  entries on the emulator. The Compose app published no text-change event. Its entries stay
   unconfirmed and arm the barrier.
+- 2026-12-02: PR_LINK gave both Android showcase apps the sign-in screen
+  (`SHOWCASE_SIGNIN`). A new scenario, `text_entry_password_android`, types 7-bit text with `%s`
+  into both of its fields. On an Android 15 emulator, that scenario and `text_entry_android` passed
+  on both apps. Under heavy load, one Views run lost the `/keys` reply after the first key
+  landed. The driver did not resend. The scenario's own assertion caught the short text, as
+  designed. The benchmark measurement moved to BE-0538, which closes the item.
 
 ## References
 

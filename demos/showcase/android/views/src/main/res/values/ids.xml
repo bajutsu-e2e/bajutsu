@@ -136,4 +136,12 @@
     <!-- hybrid WebView screen (BE-0482), reached only under SHOWCASE_WEBVIEW -->
     <item name="webview_title" type="id" />
     <item name="webview_host" type="id" />
+
+    <!-- sign-in screen (BE-0548), reached only under SHOWCASE_SIGNIN -->
+    <item name="signin_username" type="id" />
+    <item name="signin_password" type="id" />
+    <item name="signin_passwordLength" type="id" />
+    <item name="signin_submit" type="id" />
+    <item name="signin_value" type="id" />
+    <item name="signin_signedIn" type="id" />
 </resources>

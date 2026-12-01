@@ -254,7 +254,7 @@ demos/showcase e2e-savepassword` は 2 本を順に、それぞれ消去した�
   `wait` ステップを置かない `handleSystemAlert` ステップが、ガードが保存アラートを片付けたあとで
   iOS が上げるプロンプトに答えます（BE-0406）
 
-**Sign In**（`SHOWCASE_SIGNIN`、SwiftUI のみ）：iOS が同じアラートを出すもう 1 つの経路です。ブラウザ
+**Sign In**（`SHOWCASE_SIGNIN`、SwiftUI と Android）：iOS が同じアラートを出すもう 1 つの経路です。ブラウザ
 のページではなく、アプリ自身の `.username` / `.password` のフィールドから出します。`SHOWCASE_GESTURES`
 と同じく起動環境変数で画面ごと差し替えるので、他のシナリオのタブバーは動きません。実測で分かった
 要点が 2 つあります。フィールドは素のビューコントローラに置いた素の `UITextField` であること
@@ -267,6 +267,12 @@ associated domain の仕掛けも要ります。無ければ iOS は何も申し
 - `signin.submit`：サインイン後の画面を push します
 - `signin.value`：`idle` / `signedIn`
 - `signin.signedIn`：push された画面にのみ表示される要素（待てる肯定条件）
+
+Android の Compose 版と Views 版も同じ画面を持ちます（BE-0548）。こちらには AutoFill の仕掛けが無く、
+7-bit の `type` ステップで本物のパスワード欄へ入力するための画面です。送信は push せず、同じ画面で
+`signin.value` を `signedIn` にして `signin.signedIn` を表示します。伏せ字の欄は値が点で読めるので、
+Android 版だけに次の要素を足しています。`text_entry_password_android.yaml` が駆動します。
+- `signin.passwordLength`：パスワード欄が保持する文字数
 
 **System**：ペーストボードの往復で、バックエンドのアプリ内クエリでは本来観測できない状態をミラーします。
 このアプリ自身が書いた値は黙って読み戻せます。別プロセスが仕込んだペーストボードを読むと iOS のペースト同意

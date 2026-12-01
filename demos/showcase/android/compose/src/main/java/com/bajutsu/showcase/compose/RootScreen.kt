@@ -61,6 +61,12 @@ fun RootScreen(model: AppModel) {
         HybridScreen()
         return
     }
+    // BE-0548: the SHOWCASE_SIGNIN launch env swaps the whole five-tab UI for the sign-in screen
+    // (mirroring the iOS RootView). Otherwise the normal tab app (BE-0079) is untouched.
+    if (model.signInMode) {
+        SignInScreen()
+        return
+    }
     Scaffold(
         modifier = Modifier
             .fillMaxSize()

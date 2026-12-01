@@ -149,7 +149,7 @@ SERIAL ?= booted
 # (deterministic stub responses) stays a follow-up.
 E2E_SCENARIOS := smoke firstlook navigation search data_driven relaunch system components modals \
 	controls notices gestures gestures_multitouch permission device extract foreach interrupts \
-	text_entry_android text_selection_android picker_wheel select_photos select_photo_single app_android location_android \
+	text_entry_android text_entry_password_android text_selection_android picker_wheel select_photos select_photo_single app_android location_android \
 	webview open_url_android push push_android
 
 # Raise the condition-wait ceiling for this lane only: the CI x86_64 software-rendered emulator
@@ -177,7 +177,7 @@ E2E_ENV = BAJUTSU_MIN_WAIT_TIMEOUT=$(E2E_WAIT_FLOOR) BAJUTSU_LOG_LEVEL=$(E2E_LOG
 # themselves). Anywhere else no lane resolves it, so a typo in it could never fail (issue #2233).
 # `device.yaml` carries the underscore form, so it joins (verified on a local arm64 emulator).
 E2E_VIEWS_SCENARIOS := smoke firstlook navigation search data_driven relaunch system extract foreach \
-	interrupts device text_entry_android text_selection_android picker_wheel select_photos select_photo_single location_android \
+	interrupts device text_entry_android text_entry_password_android text_selection_android picker_wheel select_photos select_photo_single location_android \
 	webview push push_android
 
 # The wrapper jar IS committed (like any standard Android repo), so a fresh clone builds with no
