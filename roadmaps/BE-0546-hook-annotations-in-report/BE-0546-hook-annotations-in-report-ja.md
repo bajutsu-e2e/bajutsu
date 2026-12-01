@@ -9,6 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0546") |
+| 実装 PR | [#2692](https://github.com/bajutsu-e2e/bajutsu/pull/2692) |
 | トピック | Verification & coverage |
 | 関連 | [BE-0040](../BE-0040-ai-assertions/BE-0040-ai-assertions-ja.md), [BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary-ja.md), [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks-ja.md), [BE-0501](../BE-0501-scenario-command-hooks/BE-0501-scenario-command-hooks-ja.md) |
 <!-- /BE-METADATA -->
@@ -168,6 +169,8 @@ run の `manifest.json` は、フックのエントリの記録をすでに持�
 - [x] 注釈のエントリの終了を合否から外す扱いと、そのテスト。
 - [x] manifest の記録への項目名と終了の状況の追加。
 - [x] report の注釈の欄と、ドキュメント（`docs/` と `docs/ja/`）。
+
+- [#2692](https://github.com/bajutsu-e2e/bajutsu/pull/2692)（2026-12-01）：5 つの単位をすべて実装しました。`annotate` と `files` を追加し、注釈エントリの終了を判定から外しました。ファイルは `annotations/` に収集して安全に配信し、レポートに注釈の欄を追加しました。
 
 ## 参考
 

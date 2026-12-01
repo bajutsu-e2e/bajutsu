@@ -9,6 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0546") |
+| Implementing PR | [#2692](https://github.com/bajutsu-e2e/bajutsu/pull/2692) |
 | Topic | Verification & coverage |
 | Related | [BE-0040](../BE-0040-ai-assertions/BE-0040-ai-assertions.md), [BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary.md), [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md), [BE-0501](../BE-0501-scenario-command-hooks/BE-0501-scenario-command-hooks.md) |
 <!-- /BE-METADATA -->
@@ -165,6 +166,9 @@ A test pins this isolation. It runs one scenario four times. The first run has n
 - [x] Keeping an annotation entry's ending off the verdict, with its test.
 - [x] The name and the ending in the manifest record.
 - [x] The report panel and the documentation (`docs/` and `docs/ja/`).
+
+- [#2692](https://github.com/bajutsu-e2e/bajutsu/pull/2692) — 2026-12-01: all five units. Added the `annotate` and `files` keys. An annotation entry's ending stays off the verdict.
+  Attached files land under `annotations/`, and `serve` sandboxes them. The report gained the panel.
 
 ## References
 
