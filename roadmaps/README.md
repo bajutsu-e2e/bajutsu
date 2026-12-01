@@ -15,9 +15,10 @@
 > (one BE ID per item). Add unformed thoughts to [Unsorted ideas](#unsorted-ideas) first, then
 > promote them to a numbered item once the scope is clear.
 >
-> - **Every item's status** (Implemented, In progress, Approved, Deferred, or Rejected) lives on
->   the [roadmap dashboard](https://bajutsu-e2e.github.io/bajutsu/api/roadmap.html), not on this
->   page. There you can browse, filter, and search every item, grouped by topic with live progress
+> - **Every item's status** lives on the
+>   [roadmap dashboard](https://bajutsu-e2e.github.io/bajutsu/api/roadmap.html), not on this page.
+>   An item moves from Approved through In progress to Implemented, or ends as Deferred or Rejected.
+>   The dashboard lets you browse, filter, and search every item, grouped by topic with live progress
 >   bars. This page covers what a roadmap item *is* and how to add one, never a snapshot of who stands
 >   where.
 > - **What exists today**, as prose rather than a per-item list, is in
@@ -39,12 +40,14 @@ editing to reflect it.
 
 ## Not adopting (already covered / out of scope)
 
-- **Change history / version management**: already covered, since scenarios are YAML under git.
-- **Cloud device farm / real-device execution as the *default***: the deterministic core stays local-first and CI-friendly (Simulator, headless browser, emulator), not real hardware or device clouds ([DESIGN §1](../DESIGN.md)). Hosted device-cloud execution is not the default, but it is no longer flatly out of scope: it is tracked as opt-in proposals under *Device-cloud execution*. Multi-platform likewise lives under the *Platform support* items.
-- **Per-step screenshots / UI tree on error / device logs**: already covered by the evidence subsystem (capturePolicy + the `result:error` safety net).
-- **NL→test generation (Autopilot equivalent)**: overlaps with the existing `record` + the *Authoring experience* items.
-- **Scheduling / Slack / TestRail integration**: the domain of the CI / notification layer. Low priority (separately, if needed).
-- **Automatic retry of failed tests**: in tension with determinism-first (no fixed sleeps, condition waits). Retry can hide flakiness, so if adopted at all it should be limited to quarantine use and needs careful consideration.
+| Idea | Why we do not adopt it |
+|---|---|
+| **Change history / version management** | Already covered, since scenarios are YAML files under Git. |
+| **Cloud device farm / real-device runs as the *default*** | The deterministic core stays local-first and friendly to continuous integration (CI): Simulator, headless browser, and emulator, not real hardware or device clouds ([DESIGN §1](../DESIGN.md)). Hosted device-cloud runs are not the default. They are no longer flatly out of scope either: opt-in proposals under the device-cloud topic track them. The *Platform support* items likewise hold multi-platform work. |
+| **Per-step screenshots / UI tree on error / device logs** | The evidence subsystem already covers these through `capturePolicy` and the `result:error` safety net. |
+| **Natural-language-to-test generation (Autopilot equivalent)** | Overlaps with the existing `record` command and the *Authoring experience* items. |
+| **Scheduling / Slack / TestRail integration** | Belongs to the CI and notification layer. Low priority, to handle separately if needed. |
+| **Automatic retry of tests that did not pass** | Conflicts with determinism first: no fixed sleeps, condition waits alone. A retry can hide flakiness. Any adoption should stay limited to quarantine use and needs careful thought first. |
 
 ---
 
@@ -52,11 +55,25 @@ editing to reflect it.
 
 > Add unformed thoughts here. Promote them to a numbered BE item later.
 
-- **Selecting among a project's past config bindings, not only its current one.** A project holds
-  one active config-source binding at a time
-  ([BE-0225](BE-0225-config-project-hub/BE-0225-config-project-hub.md)). The binding already goes
-  through durable, content-addressed storage
-  ([BE-0243](BE-0243-upload-bundle-durable-storage/BE-0243-upload-bundle-durable-storage.md),
-  [BE-0268](BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts.md)), and that storage
-  could support a history list and a way to rebind to an earlier entry. No such list or rollback UI
-  exists yet.
+- **Selecting among a project's past config bindings, not only its current one**. A project holds
+  one active config-source binding at a time. [BE-0225](BE-0225-config-project-hub/BE-0225-config-project-hub.md)
+  defines that binding. The binding already goes through durable, content-addressed storage, which
+  [BE-0243](BE-0243-upload-bundle-durable-storage/BE-0243-upload-bundle-durable-storage.md) and
+  [BE-0268](BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts.md) built. That
+  storage could support a history list and a way to rebind to an earlier entry. No such list or
+  rollback UI exists yet.
+- **Compressing the Android resident server's tree replies on a remote device**. Each read through
+  that server returns the whole view hierarchy as uncompressed XML. The Android step-latency report
+  of [BE-0407](BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md)
+  puts one dump at 50–200 KB. That figure is an estimate, not a measurement. A mutating step reads
+  the tree at least three times. On a local emulator, those bytes cross the loopback interface and
+  cost little. A device-cloud lease sends the same bytes over a network link instead. Bajutsu reaches
+  such a lease through `adb connect`
+  ([BE-0236](BE-0236-device-cloud-provider-abstraction/BE-0236-device-cloud-provider-abstraction.md)).
+  In one possible design, the driver sends `Accept-Encoding: gzip` with each read. The server then
+  compresses any `GET /source` body above a size threshold. The decoded XML matches the uncompressed
+  reply byte for byte, so determinism holds. Nobody has measured a remote lease yet. The step's
+  `after.png` screen capture also crosses the same link. Promote the idea once a benchmark shows tree
+  transfer on the critical path of a remote lease.
+  [BE-0538](BE-0538-step-latency-benchmark/BE-0538-step-latency-benchmark.md) proposes that
+  step-latency benchmark.
