@@ -21,7 +21,8 @@ class Wait(_Model):
 
     for_: Selector | None = Field(default=None, alias="for")
     # settled = wait until the screen stops changing (best-effort; for transition settle)
-    until: Literal["screenChanged", "settled"] | Gone | WaitRequest | None = None
+    # renderSettled = wait until the rendered screen stops changing (strict; BE-0547)
+    until: Literal["screenChanged", "settled", "renderSettled"] | Gone | WaitRequest | None = None
     timeout: float
 
     @model_validator(mode="after")

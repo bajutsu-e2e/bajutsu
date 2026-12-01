@@ -293,9 +293,25 @@ def write_wait_diagnostic(
     false: a `for` wait returns the instant the element matches, so a timeout means it was never
     queryable across the recorded polls. Pure diagnosis — never a verdict input (prime directive 1).
 
+    A `renderSettled` wait (BE-0547) reads no tree, so its `render-settle.json` holds the trace
+    alone, and is written whatever the outcome.
+
     Returns:
         The artifact name, relative to the run dir.
     """
+    if trace.render:
+        name = f"{prefix}/render-settle.json"
+        writer.write_json(
+            name,
+            {
+                "timeoutSeconds": trace.timeout_s,
+                "captures": trace.polls,
+                "onsetExit": trace.onset_exit,
+                "quietComparisons": trace.quiet_comparisons,
+                "maxChangedFraction": trace.max_changed_fraction,
+            },
+        )
+        return name
     # The tree is masked structurally here rather than by the sink's free-text pass, because it is
     # only one field of a larger document — the sink's element entry point takes a whole tree.
     els = writer.redactor.redact_elements(elements)

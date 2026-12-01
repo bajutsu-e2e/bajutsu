@@ -8,7 +8,7 @@ from typing import Any
 
 from pydantic import Field, ValidationError, model_validator
 
-from bajutsu.common.scenario import Interrupt, tip_kit_entry
+from bajutsu.common.scenario import Interrupt, RenderSettle, tip_kit_entry
 from bajutsu.common.scenario.step_walk import nested_steps
 
 from ._model import _Model
@@ -21,7 +21,7 @@ from .platform.ios import IosDriver, IosRunsOn
 from .platform.registry import schema_for, validate_group
 from .services import Services
 
-# The nine keys a target accepts, in the order the documentation lists them.
+# The ten keys a target accepts, in the order the documentation lists them.
 TARGET_KEYS: tuple[str, ...] = (
     "platform",
     "subject",
@@ -32,6 +32,7 @@ TARGET_KEYS: tuple[str, ...] = (
     "evidence",
     "paths",
     "ai",
+    "renderSettle",
 )
 
 # A key a target no longer accepts, and where its value goes now. The loader reads none of them, so
@@ -123,6 +124,8 @@ class TargetConfig(_Model):
     paths: Paths = Field(default_factory=Paths)
     # Per-target AI provider/model/endpoint/key (BE-0047), overriding `defaults.ai` field by field.
     ai: AiSettings | None = None
+    # Thresholds of the rendered-screen settle signal (BE-0547), for this app alone.
+    render_settle: RenderSettle = Field(default_factory=RenderSettle, alias="renderSettle")
 
     @model_validator(mode="after")
     def _attribute_needs_web(self) -> TargetConfig:

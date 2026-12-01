@@ -207,6 +207,13 @@ _open_url_locations = _deep_step_locations(lambda s: s.open_url is not None)
 _set_viewport_locations = _deep_step_locations(lambda s: s.set_viewport is not None)
 
 
+# Deep, so a wait inside a block or an interrupt's recovery is refused before the lease too
+# (BE-0547): no backend falls back to a weaker signal.
+_render_settled_locations = _deep_step_locations(
+    lambda s: s.wait is not None and s.wait.until == "renderSettled"
+)
+
+
 def _press_steps(sc: Scenario) -> Iterator[tuple[str, Step, bool]]:
     """Every `press` step with its path, and whether it sits inside a `web:` block (BE-0527).
 
@@ -371,6 +378,11 @@ _REQUIREMENTS = (
         base.Capability.CSS_SELECTOR,
         "css selector (tap / doubleTap / longPress by CSS; web only, not supported on iOS / Android)",
         _css_selector_locations,
+    ),
+    _Requirement(
+        base.Capability.RENDER_GRID,
+        "wait until renderSettled (the rendered screen; iOS Simulator and Android only)",
+        _render_settled_locations,
     ),
     _Requirement(
         base.Capability.PICKER_WHEEL,

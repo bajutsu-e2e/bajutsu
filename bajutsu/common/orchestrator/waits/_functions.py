@@ -21,12 +21,13 @@ from bajutsu.common.orchestrator.types import (
     selector_names_button,
     undeclared_interruption_note,
 )
-from bajutsu.common.scenario import Gone, SystemAlertRole, Wait, WaitRequest
+from bajutsu.common.scenario import Gone, RenderSettle, SystemAlertRole, Wait, WaitRequest
 from bajutsu.common.scenario.system_alerts import TITLE_MARKER
 
 from ._alert_guard_gate import _AlertGuardGate
 from ._heartbeat import _Heartbeat
 from ._shared import WaitTick, _logger
+from .render_settle import ActuationMark, wait_render_settled
 from .resolving_reads import ResolvingReads
 from .wait_trace import WaitTrace
 
@@ -85,7 +86,7 @@ def describe_wait(w: Wait) -> str:
         return f"until gone {assertions.sel_str(w.until.gone)}"
     if isinstance(w.until, WaitRequest):
         return f"until request {assertions.request_label(w.until.request)}"
-    return f"until {w.until}"  # "settled" | "screenChanged"
+    return f"until {w.until}"  # "settled" | "renderSettled" | "screenChanged"
 
 
 def _timeout_floor() -> float:
@@ -476,6 +477,8 @@ def _wait(  # noqa: C901, PLR0911, PLR0912
     on_interrupt_poll: Callable[[list[base.Element]], bool] | None = None,
     cancelled: CancelSource = not_cancelled,
     resolving: ResolvingReads | None = None,
+    render_settle: RenderSettle | None = None,
+    actuation_mark: ActuationMark | None = None,
 ) -> tuple[bool, str, list[base.Element] | None]:
     """Condition wait. Polls query() (or the observed network) until satisfied instead
     of a fixed sleep.
@@ -523,6 +526,10 @@ def _wait(  # noqa: C901, PLR0911, PLR0912
     satisfied nor timed out, and the scenario is over either way. The condition check comes first, so
     a wait already satisfied on that poll still passes.
 
+    `render_settle` and `actuation_mark` (BE-0547) are the `renderSettled` branch's thresholds
+    (the target's `renderSettle`; None reads the schema defaults) and the moment the last actuating
+    step returned. That branch reads no tree.
+
     Returns `(ok, reason, tree)` where `tree` is the last screen the wait queried — the settled
     device state, since nothing actuates in a wait. The caller reuses it as the step's `after`
     snapshot instead of re-querying (BE-0259). It is `None` for the `request` variant, which polls
@@ -531,12 +538,27 @@ def _wait(  # noqa: C901, PLR0911, PLR0912
     timeout = _effective_timeout(w)
     start = clock.now()
     deadline = start + timeout
-    driver, gate = _wait_gate(driver, clock, alert_guard, resolving)
     hb = _Heartbeat(on_tick, deadline) if on_tick is not None else None
     if hb is not None:
         # Fire once up front so the awaited condition is shown even for a wait that resolves on its
         # first poll (the common fast case), before any per-loop tick has had a chance to run.
         hb.tick(start)
+    if w.until == "renderSettled":
+        # Before the gate: this branch captures pixels through the unwrapped driver and never reads a
+        # tree, so there is nothing for the alert guard or a resolving read to watch.
+        ok, reason = wait_render_settled(
+            driver,
+            render_settle or RenderSettle(),
+            timeout,
+            clock,
+            mark=actuation_mark,
+            transitions=transitions,
+            cancelled=cancelled,
+            hb=hb,
+            trace=trace,
+        )
+        return ok, reason, None
+    driver, gate = _wait_gate(driver, clock, alert_guard, resolving)
     if w.for_ is not None:
         target = w.for_.as_selector()
         if trace is not None:
