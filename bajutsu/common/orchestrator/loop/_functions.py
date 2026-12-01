@@ -32,6 +32,7 @@ from bajutsu.common.mailbox import UnknownNewestError, extract_value, select
 from bajutsu.common.orchestrator.actions import _do_action, handle_system_alert_selector
 from bajutsu.common.orchestrator.actions.handlers.http import _do_http
 from bajutsu.common.orchestrator.actions.handlers.parallel import _do_parallel
+from bajutsu.common.orchestrator.actions.handlers.scroll import render_settle_scope
 from bajutsu.common.orchestrator.actions.handlers.totp import generator_key
 from bajutsu.common.orchestrator.control_channel import (
     ControlChannelError,
@@ -708,14 +709,16 @@ def _run_step_body(
         # Here rather than in the handler, like `sleep`: the wait needs the clock and the cancel
         # source, which the action-handler signature carries neither of (BE-0474).
         _align_step_window(step, bindings, clock, cancelled, warnings)
-        _do_action(
-            _action_driver(driver, resolving),
-            step,
-            relaunch,
-            control,
-            bindings,
-            selection,
-        )
+        # A `scroll`, or a `tap`'s scroll recovery, judges the rendered screen by this (BE-0547).
+        with render_settle_scope(render_settle):
+            _do_action(
+                _action_driver(driver, resolving),
+                step,
+                relaunch,
+                control,
+                bindings,
+                selection,
+            )
         # Four branches return from this block; hoisting only the last into an `else` would suggest
         # the other three are not on the success path.
         return True, "", [], None  # noqa: TRY300

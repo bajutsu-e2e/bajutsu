@@ -27,7 +27,7 @@ from bajutsu.common.orchestrator.actions.handlers.scroll import (
     _settled_render,
     _unclipped,
 )
-from bajutsu.common.scenario import Scroll, Step, load_scenarios
+from bajutsu.common.scenario import RenderSettle, Scroll, Step, load_scenarios
 
 _ROW_H = 90.0
 _VIEWPORT: base.Point = (300.0, 800.0)
@@ -393,6 +393,83 @@ def test_the_bound_stays_silent_about_observation_when_the_region_was_observable
             driver, Step(scroll=Scroll.model_validate({"to": {"id": "row.99"}, "maxScrolls": 2}))
         )
     assert "could not be observed" not in str(failure.value)
+
+
+# --- the render grid in place of the checksum (BE-0547) ---
+
+
+class _GridDriver(_ClippedDriver):
+    """The clipped region above on a backend with the render grid, beside a caret that blinks.
+
+    The grid is 10 x 10 cells over the whole screen. Content paints its first 90 cells from the scroll
+    offset, and the caret flips one cell on every capture.
+    """
+
+    def __init__(self, content_h: float) -> None:
+        super().__init__(content_h=content_h)
+        self.captured = 0
+
+    def capabilities(self) -> set[str]:
+        return {*super().capabilities(), base.Capability.RENDER_GRID}
+
+    def render_grid(self, cell_points: int) -> base.RenderGrid:
+        self.captured += 1
+        shade = int(self._scroll_offset[1]) % 200
+        caret = 255 if self.captured % 2 else 0
+        return base.RenderGrid(
+            cell_points=cell_points,
+            columns=10,
+            rows=10,
+            luma=bytes([shade] * 90 + [0] * 9 + [caret]),
+            captured_at=self.captured,
+        )
+
+    def render_clock_ms(self) -> int | None:
+        return None
+
+    def screenshot(self, path: str) -> None:
+        # A caret keeps the exact checksum moving, which is why the checksum could not judge this.
+        self.captured += 1
+        Path(path).write_bytes(f"offset={self._scroll_offset} frame={self.captured}".encode())
+
+
+def _scroll_missing(driver: FakeDriver) -> str:
+    with pytest.raises(base.ElementNotFound) as failure:
+        _do_action(
+            driver, Step(scroll=Scroll.model_validate({"to": {"id": "missing"}, "maxScrolls": 4}))
+        )
+    return str(failure.value)
+
+
+def test_the_grid_ends_a_region_a_blinking_caret_would_have_hidden() -> None:
+    driver = _GridDriver(content_h=_VIEWPORT[1])
+    assert "neither the region nor the rendered screen" in _scroll_missing(driver)
+    assert _scroll_count(driver) == 2
+
+
+def test_the_grid_still_sees_a_region_that_keeps_moving() -> None:
+    driver = _GridDriver(content_h=40_000.0)
+    assert "end of content" not in _scroll_missing(driver)
+
+
+def test_a_grid_the_lease_cannot_capture_falls_back_to_the_checksum() -> None:
+    class _NoGrid(_GridDriver):
+        def render_grid(self, cell_points: int) -> base.RenderGrid:
+            raise base.UnsupportedAction("no resident server")
+
+        def screenshot(self, path: str) -> None:
+            Path(path).write_bytes(b"still")
+
+    driver = _NoGrid(content_h=_VIEWPORT[1])
+    assert "neither the region nor the rendered screen" in _scroll_missing(driver)
+
+
+def test_the_scope_hands_the_targets_thresholds_to_the_loop() -> None:
+    # A threshold below the caret's one cell in a hundred keeps the screen from ever settling.
+    driver = _GridDriver(content_h=_VIEWPORT[1])
+    strict = RenderSettle(regionQuietArea=0.001, regionOnsetArea=0.001)
+    with scroll.render_settle_scope(strict):
+        assert "end of content" not in _scroll_missing(driver)
 
 
 # --- the checksum the blind region rests on (BE-0329 unit 4) ---

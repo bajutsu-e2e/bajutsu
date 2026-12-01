@@ -25,10 +25,13 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import math
 import tempfile
 import time
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 from typing import NamedTuple
 
@@ -39,7 +42,7 @@ from bajutsu.common.orchestrator.actions.handlers._gesture_math import (
     _SWIPE_FRACTION,
     _scroll_gesture,
 )
-from bajutsu.common.scenario import Step
+from bajutsu.common.scenario import RenderSettle, Step
 
 _logger = logging.getLogger(__name__)
 
@@ -77,6 +80,21 @@ _MIN_STEP_FRACTION = _SWIPE_FRACTION
 # catching up is noticed promptly, and irrelevant on a backend that reports no lag — there the
 # re-read loop never runs at all.
 _CHANGE_POLL_S = 0.1
+
+# The current target's `renderSettle` (BE-0547), set by the step loop around each step's body. A
+# context value rather than an argument, since the loop is also reached from the `tap` recovery.
+_RENDER_SETTLE_PARAMS: ContextVar[RenderSettle | None] = ContextVar("render_settle", default=None)
+
+
+@contextmanager
+def render_settle_scope(params: RenderSettle | None) -> Iterator[None]:
+    """Judge any scroll inside this block with *params*, the running target's `renderSettle`."""
+    token = _RENDER_SETTLE_PARAMS.set(params)
+    try:
+        yield
+    finally:
+        _RENDER_SETTLE_PARAMS.reset(token)
+
 
 # Ceiling on waiting for the rendered screen to stop changing before its checksum is trusted. Only
 # ever spent on a step the element tree could not judge, and generous relative to a non-inertial
@@ -345,15 +363,84 @@ def _render_digest(driver: base.Driver) -> str | None:
             Path(path).unlink(missing_ok=True)
 
 
-def _settled_render(driver: base.Driver) -> str | None:
-    """The screen's checksum once two consecutive captures agree, or None if it never settles.
+class _GridRender(NamedTuple):
+    """A settled grid and the scrolled region, in cells, that the next step compares it over."""
+
+    grid: base.RenderGrid
+    region: tuple[int, int, int, int] | None
+
+
+def _region_cells(
+    driver: base.Driver,
+    elements: list[base.Element],
+    within: base.Selector | None,
+    viewport: base.Point,
+    cell_points: int,
+) -> tuple[int, int, int, int] | None:
+    """The scrolled region as (column, row, columns, rows), or None when the read shows no region."""
+    _, (x, y, width, height) = _region(elements, within, viewport)
+    if width <= 0 or height <= 0:
+        return None
+    scale = driver.display_scale() if isinstance(driver, base.DisplayScaleProvider) else 1.0
+    edge = base.cell_edge(cell_points, scale)
+    column, row = int(x // edge), int(y // edge)
+    return column, row, math.ceil((x + width) / edge) - column, math.ceil((y + height) / edge) - row
+
+
+def _settled_grid(
+    driver: base.RenderGridProvider,
+    region: tuple[int, int, int, int] | None,
+    params: RenderSettle,
+) -> base.RenderGrid | None:
+    """The grid once two captures a poll apart agree over the region, or None if they never do."""
+    grid = driver.render_grid(params.cell_size)
+    deadline = time.monotonic() + _RENDER_SETTLE_S
+    while True:
+        time.sleep(_CHANGE_POLL_S)
+        previous, grid = grid, driver.render_grid(params.cell_size)
+        area = base.changed_area(previous, grid, params.tolerance, region)
+        if area.fraction < params.region_quiet_area:
+            return grid
+        if time.monotonic() >= deadline:
+            return None
+
+
+def _settled_render(
+    driver: base.Driver,
+    elements: list[base.Element] | None = None,
+    within: base.Selector | None = None,
+    viewport: base.Point = (0.0, 0.0),
+) -> str | _GridRender | None:
+    """The rendered screen once it has stopped changing, or None if it never settles.
 
     A condition wait, not a fixed `sleep`: it returns as soon as the drawing has stopped, and gives up
-    at `_RENDER_SETTLE_S` on a screen whose own animation keeps the checksum moving — there a capture
-    cannot tell scrolling from a spinner, so the loop declines to conclude anything from it. The two
-    captures being compared are always a poll apart, so two frames of one animation cannot pass for a
-    settled screen just because the backend captures faster than it draws.
+    at `_RENDER_SETTLE_S`. A backend with the render grid (BE-0547) judges the scrolled region by the
+    changed area, so a caret or a spinner no longer blocks a judgment. Without the grid, or when this
+    lease cannot capture one, two captures must share an exact checksum: there any motion of the
+    screen's own keeps them apart, and the loop declines to conclude anything. The two captures being
+    compared are always a poll apart, so two frames of one animation cannot pass for a settled screen
+    just because the backend captures faster than it draws.
     """
+    params = _RENDER_SETTLE_PARAMS.get() or RenderSettle()
+    if base.Capability.RENDER_GRID in driver.capabilities() and isinstance(
+        driver, base.RenderGridProvider
+    ):
+        region = _region_cells(driver, elements or [], within, viewport, params.cell_size)
+        if within is not None and region is None:
+            return None
+        try:
+            grid = _settled_grid(driver, region, params)
+        except base.BackendCrashError:
+            raise
+        except Exception as exc:
+            # Absorbed like a failed screenshot: the checksum below is what this step had before.
+            _logger.warning(
+                "scroll: render grid capture failed, falling back to the screenshot checksum: %s",
+                exc,
+                exc_info=True,
+            )
+        else:
+            return None if grid is None else _GridRender(grid, region)
     digest = _render_digest(driver)
     if digest is None:
         return None
@@ -367,6 +454,15 @@ def _settled_render(driver: base.Driver) -> str | None:
             return digest
         if time.monotonic() >= deadline:
             return None
+
+
+def _same_render(before: str | _GridRender, after: str | _GridRender) -> bool:
+    """Whether two settled screens show the same content: equal checksums, or too little changed."""
+    if isinstance(before, _GridRender) and isinstance(after, _GridRender):
+        params = _RENDER_SETTLE_PARAMS.get() or RenderSettle()
+        area = base.changed_area(before.grid, after.grid, params.tolerance, after.region)
+        return area.fraction < params.region_onset_area
+    return before == after
 
 
 def _step_endpoints(
@@ -481,9 +577,9 @@ def scroll_to_target(
     movers: set[_Key] = set()
     fraction = amount if amount is not None else _STEP_FRACTION
     previous: _RegionView | None = None
-    # Settled checksum from the last step no read could judge, kept for comparison against the next
+    # The settled screen from the last step no read could judge, kept for comparison against the next
     # such step — two of them in a row with the same render are the end of the content.
-    digest: str | None = None
+    digest: str | _GridRender | None = None
     reversed_step = False  # the step just taken was a look-back, which may not trigger another
     reverse_next = False
     unobserved = False  # the last step's motion could be neither seen nor ruled out
@@ -521,14 +617,14 @@ def scroll_to_target(
                 )
             else:
                 # The tree cannot say whether the region moved, so ask the rendered screen, which
-                # can: a checksum unchanged across a step is the end of the content, and one that
+                # can: a render unchanged across a step is the end of the content, and one that
                 # changed is the motion the tree could not show. The capture happens only here, on a
                 # step no read could judge, so a scroll that never hits this case pays nothing — and
                 # the second such step in a row is what yields the verdict, which is why the digest is
                 # carried forward rather than taken before every gesture.
-                settled = _settled_render(driver)
+                settled = _settled_render(driver, elements, within, viewport)
                 if settled is not None and digest is not None:
-                    if settled == digest:
+                    if _same_render(digest, settled):
                         raise base.ElementNotFound(
                             f"scroll: {to!r} not found; neither the region nor the rendered screen "
                             "changed across two steps (end of content)"

@@ -201,9 +201,9 @@ def _timeout_reason(
         # The unit of element frames: points on iOS, device pixels where the backend reports a scale.
         scale = driver.display_scale() if isinstance(driver, base.DisplayScaleProvider) else 1.0
         column, row, columns, rows = worst.box
-        edge = params.cell_size * scale
-        left, top = round(column * edge), round(row * edge)
-        right, bottom = round((column + columns) * edge), round((row + rows) * edge)
+        edge = base.cell_edge(params.cell_size, scale)
+        left, top = column * edge, row * edge
+        right, bottom = (column + columns) * edge, (row + rows) * edge
         return f"{head}: {shown}% of the screen still changing in ({left},{top})–({right},{bottom})"
     if onset is None:
         return (

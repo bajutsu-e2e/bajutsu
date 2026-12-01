@@ -2809,7 +2809,7 @@ class AdbDriver(CoordinateTreeDriver):
                 "the rendered screen needs the resident server's /render-grid, which this lease "
                 "does not have"
             )
-        cell_px = max(1, round(cell_points * self.display_scale()))
+        cell_px = base.cell_edge(cell_points, self.display_scale())
         try:
             return self._render_grid_fn(cell_px, cell_points)
         except AdbResidentError as exc:
