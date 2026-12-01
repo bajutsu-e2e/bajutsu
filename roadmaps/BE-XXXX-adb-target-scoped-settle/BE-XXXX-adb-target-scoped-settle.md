@@ -103,7 +103,7 @@ The narrower exit also needs four preconditions:
 | The device-side actuation channel serves this gesture | `/act` re-reads the target's bounds on the device before it injects |
 | The device reported both reads as settled | A read the device could not settle proves nothing |
 | `_await_catchup()` has closed | The read-lag barrier keeps a tree older than the last gesture out of the test |
-| The resident clock channel is configured | The next barrier then closes on a device mark rather than on a changed key |
+| The clock channel is configured and has not yet answered None | The next barrier then closes on a device mark rather than on a changed key |
 
 The fourth precondition protects the read-lag barrier that the gesture arms. `_device_act()` sets
 that barrier's baseline to `_last_stable_key`, the key of the settled tree. Without a device mark,
@@ -112,9 +112,13 @@ from a read mid-animation. The animation alone could then change the key before 
 published. For that reason the narrower exit requires a configured clock probe, `_fetch_clock`,
 in the driver.
 
-The clock probe can still answer None for one gesture. In that case the barrier armed after a
-scoped exit ignores the dwell. It closes on its wall-clock budget and read floor alone. That path
-costs the budget on that gesture, and it never accepts a read that predates the gesture.
+A configured probe can still answer None. An older resident server without the clock endpoint
+does so on every gesture. The driver captures the mark before it sends the request, in
+`_device_act()` itself. Suppose that mark is None after a scoped exit. The driver then runs today's
+whole-screen settle before the send. It takes the baseline key from that settled tree. The markless
+barrier keeps its dwell and closes as it does today. That gesture pays one whole-screen settle and
+no read-lag timeout. The driver also latches the None answer for the channel. Later gestures on it
+take no scoped exit. An older server pays the extra settle once and then behaves as it does today.
 
 The call site decides the first precondition, not the channel's state.
 `_device_act()` passes the selector to its own `_resolve_target()` call.
@@ -202,7 +206,8 @@ The unit tests drive `_settle()` with a fake resident channel and a fake clock:
 | No device-side actuation channel | The whole-screen behavior holds |
 | The device reports a read as unsettled | No scoped exit |
 | No clock probe configured | No scoped exit |
-| The clock probe answers None after a scoped exit | The barrier closes on its budget, not on the dwell |
+| The clock probe answers None after a scoped exit | A whole-screen settle runs before the send, and the barrier closes on the dwell |
+| A later gesture follows a None answer | No scoped exit |
 | A `pinch` or `rotate` on a screen with off-target motion | No scoped exit |
 | `_device_act()` falls back to coordinates after its settle | The fallback's settle uses the whole-screen comparison |
 | A resolution through coordinates or `set_picker_value` scrolls toward its target | The post-scroll settle uses the whole-screen comparison |
