@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-file-upload-http-web-ja.md)
+**English** · [日本語](BE-0535-file-upload-http-web-ja.md)
 
-# BE-XXXX — Send files with the http step and hand them to a web file input
+# BE-0535 — Send files with the http step and hand them to a web file input
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-file-upload-http-web.md) |
+| Proposal | [BE-0535](BE-0535-file-upload-http-web.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0535") |
 | Topic | Scenario authoring features |
 | Related | [BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps.md), [BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md), [BE-0090](../BE-0090-uploaded-config-command-execution/BE-0090-uploaded-config-command-execution.md), [BE-0174](../BE-0174-scenario-ref-path-containment/BE-0174-scenario-ref-path-containment.md), [BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait.md), [BE-0524](../BE-0524-http-step-exchange-evidence/BE-0524-http-step-exchange-evidence.md) |
 <!-- /BE-METADATA -->
