@@ -9,6 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0547") |
+| Implementing PR | [#2691](https://github.com/bajutsu-e2e/bajutsu/pull/2691) (unit 2) |
 | Topic | Driver & backend architecture |
 | Related | [BE-0029](../BE-0029-visual-regression-assertions/BE-0029-visual-regression-assertions.md), [BE-0310](../BE-0310-ios-accessibility-screen-change-readiness/BE-0310-ios-accessibility-screen-change-readiness.md), [BE-0329](../BE-0329-scroll-observed-motion-decisions/BE-0329-scroll-observed-motion-decisions.md), [BE-0332](../BE-0332-read-lag-barrier/BE-0332-read-lag-barrier.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md), [BE-0505](../BE-0505-adb-read-lag-attempt-bound/BE-0505-adb-read-lag-attempt-bound.md) |
 <!-- /BE-METADATA -->
@@ -343,7 +344,7 @@ longer blocks a judgment. A driver without the capability keeps the exact checks
 
 Log:
 
-- 2026-12-01: Unit 2. Added `RenderGrid`, `ChangedArea`, `changed_area`, `Capability.RENDER_GRID`,
+- [#2691](https://github.com/bajutsu-e2e/bajutsu/pull/2691), 2026-12-01: Unit 2. Added `RenderGrid`, `ChangedArea`, `changed_area`, `Capability.RENDER_GRID`,
   and the `RenderGridProvider` protocol, tested over synthetic grids. No backend advertises the
   capability yet. Two points the design text left open:
   - `changed_area` treats grids with different cell sizes as a full change, like grids of different
