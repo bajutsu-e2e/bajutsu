@@ -9,6 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0548") |
+| Implementing PR | [#2695](https://github.com/bajutsu-e2e/bajutsu/pull/2695) |
 | Topic | Platform support |
 | Related | [BE-0476](../BE-0476-android-non-ascii-text-entry/BE-0476-android-non-ascii-text-entry.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), [BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol.md), [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md), [BE-0233](../BE-0233-adb-clipboard-fidelity/BE-0233-adb-clipboard-fidelity.md), [BE-0489](../BE-0489-paste-step/BE-0489-paste-step.md) |
 <!-- /BE-METADATA -->
@@ -206,7 +207,7 @@ would leave a typed secret on the device.
 
 Log:
 
-- 2026-12-01: Added `/keys` and routed 7-bit text to it, with unit tests and docs. A request that
+- 2026-12-01: [#2695](https://github.com/bajutsu-e2e/bajutsu/pull/2695) added `/keys` and routed 7-bit text to it, with unit tests and docs. A request that
   never left the computer now falls back to `input text`. The on-device run is still open. So is the
   measurement, because the benchmark it names does not exist yet.
 - 2026-12-01: On an Android 14 emulator, `text_entry_android` passed on both showcase apps. A password

@@ -9,6 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0548") |
+| 実装 PR | [#2695](https://github.com/bajutsu-e2e/bajutsu/pull/2695) |
 | トピック | Platform support |
 | 関連 | [BE-0476](../BE-0476-android-non-ascii-text-entry/BE-0476-android-non-ascii-text-entry-ja.md)、[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md)、[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)、[BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md)、[BE-0233](../BE-0233-adb-clipboard-fidelity/BE-0233-adb-clipboard-fidelity-ja.md)、[BE-0489](../BE-0489-paste-step/BE-0489-paste-step-ja.md) |
 <!-- /BE-METADATA -->
@@ -197,7 +198,7 @@ Android 12 以降は、別のアプリがコピーした内容をアプリが貼
 
 ログ：
 
-2026-12-01 に `/keys` を加え、7 ビットのテキストをそこへ回しました。
+[#2695](https://github.com/bajutsu-e2e/bajutsu/pull/2695) で、2026-12-01 に `/keys` を加え、7 ビットのテキストをそこへ回しました。
 ユニットテストとドキュメントも更新しています。
 コンピューターから送り出せなかったリクエストは、`input text` に切り替えます。
 指定したベンチマークがまだ存在しないため、測定は残っています。
