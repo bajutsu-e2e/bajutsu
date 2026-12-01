@@ -15,12 +15,12 @@ import typer
 from bajutsu.analysis import trace as _trace
 from bajutsu.cli._shared import (
     DEFAULT_CONFIG,
-    _ai_redactor,
     _install_usage_ledger,
     _load_effective,
     _require_ai_credential,
     _warn_onscreen_secrets,
 )
+from bajutsu.common.agents.ai_redaction import ai_redactor
 from bajutsu.common.analytics import usage as _usage
 from bajutsu.common.config import Effective, IosConfig
 from bajutsu.common.run_meta.files import DEFAULT_RUNS_DIR, is_soft_deleted
@@ -112,7 +112,7 @@ def triage(
         # The failure screenshot, when one is attached, is sent to the AI as-is; on-screen secrets
         # are not redacted (BE-0151).
         _warn_onscreen_secrets(eff)
-        agent = ClaudeTriageAgent(ai=eff.ai, redactor=_ai_redactor(eff))
+        agent = ClaudeTriageAgent(ai=eff.ai, redactor=ai_redactor(eff))
         # Attribute the triage agent's AI tokens/cost to the `triage` command (BE-0196).
         _install_usage_ledger(eff, "triage")
     else:
@@ -248,7 +248,7 @@ def _flaky_triage(
     # The representative screenshots, when attached, are sent to the AI as-is (BE-0151).
     _warn_onscreen_secrets(eff)
     agent: _triage.CrossRunTriageAgent = ClaudeCrossRunTriageAgent(
-        ai=eff.ai, redactor=_ai_redactor(eff)
+        ai=eff.ai, redactor=ai_redactor(eff)
     )
     _install_usage_ledger(eff, "triage")
     before = _usage.snapshot()

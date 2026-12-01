@@ -33,7 +33,6 @@ from bajutsu.cli._shared import (
     CONFIG_SOURCE_HELP,
     DEFAULT_CONFIG,
     WORKER_CONFIG_HELP,
-    _ai_redactor,
     _build_alert_guard,
     _command_preconditions_or_exit,
     _device_udid_or_exit,
@@ -52,6 +51,7 @@ from bajutsu.cli._shared import (
     _with_worker_device,
     resolve_system_alert_handling_flag,
 )
+from bajutsu.common.agents.ai_redaction import ai_redactor
 from bajutsu.common.ai import announce_ai
 from bajutsu.common.config import Effective, command_preconditions, web_base_url
 from bajutsu.common.devices import errors as device_errors
@@ -575,7 +575,7 @@ def crawl(
     # error, not a quiet fallback. Placed after backend selection so a config/backend error surfaces
     # first.
     _require_ai_credential(eff)
-    redactor = _ai_redactor(eff)
+    redactor = ai_redactor(eff)
     # Attribute the crawl guide's (and alert guard's) AI tokens/cost to the `crawl` command (BE-0196).
     _install_usage_ledger(eff, "crawl", scenario=target_name)
     announce_ai(say, default_model=_CRAWL_GUIDE_MODEL, ai=eff.ai)

@@ -127,15 +127,18 @@ def _render_enrichment(
     step_contexts: list[StepContext],
     redactor: Redactor | None = None,
 ) -> str:
+    # The authored scenario is free text too: a literal secret typed into a step, or quoted in the
+    # goal, must not reach the model any more than one shown on screen.
+    mask = redactor.redact_text if redactor is not None else str
     lines: list[str] = []
     if scenario.from_:
-        lines.append(f"Scenario goal: {scenario.from_}")
-    lines.append(f"Scenario: {scenario.name}")
+        lines.append(f"Scenario goal: {mask(scenario.from_)}")
+    lines.append(f"Scenario: {mask(scenario.name)}")
     lines.append(f"Total steps: {len(scenario.steps)}")
     lines.append("")
 
     for i, ctx in enumerate(step_contexts, 1):
-        lines.append(f"--- Step {i}/{len(step_contexts)}: {describe_step(ctx.step)} ---")
+        lines.append(f"--- Step {i}/{len(step_contexts)}: {mask(describe_step(ctx.step))} ---")
         lines.append("Screen after this step:")
         lines.extend(_render_elements(ctx.screen, redactor))
         lines.append("")
