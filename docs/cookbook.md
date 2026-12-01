@@ -253,9 +253,38 @@ web --config demos/web/demo.config.yaml` (see the [web track](getting-started/we
 
 ---
 
+## Mask personal data in evidence
+
+A [`redact.patterns`](evidence.md#masking-by-shape-with-redactpatterns) rule masks data by its shape.
+Copy the recipes you need into the config, then narrow each one to your app's data.
+
+```yaml
+defaults:
+  evidence:
+    redact:
+      patterns:
+        - name: email
+          regex: '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'
+        - name: email-in-url          # the same address, percent-encoded
+          regex: '[A-Za-z0-9._+-]+%40[A-Za-z0-9.-]+\.[A-Za-z]{2,}'
+        - name: phone-jp              # hyphenated Japanese phone numbers
+          regex: '\b0\d{1,4}-\d{1,4}-\d{3,4}\b'
+        - name: member-number         # an eight-digit number
+          regex: '\b\d{8}\b'
+```
+
+The recipes avoid matching `"`, `&`, and `=`. A rule that crosses those characters can leave a JSON
+request body unparseable. The `email-in-url` rule covers the percent-encoded form alone. Other
+encodings, such as base64, still pass through.
+
+Run a scenario, then read `redactionRules` in `manifest.json`. A count of `0` for data you expected
+means the rule did not match it. A surprising high count points to a rule that is too broad.
+
+---
+
 ## Where these come from
 
-Every recipe on this page is a real scenario that the repo's own CI runs; none is
+Every scenario recipe on this page is a real scenario that the repo's own CI runs. None is
 illustration-only. The showcase suite ([`demos/showcase/scenarios/`](../demos/showcase/scenarios/))
 has about 25 more covering gestures, multi-touch, device control, visual regression, relaunch/state
 persistence, and more; [showcase](showcase.md) catalogs the identifiers each screen exposes. The web

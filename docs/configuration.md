@@ -142,7 +142,7 @@ The merge follows five rules:
 - A dictionary merges key by key, and the target's value wins.
 - A target clears an inherited value by writing `null`.
 - A list replaces the inherited one, except `evidence.secrets` and each `evidence.redact` list,
-  which union. Replacing them would let a target that adds one secret stop masking every team-wide
+  which union (`redact.patterns` [by rule name](#merging-redact)). Replacing them would let a target that adds one secret stop masking every team-wide
   one. `hooks.interrupts` merges form by form, since one list holds three forms: the screen entries
   replace the inherited ones when the target writes any, a `systemAlert` entry replaces the
   inherited entry for the same prompt, and a `tipKit` entry replaces the inherited one. A target
@@ -573,6 +573,17 @@ platforms — rather than `effective.bundle_id` directly, which does not exist.
 `defaults.evidence.redact` and `targets.<name>.evidence.redact` are **union**ed list by list
 (`labels`, `headers`, `fields`, and `unmaskHeaders` each). The scenario's `redact`
 ([evidence](evidence.md#masking-redact)) layers on top.
+
+`patterns` ([evidence](evidence.md#masking-by-shape-with-redactpatterns)) merges by rule `name` instead:
+
+- A target adds rules to the inherited ones. An empty list keeps them.
+- A target may repeat an inherited name with the same `regex` and `replace`. The merge keeps one copy.
+- A different definition under an inherited name stops the load and names the rule.
+- A `null` stops the load.
+
+Two targets of one run may not define one name differently. Such a run exits with code 2 before any
+device work and names both targets. Each target's lease evidence uses its own rules. The run-level
+artifacts use every rule. A scenario's `redact` cannot declare `patterns`.
 
 ### Secrets (`evidence.secrets`)
 

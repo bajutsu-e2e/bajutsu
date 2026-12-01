@@ -46,6 +46,11 @@ In a cross-browser matrix run, the file sits under `<engine>/<sid>/`. The parent
 engine, and the entry's `engine` is empty. The base of each artifact path is `<engine>/`. `manifest.json` stays
 the single source of truth for a run that completes.
 
+A run that configures `redact.patterns` adds a `redactionRules` object to `manifest.json`. The
+object sits at the top level from `schemaVersion` 23 on. It maps each rule name to its number of
+matches in the run's artifacts. The object never records what matched, as
+[evidence](evidence.md#masking-by-shape-with-redactpatterns) describes.
+
 A scenario's `targets` field
 ([BE-0428](../roadmaps/BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md))
 may name two or more entries. Each declared target then gets a folder named after it.
