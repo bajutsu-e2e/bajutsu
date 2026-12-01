@@ -17,28 +17,37 @@ final class RenderGridTests: XCTestCase {
         return pixels
     }
 
-    func testEachCellIsTheMeanOfItsOwnPixels() {
+    func testEachCellIsTheMeanOfItsOwnPixels() throws {
         let pixels = image(width: 4, height: 2) { x, _ in x < 2 ? 10 : 200 }
-        let grid = LumaGrid.compute(pixels: pixels, width: 4, height: 2, bytesPerRow: 16, cell: 2)
+        let grid = try XCTUnwrap(
+            LumaGrid.compute(pixels: pixels, width: 4, height: 2, bytesPerRow: 16, cell: 2))
         XCTAssertEqual(grid.columns, 2)
         XCTAssertEqual(grid.rows, 1)
         XCTAssertEqual([UInt8](grid.luma), [10, 200])
     }
 
-    func testACellAtTheEdgeAveragesOnlyThePixelsThatExist() {
+    func testACellAtTheEdgeAveragesOnlyThePixelsThatExist() throws {
         // 3 x 3 with a 2-pixel cell: the right column and the bottom row are one pixel wide.
         let pixels = image(width: 3, height: 3) { x, y in x == 2 && y == 2 ? 90 : 30 }
-        let grid = LumaGrid.compute(pixels: pixels, width: 3, height: 3, bytesPerRow: 12, cell: 2)
+        let grid = try XCTUnwrap(
+            LumaGrid.compute(pixels: pixels, width: 3, height: 3, bytesPerRow: 12, cell: 2))
         XCTAssertEqual(grid.columns, 2)
         XCTAssertEqual(grid.rows, 2)
         XCTAssertEqual([UInt8](grid.luma), [30, 30, 30, 90])
     }
 
-    func testLuminanceWeighsGreenAboveRedAboveBlue() {
-        let red = LumaGrid.compute(pixels: [255, 0, 0, 255], width: 1, height: 1, bytesPerRow: 4, cell: 1)
-        let green = LumaGrid.compute(pixels: [0, 255, 0, 255], width: 1, height: 1, bytesPerRow: 4, cell: 1)
-        let blue = LumaGrid.compute(pixels: [0, 0, 255, 255], width: 1, height: 1, bytesPerRow: 4, cell: 1)
-        XCTAssertEqual([red.luma[0], green.luma[0], blue.luma[0]], [76, 149, 28])
+    func testLuminanceWeighsGreenAboveRedAboveBlue() throws {
+        let values = try [[255, 0, 0], [0, 255, 0], [0, 0, 255]].map { rgb -> Int in
+            let grid = try XCTUnwrap(
+                LumaGrid.compute(
+                    pixels: rgb.map { UInt8($0) } + [255], width: 1, height: 1, bytesPerRow: 4,
+                    cell: 1))
+            return Int(grid.luma[0])
+        }
+        // Within one step of 77/256, 150/256, and 29/256 of full scale, whichever way vImage rounds.
+        for (value, expected) in zip(values, [76, 149, 28]) {
+            XCTAssertLessThanOrEqual(abs(value - expected), 1, "\(values)")
+        }
     }
 
     func testTheRouteEncodesTheProvidersGrid() async throws {

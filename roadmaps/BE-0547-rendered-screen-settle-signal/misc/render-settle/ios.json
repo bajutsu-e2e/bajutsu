@@ -1,0 +1,588 @@
+{
+  "target": "showcase-swiftui",
+  "cellPoints": 4,
+  "conditions": {
+    "idle": {
+      "screen": {
+        "samples": 19,
+        "medianCaptureIntervalMs": 200,
+        "tolerance0": {
+          "maxConsecutive": 0.0,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.0
+        },
+        "tolerance2": {
+          "maxConsecutive": 0.0,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.0
+        },
+        "tolerance4": {
+          "maxConsecutive": 0.0,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.0
+        },
+        "tolerance8": {
+          "maxConsecutive": 0.0,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.0
+        },
+        "tolerance16": {
+          "maxConsecutive": 0.0,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.0
+        }
+      }
+    },
+    "transition": {
+      "screen": {
+        "samples": 11,
+        "medianCaptureIntervalMs": 208,
+        "tolerance0": {
+          "maxConsecutive": 0.37307,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.37307
+        },
+        "tolerance2": {
+          "maxConsecutive": 0.29215,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.29215
+        },
+        "tolerance4": {
+          "maxConsecutive": 0.26687,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.26687
+        },
+        "tolerance8": {
+          "maxConsecutive": 0.21619,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.21628
+        },
+        "tolerance16": {
+          "maxConsecutive": 0.03391,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.03395
+        }
+      }
+    },
+    "toggle": {
+      "screen": {
+        "samples": 13,
+        "medianCaptureIntervalMs": 186,
+        "tolerance0": {
+          "maxConsecutive": 0.01162,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.01162
+        },
+        "tolerance2": {
+          "maxConsecutive": 0.00316,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.00316
+        },
+        "tolerance4": {
+          "maxConsecutive": 0.00285,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.00285
+        },
+        "tolerance8": {
+          "maxConsecutive": 0.00253,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.00253
+        },
+        "tolerance16": {
+          "maxConsecutive": 0.00217,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.00217
+        }
+      },
+      "toggle": {
+        "cells": [
+          4,
+          101,
+          97,
+          115
+        ],
+        "samples": 13,
+        "medianCaptureIntervalMs": 186,
+        "tolerance0": {
+          "maxConsecutive": 0.02227,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.02227
+        },
+        "tolerance2": {
+          "maxConsecutive": 0.01843,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.01843
+        },
+        "tolerance4": {
+          "maxConsecutive": 0.01843,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.01843
+        },
+        "tolerance8": {
+          "maxConsecutive": 0.01843,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.01843
+        },
+        "tolerance16": {
+          "maxConsecutive": 0.01767,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.01767
+        }
+      }
+    },
+    "scroll": {
+      "screen": {
+        "samples": 14,
+        "medianCaptureIntervalMs": 152,
+        "tolerance0": {
+          "maxConsecutive": 0.45802,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.45802
+        },
+        "tolerance2": {
+          "maxConsecutive": 0.27253,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.27253
+        },
+        "tolerance4": {
+          "maxConsecutive": 0.25001,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.25001
+        },
+        "tolerance8": {
+          "maxConsecutive": 0.14499,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.14499
+        },
+        "tolerance16": {
+          "maxConsecutive": 0.07143,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.07143
+        }
+      },
+      "container": {
+        "cells": [
+          4,
+          42,
+          97,
+          81
+        ],
+        "samples": 14,
+        "medianCaptureIntervalMs": 152,
+        "tolerance0": {
+          "maxConsecutive": 0.23435,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.23435
+        },
+        "tolerance2": {
+          "maxConsecutive": 0.22719,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.22719
+        },
+        "tolerance4": {
+          "maxConsecutive": 0.22195,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.22195
+        },
+        "tolerance8": {
+          "maxConsecutive": 0.09402,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.09402
+        },
+        "tolerance16": {
+          "maxConsecutive": 0.07968,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.07968
+        }
+      }
+    },
+    "tab-switch": {
+      "screen": {
+        "samples": 13,
+        "medianCaptureIntervalMs": 175,
+        "tolerance0": {
+          "maxConsecutive": 0.58782,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.61065
+        },
+        "tolerance2": {
+          "maxConsecutive": 0.43451,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.43551
+        },
+        "tolerance4": {
+          "maxConsecutive": 0.403,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.40345
+        },
+        "tolerance8": {
+          "maxConsecutive": 0.30227,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.30227
+        },
+        "tolerance16": {
+          "maxConsecutive": 0.09684,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.09693
+        }
+      }
+    },
+    "caret": {
+      "screen": {
+        "samples": 15,
+        "medianCaptureIntervalMs": 257,
+        "tolerance0": {
+          "maxConsecutive": 0.00054,
+          "medianConsecutive": 0.00054,
+          "maxFromFirst": 0.00054
+        },
+        "tolerance2": {
+          "maxConsecutive": 0.00054,
+          "medianConsecutive": 0.00054,
+          "maxFromFirst": 0.00054
+        },
+        "tolerance4": {
+          "maxConsecutive": 0.00054,
+          "medianConsecutive": 0.00054,
+          "maxFromFirst": 0.00054
+        },
+        "tolerance8": {
+          "maxConsecutive": 0.00054,
+          "medianConsecutive": 0.00045,
+          "maxFromFirst": 0.00054
+        },
+        "tolerance16": {
+          "maxConsecutive": 0.00054,
+          "medianConsecutive": 0.00036,
+          "maxFromFirst": 0.00054
+        }
+      },
+      "field": {
+        "cells": [
+          4,
+          46,
+          85,
+          55
+        ],
+        "samples": 15,
+        "medianCaptureIntervalMs": 257,
+        "tolerance0": {
+          "maxConsecutive": 0.01646,
+          "medianConsecutive": 0.01646,
+          "maxFromFirst": 0.01646
+        },
+        "tolerance2": {
+          "maxConsecutive": 0.01646,
+          "medianConsecutive": 0.01646,
+          "maxFromFirst": 0.01646
+        },
+        "tolerance4": {
+          "maxConsecutive": 0.01646,
+          "medianConsecutive": 0.01646,
+          "maxFromFirst": 0.01646
+        },
+        "tolerance8": {
+          "maxConsecutive": 0.01646,
+          "medianConsecutive": 0.01372,
+          "maxFromFirst": 0.01646
+        },
+        "tolerance16": {
+          "maxConsecutive": 0.01646,
+          "medianConsecutive": 0.01097,
+          "maxFromFirst": 0.01646
+        }
+      }
+    },
+    "idle-animated": {
+      "screen": {
+        "samples": 16,
+        "medianCaptureIntervalMs": 242,
+        "tolerance0": {
+          "maxConsecutive": 0.0,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.0
+        },
+        "tolerance2": {
+          "maxConsecutive": 0.0,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.0
+        },
+        "tolerance4": {
+          "maxConsecutive": 0.0,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.0
+        },
+        "tolerance8": {
+          "maxConsecutive": 0.0,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.0
+        },
+        "tolerance16": {
+          "maxConsecutive": 0.0,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.0
+        }
+      }
+    },
+    "transition-animated": {
+      "screen": {
+        "samples": 10,
+        "medianCaptureIntervalMs": 248,
+        "tolerance0": {
+          "maxConsecutive": 0.31878,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.31878
+        },
+        "tolerance2": {
+          "maxConsecutive": 0.29206,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.29206
+        },
+        "tolerance4": {
+          "maxConsecutive": 0.26678,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.26678
+        },
+        "tolerance8": {
+          "maxConsecutive": 0.21628,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.21628
+        },
+        "tolerance16": {
+          "maxConsecutive": 0.03395,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.03395
+        }
+      }
+    },
+    "toggle-animated": {
+      "screen": {
+        "samples": 9,
+        "medianCaptureIntervalMs": 248,
+        "tolerance0": {
+          "maxConsecutive": 0.01162,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.01162
+        },
+        "tolerance2": {
+          "maxConsecutive": 0.00316,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.00316
+        },
+        "tolerance4": {
+          "maxConsecutive": 0.00285,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.00285
+        },
+        "tolerance8": {
+          "maxConsecutive": 0.00253,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.00253
+        },
+        "tolerance16": {
+          "maxConsecutive": 0.00217,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.00217
+        }
+      },
+      "toggle": {
+        "cells": [
+          4,
+          101,
+          97,
+          115
+        ],
+        "samples": 9,
+        "medianCaptureIntervalMs": 248,
+        "tolerance0": {
+          "maxConsecutive": 0.02227,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.02227
+        },
+        "tolerance2": {
+          "maxConsecutive": 0.01843,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.01843
+        },
+        "tolerance4": {
+          "maxConsecutive": 0.01843,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.01843
+        },
+        "tolerance8": {
+          "maxConsecutive": 0.01843,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.01843
+        },
+        "tolerance16": {
+          "maxConsecutive": 0.01767,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.01767
+        }
+      }
+    },
+    "scroll-animated": {
+      "screen": {
+        "samples": 9,
+        "medianCaptureIntervalMs": 261,
+        "tolerance0": {
+          "maxConsecutive": 0.45807,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.45807
+        },
+        "tolerance2": {
+          "maxConsecutive": 0.27253,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.27253
+        },
+        "tolerance4": {
+          "maxConsecutive": 0.25001,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.25001
+        },
+        "tolerance8": {
+          "maxConsecutive": 0.14499,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.14499
+        },
+        "tolerance16": {
+          "maxConsecutive": 0.07143,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.07143
+        }
+      },
+      "container": {
+        "cells": [
+          4,
+          42,
+          97,
+          81
+        ],
+        "samples": 9,
+        "medianCaptureIntervalMs": 261,
+        "tolerance0": {
+          "maxConsecutive": 0.23435,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.23435
+        },
+        "tolerance2": {
+          "maxConsecutive": 0.22719,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.22719
+        },
+        "tolerance4": {
+          "maxConsecutive": 0.22195,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.22195
+        },
+        "tolerance8": {
+          "maxConsecutive": 0.09402,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.09402
+        },
+        "tolerance16": {
+          "maxConsecutive": 0.07968,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.07968
+        }
+      }
+    },
+    "tab-switch-animated": {
+      "screen": {
+        "samples": 9,
+        "medianCaptureIntervalMs": 260,
+        "tolerance0": {
+          "maxConsecutive": 0.58787,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.6107
+        },
+        "tolerance2": {
+          "maxConsecutive": 0.43451,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.43551
+        },
+        "tolerance4": {
+          "maxConsecutive": 0.403,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.40345
+        },
+        "tolerance8": {
+          "maxConsecutive": 0.30227,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.30227
+        },
+        "tolerance16": {
+          "maxConsecutive": 0.09684,
+          "medianConsecutive": 0.0,
+          "maxFromFirst": 0.09693
+        }
+      }
+    },
+    "caret-animated": {
+      "screen": {
+        "samples": 16,
+        "medianCaptureIntervalMs": 252,
+        "tolerance0": {
+          "maxConsecutive": 0.00054,
+          "medianConsecutive": 0.00054,
+          "maxFromFirst": 0.00054
+        },
+        "tolerance2": {
+          "maxConsecutive": 0.00054,
+          "medianConsecutive": 0.00054,
+          "maxFromFirst": 0.00054
+        },
+        "tolerance4": {
+          "maxConsecutive": 0.00054,
+          "medianConsecutive": 0.00054,
+          "maxFromFirst": 0.00054
+        },
+        "tolerance8": {
+          "maxConsecutive": 0.00054,
+          "medianConsecutive": 0.00054,
+          "maxFromFirst": 0.00054
+        },
+        "tolerance16": {
+          "maxConsecutive": 0.00054,
+          "medianConsecutive": 0.00036,
+          "maxFromFirst": 0.00054
+        }
+      },
+      "field": {
+        "cells": [
+          4,
+          46,
+          85,
+          55
+        ],
+        "samples": 16,
+        "medianCaptureIntervalMs": 252,
+        "tolerance0": {
+          "maxConsecutive": 0.01646,
+          "medianConsecutive": 0.01646,
+          "maxFromFirst": 0.01646
+        },
+        "tolerance2": {
+          "maxConsecutive": 0.01646,
+          "medianConsecutive": 0.01646,
+          "maxFromFirst": 0.01646
+        },
+        "tolerance4": {
+          "maxConsecutive": 0.01646,
+          "medianConsecutive": 0.01646,
+          "maxFromFirst": 0.01646
+        },
+        "tolerance8": {
+          "maxConsecutive": 0.01646,
+          "medianConsecutive": 0.01646,
+          "maxFromFirst": 0.01646
+        },
+        "tolerance16": {
+          "maxConsecutive": 0.01646,
+          "medianConsecutive": 0.01097,
+          "maxFromFirst": 0.01646
+        }
+      }
+    }
+  }
+}

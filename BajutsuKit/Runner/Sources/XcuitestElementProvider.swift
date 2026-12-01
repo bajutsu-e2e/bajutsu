@@ -505,8 +505,10 @@ final class XcuitestElementProvider: ElementProviding {
         }
         guard drawn else { return nil }
         let cell = max(1, Int((CGFloat(cellPoints) * image.scale).rounded()))
-        let grid = LumaGrid.compute(
-            pixels: pixels, width: width, height: height, bytesPerRow: bytesPerRow, cell: cell)
+        guard
+            let grid = LumaGrid.compute(
+                pixels: pixels, width: width, height: height, bytesPerRow: bytesPerRow, cell: cell)
+        else { return nil }
         return RenderGridCapture(
             columns: grid.columns, rows: grid.rows, luma: grid.luma, capturedAt: capturedAt)
     }
