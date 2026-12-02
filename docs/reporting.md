@@ -224,10 +224,10 @@ meaning after the run that produced it exits
 - `provenance` (top, optional): a run-identity stamp
   ([BE-0049](../roadmaps/BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit.md)).
   It holds these keys:
-  - `scenarioHash`: a `sha256:` fingerprint of the `scenario.yaml` file that ran. An `http` step can
-    send a fixture file through `bodyFile` or a `multipart` file part. It then also hashes each
-    fixture's authored ref and Secure Hash Algorithm 256 (SHA-256) digest. The fixtures follow step
-    order ([BE-0535](../roadmaps/BE-0535-file-upload-http-web/BE-0535-file-upload-http-web.md)). A changed
+  - `scenarioHash`: a `sha256:` fingerprint of the `scenario.yaml` that ran. Suppose an `http` step
+    sends a fixture file through `bodyFile` or a `multipart` file part. The fingerprint then also
+    covers each fixture's authored ref and Secure Hash Algorithm 256 (SHA-256) digest, in step order
+    ([BE-0535](../roadmaps/BE-0535-file-upload-http-web/BE-0535-file-upload-http-web.md)). A changed
     fixture thus starts a new history, and a moved checkout does not
   - `toolVersion`: `bajutsu.__version__`
   - `gitRevision`: the commit, present when the run is inside a Git checkout and absent otherwise

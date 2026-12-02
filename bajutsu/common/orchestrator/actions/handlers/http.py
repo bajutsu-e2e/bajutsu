@@ -100,10 +100,15 @@ def _read_fixture(ref: str, path: Path | None) -> bytes:
 
 
 def _check_header_value(what: str, value: str) -> None:
-    """Fail a part field that could close its header line or its quoted string."""
-    if any(c in value for c in '\r\n"'):
+    """Fail a part field that could close its header line or its quoted string.
+
+    A backslash counts: it is the quoting character, so a value ending in one escapes the closing
+    quote, and a parser then reads the next parameter (`filename`) as part of the value.
+    """
+    if any(c in value for c in '\r\n"\\'):
         raise _HttpError(
-            f"http: multipart {what} holds a line break or a double quote", "bad multipart field"
+            f"http: multipart {what} holds a line break, a double quote, or a backslash",
+            "bad multipart field",
         )
 
 

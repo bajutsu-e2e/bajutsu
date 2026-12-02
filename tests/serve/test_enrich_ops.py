@@ -504,3 +504,21 @@ def test_start_enrich_refuses_a_fixture_upload_before_taking_a_device(tmp_path: 
     assert status == 400
     assert "fixture upload" in payload["error"] and "'a.bin'" in payload["error"]
     assert not taken and not agent.called
+
+
+def test_start_enrich_ignores_an_upload_the_replay_never_runs(tmp_path: Path) -> None:
+    # `enrich` replays `steps` alone, so a fixture sent from `setup` does not make it unavailable.
+    state = _state_with_config(tmp_path)
+    (tmp_path / "scenarios" / "seeded.yaml").write_text(
+        "- name: seeded\n  setup:\n"
+        "    - http: { method: POST, url: 'https://api.example.test/x', bodyFile: a.bin }\n"
+        "  steps:\n    - tap: { id: home.title }\n",
+        encoding="utf-8",
+    )
+    agent = FakeEnrichmentAgent(EnrichmentProposal(expect=[], note="ok"))
+    payload, status = ops.start_enrich(
+        state,
+        {"target": "demo", "scenario": "seeded.yaml"},
+        **_factories(FakeDriver(_screen()), agent),
+    )
+    assert status == 200 and agent.called, payload

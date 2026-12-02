@@ -85,9 +85,10 @@ def start_enrich(
     matched = next((s for s in scenarios if s.name == name), None) if name else scenarios[0]
     if matched is None:
         return {"error": f"scenario '{name}' not found in file"}, 404
-    # The replay runs the steps unresolved, and its loop stops at a step error yet still answers
-    # `ok`, so a step that sends a fixture is refused here, before a device is taken (BE-0535).
-    if (holder := holds_fixture_ref([matched])) is not None:
+    # The replay runs the scenario's `steps` unresolved, and its loop stops at a step error yet still
+    # answers `ok`, so a replayed step that sends a fixture is refused here, before a device is
+    # taken (BE-0535). `setup` and `cleanup` are never replayed, so they do not count.
+    if (holder := holds_fixture_ref([matched], steps_only=True)) is not None:
         return {"error": f"enrichment cannot replay a fixture upload: {holder}"}, 400
 
     agent = _enrichment_agent(state, org, config, target, agent_factory)

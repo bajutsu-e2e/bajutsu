@@ -158,6 +158,7 @@ def test_a_part_holding_the_boundary_fails_by_name(tmp_path: Path) -> None:
     "part",
     [
         "{ name: 'a\"b', value: x }",
+        "{ name: 'v\\', file: a.bin }",
         '{ name: f, file: a.bin, filename: "x\\ny" }',
         '{ name: f, file: a.bin, contentType: "text/plain\\r\\nX: y" }',
     ],
@@ -165,7 +166,7 @@ def test_a_part_holding_the_boundary_fails_by_name(tmp_path: Path) -> None:
 def test_a_part_field_that_could_forge_a_header_fails(tmp_path: Path, part: str) -> None:
     (tmp_path / "a.bin").write_bytes(b"a")
     s = _load(tmp_path, _form("http://127.0.0.1:1/", part))
-    with pytest.raises(base.SelectorError, match="line break or a double quote"):
+    with pytest.raises(base.SelectorError, match="line break, a double quote, or a backslash"):
         _do_http(_http(s), {})
 
 

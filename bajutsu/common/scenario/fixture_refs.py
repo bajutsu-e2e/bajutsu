@@ -186,10 +186,15 @@ def _digest(path: Path | None) -> str:
         return "unreadable"
 
 
-def holds_fixture_ref(scenarios: Iterable[Scenario]) -> str | None:
-    """A description of the first step that sends a fixture file, or None when none does."""
+def holds_fixture_ref(scenarios: Iterable[Scenario], *, steps_only: bool = False) -> str | None:
+    """A description of the first step that sends a fixture file, or None when none does.
+
+    Args:
+        scenarios: The scenarios to scan.
+        steps_only: Look at each scenario's `steps` alone, for a caller that replays nothing else.
+    """
     for s in scenarios:
-        for steps in scenario_step_lists(s):
+        for steps in [s.steps] if steps_only else scenario_step_lists(s):
             for step in _walk(steps):
                 if step.http is not None and step.http.sends_files:
                     refs = ", ".join(repr(r) for r in step.http.fixture_refs())
