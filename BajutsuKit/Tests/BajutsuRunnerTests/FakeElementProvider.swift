@@ -162,6 +162,15 @@ final class FakeElementProvider: ElementProviding {
 
     func screenshot() -> Data? { screenshotData }
 
+    /// What `renderGrid` returns, and the cell sizes it was asked for.
+    var renderGridResult: RenderGridCapture?
+    private(set) var renderGridCalls: [Int] = []
+
+    func renderGrid(cellPoints: Int) -> RenderGridCapture? {
+        renderGridCalls.append(cellPoints)
+        return renderGridResult
+    }
+
     func enterApp(bundleId: String) -> AppActivationResult {
         enterAppCalls.append(bundleId)
         return enterAppResult

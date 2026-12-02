@@ -262,6 +262,7 @@ class Driver(Protocol):
 ```yaml
 - wait: { for: { id: stable.row.1 }, timeout: 10 }        # 要素が現れるまで
 - wait: { until: screenChanged, timeout: 5 }              # 画面遷移するまで
+- wait: { until: renderSettled, timeout: 5 }              # 描画された画面の変化が収まるまで（BE-0547。閾値は targets.<name>.renderSettle）
 - wait: { until: { gone: { id: spinner } }, timeout: 15 } # 要素が消えるまで
 - wait: { until: { request: { method: GET, url: "https://api/items", status: 200 } }, timeout: 8 }  # 指定エンドポイントへの通信が観測されるまで（§9 collector）
 ```

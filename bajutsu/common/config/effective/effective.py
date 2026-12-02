@@ -12,7 +12,7 @@ from bajutsu.common.config.schema import (
     NotifyEndpoint,
 )
 from bajutsu.common.drivers import base
-from bajutsu.common.scenario import Redact
+from bajutsu.common.scenario import Redact, RenderSettle
 
 from .ai_config import AiConfig
 from .android_config import AndroidConfig
@@ -85,6 +85,9 @@ class Effective:
     # Webhook notification sinks (BE-0099). Empty when no `notify:` is configured.
     notify: list[NotifyEndpoint] = field(default_factory=list)
     visual_compare: str = "exact"
+    # `targets.<name>.renderSettle` (BE-0547): the `renderSettled` wait, the `scroll` handler on the
+    # render grid, and the audit all read these.
+    render_settle: RenderSettle = field(default_factory=RenderSettle)
     # Per-app run-behavior defaults (BE-0177 / BE-0252): the layer the run consults when neither a
     # CLI flag nor the scenario sets the value.
     run_defaults: RunDefaults = field(default_factory=RunDefaults)

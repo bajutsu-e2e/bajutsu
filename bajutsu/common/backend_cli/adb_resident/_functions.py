@@ -31,6 +31,7 @@ from bajutsu.common.drivers.adb import (
     heads_up_banner,
     slice_hierarchy_root,
 )
+from bajutsu.common.drivers.base import RenderGrid
 
 from ._process import _Process
 from ._shared import _SERVER_APK, _TEST_APK, logger
@@ -75,6 +76,10 @@ _STALE_STATUS = 409
 # What an older resident server answers for a path it does not serve. Permanent for the lease, unlike a
 # socket fault, so the driver latches it instead of probing again on every gesture.
 _NO_ENDPOINT_STATUS = 404
+# The shape and capture time of a `/render-grid` reply (BE-0547 unit 3).
+_GRID_COLUMNS_HEADER = "X-Bajutsu-Grid-Columns"
+_GRID_ROWS_HEADER = "X-Bajutsu-Grid-Rows"
+_GRID_CAPTURED_AT_HEADER = "X-Bajutsu-Grid-Captured-At"
 # What the server answers when the platform rejected an injected event (its `INJECT_FAILED_STATUS`).
 _INJECT_FAILED_STATUS = 500
 
@@ -723,6 +728,49 @@ def fetch_clock(
     # barrier, never fail the gesture that was about to take a mark.
     except (OSError, ValueError, UnicodeDecodeError, http.client.HTTPException, AdbResidentError):
         return None
+
+
+def fetch_render_grid(
+    host_port: int,
+    cell_px: int,
+    cell_points: int,
+    *,
+    timeout: float = READ_TIMEOUT_S,
+    keepalive: Keepalive | None = None,
+) -> RenderGrid:
+    """GET the resident server's luminance grid of the screen (BE-0547 unit 3).
+
+    Unlike `fetch_clock`, a fault raises: a wait judges the screen by this grid, so a missing one must
+    never read as an unchanged screen.
+
+    Args:
+        cell_px: The edge of one cell in device pixels, which is what the server works in.
+        cell_points: The same edge in dp, recorded on the returned grid.
+
+    Raises:
+        AdbResidentTimeout: no answer inside `timeout`.
+        AdbResidentError: the channel could not be reached, did not answer 200 (an older server
+            answers 404), or answered a grid whose headers and body disagree.
+    """
+    path = f"/render-grid?{urllib.parse.urlencode({'cell': cell_px})}"
+    try:
+        with _channel(host_port, keepalive, timeout) as conn:
+            conn.request("GET", path)
+            resp = conn.getresponse()
+            body = resp.read()
+            if resp.status != 200:
+                raise AdbResidentError(f"resident server returned HTTP {resp.status} for {path}")
+            return RenderGrid(
+                cell_points=cell_points,
+                columns=int(resp.getheader(_GRID_COLUMNS_HEADER, "")),
+                rows=int(resp.getheader(_GRID_ROWS_HEADER, "")),
+                luma=body,
+                captured_at=int(resp.getheader(_GRID_CAPTURED_AT_HEADER, "")),
+            )
+    except TimeoutError as exc:
+        raise AdbResidentTimeout(f"resident channel timed out on port {host_port}: {exc}") from exc
+    except (OSError, ValueError, http.client.HTTPException) as exc:
+        raise AdbResidentError(f"resident render grid failed on port {host_port}: {exc}") from exc
 
 
 def _apk_digest(path: Path) -> str:

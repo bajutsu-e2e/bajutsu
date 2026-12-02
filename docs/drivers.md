@@ -113,7 +113,7 @@ The two mobile backends differ in what they support.
 | `deviceControl.permissions.calendar` | grant or revoke the `calendar` permission (BE-0276) | ✅ | ✅ | — | — |
 | `deviceControl.permissions.notifications` | grant or revoke the `notifications` permission (BE-0276) | — | ✅ | — | — |
 | `deviceGroup` | share one device between the targets of a device group (BE-0447; Simulator only on iOS) | ✅ | ✅ | — | ✅ |
-| `renderGrid` | capture the rendered screen as a luminance grid (BE-0547; no backend yet) | — | — | — | — |
+| `renderGrid` | capture the rendered screen as a luminance grid, computed on the device (BE-0547; on iOS, a Simulator only) | ✅ | ✅ | — | — |
 
 > The `deviceControl.*` tokens are the `DeviceControl` family split per operation (BE-0212, from the
 > coarse `deviceControl` of BE-0128).

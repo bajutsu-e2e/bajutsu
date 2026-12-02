@@ -284,6 +284,11 @@ bajutsu audit <scenario.yaml> [--json] [--config bajutsu.config.yaml]
   screenChanged` / `settled`, which wait for no concrete condition), and every **fixed sleep**
   (`sleep`, with its reason); more than 10 seconds of fixed sleep in one scenario grades it
   `Moderate`.
+- Lists each `wait until: renderSettled` as a `render-wait` finding, with its effective thresholds
+  and its onset cap. The cap counts toward the same fixed-pause total as `sleep`.
+  `--target` reads
+  that target's [`renderSettle`](configuration.md#render-settle). Without it, the finding says the
+  schema defaults applied.
 - Emits a per-scenario `grade` (`Stable` / `Moderate` / `Fragile`), a stability fraction, and the
   located findings, as text or as `--json` for tooling. A scenario with `css` selectors also reports
   their count (`css` in the JSON). A team can track that count and retire them over time.

@@ -24,10 +24,12 @@ from ._heartbeat import _TICK_INTERVAL as _TICK_INTERVAL
 from ._heartbeat import _Heartbeat as _Heartbeat
 from ._shared import WaitTick
 from ._shared import _logger as _logger
+from .render_settle import ActuationMark, wait_render_settled
 from .resolving_reads import ResolvingReads, records_note
 from .wait_trace import WaitTrace
 
 __all__ = [
+    "ActuationMark",
     "ResolvingReads",
     "WaitTick",
     "WaitTrace",
@@ -35,4 +37,5 @@ __all__ = [
     "records_note",
     "settle_after_alert_dismiss",
     "wait_for_system_alert",
+    "wait_render_settled",
 ]

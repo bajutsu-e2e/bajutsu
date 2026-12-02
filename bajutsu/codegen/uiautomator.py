@@ -455,6 +455,11 @@ def _emit_wait(w: Wait) -> list[str]:
         return [f"awaitGone({by}, {timeout}L)"]
     if isinstance(w.until, WaitRequest):
         return [f"// TODO: wait until request ({request_label(w.until.request)}) — {_NO_NETWORK}"]
+    if w.until == "renderSettled":
+        # A strict condition with no equivalent here, so never passed off as an idle wait (BE-0547).
+        return [
+            "// TODO: wait until renderSettled — the generated test cannot compare render grids"
+        ]
     # "screenChanged" / "settled" — `findObject` does not auto-wait (unlike Playwright/XCUITest), so
     # a bare comment would let the next line run mid-transition. `waitForIdle` blocks until the UI
     # goes idle: the closest faithful condition wait, never a fixed sleep (prime directive #2).

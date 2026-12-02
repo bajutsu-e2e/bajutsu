@@ -35,6 +35,7 @@ if TYPE_CHECKING:
         HierarchyFetch,
         KeysFn,
         PickerFn,
+        RenderGridFn,
         TypeFn,
     )
     from bajutsu.common.drivers.xcuitest import UrlSchemeSource
@@ -383,6 +384,8 @@ def capabilities_for_route(route: str) -> frozenset[str]:
             - base.IOS_PERMISSION_CAPABILITIES
             - base.SIMCTL_EVIDENCE_CAPABILITIES
             - {base.Capability.DEVICE_GROUP}
+            # The render grid was measured on a Simulator only (BE-0547).
+            - {base.Capability.RENDER_GRID}
             # The `press` keys were measured on a Simulator only (BE-0527); a physical device has
             # not shown them reaching an app, so it declares none until a measurement there does.
             - base.PRESS_KEY_CAPABILITIES
@@ -567,6 +570,7 @@ def make_driver(
     keys_on_device: KeysFn | None = None,
     set_picker_value: PickerFn | None = None,
     gesture_on_device: GestureFn | None = None,
+    render_grid_on_device: RenderGridFn | None = None,
     channel_recovery: ChannelRecovery | None = None,
     channel_start_failure: str | None = None,
     device_os: DeviceOS | None = None,
@@ -586,8 +590,9 @@ def make_driver(
     coordinate actuators stand in. `type_on_device` is its text endpoint, the route for text `input
     text` cannot carry, `keys_on_device` its key-event endpoint for the text it can (BE-0548),
     `gesture_on_device` its two-finger endpoint, the route for `pinch` /
-    `rotate` that needs no root, and `set_picker_value` its wheel endpoint (BE-0480). Every other
-    actuator ignores all seven. The xcuitest backend reads
+    `rotate` that needs no root, `set_picker_value` its wheel endpoint (BE-0480), and
+    `render_grid_on_device` its luminance-grid capture (BE-0547). Every other actuator ignores all
+    eight. The xcuitest backend reads
     `runner_alive` — the environment's `xcodebuild`-process liveness check — so crash-recovery can fail
     fast on a runner whose process has exited. It also takes `on_stall`, the environment's bounded
     diagnostics capture (BE-0361), called when that same layer declares a mid-run crash, and
@@ -623,6 +628,7 @@ def make_driver(
             keys_on_device=keys_on_device,
             set_picker_value=set_picker_value,
             gesture_on_device=gesture_on_device,
+            render_grid_on_device=render_grid_on_device,
             channel_recovery=channel_recovery,
             channel_start_failure=channel_start_failure,
             package=package,

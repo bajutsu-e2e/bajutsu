@@ -8,7 +8,7 @@ from typing import Any
 
 from pydantic import Field, ValidationError, model_validator
 
-from bajutsu.common.scenario import Interrupt, tip_kit_entry
+from bajutsu.common.scenario import Interrupt, RenderSettle, tip_kit_entry
 from bajutsu.common.scenario.step_walk import nested_steps
 
 from ._model import _Model
@@ -21,7 +21,7 @@ from .platform.ios import IosDriver, IosRunsOn
 from .platform.registry import schema_for, validate_group
 from .services import Services
 
-# The nine keys a target accepts, in the order the documentation lists them.
+# The ten keys a target accepts, in the order the documentation lists them.
 TARGET_KEYS: tuple[str, ...] = (
     "platform",
     "subject",
@@ -32,6 +32,7 @@ TARGET_KEYS: tuple[str, ...] = (
     "evidence",
     "paths",
     "ai",
+    "renderSettle",
 )
 
 # A key a target no longer accepts, and where its value goes now. The loader reads none of them, so
@@ -123,6 +124,8 @@ class TargetConfig(_Model):
     paths: Paths = Field(default_factory=Paths)
     # Per-target AI provider/model/endpoint/key (BE-0047), overriding `defaults.ai` field by field.
     ai: AiSettings | None = None
+    # Thresholds of the rendered-screen settle signal (BE-0547), for this app alone.
+    render_settle: RenderSettle = Field(default_factory=RenderSettle, alias="renderSettle")
 
     @model_validator(mode="after")
     def _attribute_needs_web(self) -> TargetConfig:
@@ -143,6 +146,23 @@ class TargetConfig(_Model):
                 raise ValueError(
                     f"hooks.interrupts[{i}]: an `attribute` assertion needs a web target; "
                     f"platform {self.platform!r} cannot read an HTML attribute (BE-0466)"
+                )
+        return self
+
+    @model_validator(mode="after")
+    def _render_settled_needs_the_grid(self) -> TargetConfig:
+        # The capability preflight reads the scenario alone, so a config-declared interrupt is
+        # checked here: otherwise the wait fails only once the interrupt fires (BE-0547).
+        if self.platform in ("ios", "android"):
+            return self
+        for i, entry in enumerate(self.hooks.interrupts):
+            if isinstance(entry, Interrupt) and any(
+                step.wait is not None and step.wait.until == "renderSettled"
+                for step in nested_steps(entry.steps)
+            ):
+                raise ValueError(
+                    f"hooks.interrupts[{i}]: `wait until: renderSettled` needs an iOS or Android "
+                    f"target; platform {self.platform!r} captures no render grid (BE-0547)"
                 )
         return self
 

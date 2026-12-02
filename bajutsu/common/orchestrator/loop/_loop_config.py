@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from bajutsu.common.assertions import EvalContext
 from bajutsu.common.cancellation import CancelSource, not_cancelled
@@ -21,7 +21,7 @@ from bajutsu.common.orchestrator.types import (
     RelaunchFn,
     StepGate,
 )
-from bajutsu.common.scenario import Interrupt, Scenario
+from bajutsu.common.scenario import Interrupt, RenderSettle, Scenario
 
 
 @dataclass(frozen=True)
@@ -83,3 +83,5 @@ class _LoopConfig:
     # `setup` / `cleanup` hook phase — right beside the `cancelled` check above, for the same reason:
     # nothing has acted yet, so an operator looking at the app sees a settled screen.
     step_gate: StepGate | None = None
+    # The target's `renderSettle` thresholds (BE-0547), replaced per target in `_config_for`.
+    render_settle: RenderSettle = field(default_factory=RenderSettle)

@@ -370,7 +370,7 @@ PointSelector ::=
 # ── Wait (exactly one of for / until) ──────────────────────────────────
 Wait  ::= { for: <Selector>, timeout: number }
         | { until: <Until>,   timeout: number }
-Until ::= "screenChanged" | "settled"
+Until ::= "screenChanged" | "settled" | "renderSettled"
         | { gone: <Selector> }
         | { request: <RequestMatch> }
 

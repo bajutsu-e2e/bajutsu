@@ -7,9 +7,9 @@
 |---|---|
 | 提案 | [BE-0547](BE-0547-rendered-screen-settle-signal-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **実装中** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0547") |
-| 実装 PR | [#2691](https://github.com/bajutsu-e2e/bajutsu/pull/2691)（作業単位2）、[#2704](https://github.com/bajutsu-e2e/bajutsu/pull/2704)（作業単位1） |
+| 実装 PR | [#2691](https://github.com/bajutsu-e2e/bajutsu/pull/2691)（作業単位2）、[#2704](https://github.com/bajutsu-e2e/bajutsu/pull/2704)（作業単位1）、[#2705](https://github.com/bajutsu-e2e/bajutsu/pull/2705)（作業単位3–10） |
 | トピック | Driver & backend architecture |
 | 関連 | [BE-0029](../BE-0029-visual-regression-assertions/BE-0029-visual-regression-assertions-ja.md)、[BE-0310](../BE-0310-ios-accessibility-screen-change-readiness/BE-0310-ios-accessibility-screen-change-readiness-ja.md)、[BE-0329](../BE-0329-scroll-observed-motion-decisions/BE-0329-scroll-observed-motion-decisions-ja.md)、[BE-0332](../BE-0332-read-lag-barrier/BE-0332-read-lag-barrier-ja.md)、[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md)、[BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md)、[BE-0505](../BE-0505-adb-read-lag-attempt-bound/BE-0505-adb-read-lag-attempt-bound-ja.md) |
 <!-- /BE-METADATA -->
@@ -202,20 +202,39 @@ wait timeout: renderSettled (5s): 41% of the screen still changing in (0,88)–(
 
 - [x] 作業単位1：showcase アプリを計測し、デフォルト値を決める
 - [x] 作業単位2：グリッドの型、ケイパビリティ、`changed_area`
-- [ ] 作業単位3：Android の `GET /render-grid`
-- [ ] 作業単位4：iOS の `GET /render-grid`
-- [ ] 作業単位5：`renderSettle` のターゲット設定
-- [ ] 作業単位6：`until: renderSettled`
-- [ ] 作業単位7：`render-wait` の監査の指摘
-- [ ] 作業単位8：グリッドを使う `scroll` ハンドラ
-- [ ] 作業単位9：実機での確認
-- [ ] 作業単位10：両言語のドキュメント
+- [x] 作業単位3：Android の `GET /render-grid`
+- [x] 作業単位4：iOS の `GET /render-grid`
+- [x] 作業単位5：`renderSettle` のターゲット設定
+- [x] 作業単位6：`until: renderSettled`
+- [x] 作業単位7：`render-wait` の監査の指摘
+- [x] 作業単位8：グリッドを使う `scroll` ハンドラ
+- [x] 作業単位9：実機での確認
+- [x] 作業単位10：両言語のドキュメント
 
 ログは次のとおりです。
 
 **2026-12-01、[#2691](https://github.com/bajutsu-e2e/bajutsu/pull/2691)。** 作業単位2を実装しました。追加した型と関数は `RenderGrid`、`ChangedArea`、`changed_area` です。`Capability.RENDER_GRID` と `RenderGridProvider` プロトコルも追加しました。テストには合成したグリッドを使います。このケイパビリティを宣言するバックエンドは、まだありません。設計の記述で決まっていなかった点は、次の2つです。`changed_area` は、セルの大きさが違うグリッドも、形が違うグリッドと同じく全面の変化として扱います。`docs/drivers.md` と `docs/platform-parity.md` の能力の表には、この時点で行を追加しました。テストが、すべてのケイパビリティのトークンに行を要求するためです。
 
 **2026-12-01、[#2704](https://github.com/bajutsu-e2e/bajutsu/pull/2704)。** 作業単位1を実施しました。iOS Simulator と Android のエミュレータで showcase アプリを計測し、すべてのデフォルト値を決めました。計測の限界は `misc/render-settle/` の報告に記録しています。Android のボタン型トグルの変化は iOS の時刻表示の更新より小さいため、`onsetArea` の説明はスイッチの切り替えを対象にする記述へ改めました。
+
+- [#2705](https://github.com/bajutsu-e2e/bajutsu/pull/2705)、2026-12-01：作業単位3から10を実装しました。実施した内容は次のとおりです。
+
+  `renderSettle` のデフォルト値は、#2704 の作業単位1の計測結果から採りました。
+
+  Android の常駐サーバーと XCUITest ランナーに `/render-grid` を追加しました。iOS の計算には Accelerate を使います。Debug ビルドのランナーでは、Swift のループに約 1 秒かかったためです。
+
+  `renderSettle`、`until: renderSettled`、監査の `render-wait`、`scroll` でのグリッド利用も追加しました。コード生成は、この待ちを `TODO` として残します。両バックエンドの実機テストも追加しました。CI ではまだ実行しません。
+
+  設計の記述と実装が異なる点は、次の表のとおりです。
+
+  | 項目 | 実装 |
+  |---|---|
+  | 時計 | `RenderGridProvider` に `render_clock_ms()` を追加し、ランナーが `/clock` を提供する |
+  | 待機中のガード | 要素ツリーを読まないため、システムアラートのガードと `interrupts` は働かない |
+  | iOS 実機 | 未計測のため `renderGrid` を宣言しない |
+  | 取得の失敗 | `scroll` はスクリーンショットのチェックサムの完全一致に戻る |
+  | 作業単位9 | 失敗する待ちは、点滅するカーソルと厳しい閾値で代用した |
+  | `scroll` の実機確認 | ステップ全体ではなく、描画の判定だけを確認した |
 
 ## 参考
 

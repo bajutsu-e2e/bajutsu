@@ -16,9 +16,9 @@ Related: [app-agnostic in concepts](concepts.md#6-app-agnostic-push-differences-
 scenario** (the one closer to the test wins). A template is optional. It joins the chain when a
 target names one ([below](#templates-templates-be-0471)).
 
-A target accepts nine keys. Each key groups the settings for one purpose
+A target accepts ten keys. Each key groups the settings for one purpose
 ([BE-0452](../roadmaps/BE-0452-target-config-restructure/BE-0452-target-config-restructure.md)).
-Every target must name its `platform`. The loader fails on a key outside these nine and lists the
+Every target must name its `platform`. The loader fails on a key outside these ten and lists the
 keys a target accepts. It never reads the flat keys of earlier releases, such as `bundleId` or
 `appPath`.
 
@@ -52,6 +52,7 @@ the whole edit.
 | `evidence` | What a run keeps, how it compares, and what it masks | No |
 | `paths` | Where files live | No |
 | `ai` | Which provider backs the AI paths | No |
+| `renderSettle` | Thresholds of the rendered-screen settle signal ([below](#render-settle)) | No |
 
 `bajutsu config schema` prints the JavaScript Object Notation (JSON) Schema of this file
 ([cli](cli.md#config-schema)). Each target in the schema is a `oneOf` keyed by `platform`. An
@@ -1560,6 +1561,35 @@ seeding membership, and it failed quietly: a bundle whose `orgs:` claimed its on
 you are not in left you with an empty target list and nothing explaining why. Leave `orgs:` out of
 an uploaded bundle — it decides nothing there. A deployment
 with no database keeps reading every field from this file, none of the above applying to it.
+
+<a id="render-settle"></a>
+
+## Rendered-screen settle (`renderSettle`, BE-0547)
+
+`targets.<name>.renderSettle` holds two sets of thresholds. One set belongs to
+[`wait until: renderSettled`](scenarios.md#rendersettled). The other belongs to a `scroll` that has
+to judge the rendered screen. Every key is optional. The defaults come from
+[measurements on the showcase app](../roadmaps/BE-0547-rendered-screen-settle-signal/misc/render-settle/README.md).
+
+```yaml
+targets:
+  showcase-swiftui:
+    renderSettle:
+      quietArea: 0.02        # raise it for a screen with a large spinner
+      onsetTimeout: 2
+```
+
+| Key | Default | Meaning |
+|---|---|---|
+| `cellSize` | 4 | The edge of one grid cell, in points on iOS and dp on Android |
+| `tolerance` | 4 | A cell counts as changed above this luminance difference |
+| `onsetArea` | 0.0025 | The changed fraction of the screen that ends the onset phase |
+| `quietArea` | 0.01 | The changed fraction the quiet phase must stay below |
+| `quietWindow` | 0.5 | Seconds without such a change |
+| `minSamples` | 3 | Comparisons the quiet phase needs since the last change |
+| `onsetTimeout` | 2 | Seconds the onset phase may spend, at most 10 |
+| `regionOnsetArea` | 0.01 | `scroll`: the changed fraction of the scrolled region that counts as motion |
+| `regionQuietArea` | 0.01 | `scroll`: the changed fraction of the region below which it is still |
 
 ## Selecting from the CLI
 

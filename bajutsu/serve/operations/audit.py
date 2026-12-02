@@ -11,14 +11,19 @@ pure function of the parsed scenario either way.
 from __future__ import annotations
 
 import dataclasses
+import logging
 from typing import Any
 
 import yaml
 
 from bajutsu.analysis import audit as _audit
-from bajutsu.common.scenario import load_scenario_file
+from bajutsu.common.config import load_config_file, resolve
+from bajutsu.common.scenario import RenderSettle, load_scenario_file
+from bajutsu.serve.authz import _target_forbidden
 from bajutsu.serve.operations.reads import read_scenario
 from bajutsu.serve.state import ServeState
+
+_logger = logging.getLogger(__name__)
 
 
 def audit_scenario(
@@ -54,5 +59,25 @@ def audit_scenario(
     except (ValueError, yaml.YAMLError) as e:
         return {"error": f"could not parse scenario: {e}"}, 400
 
-    reports = [dataclasses.asdict(_audit.audit_scenario(s)) for s in scenarios]
+    render_settle = _target_render_settle(state, body.get("target"), actor=actor, session=session)
+    reports = [dataclasses.asdict(_audit.audit_scenario(s, render_settle)) for s in scenarios]
     return {"ok": True, "reports": reports}, 200
+
+
+def _target_render_settle(
+    state: ServeState, target: object, *, actor: str | None, session: str | None
+) -> RenderSettle | None:
+    """The bound config's `renderSettle` for *target*, or None so the audit says it used defaults.
+
+    The audit is advisory, so a config that cannot resolve the target must not fail it.
+    """
+    org = state.org_of(actor)
+    config = state.binding_for(session, org).config if target else None
+    if config is None or _target_forbidden(state, org, str(target), session):
+        # Another org's target reads as unresolved, so its settings never reach this one (BE-0015).
+        return None
+    try:
+        return resolve(load_config_file(config), str(target)).render_settle
+    except (OSError, ValueError, KeyError):
+        _logger.debug("audit: cannot resolve target %r for renderSettle", target, exc_info=True)
+        return None
