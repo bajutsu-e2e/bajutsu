@@ -1208,7 +1208,7 @@ bajutsu serve [--port 8765] [--config bajutsu.config.yaml] [--root .] [--runs ru
   sole layout authority**, naming via its own relative `paths.scenarios` / `subject.path` where each part lands —
   and binds it as the active config, so the **Replay / Record / Crawl** tabs run from it just as with
   a bundle. A config alone binds too ([BE-0552](../roadmaps/BE-0552-config-only-bind/BE-0552-config-only-bind.md)):
-  the reply lists each part the config names and no artifact fills as `missing`, and a job that reads
+  the reply lists as `missing` each part the config names and no artifact fills, and a job that reads
   a missing part is **refused** with a `400` before it is queued (never a half-built tree). Swapping one leg and composing again runs a new **combination** (binary A
   vs. B against the same scenarios, or several scenario sets against one binary) with **no re-upload**
   of the shared parts. Each run's `manifest.json` records the triple's provenance as a `compositionId`

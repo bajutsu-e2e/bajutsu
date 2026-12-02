@@ -199,7 +199,7 @@ run の開始に合わせてこのタイルに加わり、閉じる操作に合�
 ### scenario とバイナリより先に config をバインドする
 
 **Compose & load**（[BE-0552](../../roadmaps/BE-0552-config-only-bind/BE-0552-config-only-bind-ja.md)）は、
-config だけでも受け付けます。config のゾーンに置いて **Compose & load** を押してください。scenario とアプリの
+config だけでも受け付けます。config をそのゾーンに置いて **Compose & load** を押してください。scenario とアプリの
 バイナリは、あとから別々のタイミングで追加できます。バインド後、config が指していながらどのアーティファクトも
 埋めていない部品について、scenarios と binary のゾーンの隣に `missing for target <name>` と表示します。
 

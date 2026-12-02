@@ -37,7 +37,7 @@ def test_compose_panel_has_a_missing_note_beside_the_scenarios_and_binary_zones(
 
 def test_run_controls_read_the_blocked_kinds_from_targets(tmp_path: Path) -> None:
     (core,) = _fetch(tmp_path, "/serve.core.mjs")
-    for control in ("'#go'", "'#rec-go'", "'#crawl-go'"):
+    for control in ("'#go'", "'#rec-go'", "'#rec-run'", "'#crawl-go'"):
         assert control in core
     for kind in ("'run-set'", "'run'", "'record'", "'crawl'"):
         assert kind in core

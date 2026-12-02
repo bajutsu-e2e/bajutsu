@@ -496,9 +496,7 @@ def _missing_leg_refusal(
 
 
 def _overridden_legs(overrides: ArtifactOverrides | None) -> set[str]:
-    if overrides is None:
-        return set()
-    return {kind for kind in ("binary", "scenarios") if getattr(overrides, kind) is not None}
+    return set(overrides.shas) if overrides is not None else set()
 
 
 def _with_named_bundle(

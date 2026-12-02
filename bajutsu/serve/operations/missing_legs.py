@@ -41,7 +41,7 @@ def bound_missing(binding: ConfigBinding, *, strict: bool = False) -> list[dict[
     return missing_legs(binding.config, upload.artifact_shas, strict=strict)
 
 
-def _read_gaps(binding: ConfigBinding) -> list[dict[str, str]] | None:
+def read_gaps(binding: ConfigBinding) -> list[dict[str, str]] | None:
     """The bound composition's gaps, or None when its config cannot be read (a gap that cannot be
     read is not an absent gap, directive 2)."""
     try:
@@ -89,17 +89,19 @@ def refusal(
 
     *supplied* names the legs a job-scoped override brings itself (BE-0431), which pass.
     """
-    return _reason(binding, target, kind, _read_gaps(binding), supplied)
+    return _reason(binding, target, kind, read_gaps(binding), supplied)
 
 
-def target_report(binding: ConfigBinding, target: str) -> dict[str, object]:
+def target_report(
+    binding: ConfigBinding, target: str, gaps: list[dict[str, str]] | None
+) -> dict[str, object]:
     """What `GET /api/targets` adds to *target*: its missing legs and the job kinds they block.
 
-    One read of the config feeds both, and `_reason` is the gate's own derivation, so the controls
+    *gaps* is `read_gaps` of the binding, read once for every target of one request (None: the config
+    is unreadable). `_reason` is the gate's own derivation, so the controls
     never read active for a job the server would refuse — an unreadable config included, which
     blocks every kind. Empty when nothing is missing, so a complete bind adds no keys.
     """
-    gaps = _read_gaps(binding)
     legs = [] if gaps is None else [row["leg"] for row in gaps if row["target"] == target]
     blocked = {}
     for kind in JOB_LEGS:

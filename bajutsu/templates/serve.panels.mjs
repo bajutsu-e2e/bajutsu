@@ -25,7 +25,7 @@ async function loadGenerated(path){
   state.recPath=path;
   try{
     const d=await (await fetch('/api/scenario?target='+encodeURIComponent($('#rec-target').value)+'&path='+encodeURIComponent(path))).json();
-    if(d.yaml!=null){$('#rec-yaml').value=d.yaml;$('#rec-save').disabled=false;$('#rec-run').disabled=false;
+    if(d.yaml!=null){$('#rec-yaml').value=d.yaml;$('#rec-save').disabled=false;$('#rec-run').disabled=!!$('#rec-run').dataset.legBlocked;
       $('#rec-yamlinfo').textContent=path.split('/').pop();}
   }catch(e){}
 }
@@ -42,7 +42,7 @@ function recRunRef(){
 function syncRecActions(){
   if(state.recPoll||state.recRunPoll)return;
   const has=!!$('#rec-yaml').value.trim();
-  $('#rec-save').disabled=!has;$('#rec-run').disabled=!has;
+  $('#rec-save').disabled=!has;$('#rec-run').disabled=!has||!!$('#rec-run').dataset.legBlocked;
 }
 // Show / hide the Run-result pane — the tiler hooks when present (desktop), else the plain `hidden`
 // attribute (phone tier, where the pane stacks under the Output tab).
@@ -668,7 +668,7 @@ function renderComposeMissing(missing){
     const el=$('#cmp-'+kind+'-missing');if(!el)return;
     const names=(Array.isArray(missing)?missing:[]).filter(m=>m&&m.leg===kind).map(m=>m.target);
     el.hidden=!names.length;
-    el.textContent=names.length?'missing for target '+names.join(', ')+' — runs that read it stay off until it is composed':'';
+    el.textContent=names.length?'missing for target '+names.join(', '):'';
   });
 }
 function clearComposeZone(kind){

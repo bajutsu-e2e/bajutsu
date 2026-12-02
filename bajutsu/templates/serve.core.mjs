@@ -1142,10 +1142,13 @@ async function loadShared(){
 // arrive. `/api/targets` reports, per target, which job kinds that blocks and why — the same
 // derivation the server's dispatch gate uses, so a control never reads active for a job the server
 // would refuse. The reason sits beside the button with a link back to Compose & load.
+// `off` is a control's own reason to be disabled when no leg blocks it, so clearing a block restores
+// that state instead of enabling the button outright.
 const LEG_CONTROLS=[
   {select:'#target',btn:'#go',kind:()=>($('#fanout')&&$('#fanout').checked)?'run-set':'run'},
-  {select:'#rec-target',btn:'#rec-go',kind:()=>'record',ai:true},
-  {select:'#crawl-target',btn:'#crawl-go',kind:()=>'crawl',ai:true},
+  {select:'#rec-target',btn:'#rec-go',kind:()=>'record',off:()=>!aiAvailable},
+  {select:'#rec-target',btn:'#rec-run',kind:()=>'run',off:()=>!$('#rec-yaml').value.trim()},
+  {select:'#crawl-target',btn:'#crawl-go',kind:()=>'crawl',off:()=>!aiAvailable},
 ];
 function applyLegGate(){
   LEG_CONTROLS.forEach(c=>{
@@ -1154,11 +1157,11 @@ function applyLegGate(){
     const why=(t&&t.blocked&&t.blocked[c.kind()])||'';
     let note=document.getElementById(btn.id+'-leg');
     if(!why){
-      delete btn.dataset.legBlocked;
+      if(btn.dataset.legBlocked){
+        delete btn.dataset.legBlocked;btn.removeAttribute('title');
+        if(!btn.classList.contains('running'))btn.disabled=!!(c.off&&c.off());
+      }
       if(note)note.hidden=true;
-      btn.removeAttribute('title');
-      // Record and Crawl are also off while Claude is unreachable (refreshAiAvailability).
-      if(!btn.classList.contains('running'))btn.disabled=!!(c.ai&&!aiAvailable);
       return;
     }
     btn.dataset.legBlocked=why;btn.disabled=true;btn.title=why;

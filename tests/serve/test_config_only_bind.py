@@ -265,12 +265,12 @@ def test_a_scenario_authored_into_the_dir_fills_the_scenarios_leg(tmp_path: Path
 
 
 def test_the_report_and_the_gate_agree_on_an_unreadable_config(tmp_path: Path) -> None:
-    from bajutsu.serve.operations.missing_legs import JOB_LEGS, refusal, target_report
+    from bajutsu.serve.operations.missing_legs import JOB_LEGS, read_gaps, refusal, target_report
 
     state = _state(tmp_path)
     _bind(state, tmp_path)
     assert state.binding.config is not None
     state.binding.config.write_text("targets: [not, a, mapping", encoding="utf-8")
-    report = target_report(state.binding, "ios")
+    report = target_report(state.binding, "ios", read_gaps(state.binding))
     assert "missing" not in report
     assert report["blocked"] == {kind: refusal(state.binding, "ios", kind) for kind in JOB_LEGS}

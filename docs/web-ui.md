@@ -262,7 +262,7 @@ The server binds one config at a time, and opening another config replaces the b
 ### Binding a config before its scenarios and binary
 
 **Compose & load** ([BE-0552](../roadmaps/BE-0552-config-only-bind/BE-0552-config-only-bind.md))
-accepts a config alone. Drop the config zone and press **Compose & load**; the scenarios and the
+accepts a config alone. Drop the config into its zone and press **Compose & load**; the scenarios and the
 app binary can follow later, each on its own schedule. After the bind, the panel shows
 `missing for target <name>` beside the scenarios and binary zones for each part the config names and
 no artifact fills.
