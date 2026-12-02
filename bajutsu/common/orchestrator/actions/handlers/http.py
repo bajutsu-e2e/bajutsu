@@ -146,16 +146,16 @@ def _multipart(parts: list[MultipartPart]) -> tuple[bytes, str]:
     boundary = _boundary(digests)
     delimiter = boundary.encode("ascii")
     out = bytearray()
-    for part, data, filename in encoded:
+    for part, data, shown_name in encoded:
         if delimiter in data:
             raise _HttpError(
                 f"http: multipart part {part.name!r} holds the boundary", "boundary collision"
             )
         disposition = f'form-data; name="{part.name}"'
-        if filename is not None:
-            disposition += f'; filename="{filename}"'
+        if shown_name is not None:
+            disposition += f'; filename="{shown_name}"'
         content_type = part.content_type
-        if content_type is None and filename is not None:
+        if content_type is None and shown_name is not None:
             content_type = _OCTET_STREAM
         out += f"--{boundary}\r\nContent-Disposition: {disposition}\r\n".encode()
         if content_type is not None:
