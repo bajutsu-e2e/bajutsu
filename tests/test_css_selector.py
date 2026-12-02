@@ -579,7 +579,8 @@ def test_parse_css_matches_maps_records_errors_and_junk() -> None:
     )
     assert isinstance(ok, list) and ok[0]["identifier"] == "x"
     assert isinstance(bad, base.SelectorError) and "invalid css selector 'b'" in str(bad)
-    assert junk == []
+    assert isinstance(junk, base.SelectorError)
+    assert "web browser fault: css read for 'c' returned str" in str(junk)
 
 
 def test_with_attributes_also_reads_the_blocks_css_matches() -> None:

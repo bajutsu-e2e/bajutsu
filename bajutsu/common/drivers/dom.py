@@ -321,9 +321,15 @@ def parse_css_matches(
     for sel, res in zip(css, results, strict=True):
         if isinstance(res, dict) and "error" in res:
             out.append(base.SelectorError(f"invalid css selector {sel!r}: {res['error']}"))
+        elif isinstance(res, dict) and isinstance(res.get("elements"), list):
+            out.append(parse_dom(res["elements"]))
         else:
-            records = res.get("elements") if isinstance(res, dict) else None
-            out.append(parse_dom(records if isinstance(records, list) else []))
+            # Counting zero would let a negated `exists` pass on a read that never happened.
+            out.append(
+                base.SelectorError(
+                    f"web browser fault: css read for {sel!r} returned {type(res).__name__}"
+                )
+            )
     return out
 
 
