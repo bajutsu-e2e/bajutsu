@@ -83,7 +83,9 @@ targets:
         emulate: iPhone 13                     # 省略するとデスクトップのコンテキスト。それ以外は Playwright のデバイスプリセット
         # viewport: { width: 768, height: 1024 }  # このサイズのデスクトップのコンテキスト。プリセットとは併用できない
         # deviceScaleFactor: 1                    # コンテキストのデバイススケール。プリセットとは併用できない
-    driver: { headless: true }                 # false でブラウザを画面に表示。--headed が実行ごとに上書き
+    driver:
+      headless: true                           # false でブラウザを画面に表示。--headed が実行ごとに上書き
+      # idAttributes: [data-testid, id]        # 要素の名前として読む HTML 属性。先に見つかったものを使う（BE-0543）
     hooks:
       beforeRun:
         - { name: server, cmd: "./scripts/serve-demo.sh", timeout: 30 }   # :8787 が応答したら終了する
@@ -98,7 +100,7 @@ targets:
 |---|---|---|---|
 | `subject` | `id`、`path`、`build`、`sourceRoot`、`reinstall`、`launch.env`、`launch.args`、`launch.deeplink`、`startWhen`、`idNamespaces` | `id`、`path`、`build`、`sourceRoot`、`reinstall`、`launch.env`、`launch.deeplink`、`grantPermissions`、`startWhen`、`idNamespaces` | `url`、`launch.env`、`startWhen`、`idNamespaces` |
 | `runsOn` | `ios.model`、`ios.os`、`ios.kind`、`ios.family`、`ios.locale`、`ios.seedPhotos` | `android.avd`、`android.apiLevel`、`android.locale`、`android.seedPhotos` | `browser.kind`、`browser.version`、`browser.emulate`、`browser.viewport`、`browser.deviceScaleFactor` |
-| `driver` | `runner.testRunner`、`runner.build`、`runner.hostAddress` | `nativeZ`、`residentRecovery.readRetries`、`residentRecovery.restart` | `headless` |
+| `driver` | `runner.testRunner`、`runner.build`、`runner.hostAddress` | `nativeZ`、`residentRecovery.readRetries`、`residentRecovery.restart` | `headless`、`idAttributes` |
 
 `runsOn` は、どのプラットフォームでも `ignoredSettings` も受け付けます。このキーは宛先を表しません。ターゲットの環境が適用できない設定を列挙します（[後述](#環境ごとの設定runsonignoredsettingsbe-0467)）。
 
@@ -112,6 +114,27 @@ targets:
 | `hooks` | `setup`、`cleanup`、`interrupts`（画面、システムアラート、TipKit。[後述](#システムアラートと-tipkithooksinterrupts)）、および外部コマンドの 4 リスト `beforeRun` / `afterRun` / `beforeScenario` / `afterScenario` と `sandbox` ブロック（[後述](#run-とシナリオの前後で実行する外部コマンドhooksbe-0491)） |
 | `evidence` | `capture`、`redact`、`collectNetwork`、`visualCompare`、`secrets` |
 | `paths` | `scenarios`、`baselines`、`schemas`、`goldens` |
+
+### web の id 属性を選ぶ（`driver.idAttributes`）
+
+web ターゲットは、`data-testid` を要素の identifier として読みます。この属性がないページでは、フォーム欄、コンテナ、名前を持たないアイコンボタンに、安定した手がかりがありません。`idAttributes` キーに読む属性を優先順に並べます。要素の identifier は、その要素が持つ最初の属性の値になります。
+
+```yaml
+targets:
+  web:
+    platform: web
+    subject: { url: "http://127.0.0.1:8787/ids.html" }
+    driver:
+      idAttributes: [data-testid, id]   # デフォルトは [data-testid]
+```
+
+このリストでは、セレクタ `id: foo` は、`data-testid` が `foo` の要素に一致します。`data-testid` を持たず `id` が `foo` の要素にも一致します。両方の属性を持つ要素は、`data-testid` の値にだけ一致します。一致する要素が 0 個、または 2 個以上のセレクタは、これまでどおりエラーでステップを止めます。デフォルトのリストなら、既存のシナリオは変わりません。
+
+空のリストと、重複した名前は、設定の読み込み時に拒否します。大文字小文字だけが異なる名前も重複です。名前は `[A-Za-z_][A-Za-z0-9_-]*` に合う必要があります。ページ側のクエリが、各名前を CSS セレクタへ埋め込むためです。
+
+リストの属性が理由でスナップショットに入る要素は、identifier を持ちます。ただし、すでにテキスト要素として報告される要素を除き、ラベルは持ちません。ボタンを囲む `<div id="save-row">` がラベルを繰り返すと、今は通る `label: Save` のセレクタが、リストを広げた時点で曖昧になるためです。
+
+Playwright のコード生成は、デフォルトのリストでは `getByTestId` を出力します。それ以外のリストでは、リストのすべての属性を受け付ける CSS ロケータを出力します。生成テストが実行と食い違うのは、リストの 2 つの属性を異なる値で持つ要素だけです。ツールが生成した `id` は、安定しないことがあります。決定性の監査は、手で書いた `id` と生成された `id` を区別できません。そのため、すべての `id` セレクタを安定とみなします。
 
 ### デフォルト値（`defaults`）
 

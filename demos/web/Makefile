@@ -1,7 +1,7 @@
 # Build / run targets for the web demo (BE-0041): the Playwright backend driving a tiny static
 # web app. Unlike the iOS demos this needs no Mac and no Simulator — it runs on Linux inside the
 # same toolchain as `make check`. Invoke from anywhere with `make -C demos/web <target>`.
-.PHONY: web-deps app-serve e2e e2e-network codegen-e2e record record-handoff record-offline record-handoff-offline
+.PHONY: web-deps app-serve e2e e2e-network e2e-id-attributes codegen-e2e record record-handoff record-offline record-handoff-offline
 
 ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/../..)
 APP := $(ROOT)/demos/web/app
@@ -67,6 +67,30 @@ e2e-network: web-deps
 	cd $(ROOT) && uv run bajutsu run --target web --backend web --config $(CONFIG) \
 		--network --tag network --runs-dir $(NET_RUNS) && \
 	uv run python demos/web/network/assert_redaction.py $(NET_RUNS)
+
+# Id attributes (BE-0543): a page with no `data-testid`, addressed by plain `id` attributes through
+# the `web-ids` target's `driver.idAttributes`. The negative check runs the very same scenario against
+# `web-ids-off` (no such key) and requires it to FAIL because the element is not found, so the lane
+# proves the config line is what makes it pass. Each run writes into its own fresh directory under
+# tmp/ (gitignored), so nothing needs clearing. Same background-serve + readiness poll as `e2e`; no
+# device, no Simulator — pure Linux.
+e2e-id-attributes: web-deps
+	cd $(APP) && python3 -m http.server $(PORT) >/dev/null 2>&1 & srv=$$!; \
+	trap 'kill $$srv 2>/dev/null' EXIT; \
+	ready=0; for i in $$(seq 1 100); do \
+	  if curl -sf --max-time 2 -o /dev/null "http://localhost:$(PORT)/"; then ready=1; break; fi; \
+	  sleep 0.1; \
+	done; \
+	if [ "$$ready" -ne 1 ]; then echo "demo server did not answer on port $(PORT) within the readiness timeout" >&2; exit 1; fi; \
+	mkdir -p $(ROOT)/tmp; out=$$(mktemp -d $(ROOT)/tmp/web-id-attributes.XXXXXX); \
+	cd $(ROOT) && BAJUTSU_MIN_WAIT_TIMEOUT=$(E2E_WAIT_FLOOR) uv run bajutsu run --target web-ids --backend web --config $(CONFIG) \
+		--no-network --runs-dir $$out/on || exit 1; \
+	if BAJUTSU_MIN_WAIT_TIMEOUT=$(E2E_WAIT_FLOOR) uv run bajutsu run --target web-ids-off --backend web --config $(CONFIG) \
+		--no-network --runs-dir $$out/off >$$out/off.log 2>&1; then \
+	  echo "negative check failed: web-ids-off passed without idAttributes" >&2; exit 1; \
+	fi; \
+	grep -q "no match: {'id': 'ids.name'}" $$out/off/*/manifest.json || { echo "negative check failed for another reason:" >&2; cat $$out/off.log >&2; exit 1; }; \
+	echo "id-attributes: web-ids passed, web-ids-off failed on the unresolved id as expected"
 
 # Real-compile gate for the Playwright codegen target (BE-0293): the web twin of demos/showcase's
 # `ui-test`. Where the string-only tests/test_codegen_playwright.py check the emitted source as text,

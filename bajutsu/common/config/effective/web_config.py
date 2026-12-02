@@ -25,3 +25,5 @@ class WebConfig:
     # beside a preset `device_mode`.
     viewport: tuple[int, int] | None = None
     device_scale_factor: float | None = None
+    # The HTML attributes an element id is read from, in priority order (BE-0543).
+    id_attributes: tuple[str, ...] = ("data-testid",)

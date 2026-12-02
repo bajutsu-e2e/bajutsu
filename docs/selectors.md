@@ -228,7 +228,7 @@ instead of a coordinate. Every action resolves through the shared `resolve_uniqu
 
 Each backend derives `identifier` from its own accessibility id. XCUITest uses
 `accessibilityIdentifier`. adb uses `resource-id` (package prefix stripped). The web backend uses
-`data-testid`. Each normalizes into `Element.identifier`. The `id` selector then resolves directly
+`data-testid` by default, or the first present attribute of the target's `driver.idAttributes` list (BE-0543). Each normalizes into `Element.identifier`. The `id` selector then resolves directly
 against that normalized form.
 
 ## Porting contract for a device-side resolver

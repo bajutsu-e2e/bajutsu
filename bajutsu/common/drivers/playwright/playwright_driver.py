@@ -16,9 +16,10 @@ from bajutsu.common.drivers import base
 from bajutsu.common.drivers.actuation import Actuation, ActuationLog, Drained
 from bajutsu.common.drivers.base import _collapse_identical_duplicates
 from bajutsu.common.drivers.dom import (
-    ATTRIBUTE_QUERY_JS,
+    DEFAULT_ID_ATTRIBUTES,
+    ID_ATTRIBUTES_DEFAULT_JS,
+    ID_OF_JS,
     NAME_OF_JS,
-    QUERY_JS,
     parse_dom,
     parse_dom_with_attributes,
 )
@@ -27,6 +28,7 @@ from bajutsu.common.evidence import intervals
 from ._frame_scope import _FrameScope
 from ._functions import (
     _device_context_kwargs,
+    _id_args,
     _iframe_elements,
     _iframe_records,
     _is_browser_fault,
@@ -40,6 +42,8 @@ from ._functions import (
     _size_context_kwargs,
     _start_browser,
     _wedge_guard,
+    attribute_query_script,
+    query_script,
 )
 from ._hit_result import _HitResult
 from ._page import _Page
@@ -73,10 +77,12 @@ _SETTLE_JS = (
 )
 
 # Names whatever `elementFromPoint` hit, the same way for the element check and the `<iframe>` check.
+# `idOf` reads the target's id attributes from `idAttrs`, which the enclosing script has in scope.
 _DESCRIBE_COVER_JS = (
+    f"{ID_OF_JS}"
     "const describe = (node) => {"
     "  const r = node.getBoundingClientRect();"
-    "  const testid = node.getAttribute('data-testid');"
+    "  const testid = idOf(node);"
     "  const cover = testid || (node.tagName.toLowerCase() + (node.id ? '#' + node.id : ''));"
     "  return {ok: false, cover: cover, rect: [r.x, r.y, r.width, r.height], viaLabel: false};"
     "};"
@@ -95,7 +101,7 @@ _INTERACTIVE_SELECTOR = (
 
 # Whether a point in an `<iframe>`'s owner document lands on that iframe, not on a cover above it.
 _HOST_HIT_JS = (
-    "(host, [x, y]) => {"
+    "(host, [x, y, idAttrs = ['data-testid']]) => {"
     f"{_DESCRIBE_COVER_JS}"
     "if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) "
     "return {ok: true, cover: null, rect: null};"
@@ -123,7 +129,7 @@ _HOST_HIT_JS = (
 # cannot name a `css` target to bring it in, so the tap must fail rather than pass having done
 # nothing. `reason` tells the failure message which of the three misses it was.
 _CSS_RESOLVE_JS = (
-    "(sel) => {"
+    "(sel, idAttrs = ['data-testid']) => {"
     f"{_DESCRIBE_COVER_JS}"
     "let nodes;"
     "try { nodes = document.querySelectorAll(sel); }"
@@ -150,6 +156,11 @@ _CSS_RESOLVE_JS = (
     "return Object.assign({count: 1, frame: frame, reason: 'covered'}, describe(hit));"
     "}"
 )
+
+# The driver omits the id-attribute argument for the default list, so each page script's own default
+# has to be that list (`QUERY_JS` is guarded the same way in `dom.py`).
+assert f"idAttrs = {ID_ATTRIBUTES_DEFAULT_JS}]" in _HOST_HIT_JS
+assert f"idAttrs = {ID_ATTRIBUTES_DEFAULT_JS}) => {{" in _CSS_RESOLVE_JS
 
 
 def _css_miss(result: dict[str, Any]) -> str:
@@ -200,6 +211,7 @@ class PlaywrightDriver:
         device_mode: str = "desktop",
         viewport: tuple[int, int] | None = None,
         device_scale_factor: float | None = None,
+        id_attributes: Sequence[str] = DEFAULT_ID_ATTRIBUTES,
         page: _Page | None = None,
         starter: Starter | None = None,
         record_video_dir: Path | None = None,
@@ -210,6 +222,9 @@ class PlaywrightDriver:
         # build one for the requested engine so relaunch() rebuilds the *same* engine (BE-0076) and
         # the *same* device emulation (BE-0228).
         self._headless = headless
+        # The HTML attributes that name an element, in priority order (BE-0543): the page query, the
+        # hit test, and the cover naming all read the same list, so they cannot disagree on an id.
+        self._id_attributes = tuple(id_attributes)
         # The device mode (BE-0228) every context is created with; resolved against the live pw's
         # `devices` registry, cached so reset/relaunch re-apply the identical descriptor.
         self._device_mode = device_mode
@@ -579,11 +594,11 @@ class PlaywrightDriver:
         `None` is the main document. Iframe elements are already framed in main-page CSS pixels,
         so a selector resolves over one flat snapshot whatever document an element lives in.
         """
-        records = self._evaluate_across_navigation(QUERY_JS)
+        records = self._evaluate_across_navigation(query_script(self._id_attributes))
         main: list[tuple[base.Element, _FrameScope | None]] = [
             (el, None) for el in parse_dom(records if isinstance(records, list) else [])
         ]
-        return main + list(_iframe_elements(self._page))
+        return main + list(_iframe_elements(self._page, self._id_attributes))
 
     @_wedge_guard
     def read_attributes(
@@ -595,10 +610,13 @@ class PlaywrightDriver:
         # names reach the script `json.dumps`-encoded, as `_point_hits` encodes its strings.
         names = list(dict.fromkeys(name for _, name in reads))
         records = self._evaluate_across_navigation(
-            f"() => ({ATTRIBUTE_QUERY_JS})({json.dumps(names)})"
+            attribute_query_script(names, self._id_attributes)
         )
         rows = parse_dom_with_attributes(records if isinstance(records, list) else [])
-        rows += [(el, values) for el, _, values in _iframe_records(self._page, names)]
+        rows += [
+            (el, values)
+            for el, _, values in _iframe_records(self._page, names, self._id_attributes)
+        ]
         elements = [el for el, _ in rows]
         out: list[str | None | base.SelectorError] = []
         for sel, name in reads:
@@ -683,7 +701,9 @@ class PlaywrightDriver:
             ox, oy = owner_origin
             host = frame.frame_element()
             try:
-                result = host.evaluate(_HOST_HIT_JS, [point[0] - ox, point[1] - oy])
+                result = host.evaluate(
+                    _HOST_HIT_JS, [point[0] - ox, point[1] - oy, *_id_args(self._id_attributes)]
+                )
             finally:
                 host.dispose()
             if not result["ok"]:
@@ -703,7 +723,7 @@ class PlaywrightDriver:
         """Whether `document.elementFromPoint` actually resolves to `el`, not an unrelated cover.
 
         Generalizes the `elementFromPoint` pattern already used by `select_option` below: walk the
-        hit's ancestor chain looking for `el` — by its `data-testid` (the same attribute `QUERY_JS`,
+        hit's ancestor chain looking for `el` — by its identifier (the first `driver.idAttributes` attribute it carries, the same rule `QUERY_JS`,
         `bajutsu/common/drivers/dom.py`, reads into `identifier`) when it has one, or, when it does not (an element
         `QUERY_JS` matched by tag/role/`aria-label` instead), by matching bounding rects *and* the
         same accessible name `el["label"]` carries (the tree's own `NAME_OF_JS` rule, run here as the
@@ -714,7 +734,7 @@ class PlaywrightDriver:
         match alone is all that is available, the same residual ambiguity `topmost_at_point` accepts
         for an identically-framed pair on the other backends. A hit chain that never reaches `el`
         means an unrelated element genuinely covers the point — named in the returned
-        `_HitResult.cover` / `.rect` (by `data-testid`, else tag plus DOM `id`) the same way
+        `_HitResult.cover` / `.rect` (by that identifier, else tag plus DOM `id`) the same way
         `base.raise_if_covered` names a cover on the other backends, so a failure message does not
         force reproducing the screen by hand to learn what blocked the tap.
 
@@ -756,10 +776,11 @@ class PlaywrightDriver:
             "return {ok: true, cover: null, rect: null, viaLabel: false};"
             f"const hit = document.elementFromPoint({x}, {y});"
             "if (!hit) return {ok: false, cover: null, rect: null, viaLabel: false};"
+            f"const idAttrs = {json.dumps(list(self._id_attributes))};"
             f"const identifier = {identifier};"
             f"const label = {label};"
             "const isTarget = (node) => {"
-            "  if (identifier !== null) return node.getAttribute('data-testid') === identifier;"
+            "  if (identifier !== null) return idOf(node) === identifier;"
             "  const r = node.getBoundingClientRect();"
             f"  const sameRect = Math.abs(r.x - {tx}) < 1 && Math.abs(r.y - {ty}) < 1"
             f"      && Math.abs(r.width - {tw}) < 1 && Math.abs(r.height - {th}) < 1;"
@@ -880,7 +901,8 @@ class PlaywrightDriver:
             ElementNotTappable: one element matched, but stayed covered until the timeout.
         """
         bound = CSS_TAP_TIMEOUT_DEFAULT_S if timeout is None else timeout
-        script = f"({_CSS_RESOLVE_JS})({json.dumps(css)})"
+        args = ", ".join(json.dumps(a) for a in (css, *_id_args(self._id_attributes)))
+        script = f"({_CSS_RESOLVE_JS})({args})"
         # The last single match is kept apart: a target that stayed covered and then re-rendered on
         # the final poll is reported as unreachable, not as never found.
         single: dict[str, Any] | None = None
@@ -1390,6 +1412,6 @@ def _attribute_of(
     if len(values) > 1:
         raise base.AmbiguousSelector(
             f"content-identical elements matched {sel!r} with different "
-            f"{name!r} values — give them a distinguishing `data-testid`"
+            f"{name!r} values — give them a distinguishing id attribute"
         )
     return values.pop()

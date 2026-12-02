@@ -12,7 +12,7 @@ from bajutsu.codegen.playwright import describe_name_for, to_playwright
 from bajutsu.codegen.uiautomator import class_name_for as uiautomator_class_name_for
 from bajutsu.codegen.uiautomator import to_uiautomator
 from bajutsu.codegen.xcuitest import class_name_for, to_xcuitest
-from bajutsu.common.config import Effective, android_package, web_base_url
+from bajutsu.common.config import Effective, android_package, web_base_url, web_id_attributes
 from bajutsu.common.scenario import Scenario
 
 # `CodegenError` now lives in `common` (the shared walk raises it too, BE-0297); re-exported here so
@@ -43,7 +43,13 @@ def generate_test(
         base_url = web_base_url(eff)
         if not base_url:
             raise CodegenError("playwright codegen needs a web target (subject.url)")
-        code = to_playwright(scenarios, describe_name_for(stem), base_url, eff.launch_env)
+        code = to_playwright(
+            scenarios,
+            describe_name_for(stem),
+            base_url,
+            eff.launch_env,
+            web_id_attributes(eff),
+        )
         return code, f"{stem}.spec.ts"
     if emit == "uiautomator":
         package = android_package(eff)

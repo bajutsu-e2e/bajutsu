@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any, Self
 
 from pydantic import Field, field_validator, model_validator
@@ -104,7 +105,35 @@ class WebRunsOn(RunsOnGroup):
     browser: WebBrowser = Field(default_factory=WebBrowser)
 
 
+_ID_ATTRIBUTE_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_-]*")
+
+
 class WebDriver(_Model):
     """`driver` on the web: how Bajutsu shows the browser it drives."""
 
     headless: bool = True
+    # The HTML attributes that name an element, in priority order (BE-0543): an element's identifier
+    # is the value of the first one it carries. The default keeps every existing scenario unchanged.
+    id_attributes: list[str] = Field(default_factory=lambda: ["data-testid"], alias="idAttributes")
+
+    @field_validator("id_attributes")
+    @classmethod
+    def _valid_id_attributes(cls, v: list[str]) -> list[str]:
+        # Each name is spliced into a CSS attribute selector inside the page, so a character such as
+        # a bracket, quote, space, colon, or dot would fail every query of the run instead of the load.
+        if not v:
+            raise ValueError("driver.idAttributes needs at least one attribute name")
+        for name in v:
+            if not _ID_ATTRIBUTE_NAME.fullmatch(name):
+                raise ValueError(
+                    f"driver.idAttributes entry {name!r} is not an HTML attribute name "
+                    "(letters, digits, '_' and '-', not starting with a digit or '-')"
+                )
+        folded = [name.lower() for name in v]
+        for name in dict.fromkeys(folded):
+            if folded.count(name) > 1:
+                raise ValueError(
+                    f"driver.idAttributes lists {name!r} more than once "
+                    "(HTML attribute names ignore letter case)"
+                )
+        return v
