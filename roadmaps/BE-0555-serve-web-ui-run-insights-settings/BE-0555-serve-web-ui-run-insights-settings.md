@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-serve-web-ui-run-insights-settings-ja.md)
+**English** · [日本語](BE-0555-serve-web-ui-run-insights-settings-ja.md)
 
-# BE-XXXX — Merge the Web UI's Run, Insights, and Settings screens
+# BE-0555 — Merge the Web UI's Run, Insights, and Settings screens
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-serve-web-ui-run-insights-settings.md) |
+| Proposal | [BE-0555](BE-0555-serve-web-ui-run-insights-settings.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0555") |
 | Topic | Authoring experience |
 <!-- /BE-METADATA -->
 

@@ -1,14 +1,14 @@
-[English](BE-XXXX-serve-web-ui-run-insights-settings.md) · **日本語**
+[English](BE-0555-serve-web-ui-run-insights-settings.md) · **日本語**
 
-# BE-XXXX — Web UI の Run、Insights、Settings の画面を統合する
+# BE-0555 — Web UI の Run、Insights、Settings の画面を統合する
 
 <!-- BE-METADATA -->
 | 項目 | 値 |
 |---|---|
-| 提案 | [BE-XXXX](BE-XXXX-serve-web-ui-run-insights-settings-ja.md) |
+| 提案 | [BE-0555](BE-0555-serve-web-ui-run-insights-settings-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **承認済み** |
-| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0555") |
 | トピック | オーサリング体験 |
 <!-- /BE-METADATA -->
 

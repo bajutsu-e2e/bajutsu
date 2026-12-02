@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-serve-web-ui-evidence-library-ja.md)
+**English** · [日本語](BE-0554-serve-web-ui-evidence-library-ja.md)
 
-# BE-XXXX — Make an evidence library the serve Web UI's home screen
+# BE-0554 — Make an evidence library the serve Web UI's home screen
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-serve-web-ui-evidence-library.md) |
+| Proposal | [BE-0554](BE-0554-serve-web-ui-evidence-library.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0554") |
 | Topic | Authoring experience |
 <!-- /BE-METADATA -->
 
