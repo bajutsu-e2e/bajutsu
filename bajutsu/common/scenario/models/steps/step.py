@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Self
 
 from pydantic import Field, PrivateAttr, field_validator, model_validator
@@ -210,6 +211,19 @@ class Step(_Model):
     # rather than written back onto `target`, so `model_dump()` — the serve editor's splice and the
     # run's `scenario.yaml` snapshot — keeps the step as terse as the author wrote it.
     _resolved_target: str | None = PrivateAttr(default=None)
+    # The directory a fixture ref in this step resolves against, when that is not the scenario
+    # file's: a `hooks.use` component file's own (BE-0535). Private, since the report reads
+    # `_component` and a file's directory is no part of what the author wrote.
+    _fixture_base: Path | None = PrivateAttr(default=None)
+
+    @property
+    def fixture_base(self) -> Path | None:
+        """The directory this step's fixture refs resolve against, or None for the scenario's own."""
+        return self._fixture_base
+
+    def set_fixture_base(self, base: Path | None) -> None:
+        """Record the directory this step's fixture refs resolve against (BE-0535)."""
+        self._fixture_base = base
 
     @property
     def resolved_target(self) -> str | None:

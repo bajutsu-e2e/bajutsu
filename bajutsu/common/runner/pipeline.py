@@ -130,6 +130,7 @@ from bajutsu.common.scenario import (
     dump_scenario_file,
     redact_totp_secrets,
 )
+from bajutsu.common.scenario.fixture_refs import fixture_digests
 from bajutsu.common.scenario.interp import find_tokens
 from bajutsu.common.scenario.models.hook_command import SCENARIO_LEVEL
 
@@ -3095,6 +3096,8 @@ def _assemble_report(
         git_revision=git_revision(),
         config_source=config_source,
         identity=identity,
+        # The originals, not `snapshot`: its round-trip through the model drops the resolved paths.
+        fixtures=fixture_digests(scenarios),
     )
     # Every command the config declared that the run met, with its source, the worker's mode, the
     # decision, and a hash (BE-0492), so "what did this run execute, and what did the policy refuse?"

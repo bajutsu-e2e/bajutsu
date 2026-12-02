@@ -145,6 +145,7 @@ from bajutsu.common.scenario import (
     tip_kit_entry,
 )
 from bajutsu.common.scenario.component_file import NO_CONFIG, ConfigDir
+from bajutsu.common.scenario.fixture_refs import resolve_scenario_fixtures
 from bajutsu.common.scenario.hook_components import expand_scenario_hook_uses
 from bajutsu.common.scenario.system_alerts import (
     UncoveredSystemAlertLocale,
@@ -385,6 +386,11 @@ def _expand_file(
         )
     except (OSError, ValueError) as e:
         typer.echo(f"data の展開に失敗: {e}")
+        raise typer.Exit(2) from None
+    try:
+        resolve_scenario_fixtures(scenarios, root=root, base=base_dir)
+    except ValueError as e:
+        typer.echo(f"fixture の解決に失敗: {e}")
         raise typer.Exit(2) from None
     plan_sources: dict[str, ScenarioPlanSource] = {}
     for s in scenarios:

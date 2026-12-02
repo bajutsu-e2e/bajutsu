@@ -7,7 +7,7 @@
 |---|---|
 | 提案 | [BE-0535](BE-0535-file-upload-http-web-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0535") |
 | トピック | シナリオ記述機能 |
 | 関連 | [BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps-ja.md)、[BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md)、[BE-0090](../BE-0090-uploaded-config-command-execution/BE-0090-uploaded-config-command-execution-ja.md)、[BE-0174](../BE-0174-scenario-ref-path-containment/BE-0174-scenario-ref-path-containment-ja.md)、[BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait-ja.md)、[BE-0524](../BE-0524-http-step-exchange-evidence/BE-0524-http-step-exchange-evidence-ja.md) |
@@ -142,8 +142,8 @@ fake ドライバーは、セレクターを解決して呼び出しを記録し
 > 作業の進行に合わせて更新します。チェックリストは *詳細設計* の MECE な作業分解に対応し（作業単位ごとに
 > 1 項目）、ログは変更内容と時期を（古い順に）記録して PR にリンクします。
 
-- [ ] `bodyFile` と `multipart` のモデルと読み込み検査
-- [ ] 新しい本文の送信
+- [x] `bodyFile` と `multipart` のモデルと読み込み検査
+- [x] 新しい本文の送信
 - [ ] BE-0524 の記録へのファイルの証跡
 - [ ] 機能の宣言、事前検査、Playwright ドライバーを含む `chooseFiles`
 - [ ] 日英の文書

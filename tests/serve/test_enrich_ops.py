@@ -477,3 +477,30 @@ def test_start_enrich_scenario_not_found(tmp_path: Path) -> None:
     )
     assert status == 404
     assert "not found" in payload["error"]
+
+
+def test_start_enrich_refuses_a_fixture_upload_before_taking_a_device(tmp_path: Path) -> None:
+    # The replay runs steps the loader never resolved and still answers `ok` past a failed step, so
+    # an upload is refused up front, naming the step (BE-0535).
+    state = _state_with_config(tmp_path)
+    (tmp_path / "scenarios" / "upload.yaml").write_text(
+        "- name: up\n  steps:\n"
+        "    - http: { method: POST, url: 'https://api.example.test/x', bodyFile: a.bin }\n",
+        encoding="utf-8",
+    )
+    taken: list[bool] = []
+    agent = FakeEnrichmentAgent(EnrichmentProposal(expect=[], note=""))
+
+    def factory(_e: object, _b: object, _u: object) -> tuple[FakeDriver, Any]:
+        taken.append(True)
+        return FakeDriver(_screen()), lambda: None
+
+    payload, status = ops.start_enrich(
+        state,
+        {"target": "demo", "scenario": "upload.yaml"},
+        driver_factory=factory,
+        agent_factory=lambda: agent,
+    )
+    assert status == 400
+    assert "fixture upload" in payload["error"] and "'a.bin'" in payload["error"]
+    assert not taken and not agent.called
