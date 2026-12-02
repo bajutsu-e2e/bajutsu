@@ -674,6 +674,12 @@ def test_a_css_text_target_that_taps_cleanly_types_once() -> None:
     assert [c[0] for c in rec.calls] == ["tap", "type"]
 
 
+def _render_native(gen_name: str, sc: Scenario) -> str:
+    if gen_name == "xcuitest":
+        return xc_codegen.to_xcuitest([sc], "T")
+    return ua_codegen.to_uiautomator([sc], "T", "com.example")
+
+
 @pytest.mark.parametrize("gen_name", ["xcuitest", "uiautomator"])
 def test_native_codegen_refuses_css_in_a_scenario_level_expect(gen_name: str) -> None:
     sc = Scenario.model_validate(
@@ -683,13 +689,8 @@ def test_native_codegen_refuses_css_in_a_scenario_level_expect(gen_name: str) ->
             "expect": [{"count": {"sel": {"css": ".row"}, "equals": 0}}],
         }
     )
-    render = (
-        (lambda: xc_codegen.to_xcuitest([sc], "T"))
-        if gen_name == "xcuitest"
-        else (lambda: ua_codegen.to_uiautomator([sc], "T", "com.example"))
-    )
     with pytest.raises(CodegenError, match="css selector"):
-        render()
+        _render_native(gen_name, sc)
 
 
 def test_an_interrupt_condition_with_an_invalid_css_string_fails_the_run() -> None:
