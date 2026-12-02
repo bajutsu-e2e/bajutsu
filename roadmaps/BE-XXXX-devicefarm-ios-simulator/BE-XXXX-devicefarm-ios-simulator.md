@@ -1,0 +1,291 @@
+**English** · [日本語](BE-XXXX-devicefarm-ios-simulator-ja.md)
+
+# BE-XXXX — Run iOS scenarios on AWS Device Farm's iOS Simulators
+
+<!-- BE-METADATA -->
+| Field | Value |
+|---|---|
+| Proposal | [BE-XXXX](BE-XXXX-devicefarm-ios-simulator.md) |
+| Author | [@paihu](https://github.com/paihu) |
+| Status | **Approved** |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Topic | Device-cloud execution |
+<!-- /BE-METADATA -->
+
+## Introduction
+
+On 2026-11-25, Amazon Web Services (AWS) Device Farm began to offer iOS Simulators. A run reserves
+a Simulator through the same APIs, test types, and test spec as a physical device. Bajutsu's
+Device Farm route for iOS reserves physical iPhones alone. That route needs a signed XCUITest
+runner. It also needs an `.ipa` that Device Farm re-signs for the reserved device.
+
+This item lets an iOS [target](../../docs/glossary.md#target-app-device) run on a Device Farm
+Simulator when its `runsOn.ios.kind` is `simulator`. Both entry points gain the route:
+
+- the submitter script, `scripts/devicefarm_submit.py`
+- the serve fan-out through a Device Farm worker
+
+The run uploads an unsigned Simulator build of the app and of the runner. No Apple signing
+identity takes part anywhere on the path.
+
+## Motivation
+
+Today an iOS run on Device Farm first needs two signed artifacts. The app `.ipa` must install on
+a physical iPhone. The runner needs a development signature
+([BE-0288](../BE-0288-ios-device-signing-batch-build/BE-0288-ios-device-signing-batch-build.md),
+[BE-0456](../BE-0456-runner-device-signing-build/BE-0456-runner-device-signing-build.md)).
+Signing needs an Apple developer certificate and a provisioning profile in the build environment.
+Teams often keep those secrets off their pull-request CI.
+
+The physical route also carries the effects of real hardware:
+
+- The re-sign drops entitlements such as Push and App Groups.
+- The preflight skips any scenario that uses a `simctl`-backed step.
+- The runner and the app reach the test machine through a usbmuxd bridge.
+
+A Simulator run sidesteps all three effects. Device Farm does not re-sign a Simulator build, so the
+build needs no signature. A Simulator shares the network stack of the machine it runs on, as a
+local Simulator does. Device Farm also reports that a Simulator on the latest iOS starts in under
+30 seconds. A Simulator thus suits a quick check on every pull request. The physical route stays
+the one for regression and release runs.
+
+The change shows its effect in two observable ways:
+
+- An operator with no Apple signing identity runs a showcase scenario on a Device Farm Simulator.
+  The package carries no signing file. The verdict comes from Bajutsu's own manifest.
+- An operator dispatches the manual Device Farm workflow for a pull-request branch. With a
+  Simulator device pool, the workflow returns a verdict and needs no signing secret.
+
+## Detailed design
+
+The design keeps one rule from the existing route: the target's config decides where a run lands.
+The tool stays app-agnostic. The deciding key is `runsOn.ios.kind`. That key already picks the
+XCUITest destination, a Simulator or a physical device. The units below are mutually exclusive and
+together cover the change.
+
+### 1. Device selection follows the target's kind
+
+Device Farm marks each device with a `DEVICE_TYPE` attribute, `VIRTUAL` or `PHYSICAL`. A device
+pool or a run cannot mix the two. The serve path reserves its device through a
+`deviceSelectionConfiguration`. Today that selection filters on `PLATFORM` alone. The filter
+gains a `DEVICE_TYPE` clause derived from the target's kind:
+
+| `runsOn.ios.kind` | `DEVICE_TYPE` filter |
+|---|---|
+| `simulator`, or omitted | `VIRTUAL` |
+| `device` | `PHYSICAL` |
+| a list, or `any` | refused before submit |
+
+An omitted kind means `simulator` everywhere else in Bajutsu, and the table keeps that meaning. A
+job reserves one device of one type. The worker thus refuses a list or `any` before it uploads
+anything. The refusal names the field, as the worker's check for `runsOn` conditions does.
+
+The submitter takes a device pool Amazon Resource Name (ARN) rather than a selection. It reads the
+pool's rules before upload. When the pool's device type disagrees with the target's kind, the
+submitter refuses the run. A mismatch would otherwise surface late, as an `xcodebuild` destination
+error.
+
+Android selection keeps its `PLATFORM` filter alone for now. Whether that filter can match an
+Android emulator is an open question in unit 6. A match would add a fixed `PHYSICAL` clause, since a
+Device Farm Android target sets `kind: device`. Android emulators belong to a follow-up item.
+
+### 2. The test spec picks the Simulator machine
+
+Device Farm runs iOS Simulators on the `macos_tahoe` machine type alone. That type is an Apple
+silicon (arm64) macOS machine. A spec picks the machine type through its top-level `ios_test_host` key. The
+rendered spec for a Simulator run changes in two places:
+
+| Spec part | Physical route | Simulator route |
+|---|---|---|
+| Machine type | left to Device Farm | `ios_test_host: macos_tahoe` |
+| `pre_test` probe | `xcrun xctrace list devices` | a `simctl` listing of booted devices |
+
+The run command keeps `--backend xcuitest` and `--udid "$DEVICEFARM_DEVICE_UDID"`. The physical
+route's spec keeps its current shape. Its machine type for iOS 26 and later is a separate concern.
+
+### 3. The package carries a Simulator runner
+
+The worker keeps the `XCTEST_UI` test type and the package layout of
+[BE-0465](../BE-0465-serve-ui-device-farm-fan-out/BE-0465-serve-ui-device-farm-fan-out.md). The
+runner app sits at the package root. Bajutsu and the job's bundle sit in the `bajutsu-package/`
+directory. Before the run, the spec copies Device Farm's copy of the runner to the target's runner
+path. Device Farm accepts a Simulator runner in an `XCTEST_UI` package. It skips the re-sign
+for a Simulator, so the copy step works unchanged.
+
+Two artifacts change for a Simulator target:
+
+| Artifact | Physical route | Simulator route |
+|---|---|---|
+| Runner | `runner-build-device`, signed | `runner-build`, unsigned, arm64 |
+| App upload | device `.ipa`, re-signed | Simulator `.app` inside an `.ipa` |
+
+The Simulator `.ipa` holds the app at `Payload/<name>.app`. The app's build must include arm64,
+the architecture of the `macos_tahoe` machine. The showcase demo gains two pieces:
+
+- a make target that builds the Simulator `.ipa`
+- a Device Farm config whose target sets `kind: simulator`
+
+A worker reuses an app upload across jobs that share a compatibility key
+([BE-0484](../BE-0484-job-group-lease/BE-0484-job-group-lease.md)). The key gains the kind. A
+worker then never hands a Simulator build to a physical job, nor the reverse.
+
+### 4. The Simulator route honors the provider's readiness report
+
+The `devicefarm-host` device provider reports the reserved device as booted with the app in place.
+Today the Android environment alone reads that report. The XCUITest environment skips its bring-up
+for a physical device, whatever the provider reports. On a Simulator, the bring-up does the
+following:
+
+- boots the Simulator and pins its locale
+- installs `subject.path`, and resets or applies permissions
+- may erase, shut down, or replace a degraded Simulator during recovery
+
+On Device Farm, the package leaves the app out, so the install alone would stop the run. The
+XCUITest environment thus gains the readiness report, as the Android environment has it:
+
+| Report field | Effect on a Simulator |
+|---|---|
+| `boot_ready` | no boot and no locale pin |
+| `app_preinstalled` | no install of `subject.path` |
+
+Under that report, the run never erases, shuts down, or replaces the Simulator that Device Farm
+manages. A recovery step that would need one of those actions ends the run as an infrastructure
+fault instead.
+
+A Simulator shares the network stack of its machine. The runner channel and the in-app responders
+reach Bajutsu over loopback, as on a local Simulator. Neither the usbmuxd bridge nor the exchanged
+address applies. `bajutsu doctor --environment-only` runs its Simulator checks, not the device ones.
+
+### 5. Capabilities stay narrowed until verified
+
+On a local Simulator, the XCUITest backend advertises two groups of `simctl`-backed capabilities:
+
+- device control, such as `setLocation`, the clipboard steps, and `push`
+- permission grants
+
+The Device Farm documentation says nothing about `simctl` access on the machine. A `simctl`
+refusal mid-run would break a step late, against determinism first. The
+`devicefarm-host` environment keeps both groups narrowed on a Simulator too. The preflight skips a scenario that uses one, with a clear reason, before any device work.
+A later item lifts the narrowing for one capability once a manual run shows it works.
+
+### 6. A manual proof of concept settles the open questions
+
+The documentation leaves the facts below open. The first live run settles each one.
+[`docs/devicefarm.md`](../../docs/devicefarm.md) records the answers beside its two existing
+manual proofs of concept.
+
+| Open question | What depends on the answer |
+|---|---|
+| Whether Device Farm boots the Simulator and installs the app before `pre_test` | the lifecycle in unit 4 |
+| Whether `$DEVICEFARM_DEVICE_UDID` names the Simulator | the run command in unit 2 |
+| Whether the spec can call `xcrun simctl` | the probe in unit 2, the device facts in unit 4, and any lift in unit 5 |
+| Whether a `PLATFORM`-only selection can reserve an Android emulator | the Android selection in unit 1 |
+| Whether the `IOS_APP` upload type accepts a Simulator `.ipa` | the app upload in unit 3 |
+| Whether an `XCTEST_UI` run on a Simulator honors a custom spec | the test type in unit 3 |
+
+A negative answer to the last question moves the route to the first alternative below.
+
+### 7. A worker opts into Simulator jobs
+
+A Device Farm worker advertises the routing token `kind:device` today, since every device it
+reserves is physical. A fan-out job for a Simulator target requires `kind:simulator`. No Device
+Farm worker leases such a job yet.
+
+Advertising `kind:simulator` on every Device Farm worker would change where existing runs land.
+The worker would lease Simulator fan-outs that local workers serve today. Device Farm would then
+bill for runs that nobody asked to send there.
+
+The worker's `worker.yaml` thus gains a `kinds` list, valid with `environment: devicefarm`
+alone, as the `appium` block is valid with its own environment alone:
+
+```yaml
+environment: devicefarm
+kinds: [device, simulator]
+```
+
+The default is `[device]`, so an existing worker keeps its tokens. A worker that lists
+`simulator` advertises `kind:simulator` as well. The opt-in lives in `worker.yaml` because
+`--capabilities` refuses the `kind:` prefix, and registration alone adds routing tokens.
+
+The opt-in leaves one trade-off. A Simulator fan-out may then go to a local worker or to the
+Device Farm worker, and the first worker to lease the job decides. The run's provenance already
+records `workerEnvironment`, and the report names it. An operator who wants every Simulator
+fan-out on Device Farm runs no local Simulator worker for that platform.
+
+### 8. Documentation and the workflow
+
+[`docs/devicefarm.md`](../../docs/devicefarm.md) gains an iOS Simulator section beside its iOS
+target section. Its mirror under `docs/ja/` gains the same section. Device Farm bills an
+iOS Simulator by the metered device minute alone. The section notes that billing beside the job
+budget. The routing paragraph that says a Device Farm worker advertises `kind:device` gains the
+`kinds` opt-in.
+
+The manual [`devicefarm.yml`](../../.github/workflows/devicefarm.yml) workflow gains an input
+that picks the Simulator route. The workflow keeps its `workflow_dispatch` trigger alone, off the
+merge path.
+
+### Prime-directive compliance
+
+- **AI is never the judge.** The route adds no model call. The verdict comes from the manifest
+  that `bajutsu run` writes on the test machine.
+- **Determinism first.** The pool check and the kind refusal run before upload. A narrowed
+  capability skips a scenario up front instead of breaking it mid-run.
+- **App-agnostic.** The target's `runsOn.ios.kind` decides the route. No driver or runner code
+  learns about Device Farm.
+
+The gate covers units 1–5 and 7 with the in-memory Device Farm fake. It needs no Simulator and no
+AWS account.
+
+## Alternatives considered
+
+### Carry the Simulator runner in an Appium package
+
+The package would hold the runner's products under the bundle, as the iOS route did before
+BE-0465. Its test type would be `APPIUM_PYTHON`. The approach drops the copy step. It splits the
+iOS package code into two layouts, though. We keep `XCTEST_UI` unless the proof of concept shows
+it ignoring a custom spec on a Simulator.
+
+### Add a Device Farm key to config
+
+A key such as `deviceType: virtual` could disagree with `runsOn.ios.kind`. The kind already
+drives the XCUITest destination. A disagreement would reserve a Simulator and aim `xcodebuild` at a
+physical device. One key leaves nothing to disagree.
+
+### Advertise simctl capabilities from the start
+
+The approach would restore location, permission, and push steps at once. No documentation
+confirms `simctl` access on the machine. A refusal mid-run would break determinism first. Unit 5
+lifts each capability once a manual run verifies it.
+
+### Cover Android emulators in the same item
+
+Both platforms share the selection change. The Android route needs none of the signing, runner, or
+capability work above, though. A separate item keeps this item's review focused on iOS.
+
+## Progress
+
+> Keep this current as work proceeds. The checklist mirrors the MECE work breakdown in
+> *Detailed design* (one box per unit of work); the log records what changed and when
+> (oldest first), linking the PRs.
+
+- [ ] Unit 1: derive the `DEVICE_TYPE` filter from the kind, and check the submitter's pool
+- [ ] Unit 2: render `ios_test_host` and the Simulator probe for a Simulator run
+- [ ] Unit 3: package a Simulator runner and app, and add the kind to the upload key
+- [ ] Unit 4: confirm the `devicefarm-host` lifecycle and loopback channels on a Simulator
+- [ ] Unit 5: keep `simctl`-backed capabilities narrowed on a Device Farm Simulator
+- [ ] Unit 6: run the manual proof of concept and record its answers
+- [ ] Unit 7: add the `kinds` opt-in to a Device Farm worker's `worker.yaml`
+- [ ] Unit 8: document the route in both languages and add the workflow input
+
+## References
+
+- [AWS Device Farm now supports Android emulators and iOS simulators](https://aws.amazon.com/about-aws/whats-new/2026/11/device-farm-virtual-devices/), 2026-11-25
+- [Virtual devices](https://docs.aws.amazon.com/devicefarm/latest/developerguide/virtual-devices.html), AWS Device Farm Developer Guide
+- [iOS custom test environments](https://docs.aws.amazon.com/devicefarm/latest/developerguide/custom-test-environments-hosts-ios.html), AWS Device Farm Developer Guide
+- [Apps in AWS Device Farm](https://docs.aws.amazon.com/devicefarm/latest/developerguide/apps.html), AWS Device Farm Developer Guide
+- [BE-0235](../BE-0235-aws-device-farm-submitter/BE-0235-aws-device-farm-submitter.md): the Device Farm batch submitter
+- [BE-0238](../BE-0238-ios-device-cloud-execution/BE-0238-ios-device-cloud-execution.md): iOS runs on a device cloud
+- [BE-0288](../BE-0288-ios-device-signing-batch-build/BE-0288-ios-device-signing-batch-build.md): the device-signing build for the batch route
+- [BE-0336](../BE-0336-serve-device-farm-bounded-fan-out/BE-0336-serve-device-farm-bounded-fan-out.md): the serve fan-out to Device Farm
+- [BE-0465](../BE-0465-serve-ui-device-farm-fan-out/BE-0465-serve-ui-device-farm-fan-out.md): the `XCTEST_UI` package layout
+- [BE-0484](../BE-0484-job-group-lease/BE-0484-job-group-lease.md): shared uploads across a worker's jobs
