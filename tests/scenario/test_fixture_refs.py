@@ -188,8 +188,10 @@ def test_refs_in_every_step_list_and_nested_body_are_contained(tmp_path: Path) -
         "setup:\n  - {u}\nsteps:\n  - tap: {{ id: a }}\n",
         "steps:\n  - if: {{ condition: {{ exists: {{ id: a }} }}, then: [ {u} ] }}\n",
         "steps:\n  - tap: {{ id: a }}\ncleanup:\n  - on: always\n    steps: [ {u} ]\n",
-        "steps:\n  - tap: {{ id: a }}\ninterrupts:\n  - condition: {{ exists: {{ id: b }} }}\n"
-        "    steps: [ {u} ]\n",
+        (
+            "steps:\n  - tap: {{ id: a }}\ninterrupts:\n  - condition: {{ exists: {{ id: b }} }}\n"
+            "    steps: [ {u} ]\n"
+        ),
     ]
     for i, shape in enumerate(shapes):
         [s] = _load(_scenario(tmp_path, "name: up\n" + shape.format(u=good), name=f"g{i}.yaml"))
