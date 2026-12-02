@@ -207,7 +207,7 @@ def test_a_run_set_link_filters_the_history_to_the_groups_runs_across_labels(
 ) -> None:
     author, panels = _fetch(tmp_path, "/serve.author.mjs", "/serve.panels.mjs")
     assert "parseGroupQuery(location.search)" in author
-    assert "setGroupFilter(group)" in author
+    assert "setGroupFilter(group||rawGroup)" in author
     assert "'/api/run-set/'+encodeURIComponent(group)" in panels
     assert "'?label='+encodeURIComponent(ALL_LABELS)" in panels
     assert "load this run-set" in panels

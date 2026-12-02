@@ -439,8 +439,8 @@ function setGroupFilter(group){historyFilter={ids:new Set(),label:'run-set',grou
 async function refreshGroupFilter(){
   const group=historyFilter.group;
   const read=await getJSON('/api/run-set/'+encodeURIComponent(group),FETCH_ERROR);
-  if(isFetchError(read))return false;
-  if(historyFilter&&historyFilter.group===group&&read&&Array.isArray(read.jobs))
+  if(isFetchError(read)||!read||!Array.isArray(read.jobs))return false;
+  if(historyFilter&&historyFilter.group===group)
     historyFilter.ids=new Set(read.jobs.map(j=>j.runId).filter(Boolean));
   return true;
 }

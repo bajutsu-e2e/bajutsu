@@ -132,6 +132,7 @@ def test_no_public_url_means_no_links() -> None:
         ("https://bajutsu.example.com", "https://bajutsu.example.com"),
         ("https://bajutsu.example.com/", "https://bajutsu.example.com"),
         ("http://10.0.0.5:8765", "http://10.0.0.5:8765"),
+        ("http://[2001:db8::1]:8765", "http://[2001:db8::1]:8765"),
     ],
 )
 def test_the_public_url_is_an_origin_without_a_trailing_slash(value: str, origin: str) -> None:

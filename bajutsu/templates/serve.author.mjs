@@ -1156,8 +1156,10 @@ const _deepLinked=(function(){
   if(q.get('tab')!=='history')return false;
   // getAll (not get().split(',')): each id is its own runs= param, so a run id containing a comma
   // survives — URLSearchParams decodes each value independently (matches stats.html.j2's drill macro).
-  const group=parseGroupQuery(location.search);
-  if(group)setGroupFilter(group);else setHistoryFilter(q.getAll('runs'),q.get('label')||'');
+  // A `group` the id check rejects must not fall through to the unfiltered history, which the viewer
+  // would read as the run-set's. Keep the raw value, so the group read fails and shows the error state.
+  const rawGroup=q.get('group'),group=parseGroupQuery(location.search);
+  if(rawGroup)setGroupFilter(group||rawGroup);else setHistoryFilter(q.getAll('runs'),q.get('label')||'');
   showView('replay');  // showView + showTab each refresh the history list, so skip the plain load below
   showTab('history');
   return true;

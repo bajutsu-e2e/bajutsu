@@ -1249,7 +1249,7 @@ groupNotify:
 - two sinks share a name;
 - a `github-check` sink exists and `BAJUTSU_GITHUB_APP_ID` or the private key is unset;
 - `BAJUTSU_GITHUB_APP_PRIVATE_KEY_FILE` names no readable file;
-- `BAJUTSU_PUBLIC_URL` holds more than an `http` or `https` origin, such as a path.
+- `BAJUTSU_PUBLIC_URL` holds anything but an `http` or `https` origin, such as a path or a bare name.
 
 **Select the sink in the request.** The workflow adds a `notify` list to `POST /api/run-set`. A
 selection names a sink and never a URL. No request can then make `serve` call an address that
