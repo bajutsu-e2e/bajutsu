@@ -27,7 +27,7 @@ import yaml
 from bajutsu.common.scenario import load_scenario_file
 from bajutsu.serve.authz import _record_audit, _target_forbidden
 from bajutsu.serve.helpers import list_targets, valid_scenario_ref, valid_sha256
-from bajutsu.serve.operations.composition import materialize_composition
+from bajutsu.serve.operations.composition import materialize_composition, missing_legs
 from bajutsu.serve.server.object_store import org_prefix, upload_store_key
 from bajutsu.serve.state import ServeState
 from bajutsu.serve.upload_artifacts import (
@@ -51,8 +51,8 @@ from bajutsu.serve.uploads import (
 _logger = logging.getLogger(__name__)
 
 # The kinds beyond `config` a composed triple's `artifacts` locator may name — `config` is the only
-# always-required leg (see `_restore_composed_config`); `scenarios`/`binary` are required only when
-# the config itself needs them (`materialize_composition`'s coherence check). Derived from
+# always-required leg (see `_restore_composed_config`); `scenarios`/`binary` are optional at bind
+# time (BE-0552), and `missing_legs` plus the dispatch gate cover a leg the config needs. Derived from
 # `ARTIFACT_KINDS` (the authoritative closed set) rather than hand-duplicated, so a future fourth
 # kind can't silently drift between the two.
 _COMPOSED_KINDS: tuple[ArtifactKind, ...] = tuple(k for k in ARTIFACT_KINDS if k != "config")
@@ -752,9 +752,9 @@ def bind_composition(
     file's name, used only when that artifact is a single YAML file so it lands under a meaningful
     `*.yaml` name), each untrusted and validated before use. On success the composition materializes
     into a serve-owned tree and binds exactly like an uploaded bundle, so the Replay / Record / Crawl
-    tabs run from it; returns `{config, targets, source}` like `bind_upload_config`. A missing leg the
-    config actually needs is rejected by `materialize_composition`'s coherence check (400), never run
-    against a half-built tree."""
+    tabs run from it; returns `{config, targets, source, missing}`: `bind_upload_config`'s shape plus the legs the config
+    names that no supplied artifact fills (BE-0552). A config alone binds; a run against a missing
+    leg is refused at dispatch, never run against a half-built tree."""
     if not isinstance(artifacts, dict):
         return {"error": "artifacts must be an object"}, 400
     config_sha = artifacts.get("config")
@@ -788,6 +788,7 @@ def bind_composition(
         "config": str(result.config),
         "targets": list_targets(result.config),
         "source": source,
+        "missing": missing_legs(result.config, shas),
     }, 200
 
 
@@ -797,7 +798,7 @@ def compose_current(
     """The active composed bind's per-leg shas and display names, for the compose picker's resume
     seed (`GET /api/compose/current`).
 
-    Returns `{"artifacts": {}}` with HTTP 200 when nothing composed is bound (no config, a Git/fs
+    Returns `{"artifacts": {}, "missing": []}` with HTTP 200 when nothing composed is bound (no config, a Git/fs
     bind, a legacy zip bind, or another org's bind) so the UI treats "nothing to inherit" as an
     empty seed — never a 404. Does not materialize or rebind; it only reports what the asking
     session's binding
@@ -805,15 +806,18 @@ def compose_current(
     never fills omitted legs on the server."""
     upload = state.binding_for(session, state.org_of(actor)).upload
     if upload is None or upload.artifact_shas is None:
-        return {"artifacts": {}}, 200
+        return {"artifacts": {}, "missing": []}, 200
     if upload.org != state.org_of(actor):
-        return {"artifacts": {}}, 200
+        return {"artifacts": {}, "missing": []}, 200
     names = upload.artifact_names or {}
     artifacts = {
         kind: {"sha256": sha, "filename": names.get(kind) or kind}
         for kind, sha in upload.artifact_shas.items()
     }
-    return {"artifacts": artifacts}, 200
+    return {
+        "artifacts": artifacts,
+        "missing": missing_legs(upload.config, upload.artifact_shas),
+    }, 200
 
 
 def restore_org_config(

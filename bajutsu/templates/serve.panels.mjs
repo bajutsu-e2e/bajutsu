@@ -6,7 +6,7 @@
 // `state` object rather than module-level lets, since more than one module writes it.
 import {
   $, esc, getJSON, isFetchError, FETCH_ERROR, postJSON, setStatus, setBusy, streamJob, cancelJob, appendLine, startJob,
-  openModal, closeModal, renderGradeBadge, setCfgName, closeFs, loadShared, loadScenarios, loadSims,
+  openModal, closeModal, renderGradeBadge, setCfgName, closeFs, loadShared, loadScenarios, loadSims, refreshLegGate,
   state, scnFiles, aiAvailable,
   restoreRun, purgeRun, wireHistoryList, retentionDays, labelParam, loadLabels, setLabelChoice, copyShareLink,
   ALL_LABELS} from './serve.core.mjs';
@@ -19,13 +19,13 @@ async function recDone(j){
   state.recPoll=null;state.recJobId=null;setBusy($('#rec-go'),$('#rec-stop'),false);hideHandoffPanel();
   if(j.cancelled){setStatus($('#rec-status'),'cancelled','ng');return}
   setStatus($('#rec-status'),j.ok?'authored ✓':'failed', j.ok?'ok':'ng');
-  if(j.ok&&(j.outPath||state.recPath)){await loadGenerated(j.outPath||state.recPath);loadScenarios();}
+  if(j.ok&&(j.outPath||state.recPath)){await refreshLegGate();await loadGenerated(j.outPath||state.recPath);loadScenarios();}
 }
 async function loadGenerated(path){
   state.recPath=path;
   try{
     const d=await (await fetch('/api/scenario?target='+encodeURIComponent($('#rec-target').value)+'&path='+encodeURIComponent(path))).json();
-    if(d.yaml!=null){$('#rec-yaml').value=d.yaml;$('#rec-save').disabled=false;$('#rec-run').disabled=false;
+    if(d.yaml!=null){$('#rec-yaml').value=d.yaml;$('#rec-save').disabled=false;$('#rec-run').disabled=!!$('#rec-run').dataset.legBlocked;
       $('#rec-yamlinfo').textContent=path.split('/').pop();}
   }catch(e){}
 }
@@ -42,7 +42,7 @@ function recRunRef(){
 function syncRecActions(){
   if(state.recPoll||state.recRunPoll)return;
   const has=!!$('#rec-yaml').value.trim();
-  $('#rec-save').disabled=!has;$('#rec-run').disabled=!has;
+  $('#rec-save').disabled=!has;$('#rec-run').disabled=!has||!!$('#rec-run').dataset.legBlocked;
 }
 // Show / hide the Run-result pane — the tiler hooks when present (desktop), else the plain `hidden`
 // attribute (phone tier, where the pane stacks under the Output tab).
@@ -661,6 +661,16 @@ function renderComposeZone(kind){
   el.classList.toggle('inherited',!!s.inherited);
   if(clr)clr.hidden=false;
 }
+// Beside each drop zone, name the target that still needs that leg (BE-0552). textContent: the
+// target name comes from the bound config.
+function renderComposeMissing(missing){
+  ['scenarios','binary'].forEach(kind=>{
+    const el=$('#cmp-'+kind+'-missing');if(!el)return;
+    const names=(Array.isArray(missing)?missing:[]).filter(m=>m&&m.leg===kind).map(m=>m.target);
+    el.hidden=!names.length;
+    el.textContent=names.length?'missing for target '+names.join(', '):'';
+  });
+}
 function clearComposeZone(kind){
   composeState[kind]=null;renderComposeZone(kind);
   const err=$('#cmp-error');if(err)err.hidden=true;
@@ -673,6 +683,7 @@ async function seedComposeFromCurrent(){
   let d;
   try{d=await getJSON('/api/compose/current',null);}catch(e){return;}
   if(!d||typeof d!=='object'||!d.artifacts||typeof d.artifacts!=='object')d={artifacts:{}};
+  renderComposeMissing(d.missing);
   COMPOSE_KINDS.forEach(kind=>{
     const cur=composeState[kind];
     if(cur&&!cur.inherited)return;  // in-session upload/overwrite — keep it
@@ -732,6 +743,7 @@ async function composeAndLoad(){
     const d=await postJSON('/api/compose',body,{error:'compose failed'});
     if(!d||d.error){meta.hidden=true;err.textContent=(d&&d.error)||'compose failed';err.hidden=false;return;}
     meta.textContent='Composed and bound '+((d.targets||[]).length)+' target(s)';
+    renderComposeMissing(d.missing);
     // The bind just succeeded — keep the zones as the new inherited seed for the next open.
     COMPOSE_KINDS.forEach(kind=>{if(composeState[kind])composeState[kind]={...composeState[kind],inherited:true,reused:true};renderComposeZone(kind);});
     setCfgName(d.config,true);closeFs();await loadShared();
@@ -817,7 +829,7 @@ function initPanels(){
     const d=await r.json();
     $('#rec-save').textContent='Save';$('#rec-save').disabled=false;
     if(d.error){setStatus($('#rec-status'),d.error,'ng')}
-    else{state.recPath=d.path;$('#rec-yamlinfo').textContent=state.recPath.split('/').pop();setStatus($('#rec-status'),'saved ✓','ok');loadScenarios()}
+    else{state.recPath=d.path;$('#rec-yamlinfo').textContent=state.recPath.split('/').pop();setStatus($('#rec-status'),'saved ✓','ok');loadScenarios();refreshLegGate()}
   });
   // Replay.
   $('#scn').addEventListener('change',()=>{showInfo();replayAudit();replayCodegen.reset();});
