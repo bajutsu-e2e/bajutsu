@@ -54,7 +54,7 @@ fan-out、Device Farm への配置、Workers の数、シミュレーターの�
 
 ### 実行の権限
 
-ロールは、admin、editor、viewer のままで、この項目はどのロールの制限も変えません。admin と editor が実行でき、viewer はできません。バイナリとシナリオの成果物のアップロードは、admin のままです。[BE-0431](../BE-0431-job-scoped-artifact-override/BE-0431-job-scoped-artifact-override-ja.md) は、この分担を意図して決めました。アップロードのエンドポイントが admin に留まるので、ジョブ単位のオーバーライドを editor に置いています。
+ロールは、admin、editor、viewer のままで、この項目はどのロールの制限も変えません。admin と editor が実行でき、viewer はできません。バイナリとシナリオの成果物のアップロードは、admin のままです。[BE-0431](../BE-0431-job-scoped-artifact-override/BE-0431-job-scoped-artifact-override-ja.md) は、別の根拠でジョブ単位のオーバーライドを editor に置いています。オーバーライドは1つのジョブのために選ぶだけで、共有の記録を書きません。アップロードは、org の今後のすべての run が提供するものを向け直します。
 
 Run のフォームは、これらの制限に従います。admin のロールを持つ利用者は、新しいバイナリをフォームにドロップします。editor のロールを持つ利用者は、org がすでに保存しているバイナリを指定し、オーバーライドはその sha256 を受け取ります。シナリオの `.zip` は `POST /api/scenarios/upload` を通り、単独の `.yaml` は `POST /api/scenario` を通ります。どちらも、現在 editor のルートです。
 
@@ -91,7 +91,7 @@ Author と Trash は、共有の部品へ移り、機能は変えません。Aut
 
 ### 基本原則
 
-この項目が変えるのは、画面と1つの権限の層です。`run` に大規模言語モデル（Large Language Model、LLM）の呼び出しは加わりません。判定には触れず、アプリごとの設定も増やしません。Record と Crawl は、現在と同じく、設定された AI プロバイダを使います。
+この項目が変えるのは、画面だけです。どのロールの制限も動かしません。`run` に大規模言語モデル（Large Language Model、LLM）の呼び出しは加わりません。判定には触れず、アプリごとの設定も増やしません。Record と Crawl は、現在と同じく、設定された AI プロバイダを使います。
 
 ## 検討した代替案
 

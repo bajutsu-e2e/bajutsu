@@ -54,7 +54,7 @@ These behaviors stay as they are today. They are fan-out, Device Farm placement,
 
 ### Permission to run
 
-The roles stay admin, editor, and viewer, and this item changes none of their gates. Admin and editor may run. Viewer may not. Uploading a binary or a scenario artifact stays at admin. [BE-0431](../BE-0431-job-scoped-artifact-override/BE-0431-job-scoped-artifact-override.md) chose that split on purpose. It keeps the per-job override at editor because the upload endpoints stay at admin.
+The roles stay admin, editor, and viewer, and this item changes none of their gates. Admin and editor may run. Viewer may not. Uploading a binary or a scenario artifact stays at admin. [BE-0431](../BE-0431-job-scoped-artifact-override/BE-0431-job-scoped-artifact-override.md) keeps the per-job override at editor on separate grounds. An override chooses for one job and writes no shared record. An upload repoints what every future run in the org serves.
 
 The Run form follows those gates. A user with the admin role drops a new binary on the form. A user with the editor role names a binary that the org already stores. The override takes its content hash. Scenarios need no new upload route. An editor can already send a zip archive to `POST /api/scenarios/upload`. An editor can also send one YAML file to `POST /api/scenario` as well.
 
@@ -91,7 +91,7 @@ All screens run on the existing tiling layout. The drag, swap, and persisted arr
 
 ### Prime directives
 
-The item changes screens and one permission tier. It adds no Large Language Model (LLM) call to `run`. It leaves every verdict untouched. It adds no per-app setting. Record and Crawl keep using the configured AI provider, as today.
+The item changes screens alone. It moves no role gate. It adds no Large Language Model (LLM) call to `run`. It leaves every verdict untouched. It adds no per-app setting. Record and Crawl keep using the configured AI provider, as today.
 
 ## Alternatives considered
 
