@@ -42,7 +42,7 @@ Run 画面には、フォームが1つあります。入力は次のとおりで
 |---|---|
 | シナリオのドロップ欄 | `.yaml` ファイル、またはシナリオツリーの `.zip` を、フォームにドロップする。 |
 | シナリオの選択 | バインドした config のシナリオの一覧。Author で保存したシナリオ、`--config demos/...` のローカル利用、web ターゲットが動き続ける。 |
-| バイナリ | 省略できる。圧縮した `.app`、`.ipa`、`.apk` を、フォームにドロップする。バイナリを使わない web ターゲットでは、この欄を隠す。 |
+| バイナリ | 省略できる。admin が、圧縮した `.app`、`.ipa`、`.apk` をドロップする。editor は、org がすでに保存しているバイナリを指定する。バイナリを使わない web ターゲットでは、この欄を隠す。 |
 | ターゲットとデバイス | ターゲット、デバイスまたはシミュレーター、ヘッド付きの指定。現在と同じ。 |
 | Workers と fan-out | Workers の数と **Fan out to workers**。現在と同じ。 |
 
@@ -54,20 +54,11 @@ fan-out、Device Farm への配置、Workers の数、シミュレーターの�
 
 ### 実行の権限
 
-ロールは、admin、editor、viewer のままです。admin と editor が、実行とアップロードを行えます。viewer は行えません。現在、バイナリのアップロードには admin が、実行には editor が必要です。この項目は、バイナリとシナリオのアップロードに必要なロールを、admin から、実行がすでに必要とする editor へ下げて揃えます。シナリオを実行できる editor が、そのバイナリも渡せるようになります。
+ロールは、admin、editor、viewer のままで、この項目はどのロールの制限も変えません。admin と editor が実行でき、viewer はできません。バイナリとシナリオの成果物のアップロードは、admin のままです。[BE-0431](../BE-0431-job-scoped-artifact-override/BE-0431-job-scoped-artifact-override-ja.md) は、この分担を意図して決めました。アップロードのエンドポイントが admin に留まるので、ジョブ単位のオーバーライドを editor に置いています。
 
-対象のルートは、`POST /api/artifacts/binary` と `POST /api/artifacts/scenarios` です。`authz.py` は今、これらを admin に留めています。配備が所有しない内容を実体化し、ビルドの信頼を決めるためです（BE-0121）。`docs/cli.md` には、任意のバイナリのアップロードは、認証つきの単一 Mac の serve でだけ公開すると書かれています。この項目は、この2つのルートを editor に下げ、その信頼の根拠をここに書きます。`POST /api/compose`、`POST /api/artifacts/config` と、config をバインドするほかのルートは、admin のままです。
+Run のフォームは、これらの制限に従います。admin のロールを持つ利用者は、新しいバイナリをフォームにドロップします。editor のロールを持つ利用者は、org がすでに保存しているバイナリを指定し、オーバーライドはその sha256 を受け取ります。シナリオの `.zip` は `POST /api/scenarios/upload` を通り、単独の `.yaml` は `POST /api/scenario` を通ります。どちらも、現在 editor のルートです。
 
-アップロードされたバイナリは、ワーカーが実行する任意のコードです。次の4つの制限は、そのまま保ちます。
-
-| 制限 | 内容 |
-|---|---|
-| サンドボックス | アップロードしたツリーは、閉じたサンドボックスに置く。 |
-| アーカイブの制限 | zip-slip と zip-bomb の制限が、大きさとパスを抑える。 |
-| ビルドの規則 | `subject.build` のコマンドは、serve を動かすマシンでは実行しない。 |
-| パスの欄 | アップロードした config のパスの欄は、その config の中に閉じる。 |
-
-シナリオのオーバーライドは `.zip` を取ります。ドロップした単独の `.yaml` は、現在 editor のルートである `POST /api/scenario` で保存します。アップロードは、認証の内側に留まります。それでも、ワーカーに任意のコードを実行させられる人は、admin から全員の editor に広がります。この項目は、ルートを admin に留める設定を定めません。広がりを望まない配備に、アップロードを admin に留める切り替えはありません。これは未解決のリスクで、実装 PR の設計レビューで決着をつけます。
+editor にバイナリのアップロードを許すと、ワーカーに任意のコードを実行させられる人が広がります。ワーカーは org で絞られていません。複数 org の配備では、ある org のバイトが、他のテナントと並んで動きます。この変更には、信頼とテナント分離についての独自の論証が必要です。そのため、別の提案がこれを扱います。
 
 ### Insights
 
@@ -119,18 +110,17 @@ Author と Trash は、共有の部品へ移り、機能は変えません。Aut
 - [ ] Run 画面：シナリオのドロップ欄とバインドした config のシナリオの選択、省略できるバイナリのドロップ欄（web ターゲットでは隠す）、ターゲットとデバイス、Workers、fan-out。
 - [ ] Record、Crawl、Run を、モードの切り替えを持つ1つのフォームにし、**Open in Evidence** のリンクを置く。
 - [ ] ドロップしたファイルを BE-0431 のオーバーライドで送り、各 run の `manifest.json` が各入力の sha256 を記録し続ける。
-- [ ] `POST /api/artifacts/binary` と `POST /api/artifacts/scenarios` の必要ロールを、editor まで下げる。`POST /api/compose` と `POST /api/artifacts/config` は admin のままにする。
-- [ ] 信頼の根拠と残す制限を書き、アップロードできる人が広がる未解決のリスクを、実装 PR の設計レビューで決着させる。
+- [ ] editor が、org がすでに保存しているバイナリを指定できるようにし、バイナリのアップロードは admin のままにする。
 - [ ] 5つの節を持つ Insights 画面。単独ページとコードを共有する。
 - [ ] 6つの項目を持つ Settings 画面。
 - [ ] Author と Trash を共有の部品へ移し、証跡ライブラリからの Author の入口を加える。
 - [ ] ヘッダを、5つのタブと1つの設定の入口に減らす。
-- [ ] テスト：各画面と権限の変更の `demos/serve-ui/` シナリオ。
+- [ ] テスト：各画面とロールの制限の `demos/serve-ui/` シナリオ。
 - [ ] ドキュメント：`docs/web-ui.md`、`docs/cli.md` と、`docs/ja/` の対訳。
 
 ## 参考
 
-- [BE-0268](../BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts-ja.md)：バイナリとシナリオの部分を、この項目が editor に開く、成果物のアップロードと組み合わせ。
+- [BE-0268](../BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts-ja.md)：この項目が admin の制限を変えない、成果物のアップロード。
 - [BE-0431](../BE-0431-job-scoped-artifact-override/BE-0431-job-scoped-artifact-override-ja.md)：ドロップしたファイルを運ぶ、ジョブ単位のオーバーライド。
 - [BE-0325](../BE-0325-compose-incremental-artifact-upload/BE-0325-compose-incremental-artifact-upload-ja.md)：成果物の差分アップロード。
 - [BE-0263](../BE-0263-serve-author-tiling-layout/BE-0263-serve-author-tiling-layout-ja.md)：すべての画面が保つタイル分割。

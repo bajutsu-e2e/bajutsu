@@ -40,7 +40,7 @@ The Run screen has one form. Its inputs are:
 |---|---|
 | Scenario drop zone | A `.yaml` file or a `.zip` of a scenario tree, dropped on the form. |
 | Scenario picker | A list of the bound config's scenarios, so scenarios saved in Author, local use with `--config demos/...`, and web targets keep working. |
-| Binary | Optional. A zipped `.app`, an `.ipa`, or an `.apk`, dropped on the form. The field is hidden for a web target, where no binary applies. |
+| Binary | Optional. An admin drops a zipped `.app`, an `.ipa`, or an `.apk`. An editor names a binary that the org already stores. The field is hidden for a web target, where no binary applies. |
 | Target and device | The target, device or simulators, and the headed option, as today. |
 | Workers and fan-out | The workers count and **Fan out to workers**, as today. |
 
@@ -54,20 +54,11 @@ These behaviors stay as they are today. They are fan-out, Device Farm placement,
 
 ### Permission to run
 
-The roles stay admin, editor, and viewer. Admin and editor may run and upload. Viewer may not. Today, uploading a binary needs admin and running needs editor. The item lowers the role that binary and scenario upload requires from admin to editor. Running already requires that role. An editor who may run a scenario may then bring its binary.
+The roles stay admin, editor, and viewer, and this item changes none of their gates. Admin and editor may run. Viewer may not. Uploading a binary or a scenario artifact stays at admin. [BE-0431](../BE-0431-job-scoped-artifact-override/BE-0431-job-scoped-artifact-override.md) chose that split on purpose. It keeps the per-job override at editor because the upload endpoints stay at admin.
 
-The routes affected are `POST /api/artifacts/binary` and `POST /api/artifacts/scenarios`. `authz.py` keeps them at admin today. They bring in content the deployment does not own. They also decide its build trust (BE-0121). `docs/cli.md` says arbitrary-binary upload is available on an authenticated single-Mac serve alone. This item lowers the two routes to editor and gives the trust reasoning here. Every route that binds a config stays at admin. Those are `POST /api/compose` and `POST /api/artifacts/config`, among others.
+The Run form follows those gates. A user with the admin role drops a new binary on the form. A user with the editor role names a binary that the org already stores, and the override takes its content hash. Scenarios need no new upload route. An editor can already send a zip archive to `POST /api/scenarios/upload`. An editor can also send one YAML file to `POST /api/scenario`.
 
-An uploaded binary is arbitrary code that a worker runs. Four bounds stay in place:
-
-| Bound | What it does |
-|---|---|
-| Sandbox | The uploaded tree lands in a confined sandbox. |
-| Archive limits | Zip-slip and zip-bomb limits cap the archive size and path. |
-| Build rule | A `subject.build` command never runs on the machine that runs serve. |
-| Path fields | Path fields in an uploaded config stay confined to that config. |
-
-A scenario override takes a `.zip`. A single dropped `.yaml` goes through `POST /api/scenario`, an editor route today. Uploading also stays behind authentication. The item still widens who can cause a worker to run arbitrary code, from admins to every editor. The item defines no setting that keeps these routes at admin. A deployment that does not want the wider set has no switch to keep upload at admin. That is an open risk, and the design review of the implementing PR must settle it.
+Letting editors upload binaries would widen who can make a worker run arbitrary code. Workers are not scoped by org. A multi-org deployment would then run one org's bytes next to other tenants. That change needs its own trust and tenant-isolation argument, so a separate proposal owns it.
 
 ### Insights
 
@@ -122,18 +113,17 @@ The item changes screens and one permission tier. It adds no Large Language Mode
 - [ ] Record, Crawl, and Run in one form with a modes control, and the **Open in Evidence** link.
 - [ ] Send the dropped files through the BE-0431 override.
 - [ ] Keep recording each input's sha256 in each run's `manifest.json`.
-- [ ] Lower upload's required role to editor, the role running requires. Cover `POST /api/artifacts/binary` and `POST /api/artifacts/scenarios`. Keep `POST /api/compose` and `POST /api/artifacts/config` at admin.
-- [ ] Write the trust reasoning and the bounds that stay. Settle the open risk of more uploaders in the design review of the implementing PR.
+- [ ] Let an editor name a binary that the org already stores, and keep binary upload at admin.
 - [ ] Insights screen with five sections, sharing code with the standalone pages.
 - [ ] Settings screen with the six entries.
 - [ ] Author and Trash on the shared components, with the Author entry from the evidence library.
 - [ ] Reduce the header to five tabs and one settings entry.
-- [ ] Tests: `demos/serve-ui/` scenarios for each screen and the permission change.
+- [ ] Tests: `demos/serve-ui/` scenarios for each screen and the role gates.
 - [ ] Documentation: `docs/web-ui.md`, `docs/cli.md`, and their `docs/ja/` mirrors.
 
 ## References
 
-- [BE-0268](../BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts.md): the artifact upload whose binary and scenario legs this item opens to editors.
+- [BE-0268](../BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts.md): the artifact upload whose admin gate this item leaves unchanged.
 - [BE-0431](../BE-0431-job-scoped-artifact-override/BE-0431-job-scoped-artifact-override.md): the job-scoped override that carries the dropped files.
 - [BE-0325](../BE-0325-compose-incremental-artifact-upload/BE-0325-compose-incremental-artifact-upload.md): incremental artifact upload.
 - [BE-0263](../BE-0263-serve-author-tiling-layout/BE-0263-serve-author-tiling-layout.md): the tiling layout every screen keeps.
