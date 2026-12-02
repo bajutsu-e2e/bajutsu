@@ -415,3 +415,37 @@ def test_a_run_level_row_names_the_scenario_it_could_not_be_placed_under() -> No
     html = html_report("r1", [], None, annotations=rows)
     assert 'muted">scenario 3 / webkit</span>' in html
     assert html.count('muted">scenario ') == 1  # the unplaced-scenario-less row stays unlabelled
+
+
+def test_a_redaction_rule_cannot_detach_a_row_from_its_scenario(tmp_path: Path) -> None:
+    # `prefix` joins a row to its section, so the report's masking pass must leave it alone while
+    # still masking the free text beside it (BE-0539).
+    from bajutsu.common.report.html import write_html_and_junit
+
+    run_dir = tmp_path / "run"
+    writer = RunArtifactWriter(
+        run_dir,
+        Redactor(Redact(patterns=[{"name": "t", "regex": "acme", "replace": "[masked]"}]), []),
+    )
+    provenance = {
+        "hooks": [
+            {
+                "list": "afterScenario",
+                "entry": "e",
+                "target": "web",
+                "scenario": 1,
+                "annotate": "Review",
+                "evidencePrefix": "tenant-acme",
+                "exitCode": 1,
+            }
+        ]
+    }
+    from bajutsu.common.orchestrator.types.run_result import RunResult
+
+    result = RunResult(scenario="login", ok=True, steps=[])
+    result.sid = "01-login"
+    result.engine = "tenant-acme"
+    write_html_and_junit(run_dir, "r1", [result], provenance=provenance, writer=writer)
+    html = (run_dir / "report.html").read_text()
+    section = html.split('class="scn"', 1)[1]
+    assert "exit code 1" in section.split("</details>", 1)[0]

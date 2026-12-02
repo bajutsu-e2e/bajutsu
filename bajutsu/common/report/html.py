@@ -339,7 +339,16 @@ def write_html_and_junit(
             red.mask_tree(report_notices(provenance), Scope()),
             red.mask_tree(report_hook_phases((provenance or {}).get(HOOKS_KEY)), RUN_DOCUMENT),
             red.mask_tree(identity_lines(provenance), Scope(leaves=frozenset({"target"}))),
-            red.mask_tree(report_annotations((provenance or {}).get(HOOKS_KEY)), RUN_DOCUMENT),
+            red.mask_tree(
+                report_annotations((provenance or {}).get(HOOKS_KEY)),
+                # `prefix` joins a row to its scenario's evidence directory, which the render
+                # derives from leaves this scope keeps, so masking it would detach the row.
+                Scope(
+                    leaves=RUN_DOCUMENT.leaves | {"prefix"},
+                    subtrees=RUN_DOCUMENT.subtrees,
+                    root=RUN_DOCUMENT.root,
+                ),
+            ),
         ),
         patterns=False,
     )
