@@ -98,9 +98,11 @@ def target_report(
     """What `GET /api/targets` adds to *target*: its missing legs and the job kinds they block.
 
     *gaps* is `read_gaps` of the binding, read once for every target of one request (None: the config
-    is unreadable). `_reason` is the gate's own derivation, so the controls
-    never read active for a job the server would refuse — an unreadable config included, which
-    blocks every kind. Empty when nothing is missing, so a complete bind adds no keys.
+    is unreadable). `_reason` is the gate's own derivation, so the controls never read active for a
+    job the server would refuse; a config that fails the strict read blocks every kind. A config that
+    does not parse at all never gets here: `GET /api/targets` lists no target for it, so there is
+    nothing to run, and the dispatch gate refuses any direct request. Empty when nothing is missing,
+    so a complete bind adds no keys.
     """
     legs = [] if gaps is None else [row["leg"] for row in gaps if row["target"] == target]
     blocked = {}

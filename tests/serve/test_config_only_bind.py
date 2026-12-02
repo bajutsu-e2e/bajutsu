@@ -271,6 +271,8 @@ def test_the_report_and_the_gate_agree_on_an_unreadable_config(tmp_path: Path) -
     _bind(state, tmp_path)
     assert state.binding.config is not None
     state.binding.config.write_text("targets: [not, a, mapping", encoding="utf-8")
+    # An unparseable config lists no target at all, so no control has a job to offer.
+    assert ops.list_targets_payload(state)[0] == []
     report = target_report(state.binding, "ios", read_gaps(state.binding))
     assert "missing" not in report
     assert report["blocked"] == {kind: refusal(state.binding, "ios", kind) for kind in JOB_LEGS}
