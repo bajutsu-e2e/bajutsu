@@ -222,6 +222,7 @@ class PlaywrightDriver:
         # build one for the requested engine so relaunch() rebuilds the *same* engine (BE-0076) and
         # the *same* device emulation (BE-0228).
         self._headless = headless
+        self._browser_kind = browser
         # The HTML attributes that name an element, in priority order (BE-0543): the page query, the
         # hit test, and the cover naming all read the same list, so they cannot disagree on an id.
         self._id_attributes = tuple(id_attributes)
@@ -1359,6 +1360,12 @@ class PlaywrightDriver:
     # Runs anywhere Bajutsu runs (BE-0450): None means no host restriction.
     HOST_OS: frozenset[str] | None = None
 
+    # The browser kinds that keep `fullPageScreenshot` (BE-0536), read by `capabilities_for_run` and
+    # `capabilities()`; the static `CAPABILITIES` carries the token for the route. An entry needs the relayout and lazy-load fixture to show neither on that engine, so it stays empty
+    # until that measurement lands. `chrome` and `edge` never join: they run system builds that
+    # update outside Playwright, which nothing measures.
+    FULL_PAGE_SCREENSHOT_KINDS: frozenset[str] = frozenset()
+
     # Playwright has a genuine semantic click, native auto-waiting, native network observation +
     # stubbing, and (via CDP touch synthesis) two-finger gestures (BE-0054). Class constant so the
     # preflight (BE-0082) reads it via `backends.capabilities_for` without starting a browser.
@@ -1377,6 +1384,9 @@ class PlaywrightDriver:
             base.Capability.VIEWPORT_RESIZE,
             base.Capability.ELEMENT_ATTRIBUTE,
             base.Capability.CSS_SELECTOR,
+            # Declared so the `web` route stays routable and a `fullPage` job reaches a worker, whose
+            # run preflight refuses it loudly (BE-0536); `FULL_PAGE_SCREENSHOT_KINDS` strips it per kind.
+            base.Capability.FULL_PAGE_SCREENSHOT,
             # The context's recording and the browser console (`driver_interval`); no appTrace.
             base.Capability.VIDEO,
             base.Capability.DEVICE_LOG,
@@ -1390,6 +1400,8 @@ class PlaywrightDriver:
         # Narrowed as `capabilities_for_run` narrows a preset target, so the two sets agree (BE-0528).
         if self._device_mode != "desktop":
             caps.discard(base.Capability.VIEWPORT_RESIZE)
+        if self._browser_kind not in self.FULL_PAGE_SCREENSHOT_KINDS:
+            caps.discard(base.Capability.FULL_PAGE_SCREENSHOT)
         return caps
 
 

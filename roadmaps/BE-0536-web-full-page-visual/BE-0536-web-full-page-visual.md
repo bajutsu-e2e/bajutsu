@@ -7,8 +7,9 @@
 |---|---|
 | Proposal | [BE-0536](BE-0536-web-full-page-visual.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0536") |
+| Implementing PR | [#2719](https://github.com/bajutsu-e2e/bajutsu/pull/2719) (unit 1) |
 | Topic | Verification & coverage |
 <!-- /BE-METADATA -->
 
@@ -438,12 +439,16 @@ confirms that `fullPage` takes the same path. Codegen never emits a viewport che
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Schema and preflight
+- [x] Schema and preflight
 - [ ] Capture
 - [ ] Coordinate mapping
 - [ ] Tests
 - [ ] Tests, boundary cases
 - [ ] Documentation
+
+Log:
+
+- [#2719](https://github.com/bajutsu-e2e/bajutsu/pull/2719) — Unit 1: `fullPage` on `visual` and the `fullPageScreenshot` token. No backend advertises the token yet, so the preflight, the multi-kind `run` check, the `hooks.interrupts` config check, and an evaluation-time backstop refuse `fullPage: true` until the Capture unit lands.
 
 ## References
 

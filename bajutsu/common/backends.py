@@ -300,9 +300,9 @@ def capabilities_for_run(
 ) -> frozenset[str]:
     """The capability set for one run, narrowing the static set to the run's device target (BE-0238).
 
-    `capabilities_for` returns a backend's *static* capabilities. Two XCUITest device targets
-    narrow it, each so preflight (BE-0082) skips an unrunnable scenario up front instead of failing
-    late:
+    `capabilities_for` returns a backend's *static* capabilities. Two XCUITest device targets and
+    the web backend narrow it, each so preflight (BE-0082) skips an unrunnable scenario up front
+    instead of failing late:
 
     - **A live WebDriver endpoint** drives a reserved device through Appium's XCUITest `mobile:`
       commands, not simctl and not the native text selection the local runner does — so it advertises
@@ -324,7 +324,12 @@ def capabilities_for_run(
     width and the size a `setViewport` waits for may never be reported. The live driver's own
     `capabilities()` narrows the same way.
 
-    Every other backend is unchanged.
+    A web target also keeps `fullPageScreenshot` only on a browser kind listed in
+    `PlaywrightDriver.FULL_PAGE_SCREENSHOT_KINDS` (BE-0536): a kind whose full-page capture relays out
+    the page or starts a lazy load, or one nothing measures (`chrome`, `edge`), cannot capture the
+    image the assertion's tree describes.
+
+    The fake and adb backends are unchanged.
     """
     # Lazy import: `bajutsu.common.config` imports this module (`resolve` -> `platform_of`), so a top-level
     # import would close the cycle. By call time config is fully loaded.
@@ -349,8 +354,13 @@ def capabilities_for_run(
         if xcuitest_targets_real_device(eff):
             return capabilities_for_route("ios-device")
     web = eff.platform_config
-    if actuator == "playwright" and isinstance(web, WebConfig) and web.device_mode != "desktop":
-        return caps - {base.Capability.VIEWPORT_RESIZE}
+    if actuator == "playwright" and isinstance(web, WebConfig):
+        from bajutsu.common.drivers.playwright import PlaywrightDriver
+
+        if web.device_mode != "desktop":
+            caps -= {base.Capability.VIEWPORT_RESIZE}
+        if web.browser not in PlaywrightDriver.FULL_PAGE_SCREENSHOT_KINDS:
+            caps -= {base.Capability.FULL_PAGE_SCREENSHOT}
     return caps
 
 
@@ -359,10 +369,12 @@ def capabilities_for_route(route: str) -> frozenset[str]:
 
     The routes are the columns of the settings table (`settings_support.Route`). serve's dispatch
     reads this to advertise what a worker's routes can run before any target is resolved.
-    `capabilities_for_run` narrows a target to the same sets, with one exception that needs the
+    `capabilities_for_run` narrows a target to the same sets, with two exceptions that need the
     target's config a route does not carry: a web target with a device preset drops
-    `viewportResize` (BE-0528). Such a job still routes to a web worker, whose run preflight refuses
-    the step before the scenario starts.
+    `viewportResize` (BE-0528), and a web target on a browser kind outside
+    `PlaywrightDriver.FULL_PAGE_SCREENSHOT_KINDS` drops `fullPageScreenshot` (BE-0536). Such a job still routes to a web worker, whose run preflight refuses the step or
+    assertion before the scenario starts. The route still advertises `fullPageScreenshot`, so a `chrome`
+    or `edge` job, or any kind before the Capture unit lands, reaches a worker and is refused there.
 
     Raises:
         ValueError: *route* is not a known route.

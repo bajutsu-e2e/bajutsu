@@ -829,6 +829,48 @@ def _reject_cross_browser_matrix_with_targets(
         raise typer.Exit(2)
 
 
+def _reject_browser_matrix_conflicts(
+    scenarios: list[Scenario], effs: Mapping[str, Effective], engines: list[str]
+) -> None:
+    """Refuse what a run across several browser kinds cannot carry, before any device is leased."""
+    _reject_cross_browser_matrix_with_targets(scenarios, engines)
+    _reject_full_page_across_kinds(scenarios, effs, engines)
+
+
+def _reject_full_page_across_kinds(
+    scenarios: list[Scenario], effs: Mapping[str, Effective], engines: list[str]
+) -> None:
+    """Refuse a `fullPage` visual assertion on a run that spans more than one browser kind (BE-0536).
+
+    Engines differ in whether a full-page capture widens past the viewport, so one baseline would
+    differ in size across them, and each approve would overwrite it with another engine's image. The
+    capability preflight cannot see this: it judges one resolved `runsOn.browser.kind`. So the check
+    sits here, where the kinds are still a list — `--browsers`, or a target's listed
+    `runsOn.browser.kind` that the device matrix (BE-0452) fans out. `chromium` and `chrome` count as
+    two, though they share an engine. The check is deliberately run-wide: kinds pool across every
+    target the run declares, as the matrix itself fans out per run, not per scenario.
+    """
+    kinds = list(engines) if len(engines) > 1 else []
+    for eff in effs.values():
+        listed = eff.conditions.get("browser.kind")
+        if isinstance(listed, list) and len(listed) > 1:
+            kinds.extend(k for k in listed if k not in kinds)
+    if len(kinds) < 2:
+        return
+    paths = [
+        f"{s.name}: {path}"
+        for s in scenarios
+        for path in capability_preflight.full_page_locations(s)
+    ]
+    if paths:
+        typer.echo(
+            f"a visual assertion with fullPage: true cannot run across browser kinds "
+            f"({', '.join(kinds)}): one baseline would differ in size per engine (BE-0536); "
+            f"pick one kind with --browser. Affected: {'; '.join(paths)}"
+        )
+        raise typer.Exit(2)
+
+
 def _reject_bad_device_groups(
     scenarios: list[Scenario],
     target_effs: Mapping[str, Effective],
@@ -3747,7 +3789,7 @@ def run_body(
     _reject_kind_across_targets(target_effs, kind=kind)
     # Every scenario, not only the runnable ones: the matrix still carries the failed ones to the
     # pipeline, whose own guard would otherwise raise mid-run instead of this clean exit 2.
-    _reject_cross_browser_matrix_with_targets(all_scenarios, engines)
+    _reject_browser_matrix_conflicts(all_scenarios, effs, engines)
     _reject_bad_target_config_hooks(target_effs, scenarios, target_name)
     _reject_unknown_hook_tokens(effs, all_scenarios, target_name)
     # Built only now, once `--tag` / `--exclude` and the worker check have settled the primary: an

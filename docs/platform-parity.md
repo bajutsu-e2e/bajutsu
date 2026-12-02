@@ -83,6 +83,7 @@ column.
 | `openUrl` | ✅ | ✅ | Hands a URL to the operating system for the app the scenario drives at that point ([BE-0487](../roadmaps/BE-0487-mobile-open-url-step/BE-0487-mobile-open-url-step.md)). iOS needs version 16.4 or later. The web backend opens a page with `navigate` instead. |
 | `elementAttribute` | n/a | n/a | Reads an attribute of a web page element, which the web backend alone has. |
 | `cssSelector` | n/a | n/a | Resolves a Cascading Style Sheets (CSS) selector against a web page, which the web backend alone has (BE-0525). |
+| `fullPageScreenshot` | n/a | n/a | Captures a whole scrollable web page for a full-page `visual` assertion ([BE-0536](../roadmaps/BE-0536-web-full-page-visual/BE-0536-web-full-page-visual.md)). A native app has no scrollable page in that sense. |
 | `handleSystemAlert` | ✅ | n/a | An Android system dialog appears in the dumped tree, so an ordinary `tap` reaches it. |
 | `resolveAlerts` | ✅ | n/a | Same reason as `handleSystemAlert`. |
 | `pickerWheel` | ✅ | ✅ | The resident server walks an Android `NumberPicker` row by row, spinner-mode `DatePicker` and `TimePicker` wheels included (BE-0480). A wheel that Jetpack Compose draws itself stays out of scope, since Compose ships no standard wheel. |
