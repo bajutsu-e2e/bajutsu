@@ -8,7 +8,8 @@ import {
   $, esc, getJSON, isFetchError, FETCH_ERROR, postJSON, setStatus, setBusy, streamJob, cancelJob, appendLine, startJob,
   openModal, closeModal, renderGradeBadge, setCfgName, closeFs, loadShared, loadScenarios, loadSims,
   state, scnFiles, aiAvailable,
-  restoreRun, purgeRun, wireHistoryList, retentionDays, labelParam, loadLabels, setLabelChoice, copyShareLink} from './serve.core.mjs';
+  restoreRun, purgeRun, wireHistoryList, retentionDays, labelParam, loadLabels, setLabelChoice, copyShareLink,
+  ALL_LABELS} from './serve.core.mjs';
 import {replayCodegen} from './serve.author.mjs';
 import {fanOut, dispatchRunSet} from './serve.runset.mjs';
 import {loadEvidence} from './serve.evidence.mjs';
@@ -431,6 +432,18 @@ function setHistoryFilter(ids,label){
   const clean=(ids||[]).map(s=>String(s).trim()).filter(Boolean);
   historyFilter=clean.length?{ids:new Set(clean),label:label||''}:null;
 }
+// A run-set link (?tab=history&group=…) filters to the group's runs, re-read on every load so a group
+// still running gains its runs. It reads every label: a run-set may run under another label than the
+// one the viewer has selected.
+function setGroupFilter(group){historyFilter={ids:new Set(),label:'run-set',group}}
+async function refreshGroupFilter(){
+  const group=historyFilter.group;
+  const read=await getJSON('/api/run-set/'+encodeURIComponent(group),FETCH_ERROR);
+  if(isFetchError(read)||!read||!Array.isArray(read.jobs))return false;
+  if(historyFilter&&historyFilter.group===group)
+    historyFilter.ids=new Set(read.jobs.map(j=>j.runId).filter(Boolean));
+  return true;
+}
 // Drop the ?tab=history&runs=… deep link from the URL too, so a reload after "clear" doesn't let the
 // serve.author.mjs boot handler silently reinstate the filter the user just cleared.
 function clearHistoryFilter(){historyFilter=null;history.replaceState(null,'',location.pathname);loadHistory();}
@@ -456,7 +469,15 @@ async function loadHistory(){
   // FETCH_ERROR rather than a bare null-and-return (#1716): returning early left the list showing
   // whatever was there — at boot, the "no runs yet" placeholder — so a failed read was
   // indistinguishable from an empty history. Say it failed instead.
-  const runs=await getJSON('/api/runs'+labelParam('?'),FETCH_ERROR);
+  if(historyFilter&&historyFilter.group&&!await refreshGroupFilter()){
+    $('#history').innerHTML='<li class="muted" data-testid="replay.history-error">Couldn\u2019t load this run-set. Refresh to retry.</li>';
+    const tab=$('#histtab');if(tab)tab.textContent='History';
+    const box=$('#histfilter');if(box)box.hidden=true;
+    if(histSel)histSel.sync();
+    return;
+  }
+  const labels=historyFilter&&historyFilter.group?'?label='+encodeURIComponent(ALL_LABELS):labelParam('?');
+  const runs=await getJSON('/api/runs'+labels,FETCH_ERROR);
   if(isFetchError(runs)){
     $('#history').innerHTML='<li class="muted" data-testid="replay.history-error">Couldn\u2019t load the run history. Refresh to retry.</li>';
     // Drop every count the last good read left behind — the tab's "(N)" and the drilldown banner's
@@ -869,6 +890,6 @@ async function onLabelChange(value){
 
 export {
   loadHistory, loadStats, loadFlaky, loadUsage, coverageInit, showInfo, replayAudit, onSimChange,
-  setHistoryFilter, showTab, initPanels, loadTrash, seedComposeFromCurrent, onLabelChange, setReport,
+  setHistoryFilter, setGroupFilter, showTab, initPanels, loadTrash, seedComposeFromCurrent, onLabelChange, setReport,
   renderRunReport, renderRunRows,
 };

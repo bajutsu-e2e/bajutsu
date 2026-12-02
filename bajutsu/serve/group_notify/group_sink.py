@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+# A server name or address and an optional port, nothing that could close a Markdown link or cell.
+_NETLOC = re.compile(r"(?:[A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])(?::\d+)?")
 
 # The adapters this server knows; a sink naming any other format stops `serve` at startup.
 GITHUB_CHECK = "github-check"
@@ -78,7 +83,32 @@ def load_group_sinks(path: Path, env: Mapping[str, str]) -> dict[str, GroupSink]
         by_name[sink.name] = sink
     if any(s.format == GITHUB_CHECK for s in sinks):
         _check_github_app(env)
+        public_url(env)
     return by_name
+
+
+def public_url(env: Mapping[str, str]) -> str | None:
+    """`serve`'s public origin from `BAJUTSU_PUBLIC_URL`, which a check links back to, or None.
+
+    Raises:
+        GroupNotifyConfigError: The value is not an `http` or `https` origin. The web UI calls
+            absolute paths, so a path prefix would yield links to a page that cannot load.
+    """
+    value = env.get("BAJUTSU_PUBLIC_URL")
+    if not value:
+        return None
+    parts = urlsplit(value)
+    if (
+        parts.scheme not in ("http", "https")
+        or not _NETLOC.fullmatch(parts.netloc)
+        or parts.path not in ("", "/")
+        or parts.query
+        or parts.fragment
+    ):
+        raise GroupNotifyConfigError(
+            f"BAJUTSU_PUBLIC_URL={value!r} is not an http(s) origin such as https://bajutsu.example.com"
+        )
+    return f"{parts.scheme}://{parts.netloc}"
 
 
 def _check_github_app(env: Mapping[str, str]) -> None:

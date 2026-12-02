@@ -105,3 +105,15 @@ def test_blocked_storage_does_not_stop_the_sign_in() -> None:
         )
         is None
     )
+
+
+def test_a_run_set_link_names_its_group() -> None:
+    assert _node("m.parseGroupQuery('?tab=history&group=0f3a9c')") == "0f3a9c"
+
+
+@pytest.mark.parametrize(
+    "search",
+    ["", "?group=g1", "?tab=evidence&group=g1", "?tab=history&group=..%2Fapi", "?tab=history"],
+)
+def test_a_query_that_names_no_group_is_not_a_run_set_link(search: str) -> None:
+    assert _node(f"m.parseGroupQuery({json.dumps(search)})") is None

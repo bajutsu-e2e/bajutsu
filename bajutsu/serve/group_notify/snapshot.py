@@ -8,6 +8,8 @@ from typing import Any
 from bajutsu.common.report.load import results_from_manifest
 from bajutsu.serve.server.db import LEASE_EXPIRED, ended_cancelled, group_conclusion, job_failed
 
+PASSED = "passed"
+
 # What a bare `run` exit code means, beyond pass (0) and fail (1).
 _USAGE_ERROR = 2
 _SIGNAL_BASE = 128
@@ -16,26 +18,30 @@ _SIGNAL_BASE = 128
 def group_snapshot(
     rows: list[dict[str, Any]], read_manifest: Callable[[str], dict[str, Any] | None]
 ) -> dict[str, Any]:
-    """The conclusion, the counts, and one row per scenario that did not pass, from job *rows*.
+    """The conclusion, the counts, and one row per scenario, from job *rows*.
 
     Args:
         rows: The group's jobs as `Repository.group_jobs` returns them.
         read_manifest: A run's parsed `manifest.json` by run id, or None when it is unavailable.
 
     Returns:
-        ``conclusion``, ``total``, ``passed``, and ``rows`` of ``scenario``, ``outcome``, and
-        ``reason``. Every reason is the raw text a worker or a manifest reported; rendering it is the
-        adapter's to make safe.
+        ``conclusion``, ``total``, ``passed``, and ``rows`` of ``scenario``, ``outcome``
+        (``passed`` for a passing scenario), ``reason``, and ``runId`` when the job produced a run.
+        Every reason is the raw text a worker or a manifest reported; rendering it is the adapter's to
+        make safe.
     """
     listed: list[dict[str, str]] = []
     for row in rows:
-        outcome = _outcome(row, read_manifest)
-        if outcome is not None:
-            listed.append({"scenario": _scenario(row), "outcome": outcome[0], "reason": outcome[1]})
+        outcome, reason = _outcome(row, read_manifest) or (PASSED, "")
+        entry = {"scenario": _scenario(row), "outcome": outcome, "reason": reason}
+        run_id = (row["result"] or {}).get("runId")
+        if isinstance(run_id, str) and run_id:
+            entry["runId"] = run_id
+        listed.append(entry)
     return {
         "conclusion": group_conclusion(rows),
         "total": len(rows),
-        "passed": len(rows) - len(listed),
+        "passed": sum(entry["outcome"] == PASSED for entry in listed),
         "rows": listed,
     }
 

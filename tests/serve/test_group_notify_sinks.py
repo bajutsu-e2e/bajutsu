@@ -12,7 +12,12 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-from bajutsu.serve.group_notify import GroupNotifyConfigError, GroupSink, load_group_sinks
+from bajutsu.serve.group_notify import (
+    GroupNotifyConfigError,
+    GroupSink,
+    load_group_sinks,
+    public_url,
+)
 
 _PEM = (
     rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -115,3 +120,55 @@ def test_a_malformed_file_is_refused(tmp_path: Path, body: str) -> None:
 def test_a_missing_file_is_refused(tmp_path: Path) -> None:
     with pytest.raises(GroupNotifyConfigError, match="cannot read"):
         load_group_sinks(tmp_path / "absent.yaml", _APP)
+
+
+def test_no_public_url_means_no_links() -> None:
+    assert public_url({}) is None
+
+
+@pytest.mark.parametrize(
+    ("value", "origin"),
+    [
+        ("https://bajutsu.example.com", "https://bajutsu.example.com"),
+        ("https://bajutsu.example.com/", "https://bajutsu.example.com"),
+        ("http://10.0.0.5:8765", "http://10.0.0.5:8765"),
+        ("http://[2001:db8::1]:8765", "http://[2001:db8::1]:8765"),
+    ],
+)
+def test_the_public_url_is_an_origin_without_a_trailing_slash(value: str, origin: str) -> None:
+    assert public_url({"BAJUTSU_PUBLIC_URL": value}) == origin
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "bajutsu.example.com",
+        "ftp://bajutsu.example.com",
+        "https://",
+        "https://bajutsu.example.com/bajutsu",
+        "https://bajutsu.example.com/?a=1",
+        "https://bajutsu.example.com/#top",
+        "https://user@bajutsu.example.com",
+        "https://bajutsu.example.com|x",
+    ],
+    ids=[
+        "no scheme",
+        "not http",
+        "no server",
+        "a path",
+        "a query",
+        "a fragment",
+        "credentials",
+        "not a server name",
+    ],
+)
+def test_a_public_url_that_is_not_an_origin_is_refused(value: str) -> None:
+    with pytest.raises(GroupNotifyConfigError, match="BAJUTSU_PUBLIC_URL"):
+        public_url({"BAJUTSU_PUBLIC_URL": value})
+
+
+def test_a_github_check_sink_refuses_a_bad_public_url_at_startup(tmp_path: Path) -> None:
+    path = _file(tmp_path, "groupNotify:\n  - name: github\n    format: github-check\n")
+
+    with pytest.raises(GroupNotifyConfigError, match="BAJUTSU_PUBLIC_URL"):
+        load_group_sinks(path, _APP | {"BAJUTSU_PUBLIC_URL": "https://h.test/sub"})
