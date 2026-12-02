@@ -137,8 +137,10 @@ def missing_legs(
 ) -> list[MissingLeg]:
     """The legs *config_path* names that no *supplied* artifact fills, as `{"target", "leg"}` rows.
 
-    Reads the config alone (app-agnostic, BE-0552), so the list cannot drift from stored state: a
-    target with a scenarios dir needs `scenarios`, one with an `appPath` needs `binary`. An
+    Reads the config and the tree beside it (app-agnostic, BE-0552), so the list cannot drift from
+    stored state: a target with a scenarios dir needs `scenarios` until an artifact supplies it or the
+    dir holds a scenario already (a `record` job authors into it), and one with an `appPath` needs
+    `binary`. An
     unreadable config reports nothing for the report endpoints, since the bind already refused it;
     the run gate passes *strict* so the same failure refuses the job instead of letting it through.
     """
@@ -147,7 +149,12 @@ def missing_legs(
         rows = []
         for name in cfg.targets:
             eff = resolve(cfg, name)
-            if eff.evidence_dirs.scenarios is not None and "scenarios" not in supplied:
+            scenarios = eff.rebased(config_path.parent).evidence_dirs.scenarios
+            if (
+                scenarios is not None
+                and "scenarios" not in supplied
+                and not any(Path(scenarios).glob("*.yaml"))
+            ):
                 rows.append({"target": name, "leg": "scenarios"})
             native = eff.platform_config
             if (

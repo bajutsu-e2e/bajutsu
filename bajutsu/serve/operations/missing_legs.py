@@ -41,21 +41,23 @@ def bound_missing(binding: ConfigBinding, *, strict: bool = False) -> list[dict[
     return missing_legs(binding.config, upload.artifact_shas, strict=strict)
 
 
-def refusal(
+def _read_gaps(binding: ConfigBinding) -> list[dict[str, str]] | None:
+    """The bound composition's gaps, or None when its config cannot be read (a gap that cannot be
+    read is not an absent gap, directive 2)."""
+    try:
+        return bound_missing(binding, strict=True)
+    except (OSError, ValueError, KeyError, yaml.YAMLError):
+        return None
+
+
+def _reason(
     binding: ConfigBinding,
     target: str,
     kind: str,
-    *,
-    supplied: Collection[str] = (),
+    gaps: list[dict[str, str]] | None,
+    supplied: Collection[str],
 ) -> str | None:
-    """Why a *kind* job on *target* is refused for a missing leg, or None when it may dispatch.
-
-    *supplied* names the legs a job-scoped override brings itself (BE-0431), which pass.
-    """
-    try:
-        gaps = bound_missing(binding, strict=True)
-    except (OSError, ValueError, KeyError, yaml.YAMLError):
-        # Fail loudly (directive 2): a gap that cannot be read is not an absent gap.
+    if gaps is None:
         return (
             f"target '{target}': the bound config is unreadable, so its artifacts cannot be checked"
         )
@@ -76,10 +78,36 @@ def refusal(
     return f"target '{target}' needs a " + " and a ".join(f"{leg} artifact" for leg in needed)
 
 
-def blocked_kinds(binding: ConfigBinding, target: str) -> dict[str, str]:
-    """Each job kind that *target* would refuse with no override, mapped to its reason."""
-    out = {}
+def refusal(
+    binding: ConfigBinding,
+    target: str,
+    kind: str,
+    *,
+    supplied: Collection[str] = (),
+) -> str | None:
+    """Why a *kind* job on *target* is refused for a missing leg, or None when it may dispatch.
+
+    *supplied* names the legs a job-scoped override brings itself (BE-0431), which pass.
+    """
+    return _reason(binding, target, kind, _read_gaps(binding), supplied)
+
+
+def target_report(binding: ConfigBinding, target: str) -> dict[str, object]:
+    """What `GET /api/targets` adds to *target*: its missing legs and the job kinds they block.
+
+    One read of the config feeds both, and `_reason` is the gate's own derivation, so the controls
+    never read active for a job the server would refuse — an unreadable config included, which
+    blocks every kind. Empty when nothing is missing, so a complete bind adds no keys.
+    """
+    gaps = _read_gaps(binding)
+    legs = [] if gaps is None else [row["leg"] for row in gaps if row["target"] == target]
+    blocked = {}
     for kind in JOB_LEGS:
-        if (why := refusal(binding, target, kind)) is not None:
-            out[kind] = why
-    return out
+        if (why := _reason(binding, target, kind, gaps, ())) is not None:
+            blocked[kind] = why
+    report: dict[str, object] = {}
+    if legs:
+        report["missing"] = legs
+    if blocked:
+        report["blocked"] = blocked
+    return report

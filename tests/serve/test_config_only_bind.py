@@ -246,3 +246,31 @@ def test_an_unreadable_bound_config_refuses_instead_of_passing_the_gate(tmp_path
     payload, status = ops.start_crawl(state, {"target": "ios"})
     assert status == 400
     assert "unreadable" in payload["error"]
+
+
+def test_a_scenario_authored_into_the_dir_fills_the_scenarios_leg(tmp_path: Path) -> None:
+    # `record` passes the gate with no scenarios artifact and writes into the target's dir; the run
+    # that follows must read that file instead of being refused forever.
+    state = _state(tmp_path)
+    binary = _store(state, tmp_path, "binary", _zip({"Info.plist": b"x"}))
+    _bind(state, tmp_path, binary=binary)
+    assert state.binding.upload is not None
+    assert ops.list_targets_payload(state)[0][0]["missing"] == ["scenarios"]
+    scenarios = state.binding.upload.dir / "scenarios"
+    scenarios.mkdir()
+    (scenarios / "authored.yaml").write_bytes(_SCENARIO)
+    payload, _ = ops.start_run(state, {"target": "ios", "scenario": "authored.yaml"})
+    assert "needs a" not in str(payload.get("error", "")), payload
+    assert ops.list_targets_payload(state)[0] == [{"name": "ios", "backend": "ios"}]
+
+
+def test_the_report_and_the_gate_agree_on_an_unreadable_config(tmp_path: Path) -> None:
+    from bajutsu.serve.operations.missing_legs import JOB_LEGS, refusal, target_report
+
+    state = _state(tmp_path)
+    _bind(state, tmp_path)
+    assert state.binding.config is not None
+    state.binding.config.write_text("targets: [not, a, mapping", encoding="utf-8")
+    report = target_report(state.binding, "ios")
+    assert "missing" not in report
+    assert report["blocked"] == {kind: refusal(state.binding, "ios", kind) for kind in JOB_LEGS}

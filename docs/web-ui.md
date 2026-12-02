@@ -279,6 +279,9 @@ A job that reads a missing part is refused, so a half-built tree never runs:
 - A job-scoped override (`binaryArtifact`, `scenariosArtifact`) supplies its own part for that one
   run.
 
+A part also counts as filled once its directory holds a scenario, so a scenario that Record authors
+into a config-only bind can be replayed without composing a scenarios artifact.
+
 Open the panel again and drop the missing artifacts. The controls become active as soon as the
 compose succeeds, with no restart. The **Evidence** tab needs no bound parts at all.
 

@@ -39,7 +39,7 @@ from bajutsu.serve.operations._common import (
     no_worker_notice,
 )
 from bajutsu.serve.operations.config import FS_DISABLED_ERROR, launch_label
-from bajutsu.serve.operations.missing_legs import blocked_kinds, bound_missing
+from bajutsu.serve.operations.missing_legs import target_report
 from bajutsu.serve.operations.runs import sweep_expired_trash
 from bajutsu.serve.orgs import DEFAULT_ORG
 from bajutsu.serve.server.db import (
@@ -49,7 +49,7 @@ from bajutsu.serve.server.db import (
     ended_cancelled,
     group_conclusion,
 )
-from bajutsu.serve.state import ConfigBinding, ServeState
+from bajutsu.serve.state import ServeState
 
 _REPORT_SUFFIX = "/report.html"
 
@@ -117,17 +117,10 @@ def list_targets_payload(
         {
             "name": n,
             "backend": _primary_backend(config, n),
-            **_missing_view(binding, n),
+            **target_report(binding, n),
         }
         for n in names
     ], 200
-
-
-def _missing_view(binding: ConfigBinding, target: str) -> dict[str, Any]:
-    legs = [row["leg"] for row in bound_missing(binding) if row["target"] == target]
-    if not legs:
-        return {}
-    return {"missing": legs, "blocked": blocked_kinds(binding, target)}
 
 
 def browse_fs(state: ServeState, sub: str | None) -> tuple[Any, int]:
