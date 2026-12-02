@@ -23,6 +23,7 @@ from bajutsu.common.runner.hook_commands import HookRunner, hook_record_dicts, r
 from bajutsu.common.runner.hook_session import HookSession, phases_of
 from bajutsu.common.runner.pipeline import run_all
 from bajutsu.common.scenario import Redact, Scenario
+from bajutsu.common.scenario.models.evidence.redact import RedactPattern
 from bajutsu.serve.operations.reads import is_annotation_path
 
 
@@ -425,9 +426,9 @@ def test_a_redaction_rule_cannot_detach_a_row_from_its_scenario(tmp_path: Path) 
     run_dir = tmp_path / "run"
     writer = RunArtifactWriter(
         run_dir,
-        Redactor(Redact(patterns=[{"name": "t", "regex": "acme", "replace": "[masked]"}]), []),
+        Redactor(Redact(patterns=[RedactPattern(name="t", regex="acme", replace="[masked]")]), []),
     )
-    provenance = {
+    provenance: dict[str, object] = {
         "hooks": [
             {
                 "list": "afterScenario",
