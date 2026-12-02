@@ -9,6 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0542") |
+| Implementing PR | [#2721](https://github.com/bajutsu-e2e/bajutsu/pull/2721) (units 1–3) |
 | Topic | Scenario authoring features |
 <!-- /BE-METADATA -->
 
@@ -238,6 +239,14 @@ A WebView context (BE-0037) keeps its own selector grammar.
 - [ ] Audit finding `css-selector` in the fragile tier, counted in the report
 - [ ] Codegen: Playwright locator for `css`, and a labeled `// TODO` in the other emitters
 - [ ] Docs in both languages and a demo scenario
+
+Log:
+
+- Proposed.
+- [#2721](https://github.com/bajutsu-e2e/bajutsu/pull/2721), 2026-12-02: Shipped units 1–3. The change departs from the design text in three places, to fit the tree after BE-0525:
+  - `ElementSelector` carries `css`, and BE-0525's `PointSelector` keeps only `timeout`. The plain `Selector` still refuses `css`, so a position takes it by declaring the type.
+  - Point actions keep BE-0525's `timeout` and hit-checked poll. A `css` text target or `selectOption` / `pinch` / `rotate` reuses that poll.
+  - "Visible" requires a width and a height above zero, which is BE-0525's rule and stricter than the element query's.
 
 ## References
 

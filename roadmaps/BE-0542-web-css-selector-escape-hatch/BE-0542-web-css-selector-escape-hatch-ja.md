@@ -9,6 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0542") |
+| 実装 PR | [#2721](https://github.com/bajutsu-e2e/bajutsu/pull/2721)（単位 1〜3） |
 | トピック | シナリオ記述機能 |
 <!-- /BE-METADATA -->
 
@@ -121,6 +122,14 @@ XPath、shadow Document Object Model (DOM) の貫通、iframe、`within` の中�
 - [ ] fragile 階層の指摘 `css-selector` と、レポートでの集計
 - [ ] Codegen：`css` 用の Playwright ロケータと、他の出力側での `// TODO`
 - [ ] 両言語のドキュメントとデモシナリオ
+
+ログ：
+
+- 提案。
+- [#2721](https://github.com/bajutsu-e2e/bajutsu/pull/2721)、2026-12-02：単位 1〜3 を出荷しました。BE-0525 の後のツリーに合わせて、設計の文面から 3 点を変えています。
+  - `css` を持つのは `ElementSelector` で、BE-0525 の `PointSelector` は `timeout` だけを持ちます。通常の `Selector` は引き続き `css` を拒否するので、位置が `css` を受け付けるには、その型を宣言します。
+  - ポイント操作は、BE-0525 の `timeout` と当たり判定つきのポーリングをそのまま使います。`css` のテキスト入力対象や `selectOption`、`pinch`、`rotate` も、同じポーリングを使い回します。
+  - 「見える」の条件は、幅と高さがともに 0 より大きいことです。これは BE-0525 の規則で、要素クエリの条件より厳しくなっています。
 
 ## 参考
 
