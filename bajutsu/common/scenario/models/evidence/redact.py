@@ -2,9 +2,58 @@
 
 from __future__ import annotations
 
-from pydantic import Field
+import re2
+from pydantic import Field, model_validator
 
 from bajutsu.common.scenario.models._base import _Model
+
+
+def default_replacement(name: str) -> str:
+    """What a pattern writes over a match when its entry declares no `replace` (BE-0539)."""
+    return f"[masked:{name}]"
+
+
+def compile_redact_regex(regex: str) -> re2._Regexp[str]:
+    """Compile a pattern with RE2, which matches in time linear in the input (BE-0539).
+
+    RE2's own stderr logging is off: the caller reports the failure, naming the rule.
+    """
+    options = re2.Options()
+    options.log_errors = False
+    return re2.compile(regex, options)
+
+
+class RedactPattern(_Model):
+    """One user-defined masking rule: text matching `regex` is overwritten with `replace` (BE-0539).
+
+    `regex` has RE2 semantics and matches one line at a time. `replace` is a literal, never a
+    template, so a rule cannot write the matched text back out. It cannot be empty: a screen
+    fingerprint reads whether a field holds a value, and a masked field must still read as filled.
+    """
+
+    name: str = Field(min_length=1)
+    regex: str = Field(min_length=1)
+    replace: str = ""
+
+    @model_validator(mode="after")
+    def _check_rule(self) -> RedactPattern:
+        try:
+            compiled = compile_redact_regex(self.regex)
+        except re2.error as e:
+            reason = e.args[0].decode() if isinstance(e.args[0], bytes) else str(e)
+            raise ValueError(
+                f"redact.patterns rule {self.name!r}: invalid regex ({reason}); expressions use "
+                "RE2 syntax, which has no backreference or lookaround"
+            ) from None
+        if compiled.search("") is not None:
+            raise ValueError(
+                f"redact.patterns rule {self.name!r}: the regex matches an empty string"
+            )
+        if "replace" not in self.model_fields_set:
+            self.replace = default_replacement(self.name)
+        elif not self.replace:
+            raise ValueError(f"redact.patterns rule {self.name!r}: `replace` cannot be empty")
+        return self
 
 
 class Redact(_Model):
@@ -19,11 +68,24 @@ class Redact(_Model):
     a field the platform itself marks secret, and a field whose identifier or label names a
     credential. Both cover cases a caller should never have to configure, so each releases only
     through its own explicit flag.
+
+    `patterns` (BE-0539) masks by shape rather than by name, for data like an email address whose
+    value no run knows in advance. It is a config-only key: a scenario that declares it is refused.
     """
 
     labels: list[str] = Field(default_factory=list)
     headers: list[str] = Field(default_factory=list)
     fields: list[str] = Field(default_factory=list)
+    patterns: list[RedactPattern] = Field(default_factory=list)
     unmask_headers: list[str] = Field(default_factory=list, alias="unmaskHeaders")
     unmask_secure_fields: bool = Field(default=False, alias="unmaskSecureFields")
     unmask_credential_names: bool = Field(default=False, alias="unmaskCredentialNames")
+
+    @model_validator(mode="after")
+    def _unique_pattern_names(self) -> Redact:
+        seen: set[str] = set()
+        for pattern in self.patterns:
+            if pattern.name in seen:
+                raise ValueError(f"redact.patterns: two rules are named {pattern.name!r}")
+            seen.add(pattern.name)
+        return self

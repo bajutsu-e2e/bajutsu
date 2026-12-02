@@ -186,7 +186,7 @@ def test_expand_file_returns_scenarios_and_file_description(tmp_path: Path) -> N
         "description: a suite\nscenarios:\n  - name: demo\n    steps:\n      - tap: { id: home.title }\n",
         encoding="utf-8",
     )
-    scenarios, description, plan_sources = _expand_file(path, root=tmp_path)
+    scenarios, description, plan_sources = _expand_file(path, root=tmp_path, config_dir=tmp_path)
     assert description == "a suite"
     assert [s.name for s in scenarios] == ["demo"]
     assert plan_sources["demo"].file_name == "s.yaml"
@@ -207,7 +207,7 @@ def test_expand_file_component_expansion_drops_step_lines(tmp_path: Path) -> Non
         "    - use: { component: ./login.yaml }\n",
         encoding="utf-8",
     )
-    scenarios, _description, plan_sources = _expand_file(path, root=tmp_path)
+    scenarios, _description, plan_sources = _expand_file(path, root=tmp_path, config_dir=tmp_path)
     assert len(scenarios[0].steps) == 2  # the component's two steps
     plan = plan_sources["demo"]
     assert plan.step_lines == []
@@ -230,7 +230,7 @@ def test_expand_file_target_group_drops_step_lines(tmp_path: Path) -> None:
         "        - tap: { id: b }\n",
         encoding="utf-8",
     )
-    scenarios, _description, plan_sources = _expand_file(path, root=tmp_path)
+    scenarios, _description, plan_sources = _expand_file(path, root=tmp_path, config_dir=tmp_path)
     assert len(scenarios[0].steps) == 2  # the group's two children, flattened
     plan = plan_sources["demo"]
     assert plan.step_lines == []
@@ -254,7 +254,7 @@ def test_expand_file_data_driven_scenario_drops_verbatim_text(tmp_path: Path) ->
         '    - type: { into: { id: email }, text: "${row.email}" }\n',
         encoding="utf-8",
     )
-    scenarios, _description, plan_sources = _expand_file(path, root=tmp_path)
+    scenarios, _description, plan_sources = _expand_file(path, root=tmp_path, config_dir=tmp_path)
     assert len(scenarios) == 2  # one per data row
     assert all("checkout" in s.name for s in scenarios)
     plan = plan_sources["checkout"]
@@ -270,7 +270,7 @@ def test_expand_file_sets_source_stem_from_the_file_name(tmp_path: Path) -> None
         "- name: Login succeeds with a valid password\n  steps:\n    - tap: { id: ok }\n",
         encoding="utf-8",
     )
-    scenarios, _description, _plan_sources = _expand_file(path, root=tmp_path)
+    scenarios, _description, _plan_sources = _expand_file(path, root=tmp_path, config_dir=tmp_path)
     assert [s.source_stem for s in scenarios] == ["login_flow"]
 
 
@@ -283,7 +283,7 @@ def test_expand_file_data_driven_rows_all_share_the_source_stem(tmp_path: Path) 
         '  steps:\n    - tap: { id: "${row.target}" }\n',
         encoding="utf-8",
     )
-    scenarios, _description, _plan_sources = _expand_file(path, root=tmp_path)
+    scenarios, _description, _plan_sources = _expand_file(path, root=tmp_path, config_dir=tmp_path)
     assert len(scenarios) == 2
     assert [s.source_stem for s in scenarios] == ["login_flow", "login_flow"]
 
@@ -294,7 +294,7 @@ def test_expand_file_missing_component_ref_exits_2(tmp_path: Path) -> None:
         "- name: demo\n  steps:\n    - use: { component: missing.yaml }\n", encoding="utf-8"
     )
     with pytest.raises(typer.Exit) as exc:
-        _expand_file(path, root=tmp_path)
+        _expand_file(path, root=tmp_path, config_dir=tmp_path)
     assert exc.value.exit_code == 2
 
 
@@ -305,7 +305,7 @@ def test_expand_file_missing_data_file_exits_2(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     with pytest.raises(typer.Exit) as exc:
-        _expand_file(path, root=tmp_path)
+        _expand_file(path, root=tmp_path, config_dir=tmp_path)
     assert exc.value.exit_code == 2
 
 
@@ -340,7 +340,7 @@ def test_load_scenarios_single_file(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     scenarios, description, source_name, files, plan_sources = _load_scenarios(
-        _eff(), [str(scn)], "x"
+        _eff(), [str(scn)], "x", config_dir=tmp_path
     )
     assert [s.name for s in scenarios] == ["demo"]
     assert description == "suite"  # the single file's description rides back
@@ -359,7 +359,7 @@ def test_load_scenarios_multiple_files_share_one_run(tmp_path: Path) -> None:
             encoding="utf-8",
         )
     scenarios, description, source_name, files, plan_sources = _load_scenarios(
-        _eff(), [str(tmp_path / "a.yaml"), str(tmp_path / "b.yaml")], "x"
+        _eff(), [str(tmp_path / "a.yaml"), str(tmp_path / "b.yaml")], "x", config_dir=tmp_path
     )
     assert [s.name for s in scenarios] == ["one", "two"]  # concatenated, order preserved
     assert description is None  # a multi-file run carries no single-file description
@@ -380,7 +380,7 @@ def test_load_scenarios_drops_plan_source_for_a_name_collision_across_files(
             "- name: login\n  steps:\n    - tap: { id: home.title }\n", encoding="utf-8"
         )
     scenarios, _description, _source_name, _files, plan_sources = _load_scenarios(
-        _eff(), [str(tmp_path / "a.yaml"), str(tmp_path / "b.yaml")], "x"
+        _eff(), [str(tmp_path / "a.yaml"), str(tmp_path / "b.yaml")], "x", config_dir=tmp_path
     )
     assert len(scenarios) == 2  # both scenarios still ran
     assert "login" not in plan_sources  # neither gets the other's source
@@ -395,7 +395,7 @@ def test_expand_file_skips_a_name_that_only_looks_like_a_data_row(tmp_path: Path
     path.write_text(
         "- name: demo [row 1]\n  steps:\n    - tap: { id: home.title }\n", encoding="utf-8"
     )
-    scenarios, _description, plan_sources = _expand_file(path, root=tmp_path)
+    scenarios, _description, plan_sources = _expand_file(path, root=tmp_path, config_dir=tmp_path)
     assert [s.name for s in scenarios] == ["demo [row 1]"]
     assert plan_sources == {}
 

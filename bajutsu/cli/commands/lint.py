@@ -66,7 +66,11 @@ def _lint_targets(text: str, path: Path, config: str, target: str) -> None:
     try:
         # `_effective_for` exits 2 on an unknown target, the same refusal `run` gives.
         findings = lint_against_targets(
-            text, path, lambda name: _effective_for(loaded, name), target or None
+            text,
+            path,
+            lambda name: _effective_for(loaded, name),
+            target or None,
+            config_dir=loaded.path.parent,
         )
     except TargetRequired as e:
         typer.echo(str(e))

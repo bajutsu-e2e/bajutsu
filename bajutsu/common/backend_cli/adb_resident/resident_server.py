@@ -15,6 +15,7 @@ from bajutsu.common.drivers.adb import (
     ActRequest,
     AdbResidentError,
     AdbResidentTimeout,
+    AdbResidentUnreachable,
     ChannelRecovery,
     HierarchyRead,
 )
@@ -29,6 +30,7 @@ from ._functions import (
     fetch_source,
     gesture,
     narrowed_root,
+    press_keys,
     set_picker_value,
     type_text,
 )
@@ -48,6 +50,7 @@ ActProbe = Callable[[int, ActRequest], ActOutcome]
 # How many times a lease restarts its server without a read answering first try in between.
 _MAX_RESTARTS_IN_A_ROW = 2
 TypeProbe = Callable[[int, str, float | None], None]
+KeysProbe = Callable[[int, str, float | None], float | None]
 GestureProbe = Callable[[int, Pair, Pair], None]
 PickerProbe = Callable[[int, ActRequest, str], ActOutcome]
 
@@ -76,6 +79,7 @@ class ResidentServer:
         clock: ClockProbe | None = None,
         act_probe: ActProbe | None = None,
         type_probe: TypeProbe | None = None,
+        keys_probe: KeysProbe | None = None,
         gesture_probe: GestureProbe | None = None,
         picker_probe: PickerProbe | None = None,
         server_apk: Path = _SERVER_APK,
@@ -118,6 +122,9 @@ class ResidentServer:
         )
         self._type_text = type_probe or (
             lambda port, text, since: type_text(port, text, since, keepalive=self._keepalive)
+        )
+        self._press_keys = keys_probe or (
+            lambda port, text, since: press_keys(port, text, since, keepalive=self._keepalive)
         )
         self._gesture = gesture_probe or (
             lambda port, start, end: gesture(port, start, end, keepalive=self._keepalive)
@@ -166,6 +173,10 @@ class ResidentServer:
             # the reads, and the driver fails this one step on it.
             self._type_text(self._port(), text, since)
 
+        def keys_on_device(text: str, since: float | None) -> float | None:
+            # Like `act_on_device`, a fault here leaves the read channel up.
+            return self._press_keys(self._port(), text, since)
+
         def gesture_on_device(start: Pair, end: Pair) -> None:
             # Like `act_on_device`, a fault here leaves the read channel up.
             self._gesture(self._port(), start, end)
@@ -186,12 +197,13 @@ class ResidentServer:
             ),
             gesture=gesture_on_device,
             set_picker_value=set_picker_value_on_device,
+            press_keys=keys_on_device,
         )
 
     def _port(self) -> int:
         """The forwarded port, read per call because a restart moves it."""
         if self._host_port is None:
-            raise AdbResidentError("resident server is stopped")
+            raise AdbResidentUnreachable("resident server is stopped")
         return self._host_port
 
     def _read(self, since: float | None) -> HierarchyRead:

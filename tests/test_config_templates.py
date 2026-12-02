@@ -290,10 +290,10 @@ hooks:
 """,
     )
     cfg = _write(
-        tmp_path / "suite" / "bajutsu.config.yaml",
-        "targets:\n  t: { extends: ../shared/hooks.yaml, platform: ios, subject: { id: com.x } }\n",
+        tmp_path / "bajutsu.config.yaml",
+        "targets:\n  t: { extends: shared/hooks.yaml, platform: ios, subject: { id: com.x } }\n",
     )
-    run = resolve(load_config_file(cfg, root=tmp_path), "t").run_defaults
+    run = resolve(load_config_file(cfg), "t").run_defaults
     gated = run.setup[0].if_
     assert gated is not None and gated.then[0].tap is not None
     assert run.cleanup[0].steps[0].tap is not None

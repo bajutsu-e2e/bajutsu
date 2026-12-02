@@ -35,8 +35,10 @@ from .act_request import ActRequest
 from .adb_act_uncertain import AdbActUncertain
 from .adb_act_unsupported import AdbActUnsupported
 from .adb_gesture_rejected import AdbGestureRejected
+from .adb_keys_declined import AdbKeysDeclined
 from .adb_picker_refused import AdbPickerRefused
 from .adb_resident_error import AdbResidentError
+from .adb_resident_unreachable import AdbResidentUnreachable
 from .channel_recovery import ChannelRecovery
 from .heads_up_banner import HeadsUpBanner
 from .hierarchy_read import HierarchyRead
@@ -63,6 +65,9 @@ ClockFetch = Callable[[], float | None]
 # the driver degrades to its own coordinate path.
 ActFn = Callable[[ActRequest], ActOutcome]
 TypeFn = Callable[[str, float | None], None]
+# Types text as key events (BE-0548): the device-clock mark of the field's text change, or None when
+# the server saw none.
+KeysFn = Callable[[str, float | None], float | None]
 # Inject one two-finger gesture on the device: both fingers' start points, then both end points, in the
 # tree's pixel space. Raises the `AdbResidentError` family, like `ActFn`.
 GestureFn = Callable[
@@ -121,6 +126,43 @@ BANNER_GUARD_OFF_NOTE = (
 def _covers(frame: base.Frame, point: base.Point) -> bool:
     """Whether `point` lies inside `frame`, edges included."""
     return base.contains(frame, (point[0], point[1], 0.0, 0.0))
+
+
+def _frames_overlap(a: base.Frame, b: base.Frame) -> bool:
+    """Whether two `(x, y, w, h)` frames share area; frames that only touch at an edge do not."""
+    ax, ay, aw, ah = a
+    bx, by, bw, bh = b
+    return ax < bx + bw and bx < ax + aw and ay < by + bh and by < ay + ah
+
+
+def _scoped_agree(a: list[base.Element], b: list[base.Element], sel: base.Selector) -> bool:
+    """Whether two reads agree on everything a gesture aimed at `sel` decides from the tree.
+
+    The settle's narrower exit (BE-0550): one unique target with one frame, the same node
+    identifiers in the same document order, and an unmoved neighborhood (every node overlapping the
+    target, ancestors included). Motion elsewhere on screen decides nothing the Python side reads.
+    """
+    try:
+        target_a = base.resolve_unique(a, sel)
+        target_b = base.resolve_unique(b, sel)
+    except (base.ElementNotFound, base.AmbiguousSelector):
+        return False
+    if (target_a["identifier"], target_a["frame"]) != (target_b["identifier"], target_b["frame"]):
+        return False
+    if [e["identifier"] or "" for e in a] != [e["identifier"] or "" for e in b]:
+        return False
+    frame = target_a["frame"]
+    if frame[2] <= 0.0 or frame[3] <= 0.0:
+        # A node with absent or malformed `bounds` parses to the origin frame. It overlaps nothing,
+        # not even its own ancestors, so the neighborhood below would pass vacuously.
+        return False
+
+    def neighborhood(els: list[base.Element]) -> list[tuple[str, base.Frame]]:
+        return sorted(
+            (e["identifier"] or "", e["frame"]) for e in els if _frames_overlap(e["frame"], frame)
+        )
+
+    return neighborhood(a) == neighborhood(b)
 
 
 def _has_cell(state: PickerState, *, index: int) -> bool:
@@ -260,6 +302,22 @@ def _traced_type(type_text: TypeFn) -> TypeFn:
     return _wrapped
 
 
+def _traced_keys(press_keys: KeysFn) -> KeysFn:
+    def _wrapped(text: str, since: float | None) -> float | None:
+        ctx = tracing.current_trace()
+        if ctx is None:
+            return press_keys(text, since)
+        started_at = time.time()
+        t0 = time.perf_counter()
+        try:
+            return press_keys(text, since)
+        finally:
+            # The name and the timing only: a typed value may be a secret.
+            ctx.record("transport", "keys", started_at, time.perf_counter() - t0)
+
+    return _wrapped
+
+
 # The refusals the server gives before stepping any row, so the cached tree still holds.
 _UNMOVED_REFUSALS = frozenset({"not-a-picker-wheel", "picker-immovable", "picker-wheel-ambiguous"})
 
@@ -374,6 +432,7 @@ class AdbDriver(CoordinateTreeDriver):
         fetch_clock: ClockFetch | None = None,
         act: ActFn | None = None,
         type_on_device: TypeFn | None = None,
+        keys_on_device: KeysFn | None = None,
         gesture_on_device: GestureFn | None = None,
         set_picker_value: PickerFn | None = None,
         channel_recovery: ChannelRecovery | None = None,
@@ -424,6 +483,8 @@ class AdbDriver(CoordinateTreeDriver):
                 act = _traced_act(act)
             if type_on_device is not None:
                 type_on_device = _traced_type(type_on_device)
+            if keys_on_device is not None:
+                keys_on_device = _traced_keys(keys_on_device)
             if gesture_on_device is not None:
                 gesture_on_device = _traced_gesture(gesture_on_device)
             if set_picker_value is not None:
@@ -444,6 +505,11 @@ class AdbDriver(CoordinateTreeDriver):
         self._act_fn = act
         # The resident server's text endpoint, the only route for text `input text` cannot carry.
         self._type_fn = type_on_device
+        # The resident server's key-event endpoint (BE-0548), the route for text `input text` can carry
+        # while the server is up. Latched off for the lease once the server answers that it lacks the
+        # endpoint, so an older server costs one round trip.
+        self._keys_fn = keys_on_device
+        self._keys_unavailable = False
         # The resident server's two-finger endpoint: the route for `pinch` / `rotate` that needs no
         # root. Latched off for the lease once the server answers that it lacks the endpoint, so an
         # older server costs one round trip rather than one per gesture.
@@ -455,7 +521,7 @@ class AdbDriver(CoordinateTreeDriver):
         # Set once the server proves it predates `/setPickerValue`. Its own flag, apart from
         # `_act_unavailable`: an older server can still serve `/act`, and taps keep that route.
         self._picker_unavailable = False
-        # The device clock as of the latest text entry, on either route. `/type` rewrites the whole
+        # The device clock as of the latest text entry, on any route. `/type` rewrites the whole
         # field from what it reads, so its read must postdate the text the last entry put there.
         self._text_mark: float | None = None
         # Each element's device-addressable identity, keyed by `id()` of the element dict the last read
@@ -563,6 +629,14 @@ class AdbDriver(CoordinateTreeDriver):
         # got treated as settled in the `gestures` flake this field exists to fix. None until proved,
         # and reset to None whenever a poll runs out its budget without converging.
         self._settled_key: StableKey | None = None
+        # Whether the latest `_settle` ended on the narrower, target-scoped agreement (BE-0550) rather
+        # than a whole-screen one. `_device_act` reads it to decide whether a mark-less clock probe
+        # needs the whole-screen settle back before the send.
+        self._scoped_exit = False
+        # Latched once the clock probe answered None after a scoped exit (an older resident server):
+        # the read-lag barrier then has no device mark to close on, so no later gesture may take the
+        # scoped exit, whose baseline key could come from a read mid-animation.
+        self._clock_answered_none = False
         # Whether the cached projection still describes the screen. False after anything actuates, so
         # a pan re-reads its catch-up baseline instead of inheriting a pre-actuation one
         # (`_pan_baseline`). Actuators clear it by routing through `_act`, and every read sets it,
@@ -1141,7 +1215,7 @@ class AdbDriver(CoordinateTreeDriver):
         """
         return self._settle()
 
-    def _settle(self) -> list[base.Element]:
+    def _settle(self, sel: base.Selector | None = None) -> list[base.Element]:
         """Wait until the tree's identifier-frame projection stops changing, or give up.
 
         Compares (identifier, frame) only — ignoring volatile value/traits/label — so data changes on
@@ -1166,8 +1240,22 @@ class AdbDriver(CoordinateTreeDriver):
         Both halves are needed: the first gets past a wholly pre-pan tree, and the second gets past
         the *torn* tree that the catch-up passes through — Android republishes node bounds one node at
         a time, so the read that first differs can still carry most of the old frames.
+
+        With `sel` (BE-0550), a gesture the device-side channel will re-resolve may also end the wait
+        on `_scoped_agree`: two reads that agree on the target and what overlaps it, whatever moves
+        elsewhere. Only where the device re-reads the target's bounds itself, both reads were settled
+        on the device, and the clock probe can still supply the barrier's mark. Such an exit proves no
+        whole-screen rest, so it clears `_settled_key` instead of setting it.
         """
         self._await_catchup()
+        self._scoped_exit = False
+        scoped = (
+            sel is not None
+            and self._act_fn is not None
+            and not self._act_unavailable
+            and self._fetch_clock is not None
+            and not self._clock_answered_none
+        )
         t0 = time.monotonic()
         tree = self._read_once()
         key = self._last_stable_key
@@ -1183,11 +1271,30 @@ class AdbDriver(CoordinateTreeDriver):
         deadline = time.monotonic() + self._SETTLE_DEADLINE_S
         reads = 1
         agreed = False  # whether the last two reads' frames agreed, whatever the device said
+        prev_tree, prev_settled = tree, self._device_settled
         while time.monotonic() < deadline or reads - 1 < self._MIN_DEVICE_WAITS:
             time.sleep(self._SETTLE_POLL_S)
             tree = self._read_once()
             reads += 1
             new_key = self._last_stable_key
+            if (
+                scoped
+                and sel is not None
+                and prev_settled is True
+                and self._device_settled is True
+                and new_key != key
+                and _scoped_agree(prev_tree, tree, sel)
+            ):
+                self._settled_key = None
+                self._scoped_exit = True
+                logger.debug(
+                    "settled for %r after %d reads in %.2fs (target and its neighbors at rest)",
+                    sel,
+                    reads,
+                    time.monotonic() - t0,
+                )
+                return tree
+            prev_tree, prev_settled = tree, self._device_settled
             # A tree the device could not settle proves nothing, even when its frames agree.
             agreed = new_key == key
             if agreed and self._device_settled is not False:
@@ -1297,7 +1404,9 @@ class AdbDriver(CoordinateTreeDriver):
         # tree (measured on-device during this feature's design spike, not merely theorized).
         return el["frame"], screen_size_from_elements(tree), el
 
-    def _resolve_target(self, sel: base.Selector) -> tuple[base.Element, list[base.Element]]:
+    def _resolve_target(
+        self, sel: base.Selector, *, scoped: bool = False
+    ) -> tuple[base.Element, list[base.Element]]:
         """Settle, resolve `sel` uniquely, and make sure nothing covers it; the element and its tree.
 
         Shared by both actuation paths, the device-side one (`_device_act`) and the coordinate one
@@ -1309,10 +1418,14 @@ class AdbDriver(CoordinateTreeDriver):
         open the notification's app instead. The banner arrives with the read the resolve already
         took, so the check costs no read of its own. The number of banners one gesture clears is
         bounded, so a stream of them fails the step rather than holding it forever.
+
+        `scoped` lets the settle end on the target's own neighborhood (BE-0550). Only `_device_act`
+        passes it: the device re-reads the target's bounds before it injects, whereas the coordinate
+        path lands a touch on the Python-side frame and keeps the whole-screen proof.
         """
         cleared = 0
         while True:
-            tree = self._settle()
+            tree = self._settle(sel if scoped else None)
             try:
                 el, tree = self._resolve(sel, timeout=self._RESOLVE_TIMEOUT_S, initial_tree=tree)
             except base.AppNotInFront:
@@ -1325,7 +1438,7 @@ class AdbDriver(CoordinateTreeDriver):
                 # `resolve_unique`'s AmbiguousSelector propagates unchanged. The settled tree seeds
                 # the first scroll so it is oriented on stable frames rather than a fresh (possibly
                 # mid-transition) read.
-                el, tree = self._scroll_into_view(sel, tree)
+                el, tree = self._scroll_into_view(sel, tree, scoped=scoped)
             center = base.frame_center(el["frame"])
             if self._heads_up is not None and _covers(self._heads_up.frame, center):
                 if cleared == self._BANNER_CLEARS_PER_GESTURE:
@@ -1372,7 +1485,7 @@ class AdbDriver(CoordinateTreeDriver):
         return base.topmost_at_point(tree, base.frame_center(el["frame"]), el) is None
 
     def _scroll_into_view(
-        self, sel: base.Selector, tree: list[base.Element]
+        self, sel: base.Selector, tree: list[base.Element], *, scoped: bool = False
     ) -> tuple[base.Element, list[base.Element]]:
         """Scroll toward `sel` and re-query, bounded by `_SCROLL_RETRIES`, then fail deterministically.
 
@@ -1387,7 +1500,7 @@ class AdbDriver(CoordinateTreeDriver):
         """
         for attempt in range(1, self._SCROLL_RETRIES + 1):
             self._scroll_toward(tree)
-            tree = self._settle()
+            tree = self._settle(sel if scoped else None)
             try:
                 el = base.resolve_unique(tree, sel)
             except base.ElementNotFound:
@@ -1551,8 +1664,9 @@ class AdbDriver(CoordinateTreeDriver):
         """
         if self._act_fn is None or self._act_unavailable:
             return False
-        for _ in range(self._STALE_MAX_ATTEMPTS):
-            el, _tree = self._resolve_target(sel)
+        attempts = 0
+        while attempts < self._STALE_MAX_ATTEMPTS:
+            el, _tree = self._resolve_target(sel, scoped=True)
             ordinal = self._device_ordinal(el, kind, sel)
             if ordinal is None:
                 return False
@@ -1587,6 +1701,16 @@ class AdbDriver(CoordinateTreeDriver):
                 duration_ms=duration_ms,
             )
             mark = self._capture_mark()
+            if mark is None and self._scoped_exit and self._fetch_clock is not None:
+                # No device mark, so the barrier this gesture arms closes on a changed key that then
+                # holds, and its baseline came from a read that may be mid-animation. Latch the
+                # channel off the scoped exit and resolve again on a whole-screen settle (BE-0550).
+                self._clock_answered_none = True
+                logger.debug(
+                    "device %s on %r: no clock mark after a scoped settle; re-settling", kind, sel
+                )
+                continue  # not a device attempt: nothing was sent, so it costs none
+            attempts += 1
             # Recorded per attempt, before the endpoint answers, so a declined or faulted request still
             # shows what it aimed at — and a gesture that then falls back records the coordinate
             # injection after this, in the order the two happened. The device picks the touch point
@@ -2638,28 +2762,77 @@ class AdbDriver(CoordinateTreeDriver):
     def type_text(self, text: str) -> None:
         # `text` is deliberately absent from the record — not even its length (see `actuation.py`).
         self._actuations.record(Actuation(gesture="typeText", via="focused", unit=_UNIT))
-        # Feed the `input text` command to `adb shell` over stdin, not on the argv, so a secret / OTP
-        # never lands in the adb process command line where `ps` could read it (BE-0155). Routed
-        # through a class-level attribute so tests can patch it.
-        # `_run_text` bypasses `_act`, so invalidate by hand: the input may have just changed the
-        # screen exactly as any other actuation would.
+        # Both `adb` routes feed the text over stdin or a request body, never on the argv, so a secret /
+        # OTP never lands in a process command line where `ps` could read it (BE-0155). Neither goes
+        # through `_act`, so invalidate by hand: the input may have just changed the screen.
         self.invalidate_settled_cache()
         can_type = adb.input_text_can_type(text)
-        if not can_type:
+        if not can_type or self._keys_route_offered():
             # Before the marks below, so a revived channel's clock anchors this entry.
             self._revive_channel_for_text()
         since = self._text_mark
         self._text_mark = self._capture_mark()
-        if can_type:
-            self._run_text(adb.shell_cmd(self.serial), adb.text_script(text))
-        else:
+        if not can_type:
             self._type_through_server(text, since)
+        elif not self._type_as_keys(text, since):
+            # Routed through a class-level attribute so tests can patch it.
+            self._run_text(adb.shell_cmd(self.serial), adb.text_script(text))
+
+    def _keys_route_offered(self) -> bool:
+        return self._keys_fn is not None and not self._keys_unavailable
+
+    def _type_as_keys(self, text: str, since: float | None) -> bool:
+        """Type `text` through the resident server's key events (BE-0548).
+
+        Returns False only where nothing can have been typed and `input text` can enter it instead:
+        no server on this lease, one without `/keys`, a request that never went out, or a focused node
+        that is not editable. Any other refusal the device answered fails the step, since some keys may
+        already be in the field, or `input text` would meet the same missing focus or character map.
+        """
+        if self._keys_fn is None or self._keys_unavailable or self._channel_loss is not None:
+            return False
+        mark = self._text_mark  # the clock as of this entry, taken just before it
+        try:
+            published = self._keys_fn(text, self._text_since(since))
+        except AdbActUnsupported as exc:
+            self._keys_unavailable = True
+            logger.warning("%s; typing with `adb shell input text` for this lease", exc)
+            return False
+        except (AdbResidentUnreachable, AdbKeysDeclined) as exc:
+            logger.warning("%s; typing with `adb shell input text`", exc)
+            return False
+        except AdbActUncertain as exc:
+            self._warn_text_uncertain(exc)
+            published = None
+        except AdbResidentError as exc:
+            raise base.UnsupportedAction(str(exc)) from exc
+        if published is None or (mark is not None and published <= mark):
+            # Unconfirmed: wait for a read that postdates the entry, as after a pan. The mark decides
+            # that, so the last read's projection stands in rather than spending a read on a baseline,
+            # and an empty one where nothing has read yet, which `_arm_catchup` would otherwise skip.
+            self._arm_catchup(self._last_stable_key or (), mark)
+        return True
+
+    def _text_since(self, since: float | None) -> float | None:
+        """The mark the server's read of the focused field must postdate."""
+        # The `into` tap may be newer than the last entry, and its barrier's mark is the later bound.
+        tap = self._catchup.actuation_mark if self._catchup is not None else None
+        return max((mark for mark in (since, tap) if mark is not None), default=None)
+
+    @staticmethod
+    def _warn_text_uncertain(exc: AdbActUncertain) -> None:
+        # The same call `_device_act` makes on a lost reply: resending could enter the text twice,
+        # while a text that never arrived fails the scenario's own assertion.
+        logger.warning(
+            "resident text entry may or may not have landed (%s); continuing as if it did", exc
+        )
 
     def _revive_channel_for_text(self) -> None:
-        """Bring a lost channel back for text only it can enter, rather than fail the step on the loss.
+        """Bring a lost channel back for a text entry the server serves, rather than lose it to the loss.
 
         The dump path can read and tap, so nothing else needs the server badly enough to wait for a
-        start. A failed revive leaves the step to `_type_through_server`'s own refusal. Asks the server
+        start. A failed revive leaves 7-bit text to `input text` and other text to
+        `_type_through_server`'s own refusal. Asks the server
         rather than this driver's own loss, because another driver of a device group can have stopped
         the server since this one last read.
         """
@@ -2688,21 +2861,14 @@ class AdbDriver(CoordinateTreeDriver):
                 "this text needs the resident UI Automator server, which is not running on this "
                 "lease: `input text` can only enter ASCII"
             )
-        # The `into` tap may be newer than the last entry, and its barrier's mark is the later bound.
-        tap = self._catchup.actuation_mark if self._catchup is not None else None
-        marks = [mark for mark in (since, tap) if mark is not None]
         try:
-            self._type_fn(text, max(marks, default=None))
+            self._type_fn(text, self._text_since(since))
         except AdbActUnsupported as exc:
             raise base.UnsupportedAction(
                 f"{exc}; rebuild it with `make -C BajutsuAndroidUIAutomatorServer build`"
             ) from exc
         except AdbActUncertain as exc:
-            # The same call `_device_act` makes on a lost reply: resending could enter the text
-            # twice, while a text that never arrived fails the scenario's own assertion.
-            logger.warning(
-                "resident text entry may or may not have landed (%s); continuing as if it did", exc
-            )
+            self._warn_text_uncertain(exc)
         except AdbResidentError as exc:
             raise base.UnsupportedAction(str(exc)) from exc
 

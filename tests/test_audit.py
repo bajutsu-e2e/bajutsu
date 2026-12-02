@@ -494,7 +494,7 @@ def test_repeat_audit_still_stops_the_server_when_shutdown_raises(
     around `shutdown()` is the only thing keeping such a defect from leaking the target's
     `launchServer` process for every audit after it."""
     scn, cfg = _audit_project(tmp_path)
-    scenarios = load_expanded_scenarios(scn)
+    scenarios = load_expanded_scenarios(scn, config_dir=scn.parent)
     stopped: list[bool] = []
 
     class _FakeEnv:

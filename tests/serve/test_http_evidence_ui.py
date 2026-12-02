@@ -72,3 +72,19 @@ def test_deep_link_opens_the_tab_without_the_config_dialog(tmp_path: Path) -> No
     assert "get('tab')==='evidence'" in author
     assert "loadConfig({skipOpenFs:_startsOnEvidence})" in author
     assert "else if(!skipOpenFs){openFs()}" in core
+
+
+def test_following_and_making_share_urls_is_wired(tmp_path: Path) -> None:
+    """The report's shadow root is out of the dogfood's reach, so the wiring is pinned here (BE-0544)."""
+    evidence, panels, core, author = _fetch_many(
+        tmp_path, "/serve.evidence.mjs", "/serve.panels.mjs", "/serve.core.mjs", "/serve.author.mjs"
+    )
+    for hook in ("details.scn[data-scenario]", "tr[data-step]", "evidence.share-notice"):
+        assert hook in evidence
+    assert 'data-testid="report.copy-link"' in panels
+    assert "'Run not found.'" in panels
+    assert "stashReturnQuery(()=>sessionStorage,location.search)" in core
+    # The stored query is put back before anything reads the address.
+    assert author.index("takeReturnQuery(()=>sessionStorage") < author.index(
+        "parseShareQuery(location.search)"
+    )

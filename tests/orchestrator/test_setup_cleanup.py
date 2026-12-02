@@ -764,14 +764,14 @@ def test_a_component_in_hooks_needs_the_config_files_path() -> None:
         )
 
 
-def test_a_hooks_component_cannot_escape_the_suite_root(tmp_path: Path) -> None:
+def test_a_hooks_component_cannot_escape_the_config_directory(tmp_path: Path) -> None:
     # The same containment `contained_ref` gives a scenario's refs (BE-0174): a config serve
     # receives untrusted cannot read beyond its tree.
     (tmp_path / "secret.yaml").write_text("steps:\n  - tap: { id: TOP }\n", encoding="utf-8")
     suite = tmp_path / "suite"
     suite.mkdir()
     cfg = _hooks_config(suite, "      setup:\n      - use: { component: ../secret.yaml }\n")
-    with pytest.raises(ValidationError, match="outside the suite root"):
+    with pytest.raises(ValidationError, match="outside the config directory"):
         load_config_file(cfg)
 
 

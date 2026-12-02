@@ -47,6 +47,8 @@ def write_flows(writer: RunArtifactWriter, screen_map: ScreenMap) -> list[str]:
                 description=f"Candidate flow from crawl: reaches screen {fp[:7]} in "
                 f"{len(scenario.steps)} step(s)",
             ),
+            # No `redact.patterns` (BE-0539): a masked typed value or label would stop the replay.
+            patterns=False,
         )
         written.append(artifact)
     return written

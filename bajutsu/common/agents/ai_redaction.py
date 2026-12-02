@@ -32,10 +32,11 @@ def ai_redactor(eff: Effective, env: Mapping[str, str] | None = None) -> Redacto
 
     Same construction as `FileSink`/`pipeline`: the target's `redact` keys plus the literal secret
     values, so a secret in an element or instruction the model would see is masked exactly as it is
-    in written evidence.
+    in written evidence. `redact.patterns` matches are numbered rather than replaced, so a step the
+    model writes can get its real value back (BE-0539).
 
     Args:
         eff: The target's effective config.
         env: Where the secret values come from; the process environment when omitted.
     """
-    return Redactor(eff.redact, values=secret_values(eff, env))
+    return Redactor(eff.redact, values=secret_values(eff, env)).numbered()

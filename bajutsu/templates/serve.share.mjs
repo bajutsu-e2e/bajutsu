@@ -1,0 +1,46 @@
+// serve.share.mjs — the share URL (BE-0544): reading it, writing it, and carrying it across a sign-in.
+// Deliberately imports nothing and touches no global, so the tests can run it under node.
+
+// The run id goes into a request path, so it is the one value checked here. A scenario or a step is
+// only ever compared with the report's own attributes, where a bad value simply matches nothing.
+const RUN_ID=/^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+const RETURN_KEY='bajutsu.returnQuery';
+
+// The link a query string names, or null when it names no run in the Evidence tab.
+function parseShareQuery(search){
+  const q=new URLSearchParams(search);
+  const run=q.get('run')||'';
+  if(q.get('tab')!=='evidence'||!RUN_ID.test(run))return null;
+  const scenario=q.get('scenario')||null;
+  // A step is numbered within one scenario, so it names nothing on its own.
+  return {run,scenario,step:scenario&&q.get('step')||null,org:q.get('org')||null};
+}
+
+function shareQuery({run,scenario,step,org}){
+  const q=new URLSearchParams({tab:'evidence',run});
+  if(scenario)q.set('scenario',scenario);
+  if(scenario&&step)q.set('step',step);
+  if(org)q.set('org',org);
+  return '?'+q.toString();
+}
+
+function shareUrl(origin,spot){return origin+'/'+shareQuery(spot)}
+
+// The OAuth round trip lands on `/`, so the query waits in the tab's storage. Only the query string
+// is kept, never an address or a path, so restoring it cannot send the browser anywhere else.
+// `storage` is read through a function because merely naming sessionStorage can throw when the
+// browser blocks it, and a lost destination must not stop the sign-in itself.
+function stashReturnQuery(storage,search){
+  try{
+    if(search)storage().setItem(RETURN_KEY,search);else storage().removeItem(RETURN_KEY);
+  }catch(e){}
+}
+
+// The stored query to put back, or null. Read once: it is removed whether or not it applies.
+function takeReturnQuery(storage,{pathname,search}){
+  let stored=null;
+  try{stored=storage().getItem(RETURN_KEY);storage().removeItem(RETURN_KEY)}catch(e){return null}
+  return stored&&stored.startsWith('?')&&pathname==='/'&&!search?stored:null;
+}
+
+export {parseShareQuery, shareQuery, shareUrl, stashReturnQuery, takeReturnQuery};

@@ -68,6 +68,7 @@ from bajutsu.common.evidence.redaction import Redactor
 from bajutsu.common.github import GitHubAccessError
 from bajutsu.common.run_meta.files import is_soft_deleted
 from bajutsu.common.scenario import tip_kit_entry
+from bajutsu.common.scenario.component_file import ConfigDir, MissingConfig
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
@@ -303,10 +304,24 @@ def _load_config_with_source(
     if not cfg_path.exists():
         typer.echo(f"config not found: {config}")
         raise typer.Exit(2)
-    # A component the target's hooks call stays inside the checkout for a Git source, and inside the
-    # config file's own directory for a local file (BE-0452).
+    # A template file stays inside the checkout for a Git source, and inside the config file's own
+    # directory for a local file (BE-0452). A component stays inside that directory for both
+    # (BE-0549).
     cfg = load_config_file(cfg_path, root=root)
     return LoadedConfig(config=cfg, path=cfg_path, source=source, root=root)
+
+
+def component_config_dir(config: str) -> ConfigDir:
+    """The directory bounding component refs for a command that otherwise reads no config (BE-0549).
+
+    A missing local file is not an error here: a scenario naming no component file still loads,
+    and one that does reports *config* as unreadable. A Git source is materialized, with the same
+    exit-2 failures as `_load_config_with_source`.
+    """
+    if parse_config_spec(config) is not None:
+        return _load_config_with_source(config).path.parent
+    path = Path(config)
+    return path.parent if path.is_file() and os.access(path, os.R_OK) else MissingConfig(config)
 
 
 def _effective_for(loaded: LoadedConfig, target_name: str) -> Effective:

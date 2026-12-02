@@ -608,13 +608,13 @@ scenarios:
       - use: { component: dismiss }
 ```
 
-**どちらとして解決するかは ref 自身の形が決めます。** `component:` フィールドは1つのままで、新しい構文は要りません。`/` を含むか `.yaml` / `.yml` で終わる ref はパスです。参照元のシナリオファイルからの相対で解決し、スイートルートの内側に閉じ込めます（[BE-0174](../../roadmaps/BE-0174-scenario-ref-path-containment/BE-0174-scenario-ref-path-containment.md) の封じ込め）。それ以外は素の名前です。呼び出し元ファイル自身の `components:` を引きます。`components:` にない素の名前はエラーになります。ファイルを読みに行くフォールバックは起きません。
+**どちらとして解決するかは ref 自身の形が決めます。** `component:` フィールドは1つのままで、新しい構文は要りません。`/` を含むか `.yaml` / `.yml` で終わる ref はパスです。参照を書いたファイルのディレクトリを基準に解決します。参照先は[config ディレクトリ](scenarios.md#コンポーネントファイルを置ける場所)の内側に限ります（[BE-0549](../../roadmaps/BE-0549-component-config-directory/BE-0549-component-config-directory-ja.md)）。それ以外は素の名前です。呼び出し元ファイル自身の `components:` を引きます。`components:` にない素の名前はエラーになります。ファイルを読みに行くフォールバックは起きません。
 
 `components:` の有効範囲は1ファイルです。ファイルごとに読み、スイートディレクトリをまたいで統合しません。あるファイルで宣言した名前は、ほかのファイルからは見えません。コンポーネントファイルへ入ると `components:` は完全に外れます。コンポーネントファイルは自分の `components:` を持たないため、その中の素の `use` は常に未定義です。参照元のシナリオファイルが何を宣言していても変わりません。一方、ファイルスコープのコンポーネント自身の steps は、宣言元ファイルのスコープで展開されます。別のファイルスコープのコンポーネントを素の名前で `use` できますし、パスでファイルも `use` できます。ファイルをまたぐ再利用はパス参照の役目のままです。
 
 `expand_components`（`scenario/expand.py`）は各 `use` をコンポーネントの置換済みステップに **置き換えます**。展開は再帰的で、コンポーネントが別のコンポーネントを `use` でき、深さは 25 までです。params の不足、未知の params、未宣言を指す残留した `${params.*}`、未定義の素の名前、循環参照のいずれかがあるとエラーになります。
 
-`ComponentResolver`（`scenario/load_expanded.py`）は、`resolve` をファイルの `components:` とルートと基準ディレクトリに束ねる唯一の場所です。おかげで `run` とデバイス不要のリーダーは、同じファイルを同一に展開します。
+`ComponentResolver`（`scenario/load_expanded.py`）は、`resolve` を束ねる唯一の場所です。束ねる対象は、ファイルの `components:` と config ディレクトリと基準ディレクトリです。おかげで `run` とデバイス不要のリーダーは、同じファイルを同一に展開します。
 
 展開は `if` / `else` の分岐、`forEach` の本体、`web:` / `app:` ブロックにも降ります。そのため run が通らない分岐の `use` も展開され、壊れていればロードが失敗します。展開は純粋でコンパイル時に行われるため、**`use` は run に残らず**、決定性に影響しません。
 
@@ -648,7 +648,7 @@ scenarios:
 
 ### 6.4 共有のセットアップ、secrets、タグ選択
 
-- **共有のセットアップ**：1 度だけ記述するログインやナビゲーションの手順は、コンポーネント（§6.2）にします。シナリオ自身の `setup` か、config にあるターゲットの `hooks.setup` から `use` で呼び出します。ターゲットの hooks が呼ぶコンポーネントは config のロード時に config ファイルのディレクトリを基準に解決し、スイートのルートの内側に収まっている必要があります（BE-0174）。以前の `preconditions.setup` プレリュードファイルは廃止しました（[BE-0452](../../roadmaps/BE-0452-target-config-restructure/BE-0452-target-config-restructure-ja.md)）。ターゲットの `hooks.setup` を走らせたくないシナリオは、`preconditions.inheritSetup: false` を指定します。
+- **共有のセットアップ**：1 度だけ記述するログインやナビゲーションの手順は、コンポーネント（§6.2）にします。シナリオ自身の `setup` か、config にあるターゲットの `hooks.setup` から `use` で呼び出します。ターゲットの hooks が呼ぶコンポーネントは config のロード時に config ファイルのディレクトリを基準に解決し、そのディレクトリの内側に収まっている必要があります（BE-0549）。以前の `preconditions.setup` プレリュードファイルは廃止しました（[BE-0452](../../roadmaps/BE-0452-target-config-restructure/BE-0452-target-config-restructure-ja.md)）。ターゲットの `hooks.setup` を走らせたくないシナリオは、`preconditions.inheritSetup: false` を指定します。
 - **`secrets`**（config の `evidence.secrets` で宣言する、環境変数名のリスト）：宣言した各名 `X` は `os.environ[X]` から解決され `${secrets.X}` に束縛され、**アクション時**に実行ステップへ置換されます（`cli/commands/run.py`, `orchestrator/substitution.py` `_interp_step`）。シナリオは `${secrets.X}` トークンを保ち値は持たず、リテラル値は証跡で自動マスクされます（`Redactor`）。`params.*` / `row.*` と異なり、この名前空間はロード時ではなく run ループが解決します。
 - **`tags`** と CLI の `--tag` / `--exclude` で実行対象を絞ります。`exclude` が `include` より優先されます（`select_scenarios`, `scenario/select.py`）。
 

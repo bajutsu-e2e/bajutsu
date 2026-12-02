@@ -589,7 +589,8 @@ def crawl(
     # written artifacts and not just the outbound AI prompt (BE-0331). Per-screen screenshots land
     # under `screens/<fingerprint>.png`; the web UI shows each as a node thumbnail (it builds the URL
     # from the run id + fingerprint, so the map needs no extra field).
-    writer = RunArtifactWriter(out_dir, redactor)
+    # Evidence takes each rule's own `replace`; only the model sees numbered placeholders (BE-0539).
+    writer = RunArtifactWriter(out_dir, redactor.for_evidence())
     reader = RunArtifactReader(out_dir)
     screenmap_path = out_dir / SCREENMAP_NAME
 

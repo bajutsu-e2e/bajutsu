@@ -241,6 +241,61 @@ def test_start_enrich_masks_configured_values_in_the_model_request(
         assert secret not in sent
 
 
+def test_start_enrich_restores_a_pattern_match_in_the_proposal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # `redact.patterns` (BE-0539): the model sees a numbered placeholder, so what it proposes against
+    # that placeholder has to name the real value again before the author reads it.
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
+    backend = FakeBackend(
+        FakeBlock(
+            "propose_assertions",
+            {
+                "assertions": [
+                    {"id": "home.acct", "check": "valueEquals", "text": "[masked:acct#1]"}
+                ],
+                "reason": "the account number is shown",
+            },
+        )
+    )
+    monkeypatch.setattr("bajutsu.common.agents.claude_backed.create_backend", lambda **_kw: backend)
+    scn_dir = tmp_path / "scenarios"
+    scn_dir.mkdir()
+    (scn_dir / "smoke.yaml").write_text(
+        "- name: alpha\n  steps:\n    - tap: { id: home.acct }\n", encoding="utf-8"
+    )
+    cfg = tmp_path / "bajutsu.config.yaml"
+    cfg.write_text(
+        "targets:\n"
+        "  demo:\n"
+        "    platform: ios\n"
+        "    subject: {id: com.example.demo}\n"
+        f"    paths: {{scenarios: {scn_dir}}}\n"
+        "    evidence:\n"
+        "      redact:\n"
+        "        patterns: [{name: acct, regex: 'AC-[0-9]+'}]\n",
+        encoding="utf-8",
+    )
+    runs = tmp_path / "runs"
+    runs.mkdir()
+    state = ServeState(runs_dir=runs, config=cfg, scenarios_dir=scn_dir, cwd=tmp_path)
+    screen = [_element("home.acct", "Account", "AC-12345")]
+
+    payload, status = ops.start_enrich(
+        state,
+        {"target": "demo", "scenario": "smoke.yaml"},
+        driver_factory=lambda _e, _b, _u: (FakeDriver(screen), lambda: None),
+    )
+
+    assert status == 200
+    [request] = backend.requests
+    sent = "\n".join(
+        part.text for m in request.messages for part in m.content if isinstance(part, TextPart)
+    )
+    assert "[masked:acct#1]" in sent and "AC-12345" not in sent
+    assert payload["expect"][0]["value"]["equals"] == "AC-12345"
+
+
 # ---------------------------------------------------------------------------
 # Actuator selection (BE-0267) — mirrors tests/serve/test_capture_ops.py
 # ---------------------------------------------------------------------------

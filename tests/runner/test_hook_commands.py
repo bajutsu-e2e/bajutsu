@@ -287,6 +287,16 @@ def test_a_symlinked_raw_log_is_never_copied_into_evidence(tmp_path: Path) -> No
     assert not (run_dir / "hooks").exists()
 
 
+def test_a_directory_at_the_raw_log_path_is_refused(tmp_path: Path) -> None:
+    run_dir = tmp_path / "runs" / "20260101-000000"
+    writer = RunArtifactWriter(run_dir, Redactor(Redact(), []))
+    runner = _runner(tmp_path, writer=writer)
+    planted = tmp_path / "dir.log"
+    planted.mkdir()
+    assert runner.copy_log(planted, "hooks/beforeRun/web/0.log") is None
+    assert not (run_dir / "hooks").exists()
+
+
 def test_the_raw_area_is_owner_only_and_removed_on_cleanup(tmp_path: Path) -> None:
     raw = hc.raw_root(tmp_path / "runs", "20260101-000000")
     assert raw is not None
@@ -662,6 +672,19 @@ def test_a_named_pipe_at_the_output_path_fails_rather_than_hanging(tmp_path: Pat
     assert not result.ok
     assert "could not be read" in result.reason
     assert planted.is_fifo()  # the entry failed instead of blocking on the open
+
+
+def test_a_directory_at_the_output_path_fails_the_entry(tmp_path: Path) -> None:
+    # A directory opens read-only, so it gets past `os.open` and must be refused on the descriptor.
+    runner = _runner(tmp_path)
+    body = 'rm -f "$BAJUTSU_OUTPUT"; mkdir "$BAJUTSU_OUTPUT"'
+    result = runner.run_list(
+        "beforeRun",
+        [HookCommand(name="dir", cmd=_script(tmp_path, "dir.sh", body))],
+        _ctx(),
+    )
+    assert not result.ok
+    assert "could not be read" in result.reason
 
 
 def test_an_output_file_the_command_deleted_fails_the_entry(tmp_path: Path) -> None:

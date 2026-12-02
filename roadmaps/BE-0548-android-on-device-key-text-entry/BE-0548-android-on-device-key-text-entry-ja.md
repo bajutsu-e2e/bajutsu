@@ -7,8 +7,9 @@
 |---|---|
 | 提案 | [BE-0548](BE-0548-android-on-device-key-text-entry-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0548") |
+| 実装 PR | [#2695](https://github.com/bajutsu-e2e/bajutsu/pull/2695) |
 | トピック | Platform support |
 | 関連 | [BE-0476](../BE-0476-android-non-ascii-text-entry/BE-0476-android-non-ascii-text-entry-ja.md)、[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md)、[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)、[BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md)、[BE-0233](../BE-0233-adb-clipboard-fidelity/BE-0233-adb-clipboard-fidelity-ja.md)、[BE-0489](../BE-0489-paste-step/BE-0489-paste-step-ja.md) |
 <!-- /BE-METADATA -->
@@ -143,6 +144,13 @@ Android バックエンドの `type` ステップは、7 ビットのテキス�
 どちらも注入より前に起きるので、まだ何も入っていません。それでもステップを失敗させます。切り替えても同じ状態に
 出会い、役に立つ入力ができないからです。
 
+コンピューターから送り出せなかったリクエストは、拒否ではありません。サーバーは何も受け取っていないので、
+キーが二重に届くことはありません。ドライバーはこの入力を `input text` で打ちます。
+
+フォーカス中のノードが編集可能でない状態は、フォーカスの不在とは異なります。独自のキーパッドは、この状態で
+キーイベントを受け取ることがあり、現在は `input text` で入力できます。サーバーは何も注入せずに 412 を返し、
+ドライバーはこの入力を `input text` で打ちます。
+
 確定した応答は、確定したタップと同じく、返された
 時刻から読み取りのバリアを設定します。未確認の応答は、パンと `delete_text` がすでに使う追いつき待ちのバリアを張ります。現在の 7 ビットの入力は、
 バリアを張りません。
@@ -184,13 +192,31 @@ Android 12 以降は、別のアプリがコピーした内容をアプリが貼
 > 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
 > ともに記録します。
 
-- [ ] 常駐サーバーに `POST /keys` を加える（画面とフォーカスの待ち、同期注入）
-- [ ] アイドルの後で最新の `TYPE_VIEW_TEXT_CHANGED` イベントによって入力を確かめる
-- [ ] ドライバーで 7 ビットのテキストを新しいエンドポイントへ回し、404 からの戻りとバリアを実装する
-- [ ] 経路の表、戻り、応答が失われたときの警告のユニットテストを加える
+- [x] 常駐サーバーに `POST /keys` を加える（画面とフォーカスの待ち、同期注入）
+- [x] アイドルの後で最新の `TYPE_VIEW_TEXT_CHANGED` イベントによって入力を確かめる
+- [x] ドライバーで 7 ビットのテキストを新しいエンドポイントへ回し、404 からの戻りとバリアを実装する
+- [x] 経路の表、戻り、応答が失われたときの警告のユニットテストを加える
 - [ ] 両方のショーケースアプリで、`text_entry_android` と 7 ビットのパスワードフィールド入力を走らせる
 - [ ] ステップ遅延のベンチマークで、7 ビットの `type` ステップを変更の前後に測る
-- [ ] ドライバーのドキュメントとサーバーの README を両言語で更新する
+- [x] ドライバーのドキュメントとサーバーの README を両言語で更新する
+
+ログ：
+
+[#2695](https://github.com/bajutsu-e2e/bajutsu/pull/2695) で、2026-12-01 に `/keys` を加え、7 ビットのテキストをそこへ回しました。
+ユニットテストとドキュメントも更新しています。
+コンピューターから送り出せなかったリクエストは、`input text` に切り替えます。
+指定したベンチマークがまだ存在しないため、測定は残っています。
+
+同日、Android 14 のエミュレーターで `text_entry_android` を実行し、両方のショーケースアプリで成功しました。
+Compose アプリのパスワード欄には、入力した文字数と同じ数の伏せ字が表示されました。
+Views アプリにはパスワード欄がないため、実行の項目は残します。
+サーバーは、キーに由来するイベントを待ってからアイドルを判定するようにしました。
+
+同日、フォーカス中のノードが編集可能でない場合は、ステップを失敗させずに `input text` へ切り替えるようにしました。
+
+同日、確認に使うイベントを、入力欄と同じウィンドウのものに限りました。
+エミュレーターでは、Views アプリの入力が確認済みになりました。
+Compose アプリはテキスト変更イベントを発行しなかったため、入力は未確認のまま、バリアを張ります。
 
 ## 参考
 

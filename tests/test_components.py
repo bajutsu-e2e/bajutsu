@@ -102,7 +102,8 @@ def test_use_expansion_re_checks_parse_json_var_collision() -> None:
     - use: { component: extract.yaml, with: { name1: token, name2: token } }
 """
     )
-    with pytest.raises(ValueError, match="token"):
+    # The colliding name is a value, so the error names the field without it (BE-0549).
+    with pytest.raises(ValueError, match=r"component 'extract\.yaml': parseJson"):
         expand_components(scns, _resolver({"extract.yaml": EXTRACT_DUP_PARAMS}))
 
 

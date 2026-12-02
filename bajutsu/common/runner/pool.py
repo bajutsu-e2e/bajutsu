@@ -26,6 +26,7 @@ from bajutsu.common.config import Effective, resolve_preconditions
 from bajutsu.common.drivers import base
 from bajutsu.common.evidence import FileSink
 from bajutsu.common.evidence.network import Collector, NetworkCollector, _no_transitions
+from bajutsu.common.evidence.patterns import PatternCounter
 from bajutsu.common.evidence.redaction import Redactor
 from bajutsu.common.evidence.sink import RunArtifactWriter
 from bajutsu.common.orchestrator import DeviceControl, RelaunchFn, SkippedCapture
@@ -100,6 +101,7 @@ def device_pool(  # noqa: C901, PLR0915
     secret_values: list[str] | None = None,
     provision: ProvisionProfile | None = None,
     identity: RunIdentity | None = None,
+    pattern_counter: PatternCounter | None = None,
     available: Callable[[str], bool] = default_available,
     env_run: simctl.RunFn = simctl.real_run,
     make_driver: Callable[..., base.Driver] = _make_driver,
@@ -130,6 +132,7 @@ def device_pool(  # noqa: C901, PLR0915
         log_subsystem: The app log subsystem to capture. None captures none.
         log_level: The `log stream --level` for captured device logs.
         secret_values: Raw secret values to redact from evidence.
+        pattern_counter: The run's `redact.patterns` match counter, shared by every lease's sink.
         provision: The device provider's readiness report (BE-0236) — a cloud device handed over
             already booted / with the app installed lets the environment skip that setup. None (the
             local provider's inert profile) runs the full per-platform bring-up, unchanged.
@@ -489,6 +492,7 @@ def device_pool(  # noqa: C901, PLR0915
                 log_level=log_level,
                 redact=eff.redact,
                 secrets=secret_values,
+                pattern_counter=pattern_counter,
                 unavailable=frozenset(skipped),
                 # A web or Android lane supplies its own interval evidence (Playwright console / page
                 # errors; adb logcat — Android's video now takes the prestart/adopt path below); the
@@ -655,6 +659,7 @@ def device_pool(  # noqa: C901, PLR0915
                         log_level=log_level,
                         redact=member_eff.redact,
                         secrets=secret_values,
+                        pattern_counter=pattern_counter,
                         # The member shares the primary's device and driver, so the same route gaps.
                         unavailable=frozenset(skipped),
                         driver_interval=getattr(member_driver, "driver_interval", None),

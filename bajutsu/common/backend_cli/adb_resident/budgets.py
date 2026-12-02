@@ -19,6 +19,10 @@ WAIT_BUDGET_MS = 3_500
 # then waits for its gesture to publish and settles the tree it returns, and `/type` waits for focus.
 ACTION_TIMEOUT_S = 10.0
 
+# What `/keys` adds to `ACTION_TIMEOUT_S` for each character. The server injects every key before it
+# answers, and each synchronous injection waits for the app, so a long text outlasts a flat timeout.
+KEY_TIMEOUT_S_PER_CHAR = 0.05
+
 # The resident `/setPickerValue` walk's own two bounds (BE-0480), copied from the server's
 # `MAX_PICKER_ROWS` / `PICKER_ROW_BUDGET_MS` because they size the timeout below;
 # `tests/test_adb_resident_budgets.py` fails when the two ends drift apart.

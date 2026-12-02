@@ -630,19 +630,34 @@ Implementation:
     The gap does not depend on a round trip's incidental timing.
     See **On-device actuation fidelity** below for its coordinate fallback.
   - **`swipe`.** It adds a finite duration, so it is a real drag.
-  - **`type_text`.** For ASCII text it is `input text`, with spaces sent as its `%s` escape.
-    A literal
-    `%s` splits between its two characters into separate calls, because `input text` has no escape for
-    its own escape.
-  - **Non-ASCII text.** It has no key in the command's character map and crashes the command.
-    That
-    text goes to the resident server's `POST /type` instead, as a base64 body.
-    The server builds the
-    new value from the focused field's text and selection, then applies it with `ACTION_SET_TEXT`.
-    This
-    route thus exercises no input method editor (IME).
-    On that route, four cases fail the step and name the reason: a password field, a field without the action, no focused field, or no resident server.
-    ASCII text reaches a password field through `input text` as usual.
+  - **`type_text`.** The driver picks a route from the text and from the resident server.
+    The 7-bit range, called ASCII below, becomes key events on either of its routes.
+    A password field and a key listener thus receive ASCII text.
+  - **ASCII text with the server** goes to `POST /keys`.
+    The body carries the text as base64
+    ([BE-0548](../roadmaps/BE-0548-android-on-device-key-text-entry/BE-0548-android-on-device-key-text-entry.md)).
+    The server builds the events from the virtual keyboard's character map, as `input text` does.
+    It then waits for idle and reports the field's text-change event.
+    With that report, the next read needs no catch-up wait.
+    Without it, the driver waits for a tree newer than the entry.
+    The server refuses three cases: no input focus, an unmapped character, or a rejected key.
+    Each refusal fails the step.
+    The driver never retypes after one, since some keys may already be in the field.
+  - **ASCII text without the server.** The driver runs `input text`, with spaces sent as its `%s`
+    escape.
+    A literal `%s` splits between its two characters into separate calls.
+    The command has no escape for its own escape.
+    This route serves a lease with no server, even after one revive attempt.
+    It also serves a server too old to have `/keys`.
+    A request that never left the computer takes it too.
+    An entry whose focused node is not editable takes it as well, such as a custom key pad.
+  - **Non-ASCII text.** The virtual keyboard has no key for it.
+    That text goes to the resident server's `POST /type` instead, as a base64 body.
+    The server builds the new value from the focused field's text and selection.
+    It then applies the value with `ACTION_SET_TEXT`.
+    This route thus exercises no input method editor (IME).
+    On this route, four cases fail the step and name the reason.
+    They are a password field, a field without the action, no focused field, and no resident server.
 
 ### Waiting for the tree to catch up with a pan
 
@@ -798,6 +813,24 @@ resident channel, a coordinate resolve still pays one confirmatory read (plus a 
 after the catch-up barrier itself closes for free.
 The barrier's own dump is free; the settle poll's
 is not.
+
+**A gesture the device re-resolves may end the settle on its target alone**
+([BE-0550](../roadmaps/BE-0550-adb-target-scoped-settle/BE-0550-adb-target-scoped-settle.md)).
+The whole-screen comparison lets one node that keeps moving elsewhere on screen hold every gesture for the full settle budget.
+A `tap`, `doubleTap`, or `longPress` that the resident `POST /act` path serves thus has a second exit.
+
+- Two reads in a row end the wait when three things hold. The selector resolves to one element with the same frame in both reads.
+  The node identifiers keep the same document order.
+  Every node whose frame overlaps the target, ancestors included, keeps its frame.
+- The device must report both reads as settled, and the clock probe must still answer.
+  Without a device mark, the barrier the gesture arms closes on a changed projection that then holds.
+  A baseline taken mid-animation could close it early.
+  A probe that answers nothing after such an exit sends the gesture only after a whole-screen settle, and no later gesture takes the narrower exit.
+- The narrower exit proves no whole-screen rest, so it clears the proven key.
+- An ambiguous selector never takes it, and the gesture still raises `AmbiguousSelector`.
+- `pinch`, `rotate`, and the coordinate fallback keep the whole-screen comparison.
+  They place a touch from the Python-side frame, or read the screen size from every node.
+- `settled_query()` and `is_tappable()` keep it too, because neither feeds a gesture the device re-resolves.
 
 **The settle also guards against the platform's own node cache**
 ([BE-0490](../roadmaps/BE-0490-adb-accessibility-cache-drop/BE-0490-adb-accessibility-cache-drop.md)).

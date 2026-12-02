@@ -15,14 +15,17 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from bajutsu.common import _yaml
+from pydantic import ValidationError
+
 from bajutsu.common.scenario import interp
-from bajutsu.common.scenario.expand import expand_steps
-from bajutsu.common.scenario.load_expanded import (
-    ComponentResolver,
-    contained_ref,
-    parse_yaml_named,
+from bajutsu.common.scenario.component_file import (
+    ConfigDir,
+    component_ref,
+    load_component_file,
+    redacted_errors,
 )
+from bajutsu.common.scenario.expand import expand_steps
+from bajutsu.common.scenario.load_expanded import ComponentResolver
 from bajutsu.common.scenario.models import CleanupRule, Scenario, Step
 from bajutsu.common.scenario.models.hook_command import (
     HookCommand,
@@ -35,11 +38,6 @@ from bajutsu.common.scenario.step_walk import nested_steps, reject_scenario_only
 # The lists a component's preparation goes ahead of the direct entries in; every other list holds
 # teardown, which goes behind them in the reverse order of `use`.
 _PREPARATION = frozenset({"beforeRun", "beforeScenario"})
-
-
-def load_hook_component(text: str) -> HookComponent:
-    """Parse a YAML string (one component mapping) into a validated `HookComponent`."""
-    return HookComponent.model_validate(_yaml.safe_load(text))
 
 
 @dataclass(frozen=True)
@@ -59,21 +57,21 @@ class HookApplication:
         return self.path, self.use.as_
 
 
-def apply_hook_component(use: HookUse, *, root: Path, base: Path) -> HookApplication:
+def apply_hook_component(use: HookUse, *, config_dir: ConfigDir, base: Path) -> HookApplication:
     """Read the component *use* names and substitute its parameters.
 
     Args:
         use: The `hooks.use` entry.
-        root: The suite root the component file must stay inside (BE-0174).
+        config_dir: The directory the component file must stay inside (BE-0549).
         base: The directory of the file that holds *use*, which its `hook` resolves against.
 
     Raises:
-        ValueError: The file escapes *root*, cannot be read, or is not a valid component; a
+        ValueError: `component_ref` refuses the file, it cannot be read, or is not a valid component; a
             parameter is missing or unknown; a `${params.*}` token stays unresolved; or a step is
             one that wraps no single scenario (`group`, `setMocks`).
     """
     where = f"hooks.use {use.hook!r}"
-    path, component = _read(use, root=root, base=base, where=where)
+    path, component = _read(use, config_dir=config_dir, base=base, where=where)
     bindings = {f"params.{k}": v for k, v in use.with_.items()}
     here = path.parent
     origin = {
@@ -93,6 +91,9 @@ def apply_hook_component(use: HookUse, *, root: Path, base: Path) -> HookApplica
             )
             for rule in component.cleanup
         ]
+    except ValidationError as e:
+        # Rebuilt from the file's own entries, so its input values stay out as at load.
+        raise ValueError(f"{where}: {redacted_errors(e)}") from None
     except ValueError as e:
         raise ValueError(f"{where}: {e}") from e
     dumps = [
@@ -103,7 +104,7 @@ def apply_hook_component(use: HookUse, *, root: Path, base: Path) -> HookApplica
     _reject_residual(dumps, component.params, where)
     # A step component the file calls resolves against the file's own directory, as one called from
     # a component file of steps does (BE-0422).
-    resolver = ComponentResolver({}, root=root, base=here, source=None)
+    resolver = ComponentResolver({}, config_dir=config_dir, base=here, source=None)
     try:
         setup = expand_steps(setup, resolver)
         for rule in cleanup:
@@ -123,12 +124,10 @@ def apply_hook_component(use: HookUse, *, root: Path, base: Path) -> HookApplica
         setup = [_aliased(s, use.as_, declared) for s in setup]
         for rule in cleanup:
             rule.steps = [_aliased(s, use.as_, declared) for s in rule.steps]
-    # The report names the file beside each step it added, relative to the suite root.
-    shown = (
-        path.relative_to(root.resolve()).as_posix()
-        if path.is_relative_to(root.resolve())
-        else str(path)
-    )
+    # The report names the file beside each step it added, relative to the config directory, which
+    # `component_ref` has already proved holds it.
+    assert isinstance(config_dir, Path)
+    shown = path.relative_to(config_dir.resolve()).as_posix()
     setup = [_from_component(s, shown) for s in setup]
     for rule in cleanup:
         rule.steps = [_from_component(s, shown) for s in rule.steps]
@@ -194,12 +193,14 @@ def _conditioned(
     return commands, wrapped, cleanup
 
 
-def _read(use: HookUse, *, root: Path, base: Path, where: str) -> tuple[Path, HookComponent]:
-    """The component file *use* names, read inside *root*, with its parameters checked."""
+def _read(
+    use: HookUse, *, config_dir: ConfigDir, base: Path, where: str
+) -> tuple[Path, HookComponent]:
+    """The component file *use* names, read inside *config_dir*, with its parameters checked."""
     try:
-        path = contained_ref(root, base, use.hook)
-        component = parse_yaml_named(path, load_hook_component)
-    except (OSError, UnicodeDecodeError) as e:
+        path = component_ref(config_dir, base, use.hook)
+        component = load_component_file(path, HookComponent)
+    except OSError as e:
         raise ValueError(f"{where}: cannot read the component: {e}") from e
     except ValueError as e:
         raise ValueError(f"{where}: {e}") from e
@@ -270,7 +271,7 @@ def _command(
             try:
                 argv = shlex.split(entry.cmd)
             except ValueError as e:
-                raise ValueError(f"`cmd` {entry.cmd!r} does not split into arguments: {e}") from e
+                raise ValueError(f"`cmd` does not split into arguments: {e}") from e
             data["cmd"] = shlex.join(str(interp.interpolate(arg, bindings)) for arg in argv)
         # The component and its scripts move together, so its commands run from its directory.
         cwd = Path(entry.cwd) if entry.cwd is not None else Path()
@@ -318,7 +319,9 @@ def wrap_cleanup(
     return [*direct, *(r for app in reversed(applications) for r in app.cleanup)]
 
 
-def expand_scenario_hook_uses(scenarios: Iterable[Scenario], *, root: Path, base: Path) -> None:
+def expand_scenario_hook_uses(
+    scenarios: Iterable[Scenario], *, config_dir: ConfigDir, base: Path
+) -> None:
     """Expand each scenario's `hooks.use` into its own command lists, `setup`, and `cleanup`.
 
     In place, and before the step components expand, so the scenario-level checks that pass runs
@@ -327,7 +330,7 @@ def expand_scenario_hook_uses(scenarios: Iterable[Scenario], *, root: Path, base
 
     Args:
         scenarios: The scenarios of one file.
-        root: The suite root a component file must stay inside.
+        config_dir: The directory a component file must stay inside (BE-0549).
         base: The scenario file's directory, which each `hook` resolves against.
 
     Raises:
@@ -339,7 +342,9 @@ def expand_scenario_hook_uses(scenarios: Iterable[Scenario], *, root: Path, base
             continue
         where = f"scenario {s.name!r}"
         try:
-            applications = [apply_hook_component(u, root=root, base=base) for u in s.hooks.use]
+            applications = [
+                apply_hook_component(u, config_dir=config_dir, base=base) for u in s.hooks.use
+            ]
         except ValueError as e:
             raise ValueError(f"{where}: {e}") from e
         for app in applications:

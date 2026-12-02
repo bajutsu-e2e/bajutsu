@@ -243,6 +243,58 @@ def test_run_url_accepts_this_run() -> None:
     assert pru.check_run_url(URL, RUN_ID) == URL
 
 
+SHARE = f"https://serve.example.test/?tab=evidence&run={RUN_ID}"
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        SHARE,
+        f"{SHARE}&scenario=00-login&step=main-3&org=acme",
+        f"{SHARE}&org=QA.team",
+        f"{SHARE}&scenario=webkit%2F00-%E6%B1%BA%E6%B8%88&step=cleanup-0",
+        f"https://serve.example.test/runs/{RUN_ID}/report.html?org=acme",
+    ],
+)
+def test_run_url_accepts_a_share_url(url: str) -> None:
+    assert pru.check_run_url(url, RUN_ID) == url
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        f"{SHARE}&token=abc",  # a parameter a share URL does not have
+        f"{SHARE}&org=acme&org=other",
+        f"{SHARE}&",
+        f"{SHARE}&org=",
+        f"{SHARE}&scenario=a/b/c",
+        f"{SHARE}&scenario=a%20b",
+        f"{SHARE}&step=main",
+        f"{SHARE}#?token=abc",
+        "https://serve.example.test/?tab=evidence&run=20990101-000000",  # another run
+        f"https://serve.example.test/?run={RUN_ID}",  # not the Evidence tab
+        "https://serve.example.test/?tab=evidence",
+        f"https://serve.example.test/other?tab=evidence&run={RUN_ID}",
+        f"https://serve.example.test/runs/{RUN_ID}/report.html?run=20990101-000000",
+    ],
+)
+def test_run_url_refuses_any_other_query(url: str) -> None:
+    with pytest.raises(pru.UsageError):
+        pru.check_run_url(url, RUN_ID)
+
+
+def test_archive_url_refuses_even_a_share_query() -> None:
+    with pytest.raises(pru.UsageError, match="query string"):
+        pru.check_link(SHARE, "--archive-url")
+
+
+def test_allowing_a_share_query_still_refuses_any_other() -> None:
+    with pytest.raises(pru.UsageError, match="--comment-url: the query"):
+        pru.check_link(
+            "https://s3.example/x.zip?X-Amz-Signature=1", "--comment-url", share_query=True
+        )
+
+
 def test_a_refused_argument_exits_2_and_never_reads_the_token(
     tmp_path: Path, github: FakeGitHub, monkeypatch: pytest.MonkeyPatch
 ) -> None:

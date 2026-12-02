@@ -45,12 +45,14 @@ from bajutsu.common.drivers import base, tracing
 from bajutsu.common.drivers.base import BackendCrashError
 from bajutsu.common.evidence import Artifact
 from bajutsu.common.evidence.network import NetworkExchange, _no_transitions
+from bajutsu.common.evidence.patterns import PatternCounter
 from bajutsu.common.evidence.redaction import Redactor
 from bajutsu.common.evidence.sink import RunArtifactWriter, prepare_run_dir
 from bajutsu.common.orchestrator import (
     AlertGuardConfig,
     Clock,
     MailboxReader,
+    MaskingProgress,
     MemberStatus,
     ProgressFn,
     RunResult,
@@ -58,6 +60,7 @@ from bajutsu.common.orchestrator import (
     TargetDeviceInfo,
     TargetRoster,
     TargetRuntime,
+    app_text,
     push_interruption_policy,
     run_scenario,
     sanitize_source_stem,
@@ -117,6 +120,7 @@ from bajutsu.common.scenario import (
     CleanupRule,
     Interrupt,
     Redact,
+    RedactPattern,
     Scenario,
     Step,
     UncoveredSystemAlertLocale,
@@ -894,7 +898,10 @@ class _ScenarioRunner:
             # second target supports, or admit one it does not.
             if (unsupported := self._preflight_targets(s)) is not None:
                 if self.progress is not None:
-                    self.progress(f"✘ scenario {i + 1}/{self.total}: {s.name} ({unsupported})")
+                    self.progress(
+                        f"✘ scenario {i + 1}/{self.total}: {s.name} "
+                        f"({app_text(self.progress, unsupported)})"
+                    )
                 return RunResult(
                     scenario=s.name,
                     ok=False,
@@ -912,7 +919,10 @@ class _ScenarioRunner:
                 # No iOS actuator is even available (e.g. no xcodebuild and idb absent): a clean
                 # per-scenario failure, not a crash that aborts the whole run.
                 if self.progress is not None:
-                    self.progress(f"✘ scenario {i + 1}/{self.total}: {s.name} ({exc})")
+                    self.progress(
+                        f"✘ scenario {i + 1}/{self.total}: {s.name} "
+                        f"({app_text(self.progress, str(exc))})"
+                    )
                 return RunResult(
                     scenario=s.name, ok=False, steps=[], backend="", sid=sid, failure=str(exc)
                 )
@@ -1000,7 +1010,10 @@ class _ScenarioRunner:
             # own `prompt`/`choice` resolution makes, surfaced here as a clean per-scenario failure
             # rather than an uncaught exception that would abort the whole run.
             if self.progress is not None:
-                self.progress(f"✘ scenario {i + 1}/{self.total}: {s.name} ({exc})")
+                self.progress(
+                    f"✘ scenario {i + 1}/{self.total}: {s.name} "
+                    f"({app_text(self.progress, str(exc))})"
+                )
             return RunResult(
                 scenario=s.name,
                 ok=False,
@@ -2095,6 +2108,32 @@ def _release_all(leases: Mapping[str, Lease]) -> None:
             _logger.warning("releasing target %s's lease failed: %s", name, exc, exc_info=True)
 
 
+class RedactPatternConflict(ValueError):
+    """Two targets of one run declare one `redact.patterns` name with different rules (BE-0539)."""
+
+
+def union_redact_patterns(effs: Iterable[Effective]) -> list[RedactPattern]:
+    """Every declared target's `redact.patterns`, one rule per name (BE-0539).
+
+    The run-level artifacts are written under every target's rules at once, so one name must mean
+    one rule across them.
+
+    Raises:
+        RedactPatternConflict: two targets give one name a different `regex` or `replace`; the
+            message names both targets.
+    """
+    seen: dict[str, tuple[str, RedactPattern]] = {}
+    for eff in effs:
+        for pattern in eff.redact.patterns:
+            first_target, first = seen.setdefault(pattern.name, (eff.target, pattern))
+            if first != pattern:
+                raise RedactPatternConflict(
+                    f"evidence.redact.patterns: targets {first_target!r} and {eff.target!r} declare "
+                    f"rule {pattern.name!r} with a different `regex` or `replace`"
+                )
+    return [pattern for _, pattern in seen.values()]
+
+
 def _union_redact(effs: Iterable[Effective]) -> Redact:
     """The union of every declared target's own `redact` config (BE-0428).
 
@@ -2102,8 +2141,10 @@ def _union_redact(effs: Iterable[Effective]) -> Redact:
     that another target's config never named as secret is strictly safer than the reverse. An
     `unmask_*` opt-out applies only when every one of the targets agrees to release it — one
     target still asking for that protection keeps it on for the whole run, the same asymmetry the
-    list union already gives.
+    list union already gives. `patterns` unions by name and refuses a conflicting definition
+    (`union_redact_patterns`).
     """
+    effs = list(effs)
     labels: dict[str, None] = {}
     headers: dict[str, None] = {}
     fields: dict[str, None] = {}
@@ -2126,6 +2167,7 @@ def _union_redact(effs: Iterable[Effective]) -> Redact:
         labels=list(labels),
         headers=list(headers),
         fields=list(fields),
+        patterns=union_redact_patterns(effs),
         unmaskHeaders=list(unmask_headers),
         unmaskSecureFields=unmask_secure_fields,
         unmaskCredentialNames=unmask_credential_names,
@@ -2359,6 +2401,8 @@ def run_all(
     hooks: HookSession | None = None,
     conditions: ConditionContext | None = None,
     evidence_prefix: str = "",
+    pattern_counter: PatternCounter | None = None,
+    patterns: Sequence[RedactPattern] | None = None,
 ) -> list[RunResult]:
     """Run every scenario, each on a freshly leased device, and return one result per scenario.
 
@@ -2461,6 +2505,9 @@ def run_all(
             host-device round trips, and (on Android) which fell back to a subprocess — attributed
             to the step it happened during. False (the default) writes nothing; diagnostic only,
             never on the verdict path.
+        pattern_counter: The run's `redact.patterns` match counter (BE-0539).
+        patterns: The `redact.patterns` rules to apply instead of the union of `targets`' own,
+            for a run that never started and so pooled no target.
         step_gate: `bajutsu run --step`: the pause hook the step loop calls at each step boundary.
             It may raise `RunCancelled` to end the run and never chooses a verdict. None (the
             default) never pauses.
@@ -2505,10 +2552,14 @@ def run_all(
     # own log: the run-level ones are known before the first scenario, so they join the run's
     # redaction set here (a scenario's own join its `DerivedSecrets`, per scenario).
     masked_by_hooks = hooks.outputs.secret_values() if hooks is not None else []
+    redact = _union_redact(target_effs.values() if target_effs else [eff])
+    if patterns is not None:
+        redact = redact.model_copy(update={"patterns": list(patterns)})
     redactor = Redactor(
-        _union_redact(target_effs.values() if target_effs else [eff]),
-        values=[*(secret_values or []), *masked_by_hooks],
+        redact, values=[*(secret_values or []), *masked_by_hooks], counter=pattern_counter
     )
+    if progress is not None and redactor.has_patterns:
+        progress = MaskingProgress(progress, redactor.mask_printed)
     # One mailbox reader for the whole run (it's per-target, not per-device): the `email` step polls
     # it, with ${secrets.*} in its settings resolved from the same secret bindings (BE-0046).
     mailbox = build_mailbox_reader(eff.mailbox, bindings or {})
@@ -2566,7 +2617,12 @@ def run_all(
         cancelled=cancelled,
         trace_driver=trace_driver,
         step_gate=step_gate,
-        result_redactor=Redactor(None, values=secret_values),
+        result_redactor=Redactor(
+            # The rules alone: the union's `fields` / `labels` would mask the entry's own keys.
+            Redact(patterns=redact.patterns),
+            values=secret_values,
+            counter=pattern_counter,
+        ),
         hooks=hooks,
         evidence_prefix=evidence_prefix,
     )
@@ -2613,6 +2669,8 @@ def run_and_report(
     step_gate: StepGate | None = None,
     hooks: HookSession | None = None,
     conditions: ConditionContext | None = None,
+    pattern_counter: PatternCounter | None = None,
+    patterns: Sequence[RedactPattern] | None = None,
 ) -> tuple[list[RunResult], Path]:
     """Run the scenarios, then write the run's artifacts under `runs_dir/run_id`.
 
@@ -2634,6 +2692,7 @@ def run_and_report(
         The per-scenario results and the path to the written `manifest.json`.
     """
     run_dir = runs_dir / run_id
+    counter = pattern_counter or PatternCounter()
     results = run_all(
         eff,
         scenarios,
@@ -2661,6 +2720,8 @@ def run_and_report(
         step_gate=step_gate,
         hooks=hooks,
         conditions=conditions,
+        pattern_counter=counter,
+        patterns=patterns,
     )
     # The run's teardown, before the report is assembled, so the report shows the `afterRun` block
     # it recorded rather than a teardown that happened after it was written (BE-0491). The command's
@@ -2699,6 +2760,12 @@ def run_and_report(
         target=eff.target,
         label=label,
         hook_records=hooks.records if hooks is not None else (),
+        patterns=(
+            patterns
+            if patterns is not None
+            else union_redact_patterns(_effs_of(targets).values() or [eff])
+        ),
+        pattern_counter=counter,
     )
     return results, manifest
 
@@ -2723,6 +2790,7 @@ def run_matrix_and_report(
     worker_failures: Mapping[int, str] | None = None,
     hooks: HookSession | None = None,
     conditions: ConditionContext | None = None,
+    pattern_counter: PatternCounter | None = None,
 ) -> tuple[list[RunResult], Path]:
     """Run the scenarios once per engine, then assemble ONE report at `runs_dir/run_id` (BE-0076).
 
@@ -2802,6 +2870,8 @@ def run_matrix_and_report(
         target=eff.target,
         label=label,
         hook_records=hooks.records if hooks is not None else (),
+        patterns=eff.redact.patterns,
+        pattern_counter=pattern_counter,
     )
     return results, manifest
 
@@ -2828,6 +2898,7 @@ def report_run_matrix(
     hooks: HookSession | None = None,
     conditions: ConditionContext | None = None,
     cancelled: CancelSource = not_cancelled,
+    pattern_counter: PatternCounter | None = None,
 ) -> Path:
     """Write ONE report for the runs `runsOn` conditions formed across *scenarios* (BE-0452).
 
@@ -2876,6 +2947,8 @@ def report_run_matrix(
         plan_order=plan_order,
         not_applicable=not_applicable,
         hook_records=hooks.records if hooks is not None else (),
+        patterns=union_redact_patterns([eff, *(target_effs or {}).values()]),
+        pattern_counter=pattern_counter,
     )
 
 
@@ -2940,7 +3013,8 @@ def _reroot_evidence(r: RunResult, engine: str) -> None:
 
     r.artifacts = [artifact(a) for a in r.artifacts]
     r.expect_results = [assertion(a) for a in r.expect_results]
-    for step in r.steps:
+    # `setup` and `cleanup` steps write under the same dir as the scenario's own.
+    for step in (*r.before_outcomes, *r.steps, *r.after_outcomes):
         step.artifacts = [artifact(a) for a in step.artifacts]
         step.assertion_results = [assertion(a) for a in step.assertion_results]
 
@@ -2963,6 +3037,8 @@ def _assemble_report(
     plan_order: Sequence[int] | None = None,
     not_applicable: list[dict[str, str]] | None = None,
     hook_records: Sequence[HookRecord] = (),
+    patterns: Sequence[RedactPattern] = (),
+    pattern_counter: PatternCounter | None = None,
 ) -> Path:
     """Write the run's report artifacts under `run_dir` from its (possibly engine-tagged) results.
 
@@ -3000,10 +3076,14 @@ def _assemble_report(
         sources = [sources[i] for i in plan_order]
         source_files = [source_files[i] for i in plan_order]
         step_lines = [step_lines[i] for i in plan_order]
-    writer = RunArtifactWriter(run_dir, Redactor(None, values=secret_values))
-    # Keep the executed scenario alongside its results (re-runnable / reviewable).
+    writer = RunArtifactWriter(
+        run_dir,
+        Redactor(Redact(patterns=list(patterns)), values=secret_values, counter=pattern_counter),
+    )
+    # Keep the executed scenario alongside its results (re-runnable / reviewable). No
+    # `redact.patterns`: it records the author's own input, and must replay what ran (BE-0539).
     scenario_yaml = dump_scenario_file(snapshot, description)
-    writer.write_text("scenario.yaml", scenario_yaml)
+    writer.write_text("scenario.yaml", scenario_yaml, patterns=False)
     # Stamp the run's identity (scenario fingerprint + tool/git version) so accumulated runs can be
     # grouped to tell true flakiness from an edited scenario (BE-0049); pure metadata, never a verdict.
     provenance = run_provenance(

@@ -367,15 +367,15 @@ scenario that needs one of the narrowed capabilities, with a clear reason, befor
 The scenario does not fail late with `UnsupportedAction` mid-run.
 
 A worked example config lives at
-[`demos/showcase/live/showcase.live.config.yaml`](../demos/showcase/live/showcase.live.config.yaml).
+[`demos/showcase/showcase.live.config.yaml`](../demos/showcase/showcase.live.config.yaml).
 It mirrors the local `showcase-swiftui` target but carries no local `subject.path` or
 `driver.runner.testRunner`. The reserved device already holds the build. The live route speaks
 WebDriver rather than the runner channel. The
-[`demos/showcase/live/worker.yaml`](../demos/showcase/live/worker.yaml) file beside it names the
+[`demos/showcase/live/worker.yaml`](../demos/showcase/live/worker.yaml) file names the
 grid. Point that file's `endpoint` at your own grid, then run the shared showcase suite against it:
 
 ```bash
-bajutsu run --target showcase-swiftui-live --config demos/showcase/live/showcase.live.config.yaml \
+bajutsu run --target showcase-swiftui-live --config demos/showcase/showcase.live.config.yaml \
   --worker-config demos/showcase/live/worker.yaml
 ```
 
