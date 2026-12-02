@@ -144,7 +144,7 @@ def _run_matrix_view(
 def _annotation_place(row: Mapping[str, Any]) -> tuple[str, int] | None:
     """Where an annotation row belongs, in the terms `_evidence_place` gives a scenario."""
     index = row.get("scenario")
-    return (str(row.get("prefix") or ""), index) if isinstance(index, int) else None
+    return (str(row.get("evidencePrefix") or ""), index) if isinstance(index, int) else None
 
 
 def _evidence_place(evidence_dir: object) -> tuple[str, int] | None:
@@ -339,16 +339,7 @@ def write_html_and_junit(
             red.mask_tree(report_notices(provenance), Scope()),
             red.mask_tree(report_hook_phases((provenance or {}).get(HOOKS_KEY)), RUN_DOCUMENT),
             red.mask_tree(identity_lines(provenance), Scope(leaves=frozenset({"target"}))),
-            red.mask_tree(
-                report_annotations((provenance or {}).get(HOOKS_KEY)),
-                # `prefix` joins a row to its scenario's evidence directory, which the render
-                # derives from leaves this scope keeps, so masking it would detach the row.
-                Scope(
-                    leaves=RUN_DOCUMENT.leaves | {"prefix"},
-                    subtrees=RUN_DOCUMENT.subtrees,
-                    root=RUN_DOCUMENT.root,
-                ),
-            ),
+            red.mask_tree(report_annotations((provenance or {}).get(HOOKS_KEY)), RUN_DOCUMENT),
         ),
         patterns=False,
     )

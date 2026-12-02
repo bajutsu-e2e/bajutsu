@@ -147,7 +147,7 @@ def report_annotations(records: object) -> list[dict[str, object]]:
                 "entry": str(record.get("entry", "")),
                 "list": str(record.get("list", "")),
                 "scenario": scenario if isinstance(scenario, int) else None,
-                "prefix": str(record.get("evidencePrefix") or ""),
+                "evidencePrefix": str(record.get("evidencePrefix") or ""),
                 "ending": ending,
                 "log": record.get("log"),
                 "files": [f for f in files if isinstance(f, dict)]

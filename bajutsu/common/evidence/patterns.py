@@ -177,6 +177,8 @@ RUN_DOCUMENT = Scope(
             "engine",
             "engines",
             "entry",
+            # An annotation row's join key to its scenario's evidence directory (BE-0546).
+            "evidencePrefix",
             "generatedBy",
             "gesture",
             "id",

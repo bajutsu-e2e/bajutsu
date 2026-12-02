@@ -372,7 +372,7 @@ def test_a_row_lands_in_the_section_that_shares_its_prefix_and_index() -> None:
             "name": "A",
             "entry": "e",
             "scenario": 1,
-            "prefix": "webkit",
+            "evidencePrefix": "webkit",
             "ending": "exit code 0",
             "files": [],
         }
@@ -400,7 +400,7 @@ def test_a_run_level_row_names_the_scenario_it_could_not_be_placed_under() -> No
             "name": "A",
             "entry": "e",
             "scenario": 3,
-            "prefix": "webkit",
+            "evidencePrefix": "webkit",
             "ending": "exit code 1",
             "files": [],
         },
@@ -408,7 +408,7 @@ def test_a_run_level_row_names_the_scenario_it_could_not_be_placed_under() -> No
             "name": "B",
             "entry": "e",
             "scenario": None,
-            "prefix": "",
+            "evidencePrefix": "",
             "ending": "exit code 0",
             "files": [],
         },
@@ -450,3 +450,14 @@ def test_a_redaction_rule_cannot_detach_a_row_from_its_scenario(tmp_path: Path) 
     html = (run_dir / "report.html").read_text()
     section = html.split('class="scn"', 1)[1]
     assert "exit code 1" in section.split("</details>", 1)[0]
+
+
+def test_the_manifest_keeps_the_join_key_under_a_redaction_rule() -> None:
+    # The offline re-render rebuilds its rows from `manifest.json`, which is masked with the same
+    # scope, so the stored prefix must survive a rule that matches it.
+    from bajutsu.common.evidence.patterns import RUN_DOCUMENT
+
+    redactor = Redactor(Redact(patterns=[RedactPattern(name="t", regex="acme", replace="[x]")]), [])
+    records = [{"list": "afterScenario", "annotate": "A", "evidencePrefix": "tenant-acme"}]
+    masked = redactor.mask_tree(records, RUN_DOCUMENT)
+    assert masked[0]["evidencePrefix"] == "tenant-acme"
