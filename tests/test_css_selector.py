@@ -614,7 +614,9 @@ def test_wait_for_css_reads_the_page_and_raises_on_an_invalid_string() -> None:
 def test_a_css_text_target_skips_the_snapshot_scroll_recovery() -> None:
     rec: Any = _Recorder(fail=base.ElementNotTappable("covered"))
     with pytest.raises(base.ElementNotTappable, match=r"^covered$"):
-        gestures._do_type(rec, _step({"type": {"into": {"css": "input"}, "text": "x"}}), 0, 0, 0)
+        gestures._do_type(
+            rec, _step({"type": {"into": {"css": "input"}, "text": "x"}}), None, None, None
+        )
     assert len(rec.calls) == 1
 
 
@@ -638,7 +640,7 @@ def test_a_native_backend_refuses_query_css() -> None:
 
 
 def test_playwright_query_css_with_nothing_to_read_asks_the_page_nothing() -> None:
-    drv, page = _scripted([[]])
+    drv, page = _scripted([_HIT])
     assert drv.query_css([]) == []
     scripted: Any = page
     scripted.evaluate = lambda _expr: "not a list"
@@ -652,5 +654,8 @@ def test_a_css_gesture_anchor_comes_from_the_polled_target() -> None:
 
 
 def test_select_option_resolves_a_css_select_through_the_poll() -> None:
-    drv, _ = _scripted([_HIT, "ok"])
+    drv, page = _scripted([_HIT])
+    queue: list[Any] = [_HIT, "ok"]
+    scripted: Any = page
+    scripted.evaluate = lambda _expr: queue.pop(0)
     drv.select_option({"css": "select.size"}, "m")
