@@ -51,5 +51,7 @@ def test_a_recorded_or_saved_scenario_re_reads_the_gate(tmp_path: Path) -> None:
     # missing; a stale block would keep Run off and point at Compose & load for a filled leg.
     core, panels = _fetch(tmp_path, "/serve.core.mjs", "/serve.panels.mjs")
     assert "async function refreshLegGate()" in core and "refreshLegGate," in core
+    # A failed read must keep the last known blocks rather than assign an empty list.
+    assert "getJSON('/api/targets',null);if(Array.isArray(next))targets=next" in core
     assert "await refreshLegGate();await loadGenerated" in panels
     assert "loadScenarios();refreshLegGate()" in panels

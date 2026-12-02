@@ -1175,7 +1175,9 @@ function applyLegGate(){
 }
 // A job that writes into the tree (Record, Save) can fill a leg the last `/api/targets` read reported
 // missing, so re-derive the gate from the server instead of trusting a stale block.
-async function refreshLegGate(){targets=await getJSON('/api/targets',[]);applyLegGate();}
+// A failed read keeps the last known blocks: an empty list would read as "nothing is blocked" instead
+// of "nothing is known", and the wipe would outlive this call.
+async function refreshLegGate(){const next=await getJSON('/api/targets',null);if(Array.isArray(next))targets=next;applyLegGate();}
 document.addEventListener('click',e=>{if(e.target.closest('[data-open-compose]'))openFs();});
 ['#target','#rec-target','#crawl-target'].forEach(sel=>{const el=$(sel);if(el)el.addEventListener('change',applyLegGate);});
 {const fo=$('#fanout');if(fo)fo.addEventListener('change',applyLegGate);}
