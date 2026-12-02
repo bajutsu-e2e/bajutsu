@@ -659,3 +659,15 @@ def test_select_option_resolves_a_css_select_through_the_poll() -> None:
     scripted: Any = page
     scripted.evaluate = lambda _expr: queue.pop(0)
     drv.select_option({"css": "select.size"}, "m")
+
+
+def test_a_css_text_target_that_taps_cleanly_types_once() -> None:
+    class _Typing(_Recorder):
+        def type_text(self, text: str) -> None:
+            self.calls.append(("type", {"text": text}, None))
+
+    rec: Any = _Typing()
+    gestures._do_type(
+        rec, _step({"type": {"into": {"css": "input"}, "text": "x"}}), None, None, None
+    )
+    assert [c[0] for c in rec.calls] == ["tap", "type"]
