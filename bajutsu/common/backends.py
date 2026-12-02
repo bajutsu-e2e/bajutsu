@@ -373,7 +373,8 @@ def capabilities_for_route(route: str) -> frozenset[str]:
     target's config a route does not carry: a web target with a device preset drops
     `viewportResize` (BE-0528), and a web target on a browser kind outside
     `PlaywrightDriver.FULL_PAGE_SCREENSHOT_KINDS` drops `fullPageScreenshot` (BE-0536). Such a job still routes to a web worker, whose run preflight refuses the step or
-    assertion before the scenario starts.
+    assertion before the scenario starts. The route still advertises `fullPageScreenshot`, so a `chrome`
+    or `edge` job, or any kind before the Capture unit lands, reaches a worker and is refused there.
 
     Raises:
         ValueError: *route* is not a known route.

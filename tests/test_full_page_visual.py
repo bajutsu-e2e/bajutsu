@@ -128,12 +128,21 @@ def test_requirements_name_the_token_for_serve_dispatch() -> None:
     assert _TOKEN in capability_preflight.requirements(_sc(expect=[_FULL]))
 
 
-@pytest.mark.parametrize("actuator", sorted(backends.IMPLEMENTED))
-def test_no_backend_advertises_the_token_before_capture_lands(actuator: str) -> None:
-    # Advertising it with no full-page capture behind it would let a run compare the viewport and
-    # pass on content it never saw; the fake driver holds back for the same reason.
-    assert _TOKEN not in backends.capabilities_for(actuator)
+def test_only_the_web_backend_declares_the_token_statically() -> None:
+    declared = {a for a in backends.IMPLEMENTED if _TOKEN in backends.capabilities_for(a)}
+    assert declared == {"playwright"}
+    # The fake driver holds back: it has no full-page capture to back the promise.
     assert _TOKEN not in FakeDriver.CAPABILITIES
+
+
+def test_the_web_route_stays_routable_but_no_run_keeps_the_token_yet() -> None:
+    # The route advertises it, so a `fullPage` job reaches a worker instead of sitting queued as
+    # unroutable; the empty per-kind table then makes that worker's run preflight refuse it.
+    assert _TOKEN in backends.capabilities_for_route("web")
+    for kind in ("chromium", "firefox", "webkit", "chrome", "edge"):
+        caps = backends.capabilities_for_run("playwright", _web_eff(f"{{kind: {kind}}}"))
+        assert _TOKEN not in caps, kind
+        assert capability_preflight.unsupported(_sc(expect=[_FULL]), caps), kind
 
 
 # --- Per browser kind --------------------------------------------------------------------------
@@ -163,13 +172,9 @@ def test_the_kind_table_starts_empty_and_never_lists_system_builds() -> None:
 def test_capabilities_for_run_narrows_the_token_per_kind(
     monkeypatch: pytest.MonkeyPatch, kind: str, kept: bool
 ) -> None:
-    monkeypatch.setattr(PlaywrightDriver, "CAPABILITIES", PlaywrightDriver.CAPABILITIES | {_TOKEN})
     monkeypatch.setattr(PlaywrightDriver, "FULL_PAGE_SCREENSHOT_KINDS", frozenset({"chromium"}))
     caps = backends.capabilities_for_run("playwright", _web_eff(f"{{kind: {kind}}}"))
     assert (_TOKEN in caps) is kept
-    # The route reads the static set: a `chrome` job still reaches a worker, whose run preflight
-    # refuses it there (the documented exception in `capabilities_for_route`).
-    assert _TOKEN in backends.capabilities_for_route("web")
 
 
 # --- A run across browser kinds ----------------------------------------------------------------

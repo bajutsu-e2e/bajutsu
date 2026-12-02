@@ -84,7 +84,7 @@ class Driver(Protocol):
 | `openUrl` | `openUrl` でシナリオの途中に URL を OS へ渡す（iOS と Android。BE-0487） | ✅ | ✅ | — | ✅ |
 | `elementAttribute` | `attribute` アサーションのために要素の HTML 属性を 1 つ読み取る（web のみ。BE-0466） | — | — | ✅ | ✅ |
 | `cssSelector` | `tap` / `doubleTap` / `longPress` のために、標準の CSS セレクタをページに対して解決する（web のみ。BE-0525） | — | — | ✅ | — |
-| `fullPageScreenshot` | `fullPage: true` の `visual` アサーションのために、スクロールできるページ全体を取得する（web のみ。ブラウザの種別ごとに絞り込む。BE-0536）。全ページのキャプチャが入るまではどのバックエンドも宣言しないので、今は `fullPage` を書いた実行はすべて拒否される | — | — | — | — |
+| `fullPageScreenshot` | `fullPage: true` の `visual` アサーションのために、スクロールできるページ全体を取得する（web のみ。ブラウザの種別ごとに絞り込む。BE-0536）。web バックエンドは、`fullPage` のジョブがワーカーまで届くように宣言する。ただしブラウザ種別ごとの表は全ページのキャプチャが入るまで空なので、今はどの実行の preflight も `fullPage` を拒否する | — | — | ✅ | — |
 | `handleSystemAlert` | iOS SpringBoard の許可プロンプトのボタンをネイティブにタップ | ✅ | — | — | ✅ |
 | `resolveAlerts` | 画面を読むリクエストの中で、ポリシーが指定するシステムアラートに答える（BE-0461、iOS のみ） | ✅ | — | — | — |
 | `pickerWheel` | ホイール型のピッカーを指定した行へ設定（Android の `NumberPicker` は常駐サーバー経由。BE-0480） | ✅ | ✅ | — | ✅ |
