@@ -369,3 +369,80 @@ def test_the_manifest_hash_follows_the_fixture_bytes_through_the_report_assemble
     before = hashed("r1")
     fixture.write_bytes(b"two")
     assert hashed("r2") != before
+
+
+def test_config_cleanup_and_interrupt_fixtures_are_contained_too(tmp_path: Path) -> None:
+    _write(tmp_path / "seed.bin", b"s")
+    head = "targets:\n  web:\n    platform: web\n    subject: { url: 'http://127.0.0.1:1/' }\n"
+    cleanup = f"    hooks:\n      cleanup:\n        - on: always\n          steps: [ {_upload('seed.bin')} ]\n"
+    interrupts = (
+        "    hooks:\n      interrupts:\n        - condition: { exists: { id: b } }\n"
+        f"          steps: [ {_upload('seed.bin')} ]\n"
+    )
+    for name, body in (("cleanup", cleanup), ("interrupts", interrupts)):
+        config = _write(tmp_path / name / "bajutsu.config.yaml", head + body)
+        _write(tmp_path / name / "seed.bin", b"s")
+        resolve(load_config_file(config), "web")
+        bad = _write(
+            tmp_path / name / "bad" / "bajutsu.config.yaml",
+            head + body.replace("seed.bin", "../seed.bin"),
+        )
+        with pytest.raises(ValueError, match="outside the suite root"):
+            load_config_file(bad)
+
+
+def test_a_multipart_file_part_naming_a_missing_file_fails_naming_the_part(tmp_path: Path) -> None:
+    path = _scenario(
+        tmp_path,
+        "name: up\nsteps:\n  - http:\n      method: POST\n      url: " + _URL + "\n"
+        "      multipart:\n        - { name: file, file: missing.pdf }\n",
+    )
+    with pytest.raises(ValueError, match=r"multipart part 'file': fixture 'missing\.pdf'"):
+        _load(path)
+
+
+def test_the_digest_marks_an_unresolved_or_unreadable_fixture(tmp_path: Path) -> None:
+    unresolved = Scenario.model_validate(
+        {
+            "name": "u",
+            "steps": [
+                {"http": {"url": _URL, "multipart": [{"name": "f", "file": "a.bin"}]}},
+                {"http": {"url": _URL, "multipart": [{"name": "v", "value": "x"}]}},
+            ],
+        }
+    )
+    assert fixture_digests([unresolved]) == [("a.bin", "unresolved")]
+    assert unresolved.steps[0].http is not None
+    assert unresolved.steps[0].http.fixture_refs() == ["a.bin"]
+    _write(tmp_path / "scenarios" / "a.bin", b"a")
+    [loaded] = _load(
+        _scenario(tmp_path, f"name: up\nsteps:\n  - {_upload('a.bin')}\n"),
+    )
+    (tmp_path / "scenarios" / "a.bin").unlink()
+    assert fixture_digests([loaded]) == [("a.bin", "unreadable")]
+
+
+def test_a_substitution_keeps_a_value_part_beside_a_file_part(tmp_path: Path) -> None:
+    _write(tmp_path / "scenarios" / "a.bin", b"a")
+    path = _scenario(
+        tmp_path,
+        "name: up\nsteps:\n  - http:\n      method: POST\n      url: '" + _URL + "/${secrets.k}'\n"
+        "      multipart:\n        - { name: v, value: x }\n        - { name: f, file: a.bin }\n",
+    )
+    [s] = _load(path)
+    rebuilt = _interp_step(s.steps[0], {"secrets.k": "k"})
+    assert rebuilt.http is not None and rebuilt.http.multipart is not None
+    value, file = rebuilt.http.multipart
+    assert value.resolved_file is None and file.resolved_file is not None
+
+
+def test_a_substitution_keeps_a_body_file_path(tmp_path: Path) -> None:
+    fixture = _write(tmp_path / "scenarios" / "a.bin", b"a")
+    path = _scenario(
+        tmp_path,
+        "name: up\nsteps:\n  - http: { method: POST, url: '" + _URL + "/${secrets.k}', "
+        "bodyFile: a.bin }\n",
+    )
+    [s] = _load(path)
+    rebuilt = _interp_step(s.steps[0], {"secrets.k": "k"})
+    assert rebuilt.http is not None and rebuilt.http.resolved_body_file == fixture.resolve()
