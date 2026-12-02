@@ -1,14 +1,14 @@
-[English](BE-XXXX-run-set-check-evidence-links.md) · **日本語**
+[English](BE-0551-run-set-check-evidence-links.md) · **日本語**
 
-# BE-XXXX — GitHub の check から各シナリオの証跡と run-set の一覧へリンクする
+# BE-0551 — GitHub の check から各シナリオの証跡と run-set の一覧へリンクする
 
 <!-- BE-METADATA -->
 | 項目 | 値 |
 |---|---|
-| 提案 | [BE-XXXX](BE-XXXX-run-set-check-evidence-links-ja.md) |
+| 提案 | [BE-0551](BE-0551-run-set-check-evidence-links-ja.md) |
 | 提案者 | [@paihu](https://github.com/paihu) |
 | 状態 | **実装済み** |
-| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0551") |
 | 実装 PR | [#2715](https://github.com/bajutsu-e2e/bajutsu/pull/2715) |
 | トピック | 外部サービスとの連携 |
 | 関連 | [BE-0500](../BE-0500-run-set-github-check/BE-0500-run-set-github-check-ja.md), [BE-0544](../BE-0544-serve-evidence-share-url/BE-0544-serve-evidence-share-url-ja.md), [BE-0241](../BE-0241-stats-run-drilldown/BE-0241-stats-run-drilldown-ja.md) |

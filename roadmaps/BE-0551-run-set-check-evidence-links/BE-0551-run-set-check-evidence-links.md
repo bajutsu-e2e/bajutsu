@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-run-set-check-evidence-links-ja.md)
+**English** · [日本語](BE-0551-run-set-check-evidence-links-ja.md)
 
-# BE-XXXX — Link each scenario's evidence and the run-set list from the GitHub check
+# BE-0551 — Link each scenario's evidence and the run-set list from the GitHub check
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-run-set-check-evidence-links.md) |
+| Proposal | [BE-0551](BE-0551-run-set-check-evidence-links.md) |
 | Author | [@paihu](https://github.com/paihu) |
 | Status | **Implemented** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0551") |
 | Implementing PR | [#2715](https://github.com/bajutsu-e2e/bajutsu/pull/2715) |
 | Topic | Integration with external services |
 | Related | [BE-0500](../BE-0500-run-set-github-check/BE-0500-run-set-github-check.md), [BE-0544](../BE-0544-serve-evidence-share-url/BE-0544-serve-evidence-share-url.md), [BE-0241](../BE-0241-stats-run-drilldown/BE-0241-stats-run-drilldown.md) |
