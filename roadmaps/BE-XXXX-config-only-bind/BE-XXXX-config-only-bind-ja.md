@@ -45,7 +45,7 @@ bind の手順は、この順序を無視します。config と同時に、シ�
 
 ### config だけを bind する
 
-`materialize_composition` は、config 単独の入力を受け付けます。target がシナリオディレクトリを指し、シナリオ成果物が渡されていないときは、その leg を不足として記録し、ディレクトリを作りません。バイナリと `appPath` の組も同様です。`subject.build` を宣言する target は、バイナリの leg を不足として報告しません。現在の `_place_scenarios_and_binaries_and_check_coherence` は、この 2 か所で `CompositionError` を送出します。この 2 つの送出を、記録に置き換えます。
+`materialize_composition` は、config 単独の入力を受け付けます。target がシナリオディレクトリを指し、シナリオ成果物が渡されていないときは、その leg を不足として記録し、ディレクトリを作りません。バイナリと `appPath` の組も同様です。現在の `_place_scenarios_and_binaries_and_check_coherence` は、この 2 か所で `CompositionError` を送出します。この 2 つの送出を、記録に置き換えます。
 
 パスの閉じ込め検査は変えません。`validate_bundle_config` は、どの leg が届いたかにかかわらずサーバーを守る検査なので、合成ツリーの外へ出るパスを引き続き拒否します。渡された成果物が誤った場所に置かれる場合も、引き続きエラーです。エラーでなくなるのは、成果物が存在しない場合だけです。
 
@@ -59,7 +59,7 @@ bind の手順は、この順序を無視します。config と同時に、シ�
 
 ツリーを読むすべてのジョブ種別（`run`、`record`、`crawl`、`triage`）は、ディスパッチの前に、target の不足 leg を確認します。bind 済みの合成がその leg を持つか、リクエストがその leg のジョブ単位 override（[BE-0431](../BE-0431-job-scoped-artifact-override/BE-0431-job-scoped-artifact-override-ja.md)）を持つなら、確認を通ります。そうでなければ、サーバーは `400` を返し、不足している leg を名指しします（例：「target `ios` にはバイナリ成果物が必要です」）。ジョブはキューに届きません。
 
-さらに 2 つの場合が確認を通ります。`subject.build` を宣言する target の `run` は、バイナリなしで通ります。worker がアプリをビルドするからです。
+さらに 2 つの場合が確認を通ります。`subject.build` を宣言する target では、worker 上でアプリをビルドするジョブはバイナリなしで通ります。fan-out はビルドしないので、バイナリが不足していれば引き続き拒否されます。この判断は、既存の `_named_bundle_app_refusal` が `allow_build` で下しているものと同じです。
 
 ジョブ種別ごとに、読む leg だけを確認します。`triage` はシナリオだけを読むので、バイナリの不足で拒否されることはありません。
 

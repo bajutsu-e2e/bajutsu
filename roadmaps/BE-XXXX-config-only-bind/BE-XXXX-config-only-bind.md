@@ -55,7 +55,7 @@ Four units make up the work, and they do not overlap. They are the bind, the rea
 
 ### 1. Bind a config without its other legs
 
-`materialize_composition` accepts a config alone. Suppose a target names a scenarios directory and the caller supplies no scenarios artifact. The function records the leg as missing and leaves the directory uncreated. A binary and its `appPath` follow the same rule. A target that declares `subject.build` never reports its binary leg as missing.
+`materialize_composition` accepts a config alone. Suppose a target names a scenarios directory and the caller supplies no scenarios artifact. The function records the leg as missing and leaves the directory uncreated. A binary and its `appPath` follow the same rule.
 
 Today `_place_scenarios_and_binaries_and_check_coherence` raises `CompositionError` at those two points. Both raises become a record.
 
@@ -79,7 +79,9 @@ Four job kinds read the tree: `run`, `record`, `crawl`, and `triage`. Each check
 
 Two more cases pass.
 
-A `run` on a target that declares `subject.build` passes without a binary. The worker builds the app.
+A single `run`, `record`, or `crawl` passes without a binary when its target declares `subject.build`. The worker then builds the app.
+
+A fan-out never builds, so a missing binary still refuses it. The existing `_named_bundle_app_refusal` check already decides this through `allow_build`.
 
 Each job kind checks the legs it reads. The `triage` kind reads scenarios alone, so a missing binary never refuses it.
 
