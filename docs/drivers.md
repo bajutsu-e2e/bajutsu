@@ -91,6 +91,7 @@ The two mobile backends differ in what they support.
 | `openUrl` | hand a URL to the operating system mid-scenario with `openUrl` (iOS and Android; BE-0487) | ✅ | ✅ | — | ✅ |
 | `elementAttribute` | read one HTML attribute of an element for the `attribute` assertion (web only; BE-0466) | — | — | ✅ | ✅ |
 | `cssSelector` | resolve a standard CSS selector against the page for `tap` / `doubleTap` / `longPress` (web only; BE-0525) | — | — | ✅ | — |
+| `fullPageScreenshot` | capture the whole scrollable page for a `visual` assertion with `fullPage: true` (web only, narrowed per browser kind; BE-0536). No backend declares it until the full-page capture lands, so every run refuses `fullPage` for now | — | — | — | — |
 | `handleSystemAlert` | tap an iOS SpringBoard permission-prompt button natively | ✅ | — | — | ✅ |
 | `resolveAlerts` | answer the policy's system alert inside the request that reads the screen (BE-0461; iOS only) | ✅ | — | — | — |
 | `pickerWheel` | set a wheel-style picker to a named row (an Android `NumberPicker` through the resident server; BE-0480) | ✅ | ✅ | — | ✅ |
@@ -188,14 +189,19 @@ The check gates only the **hard** requirements the capability set cleanly decide
 - `openUrl` needs the `openUrl` token (iOS and Android).
   The check catches it inside an `app:` block too.
   The scenario model already refuses an `openUrl` inside a `web:` block when the file loads.
-  `navigate`, `openUrl`, `setViewport`, `attribute`, and a `css` selector are the five constructs the
-  check follows into those blocks.
+  `navigate`, `openUrl`, `setViewport`, `attribute`, a `css` selector, and a full-page `visual` are
+  among the constructs the check follows into those blocks.
 - `setViewport` needs `viewportResize` (web only; BE-0528).
   A target with a device preset in `runsOn.browser.emulate` does not get it, so the check refuses
   the step there too.
 - An `attribute` assertion needs `elementAttribute` (web only; BE-0466).
   The check finds it anywhere. The places are `expect`, a step's `assert`, an `if` or `interrupts` condition, a `web:` or `app:` block, and `interrupts` recovery steps.
   The iOS WebView context is thus rejected too.
+- A `visual` assertion with `fullPage: true` needs `fullPageScreenshot` (web only; BE-0536).
+  The check finds it in the same places as an `attribute` assertion.
+  A web target keeps the token only on a browser kind whose full-page capture was measured, and
+  `chrome` and `edge` never keep it.
+  No kind keeps it until the full-page capture lands, so the check refuses the assertion everywhere for now.
 - A `css` selector in `tap` / `doubleTap` / `longPress` needs `cssSelector` (web; BE-0525).
   The check follows `web:` and `app:` blocks and `interrupts` recovery steps.
   Neither the iOS WebView context nor the cross-app context resolves CSS.

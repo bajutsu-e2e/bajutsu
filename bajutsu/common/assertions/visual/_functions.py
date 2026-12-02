@@ -177,6 +177,16 @@ def _eval_visual(
     detail = f"visual ≈ {a.baseline}"
     if ctx is None:
         return AssertionResult(False, "visual", detail, "no visual context provided")
+    if a.full_page:
+        # A backstop behind the preflight (BE-0536): no driver captures the whole page yet, and
+        # comparing the viewport capture instead would pass on content it never saw.
+        return AssertionResult(
+            False,
+            "visual",
+            detail,
+            "fullPage: true needs a driver that captures the whole page (fullPageScreenshot); "
+            "this driver captures the viewport only",
+        )
     baseline_path = ctx.baselines_dir / a.baseline
     # Flatten any path separators in the baseline key for the in-run copy/diff filenames.
     name = Path(a.baseline).name

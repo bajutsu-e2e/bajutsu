@@ -1359,6 +1359,12 @@ class PlaywrightDriver:
     # Runs anywhere Bajutsu runs (BE-0450): None means no host restriction.
     HOST_OS: frozenset[str] | None = None
 
+    # The browser kinds that keep `fullPageScreenshot` (BE-0536), read by `capabilities_for_run`. An
+    # entry needs the relayout and lazy-load fixture to show neither on that engine, so it stays empty
+    # until that measurement lands. `chrome` and `edge` never join: they run system builds that
+    # update outside Playwright, which nothing measures.
+    FULL_PAGE_SCREENSHOT_KINDS: frozenset[str] = frozenset()
+
     # Playwright has a genuine semantic click, native auto-waiting, native network observation +
     # stubbing, and (via CDP touch synthesis) two-finger gestures (BE-0054). Class constant so the
     # preflight (BE-0082) reads it via `backends.capabilities_for` without starting a browser.

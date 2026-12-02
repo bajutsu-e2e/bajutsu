@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0536](BE-0536-web-full-page-visual.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0536") |
 | Topic | Verification & coverage |
 <!-- /BE-METADATA -->
@@ -438,7 +438,7 @@ confirms that `fullPage` takes the same path. Codegen never emits a viewport che
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Schema and preflight
+- [x] Schema and preflight
 - [ ] Capture
 - [ ] Coordinate mapping
 - [ ] Tests

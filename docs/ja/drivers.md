@@ -84,6 +84,7 @@ class Driver(Protocol):
 | `openUrl` | `openUrl` でシナリオの途中に URL を OS へ渡す（iOS と Android。BE-0487） | ✅ | ✅ | — | ✅ |
 | `elementAttribute` | `attribute` アサーションのために要素の HTML 属性を 1 つ読み取る（web のみ。BE-0466） | — | — | ✅ | ✅ |
 | `cssSelector` | `tap` / `doubleTap` / `longPress` のために、標準の CSS セレクタをページに対して解決する（web のみ。BE-0525） | — | — | ✅ | — |
+| `fullPageScreenshot` | `fullPage: true` の `visual` アサーションのために、スクロールできるページ全体を取得する（web のみ。ブラウザの種別ごとに絞り込む。BE-0536）。全ページのキャプチャが入るまではどのバックエンドも宣言しないので、今は `fullPage` を書いた実行はすべて拒否される | — | — | — | — |
 | `handleSystemAlert` | iOS SpringBoard の許可プロンプトのボタンをネイティブにタップ | ✅ | — | — | ✅ |
 | `resolveAlerts` | 画面を読むリクエストの中で、ポリシーが指定するシステムアラートに答える（BE-0461、iOS のみ） | ✅ | — | — | — |
 | `pickerWheel` | ホイール型のピッカーを指定した行へ設定（Android の `NumberPicker` は常駐サーバー経由。BE-0480） | ✅ | ✅ | — | ✅ |
@@ -168,12 +169,16 @@ runner は各シナリオを actuator の能力と照合します（`bajutsu/com
 - `navigate` は `urlNavigation` を必要とします（web 専用）。`web:` / `app:` ブロックの中にあっても拒否されます。
 - `openUrl` は `openUrl` を必要とします（iOS と Android）。`app:` ブロックの中にあっても拒否されます。
   `web:` ブロックの中の `openUrl` は、ファイルを読み込む時点でシナリオのモデルが拒否します。
-  検査がブロックの中まで追う構文は、`navigate`、`openUrl`、`setViewport`、`attribute`、`css` セレクタの 5 つです。
+  検査がブロックの中まで追う構文には、`navigate`、`openUrl`、`setViewport`、`attribute`、`css` セレクタ、全ページの `visual` などがあります。
 - `setViewport` は `viewportResize` を必要とします（web 専用。BE-0528）。
   `runsOn.browser.emulate` にデバイスプリセットを指定したターゲットはこのトークンを持たないので、そこでも拒否されます。
 - `attribute` アサーションは `elementAttribute` を必要とします（web 専用。BE-0466）。
   `expect`、ステップの `assert`、`if` と `interrupts` の条件、`web:` / `app:` ブロックの中、
   `interrupts` の復旧ステップのどこにあっても見つけます。そのため、iOS の WebView コンテキストも拒否されます。
+- `fullPage: true` の `visual` アサーションは `fullPageScreenshot` を必要とします（web 専用。BE-0536）。
+  `attribute` アサーションと同じ場所を探します。
+  web ターゲットがこのトークンを持つのは、全ページのキャプチャを計測済みのブラウザ種別だけです。`chrome` と `edge` は持ちません。
+  全ページのキャプチャが入るまではどの種別も持たないので、今はどこでもこのアサーションを拒否します。
 - `tap` / `doubleTap` / `longPress` の `css` セレクタは `cssSelector` を必要とします（web 専用。BE-0525）。
   検査の範囲は `web:` / `app:` ブロックと `interrupts` の復旧ステップの中まで。iOS の WebView コンテキストもアプリをまたぐコンテキストも CSS を解決せず、どちらのブロックの中でも拒否の対象。
 - `select` / `copy` / `paste` は `textSelection`（全選択と、クリップボードへのコピーとペースト）を必要とします。
