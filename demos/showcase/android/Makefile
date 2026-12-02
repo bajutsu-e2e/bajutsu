@@ -145,11 +145,20 @@ SERIAL ?= booted
 # (BE-0487), the launch URL included, through `am start --activity-single-top`. Compose only: its
 # ids carry the dotted form alone, and the URLs name the Compose app's own scheme.
 #
+# `text_entry_password_android` types 7-bit text into a masked field through the resident server's
+# `/keys` (BE-0548); both apps render the sign-in screen under SHOWCASE_SIGNIN, and its ids carry
+# both forms. It is the least settled entry here. On an emulator under heavy host load, `type`
+# steps took 5-26 s, one run on Views lost the `/keys` reply after the first key (the driver does
+# not resend, so the scenario's own assertion fails the run, by design), and one run found the
+# resident server cold. It has no run history on the software-rendered CI emulator yet, so a red
+# one is worth rerunning once before reading it as a regression. Moving it to its own per-PR
+# signal job, as the `adb connect` location run below does, is the follow-up if CI shows it flaky.
+#
 # Observed network capture lands in its own `e2e-network` target below (BE-0283); mocked network
 # (deterministic stub responses) stays a follow-up.
 E2E_SCENARIOS := smoke firstlook navigation search data_driven relaunch system components modals \
 	controls notices gestures gestures_multitouch permission device extract foreach interrupts \
-	text_entry_android text_selection_android picker_wheel select_photos select_photo_single app_android location_android \
+	text_entry_android text_entry_password_android text_selection_android picker_wheel select_photos select_photo_single app_android location_android \
 	webview open_url_android push push_android
 
 # Raise the condition-wait ceiling for this lane only: the CI x86_64 software-rendered emulator
@@ -177,7 +186,7 @@ E2E_ENV = BAJUTSU_MIN_WAIT_TIMEOUT=$(E2E_WAIT_FLOOR) BAJUTSU_LOG_LEVEL=$(E2E_LOG
 # themselves). Anywhere else no lane resolves it, so a typo in it could never fail (issue #2233).
 # `device.yaml` carries the underscore form, so it joins (verified on a local arm64 emulator).
 E2E_VIEWS_SCENARIOS := smoke firstlook navigation search data_driven relaunch system extract foreach \
-	interrupts device text_entry_android text_selection_android picker_wheel select_photos select_photo_single location_android \
+	interrupts device text_entry_android text_entry_password_android text_selection_android picker_wheel select_photos select_photo_single location_android \
 	webview push push_android
 
 # The wrapper jar IS committed (like any standard Android repo), so a fresh clone builds with no

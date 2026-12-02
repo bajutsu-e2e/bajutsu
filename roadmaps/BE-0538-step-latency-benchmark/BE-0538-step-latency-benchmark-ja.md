@@ -10,7 +10,7 @@
 | 状態 | **承認済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0538") |
 | トピック | コントリビューターワークフロー |
-| 関連 | [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard-ja.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md), [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md), [BE-0415](../BE-0415-driver-call-trace-per-scenario/BE-0415-driver-call-trace-per-scenario-ja.md) |
+| 関連 | [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard-ja.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md), [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md), [BE-0415](../BE-0415-driver-call-trace-per-scenario/BE-0415-driver-call-trace-per-scenario-ja.md), [BE-0548](../BE-0548-android-on-device-key-text-entry/BE-0548-android-on-device-key-text-entry-ja.md) |
 <!-- /BE-METADATA -->
 
 ## はじめに
@@ -23,7 +23,7 @@
 
 このリポジトリでの所要時間の改善は、標本の少なさという壁に当たっています。[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md) の調査は、変更の前後で3回ずつ計測しました。Android 向けの変更を入れたあと、`scroll` ステップは5.97〜8.24秒でした。変更前の同じステップは5.99〜6.02秒でした。BE-0407 は、この結果を「ノイズの範囲内で変化なし」と記録しています。同じ項目は、1回の呼び出しを削った効果がエミュレーター自体のノイズに埋もれるとも記しています。3回の標本では、小さな本物の改善と、端末がたまたま遅かった時間とを区別できません。
 
-残っている高速化の作業が、この問題をさらに重くします。Android では、2つの項目がそれぞれ短縮を見込んでいます。1つは [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md) の端末側実行器です。もう1つは、この項目と同時に提案する要素ツリーの直接走査です。どちらの短縮にも、レビュアーが信頼できる変更前後の比較が要ります。共通の方法がなければ、開発者はそのつど使い捨てのスクリプトを書きます。標本の数も勘で決めることになります。
+残っている高速化の作業が、この問題をさらに重くします。Android では、2つの項目がそれぞれ短縮を見込んでいます。1つは [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md) の端末側実行器です。もう1つは、この項目と同時に提案する要素ツリーの直接走査です。すでに入った短縮も、この項目を待っています。[BE-0548](../BE-0548-android-on-device-key-text-entry/BE-0548-android-on-device-key-text-entry-ja.md) は 7 ビットのテキスト入力を常駐サーバーへ移し、`type` ステップの変更前後の計測をこのベンチマークに委ねました。どちらの短縮にも、レビュアーが信頼できる変更前後の比較が要ります。共通の方法がなければ、開発者はそのつど使い捨てのスクリプトを書きます。標本の数も勘で決めることになります。
 
 標本の数と同じくらい、実行の順序も結果を左右します。端末は計測を続けるうちに温まり、キャッシュも埋まります。端末を動かすマシンでは、関係のない負荷が増減します。変種 A の標本をすべて取ってから変種 B へ移ると、こうした時間的な傾向が比較結果を歪めます。2つの変種を交互に実行すれば、傾向は両方へ均等に散ります。
 

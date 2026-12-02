@@ -10,7 +10,7 @@
 | Status | **Approved** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0538") |
 | Topic | Contributor workflow |
-| Related | [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md), [BE-0415](../BE-0415-driver-call-trace-per-scenario/BE-0415-driver-call-trace-per-scenario.md) |
+| Related | [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md), [BE-0415](../BE-0415-driver-call-trace-per-scenario/BE-0415-driver-call-trace-per-scenario.md), [BE-0548](../BE-0548-android-on-device-key-text-entry/BE-0548-android-on-device-key-text-entry.md) |
 <!-- /BE-METADATA -->
 
 ## Introduction
@@ -41,7 +41,10 @@ samples cannot tell a modest real gain from a slow minute on the device.
 The remaining latency work raises the stakes. Two items each promise a cut on Android. One is the on-device
 executor of
 [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md).
-The other is the direct tree read proposed alongside this item. Each cut needs a before and an after that a
+The other is the direct tree read proposed alongside this item. A shipped cut waits on this item too.
+[BE-0548](../BE-0548-android-on-device-key-text-entry/BE-0548-android-on-device-key-text-entry.md)
+moved 7-bit text entry into the resident server. It left the before and after of a `type` step to
+this benchmark. Each cut needs a before and an after that a
 reviewer can trust. Without a shared method, each contributor writes another one-off script. Each
 also picks a sample size by feel.
 
