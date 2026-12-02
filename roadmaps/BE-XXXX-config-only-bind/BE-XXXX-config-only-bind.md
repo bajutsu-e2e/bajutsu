@@ -37,7 +37,9 @@ It demands the scenarios and a built binary together with the config.
 The team's one way forward is a placeholder artifact.
 A placeholder makes the bound tree misstate what a run would do.
 
-Two shipped items already help with the other legs. The incremental flow of [BE-0325](../BE-0325-compose-incremental-artifact-upload/BE-0325-compose-incremental-artifact-upload.md) re-uploads the changed legs alone. A job-scoped override lets one run name its own binary and scenarios ([BE-0431](../BE-0431-job-scoped-artifact-override/BE-0431-job-scoped-artifact-override.md)). Both assume that a complete composition already exists, so neither helps the first bind.
+Two shipped items already help with the other legs. The incremental flow of [BE-0325](../BE-0325-compose-incremental-artifact-upload/BE-0325-compose-incremental-artifact-upload.md) re-uploads the changed legs alone.
+A job-scoped override lets one run name its own binary and scenarios ([BE-0431](../BE-0431-job-scoped-artifact-override/BE-0431-job-scoped-artifact-override.md)).
+Both items assume that a complete composition already exists, so neither helps the first bind.
 
 A reader might conclude that the aim is a server that merely stores evidence. That reading is wrong, because imported runs already work with nothing bound. The route `POST /api/runs/import` never consults a binding ([BE-0510](../BE-0510-serve-run-import/BE-0510-serve-run-import.md)). The Evidence tab opens without a config ([BE-0545](../BE-0545-serve-evidence-tab/BE-0545-serve-evidence-tab.md)). A viewer mode behind a start-up flag would add a second kind of server and would solve nothing here.
 
@@ -55,9 +57,12 @@ Four units make up the work, and they do not overlap. They are the bind, the rea
 
 ### 1. Bind a config without its other legs
 
-`materialize_composition` accepts a config alone. Suppose a target names a scenarios directory and the caller supplies no scenarios artifact. The function records the leg as missing and leaves the directory uncreated. A binary and its `appPath` follow the same rule.
+`materialize_composition` accepts a config alone. Suppose a target names a scenarios directory and the caller supplies no scenarios artifact. The function leaves the leg unfilled and the directory uncreated. A binary and its `appPath` follow the same rule.
 
-Today `_place_scenarios_and_binaries_and_check_coherence` raises `CompositionError` at those two points. This unit turns both raises into a record.
+Today `_place_scenarios_and_binaries_and_check_coherence` raises `CompositionError` at those two points. Both raises go away.
+The function returns the tree as before.
+The bind stores no readiness record.
+Unit 2 derives the missing legs from the config on each request.
 
 The path confinement check stays unchanged.
 The function `validate_bundle_config` protects the server whichever legs arrive.
@@ -65,7 +70,7 @@ A path that leaves the composed tree still fails.
 An artifact that lands in the wrong place is still an error.
 The absence of an artifact stops being one.
 
-The composition id stays a digest of the triple of legs, with an empty segment for each absent leg. Supplying a missing leg later yields a new composition. The earlier composition stays valid for its own runs.
+The composition id stays a digest of the triple of legs, with an empty string for each absent leg. Supplying a missing leg later yields a new composition. The earlier composition stays valid for its own runs.
 
 ### 2. Report what is missing
 
@@ -77,20 +82,28 @@ The UI and the run gate read one source.
 
 ### 3. Refuse a run against a missing leg
 
-Four job kinds read the bound tree: `run`, `record`, `crawl`, and `triage`. Each checks the missing legs of its target before dispatch. Each kind checks the legs it reads. The `triage` kind reads scenarios alone, so a missing binary never refuses it.
+Five job kinds read the bound tree.
+Four are `run`, `record`, `crawl`, and `triage`.
+The fifth is the fan-out of a run set (`POST /api/runs/set`). Each checks the missing legs of its target before dispatch. Each kind checks the legs it reads. The `triage` kind reads scenarios alone, so a missing binary never refuses it.
 
-A missing leg passes the check in three cases:
+A missing leg passes the check in three cases.
 
 | Case | Why the leg passes |
 |---|---|
 | The bound composition holds the leg | Nothing is missing. |
 | The request carries a job-scoped override for the leg | The job brings its own artifact ([BE-0431](../BE-0431-job-scoped-artifact-override/BE-0431-job-scoped-artifact-override.md)). |
-| A single `run`, `record`, or `crawl` targets a config that declares `subject.build` | The worker builds the app, so no binary is needed. |
+| A single `run`, `record`, or `crawl` whose target declares `subject.build` | The worker builds the app, so no binary is needed. |
 
-A fan-out never builds.
-A missing binary still refuses a fan-out.
-The existing `_named_bundle_app_refusal` check already decides this through `allow_build`.
-The gate extends that check and adds no second app check beside it.
+A fan-out never builds, so a missing binary still refuses it.
+Today the `subject.build` exemption reaches `run` alone.
+The reason is that `start_run` is the sole caller that passes `allow_build=True`.
+Extending it to `record` and `crawl` is a decision of this item, not inherited behavior.
+
+The gate sits where each dispatch entry point already resolves the request's binding.
+It does not sit in `_named_bundle_app_refusal`.
+That check runs on the named-bundle path alone, and it covers `run` and the fan-out alone.
+It cannot carry the gate for a bound composition.
+The named-bundle path keeps its single app check, and the new gate adds no second one beside it.
 
 Any other missing leg gets a `400` that names it, such as "target `ios` needs a binary artifact". The job never reaches the queue.
 
