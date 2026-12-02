@@ -587,7 +587,7 @@ iOS 側の対になるジョブ `pool (xcuitest)` は、Simulator を 2 台起�
   - target config 側は、同じ 2 つのフェーズを `hooks.setup` と `hooks.cleanup` として持ちます（BE-0452）。`setup` は config が先でシナリオが後、`cleanup` はシナリオが先で config が後という順に重なります。
   - シナリオの `preconditions.inheritSetup: false` は、そのシナリオの target の `hooks.setup` を飛ばします。
   - 2 つのフェーズはレポートで独立したブロックになり、すべてのエクスポートに載ります。
-  - `annotate` を持つ `afterScenario` や `afterRun` の hook エントリは、その終了状況、ログ、コピーした `files` を、合否判定の外にあるレポートのパネルに表示します（BE-0546）。そのエントリ自身の終了コードやタイムアウトは、合否判定に影響しません。
+  - この 2 つのステップのフェーズとは別に、BE-0491 の外部コマンドのリストである `hooks.afterScenario` や `hooks.afterRun` のエントリが `annotate` を持つと、その終了状況、ログ、コピーした `files` を、合否判定の外にあるレポートのパネルに表示します（BE-0546）。そのエントリ自身の終了コードやタイムアウトは合否判定に影響しませんが、コマンドが起動できなかった場合や `$BAJUTSU_OUTPUT` を読めなかった場合は、そのエントリの失敗として扱います。
 
 #### DSL のジェスチャ、テキスト入力、デバイス操作
 
