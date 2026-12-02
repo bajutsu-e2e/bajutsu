@@ -611,9 +611,12 @@ class PlaywrightDriver:
         if not strings:
             return []
         results = self._evaluate_across_navigation(css_query_script(strings, self._id_attributes))
-        return parse_css_matches(
-            results if isinstance(results, list) else [None] * len(strings), strings
-        )
+        if not isinstance(results, list):
+            # Counting zero here would let a negated `exists` pass on a read that never happened.
+            raise simctl.DeviceError(
+                f"web browser fault: css read returned {type(results).__name__}"
+            )
+        return parse_css_matches(results, strings)
 
     @_wedge_guard
     def read_attributes(

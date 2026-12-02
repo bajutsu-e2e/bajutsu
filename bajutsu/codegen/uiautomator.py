@@ -43,6 +43,7 @@ from bajutsu.codegen.common import (
     parse_json_todo,
     permissions_setup_lines,
     reject_css,
+    reject_css_assertion,
     render_test_file,
     sleep_comment,
     sleep_ms,
@@ -1186,6 +1187,7 @@ class _UiAutomatorGen:
         return _emit_step(step)
 
     def assertion_lines(self, assertion: Assertion) -> list[str]:
+        reject_css_assertion(assertion, "uiautomator")
         return _emit_assertion(assertion)
 
     def scenario_close(self) -> str:

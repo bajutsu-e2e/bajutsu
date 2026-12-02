@@ -6,7 +6,7 @@ import math
 import re
 from typing import Any
 
-from bajutsu.common.scenario import Interrupt, InterruptEntry, Scenario, Step
+from bajutsu.common.scenario import Assertion, Interrupt, InterruptEntry, Scenario, Step
 from bajutsu.common.scenario.models.actions import bypass_hint
 
 from .code_generator import CodeGenerator
@@ -297,6 +297,17 @@ def reject_css(step: Step, target: str) -> None:
     generated file look complete while it skips the step.
     """
     css = _has_css(step.model_dump(by_alias=True, exclude_none=True))
+    if css is not None:
+        raise CodegenError(f"{target} codegen does not support a css selector (web only): {css!r}")
+
+
+def reject_css_assertion(assertion: Assertion, target: str) -> None:
+    """`reject_css` for an assertion, which a scenario-level `expect` entry reaches without a step (BE-0542).
+
+    Without it, the native generators would write an assertion that cannot fail: a `css` selector
+    renders as an unsupported placeholder, so a negated `exists` or a `count equals: 0` always passes.
+    """
+    css = _has_css(assertion.model_dump(by_alias=True, exclude_none=True))
     if css is not None:
         raise CodegenError(f"{target} codegen does not support a css selector (web only): {css!r}")
 

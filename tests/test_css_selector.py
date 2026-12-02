@@ -644,7 +644,8 @@ def test_playwright_query_css_with_nothing_to_read_asks_the_page_nothing() -> No
     assert drv.query_css([]) == []
     scripted: Any = page
     scripted.evaluate = lambda _expr: "not a list"
-    assert drv.query_css(["a"]) == [[]]
+    with pytest.raises(Exception, match="css read returned str"):
+        drv.query_css(["a"])
 
 
 def test_a_css_gesture_anchor_comes_from_the_polled_target() -> None:
@@ -671,3 +672,40 @@ def test_a_css_text_target_that_taps_cleanly_types_once() -> None:
         rec, _step({"type": {"into": {"css": "input"}, "text": "x"}}), None, None, None
     )
     assert [c[0] for c in rec.calls] == ["tap", "type"]
+
+
+@pytest.mark.parametrize("gen_name", ["xcuitest", "uiautomator"])
+def test_native_codegen_refuses_css_in_a_scenario_level_expect(gen_name: str) -> None:
+    sc = Scenario.model_validate(
+        {
+            "name": "n",
+            "steps": [{"tap": {"id": "a"}}],
+            "expect": [{"count": {"sel": {"css": ".row"}, "equals": 0}}],
+        }
+    )
+    with pytest.raises(CodegenError, match="css selector"):
+        if gen_name == "xcuitest":
+            xc_codegen.to_xcuitest([sc], "T")
+        else:
+            ua_codegen.to_uiautomator([sc], "T", "com.example")
+
+
+def test_an_interrupt_condition_with_an_invalid_css_string_fails_the_run() -> None:
+    from conftest import el
+
+    from bajutsu.common.drivers.fake import FakeDriver
+    from bajutsu.common.orchestrator import run_scenario
+
+    d = FakeDriver([el("a", "A")])
+    d.invalid_css.add("div[")
+    sc = Scenario.model_validate(
+        {
+            "name": "n",
+            "interrupts": [{"condition": {"exists": {"css": "div["}}, "steps": []}],
+            "steps": [{"tap": {"id": "a"}}],
+        }
+    )
+    result = run_scenario(d, sc, interrupts=list(sc.interrupts))  # type: ignore[arg-type]
+    assert result.ok is False
+    assert result.failure is not None
+    assert "invalid css selector" in result.failure

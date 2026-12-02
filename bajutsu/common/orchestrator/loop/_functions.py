@@ -103,7 +103,7 @@ from bajutsu.common.scenario.step_walk import nested_steps
 from bajutsu.common.totp import TOTP_PERIOD_SECONDS
 
 from ._loop_config import _LoopConfig
-from ._shared import _ExecSteps, _logger, _with_attributes
+from ._shared import _ExecSteps, _logger, _with_attributes, raise_on_invalid_css
 from ._step_counter import _StepCounter
 from .app_crash_latches import AppCrashLatches
 from .step_loop_state import StepLoopState
@@ -1607,6 +1607,10 @@ def _run_if(
     interp_condition = _interp_asserts([if_block.condition], bindings)[0]
     elements = driver.query()
     ctx = _with_attributes(EvalContext(), driver, [interp_condition])
+    try:
+        raise_on_invalid_css(ctx)
+    except base.SelectorError as e:
+        return False, f"if condition: {e}"
     results = assertions.evaluate(elements, [interp_condition], network(), ctx=ctx)
     branch = if_block.then if assertions.passed(results) else (if_block.else_ or [])
     if not branch:

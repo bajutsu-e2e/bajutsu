@@ -71,6 +71,19 @@ def _css_for(
     return dict(zip(wanted, driver.query_css(wanted), strict=True))
 
 
+def raise_on_invalid_css(ctx: EvalContext) -> None:
+    """Raise the first CSS error a condition's page read came back with (BE-0542).
+
+    An assertion turns a rejected string into a failing result, which is right for a check. A
+    condition (`if`, an interrupt) would instead read it as "false": the `else` branch would run, or
+    the interrupt would never fire, on every run with no error. A syntax error is the author's
+    mistake, so it ends the step the way `wait.for` does.
+    """
+    for got in (ctx.css or {}).values():
+        if isinstance(got, base.SelectorError):
+            raise got
+
+
 def _with_attributes(ctx: EvalContext, driver: base.Driver, block: list[Assertion]) -> EvalContext:
     """`ctx` carrying this tick's attribute and `css` reads for `block`, or `ctx` itself with neither."""
     reads = _attributes_for(driver, block)
