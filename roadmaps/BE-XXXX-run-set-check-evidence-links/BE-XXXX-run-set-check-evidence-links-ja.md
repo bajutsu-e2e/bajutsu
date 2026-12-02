@@ -9,6 +9,7 @@
 | 提案者 | [@paihu](https://github.com/paihu) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| 実装 PR | [#2715](https://github.com/bajutsu-e2e/bajutsu/pull/2715) |
 | トピック | 外部サービスとの連携 |
 | 関連 | [BE-0500](../BE-0500-run-set-github-check/BE-0500-run-set-github-check-ja.md), [BE-0544](../BE-0544-serve-evidence-share-url/BE-0544-serve-evidence-share-url-ja.md), [BE-0241](../BE-0241-stats-run-drilldown/BE-0241-stats-run-drilldown-ja.md) |
 <!-- /BE-METADATA -->
@@ -153,7 +154,7 @@ BE-0241 のディープリンクにも同じ2つの制約があります。こ�
 
 ログ：
 
-- 2026-12-02 — 1つの PR で項目を提案し、6つの単位をすべて実装しました。`BAJUTSU_PUBLIC_URL` を設定するとリンクが有効になり、オリジンでない値では `serve` が起動を拒否します。スナップショットは、すべてのシナリオを run id とともに並べます。check は各 run へリンクし、要約の先頭と `details_url` から run-set の一覧へリンクします。要約の上限では、合格した行から落とします。History タブは `?tab=history&group=` をすべてのラベルにわたって読みます。
+- 2026-12-02 — [#2715](https://github.com/bajutsu-e2e/bajutsu/pull/2715) で項目を提案し、6つの単位をすべて実装しました。`BAJUTSU_PUBLIC_URL` を設定するとリンクが有効になり、オリジンでない値では `serve` が起動を拒否します。スナップショットは、すべてのシナリオを run id とともに並べます。check は各 run へリンクし、要約の先頭と `details_url` から run-set の一覧へリンクします。要約の上限では、合格した行から落とします。History タブは `?tab=history&group=` をすべてのラベルにわたって読みます。
 
 ## 参考
 

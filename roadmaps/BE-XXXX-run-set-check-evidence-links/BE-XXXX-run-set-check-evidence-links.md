@@ -9,6 +9,7 @@
 | Author | [@paihu](https://github.com/paihu) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Implementing PR | [#2715](https://github.com/bajutsu-e2e/bajutsu/pull/2715) |
 | Topic | Integration with external services |
 | Related | [BE-0500](../BE-0500-run-set-github-check/BE-0500-run-set-github-check.md), [BE-0544](../BE-0544-serve-evidence-share-url/BE-0544-serve-evidence-share-url.md), [BE-0241](../BE-0241-stats-run-drilldown/BE-0241-stats-run-drilldown.md) |
 <!-- /BE-METADATA -->
@@ -143,7 +144,7 @@ The trust row matters most. Today every value from a caller reaches the check as
 
 Log:
 
-- 2026-12-02 — One PR proposed the item and landed all six units. `BAJUTSU_PUBLIC_URL` turns the links on, and `serve` refuses a value that is not an origin. The snapshot lists every scenario with its run id. The check links each run. Its summary and its `details_url` link the run-set list. At the summary cap, passing rows drop first. The History tab reads `?tab=history&group=` across every label.
+- 2026-12-02 — [#2715](https://github.com/bajutsu-e2e/bajutsu/pull/2715) proposed the item and landed all six units. `BAJUTSU_PUBLIC_URL` turns the links on, and `serve` refuses a value that is not an origin. The snapshot lists every scenario with its run id. The check links each run. Its summary and its `details_url` link the run-set list. At the summary cap, passing rows drop first. The History tab reads `?tab=history&group=` across every label.
 
 ## References
 
