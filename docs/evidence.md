@@ -854,9 +854,68 @@ artifacts.
   exactly that: a `crawl --guide ai` run wrote an artifact after the model invented a realistic API
   key to fill a field.
 
+### Masking by shape with `redact.patterns`
+
+Some personal data has no fixed name and no value known in advance. An email address and a phone
+number are examples. A `redact.patterns` rule masks such data by its shape. The design is in
+[BE-0539](../roadmaps/BE-0539-regex-evidence-masking/BE-0539-regex-evidence-masking.md).
+
+```yaml
+evidence:
+  redact:
+    patterns:
+      - name: email
+        regex: '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'
+        replace: '[masked:email]'   # optional; this is the default
+```
+
+A rule has three keys:
+
+| Key | Meaning |
+|---|---|
+| `name` | The rule's name in errors and in the manifest, unique in the list |
+| `regex` | An expression in RE2 syntax, matched one line at a time |
+| `replace` | Non-empty literal text, which never expands a group reference |
+
+RE2 matches in time linear in the input, and offers no backreference or lookaround. The load stops
+on a malformed expression. An expression that matches an empty string also stops the load. A
+duplicate name does too. Each error names the rule. Bajutsu ships no default rule. The
+[cookbook](cookbook.md#mask-personal-data-in-evidence) has recipes to copy.
+
+A scenario cannot declare `patterns`. The rules come from config alone, as
+[configuration](configuration.md#merging-redact) describes.
+
+**Where a rule applies.** The sink runs the secret-value pass first. The credential-shape
+backstop follows, and the rules run last.
+
+| Artifact | What the rules see |
+|---|---|
+| Network log, element tree, app trace, screen map | Each string value, before serialization |
+| Manifest, `result.json`, CTRF | Each string value, before serialization |
+| HyperText Markup Language (HTML) report, JUnit XML, screen map page | Each render input |
+| Device log, `hooks` logs, other text files | The text, line by line |
+| Printed app text, the webhook, the CI job summary | The app text alone, never a whole line |
+
+The rules keep the strings that Bajutsu reads back to find, join, or replay a run:
+
+- every JSON key, the run id, and artifact paths
+- device and target names
+- hashes, statuses, and timestamps
+- scenario names
+- an element's `identifier` and `traits`
+
+**The match count.** `manifest.json` gains a `redactionRules` object. The object maps each rule name
+to its number of matches in the run's artifacts. A loaded rule with no match reads `0`. The object
+never records the matched text, its position, or its file.
+
+**The AI authoring paths.** `record`, `crawl`, and `triage --ai` mask the text sent to the model.
+Those paths number the placeholders, one per distinct value, such as `[masked:email#1]`. Bajutsu
+puts the real value back into the model's reply. An authored step keeps the real value, as one that
+a person writes does.
+
 ### What redaction does not guarantee
 
-Masking reduces what a shared artifact reveals; it does not make a leak impossible. Three residues
+Masking reduces what a shared artifact reveals; it does not make a leak impossible. These residues
 remain, and an operator deciding whether to share a report should weigh them.
 
 - **Pixels stay unmasked.** A screenshot of a filled password field still shows it, which is why the
@@ -877,6 +936,20 @@ remain, and an operator deciding whether to share a report should weigh them.
   Masking wins over legibility here on purpose, because a key an author named is one they meant.
   Keep `redact.fields` to app body-field names, not words that also appear in a control's own
   identifier.
+- **A shape without a rule passes through.** `redact.patterns` masks the formats it names.
+- **An encoded match passes through.** A rule sees text as the artifact holds it. A rule does not
+  try percent-encoding, HTML escaping, or base64.
+- **The scenario snapshot keeps its literals.** `redact.patterns` never rewrites `scenario.yaml`. A
+  re-render copies a literal from that file into the new `report.html`. `bajutsu report` re-renders,
+  and so does `serve` when it shows a report.
+- **A model still receives images.** A screenshot sent to a model carries no mask.
+- **A `triage` suggestion can carry a placeholder** that no table resolves.
+- **A crawl keeps what it replays.** The screen map keeps each action's `target` and `label`. It
+  keeps the `value` and `fields` too. The map also keeps the operation descriptions that `--continue` matches on. The
+  `crashes/*.yaml` and `flows/*.yaml` files keep the real values.
+- **Some strings of Bajutsu's own keep their values.** An element `identifier` is one example.
+- **A `request` matcher over a masked part reads as unobserved** in `coverage --runs`.
+- **A broad rule hides text that debugging needs.** A high count in `redactionRules` is the signal.
 
 > **Sensitive headers are masked by default** (a scenario needs no `redact:` for this): the
 > built-in set is `authorization`, `proxy-authorization`, `cookie`, `set-cookie`, `x-api-key`,

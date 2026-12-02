@@ -93,7 +93,10 @@ from bajutsu.common.scenario.models.evidence import (
     Network,
     NetworkFilter,
     Redact,
+    RedactPattern,
     Trigger,
+    compile_redact_regex,
+    default_replacement,
 )
 from bajutsu.common.scenario.models.mocks import Mock, MockResponse
 from bajutsu.common.scenario.models.point_selector import PointSelector
@@ -202,6 +205,7 @@ __all__ = [
     "Push",
     "RandomValue",
     "Redact",
+    "RedactPattern",
     "Relaunch",
     "RequestMatch",
     "ResponseSchemaMatch",
@@ -237,6 +241,8 @@ __all__ = [
     "WaitRequest",
     "Web",
     "check_interrupt_entries",
+    "compile_redact_regex",
+    "default_replacement",
     "screen_entries",
     "system_alert_entries",
     "tip_kit_entry",

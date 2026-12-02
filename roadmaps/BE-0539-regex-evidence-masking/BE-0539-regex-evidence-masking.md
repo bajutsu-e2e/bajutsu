@@ -7,8 +7,9 @@
 |---|---|
 | Proposal | [BE-0539](BE-0539-regex-evidence-masking.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0539") |
+| Implementing PR | [#2702](https://github.com/bajutsu-e2e/bajutsu/pull/2702) |
 | Topic | Security hardening |
 | Related | [BE-0032](../BE-0032-secret-variables/BE-0032-secret-variables.md), [BE-0110](../BE-0110-evidence-store-uri/BE-0110-evidence-store-uri.md), [BE-0130](../BE-0130-default-network-secret-redaction/BE-0130-default-network-secret-redaction.md), [BE-0151](../BE-0151-screenshot-secret-capture-warning/BE-0151-screenshot-secret-capture-warning.md), [BE-0153](../BE-0153-encode-aware-secret-redaction/BE-0153-encode-aware-secret-redaction.md), [BE-0171](../BE-0171-element-scoped-visual-assertions/BE-0171-element-scoped-visual-assertions.md), [BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary.md), [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md), [BE-0504](../BE-0504-pr-evidence-comment-action/BE-0504-pr-evidence-comment-action.md) |
 <!-- /BE-METADATA -->
@@ -426,11 +427,19 @@ also shows a second rule written against the percent-encoded form.
 > *Detailed design*, one box per unit of work. The log records what changed and when, oldest first.
 > Each log entry links its pull requests.
 
-- [ ] Rule model and load-time validation
-- [ ] The pattern pass in the `Redactor`
-- [ ] Wire the sink and the manifest
-- [ ] The end-to-end proof
-- [ ] Documentation
+- [x] Rule model and load-time validation
+- [x] The pattern pass in the `Redactor`
+- [x] Wire the sink and the manifest
+- [x] The end-to-end proof
+- [x] Documentation
+
+Log:
+
+- [#2702](https://github.com/bajutsu-e2e/bajutsu/pull/2702), 2026-12-01: All five units landed. `redact.patterns` loads with RE2 checks and runs at the sink.
+  Its counts reach `manifest.json`, at `schemaVersion` 23. Three points differ from the design above.
+  The crawl's screen map also keeps its operation descriptions and keys. `--continue` matches on
+  them. The manifest keeps `sourceName`, which the webhook reads back. The load refuses an empty
+  `replace`, since a screen fingerprint reads whether a field holds a value.
 
 ## References
 

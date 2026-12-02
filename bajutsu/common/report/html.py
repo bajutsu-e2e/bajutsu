@@ -20,6 +20,7 @@ from bajutsu.common.capability.route_tokens import (
     report_hook_phases,
     report_notices,
 )
+from bajutsu.common.evidence.patterns import DEFINITIONS, RUN_DOCUMENT, Scope
 from bajutsu.common.evidence.redaction import Redactor
 from bajutsu.common.evidence.sink import RunArtifactWriter
 from bajutsu.common.orchestrator import RunResult
@@ -27,6 +28,7 @@ from bajutsu.common.report.ctrf import ctrf_json
 from bajutsu.common.report.format import _fmt_duration
 from bajutsu.common.report.identity_view import identity_lines
 from bajutsu.common.report.manifest import (
+    REDACTION_RULES_KEY,
     _matrix,
     _run_backend,
     junit_xml,
@@ -309,29 +311,37 @@ def write_html_and_junit(
     `html_report`'s own — see there; JUnit and CTRF list each not-applicable record as skipped.
     """
     sink = _sink(run_dir, writer)
-    sink.write_text("junit.xml", junit_xml(results, not_applicable))
+    # CTRF is a structured artifact, so the sink applies its own rules to it; give it the inputs as
+    # they are, and each match is counted once.
     sink.write_json(
         "ctrf.json",
         ctrf_json(run_id, results, provenance=provenance, not_applicable=not_applicable),
     )
+    # The two rendered files take the `redact.patterns` rules on every input instead (BE-0539): a
+    # rule run over the markup could break the page or the XML.
+    red = sink.redactor
+    shown = red.mask_tree(results, RUN_DOCUMENT)
+    skipped = red.mask_tree(list(not_applicable), RUN_DOCUMENT)
+    sink.write_text("junit.xml", junit_xml(shown, skipped), patterns=False)
     sink.write_text(
         "report.html",
         html_report(
             run_id,
-            results,
+            shown,
             run_dir,
-            definitions,
-            sources,
-            source_name,
-            description,
-            source_files,
+            red.mask_tree(definitions, DEFINITIONS),
+            red.mask_tree(sources, Scope()),
+            red.mask_tree(source_name, Scope()),
+            red.mask_tree(description, Scope()),
+            red.mask_tree(source_files, Scope()),
             step_lines,
-            not_applicable,
-            report_notices(provenance),
-            report_hook_phases((provenance or {}).get(HOOKS_KEY)),
-            identity_lines(provenance),
-            report_annotations((provenance or {}).get(HOOKS_KEY)),
+            skipped,
+            red.mask_tree(report_notices(provenance), Scope()),
+            red.mask_tree(report_hook_phases((provenance or {}).get(HOOKS_KEY)), RUN_DOCUMENT),
+            red.mask_tree(identity_lines(provenance), Scope(leaves=frozenset({"target"}))),
+            red.mask_tree(report_annotations((provenance or {}).get(HOOKS_KEY)), RUN_DOCUMENT),
         ),
+        patterns=False,
     )
 
 
@@ -363,8 +373,7 @@ def write_report(
         The manifest.json path.
     """
     sink = _sink(run_dir, writer)
-    manifest_path = sink.write_json(
-        "manifest.json",
+    manifest = sink.redact_document(
         manifest_dict(
             run_id,
             results,
@@ -373,8 +382,19 @@ def write_report(
             target=target,
             label=label,
             not_applicable=not_applicable,
-        ),
+        )
     )
+
+    def write_manifest() -> Path:
+        # `redactionRules` joins the already-redacted body, so no rule can rewrite a count and no
+        # match counts twice (BE-0539).
+        if (counts := sink.redactor.pattern_counts) is not None:
+            manifest[REDACTION_RULES_KEY] = counts
+        return sink.write_redacted_document("manifest.json", manifest)
+
+    # Written first, so a render that raises still leaves a manifest, and again once every other
+    # file of the report has added to the counts.
+    manifest_path = write_manifest()
     write_html_and_junit(
         run_dir,
         run_id,
@@ -389,4 +409,6 @@ def write_report(
         step_lines,
         not_applicable or (),
     )
+    if sink.redactor.pattern_counts is not None:
+        write_manifest()
     return manifest_path

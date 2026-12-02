@@ -417,8 +417,8 @@ def _switching_driver(*, act: bool) -> AdbDriver:
     driver.require_front_app()
     settle = driver._settle
 
-    def settle_then_switch() -> list[base.Element]:
-        tree = settle()
+    def settle_then_switch(sel: base.Selector | None = None) -> list[base.Element]:
+        tree = settle(sel)
         flipped.append(True)
         return tree
 

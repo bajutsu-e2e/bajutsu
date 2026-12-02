@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Protocol
 
 from bajutsu.common.drivers import base
 from bajutsu.common.evidence import intervals
+from bajutsu.common.evidence.patterns import PatternCounter
 from bajutsu.common.evidence.redaction import Redactor
 from bajutsu.common.evidence.sink import RunArtifactWriter
 from bajutsu.common.scenario import Redact
@@ -66,6 +67,7 @@ class FileSink:
         on_video_start_stall: Callable[[], None] | None = None,
         video_extension: str = "mp4",
         unavailable: frozenset[str] = frozenset(),
+        pattern_counter: PatternCounter | None = None,
     ) -> None:
         self.udid = udid
         # Interval kinds this lane's route cannot record (BE-0467), already disclosed as a
@@ -78,7 +80,7 @@ class FileSink:
         self.log_predicate = log_predicate
         self.log_level = log_level
         self.log_subsystem = log_subsystem  # for appTrace: the app's os_log subsystem
-        self.redactor = Redactor(redact, values=secrets)
+        self.redactor = Redactor(redact, values=secrets, counter=pattern_counter)
         # Every byte this sink writes goes through the run's artifact writer, which holds the run
         # directory so nothing here does (BE-0331).
         self._writer = RunArtifactWriter(run_dir, self.redactor)
@@ -301,4 +303,6 @@ class FileSink:
         if opaque:
             self._writer.record_unmasked(name)
             return True
+        if name.endswith("appTrace.json"):
+            return self._writer.scrub_reserved_json(name)
         return self._writer.scrub_reserved(name)

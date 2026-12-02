@@ -45,6 +45,11 @@ runs/<runId>/
 成果物のパスは`<engine>/`からの相対パスです。
 最後まで完了した実行では、引き続き`manifest.json`が唯一の情報源です。
 
+`redact.patterns`を設定した実行は、`manifest.json`の最上位に`redactionRules`オブジェクトを持ちます。
+このオブジェクトは`schemaVersion` 23以降のものです。
+ルール名ごとに、実行の成果物で一致した件数を持ちます。一致した内容は記録しません
+([evidence](evidence.md#redactpatterns-による形のマスク))。
+
 シナリオの`targets`フィールド
 ([BE-0428](../../roadmaps/BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md))
 は、2つ以上のエントリを挙げられます。その場合は、宣言した各ターゲットの名前のフォルダができます。
