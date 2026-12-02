@@ -226,9 +226,9 @@ meaning after the run that produced it exits
   It holds these keys:
   - `scenarioHash`: a `sha256:` fingerprint of the `scenario.yaml` that ran. Suppose an `http` step
     sends a fixture file through `bodyFile` or a `multipart` file part. The fingerprint then also
-    covers each fixture's authored ref and Secure Hash Algorithm 256 (SHA-256) digest, in step order
-    ([BE-0535](../roadmaps/BE-0535-file-upload-http-web/BE-0535-file-upload-http-web.md)). A changed
-    fixture thus starts a new history, and a moved checkout does not
+    covers each fixture's authored ref and its Secure Hash Algorithm 256 (SHA-256) digest, in step
+    order. A changed fixture thus starts a new history, and a moved checkout does not. See
+    [BE-0535](../roadmaps/BE-0535-file-upload-http-web/BE-0535-file-upload-http-web.md)
   - `toolVersion`: `bajutsu.__version__`
   - `gitRevision`: the commit, present when the run is inside a Git checkout and absent otherwise
   - `configSource`: `{ host, owner, repo, ref, sha }`, the exact commit a branch-based run used.
