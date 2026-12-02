@@ -580,9 +580,9 @@ class FakeObjectStore:
         self.put_calls.append(key)
         self.objects[key] = path.read_bytes()
 
-    def presigned_url(self, key: str) -> str:
+    def presigned_url(self, key: str, *, download: bool = False) -> str:
         self._fail_if_armed()
-        return f"https://signed.example/{key}"
+        return f"https://signed.example/{key}{'?download=1' if download else ''}"
 
     def presigned_put_url(self, key: str, *, content_type: str = "", ttl: int = 900) -> str:
         self._fail_if_armed()

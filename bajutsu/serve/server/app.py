@@ -48,6 +48,7 @@ from starlette.types import Receive, Scope, Send
 from bajutsu.common.run_meta.object_store import content_type_for
 from bajutsu.serve import api_keys, gate, oplog
 from bajutsu.serve import operations as ops
+from bajutsu.serve.artifacts import SANDBOX_POLICY
 from bajutsu.serve.handler import (
     _JS_MODULES,
     _OAUTH_STATE_COOKIE,
@@ -164,6 +165,8 @@ def _serve_artifact(art: Any, request: Request, *, filename: str | None = None) 
         )
     status, chunk, headers = range_reply(art.body or b"", request.headers.get("range"))
     headers = {**headers, "Cache-Control": INLINE_ARTIFACT_CACHE_CONTROL}
+    if art.sandbox:
+        headers["Content-Security-Policy"] = SANDBOX_POLICY
     if status == 416:
         return Response(status_code=416, headers=headers)
     if filename is not None:

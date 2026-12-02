@@ -1138,6 +1138,23 @@ A command's log goes to `hooks/<list>/_scenario/<scenario-index>/<name-or-index>
 directory. No target may take the name `_scenario`. The report shows the
 scenario's commands in blocks of their own, labeled `(scenario)`.
 
+### A review of this scenario alone
+
+An `afterScenario` entry takes `annotate` and `files`. A scenario can thus declare its own review
+without touching the config. The command's exit code and timeout leave the verdict alone
+([configuration](configuration.md#annotations-outside-the-verdict-annotate-be-0546)):
+
+```yaml
+- name: checkout with an expired card
+  hooks:
+    afterScenario:
+      - cmd: "./scripts/review-layout.sh"
+        annotate: Layout
+        files: ["out/layout.html"]
+  steps:
+    - tap: { id: checkout.pay }
+```
+
 ## Selectors (addressing an element)
 
 A selector identifies **which element** to act on or assert against. Provide one or more fields; multiple fields are **AND**-ed (all must hold), and at least one is required. How a selector resolves to exactly one element, and why an ambiguous selector fails instead of picking the first match, is covered in [selectors](selectors.md). The formal shape is in [dsl-grammar](dsl-grammar.md#2-grammar-at-a-glance).

@@ -833,6 +833,23 @@ Bajutsu は、シナリオの最初のステップより前に、すべてのブ
 `_scenario` は予約した名前で、ターゲットの名前には使えません。レポートは、シナリオのコマンドを `(scenario)` という
 ラベルの付いた独立したブロックで表示します。
 
+### このシナリオだけの確認
+
+`afterScenario` のエントリは `annotate` と `files` も持てます。そのため、config を変えずに、シナリオごとの
+確認を宣言できます。コマンドの終了コードとタイムアウトは判定に影響しません
+（[configuration](configuration.md#判定に影響しない注釈annotatebe-0546)）。
+
+```yaml
+- name: checkout with an expired card
+  hooks:
+    afterScenario:
+      - cmd: "./scripts/review-layout.sh"
+        annotate: Layout
+        files: ["out/layout.html"]
+  steps:
+    - tap: { id: checkout.pay }
+```
+
 ## セレクタ（要素の指定）
 
 セレクタは、操作またはアサーションの対象となる **どの要素か** を指定します。1 つ以上のフィールドを与え、複数指定したフィールドは **AND**（すべて一致）で評価し、最低 1 つは必須です。セレクタが一意の要素にどう絞られるか、また曖昧なセレクタが最初の一致を選ばず失敗する理由は [selectors](selectors.md) を参照してください。形式的な形は [dsl-grammar](dsl-grammar.md#2-文法の全体像) にあります。

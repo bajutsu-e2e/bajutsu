@@ -68,6 +68,8 @@ class _FakeS3:
 
     def generate_presigned_url(self, op: str, Params: dict[str, str], ExpiresIn: int) -> str:  # noqa: N803
         ct = f"&ct={Params['ContentType']}" if "ContentType" in Params else ""
+        if "ResponseContentDisposition" in Params:
+            ct += f"&disposition={Params['ResponseContentDisposition']}"
         return f"https://signed.example/{op}/{Params['Bucket']}/{Params['Key']}?exp={ExpiresIn}{ct}"
 
     def list_objects_v2(
@@ -118,6 +120,12 @@ def test_presigned_url_signs_a_time_limited_get() -> None:
     store = S3ObjectStore(_FakeS3({"k": b"x"}), "bkt", presign_ttl=60)
     url = store.presigned_url("k")
     assert url == "https://signed.example/get_object/bkt/k?exp=60"
+
+
+def test_presigned_url_can_ask_for_a_download() -> None:
+    # An attached annotation file must not open in the browser (BE-0546).
+    store = S3ObjectStore(_FakeS3({"k": b"x"}), "bkt", presign_ttl=60)
+    assert store.presigned_url("k", download=True).endswith("&disposition=attachment")
 
 
 def test_presigned_put_url_signs_a_time_limited_put() -> None:

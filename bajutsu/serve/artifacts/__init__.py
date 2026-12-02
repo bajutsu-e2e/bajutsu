@@ -8,10 +8,16 @@ place means a crafted ``rel`` can never escape ``runs_dir``, and a server store 
 guarantee by never touching the filesystem at all.
 """
 
-from .artifact import Artifact
+from .artifact import SANDBOX_POLICY, Artifact, is_attachment
 from .artifact_store import ArtifactStore
 from .local_artifact_store import _DELETED_MARKER as _DELETED_MARKER
 from .local_artifact_store import _TRASH as _TRASH
 from .local_artifact_store import LocalArtifactStore
 
-__all__ = ["Artifact", "ArtifactStore", "LocalArtifactStore"]
+__all__ = [
+    "SANDBOX_POLICY",
+    "Artifact",
+    "ArtifactStore",
+    "LocalArtifactStore",
+    "is_attachment",
+]

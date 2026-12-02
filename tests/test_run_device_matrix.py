@@ -68,6 +68,7 @@ def harness(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
 
     def run_all(eff: Any, scenarios: list[Scenario], _lease: object, **kw: Any) -> list[RunResult]:
         seen["runs"].append([s.name for s in scenarios])
+        seen.setdefault("prefixes", []).append(kw["evidence_prefix"])
         return [
             RunResult(scenario=s.name, ok=s.name != "breaks", steps=[], sid=f"{i:02d}-x")
             for i, s in enumerate(scenarios)
@@ -129,6 +130,9 @@ def test_a_list_and_a_bounded_range_run_every_cell_on_its_own_devices(
     assert harness["pools"] == [(["se17"], "run-01"), (["se18"], "run-02"), (["ipad17"], "run-03")]
     assert "3 passed, 1 failed, 0 not applicable" in result.output
     manifest = _manifest(tmp_path)
+    # Each cell keeps its hook logs and attached files apart, and its results say where (BE-0546).
+    assert harness["prefixes"] == ["run-01", "run-02", "run-03"]
+    assert [s["evidence_prefix"] for s in manifest["scenarios"]] == [*harness["prefixes"], ""]
     names = [(s["scenario"], s["coordinates"], s["ok"]) for s in manifest["scenarios"]]
     assert names == [
         ("login", f"{SE} / iOS 17", True),

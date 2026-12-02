@@ -725,6 +725,8 @@ A scenario then reads the seeded value with no preparation step of its own:
 | `on` | `afterRun`, `afterScenario` | `always`, `success`, or `failure`. Default `always`. The same words a scenario's `cleanup` rule uses |
 | `mask` | all | When true, this entry's output values are masked in evidence, as a `${secrets.*}` value is. Default false |
 | `when` | all | Where and for which scenarios the entry runs: scenario tags, targets, platforms, routes, and environment variables ([below](#running-an-entry-for-some-scenarios-when-be-0497)). Absent, the entry always runs |
+| `annotate` | `afterRun`, `afterScenario` | A name for the report's annotation panel. The command's exit code and timeout then leave the verdict alone ([below](#annotations-outside-the-verdict-annotate-be-0546)) |
+| `files` | entries with `annotate` | Paths of files to copy into the run directory and link from the annotation. Default none |
 
 #### Lifecycle and order
 
@@ -915,6 +917,10 @@ rest of a teardown is the outcome teardown exists to avoid. A cancelled run stil
 lists — a `SIGTERM`, or the Web UI's Cancel button. The slice of the cancellation grace window a
 scenario's own `cleanup` uses bounds them.
 
+The table has one exception. An entry that carries
+[`annotate`](#annotations-outside-the-verdict-annotate-be-0546) may exit nonzero or time out, and
+the verdict stays the same.
+
 #### Passing values: the output file and the environment
 
 Each entry runs with an environment variable `BAJUTSU_OUTPUT` naming a fresh, empty file. The
@@ -1009,6 +1015,62 @@ then copies that file in, replacing `${secrets.*}` values and the values of an e
 `mask: true`. The raw area carries owner-only permissions, and goes at the end of the run. The copy
 refuses a symbolic link, and any file that is not a regular one. That bound keeps a sandboxed
 command from pulling content off the machine into the run's evidence.
+
+#### Annotations outside the verdict (`annotate`, BE-0546)
+
+Teams review a run in ways that its assertions do not cover. Examples are an accessibility checker
+and a perceptual comparison of screenshots. An `afterScenario` or `afterRun` entry with `annotate`
+runs such a tool and reports what it left behind. The tool needs no change.
+
+```yaml
+targets:
+  web:
+    hooks:
+      afterScenario:
+        - cmd: "sh -c 'a11y-check --out /tmp/a11y-$BAJUTSU_WORKER.html'"
+          annotate: Accessibility
+          files: ["/tmp/a11y-$BAJUTSU_WORKER.html"]
+```
+
+`report.html` shows each such entry in a panel titled "Annotations (not part of the verdict)". An
+`afterScenario` entry appears in its scenario's section, and an `afterRun` entry at run level. A row
+holds the name, the entry's label, how the command ended, and links to the log and the files.
+Bajutsu reads neither the log nor the files. The JUnit and Common Test Report Format (CTRF) outputs
+carry no annotation. An entry that `on` or `when` skipped, or that a spent teardown budget left out,
+has no row.
+
+| What happened | Effect on the verdict |
+|---|---|
+| Exit code 0, a nonzero exit code, or a `timeout` | None |
+| The worker's policy refuses the command, or `use` names no command | The entry fails |
+| The command cannot start, for example because the executable is missing | The entry fails |
+| The `$BAJUTSU_OUTPUT` file is malformed or unreadable | The entry fails |
+
+A broken reviewing tool thus leaves the run passing. A reader notices it through the exit code and
+the log. A team that requires the tool to run checks that in a separate entry without `annotate`.
+
+`files` takes file paths alone, with these rules:
+
+| Aspect | Rule |
+|---|---|
+| Path | A file anywhere. The entry's `cwd` is the base of a relative path. Without one, and for a `use` entry, the base is the declaring file's directory |
+| Variables | A path expands the `BAJUTSU_*` variables of the entry. Parallel workers can thus avoid one shared path. A path naming any other one collects nothing, and the row names it. Examples are the output file's variable and the worker's own |
+| Kind | Regular files alone. No symbolic link, directory, or glob |
+| Size | 32 MiB per file at most. The row shows why a larger one was left out |
+| Missing file | The row shows why. The verdict stays the same |
+| Old file | Bajutsu copies what sits at the path, so the command removes any earlier output |
+| Masking | A UTF-8 text file gets secrets masked. Any other file stays as it is, and the row says "not masked" |
+
+The worker copies the files into `annotations/` in the run directory. Its policy must run command
+lines of the entry's source outside any container
+([self-hosting](self-hosting.md#which-config-commands-a-worker-runs-be-0492)). Otherwise the worker
+collects nothing, even for a `use` entry. Examples are `sandbox` and a mode that refuses command
+lines. The row says why.
+
+An attached file may hold any HTML. The `serve` command sends such a file with a
+`Content-Security-Policy: sandbox` header. Its scripts thus cannot act with the authority of the
+server.
+Object storage cannot set that header, so a file served from there downloads instead of opening.
 
 ### Environment-specific settings (`runsOn.ignoredSettings`, BE-0467)
 

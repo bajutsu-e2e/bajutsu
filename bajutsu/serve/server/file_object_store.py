@@ -312,7 +312,12 @@ class FileObjectStore:
             params["ct"] = content_type
         return f"{self._base_url}{SIGNED_STORE_PREFIX}{quote(key)}?{urlencode(params)}"
 
-    def presigned_url(self, key: str) -> str:
+    def presigned_url(
+        self,
+        key: str,
+        *,
+        download: bool = False,  # noqa: ARG002 - the route behind this URL already sandboxes all
+    ) -> str:
         return self._signed_url("GET", key, "", self._ttl)
 
     def presigned_put_url(self, key: str, *, content_type: str = "", ttl: int = _PUT_TTL) -> str:

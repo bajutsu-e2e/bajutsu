@@ -80,7 +80,7 @@ class _FakeStore(FakeObjectStore):
     """The shared in-memory store for the baseline-URL lease tests (BE-0160): a GET URL namespaced
     for this suite, and a listing in a stable order so an assertion can compare it directly."""
 
-    def presigned_url(self, key: str) -> str:
+    def presigned_url(self, key: str, *, download: bool = False) -> str:
         return f"https://signed.example/get/{key}"
 
     def list_keys(self, prefix: str) -> list[str]:

@@ -71,8 +71,10 @@ class GCSObjectStore:
         kw = {"content_type": content_type} if content_type else {}
         self._bucket.blob(key).upload_from_filename(str(path), **kw)
 
-    def presigned_url(self, key: str) -> str:
+    def presigned_url(self, key: str, *, download: bool = False) -> str:
+        disposition = {"response_disposition": "attachment"} if download else {}
         url: str = self._bucket.blob(key).generate_signed_url(
+            **disposition,
             version="v4",
             expiration=timedelta(seconds=self._ttl),
             method="GET",

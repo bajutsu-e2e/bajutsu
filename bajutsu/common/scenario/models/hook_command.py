@@ -334,6 +334,11 @@ class HookCommand(_Model):
     mask: bool = False
     # Runs the entry only where the condition holds (BE-0497, BE-0513); absent, it always runs.
     when: HookWhen | None = None
+    # The name the report's annotation panel shows (BE-0546). An entry that carries it reviews the
+    # run from outside the verdict: its exit code and its timeout fail nothing. `after` lists only.
+    annotate: str | None = None
+    # Files the command wrote, copied into the run directory and linked beside the annotation.
+    files: list[str] = Field(default_factory=list)
     # Set by `hooks` component expansion (BE-0512): a component's names are scoped to its target, and
     # an alias qualifies them.
     origin: Annotated[HookOrigin | None, SkipJsonSchema()] = Field(default=None, alias="_origin")
@@ -348,6 +353,14 @@ class HookCommand(_Model):
         if "when" in self.model_fields_set and self.when is None:
             # `when:` with its body commented out would otherwise widen the entry to every scenario.
             raise ValueError(_EMPTY_WHEN)
+        if "annotate" in self.model_fields_set and not (self.annotate or "").strip():
+            raise ValueError("a hook entry's `annotate` needs a name: a non-empty string")
+        if self.files and self.annotate is None:
+            raise ValueError(
+                "a hook entry's `files` needs `annotate`: the files attach to an annotation"
+            )
+        if any(not path.strip() for path in self.files):
+            raise ValueError("a hook entry's `files` cannot hold an empty path")
         if self.cmd is not None and not self.cmd.strip():
             raise ValueError("a hook entry's `cmd` cannot be empty")
         if self.name is not None and (why := invalid_hook_name(self.name)) is not None:
@@ -371,16 +384,21 @@ class HookCommand(_Model):
 
 
 def reject_outcome_on_before(entries: Iterable[HookCommand], where: str) -> None:
-    """Fail a `before` entry that sets `on`, which has no verdict to answer yet.
+    """Fail a `before` entry that sets `on` or `annotate`, the keys of an `after` list alone.
 
     Raises:
-        ValueError: An entry of *entries* sets `on`.
+        ValueError: An entry of *entries* sets `on` or `annotate`.
     """
     for i, entry in enumerate(entries):
         if "on" in entry.model_fields_set:
             raise ValueError(
                 f"{where}[{i}] cannot set `on`: no verdict exists before the thing it precedes, so "
                 "`on` belongs to afterRun / afterScenario"
+            )
+        if "annotate" in entry.model_fields_set:
+            raise ValueError(
+                f"{where}[{i}] cannot set `annotate`: an annotation reviews what already ran, so "
+                "it belongs to afterRun / afterScenario"
             )
 
 

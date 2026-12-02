@@ -608,6 +608,8 @@ tr.visrow>td{background:#fafafb}
 .nalist li{margin:.15rem 0;font-size:.8rem}
 .naname{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;margin-right:.6rem}
 .nareason{color:var(--mut);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap}
+.annotations li>*{margin-right:.6rem}
+.scn>.annotations{margin:0 .9rem .9rem}
 .scoord{font:400 .78rem/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--mut)}
 .chip.nachip{background:#5f6368;color:#fff}
 /* Dark mode — flip the palette variables, then the hardcoded light backgrounds and the

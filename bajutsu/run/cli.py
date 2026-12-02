@@ -3061,6 +3061,8 @@ def _run_cell(
             cancelled=plan.cancelled,
             step_gate=plan.step_gate,
             hooks=plan.hooks,
+            # Keeps one cell's hook logs and attached files from overwriting another's (BE-0546).
+            evidence_prefix=prefix,
             conditions=plan.conditions,
         )
     finally:

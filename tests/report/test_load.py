@@ -108,9 +108,10 @@ def test_round_trip_through_manifest_is_lossless() -> None:
 
 def test_manifest_carries_schema_version_and_source_name() -> None:
     data = manifest_dict("r1", [_result()], source_name="smoke.yaml")
-    # bumped for the `redact.patterns` match counts (v23, BE-0539), after a `press` actuation's
-    # key and count (v22, BE-0527) and a `parallel` step's per-request records (v21, BE-0522)
-    assert data["schemaVersion"] == 23
+    # bumped for a scenario's `evidence_prefix` (v24, BE-0546), after the `redact.patterns` match
+    # counts (v23, BE-0539), a `press` actuation's key and count (v22, BE-0527) and a `parallel`
+    # step's per-request records (v21, BE-0522)
+    assert data["schemaVersion"] == 24
     assert data["sourceName"] == "smoke.yaml"
 
 

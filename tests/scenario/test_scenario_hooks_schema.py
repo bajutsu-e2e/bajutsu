@@ -115,3 +115,8 @@ def test_a_target_cannot_take_the_reserved_scenario_level_name() -> None:
         load_config(
             "targets:\n  _scenario:\n    platform: web\n    subject: {url: 'http://127.0.0.1/'}\n"
         )
+
+
+def test_a_before_entry_cannot_set_annotate() -> None:
+    with pytest.raises(ValueError, match="cannot set `annotate`"):
+        load_scenarios(_scenario("    beforeScenario: [{cmd: x, annotate: n}]\n"))
