@@ -712,3 +712,26 @@ def test_an_interrupt_condition_with_an_invalid_css_string_fails_the_run() -> No
     assert result.ok is False
     assert result.failure is not None
     assert "invalid css selector" in result.failure
+
+
+# --- a `css` key in free-form data is not a selector ---
+
+
+_THEME_BODY = {"request": {"path": "/api/theme", "body": {"css": "dark"}}}
+
+
+def test_preflight_ignores_a_css_key_inside_a_request_matcher_body() -> None:
+    sc = Scenario.model_validate(
+        {"name": "n", "steps": [{"assert": [_THEME_BODY]}], "expect": [_THEME_BODY]}
+    )
+    assert capability_preflight._css_selector_locations(sc) == []
+
+
+def test_native_codegen_ignores_a_css_key_inside_a_request_matcher_body() -> None:
+    from bajutsu.codegen.common import reject_css, reject_css_assertion
+
+    reject_css(_step({"assert": [_THEME_BODY]}), "native")
+    reject_css_assertion(
+        Scenario.model_validate({"name": "n", "steps": [], "expect": [_THEME_BODY]}).expect[0],
+        "native",
+    )

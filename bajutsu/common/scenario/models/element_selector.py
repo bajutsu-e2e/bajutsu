@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any, Self
 
-from pydantic import model_validator
+from pydantic import BaseModel, model_validator
 
 from bajutsu.common.scenario.models.selector import Selector
 
@@ -86,3 +86,27 @@ class ElementSelector(Selector):
                 f" (BE-0525): {self.css!r}"
             )
         return self
+
+
+def find_css(node: object, *, skip: frozenset[str] = frozenset()) -> str | None:
+    """The first `css` string any `ElementSelector` inside `node` carries, or None (BE-0542).
+
+    Walks the typed models, so only a field declared as a selector counts. A dumped dictionary would
+    also match a `css` key inside a free-form matcher (`request` / `event` `body`, a `push` payload,
+    `httpRequest` headers), which is data, not a selector. `skip` names fields to leave unvisited,
+    such as the nested step lists a caller visits at their own paths.
+    """
+    if isinstance(node, ElementSelector):
+        return node.css
+    if isinstance(node, BaseModel):
+        return next(
+            (
+                c
+                for name, v in node
+                if name not in skip and (c := find_css(v, skip=skip)) is not None
+            ),
+            None,
+        )
+    if isinstance(node, list):
+        return next((c for v in node if (c := find_css(v, skip=skip)) is not None), None)
+    return None

@@ -88,7 +88,7 @@ from bajutsu.common.scenario.models.assertions import (
     Wait,
     WaitRequest,
 )
-from bajutsu.common.scenario.models.element_selector import ElementSelector
+from bajutsu.common.scenario.models.element_selector import ElementSelector, find_css
 from bajutsu.common.scenario.models.evidence import (
     CaptureRule,
     Network,
@@ -248,6 +248,7 @@ __all__ = [
     "check_interrupt_entries",
     "compile_redact_regex",
     "default_replacement",
+    "find_css",
     "screen_entries",
     "system_alert_entries",
     "tip_kit_entry",

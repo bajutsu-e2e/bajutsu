@@ -6,7 +6,7 @@ import math
 import re
 from typing import Any
 
-from bajutsu.common.scenario import Assertion, Interrupt, InterruptEntry, Scenario, Step
+from bajutsu.common.scenario import Assertion, Interrupt, InterruptEntry, Scenario, Step, find_css
 from bajutsu.common.scenario.models.actions import bypass_hint
 
 from .code_generator import CodeGenerator
@@ -279,24 +279,13 @@ def indent_lines(lines: list[str], levels: int = 1) -> list[str]:
     return [f"{pad}{line}" if line else "" for line in lines]
 
 
-def _has_css(node: object) -> str | None:
-    """The first `css` string anywhere in a dumped model, or None."""
-    if isinstance(node, dict):
-        if node.get("css") is not None:
-            return str(node["css"])
-        return next((c for v in node.values() if (c := _has_css(v)) is not None), None)
-    if isinstance(node, list):
-        return next((c for v in node if (c := _has_css(v)) is not None), None)
-    return None
-
-
 def reject_css(step: Step, target: str) -> None:
     """Fail loudly on a `css` selector in any position, which only the web resolves (BE-0525, BE-0542).
 
     A native test has no DOM to run CSS against, so no locator is faithful; a TODO would let a
     generated file look complete while it skips the step.
     """
-    css = _has_css(step.model_dump(by_alias=True, exclude_none=True))
+    css = find_css(step)
     if css is not None:
         raise CodegenError(f"{target} codegen does not support a css selector (web only): {css!r}")
 
@@ -307,7 +296,7 @@ def reject_css_assertion(assertion: Assertion, target: str) -> None:
     Without it, the native generators would write an assertion that cannot fail: a `css` selector
     renders as an unsupported placeholder, so a negated `exists` or a `count equals: 0` always passes.
     """
-    css = _has_css(assertion.model_dump(by_alias=True, exclude_none=True))
+    css = find_css(assertion)
     if css is not None:
         raise CodegenError(f"{target} codegen does not support a css selector (web only): {css!r}")
 
