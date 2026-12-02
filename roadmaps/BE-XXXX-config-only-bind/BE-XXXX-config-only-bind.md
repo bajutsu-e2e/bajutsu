@@ -84,7 +84,7 @@ The UI and the run gate read one source.
 
 Five job kinds read the bound tree.
 Four are `run`, `record`, `crawl`, and `triage`.
-The fifth is the fan-out of a run set (`POST /api/runs/set`). Each checks the missing legs of its target before dispatch. Each kind checks the legs it reads. The `triage` kind reads scenarios alone, so a missing binary never refuses it.
+The fifth is the fan-out of a run set (`POST /api/run-set`). Each checks the missing legs of its target before dispatch. Each kind checks the legs it reads. The `triage` kind reads scenarios alone, so a missing binary never refuses it.
 
 A missing leg passes the check in three cases.
 

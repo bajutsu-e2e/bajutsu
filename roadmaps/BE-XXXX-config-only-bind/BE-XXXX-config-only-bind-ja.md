@@ -79,7 +79,7 @@ UI と run のゲートは、同じ情報源を読みます。
 
 ### 不足 leg に対する run を拒否する
 
-ツリーを読むジョブ種別は 5 つあります。`run`、run set の fan-out（`POST /api/runs/set`）、`record`、`crawl`、`triage` です。
+ツリーを読むジョブ種別は 5 つあります。`run`、run set の fan-out（`POST /api/run-set`）、`record`、`crawl`、`triage` です。
 各種別は、ディスパッチの前に、自分の target の不足 leg を確認します。
 種別ごとに、読む leg だけを確認します。`triage` はシナリオだけを読むので、バイナリの不足で拒否されることはありません。
 
