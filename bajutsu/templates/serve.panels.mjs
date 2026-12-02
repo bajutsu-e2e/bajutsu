@@ -661,6 +661,16 @@ function renderComposeZone(kind){
   el.classList.toggle('inherited',!!s.inherited);
   if(clr)clr.hidden=false;
 }
+// Beside each drop zone, name the target that still needs that leg (BE-0552). textContent: the
+// target name comes from the bound config.
+function renderComposeMissing(missing){
+  ['scenarios','binary'].forEach(kind=>{
+    const el=$('#cmp-'+kind+'-missing');if(!el)return;
+    const names=(Array.isArray(missing)?missing:[]).filter(m=>m&&m.leg===kind).map(m=>m.target);
+    el.hidden=!names.length;
+    el.textContent=names.length?'missing for target '+names.join(', ')+' — runs that read it stay off until it is composed':'';
+  });
+}
 function clearComposeZone(kind){
   composeState[kind]=null;renderComposeZone(kind);
   const err=$('#cmp-error');if(err)err.hidden=true;
@@ -673,6 +683,7 @@ async function seedComposeFromCurrent(){
   let d;
   try{d=await getJSON('/api/compose/current',null);}catch(e){return;}
   if(!d||typeof d!=='object'||!d.artifacts||typeof d.artifacts!=='object')d={artifacts:{}};
+  renderComposeMissing(d.missing);
   COMPOSE_KINDS.forEach(kind=>{
     const cur=composeState[kind];
     if(cur&&!cur.inherited)return;  // in-session upload/overwrite — keep it
@@ -732,6 +743,7 @@ async function composeAndLoad(){
     const d=await postJSON('/api/compose',body,{error:'compose failed'});
     if(!d||d.error){meta.hidden=true;err.textContent=(d&&d.error)||'compose failed';err.hidden=false;return;}
     meta.textContent='Composed and bound '+((d.targets||[]).length)+' target(s)';
+    renderComposeMissing(d.missing);
     // The bind just succeeded — keep the zones as the new inherited seed for the next open.
     COMPOSE_KINDS.forEach(kind=>{if(composeState[kind])composeState[kind]={...composeState[kind],inherited:true,reused:true};renderComposeZone(kind);});
     setCfgName(d.config,true);closeFs();await loadShared();

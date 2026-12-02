@@ -39,6 +39,7 @@ from bajutsu.serve.operations._common import (
     no_worker_notice,
 )
 from bajutsu.serve.operations.config import FS_DISABLED_ERROR, launch_label
+from bajutsu.serve.operations.missing_legs import blocked_kinds, bound_missing
 from bajutsu.serve.operations.runs import sweep_expired_trash
 from bajutsu.serve.orgs import DEFAULT_ORG
 from bajutsu.serve.server.db import (
@@ -48,7 +49,7 @@ from bajutsu.serve.server.db import (
     ended_cancelled,
     group_conclusion,
 )
-from bajutsu.serve.state import ServeState
+from bajutsu.serve.state import ConfigBinding, ServeState
 
 _REPORT_SUFFIX = "/report.html"
 
@@ -110,7 +111,23 @@ def list_targets_payload(
         names = list_targets(binding.config)
     else:
         names = sorted(state.targets_for(state.org_of(actor), session))
-    return [{"name": n, "backend": _primary_backend(config, n)} for n in names], 200
+    # A composed bind that lacks a leg reports it, with the job kinds it blocks, so the run controls
+    # can say why they are inactive to a viewer who cannot read `/api/compose/current` (BE-0552).
+    return [
+        {
+            "name": n,
+            "backend": _primary_backend(config, n),
+            **_missing_view(binding, n),
+        }
+        for n in names
+    ], 200
+
+
+def _missing_view(binding: ConfigBinding, target: str) -> dict[str, Any]:
+    legs = [row["leg"] for row in bound_missing(binding) if row["target"] == target]
+    if not legs:
+        return {}
+    return {"missing": legs, "blocked": blocked_kinds(binding, target)}
 
 
 def browse_fs(state: ServeState, sub: str | None) -> tuple[Any, int]:

@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0552](BE-0552-config-only-bind.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0552") |
 | Topic | Configuration sourcing |
 | Related | [BE-0268](../BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts.md), [BE-0325](../BE-0325-compose-incremental-artifact-upload/BE-0325-compose-incremental-artifact-upload.md), [BE-0431](../BE-0431-job-scoped-artifact-override/BE-0431-job-scoped-artifact-override.md), [BE-0510](../BE-0510-serve-run-import/BE-0510-serve-run-import.md), [BE-0545](../BE-0545-serve-evidence-tab/BE-0545-serve-evidence-tab.md) |
@@ -169,11 +169,11 @@ The zone concerns evidence intake and not the config bind, so a separate item sh
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Bind a config without its other legs.
-- [ ] Report what is missing.
-- [ ] Refuse a run against a missing leg, and pin override placement into an absent directory with a test.
-- [ ] Show the state in the UI.
-- [ ] Documentation: `docs/web-ui.md`, `docs/architecture.md`, and their `docs/ja/` mirrors.
+- [x] Bind a config without its other legs.
+- [x] Report what is missing.
+- [x] Refuse a run against a missing leg, and pin override placement into an absent directory with a test.
+- [x] Show the state in the UI.
+- [x] Documentation: `docs/web-ui.md`, `docs/architecture.md`, and their `docs/ja/` mirrors.
 
 ## References
 

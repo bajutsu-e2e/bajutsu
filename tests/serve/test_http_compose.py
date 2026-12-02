@@ -312,7 +312,7 @@ def test_compose_current_empty_when_nothing_composed_is_bound(tmp_path: Path) ->
 
     server, port = _serve(_state(tmp_path))
     try:
-        assert _get_json(port, "/api/compose/current") == {"artifacts": {}}
+        assert _get_json(port, "/api/compose/current") == {"artifacts": {}, "missing": []}
     finally:
         server.shutdown()
         server.server_close()
@@ -360,7 +360,7 @@ def test_compose_current_empty_for_another_orgs_bind(tmp_path: Path) -> None:
     assert status == 200 and state.binding.upload is not None
     state.binding.upload.org = "other-org"
     body, code = ops.compose_current(state)
-    assert code == 200 and body == {"artifacts": {}}
+    assert code == 200 and body == {"artifacts": {}, "missing": []}
 
 
 def test_compose_overwrite_one_leg_over_inherited_triple(tmp_path: Path) -> None:

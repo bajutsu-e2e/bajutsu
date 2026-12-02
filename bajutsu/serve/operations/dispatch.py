@@ -12,7 +12,7 @@ import tempfile
 import uuid
 import zipfile
 import zlib
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import replace
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -65,6 +65,7 @@ from bajutsu.serve.helpers import (
 from bajutsu.serve.operations._common import _device_args, _resolve_org_or_forbid
 from bajutsu.serve.operations.composition import scenarios_zip_strays
 from bajutsu.serve.operations.config import launch_label, resolve_provider_env
+from bajutsu.serve.operations.missing_legs import refusal as missing_leg_refusal
 from bajutsu.serve.operations.upload import _fetch_artifact, artifact_presence, named_bundle
 from bajutsu.serve.scenarios import Runnable, ScenarioScope
 from bajutsu.serve.server.object_store import upload_store_key
@@ -482,6 +483,24 @@ def _provenance(
     return merged or None
 
 
+def _missing_leg_refusal(
+    binding: ConfigBinding, target: str, kind: str, supplied: Collection[str] = ()
+) -> tuple[Any, int] | None:
+    """The 400 a *kind* job gets when the bound composition lacks a leg it reads (BE-0552).
+
+    Runs before any queueing, so the error sits at the request. A job-scoped override brings its own
+    leg (*supplied*). A bundle or Git bind carries its whole tree and never reports a gap.
+    """
+    why = missing_leg_refusal(binding, target, kind, supplied=supplied)
+    return ({"error": why}, 400) if why is not None else None
+
+
+def _overridden_legs(overrides: ArtifactOverrides | None) -> set[str]:
+    if overrides is None:
+        return set()
+    return {kind for kind in ("binary", "scenarios") if getattr(overrides, kind) is not None}
+
+
 def _with_named_bundle(
     state: ServeState,
     body: dict[str, Any],
@@ -569,7 +588,7 @@ def start_run(
 # Each return is a distinct validation guard's HTTP status — the early-return shape RET505 asks for
 # (BE-0386), the same reason `start_run_set` below carries this suppression. Those same guards are
 # what push the complexity count past the ceiling, so C901 is exempted for the same reason.
-def _start_run(  # noqa: C901, PLR0911
+def _start_run(  # noqa: C901, PLR0911, PLR0912
     state: ServeState,
     body: dict[str, Any],
     *,
@@ -591,6 +610,8 @@ def _start_run(  # noqa: C901, PLR0911
     overrides, override_err = _artifact_overrides(state, body, cfg, target, org)
     if override_err:
         return override_err
+    if refused := _missing_leg_refusal(binding, target, "run", _overridden_legs(overrides)):
+        return refused
     runnable: Runnable | None
     if overrides is not None and overrides.scenarios is not None:
         runnable, scenario_err = _override_runnable(
@@ -1324,6 +1345,8 @@ def _start_run_set(  # noqa: C901, PLR0911, PLR0912
     org, forbidden = _resolve_org_or_forbid(state, target, actor, session, machine_org)
     if forbidden:
         return forbidden
+    if refused := _missing_leg_refusal(binding, target, "run-set"):
+        return refused
     scope = state.for_org(org).scenarios.scope(target, session=session, org=org)
     if scope is None:
         return {"error": f"target '{target}' has no scenarios dir"}, 400
@@ -1562,6 +1585,8 @@ def start_record(
     org, forbidden = _resolve_org_or_forbid(state, target, actor, session)
     if forbidden:
         return forbidden
+    if refused := _missing_leg_refusal(binding, target, "record"):
+        return refused
     scope = state.for_org(org).scenarios.scope(target, session=session, org=org)
     if scope is None:
         return {"error": f"target '{body['target']}' has no scenarios dir"}, 400
@@ -1644,6 +1669,8 @@ def start_crawl(
     # checks here before the CLI's target-listing error can reach the job log.
     if unknown := unknown_target_error(cfg, target):
         return {"error": unknown}, 400
+    if refused := _missing_leg_refusal(binding, target, "crawl"):
+        return refused
     # Two ways to warm-start an existing run (both take its runId from the UI): resume one pruned
     # branch tapped in the graph, or continue the whole remaining frontier (BE-0181). They're
     # mutually exclusive — one names a single branch, the other means "everything left". Anything

@@ -64,7 +64,7 @@ let targets=[],sims=[];
 export let aiAvailable=false;
 // Toggle a run/stop button pair between idle and running (amber + spinner via the .running class).
 function setBusy(btn,stop,on,busyLabel){
-  btn.classList.toggle('running',on);btn.disabled=on;btn.textContent=on?busyLabel:btn.dataset.idle;
+  btn.classList.toggle('running',on);btn.disabled=on||!!btn.dataset.legBlocked;btn.textContent=on?busyLabel:btn.dataset.idle;
   stop.hidden=!on;stop.disabled=false;stop.textContent='Stop';
 }
 // Ask the server to abort a running job; the live stream then sees it finish and resets the UI.
@@ -969,7 +969,7 @@ async function refreshAiAvailability(){
   [['#rec-aigate','#rec-go'],['#crawl-aigate','#crawl-go']].forEach(([gate,btn])=>{
     const g=$(gate);
     if(g){g.hidden=ok;if(!ok)g.innerHTML='<b>This needs Claude.</b> '+esc(hint)+' <button class="link" type="button" data-open-settings>Open Settings</button>';}
-    const b=$(btn);if(b)b.disabled=!ok;
+    const b=$(btn);if(b)b.disabled=!ok||!!b.dataset.legBlocked;
   });
 }
 // One delegated listener: the gate banner's "Open Settings" button is re-created on every refresh.
@@ -1127,6 +1127,7 @@ async function loadShared(){
   const opts=targets.map(a=>{const n=typeof a==='string'?a:a.name,b=typeof a==='string'?'':(a.backend||'');
     return `<option value="${esc(n)}" data-backend="${esc(b)}">${esc(n)}</option>`;}).join('');
   $('#target').innerHTML=opts;$('#rec-target').innerHTML=opts;$('#crawl-target').innerHTML=opts;$('#au-target').innerHTML=opts;$('#cov-target').innerHTML=opts;
+  applyLegGate();
   syncPlatform('#panel-run','#target');
   syncPlatform('#panel-record','#rec-target');
   syncPlatform('#panel-crawl','#crawl-target');
@@ -1137,6 +1138,39 @@ async function loadShared(){
   refreshAiAvailability();  // a newly-bound config's ai.keyEnv can change reachability
   loadScenarioSecrets();  // a newly-bound config declares its own `secrets:` — refresh the panel (BE-0274)
 }
+// ---- Missing legs of a composed bind (BE-0552): a config can bind before its scenarios and binary
+// arrive. `/api/targets` reports, per target, which job kinds that blocks and why — the same
+// derivation the server's dispatch gate uses, so a control never reads active for a job the server
+// would refuse. The reason sits beside the button with a link back to Compose & load.
+const LEG_CONTROLS=[
+  {select:'#target',btn:'#go',kind:()=>($('#fanout')&&$('#fanout').checked)?'run-set':'run'},
+  {select:'#rec-target',btn:'#rec-go',kind:()=>'record'},
+  {select:'#crawl-target',btn:'#crawl-go',kind:()=>'crawl'},
+];
+function applyLegGate(){
+  LEG_CONTROLS.forEach(c=>{
+    const sel=$(c.select),btn=$(c.btn);if(!sel||!btn)return;
+    const t=(Array.isArray(targets)?targets:[]).find(x=>typeof x!=='string'&&x.name===sel.value);
+    const why=(t&&t.blocked&&t.blocked[c.kind()])||'';
+    let note=document.getElementById(btn.id+'-leg');
+    if(!why){
+      delete btn.dataset.legBlocked;
+      if(note)note.hidden=true;
+      if(!btn.classList.contains('running'))btn.disabled=false;
+      return;
+    }
+    btn.dataset.legBlocked=why;btn.disabled=true;btn.title=why;
+    if(!note){note=document.createElement('div');note.id=btn.id+'-leg';note.className='ai-gate';note.dataset.testid=btn.id.replace(/^#/,'')+'.leg-gate';btn.insertAdjacentElement('beforebegin',note);}
+    note.hidden=false;
+    // textContent for the reason (it carries a target name from config), a button for the link.
+    note.textContent=why+'. ';
+    const link=document.createElement('button');link.type='button';link.className='link';link.dataset.openCompose='';link.textContent='Open Compose & load';
+    note.appendChild(link);
+  });
+}
+document.addEventListener('click',e=>{if(e.target.closest('[data-open-compose]'))openFs();});
+['#target','#rec-target','#crawl-target'].forEach(sel=>{const el=$(sel);if(el)el.addEventListener('change',applyLegGate);});
+{const fo=$('#fanout');if(fo)fo.addEventListener('change',applyLegGate);}
 // Scenarios come from the selected target's configured dir, so reload when the Replay target changes.
 async function loadScenarios(){
   const target=$('#target').value;

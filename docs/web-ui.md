@@ -259,6 +259,29 @@ The [CLI reference](cli.md#serve) documents the full behavior of each source:
 
 The server binds one config at a time, and opening another config replaces the bound one.
 
+### Binding a config before its scenarios and binary
+
+**Compose & load** ([BE-0552](../roadmaps/BE-0552-config-only-bind/BE-0552-config-only-bind.md))
+accepts a config alone. Drop the config zone and press **Compose & load**; the scenarios and the
+app binary can follow later, each on its own schedule. After the bind, the panel shows
+`missing for target <name>` beside the scenarios and binary zones for each part the config names and
+no artifact fills.
+
+A job that reads a missing part is refused, so a half-built tree never runs:
+
+- The **Run**, **Generate** (Record), and **Start** (Crawl) buttons stay inactive. Each states the
+  reason, such as `target 'ios' needs a binary artifact`, with an **Open Compose & load** link.
+- A direct `POST /api/run` (or `record`, `crawl`, `run-set`, `triage`) answers `400` with the same
+  message, and no job is queued. Each kind checks only the parts it reads: triage reads scenarios
+  alone, and record and crawl read the binary alone.
+- A single run, record, or crawl on a target that declares `subject.build` needs no binary, since
+  the worker builds the app. A fan-out never builds, so it still needs one.
+- A job-scoped override (`binaryArtifact`, `scenariosArtifact`) supplies its own part for that one
+  run.
+
+Open the panel again and drop the missing artifacts. The controls become active as soon as the
+compose succeeds, with no restart. The **Evidence** tab needs no bound parts at all.
+
 ### Confirming what is bound
 
 Click **View** (beside the config name) to see the exact config the tabs run from. The dialog opens

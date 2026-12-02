@@ -196,6 +196,28 @@ run の開始に合わせてこのタイルに加わり、閉じる操作に合�
 バンドルのサンドボックス化と zip-slip 対策、`--root` への封じ込めです。bind できる config は同時に
 1 つだけで、別の config を開くと、bind 中の config と置き換わります。
 
+### scenario とバイナリより先に config をバインドする
+
+**Compose & load**（[BE-0552](../../roadmaps/BE-0552-config-only-bind/BE-0552-config-only-bind-ja.md)）は、
+config だけでも受け付けます。config のゾーンに置いて **Compose & load** を押してください。scenario とアプリの
+バイナリは、あとから別々のタイミングで追加できます。バインド後、config が指していながらどのアーティファクトも
+埋めていない部品について、scenarios と binary のゾーンの隣に `missing for target <name>` と表示します。
+
+不足している部品を読む job は拒否するため、中途半端なツリーで run が走ることはありません。
+
+- **Run**、**Generate**（Record）、**Start**（Crawl）の各ボタンは無効のままです。それぞれ
+  `target 'ios' needs a binary artifact` のような理由と、**Open Compose & load** へのリンクを表示します。
+- `POST /api/run`（および `record`、`crawl`、`run-set`、`triage`）を直接送った場合も、同じメッセージで `400` を
+  返し、job はキューに入りません。種別ごとに読む部品だけを確認します。triage は scenarios だけ、record と
+  crawl は binary だけを読みます。
+- `subject.build` を宣言している target では、単発の run、record、crawl にバイナリは要りません。worker が
+  アプリをビルドするためです。fan-out はビルドしないので、バイナリが必要です。
+- job 単位の差し替え（`binaryArtifact`、`scenariosArtifact`）は、その 1 回の run に限って、その部品を自分で
+  供給します。
+
+パネルを開き直して、不足しているアーティファクトを置いてください。合成が成功すると、再起動なしでボタンが
+有効になります。**Evidence** タブは、バインドされた部品がなくても使えます。
+
 ### バインドしている config を確認する
 
 config 名の隣の **View** を押すと、タブが実際に動かしている config を確認できます。ダイアログは最初に

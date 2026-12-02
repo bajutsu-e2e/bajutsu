@@ -16,8 +16,9 @@ each target's `scenarios` field names, so dropping one `smoke.yaml` composes wit
 the two are told apart by content (`zipfile.is_zipfile`), never by filename.
 
 `validate_bundle_config` (BE-0073/BE-0051's path-confinement + loadable-config check) is reused
-unmodified; the new check here is *coherence*: a config field that needs an artifact the caller
-didn't supply is rejected before the tree is ever handed to a run, never silently half-filled
+unmodified; the new check here is *coherence*: an artifact that lands in the wrong place is rejected.
+An artifact the caller did not supply is not an error at bind time (BE-0552): `missing_legs` reports
+it and the run gate refuses a job that reads it, so a run on a half-built tree stays refused
 (directive 2)."""
 
 from __future__ import annotations
@@ -26,6 +27,7 @@ import re
 import shutil
 import tempfile
 import zipfile
+from collections.abc import Collection
 from pathlib import Path, PurePosixPath
 
 from bajutsu.common.config import Effective, WebConfig, load_config_file, resolve
@@ -46,8 +48,8 @@ _ZIP_SUFFIXES = frozenset({".app"})
 
 
 class CompositionError(ValueError):
-    """A triple could not be composed into a coherent tree: a config field names an artifact the
-    caller didn't supply, or a supplied artifact doesn't extract/place cleanly. A `ValueError`
+    """A triple could not be composed into a coherent tree: a supplied artifact doesn't
+    extract/place cleanly. A `ValueError`
     subclass so callers' `except ValueError` covers it, mirroring `BundleError`."""
 
 
@@ -83,8 +85,7 @@ def _place_scenarios_and_binaries_and_check_coherence(
     binary_path: Path | None,
 ) -> None:
     """Place the single-file `scenarios` artifact and the `binary` artifact where each target's config
-    names them, and reject the triple if a target needs an artifact the caller didn't supply or the
-    supplied artifact didn't land at the expected path. A zip `scenarios` artifact is already unzipped
+    names them, and reject the triple if a supplied artifact didn't land at the expected path. A zip `scenarios` artifact is already unzipped
     at the root by the caller and only checked for existence here (catching e.g. an extra wrapping
     folder — no "one level down" tolerance, unlike a legacy bundle); a single-YAML artifact is written
     into the config-named directory instead, since the target is unknown until the config loads.
@@ -95,9 +96,9 @@ def _place_scenarios_and_binaries_and_check_coherence(
     placed: set[Path] = set()
     for name in cfg.targets:
         eff = resolve(cfg, name).rebased(root)
-        if eff.evidence_dirs.scenarios is not None:
-            if scenarios_path is None:
-                raise CompositionError(f"target {name!r} needs a scenarios artifact")
+        # An unsupplied leg stays unfilled (BE-0552): the bind records no readiness, `missing_legs`
+        # derives it from the config on each request, and the run gate refuses a job that reads it.
+        if eff.evidence_dirs.scenarios is not None and scenarios_path is not None:
             scenarios_dir = Path(eff.evidence_dirs.scenarios)
             if not scenarios_is_zip:
                 # A single scenario file: the config names a directory, so create it and drop the
@@ -111,10 +112,10 @@ def _place_scenarios_and_binaries_and_check_coherence(
                     f"target {name!r}'s scenarios path {eff.evidence_dirs.scenarios!r} was not found after "
                     "extraction — check the scenarios zip has no wrapping folder"
                 )
-        if isinstance(eff.platform_config, WebConfig) or eff.platform_config.app_path is None:
+        if binary_path is None or isinstance(eff.platform_config, WebConfig):
             continue
-        if binary_path is None:
-            raise CompositionError(f"target {name!r} needs a binary artifact")
+        if eff.platform_config.app_path is None:
+            continue
         target = Path(eff.platform_config.app_path)
         if target not in placed:
             _place_binary(binary_path, target)
@@ -123,6 +124,36 @@ def _place_scenarios_and_binaries_and_check_coherence(
             raise CompositionError(
                 f"target {name!r}'s appPath {target!r} was not found after placement"
             )
+
+
+# The legs a target's config names, each as the field that must be filled for a job to read it.
+MissingLeg = dict[str, str]
+
+
+def missing_legs(config_path: Path, supplied: Collection[str]) -> list[MissingLeg]:
+    """The legs *config_path* names that no *supplied* artifact fills, as `{"target", "leg"}` rows.
+
+    Reads the config alone (app-agnostic, BE-0552), so the list cannot drift from stored state: a
+    target with a scenarios dir needs `scenarios`, one with an `appPath` needs `binary`. An
+    unreadable config reports nothing, since the bind already refused it.
+    """
+    try:
+        cfg = load_config_file(config_path)
+        rows = []
+        for name in cfg.targets:
+            eff = resolve(cfg, name)
+            if eff.evidence_dirs.scenarios is not None and "scenarios" not in supplied:
+                rows.append({"target": name, "leg": "scenarios"})
+            native = eff.platform_config
+            if (
+                not isinstance(native, WebConfig)
+                and native.app_path is not None
+                and "binary" not in supplied
+            ):
+                rows.append({"target": name, "leg": "binary"})
+    except (OSError, ValueError, KeyError):
+        return []
+    return rows
 
 
 def materialize_composition(
@@ -144,7 +175,7 @@ def materialize_composition(
     directory the config names, under *scenarios_filename* normalized to a `*.yaml` basename (default
     `scenario.yaml`). *scenarios_filename* is ignored for a zip.
 
-    Raises `CompositionError` (a config field names an artifact not supplied), `BundleError` (an
+    Raises `CompositionError` (a supplied artifact did not land where the config names it), `BundleError` (an
     invalid zip, zip-slip, or a resource bound crossed while extracting `scenarios`/`binary`), or a
     `load_config_file`/`rebased` failure (`OSError` / `ValueError` / `yaml.YAMLError`). `OSError` and
     `yaml.YAMLError` are not `ValueError` subclasses, so the call site catches the three explicitly
@@ -269,6 +300,7 @@ def place_overrides(
 __all__ = [
     "CompositionError",
     "materialize_composition",
+    "missing_legs",
     "place_overrides",
     "scenarios_zip_strays",
 ]
