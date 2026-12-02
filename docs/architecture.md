@@ -808,7 +808,7 @@ Each red run spent about half an hour of a runner billed at 10x. BE-0361 measure
   - **Visual regression**: `visual` against a baseline, where the `approve` command promotes baselines.
   - `capturePolicy` firing.
   - **Redaction applied** to logs, element trees, and network exchanges before they are written.
-  - **`redact.patterns`** (BE-0539): config-declared regexes that mask data by shape (an email address, a phone number) across every text artifact a run writes, including the AI authoring paths' numbered placeholders. `manifest.json` records each rule's match count, never the matched text.
+  - **`redact.patterns`** (BE-0539): config-declared regexes that mask data by shape (an email address, a phone number) across most of the text a run writes, including the text the AI authoring paths send to a model, where each distinct value gets a numbered placeholder. The `scenario.yaml` snapshot, the crawl's repro files, and the strings Bajutsu reads back to replay a run stay exempt ([evidence](evidence.md#what-redaction-does-not-guarantee)). `manifest.json` records each rule's match count, never the matched text.
 - **The in-app control channel** (BE-0365, iOS) lets `run` change one of BajutsuKit's in-app
   capabilities mid-scenario. The launch env reaches the app only once, at startup, so a capability
   would otherwise keep its launch-time setting for the life of the process. The run loop queues a
