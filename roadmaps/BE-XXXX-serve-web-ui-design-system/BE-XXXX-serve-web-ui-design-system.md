@@ -16,7 +16,7 @@
 
 This item builds a design system for the browser interface of `bajutsu serve`. The system has four parts. The first is one set of design tokens. The second is a catalog of components. The third is a reference page that shows every component in every state. The fourth is a lightweight component method for the front-end code.
 
-The item comes first in a series of three. Two later items build their screens from these parts. They are the evidence library item and the Run, Insights, and Settings item. Neither starts before this item reaches its reference page.
+The item comes first in a series of three. Two later items build their screens from these parts. They are the evidence library item and the Run, Insights, and Settings item. Neither starts before this item selects its component method and builds its reference page.
 
 ## Motivation
 
@@ -46,7 +46,7 @@ The existing token contract in `serve.themes.css` is the base. The item keeps wh
 | Spacing | New: the spacing scale. |
 | Shape | New: rounded corners. |
 
-A token keeps its name once chosen. The theme editor builds its form from the live token contract. A new token appears there with no editor change. A theme dropped in with `--themes` keeps working. A token it omits falls back to the built-in value.
+A token keeps its name once chosen. The theme editor builds its form from the live token contract. A new palette token appears there with no editor change. A type, spacing, or shape token does not. `parse_theme_tokens` sorts every token that is not `--motion-*` into `colors`. The editor then renders that group as palette inputs. The item extends the grouping to the type, spacing, and shape tokens. The server parser and the generated form both change. A theme dropped in with `--themes` keeps working. A token it omits falls back to the built-in value.
 
 ### Sharing tokens with the report
 
@@ -80,7 +80,7 @@ The front end adopts a lightweight component method. The item selects it against
 - It carries the tiling layout, the theme tokens, and the theme editor with no contract rewrite.
 - The Web UI's `serve/handler.py` module allowlist can serve its output.
 
-This item's Progress log records the selection and its reasons before any screen item starts.
+The item selects the method before it builds the catalog. It records the reasons in its Progress log. The method shapes every component and the reference page.
 
 ### Prime directives
 
@@ -102,10 +102,11 @@ The item changes presentation alone. It adds no Large Language Model (LLM) call.
 > (oldest first), linking the PRs.
 
 - [ ] Keep the existing palette, status, and motion tokens. Add the warning and info hues, the type scale, the spacing scale, and the rounded corners. Define Midnight and Daylight in full.
+- [ ] Group the type, spacing, and shape tokens in `parse_theme_tokens` and in the editor form.
 - [ ] Share the token names with `report.css`, with a fallback for a report opened from disk.
+- [ ] Select the component method and record the reasons in the log.
 - [ ] Build the component catalog.
 - [ ] Serve the reference page and add its UI scenario under `demos/serve-ui/`.
-- [ ] Select the component method and record the reasons in the log.
 - [ ] Documentation: `docs/web-ui.md` and its `docs/ja/` mirror.
 
 ## References

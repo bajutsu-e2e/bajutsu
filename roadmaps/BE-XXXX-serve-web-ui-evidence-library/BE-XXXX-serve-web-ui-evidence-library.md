@@ -62,7 +62,7 @@ Selecting a step inside the report dispatches a step-selection event to the embe
 
 ### Action pane and review mode
 
-The right pane shows the selected step's facts and three actions. A user can copy a link to the step. A user can open the scenario in the Author screen at that step. A user can also download the run as a zip. Triage and **Approve as baseline** stay hidden until the user turns on review mode in the header. Review mode is a per-screen toggle. **Approve as baseline** already needs the editor role. This item also adds `POST /api/triage` to the editor tier. A signed-in viewer can call it today, and it writes `triage.json` into the run. The server then enforces both actions of review mode. A user without edit rights never sees an action that changes stored state. That was the intent of BE-0545.
+The right pane shows the selected step's facts and three actions. A user can copy a link to the step. A user can open the scenario in the Author screen at that step. A user can also download the run as a zip. Triage and **Approve as baseline** stay hidden until the user turns on review mode in the header. Review mode is a per-screen toggle. **Approve as baseline** already needs the editor role. This item also adds `POST /api/triage` to the editor tier. A signed-in viewer can call it today, and it writes `triage.json` into the run. The server then enforces both actions of review mode. A user without edit rights never sees an action that changes stored state. BE-0545 hid both controls as a matter of screen layout. It left the role checks untouched. Gating them on the server is this item's own decision.
 
 ### Run comparison
 
