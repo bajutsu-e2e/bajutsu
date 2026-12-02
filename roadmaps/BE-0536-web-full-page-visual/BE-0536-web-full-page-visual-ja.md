@@ -9,6 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0536") |
+| 実装 PR | [#2719](https://github.com/bajutsu-e2e/bajutsu/pull/2719)（単位 1） |
 | トピック | Verification & coverage |
 <!-- /BE-METADATA -->
 
@@ -412,6 +413,10 @@ Playwright の codegen は、現状ではすべての `visual` assertion に対�
 - [ ] テスト
 - [ ] テスト（境界の場合）
 - [ ] ドキュメント
+
+ログ：
+
+- [#2719](https://github.com/bajutsu-e2e/bajutsu/pull/2719) — 単位 1：`visual` の `fullPage` と `fullPageScreenshot` トークンを追加しました。どのバックエンドもこのトークンをまだ宣言しないため、preflight、複数種別での `run` の検査、`hooks.interrupts` の設定検証、評価時の安全策が、撮影の単位が入るまで `fullPage: true` を拒否します。
 
 ## 参考
 
