@@ -1248,7 +1248,8 @@ groupNotify:
 - a sink names a format other than `github-check`. The message names the sink;
 - two sinks share a name;
 - a `github-check` sink exists and `BAJUTSU_GITHUB_APP_ID` or the private key is unset;
-- `BAJUTSU_GITHUB_APP_PRIVATE_KEY_FILE` names no readable file.
+- `BAJUTSU_GITHUB_APP_PRIVATE_KEY_FILE` names no readable file;
+- `BAJUTSU_PUBLIC_URL` holds more than an `http` or `https` origin, such as a path.
 
 **Select the sink in the request.** The workflow adds a `notify` list to `POST /api/run-set`. A
 selection names a sink and never a URL. No request can then make `serve` call an address that
@@ -1288,6 +1289,30 @@ summary lists each of those scenarios:
 Every reason is text a worker or a scenario reported, so the adapter escapes it. A reported error
 cannot split a table row or render Markdown. The summary stops before GitHub's limit of 65,535
 characters and counts the rows it left out.
+
+**Link the check to the evidence (optional).** Give `serve` the origin that reviewers open it at.
+Set the origin in the environment of `serve`:
+
+```bash
+export BAJUTSU_PUBLIC_URL=https://bajutsu.example.com
+```
+
+The value names `http` or `https`, a server, and an optional port, with no path. `serve` cannot
+work out this address from a request. A proxy may end TLS, and a CI runner may reach `serve` by an
+internal name. With the variable set, the check changes in three ways:
+
+| Part of the check | What it shows |
+|---|---|
+| Summary | Opens with a link to every run of the group |
+| Table | Adds the passing scenarios last, and an **Evidence** column of run links |
+| **Details** link | Opens the same run-set list, from the moment the check appears as queued |
+
+The run-set list is the History tab filtered to the group's runs. Its address looks like
+`https://bajutsu.example.com/?tab=history&group=<groupId>` for a group. The list reads every label.
+It shows the group's runs among the latest 200 runs of the active org. Some jobs end with no run:
+a user cancels one, `failFast` skips one, or a worker goes away. Such a row has no link. A large
+group can reach the summary limit. The passing rows then drop first, and the last row links to the
+run-set list.
 
 **A re-run takes over the earlier check.** A re-run of the workflow registers a new group.
 `GITHUB_RUN_ATTEMPT` changes the group key. The new group takes over the earlier attempt's

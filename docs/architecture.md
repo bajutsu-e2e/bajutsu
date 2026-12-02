@@ -959,6 +959,7 @@ Each red run spent about half an hour of a runner billed at 10x. BE-0361 measure
       - The loop claims a due event with a claim that expires. One group and sink's events go out in order.
       - A delivery that does not succeed retries with a bounded backoff, then gives the event up. The loop writes nothing back to a job or a group.
       - The `github-check` adapter mints a GitHub App installation token for the group's repository. The adapter writes one check run per group and takes over an earlier attempt's finished run.
+      - With `BAJUTSU_PUBLIC_URL` set, the check links each scenario's run in the Evidence tab. It also links the group's run-set list, the History tab filtered to the group, as its `details_url`.
     - A Device Farm worker reuses an upload between the jobs it has in flight at once. It keys the application by compatibility key and the package by group, and drops the upload once no job in flight holds the key.
 - The `serve` local web UI (Tier 1) covers these areas:
   - **Authoring and running.** Author (`record` / `crawl`), edit, and run scenarios.

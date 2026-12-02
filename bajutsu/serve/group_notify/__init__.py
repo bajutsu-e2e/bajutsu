@@ -11,6 +11,7 @@ from .group_sink import (
     GroupNotifyConfigError,
     GroupSink,
     load_group_sinks,
+    public_url,
 )
 from .snapshot import group_snapshot
 
@@ -22,5 +23,6 @@ __all__ = [
     "deliver_once",
     "group_snapshot",
     "load_group_sinks",
+    "public_url",
     "start_delivery_loop",
 ]

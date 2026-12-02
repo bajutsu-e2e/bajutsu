@@ -200,3 +200,14 @@ def test_job_poll_without_log_over_http(tmp_path: Path) -> None:
 def test_environments_route_is_empty_without_a_repository(tmp_path: Path) -> None:
     body = _fetch(tmp_path, "/api/environments")[0]
     assert json.loads(body) == {"environments": []}
+
+
+def test_a_run_set_link_filters_the_history_to_the_groups_runs_across_labels(
+    tmp_path: Path,
+) -> None:
+    author, panels = _fetch(tmp_path, "/serve.author.mjs", "/serve.panels.mjs")
+    assert "parseGroupQuery(location.search)" in author
+    assert "setGroupFilter(group)" in author
+    assert "'/api/run-set/'+encodeURIComponent(group)" in panels
+    assert "'?label='+encodeURIComponent(ALL_LABELS)" in panels
+    assert "load this run-set" in panels
