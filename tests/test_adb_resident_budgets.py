@@ -79,7 +79,10 @@ def test_no_idle_wait_escapes_the_budget() -> None:
 def test_every_dump_runs_under_a_bound_of_its_own() -> None:
     # `dumpWindowHierarchy` waits for idle inside itself, where no argument reaches it. `settled` is
     # the only caller, and it sets the bound before each read.
-    assert _CODE.count("dumpHierarchy(device)") == 2  # `settledDump` and `settledActBounds`
+    # Every call, not only the ones that forward `traverse`: a third call site would otherwise slip
+    # past, and a dump outside `settled` waits under whatever bound `Configurator` last held.
+    calls = re.findall(r"dumpHierarchy\(device[,)]", _CODE)
+    assert len(calls) == 2, calls  # `settledDump` and `settledActBounds`
     settled = _CODE[_CODE.index("private fun <T> settled") : _CODE.index("private fun settledDump")]
     assert settled.count("budget.capDumpWaits()") == settled.count("read()")
 
@@ -127,6 +130,11 @@ _CACHE_DROP_CHECK = (
 ).read_text(encoding="utf-8")
 
 
+_TREE_TRAVERSE_CHECK = (
+    Path(__file__).resolve().parent / "test_tree_traverse_ondevice_android.py"
+).read_text(encoding="utf-8")
+
+
 def _constant(source: str, name: str, value: str) -> str:
     match = re.search(rf"{name} = {value}", source)
     assert match is not None, f"{name} not found"
@@ -142,6 +150,12 @@ def test_the_cache_drop_check_bounds_its_log_guard_by_the_server_s_log_size() ->
 def test_the_cache_drop_check_waits_out_the_server_s_idle_connection() -> None:
     assert _seconds_int("SO_TIMEOUT_MS") == float(
         _constant(_CACHE_DROP_CHECK, "_SERVER_IDLE_OUT_S", r"([\d.]+)")
+    )
+
+
+def test_the_tree_traverse_check_waits_out_the_server_s_idle_connection() -> None:
+    assert _seconds_int("SO_TIMEOUT_MS") == float(
+        _constant(_TREE_TRAVERSE_CHECK, "_SERVER_IDLE_OUT_S", r"([\d.]+)")
     )
 
 
