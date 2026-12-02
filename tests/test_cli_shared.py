@@ -6,12 +6,12 @@ import pytest
 import typer
 
 from bajutsu.cli._shared import (
-    _ai_redactor,
     _build_alert_guard,
     _build_alert_locator,
     _select_actuator_or_exit,
     resolve_system_alert_handling_flag,
 )
+from bajutsu.common.agents.ai_redaction import ai_redactor
 from bajutsu.common.config import Effective, load_config, resolve
 
 
@@ -38,8 +38,8 @@ def test_build_alert_guard_no_op_without_credential(monkeypatch: pytest.MonkeyPa
     # instead of constructing a client that would fall back to a hosted default.
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     eff = _eff()
-    assert _build_alert_locator(eff, _ai_redactor(eff)) is None
-    assert _build_alert_guard(eff, _ai_redactor(eff), "") is None
+    assert _build_alert_locator(eff, ai_redactor(eff)) is None
+    assert _build_alert_guard(eff, ai_redactor(eff), "") is None
 
 
 def test_build_alert_guard_binds_dismiss_when_credential_present(
@@ -47,7 +47,7 @@ def test_build_alert_guard_binds_dismiss_when_credential_present(
 ) -> None:
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
     eff = _eff()
-    guard = _build_alert_guard(eff, _ai_redactor(eff), "")
+    guard = _build_alert_guard(eff, ai_redactor(eff), "")
     assert callable(guard)
 
 
@@ -61,8 +61,8 @@ def test_build_alert_guard_no_op_under_provider_none(
     eff = _eff(
         "targets:\n  x:\n    platform: ios\n    subject: {id: com.x}\n    ai: {provider: none}\n"
     )
-    assert _build_alert_locator(eff, _ai_redactor(eff)) is None
-    assert _build_alert_guard(eff, _ai_redactor(eff), "") is None
+    assert _build_alert_locator(eff, ai_redactor(eff)) is None
+    assert _build_alert_guard(eff, ai_redactor(eff), "") is None
     out = capsys.readouterr().out
     assert "ai.provider: none" in out
     # And it says outright that nothing will be cleared. Only `record` / `crawl` reach here since
@@ -78,7 +78,7 @@ def test_build_alert_guard_names_the_bedrock_model_gap(
     monkeypatch.setenv("BAJUTSU_AI_PROVIDER", "bedrock")
     monkeypatch.delenv("BAJUTSU_BEDROCK_MODEL", raising=False)
     eff = _eff()
-    assert _build_alert_locator(eff, _ai_redactor(eff)) is None
+    assert _build_alert_locator(eff, ai_redactor(eff)) is None
     out = capsys.readouterr().out
     assert "no Bedrock model id is set" in out
     assert "no system prompt will be cleared" in out

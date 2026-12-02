@@ -28,8 +28,9 @@ from bajutsu.common.ai import (
     ToolDef,
 )
 from bajutsu.common.ai.prompts import render_elements
-from bajutsu.common.evidence.redaction import Redactor
-from bajutsu.common.scenario import Scenario
+from bajutsu.common.drivers import base
+from bajutsu.common.evidence.redaction import PLACEHOLDER, Redactor
+from bajutsu.common.scenario import Scenario, Step
 from bajutsu.record.loop import describe_step, settle_step
 
 MODEL = "claude-opus-4-8"
@@ -122,20 +123,46 @@ def _render_elements(screen: list[Any], redactor: Redactor | None = None) -> lis
     return lines or ["  - (no addressable elements)"]
 
 
+def _step_line(step: Step, screens: list[list[base.Element]], redactor: Redactor | None) -> str:
+    """The step's one-line description, with its authored text masked as the screen's would be."""
+    if redactor is None:
+        return describe_step(step)
+    if step.type is not None and (into := step.type.into) is not None:
+        # A label rule and the element defaults mask by field, which a text pass over the line cannot
+        # see. The selector's own names count too, for a field no screen after a step still shows.
+        named: base.Element = {
+            "identifier": into.first_id(),
+            "label": into.label,
+            "traits": into.traits or [],
+            "value": None,
+            "frame": (0.0, 0.0, 0.0, 0.0),
+            "nativeZ": None,
+        }
+        fields = [el for screen in screens for el in base.find_all(screen, into.as_selector())]
+        if any(el.get("value") == PLACEHOLDER for el in redactor.redact_elements([named, *fields])):
+            typed = step.type.model_copy(update={"text": PLACEHOLDER})
+            step = step.model_copy(update={"type": typed})
+    return redactor.redact_text(describe_step(step))
+
+
 def _render_enrichment(
     scenario: Scenario,
     step_contexts: list[StepContext],
     redactor: Redactor | None = None,
 ) -> str:
+    # The authored scenario is free text too: a literal secret typed into a step, or quoted in the
+    # goal, must not reach the model any more than one shown on screen.
+    mask = redactor.redact_text if redactor is not None else str
     lines: list[str] = []
     if scenario.from_:
-        lines.append(f"Scenario goal: {scenario.from_}")
-    lines.append(f"Scenario: {scenario.name}")
+        lines.append(f"Scenario goal: {mask(scenario.from_)}")
+    lines.append(f"Scenario: {mask(scenario.name)}")
     lines.append(f"Total steps: {len(scenario.steps)}")
     lines.append("")
 
     for i, ctx in enumerate(step_contexts, 1):
-        lines.append(f"--- Step {i}/{len(step_contexts)}: {describe_step(ctx.step)} ---")
+        line = _step_line(ctx.step, [c.screen for c in step_contexts], redactor)
+        lines.append(f"--- Step {i}/{len(step_contexts)}: {line} ---")
         lines.append("Screen after this step:")
         lines.extend(_render_elements(ctx.screen, redactor))
         lines.append("")

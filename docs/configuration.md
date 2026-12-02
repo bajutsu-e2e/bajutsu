@@ -1345,6 +1345,8 @@ defaults:
   redaction as written evidence (the target's `redact` keys + resolved secret values). Screenshots
   are images and `redaction` masks text, not pixels — so the second guarantee carries them: every
   input, screenshots included, goes only to the provider/endpoint you configured.
+  Enrichment in the web UI runs inside the server and applies the same redaction, including the
+  secrets stored through the UI.
 - **On-screen secrets stay in the pixels (BE-0151).** Because images cannot be masked, a secret the
   app *displays* — a typed password, an OTP, PII on screen — stays verbatim in the raw pixels of the
   screenshot the AI sees: the live screen every turn during `record`, and the captured failure

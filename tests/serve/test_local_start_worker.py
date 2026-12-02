@@ -357,13 +357,15 @@ def test_the_worker_lays_the_relayed_secrets_over_its_childs_environment(tmp_pat
 
 
 def test_only_the_job_execution_path_reads_a_secrets_plaintext() -> None:
-    # The lease and the server's Git fetch are the two new readers (BE-0449). Each reaches the
-    # plaintext through its own named function in `serve.jobs`, called from exactly one place.
+    # The lease and the server's Git fetch are the two new readers (BE-0449), and enrichment masks
+    # with a third. Each reaches the plaintext through its own named function in `serve.jobs`,
+    # called from exactly one place.
     from test_lossless_local_start import _calls_of
 
     assert _calls_of("values_for_job") == {"bajutsu/serve/jobs.py"}
     assert _calls_of("lease_secret_env") == {"bajutsu/serve/operations/worker.py"}
     assert _calls_of("stored_git_credential") == {"bajutsu/serve/operations/config.py"}
+    assert _calls_of("ai_input_redactor") == {"bajutsu/serve/operations/enrich.py"}
 
 
 # --- a local-path job runs where its config lives ------------------------------------------------
