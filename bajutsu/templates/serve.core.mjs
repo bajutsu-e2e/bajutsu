@@ -1173,6 +1173,9 @@ function applyLegGate(){
     note.appendChild(link);
   });
 }
+// A job that writes into the tree (Record, Save) can fill a leg the last `/api/targets` read reported
+// missing, so re-derive the gate from the server instead of trusting a stale block.
+async function refreshLegGate(){targets=await getJSON('/api/targets',[]);applyLegGate();}
 document.addEventListener('click',e=>{if(e.target.closest('[data-open-compose]'))openFs();});
 ['#target','#rec-target','#crawl-target'].forEach(sel=>{const el=$(sel);if(el)el.addEventListener('change',applyLegGate);});
 {const fo=$('#fanout');if(fo)fo.addEventListener('change',applyLegGate);}
@@ -1408,6 +1411,6 @@ export {
   FETCH_ERROR, isFetchError, unavailableReason,
   renderGradeBadge, wireDoctor, NARROW_MQ, prefersReducedMotion, motionOff, initTheme,
   openModal, closeModal, showView, loadConfig, loadVersion, setCfgName, closeFs,
-  loadShared, loadScenarios, loadSims, refreshAiAvailability, storeGitCred,
+  loadShared, loadScenarios, loadSims, refreshAiAvailability, storeGitCred, refreshLegGate,
   restoreRun, purgeRun, wireHistoryList, labelParam, loadLabels, setLabelChoice,
 };

@@ -44,3 +44,12 @@ def test_run_controls_read_the_blocked_kinds_from_targets(tmp_path: Path) -> Non
     assert "t.blocked" in core and "data-open-compose" in core
     # A finished job re-enables its button, so setBusy must keep a blocked one off.
     assert "btn.disabled=on||!!btn.dataset.legBlocked" in core
+
+
+def test_a_recorded_or_saved_scenario_re_reads_the_gate(tmp_path: Path) -> None:
+    # Record and Save write into the tree, which can fill a leg the last /api/targets read reported
+    # missing; a stale block would keep Run off and point at Compose & load for a filled leg.
+    core, panels = _fetch(tmp_path, "/serve.core.mjs", "/serve.panels.mjs")
+    assert "async function refreshLegGate()" in core and "refreshLegGate," in core
+    assert "await refreshLegGate();await loadGenerated" in panels
+    assert "loadScenarios();refreshLegGate()" in panels

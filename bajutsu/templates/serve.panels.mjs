@@ -6,7 +6,7 @@
 // `state` object rather than module-level lets, since more than one module writes it.
 import {
   $, esc, getJSON, isFetchError, FETCH_ERROR, postJSON, setStatus, setBusy, streamJob, cancelJob, appendLine, startJob,
-  openModal, closeModal, renderGradeBadge, setCfgName, closeFs, loadShared, loadScenarios, loadSims,
+  openModal, closeModal, renderGradeBadge, setCfgName, closeFs, loadShared, loadScenarios, loadSims, refreshLegGate,
   state, scnFiles, aiAvailable,
   restoreRun, purgeRun, wireHistoryList, retentionDays, labelParam, loadLabels, setLabelChoice, copyShareLink,
   ALL_LABELS} from './serve.core.mjs';
@@ -19,7 +19,7 @@ async function recDone(j){
   state.recPoll=null;state.recJobId=null;setBusy($('#rec-go'),$('#rec-stop'),false);hideHandoffPanel();
   if(j.cancelled){setStatus($('#rec-status'),'cancelled','ng');return}
   setStatus($('#rec-status'),j.ok?'authored ✓':'failed', j.ok?'ok':'ng');
-  if(j.ok&&(j.outPath||state.recPath)){await loadGenerated(j.outPath||state.recPath);loadScenarios();}
+  if(j.ok&&(j.outPath||state.recPath)){await refreshLegGate();await loadGenerated(j.outPath||state.recPath);loadScenarios();}
 }
 async function loadGenerated(path){
   state.recPath=path;
@@ -829,7 +829,7 @@ function initPanels(){
     const d=await r.json();
     $('#rec-save').textContent='Save';$('#rec-save').disabled=false;
     if(d.error){setStatus($('#rec-status'),d.error,'ng')}
-    else{state.recPath=d.path;$('#rec-yamlinfo').textContent=state.recPath.split('/').pop();setStatus($('#rec-status'),'saved ✓','ok');loadScenarios()}
+    else{state.recPath=d.path;$('#rec-yamlinfo').textContent=state.recPath.split('/').pop();setStatus($('#rec-status'),'saved ✓','ok');loadScenarios();refreshLegGate()}
   });
   // Replay.
   $('#scn').addEventListener('change',()=>{showInfo();replayAudit();replayCodegen.reset();});
