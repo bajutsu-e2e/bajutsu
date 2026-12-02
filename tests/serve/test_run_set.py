@@ -145,7 +145,10 @@ def test_an_uploaded_binding_carries_its_source_and_provenance_but_no_baselines(
     tmp_path: Path,
 ) -> None:
     upload = SimpleNamespace(
-        worker_ref={"id": "a" * 64}, sha256="a" * 64, provenance={"bundle": "a" * 64}
+        worker_ref={"id": "a" * 64},
+        sha256="a" * 64,
+        provenance={"bundle": "a" * 64},
+        artifact_shas=None,  # a legacy bundle, not a composed triple (BE-0552)
     )
     scn_dir, cfg = _android_batch_project(tmp_path, scenarios=["one.yaml"])
     state, executor = _state(tmp_path, cfg, scn_dir)
