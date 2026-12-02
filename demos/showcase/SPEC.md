@@ -273,8 +273,8 @@ sign-in screen. Driven by `save_password_native.yaml`:
 - `signin.value` — `idle` / `signedIn`
 - `signin.signedIn` — element shown only on the pushed screen (a positive condition to wait for)
 
-The Android Compose and Views apps carry the same screen (BE-0548). It has no AutoFill apparatus
-there. It exists so a 7-bit `type` step can enter a real password field. Submitting pushes nothing.
+The Android Compose and Views apps carry the same screen (BE-0548), with no AutoFill apparatus
+behind it. It exists so a 7-bit `type` step can enter a real password field. Submitting pushes nothing.
 The screen sets `signin.value` to `signedIn` and shows `signin.signedIn` in place. A masked field
 reads back as dots, so the Android screens add one element. Driven by
 `text_entry_password_android.yaml`:

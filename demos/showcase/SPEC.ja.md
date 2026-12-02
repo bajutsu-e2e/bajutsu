@@ -268,9 +268,9 @@ associated domain の仕掛けも要ります。無ければ iOS は何も申し
 - `signin.value`：`idle` / `signedIn`
 - `signin.signedIn`：push された画面にのみ表示される要素（待てる肯定条件）
 
-Android の Compose 版と Views 版も同じ画面を持ちます（BE-0548）。こちらには AutoFill の仕掛けが無く、
-7-bit の `type` ステップで本物のパスワード欄へ入力するための画面です。送信は push せず、同じ画面で
-`signin.value` を `signedIn` にして `signin.signedIn` を表示します。伏せ字の欄は値が点で読めるので、
+Android の Compose 版と Views 版も同じ画面を持ちます（BE-0548）。こちらには AutoFill の仕掛けがありません。
+7-bit の `type` ステップが本物のパスワード欄へ入力するための画面です。送信は push せず、同じ画面で
+`signin.value` を `signedIn` にして `signin.signedIn` を表示します。伏せ字の欄は値が点にしか見えないので、
 Android 版だけに次の要素を足しています。`text_entry_password_android.yaml` が駆動します。
 - `signin.passwordLength`：パスワード欄が保持する文字数
 

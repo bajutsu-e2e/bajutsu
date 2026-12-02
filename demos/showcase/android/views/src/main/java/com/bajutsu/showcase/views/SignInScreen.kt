@@ -50,12 +50,14 @@ class SignInScreen(activity: MainActivity) {
 
         root = activity.vstack(
             activity.header("Sign In"),
+            // Beside the title, not last: the soft keyboard a `type` step leaves open shrinks the
+            // screen, and state below the fields would fall out of the tree a scenario waits on.
+            status,
+            signedIn,
             username,
             password,
             length,
             submit,
-            status,
-            signedIn,
         )
     }
 }

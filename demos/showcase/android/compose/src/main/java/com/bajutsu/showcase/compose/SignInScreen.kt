@@ -39,6 +39,10 @@ fun SignInScreen() {
             .enableTestTagsAsResourceId(),
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
     ) {
+        // First, not last: the soft keyboard a `type` step leaves open shrinks the screen, and state
+        // below the fields would fall out of the tree the scenario waits on.
+        Text(text = "Sign in: $state", modifier = Modifier.aid("signin.value").stateValue(state))
+        if (signedIn) Text(text = "Signed in", modifier = Modifier.aid("signin.signedIn"))
         OutlinedTextField(
             value = username,
             onValueChange = { username = it },
@@ -66,7 +70,5 @@ fun SignInScreen() {
         Button(onClick = { signedIn = true }, modifier = Modifier.aid("signin.submit")) {
             Text("Sign In")
         }
-        Text(text = "Sign in: $state", modifier = Modifier.aid("signin.value").stateValue(state))
-        if (signedIn) Text(text = "Signed in", modifier = Modifier.aid("signin.signedIn"))
     }
 }

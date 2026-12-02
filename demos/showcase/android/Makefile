@@ -145,6 +145,15 @@ SERIAL ?= booted
 # (BE-0487), the launch URL included, through `am start --activity-single-top`. Compose only: its
 # ids carry the dotted form alone, and the URLs name the Compose app's own scheme.
 #
+# `text_entry_password_android` types 7-bit text into a masked field through the resident server's
+# `/keys` (BE-0548); both apps render the sign-in screen under SHOWCASE_SIGNIN, and its ids carry
+# both forms. It is the least settled entry here. On an emulator under heavy host load, `type`
+# steps took 5-26 s, one run on Views lost the `/keys` reply after the first key (the driver does
+# not resend, so the scenario's own assertion fails the run, by design), and one run found the
+# resident server cold. It has no run history on the software-rendered CI emulator yet, so a red
+# one is worth rerunning once before reading it as a regression. Moving it to its own per-PR
+# signal job, as the `adb connect` location run below does, is the follow-up if CI shows it flaky.
+#
 # Observed network capture lands in its own `e2e-network` target below (BE-0283); mocked network
 # (deterministic stub responses) stays a follow-up.
 E2E_SCENARIOS := smoke firstlook navigation search data_driven relaunch system components modals \
