@@ -13,7 +13,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.password
 import androidx.compose.ui.semantics.semantics
@@ -35,12 +34,14 @@ fun SignInScreen() {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(32.dp)
+            .padding(16.dp)
             .enableTestTagsAsResourceId(),
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        // Top-aligned and tight, not centered: the soft keyboard a `type` step leaves open shrinks the
+        // screen, and a covered node is dropped from the dump (the same constraint as
+        // ConformanceScreen). Every row the scenario reads, the submit button included, has to fit
+        // above it. State sits first for the same reason.
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        // First, not last: the soft keyboard a `type` step leaves open shrinks the screen, and state
-        // below the fields would fall out of the tree the scenario waits on.
         Text(text = "Sign in: $state", modifier = Modifier.aid("signin.value").stateValue(state))
         if (signedIn) Text(text = "Signed in", modifier = Modifier.aid("signin.signedIn"))
         OutlinedTextField(
