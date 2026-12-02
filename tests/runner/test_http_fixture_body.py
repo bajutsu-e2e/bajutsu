@@ -65,7 +65,8 @@ def _parts(headers: dict[str, str], body: bytes) -> list[Message]:
     assert message.is_multipart()
     parts = message.get_payload()
     assert isinstance(parts, list)
-    return parts
+    assert all(isinstance(p, Message) for p in parts)
+    return [p for p in parts if isinstance(p, Message)]
 
 
 # --- bodyFile ---
