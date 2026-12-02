@@ -410,6 +410,7 @@ iOS 側の対になるジョブ `pool (xcuitest)` は、Simulator を 2 台起�
   - ターゲット単位の `runsOn.browser.emulate`。既定はデスクトップで、Playwright のデバイスプリセットを指定するとモバイルをエミュレーションします（BE-0228）。
   - ターゲット単位の `runsOn.browser.viewport` と `deviceScaleFactor`。デスクトップのユーザーエージェントのままサイズを決めます。プリセットとの併用は拒否します（BE-0528）。
   - `navigate` ステップ（`Driver.goto`）を支える `URL_NAVIGATION` 能力。driver が相対参照をターゲットの `baseUrl` を基準に解決します（BE-0464）。この `URL_NAVIGATION` を申告する実バックエンドは Playwright だけです。
+  - ターゲット単位の `driver.idAttributes`。要素の `id` として読む HTML 属性を優先順位付きで列挙し、最初に一致したものを使います。既定は `[data-testid]` のみです（BE-0543）。
   - web には `appTrace` がありません。流すアプリのログがないためです。iOS は `os_log` を、Android はタグで絞った `logcat` を流します（BE-0478）。
   - Playwright の `query()` は、`value` を各タグ自身の値の出所から埋めます。
     - `<a>` には `href`、`<img>` には `src`、`<time>` には `datetime` を使います。
@@ -586,6 +587,7 @@ iOS 側の対になるジョブ `pool (xcuitest)` は、Simulator を 2 台起�
   - target config 側は、同じ 2 つのフェーズを `hooks.setup` と `hooks.cleanup` として持ちます（BE-0452）。`setup` は config が先でシナリオが後、`cleanup` はシナリオが先で config が後という順に重なります。
   - シナリオの `preconditions.inheritSetup: false` は、そのシナリオの target の `hooks.setup` を飛ばします。
   - 2 つのフェーズはレポートで独立したブロックになり、すべてのエクスポートに載ります。
+  - この 2 つのステップのフェーズとは別に、BE-0491 の外部コマンドのリストである `hooks.afterScenario` や `hooks.afterRun` のエントリが `annotate` を持つと、その終了状況、ログ、コピーした `files` を、合否判定の外にあるレポートのパネルに表示します（BE-0546）。そのエントリ自身の終了コードやタイムアウトは合否判定に影響しませんが、コマンドが起動できなかった場合や `$BAJUTSU_OUTPUT` を読めなかった場合は、そのエントリの失敗として扱います。
 
 #### DSL のジェスチャ、テキスト入力、デバイス操作
 
@@ -793,6 +795,7 @@ iOS 側の対になるジョブ `pool (xcuitest)` は、Simulator を 2 台起�
   - **ビジュアルリグレッション**：baseline に対する `visual`。`approve` コマンドで baseline を昇格します。
   - `capturePolicy` 発火。
   - 書き出し前の、ログ、要素ツリー、ネットワーク exchange への **redaction 適用**。
+  - **`redact.patterns`**（BE-0539）。メールアドレスや電話番号のような、形で判別できるデータを、config で宣言した正規表現でマスクします。対象は run が書き出すほぼすべてのテキスト証跡で、AI 執筆系パスの連番プレースホルダーも含みます。`manifest.json` は各ルールのマッチ件数を記録しますが、マッチしたテキスト自体は記録しません。
 - **アプリ内制御チャネル**（BE-0365、iOS）は、BajutsuKit の in-app capability をシナリオの途中で
   切り替えられるようにします。起動時の launch env が値をアプリに届けるのは、一度だけです。そのため、
   何もしなければ capability はプロセスが終わるまで起動時の設定のままになります。run ループが
@@ -953,7 +956,7 @@ iOS 側の対になるジョブ `pool (xcuitest)` は、Simulator を 2 台起�
   - **config だけでもバインドできます（BE-0552）。** `materialize_composition` は、渡されなかった leg を埋めずに残し、準備状況を記録しません。`missing_legs` が config と隣のツリーから毎回その一覧（Record が書き出したものなど、`*.yaml` をすでに含む scenarios ディレクトリは、埋まっているものとして数えます）（`{"target", "leg"}` の行）を導き、compose の応答、`GET /api/compose/current`、`GET /api/targets` が運びます。不足している leg を読む job は、各入口（`run`、`run-set`、`record`、`crawl`、`triage`）で、キューに入る前に `400` で拒否します。種別ごとに、読む leg だけを確認します。job 単位の差し替えは自分の leg を供給し、target の `subject.build` は、単発の `run`、`record`、`crawl` に限ってバイナリを不要にします（fan-out は対象外）。Replay、Record、Crawl の実行ボタンも、同じ導出を `/api/targets` から読みます。
   - **レポートと証跡。** レポートと証跡を閲覧できます。
   - **ファンアウト。** Replay フォームの **Fan out to workers** にチェックを入れると、Run フォームがファンアウトに変わります。複数のシナリオを選び Run を押すと、1 回の run ではなくシナリオごとの job を発行します（`POST /api/run-set`、BE-0336）。リクエストは実行環境を指定しません。サーバは各 job を、ターゲットのプラットフォームを扱う worker へ振り分けます。ローカルの worker でも Device Farm の worker でもかまいません（BE-0484）。run-set パネルが、各シナリオの job を一覧で追います（BE-0465）。
-  - **Evidence タブ。** 過去の run を並べて各 run のレポートを表示します。シナリオの実行や baseline の承認の操作はありません（BE-0545）。
+  - **Evidence タブ。** 過去の run を並べて各 run のレポートを表示します。シナリオの実行や baseline の承認の操作はありません（BE-0545）。`?tab=evidence&run=…` という URL で、run 単位、シナリオ単位、あるいは実行済みステップ単位で、別のサインイン済みユーザーに共有できます（BE-0544）。
   - **ゴミ箱。** Replay の履歴タブでも Evidence タブでも crawl でも、行ごとまたは一括で削除すると、実行は共有の**ゴミ箱**へ移動するだけで、保持期間内であれば復元できます（BE-0239）。
   - **crawl の再開。** 過去の crawl のスクリーンマップは、**再開**できます。残りのフロンティアを同じ予算とワーカー設定のまま続けて探索するか、剪定済みの 1 つの分岐だけを同じ予算で再探索します（BE-0181）。
   - **run 統計ダッシュボード。** 集計 **run 統計ダッシュボード**の各軸（日付、backend、シナリオ、step/assertion のホットスポット）から、履歴一覧の該当する run へ直接ジャンプできます（BE-0241）。
