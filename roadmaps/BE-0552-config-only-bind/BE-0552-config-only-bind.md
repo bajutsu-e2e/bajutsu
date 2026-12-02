@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-config-only-bind-ja.md)
+**English** · [日本語](BE-0552-config-only-bind-ja.md)
 
-# BE-XXXX — Bind a config alone and supply its scenarios and binary later
+# BE-0552 — Bind a config alone and supply its scenarios and binary later
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-config-only-bind.md) |
+| Proposal | [BE-0552](BE-0552-config-only-bind.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0552") |
 | Topic | Configuration sourcing |
 | Related | [BE-0268](../BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts.md), [BE-0325](../BE-0325-compose-incremental-artifact-upload/BE-0325-compose-incremental-artifact-upload.md), [BE-0431](../BE-0431-job-scoped-artifact-override/BE-0431-job-scoped-artifact-override.md), [BE-0510](../BE-0510-serve-run-import/BE-0510-serve-run-import.md), [BE-0545](../BE-0545-serve-evidence-tab/BE-0545-serve-evidence-tab.md) |
 <!-- /BE-METADATA -->

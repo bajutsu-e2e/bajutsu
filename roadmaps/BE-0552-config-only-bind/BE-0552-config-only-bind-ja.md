@@ -1,14 +1,14 @@
-[English](BE-XXXX-config-only-bind.md) · **日本語**
+[English](BE-0552-config-only-bind.md) · **日本語**
 
-# BE-XXXX — config だけを bind し、シナリオとバイナリは後から補う
+# BE-0552 — config だけを bind し、シナリオとバイナリは後から補う
 
 <!-- BE-METADATA -->
 | 項目 | 値 |
 |---|---|
-| 提案 | [BE-XXXX](BE-XXXX-config-only-bind-ja.md) |
+| 提案 | [BE-0552](BE-0552-config-only-bind-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **承認済み** |
-| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0552") |
 | トピック | config の取得元 |
 | 関連 | [BE-0268](../BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts-ja.md), [BE-0325](../BE-0325-compose-incremental-artifact-upload/BE-0325-compose-incremental-artifact-upload-ja.md), [BE-0431](../BE-0431-job-scoped-artifact-override/BE-0431-job-scoped-artifact-override-ja.md), [BE-0510](../BE-0510-serve-run-import/BE-0510-serve-run-import-ja.md), [BE-0545](../BE-0545-serve-evidence-tab/BE-0545-serve-evidence-tab-ja.md) |
 <!-- /BE-METADATA -->
