@@ -12,10 +12,13 @@ from typer.testing import CliRunner
 
 from bajutsu.cli import app
 from bajutsu.common.capability.route_tokens import report_annotations
+from bajutsu.common.evidence.patterns import RUN_DOCUMENT
+from bajutsu.common.evidence.redaction import Redactor
 from bajutsu.common.orchestrator import RunResult
 from bajutsu.common.platform_lifecycle import ReadinessResult
 from bajutsu.common.report.html import html_report
 from bajutsu.common.report.load import rerender_html
+from bajutsu.common.scenario import Redact, RedactPattern
 
 
 @pytest.fixture(autouse=True)
@@ -149,3 +152,20 @@ def test_each_matrix_pass_shows_its_own_row() -> None:
     first, second = _panels(html_report("r", results, annotations=rows))
     assert "from run-01" in first and "from run-02" not in first
     assert "from run-02" in second
+
+
+def test_a_pattern_that_rewrites_digits_still_places_each_annotation() -> None:
+    # `redact.patterns` masks the report's inputs (BE-0539); the identifiers an annotation is
+    # matched by must survive, or a matrix pass's rows fall out of their scenario's section.
+    digits = RedactPattern(name="digits", regex=r"[0-9]{2,}")
+    red = Redactor(Redact(patterns=[digits]), [])
+    results = [RunResult(scenario="s", ok=True, steps=[], sid="00-s", evidence_prefix="run-01")]
+    assert red.mask_tree(results, RUN_DOCUMENT)[0].evidence_prefix == "run-01"
+    record = {
+        "list": "afterScenario",
+        "annotate": "A",
+        "scenarioId": "00-s",
+        "evidencePrefix": "run-01",
+        "files": [{"path": "o.txt", "stored": "annotations/afterScenario/web/00/x/0/o.txt"}],
+    }
+    assert red.mask_tree([record], RUN_DOCUMENT) == [record]
