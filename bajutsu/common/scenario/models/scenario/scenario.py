@@ -252,6 +252,17 @@ class Scenario(_Model):
         return self
 
     @model_validator(mode="after")
+    def _no_scenario_redact_patterns(self) -> Self:
+        # A scenario's `redact` reaches no `Redactor`, so a rule here would pass validation and mask
+        # nothing (BE-0539). The loader reports this error with the file's path.
+        if self.redact is not None and self.redact.patterns:
+            raise ValueError(
+                "redact.patterns is not allowed in a scenario; declare it under the config's "
+                "`evidence.redact.patterns`"
+            )
+        return self
+
+    @model_validator(mode="after")
     def _one_data_source(self) -> Self:
         if self.data is not None and self.data_file is not None:
             raise ValueError("data and dataFile are mutually exclusive")

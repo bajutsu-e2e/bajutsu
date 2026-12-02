@@ -31,7 +31,7 @@ def test_in_root_relative_component_still_loads(tmp_path: Path) -> None:
         root / "scenarios" / "s.yaml",
         "- name: s\n  steps:\n    - use: { component: ../components/login.yaml }\n",
     )
-    scns = load_expanded_scenarios(scenario, root=root)
+    scns = load_expanded_scenarios(scenario, root=root, config_dir=root)
     assert scns[0].steps[0].tap.id == "login"  # type: ignore[union-attr]
 
 
@@ -42,7 +42,7 @@ def test_in_root_data_file_still_loads(tmp_path: Path) -> None:
         root / "scenarios" / "s.yaml",
         '- name: s\n  dataFile: ../data/cases.csv\n  steps:\n    - tap: { id: "${row.target}" }\n',
     )
-    out = load_expanded_scenarios(scenario, root=root)
+    out = load_expanded_scenarios(scenario, root=root, config_dir=root)
     assert [s.steps[0].tap.id for s in out] == ["btn.a", "btn.b"]  # type: ignore[union-attr]
 
 
@@ -56,7 +56,7 @@ def test_in_root_seed_photos_still_loads(tmp_path: Path) -> None:
         "- name: s\n  preconditions: { subject: { reinstall: erase }, device: { ios: { seedPhotos: [../fixtures/red.png] } } }\n"
         "  steps:\n    - tap: { id: a }\n",
     )
-    out = load_expanded_scenarios(scenario, root=root)
+    out = load_expanded_scenarios(scenario, root=root, config_dir=root)
     resolved = out[0].preconditions.seed_photos_for("ios")
     assert resolved == [str((root / "fixtures" / "red.png").resolve())]
 
@@ -69,7 +69,7 @@ def test_parent_chain_seed_photos_rejected(tmp_path: Path) -> None:
         "  steps:\n    - tap: { id: a }\n",
     )
     with pytest.raises(ValueError, match="outside the suite root") as ei:
-        load_expanded_scenarios(scenario)
+        load_expanded_scenarios(scenario, config_dir=scenario.parent)
     assert "TOPSECRET" not in str(ei.value)
 
 
@@ -79,7 +79,7 @@ def test_load_expanded_scenarios_sets_source_stem_from_the_file_name(tmp_path: P
         tmp_path / "login_flow.yaml",
         "- name: Login succeeds with a valid password\n  steps:\n    - tap: { id: ok }\n",
     )
-    out = load_expanded_scenarios(scenario)
+    out = load_expanded_scenarios(scenario, config_dir=scenario.parent)
     assert [s.source_stem for s in out] == ["login_flow"]
 
 
@@ -92,7 +92,7 @@ def test_load_expanded_scenarios_data_driven_rows_all_share_the_source_stem(tmp_
         root / "scenarios" / "login_flow.yaml",
         '- name: s\n  dataFile: ../data/cases.csv\n  steps:\n    - tap: { id: "${row.target}" }\n',
     )
-    out = load_expanded_scenarios(scenario, root=root)
+    out = load_expanded_scenarios(scenario, root=root, config_dir=root)
     assert [s.source_stem for s in out] == ["login_flow", "login_flow"]
 
 
@@ -102,8 +102,8 @@ def test_absolute_component_ref_rejected(tmp_path: Path) -> None:
         tmp_path / "suite" / "s.yaml",
         f"- name: s\n  steps:\n    - use: {{ component: {secret} }}\n",
     )
-    with pytest.raises(ValueError, match="outside the suite root") as ei:
-        load_expanded_scenarios(scenario)
+    with pytest.raises(ValueError, match="outside the config directory") as ei:
+        load_expanded_scenarios(scenario, config_dir=scenario.parent)
     assert "TOPSECRET" not in str(ei.value)
 
 
@@ -113,8 +113,8 @@ def test_parent_chain_component_ref_rejected(tmp_path: Path) -> None:
         tmp_path / "suite" / "s.yaml",
         "- name: s\n  steps:\n    - use: { component: ../secret.yaml }\n",
     )
-    with pytest.raises(ValueError, match="outside the suite root") as ei:
-        load_expanded_scenarios(scenario)
+    with pytest.raises(ValueError, match="outside the config directory") as ei:
+        load_expanded_scenarios(scenario, config_dir=scenario.parent)
     assert "TOPSECRET" not in str(ei.value)
 
 
@@ -127,8 +127,8 @@ def test_symlink_component_escape_rejected(tmp_path: Path) -> None:
         root / "s.yaml",
         "- name: s\n  steps:\n    - use: { component: link.yaml }\n",
     )
-    with pytest.raises(ValueError, match="outside the suite root") as ei:
-        load_expanded_scenarios(scenario)
+    with pytest.raises(ValueError, match="outside the config directory") as ei:
+        load_expanded_scenarios(scenario, config_dir=scenario.parent)
     assert "TOPSECRET" not in str(ei.value)
 
 
@@ -139,7 +139,7 @@ def test_parent_chain_data_file_rejected(tmp_path: Path) -> None:
         '- name: s\n  dataFile: ../secret.csv\n  steps:\n    - tap: { id: "${row.col}" }\n',
     )
     with pytest.raises(ValueError, match="outside the suite root") as ei:
-        load_expanded_scenarios(scenario)
+        load_expanded_scenarios(scenario, config_dir=scenario.parent)
     assert "TOPSECRET" not in str(ei.value)
 
 
@@ -152,8 +152,8 @@ def test_load_scenarios_dir_rejects_escape(tmp_path: Path) -> None:
         scenarios_dir / "s.yaml",
         "- name: s\n  steps:\n    - use: { component: ../secret.yaml }\n",
     )
-    with pytest.raises(ValueError, match="outside the suite root") as ei:
-        load_scenarios_dir(scenarios_dir)
+    with pytest.raises(ValueError, match="outside the config directory") as ei:
+        load_scenarios_dir(scenarios_dir, config_dir=scenarios_dir)
     assert "TOPSECRET" not in str(ei.value)
 
 
@@ -170,7 +170,7 @@ def test_run_expand_file_rejects_escape(tmp_path: Path, capsys: pytest.CaptureFi
         "- name: s\n  steps:\n    - use: { component: ../secret.yaml }\n",
     )
     with pytest.raises(typer.Exit):
-        _expand_file(scenario, root=scenario.parent)
+        _expand_file(scenario, root=scenario.parent, config_dir=scenario.parent)
     assert "TOPSECRET" not in capsys.readouterr().out
 
 
@@ -183,7 +183,7 @@ def test_run_expand_file_in_root_component_loads(tmp_path: Path) -> None:
         root / "scenarios" / "s.yaml",
         "- name: s\n  steps:\n    - use: { component: ../components/login.yaml }\n",
     )
-    scenarios, _desc, _plan_sources = _expand_file(scenario, root=root)
+    scenarios, _desc, _plan_sources = _expand_file(scenario, root=root, config_dir=root)
     assert scenarios[0].steps[0].tap.id == "login"  # type: ignore[union-attr]
 
 
@@ -199,7 +199,7 @@ def test_run_expand_file_resolves_seed_photos(tmp_path: Path) -> None:
         "- name: s\n  preconditions: { subject: { reinstall: erase }, device: { ios: { seedPhotos: [../fixtures/red.png] } } }\n"
         "  steps:\n    - tap: { id: a }\n",
     )
-    scenarios, _desc, _plan_sources = _expand_file(scenario, root=root)
+    scenarios, _desc, _plan_sources = _expand_file(scenario, root=root, config_dir=root)
     assert scenarios[0].preconditions.seed_photos_for("ios") == [
         str((root / "fixtures" / "red.png").resolve())
     ]

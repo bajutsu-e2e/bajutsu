@@ -9,7 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0547") |
-| 実装 PR | [#2691](https://github.com/bajutsu-e2e/bajutsu/pull/2691)（作業単位2） |
+| 実装 PR | [#2691](https://github.com/bajutsu-e2e/bajutsu/pull/2691)（作業単位2）、[#2704](https://github.com/bajutsu-e2e/bajutsu/pull/2704)（作業単位1） |
 | トピック | Driver & backend architecture |
 | 関連 | [BE-0029](../BE-0029-visual-regression-assertions/BE-0029-visual-regression-assertions-ja.md)、[BE-0310](../BE-0310-ios-accessibility-screen-change-readiness/BE-0310-ios-accessibility-screen-change-readiness-ja.md)、[BE-0329](../BE-0329-scroll-observed-motion-decisions/BE-0329-scroll-observed-motion-decisions-ja.md)、[BE-0332](../BE-0332-read-lag-barrier/BE-0332-read-lag-barrier-ja.md)、[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md)、[BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md)、[BE-0505](../BE-0505-adb-read-lag-attempt-bound/BE-0505-adb-read-lag-attempt-bound-ja.md) |
 <!-- /BE-METADATA -->
@@ -133,22 +133,25 @@ def changed_area(a: RenderGrid, b: RenderGrid, tolerance: int) -> ChangedArea: .
 wait timeout: renderSettled (5s): 41% of the screen still changing in (0,88)–(402,760)
 ```
 
-`onsetArea` はトグルの切り替えに気付けるよう小さくします。ただし、静止した画面が自分で示す最大の動きよりは大きくし、キャレットだけで第1段階が終わらないようにします。その動きは作業単位1で計測します。`quietArea` はキャレット、スピナー、時計を許容できるよう大きくします。そのため、第2段階は、画面が自分で続ける小さな動きを受け入れます。この許容こそがしきい値を置く目的であり、その大きさは監査が見える形にします。
+`onsetArea` はスイッチの切り替えに気付けるよう小さくします。ただし、静止した画面が自分で示す最大の動きよりは大きくし、キャレットだけで第1段階が終わらないようにします。その動きは作業単位1で計測しました。ボタン型のトグルのように変化がより小さい場合は、第1段階が上限時間で終わることがあります。`quietArea` はキャレット、スピナー、時計を許容できるよう大きくします。そのため、第2段階は、画面が自分で続ける小さな動きを受け入れます。この許容こそがしきい値を置く目的であり、その大きさは監査が見える形にします。
 
 ### ターゲットの設定
 
 `targets.<name>.renderSettle` にパラメータを置きます。それぞれのデフォルト値は、作業単位1の計測から決めます。
 
-| キー | 意味 |
-|---|---|
-| `cellSize` | セルの一辺で、iOS ではポイント、Android では dp で測ります |
-| `tolerance` | 変化として数える、セルごとの輝度の差 |
-| `onsetArea` | 第1段階を終わらせる変化の割合 |
-| `quietArea` | 第2段階で下回り続ける必要がある変化の割合 |
-| `quietWindow` | 第2段階を終わらせる、該当する変化が起きない秒数 |
-| `minSamples` | 第2段階が最後の変化のあとに求めるグリッドの比較回数 |
-| `onsetTimeout` | 第1段階に使える秒数で、スキーマが上限を設けます |
-| `regionOnsetArea`、`regionQuietArea` | `scroll` ハンドラが使う2つのしきい値で、スクロールする領域に対する割合 |
+| キー | デフォルト値 | 意味 |
+|---|---|---|
+| `cellSize` | 4 | セルの一辺で、iOS ではポイント、Android では dp で測ります |
+| `tolerance` | 4 | 変化として数える、セルごとの輝度の差 |
+| `onsetArea` | 0.0025 | 第1段階を終わらせる変化の割合 |
+| `quietArea` | 0.01 | 第2段階で下回り続ける必要がある変化の割合 |
+| `quietWindow` | 0.5 | 第2段階を終わらせる、該当する変化が起きない秒数 |
+| `minSamples` | 3 | 第2段階が最後の変化のあとに求めるグリッドの比較回数 |
+| `onsetTimeout` | 2 | 第1段階に使える秒数で、スキーマが上限を設けます |
+| `regionOnsetArea` | 0.01 | `scroll` ハンドラの変化の開始のしきい値で、スクロールする領域に対する割合 |
+| `regionQuietArea` | 0.01 | `scroll` ハンドラの静止のしきい値で、スクロールする領域に対する割合 |
+
+それぞれのデフォルト値の根拠と限界は、[作業単位1の計測報告](misc/render-settle/README.md)（英語）に記録しています。
 
 スキーマは、`sleep` ステップと同じように `onsetTimeout` に上限を設けます。見た目に何も起こさない操作では、上限による終わり方が時間枠を丸ごと使うからです。ステップの側では、これらの値を上書きできません。しきい値がステップに散らばると、ターゲットという1つの記録場所から見えなくなるからです。アプリごとの違いは設定に置くので、ツール、ドライバ、ランナーはターゲットが変わっても同じままです。
 
@@ -197,7 +200,7 @@ wait timeout: renderSettled (5s): 41% of the screen still changing in (0,88)–(
 
 > 作業の進行に合わせて更新します。チェックリストは「詳細設計」の MECE な作業分解に対応します（作業単位ごとに1項目）。ログには、何がいつ変わったかを古い順に記録し、PR へのリンクを添えます。
 
-- [ ] 作業単位1：showcase アプリを計測し、デフォルト値を決める
+- [x] 作業単位1：showcase アプリを計測し、デフォルト値を決める
 - [x] 作業単位2：グリッドの型、ケイパビリティ、`changed_area`
 - [ ] 作業単位3：Android の `GET /render-grid`
 - [ ] 作業単位4：iOS の `GET /render-grid`
@@ -208,14 +211,11 @@ wait timeout: renderSettled (5s): 41% of the screen still changing in (0,88)–(
 - [ ] 作業単位9：実機での確認
 - [ ] 作業単位10：両言語のドキュメント
 
-ログ：
+ログは次のとおりです。
 
-- [#2691](https://github.com/bajutsu-e2e/bajutsu/pull/2691)、2026-12-01：作業単位2を実装しました。`RenderGrid`、`ChangedArea`、`changed_area`、
-  `Capability.RENDER_GRID`、`RenderGridProvider` プロトコルを追加し、合成したグリッドでテストしました。
-  このケイパビリティを宣言するバックエンドは、まだありません。設計の記述で決まっていなかった点は、次の 2 つです。
-  - `changed_area` は、セルの大きさが違うグリッドも、形が違うグリッドと同じく全面の変化として扱います。
-  - `docs/drivers.md` と `docs/platform-parity.md` の能力の表には、この時点で行を追加しました。
-    テストが、すべてのケイパビリティのトークンに行を要求するためです。
+**2026-12-01、[#2691](https://github.com/bajutsu-e2e/bajutsu/pull/2691)。** 作業単位2を実装しました。追加した型と関数は `RenderGrid`、`ChangedArea`、`changed_area` です。`Capability.RENDER_GRID` と `RenderGridProvider` プロトコルも追加しました。テストには合成したグリッドを使います。このケイパビリティを宣言するバックエンドは、まだありません。設計の記述で決まっていなかった点は、次の2つです。`changed_area` は、セルの大きさが違うグリッドも、形が違うグリッドと同じく全面の変化として扱います。`docs/drivers.md` と `docs/platform-parity.md` の能力の表には、この時点で行を追加しました。テストが、すべてのケイパビリティのトークンに行を要求するためです。
+
+**2026-12-01、[#2704](https://github.com/bajutsu-e2e/bajutsu/pull/2704)。** 作業単位1を実施しました。iOS Simulator と Android のエミュレータで showcase アプリを計測し、すべてのデフォルト値を決めました。計測の限界は `misc/render-settle/` の報告に記録しています。Android のボタン型トグルの変化は iOS の時刻表示の更新より小さいため、`onsetArea` の説明はスイッチの切り替えを対象にする記述へ改めました。
 
 ## 参考
 

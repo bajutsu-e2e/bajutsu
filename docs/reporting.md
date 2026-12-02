@@ -46,6 +46,11 @@ In a cross-browser matrix run, the file sits under `<engine>/<sid>/`. The parent
 engine, and the entry's `engine` is empty. The base of each artifact path is `<engine>/`. `manifest.json` stays
 the single source of truth for a run that completes.
 
+A run that configures `redact.patterns` adds a `redactionRules` object to `manifest.json`. The
+object sits at the top level from `schemaVersion` 23 on. It maps each rule name to its number of
+matches in the run's artifacts. The object never records what matched, as
+[evidence](evidence.md#masking-by-shape-with-redactpatterns) describes.
+
 A scenario's `targets` field
 ([BE-0428](../roadmaps/BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md))
 may name two or more entries. Each declared target then gets a folder named after it.
@@ -201,7 +206,7 @@ meaning after the run that produced it exits
   Every run recorded before `schemaVersion` 21 lacks it.
 - `evidence_prefix`: the subtree of the run directory that holds this scenario's evidence. A
   matrix pass names it `<engine>` or `run-NN`. The value is empty at the top level. Every run
-  recorded before `schemaVersion` 23 lacks the field.
+  recorded before `schemaVersion` 24 lacks the field.
 - `ignored_settings`: the settings a target's route could not apply, as `{target, key, reason}`.
   It lists each setting that the scenario put in effect and the target declared under
   `runsOn.ignoredSettings`
@@ -229,7 +234,7 @@ meaning after the run that produced it exits
 
   The stamp groups accumulated runs by identity. A verdict may flip while the fingerprint stays the
   same. Such a flip is **true flakiness** rather than an edited scenario. The stamp is pure metadata
-  and never enters `ok`. The `schemaVersion` is `3` or higher once this block can appear, and `23`
+  and never enters `ok`. The `schemaVersion` is `3` or higher once this block can appear, and `24`
   today.
 
   A `run-set` job also records `workerEnvironment`. It names the environment of the worker

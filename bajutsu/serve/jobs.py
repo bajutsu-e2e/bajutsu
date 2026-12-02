@@ -1158,7 +1158,16 @@ def _run_batch_job(state: ServeState, job: Job, *, one_shot: bool = False) -> No
         return
     bundle_dir = job.batch_dir or job.cwd or state.binding.cwd
     confined = job.cwd is None and not one_shot
-    if confined and (reason := _app_outside(request.app_path, bundle_dir)) is not None:
+    if confined and (
+        reason := _outside_bundle("application", request.app_path, bundle_dir)
+        # The config's directory bounds the scenario's component refs (BE-0549).
+        or _outside_bundle("config", request.config, bundle_dir)
+        # An empty or `.` value passes that check yet leaves `.parent` at the bundle's own parent,
+        # so the directory the loader is bounded by is confined too.
+        or _outside_bundle(
+            "config directory", str((bundle_dir / request.config).parent), bundle_dir
+        )
+    ):
         _fail_batch(job, reason)
         return
     # A job resuming a stored run is past the check: an earlier attempt submitted it, and failing it
@@ -1252,7 +1261,11 @@ def _batch_capability_reason(
     from bajutsu.common.scenario.load_expanded import load_expanded_scenarios
 
     try:
-        scenarios = load_expanded_scenarios(bundle_dir / request.scenario, root=bundle_dir)
+        scenarios = load_expanded_scenarios(
+            bundle_dir / request.scenario,
+            root=bundle_dir,
+            config_dir=(bundle_dir / request.config).parent,
+        )
     except (OSError, ValueError) as exc:
         return f"{capability_preflight.WORKER_CAPABILITY_PREFIX} cannot read the scenario: {exc}"
     backends = [host_backend(request.platform)]
@@ -1290,18 +1303,18 @@ def _end_interrupted_batch(job: Job, exc: RunInterrupted) -> None:
     logger.info("cloud-batch job %s %s", job.id, exc)
 
 
-def _app_outside(app_path: str, bundle_dir: Path) -> str | None:
-    """Why *app_path* may not be uploaded from a job's shipped workspace, or None when it may.
+def _outside_bundle(what: str, path: str, bundle_dir: Path) -> str | None:
+    """Why *path* may not be read from a job's shipped workspace, or None when it may.
 
     The path comes from a spec the server queued, so on a worker it must not reach a file outside
     the workspace the job shipped, by an absolute path, `..`, or a symbolic link (BE-0448): the
-    worker would otherwise upload a file of its own host to Device Farm.
+    worker would otherwise upload a file of its own host to Device Farm, or read its components.
     """
-    app = Path(app_path)
-    resolved = (app if app.is_absolute() else bundle_dir / app).resolve()
+    given = Path(path)
+    resolved = (given if given.is_absolute() else bundle_dir / given).resolve()
     if resolved.is_relative_to(bundle_dir.resolve()):
         return None
-    return f"cloud-batch application {app_path!r} is outside this job's bundle ({bundle_dir})"
+    return f"cloud-batch {what} {path!r} is outside this job's bundle ({bundle_dir})"
 
 
 def _echo_lines(job: Job, inherit_stdio: bool) -> None:

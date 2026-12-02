@@ -191,25 +191,28 @@ def test_an_undeclared_parameter_stops_the_load(tmp_path: Path) -> None:
         load_config_file(config)
 
 
-def test_a_component_outside_the_suite_root_stops_the_load(tmp_path: Path) -> None:
+def test_a_component_outside_the_config_directory_stops_the_load(tmp_path: Path) -> None:
     _write(tmp_path / "outside.hook.yaml", "beforeRun: [{ cmd: ./x.sh }]\n")
     config = _config(
         tmp_path / "suite", "    hooks:\n      use: [{ hook: ../outside.hook.yaml }]\n"
     )
-    with pytest.raises(ValidationError, match="outside the suite root"):
+    with pytest.raises(ValidationError, match="outside the config directory"):
         load_config_file(config)
 
 
 @pytest.mark.parametrize(
     ("body", "message"),
     [
-        ("{}", "needs an entry in one of"),
+        ("{}", "is not a component file"),
         ("use: []\nbeforeRun: [{ cmd: x }]", "cannot hold `use`"),
         ("interrupts: []\nbeforeRun: [{ cmd: x }]", "cannot hold `interrupts`"),
         ("sandbox: { dockerImage: x }\nbeforeRun: [{ cmd: x }]", "cannot hold `sandbox`"),
         ("setup: [{ setMocks: [] }]", "cannot use setMocks"),
         ("beforeScenario: [{ cmd: x, on: success }]", "cannot set `on`"),
-        ("beforeRun: [{ name: a, cmd: x }]\nafterRun: [{ name: a, cmd: y }]", "named 'a'"),
+        (
+            "beforeRun: [{ name: a, cmd: x }]\nafterRun: [{ name: a, cmd: y }]",
+            "two entries are named",
+        ),
     ],
 )
 def test_an_invalid_component_stops_the_load(tmp_path: Path, body: str, message: str) -> None:
@@ -312,7 +315,7 @@ def test_a_scenario_component_wraps_the_scenarios_own_lists(tmp_path: Path) -> N
   cleanup: [{ on: always, steps: [{ tap: { id: own.cleanup } }] }]
 """,
     )
-    [s] = load_expanded_scenarios(path, root=tmp_path)
+    [s] = load_expanded_scenarios(path, root=tmp_path, config_dir=tmp_path)
     assert s.hooks is not None
     assert s.hooks.use == []
     assert _cmds(s.hooks.before_scenario) == ["./create-user.sh --plan premium", "./own-before.sh"]
@@ -333,7 +336,7 @@ def test_a_scenario_cannot_apply_a_run_level_component(tmp_path: Path, list_name
 """,
     )
     with pytest.raises(ValueError, match=f"holds `{list_name}`"):
-        load_expanded_scenarios(path, root=tmp_path)
+        load_expanded_scenarios(path, root=tmp_path, config_dir=tmp_path)
 
 
 def test_a_data_driven_scenario_keeps_its_expanded_hooks(tmp_path: Path) -> None:
@@ -347,7 +350,7 @@ def test_a_data_driven_scenario_keeps_its_expanded_hooks(tmp_path: Path) -> None
   steps: [{ tap: { id: ok } }]
 """,
     )
-    rows = load_expanded_scenarios(path, root=tmp_path)
+    rows = load_expanded_scenarios(path, root=tmp_path, config_dir=tmp_path)
     # The `${row.*}` token sits quoted in its argument, so a row value stays one argument too.
     assert [
         shlex.split(s.hooks.before_scenario[0].cmd or "") for s in rows if s.hooks is not None
@@ -366,7 +369,7 @@ def test_the_run_loader_expands_a_scenarios_components(tmp_path: Path) -> None:
   steps: [{ tap: { id: ok } }]
 """,
     )
-    [s], _, _ = _expand_file(path, root=tmp_path)
+    [s], _, _ = _expand_file(path, root=tmp_path, config_dir=tmp_path)
     assert s.hooks is not None
     assert s.hooks.use == []
     assert _cmds(s.hooks.before_scenario) == ["./create-user.sh --plan free"]
@@ -383,7 +386,7 @@ def test_the_run_loader_stops_on_a_component_error(tmp_path: Path) -> None:
         "- name: s\n  hooks: { use: [{ hook: ./nope.hook.yaml }] }\n  steps: [{ tap: { id: ok } }]\n",
     )
     with pytest.raises(typer.Exit):
-        _expand_file(path, root=tmp_path)
+        _expand_file(path, root=tmp_path, config_dir=tmp_path)
 
 
 def test_a_template_file_application_is_replaced_by_the_targets(tmp_path: Path) -> None:
@@ -424,7 +427,7 @@ def test_a_scenario_application_meets_the_scenarios_names(
         f"- name: s\n  hooks:\n    {hooks}\n  steps: [{{ tap: {{ id: ok }} }}]\n",
     )
     with pytest.raises(ValueError, match=message):
-        load_expanded_scenarios(path, root=tmp_path)
+        load_expanded_scenarios(path, root=tmp_path, config_dir=tmp_path)
 
 
 def test_parameters_reach_cleanup_and_an_undeclared_one_in_setup_stops(tmp_path: Path) -> None:
@@ -513,7 +516,7 @@ def test_a_scenario_component_error_names_the_scenario(tmp_path: Path) -> None:
         "- name: named one\n  hooks: { use: [{ hook: ./nope.hook.yaml }] }\n  steps: [{ tap: { id: ok } }]\n",
     )
     with pytest.raises(ValueError, match=r"scenario 'named one': hooks\.use"):
-        load_expanded_scenarios(path, root=tmp_path)
+        load_expanded_scenarios(path, root=tmp_path, config_dir=tmp_path)
 
 
 def test_a_malformed_use_entry_passes_the_merge_to_the_models_error() -> None:

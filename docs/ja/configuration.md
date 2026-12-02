@@ -118,7 +118,7 @@ targets:
 
 - 辞書はキーごとにマージし、ターゲットの値が勝ちます。
 - ターゲットは `null` を書いて、継承した値を消せます。
-- リストは継承した値を置き換えます。ただし `evidence.secrets` と `evidence.redact` の各リストは和集合を取ります。置き換えにすると、シークレットを 1 つ足したターゲットが、チーム共通のシークレットをすべてマスクしなくなるためです。`hooks.interrupts` は 1 つのリストに 3 つの形式が入るので、形式ごとにマージします。画面のエントリは、ターゲットが 1 つでも書けば継承したものを置き換えます。`systemAlert` のエントリは、同じプロンプトの継承したエントリを置き換えます。`tipKit` のエントリは、継承したものを置き換えます。そのため、画面のハンドラを 1 つ足したターゲットでも、`defaults` が答えるプロンプトはそのまま残ります。空の `hooks.interrupts: []` を書けば、継承したエントリをすべて消せます。
+- リストは継承した値を置き換えます。ただし `evidence.secrets` と `evidence.redact` の各リストは和集合を取ります（`redact.patterns` は[ルール名でマージします](#redact-のマージ)）。置き換えにすると、シークレットを 1 つ足したターゲットが、チーム共通のシークレットをすべてマスクしなくなるためです。`hooks.interrupts` は 1 つのリストに 3 つの形式が入るので、形式ごとにマージします。画面のエントリは、ターゲットが 1 つでも書けば継承したものを置き換えます。`systemAlert` のエントリは、同じプロンプトの継承したエントリを置き換えます。`tipKit` のエントリは、継承したものを置き換えます。そのため、画面のハンドラを 1 つ足したターゲットでも、`defaults` が答えるプロンプトはそのまま残ります。空の `hooks.interrupts: []` を書けば、継承したエントリをすべて消せます。
 - ターゲットは、和集合を取るこれらのリストにも、`evidence` と `evidence.redact` にも `null` を書けません。読み込みはそのパスを示して失敗するので、ターゲットがチームのマスクを消すことはありません。
 - `ai` は、[後述](#ai-プロバイダaibe-0047)のとおりフィールドごとにマージします。
 
@@ -184,7 +184,7 @@ targets:
 `extends` の要素は、`/` を含むか、`.yaml` か `.yml` で終わるならファイルを指します。それ以外の要素は `templates:` の下のテンプレート名です。名前とパスの見分け方は、コンポーネントを呼ぶ `use` ステップと同じです（[シナリオ](scenarios.md)）。テンプレートファイルには 1 つのテンプレートブロックを書き、その規則はコンポーネントファイルにならいます。
 
 - パスは、その `extends` を書いたファイルのディレクトリを基準に解決します。
-- ファイルはスイートのルートの内側になければなりません。
+- ファイルはスイートのルートの内側になければなりません。ファイルの `hooks` が呼ぶコンポーネントは、[config ディレクトリ](scenarios.md#コンポーネントファイルを置ける場所)の内側に置きます。
 - ファイル内の相対的な値は、そのファイル自身のディレクトリを基準に解決します。対象は、入れ子の `extends` の要素、パスのフィールド、`hooks` が `use` で呼ぶコンポーネントです。パスのフィールドは `subject.path`、`subject.sourceRoot`、`runsOn.ios.seedPhotos`、`driver.runner.testRunner`、`paths.*` です。
 - ビルドのコマンド（`subject.build`、`driver.runner.build`）は書き換えません。ターゲット自身のコマンドと同じく、config ファイルのディレクトリで実行します。ビルドのコマンドと、それが作るパスは同じ場所に書いてください。分けると、ビルドの出力先とパスの指す先が食い違います。
 - テンプレートファイルは自前の `templates:` を持たないので、ファイルの `extends` にはファイルだけを書けます。
@@ -390,7 +390,7 @@ targets:
 | `device_provider` | `--worker-config` | このターゲットのデバイスの取得元です。config はこれを指定しなくなりました。コマンドが従う `worker.yaml` の `appium` environment が、グリッドのエンドポイントを、グリッドのプラットフォームのターゲットに渡します（[マシンが実行できるもの](#マシンが実行できるもの設定の外be-0450)）。`leased` environment は、`platforms` に含まれるターゲットに [lease broker](self-hosting.md#lease-broker-からのデバイスの借用be-0511) のデバイスを貸します。ほかのターゲットはビルトインの `local` provider（`--udid` の経路）を使います。このエンドポイントは live の W3C WebDriver トランスポートで端から端まで駆動します（[iOS デバイスクラウド](ios-device-cloud.md#ライブ--appium-エンドポイントのプロバイダー)、[BE-0236](../../roadmaps/BE-0236-device-cloud-provider-abstraction/BE-0236-device-cloud-provider-abstraction-ja.md)、[BE-0238](../../roadmaps/BE-0238-ios-device-cloud-execution/BE-0238-ios-device-cloud-execution-ja.md)） |
 | `hooks.before_run` / `.after_run` / `.before_scenario` / `.after_scenario` / `.sandbox` | `hooks.beforeRun` / `.afterRun` / `.beforeScenario` / `.afterScenario` / `.sandbox` | run の前後と各シナリオの前後で実行する外部コマンドです。各エントリは `{cmd | use, name, cwd, env, timeout, on, mask}` の形を取ります（[後述](#run-とシナリオの前後で実行する外部コマンドhooksbe-0491)）。コマンドは `$BAJUTSU_OUTPUT` を通じて値を返し、シナリオは `${hooks.<name>.<key>}` として読みます。コマンドを実行するかどうか、どこで実行するかは、run を実行する worker が決めます。worker の `worker.yaml` の `commandExecution` ブロックが config の出所ごとにモードを定め、アップロードされたバンドルのコマンドは既定で run ごとに 1 つの Docker コンテナの中で実行します（[セルフホスティング](self-hosting.md#worker-が実行する-config-のコマンドbe-0492)、[BE-0492](../../roadmaps/BE-0492-worker-command-execution-policy/BE-0492-worker-command-execution-policy-ja.md)）。この 4 リストは `services.server` を置き換えました。準備完了の判定は、サーバを起動するスクリプトの側に移っています（[BE-0491](../../roadmaps/BE-0491-target-command-hooks/BE-0491-target-command-hooks-ja.md)） |
 | `run_defaults.system_alerts` / `.ios_tip_kit_handling` | `hooks.interrupts` の `systemAlert` と `tipKit` のエントリ | システムアラートガードと TipKit ガードに、アプリ単位の既定値を与えます。シナリオ自身の `interrupts` がこの上に重なります（[BE-0177](../../roadmaps/BE-0177-run-behavior-target-config/BE-0177-run-behavior-target-config-ja.md)、[BE-0473](../../roadmaps/BE-0473-config-run-group-and-interrupts/BE-0473-config-run-group-and-interrupts-ja.md)）。`systemAlert` のエントリは、別のプロンプトについてエントリを書いているシナリオの中でも、自分の名指すプロンプトには答えます。答えるときは run が通知を出し、シナリオ側は同じプロンプトのエントリを書けば上書きできます。重ね方の規則は[後述](#システムアラートと-tipkithooksinterrupts)のとおりで、[シナリオ](scenarios.md#層の重ね方1-つのキーは-3-か所から届く)でも説明しています。`tipKit: dismiss` は TipKit ガードの既定値になります（iOS 専用、ビルトイン既定は**オフ**）。`--ios-tipkit-handling`/`--no-ios-tipkit-handling` は、すべてのシナリオについてこの値を上書きします |
-| `run_defaults.setup` / `.cleanup` / `.interrupts` | `hooks.setup` / `hooks.cleanup` / `hooks.interrupts` | ターゲットのすべてのシナリオを包むステップです。`setup` はシナリオ自身の `setup` より先に、`cleanup` はシナリオ自身の `cleanup` より後に動き（規則は、シナリオの `cleanup` の規則と同じ `on: always`、`success`、`failure` を取ります）、`interrupts` はシナリオのものより先に確認します。hook のステップは `use: { component: <file>, with: … }` でコンポーネントを呼べます。ローダは config を読み込むときに、config ファイルのディレクトリを基準にコンポーネントを解決し、スイートのルートの外を指す参照を拒否します（[BE-0174](../../roadmaps/BE-0174-scenario-ref-path-containment/BE-0174-scenario-ref-path-containment-ja.md)）。`group:` と `setMocks` は引き続き hook では使えません。シナリオは `preconditions.inheritSetup: false` で、宣言したすべてのターゲットの `hooks.setup` を飛ばせます。cleanup はその場合も動きます。`hooks.setup` のエントリには `when` と `steps` からなる条件付きブロックを、`hooks.cleanup` のルールには `when` を書けます。どちらも、このターゲットを判定します（[scenarios](scenarios.md#条件付きの-setup-ブロックと-cleanup-ルール)）。`hooks.interrupts` の `systemAlert` と `tipKit` のエントリは前の行の 2 つのフィールドに解決するので、`.interrupts` は画面のエントリだけを持ちます |
+| `run_defaults.setup` / `.cleanup` / `.interrupts` | `hooks.setup` / `hooks.cleanup` / `hooks.interrupts` | ターゲットのすべてのシナリオを包むステップです。`setup` はシナリオ自身の `setup` より先に、`cleanup` はシナリオ自身の `cleanup` より後に動き（規則は、シナリオの `cleanup` の規則と同じ `on: always`、`success`、`failure` を取ります）、`interrupts` はシナリオのものより先に確認します。hook のステップは `use: { component: <file>, with: … }` でコンポーネントを呼べます。ローダは config を読み込むときに、config ファイルのディレクトリを基準にコンポーネントを解決し、そのディレクトリの外を指す参照を拒否します（[BE-0549](../../roadmaps/BE-0549-component-config-directory/BE-0549-component-config-directory-ja.md)）。`group:` と `setMocks` は引き続き hook では使えません。シナリオは `preconditions.inheritSetup: false` で、宣言したすべてのターゲットの `hooks.setup` を飛ばせます。cleanup はその場合も動きます。`hooks.setup` のエントリには `when` と `steps` からなる条件付きブロックを、`hooks.cleanup` のルールには `when` を書けます。どちらも、このターゲットを判定します（[scenarios](scenarios.md#条件付きの-setup-ブロックと-cleanup-ルール)）。`hooks.interrupts` の `systemAlert` と `tipKit` のエントリは前の行の 2 つのフィールドに解決するので、`.interrupts` は画面のエントリだけを持ちます |
 | `locale` | `runsOn.ios.locale` | iOS: launch 時に適用されます（`simctl` の launch 引数）。ビルトイン既定は `en_US` です。XCUITest バックエンドでは、cold spawn のたびに **Simulator 自身のシステム言語**も固定します。デバイスのグローバル設定ドメインに書き込み、SpringBoard がその言語で描画するよう再起動します。そのため、プロセス外の権限プロンプトのボタンのテキストは、Simulator がたまたま持っていた言語ではなく、この `locale` が予測するものになります。`preconditions.device.ios.locale` が固定済みの値と異なるシナリオは、warm な runner を再利用せず cold respawn を強制します（[BE-0320](../../roadmaps/BE-0320-ios-system-alert-locale-determinism/BE-0320-ios-system-alert-locale-determinism-ja.md)）。label の対応表（英語と日本語）にない言語では、`handleSystemAlert` ステップはボタンの位置で答えます。同じ言語の `interrupts` にある `systemAlert` のエントリは、デバイスを操作する前にシナリオを失敗させます（[BE-0445](../../roadmaps/BE-0445-system-alert-locale-agnostic-answer/BE-0445-system-alert-locale-agnostic-answer-ja.md)） |
 | `launch_env` / `launch_args` | `subject.launch.env` / `subject.launch.args` | シナリオの `preconditions.subject.launch.env` は環境変数にキーごとにマージし、`.args` は引数の後ろに追記します。`launch.args` は iOS 専用です |
 | `reinstall` | `subject.reinstall` | iOS と Android: 各シナリオの前にどこまで状態を戻すかを、弱いものから順の 1 本の段階で決めます。`overwrite` はアプリの上に install してデータを残します。`clean` は uninstall してから install します。`erase` はデバイス全体を wipe してから install します（デバイス全体の wipe がない Android では `clean` と同じです）。install には `subject.path` が必要です。シナリオの `preconditions.subject.reinstall` が優先し、どちらも未設定なら組み込みの `clean` を使います（[BE-0452](../../roadmaps/BE-0452-target-config-restructure/BE-0452-target-config-restructure-ja.md)）。`bajutsu run --erase` はすべてのシナリオを `erase` に引き上げ、`--no-erase` は `erase` を `clean` に下げます。`erase` は廃止した `run.erase: true` の後継です。`run.erase` を書くと、このキーを示してロード時に失敗します。`subject` グループを持たない `defaults` では `defaults.platforms.<platform>.subject.reinstall: erase` と書きます（[BE-0473](../../roadmaps/BE-0473-config-run-group-and-interrupts/BE-0473-config-run-group-and-interrupts-ja.md)） |
@@ -411,6 +411,21 @@ targets:
 ### redact のマージ
 
 `defaults.evidence.redact` と `targets.<name>.evidence.redact` は、リストごとに **union** されます。`labels`、`headers`、`fields`、`unmaskHeaders` のそれぞれで和集合を取ります。さらにシナリオの `redact`（[evidence](evidence.md#マスキングredact)）が重なります。
+
+`patterns`（[evidence](evidence.md#redactpatterns-による形のマスク)）は、ルールの `name` でマージします。
+
+| ターゲット側の書き方 | 結果 |
+|---|---|
+| 新しい名前のルール | 継承したルールに追加 |
+| 空のリスト | 継承したルールを維持 |
+| 継承した名前を同じ `regex` と `replace` で定義 | 1件に統合 |
+| 継承した名前を別の定義で指定 | ルール名を示して読み込みを中止 |
+| `null` | 読み込みを中止 |
+
+1回の実行で使う2つのターゲットは、同じ名前に別の定義を与えられません。そのような実行は、デバイスを
+操作する前に両方のターゲット名を示して終了コード2で終了します。各ターゲットのリースの証跡には、その
+ターゲット自身のルールを使います。実行全体の成果物には、すべてのルールを使います。シナリオの
+`redact` には `patterns` を書けません。
 
 ### シークレット（`evidence.secrets`）
 

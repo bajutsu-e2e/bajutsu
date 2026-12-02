@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 
 from bajutsu.common.drivers import base
 from bajutsu.common.evidence.network import NetworkExchange
@@ -19,6 +20,28 @@ RelaunchFn = Callable[[Relaunch], None]
 # Injected from the CLI (`--progress`) so the web UI can stream per-scenario/step progress; None
 # (the default everywhere) keeps the pipeline silent.
 ProgressFn = Callable[[str], None]
+
+
+@dataclass(frozen=True)
+class MaskingProgress:
+    """A progress sink that also says how to mask app text bound for a line (BE-0539).
+
+    The mask applies to the app text alone, before the line is formatted, never to a whole line:
+    `serve` reads the run id and scenario markers back from these lines.
+    """
+
+    emit: ProgressFn
+    mask: Callable[[str], str]
+
+    def __call__(self, line: str) -> None:
+        self.emit(line)
+
+
+def app_text(progress: ProgressFn | None, text: str) -> str:
+    """*text* from the app (or the author), as *progress* wants it printed."""
+    return progress.mask(text) if isinstance(progress, MaskingProgress) else text
+
+
 # Reads the wall clock (epoch seconds), stamped once per scenario so every recorded timestamp is an
 # absolute instant that still means something after the process exits (BE-0348). Deliberately not a
 # method on `Clock`: a wall clock can jump backward on an NTP correction, so nothing that decides

@@ -45,6 +45,11 @@ runs/<runId>/
 成果物のパスは`<engine>/`からの相対パスです。
 最後まで完了した実行では、引き続き`manifest.json`が唯一の情報源です。
 
+`redact.patterns`を設定した実行は、`manifest.json`の最上位に`redactionRules`オブジェクトを持ちます。
+このオブジェクトは`schemaVersion` 23以降のものです。
+ルール名ごとに、実行の成果物で一致した件数を持ちます。一致した内容は記録しません
+([evidence](evidence.md#redactpatterns-による形のマスク))。
+
 シナリオの`targets`フィールド
 ([BE-0428](../../roadmaps/BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md))
 は、2つ以上のエントリを挙げられます。その場合は、宣言した各ターゲットの名前のフォルダができます。
@@ -223,7 +228,7 @@ label の対応表にない言語でも、何をなぜ押したかがわかり�
 `schemaVersion` 21 より前に記録された run には存在しません。
 
 **`evidence_prefix`**：マトリックス実行の各パスが、このシナリオのエビデンスを書いた run ディレクトリ内の
-サブツリー（`<engine>` か `run-NN`）です。run ディレクトリ直下の場合は空です。`schemaVersion` 23 より前に
+サブツリー（`<engine>` か `run-NN`）です。run ディレクトリ直下の場合は空です。`schemaVersion` 24 より前に
 記録された run には存在しません。
 
 **`ignored_settings`**：ターゲットのルートが適用できなかった設定を、
@@ -259,7 +264,7 @@ label の対応表にない言語でも、何をなぜ押したかがわかり�
 フィンガープリントが変わっていないのに判定が反転することもあります。
 その反転は、編集ではなく**真の flakiness** だとわかります。
 純粋なメタデータで、`ok` には一切入りません。
-このブロックが出るようになった時点で、`schemaVersion` は `3` 以上です。現在は `23` です。
+このブロックが出るようになった時点で、`schemaVersion` は `3` 以上です。現在は `24` です。
 
 `run-set` の job は実行場所を指定しません。
 そのため同じ job をもう一度実行すると、別の場所に割り当てられることがあります。

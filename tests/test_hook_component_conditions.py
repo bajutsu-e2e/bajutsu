@@ -268,7 +268,7 @@ def test_a_scenarios_application_gates_its_own_parts(tmp_path: Path) -> None:
   steps: [{ tap: { id: x } }]
 """,
     )
-    [s] = load_expanded_scenarios(path, root=tmp_path)
+    [s] = load_expanded_scenarios(path, root=tmp_path, config_dir=tmp_path)
     assert s.hooks is not None
     assert [str(e.when) for e in s.hooks.before_scenario] == [
         "tags: [premium]",

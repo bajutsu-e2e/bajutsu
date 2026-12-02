@@ -238,8 +238,10 @@ bajutsu doctor --target <name> [--udid booted] [--backend ...] [--config ...] [-
 シナリオの **静的な決定性スコア**です。`doctor` の規約充足度スコアの、デバイスを使わない対応物にあたります（AI 非依存。[selectors](selectors.md)、[BE-0049](../../roadmaps/BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit-ja.md)）。シナリオファイルを読み込み（`trace --explain` と同様に components / data を展開）、実行せずに、各シナリオがどれだけ再現可能かを報告します。
 
 ```bash
-bajutsu audit <scenario.yaml> [--json]
+bajutsu audit <scenario.yaml> [--json] [--config bajutsu.config.yaml]
 ```
+
+`--config` で指定した config のディレクトリが、[コンポーネントファイルへの参照](scenarios.md#コンポーネントファイルを置ける場所)の境界になります。
 
 - 各セレクタを**安定度ラダー**（[selectors](selectors.md)）で採点します。一意な `id` / `idMatches` は **stable**、`label` / `labelMatches` / `traits` / `value` は **moderate**（id を伴わない補助的指定）、`index`（複数一致の n 番目）と Web の `css` セレクタ（BE-0525）は **fragile** です。加えて、**座標ジェスチャ**（`swipe {from,to}`。安定した id で置き換えられる）と**緩すぎる wait**（`until: screenChanged` / `settled`。具体的な条件を待たない）も指摘します。さらに、すべての**固定の待機**（`sleep`。理由も示す）を指摘します。1 つのシナリオで固定の待機の合計が 10 秒を超えると `Moderate` と評価します。
 - シナリオごとに `grade`（`Stable` / `Moderate` / `Fragile`）、安定度の割合、位置付きの findings を出力します。テキスト、または `--json` で機械可読に出せます。`css` セレクタを使うシナリオでは、その使用数（JSON では `css`）も出力。この数は、チームが時間をかけて置き換えていく目安。
@@ -357,6 +359,7 @@ bajutsu export <run-id | run-dir> [-o out.zip] [--force]
 ```bash
 bajutsu trace [<run-dir>] [--scenario <substr>] [--runs runs]
 bajutsu trace --explain <scenario.yaml>     # 実行前のドライラン（デバイス不要）
+bajutsu trace --explain <scenario.yaml> --config <config.yaml>
 ```
 
 - `<run-dir>` 省略時は `runs/` 直下の最新 run。`--scenario` は名前の部分一致で絞り込み。
@@ -368,6 +371,7 @@ bajutsu trace --explain <scenario.yaml>     # 実行前のドライラン（デ�
   コストを払う前にマッチを絞り込めます。読み取り専用かつ決定的で、デバイスも LLM も不要です
   （components と data 行は展開しますが、ターゲットの `hooks.setup` は含みません）。シナリオファイルが
   無ければ**終了 2**。
+- **`--config`**（`--explain` と併用）で指定した config のディレクトリが、[コンポーネントファイルへの参照](scenarios.md#コンポーネントファイルを置ける場所)の境界になります。デフォルトは作業ディレクトリの `bajutsu.config.yaml` です。
 
 ## `report`
 

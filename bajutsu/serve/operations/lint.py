@@ -74,8 +74,12 @@ def _target_diagnostics(
         # `components:`; an empty root keeps any file ref from reaching a host path.
         root = directory or Path(empty)
         name = Path(ref).name if isinstance(ref, str) and ref else "scenario.yaml"
+        # The empty root bounds component refs too in that case, so none reaches the config's files.
+        config_dir = binding.config.parent if directory else root
         try:
-            findings = lint_against_targets(text, root / name, effective, target, root=root)
+            findings = lint_against_targets(
+                text, root / name, effective, target, root=root, config_dir=config_dir
+            )
         except (TargetRequired, KeyError, OSError, ValueError) as e:
             return [_diagnostic(None, f"could not check against target '{target}': {e}")]
     return [_diagnostic(f.line, f"{f.scenario} [target {f.target}]: {f.message}") for f in findings]

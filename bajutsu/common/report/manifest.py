@@ -131,9 +131,13 @@ def _run_backend(results: list[RunResult]) -> str:
 #   only. Empty on every other step and absent on older runs, which a reader treats as none.
 # v22 (BE-0527): an actuation may carry "key" and "count" — a `press` step's key name and repeat
 # count. Absent on every older run and on every other gesture.
-# v23 (BE-0546): a scenario carries "evidence_prefix", the run-dir subtree its matrix pass wrote
+# v23 (BE-0539): optional top-level "redactionRules" — how often each `redact.patterns` rule matched
+# in the run's artifacts, never what it matched. Absent on a run that configures no rule.
+# v24 (BE-0546): a scenario carries "evidence_prefix", the run-dir subtree its matrix pass wrote
 # under, so an offline re-render places each annotation in the pass that produced it.
-SCHEMA_VERSION = 23
+SCHEMA_VERSION = 24
+
+REDACTION_RULES_KEY = "redactionRules"
 
 # How the run matrix heads the column of a run no condition formed: a scenario without conditions,
 # run in an invocation where other scenarios' conditions formed runs.

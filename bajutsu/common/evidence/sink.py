@@ -14,6 +14,10 @@ string that pairing is gone, so a sink that only scanned serialized text could a
 routing the network writer through such a sink would silently drop the header masking BE-0130 made
 default-on. The pattern backstop runs last, over the serialized text, so it still catches a value
 the structural rules did not reach.
+
+The `redact.patterns` rules (BE-0539) run after those passes on each input: over each string leaf of
+a structured artifact before it is serialized, so a regex never meets the quotes or braces around a
+leaf, and over free text line by line.
 """
 
 from __future__ import annotations
@@ -26,6 +30,14 @@ from pathlib import Path
 from typing import Any
 
 from bajutsu.common.drivers import base
+from bajutsu.common.evidence.patterns import (
+    APP_TRACE,
+    ELEMENTS,
+    EXCHANGES,
+    RUN_DOCUMENT,
+    SCREEN_MAP,
+    Scope,
+)
 from bajutsu.common.evidence.redaction import Redactor, mask_credential_shapes
 from bajutsu.common.run_meta.artifact_perms import restrict_file
 
@@ -106,7 +118,8 @@ class RunArtifactWriter:
 
     def write_elements(self, name: str, elements: list[base.Element]) -> Path:
         """Write an element tree, masking each element's value structurally first."""
-        return self._write_json(name, self._redactor.redact_elements(elements))
+        masked = self._redactor.redact_elements(elements)
+        return self._write_json(name, self._redactor.mask_tree(masked, ELEMENTS))
 
     def write_exchanges(self, name: str, exchanges: list[dict[str, Any]]) -> Path:
         """Write captured network exchanges, masking sensitive headers, urls and bodies.
@@ -115,9 +128,11 @@ class RunArtifactWriter:
         boundary rather than being left behind in the caller. An `http` step's response body is cut
         to size only after the masking, so no secret is halved past a whole-value masker (BE-0524).
         """
-        return self._write_json(
-            name, [_bound_step_body(self._redactor.redact_exchange(e)) for e in exchanges]
-        )
+        masked = [
+            _bound_step_body(self._redactor.mask_tree(self._redactor.redact_exchange(e), EXCHANGES))
+            for e in exchanges
+        ]
+        return self._write_json(name, masked)
 
     def write_screen_map(self, name: str, screen_map: dict[str, Any]) -> Path:
         """Write a crawl's screen map, masking the input values its actions carry.
@@ -135,15 +150,34 @@ class RunArtifactWriter:
             self._redactor.redact_screen_map(screen_map),
             scrub_text=True,
             scrub_keys=False,
+            scope=SCREEN_MAP,
         )
 
     def write_json(self, name: str, data: Any) -> Path:
         """Write structured content with no shape-specific rule — the key/known-value path."""
-        return self._write_json(name, data, scrub_text=True)
+        return self._write_json(name, data, scrub_text=True, scope=RUN_DOCUMENT)
 
-    def write_text(self, name: str, text: str) -> Path:
-        """Write free text (a log, a report, a rendered scenario), scrubbed as free text."""
-        return self._write(name, self._scrub(name, self._redactor.redact_text(text)))
+    def redact_document(self, data: Any) -> Any:
+        """The structure `write_json` would serialize, for a caller that writes it more than once."""
+        return self._redactor.mask_tree(self._redactor.redact_structure(data), RUN_DOCUMENT)
+
+    def write_redacted_document(self, name: str, data: Any) -> Path:
+        """Serialize what `redact_document` returned, without running its rules a second time.
+
+        A rule's matches are counted once however often the document is written, and a key the
+        caller adds to the redacted structure is not rewritten by any rule (BE-0539).
+        """
+        body = json.dumps(data, ensure_ascii=False, indent=2)
+        return self._write(name, self._scrub(name, self._redactor.redact_values(body)))
+
+    def write_text(self, name: str, text: str, *, patterns: bool = True) -> Path:
+        """Write free text (a log, a report, a rendered scenario), scrubbed as free text.
+
+        `patterns=False` keeps the `redact.patterns` rules off: the scenario snapshot and a crawl's
+        repro must replay what ran, and a rendered page was masked on its inputs.
+        """
+        masked = self._scrub(name, self._redactor.redact_text(text))
+        return self._write(name, self._redactor.mask_patterns(masked) if patterns else masked)
 
     def write_bytes(self, name: str, data: bytes) -> Path:
         """Write content the sink cannot inspect — an image, a video, an archive.
@@ -218,14 +252,41 @@ class RunArtifactWriter:
             text = path.read_text(encoding="utf-8", errors="replace")
         except OSError:
             return False
-        scrubbed = self._scrub(name, self._redactor.redact_text(text))
+        scrubbed = self._redactor.mask_patterns(self._scrub(name, self._redactor.redact_text(text)))
         if scrubbed != text:
             path.write_text(scrubbed, encoding="utf-8")
         restrict_file(path)
         return True
 
+    def scrub_reserved_json(self, name: str) -> bool:
+        """`scrub_reserved` for a JSON document a recorder wrote, through the structured path.
+
+        The rules run over its string leaves, so no match can break the document (BE-0539). A file
+        that does not parse takes the free-text path rather than shipping unmasked; a file that
+        cannot be read is reported unsafe, as `scrub_reserved` does.
+        """
+        if not self._redactor.has_patterns:
+            return self.scrub_reserved(name)
+        path = self._resolve(name)
+        if not path.exists():
+            return True
+        try:
+            data = json.loads(path.read_text(encoding="utf-8", errors="replace"))
+        except OSError:
+            return False
+        except (ValueError, RecursionError):
+            return self.scrub_reserved(name)
+        self._write_json(name, data, scrub_text=True, scope=APP_TRACE)
+        return True
+
     def _write_json(
-        self, name: str, data: Any, *, scrub_text: bool = False, scrub_keys: bool = True
+        self,
+        name: str,
+        data: Any,
+        *,
+        scrub_text: bool = False,
+        scrub_keys: bool = True,
+        scope: Scope | None = None,
     ) -> Path:
         # A shape-specific rule already ran over the structure; `scrub_text` additionally runs the
         # key/known-value pass for content that had no such rule. It runs in two halves, on either
@@ -235,6 +296,9 @@ class RunArtifactWriter:
         # the key half for a document whose names are Bajutsu's schema, not the app's.
         if scrub_text:
             data = self._redactor.redact_structure(data, keys=scrub_keys)
+        # Last on the structure, so the rules see what the passes above already masked (BE-0539).
+        if scope is not None:
+            data = self._redactor.mask_tree(data, scope)
         # `ensure_ascii=False`: a run's evidence is read by people, and an app under test in
         # Japanese would otherwise land as a wall of \uXXXX escapes.
         body = json.dumps(data, ensure_ascii=False, indent=2)
