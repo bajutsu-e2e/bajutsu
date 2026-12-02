@@ -814,6 +814,24 @@ after the catch-up barrier itself closes for free.
 The barrier's own dump is free; the settle poll's
 is not.
 
+**A gesture the device re-resolves may end the settle on its target alone**
+([BE-0550](../roadmaps/BE-0550-adb-target-scoped-settle/BE-0550-adb-target-scoped-settle.md)).
+The whole-screen comparison lets one node that keeps moving elsewhere on screen hold every gesture for the full settle budget.
+A `tap`, `doubleTap`, or `longPress` that the resident `POST /act` path serves thus has a second exit.
+
+- Two reads in a row end the wait when three things hold. The selector resolves to one element with the same frame in both reads.
+  The node identifiers keep the same document order.
+  Every node whose frame overlaps the target, ancestors included, keeps its frame.
+- The device must report both reads as settled, and the clock probe must still answer.
+  Without a device mark, the barrier the gesture arms closes on a changed projection that then holds.
+  A baseline taken mid-animation could close it early.
+  A probe that answers nothing after such an exit sends the gesture only after a whole-screen settle, and no later gesture takes the narrower exit.
+- The narrower exit proves no whole-screen rest, so it clears the proven key.
+- An ambiguous selector never takes it, and the gesture still raises `AmbiguousSelector`.
+- `pinch`, `rotate`, and the coordinate fallback keep the whole-screen comparison.
+  They place a touch from the Python-side frame, or read the screen size from every node.
+- `settled_query()` and `is_tappable()` keep it too, because neither feeds a gesture the device re-resolves.
+
 **The settle also guards against the platform's own node cache**
 ([BE-0490](../roadmaps/BE-0490-adb-accessibility-cache-drop/BE-0490-adb-accessibility-cache-drop.md)).
 
