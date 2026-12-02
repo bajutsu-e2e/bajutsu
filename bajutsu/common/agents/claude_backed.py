@@ -11,10 +11,59 @@ neutral `AiBackend` seam (BE-0104) changed the shape it wrapped and BE-0249 remo
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from bajutsu.common.agents.ai_config import AiConfig, resolve_model
-from bajutsu.common.ai import AiBackend, MessageResponse, create_backend, resolved_provider
+from bajutsu.common.ai import (
+    AiBackend,
+    MessageRequest,
+    MessageResponse,
+    TextBlock,
+    TextPart,
+    ToolUseBlock,
+    create_backend,
+    resolved_provider,
+)
 from bajutsu.common.analytics import usage
 from bajutsu.common.evidence.redaction import Redactor
+
+
+class _PatternMaskingBackend:
+    """Applies the `redact.patterns` rules at the model boundary (BE-0539).
+
+    Every text sent goes out with the matches masked, and what the model returns gets the real
+    values back before anything runs or writes a step built from it.
+    """
+
+    def __init__(self, backend: AiBackend, redactor: Redactor) -> None:
+        self._inner = backend
+        self._redactor = redactor
+
+    def create_message(self, request: MessageRequest) -> MessageResponse:
+        mask = self._redactor.mask_patterns
+        restore = self._redactor.restore_placeholders
+        messages = [
+            replace(
+                message,
+                content=[
+                    replace(part, text=mask(part.text)) if isinstance(part, TextPart) else part
+                    for part in message.content
+                ],
+            )
+            for message in request.messages
+        ]
+        response = self._inner.create_message(replace(request, messages=messages))
+        return replace(
+            response,
+            content=[
+                replace(block, input=restore(block.input))
+                if isinstance(block, ToolUseBlock)
+                else replace(block, text=restore(block.text))
+                if isinstance(block, TextBlock)
+                else block
+                for block in response.content
+            ],
+        )
 
 
 class ClaudeBackedAgent:
@@ -46,6 +95,8 @@ class ClaudeBackedAgent:
     def _ensure_backend(self) -> AiBackend:
         if self._backend is None:
             self._backend = create_backend(ai=self._ai)
+        if self._redactor is not None and self._redactor.has_patterns:
+            return _PatternMaskingBackend(self._backend, self._redactor)
         return self._backend
 
     def _record_usage(
