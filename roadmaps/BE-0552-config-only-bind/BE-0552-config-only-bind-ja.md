@@ -9,6 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0552") |
+| 実装 PR | [#2720](https://github.com/bajutsu-e2e/bajutsu/pull/2720) |
 | トピック | config の取得元 |
 | 関連 | [BE-0268](../BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts-ja.md), [BE-0325](../BE-0325-compose-incremental-artifact-upload/BE-0325-compose-incremental-artifact-upload-ja.md), [BE-0431](../BE-0431-job-scoped-artifact-override/BE-0431-job-scoped-artifact-override-ja.md), [BE-0510](../BE-0510-serve-run-import/BE-0510-serve-run-import-ja.md), [BE-0545](../BE-0545-serve-evidence-tab/BE-0545-serve-evidence-tab-ja.md) |
 <!-- /BE-METADATA -->
@@ -171,6 +172,14 @@ run の取り込みは、現在も `scripts/upload_run.py` だけが担ってい
 - [x] 不足 leg に対する run を拒否し、存在しないディレクトリへの override 配置をテストで固定する。
 - [x] UI に状態を表示する。
 - [x] ドキュメント：`docs/web-ui.md`、`docs/architecture.md`、およびそれぞれの `docs/ja/` ミラー。
+
+ログ：
+
+- [#2720](https://github.com/bajutsu-e2e/bajutsu/pull/2720) — 5 つの単位をすべて実装しました。config だけでも
+  バインドできるようになり、`missing_legs` が不足している leg を、compose の応答、`/api/compose/current`、
+  `/api/targets` で報告します。`run`、`run-set`、`record`、`crawl`、`triage` は、不足している leg を読む場合に
+  キューへ入れる前に `400` で拒否し、Replay、Record、Crawl の操作部は理由を表示します。1 点だけ設計から
+  変えました。`/api/compose/current` は admin 限定のため、`/api/targets` にも同じ報告を載せています。
 
 ## 参考
 
