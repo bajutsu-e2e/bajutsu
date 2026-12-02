@@ -15,24 +15,27 @@
 
 ## はじめに
 
-本項目は、ホスト型の `bajutsu serve` に、設定（config）だけを bind できるようにします。config は target を定めます。シナリオとアプリバイナリは後から届いてもかまいません。届くまでの間も、サーバーは取り込んだ run を受け付け、Evidence タブに表示します。不足している部分を補えば、run、record、crawl の各機能は追加の設定なしで使えます。
+本項目は、ホスト型の `bajutsu serve` に、設定（config）だけを bind できるようにします。config は target を定めます。シナリオとアプリバイナリは、それぞれの都合で後から届いてもかまいません。
 
-現在のサーバーは、config だけの合成を拒否します。target がシナリオディレクトリや `appPath` を指す config は、同じリクエストが両方を渡さない限り `400` で失敗します（[BE-0268](../BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts-ja.md)）。本項目は、この拒否を bind の時点から run の時点へ移します。bind 済みの config は不完全でもかまいません。不完全なツリーに対する run は、開始前に拒否されます。
+現在のサーバーは、[BE-0268](../BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts-ja.md) の仕様どおり、config だけの合成を拒否します。target はシナリオディレクトリや `appPath` を指すことがあります。その config の合成は、config が指す成果物をすべて渡さない限り `400` で失敗します。
+
+本項目は、この拒否を bind の時点から run の時点へ移します。bind 済みの config は不完全でもかまいません。不完全なツリーに対する run は、開始前に拒否されます。
 
 ## 動機
 
-共有の証跡ページを作りたいチームは、現状ではそれを作れません。ページには、プロジェクトの config を知っているサーバーが必要です。そこでチームは先に config を bind します。すると bind の手順が、チームがまだ持たないシナリオとビルド済みバイナリを要求します。バイナリは CI ジョブが自分の都合で生成し、シナリオは作成者が各自のブランチから push します（所有者の分担は [BE-0268](../BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts-ja.md) にも書かれています）。チームに残る手段は、ダミーの成果物を作ることだけです。しかしダミーを使うと、bind 済みのツリーが「run が何を実行するか」を偽ります。
+チームは、config だけを先に確定できることがよくあります。運用者が組織の config を先に固定します。バイナリは CI ジョブが後から、自分の都合で生成します。シナリオは作成者が各自のブランチから push します。所有者の分担は BE-0268 にも書かれています。
 
-残りの経路は、実装済みの項目がすでに担っています。`POST /api/runs/import` は、終了した run を保存してそのリンクを返します（[BE-0510](../BE-0510-serve-run-import/BE-0510-serve-run-import-ja.md)）。Evidence タブは、run を開始する操作を一切持たずに過去の run を一覧します（[BE-0545](../BE-0545-serve-evidence-tab/BE-0545-serve-evidence-tab-ja.md)）。ジョブ単位の成果物 override は、1 回の run に固有のバイナリとシナリオを指定させます（[BE-0431](../BE-0431-job-scoped-artifact-override/BE-0431-job-scoped-artifact-override-ja.md)）。この流れで塞がっているのは、config の bind だけです。
+bind の手順は、この順序を無視します。config と同時に、シナリオとビルド済みバイナリを要求します。チームに残る手段は、ダミーの成果物を作ることだけです。ダミーを使うと、bind 済みのツリーが run の実際の動作を偽ります。
 
-ここで「専用の起動フラグを持つ viewer モードを作ればよい」と考えるのは誤りです。モードを作ると、サーバーが 2 種類になり、あとで完全版へ変換する手間が生まれます。持っているものに応じて機能が決まるサーバーなら、モードは要りません。同じサーバーが、部品の到着に合わせて証跡ページから実行環境へ育ちます。
+残りの leg を扱う仕組みは、実装済みの項目がすでに持っています。[BE-0325](../BE-0325-compose-incremental-artifact-upload/BE-0325-compose-incremental-artifact-upload-ja.md) の差分フローは、変わった leg だけをアップロードします。[BE-0431](../BE-0431-job-scoped-artifact-override/BE-0431-job-scoped-artifact-override-ja.md) のジョブ単位 override は、1 回の run に固有のバイナリとシナリオを指定させます。どちらも完全な合成がすでにあることを前提にするので、最初の bind には役立ちません。
 
-変更が届いたかどうかは、次の 4 点で観察できます。
+ここで「目的は証跡だけを置くサーバーだ」と考えるのは誤りです。取り込んだ run は、何も bind しなくても今すぐ動くからです。`POST /api/runs/import` は bind を参照しません（[BE-0510](../BE-0510-serve-run-import/BE-0510-serve-run-import-ja.md)）。Evidence タブも config なしで開きます（[BE-0545](../BE-0545-serve-evidence-tab/BE-0545-serve-evidence-tab-ja.md)）。起動フラグで切り替える viewer モードは、サーバーを 2 種類にするだけで、ここでは何も解決しません。
 
-- config の sha だけを渡した `POST /api/compose` の `200` 応答（従来は `400`）。応答は不足 leg を列挙する
-- 取り込んだ run を一覧する Evidence タブ
+変更が届いたかどうかは、次の 3 点で観察できます。
+
+- config の sha だけを渡した `POST /api/compose` の `200` 応答（従来は `400`）と、応答に並ぶ不足 leg の一覧
 - 不足 leg を名指しして無効なままの、Replay タブの実行系の操作
-- シナリオとバイナリの到着後に、新しい bind なしで有効になる同じ操作
+- シナリオとバイナリを同じ config に合成すると有効になる、同じ操作（サーバーの再起動は不要）
 
 変更は prime directive を守ります。run の経路に言語モデルの呼び出しは入りません。半端なツリーに対する run は引き続き開始を拒否されるので、拒否は決定的です。仕組みは config だけを読むので、アプリに依存しません。
 
@@ -42,11 +45,11 @@
 
 ### config だけを bind する
 
-`materialize_composition` は、config 単独の入力を受け付けます。target がシナリオディレクトリを指し、シナリオ成果物が渡されていないときは、その leg を不足として記録し、ディレクトリを作りません。バイナリと `appPath` の組も同様です。現在の `_place_scenarios_and_binaries_and_check_coherence` は、この 2 か所で `CompositionError` を送出します。この 2 つの送出を、記録に置き換えます。
+`materialize_composition` は、config 単独の入力を受け付けます。target がシナリオディレクトリを指し、シナリオ成果物が渡されていないときは、その leg を不足として記録し、ディレクトリを作りません。バイナリと `appPath` の組も同様です。`subject.build` を宣言する target は、バイナリの leg を不足として報告しません。現在の `_place_scenarios_and_binaries_and_check_coherence` は、この 2 か所で `CompositionError` を送出します。この 2 つの送出を、記録に置き換えます。
 
 パスの閉じ込め検査は変えません。`validate_bundle_config` は、どの leg が届いたかにかかわらずサーバーを守る検査なので、合成ツリーの外へ出るパスを引き続き拒否します。渡された成果物が誤った場所に置かれる場合も、引き続きエラーです。エラーでなくなるのは、成果物が存在しない場合だけです。
 
-合成 id は、3 つ組のダイジェストのままです。存在しない leg は null として数えます。不足分を後から補うと、新しい合成が生まれ、以前の合成は自分の run のために有効なまま残ります。
+合成 id は、3 つ組のダイジェストのままです。存在しない leg は空の区間として数えます。不足分を後から補うと、新しい合成が生まれ、以前の合成は自分の run のために有効なまま残ります。
 
 ### 不足分を報告する
 
@@ -56,7 +59,13 @@
 
 ツリーを読むすべてのジョブ種別（`run`、`record`、`crawl`、`triage`）は、ディスパッチの前に、target の不足 leg を確認します。bind 済みの合成がその leg を持つか、リクエストがその leg のジョブ単位 override（[BE-0431](../BE-0431-job-scoped-artifact-override/BE-0431-job-scoped-artifact-override-ja.md)）を持つなら、確認を通ります。そうでなければ、サーバーは `400` を返し、不足している leg を名指しします（例：「target `ios` にはバイナリ成果物が必要です」）。ジョブはキューに届きません。
 
-この単位は、override の挙動も 1 つ確定させます。現在の `scenarios` override は、既存のディレクトリを置き換えます。ディレクトリを一度も作らなかった合成に対しては、override がそのディレクトリを作る必要があります。`appPath` に置く `binary` override も同様です。テストで両方の場合を固定します。
+さらに 2 つの場合が確認を通ります。`subject.build` を宣言する target の `run` は、バイナリなしで通ります。worker がアプリをビルドするからです。
+
+ジョブ種別ごとに、読む leg だけを確認します。`triage` はシナリオだけを読むので、バイナリの不足で拒否されることはありません。
+
+ゲートは、既存の `_named_bundle_app_refusal` の確認を拡張します。その確認の隣に、2 つ目のアプリ確認は加えません。
+
+override は、存在しないシナリオディレクトリや `appPath` をすでに作ります（`place_overrides`）。この単位は、config だけを持つ合成に対する両方の場合を、テストで固定します。
 
 取り込みと Evidence タブは、シナリオとバイナリを読みません。したがってゲートはこれらに触れません。
 
@@ -82,7 +91,7 @@ Compose & load パネルは、config のゾーンだけの送信を受け付け�
 
 - [ ] config だけを bind する。
 - [ ] 不足分を報告する。
-- [ ] 不足 leg に対する run を拒否し、override が存在しないディレクトリを補えるようにする。
+- [ ] 不足 leg に対する run を拒否し、存在しないディレクトリへの override 配置をテストで固定する。
 - [ ] UI に状態を表示する。
 - [ ] ドキュメント：`docs/web-ui.md`、`docs/architecture.md`、およびそれぞれの `docs/ja/` ミラー。
 
