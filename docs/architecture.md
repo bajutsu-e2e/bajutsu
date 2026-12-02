@@ -598,7 +598,7 @@ Each red run spent about half an hour of a runner billed at 10x. BE-0361 measure
   - The target config carries the same two phases as `hooks.setup` and `hooks.cleanup` (BE-0452). `setup` merges config-then-scenario, and `cleanup` merges scenario-then-config.
   - A scenario's `preconditions.inheritSetup: false` skips its targets' `hooks.setup`.
   - Both phases report as their own blocks and reach every export.
-  - An `afterScenario` or `afterRun` hook entry that carries `annotate` reports its ending, its log, and its copied `files` in a report panel outside the pass/fail verdict (BE-0546). The entry's own exit code and timeout never affect that verdict.
+  - Separately from these two step phases, a `hooks.afterScenario` or `hooks.afterRun` *command* entry — the external-command lists of BE-0491 — reports its ending, its log, and its copied `files` in a report panel outside the pass/fail verdict when it carries `annotate` (BE-0546). The entry's own exit code and timeout never affect that verdict, while a command that could not start, or an unreadable `$BAJUTSU_OUTPUT`, still fails it.
 
 #### DSL gestures, text entry, and device actions
 
