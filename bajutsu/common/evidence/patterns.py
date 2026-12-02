@@ -158,6 +158,7 @@ RUN_DOCUMENT = Scope(
             "action",
             "actual",
             "after_verdict",
+            "annotate",
             "backend",
             "baseline",
             "baseline_name",

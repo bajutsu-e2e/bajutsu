@@ -163,7 +163,7 @@ def test_a_pattern_that_rewrites_digits_still_places_each_annotation() -> None:
     assert red.mask_tree(results, RUN_DOCUMENT)[0].evidence_prefix == "run-01"
     record = {
         "list": "afterScenario",
-        "annotate": "A",
+        "annotate": "lint 42",
         "scenarioId": "00-s",
         "evidencePrefix": "run-01",
         "files": [{"path": "o.txt", "stored": "annotations/afterScenario/web/00/x/0/o.txt"}],
