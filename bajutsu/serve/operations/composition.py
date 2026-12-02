@@ -30,6 +30,8 @@ import zipfile
 from collections.abc import Collection
 from pathlib import Path, PurePosixPath
 
+import yaml
+
 from bajutsu.common.config import Effective, WebConfig, load_config_file, resolve
 from bajutsu.serve.uploads import extract_bundle, validate_bundle_config
 
@@ -130,12 +132,15 @@ def _place_scenarios_and_binaries_and_check_coherence(
 MissingLeg = dict[str, str]
 
 
-def missing_legs(config_path: Path, supplied: Collection[str]) -> list[MissingLeg]:
+def missing_legs(
+    config_path: Path, supplied: Collection[str], *, strict: bool = False
+) -> list[MissingLeg]:
     """The legs *config_path* names that no *supplied* artifact fills, as `{"target", "leg"}` rows.
 
     Reads the config alone (app-agnostic, BE-0552), so the list cannot drift from stored state: a
     target with a scenarios dir needs `scenarios`, one with an `appPath` needs `binary`. An
-    unreadable config reports nothing, since the bind already refused it.
+    unreadable config reports nothing for the report endpoints, since the bind already refused it;
+    the run gate passes *strict* so the same failure refuses the job instead of letting it through.
     """
     try:
         cfg = load_config_file(config_path)
@@ -151,7 +156,9 @@ def missing_legs(config_path: Path, supplied: Collection[str]) -> list[MissingLe
                 and "binary" not in supplied
             ):
                 rows.append({"target": name, "leg": "binary"})
-    except (OSError, ValueError, KeyError):
+    except (OSError, ValueError, KeyError, yaml.YAMLError):
+        if strict:
+            raise
         return []
     return rows
 

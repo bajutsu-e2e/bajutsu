@@ -51,8 +51,8 @@ from bajutsu.serve.uploads import (
 _logger = logging.getLogger(__name__)
 
 # The kinds beyond `config` a composed triple's `artifacts` locator may name — `config` is the only
-# always-required leg (see `_restore_composed_config`); `scenarios`/`binary` are required only when
-# the config itself needs them (`materialize_composition`'s coherence check). Derived from
+# always-required leg (see `_restore_composed_config`); `scenarios`/`binary` are optional at bind
+# time (BE-0552), and `missing_legs` plus the dispatch gate cover a leg the config needs. Derived from
 # `ARTIFACT_KINDS` (the authoritative closed set) rather than hand-duplicated, so a future fourth
 # kind can't silently drift between the two.
 _COMPOSED_KINDS: tuple[ArtifactKind, ...] = tuple(k for k in ARTIFACT_KINDS if k != "config")

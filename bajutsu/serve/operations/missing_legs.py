@@ -10,6 +10,8 @@ from __future__ import annotations
 from collections.abc import Collection
 from typing import TYPE_CHECKING
 
+import yaml
+
 from bajutsu.serve.helpers import target_build_info
 from bajutsu.serve.operations.composition import missing_legs
 
@@ -30,13 +32,13 @@ JOB_LEGS: dict[str, tuple[str, ...]] = {
 _BUILDS = frozenset({"run", "record", "crawl"})
 
 
-def bound_missing(binding: ConfigBinding) -> list[dict[str, str]]:
+def bound_missing(binding: ConfigBinding, *, strict: bool = False) -> list[dict[str, str]]:
     """The missing legs of *binding*, or none when it is not a composed bind (a legacy bundle, Git,
     or a file already carries its whole tree)."""
     upload = binding.upload
     if binding.config is None or upload is None or upload.artifact_shas is None:
         return []
-    return missing_legs(binding.config, upload.artifact_shas)
+    return missing_legs(binding.config, upload.artifact_shas, strict=strict)
 
 
 def refusal(
@@ -50,9 +52,16 @@ def refusal(
 
     *supplied* names the legs a job-scoped override brings itself (BE-0431), which pass.
     """
+    try:
+        gaps = bound_missing(binding, strict=True)
+    except (OSError, ValueError, KeyError, yaml.YAMLError):
+        # Fail loudly (directive 2): a gap that cannot be read is not an absent gap.
+        return (
+            f"target '{target}': the bound config is unreadable, so its artifacts cannot be checked"
+        )
     needed = [
         row["leg"]
-        for row in bound_missing(binding)
+        for row in gaps
         if row["target"] == target and row["leg"] in JOB_LEGS[kind] and row["leg"] not in supplied
     ]
     if (

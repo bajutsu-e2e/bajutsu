@@ -1144,8 +1144,8 @@ async function loadShared(){
 // would refuse. The reason sits beside the button with a link back to Compose & load.
 const LEG_CONTROLS=[
   {select:'#target',btn:'#go',kind:()=>($('#fanout')&&$('#fanout').checked)?'run-set':'run'},
-  {select:'#rec-target',btn:'#rec-go',kind:()=>'record'},
-  {select:'#crawl-target',btn:'#crawl-go',kind:()=>'crawl'},
+  {select:'#rec-target',btn:'#rec-go',kind:()=>'record',ai:true},
+  {select:'#crawl-target',btn:'#crawl-go',kind:()=>'crawl',ai:true},
 ];
 function applyLegGate(){
   LEG_CONTROLS.forEach(c=>{
@@ -1156,7 +1156,9 @@ function applyLegGate(){
     if(!why){
       delete btn.dataset.legBlocked;
       if(note)note.hidden=true;
-      if(!btn.classList.contains('running'))btn.disabled=false;
+      btn.removeAttribute('title');
+      // Record and Crawl are also off while Claude is unreachable (refreshAiAvailability).
+      if(!btn.classList.contains('running'))btn.disabled=!!(c.ai&&!aiAvailable);
       return;
     }
     btn.dataset.legBlocked=why;btn.disabled=true;btn.title=why;

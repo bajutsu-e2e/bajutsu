@@ -236,3 +236,13 @@ def test_a_bundle_or_file_bind_never_reports_a_gap(tmp_path: Path, kind: str) ->
         runs_dir=tmp_path / "runs", config=tmp_path / "bajutsu.config.yaml", cwd=tmp_path
     )
     assert refusal(state.binding, "ios", kind) is None
+
+
+def test_an_unreadable_bound_config_refuses_instead_of_passing_the_gate(tmp_path: Path) -> None:
+    state = _state(tmp_path)
+    _bind(state, tmp_path)
+    assert state.binding.config is not None
+    state.binding.config.write_text("targets: [not, a, mapping", encoding="utf-8")
+    payload, status = ops.start_crawl(state, {"target": "ios"})
+    assert status == 400
+    assert "unreadable" in payload["error"]
