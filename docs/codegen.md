@@ -166,7 +166,7 @@ capture of a resolved element's property. A static generated test has no runtime
 them. Rather than emit a silent no-op stub, all three targets raise a `CodegenError` at generation
 time and name `bajutsu run` as the faithful path for a scenario that uses them (BE-0297).
 
-BE-0525 adds a second family: a `css` selector in a point action. On the XCUITest and UI Automator
+BE-0525 adds a second family: a `css` selector, in a point action and (BE-0542) in any other position. On the XCUITest and UI Automator
 targets, such a step raises the same error. The selector names page structure, which a native app
 lacks. The Playwright target maps it like any other selector, as its table shows.
 

@@ -58,7 +58,7 @@ Addresses an element. **All provided fields are AND-ed.**
 | `value` | exact accessibility value | auxiliary |
 | `within` | scope to a container (geometric: the candidate's frame must sit inside one the `within` selector resolves to; nestable) | disambiguation |
 | `index` | nth of multiple matches (negative allowed) | last resort · flaky |
-| `css` | a standard Cascading Style Sheets (CSS) selector the web driver resolves against the page, in `tap` / `doubleTap` / `longPress` alone (BE-0525) | escape hatch · fragile |
+| `css` | a standard Cascading Style Sheets (CSS) selector the web driver resolves against the page, in the positions listed under [scenarios](scenarios.md#a-css-selector-on-the-web-the-last-resort-be-0525) (BE-0525, BE-0542) | escape hatch · fragile |
 
 > `id` / `idMatches` match via `fnmatch.fnmatchcase` (case-sensitive glob), `labelMatches` via
 > `re.search` (regex / substring), `traits` is "the given set ⊆ the element's trait set."

@@ -54,7 +54,7 @@ class Element(TypedDict):
 | `value` | accessibility value の完全一致 | 補助 |
 | `within` | コンテナでスコープ限定（幾何: 候補の frame が `within` の解決先の内側にあること。ネスト可） | 一意化 |
 | `index` | 複数マッチ時の n 番目（負数可） | 最終手段、フレーキー |
-| `css` | Web ドライバがページに対して解決する標準の Cascading Style Sheets (CSS) セレクタ。`tap` / `doubleTap` / `longPress` だけで使える（BE-0525） | 逃げ道、fragile |
+| `css` | Web ドライバがページに対して解決する標準の Cascading Style Sheets (CSS) セレクタ。使える位置は [scenarios](scenarios.md#web-の-css-セレクタ最後の手段be-0525) にまとめています（BE-0525、BE-0542） | 逃げ道、fragile |
 
 > `id` / `idMatches` のマッチは `fnmatch.fnmatchcase`（大小区別あり glob）、`labelMatches` は `re.search`（正規表現 / 部分一致）、`traits` は「指定集合 ⊆ 要素のトレイト集合」です。
 

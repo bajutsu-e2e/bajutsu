@@ -49,17 +49,14 @@ def test_css_is_accepted_in_the_three_point_actions(raw: dict[str, Any]) -> None
 @pytest.mark.parametrize(
     ("raw", "where"),
     [
-        ({"type": {"into": {"css": "input"}, "text": "x"}}, "into"),
         ({"scroll": {"to": {"css": "a"}}}, "to"),
-        ({"wait": {"for": {"css": "a"}}}, "for"),
-        ({"assert": [{"exists": {"css": "a"}}]}, "exists"),
+        ({"clear": {"into": {"css": "input"}}}, "into"),
         ({"tap": {"id": "list", "within": {"css": "a"}}}, "within"),
+        ({"assert": [{"exists": {"id": "a", "within": {"css": "b"}}}]}, "within"),
     ],
 )
 def test_css_is_refused_everywhere_else_at_load(raw: dict[str, Any], where: str) -> None:
-    with pytest.raises(
-        ValidationError, match="accepted only in a tap / doubleTap / longPress"
-    ) as e:
+    with pytest.raises(ValidationError, match="accepted only where a selector may carry it") as e:
         _step(raw)
     assert any(where in map(str, err["loc"]) for err in e.value.errors())
 
@@ -338,8 +335,8 @@ def test_point_selector_from_a_plain_selector_is_lossless() -> None:
 
 
 def test_a_point_selector_instance_cannot_smuggle_css_into_a_plain_position() -> None:
-    with pytest.raises(ValidationError, match="accepted only in a tap"):
-        Exists(sel=PointSelector(css="a"))
+    with pytest.raises(ValidationError, match="accepted only where a selector may carry it"):
+        Step.model_validate({"clear": {"into": PointSelector(css="a")}})
 
 
 @pytest.mark.parametrize(
@@ -405,3 +402,255 @@ def test_a_non_mapping_selector_fails_as_a_type_error_not_a_crash() -> None:
     # The allow-list check passes anything but a mapping through, so pydantic reports the bad shape.
     with pytest.raises(ValidationError, match="valid dictionary"):
         _step({"type": {"into": "search", "text": "x"}})
+
+
+# --- BE-0542: css beyond the point actions ---
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        {"type": {"into": {"css": "input.date"}, "text": "x"}},
+        {"press": {"into": {"css": "input"}, "key": "Enter"}},
+        {"delete": {"into": {"css": "input"}, "count": 1}},
+        {"select": {"into": {"css": "input"}}},
+        {"paste": {"into": {"css": "input"}}},
+        {"selectOption": {"sel": {"css": "select.size"}, "option": "m"}},
+        {"pinch": {"sel": {"css": "#map"}, "scale": 2}},
+        {"rotate": {"sel": {"css": "#map"}, "radians": 1}},
+        {"wait": {"for": {"css": "#chart canvas"}, "timeout": 5}},
+        {"assert": [{"exists": {"css": "#chart canvas"}}]},
+        {"assert": [{"exists": {"sel": {"css": "#chart canvas"}, "negate": True}}]},
+        {"assert": [{"value": {"sel": {"css": "input"}, "equals": "x"}}]},
+        {"assert": [{"count": {"sel": {"css": "li"}, "equals": 3}}]},
+        {"assert": [{"enabled": {"css": "button"}}]},
+    ],
+)
+def test_css_is_accepted_beyond_the_point_actions(raw: dict[str, Any]) -> None:
+    _step(raw)
+
+
+def test_timeout_is_still_a_point_action_field() -> None:
+    with pytest.raises(ValidationError):
+        _step({"type": {"into": {"css": "input", "timeout": 3}, "text": "x"}})
+
+
+def test_css_still_stands_alone_in_an_assertion() -> None:
+    with pytest.raises(ValidationError, match="stands alone"):
+        _step({"assert": [{"exists": {"css": "a", "id": "b"}}]})
+
+
+def _el(label: str | None = None, *, traits: list[str] | None = None) -> base.Element:
+    return base.Element(
+        identifier=None,
+        label=label,
+        traits=traits or [],
+        value="v",
+        frame=(0, 0, 1, 1),
+        nativeZ=None,
+    )
+
+
+def _eval(raw: dict[str, Any], css: dict[str, Any]) -> list[Any]:
+    from bajutsu.common import assertions
+    from bajutsu.common.assertions import EvalContext
+    from bajutsu.common.scenario import Assertion
+
+    return assertions.evaluate([], [Assertion.model_validate(raw)], ctx=EvalContext(css=css))
+
+
+def test_exists_reads_the_page_matches_not_the_snapshot() -> None:
+    (r,) = _eval({"exists": {"css": "canvas"}}, {"canvas": [_el()]})
+    assert r.ok
+    (r,) = _eval({"exists": {"css": "canvas"}}, {"canvas": []})
+    assert not r.ok
+
+
+def test_negated_exists_passes_on_no_match_and_fails_on_a_bad_selector() -> None:
+    raw = {"exists": {"sel": {"css": "canvas"}, "negate": True}}
+    (r,) = _eval(raw, {"canvas": []})
+    assert r.ok
+    (r,) = _eval(raw, {"canvas": base.SelectorError("invalid css selector 'canvas'")})
+    assert not r.ok
+    assert "invalid css selector" in r.reason
+
+
+def test_count_reads_any_number_of_matches() -> None:
+    (r,) = _eval({"count": {"sel": {"css": "li"}, "equals": 2}}, {"li": [_el(), _el()]})
+    assert r.ok
+
+
+def test_single_element_assertion_needs_exactly_one_match() -> None:
+    raw = {"value": {"sel": {"css": "input"}, "equals": "v"}}
+    (r,) = _eval(raw, {"input": [_el()]})
+    assert r.ok
+    (r,) = _eval(raw, {"input": [_el(), _el()]})
+    assert not r.ok
+    assert "css 'input'" in r.reason
+    (r,) = _eval(raw, {"input": []})
+    assert not r.ok
+
+
+def test_state_assertion_reads_the_matched_traits() -> None:
+    raw = {"disabled": {"css": "button"}}
+    (r,) = _eval(raw, {"button": [_el(traits=[base.Trait.NOT_ENABLED])]})
+    assert r.ok
+
+
+def test_a_css_selector_the_runner_never_read_is_a_programming_error() -> None:
+    with pytest.raises(RuntimeError, match="without a page read"):
+        _eval({"exists": {"css": "canvas"}}, {})
+
+
+def test_runner_collects_each_distinct_css_string_once() -> None:
+    from bajutsu.common.orchestrator.loop._shared import css_strings
+    from bajutsu.common.scenario import Assertion
+
+    block = [
+        Assertion.model_validate(a)
+        for a in (
+            {"exists": {"css": "a"}},
+            {"count": {"sel": {"css": "a"}, "equals": 1}},
+            {"exists": {"id": "plain"}},
+            {"enabled": {"css": "b"}},
+        )
+    ]
+    assert css_strings(block) == ["a", "b"]
+
+
+def test_fake_driver_serves_seeded_css_matches() -> None:
+    from bajutsu.common.drivers.fake import FakeDriver
+
+    d = FakeDriver([])
+    d.css_matches["x"] = [_el()]
+    d.invalid_css.add("::bad")
+    ok, bad, none = d.query_css(["x", "::bad", "y"])
+    assert ok == [_el()]
+    assert isinstance(bad, base.SelectorError)
+    assert none == []
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        {"type": {"into": {"css": "input"}, "text": "x"}},
+        {"assert": [{"exists": {"css": "canvas"}}]},
+        {"wait": {"for": {"css": "canvas"}, "timeout": 3}},
+    ],
+)
+def test_preflight_refuses_css_off_web_in_every_position(raw: dict[str, Any]) -> None:
+    sc = Scenario.model_validate({"name": "n", "steps": [raw]})
+    assert capability_preflight._css_selector_locations(sc)
+
+
+def test_preflight_reaches_expect_and_interrupt_conditions() -> None:
+    sc = Scenario.model_validate(
+        {
+            "name": "n",
+            "steps": [{"tap": {"id": "a"}}],
+            "expect": [{"exists": {"css": "canvas"}}],
+            "interrupts": [{"condition": {"exists": {"css": ".cookie"}}, "steps": []}],
+        }
+    )
+    assert capability_preflight._css_selector_locations(sc) == ["expect", "interrupts[0] condition"]
+
+
+@pytest.mark.parametrize("emit", [xc_codegen, ua_codegen])
+def test_native_codegen_refuses_css_in_any_position(emit: Any) -> None:
+    from bajutsu.codegen.common import reject_css
+
+    for raw in (
+        {"type": {"into": {"css": "input"}, "text": "x"}},
+        {"assert": [{"exists": {"css": "canvas"}}]},
+    ):
+        with pytest.raises(CodegenError, match="css selector"):
+            reject_css(_step(raw), "native")
+
+
+# --- BE-0542: coverage of the routing seams ---
+
+
+def test_parse_css_matches_maps_records_errors_and_junk() -> None:
+    from bajutsu.common.drivers.dom import parse_css_matches
+
+    rec = {"identifier": "x", "role": "button", "label": "L", "value": None, "frame": [1, 2, 3, 4]}
+    ok, bad, junk = parse_css_matches(
+        [{"elements": [rec]}, {"error": "SyntaxError: nope"}, "garbage"], ["a", "b", "c"]
+    )
+    assert isinstance(ok, list) and ok[0]["identifier"] == "x"
+    assert isinstance(bad, base.SelectorError) and "invalid css selector 'b'" in str(bad)
+    assert junk == []
+
+
+def test_with_attributes_also_reads_the_blocks_css_matches() -> None:
+    from bajutsu.common.assertions import EvalContext
+    from bajutsu.common.drivers.fake import FakeDriver
+    from bajutsu.common.orchestrator.loop._shared import _css_for, _with_attributes
+    from bajutsu.common.scenario import Assertion
+
+    d = FakeDriver([])
+    d.css_matches["canvas"] = [_el()]
+    block = [Assertion.model_validate({"exists": {"css": "canvas"}})]
+    ctx = _with_attributes(EvalContext(), d, block)
+    assert ctx.css == {"canvas": [_el()]}
+    plain = [Assertion.model_validate({"exists": {"id": "a"}})]
+    assert _css_for(d, plain) is None
+    assert _with_attributes(EvalContext(), d, plain).css is None
+
+
+def test_wait_for_css_reads_the_page_and_raises_on_an_invalid_string() -> None:
+    from bajutsu.common.drivers.fake import FakeDriver
+    from bajutsu.common.orchestrator.waits._functions import _css_exists
+
+    d = FakeDriver([])
+    d.css_matches["a"] = [_el()]
+    d.invalid_css.add("::bad")
+    assert _css_exists(d, {"css": "a"})
+    assert not _css_exists(d, {"css": "missing"})
+    with pytest.raises(base.SelectorError, match="invalid css selector"):
+        _css_exists(d, {"css": "::bad"})
+
+
+def test_a_css_text_target_skips_the_snapshot_scroll_recovery() -> None:
+    rec: Any = _Recorder(fail=base.ElementNotTappable("covered"))
+    with pytest.raises(base.ElementNotTappable, match=r"^covered$"):
+        gestures._do_type(rec, _step({"type": {"into": {"css": "input"}, "text": "x"}}), 0, 0, 0)
+    assert len(rec.calls) == 1
+
+
+def test_count_with_an_invalid_css_string_fails_with_the_reason() -> None:
+    (r,) = _eval(
+        {"count": {"sel": {"css": "li"}, "equals": 1}}, {"li": base.SelectorError("invalid css")}
+    )
+    assert not r.ok and r.reason == "invalid css"
+
+
+def test_a_native_backend_refuses_query_css() -> None:
+    from bajutsu.common.drivers.webview import web_context_driver
+    from bajutsu.common.drivers.xcuitest_live import xcuitest_live_driver
+
+    for cls in (
+        xcuitest_live_driver.XcuitestLiveDriver,
+        web_context_driver.WebContextDriver,
+    ):
+        with pytest.raises(base.UnsupportedAction):
+            cls.query_css(None, ["a"])  # type: ignore[arg-type]  # the refusal reads no state
+
+
+def test_playwright_query_css_with_nothing_to_read_asks_the_page_nothing() -> None:
+    drv, page = _scripted([[]])
+    assert drv.query_css([]) == []
+    scripted: Any = page
+    scripted.evaluate = lambda _expr: "not a list"
+    assert drv.query_css(["a"]) == [[]]
+
+
+def test_a_css_gesture_anchor_comes_from_the_polled_target() -> None:
+    drv, _ = _scripted([_HIT])
+    (_cx, _cy, r), el = drv._gesture_anchor({"css": "a"})
+    assert el["frame"] == (0, 0, 10, 10) and r > 0
+
+
+def test_select_option_resolves_a_css_select_through_the_poll() -> None:
+    drv, _ = _scripted([_HIT, "ok"])
+    drv.select_option({"css": "select.size"}, "m")

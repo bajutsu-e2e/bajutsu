@@ -12,7 +12,14 @@ from typing import Literal
 from bajutsu.common import doctor
 from bajutsu.common.drivers import base
 from bajutsu.common.evidence.redaction import Redactor
-from bajutsu.common.scenario.models import PointSelector, Selector, Step, Swipe, TypeText
+from bajutsu.common.scenario.models import (
+    ElementSelector,
+    PointSelector,
+    Selector,
+    Step,
+    Swipe,
+    TypeText,
+)
 
 
 @dataclass(frozen=True)
@@ -138,7 +145,7 @@ def step_for_tap(sel: Selector) -> Step:
 def step_for_type(sel: Selector, text: str, redactor: Redactor | None = None) -> Step:
     """Emit a type step, masking the text when a redactor is active."""
     masked = redactor.redact_text(text) if redactor and redactor.active else text
-    return Step(type=TypeText(text=masked, into=sel))
+    return Step(type=TypeText(text=masked, into=ElementSelector.model_validate(sel)))
 
 
 def step_for_swipe(

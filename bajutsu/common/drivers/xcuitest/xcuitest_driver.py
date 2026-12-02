@@ -779,6 +779,12 @@ class XcuitestDriver:
     ) -> list[str | None | base.SelectorError]:
         raise base.UnsupportedAction("attribute is web-backend-only; iOS has no HTML attributes")
 
+    def query_css(
+        self,
+        css: Sequence[str],  # noqa: ARG002  # Driver shape
+    ) -> list[list[base.Element] | base.SelectorError]:
+        raise base.UnsupportedAction("css is web-only; iOS has no CSS selectors")
+
     def set_picker_value(self, sel: base.Selector, value: str) -> None:
         # Handle-based like `tap`, not coordinate-based like `swipe` / `drag` (BE-0356): the runner
         # calls `adjust(toPickerWheelValue:)` on the element XCTest already resolved, so the wheel

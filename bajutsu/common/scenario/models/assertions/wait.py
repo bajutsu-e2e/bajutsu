@@ -7,7 +7,7 @@ from typing import Literal, Self
 from pydantic import Field, model_validator
 
 from bajutsu.common.scenario.models._base import _Model
-from bajutsu.common.scenario.models.selector import Selector
+from bajutsu.common.scenario.models.element_selector import ElementSelector
 
 from .gone import Gone
 from .wait_request import WaitRequest
@@ -19,7 +19,7 @@ class Wait(_Model):
     Bounded by `timeout`; always a condition wait, never a fixed sleep.
     """
 
-    for_: Selector | None = Field(default=None, alias="for")
+    for_: ElementSelector | None = Field(default=None, alias="for")
     # settled = wait until the screen stops changing (best-effort; for transition settle)
     # renderSettled = wait until the rendered screen stops changing (strict; BE-0547)
     until: Literal["screenChanged", "settled", "renderSettled"] | Gone | WaitRequest | None = None

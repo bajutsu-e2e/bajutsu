@@ -88,6 +88,7 @@ from bajutsu.common.scenario.models.assertions import (
     Wait,
     WaitRequest,
 )
+from bajutsu.common.scenario.models.element_selector import ElementSelector
 from bajutsu.common.scenario.models.evidence import (
     CaptureRule,
     Network,
@@ -164,6 +165,7 @@ __all__ = [
     "CountOp",
     "DatetimeValue",
     "Drag",
+    "ElementSelector",
     "Email",
     "EmailExtract",
     "EmailMatch",

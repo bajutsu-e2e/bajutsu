@@ -74,6 +74,10 @@ class FakeDriver:
         # The HTML attributes `read_attributes` returns (BE-0466), keyed by `id()` of the `Element`
         # in `screen` for the same reason as `picker_wheel_options`. Seeded after construction.
         self.attributes: dict[int, dict[str, str]] = {}
+        # The elements `query_css` returns per CSS string (BE-0542), and the strings it rejects as
+        # the browser would. Seeded after construction, like `attributes`.
+        self.css_matches: dict[str, list[base.Element]] = {}
+        self.invalid_css: set[str] = set()
         # Identifiers of the two nodes `dismiss_blocking_tip` looks for in `screen`: the dismiss
         # region it taps, and the tip container it requires alongside it so an app's own popover —
         # which installs the same region — is left alone. Both are needed for a dismiss, exactly as
@@ -287,6 +291,16 @@ class FakeDriver:
         # `option` never reaches the record (it can hold a resolved secret).
         self._log_target("selectOption", base.resolve_unique(self.screen, sel))
         self._record("select_option", (sel, option))
+
+    def query_css(self, css: Sequence[str]) -> list[list[base.Element] | base.SelectorError]:
+        # The seeded table answers by CSS string; a string nobody seeded matches nothing. Not
+        # recorded: a read is no actuation. A string in `invalid_css` fails as the browser would.
+        return [
+            base.SelectorError(f"invalid css selector {c!r}: seeded as invalid")
+            if c in self.invalid_css
+            else list(self.css_matches.get(c, []))
+            for c in css
+        ]
 
     def read_attributes(
         self, reads: Sequence[tuple[base.Selector, str]]

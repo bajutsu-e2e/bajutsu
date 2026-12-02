@@ -162,7 +162,7 @@ Playwright 出力先での座標スワイプ）は、失敗させずに `// TODO
 スタブを出す代わりに、3 つの出力先すべてが生成時に `CodegenError` を送出し、その構文を使うシナリオには
 `bajutsu run` を本来の実行経路として示します（BE-0297）。
 
-`tap`、`doubleTap`、`longPress` の `css` セレクタ（BE-0525）も、XCUITest と UI Automator の出力先では同じ `CodegenError` を送出します。このセレクタが指すのはページの構造で、ネイティブアプリにはその構造がないためです。Playwright の出力先は、ほかのセレクタと同じように変換します（下の表を参照してください）。
+`css` セレクタ（BE-0525。BE-0542 でポイント操作以外の位置にも広がりました）は、どの位置にあっても、XCUITest と UI Automator の出力先で同じ `CodegenError` を送出します。このセレクタが指すのはページの構造で、ネイティブアプリにはその構造がないためです。Playwright の出力先は、ほかのセレクタと同じように変換します（下の表を参照してください）。
 
 条件付きの `setup` ブロックと、`when` を持つ `cleanup` ルールも、同じ `CodegenError` を送出します
 （[BE-0513](../../roadmaps/BE-0513-declarative-hook-conditions/BE-0513-declarative-hook-conditions-ja.md)）。

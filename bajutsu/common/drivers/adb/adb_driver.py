@@ -2296,6 +2296,12 @@ class AdbDriver(CoordinateTreeDriver):
             "attribute is web-backend-only; Android has no HTML attributes"
         )
 
+    def query_css(
+        self,
+        css: Sequence[str],  # noqa: ARG002  # Driver shape
+    ) -> list[list[base.Element] | base.SelectorError]:
+        raise base.UnsupportedAction("css is web-only; Android has no CSS selectors")
+
     def set_picker_value(self, sel: base.Selector, value: str) -> None:
         """Walk the `NumberPicker` `sel` resolves to the row showing `value`, on the device (BE-0480).
 

@@ -279,17 +279,26 @@ def indent_lines(lines: list[str], levels: int = 1) -> list[str]:
     return [f"{pad}{line}" if line else "" for line in lines]
 
 
+def _has_css(node: object) -> str | None:
+    """The first `css` string anywhere in a dumped model, or None."""
+    if isinstance(node, dict):
+        if node.get("css") is not None:
+            return str(node["css"])
+        return next((c for v in node.values() if (c := _has_css(v)) is not None), None)
+    if isinstance(node, list):
+        return next((c for v in node if (c := _has_css(v)) is not None), None)
+    return None
+
+
 def reject_css(step: Step, target: str) -> None:
-    """Fail loudly on a `css` point-action selector, which only the web resolves (BE-0525).
+    """Fail loudly on a `css` selector in any position, which only the web resolves (BE-0525, BE-0542).
 
     A native test has no DOM to run CSS against, so no locator is faithful; a TODO would let a
     generated file look complete while it skips the step.
     """
-    for sel in (step.tap, step.double_tap, step.long_press.sel if step.long_press else None):
-        if sel is not None and sel.css is not None:
-            raise CodegenError(
-                f"{target} codegen does not support a css selector (web only, BE-0525): {sel.css!r}"
-            )
+    css = _has_css(step.model_dump(by_alias=True, exclude_none=True))
+    if css is not None:
+        raise CodegenError(f"{target} codegen does not support a css selector (web only): {css!r}")
 
 
 def _reject_runtime_only(step: Step) -> None:

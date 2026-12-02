@@ -103,6 +103,18 @@ def _effective_timeout(w: Wait) -> float:
     return max(w.timeout, _timeout_floor())
 
 
+def _css_exists(driver: base.Driver, target: base.Selector) -> bool:
+    """Whether a visible element matches the `css` selector right now, read from the page (BE-0542).
+
+    An invalid string raises, so the wait fails at once with the browser's reason instead of polling
+    until its timeout: no later tick can make a syntax error valid.
+    """
+    (matches,) = driver.query_css([target["css"]])
+    if isinstance(matches, base.SelectorError):
+        raise matches
+    return bool(matches)
+
+
 def _exists(elements: list[base.Element], sel: base.Selector) -> bool:
     return len(base.find_all(elements, sel)) >= 1
 
@@ -571,7 +583,7 @@ def _wait(  # noqa: C901, PLR0911, PLR0912
                 trace.polls += 1
                 if elements and trace.first_nonempty_s is None:
                     trace.first_nonempty_s = t0 - start
-            if _exists(elements, target):
+            if _css_exists(driver, target) if "css" in target else _exists(elements, target):
                 return True, "", elements
             if gate is not None:
                 gate.observe(elements)

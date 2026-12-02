@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from bajutsu.common.scenario.models._base import _Model
-from bajutsu.common.scenario.models.selector import Selector
+from bajutsu.common.scenario.models.element_selector import ElementSelector
 
 
 class Paste(_Model):
@@ -15,4 +15,4 @@ class Paste(_Model):
     the existing `value` assertion on the field, never by reading anything this step recorded.
     """
 
-    into: Selector
+    into: ElementSelector

@@ -7,7 +7,7 @@
 |---|---|
 | 提案 | [BE-0542](BE-0542-web-css-selector-escape-hatch-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0542") |
 | トピック | シナリオ記述機能 |
 <!-- /BE-METADATA -->
@@ -113,9 +113,9 @@ XPath、shadow Document Object Model (DOM) の貫通、iframe、`within` の中�
 > 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
 > ともに記録します。
 
-- [ ] `css` フィールド、排他の規則、`within` の中での禁止
-- [ ] `cssSelector` ケイパビリティ、プリフライトでのプラットフォーム検査、web バックエンドのドライバーメソッド
-- [ ] ステップ、`wait`、アサーションでの振り分けと、それぞれのテスト
+- [x] `css` フィールド、排他の規則、`within` の中での禁止
+- [x] `cssSelector` ケイパビリティ、プリフライトでのプラットフォーム検査、web バックエンドのドライバーメソッド
+- [x] ステップ、`wait`、アサーションでの振り分けと、それぞれのテスト
 - [ ] 個別の規則を持つ 7 か所での振り分けと、`matches` の `css` ガード
 - [ ] `subject.startWhen` の web での解決と、ほかのプラットフォームでの config ロード時の拒否（`hooks.interrupts` も含む）
 - [ ] fragile 階層の指摘 `css-selector` と、レポートでの集計
@@ -127,6 +127,8 @@ XPath、shadow Document Object Model (DOM) の貫通、iframe、`within` の中�
 [BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md)：web バックエンドと、正規化したスナップショットによる解決。
 
 [BE-0037](../BE-0037-webview-hybrid-support/BE-0037-webview-hybrid-support-ja.md)：WebView の設計。セレクタの文法は `id`、`label`、`traits` のままです。
+
+[BE-0525](../BE-0525-web-css-selector-escape-hatch/BE-0525-web-css-selector-escape-hatch-ja.md)：`tap` / `doubleTap` / `longPress` 向けに出荷済みの `css` フィールド。この項目はそれを広げます。
 
 [BE-0050](../BE-0050-e2e-coverage-map/BE-0050-e2e-coverage-map-ja.md)：監査とセレクタの走査を共有するカバレッジマップ。
 

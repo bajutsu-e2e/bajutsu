@@ -6,6 +6,7 @@ import json
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from bajutsu.common.assertions._common import CssMatches
 from bajutsu.common.assertions.schema import SchemaContext
 from bajutsu.common.assertions.visual import VisualContext
 from bajutsu.common.scenario import AttributeMatch
@@ -53,3 +54,6 @@ class EvalContext:
     golden: GoldenContext | None = None
     clipboard: str | None = None
     attributes: Mapping[tuple[str, str], AttributeRead] | None = None
+    # The page-side matches of each `css` selector in the block, read in the same call as the tree
+    # (BE-0542), so every `css` assertion judges one page state.
+    css: CssMatches | None = None
