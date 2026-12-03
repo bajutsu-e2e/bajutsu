@@ -97,7 +97,7 @@ final class ComponentsUITests: XCTestCase {
   [selectors](selectors.md) 参照）。XCUITest のクエリはツリーベースで幾何的ではありません。
 - **未知の trait**：`button` / `link` / `notEnabled` / `selected` の語彙の外。
 
-Web の `css` セレクタ（BE-0525）は、このギャップには当たりません。ネイティブのテストには CSS を当てるページがないので、XCUITest の出力先は代わりに `CodegenError` を送出します（後述の例外を参照してください）。
+Web の `css` セレクタ（BE-0525）は、このギャップには当たりません。ネイティブのテストには CSS を当てるページがないので、XCUITest と UI Automator の出力先は、代わりにラベル付きの `// TODO` を書き出します。`navigate` や `attribute` と同じ扱いです（後述の例外を参照してください）。
 
 ## マッピング表
 
@@ -162,7 +162,7 @@ Playwright 出力先での座標スワイプ）は、失敗させずに `// TODO
 スタブを出す代わりに、3 つの出力先すべてが生成時に `CodegenError` を送出し、その構文を使うシナリオには
 `bajutsu run` を本来の実行経路として示します（BE-0297）。
 
-`css` セレクタ（BE-0525。BE-0542 でポイント操作以外の位置にも広がりました）は、どの位置にあっても、XCUITest と UI Automator の出力先で同じ `CodegenError` を送出します。このセレクタが指すのはページの構造で、ネイティブアプリにはその構造がないためです。Playwright の出力先は、ほかのセレクタと同じように変換します（下の表を参照してください）。
+`css` セレクタ（BE-0525。BE-0542 でポイント操作以外の位置にも広がりました）は、XCUITest と UI Automator の出力先でエラーになりません。位置は問わず、シナリオ全体の `expect` のアサーションも同じです。ステップまたはアサーション全体の代わりに、`// TODO: css(selector: "…") — web-only; not generated` というラベル付きの行を書き出します。`navigate` や `attribute` と同じ形式です。このセレクタが指すのはページの構造で、ネイティブアプリにはその構造がありません。代わりのロケータを置くと、決して失敗しないアサーションが生成されてしまいます。否定の `exists` や `count equals: 0` が、その例です。Playwright の出力先は、ほかのセレクタと同じように変換します（下の表を参照してください）。ただし、Playwright の CSS エンジンは、runner が入らない open shadow root の中にも入るため、実行時の挙動と異なる場合があります。生成する `visible` の絞り込みは、runner が一致を数える規則を近似したものです。
 
 条件付きの `setup` ブロックと、`when` を持つ `cleanup` ルールも、同じ `CodegenError` を送出します
 （[BE-0513](../../roadmaps/BE-0513-declarative-hook-conditions/BE-0513-declarative-hook-conditions-ja.md)）。
@@ -649,7 +649,7 @@ Gradle 自身のレポートとあわせて回収済みのディレクトリを�
 | `idMatches`（fnmatch glob） | `By.res(Pattern.compile('…'))`。glob は全文一致なので `Pattern` の全文一致で忠実（`*` → `.*`、`?` → `.`。`[…]` クラスは `// TODO`） |
 | `labelMatches`（メタ文字なし） | `By.textContains('…')`。DSL の `re.search` に合う部分文字列。実正規表現は `// TODO`（下記参照） |
 | `traits` / `within` / `index` / 複合 | `// TODO` |
-| `css`（BE-0525） | `CodegenError` を送出。ネイティブアプリには CSS を当てるページがない |
+| `css`（BE-0525） | `// TODO: css(selector: …) — web-only; not generated`。ネイティブアプリには CSS を当てるページがない |
 
 `labelMatches` は Python の `re.search`（部分一致）のパターンですが、UI Automator の `By.text(Pattern)`
 は**全文一致**を要求します。そのため、メタ文字を含まないパターン（単純な部分文字列）だけが忠実にマッピングでき

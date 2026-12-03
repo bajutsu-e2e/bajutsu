@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0542](BE-0542-web-css-selector-escape-hatch.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **In progress** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0542") |
 | Implementing PR | [#2721](https://github.com/bajutsu-e2e/bajutsu/pull/2721) (units 1–3) |
 | Topic | Scenario authoring features |
@@ -234,11 +234,11 @@ A WebView context (BE-0037) keeps its own selector grammar.
 - [x] `css` field, exclusivity rule, and the ban inside `within`
 - [x] `cssSelector` capability, preflight platform check, and the driver method on the web backend
 - [x] Routing through steps, `wait`, and assertions, with a test for each
-- [ ] Routing through the seven places with their own rules, and a `css` guard in `matches`
-- [ ] `subject.startWhen` on web, and config load refusal elsewhere, also for `hooks.interrupts`
-- [ ] Audit finding `css-selector` in the fragile tier, counted in the report
-- [ ] Codegen: Playwright locator for `css`, and a labeled `// TODO` in the other emitters
-- [ ] Docs in both languages and a demo scenario
+- [x] Routing through the seven places with their own rules, and a `css` guard in `matches`
+- [x] `subject.startWhen` on web, and config load refusal elsewhere, also for `hooks.interrupts`
+- [x] Audit finding `css-selector` in the fragile tier, counted in the report
+- [x] Codegen: Playwright locator for `css`, and a labeled `// TODO` in the other emitters
+- [x] Docs in both languages and a demo scenario
 
 Log:
 

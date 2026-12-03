@@ -100,7 +100,8 @@ the selector at `el("UNSUPPORTED_SELECTOR")`, an honest gap rather than a wrong 
 - **an unknown trait** — outside the `button` / `link` / `notEnabled` / `selected` vocabulary.
 
 A web `css` selector from BE-0525 is not such a gap. A native test has no page to run that selector
-against. The XCUITest target raises a generation error instead, listed with the exceptions below.
+against. The XCUITest and UI Automator targets write a labeled `// TODO` instead, as they do for `navigate`
+and `attribute` (see the exceptions below).
 
 ## Mapping table
 
@@ -166,9 +167,14 @@ capture of a resolved element's property. A static generated test has no runtime
 them. Rather than emit a silent no-op stub, all three targets raise a `CodegenError` at generation
 time and name `bajutsu run` as the faithful path for a scenario that uses them (BE-0297).
 
-BE-0525 adds a second family: a `css` selector, in a point action and (BE-0542) in any other position. On the XCUITest and UI Automator
-targets, such a step raises the same error. The selector names page structure, which a native app
-lacks. The Playwright target maps it like any other selector, as its table shows.
+BE-0525 adds a second family: a `css` selector, in a point action and (BE-0542) in any other position,
+including a scenario-level `expect` assertion. The XCUITest and UI Automator targets do not raise for it. They
+write a labeled `// TODO: css(selector: "…") — web-only; not generated` in place of the whole step or
+assertion, the same form as `navigate` and `attribute`. The selector names page structure, which a native
+app lacks, and a placeholder locator would leave a negated `exists` or a `count equals: 0` that can never fail.
+The Playwright target maps it like any other selector, as its table shows. Its CSS engine can still differ
+from the run: it reaches open shadow roots, which the runner does not, and the generated `visible` filter
+only approximates the runner's rule for which matches count.
 
 A conditional `setup` block and a `cleanup` rule with `when` raise the same `CodegenError`
 ([BE-0513](../roadmaps/BE-0513-declarative-hook-conditions/BE-0513-declarative-hook-conditions.md)).
@@ -670,7 +676,7 @@ rather than a broadened match that drops a constraint.
 | `idMatches` (fnmatch glob) | `By.res(Pattern.compile('…'))` — a glob is a whole-string match, so `Pattern` full-match is faithful (`*` → `.*`, `?` → `.`; a `[…]` class → `// TODO`) |
 | `labelMatches` (metacharacter-free) | `By.textContains('…')` — a plain substring, matching the DSL's `re.search`; a real regex → `// TODO` (see below) |
 | `traits` / `within` / `index` / compound | `// TODO` |
-| `css` (BE-0525) | raises `CodegenError`: a native app has no page to run CSS against |
+| `css` (BE-0525) | `// TODO: css(selector: …) — web-only; not generated`: a native app has no page to run CSS against |
 
 `labelMatches` is a Python `re.search` (substring) pattern, but UI Automator's `By.text(Pattern)`
 requires a **full-string** match — so only a metacharacter-free pattern is a plain substring that

@@ -904,17 +904,19 @@ Web ページには、`id` を付けられない要素があります。サー�
 
 | 規則 | 振る舞い |
 |---|---|
-| 使える位置 | `tap`、`doubleTap`、`longPress` が `css` を受け付けます（BE-0525）。次の位置も受け付けます（BE-0542）。テキスト入力の対象である `type`、`press`、`delete`、`select`、`paste`（いずれも `into`）、`selectOption`、`pinch`、`rotate`、`for` を指定した `wait`、アサーションの `exists`、`value`、`label`、`count`、`enabled`、`disabled`、`selected`、`if` と interrupt の条件です。これ以外の位置に書くと、ファイルの読み込み時にステップとフィールドを示して失敗します。具体的には、`clear`、`scroll`、`swipe`、`drag`、`extract`、`forEach`、`attribute`、`until: gone`、`visual`、`within`、`startWhen` などの設定のセレクタです |
+| 使える位置 | `tap`、`doubleTap`、`longPress` が `css` を受け付けます（BE-0525）。次の位置も受け付けます（BE-0542）。テキスト入力の対象である `type`、`press`、`delete`、`select`、`paste`（いずれも `into`）、`selectOption`、`pinch`、`rotate`、`for` を指定した `wait`、アサーションの `exists`、`value`、`label`、`count`、`enabled`、`disabled`、`selected`、`if` と interrupt の条件です。このほかの位置は、次の行にまとめた独自の規則に従います。`clear`、`scroll`、`swipe`、`drag`、`extract`、`forEach`、`attribute`、`until: gone`、`visual` の `exclude` にあるセレクタのマスクです。これら以外の位置に書くと、ファイルの読み込み時にステップとフィールドを示して失敗します。具体的には、`within`、`visual.element`、`setPickerValue`、`handleSystemAlert` です |
+| 独自の規則 | `forEach` は、最初の繰り返しの前にドライバを 1 回呼び、一致した要素をすべて順に処理します。一致が 0 件なら、繰り返しは 1 回も実行しません。`as` の変数が識別子を保持するので、一致した要素には識別子が必要で、識別子のない要素があるとステップは止まります。`extract`、`attribute`、`drag`、`on` を指定した方向付きの `swipe` は、一致がちょうど 1 件であることを求めます。`scroll` は、スクロールの 1 ステップごとにページを読み直します。`to` に一致がなければスクロールを続け、2 件以上ならステップを失敗させます。`within` に一致が 1 件でないときも失敗します。`until: gone` は、一致がなくなった時点で通ります。`visual` のマスクは、一致する要素がなければ何も隠さず、2 件以上ならアサーションを失敗させます |
+| 設定 | Web のターゲットでは、`subject.startWhen` が `css` を受け付けます。準備待ちは要素が 1 つ一致した時点で通り、ブラウザが無効と判断した文字列では失敗します。それ以外のプラットフォームのターゲットは、`startWhen` または `hooks.interrupts` に `css` があると、設定の読み込み時に失敗します |
 | 判定の仕方 | runner は、ポーリングするツリーを読むたびに、その直後にページも 1 回読みます。そのため、1 つのブロックにある `css` のアサーションは、すべて同じページの状態を判定します。アクションと、要素を 1 つ読むアサーション（`value`、`label`、`enabled`、`disabled`、`selected`）は、一致がちょうど 1 件であることを求めます。0 件でも 2 件以上でも、CSS 文字列と件数を添えて失敗し、先頭の一致を使うことはありません。`exists`、`count`、`wait` は、これまでどおり何件の一致でも読み取れるので、`negate` を付けた `exists` は一致が 0 件なら通ります。ブラウザが無効と判断した文字列は、`negate` を付けた `exists` でも失敗します。無効なセレクタに対しては、一致がないことが何の根拠にもならないためです。`if` や interrupt の条件に書いた場合は、「偽」とは読まず、ブラウザの理由を添えてステップを終了させます |
 | 単独で使う | `css` は、ほかのフィールドと組み合わせられません。2 つの問い合わせ言語の積集合には明確な意味がないためです。`index` も同様で、複数一致の n 番目という指定は監査がすでに fragile と判定する形です |
 | 構文 | 実行するのはページ自身の `querySelectorAll` なので、標準の CSS だけを書けます。Playwright の拡張（`:has-text`、`text=`、`>>`、`xpath=`）は、ファイルの読み込み時に失敗します。ブラウザが無効と判断したセレクタは、ブラウザの理由を添えてステップを失敗させます |
 | 一致の数え方 | ドライバが数えるのは描画される要素だけです。`display: none` と `visibility: hidden` の要素を除き、幅と高さがどちらも 0 より大きい要素だけを数えます。収集のフィルタはかけないので、要素ツリーに載らない `<canvas>` や素の `<div>` も一致します。2 件以上一致すると、件数を添えてすぐにステップを失敗させます |
 | 待機 | 一致がちょうど 1 件になり、その中心へのクリックが覆いではなくその要素に届くまで、ステップは待ちます。待つ時間の上限は省略可能な `timeout`（秒）で決めます。デフォルトは 10 秒、上限は 60 秒で、`css` と一緒に書いたときだけ受け付けます。ステップの前に `sleep` を置く必要はありません |
-| 時間切れ | 一致が 0 件のままなら、件数を添えて失敗します。1 件に一致したまま届かなければ、`ElementNotTappable` で失敗し、理由を示します。理由は、名前を挙げた覆い、`pointer-events: none`、ビューポートの外にある中心のいずれかです。`scroll` ステップは `css` の対象を指定できないので、画面外の対象には、先に別の要素を指定した `scroll` が必要です |
+| 時間切れ | 一致が 0 件のままなら、件数を添えて失敗します。1 件に一致したまま届かなければ、`ElementNotTappable` で失敗し、理由を示します。理由は、名前を挙げた覆い、`pointer-events: none`、ビューポートの外にある中心のいずれかです。画面外の対象は、先にスクロールして表示できます。`scroll` の `to` が `css` の対象を受け付けるためです |
 | 探索の範囲 | 探すのは最上位の文書だけです。shadow root と `<iframe>` の中には入らないので、そこにある要素を指すセレクタは 0 件になります |
 | 対応するプラットフォーム | 実行には `cssSelector` capability が必要で、宣言しているのは Web バックエンドだけです。iOS と Android では、デバイス側の作業に入る前に preflight がシナリオを拒否します |
-| 監査 | `bajutsu audit` は、すべての `css` セレクタを fragile と判定し、シナリオごとの使用数を数えます。チームは残りの数を追い、順に `id` へ置き換えられます。BE-0542 の後続の変更で、監査が走査する位置を上記のすべてに広げます |
-| コード生成 | Playwright の生成器は `page.locator(...).filter({ visible: true })` を出力します。Playwright の CSS エンジンは open shadow root の中にも入るので、生成したロケータは runner より多くの要素に一致することがあります。XCUITest と UI Automator の生成器は、どの位置であっても `css` セレクタがあると失敗します |
+| 監査 | `bajutsu audit` は、すべての `css` セレクタを fragile と判定し、シナリオごとの使用数を数えます。チームは残りの数を追い、順に `id` へ置き換えられます。各セレクタは `css-selector` の finding として報告されます。走査する位置は、ステップに加えて `setup`、`cleanup`、`interrupts` の条件と復旧ステップ、`web:` と `app:` のブロックです。ほかのセレクタの判定と安定度スコアは変わりません。監査は設定を読まないので、`subject.startWhen` にある `css` は件数に含まれません |
+| コード生成 | Playwright の生成器は `page.locator(...).filter({ visible: true })` を出力します。Playwright の CSS エンジンは open shadow root の中にも入るので、生成したロケータは runner より多くの要素に一致することがあります。XCUITest と UI Automator の生成器は、`navigate` や `attribute` と同じく、`css` が Web 専用であることを示すラベル付きの `// TODO` を書きます |
 
 まず `id` を検討します。チームがマークアップに手を入れられるなら、`data-testid` を足すほうが、どの `css` セレクタよりも安定します。
 

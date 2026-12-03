@@ -71,8 +71,9 @@ Addresses an element. **All provided fields are AND-ed.**
 > [scenarios](scenarios.md#cross-platform-ids-a-candidate-list-be-0221).
 
 > `css` never reaches the matcher below. The element snapshot holds semantic nodes alone, so
-> `matches` raises `CssSelectorUnsupported` (a `SelectorError`) on a `css` key rather than matching
-> every element. The web driver resolves the field itself. See
+> `matches` raises `CssSelectorUnsupported` on a `css` key rather than matching every element. That
+> error is a programming error and sits outside `SelectorError` and `ValueError`, which some callers
+> read as "no match". The web driver resolves the field itself. See
 > [scenarios](scenarios.md#a-css-selector-on-the-web-the-last-resort-be-0525).
 
 ### Authoring vs. runtime representation
