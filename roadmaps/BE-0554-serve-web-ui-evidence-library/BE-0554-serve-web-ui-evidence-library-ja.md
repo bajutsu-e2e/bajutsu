@@ -9,7 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0554") |
-| 実装 PR | [#PRNUM](https://github.com/bajutsu-e2e/bajutsu/pull/PRNUM) |
+| 実装 PR | [#2743](https://github.com/bajutsu-e2e/bajutsu/pull/2743) |
 | トピック | オーサリング体験 |
 <!-- /BE-METADATA -->
 
@@ -115,7 +115,7 @@ Web UI は、Evidence 画面で開きます。この画面は、バインドし�
 - [x] テスト：一覧、埋め込みレポート、レビューモード、比較の `demos/serve-ui/` シナリオ。
 - [x] ドキュメント：`docs/web-ui.md`、`docs/reporting.md` と、`docs/ja/` の対訳。
 
-ログ：[#PRNUM](https://github.com/bajutsu-e2e/bajutsu/pull/PRNUM) は、2026-12-03 にすべての単位を 1 つの変更で実装しました。Web UI はライブラリで
+ログ：[#2743](https://github.com/bajutsu-e2e/bajutsu/pull/2743) は、2026-12-03 にすべての単位を 1 つの変更で実装しました。Web UI はライブラリで
 開くようになりました。ライブラリは run と crawl を並べ、レポートを操作ペインと並べて埋め込みます。
 レビューモードと run の比較も同時に入り、`POST /api/triage` は editor の層に加わりました。
 設計の本文と異なる点は次の 3 つです。

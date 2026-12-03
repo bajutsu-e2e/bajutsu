@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0554") |
-| Implementing PR | [#PRNUM](https://github.com/bajutsu-e2e/bajutsu/pull/PRNUM) |
+| Implementing PR | [#2743](https://github.com/bajutsu-e2e/bajutsu/pull/2743) |
 | Topic | Authoring experience |
 <!-- /BE-METADATA -->
 
@@ -114,7 +114,7 @@ The library reads stored results and renders them. The item adds no Large Langua
 - [x] Tests: `demos/serve-ui/` scenarios for the list, the embedded report, review mode, and the comparison.
 - [x] Documentation: `docs/web-ui.md`, `docs/reporting.md`, and their `docs/ja/` mirrors.
 
-Log: [#PRNUM](https://github.com/bajutsu-e2e/bajutsu/pull/PRNUM) shipped every unit on 2026-12-03, in one change. The Web UI now opens on the
+Log: [#2743](https://github.com/bajutsu-e2e/bajutsu/pull/2743) shipped every unit on 2026-12-03, in one change. The Web UI now opens on the
 library. The library lists runs and crawls and embeds the report beside an action pane. Review
 mode and the run comparison landed with it. `POST /api/triage` joined the editor tier. Three
 choices differ from the design text:
