@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0537") |
-| Implementing PR | [#2709](https://github.com/bajutsu-e2e/bajutsu/pull/2709) (unit 2) |
+| Implementing PR | [#2709](https://github.com/bajutsu-e2e/bajutsu/pull/2709), [#2739](https://github.com/bajutsu-e2e/bajutsu/pull/2739) |
 | Topic | Platform support |
 | Related | [BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md), [BE-0245](../BE-0245-adb-resident-uiautomator-server/BE-0245-adb-resident-uiautomator-server.md), [BE-0332](../BE-0332-read-lag-barrier/BE-0332-read-lag-barrier.md), [BE-0355](../BE-0355-native-z-position/BE-0355-native-z-position.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md) |
 <!-- /BE-METADATA -->
@@ -190,7 +190,7 @@ as delivered here. The removal of the XML round trip stays with BE-0410. Add rec
 
 - [ ] Unit 1 — baseline by stage, including the zero-idle-timeout variant.
 - [x] Unit 2 — the traversal writer on both paths, with the opt-in and the equivalence test.
-- [ ] Unit 3 — prefetch flags on API level 33 and later, the cache drop, and the added API levels.
+- [x] Unit 3 — prefetch flags on API level 33 and later, the cache drop, and the added API levels.
 - [ ] Unit 4 — the read-mark gate on the `scroll` step.
 - [ ] Unit 5 — the idle waits dropped on the traversal path, behind the same gate.
 - [ ] Unit 6 — the default flip, with `read=dump` kept for one release.
@@ -204,6 +204,16 @@ Log:
   both ways and requires equal node attributes, equal elements, and the same window order. It found one
   divergence, now fixed: the platform dumper writes every window root with `index` 0. The conformance
   target now runs a second time on the traversal path; that step has not yet run on a clean emulator.
+
+- [#2739](https://github.com/bajutsu-e2e/bajutsu/pull/2739) — Unit 3.
+  On API level 33 and later, the traversal passes two prefetch flags.
+  They go to every `getChild` and to each window's `getRoot`.
+  Below that level, the walk uses plain `getChild`.
+  The writer drops the node cache once before its first read, through the helper the settle uses.
+  Below API level 34 that helper does nothing at all.
+  The `conformance (adb)` job now covers API levels 34, 33, and 32 on separate emulators.
+  The `read=traverse` rerun then reaches each branch of the writer.
+  The writer builds in the Android end-to-end job alone, so that job's first run is its first build.
 
 ## References
 

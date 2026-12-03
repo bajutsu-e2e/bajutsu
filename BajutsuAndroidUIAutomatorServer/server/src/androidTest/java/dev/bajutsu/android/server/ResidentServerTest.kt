@@ -1644,6 +1644,9 @@ class ResidentServerTest {
         serializer.attribute("", "rotation", device.displayRotation.toString())
         val width = device.displayWidth
         val height = device.displayHeight
+        // Drop the node cache before the first read (BE-0537), so no node of this read predates the
+        // last change; the settle drops it again before each re-read. A no-op below API 34.
+        clearAccessibilityCache()
         // Every root is written with index 0, as the platform dumper does; only a child carries its
         // position among its siblings.
         for (root in windowRoots(InstrumentationRegistry.getInstrumentation().uiAutomation)) {
@@ -1662,7 +1665,7 @@ class ResidentServerTest {
         val roots = HashSet<AccessibilityNodeInfo>()
         automation.rootInActiveWindow?.let { roots.add(it) }
         for (window in windowsOf(automation)) {
-            val root = window.root
+            val root = rootOf(window)
             if (root == null) {
                 Log.w(TAG, "Skipping null root node for window: $window")
             } else {
@@ -1679,7 +1682,12 @@ class ResidentServerTest {
         return (0 until all.size()).flatMap { all.valueAt(it) }
     }
 
-    private fun childOf(node: AccessibilityNodeInfo, index: Int): AccessibilityNodeInfo? = node.getChild(index)
+    private fun childOf(node: AccessibilityNodeInfo, index: Int): AccessibilityNodeInfo? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) node.getChild(index, PREFETCH_FLAGS) else node.getChild(index)
+
+    /** The root of [window], prefetching its subtree from API 33 (BE-0537); plain below. */
+    private fun rootOf(window: AccessibilityWindowInfo): AccessibilityNodeInfo? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) window.getRoot(PREFETCH_FLAGS) else window.root
 
     private fun writeNode(node: AccessibilityNodeInfo, serializer: XmlSerializer, index: Int, width: Int, height: Int) {
         serializer.startTag("", "node")
@@ -2011,6 +2019,14 @@ class ResidentServerTest {
         // without letting an animated value spin forever. Same value the retired `stableHierarchy` used,
         // now scoped to tearing while the mark decides staleness.
         const val SETTLE_DUMPS = 4
+
+        /**
+         * Prefetch flags for the traversal's child and root fetches (BE-0537, API 33+): up to 50 nodes of
+         * the subtree per binder call, and the next fetch may not cancel a prefetch in flight.
+         */
+        val PREFETCH_FLAGS =
+            AccessibilityNodeInfo.FLAG_PREFETCH_DESCENDANTS_DEPTH_FIRST or
+                AccessibilityNodeInfo.FLAG_PREFETCH_UNINTERRUPTIBLE
 
         // Read so a body can be taken off a reused connection; see `readRequest`.
         const val CONTENT_LENGTH_HEADER = "content-length:"
