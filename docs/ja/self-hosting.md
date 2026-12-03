@@ -1317,7 +1317,7 @@ export BAJUTSU_PUBLIC_URL=https://bajutsu.example.com
 | 表 | 合格したシナリオも、ほかの行のあとに載せる。**Evidence** 列の各行は、Evidence タブで開くその run へリンクする |
 | **Details** リンク | 同じ run-set の一覧を開く。check が queued として現れた時点から使える |
 
-run-set の一覧は、グループの run だけに絞った History タブです。アドレスは
+run-set の一覧は、Web UI の証跡ライブラリをグループの run だけに絞ったものです。アドレスは
 `https://bajutsu.example.com/?tab=history&group=<groupId>` です。一覧はすべてのラベルを読み、利用中の
 org の最新200件に入る run を並べます。利用者による取り消し、`failFast` による省略、ワーカーの
 消失で終わったジョブは、run を持たない場合があります。その行にはリンクが付きません。要約の上限に達した大きな

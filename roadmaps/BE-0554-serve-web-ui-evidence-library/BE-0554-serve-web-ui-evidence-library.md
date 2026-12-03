@@ -7,8 +7,9 @@
 |---|---|
 | Proposal | [BE-0554](BE-0554-serve-web-ui-evidence-library.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0554") |
+| Implementing PR | [#PRNUM](https://github.com/bajutsu-e2e/bajutsu/pull/PRNUM) |
 | Topic | Authoring experience |
 <!-- /BE-METADATA -->
 
@@ -101,17 +102,28 @@ The library reads stored results and renders them. The item adds no Large Langua
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Open the Web UI on the Evidence screen with no bound config.
-- [ ] Merge the Replay History and Crawl History lists into the library.
-- [ ] Crawl rows from `screenmap.json`. Put the static crawl map in the center pane and "Continue a past crawl" in the action pane.
-- [ ] Run list rows with the failing step, evidence badges, and thumbnail, and the filters.
-- [ ] Embed mode for `report.html`, passed as a render option. Add the step-selection event to the embedding page.
-- [ ] Let `report.css` read its palette with fallbacks. Remove the global `window.__bajutsuReportRoot` singleton, so two reports sit side by side.
-- [ ] Action pane and review mode.
-- [ ] Add `POST /api/triage` to the editor tier.
-- [ ] Run comparison and the `compare` address parameter.
-- [ ] Tests: `demos/serve-ui/` scenarios for the list, the embedded report, review mode, and the comparison.
-- [ ] Documentation: `docs/web-ui.md`, `docs/reporting.md`, and their `docs/ja/` mirrors.
+- [x] Open the Web UI on the Evidence screen with no bound config.
+- [x] Merge the Replay History and Crawl History lists into the library.
+- [x] Crawl rows from `screenmap.json`. Put the static crawl map in the center pane and "Continue a past crawl" in the action pane.
+- [x] Run list rows with the failing step, evidence badges, and thumbnail, and the filters.
+- [x] Embed mode for `report.html`, passed as a render option. Add the step-selection event to the embedding page.
+- [x] Let `report.css` read its palette with fallbacks. Remove the global `window.__bajutsuReportRoot` singleton, so two reports sit side by side.
+- [x] Action pane and review mode.
+- [x] Add `POST /api/triage` to the editor tier.
+- [x] Run comparison and the `compare` address parameter.
+- [x] Tests: `demos/serve-ui/` scenarios for the list, the embedded report, review mode, and the comparison.
+- [x] Documentation: `docs/web-ui.md`, `docs/reporting.md`, and their `docs/ja/` mirrors.
+
+Log: [#PRNUM](https://github.com/bajutsu-e2e/bajutsu/pull/PRNUM) shipped every unit on 2026-12-03, in one change. The Web UI now opens on the
+library. The library lists runs and crawls and embeds the report beside an action pane. Review
+mode and the run comparison landed with it. `POST /api/triage` joined the editor tier. Three
+choices differ from the design text:
+
+| Design text | What shipped |
+|---|---|
+| Filter chips cover the label. | The header's label selector stays the label filter. |
+| Review mode is a toggle in the header. | The toggle sits in the library pane's header. |
+| The crawl map moves to the center pane. | **Open in Crawl** also keeps the past-crawl view in the Crawl tab. |
 
 ## References
 

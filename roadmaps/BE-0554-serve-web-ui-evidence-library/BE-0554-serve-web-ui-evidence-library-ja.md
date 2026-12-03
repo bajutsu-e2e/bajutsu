@@ -7,8 +7,9 @@
 |---|---|
 | 提案 | [BE-0554](BE-0554-serve-web-ui-evidence-library-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0554") |
+| 実装 PR | [#PRNUM](https://github.com/bajutsu-e2e/bajutsu/pull/PRNUM) |
 | トピック | オーサリング体験 |
 <!-- /BE-METADATA -->
 
@@ -102,17 +103,28 @@ Web UI は、Evidence 画面で開きます。この画面は、バインドし�
 > 作業の進行に合わせて更新します。チェックリストは、*詳細設計* の MECE な作業分解を写したものです
 > （作業の単位ごとに1つの項目）。ログは、何がいつ変わったかを古い順に記録し、PR へリンクします。
 
-- [ ] config をバインドしなくても、Web UI が Evidence 画面で開く。
-- [ ] Replay の History と Crawl の History を、ライブラリに統合する。
-- [ ] クロールの行を `screenmap.json` から作り、中央のペインに読み取り専用のクロールマップ、操作ペインに「過去のクロールの続き」を置く。
-- [ ] 失敗したステップ、証跡バッジ、サムネイル付きの run 一覧の行と、フィルタ。
-- [ ] `report.html` の埋め込みモード（描画オプションとして渡す）と、埋め込む側のページへのステップ選択イベント。
-- [ ] `report.css` が色をフォールバック付きで読むようにし、グローバルな `window.__bajutsuReportRoot` の単一インスタンスをなくして、2つのレポートを並べられるようにする。
-- [ ] 操作ペインとレビューモード。
-- [ ] `POST /api/triage` を editor の層に加える。
-- [ ] run の比較と、`compare` アドレスパラメータ。
-- [ ] テスト：一覧、埋め込みレポート、レビューモード、比較の `demos/serve-ui/` シナリオ。
-- [ ] ドキュメント：`docs/web-ui.md`、`docs/reporting.md` と、`docs/ja/` の対訳。
+- [x] config をバインドしなくても、Web UI が Evidence 画面で開く。
+- [x] Replay の History と Crawl の History を、ライブラリに統合する。
+- [x] クロールの行を `screenmap.json` から作り、中央のペインに読み取り専用のクロールマップ、操作ペインに「過去のクロールの続き」を置く。
+- [x] 失敗したステップ、証跡バッジ、サムネイル付きの run 一覧の行と、フィルタ。
+- [x] `report.html` の埋め込みモード（描画オプションとして渡す）と、埋め込む側のページへのステップ選択イベント。
+- [x] `report.css` が色をフォールバック付きで読むようにし、グローバルな `window.__bajutsuReportRoot` の単一インスタンスをなくして、2つのレポートを並べられるようにする。
+- [x] 操作ペインとレビューモード。
+- [x] `POST /api/triage` を editor の層に加える。
+- [x] run の比較と、`compare` アドレスパラメータ。
+- [x] テスト：一覧、埋め込みレポート、レビューモード、比較の `demos/serve-ui/` シナリオ。
+- [x] ドキュメント：`docs/web-ui.md`、`docs/reporting.md` と、`docs/ja/` の対訳。
+
+ログ：[#PRNUM](https://github.com/bajutsu-e2e/bajutsu/pull/PRNUM) は、2026-12-03 にすべての単位を 1 つの変更で実装しました。Web UI はライブラリで
+開くようになりました。ライブラリは run と crawl を並べ、レポートを操作ペインと並べて埋め込みます。
+レビューモードと run の比較も同時に入り、`POST /api/triage` は editor の層に加わりました。
+設計の本文と異なる点は次の 3 つです。
+
+| 設計の本文 | 実装 |
+|---|---|
+| フィルタのチップがラベルも扱う | ラベルの絞り込みは、ヘッダのラベルの選択のまま |
+| レビューモードの切替はヘッダに置く | 切替はライブラリのペインのヘッダにある |
+| クロールのマップは中央のペインに移る | **Open in Crawl** で、Crawl タブの過去の crawl 表示も使える |
 
 ## 参考
 
