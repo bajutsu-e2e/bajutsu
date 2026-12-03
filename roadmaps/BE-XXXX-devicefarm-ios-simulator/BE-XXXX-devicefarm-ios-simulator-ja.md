@@ -164,35 +164,49 @@ Simulator は、動いているマシンのネットワークを共有します�
 手元の Simulator と同じくループバックで Bajutsu に届きます。usbmuxd のブリッジも、交換したアドレスも
 使いません。`bajutsu doctor --environment-only` は、実機向けではなく Simulator 向けの検査をします。
 
-### 5. capability は検証が済むまで絞ったままにする
+### 5. 検証済みの capability だけを公開する
 
-手元の Simulator では、XCUITest backend は `simctl` に頼る capability を2種類公開します。
+手元の Simulator では、XCUITest backend は `simctl` に頼るデバイス操作と権限の付与を公開します。
+run の途中で `simctl` が拒否されると、step は遅れて壊れます。これは決定性を第一とする原則に反します。
+そこで Device Farm の Simulator では、`devicefarm-host` の環境は概念実証でホスト上で確かめた capability だけを
+公開し、残りを絞ります。preflight は、絞った capability を使うシナリオを、デバイスの作業を始める前に
+理由を示して skip します。
 
-- `setLocation`、クリップボードの step、`push` などのデバイス操作
-- 権限の付与
+概念実証では、`make run-swiftui` が流す showcase のシナリオ一式に、システムアラート系の4本を加えて
+capability ごとに結果を確かめました。
 
-Device Farm の文書は、マシン上で `simctl` を使えるかについて何も述べていません。run の途中で
-`simctl` が拒否されると、step は遅れて壊れます。これは決定性を第一とする原則に反します。そこで
-`devicefarm-host` の環境では、Simulator でも2種類とも絞ったままにします。preflight は、どちらかを
-使うシナリオを、デバイスの作業を始める前に理由を示して skip します。手動の run で動くとわかった
-capability ごとに、後続の項目で絞り込みを外します。
+| capability | Device Farm の Simulator での扱い | 根拠 |
+|---|---|---|
+| `deviceControl.setLocation` | 公開する | step が通った |
+| 権限の付与 | 公開する | 権限のシナリオが通った |
+| `deviceControl.push` | 公開する | push とバナーのシナリオが通った |
+| `deviceControl.statusBar` | 公開する | `simctl status_bar` を直接呼んで動いた。showcase に使うシナリオはない |
+| `video`、`appTrace`、`deviceLog` | 公開する | evidence のシナリオと、通った約25本のシナリオ |
+| `deviceControl.clipboard` | 絞る | ホスト上で `simctl pbcopy` が `SIGSEGV` で落ちた |
+| `deviceControl.background`、`deviceControl.foreground`、`deviceControl.clearKeychain` | 絞る | このレーンのシナリオでは使わず、まだ試していない |
 
-### 6. 手動の概念実証で未解決の問いに答える
+クラッシュは検出できますが、ホストから `.ips` のファイルは取れません。run はクラッシュの証跡として
+unified log を使います。手動の run で動くとわかった capability ごとに、後続の項目で絞り込みを外します。
 
-Device Farm の文書は、次の事実を明らかにしていません。最初の実際の run で、それぞれに答えを出します。
-答えは [`docs/ja/devicefarm.md`](../../docs/ja/devicefarm.md) に、既存の2つの手動の概念実証と並べて
-記録します。
+### 6. 概念実証の結果と、残る1つの問い
 
-| 未解決の問い | 答えに左右されるもの |
-|---|---|
-| `pre_test` の前に Simulator が起動し、アプリが入っているか | 単位4のライフサイクル |
-| `$DEVICEFARM_DEVICE_UDID` が Simulator を指すか | 単位2の run のコマンド |
-| spec から `xcrun simctl` を呼べるか | 単位2の確認、単位4のデバイス情報、単位5の絞り込みの解除 |
-| `PLATFORM` だけの選択で Android emulator が予約されうるか | 単位1の Android の選択 |
-| `IOS_APP` のアップロード種別が Simulator 用の `.ipa` を受け付けるか | 単位3のアプリのアップロード |
-| Simulator での `XCTEST_UI` の run が独自の spec に従うか | 単位3のテストタイプ |
+2026-12-01 に手動の概念実証を行いました。署名のない showcase のビルドが、Device Farm の iPhone 16
+Simulator で `firstlook.yaml` に合格しました。判定は、Bajutsu がテスト用マシンで書いた manifest から
+出ています。この run と単位5の capability の確認で、Device Farm の文書が iOS について明らかにしていなかった事実が定まりました。
 
-最後の問いの答えが否であれば、ルートは後述の最初の代替案に移ります。
+| 問い | 結果 | 定まるもの |
+|---|---|---|
+| `pre_test` の前に Simulator が起動し、アプリが入っているか | はい | 単位4のライフサイクル |
+| `$DEVICEFARM_DEVICE_UDID` が Simulator を指すか | はい | 単位2の run のコマンド |
+| spec から `xcrun simctl` を呼べるか | はい（`pbcopy` を除く） | 単位2の確認、単位4のデバイス情報、単位5の capability |
+| `IOS_APP` のアップロード種別が Simulator 用の `.ipa` を受け付けるか | はい | 単位3のアプリのアップロード |
+| Simulator での `XCTEST_UI` の run が独自の spec に従うか | はい | 単位3のテストタイプ |
+
+iOS の run では答えられない問いが1つ残ります。`PLATFORM` だけの選択で Android emulator が予約されうるか
+です。その答えが、単位1の Android の選択を決めます。
+
+この単位では、結果を [`docs/ja/devicefarm.md`](../../docs/ja/devicefarm.md) に、既存の2つの手動の
+概念実証と並べて記録します。
 
 ### 7. worker が Simulator のジョブを受けると宣言する
 
@@ -248,8 +262,8 @@ Device Farm で走らせたいオペレーターは、そのプラットフォ�
 
 パッケージは、BE-0465 以前の iOS ルートと同じく、runner の成果物を bundle の下に収めます。
 テストタイプは `APPIUM_PYTHON` になります。この方式ではコピーの手順が要りません。ただし、iOS の
-パッケージのコードが2つの構成に分かれます。概念実証で、Simulator での `XCTEST_UI` が独自の spec を
-無視するとわからない限り、`XCTEST_UI` を使い続けます。
+パッケージのコードが2つの構成に分かれます。概念実証で、Simulator での `XCTEST_UI` の run が独自の spec に
+従うとわかったので、ルートは `XCTEST_UI` を使い続けます。
 
 ### 設定に Device Farm 用のキーを加える
 
@@ -257,11 +271,12 @@ Device Farm で走らせたいオペレーターは、そのプラットフォ�
 すでに XCUITest の destination を決めています。食い違えば、Simulator を予約したうえで
 `xcodebuild` の宛先が実機になってしまいます。キーが1つなら、食い違いは起きません。
 
-### simctl の capability を最初から公開する
+### simctl の capability をすべて公開する
 
-この方式なら、位置情報、権限、push の step がすぐに戻ります。しかし、マシン上で `simctl` を
-使えることを確かめた文書はありません。run の途中で拒否されれば、決定性が崩れます。後続の項目が、手動の
-run で確かめた capability から順に絞り込みを外します。
+この方式なら、Simulator の capability の一覧を手元の Simulator と同じに保てます。しかし概念実証では、
+ホスト上で `simctl pbcopy` が落ちました。クリップボードの step は run の途中で壊れ、決定性を第一とする
+原則に反します。後続の項目が、手動の run で確かめた capability から順に絞り込みを外します。
+
 
 ### Android emulator を同じ項目で扱う
 
@@ -279,8 +294,8 @@ run で確かめた capability から順に絞り込みを外します。
 - [ ] 単位2：Simulator の run 向けに `ios_test_host` と Simulator の確認を生成する
 - [ ] 単位3：Simulator 用の runner とアプリをパッケージにし、アップロードのキーに kind を加える
 - [ ] 単位4：XCUITest の Simulator ルートが provider の準備状況の報告に従うようにする
-- [ ] 単位5：Device Farm の Simulator で `simctl` に頼る capability を絞ったままにする
-- [ ] 単位6：手動の概念実証で問いに答え、結果を記録する
+- [ ] 単位5：Device Farm の Simulator で、検証済みの `simctl` の capability を公開し、残りを絞る
+- [ ] 単位6：概念実証の結果を `docs/devicefarm.md` に記録する
 - [ ] 単位7：Device Farm worker の `worker.yaml` に `kinds` による宣言を加える
 - [ ] 単位8：ルートを両言語で文書化し、workflow に入力を加える
 

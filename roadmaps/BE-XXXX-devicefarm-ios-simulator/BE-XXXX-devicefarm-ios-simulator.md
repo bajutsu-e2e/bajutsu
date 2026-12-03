@@ -162,34 +162,51 @@ A Simulator shares the network stack of its machine. The runner channel and the 
 reach Bajutsu over loopback, as on a local Simulator. Neither the usbmuxd bridge nor the exchanged
 address applies. `bajutsu doctor --environment-only` runs its Simulator checks, not the device ones.
 
-### 5. Capabilities stay narrowed until verified
+### 5. Only verified capabilities are advertised
 
-On a local Simulator, the XCUITest backend advertises two groups of `simctl`-backed capabilities:
+On a local Simulator, the XCUITest backend advertises `simctl`-backed device control and permission
+grants. A `simctl` refusal mid-run would break a step late, against determinism first. So on a
+Device Farm Simulator, the `devicefarm-host` environment advertises only what the proof of
+concept verified on the host, and narrows the rest. The preflight skips a scenario that uses a narrowed capability,
+with a clear reason, before any device work.
 
-- device control, such as `setLocation`, the clipboard steps, and `push`
-- permission grants
+The proof of concept settled each capability with the showcase suite that `make run-swiftui`
+runs, plus its four system-alert scenarios:
 
-The Device Farm documentation says nothing about `simctl` access on the machine. A `simctl`
-refusal mid-run would break a step late, against determinism first. The
-`devicefarm-host` environment keeps both groups narrowed on a Simulator too. The preflight skips a scenario that uses one, with a clear reason, before any device work.
-A later item lifts the narrowing for one capability once a manual run shows it works.
+| Capability | On a Device Farm Simulator | Evidence |
+|---|---|---|
+| `deviceControl.setLocation` | advertised | the step passed |
+| permission grants | advertised | the permission scenarios passed |
+| `deviceControl.push` | advertised | the push and banner scenarios passed |
+| `deviceControl.statusBar` | advertised | `simctl status_bar` worked when called directly, and no showcase scenario uses it |
+| `video`, `appTrace`, `deviceLog` | advertised | the evidence scenario and about 25 passing scenarios |
+| `deviceControl.clipboard` | narrowed | `simctl pbcopy` crashed with `SIGSEGV` on the host |
+| `deviceControl.background`, `deviceControl.foreground`, `deviceControl.clearKeychain` | narrowed | not yet tried, since no scenario in this lane uses them |
 
-### 6. A manual proof of concept settles the open questions
+A crash report is detected, but the host yields no `.ips` file. The run falls back to the
+unified log for the crash evidence. A later item lifts the narrowing for one capability once a
+manual run shows it works.
 
-The documentation leaves the facts below open. The first live run settles each one.
-[`docs/devicefarm.md`](../../docs/devicefarm.md) records the answers beside its two existing
-manual proofs of concept.
+### 6. The proof of concept's findings, and one open question
 
-| Open question | What depends on the answer |
-|---|---|
-| Whether Device Farm boots the Simulator and installs the app before `pre_test` | the lifecycle in unit 4 |
-| Whether `$DEVICEFARM_DEVICE_UDID` names the Simulator | the run command in unit 2 |
-| Whether the spec can call `xcrun simctl` | the probe in unit 2, the device facts in unit 4, and any lift in unit 5 |
-| Whether a `PLATFORM`-only selection can reserve an Android emulator | the Android selection in unit 1 |
-| Whether the `IOS_APP` upload type accepts a Simulator `.ipa` | the app upload in unit 3 |
-| Whether an `XCTEST_UI` run on a Simulator honors a custom spec | the test type in unit 3 |
+A manual proof of concept ran on 2026-12-01. An unsigned showcase build passed `firstlook.yaml` on a
+Device Farm iPhone 16 Simulator, and the manifest Bajutsu wrote on the test machine gave the
+verdict. That run, together with the capability sweep in unit 5, settled the facts the documentation left
+open for iOS:
 
-A negative answer to the last question moves the route to the first alternative below.
+| Question | Finding | What it settles |
+|---|---|---|
+| Whether Device Farm boots the Simulator and installs the app before `pre_test` | yes | the lifecycle in unit 4 |
+| Whether `$DEVICEFARM_DEVICE_UDID` names the Simulator | yes | the run command in unit 2 |
+| Whether the spec can call `xcrun simctl` | yes, except `pbcopy` | the probe in unit 2, the device facts in unit 4, and the capabilities in unit 5 |
+| Whether the `IOS_APP` upload type accepts a Simulator `.ipa` | yes | the app upload in unit 3 |
+| Whether an `XCTEST_UI` run on a Simulator honors a custom spec | yes | the test type in unit 3 |
+
+One question stays open, since an iOS run cannot answer it: whether a `PLATFORM`-only selection can
+reserve an Android emulator. Its answer decides the Android selection in unit 1.
+
+This unit records the findings in [`docs/devicefarm.md`](../../docs/devicefarm.md), beside its two
+existing manual proofs of concept.
 
 ### 7. A worker opts into Simulator jobs
 
@@ -248,8 +265,8 @@ AWS account.
 
 The package would hold the runner's products under the bundle, as the iOS route did before
 BE-0465. Its test type would be `APPIUM_PYTHON`. The approach drops the copy step. It splits the
-iOS package code into two layouts, though. We keep `XCTEST_UI` unless the proof of concept shows
-it ignoring a custom spec on a Simulator.
+iOS package code into two layouts, though. The proof of concept showed an `XCTEST_UI` run on a
+Simulator honoring a custom spec, so the route keeps `XCTEST_UI`.
 
 ### Add a Device Farm key to config
 
@@ -257,11 +274,11 @@ A key such as `deviceType: virtual` could disagree with `runsOn.ios.kind`. The k
 drives the XCUITest destination. A disagreement would reserve a Simulator and aim `xcodebuild` at a
 physical device. One key leaves nothing to disagree.
 
-### Advertise simctl capabilities from the start
+### Advertise every simctl capability
 
-The approach would restore location, permission, and push steps at once. No documentation
-confirms `simctl` access on the machine. A refusal mid-run would break determinism first. A later
-item lifts each capability once a manual run verifies it.
+The approach would keep the Simulator's capability list identical to a local one. The proof of
+concept shows `simctl pbcopy` crashing on the host, so a clipboard step would break mid-run, against
+determinism first. A later item lifts each narrowed capability once a manual run verifies it.
 
 ### Cover Android emulators in the same item
 
@@ -278,8 +295,8 @@ capability work above, though. A separate item keeps this item's review focused 
 - [ ] Unit 2: render `ios_test_host` and the Simulator probe for a Simulator run
 - [ ] Unit 3: package a Simulator runner and app, and add the kind to the upload key
 - [ ] Unit 4: make the XCUITest Simulator route honor the provider's readiness report
-- [ ] Unit 5: keep `simctl`-backed capabilities narrowed on a Device Farm Simulator
-- [ ] Unit 6: run the manual proof of concept and record its answers
+- [ ] Unit 5: advertise the verified `simctl`-backed capabilities and narrow the rest on a Device Farm Simulator
+- [ ] Unit 6: record the proof of concept's findings in `docs/devicefarm.md`
 - [ ] Unit 7: add the `kinds` opt-in to a Device Farm worker's `worker.yaml`
 - [ ] Unit 8: document the route in both languages and add the workflow input
 
