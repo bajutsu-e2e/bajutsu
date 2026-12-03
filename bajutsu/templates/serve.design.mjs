@@ -29,7 +29,7 @@ function statusPills(){
 async function loadDesign(){
   const root=$('#design-content');
   const contract=await getJSON('/api/themecontract',{error:'unreachable'});
-  if(contract.error){root.innerHTML='<p class="muted" data-testid="design.error">Couldn’t load the token contract. Switch tabs and back to retry.</p>';return}
+  if(contract.error){root.innerHTML='<p class="muted" data-testid="design.error">Couldn’t load the token contract. Switch tabs and back to retry.</p>';return;}
   const names=group=>Object.keys(contract[group]||{});
   const parts=[];
   parts.push(section('Colors','colors',`<div class="ds-grid">${names('colors').map(colorSwatch).join('')}</div>`));
