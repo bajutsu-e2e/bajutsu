@@ -1244,7 +1244,7 @@ bajutsu serve [--port 8765] [--config bajutsu.config.yaml] [--root .] [--runs ru
   as the active config**, exactly like the file-browser and Git sources — so the **Replay / Record /
   Crawl** tabs then run from the extracted tree (the config's relative `subject.path` / `paths.scenarios` /
   `paths.baselines` resolve against the bundle). Runs land in `serve`'s own store (`--runs-dir`), not the
-  sandbox, so they survive in **History**; the upload's file name and the zip's **sha256** are
+  sandbox, so they stay in the [evidence library](web-ui.md#evidence--the-library-of-past-runs-and-crawls); the upload's file name and the zip's **sha256** are
   recorded into each run's `manifest.json` (`provenance`), so "what did this run execute?" stays
   answerable. Only one bundle is bound at a time — opening another config (any source) removes the
   sandbox. The bundle carries **no secrets**: `${secrets.*}` resolve from the `serve` host's
@@ -1316,8 +1316,9 @@ bajutsu serve [--port 8765] [--config bajutsu.config.yaml] [--root .] [--runs ru
   or an Android target. Replay's **rebuild the app first** checkbox (`rebuild: true` on `POST /api/run`)
   runs the build even when the app exists; the request is refused with 400 when the target declares no
   `subject.build` the server may run, or when it also names a `binaryArtifact`.
-- A **History** list under the controls shows past runs (newest first, with a pass/fail dot and
-  scenario summary); click one to reopen its report. `GET /api/runs` backs it.
+- The [evidence library](web-ui.md#evidence--the-library-of-past-runs-and-crawls) lists past runs
+  newest first, with a pass/fail dot and scenario summary. Click one to reopen its report.
+  `GET /api/runs` backs it.
 - The worker spawns the run subprocess. The subprocess inherits the worker's environment, with the
   venv `bin` prepended to `PATH`. It also gets the stored secrets the lease relays. A local job
   runs from its config's directory, so `bajutsu.config.yaml` resolves.

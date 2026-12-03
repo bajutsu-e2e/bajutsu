@@ -981,7 +981,7 @@ bajutsu serve [--port 8765] [--config bajutsu.config.yaml] [--root .] [--runs ru
   サンドボックス（`runs/` の兄弟で、`--root` ではない）へ展開し、ファイルブラウザや Git ソースとまったく同じく
   **アクティブな config としてバインド**します。以後 **Replay / Record / Crawl** タブはその展開先から動きます
   （config の相対パス `subject.path` / `paths.scenarios` / `paths.baselines` はバンドルを基準に解決されます）。run は
-  サンドボックスではなく `serve` 自身のストアに着地するので（`--runs-dir`）、**History** に残ります。アップロードの
+  サンドボックスではなく `serve` 自身のストアに着地するので（`--runs-dir`）、[Evidence のライブラリ](web-ui.md#evidence-で過去の-run-と-crawl-をライブラリとして読む)に残ります。アップロードの
   ファイル名と zip の **sha256** は各 run の `manifest.json`（`provenance`）に記録するので、「この run は何を実行
   したか」を後から辿れます。バインドできるバンドルは同時に一つだけで、別の config（どのソースでも）を開くと
   サンドボックスは削除されます。バンドルは**秘匿情報を運びません**。`${secrets.*}` は通常の run と同じく `serve`
@@ -1045,7 +1045,7 @@ bajutsu serve [--port 8765] [--config bajutsu.config.yaml] [--root .] [--runs ru
   Replay の **rebuild the app first** チェックボックス（`POST /api/run` の `rebuild: true`）は、アプリが
   あってもビルドを実行します。ターゲットがサーバの実行してよい `subject.build` を宣言していないとき、
   あるいはリクエストが `binaryArtifact` も指定しているときは、ステータス 400 で拒否します。
-- 操作 UI の下の **History** リストに過去の run（新しい順、pass/fail ドット、シナリオ要約）が並び、
+- [Evidence のライブラリ](web-ui.md#evidence-で過去の-run-と-crawl-をライブラリとして読む)に過去の run（新しい順、pass/fail ドット、シナリオ要約）が並び、
   クリックでそのレポートを再表示します。`GET /api/runs` が裏側です。
 - run サブプロセスは worker が起動し、worker の環境（venv の `bin` を `PATH` 先頭に付与）と、lease が
   中継する保存済みのシークレットを受け取ります。ローカルの job は config のディレクトリで動くので、
