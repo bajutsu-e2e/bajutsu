@@ -136,7 +136,7 @@ Scenario ::= {
   steps:           list(<Step>),            # 必須
   expect?:         list(<Assertion>),       # 既定 []  — 最終チェック
   cleanup?:        list(<CleanupRule>),     # 既定 []  — 判定が出たあとに走るティアダウンのルール（BE-0392）。宣言した各ターゲットの `hooks.cleanup` はこの後に続く
-  hooks?:          <ScenarioHooks>,         # このシナリオの前後に、アプリのセッションの外側で実行する外部コマンド（BE-0501）。{ beforeScenario?: list, afterScenario?: list } で、エントリはターゲットの hook と同じ
+  hooks?:          <ScenarioHooks>,         # このシナリオの前後に、アプリのセッションの外側で実行する外部コマンド（BE-0501）。{ beforeScenario?: list, afterScenario?: list, use?: list(<HookUse>) } で、エントリはターゲットの hook と同じ
   capturePolicy?:  list(<CaptureRule>),     # 既定 []
   network?:        <Network>,
   mocks?:          list(<Mock>),            # 既定 []
@@ -181,6 +181,28 @@ Preconditions ::= {
   },
   device?: { ios?: <IosDevice>, android?: <AndroidDevice> },  # 宛先がキー。動かさないプラットフォームのブロックは効果なし
   inheritSetup?: boolean,                   # 既定 true — false で、宣言した全ターゲットの `hooks.setup` を省く。cleanup は走る
+}
+
+# シナリオまたはターゲットが適用する `hooks` コンポーネントです（BE-0512）。`hook` はエントリを書いた
+# ファイルを基準に解決し、config のディレクトリの内側に収まる必要があります。シナリオは、`beforeRun` や
+# `afterRun` を持つコンポーネントを適用できません。
+HookUse ::= {
+  hook:  string,                            # 必須 — コンポーネントのファイル
+  with?: map(string,any),                   # コンポーネントの `params` に渡す値
+  as?:   string,                            # 同じコンポーネントの 2 つの適用を区別する別名
+  when?: { tags?: list(string), exclude?: list(string) },  # 適用全体にかかるタグの条件
+}
+
+# コンポーネントのファイル自体です。単一のマッピングで、シナリオファイルとは別に読み込みます。6 つのリストの
+# うち 1 つには、エントリが要ります。`interrupts` と `sandbox` は持てず、別の `hooks` コンポーネントも適用できません。
+HookComponentFile ::= {
+  params?:         list(string),            # 呼び出し側が渡す名前。`${params.<name>}` として読む
+  beforeRun?:      list(<HookEntry>),       # コマンドのエントリ。ターゲットのエントリと同じフィールド
+  beforeScenario?: list(<HookEntry>),
+  afterScenario?:  list(<HookEntry>),
+  afterRun?:       list(<HookEntry>),
+  setup?:          list(<Step>),            # シナリオの `setup` と同じ。`group` と `setMocks` は不可
+  cleanup?:        list(<CleanupRule>),     # シナリオの `cleanup` と同じ
 }
 
 # シナリオが適用する iOS のデバイスの状態です。各フィールドは、ターゲットの `runsOn.ios` の同名の値を
@@ -659,10 +681,15 @@ scenarios:
 ```
 load_scenarios        # この文法に対しパース + 検証
   → select_scenarios  # --tag / --exclude
+  → hooks.use を展開   # hooks コンポーネント → コマンドのエントリと setup / cleanup のステップ（${params.*}）
   → expand_components  # use → コンポーネントステップ（${params.*}）
   → expand_data        # 1 行 1 シナリオ（${row.*}）
   → run               # 決定的ループは展開済みシナリオだけを見る
 ```
+
+`hooks.use` を最初に展開します。そのため、`hooks` コンポーネントが足したステップは、`use` でステップの
+コンポーネントを呼べます。続くステップの展開が、その呼び出しを解決します。パラメーターの置換と
+`${hooks.*}` の別名の付け替えは、どちらも run のループが始まる前に終わります。
 
 ---
 

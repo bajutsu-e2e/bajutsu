@@ -237,6 +237,29 @@ decides before any device work. A run whose command will never run therefore fai
 reserves a device. An entry that names a worker-installed script with `use` runs under every mode
 but `deny`: that script is the operator's own code.
 
+### Commands from a hooks component
+
+A [hooks component](configuration.md#reusable-hooks-components-hooksuse-be-0512) applied with
+`hooks.use` adds commands from a second file. Two files bear on such a command: the file that
+applies the component and the component file. The worker runs the command under the stricter mode
+of the two sources. A client's upload thus never gains the mode of the operator's config. A
+scenario that applies a component follows the same rule. Its own source counts as the source of the
+applying file.
+
+Two limits follow from where the files live:
+
+- A job whose scenario and config travel as text has no uploaded bundle. A storage-backed
+  scenario is one example. The job gets refused when it applies a component. The component file
+  and its scripts would not reach the worker. The error starts "a hooks component (`hooks.use`)
+  cannot run on a worker that receives the scenario as text". An uploaded bundle and
+  a local scenarios directory both work.
+- A bundle refuses a component file under a directory that it leaves out, such as `runs` or
+  `node_modules`. The file would be missing on the worker.
+
+A scenario that applies a component routes to workers by the component's own command entries too.
+A component file among the scenario files takes the scenario's source. Any other component file
+takes the config's. The job reaches a worker that may run both modes, and no other.
+
 ### Running a config's commands in a container
 
 Under `sandbox`, a target's hook commands run in a throwaway Docker container on the worker's host.

@@ -169,6 +169,20 @@ Playwright 出力先での座標スワイプ）は、失敗させずに `// TODO
 環境変数や route で絞ったブロックには、判定できる run がありません。ほかのフィールドを判定するには、run の
 ターゲットとプラットフォームの規則を `codegen` の中に持ち込む必要があります。
 
+`hooks` コンポーネント（[BE-0512](../../roadmaps/BE-0512-reusable-hook-components/BE-0512-reusable-hook-components-ja.md)）には
+3 つの規則があります。
+
+- シナリオの `hooks.use` は、生成の前に展開します。展開では、各コンポーネントのファイルを置くために、
+  シナリオファイルのディレクトリが要ります。CLI と serve のエンドポイントがそれを渡し、渡せない呼び出し側には
+  `CodegenError` を送出します。
+- ターゲットの `hooks.setup` と `hooks.cleanup` は、コンポーネントが足したステップとともに、出力する各シナリオへ
+  畳み込みます。ターゲットの setup が先頭に、cleanup が末尾に来ます。
+  `preconditions.inheritSetup: false` のシナリオは、ターゲットの setup を飛ばし、コンポーネントが自分の準備の隣に足した cleanup のルールも飛ばします。
+  run と同じ挙動です。
+- コンポーネントが足したコマンド（`beforeScenario`、`afterScenario` など）は、`CodegenError` を送出し、
+  黙って落とすことはありません。コマンドはスイートを実行するマシンで走るため、ネイティブのテストには
+  出力するものがありません。
+
 ## web 向け Playwright の出力
 
 `--emit playwright` は、シナリオを **TypeScript の Playwright テスト**（`@playwright/test`）として描き出します。

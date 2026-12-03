@@ -175,6 +175,20 @@ A conditional `setup` block and a `cleanup` rule with `when` raise the same `Cod
 A block gated on an environment variable or a route has no run that could decide it. Deciding the
 other fields would need the run's target and platform rules inside `codegen`.
 
+A `hooks` component ([BE-0512](../roadmaps/BE-0512-reusable-hook-components/BE-0512-reusable-hook-components.md))
+has three rules:
+
+- A scenario's `hooks.use` expands before generation. The expansion needs the scenario file's
+  directory to place each component file. The CLI and the serve endpoint supply it, and a caller
+  that cannot raises a `CodegenError`.
+- The target's `hooks.setup` and `hooks.cleanup` fold into each emitted scenario, together with the
+  steps a component added. The target's setup comes first and its cleanup comes last. A scenario
+  with `preconditions.inheritSetup: false` skips the target's setup, and also skips the cleanup
+  rules that a component added beside its own preparation. This mirrors the run.
+- A command that a component added (`beforeScenario`, `afterScenario`, and the rest) raises a
+  `CodegenError` and is never dropped. It runs on the machine that runs the suite, so the native
+  test has nothing to emit for it.
+
 ## Playwright (web) target
 
 `--emit playwright` renders a scenario as a **Playwright test in TypeScript** (`@playwright/test`),

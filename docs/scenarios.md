@@ -1049,6 +1049,15 @@ outcome from `testRun?.hasSucceeded` ([codegen](codegen.md)).
 `codegen` refuses a conditional setup block and a `cleanup` rule with `when`, as it refuses an `if`
 step. A block gated on `env` or a route has no run to decide it.
 
+`codegen` also emits the steps that a [`hooks` component](#applying-a-reusable-hooks-component-with-use)
+adds. A component's `setup` and `cleanup` steps are plain steps once the scenario loads, so they
+land in the test body like the scenario's own. The target's `hooks.setup` and `hooks.cleanup` fold
+into every emitted scenario as well: the target's setup first, the target's cleanup last. A
+component's commands have no native counterpart, because they run on the machine that runs the
+suite and not in the generated test. `codegen` refuses them with a `CodegenError` and never drops
+them silently. Applying a component from a scenario also needs the scenario file's location, which
+`bajutsu codegen` and the serve endpoint supply ([codegen](codegen.md#unsupported-constructs-fall-back-to-todo-comments)).
+
 ## `hooks` (external commands around one scenario)
 
 A scenario's `hooks` block runs commands that this scenario alone needs. One example seeds an
@@ -1068,7 +1077,8 @@ every scenario of the target ([configuration](configuration.md#external-commands
     - type: { text: "${hooks.card.cardId}", into: { id: checkout.card } }
 ```
 
-The block holds two lists, `beforeScenario` and `afterScenario`. An entry takes
+The block holds two lists, `beforeScenario` and `afterScenario`, and a `use` list that applies
+reusable components ([below](#applying-a-reusable-hooks-component-with-use)). An entry takes
 [the fields of a target's entry](configuration.md#fields-of-one-entry). One difference holds: a
 relative `cwd` resolves against the scenario file's directory. A key that belongs elsewhere fails
 the load, and the error names its place. `beforeRun`, `afterRun`, and `sandbox` belong to the
@@ -1107,6 +1117,64 @@ A step reads a value as `${hooks.<name>.<key>}`. A command reads it from the env
 error names the variable. A `name` must be unique among the entries one scenario sees: its
 own and those of the targets it drives. Two scenarios may share a name, because their values stay
 apart.
+
+### Applying a reusable hooks component with `use`
+
+A `hooks` component bundles a preparation and its teardown in one file: command entries, `setup`
+steps, and `cleanup` rules. A scenario applies it in `hooks.use`. The file format, the target-side
+`use`, and the layering of `use` lists across `defaults`, templates, and targets live on the
+configuration page
+([configuration](configuration.md#reusable-hooks-components-hooksuse-be-0512)).
+
+```yaml
+- name: upgrade offer
+  hooks:
+    use:
+      - hook: ../hooks/seeded-user.hook.yaml
+        with: { plan: premium }
+        as: premium
+        when: { tags: [payments] }
+  steps:
+    - type: { text: "${hooks.premium.user.userId}", into: { id: offer.userId } }
+```
+
+An entry takes four fields.
+
+| Field | Meaning |
+|---|---|
+| `hook` | The component file, resolved from the scenario file |
+| `with` | The parameter values, read in the component as `${params.<name>}` |
+| `as` | An alias that keeps two applications of one component apart |
+| `when` | A tag condition for the whole application, with `tags` and `exclude` |
+
+A scenario is not a run, so it cannot apply a component that holds `beforeRun` or `afterRun`. The
+load stops and names the field.
+
+A component wraps the entries written directly beside it. Its `beforeScenario` entries and `setup`
+steps come first, in `use` order, ahead of the scenario's own. Its `cleanup` rules and
+`afterScenario` entries come last, in reverse `use` order, behind the scenario's own. Teardown thus
+runs in the reverse order of preparation. The scenario's components stay inside those of the
+target, as the scenario's direct entries do.
+
+A command of a component takes a name like any other entry, and the application's `as` renames
+every name the component declares. A step outside the component reads the aliased value as
+`${hooks.<alias>.<name>.<key>}`, and an outside command reads
+`BAJUTSU_HOOK__<alias>__<name>__<key>`. Inside the component, the local name stays. A scenario needs
+an `as` when two entries it sees would otherwise answer to one name, for example when it applies a
+component that its target also applies. The configuration page lists every such case.
+
+`preconditions.inheritSetup: false` skips what the target's components prepare, with one exception
+for teardown.
+
+| Part | Written directly on the target | Added by a component of the target |
+|---|---|---|
+| `setup` | Skipped | Skipped |
+| `beforeScenario`, `afterScenario` | Skipped | Skipped |
+| `cleanup` | Runs | Skipped only when the same application also adds `setup` or `beforeScenario` |
+
+A teardown that follows its own preparation reads what that preparation made, and it would fail
+once the preparation is skipped. A component with no preparation has no such dependency, so its
+`cleanup` still runs. Components that the scenario applies itself always run.
 
 ### Data rows and `when`
 
