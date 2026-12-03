@@ -205,9 +205,9 @@ def test_environments_route_is_empty_without_a_repository(tmp_path: Path) -> Non
 def test_a_run_set_link_filters_the_history_to_the_groups_runs_across_labels(
     tmp_path: Path,
 ) -> None:
-    author, panels = _fetch(tmp_path, "/serve.author.mjs", "/serve.panels.mjs")
+    author, evidence = _fetch(tmp_path, "/serve.author.mjs", "/serve.evidence.mjs")
     assert "parseGroupQuery(location.search)" in author
-    assert "setGroupFilter(group||rawGroup)" in author
-    assert "'/api/run-set/'+encodeURIComponent(group)" in panels
-    assert "'?label='+encodeURIComponent(ALL_LABELS)" in panels
-    assert "load this run-set" in panels
+    assert "setDrilldown({group:group||rawGroup})" in author
+    assert "'/api/run-set/'+encodeURIComponent(group)" in evidence
+    assert "'?label='+encodeURIComponent(ALL_LABELS)" in evidence
+    assert "load this run-set" in evidence

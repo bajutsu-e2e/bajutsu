@@ -71,8 +71,9 @@ header .brand{font-weight:700}
 .themepick #theme:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 main{flex:1 1 0;min-height:0;overflow:hidden;display:grid;grid-template-columns:var(--rep-left,340px) var(--gw) var(--rep-mid,340px) var(--gw) 1fr;grid-template-rows:1fr;gap:0;padding:1rem;align-items:stretch;--gw:14px}
 main[hidden]{display:none}
-/* Evidence view (BE-0545): the run list, a splitter, and the report. */
-#view-evidence{grid-template-columns:var(--ev-left,380px) var(--gw) 1fr}
+/* Evidence library (BE-0554): the run and crawl list, a splitter, the report, and the action pane. */
+#view-evidence{grid-template-columns:var(--ev-left,380px) var(--gw) minmax(0,1fr) 300px;column-gap:0}
+#view-evidence>.evactions{margin-left:var(--gw)}
 /* Record view: form on the left, the log + generated-YAML panels stacked vertically beside it. */
 /* Record & Replay are tiled (see initTiling); the tile-root fills the block-level <main>.
    The :not([hidden]) keeps these id-level rules from overriding main[hidden]{display:none}. */
@@ -645,7 +646,8 @@ header .appversion .dirty{color:var(--acc);font-weight:700}
   main[data-pane="report"]>[data-pane="report"],
   main[data-pane="graph"]>[data-pane="graph"],
   main[data-pane="plan"]>[data-pane="plan"],
-  main[data-pane="console"]>[data-pane="console"]{display:flex}
+  main[data-pane="console"]>[data-pane="console"],
+  main[data-pane="actions"]>[data-pane="actions"]{display:flex}
   .left{height:auto}.left>.card{flex:1}
 
   /* Drag affordances make no sense under a finger: hide the gutters, tile dividers, and grips. */
@@ -915,3 +917,44 @@ main.pane-switching [data-pane]{animation:var(--motion-view-enter) var(--motion-
 .bj-toast{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--info);border-radius:var(--radius-md);padding:var(--sp-3) var(--sp-5);font-size:var(--fs-sm)}
 .bj-toast.is-ok{border-left-color:var(--ok)}
 .bj-toast.is-error{border-left-color:var(--ng)}
+
+/* Evidence library (BE-0554). The list rows carry a thumbnail and wrap their facts onto lines; the
+   report pane hosts the embedded report, a crawl's static map, or a comparison of two runs. */
+.evlib .hhead{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3)}
+.evkinds{display:flex;gap:var(--sp-2)}
+.evhead-ctl{display:flex;align-items:center;gap:var(--sp-3)}
+.evreview{font-size:.85em;white-space:nowrap}
+.evreview[hidden]{display:none}
+.evfilters{display:flex;flex-direction:column;gap:var(--sp-2);margin:.5rem 0}
+.evfilters>.evsearch{width:100%}
+.evchips{display:flex;flex-wrap:wrap;gap:var(--sp-2)}
+.evchips[hidden],.evchips:empty{display:none}
+.evlist li.evrow,.evlist li[data-testid="evidence.crawl-item"]{align-items:flex-start}
+.evlist .rowck{margin-top:.2rem}
+.evthumb{overflow:hidden;display:flex;align-items:center;justify-content:center}
+.evthumb img{width:100%;height:100%;object-fit:cover}
+.evmain{display:flex;flex-direction:column;gap:.15rem;min-width:0;flex:1}
+.evline{display:flex;align-items:center;gap:.4rem;min-width:0}
+.evplat,.evtime{color:var(--mut);font-size:.78em}
+.evfail{color:var(--ng);font-size:.8em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.evbadges{display:flex;flex-wrap:wrap;gap:.25rem}
+.evcenter{min-width:0}
+.evbody{flex:1;min-height:0;display:flex;flex-direction:column;overflow:auto}
+.evbody>.empty{margin:auto}
+.evactions{display:flex;flex-direction:column;gap:var(--sp-3);overflow:auto;min-height:0}
+.evactions>.empty{margin:auto;text-align:center}
+.evact-head{font-weight:700;font-size:.85em;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.evact-btns{display:flex;flex-direction:column;gap:var(--sp-2)}
+.evact-btns>a{text-align:center;text-decoration:none}
+.evactions .triagepanel{border:1px solid var(--line);border-radius:6px;max-height:none}
+.evcrawl,.evcompare{padding:.7rem;display:flex;flex-direction:column;gap:.7rem}
+.evcrawl-head,.evcompare-head{display:flex;flex-wrap:wrap;align-items:center;gap:.7rem;font-weight:600}
+.evscreens{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:.6rem}
+.evscreen{margin:0;display:flex;flex-direction:column;gap:.2rem;font-size:.75em;color:var(--mut)}
+.evscreen img{width:100%;border:1px solid var(--line);border-radius:6px;background:var(--canvas)}
+.evcmp-table tr.evdiff>td{background:color-mix(in srgb,var(--ng) 12%,transparent)}
+.evcmp-table td{vertical-align:top}
+.evreason{color:var(--ng);font-size:.8em}
+.evcompare-reports{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;min-height:60vh}
+.evcmp-rep{display:flex;flex-direction:column;min-width:0;border:1px solid var(--line);border-radius:6px;overflow:auto;max-height:80vh}
+@media (max-width:640px){.evcompare-reports{grid-template-columns:1fr}#view-evidence>.evactions{margin-left:0}}

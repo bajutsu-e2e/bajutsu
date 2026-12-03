@@ -54,7 +54,16 @@ def test_a_url_round_trips_through_the_parser() -> None:
         "scenario": "webkit/00-決済",
         "step": "main-3",
         "org": "acme",
+        "compare": None,
     }
+
+
+def test_a_comparison_link_names_its_second_run() -> None:
+    query = _node("m.shareQuery({run: 'r1', compare: 'r2'})")
+    assert query == "?tab=evidence&run=r1&compare=r2"
+    assert _node(f"m.parseShareQuery({json.dumps(query)})")["compare"] == "r2"
+    # The second run is fetched by id, so one that is no run id is dropped, not followed.
+    assert _node("m.parseShareQuery('?tab=evidence&run=r1&compare=../x')")["compare"] is None
 
 
 def test_a_step_without_a_scenario_is_dropped() -> None:
