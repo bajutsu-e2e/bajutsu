@@ -12,7 +12,16 @@ from pydantic import BaseModel
 from bajutsu.common.devices import os as device_os
 from bajutsu.common.devices.os import DeviceOS
 from bajutsu.common.drivers import base
-from bajutsu.common.scenario import Assertion, Gone, RenderSettle, Scenario, Sleep, Step, Wait
+from bajutsu.common.scenario import (
+    Assertion,
+    ElementSelector,
+    Gone,
+    RenderSettle,
+    Scenario,
+    Sleep,
+    Step,
+    Wait,
+)
 
 from .audit_report import AuditReport
 from .finding import Finding
@@ -271,6 +280,42 @@ def _written[M: BaseModel](node: object, model: type[M]) -> Iterator[M]:
             yield from _written(item, model)
 
 
+def _css_selectors(node: object, where: str) -> Iterator[tuple[str, str]]:
+    """Every `css` string an `ElementSelector` carries anywhere in *node*, with a field path (BE-0542).
+
+    Walks the typed models, so a `css` key inside a free-form matcher body is not mistaken for a
+    selector. Reaches the positions `_located_selectors` does not (setup, cleanup, interrupts,
+    `web` / `app` blocks, `visual` element and masks, the remaining actions), and feeds only the
+    `css-selector` finding and count, never the stability grade or the coverage map.
+    """
+    if isinstance(node, ElementSelector):
+        if node.css is not None:
+            yield where, node.css
+    elif isinstance(node, BaseModel):
+        for name in type(node).model_fields:
+            child = getattr(node, name)
+            yield from _css_selectors(child, f"{where}.{name}" if where else name)
+    elif isinstance(node, list | tuple):
+        for item in node:
+            yield from _css_selectors(item, where)
+
+
+def _unwalked_css(scenario: Scenario, located: list[tuple[str, base.Selector]]) -> list[Finding]:
+    """`css-selector` findings for css selectors the graded walk never visited.
+
+    A css value is cancelled once per occurrence the graded walk already reported, so a selector
+    reachable by both walks is counted once.
+    """
+    seen = Counter(sel["css"] for _, sel in located if "css" in sel)
+    extra: list[Finding] = []
+    for where, css in _css_selectors(scenario, ""):
+        if seen[css] > 0:
+            seen[css] -= 1
+            continue
+        extra.append(_selector_finding(where, {"css": css}, "fragile"))
+    return extra
+
+
 def _render_wait_finding(params: RenderSettle, from_target: bool) -> Finding:
     source = "" if from_target else " (schema defaults: no target resolved)"
     return Finding(
@@ -296,7 +341,7 @@ def _selector_finding(where: str, sel: base.Selector, tier: str) -> Finding:
     if "css" in sel:
         return Finding(
             where,
-            "fragile-selector",
+            "css-selector",
             f"{_describe(sel)} is a css selector (a last-resort escape hatch; prefer an id)",
         )
     if tier == "fragile":
@@ -329,8 +374,10 @@ def audit_scenario(scenario: Scenario, render_settle: RenderSettle | None = None
     sleeps = list(_written(scenario, Sleep))
     render_waits = [w for w in _written(scenario, Wait) if w.until == "renderSettled"]
     params = render_settle or RenderSettle()
+    css_extra = _unwalked_css(scenario, located)
     findings = [
         *(_selector_finding(w, sel, tier) for w, sel, tier in graded if tier != "stable"),
+        *css_extra,
         *gesture_findings,
         *(_sleep_finding(s) for s in sleeps),
         *(_render_wait_finding(params, render_settle is not None) for _ in render_waits),
@@ -348,7 +395,7 @@ def audit_scenario(scenario: Scenario, render_settle: RenderSettle | None = None
         stability=tiers["stable"] / total if total else 1.0,
         grade=grade,
         findings=findings,
-        css=sum(1 for _, sel in located if "css" in sel),
+        css=sum(1 for _, sel in located if "css" in sel) + len(css_extra),
     )
 
 
