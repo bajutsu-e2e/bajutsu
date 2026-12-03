@@ -303,22 +303,18 @@ def _css_selectors(node: object, where: str) -> Iterator[tuple[str, str]]:
             yield from _css_selectors(item, where)
 
 
-def _unwalked_css(scenario: Scenario, located: list[tuple[str, base.Selector]]) -> list[Finding]:
-    """`css-selector` findings for css selectors the graded walk never visited.
+def _css_findings(scenario: Scenario) -> list[Finding]:
+    """One `css-selector` finding per `css` selector anywhere in the scenario (BE-0542).
 
-    The graded walk reads `steps` and `expect` alone, so only a css selector under those two is
-    cancelled against it, once per occurrence it reported. Anywhere else (setup, cleanup,
-    interrupts) nothing was reported, so each occurrence counts, even when the same string also
-    appears in a step.
+    The graded walk reads `steps` and `expect` alone and skips some of their positions, so it cannot
+    say which occurrence is which. The typed walk reaches every `ElementSelector`, the graded walk's
+    positions included, so it alone reports and counts them: no cancelling of one walk against the
+    other, and no occurrence reported twice or not at all.
     """
-    seen = Counter(sel["css"] for _, sel in located if "css" in sel)
-    extra: list[Finding] = []
-    for where, css in _css_selectors(scenario, ""):
-        if where.split(".")[0] in ("steps", "expect") and seen[css] > 0:
-            seen[css] -= 1
-            continue
-        extra.append(_selector_finding(where, {"css": css}, "fragile"))
-    return extra
+    return [
+        _selector_finding(where, {"css": css}, "fragile")
+        for where, css in _css_selectors(scenario, "")
+    ]
 
 
 def _render_wait_finding(params: RenderSettle, from_target: bool) -> Finding:
@@ -379,10 +375,14 @@ def audit_scenario(scenario: Scenario, render_settle: RenderSettle | None = None
     sleeps = list(_written(scenario, Sleep))
     render_waits = [w for w in _written(scenario, Wait) if w.until == "renderSettled"]
     params = render_settle or RenderSettle()
-    css_extra = _unwalked_css(scenario, located)
+    css_found = _css_findings(scenario)
     findings = [
-        *(_selector_finding(w, sel, tier) for w, sel, tier in graded if tier != "stable"),
-        *css_extra,
+        *(
+            _selector_finding(w, sel, tier)
+            for w, sel, tier in graded
+            if tier != "stable" and "css" not in sel  # reported by `_css_findings`
+        ),
+        *css_found,
         *gesture_findings,
         *(_sleep_finding(s) for s in sleeps),
         *(_render_wait_finding(params, render_settle is not None) for _ in render_waits),
@@ -400,7 +400,7 @@ def audit_scenario(scenario: Scenario, render_settle: RenderSettle | None = None
         stability=tiers["stable"] / total if total else 1.0,
         grade=grade,
         findings=findings,
-        css=sum(1 for _, sel in located if "css" in sel) + len(css_extra),
+        css=len(css_found),
     )
 
 

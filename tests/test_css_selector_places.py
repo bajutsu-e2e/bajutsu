@@ -243,3 +243,22 @@ def test_audit_counts_a_css_extract_in_setup_and_a_repeat_across_sections() -> N
     assert report.css == 2
     wheres = [f.where for f in report.findings if f.kind == "css-selector"]
     assert any(w.startswith("setup") for w in wheres)
+
+
+def test_audit_reports_each_css_occurrence_once_inside_steps() -> None:
+    # `clear` is a position the graded walk skips, `tap` one it reads: a same-string pair must not
+    # let the tap hide the clear, nor report the tap twice.
+    from bajutsu.analysis.audit import audit_scenario
+
+    sc = Scenario.model_validate(
+        {
+            "name": "n",
+            "steps": [{"clear": {"into": {"css": ".p"}}}, {"tap": {"css": ".p"}}],
+        }
+    )
+    report = audit_scenario(sc)
+    assert report.css == 2
+    assert sorted(f.where for f in report.findings if f.kind == "css-selector") == [
+        "steps.clear.into",
+        "steps.tap",
+    ]
