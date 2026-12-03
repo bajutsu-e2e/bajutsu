@@ -236,6 +236,7 @@ In progress.
 | Dispatch | A manual run with `lanes: extend` runs the build, `golden`, `conformance`, `fault-injection`, and `network` alone. Only that run turns the services off in those four lanes, so no other trigger pays the reboot |
 | Per-lane judgment | `scripts/ci_telemetry.py extension` judges each lane against its own stock jobs. A lane adopts when every reduced job passes and recoveries are not above stock. Five jobs an arm fix the sample before the first run |
 | Erase | Each job logs its service count at the start and the end, so a lower end count in `conformance` and `fault-injection` shows an erase dropping the list. The count is reported and never judged |
+| One at a time | The design adds the lanes one at a time. One dispatch runs all four, each a separate job on its own runner, and `extension` gives each its own verdict and its own five pairs, so a lane's decision never waits on another's. Each lane is still adopted or left stock on its own |
 
 ## References
 
