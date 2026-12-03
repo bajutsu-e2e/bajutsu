@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0542") |
-| Implementing PR | [#2721](https://github.com/bajutsu-e2e/bajutsu/pull/2721) (units 1–3) |
+| Implementing PR | [#2721](https://github.com/bajutsu-e2e/bajutsu/pull/2721) (units 1–3), [#2734](https://github.com/bajutsu-e2e/bajutsu/pull/2734) (units 4–8) |
 | Topic | Scenario authoring features |
 <!-- /BE-METADATA -->
 
@@ -247,6 +247,11 @@ Log:
   - `ElementSelector` carries `css`, and BE-0525's `PointSelector` keeps only `timeout`. The plain `Selector` still refuses `css`, so a position takes it by declaring the type.
   - Point actions keep BE-0525's `timeout` and hit-checked poll. A `css` text target or `selectOption` / `pinch` / `rotate` reuses that poll.
   - "Visible" requires a width and a height above zero, which is BE-0525's rule and stricter than the element query's.
+- [#2734](https://github.com/bajutsu-e2e/bajutsu/pull/2734), 2026-12-03: Shipped units 4–8, which completes the item. The change departs from the design text in four places:
+  - `clear` also accepts `css`, since it is a text target like `delete`. `visual.element`, `setPickerValue`, `handleSystemAlert`, and the `web:` block `within` stay plain `Selector`.
+  - `CssSelectorUnsupported` is a `RuntimeError`, outside `SelectorError` and `ValueError`.
+  - The `fake` platform does not advertise `cssSelector`, so a `fake` target refuses `css` in `startWhen` and `hooks.interrupts` at config load.
+  - One typed walk reports and counts every `css-selector` finding, instead of cancelling a second walk against the graded one, which could hide or repeat an occurrence.
 
 ## References
 
