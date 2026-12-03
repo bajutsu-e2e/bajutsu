@@ -1,12 +1,15 @@
 """Routing tokens for what each environment route can run and apply (BE-0467).
 
-serve routes a job by capability tokens (BE-0166). Two kinds name an environment route, one of the
+serve routes a job by capability tokens (BE-0166). Three kinds name an environment route, one of the
 columns of the settings table (`settings_support.Route`):
 
 - `cap:<route>:<capability>` — a step routed to a target on `<route>` needs the capability; a worker
   that drives `<route>` advertises every capability the route has.
 - `setting:<route>:<key>` — a setting is in effect on a target on `<route>` that does not declare it
   ignored; a worker that drives `<route>` advertises every key the route supports or satisfies.
+- `route:<route>` — the route itself (BE-0518). It is not a step or setting need, so `is_route_token`
+  leaves it out: serve never sets it aside for a worker from before the item, since such a worker
+  cannot drive a job whose route it does not name.
 
 A platform alone is not enough, since the three iOS routes differ: a Mac serving the Simulator and an
 attached iPhone advertises both routes' sets, so it never takes an `erase` job on the device route

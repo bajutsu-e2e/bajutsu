@@ -100,8 +100,17 @@ def test_android_kinds_in_the_file_narrow_what_a_connected_device_routes(
     assert worker_routes(["adb"], android_kinds=[]) == []
 
 
-def test_the_gated_tokens_cover_every_device_route() -> None:
-    gated = worker_mod._device_gated_tokens()
+def test_only_the_routes_a_reader_gates_leave_the_startup_set(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A Mac that offers both drivers but started for Android alone has no devicectl read, so its
+    # `ios-device` route stays in the startup set while the Android routes move to the reader.
+    monkeypatch.setattr(worker_mod, "_drivable", lambda _c, _h: ["xcuitest", "adb"])
+    cap = parse_worker_capability("version: 1\ndrivers: [xcuitest, adb]\n")
+    assert worker_mod._gated_routes(None, cap, "darwin") == ["android-emulator", "android-device"]
+    both = worker_mod._gated_routes(set, cap, "darwin")
+    assert both == ["ios-device", "android-emulator", "android-device"]
+    gated = worker_mod._device_gated_tokens(both)
     assert {EMULATOR, DEVICE, IOS_DEVICE} <= gated
     assert "route:ios-simulator" not in gated and "route:web" not in gated
     assert not any(t.startswith("cap:ios-simulator:") for t in gated)
@@ -162,7 +171,9 @@ def test_a_lease_names_the_android_route_only_while_the_device_is_attached(
     cap = _cap()
     startup = worker_mod._advertised_capabilities("android", "", cap, "linux")
     assert DEVICE in startup
-    caps = sorted(set(startup) - worker_mod._device_gated_tokens())
+    caps = sorted(
+        set(startup) - worker_mod._device_gated_tokens(worker_mod._gated_routes(None, cap, "linux"))
+    )
     assert not any(c.startswith(("route:android", "cap:android-")) for c in caps)
     attached: set[str] = set()
     monkeypatch.setattr("bajutsu.common.devices.facts.android_device_kinds", lambda: attached)

@@ -270,8 +270,8 @@ Log:
   Before each lease a local worker reads adb and adds `route:android-emulator` or
   `route:android-device` for each allowed kind that answers. It adds `ios-device` while `devicectl`
   finds a real iPhone or iPad. The startup set no longer holds those routes, and the claim-time
-  recheck still reads the file alone. Nothing requires the token yet, so unit 4 must land before
-  any job does.
+  recheck still reads the file alone. No job requires the `route:` token yet — unit 4 adds the
+  dispatch side — so until it lands this change cannot strand a queued job.
 
 ## References
 

@@ -402,14 +402,34 @@ def _device_reader(
     return _DeviceTokens()
 
 
-def _device_gated_tokens() -> set[str]:
-    """Every token of a route a worker reaches only while a device of its kind is connected."""
-    from bajutsu.common.capability.route_tokens import DETECTED_ROUTES, route_tokens
+def _device_gated_tokens(routes: Iterable[Route]) -> set[str]:
+    """Every token of *routes*, the routes a worker reaches only while a device is connected."""
+    from bajutsu.common.capability.route_tokens import route_tokens
 
-    return {t for route in DETECTED_ROUTES for t in route_tokens(route)}
+    return {t for route in routes for t in route_tokens(route)}
 
 
 _ANDROID_ROUTES: dict[str, Route] = {"emulator": "android-emulator", "device": "android-device"}
+
+
+def _gated_routes(
+    devices: Callable[[], set[str]] | None, cap: WorkerCapability, host: str
+) -> list[Route]:
+    """The routes `_route_reader` gates on a connected device; the one place that decides.
+
+    The real-device route rides on the `devicectl` read, so it is gated only when *devices*
+    exists. A device cloud, an `appium` grid and a leased worker keep their file-stated routes.
+    """
+    if not cap.is_local or cap.environment == LEASED:
+        return []
+    drivable = _drivable(cap, host)
+    routes: list[Route] = []
+    if devices is not None and cap.real_devices is not False and "xcuitest" in drivable:
+        routes.append("ios-device")
+    if "adb" in drivable:
+        allowed = ("emulator", "device") if cap.android_kinds is None else cap.android_kinds
+        routes += [_ANDROID_ROUTES[k] for k in allowed]
+    return routes
 
 
 def _route_reader(
@@ -423,19 +443,15 @@ def _route_reader(
     a leased worker keep their routes as the file states them, so they get *devices* back as is.
     """
     from bajutsu.common.capability.route_tokens import route_tokens
-    from bajutsu.common.capability.worker_capability import AndroidKind
     from bajutsu.common.devices.facts import DeviceReadError, android_device_kinds
 
-    cap = worker_capability
-    if not cap.is_local or cap.environment == LEASED:
+    gated = _gated_routes(devices, worker_capability, host)
+    if not gated:
         return devices
-    drivable = _drivable(cap, host)
-    ios = devices is not None and cap.real_devices is not False and "xcuitest" in drivable
-    allowed: tuple[AndroidKind, ...] = (
-        ("emulator", "device") if cap.android_kinds is None else cap.android_kinds
-    )
+    ios = "ios-device" in gated
+    android_routes = [r for r in gated if r != "ios-device"]
     android: _DeviceTokens | None = None
-    if "adb" in drivable and allowed:
+    if android_routes:
 
         def read_android(*, on_error: Callable[[str], None]) -> set[str]:
             try:
@@ -444,14 +460,12 @@ def _route_reader(
                 on_error(str(e))
                 return set()
             tokens: set[str] = set()
-            for kind in allowed:
-                if kind in found:
-                    tokens |= route_tokens(_ANDROID_ROUTES[kind])
+            for kind, route in _ANDROID_ROUTES.items():
+                if route in android_routes and kind in found:
+                    tokens |= route_tokens(route)
             return tokens
 
         android = _DeviceTokens(read_android, label="Android device")
-    if not ios and android is None:
-        return devices
 
     def read() -> set[str]:
         tokens = set(devices()) if devices is not None else set()
@@ -673,10 +687,11 @@ def worker(
         caps = sorted({*caps, machine})
     from bajutsu.common.backends import current_host_os
 
-    devices = _route_reader(_device_reader(caps, capability), capability, current_host_os())
-    if devices is not None and capability.is_local and capability.environment != LEASED:
-        # The reader adds these routes back while a device of their kind answers (BE-0518).
-        caps = sorted(set(caps) - _device_gated_tokens())
+    base = _device_reader(caps, capability)
+    host = current_host_os()
+    devices = _route_reader(base, capability, host)
+    # The reader adds these routes back while a device of their kind answers (BE-0518).
+    caps = sorted(set(caps) - _device_gated_tokens(_gated_routes(base, capability, host)))
     # After the flags are checked, so a typo'd flag is reported before any AWS client is built.
     _register_environment_or_exit(capability.environment)
 
