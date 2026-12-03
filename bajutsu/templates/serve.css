@@ -822,3 +822,18 @@ main.pane-switching [data-pane]{animation:var(--motion-view-enter) var(--motion-
   .modal.is-entering,.modal.is-leaving,.modal .fsbox,.modal .shotbox{animation:none!important}
 }
 .codegen-code{margin:0;max-height:340px;overflow:auto;background:var(--bg2);border:1px solid var(--line);border-radius:6px;padding:.6em;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:18px;white-space:pre;tab-size:2}
+
+/* Design tab (BE-0553): the token reference. Every rule reads a token, never a literal. */
+#view-design:not([hidden]){display:block;padding:var(--sp-5);overflow:auto}
+.ds-title{font-size:var(--fs-xl);margin:0 0 var(--sp-2)}
+.ds-section{margin-top:var(--sp-6)}
+.ds-section h2{font-size:var(--fs-lg);margin:0 0 var(--sp-3);padding-bottom:var(--sp-2);border-bottom:1px solid var(--line)}
+.ds-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(14rem,1fr));gap:var(--sp-3)}
+.ds-swatch{display:flex;align-items:center;gap:var(--sp-3)}
+.ds-chip{width:2rem;height:2rem;border-radius:var(--radius-md);border:1px solid var(--line);flex:none}
+.ds-row{display:flex;align-items:center;gap:var(--sp-4);padding:var(--sp-2) 0}
+.ds-row code{width:9rem;flex:none}
+.ds-bar{height:.75rem;background:var(--acc);border-radius:var(--radius-sm)}
+.ds-box{width:3rem;height:3rem;background:var(--card);border:2px solid var(--acc)}
+.ds-pills{display:flex;flex-wrap:wrap;gap:var(--sp-3)}
+.ds-pill{padding:var(--sp-1) var(--sp-4);border-radius:var(--radius-lg);font-size:var(--fs-sm);font-weight:600}

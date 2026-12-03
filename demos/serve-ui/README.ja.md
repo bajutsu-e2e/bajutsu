@@ -21,6 +21,7 @@ Linux 上で動きます。Web UI の決定的なリグレッション網であ�
 | `scenarios/theme.yaml` | テーマ切替が OS 設定に追従し、クリックで切り替わる |
 | `scenarios/crawl-form.yaml` | Crawl フォームが bind したターゲットと既定の探索予算を持つ |
 | `scenarios/crawl-history.yaml` | 過去の crawl run が読み取り専用で開き直し（past-crawl バッジ）、未探索のフロンティアが残る run は「続きを探索する」を出す。コミット済みの `fixtures/crawl-runs` の run で駆動する |
+| `scenarios/design.yaml` | Design タブがデザイントークン契約の全グループ（色、状態、文字、余白、形、モーション）を一覧する |
 | `scenarios/modals.yaml` | config ブラウザと Settings パネルの開閉。AI provider は明示選択が必要（既定なし。選ぶまで Save は拒否される） |
 | `scenarios/config-sources.yaml` | config モーダルが三つのバインド元（`--root` を一覧するファイルブラウザ、Git 指定、バンドルのアップロード）をすべて提示する |
 | `scenarios/replay-contract.yaml` | 束ねた config が Replay のピッカーに届く（config → `/api/targets` → `/api/scenarios`） |
