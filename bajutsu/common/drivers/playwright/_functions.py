@@ -274,16 +274,19 @@ def _intersect(a: base.Frame, b: base.Frame | None) -> base.Frame | None:
 
 
 def _iframe_elements(
-    page: _Page, id_attributes: Sequence[str] = DEFAULT_ID_ATTRIBUTES
+    page: _Page,
+    id_attributes: Sequence[str] = DEFAULT_ID_ATTRIBUTES,
+    on_skip: Callable[[], None] | None = None,
 ) -> list[tuple[base.Element, _FrameScope]]:
     """Every iframe's elements (nested ones included), framed in main-page CSS pixels."""
-    return [(el, scope) for el, scope, _ in _iframe_records(page, None, id_attributes)]
+    return [(el, scope) for el, scope, _ in _iframe_records(page, None, id_attributes, on_skip)]
 
 
 def _iframe_records(
     page: _Page,
     attributes: list[str] | None = None,
     id_attributes: Sequence[str] = DEFAULT_ID_ATTRIBUTES,
+    on_skip: Callable[[], None] | None = None,
 ) -> list[tuple[base.Element, _FrameScope, list[str | None]]]:
     """Every iframe's elements, each with its frame and the `attributes` read for it (BE-0466).
 
@@ -296,6 +299,8 @@ def _iframe_records(
     viewport is kept, the same as a main-document element (BE-0326). A frame that detaches or
     navigates mid-snapshot is skipped: its content is not observable in this snapshot, and the next
     condition-wait poll reads it again. An injected page without a frame tree yields nothing.
+    `on_skip` is called once per such detached or navigated frame, so a full-page capture can refuse
+    a tree that left one unread (BE-0536).
     """
     main = getattr(page, "main_frame", None)
     if main is None:
@@ -330,6 +335,8 @@ def _iframe_records(
                     continue
                 result = child.evaluate(script)
             except _playwright_error_types():
+                if on_skip is not None:
+                    on_skip()
                 continue
             scope = _FrameScope(child, child_origin, (*hosts, (child, origin)))
             records = result.get("records") if isinstance(result, dict) else None

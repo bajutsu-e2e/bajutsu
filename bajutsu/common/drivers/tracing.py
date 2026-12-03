@@ -62,6 +62,7 @@ _TRACED_METHODS = frozenset(
         "dismiss_blocking_tip",
         "wait_for",
         "screenshot",
+        "capture_full_page",
         "render_grid",
         "render_clock_ms",
         "capabilities",
@@ -98,6 +99,7 @@ _PROTOCOLS: tuple[type, ...] = (
     base.SettledCacheInvalidator,
     base.SettledReadProvider,
     base.ViewportProvider,
+    base.FullPageCaptureProvider,
     ActuationReporter,
 )
 

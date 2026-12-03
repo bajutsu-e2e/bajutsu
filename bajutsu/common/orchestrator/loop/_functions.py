@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import subprocess
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from typing import cast
 
@@ -248,6 +248,7 @@ def _evaluate_expect(
             channel=group_channel,
             hide_markers=hide_markers,
             cancelled=cancelled,
+            full_page=_wants_full_page(group_entries),
         )
         clip = _clipboard_for(group_entries, group_control)
         results, _ = _poll_asserts(
@@ -693,6 +694,7 @@ def _run_step_body(
                     channel=channel,
                     hide_markers=hide_markers,
                     cancelled=cancelled,
+                    full_page=_wants_full_page(step.assert_),
                 )
             # `SchemaContext` stays dropped here: BE-0250 Unit 2 dropped it to preserve pre-refactor
             # behavior, not because a step-level assert lacks the network exchange `responseSchema`
@@ -899,17 +901,27 @@ def _capture_visual_actual(
     channel: Collector | None,
     hide_markers: bool,
     cancelled: CancelSource,
+    full_page: bool = False,
 ) -> None:
-    """Capture the image this scenario's `visual` assertions read, marker-free when it must be."""
+    """Capture the image this scenario's `visual` assertions read, marker-free when it must be.
+
+    `full_page` adds the whole-page image a `fullPage: true` assertion at this capture point reads
+    (BE-0536); a scenario that never asks takes no extra capture.
+    """
     if ctx.visual is None:
         return
     if not hide_markers:
-        ctx.visual.capture_actual(driver)
+        ctx.visual.capture_actual(driver, full_page=full_page)
         return
     # The suspension is acknowledged at both edges, so the shutter fires against a screen the app
     # confirmed is clear of markers rather than one it was merely asked to clear (BE-0365 unit 3).
     with capability_suspended(channel, InAppCapability.TOUCH_VISUALIZATION, cancelled=cancelled):
-        ctx.visual.capture_actual(driver)
+        ctx.visual.capture_actual(driver, full_page=full_page)
+
+
+def _wants_full_page(assertions: Sequence[Assertion]) -> bool:
+    """Whether any of *assertions* is a `visual` one with `fullPage: true` (BE-0536)."""
+    return any(a.visual is not None and a.visual.full_page for a in assertions)
 
 
 # C901 and PLR0915 fold each nested function's count into the function enclosing it, so this score

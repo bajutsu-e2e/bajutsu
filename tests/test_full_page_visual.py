@@ -1,7 +1,6 @@
-"""The full-page `visual` assertion (BE-0536), unit 1: the schema and every gate in front of capture.
+"""The full-page `visual` assertion (BE-0536): the schema and every gate in front of capture.
 
-No driver captures the whole page yet, so each gate must refuse `fullPage: true` before a run would
-quietly compare the viewport capture instead.
+Each gate refuses `fullPage: true` before a run would quietly compare the viewport capture instead.
 """
 
 from __future__ import annotations
@@ -135,14 +134,17 @@ def test_only_the_web_backend_declares_the_token_statically() -> None:
     assert _TOKEN not in FakeDriver.CAPABILITIES
 
 
-def test_the_web_route_stays_routable_but_no_run_keeps_the_token_yet() -> None:
+def test_the_route_advertises_the_token_for_every_kind_but_a_run_keeps_it_for_chromium_alone() -> (
+    None
+):
     # The route advertises it, so a `fullPage` job reaches a worker instead of sitting queued as
-    # unroutable; the empty per-kind table then makes that worker's run preflight refuse it.
+    # unroutable; the per-kind table then makes a worker whose kind is unmeasured refuse it.
     assert _TOKEN in backends.capabilities_for_route("web")
     for kind in ("chromium", "firefox", "webkit", "chrome", "edge"):
         caps = backends.capabilities_for_run("playwright", _web_eff(f"{{kind: {kind}}}"))
-        assert _TOKEN not in caps, kind
-        assert capability_preflight.unsupported(_sc(expect=[_FULL]), caps), kind
+        assert (_TOKEN in caps) is (kind == "chromium"), kind
+        refused = bool(capability_preflight.unsupported(_sc(expect=[_FULL]), caps))
+        assert refused is (kind != "chromium"), kind
 
 
 # --- Per browser kind --------------------------------------------------------------------------
@@ -159,9 +161,10 @@ def _web_eff(kind: str) -> Effective:
     return resolve(load_config(text), "web")
 
 
-def test_the_kind_table_starts_empty_and_never_lists_system_builds() -> None:
+def test_the_kind_table_lists_only_a_measured_engine_and_never_a_system_build() -> None:
     kinds = PlaywrightDriver.FULL_PAGE_SCREENSHOT_KINDS
-    assert kinds == frozenset()  # filled in once the relayout and lazy-load fixture measures them
+    # Chromium alone has run the relayout and lazy-load fixture (`test_full_page_web.py`).
+    assert kinds == frozenset({"chromium"})
     assert not kinds & {"chrome", "edge"}
 
 
@@ -264,7 +267,9 @@ def test_config_accepts_a_viewport_visual_in_an_interrupt() -> None:
 # --- The evaluation-time backstop --------------------------------------------------------------
 
 
-def test_evaluation_fails_full_page_instead_of_comparing_the_viewport(tmp_path: Path) -> None:
+def test_evaluation_fails_full_page_without_a_capture_instead_of_comparing_the_viewport(
+    tmp_path: Path,
+) -> None:
     baselines = tmp_path / "baselines"
     baselines.mkdir()
     img = Image.new("RGBA", (10, 10), (255, 0, 0, 255))
@@ -282,7 +287,7 @@ def test_evaluation_fails_full_page_instead_of_comparing_the_viewport(tmp_path: 
     assert viewport.ok
     full = evaluate_one([], Assertion.model_validate(_FULL), ctx=EvalContext(visual=vc))
     assert not full.ok
-    assert _TOKEN in full.reason
+    assert "no full-page capture" in full.reason
 
 
 # --- The `run` command reaches the refusal -----------------------------------------------------

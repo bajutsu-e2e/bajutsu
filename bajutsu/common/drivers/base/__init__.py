@@ -70,6 +70,14 @@ from .element import Element
 from .element_not_found import ElementNotFound
 from .element_not_tappable import ElementNotTappable
 from .evidence_provider import EvidenceProvider
+from .full_page_capture import (
+    FullPageCapture,
+    FullPageCaptureError,
+    FullPageCaptureProvider,
+    HiddenScroller,
+    ImageElement,
+    ImageFrame,
+)
 from .gave_up_alert import GaveUpAlert
 from .grid_comparison import ChangedArea, cell_edge, changed_area
 from .interruption_policy_target import InterruptionPolicyTarget
@@ -131,7 +139,13 @@ __all__ = [
     "ElementNotTappable",
     "EvidenceProvider",
     "Frame",
+    "FullPageCapture",
+    "FullPageCaptureError",
+    "FullPageCaptureProvider",
     "GaveUpAlert",
+    "HiddenScroller",
+    "ImageElement",
+    "ImageFrame",
     "InterruptionPolicyTarget",
     "ManualStepRequired",
     "NotificationBannerBlocking",

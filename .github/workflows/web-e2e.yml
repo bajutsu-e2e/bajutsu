@@ -220,6 +220,13 @@ jobs:
       - name: QUERY_JS id attributes (Playwright)
         run: uv run --no-sync pytest tests/test_dom_id_attributes_web.py -m web -n0
 
+      # The full-page capture (BE-0536): the relayout / lazy-load / placement fixture that decides
+      # which browser kinds keep `fullPageScreenshot`, and the page reads the verdict is built from.
+      # Only a real engine can answer either; same `-m web -n0` reasoning as above. Only Chromium is
+      # installed here, so it is the one engine the kind table lists.
+      - name: full-page capture (Playwright)
+        run: uv run --no-sync pytest tests/test_full_page_web.py -m web -n0
+
   # Web network smoke (BE-0282): the one job that drives the real network path — page.route
   # interception, requestfinished capture, the `mocked` provenance flag, and redaction of
   # really-captured evidence — which the demo `smoke` above opts out of with --no-network. It runs
