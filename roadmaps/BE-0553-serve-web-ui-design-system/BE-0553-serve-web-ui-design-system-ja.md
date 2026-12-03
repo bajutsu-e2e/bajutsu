@@ -7,7 +7,7 @@
 |---|---|
 | 提案 | [BE-0553](BE-0553-serve-web-ui-design-system-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **実装中** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0553") |
 | 実装 PR | [#2730](https://github.com/bajutsu-e2e/bajutsu/pull/2730)（単位 1〜3） |
 | トピック | オーサリング体験 |
@@ -106,10 +106,10 @@ Web UI は、全部品を全状態で並べた参照ページを配信します�
 - [x] 既存の色、状態の色、モーションのトークンは残す。警告と情報の色、文字の尺度、余白、角丸を加え、Midnight と Daylight を全トークンで定義する。
 - [x] `parse_theme_tokens` と、生成するテーマエディタのフォームの分類を、文字、余白、形のトークンへ広げる。
 - [x] トークン名を `report.css` と共有し、ディスクから開いたレポート用のデフォルト値を置く。
-- [ ] コンポーネント方式を選び、理由をログに記録する。
-- [ ] 部品カタログを作る。
-- [ ] 参照ページを配信し、`demos/serve-ui/` に UI シナリオを加える。
-- [ ] ドキュメント：`docs/web-ui.md` と `docs/ja/` の対訳。
+- [x] コンポーネント方式を選び、理由をログに記録する。
+- [x] 部品カタログを作る。
+- [x] 参照ページを配信し、`demos/serve-ui/` に UI シナリオを加える。
+- [x] ドキュメント：`docs/web-ui.md` と `docs/ja/` の対訳。
 
 ログ：
 
