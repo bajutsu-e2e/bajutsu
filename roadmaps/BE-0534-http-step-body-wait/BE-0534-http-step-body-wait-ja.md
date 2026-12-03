@@ -9,6 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0534") |
+| 実装 PR | [#2742](https://github.com/bajutsu-e2e/bajutsu/pull/2742) |
 | トピック | シナリオ記述機能 |
 | 関連 | [BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait-ja.md)、[BE-0516](../BE-0516-parse-json-step/BE-0516-parse-json-step-ja.md)、[BE-0522](../BE-0522-parallel-http-requests/BE-0522-parallel-http-requests-ja.md)、[BE-0524](../BE-0524-http-step-exchange-evidence/BE-0524-http-step-exchange-evidence-ja.md) |
 <!-- /BE-METADATA -->
@@ -166,6 +167,10 @@
 - [x] 失敗の報告
 - [x] スキーマの出力とコード生成
 - [x] 日英の文書
+
+ログ：
+
+- [#2742](https://github.com/bajutsu-e2e/bajutsu/pull/2742)、2026-12-03：`http` ステップに `until`、`failOn`、`interval`、`requestTimeout` を追加しました。読み込み時の検査、デーモンスレッドで送信してキャンセルに応じる本文の条件とリクエスト全体の上限、停止時の報告、日英の文書を含みます。JSON パスのパーサーは BE-0541 ですでに共有されており、コード生成の各ターゲットも `http` ステップを未対応ステップのコメントとして出力するため、単位 1 と単位 4 は既存のものを再利用して固定するにとどめました。
 
 ## 参考
 

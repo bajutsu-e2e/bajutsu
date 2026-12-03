@@ -9,6 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0534") |
+| Implementing PR | [#2742](https://github.com/bajutsu-e2e/bajutsu/pull/2742) |
 | Topic | Scenario authoring features |
 | Related | [BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait.md), [BE-0516](../BE-0516-parse-json-step/BE-0516-parse-json-step.md), [BE-0522](../BE-0522-parallel-http-requests/BE-0522-parallel-http-requests.md), [BE-0524](../BE-0524-http-step-exchange-evidence/BE-0524-http-step-exchange-evidence.md) |
 <!-- /BE-METADATA -->
@@ -242,6 +243,10 @@ first.
 - [x] Stop report
 - [x] Schema output and code generators
 - [x] Documents in both languages
+
+Log:
+
+- [#2742](https://github.com/bajutsu-e2e/bajutsu/pull/2742), 2026-12-03: Added `until`, `failOn`, `interval`, and `requestTimeout` to the `http` step with their load checks, the body conditions and the whole-request limit on a daemon-thread send that obeys cancellation, the stop report, and the documents in both languages. The JSON path parser was already shared (BE-0541), and every generator already renders an `http` step as an unsupported-step comment, so units 1 and 4 only reused and pinned them.
 
 ## References
 
