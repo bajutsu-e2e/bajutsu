@@ -210,6 +210,74 @@ that verb under `interactive`; the rest of the line is never kept, since it can 
 stdin and stderr, so a piped or CI run exits 2. A run with more than one scenario, a `--browsers`
 matrix, or `--workers` above 1 exits 2 as well.
 
+### Measuring step latency
+
+`make step-bench` repeats one scenario on one device. It reports how long each step takes, with a
+95 percent confidence interval. A driver change then comes with a number and its error bars
+([BE-0538](../roadmaps/BE-0538-step-latency-benchmark/BE-0538-step-latency-benchmark.md)).
+
+The command is diagnostic. It reads `manifest.json` and `driver_trace.json` as `run --trace-driver`
+writes them. It never touches a verdict.
+
+```bash
+make step-bench ARGS="--config demos/showcase/showcase.config.yaml \
+  --scenario demos/showcase/scenarios/controls.yaml --target showcase-compose"
+```
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--config`, `--scenario` | required | The config and the scenario file to repeat |
+| `--target` | the config's default | The target to run on |
+| `--runs` | 30 | Measured repetitions per variant |
+| `--warmup` | 3 | Repetitions per variant that run first and stay out of the result |
+| `--variant NAME=SPEC` | one variant, `base` | A named variant. Give it twice to compare two |
+| `--keep-partial` | off | Keep the passing steps of a repetition that stopped partway |
+| `--out` | `runs/bench/<timestamp>` | The directory for every run and the report |
+
+A variant spec is `KEY=VALUE` pairs joined by commas. Two keys have a fixed meaning:
+
+- `args` adds arguments to `bajutsu run`.
+- `cmd` replaces the command that starts `bajutsu`. A variant can then run another worktree.
+
+Every other key becomes an environment variable. A value cannot contain a comma. The command checks
+every spec before the first repetition. A typo then stops it in seconds.
+
+```bash
+make step-bench ARGS="... --variant dump= --variant traverse=BAJUTSU_ADB_TREE_READ=traverse"
+```
+
+The loop runs the warm-ups first. It then alternates the variants in a fixed order. Both variants
+see the same device drift. A repetition whose scenario does not pass stays out of the sample. The
+report counts it.
+
+The command writes `bench.md` and `bench.json` into the output directory. The report has one table
+for each of five kinds:
+
+- The step.
+- The driver call.
+- The number of round trips per driver call.
+- The transport round trip.
+- The adb subprocess call.
+
+Each table gives the figures below, in seconds. The round-trip table counts trips instead.
+
+- `n`, the sample count.
+- `p50` and `p90`, the median and the 90th percentile.
+- The smallest and the largest sample.
+- `ci95`, the interval of the median. It comes from a bootstrap with a fixed seed.
+
+With two variants, a table gives the ratio of the medians and its interval. A difference whose
+interval contains 1.0 reads as within the noise.
+
+The report also records each variant's commit and the machine. It adds the device and a hash of
+the scenario file. The web backend records no transport round trips. Its report carries step durations and driver
+calls alone.
+
+The `setup` and `cleanup` phases number their steps from zero, as the main steps do. The trace
+carries no phase. Driver time from such a step adds to the main step with the same index and kind.
+A driver figure can then read larger than the step duration beside it. Compare the driver tables of
+a target with these phases with care.
+
 ## `doctor`
 
 A **runnability gate** plus the **convention score** for the current screen (AI-independent;

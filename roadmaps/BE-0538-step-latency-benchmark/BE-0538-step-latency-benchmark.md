@@ -7,8 +7,9 @@
 |---|---|
 | Proposal | [BE-0538](BE-0538-step-latency-benchmark.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0538") |
+| Implementing PR | [#2729](https://github.com/bajutsu-e2e/bajutsu/pull/2729) (units 1–6) |
 | Topic | Contributor workflow |
 | Related | [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md), [BE-0415](../BE-0415-driver-call-trace-per-scenario/BE-0415-driver-call-trace-per-scenario.md), [BE-0548](../BE-0548-android-on-device-key-text-entry/BE-0548-android-on-device-key-text-entry.md) |
 <!-- /BE-METADATA -->
@@ -268,17 +269,25 @@ and its iOS version.
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Unit 1 — the repetition loop in `scripts/step_bench.py`, with `make step-bench`.
-- [ ] Unit 2 — variant specification and its up-front check.
-- [ ] Unit 3 — collection from `manifest.json` and `driver_trace.json`.
-- [ ] Unit 4 — the median, p90, and bootstrap confidence intervals, with a fixed seed.
-- [ ] Unit 5 — `bench.json` and `bench.md`, with the conditions of the measurement.
-- [ ] Unit 6 — fixture-based unit tests, plus the section in `docs/cli.md` and `docs/ja/cli.md`.
+- [x] Unit 1 — the repetition loop in `scripts/step_bench.py`, with `make step-bench`.
+- [x] Unit 2 — variant specification and its up-front check.
+- [x] Unit 3 — collection from `manifest.json` and `driver_trace.json`.
+- [x] Unit 4 — the median, p90, and bootstrap confidence intervals, with a fixed seed.
+- [x] Unit 5 — `bench.json` and `bench.md`, with the conditions of the measurement.
+- [x] Unit 6 — fixture-based unit tests, plus the section in `docs/cli.md` and `docs/ja/cli.md`.
 - [ ] Unit 7 — iOS `POST /scroll` time at 0.05, 0.125, 0.3, and 0.6 of the viewport.
 - [ ] Unit 8 — the three parts of the iOS `GET /elements` time, timed apart.
 - [ ] Unit 9 (optional) — the overshoot onset by drag speed, on more than one device or iOS version.
 - [ ] Once the `roadmap-id` workflow allocates the id of this item on `main`, backfill a reciprocal
   `Related` link on BE-0407, BE-0410, and BE-0415.
+
+Log:
+
+- [#2729](https://github.com/bajutsu-e2e/bajutsu/pull/2729) — Units 1–6. Added `scripts/step_bench.py` and `make step-bench`: a repetition loop with
+  warm-ups and round-robin variants, an up-front variant check, collection from `manifest.json` and
+  `driver_trace.json`, medians with seeded bootstrap intervals, and `bench.json` / `bench.md` with the
+  measurement conditions. Fixture-based tests cover collection and statistics. `docs/cli.md` and its
+  mirror describe the command. Units 7–9 are iOS measurements and stay open.
 
 ## References
 
