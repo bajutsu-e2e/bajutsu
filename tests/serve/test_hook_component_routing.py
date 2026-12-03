@@ -134,3 +134,12 @@ def test_a_setup_only_component_under_an_excluded_directory_is_refused_from_any_
     (root / "runs" / "hooks" / "seed.hook.yaml").write_text(component, encoding="utf-8")
     monkeypatch.chdir(tmp_path)
     assert excluded_component(load_config_file(cfg), root) is not None
+
+
+def test_a_fan_outs_bundle_refuses_a_component_under_an_excluded_directory(tmp_path: Path) -> None:
+    from bajutsu.serve.operations.dispatch import _bundle_refusal
+
+    cfg = _config(tmp_path, "runs/hooks")
+    refused = _bundle_refusal(cfg, tmp_path, [])
+    assert refused is not None and refused[1] == 400
+    assert "hooks component" in refused[0]["error"]

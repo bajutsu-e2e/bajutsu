@@ -64,3 +64,10 @@ def test_a_components_command_is_refused(tmp_path: Path) -> None:
     cfg = _project(tmp_path, "beforeScenario:\n  - cmd: ./seed.sh\n", target_use=True)
     with pytest.raises(CodegenError, match="cannot emit the command of a `hooks` component"):
         _emit(cfg)
+
+
+def test_a_component_file_that_does_not_load_is_a_codegen_error(tmp_path: Path) -> None:
+    cfg = _project(tmp_path, _STEPS)
+    text = "- name: s\n  hooks: { use: [{ hook: ./hooks/missing.hook.yaml }] }\n  steps: []\n"
+    with pytest.raises(CodegenError):
+        _emit(cfg, text, config_dir=tmp_path, base=tmp_path)
