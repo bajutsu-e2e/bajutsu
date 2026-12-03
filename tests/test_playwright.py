@@ -2243,6 +2243,33 @@ def test_read_attributes_reads_a_whole_block_in_one_walk() -> None:
     assert isinstance(values[2], base.ElementNotFound)
 
 
+def test_read_attributes_resolves_css_in_the_same_page_call_as_the_tree_walk() -> None:
+    # A `css` pair rides the walk's own evaluate (BE-0542): one instant, one round trip.
+    drv, page = _driver([])
+    match = _rec(label="Go", attributes=["ready"], frame=[0, 0, 10, 10])
+    page.evaluate_returns = [
+        {"rows": [], "css": [{"elements": [match]}, {"elements": []}, {"error": "boom"}]}
+    ]
+    got, none, bad = drv.read_attributes(
+        [({"css": ".go"}, "data-state"), ({"css": ".none"}, "data-state"), ({"css": "["}, "x")]
+    )
+    assert got == "ready"
+    assert isinstance(none, base.ElementNotFound)
+    assert isinstance(bad, base.SelectorError)
+    sent = page.evaluated[-1]
+    assert sent.startswith("() => ({rows: (") and ATTRIBUTE_QUERY_JS in sent
+    assert '[".go", ".none", "["]' in sent
+
+
+def test_read_attributes_refuses_a_css_read_the_page_did_not_answer() -> None:
+    from bajutsu.common.backend_cli import simctl
+
+    drv, page = _driver([])
+    page.evaluate_returns = [None]
+    with pytest.raises(simctl.DeviceError, match="css attribute read returned NoneType"):
+        drv.read_attributes([({"css": ".go"}, "x")])
+
+
 def test_press_key_presses_the_named_key_count_times_and_records_it() -> None:
     # The `press` vocabulary is Playwright's own key names, so the key passes through (BE-0527).
     drv, page = _driver([])

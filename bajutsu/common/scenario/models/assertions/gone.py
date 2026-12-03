@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 from bajutsu.common.scenario.models._base import _Model
-from bajutsu.common.scenario.models.selector import Selector
+from bajutsu.common.scenario.models.element_selector import ElementSelector
 
 
 class Gone(_Model):
-    """`until: { gone: <Selector> }` — wait until a selector no longer matches any element."""
+    """`until: { gone: <ElementSelector> }` — wait until a selector no longer matches any element."""
 
-    gone: Selector
+    gone: ElementSelector

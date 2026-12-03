@@ -237,6 +237,27 @@ def css_query_script(css: Sequence[str], id_attributes: Sequence[str]) -> str:
     return _call_script(CSS_QUERY_JS, list(css), *_id_args(id_attributes))
 
 
+def css_attribute_script(names: list[str], css: Sequence[str], id_attributes: Sequence[str]) -> str:
+    """One expression that reads the tree's attributes and each `css` match's, from one instant (BE-0542).
+
+    An `attribute` assertion resolves a `css` selector in the very page call that reads the
+    attribute, so no navigation or re-render can fall between finding the element and reading it.
+    The id attributes are always passed explicitly here: the css script takes `attrs` after them.
+    """
+    ids = list(id_attributes)
+    return (
+        "() => ({rows: ("
+        + ATTRIBUTE_QUERY_JS
+        + ")("
+        + ", ".join(json.dumps(a) for a in (names, *_id_args(id_attributes)))
+        + "), css: ("
+        + CSS_QUERY_JS
+        + ")("
+        + ", ".join(json.dumps(a) for a in (list(css), ids, names))
+        + ")})"
+    )
+
+
 def _intersect(a: base.Frame, b: base.Frame | None) -> base.Frame | None:
     """The overlap of two rects, `a` itself when `b` is unbounded, or None when they do not meet.
 

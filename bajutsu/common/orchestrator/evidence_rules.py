@@ -7,6 +7,7 @@ import fnmatch
 from collections.abc import Iterator, Mapping
 
 from bajutsu.common.drivers import base
+from bajutsu.common.orchestrator.css_target import css_matches, resolve_element
 from bajutsu.common.scenario import CaptureRule, Extract, Scenario, Selector, Step
 
 # Scenario-wide interval recordings, in canonical order. These are heavy, so they are opt-in
@@ -74,8 +75,28 @@ def _kind_of(token: str) -> str:
     return token.partition(".")[0]
 
 
+def _extract_matches(
+    driver: base.Driver | None, elements: list[base.Element], sel: base.Selector
+) -> list[base.Element]:
+    """The elements an extract selector matches in this read: the page's for `css` (BE-0542).
+
+    A string the browser rejects reads as no match here: the settle poll only needs a stable key,
+    and `_run_extract` reports the syntax error once the read has settled.
+    """
+    if "css" not in sel:
+        return base.find_all(elements, sel)
+    if driver is None:
+        raise RuntimeError(f"css extract {sel['css']!r} reached the settle poll without a driver")
+    try:
+        return css_matches(driver, sel["css"])
+    except base.SelectorError:
+        return []
+
+
 def _extract_stable_key(
-    elements: list[base.Element], extracts: Mapping[str, Extract]
+    elements: list[base.Element],
+    extracts: Mapping[str, Extract],
+    driver: base.Driver | None = None,
 ) -> tuple[object, ...]:
     """A settle projection for `extract`: whole-screen layout plus each target's read property.
 
@@ -98,7 +119,7 @@ def _extract_stable_key(
     layout = tuple(sorted((e["identifier"] or "", e["frame"]) for e in elements))
     targets: list[tuple[str, tuple[str, ...]]] = []
     for name, ext in sorted(extracts.items()):
-        matched = base.find_all(elements, ext.sel.as_selector())
+        matched = _extract_matches(driver, elements, ext.sel.as_selector())
         projected: tuple[str, ...]
         if len(matched) == 1:
             projected = (matched[0].get(ext.prop) or "",)
@@ -112,11 +133,20 @@ def _run_extract(
     elements: list[base.Element],
     extracts: Mapping[str, Extract],
     live_bindings: dict[str, str],
+    driver: base.Driver | None = None,
 ) -> tuple[bool, str]:
     """Resolve each extract selector and store the property value in live_bindings."""
     for name, ext in extracts.items():
         try:
-            el = base.resolve_unique(elements, ext.sel.as_selector())
+            sel = ext.sel.as_selector()
+            if "css" in sel:
+                if driver is None:
+                    raise RuntimeError(
+                        f"css extract {sel['css']!r} reached the runner without a driver"
+                    )
+                el = resolve_element(driver, sel, elements)
+            else:
+                el = base.resolve_unique(elements, sel)
         except base.SelectorError as e:
             return False, f"extract '{name}': {e}"
         raw: str | None = el.get(ext.prop)

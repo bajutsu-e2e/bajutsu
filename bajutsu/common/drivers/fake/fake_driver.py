@@ -310,7 +310,15 @@ class FakeDriver:
         out: list[str | None | base.SelectorError] = []
         for sel, name in reads:
             try:
-                el = base.resolve_unique(self.screen, sel)
+                if "css" in sel:
+                    # A seeded css match is one element, as the web driver's visible match is; two
+                    # of one string stay ambiguous, and an element nobody seeded has no attribute.
+                    (got,) = self.query_css([sel["css"]])
+                    if isinstance(got, base.SelectorError):
+                        raise got
+                    el = base.only_css_match(got, sel["css"])
+                else:
+                    el = base.resolve_unique(self.screen, sel)
             except base.SelectorError as e:
                 out.append(e)
                 continue
