@@ -319,6 +319,12 @@ colliding or regressing each other. Full guide: [`docs/ai-development.md`](docs/
   applies, trim the rest; its `Prime-directive compliance` and `Verification` blocks are the
   canonical wording), and close with the `make check` verification. Full rule:
   [`docs/ai-development.md`](docs/ai-development.md#pull-requests-title-and-body).
+  **Every PR you create follows this template, with no exceptions.** Read the template before you
+  write the body, and never open a PR with a free-form body.
+- **Turn Auto-fix on for every PR you open.** Right after `gh pr create`, call
+  `mcp__ccd_pr__get_status`. If it does not report the PR, call `mcp__ccd_pr__bind_pr`. Then call
+  `mcp__ccd_pr__set_monitor` with `auto_fix: true` (and `address_comments: true`). Don't wait to be
+  asked, and don't poll CI yourself once it is on.
 - **Always link a PR and its BE item, both ways.** The PR carries the `[BE-NNNN]` prefix and
   references the item. The item records every delivering PR under its `Implementing PR` row (`実装
   PR`, both languages), including `In progress` items, and the row is updated in the same change
