@@ -173,7 +173,7 @@ run の途中で `simctl` が拒否されると、step は遅れて壊れます�
 理由を示して skip します。
 
 概念実証では、`make run-swiftui` が流す showcase のシナリオ一式に、システムアラート系の4本を加えて
-capability ごとに結果を確かめました。
+流し、それらのシナリオが使う capability の結果を確かめました。
 
 | capability | Device Farm の Simulator での扱い | 根拠 |
 |---|---|---|

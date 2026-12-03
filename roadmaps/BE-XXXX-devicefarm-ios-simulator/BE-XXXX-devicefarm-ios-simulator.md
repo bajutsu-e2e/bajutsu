@@ -170,8 +170,8 @@ Device Farm Simulator, the `devicefarm-host` environment advertises only what th
 concept verified on the host, and narrows the rest. The preflight skips a scenario that uses a narrowed capability,
 with a clear reason, before any device work.
 
-The proof of concept settled each capability with the showcase suite that `make run-swiftui`
-runs, plus its four system-alert scenarios:
+The proof of concept ran the showcase suite that `make run-swiftui` runs, plus its four
+system-alert scenarios, and settled every capability those scenarios reach:
 
 | Capability | On a Device Farm Simulator | Evidence |
 |---|---|---|
