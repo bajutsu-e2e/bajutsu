@@ -54,7 +54,7 @@ def write_bundle(config: Path, out: Path, *, no_app: bool = False) -> str:
     if refusal := confinement_error(loaded):
         raise ValueError(refusal)
     root = config.resolve().parent
-    if refusal := _excluded_field(loaded, root, no_app=no_app):
+    if refusal := _excluded_field(loaded, root, no_app=no_app) or excluded_component(loaded, root):
         raise ValueError(refusal)
     excluded = {config.resolve().relative_to(root).as_posix()}
     if no_app:
@@ -88,6 +88,46 @@ def _excluded_field(config: Config, root: Path, *, no_app: bool) -> str | None:
             rel = Path(value).resolve().relative_to(root) if value else None
             if rel is not None and is_package_excluded(rel.parts):
                 return f"target '{name}': the bundle leaves out {rel.as_posix()}"
+    return None
+
+
+def hook_component_files(config: Config) -> dict[str, list[str]]:
+    """Each target's `hooks` component files, as the config load recorded them (BE-0512).
+
+    Read from the entries the load expanded a target's `hooks.use` into: a command entry or cleanup
+    rule carries its component, and so does a setup step.
+    """
+    found: dict[str, list[str]] = {}
+    for name in config.targets:
+        eff = resolve(config, name)
+        files = {
+            e.origin.component
+            for entries in eff.hooks.lists.values()
+            for e in entries
+            if e.origin is not None
+        }
+        files |= {r.origin.component for r in eff.run_defaults.cleanup if r.origin is not None}
+        files |= {st.component for st in eff.run_defaults.setup if st.component is not None}
+        if files:
+            found[name] = sorted(files)
+    return found
+
+
+def excluded_component(config: Config, root: Path) -> str | None:
+    """The first `hooks` component file under a directory the bundle leaves out, or None.
+
+    Such a file would be missing on the worker, which then fails far from the cause.
+    """
+    for name, files in hook_component_files(config).items():
+        for file in files:
+            try:
+                rel = Path(file).resolve().relative_to(root.resolve())
+            except ValueError:
+                continue  # outside the bundle: the containment rule refuses it elsewhere
+            if is_package_excluded(rel.parts):
+                return (
+                    f"target '{name}': the bundle leaves out the hooks component {rel.as_posix()}"
+                )
     return None
 
 

@@ -32,7 +32,7 @@ from bajutsu.common.cloud.devicefarm import (
     is_package_excluded,
 )
 from bajutsu.common.config import load_config_file, resolve
-from bajutsu.common.project_bundle import BUNDLE_CONFIG, confinement_error
+from bajutsu.common.project_bundle import BUNDLE_CONFIG, confinement_error, excluded_component
 from bajutsu.common.report.manifest import MAX_LABEL_LENGTH
 from bajutsu.common.run_meta.id import new_run_id
 from bajutsu.common.scenario import load_scenario_file
@@ -46,6 +46,7 @@ from bajutsu.serve.capabilities import (
 )
 from bajutsu.serve.commands import _float, _int, crawl_command, record_command, run_command
 from bajutsu.serve.helpers import (
+    applies_hooks_component,
     group_capabilities,
     merge_needs,
     request_backend_error,
@@ -611,6 +612,7 @@ def _start_run(  # noqa: C901, PLR0911, PLR0912
     if refused := _missing_leg_refusal(binding, target, "run", _overridden_legs(overrides)):
         return refused
     runnable: Runnable | None
+    scenario_dir: Path | None = None
     if overrides is not None and overrides.scenarios is not None:
         runnable, scenario_err = _override_runnable(
             state, org, cfg, target, overrides.scenarios, str(body["scenario"])
@@ -628,6 +630,7 @@ def _start_run(  # noqa: C901, PLR0911, PLR0912
         # no client-controlled value reaches a filesystem path (BE-0051 arbitrary-path guard). On
         # the server backend it also carries the scenario text as `materials` for a remote worker.
         runnable = scope.runnable(str(body["scenario"]))
+        scenario_dir = scope.directory()
     if runnable is None:
         return {
             "error": "scenario must be an existing .yaml inside the target's scenarios dir"
@@ -658,6 +661,10 @@ def _start_run(  # noqa: C901, PLR0911, PLR0912
     config_arg = "bajutsu.config.yaml" if on_worker else str(cfg)
     if on_worker:
         materials[config_arg] = cfg.read_text(encoding="utf-8")
+        if refused := _component_shipping_refusal(
+            binding, materials[config_arg], *(t for k, t in materials.items() if k != config_arg)
+        ):
+            return refused
     # Always point --runs-dir at serve's own store (`state.runs_dir`, absolutized at launch in
     # ServeState), so the run writes exactly where the store, `jobs`, and `triage` read — never the
     # run's cwd-relative default. That default diverges from the store whenever the run's cwd isn't
@@ -738,6 +745,9 @@ def _start_run(  # noqa: C901, PLR0911, PLR0912
                 scenario_source or _config_source(binding),
                 tags=str(body.get("tag") or ""),
                 exclude=str(body.get("exclude") or ""),
+                directory=scenario_dir,
+                config_dir=cfg.parent,
+                config_source=_config_source(binding),
             ),
         ),
     )
@@ -939,6 +949,8 @@ def _bundle_refusal(cfg: Path, root: Path, requests: list[RunIntent]) -> tuple[A
         return {"error": f"cannot read the config: {e}"}, 400
     if refusal := confinement_error(loaded):
         return {"error": refusal}, 400
+    if refusal := excluded_component(loaded, root):
+        return {"error": refusal}, 400
     first = requests[0]
     for rel in (first.app_path, *(r.scenario for r in requests)):
         if is_package_excluded(PurePosixPath(rel).parts):
@@ -1124,6 +1136,7 @@ def _group_routes(
     names: list[str],
     command_needs: dict[str, list[str]],
     sources: Mapping[str, ConfigSource],
+    config_source: ConfigSource,
 ) -> tuple[list[list[str]], tuple[Any, int] | None]:
     """Each named scenario's routing tokens, or the refusal naming one no live worker can run.
 
@@ -1143,7 +1156,16 @@ def _group_routes(
         if key not in needs_of:
             needs_of[key] = {
                 **scenario_route_needs(cfg, target, "", text, directory),
-                **merge_needs(command_needs, scenario_command_needs(text, sources[name])),
+                **merge_needs(
+                    command_needs,
+                    scenario_command_needs(
+                        text,
+                        sources[name],
+                        directory=directory,
+                        config_dir=cfg.parent,
+                        config_source=config_source,
+                    ),
+                ),
             }
         needs = needs_of[key]
         capabilities = sorted({*base, *needs})
@@ -1235,6 +1257,23 @@ def _scenario_text(
         return None
     scope = state.for_org(org).scenarios.scope(target, session=session, org=org)
     return scope.read(str(body["scenario"])) if scope is not None else None
+
+
+def _component_shipping_refusal(
+    binding: ConfigBinding, config_text: str, *scenario_texts: str | None
+) -> tuple[Any, int] | None:
+    """The refusal for a job whose files travel as text while it applies a `hooks` component (BE-0512).
+
+    A scenario store ships the scenario and config text alone, so the worker would find neither the
+    component file nor the scripts it runs. An uploaded bundle carries the whole tree, so it is fine.
+    """
+    if binding.upload is None and applies_hooks_component(config_text, *scenario_texts):
+        return {
+            "error": "a hooks component (`hooks.use`) cannot run on a worker that receives the "
+            "scenario as text: its component file and scripts would not reach the worker; run it "
+            "from an uploaded bundle or a local scenarios directory"
+        }, 400
+    return None
 
 
 def _grid_mix_refusal(cfg: Path, target: str, text: str | None) -> tuple[Any, int] | None:
@@ -1396,6 +1435,7 @@ def _start_run_set(  # noqa: C901, PLR0911, PLR0912
         names,
         _command_needs(cfg, target, binding),
         {name: source or _config_source(binding) for name, source in sources.items()},
+        _config_source(binding),
     )
     if route_err:
         return route_err
@@ -1425,6 +1465,12 @@ def _start_run_set(  # noqa: C901, PLR0911, PLR0912
     if bundle_err:
         return bundle_err
     config_text = cfg.read_text(encoding="utf-8")
+    if ships_files and (
+        refused := _component_shipping_refusal(
+            binding, config_text, *(t for _, m in requests for t in m.values())
+        )
+    ):
+        return refused
     app_digest = _app_digest(batch_app, bundle, binding)
     config_source = _source_flag(binding)
     jobs: list[Job] = []
