@@ -57,10 +57,11 @@ def test_contract_exposes_new_groups():
     assert {t for t in _NEW if t.startswith("--radius-")} == set(result["shape"])
 
 
-def test_report_css_reads_shared_names_with_fallbacks():
+def test_report_css_uses_shared_names_with_its_own_palette():
     css = (TEMPLATES_DIR / "report.css").read_text(encoding="utf-8")
     assert "--ink" not in css and "--muted" not in css
-    # No palette token is defined by the report itself outside the OS dark-mode block, so a host
-    # document's theme wins; every read carries a literal fallback for a report opened from disk.
+    # The report defines its own palette under the shared names, so the Evidence tab's shadow-root
+    # embed (which retargets :root to :host) never inherits a host theme's ink onto literal surfaces.
+    assert re.search(r":root\{--ok:[^}]*--fg:#1c1c1e\}", css)
+    # Every read still carries a literal fallback.
     assert not re.search(r"var\(--(?:ok|ng|bg|card|line|mut|fg)\)", css)
-    assert "var(--fg,#1c1c1e)" in css and "var(--bg,#f6f6f8)" in css
