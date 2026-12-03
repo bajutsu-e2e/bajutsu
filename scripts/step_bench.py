@@ -43,7 +43,6 @@ DEFAULT_WARMUP = 3
 BOOTSTRAP_RESAMPLES = 2000
 BOOTSTRAP_SEED = 538  # fixed, so one set of samples always yields one report
 _ENV_KEY = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
-_RESERVED_KEYS = frozenset({"args", "cmd"})
 # The run command when a variant does not replace it.
 DEFAULT_CMD = (sys.executable, "-m", "bajutsu")
 
