@@ -278,3 +278,54 @@ def test_nested_step_indices_are_unique() -> None:
     assert result.ok, result.failure
     indices = [s.index for s in result.steps]
     assert len(indices) == len(set(indices)), f"duplicate indices: {indices}"
+
+
+def test_if_condition_css_reads_the_page_and_picks_the_branch() -> None:
+    driver = FakeDriver([el("a", "A")])
+    driver.css_matches["canvas"] = [el("c", "C")]
+    result = run_scenario(
+        driver,
+        _scenario(
+            {
+                "name": "if css",
+                "steps": [
+                    {
+                        "if": {
+                            "condition": {"exists": {"css": "canvas"}},
+                            "then": [{"tap": {"id": "a"}}],
+                        }
+                    }
+                ],
+            }
+        ),
+        clock=FakeClock(),
+    )
+    assert result.ok, result.failure
+    assert len(driver.actions) == 1
+
+
+def test_if_condition_with_an_invalid_css_string_fails_the_step_not_the_else_branch() -> None:
+    driver = FakeDriver([el("a", "A")])
+    driver.invalid_css.add("div[")
+    result = run_scenario(
+        driver,
+        _scenario(
+            {
+                "name": "if bad css",
+                "steps": [
+                    {
+                        "if": {
+                            "condition": {"exists": {"css": "div["}},
+                            "then": [{"tap": {"id": "a"}}],
+                            "else": [{"tap": {"id": "a"}}],
+                        }
+                    }
+                ],
+            }
+        ),
+        clock=FakeClock(),
+    )
+    assert result.ok is False
+    assert result.failure is not None
+    assert "invalid css selector 'div['" in result.failure
+    assert driver.actions == []

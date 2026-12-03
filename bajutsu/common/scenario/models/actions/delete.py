@@ -5,11 +5,11 @@ from __future__ import annotations
 from pydantic import Field
 
 from bajutsu.common.scenario.models._base import _Model
-from bajutsu.common.scenario.models.selector import Selector
+from bajutsu.common.scenario.models.element_selector import ElementSelector
 
 
 class Delete(_Model):
     """`delete` action — remove `count` characters from the end of the field (backspace; BE-0265)."""
 
-    into: Selector
+    into: ElementSelector
     count: int = Field(gt=0)

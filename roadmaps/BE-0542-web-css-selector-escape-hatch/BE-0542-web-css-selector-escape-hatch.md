@@ -7,8 +7,9 @@
 |---|---|
 | Proposal | [BE-0542](BE-0542-web-css-selector-escape-hatch.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0542") |
+| Implementing PR | [#2721](https://github.com/bajutsu-e2e/bajutsu/pull/2721) (units 1–3) |
 | Topic | Scenario authoring features |
 <!-- /BE-METADATA -->
 
@@ -230,14 +231,22 @@ A WebView context (BE-0037) keeps its own selector grammar.
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] `css` field, exclusivity rule, and the ban inside `within`
-- [ ] `cssSelector` capability, preflight platform check, and the driver method on the web backend
-- [ ] Routing through steps, `wait`, and assertions, with a test for each
+- [x] `css` field, exclusivity rule, and the ban inside `within`
+- [x] `cssSelector` capability, preflight platform check, and the driver method on the web backend
+- [x] Routing through steps, `wait`, and assertions, with a test for each
 - [ ] Routing through the seven places with their own rules, and a `css` guard in `matches`
 - [ ] `subject.startWhen` on web, and config load refusal elsewhere, also for `hooks.interrupts`
 - [ ] Audit finding `css-selector` in the fragile tier, counted in the report
 - [ ] Codegen: Playwright locator for `css`, and a labeled `// TODO` in the other emitters
 - [ ] Docs in both languages and a demo scenario
+
+Log:
+
+- Proposed.
+- [#2721](https://github.com/bajutsu-e2e/bajutsu/pull/2721), 2026-12-02: Shipped units 1–3. The change departs from the design text in three places, to fit the tree after BE-0525:
+  - `ElementSelector` carries `css`, and BE-0525's `PointSelector` keeps only `timeout`. The plain `Selector` still refuses `css`, so a position takes it by declaring the type.
+  - Point actions keep BE-0525's `timeout` and hit-checked poll. A `css` text target or `selectOption` / `pinch` / `rotate` reuses that poll.
+  - "Visible" requires a width and a height above zero, which is BE-0525's rule and stricter than the element query's.
 
 ## References
 
@@ -246,5 +255,6 @@ A WebView context (BE-0037) keeps its own selector grammar.
 - [BE-0050](../BE-0050-e2e-coverage-map/BE-0050-e2e-coverage-map.md): the coverage map that shares the audit's selector walk.
 - [BE-0464](../BE-0464-web-navigate-step/BE-0464-web-navigate-step.md): the precedent for a step error from a bad `navigate` address.
 - [BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit.md): the audit that grades selectors.
+- [BE-0525](../BE-0525-web-css-selector-escape-hatch/BE-0525-web-css-selector-escape-hatch.md): the shipped `css` field for `tap` / `doubleTap` / `longPress`, which this item widens.
 - [BE-0466](../BE-0466-web-attribute-assertion/BE-0466-web-attribute-assertion.md): the precedent for a driver method that the web backend alone offers.
 - The sibling item that lets a web target choose which HTML attribute counts as an id.

@@ -58,6 +58,11 @@ def _tap_with_recovery(
     failure that triggered the recovery is chained (`raise … from`) alongside it. It never falls back
     to the misleading `ElementNotFound` a scroll timeout would otherwise raise (BE-0349).
     """
+    if "css" in sel:
+        # The recovery re-resolves through the element snapshot, which cannot evaluate `css`; the
+        # driver's own bounded poll for one uncovered visible match stands in for it (BE-0525).
+        actuate()
+        return
     try:
         actuate()
     except base.ElementNotTappable as obstruction_exc:

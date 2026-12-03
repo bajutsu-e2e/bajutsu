@@ -188,6 +188,53 @@ ATTRIBUTE_QUERY_JS = QUERY_JS.replace(_QUERY_HEAD, "(attrs, idAttrs) => {", 1).r
     _FRAME_FIELD, f"{_FRAME_FIELD} attributes: attrs.map((a) => el.getAttribute(a)),"
 )
 
+# The field rules `QUERY_JS` applies to one element, lifted out so a `css` match (BE-0542) reads the
+# very value, role, and name the tree would report for the same element rather than a second copy.
+_VALUE_OF_START, _VALUE_OF_END = "  const valueOf = ", "  // A labelled form field takes its name"
+_NATIVE_ROLE_START, _NATIVE_ROLE_END = "  const nativeRole = ", "  const out = [];"
+VALUE_OF_JS = QUERY_JS[QUERY_JS.index(_VALUE_OF_START) : QUERY_JS.index(_VALUE_OF_END)]
+NATIVE_ROLE_JS = QUERY_JS[QUERY_JS.index(_NATIVE_ROLE_START) : QUERY_JS.index(_NATIVE_ROLE_END)]
+
+# Resolve each CSS string with the page's own `querySelectorAll` (BE-0542): every visible match,
+# built into a record with the field rules above. Unlike `QUERY_JS` it applies no collection filter,
+# so a `<canvas>` or a plain `<div>` the tree never lists can match. Visible is `display` /
+# `visibility` as the tree reads it, and, as the BE-0525 point-action resolver requires, a box with
+# a width *and* height above zero, so a hidden copy neither counts nor becomes the target. A string
+# the browser rejects comes back as `{error}` rather than a thrown error, which the driver would
+# report as a browser fault.
+CSS_QUERY_JS = (
+    "(sels, idAttrs) => {\n"
+    "  if (!idAttrs) idAttrs = ['data-testid'];\n"
+    f"  {ID_OF_JS}\n{VALUE_OF_JS}{NAME_OF_JS}{NATIVE_ROLE_JS}"
+    "  return sels.map((sel) => {\n"
+    "    let nodes;\n"
+    "    try { nodes = document.querySelectorAll(sel); }\n"
+    "    catch (e) { return {error: String((e && e.message) || e)}; }\n"
+    "    const elements = [];\n"
+    "    for (const el of nodes) {\n"
+    "      const style = getComputedStyle(el);\n"
+    "      if (style.display === 'none' || style.visibility === 'hidden') continue;\n"
+    "      const r = el.getBoundingClientRect();\n"
+    "      if (!(r.width > 0 && r.height > 0)) continue;\n"
+    "      elements.push({\n"
+    "        identifier: idOf(el),\n"
+    "        role: el.getAttribute('role') || nativeRole(el),\n"
+    "        label: nameOf(el),\n"
+    "        value: valueOf(el),\n"
+    "        secure: el.type === 'password',\n"
+    "        disabled: el.disabled === true || el.getAttribute('aria-disabled') === 'true',\n"
+    "        selected: el.getAttribute('aria-selected') === 'true'\n"
+    "                  || el.getAttribute('aria-checked') === 'true'\n"
+    "                  || el.checked === true,\n"
+    "        frame: [r.x, r.y, r.width, r.height],\n"
+    "      });\n"
+    "    }\n"
+    "    return {elements: elements};\n"
+    "  });\n"
+    "}"
+)
+assert f"if (!idAttrs) idAttrs = {ID_ATTRIBUTES_DEFAULT_JS};" in CSS_QUERY_JS
+
 # The trait a plain text element carries — the same name iOS reports for a static label.
 STATIC_TEXT = "staticText"
 
@@ -264,6 +311,26 @@ def _to_element(rec: dict[str, Any]) -> base.Element:
 def parse_dom(records: list[dict[str, Any]]) -> list[base.Element]:
     """Map the QUERY_JS records to normalized Elements (the browser-free, unit-tested core)."""
     return [_to_element(r) for r in records if isinstance(r, dict)]
+
+
+def parse_css_matches(
+    results: list[Any], css: list[str]
+) -> list[list[base.Element] | base.SelectorError]:
+    """Map `CSS_QUERY_JS` results to one Elements list per string, or the error the browser gave (BE-0542)."""
+    out: list[list[base.Element] | base.SelectorError] = []
+    for sel, res in zip(css, results, strict=True):
+        if isinstance(res, dict) and "error" in res:
+            out.append(base.SelectorError(f"invalid css selector {sel!r}: {res['error']}"))
+        elif isinstance(res, dict) and isinstance(res.get("elements"), list):
+            out.append(parse_dom(res["elements"]))
+        else:
+            # Counting zero would let a negated `exists` pass on a read that never happened.
+            out.append(
+                base.SelectorError(
+                    f"web browser fault: css read for {sel!r} returned {type(res).__name__}"
+                )
+            )
+    return out
 
 
 def parse_dom_with_attributes(

@@ -33,8 +33,8 @@ class Capability:
     # Hand a URL to the OS for the app the driver addresses (`openUrl`); iOS and Android (BE-0487)
     OPEN_URL = "openUrl"
     ELEMENT_ATTRIBUTE = "elementAttribute"  # read one named HTML attribute; web only (BE-0466)
-    # Resolve a standard CSS selector against the page for tap / doubleTap / longPress; web only
-    # (BE-0525). A WebView context also has a DOM, but advertising it there is a later, additive step.
+    # Resolve a standard CSS selector against the page, in the positions an `ElementSelector` takes
+    # (BE-0525, BE-0542); web only. A WebView context also has a DOM, but advertising it there is a later, additive step.
     CSS_SELECTOR = "cssSelector"
     # Capture the whole scrollable page for a `visual` assertion with `fullPage: true`; web only
     # (BE-0536). `capabilities_for_run` narrows it per browser kind, keeping only the bundled engines

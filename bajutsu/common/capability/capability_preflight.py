@@ -78,7 +78,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from bajutsu.common.drivers import base
-from bajutsu.common.scenario import PRESS_KEYS, Assertion, Interrupt, Scenario, Step
+from bajutsu.common.scenario import PRESS_KEYS, Assertion, Interrupt, Scenario, Step, find_css
 
 if TYPE_CHECKING:
     from bajutsu.common.capability.worker_capability import WorkerCapability
@@ -197,15 +197,34 @@ def _deep_step_locations(matches: Callable[[Step], bool]) -> Callable[[Scenario]
 
 
 _navigate_locations = _deep_step_locations(lambda s: s.navigate is not None)
-# BE-0525: a `css` target reaches the driver only through the three point actions (the schema
-# refuses it elsewhere). Deep, because the WebView and cross-app contexts resolve no CSS either.
-_css_selector_locations = _deep_step_locations(
-    lambda s: (
-        (s.tap is not None and s.tap.css is not None)
-        or (s.double_tap is not None and s.double_tap.css is not None)
-        or (s.long_press is not None and s.long_press.sel.css is not None)
-    )
-)
+
+
+# BE-0525 / BE-0542: a `css` selector may sit in a point action, an action's target, an assertion, a
+# `wait`, or a condition, so the check looks at the whole of each step rather than at a list of
+# fields that the next position would outgrow. Deep, because the WebView and cross-app contexts
+# resolve no CSS either. A step is judged without its nested step lists, which are visited at their
+# own paths.
+# The fields that hold a nested step list; `_walk_steps` visits those steps at their own paths.
+_NESTED_STEPS = frozenset({"steps", "then", "else_"})
+
+
+def _step_carries_css(step: Step) -> bool:
+    return find_css(step, skip=_NESTED_STEPS) is not None
+
+
+_step_css_locations = _deep_step_locations(_step_carries_css)
+
+
+def _css_selector_locations(sc: Scenario) -> list[str]:
+    paths = _step_css_locations(sc)
+    if find_css(sc.expect) is not None:
+        paths.append("expect")
+    for i, entry in enumerate(sc.interrupts):
+        if isinstance(entry, Interrupt) and find_css(entry.condition) is not None:
+            paths.append(f"interrupts[{i}] condition")
+    return paths
+
+
 _open_url_locations = _deep_step_locations(lambda s: s.open_url is not None)
 # Deep for the reason `navigate` is: no backend that runs a `web:` / `app:` block can resize a page.
 _set_viewport_locations = _deep_step_locations(lambda s: s.set_viewport is not None)
@@ -409,7 +428,7 @@ _REQUIREMENTS = (
     ),
     _Requirement(
         base.Capability.CSS_SELECTOR,
-        "css selector (tap / doubleTap / longPress by CSS; web only, not supported on iOS / Android)",
+        "css selector (address an element by CSS; web only, not supported on iOS / Android)",
         _css_selector_locations,
     ),
     _Requirement(

@@ -36,6 +36,7 @@ from bajutsu.codegen.common import (
     parse_json_todo,
     permissions_setup_lines,
     reject_css,
+    reject_css_assertion,
     render_test_file,
     sleep_comment,
     totp_todo,
@@ -672,6 +673,7 @@ class _XcuitestGen:
         return _emit_step(step)
 
     def assertion_lines(self, assertion: Assertion) -> list[str]:
+        reject_css_assertion(assertion, "xcuitest")
         return _emit_assertion(assertion)
 
     def scenario_close(self) -> str:

@@ -7,8 +7,9 @@
 |---|---|
 | 提案 | [BE-0542](BE-0542-web-css-selector-escape-hatch-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0542") |
+| 実装 PR | [#2721](https://github.com/bajutsu-e2e/bajutsu/pull/2721)（単位 1〜3） |
 | トピック | シナリオ記述機能 |
 <!-- /BE-METADATA -->
 
@@ -113,20 +114,30 @@ XPath、shadow Document Object Model (DOM) の貫通、iframe、`within` の中�
 > 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
 > ともに記録します。
 
-- [ ] `css` フィールド、排他の規則、`within` の中での禁止
-- [ ] `cssSelector` ケイパビリティ、プリフライトでのプラットフォーム検査、web バックエンドのドライバーメソッド
-- [ ] ステップ、`wait`、アサーションでの振り分けと、それぞれのテスト
+- [x] `css` フィールド、排他の規則、`within` の中での禁止
+- [x] `cssSelector` ケイパビリティ、プリフライトでのプラットフォーム検査、web バックエンドのドライバーメソッド
+- [x] ステップ、`wait`、アサーションでの振り分けと、それぞれのテスト
 - [ ] 個別の規則を持つ 7 か所での振り分けと、`matches` の `css` ガード
 - [ ] `subject.startWhen` の web での解決と、ほかのプラットフォームでの config ロード時の拒否（`hooks.interrupts` も含む）
 - [ ] fragile 階層の指摘 `css-selector` と、レポートでの集計
 - [ ] Codegen：`css` 用の Playwright ロケータと、他の出力側での `// TODO`
 - [ ] 両言語のドキュメントとデモシナリオ
 
+ログ：
+
+- 提案。
+- [#2721](https://github.com/bajutsu-e2e/bajutsu/pull/2721)、2026-12-02：単位 1〜3 を出荷しました。BE-0525 の後のツリーに合わせて、設計の文面から 3 点を変えています。
+  - `css` を持つのは `ElementSelector` で、BE-0525 の `PointSelector` は `timeout` だけを持ちます。通常の `Selector` は引き続き `css` を拒否するので、位置が `css` を受け付けるには、その型を宣言します。
+  - ポイント操作は、BE-0525 の `timeout` と当たり判定つきのポーリングをそのまま使います。`css` のテキスト入力対象や `selectOption`、`pinch`、`rotate` も、同じポーリングを使い回します。
+  - 「見える」の条件は、幅と高さがともに 0 より大きいことです。これは BE-0525 の規則で、要素クエリの条件より厳しくなっています。
+
 ## 参考
 
 [BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md)：web バックエンドと、正規化したスナップショットによる解決。
 
 [BE-0037](../BE-0037-webview-hybrid-support/BE-0037-webview-hybrid-support-ja.md)：WebView の設計。セレクタの文法は `id`、`label`、`traits` のままです。
+
+[BE-0525](../BE-0525-web-css-selector-escape-hatch/BE-0525-web-css-selector-escape-hatch-ja.md)：`tap` / `doubleTap` / `longPress` 向けに出荷済みの `css` フィールド。この項目はそれを広げます。
 
 [BE-0050](../BE-0050-e2e-coverage-map/BE-0050-e2e-coverage-map-ja.md)：監査とセレクタの走査を共有するカバレッジマップ。
 

@@ -48,7 +48,46 @@ def _attributes_for(
     }
 
 
+def css_strings(block: list[Assertion]) -> list[str]:
+    """Every distinct `css` selector the assertions of `block` carry, in first-seen order (BE-0542)."""
+    sels = [h.sel for a in block for h in (a.exists, a.value, a.label, a.count) if h is not None]
+    sels += [s for a in block for s in (a.enabled, a.disabled, a.selected) if s is not None]
+    return list(dict.fromkeys(c for s in sels if (c := getattr(s, "css", None)) is not None))
+
+
+def _css_for(
+    driver: base.Driver, block: list[Assertion]
+) -> dict[str, list[base.Element] | base.SelectorError] | None:
+    """Read every `css` selector in `block` in one `query_css` call; None when it has none.
+
+    Called right after each `query()` the block is polled against, like `_attributes_for`, so the
+    block's `css` assertions are judged against one page state. A string the browser rejects comes
+    back as that string's error, so the assertion fails with it. A backend that cannot read raises
+    `UnsupportedAction` through: preflight should have refused it.
+    """
+    wanted = css_strings(block)
+    if not wanted:
+        return None
+    return dict(zip(wanted, driver.query_css(wanted), strict=True))
+
+
+def raise_on_invalid_css(ctx: EvalContext) -> None:
+    """Raise the first CSS error a condition's page read came back with (BE-0542).
+
+    An assertion turns a rejected string into a failing result, which is right for a check. A
+    condition (`if`, an interrupt) would instead read it as "false": the `else` branch would run, or
+    the interrupt would never fire, on every run with no error. A syntax error is the author's
+    mistake, so it ends the step the way `wait.for` does.
+    """
+    for got in (ctx.css or {}).values():
+        if isinstance(got, base.SelectorError):
+            raise got
+
+
 def _with_attributes(ctx: EvalContext, driver: base.Driver, block: list[Assertion]) -> EvalContext:
-    """`ctx` carrying this tick's attribute reads for `block`, or `ctx` itself when it has none."""
+    """`ctx` carrying this tick's attribute and `css` reads for `block`, or `ctx` itself with neither."""
     reads = _attributes_for(driver, block)
-    return ctx if reads is None else replace(ctx, attributes=reads)
+    css = _css_for(driver, block)
+    if reads is not None:
+        ctx = replace(ctx, attributes=reads)
+    return ctx if css is None else replace(ctx, css=css)

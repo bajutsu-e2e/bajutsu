@@ -141,3 +141,73 @@ def test_an_off_viewport_target_fails_instead_of_clicking_nothing(
     with pytest.raises(base.ElementNotTappable, match="outside the viewport"):
         drv.tap({"css": "button.far"}, timeout=0.3)
     assert page.evaluate("window.clicks") == []
+
+
+# --- BE-0542: `query_css`, the page-side read every non-point `css` position uses ---
+
+_RICH = """
+<canvas id="chart" width="80" height="40" aria-label="Sales"></canvas>
+<div class="plain" style="width:30px;height:20px">Hello</div>
+<div class="plain" style="display:none">gone</div>
+<div class="plain" style="width:0;height:0"></div>
+<input class="field" data-testid="name" value="ada" style="width:50px;height:20px">
+<button class="btn" disabled style="width:40px;height:20px">Go</button>
+"""
+
+
+@pytest.fixture
+def rich() -> Iterator[PlaywrightDriver]:
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(headless=True)
+        try:
+            page: Any = browser.new_page()
+            page.set_content(_RICH)
+            yield PlaywrightDriver("about:blank", page=page)
+        finally:
+            browser.close()
+
+
+@pytest.mark.web
+def test_query_css_reaches_an_element_the_tree_never_lists(rich: PlaywrightDriver) -> None:
+    (canvas,) = rich.query_css(["#chart"])
+    assert isinstance(canvas, list)
+    assert len(canvas) == 1
+    assert canvas[0]["label"] is None or canvas[0]["label"] == "Sales"
+    assert all(e["identifier"] != "chart" for e in rich.query())
+
+
+@pytest.mark.web
+def test_query_css_counts_only_visible_boxes(rich: PlaywrightDriver) -> None:
+    (plain,) = rich.query_css([".plain"])
+    assert isinstance(plain, list)
+    assert [e["label"] for e in plain] == ["Hello"]
+
+
+@pytest.mark.web
+def test_query_css_builds_fields_as_the_tree_does(rich: PlaywrightDriver) -> None:
+    field, button = rich.query_css([".field", ".btn"])
+    assert isinstance(field, list) and isinstance(button, list)
+    assert field[0]["identifier"] == "name"
+    assert field[0]["value"] == "ada"
+    assert base.Trait.NOT_ENABLED in button[0]["traits"]
+
+
+@pytest.mark.web
+def test_query_css_reports_an_invalid_string_without_a_browser_fault(
+    rich: PlaywrightDriver,
+) -> None:
+    bad, ok = rich.query_css(["div[", "#chart"])
+    assert isinstance(bad, base.SelectorError)
+    assert "invalid css selector 'div['" in str(bad)
+    assert isinstance(ok, list) and len(ok) == 1
+
+
+@pytest.mark.web
+def test_a_css_selector_drives_a_text_target(rich: PlaywrightDriver) -> None:
+    rich.tap({"css": ".field"}, timeout=2)
+    rich.type_text("x")
+    (field,) = rich.query_css([".field"])
+    assert isinstance(field, list)
+    assert field[0]["value"] == "adax"

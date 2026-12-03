@@ -9,13 +9,13 @@ from pydantic.json_schema import JsonSchemaValue
 from pydantic_core import CoreSchema
 
 from bajutsu.common.scenario.models._base import _Model
-from bajutsu.common.scenario.models.selector import Selector
+from bajutsu.common.scenario.models.element_selector import ElementSelector
 
 
 class Exists(_Model):
     """`exists: { <selector>, negate? }` (selector inline, optional negate)."""
 
-    sel: Selector
+    sel: ElementSelector
     negate: bool = False
 
     @model_validator(mode="before")
@@ -34,7 +34,7 @@ class Exists(_Model):
         # `sel` is how `_inline` stores the selector, not how a file writes it: the documented form
         # puts the selector's fields inline beside `negate`, so the schema states that form first.
         nested = handler(core_schema)
-        selector = handler.resolve_ref_schema(handler(Selector.__pydantic_core_schema__))
+        selector = handler.resolve_ref_schema(handler(ElementSelector.__pydantic_core_schema__))
         inline: JsonSchemaValue = {
             "type": "object",
             "properties": {

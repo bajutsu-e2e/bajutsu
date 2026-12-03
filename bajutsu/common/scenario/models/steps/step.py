@@ -87,7 +87,7 @@ _UNSAFE_STEP_NAME_CHARS = ("/", "\\")
 class Step(_Model):
     """One action plus optional modifiers (capture / name / extract)."""
 
-    # The three point actions take a `PointSelector`, the one selector that may carry `css` (BE-0525).
+    # The three point actions take a `PointSelector`: an `ElementSelector` that also bears a `timeout` (BE-0525).
     tap: PointSelector | None = None
     tap_point: TapPoint | None = Field(default=None, alias="tapPoint")
     double_tap: PointSelector | None = Field(default=None, alias="doubleTap")

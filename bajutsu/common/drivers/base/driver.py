@@ -115,6 +115,13 @@ class Driver(Protocol):
     def read_attributes(
         self, reads: Sequence[tuple[Selector, str]]
     ) -> list[str | None | SelectorError]: ...
+    # For each CSS string, every visible element the page's own `querySelectorAll` matches, built
+    # with the same field rules the tree uses, or the SelectorError the browser gave for a string it
+    # rejects (returned, not raised, so one bad string leaves the others intact). Unlike `query`
+    # it applies no collection filter, so an element the tree never lists can match (BE-0542). The
+    # caller decides what a count means: an action needs one, `exists` and `count` read any.
+    # Web-only: a backend without CSS_SELECTOR raises UnsupportedAction.
+    def query_css(self, css: Sequence[str]) -> list[list[Element] | SelectorError]: ...
     # Move the picker wheel resolved by `sel` to the row whose value is `value` (BE-0356). A wheel
     # exposes no addressable row, so only a backend that acts on the wheel itself lands on one
     # deterministically: XCUITest's `adjust(toPickerWheelValue:)`, and on Android the resident

@@ -655,8 +655,9 @@ iOS 側の対になるジョブ `pool (xcuitest)` は、Simulator を 2 台起�
   - ステップの `assert` では、条件待機の各ティックで読み直します。レポートに載る属性は、アサーションが名前を挙げたものだけです。
   - `elementAttribute` capability でゲートされています。この capability を宣言するのは Playwright バックエンドだけなので、デバイス側の作業に入る前に、preflight で iOS や Android（iOS の WebView コンテキストを含みます）を拒否します。
 - DSL の `css` セレクタ（BE-0525、web 限定）。`id`、`label`、ロールのどれでも届かない要素のための、監査対象となる最後の手段。
-  - 受け付けるのは `tap`、`doubleTap`、`longPress` だけ。ほかの位置はスキーマが拒否するので、`css` で選んだ要素はアサーションの検証対象外。
-  - `css` と `timeout` を持つのは `PointSelector`（`scenario/models/point_selector.py`）だけ。通常の `Selector` はどちらのキーも拒否するので、受け付ける位置の制限を型で表現。
+  - 受け付けるのは `tap`、`doubleTap`、`longPress`（BE-0525）。BE-0542 で、テキスト入力の対象、`selectOption`、`pinch`、`rotate`、`for` を指定した `wait`、アサーションの `exists`、`value`、`label`、`count`、`enabled`、`disabled`、`selected`（`if` と interrupt の条件を含みます）へ広げました。ほかの位置はスキーマが拒否します。
+  - `css` を持つのは `ElementSelector`（`scenario/models/element_selector.py`）で、`PointSelector` が `timeout` を足します。通常の `Selector` はどちらのキーも拒否するので、受け付ける位置の制限を型で表現しています。
+  - `Driver.query_css` は、文字列ごとに、ページ上で見えている一致を返します。フィールドの規則はツリーと同じで、収集のフィルタはかけません。runner はポーリングするツリーの直後にこれを呼び、結果を `EvalContext.css` で評価器に渡すので、評価器がドライバを呼ぶことはありません。
   - Playwright ドライバは、1 つのページスクリプトの中の `querySelectorAll` で解決。このスクリプトは描画される一致を数え、当たり判定を一致したノードそのものと照合。
   - ドライバは覆われていない一致が 1 件になるまでポーリングし、2 件以上なら即座に失敗。
   - preflight のゲートは `cssSelector` capability。監査は fragile と判定して数え、`base.matches` は `CssSelectorUnsupported` を送出。

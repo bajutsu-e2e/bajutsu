@@ -7,13 +7,13 @@ from typing import Self
 from pydantic import model_validator
 
 from bajutsu.common.scenario.models._base import _Model
-from bajutsu.common.scenario.models.selector import Selector
+from bajutsu.common.scenario.models.element_selector import ElementSelector
 
 
 class TextMatch(_Model):
     """`value` / `label`: exactly one of equals / contains / matches."""
 
-    sel: Selector
+    sel: ElementSelector
     equals: str | None = None
     contains: str | None = None
     matches: str | None = None

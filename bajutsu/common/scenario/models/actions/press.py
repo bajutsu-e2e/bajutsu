@@ -8,7 +8,7 @@ from pydantic import Field, model_validator
 
 from bajutsu.common.drivers.base import PRESS_KEYS, PressKeyName
 from bajutsu.common.scenario.models._base import _Model
-from bajutsu.common.scenario.models.selector import Selector
+from bajutsu.common.scenario.models.element_selector import ElementSelector
 
 # Caps a repeat the way `sleep` caps a pause: a runaway count is an authoring slip, not a test.
 PRESS_MAX_COUNT = 50
@@ -26,7 +26,7 @@ class Press(_Model):
 
     key: PressKeyName
     count: int = Field(default=1, ge=1, le=PRESS_MAX_COUNT)
-    into: Selector | None = None
+    into: ElementSelector | None = None
 
     @model_validator(mode="before")
     @classmethod
