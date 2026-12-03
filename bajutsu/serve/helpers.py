@@ -30,6 +30,7 @@ from bajutsu.common.config import (
     unknown_target,
 )
 from bajutsu.common.devices.id import is_valid_device_id
+from bajutsu.common.report.library import library_summary
 from bajutsu.common.report.manifest import history_summary
 from bajutsu.common.run_meta.files import is_soft_deleted
 from bajutsu.common.scenario import Scenario, load_scenario_file
@@ -743,6 +744,8 @@ def list_runs(runs_dir: Path) -> list[dict[str, Any]]:
                 # The scenario names, the counts, and any not-applicable count (BE-0452), read the
                 # same way by every history list.
                 **history_summary(data),
+                # The failing step, evidence kinds, and thumbnail the evidence library row shows (BE-0554).
+                **library_summary(data),
                 # The run-history partition and the target axis (BE-0404 units 2-4). Both empty on a
                 # run recorded before the stamp, which reads as "unlabeled" and so stays visible
                 # under the label filter's empty-match fallback.

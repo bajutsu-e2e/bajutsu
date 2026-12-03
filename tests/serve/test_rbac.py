@@ -102,6 +102,8 @@ def test_role_for_admin_match_is_case_insensitive() -> None:
 def test_required_role_maps_endpoints() -> None:
     assert ops.required_role("GET", "/api/runs") is None  # reads need no role
     assert ops.required_role("POST", "/api/run") == "editor"
+    # Triage writes into the run, so a viewer may not start it (BE-0554 review mode).
+    assert ops.required_role("POST", "/api/triage") == "editor"
     assert ops.required_role("POST", "/api/jobs/abc/cancel") == "editor"
     assert ops.required_role("POST", "/api/jobs/abc/respond-human") == "editor"  # BE-0179 handoff
     assert ops.required_role("POST", "/api/run-set/g-1/cancel") == "editor"  # BE-0484 group cancel

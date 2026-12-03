@@ -388,7 +388,7 @@ def _trace_panel(run_dir: Path | None, art: Artifact) -> dict[str, Any]:
     }
 
 
-def _evidence_dir(r: RunResult) -> str | None:
+def evidence_dir(r: RunResult) -> str | None:
     """The scenario's evidence directory inside the run, which a share URL names (BE-0544).
 
     A `--browsers` pass or a `runsOn` run nests `<sid>` under its own directory, which only the
@@ -458,7 +458,7 @@ def _scenario_data(
         panels.append(_trace_panel(run_dir, trace))
     return {
         "name": r.scenario,
-        "evidence_dir": _evidence_dir(r),
+        "evidence_dir": evidence_dir(r),
         # The run's coordinates when `runsOn` conditions formed it (BE-0452), shown beside the name
         # so one scenario's runs read apart; empty for a run no condition formed.
         "coordinates": r.coordinates,

@@ -22,6 +22,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from bajutsu.common.report.archive import zip_tree
+from bajutsu.common.report.library import library_summary
 from bajutsu.common.report.manifest import history_summary
 from bajutsu.common.run_meta.files import RUN_TOMBSTONE
 from bajutsu.common.run_meta.object_store import content_type_for
@@ -179,6 +180,8 @@ class ObjectStorageArtifactStore:
                     "ok": bool(data.get("ok")),
                     "report": f"{run_id}/report.html" in present,
                     **history_summary(data),
+                    # The failing step, evidence kinds, and thumbnail the evidence library row shows (BE-0554).
+                    **library_summary(data),
                 }
             )
         return out

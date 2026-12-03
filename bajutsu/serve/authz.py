@@ -498,6 +498,10 @@ _EDITOR_PATHS = frozenset(
         "/api/scenario",
         "/api/scenarios/upload",
         "/api/approve",
+        # Triage writes `triage.json` into the run and can apply a fix and re-run, so it changes
+        # stored state like approving a baseline. The evidence library's review mode offers both
+        # actions, and the server enforces them alike (BE-0554).
+        "/api/triage",
         "/api/capture/start",
         "/api/capture/mark",
         "/api/capture/finish",
