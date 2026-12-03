@@ -1329,9 +1329,19 @@ def _plan_device_runs(
     runnable = [s for i, s in enumerate(scenarios) if i not in skip]
     if not any_conditions(runnable, lanes, primary, engine_flag=engine_flag):
         return None
+    # A target's config-level setup / cleanup hooks fold into each scenario only later, in `run_all`,
+    # but their steps need capabilities too: a `kind: any` target must choose its kind with them in
+    # view. Every conditional block counts as kept, a superset that keeps the choice safe (BE-0518).
+    folded = with_lifecycle_phases(
+        setups[primary].eff,
+        scenarios,
+        {name: setup.eff for name, setup in setups.items()},
+        skip=skip,
+        conditions=ConditionContext.every_block(),
+    )
     try:
         matrix = plan_device_matrix(
-            scenarios,
+            folded,
             lanes,
             primary,
             engine_flag=engine_flag,

@@ -71,10 +71,13 @@ class KindCandidates:
     def intersect(self, other: KindCandidates) -> KindCandidates:
         """The kinds both accept, keeping this order; what either lacks is kept for the message."""
         kept = tuple(k for k in self.kinds if k in other.kinds)
-        lacking = {**other.lacking, **self.lacking}
+        note = "another target of its device group lacks it"
+        # Copied, because the merged dict shares its lists with both operands: appending in place
+        # would mutate a frozen value and repeat *note* once per further member of the group.
+        lacking = {kind: list(why) for kind, why in {**other.lacking, **self.lacking}.items()}
         for kind in (*self.kinds, *other.kinds):
-            if kind not in kept:
-                lacking.setdefault(kind, []).append("another target of its device group lacks it")
+            if kind not in kept and note not in lacking.setdefault(kind, []):
+                lacking[kind].append(note)
         return KindCandidates(kept, lacking)
 
 

@@ -313,7 +313,7 @@ def _subjects(eff: Effective, scenario: str) -> list[tuple[str, dict[str, str | 
     A scenario runs under its target's `runsOn` conditions, since a scenario declares none (BE-0469).
     """
     if not scenario:
-        return [(f"target '{eff.target}'", dict(eff.conditions))]
+        return [(f"target '{eff.target}'", effective_conditions(eff, engine_flag=False))]
     return [
         (s.name, effective_conditions(eff, engine_flag=False))
         for s in load_scenario_file(Path(scenario).read_text(encoding="utf-8")).scenarios

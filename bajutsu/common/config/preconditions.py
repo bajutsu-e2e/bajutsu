@@ -138,9 +138,10 @@ def effective_conditions(
     merged = dict(eff.conditions)
     if engine_flag:
         merged.pop("browser.kind", None)
-    # A grid serves one environment, so `kind` does not apply there and `any` names no condition
-    # (BE-0518).
-    if merged.get("kind") == "any" and eff.device_provider and eff.device_provider.kind != "local":
+    # An `appium` grid serves one environment, so `kind` does not apply there and `any` names no
+    # condition (BE-0518). A leased device may be of either kind, so it keeps `any` and still
+    # fails loudly in `remote_condition_problems`.
+    if merged.get("kind") == "any" and eff.device_provider and eff.device_provider.kind == "appium":
         del merged["kind"]
     return merged
 

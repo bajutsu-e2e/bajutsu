@@ -256,3 +256,27 @@ def test_doctor_lists_only_the_candidate_kinds_of_an_any_target() -> None:
     assert only_phone.outcome == "failed"
     [with_sim] = list_runs(eff, {"kind": "any"}, [_IPHONE, _SIM])
     assert with_sim.outcome == "run"
+
+
+def test_intersecting_three_members_notes_a_missing_kind_once_and_mutates_nothing() -> None:
+    from bajutsu.common.capability.kind_candidates import KindCandidates
+
+    a = KindCandidates(("simulator",), {"device": ["push needs 'push'"]})
+    b = KindCandidates(("simulator", "device"))
+    c = KindCandidates(("simulator", "device"))
+    merged = a.intersect(b).intersect(c)
+    assert merged.lacking["device"] == [
+        "push needs 'push'",
+        "another target of its device group lacks it",
+    ]
+    assert a.lacking == {"device": ["push needs 'push'"]}
+
+
+def test_a_leased_target_keeps_its_any_kind_so_the_remote_check_still_refuses_it() -> None:
+    from dataclasses import replace
+
+    from bajutsu.common.config.preconditions import effective_conditions
+    from bajutsu.common.config.schema import DeviceProvider
+
+    leased = replace(_eff("ios"), device_provider=DeviceProvider(kind="leased"))
+    assert effective_conditions(leased) == {"kind": "any"}

@@ -89,9 +89,15 @@ class TargetRun:
 _ANY_KIND = "any"
 
 
-# The kinds `any` chooses among on each platform, virtual first; the candidates a scenario's needs
-# leave are a subset of these (`capability.kind_candidates`, which this module cannot import).
-_PLATFORM_KINDS = {"ios": ("simulator", "device"), "android": ("emulator", "device")}
+def _platform_kinds(platform: str) -> tuple[str, ...]:
+    """The kinds `any` chooses among on *platform*, virtual first, from the one table of kinds.
+
+    Imported at call time because the config package imports this module, and the capability
+    package reads the config.
+    """
+    from bajutsu.common.capability.kind_candidates import platform_kinds
+
+    return platform_kinds(platform)
 
 
 def _any_kind_runs(
@@ -109,7 +115,7 @@ def _any_kind_runs(
     joins the run's coordinates, which keeps a virtual and a real run in two flakiness histories.
     A scenario no kind can run, or a pool with no device of a candidate kind, fails the run.
     """
-    kinds = list(_PLATFORM_KINDS[platform] if candidates is None else candidates)
+    kinds = list(_platform_kinds(platform) if candidates is None else candidates)
     if not kinds:
         return [
             TargetRun(
@@ -661,7 +667,7 @@ def _first_any_run(
     reason: str,
 ) -> tuple[TargetRun, DeviceFacts | None]:
     """`first_run` for a target whose kind is `any`: the first candidate kind with a fitting device."""
-    kinds = list(_PLATFORM_KINDS[platform] if candidates is None else candidates)
+    kinds = list(_platform_kinds(platform) if candidates is None else candidates)
     if not kinds:
         raise LookupError(reason or f'runsOn.{platform}.kind  "any"  no kind can run this')
     rest = {k: v for k, v in conditions.items() if k != "kind"}
