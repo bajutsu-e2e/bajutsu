@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0553](BE-0553-serve-web-ui-design-system.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0553") |
 | Topic | Authoring experience |
 <!-- /BE-METADATA -->
@@ -101,9 +101,9 @@ The item changes presentation alone. It adds no Large Language Model (LLM) call.
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Keep the existing palette, status, and motion tokens. Add the warning and info hues, the type scale, the spacing scale, and the rounded corners. Define Midnight and Daylight in full.
-- [ ] Group the type, spacing, and shape tokens in `parse_theme_tokens` and in the editor form.
-- [ ] Share the token names with `report.css`, with a fallback for a report opened from disk.
+- [x] Keep the existing palette, status, and motion tokens. Add the warning and info hues, the type scale, the spacing scale, and the rounded corners. Define Midnight and Daylight in full.
+- [x] Group the type, spacing, and shape tokens in `parse_theme_tokens` and in the editor form.
+- [x] Share the token names with `report.css`, with a fallback for a report opened from disk.
 - [ ] Select the component method and record the reasons in the log.
 - [ ] Build the component catalog.
 - [ ] Serve the reference page and add its UI scenario under `demos/serve-ui/`.
