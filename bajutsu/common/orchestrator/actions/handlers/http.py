@@ -383,7 +383,7 @@ class _Condition:
         """
         if self.segments is None:
             assert self.regex is not None
-            if self.regex.search(body.text(self.authored)) is None:
+            if self.regex.search(body.text()) is None:
                 raise _Miss("the bodyMatches pattern found no match")
             return
         try:
@@ -412,7 +412,7 @@ class _Body:
         self._raw = raw
         self._parsed: object | _Miss | None = None
 
-    def text(self, _where: str = "") -> str:
+    def text(self) -> str:
         if len(self._raw) > MAX_CHARS:
             raise _Miss(f"the body exceeded the {MAX_CHARS}-character cap")
         return self._raw
