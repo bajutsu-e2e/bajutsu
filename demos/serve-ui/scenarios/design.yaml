@@ -1,15 +1,17 @@
-# Design tab (BE-0553) — the token reference page. It reads the live token contract and paints each
+# Design tab of Settings (BE-0553) — the token reference page. It reads the live token contract and paints each
 # token with the active theme's own value, so it needs no scenario-specific state and no bound
 # config beyond the one every serve-ui run already has. Deterministic: the page is static markup
 # built from /api/themecontract, checked by the presence of its sections and a sample token of each
 # group (colors, type, spacing, shape).
 description: >-
-  Design — the tab lists every token group of the design-token contract, one section each.
+  Design — the Settings tab lists every token group of the design-token contract, one section each.
 scenarios:
   - name: the design tab lists the token groups
-    description: Open Design and check that each token section renders with a sample token.
+    description: Open Settings → Design and check that each token section renders with a sample token.
     steps:
-      - tap: { id: nav.design }
+      - tap: { id: nav.settings }
+      - wait: { for: { id: settings.tab-design }, timeout: 5 }
+      - tap: { id: settings.tab-design }
       - wait: { for: { id: design.colors }, timeout: 10 }
       - assert:
           - exists: { id: design.status }

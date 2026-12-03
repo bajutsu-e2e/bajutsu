@@ -92,8 +92,6 @@
         <button class="toptab" data-view="replay" data-testid="nav.replay">Replay</button>
         {#- Evidence (BE-0545): past runs and their reports, with nothing that runs a scenario. #}
         <button class="toptab" data-view="evidence" data-testid="nav.evidence">Evidence</button>
-        {#- Design (BE-0553): the token reference, painted from the live contract; needs no config. #}
-        <button class="toptab" data-view="design" data-testid="nav.design">Design</button>
         <button class="toptab" data-view="crawl" data-testid="nav.crawl">Crawl</button>
         <button class="toptab" data-view="author" data-testid="nav.author">Author</button>
         <button class="toptab" data-view="stats" data-testid="nav.stats">Stats</button>
@@ -687,14 +685,6 @@
 
 <!-- ===== Trash (BE-0239): soft-deleted runs, restorable within the retention window; an admin can
      permanently delete one. Regular and crawl runs share the trash, so both appear here. ===== -->
-<!-- ===== Design (BE-0553): a read-only reference for the design tokens. Its JS ships as the
-     serve.design.mjs ES module. ===== -->
-<main id="view-design" data-testid="view.design" hidden>
-  <h1 class="ds-title">Design system</h1>
-  <p class="muted">Every token the active theme defines, drawn with the theme's own values. Switch the theme in the header to compare.</p>
-  <div id="design-content" data-testid="design.content"><p class="muted">Loading…</p></div>
-</main>
-
 <main id="view-trash" data-testid="view.trash" hidden>
   <div class="card statscard">
     <div class="yamlhead">
@@ -850,6 +840,8 @@
       <button class="tab active" type="button" data-settab="ai" data-testid="settings.tab-ai">AI</button>
       <button class="tab" type="button" data-settab="secrets" data-testid="settings.tab-secrets">Secrets</button>
       <button class="tab" type="button" data-settab="server" data-testid="settings.tab-server">Server</button>
+      {#- Design (BE-0553): the design-token reference, painted from the live contract. #}
+      <button class="tab" type="button" data-settab="design" data-testid="settings.tab-design">Design</button>
     </div>
     <div id="setpanel-ai" data-testid="settings.panel-ai">
     <div class="setsection">
@@ -940,6 +932,12 @@
       <div id="scnsecrets-list" data-testid="settings.scnsecrets-list"></div>
     </div>
     </div><!-- /setpanel-secrets -->
+    <!-- Design (BE-0553): every token the active theme defines, drawn with the theme's own values. Its JS
+         ships as the serve.design.mjs ES module. -->
+    <div id="setpanel-design" data-testid="settings.panel-design" hidden>
+      <p class="muted">Every token the active theme defines, drawn with its own values. Switch the theme in the header to compare.</p>
+      <div id="design-content" data-testid="design.content"><p class="muted">Loading…</p></div>
+    </div>
     <div id="setpanel-server" data-testid="settings.panel-server" hidden>
     <!-- Server tab (BE-0318): a read-only view of how the running server is configured — deployment
          mode, the bound config and its Git source, the backends this build can run, run storage /

@@ -498,7 +498,7 @@ function openModal(el){
 // ---- top-level Record / Replay / Crawl views ----
 function showView(name){
   document.querySelectorAll('.toptab').forEach(t=>t.classList.toggle('active',t.dataset.view===name));
-  $('#view-record').hidden=name!=='record';$('#view-replay').hidden=name!=='replay';$('#view-evidence').hidden=name!=='evidence';$('#view-crawl').hidden=name!=='crawl';$('#view-author').hidden=name!=='author';$('#view-stats').hidden=name!=='stats';$('#view-flaky').hidden=name!=='flaky';$('#view-usage').hidden=name!=='usage';$('#view-coverage').hidden=name!=='coverage';$('#view-metrics').hidden=name!=='metrics';$('#view-orgs').hidden=name!=='orgs';$('#view-trash').hidden=name!=='trash';$('#view-design').hidden=name!=='design';
+  $('#view-record').hidden=name!=='record';$('#view-replay').hidden=name!=='replay';$('#view-evidence').hidden=name!=='evidence';$('#view-crawl').hidden=name!=='crawl';$('#view-author').hidden=name!=='author';$('#view-stats').hidden=name!=='stats';$('#view-flaky').hidden=name!=='flaky';$('#view-usage').hidden=name!=='usage';$('#view-coverage').hidden=name!=='coverage';$('#view-metrics').hidden=name!=='metrics';$('#view-orgs').hidden=name!=='orgs';$('#view-trash').hidden=name!=='trash';
   // The incoming view animates in (enter-only: the outgoing one is hidden instantly, so two sibling
   // views never overlap in the flex column). The picked theme decides the motion via --motion-view-*.
   const shown=$('#view-'+name);if(shown)playEnter(shown,'--motion-view-enter');
@@ -512,7 +512,6 @@ function showView(name){
   if(name==='coverage')coverageInit();
   if(name==='metrics')loadMetrics();
   if(name==='orgs')loadOrgs();  // re-fetch so the page reflects an org another admin just changed
-  if(name==='design')loadDesign();  // BE-0553: the token reference, painted from the live contract
   if(name==='trash')loadTrash();  // BE-0239: list soft-deleted runs on entry
 }
 document.querySelectorAll('.toptab').forEach(t=>t.addEventListener('click',()=>showView(t.dataset.view)));
@@ -1029,6 +1028,8 @@ async function saveSettings(){
 function showSettingsTab(name){
   document.querySelectorAll('#settingsmodal .tab').forEach(t=>t.classList.toggle('active',t.dataset.settab===name));
   $('#setpanel-ai').hidden=name!=='ai';$('#setpanel-secrets').hidden=name!=='secrets';$('#setpanel-server').hidden=name!=='server';
+  $('#setpanel-design').hidden=name!=='design';
+  if(name==='design')loadDesign();  // BE-0553: the token reference, painted from the live contract
 }
 // ---- Server tab (BE-0318): a read-only view of the running server's resolved configuration, read
 // once when the Settings modal opens (the server config doesn't change without a restart). Rows are
