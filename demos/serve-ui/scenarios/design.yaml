@@ -4,7 +4,8 @@
 # built from /api/themecontract, checked by the presence of its sections and by a count of each
 # group's token samples, because a section renders even with zero tokens.
 description: >-
-  Design — the Settings tab lists every token group of the design-token contract, one section each.
+  Design — the Settings tab lists every token group of the design-token contract, one section each,
+  and the component catalog: every component in every state, once per registered theme.
 scenarios:
   - name: the design tab lists the token groups
     description: Open Settings → Design and check that each token section renders with a sample token.
@@ -26,5 +27,27 @@ scenarios:
           - count: { sel: { id: design.token-spacing }, atLeast: 6 }
           - count: { sel: { id: design.token-shape }, atLeast: 3 }
           - count: { sel: { id: design.token-motion }, atLeast: 4 }
+    expect:
+      - exists: { id: design.error, negate: true }
+  - name: the design tab renders the component catalog
+    description: >-
+      Open Settings → Design and check that each catalog group renders, that every component is
+      drawn, and that each is drawn in every state under both built-in themes.
+    steps:
+      - tap: { id: nav.settings }
+      - wait: { for: { id: settings.tab-design }, timeout: 5 }
+      - tap: { id: settings.tab-design }
+      - wait: { for: { id: design.group-actions }, timeout: 10 }
+      - assert:
+          - exists: { id: design.group-status }
+          - exists: { id: design.group-navigation }
+          - exists: { id: design.group-data }
+          - exists: { id: design.group-input }
+          - exists: { id: design.group-layout }
+          - exists: { id: design.group-overlay }
+          # 28 catalog components; a missing one means a renderer threw or a group lost its entries.
+          - count: { sel: { id: design.component }, atLeast: 28 }
+          # Each component draws at least one state per theme, and most draw several.
+          - count: { sel: { id: design.component-state }, atLeast: 170 }
     expect:
       - exists: { id: design.error, negate: true }

@@ -3,6 +3,7 @@
 // paints every token with the var() the active theme resolves, so switching the theme picker
 // restyles the page and a dropped-in theme shows up in full. It needs no bound config.
 import {$, getJSON, esc} from './serve.core.mjs';
+import {CATALOG, GROUPS} from './serve.components.mjs';
 
 // Status tokens shown as the pill pairs the UI uses: a fill and the text color placed on it.
 const STATUS=[['ok','pass'],['ng','fail'],['run','running'],['warn','warning'],['info','info'],['mut','muted']];
@@ -26,6 +27,22 @@ function statusPills(){
   return STATUS.map(([t,label])=>`<span class="ds-pill" data-testid="design.pill" style="background:var(--${t});color:var(--on-${t})">${esc(label)}</span>`).join('');
 }
 
+// The catalog (BE-0553): one block per component, one cell per registered theme (built-in and
+// dropped-in), each cell drawing every state the component declares. A nested data-theme element
+// re-resolves the tokens, so all themes show side by side with no theme switch.
+function themeList(){
+  const list=Array.isArray(window.__bajutsuThemes)?window.__bajutsuThemes:[];
+  return list.length?list:[{id:'midnight',name:'Midnight'},{id:'daylight',name:'Daylight'}];
+}
+function componentBlock(item,themes){
+  const cells=themes.map(t=>`<div class="ds-themecell" data-theme="${esc(t.id)}"><div class="ds-themename">${esc(t.name||t.id)}</div><div class="ds-states">${item.states.map(s=>`<figure class="ds-state" data-testid="design.component-state" data-state="${esc(s)}"><div class="ds-demo">${item.render(s)}</div><figcaption>${esc(s)}</figcaption></figure>`).join('')}</div></div>`).join('');
+  return `<article class="ds-component" data-testid="design.component" data-component="${esc(item.id)}"><h3>${esc(item.label)}</h3><p class="muted">Reads <code>${item.tokens.map(esc).join('</code> <code>')}</code></p><div class="ds-themes" data-theme="midnight">${cells}</div></article>`;
+}
+function componentSections(){
+  const themes=themeList();
+  return GROUPS.map(g=>section(g,`group-${g.toLowerCase()}`,CATALOG.filter(c=>c.group===g).map(c=>componentBlock(c,themes)).join(''))).join('');
+}
+
 async function loadDesign(){
   const root=$('#design-content');
   const contract=await getJSON('/api/themecontract',{error:'unreachable'});
@@ -38,6 +55,7 @@ async function loadDesign(){
   parts.push(section('Spacing','spacing',names('spacing').map(spaceSample).join('')));
   parts.push(section('Shape','shape',names('shape').map(shapeSample).join('')));
   parts.push(section('Motion','motion',`<div class="ds-grid">${names('transitions').map(t=>`<div class="ds-swatch" data-testid="design.token-motion" data-token="${esc(t)}"><code>${esc(t)}</code><span class="muted">${esc(contract.transitions[t].default||'')}</span></div>`).join('')}</div>`));
+  parts.push(`<h1 class="ds-h1">Components</h1>`,componentSections());
   root.innerHTML=parts.join('');
 }
 
