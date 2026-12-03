@@ -9,7 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0512") |
-| 実装 PR | [#2588](https://github.com/bajutsu-e2e/bajutsu/pull/2588)（単位 1〜2）、[#2596](https://github.com/bajutsu-e2e/bajutsu/pull/2596)（単位 3）、[#2601](https://github.com/bajutsu-e2e/bajutsu/pull/2601)（単位 4）、[#2609](https://github.com/bajutsu-e2e/bajutsu/pull/2609)（単位 5 の前半） |
+| 実装 PR | [#2588](https://github.com/bajutsu-e2e/bajutsu/pull/2588)（単位 1〜2）、[#2596](https://github.com/bajutsu-e2e/bajutsu/pull/2596)（単位 3）、[#2601](https://github.com/bajutsu-e2e/bajutsu/pull/2601)（単位 4）、[#2609](https://github.com/bajutsu-e2e/bajutsu/pull/2609)（単位 5 の前半）、[#2738](https://github.com/bajutsu-e2e/bajutsu/pull/2738)（単位 5 の後半、6、7） |
 | トピック | シナリオ記述機能 |
 | 関連 | [BE-0030](../BE-0030-parameterized-shared-steps/BE-0030-parameterized-shared-steps-ja.md), [BE-0392](../BE-0392-scenario-before-after-hooks/BE-0392-scenario-before-after-hooks-ja.md), [BE-0452](../BE-0452-target-config-restructure/BE-0452-target-config-restructure-ja.md), [BE-0471](../BE-0471-target-templates/BE-0471-target-templates-ja.md), [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks-ja.md), [BE-0497](../BE-0497-tag-conditional-hooks/BE-0497-tag-conditional-hooks-ja.md), [BE-0501](../BE-0501-scenario-command-hooks/BE-0501-scenario-command-hooks-ja.md) |
 <!-- /BE-METADATA -->
@@ -396,7 +396,7 @@ Bajutsu は展開時にステップのトークンを書き換えます。
   - コンポーネントが加えたコマンドは、2 つの出どころのうち厳しいほうのモードで実行します。2 つの出どころとは、コンポーネントを適用したファイルと、コンポーネントのファイルです。クライアントが書いたシナリオのファイルと同じディレクトリの下にあるコンポーネントのファイルは、シナリオの出どころとして扱います。コマンドの記録には、コンポーネントのファイルと、適用したファイルと異なる場合はその出どころを残します。
   - コンポーネントのコマンドは、コンポーネントのディレクトリから実行します。worker がそのコマンドを sandbox で実行し、そのディレクトリがコンテナに載せる設定のディレクトリの外にある場合、run はデバイス作業の前に止まります。
   - レポートは、コンポーネントが加えた各コマンドと、連続するステップの並びの横に、コンポーネントのファイルを示します。
-- 2026-12-03 — 単位 5 の後半、単位 6、単位 7 を実装し、この項目を完了しました。
+- 2026-12-03 — 単位 5 の後半、単位 6、単位 7 を実装し、この項目を完了しました（[#2738](https://github.com/bajutsu-e2e/bajutsu/pull/2738)）。
   - コンポーネントを適用するシナリオは、run が使う展開と同じ処理でコンポーネント自身のエントリを読み、それをもとに振り分けます。シナリオのファイルと同じ場所にあるコンポーネントにはシナリオの出どころを求めます。それ以外のコンポーネントには設定の出どころも求めます。コマンドは 2 つのうち厳しいほうの方針で動くためです。サーバーが読めないファイルのときは、コマンドラインを実行できる worker を求める従来の動きに戻します。
   - 配布では、シナリオと設定をテキストで送り、アップロードした bundle がないジョブがコンポーネントを適用すると、拒否します。コンポーネントのファイルもスクリプトも worker に届かないためです。これらを届ける仕組みはこの項目の範囲外で、ステップのコンポーネントやデータ参照にも同じ欠落があります。bundle は、除外するディレクトリの下にあるコンポーネントのファイルも拒否します。
   - スキーマでは、生成する設定とシナリオのスキーマに `hooks.use` がすでに入っているため、両方で `HookUse` と `use` フィールドをテストで固定しました。コンポーネントのファイル自体のスキーマは生成しません。そのファイルを読むのはローダーだけで、編集の流れにスキーマを必要とする場面がないためです。
