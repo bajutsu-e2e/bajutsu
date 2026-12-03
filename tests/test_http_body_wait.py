@@ -514,3 +514,15 @@ def test_the_registered_handler_sends_one_request() -> None:
         step = Step.model_validate({"http": {"url": f"http://127.0.0.1:{port}/", "saveBody": "b"}})
         http_handler._do_http_action(FakeDriver([]), step, None, None, bindings)
     assert bindings == {"vars.b": "hello"}
+
+
+@pytest.mark.filterwarnings("ignore::pytest.PytestUnhandledThreadExceptionWarning")
+def test_a_request_thread_that_leaves_no_result_fails_the_step(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def interrupted(_request: object, _timeout: float) -> http_handler._Response:
+        raise SystemExit
+
+    monkeypatch.setattr(http_handler, "_send", interrupted)
+    with pytest.raises(base.SelectorError, match="thread ended early"):
+        http_handler._do_http(HttpRequest.model_validate({"url": "https://x"}), {})

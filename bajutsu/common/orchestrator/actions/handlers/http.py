@@ -278,12 +278,12 @@ def _send_bounded(request: HttpRequest, timeout: float, cancelled: CancelSource)
         _HttpError: The time share passed, or the request got no response.
         RunCancelled: The run was cancelled while the request was in flight.
     """
-    box: dict[str, _Response | BaseException] = {}
+    box: dict[str, _Response | Exception] = {}
 
     def work() -> None:
         try:
             box["result"] = _send(request, timeout)
-        except BaseException as e:  # handed to the waiting step, which re-raises it
+        except Exception as e:  # handed to the waiting step, which re-raises it
             box["result"] = e
 
     thread = threading.Thread(target=work, name="bajutsu-http-request", daemon=True)
@@ -298,8 +298,11 @@ def _send_bounded(request: HttpRequest, timeout: float, cancelled: CancelSource)
         thread.join(min(_SLICE, left))
     if cancelled():
         raise RunCancelled
-    result = box["result"]
-    if isinstance(result, BaseException):
+    result = box.get("result")
+    if result is None:
+        # The thread ended on something no `except Exception` catches, so it left no result.
+        raise _HttpError("http: request failed: the request thread ended early", "request error")
+    if isinstance(result, Exception):
         raise result
     return result
 
