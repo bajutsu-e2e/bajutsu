@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0517") |
-| Implementing PR | [#2584](https://github.com/bajutsu-e2e/bajutsu/pull/2584) (units 1–3), [#2587](https://github.com/bajutsu-e2e/bajutsu/pull/2587) (unit 4, tooling), [#2594](https://github.com/bajutsu-e2e/bajutsu/pull/2594) (unit 4, log fetch fix), [#2617](https://github.com/bajutsu-e2e/bajutsu/pull/2617) (unit 4, verdict) |
+| Implementing PR | [#2584](https://github.com/bajutsu-e2e/bajutsu/pull/2584) (units 1–3), [#2587](https://github.com/bajutsu-e2e/bajutsu/pull/2587) (unit 4, tooling), [#2594](https://github.com/bajutsu-e2e/bajutsu/pull/2594) (unit 4, log fetch fix), [#2617](https://github.com/bajutsu-e2e/bajutsu/pull/2617) (unit 4, verdict), [#2735](https://github.com/bajutsu-e2e/bajutsu/pull/2735) (unit 5, tooling) |
 | Topic | CI / build infrastructure |
 | Related | [BE-0494](../BE-0494-simslim-ci-simulator-slimming/BE-0494-simslim-ci-simulator-slimming.md), [BE-0088](../BE-0088-overlap-simulator-boot/BE-0088-overlap-simulator-boot.md) |
 <!-- /BE-METADATA -->
@@ -227,6 +227,15 @@ The one-sided Fisher's exact test on the first criterion gives a p value near 1.
 The `run` and `actuation` jobs already turn the services off by default.
 Adopting the list keeps that default and changes no workflow. Unit 5 stays open, and the item stays
 In progress.
+
+- [#2735](https://github.com/bajutsu-e2e/bajutsu/pull/2735): the tooling for unit 5 shipped. The
+  measurement itself is still to run, so unit 5 stays open. The table lists what the change added.
+
+| Point | What shipped, and why |
+|---|---|
+| Dispatch | A manual run with `lanes: extend` runs the build, `golden`, `conformance`, `fault-injection`, and `network` alone. Only that run turns the services off in those four lanes, so no other trigger pays the reboot |
+| Per-lane judgment | `scripts/ci_telemetry.py extension` judges each lane against its own stock jobs. A lane adopts when every reduced job passes and recoveries are not above stock. Five jobs an arm fix the sample before the first run |
+| Erase | Each job logs its service count at the start and the end, so a lower end count in `conformance` and `fault-injection` shows an erase dropping the list. The count is reported and never judged |
 
 ## References
 
