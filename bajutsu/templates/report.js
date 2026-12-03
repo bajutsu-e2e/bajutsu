@@ -156,9 +156,10 @@
   // its address. `composed` carries the event out of the shadow root; a standalone page ignores it.
   ROOT.addEventListener('click', function(e){
     var row = e.target.closest('tr[data-step]'); if(!row) return;
-    var scn = row.closest('details.scn');
+    // The video overlay's cloned rows sit outside any scenario, so they name no step.
+    var scn = row.closest('details.scn'); if(!scn) return;
     row.dispatchEvent(new CustomEvent('bajutsu:step-select', {bubbles: true, composed: true, detail: {
-      scenario: scn ? scn.getAttribute('data-scenario') : null,
+      scenario: scn.getAttribute('data-scenario'),
       step: row.getAttribute('data-step'),
       ok: !row.classList.contains('ng')
     }}));

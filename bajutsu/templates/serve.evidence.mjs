@@ -86,6 +86,7 @@ function clearDrilldown(){
   loadEvidence();
 }
 
+// runTime reads the id as UTC, so the row shows the start in the viewer's own time zone.
 function fmtTime(id){
   const t=runTime(id);
   return t===null?'':new Date(t).toLocaleString();
@@ -124,8 +125,6 @@ function renderRuns(){
   else if(!shown.length)ul.innerHTML='<li class="muted" data-testid="evidence.history-none">no runs match these filters</li>';
   else ul.innerHTML=shown.map(runRow).join('');
   if(runSel)runSel.sync();
-  // sync() shows the bulk bar whenever rows exist; it speaks of runs, so the Crawls list hides it.
-  if(lib.kind!=='runs')$('#ev-bulk').hidden=true;
   syncCompare();
 }
 // The platform chips are drawn from the runs present, so a filter never offers an empty choice.
@@ -140,7 +139,7 @@ function renderPlatforms(){
 }
 function crawlRow(r){
   return `<li data-id="${esc(r.id)}" data-testid="evidence.crawl-item"${r.id===lib.selected?' class="sel"':''}>`
-    +`<input type="checkbox" class="rowck" aria-label="select crawl for deletion" value="${esc(r.id)}">`
+    +`<input type="checkbox" class="rowck" aria-label="select crawl for deletion" data-testid="evidence.crawl-select" value="${esc(r.id)}">`
     +`<span class="evmain"><span class="evline"><span class="hid">${esc(r.id)}</span></span>`
     +`<span class="hsum">${r.screens} screens · ${r.transitions} transitions${r.crashes?' · '+r.crashes+' crashes':''}</span>`
     +(r.crashes?'<span class="evbadges"><span class="bj-badge is-fail">crash</span></span>':'')
@@ -159,9 +158,10 @@ function setKind(kind){
   lib.kind=kind;
   document.querySelectorAll('#view-evidence .evkinds .bj-tab').forEach(b=>b.classList.toggle('is-active',b.dataset.kind===kind));
   $('#ev-list').hidden=kind!=='runs';$('#ev-crawls').hidden=kind!=='crawls';
-  // The run filters and the bulk bar speak of runs; a crawl has no verdict, evidence, or comparison.
+  // The run filters and Compare speak of runs; a crawl has no verdict, evidence, or comparison. The
+  // bulk bar serves both lists, and each render repaints it for the list on show.
   document.querySelectorAll('#ev-filters .evchips').forEach(g=>{g.hidden=kind!=='runs'});
-  $('#ev-bulk').hidden=kind!=='runs'||!lib.runs.length;
+  $('#ev-compare').hidden=kind!=='runs';
   if(kind==='runs')renderRuns();else renderCrawls();
 }
 function toggleFilter(btn){
@@ -254,7 +254,7 @@ function showShareNotice(rep,text){
 // A step chosen inside the report moves the action pane and the address (BE-0544's `step`).
 function onStepSelect(e){
   const d=e.detail||{};
-  if(!lib.selected||lib.compare||!d.step)return;
+  if(!lib.selected||lib.compare||!d.step||!d.scenario)return;
   lib.spot={scenario:d.scenario,step:d.step,ok:d.ok};
   setAddress({run:lib.selected,scenario:d.scenario,step:d.step});
   renderActions();
@@ -263,8 +263,10 @@ function onStepSelect(e){
 // ---- the action pane ----
 function reviewOn(){return lib.review&&canEdit}
 function syncReviewAccess(){
-  // A caller without the editor role never sees a control that changes stored state.
+  // A caller without the editor role never sees a control that changes stored state. The server
+  // refuses those calls anyway; the `noedit` class hides delete and Continue exploring, rows included.
   $('#ev-review-wrap').hidden=!canEdit;
+  $('#view-evidence').classList.toggle('noedit',!canEdit);
   if(!canEdit&&lib.review){lib.review=false;$('#ev-review').checked=false}
 }
 function kv(pairs){
@@ -307,7 +309,12 @@ function renderActions(){
     if(r&&!r.ok)h+=`<div class="evact-btns"><button type="button" class="bj-btn bj-btn-primary" id="ev-act-triage" data-testid="evidence.triage">Triage</button></div>`
       +'<div class="triagepanel" id="triagepanel" data-testid="evidence.triage-panel" hidden></div>';
   }
+  // A step click or a poll redraws the pane; a Triage under way for the same run survives it.
+  const open=pane.dataset.run===lib.selected?pane.querySelector('#triagepanel:not([hidden])'):null;
+  if(open)open.remove();
   pane.innerHTML=h;
+  pane.dataset.run=lib.selected;
+  if(open)pane.querySelector('#triagepanel')?.replaceWith(open);
   const id=lib.selected;
   $('#ev-act-copy').addEventListener('click',e=>copyShareLink(e.currentTarget,spot?{run:id,scenario:spot.scenario,step:spot.step}:{run:id}));
   const goto=$('#ev-act-goto');
@@ -323,8 +330,18 @@ function renderActions(){
   const tri=$('#ev-act-triage');
   if(tri)tri.addEventListener('click',async()=>{
     const m=await getJSON('/runs/'+encodeURIComponent(id)+'/manifest.json',null);
-    openTriage(id,{root:pane,target:r.target||(m&&m.target),scenario:m&&m.sourceName});
+    openTriage(id,{root:pane,target:r.target||(m&&m.target),scenario:triageSource(fs,m)});
   });
+}
+// The file Triage diagnoses. A run of a scenario directory records the directory as `sourceName`,
+// which Triage refuses, so the failing scenario's own file is read from the report, which shows
+// each scenario's source file; the manifest does not record it. `sourceName` names the file of a
+// single-file run, and otherwise draws the server's refusal rather than a guessed file.
+function triageSource(fs,m){
+  const sh=$('#ev-report .rephost')?.shadowRoot;
+  const scn=fs&&sh&&[...sh.querySelectorAll('details.scn[data-scenario]')].find(d=>d.dataset.scenario===fs.dir);
+  const file=scn&&scn.querySelector('.scnfile')?.textContent.trim();
+  return file||(m&&m.sourceName)||null;
 }
 // The scenario name a run recorded under the directory a share URL names.
 function scenarioName(dir){
@@ -372,9 +389,9 @@ function renderCrawlActions(pane){
     ['stopped',r.stopReason],['left to explore',r.frontier?r.frontier+' screen'+(r.frontier>1?'s':''):''],
   ])+'<div class="evact-btns">'
     +`<button type="button" class="bj-btn bj-btn-default" id="ev-act-crawlopen" data-testid="evidence.crawl-open">Open in Crawl</button>`
-    +(r.frontier>0?`<button type="button" class="bj-btn bj-btn-primary" id="ev-act-continue" data-testid="evidence.crawl-continue">Continue exploring</button>`:'')
+    +(r.frontier>0?`<button type="button" class="bj-btn bj-btn-primary evcontinue" id="ev-act-continue" data-testid="evidence.crawl-continue">Continue exploring</button>`:'')
     +'</div>'
-    +(r.frontier>0?'<div class="subhint">Continuing runs the crawl again with the Crawl tab’s target and budget.</div>':'');
+    +(r.frontier>0?'<div class="subhint evcontinue">Continuing runs the crawl again with the Crawl tab’s target and budget.</div>':'');
   $('#ev-act-crawlopen').addEventListener('click',()=>openPastCrawl(r));
   const c=$('#ev-act-continue');
   if(c)c.addEventListener('click',()=>{
@@ -396,7 +413,6 @@ function syncCompare(){
 async function openComparison(x,y,name){
   const [a,b]=[x,y].sort();
   lib.selected=a;lib.compare=b;lib.spot=null;
-  setAddress({run:a,compare:b});
   renderRuns();renderActions();
   const rep=$('#ev-report');
   rep.innerHTML='<div class="empty">Loading both runs…</div>';
@@ -405,6 +421,7 @@ async function openComparison(x,y,name){
   if(!ma||!mb){rep.innerHTML='<div class="empty" data-testid="report.error">Run not found.</div>';return}
   const names=sharedScenarios(ma,mb);
   const pick=name&&names.includes(name)?name:names[0]||null;
+  setAddress({run:a,compare:b,scenario:pick||undefined});
   const c=compareRuns(ma,mb,pick);
   if(c.error){rep.innerHTML=`<div class="empty" data-testid="evidence.compare-error">${esc(c.error)}</div>`;return}
   const cell=s=>s?`<span class="dot ${s.ok?'ok':'ng'}"></span>${esc(s.action)} <span class="muted">${s.duration.toFixed(2)}s</span>${s.reason?`<div class="evreason">${esc(s.reason)}</div>`:''}`:'<span class="muted">—</span>';
@@ -415,6 +432,7 @@ async function openComparison(x,y,name){
     +`<div class="evcompare-head"><span>${esc(c.scenario)}</span>${picker}<span class="muted">${c.firstDiff?'first difference at '+esc(c.firstDiff):'every step has the same outcome'}</span></div>`
     +`<table class="bj-table evcmp-table" data-testid="evidence.compare-table"><thead><tr><th>Step</th><th>${esc(a)}</th><th>${esc(b)}</th><th>Δ duration</th></tr></thead><tbody>${rows}</tbody></table>`
     +`<div class="evcompare-reports"><div class="evcmp-rep" id="ev-cmp-a"></div><div class="evcmp-rep" id="ev-cmp-b"></div></div></div>`;
+  // openComparison names the picked scenario in the address.
   const sel=$('#ev-cmp-scn');if(sel)sel.addEventListener('change',()=>openComparison(a,b,sel.value));
   // Both reports open scrolled to the first differing step, side by side.
   const spot=c.firstDiff?{scenario:c.scenario,step:c.firstDiff}:{scenario:c.scenario};
@@ -442,6 +460,20 @@ async function followShareLink(link){
   // The narrow layout shows one pane at a time, and a followed link means the report.
   $('#view-evidence .vstab[data-pane=report]').click();
 }
+// The run and crawl lists share one bulk bar. Each list's selector gets a view of the bar that
+// acts only while its list is on show, so the hidden list never repaints or deletes from it.
+function bulkControls(kind){
+  const gate=el=>({
+    addEventListener:(type,fn)=>el.addEventListener(type,e=>{if(lib.kind===kind)fn(e)}),
+    get checked(){return el.checked},
+    set checked(v){if(lib.kind===kind)el.checked=v},
+    set textContent(v){if(lib.kind===kind)el.textContent=v},
+    set disabled(v){if(lib.kind===kind)el.disabled=v},
+    set hidden(v){if(lib.kind===kind)el.hidden=v},
+  });
+  return {allBox:gate($('#ev-bulk-all')),bar:gate($('#ev-bulk')),count:gate($('#ev-bulk-count')),
+    delBtn:gate($('#ev-bulk-del')),clearBtn:gate($('#ev-bulk-clear'))};
+}
 function initEvidence(){
   $('#ev-refresh').addEventListener('click',loadEvidence);
   $('#ev-drill-clear').addEventListener('click',clearDrilldown);
@@ -467,12 +499,12 @@ function initEvidence(){
       setAddress({run:li.dataset.id});
       openEvidenceRun(li.dataset.id,{ok:li.dataset.ok==='1'});
     },
-    allBox:$('#ev-bulk-all'),bar:$('#ev-bulk'),count:$('#ev-bulk-count'),
-    delBtn:$('#ev-bulk-del'),clearBtn:$('#ev-bulk-clear'),
+    ...bulkControls('runs'),
   });
   crawlSel=wireHistoryList({
     list:$('#ev-crawls'), noun:'crawl', reload:loadEvidence,
     onOpen:li=>{const r=lib.crawls.find(x=>x.id===li.dataset.id);if(r)openCrawl(r)},
+    ...bulkControls('crawls'),
   });
   $('#ev-list').addEventListener('change',e=>{if(e.target.closest('.rowck'))syncCompare()});
   $('#ev-bulk-clear').addEventListener('click',syncCompare);
@@ -482,4 +514,4 @@ function initEvidence(){
   setInterval(()=>{if(!$('#view-evidence').hidden)loadEvidence()},4000);
 }
 
-export {loadEvidence, initEvidence, holdShareAddress, syncShareAddress, followShareLink, setDrilldown};
+export {loadEvidence, initEvidence, holdShareAddress, syncShareAddress, followShareLink, setDrilldown, syncReviewAccess};

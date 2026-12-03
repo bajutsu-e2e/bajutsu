@@ -12,7 +12,7 @@ import {loadStats, loadFlaky, loadUsage, coverageInit, showInfo, replayAudit, on
 import {loadMetrics} from './serve.metrics.mjs';
 import {syncFanOutForm} from './serve.runset.mjs';
 import {loadOrgs} from './serve.orgs.mjs';
-import {loadEvidence, syncShareAddress} from './serve.evidence.mjs';
+import {loadEvidence, syncShareAddress, syncReviewAccess} from './serve.evidence.mjs';
 import {loadDesign} from './serve.design.mjs';
 import {shareUrl, stashReturnQuery} from './serve.share.mjs';
 import {onCrawlSimChange} from './serve.crawl.mjs';
@@ -206,8 +206,8 @@ function historySelector({list, allBox, bar, count, delBtn, clearBtn, onDelete})
   return {sync, clear};
 }
 // The full BE-0239 delete surface for one history list — row-open click, per-row 🗑 delete (with
-// confirm), and the bulk-select toolbar — in one call. The Replay run-history and Crawl run-history
-// lists are otherwise identical here; they differ only in what "open a row" means (`onOpen`) and how
+// confirm), and the bulk-select toolbar — in one call. The evidence library's run and crawl lists
+// are otherwise identical here; they differ only in what "open a row" means (`onOpen`) and how
 // to reload after a change (`reload`), so unifying this avoids re-wiring the same delegation twice.
 //   o: {list, noun, onOpen(li), reload, allBox, bar, count, delBtn, clearBtn}
 // Returns the underlying historySelector so the caller can `.sync()` it after each re-render.
@@ -558,6 +558,8 @@ async function loadConfig({skipOpenFs=false}={}){
   setCfgName(c.hasConfig?c.config:'no config bound — open one →',c.hasConfig);
   configBound=!!c.hasConfig;
   canEdit=c.canEdit===true;
+  // The library opens before its first poll, so an editor's Review toggle appears from this read.
+  syncReviewAccess();
   setOrgBadge(c.actor,c.org,c.orgs);
   activeOrg=c.actor&&c.org?c.org:null;
   orgChoices=Array.isArray(c.orgs)?c.orgs:[];
@@ -670,7 +672,7 @@ $('#fsmodal').addEventListener('click',e=>{if(e.target===$('#fsmodal'))closeFs()
 // ---- Run-history label filter (BE-0404 unit 4) ----
 // A `serve` process binds one config at a time, so restarting it against a second config used to
 // leave both configs' runs interleaved in one history. Every run now records the config it ran, and
-// the Replay history, Stats, and Flaky all read one label's runs — by default the bound config's.
+// the evidence library, Stats, and Flaky all read one label's runs — by default the bound config's.
 // The switcher names the partitions the history actually holds plus an "all labels" entry, and stays
 // hidden while there is only one, so a single-config serve sees no control it has no use for.
 export const ALL_LABELS='*';
@@ -1037,8 +1039,8 @@ async function saveSettings(){
   if(provider==='ant')refreshAntLogin();
 }
 // ---- Settings modal: two tabs — the AI provider + API-key controls, and the scenario secrets ----
-// showSettingsTab mirrors the Replay view's showTab (serve.panels.mjs), scoped to the modal so the
-// two .tab idioms don't collide; the AI tab is the entry point openSettings resets to.
+// showSettingsTab is scoped to the modal so its .tab idiom collides with no other; the AI tab is the
+// entry point openSettings resets to.
 function showSettingsTab(name){
   document.querySelectorAll('#settingsmodal .tab').forEach(t=>t.classList.toggle('active',t.dataset.settab===name));
   $('#setpanel-ai').hidden=name!=='ai';$('#setpanel-secrets').hidden=name!=='secrets';$('#setpanel-server').hidden=name!=='server';

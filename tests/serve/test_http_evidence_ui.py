@@ -124,3 +124,64 @@ def test_the_library_tiles_its_three_panes(tmp_path: Path) -> None:
     assert "{id:'view-evidence',def:{d:'row',k:['list','report','actions']" in author
     # The action pane redraws an inner body, so the tiler's grip on the pane itself survives.
     assert '<div class="evact-body" id="ev-actions">' in _view(index)
+
+
+def test_the_crawl_list_shares_the_bulk_bar(tmp_path: Path) -> None:
+    (evidence,) = _fetch_many(tmp_path, "/serve.evidence.mjs")
+    # Both lists wire the one bar, each through a view gated on the list on show.
+    assert evidence.count("...bulkControls(") == 2
+    assert "...bulkControls('crawls')" in evidence
+    assert "if(lib.kind===kind)fn(e)" in evidence
+    # A crawl has no comparison, so the Crawls list hides Compare alone, never the whole bar.
+    assert "$('#ev-compare').hidden=kind!=='runs'" in evidence
+    assert "$('#ev-bulk').hidden" not in evidence
+
+
+def test_an_open_triage_survives_a_redraw_of_the_action_pane(tmp_path: Path) -> None:
+    (evidence,) = _fetch_many(tmp_path, "/serve.evidence.mjs")
+    keep = evidence.index("pane.querySelector('#triagepanel:not([hidden])')")
+    assert "pane.dataset.run===lib.selected?" in evidence
+    assert keep < evidence.index("pane.innerHTML=h;\n  pane.dataset.run=lib.selected;")
+    assert "pane.querySelector('#triagepanel')?.replaceWith(open)" in evidence
+
+
+def test_triage_diagnoses_the_failing_scenarios_own_file(tmp_path: Path) -> None:
+    (evidence,) = _fetch_many(tmp_path, "/serve.evidence.mjs")
+    assert "scenario:triageSource(fs,m)" in evidence
+    assert "querySelector('.scnfile')" in evidence
+    assert "d.dataset.scenario===fs.dir" in evidence
+
+
+def test_a_viewer_sees_no_control_that_changes_stored_state(tmp_path: Path) -> None:
+    evidence, core = _fetch_many(tmp_path, "/serve.evidence.mjs", "/serve.core.mjs")
+    # serve.css is inlined into the index, so it is read from the package.
+    css = (Path(srv.__file__).parents[1] / "templates" / "serve.css").read_text(encoding="utf-8")
+    assert "$('#view-evidence').classList.toggle('noedit',!canEdit)" in evidence
+    for hidden in (".rowdel", "#ev-bulk-del", ".evcontinue"):
+        assert f"#view-evidence.noedit {hidden}" in css
+    assert 'class="bj-btn bj-btn-primary evcontinue" id="ev-act-continue"' in evidence
+    # The editor's toggle shows from the config read, before the first poll.
+    assert core.index("canEdit=c.canEdit===true;") < core.index("syncReviewAccess();")
+
+
+def test_a_cloned_step_row_selects_no_step(tmp_path: Path) -> None:
+    (evidence,) = _fetch_many(tmp_path, "/serve.evidence.mjs")
+    report = (Path(srv.__file__).parents[1] / "templates" / "report.js").read_text(encoding="utf-8")
+    # The video overlay clones rows outside any scenario; they dispatch nothing.
+    assert "var scn = row.closest('details.scn'); if(!scn) return;" in report
+    assert "!d.step||!d.scenario)return;" in evidence
+
+
+def test_a_comparison_names_its_scenario_in_the_address(tmp_path: Path) -> None:
+    (evidence,) = _fetch_many(tmp_path, "/serve.evidence.mjs")
+    pick = evidence.index("const pick=name&&names.includes(name)")
+    assert pick < evidence.index("setAddress({run:a,compare:b,scenario:pick||undefined})")
+
+
+def test_an_older_stored_report_still_finds_its_root(tmp_path: Path) -> None:
+    (panels,) = _fetch_many(tmp_path, "/serve.panels.mjs")
+    shim = panels.index("window.__bajutsuReportRoot=sh;")
+    assert shim < panels.index("document.body.appendChild(s);s.remove();")
+    assert panels.index("document.body.appendChild(s);s.remove();") < panels.index(
+        "delete window.__bajutsuReportRoot;"
+    )

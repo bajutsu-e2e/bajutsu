@@ -287,7 +287,11 @@ async function renderRunReport(rep,id,{ok,readOnly=false,embed=false,triage=!rea
   // where report.js finds this shadow root, so two reports on one page share no global; inline
   // scripts run synchronously, so remove it after.
   const s=document.createElement('script');s.dataset.reportRoot=host.id;s.textContent=js;
+  // A report.html stored before BE-0554 still finds its root through this global; the current
+  // report.js ignores it. The script runs synchronously, so the global lives for that run alone.
+  window.__bajutsuReportRoot=sh;
   document.body.appendChild(s);s.remove();
+  delete window.__bajutsuReportRoot;
   return sh;
 }
 // Each rendered report's host gets its own id, which its script names (BE-0554).
@@ -507,7 +511,7 @@ async function purgeTrashRun(id){
 // returned self-contained report into a shadow root — the same isolation as loadStats. The aggregation
 // stays server-side (the CLI's `bajutsu coverage`), so nothing is recomputed in JS; the view only displays.
 async function coverageInit(){
-  // A target is already populated by loadShared; the crawl list is the Crawl tab's history, and its
+  // A target is already populated by loadShared; the crawl list is the evidence library's, and its
   // screenmap is the screens dimension's denominator. Both pickers are optional.
   await loadCoverageRuns();
   const crawls=await getJSON('/api/crawl/runs',[]);

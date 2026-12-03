@@ -950,6 +950,8 @@ main.pane-switching [data-pane]{animation:var(--motion-view-enter) var(--motion-
 .evact-btns{display:flex;flex-direction:column;gap:var(--sp-2)}
 .evact-btns>a{text-align:center;text-decoration:none}
 .evactions .triagepanel{border:1px solid var(--line);border-radius:6px;max-height:none}
+/* A viewer never sees a control that changes stored state (BE-0554); the server refuses them too. */
+#view-evidence.noedit .rowdel,#view-evidence.noedit #ev-bulk-del,#view-evidence.noedit .evcontinue{display:none}
 .evcrawl,.evcompare{padding:.7rem;display:flex;flex-direction:column;gap:.7rem}
 .evcrawl-head,.evcompare-head{display:flex;flex-wrap:wrap;align-items:center;gap:.7rem;font-weight:600}
 .evscreens{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:.6rem}
