@@ -143,21 +143,33 @@ def _device_sdk() -> int | None:
         return None
 
 
-# Cases the API 32 lane cannot answer, found on its first run (BE-0537). Neither concerns how the tree
-# is read: the system photo picker `select_photos` drives ships from API 33, and the text-selection
-# copy never reached the clipboard on the API 32 image.
-_NEEDS_API_33 = {
-    "test_select_photos_capability_matches_behavior",
-    "test_text_selection_capability_matches_behavior",
-}
+# `select_photos` drives the system photo picker, whose API 33 floor `AdbDriver.CAPABILITIES`
+# documents and enforces when the step runs, so the contract case cannot pass below it (BE-0537).
+_SKIP_BELOW_API_33 = "test_select_photos_capability_matches_behavior"
+
+# `TEXT_SELECTION` has no such floor: the driver declares it on every level, yet on the API 32 image
+# the copy never reached the clipboard. Whether the Ctrl+C chord or the in-app clipboard receiver broke
+# is not established. The case still runs there and is expected to fail, so a divergence stays on the
+# record and a fix shows up as an unexpected pass instead of being skipped away.
+_XFAIL_BELOW_API_33 = "test_text_selection_capability_matches_behavior"
 
 
 @pytest.fixture(autouse=True)
-def _skip_cases_api_32_cannot_run(request: pytest.FixtureRequest) -> None:
-    if request.node.name in _NEEDS_API_33:
-        sdk = _device_sdk()
-        if sdk is not None and sdk < _API_33:
-            pytest.skip(f"needs API 33 or later, the emulator is API {sdk}")
+def _api_32_known_divergences(request: pytest.FixtureRequest) -> None:
+    name = request.node.name
+    if name not in (_SKIP_BELOW_API_33, _XFAIL_BELOW_API_33):
+        return
+    sdk = _device_sdk()
+    if sdk is None or sdk >= _API_33:
+        return
+    if name == _SKIP_BELOW_API_33:
+        pytest.skip(f"the system photo picker needs API 33 or later, the emulator is API {sdk}")
+    request.applymarker(
+        pytest.mark.xfail(
+            reason=f"the copy never reaches the clipboard on API {sdk}; cause not yet established",
+            strict=False,
+        )
+    )
 
 
 def _without_ungrantable_notifications(eff: Effective) -> Effective:
