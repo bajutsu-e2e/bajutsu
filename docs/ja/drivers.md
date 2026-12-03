@@ -439,7 +439,7 @@ frame 中心の座標に解決することはありません。
 
 ## adb（Android）
 
-adb backend は、ヘッドレスで座標ベースの、唯一の座標系バックエンドです。
+adb backend は、ヘッドレスで座標ベースのバックエンドです。
 semantic tap を持たないため、抽象側で **id → frame 中心 → 座標 tap** に解決します。
 実装: `common/drivers/adb.py` ＋ `bajutsu/common/backend_cli/adb.py`（ロードマップ [BE-0007](../../roadmaps/BE-0007-android-backend/BE-0007-android-backend-ja.md)）。
 
@@ -896,6 +896,126 @@ iOS のブリッジは、代わりにスクリプトでクリックします。
 この例外は run 全体を終わらせず、その理由でブロックを失敗させます。
 よくある原因は、ソケットがないこと、CDP のエラー、アプリの再起動で閉じたソケットの 3 つです。
 ソケットがないときの理由は、上のヘルパーを名指しします。
+
+## Maestro を使うオプトインの Android actuator
+
+`maestro` actuator は、[Maestro](https://github.com/mobile-dev-inc/maestro) を通して Android 端末を操作します。
+この actuator は実験のためのものです。
+run は `--backend maestro` と名前で指定されたときに限って使います。
+`PLATFORMS` に含めていないため、`--backend android` は引き続き `adb` に解決されます。
+`common/opt_in_actuators.py` の小さな表が、この actuator を `android` プラットフォームに対応づけます。
+同じ表で、環境を共有する actuator として `adb` を指定します。
+実装は `common/drivers/maestro/` にあります。
+
+### transport の選択
+
+Maestro への呼び出しはすべて 1 つの transport インタフェースを通ります。
+実装は 2 つあります。
+1 つは Command Line Interface（CLI）です。
+もう 1 つは、Maestro に同梱される Model Context Protocol（MCP）サーバーです。
+環境変数 `BAJUTSU_MAESTRO_TRANSPORT` でどちらを使うかを選びます。
+
+| 値 | 入口 | 画面の読み取り | タップ |
+|---|---|---|---|
+| `mcp`（デフォルト） | 常駐する `maestro mcp` サーバー 1 つと標準入力でやり取りする | 約 0.1 秒 | 約 0.9 秒 |
+| `cli` | 呼び出しごとに `maestro` プロセスを 1 つ起動する | 4〜6 秒 | 6〜8 秒 |
+
+CLI は呼び出しのたびに Java Virtual Machine（JVM）を起動します。
+Maestro のドライバーも毎回起動します。
+MCP サーバーは、どちらの起動も 1 回で済みます。
+MCP サーバーは起動のたびにポート 9999 で Web ビューアーも開きます。
+このため、1 台のマシンで同時に動かせる MCP transport は 1 つです。
+
+### 前提条件
+
+前提条件は 2 つあります。
+1 つ目は、`PATH` 上に `maestro` CLI があることです。
+Maestro 自身の Homebrew tap である `mobile-dev-inc/tap` からインストールします。
+Homebrew 本体の `maestro` formula は、無関係の製品をインストールします。
+
+2 つ目は、端末がデフォルトの adb サーバーにつながっていることです。
+Maestro はポート 5037 の adb サーバーでシリアルを探します。
+`ANDROID_ADB_SERVER_PORT` は参照しません。
+ドライバーは Maestro を起動する前にシリアルを確かめます。
+シリアルが見つからなければ、run はセットアップのエラーで終わります。
+この確認がないと、Maestro はエミュレーターのポートを順に調べ、コンソールポートで止まり続けることがあります。
+
+Maestro のプロセスは、`MAESTRO_CLI_NO_ANALYTICS` と `MAESTRO_DISABLE_UPDATE_CHECK` を設定した状態で起動します。
+run は、分析の送信にも更新の確認にも依存しません。
+
+### 読み取りと操作
+
+`query()` は Maestro の view hierarchy を読みます。
+adb バックエンドと同じパーサーが、読んだ内容を `Element` の値に変換します。
+どちらの actuator でも、シナリオは同じ要素に解決されます。
+ステータスバーのような System UI の描画は取り除きます。
+ただし、画面に System UI しかないときは残します。
+セレクターの解決は共通の base 層で行います。
+曖昧なセレクターは、Maestro へ渡る前の段階で失敗します。
+
+各ジェスチャーは、許可リストから組み立てた、コマンドを 1 つだけ持つ Maestro フローになります。
+タップには `tapOn`、`doubleTapOn`、`longPressOn` を使います。
+そのほかに `swipe`、`inputText`、`eraseText`、`back` を許可します。
+タップにはすべて `retryTapIfNoChange: false` を付けます。
+付けないと、Maestro は画面が変わらなかったタップを繰り返します。
+ユニットテストは `launchApp`、`clearState`、`runFlow`、`repeat` を拒否します。
+これらのコマンドはアプリを初期化したり、操作を 2 回行ったりするおそれがあります。
+Maestro は長押しを固定の時間だけ保持します。
+ドライバーは `longPress` ステップの時間を記録しますが、操作には反映できません。
+
+Maestro のコマンドにない操作は、`adb shell` の補助経路で行います。
+
+| 操作 | 補助経路での実現方法 |
+|---|---|
+| `select`・`copy`・`paste` | `input keycombination` で送る Ctrl+A・Ctrl+C・Ctrl+V |
+| `press` | `input keyevent` で送るキー。繰り返しも 1 回の呼び出しにまとめる |
+| `openUrl`・`app:` | `am start` と、前面のアプリを確かめる activity のダンプ |
+
+補助経路は `uiautomator` も Bajutsu の常駐サーバーも動かしません。
+どちらも、Maestro の端末側ドライバーと UI Automation の接続を取り合うためです。
+環境が常駐サーバーを起動しないのも同じ理由です。
+
+### Maestro が応答しないとき
+
+Maestro への呼び出しの終わり方は 3 通りあり、それぞれに規則があります。
+
+| 終わり方 | 例 | ドライバーの扱い |
+|---|---|---|
+| リクエストが送られなかった | プロセスの起動に失敗 | transport を起動し直し、1 回だけ再試行 |
+| 送られたが応答がなかった | タイムアウト | 届いたものとして警告を記録し、再送しない |
+| Maestro がエラーを返した | フローの失敗 | Maestro のメッセージとともにステップが失敗 |
+
+応答がなかったジェスチャーは、端末に届いている可能性があります。
+再送すると操作が 2 回になり、以降のシナリオを壊しかねません。
+届かなかった場合でも、失うのは条件待ち 1 回分の失敗だけです。
+
+呼び出しの途中で終了した Maestro のプロセスは、端末側ドライバーに UI Automation の接続を握らせたままにすることがあります。
+その場合、transport は終了処理と同じく `am force-stop dev.mobile.maestro` を実行します。
+
+### 能力
+
+この actuator は、adb の能力集合から一部のトークンを除いて宣言します。
+除くのは、Maestro と並んで使える経路がないトークンです。
+
+| 除くトークン | 理由 |
+|---|---|
+| `pickerWheel`・`renderGrid` | 常駐サーバーが必要 |
+| `multiTouch` | 唯一の経路に root 化した端末が必要 |
+| `selectPhotos` | ピッカーをノードのパッケージで探すが、Maestro の hierarchy にはパッケージがない |
+| `deviceGroup` | メンバーごとに MCP サーバーが起動し、ビューアーのポートが衝突する |
+| `handleNotificationBanner` | Maestro の hierarchy でヘッズアップ通知を確認できるまで保留 |
+| `appTrace` | タグで絞った `logcat` で、このドライバーの区間処理は記録しない |
+
+これらを必要とするシナリオは、どのバックエンドでも同じように事前チェックで失敗します。
+serve の worker はこの actuator を公開しません。
+使えるのはローカルの `bajutsu run` だけです。
+
+### actuator の削除
+
+`tests/test_maestro_removal_ledger.py` は、パッケージの外で Maestro を名指しする行をすべて列挙します。
+新しい参照が現れると、このテストは失敗します。
+actuator を削除するには、パッケージとそのテストを削除します。
+次にこの節と台帳が列挙する行を削除し、`make check` を実行します。
 
 ## Flutter（ネイティブバックエンド経由）
 

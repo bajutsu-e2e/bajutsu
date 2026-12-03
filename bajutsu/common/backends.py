@@ -24,6 +24,7 @@ from bajutsu.common.devices.browsers import browser_launch
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.dom import DEFAULT_ID_ATTRIBUTES
 from bajutsu.common.drivers.fake import FakeDriver
+from bajutsu.common.opt_in_actuators import OPT_IN_ACTUATORS, opt_in_for, opt_in_platform
 
 if TYPE_CHECKING:
     from bajutsu.common.config import Effective
@@ -62,19 +63,22 @@ PLATFORMS: dict[str, tuple[str, ...]] = {
 # from its stability order. A future multi-actuator platform re-populates this table.
 COST_ORDER: dict[str, tuple[str, ...]] = {}
 
-# Every actuator the registry knows about (implemented or planned), de-duplicated in order.
+# Every actuator the registry knows about (implemented or planned), de-duplicated in order. The
+# opt-in actuators come last: requested by name, never by a platform token.
 KNOWN_ACTUATORS: tuple[str, ...] = tuple(
-    dict.fromkeys(a for actuators in PLATFORMS.values() for a in actuators)
+    dict.fromkeys([*(a for actuators in PLATFORMS.values() for a in actuators), *OPT_IN_ACTUATORS])
 )
 
 # Actuators with a driver today. Requesting a planned-but-absent one gives a
 # "not implemented yet" error instead of a generic failure.
-IMPLEMENTED: frozenset[str] = frozenset({"fake", "playwright", "xcuitest", "adb"})
+IMPLEMENTED: frozenset[str] = frozenset(
+    {"fake", "playwright", "xcuitest", "adb", *OPT_IN_ACTUATORS}
+)
 
 # Which executable backs each actuator (the coarse availability check). `fake` needs none;
 # `playwright` is a Python package (probed by import), not a PATH executable; `xcuitest` is gated
 # on `xcodebuild` in `default_available`.
-_EXECUTABLE = {"adb": "adb"}
+_EXECUTABLE = {"adb": "adb", "maestro": "maestro"}
 
 
 def _playwright_available() -> bool:
@@ -139,7 +143,9 @@ def backend_override(override: str, target_backend: list[str]) -> list[str]:
     if not token:
         return list(target_backend)
     platform = target_backend[0] if target_backend else ""
-    accepted = list(dict.fromkeys([platform, *PLATFORMS.get(platform, ()), "fake"]))
+    accepted = list(
+        dict.fromkeys([platform, *PLATFORMS.get(platform, ()), *opt_in_for(platform), "fake"])
+    )
     if token not in accepted:
         raise ValueError(
             f"--backend {override!r} does not match the target's platform {platform!r}: "
@@ -244,6 +250,10 @@ def capabilities_for(actuator: str) -> frozenset[str]:
         from bajutsu.common.drivers.adb import AdbDriver
 
         return AdbDriver.CAPABILITIES
+    if actuator == "maestro":
+        from bajutsu.common.drivers.maestro import MaestroDriver
+
+        return MaestroDriver.CAPABILITIES
     if actuator in KNOWN_ACTUATORS:
         raise NotImplementedError(
             f"backend {actuator!r} is planned but not implemented yet (see docs/vision.md)"
@@ -274,6 +284,10 @@ def host_os_for(actuator: str) -> frozenset[str] | None:
         from bajutsu.common.drivers.adb import AdbDriver
 
         return AdbDriver.HOST_OS
+    if actuator == "maestro":
+        from bajutsu.common.drivers.maestro import MaestroDriver
+
+        return MaestroDriver.HOST_OS
     raise ValueError(f"unknown or unimplemented backend: {actuator!r}")
 
 
@@ -649,6 +663,13 @@ def make_driver(
             api_level=api_level,
             launched_at=launched_at,
         )
+    if actuator == "maestro":
+        # Reads and acts through Maestro, so none of the resident channel's endpoints apply.
+        from bajutsu.common.drivers.maestro import make_maestro_driver
+
+        if not package:
+            raise ValueError("maestro backend requires the target's package (subject.id)")
+        return make_maestro_driver(udid, package=package)
     if actuator == "fake":
         return FakeDriver([])
     if actuator == "xcuitest":
@@ -715,7 +736,7 @@ def platform_of(actuator: str) -> str | None:
 
     Lets config derive a target's platform from its backend (BE-0009 Slice 4).
     """
-    return _platform_of(actuator, PLATFORMS)
+    return _platform_of(actuator, PLATFORMS) or opt_in_platform(actuator)
 
 
 def evidence_backends(

@@ -40,6 +40,7 @@ from bajutsu.common.capability.command_policy import (
     NamedCommand,
 )
 from bajutsu.common.config.schema import DeviceProvider
+from bajutsu.common.opt_in_actuators import OPT_IN_ACTUATORS
 
 DEFAULT_WORKER_CONFIG = Path(__file__).with_name("worker.yaml")
 
@@ -275,9 +276,11 @@ class WorkerCapability(BaseModel):
     @field_validator("drivers")
     @classmethod
     def _known_drivers(cls, value: tuple[str, ...]) -> tuple[str, ...]:
-        unknown = sorted(set(value) - IMPLEMENTED)
+        # An opt-in actuator has no route tokens, so a worker that listed it would advertise nothing.
+        offerable = IMPLEMENTED - set(OPT_IN_ACTUATORS)
+        unknown = sorted(set(value) - offerable)
         if unknown:
-            raise ValueError(f"unknown driver(s) {unknown}; expected any of {sorted(IMPLEMENTED)}")
+            raise ValueError(f"unknown driver(s) {unknown}; expected any of {sorted(offerable)}")
         return value
 
     @model_validator(mode="after")

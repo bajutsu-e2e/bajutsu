@@ -23,6 +23,7 @@ from bajutsu.common.capability.worker_capability import (
     load_worker_capability,
     parse_worker_capability,
 )
+from bajutsu.common.opt_in_actuators import OPT_IN_ACTUATORS
 from bajutsu.common.scenario import Scenario
 
 
@@ -43,7 +44,8 @@ def test_default_file_is_a_local_worker_with_every_driver() -> None:
     cap = load_worker_capability()
     assert cap.environment == "local"
     assert cap.is_local
-    assert set(cap.drivers) == backends.IMPLEMENTED
+    # An opt-in actuator is reached only by name on a local run, so a worker never advertises it.
+    assert set(cap.drivers) == backends.IMPLEMENTED - set(OPT_IN_ACTUATORS)
     assert cap.max_job_concurrency == 1
     assert cap.max_targets_per_job is None
     assert DEFAULT_WORKER_CONFIG.is_file()
@@ -86,6 +88,7 @@ def test_a_device_farm_host_hands_every_platform_its_preinstalled_device() -> No
         ("version: 2\ndrivers: [fake]\n", "version"),
         ("drivers: [fake]\n", "version"),
         ("version: 1\ndrivers: [selenium]\n", "unknown driver(s) ['selenium']"),
+        ("version: 1\ndrivers: [maestro]\n", "unknown driver(s) ['maestro']"),
         (
             "version: 1\nenvironment: saucelabs\ndrivers: [fake]\n",
             "unknown environment 'saucelabs'",

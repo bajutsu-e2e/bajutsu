@@ -48,6 +48,7 @@ from bajutsu.common.evidence.network import NetworkExchange, _no_transitions
 from bajutsu.common.evidence.patterns import PatternCounter
 from bajutsu.common.evidence.redaction import Redactor
 from bajutsu.common.evidence.sink import RunArtifactWriter, prepare_run_dir
+from bajutsu.common.opt_in_actuators import host_actuator
 from bajutsu.common.orchestrator import (
     AlertGuardConfig,
     Clock,
@@ -2004,7 +2005,7 @@ def _step_value_problems(actuator: str | None, s: Scenario) -> str:
     The capability check admits a step by kind; this one reads its values. Only the Android demo
     mode narrows a step's values today, and it would otherwise accept a value it then ignores.
     """
-    if actuator != "adb":
+    if host_actuator(actuator) != "adb":
         return ""
     return "; ".join(capability_preflight.android_status_bar_problems(s))
 

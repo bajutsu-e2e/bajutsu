@@ -541,7 +541,7 @@ It does not resolve through frame-center coordinates.
 
 ## adb (Android)
 
-The adb backend is headless and coordinate-based, and it is the only coordinate backend.
+The adb backend is headless and coordinate-based.
 With no
 semantic tap, the abstraction resolves **id → frame center → coordinate tap**.
 Implementation:
@@ -1120,6 +1120,116 @@ It ends the block with its reason, not the run.
 Three causes are common.
 The socket is missing, CDP returns an error, or an app restart closes the socket.
 The reason for a missing socket names the helper above.
+
+## Maestro, an opt-in Android actuator
+
+The `maestro` actuator drives an Android device through [Maestro](https://github.com/mobile-dev-inc/maestro).
+The actuator serves an experiment.
+A run uses it when asked by name with `--backend maestro`.
+`--backend android` keeps resolving to `adb`, because the actuator stays out of `PLATFORMS`.
+A small table in `common/opt_in_actuators.py` maps it to the `android` platform.
+The same table names `adb` as the actuator whose environment it shares.
+Implementation: `common/drivers/maestro/`.
+
+### Selecting a transport
+
+Every Maestro call goes through one transport interface, and two transports provide it.
+One is the command-line interface (CLI).
+The other is the Model Context Protocol (MCP) server that Maestro ships.
+The variable `BAJUTSU_MAESTRO_TRANSPORT` picks one.
+
+| Value | Entry point | Screen read | Tap |
+|---|---|---|---|
+| `mcp` (default) | One long-lived `maestro mcp` server, spoken to over its standard input | about 0.1 seconds | about 0.9 seconds |
+| `cli` | One `maestro` process per call | 4 to 6 seconds | 6 to 8 seconds |
+
+The CLI pays for a Java Virtual Machine (JVM) start on every call.
+It pays for a Maestro driver start as well.
+The MCP server pays both once.
+The server also opens a web viewer at port 9999 on every start.
+A machine runs one MCP transport at a time for that reason.
+
+### Prerequisites
+
+- **The `maestro` CLI on `PATH`.**
+  Install it from Maestro's own Homebrew tap, `mobile-dev-inc/tap`.
+  Homebrew's core `maestro` formula installs an unrelated product.
+- **The device on the default adb server.**
+  Maestro looks a serial up at port 5037 alone.
+  It ignores `ANDROID_ADB_SERVER_PORT`.
+  The driver checks the serial before it starts Maestro.
+  A missing serial ends the run with a setup error.
+  Without the check, Maestro probes the emulator ports and can wait on a console port forever.
+
+Every Maestro process starts with `MAESTRO_CLI_NO_ANALYTICS` and `MAESTRO_DISABLE_UPDATE_CHECK` set.
+A run then depends on neither network call.
+
+### Reading and acting
+
+`query()` reads Maestro's view hierarchy.
+The adb backend's own parser maps it to `Element` values.
+A scenario resolves the same element on either actuator.
+The mapper drops what System UI draws, such as the status bar, unless nothing else is on screen.
+Selector resolution stays in the shared base layer.
+An ambiguous selector fails before Maestro sees it.
+
+Each gesture becomes a Maestro flow holding one command, built from an allowlist.
+The allowlist holds `tapOn`, `doubleTapOn`, and `longPressOn` for taps.
+It also holds `swipe`, `inputText`, `eraseText`, and `back`.
+Every tap carries `retryTapIfNoChange: false`.
+Maestro otherwise repeats a tap that changed nothing.
+A unit test refuses `launchApp`, `clearState`, `runFlow`, and `repeat`.
+Each of those could reset the app or act twice.
+Maestro holds a long press for its own fixed time.
+The driver records a `longPress` step's duration but cannot apply it.
+
+What Maestro's commands lack goes through an `adb shell` side channel:
+
+- `select` sends Ctrl+A with `input keycombination`.
+  `copy` and `paste` send Ctrl+C and Ctrl+V the same way.
+- `press` sends its key with `input keyevent`, every repetition in one call.
+- `openUrl` and `app:` use `am start`, and the activity dump confirms the app in front.
+
+The side channel never runs `uiautomator` or Bajutsu's resident server.
+Both would contend with Maestro's on-device driver for the one UI automation connection.
+The environment skips the resident server for the same reason.
+
+### When Maestro does not answer
+
+A call into Maestro ends one of three ways, and each has its own rule:
+
+- **The request never left**, such as a process that never started.
+  The driver restarts the transport and retries once.
+- **The request left, and no reply came**, such as a timeout.
+  The gesture may have landed.
+  The driver logs a warning and carries on as if it did, and never resends it.
+- **Maestro replied with an error.**
+  The step fails with Maestro's message.
+
+A Maestro process that ends mid-call can leave its on-device driver holding UI automation.
+The transport then runs `am force-stop dev.mobile.maestro`, as it does at teardown.
+
+### Capabilities
+
+The actuator declares the adb set minus the tokens that have no route beside Maestro:
+
+- `pickerWheel` and `renderGrid`, which need the resident server.
+- `multiTouch`, whose one route needs a rooted device.
+- `selectPhotos`, which finds the picker by each node's package. Maestro's hierarchy has none.
+- `deviceGroup`, which would start one MCP server per member against one viewer port.
+- `handleNotificationBanner`, until someone sees a heads-up banner in Maestro's hierarchy.
+- `appTrace`, a tag-filtered `logcat` that this driver's intervals do not record.
+
+A scenario that needs one of these fails in preflight, as on any backend.
+A serve worker does not advertise the actuator.
+It runs from a local `bajutsu run` alone.
+
+### Removing the actuator
+
+`tests/test_maestro_removal_ledger.py` lists every line outside the package that names Maestro.
+It fails when a new reference appears.
+To remove the actuator, delete the package and its tests.
+Delete this section and the lines the ledger lists, then run `make check`.
 
 ## Flutter (via the native backends)
 

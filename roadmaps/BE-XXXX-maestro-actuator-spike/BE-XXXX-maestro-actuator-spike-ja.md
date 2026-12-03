@@ -7,8 +7,9 @@
 |---|---|
 | 提案 | [BE-XXXX](BE-XXXX-maestro-actuator-spike-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **実装中** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| 実装 PR | 未定。プルリクエストを開いた後に記入します |
 | トピック | ドライバとバックエンドのアーキテクチャ |
 <!-- /BE-METADATA -->
 
@@ -115,13 +116,13 @@ Maestro の flow ファイルを Bajutsu のシナリオとして取り込む機
 
 `bajutsu/common/backends.py` は、platform を actuator の一覧へ、安定性の順に展開します。`maestro` はこの展開に加えず、`PLATFORMS["android"]` は `adb` だけを持ち続けます。Android の候補が 2 つになると、デフォルトが変わってしまうからです。BE-0240 のシナリオ単位の選択は、最後の候補をもっとも豊かなものとみなして昇格します。その最後の候補は、機能の少ない `maestro` になります。
 
-代わりに、任意利用の actuator の小さな表で、`maestro` を `android` の platform に対応させます。`KNOWN_ACTUATORS`、`backend_override`、`platform_of` がこの表を読みます。`--backend maestro` は解決でき、`--backend android` から `maestro` は見えません。この表は、排除の台帳に 1 行を加えます。
+代わりに、任意利用の actuator の小さな表で、`maestro` を `android` の platform に対応させます。`KNOWN_ACTUATORS`、`backend_override`、`platform_of` がこの表を読みます。この表は driver のパッケージの外、`bajutsu/common/opt_in_actuators.py` に置きます。`--backend maestro` は解決でき、`--backend android` から `maestro` は見えません。同じモジュールの `host_actuator` は、`maestro` を `adb` に対応させます。preflight、設定、pipeline、doctor の各モジュールは、これまで actuator の名前を `"adb"` と比べていました。いまは `host_actuator(name)` と比べるため、どのモジュールも `maestro` を名指ししません。サーバーが標準で起動する worker は、任意利用の actuator を公開しません。
 
-起動、権限、デバイス制御、証跡の取得は、`Driver` のインタフェースを通りません。これらは environment（`AndroidEnvironment`）の仕事です。environment は adb ベースのまま残し、新しい actuator が再利用します。手順 5 で、常駐サーバーなしにこの environment がどこまで動くかを確かめます。立ち上げがサーバーに依存していれば、サーバーを省く薄いサブクラスを加えます。親クラスは変えません。
+起動、権限、デバイス制御、証跡の取得は、`Driver` のインタフェースを通りません。これらは environment（`AndroidEnvironment`）の仕事です。environment は adb ベースのまま残し、新しい actuator が再利用します。立ち上げが常駐サーバーを起動するため、手順 5 でサブクラス `MaestroEnvironment` を加えました。このサブクラスは常駐サーバーを省き、終了時に自分で作った driver を閉じます。親クラスは変えません。
 
 設定のスキーマにはフィールドを加えません。環境変数 `BAJUTSU_MAESTRO_TRANSPORT`（`cli` または `mcp`）でトランスポートを選びます。この切り替えは実験のためのもので、アプリごとの設定ではありません。スキーマに触れなければ、排除のときに設定の移行が要りません。
 
-Maestro のプロセスは、必ず `MAESTRO_CLI_NO_ANALYTICS` と `MAESTRO_DISABLE_UPDATE_CHECK` を設定して起動します。この 2 つで分析とアップデート確認が止まり、実行はどちらの通信にも左右されなくなります。driver は、`maestro --version` の結果を実行の manifest にも記録します。
+Maestro のプロセスは、必ず `MAESTRO_CLI_NO_ANALYTICS` と `MAESTRO_DISABLE_UPDATE_CHECK` を設定して起動します。この 2 つで分析とアップデート確認が止まり、実行はどちらの通信にも左右されなくなります。driver は、`maestro --version` の結果を `maestro_version()` で返します。
 
 ### トランスポートの境界
 
@@ -139,7 +140,7 @@ Maestro へのアクセスは、すべて 1 つの `Protocol` を通します。
 
 mapper が、生の階層を `Element` の値へ変換します。各値は、識別子、ラベル、traits、frame を持ちます。Maestro は、`hierarchy` と `inspect_screen` の JSON スキーマを公開していません。手順 0 で実際の出力を `tests/fixtures/maestro/` に fixture としてコミットしたので、mapper はこれに合わせて書きます。2 つの入口は、別々の形式を使います。CLI は属性名をそのまま出力します。`inspect_screen` は、`rid` や `txt` のように属性名を略し、明示したデフォルトと同じ値を省きます。mapper は、両方を 1 つの形にそろえます。
 
-各ノードは、`resource-id`、`text`、`accessibilityText` を持ちます。`hintText`、`bounds`、`class` も持ちます。状態を表すフラグは `clickable`、`enabled`、`focused` で、ほかに `checked`、`selected`、`scrollable` があります。パッケージ名を持つノードはありません。そのため、前面のアプリの確認には、シェルの経路で `dumpsys window` を読みます。階層にはシステムの UI も含まれ、手順 0 ではステータスバーと開いた通知シェードを確認しました。
+各ノードは、`resource-id`、`text`、`accessibilityText` を持ちます。`hintText`、`bounds`、`class` も持ちます。状態を表すフラグは `clickable`、`enabled`、`focused` で、ほかに `checked`、`selected`、`scrollable` があります。パッケージ名を持つノードはありません。そのため、前面のアプリの確認には、シェルの経路で `dumpsys activity activities` を読みます。階層にはシステムの UI も含まれ、手順 0 ではステータスバーと開いた通知シェードを確認しました。
 
 selector の解決は、共通の基底層に残します。`resolve_unique` は、曖昧な一致や一致なしを、他のすべての backend と同じように失敗させます。Maestro が候補を選ぶことはありません。
 
@@ -147,9 +148,9 @@ selector の解決は、共通の基底層に残します。`resolve_unique` は
 
 この actuator は `SEMANTIC_TAP` を宣言しません。共通の基底層が selector を frame に解決し、`tap_point` を呼びます。操作は、命令を 1 つだけ持つ flow になります。YAML は、許可リストにもとづくビルダーモジュールが生成します。ユニットテストは、ビルダーの出力に `launchApp`、`clearState`、`runFlow`、`repeat` が含まれないことを検証します。これらの命令は、タップの副作用として、テスト対象のアプリを変えてしまうからです。`tapOn` には必ず `retryTapIfNoChange: false` を付け、同じテストで検証します。タップを再試行すると、1 回だけ届けるという規則を破るからです。flow の先頭の `appId` は、ビルダーが対象の設定から書き込みます。そのため、driver がアプリ名を持つことはありません。
 
-許可リストでは、driver の各メソッドに、flow の命令を 1 つずつ対応させます。`tap_point(p)` は、`point: "x,y"` を付けた `tapOn` です。`double_tap` と `long_press` は、解決した中心に対する `doubleTapOn` と `longPressOn` です。`swipe` と `scroll` は、始点と終点と長い所要時間を付けた `swipe` です。所要時間を長くして、スクロールを非慣性に保ちます（BE-0326）。`type_text` は `inputText` です。Maestro 2.7.0 以降は、独自の入力メソッドでマルチバイト文字も入力します。`delete_text` は `eraseText`、`back` は `back` に対応します。`press_key` は、Enter、Backspace、Escape、Tab と矢印キーに対する `pressKey` です。そのほかのキーは、シェルの経路を通します。手順 0 では、`tapOn`、`inputText`、`scrollUntilVisible`、`extendedWaitUntil` を Maestro 2.13.0 で動かしました。許可リストのそのほかの命令は、手順 6 で、導入したバージョンに対して動かします。
+許可リストでは、driver の各メソッドに、flow の命令を 1 つずつ対応させます。`tap_point(p)` は、`point: "x,y"` を付けた `tapOn` です。`double_tap` と `long_press` は、解決した中心に対する `doubleTapOn` と `longPressOn` です。Maestro は長押しを固定の時間だけ保つため、driver は指定された時間を記録しますが、その時間どおりには押せません。`swipe` と `scroll` は、始点と終点と長い所要時間を付けた `swipe` です。所要時間を長くして、スクロールを非慣性に保ちます（BE-0326）。`type_text` は `inputText` です。Maestro 2.7.0 以降は、独自の入力メソッドでマルチバイト文字も入力します。`delete_text` は `eraseText`、`back` は `back` に対応します。`press_key` は、どのキーもシェルの経路を通します。`input keyevent` を 1 回呼べば、ステップが求める回数だけキーを押せます。Maestro では 1 回押すごとに flow が 1 つ要ります。手順 0 では、`tapOn`、`inputText`、`scrollUntilVisible`、`extendedWaitUntil` を Maestro 2.13.0 で動かしました。許可リストのそのほかの命令は、手順 6 で、導入したバージョンに対して動かします。
 
-Maestro の命令にない操作は、シェルの経路が受け持ちます。この経路は、UI 自動化の接続を使わない `adb shell` の命令だけを実行します。テキスト選択は `input keycombination`、そのほかのキーは `input keyevent` です。URL を開く操作とアプリの切り替えは `am start` です。前面のアプリの確認は `dumpsys window`、後始末は `am force-stop dev.mobile.maestro` です。この経路は `uiautomator` を実行せず、Bajutsu の常駐サーバーも起動しません。どちらも Maestro と接続を取り合うからです。シェルの命令の許可リストは、ユニットテストで固定します。
+Maestro の命令にない操作は、シェルの経路が受け持ちます。この経路は、UI 自動化の接続を使わない `adb shell` の命令だけを実行します。テキスト選択は `input keycombination`、そのほかのキーは `input keyevent` です。URL を開く操作とアプリの切り替えは `am start` です。前面のアプリの確認は `dumpsys activity activities`、後始末は `am force-stop dev.mobile.maestro` です。この経路は `uiautomator` を実行せず、Bajutsu の常駐サーバーも起動しません。どちらも Maestro と接続を取り合うからです。シェルの命令の許可リストは、ユニットテストで固定します。
 
 トランスポートの呼び出しは、3 通りのどれかで終わります。driver は、それぞれを別に扱います。この規則は、BE-0339 が `adb` actuator で定めたものと同じです。
 
@@ -161,21 +162,21 @@ Maestro の命令にない操作は、シェルの経路が受け持ちます。
 
 ### capability の宣言
 
-この actuator は、`adb` の capability 集合から出発し、Maestro と並べて動かす経路のないトークンを除きます。除くトークンは次の 3 群です。
+この actuator は、`adb` の capability 集合から出発し、Maestro と並べて動かす経路のないトークンを除きます。除くトークンは次の 6 群です。
 
-1 群目は、常駐サーバーのほかに経路のない `PICKER_WHEEL` と `RENDER_GRID` です。2 群目は `MULTI_TOUCH` です。Maestro と並べて動かす経路は root を要し、この実験は root を前提にしません。3 群目は `HANDLE_NOTIFICATION_BANNER` です。手順 0 で確かめられたのは通知シェードまでで、通知バナーはまだです。手順 6 で Maestro の階層に通知バナーが現れると確かめるまで除きます。
+1 群目は、常駐サーバーのほかに経路のない `PICKER_WHEEL` と `RENDER_GRID` です。2 群目は `MULTI_TOUCH` です。Maestro と並べて動かす経路は root を要し、この実験は root を前提にしません。3 群目は `HANDLE_NOTIFICATION_BANNER` です。手順 0 で確かめられたのは通知シェードまでで、通知バナーはまだです。Maestro の階層に通知バナーが現れると確かめるまで除きます。手順 6 のエミュレーターにも、通知バナーを出すボタンのない古い showcase が入っていました。4 群目は `SELECT_PHOTOS` です。写真の picker を探すには各ノードのパッケージ名が要りますが、Maestro の階層にはパッケージ名がありません。5 群目は `DEVICE_GROUP` です。メンバーごとに MCP サーバーを起動することになり、どのサーバーも同じポートでビューアーを開きます。6 群目は `APP_TRACE` です。`adb` の actuator は、タグで絞った `logcat` として独自の区間処理で記録します。新しい driver の区間処理は、動画と端末のログだけを扱います。
 
-`TEXT_SELECTION`、`OPEN_URL`、`APP_CONTEXT` は残します。`SELECT_PHOTOS`、`DEVICE_GROUP`、`press` のキーのトークンもすべて残します。いずれも、Maestro の命令かシェルの経路が受け持ちます。
+`TEXT_SELECTION`、`OPEN_URL`、`APP_CONTEXT` は残します。`press` のキーのトークンもすべて残します。いずれも、Maestro の命令かシェルの経路が受け持ちます。
 
 `adb` の集合は、もともと `SEMANTIC_TAP`、`HANDLE_SYSTEM_ALERT`、`network` を持っていません。新しい集合にも、これらはありません。`network` のトークンはネイティブな観測を意味し、どちらの actuator も提供しません。`request` のアサーションは、アプリ側のコレクターが受け持つため、引き続き動きます。
 
-読み取り、スクリーンショット、証跡のトークンは宣言したまま残します。`QUERY`、`ELEMENTS`、`SCREENSHOT`、`VIDEO`、`DEVICE_LOG`、`APP_TRACE` です。デバイス制御と権限のトークンも、environment が提供するものは残します。手順 4 で各トークンを実装と照らし合わせ、driver を通るものは除きます。除いたトークンを必要とするステップは、他の backend と同じく、実行の開始前に preflight で失敗します。
+読み取り、スクリーンショット、証跡のトークンは宣言したまま残します。`QUERY`、`ELEMENTS`、`SCREENSHOT`、`VIDEO`、`DEVICE_LOG` です。デバイス制御と権限のトークンも残します。environment が driver の外で、adb を使って提供するからです。除いたトークンを必要とするステップは、他の backend と同じく、実行の開始前に preflight で失敗します。
 
 ### 比較ハーネス
 
 `ondevice` マーカー付きのテストモジュールを 1 つ用意します。起動済みのエミュレーターで動かし、3 種類の測定を報告します。CLI のコマンドも Makefile のターゲットも追加しないため、排除のときはモジュールを削除するだけで済みます。
 
-**遅延。** `query()` と `tap_point` を、各トランスポートと `adb` で 30 回ずつ実行します。p50 と p95 を表にして出します。合否の閾値は設けません。
+**遅延。** `query()` と `tap_point` を、MCP のトランスポートと `adb` で 30 回ずつ実行します。CLI のトランスポートは 1 回に数秒かかるため、5 回にとどめます。`adb` の行はダンプの経路で測ります。常駐サーバーは Maestro と接続を取り合うからです。p50 と p95 を表にして出します。合否の閾値は設けません。
 
 **読み取りの純粋性。** 静止した画面で `query()` を 20 回続けて呼びます。20 個の要素リストは、すべて一致しなければなりません。
 
@@ -187,9 +188,9 @@ Maestro の命令にない操作は、シェルの経路が受け持ちます。
 
 ### actuator の排除
 
-排除の手間は設計上の目標であるため、テストで固定します。結合点は 4 つあります。1 つ目は、新しいパッケージ `bajutsu/common/drivers/maestro/` です。2 つ目は、`backends.py` の任意利用の actuator の表です。3 つ目は、`adb` を文字列で名指ししている各モジュールの、1 行か 2 行です。`factories.py` が代表で、preflight、設定、要件、doctor の各モジュールにも同様の分岐があります。4 つ目は、ドキュメントの節です。
+排除の手間は設計上の目標であるため、テストで固定します。結合点は 4 つあります。1 つ目は、新しいパッケージ `bajutsu/common/drivers/maestro/` です。2 つ目は、`bajutsu/common/opt_in_actuators.py` の任意利用の actuator の表と、それを読む `backends.py` の行です。3 つ目は、`factories.py` とプロビジョニングの要件に 1 つずつある分岐です。preflight、設定、pipeline、doctor の各モジュールは `host_actuator` を読むため、変更は要りません。4 つ目は、ドキュメントの節です。
 
-手順 5 で、該当する行をすべて数え上げ、台帳としてテストの中に記録します。このテストは、`bajutsu/` のパッケージ外で `maestro` という語を検索し、結果が台帳と食い違えば失敗します。パッケージ外に新しい参照が増えると、その結合に見合う価値があると誰かが判断するまで、ゲートが通りません。
+手順 5 で、該当する行をすべて数え上げ、21 行を台帳としてテストの中に記録しました。このテストは、`bajutsu/` のパッケージ外で `maestro` という語を検索し、結果が台帳と食い違えば失敗します。パッケージ外に新しい参照が増えると、その結合に見合う価値があると誰かが判断するまで、ゲートが通りません。
 
 actuator を排除するには、パッケージと台帳の行を削除します。新しいテストとドキュメントの節も削除します。最後に `make check` を実行します。BE-0290 が idb の actuator を廃止したときも、同じ経路をたどりました。
 
@@ -234,7 +235,7 @@ CLI は、呼び出しのたびに JVM と端末側 driver を起動します。
 
 **手順 5、登録とドキュメント。** actuator を登録し、environment を再利用します。台帳のテストを加え、doctor と両言語のドキュメントを更新します。ファイルは、`backends.py`、台帳に載るその他のファイル、`docs/drivers.md` と `docs/ja/` の対応ファイルです。`--backend maestro` が actuator に解決され、台帳のテストが通り、`make check` が緑になれば完了です。前提は手順 3 と手順 4 です。
 
-**手順 6、端末上のハーネス。** 適合性、べき等性、遅延の検査を加えます。検査は `tests/ondevice/` の下のモジュールに置きます。エミュレーターでハーネスが動き、表と結果が進捗ログに記録されれば完了です。前提は手順 3 と手順 5 です。
+**手順 6、端末上のハーネス。** 適合性、べき等性、遅延の検査を加えます。検査は、ほかの端末上のモジュールと並べて `tests/test_maestro_ondevice_android.py` に置きます。エミュレーターでハーネスが動き、表と結果が進捗ログに記録されれば完了です。前提は手順 3 と手順 5 です。
 
 手順 6 のあとで、メンテナーは 3 つの判断のどれかを、本項目の進捗ログに記録します。1 つ目は、範囲内のケースでトランスポートを採用することです。2 つ目は、actuator を任意利用の脇道として残すことです。3 つ目は、上の排除の手順に従う別の変更で取り除くことです。
 
@@ -263,18 +264,28 @@ CLI は、呼び出しのたびに JVM と端末側 driver を起動します。
 > ともに記録します。
 
 - [x] 手順 0：Maestro を調査し、出力の fixture をコミットする
-- [ ] 手順 1：トランスポートの境界、flow のビルダー、エラー
-- [ ] 手順 2：階層の mapper
-- [ ] 手順 3：CLI と MCP のトランスポート
-- [ ] 手順 4：`MaestroDriver`、capability 集合、preflight の計数
-- [ ] 手順 5：登録、台帳のテスト、doctor、ドキュメント
-- [ ] 手順 6：端末上の適合性、べき等性、遅延のハーネス
+- [x] 手順 1：トランスポートの境界、flow のビルダー、エラー
+- [x] 手順 2：階層の mapper
+- [x] 手順 3：CLI と MCP のトランスポート
+- [x] 手順 4：`MaestroDriver`、capability 集合、preflight の計数
+- [x] 手順 5：登録、台帳のテスト、doctor、ドキュメント
+- [x] 手順 6：端末上の適合性、べき等性、遅延のハーネス
 
 ログは次のとおりです。
 
 - 2026-12-03：Bajutsu の runner の置き換えではなく、引き返せる実験として提案をまとめた。preflight の計数では、showcase の 93 本のうち 78 本が宣言した capability 集合に収まった。
 - 2026-12-03：cli-2.13.0 時点の Maestro のソースを確かめ、不足の一覧を正した。URL を開く操作、アプリの切り替え、写真の選択、マルチバイト文字の入力には Maestro の命令がある。テキスト選択とそのほかのキーは、シェルの命令として Maestro と並べて動く。actuator の集合をこれに合わせて広げ、93 本のうち 90 本が収まるようになった。picker と root のない端末での 2 本指のジェスチャは、引き続き扱えない。
 - 2026-12-03：手順 0 をエミュレータで実施し、fixture をコミットした。MCP トランスポートは、中央値で画面の読み取りに 0.09 秒、タップに 0.89 秒かかった。CLI は 1 回あたり 5〜8 秒かかった。終了させた Maestro のプロセスは、UI 自動化の接続を持った driver を残したため、トランスポートの境界に後始末を加えた。Maestro が端末に届くのは、ポート 5037 の adb サーバー経由だけである。詳細は「手順 0 でわかったこと」にある。
+- 2026-12-03：手順 1 から手順 5 を 1 つの変更にまとめた。actuator は `--backend maestro` で解決され、`--backend android` では解決されない。パッケージの外でこの actuator を名指しする 21 行は、台帳のテストで固定した。`adb` の actuator が実行できる showcase のシナリオ 93 件のうち、preflight を通るのは 88 件である。picker が 2 件、写真の選択が 2 件、2 本指のジェスチャーが 1 件で足りない。写真の選択を除いたため、90 件から減った。
+- 2026-12-03：手順 6 を、Android 15 のエミュレーターと Maestro 2.13.0 で実施した。20 回続けた読み取りは、すべて同じ要素の一覧を返した。50 回のタップで、カウンターはちょうど 50 増えた。要求の送信直後に断ち切ったタップは、5 回中 5 回とも反映されなかった。どの回もトランスポートが `MaestroActUncertain` を送出し、driver は再送しなかった。許可リストの命令は、マルチバイト文字の入力を含めてすべて動いた。遅延は次の表のとおりで、単位は秒である。
+
+  | actuator | 回数 | 読み取り p50 | 読み取り p95 | タップ p50 | タップ p95 |
+  |---|---|---|---|---|---|
+  | `maestro`、MCP | 30 | 0.22 | 0.42 | 1.13 | 1.48 |
+  | `maestro`、CLI | 5 | 5.67 | 7.89 | 8.89 | 9.88 |
+  | `adb`、ダンプの経路 | 30 | 2.13 | 2.28 | 0.05 | 0.05 |
+
+  MCP サーバーは 2 回、30 秒のあいだ応答しなくなった。1 回目は長押しの直後である。2 回目は遅延の計測中で、全テストがマシンに負荷をかけていた。このときは起動し直したサーバーも止まり、driver は 1 回の再試行の後に読み取りを失敗させた。負荷のないマシンで再実行すると通った。3 つの結論のどれを採るかは、まだメンテナーが決めていない。
 
 ## 参考
 

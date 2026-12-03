@@ -41,6 +41,12 @@ def environment_for(
         # The Android environment drives adb (its own `argv -> stdout` runner), not simctl, so the
         # simctl-typed `env_run` does not apply — it uses adb's default runner.
         return AndroidEnvironment(actuator, udid, provision=provision)
+    if actuator == "maestro":
+        # The Android environment without the resident server, which would contend with Maestro's
+        # own driver for UI automation. Imported here so the opt-in package stays off the default path.
+        from bajutsu.common.drivers.maestro.environment import MaestroEnvironment
+
+        return MaestroEnvironment(actuator, udid, provision=provision)
     if actuator == "fake":
         return FakeEnvironment(actuator, udid, env_run)
     if actuator == "xcuitest":

@@ -28,6 +28,7 @@ from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Literal
 
 from bajutsu.common.drivers import base
+from bajutsu.common.opt_in_actuators import host_actuator
 
 if TYPE_CHECKING:
     from bajutsu.common.config import Effective
@@ -135,7 +136,7 @@ def route_for(actuator: str | None, eff: Effective, udid_spec: str = "booted") -
     device — so the route and the capability set always describe the same environment. The `fake`
     backend has no route: it applies nothing, so it has nothing to refuse.
     """
-    if actuator == "adb":
+    if host_actuator(actuator) == "adb":
         from bajutsu.common.config import AndroidConfig
 
         cfg = eff.platform_config

@@ -22,6 +22,7 @@ from bajutsu.common.config import (
 )
 from bajutsu.common.devices import errors as device_errors
 from bajutsu.common.drivers import base
+from bajutsu.common.opt_in_actuators import host_actuator
 from bajutsu.serve.operations._common import _device_args
 from bajutsu.serve.state import ServeState
 
@@ -107,7 +108,7 @@ def doctor_check(
     # Simulators), so a target with no device/emulator is not reported `ok: true` — the same
     # `booted_count` the CLI doctor passes. Web / fake ignore it inside `runnability`.
     def booted_count() -> int:
-        if actuator == "adb":
+        if host_actuator(actuator) == "adb":
             return len(adb.booted_serials())
         # Reads booted state through state.simctl so this never shells out on a host without
         # Xcode (and so tests can inject the device list). Only the iOS family uses it.

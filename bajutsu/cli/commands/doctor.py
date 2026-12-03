@@ -50,6 +50,7 @@ from bajutsu.common.devices import errors as device_errors
 from bajutsu.common.devices.facts import DeviceFacts
 from bajutsu.common.doctor import DoctorProbeError, probe_screen, render, score
 from bajutsu.common.drivers import base
+from bajutsu.common.opt_in_actuators import host_actuator
 from bajutsu.common.platform_lifecycle.environments.xcuitest import (
     HOST_ADDRESS_ENV,
     HostAddressError,
@@ -468,7 +469,7 @@ def doctor(
     # panel reports the same set (BE-0199).
     def booted_count() -> int:
         # Android counts attached adb devices; the iOS backends count booted Simulators.
-        if actuator == "adb":
+        if host_actuator(actuator) == "adb":
             return len(_adb.booted_serials())
         return len(_simctl.booted_udids())
 

@@ -7,8 +7,9 @@
 |---|---|
 | Proposal | [BE-XXXX](BE-XXXX-maestro-actuator-spike.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **In progress** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Implementing PR | Pending; filled in once the pull request is open |
 | Topic | Driver & backend architecture |
 <!-- /BE-METADATA -->
 
@@ -119,13 +120,13 @@ Importing Maestro flow files as Bajutsu scenarios stays out of this item. That i
 
 `bajutsu/common/backends.py` resolves a platform to its actuators in stability order. The `maestro` actuator stays out of that expansion, so `PLATFORMS["android"]` keeps `adb` alone. A second Android candidate would change the default. The scenario-aware selection of BE-0240 escalates to the last candidate as the richest. That candidate would be `maestro`, the poorer one.
 
-A small table of opt-in actuators maps `maestro` to the `android` platform instead. `KNOWN_ACTUATORS`, `backend_override`, and `platform_of` read that table. `--backend maestro` then resolves, while `--backend android` never sees `maestro`. The table adds one line to the removal ledger.
+A small table of opt-in actuators maps `maestro` to the `android` platform instead. It lives in `bajutsu/common/opt_in_actuators.py`, outside the driver package. `KNOWN_ACTUATORS`, `backend_override`, and `platform_of` read that table. `--backend maestro` then resolves, while `--backend android` never sees `maestro`. The same module offers `host_actuator`, which maps `maestro` to `adb`. The preflight, settings, pipeline, and doctor modules compared the actuator name with `"adb"` before. They now compare `host_actuator(name)`, so none of them names `maestro`. The default worker of the server does not advertise an opt-in actuator.
 
-Launch, permissions, device control, and evidence do not pass through the `Driver` interface. They belong to the environment (`AndroidEnvironment`). It stays adb-based, and the new actuator reuses it. Step 5 checks how far that environment runs without the resident server. If the bring-up depends on the server, step 5 adds a thin subclass that skips it. The parent stays unchanged.
+Launch, permissions, device control, and evidence do not pass through the `Driver` interface. They belong to the environment (`AndroidEnvironment`). It stays adb-based, and the new actuator reuses it. The bring-up starts the resident server, so step 5 added the subclass `MaestroEnvironment`. It skips that server and closes the drivers it built at teardown. The parent stays unchanged.
 
 The design adds no configuration schema field. The variable `BAJUTSU_MAESTRO_TRANSPORT` (`cli` or `mcp`) selects the transport. The switch serves the experiment and is not a per-app setting. Leaving the schema alone means a removal needs no config migration.
 
-Every Maestro process starts with `MAESTRO_CLI_NO_ANALYTICS` and `MAESTRO_DISABLE_UPDATE_CHECK` set. These switches turn off analytics and the update check. A run then depends on neither network call. The driver also records `maestro --version` in the run manifest.
+Every Maestro process starts with `MAESTRO_CLI_NO_ANALYTICS` and `MAESTRO_DISABLE_UPDATE_CHECK` set. These switches turn off analytics and the update check. A run then depends on neither network call. The driver reports the output of `maestro --version` through `maestro_version()`.
 
 ### The transport seam
 
@@ -146,7 +147,7 @@ A Maestro process that exits mid-call can leave its on-device driver running. Th
 
 A mapper turns the raw hierarchy into `Element` values. Each value carries an identifier, a label, traits, and a frame. Maestro does not document the JSON schema of `hierarchy` or `inspect_screen`. Step 0 committed real output as fixtures under `tests/fixtures/maestro/`, and the mapper follows them. The two entry points use two formats. The CLI prints full attribute names. `inspect_screen` abbreviates them, as in `rid` and `txt`. It also leaves out each value that equals a stated default. The mapper normalizes both into one form.
 
-Each node carries `resource-id`, `text`, and `accessibilityText`. It also carries `hintText`, `bounds`, and `class`. The state flags are `clickable`, `enabled`, and `focused`. Three more are `checked`, `selected`, and `scrollable`. No node names its package. A check of the app in front reads `dumpsys window` through the shell side channel instead. The hierarchy includes the system UI. Step 0 found the status bar and the open notification shade in it.
+Each node carries `resource-id`, `text`, and `accessibilityText`. It also carries `hintText`, `bounds`, and `class`. The state flags are `clickable`, `enabled`, and `focused`. Three more are `checked`, `selected`, and `scrollable`. No node names its package. The shell side channel reads `dumpsys activity activities` to find the app in front. The hierarchy includes the system UI. Step 0 found the status bar and the open notification shade in it.
 
 Selector resolution stays in the shared base layer. `resolve_unique` fails on an ambiguous or empty match as it does for every other backend. Maestro never chooses among candidates.
 
@@ -157,16 +158,16 @@ The actuator declares no `SEMANTIC_TAP`. The shared base layer resolves a select
 The allowlist maps each driver method to one flow command:
 
 - `tap_point(p)` becomes `tapOn` with `point: "x,y"`.
-- `double_tap` and `long_press` become `doubleTapOn` and `longPressOn` at the resolved center.
+- `double_tap` and `long_press` become `doubleTapOn` and `longPressOn` at the resolved center. Maestro holds a long press for its own fixed time. The driver records the requested duration but cannot honor it.
 - `swipe` and `scroll` become `swipe` with a start, an end, and a long duration. The duration keeps the scroll non-inertial (BE-0326).
 - `type_text` becomes `inputText`. Maestro 2.7.0 and later types multibyte text through its own input method.
 - `delete_text` becomes `eraseText`.
-- `press_key` becomes `pressKey` for Enter, Backspace, Escape, and Tab. The arrow keys use `pressKey` as well. Other keys go through the shell side channel.
+- `press_key` goes through the shell side channel for every key. One `input keyevent` call sends every press a step asks for. Maestro would need one flow per press.
 - `back` becomes `back`.
 
 Step 0 ran `tapOn`, `inputText`, `scrollUntilVisible`, and `extendedWaitUntil` on Maestro 2.13.0. Step 6 runs every other command in the allowlist against the installed version.
 
-A shell side channel covers what Maestro's commands lack. It runs `adb shell` commands that need no UI automation connection. Text selection becomes `input keycombination`, and the remaining keys become `input keyevent`. URL launch and app switching become `am start`. The front-app check reads `dumpsys window`, and cleanup runs `am force-stop dev.mobile.maestro`. The side channel never runs `uiautomator` or starts Bajutsu's resident server. Those would contend with Maestro for the connection. A unit test pins the allowlist of shell commands.
+A shell side channel covers what Maestro's commands lack. It runs `adb shell` commands that need no UI automation connection. Text selection becomes `input keycombination`, and the remaining keys become `input keyevent`. URL launch and app switching become `am start`. The front-app check reads `dumpsys activity activities`. Cleanup runs `am force-stop dev.mobile.maestro`. The side channel never runs `uiautomator` or starts Bajutsu's resident server. Those would contend with Maestro for the connection. A unit test pins the allowlist of shell commands.
 
 A transport call ends in one of three ways, and the driver treats each differently. The rule mirrors the one BE-0339 settled for the `adb` actuator.
 
@@ -180,19 +181,22 @@ The actuator starts from the `adb` capability set. It drops every token that has
 
 - `PICKER_WHEEL` and `RENDER_GRID`, which have no route outside the resident server.
 - `MULTI_TOUCH`, whose one route beside Maestro needs root. The experiment does not assume root.
-- `HANDLE_NOTIFICATION_BANNER`, until step 6 observes a heads-up banner in Maestro's hierarchy. Step 0 confirmed the notification shade but not the banner.
+- `HANDLE_NOTIFICATION_BANNER`, until a run observes a heads-up banner in Maestro's hierarchy. Step 0 confirmed the notification shade but not the banner. The emulator in step 6 still carried a showcase build without the button that posts one.
+- `SELECT_PHOTOS`, whose picker lookup depends on each node's package. Maestro's hierarchy names no package.
+- `DEVICE_GROUP`, which would start one MCP server per member. Every server opens its viewer at the same port.
+- `APP_TRACE`, which the `adb` actuator records as a tag-filtered `logcat` in its own interval code. The new driver records video and the device log in its intervals, and no trace.
 
-The actuator keeps `TEXT_SELECTION`, `OPEN_URL`, and `APP_CONTEXT`. It also keeps `SELECT_PHOTOS`, `DEVICE_GROUP`, and every `press` key token. Maestro's commands or the shell side channel serve each of them.
+The actuator keeps `TEXT_SELECTION`, `OPEN_URL`, `APP_CONTEXT`, and every `press` key token. Maestro's commands or the shell side channel serve each of them.
 
 The `adb` set never held `SEMANTIC_TAP`, `HANDLE_SYSTEM_ALERT`, or `network`, so the new set lacks them too. The `network` token means native observation, which neither actuator offers. A `request` assertion still runs, because the app-side collector serves it.
 
-The query and screenshot tokens stay declared: `QUERY`, `ELEMENTS`, and `SCREENSHOT`. So do the evidence tokens `VIDEO`, `DEVICE_LOG`, and `APP_TRACE`. The device-control and permission tokens stay declared when the environment serves them. Step 4 checks each against its implementation and drops any that runs through the driver. A step that needs a dropped token fails in preflight before the run starts, as for any backend.
+The query and screenshot tokens stay declared: `QUERY`, `ELEMENTS`, and `SCREENSHOT`. So do the evidence tokens `VIDEO` and `DEVICE_LOG`. The device-control and permission tokens stay declared too. The environment serves them over adb, outside the driver. A step that needs a dropped token fails in preflight before the run starts, as for any backend.
 
 ### The comparison harness
 
 One `ondevice` test module runs against a booted emulator and reports three measurements. It adds no CLI command and no Makefile target, so a removal deletes the module and nothing else.
 
-- **Latency.** The harness runs `query()` and `tap_point` 30 times on each transport and on `adb`. It prints p50 and p95 in a table. No threshold applies.
+- **Latency.** The harness runs `query()` and `tap_point` 30 times on the MCP transport and on `adb`. The CLI transport runs 5 times, because each call takes seconds. The `adb` row measures the dump path, since the resident server would contend with Maestro. The harness prints p50 and p95 in a table. No threshold applies.
 - **Read purity.** The harness calls `query()` 20 times in a row on a static screen. All 20 element lists must be equal.
 - **Act at most once.** A button increments a counter. The harness taps it 50 times and expects the counter to read 50 afterward. It then taps once and terminates the transport right after the request goes out. The count must stay at 0 or 1 in that case. The transport must raise `MaestroActUncertain`, and the driver must not resend.
 
@@ -205,11 +209,11 @@ A fourth measurement needs no device. A unit test runs preflight over `demos/sho
 The removal cost is a design goal, so a test pins it. The coupling points are:
 
 - The new package, `bajutsu/common/drivers/maestro/`.
-- The opt-in actuator table in `backends.py`.
-- One or two lines in each module that names `adb` by string, such as `factories.py`. The preflight, settings, requirements, and doctor modules also branch on it.
+- The opt-in actuator table in `opt_in_actuators.py` and the `backends.py` lines that read it.
+- One branch each in `factories.py` and in the provisioning requirements. The preflight, settings, pipeline, and doctor modules read `host_actuator` and need no change.
 - The documentation sections.
 
-Step 5 enumerates the exact lines and records them as a ledger inside a test. That test scans `bajutsu/` for the word `maestro` outside the package. It fails when the result differs from the ledger. A new reference elsewhere fails the gate until someone decides the coupling is worth it.
+Step 5 enumerated the exact lines and recorded 21 of them as a ledger inside a test. That test scans `bajutsu/` for the word `maestro` outside the package. It fails when the result differs from the ledger. A new reference elsewhere fails the gate until someone decides the coupling is worth it.
 
 To remove the actuator, delete the package and the ledger lines. Delete the new tests and the documentation sections too. Then run `make check`. BE-0290 took the same path when it retired the idb actuator.
 
@@ -246,7 +250,7 @@ Each step is an independent unit. A reviewer can read one step alone, and each s
 - **Step 3, CLI and MCP transports.** Files: `cli_transport.py` and `mcp_transport.py`. Done when unit tests drive a stub `maestro` executable through both transports. One case terminates the process. Prerequisite: step 1.
 - **Step 4, `MaestroDriver` and its capability set.** File: `maestro_driver.py`. Done when unit tests over a fake transport pass and `capabilities()` equals the declared constant. The preflight count test also prints its share. Prerequisites: steps 1 and 2.
 - **Step 5, registration and documentation.** The step registers the actuator and reuses the environment. It adds the ledger test and updates doctor and the docs in both languages. Files: `backends.py`, the other ledger files, and `docs/drivers.md` with its `docs/ja/` mirror. Done when `--backend maestro` resolves to the actuator. The ledger test passes, and `make check` is green. Prerequisites: steps 3 and 4.
-- **Step 6, on-device harness.** The step adds conformance, idempotence, and latency checks. They live in a module under `tests/ondevice/`. Done when the harness runs on an emulator. Its table and results land in the Progress log. Prerequisites: steps 3 and 5.
+- **Step 6, on-device harness.** The step adds conformance, idempotence, and latency checks. They live in `tests/test_maestro_ondevice_android.py`, beside the other on-device modules. Done when the harness runs on an emulator. Its table and results land in the Progress log. Prerequisites: steps 3 and 5.
 
 After step 6, a maintainer records one of three decisions in this item's Progress log. The first adopts a transport for the cases it covers. The second keeps the actuator as an opt-in side path. The third removes it through a separate change that follows the removal procedure above.
 
@@ -275,18 +279,28 @@ We also dropped a fixed latency threshold for adoption. Any number chosen before
 > (oldest first), linking the PRs.
 
 - [x] Step 0: probe Maestro and commit the output fixtures
-- [ ] Step 1: transport protocol, flow builders, and errors
-- [ ] Step 2: hierarchy mapper
-- [ ] Step 3: CLI and MCP transports
-- [ ] Step 4: `MaestroDriver`, its capability set, and the preflight count
-- [ ] Step 5: registration, ledger test, doctor, and documentation
-- [ ] Step 6: on-device conformance, idempotence, and latency harness
+- [x] Step 1: transport protocol, flow builders, and errors
+- [x] Step 2: hierarchy mapper
+- [x] Step 3: CLI and MCP transports
+- [x] Step 4: `MaestroDriver`, its capability set, and the preflight count
+- [x] Step 5: registration, ledger test, doctor, and documentation
+- [x] Step 6: on-device conformance, idempotence, and latency harness
 
 The log follows.
 
 - 2026-12-03: The proposal settled on a reversible experiment, not a replacement of Bajutsu's runners. A preflight count found that 78 of 93 showcase scenarios fit the declared capability set.
 - 2026-12-03: A check of Maestro's source at cli-2.13.0 corrected the gap list. URL launch, app switching, photo selection, and multibyte text input have Maestro commands. Text selection and the remaining keys run as shell commands beside Maestro. The actuator's set grew to match, and 90 of 93 scenarios now fit. Picker wheels and two-finger gestures without root remain out of reach.
 - 2026-12-03: Step 0 ran on an emulator and committed the fixtures. The MCP transport read the screen in 0.09 seconds and tapped in 0.89 seconds at the median. The CLI took 5 to 8 seconds per call. A terminated Maestro process left its driver holding the UI automation connection. The transport seam gained a cleanup step for that case. Maestro also reaches devices through the adb server at port 5037 and no other. The details are in *What step 0 found*.
+- 2026-12-03: Steps 1 to 5 landed in one change. The actuator resolves with `--backend maestro` and never with `--backend android`. A ledger test pins the 21 lines outside the package that name it. Preflight admits 88 of the 93 showcase scenarios that the `adb` actuator runs. Two lack picker wheels, two lack photo selection, and one lacks a two-finger gesture. The count fell from 90 because the design dropped photo selection.
+- 2026-12-03: Step 6 ran with Maestro 2.13.0 on an Android 15 emulator. Twenty reads in a row returned equal element lists. Each of fifty taps raised the counter by one. A tap cut off right after its request left landed zero times in five of five runs. Each time the transport raised `MaestroActUncertain`. The driver did not resend. Every command in the allowlist ran, multibyte text included. The latency table follows, in seconds.
+
+  | Actuator | Runs | Read p50 | Read p95 | Tap p50 | Tap p95 |
+  |---|---|---|---|---|---|
+  | `maestro`, MCP | 30 | 0.22 | 0.42 | 1.13 | 1.48 |
+  | `maestro`, CLI | 5 | 5.67 | 7.89 | 8.89 | 9.88 |
+  | `adb`, dump path | 30 | 2.13 | 2.28 | 0.05 | 0.05 |
+
+  The MCP server twice stopped replying for 30 seconds. The first stall followed a long press. The second came during the latency run, while the full test suite loaded the machine. A fresh server stalled as well, so the read ended in an error after one retry. Reruns on an idle machine passed. A maintainer's decision among the three outcomes is still open.
 
 ## References
 

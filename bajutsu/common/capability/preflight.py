@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from bajutsu.common.devices.browsers import browser_launch
+from bajutsu.common.opt_in_actuators import host_actuator
 from bajutsu.common.provisioning import requirements
 
 Which = Callable[[str], str | None]
@@ -94,7 +95,7 @@ def config_checks(
         return [
             Check("target baseUrl", bool(base_url), base_url or f"set targets.{target}.subject.url")
         ]
-    if backend == "adb":
+    if host_actuator(backend) == "adb":
         return [
             Check("target package", bool(package), package or f"set targets.{target}.subject.id")
         ]
@@ -121,8 +122,8 @@ def runnability(
         return []
     if backend == "playwright":
         return _web_runnability(web_engine, web_pkg, web_browser)
-    if backend == "adb":
-        return _android_runnability(which, booted_count)
+    if host_actuator(backend) == "adb":
+        return _android_runnability(backend, which, booted_count)
     return _ios_runnability(backend, which, booted_count)
 
 
@@ -150,7 +151,9 @@ def _ios_runnability(
     return checks
 
 
-def _android_runnability(which: Which, booted_count: Callable[[], int] | None) -> list[Check]:
+def _android_runnability(
+    backend: str, which: Which, booted_count: Callable[[], int] | None
+) -> list[Check]:
     """adb present plus (when `booted_count` is given) an attached, ready device/emulator.
 
     The adb path has no separate SDK-tool prerequisite (nothing like the iOS `xcrun` step); the
@@ -159,7 +162,7 @@ def _android_runnability(which: Which, booted_count: Callable[[], int] | None) -
     """
     checks = [
         _tool(tool.exe, requirements.remedy(tool.install), which)
-        for tool in requirements.BACKENDS.get("adb", requirements.Requirement()).tools
+        for tool in requirements.BACKENDS.get(backend, requirements.Requirement()).tools
     ]
     if booted_count is not None:
         count = booted_count()
