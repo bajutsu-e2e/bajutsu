@@ -251,8 +251,15 @@ see the same device drift. A repetition whose scenario does not pass stays out o
 report counts it.
 
 The command writes `bench.md` and `bench.json` into the output directory. The report has one table
-for each of four kinds. The kinds are the step, the driver call, the transport round trip, and the
-adb subprocess call. Each table gives these figures:
+for each of five kinds:
+
+- The step.
+- The driver call.
+- The number of round trips per driver call.
+- The transport round trip.
+- The adb subprocess call.
+
+Each table gives the figures below, in seconds. The round-trip table counts trips instead.
 
 - `n`, the sample count.
 - `p50` and `p90`, the median and the 90th percentile.
