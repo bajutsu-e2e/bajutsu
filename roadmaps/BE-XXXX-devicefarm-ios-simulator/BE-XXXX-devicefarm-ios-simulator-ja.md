@@ -138,8 +138,9 @@ Simulator のターゲットでは、2つの成果物が変わります。
 | アプリのアップロード | 実機用の `.ipa`、再署名あり | Simulator 用の `.app` を収めた `.ipa` |
 
 Simulator 用の `.ipa` は、アプリを `Payload/<name>.app` に収めます。アプリのビルドには、
-サポートされるすべての test host のアーキテクチャである arm64 を含める必要があります。showcase のデモには、
-次の2つを加えます。
+`macos_tahoe` のアーキテクチャである arm64 を含める必要があります。単位6の `default` の問いの答えが、
+Intel の legacy host への割り当てを許すなら、x86_64 も必要になります。showcase のデモには、次の2つを
+加えます。
 
 - Simulator 用の `.ipa` をビルドする make ターゲット
 - ターゲットに `kind: simulator` を設定した Device Farm 用の設定ファイル
@@ -197,7 +198,7 @@ run の途中で `simctl` が拒否されると、step は遅れて壊れます�
 クラッシュは検出できますが、ホストから `.ips` のファイルは取れません。run はクラッシュの証跡として
 unified log を使います。手動の run で動くとわかった capability ごとに、後続の項目で絞り込みを外します。
 
-### 6. 概念実証の結果と、残る1つの問い
+### 6. 概念実証の結果と、残る2つの問い
 
 2026-12-01 に手動の概念実証を行いました。署名のない showcase のビルドが、Device Farm の iPhone 16
 Simulator で `firstlook.yaml` に合格しました。判定は、Bajutsu がテスト用マシンで書いた manifest から

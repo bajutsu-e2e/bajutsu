@@ -135,7 +135,8 @@ Two artifacts change for a Simulator target:
 | App upload | device `.ipa`, re-signed | Simulator `.app` inside an `.ipa` |
 
 The Simulator `.ipa` holds the app at `Payload/<name>.app`. The app's build must include arm64,
-the architecture of every supported test host. The showcase demo gains two pieces:
+the architecture of `macos_tahoe`. Should the `default` question in unit 6 allow a legacy Intel
+host, the build needs x86_64 as well. The showcase demo gains two pieces:
 
 - a make target that builds the Simulator `.ipa`
 - a Device Farm config whose target sets `kind: simulator`
@@ -196,7 +197,7 @@ A crash report is detected, but the host yields no `.ips` file. The run falls ba
 unified log for the crash evidence. A later item lifts the narrowing for one capability once a
 manual run shows it works.
 
-### 6. The proof of concept's findings, and one open question
+### 6. The proof of concept's findings, and two open questions
 
 A manual proof of concept ran on 2026-12-01. An unsigned showcase build passed `firstlook.yaml` on a
 Device Farm iPhone 16 Simulator, and the manifest Bajutsu wrote on the test machine gave the
