@@ -48,16 +48,22 @@ def _target_lists(eff: Effective, scenarios: list[Scenario]) -> dict[str, list[H
     }
 
 
-def _reject_undecidable(eff: Effective) -> None:
+def _reject_undecidable(eff: Effective, scenarios: list[Scenario]) -> None:
     """Refuse a target block whose condition reads the environment or a route (BE-0513).
 
-    Both depend on the run, so no static test could decide them the way the run will.
+    Both depend on the run, so no static test could decide them the way the run will. A block no
+    emitted scenario folds in is no reason to refuse, the way `_target_lists` reads the commands.
     """
-    whens = [(f"setup[{i}]", st.when) for i, st in enumerate(eff.run_defaults.setup)] + [
-        (f"cleanup[{i}]", r.when) for i, r in enumerate(eff.run_defaults.cleanup)
+    inherited = any(s.preconditions.inherit_setup for s in scenarios)
+    whens = [
+        (f"setup[{i}]", st.when) for i, st in enumerate(eff.run_defaults.setup) if inherited
+    ] + [
+        (f"cleanup[{i}]", r.when)
+        for i, r in enumerate(eff.run_defaults.cleanup)
+        if inherited or not r.needs_preparation
     ]
     for where, when in whens:
-        if when is not None and any(p.env or p.routes for p in when.parts):
+        if when is not None and when.needs_run:
             raise CodegenError(
                 f"codegen cannot decide `targets.{eff.target}.hooks.{where}`: its `when` reads the "
                 "environment or a route, which only a run knows"
@@ -109,7 +115,7 @@ def _fold_hooks(
             f"runs the suite, not in the native test): {where} applies {shown.as_posix()}"
         )
     context = condition_context({eff.target: eff}, known_env=False)
-    _reject_undecidable(eff)
+    _reject_undecidable(eff, scenarios)
     folded: list[Scenario] = []
     for s in scenarios:
         inherit = s.preconditions.inherit_setup

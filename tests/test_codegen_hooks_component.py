@@ -118,3 +118,14 @@ def test_the_refusal_names_the_component_relative_to_the_config(tmp_path: Path) 
         _emit(cfg, config_dir=tmp_path)
     assert "hooks/user.hook.yaml" in str(raised.value)
     assert str(tmp_path.resolve()) not in str(raised.value)
+
+
+def test_a_scenario_that_skips_the_targets_setup_does_not_meet_its_undecidable_blocks(
+    tmp_path: Path,
+) -> None:
+    cfg = _target_hooks(
+        tmp_path,
+        "      setup:\n        - when: { env: { CI: '1' } }\n          steps: [{ tap: { id: a } }]\n",
+    )
+    text = _SCENARIO.replace("steps:", "preconditions: { inheritSetup: false }\n  steps:")
+    assert "main-step" in _emit(cfg, text)
