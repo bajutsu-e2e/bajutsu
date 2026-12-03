@@ -9,7 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0518") |
-| 実装 PR | [#2611](https://github.com/bajutsu-e2e/bajutsu/pull/2611)（単位 1〜2） |
+| 実装 PR | [#2611](https://github.com/bajutsu-e2e/bajutsu/pull/2611)（単位 1〜2）、[#2736](https://github.com/bajutsu-e2e/bajutsu/pull/2736)（単位 3） |
 | トピック | Platform support |
 | 関連 | [BE-0467](../BE-0467-environment-specific-settings/BE-0467-environment-specific-settings-ja.md), [BE-0468](../BE-0468-runson-family-and-any-of/BE-0468-runson-family-and-any-of-ja.md), [BE-0481](../BE-0481-android-device-set-location/BE-0481-android-device-set-location-ja.md) |
 <!-- /BE-METADATA -->
@@ -247,7 +247,7 @@ iOS と Android の全ジョブがキューに残るためです。
 単位 4 が入るまでは、アップグレードの前に Android のキューを空にしてください。`cap:android:` のトークンを
 持ったまま待っているジョブは、アップグレード後のどのワーカーにも一致せず、エラーにならないまま待ち続けます。
 
-2026-12-03：単位 3 を実装しました（PR へのリンクは後で追記します）。`kind` が `any` のターゲットは、デバイスを操作する前に種類を選びます。ルートが候補になる条件は 2 つあります。ターゲットのステップ（ライフサイクルのフックを含む）に必要な capability をすべて持つことと、有効な setting のうちターゲットが外していないものをすべて適用できることです。候補の種類のデバイスが複数空いているプールでは、仮想デバイスを取ります。選んだ種類は run の座標に加わるので、レポートとフレーキネス履歴はすでにその種類を示します。ルートはプラットフォームとその種類から決まるため、manifest に新しいフィールドは足していません。デバイスグループは、全メンバーが受け入れる種類だけを残します。`record`、`crawl`、`repl` は、ターゲットの setting だけで判定します。`runsOn.ignoredSettings` の宣言が古いと判定するのは、ターゲットの種類の集合に含まれるすべての種類がその setting を適用できるときだけです。`appium` グリッドのターゲットは `kind: any` を無視します。候補を決めるのは設計中の例ではなく表なので、`setLocation` は `ios-device` に残ります。既知の制限として、1 つのシナリオの `any` の参加者はそれぞれ、残りのデバイスではなくプール全体を見て種類を選びます。エミュレーターと実機が 1 台ずつのプールで `any` の参加者が 2 つあると、どちらもエミュレーターを選び、その組み合わせは失敗します。
+2026-12-03：単位 3 を実装しました（[#2736](https://github.com/bajutsu-e2e/bajutsu/pull/2736)）。`kind` が `any` のターゲットは、デバイスを操作する前に種類を選びます。ルートが候補になる条件は 2 つあります。ターゲットのステップ（ライフサイクルのフックを含む）に必要な capability をすべて持つことと、有効な setting のうちターゲットが外していないものをすべて適用できることです。候補の種類のデバイスが複数空いているプールでは、仮想デバイスを取ります。選んだ種類は run の座標に加わるので、レポートとフレーキネス履歴はすでにその種類を示します。ルートはプラットフォームとその種類から決まるため、manifest に新しいフィールドは足していません。デバイスグループは、全メンバーが受け入れる種類だけを残します。`record`、`crawl`、`repl` は、ターゲットの setting だけで判定します。`runsOn.ignoredSettings` の宣言が古いと判定するのは、ターゲットの種類の集合に含まれるすべての種類がその setting を適用できるときだけです。`appium` グリッドのターゲットは `kind: any` を無視します。候補を決めるのは設計中の例ではなく表なので、`setLocation` は `ios-device` に残ります。既知の制限として、1 つのシナリオの `any` の参加者はそれぞれ、残りのデバイスではなくプール全体を見て種類を選びます。エミュレーターと実機が 1 台ずつのプールで `any` の参加者が 2 つあると、どちらもエミュレーターを選び、その組み合わせは失敗します。
 
 ## 参考
 

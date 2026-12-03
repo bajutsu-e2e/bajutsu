@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0518") |
-| Implementing PR | [#2611](https://github.com/bajutsu-e2e/bajutsu/pull/2611) (units 1–2) |
+| Implementing PR | [#2611](https://github.com/bajutsu-e2e/bajutsu/pull/2611) (units 1–2), [#2736](https://github.com/bajutsu-e2e/bajutsu/pull/2736) (unit 3) |
 | Topic | Platform support |
 | Related | [BE-0467](../BE-0467-environment-specific-settings/BE-0467-environment-specific-settings.md), [BE-0468](../BE-0468-runson-family-and-any-of/BE-0468-runson-family-and-any-of.md), [BE-0481](../BE-0481-android-device-set-location/BE-0481-android-device-set-location.md) |
 <!-- /BE-METADATA -->
@@ -251,7 +251,7 @@ Log:
   Android queue before an upgrade. A job queued with `cap:android:` tokens matches no upgraded worker
   and waits without an error.
 
-- 2026-12-03 — Unit 3 landed (PR link follows). A target whose `kind` is `any` now picks its kind
+- 2026-12-03 — Unit 3 landed ([#2736](https://github.com/bajutsu-e2e/bajutsu/pull/2736)). A target whose `kind` is `any` now picks its kind
   before any device work. A route is a candidate when it advertises every capability the target's
   steps need (lifecycle hooks included) and supports every setting in effect that the target does
   not ignore, and a pool with a free device of several candidate kinds takes the virtual one. The
