@@ -9,6 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0538") |
+| 実装 PR | [#2729](https://github.com/bajutsu-e2e/bajutsu/pull/2729) (単位 1〜6) |
 | トピック | コントリビューターワークフロー |
 | 関連 | [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard-ja.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md), [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md), [BE-0415](../BE-0415-driver-call-trace-per-scenario/BE-0415-driver-call-trace-per-scenario-ja.md), [BE-0548](../BE-0548-android-on-device-key-text-entry/BE-0548-android-on-device-key-text-entry-ja.md) |
 <!-- /BE-METADATA -->
@@ -176,7 +177,7 @@ BE-0407 の作業単位 9 は、別のプロセスへの呼び出しを省こう
 
 ログ：
 
-- PR_LINK — 単位 1〜6。`scripts/step_bench.py` と `make step-bench` を追加しました。ウォームアップと変種の交互実行を持つ繰り返しのループ、変種の事前検査、`manifest.json` と `driver_trace.json` からの収集、固定シードのブートストラップ信頼区間つきの中央値、計測条件を含む `bench.json` と `bench.md` です。固定ファイルを使うテストで収集と統計を検証し、`docs/cli.md` とそのミラーにコマンドの説明を加えました。単位 7〜9 は iOS の計測で、未着手のままです。
+- [#2729](https://github.com/bajutsu-e2e/bajutsu/pull/2729) — 単位 1〜6。`scripts/step_bench.py` と `make step-bench` を追加しました。ウォームアップと変種の交互実行を持つ繰り返しのループ、変種の事前検査、`manifest.json` と `driver_trace.json` からの収集、固定シードのブートストラップ信頼区間つきの中央値、計測条件を含む `bench.json` と `bench.md` です。固定ファイルを使うテストで収集と統計を検証し、`docs/cli.md` とそのミラーにコマンドの説明を加えました。単位 7〜9 は iOS の計測で、未着手のままです。
 
 ## 参考
 
