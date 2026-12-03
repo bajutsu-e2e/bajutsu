@@ -652,6 +652,8 @@ Simulator を駆動する各ジョブが、このアクションを呼びます�
 `simulator-services: stock` を選べます。この場合は何も止めずに再起動だけを行います。
 手動で実行するときは `lanes: measure` も選べます。この場合は build、`run`、`actuation` のジョブだけが
 走ります。実行ごとに別の concurrency group を使うので、同時に走る 2 つの実行が互いをキャンセルしません。
+`lanes: extend` を選ぶと、build、`golden`、`conformance`、`fault-injection`、`network` のジョブが同じ
+ように走ります。この 4 つのジョブがサービスを止めるのは、この実行のときだけです。
 
 **何も走る前のホスト。** これも `start` が担います。上限付きの `ps aux` と `vm_stat` を一度だけ
 `runs/diagnostics/ps-baseline.txt` へ書きます。ストール時の捕捉が撮る `ps` は、壊れた時点で何が
@@ -946,6 +948,35 @@ python3 scripts/ci_telemetry.py adoption tmp/be-0517 --since 2026-12-01T00:00:00
 そこで通れば、その結果は変更に不利な証拠として数えます。報告には、ログに群が出ていない `run` と
 `actuation` のジョブも並びます。ログを読めなかったジョブと、サービスを止めるステップが群を出力する前に
 止まったジョブです。そうしたジョブはどちらの群にも入らないので、群が 20 件に届かないことがあります。
+
+### ほかのレーンで止めたサービスを残すかを決める
+
+`golden`、`conformance`、`fault-injection`、`network` のジョブでも、サービスを止められる可能性があります
+（同じロードマップ項目の単位 5）。手動で `lanes: extend` を選んだ実行を除くと、どの契機でもこの 4 つは
+通常のシミュレータのままです。変更をまだ確かめていないレーンに、再起動の負担と未検証の変更を持ち込まないためです。
+`conformance` と `fault-injection` は、テストの開始時にデバイスを erase します。各ジョブは開始時と終了時に
+止めたサービスの数をログに出すので、終了時の数が少なければ、erase や差し替えたデバイスで一覧が落ちたとわかります。
+
+手順は 2 段階です。最初に、`main` で各群を 5 回ずつ、同じ時間帯で交互に実行します。
+
+```bash
+gh workflow run ios-e2e.yml --ref main -f lanes=extend -f simulator-services=reduced
+```
+
+```bash
+gh workflow run ios-e2e.yml --ref main -f lanes=extend -f simulator-services=stock
+```
+
+次に、前節と同じ手順で結果を取得してから、レーンごとに判定します。
+
+```bash
+python3 scripts/ci_telemetry.py extension tmp/be-0517 --since 2026-12-01T00:00:00Z
+```
+
+判定はレーンごとに出ます。変更を入れた側のジョブがすべて通り、再起動と差し替えの合計が stock の群を
+超えなければ、そのレーンは変更を採用します。判定の意味は `adoption` と同じですが、`incomplete` になる条件は、
+どちらかの群のジョブがちょうど 5 件ではないことです。表には、一覧が落ちたジョブの数も並びます。この数は
+報告するだけで判定には使いません。頻繁に落ちる場合は、設定から一覧をもう一度適用する別の項目で扱います。
 
 ## あなたのアプリの CI で回す
 
