@@ -9,10 +9,13 @@ columns of the settings table (`settings_support.Route`):
   ignored; a worker that drives `<route>` advertises every key the route supports or satisfies.
 - `route:<route>` — the route itself (BE-0518). `is_route_token` leaves it out on purpose: unlike a
   `cap:` or `setting:` need, this token is the worker's own claim to drive the route right now, and a
-  worker that cannot compute it must not be matched as if it could. The cost is that `can_serve`'s
-  legacy fallback cannot stand in for it, so once a job requires `route:<route>` (unit 4), a worker
-  from BE-0467 that drives the route but predates this item stops serving it; upgrade the fleet with
-  the dispatch side.
+  worker that cannot compute it must not be matched as if it could. The `can_serve` legacy fallback
+  (`checks_routes`) therefore cannot strip it. Once a job requires `route:<route>` (unit 4), a worker
+  from before BE-0467 advertises no `cap:` or `setting:` token, so the fallback drops those needs,
+  keeps `route:<route>`, and the job queues with no worker able to take it. That is the one break in
+  the fallback's "an upgrade never strands a queue". A BE-0467 worker fails the plain subset test
+  either way, since its `cap:` tokens keep `checks_routes` true. Upgrade the fleet with the dispatch
+  side.
 
 A platform alone is not enough, since the three iOS routes differ: a Mac serving the Simulator and an
 attached iPhone advertises both routes' sets, so it never takes an `erase` job on the device route
