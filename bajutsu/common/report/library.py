@@ -1,16 +1,15 @@
 """What the serve evidence library reads from a stored run (BE-0554).
 
-Two read-only derivations from `manifest.json`: the facts a library row shows before anyone opens
-the report, and the step-by-step comparison of two runs of one scenario. Neither decides anything.
-The comparison sets recorded outcomes side by side and never says which run is right (prime
-directive 1). A manifest that lacks a fact yields no value for it, never a guessed one.
+The facts a library row shows before anyone opens the report, derived read-only from
+`manifest.json`. They decide nothing, and a manifest that lacks a fact yields no value for it, never
+a guessed one. The comparison of two runs is drawn in the browser (`serve.compare.mjs`), which reads
+both manifests through the same org-scoped mount the report comes from.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterator, Mapping
-from itertools import zip_longest
-from typing import Any, cast
+from typing import Any
 
 from bajutsu.common.orchestrator import RunResult, StepOutcome
 from bajutsu.common.report.load import results_from_manifest
@@ -119,65 +118,3 @@ def library_summary(manifest: Mapping[str, Any]) -> dict[str, object]:
     if thumbnail := _thumbnail(results, failure[2] if failure else None):
         out["thumbnail"] = thumbnail
     return out
-
-
-def _step_row(phase: str, step: StepOutcome) -> dict[str, object]:
-    return {
-        "step": f"{phase}-{step.index}",
-        "action": step.action,
-        "ok": step.ok,
-        "duration": round(step.duration_s, 3),
-        "reason": step.reason,
-    }
-
-
-def _scenario(results: list[RunResult], name: str | None) -> RunResult | None:
-    if name is None:
-        return results[0] if len(results) == 1 else None
-    return next((r for r in results if name in (evidence_dir(r), r.scenario)), None)
-
-
-def compare_runs(
-    a: Mapping[str, Any], b: Mapping[str, Any], *, scenario: str | None = None
-) -> dict[str, object]:
-    """Align two runs' steps of one scenario by position, for the library's comparison view.
-
-    The runs compare only when both carry the same `provenance.scenarioHash`, so a difference in the
-    table is never an edit to the scenario. Positions run setup, then main, then cleanup, as the
-    report lists them.
-
-    Args:
-        a: The first run's parsed manifest.
-        b: The second run's parsed manifest.
-        scenario: The scenario's evidence directory (as a share URL names it), or its name. None
-            picks the only scenario of a single-scenario run.
-
-    Returns:
-        `{"error": ...}` when the runs cannot be compared, else `scenario` and `rows`. Each row holds
-        the step id, `a` and `b` (each that run's step, or None past its last step), the duration
-        difference `b - a` in seconds, and `differs`, set when the two outcomes are not the same.
-    """
-    hashes = [library_summary(m).get("fingerprint") for m in (a, b)]
-    if hashes[0] is None or hashes[0] != hashes[1]:
-        return {"error": "The two runs did not execute the same scenario content."}
-    ra, rb = _scenario(_results(a), scenario), _scenario(_results(b), scenario)
-    if ra is None or rb is None:
-        return {"error": "Choose a scenario both runs executed."}
-    steps_a, steps_b = list(_phases(ra)), list(_phases(rb))
-    rows: list[dict[str, object]] = []
-    for pa, pb in zip_longest(steps_a, steps_b):
-        # zip_longest pads only the shorter side, so one of the two is always a step.
-        phase, step = cast("tuple[str, StepOutcome]", pa or pb)
-        delta = None
-        if pa is not None and pb is not None:
-            delta = round(pb[1].duration_s - pa[1].duration_s, 3)
-        rows.append(
-            {
-                "step": f"{phase}-{step.index}",
-                "a": _step_row(*pa) if pa else None,
-                "b": _step_row(*pb) if pb else None,
-                "delta": delta,
-                "differs": pa is None or pb is None or pa[1].ok != pb[1].ok,
-            }
-        )
-    return {"scenario": evidence_dir(ra) or ra.scenario, "rows": rows}

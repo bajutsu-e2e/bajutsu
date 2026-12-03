@@ -254,6 +254,10 @@ def config_info(
         # why the full roster stays behind the admin-only `GET /api/orgs`. One entry (or none) means
         # there is nothing to choose and the header keeps the read-only badge.
         "orgs": sorted(state.eligible_orgs(actor)) if actor else [],
+        # Whether this caller holds the editor role, so the evidence library offers review mode only
+        # to someone the server would let triage and approve (BE-0554). A report like
+        # `capabilities`: both routes still check the role themselves.
+        "canEdit": not (actor and forbidden_for_role(state, actor, "POST", "/api/triage")),
         # What this deployment can actually serve, so the UI disables Capture where the routes are
         # not served and asks for the org roster only where there is one to ask for (#1721).
         "capabilities": serve_capabilities(state, actor),

@@ -1,4 +1,4 @@
-"""The evidence library's row facts and run comparison, read from stored manifests (BE-0554)."""
+"""The evidence library's row facts, read from stored manifests (BE-0554)."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from typing import Any
 
 from bajutsu.common.evidence.core.artifact import Artifact
 from bajutsu.common.orchestrator import RunResult, StepOutcome
-from bajutsu.common.report.library import compare_runs, library_summary
+from bajutsu.common.report.library import library_summary
 from bajutsu.common.report.manifest import manifest_dict
 
 
@@ -95,42 +95,3 @@ def test_a_manifest_without_the_facts_yields_none_of_them() -> None:
         == {}
     )
     assert library_summary({"scenarios": "garbage"}) == {}
-
-
-def _run(*steps: StepOutcome, ok: bool = True) -> RunResult:
-    return RunResult(scenario="a", ok=ok, sid="00-a", steps=list(steps))
-
-
-def test_the_comparison_aligns_steps_by_position_and_marks_a_differing_outcome() -> None:
-    a = _manifest(_run(_step("00-a", 0, d=1.0), _step("00-a", 1, d=2.0)))
-    b = _manifest(
-        _run(_step("00-a", 0, d=1.5), _step("00-a", 1, ok=False, d=2.0), _step("00-a", 2), ok=False)
-    )
-    got = compare_runs(a, b)
-    assert got["scenario"] == "00-a"
-    rows = got["rows"]
-    assert isinstance(rows, list)
-    assert [(r["step"], r["delta"], r["differs"]) for r in rows] == [
-        ("main-0", 0.5, False),
-        ("main-1", 0.0, True),
-        ("main-2", None, True),
-    ]
-    assert rows[2]["a"] is None
-    assert rows[1]["b"]["reason"] == "not found"
-
-
-def test_runs_of_different_scenario_content_do_not_compare() -> None:
-    a = _manifest(_run(_step("00-a", 0)), scenario_hash="sha256:x")
-    b = _manifest(_run(_step("00-a", 0)), scenario_hash="sha256:y")
-    assert "error" in compare_runs(a, b)
-    assert "error" in compare_runs({"scenarios": []}, {"scenarios": []})
-
-
-def test_a_multi_scenario_run_needs_the_scenario_named() -> None:
-    two = _manifest(
-        RunResult(scenario="a", ok=True, sid="00-a", steps=[_step("00-a", 0)]),
-        RunResult(scenario="b", ok=True, sid="01-b", steps=[_step("01-b", 0)]),
-    )
-    assert "error" in compare_runs(two, two)
-    assert compare_runs(two, two, scenario="01-b")["scenario"] == "01-b"
-    assert compare_runs(two, two, scenario="b")["scenario"] == "01-b"

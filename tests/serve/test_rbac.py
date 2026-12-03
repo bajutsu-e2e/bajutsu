@@ -165,6 +165,23 @@ def test_forbidden_for_role_without_a_database_is_allowed(tmp_path: Path) -> Non
     )
 
 
+def test_the_boot_read_says_whether_the_caller_may_edit(
+    serve_engine: Callable[..., Engine], tmp_path: Path
+) -> None:
+    """The evidence library offers review mode from this flag alone (BE-0554)."""
+    engine = serve_engine()
+    Base.metadata.create_all(engine)
+    repo = SqlRepository(engine)
+    repo.ensure_org("default", slug="default", name="Default")
+    repo.upsert_user("v", org_id="default", github_login="v", email="v@x", role="viewer")
+    repo.upsert_user("e", org_id="default", github_login="e", email="e@x", role="editor")
+    state = ServeState(runs_dir=tmp_path, repository=repo)
+    assert ops.config_info(state, actor="v")[0]["canEdit"] is False
+    assert ops.config_info(state, actor="e")[0]["canEdit"] is True
+    # No signed-in identity (local serve) means no role gate, so every control is offered.
+    assert ops.config_info(ServeState(runs_dir=tmp_path), actor=None)[0]["canEdit"] is True
+
+
 def test_forbidden_for_role_reads_the_stored_role(
     serve_engine: Callable[..., Engine], tmp_path: Path
 ) -> None:
