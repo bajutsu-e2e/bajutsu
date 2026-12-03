@@ -212,3 +212,13 @@ def test_the_scenario_schema_states_device_and_no_runs_on() -> None:
     assert not list(validator.iter_errors(good))
     old = [{"name": "a", "steps": [], "preconditions": {"runsOn": {"ios": {"os": ">=18"}}}}]
     assert list(validator.iter_errors(old))
+
+
+def test_hooks_use_is_in_both_schemas_and_may_be_cleared() -> None:
+    # BE-0512: a target and a scenario each apply a `hooks` component through `hooks.use`.
+    assert "HookUse" in _DEFS
+    assert set(_DEFS["HookUse"]["properties"]) >= {"hook", "with", "as", "when"}
+    scenario_defs = json.loads(scenario_json_schema())["$defs"]
+    assert "HookUse" in scenario_defs
+    assert "use" in scenario_defs["ScenarioHooks"]["properties"]
+    assert "use" in _DEFS["Hooks"]["properties"]

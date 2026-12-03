@@ -43,7 +43,14 @@ def codegen(
         raise typer.Exit(2)
     stem = Path(out).stem if out != "-" else scenario_path.stem
     try:
-        code, _filename = generate_test(emit, scenarios, stem, eff)
+        code, _filename = generate_test(
+            emit,
+            scenarios,
+            stem,
+            eff,
+            config_dir=Path(config).resolve().parent,
+            base=scenario_path.parent,
+        )
     except CodegenError as exc:
         # The CLI keeps its own target hints, which name the config key to set.
         if emit == "playwright":

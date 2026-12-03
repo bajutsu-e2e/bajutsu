@@ -79,7 +79,14 @@ def generate_codegen(
     eff = resolve(config, target)
     stem = Path(str(body["scenario"])).stem
     try:
-        code, filename = generate_test(emit, scenarios, stem, eff)
+        code, filename = generate_test(
+            emit,
+            scenarios,
+            stem,
+            eff,
+            config_dir=cfg.parent,
+            base=scope.directory() if scope else None,
+        )
     except CodegenError as exc:
         return {"error": str(exc)}, 400
 
