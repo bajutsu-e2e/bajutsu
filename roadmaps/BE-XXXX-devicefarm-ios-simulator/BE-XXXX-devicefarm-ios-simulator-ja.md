@@ -87,6 +87,12 @@ submitter は、アップロードの前に pool のルールを読みます。p
 食い違えば、submitter は run を拒否します。拒否しなければ、食い違いは後になって `xcodebuild` の
 destination のエラーとして表れます。
 
+pool のルールに `DEVICE_TYPE` が含まれないことは少なくありません。デバイスの ARN を並べた固定の
+一覧や、`PLATFORM` だけのルールがその例です。その場合 submitter は、pool のデバイスを解決して
+`DEVICE_TYPE` を読みます。それでも種類を決められなければ、submitter は run を拒否せず、
+今と同じように進めます。実機の showcase ルートは動き続け、食い違いはそこでも後になって表れます。
+検査が拒否するのは、読み取れた種類が食い違うときだけです。
+
 Android の選択は、当面 `PLATFORM` だけの絞り込みのままとします。この絞り込みが Android emulator にも
 合うかは、単位6の未解決の問いです。合う場合は、`PHYSICAL` の条件を固定で加えます。Device Farm 向けの
 Android ターゲットは `kind: device` を設定するからです。Android emulator は後続の項目で扱います。
@@ -254,7 +260,7 @@ Device Farm で走らせたいオペレーターは、そのプラットフォ�
 ### simctl の capability を最初から公開する
 
 この方式なら、位置情報、権限、push の step がすぐに戻ります。しかし、マシン上で `simctl` を
-使えることを確かめた文書はありません。run の途中で拒否されれば、決定性が崩れます。単位5は、手動の
+使えることを確かめた文書はありません。run の途中で拒否されれば、決定性が崩れます。後続の項目が、手動の
 run で確かめた capability から順に絞り込みを外します。
 
 ### Android emulator を同じ項目で扱う

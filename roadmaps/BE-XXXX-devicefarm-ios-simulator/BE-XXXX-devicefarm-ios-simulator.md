@@ -85,6 +85,12 @@ pool's rules before upload. When the pool's device type disagrees with the targe
 submitter refuses the run. A mismatch would otherwise surface late, as an `xcodebuild` destination
 error.
 
+A pool's rules often name no `DEVICE_TYPE`. A static list of device ARNs, or a `PLATFORM` rule alone,
+is common. The submitter then resolves the pool's devices and reads their `DEVICE_TYPE`. If the type
+stays undecidable, the submitter does not refuse the run. It proceeds as it does today, so the
+physical showcase route keeps working, and a mismatch there still surfaces late. The check refuses
+only on a type it has read.
+
 Android selection keeps its `PLATFORM` filter alone for now. Whether that filter can match an
 Android emulator is an open question in unit 6. A match would add a fixed `PHYSICAL` clause, since a
 Device Farm Android target sets `kind: device`. Android emulators belong to a follow-up item.
@@ -108,9 +114,9 @@ route's spec keeps its current shape. Its machine type for iOS 26 and later is a
 The worker keeps the `XCTEST_UI` test type and the package layout of
 [BE-0465](../BE-0465-serve-ui-device-farm-fan-out/BE-0465-serve-ui-device-farm-fan-out.md). The
 runner app sits at the package root. Bajutsu and the job's bundle sit in the `bajutsu-package/`
-directory. Before the run, the spec copies Device Farm's copy of the runner to the target's runner
-path. Device Farm accepts a Simulator runner in an `XCTEST_UI` package. It skips the re-sign
-for a Simulator, so the copy step works unchanged.
+directory. Before the run, the spec copies the runner Device Farm extracted at the package root
+to the target's runner path. Device Farm accepts a Simulator runner in an `XCTEST_UI` package. It
+skips the re-sign for a Simulator, so the copy step works unchanged.
 
 Two artifacts change for a Simulator target:
 
@@ -254,8 +260,8 @@ physical device. One key leaves nothing to disagree.
 ### Advertise simctl capabilities from the start
 
 The approach would restore location, permission, and push steps at once. No documentation
-confirms `simctl` access on the machine. A refusal mid-run would break determinism first. Unit 5
-lifts each capability once a manual run verifies it.
+confirms `simctl` access on the machine. A refusal mid-run would break determinism first. A later
+item lifts each capability once a manual run verifies it.
 
 ### Cover Android emulators in the same item
 
@@ -271,7 +277,7 @@ capability work above, though. A separate item keeps this item's review focused 
 - [ ] Unit 1: derive the `DEVICE_TYPE` filter from the kind, and check the submitter's pool
 - [ ] Unit 2: render `ios_test_host` and the Simulator probe for a Simulator run
 - [ ] Unit 3: package a Simulator runner and app, and add the kind to the upload key
-- [ ] Unit 4: confirm the `devicefarm-host` lifecycle and loopback channels on a Simulator
+- [ ] Unit 4: make the XCUITest Simulator route honor the provider's readiness report
 - [ ] Unit 5: keep `simctl`-backed capabilities narrowed on a Device Farm Simulator
 - [ ] Unit 6: run the manual proof of concept and record its answers
 - [ ] Unit 7: add the `kinds` opt-in to a Device Farm worker's `worker.yaml`
