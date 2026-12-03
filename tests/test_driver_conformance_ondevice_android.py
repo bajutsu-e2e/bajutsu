@@ -34,6 +34,7 @@ workers would clobber each other's screen. The `android-e2e.yml` job passes `-n0
 
 from __future__ import annotations
 
+import dataclasses
 import os
 from collections.abc import Iterator
 from pathlib import Path
@@ -69,6 +70,8 @@ if not _serial:
 # host); a concrete serial passes through. Both the driver and the reseed launch validate it.
 SERIAL: str = adb.resolve_serial(_serial)
 
+# `POST_NOTIFICATIONS` is a runtime permission only from Android 13 (API 33).
+_POST_NOTIFICATIONS_MIN_API = 33
 _CONFIG_PATH = Path("demos/showcase/showcase.config.yaml")
 _TARGET = "showcase-compose"  # the Compose a11y app: its testTag ids surface as adb resource-ids
 
@@ -127,7 +130,29 @@ def _eff() -> Effective:
     # directory (unconfined, like a local config, BE-0242) so launch_driver sees the same absolute
     # appPath the CLI would — mirrors the iOS on-device module.
     eff = resolve(load_config(_CONFIG_PATH.read_text()), _TARGET)
-    return eff.rebased(_CONFIG_PATH.resolve().parent, confine=False)
+    eff = eff.rebased(_CONFIG_PATH.resolve().parent, confine=False)
+    return _without_ungrantable_notifications(eff)
+
+
+def _without_ungrantable_notifications(eff: Effective) -> Effective:
+    """Skip the notification grant on an emulator below API 33 (BE-0537).
+
+    `POST_NOTIFICATIONS` is a runtime permission only from API 33, so `pm grant` of it fails on
+    API 32 and the whole module errors at launch. Notifications are on by default there, so the
+    omitted grant leaves the contract's preconditions unchanged. The lane runs this module on
+    API 32 to reach the traversal writer's plain `getChild` branch.
+    """
+    try:
+        sdk = int(adb.real_run(adb.get_prop_cmd(SERIAL, "ro.build.version.sdk")).strip())
+    except (OSError, ValueError):
+        return eff
+    if sdk >= _POST_NOTIFICATIONS_MIN_API:
+        return eff
+    cfg = require_android(eff)
+    kept = [p for p in cfg.grant_permissions if p != "android.permission.POST_NOTIFICATIONS"]
+    return dataclasses.replace(
+        eff, platform_config=dataclasses.replace(cfg, grant_permissions=kept)
+    )
 
 
 @pytest.fixture(scope="module")
