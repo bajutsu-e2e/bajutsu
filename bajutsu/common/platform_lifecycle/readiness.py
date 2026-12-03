@@ -24,7 +24,7 @@ _logger = logging.getLogger(__name__)
 # A startWhen selector is a usable readiness signal only if it carries a per-element condition;
 # positional-only fields (`index`, `within`) match every element via find_all, so they fall back to
 # the element-count heuristic rather than declaring the app ready on the first element.
-_READY_MATCH_KEYS = ("id", "idMatches", "label", "labelMatches", "traits", "value")
+_READY_MATCH_KEYS = ("id", "idMatches", "label", "labelMatches", "traits", "value", "css")
 
 # How many extra polls the settle confirmation may spend after a readiness signal fires. A screen
 # transition settles well inside this; a screen that never holds still (a clock, a spinner, a looping
@@ -143,7 +143,11 @@ def await_ready(
         try:
             elements = driver.query()
             if match_sel is not None:
-                ready = len(base.find_all(elements, match_sel)) >= 1
+                ready = (
+                    _css_ready(driver, match_sel["css"])
+                    if "css" in match_sel
+                    else len(base.find_all(elements, match_sel)) >= 1
+                )
             elif declared:
                 ready = any(
                     el["identifier"] is not None and namespace_of(el["identifier"]) in declared
@@ -170,6 +174,23 @@ def await_ready(
     # diagnostic — where `ready: false, settled: true` would read as reassurance in exactly the case
     # the preceding actuation is most suspect.
     return ReadinessResult(False, "timeout", time.monotonic() - start, settled=False)
+
+
+def _css_ready(driver: base.Driver, css: str) -> bool:
+    """Whether a visible element matches the `startWhen` `css` selector right now (BE-0542).
+
+    An invalid string raises, naming it, instead of polling to the deadline: no later tick can make
+    a syntax error valid, and a silent timeout would hide the typo behind "the app never became ready".
+
+    Raises:
+        SelectorError: The browser rejected the string as a CSS selector.
+    """
+    (matches,) = driver.query_css([css])
+    if isinstance(matches, base.SelectorError):
+        raise base.SelectorError(
+            f"subject.startWhen css {css!r} is not a valid selector: {matches}"
+        )
+    return bool(matches)
 
 
 def _await_settled(

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bajutsu Web Demo — Widget</title>
+    <style>
+      body { font-family: system-ui, sans-serif; margin: 2rem; max-width: 28rem; }
+      h1 { font-size: 1.4rem; }
+      .cal { display: flex; gap: 0.5rem; margin: 1rem 0; }
+      /* The day number is generated content, so a cell has no text, no accessible name, and no id:
+         the markup of a third-party widget the team cannot annotate. */
+      .cal__day { width: 2.5rem; height: 2.5rem; border: 1px solid #888; cursor: pointer; }
+      .cal__day::before { content: attr(data-day); display: block; text-align: center; line-height: 2.5rem; }
+      .cal__day--picked { background: #cde; }
+    </style>
+  </head>
+  <body>
+    <!--
+      A widget that exposes nothing a selector can name: the calendar cells carry neither a
+      data-testid nor an accessible name. Only the page's own structure reaches them, which is what
+      the `css` selector is for (BE-0542, scenarios/css_selector.yaml).
+    -->
+    <h1 data-testid="widget.title">Widget</h1>
+    <div class="cal">
+      <div class="cal__day" data-day="14"></div>
+      <div class="cal__day" data-day="15"></div>
+      <div class="cal__day" data-day="16"></div>
+    </div>
+    <p data-testid="widget.picked">none</p>
+    <script>
+      document.querySelectorAll(".cal__day").forEach((cell) => {
+        cell.addEventListener("click", () => {
+          document.querySelectorAll(".cal__day--picked").forEach((c) => c.classList.remove("cal__day--picked"));
+          cell.classList.add("cal__day--picked");
+          document.querySelector("[data-testid='widget.picked']").textContent = cell.dataset.day;
+        });
+      });
+    </script>
+  </body>
+</html>

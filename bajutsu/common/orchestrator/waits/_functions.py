@@ -609,7 +609,7 @@ def _wait(  # noqa: C901, PLR0911, PLR0912
         while True:
             t0 = clock.now()
             elements = driver.query()
-            if not _exists(elements, target):
+            if not (_css_exists(driver, target) if "css" in target else _exists(elements, target)):
                 return True, "", elements
             # Guarded like `for` (see the docstring): a prompt the app draws in its own process does
             # not collapse the tree, it adds to it, so "gone" stays false until something clears the

@@ -7,7 +7,7 @@ from typing import Literal, Self
 from pydantic import Field, model_validator
 
 from bajutsu.common.scenario.models._base import Point, _Model
-from bajutsu.common.scenario.models.selector import Selector
+from bajutsu.common.scenario.models.element_selector import ElementSelector
 
 
 class Swipe(_Model):
@@ -18,7 +18,7 @@ class Swipe(_Model):
     small default distance is used — so the caller can dial the scroll to the instruction.
     """
 
-    on: Selector | None = None
+    on: ElementSelector | None = None
     direction: Literal["up", "down", "left", "right"] | None = None
     amount: float | None = None
     from_: Point | None = Field(default=None, alias="from")

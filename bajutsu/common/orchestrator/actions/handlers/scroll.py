@@ -42,6 +42,7 @@ from bajutsu.common.orchestrator.actions.handlers._gesture_math import (
     _SWIPE_FRACTION,
     _scroll_gesture,
 )
+from bajutsu.common.orchestrator.css_target import css_matches
 from bajutsu.common.scenario import RenderSettle, Step
 
 _logger = logging.getLogger(__name__)
@@ -133,6 +134,31 @@ class _RegionView(NamedTuple):
     visible: frozenset[_Key]
 
 
+class _Locator:
+    """A scroll's `to` or `within` selector, resolved against one read at a time (BE-0542).
+
+    A snapshot selector matches the tree the loop already holds. A `css` selector matches the page
+    instead, so each call asks the driver again: the loop reads after every scroll step, and a match
+    taken before the step would describe a screen that has since moved.
+    """
+
+    def __init__(self, driver: base.Driver, sel: base.Selector) -> None:
+        self._driver = driver
+        self._sel = sel
+
+    def find_all(self, elements: list[base.Element]) -> list[base.Element]:
+        if "css" in self._sel:
+            return css_matches(self._driver, self._sel["css"])
+        return base.find_all(elements, self._sel)
+
+    def resolve_unique(self, elements: list[base.Element]) -> base.Element:
+        if "css" in self._sel:
+            return base.only_css_match(
+                css_matches(self._driver, self._sel["css"]), self._sel["css"]
+            )
+        return base.resolve_unique(elements, self._sel)
+
+
 def _viewport(driver: base.Driver, elements: list[base.Element]) -> base.Point:
     """The true viewport size for the stop condition — the one screen-size definition every
     coordinate path shares (`screen_size`)."""
@@ -147,7 +173,7 @@ def _center_in_viewport(frame: base.Frame, viewport: base.Point) -> bool:
 
 
 def _region(
-    elements: list[base.Element], within: base.Selector | None, viewport: base.Point
+    elements: list[base.Element], within: _Locator | None, viewport: base.Point
 ) -> tuple[list[base.Element], base.Frame]:
     """The elements the loop compares across a step, and the rectangle they are clipped to.
 
@@ -164,7 +190,7 @@ def _region(
     """
     if within is None:
         return elements, (0.0, 0.0, viewport[0], viewport[1])
-    containers = base.find_all(elements, within)
+    containers = within.find_all(elements)
     if len(containers) != 1:
         return [], (0.0, 0.0, 0.0, 0.0)
     container = containers[0]
@@ -201,7 +227,7 @@ def _cut_off(frame: base.Frame, bounds: base.Frame, axis: int) -> bool:
 
 
 def _region_view(
-    elements: list[base.Element], within: base.Selector | None, viewport: base.Point, axis: int
+    elements: list[base.Element], within: _Locator | None, viewport: base.Point, axis: int
 ) -> _RegionView:
     """Project one read onto the region terms above (BE-0259: reuses the tree, adding no `query()`)."""
     region, bounds = _region(elements, within, viewport)
@@ -373,7 +399,7 @@ class _GridRender(NamedTuple):
 def _region_cells(
     driver: base.Driver,
     elements: list[base.Element],
-    within: base.Selector | None,
+    within: _Locator | None,
     viewport: base.Point,
     cell_points: int,
 ) -> tuple[int, int, int, int] | None:
@@ -408,7 +434,7 @@ def _settled_grid(
 def _settled_render(
     driver: base.Driver,
     elements: list[base.Element] | None = None,
-    within: base.Selector | None = None,
+    within: _Locator | None = None,
     viewport: base.Point = (0.0, 0.0),
 ) -> str | _GridRender | None:
     """The rendered screen once it has stopped changing, or None if it never settles.
@@ -471,7 +497,7 @@ def _same_render(before: str | _GridRender, after: str | _GridRender) -> bool:
 def _step_endpoints(
     elements: list[base.Element],
     direction: str,
-    within: base.Selector | None,
+    within: _Locator | None,
     viewport: base.Point,
     fraction: float,
 ) -> tuple[base.Point, base.Point]:
@@ -482,13 +508,13 @@ def _step_endpoints(
     starts inside the container the scenario named rather than on an outer surface.
     """
     if within is not None:
-        anchor = base.frame_center(base.resolve_unique(elements, within)["frame"])
+        anchor = base.frame_center(within.resolve_unique(elements)["frame"])
     else:
         anchor = (viewport[0] / 2, viewport[1] / 2)
     return _scroll_gesture(anchor, _CONTENT_TO_FINGER[direction], fraction, viewport)
 
 
-def _resolve_target(elements: list[base.Element], to: base.Selector) -> base.Element | None:
+def _resolve_target(elements: list[base.Element], to: _Locator) -> base.Element | None:
     """The uniquely resolved target, or None when it is absent from the current tree.
 
     An ambiguous selector propagates (fail loudly, determinism first): the loop never taps whichever
@@ -496,7 +522,7 @@ def _resolve_target(elements: list[base.Element], to: base.Selector) -> base.Ele
     rather than raising, letting the loop scroll and re-query.
     """
     try:
-        return base.resolve_unique(elements, to)
+        return to.resolve_unique(elements)
     except base.ElementNotFound:
         return None
 
@@ -504,7 +530,7 @@ def _resolve_target(elements: list[base.Element], to: base.Selector) -> base.Ele
 def _region_after_step(
     driver: base.Driver,
     before: _RegionView,
-    within: base.Selector | None,
+    within: _Locator | None,
     viewport: base.Point,
     axis: int,
 ) -> list[base.Element]:
@@ -575,6 +601,8 @@ def scroll_to_target(
     axis = _AXIS[direction]
     elements = driver.query()
     viewport = _viewport(driver, elements)
+    target_loc = _Locator(driver, to)
+    within_loc = None if within is None else _Locator(driver, within)
     # Elements watched moving during this call. It outlives each step because the evidence does: a row
     # that scrolled ten steps ago is still anchored to the content when it comes to rest.
     movers: set[_Key] = set()
@@ -588,10 +616,10 @@ def scroll_to_target(
     unobserved = False  # the last step's motion could be neither seen nor ruled out
     scrolls = 0
     while True:
-        target = _resolve_target(elements, to)
+        target = _resolve_target(elements, target_loc)
         if target is not None and stop(target["frame"], viewport):
             return
-        view = _region_view(elements, within, viewport, axis)
+        view = _region_view(elements, within_loc, viewport, axis)
         # Judge the step that produced this read. With the default stop condition this is only ever
         # reached with the target absent, so a step that revealed it is never second-guessed — but a
         # custom `stop` (`scroll_until_tappable`) can reach it with the target present and merely
@@ -625,7 +653,7 @@ def scroll_to_target(
                 # step no read could judge, so a scroll that never hits this case pays nothing — and
                 # the second such step in a row is what yields the verdict, which is why the digest is
                 # carried forward rather than taken before every gesture.
-                settled = _settled_render(driver, elements, within, viewport)
+                settled = _settled_render(driver, elements, within_loc, viewport)
                 if settled is not None and digest is not None:
                     if _same_render(digest, settled):
                         raise base.ElementNotFound(
@@ -649,12 +677,12 @@ def scroll_to_target(
                 f"scroll: {to!r} not on-screen after {max_scrolls} scroll(s){detail}"
             )
         step_direction = _REVERSE[direction] if reverse_next else direction
-        frm, dest = _step_endpoints(elements, step_direction, within, viewport, fraction)
+        frm, dest = _step_endpoints(elements, step_direction, within_loc, viewport, fraction)
         driver.scroll(frm, dest)
         scrolls += 1
         reversed_step, reverse_next = reverse_next, False
         previous = view
-        elements = _region_after_step(driver, previous, within, viewport, axis)
+        elements = _region_after_step(driver, previous, within_loc, viewport, axis)
 
 
 def scroll_until_tappable(

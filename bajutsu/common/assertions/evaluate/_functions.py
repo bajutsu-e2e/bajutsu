@@ -448,7 +448,7 @@ def _do_visual(
     a: Assertion, elements: list[base.Element], _e: list[NetworkExchange], ctx: EvalContext
 ) -> AssertionResult:
     assert a.visual is not None
-    return _eval_visual(ctx.visual, a.visual, elements)
+    return _eval_visual(ctx.visual, a.visual, elements, ctx.css)
 
 
 @_evaluator("clipboard")

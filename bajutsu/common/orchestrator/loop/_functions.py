@@ -39,6 +39,7 @@ from bajutsu.common.orchestrator.control_channel import (
     capability_suspended,
     replace_stub_table,
 )
+from bajutsu.common.orchestrator.css_target import css_matches
 from bajutsu.common.orchestrator.evidence_rules import _extract_stable_key, requested_intervals
 from bajutsu.common.orchestrator.substitution import _interp_asserts
 from bajutsu.common.orchestrator.types import (
@@ -87,6 +88,7 @@ from bajutsu.common.orchestrator.waits import (
 from bajutsu.common.scenario import (
     Assertion,
     CleanupRule,
+    ElementSelector,
     Email,
     Extract,
     ForEach,
@@ -94,7 +96,6 @@ from bajutsu.common.scenario import (
     Interrupt,
     RenderSettle,
     Scenario,
-    Selector,
     Step,
     interp,
 )
@@ -307,11 +308,11 @@ def _settle_extract_read(
     barrier = actuated_at + lag if actuated_at is not None else None
     deadline = clock.now() + _timeout_floor()
     tree = initial if initial is not None else driver.query()
-    key = _extract_stable_key(tree, extracts)
+    key = _extract_stable_key(tree, extracts, driver)
     while clock.now() < deadline:
         t0 = clock.now()
         next_tree = driver.query()
-        next_key = _extract_stable_key(next_tree, extracts)
+        next_key = _extract_stable_key(next_tree, extracts, driver)
         settled = next_key == key
         # `barrier` is the wall-clock ceiling the wait falls through at, and the only thing separating
         # a pair that agrees because the value settled from one that agrees because both reads landed
@@ -1627,9 +1628,12 @@ def _run_for_each(
 ) -> tuple[bool, str]:
     """Iterate over elements matching the (interpolated) selector."""
     sel_dict = interp.interpolate(loop.sel.model_dump(by_alias=True), bindings)
-    sel = Selector.model_validate(sel_dict).as_selector()
-    elements = driver.query()
-    matched = base.find_all(elements, sel)
+    sel = ElementSelector.model_validate(sel_dict).as_selector()
+    # Resolved once, before the first iteration (BE-0542): a `css` match comes from the page, and a
+    # body that re-renders must not change which elements the loop visits.
+    matched = (
+        css_matches(driver, sel["css"]) if "css" in sel else base.find_all(driver.query(), sel)
+    )
     for el in matched:
         ident = el.get("identifier")
         if not ident:

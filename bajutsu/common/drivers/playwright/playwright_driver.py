@@ -20,6 +20,7 @@ from bajutsu.common.drivers.dom import (
     ID_ATTRIBUTES_DEFAULT_JS,
     ID_OF_JS,
     NAME_OF_JS,
+    parse_css_attribute_matches,
     parse_css_matches,
     parse_dom,
     parse_dom_with_attributes,
@@ -44,6 +45,7 @@ from ._functions import (
     _start_browser,
     _wedge_guard,
     attribute_query_script,
+    css_attribute_script,
     css_query_script,
     query_script,
 )
@@ -628,9 +630,25 @@ class PlaywrightDriver:
         # no window between finding an element and reading it, and no second matching rule. The
         # names reach the script `json.dumps`-encoded, as `_point_hits` encodes its strings.
         names = list(dict.fromkeys(name for _, name in reads))
-        records = self._evaluate_across_navigation(
-            attribute_query_script(names, self._id_attributes)
-        )
+        # A `css` selector resolves in this same page call (BE-0542): the match and its attribute
+        # come from one instant, as a tree selector's do, with no second read in between.
+        css = list(dict.fromkeys(sel["css"] for sel, _ in reads if "css" in sel))
+        css_rows: dict[str, list[tuple[base.Element, list[str | None]]] | base.SelectorError] = {}
+        if css:
+            got = self._evaluate_across_navigation(
+                css_attribute_script(names, css, self._id_attributes)
+            )
+            if not isinstance(got, dict) or not isinstance(got.get("css"), list):
+                # Reading zero matches would let a missing attribute pass for a read that never ran.
+                raise simctl.DeviceError(
+                    f"web browser fault: css attribute read returned {type(got).__name__}"
+                )
+            records = got.get("rows")
+            css_rows = dict(zip(css, parse_css_attribute_matches(got["css"], css), strict=True))
+        else:
+            records = self._evaluate_across_navigation(
+                attribute_query_script(names, self._id_attributes)
+            )
         rows = parse_dom_with_attributes(records if isinstance(records, list) else [])
         rows += [
             (el, values)
@@ -640,7 +658,12 @@ class PlaywrightDriver:
         out: list[str | None | base.SelectorError] = []
         for sel, name in reads:
             try:
-                out.append(_attribute_of(rows, elements, sel, name, names.index(name)))
+                if "css" in sel:
+                    out.append(
+                        _css_attribute_of(css_rows[sel["css"]], sel["css"], names.index(name))
+                    )
+                else:
+                    out.append(_attribute_of(rows, elements, sel, name, names.index(name)))
             except base.SelectorError as e:
                 out.append(e)
         return out
@@ -1430,6 +1453,28 @@ class PlaywrightDriver:
         if self._browser_kind not in self.FULL_PAGE_SCREENSHOT_KINDS:
             caps.discard(base.Capability.FULL_PAGE_SCREENSHOT)
         return caps
+
+
+def _css_attribute_of(
+    matches: list[tuple[base.Element, list[str | None]]] | base.SelectorError,
+    css: str,
+    column: int,
+) -> str | None:
+    """The attribute on the one visible element a `css` selector matches (BE-0542).
+
+    Unlike a tree selector, no content-identical twins are collapsed: two visible matches of one CSS
+    string are two elements the author must tell apart.
+    """
+    if isinstance(matches, base.SelectorError):
+        raise matches
+    if not matches:
+        raise base.ElementNotFound(f"0 visible elements matched css {css!r}")
+    if len(matches) > 1:
+        raise base.AmbiguousSelector(
+            f"{len(matches)} {base.AMBIGUOUS_MATCH_MARKER} css {css!r} (visible elements only)"
+        )
+    values = matches[0][1]
+    return values[column] if column < len(values) else None
 
 
 def _attribute_of(

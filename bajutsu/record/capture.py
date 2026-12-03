@@ -166,7 +166,12 @@ def step_for_swipe(
         if from_el is not None and to_el is not None and from_el is to_el:
             sel = selector_for_element(from_el, elements)
             if sel is not None:
-                return Step(swipe=Swipe(on=sel, direction=_swipe_direction(from_norm, to_norm)))
+                return Step(
+                    swipe=Swipe(
+                        on=ElementSelector.model_validate(sel),
+                        direction=_swipe_direction(from_norm, to_norm),
+                    )
+                )
     return Step.model_validate({"swipe": {"from": from_norm, "to": to_norm}})
 
 

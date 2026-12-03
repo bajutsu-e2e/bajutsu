@@ -8,7 +8,7 @@ from typing import Literal, Self
 from pydantic import field_validator, model_validator
 
 from bajutsu.common.scenario.models._base import _Model
-from bajutsu.common.scenario.models.selector import Selector
+from bajutsu.common.scenario.models.element_selector import ElementSelector
 
 # The HTML attribute-name syntax: one or more characters other than controls, whitespace, quotes,
 # `>`, `/`, and `=`. The name is never lowercased — it reaches `getAttribute` as written, which
@@ -23,7 +23,7 @@ class AttributeMatch(_Model):
     the element snapshot never carries attributes no assertion names.
     """
 
-    sel: Selector
+    sel: ElementSelector
     name: str
     equals: str | None = None
     contains: str | None = None

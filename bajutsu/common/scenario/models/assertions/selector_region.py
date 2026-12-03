@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from bajutsu.common.scenario.models._base import _Model
-from bajutsu.common.scenario.models.selector import Selector
+from bajutsu.common.scenario.models.element_selector import ElementSelector
 
 
 class SelectorRegion(_Model):
@@ -15,4 +15,4 @@ class SelectorRegion(_Model):
     an ambiguous one fails, like every other selector resolution (prime directive 2).
     """
 
-    selector: Selector
+    selector: ElementSelector

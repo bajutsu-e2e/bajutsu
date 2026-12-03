@@ -37,6 +37,10 @@ class PlatformSchema:
     # config can refuse an `attribute` in `hooks.interrupts` without importing a driver. A test pins
     # it to each backend's `CAPABILITIES`.
     element_attribute: bool = False
+    # Likewise for `cssSelector` (BE-0542): whether a `css` selector may sit in `subject.startWhen` or
+    # `hooks.interrupts`, which the scenario-side capability preflight never reads. Only the web
+    # resolves one; a test pins it to each backend's `CAPABILITIES`.
+    css_selector: bool = False
 
     def model(self, group: Group) -> type[_Model]:
         """The model registered for `group`."""
@@ -54,7 +58,11 @@ PLATFORM_SCHEMAS: Mapping[str, PlatformSchema] = types.MappingProxyType(
         "ios": PlatformSchema(subject=IosApp, runs_on=IosRunsOn, driver=IosDriver),
         "android": PlatformSchema(subject=AndroidApp, runs_on=AndroidRunsOn, driver=AndroidDriver),
         "web": PlatformSchema(
-            subject=WebApp, runs_on=WebRunsOn, driver=WebDriver, element_attribute=True
+            subject=WebApp,
+            runs_on=WebRunsOn,
+            driver=WebDriver,
+            element_attribute=True,
+            css_selector=True,
         ),
         "fake": PlatformSchema(
             subject=FakeApp,

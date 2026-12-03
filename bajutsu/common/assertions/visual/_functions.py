@@ -4,7 +4,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from bajutsu.common.assertions._common import AssertionResult, _resolve_one, sel_str
+from bajutsu.common.assertions._common import (
+    AssertionResult,
+    CssMatches,
+    _resolve_one,
+    css_candidates,
+    sel_str,
+)
 from bajutsu.common.drivers import base
 from bajutsu.common.scenario import ExcludeRegion, Selector, SelectorRegion, VisualMatch
 
@@ -45,17 +51,26 @@ def _frame_to_px(frame: base.Frame, scale: tuple[float, float]) -> ExcludeRegion
     return ExcludeRegion(x=round(x * sx), y=round(y * sy), w=round(w * sx), h=round(h * sy))
 
 
-def _resolve_mask(elements: list[base.Element], sel: Selector) -> tuple[base.Element | None, str]:
+def _resolve_mask(
+    elements: list[base.Element], sel: Selector, css: CssMatches | None = None
+) -> tuple[base.Element | None, str]:
     """Resolve a selector *mask*: not-found is a no-op, ambiguous fails (prime directive 2).
 
     Returns (element, "") when a single element matches, (None, "") when nothing matches (there is
-    nothing on screen to hide), and (None, reason) when the selector is ambiguous.
+    nothing on screen to hide), and (None, reason) when the selector is ambiguous. A `css` mask
+    reads the page matches the runner took beside the tree (BE-0542); a string the browser rejects
+    fails like an ambiguous one rather than hiding nothing.
     """
     try:
+        cand = css_candidates(sel, css)
+        if cand is not None and not cand:
+            return None, ""
+        if cand is not None:
+            return base.only_css_match(cand, sel.as_selector()["css"]), ""
         return base.resolve_unique(elements, sel.as_selector()), ""
     except base.ElementNotFound:
         return None, ""
-    except base.AmbiguousSelector as e:
+    except (base.AmbiguousSelector, base.SelectorError) as e:
         return None, str(e)
 
 
@@ -131,6 +146,7 @@ def _resolve_masks(
     scale: tuple[float, float] | None,
     crop: ExcludeRegion | None,
     detail: str,
+    css: CssMatches | None = None,
 ) -> tuple[list[ExcludeRegion], list[str]] | AssertionResult:
     """Resolve the compare-time exclude masks, translating them into crop-local coordinates.
 
@@ -146,7 +162,7 @@ def _resolve_masks(
             masks.append(r)
             continue
         assert scale is not None  # a SelectorRegion sets needs_frames, so scale is resolved
-        el, err = _resolve_mask(elements, r.selector)
+        el, err = _resolve_mask(elements, r.selector, css)
         if err:
             return AssertionResult(False, "visual", detail, f"exclude selector {err}")
         if el is None:
@@ -172,7 +188,10 @@ def _resolve_baselines(ctx: VisualContext, baseline_path: Path, name: str) -> tu
 
 
 def _eval_visual(
-    ctx: VisualContext | None, a: VisualMatch, elements: list[base.Element]
+    ctx: VisualContext | None,
+    a: VisualMatch,
+    elements: list[base.Element],
+    css: CssMatches | None = None,
 ) -> AssertionResult:
     detail = f"visual ≈ {a.baseline}"
     if ctx is None:
@@ -226,7 +245,7 @@ def _eval_visual(
             "(set compare: pixelmatch or the target's visualCompare)",
         )
 
-    masks_or_result = _resolve_masks(a, elements, prepared.scale, prepared.crop, detail)
+    masks_or_result = _resolve_masks(a, elements, prepared.scale, prepared.crop, detail, css)
     if isinstance(masks_or_result, AssertionResult):
         return masks_or_result
     masks, masked_selectors = masks_or_result

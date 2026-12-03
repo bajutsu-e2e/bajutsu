@@ -64,6 +64,7 @@ from bajutsu.common.orchestrator.actions.handlers.scroll import (
     _MIN_STEP_FRACTION,
     _STEP_FRACTION,
     _center_in_viewport,
+    _Locator,
     _region_after_step,
     _region_view,
     _resolve_target,
@@ -207,7 +208,8 @@ def _rows_in_viewport(driver: base.Driver) -> frozenset[int]:
     return frozenset(
         i
         for i in range(SCROLL_ROW_COUNT)
-        if (row := _resolve_target(els, {"id": f"{SCROLL_ROW_PREFIX}{i}"})) is not None
+        if (row := _resolve_target(els, _Locator(driver, {"id": f"{SCROLL_ROW_PREFIX}{i}"})))
+        is not None
         and _center_in_viewport(row["frame"], viewport)
     )
 
@@ -795,7 +797,7 @@ class DriverConformanceContract:
         driver = harness.scrollable_screen()
         target: base.Selector = {"id": SCROLL_LAST_ROW}
         viewport = _viewport(driver, driver.query())
-        initial = _resolve_target(driver.query(), target)
+        initial = _resolve_target(driver.query(), _Locator(driver, target))
         assert initial is None or not _center_in_viewport(initial["frame"], viewport)
         scroll_to_target(driver, target, "down", None, SCROLL_MAX)
         revealed = base.resolve_unique(driver.query(), target)

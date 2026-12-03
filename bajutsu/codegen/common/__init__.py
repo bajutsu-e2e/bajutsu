@@ -22,6 +22,7 @@ from ._functions import _reject_runtime_only as _reject_runtime_only
 from ._functions import _scenario_lines as _scenario_lines
 from ._functions import (
     class_name,
+    css_todo,
     device_group_todo,
     eval_todo,
     ident,
@@ -34,8 +35,6 @@ from ._functions import (
     parallel_todo,
     parse_json_todo,
     permissions_setup_lines,
-    reject_css,
-    reject_css_assertion,
     render_test_file,
     sleep_comment,
     sleep_ms,
@@ -50,6 +49,7 @@ __all__ = [
     "CodeGenerator",
     "CodegenError",
     "class_name",
+    "css_todo",
     "device_group_todo",
     "eval_todo",
     "ident",
@@ -62,8 +62,6 @@ __all__ = [
     "parallel_todo",
     "parse_json_todo",
     "permissions_setup_lines",
-    "reject_css",
-    "reject_css_assertion",
     "render_test_file",
     "sleep_comment",
     "sleep_ms",

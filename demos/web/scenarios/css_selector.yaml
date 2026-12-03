@@ -1,0 +1,21 @@
+# css selector real-backend coverage (BE-0542): drive calendar cells that carry no id and no accessible
+# name, the markup of a widget the team cannot annotate. `css` is the escape hatch of last resort; the
+# audit counts every use so a team can retire them as ids appear.
+description: >-
+  Web css selector — pick a calendar day by its data attribute, then assert the page's own structure
+  with css-based exists and count assertions.
+scenarios:
+  - name: css reaches an element with no id and no name
+    steps:
+      - wait: { for: { id: onboarding.title }, timeout: 5 }
+      - navigate: /widget.html
+      - wait: { for: { id: widget.title }, timeout: 5 }
+      - assert:
+          - count: { sel: { css: ".cal__day" }, equals: 3 }
+          - exists: { css: ".cal__day--picked", negate: true }
+      - tap: { css: ".cal__day[data-day='15']" }
+      - assert:
+          - exists: { css: ".cal__day--picked[data-day='15']" }
+          - exists: { id: widget.picked, label: "15" }
+    expect:
+      - count: { sel: { css: ".cal__day--picked" }, equals: 1 }

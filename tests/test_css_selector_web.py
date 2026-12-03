@@ -211,3 +211,25 @@ def test_a_css_selector_drives_a_text_target(rich: PlaywrightDriver) -> None:
     (field,) = rich.query_css([".field"])
     assert isinstance(field, list)
     assert field[0]["value"] == "adax"
+
+
+@pytest.mark.web
+def test_read_attributes_resolves_a_css_selector_in_the_same_page_call(
+    rich: PlaywrightDriver,
+) -> None:
+    got, one_visible, many, none, bad, plain = rich.read_attributes(
+        [
+            ({"css": ".field"}, "value"),
+            ({"css": ".plain"}, "class"),
+            ({"css": "div, input"}, "class"),
+            ({"css": ".absent"}, "class"),
+            ({"css": "div["}, "class"),
+            ({"id": "name"}, "value"),
+        ]
+    )
+    assert got == "ada"
+    assert one_visible == "plain"  # the hidden and zero-size twins do not count
+    assert isinstance(many, base.AmbiguousSelector)
+    assert isinstance(none, base.ElementNotFound)
+    assert isinstance(bad, base.SelectorError) and "invalid css selector" in str(bad)
+    assert plain == "ada"

@@ -17,6 +17,8 @@
 | `scenarios/navigate.yaml` | `navigate` ステップで `help.html` を開き、相対参照で元のページへ戻ります（[BE-0464](../../roadmaps/BE-0464-web-navigate-step/BE-0464-web-navigate-step-ja.md)） |
 | `scenarios/form_navigation.yaml` | `signin.html` のフォームに入力して送信し、遷移先のページを検証します。遷移を伴うタップの回帰テストです（[#2432](https://github.com/bajutsu-e2e/bajutsu/issues/2432)） |
 | `scenarios/html_attribute.yaml` | ホーム画面の `docs.link` の `href` を検証します。続いて `panel.load` をタップし、パネルの `data-state` が `loading` から `ready` に落ち着いて `aria-busy` が外れるのを待ちます（[BE-0466](../../roadmaps/BE-0466-web-attribute-assertion/BE-0466-web-attribute-assertion-ja.md)） |
+| `app/widget.html` | `data-testid` もテキストもアクセシブルネームも持たないカレンダーのセルを並べたページです。チームが手を加えられないウィジェットのマークアップを想定しており、`scenarios/css_selector.yaml` が操作します |
+| `scenarios/css_selector.yaml` | `widget.html` のカレンダーの日付を `css` セレクタで選び、`css` を使った `exists` と `count` のアサーションでページを検証します。`css` は最後の手段で、監査が使用数を数えます（[BE-0542](../../roadmaps/BE-0542-web-css-selector-escape-hatch/BE-0542-web-css-selector-escape-hatch-ja.md)） |
 | `scenarios/network.yaml` | ネットワークスモーク（[BE-0282](../../roadmaps/BE-0282-real-backend-network-coverage/BE-0282-real-backend-network-coverage-ja.md)）。モックされ、キャプチャされる `POST /api/sync` が秘密情報を運びます。`network` タグを付けてあるので、既定の `e2e`（`--no-network`）はこれを除外します |
 | `network/assert_redaction.py` | 永続化された `network.json` が Sync リクエストの秘密情報をマスクしていることを確認します。run の文法ではアサートできない redaction のギャップを塞ぎます |
 | `record/goals.txt` | `make -C demos/web record` が記述の起点にする自然言語ゴール |

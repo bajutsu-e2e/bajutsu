@@ -8,7 +8,7 @@ from dataclasses import replace
 
 from bajutsu.common.assertions import AttributeRead, EvalContext, attribute_key
 from bajutsu.common.drivers import base
-from bajutsu.common.scenario import Assertion, Step
+from bajutsu.common.scenario import Assertion, SelectorRegion, Step
 
 _logger = logging.getLogger(__name__)
 
@@ -52,6 +52,15 @@ def css_strings(block: list[Assertion]) -> list[str]:
     """Every distinct `css` selector the assertions of `block` carry, in first-seen order (BE-0542)."""
     sels = [h.sel for a in block for h in (a.exists, a.value, a.label, a.count) if h is not None]
     sels += [s for a in block for s in (a.enabled, a.disabled, a.selected) if s is not None]
+    # A `visual` selector mask is judged beside the other matches of its block, so one page state
+    # decides every css assertion in it.
+    sels += [
+        r.selector
+        for a in block
+        if a.visual is not None
+        for r in a.visual.exclude or []
+        if isinstance(r, SelectorRegion)
+    ]
     return list(dict.fromkeys(c for s in sels if (c := getattr(s, "css", None)) is not None))
 
 

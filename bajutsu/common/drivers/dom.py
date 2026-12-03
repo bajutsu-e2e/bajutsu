@@ -203,8 +203,9 @@ NATIVE_ROLE_JS = QUERY_JS[QUERY_JS.index(_NATIVE_ROLE_START) : QUERY_JS.index(_N
 # the browser rejects comes back as `{error}` rather than a thrown error, which the driver would
 # report as a browser fault.
 CSS_QUERY_JS = (
-    "(sels, idAttrs) => {\n"
+    "(sels, idAttrs, attrs) => {\n"
     "  if (!idAttrs) idAttrs = ['data-testid'];\n"
+    "  if (!attrs) attrs = [];\n"
     f"  {ID_OF_JS}\n{VALUE_OF_JS}{NAME_OF_JS}{NATIVE_ROLE_JS}"
     "  return sels.map((sel) => {\n"
     "    let nodes;\n"
@@ -227,6 +228,7 @@ CSS_QUERY_JS = (
     "                  || el.getAttribute('aria-checked') === 'true'\n"
     "                  || el.checked === true,\n"
     "        frame: [r.x, r.y, r.width, r.height],\n"
+    "        attributes: attrs.map((a) => el.getAttribute(a)),\n"
     "      });\n"
     "    }\n"
     "    return {elements: elements};\n"
@@ -330,6 +332,24 @@ def parse_css_matches(
                     f"web browser fault: css read for {sel!r} returned {type(res).__name__}"
                 )
             )
+    return out
+
+
+def parse_css_attribute_matches(
+    results: list[Any], css: list[str]
+) -> list[list[tuple[base.Element, list[str | None]]] | base.SelectorError]:
+    """`parse_css_matches`, each match paired with the attributes the same script read for it (BE-0542).
+
+    The `attribute` assertion resolves a `css` selector in the page call that reads the attribute,
+    so the match and its value come from one instant, as a tree selector's do (BE-0466).
+    """
+    out: list[list[tuple[base.Element, list[str | None]]] | base.SelectorError] = []
+    for sel, res in zip(css, results, strict=True):
+        if isinstance(res, dict) and isinstance(res.get("elements"), list):
+            out.append(parse_dom_with_attributes(res["elements"]))
+        else:
+            (err,) = parse_css_matches([res], [sel])
+            out.append(err if isinstance(err, base.SelectorError) else base.SelectorError(str(sel)))
     return out
 
 
