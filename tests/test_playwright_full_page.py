@@ -264,10 +264,26 @@ def test_an_iframe_clipped_outside_its_parent_is_not_on_screen(tmp_path: Path) -
     assert _capture(page, tmp_path).scrollers == [] and page.shots == 1
 
 
-def test_a_frame_that_detaches_mid_read_refuses_the_capture(tmp_path: Path) -> None:
+def test_a_frame_that_detaches_during_the_tree_read_refuses_the_capture(tmp_path: Path) -> None:
+    class _Flaky(_Child):
+        calls = 0
+
+        def frame_element(self) -> _Host:
+            type(self).calls += 1
+            if type(self).calls % 2 == 0:  # the first read (frames) passes; the tree read fails
+                raise _PwError("Frame was detached")
+            return _Host([0, 0, 50, 50])
+
+    page = _Page([], children=[_Flaky([], _Host([0, 0, 50, 50]), _state)])
+    with pytest.raises(base.FullPageCaptureError, match="detached or navigated"):
+        _capture(page, tmp_path)
+    assert page.shots == 0
+
+
+def test_a_frame_that_detaches_before_the_tree_read_refuses_the_capture(tmp_path: Path) -> None:
     gone = _Child([], _PwError("Frame was detached"), _state)
     page = _Page([], children=[gone])
-    with pytest.raises(base.FullPageCaptureError, match="detached or navigated"):
+    with pytest.raises(base.FullPageCaptureError, match="iframe changed while the page was read"):
         _capture(page, tmp_path)
     assert page.shots == 0
 
@@ -291,3 +307,35 @@ def test_a_frame_that_left_between_the_reads_counts_as_changed() -> None:
     assert fp.changed_frames(before, []) == {id(f)}
     assert fp.changed_frames(before, before) == set()
     assert fp.identity(_state(href="x")) != fp.identity(_state())
+
+
+def test_an_iframe_that_reloads_during_the_after_read_is_marked_not_retaken_around(
+    tmp_path: Path,
+) -> None:
+    reads = {"n": 0}
+
+    def reloading() -> dict[str, Any]:
+        reads["n"] += 1
+        if reads["n"] >= 3:  # the read after the shutter lands in the reload
+            raise _PwError("Execution context was destroyed")
+        return _state()
+
+    child = _Child([_rec("ad", [0, 0, 5, 5])], _Host([10, 300, 80, 60]), reloading)
+    page = _Page([], children=[child])
+    cap = _capture(page, tmp_path)
+    assert page.shots == 1 and cap.elements[0].unmappable
+
+
+def test_an_iframe_that_moves_between_the_first_read_and_the_tree_is_marked(
+    tmp_path: Path,
+) -> None:
+    reads = {"n": 0}
+
+    def scrolls_once() -> dict[str, Any]:
+        reads["n"] += 1
+        return _state(sy=0 if reads["n"] == 1 else 40)
+
+    child = _Child([_rec("framed", [0, 0, 5, 5])], _Host([10, 300, 80, 60]), scrolls_once)
+    page = _Page([], children=[child])
+    cap = _capture(page, tmp_path)
+    assert page.shots == 1 and cap.elements[0].unmappable

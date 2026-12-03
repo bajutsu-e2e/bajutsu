@@ -1411,6 +1411,7 @@ class PlaywrightDriver:
         self._settle_navigation()
         page = self._page
         pre = _full_page.read_state(page)
+        frames_pre = _full_page.read_frames(page)
         skipped: list[None] = []
         scoped = self._scoped_query(on_skip=lambda: skipped.append(None))
         if skipped:
@@ -1431,7 +1432,12 @@ class PlaywrightDriver:
         after = _full_page.read_state(page)
         if _full_page.identity(before) != _full_page.identity(after):
             raise _full_page.Refused("the page scrolled or navigated around the shutter")
-        moved = _full_page.changed_frames(frames_before, _full_page.read_frames(page))
+        # An iframe that moved while the tree was read, or around the shutter, is marked rather than
+        # retaken around: an advertising frame that reloads itself would use up every attempt.
+        frames_after = _full_page.read_frames(page, strict=False)
+        moved = _full_page.changed_frames(frames_pre, frames_before) | _full_page.changed_frames(
+            frames_before, frames_after
+        )
         sx, sy = float(before["sx"]), float(before["sy"])
         elements = [
             base.ImageElement(

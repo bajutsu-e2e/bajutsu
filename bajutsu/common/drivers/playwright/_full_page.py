@@ -100,12 +100,14 @@ def identity(state: dict[str, Any]) -> tuple[Any, ...]:
     return (state["href"], state["timeOrigin"], state["sx"], state["sy"])
 
 
-def read_frames(page: Any) -> list[FrameRead]:
+def read_frames(page: Any, *, strict: bool = True) -> list[FrameRead]:
     """Every on-screen iframe's state, nested ones included.
 
     A frame with a zero-area box, or clipped wholly outside its enclosing iframe, is not on screen and
-    is left out. One that detaches or navigates mid-read raises `Refused`: its content is unread, so
-    the verdict would depend on timing.
+    is left out. With `strict`, one that detaches or navigates mid-read raises `Refused`: its content is
+    unread, so the verdict would depend on timing. Without it, the frame is simply absent from the
+    result, which `changed_frames` counts as moved, so a reloading iframe is marked rather than
+    retaken around.
     """
     main = getattr(page, "main_frame", None)
     if main is None:
@@ -129,6 +131,8 @@ def read_frames(page: Any) -> list[FrameRead]:
                     continue
                 state = read_state(child)
             except _playwright_error_types() as exc:
+                if not strict:
+                    continue
                 raise Refused(f"an iframe changed while the page was read: {exc}") from exc
             out.append(FrameRead(child, child_origin, state, not faded, (box[2], box[3])))
             walk(child, child_origin, child_clip)

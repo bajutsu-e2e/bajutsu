@@ -393,9 +393,18 @@ def _full_page_view(
 
 
 def _covers(mask: ExcludeRegion, frame: tuple[float, float, float, float]) -> bool:
-    """Whether *mask* wholly covers *frame* (both in image pixels)."""
+    """Whether *mask* wholly covers *frame* (both in image pixels), to a pixel of rounding.
+
+    A selector mask is rounded edge by edge when it maps to pixels while a scroller's frame stays
+    fractional, so a mask over the very element would otherwise miss it by a fraction.
+    """
     x, y, w, h = frame
-    return mask.x <= x and mask.y <= y and mask.x + mask.w >= x + w and mask.y + mask.h >= y + h
+    return (
+        mask.x <= x + 1
+        and mask.y <= y + 1
+        and mask.x + mask.w >= x + w - 1
+        and mask.y + mask.h >= y + h - 1
+    )
 
 
 def _over_compare_budget(

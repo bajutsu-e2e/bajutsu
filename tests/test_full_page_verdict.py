@@ -321,3 +321,14 @@ def test_an_ambiguous_exclude_selector_still_fails(env: _Env) -> None:
     twins = [_el("row", (0, 0, 10, 10)), _el("row", (0, 20, 10, 10))]
     r = env.check(_Provider(_page(), _cap(twins)), exclude=[{"selector": {"id": "row"}}])
     assert not r.ok and "exclude selector" in r.reason
+
+
+def test_a_mask_over_a_fractionally_placed_scroller_still_covers_it(env: _Env) -> None:
+    env.baseline(_page())
+    shell = _el("shell", (10.4, 20.4, 60.3, 300.3))
+    wrapper = _scroller("shell", 1200, (10.4, 20.4, 60.3, 300.3))
+    r = env.check(
+        _Provider(_page(), _cap([shell], overflow=0, scrollers=[wrapper])),
+        exclude=[{"selector": {"id": "shell"}}],
+    )
+    assert r.ok, r.reason
