@@ -310,9 +310,9 @@ document.addEventListener('bajutsu:theme',()=>{
     const embedded=h.shadowRoot&&h.shadowRoot.querySelector(':scope>div.embed');
     if(!embedded)return;
     for(const sheet of h.shadowRoot.styleSheets)for(const rule of sheet.cssRules){
-      if(rule instanceof CSSMediaRule&&(rule.media.mediaText==='all'||rule.media.mediaText==='not all')){
-        rule.media.mediaText=schemeMedia();
-      }
+      if(!(rule instanceof CSSMediaRule))continue;
+      const media=rule.media.mediaText;
+      if(media==='all' || media==='not all')rule.media.mediaText=schemeMedia();
     }
   });
 });
