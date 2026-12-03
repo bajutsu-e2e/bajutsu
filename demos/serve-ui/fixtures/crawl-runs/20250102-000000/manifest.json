@@ -1,0 +1,59 @@
+{
+ "runId": "20250102-000000",
+ "ok": true,
+ "backend": "web",
+ "provenance": {
+  "scenarioHash": "sha256:fixture-checkout"
+ },
+ "scenarios": [
+  {
+   "scenario": "checkout",
+   "sid": "00-checkout",
+   "ok": true,
+   "steps": [
+    {
+     "index": 0,
+     "action": "tap",
+     "ok": true,
+     "duration_s": 0.5,
+     "reason": "",
+     "artifacts": [
+      {
+       "name": "00-checkout/step0/after.png",
+       "kind": "screenshot",
+       "provider": "screenshot"
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "action": "type",
+     "ok": true,
+     "duration_s": 0.8,
+     "reason": "",
+     "artifacts": [
+      {
+       "name": "00-checkout/step1/after.png",
+       "kind": "screenshot",
+       "provider": "screenshot"
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "action": "assert",
+     "ok": true,
+     "duration_s": 0.5,
+     "reason": "",
+     "artifacts": [
+      {
+       "name": "00-checkout/step2/after.png",
+       "kind": "screenshot",
+       "provider": "screenshot"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

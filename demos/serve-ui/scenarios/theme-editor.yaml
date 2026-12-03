@@ -19,7 +19,7 @@ scenarios:
       Open the editor, name the draft, save it to the local draft — the header picker gains the
       `custom` theme and switches to it, all client-side.
     steps:
-      - wait: { for: { id: view.record }, timeout: 10 }
+      - wait: { for: { id: view.evidence }, timeout: 10 }
       - tap: { id: nav.open-theme }
       - wait: { for: { id: theme.name }, timeout: 10 }   # the contract-generated form has rendered
       - type: { text: "Dogfood Custom", into: { id: theme.name } }
@@ -36,7 +36,7 @@ scenarios:
       "Upload to Server" button is not offered (it stays hidden); the local-draft and export paths
       remain available.
     steps:
-      - wait: { for: { id: view.record }, timeout: 10 }
+      - wait: { for: { id: view.evidence }, timeout: 10 }
       - tap: { id: nav.open-theme }
       - wait: { for: { id: theme.name }, timeout: 10 }
       - assert:

@@ -1,17 +1,18 @@
-# Evidence tab (BE-0545) — reading a past run, with nothing that runs a scenario or changes a
-# baseline. Driven off the committed failed run under fixtures/crawl-runs/20250101-000000: a failed
-# run is exactly where Replay's History offers Triage, so its absence here is meaningful. The
-# report body renders into a shadow root the element query does not pierce, so the report is
-# asserted through its light-DOM download link, and the removed approve button is left to the
-# pytest structural test. Nothing is deleted: that would rewrite the committed fixture.
+# Evidence library (BE-0554, which grew out of the Evidence tab of BE-0545) — reading past runs, with
+# nothing that runs a scenario. Driven off the committed runs under fixtures/crawl-runs: a bare failed
+# run (20250101-000000), and two runs of one scenario fingerprint, one passed (20250102-000000) and
+# one that fails at its second step (20250103-000000). The report body renders into a shadow root the
+# element query does not pierce, so the report is asserted through its light-DOM bar, and what happens
+# inside it (copy buttons, the step-select event) is left to the pytest structural tests. Nothing is
+# deleted and no Triage is started: either would change the committed fixture or call a model.
 description: >-
-  Evidence — the tab lists past runs and opens a failed run's report with a download link, and
-  offers no run control and no Triage.
+  Evidence library — the Web UI opens on the run list; a row shows its failing step, the report opens
+  read-only beside an action pane, review mode alone offers Triage, the filters narrow the list, two
+  runs of one scenario compare step by step, and a share URL opens a run or a comparison.
 scenarios:
-  - name: a past failed run opens read-only in the Evidence tab
-    description: Open Evidence, pick the fixture run, and check that the report offers a download but no Triage or run control.
+  - name: a past failed run opens read-only in the library
+    description: Pick the bare fixture run and check that the report offers a download but no Triage or run control.
     steps:
-      - tap: { id: nav.evidence }
       - wait: { for: { id: evidence.history, labelMatches: "20250101-000000" }, timeout: 10 }
       - assert:
           - exists: { id: evidence.refresh }
@@ -21,18 +22,76 @@ scenarios:
       - wait: { for: { id: report.download }, timeout: 10 }
     expect:
       - exists: { id: replay.triage, negate: true }
+      - exists: { id: evidence.triage, negate: true }
       - exists: { id: replay.run, negate: true }
       - exists: { id: replay.target, negate: true }
 
+  - name: a failed run's row names its failing step and the action pane offers what to do next
+    description: The row shows the step that failed and why; opening it fills the action pane with that step and its actions.
+    steps:
+      - wait: { for: { id: evidence.failing-step, labelMatches: "Card number field not found" }, timeout: 10 }
+      - tap: { label: "20250103-000000" }
+      - wait: { for: { id: evidence.open-author }, timeout: 10 }
+    expect:
+      - label: { sel: { id: evidence.actions }, contains: "main-1" }
+      - exists: { id: evidence.goto-failing }
+      - exists: { id: evidence.copy-link }
+      - exists: { id: evidence.download }
+      - exists: { id: evidence.triage, negate: true }   # review mode is off
+
+  - name: review mode alone offers Triage on a failed run
+    description: Turn review mode on to reveal Triage in the action pane, then off to remove it again. Triage is never started.
+    steps:
+      - wait: { for: { id: evidence.history, labelMatches: "20250103-000000" }, timeout: 10 }
+      - tap: { label: "20250103-000000" }
+      - wait: { for: { id: evidence.open-author }, timeout: 10 }
+      - tap: { id: evidence.review-mode }
+      - wait: { for: { id: evidence.triage }, timeout: 10 }
+      - tap: { id: evidence.review-mode }
+      - wait: { until: { gone: { id: evidence.triage } }, timeout: 10 }
+    expect:
+      - exists: { id: evidence.triage, negate: true }
+
+  - name: the verdict filter narrows the list
+    description: The passed filter keeps only the passed run, and tapping it again restores the whole list.
+    steps:
+      - wait: { for: { id: evidence.history, labelMatches: "20250103-000000" }, timeout: 10 }
+      - tap: { id: evidence.filter-pass }
+      - wait: { until: { gone: { id: evidence.failing-step } }, timeout: 5 }
+      - assert:
+          - count: { sel: { id: evidence.history-select }, equals: 1 }
+          - label: { sel: { id: evidence.history }, contains: "20250102-000000" }
+      - tap: { id: evidence.filter-pass }
+      - wait: { for: { id: evidence.failing-step }, timeout: 5 }
+    expect:
+      - count: { sel: { id: evidence.history-select }, equals: 3 }
+
+  - name: two runs of one scenario compare step by step
+    description: Tick the passed and the failed run of one fingerprint, compare them, and read where they first differ.
+    steps:
+      - wait: { for: { id: evidence.history, labelMatches: "20250103-000000" }, timeout: 10 }
+      - assert:
+          - disabled: { id: evidence.compare }
+      - tap: { id: evidence.history-select, index: 0 }
+      - tap: { id: evidence.history-select, index: 1 }
+      - tap: { id: evidence.compare }
+      - wait: { for: { id: evidence.compare-table }, timeout: 10 }
+    expect:
+      - label: { sel: { id: evidence.compare-view }, contains: "first difference at main-1" }
+      - label: { sel: { id: evidence.compare-table }, contains: "Card number field not found" }
+      - exists: { id: evidence.end-compare }
+
   # A share URL (BE-0544) opens the run without a click in the list. Where it lands inside the report
   # is in the shadow root, so the scenario and step anchors are asserted in pytest instead.
-  - name: a share URL opens its run in the Evidence tab
-    description: Follow a copied run URL, then one naming a run that does not exist.
+  - name: a share URL opens its run or its comparison
+    description: Follow a copied run URL, a comparison URL, then one naming a run that does not exist.
     steps:
       - navigate: /?tab=evidence&run=20250101-000000
       - wait: { for: { id: report.download }, timeout: 10 }
       - assert:
           - exists: { id: report.copy-link }
+      - navigate: /?tab=evidence&run=20250102-000000&compare=20250103-000000
+      - wait: { for: { id: evidence.compare-table }, timeout: 10 }
       - navigate: /?tab=evidence&run=19990101-000000
       - wait: { for: { id: report.error }, timeout: 10 }
     expect:
