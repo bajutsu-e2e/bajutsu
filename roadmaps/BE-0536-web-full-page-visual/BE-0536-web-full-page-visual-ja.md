@@ -9,7 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0536") |
-| 実装 PR | [#2719](https://github.com/bajutsu-e2e/bajutsu/pull/2719)（単位 1） |
+| 実装 PR | [#2719](https://github.com/bajutsu-e2e/bajutsu/pull/2719)（単位 1）、[#2731](https://github.com/bajutsu-e2e/bajutsu/pull/2731)（単位 2〜6） |
 | トピック | Verification & coverage |
 <!-- /BE-METADATA -->
 
@@ -418,6 +418,7 @@ Playwright の codegen は、現状ではすべての `visual` assertion に対�
 ログ：
 
 - [#2719](https://github.com/bajutsu-e2e/bajutsu/pull/2719) — 単位 1：`visual` の `fullPage` と `fullPageScreenshot` トークンを追加しました。どのバックエンドもこのトークンをまだ宣言しないため、preflight、複数種別での `run` の検査、`hooks.interrupts` の設定検証、評価時の安全策が、撮影の単位が入るまで `fullPage: true` を拒否します。
+- [#2731](https://github.com/bajutsu-e2e/bajutsu/pull/2731) — 単位 2〜6：オプトインの `FullPageCaptureProvider` と、撮り直しを備えた Playwright のキャプチャ、画像ピクセルへ対応づけた要素ツリー、`VisualContext` のモード別撮影、ピクセル予算、内部スクロールの規則、テスト、ドキュメントを追加しました。計測したエンジンは Chromium だけなので、`FULL_PAGE_SCREENSHOT_KINDS` は `chromium` だけを挙げます。Firefox と WebKit の計測は未了です。
 
 ## 参考
 
