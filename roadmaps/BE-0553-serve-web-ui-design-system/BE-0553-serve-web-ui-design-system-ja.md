@@ -113,7 +113,7 @@ Web UI は、全部品を全状態で並べた参照ページを配信します�
 
 ログ：
 
-- [#2730](https://github.com/bajutsu-e2e/bajutsu/pull/2730) — 単位 1〜3 を実装しました。`serve.themes.css` に警告と情報の色、文字・余白・形の尺度を追加し、`parse_theme_tokens` とテーマエディタでそれらを分類し、`report.css` が共通のトークン名とデフォルト値を読むようにしました。
+- [#2730](https://github.com/bajutsu-e2e/bajutsu/pull/2730) — 単位 1〜3 を実装しました。`serve.themes.css` に警告と情報の色、文字・余白・形の尺度を追加し、`parse_theme_tokens` とテーマエディタでそれらを分類し、`report.css` が共通のトークン名でパレットを定義し、読み取りごとにデフォルト値を置くようにしました。
 
 ## 参考
 

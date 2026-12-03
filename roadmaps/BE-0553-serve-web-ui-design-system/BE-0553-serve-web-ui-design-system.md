@@ -112,7 +112,7 @@ The item changes presentation alone. It adds no Large Language Model (LLM) call.
 
 Log:
 
-- [#2730](https://github.com/bajutsu-e2e/bajutsu/pull/2730) — landed units 1–3: the warning/info hues and the type, spacing and shape scales in `serve.themes.css`; `parse_theme_tokens` and the theme editor group them; `report.css` reads the shared token names with literal fallbacks.
+- [#2730](https://github.com/bajutsu-e2e/bajutsu/pull/2730) — landed units 1–3: the warning/info hues and the type, spacing, and shape scales in `serve.themes.css`; `parse_theme_tokens` and the theme editor group them; `report.css` defines its palette under the shared token names, with literal fallbacks on every read.
 
 ## References
 

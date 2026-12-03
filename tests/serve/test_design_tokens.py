@@ -62,6 +62,8 @@ def test_report_css_uses_shared_names_with_its_own_palette():
     assert "--ink" not in css and "--muted" not in css
     # The report defines its own palette under the shared names, so the Evidence tab's shadow-root
     # embed (which retargets :root to :host) never inherits a host theme's ink onto literal surfaces.
-    assert re.search(r":root\{--ok:[^}]*--fg:#1c1c1e\}", css)
+    assert re.search(r":root\s*\{[^}]*--ok:[^}]*--fg:\s*#1c1c1e", css)
     # Every read still carries a literal fallback.
-    assert not re.search(r"var\(--(?:ok|ng|bg|card|line|mut|fg)\)", css)
+    assert not re.search(r"var\(\s*--(?:ok|ng|bg|card|line|mut|fg)\s*\)", css)
+    assert re.search(r"var\(\s*--fg\s*,\s*#1c1c1e\s*\)", css)
+    assert re.search(r"var\(\s*--bg\s*,\s*#f6f6f8\s*\)", css)
