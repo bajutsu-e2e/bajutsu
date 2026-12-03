@@ -7,9 +7,12 @@ columns of the settings table (`settings_support.Route`):
   that drives `<route>` advertises every capability the route has.
 - `setting:<route>:<key>` — a setting is in effect on a target on `<route>` that does not declare it
   ignored; a worker that drives `<route>` advertises every key the route supports or satisfies.
-- `route:<route>` — the route itself (BE-0518). It is not a step or setting need, so `is_route_token`
-  leaves it out: serve never sets it aside for a worker from before the item, since such a worker
-  cannot drive a job whose route it does not name.
+- `route:<route>` — the route itself (BE-0518). `is_route_token` leaves it out on purpose: unlike a
+  `cap:` or `setting:` need, this token is the worker's own claim to drive the route right now, and a
+  worker that cannot compute it must not be matched as if it could. The cost is that `can_serve`'s
+  legacy fallback cannot stand in for it, so once a job requires `route:<route>` (unit 4), a worker
+  from BE-0467 that drives the route but predates this item stops serving it; upgrade the fleet with
+  the dispatch side.
 
 A platform alone is not enough, since the three iOS routes differ: a Mac serving the Simulator and an
 attached iPhone advertises both routes' sets, so it never takes an `erase` job on the device route
