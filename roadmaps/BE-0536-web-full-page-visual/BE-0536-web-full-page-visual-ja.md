@@ -408,11 +408,12 @@ Playwright の codegen は、現状ではすべての `visual` assertion に対�
 > ともに記録します。
 
 - [x] スキーマと preflight
-- [ ] 撮影
-- [ ] 座標の対応づけ
-- [ ] テスト
-- [ ] テスト（境界の場合）
-- [ ] ドキュメント
+- [x] 撮影
+- [x] 座標の対応づけ
+- [x] テスト
+- [x] テスト（境界の場合）
+- [x] ドキュメント
+- [ ] Firefox と WebKit を計測し、種別の表に加える（この項目の最初の全体実装では Chromium だけを計測したため、`FULL_PAGE_SCREENSHOT_KINDS` は `chromium` だけを挙げ、`web-e2e.yml` も Chromium だけをインストールします）
 
 ログ：
 

@@ -6,7 +6,7 @@ import contextlib
 import json
 import shutil
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 from urllib.parse import urljoin
@@ -26,6 +26,7 @@ from bajutsu.common.drivers.dom import (
 )
 from bajutsu.common.evidence import intervals
 
+from . import _full_page
 from ._frame_scope import _FrameScope
 from ._functions import (
     _device_context_kwargs,
@@ -591,7 +592,9 @@ class PlaywrightDriver:
     def query(self) -> list[base.Element]:
         return [el for el, _ in self._scoped_query()]
 
-    def _scoped_query(self) -> list[tuple[base.Element, _FrameScope | None]]:
+    def _scoped_query(
+        self, on_skip: Callable[[], None] | None = None
+    ) -> list[tuple[base.Element, _FrameScope | None]]:
         """The main document's elements, then every iframe's, each with the frame it came from.
 
         `None` is the main document. Iframe elements are already framed in main-page CSS pixels,
@@ -601,7 +604,7 @@ class PlaywrightDriver:
         main: list[tuple[base.Element, _FrameScope | None]] = [
             (el, None) for el in parse_dom(records if isinstance(records, list) else [])
         ]
-        return main + list(_iframe_elements(self._page, self._id_attributes))
+        return main + list(_iframe_elements(self._page, self._id_attributes, on_skip))
 
     @_wedge_guard
     def query_css(self, css: Sequence[str]) -> list[list[base.Element] | base.SelectorError]:
@@ -1351,13 +1354,20 @@ class PlaywrightDriver:
 
     @_wedge_guard
     def screenshot(self, path: str) -> None:
-        # Retried on a timeout (issue #2432) or a refused capture (issue #2509) only: a closed page or
-        # crashed renderer is a real wedge and is reported on the first attempt. The retry is the net
-        # for a navigation the settle step cannot see, such as one a timer or a page script starts.
+        self._shoot(path)
+
+    def _shoot(self, path: str, **options: Any) -> None:
+        """Take one capture through the retry ladder, `options` passed to Playwright (BE-0536).
+
+        Retried on a timeout (issue #2432) or a refused capture (issue #2509) only: a closed page or
+        crashed renderer is a real wedge and is reported on the first attempt. The retry is the net
+        for a navigation the settle step cannot see, such as one a timer or a page script starts.
+        The viewport and full-page captures share it, so a fix here reaches both.
+        """
         self._settle_navigation()
         for timeout in _SHOT_ATTEMPT_TIMEOUTS_MS[:-1]:
             try:
-                self._page.screenshot(path=path, timeout=timeout)
+                self._page.screenshot(path=path, timeout=timeout, **options)
             except Exception as exc:
                 if _is_playwright_timeout(exc):
                     self._await_document()
@@ -1372,7 +1382,73 @@ class PlaywrightDriver:
                     raise
             else:
                 return
-        self._page.screenshot(path=path, timeout=_SHOT_ATTEMPT_TIMEOUTS_MS[-1])
+        self._page.screenshot(path=path, timeout=_SHOT_ATTEMPT_TIMEOUTS_MS[-1], **options)
+
+    @_wedge_guard
+    def capture_full_page(self, path: str, *, max_pixels: int) -> base.FullPageCapture:
+        """The whole scrollable page, with its element tree mapped into the image (BE-0536).
+
+        Each attempt reads the page, takes the shutter, and reads again: a document or scroll offset
+        that moved means the tree no longer describes the image, so the capture retakes, up to
+        `_QUERY_ATTEMPTS` times. A context destroyed by a navigation counts the same.
+        """
+        reason = "the page never held still"
+        for _ in range(_QUERY_ATTEMPTS):
+            try:
+                return self._full_page_attempt(path, max_pixels)
+            except _full_page.Refused as refused:
+                reason = str(refused)
+            except Exception as exc:
+                if not _is_context_destroyed(exc):
+                    raise
+                reason = "the document was replaced while the page was read"
+            self._await_document()
+        raise base.FullPageCaptureError(
+            f"full-page capture failed after {_QUERY_ATTEMPTS} attempts: {reason}"
+        )
+
+    def _full_page_attempt(self, path: str, max_pixels: int) -> base.FullPageCapture:
+        self._settle_navigation()
+        page = self._page
+        pre = _full_page.read_state(page)
+        skipped: list[None] = []
+        scoped = self._scoped_query(on_skip=lambda: skipped.append(None))
+        if skipped:
+            raise _full_page.Refused("an iframe detached or navigated while the tree was read")
+        before = _full_page.read_state(page)
+        if _full_page.identity(pre) != _full_page.identity(before):
+            raise _full_page.Refused("the page moved while its tree was read")
+        frames_before = _full_page.read_frames(page)
+        dpr = float(before["dpr"])
+        expected = (int(before["sw"] * dpr), int(before["sh"] * dpr))
+        if expected[0] * expected[1] > max_pixels:
+            raise base.FullPageCaptureError(
+                f"the page is {expected[0]}x{expected[1]} pixels ({expected[0] * expected[1]:,}), "
+                f"over the full-page capture budget of {max_pixels:,}; assert an `element` or a "
+                f"viewport instead"
+            )
+        self._shoot(path, full_page=True)
+        after = _full_page.read_state(page)
+        if _full_page.identity(before) != _full_page.identity(after):
+            raise _full_page.Refused("the page scrolled or navigated around the shutter")
+        moved = _full_page.changed_frames(frames_before, _full_page.read_frames(page))
+        sx, sy = float(before["sx"]), float(before["sy"])
+        elements = [
+            base.ImageElement(
+                el,
+                _full_page.to_image(el["frame"], sx, sy, dpr),
+                unmappable=scope is not None
+                and any(id(frame) in moved for frame, _ in scope.hosts),
+            )
+            for el, scope in scoped
+        ]
+        return base.FullPageCapture(
+            elements=elements,
+            expected_size=expected,
+            device_pixel_ratio=dpr,
+            document_overflow=max(0.0, float(before["sh"] - before["ch"])),
+            scrollers=_full_page.hidden_scrollers(before, frames_before, sx, sy, dpr),
+        )
 
     def network_collector(self, mocks: list[Mock] | None = None) -> WebNetworkCollector:
         """A collector hooked to this driver's page (Playwright sees every request natively).
@@ -1388,10 +1464,12 @@ class PlaywrightDriver:
     HOST_OS: frozenset[str] | None = None
 
     # The browser kinds that keep `fullPageScreenshot` (BE-0536), read by `capabilities_for_run` and
-    # `capabilities()`; the static `CAPABILITIES` carries the token for the route. An entry needs the relayout and lazy-load fixture to show neither on that engine, so it stays empty
-    # until that measurement lands. `chrome` and `edge` never join: they run system builds that
-    # update outside Playwright, which nothing measures.
-    FULL_PAGE_SCREENSHOT_KINDS: frozenset[str] = frozenset()
+    # `capabilities()`; the static `CAPABILITIES` carries the token for the route. An entry needs the relayout and
+    # lazy-load fixture (`tests/test_full_page_web.py`) to show neither on that engine, and only
+    # Chromium has been measured. `firefox` and `webkit` join once their run shows the same; `chrome`
+    # and `edge` never do: they run system builds that update outside Playwright, which nothing
+    # measures.
+    FULL_PAGE_SCREENSHOT_KINDS: frozenset[str] = frozenset({"chromium"})
 
     # Playwright has a genuine semantic click, native auto-waiting, native network observation +
     # stubbing, and (via CDP touch synthesis) two-finger gestures (BE-0054). Class constant so the

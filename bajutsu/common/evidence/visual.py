@@ -27,6 +27,15 @@ _Q_R, _Q_G, _Q_B = 0.21147017, -0.52261711, 0.31114694
 
 _MAX_YIQ_DELTA = 35215.0
 
+# Two pixel budgets bound a full-page comparison (BE-0536). Measured on this engine: `pixelmatch` walks
+# a differing pair at about 0.4 s per megapixel (`exact` at about 0.03 s), and Pillow holds each image
+# as 4 bytes a pixel, twice over. CAPTURE caps the image one full-page capture may allocate
+# (about 190 MiB as RGBA), and is checked before the shutter. COMPARE caps the image the engine
+# walks (about 10 s of `pixelmatch`), so it sits below: a page over it can still be compared
+# through an `element` crop that fits.
+CAPTURE_PIXEL_BUDGET = 48_000_000
+COMPARE_PIXEL_BUDGET = 24_000_000
+
 
 @dataclass(frozen=True)
 class CompareResult:

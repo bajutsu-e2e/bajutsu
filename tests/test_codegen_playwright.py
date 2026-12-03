@@ -566,3 +566,13 @@ def test_an_id_with_an_apostrophe_still_yields_parseable_typescript() -> None:
     assert "page.locator('[id=\"it\\'s\"]')" in code
     glob = _gen_ids('- name: x\n  steps:\n    - tap: { idMatches: "it\'s*" }\n', ("data-testid",))
     assert "page.locator('[data-testid^=\"it\\'s\"]')" in glob
+
+
+def test_a_full_page_visual_assertion_takes_the_todo_path_never_a_viewport_check() -> None:
+    code = _gen(
+        "- name: x\n  steps: []\n  expect:\n"
+        "    - visual: { baseline: page.png, fullPage: true }\n"
+        "    - visual: { baseline: part.png }\n"
+    )
+    assert code.count("// TODO: visual assertion is not generated") == 2
+    assert "toHaveScreenshot" not in code and "fullPage" not in code

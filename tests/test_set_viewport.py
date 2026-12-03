@@ -407,10 +407,7 @@ def test_run_capabilities_drop_the_token_for_a_preset_target() -> None:
     preset = resolve(load_config(_target("{emulate: iPhone 13}")), "web")
     desktop = resolve(load_config(_target("{viewport: {width: 768, height: 1024}}")), "web")
     assert base.Capability.VIEWPORT_RESIZE not in capabilities_for_run("playwright", preset)
-    # The one other per-run narrowing is `fullPageScreenshot`, empty per kind until capture lands (BE-0536).
-    assert capabilities_for_run("playwright", desktop) == capabilities_for("playwright") - {
-        base.Capability.FULL_PAGE_SCREENSHOT
-    }
+    assert capabilities_for_run("playwright", desktop) == capabilities_for("playwright")
 
 
 def test_the_live_driver_narrows_as_the_run_set_does() -> None:

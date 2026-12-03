@@ -3192,6 +3192,54 @@ on screen to hide); an ambiguous one fails, consistent with the determinism rule
 and rectangles can be mixed in one `exclude` list, and both work with an element-scoped comparison
 (a mask inside the cropped element is translated into the crop's coordinates).
 
+**Full-page comparison (BE-0536).** On the web backend, `visual` compares the viewport. Content
+below the first screen stays outside the comparison, so a broken footer passes. `fullPage: true`
+compares the whole scrollable page as one image:
+
+```yaml
+- assert:
+    - visual: { baseline: settings-page.png, fullPage: true, compare: pixelmatch, threshold: 0.2,
+                exclude: [{ selector: { id: last-updated-at } }] }
+```
+
+`fullPage` combines with `element`, `compare`, `threshold`, and `exclude`. Selectors and masks
+resolve against the element tree read at the moment of the capture, so a scroll between that read
+and the shutter cannot move a mask without notice. The capture is a web capability
+(`fullPageScreenshot`). A scenario that uses it against iOS or Android stops at preflight, before the run
+leases a device. Only the bundled Chromium measures as safe today, so a `chrome`, `edge`, `firefox`,
+or `webkit` target refuses it too. A run that spans more than one browser kind (`--browsers`, or a
+listed `runsOn.browser.kind`) refuses it as well, because engines differ in how far a full-page
+capture widens.
+
+- **A full-page baseline is a different image.** A baseline recorded in one mode does not match the
+  other, and neither does one recorded before the page's scroll size changed. The comparison stops at
+  the size mismatch, names the axis that moved and by how much, and writes no diff. The evidence
+  still holds the full-page actual image. Approve a new baseline in the usual way.
+- **`threshold` measures against the whole image.** A regression of a given size counts for less as
+  the page grows: a footer change worth 1.5 percent of a viewport image is 0.15 percent of a
+  ten-screen one, and `threshold: 0.2` would pass it. Masked pixels count toward the total. To bound
+  the tolerance below the first screen, scope the assertion with `element`.
+- **The capture never scrolls.** Lazy images stay as they are, and infinite scroll is out of scope.
+  Complete the page with a `wait` on a content condition before the assertion. `until: settled` does
+  not serve, since that wait never fails the step.
+- **Scrolling containers fail the assertion.** The capture extends the document's own scroll only.
+  Suppose scrolling containers (a pinned shell's wrapper, an iframe that scrolls inside) hide more
+  height than the document itself overflows. The assertion then fails and names the largest one,
+  because part of the page is outside the comparison. Mask the container with `exclude`, or use a
+  viewport assertion. A long document with a code block or list box passes: the component hides less
+  than the document overflows, as in a viewport assertion.
+- **Size limits.** A page whose capture would exceed the capture budget (48 million pixels) fails
+  before the shutter, and an image over the compare budget (24 million pixels) fails before the
+  compare. Scope the assertion with `element` to compare a crop that fits. A page the browser cannot
+  capture in full fails rather than being compared truncated.
+- **Frames.** A selector that resolves to an element in an iframe that reloaded or scrolled around
+  the shutter stops the assertion, naming the element. A plain `{ x, y, w, h }` rectangle still
+  masks it. A selector or `element` whose frame reaches past the image fails too.
+- **Evidence.** The per-step evidence screenshots keep the viewport size. The actual and diff images
+  of a `fullPage` assertion show the whole page, or the `element` crop of it.
+- **Not generated.** `codegen` emits its usual `TODO` comment for a `visual` assertion, `fullPage`
+  included, and never a viewport check in its place.
+
 ### `attribute` (HTML attribute of an element)
 
 ```yaml

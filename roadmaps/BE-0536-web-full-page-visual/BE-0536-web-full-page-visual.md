@@ -440,11 +440,12 @@ confirms that `fullPage` takes the same path. Codegen never emits a viewport che
 > (oldest first), linking the PRs.
 
 - [x] Schema and preflight
-- [ ] Capture
-- [ ] Coordinate mapping
-- [ ] Tests
-- [ ] Tests, boundary cases
-- [ ] Documentation
+- [x] Capture
+- [x] Coordinate mapping
+- [x] Tests
+- [x] Tests, boundary cases
+- [x] Documentation
+- [ ] Measure Firefox and WebKit, and add them to the kind table (this item's first full run measured Chromium alone, so `FULL_PAGE_SCREENSHOT_KINDS` lists `chromium` only and `web-e2e.yml` still installs Chromium only)
 
 Log:
 

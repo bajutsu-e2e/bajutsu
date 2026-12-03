@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import cast
 
 from bajutsu.common.assertions._common import AssertionResult, _resolve_one, sel_str
 from bajutsu.common.drivers import base
@@ -59,6 +60,33 @@ def _resolve_mask(elements: list[base.Element], sel: Selector) -> tuple[base.Ele
         return None, str(e)
 
 
+def _unusable_frame(
+    el: base.Element, image: Path | None, full_page: bool, what: str, role: str
+) -> str:
+    """Why a full-page element cannot be mapped onto the image, or "" when it can (BE-0536).
+
+    An element the driver marked unmappable, or one whose mapped frame reaches past the image, stops
+    the assertion with the selector named; it is never cropped or masked outside the image.
+    """
+    if not full_page:
+        return ""
+    if el.get("unmappable"):
+        return (
+            f"{role} {what} resolves to an element the full-page capture cannot place "
+            "(it sits in an iframe that changed around the shutter)"
+        )
+    if image is None:
+        return ""
+    from PIL import Image
+
+    with Image.open(image) as img:
+        iw, ih = img.size
+    x, y, w, h = el["frame"]
+    if x < -1 or y < -1 or x + w > iw + 1 or y + h > ih + 1:
+        return f"{role} {what} maps outside the full-page image ({iw}x{ih})"
+    return ""
+
+
 def _shift(region: ExcludeRegion, dx: float, dy: float) -> ExcludeRegion:
     """A mask rectangle translated into a cropped image's local coordinates."""
     return ExcludeRegion(x=region.x - dx, y=region.y - dy, w=region.w, h=region.h)
@@ -79,12 +107,13 @@ def _prepare_visual_comparison(
     no elements to resolve against, or an unresolvable / empty-frame element scope).
     """
     detail = f"visual ≈ {a.baseline}"
-    actual_rel = ctx.actual_name
+    shot = ctx.full_page_path if a.full_page and ctx.full_page_path else ctx.screenshot_path
+    actual_rel = ctx.full_page_name if a.full_page else ctx.actual_name
     needs_frames = a.element is not None or any(
         isinstance(r, SelectorRegion) for r in a.exclude or []
     )
     if not needs_frames:
-        return _Prepared(ctx.screenshot_path, actual_rel, crop=None, scale=None)
+        return _Prepared(shot, actual_rel, crop=None, scale=None)
 
     try:
         from PIL import Image
@@ -92,18 +121,22 @@ def _prepare_visual_comparison(
         return AssertionResult(
             False, "visual", detail, "visual assertions need the 'visual' extra (Pillow)"
         )
-    scale = _visual_scale(ctx.screenshot_path, elements, ctx.viewport)
+    # A full-page tree arrives mapped into image pixels, so it needs no scale of its own (BE-0536).
+    scale = (1.0, 1.0) if a.full_page else _visual_scale(shot, elements, ctx.viewport)
     if scale is None:
         return AssertionResult(
             False, "visual", detail, "cannot resolve selectors: no elements on screen"
         )
     if a.element is None:
-        return _Prepared(ctx.screenshot_path, actual_rel, crop=None, scale=scale)
+        return _Prepared(shot, actual_rel, crop=None, scale=scale)
 
     el, err = _resolve_one(elements, a.element)
     if el is None:
         ev = VisualEvidence(baseline_name=a.baseline, actual=actual_rel, element_scoped=True)
         return AssertionResult(False, "visual", detail, f"element {err}", visual=ev)
+    if bad := _unusable_frame(el, shot, a.full_page, sel_str(a.element), "element"):
+        ev = VisualEvidence(baseline_name=a.baseline, actual=actual_rel, element_scoped=True)
+        return AssertionResult(False, "visual", detail, bad, visual=ev)
     crop = _frame_to_px(el["frame"], scale)
     if crop.w <= 0 or crop.h <= 0:
         # A zero-area frame (an off-screen / collapsed element) can't be cropped — fail
@@ -119,7 +152,7 @@ def _prepare_visual_comparison(
     cropped = f"{ctx.prefix}/actual-{name}"
     cropped_path = ctx.writer.reserve(cropped)
     box = (int(crop.x), int(crop.y), int(crop.x + crop.w), int(crop.y + crop.h))
-    with Image.open(ctx.screenshot_path) as img:
+    with Image.open(shot) as img:
         img.crop(box).save(cropped_path)
     ctx.writer.record_unmasked(cropped)
     return _Prepared(cropped_path, cropped, crop=crop, scale=scale)
@@ -131,6 +164,7 @@ def _resolve_masks(
     scale: tuple[float, float] | None,
     crop: ExcludeRegion | None,
     detail: str,
+    full_page_image: Path | None = None,
 ) -> tuple[list[ExcludeRegion], list[str]] | AssertionResult:
     """Resolve the compare-time exclude masks, translating them into crop-local coordinates.
 
@@ -151,6 +185,14 @@ def _resolve_masks(
             return AssertionResult(False, "visual", detail, f"exclude selector {err}")
         if el is None:
             continue  # matched nothing — nothing on screen to hide
+        if bad := _unusable_frame(
+            el,
+            full_page_image,
+            full_page_image is not None,
+            sel_str(r.selector),
+            "exclude selector",
+        ):
+            return AssertionResult(False, "visual", detail, bad)
         masks.append(_frame_to_px(el["frame"], scale))
         masked_selectors.append(sel_str(r.selector))
     if crop is not None:
@@ -171,22 +213,17 @@ def _resolve_baselines(ctx: VisualContext, baseline_path: Path, name: str) -> tu
     return baseline_copy, diff, ctx.writer.reserve(diff)
 
 
-def _eval_visual(
+def _eval_visual(  # noqa: C901  # one verdict path; the full-page gates add branches, not depth
     ctx: VisualContext | None, a: VisualMatch, elements: list[base.Element]
 ) -> AssertionResult:
     detail = f"visual ≈ {a.baseline}"
     if ctx is None:
         return AssertionResult(False, "visual", detail, "no visual context provided")
     if a.full_page:
-        # A backstop behind the preflight (BE-0536): no driver captures the whole page yet, and
-        # comparing the viewport capture instead would pass on content it never saw.
-        return AssertionResult(
-            False,
-            "visual",
-            detail,
-            "fullPage: true needs a driver that captures the whole page (fullPageScreenshot); "
-            "this driver captures the viewport only",
-        )
+        view = _full_page_view(ctx, a, detail)
+        if isinstance(view, AssertionResult):
+            return view
+        elements = view
     baseline_path = ctx.baselines_dir / a.baseline
     # Flatten any path separators in the baseline key for the in-run copy/diff filenames.
     name = Path(a.baseline).name
@@ -226,13 +263,38 @@ def _eval_visual(
             "(set compare: pixelmatch or the target's visualCompare)",
         )
 
-    masks_or_result = _resolve_masks(a, elements, prepared.scale, prepared.crop, detail)
+    if a.full_page:
+        too_big = _over_compare_budget(prepared, a, detail)
+        if too_big is not None:
+            return too_big
+    masks_or_result = _resolve_masks(
+        a,
+        elements,
+        prepared.scale,
+        prepared.crop,
+        detail,
+        ctx.full_page_path if a.full_page else None,
+    )
     if isinstance(masks_or_result, AssertionResult):
         return masks_or_result
     masks, masked_selectors = masks_or_result
 
     # 3. Compare: copy the baseline into the run dir, prepare the diff path, run the engine.
     baseline_copy, diff_name, diff_path = _resolve_baselines(ctx, baseline_path, name)
+    if a.full_page:
+        shifted = _size_mismatch(prepared.compare_actual, baseline_path)
+        if shifted:
+            # No diff is written for a size mismatch, so the evidence holds the actual alone.
+            ev = VisualEvidence(
+                baseline_name=a.baseline,
+                actual=prepared.actual_rel,
+                baseline=baseline_copy,
+                diff_pct=100.0,
+                engine=engine,
+                element_scoped=prepared.crop is not None,
+                masked_selectors=masked_selectors,
+            )
+            return AssertionResult(False, "visual", detail, shifted, visual=ev)
     result = compare_images(
         prepared.compare_actual,
         baseline_path,
@@ -259,3 +321,124 @@ def _eval_visual(
         masked_selectors=masked_selectors,
     )
     return AssertionResult(result.ok, "visual", detail, result.reason, visual=ev)
+
+
+def _full_page_view(
+    ctx: VisualContext, a: VisualMatch, detail: str
+) -> list[base.Element] | AssertionResult:
+    """The full-page capture's element tree for *a* to resolve against, or why it cannot be compared.
+
+    Every check here reads numbers the capture carried, so a second provider of the protocol gets the
+    same verdict and a test needs no browser (BE-0536): the capture budget, a truncated or narrowed
+    image, and a scroller that hides content the page itself does not scroll.
+    """
+    from PIL import Image
+
+    from bajutsu.common.evidence.visual import CAPTURE_PIXEL_BUDGET
+
+    if ctx.full_page_error is not None:
+        return AssertionResult(False, "visual", detail, f"fullPage: {ctx.full_page_error}")
+    cap, path = ctx.full_page, ctx.full_page_path
+    if cap is None or path is None:
+        return AssertionResult(False, "visual", detail, "fullPage: no full-page capture was taken")
+    ev = VisualEvidence(baseline_name=a.baseline, actual=ctx.full_page_name)
+
+    def fail(reason: str) -> AssertionResult:
+        return AssertionResult(False, "visual", detail, f"fullPage: {reason}", visual=ev)
+
+    with Image.open(path) as img:
+        iw, ih = img.size
+    if iw * ih > CAPTURE_PIXEL_BUDGET:
+        return fail(
+            f"the image is {iw}x{ih} pixels ({iw * ih:,}), over the capture budget of "
+            f"{CAPTURE_PIXEL_BUDGET:,}"
+        )
+    # A scroll size is a whole CSS pixel, rounded, so a faithful capture may sit that far under it.
+    slack = cap.device_pixel_ratio
+    ew, eh = cap.expected_size
+    if ew - iw > slack:
+        return fail(
+            f"the page is {ew} pixels wide but the image is {iw}: the engine did not expand the "
+            "horizontal axis, so content past the viewport width is outside the comparison"
+        )
+    if eh - ih > slack:
+        return fail(
+            f"the page is {eh} pixels tall but the image is {ih}: the capture was truncated at the "
+            "browser's size limit"
+        )
+    elements = [
+        cast(base.Element, {**ie.element, "frame": ie.frame, "unmappable": ie.unmappable})
+        for ie in cap.elements
+    ]
+    masks_or_result = _resolve_masks(a, elements, (1.0, 1.0), None, detail, path)
+    if isinstance(masks_or_result, AssertionResult):
+        return masks_or_result
+    masks, _ = masks_or_result
+    uncovered = [s for s in cap.scrollers if not any(_covers(m, s.frame) for m in masks)]
+    hidden = sum(s.hidden_height for s in uncovered)
+    if hidden > cap.document_overflow:
+        worst = max(uncovered, key=lambda s: s.hidden_height)
+        extra = (
+            "; the document does not scroll, so fullPage: true adds nothing here"
+            if cap.document_overflow <= 0
+            else ""
+        )
+        return fail(
+            f"{hidden:g} CSS pixels sit inside scrolling containers, more than the document's own "
+            f"{cap.document_overflow:g}, so part of the page is outside the comparison. The largest "
+            f"is {worst.label} ({worst.hidden_height:g}); exclude it with a mask, or use a viewport "
+            f"assertion{extra}"
+        )
+    return elements
+
+
+def _covers(mask: ExcludeRegion, frame: tuple[float, float, float, float]) -> bool:
+    """Whether *mask* wholly covers *frame* (both in image pixels)."""
+    x, y, w, h = frame
+    return mask.x <= x and mask.y <= y and mask.x + mask.w >= x + w and mask.y + mask.h >= y + h
+
+
+def _over_compare_budget(
+    prepared: _Prepared, a: VisualMatch, detail: str
+) -> AssertionResult | None:
+    """A failed result when the image the engine would walk exceeds the compare budget (BE-0536)."""
+    from PIL import Image
+
+    from bajutsu.common.evidence.visual import COMPARE_PIXEL_BUDGET
+
+    with Image.open(prepared.compare_actual) as img:
+        w, h = img.size
+    if w * h <= COMPARE_PIXEL_BUDGET:
+        return None
+    ev = VisualEvidence(
+        baseline_name=a.baseline,
+        actual=prepared.actual_rel,
+        element_scoped=prepared.crop is not None,
+    )
+    return AssertionResult(
+        False,
+        "visual",
+        detail,
+        f"fullPage: the compared image is {w}x{h} pixels ({w * h:,}), over the compare budget of "
+        f"{COMPARE_PIXEL_BUDGET:,}; scope the assertion with `element` to part of the page",
+        visual=ev,
+    )
+
+
+def _size_mismatch(actual: Path, baseline: Path) -> str:
+    """A full-page size mismatch's message, naming the axis that moved and by how much (BE-0536)."""
+    from PIL import Image
+
+    with Image.open(actual) as a, Image.open(baseline) as b:
+        (aw, ah), (bw, bh) = a.size, b.size
+    if (aw, ah) == (bw, bh):
+        return ""
+    moved = [
+        f"{axis} {actual_px - base_px:+d} px"
+        for axis, actual_px, base_px in (("width", aw, bw), ("height", ah, bh))
+        if actual_px != base_px
+    ]
+    return (
+        f"size mismatch: actual {(aw, ah)} vs baseline {(bw, bh)} ({', '.join(moved)}); a page whose "
+        "scroll size changed, or a baseline recorded without fullPage, needs a new baseline"
+    )

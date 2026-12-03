@@ -98,6 +98,7 @@ _PROTOCOLS: tuple[type, ...] = (
     base.SettledCacheInvalidator,
     base.SettledReadProvider,
     base.ViewportProvider,
+    base.FullPageCaptureProvider,
     ActuationReporter,
 )
 
