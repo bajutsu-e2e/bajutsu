@@ -2121,7 +2121,7 @@ Some data appears later, such as a code that arrives seconds after a button pres
 The step repeats the request about once a second until the response status equals `status`, or any code when `status` is a list.
 `saveBody` then stores the body of that response alone.
 
-- `timeout` without `status` is a scenario load error.
+- `timeout` needs `status` or `until` ([below](#waiting-on-the-body-with-until-and-failon)). With neither, the scenario fails to load.
 - `timeout` requires the `GET` or `HEAD` method, because repeating another method can create data
   twice. Any other method is a load error, a `${...}` token included.
 - A different status leads to the next attempt.
@@ -2134,6 +2134,81 @@ The step repeats the request about once a second until the response status equal
 The status is the sole success condition. A service that answers 200 with an empty body before the
 data exists cannot use this wait. The wait also has no notion of new data, unlike `email`. To avoid a
 stale value, ask for something unique to the run. The `generate` step can build such an address.
+
+#### Waiting on the body with `until` and `failOn`
+
+A service often starts work and answers later. A status call returns 200 on every poll, and one field
+in the body changes from `running` to `done`. The status wait cannot see that change. The `until`
+and `failOn` fields read the body
+([BE-0534](../roadmaps/BE-0534-http-step-body-wait/BE-0534-http-step-body-wait.md)):
+
+```yaml
+- http:
+    url: "${secrets.API}/jobs/${vars.job_id}"
+    status: 200
+    until:  { json: { path: state, equals: done } }
+    failOn: { json: { path: state, in: [failed, cancelled] } }
+    timeout: 600          # the whole wait, in seconds
+    interval: 10          # seconds between attempts
+    requestTimeout: 120   # seconds one request may take
+    saveBody: job
+```
+
+| Field | Meaning | Default | Range |
+|---|---|---|---|
+| `until` | A body condition that must hold for success | none | see below |
+| `failOn` | A body condition that stops the step at once | none | see below |
+| `interval` | Pause between attempts, in seconds | 1 | 0.5 to 60 |
+| `requestTimeout` | Time one request may take, in seconds | 30 | 1 to 300 |
+
+A value outside a range is a scenario load error. `requestTimeout` applies to every method, with or
+without `timeout`. A child of a `parallel` step cannot set it, so each child keeps the 30-second limit.
+
+A condition holds one key, and one key alone:
+
+- `bodyMatches`: a regular expression that must find a match in the body text.
+- `json`: the value at `path` satisfies one operator: `equals`, `in`, or `matches`. The `path` follows
+  the grammar of the `parseJson` step.
+
+The step compares text. A string keeps its text. Any other value becomes compact JSON text. The number
+3 thus matches `equals: 3`, and the literal `true` matches `equals: true`.
+
+Three cases mean the condition does not hold, and the wait goes to the next attempt:
+
+- The body is not JSON.
+- The body lacks the path.
+- The body exceeds 1,048,576 characters.
+
+During a deploy, a gateway may answer 502 with an HTML page. A `json` condition never stops the step
+on such a page. A `failOn` built on `bodyMatches` needs a pattern that the service's own body alone
+can match. A loose pattern can match the gateway's error page.
+
+Operands accept `${vars.*}` and `${secrets.*}`. The step escapes each value that it substitutes into
+a pattern. The value then matches as literal text. Two cases stop the step:
+
+- A token has no bound value.
+- A substituted path or pattern breaks its rule.
+
+The message names the token. It quotes no value.
+
+On each response the step checks, in order:
+
+1. `failOn` holds: the step stops at once, whatever the status is.
+2. The status equals `status` and the body satisfies `until` (each when set): the step ends. `saveBody`
+   stores this body.
+3. Neither: the step pauses for `interval`, or the time left when that is shorter, and tries again.
+
+`until`, `failOn`, and `interval` need `timeout`. `until` and `failOn` need the `GET` method, since a
+`HEAD` response carries no body.
+
+Inside a wait, each request gets the smaller of `requestTimeout` and the time left. The limit covers
+the whole request, not each socket read. A cancelled run leaves a request in flight, or a pause,
+within a fraction of a second. This holds with or without `timeout`.
+
+A wait that stops names the cause, and quotes no response body. After `failOn`, the report holds the
+attempt number, the last status, and the condition as authored. At the deadline it holds the last
+status, the attempt count, and why the last body missed `until`. Open the step's exchange in the run
+report to see the job state.
 
 ### `parallel` (send requests at the same time)
 

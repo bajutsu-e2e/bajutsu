@@ -651,9 +651,7 @@ def _run_step_body(
             except ControlChannelError as exc:
                 return False, f"control channel: {exc}", [], None
             return True, "", [], None
-        if kind in ("sleep", "parallel") or (
-            step.http is not None and step.http.timeout is not None
-        ):
+        if kind in ("sleep", "parallel", "http"):
             # Here rather than through `_do_action`, like `wait`: each needs the clock and the
             # cancel source, which the action-handler signature carries neither of.
             failure = _do_clocked_step(step, clock, bindings, cancelled, selection, exchanges)

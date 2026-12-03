@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0534](BE-0534-http-step-body-wait.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0534") |
 | Topic | Scenario authoring features |
 | Related | [BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait.md), [BE-0516](../BE-0516-parse-json-step/BE-0516-parse-json-step.md), [BE-0522](../BE-0522-parallel-http-requests/BE-0522-parallel-http-requests.md), [BE-0524](../BE-0524-http-step-exchange-evidence/BE-0524-http-step-exchange-evidence.md) |
@@ -237,11 +237,11 @@ first.
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Condition model, fields, and load checks
-- [ ] Body conditions, `interval`, and `requestTimeout` in the wait
-- [ ] Stop report
-- [ ] Schema output and code generators
-- [ ] Documents in both languages
+- [x] Condition model, fields, and load checks
+- [x] Body conditions, `interval`, and `requestTimeout` in the wait
+- [x] Stop report
+- [x] Schema output and code generators
+- [x] Documents in both languages
 
 ## References
 
