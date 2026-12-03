@@ -11,7 +11,16 @@
 # Usage: gradle_retry_429.sh <command> [args...]    e.g. gradle_retry_429.sh ./gradlew :compose:assembleA11yDebug
 set -uo pipefail
 
+if [[ "$#" -eq 0 ]]; then
+  echo "gradle_retry_429: usage: gradle_retry_429.sh <command> [args...]" >&2
+  exit 2
+fi
+
 attempts="${GRADLE_429_ATTEMPTS:-4}"
+if [[ "$attempts" -lt 1 ]]; then
+  echo "gradle_retry_429: GRADLE_429_ATTEMPTS must be >= 1 (got '$attempts')" >&2
+  exit 2
+fi
 delay="${GRADLE_429_BACKOFF_SECONDS:-30}"
 log="$(mktemp)"
 trap 'rm -f "$log"' EXIT
