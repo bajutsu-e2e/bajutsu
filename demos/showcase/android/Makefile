@@ -485,7 +485,7 @@ e2e-visual: compose-build
 # server and, where that is unavailable, via a rooted `sendevent` sweep (BE-0232). `-n0` runs
 # serially (the suite reseeds one shared emulator), and BAJUTSU_CONFORMANCE_SERIAL both routes the
 # backend and un-skips the module. Not part of `make check`: it needs a booted AVD, so
-# android-e2e.yml drives it in its own `conformance (adb)` job.
+# android-e2e.yml drives it in its own `conformance (adb)` job, once per API level (34, 33, 32).
 e2e-conformance: compose-build
 	adb root && adb wait-for-device
 	$(ANR_QUIET)

@@ -290,7 +290,7 @@ backend をこのスイートに加えるには、`ConformanceHarness`（画面�
 - `FakeDriver` は、高速な Linux ゲート（`make check`）で走ります。
 - Playwright は、web CI ジョブで走ります。
 - XCUITest は、iOS のオンデバイス E2E 経路（`ios-e2e.yml`）で走ります。
-- **adb backend** は、起動済みの Android エミュレータ（`android-e2e.yml` の `conformance (adb)` ジョブ、BE-0270）で走ります。
+- **adb backend** は、起動済みの Android エミュレータ（`android-e2e.yml` の `conformance (adb)` ジョブ、BE-0270。API レベル34、33、32で実行します）で走ります。
 
 各 harness は、画面をそれぞれの方法で実体化します。
 

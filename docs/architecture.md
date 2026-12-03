@@ -300,7 +300,7 @@ To add a backend to the suite, implement a `ConformanceHarness` (given a screen,
 - `FakeDriver` runs on the fast Linux gate (`make check`).
 - Playwright runs in the web CI job.
 - XCUITest runs under the iOS on-device E2E path (`ios-e2e.yml`).
-- The **adb backend** runs on a booted Android emulator (`android-e2e.yml`'s `conformance (adb)` job, BE-0270).
+- The **adb backend** runs on a booted Android emulator (`android-e2e.yml`'s `conformance (adb)` job, BE-0270, on API levels 34, 33, and 32).
 
 Each harness realizes a screen its own way:
 

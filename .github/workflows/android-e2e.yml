@@ -85,7 +85,8 @@
 # The AVD is x86_64 API 34, not the arm64 image the local 2026-07-07 validation used: KVM
 # acceleration on the x86_64 GitHub Linux runner needs an x86_64 system image, and a foreign-arch
 # (arm64) image would fall back to slow software emulation and time the job out. The API level (34)
-# matches the local validation; only the ABI tracks the CI host.
+# matches the local validation, and `conformance` also runs on 33 and 32 (BE-0537); only the ABI
+# tracks the CI host.
 #
 # Because `E2E (android)` is a required check, the lane can't be path-gated at the trigger — a
 # required check skipped by a `paths:` filter stays pending forever and blocks the merge. So it
@@ -126,7 +127,9 @@ concurrency:
 
 # The AVD's system image, written once. Each emulator job passes it to the preinstall step and to both
 # emulator-runner steps; those copies must name the same image, or the preinstall guards the wrong
-# package and the runner downloads the real one unguarded (issue #2519).
+# package and the runner downloads the real one unguarded (issue #2519). `conformance` names its level
+# through `matrix.api-level` in all three places instead, so the invariant holds per job there; a job
+# copied from it must do the same, and a job copied from the others must use this value throughout.
 env:
   ANDROID_API_LEVEL: 34
   ANDROID_TARGET: google_apis
@@ -724,7 +727,7 @@ jobs:
   # ConformanceScreen and the suite reseeds it over `am start`; the resident server APKs are built so
   # reads run over the resident channel (BE-0245), the adb-specific read path the contract now pins.
   conformance:
-    name: conformance (adb)
+    name: conformance (adb, api ${{ matrix.api-level }})
     needs: *warm-cache-consumer-needs
     # Same soft dependency as `smoke` above (aliased) — see its comment for why.
     if: *warm-cache-consumer-if
@@ -732,6 +735,13 @@ jobs:
     # A cold AVD boot + the Compose + resident-server builds + the contract (a handful of reseeds) is
     # ~15min; 25 catches a real hang (a wedged AVD boot or adb) with headroom.
     timeout-minutes: 25
+    # The traversal writer (BE-0537) branches on API level: plain getChild below 33, prefetch flags
+    # from 33, and the cache drop from 34. The rerun with `read=traverse` in `e2e-conformance` reaches
+    # each branch only on an emulator of that level. The other jobs stay on the single level.
+    strategy:
+      fail-fast: false
+      matrix:
+        api-level: [34, 33, 32]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
@@ -760,14 +770,14 @@ jobs:
           path: |
             ~/.android/avd/*
             ~/.android/adb*
-          key: avd-api34-x86_64-pixel6-mem8192-cores2
+          key: avd-api${{ matrix.api-level }}-x86_64-pixel6-mem8192-cores2
 
       # Install the emulator and system image ourselves, so a damaged download fails here by
       # package name instead of as a later `adb` `Connection refused` (issue #2519).
       - name: Install the emulator SDK packages
         uses: ./.github/actions/install-android-emulator-sdk
         with:
-          api-level: ${{ env.ANDROID_API_LEVEL }}
+          api-level: ${{ matrix.api-level }}
           target: ${{ env.ANDROID_TARGET }}
           arch: ${{ env.ANDROID_ARCH }}
 
@@ -775,7 +785,7 @@ jobs:
         if: steps.avd-cache.outputs.cache-hit != 'true'
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2.38.0
         with:
-          api-level: ${{ env.ANDROID_API_LEVEL }}
+          api-level: ${{ matrix.api-level }}
           arch: ${{ env.ANDROID_ARCH }}
           target: ${{ env.ANDROID_TARGET }}
           profile: pixel_6
@@ -798,7 +808,7 @@ jobs:
         env:
           BAJUTSU_STALL_DIAGNOSTICS: ${{ github.workspace }}/runs/diagnostics/stalls
         with:
-          api-level: ${{ env.ANDROID_API_LEVEL }}
+          api-level: ${{ matrix.api-level }}
           arch: ${{ env.ANDROID_ARCH }}
           target: ${{ env.ANDROID_TARGET }}
           profile: pixel_6
@@ -823,7 +833,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
         with:
-          name: android-e2e-conformance-run
+          name: android-e2e-conformance-run-api${{ matrix.api-level }}
           path: runs/
           if-no-files-found: ignore
 

@@ -266,7 +266,7 @@ warm gradle cache (adb) が外れる、あるいは失敗しても、失うの�
 
 **network (adb)** は、BE-0283 のネットワークキャプチャの検証です。`request` ステップが、実際のエミュレータ通信を観測します。通信は、BajutsuAndroid のインターセプタが `adb reverse` の collector ブリッジ越しに報告します。
 
-**conformance (adb)** は、ドライバ conformance スイート（BE-0114）を実 adb バックエンドに対して実行します。`ios-e2e.yml` の `conformance (xcuitest)` の Android 版です。
+**conformance (adb)** は、ドライバ conformance スイート（BE-0114）を実 adb バックエンドに対して実行します。`ios-e2e.yml` の `conformance (xcuitest)` の Android 版です。このジョブは、API レベルごとに3つのエミュレーターで動かします（BE-0537）。レベルは34、33、32です。直接のツリー読み取りが、書き出し処理のすべての分岐へ届きます。他のジョブは34のままです。
 
 **fault-injection (adb)** は、ディスプレイをスリープさせます（BE-0305）。コマンドは `make -C demos/showcase/android e2e-fault-injection` です。実際の読み取り元が、本当に空の要素ツリーを返す状態になります。このジョブは 2 つを検証します。
 
