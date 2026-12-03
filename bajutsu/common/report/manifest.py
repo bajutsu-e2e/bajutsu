@@ -252,6 +252,7 @@ def run_provenance(
     git_revision: str | None,
     config_source: dict[str, str] | None = None,
     identity: RunIdentity | None = None,
+    fixtures: Sequence[tuple[str, str]] = (),
 ) -> dict[str, object]:
     """Stamp identifying the executed scenario and the tooling, for the longitudinal flakiness view.
 
@@ -273,9 +274,13 @@ def run_provenance(
             it executed. None for a local config (the key is then omitted).
         identity: Which build of which code the run exercised (BE-0506), read once per run. Adds
             `targets` and `toolSource`, each omitted when empty.
+        fixtures: Each fixture file the scenario sends, as (authored ref, digest) in step order
+            (BE-0535). Folded into the hash, so a changed fixture starts a new history while a
+            moved checkout does not; none leaves the hash as the snapshot's alone.
     """
+    hashed = scenario_yaml + "".join(f"\nfixture {ref} {digest}" for ref, digest in fixtures)
     prov: dict[str, object] = {
-        "scenarioHash": "sha256:" + hashlib.sha256(scenario_yaml.encode("utf-8")).hexdigest(),
+        "scenarioHash": "sha256:" + hashlib.sha256(hashed.encode("utf-8")).hexdigest(),
         "toolVersion": __version__,
     }
     if git_revision is not None:

@@ -432,6 +432,9 @@ def _instantiate_rows(scenario: Scenario, rows: list[dict[str, str]]) -> list[Sc
     re-validated through `Scenario.model_validate`, so the per-row validation guarantee is
     unchanged: we never skip validation for a row substitution touched.
     """
+    # Imported here: the fixture module reaches the loader, which imports this one.
+    from bajutsu.common.scenario.fixture_refs import copy_scenario_fixture_state
+
     base = scenario.model_dump(by_alias=True, exclude_none=True)
     base.pop("data", None)
     base.pop("dataFile", None)
@@ -445,7 +448,10 @@ def _instantiate_rows(scenario: Scenario, rows: list[dict[str, str]]) -> list[Sc
             "dict[str, Any]", interp.interpolate(base, {f"row.{k}": v for k, v in row.items()})
         )
         out["name"] = _row_name(scenario.name, row, index)
-        return Scenario.model_validate(out)
+        instance = Scenario.model_validate(out)
+        # The dump drops a `hooks.use` step's fixture base, which its `${row.*}` path needs (BE-0535).
+        copy_scenario_fixture_state(scenario, instance)
+        return instance
 
     return [instantiate(row, i) for i, row in enumerate(rows)]
 
