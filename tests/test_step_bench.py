@@ -206,6 +206,16 @@ def test_execute_counts_a_run_with_no_manifest_as_failed(tmp_path: Path) -> None
     assert samples["base"][0].ok is False
 
 
+def test_a_nonzero_exit_fails_the_repetition_even_with_a_passing_manifest(tmp_path: Path) -> None:
+    args = sb.Args("c", tmp_path / "s", "", 1, 0, (sb.Variant("base"),), False, tmp_path / "o")
+
+    def runner(cmd: list[str], env: Mapping[str, str]) -> int:
+        _write_run(Path(cmd[cmd.index("--runs-dir") + 1]))
+        return 1  # e.g. a post-verdict --zip failure
+
+    assert sb.execute(args, runner)["base"][0].ok is False
+
+
 def test_parse_args_rejects_bad_input(tmp_path: Path) -> None:
     sc = tmp_path / "s.yaml"
     sc.write_text("x")

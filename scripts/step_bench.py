@@ -517,6 +517,8 @@ def execute(args: Args, runner: Runner = _subprocess_runner) -> dict[str, list[S
         code = runner(run_command(variant, args, runs_dir), variant.env)
         run_dir = find_run_dir(runs_dir)
         sample = collect(run_dir, keep_partial=args.keep_partial) if run_dir else Sample(ok=False)
+        if code != 0:
+            sample.ok = False
         print(f"{label}: exit {code}, {time.monotonic() - started:.1f}s", file=sys.stderr)
         if not warm:
             samples[variant.name].append(sample)

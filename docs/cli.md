@@ -262,7 +262,13 @@ With two variants, a table gives the ratio of the medians and its interval. A di
 interval contains 1.0 reads as within the noise.
 
 The report also records each variant's commit and the machine. It adds the device and a hash of
-the scenario file. The web backend writes no driver trace. Its report carries step durations alone.
+the scenario file. The web backend records no transport round trips. Its report carries step durations and driver
+calls alone.
+
+The `setup` and `cleanup` phases number their steps from zero, as the main steps do. The trace
+carries no phase. Driver time from such a step adds to the main step with the same index and kind.
+A driver figure can then read larger than the step duration beside it. Compare the driver tables of
+a target with these phases with care.
 
 ## `doctor`
 
