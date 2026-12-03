@@ -81,6 +81,7 @@ kind の省略は、Bajutsu のほかの場所でも `simulator` を意味しま
 1つのジョブが予約するのは、1種類のデバイス1台です。そのため worker は、リストや `any` を、
 アップロードの前に拒否します。拒否のメッセージは、`runsOn` の条件に対する既存の検査と同じく、
 フィールド名を示します。
+機種と OS バージョンは、今と同じく Device Farm に任せます。
 
 submitter は、デバイスの選択ではなく device pool の Amazon Resource Name (ARN) を受け取ります。
 submitter は、アップロードの前に pool のルールを読みます。pool のデバイスの種類がターゲットの kind と
@@ -97,19 +98,27 @@ Android の選択は、当面 `PLATFORM` だけの絞り込みのままとしま
 合うかは、単位6の未解決の問いです。合う場合は、`PHYSICAL` の条件を固定で加えます。Device Farm 向けの
 Android ターゲットは `kind: device` を設定するからです。Android emulator は後続の項目で扱います。
 
-### 2. test spec で Simulator 用のマシンを選ぶ
+### 2. test spec で host の選択を Device Farm に任せる
 
-Device Farm が iOS Simulator を動かすのは、`macos_tahoe` というマシンの種類だけです。この種類は、
-Apple silicon (arm64) の macOS マシンです。test spec は、最上位の `ios_test_host` キーでマシンの
-種類を選びます。Simulator の run 向けに生成する spec は、次の2か所が変わります。
+test spec は、最上位の `ios_test_host` キーで、テストを動かす macOS マシン（test host）を選びます。
+2026-12 時点で、Device Farm が iOS Simulator を動かす host は `macos_tahoe` だけです。これは今の
+サービスの状態であってルールではないので、生成する spec はこの値を固定しません。代わりに
+`ios_test_host: default` を設定します。`default` では、Device Farm が予約したデバイスの OS バージョンから
+host を選びます。これは、機種と OS バージョンを Device Farm に任せる単位1の選択と合います。
+Simulator の run 向けに生成する spec は、次の2か所が変わります。
 
 | spec の部分 | 実機ルート | Simulator ルート |
 |---|---|---|
-| マシンの種類 | Device Farm に任せる | `ios_test_host: macos_tahoe` |
+| test host | 指定せず、Device Farm が legacy host に fallback する | `ios_test_host: default` |
 | `pre_test` の確認 | `xcrun xctrace list devices` | 起動中デバイスの `simctl` による一覧 |
 
-run のコマンドは、`--backend xcuitest` と `--udid "$DEVICEFARM_DEVICE_UDID"` のままです。
-実機ルートの spec は今の形を保ちます。iOS 26 以降で実機ルートがどのマシンを使うかは、別の論点です。
+文書の `default` の対応表には Simulator の行がありません。そのため、`default` で Simulator が動く
+host に割り当てられるかは、単位6の未解決の問いです。答えが否であれば、Simulator ルートに限って
+生成時に `macos_tahoe` を固定します。
+
+run のコマンドは、`--backend xcuitest` と `--udid "$DEVICEFARM_DEVICE_UDID"` のままです。実機ルートの
+spec は、ここでは今の形を保ちます。実機ルートを `default` に移す件は、
+[#2740](https://github.com/bajutsu-e2e/bajutsu/issues/2740) で扱います。
 
 ### 3. パッケージに Simulator 用の runner を入れる
 
@@ -129,7 +138,7 @@ Simulator のターゲットでは、2つの成果物が変わります。
 | アプリのアップロード | 実機用の `.ipa`、再署名あり | Simulator 用の `.app` を収めた `.ipa` |
 
 Simulator 用の `.ipa` は、アプリを `Payload/<name>.app` に収めます。アプリのビルドには、
-`macos_tahoe` のマシンのアーキテクチャである arm64 を含める必要があります。showcase のデモには、
+サポートされるすべての test host のアーキテクチャである arm64 を含める必要があります。showcase のデモには、
 次の2つを加えます。
 
 - Simulator 用の `.ipa` をビルドする make ターゲット
@@ -202,8 +211,15 @@ Simulator で `firstlook.yaml` に合格しました。判定は、Bajutsu が�
 | `IOS_APP` のアップロード種別が Simulator 用の `.ipa` を受け付けるか | はい | 単位3のアプリのアップロード |
 | Simulator での `XCTEST_UI` の run が独自の spec に従うか | はい | 単位3のテストタイプ |
 
-iOS の run では答えられない問いが1つ残ります。`PLATFORM` だけの選択で Android emulator が予約されうるか
-です。その答えが、単位1の Android の選択を決めます。
+未解決の問いが2つ残ります。
+
+| 問い | 答えに左右されるもの |
+|---|---|
+| `ios_test_host: default` で、Simulator が動く host に割り当てられるか | 単位2の test host |
+| `PLATFORM` だけの選択で Android emulator が予約されうるか | 単位1の Android の選択 |
+
+概念実証は host を固定していたので、1つ目の問いには答えていません。2つ目は iOS の run では
+答えられません。
 
 この単位では、結果を [`docs/ja/devicefarm.md`](../../docs/ja/devicefarm.md) に、既存の2つの手動の
 概念実証と並べて記録します。
@@ -304,6 +320,8 @@ Device Farm で走らせたいオペレーターは、そのプラットフォ�
 - [AWS Device Farm now supports Android emulators and iOS simulators](https://aws.amazon.com/about-aws/whats-new/2026/11/device-farm-virtual-devices/)（2026-11-25）
 - [Virtual devices](https://docs.aws.amazon.com/devicefarm/latest/developerguide/virtual-devices.html)（AWS Device Farm Developer Guide）
 - [iOS custom test environments](https://docs.aws.amazon.com/devicefarm/latest/developerguide/custom-test-environments-hosts-ios.html)（AWS Device Farm Developer Guide）
+- [Hosts for custom test environments](https://docs.aws.amazon.com/devicefarm/latest/developerguide/custom-test-environments-hosts.html)（AWS Device Farm Developer Guide）
+- [Test spec reference and syntax](https://docs.aws.amazon.com/devicefarm/latest/developerguide/custom-test-environment-test-spec.html)（AWS Device Farm Developer Guide）
 - [Apps in AWS Device Farm](https://docs.aws.amazon.com/devicefarm/latest/developerguide/apps.html)（AWS Device Farm Developer Guide）
 - [BE-0235](../BE-0235-aws-device-farm-submitter/BE-0235-aws-device-farm-submitter-ja.md)：Device Farm の batch submitter
 - [BE-0238](../BE-0238-ios-device-cloud-execution/BE-0238-ios-device-cloud-execution-ja.md)：デバイスクラウドでの iOS の実行

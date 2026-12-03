@@ -79,6 +79,7 @@ gains a `DEVICE_TYPE` clause derived from the target's kind:
 An omitted kind means `simulator` everywhere else in Bajutsu, and the table keeps that meaning. A
 job reserves one device of one type. The worker thus refuses a list or `any` before it uploads
 anything. The refusal names the field, as the worker's check for `runsOn` conditions does.
+The selection still leaves the model and the OS version to Device Farm, as it does today.
 
 The submitter takes a device pool Amazon Resource Name (ARN) rather than a selection. It reads the
 pool's rules before upload. When the pool's device type disagrees with the target's kind, the
@@ -95,19 +96,27 @@ Android selection keeps its `PLATFORM` filter alone for now. Whether that filter
 Android emulator is an open question in unit 6. A match would add a fixed `PHYSICAL` clause, since a
 Device Farm Android target sets `kind: device`. Android emulators belong to a follow-up item.
 
-### 2. The test spec picks the Simulator machine
+### 2. The test spec lets Device Farm pick the host
 
-Device Farm runs iOS Simulators on the `macos_tahoe` machine type alone. That type is an Apple
-silicon (arm64) macOS machine. A spec picks the machine type through its top-level `ios_test_host` key. The
-rendered spec for a Simulator run changes in two places:
+A spec picks the test host, the macOS machine that runs the tests, through its top-level
+`ios_test_host` key. As of 2026-12, Device Farm runs iOS Simulators on the `macos_tahoe` host alone.
+That fact describes today's service rather than a rule, so the rendered spec does not pin it.
+It sets `ios_test_host: default` instead. With `default`, Device Farm picks the host from the OS
+version of the device it reserved. That fits the selection in unit 1, which leaves the model and the
+OS version to Device Farm. The rendered spec for a Simulator run changes in two places:
 
 | Spec part | Physical route | Simulator route |
 |---|---|---|
-| Machine type | left to Device Farm | `ios_test_host: macos_tahoe` |
+| Test host | omitted, so Device Farm falls back to a legacy host | `ios_test_host: default` |
 | `pre_test` probe | `xcrun xctrace list devices` | a `simctl` listing of booted devices |
 
+The documentation shows no Simulator row in the `default` mapping, so whether `default` lands a
+Simulator on a host that runs it is an open question in unit 6. A negative answer pins
+`macos_tahoe` in the renderer for the Simulator route alone.
+
 The run command keeps `--backend xcuitest` and `--udid "$DEVICEFARM_DEVICE_UDID"`. The physical
-route's spec keeps its current shape. Its machine type for iOS 26 and later is a separate concern.
+route's spec keeps its current shape here. Its own move to `default` is tracked in
+[#2740](https://github.com/bajutsu-e2e/bajutsu/issues/2740).
 
 ### 3. The package carries a Simulator runner
 
@@ -126,7 +135,7 @@ Two artifacts change for a Simulator target:
 | App upload | device `.ipa`, re-signed | Simulator `.app` inside an `.ipa` |
 
 The Simulator `.ipa` holds the app at `Payload/<name>.app`. The app's build must include arm64,
-the architecture of the `macos_tahoe` machine. The showcase demo gains two pieces:
+the architecture of every supported test host. The showcase demo gains two pieces:
 
 - a make target that builds the Simulator `.ipa`
 - a Device Farm config whose target sets `kind: simulator`
@@ -202,8 +211,15 @@ open for iOS:
 | Whether the `IOS_APP` upload type accepts a Simulator `.ipa` | yes | the app upload in unit 3 |
 | Whether an `XCTEST_UI` run on a Simulator honors a custom spec | yes | the test type in unit 3 |
 
-One question stays open, since an iOS run cannot answer it: whether a `PLATFORM`-only selection can
-reserve an Android emulator. Its answer decides the Android selection in unit 1.
+Two questions stay open:
+
+| Question | What depends on the answer |
+|---|---|
+| Whether `ios_test_host: default` places a Simulator on a host that runs it | the test host in unit 2 |
+| Whether a `PLATFORM`-only selection can reserve an Android emulator | the Android selection in unit 1 |
+
+The proof of concept pinned the host, so it left the first question open. An iOS run cannot answer
+the second.
 
 This unit records the findings in [`docs/devicefarm.md`](../../docs/devicefarm.md), beside its two
 existing manual proofs of concept.
@@ -305,6 +321,8 @@ capability work above, though. A separate item keeps this item's review focused 
 - [AWS Device Farm now supports Android emulators and iOS simulators](https://aws.amazon.com/about-aws/whats-new/2026/11/device-farm-virtual-devices/), 2026-11-25
 - [Virtual devices](https://docs.aws.amazon.com/devicefarm/latest/developerguide/virtual-devices.html), AWS Device Farm Developer Guide
 - [iOS custom test environments](https://docs.aws.amazon.com/devicefarm/latest/developerguide/custom-test-environments-hosts-ios.html), AWS Device Farm Developer Guide
+- [Hosts for custom test environments](https://docs.aws.amazon.com/devicefarm/latest/developerguide/custom-test-environments-hosts.html), AWS Device Farm Developer Guide
+- [Test spec reference and syntax](https://docs.aws.amazon.com/devicefarm/latest/developerguide/custom-test-environment-test-spec.html), AWS Device Farm Developer Guide
 - [Apps in AWS Device Farm](https://docs.aws.amazon.com/devicefarm/latest/developerguide/apps.html), AWS Device Farm Developer Guide
 - [BE-0235](../BE-0235-aws-device-farm-submitter/BE-0235-aws-device-farm-submitter.md): the Device Farm batch submitter
 - [BE-0238](../BE-0238-ios-device-cloud-execution/BE-0238-ios-device-cloud-execution.md): iOS runs on a device cloud
