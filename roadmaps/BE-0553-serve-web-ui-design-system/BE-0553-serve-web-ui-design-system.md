@@ -9,6 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0553") |
+| Implementing PR | [#2730](https://github.com/bajutsu-e2e/bajutsu/pull/2730) (units 1–3) |
 | Topic | Authoring experience |
 <!-- /BE-METADATA -->
 
@@ -108,6 +109,10 @@ The item changes presentation alone. It adds no Large Language Model (LLM) call.
 - [ ] Build the component catalog.
 - [ ] Serve the reference page and add its UI scenario under `demos/serve-ui/`.
 - [ ] Documentation: `docs/web-ui.md` and its `docs/ja/` mirror.
+
+Log:
+
+- [#2730](https://github.com/bajutsu-e2e/bajutsu/pull/2730) — landed units 1–3: the warning/info hues and the type, spacing and shape scales in `serve.themes.css`; `parse_theme_tokens` and the theme editor group them; `report.css` reads the shared token names with literal fallbacks.
 
 ## References
 

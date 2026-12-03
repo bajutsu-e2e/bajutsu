@@ -9,6 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0553") |
+| 実装 PR | [#2730](https://github.com/bajutsu-e2e/bajutsu/pull/2730)（単位 1〜3） |
 | トピック | オーサリング体験 |
 <!-- /BE-METADATA -->
 
@@ -109,6 +110,10 @@ Web UI は、全部品を全状態で並べた参照ページを配信します�
 - [ ] 部品カタログを作る。
 - [ ] 参照ページを配信し、`demos/serve-ui/` に UI シナリオを加える。
 - [ ] ドキュメント：`docs/web-ui.md` と `docs/ja/` の対訳。
+
+ログ：
+
+- [#2730](https://github.com/bajutsu-e2e/bajutsu/pull/2730) — 単位 1〜3 を実装しました。`serve.themes.css` に警告と情報の色、文字・余白・形の尺度を追加し、`parse_theme_tokens` とテーマエディタでそれらを分類し、`report.css` が共通のトークン名とデフォルト値を読むようにしました。
 
 ## 参考
 
