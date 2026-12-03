@@ -209,7 +209,8 @@ Log:
   On API level 33 and later, the traversal passes two prefetch flags.
   They go to every `getChild` and to each window's `getRoot`.
   Below that level, the walk uses plain `getChild`.
-  The writer drops the node cache once before its first read, through the helper the settle uses.
+  The writer drops the node cache before each read on this path, through the helper the settle uses.
+  The settle's own drop before a re-read is then redundant there.
   Below API level 34 that helper does nothing at all.
   The `conformance (adb)` job now covers API levels 34, 33, and 32 on separate emulators.
   The `read=traverse` rerun then reaches each branch of the writer.

@@ -1632,8 +1632,8 @@ class ResidentServerTest {
      * and the same XML-illegal-character replacement. `parse_hierarchy` therefore reads this body
      * unchanged, and the equivalence test compares the elements the host builds from both reads.
      *
-     * The walk fetches every child through [childOf], the one place a later unit passes prefetch
-     * flags to.
+     * The walk fetches every child through [childOf] and every window root through [rootOf], the
+     * two places the prefetch flags are passed on API 33 and later (BE-0537).
      */
     private fun writeTraversedHierarchy(device: UiDevice, out: OutputStream) {
         val serializer = Xml.newSerializer()
@@ -1644,8 +1644,9 @@ class ResidentServerTest {
         serializer.attribute("", "rotation", device.displayRotation.toString())
         val width = device.displayWidth
         val height = device.displayHeight
-        // Drop the node cache before the first read (BE-0537), so no node of this read predates the
-        // last change; the settle drops it again before each re-read. A no-op below API 34.
+        // Drop the node cache before each read on this path (BE-0537), so no node of a read predates
+        // the last change. The settle's own drop before every re-read is then redundant here. A
+        // no-op below API 34.
         clearAccessibilityCache()
         // Every root is written with index 0, as the platform dumper does; only a child carries its
         // position among its siblings.

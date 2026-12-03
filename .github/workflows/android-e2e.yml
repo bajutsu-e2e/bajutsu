@@ -85,7 +85,8 @@
 # The AVD is x86_64 API 34, not the arm64 image the local 2026-07-07 validation used: KVM
 # acceleration on the x86_64 GitHub Linux runner needs an x86_64 system image, and a foreign-arch
 # (arm64) image would fall back to slow software emulation and time the job out. The API level (34)
-# matches the local validation; only the ABI tracks the CI host.
+# matches the local validation, and `conformance` also runs on 33 and 32 (BE-0537); only the ABI
+# tracks the CI host.
 #
 # Because `E2E (android)` is a required check, the lane can't be path-gated at the trigger — a
 # required check skipped by a `paths:` filter stays pending forever and blocks the merge. So it
@@ -126,7 +127,9 @@ concurrency:
 
 # The AVD's system image, written once. Each emulator job passes it to the preinstall step and to both
 # emulator-runner steps; those copies must name the same image, or the preinstall guards the wrong
-# package and the runner downloads the real one unguarded (issue #2519).
+# package and the runner downloads the real one unguarded (issue #2519). `conformance` names its level
+# through `matrix.api-level` in all three places instead, so the invariant holds per job there; a job
+# copied from it must do the same, and a job copied from the others must use this value throughout.
 env:
   ANDROID_API_LEVEL: 34
   ANDROID_TARGET: google_apis
