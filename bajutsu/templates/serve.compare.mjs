@@ -96,7 +96,7 @@ function filterRuns(runs,f,now){
     if(f.platform&&r.platform!==f.platform)return false;
     const have=new Set(r.evidence||[]);
     if((f.evidence||[]).some(k=>!have.has(k)))return false;
-    if(cutoff!==null){const t=runTime(r.id);if(t===null||t<cutoff)return false}
+    if(cutoff!==null){const t=runTime(r.id);if(t===null||t<cutoff)return false;}
     if(q){
       const fs=r.failingStep||{};
       const hay=[r.id,r.label,r.target,r.platform,...(r.scenarios||[]),fs.action,fs.reason].join('\n').toLowerCase();

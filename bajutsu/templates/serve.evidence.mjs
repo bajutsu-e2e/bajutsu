@@ -276,9 +276,9 @@ function kv(pairs){
 }
 function renderActions(){
   const pane=$('#ev-actions');
-  if(lib.kind==='crawls'){renderCrawlActions(pane);return}
+  if(lib.kind==='crawls'){renderCrawlActions(pane);return;}
   const r=runById(lib.selected);
-  if(!lib.selected){pane.innerHTML='<div class="empty muted">Pick a run, then a step in its report.</div>';return}
+  if(!lib.selected){pane.innerHTML='<div class="empty muted">Pick a run, then a step in its report.</div>';return;}
   const fs=r&&r.failingStep;
   const spot=lib.spot||(fs&&fs.dir?{scenario:fs.dir,step:fs.step,ok:false}:null);
   let h=`<div class="evact-head">Run</div>`+kv([
@@ -367,7 +367,7 @@ async function openCrawl(r){
   renderActions();
   const m=await getJSON('/runs/'+encodeURIComponent(r.id)+'/screenmap.json',null);
   if(lib.selected!==r.id)return;
-  if(!m){rep.innerHTML='<div class="empty" data-testid="report.error">Screen map unavailable.</div>';return}
+  if(!m){rep.innerHTML='<div class="empty" data-testid="report.error">Screen map unavailable.</div>';return;}
   const nodes=Array.isArray(m.nodes)?m.nodes:[],edges=Array.isArray(m.edges)?m.edges:[];
   const short=fp=>String(fp).slice(0,7);
   const shots=nodes.map(n=>`<figure class="evscreen"><img loading="lazy" alt="" src="/runs/${encodeURIComponent(r.id)}/screens/${encodeURIComponent(n.fingerprint)}.png"><figcaption>${esc(short(n.fingerprint))}${n.kind?' · '+esc(n.kind):''}</figcaption></figure>`).join('');
@@ -421,12 +421,12 @@ async function openComparison(x,y,name){
   rep.innerHTML='<div class="empty">Loading both runs…</div>';
   const [ma,mb]=await Promise.all([a,b].map(id=>getJSON('/runs/'+encodeURIComponent(id)+'/manifest.json',null)));
   if(lib.selected!==a||lib.compare!==b)return;
-  if(!ma||!mb){rep.innerHTML='<div class="empty" data-testid="report.error">Run not found.</div>';return}
+  if(!ma||!mb){rep.innerHTML='<div class="empty" data-testid="report.error">Run not found.</div>';return;}
   const names=sharedScenarios(ma,mb);
   const pick=name&&names.includes(name)?name:names[0]||null;
   setAddress({run:a,compare:b,scenario:pick||undefined});
   const c=compareRuns(ma,mb,pick);
-  if(c.error){rep.innerHTML=`<div class="empty" data-testid="evidence.compare-error">${esc(c.error)}</div>`;return}
+  if(c.error){rep.innerHTML=`<div class="empty" data-testid="evidence.compare-error">${esc(c.error)}</div>`;return;}
   const cell=s=>s?`<span class="dot ${s.ok?'ok':'ng'}"></span>${esc(s.action)} <span class="muted">${s.duration.toFixed(2)}s</span>${s.reason?`<div class="evreason">${esc(s.reason)}</div>`:''}`:'<span class="muted">—</span>';
   const fmtDelta=d=>d===null?'':(d>0?'+':'')+d.toFixed(2)+'s';
   const rows=c.rows.map(r=>`<tr class="${r.differs?'evdiff':''}" data-step="${esc(r.step)}"><td>${esc(r.step)}</td><td>${cell(r.a)}</td><td>${cell(r.b)}</td><td>${esc(fmtDelta(r.delta))}</td></tr>`).join('');

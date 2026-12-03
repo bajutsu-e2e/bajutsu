@@ -269,7 +269,7 @@ async function renderRunReport(rep,id,{ok,readOnly=false,embed=false,triage=!rea
   }
   catch(e){host.textContent='report unavailable';return null;}
   // No <base> inside a shadow root, so resolve the report's relative asset URLs against its run dir.
-  html=html.replace(/\b(src|href|poster)="(?!https?:|data:|\/|#)([^"]*)"/g,`$1="/runs/${id}/$2"`);
+  html=html.replace(/\b(src|href|poster)="(?!https?:|data:|\/|#)([^"]*)"/g,`$1="/runs/${esc(encodeURIComponent(id))}/$2"`);
   const doc=new DOMParser().parseFromString(html,'text/html');
   const scr=doc.querySelector('script'),js=scr?scr.textContent:'';
   doc.querySelectorAll('script').forEach(s=>s.remove());
@@ -310,8 +310,9 @@ document.addEventListener('bajutsu:theme',()=>{
     const embedded=h.shadowRoot&&h.shadowRoot.querySelector(':scope>div.embed');
     if(!embedded)return;
     for(const sheet of h.shadowRoot.styleSheets)for(const rule of sheet.cssRules){
-      if(rule instanceof CSSMediaRule&&(rule.media.mediaText==='all'||rule.media.mediaText==='not all'))
+      if(rule instanceof CSSMediaRule&&(rule.media.mediaText==='all'||rule.media.mediaText==='not all')){
         rule.media.mediaText=schemeMedia();
+      }
     }
   });
 });

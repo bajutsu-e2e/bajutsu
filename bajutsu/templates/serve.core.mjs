@@ -572,7 +572,7 @@ async function loadConfig({skipOpenFs=false}={}){
   // its own lazy init too, so whichever of the two happens first, the other still lands.
   applyCaptureCapability();
   loadOrgs();
-  if(c.hasConfig){await loadShared()}
+  if(c.hasConfig){await loadShared();}
   else if(!skipOpenFs||CONFIG_VIEWS.has(document.querySelector('.toptab.active')?.dataset.view))openFs();
 }
 // Show which org this session acts as, next to the config it acts on (BE-0375). Both come from the
