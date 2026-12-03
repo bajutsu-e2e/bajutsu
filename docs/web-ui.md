@@ -519,8 +519,9 @@ focus, inactive, and error, plus the few that suit one component, such as select
 caption under each component names the tokens it reads.
 
 Components are plain template functions in `serve.components.mjs`. A function returns an HTML
-string styled by `.bj-*` rules in `serve.css`. Those rules read tokens and no literal values, so
-a new theme restyles every component with no code change. The same token names also drive the
+string styled by `.bj-*` rules in `serve.css`. Those rules take every color, type size, space, and
+radius from a token rather than a literal, so a new theme restyles every component with no code
+change. The same token names also drive the
 embedded report, so a value changed in the theme editor restyles it too.
 
 ## Record — author a scenario from a goal

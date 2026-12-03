@@ -835,7 +835,7 @@ main.pane-switching [data-pane]{animation:var(--motion-view-enter) var(--motion-
 .ds-box{width:3rem;height:3rem;background:var(--card);border:2px solid var(--acc)}
 .ds-pills{display:flex;flex-wrap:wrap;gap:var(--sp-3)}
 .ds-pill{padding:var(--sp-1) var(--sp-4);border-radius:var(--radius-lg);font-size:var(--fs-sm);font-weight:600}
-/* Design-system components (BE-0553). Each .bj-* rule reads tokens only; every pseudo-class rule is
+/* Design-system components (BE-0553). Each .bj-* rule takes its colors and its type, spacing, and shape values from tokens; every pseudo-class rule is
    paired with a forced .is-* class so the reference page can draw hover/focus without a pointer. */
 .ds-h1{font-size:var(--fs-xl);margin:var(--sp-6) 0 0}
 .ds-component{margin-top:var(--sp-5)}

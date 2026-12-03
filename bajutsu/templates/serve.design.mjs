@@ -36,7 +36,7 @@ function themeList(){
 }
 function componentBlock(item,themes){
   const cells=themes.map(t=>`<div class="ds-themecell" data-theme="${esc(t.id)}"><div class="ds-themename">${esc(t.name||t.id)}</div><div class="ds-states">${item.states.map(s=>`<figure class="ds-state" data-testid="design.component-state" data-state="${esc(s)}"><div class="ds-demo">${item.render(s)}</div><figcaption>${esc(s)}</figcaption></figure>`).join('')}</div></div>`).join('');
-  return `<article class="ds-component" data-testid="design.component" data-component="${esc(item.id)}"><h3>${esc(item.label)}</h3><p class="muted">Reads <code>${item.tokens.map(esc).join('</code> <code>')}</code></p><div class="ds-themes">${cells}</div></article>`;
+  return `<article class="ds-component" data-testid="design.component" data-component="${esc(item.id)}"><h3>${esc(item.label)}</h3><p class="muted">Reads <code>${item.tokens.map(esc).join('</code> <code>')}</code></p><div class="ds-themes" data-theme="midnight">${cells}</div></article>`;
 }
 function componentSections(){
   const themes=themeList();
