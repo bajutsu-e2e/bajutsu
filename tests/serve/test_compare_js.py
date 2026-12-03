@@ -113,7 +113,8 @@ _NOW = "new Date(2026, 11, 3, 12).getTime()"
 
 
 def _kept(f: str) -> list[str]:
-    return _node(f"m.filterRuns(d.runs, {f}, {_NOW}).map(r => r.id)", runs=_RUNS)
+    ids: list[str] = _node(f"m.filterRuns(d.runs, {f}, {_NOW}).map(r => r.id)", runs=_RUNS)
+    return ids
 
 
 def test_the_filters_narrow_by_verdict_evidence_platform_text_and_time() -> None:
