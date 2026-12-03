@@ -30,6 +30,7 @@ import re
 from bajutsu.codegen.common import (
     CleanupEmission,
     class_name,
+    css_todo,
     device_group_todo,
     eval_todo,
     ident,
@@ -42,8 +43,6 @@ from bajutsu.codegen.common import (
     parallel_todo,
     parse_json_todo,
     permissions_setup_lines,
-    reject_css,
-    reject_css_assertion,
     render_test_file,
     sleep_comment,
     sleep_ms,
@@ -260,7 +259,8 @@ def _press(press: Press) -> list[str]:
 # One branch per scenario step kind: the count tracks the schema's size, not tangled logic, and a
 # split would leave no single place a new scenario step kind clearly belongs (BE-0386).
 def _emit_step(step: Step) -> list[str]:  # noqa: C901, PLR0911, PLR0912
-    reject_css(step, "uiautomator")
+    if (todo := css_todo(step, _s)) is not None:
+        return [todo]
     if step.tap is not None:
         return _act(step.tap.as_selector(), "click()")
     if step.double_tap is not None:
@@ -1187,7 +1187,8 @@ class _UiAutomatorGen:
         return _emit_step(step)
 
     def assertion_lines(self, assertion: Assertion) -> list[str]:
-        reject_css_assertion(assertion, "uiautomator")
+        if (todo := css_todo(assertion, _s)) is not None:
+            return [todo]
         return _emit_assertion(assertion)
 
     def scenario_close(self) -> str:
