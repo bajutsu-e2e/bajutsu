@@ -25,6 +25,7 @@ from .foreground import Foreground
 from .generate import Generate
 from .handle_system_alert import _SYSTEM_ALERT_SEL_FIELDS as _SYSTEM_ALERT_SEL_FIELDS
 from .handle_system_alert import HandleSystemAlert
+from .http_condition import HttpCondition, HttpJsonCondition
 from .http_request import HttpRequest, MultipartPart
 from .install_app import InstallApp
 from .long_press import LongPress
@@ -83,6 +84,8 @@ __all__ = [
     "Foreground",
     "Generate",
     "HandleSystemAlert",
+    "HttpCondition",
+    "HttpJsonCondition",
     "HttpRequest",
     "InstallApp",
     "LongPress",

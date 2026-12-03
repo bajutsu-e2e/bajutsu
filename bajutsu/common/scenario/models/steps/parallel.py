@@ -46,6 +46,11 @@ class Parallel(_Model):
                     raise ValueError(f"{where}: {alias} is not supported inside parallel")
             if http.timeout is not None:
                 raise ValueError(f"{where}: timeout is not supported inside parallel")
+            if http.request_timeout is not None:
+                raise ValueError(
+                    f"{where}: requestTimeout is not supported inside parallel; each child keeps "
+                    "the 30-second limit"
+                )
             if http.status is not None:
                 raise ValueError(
                     f"{where}: status is not supported inside parallel — the server picks which "

@@ -9,6 +9,8 @@ from pydantic import Field, PrivateAttr, model_validator
 
 from bajutsu.common.scenario.models._base import _Model
 
+from .http_condition import HttpCondition
+
 _EXTRACT_BODY_REMOVED = (
     "http: extractBody was removed (BE-0516). Keep the response with `saveBody: <name>`, then add "
     'a `parseJson: { from: "${vars.<name>}", extract: [ { var, path } ] }` step after this one; '
@@ -84,6 +86,14 @@ class HttpRequest(_Model):
     multipart: list[MultipartPart] | None = None
     status: _Status | Annotated[list[_Status], Field(min_length=1)] | None = None
     timeout: float | None = Field(default=None, gt=0, allow_inf_nan=False)
+    # The body wait of BE-0534: `until` / `failOn` conditions, the pause between attempts, and the
+    # time one request may take.
+    until: HttpCondition | None = None
+    fail_on: HttpCondition | None = Field(default=None, alias="failOn")
+    interval: float | None = Field(default=None, ge=0.5, le=60, allow_inf_nan=False)
+    request_timeout: float | None = Field(
+        default=None, ge=1, le=300, allow_inf_nan=False, alias="requestTimeout"
+    )
     save_body: str | None = Field(default=None, alias="saveBody")
     save_status: str | None = Field(default=None, alias="saveStatus")
     # Set by the fixture resolver at load (`scenario/fixture_refs.py`); never serialized.
@@ -134,16 +144,22 @@ class HttpRequest(_Model):
     def _check_timeout(self) -> HttpRequest:
         # Safe as model validation: a literal GET/HEAD survives
         # `${...}` substitution unchanged, so rebuilding a loaded step can never newly fail it.
+        waits = {"until": self.until, "failOn": self.fail_on, "interval": self.interval}
         if self.timeout is None:
+            named = [k for k, v in waits.items() if v is not None]
+            if named:
+                raise ValueError(f"http: {', '.join(named)} requires timeout (the whole wait)")
             return self
-        if self.status is None:
-            raise ValueError("http: timeout requires status (the response status to wait for)")
+        if self.status is None and self.until is None:
+            raise ValueError("http: timeout requires status or until (the condition to wait for)")
         # Case-sensitive, as HTTP methods are: the value reaches the wire verbatim.
         if self.method not in ("GET", "HEAD"):
             raise ValueError(
                 f"http: timeout requires method GET or HEAD, got {self.method!r} "
                 "(repeating another method can create data twice)"
             )
+        if (self.until is not None or self.fail_on is not None) and self.method != "GET":
+            raise ValueError("http: until and failOn require method GET (HEAD has no body to read)")
         if self.body_file is not None or self.multipart is not None:
             raise ValueError(
                 "http: timeout cannot go with bodyFile or multipart; an upload is sent once"
