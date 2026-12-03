@@ -71,8 +71,8 @@ if not _serial:
 # host); a concrete serial passes through. Both the driver and the reseed launch validate it.
 SERIAL: str = adb.resolve_serial(_serial)
 
-# `POST_NOTIFICATIONS` is a runtime permission only from Android 13 (API 33).
-_POST_NOTIFICATIONS_MIN_API = 33
+# Android 13: `POST_NOTIFICATIONS` becomes a runtime permission, and the system photo picker ships.
+_API_33 = 33
 _CONFIG_PATH = Path("demos/showcase/showcase.config.yaml")
 _TARGET = "showcase-compose"  # the Compose a11y app: its testTag ids surface as adb resource-ids
 
@@ -135,6 +135,31 @@ def _eff() -> Effective:
     return _without_ungrantable_notifications(eff)
 
 
+def _device_sdk() -> int | None:
+    """The emulator's API level, or None when it cannot be read."""
+    try:
+        return int(adb.real_run(adb.get_prop_cmd(SERIAL, "ro.build.version.sdk")).strip())
+    except (subprocess.CalledProcessError, OSError, ValueError):
+        return None
+
+
+# Cases the API 32 lane cannot answer, found on its first run (BE-0537). Neither concerns how the tree
+# is read: the system photo picker `select_photos` drives ships from API 33, and the text-selection
+# copy never reached the clipboard on the API 32 image.
+_NEEDS_API_33 = {
+    "test_select_photos_capability_matches_behavior",
+    "test_text_selection_capability_matches_behavior",
+}
+
+
+@pytest.fixture(autouse=True)
+def _skip_cases_api_32_cannot_run(request: pytest.FixtureRequest) -> None:
+    if request.node.name in _NEEDS_API_33:
+        sdk = _device_sdk()
+        if sdk is not None and sdk < _API_33:
+            pytest.skip(f"needs API 33 or later, the emulator is API {sdk}")
+
+
 def _without_ungrantable_notifications(eff: Effective) -> Effective:
     """Skip the notification grant on an emulator below API 33 (BE-0537).
 
@@ -143,11 +168,8 @@ def _without_ungrantable_notifications(eff: Effective) -> Effective:
     omitted grant leaves the contract's preconditions unchanged. The lane runs this module on
     API 32 to reach the traversal writer's plain `getChild` branch.
     """
-    try:
-        sdk = int(adb.real_run(adb.get_prop_cmd(SERIAL, "ro.build.version.sdk")).strip())
-    except (subprocess.CalledProcessError, OSError, ValueError):
-        return eff
-    if sdk >= _POST_NOTIFICATIONS_MIN_API:
+    sdk = _device_sdk()
+    if sdk is None or sdk >= _API_33:
         return eff
     cfg = require_android(eff)
     kept = [p for p in cfg.grant_permissions if p != "android.permission.POST_NOTIFICATIONS"]
