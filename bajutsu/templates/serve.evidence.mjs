@@ -156,6 +156,7 @@ function renderCrawls(){
 }
 function setKind(kind){
   lib.kind=kind;
+  $('#view-evidence').classList.toggle('crawls',kind==='crawls');
   document.querySelectorAll('#view-evidence .evkinds .bj-tab').forEach(b=>b.classList.toggle('is-active',b.dataset.kind===kind));
   $('#ev-list').hidden=kind!=='runs';$('#ev-crawls').hidden=kind!=='crawls';
   // The run filters and Compare speak of runs; a crawl has no verdict, evidence, or comparison. The
@@ -414,6 +415,8 @@ async function openComparison(x,y,name){
   const [a,b]=[x,y].sort();
   lib.selected=a;lib.compare=b;lib.spot=null;
   renderRuns();renderActions();
+  // Name the pair at once, so a manifest that fails to load cannot leave the address on a stale run.
+  setAddress({run:a,compare:b,scenario:name||undefined});
   const rep=$('#ev-report');
   rep.innerHTML='<div class="empty">Loading both runs…</div>';
   const [ma,mb]=await Promise.all([a,b].map(id=>getJSON('/runs/'+encodeURIComponent(id)+'/manifest.json',null)));

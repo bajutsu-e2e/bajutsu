@@ -320,8 +320,8 @@
   <div class="report" id="report" data-testid="replay.report" data-pane="report"><div class="empty">Run a scenario to see its report here.</div></div>
 </main>
 
-<!-- ===== Evidence (BE-0545): read past runs. Controls that run a scenario or change a baseline
-     appear in review mode alone, for editors. Its JS ships as the serve.evidence.mjs ES module. ===== -->
+<!-- ===== Evidence (BE-0545): read past runs. Controls that change stored state appear for
+     editors alone, and Approve and Triage also need review mode. Its JS ships as the serve.evidence.mjs ES module. ===== -->
 <main id="view-evidence" data-testid="view.evidence" data-pane="form">
   <!-- The evidence library (BE-0554): every stored run and crawl, the run's own report in the middle,
        and what to do with the selected step on the right. Reading needs no bound config. -->
