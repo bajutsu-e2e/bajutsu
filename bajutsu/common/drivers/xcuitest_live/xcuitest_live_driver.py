@@ -387,6 +387,12 @@ class XcuitestLiveDriver:
     ) -> list[str | None | base.SelectorError]:
         raise base.UnsupportedAction("attribute is web-only; iOS has no HTML attributes")
 
+    def query_css(
+        self,
+        css: Sequence[str],  # noqa: ARG002  # Driver shape
+    ) -> list[list[base.Element] | base.SelectorError]:
+        raise base.UnsupportedAction("css is web-only; iOS has no CSS selectors")
+
     def set_picker_value(self, sel: base.Selector, value: str) -> None:  # noqa: ARG002  # Driver shape
         # The same platform as the resident runner, so a live-route implementation through Appium's
         # XCUITest driver may well be possible — but that is its own evaluation, and BE-0356 does not

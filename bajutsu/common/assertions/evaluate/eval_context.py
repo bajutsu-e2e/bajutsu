@@ -6,6 +6,7 @@ import json
 from collections.abc import Mapping, Set
 from dataclasses import dataclass
 
+from bajutsu.common.assertions._common import CssMatches
 from bajutsu.common.assertions.schema import SchemaContext
 from bajutsu.common.assertions.visual import VisualContext
 from bajutsu.common.scenario import AttributeMatch
@@ -76,3 +77,6 @@ class EvalContext:
     # What a `var` assertion reads (BE-0541). Filled at each evaluation site from the live bindings,
     # never once at the start of a run, so a variable a later step wrote is visible.
     vars: VarScope | None = None
+    # The page-side matches of each `css` selector in the block, read in the same call as the tree
+    # (BE-0542), so every `css` assertion judges one page state.
+    css: CssMatches | None = None

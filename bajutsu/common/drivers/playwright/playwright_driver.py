@@ -20,6 +20,7 @@ from bajutsu.common.drivers.dom import (
     ID_ATTRIBUTES_DEFAULT_JS,
     ID_OF_JS,
     NAME_OF_JS,
+    parse_css_matches,
     parse_dom,
     parse_dom_with_attributes,
 )
@@ -43,6 +44,7 @@ from ._functions import (
     _start_browser,
     _wedge_guard,
     attribute_query_script,
+    css_query_script,
     query_script,
 )
 from ._hit_result import _HitResult
@@ -602,6 +604,22 @@ class PlaywrightDriver:
         return main + list(_iframe_elements(self._page, self._id_attributes))
 
     @_wedge_guard
+    def query_css(self, css: Sequence[str]) -> list[list[base.Element] | base.SelectorError]:
+        # One script resolves every string against one instant, as `read_attributes` reads a block
+        # at once (BE-0542). The top document alone: `querySelectorAll` enters neither a shadow root
+        # nor an `<iframe>`.
+        strings = list(css)
+        if not strings:
+            return []
+        results = self._evaluate_across_navigation(css_query_script(strings, self._id_attributes))
+        if not isinstance(results, list):
+            # Counting zero here would let a negated `exists` pass on a read that never happened.
+            raise simctl.DeviceError(
+                f"web browser fault: css read returned {type(results).__name__}"
+            )
+        return parse_css_matches(results, strings)
+
+    @_wedge_guard
     def read_attributes(
         self, reads: Sequence[tuple[base.Selector, str]]
     ) -> list[str | None | base.SelectorError]:
@@ -1137,7 +1155,11 @@ class PlaywrightDriver:
 
         The resolved element travels with them so the caller records what it actuated.
         """
-        el = base.resolve_unique(self.query(), sel)
+        if "css" in sel:
+            # The poll's hit check is a tap's; a gesture needs the frame, which the synthetic element carries.
+            _, el = self._css_target(sel["css"], None)
+        else:
+            el = base.resolve_unique(self.query(), sel)
         return base.gesture_anchor(el["frame"]), el
 
     def _touch_drag(self, start: list[base.Point], end: list[base.Point], steps: int = 5) -> None:
@@ -1242,7 +1264,12 @@ class PlaywrightDriver:
         # null, and the old unchecked path raise the factually wrong "not a <select>" — the selector
         # did resolve to a <select>, occlusion is why the point misses it. Checking first raises
         # `ElementNotTappable` naming the actual cover, like every other web tap-family failure.
-        (x, y), el, scope, via_label = self._center_checked(sel)
+        if "css" in sel:
+            # A `css` <select> resolves on the page, in the top document alone (BE-0542).
+            (x, y), el = self._css_target(sel["css"], None)
+            scope, via_label = None, False
+        else:
+            (x, y), el, scope, via_label = self._center_checked(sel)
         # `option` never reaches the record: like a typed string, it can hold a resolved secret.
         self._log_coordinate("selectOption", (x, y), el, via_label=via_label)
         opt = json.dumps(option)

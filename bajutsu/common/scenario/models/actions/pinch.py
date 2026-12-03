@@ -7,13 +7,13 @@ from typing import Self
 from pydantic import model_validator
 
 from bajutsu.common.scenario.models._base import _Model
-from bajutsu.common.scenario.models.selector import Selector
+from bajutsu.common.scenario.models.element_selector import ElementSelector
 
 
 class Pinch(_Model):
     """Two-finger magnify. scale > 1 zooms in, 0 < scale < 1 zooms out."""
 
-    sel: Selector
+    sel: ElementSelector
     scale: float
 
     @model_validator(mode="after")

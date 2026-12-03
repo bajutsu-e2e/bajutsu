@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Literal
 
 from bajutsu.common.scenario.models._base import _Model
-from bajutsu.common.scenario.models.selector import Selector
+from bajutsu.common.scenario.models.element_selector import ElementSelector
 
 
 class SelectText(_Model):
@@ -18,5 +18,5 @@ class SelectText(_Model):
     asserted directly (BE-0265).
     """
 
-    into: Selector
+    into: ElementSelector
     mode: Literal["all"] = "all"

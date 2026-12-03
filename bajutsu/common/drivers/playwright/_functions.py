@@ -14,6 +14,7 @@ from bajutsu.common.devices.browsers import browser_launch
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.dom import (
     ATTRIBUTE_QUERY_JS,
+    CSS_QUERY_JS,
     DEFAULT_ID_ATTRIBUTES,
     QUERY_JS,
     parse_dom_with_attributes,
@@ -229,6 +230,11 @@ def query_script(id_attributes: Sequence[str]) -> str:
 def attribute_query_script(names: list[str], id_attributes: Sequence[str]) -> str:
     """The expression that reads the main document's elements with each of `names` (BE-0466)."""
     return _call_script(ATTRIBUTE_QUERY_JS, names, *_id_args(id_attributes))
+
+
+def css_query_script(css: Sequence[str], id_attributes: Sequence[str]) -> str:
+    """The expression that resolves each `css` string against the main document (BE-0542)."""
+    return _call_script(CSS_QUERY_JS, list(css), *_id_args(id_attributes))
 
 
 def _intersect(a: base.Frame, b: base.Frame | None) -> base.Frame | None:

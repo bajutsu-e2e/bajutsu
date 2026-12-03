@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import functools
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -49,12 +50,58 @@ def sel_str(sel: Selector) -> str:
     return ", ".join(f"{k}={v!r}" for k, v in sel.as_selector().items())
 
 
-def _resolve_one(elements: list[base.Element], sel: Selector) -> tuple[base.Element | None, str]:
+# What the runner read for each `css` selector of a block, beside the tree it polled (BE-0542): the
+# visible matches, or the error the browser gave for a string it rejects. The evaluator never calls
+# the driver, so a `css` selector is judged against this and nothing else.
+CssMatches = Mapping[str, "list[base.Element] | base.SelectorError"]
+
+
+def css_candidates(sel: Selector, css: CssMatches | None) -> list[base.Element] | None:
+    """The page-side matches of a `css` selector, or None when `sel` is a snapshot selector.
+
+    Raises:
+        base.SelectorError: the browser rejected the CSS string.
+        RuntimeError: the runner did not read this selector, a programming error kept outside
+            `SelectorError` so no caller turns it into a miss or a passing fault.
+    """
+    raw = sel.as_selector()
+    if "css" not in raw:
+        return None
+    got = (css or {}).get(raw["css"])
+    if got is None:
+        raise RuntimeError(f"css selector {raw['css']!r} reached the evaluator without a page read")
+    if isinstance(got, base.SelectorError):
+        raise got
+    return got
+
+
+def find_all_of(
+    elements: list[base.Element], sel: Selector, css: CssMatches | None = None
+) -> list[base.Element]:
+    """Every element `sel` matches: the snapshot's for a plain selector, the page's for `css`."""
+    cand = css_candidates(sel, css)
+    return base.find_all(elements, sel.as_selector()) if cand is None else cand
+
+
+def _resolve_one(
+    elements: list[base.Element], sel: Selector, css: CssMatches | None = None
+) -> tuple[base.Element | None, str]:
     """Resolve a single element. On failure returns (None, reason).
 
-    Ambiguous / not-found are treated as assertion failures.
+    Ambiguous / not-found are treated as assertion failures. A `css` selector follows the same
+    one-match rule over the page's own matches (BE-0542).
     """
     try:
-        return base.resolve_unique(elements, sel.as_selector()), ""
+        cand = css_candidates(sel, css)
+        if cand is None:
+            return base.resolve_unique(elements, sel.as_selector()), ""
+        text = sel.as_selector()["css"]
+        if len(cand) > 1:
+            raise base.AmbiguousSelector(
+                f"{len(cand)} {base.AMBIGUOUS_MATCH_MARKER} css {text!r} (visible elements only)"
+            )
+        if not cand:
+            raise base.ElementNotFound(f"0 visible elements matched css {text!r}")
+        return cand[0], ""
     except base.SelectorError as e:
         return None, str(e)

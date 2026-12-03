@@ -20,7 +20,14 @@ from collections.abc import Sequence
 from bajutsu.common.drivers import base
 from bajutsu.common.evidence.redaction import Redactor
 from bajutsu.common.evidence.sink import RunArtifactWriter
-from bajutsu.common.scenario.models import PointSelector, Scenario, Selector, Step, TypeText
+from bajutsu.common.scenario.models import (
+    ElementSelector,
+    PointSelector,
+    Scenario,
+    Selector,
+    Step,
+    TypeText,
+)
 from bajutsu.common.scenario.serialize import dump_scenario_file
 from bajutsu.crawl.core import Action, Crash, ScreenMap, value_for_field
 
@@ -83,7 +90,7 @@ def _steps(action: Action, redactor: Redactor) -> list[Step] | None:
             value=action.value or "",
             masked=_masks(redactor, action),
         )
-        return [Step(type=TypeText(text=text, into=sel))]
+        return [Step(type=TypeText(text=text, into=ElementSelector.model_validate(sel)))]
     if action.kind == "fill":
         if not action.fields or any(not fid for fid, _ in action.fields):
             return None
@@ -100,7 +107,7 @@ def _steps(action: Action, redactor: Redactor) -> list[Step] | None:
                         value=val,
                         masked=whole or redactor.masks_by_default(identifier=fid, label=None),
                     ),
-                    into=Selector(id=fid),
+                    into=ElementSelector(id=fid),
                 )
             )
             for fid, val in action.fields

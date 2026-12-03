@@ -7,13 +7,13 @@ from typing import Self
 from pydantic import Field, model_validator
 
 from bajutsu.common.scenario.models._base import _Model
-from bajutsu.common.scenario.models.selector import Selector
+from bajutsu.common.scenario.models.element_selector import ElementSelector
 
 
 class CountMatch(_Model):
     """`count`: exactly one of equals / atLeast / atMost."""
 
-    sel: Selector
+    sel: ElementSelector
     equals: int | None = None
     at_least: int | None = Field(default=None, alias="atLeast")
     at_most: int | None = Field(default=None, alias="atMost")

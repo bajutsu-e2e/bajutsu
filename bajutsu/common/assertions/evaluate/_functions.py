@@ -5,7 +5,14 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 
-from bajutsu.common.assertions._common import AssertionResult, _compile, _resolve_one, sel_str
+from bajutsu.common.assertions._common import (
+    AssertionResult,
+    CssMatches,
+    _compile,
+    _resolve_one,
+    find_all_of,
+    sel_str,
+)
 from bajutsu.common.assertions.dict_match import dict_mismatch
 from bajutsu.common.assertions.network import (
     _assign_requests,
@@ -52,16 +59,24 @@ _Evaluator = Callable[
 _EVALUATORS: dict[str, _Evaluator] = {}
 
 
-def _eval_exists(elements: list[base.Element], a: Exists) -> AssertionResult:
-    found = len(base.find_all(elements, a.sel.as_selector())) >= 1
+def _eval_exists(
+    elements: list[base.Element], a: Exists, css: CssMatches | None = None
+) -> AssertionResult:
+    try:
+        found = len(find_all_of(elements, a.sel, css)) >= 1
+    except base.SelectorError as e:
+        # An invalid CSS string fails even a `negate`: absence of a match is no evidence it was valid.
+        return AssertionResult(False, "exists", f"exists: {sel_str(a.sel)}", str(e))
     ok = found != a.negate
     want = "absent" if a.negate else "present"
     reason = "" if ok else f"expected {want} but was {'present' if found else 'absent'}"
     return AssertionResult(ok, "exists", f"{want}: {sel_str(a.sel)}", reason)
 
 
-def _eval_text(elements: list[base.Element], kind: str, a: TextMatch) -> AssertionResult:
-    el, err = _resolve_one(elements, a.sel)
+def _eval_text(
+    elements: list[base.Element], kind: str, a: TextMatch, css: CssMatches | None = None
+) -> AssertionResult:
+    el, err = _resolve_one(elements, a.sel, css)
     detail_base = f"{kind}: {sel_str(a.sel)}"
     if el is None:
         return AssertionResult(False, kind, detail_base, err)
@@ -121,9 +136,14 @@ def _eval_attribute(read: AttributeRead | None, a: AttributeMatch) -> AssertionR
     return AssertionResult(ok, "attribute", detail, reason)
 
 
-def _eval_count(elements: list[base.Element], a: CountMatch) -> AssertionResult:
-    n = len(base.find_all(elements, a.sel.as_selector()))
+def _eval_count(
+    elements: list[base.Element], a: CountMatch, css: CssMatches | None = None
+) -> AssertionResult:
     op, k = _count_op(a)
+    try:
+        n = len(find_all_of(elements, a.sel, css))
+    except base.SelectorError as e:
+        return AssertionResult(False, "count", f"count {op}={k}: {sel_str(a.sel)}", str(e))
     ok = {"equals": n == k, "atLeast": n >= k, "atMost": n <= k}[op]
     reason = "" if ok else f"expected count {op}={k} but n={n}"
     return AssertionResult(ok, "count", f"count {op}={k}: {sel_str(a.sel)}", reason)
@@ -138,8 +158,10 @@ def _count_op(a: CountMatch) -> tuple[str, int]:
     return "atMost", a.at_most
 
 
-def _eval_state(elements: list[base.Element], kind: str, sel: Selector) -> AssertionResult:
-    el, err = _resolve_one(elements, sel)
+def _eval_state(
+    elements: list[base.Element], kind: str, sel: Selector, css: CssMatches | None = None
+) -> AssertionResult:
+    el, err = _resolve_one(elements, sel, css)
     detail = f"{kind}: {sel_str(sel)}"
     if el is None:
         return AssertionResult(False, kind, detail, err)
@@ -339,7 +361,7 @@ def _do_exists(
     a: Assertion, elements: list[base.Element], _e: list[NetworkExchange], _c: EvalContext
 ) -> AssertionResult:
     assert a.exists is not None
-    return _eval_exists(elements, a.exists)
+    return _eval_exists(elements, a.exists, _c.css)
 
 
 @_evaluator("value")
@@ -347,7 +369,7 @@ def _do_value(
     a: Assertion, elements: list[base.Element], _e: list[NetworkExchange], _c: EvalContext
 ) -> AssertionResult:
     assert a.value is not None
-    return _eval_text(elements, "value", a.value)
+    return _eval_text(elements, "value", a.value, _c.css)
 
 
 @_evaluator("label")
@@ -355,7 +377,7 @@ def _do_label(
     a: Assertion, elements: list[base.Element], _e: list[NetworkExchange], _c: EvalContext
 ) -> AssertionResult:
     assert a.label is not None
-    return _eval_text(elements, "label", a.label)
+    return _eval_text(elements, "label", a.label, _c.css)
 
 
 @_evaluator("count")
@@ -363,7 +385,7 @@ def _do_count(
     a: Assertion, elements: list[base.Element], _e: list[NetworkExchange], _c: EvalContext
 ) -> AssertionResult:
     assert a.count is not None
-    return _eval_count(elements, a.count)
+    return _eval_count(elements, a.count, _c.css)
 
 
 @_evaluator("enabled")
@@ -371,7 +393,7 @@ def _do_enabled(
     a: Assertion, elements: list[base.Element], _e: list[NetworkExchange], _c: EvalContext
 ) -> AssertionResult:
     assert a.enabled is not None
-    return _eval_state(elements, "enabled", a.enabled)
+    return _eval_state(elements, "enabled", a.enabled, _c.css)
 
 
 @_evaluator("disabled")
@@ -379,7 +401,7 @@ def _do_disabled(
     a: Assertion, elements: list[base.Element], _e: list[NetworkExchange], _c: EvalContext
 ) -> AssertionResult:
     assert a.disabled is not None
-    return _eval_state(elements, "disabled", a.disabled)
+    return _eval_state(elements, "disabled", a.disabled, _c.css)
 
 
 @_evaluator("selected")
@@ -387,7 +409,7 @@ def _do_selected(
     a: Assertion, elements: list[base.Element], _e: list[NetworkExchange], _c: EvalContext
 ) -> AssertionResult:
     assert a.selected is not None
-    return _eval_state(elements, "selected", a.selected)
+    return _eval_state(elements, "selected", a.selected, _c.css)
 
 
 @_evaluator("request")

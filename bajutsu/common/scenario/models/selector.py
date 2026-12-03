@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, ClassVar, Self, cast
+from typing import Any, Self, cast
 
 from pydantic import ConfigDict, Field, model_validator
 
@@ -36,30 +36,28 @@ class Selector(_Model):
     within: Selector | None = None
     index: int | None = None
 
-    # Only `PointSelector` (tap / doubleTap / longPress) may carry `css` / `timeout` (BE-0525).
-    _accepts_css: ClassVar[bool] = False
+    # Only `ElementSelector` may carry `css`, and only `PointSelector` `timeout` (BE-0525, BE-0542).
     # Pydantic accepts a subclass instance into a `Selector` field as-is by default, which would let
-    # a `PointSelector` built in code carry `css` past the check below; revalidate it instead.
+    # an `ElementSelector` built in code carry `css` past the check below; revalidate it instead.
     model_config = ConfigDict(**_Model.model_config, revalidate_instances="subclass-instances")
 
     @model_validator(mode="before")
     @classmethod
     def _css_only_in_point_actions(cls, data: Any) -> Any:
-        # An allow-list, not a deny-list: every selector position except the three point actions is
-        # this class, so a new action or assertion refuses `css` without being listed anywhere. The
-        # message names the rule; pydantic's error location names the step and field.
-        if cls._accepts_css:
-            return data
+        # An allow-list, not a deny-list: a position takes `css` only by declaring `ElementSelector`,
+        # so a new action or assertion refuses it without being listed anywhere. The message names
+        # the rule; pydantic's error location names the step and field.
         if not isinstance(data, dict):
             return data
+        fields = cls.model_fields
         for key in ("css", "timeout"):
-            if data.get(key) is not None:
+            if key not in fields and data.get(key) is not None:
                 raise ValueError(
-                    f"`{key}` is accepted only in a tap / doubleTap / longPress selector (BE-0525)"
+                    f"`{key}` is accepted only where a selector may carry it (BE-0525, BE-0542)"
                 )
-        # A revalidated `PointSelector` arrives as a full dump, its unset `css` / `timeout` as None;
-        # drop them so `extra="forbid"` does not reject keys that carry nothing.
-        return {k: v for k, v in data.items() if k not in ("css", "timeout")}
+        # A revalidated subclass instance arrives as a full dump, its unset `css` / `timeout` as
+        # None; drop what this class lacks so `extra="forbid"` does not reject keys that carry nothing.
+        return {k: v for k, v in data.items() if k in fields or k not in ("css", "timeout")}
 
     @model_validator(mode="after")
     def _non_empty(self) -> Self:

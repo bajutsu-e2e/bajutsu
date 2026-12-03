@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 from bajutsu.common.scenario.models._base import _Model
-from bajutsu.common.scenario.models.selector import Selector
+from bajutsu.common.scenario.models.element_selector import ElementSelector
 
 
 class Rotate(_Model):
     """Two-finger rotation. radians > 0 rotates clockwise."""
 
-    sel: Selector
+    sel: ElementSelector
     radians: float

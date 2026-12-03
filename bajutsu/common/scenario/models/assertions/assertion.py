@@ -7,7 +7,7 @@ from typing import Self
 from pydantic import Field, model_validator
 
 from bajutsu.common.scenario.models._base import _exactly_one, _Model
-from bajutsu.common.scenario.models.selector import Selector
+from bajutsu.common.scenario.models.element_selector import ElementSelector
 
 from .attribute_match import AttributeMatch
 from .clipboard_match import ClipboardMatch
@@ -29,9 +29,9 @@ class Assertion(_Model):
     value: TextMatch | None = None
     label: TextMatch | None = None
     count: CountMatch | None = None
-    enabled: Selector | None = None
-    disabled: Selector | None = None
-    selected: Selector | None = None
+    enabled: ElementSelector | None = None
+    disabled: ElementSelector | None = None
+    selected: ElementSelector | None = None
     request: RequestMatch | None = None
     event: EventMatch | None = None
     request_sequence: list[RequestMatch] | None = Field(

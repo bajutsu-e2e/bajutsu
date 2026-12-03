@@ -672,8 +672,9 @@ Each red run spent about half an hour of a runner billed at 10x. BE-0361 measure
   - A step's `assert` re-reads the attribute on every tick of the condition wait. Only an attribute that an assertion names reaches a report.
   - The assertion is gated on the `elementAttribute` capability. Only the Playwright backend declares it, so preflight rejects the assertion on iOS or Android (the iOS WebView context included) before any device work.
 - DSL `css` selector (BE-0525, web) is an audited last resort. It serves an element that no `id`, `label`, or role reaches.
-  - `tap`, `doubleTap`, and `longPress` accept it. The schema refuses it everywhere else, so no assertion checks an element it picked.
-  - `PointSelector` (`scenario/models/point_selector.py`) carries `css` and its `timeout`. The plain `Selector` refuses both keys, so the type itself holds the allow-list.
+  - `tap`, `doubleTap`, and `longPress` accept it (BE-0525). BE-0542 widens it to the text targets, `selectOption`, `pinch`, `rotate`, `wait` with `for`, and the `exists`, `value`, `label`, `count`, `enabled`, `disabled`, and `selected` assertions, `if` and interrupt conditions included. The schema refuses it everywhere else.
+  - `ElementSelector` (`scenario/models/element_selector.py`) carries `css`, and `PointSelector` adds its `timeout`. The plain `Selector` refuses both keys, so the type itself holds the allow-list.
+  - `Driver.query_css` reads the page's visible matches for each string, with the tree's field rules and no collection filter. The runner calls it beside each polled tree and hands the result to the evaluator through `EvalContext.css`, so the evaluator never calls the driver.
   - The Playwright driver resolves it with `querySelectorAll` in one page script. That script counts the rendered matches. It also checks the hit against the matched node itself.
   - The driver polls until nothing covers the one match. Two or more matches fail at once.
   - The `cssSelector` capability gates it in preflight. The audit grades it fragile and counts it.

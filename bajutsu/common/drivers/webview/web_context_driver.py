@@ -185,6 +185,12 @@ class WebContextDriver:
         # The BajutsuKit bridge carries no attribute read yet; BE-0466 leaves it to a later slice.
         raise UnsupportedAction("attribute is not supported in web context (first slice)")
 
+    def query_css(
+        self,
+        css: Sequence[str],  # noqa: ARG002  # Driver shape
+    ) -> list[list[Element] | SelectorError]:
+        raise UnsupportedAction("css is not supported in web context (BE-0542)")
+
     def set_picker_value(self, sel: Selector, value: str) -> None:  # noqa: ARG002  # Driver shape
         raise UnsupportedAction(
             "setPickerValue drives a native iOS / Android wheel; a DOM has no picker wheel"
