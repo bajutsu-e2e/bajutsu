@@ -250,8 +250,9 @@ The loop runs the warm-ups first. It then alternates the variants in a fixed ord
 see the same device drift. A repetition whose scenario does not pass stays out of the sample. The
 report counts it.
 
-The command writes `bench.md` and `bench.json` into the output directory. For each step, driver
-call, and transport round trip, the report gives these figures:
+The command writes `bench.md` and `bench.json` into the output directory. The report has one table
+for each of four kinds: step, driver call, transport round trip, and adb subprocess call. Each
+table gives these figures:
 
 - `n`, the sample count.
 - `p50` and `p90`, the median and the 90th percentile.

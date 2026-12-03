@@ -216,7 +216,7 @@ make step-bench ARGS="--config demos/showcase/showcase.config.yaml \
 | `args` | `bajutsu run` への追加引数 |
 | `cmd` | `bajutsu` を起動するコマンドの置き換え。別の worktree の `bajutsu` を走らせられる |
 
-それ以外のキーは環境変数になります。値にカンマは含められません。すべての spec は、最初の計測より前に検査します。書き間違いは数秒で止まります。
+それ以外のキーは環境変数になります。値にカンマは含められません。すべての spec は、最初の計測より前に検査します。書き間違いがあれば、数秒で止まります。
 
 ```bash
 make step-bench ARGS="... --variant dump= --variant traverse=BAJUTSU_ADB_TREE_READ=traverse"
@@ -224,7 +224,7 @@ make step-bench ARGS="... --variant dump= --variant traverse=BAJUTSU_ADB_TREE_RE
 
 ウォームアップを最初に回します。続いて、決まった順で変種を交互に実行します。2つの変種が、同じデバイスのドリフトを受けます。シナリオが通らなかった回は標本から外し、レポートにその回数を載せます。
 
-出力先に `bench.md` と `bench.json` を書きます。ステップ、ドライバ呼び出し、トランスポートの往復ごとに、次の値を載せます。
+出力先に `bench.md` と `bench.json` を書きます。ステップ、ドライバ呼び出し、トランスポートの往復、adb のサブプロセス呼び出しごとに、次の値を載せます。
 
 | 値 | 意味 |
 |---|---|

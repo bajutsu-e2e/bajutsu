@@ -125,6 +125,7 @@ class Sample:
     drivers: dict[str, float] = field(default_factory=dict)
     trips: dict[str, float] = field(default_factory=dict)
     transports: dict[str, float] = field(default_factory=dict)
+    subprocesses: dict[str, float] = field(default_factory=dict)
     devices: set[str] = field(default_factory=set)
     ok: bool = True
     partial: bool = False  # the scenario stopped, and its passing steps were kept anyway
@@ -175,6 +176,11 @@ def _collect_trace(scenario: str, doc: Mapping[str, Any], sample: Sample) -> Non
         elif rec.get("category") == "transport":
             key = f"{key_step} {name}"
             sample.transports[key] = sample.transports.get(key, 0.0) + elapsed
+        elif rec.get("category") == "subprocess":
+            # An adb call outside a resident channel: its time sits inside the enclosing driver
+            # call, so without its own row a shift in the driver figure has no visible cause.
+            key = f"{key_step} {name}"
+            sample.subprocesses[key] = sample.subprocesses.get(key, 0.0) + elapsed
 
 
 def collect(run_dir: Path, *, keep_partial: bool = False) -> Sample:
@@ -185,8 +191,14 @@ def collect(run_dir: Path, *, keep_partial: bool = False) -> Sample:
     """
     manifest = json.loads((run_dir / "manifest.json").read_text(encoding="utf-8"))
     sample = Sample()
-    for scen in manifest.get("scenarios", []):
+    scenarios = list(manifest.get("scenarios", []))
+    names = [str(s.get("scenario", "")) for s in scenarios]
+    for scen in scenarios:
+        # One scenario file can yield several runs (`runsOn` conditions, a `--browsers` matrix). The
+        # sid keeps their keys apart instead of letting them overwrite and sum into one.
         name = str(scen.get("scenario", ""))
+        if names.count(name) > 1:
+            name = f"{name} [{scen.get('sid', '')}]"
         scen_ok = bool(scen.get("ok"))
         sample.ok = sample.ok and scen_ok
         if not scen_ok and not keep_partial:
@@ -288,6 +300,7 @@ _SECTIONS: tuple[tuple[str, str], ...] = (
     ("drivers", "Driver call (s)"),
     ("trips", "Round trips per driver call"),
     ("transports", "Transport round trip (s)"),
+    ("subprocesses", "Subprocess call (s)"),
 )
 
 
@@ -578,6 +591,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     write_report(args.out, report)
     print(f"wrote {args.out / 'bench.md'}", file=sys.stderr)
+    if not any(s.ok or s.partial for runs in samples.values() for s in runs):
+        print("no repetition produced a usable sample; the report is empty", file=sys.stderr)
+        return 1
     return 0
 
 

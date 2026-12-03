@@ -216,6 +216,46 @@ def test_a_nonzero_exit_fails_the_repetition_even_with_a_passing_manifest(tmp_pa
     assert sb.execute(args, runner)["base"][0].ok is False
 
 
+def test_subprocess_records_get_their_own_series(tmp_path: Path) -> None:
+    run = _write_run(tmp_path)
+    trace = run / "00-s" / "driver_trace.json"
+    doc = json.loads(trace.read_text())
+    doc["records"].append(
+        {
+            "category": "subprocess",
+            "step": "00:tap",
+            "name": "adb shell",
+            "started_at": 10.2,
+            "elapsed_s": 0.4,
+            "attempt": 1,
+        }
+    )
+    trace.write_text(json.dumps(doc))
+    assert sb.collect(run).subprocesses == {"s · 00:tap adb shell": 0.4}
+
+
+def test_duplicate_scenario_names_are_keyed_by_sid(tmp_path: Path) -> None:
+    run = _write_run(tmp_path)
+    manifest = json.loads((run / "manifest.json").read_text())
+    other = dict(manifest["scenarios"][0], sid="01-s")
+    manifest["scenarios"].append(other)
+    (run / "manifest.json").write_text(json.dumps(manifest))
+    keys = set(sb.collect(run).steps)
+    assert {"s [00-s] · 00:tap", "s [01-s] · 00:tap"} <= keys
+
+
+def test_main_exits_one_when_nothing_was_measured(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    scenario = tmp_path / "s.yaml"
+    scenario.write_text("name: s\n")
+    monkeypatch.setattr(sb, "_subprocess_runner", lambda _c, _e: 1)
+    monkeypatch.setattr(sb, "execute", lambda a: {"base": [sb.Sample(ok=False)]})
+    argv = ["--config", "c", "--scenario", str(scenario), "--out", str(tmp_path / "o")]
+    assert sb.main(argv) == 1
+    assert (tmp_path / "o" / "bench.md").is_file()
+
+
 def test_parse_args_rejects_bad_input(tmp_path: Path) -> None:
     sc = tmp_path / "s.yaml"
     sc.write_text("x")
