@@ -259,7 +259,8 @@ def _press(press: Press) -> list[str]:
 # One branch per scenario step kind: the count tracks the schema's size, not tangled logic, and a
 # split would leave no single place a new scenario step kind clearly belongs (BE-0386).
 def _emit_step(step: Step) -> list[str]:  # noqa: C901, PLR0911, PLR0912
-    if (todo := css_todo(step, _s)) is not None:
+    # An `assert` step keeps its checkable assertions: only the css ones become a TODO each.
+    if step.assert_ is None and (todo := css_todo(step, _s)) is not None:
         return [todo]
     if step.tap is not None:
         return _act(step.tap.as_selector(), "click()")
@@ -503,6 +504,8 @@ def _emit_state(sel: base.Selector, prop: str, want: bool) -> list[str]:
 # One branch per assertion kind: the count tracks the schema's size, not tangled logic, and a split
 # would leave no single place a new assertion kind clearly belongs (BE-0386).
 def _emit_assertion(a: Assertion) -> list[str]:  # noqa: C901, PLR0911
+    if (todo := css_todo(a, _s)) is not None:
+        return [todo]
     if a.exists is not None:
         by = _by(a.exists.sel.as_selector())
         if by is None:

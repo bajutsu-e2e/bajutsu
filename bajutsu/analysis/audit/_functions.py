@@ -298,18 +298,23 @@ def _css_selectors(node: object, where: str) -> Iterator[tuple[str, str]]:
     elif isinstance(node, list | tuple):
         for item in node:
             yield from _css_selectors(item, where)
+    elif isinstance(node, dict):  # `extract` maps a name to its selector
+        for item in node.values():
+            yield from _css_selectors(item, where)
 
 
 def _unwalked_css(scenario: Scenario, located: list[tuple[str, base.Selector]]) -> list[Finding]:
     """`css-selector` findings for css selectors the graded walk never visited.
 
-    A css value is cancelled once per occurrence the graded walk already reported, so a selector
-    reachable by both walks is counted once.
+    The graded walk reads `steps` and `expect` alone, so only a css selector under those two is
+    cancelled against it, once per occurrence it reported. Anywhere else (setup, cleanup,
+    interrupts) nothing was reported, so each occurrence counts, even when the same string also
+    appears in a step.
     """
     seen = Counter(sel["css"] for _, sel in located if "css" in sel)
     extra: list[Finding] = []
     for where, css in _css_selectors(scenario, ""):
-        if seen[css] > 0:
+        if where.split(".")[0] in ("steps", "expect") and seen[css] > 0:
             seen[css] -= 1
             continue
         extra.append(_selector_finding(where, {"css": css}, "fragile"))

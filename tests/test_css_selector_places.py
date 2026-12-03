@@ -199,3 +199,47 @@ def test_the_runner_collects_a_visual_masks_css_string() -> None:
         {"visual": {"baseline": "home", "exclude": [{"selector": {"css": ".ad"}}]}}
     )
     assert css_strings([a]) == [".ad"]
+
+
+# --- clear ---
+
+
+class _CssTextFake(FakeDriver):
+    """A fake whose text actuation does not touch the snapshot, as the web driver's css path does."""
+
+    def tap(self, sel: base.Selector, *, timeout: float | None = None) -> None:
+        self.actions.append(("tap", sel))
+
+    def select_all(self, sel: base.Selector) -> None:
+        self.actions.append(("select_all", sel))
+
+
+def test_clear_confirms_a_css_field_through_the_page_not_the_snapshot() -> None:
+    # `clear` of a non-empty field selects all, then re-reads the value to finish with a counted
+    # backspace run; that re-read must resolve `css` like the first one.
+    field = el(None, None, value="abc", frame=(0, 0, 50, 20))
+    d = _CssTextFake([el("anchor", "A", frame=(0.0, 0.0, 300.0, 800.0))])
+    d.css_matches["input.date"] = [field]
+    assert _run(d, [{"clear": {"into": {"css": "input.date"}}}]).ok
+    assert [kind for kind, _ in d.actions if kind == "select_all"] == ["select_all"]
+
+
+# --- audit ---
+
+
+def test_audit_counts_a_css_extract_in_setup_and_a_repeat_across_sections() -> None:
+    from bajutsu.analysis.audit import audit_scenario
+
+    sc = Scenario.model_validate(
+        {
+            "name": "n",
+            "setup": [
+                {"tap": {"id": "x"}, "extract": {"v": {"sel": {"css": ".p"}, "prop": "label"}}}
+            ],
+            "steps": [{"tap": {"css": ".p"}}],
+        }
+    )
+    report = audit_scenario(sc)
+    assert report.css == 2
+    wheres = [f.where for f in report.findings if f.kind == "css-selector"]
+    assert any(w.startswith("setup") for w in wheres)

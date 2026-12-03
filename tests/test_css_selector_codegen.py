@@ -8,7 +8,7 @@ import pytest
 
 from bajutsu.codegen import uiautomator as ua_codegen
 from bajutsu.codegen import xcuitest as xc_codegen
-from bajutsu.common.scenario import Scenario
+from bajutsu.common.scenario import Scenario, Step
 
 _TODO = '// TODO: css(selector: "{}") — web-only; not generated'
 
@@ -42,3 +42,14 @@ def test_an_expect_with_css_becomes_a_todo_not_a_vacuous_assertion(
     out = _render(gen, sc)
     assert _TODO.format(".x") in out
     assert "UNSUPPORTED_SELECTOR" not in out
+
+
+@pytest.mark.parametrize("emit_step", [xc_codegen._emit_step, ua_codegen._emit_step])
+def test_a_mixed_assert_step_keeps_its_checkable_assertions(emit_step: Any) -> None:
+    step = Step.model_validate(
+        {"assert": [{"exists": {"id": "a"}}, {"exists": {"sel": {"css": ".x"}}}]}
+    )
+    lines = emit_step(step)
+    assert len(lines) == 2
+    assert '// TODO: css(selector: ".x")' in lines[1]
+    assert "TODO" not in lines[0]
