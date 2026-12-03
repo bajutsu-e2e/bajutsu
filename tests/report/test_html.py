@@ -389,7 +389,7 @@ def test_html_interactive_structure(tmp_path: Path) -> None:
     assert '<details class="scn"' in out
     assert 'data-tab="log"' in out and 'data-tab="trace"' in out
     assert 'class="logfilter"' in out
-    assert "onlyFailures(this)" in out
+    assert 'data-act="only-failures"' in out
     # log embedded inline (filterable without a server) and trace rendered as a table
     assert "ERROR boom" in out
     assert "reindex" in out and "12.3" in out

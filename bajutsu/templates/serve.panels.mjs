@@ -223,7 +223,7 @@ function runDone(j){
 }
 // Show a run's report inline (no iframe): render report.html into a shadow root so its CSS/JS stay
 // isolated, plus an "open full report ↗" link to view it as its own page. report.js is root-aware
-// (window.__bajutsuReportRoot), so its queries + delegated listeners run against the shadow root.
+// (its script names its host), so its queries + delegated listeners run against the shadow root.
 function setReport(id,ok,repSel){
   state.selectedRun=id;
   return renderRunReport($(repSel||'#report'),id,{ok});
@@ -232,8 +232,11 @@ function setReport(id,ok,repSel){
 // `readOnly` leaves out the two controls that change stored state: Triage (it can apply a fix and
 // re-run) and the report's "Approve as baseline". This is screen layout, not access control — the
 // server keeps enforcing roles on both routes.
+// `embed` is the evidence library's mode (BE-0554): the report drops the header items its row
+// already shows and takes its palette from the Web UI's theme. It is a render option, never a query
+// parameter, so an address cannot restyle a report.
 // Resolves to the report's shadow root, or null when there is no report to show.
-async function renderRunReport(rep,id,{ok,readOnly=false}){
+async function renderRunReport(rep,id,{ok,readOnly=false,embed=false}){
   // Offer "Triage" only on a failed run — the "why did this fail?" the Replay/History view asks
   // right where the red report is (BE-0147). A passed run has nothing to diagnose.
   const offerTriage=ok===false&&!readOnly;
@@ -269,18 +272,44 @@ async function renderRunReport(rep,id,{ok,readOnly=false}){
   const doc=new DOMParser().parseFromString(html,'text/html');
   const scr=doc.querySelector('script'),js=scr?scr.textContent:'';
   doc.querySelectorAll('script').forEach(s=>s.remove());
+  let css=((doc.querySelector('style')||{}).textContent||'');
+  // Embedded, the report defines no palette of its own: the custom properties inherit into the
+  // shadow root from the Web UI's theme, and its dark accents follow the theme's kind, not the OS.
+  if(embed)css=css.replace(/:root\{--[^}]*\}/g,'').replace(SCHEME_MQ,'@media '+schemeMedia());
   // :root vars and the body rule don't match inside a shadow root → retarget them to :host.
-  let css=((doc.querySelector('style')||{}).textContent||'').replace(/:root/g,':host')
-    .replace(/(^|[\s,>}])body([\s{])/g,'$1:host$2');
+  css=css.replace(/:root/g,':host').replace(/(^|[\s,>}])body([\s{])/g,'$1:host$2');
+  host.id='rephost-'+(++reportHosts);
   const sh=host.attachShadow({mode:'open'});
-  sh.innerHTML=`<style>:host{display:block}\n${css}</style><div data-run-id="${esc(id)}">${doc.body.innerHTML}</div>`;
+  sh.innerHTML=`<style>:host{display:block}\n${css}</style><div data-run-id="${esc(id)}"${embed?' class="embed"':''}>${doc.body.innerHTML}</div>`;
   if(readOnly)sh.querySelectorAll('.vapprove').forEach(b=>b.remove());
-  window.__bajutsuReportRoot=sh;                 // report.js reads this to scope to the shadow root
-  // A <script> inside a shadow root doesn't execute, so run it from the document (it still targets
-  // the shadow via window.__bajutsuReportRoot); inline scripts run synchronously, so remove it after.
-  const s=document.createElement('script');s.textContent=js;document.body.appendChild(s);s.remove();
+  // A <script> inside a shadow root doesn't execute, so run it from the document. It names its host,
+  // where report.js finds this shadow root, so two reports on one page share no global; inline
+  // scripts run synchronously, so remove it after.
+  const s=document.createElement('script');s.dataset.reportRoot=host.id;s.textContent=js;
+  document.body.appendChild(s);s.remove();
   return sh;
 }
+// Each rendered report's host gets its own id, which its script names (BE-0554).
+let reportHosts=0;
+// The report's dark accents sit in one OS media query. An embedded copy swaps it for `all` or
+// `not all` by the active theme's kind, and swaps again when the theme changes.
+const SCHEME_MQ=/@media \(prefers-color-scheme: dark\)/g;
+function themeIsDark(){
+  const t=document.documentElement.getAttribute('data-theme');
+  const hit=(Array.isArray(window.__bajutsuThemes)?window.__bajutsuThemes:[]).find(x=>x.id===t);
+  return hit?hit.kind!=='light':!matchMedia('(prefers-color-scheme: light)').matches;
+}
+function schemeMedia(){return themeIsDark()?'all':'not all'}
+document.addEventListener('bajutsu:theme',()=>{
+  document.querySelectorAll('.rephost').forEach(h=>{
+    const embedded=h.shadowRoot&&h.shadowRoot.querySelector(':scope>div.embed');
+    if(!embedded)return;
+    for(const sheet of h.shadowRoot.styleSheets)for(const rule of sheet.cssRules){
+      if(rule instanceof CSSMediaRule&&(rule.media.mediaText==='all'||rule.media.mediaText==='not all'))
+        rule.media.mediaText=schemeMedia();
+    }
+  });
+});
 // Render a self-contained report page (no scripts, no relative assets) into a host's shadow root so
 // its inline CSS stays isolated — only retarget its :root/body rules to :host. Reusing the host's
 // shadow root is idempotent, so a refresh replaces the previous content in place. Shared by the Stats

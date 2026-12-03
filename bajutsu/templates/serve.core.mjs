@@ -346,6 +346,8 @@ function applyTheme(t,persist){
   document.documentElement.setAttribute('data-theme',t);
   try{if(persist)localStorage.setItem('bajutsu-theme',t)}catch(e){}
   const sel=$('#theme');if(sel&&sel.value!==t&&themeExists(t))sel.value=t;
+  // An embedded report follows the theme's kind, and listens for the change (BE-0554).
+  document.dispatchEvent(new CustomEvent('bajutsu:theme'));
 }
 // A theme id from a display name: lowercased, non-alnum runs hyphenated, edges trimmed. Mirrors the
 // server's `_slug` so an exported/uploaded theme's id (its `[data-theme]` selector and filename

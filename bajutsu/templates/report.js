@@ -1,10 +1,12 @@
 (function(){
-  // ROOT is the document when this report is its own page, or the shadow root when the serve Web UI
-  // embeds it inline (window.__bajutsuReportRoot). Queries and delegated listeners resolve against
-  // ROOT so they work inside the embed (shadow-DOM event retargeting hides inner targets from the
-  // host document) and unchanged on the standalone page (ROOT === document).
-  var ROOT = (window.__bajutsuReportRoot && window.__bajutsuReportRoot.querySelectorAll)
-    ? window.__bajutsuReportRoot : document;
+  // ROOT is the document when this report is its own page, or its shadow root when the serve Web UI
+  // embeds it inline. The embedding page names the host on the script it runs this from, so two
+  // reports side by side each find their own root and share no global (BE-0554). Queries and
+  // delegated listeners resolve against ROOT so they work inside the embed (shadow-DOM event
+  // retargeting hides inner targets from the host document) and unchanged on the standalone page.
+  var ME = document.currentScript;
+  var HOST = ME && ME.getAttribute('data-report-root') && document.getElementById(ME.getAttribute('data-report-root'));
+  var ROOT = (HOST && HOST.shadowRoot) || document;
   function esc(s){ return s.replace(/[&<>]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c]; }); }
   ROOT.addEventListener('click', function(e){
     var t = e.target.closest('.tab'); if(!t) return;
@@ -125,12 +127,12 @@
     });
     var cnt = panel.querySelector('.logcount'); if(cnt) cnt.textContent = n + ' lines';
   });
-  window.onlyFailures = function(cb){
+  function onlyFailures(cb){
     ROOT.querySelectorAll('details.scn').forEach(function(d){
       d.style.display = (cb.checked && d.getAttribute('data-ok')==='true') ? 'none' : '';
     });
-  };
-  window.toggleAll = function(open){
+  }
+  function toggleAll(open){
     ROOT.querySelectorAll('details.scn').forEach(function(d){ d.open = open; });
     ROOT.querySelectorAll('.grouptoggle').forEach(function(btn){
       btn.setAttribute('aria-expanded', open ? 'true' : 'false');
@@ -139,7 +141,28 @@
         if(open){ row.removeAttribute('hidden'); } else { row.setAttribute('hidden',''); }
       });
     });
-  };
+  }
+  // The header's controls, wired here rather than through inline handlers, which would resolve to
+  // whichever embedded report defined its global last.
+  ROOT.addEventListener('change', function(e){
+    if(e.target.getAttribute && e.target.getAttribute('data-act') === 'only-failures') onlyFailures(e.target);
+  });
+  ROOT.addEventListener('click', function(e){
+    var b = e.target.closest('[data-act]'); if(!b) return;
+    var act = b.getAttribute('data-act');
+    if(act === 'expand-all' || act === 'collapse-all') toggleAll(act === 'expand-all');
+  });
+  // Choosing a step tells the embedding page which one (BE-0554), which moves its action pane and
+  // its address. `composed` carries the event out of the shadow root; a standalone page ignores it.
+  ROOT.addEventListener('click', function(e){
+    var row = e.target.closest('tr[data-step]'); if(!row) return;
+    var scn = row.closest('details.scn');
+    row.dispatchEvent(new CustomEvent('bajutsu:step-select', {bubbles: true, composed: true, detail: {
+      scenario: scn ? scn.getAttribute('data-scenario') : null,
+      step: row.getAttribute('data-step'),
+      ok: !row.classList.contains('ng')
+    }}));
+  });
   // Element viewer: clicking a step's screenshot (or its "tree" button) opens that step's
   // captured accessibility elements in an overlay — embedded inline, so it works offline
   // (no new tab). The step's own info is shown above the element table; ◀ / ▶ (and the
