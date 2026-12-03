@@ -98,6 +98,9 @@ SETTING_ROUTING_PREFIX = "setting:"
 JOB_ROUTING_PREFIX = "job:"
 PLATFORM_ROUTING_PREFIX = "platform:"
 KIND_ROUTING_PREFIX = "kind:"
+# `route:<route>`: the environment route a worker drives right now (BE-0518). Reserved because the
+# worker earns it by reading its devices, so a hand-written one could claim a phone it lacks.
+ROUTE_ROUTING_PREFIX = "route:"
 # `build:<platform>`: the platforms whose app this worker can build from `subject.build`, as its
 # `worker.yaml` declares them, so a job that forces a build reaches a worker that can make it.
 BUILD_ROUTING_PREFIX = "build:"
@@ -111,6 +114,7 @@ RESERVED_ROUTING_PREFIXES: tuple[str, ...] = (
     JOB_ROUTING_PREFIX,
     PLATFORM_ROUTING_PREFIX,
     KIND_ROUTING_PREFIX,
+    ROUTE_ROUTING_PREFIX,
     BUILD_ROUTING_PREFIX,
     # The command policy's tokens (BE-0492): a hand-written one could claim a source the worker's
     # `commandExecution` block denies.
@@ -119,7 +123,8 @@ RESERVED_ROUTING_PREFIXES: tuple[str, ...] = (
     NAMED_COMMAND_PREFIX,
 )
 RESERVED_ROUTING_REASON = (
-    "the environment:, host:, machine:, device:, cap:, setting:, job:, platform:, kind:, build:, "
+    "the environment:, host:, machine:, device:, cap:, setting:, job:, platform:, kind:, route:, "
+    "build:, "
     "command-execution:, named-execution:, and named-command: prefixes are reserved: a worker "
     "advertises them itself, from its worker.yaml environment, drivers, builds, and command policy, "
     "the machine it runs on, the server machine it shares, the devices it can run on, and the jobs "
@@ -128,6 +133,8 @@ RESERVED_ROUTING_REASON = (
 
 # The platforms whose app a `subject.build` command makes; a web target has no app binary to build.
 BuildPlatform = Literal["ios", "android"]
+# The kinds of Android device a worker may serve (`androidKinds`, BE-0518).
+AndroidKind = Literal["emulator", "device"]
 BUILD_PLATFORMS: tuple[BuildPlatform, ...] = ("ios", "android")
 
 
@@ -230,6 +237,9 @@ class WorkerCapability(BaseModel):
             advertises the real-device route beside the Simulator's (BE-0467). None, the default,
             advertises it as well, since such a worker served real-device jobs before; `false`
             keeps a Simulator-only Mac off them.
+        android_kinds: The kinds of Android device a local `adb` worker may serve, `emulator` and
+            `device`. None, the default, allows both. The worker advertises an Android route only
+            while a device of an allowed kind answers over adb (BE-0518).
         build: The platforms whose app this worker can build by running a target's
             `subject.build`. None, the default, means every platform with an app to build, since a
             worker built any app before the field existed; `[]` builds none, so a run that needs a
@@ -249,6 +259,7 @@ class WorkerCapability(BaseModel):
     max_targets_per_job: PositiveInt | None = Field(default=None, alias="maxTargetsPerJob")
     drivers: tuple[str, ...]
     real_devices: bool | None = Field(default=None, alias="realDevices")
+    android_kinds: tuple[AndroidKind, ...] | None = Field(default=None, alias="androidKinds")
     build: tuple[BuildPlatform, ...] | None = None
     command_execution: CommandExecution = Field(
         default_factory=CommandExecution, alias="commandExecution"

@@ -13,7 +13,7 @@ from pydantic import ValidationError
 
 from bajutsu.common.backend_cli import adb
 from bajutsu.common.capability.route_tokens import route_tokens, worker_routes
-from bajutsu.common.capability.settings_support import route_for, route_settings
+from bajutsu.common.capability.settings_support import Route, route_for, route_settings
 from bajutsu.common.config import AndroidConfig, Effective, load_config, resolve
 from bajutsu.common.config.preconditions import ResolvedPreconditions
 from bajutsu.common.devices.facts import DeviceFacts, read_android
@@ -227,10 +227,16 @@ def test_the_android_route_follows_the_kind() -> None:
 
 def test_the_two_android_routes_start_alike() -> None:
     assert route_settings("android-emulator") == route_settings("android-device")
-    emulator = {t.split(":", 2)[2] for t in route_tokens("android-emulator")}
-    device = {t.split(":", 2)[2] for t in route_tokens("android-device")}
-    assert emulator == device
-    assert all(t.split(":")[1] == "android-device" for t in route_tokens("android-device"))
+
+    def rest(route: Route) -> set[str]:
+        return {t.split(":", 2)[2] for t in route_tokens(route) if not t.startswith("route:")}
+
+    assert rest("android-emulator") == rest("android-device")
+    assert all(
+        t.split(":")[1] == "android-device"
+        for t in route_tokens("android-device")
+        if not t.startswith("route:")
+    )
 
 
 def test_an_adb_worker_drives_both_android_routes() -> None:

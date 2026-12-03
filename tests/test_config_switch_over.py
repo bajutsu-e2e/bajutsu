@@ -602,9 +602,12 @@ def test_an_appium_worker_advertises_its_environment_and_the_run_intent_alone() 
     caps = worker_mod._advertised_capabilities("", "", _grid(), "linux")
     # The live route's tokens ride along (BE-0467), and the run-intent token (BE-0484), which no
     # plain job requires; nothing else a local job could match.
-    assert [c for c in caps if not is_route_token(c)] == ["environment:appium", "job:run-intent"]
+    assert [c for c in caps if not is_route_token(c) and not c.startswith("route:")] == [
+        "environment:appium",
+        "job:run-intent",
+    ]
     assert all(
-        c.startswith(("environment:", "cap:ios-live:"))
+        c.startswith(("environment:", "cap:ios-live:", "route:ios-live"))
         for c in caps
         if c not in (ROUTE_AWARE_TOKEN, "job:run-intent")
     )

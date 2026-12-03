@@ -59,6 +59,8 @@ def _stub_advertised_capabilities(monkeypatch: pytest.MonkeyPatch) -> None:
     test_capabilities.py; a test that cares about flag wiring overrides this with its own recorder."""
     monkeypatch.setattr(worker_mod, "_advertised_capabilities", lambda *a, **k: ["platform:ios"])
     monkeypatch.setattr(worker_mod, "devicectl_capabilities", lambda **k: set())
+    # The per-lease adb read (BE-0518) must not see whatever emulator this machine has running.
+    monkeypatch.setattr(worker_mod, "_route_reader", lambda devices, *_a: devices)
     # The command-policy tokens (BE-0492) are covered by test_command_policy.py; stubbing them keeps
     # a lease body independent of whether this machine has Docker.
     monkeypatch.setattr(worker_mod, "_command_policy_tokens_or_exit", lambda *a, **k: [])

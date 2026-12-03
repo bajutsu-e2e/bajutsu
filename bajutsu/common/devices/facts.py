@@ -329,6 +329,29 @@ def _avd_name(serial: str, run: adb.RunFn) -> str | None:
     return name or None
 
 
+def android_device_kinds(run: adb.RunFn = _timed_adb) -> set[str]:
+    """The kinds of Android device answering over adb now: `emulator`, `device`, or both (BE-0518).
+
+    A worker advertises an Android route for each kind it finds. The listing keeps only a device in
+    the `device` state, so an unauthorized or offline phone counts as absent, and each serial is
+    judged by the rule the run's kind check uses (`adb.is_emulator_target`).
+
+    Raises:
+        DeviceReadError: A property could not be read, or adb did not answer in time.
+    """
+    try:
+        listing = run(adb.devices_cmd())
+    except subprocess.TimeoutExpired as exc:
+        raise DeviceReadError("adb devices did not answer in time") from exc
+    except (subprocess.CalledProcessError, OSError) as exc:
+        raise DeviceReadError(f"adb devices could not be read: {exc}") from exc
+    kinds: set[str] = set()
+    for serial in adb.parse_devices(listing):
+        emulator = adb.is_emulator_target(serial, partial(_prop, serial, run=run))
+        kinds.add("emulator" if emulator else "device")
+    return kinds
+
+
 def read_android(serials: Sequence[str], run: adb.RunFn = _timed_adb) -> list[DeviceFacts]:
     """Read the API level, and the AVD name or product model, of each device, in *serials* order.
 
