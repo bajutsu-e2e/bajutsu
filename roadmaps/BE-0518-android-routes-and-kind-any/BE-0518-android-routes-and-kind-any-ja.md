@@ -9,7 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0518") |
-| 実装 PR | [#2611](https://github.com/bajutsu-e2e/bajutsu/pull/2611)（単位 1〜2）、[#2736](https://github.com/bajutsu-e2e/bajutsu/pull/2736)（単位 3） |
+| 実装 PR | [#2611](https://github.com/bajutsu-e2e/bajutsu/pull/2611)（単位 1〜2）、[#2736](https://github.com/bajutsu-e2e/bajutsu/pull/2736)（単位 3）、[#2741](https://github.com/bajutsu-e2e/bajutsu/pull/2741)（単位 5） |
 | トピック | Platform support |
 | 関連 | [BE-0467](../BE-0467-environment-specific-settings/BE-0467-environment-specific-settings-ja.md), [BE-0468](../BE-0468-runson-family-and-any-of/BE-0468-runson-family-and-any-of-ja.md), [BE-0481](../BE-0481-android-device-set-location/BE-0481-android-device-set-location-ja.md) |
 <!-- /BE-METADATA -->
@@ -231,7 +231,7 @@ iOS と Android の全ジョブがキューに残るためです。
 - [x] 単位 2：ルートの分割と Android の実機の印
 - [x] 単位 3：`any` の候補の選択
 - [ ] 単位 4：振り分けのトークン
-- [ ] 単位 5：Worker の宣言と検出
+- [x] 単位 5：Worker の宣言と検出
 - [ ] 単位 6：文書とデモ
 
 ログは次のとおりです。
@@ -248,6 +248,8 @@ iOS と Android の全ジョブがキューに残るためです。
 持ったまま待っているジョブは、アップグレード後のどのワーカーにも一致せず、エラーにならないまま待ち続けます。
 
 2026-12-03：単位 3 を実装しました（[#2736](https://github.com/bajutsu-e2e/bajutsu/pull/2736)）。`kind` が `any` のターゲットは、デバイスを操作する前に種類を選びます。ルートが候補になる条件は 2 つあります。ターゲットのステップ（ライフサイクルのフックを含む）に必要な capability をすべて持つことと、有効な setting のうちターゲットが外していないものをすべて適用できることです。候補の種類のデバイスが複数空いているプールでは、仮想デバイスを取ります。選んだ種類は run の座標に加わるので、レポートとフレーキネス履歴はすでにその種類を示します。ルートはプラットフォームとその種類から決まるため、manifest に新しいフィールドは足していません。デバイスグループは、全メンバーが受け入れる種類だけを残します。`record`、`crawl`、`repl` は、ターゲットの setting だけで判定します。`runsOn.ignoredSettings` の宣言が古いと判定するのは、ターゲットの種類の集合に含まれるすべての種類がその setting を適用できるときだけです。`appium` グリッドのターゲットは `kind: any` を無視します。候補を決めるのは設計中の例ではなく表なので、`setLocation` は `ios-device` に残ります。既知の制限として、1 つのシナリオの `any` の参加者はそれぞれ、残りのデバイスではなくプール全体を見て種類を選びます。エミュレーターと実機が 1 台ずつのプールで `any` の参加者が 2 つあると、どちらもエミュレーターを選び、その組み合わせは失敗します。
+
+2026-12-03：単位 5 を実装しました（[#2741](https://github.com/bajutsu-e2e/bajutsu/pull/2741)）。`worker.yaml` に `androidKinds` を加え、各ルートのトークンの集合に、予約済みプレフィックスの `route:<ルート名>` を含めました。ローカルのワーカーは、リースの前に adb を読み取り、許可された種類のうち応答しているものについて `route:android-emulator` か `route:android-device` を広告します。`devicectl` が実機の iPhone や iPad を見つけている間は、`ios-device` も広告します。起動時の集合にはこれらのルートを含めず、リース受け取り時の再確認は、これまでどおりファイルだけを読みます。このトークンを要求するジョブはまだないので、単位 4 を入れるまではどのジョブも要求しません。
 
 ## 参考
 
