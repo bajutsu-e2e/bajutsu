@@ -84,10 +84,11 @@ name: iOS E2E (Simulator)
 on:
   workflow_dispatch:
     inputs:
-      # BE-0517 unit 4 measures the `run` and `actuation` jobs with and without the reduced service
-      # list, alternating arms. Every other trigger takes the default.
+      # BE-0517 measures the jobs that apply the reduced service list with and without it,
+      # alternating arms: `run` and `actuation` in unit 4, and under `lanes: extend` golden,
+      # conformance, fault-injection and network in unit 5. Every other trigger takes the default.
       simulator-services:
-        description: Simulator services on the run and actuation jobs (BE-0517)
+        description: Simulator services on the jobs that apply the list (BE-0517)
         type: choice
         options: [reduced, stock]
         default: reduced

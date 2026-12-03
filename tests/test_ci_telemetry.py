@@ -785,6 +785,15 @@ def test_extension_reports_the_jobs_that_lost_the_list_without_judging_them() ->
     assert found["arms"]["reduced"]["lost_change_jobs"] == 1
 
 
+def test_extension_lists_only_a_red_job_that_names_no_arm() -> None:
+    # A job on a plain dispatch never reduced its device, so a green one is not a finding.
+    plain = _job(None, lane="golden")
+    stopped = {**_job(None, lane="golden", red=True), "log_signals": {}}
+    found = ct.extension([plain, stopped], since="")["lanes"]["golden"]
+    assert found["unattributed_jobs"] == ["golden (xcuitest) (run 9): no route line"]
+    assert "no arm in the log" in ct.render_extension(ct.extension([stopped], since=""))
+
+
 def test_extension_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     path = tmp_path / "records.jsonl"
     path.write_text(
@@ -828,12 +837,10 @@ def test_measure_dispatch_runs_only_the_measured_jobs() -> None:
 def test_extend_dispatch_runs_only_the_extension_lanes() -> None:
     workflow = yaml.safe_load((REPO / ".github/workflows/ios-e2e.yml").read_text(encoding="utf-8"))
     assert "github.run_id" in workflow["concurrency"]["group"]
-    extended = {"golden", "conformance", "fault-injection", "network"}
+    extended = set(ct.EXTENSION_LANES)
     kept = {"changes", "build", "e2e", *extended}
     for name, job in workflow["jobs"].items():
-        gated = "inputs.lanes != 'extend'" in str(job.get("if", "")) or (
-            "inputs.lanes != 'measure'" in str(job.get("if", "")) and name not in extended
-        )
+        gated = "inputs.lanes != 'extend'" in str(job.get("if", ""))
         assert gated is (name not in kept), name
         steps = {s.get("name"): s for s in job.get("steps", [])}
         reduce = steps.get("Reduce Simulator services")

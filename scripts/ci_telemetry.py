@@ -892,11 +892,17 @@ def _arm_tally(records: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
 
 
 def _split_arms(
-    records: Sequence[Mapping[str, Any]], since: str, jobs: re.Pattern[str]
+    records: Sequence[Mapping[str, Any]],
+    since: str,
+    jobs: re.Pattern[str],
+    *,
+    red_only: bool = False,
 ) -> tuple[dict[str, list[Mapping[str, Any]]], list[str]]:
     """The dispatched jobs on `main` whose name matches `jobs`, by the arm their own log printed.
 
-    Also returns the matching jobs whose log names no arm, so none vanishes in silence.
+    Also returns the matching jobs whose log names no arm, so none vanishes in silence. With
+    `red_only`, a job that passed is left out of that list: a lane that applies the list only on
+    some dispatches has green jobs with no arm that are not evidence about the change.
     """
     arms: dict[str, list[Mapping[str, Any]]] = {arm: [] for arm in _ARMS}
     unattributed: list[str] = []
@@ -916,7 +922,8 @@ def _split_arms(
             # A readable log with no route line is a job that stopped before or inside the reduce
             # step, the failure the change itself is likeliest to cause, so it must not vanish.
             why = "log unreadable" if r.get("log_signals") is None else "no route line"
-            unattributed.append(f"{_run_label(r)}: {why}")
+            if is_failed(r) or not red_only:
+                unattributed.append(f"{_run_label(r)}: {why}")
     return arms, unattributed
 
 
@@ -1046,7 +1053,11 @@ def extension(records: Sequence[Mapping[str, Any]], *, since: str) -> dict[str, 
     """
     lanes: dict[str, Any] = {}
     for lane in EXTENSION_LANES:
-        arms, unattributed = _split_arms(records, since, re.compile(rf"^{re.escape(lane)} \("))
+        # These lanes apply the list only on a `lanes: extend` dispatch, so a green job with no arm
+        # simply ran on another trigger; only a red one may have stopped inside the reduce step.
+        arms, unattributed = _split_arms(
+            records, since, re.compile(rf"^{re.escape(lane)} \("), red_only=True
+        )
         reduced, stock = (_arm_tally(arms[arm]) for arm in _ARMS)
         recoveries_ok = (
             reduced["recovery_reboots"] + reduced["device_replacements"]
