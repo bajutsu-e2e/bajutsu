@@ -199,6 +199,27 @@ class Hooks(_Model):
         return self
 
     @model_validator(mode="after")
+    def _resolve_fixtures(self, info: ValidationInfo) -> Self:
+        # After the component passes, so a fixture a `hooks.use` file brings resolves beside that
+        # file; the config's own steps resolve beside the config, both bounded by its directory
+        # (BE-0535). A config carries no data rows, so nothing is left to substitute first.
+        steps = self._all_steps()
+        if not any(s.http is not None and s.http.sends_files for s in steps):
+            return self
+        config_dir = _config_dir(info, "hooks send a fixture file")
+        from bajutsu.common.scenario.fixture_refs import resolve_step_fixtures
+
+        try:
+            resolve_step_fixtures(self.setup, root=config_dir, base=config_dir)
+            for rule in self.cleanup:
+                resolve_step_fixtures(rule.steps, root=config_dir, base=config_dir)
+            for entry in self.screens:
+                resolve_step_fixtures(entry.steps, root=config_dir, base=config_dir)
+        except ValueError as e:
+            raise ValueError(f"hooks: {e}") from e
+        return self
+
+    @model_validator(mode="after")
     def _blocks_at_setup_top(self) -> Self:
         # A conditional block (BE-0513) is decided once, before the scenario's first step, so it
         # may stand only where that decision is whole: the top level of `setup`. Run after the

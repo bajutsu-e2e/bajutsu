@@ -254,7 +254,7 @@ label の対応表にない言語でも、何をなぜ押したかがわかり�
 
 | キー | 内容 |
 |---|---|
-| `scenarioHash` | 実行した `scenario.yaml` の `sha256:` フィンガープリント |
+| `scenarioHash` | 実行した `scenario.yaml` の `sha256:` フィンガープリントです。`http` ステップがフィクスチャのファイル（`bodyFile` か `multipart` のファイルパート）を送る場合は、各フィクスチャの書いたままの参照と、その Secure Hash Algorithm 256（SHA-256）ダイジェストもステップ順に含めます（[BE-0535](../../roadmaps/BE-0535-file-upload-http-web/BE-0535-file-upload-http-web-ja.md)）。そのため、フィクスチャを変えると新しい履歴が始まり、チェックアウトの場所を移しても履歴は変わりません |
 | `toolVersion` | `bajutsu.__version__` |
 | `gitRevision` | コミット。Git チェックアウト内の run のときだけ付く |
 | `configSource` | `{ host, owner, repo, ref, sha }`。ブランチ指定の run が実際に実行した正確なコミットで、config が Git ソース由来のときに付く（[BE-0063](../../roadmaps/BE-0063-git-config-source/BE-0063-git-config-source-ja.md)） |
@@ -765,7 +765,7 @@ run matrix は、条件のないシナリオを `any device` の列に置きま�
 def write_report(run_dir, run_id, results, definitions=None, sources=None, source_name=None, description=None, provenance=None, writer=None, target=None, label=None, source_files=None, step_lines=None) -> Path  # 4 形式を書く。definitions=シナリオ毎の dict、sources=生 YAML、source_name=シナリオファイル名（run 全体）、description=ファイルレベルの説明、source_files/step_lines=live run が復元できたときの各シナリオ自身のファイル名とステップの元の行番号、provenance=run の同一性スタンプ（BE-0049）
 def write_html_and_junit(run_dir, run_id, results, definitions=None, sources=None, source_name=None, description=None, provenance=None, writer=None, source_files=None, step_lines=None) -> None  # 再生成できる側だけ（report.html + junit.xml + ctrf.json）。manifest.json は触らない。再描画が使う。provenance は CTRF の tool/environment フィールドに使う
 def manifest_dict(run_id, results, *, source_name=None, provenance=None, target=None, label=None) -> dict  # バージョン付き render モデル（schemaVersion）。manifest の素（テスト、検査用）
-def run_provenance(scenario_yaml, *, git_revision, config_source=None, identity=None) -> dict  # run の同一性スタンプ: scenarioHash + toolVersion + 任意の gitRevision（BE-0049）+ 任意の configSource（BE-0063）+ 任意の targets / toolSource（BE-0506）
+def run_provenance(scenario_yaml, *, git_revision, config_source=None, identity=None, fixtures=()) -> dict  # run の同一性スタンプ: scenarioHash + toolVersion + 任意の gitRevision（BE-0049）+ 任意の configSource（BE-0063）+ 任意の targets / toolSource（BE-0506）
 def ctrf_json(run_id, results, *, provenance=None) -> dict  # 実行結果モデルの CTRF への射影（BE-0161）。provenance は tool.version / environment.commit / environment.extra に使う
 def junit_xml(results) -> str
 def html_report(run_id, results, run_dir=None, definitions=None, sources=None, source_name=None, description=None, source_files=None, step_lines=None) -> str

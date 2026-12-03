@@ -7,8 +7,9 @@
 |---|---|
 | Proposal | [BE-0535](BE-0535-file-upload-http-web.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0535") |
+| Implementing PR | [#2722](https://github.com/bajutsu-e2e/bajutsu/pull/2722) (units 1 and 2) |
 | Topic | Scenario authoring features |
 | Related | [BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps.md), [BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md), [BE-0090](../BE-0090-uploaded-config-command-execution/BE-0090-uploaded-config-command-execution.md), [BE-0174](../BE-0174-scenario-ref-path-containment/BE-0174-scenario-ref-path-containment.md), [BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait.md), [BE-0524](../BE-0524-http-step-exchange-evidence/BE-0524-http-step-exchange-evidence.md) |
 <!-- /BE-METADATA -->
@@ -151,11 +152,15 @@ The fake driver resolves the selector and records the call. The fast test suite 
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Model and load checks for `bodyFile` and `multipart`
-- [ ] Sending the new bodies
+- [x] Model and load checks for `bodyFile` and `multipart`
+- [x] Sending the new bodies
 - [ ] File evidence on BE-0524's exchange
 - [ ] `chooseFiles` with its capability, preflight, and Playwright driver
 - [ ] Documents in both languages
+
+Log:
+
+- [#2722](https://github.com/bajutsu-e2e/bajutsu/pull/2722), 2026-12-03: Added `bodyFile` and `multipart` to the `http` step with load-time fixture resolution and containment, the scenario hash over fixtures, sending of both bodies, and the enrichment refusal.
 
 ## References
 

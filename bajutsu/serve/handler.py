@@ -860,6 +860,8 @@ _JS_MODULES = (
     "serve.orgs.mjs",
     "serve.runset.mjs",
     "serve.evidence.mjs",
+    "serve.components.mjs",
+    "serve.design.mjs",
     "serve.share.mjs",
     "serve.author.mjs",
 )

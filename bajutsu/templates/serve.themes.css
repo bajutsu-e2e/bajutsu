@@ -27,6 +27,15 @@
                 --run       in-progress / warning;        --on-run  text on --run
      Run groups --rung-id / --rung-label / --rung-labelidx  the run-grouping legend chips;
                 --on-rung   text on those chips
+     Notice     --warn      caution that is not a failure; --on-warn  text on --warn
+                --info      neutral information;           --on-info  text on --info
+                (BE-0553: distinct from --run, which only means "in progress")
+
+   Scales (BE-0553) — the non-color half of the look, so every screen and the embedded report
+   share one rhythm. These are plain CSS values, not colors, and the editor lists them apart.
+     Type       --fs-xs / --fs-sm / --fs-md / --fs-lg / --fs-xl   font sizes, small to large
+     Spacing    --sp-1 … --sp-6                                   gaps and paddings, small to large
+     Shape      --radius-sm / --radius-md / --radius-lg           corner rounding
 
    Motion (BE-0191 unit 4) — transitions are part of the look too. JS only applies semantic state
    classes (.is-entering / .is-leaving on views and modals); the theme decides what those states
@@ -53,7 +62,11 @@
   --ok:#22c55e; --on-ok:#ffffff; --ng:#ef4444; --on-ng:#ffffff;
   --run:#f59e0b; --on-run:#1c1402;
   --rung-id:#22aa66; --rung-label:#ddaa33; --rung-labelidx:#cc7733; --on-rung:#ffffff;
+  --warn:#eab308; --on-warn:#1c1402; --info:#60a5fa; --on-info:#0b1b33;
   --scrim:rgba(2,6,23,.7);
+  --fs-xs:.72rem; --fs-sm:.82rem; --fs-md:.95rem; --fs-lg:1.1rem; --fs-xl:1.35rem;
+  --sp-1:.15rem; --sp-2:.3rem; --sp-3:.5rem; --sp-4:.75rem; --sp-5:1rem; --sp-6:1.5rem;
+  --radius-sm:3px; --radius-md:6px; --radius-lg:10px;
   /* Motion (unit 4): the built-in, theme-neutral look; the fallback for every theme. */
   --motion-view:.18s; --motion-modal:.16s; --motion-pane:.16s; --motion-fast:.3s;
   --motion-ease:cubic-bezier(.4,0,.2,1);
@@ -66,5 +79,9 @@
   --ok:#16a34a; --on-ok:#ffffff; --ng:#dc2626; --on-ng:#ffffff;
   --run:#d97706; --on-run:#ffffff;
   --rung-id:#22aa66; --rung-label:#ddaa33; --rung-labelidx:#cc7733; --on-rung:#ffffff;
+  --warn:#b45309; --on-warn:#ffffff; --info:#2563eb; --on-info:#ffffff;
   --scrim:rgba(15,23,42,.45);
+  --fs-xs:.72rem; --fs-sm:.82rem; --fs-md:.95rem; --fs-lg:1.1rem; --fs-xl:1.35rem;
+  --sp-1:.15rem; --sp-2:.3rem; --sp-3:.5rem; --sp-4:.75rem; --sp-5:1rem; --sp-6:1.5rem;
+  --radius-sm:3px; --radius-md:6px; --radius-lg:10px;
 }

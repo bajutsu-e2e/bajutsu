@@ -21,6 +21,7 @@ comes from machine assertions alone, never an LLM.
 | `scenarios/theme.yaml` | the theme toggle follows the OS preference and flips on click |
 | `scenarios/crawl-form.yaml` | the Crawl form holds the bound target and the default exploration budget |
 | `scenarios/crawl-history.yaml` | a past crawl run reopens read-only (past-crawl badge), and one with a remaining frontier offers "continue exploring" — driven off the committed `fixtures/crawl-runs` run |
+| `scenarios/design.yaml` | the Settings → Design tab lists every token group (colors, status, type, spacing, shape, motion) of the design-token contract |
 | `scenarios/modals.yaml` | the config browser and Settings panel open/close; the AI provider needs an explicit choice (no default — Save is rejected until one is picked) |
 | `scenarios/config-sources.yaml` | the config modal offers all three binding sources — the file browser (listing `--root`), a Git spec, and a bundle upload |
 | `scenarios/replay-contract.yaml` | a bound config reaches the Replay pickers (config → `/api/targets` → `/api/scenarios`) |

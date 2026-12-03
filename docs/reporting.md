@@ -224,7 +224,12 @@ meaning after the run that produced it exits
 - `provenance` (top, optional): a run-identity stamp
   ([BE-0049](../roadmaps/BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit.md)).
   It holds these keys:
-  - `scenarioHash`: a `sha256:` fingerprint of the `scenario.yaml` that ran
+  - `scenarioHash`: a `sha256:` fingerprint of the `scenario.yaml` that ran. Suppose an `http` step
+    sends a fixture file through `bodyFile` or a `multipart` file part. The fingerprint then also
+    covers each fixture's authored ref. It covers each fixture's Secure Hash Algorithm 256
+    (SHA-256) digest too, in step order. A changed fixture thus starts a new history. A moved
+    checkout does not. See
+    [BE-0535](../roadmaps/BE-0535-file-upload-http-web/BE-0535-file-upload-http-web.md)
   - `toolVersion`: `bajutsu.__version__`
   - `gitRevision`: the commit, present when the run is inside a Git checkout and absent otherwise
   - `configSource`: `{ host, owner, repo, ref, sha }`, the exact commit a branch-based run used.
@@ -666,7 +671,7 @@ above describe. `runMatrix` appears from `schemaVersion` 15, and the other field
 def write_report(run_dir, run_id, results, definitions=None, sources=None, source_name=None, description=None, provenance=None, writer=None, target=None, label=None, source_files=None, step_lines=None) -> Path  # all 4 formats; definitions = per-scenario dict, sources = raw YAML, source_name = scenario file name (whole suite), description = file-level description; source_files / step_lines = each scenario's own file name and steps' original line numbers, when a live run recovered them; provenance = run-identity stamp (BE-0049)
 def write_html_and_junit(run_dir, run_id, results, definitions=None, sources=None, source_name=None, description=None, provenance=None, writer=None, source_files=None, step_lines=None) -> None  # the regenerable half (report.html + junit.xml + ctrf.json), leaving manifest.json untouched — used by re-render; provenance feeds the CTRF tool/environment fields
 def manifest_dict(run_id, results, *, source_name=None, provenance=None, target=None, label=None) -> dict  # the versioned render model (schemaVersion); the manifest source (for tests / inspection)
-def run_provenance(scenario_yaml, *, git_revision, config_source=None, identity=None) -> dict  # the run-identity stamp: scenarioHash + toolVersion + optional gitRevision (BE-0049) + optional configSource (BE-0063) + optional targets / toolSource (BE-0506)
+def run_provenance(scenario_yaml, *, git_revision, config_source=None, identity=None, fixtures=()) -> dict  # the run-identity stamp: scenarioHash + toolVersion + optional gitRevision (BE-0049) + optional configSource (BE-0063) + optional targets / toolSource (BE-0506)
 def ctrf_json(run_id, results, *, provenance=None) -> dict  # the CTRF projection of the result model (BE-0161); provenance feeds tool.version / environment.commit / environment.extra
 def junit_xml(results) -> str
 def html_report(run_id, results, run_dir=None, definitions=None, sources=None, source_name=None, description=None, source_files=None, step_lines=None) -> str

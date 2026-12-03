@@ -25,7 +25,7 @@ from .foreground import Foreground
 from .generate import Generate
 from .handle_system_alert import _SYSTEM_ALERT_SEL_FIELDS as _SYSTEM_ALERT_SEL_FIELDS
 from .handle_system_alert import HandleSystemAlert
-from .http_request import HttpRequest
+from .http_request import HttpRequest, MultipartPart
 from .install_app import InstallApp
 from .long_press import LongPress
 from .manual import Manual
@@ -87,6 +87,7 @@ __all__ = [
     "InstallApp",
     "LongPress",
     "Manual",
+    "MultipartPart",
     "Navigate",
     "OpenUrl",
     "Otp",

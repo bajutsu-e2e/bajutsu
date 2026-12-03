@@ -5,12 +5,14 @@ scenario's `network.json` (BE-0524)."""
 
 from __future__ import annotations
 
+import hashlib
 import time
 import urllib.error
 import urllib.request
 from collections.abc import Mapping
 from dataclasses import dataclass
 from http.client import HTTPException
+from pathlib import Path, PurePosixPath
 from urllib.parse import urlsplit
 from urllib.request import Request
 
@@ -20,7 +22,7 @@ from bajutsu.common.evidence.network import NetworkExchange
 from bajutsu.common.orchestrator.actions._registry import _handler
 from bajutsu.common.orchestrator.step_exchanges import current_recorder
 from bajutsu.common.orchestrator.types import Clock, DerivedSecrets, RealClock
-from bajutsu.common.scenario import HttpRequest, Step
+from bajutsu.common.scenario import HttpRequest, MultipartPart, Step
 from bajutsu.common.scenario.interp import find_tokens
 
 # The ceiling on one request, and how often a `timeout` wait repeats it. Like `email`, each repeat
@@ -31,6 +33,10 @@ _HTTP_POLL = 1.0
 # shorter body is a status word (`ok`, `{}`, `true`) that the redactor's plain replace would blank
 # across the rest of the scenario's evidence; the `saveBody` variable is still marked secret.
 _MIN_DERIVED_BODY = 8
+# The multipart boundary's fixed prefix; with 32 hexadecimal characters after it, the boundary stays
+# well inside the format's 70-character limit (RFC 2046).
+_BOUNDARY_PREFIX = "bajutsu-"
+_OCTET_STREAM = "application/octet-stream"
 
 
 class _HttpError(base.SelectorError):
@@ -72,16 +78,124 @@ class _Attempts:
     completed: float = 0.0
 
 
+def _read_fixture(ref: str, path: Path | None) -> bytes:
+    """A fixture's bytes, read from the path the loader resolved (BE-0535).
+
+    Raises:
+        _HttpError: The step never passed through the loader's resolver, or the read failed. The
+            message names the authored ref, never the resolved path.
+    """
+    if path is None:
+        raise _HttpError(
+            f"http: fixture {ref!r} was not resolved when the scenario loaded, so no file is read",
+            "unresolved fixture",
+        )
+    try:
+        return path.read_bytes()
+    except OSError as e:
+        # The OS error quotes the path, so only its kind is kept.
+        raise _HttpError(
+            f"http: cannot read fixture {ref!r} ({type(e).__name__})", "unreadable fixture"
+        ) from None
+
+
+def _check_header_value(what: str, value: str) -> None:
+    """Fail a part field that could close its header line or its quoted string.
+
+    A backslash counts: it is the quoting character, so a value ending in one escapes the closing
+    quote, and a parser then reads the next parameter (`filename`) as part of the value.
+    """
+    if any(c in value for c in '\r\n"\\'):
+        raise _HttpError(
+            f"http: multipart {what} holds a line break, a double quote, or a backslash",
+            "bad multipart field",
+        )
+
+
+def _boundary(digests: list[str]) -> str:
+    """The multipart boundary, derived from the file parts' digests alone.
+
+    A `value` can carry a substituted secret, and the boundary reaches the evidence unmasked in the
+    `Content-Type` header, so a boundary derived from a value would be a guessing oracle (BE-0524).
+    With no file part the input is empty and the boundary a constant.
+    """
+    combined = hashlib.sha256("".join(digests).encode("ascii")).hexdigest()
+    return _BOUNDARY_PREFIX + combined[:32]
+
+
+def _multipart(parts: list[MultipartPart]) -> tuple[bytes, str]:
+    """The encoded `multipart/form-data` body and its `Content-Type` (BE-0535).
+
+    Raises:
+        _HttpError: A part field holds a line break or a double quote, a fixture fails to read, or a
+            part's bytes hold the boundary.
+    """
+    encoded: list[tuple[MultipartPart, bytes, str | None]] = []
+    digests: list[str] = []
+    for part in parts:
+        _check_header_value("name", part.name)
+        if part.filename is not None:
+            _check_header_value("filename", part.filename)
+        if part.content_type is not None:
+            _check_header_value("contentType", part.content_type)
+        if part.file is not None:
+            data = _read_fixture(part.file, part.resolved_file)
+            digests.append(hashlib.sha256(data).hexdigest())
+            # The authored ref's base name, not the resolved one a symlink may differ by.
+            filename = part.filename if part.filename is not None else PurePosixPath(part.file).name
+            _check_header_value("filename", filename)
+            encoded.append((part, data, filename))
+        else:
+            assert part.value is not None  # `MultipartPart` requires one of value / file
+            encoded.append((part, part.value.encode("utf-8"), None))
+    boundary = _boundary(digests)
+    delimiter = boundary.encode("ascii")
+    out = bytearray()
+    for part, data, shown_name in encoded:
+        if delimiter in data:
+            raise _HttpError(
+                f"http: multipart part {part.name!r} holds the boundary", "boundary collision"
+            )
+        disposition = f'form-data; name="{part.name}"'
+        if shown_name is not None:
+            disposition += f'; filename="{shown_name}"'
+        content_type = part.content_type
+        if content_type is None and shown_name is not None:
+            content_type = _OCTET_STREAM
+        out += f"--{boundary}\r\nContent-Disposition: {disposition}\r\n".encode()
+        if content_type is not None:
+            out += f"Content-Type: {content_type}\r\n".encode()
+        out += b"\r\n" + data + b"\r\n"
+    out += f"--{boundary}--\r\n".encode()
+    return bytes(out), f"multipart/form-data; boundary={boundary}"
+
+
+def _body(request: HttpRequest) -> tuple[bytes | None, dict[str, str]]:
+    """The request's body bytes and headers, for whichever body form it sets."""
+    headers = dict(request.headers or {})
+    if request.body_file is not None:
+        data = _read_fixture(request.body_file, request.resolved_body_file)
+        if not any(k.lower() == "content-type" for k in headers):
+            headers["Content-Type"] = _OCTET_STREAM
+        return data, headers
+    if request.multipart is not None:
+        data, content_type = _multipart(request.multipart)
+        headers["Content-Type"] = content_type
+        return data, headers
+    return (request.body.encode("utf-8") if request.body else None), headers
+
+
 def _prepare(request: HttpRequest) -> Request:
     """Build the request, refusing any protocol but http/https."""
     if not request.url.startswith(("http://", "https://")):
         raise _HttpError(
             f"http: only http/https URLs are allowed, got {request.url!r}", "disallowed protocol"
         )
+    data, headers = _body(request)
     return Request(  # noqa: S310 (scheme restricted to http/https above)
         request.url,
-        data=request.body.encode("utf-8") if request.body else None,
-        headers=dict(request.headers or {}),
+        data=data,
+        headers=headers,
         method=request.method,
     )
 

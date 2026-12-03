@@ -13,6 +13,7 @@ import {loadMetrics} from './serve.metrics.mjs';
 import {syncFanOutForm} from './serve.runset.mjs';
 import {loadOrgs} from './serve.orgs.mjs';
 import {loadEvidence, syncShareAddress} from './serve.evidence.mjs';
+import {loadDesign} from './serve.design.mjs';
 import {shareUrl, stashReturnQuery} from './serve.share.mjs';
 import {onCrawlSimChange} from './serve.crawl.mjs';
 import {applyCaptureCapability, authorInit, authorRefresh, syncPlatform, replayCodegen} from './serve.author.mjs';
@@ -1027,6 +1028,8 @@ async function saveSettings(){
 function showSettingsTab(name){
   document.querySelectorAll('#settingsmodal .tab').forEach(t=>t.classList.toggle('active',t.dataset.settab===name));
   $('#setpanel-ai').hidden=name!=='ai';$('#setpanel-secrets').hidden=name!=='secrets';$('#setpanel-server').hidden=name!=='server';
+  $('#setpanel-design').hidden=name!=='design';
+  if(name==='design')loadDesign();  // BE-0553: the token reference, painted from the live contract
 }
 // ---- Server tab (BE-0318): a read-only view of the running server's resolved configuration, read
 // once when the Settings modal opens (the server config doesn't change without a restart). Rows are
@@ -1261,6 +1264,18 @@ async function initThemeEditor(){
       const ph=type==='duration'?'e.g. 0.18s':type==='easing'?'e.g. cubic-bezier(.4,0,.2,1)':'keyframe name';
       htmlParts.push(`<label class="keylabel" for="${esc(token)}">${esc(token)}</label>`);
       htmlParts.push(`<input type="text" id="${esc(token)}" value="${esc(val)}" class="theme-motion" data-token="${esc(token)}" placeholder="${ph}">`);
+    }
+    htmlParts.push('</div>');
+  }
+
+  // Type, spacing, and shape tokens (BE-0553): plain CSS lengths, so text inputs in their own sections.
+  for(const[group,label] of [['typography','Type'],['spacing','Spacing'],['shape','Shape']]){
+    const entries=Object.entries(contract[group]||{});
+    if(entries.length===0)continue;
+    htmlParts.push(`<div class="setsection"><div class="setlabel">${label}</div>`);
+    for(const[token,meta] of entries){
+      htmlParts.push(`<label class="keylabel" for="${esc(token)}">${esc(token)}</label>`);
+      htmlParts.push(`<input type="text" id="${esc(token)}" value="${esc(meta.default||'')}" class="theme-scale" data-token="${esc(token)}" placeholder="e.g. 0.5rem">`);
     }
     htmlParts.push('</div>');
   }

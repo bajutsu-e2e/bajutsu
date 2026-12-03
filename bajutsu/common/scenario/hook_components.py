@@ -139,6 +139,10 @@ def apply_hook_component(use: HookUse, *, config_dir: ConfigDir, base: Path) -> 
             reject_run_level_exclude_only(commands["afterRun"], "the component's afterRun")
         except ValueError as e:
             raise ValueError(f"{where}: {e}") from e
+    # Last, after every rebuild above: a fixture ref in the file's steps resolves beside the file,
+    # as its commands run there (BE-0535). The steps resolve later, once data rows substitute.
+    for step in (*nested_steps(setup), *(s for r in cleanup for s in nested_steps(r.steps))):
+        step.set_fixture_base(here)
     return HookApplication(use=use, path=path, commands=commands, setup=setup, cleanup=cleanup)
 
 
