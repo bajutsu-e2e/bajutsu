@@ -83,4 +83,3 @@ class FullPageCaptureProvider(Protocol):
         Raises:
             FullPageCaptureError: The page is over budget or never held still.
         """
-        ...

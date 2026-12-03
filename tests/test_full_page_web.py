@@ -77,6 +77,11 @@ def _driver(browser: Any, html: str, *, dpr: float = 1.0) -> PlaywrightDriver:
     return PlaywrightDriver("about:blank", page=page)
 
 
+def _size(path: Path) -> tuple[int, int]:
+    with Image.open(path) as img:
+        return img.size
+
+
 def _rows(img: Image.Image, color: tuple[int, int, int]) -> tuple[int, int] | None:
     px: Any = img.load()
     assert px is not None
@@ -128,7 +133,7 @@ def test_the_result_carries_the_expected_size_and_the_documents_overflow(
     d = _driver(browser, _FIXTURE, dpr=2.0)
     path = tmp_path / "p.png"
     cap = d.capture_full_page(str(path), max_pixels=10**9)
-    assert Image.open(path).size == cap.expected_size == (1200, 9040)
+    assert _size(path) == cap.expected_size == (1200, 9040)
     assert cap.device_pixel_ratio == 2.0
     assert cap.document_overflow == 4120
     assert cap.scrollers == []
@@ -362,4 +367,4 @@ def test_chromium_expands_the_horizontal_axis_to_the_documents_width(
     d = _driver(browser, "<body style='margin:0'><div style='width:1500px;height:300px'>x</div>")
     path = tmp_path / "p.png"
     cap = d.capture_full_page(str(path), max_pixels=10**9)
-    assert Image.open(path).size == cap.expected_size == (1500, 400)
+    assert _size(path) == cap.expected_size == (1500, 400)

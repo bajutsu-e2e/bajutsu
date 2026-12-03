@@ -23,6 +23,12 @@ from bajutsu.common.evidence.sink import RunArtifactWriter
 from bajutsu.common.orchestrator.loop._functions import _wants_full_page
 from bajutsu.common.scenario import Assertion
 
+
+def _size(path: Path) -> tuple[int, int]:
+    with Image.open(path) as img:
+        return img.size
+
+
 W, H = 100, 2000  # a page twenty "screens" of a 100-pixel viewport tall
 
 
@@ -135,7 +141,7 @@ def test_a_change_below_the_first_screen_fails_with_the_full_page_actual_and_dif
     ev = r.visual
     assert ev is not None and ev.actual == "00-s/visual-actual-full.png"
     assert ev.diff is not None and (env.tmp / ev.diff).is_file()
-    assert Image.open(env.tmp / ev.actual).size == (W, H)
+    assert _size(env.tmp / ev.actual) == (W, H)
 
 
 def test_an_exclude_selector_below_the_first_screen_masks_it(env: _Env) -> None:
@@ -155,7 +161,7 @@ def test_an_element_taller_than_the_viewport_compares_its_crop(env: _Env) -> Non
     r = env.check(_Provider(_page(), _cap([tall])), element={"id": "form"})
     assert r.ok, r.reason
     assert r.visual is not None and r.visual.element_scoped
-    assert Image.open(env.tmp / r.visual.actual).size == (W, 1500)
+    assert _size(env.tmp / r.visual.actual) == (W, 1500)
 
 
 def test_a_scenario_with_both_modes_takes_one_image_each(env: _Env) -> None:
