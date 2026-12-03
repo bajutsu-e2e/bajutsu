@@ -114,6 +114,7 @@ class _Page:
         self.shots = 0
         self.size = (100, 400)
         self.shot_kwargs: list[dict[str, Any]] = []
+        self.shot_timeouts: list[float | None] = []
         self.evaluate_errors: list[Exception] = []
 
     def evaluate(self, expression: str) -> Any:
@@ -127,6 +128,7 @@ class _Page:
 
     def screenshot(self, *, path: str, timeout: float | None = None, **kw: Any) -> None:
         self.shots += 1
+        self.shot_timeouts.append(timeout)
         self.shot_kwargs.append(kw)
         Image.new("RGB", self.size).save(path)
 
@@ -339,3 +341,15 @@ def test_an_iframe_that_moves_between_the_first_read_and_the_tree_is_marked(
     page = _Page([], children=[child])
     cap = _capture(page, tmp_path)
     assert page.shots == 1 and cap.elements[0].unmappable
+
+
+def test_a_full_page_shot_does_not_take_the_viewports_five_second_cut(tmp_path: Path) -> None:
+    page = _Page([])
+    _capture(page, tmp_path)
+    assert page.shot_timeouts == [None]
+
+
+def test_an_off_canvas_top_level_iframe_does_not_count(tmp_path: Path) -> None:
+    drawer = _Child([], _Host([-1000, 0, 200, 300]), lambda: _state(docHidden=800))
+    page = _Page([], children=[drawer])
+    assert _capture(page, tmp_path).scrollers == []

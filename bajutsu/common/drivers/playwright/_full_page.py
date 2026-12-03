@@ -163,7 +163,7 @@ def hidden_scrollers(
     """
     out = [_scroller(s, (0.0, 0.0), sx, sy, dpr) for s in main["scrollers"]]
     for fr in frames:
-        if not fr.visible:
+        if not fr.visible or _off_document(fr, main, sx, sy):
             continue
         out.extend(_scroller(s, fr.origin, sx, sy, dpr) for s in fr.state["scrollers"])
         if fr.state["docHidden"] > 1:
@@ -174,6 +174,21 @@ def hidden_scrollers(
                 )
             )
     return out
+
+
+def _off_document(fr: FrameRead, main: dict[str, Any], sx: float, sy: float) -> bool:
+    """Whether an iframe sits wholly outside the document, like an off-canvas drawer (BE-0536).
+
+    The same exclusion the in-document scrollers get: the user cannot see it, so what it hides is
+    not content missing from the comparison. `walk` clips only nested frames, so a top-level one needs it.
+    """
+    x, y = fr.origin[0] + sx, fr.origin[1] + sy
+    return (
+        x + fr.size[0] <= 0
+        or y + fr.size[1] <= 0
+        or x >= main["sw"]
+        or y >= max(main["sh"], main["ch"])
+    )
 
 
 def _scroller(

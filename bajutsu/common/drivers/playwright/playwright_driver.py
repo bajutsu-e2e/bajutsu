@@ -67,6 +67,9 @@ _UNIT = "cssPixel"
 # most one short attempt plus one document wait (10 s) later.
 _SHOT_ATTEMPT_TIMEOUTS_MS: tuple[float | None, ...] = (5_000, None)
 _QUERY_ATTEMPTS = 3
+# A full-page capture's own ladder (BE-0536): the first attempt keeps Playwright's default limit
+# instead of the viewport's 5 s cut, which a large page's capture and encode would blow every time.
+_FULL_PAGE_ATTEMPT_TIMEOUTS_MS: tuple[float | None, ...] = (None, None)
 # How long to wait for the new document between attempts. A load that outlasts it is not an error
 # here: the retry itself reports whatever is still wrong. A `wait` step's poll can overrun its own
 # deadline by this bound per retry, which is still better than the wedge it replaces.
@@ -1356,16 +1359,23 @@ class PlaywrightDriver:
     def screenshot(self, path: str) -> None:
         self._shoot(path)
 
-    def _shoot(self, path: str, **options: Any) -> None:
+    def _shoot(
+        self,
+        path: str,
+        timeouts: tuple[float | None, ...] = _SHOT_ATTEMPT_TIMEOUTS_MS,
+        **options: Any,
+    ) -> None:
         """Take one capture through the retry ladder, `options` passed to Playwright (BE-0536).
 
         Retried on a timeout (issue #2432) or a refused capture (issue #2509) only: a closed page or
         crashed renderer is a real wedge and is reported on the first attempt. The retry is the net
         for a navigation the settle step cannot see, such as one a timer or a page script starts.
-        The viewport and full-page captures share it, so a fix here reaches both.
+        The viewport and full-page captures share it, so a fix here reaches both. A full-page capture
+        passes its own `timeouts`: the 5 s first cut sized for a viewport would fail a large page on
+        every attempt and redo the whole capture.
         """
         self._settle_navigation()
-        for timeout in _SHOT_ATTEMPT_TIMEOUTS_MS[:-1]:
+        for timeout in timeouts[:-1]:
             try:
                 self._page.screenshot(path=path, timeout=timeout, **options)
             except Exception as exc:
@@ -1382,7 +1392,7 @@ class PlaywrightDriver:
                     raise
             else:
                 return
-        self._page.screenshot(path=path, timeout=_SHOT_ATTEMPT_TIMEOUTS_MS[-1], **options)
+        self._page.screenshot(path=path, timeout=timeouts[-1], **options)
 
     @_wedge_guard
     def capture_full_page(self, path: str, *, max_pixels: int) -> base.FullPageCapture:
@@ -1428,7 +1438,7 @@ class PlaywrightDriver:
                 f"over the full-page capture budget of {max_pixels:,}; assert an `element` or a "
                 f"viewport instead"
             )
-        self._shoot(path, full_page=True)
+        self._shoot(path, _FULL_PAGE_ATTEMPT_TIMEOUTS_MS, full_page=True)
         after = _full_page.read_state(page)
         if _full_page.identity(before) != _full_page.identity(after):
             raise _full_page.Refused("the page scrolled or navigated around the shutter")
