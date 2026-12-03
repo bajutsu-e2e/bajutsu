@@ -8,16 +8,16 @@ import {$, getJSON, esc} from './serve.core.mjs';
 const STATUS=[['ok','pass'],['ng','fail'],['run','running'],['warn','warning'],['info','info'],['mut','muted']];
 
 function colorSwatch(token){
-  return `<div class="ds-swatch" data-testid="design.token" data-token="${esc(token)}"><span class="ds-chip" style="background:var(${esc(token)})"></span><code>${esc(token)}</code></div>`;
+  return `<div class="ds-swatch" data-testid="design.token-colors" data-token="${esc(token)}"><span class="ds-chip" style="background:var(${esc(token)})"></span><code>${esc(token)}</code></div>`;
 }
 function typeSample(token){
-  return `<div class="ds-row" data-testid="design.token" data-token="${esc(token)}"><code>${esc(token)}</code><span style="font-size:var(${esc(token)})">The quick brown fox</span></div>`;
+  return `<div class="ds-row" data-testid="design.token-typography" data-token="${esc(token)}"><code>${esc(token)}</code><span style="font-size:var(${esc(token)})">The quick brown fox</span></div>`;
 }
 function spaceSample(token){
-  return `<div class="ds-row" data-testid="design.token" data-token="${esc(token)}"><code>${esc(token)}</code><span class="ds-bar" style="width:var(${esc(token)})"></span></div>`;
+  return `<div class="ds-row" data-testid="design.token-spacing" data-token="${esc(token)}"><code>${esc(token)}</code><span class="ds-bar" style="width:var(${esc(token)})"></span></div>`;
 }
 function shapeSample(token){
-  return `<div class="ds-row" data-testid="design.token" data-token="${esc(token)}"><code>${esc(token)}</code><span class="ds-box" style="border-radius:var(${esc(token)})"></span></div>`;
+  return `<div class="ds-row" data-testid="design.token-shape" data-token="${esc(token)}"><code>${esc(token)}</code><span class="ds-box" style="border-radius:var(${esc(token)})"></span></div>`;
 }
 function section(title,id,body){
   return `<section class="ds-section" data-testid="design.${id}"><h2>${esc(title)}</h2>${body}</section>`;
@@ -37,7 +37,7 @@ async function loadDesign(){
   parts.push(section('Type','typography',names('typography').map(typeSample).join('')));
   parts.push(section('Spacing','spacing',names('spacing').map(spaceSample).join('')));
   parts.push(section('Shape','shape',names('shape').map(shapeSample).join('')));
-  parts.push(section('Motion','motion',`<div class="ds-grid">${names('transitions').map(t=>`<div class="ds-swatch" data-testid="design.token" data-token="${esc(t)}"><code>${esc(t)}</code><span class="muted">${esc(contract.transitions[t].default||'')}</span></div>`).join('')}</div>`));
+  parts.push(section('Motion','motion',`<div class="ds-grid">${names('transitions').map(t=>`<div class="ds-swatch" data-testid="design.token-motion" data-token="${esc(t)}"><code>${esc(t)}</code><span class="muted">${esc(contract.transitions[t].default||'')}</span></div>`).join('')}</div>`));
   root.innerHTML=parts.join('');
 }
 
