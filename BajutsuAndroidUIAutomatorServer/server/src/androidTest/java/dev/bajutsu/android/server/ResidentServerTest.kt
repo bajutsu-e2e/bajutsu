@@ -1633,7 +1633,10 @@ class ResidentServerTest {
      * unchanged, and the equivalence test compares the elements the host builds from both reads.
      *
      * The walk fetches every child through [childOf] and every window root through [rootOf], the
-     * two places the prefetch flags are passed on API 33 and later (BE-0537).
+     * two places the prefetch flags are passed on API 33 and later (BE-0537). [windowRoots] also
+     * fetches the active window's root through `rootInActiveWindow`, which takes no flags, and its
+     * [HashSet] keeps that instance over [rootOf]'s duplicate; the flags reach that subtree only
+     * through [rootOf]'s own call for the same window.
      */
     private fun writeTraversedHierarchy(device: UiDevice, out: OutputStream) {
         val serializer = Xml.newSerializer()
