@@ -568,8 +568,11 @@ function initCrawl(){
       },onArtifact:onCrawlArtifact,onDone:crawlDone});
   });
   $('#crawl-stop').addEventListener('click',()=>cancelJob(crawlJobId,$('#crawl-stop')));
-  // The past-crawl badge leaves the read-only view, back to the live form.
-  $('#crawl-pastbadge').addEventListener('click',exitCrawlHistory);
+  // The past-crawl badge leaves the read-only view, back to the live form. It is a span with
+  // role="button", so the keyboard must reach it the same way (Enter / Space).
+  const pastbadge=$('#crawl-pastbadge');
+  pastbadge.addEventListener('click',exitCrawlHistory);
+  pastbadge.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();exitCrawlHistory();}});
   initGraphInteraction();
   $('#crawl-zoomin').addEventListener('click',()=>{const r=$('#crawl-graph').getBoundingClientRect();zoomBy(1.2,r.left+r.width/2,r.top+r.height/2)});
   $('#crawl-zoomout').addEventListener('click',()=>{const r=$('#crawl-graph').getBoundingClientRect();zoomBy(1/1.2,r.left+r.width/2,r.top+r.height/2)});
@@ -599,4 +602,4 @@ function initCrawl(){
   });
 }
 
-export {onCrawlSimChange, initCrawl, openPastCrawl};
+export {onCrawlSimChange, initCrawl, openPastCrawl, crawlArtifactLinks};

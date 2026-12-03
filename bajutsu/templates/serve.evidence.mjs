@@ -9,7 +9,7 @@ import {$, esc, getJSON, isFetchError, FETCH_ERROR, wireHistoryList, labelParam,
 import {renderRunReport, openTriage} from './serve.panels.mjs';
 import {shareQuery} from './serve.share.mjs';
 import {compareRuns, filterRuns, runTime, sharedScenarios} from './serve.compare.mjs';
-import {openPastCrawl} from './serve.crawl.mjs';
+import {openPastCrawl, crawlArtifactLinks} from './serve.crawl.mjs';
 import {authorOpenAt} from './serve.author.mjs';
 
 const lib={
@@ -353,11 +353,6 @@ function scenarioName(dir){
 }
 
 // ---- crawls ----
-function crawlLinks(runId,label,dir,files){
-  if(!files||!files.length)return '';
-  const links=files.map(f=>`<a href="/runs/${encodeURIComponent(runId)}/${dir}/${encodeURIComponent(f)}" target="_blank" rel="noopener">${esc(f)}</a>`).join('');
-  return `<div class="artgroup"><span class="artlabel">${label}</span>${links}</div>`;
-}
 // A past crawl's map as a static view: its screens, the transitions between them, and the crash
 // and flow files the crawl wrote. The live, interactive map stays in the Crawl tab.
 async function openCrawl(r){
@@ -377,7 +372,7 @@ async function openCrawl(r){
   }).join('');
   rep.innerHTML=`<div class="evcrawl" data-testid="evidence.crawl-map">`
     +`<div class="evcrawl-head">${nodes.length} screens · ${edges.length} transitions · ${(m.crashes||[]).length} crashes${m.stop_reason?' · stopped: '+esc(m.stop_reason):''}</div>`
-    +crawlLinks(r.id,'crashes','crashes',r.crashFiles)+crawlLinks(r.id,'flows','flows',r.flowFiles)
+    +crawlArtifactLinks(r.id,'crashes','crashes',r.crashFiles)+crawlArtifactLinks(r.id,'flows','flows',r.flowFiles)
     +(shots?`<div class="evscreens">${shots}</div>`:'<div class="empty">No screens recorded.</div>')
     +(rows?`<table class="bj-table"><thead><tr><th>From</th><th>Operation</th><th>To</th></tr></thead><tbody>${rows}</tbody></table>`:'')
     +'</div>';
@@ -511,6 +506,8 @@ function initEvidence(){
   });
   $('#ev-list').addEventListener('change',e=>{if(e.target.closest('.rowck'))syncCompare()});
   $('#ev-bulk-clear').addEventListener('click',syncCompare);
+  // select all ticks rows programmatically, which fires no change on them, so Compare re-reads here.
+  $('#ev-bulk-all').addEventListener('change',syncCompare);
   $('#ev-compare').addEventListener('click',()=>{const [a,b]=ticked();if(a&&b)openComparison(a,b)});
   $('#ev-report').addEventListener('bajutsu:step-select',onStepSelect);
   // Polled like the other history lists, but only while this screen is on.

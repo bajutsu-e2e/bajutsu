@@ -185,3 +185,15 @@ def test_an_older_stored_report_still_finds_its_root(tmp_path: Path) -> None:
     assert panels.index("document.body.appendChild(s);s.remove();") < panels.index(
         "delete window.__bajutsuReportRoot;"
     )
+
+
+def test_review_follow_ups_stay_wired(tmp_path: Path) -> None:
+    """A library Triage never borrows Replay's form, select all re-reads Compare, and the badge is keyboard-reachable."""
+    evidence, panels, crawl = _fetch_many(
+        tmp_path, "/serve.evidence.mjs", "/serve.panels.mjs", "/serve.crawl.mjs"
+    )
+    assert "const fromForm=tri.root===document" in panels
+    assert "$('#ev-bulk-all').addEventListener('change',syncCompare)" in evidence
+    # One copy of the crash and flow link strip, shared with the Crawl tab.
+    assert "crawlArtifactLinks" in evidence and "function crawlLinks" not in evidence
+    assert "pastbadge.addEventListener('keydown'" in crawl

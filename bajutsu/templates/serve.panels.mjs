@@ -368,7 +368,10 @@ async function runTriage(id){
   setBusy(go,stop,true,'Diagnosing…');
   // Capture the scenario source now (target + path) so Apply writes to the file that was
   // diagnosed, even if the user changes the Run-tab selectors while triage is streaming.
-  const target=tri.target||$('#target').value,scenario=tri.scenario||$('#scn').value,ai=tq('#triage-ai').checked||undefined;
+  // The form's selectors are Replay's own. A library triage carries the run's own pair and must not
+  // borrow them, or Apply would patch whichever scenario the form happens to hold (BE-0554).
+  const fromForm=tri.root===document;
+  const target=tri.target||(fromForm?$('#target').value:''),scenario=tri.scenario||(fromForm?$('#scn').value:''),ai=tq('#triage-ai').checked||undefined;
   let r;try{r=await fetch('/api/triage',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({runId:id,target,scenario,ai})})}catch(e){r=null}
   const d=r&&r.ok?await r.json():{error:r?('HTTP '+r.status):'request failed'};
