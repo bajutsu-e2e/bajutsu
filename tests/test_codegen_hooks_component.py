@@ -71,3 +71,50 @@ def test_a_component_file_that_does_not_load_is_a_codegen_error(tmp_path: Path) 
     text = "- name: s\n  hooks: { use: [{ hook: ./hooks/missing.hook.yaml }] }\n  steps: []\n"
     with pytest.raises(CodegenError):
         _emit(cfg, text, config_dir=tmp_path, base=tmp_path)
+
+
+def _target_hooks(tmp_path: Path, hooks: str) -> Path:
+    cfg = tmp_path / "bajutsu.config.yaml"
+    cfg.write_text(
+        "targets:\n  web:\n    platform: web\n    subject: { url: 'http://localhost:3000' }\n"
+        f"    hooks:\n{hooks}",
+        encoding="utf-8",
+    )
+    return cfg
+
+
+def test_a_target_block_is_decided_by_the_scenarios_tags(tmp_path: Path) -> None:
+    cfg = _target_hooks(
+        tmp_path,
+        "      setup:\n        - when: { tags: [smoke] }\n          steps: [{ tap: { id: smoke-only } }]\n"
+        "      cleanup:\n        - on: always\n          when: { tags: [smoke] }\n"
+        "          steps: [{ tap: { id: smoke-after } }]\n",
+    )
+    tagged = _SCENARIO.replace("steps:", "tags: [smoke]\n  steps:")
+    assert "smoke-only" in _emit(cfg, tagged) and "smoke-after" in _emit(cfg, tagged)
+    assert "smoke-only" not in _emit(cfg) and "smoke-after" not in _emit(cfg)
+
+
+def test_a_target_block_that_reads_the_environment_is_refused(tmp_path: Path) -> None:
+    cfg = _target_hooks(
+        tmp_path,
+        "      setup:\n        - when: { env: { CI: '1' } }\n          steps: [{ tap: { id: a } }]\n",
+    )
+    with pytest.raises(CodegenError, match="only a run knows"):
+        _emit(cfg)
+
+
+def test_a_scenario_that_skips_the_targets_preparation_does_not_meet_its_commands(
+    tmp_path: Path,
+) -> None:
+    cfg = _project(tmp_path, "beforeScenario:\n  - cmd: ./seed.sh\n", target_use=True)
+    text = _SCENARIO.replace("steps:", "preconditions: { inheritSetup: false }\n  steps:")
+    assert "main-step" in _emit(cfg, text)
+
+
+def test_the_refusal_names_the_component_relative_to_the_config(tmp_path: Path) -> None:
+    cfg = _project(tmp_path, "beforeScenario:\n  - cmd: ./seed.sh\n", target_use=True)
+    with pytest.raises(CodegenError) as raised:
+        _emit(cfg, config_dir=tmp_path)
+    assert "hooks/user.hook.yaml" in str(raised.value)
+    assert str(tmp_path.resolve()) not in str(raised.value)

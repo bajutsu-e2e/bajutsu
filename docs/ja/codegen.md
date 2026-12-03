@@ -178,9 +178,11 @@ Playwright 出力先での座標スワイプ）は、失敗させずに `// TODO
 - ターゲットの `hooks.setup` と `hooks.cleanup` は、コンポーネントが足したステップとともに、出力する各シナリオへ
   畳み込みます。ターゲットの setup が先頭に、cleanup が末尾に来ます。
   `preconditions.inheritSetup: false` のシナリオは、ターゲットの setup を飛ばし、コンポーネントが自分の準備の隣に足した cleanup のルールも飛ばします。
-  run と同じ挙動です。
+  run と同じ挙動です。ターゲットの条件付きブロックとルールは、run と同じく、まずシナリオのタグで判定します。
+  環境変数や route を読む条件は、答えを知るのは run だけなので、`CodegenError` を送出します。
 - コンポーネントが足したコマンド（`beforeScenario`、`afterScenario` など）は、`CodegenError` を送出し、
-  黙って落とすことはありません。コマンドはスイートを実行するマシンで走るため、ネイティブのテストには
+  黙って落とすことはありません。`inheritSetup: false` でターゲットの準備を飛ばすシナリオは、ターゲットの
+  `beforeScenario` と `afterScenario` のコマンドを受けません。コマンドはスイートを実行するマシンで走るため、ネイティブのテストには
   出力するものがありません。
 
 ## web 向け Playwright の出力

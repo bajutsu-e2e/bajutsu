@@ -184,9 +184,13 @@ has three rules:
 - The target's `hooks.setup` and `hooks.cleanup` fold into each emitted scenario, together with the
   steps a component added. The target's setup comes first and its cleanup comes last. A scenario
   with `preconditions.inheritSetup: false` skips the target's setup, and also skips the cleanup
-  rules that a component added beside its own preparation. This mirrors the run.
+  rules that a component added beside its own preparation. This mirrors the run. A conditional
+  block or rule of the target is decided against the scenario's tags first, as the run does. A
+  condition that reads the environment or a route raises a `CodegenError`, because only a run knows
+  the answer.
 - A command that a component added (`beforeScenario`, `afterScenario`, and the rest) raises a
-  `CodegenError` and is never dropped. It runs on the machine that runs the suite, so the native
+  `CodegenError` and is never dropped. A scenario that skips the target's preparation with
+  `inheritSetup: false` does not meet the target's `beforeScenario` and `afterScenario` commands. It runs on the machine that runs the suite, so the native
   test has nothing to emit for it.
 
 ## Playwright (web) target
