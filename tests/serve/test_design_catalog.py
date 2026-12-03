@@ -40,9 +40,10 @@ def _tokens_read(classes: list[str], rules: list[tuple[str, str]]) -> set[str]:
 
 def test_every_catalog_entry_is_parsed_and_grouped() -> None:
     entries = _catalog()
-    # The regex must see every entry, or the checks below would pass vacuously.
+    # The parser must see every entry, or the checks below would pass vacuously. The count is
+    # whitespace-insensitive, so an entry the stricter parser misses fails here instead of passing.
     src = (TEMPLATES_DIR / "serve.components.mjs").read_text(encoding="utf-8")
-    assert len(entries) == src.count("{id:'") >= 28
+    assert len(entries) == len(re.findall(r"\{\s*id\s*:", src)) >= 28
     assert {g for _, g, _, _ in entries} == {
         "Actions",
         "Status",
