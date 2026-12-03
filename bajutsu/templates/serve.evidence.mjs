@@ -55,7 +55,11 @@ async function loadEvidence(){
   const [runs,crawls]=await Promise.all([getJSON('/api/runs'+labels,FETCH_ERROR),getJSON('/api/crawl/runs',FETCH_ERROR)]);
   // A failed read says so, rather than reading as an empty history (#1716).
   if(isFetchError(runs)){drawnRuns='';$('#ev-list').innerHTML='<li class="muted" data-testid="evidence.history-error">Couldn’t load past runs. Refresh to retry.</li>'}
-  else if(runs){const k=JSON.stringify(runs);if(k!==drawnRuns){drawnRuns=k;lib.runs=runs;renderRuns()}}
+  else if(runs){const k=JSON.stringify(runs);if(k!==drawnRuns){
+    drawnRuns=k;lib.runs=runs;renderRuns();
+    // A followed link can open its run before the list arrives; the pane's facts come from the list.
+    if(lib.kind==='runs'&&lib.selected)renderActions();
+  }}
   if(isFetchError(crawls)){drawnCrawls='';$('#ev-crawls').innerHTML='<li class="muted" data-testid="evidence.crawls-error">Couldn’t load past crawls. Refresh to retry.</li>'}
   else if(crawls){const k=JSON.stringify(crawls);if(k!==drawnCrawls){drawnCrawls=k;lib.crawls=crawls;renderCrawls()}}
   syncReviewAccess();

@@ -65,6 +65,8 @@ on one OS version, mined from the run history. Read-only and advisory — nothin
 {%- if s.representative_pass_run_id %}<a href="/runs/{{ s.representative_pass_run_id }}/report.html" target="_blank" rel="noopener">pass</a>{% endif %}
 {%- if s.representative_pass_run_id and s.representative_fail_run_id %} · {% endif %}
 {%- if s.representative_fail_run_id %}<a href="/runs/{{ s.representative_fail_run_id }}/report.html" target="_blank" rel="noopener">fail</a>{% endif %}
+{#- Both runs share the row's fingerprint, so the evidence library can align them step by step (BE-0554). #}
+{%- if s.representative_pass_run_id and s.representative_fail_run_id %} · <a href="/?tab=evidence&amp;run={{ s.representative_pass_run_id | urlencode }}&amp;compare={{ s.representative_fail_run_id | urlencode }}" target="_top">compare</a>{% endif %}
 </td>
 </tr>
 {%- endfor %}

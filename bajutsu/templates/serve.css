@@ -71,7 +71,8 @@ header .brand{font-weight:700}
 .themepick #theme:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 main{flex:1 1 0;min-height:0;overflow:hidden;display:grid;grid-template-columns:var(--rep-left,340px) var(--gw) var(--rep-mid,340px) var(--gw) 1fr;grid-template-rows:1fr;gap:0;padding:1rem;align-items:stretch;--gw:14px}
 main[hidden]{display:none}
-/* Evidence library (BE-0554): the run and crawl list, a splitter, the report, and the action pane. */
+/* Evidence library (BE-0554): tiled like Record and Replay (see initTiling); this grid is the layout
+   before the tiler mounts. */
 #view-evidence{grid-template-columns:var(--ev-left,380px) var(--gw) minmax(0,1fr) 300px;column-gap:0}
 #view-evidence>.evactions{margin-left:var(--gw)}
 /* Record view: form on the left, the log + generated-YAML panels stacked vertically beside it. */
@@ -79,7 +80,7 @@ main[hidden]{display:none}
    The :not([hidden]) keeps these id-level rules from overriding main[hidden]{display:none}. */
 /* position:relative anchors the tiler's double-buffered leave (BE-0191 unit 4): during a rebuild the
    outgoing .tile-root is held absolute over the view while it animates out (see initTiling rebuild). */
-#view-record:not([hidden]),#view-replay:not([hidden]),#view-crawl:not([hidden]),#view-author:not([hidden]){display:block;position:relative}
+#view-evidence:not([hidden]),#view-record:not([hidden]),#view-replay:not([hidden]),#view-crawl:not([hidden]),#view-author:not([hidden]){display:block;position:relative}
 .rec-stack{display:grid;grid-template-rows:var(--rec-top,1fr) var(--gw) 1fr;gap:0;height:100%;min-height:0}
 .rec-stack>.logpanel,.rec-stack>.yamlpanel{min-height:0;height:auto}
 /* Crawl view: config on the left, the live screen-map graph (+ progress log) filling the rest. */
@@ -630,7 +631,7 @@ header .appversion .dirty{color:var(--acc);font-weight:700}
 
   /* Every view becomes one column; its content flows, the switcher selects which pane shows. */
   main{display:block;overflow:visible;padding:.7rem;height:auto;min-height:0}
-  #view-record:not([hidden]),#view-replay:not([hidden]),#view-crawl:not([hidden]),#view-author:not([hidden]){display:block}
+  #view-evidence:not([hidden]),#view-record:not([hidden]),#view-replay:not([hidden]),#view-crawl:not([hidden]),#view-author:not([hidden]){display:block}
   .viewswitch{display:flex;gap:.35rem;margin-bottom:.7rem}
 
   /* Show only the pane the switcher selected (data-pane on <main>); the rest collapse. Every
@@ -941,8 +942,10 @@ main.pane-switching [data-pane]{animation:var(--motion-view-enter) var(--motion-
 .evcenter{min-width:0}
 .evbody{flex:1;min-height:0;display:flex;flex-direction:column;overflow:auto}
 .evbody>.empty{margin:auto}
-.evactions{display:flex;flex-direction:column;gap:var(--sp-3);overflow:auto;min-height:0}
-.evactions>.empty{margin:auto;text-align:center}
+/* The pane's content lives in .evact-body, so a redraw keeps the tiler's grip on the pane itself. */
+.evactions{display:flex;flex-direction:column;overflow:auto;min-height:0}
+.evact-body{flex:1;display:flex;flex-direction:column;gap:var(--sp-3)}
+.evact-body>.empty{margin:auto;text-align:center}
 .evact-head{font-weight:700;font-size:.85em;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
 .evact-btns{display:flex;flex-direction:column;gap:var(--sp-2)}
 .evact-btns>a{text-align:center;text-decoration:none}

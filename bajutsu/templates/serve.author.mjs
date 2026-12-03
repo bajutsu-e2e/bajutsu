@@ -162,10 +162,12 @@ function clearSplits(){
 // Tiling layout (Record/Replay): drag a panel's grip and drop on another panel's edge to split
 // that way (up/down/left/right), or on its center to swap the two. Dividers resize both axes and
 // the layout tree persists in localStorage. A node is either a leaf (panel key) or a split
-// {d:'row'|'col', k:[node…], s:[size…]}. All three views (Record/Replay/Crawl) tile.
+// {d:'row'|'col', k:[node…], s:[size…]}. The evidence library, Record, Replay, Crawl, and Author tile.
 function initTiling(){
   const KEY='bajutsu-tiles';
   const SPECS=[
+    // The evidence library (BE-0554): the run list, the report it opens, and the action pane.
+    {id:'view-evidence',def:{d:'row',k:['list','report','actions'],s:[3,7,2]},sel:{list:'.left',report:'.evcenter',actions:'.evactions'}},
     {id:'view-replay',def:{d:'row',k:['controls','log','report'],s:[1,1,2]},sel:{controls:'.left',log:'.logpanel',report:'.report'}},
     {id:'view-record',def:{d:'row',k:['controls',{d:'col',k:['log','yaml'],s:[1,1]}],s:[1,2]},sel:{controls:'.left',log:'.rec-stack .logpanel',yaml:'.rec-stack .yamlpanel',report:'.rec-stack .rec-report-panel'},optional:['report']},
     {id:'view-crawl',def:{d:'row',k:['controls','graph',{d:'col',k:['plan','console'],s:[1,1]}],s:[1,2,1]},sel:{controls:'.left',graph:'.crawl-graph-panel',plan:'.crawl-plan-panel',console:'.crawl-console-panel'}},
