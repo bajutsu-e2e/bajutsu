@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0553") |
-| Implementing PR | [#2730](https://github.com/bajutsu-e2e/bajutsu/pull/2730) (units 1–3) |
+| Implementing PR | [#2730](https://github.com/bajutsu-e2e/bajutsu/pull/2730) (units 1–3), [#2737](https://github.com/bajutsu-e2e/bajutsu/pull/2737) (units 4–7) |
 | Topic | Authoring experience |
 <!-- /BE-METADATA -->
 
@@ -113,6 +113,7 @@ The item changes presentation alone. It adds no Large Language Model (LLM) call.
 Log:
 
 - [#2730](https://github.com/bajutsu-e2e/bajutsu/pull/2730) — landed units 1–3: the warning/info hues and the type, spacing, and shape scales in `serve.themes.css`; `parse_theme_tokens` and the theme editor group them; `report.css` defines its palette under the shared token names, with literal fallbacks on every read.
+- [#2737](https://github.com/bajutsu-e2e/bajutsu/pull/2737) — landed units 4–7: selected template-function components (`serve.components.mjs` plus `.bj-*` rules that read tokens only) over Shadow DOM Web Components, whose isolation blocks serve.css, and Lit or Preact, which need a dependency or a build step; built the 28-component catalog; extended the Design tab to draw every component in every state under every registered theme; added the `demos/serve-ui/` scenario and the `docs/web-ui.md` section in both languages.
 
 ## References
 
