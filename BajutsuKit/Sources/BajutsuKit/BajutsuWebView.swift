@@ -48,7 +48,17 @@ public enum BajutsuWebView {
     /// The same page-walk JavaScript the Playwright backend uses (bajutsu/common/drivers/dom.py QUERY_JS).
     /// Kept byte-for-byte equal to it, IIFE wrapper aside; tests/test_dom_query_js_sync.py enforces that.
     static let queryJS = """
-    (() => {
+    ((idAttrs) => {
+      // Playwright hands a function `null` for an argument left out, which a default parameter would
+      // not replace, so the default is applied here.
+      if (!idAttrs) idAttrs = ['data-testid'];
+      const idOf = (el) => {
+        for (const a of idAttrs) {
+          const v = el.getAttribute(a);
+          if (v !== null) return v;
+        }
+        return null;
+      };
       // A link, image, or <time> keeps its meaningful value in an attribute, not the `value`
       // property. A custom ARIA range widget (role=slider/progressbar/…) reports through aria-value*,
       // which wins even when its host element has a `value` of its own (`<button>`'s "", `<li>`'s 0).
@@ -102,7 +112,9 @@ public enum BajutsuWebView {
         return tag === 'input' && (el.type === 'checkbox' || el.type === 'radio') ? el.type : tag;
       };
       const out = [];
-      const sel = '[data-testid], button, a, input, select, textarea, [role]';
+      const base = '[data-testid], button, a, input, select, textarea, [role]';
+      const added = idAttrs.filter((a) => a !== 'data-testid').map((a) => '[' + a + ']');
+      const sel = added.length ? base + ', ' + added.join(', ') : base;
       const controls = 'button, a, input, select, textarea, [role=button], [role=link], '
         + '[role=tab], [role=menuitem], [role=menuitemcheckbox], [role=menuitemradio], [role=option], '
         + '[role=checkbox], [role=radio], [role=switch], [role=combobox], [role=listbox], '
@@ -117,8 +129,20 @@ public enum BajutsuWebView {
         }
         return false;
       };
+      // Whether a plain element is reported as a text element: its own copy, outside any control, that
+      // does not merely repeat its nearest tagged ancestor's label.
+      const isText = (el, label) => {
+        if (!ownsText(el) || el.closest(skip)) return false;
+        // A stray text node directly under <body> would otherwise make the whole page one label.
+        if (el === document.body || el === document.documentElement) return false;
+        const parent = el.parentElement;
+        if (parent && parent.closest(controls)) return false;
+        const host = parent && parent.closest(base);
+        return !(host && labels.get(host) === label);
+      };
       for (const el of document.querySelectorAll('*')) {
         const tagged = el.matches(sel);
+        const extra = tagged && !el.matches(base);
         if (!tagged && (!ownsText(el) || el.closest(skip))) continue;
         // A stray text node directly under <body> would otherwise make the whole page one label.
         if (!tagged && (el === document.body || el === document.documentElement)) continue;
@@ -127,23 +151,21 @@ public enum BajutsuWebView {
         if (style.display === 'none' || style.visibility === 'hidden') continue;
         if (r.width === 0 && r.height === 0) continue;
         const label = nameOf(el);
-        if (!tagged) {
-          const parent = el.parentElement;
-          if (parent && parent.closest(controls)) continue;
-          const host = parent && parent.closest(sel);
-          if (host && labels.get(host) === label) continue;
+        const asText = (!tagged || extra) && isText(el, label);
+        if (!tagged && !asText) continue;
+        if (asText) {
           out.push({
-            identifier: null, role: null, label: label, value: null, text: true,
+            identifier: tagged ? idOf(el) : null, role: null, label: label, value: null, text: true,
             secure: false, disabled: false, selected: false,
             frame: [r.x, r.y, r.width, r.height],
           });
           continue;
         }
-        labels.set(el, label);
+        if (!extra) labels.set(el, label);
         out.push({
-          identifier: el.getAttribute('data-testid'),
+          identifier: idOf(el),
           role: el.getAttribute('role') || nativeRole(el),
-          label: label,
+          label: extra ? null : label,
           value: valueOf(el),
           secure: el.type === 'password',
           disabled: el.disabled === true || el.getAttribute('aria-disabled') === 'true',

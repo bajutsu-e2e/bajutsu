@@ -14,12 +14,14 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import UTC
 from typing import Any
 
 from bajutsu.serve.server.db import GroupEventClaim
 
 from .group_sink import GroupSink
+from .snapshot import PASSED
 
 _API = "https://api.github.com"
 # GitHub caps a check run's `output.summary` at this many characters.
@@ -41,6 +43,30 @@ class GitHubApiError(Exception):
         self.status = status
 
 
+@dataclass(frozen=True)
+class EvidenceLinks:
+    """The addresses in `serve` that one group's check links to.
+
+    Attributes:
+        base: `serve`'s public origin, from `BAJUTSU_PUBLIC_URL`.
+        group_id: The group, whose run-set list the check links to.
+        org: The group's org, so the Evidence tab can offer to switch to it.
+    """
+
+    base: str
+    group_id: str
+    org: str
+
+    def group(self) -> str:
+        """The History tab filtered to the group's runs."""
+        return f"{self.base}/?{urllib.parse.urlencode({'tab': 'history', 'group': self.group_id})}"
+
+    def run(self, run_id: str) -> str:
+        """One run in the Evidence tab."""
+        query = urllib.parse.urlencode({"tab": "evidence", "run": run_id, "org": self.org})
+        return f"{self.base}/?{query}"
+
+
 class GitHubCheckAdapter:
     """Deliver a group's events as calls on its one check run.
 
@@ -48,6 +74,7 @@ class GitHubCheckAdapter:
         token_for: An installation token of the App for an `owner/repo`.
         request: The HTTP seam; the real GitHub API when omitted.
         app_id: The App's id, so the lookup never adopts or takes over another App's run.
+        public_url: `serve`'s public origin; the check links to the evidence only when it is set.
     """
 
     def __init__(
@@ -56,19 +83,27 @@ class GitHubCheckAdapter:
         token_for: Callable[[str], str],
         request: Request | None = None,
         app_id: str | None = None,
+        public_url: str | None = None,
     ) -> None:
         self._token_for = token_for
         self._request = request or _request
         self._app_id = app_id
+        self._public_url = public_url
 
     def __call__(self, claim: GroupEventClaim, sink: GroupSink) -> str | None:
         """Deliver *claim*; returns the check run id for later events, or None to keep the given one."""
         repository = str(claim.notify["repository"])
         token = self._token_for(repository)
         call = _Calls(self._request, token, repository, self._app_id)
-        fields = _event_fields(claim)
+        links = (
+            EvidenceLinks(self._public_url, claim.group_id, claim.org_id)
+            if self._public_url
+            else None
+        )
+        details = {"details_url": links.group()} if links else {}
+        fields = _event_fields(claim, links) | details
         if claim.event == "queued":
-            return self._queue(call, claim, sink)
+            return self._queue(call, claim, sink, details)
         if claim.reference:
             # A later group may have taken the run over since this event happened; writing to it
             # would show this group's state on that group's check.
@@ -90,7 +125,9 @@ class GitHubCheckAdapter:
         return call.create(_new_run(claim, sink) | fields)
 
     @staticmethod
-    def _queue(call: _Calls, claim: GroupEventClaim, sink: GroupSink) -> str:
+    def _queue(
+        call: _Calls, claim: GroupEventClaim, sink: GroupSink, details: dict[str, str]
+    ) -> str:
         runs = call.list(claim.head_sha(), sink.check_name_for(claim.notify["target"]))
         mine = [r for r in runs if r.get("external_id") == claim.group_id]
         adopted = next((r for r in mine if r["status"] == "queued"), None)
@@ -109,11 +146,12 @@ class GitHubCheckAdapter:
                     "conclusion": None,
                     "completed_at": None,
                     "output": _TAKEOVER_OUTPUT,
-                },
+                }
+                | details,
             )
             if taken is not None:
                 return taken
-        return call.create(_new_run(claim, sink) | {"status": "queued"})
+        return call.create(_new_run(claim, sink) | {"status": "queued"} | details)
 
 
 class _Calls:
@@ -174,7 +212,7 @@ def _new_run(claim: GroupEventClaim, sink: GroupSink) -> dict[str, Any]:
     }
 
 
-def _event_fields(claim: GroupEventClaim) -> dict[str, Any]:
+def _event_fields(claim: GroupEventClaim, links: EvidenceLinks | None) -> dict[str, Any]:
     at = claim.occurred_at.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     if claim.event == "started":
         return {"status": "in_progress", "started_at": at}
@@ -184,41 +222,61 @@ def _event_fields(claim: GroupEventClaim) -> dict[str, Any]:
             "status": "completed",
             "conclusion": snapshot.get("conclusion"),
             "completed_at": at,
-            "output": check_output(snapshot),
+            "output": check_output(snapshot, links),
         }
     return {"status": "queued"}
 
 
-def check_output(snapshot: dict[str, Any]) -> dict[str, str]:
-    """The check run's `output`: the counts as its title, a table of what did not pass as its summary.
+def check_output(snapshot: dict[str, Any], links: EvidenceLinks | None = None) -> dict[str, str]:
+    """The check run's `output`: the counts as its title, a table of the scenarios as its summary.
 
-    Every cell is escaped, and rows stop before GitHub's summary cap, ending with how many were left
-    out. No annotations: a scenario has no file and line in the pull request's diff.
+    Without *links* the table lists what did not pass. With them it also lists the passing scenarios
+    after the rest, links each row to its run, and opens with the group's run-set list. Every cell is
+    escaped, and rows stop before GitHub's summary cap, so the passing rows drop first; the last row
+    then counts what was left out. No annotations: a scenario has no file and line in the pull
+    request's diff.
     """
     total, passed, rows = (
         snapshot.get("total", 0),
         snapshot.get("passed", 0),
         snapshot.get("rows", []),
     )
+    # Counted, not len(rows): a snapshot lists its passing scenarios too.
+    not_passed = total - passed
     title = (
-        f"{len(rows)} of {total} scenarios did not pass"
-        if rows
+        f"{not_passed} of {total} scenarios did not pass"
+        if not_passed
         else f"{passed} of {total} scenarios passed"
     )
+    shown = [r for r in rows if r["outcome"] != PASSED]
+    if links:
+        shown += [r for r in rows if r["outcome"] == PASSED]
+    head = f"[Open every run of this run-set in bajutsu]({links.group()})\n\n" if links else ""
     footer = f"\n\n{passed} scenarios passed."
-    if not rows:
-        return {"title": title, "summary": footer.strip()}
-    lines = ["| Scenario | Outcome | Reason |", "|---|---|---|"]
-    used = sum(len(line) + 1 for line in lines) + len(footer)
-    for index, row in enumerate(rows):
-        line = f"| {_cell(row['scenario'])} | {_cell(row['outcome'])} | {_cell(row['reason'])} |"
-        trailer = f"| … | {len(rows) - index} more rows not shown | |"
+    if not shown:
+        return {"title": title, "summary": head + footer.strip()}
+    columns = ["Scenario", "Outcome", "Reason", *(["Evidence"] if links else [])]
+    lines = [_table_row(columns), "|" + "---|" * len(columns)]
+    used = len(head) + sum(len(line) + 1 for line in lines) + len(footer)
+    for index, row in enumerate(shown):
+        cells = [_cell(row["scenario"]), _cell(row["outcome"]), _cell(row["reason"])]
+        trailer_cells = ["…", f"{len(shown) - index} more rows not shown", ""]
+        if links:
+            run_id = row.get("runId")
+            cells.append(f"[open]({links.run(run_id)})" if isinstance(run_id, str) else "")
+            trailer_cells.append(f"[all runs]({links.group()})")
+        line = _table_row(cells)
+        trailer = _table_row(trailer_cells).replace("|  |", "| |")
         if used + len(line) + 1 + len(trailer) + 1 > SUMMARY_LIMIT:
             lines.append(trailer)
             break
         lines.append(line)
         used += len(line) + 1
-    return {"title": title, "summary": "\n".join(lines) + footer}
+    return {"title": title, "summary": head + "\n".join(lines) + footer}
+
+
+def _table_row(cells: list[str]) -> str:
+    return "| " + " | ".join(cells) + " |"
 
 
 def _cell(text: object) -> str:

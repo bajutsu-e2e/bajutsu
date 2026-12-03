@@ -83,7 +83,9 @@ targets:
         emulate: iPhone 13                     # 省略するとデスクトップのコンテキスト。それ以外は Playwright のデバイスプリセット
         # viewport: { width: 768, height: 1024 }  # このサイズのデスクトップのコンテキスト。プリセットとは併用できない
         # deviceScaleFactor: 1                    # コンテキストのデバイススケール。プリセットとは併用できない
-    driver: { headless: true }                 # false でブラウザを画面に表示。--headed が実行ごとに上書き
+    driver:
+      headless: true                           # false でブラウザを画面に表示。--headed が実行ごとに上書き
+      # idAttributes: [data-testid, id]        # 要素の名前として読む HTML 属性。先に見つかったものを使う（BE-0543）
     hooks:
       beforeRun:
         - { name: server, cmd: "./scripts/serve-demo.sh", timeout: 30 }   # :8787 が応答したら終了する
@@ -98,7 +100,7 @@ targets:
 |---|---|---|---|
 | `subject` | `id`、`path`、`build`、`sourceRoot`、`reinstall`、`launch.env`、`launch.args`、`launch.deeplink`、`startWhen`、`idNamespaces` | `id`、`path`、`build`、`sourceRoot`、`reinstall`、`launch.env`、`launch.deeplink`、`grantPermissions`、`startWhen`、`idNamespaces` | `url`、`launch.env`、`startWhen`、`idNamespaces` |
 | `runsOn` | `ios.model`、`ios.os`、`ios.kind`、`ios.family`、`ios.locale`、`ios.seedPhotos` | `android.avd`、`android.apiLevel`、`android.locale`、`android.seedPhotos` | `browser.kind`、`browser.version`、`browser.emulate`、`browser.viewport`、`browser.deviceScaleFactor` |
-| `driver` | `runner.testRunner`、`runner.build`、`runner.hostAddress` | `nativeZ`、`residentRecovery.readRetries`、`residentRecovery.restart` | `headless` |
+| `driver` | `runner.testRunner`、`runner.build`、`runner.hostAddress` | `nativeZ`、`residentRecovery.readRetries`、`residentRecovery.restart` | `headless`、`idAttributes` |
 
 `runsOn` は、どのプラットフォームでも `ignoredSettings` も受け付けます。このキーは宛先を表しません。ターゲットの環境が適用できない設定を列挙します（[後述](#環境ごとの設定runsonignoredsettingsbe-0467)）。
 
@@ -112,6 +114,27 @@ targets:
 | `hooks` | `setup`、`cleanup`、`interrupts`（画面、システムアラート、TipKit。[後述](#システムアラートと-tipkithooksinterrupts)）、および外部コマンドの 4 リスト `beforeRun` / `afterRun` / `beforeScenario` / `afterScenario` と `sandbox` ブロック（[後述](#run-とシナリオの前後で実行する外部コマンドhooksbe-0491)） |
 | `evidence` | `capture`、`redact`、`collectNetwork`、`visualCompare`、`secrets` |
 | `paths` | `scenarios`、`baselines`、`schemas`、`goldens` |
+
+### web の id 属性を選ぶ（`driver.idAttributes`）
+
+web ターゲットは、`data-testid` を要素の identifier として読みます。この属性がないページでは、フォーム欄、コンテナ、名前を持たないアイコンボタンに、安定した手がかりがありません。`idAttributes` キーに読む属性を優先順に並べます。要素の identifier は、その要素が持つ最初の属性の値になります。
+
+```yaml
+targets:
+  web:
+    platform: web
+    subject: { url: "http://127.0.0.1:8787/ids.html" }
+    driver:
+      idAttributes: [data-testid, id]   # デフォルトは [data-testid]
+```
+
+このリストでは、セレクタ `id: foo` は、`data-testid` が `foo` の要素に一致します。`data-testid` を持たず `id` が `foo` の要素にも一致します。両方の属性を持つ要素は、`data-testid` の値にだけ一致します。一致する要素が 0 個、または 2 個以上のセレクタは、これまでどおりエラーでステップを止めます。デフォルトのリストなら、既存のシナリオは変わりません。
+
+空のリストと、重複した名前は、設定の読み込み時に拒否します。大文字小文字だけが異なる名前も重複です。名前は `[A-Za-z_][A-Za-z0-9_-]*` に合う必要があります。ページ側のクエリが、各名前を CSS セレクタへ埋め込むためです。
+
+リストの属性が理由でスナップショットに入る要素は、identifier を持ちます。ただし、すでにテキスト要素として報告される要素を除き、ラベルは持ちません。ボタンを囲む `<div id="save-row">` がラベルを繰り返すと、今は通る `label: Save` のセレクタが、リストを広げた時点で曖昧になるためです。
+
+Playwright のコード生成は、デフォルトのリストでは `getByTestId` を出力します。それ以外のリストでは、リストのすべての属性を受け付ける CSS ロケータを出力します。生成テストが実行と食い違うのは、リストの 2 つの属性を異なる値で持つ要素だけです。ツールが生成した `id` は、安定しないことがあります。決定性の監査は、手で書いた `id` と生成された `id` を区別できません。そのため、すべての `id` セレクタを安定とみなします。
 
 ### デフォルト値（`defaults`）
 
@@ -986,6 +1009,7 @@ defaults:
 - **出力言語も設定が先の、もう一つの設定項目です**（[BE-0188](../../roadmaps/BE-0188-configurable-ai-output-language/BE-0188-configurable-ai-output-language-ja.md)）。`language`（または `BAJUTSU_AI_LANGUAGE`）は、AI が自分で生成する文章（散文）、すなわち `record` の `from:` 由来と `crawl` の流れる推論を、どの言語で書くかを固定します。値は `ja` / `en` / `auto` のいずれかで、`auto`（既定）は現状の挙動を保ちます。`record` はゴールの言語に追従し、`crawl` は英語のままです。実行ごとに `record` / `crawl` の `--language` で上書きでき（フラグ > config > `auto`）、`serve` の **Settings** パネルの「出力言語」プルダウンからも設定できます。未知の値は `auto` へフォールバックします（パネルは HTTP 400 で拒否します）。この設定が制御するのは記述と調査の文章だけで、決定論的な `run` の判定には触れません。下記のデバイス `locale`（アプリや UI の言語を設定するもの）とは別物です。
 - **フェイルクローズ。** `record`、`crawl`、`triage --ai` は、選択したプロバイダに使える資格情報が無いとき、プロバイダ別の明確なエラーで終了します。ホストされた既定先へ黙ってフォールバックするクライアントは決して構築しません。`run` は資格情報を一切参照しません（BE-0402）。
 - **テキスト系入力は秘匿化しますが、スクリーンショットは秘匿化できません。** モデルへ送る要素ツリー、失敗のテキスト、（ユーザー指定もありうる）アラート指示は、証跡の書き出しと同じ run スコープの秘匿化（対象の `redact` キーと解決済みの秘密値）で隠します。スクリーンショットは画像であり、秘匿化はテキストを隠せても画素は隠せません。そこで二つ目の保証がスクリーンショットを受け持ちます。スクリーンショットを含むすべての入力は、あなたが設定したプロバイダ／エンドポイントにのみ送られます。
+  web UI のエンリッチはサーバーの中で動き、UI から保存した秘密値も含めて同じ秘匿化を適用します。
 - **画面に表示された秘密は画素に残ります（BE-0151）。** 画像はマスクできないため、アプリが画面に表示する秘密（入力したパスワード、OTP、画面上の個人情報など）は、AI が見るスクリーンショットの画素にそのまま残ります。`record` は毎ターンのライブ画面を、`triage --ai` は run の `runs/` 証跡に保存された失敗時点のスクリーンショット（あれば）を送ります。この画像は設定から解決した AI プロバイダへ送られます。秘匿化が覆うのはテキスト（ネットワーク、要素ツリー、ログ）に現れる `${secrets.X}` の値であって、アプリが画面に描画した内容ではありません。これが不意打ちにならないよう、対象が `secrets:` をバインドしているとき、`record` と `triage --ai` は一度だけ警告を出します。これは緩和策ではなく告知です（視覚的な証跡こそが目的だからです）。この露出を完全に避けたいなら、秘密を含むフローで AI による作成を使わないか、テスト対象アプリで秘密を画面に出さないようにします。
 - **使用量とコストは属性付きの台帳に記録します（[BE-0196](../../roadmaps/BE-0196-ai-usage-cost-ledger/BE-0196-ai-usage-cost-ledger-ja.md)）。** すべての AI 呼び出しは、そのトークンが何に使われたか（コマンド、プロバイダ、モデル、シナリオ）を付けた 1 行を JSON Lines（JSONL）台帳に追記し、プロバイダにトークン単価があればドル換算のコストも付けます。これは記録のみで、ベストエフォートで書き出し、決定的な `run` の判定には一切触れません。`ai` の下の 2 つの任意フィールドで調整します。
 

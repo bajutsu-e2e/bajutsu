@@ -420,6 +420,7 @@ Each red run spent about half an hour of a runner billed at 10x. BE-0361 measure
   - Parallel runs across N `BrowserContext` lanes.
   - A target-level `runsOn.browser.emulate`: the desktop default, or a Playwright device preset for mobile emulation (BE-0228).
   - A target-level `runsOn.browser.viewport` and `deviceScaleFactor`: an explicit size with the desktop user agent, refused beside a preset (BE-0528).
+  - A target-level `driver.idAttributes`: an ordered list of HTML attributes to read as an element's `id`, first match wins. The default stays `[data-testid]` alone (BE-0543).
   - The web has no `appTrace`: it has no app log to stream. iOS streams `os_log`, and Android streams a tag-filtered `logcat` (BE-0478).
   - The Playwright `query()` fills `value` from each element's own source:
     - `href` for `<a>`, `src` for `<img>`, and `datetime` for `<time>`.
@@ -597,6 +598,7 @@ Each red run spent about half an hour of a runner billed at 10x. BE-0361 measure
   - The target config carries the same two phases as `hooks.setup` and `hooks.cleanup` (BE-0452). `setup` merges config-then-scenario, and `cleanup` merges scenario-then-config.
   - A scenario's `preconditions.inheritSetup: false` skips its targets' `hooks.setup`.
   - Both phases report as their own blocks and reach every export.
+  - Separately from these two step phases, a `hooks.afterScenario` or `hooks.afterRun` *command* entry — the external-command lists of BE-0491 — reports its ending, its log, and its copied `files` in a report panel outside the pass/fail verdict when it carries `annotate` (BE-0546). The entry's own exit code and timeout never affect that verdict, while a command that could not start, or an unreadable `$BAJUTSU_OUTPUT`, still fails it.
 
 #### DSL gestures, text entry, and device actions
 
@@ -806,6 +808,7 @@ Each red run spent about half an hour of a runner billed at 10x. BE-0361 measure
   - **Visual regression**: `visual` against a baseline, where the `approve` command promotes baselines.
   - `capturePolicy` firing.
   - **Redaction applied** to logs, element trees, and network exchanges before they are written.
+  - **`redact.patterns`** (BE-0539): config-declared regexes that mask data by shape (an email address, a phone number) across most of the text a run writes, including the text the AI authoring paths send to a model, where each distinct value gets a numbered placeholder. The `scenario.yaml` snapshot, the crawl's repro files, and the strings Bajutsu reads back to replay a run stay exempt ([evidence](evidence.md#what-redaction-does-not-guarantee)). `manifest.json` records each rule's match count, never the matched text.
 - **The in-app control channel** (BE-0365, iOS) lets `run` change one of BajutsuKit's in-app
   capabilities mid-scenario. The launch env reaches the app only once, at startup, so a capability
   would otherwise keep its launch-time setting for the life of the process. The run loop queues a
@@ -959,13 +962,15 @@ Each red run spent about half an hour of a runner billed at 10x. BE-0361 measure
       - The loop claims a due event with a claim that expires. One group and sink's events go out in order.
       - A delivery that does not succeed retries with a bounded backoff, then gives the event up. The loop writes nothing back to a job or a group.
       - The `github-check` adapter mints a GitHub App installation token for the group's repository. The adapter writes one check run per group and takes over an earlier attempt's finished run.
+      - With `BAJUTSU_PUBLIC_URL` set, the check links each scenario's run in the Evidence tab. It also links the group's run-set list, the History tab filtered to the group, as its `details_url`.
     - A Device Farm worker reuses an upload between the jobs it has in flight at once. It keys the application by compatibility key and the package by group, and drops the upload once no job in flight holds the key.
 - The `serve` local web UI (Tier 1) covers these areas:
   - **Authoring and running.** Author (`record` / `crawl`), edit, and run scenarios.
   - **Opening a config bundle.** Open a `.zip` bundle of config, scenarios, and the built app binary as the active config that the tabs run from (BE-0073).
   - **Compose & load.** The server also accepts those same three pieces as independent content-addressed artifacts and composes them into that tree at bind time (`POST /api/artifacts/{config,scenarios,binary}`, BE-0268). The UI has a **Compose & load** panel with a drop zone per artifact. Each artifact is hashed in the browser and uploaded on a content miss alone. The panel composes a bound config on demand. Reopening it pre-fills each zone from the active composition, with a per-zone **Clear**, so only the legs that changed need re-uploading. `POST /api/compose` stays a pure function of its request body (`GET /api/compose/current`, BE-0325).
+  - **A config alone binds (BE-0552).** `materialize_composition` leaves an unsupplied leg unfilled and records no readiness. `missing_legs` derives the list from the config and the tree beside it on each request (a scenarios dir that already holds a `*.yaml`, such as one Record authored, counts as filled) (`{"target", "leg"}` rows) and the compose reply, `GET /api/compose/current`, and `GET /api/targets` carry it. A job that reads a missing leg is refused with a `400` at its dispatch entry point (`run`, `run-set`, `record`, `crawl`, `triage`), before it is queued. Each kind checks the legs it reads. A job-scoped override fills its leg, and a target's `subject.build` waives the binary for a single `run`, `record`, or `crawl`, never for a fan-out. The run controls in Replay, Record, and Crawl read the same derivation from `/api/targets`.
   - **Reports and evidence.** Browse reports and evidence.
-  - **Evidence tab.** An **Evidence** tab lists past runs and shows each run's report, with no control that runs a scenario or approves a baseline (BE-0545).
+  - **Evidence tab.** An **Evidence** tab lists past runs and shows each run's report, with no control that runs a scenario or approves a baseline (BE-0545). A `?tab=evidence&run=…` URL shares a run, one scenario, or one executed step with another signed-in user (BE-0544).
   - **Fan-out.** A Replay-tab **Fan out to workers** checkbox turns the Run form into a fan-out. Pressing Run then dispatches one job per chosen scenario (`POST /api/run-set`, BE-0336). The request names no environment. The server routes each job by its target's platform (BE-0484). Any worker serving that platform can take it, local or Device Farm. A run-set panel follows every scenario's job in one list (BE-0465).
   - **Trash.** A per-row or bulk **delete** on the Replay, Evidence, or Crawl history list moves a run to a shared **Trash**. The run is restorable within a retention window before permanent removal (BE-0239).
   - **Resuming a crawl.** A past crawl's screen map can be **resumed live**. The resume continues the remaining frontier with the same budget and worker controls, or re-explores one pruned branch with the same budget (BE-0181).

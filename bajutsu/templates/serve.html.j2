@@ -759,6 +759,7 @@
             <button class="cfgbtn composeclr" id="cmp-scenarios-clear" type="button" data-testid="compose.scenarios.clear" hidden>Clear</button>
           </div>
           <div class="composestate" id="cmp-scenarios-state" data-testid="compose.scenarios.state"></div>
+          <div class="composemissing" id="cmp-scenarios-missing" data-testid="compose.scenarios.missing" hidden></div>
         </div>
         <div class="composezone drop" id="cmp-binary-drop" data-testid="compose.binary.drop">
           <div class="composelbl">Binary <span class="composeopt">(.app.zip / .ipa / .apk)</span></div>
@@ -768,10 +769,11 @@
             <button class="cfgbtn composeclr" id="cmp-binary-clear" type="button" data-testid="compose.binary.clear" hidden>Clear</button>
           </div>
           <div class="composestate" id="cmp-binary-state" data-testid="compose.binary.state"></div>
+          <div class="composemissing" id="cmp-binary-missing" data-testid="compose.binary.missing" hidden></div>
         </div>
       </div>
       <button class="cfgbtn" id="cmp-run" type="button" data-testid="compose.load">Compose &amp; load</button>
-      <div class="gitsrchint">Each part is stored by the sha256 of its bytes, so an <b>unchanged</b> part (same sha) is <b>not re-uploaded</b>. Opening this dialog <b>pre-fills</b> the zones from the active composition when one is bound &mdash; replace only the parts that changed, leave the rest inherited, then <b>Compose &amp; load</b>. <b>Scenarios</b> is a <code>.zip</code> of the scenario tree or a single <code>.yaml</code>; <b>binary</b> is a zipped <code>.app</code>, an <code>.ipa</code>, or an <code>.apk</code>. The config names where scenarios and the binary land. Clear a zone to drop an inherited leg. The parts carry <b>no secrets</b>: <code>${secrets.*}</code> resolve from the server's environment.</div>
+      <div class="gitsrchint">Each part is stored by the sha256 of its bytes, so an <b>unchanged</b> part (same sha) is <b>not re-uploaded</b>. Opening this dialog <b>pre-fills</b> the zones from the active composition when one is bound &mdash; replace only the parts that changed, leave the rest inherited, then <b>Compose &amp; load</b>. <b>Scenarios</b> is a <code>.zip</code> of the scenario tree or a single <code>.yaml</code>; <b>binary</b> is a zipped <code>.app</code>, an <code>.ipa</code>, or an <code>.apk</code>. The config names where scenarios and the binary land. A <b>config alone</b> binds too: the scenarios and the binary can follow later, and the Replay, Record and Crawl controls that read a missing part stay off until it is composed. Clear a zone to drop an inherited leg. The parts carry <b>no secrets</b>: <code>${secrets.*}</code> resolve from the server's environment.</div>
       <div class="upmeta" id="cmp-meta" data-testid="compose.meta" hidden></div>
       <div class="gitsrcerr" id="cmp-error" data-testid="compose.error" hidden></div>
     </div>

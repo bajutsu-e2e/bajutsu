@@ -15,7 +15,11 @@ from pathlib import Path
 
 import pytest
 
-from bajutsu.serve.operations.composition import CompositionError, materialize_composition
+from bajutsu.serve.operations.composition import (
+    CompositionError,
+    materialize_composition,
+    missing_legs,
+)
 
 _SCENARIOS_CONFIG = (
     "targets:\n"
@@ -152,25 +156,38 @@ def test_composes_with_raw_ipa_binary_written_as_is(tmp_path: Path) -> None:
     assert (dest / "build" / "Demo.ipa").read_bytes() == b"not-a-zip-just-raw-ipa-bytes"
 
 
-def test_rejects_when_scenarios_needed_but_not_supplied(tmp_path: Path) -> None:
-    config = _write(tmp_path, "config.yaml", _SCENARIOS_CONFIG.encode())
-    with pytest.raises(CompositionError, match="scenarios artifact"):
-        materialize_composition(
-            config, None, None, compositions_dir=tmp_path / "compositions", composition_id="t4"
-        )
-
-
-def test_rejects_when_binary_needed_but_not_supplied(tmp_path: Path) -> None:
+def test_config_alone_binds_and_leaves_the_other_legs_unfilled(tmp_path: Path) -> None:
+    # BE-0552: an absent leg is not a bind-time error; the directory and the app stay uncreated.
     config = _write(tmp_path, "config.yaml", _FULL_CONFIG.encode())
-    scenarios = _write(tmp_path, "scenarios.zip", _scenarios_zip())
-    with pytest.raises(CompositionError, match="binary artifact"):
-        materialize_composition(
-            config,
-            scenarios,
-            None,
-            compositions_dir=tmp_path / "compositions",
-            composition_id="t5",
-        )
+    dest = materialize_composition(
+        config, None, None, compositions_dir=tmp_path / "compositions", composition_id="t4"
+    )
+    assert (dest / "bajutsu.config.yaml").read_bytes() == _FULL_CONFIG.encode()
+    assert not (dest / "scenarios").exists()
+    assert not (dest / "build").exists()
+    assert missing_legs(dest / "bajutsu.config.yaml", set()) == [
+        {"target": "demo", "leg": "scenarios"},
+        {"target": "demo", "leg": "binary"},
+    ]
+
+
+def test_missing_legs_lists_only_what_the_supplied_artifacts_leave_out(tmp_path: Path) -> None:
+    config = _write(tmp_path, "config.yaml", _FULL_CONFIG.encode())
+    assert missing_legs(config, {"scenarios"}) == [{"target": "demo", "leg": "binary"}]
+    assert missing_legs(config, {"scenarios", "binary"}) == []
+    no_artifacts = _write(tmp_path, "none.yaml", _NO_ARTIFACTS_CONFIG.encode())
+    assert missing_legs(no_artifacts, set()) == []
+    assert missing_legs(tmp_path / "absent.yaml", set()) == []
+
+
+def test_binary_without_scenarios_places_the_app_only(tmp_path: Path) -> None:
+    config = _write(tmp_path, "config.yaml", _FULL_CONFIG.encode())
+    binary = _write(tmp_path, "app.zip", _app_zip())
+    dest = materialize_composition(
+        config, None, binary, compositions_dir=tmp_path / "compositions", composition_id="t5"
+    )
+    assert (dest / "build" / "Demo.app" / "Info.plist").is_file()
+    assert not (dest / "scenarios").exists()
 
 
 def test_supplied_but_unused_artifact_is_not_an_error(tmp_path: Path) -> None:
@@ -253,9 +270,11 @@ def test_composition_is_content_addressed_a_cache_hit_skips_reassembly(tmp_path:
 
 def test_composition_failure_leaves_no_partial_cache_entry(tmp_path: Path) -> None:
     config = _write(tmp_path, "config.yaml", _SCENARIOS_CONFIG.encode())
+    # A wrapped scenarios zip fails after extraction, so the staged tree must not be left behind.
+    wrapped = _write(tmp_path, "s.zip", _zip({"wrap/scenarios/a.yaml": b"x"}))
     compositions_dir = tmp_path / "compositions"
     with pytest.raises(CompositionError):
         materialize_composition(
-            config, None, None, compositions_dir=compositions_dir, composition_id="t8"
+            config, wrapped, None, compositions_dir=compositions_dir, composition_id="t8"
         )
     assert list(compositions_dir.iterdir()) == []

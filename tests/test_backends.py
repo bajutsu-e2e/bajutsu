@@ -592,7 +592,10 @@ def test_capabilities_for_run_is_a_noop_for_non_xcuitest_backends() -> None:
         capture=[],
         redact=Redact(),
     )
-    assert capabilities_for_run("playwright", web) == capabilities_for("playwright")
+    # Only the per-kind `fullPageScreenshot` narrowing applies to a plain desktop web target (BE-0536).
+    assert capabilities_for_run("playwright", web) == capabilities_for("playwright") - {
+        base.Capability.FULL_PAGE_SCREENSHOT
+    }
 
 
 def test_real_device_narrowing_makes_a_device_control_scenario_unsupported() -> None:

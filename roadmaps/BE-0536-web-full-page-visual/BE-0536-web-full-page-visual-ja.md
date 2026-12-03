@@ -7,8 +7,9 @@
 |---|---|
 | 提案 | [BE-0536](BE-0536-web-full-page-visual-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0536") |
+| 実装 PR | [#2719](https://github.com/bajutsu-e2e/bajutsu/pull/2719)（単位 1） |
 | トピック | Verification & coverage |
 <!-- /BE-METADATA -->
 
@@ -406,12 +407,16 @@ Playwright の codegen は、現状ではすべての `visual` assertion に対�
 > 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
 > ともに記録します。
 
-- [ ] スキーマと preflight
+- [x] スキーマと preflight
 - [ ] 撮影
 - [ ] 座標の対応づけ
 - [ ] テスト
 - [ ] テスト（境界の場合）
 - [ ] ドキュメント
+
+ログ：
+
+- [#2719](https://github.com/bajutsu-e2e/bajutsu/pull/2719) — 単位 1：`visual` の `fullPage` と `fullPageScreenshot` トークンを追加しました。どのバックエンドもこのトークンをまだ宣言しないため、preflight、複数種別での `run` の検査、`hooks.interrupts` の設定検証、評価時の安全策が、撮影の単位が入るまで `fullPage: true` を拒否します。
 
 ## 参考
 

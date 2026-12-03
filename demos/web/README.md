@@ -12,6 +12,8 @@ toolchain as `make check`.
 |---|---|
 | `app/index.html` | the app under test — onboarding → login → counter, a Sync button that POSTs to `/api/sync` (the network lane's request), plus a device-verification flow for the handoff demo, vanilla JS, stable `data-testid` ids |
 | `app/help.html` | a page nothing in `index.html` links to, reachable only by its address — what `scenarios/navigate.yaml` opens |
+| `app/ids.html` | a page with no `data-testid`: its elements carry plain `id` attributes, including an icon-only button with no accessible name — what `scenarios-ids/plain_ids.yaml` drives ([BE-0543](../../roadmaps/BE-0543-web-id-attribute-selector-config/BE-0543-web-id-attribute-selector-config.md)) |
+| `scenarios-ids/plain_ids.yaml` | addresses `ids.html`'s elements by `id` alone; the `web-ids` target passes it, and `web-ids-off` (no `idAttributes`) must fail it |
 | `app/signin.html` · `app/welcome.html` | a form whose submit navigates to a second page — what `scenarios/form_navigation.yaml` drives |
 | `scenarios/smoke.yaml` | the deterministic smoke scenario (same step/expect schema as the iOS demos) |
 | `scenarios/navigate.yaml` | opens `help.html` with a `navigate` step and returns by a relative reference ([BE-0464](../../roadmaps/BE-0464-web-navigate-step/BE-0464-web-navigate-step.md)) |
@@ -22,10 +24,10 @@ toolchain as `make check`.
 | `record/goals.txt` | the natural-language goal `make -C demos/web record` authors from |
 | `record/record_offline.py` | the offline, API-key-free twin of `record` — the same loop, a keyword agent + FakeDriver |
 | `record/record_handoff_offline.py` | the offline, key-free twin of the human-in-the-loop handoff demo — the real pause/resume with a scripted agent + responder |
-| `demo.config.yaml` | `targets.web` with `platform: web` + `subject.url` + `paths.scenarios` + `evidence.redact` (no `subject.id`) |
+| `demo.config.yaml` | `targets.web` with `platform: web` + `subject.url` + `paths.scenarios` + `evidence.redact` (no `subject.id`), plus the `web-ids` and `web-ids-off` targets for the id-attributes lane |
 | `codegen/smoke.spec.ts` | the checked-in Playwright test **generated** from `scenarios/smoke.yaml` — the codegen real-compile gate's fixture ([BE-0293](../../roadmaps/BE-0293-codegen-playwright-real-compile/BE-0293-codegen-playwright-real-compile.md)), the web twin of the iOS `ComponentsUITests.swift` |
 | `codegen/package.json` · `codegen/playwright.config.ts` | the `@playwright/test` runner (pinned to the Python `web` extra's Playwright version) and its config — serves `app/` on the spec's baked-in port |
-| `Makefile` | `web-deps` / `app-serve` / `e2e` / `e2e-network` / `codegen-e2e` / `record` / `record-handoff` / `record-offline` / `record-handoff-offline` |
+| `Makefile` | `web-deps` / `app-serve` / `e2e` / `e2e-network` / `e2e-id-attributes` / `codegen-e2e` / `record` / `record-handoff` / `record-offline` / `record-handoff-offline` |
 
 ## Run it
 

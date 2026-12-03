@@ -15,6 +15,7 @@ import pytest
 from bajutsu.serve.group_notify import GroupSink
 from bajutsu.serve.group_notify.github_check import (
     SUMMARY_LIMIT,
+    EvidenceLinks,
     GitHubApiError,
     GitHubCheckAdapter,
     check_output,
@@ -285,3 +286,147 @@ def test_the_summary_stops_before_githubs_cap_and_counts_what_it_left_out() -> N
     assert left_out == f"| … | {1000 - len(shown)} more rows not shown | |"
     assert 0 < len(shown) < 1000
     assert output["title"] == "1000 of 1000 scenarios did not pass"
+
+
+_LINKS = EvidenceLinks(base="https://b.test", group_id="g2", org="acme corp")
+_GROUP_URL = "https://b.test/?tab=history&group=g2"
+
+
+def _run_url(run_id: str) -> str:
+    return f"https://b.test/?tab=evidence&run={run_id}&org=acme+corp"
+
+
+def _mixed() -> dict[str, Any]:
+    return {
+        "conclusion": "failure",
+        "total": 3,
+        "passed": 1,
+        "rows": [
+            {"scenario": "ok.yaml", "outcome": "passed", "reason": "", "runId": "r1"},
+            {"scenario": "bad.yaml", "outcome": "failed", "reason": "boom", "runId": "r2"},
+            {"scenario": "gone.yaml", "outcome": "cancelled", "reason": ""},
+        ],
+    }
+
+
+def test_without_a_public_url_the_check_lists_what_did_not_pass_and_links_nothing() -> None:
+    output = check_output(_mixed())
+
+    assert output["title"] == "2 of 3 scenarios did not pass"
+    lines = output["summary"].splitlines()
+    assert lines[0] == "| Scenario | Outcome | Reason |"
+    assert not any("ok.yaml" in line or "https://" in line for line in lines)
+
+
+def test_each_row_links_its_run_and_passing_rows_come_last() -> None:
+    output = check_output(_mixed(), _LINKS)
+
+    lines = output["summary"].splitlines()
+    table = lines[lines.index("| Scenario | Outcome | Reason | Evidence |") + 2 :]
+    assert table[:3] == [
+        f"| ` bad.yaml ` | ` failed ` | ` boom ` | [open]({_run_url('r2')}) |",
+        "| ` gone.yaml ` | ` cancelled ` |  |  |",
+        f"| ` ok.yaml ` | ` passed ` |  | [open]({_run_url('r1')}) |",
+    ]
+    assert output["title"] == "2 of 3 scenarios did not pass"
+
+
+def test_the_summary_opens_with_the_run_set_list() -> None:
+    summary = check_output(_mixed(), _LINKS)["summary"]
+
+    assert summary.splitlines()[0] == f"[Open every run of this run-set in bajutsu]({_GROUP_URL})"
+
+
+def test_a_passing_group_still_links_each_run() -> None:
+    snapshot = {
+        "conclusion": "success",
+        "total": 1,
+        "passed": 1,
+        "rows": [{"scenario": "ok.yaml", "outcome": "passed", "reason": "", "runId": "r1"}],
+    }
+
+    output = check_output(snapshot, _LINKS)
+
+    assert output["title"] == "1 of 1 scenarios passed"
+    assert f"[open]({_run_url('r1')})" in output["summary"]
+
+
+def test_the_cut_drops_passing_rows_first_and_links_the_list() -> None:
+    failing = [
+        {"scenario": f"f{i}.yaml", "outcome": "failed", "reason": "x", "runId": f"f{i}"}
+        for i in range(10)
+    ]
+    passing = [
+        {"scenario": f"p{i}.yaml", "outcome": "passed", "reason": "", "runId": f"p{i}"}
+        for i in range(1000)
+    ]
+    snapshot = {"conclusion": "failure", "total": 1010, "passed": 1000, "rows": passing + failing}
+
+    output = check_output(snapshot, _LINKS)
+
+    summary = output["summary"]
+    assert len(summary) <= SUMMARY_LIMIT
+    assert all(f"` f{i}.yaml `" in summary for i in range(10))
+    shown = sum(line.startswith("| ` p") for line in summary.splitlines())
+    trailer = next(line for line in summary.splitlines() if line.startswith("| … |"))
+    assert trailer == f"| … | {1000 - shown} more rows not shown | | [all runs]({_GROUP_URL}) |"
+    assert 0 < shown < 1000
+
+
+def _linked(github: _GitHub) -> GitHubCheckAdapter:
+    return GitHubCheckAdapter(
+        token_for=lambda _repo: "t", request=github, public_url="https://b.test"
+    )
+
+
+def _details(body: dict[str, Any] | None) -> object:
+    return (body or {}).get("details_url")
+
+
+def test_every_check_run_call_points_details_at_the_run_set_list() -> None:
+    snapshot = {"conclusion": "success", "total": 1, "passed": 1, "rows": []}
+    created, taken, started, completed = (
+        _GitHub(),
+        _GitHub([{"id": 4, "external_id": "g1", "status": "completed"}]),
+        _GitHub(),
+        _GitHub(),
+    )
+
+    _linked(created)(_claim("queued"), _SINK)
+    _linked(taken)(_claim("queued"), _SINK)
+    _linked(started)(_claim("started", reference="99"), _SINK)
+    _linked(completed)(_claim("completed", reference="99", snapshot=snapshot), _SINK)
+
+    writes = [
+        body
+        for github in (created, taken, started, completed)
+        for call, body in github.calls
+        if not call.startswith("GET")
+    ]
+    assert writes and all(_details(body) == _GROUP_URL for body in writes)
+
+
+def test_the_group_s_org_reaches_each_run_link() -> None:
+    github = _GitHub()
+    snapshot = {
+        "conclusion": "success",
+        "total": 1,
+        "passed": 1,
+        "rows": [{"scenario": "ok.yaml", "outcome": "passed", "reason": "", "runId": "r1"}],
+    }
+    adapter = GitHubCheckAdapter(
+        token_for=lambda _repo: "t", request=github, public_url="https://b.test"
+    )
+
+    adapter(_claim("completed", reference="99", snapshot=snapshot), _SINK)
+
+    body = github.calls[-1][1] or {}
+    assert "https://b.test/?tab=evidence&run=r1&org=default" in body["output"]["summary"]
+
+
+def test_without_a_public_url_no_call_sets_details() -> None:
+    github = _GitHub()
+
+    _adapter(github)(_claim("queued"), _SINK)
+
+    assert all(_details(body) is None for _, body in github.calls)

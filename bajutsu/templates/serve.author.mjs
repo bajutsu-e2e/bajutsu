@@ -11,13 +11,13 @@ import {
   initTheme, showView, loadConfig, loadVersion, loadSims, refreshAiAvailability, state, loadLabels,
   unavailableReason,
 } from './serve.core.mjs';
-import {loadHistory, setHistoryFilter, showTab, initPanels} from './serve.panels.mjs';
+import {loadHistory, setHistoryFilter, setGroupFilter, showTab, initPanels} from './serve.panels.mjs';
 import {initCrawl} from './serve.crawl.mjs';
 import {initMetrics} from './serve.metrics.mjs';
 import {initOrgsView} from './serve.orgs.mjs';
 import {initRunSet} from './serve.runset.mjs';
 import {initEvidence, holdShareAddress, followShareLink} from './serve.evidence.mjs';
-import {parseShareQuery, takeReturnQuery} from './serve.share.mjs';
+import {parseGroupQuery, parseShareQuery, takeReturnQuery} from './serve.share.mjs';
 
 // authorInit / authorRefresh / applyCaptureCapability are assigned by the Author-tab IIFE below and
 // imported by core's showView / loadShared / loadConfig; declared here so they are real module
@@ -1156,7 +1156,10 @@ const _deepLinked=(function(){
   if(q.get('tab')!=='history')return false;
   // getAll (not get().split(',')): each id is its own runs= param, so a run id containing a comma
   // survives — URLSearchParams decodes each value independently (matches stats.html.j2's drill macro).
-  setHistoryFilter(q.getAll('runs'),q.get('label')||'');
+  // A `group` the id check rejects must not fall through to the unfiltered history, which the viewer
+  // would read as the run-set's. Keep the raw value, so the group read fails and shows the error state.
+  const rawGroup=q.get('group'),group=parseGroupQuery(location.search);
+  if(rawGroup)setGroupFilter(group||rawGroup);else setHistoryFilter(q.getAll('runs'),q.get('label')||'');
   showView('replay');  // showView + showTab each refresh the history list, so skip the plain load below
   showTab('history');
   return true;

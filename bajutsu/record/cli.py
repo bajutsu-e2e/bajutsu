@@ -12,7 +12,6 @@ from bajutsu.cli._shared import (
     CONFIG_SOURCE_HELP,
     DEFAULT_CONFIG,
     WORKER_CONFIG_HELP,
-    _ai_redactor,
     _build_alert_guard,
     _command_preconditions_or_exit,
     _device_udid_or_exit,
@@ -34,6 +33,7 @@ from bajutsu.cli._shared import (
     resolve_system_alert_handling_flag,
 )
 from bajutsu.cli.handoff import make_handoff
+from bajutsu.common.agents.ai_redaction import ai_redactor
 from bajutsu.common.agents.claude import MODEL as _RECORD_MODEL
 from bajutsu.common.agents.factory import make_agent
 from bajutsu.common.ai import announce_ai
@@ -232,7 +232,7 @@ def record(
     _warn_onscreen_secrets(eff)
     # Mask the textual model inputs (element trees, the alert instruction) before they leave the
     # process; the screenshot is sent as-is — images cannot be pixel-masked (BE-0047).
-    redactor = _ai_redactor(eff)
+    redactor = ai_redactor(eff)
     authoring_agent = make_agent(ai=eff.ai, redactor=redactor)
     worker = _load_device_worker_or_exit(worker_config)
     # The worker's command policy governs the config's server and runner build (BE-0492).

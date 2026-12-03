@@ -39,6 +39,7 @@ from bajutsu.serve.operations._common import (
     no_worker_notice,
 )
 from bajutsu.serve.operations.config import FS_DISABLED_ERROR, launch_label
+from bajutsu.serve.operations.missing_legs import read_gaps, target_report
 from bajutsu.serve.operations.runs import sweep_expired_trash
 from bajutsu.serve.orgs import DEFAULT_ORG
 from bajutsu.serve.server.db import (
@@ -110,7 +111,17 @@ def list_targets_payload(
         names = list_targets(binding.config)
     else:
         names = sorted(state.targets_for(state.org_of(actor), session))
-    return [{"name": n, "backend": _primary_backend(config, n)} for n in names], 200
+    # A composed bind that lacks a leg reports it, with the job kinds it blocks, so the run controls
+    # can say why they are inactive to a viewer who cannot read `/api/compose/current` (BE-0552).
+    gaps = read_gaps(binding)  # one read for every target
+    return [
+        {
+            "name": n,
+            "backend": _primary_backend(config, n),
+            **target_report(binding, n, gaps),
+        }
+        for n in names
+    ], 200
 
 
 def browse_fs(state: ServeState, sub: str | None) -> tuple[Any, int]:

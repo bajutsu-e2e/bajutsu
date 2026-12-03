@@ -215,9 +215,9 @@ def test_an_invalid_leg_sha_is_a_400(tmp_path: Path) -> None:
     assert status == 400 and "invalid scenarios" in payload["error"]
 
 
-def test_a_triple_missing_a_leg_the_config_needs_is_a_400(tmp_path: Path) -> None:
-    # The config declares a scenarios dir but the triple supplies no scenarios artifact — a real
-    # error, not a silent partial bind.
+def test_a_config_only_triple_restores_and_leaves_its_other_legs_unfilled(tmp_path: Path) -> None:
+    # BE-0552: the config declares a scenarios dir but the record supplies no scenarios artifact. The
+    # bind restores; the run gate, not the restore, refuses a job that reads the missing leg.
     config_blob = _composed_config()
     config_sha = hashlib.sha256(config_blob).hexdigest()
     state = _state(
@@ -226,7 +226,7 @@ def test_a_triple_missing_a_leg_the_config_needs_is_a_400(tmp_path: Path) -> Non
     result = restore_uploaded_config(state, {"artifacts": {"config": config_sha}}, org="default")
     assert result is not None
     payload, status = result
-    assert status == 400 and "invalid composition" in payload["error"]
+    assert status == 200 and payload["ok"] is True
 
 
 def test_a_composed_cache_hit_never_touches_the_store(tmp_path: Path) -> None:

@@ -7,8 +7,9 @@
 |---|---|
 | 提案 | [BE-0543](BE-0543-web-id-attribute-selector-config-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0543") |
+| 実装 PR | [#2710](https://github.com/bajutsu-e2e/bajutsu/pull/2710) |
 | トピック | シナリオ記述機能 |
 <!-- /BE-METADATA -->
 
@@ -86,11 +87,15 @@ Playwright の codegen は、今は id に対して `getByTestId` を出力し�
 > 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
 > ともに記録します。
 
-- [ ] config キー `idAttributes` と、ロード時の検証
-- [ ] ページのクエリ、iframe の走査、属性のクエリが、設定した属性で要素を収集し、名前を付ける（WebView の写しと同期テストも揃える）
-- [ ] ヒットテストと遮蔽要素の名前付けが、設定したリストを読む
-- [ ] Playwright の codegen が、`id` と `idMatches` の両方でリスト用のロケータを出力する
-- [ ] 両言語のドキュメント、ユニットテスト、ネガティブチェック付きのデモシナリオ
+- [x] config キー `idAttributes` と、ロード時の検証
+- [x] ページのクエリ、iframe の走査、属性のクエリが、設定した属性で要素を収集し、名前を付ける（WebView の写しと同期テストも揃える）
+- [x] ヒットテストと遮蔽要素の名前付けが、設定したリストを読む
+- [x] Playwright の codegen が、`id` と `idMatches` の両方でリスト用のロケータを出力する
+- [x] 両言語のドキュメント、ユニットテスト、ネガティブチェック付きのデモシナリオ
+
+ログは次のとおりです。
+
+**2026-12-02、[#2710](https://github.com/bajutsu-e2e/bajutsu/pull/2710)。** 5 つの単位をすべて実装しました。`driver.idAttributes` と、読み込み時の検証を追加しました。ページのクエリ、iframe の走査、属性のクエリ、ヒットテスト、遮蔽要素の名前付け、Playwright の codegen がリストを読みます。WebView の写し、両言語のドキュメント、ネガティブチェック付きのデモレーンも同時に入れました。ページ側のスクリプトは、省略した引数を Playwright が `null` で渡すため、デフォルト値を自分で適用します。
 
 ## 参考
 

@@ -74,8 +74,10 @@ def test_a_state_with_a_sink_and_a_store_starts_the_loop(
         group_sinks={"github": GroupSink(name="github", format="github-check")},
     )
 
-    assert start_group_notify(state, {}) is thread
-    assert set(started[0][2]) == {"github-check"}  # type: ignore[call-overload]
+    assert start_group_notify(state, {"BAJUTSU_PUBLIC_URL": "https://b.test/"}) is thread
+    adapters = started[0][2]
+    assert set(adapters) == {"github-check"}  # type: ignore[call-overload]
+    assert adapters["github-check"]._public_url == "https://b.test"  # type: ignore[index]
 
 
 def test_the_snapshot_reads_each_failed_runs_manifest_from_the_groups_org(tmp_path: Path) -> None:
@@ -114,5 +116,5 @@ def test_the_snapshot_reads_each_failed_runs_manifest_from_the_groups_org(tmp_pa
     snapshot = snapshot_reader(state)(claim)
 
     assert snapshot["rows"] == [
-        {"scenario": "one.yaml", "outcome": "failed", "reason": "no Done button"}
+        {"scenario": "one.yaml", "outcome": "failed", "reason": "no Done button", "runId": "r1"}
     ]

@@ -490,6 +490,8 @@ e2e-conformance: compose-build
 	$(TOUCH_DEBUG_ON)
 	cd $(ROOT) && BAJUTSU_CONFORMANCE_SERIAL=$(SERIAL) \
 		uv run pytest tests/test_driver_conformance_ondevice_android.py -m ondevice -n0 -v
+	cd $(ROOT) && BAJUTSU_CONFORMANCE_SERIAL=$(SERIAL) BAJUTSU_ADB_TREE_READ=traverse \
+		uv run pytest tests/test_driver_conformance_ondevice_android.py -m ondevice -n0 -v
 
 # On-device fault injection (BE-0305) for the adb read path: put the display to sleep so the real read
 # source serves a genuinely empty accessibility tree, and check that `CoordinateTreeDriver`'s
@@ -500,14 +502,16 @@ e2e-conformance: compose-build
 # android-e2e.yml drives it in its own `fault-injection (adb)` job, on the `E2E (android)` aggregate's
 # `needs:` since BE-0305's promotion (it landed as a non-gating signal and was promoted once measured
 # stable). The same lane hosts BE-0490's withheld-event case: a screen change the platform cache is
-# never told about must still reach the next settled resident read.
+# never told about must still reach the next settled resident read, and BE-0537's equivalence case: the
+# direct tree read must build the same elements as the platform dump.
 e2e-fault-injection: compose-build
 	@[ -n "$(SERIAL)" ] || { echo "SERIAL is empty: the fault-injection module would skip and exit 0"; exit 1; }
 	$(ANR_QUIET)
 	$(TOUCH_DEBUG_OFF)
 	cd $(ROOT) && BAJUTSU_FAULT_INJECTION_SERIAL=$(SERIAL) \
 		uv run pytest tests/test_fault_injection_ondevice_android.py \
-		tests/test_cache_drop_ondevice_android.py -m ondevice -n0 -v
+		tests/test_cache_drop_ondevice_android.py \
+		tests/test_tree_traverse_ondevice_android.py -m ondevice -n0 -v
 
 # BE-0424: crash the app under test on purpose and assert the run diagnosed it. The scenario is
 # *expected* to fail — `||:` keeps that from ending the recipe — so the verdict comes from the

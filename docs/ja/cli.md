@@ -955,8 +955,10 @@ bajutsu serve [--port 8765] [--config bajutsu.config.yaml] [--root .] [--runs ru
   **Compose & load**（`POST /api/compose`）は、選んだ `(config, scenarios, binary)` の**三つ組**を、結合バンドルが
   生むのと同じ封じ込めたツリーに組み立てます。**レイアウトの唯一の権威は config** で、自身の相対パス `paths.scenarios` /
   `subject.path` によって各部品の置き場所を指定します。組み立てたツリーはアクティブな config としてバインドするので、
-  バンドルのときと同じく **Replay / Record / Crawl** タブがそこから動きます。config が必要とする部品を渡していない
-  三つ組は、run に入る前に**拒否**します（中途半端なツリーで走ることはありません）。1 本の脚だけ差し替えて合成し
+  バンドルのときと同じく **Replay / Record / Crawl** タブがそこから動きます。config だけでもバインドできます
+  （[BE-0552](../../roadmaps/BE-0552-config-only-bind/BE-0552-config-only-bind-ja.md)）。応答の `missing` には、config が指して
+  いながらどのアーティファクトも埋めていない部品を列挙します。その部品を読む job は、キューに入る前に `400` で
+  **拒否**します（中途半端なツリーで走ることはありません）。1 本の脚だけ差し替えて合成し
   直せば、共有する部品を**再アップロードせず**に新しい**組み合わせ**（同じ scenario に対するバイナリ A と B、あるいは
   一つのバイナリに対する複数の scenario セット）を走らせられます。各 run の `manifest.json` には、三つ組の来歴を
   `compositionId` と部品ごとの `<kind>Sha` として記録するので、「この run は何を実行したか」を各部品の正確なバイト

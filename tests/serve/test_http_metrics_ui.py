@@ -111,8 +111,9 @@ def test_the_label_switcher_ships_and_repoints_every_history_view(tmp_path: Path
     assert "all labels" in core
     # One change repoints all three history-backed views, so they cannot disagree about the partition.
     assert "async function onLabelChange(" in panels
+    # A run-set link alone widens the history to every label (see test_http_runset_ui).
+    assert ":labelParam('?');" in panels and "'/api/runs'+labels" in panels
     for read in (
-        "'/api/runs'+labelParam('?')",
         "'/stats'+labelParam('?')",
         "'/flakiness'+labelParam('?')",
     ):

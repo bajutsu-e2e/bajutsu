@@ -116,6 +116,11 @@ jobs:
       - name: Web smoke (demos/web)
         run: make -C demos/web e2e
 
+      # A page with no `data-testid`, addressed through `driver.idAttributes` (BE-0543), plus the
+      # negative twin that must fail without the key.
+      - name: Web id attributes (demos/web)
+        run: make -C demos/web e2e-id-attributes
+
       # First user of the post-evidence action (BE-0504): one sticky comment per job on the PR, with
       # the failing step's screenshot and video. `always()` so a red run is the case it exists for;
       # the action never changes the job's result. A fork PR gets a read-only token, so the comment
@@ -209,6 +214,11 @@ jobs:
       # the right record, iframes included, is only observable in a real DOM.
       - name: read_attributes (Playwright)
         run: uv run --no-sync pytest tests/test_playwright_read_attribute_web.py -m web -n0
+
+      # Which elements a custom `driver.idAttributes` list collects, and which of them keeps a
+      # label (BE-0543), is only observable in a real DOM; same `-m web -n0` reasoning as above.
+      - name: QUERY_JS id attributes (Playwright)
+        run: uv run --no-sync pytest tests/test_dom_id_attributes_web.py -m web -n0
 
   # Web network smoke (BE-0282): the one job that drives the real network path — page.route
   # interception, requestfinished capture, the `mocked` provenance flag, and redaction of

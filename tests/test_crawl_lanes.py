@@ -268,9 +268,9 @@ def _eff() -> object:
 
 
 def _redactor() -> object:
-    from bajutsu.cli._shared import _ai_redactor
+    from bajutsu.common.agents.ai_redaction import ai_redactor
 
-    return _ai_redactor(_eff())  # type: ignore[arg-type]
+    return ai_redactor(_eff())  # type: ignore[arg-type]
 
 
 def test_wire_health_device_no_alerts_is_all_none() -> None:

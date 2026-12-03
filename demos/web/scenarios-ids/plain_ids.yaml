@@ -1,0 +1,16 @@
+# A page whose elements carry `id` attributes and no `data-testid` (BE-0543). The `web-ids` target
+# lists `id` in `driver.idAttributes`, so these `id` selectors resolve; the `web-ids-off` target has
+# no such key, so the same scenario finds nothing — `make -C demos/web e2e-id-attributes` runs both
+# and requires the second to fail.
+description: >-
+  Web plain ids — type into a field and tap an icon-only button, each addressed by its `id`
+  attribute alone, then assert the status the tap produced.
+scenarios:
+  - name: address elements by their id attribute
+    description: Type into a field and tap an unlabeled icon button by `id`, then check the status.
+    steps:
+      - type: { text: "Ada", into: { id: ids.name } }
+      - tap: { id: ids.icon }
+    expect:
+      - value: { sel: { id: ids.name }, equals: "Ada" }
+      - exists: { id: ids.status, label: Saved }

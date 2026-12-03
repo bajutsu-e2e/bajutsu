@@ -37,6 +37,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserException
+import org.xmlpull.v1.XmlSerializer
 
 /**
  * The resident UI Automator server (BE-0245).
@@ -353,7 +354,7 @@ class ResidentServerTest {
             budget.lap("postdate")
             budget.awaitIdle()
         }
-        val matches = settledActBounds(device, want, budget)
+        val matches = settledActBounds(device, want, budget, readsByTraversal(target))
         budget.report()
         if (matches.size != count || index !in matches.indices) {
             // Loudly stale, never a guess: the screen the host resolved on is not the screen here, so
@@ -385,7 +386,9 @@ class ResidentServerTest {
         if (!landed) {
             return respond(out, INJECT_FAILED_STATUS, TEXT, "$kind rejected by the platform\n".bytes())
         }
-        respondLanded(out, device, readMark, injectedAt, paramOf(target, "tree") != "0")
+        respondLanded(
+            out, device, readMark, injectedAt, paramOf(target, "tree") != "0", readsByTraversal(target),
+        )
     }
 
     /**
@@ -429,7 +432,9 @@ class ResidentServerTest {
             budget.lap("postdate")
             budget.awaitIdle()
         }
-        val matches = settledActBounds(device, want, budget)
+        // The wheel lookup keeps the dump: its idle waits guard the picker rows (BE-0537 Not doing).
+        // Only the tree the landed reply carries follows `read=traverse`.
+        val matches = settledActBounds(device, want, budget, traverse = false)
         budget.report()
         if (matches.size != count || index !in matches.indices) {
             return respond(out, STALE_STATUS, TEXT, "stale: ${matches.size} of $count\n".bytes())
@@ -480,7 +485,10 @@ class ResidentServerTest {
         val rows = walk.rows
         when (walk.end) {
             WalkEnd.LANDED ->
-                respondLanded(out, device, readMark, injectedAt, paramOf(target, "tree") != "0")
+                respondLanded(
+                    out, device, readMark, injectedAt, paramOf(target, "tree") != "0",
+                    readsByTraversal(target),
+                )
             WalkEnd.ABSENT ->
                 refusePicker(out, PICKER_VALUE_ABSENT, "the wheel holds no row \"$value\" ($rows rows walked)")
             WalkEnd.IMMOVABLE ->
@@ -1132,6 +1140,7 @@ class ResidentServerTest {
         readMark: ReadMark,
         injectedAt: Long,
         wantTree: Boolean,
+        traverse: Boolean,
     ) {
         val published = publishHeader(readMark, injectedAt)
         if (published.isEmpty() || !wantTree) return respond(out, "200 OK", TEXT, "ok\n".bytes())
@@ -1139,7 +1148,7 @@ class ResidentServerTest {
         // never outrun the body it is stamped on, or a stale tree would certify as caught up.
         val mark = readMark.current()
         val budget = WaitBudget("act tree", device, ACT_TREE_BUDGET_MS)
-        val dump = settledDump(device, budget)
+        val dump = settledDump(device, budget, traverse)
         budget.report()
         respond(
             out,
@@ -1314,7 +1323,7 @@ class ResidentServerTest {
         // `awaitPostdate` has already advanced `current()` past `since`, so this undercount never
         // drops the mark back below the actuation it must clear.
         val mark = readMark.current()
-        val dump = settledDump(device, budget)
+        val dump = settledDump(device, budget, readsByTraversal(target))
         budget.report()
         val headers = mutableMapOf(
             READ_MARK_HEADER to mark.toString(),
@@ -1488,13 +1497,13 @@ class ResidentServerTest {
      * is looser: a pair agreeing on which nodes exist and where counts as closed, so a screen whose
      * text never stops changing (a running timer) is not reported as torn.
      */
-    private fun settledDump(device: UiDevice, budget: WaitBudget): Settle<ByteArray> {
+    private fun settledDump(device: UiDevice, budget: WaitBudget, traverse: Boolean): Settle<ByteArray> {
         var seen: Dump? = null
         val settled = settled(
             budget,
             "hierarchy",
             {
-                val xml = dumpHierarchy(device)
+                val xml = dumpHierarchy(device, traverse)
                 // A byte-identical dump can only describe the same nodes, so a quiet screen is parsed once.
                 seen?.takeIf { it.xml.contentEquals(xml) } ?: Dump(xml, describe(xml)).also { seen = it }
             },
@@ -1563,11 +1572,16 @@ class ResidentServerTest {
      * check skips the [XmlPullParser] walk on a screen that has genuinely gone idle, rather than paying
      * it on every settle attempt.
      */
-    private fun settledActBounds(device: UiDevice, want: List<String>, budget: WaitBudget): List<Rect> {
+    private fun settledActBounds(
+        device: UiDevice,
+        want: List<String>,
+        budget: WaitBudget,
+        traverse: Boolean,
+    ): List<Rect> {
         var seenXml: ByteArray? = null
         var seenBounds = emptyList<Rect>()
         return settled(budget, "act bounds", {
-            val xml = dumpHierarchy(device)
+            val xml = dumpHierarchy(device, traverse)
             if (seenXml?.contentEquals(xml) != true) {
                 seenBounds = matchingBounds(xml, want)
                 seenXml = xml
@@ -1597,8 +1611,171 @@ class ResidentServerTest {
         }
     }
 
-    private fun dumpHierarchy(device: UiDevice): ByteArray =
-        ByteArrayOutputStream().also { device.dumpWindowHierarchy(it) }.toByteArray()
+    private fun dumpHierarchy(device: UiDevice, traverse: Boolean): ByteArray =
+        ByteArrayOutputStream().also {
+            if (traverse) writeTraversedHierarchy(device, it) else device.dumpWindowHierarchy(it)
+        }.toByteArray()
+
+    /**
+     * Whether this request asked for the direct tree read (BE-0537): `read=traverse`. Anything else,
+     * or no parameter, keeps [UiDevice.dumpWindowHierarchy], so an older host reads exactly as before.
+     */
+    private fun readsByTraversal(target: String): Boolean = paramOf(target, "read") == "traverse"
+
+    /**
+     * Write the hierarchy by walking [AccessibilityNodeInfo] directly (BE-0537), producing the XML
+     * [UiDevice.dumpWindowHierarchy] writes without that call's two idle waits.
+     *
+     * The format is the platform dumper's, reproduced from `uiautomator` 2.3.0's
+     * `AccessibilityNodeInfoDumper`: the same serializer settings, the same attribute names in the
+     * same order, the same set of roots in the same order, the same skipping of invisible children
+     * and the same XML-illegal-character replacement. `parse_hierarchy` therefore reads this body
+     * unchanged, and the equivalence test compares the elements the host builds from both reads.
+     *
+     * The walk fetches every child through [childOf], the one place a later unit passes prefetch
+     * flags to.
+     */
+    private fun writeTraversedHierarchy(device: UiDevice, out: OutputStream) {
+        val serializer = Xml.newSerializer()
+        serializer.setFeature("http://xmlpull.org/v1/doc/features.html#indent-output", true)
+        serializer.setOutput(out, "UTF-8")
+        serializer.startDocument("UTF-8", true)
+        serializer.startTag("", "hierarchy")
+        serializer.attribute("", "rotation", device.displayRotation.toString())
+        val width = device.displayWidth
+        val height = device.displayHeight
+        // Every root is written with index 0, as the platform dumper does; only a child carries its
+        // position among its siblings.
+        for (root in windowRoots(InstrumentationRegistry.getInstrumentation().uiAutomation)) {
+            writeNode(root, serializer, 0, width, height)
+        }
+        serializer.endTag("", "hierarchy")
+        serializer.endDocument()
+    }
+
+    /**
+     * The roots the platform dumper walks: the active window's, then every window's. It collects them
+     * in a default [HashSet] and iterates that, so the order is the set's, not the window list's;
+     * the same collection here is what keeps the two bodies' node order equal.
+     */
+    private fun windowRoots(automation: UiAutomation): Array<AccessibilityNodeInfo> {
+        val roots = HashSet<AccessibilityNodeInfo>()
+        automation.rootInActiveWindow?.let { roots.add(it) }
+        for (window in windowsOf(automation)) {
+            val root = window.root
+            if (root == null) {
+                Log.w(TAG, "Skipping null root node for window: $window")
+            } else {
+                roots.add(root)
+            }
+        }
+        return roots.toTypedArray()
+    }
+
+    /** Every window on every display from API 30, as the platform dumper lists them. */
+    private fun windowsOf(automation: UiAutomation): List<AccessibilityWindowInfo> {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return automation.windows
+        val all = automation.windowsOnAllDisplays
+        return (0 until all.size()).flatMap { all.valueAt(it) }
+    }
+
+    private fun childOf(node: AccessibilityNodeInfo, index: Int): AccessibilityNodeInfo? = node.getChild(index)
+
+    private fun writeNode(node: AccessibilityNodeInfo, serializer: XmlSerializer, index: Int, width: Int, height: Int) {
+        serializer.startTag("", "node")
+        if (!nafExcludedClass(node) && !nafCheck(node)) serializer.attribute("", "NAF", true.toString())
+        serializer.attribute("", "index", index.toString())
+        serializer.attribute("", "text", xmlSafe(node.text))
+        serializer.attribute("", "resource-id", xmlSafe(node.viewIdResourceName))
+        serializer.attribute("", "class", xmlSafe(node.className))
+        serializer.attribute("", "package", xmlSafe(node.packageName))
+        serializer.attribute("", "content-desc", xmlSafe(node.contentDescription))
+        serializer.attribute("", "checkable", node.isCheckable.toString())
+        serializer.attribute("", "checked", node.isChecked.toString())
+        serializer.attribute("", "clickable", node.isClickable.toString())
+        serializer.attribute("", "enabled", node.isEnabled.toString())
+        serializer.attribute("", "focusable", node.isFocusable.toString())
+        serializer.attribute("", "focused", node.isFocused.toString())
+        serializer.attribute("", "scrollable", node.isScrollable.toString())
+        serializer.attribute("", "long-clickable", node.isLongClickable.toString())
+        serializer.attribute("", "password", node.isPassword.toString())
+        serializer.attribute("", "selected", node.isSelected.toString())
+        serializer.attribute("", "visible-to-user", node.isVisibleToUser.toString())
+        serializer.attribute("", "bounds", visibleBounds(node, width, height).toShortString())
+        serializer.attribute("", "drawing-order", node.drawingOrder.toString())
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            serializer.attribute("", "hint", xmlSafe(node.hintText))
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            serializer.attribute("", "display-id", (node.window?.displayId ?: 0).toString())
+        }
+        for (i in 0 until node.childCount) {
+            val child = childOf(node, i)
+            if (child == null) {
+                Log.i(TAG, "Null child $i/${node.childCount}, parent: $node")
+            } else if (child.isVisibleToUser) {
+                writeNode(child, serializer, i, width, height)
+            } else {
+                Log.i(TAG, "Skipping invisible child: $child")
+            }
+        }
+        serializer.endTag("", "node")
+    }
+
+    /**
+     * The node's screen bounds clipped to the display, then to its window: the platform helper's
+     * `getVisibleBoundsInScreen` with its scrollable-ancestor clipping off, which is how the dumper
+     * calls it. `Rect.intersect` leaves a rect with no overlap unchanged, as it does there.
+     */
+    private fun visibleBounds(node: AccessibilityNodeInfo, width: Int, height: Int): Rect {
+        val bounds = Rect().also { node.getBoundsInScreen(it) }
+        bounds.intersect(Rect(0, 0, width, height))
+        node.window?.let { window ->
+            bounds.intersect(Rect().also { window.getBoundsInScreen(it) })
+        }
+        return bounds
+    }
+
+    /** The dumper's text rule: null is empty, and characters XML 1.0 forbids become a dot. */
+    private fun xmlSafe(value: CharSequence?): String {
+        if (value == null) return ""
+        val clean = StringBuilder(value.length)
+        for (c in value) {
+            clean.append(if (isXmlIllegal(c)) '.' else c)
+        }
+        return clean.toString()
+    }
+
+    // The ranges are inclusive, as the 2.3.0 bytecode compares them (`c <= 8` replaces, `c < 1` keeps),
+    // not strict as its source comment's W3C ranges would suggest.
+    private fun isXmlIllegal(c: Char): Boolean = c.code.let {
+        it in 1..8 || it in 11..12 || it in 14..31 || it in 127..132 || it in 134..159 || it in 64976..64991
+    }
+
+    /** The dumper's classes whose children routinely carry no text, so a missing label is no defect. */
+    private fun nafExcludedClass(node: AccessibilityNodeInfo): Boolean {
+        val name = xmlSafe(node.className)
+        return NAF_EXCLUDED_CLASSES.any { name.endsWith(it) }
+    }
+
+    /**
+     * The dumper's "not accessibility friendly" check: a clickable, enabled node with neither text
+     * nor description is friendly only when a descendant carries one.
+     */
+    private fun nafCheck(node: AccessibilityNodeInfo): Boolean {
+        val unlabelled = node.isClickable && node.isEnabled &&
+            xmlSafe(node.contentDescription).isEmpty() && xmlSafe(node.text).isEmpty()
+        return !unlabelled || childNafCheck(node)
+    }
+
+    private fun childNafCheck(node: AccessibilityNodeInfo): Boolean {
+        for (i in 0 until node.childCount) {
+            val child = childOf(node, i) ?: continue
+            if (xmlSafe(child.contentDescription).isNotEmpty() || xmlSafe(child.text).isNotEmpty()) return true
+            if (childNafCheck(child)) return true
+        }
+        return false
+    }
 
     private fun respond(
         out: OutputStream,
@@ -1812,6 +1989,14 @@ class ResidentServerTest {
         // The most any one idle wait may take. A screen that is not idle after a second will not be
         // idle after ten for this request's purposes; the budget is better left for the mark.
         const val IDLE_WAIT_MS = 1_000L
+
+        // Classes the platform dumper never flags as lacking an accessibility label (BE-0537).
+        val NAF_EXCLUDED_CLASSES = listOf(
+            "android.widget.GridView",
+            "android.widget.GridLayout",
+            "android.widget.ListView",
+            "android.widget.TableLayout",
+        )
 
         // `dumpWindowHierarchy` waits for idle this many times inside itself (measured: see
         // [WaitBudget]), so a dump's share of what is left is divided by it.

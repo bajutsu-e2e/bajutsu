@@ -187,6 +187,7 @@ def probe_screen(
             device_mode=web.device_mode,
             viewport=web.viewport,
             device_scale_factor=web.device_scale_factor,
+            id_attributes=web.id_attributes,
         )
         try:
             driver.navigate()

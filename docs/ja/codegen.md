@@ -216,11 +216,11 @@ test.describe('Components', () => {
 
 | `Selector` フィールド | Playwright ロケータ |
 |---|---|
-| `id` | `page.getByTestId('…')`（`data-testid` の規約） |
+| `id` | `page.getByTestId('…')`（`data-testid` の規約）。`driver.idAttributes`（BE-0543）にデフォルト以外のリストを指定すると、リストにあるすべての属性を対象にした CSS ロケータ（例：`page.locator('[data-testid="x"], [id="x"]')`） |
 | `label`（単独） | `page.getByText('…', { exact: true })` |
 | `label` + `traits` | `page.getByRole(role, { name: '…', exact: true })` |
 | `traits`（単独） | `page.getByRole('button')` |
-| `idMatches`（fnmatch glob） | `data-testid` の CSS 属性セレクタ。`prefix*` → `[…^="prefix"]`、`*suffix` → `[…$="suffix"]`、`*sub*` → `[…*="sub"]`。内側の `*`、`?`、`[…]` クラスは `// TODO` |
+| `idMatches`（fnmatch glob） | `data-testid`（`driver.idAttributes` を指定したときはリストにあるすべての属性）の CSS 属性セレクタ。`prefix*` → `[…^="prefix"]`、`*suffix` → `[…$="suffix"]`、`*sub*` → `[…*="sub"]`。内側の `*`、`?`、`[…]` クラスは `// TODO` |
 | `labelMatches` | `page.getByText(/regex/)`（JS の RegExp。DSL の `re.search` の意味論に合わせる） |
 | `index` | `.nth(<index>)` でロケータを絞る |
 | `value` / `within` | AND 制約としては未対応で `// TODO` |

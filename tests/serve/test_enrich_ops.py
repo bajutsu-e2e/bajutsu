@@ -10,8 +10,10 @@ from typing import Any
 
 import pytest
 from _shared import project
+from conftest import FakeBackend, FakeBlock
 
 from bajutsu.common.agents.protocols import EnrichmentProposal, StepContext
+from bajutsu.common.ai.base import TextPart
 from bajutsu.common.config import Effective, IosConfig
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.fake import FakeDriver
@@ -157,6 +159,141 @@ def test_start_enrich_rebases_app_path_against_state_cwd(tmp_path: Path) -> None
     ios = seen[0].platform_config
     assert isinstance(ios, IosConfig)
     assert ios.app_path == str(app_dir)
+
+
+# ---------------------------------------------------------------------------
+# Redaction of the model request
+# ---------------------------------------------------------------------------
+
+
+class _StoredSecrets:
+    """A secret store that keeps its values out of the environment, as a database store does."""
+
+    def values_for_job(self) -> dict[str, str]:
+        return {"STORED_PW": "stored-hunter2"}
+
+
+def _element(identifier: str, label: str, value: str | None) -> base.Element:
+    return {
+        "identifier": identifier,
+        "label": label,
+        "traits": ["staticText"],
+        "value": value,
+        "frame": (0.0, 0.0, 320.0, 44.0),
+        "nativeZ": None,
+    }
+
+
+def test_start_enrich_masks_configured_values_in_the_model_request(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The real enrichment agent, with only the transport faked: every `redact` setting and declared
+    # secret has to be gone from what the model receives, on screen and in the scenario text alike.
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
+    monkeypatch.setenv("ENV_PW", "env-hunter2")
+    monkeypatch.delenv("STORED_PW", raising=False)
+    backend = FakeBackend(FakeBlock("propose_assertions", {"assertions": [], "reason": "ok"}))
+    monkeypatch.setattr("bajutsu.common.agents.claude_backed.create_backend", lambda **_kw: backend)
+    scn_dir = tmp_path / "scenarios"
+    scn_dir.mkdir()
+    (scn_dir / "smoke.yaml").write_text(
+        "- name: alpha\n"
+        "  from: log in with env-hunter2\n"
+        "  steps:\n"
+        "    - type: { text: stored-hunter2, into: { id: home.field } }\n",
+        encoding="utf-8",
+    )
+    cfg = tmp_path / "bajutsu.config.yaml"
+    cfg.write_text(
+        "targets:\n"
+        "  demo:\n"
+        "    platform: ios\n"
+        "    subject: {id: com.example.demo}\n"
+        f"    paths: {{scenarios: {scn_dir}}}\n"
+        "    evidence:\n"
+        "      secrets: [ENV_PW, STORED_PW]\n"
+        "      redact: {labels: [Card Number], fields: [session]}\n",
+        encoding="utf-8",
+    )
+    runs = tmp_path / "runs"
+    runs.mkdir()
+    state = ServeState(runs_dir=runs, config=cfg, scenarios_dir=scn_dir, cwd=tmp_path)
+    state.secrets = _StoredSecrets()  # type: ignore[assignment]
+    screen = [
+        _element("home.field", "Field", "env-hunter2 / stored-hunter2"),
+        _element("home.card", "Card Number", "4111-card"),
+        _element("home.url", "Link", "https://example.com/?session=abc123"),
+    ]
+
+    _payload, status = ops.start_enrich(
+        state,
+        {"target": "demo", "scenario": "smoke.yaml"},
+        driver_factory=lambda _e, _b, _u: (FakeDriver(screen), lambda: None),
+    )
+
+    assert status == 200
+    [request] = backend.requests
+    sent = "\n".join(
+        part.text for m in request.messages for part in m.content if isinstance(part, TextPart)
+    )
+    assert "home.card" in sent  # the screen did reach the model, so the absences below mean masking
+    for secret in ("env-hunter2", "stored-hunter2", "4111-card", "abc123"):
+        assert secret not in sent
+
+
+def test_start_enrich_restores_a_pattern_match_in_the_proposal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # `redact.patterns` (BE-0539): the model sees a numbered placeholder, so what it proposes against
+    # that placeholder has to name the real value again before the author reads it.
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
+    backend = FakeBackend(
+        FakeBlock(
+            "propose_assertions",
+            {
+                "assertions": [
+                    {"id": "home.acct", "check": "valueEquals", "text": "[masked:acct#1]"}
+                ],
+                "reason": "the account number is shown",
+            },
+        )
+    )
+    monkeypatch.setattr("bajutsu.common.agents.claude_backed.create_backend", lambda **_kw: backend)
+    scn_dir = tmp_path / "scenarios"
+    scn_dir.mkdir()
+    (scn_dir / "smoke.yaml").write_text(
+        "- name: alpha\n  steps:\n    - tap: { id: home.acct }\n", encoding="utf-8"
+    )
+    cfg = tmp_path / "bajutsu.config.yaml"
+    cfg.write_text(
+        "targets:\n"
+        "  demo:\n"
+        "    platform: ios\n"
+        "    subject: {id: com.example.demo}\n"
+        f"    paths: {{scenarios: {scn_dir}}}\n"
+        "    evidence:\n"
+        "      redact:\n"
+        "        patterns: [{name: acct, regex: 'AC-[0-9]+'}]\n",
+        encoding="utf-8",
+    )
+    runs = tmp_path / "runs"
+    runs.mkdir()
+    state = ServeState(runs_dir=runs, config=cfg, scenarios_dir=scn_dir, cwd=tmp_path)
+    screen = [_element("home.acct", "Account", "AC-12345")]
+
+    payload, status = ops.start_enrich(
+        state,
+        {"target": "demo", "scenario": "smoke.yaml"},
+        driver_factory=lambda _e, _b, _u: (FakeDriver(screen), lambda: None),
+    )
+
+    assert status == 200
+    [request] = backend.requests
+    sent = "\n".join(
+        part.text for m in request.messages for part in m.content if isinstance(part, TextPart)
+    )
+    assert "[masked:acct#1]" in sent and "AC-12345" not in sent
+    assert payload["expect"][0]["value"]["equals"] == "AC-12345"
 
 
 # ---------------------------------------------------------------------------

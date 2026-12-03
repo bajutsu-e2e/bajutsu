@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 from .delivery import SnapshotFor, start_delivery_loop
 from .github_check import GitHubCheckAdapter
-from .group_sink import GITHUB_CHECK
+from .group_sink import GITHUB_CHECK, public_url
 from .snapshot import group_snapshot
 
 if TYPE_CHECKING:
@@ -28,7 +28,9 @@ def start_group_notify(state: ServeState, env: Mapping[str, str]) -> threading.T
         return None
     adapters = {
         GITHUB_CHECK: GitHubCheckAdapter(
-            token_for=lambda repo: _app_token(env, repo), app_id=env.get("BAJUTSU_GITHUB_APP_ID")
+            token_for=lambda repo: _app_token(env, repo),
+            app_id=env.get("BAJUTSU_GITHUB_APP_ID"),
+            public_url=public_url(env),
         )
     }
     return start_delivery_loop(

@@ -142,7 +142,7 @@ XCUITest バックエンドでは、解決できた対象の frame の中心が�
 
 adb（Android）、playwright（web）、fake ドライバは semantic tap を持たないため、いずれも**常に `query()` で候補数を検証してから**操作し、確定した要素の frame 中心をタップします。XCUITest も同じ検証を経てから、座標ではなく識別子を指定して直接タップします。すべてのアクションが同じ `resolve_unique` を通るため、「曖昧なら失敗」の挙動はすべてのバックエンドで同一です（各ドライバの `tap` 実装は [drivers](drivers.md) を参照してください）。
 
-`id` は各バックエンドが自分自身のアクセシビリティ id から取得します。XCUITest は `accessibilityIdentifier`、adb は `resource-id`（パッケージ接頭辞を除去）、web は `data-testid` です。いずれも `Element.identifier` に正規化されるため、`id` セレクタは正規化形に対して直接解決できます。
+`id` は各バックエンドが自分自身のアクセシビリティ id から取得します。XCUITest は `accessibilityIdentifier`、adb は `resource-id`（パッケージ接頭辞を除去）、web は `data-testid` です。web で `driver.idAttributes`（BE-0543）を指定すると、リストで最初に見つかった属性です。いずれも `Element.identifier` に正規化されるため、`id` セレクタは正規化形に対して直接解決できます。
 
 ## 別言語（Swift・Kotlin）への移植契約
 

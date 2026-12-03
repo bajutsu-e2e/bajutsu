@@ -17,6 +17,7 @@ from bajutsu.common.config.accessors import (
     require_web,
     web_base_url,
     web_engine,
+    web_id_attributes,
     xcuitest_pins_runner,
     xcuitest_targets_real_device,
 )
@@ -102,6 +103,7 @@ __all__ = [
     "unknown_target",
     "web_base_url",
     "web_engine",
+    "web_id_attributes",
     "xcuitest_pins_runner",
     "xcuitest_targets_real_device",
 ]

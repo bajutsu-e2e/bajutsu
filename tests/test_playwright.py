@@ -23,7 +23,11 @@ from bajutsu.common.drivers.dom import (
     parse_dom_with_attributes,
 )
 from bajutsu.common.drivers.playwright import PlaywrightDriver, _Started
-from bajutsu.common.drivers.playwright._functions import _FRAME_ATTRIBUTE_QUERY_JS, _FRAME_QUERY_JS
+from bajutsu.common.drivers.playwright._functions import (
+    _FRAME_ATTRIBUTE_QUERY_JS,
+    _FRAME_QUERY_JS,
+    _call_script,
+)
 
 
 def _one(driver: base.Driver, sel: base.Selector, name: str) -> str | None:
@@ -2158,7 +2162,10 @@ def test_attribute_query_js_is_the_query_walk_plus_one_field() -> None:
     # Derived from QUERY_JS, so the walk `resolve_unique` sees cannot drift from the query's.
     field = " attributes: attrs.map((a) => el.getAttribute(a)),"
     assert ATTRIBUTE_QUERY_JS.count(field) == 2
-    assert ATTRIBUTE_QUERY_JS.replace(field, "").replace("(attrs) => {", "() => {", 1) == QUERY_JS
+    assert (
+        ATTRIBUTE_QUERY_JS.replace(field, "").replace("(attrs, idAttrs) => {", "(idAttrs) => {", 1)
+        == QUERY_JS
+    )
 
 
 def test_parse_dom_with_attributes_keeps_empty_apart_from_missing() -> None:
@@ -2291,3 +2298,47 @@ def test_select_option_through_the_owning_label_takes_the_labels_control() -> No
     assert "tie.control" in select_js
     (record,) = drv.drain_actuations().records
     assert record.substitution == "owningLabel"
+
+
+# --- id attributes (BE-0543) ----------------------------------------------------------------------
+
+
+def test_default_id_attributes_send_the_query_unchanged() -> None:
+    drv, page = _driver([_rec(identifier="a", role="button", frame=[0, 0, 10, 10])])
+    drv.query()
+    assert page.evaluated[-1] == QUERY_JS  # no argument: the page script defaults to data-testid
+
+
+def test_custom_id_attributes_reach_the_page_query() -> None:
+    page = _FakePage([_rec(identifier="a", role="button", frame=[0, 0, 10, 10])])
+    drv = PlaywrightDriver("http://app.test/", page=page, id_attributes=["data-testid", "id"])
+    drv.query()
+    assert page.evaluated[-1] == f'() => ({QUERY_JS})(["data-testid", "id"])'
+
+
+def test_custom_id_attributes_reach_the_attribute_query_and_the_hit_test() -> None:
+    page = _FakePage([_rec(identifier="a", role="a", attributes=["/x"], frame=[0, 0, 10, 10])])
+    drv = PlaywrightDriver("http://app.test/", page=page, id_attributes=["id"])
+    drv.read_attributes([({"id": "a"}, "href")])
+    assert page.evaluated[-1] == f'() => ({ATTRIBUTE_QUERY_JS})(["href"], ["id"])'
+    el = drv.query()[0]
+    page.evaluated.clear()
+    page.evaluate_returns = [{"ok": True, "cover": None, "rect": None, "viaLabel": False}]
+    drv._point_hits((5.0, 5.0), el)
+    hit = page.evaluated[-1]
+    assert 'const idAttrs = ["id"];' in hit
+    assert "idOf(node) === identifier" in hit
+
+
+def test_custom_id_attributes_reach_the_iframe_walk() -> None:
+    ids = ["data-testid", "id"]
+    child = _FakeChildFrame([], _FakeIframeHost([100, 50, 200, 150]))
+    child.evaluate_returns = [{"crossOrigin": False, "records": []}] * 2
+    page = _FramedPage([], [child])
+    drv = PlaywrightDriver("http://app.test/", page=page, id_attributes=ids)
+    drv.query()
+    drv.read_attributes([({"id": "a"}, "href")])
+    assert child.evaluated == [
+        _call_script(_FRAME_QUERY_JS, ids),
+        _call_script(_FRAME_ATTRIBUTE_QUERY_JS, ["href"], ids),
+    ]

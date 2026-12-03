@@ -8,7 +8,7 @@ from typing import Any
 
 from pydantic import Field, ValidationError, model_validator
 
-from bajutsu.common.scenario import Interrupt, RenderSettle, tip_kit_entry
+from bajutsu.common.scenario import Assertion, Interrupt, RenderSettle, tip_kit_entry
 from bajutsu.common.scenario.step_walk import nested_steps
 
 from ._model import _Model
@@ -105,6 +105,16 @@ def _validated(where: str, validate: Callable[[], _Model]) -> _Model:
         ) from None
 
 
+def _interrupt_assertions(entry: Interrupt) -> list[Assertion]:
+    """Every assertion an interrupt polls or runs: its condition and its recovery steps' checks."""
+    conditions = [entry.condition]
+    for step in nested_steps(entry.steps):
+        conditions.extend(step.assert_ or [])
+        if step.if_ is not None:
+            conditions.append(step.if_.condition)
+    return conditions
+
+
 class TargetConfig(_Model):
     """One app's config under `targets.<name>`, after `defaults` has been merged into it.
 
@@ -137,15 +147,27 @@ class TargetConfig(_Model):
         for i, entry in enumerate(self.hooks.interrupts):
             if not isinstance(entry, Interrupt):
                 continue
-            conditions = [entry.condition]
-            for step in nested_steps(entry.steps):
-                conditions.extend(step.assert_ or [])
-                if step.if_ is not None:
-                    conditions.append(step.if_.condition)
+            conditions = _interrupt_assertions(entry)
             if any(a.attribute is not None for a in conditions):
                 raise ValueError(
                     f"hooks.interrupts[{i}]: an `attribute` assertion needs a web target; "
                     f"platform {self.platform!r} cannot read an HTML attribute (BE-0466)"
+                )
+        return self
+
+    @model_validator(mode="after")
+    def _no_full_page_in_interrupts(self) -> TargetConfig:
+        # Refused on every platform, not only off the web (BE-0536): the per-kind narrowing and the
+        # multi-kind refusal both read the scenario alone, and this keeps either from needing the
+        # config's interrupts as well.
+        for i, entry in enumerate(self.hooks.interrupts):
+            if not isinstance(entry, Interrupt):
+                continue
+            conditions = _interrupt_assertions(entry)
+            if any(a.visual is not None and a.visual.full_page for a in conditions):
+                raise ValueError(
+                    f"hooks.interrupts[{i}]: a visual assertion with `fullPage: true` cannot sit in "
+                    "a target's interrupts; put it in the scenario (BE-0536)"
                 )
         return self
 

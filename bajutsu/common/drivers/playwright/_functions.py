@@ -6,13 +6,18 @@ import functools
 import json
 import math
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING, Any, cast
 
 from bajutsu.common.backend_cli import simctl
 from bajutsu.common.devices.browsers import browser_launch
 from bajutsu.common.drivers import base
-from bajutsu.common.drivers.dom import ATTRIBUTE_QUERY_JS, QUERY_JS, parse_dom_with_attributes
+from bajutsu.common.drivers.dom import (
+    ATTRIBUTE_QUERY_JS,
+    DEFAULT_ID_ATTRIBUTES,
+    QUERY_JS,
+    parse_dom_with_attributes,
+)
 
 from ._frame_scope import _FrameScope
 from ._page import _Page
@@ -184,21 +189,46 @@ _IFRAME_CONTENT_BOX_JS = """
 # `window.top.document` throws across an origin boundary, which also tells two opaque origins apart
 # (a `data:` iframe in an `about:blank` page): both report `location.origin` as the string "null".
 _FRAME_QUERY_JS = f"""
-() => {{
+(idAttrs) => {{
   let crossOrigin = false;
   try {{ void window.top.document; }} catch (e) {{ crossOrigin = true; }}
-  return {{crossOrigin, records: ({QUERY_JS})()}};
+  return {{crossOrigin, records: ({QUERY_JS})(idAttrs)}};
 }}
 """
 
 # `_FRAME_QUERY_JS` reading the named attributes per record (BE-0466), for `_iframe_records`.
 _FRAME_ATTRIBUTE_QUERY_JS = f"""
-(attrs) => {{
+(attrs, idAttrs) => {{
   let crossOrigin = false;
   try {{ void window.top.document; }} catch (e) {{ crossOrigin = true; }}
-  return {{crossOrigin, records: ({ATTRIBUTE_QUERY_JS})(attrs)}};
+  return {{crossOrigin, records: ({ATTRIBUTE_QUERY_JS})(attrs, idAttrs)}};
 }}
 """
+
+
+def _call_script(fn: str, *args: Any) -> str:
+    """`fn`, a function expression, as a script that calls it with `args` (JSON-encoded)."""
+    return f"() => ({fn})({', '.join(json.dumps(a) for a in args)})"
+
+
+def _id_args(id_attributes: Sequence[str]) -> tuple[list[str], ...]:
+    """The trailing script arguments that select the id attributes: none for the default list.
+
+    The page scripts default to `data-testid` themselves, so a target that never set `idAttributes`
+    sends the very script it always did (BE-0543).
+    """
+    return () if tuple(id_attributes) == DEFAULT_ID_ATTRIBUTES else (list(id_attributes),)
+
+
+def query_script(id_attributes: Sequence[str]) -> str:
+    """The expression that reads the main document's elements under `id_attributes`."""
+    extra = _id_args(id_attributes)
+    return _call_script(QUERY_JS, *extra) if extra else QUERY_JS
+
+
+def attribute_query_script(names: list[str], id_attributes: Sequence[str]) -> str:
+    """The expression that reads the main document's elements with each of `names` (BE-0466)."""
+    return _call_script(ATTRIBUTE_QUERY_JS, names, *_id_args(id_attributes))
 
 
 def _intersect(a: base.Frame, b: base.Frame | None) -> base.Frame | None:
@@ -216,13 +246,17 @@ def _intersect(a: base.Frame, b: base.Frame | None) -> base.Frame | None:
     return (x, y, right - x, bottom - y)
 
 
-def _iframe_elements(page: _Page) -> list[tuple[base.Element, _FrameScope]]:
+def _iframe_elements(
+    page: _Page, id_attributes: Sequence[str] = DEFAULT_ID_ATTRIBUTES
+) -> list[tuple[base.Element, _FrameScope]]:
     """Every iframe's elements (nested ones included), framed in main-page CSS pixels."""
-    return [(el, scope) for el, scope, _ in _iframe_records(page)]
+    return [(el, scope) for el, scope, _ in _iframe_records(page, None, id_attributes)]
 
 
 def _iframe_records(
-    page: _Page, attributes: list[str] | None = None
+    page: _Page,
+    attributes: list[str] | None = None,
+    id_attributes: Sequence[str] = DEFAULT_ID_ATTRIBUTES,
 ) -> list[tuple[base.Element, _FrameScope, list[str | None]]]:
     """Every iframe's elements, each with its frame and the `attributes` read for it (BE-0466).
 
@@ -240,11 +274,11 @@ def _iframe_records(
     if main is None:
         return []
     out: list[tuple[base.Element, _FrameScope, list[str | None]]] = []
-    script = (
-        _FRAME_QUERY_JS
-        if attributes is None
-        else f"() => ({_FRAME_ATTRIBUTE_QUERY_JS})({json.dumps(attributes)})"
-    )
+    ids = _id_args(id_attributes)
+    if attributes is None:
+        script = _call_script(_FRAME_QUERY_JS, *ids) if ids else _FRAME_QUERY_JS
+    else:
+        script = _call_script(_FRAME_ATTRIBUTE_QUERY_JS, attributes, *ids)
 
     def walk(
         frame: Any,

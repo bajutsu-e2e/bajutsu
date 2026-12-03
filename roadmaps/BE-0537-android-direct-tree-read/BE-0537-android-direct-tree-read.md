@@ -7,8 +7,9 @@
 |---|---|
 | Proposal | [BE-0537](BE-0537-android-direct-tree-read.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0537") |
+| Implementing PR | [#2709](https://github.com/bajutsu-e2e/bajutsu/pull/2709) (unit 2) |
 | Topic | Platform support |
 | Related | [BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md), [BE-0245](../BE-0245-adb-resident-uiautomator-server/BE-0245-adb-resident-uiautomator-server.md), [BE-0332](../BE-0332-read-lag-barrier/BE-0332-read-lag-barrier.md), [BE-0355](../BE-0355-native-z-position/BE-0355-native-z-position.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md) |
 <!-- /BE-METADATA -->
@@ -165,8 +166,10 @@ as delivered here. The removal of the XML round trip stays with BE-0410. Add rec
 - **No change to the wire format.** The body stays XML, so `parse_hierarchy` stays unchanged. BE-0408
   owns any new format between the driver and the device.
 - **No change to screenshots or input.** Both stay on their current paths.
-- **No change to typing or to the picker path.** Their idle waits guard input focus and picker rows.
-  Neither returns a tree.
+- **No change to typing or to the picker's waits.** Their idle waits guard input focus and picker rows.
+  Typing returns no tree, so it has nothing to switch. The picker's reply does carry a tree.
+  That tree follows `read=traverse`, so every body in a run comes from one writer. The picker's own
+  bounds lookup stays on the dump.
 
 ## Alternatives considered
 
@@ -186,12 +189,21 @@ as delivered here. The removal of the XML round trip stays with BE-0410. Add rec
 > (oldest first), linking the PRs.
 
 - [ ] Unit 1 — baseline by stage, including the zero-idle-timeout variant.
-- [ ] Unit 2 — the traversal writer on both paths, with the opt-in and the equivalence test.
+- [x] Unit 2 — the traversal writer on both paths, with the opt-in and the equivalence test.
 - [ ] Unit 3 — prefetch flags on API level 33 and later, the cache drop, and the added API levels.
 - [ ] Unit 4 — the read-mark gate on the `scroll` step.
 - [ ] Unit 5 — the idle waits dropped on the traversal path, behind the same gate.
 - [ ] Unit 6 — the default flip, with `read=dump` kept for one release.
 - [ ] Unit 7 — `docs/architecture.md` and its mirror, plus the cross-links to BE-0407 and BE-0410.
+
+Log:
+
+- [#2709](https://github.com/bajutsu-e2e/bajutsu/pull/2709) — Unit 2. Added the traversal writer to the resident server, selected per request by
+  `read=traverse` on `GET /source` and `POST /act` (the picker path stays on the dump). The driver sends
+  the parameter when the environment variable `BAJUTSU_ADB_TREE_READ` equals `traverse`. An on-device test reads two fixed screens
+  both ways and requires equal node attributes, equal elements, and the same window order. It found one
+  divergence, now fixed: the platform dumper writes every window root with `index` 0. The conformance
+  target now runs a second time on the traversal path; that step has not yet run on a clean emulator.
 
 ## References
 
