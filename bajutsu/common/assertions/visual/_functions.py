@@ -390,6 +390,13 @@ def _full_page_view(
         cast(base.Element, {**ie.element, "frame": ie.frame, "unmappable": ie.unmappable})
         for ie in cap.elements
     ]
+    for r in a.exclude or []:
+        if isinstance(r, SelectorRegion) and "css" in r.selector.as_selector():
+            return fail(
+                f"exclude selector {sel_str(r.selector)} uses `css`: a css match is read from the "
+                "viewport, so the full-page capture cannot place it. Use a tree selector, or an "
+                "{ x, y, w, h } rectangle"
+            )
     masks_or_result = _resolve_masks(a, elements, (1.0, 1.0), None, detail, None, path)
     if isinstance(masks_or_result, AssertionResult):
         return masks_or_result

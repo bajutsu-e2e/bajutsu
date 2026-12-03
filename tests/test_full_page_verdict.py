@@ -338,3 +338,9 @@ def test_a_mask_over_a_fractionally_placed_scroller_still_covers_it(env: _Env) -
         exclude=[{"selector": {"id": "shell"}}],
     )
     assert r.ok, r.reason
+
+
+def test_a_css_exclude_selector_fails_with_a_named_reason(env: _Env) -> None:
+    env.baseline(_page())
+    r = env.check(_Provider(_page(), _cap([])), exclude=[{"selector": {"css": ".sidebar"}}])
+    assert not r.ok and "uses `css`" in r.reason
