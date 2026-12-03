@@ -8,7 +8,7 @@
 .PHONY: build server-apk test-apk wrapper clean
 
 HERE := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
-GRADLEW := $(HERE)/gradlew
+GRADLEW := $(abspath $(HERE)/../scripts/gradle_retry_429.sh) $(HERE)/gradlew
 
 # Both artefacts: the host app APK plus the instrumentation (androidTest) APK that carries the
 # resident server. bajutsu installs both, then keeps the server alive with `am instrument -w`.

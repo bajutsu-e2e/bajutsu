@@ -9,7 +9,9 @@
 	e2e-location-connect clean
 
 HERE := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
-GRADLEW := $(HERE)/gradlew
+# Every Gradle call goes through the 429 retry wrapper: shared CI runner IPs get rate limited by
+# Maven Central, which fails a cold resolution with `Received status code 429`. It retries only that.
+GRADLEW := $(abspath $(HERE)/../../../scripts/gradle_retry_429.sh) $(HERE)/gradlew
 ROOT   := $(abspath $(HERE)/../../..)
 CONFIG := $(HERE)/../showcase.config.yaml
 # The attached emulator/device serial; `booted` resolves to the first ready one (adb.resolve_serial).
