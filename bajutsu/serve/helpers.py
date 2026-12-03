@@ -32,7 +32,7 @@ from bajutsu.common.config import (
 from bajutsu.common.devices.id import is_valid_device_id
 from bajutsu.common.report.manifest import history_summary
 from bajutsu.common.run_meta.files import is_soft_deleted
-from bajutsu.common.scenario import load_scenario_file
+from bajutsu.common.scenario import Scenario, load_scenario_file
 from bajutsu.serve.capabilities import (
     device_requirements,
     kind_capability,
@@ -426,7 +426,14 @@ def merge_needs(*parts: dict[str, list[str]]) -> dict[str, list[str]]:
 
 
 def scenario_command_needs(
-    text: str | None, source: ConfigSource, *, tags: str = "", exclude: str = ""
+    text: str | None,
+    source: ConfigSource,
+    *,
+    tags: str = "",
+    exclude: str = "",
+    directory: Path | None = None,
+    config_dir: Path | None = None,
+    config_source: ConfigSource | None = None,
 ) -> dict[str, list[str]]:
     """The tokens the hook commands of scenario *text* need, each with why (BE-0501).
 
@@ -438,10 +445,15 @@ def scenario_command_needs(
         source: Where the scenario came from.
         tags: The run's `--tag` selection, comma separated.
         exclude: The run's `--exclude` selection, comma separated.
+        directory: The directory the scenario's refs resolve in; None when the server holds no tree
+            (storage-backed scenarios), so a `hooks` component cannot be read here.
+        config_dir: The directory a `hooks` component file must stay within (BE-0549).
+        config_source: Where the job's config came from, for a component file outside *directory*.
     """
     from bajutsu.common.capability.command_policy import command_requirement
     from bajutsu.common.capability.route_tokens import hook_command_needs
     from bajutsu.common.scenario import select_scenarios
+    from bajutsu.common.scenario.load_expanded import load_expanded_scenarios
 
     if text is None:
         return {}
@@ -451,6 +463,23 @@ def scenario_command_needs(
         return {}
     include, skip = ([t.strip() for t in raw.split(",") if t.strip()] for raw in (tags, exclude))
     selected = [s for s in select_scenarios(scenarios, include, skip) if s.hooks is not None]
+    applying = [s for s in selected if s.hooks is not None and s.hooks.use]
+    if applying and directory is not None and config_dir is not None:
+        # The run reads each component's own entries, so route by them rather than by the use list.
+        try:
+            expanded = load_expanded_scenarios(
+                directory / "scenario.yaml", directory, config_dir=config_dir, text=text
+            )
+        except (OSError, ValueError):
+            pass  # the run preflight judges the file; fall back to asking for command lines
+        else:
+            return merge_needs(
+                *(
+                    _expanded_hook_needs(s, source, directory, config_source)
+                    for s in select_scenarios(expanded, include, skip)
+                    if s.hooks is not None
+                )
+            )
     return merge_needs(
         *(
             hook_command_needs(entries, source, f"{s.name}: hooks.{list_name}")
@@ -458,15 +487,64 @@ def scenario_command_needs(
             if s.hooks is not None
             for list_name, entries in s.hooks.lists.items()
         ),
-        # A `hooks` component's commands live in a file the text alone cannot reach (BE-0512), so
-        # the job asks for a worker that runs this source's command lines rather than route by
-        # nothing. TODO(BE-0512): unit 5 reads the component to route by its own entries.
-        *(
-            {command_requirement(source): [f"{s.name}: hooks.use"]}
-            for s in selected
-            if s.hooks is not None and s.hooks.use
-        ),
+        # Without the component file, the job asks for a worker that runs this source's command
+        # lines rather than route by nothing.
+        *({command_requirement(source): [f"{s.name}: hooks.use"]} for s in applying),
     )
+
+
+def applies_hooks_component(*texts: str | None) -> bool:
+    """Whether any of the YAML *texts* applies a `hooks` component through a `hooks.use` list.
+
+    Read off the raw text, so it sees a target's `use` the config load has since expanded away.
+    Text that does not parse applies none: the run reports that itself.
+    """
+
+    def walk(node: object) -> bool:
+        if isinstance(node, dict):
+            hooks = node.get("hooks")
+            if isinstance(hooks, dict) and hooks.get("use"):
+                return True
+            return any(walk(v) for v in node.values())
+        if isinstance(node, list):
+            return any(walk(v) for v in node)
+        return False
+
+    for text in texts:
+        if text is None:
+            continue
+        try:
+            if walk(yaml.safe_load(text)):
+                return True
+        except yaml.YAMLError:
+            continue
+    return False
+
+
+def _expanded_hook_needs(
+    scenario: Scenario, source: ConfigSource, directory: Path, config_source: ConfigSource | None
+) -> dict[str, list[str]]:
+    """The tokens an expanded scenario's hook entries need, a component's under both its sources.
+
+    A component's command runs under the stricter mode of the applying file's source and its own
+    (BE-0512), so the job needs a worker that runs both: a file inside *directory* came with the
+    scenario, any other with the config.
+    """
+    from bajutsu.common.capability.route_tokens import hook_command_needs
+    from bajutsu.common.runner.hook_commands import component_of
+
+    assert scenario.hooks is not None
+    parts: list[dict[str, list[str]]] = []
+    for list_name, entries in scenario.hooks.lists.items():
+        where = f"{scenario.name}: hooks.{list_name}"
+        for entry in entries:
+            parts.append(hook_command_needs([entry], source, where))
+            component = component_of(entry)
+            if component is not None and config_source is not None:
+                inside = Path(component).resolve().is_relative_to(directory.resolve())
+                if not inside:
+                    parts.append(hook_command_needs([entry], config_source, where))
+    return merge_needs(*parts)
 
 
 def scenario_route_needs(

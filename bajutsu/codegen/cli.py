@@ -43,17 +43,23 @@ def codegen(
         raise typer.Exit(2)
     stem = Path(out).stem if out != "-" else scenario_path.stem
     try:
-        code, _filename = generate_test(emit, scenarios, stem, eff)
+        code, _filename = generate_test(
+            emit,
+            scenarios,
+            stem,
+            eff,
+            config_dir=Path(config).resolve().parent,
+            base=scenario_path.parent,
+        )
     except CodegenError as exc:
-        # The CLI keeps its own target hints, which name the config key to set.
-        if emit == "playwright":
+        # The cause is always printed; the CLI adds the config key to set for the two target causes.
+        typer.echo(str(exc))
+        if str(exc).startswith("playwright codegen needs a web target"):
             typer.echo(f"--emit playwright needs targets.{target_name}.subject.url (a web target)")
-        elif emit == "uiautomator":
+        elif str(exc).startswith("uiautomator codegen needs an Android target"):
             typer.echo(
                 f"--emit uiautomator needs targets.{target_name}.subject.id (an Android target)"
             )
-        else:
-            typer.echo(str(exc))
         raise typer.Exit(2) from exc
     if out == "-":
         typer.echo(code)

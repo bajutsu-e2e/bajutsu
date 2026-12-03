@@ -138,7 +138,7 @@ Scenario ::= {
   steps:           list(<Step>),            # required
   expect?:         list(<Assertion>),       # default []  — final checks
   cleanup?:        list(<CleanupRule>),     # default []  — teardown rules run once the verdict exists (BE-0392); each declared target's `hooks.cleanup` follow these
-  hooks?:          <ScenarioHooks>,         # external commands around this scenario, outside the app session (BE-0501): { beforeScenario?: list, afterScenario?: list }, each entry a target hook entry
+  hooks?:          <ScenarioHooks>,         # external commands around this scenario, outside the app session (BE-0501): { beforeScenario?: list, afterScenario?: list, use?: list(<HookUse>) }, each entry a target hook entry
   capturePolicy?:  list(<CaptureRule>),     # default []
   network?:        <Network>,
   mocks?:          list(<Mock>),            # default []
@@ -183,6 +183,29 @@ Preconditions ::= {
   },
   device?: { ios?: <IosDevice>, android?: <AndroidDevice> },  # keyed by destination; a block for an undriven platform has no effect
   inheritSetup?: boolean,                   # default true — false skips every declared target's `hooks.setup`; their cleanup still runs
+}
+
+# A `hooks` component a scenario or a target applies (BE-0512). `hook` resolves from the file that
+# holds the entry and must stay inside the config's directory. A scenario cannot apply a component
+# that holds `beforeRun` or `afterRun`.
+HookUse ::= {
+  hook:  string,                            # required — the component file
+  with?: map(string,any),                   # the values of the component's `params`
+  as?:   string,                            # alias that keeps two applications of one component apart
+  when?: { tags?: list(string), exclude?: list(string) },  # a tag condition for the whole application
+}
+
+# The component file itself: a single mapping, loaded separately from a scenario file. One of the
+# six lists must hold an entry. It takes no `interrupts` and no `sandbox`, and cannot apply another
+# `hooks` component.
+HookComponentFile ::= {
+  params?:         list(string),            # names a caller supplies, read as `${params.<name>}`
+  beforeRun?:      list(<HookEntry>),       # command entries, with the fields of a target's entry
+  beforeScenario?: list(<HookEntry>),
+  afterScenario?:  list(<HookEntry>),
+  afterRun?:       list(<HookEntry>),
+  setup?:          list(<Step>),            # as a scenario's `setup`; no `group`, no `setMocks`
+  cleanup?:        list(<CleanupRule>),     # as a scenario's `cleanup`
 }
 
 # The iOS device state a scenario applies; each field replaces the target's `runsOn.ios` value of the
@@ -717,10 +740,15 @@ The load pipeline (`cli/commands/run.py`) applies the layers deterministically, 
 ```
 load_scenarios        # parse + validate against this grammar
   → select_scenarios  # --tag / --exclude
+  → expand hooks.use   # a `hooks` component → command entries, setup and cleanup steps (${params.*})
   → expand_components  # `use` → component steps  (${params.*})
   → expand_data        # one scenario per row     (${row.*})
   → run               # the deterministic loop sees only expanded scenarios
 ```
+
+`hooks.use` expands first, so the steps a `hooks` component adds can themselves call a step
+component with `use`, and the step expansion that follows resolves them. Parameter substitution
+and the `${hooks.*}` aliasing both finish before the run loop starts.
 
 ---
 

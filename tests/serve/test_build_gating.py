@@ -374,7 +374,7 @@ def test_a_scenario_that_does_not_load_adds_no_command_need(text: str | None) ->
 
 
 def test_a_scenario_applying_a_hooks_component_asks_for_command_execution() -> None:
-    # The component's own entries sit in a file the text alone cannot reach (BE-0512).
+    # With no directory the server cannot read the component file, so the text alone asks for command lines (BE-0512).
     text = "- name: s\n  hooks: { use: [{ hook: ./seed.hook.yaml }] }\n  steps: [{ tap: { id: ok } }]\n"
     assert scenario_command_needs(text, "uploaded") == {
         command_requirement("uploaded"): ["s: hooks.use"]

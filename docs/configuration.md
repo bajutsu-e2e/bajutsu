@@ -187,7 +187,8 @@ The merge follows five rules:
   replace the inherited ones when the target writes any, a `systemAlert` entry replaces the
   inherited entry for the same prompt, and a `tipKit` entry replaces the inherited one. A target
   that adds one screen handler therefore keeps the prompts `defaults` answers. An empty
-  `hooks.interrupts: []` still clears every inherited entry.
+  `hooks.interrupts: []` still clears every inherited entry. `hooks.use` joins too, by component
+  ([below](#reusable-hooks-components-hooksuse-be-0512)).
 - A target may not write `null` on those union lists, nor on `evidence` or `evidence.redact`. The load fails and names the path, so a target never wipes the team's masking.
 - `ai` merges field by field, as described [below](#ai-provider-ai-be-0047).
 
@@ -266,7 +267,9 @@ A template may extend other templates. The base folds first, so the extending te
 it. A template that two entries both reach, such as a shared base, folds once, at its first position.
 A base thus stays weaker than every template that extends it.
 
-Each layer merges under the five rules of [Defaults](#defaults). A template can clear a value
+Each layer merges under the five rules of [Defaults](#defaults). The `hooks.use` lists of the layers
+join in the order above, and a later entry replaces an earlier one with the same component and
+`as` ([below](#reusable-hooks-components-hooksuse-be-0512)). A template can clear a value
 `defaults` supplies with `null`. `evidence.secrets` and the `evidence.redact` lists union across every
 layer. A template's `ai` folds into the target's `ai` first. The result then merges with
 `defaults.ai` field by field.
@@ -1122,6 +1125,130 @@ An attached file may hold any HTML. The `serve` command sends such a file with a
 `Content-Security-Policy: sandbox` header. Its scripts thus cannot act with the authority of the
 server.
 Object storage cannot set that header, so a file served from there downloads instead of opening.
+
+#### Reusable hooks components (`hooks.use`, BE-0512)
+
+A `hooks` component packages one preparation and its teardown in a file. The file holds the
+command that creates data. It also holds the steps that use the data and the command that deletes
+it. A target or a scenario applies the file with `hooks.use`, and the whole set comes along. No
+config repeats the six lists side by side.
+
+A component file is one mapping. Every field is optional, but at least one of the six lists must
+hold an entry:
+
+| Field | Content |
+|---|---|
+| `params` | The names a caller supplies, read inside the file as `${params.<name>}` |
+| `beforeRun`, `afterRun` | Command entries, with the fields of [one entry](#fields-of-one-entry) |
+| `beforeScenario`, `afterScenario` | Command entries with the same fields |
+| `setup` | Steps, as in a scenario's `setup` |
+| `cleanup` | Cleanup rules, as in a scenario's `cleanup` |
+
+```yaml
+# hooks/seeded-user.hook.yaml
+params: [plan]
+beforeScenario:
+  - name: user
+    cmd: "./create-user.sh ${params.plan}"   # writes userId=... to $BAJUTSU_OUTPUT
+setup:
+  - type: { text: "${hooks.user.userId}", into: { id: login.username } }
+  - tap: { id: login.submit }
+cleanup:
+  - on: always
+    steps:
+      - tap: { id: session.logout }
+afterScenario:
+  - cmd: "./delete-user.sh"                  # reads $BAJUTSU_HOOK__user__userId
+```
+
+A step in the file may call a step component with `use`. The file cannot apply another `hooks`
+component. It holds no `interrupts` and no `sandbox`. `group` and `setMocks` stay rejected, as in a
+target's `setup`.
+
+Bajutsu substitutes `${params.*}` when the config loads. The substitution covers `cmd`, the values
+of `env`, and steps. It splits `cmd` into arguments first. A value with a space or a quote thus
+stays inside one argument. The load stops on a missing or unknown parameter.
+
+A relative `cwd` resolves against the directory of the component file. An entry without `cwd` runs
+there. The component and its scripts can then move together. The file must stay inside the config
+directory. It must not sit directly in the scenarios directory. Every top-level `.yaml` file there
+loads as a scenario.
+
+A target or a scenario applies the file with a `use` list under its `hooks`:
+
+```yaml
+targets:
+  web:
+    hooks:
+      use:
+        - hook: ./hooks/seeded-user.hook.yaml
+          with: { plan: free }
+```
+
+```yaml
+- name: upgrade offer
+  hooks:
+    use:
+      - hook: ../hooks/seeded-user.hook.yaml
+        with: { plan: premium }
+        as: premium
+        when: { tags: [payments] }
+```
+
+| Field | Meaning |
+|---|---|
+| `hook` | The component file, resolved from the file that holds the entry |
+| `with` | The parameter values |
+| `as` | An alias that keeps two applications apart |
+| `when` | A tag condition for the whole application, with `tags` and `exclude` |
+
+A scenario is not a run, so it cannot apply a component that holds `beforeRun` or `afterRun`. The
+load stops and names the field. A `when` on a component with either list needs a non-empty `tags`,
+as a run-level entry does. An entry inside the component may carry its own `when`. Both conditions
+must then match. A scenario that reads a component's output must meet the `when` of the application.
+
+A component wraps the entries written directly beside it:
+
+| Lists | Order |
+|---|---|
+| `beforeRun`, `beforeScenario`, `setup` | Components in `use` order, then direct entries |
+| `cleanup`, `afterScenario`, `afterRun` | Direct entries, then components in reverse `use` order |
+
+Teardown thus runs in the reverse order of preparation. Take the seeded-user component above.
+One scenario runs `create-user.sh`, launches the app, and signs in. It then runs its own steps and
+signs out. `delete-user.sh` runs last. The target's entries and components stay outside those of the
+scenario, as the [lifecycle](#lifecycle-and-order) describes.
+
+A scenario with `preconditions.inheritSetup: false` skips the `setup`, `beforeScenario`, and
+`afterScenario` of a target's component. It skips the direct ones too. The `cleanup` of that
+component still runs.
+
+One exception holds. A component that also adds a `setup` or a `beforeScenario` loses its
+`cleanup`. That teardown would read data that nothing prepared.
+
+A name that a component declares gets one scope per target. Two targets can thus share a
+component through a template. `${hooks.user.userId}` reads the value of the target that owns the
+step or assertion. A direct entry keeps its rule: the name is unique across the run.
+
+Write `as` when two entries would otherwise answer to one name. One scenario that applies the same
+component twice is an example. With `as: premium`, a step outside the component reads
+`${hooks.premium.user.userId}`. A command outside it reads `BAJUTSU_HOOK__premium__user__userId`.
+Inside the component, the names stay `user`. The load stops on a clash and names both entries.
+Bajutsu never picks one of the two values.
+
+`defaults`, templates, and the target each may carry `hooks.use`. The lists join in layer order.
+They do not replace one another, because a replaced list would drop a shared component without
+notice.
+
+A later entry replaces an earlier one when its resolved `hook` path and `as` both match. To keep
+both, write an `as` on the later one. A `null` clears the whole list. A path in a template
+file resolves against that file.
+
+A report names the component file beside each command and step that it added. Bajutsu checks each
+added command before any device work, as it checks direct entries. The
+[self-hosting](self-hosting.md#which-config-commands-a-worker-runs-be-0492) guide gives the rules.
+The design is in
+[BE-0512](../roadmaps/BE-0512-reusable-hook-components/BE-0512-reusable-hook-components.md).
 
 ### Environment-specific settings (`runsOn.ignoredSettings`, BE-0467)
 

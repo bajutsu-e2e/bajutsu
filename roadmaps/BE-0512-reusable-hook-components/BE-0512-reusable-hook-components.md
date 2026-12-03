@@ -7,9 +7,9 @@
 |---|---|
 | Proposal | [BE-0512](BE-0512-reusable-hook-components.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **In progress** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0512") |
-| Implementing PR | [#2588](https://github.com/bajutsu-e2e/bajutsu/pull/2588) (units 1–2), [#2596](https://github.com/bajutsu-e2e/bajutsu/pull/2596) (unit 3), [#2601](https://github.com/bajutsu-e2e/bajutsu/pull/2601) (unit 4), [#2609](https://github.com/bajutsu-e2e/bajutsu/pull/2609) (unit 5, part 1) |
+| Implementing PR | [#2588](https://github.com/bajutsu-e2e/bajutsu/pull/2588) (units 1–2), [#2596](https://github.com/bajutsu-e2e/bajutsu/pull/2596) (unit 3), [#2601](https://github.com/bajutsu-e2e/bajutsu/pull/2601) (unit 4), [#2609](https://github.com/bajutsu-e2e/bajutsu/pull/2609) (unit 5, part 1), [#2738](https://github.com/bajutsu-e2e/bajutsu/pull/2738) (units 5 part 2, 6, and 7) |
 | Topic | Scenario authoring features |
 | Related | [BE-0030](../BE-0030-parameterized-shared-steps/BE-0030-parameterized-shared-steps.md), [BE-0392](../BE-0392-scenario-before-after-hooks/BE-0392-scenario-before-after-hooks.md), [BE-0452](../BE-0452-target-config-restructure/BE-0452-target-config-restructure.md), [BE-0471](../BE-0471-target-templates/BE-0471-target-templates.md), [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md), [BE-0497](../BE-0497-tag-conditional-hooks/BE-0497-tag-conditional-hooks.md), [BE-0501](../BE-0501-scenario-command-hooks/BE-0501-scenario-command-hooks.md) |
 <!-- /BE-METADATA -->
@@ -384,9 +384,9 @@ Content that a client uploads thus never gains the mode of the config.
 - [x] Expansion for targets and scenarios
 - [x] Name scopes and aliases
 - [x] Application-level `when` and `inheritSetup: false`
-- [ ] Reports, command policy, and delivery to workers
-- [ ] Schemas and `codegen`
-- [ ] Documentation
+- [x] Reports, command policy, and delivery to workers
+- [x] Schemas and `codegen`
+- [x] Documentation
 
 Log:
 
@@ -407,6 +407,13 @@ Log:
   - A command a component added runs under the stricter mode of two sources: the file that applies the component and the component file. A component file inside the directory of the scenario files a client wrote takes the scenario's source. The command record names the component file and, when it differs, its source.
   - A component's command runs from the component's directory. When the worker sandboxes it and that directory lies outside the config directory the container mounts, the run stops before device work.
   - The report names the component file beside each command and each run of steps it added.
+- 2026-12-03 — Units 5 (second part), 6, and 7 landed, which completes the item ([#2738](https://github.com/bajutsu-e2e/bajutsu/pull/2738)).
+  - A scenario that applies a component now routes by the component's own entries, read through the same expansion the run uses. A component among the scenario files needs the scenario's source, and any other needs the config's too, since its command runs under the stricter of the two. A file the server cannot read falls back to asking for a worker that runs command lines.
+  - Delivery: a job whose scenario and config travel as text, with no uploaded bundle, is refused when it applies a component, since neither the file nor its scripts would reach the worker. Carrying them is not part of this item, and step components and data refs share the gap. A bundle refuses a component file under a directory it leaves out.
+  - Schemas: the generated config and scenario schemas already carry `hooks.use`, so tests pin `HookUse` and the `use` field on both. A schema for the component file itself is not generated, because the file is read by the loader alone and no editor flow needs one.
+  - `codegen` expands a scenario's `hooks.use` and folds the target's `setup` and `cleanup` into each emitted scenario, skipping them for `inheritSetup: false`. A command a component added has no native counterpart, so it is refused.
+  - Documentation covers configuration, scenarios, the grammar, `codegen`, self-hosting, and the module table, in both languages.
+
 
 ## References
 
