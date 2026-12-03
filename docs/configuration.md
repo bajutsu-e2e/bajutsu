@@ -488,8 +488,19 @@ whose kind includes `device` may not declare `avd`. A real device has no Android
 one concrete kind. A list may not contain `any`, because a list means one run per kind. An `any`
 target may not declare the conditions a `device` target may not declare. An iOS `any` target also
 may not set `driver.runner.testRunner` to a prebuilt runner. A prebuilt runner fits one kind, and
-the free devices would pick the kind. Bajutsu does not yet choose the kind from the free devices. A
-run of an `any` target stops before any device work and asks for `--kind` to name one kind.
+the free devices would pick the kind.
+
+Before a run leases a device, Bajutsu judges each kind's route against the scenario. A kind is a
+candidate when its route advertises every capability the target's steps need, lifecycle hooks
+included, and supports every setting in effect that the target does not declare under
+`runsOn.ignoredSettings`. A scenario with a device-control step such as `push` leaves an iOS target
+with `simulator` alone. A pool that holds a free device of more than one candidate kind takes the
+virtual one. A run with no candidate kind, or a pool with no device of any candidate kind, fails
+before any device work and names what each route lacks. The kind that a run took joins its
+coordinates, so a virtual and a real run keep two flakiness histories. `record`, `crawl`, and `repl`
+have no scenario, so they judge the target's settings alone. `--kind` names the one kind to run on.
+A device group shares one device, so it keeps the kinds that every member accepts. A target an
+`appium` grid serves ignores `kind`, because the grid is one environment.
 
 Three `runsOn.ios` fields are device state rather than conditions. A single `kind` (`simulator` or
 `device`) selects the XCUITest destination. `locale` pins the language a run applies. iOS keeps the built-in

@@ -17,6 +17,7 @@ from dataclasses import dataclass, field, replace
 from typing import Literal, get_args
 
 from bajutsu.common.backends import ensure_web_runtime
+from bajutsu.common.capability.kind_candidates import KindCandidates, kind_candidates
 from bajutsu.common.config import AndroidConfig, Effective, IosConfig, WebConfig
 from bajutsu.common.config.accessors import web_engine, xcuitest_targets_real_device
 from bajutsu.common.config.preconditions import effective_conditions, remote_condition_problems
@@ -265,6 +266,7 @@ def plan(
                 devices = pool_facts[lane.pool]
             else:
                 devices = []
+            any_kinds = _any_candidates(s, group, lanes, conditions)
             runs = form_target_runs(
                 group[0],
                 platform,
@@ -272,6 +274,8 @@ def plan(
                 devices,
                 engine=web_engine(lane.eff) if platform == "web" else None,
                 kind=driven_kind(lane.eff),
+                any_kinds=any_kinds.kinds if any_kinds is not None else None,
+                any_reason=any_kinds.reason(platform) if any_kinds is not None else "",
             )
             participants.append(Participant(group, lane.pool, tuple(runs)))
         for combo in combine(participants, pool_facts):
@@ -287,6 +291,25 @@ def plan(
                 cell = cells.setdefault(key, Cell(devices_by_target, engines, kinds=kinds))
                 cell.runs.append(record)
     return DeviceMatrix(cells=list(cells.values()), records=records)
+
+
+def _any_candidates(
+    s: Scenario,
+    group: Sequence[str],
+    lanes: Mapping[str, TargetLanes],
+    conditions: Mapping[str, Mapping[str, str | list[str]]],
+) -> KindCandidates | None:
+    """The kinds that can run *s* on a device group whose `kind` is `any`, or None for any other.
+
+    The members of a group share one device, so only a kind every member accepts stays (BE-0518).
+    """
+    if conditions[group[0]].get("kind") != ANY_KIND:
+        return None
+    found: KindCandidates | None = None
+    for name in group:
+        mine = kind_candidates(lanes[name].eff, s)
+        found = mine if found is None else found.intersect(mine)
+    return found
 
 
 def driven_kind(eff: Effective) -> str | None:
@@ -516,13 +539,15 @@ def first_run_device(
         ValueError: The target runs where no pool can be read, a device could not be read, or no
             available device fits; the message names the condition and the devices seen.
     """
-    if not eff.conditions or actuator == FAKE_ACTUATOR:
+    # A grid serves one environment, so its `kind: any` names no condition (BE-0518).
+    declared = effective_conditions(eff)
+    if not declared or actuator == FAKE_ACTUATOR:
         return eff, udid
-    problems = remote_condition_problems(eff, eff.conditions)
+    problems = remote_condition_problems(eff, declared)
     if problems:
         raise ValueError("\n".join(problems))
     engines: list[str] = []
-    conditions = dict(eff.conditions)
+    conditions = dict(declared)
     if eff.platform == "web":
         # The first run takes the first listed engine, which actuator selection already installed;
         # the rest are dropped so no run is formed for an engine never read.
@@ -544,6 +569,8 @@ def first_run_device(
         )
         # iOS keeps its own narrowing through the listing each kind reads; Android reads one
         # listing for both kinds, so the run keeps to the target's own kind here (BE-0518).
+        # With no scenario to read, an `any` target is judged on its own settings alone (BE-0518).
+        any_kinds = kind_candidates(eff) if conditions.get("kind") == ANY_KIND else None
         run, device = first_run(
             eff.target,
             eff.platform,
@@ -551,6 +578,8 @@ def first_run_device(
             devices,
             engine=web_engine(eff),
             kind=driven_kind(eff) if eff.platform == "android" else None,
+            any_kinds=any_kinds.kinds if any_kinds is not None else None,
+            any_reason=any_kinds.reason(eff.platform) if any_kinds is not None else "",
         )
     except (DeviceError, LookupError) as e:
         raise ValueError(f"target '{eff.target}': {e}") from None
@@ -600,8 +629,17 @@ def list_runs(
             for label in declared_runs(eff.platform, conditions, engine=engine)
         ]
     listed: list[ListedRun] = []
+    # With no scenario, an `any` target is judged on its own settings, as `record` judges it.
+    any_kinds = kind_candidates(eff) if conditions.get("kind") == ANY_KIND else None
     formed = form_target_runs(
-        eff.target, eff.platform, conditions, devices, engine=engine, kind=driven_kind(eff)
+        eff.target,
+        eff.platform,
+        conditions,
+        devices,
+        engine=engine,
+        kind=driven_kind(eff),
+        any_kinds=any_kinds.kinds if any_kinds is not None else None,
+        any_reason=any_kinds.reason(eff.platform) if any_kinds is not None else "",
     )
     for run in formed:
         if eff.platform == "web":

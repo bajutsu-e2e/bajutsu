@@ -232,7 +232,7 @@ first reason still holds, and this item accepts it: the preference stays virtual
 
 - [x] Unit 1 — Config keys, load checks, and `--kind`
 - [x] Unit 2 — Route split and physical mark on Android
-- [ ] Unit 3 — Candidate selection under `any`
+- [x] Unit 3 — Candidate selection under `any`
 - [ ] Unit 4 — Dispatch tokens
 - [ ] Unit 5 — Worker declaration and detection
 - [ ] Unit 6 — Documents and demos
@@ -250,6 +250,20 @@ Log:
   The pages that name the routes or `--kind` now match the change. Until unit 4 lands, drain the
   Android queue before an upgrade. A job queued with `cap:android:` tokens matches no upgraded worker
   and waits without an error.
+
+- 2026-12-03 — Unit 3 landed (PR link follows). A target whose `kind` is `any` now picks its kind
+  before any device work. A route is a candidate when it advertises every capability the target's
+  steps need (lifecycle hooks included) and supports every setting in effect that the target does
+  not ignore, and a pool with a free device of several candidate kinds takes the virtual one. The
+  chosen kind joins the run's coordinates, so the report and the flakiness history already name it;
+  the route follows from the platform and that kind, so no new manifest field was added. A device
+  group keeps the kinds every member accepts. `record`, `crawl`, and `repl` judge the target's
+  settings alone. A declaration under `runsOn.ignoredSettings` is stale only when every kind in the
+  target's kind set supports the setting. An `appium` grid target ignores `kind: any`. The tables,
+  not the example in the design, decide the candidates: `setLocation` stays on `ios-device`.
+  Known limit: each `any` participant of one scenario picks its kind against the whole pool, so two
+  `any` participants on a pool of one emulator and one phone both choose the emulator and the
+  combination fails.
 
 ## References
 
