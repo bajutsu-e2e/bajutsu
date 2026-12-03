@@ -10,11 +10,13 @@ from __future__ import annotations
 
 import hashlib
 import tempfile
+from collections.abc import Sequence
 from pathlib import Path
 
 from bajutsu.common.cloud.devicefarm import build_package, is_package_excluded
 from bajutsu.common.config import load_config_file, resolve
 from bajutsu.common.config.schema import Config
+from bajutsu.common.scenario import Step
 
 # The name `find_bundle_config` looks for first, so a server finds the config whatever it was called.
 BUNDLE_CONFIG = "bajutsu.config.yaml"
@@ -91,12 +93,20 @@ def _excluded_field(config: Config, root: Path, *, no_app: bool) -> str | None:
     return None
 
 
-def hook_component_files(config: Config) -> dict[str, list[str]]:
+def hook_component_files(config: Config, root: Path) -> dict[str, list[str]]:
     """Each target's `hooks` component files, as the config load recorded them (BE-0512).
 
     Read from the entries the load expanded a target's `hooks.use` into: a command entry or cleanup
-    rule carries its component, and so does a setup step.
+    rule carries its component (an absolute path), and so does a setup step, with a path relative
+    to *root*; a conditional block records it on its children.
     """
+
+    def steps_of(steps: Sequence[Step]) -> set[str]:
+        found = {str((root / st.component).resolve()) for st in steps if st.component is not None}
+        for st in steps:
+            found |= steps_of(st.steps or [])
+        return found
+
     found: dict[str, list[str]] = {}
     for name in config.targets:
         eff = resolve(config, name)
@@ -107,7 +117,7 @@ def hook_component_files(config: Config) -> dict[str, list[str]]:
             if e.origin is not None
         }
         files |= {r.origin.component for r in eff.run_defaults.cleanup if r.origin is not None}
-        files |= {st.component for st in eff.run_defaults.setup if st.component is not None}
+        files |= steps_of(eff.run_defaults.setup)
         if files:
             found[name] = sorted(files)
     return found
@@ -118,7 +128,7 @@ def excluded_component(config: Config, root: Path) -> str | None:
 
     Such a file would be missing on the worker, which then fails far from the cause.
     """
-    for name, files in hook_component_files(config).items():
+    for name, files in hook_component_files(config, root).items():
         for file in files:
             try:
                 rel = Path(file).resolve().relative_to(root.resolve())

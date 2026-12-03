@@ -117,3 +117,20 @@ def test_a_component_in_an_ordinary_directory_bundles(tmp_path: Path) -> None:
     cfg = _config(tmp_path, "hooks")
     assert excluded_component(load_config_file(cfg), tmp_path) is None
     write_bundle(cfg, tmp_path / "out.zip")
+
+
+@pytest.mark.parametrize(
+    "component",
+    [
+        "setup:\n  - tap: { id: a }\n",
+        "setup:\n  - when: { tags: [x] }\n    steps: [{ tap: { id: a } }]\n",
+    ],
+)
+def test_a_setup_only_component_under_an_excluded_directory_is_refused_from_any_cwd(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, component: str
+) -> None:
+    root = tmp_path / "project"
+    cfg = _config(root, "runs/hooks")
+    (root / "runs" / "hooks" / "seed.hook.yaml").write_text(component, encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    assert excluded_component(load_config_file(cfg), root) is not None
