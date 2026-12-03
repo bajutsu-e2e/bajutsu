@@ -1265,6 +1265,18 @@ async function initThemeEditor(){
     htmlParts.push('</div>');
   }
 
+  // Type, spacing, and shape tokens (BE-0553): plain CSS lengths, so text inputs in their own sections.
+  for(const[group,label] of [['typography','Type'],['spacing','Spacing'],['shape','Shape']]){
+    const entries=Object.entries(contract[group]||{});
+    if(entries.length===0)continue;
+    htmlParts.push(`<div class="setsection"><div class="setlabel">${label}</div>`);
+    for(const[token,meta] of entries){
+      htmlParts.push(`<label class="keylabel" for="${esc(token)}">${esc(token)}</label>`);
+      htmlParts.push(`<input type="text" id="${esc(token)}" value="${esc(meta.default||'')}" class="theme-scale" data-token="${esc(token)}" placeholder="e.g. 0.5rem">`);
+    }
+    htmlParts.push('</div>');
+  }
+
   $('#themecontent').innerHTML=htmlParts.join('');
   // Overlay the saved draft's kind + token values onto the freshly built form (which defaulted to the
   // contract), so reopening resumes the draft rather than discarding it.

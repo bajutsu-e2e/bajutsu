@@ -1,7 +1,8 @@
-:root{--ok:#0a7d33;--ng:#c0362c;--bg:#f6f6f8;--card:#fff;--line:#e4e4e7;--mut:#777;--ink:#1c1c1e}
+/* Palette: the shared serve.themes.css token names with a literal fallback (BE-0553), so a
+   report opened from disk looks the same and one inside the Web UI follows the active theme. */
 *{box-sizing:border-box}
-body{font-family:-apple-system,system-ui,"Segoe UI",sans-serif;margin:0;background:var(--bg);color:var(--ink)}
-header{position:sticky;top:0;z-index:5;background:var(--ink);color:#fff;padding:.7rem 1.1rem;
+body{font-family:-apple-system,system-ui,"Segoe UI",sans-serif;margin:0;background:var(--bg,#f6f6f8);color:var(--fg,#1c1c1e)}
+header{position:sticky;top:0;z-index:5;background:#1c1c1e;color:#fff;padding:.7rem 1.1rem;
  display:flex;gap:.9rem;align-items:center;flex-wrap:wrap}
 header h1{font-size:1rem;margin:0;font-weight:600}
 .htitle{display:flex;flex-direction:column;gap:.15rem;min-width:0}
@@ -13,7 +14,7 @@ header h1{font-size:1rem;margin:0;font-weight:600}
 .bdirty{color:#ffb454}
 .stats{display:flex;gap:.4rem;font-size:.82rem;align-items:center}
 .chip{display:inline-flex;align-items:center;padding:.12rem .55rem;border-radius:999px;background:#3a3a3c}
-.chip.ok{background:var(--ok)} .chip.ng{background:var(--ng)}
+.chip.ok{background:var(--ok,#0a7d33)} .chip.ng{background:var(--ng,#c0362c)}
 .chip.tchip{background:#3a3a3c;color:#fff;font-variant:tabular-nums}
 .chip.dchip{background:#2c5fb3;color:#fff;font-variant:small-caps;letter-spacing:.02em}
 .drv{font:600 .68rem/1 ui-monospace,Menlo,Consolas,monospace;text-transform:uppercase;
@@ -22,14 +23,14 @@ header h1{font-size:1rem;margin:0;font-weight:600}
 .dev{font:600 .68rem/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em;
  color:#0f766e;background:#e6f6f3;border:1px solid #b9e6dd;border-radius:5px;padding:.1rem .35rem}
 .sdur{font:600 .68rem/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em;
- color:var(--mut);background:#f1f1f3;border:1px solid var(--line);border-radius:5px;padding:.1rem .35rem}
+ color:var(--mut,#777);background:#f1f1f3;border:1px solid var(--line,#e4e4e7);border-radius:5px;padding:.1rem .35rem}
 .ctl{margin-left:auto;display:flex;gap:.6rem;align-items:center;font-size:.82rem}
 .ctl label{display:flex;gap:.3rem;align-items:center;cursor:pointer}
 .hbtn{background:#3a3a3c;color:#fff;border:0;border-radius:6px;padding:.25rem .6rem;cursor:pointer;font:inherit;font-size:.8rem}
 main{padding:1.1rem;max-width:1100px;margin:0 auto}
 /* The border-radius clips the card's own background/border; children stay inside it via
    .body's padding, and wide network tables are bounded by .detail{min-width:0}. */
-details.scn{background:var(--card);border:1px solid var(--line);border-radius:10px;margin:0 0 .9rem}
+details.scn{background:var(--card,#fff);border:1px solid var(--line,#e4e4e7);border-radius:10px;margin:0 0 .9rem}
 details.scn[data-ok=false]{border-color:#f1c4bf}
 /* `flex-start`, not `center`: once the title wraps across several lines on a narrow screen,
    centering would park the dot and badges at the wrapped block's vertical middle instead of
@@ -42,14 +43,14 @@ summary::-webkit-details-marker{display:none}
    once they and the title can no longer both fit it — `min-width:0` alone lets the title shrink
    to a sliver instead, wrapping one word per line beside them. */
 .smeta{flex:1 1 12rem;min-width:0;display:flex;flex-direction:column;gap:.1rem}
-.sdesc{font-weight:400;font-size:.82rem;color:var(--mut)}
-.scnfile{font:400 .78rem/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--mut)}
-.linehint{font-size:.72rem;color:var(--mut);font-weight:400}
+.sdesc{font-weight:400;font-size:.82rem;color:var(--mut,#777)}
+.scnfile{font:400 .78rem/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--mut,#777)}
+.linehint{font-size:.72rem;color:var(--mut,#777);font-weight:400}
 /* `flex-start` on `summary` (above) aligns siblings to the row's top, not the title's own text —
    nudge the dot down to the first line's vertical center instead of its top edge. Fixed to the
    title's line-height (not the wrapped block's), so it stays put whether the title wraps or not. */
-.dot{width:.6rem;height:.6rem;margin-top:.32rem;border-radius:50%;background:var(--ok);flex:none}
-.dot.ng{background:var(--ng)}
+.dot{width:.6rem;height:.6rem;margin-top:.32rem;border-radius:50%;background:var(--ok,#0a7d33);flex:none}
+.dot.ng{background:var(--ng,#c0362c)}
 .body{padding:0 1rem 1rem;display:grid;grid-template-columns:300px 1fr;gap:1.1rem;align-items:start}
 @media(max-width:760px){.body{grid-template-columns:1fr}}
 /* Let the 1fr detail column shrink to its track (grid items default to min-width:auto,
@@ -63,7 +64,7 @@ summary::-webkit-details-marker{display:none}
    labeled by its target so a reader can tell which device the frame below it shows. */
 .players{display:flex;flex-direction:column;gap:.6rem}
 .players .tgtlbl{margin:0 0 .2rem}
-.player{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#000;
+.player{border:1px solid var(--line,#e4e4e7);border-radius:8px;overflow:hidden;background:#000;
  transition:box-shadow .2s}
 .player video{display:block;width:100%;background:#000;cursor:pointer}
 /* The recording actually playing back right now (report.js toggles this on play/pause) — a
@@ -145,14 +146,14 @@ summary::-webkit-details-marker{display:none}
  box-shadow:0 1px 4px rgba(0,0,0,.45)}
 .vtime{flex:none;font:600 .72rem/1 ui-monospace,Menlo,Consolas,monospace;color:#cfcfcf;
  white-space:nowrap}
-.tabs{display:flex;gap:.2rem;border-bottom:1px solid var(--line);margin-bottom:.55rem}
+.tabs{display:flex;gap:.2rem;border-bottom:1px solid var(--line,#e4e4e7);margin-bottom:.55rem}
 .tab{padding:.35rem .75rem;border:0;background:none;cursor:pointer;font:inherit;font-size:.84rem;
- color:var(--mut);border-bottom:2px solid transparent}
-.tab.active{color:var(--ink);border-bottom-color:var(--ink);font-weight:600}
+ color:var(--mut,#777);border-bottom:2px solid transparent}
+.tab.active{color:var(--fg,#1c1c1e);border-bottom-color:var(--fg,#1c1c1e);font-weight:600}
 .panel{display:none} .panel.active{display:block}
 table{border-collapse:collapse;width:100%;font-size:.84rem}
-th,td{border-bottom:1px solid var(--line);padding:.32rem .5rem;text-align:left}
-th{color:var(--mut);font-weight:600}
+th,td{border-bottom:1px solid var(--line,#e4e4e7);padding:.32rem .5rem;text-align:left}
+th{color:var(--mut,#777);font-weight:600}
 tr.ng{background:#fff4f3}
 tr.srow{cursor:pointer}
 /* On the `tr` itself, not each `td`: the step row is a CSS grid with gaps between its cells
@@ -181,10 +182,10 @@ tr.srow.playing{background:var(--lane-bg);box-shadow:inset 3px 0 0 var(--lane),0
 :is(tr.srow.lane-1,.lane-1 .tgtlbl){--lane:#0a6cff;--lane-bg:#dbe9ff}
 :is(tr.srow.lane-2,.lane-2 .tgtlbl){--lane:#d6336c;--lane-bg:#ffe0ea}
 :is(tr.srow.lane-3,.lane-3 .tgtlbl){--lane:#2f9e44;--lane-bg:#dcf5e0}
-.player[class*="lane-"] .tgtlbl{margin:0;padding:.15rem .5rem;background:var(--lane-bg);color:var(--ink);box-shadow:inset 3px 0 0 var(--lane)}
+.player[class*="lane-"] .tgtlbl{margin:0;padding:.15rem .5rem;background:var(--lane-bg);color:var(--fg,#1c1c1e);box-shadow:inset 3px 0 0 var(--lane)}
 tr.srow[class*="lane-"] .tgt{border-color:var(--lane);box-shadow:inset 3px 0 0 var(--lane);padding-left:.55em}
 td.ev{white-space:nowrap}
-img.shot{height:52px;border:1px solid var(--line);border-radius:4px;vertical-align:middle;
+img.shot{height:52px;border:1px solid var(--line,#e4e4e7);border-radius:4px;vertical-align:middle;
  cursor:pointer;background:#fafafa}
 .elnk{font-size:.78rem;margin-left:.4rem}
 .treebtn{font:inherit;font-size:.78rem;border:0;padding:0;background:transparent;color:#0a6cff;
@@ -206,7 +207,7 @@ img.shot{height:52px;border:1px solid var(--line);border-radius:4px;vertical-ali
 .vz.open{display:flex}
 /* Wider than `.tv-box`: showing the recording large is the point. The video takes the flexible
    width; the step list beside it is a fixed column, the same idea as `.tv-shot` / `.tv-main`. */
-.vz-box{position:relative;background:var(--card);color:var(--ink);width:min(96vw,1400px);
+.vz-box{position:relative;background:var(--card,#fff);color:var(--fg,#1c1c1e);width:min(96vw,1400px);
  height:min(92vh,900px);border-radius:10px;box-shadow:0 10px 50px rgba(0,0,0,.5);
  display:flex;overflow:hidden}
 .vz-close{position:absolute;top:.35rem;right:.5rem;z-index:2;border:0;background:transparent;
@@ -226,7 +227,7 @@ img.shot{height:52px;border:1px solid var(--line);border-radius:4px;vertical-ali
 .vz-video{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;background:#000}
 .vz-video video{flex:1;min-height:0;width:100%;height:100%;object-fit:contain;display:block;cursor:pointer}
 .vz-video .vctl{flex:none}
-.vz-steps{flex:none;width:340px;border-left:1px solid var(--line);overflow:auto;padding:.4rem .6rem}
+.vz-steps{flex:none;width:340px;border-left:1px solid var(--line,#e4e4e7);overflow:auto;padding:.4rem .6rem}
 /* The clone drops the screenshot/tree column's content (report.js empties `td.ev`) but keeps the
    column itself — `.sttbl`'s grid is keyed by `:nth-child`, so removing the cell would shift every
    later column instead of just leaving a blank one. */
@@ -236,46 +237,46 @@ img.shot{height:52px;border:1px solid var(--line);border-radius:4px;vertical-ali
    already uses at this breakpoint. */
 @media(max-width:760px){
  .vz-box{flex-direction:column}
- .vz-steps{width:auto;flex:1;min-height:0;border-left:0;border-top:1px solid var(--line)}
+ .vz-steps{width:auto;flex:1;min-height:0;border-left:0;border-top:1px solid var(--line,#e4e4e7)}
 }
-.tv-box{position:relative;background:var(--card);color:var(--ink);width:min(94vw,1040px);max-height:84vh;border-radius:10px;
+.tv-box{position:relative;background:var(--card,#fff);color:var(--fg,#1c1c1e);width:min(94vw,1040px);max-height:84vh;border-radius:10px;
  box-shadow:0 10px 50px rgba(0,0,0,.5);display:flex;flex-direction:column;overflow:hidden}
 /* ◀ / ▶ walk to the previous / next step's screenshot + elements (same as the arrow keys). */
-.tv-nav{flex:none;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px;
+.tv-nav{flex:none;border:1px solid var(--line,#e4e4e7);background:var(--bg,#f6f6f8);color:var(--fg,#1c1c1e);border-radius:6px;
  padding:.18rem .5rem;font-size:.8rem;line-height:1;cursor:pointer}
 .tv-nav:hover:not(:disabled){border-color:#0a6cff;color:#0a6cff}
 .tv-nav:disabled{opacity:.35;cursor:default}
 /* Element filter, on its own row below the step-info band. */
-.tv-filter{flex:none;display:flex;gap:.5rem;align-items:center;padding:.45rem .7rem;border-bottom:1px solid var(--line)}
-.tvfilter{flex:1;padding:.32rem .55rem;border:1px solid var(--line);border-radius:6px;font:inherit;
- font-size:.84rem;background:var(--bg);color:var(--ink)}
+.tv-filter{flex:none;display:flex;gap:.5rem;align-items:center;padding:.45rem .7rem;border-bottom:1px solid var(--line,#e4e4e7)}
+.tvfilter{flex:1;padding:.32rem .55rem;border:1px solid var(--line,#e4e4e7);border-radius:6px;font:inherit;
+ font-size:.84rem;background:var(--bg,#f6f6f8);color:var(--fg,#1c1c1e)}
 .tvcount{flex:none}
 /* Close floats in the box's top-right corner; the step band is the topmost row, so each
    top row reserves a little right padding to clear it. */
 .tv-close{position:absolute;top:.35rem;right:.5rem;z-index:1;border:0;background:transparent;
- color:var(--mut);font-size:1.05rem;line-height:1;cursor:pointer}
-.tv-close:hover{color:var(--ink)}
+ color:var(--mut,#777);font-size:1.05rem;line-height:1;cursor:pointer}
+.tv-close:hover{color:var(--fg,#1c1c1e)}
 /* Step-info band above the element table: the step's number, result/action badges and
    tokenized detail, cloned from the step's own row so the elements read in context. */
 .tv-step{flex:none;display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;
- padding:.45rem 2rem .45rem .7rem;border-bottom:1px solid var(--line);background:#fafafb}
+ padding:.45rem 2rem .45rem .7rem;border-bottom:1px solid var(--line,#e4e4e7);background:#fafafb}
 .tv-step[hidden]{display:none}
-.tv-stepnum{font:700 .78rem -apple-system,system-ui,sans-serif;color:var(--mut)}
-.tv-stepdesc{font:.82rem/1.45 ui-monospace,Menlo,Consolas,monospace;color:var(--ink);word-break:break-word}
+.tv-stepnum{font:700 .78rem -apple-system,system-ui,sans-serif;color:var(--mut,#777)}
+.tv-stepdesc{font:.82rem/1.45 ui-monospace,Menlo,Consolas,monospace;color:var(--fg,#1c1c1e);word-break:break-word}
 .tv-stepat{margin-left:auto;font:600 .72rem/1 ui-monospace,Menlo,Consolas,monospace}
 /* The viewer body itself never scrolls: the screenshot stays fixed and only the element
    list (.tv-tree) scrolls, so the ◀ N/M ▶ bar pinned under it is always visible. */
 .tv-body{flex:1 1 auto;min-height:0;overflow:hidden;padding:.3rem .6rem .6rem;display:flex;gap:.7rem}
 .tv-shot{flex:none;align-self:flex-start}
 .tv-shotframe{position:relative;display:inline-block;line-height:0}
-.tv-shot img{display:block;width:auto;max-width:300px;max-height:72vh;border:1px solid var(--line);
+.tv-shot img{display:block;width:auto;max-width:300px;max-height:72vh;border:1px solid var(--line,#e4e4e7);
  border-radius:6px;background:#fafafa}
 /* Element list column: the table scrolls internally; the step-nav bar is pinned beneath it. */
 .tv-main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
 /* ◀ N/M ▶ step controls, centered below the element list and always visible. */
 .tv-treenav{flex:none;display:flex;align-items:center;justify-content:center;gap:.6rem;
- margin-top:.45rem;padding-top:.45rem;border-top:1px solid var(--line)}
-.tv-pos{font:600 .78rem/1 ui-monospace,Menlo,Consolas,monospace;color:var(--mut);min-width:2.6em;text-align:center}
+ margin-top:.45rem;padding-top:.45rem;border-top:1px solid var(--line,#e4e4e7)}
+.tv-pos{font:600 .78rem/1 ui-monospace,Menlo,Consolas,monospace;color:var(--mut,#777);min-width:2.6em;text-align:center}
 /* Highlight box overlaying the screenshot, sized as a % of the screen rect so it tracks
    the displayed image at any scale. Positioned on row hover (tv-hl), updated in JS. */
 .tv-hl{position:absolute;border:2px solid #0a6cff;background:rgba(10,108,255,.18);
@@ -283,38 +284,38 @@ img.shot{height:52px;border:1px solid var(--line);border-radius:4px;vertical-ali
 .tv-tree{flex:1;min-width:0;min-height:0;overflow:auto}
 .tvtbl tr.tvrow:hover td{background:#eef4ff}
 .tvtbl{border-collapse:collapse;width:100%;font:.8rem/1.5 ui-monospace,Menlo,Consolas,monospace}
-.tvtbl th{position:sticky;top:0;background:var(--card);text-align:left;padding:.3rem .4rem;
- font:600 .72rem -apple-system,system-ui,sans-serif;color:var(--mut);border-bottom:1px solid var(--line)}
-.tvtbl td{padding:.22rem .4rem;border-bottom:1px solid var(--line);vertical-align:top;word-break:break-word}
-.tvtbl td.tvid{color:#0a6cff} .tvtbl td.tvfr{color:var(--mut);white-space:nowrap}
+.tvtbl th{position:sticky;top:0;background:var(--card,#fff);text-align:left;padding:.3rem .4rem;
+ font:600 .72rem -apple-system,system-ui,sans-serif;color:var(--mut,#777);border-bottom:1px solid var(--line,#e4e4e7)}
+.tvtbl td{padding:.22rem .4rem;border-bottom:1px solid var(--line,#e4e4e7);vertical-align:top;word-break:break-word}
+.tvtbl td.tvid{color:#0a6cff} .tvtbl td.tvfr{color:var(--mut,#777);white-space:nowrap}
 /* The recording sits at the top of its column (it no longer follows the page scroll).
    The detail column is bounded to the recording's height in report.js so the two
    columns end together; the steps list scrolls within that bound (see .rich-wrap). */
 .media{align-self:start}
-.pass{color:var(--ok);font-weight:700} .fail{color:var(--ng);font-weight:700}
+.pass{color:var(--ok,#0a7d33);font-weight:700} .fail{color:var(--ng,#c0362c);font-weight:700}
 .logbar{display:flex;gap:.5rem;align-items:center;margin:.1rem 0 .35rem}
-.logbar input{flex:1;padding:.32rem .55rem;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:.84rem}
+.logbar input{flex:1;padding:.32rem .55rem;border:1px solid var(--line,#e4e4e7);border-radius:6px;font:inherit;font-size:.84rem}
 .log{background:#1c1c1e;color:#e6e6e6;border-radius:8px;padding:.5rem .65rem;max-height:360px;overflow:auto;
  font:12px/1.55 ui-monospace,Menlo,Consolas,monospace;counter-reset:ln}
 .log .ln{white-space:pre-wrap;word-break:break-word;padding-left:3.2rem;text-indent:-3.2rem}
 .log .ln::before{counter-increment:ln;content:counter(ln);display:inline-block;width:2.8rem;
  margin-right:.4rem;color:#6b6b6e;text-align:right;text-indent:0}
 .log .ln.hide{display:none}
-.muted{color:var(--mut);font-size:.8rem}
+.muted{color:var(--mut,#777);font-size:.8rem}
 .deflbl{display:block;margin-top:.9rem;margin-bottom:.35rem;font-size:.72rem;font-weight:700;
- text-transform:uppercase;letter-spacing:.05em;color:var(--mut)}
+ text-transform:uppercase;letter-spacing:.05em;color:var(--mut,#777)}
 .envsec{margin-bottom:.8rem}
-.envsec .pretbl{border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-bottom:.4rem}
+.envsec .pretbl{border:1px solid var(--line,#e4e4e7);border-radius:8px;overflow:hidden;margin-bottom:.4rem}
 .envsec .pretbl:last-child{margin-bottom:0}
-.tgtlbl{display:block;margin-bottom:.2rem;font:700 .74rem ui-monospace,Menlo,Consolas,monospace;color:var(--ink)}
-details.pre{margin-bottom:.6rem;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.tgtlbl{display:block;margin-bottom:.2rem;font:700 .74rem ui-monospace,Menlo,Consolas,monospace;color:var(--fg,#1c1c1e)}
+details.pre{margin-bottom:.6rem;border:1px solid var(--line,#e4e4e7);border-radius:8px;overflow:hidden}
 details.pre>summary{display:block;cursor:pointer;padding:.32rem .6rem;background:#fafafb;
- font:700 .72rem -apple-system,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)}
-details.pre>summary::before{content:"▸";display:inline-block;margin-right:.4rem;color:var(--mut);transition:transform .15s}
+ font:700 .72rem -apple-system,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.05em;color:var(--mut,#777)}
+details.pre>summary::before{content:"▸";display:inline-block;margin-right:.4rem;color:var(--mut,#777);transition:transform .15s}
 details.pre[open]>summary::before{transform:rotate(90deg)}
-.pretbl td{border-bottom:1px solid var(--line);padding:.26rem .55rem;font-size:.82rem;vertical-align:top}
+.pretbl td{border-bottom:1px solid var(--line,#e4e4e7);padding:.26rem .55rem;font-size:.82rem;vertical-align:top}
 .pretbl tr:last-child td{border-bottom:0}
-.pretbl td.pk{color:var(--mut);font:600 .8rem ui-monospace,Menlo,Consolas,monospace;width:1%;white-space:nowrap}
+.pretbl td.pk{color:var(--mut,#777);font:600 .8rem ui-monospace,Menlo,Consolas,monospace;width:1%;white-space:nowrap}
 .act{display:inline-block;font:600 .72rem/1.4 -apple-system,system-ui,sans-serif;text-transform:uppercase;
  letter-spacing:.03em;color:#fff;background:#6b7280;border-radius:5px;padding:.08rem .42rem;min-width:4.3rem;
  text-align:center}
@@ -323,8 +324,8 @@ details.pre[open]>summary::before{transform:rotate(90deg)}
 /* The assertion *kind* (value/exists/count/…) rides the same `.act` pill as an action badge, but
    outlined rather than filled — it names what an assertion checks, not something the driver did,
    and the outline keeps that distinct at a glance. */
-.act-kind{background:transparent;border:1px solid var(--ok);color:var(--ok)}
-.adesc{font:.84rem/1.45 ui-monospace,Menlo,Consolas,monospace;color:var(--ink);word-break:break-word}
+.act-kind{background:transparent;border:1px solid var(--ok,#0a7d33);color:var(--ok,#0a7d33)}
+.adesc{font:.84rem/1.45 ui-monospace,Menlo,Consolas,monospace;color:var(--fg,#1c1c1e);word-break:break-word}
 /* Inline value tokens — subtle, lowercase, NOT solid badges, so ids (variables)
    and string/number literals (constants) are identifiable at a glance. */
 .tk{font-family:inherit}
@@ -332,9 +333,9 @@ details.pre[open]>summary::before{transform:rotate(90deg)}
 .tk.str{color:#9a5b00}
 .tk.num{color:#0a6b6b}
 .tk.re{color:#7a3aa8;font-style:italic}
-.tk.kw{color:var(--mut)}
-.stepname{font-size:.74rem;color:var(--mut);font-style:italic}
-.stepfrom{font-size:.72rem;color:var(--mut);font-style:italic;margin-top:.1rem}
+.tk.kw{color:var(--mut,#777)}
+.stepname{font-size:.74rem;color:var(--mut,#777);font-style:italic}
+.stepfrom{font-size:.72rem;color:var(--mut,#777);font-style:italic;margin-top:.1rem}
 .cap{font-size:.68rem;color:#2c5fb3;background:#eaf0fb;border:1px solid #cfe0f8;border-radius:4px;
  padding:.02rem .3rem}
 /* The Result view is a flex column bounded to the recording's height (max-height set in
@@ -342,14 +343,14 @@ details.pre[open]>summary::before{transform:rotate(90deg)}
    pinned at the bottom so it stays visible while the steps scroll. */
 .rich-wrap{display:flex;flex-direction:column;min-height:0}
 .rich-scroll{flex:1 1 auto;min-height:0;overflow:auto}
-.expects{flex:none;margin-top:0;padding-top:.6rem;border-top:1px solid var(--line);background:var(--card)}
+.expects{flex:none;margin-top:0;padding-top:.6rem;border-top:1px solid var(--line,#e4e4e7);background:var(--card,#fff)}
 .extbl td{vertical-align:top}
 .extbl td:nth-child(-n+2),.extbl th:nth-child(-n+2),.extbl td:nth-child(4),.extbl th:nth-child(4){
  width:1%;white-space:nowrap}
 .exst{display:inline-block;font:700 .68rem/1.4 -apple-system,system-ui,sans-serif;letter-spacing:.04em;
- color:#fff;background:var(--mut);border-radius:5px;padding:.06rem .42rem;min-width:3.1rem;text-align:center}
-.exst.ok{background:var(--ok)} .exst.ng{background:var(--ng)}
-.exreason{color:var(--ng);font-size:.8rem;font-style:italic}
+ color:#fff;background:var(--mut,#777);border-radius:5px;padding:.06rem .42rem;min-width:3.1rem;text-align:center}
+.exst.ok{background:var(--ok,#0a7d33)} .exst.ng{background:var(--ng,#c0362c)}
+.exreason{color:var(--ng,#c0362c);font-size:.8rem;font-style:italic}
 /* An extra full-width row beneath the check it explains, shown only when the row has a reason —
    keeps the table at four columns instead of a fifth that is empty on nearly every row. */
 .extbl tr:has(+ .exreasonrow) td{border-bottom:0}
@@ -359,7 +360,7 @@ details.pre[open]>summary::before{transform:rotate(90deg)}
    label and `.exreason` span are both inline by nature, so a plain margin sits them side by
    side without touching the cell's own display. */
 .exreasonrow td{padding-top:0}
-.exreasonrow td::before{content:"reason";margin-right:.4rem;color:var(--mut);
+.exreasonrow td::before{content:"reason";margin-right:.4rem;color:var(--mut,#777);
  font:600 .64rem -apple-system,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.04em}
 /* Every step's row is a small grid, not a table row, at every viewport width — three columns: a
    leading `id`, the result/action/at/detail/reason stack, and a trailing `view`. `id` and `view`
@@ -389,7 +390,7 @@ details.pre[open]>summary::before{transform:rotate(90deg)}
 .sttbl>tbody>tr:not(.nxdetail):not(.alertrow):not(.actrow):not(.genrow):not(.grouphead){
   display:grid;grid-template-columns:minmax(1.4rem,auto) auto auto minmax(3rem,1fr) auto;
   grid-template-rows:auto auto auto;column-gap:.7rem;row-gap:0;align-items:center;
-  border-bottom:1px solid var(--line);padding:.4rem .6rem}
+  border-bottom:1px solid var(--line,#e4e4e7);padding:.4rem .6rem}
 /* Only `display` here: unlike the grid rows above, these rows' own `td` keeps its padding and
    its `th,td` bottom border (the `>td` reset below excludes them) — a border on the row box
    would double the separator, and padding on it would leave the cell's tint short of the row. */
@@ -403,13 +404,13 @@ details.pre[open]>summary::before{transform:rotate(90deg)}
 .sttbl>tbody>tr[hidden]{display:none!important}
 /* A `group:` fold's heading row (one per run of consecutive same-`group_id` rows, inserted by
    `_fold_groups`). The button spans the row so the whole thing is clickable, not just the text. */
-.grouphead{background:var(--bg)}
+.grouphead{background:var(--bg,#f6f6f8)}
 .grouptoggle{display:flex;align-items:center;gap:.5rem;width:100%;border:0;background:transparent;
- font:inherit;color:var(--ink);cursor:pointer;padding:.3rem .1rem;text-align:left}
-.grouptoggle::before{content:"▸";display:inline-block;color:var(--mut);transition:transform .1s}
+ font:inherit;color:var(--fg,#1c1c1e);cursor:pointer;padding:.3rem .1rem;text-align:left}
+.grouptoggle::before{content:"▸";display:inline-block;color:var(--mut,#777);transition:transform .1s}
 .grouptoggle[aria-expanded="true"]::before{transform:rotate(90deg)}
 .groupname{font-weight:600}
-.groupcount{color:var(--mut);font-size:.78rem;font-weight:400}
+.groupcount{color:var(--mut,#777);font-size:.78rem;font-weight:400}
 .sttbl>tbody>tr:not(.nxdetail):not(.alertrow):not(.actrow):not(.genrow):not(.grouphead)>td{
   display:block;width:auto;white-space:normal;border-bottom:0;padding:0}
 /* `table.sttbl`, not `.sttbl`: this has to outrank the per-cell `display:flex` rules below,
@@ -423,11 +424,11 @@ table.sttbl>tbody>tr:not(.nxdetail):not(.alertrow):not(.actrow):not(.genrow):not
    (the same collapse a fixed-width table column once caused, one level down) — so it stays
    unlabeled and in normal block flow, per its own rule further down. */
 .sttbl>tbody>tr:not(.nxdetail):not(.alertrow):not(.actrow):not(.genrow):not(.grouphead)>td:not(:nth-child(4))::before{
-  display:inline;flex:none;color:var(--mut);font:600 .64rem -apple-system,system-ui,sans-serif;
+  display:inline;flex:none;color:var(--mut,#777);font:600 .64rem -apple-system,system-ui,sans-serif;
   text-transform:uppercase;letter-spacing:.04em}
 /* id: column 1, spanning (and centered across) all three rows. No label — position is one. */
 .sttbl>tbody>tr:not(.nxdetail):not(.alertrow):not(.actrow):not(.genrow):not(.grouphead)>td:nth-child(1){
-  grid-column:1;grid-row:1/4;align-self:center;color:var(--mut);font-weight:600;overflow-wrap:anywhere}
+  grid-column:1;grid-row:1/4;align-self:center;color:var(--mut,#777);font-weight:600;overflow-wrap:anywhere}
 /* result / action / at: row 1, one column each, all on the same line — label then value. */
 .sttbl>tbody>tr:not(.nxdetail):not(.alertrow):not(.actrow):not(.genrow):not(.grouphead)>td:nth-child(2){
   grid-column:2;grid-row:1;display:flex;align-items:center;gap:.35rem;flex-wrap:wrap}
@@ -464,12 +465,12 @@ table.sttbl>tbody>tr:not(.nxdetail):not(.alertrow):not(.actrow):not(.genrow):not
    the scenario-level `setup`/`cleanup` phase tables this sits beside) — on one line. */
 /* A dotted underline at rest signals "clickable, not just data" without reading as an ordinary
    link; hover swaps it for a solid blue one, the same affordance the "tree" links use. */
-.stepjump{display:inline;border:0;border-bottom:1px dotted var(--mut);padding:0;margin:0;
- background:transparent;font:inherit;color:var(--ink);cursor:pointer}
+.stepjump{display:inline;border:0;border-bottom:1px dotted var(--mut,#777);padding:0;margin:0;
+ background:transparent;font:inherit;color:var(--fg,#1c1c1e);cursor:pointer}
 .stepjump:hover{color:#0a6cff;border-bottom-style:solid;border-bottom-color:#0a6cff}
-.stepjump-end{color:var(--mut);font-size:.78rem}
+.stepjump-end{color:var(--mut,#777);font-size:.78rem}
 .stepjump-end:hover{color:#0a6cff}
-.stepdur{color:var(--mut);font-size:.78rem;font-weight:400}
+.stepdur{color:var(--mut,#777);font-size:.78rem;font-weight:400}
 /* No recording means no player, so report.js's per-scenario loop returns before wiring these
    (it needs the `<video>`) — show the times as plain text rather than as controls that look
    clickable and do nothing. */
@@ -478,59 +479,59 @@ table.sttbl>tbody>tr:not(.nxdetail):not(.alertrow):not(.actrow):not(.genrow):not
 .atbl{border-collapse:collapse;width:auto}
 .atbl td{border:0;padding:.04rem .55rem .04rem 0;vertical-align:top}
 .atbl td:first-child{width:1%;white-space:nowrap;vertical-align:middle}
-tr.skip td{color:var(--mut);opacity:.65}
+tr.skip td{color:var(--mut,#777);opacity:.65}
 /* A system prompt the guard cleared so a blocked step could be retried (a sub-row under
    the step, and a note under the expectations table). */
 /* `display:block`: left as the default `table-cell`, a colspan cell whose `tr` is no longer a
    table-row (the block rule above) gets an anonymous shrink-to-fit table box instead of spanning
    the row, so its tint and border stop at the content's own width. */
-tr.alertrow>td{display:block;background:#fdf3ec;border-top:1px dashed var(--line);color:var(--mut);
+tr.alertrow>td{display:block;background:#fdf3ec;border-top:1px dashed var(--line,#e4e4e7);color:var(--mut,#777);
  font:.78rem/1.5 -apple-system,system-ui,sans-serif;padding:.18rem .7rem}
-.alertnote{margin-top:.45rem;color:var(--mut);font-size:.8rem}
+.alertnote{margin-top:.45rem;color:var(--mut,#777);font-size:.8rem}
 /* What the driver actually did to the screen (a sub-row under the step, and a note under the
    expectations table when the guard actuated during the scenario-level re-check). */
-tr.actrow>td{display:block;background:var(--card);border-top:1px dashed var(--line);color:var(--mut);
+tr.actrow>td{display:block;background:var(--card,#fff);border-top:1px dashed var(--line,#e4e4e7);color:var(--mut,#777);
  font:.76rem/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;padding:.18rem .7rem}
-.actnote{margin-top:.45rem;color:var(--mut);font-size:.78rem}
+.actnote{margin-top:.45rem;color:var(--mut,#777);font-size:.78rem}
 .actn{display:inline-block;margin-right:.9rem}
-.actn-g{color:var(--fg);font-weight:600}
-.actn-p{color:var(--fg)}
+.actn-g{color:var(--fg,#1c1c1e);font-weight:600}
+.actn-p{color:var(--fg,#1c1c1e)}
 .actn-u,.actn-v,.actn-x{opacity:.75}
 .actn-f{opacity:.85}
 .actn-no{opacity:.6;text-decoration:line-through}
-.actn-r,.actn-drop{color:var(--ng)}
+.actn-r,.actn-drop{color:var(--ng,#c0362c)}
 .actn-s{opacity:.85;font-style:italic}
 .actn-t{opacity:.75;font-variant-numeric:tabular-nums}
 /* The value a `generate` step produced for ${vars.*} (a sub-row under the step). */
-tr.genrow>td{display:block;background:var(--card);border-top:1px dashed var(--line);color:var(--mut);
+tr.genrow>td{display:block;background:var(--card,#fff);border-top:1px dashed var(--line,#e4e4e7);color:var(--mut,#777);
  font:.76rem/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;padding:.18rem .7rem}
-.vtoggle{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;margin-bottom:.6rem}
-.vt{background:var(--card);color:var(--mut);border:0;cursor:pointer;font:600 .78rem -apple-system,system-ui,sans-serif;
+.vtoggle{display:inline-flex;border:1px solid var(--line,#e4e4e7);border-radius:7px;overflow:hidden;margin-bottom:.6rem}
+.vt{background:var(--card,#fff);color:var(--mut,#777);border:0;cursor:pointer;font:600 .78rem -apple-system,system-ui,sans-serif;
  padding:.25rem .7rem}
-.vt+.vt{border-left:1px solid var(--line)}
-.vt.active{background:var(--ink);color:#fff}
+.vt+.vt{border-left:1px solid var(--line,#e4e4e7)}
+.vt.active{background:#1c1c1e;color:#fff}
 .view{display:none} .view.active{display:block}
 .src{background:#1c1c1e;color:#e6e6e6;border-radius:8px;padding:.6rem .75rem;max-height:460px;
  overflow:auto;font:12px/1.55 ui-monospace,Menlo,Consolas,monospace;white-space:pre;margin:0}
 /* Network tab — the exchanges BajutsuKit captured (network.json). */
 .nxlist{display:flex;flex-direction:column;gap:.3rem;margin-top:.45rem}
-details.nx{border:1px solid var(--line);border-radius:7px;overflow:hidden;background:var(--card)}
+details.nx{border:1px solid var(--line,#e4e4e7);border-radius:7px;overflow:hidden;background:var(--card,#fff)}
 details.nx>summary{list-style:none;cursor:pointer;display:flex;gap:.55rem;align-items:center;padding:.36rem .6rem}
 details.nx>summary::-webkit-details-marker{display:none}
 .nxm{font:600 .7rem/1.4 ui-monospace,Menlo,Consolas,monospace;text-transform:uppercase;color:#fff;
  background:#2c5fb3;border-radius:4px;padding:.06rem .4rem;min-width:3.4rem;text-align:center;flex:none}
-.nxp{flex:1;font:.82rem ui-monospace,Menlo,Consolas,monospace;word-break:break-all;color:var(--ink)}
+.nxp{flex:1;font:.82rem ui-monospace,Menlo,Consolas,monospace;word-break:break-all;color:var(--fg,#1c1c1e)}
 .nxs{flex:none;font:700 .7rem/1.4 -apple-system,system-ui,sans-serif;border-radius:4px;padding:.05rem .4rem;
- background:var(--mut);color:#fff;min-width:2.4rem;text-align:center}
-.nxs.ok{background:var(--ok)} .nxs.ng{background:var(--ng)}
+ background:var(--mut,#777);color:#fff;min-width:2.4rem;text-align:center}
+.nxs.ok{background:var(--ok,#0a7d33)} .nxs.ng{background:var(--ng,#c0362c)}
 .nxd{flex:none}
-.nxbody{padding:.15rem .6rem .55rem;border-top:1px solid var(--line);background:#fafafb}
+.nxbody{padding:.15rem .6rem .55rem;border-top:1px solid var(--line,#e4e4e7);background:#fafafb}
 .nxsec{margin-top:.5rem}
 .nxlbl{display:block;font:700 .66rem -apple-system,system-ui,sans-serif;text-transform:uppercase;
- letter-spacing:.04em;color:var(--mut);margin-bottom:.22rem}
+ letter-spacing:.04em;color:var(--mut,#777);margin-bottom:.22rem}
 .nxh{display:flex;gap:.5rem;font:12px/1.55 ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
-.nxh.err{color:var(--ng)}
-.nxhk{color:#3a4ba0;min-width:9rem;flex:none} .nxhv{color:var(--ink);word-break:break-all}
+.nxh.err{color:var(--ng,#c0362c)}
+.nxhk{color:#3a4ba0;min-width:9rem;flex:none} .nxhv{color:var(--fg,#1c1c1e);word-break:break-all}
 .nxpre{background:#1c1c1e;color:#e6e6e6;border-radius:7px;padding:.45rem .6rem;max-height:240px;overflow:auto;
  font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word;margin:0}
 .nxat{flex:none;font:600 .7rem/1.4 ui-monospace,Menlo,Consolas,monospace}
@@ -542,16 +543,16 @@ details.nx>summary::-webkit-details-marker{display:none}
 .act-net{background:#4a5568}
 /* On the `tr` itself, not `td` — see the `.srow` rows' own comment above; a network exchange row
    shares the same grid-with-gaps `.sttbl` now. */
-tr.nrow{background:#f4f6fb;border-top:1px dashed var(--line)}
-td.nix{color:var(--mut);text-align:center}
+tr.nrow{background:#f4f6fb;border-top:1px dashed var(--line,#e4e4e7)}
+td.nix{color:var(--mut,#777);text-align:center}
 tr.xrow{cursor:pointer}
 tr.xrow:hover{background:#eef4ff}
-.xmark{display:inline-block;color:var(--mut);transition:transform .15s}
+.xmark{display:inline-block;color:var(--mut,#777);transition:transform .15s}
 tr.xrow.open .xmark{transform:rotate(90deg)}
 tr.nxdetail>td{display:block;background:#fafafb;padding:.15rem .7rem .5rem}
 .nxtbl{border-collapse:collapse;width:100%;margin:0}
 .nxtbl td{border:0;padding:.05rem 0;vertical-align:top}
-.nxtbl td.nxk{color:var(--mut);font:600 .76rem -apple-system,system-ui,sans-serif;
+.nxtbl td.nxk{color:var(--mut,#777);font:600 .76rem -apple-system,system-ui,sans-serif;
  white-space:nowrap;width:1%;padding-right:1.1rem}
 .nxtbl td.nxv{font:.82rem/1.5 ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
 .log mark{background:#ffd54a;color:#1c1c1e;border-radius:2px;padding:0 .05rem}
@@ -561,15 +562,15 @@ a{color:#0a6cff}
 tr.visrow>td{background:#fafafb}
 .vstrip{display:flex;flex-wrap:wrap;gap:.7rem;align-items:flex-start}
 .vshot{margin:0;display:flex;flex-direction:column;gap:.2rem}
-.vshot figcaption{font:600 .7rem -apple-system,system-ui,sans-serif;color:var(--mut);text-transform:uppercase;letter-spacing:.03em}
-.vshot img{display:block;max-width:160px;max-height:320px;border:1px solid var(--line);border-radius:6px;background:#fff}
+.vshot figcaption{font:600 .7rem -apple-system,system-ui,sans-serif;color:var(--mut,#777);text-transform:uppercase;letter-spacing:.03em}
+.vshot img{display:block;max-width:160px;max-height:320px;border:1px solid var(--line,#e4e4e7);border-radius:6px;background:#fff}
 .vcmp{max-width:340px}
 .vcmp-ctl{display:flex;align-items:center;gap:.5rem;margin-bottom:.4rem;flex-wrap:wrap}
 .vcmp-modes{display:flex;gap:.2rem}
-.vcmp-mode{font:600 .74rem -apple-system,system-ui,sans-serif;color:var(--mut);background:#f1f1f3;border:1px solid var(--line);border-radius:5px;padding:.12rem .55rem;cursor:pointer}
+.vcmp-mode{font:600 .74rem -apple-system,system-ui,sans-serif;color:var(--mut,#777);background:#f1f1f3;border:1px solid var(--line,#e4e4e7);border-radius:5px;padding:.12rem .55rem;cursor:pointer}
 .vcmp-mode.active{color:#fff;background:#0a6cff;border-color:#0a6cff}
 .vcmp-range{flex:1;min-width:90px;max-width:170px;accent-color:#0a6cff}
-.vcmp-stage{position:relative;display:inline-block;line-height:0;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#fff;touch-action:none}
+.vcmp-stage{position:relative;display:inline-block;line-height:0;border:1px solid var(--line,#e4e4e7);border-radius:6px;overflow:hidden;background:#fff;touch-action:none}
 .vcmp-base{display:block;width:100%;max-height:440px;object-fit:contain}
 .vcmp-over,.vcmp-diff{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;mix-blend-mode:normal}
 .vcmp-diff{display:none}
@@ -582,40 +583,40 @@ tr.visrow>td{background:#fafafb}
 .vcmp.mode-blend .vcmp-over{mix-blend-mode:difference}
 .vcmp.mode-diff .vcmp-over{display:none}
 .vcmp.mode-diff .vcmp-diff{display:block}
-.vcmp-legend{margin-top:.3rem;font:.74rem -apple-system,system-ui,sans-serif;color:var(--mut)}
+.vcmp-legend{margin-top:.3rem;font:.74rem -apple-system,system-ui,sans-serif;color:var(--mut,#777)}
 .vmeta{display:flex;align-items:center;gap:.6rem;margin-top:.5rem}
-.vbadge{font:600 .76rem -apple-system,system-ui,sans-serif;color:var(--mut);background:#f1f1f3;border:1px solid var(--line);border-radius:5px;padding:.1rem .4rem}
-.vbadge.miss{color:#fff;background:var(--ng);border-color:var(--ng)}
-.vapprove{font:600 .8rem -apple-system,system-ui,sans-serif;color:#fff;background:var(--ok);border:0;border-radius:6px;padding:.3rem .8rem;cursor:pointer}
+.vbadge{font:600 .76rem -apple-system,system-ui,sans-serif;color:var(--mut,#777);background:#f1f1f3;border:1px solid var(--line,#e4e4e7);border-radius:5px;padding:.1rem .4rem}
+.vbadge.miss{color:#fff;background:var(--ng,#c0362c);border-color:var(--ng,#c0362c)}
+.vapprove{font:600 .8rem -apple-system,system-ui,sans-serif;color:#fff;background:var(--ok,#0a7d33);border:0;border-radius:6px;padding:.3rem .8rem;cursor:pointer}
 .vapprove:hover{filter:brightness(1.08)}
 .vapprove:disabled{opacity:.55;cursor:default}
-.vapprove.done{background:var(--mut)}
+.vapprove.done{background:var(--mut,#777)}
 /* Cross-browser matrix (BE-0076): the engine × scenario grid. A row green on one engine and red
    on another is the machine-detected incompatibility — pure CSS, no JS. */
-.matrix{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:.7rem .9rem;margin-bottom:1rem}
-.mxh{margin:0 0 .5rem;font-size:.82rem;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.matrix{background:var(--card,#fff);border:1px solid var(--line,#e4e4e7);border-radius:10px;padding:.7rem .9rem;margin-bottom:1rem}
+.mxh{margin:0 0 .5rem;font-size:.82rem;font-weight:600;color:var(--mut,#777);text-transform:uppercase;letter-spacing:.04em}
 .mxtbl{border-collapse:collapse;width:auto}
-.mxtbl th,.mxtbl td{border:1px solid var(--line);padding:.28rem .7rem;text-align:center;font-size:.8rem}
-.mxtbl th{color:var(--mut);font-variant:small-caps}
+.mxtbl th,.mxtbl td{border:1px solid var(--line,#e4e4e7);padding:.28rem .7rem;text-align:center;font-size:.8rem}
+.mxtbl th{color:var(--mut,#777);font-variant:small-caps}
 .mxs{text-align:left;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
 .mxc{font-weight:700;font-variant-numeric:tabular-nums}
-.mx-ok{color:var(--ok)} .mx-ng{color:#fff;background:var(--ng)} .mx-na{color:var(--mut)}
+.mx-ok{color:var(--ok,#0a7d33)} .mx-ng{color:#fff;background:var(--ng,#c0362c)} .mx-na{color:var(--mut,#777)}
 /* Run matrix (BE-0452): a not-applicable cell is neither a pass nor a failure, so it takes the muted
    ink with a dashed outline rather than either verdict color; the list below names each reason. */
-.mx-skip{color:var(--mut);outline:1px dashed var(--line);outline-offset:-3px}
-.nalist{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:.7rem .9rem;margin-bottom:1rem}
+.mx-skip{color:var(--mut,#777);outline:1px dashed var(--line,#e4e4e7);outline-offset:-3px}
+.nalist{background:var(--card,#fff);border:1px solid var(--line,#e4e4e7);border-radius:10px;padding:.7rem .9rem;margin-bottom:1rem}
 .nalist ul{margin:0;padding-left:1.1rem}
 .nalist li{margin:.15rem 0;font-size:.8rem}
 .naname{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;margin-right:.6rem}
-.nareason{color:var(--mut);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap}
+.nareason{color:var(--mut,#777);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap}
 .annotations li>*{margin-right:.6rem}
 .scn>.annotations{margin:0 .9rem .9rem}
-.scoord{font:400 .78rem/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--mut)}
+.scoord{font:400 .78rem/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--mut,#777)}
 .chip.nachip{background:#5f6368;color:#fff}
 /* Dark mode — flip the palette variables, then the hardcoded light backgrounds and the
    token text colors that need lightening on a dark surface. */
 @media (prefers-color-scheme: dark){
- :root{--bg:#17181a;--card:#202124;--line:#34353a;--mut:#9aa0a6;--ink:#e8eaed;--ok:#2ea043;--ng:#e5534b}
+ :root{--bg:#17181a;--card:#202124;--line:#34353a;--mut:#9aa0a6;--fg:#e8eaed;--ok:#2ea043;--ng:#e5534b}
  header{background:#0d0e10}
  .drv{color:#9db8f0;background:#1b2433;border-color:#2c3a52}
  .dev{color:#7fded0;background:#11221f;border-color:#1f3d37}
@@ -653,7 +654,7 @@ tr.visrow>td{background:#fafafb}
 
 /* The declared target a step ran against (BE-0428): a quiet chip beside the action badge,
    absent entirely on a scenario that declares no targets. */
-.tgt{display:inline-block;margin-left:.35em;padding:0 .35em;border-radius:3px;font-size:.78em;color:var(--muted);border:1px solid var(--line)}
+.tgt{display:inline-block;margin-left:.35em;padding:0 .35em;border-radius:3px;font-size:.78em;color:var(--mut,#777);border:1px solid var(--line,#e4e4e7)}
 /* An http step's summary row (BE-0524): a link into the Network tab, then the body's start. */
-.nxjump{display:inline;border:0;background:none;padding:0;margin:0;font:inherit;color:inherit;cursor:pointer;border-bottom:1px dotted var(--mut)}
+.nxjump{display:inline;border:0;background:none;padding:0;margin:0;font:inherit;color:inherit;cursor:pointer;border-bottom:1px dotted var(--mut,#777)}
 .httprow .nxpre{margin:4px 0 0}
