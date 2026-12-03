@@ -42,13 +42,14 @@ from ._functions import _event_label as _event_label
 from ._functions import _text_cmp as _text_cmp
 from ._functions import _text_op as _text_op
 from ._functions import evaluate, evaluate_one, passed
-from .eval_context import AttributeRead, EvalContext, attribute_key
+from .eval_context import AttributeRead, EvalContext, VarScope, attribute_key
 from .golden_context import GoldenContext
 
 __all__ = [
     "AttributeRead",
     "EvalContext",
     "GoldenContext",
+    "VarScope",
     "attribute_key",
     "evaluate",
     "evaluate_one",

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Set
 from dataclasses import dataclass
 
 from bajutsu.common.assertions._common import CssMatches
@@ -35,6 +35,26 @@ def attribute_key(m: AttributeMatch) -> tuple[str, str]:
 
 
 @dataclass(frozen=True)
+class VarScope:
+    """The live variables a `var` assertion (BE-0541) reads, and which of them it must not quote.
+
+    Holds references, not copies: the bindings and both sets change as steps run, and the assertion
+    reads them when it evaluates, so a variable written after the context was built is still seen.
+    `secret_vars` is the masking set of BE-0472. `unquotable` is the wider set of variables whose
+    value no failure reason may show, though nothing is masked for them (a response body an
+    authenticated call returned). Both hold bare variable names.
+    """
+
+    bindings: Mapping[str, str]
+    secret_vars: Set[str]
+    unquotable: Set[str]
+
+    def is_quiet(self, name: str) -> bool:
+        """Whether a reason may not quote the value of variable *name*."""
+        return name in self.secret_vars or name in self.unquotable
+
+
+@dataclass(frozen=True)
 class EvalContext:
     """The per-run inputs the context-bearing assertion kinds need, bundled as one value (BE-0250).
 
@@ -54,6 +74,9 @@ class EvalContext:
     golden: GoldenContext | None = None
     clipboard: str | None = None
     attributes: Mapping[tuple[str, str], AttributeRead] | None = None
+    # What a `var` assertion reads (BE-0541). Filled at each evaluation site from the live bindings,
+    # never once at the start of a run, so a variable a later step wrote is visible.
+    vars: VarScope | None = None
     # The page-side matches of each `css` selector in the block, read in the same call as the tree
     # (BE-0542), so every `css` assertion judges one page state.
     css: CssMatches | None = None

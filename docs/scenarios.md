@@ -1335,7 +1335,7 @@ or more actions fails validation (`scenario/models/steps.py` `_one_action`).
 | `relaunch` | `relaunch: { env?: {...}, args?: [...] }` | terminate + relaunch the app (re-applying launch env/args, plus the given overrides), then wait until ready |
 | `setLocation` | `setLocation: { lat: <num>, lon: <num> }` | override the simulated GPS location (`simctl location set`) |
 | `push` | `push: { payload: {...} }` | deliver a simulated push notification with this APNs (Apple Push Notification service) payload: `simctl push` on iOS, the in-app BajutsuAndroid push receiver on Android |
-| `http` | `http: { method?, url, headers?, body?, status?, timeout?, saveBody?, saveStatus? }` | issue an HTTP request (test-data setup / webhook / API); checks `status` and stores the body and status in `vars.*`; `timeout` repeats the request until `status` ([below](#http-request-for-test-data-setup)) |
+| `http` | `http: { method?, url, headers?, body?, status?, timeout?, saveBody?, saveStatus? }` | issue an HTTP request (test-data setup / webhook / API); checks `status` (one code or a list) and stores the body and status in `vars.*`; `timeout` repeats the request until `status` ([below](#http-request-for-test-data-setup)) |
 | `parallel` | `parallel: { steps: [ { http: ... }, ... ], statusCounts? }` | send several `http` requests at the same time and judge the set of statuses ([below](#parallel-send-requests-at-the-same-time)) |
 | `totp` | `totp: { secret, into?: { var }, name? }` | generate an RFC 6238 time-based one-time password (2FA) locally into `${vars.<var>}`; `name` also registers the secret for later `otp` steps |
 | `otp` | `otp: { from, into: { var }, minRemaining? }` | write the current code of the generator a `totp` step registered as `from` into `${vars.<var>}` ([below](#fetch-a-fresh-code-later-with-otp)) |
@@ -2044,7 +2044,20 @@ payload exceeds the limit fails at run time. Its message names the size and the 
 `status` mismatch fails the step, and `saveBody` stores the response body text as
 `${vars.<name>}` for later steps. Because it touches no device, `http` is the one device-independent
 action here. To read single values out of a JSON response, follow it with a
-[`parseJson`](#parsejson-read-values-out-of-json-text) step.
+[`parseJson`](#parsejson-read-values-out-of-json-text) step. To judge the body itself, follow it
+with a [`var` assertion](#var-assert-on-the-text-of-a-variable).
+
+`status` takes one code or a non-empty list of acceptable codes
+([BE-0541](../roadmaps/BE-0541-var-assertion-http-status-list/BE-0541-var-assertion-http-status-list.md)).
+A call that creates a resource may answer 200 or 409 (already exists), and both mean the
+precondition holds:
+
+```yaml
+- http: { method: POST, url: "${secrets.API}/users", body: '{"name":"e2e"}', status: [200, 409] }
+```
+
+The step passes when the response status equals any listed code. Every code, in a list or alone,
+must lie from 100 to 599. An empty list or a code outside that range is a scenario load error.
 
 `saveStatus` stores the response status as decimal text in `${vars.<name>}`
 ([BE-0522](../roadmaps/BE-0522-parallel-http-requests/BE-0522-parallel-http-requests.md)). A step
@@ -2105,7 +2118,7 @@ Some data appears later, such as a code that arrives seconds after a button pres
     saveBody: response
 ```
 
-The step repeats the request about once a second until the response status equals `status`.
+The step repeats the request about once a second until the response status equals `status`, or any code when `status` is a list.
 `saveBody` then stores the body of that response alone.
 
 - `timeout` without `status` is a scenario load error.
@@ -2115,7 +2128,7 @@ The step repeats the request about once a second until the response status equal
 - A connection error fails the step at once.
 - Each request may take the remaining time, up to 30 seconds. A request that uses up that time
   leads to the next attempt.
-- At the deadline the step fails and reports the last status it saw.
+- At the deadline the step fails and reports the last status it saw, with the status or the list it expected.
 - A cancelled run leaves the wait.
 
 The status is the sole success condition. A service that answers 200 with an empty body before the
@@ -2239,6 +2252,74 @@ labeled `// TODO`.
 
 The `http` step's former `extractBody` option has been removed. A scenario that still uses it fails
 to load, and the message points to `saveBody` plus `parseJson`.
+
+### `var` (assert on the text of a variable)
+
+A scenario can keep an `http` response in a variable with `saveBody` and judge it afterwards. The
+`var` assertion reads a variable an earlier step wrote, such as `saveBody` or `parseJson`
+([BE-0541](../roadmaps/BE-0541-var-assertion-http-status-list/BE-0541-var-assertion-http-status-list.md)).
+It reads no device, so it runs on every backend:
+
+```yaml
+- http: { url: "https://api.example.test/v1/items/${vars.id}", status: 200, saveBody: item }
+- assert:
+    - var: { name: item, contains: ['"state":"ready"'], excludes: ['"error"'] }
+    - var: { name: item, json: { path: owner.id, equals: "${vars.user_id}" } }
+    - var: { name: title, matches: '^Report \d{4}-\d{2}$', normalize: nfkc }
+```
+
+An entry needs a `name` and at least one condition. Every condition written must hold:
+
+| Condition | Meaning |
+|---|---|
+| `contains` | A list of strings. Each one occurs in the value |
+| `excludes` | A list of strings. None occurs in the value |
+| `matches` | A regular expression that matches somewhere in the value |
+| `json` | A `path` plus one of `equals`, `exists`, `notExists`, or `matches` |
+
+`normalize` is an option, not a condition: `none`, `casefold`, `nfkc`, or a list of `nfkc` and
+`casefold` (`nfkc` runs first). It rewrites the value and every expected string the same way, so one
+scenario absorbs full-width and half-width forms, or letter case. Under `json` it applies to the scalar
+at the path and to `equals`. It never touches the text before parsing, and a `matches` pattern stays as
+written, so write `(?i)` for a case-insensitive pattern.
+
+The `json` condition parses the value as JSON and walks `path` with the grammar of
+[`parseJson`](#parsejson-read-values-out-of-json-text). `equals` takes a scalar and compares by its
+JSON text, so `equals: true` and `equals: "true"` are the same check, and a body's `1.50` reads as
+`1.5`. A path that resolves to an object or an array never matches `equals` or `matches`.
+
+The assertion fails, with its own reason, when:
+
+- A condition does not hold.
+- The variable is unset. A typo in `name` never passes `excludes` on an empty string.
+- The value is longer than 1,048,576 characters, whatever the condition.
+- A `json` condition meets text that is not JSON.
+- A `json` path does not resolve, unless the condition is `notExists`. A path that is empty or
+  malformed after substitution fails for every operator, `notExists` included.
+- An argument holds a `${...}` token with no value, or one that substitutes to an empty string.
+
+Arguments take `${vars.*}` and `${secrets.*}` tokens, which the evaluator substitutes itself. A value
+substituted into a `matches` pattern is escaped, so it matches as literal text. A `name` is a literal
+variable name and takes no token.
+
+A failing reason names the unmet condition and the value it saw, cut to a short excerpt:
+
+```text
+var item: contains "\"state\":\"ready\"" not found; value: "{\"state\":\"pending\",\"owner\":…
+var item: json owner.id expected "42", found "17"
+```
+
+The reason quotes no value of a variable that is secret or unquotable. A variable is unquotable when
+the `http` step that saved it sent a request using a secret, or when it holds a value that can grant
+access: what an `email` step extracted, or the code of a `totp` or `otp` step. An `eval` or
+`parseJson` step that reads an unquotable variable makes everything it writes unquotable too. Such a
+variable's reason names the unmet condition alone. A token that names a secret or an unquotable
+variable stays as written (`${vars.login_token}`) instead of showing its value. A later `http`, `eval`,
+or `parseJson` step that writes the same name from clean inputs clears the mark.
+
+Before this assertion, the workaround was an `eval` step with a `regex` operation over the saved
+body. That route needed a negative lookahead to say "does not contain" and reported no value. Write
+the same intent as a `var` assertion instead.
 
 ### `totp` (two-factor one-time password)
 
@@ -3028,6 +3109,7 @@ are in [selectors](selectors.md#assertion-evaluation).
 | `requestSequence` | matchers were observed in this order (needs `--network`) | `requestSequence: [ { urlMatches: "/auth/refresh" }, { urlMatches: "/api/account" } ]` |
 | `responseSchema` | a captured response body conforms to a JSON Schema (needs `--network`) | `responseSchema: { request: { urlMatches: "/api/items" }, schema: items.json }` |
 | `visual` | the screen matches a baseline image (visual regression) | `visual: { baseline: home.png, threshold: 0.02 }` |
+| `var` | the text of a variable an earlier step wrote matches, with no device needed | `var: { name: item, contains: ["ready"], excludes: ["error"] }` / `var: { name: item, json: { path: owner.id, equals: 42 } }` |
 | `clipboard` | the device clipboard matches (read back via `simctl pbpaste` on iOS, the BajutsuAndroid receiver on Android) | `clipboard: { equals: "COUPON123" }` / `clipboard: { matches: "\\d{6}" }` |
 | `attribute` | an element's HTML attribute matches, or is absent (web only) | `attribute: { sel: { id: docs.link }, name: href, equals: /docs }` / `attribute: { sel: { id: panel }, name: aria-busy, absent: true }` |
 
@@ -3040,6 +3122,7 @@ are in [selectors](selectors.md#assertion-evaluation).
 - `requestSequence` checks a list of request matchers were **observed in order** ([details below](#requestsequence-ordered-requests)); needs the `--network` run flag.
 - `responseSchema` validates a captured **response body against a JSON Schema** ([details below](#responseschema-json-schema-of-a-response)); needs the `--network` run flag.
 - `visual` pixel-compares a screenshot against a baseline image ([details below](#visual-visual-regression)).
+- `var` judges the text of a variable ([details below](#var-assert-on-the-text-of-a-variable)).
 - `clipboard` reads the device clipboard (`simctl pbpaste` on iOS; on Android, the BajutsuAndroid in-app receiver, [BE-0233](../roadmaps/BE-0233-adb-clipboard-fidelity/BE-0233-adb-clipboard-fidelity.md)) and checks **exactly one** of `equals` / `matches` (regex). The assertion is the read-back half of `setClipboard`, for verifying a "copy" action. It needs the per-device control channel, so it is unavailable on the fake driver and in parallel runs, and fails cleanly there ([BE-0052](../roadmaps/BE-0052-device-state-timezone-clipboard-shake/BE-0052-device-state-timezone-clipboard-shake.md)).
 - `attribute` takes `sel:` + `name:` + **exactly one** of `equals` / `contains` / `matches` / `absent: true`. See [details below](#attribute-html-attribute-of-an-element) and [BE-0466](../roadmaps/BE-0466-web-attribute-assertion/BE-0466-web-attribute-assertion.md). The web (Playwright) backend reads the attribute on demand. Any other backend fails it before the device lease.
 

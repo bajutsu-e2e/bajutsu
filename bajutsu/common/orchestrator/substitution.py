@@ -58,8 +58,18 @@ def _interp_step(step: Step, bindings: Mapping[str, str]) -> Step:
 _AUTHORED_ACTIONS = {"push": {"payload"}, "parseJson": {"from", "extract"}}
 
 
+# The keys a `var` assertion (BE-0541) may carry. Its set varies with the conditions written, so the
+# fixed-key rule above cannot name it; the `name` key plus these identify it, which keeps the string
+# a `parseJson` entry or a `generate` target stores under `var` substituted.
+_VAR_ASSERTION_KEYS = {"name", "contains", "excludes", "matches", "json", "normalize"}
+
+
+def _is_var_assertion(value: object) -> bool:
+    return isinstance(value, dict) and "name" in value and value.keys() <= _VAR_ASSERTION_KEYS
+
+
 def _restore_authored(interpolated: object, authored: object) -> None:
-    """Put the authored `push` / `parseJson` back wherever one sits in *interpolated*, at any depth.
+    """Put the authored `push` / `parseJson` / `var` back wherever one sits in *interpolated*.
 
     `interp.interpolate` rewrites values only, so *interpolated* has *authored*'s exact shape and the
     two walk in step. Each action is an object with exactly the keys listed (the models forbid
@@ -69,7 +79,9 @@ def _restore_authored(interpolated: object, authored: object) -> None:
         for key, value in interpolated.items():
             original = authored.get(key)
             keys = _AUTHORED_ACTIONS.get(key)
-            if keys is not None and isinstance(original, dict) and original.keys() == keys:
+            if (keys is not None and isinstance(original, dict) and original.keys() == keys) or (
+                key == "var" and _is_var_assertion(original)
+            ):
                 interpolated[key] = original
             else:
                 _restore_authored(value, original)
@@ -106,8 +118,13 @@ def _interp_asserts(asserts: list[Assertion], bindings: Mapping[str, str]) -> li
     # Fast path: if no assertion contains a token marker, skip the whole list.
     if not any("${" in a.model_dump_json(by_alias=True, exclude_none=True) for a in asserts):
         return asserts
+    # A `var` assertion substitutes its own tokens when it runs (BE-0541), so a failure never quotes a
+    # substituted value: it is kept as authored, where re-validating the substituted copy would raise
+    # an error carrying the (possibly secret) text.
     return [
-        Assertion.model_validate(
+        a
+        if a.var is not None
+        else Assertion.model_validate(
             interp.interpolate(a.model_dump(by_alias=True, exclude_none=True), bindings)
         )
         for a in asserts

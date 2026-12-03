@@ -287,7 +287,7 @@ Action    ::=
   | { relaunch:    { env?: map(string,string), args?: list(string) } }
   | { setLocation: { lat: number, lon: number } }
   | { push:        { payload: map(string,any) } }          # APNs payload, e.g. {aps:{alert:"…"}}; needs an `aps` object, `aps.alert` a string or {title?: string, body?: string}, at most 4,096 bytes of default json.dumps text (BE-0498)
-  | { http:        { method?: string, url: string, headers?: map(string,string), body?: string, status?: integer, timeout?: number, saveBody?: string, saveStatus?: string } }  # method default GET; saveBody / saveStatus → vars.<name>; timeout repeats the request until status (BE-0515)
+  | { http:        { method?: string, url: string, headers?: map(string,string), body?: string, status?: integer | list(integer), timeout?: number, saveBody?: string, saveStatus?: string } }  # method default GET; saveBody / saveStatus → vars.<name>; status is one code or a non-empty list of acceptable codes, each 100 to 599 (BE-0541); timeout repeats the request until status (BE-0515)
   | { totp:        { secret: string, into?: { var: string }, name?: string, minRemaining?: integer } }  # RFC 6238 OTP → vars.<var> (secret is base32); name registers the secret for `otp` (into and/or name required); minRemaining 1–30 (needs into): wait for the next 30s window when fewer seconds are left (BE-0474)
   | { otp:         { from: string, into: { var: string }, minRemaining?: integer } }  # current code of the generator a totp step registered as `from` → vars.<var>; minRemaining as for totp
   | { email:       { match: { to?: string, subject?: string, subjectMatches?: string }, extract: { var: string, bodyMatches: string }, timeout: number } }  # poll mailbox → vars.<var>
@@ -412,12 +412,17 @@ Assertion ::=
   | { responseSchema: <ResponseSchemaMatch> }   # validate a captured response body against a JSON Schema (BE-0048)
   | { visual:   <VisualMatch> }
   | { clipboard: <ClipboardMatch> }   # read-back of the device clipboard (simctl pbpaste; BajutsuAndroid on Android)
+  | { var:      <VarMatch> }         # the text of a variable an earlier step wrote; needs no device (BE-0541)
   | { attribute: <AttributeMatch> }   # an HTML attribute of one element, read on demand (web only; BE-0466)
   | { golden:   <GoldenMatch> }       # compare the live element tree to a recorded golden file (BE-0006)
 
 TextMatch  ::= { sel: <Selector> } & ( {equals:string} | {contains:string} | {matches:string} )
 CountMatch ::= { sel: <Selector> } & ( {equals:integer} | {atLeast:integer} | {atMost:integer} )
 CountOp    ::= ( {equals:integer} | {atLeast:integer} | {atMost:integer} )   # a count comparison with no selector — an EventMatch's multiplicity
+VarMatch ::= { name: string } & ≥1 of ( {contains:list(string)} | {excludes:list(string)} | {matches:string} | {json:<VarJson>} )
+             & { normalize?: "none" | "casefold" | "nfkc" | list("nfkc" | "casefold") }   # nfkc runs first; normalize alone checks nothing
+VarJson  ::= { path: string } & ( {equals:scalar} | {exists:true} | {notExists:true} | {matches:string} )   # exactly one; equals is never null
+
 ClipboardMatch ::= ( {equals:string} | {matches:string} )   # exactly one; matches is a regex
 AttributeMatch ::= { sel: <Selector>, name: string }   # name: a valid HTML attribute name, never lowercased
                & ( {equals:string} | {contains:string} | {matches:string} | {absent:true} )   # exactly one
@@ -536,6 +541,8 @@ error. The table is the **authoritative list of "exactly one", "at least one", a
 | `TextMatch` (`value`/`label`) | **exactly one** of `equals` / `contains` / `matches` | `scenario/models/assertions.py` |
 | `CountMatch` (`count`) | **exactly one** of `equals` / `atLeast` / `atMost` | `scenario/models/assertions.py` |
 | `ClipboardMatch` (`clipboard`) | **exactly one** of `equals` / `matches` | `scenario/models/assertions.py` |
+| `VarMatch` (`var`) | `name` a literal variable name (no `${...}` token); **≥ 1** of `contains` / `excludes` (non-empty lists of non-empty strings) / `matches` (non-empty, valid pattern) / `json`; `normalize` alone is refused; `json` is `path` plus **exactly one** of `equals` (a scalar, never `null`) / `exists: true` / `notExists: true` / `matches` | `scenario/models/assertions/var_match.py` |
+| `HttpRequest.status` | one integer or a non-empty list of integers, each **100 to 599** | `scenario/models/actions/http_request.py` |
 | `AttributeMatch` (`attribute`) | **exactly one** of `equals` / `contains` / `matches` / `absent: true` (`absent: false` is rejected); `name` a non-empty, valid HTML attribute name | `scenario/models/assertions/attribute_match.py` |
 | `RequestMatch` | **≥ 1** of `method`/`url`/`urlMatches`/`path`/`pathMatches`/`query`/`body`/`status`/`bodyMatches` (`count` is not a match field); a `query`/`body` dictionary is non-empty and holds only quoted scalars, `$matches`/`$exists` operator maps, and (in `body`) nested maps and lists | `scenario/models/assertions.py` |
 | `EventMatch` (`event`) | **≥ 1** of `method`/`url`/`urlMatches`/`path`/`pathMatches`/`query`/`body` | `scenario/models/assertions.py` |

@@ -7,7 +7,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from functools import partial
 
-from bajutsu.common.assertions import AssertionResult
+from bajutsu.common.assertions import AssertionResult, EvalContext, VarScope
 from bajutsu.common.cancellation import RunCancelled
 from bajutsu.common.drivers import base, tracing
 from bajutsu.common.drivers.webview import WebContextDriver, WebViewTransportError
@@ -17,7 +17,7 @@ from bajutsu.common.orchestrator.actions import (
     _step_label,
 )
 from bajutsu.common.orchestrator.actions.handlers.eval_ import record_eval
-from bajutsu.common.orchestrator.actions.handlers.http import record_http_secret
+from bajutsu.common.orchestrator.actions.handlers.http import flag_saved_body, record_http_secret
 from bajutsu.common.orchestrator.actions.handlers.parse_json import (
     record_parse_json,
     target_names,
@@ -194,6 +194,30 @@ class _StepRunner:
         # source, and WebView bridge. Populated by `_run_steps` right after it builds them; a
         # single-target run leaves it empty and every lookup below falls through to `self`.
         self.by_target: dict[str, _StepRunner] = {}
+
+    def _var_scope(self) -> VarScope:
+        """The live variables a `var` assertion reads, with the quote-suppression sets (BE-0541)."""
+        return self.state.derived.scope(self.state.bindings)
+
+    def _eval_ctx(self) -> EvalContext:
+        """This target's evaluation context, with the live variables filled in at each step."""
+        return replace(self.cfg.ctx or EvalContext(), vars=self._var_scope())
+
+    def _flag_access_values(self, step: Step, *, completed: bool) -> None:
+        """Flag what `email` / `totp` / `otp` wrote, and each `parallel` child's saved body (BE-0541)."""
+        derived = self.state.derived
+        if step.email is not None:
+            derived.unquotable.add(step.email.extract.var)
+        for otp_target in (
+            step.totp.into if step.totp is not None else None,
+            step.otp.into if step.otp is not None else None,
+        ):
+            if otp_target is not None:
+                derived.unquotable.add(otp_target.var)
+        if step.parallel is not None:
+            for child in step.parallel.steps:
+                assert child.http is not None  # the loader allows `http` children alone
+                flag_saved_body(child.http, derived, completed=completed)
 
     def _shares_device(self) -> bool:
         """Whether this runner's target sits in a device group of two or more (BE-0447)."""
@@ -696,6 +720,7 @@ class _StepRunner:
             self.cfg.network,
             self.state.bindings,
             self.exec_steps,
+            scope=self._var_scope(),
         )
         outcome.duration_s = self.cfg.clock.now() - start
         self._drain_step_interruptions(active_driver, outcome)
@@ -1124,6 +1149,7 @@ class _StepRunner:
                 self.cfg.network,
                 self.state.bindings,
                 self._run_recovery,
+                scope=self._var_scope(),
             )
             if interrupts and not self.state.running_recovery
             else None
@@ -1225,7 +1251,7 @@ class _StepRunner:
                     self.state.bindings,
                     self.cfg.control,
                     self.cfg.mailbox,
-                    self.cfg.ctx,
+                    self._eval_ctx(),
                     wait_trace=trace,
                     selection=self.state.selection,
                     # The rerun arms no guard, so this list receives only a step-level `visual`
@@ -1276,7 +1302,7 @@ class _StepRunner:
                     self.state.bindings,
                     self.cfg.control,
                     self.cfg.mailbox,
-                    self.cfg.ctx,
+                    self._eval_ctx(),
                     wait_trace=wait_trace,
                     selection=self.state.selection,
                     alert_guard=self.cfg.alert_guard,
@@ -1582,6 +1608,9 @@ class _StepRunner:
                 )
                 if outcome.ok:
                     outcome.generated = produced
+            # A value that can grant access is flagged unquotable whatever its inputs were (BE-0541):
+            # a message's code, or a generated one-time password. No secret input is needed here.
+            self._flag_access_values(step, completed=outcome.ok)
             # Marked before the capture for the same reason. Unlike `eval`, the values are not
             # recorded on the outcome: they are often read out of a response no mask knows, such as
             # a login token.

@@ -24,6 +24,7 @@ from bajutsu.common.assertions.network import (
     request_label,
 )
 from bajutsu.common.assertions.schema import _eval_response_schema
+from bajutsu.common.assertions.var_eval import eval_var
 from bajutsu.common.assertions.visual import _eval_visual
 from bajutsu.common.drivers import base
 from bajutsu.common.evidence.network import NetworkExchange
@@ -457,6 +458,14 @@ def _do_clipboard(
 ) -> AssertionResult:
     assert a.clipboard is not None
     return _eval_clipboard(ctx.clipboard, a.clipboard)
+
+
+@_evaluator("var")
+def _do_var(
+    a: Assertion, _el: list[base.Element], _e: list[NetworkExchange], ctx: EvalContext
+) -> AssertionResult:
+    assert a.var is not None
+    return eval_var(a.var, ctx.vars)
 
 
 @_evaluator("attribute")

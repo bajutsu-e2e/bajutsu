@@ -9,7 +9,7 @@ from dataclasses import replace
 from typing import cast
 
 from bajutsu.common import assertions
-from bajutsu.common.assertions import AssertionResult, EvalContext, VisualContext
+from bajutsu.common.assertions import AssertionResult, EvalContext, VarScope, VisualContext
 from bajutsu.common.cancellation import (
     CANCELLED_FAILURE,
     CancelSource,
@@ -118,12 +118,13 @@ _SLEEP_SLICE = 0.25
 
 
 # Assertion kinds whose result a tree re-read cannot change: the clipboard and screenshot are read
-# once, and the network kinds have their own `wait until: request`. Waiting on one of these would
+# once, a variable changes only through a step (`var`), and the network kinds have their own
+# `wait until: request`. Waiting on one of these would
 # only idle to the deadline, so the poll stops as soon as every *still-failing* assertion is one of
 # them. Any other (tree-derived) kind — value / label / exists / count / state / golden, and any
 # future UI kind — keeps the wait, which is the read-race this poll exists to close.
 _READ_ONCE_KINDS = frozenset(
-    {"clipboard", "visual", "request", "responseSchema", "requestSequence", "event"}
+    {"clipboard", "visual", "request", "responseSchema", "requestSequence", "event", "var"}
 )
 
 # Mid-wait TipKit dismisses allowed within one step, for the same reason as the two ceilings above.
@@ -203,6 +204,7 @@ def _evaluate_expect(
     target_runtimes: Mapping[str, TargetRuntime] | None = None,
     primary_target: str = "",
     expect_alerts: list[AlertEvent] | None = None,
+    scope: VarScope | None = None,
 ) -> tuple[list[AssertionResult], int]:
     """Evaluate the trailing `expect` block as a condition wait (BE-0245), via `_poll_asserts`.
 
@@ -256,7 +258,10 @@ def _evaluate_expect(
             group_entries,
             network if rt is None else rt.network,
             clock,
-            ctx=replace(group_ctx, clipboard=clip),
+            # Every group gets the scenario's one variable scope: a group naming another target
+            # evaluates against that target's own context, and a `var` entry still reads the
+            # scenario's variables (BE-0541).
+            ctx=replace(group_ctx, clipboard=clip, vars=scope),
         )
         for i, r in zip(indexes, results, strict=True):
             merged[i] = replace(r, target=name)
@@ -1235,6 +1240,7 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
                         expect_actuations=expect_actuations,
                         wall_offset_s=wall_offset_s,
                         expect_alerts=expect_alerts,
+                        scope=derived.scope(live_bindings),
                         target_runtimes=(
                             roster.live(target_runtimes) if roster is not None else target_runtimes
                         ),
@@ -1274,6 +1280,7 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
                                 expect_actuations=expect_actuations,
                                 wall_offset_s=wall_offset_s,
                                 expect_alerts=expect_alerts,
+                                scope=derived.scope(live_bindings),
                                 target_runtimes=(
                                     roster.live(target_runtimes)
                                     if roster is not None
@@ -1615,11 +1622,12 @@ def _run_if(
     network: NetworkSource,
     bindings: dict[str, str],
     exec_steps: _ExecSteps,
+    scope: VarScope | None = None,
 ) -> tuple[bool, str]:
     """Evaluate the condition (with interpolation) and run the matching branch."""
     interp_condition = _interp_asserts([if_block.condition], bindings)[0]
     elements = driver.query()
-    ctx = _with_attributes(EvalContext(), driver, [interp_condition])
+    ctx = _with_attributes(EvalContext(vars=scope), driver, [interp_condition])
     try:
         raise_on_invalid_css(ctx)
     except base.SelectorError as e:

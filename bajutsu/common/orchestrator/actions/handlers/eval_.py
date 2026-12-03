@@ -13,6 +13,7 @@ from bajutsu.common.orchestrator.actions._registry import _handler
 from bajutsu.common.orchestrator.types import DerivedSecrets
 from bajutsu.common.scenario import Eval, Step
 from bajutsu.common.scenario.interp import find_tokens, interpolate
+from bajutsu.common.scenario.json_path import MAX_CHARS as MAX_CHARS
 from bajutsu.common.scenario.models.actions.eval_ops import (
     Bare,
     Case,
@@ -31,7 +32,6 @@ from bajutsu.common.scenario.models.actions.eval_ops import (
 
 # Every value a pipeline holds is bounded, so a `replace` or `join` cannot grow one without end and
 # a run's report stays a size a reader can open. BE-0472's open points list both as starting points.
-MAX_CHARS = 1_048_576
 MAX_ITEMS = 10_000
 
 _DECIMAL = re.compile(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)")
@@ -291,6 +291,12 @@ def record_eval(
         derived.secret_vars.update(names)
     elif completed:
         derived.secret_vars.difference_update(names)
+    # The unquotable flag follows every input, `count` included: a count over a flagged list masks
+    # nothing, yet it is still a value pulled from that response (BE-0541).
+    if any(derived.is_flagged_input(t) for t in find_tokens([spec.from_, *spec.ops])):
+        derived.unquotable.update(names)
+    elif completed:
+        derived.unquotable.difference_update(names)
     return values[0] if spec.into.var is not None else json_text(values)
 
 
