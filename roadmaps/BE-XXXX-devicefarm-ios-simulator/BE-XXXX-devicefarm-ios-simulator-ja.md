@@ -134,12 +134,13 @@ Simulator のターゲットでは、2つの成果物が変わります。
 
 | 成果物 | 実機ルート | Simulator ルート |
 |---|---|---|
-| runner | `runner-build-device`、署名あり | `runner-build`、署名なし、arm64 |
+| runner | `runner-build-device`、署名あり | `runner-build`、署名なし、arm64（Intel の host では x86_64 も） |
 | アプリのアップロード | 実機用の `.ipa`、再署名あり | Simulator 用の `.app` を収めた `.ipa` |
 
-Simulator 用の `.ipa` は、アプリを `Payload/<name>.app` に収めます。アプリのビルドには、
-`macos_tahoe` のアーキテクチャである arm64 を含める必要があります。単位6の `default` の問いの答えが、
-Intel の legacy host への割り当てを許すなら、x86_64 も必要になります。showcase のデモには、次の2つを
+Simulator 用の `.ipa` は、アプリを `Payload/<name>.app` に収めます。アプリと runner の
+どちらのビルドにも、`macos_tahoe` のアーキテクチャである arm64 を含める必要があります。単位6の
+`default` の問いの答えが、Intel の legacy host への割り当てを許すなら、アプリと runner の両方に
+x86_64 も必要になります。showcase のデモには、次の2つを
 加えます。
 
 - Simulator 用の `.ipa` をビルドする make ターゲット

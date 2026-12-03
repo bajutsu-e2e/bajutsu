@@ -131,12 +131,12 @@ Two artifacts change for a Simulator target:
 
 | Artifact | Physical route | Simulator route |
 |---|---|---|
-| Runner | `runner-build-device`, signed | `runner-build`, unsigned, arm64 |
+| Runner | `runner-build-device`, signed | `runner-build`, unsigned, arm64 (plus x86_64 on an Intel host) |
 | App upload | device `.ipa`, re-signed | Simulator `.app` inside an `.ipa` |
 
-The Simulator `.ipa` holds the app at `Payload/<name>.app`. The app's build must include arm64,
+The Simulator `.ipa` holds the app at `Payload/<name>.app`. Both builds must include arm64,
 the architecture of `macos_tahoe`. Should the `default` question in unit 6 allow a legacy Intel
-host, the build needs x86_64 as well. The showcase demo gains two pieces:
+host, both the app and the runner builds need x86_64 as well. The showcase demo gains two pieces:
 
 - a make target that builds the Simulator `.ipa`
 - a Device Farm config whose target sets `kind: simulator`
