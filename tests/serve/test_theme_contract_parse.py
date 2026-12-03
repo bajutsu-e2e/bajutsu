@@ -65,3 +65,21 @@ def test_parse_theme_tokens_empty_css():
     result = themes.parse_theme_tokens("/* just a comment */")
     assert result["colors"] == {}
     assert result["transitions"] == {}
+
+
+def test_parse_theme_tokens_scale_groups():
+    """Type, spacing, and shape tokens get their own groups instead of landing in colors (BE-0553)."""
+    css = """:root {
+      --bg: #fff;
+      --fs-sm: .8rem;
+      --sp-2: .3rem;
+      --radius-md: 6px;
+      --motion-view: .18s;
+    }"""
+    result = themes.parse_theme_tokens(css)
+    assert set(result["colors"]) == {"--bg"}
+    assert set(result["typography"]) == {"--fs-sm"}
+    assert set(result["spacing"]) == {"--sp-2"}
+    assert set(result["shape"]) == {"--radius-md"}
+    assert result["typography"]["--fs-sm"]["default"] == ".8rem"
+    assert set(result["transitions"]) == {"--motion-view"}

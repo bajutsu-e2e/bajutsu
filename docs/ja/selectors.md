@@ -60,7 +60,7 @@ class Element(TypedDict):
 
 > `id` / `idMatches` は**候補のリスト**も受け付けます。OR として、要素の id がいずれかの候補に一致（または glob 一致）すればマッチします（BE-0221）。これにより 1 つの共有シナリオがプラットフォームごとに異なる id 表記を持てます（例: Android Views の `android:id` は `.`/`-` を許さないので `id: [stable.refresh, stable_refresh]`）。あるアプリの画面に現れる形は常に一方だけなので決定的なままで、2 件以上一致すれば従来どおり即失敗します。[scenarios](scenarios.md#プラットフォームをまたぐ-id候補のリストbe-0221) を参照してください。
 
-> `css` は、下で述べる照合関数には届きません。要素のスナップショットは意味を持つノードだけを保持するので、`matches` は `css` キーを受け取ると、すべての要素に一致させる代わりに `CssSelectorUnsupported`（`SelectorError` の一種）を送出します。`css` を解決するのは Web ドライバ自身です。詳しくは [scenarios](scenarios.md#web-の-css-セレクタ最後の手段be-0525) を参照してください。
+> `css` は、下で述べる照合関数には届きません。要素のスナップショットは意味を持つノードだけを保持するので、`matches` は `css` キーを受け取ると、すべての要素に一致させる代わりに `CssSelectorUnsupported` を送出します。このエラーはプログラムの誤りを表し、`SelectorError` と `ValueError` のどちらにも属しません。この 2 つは「一致なし」として扱う呼び出し側があり、誤りを見逃すためです。`css` を解決するのは Web ドライバ自身です。詳しくは [scenarios](scenarios.md#web-の-css-セレクタ最後の手段be-0525) を参照してください。
 
 ### オーサリング表現と実行時表現
 

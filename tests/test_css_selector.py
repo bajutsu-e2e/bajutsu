@@ -17,7 +17,6 @@ from bajutsu.analysis import audit
 from bajutsu.codegen import playwright as pw_codegen
 from bajutsu.codegen import uiautomator as ua_codegen
 from bajutsu.codegen import xcuitest as xc_codegen
-from bajutsu.codegen.common import CodegenError
 from bajutsu.common import backends
 from bajutsu.common.capability import capability_preflight
 from bajutsu.common.drivers import base
@@ -49,8 +48,6 @@ def test_css_is_accepted_in_the_three_point_actions(raw: dict[str, Any]) -> None
 @pytest.mark.parametrize(
     ("raw", "where"),
     [
-        ({"scroll": {"to": {"css": "a"}}}, "to"),
-        ({"clear": {"into": {"css": "input"}}}, "into"),
         ({"tap": {"id": "list", "within": {"css": "a"}}}, "within"),
         ({"assert": [{"exists": {"id": "a", "within": {"css": "b"}}}]}, "within"),
     ],
@@ -116,7 +113,7 @@ def test_matcher_refuses_a_css_selector() -> None:
     )
     with pytest.raises(base.CssSelectorUnsupported):
         base.matches(el, {"css": "a"})
-    assert issubclass(base.CssSelectorUnsupported, base.SelectorError)
+    assert not issubclass(base.CssSelectorUnsupported, (base.SelectorError, ValueError))
 
 
 # --- runner routing ---
@@ -299,9 +296,9 @@ def test_playwright_codegen_emits_an_escaped_visible_locator() -> None:
         {"longPress": {"sel": {"css": "a"}, "duration": 1}},
     ],
 )
-def test_native_codegen_raises_on_css(emit_step: Any, raw: dict[str, Any]) -> None:
-    with pytest.raises(CodegenError, match="css selector"):
-        emit_step(_step(raw))
+def test_native_codegen_writes_a_web_only_todo_on_css(emit_step: Any, raw: dict[str, Any]) -> None:
+    [line] = emit_step(_step(raw))
+    assert line == '// TODO: css(selector: "a") — web-only; not generated'
 
 
 def test_preflight_follows_long_press_blocks_and_interrupts() -> None:
@@ -336,7 +333,7 @@ def test_point_selector_from_a_plain_selector_is_lossless() -> None:
 
 def test_a_point_selector_instance_cannot_smuggle_css_into_a_plain_position() -> None:
     with pytest.raises(ValidationError, match="accepted only where a selector may carry it"):
-        Step.model_validate({"clear": {"into": PointSelector(css="a")}})
+        Step.model_validate({"setPickerValue": {"sel": PointSelector(css="a"), "value": "x"}})
 
 
 @pytest.mark.parametrize(
@@ -413,6 +410,7 @@ def test_a_non_mapping_selector_fails_as_a_type_error_not_a_crash() -> None:
         {"type": {"into": {"css": "input.date"}, "text": "x"}},
         {"press": {"into": {"css": "input"}, "key": "Enter"}},
         {"delete": {"into": {"css": "input"}, "count": 1}},
+        {"clear": {"into": {"css": "input"}}},
         {"select": {"into": {"css": "input"}}},
         {"paste": {"into": {"css": "input"}}},
         {"selectOption": {"sel": {"css": "select.size"}, "option": "m"}},
@@ -556,15 +554,13 @@ def test_preflight_reaches_expect_and_interrupt_conditions() -> None:
 
 
 @pytest.mark.parametrize("emit", [xc_codegen, ua_codegen])
-def test_native_codegen_refuses_css_in_any_position(emit: Any) -> None:
-    from bajutsu.codegen.common import reject_css
-
-    for raw in (
-        {"type": {"into": {"css": "input"}, "text": "x"}},
-        {"assert": [{"exists": {"css": "canvas"}}]},
+def test_native_codegen_writes_a_todo_for_css_in_any_position(emit: Any) -> None:
+    for raw, css in (
+        ({"type": {"into": {"css": "input"}, "text": "x"}}, "input"),
+        ({"assert": [{"exists": {"css": "canvas"}}]}, "canvas"),
     ):
-        with pytest.raises(CodegenError, match="css selector"):
-            reject_css(_step(raw), "native")
+        [line] = emit._emit_step(_step(raw))
+        assert line == f'// TODO: css(selector: "{css}") — web-only; not generated'
 
 
 # --- BE-0542: coverage of the routing seams ---
@@ -682,7 +678,7 @@ def _render_native(gen_name: str, sc: Scenario) -> str:
 
 
 @pytest.mark.parametrize("gen_name", ["xcuitest", "uiautomator"])
-def test_native_codegen_refuses_css_in_a_scenario_level_expect(gen_name: str) -> None:
+def test_native_codegen_writes_a_todo_for_css_in_a_scenario_level_expect(gen_name: str) -> None:
     sc = Scenario.model_validate(
         {
             "name": "n",
@@ -690,8 +686,8 @@ def test_native_codegen_refuses_css_in_a_scenario_level_expect(gen_name: str) ->
             "expect": [{"count": {"sel": {"css": ".row"}, "equals": 0}}],
         }
     )
-    with pytest.raises(CodegenError, match="css selector"):
-        _render_native(gen_name, sc)
+    out = _render_native(gen_name, sc)
+    assert '// TODO: css(selector: ".row") — web-only; not generated' in out
 
 
 def test_an_interrupt_condition_with_an_invalid_css_string_fails_the_run() -> None:
@@ -729,10 +725,13 @@ def test_preflight_ignores_a_css_key_inside_a_request_matcher_body() -> None:
 
 
 def test_native_codegen_ignores_a_css_key_inside_a_request_matcher_body() -> None:
-    from bajutsu.codegen.common import reject_css, reject_css_assertion
+    from bajutsu.codegen.common import css_todo
 
-    reject_css(_step({"assert": [_THEME_BODY]}), "native")
-    reject_css_assertion(
-        Scenario.model_validate({"name": "n", "steps": [], "expect": [_THEME_BODY]}).expect[0],
-        "native",
+    assert css_todo(_step({"assert": [_THEME_BODY]}), str) is None
+    assert (
+        css_todo(
+            Scenario.model_validate({"name": "n", "steps": [], "expect": [_THEME_BODY]}).expect[0],
+            str,
+        )
+        is None
     )

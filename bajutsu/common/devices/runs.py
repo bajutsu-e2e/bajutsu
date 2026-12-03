@@ -89,13 +89,65 @@ class TargetRun:
 _ANY_KIND = "any"
 
 
-def _any_kind_unavailable(platform: str) -> str:
-    # TODO(BE-0518): unit 3 picks the kind from the scenario's needs and the free devices; until it
-    # lands, `any` stops the run before any device work rather than guessing a kind.
-    return (
-        f'runsOn.{platform}.kind  "any"  choosing a kind from the free devices is not available yet; '
-        "pass --kind to run, record, crawl, or repl to name the one kind to run on"
-    )
+def _platform_kinds(platform: str) -> tuple[str, ...]:
+    """The kinds `any` chooses among on *platform*, virtual first, from the one table of kinds.
+
+    Imported at call time because the config package imports this module, and the capability
+    package reads the config.
+    """
+    from bajutsu.common.capability.kind_candidates import platform_kinds
+
+    return platform_kinds(platform)
+
+
+def _any_kind_runs(
+    target: str,
+    platform: str,
+    conditions: Mapping[str, str | list[str]],
+    devices: Sequence[DeviceFacts],
+    candidates: Sequence[str] | None,
+    reason: str,
+) -> list[TargetRun]:
+    """The runs of a target whose `kind` is `any`: one kind, taken from the free devices (BE-0518).
+
+    The first candidate kind (virtual first) with a free device whose runs all form wins, so a pool
+    holding both kinds takes the virtual one and a pool holding one takes that one. The winner
+    joins the run's coordinates, which keeps a virtual and a real run in two flakiness histories.
+    A scenario no kind can run, or a pool with no device of a candidate kind, fails the run.
+    """
+    kinds = list(_platform_kinds(platform) if candidates is None else candidates)
+    if not kinds:
+        return [
+            TargetRun(
+                target=target,
+                platform=platform,
+                outcome="failed",
+                reason=reason or f'runsOn.{platform}.kind  "any"  no kind can run this',
+                conditioned=True,
+            )
+        ]
+    rest = {k: v for k, v in conditions.items() if k != "kind"}
+    fallback: list[TargetRun] | None = None
+    for kind in kinds:
+        of_kind = [d for d in devices if _matches_kind(d, kind)]
+        if not of_kind:
+            continue
+        runs = _kind_runs(target, platform, rest, of_kind, kind, (("kind", kind),))
+        if all(r.outcome == "run" for r in runs):
+            return runs
+        fallback = fallback or runs
+    if fallback is not None:
+        return fallback
+    return [
+        TargetRun(
+            target=target,
+            platform=platform,
+            outcome="failed",
+            reason=f'runsOn.{platform}.kind  "any"  candidates: {", ".join(kinds)}  '
+            f"available: {_available(devices)}",
+            conditioned=True,
+        )
+    ]
 
 
 def _available(devices: Sequence[DeviceFacts]) -> str:
@@ -145,6 +197,8 @@ def form_target_runs(
     *,
     engine: str | None = None,
     kind: str | None = None,
+    any_kinds: Sequence[str] | None = None,
+    any_reason: str = "",
 ) -> list[TargetRun]:
     """Every run one target's effective conditions make against the available *devices*.
 
@@ -159,6 +213,9 @@ def form_target_runs(
         engine: The web browser kind the target is driven with when no kind is listed.
         kind: The iOS kind the target is driven with when it lists none. A pool other targets
             share may hold both kinds, so the target's runs keep to devices of this kind.
+        any_kinds: For a target whose kind is `any`, the kinds that can run the scenario, virtual
+            first; None offers every kind of the platform (BE-0518).
+        any_reason: Why *any_kinds* is empty, when it is.
 
     Returns:
         The runs in order: listed values as written, then major versions ascending. An empty
@@ -167,15 +224,7 @@ def form_target_runs(
     if platform == "web":
         return _web_runs(target, conditions, devices, engine)
     if conditions.get("kind") == _ANY_KIND:
-        return [
-            TargetRun(
-                target=target,
-                platform=platform,
-                outcome="failed",
-                reason=_any_kind_unavailable(platform),
-                conditioned=True,
-            )
-        ]
+        return _any_kind_runs(target, platform, conditions, devices, any_kinds, any_reason)
     if platform not in _MODEL_FIELD or not conditions:
         return [TargetRun(target=target, platform=platform, kind=kind)]
     # A listed kind runs once per kind on that kind's devices; an unlisted one keeps the target on
@@ -541,6 +590,8 @@ def first_run(
     *,
     engine: str | None = None,
     kind: str | None = None,
+    any_kinds: Sequence[str] | None = None,
+    any_reason: str = "",
 ) -> tuple[TargetRun, DeviceFacts | None]:
     """The run `record`, `crawl`, and `repl` take, and the device it runs on.
 
@@ -551,6 +602,9 @@ def first_run(
     Args:
         kind: The kind the target drives when it lists none. Android passes it, so a pool that
             holds both kinds keeps the run on the target's own (BE-0518).
+        any_kinds: For a target whose kind is `any`, the kinds that can run it, virtual first; None
+            offers every kind of the platform. The first with a fitting device is taken.
+        any_reason: Why *any_kinds* is empty, when it is.
 
     Raises:
         LookupError: No available device fits, named with the condition and the devices seen.
@@ -561,7 +615,7 @@ def first_run(
             raise LookupError(run.reason)
         return run, None
     if conditions.get("kind") == _ANY_KIND:
-        raise LookupError(_any_kind_unavailable(platform))
+        return _first_any_run(target, platform, conditions, devices, any_kinds, any_reason)
     if platform not in _MODEL_FIELD or not conditions:
         return TargetRun(target=target, platform=platform), (devices[0] if devices else None)
     model_field, version_field = _MODEL_FIELD[platform], _VERSION_FIELD[platform]
@@ -602,6 +656,38 @@ def first_run(
     chosen = eligible_set(run, devices)
     assert chosen  # `fitting` holds a device of this major, so the set is never empty
     return run, chosen[0]
+
+
+def _first_any_run(
+    target: str,
+    platform: str,
+    conditions: Mapping[str, str | list[str]],
+    devices: Sequence[DeviceFacts],
+    candidates: Sequence[str] | None,
+    reason: str,
+) -> tuple[TargetRun, DeviceFacts | None]:
+    """`first_run` for a target whose kind is `any`: the first candidate kind with a fitting device."""
+    kinds = list(_platform_kinds(platform) if candidates is None else candidates)
+    if not kinds:
+        raise LookupError(reason or f'runsOn.{platform}.kind  "any"  no kind can run this')
+    rest = {k: v for k, v in conditions.items() if k != "kind"}
+    misses: list[str] = []
+    for kind in kinds:
+        if not rest:
+            of_kind = [d for d in devices if _matches_kind(d, kind)]
+            if of_kind:
+                run = TargetRun(target=target, platform=platform, kind=kind, conditioned=True)
+                return run, of_kind[0]
+            misses.append(f'kind "{kind}": no available device')
+            continue
+        try:
+            return first_run(target, platform, rest, devices, kind=kind)
+        except LookupError as e:
+            misses.append(str(e))
+    raise LookupError(
+        f'runsOn.{platform}.kind  "any"  candidates: {", ".join(kinds)}; {"; ".join(misses)}; '
+        f"available: {_available(devices)}"
+    )
 
 
 # How a declared listing names the runs an open range forms, which depend on the pool.

@@ -144,15 +144,6 @@ def test_a_listed_kind_fails_without_a_device_of_that_kind() -> None:
     assert 'runsOn.android.kind  "device"' in runs[1].reason
 
 
-def test_any_stops_the_run_until_the_kind_selection_lands() -> None:
-    # TODO(BE-0518): unit 3 replaces this with the choice among the candidate kinds.
-    [run] = form_target_runs("t", "android", {"kind": "any"}, [_EMULATOR, _PHONE])
-    assert run.outcome == "failed"
-    assert "pass --kind to run, record" in run.reason
-    with pytest.raises(LookupError, match="pass --kind"):
-        first_run("t", "android", {"kind": "any"}, [_EMULATOR, _PHONE])
-
-
 def test_the_facts_mark_a_physical_android_device() -> None:
     props = {
         ("emulator-5554", "ro.build.version.sdk"): "34",

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from pydantic import Field, model_validator
+from pathlib import Path
+
+from pydantic import Field, PrivateAttr, model_validator
 
 from bajutsu.common.scenario.models._base import _Model
 
@@ -11,6 +13,45 @@ _EXTRACT_BODY_REMOVED = (
     'a `parseJson: { from: "${vars.<name>}", extract: [ { var, path } ] }` step after this one; '
     "the path grammar is unchanged"
 )
+
+
+class MultipartPart(_Model):
+    """One part of an `http` step's `multipart` body (BE-0535): a text `value` or a fixture `file`.
+
+    ``file`` is the authored ref, resolved against the directory of the file that holds the step and
+    kept inside the root that file loads under, when the scenario loads; the resolved path stays private, so the serialized step and
+    the run's `scenario.yaml` carry the ref alone. ``filename`` defaults to the ref's base name, and
+    a file part with no ``contentType`` is sent as `application/octet-stream`.
+    """
+
+    name: str
+    value: str | None = None
+    file: str | None = None
+    filename: str | None = None
+    content_type: str | None = Field(default=None, alias="contentType")
+    # Set by the fixture resolver at load (`scenario/fixture_refs.py`); never serialized.
+    _resolved: Path | None = PrivateAttr(default=None)
+
+    @model_validator(mode="after")
+    def _check_shape(self) -> MultipartPart:
+        if (self.value is None) == (self.file is None):
+            raise ValueError(f"http: multipart part {self.name!r} needs exactly one of value, file")
+        if self.value is not None and self.filename is not None:
+            # A server would read the part as a file that no `requestFiles` entry records.
+            raise ValueError(
+                f"http: multipart part {self.name!r} sets filename on a value part; only a file "
+                "part takes one"
+            )
+        return self
+
+    @property
+    def resolved_file(self) -> Path | None:
+        """The fixture's real path, once the scenario loader has resolved and contained it."""
+        return self._resolved
+
+    def set_resolved(self, path: Path) -> None:
+        """Record the contained real path of `file` (the fixture resolver's alone to call)."""
+        self._resolved = path
 
 
 class HttpRequest(_Model):
@@ -24,16 +65,43 @@ class HttpRequest(_Model):
 
     ``timeout`` (BE-0515), in seconds, turns the step into a condition wait: the request repeats until
     the response carries ``status`` or the deadline passes.
+
+    The body takes one of three forms (BE-0535): ``body``, text sent as UTF-8; ``bodyFile``, one
+    fixture file's bytes sent unchanged; or ``multipart``, a form of text and file parts.
     """
 
     method: str = "GET"
     url: str
     headers: dict[str, str] | None = None
     body: str | None = None
+    body_file: str | None = Field(default=None, alias="bodyFile")
+    multipart: list[MultipartPart] | None = None
     status: int | None = None
     timeout: float | None = Field(default=None, gt=0, allow_inf_nan=False)
     save_body: str | None = Field(default=None, alias="saveBody")
     save_status: str | None = Field(default=None, alias="saveStatus")
+    # Set by the fixture resolver at load (`scenario/fixture_refs.py`); never serialized.
+    _resolved_body_file: Path | None = PrivateAttr(default=None)
+
+    @property
+    def resolved_body_file(self) -> Path | None:
+        """The `bodyFile` fixture's real path, once the scenario loader has resolved and contained it."""
+        return self._resolved_body_file
+
+    def set_resolved_body_file(self, path: Path) -> None:
+        """Record the contained real path of `bodyFile` (the fixture resolver's alone to call)."""
+        self._resolved_body_file = path
+
+    @property
+    def sends_files(self) -> bool:
+        """Whether the request reads a fixture file: a `bodyFile`, or a `multipart` file part."""
+        return self.body_file is not None or any(p.file is not None for p in self.multipart or [])
+
+    def fixture_refs(self) -> list[str]:
+        """The authored fixture refs the request names, in the order they are sent."""
+        if self.body_file is not None:
+            return [self.body_file]
+        return [p.file for p in self.multipart or [] if p.file is not None]
 
     @model_validator(mode="before")
     @classmethod
@@ -56,6 +124,33 @@ class HttpRequest(_Model):
             raise ValueError(
                 f"http: timeout requires method GET or HEAD, got {self.method!r} "
                 "(repeating another method can create data twice)"
+            )
+        if self.body_file is not None or self.multipart is not None:
+            raise ValueError(
+                "http: timeout cannot go with bodyFile or multipart; an upload is sent once"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _check_body_forms(self) -> HttpRequest:
+        forms = [
+            name
+            for name, value in (
+                ("body", self.body),
+                ("bodyFile", self.body_file),
+                ("multipart", self.multipart),
+            )
+            if value is not None
+        ]
+        if len(forms) > 1:
+            raise ValueError(f"http: set at most one of body, bodyFile, multipart; got {forms}")
+        if self.multipart is not None and any(
+            k.lower() == "content-type" for k in self.headers or {}
+        ):
+            # The step writes the boundary into the header; a hand-written one cannot carry it.
+            raise ValueError(
+                "http: multipart sets its own Content-Type header (with the boundary); remove "
+                "Content-Type from headers"
             )
         return self
 

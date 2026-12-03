@@ -7,7 +7,7 @@ from typing import Literal, Self
 from pydantic import Field, model_validator
 
 from bajutsu.common.scenario.models._base import _Model
-from bajutsu.common.scenario.models.selector import Selector
+from bajutsu.common.scenario.models.element_selector import ElementSelector
 
 
 class Scroll(_Model):
@@ -30,9 +30,9 @@ class Scroll(_Model):
     it (BE-0400).
     """
 
-    to: Selector
+    to: ElementSelector
     direction: Literal["up", "down", "left", "right"] = "down"
-    within: Selector | None = None
+    within: ElementSelector | None = None
     amount: float | None = None
     max_scrolls: int = Field(default=15, alias="maxScrolls", gt=0)
 

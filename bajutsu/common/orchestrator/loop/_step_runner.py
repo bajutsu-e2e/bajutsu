@@ -1560,7 +1560,7 @@ class _StepRunner:
 
             if outcome.ok and interp_step.extract:
                 ext_ok, ext_reason = _run_extract(
-                    screen.get(), interp_step.extract, self.state.bindings
+                    screen.get(), interp_step.extract, self.state.bindings, active_driver
                 )
                 if not ext_ok:
                     outcome.ok, outcome.reason = False, ext_reason

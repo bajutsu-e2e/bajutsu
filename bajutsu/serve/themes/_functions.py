@@ -99,8 +99,8 @@ def theme_manifests(themes_dir: Path | None) -> list[ThemeManifest]:
 def parse_theme_tokens(contract_css: str) -> dict[str, dict[str, dict[str, str]]]:
     """Extract the design-token contract from the serve.themes.css CSS blocks (BE-0191 unit 6).
 
-    Returns a dict with keys ``"colors"`` and ``"transitions"``, each holding a dict of token
-    metadata — including ``"default"`` values filled from the ``:root``/midnight fallback block.
+    Returns a dict with keys ``"colors"``, ``"transitions"``, ``"typography"``, ``"spacing"`` and
+    ``"shape"`` (BE-0553 added the last three), each holding a dict of token metadata — including ``"default"`` values filled from the ``:root``/midnight fallback block.
     CSS-token parsing is the single source of truth here: the comment-stripping, token discovery,
     and default-fill all share the same comment-free text so there is no duplication.
     """
@@ -112,7 +112,7 @@ def parse_theme_tokens(contract_css: str) -> dict[str, dict[str, dict[str, str]]
     tokens_found: dict[str, dict[str, str]] = {}
     for match in re.finditer(r"--([\w-]+)\s*:", css_no_comments):
         token_name = f"--{match.group(1)}"
-        if token_name.startswith("--motion-"):
+        if _token_group(token_name) == "transitions":
             # Infer type from the trailing segment so a token whose name merely *contains* a
             # keyword as a substring (e.g. --motion-release containing "ease") is not misclassified.
             last_seg = token_name.rsplit("-", 1)[-1]
@@ -140,9 +140,33 @@ def parse_theme_tokens(contract_css: str) -> dict[str, dict[str, dict[str, str]]
             if token_name in tokens_found:
                 tokens_found[token_name]["default"] = value
 
-    colors = {k: v for k, v in tokens_found.items() if not k.startswith("--motion-")}
-    transitions = {k: v for k, v in tokens_found.items() if k.startswith("--motion-")}
-    return {"colors": colors, "transitions": transitions}
+    groups: dict[str, dict[str, dict[str, str]]] = {
+        "colors": {},
+        "transitions": {},
+        "typography": {},
+        "spacing": {},
+        "shape": {},
+    }
+    for name, meta in tokens_found.items():
+        groups[_token_group(name)][name] = meta
+    return groups
+
+
+# Token-name prefix -> editor group. Anything unmatched is a color, so a drop-in theme's own
+# palette token still lands in the palette inputs (BE-0191) without a registry edit.
+_TOKEN_GROUP_PREFIXES: tuple[tuple[str, str], ...] = (
+    ("--motion-", "transitions"),
+    ("--fs-", "typography"),
+    ("--sp-", "spacing"),
+    ("--radius-", "shape"),
+)
+
+
+def _token_group(name: str) -> str:
+    for prefix, group in _TOKEN_GROUP_PREFIXES:
+        if name.startswith(prefix):
+            return group
+    return "colors"
 
 
 def read_default_theme(config_path: Path | None) -> str | None:

@@ -80,6 +80,10 @@ class Effective:
     # A run forms its runs from them and matches devices against them (BE-0452); `doctor`'s device
     # path still refuses a target that declares any, until unit 11.
     conditions: dict[str, str | list[str]] = field(default_factory=dict)
+    # Every kind the target may run on (`runsOn.<platform>.kind`; both under `any`), kept after a run
+    # narrows `conditions` to its own kind, so the check of `runsOn.ignoredSettings` reads the whole
+    # set and not the one kind of this run (BE-0518). Empty on the web and for a hand-built value.
+    kind_set: tuple[str, ...] = ()
     # Configurable doctor id-coverage thresholds (BE-0024 / BE-0252).
     doctor_thresholds: DoctorThresholds = field(default_factory=DoctorThresholds)
     # Webhook notification sinks (BE-0099). Empty when no `notify:` is configured.

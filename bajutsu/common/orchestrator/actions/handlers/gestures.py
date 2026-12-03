@@ -9,6 +9,7 @@ from bajutsu.common.drivers.elements import screen_size
 from bajutsu.common.orchestrator.actions._registry import _handler
 from bajutsu.common.orchestrator.actions.handlers._gesture_math import _scroll_gesture
 from bajutsu.common.orchestrator.actions.handlers.scroll import scroll_until_tappable
+from bajutsu.common.orchestrator.css_target import resolve_element
 from bajutsu.common.orchestrator.types import RealClock
 from bajutsu.common.orchestrator.waits import wait_for_system_alert
 from bajutsu.common.scenario import Step, SystemAlertRole
@@ -227,7 +228,7 @@ def _do_clear(driver: base.Driver, step: Step, _r: object, _c: object, _b: objec
     sel = step.clear.into.as_selector()
     # The `value` read only decides whether there's anything to clear (BE-0265) — nothing to delete
     # on an empty field.
-    current = base.resolve_unique(driver.query(), sel)["value"] or ""
+    current = resolve_element(driver, sel, driver.query())["value"] or ""
     selects = bool(current) and base.Capability.TEXT_SELECTION in driver.capabilities()
     if not selects:
         # The counted backspace run below acts on whichever field has focus, so focus this one.
@@ -246,7 +247,7 @@ def _do_clear(driver: base.Driver, step: Step, _r: object, _c: object, _b: objec
         # The select-all's effect is unverifiable from here and a chord the platform maps elsewhere
         # would leave the field all but untouched, so confirm and finish with the counted run rather
         # than reporting a success that deleted one character.
-        remaining = base.resolve_unique(driver.query(), sel)["value"] or ""
+        remaining = resolve_element(driver, sel, driver.query())["value"] or ""
         if remaining:
             driver.delete_text(len(remaining))
     else:
@@ -301,7 +302,7 @@ def _directional_endpoints(
     elements = (
         driver.settled_query() if isinstance(driver, base.SettledReadProvider) else driver.query()
     )
-    el = base.resolve_unique(elements, sel)
+    el = resolve_element(driver, sel, elements)
     return _scroll_gesture(
         base.frame_center(el["frame"]), direction, amount, screen_size(driver, elements)
     )

@@ -95,13 +95,6 @@ def _resolve_one(
         cand = css_candidates(sel, css)
         if cand is None:
             return base.resolve_unique(elements, sel.as_selector()), ""
-        text = sel.as_selector()["css"]
-        if len(cand) > 1:
-            raise base.AmbiguousSelector(
-                f"{len(cand)} {base.AMBIGUOUS_MATCH_MARKER} css {text!r} (visible elements only)"
-            )
-        if not cand:
-            raise base.ElementNotFound(f"0 visible elements matched css {text!r}")
-        return cand[0], ""
+        return base.only_css_match(cand, sel.as_selector()["css"]), ""
     except base.SelectorError as e:
         return None, str(e)

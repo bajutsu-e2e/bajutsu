@@ -49,6 +49,7 @@ from bajutsu.common.runner.launch import await_ready, launch_driver
 from bajutsu.common.runner.recovery import guarded_teardown
 from bajutsu.common.runner.types import Lease, LeaseFn, _no_crash_artifacts
 from bajutsu.common.scenario import Scenario, dump_scenario_file, redact_totp_secrets
+from bajutsu.common.scenario.fixture_refs import fixture_digests
 
 __all__ = ["device_control", "device_pool", "device_relauncher"]
 
@@ -516,6 +517,7 @@ def device_pool(  # noqa: C901, PLR0915
                     dump_scenario_file([redact_totp_secrets(scenario)]),
                     git_revision=git_rev,
                     identity=identity,
+                    fixtures=fixture_digests([scenario]),
                 ),
                 on_video_start_stall=note_video_start_stall,
             )
@@ -669,6 +671,7 @@ def device_pool(  # noqa: C901, PLR0915
                             dump_scenario_file([redact_totp_secrets(member)]),
                             git_revision=git_rev,
                             identity=identity,
+                            fixtures=fixture_digests([member]),
                         ),
                         # The device's one stall flag, which the member lease also forwards.
                         on_video_start_stall=note_video_start_stall,

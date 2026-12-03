@@ -283,6 +283,9 @@ def resolve(config: Config, target: str) -> Effective:
         platform_config=_platform_config(a),
         start_when=start_when.exists.sel.as_selector() if start_when is not None else None,
         conditions=_conditions(runs_on),
+        kind_set=tuple(
+            ios.kinds if ios is not None else android_dest.kinds if android_dest is not None else ()
+        ),
         backend=[a.platform],
         declared_platform=a.platform,
         locale=locale,

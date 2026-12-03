@@ -21,6 +21,7 @@ from bajutsu.common.drivers.fake import FakeDriver
 from bajutsu.common.orchestrator.actions._registry import _do_action, _step_label
 from bajutsu.common.orchestrator.actions.handlers import scroll
 from bajutsu.common.orchestrator.actions.handlers.scroll import (
+    _Locator,
     _region_moved,
     _region_view,
     _render_digest,
@@ -28,6 +29,12 @@ from bajutsu.common.orchestrator.actions.handlers.scroll import (
     _unclipped,
 )
 from bajutsu.common.scenario import RenderSettle, Scroll, Step, load_scenarios
+
+
+def _loc(sel: base.Selector) -> _Locator:
+    """A snapshot-selector locator: it never asks the driver, which only a `css` selector does."""
+    return _Locator(FakeDriver(), sel)
+
 
 _ROW_H = 90.0
 _VIEWPORT: base.Point = (300.0, 800.0)
@@ -204,7 +211,7 @@ def test_within_scopes_the_region_and_its_bounds() -> None:
     reaching = _el("reaching", (0.0, 310.0, 280.0, 90.0))  # its bottom edge is the container's
     outside = _el("out", (0.0, 500.0, 280.0, 90.0))
     elements = [container, inside, reaching, outside]
-    scoped = _region_view(elements, {"id": "list"}, _VIEWPORT, 1)
+    scoped = _region_view(elements, _loc({"id": "list"}), _VIEWPORT, 1)
     # Scoped to the container: `out` is not in the region at all, and `reaching` touches the bounds, so
     # it may be an element the backend clipped to them. The container itself is excluded — its own
     # edges are the bounds, so keeping it would make every `within` region look partly clipped.
@@ -222,7 +229,7 @@ def test_a_read_that_does_not_show_the_within_container_decides_nothing() -> Non
     # to judge instead; the gesture's own `resolve_unique` is what fails loudly on a real absence.
     row = _el("in", (0.0, 150.0, 280.0, 90.0))
     for elements in ([row], [_el("list", (0.0, 0.0, 300.0, 400.0)), row] * 2):
-        view = _region_view(elements, {"id": "list"}, _VIEWPORT, 1)
+        view = _region_view(elements, _loc({"id": "list"}), _VIEWPORT, 1)
         assert not view.positions and not view.cut_off and not view.identities
 
 
@@ -1035,7 +1042,7 @@ def test_a_grid_that_never_settles_gives_the_loop_nothing(monkeypatch: pytest.Mo
 
 def test_a_within_container_the_read_does_not_show_judges_nothing() -> None:
     driver = _GridDriver(content_h=4000.0)
-    assert _settled_render(driver, [], {"id": "gone"}, _VIEWPORT) is None
+    assert _settled_render(driver, [], _loc({"id": "gone"}), _VIEWPORT) is None
     assert driver.captured == 0
 
 

@@ -7,7 +7,7 @@ from typing import Literal, Self
 from pydantic import model_validator
 
 from bajutsu.common.scenario.models._base import _Model
-from bajutsu.common.scenario.models.selector import Selector
+from bajutsu.common.scenario.models.element_selector import ElementSelector
 
 
 class Drag(_Model):
@@ -22,7 +22,7 @@ class Drag(_Model):
     drag both scrolls and moves handles, so `swipe`'s directional form and `drag` coincide there.
     """
 
-    on: Selector
+    on: ElementSelector
     direction: Literal["up", "down", "left", "right"]
     amount: float | None = None
 

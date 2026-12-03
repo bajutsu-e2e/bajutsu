@@ -99,6 +99,8 @@ def test_http_serves_each_js_module(tmp_path: Path) -> None:
             "serve.orgs.mjs": "function renderOrgsView",  # the Orgs page (BE-0375)
             "serve.runset.mjs": "function dispatchRunSet",  # device-cloud fan-out (BE-0465)
             "serve.evidence.mjs": "function loadEvidence",  # the Evidence tab (BE-0545)
+            "serve.components.mjs": "const CATALOG",  # the component catalog (BE-0553)
+            "serve.design.mjs": "function loadDesign",  # the Design tab (BE-0553)
             "serve.share.mjs": "function parseShareQuery",  # share URLs (BE-0544)
             "serve.author.mjs": "function initTiling",  # layout + Author + boot
         }

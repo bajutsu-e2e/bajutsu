@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import re
+from collections.abc import Callable
 from typing import Any
 
 from bajutsu.common.scenario import Assertion, Interrupt, InterruptEntry, Scenario, Step, find_css
@@ -279,26 +280,17 @@ def indent_lines(lines: list[str], levels: int = 1) -> list[str]:
     return [f"{pad}{line}" if line else "" for line in lines]
 
 
-def reject_css(step: Step, target: str) -> None:
-    """Fail loudly on a `css` selector in any position, which only the web resolves (BE-0525, BE-0542).
+def css_todo(node: Step | Assertion, quote: Callable[[str], str]) -> str | None:
+    """A labeled `// TODO` for a step or assertion holding a `css` selector, or None (BE-0525, BE-0542).
 
-    A native test has no DOM to run CSS against, so no locator is faithful; a TODO would let a
-    generated file look complete while it skips the step.
+    Only the web resolves CSS, so a native test has nothing to run it against. The whole step or
+    assertion becomes the TODO rather than a locator placeholder, which a negated `exists` or a
+    `count equals: 0` would pass without ever checking anything. `quote` is the target's string literal.
     """
-    css = find_css(step)
-    if css is not None:
-        raise CodegenError(f"{target} codegen does not support a css selector (web only): {css!r}")
-
-
-def reject_css_assertion(assertion: Assertion, target: str) -> None:
-    """`reject_css` for an assertion, which a scenario-level `expect` entry reaches without a step (BE-0542).
-
-    Without it, the native generators would write an assertion that cannot fail: a `css` selector
-    renders as an unsupported placeholder, so a negated `exists` or a `count equals: 0` always passes.
-    """
-    css = find_css(assertion)
-    if css is not None:
-        raise CodegenError(f"{target} codegen does not support a css selector (web only): {css!r}")
+    css = find_css(node)
+    if css is None:
+        return None
+    return f"// TODO: css(selector: {quote(css)}) — web-only; not generated"
 
 
 def _reject_runtime_only(step: Step) -> None:

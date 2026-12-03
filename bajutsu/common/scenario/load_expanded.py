@@ -224,6 +224,10 @@ def load_expanded_scenarios(
         s.set_source_stem(path.stem)
         s.set_source_path(path)
         s.preconditions.resolve_seed_photos(lambda ref: str(contained_ref(root, base, ref)))
+    # Imported here: the resolver reads refs through this module's `contained_ref`.
+    from bajutsu.common.scenario.fixture_refs import resolve_scenario_fixtures
+
+    resolve_scenario_fixtures(expanded, root=root, base=base)
     return expanded
 
 

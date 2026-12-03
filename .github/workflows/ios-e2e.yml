@@ -84,20 +84,23 @@ name: iOS E2E (Simulator)
 on:
   workflow_dispatch:
     inputs:
-      # BE-0517 unit 4 measures the `run` and `actuation` jobs with and without the reduced service
-      # list, alternating arms. Every other trigger takes the default.
+      # BE-0517 measures the jobs that apply the reduced service list with and without it,
+      # alternating arms: `run` and `actuation` in unit 4, and under `lanes: extend` golden,
+      # conformance, fault-injection and network in unit 5. Every other trigger takes the default.
       simulator-services:
-        description: Simulator services on the run and actuation jobs (BE-0517)
+        description: Simulator services on the jobs that apply the list (BE-0517)
         type: choice
         options: [reduced, stock]
         default: reduced
       # `measure` runs only the jobs the measurement compares (build, run, actuation), so twenty
       # dispatches do not pay for every other macOS lane, and gives each dispatch its own concurrency
       # group so alternating arms in the same hours do not cancel each other.
+      # `extend` is the same idea for BE-0517 unit 5: build, golden, conformance, fault-injection and
+      # network, the lanes that apply the reduced list only on this dispatch.
       lanes:
-        description: Jobs to run; 'measure' keeps build, run and actuation (BE-0517)
+        description: Jobs to run; 'measure' keeps build, run and actuation, 'extend' keeps build, golden, conformance, fault-injection and network (BE-0517)
         type: choice
-        options: [all, measure]
+        options: [all, measure, extend]
         default: all
   # Trigger on every PR so the `e2e` gate job always reports a status (required checks
   # that never run stay pending and block merges). The metered macOS jobs themselves are
@@ -112,7 +115,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ios-e2e-${{ github.ref }}${{ inputs.lanes == 'measure' && format('-{0}', github.run_id) || '' }}
+  group: ios-e2e-${{ github.ref }}${{ (inputs.lanes == 'measure' || inputs.lanes == 'extend') && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 # Capture the XCUITest runner subprocess's stdout/stderr (folded together) on every on-device job.
@@ -476,6 +479,7 @@ jobs:
     # BE-0322: a scenario-keyed job runs on a shared-code change, or when a scenario it declares
     # changed. A scenario-only change to none of this job's scenarios narrows it out.
     if: >-
+      inputs.lanes != 'extend' &&
       needs.changes.outputs.relevant == 'true' &&
       (needs.changes.outputs.shared == 'true' ||
       contains(fromJSON(needs.changes.outputs.affected), 'run'))
@@ -641,6 +645,7 @@ jobs:
     # foreach / data_driven / relaunch / device / push / push_banner / text_editing / paste /
     # system_alert_handling / paste_system_alert) changed.
     if: >-
+      inputs.lanes != 'extend' &&
       needs.changes.outputs.relevant == 'true' &&
       (needs.changes.outputs.shared == 'true' ||
       contains(fromJSON(needs.changes.outputs.affected), 'actuation'))
@@ -818,6 +823,15 @@ jobs:
       - name: Wait for the Simulator
         run: xcrun simctl bootstatus "${{ steps.toolchain.outputs.udid }}" -b
 
+      # BE-0517 unit 5: on a `lanes: extend` dispatch only, turn off the Simulator services no scenario
+      # needs, then reboot so they stay off. Every other trigger keeps the stock Simulator.
+      - name: Reduce Simulator services
+        if: inputs.lanes == 'extend'
+        uses: ./.github/actions/reduce-simulator-services
+        with:
+          udid: ${{ steps.toolchain.outputs.udid }}
+          mode: ${{ inputs.simulator-services || 'reduced' }}
+
       - name: Install the app
         run: xcrun simctl install "${{ steps.toolchain.outputs.udid }}" "demos/showcase/ios/swiftui/build/dd/Build/Products/Debug-iphonesimulator/BajutsuShowcaseSwiftUI.app"
 
@@ -839,6 +853,12 @@ jobs:
           udid: ${{ steps.toolchain.outputs.udid }}
           artifact-name: ios-golden-run
 
+      # BE-0517 unit 5: the end-of-job figure, read beside the start figure the reduce step logged.
+      # A smaller count than at the start means an erase or a replacement device dropped the list.
+      - name: Log Simulator service counts
+        if: always() && inputs.lanes == 'extend' && steps.toolchain.outputs.udid != ''
+        run: .github/actions/reduce-simulator-services/counts.sh "${{ steps.toolchain.outputs.udid }}" end
+
   # BE-0424: the app under test crashes on purpose, and the run must diagnose it rather than report a
   # missing selector. The fast suite proves the classification and the write against a stubbed
   # `DiagnosticReports`; only a real fault shows that macOS's `ReportCrash` actually writes the `.ips`
@@ -854,7 +874,7 @@ jobs:
     # raw `bajutsu run` rather than the `bajutsu-e2e` action's `scenarios:` input (the run is expected
     # to fail, so the action's own exit-code check cannot decide it), and the BE-0322 map is derived
     # from those inputs — so there is no `affected` entry for it to narrow on.
-    if: inputs.lanes != 'measure' && needs.changes.outputs.relevant == 'true'
+    if: inputs.lanes != 'measure' && inputs.lanes != 'extend' && needs.changes.outputs.relevant == 'true'
     runs-on: macos-latest
     # One cold lease plus a single short scenario, and the `.ips` sweep is bounded to a few seconds;
     # 60 caps the metered macOS job (10x billing) against a hang, like every other job on this lane.
@@ -993,6 +1013,7 @@ jobs:
     # `ui-test` / `ui-test-coverage` targets, which scripts/e2e_changes.py folds into `affected`.
     if: >-
       inputs.lanes != 'measure' &&
+      inputs.lanes != 'extend' &&
       needs.changes.outputs.relevant == 'true' &&
       (needs.changes.outputs.shared == 'true' ||
       contains(fromJSON(needs.changes.outputs.affected), 'codegen'))
@@ -1069,6 +1090,7 @@ jobs:
     # so a smoke.yaml edit fires both).
     if: >-
       inputs.lanes != 'measure' &&
+      inputs.lanes != 'extend' &&
       needs.changes.outputs.relevant == 'true' &&
       (needs.changes.outputs.shared == 'true' ||
       contains(fromJSON(needs.changes.outputs.affected), 'bundled-runner'))
@@ -1161,6 +1183,15 @@ jobs:
       - name: Wait for the Simulator
         run: xcrun simctl bootstatus "${{ steps.toolchain.outputs.udid }}" -b
 
+      # BE-0517 unit 5: on a `lanes: extend` dispatch only, turn off the Simulator services no scenario
+      # needs, then reboot so they stay off. Every other trigger keeps the stock Simulator.
+      - name: Reduce Simulator services
+        if: inputs.lanes == 'extend'
+        uses: ./.github/actions/reduce-simulator-services
+        with:
+          udid: ${{ steps.toolchain.outputs.udid }}
+          mode: ${{ inputs.simulator-services || 'reduced' }}
+
       # This lane drives pytest, not the bajutsu-e2e action, so it wires the BE-0361 diagnostics
       # itself: `start` right after the device is up, `collect` below with `if: always()`.
       - name: Start iOS diagnostics
@@ -1225,6 +1256,12 @@ jobs:
           path: runs/
           if-no-files-found: ignore
 
+      # BE-0517 unit 5: the end-of-job figure, read beside the start figure the reduce step logged.
+      # A smaller count than at the start means an erase or a replacement device dropped the list.
+      - name: Log Simulator service counts
+        if: always() && inputs.lanes == 'extend' && steps.toolchain.outputs.udid != ''
+        run: .github/actions/reduce-simulator-services/counts.sh "${{ steps.toolchain.outputs.udid }}" end
+
   # Fault injection for the runner channel's resilience layers (BE-0305). Every job above drives a
   # healthy runner, so BE-0207's transient retry and BE-0287's crash recovery — the two mechanisms that
   # exist for a runner that stops answering mid-run — are exercised only by a synthetic exception in the
@@ -1270,6 +1307,15 @@ jobs:
 
       - name: Wait for the Simulator
         run: xcrun simctl bootstatus "${{ steps.toolchain.outputs.udid }}" -b
+
+      # BE-0517 unit 5: on a `lanes: extend` dispatch only, turn off the Simulator services no scenario
+      # needs, then reboot so they stay off. Every other trigger keeps the stock Simulator.
+      - name: Reduce Simulator services
+        if: inputs.lanes == 'extend'
+        uses: ./.github/actions/reduce-simulator-services
+        with:
+          udid: ${{ steps.toolchain.outputs.udid }}
+          mode: ${{ inputs.simulator-services || 'reduced' }}
 
       # As in `conformance` above: a pytest lane wires the BE-0361 diagnostics itself. This lane
       # breaks the runner deliberately, so its captures are the closest thing to a control group for
@@ -1332,6 +1378,12 @@ jobs:
           path: runs/
           if-no-files-found: ignore
 
+      # BE-0517 unit 5: the end-of-job figure, read beside the start figure the reduce step logged.
+      # A smaller count than at the start means an erase or a replacement device dropped the list.
+      - name: Log Simulator service counts
+        if: always() && inputs.lanes == 'extend' && steps.toolchain.outputs.udid != ''
+        run: .github/actions/reduce-simulator-services/counts.sh "${{ steps.toolchain.outputs.udid }}" end
+
   # On-device iOS visual-regression (VRT): the iOS twin of android-e2e.yml's `e2e-visual`. Boots a
   # Simulator, builds the SwiftUI showcase, and runs the committed pixel VRT
   # (`make -C demos/showcase e2e-visual`) over the XCUITest backend, comparing the Stable catalog
@@ -1352,6 +1404,7 @@ jobs:
     # scripts/e2e_changes.py folds into `affected`.
     if: >-
       inputs.lanes != 'measure' &&
+      inputs.lanes != 'extend' &&
       needs.changes.outputs.relevant == 'true' &&
       (needs.changes.outputs.shared == 'true' ||
       contains(fromJSON(needs.changes.outputs.affected), 'visual'))
@@ -1541,6 +1594,15 @@ jobs:
       - name: Wait for the Simulator
         run: xcrun simctl bootstatus "${{ steps.toolchain.outputs.udid }}" -b
 
+      # BE-0517 unit 5: on a `lanes: extend` dispatch only, turn off the Simulator services no scenario
+      # needs, then reboot so they stay off. Every other trigger keeps the stock Simulator.
+      - name: Reduce Simulator services
+        if: inputs.lanes == 'extend'
+        uses: ./.github/actions/reduce-simulator-services
+        with:
+          udid: ${{ steps.toolchain.outputs.udid }}
+          mode: ${{ inputs.simulator-services || 'reduced' }}
+
       # As in `visual` and the two pytest lanes: this job drives `make`, not the bajutsu-e2e action,
       # so it wires the BE-0361 diagnostics itself.
       - name: Start iOS diagnostics
@@ -1578,6 +1640,12 @@ jobs:
             runs/
           if-no-files-found: ignore
 
+      # BE-0517 unit 5: the end-of-job figure, read beside the start figure the reduce step logged.
+      # A smaller count than at the start means an erase or a replacement device dropped the list.
+      - name: Log Simulator service counts
+        if: always() && inputs.lanes == 'extend' && steps.toolchain.outputs.udid != ''
+        run: .github/actions/reduce-simulator-services/counts.sh "${{ steps.toolchain.outputs.udid }}" end
+
   # BE-0447's device-group lane (`make -C demos/showcase e2e-device-group`): two apps on one
   # Simulator. device_group_update.yaml starts on the previous SwiftUI build and installs the current
   # one over it with its data kept; device_group_companion.yaml runs the SwiftUI and UIKit apps side by
@@ -1593,6 +1661,7 @@ jobs:
     # folds into `affected`.
     if: >-
       inputs.lanes != 'measure' &&
+      inputs.lanes != 'extend' &&
       needs.changes.outputs.relevant == 'true' &&
       (needs.changes.outputs.shared == 'true' ||
       contains(fromJSON(needs.changes.outputs.affected), 'device-group'))

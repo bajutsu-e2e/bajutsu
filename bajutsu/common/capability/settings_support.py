@@ -327,7 +327,15 @@ def check_settings(
             ignored[key] = declared[key]
         else:
             unsupported.append(key)
-    stale = [key for key in SETTING_KEYS if key in declared and table[key] != "unsupported"]
+    # A declaration is stale only when every kind the target may run on supports the setting: a
+    # list `[simulator, device]` that ignores `erase` needs it on its device run, so its Simulator
+    # run must not read the declaration as stale (BE-0518).
+    tables = _kind_tables(route, eff) or [table]
+    stale = [
+        key
+        for key in SETTING_KEYS
+        if key in declared and all(t[key] != "unsupported" for t in tables)
+    ]
     return SettingsCheck(
         target=eff.target,
         route=route,
@@ -335,6 +343,20 @@ def check_settings(
         ignored=ignored,
         stale=stale,
     )
+
+
+def _kind_tables(route: Route, eff: Effective) -> list[dict[str, SettingSupport]]:
+    """The settings table of each kind *eff* may run on, or empty when its route is not one of a kind.
+
+    The `ios-live` and `web` routes have no kind, so a grid target keeps its own route's table.
+    """
+    from bajutsu.common.capability.kind_candidates import KIND_ROUTES
+
+    platform = route.split("-", 1)[0]
+    routes = KIND_ROUTES.get(platform, {})
+    if route not in routes.values():
+        return []
+    return [route_settings(routes[kind]) for kind in eff.kind_set if kind in routes]
 
 
 def without_ignored(

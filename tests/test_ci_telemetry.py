@@ -595,6 +595,7 @@ def _job(
     end: int | None = 166,
     failed: str | None = None,
     red: bool = False,
+    lane: str = "run",
 ) -> dict[str, Any]:
     signals = {
         "video_start_unconfirmed": video,
@@ -604,7 +605,7 @@ def _job(
     }
     # `fetch` reads the arm and the signals from one log, so an unreadable log leaves both None.
     return {
-        "api": {"job_name": "run (xcuitest)",
+        "api": {"job_name": f"{lane} (xcuitest)",
                 "conclusion": "failure" if failed or red else "success", "started_at": started},
         "ci": {"run_id": "9"},
         "run_event": event,
@@ -727,6 +728,86 @@ def test_adoption_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> Non
     assert "--since must look like" in capsys.readouterr().err
 
 
+# --- BE-0517 unit 5 ---------------------------------------------------------------------------
+
+
+def _lane(lane: str, reduced: list[dict[str, Any]], stock: list[dict[str, Any]]) -> list[Any]:
+    # Pad each arm to the extension's planned size with quiet jobs of this lane.
+    pad = ct.EXTENSION_JOBS_PER_ARM
+    return (
+        reduced
+        + [_job("reduced", lane=lane) for _ in range(pad - len(reduced))]
+        + stock
+        + [_job("stock", lane=lane) for _ in range(pad - len(stock))]
+    )
+
+
+def _verdicts(records: list[dict[str, Any]]) -> dict[str, str]:
+    result = ct.extension(records, since="")
+    return {lane: found["verdict"] for lane, found in result["lanes"].items()}
+
+
+def test_extension_judges_each_lane_on_its_own_jobs() -> None:
+    records = _lane("golden", [], []) + _lane(
+        "network", [], [_job("stock", lane="network", reboots=1)]
+    )
+    verdicts = _verdicts(records)
+    assert verdicts["golden"] == "adopt"
+    # More recoveries on stock only strengthens the case; the lane still adopts.
+    assert verdicts["network"] == "adopt"
+    # A lane nobody dispatched has no jobs, so it cannot adopt.
+    assert verdicts["conformance"] == "incomplete"
+    # The unit 4 jobs belong to no lane here.
+    assert _verdicts(_arms([], _STOCK_SIGNAL))["golden"] == "incomplete"
+
+
+def test_extension_rejects_more_recoveries_with_the_change() -> None:
+    records = _lane("conformance", [_job("reduced", lane="conformance", replacements=1)], [])
+    assert _verdicts(records)["conformance"] == "reject"
+    records = _lane("conformance", [_job("reduced", lane="conformance", reboots=1)],
+                    [_job("stock", lane="conformance", reboots=1)])  # fmt: skip
+    assert _verdicts(records)["conformance"] == "adopt"
+
+
+def test_extension_leaves_a_reduced_job_that_did_not_pass_to_a_person() -> None:
+    records = _lane("fault-injection", [_job("reduced", lane="fault-injection", failed="kill")], [])
+    result = ct.extension(records, since="")
+    assert result["lanes"]["fault-injection"]["verdict"] == "trace"
+    assert "did not pass with the change on" in ct.render_extension(result)
+    died = _lane("golden", [_job("reduced", lane="golden", red=True)], [])
+    assert _verdicts(died)["golden"] == "trace"
+
+
+def test_extension_reports_the_jobs_that_lost_the_list_without_judging_them() -> None:
+    records = _lane("conformance", [_job("reduced", lane="conformance", end=0)], [])
+    found = ct.extension(records, since="")["lanes"]["conformance"]
+    assert found["verdict"] == "adopt"
+    assert found["arms"]["reduced"]["lost_change_jobs"] == 1
+
+
+def test_extension_lists_only_a_red_job_that_names_no_arm() -> None:
+    # A job on a plain dispatch never reduced its device, so a green one is not a finding.
+    plain = _job(None, lane="golden")
+    stopped = {**_job(None, lane="golden", red=True), "log_signals": {}}
+    found = ct.extension([plain, stopped], since="")["lanes"]["golden"]
+    assert found["unattributed_jobs"] == ["golden (xcuitest) (run 9): no route line"]
+    assert "no arm in the log" in ct.render_extension(ct.extension([stopped], since=""))
+
+
+def test_extension_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = tmp_path / "records.jsonl"
+    path.write_text(
+        "".join(json.dumps(r) + "\n" for r in _lane("golden", [], [])), encoding="utf-8"
+    )
+    since = ["--since", "2026-12-01T00:00:00Z"]
+    assert ct.main(["extension", str(path), *since]) == 0
+    assert "## golden: adopt" in capsys.readouterr().out
+    assert ct.main(["extension", str(path), *since, "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["lanes"]["golden"]["verdict"] == "adopt"
+    assert ct.main(["extension", str(path), "--since", "2026-12-01"]) == 2
+    assert "--since must look like" in capsys.readouterr().err
+
+
 def test_fetch_can_narrow_to_one_trigger(tmp_path: Path) -> None:
     record = ct.summarize(_runs(tmp_path, ok=False), "ios", env={"RUNNER_NAME": "r1"})
     gh = _FakeGh(record, _manifest(ok=False))
@@ -740,10 +821,31 @@ def test_fetch_can_narrow_to_one_trigger(tmp_path: Path) -> None:
 def test_measure_dispatch_runs_only_the_measured_jobs() -> None:
     workflow = yaml.safe_load((REPO / ".github/workflows/ios-e2e.yml").read_text(encoding="utf-8"))
     on = workflow.get("on", workflow.get(True))
-    assert on["workflow_dispatch"]["inputs"]["lanes"]["options"] == ["all", "measure"]
+    assert on["workflow_dispatch"]["inputs"]["lanes"]["options"] == [
+        "all",
+        "measure",
+        "extend",
+    ]
     # Alternating arms in the same hours must not cancel each other.
     assert "github.run_id" in workflow["concurrency"]["group"]
     measured = {"changes", "build", "run", "actuation", "e2e"}
     for name, job in workflow["jobs"].items():
         gated = "inputs.lanes != 'measure'" in str(job.get("if", ""))
         assert gated is (name not in measured), name
+
+
+def test_extend_dispatch_runs_only_the_extension_lanes() -> None:
+    workflow = yaml.safe_load((REPO / ".github/workflows/ios-e2e.yml").read_text(encoding="utf-8"))
+    assert "github.run_id" in workflow["concurrency"]["group"]
+    extended = set(ct.EXTENSION_LANES)
+    kept = {"changes", "build", "e2e", *extended}
+    for name, job in workflow["jobs"].items():
+        gated = "inputs.lanes != 'extend'" in str(job.get("if", ""))
+        assert gated is (name not in kept), name
+        steps = {s.get("name"): s for s in job.get("steps", [])}
+        reduce = steps.get("Reduce Simulator services")
+        # Only a `lanes: extend` dispatch applies the list to these lanes; every other trigger keeps
+        # the stock Simulator, and run and actuation keep their own unconditional step.
+        if name in extended:
+            assert reduce is not None and reduce["if"] == "inputs.lanes == 'extend'", name
+            assert "inputs.lanes == 'extend'" in steps["Log Simulator service counts"]["if"], name

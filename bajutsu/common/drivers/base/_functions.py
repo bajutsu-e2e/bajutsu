@@ -141,7 +141,7 @@ def matches(el: Element, sel: Selector) -> bool:
     """
     if "css" in sel:
         raise CssSelectorUnsupported(
-            f"a css selector resolves only in tap / doubleTap / longPress on the web: {sel!r}"
+            f"a css selector resolves through the driver's page query, never the snapshot: {sel!r}"
         )
     ident = el["identifier"]
     if "id" in sel and ident not in id_candidates(sel["id"]):
@@ -554,3 +554,19 @@ def notification_banner_swipe_points(
     if cy - top < travel:
         return None
     return (cx, cy), (cx, top)
+
+
+def only_css_match(matches: list[Element], css: str) -> Element:
+    """The one visible element a `css` selector matched, the same rule a snapshot selector follows.
+
+    Raises:
+        AmbiguousSelector: two or more matched; the step never taps the first.
+        ElementNotFound: none matched.
+    """
+    if len(matches) > 1:
+        raise AmbiguousSelector(
+            f"{len(matches)} {AMBIGUOUS_MATCH_MARKER} css {css!r} (visible elements only)"
+        )
+    if not matches:
+        raise ElementNotFound(f"0 visible elements matched css {css!r}")
+    return matches[0]

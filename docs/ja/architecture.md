@@ -661,7 +661,11 @@ iOS 側の対になるジョブ `pool (xcuitest)` は、Simulator を 2 台起�
   - `Driver.query_css` は、文字列ごとに、ページ上で見えている一致を返します。フィールドの規則はツリーと同じで、収集のフィルタはかけません。runner はポーリングするツリーの直後にこれを呼び、結果を `EvalContext.css` で評価器に渡すので、評価器がドライバを呼ぶことはありません。
   - Playwright ドライバは、1 つのページスクリプトの中の `querySelectorAll` で解決。このスクリプトは描画される一致を数え、当たり判定を一致したノードそのものと照合。
   - ドライバは覆われていない一致が 1 件になるまでポーリングし、2 件以上なら即座に失敗。
-  - preflight のゲートは `cssSelector` capability。監査は fragile と判定して数え、`base.matches` は `CssSelectorUnsupported` を送出。
+  - 独自の規則を持つ位置（BE-0542）：`clear`、`scroll`、`swipe`、`drag`、`extract`、`forEach`。
+  - 同じく独自の規則を持つ位置：`attribute`、`until: gone`、`visual` の `exclude` のマスク。
+  - Web ターゲットの `subject.startWhen` も受け付け。Web 以外では、設定の読み込み時に `startWhen` と `hooks.interrupts` の `css` を拒否。
+  - preflight のゲートは `cssSelector` capability。監査は fragile と判定し、`css-selector` の finding として集計。`base.matches` は `CssSelectorUnsupported` を送出。
+  - `CssSelectorUnsupported` は `SelectorError` の外にあるプログラムの誤り。取りこぼした位置が「一致なし」と読まれない。
 - DSL のデバイス / システムアクション（iOS）：
   - `background`、`clearKeychain`、`clearClipboard`。
   - `overrideStatusBar` / `clearStatusBar`（決定的なステータスバー）。

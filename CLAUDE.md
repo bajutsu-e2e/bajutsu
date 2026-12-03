@@ -319,6 +319,21 @@ colliding or regressing each other. Full guide: [`docs/ai-development.md`](docs/
   applies, trim the rest; its `Prime-directive compliance` and `Verification` blocks are the
   canonical wording), and close with the `make check` verification. Full rule:
   [`docs/ai-development.md`](docs/ai-development.md#pull-requests-title-and-body).
+  **Every PR you create follows this template, with no exceptions.** Read the template before you
+  write the body, and never open a PR with a free-form body.
+- **Turn Auto-fix on for every PR you open, where the tooling is available.** Auto-fix is a
+  feature of the Claude desktop app: it watches a bound PR and wakes the session with a
+  `<ci-monitor-event>` on a CI failure, a merge conflict, or a new review comment. The
+  `mcp__ccd_pr__*` tools are supplied by that app, not by this repository, so in a session without
+  them (Cursor, Codex, a plain terminal) the rule does not apply and the paced `/loop` below stays
+  the way to follow the PR. Where they exist, right after `gh pr create` call
+  `mcp__ccd_pr__get_status`. If it does not report the PR, call `mcp__ccd_pr__bind_pr`. Then call
+  `mcp__ccd_pr__set_monitor` with `auto_fix: true` (and `address_comments: true`). Don't wait to be
+  asked. Auto-fix takes the place of the paced `/loop` on that PR, so never run both: the app's
+  events drive the same `pr-followup` work, and you don't poll CI yourself. The `/loop`'s
+  escalation contract still holds. Hand a design-change comment or a merge conflict that needs a
+  judgment call to the human, and never mark the PR ready yourself. Every fix is pushed by this
+  session with a plain `git push`, so the tracked pre-push hook still runs `make check` first.
 - **Always link a PR and its BE item, both ways.** The PR carries the `[BE-NNNN]` prefix and
   references the item. The item records every delivering PR under its `Implementing PR` row (`実装
   PR`, both languages), including `In progress` items, and the row is updated in the same change

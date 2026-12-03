@@ -8,6 +8,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from bajutsu.common.scenario import Assertion, Step, interp
+from bajutsu.common.scenario.fixture_refs import copy_fixture_state
 
 
 def _interp_step(step: Step, bindings: Mapping[str, str]) -> Step:
@@ -47,6 +48,9 @@ def _interp_step(step: Step, bindings: Mapping[str, str]) -> Step:
         result = result.model_copy(
             update={"push": result.push.model_copy(update={"payload": pushed["payload"]})}
         )
+    # The rebuild drops the fixture paths the loader resolved, at every depth, so an upload whose URL
+    # or parent `if` holds a token would otherwise read no file (BE-0535).
+    copy_fixture_state(step, result)
     return result
 
 

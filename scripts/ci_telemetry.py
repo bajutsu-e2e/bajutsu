@@ -9,7 +9,7 @@ of them answers the question a recurring flake raises: *which factor do the red 
 green ones do not?* That needs one machine-readable record per job, keyed so records from many runs
 line up, and a report that compares them.
 
-Four subcommands, split by where they run:
+Five subcommands, split by where they run:
 
   summarize   in CI, on every job, as the diagnostics `collect` phase's last step. Reads only what
               is already on the runner — no device call, no network — and writes
@@ -24,6 +24,8 @@ Four subcommands, split by where they run:
               image, hardware, toolchain version, and hour of day.
   adoption    offline. Applies BE-0517's fixed criteria to the dispatched runs of its two arms,
               the reduced Simulator services against the stock ones, and prints the verdict.
+  extension   offline. The same arms for BE-0517 unit 5, judged lane by lane: golden, conformance,
+              fault-injection, and network, each against its own stock jobs.
 
 Everything here observes. The candidate causes are fixed threshold rules over measured numbers,
 written into the record as a hint for whoever reads the report; they never reach a verdict, and
@@ -36,6 +38,7 @@ Usage:
     python3 scripts/ci_telemetry.py fetch --workflow ios-e2e.yml [--limit 30] [--out DIR]
     python3 scripts/ci_telemetry.py report DIR [--json]
     python3 scripts/ci_telemetry.py adoption DIR --since 2026-12-01T00:00:00Z [--json]
+    python3 scripts/ci_telemetry.py extension DIR --since 2026-12-01T00:00:00Z [--json]
 """
 
 from __future__ import annotations
@@ -888,6 +891,42 @@ def _arm_tally(records: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     }
 
 
+def _split_arms(
+    records: Sequence[Mapping[str, Any]],
+    since: str,
+    jobs: re.Pattern[str],
+    *,
+    red_only: bool = False,
+) -> tuple[dict[str, list[Mapping[str, Any]]], list[str]]:
+    """The dispatched jobs on `main` whose name matches `jobs`, by the arm their own log printed.
+
+    Also returns the matching jobs whose log names no arm, so none vanishes in silence. With
+    `red_only`, a job that passed is left out of that list: a lane that applies the list only on
+    some dispatches has green jobs with no arm that are not evidence about the change.
+    """
+    arms: dict[str, list[Mapping[str, Any]]] = {arm: [] for arm in _ARMS}
+    unattributed: list[str] = []
+    for r in records:
+        started = str((r.get("api") or {}).get("started_at") or "")
+        if r.get("run_event") != "workflow_dispatch" or started < since:
+            continue
+        # Only the jobs the plan names, on a run of `main`, belong to an arm: a lane that applies
+        # the list outside the measurement or a dispatch on another ref would add jobs the plan
+        # never counted.
+        if r.get("run_branch") != "main" or not jobs.match(_job_label(r)):
+            continue
+        mode = (r.get("simulator_services") or {}).get("mode")
+        if mode in arms:
+            arms[mode].append(r)
+        else:
+            # A readable log with no route line is a job that stopped before or inside the reduce
+            # step, the failure the change itself is likeliest to cause, so it must not vanish.
+            why = "log unreadable" if r.get("log_signals") is None else "no route line"
+            if is_failed(r) or not red_only:
+                unattributed.append(f"{_run_label(r)}: {why}")
+    return arms, unattributed
+
+
 def adoption(records: Sequence[Mapping[str, Any]], *, since: str) -> dict[str, Any]:
     """Apply BE-0517 unit 4's fixed criteria to the dispatched jobs of each arm.
 
@@ -897,24 +936,7 @@ def adoption(records: Sequence[Mapping[str, Any]], *, since: str) -> dict[str, A
     each arm must hold exactly `ADOPTION_JOBS_PER_ARM` of them. A measured job with no arm in its log (unreadable, or stopped before
     the reduce step printed one) is listed as unattributed rather than dropped in silence.
     """
-    arms: dict[str, list[Mapping[str, Any]]] = {arm: [] for arm in _ARMS}
-    unattributed: list[str] = []
-    for r in records:
-        started = str((r.get("api") or {}).get("started_at") or "")
-        if r.get("run_event") != "workflow_dispatch" or started < since:
-            continue
-        # Only the two measured jobs of a run on `main` belong to an arm: a lane that later applies
-        # the list (unit 5) or a dispatch on another ref would add jobs the plan never counted.
-        if r.get("run_branch") != "main" or not _MEASURED_JOBS.match(_job_label(r)):
-            continue
-        mode = (r.get("simulator_services") or {}).get("mode")
-        if mode in arms:
-            arms[mode].append(r)
-        else:
-            # A readable log with no route line is a job that stopped before or inside the reduce
-            # step, the failure the change itself is likeliest to cause, so it must not vanish.
-            why = "log unreadable" if r.get("log_signals") is None else "no route line"
-            unattributed.append(f"{_run_label(r)}: {why}")
+    arms, unattributed = _split_arms(records, since, _MEASURED_JOBS)
     reduced, stock = (_arm_tally(arms[arm]) for arm in _ARMS)
     p = (
         fisher_one_sided(
@@ -1013,6 +1035,75 @@ def render_adoption(result: Mapping[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
+# --- BE-0517 unit 5: the lanes beyond `run` and `actuation` -------------------------------------
+# Each lane is its own sample, since a lane that erases its device (conformance, fault-injection)
+# can lose the list where one that does not (golden, network) keeps it. Five jobs an arm is what
+# a `lanes: extend` dispatch yields in five alternating pairs. The criteria are fixed here before
+# the first measured run, like unit 4's.
+EXTENSION_JOBS_PER_ARM = 5
+EXTENSION_LANES = ("golden", "conformance", "fault-injection", "network")
+
+
+def extension(records: Sequence[Mapping[str, Any]], *, since: str) -> dict[str, Any]:
+    """Judge each BE-0517 unit 5 lane by whether the reduced list is safe there.
+
+    A lane passes when every reduced job passes and its recoveries (reboots and replacements) do
+    not exceed the stock arm's. The count of jobs that lost the list is reported, not judged: it
+    answers whether an erase drops the list, and a frequent loss calls for a separate item.
+    """
+    lanes: dict[str, Any] = {}
+    for lane in EXTENSION_LANES:
+        # These lanes apply the list only on a `lanes: extend` dispatch, so a green job with no arm
+        # simply ran on another trigger; only a red one may have stopped inside the reduce step.
+        arms, unattributed = _split_arms(
+            records, since, re.compile(rf"^{re.escape(lane)} \("), red_only=True
+        )
+        reduced, stock = (_arm_tally(arms[arm]) for arm in _ARMS)
+        recoveries_ok = (
+            reduced["recovery_reboots"] + reduced["device_replacements"]
+            <= stock["recovery_reboots"] + stock["device_replacements"]
+        )
+        untraced = reduced["failed_scenarios"] or reduced["red_without_scenario"]
+        if reduced["jobs"] != EXTENSION_JOBS_PER_ARM or stock["jobs"] != EXTENSION_JOBS_PER_ARM:
+            verdict = "incomplete"
+        elif not recoveries_ok:
+            verdict = "reject"
+        elif untraced or reduced["red_jobs"]:
+            verdict = "trace"
+        else:
+            verdict = "adopt"
+        lanes[lane] = {
+            "arms": {"reduced": reduced, "stock": stock},
+            "unattributed_jobs": sorted(unattributed),
+            "criteria": {"recoveries": recoveries_ok, "reduced_jobs_pass": not untraced},
+            "verdict": verdict,
+        }
+    return {"since": since, "jobs_per_arm": EXTENSION_JOBS_PER_ARM, "lanes": lanes}
+
+
+def render_extension(result: Mapping[str, Any]) -> str:
+    """The per-lane extension result as Markdown, ready to paste into the roadmap item's log."""
+    lines = ["# BE-0517 unit 5: the lanes beyond run and actuation", ""]
+    for lane, found in result["lanes"].items():
+        reduced, stock = found["arms"]["reduced"], found["arms"]["stock"]
+        lines += [
+            f"## {lane}: {found['verdict']}",
+            "",
+            "| figure | reduced | stock |",
+            "|---|---|---|",
+        ]
+        lines += [f"| {key} | {reduced[key]} | {stock[key]} |" for key in _ADOPTION_FIGURES]
+        lines += [""]
+        for name in reduced["failed_scenarios"]:
+            lines.append(f"- did not pass with the change on: {name}")
+        for name in reduced["red_without_scenario"]:
+            lines.append(f"- did not pass with the change on: {name}: no scenario result")
+        lines += [f"- no arm in the log: {name}" for name in found["unattributed_jobs"]]
+        if lines[-1] != "":
+            lines.append("")
+    return "\n".join(lines) + "\n"
+
+
 # --- CLI --------------------------------------------------------------------------------------
 
 
@@ -1063,6 +1154,15 @@ def _adoption_main(args: argparse.Namespace) -> int:
     return 0
 
 
+def _extension_main(args: argparse.Namespace) -> int:
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", args.since):
+        print(f"--since must look like 2026-12-01T00:00:00Z, not {args.since!r}", file=sys.stderr)
+        return 2
+    result = extension(load_records(Path(args.path)), since=args.since)
+    print(json.dumps(result, indent=2) if args.json else render_extension(result), end="")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Parse `argv` and run one subcommand."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
@@ -1096,6 +1196,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     a.add_argument("--json", action="store_true")
     a.set_defaults(func=_adoption_main)
+    e = sub.add_parser("extension", help="judge BE-0517 unit 5's lanes one by one")
+    e.add_argument("path", help="a fetch output directory or a records.jsonl")
+    e.add_argument(
+        "--since", required=True, help="count only jobs started at or after this UTC time"
+    )
+    e.add_argument("--json", action="store_true")
+    e.set_defaults(func=_extension_main)
     args = parser.parse_args(argv)
     result: int = args.func(args)
     return result

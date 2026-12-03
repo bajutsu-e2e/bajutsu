@@ -616,7 +616,8 @@ ride there.
     A manual run can pick `simulator-services: stock`, which reboots without turning anything off.
     A manual run can also pick `lanes: measure`, which runs the build, `run`, and `actuation` jobs
     alone. Each such run gets its own concurrency group, so two runs in flight do not cancel each
-    other.
+    other. `lanes: extend` does the same for the build, `golden`, `conformance`, `fault-injection`,
+    and `network` jobs, and only on that run do those four jobs turn the services off.
 - **Before anything ran**, also from `start`. One bounded `ps aux` plus `vm_stat` land in
   `runs/diagnostics/ps-baseline.txt`. The stall captures snapshot `ps` at a stall. That snapshot
   answers what was resident when the runner broke. It cannot answer whether that state differed from
@@ -909,6 +910,37 @@ on. A pass then counts against the change.
 The report also lists each `run` or `actuation` job whose log names no arm. The fetch could not
 read its log, or the job stopped before the reduce step printed the arm. Such a job counts in
 neither arm, and an arm may then fall short of twenty.
+
+### Deciding whether the other lanes keep the reduced Simulator services
+
+The `golden`, `conformance`, `fault-injection`, and `network` jobs may turn the services off too
+(unit 5 of the same roadmap item). They stay on the stock Simulator on every trigger except a
+manual run with `lanes: extend`, so a lane that has not yet earned the change carries neither the
+reboot nor the risk. Two of the four, `conformance` and `fault-injection`, erase their device at the
+start of a test. Each job logs its count of services turned off at the start and the end, and a
+smaller count at the end shows that an erase or a replacement device dropped the list.
+
+1. Start five runs of each arm on `main`, alternating them within the same hours.
+
+   ```bash
+   gh workflow run ios-e2e.yml --ref main -f lanes=extend -f simulator-services=reduced
+   ```
+
+   ```bash
+   gh workflow run ios-e2e.yml --ref main -f lanes=extend -f simulator-services=stock
+   ```
+
+2. Fetch the runs as above, then judge each lane by itself.
+
+   ```bash
+   python3 scripts/ci_telemetry.py extension tmp/be-0517 --since 2026-12-01T00:00:00Z
+   ```
+
+Each lane gets its own verdict. A lane adopts the change when every reduced job passes and the
+total of recovery reboots and replacement devices is not above the stock arm's. The verdicts mean
+what they do for `adoption`, except that a lane is `incomplete` unless each arm holds exactly five
+jobs. The table also counts the jobs that lost the list. That count is reported and never judged: a
+frequent loss calls for a separate item that applies the list again from configuration.
 
 ## Running bajutsu in your app's CI
 

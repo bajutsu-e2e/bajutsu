@@ -8,7 +8,7 @@ from typing import Any
 
 from pydantic import Field, ValidationError, model_validator
 
-from bajutsu.common.scenario import Assertion, Interrupt, RenderSettle, tip_kit_entry
+from bajutsu.common.scenario import Assertion, Interrupt, RenderSettle, find_css, tip_kit_entry
 from bajutsu.common.scenario.step_walk import nested_steps
 
 from ._model import _Model
@@ -16,7 +16,7 @@ from .ai_settings import AiSettings
 from .evidence import Evidence
 from .hooks import Hooks
 from .paths import Paths
-from .platform._shared import ANY_KIND
+from .platform._shared import ANY_KIND, AppCommon
 from .platform.ios import IosDriver, IosRunsOn
 from .platform.registry import schema_for, validate_group
 from .services import Services
@@ -153,6 +153,31 @@ class TargetConfig(_Model):
                     f"hooks.interrupts[{i}]: an `attribute` assertion needs a web target; "
                     f"platform {self.platform!r} cannot read an HTML attribute (BE-0466)"
                 )
+        return self
+
+    @model_validator(mode="after")
+    def _css_needs_web(self) -> TargetConfig:
+        # Like `attribute` above: a `css` selector in the readiness condition or a config-declared
+        # interrupt is read by no scenario-side preflight, so it is refused here (BE-0542).
+        if schema_for(self.platform).css_selector:
+            return self
+        where = None
+        if isinstance(self.subject, AppCommon) and find_css(self.subject.start_when) is not None:
+            where = "subject.startWhen"
+        else:
+            where = next(
+                (
+                    f"hooks.interrupts[{i}]"
+                    for i, entry in enumerate(self.hooks.interrupts)
+                    if isinstance(entry, Interrupt) and find_css(entry) is not None
+                ),
+                None,
+            )
+        if where is not None:
+            raise ValueError(
+                f"{where}: a `css` selector is web-only (capability `cssSelector`); "
+                f"platform {self.platform!r} cannot resolve one (BE-0542)"
+            )
         return self
 
     @model_validator(mode="after")

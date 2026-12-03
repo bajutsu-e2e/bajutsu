@@ -399,8 +399,9 @@ re-presents verdicts that `run` already decided. The view never gates anything.
 
 ## Settings
 
-**Settings** opens on three tabs. **AI** and **Secrets** hold the choices the AI paths need.
-**Server** (below) is a view of the running server's configuration, with no input. The AI and
+**Settings** opens on four tabs. **AI** and **Secrets** hold the choices the AI paths need.
+**Design** (below) is the reference page of the design system. **Server** (below) is a view of the
+running server's configuration, with no input. The AI and
 Secrets tabs write nothing to disk. Those settings live in the running server's memory and reset
 when `serve` restarts. For values that survive a restart, set `ANTHROPIC_API_KEY` / `AWS_*` before
 launching. Use your shell or a `.env`.
@@ -499,6 +500,29 @@ That is the one fact that decides whether an iOS Simulator run can start at all.
 A hosted deployment withholds the server machine's paths. Those are the config path and the runs and
 baselines directories. Every other row shows either way. The tab takes no input. The tab reports
 what the launch command and environment already resolved. The tab never writes anything back.
+
+### The Design tab
+
+The **Design** tab is the reference page of the Web UI's design system
+([BE-0553](../roadmaps/BE-0553-serve-web-ui-design-system/BE-0553-serve-web-ui-design-system.md)).
+It needs no bound config, and it writes nothing. The tab has two parts.
+
+The first part lists the design tokens. A token is a CSS custom property that a theme defines. The
+page shows the colors, the status pairs, the type, spacing, and shape scales, and the motion tokens.
+Each sample is painted with the value the active theme resolves, so switching the theme in the
+header restyles the page. A theme dropped in with `--themes` shows up in full.
+
+The second part is the **component catalog**. The catalog covers seven groups: actions, status,
+navigation, data, input, layout, and overlay. Each component appears once for every registered
+theme, and each theme cell draws every state the component has. Those states are normal, hover,
+focus, inactive, and error, plus the few that suit one component, such as selected or checked. A
+caption under each component names the tokens it reads.
+
+Components are plain template functions in `serve.components.mjs`. A function returns an HTML
+string styled by `.bj-*` rules in `serve.css`. Those rules take every color, type size, space, and
+radius from a token rather than a literal, so a new theme restyles every component with no code
+change. The same token names also drive the
+embedded report, so a value changed in the theme editor restyles it too.
 
 ## Record — author a scenario from a goal
 

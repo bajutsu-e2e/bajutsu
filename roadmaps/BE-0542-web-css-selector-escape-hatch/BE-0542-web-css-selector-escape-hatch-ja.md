@@ -7,9 +7,9 @@
 |---|---|
 | 提案 | [BE-0542](BE-0542-web-css-selector-escape-hatch-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **実装中** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0542") |
-| 実装 PR | [#2721](https://github.com/bajutsu-e2e/bajutsu/pull/2721)（単位 1〜3） |
+| 実装 PR | [#2721](https://github.com/bajutsu-e2e/bajutsu/pull/2721)（単位 1〜3）、[#2734](https://github.com/bajutsu-e2e/bajutsu/pull/2734)（単位 4〜8） |
 | トピック | シナリオ記述機能 |
 <!-- /BE-METADATA -->
 
@@ -117,11 +117,11 @@ XPath、shadow Document Object Model (DOM) の貫通、iframe、`within` の中�
 - [x] `css` フィールド、排他の規則、`within` の中での禁止
 - [x] `cssSelector` ケイパビリティ、プリフライトでのプラットフォーム検査、web バックエンドのドライバーメソッド
 - [x] ステップ、`wait`、アサーションでの振り分けと、それぞれのテスト
-- [ ] 個別の規則を持つ 7 か所での振り分けと、`matches` の `css` ガード
-- [ ] `subject.startWhen` の web での解決と、ほかのプラットフォームでの config ロード時の拒否（`hooks.interrupts` も含む）
-- [ ] fragile 階層の指摘 `css-selector` と、レポートでの集計
-- [ ] Codegen：`css` 用の Playwright ロケータと、他の出力側での `// TODO`
-- [ ] 両言語のドキュメントとデモシナリオ
+- [x] 個別の規則を持つ 7 か所での振り分けと、`matches` の `css` ガード
+- [x] `subject.startWhen` の web での解決と、ほかのプラットフォームでの config ロード時の拒否（`hooks.interrupts` も含む）
+- [x] fragile 階層の指摘 `css-selector` と、レポートでの集計
+- [x] Codegen：`css` 用の Playwright ロケータと、他の出力側での `// TODO`
+- [x] 両言語のドキュメントとデモシナリオ
 
 ログ：
 
@@ -130,6 +130,11 @@ XPath、shadow Document Object Model (DOM) の貫通、iframe、`within` の中�
   - `css` を持つのは `ElementSelector` で、BE-0525 の `PointSelector` は `timeout` だけを持ちます。通常の `Selector` は引き続き `css` を拒否するので、位置が `css` を受け付けるには、その型を宣言します。
   - ポイント操作は、BE-0525 の `timeout` と当たり判定つきのポーリングをそのまま使います。`css` のテキスト入力対象や `selectOption`、`pinch`、`rotate` も、同じポーリングを使い回します。
   - 「見える」の条件は、幅と高さがともに 0 より大きいことです。これは BE-0525 の規則で、要素クエリの条件より厳しくなっています。
+- [#2734](https://github.com/bajutsu-e2e/bajutsu/pull/2734)、2026-12-03：単位 4〜8 を出荷し、この項目を完了しました。設計の文面から 4 点を変えています。
+  - `clear` も `css` を受け付けます。`delete` と同じテキスト入力の対象だからです。`visual.element`、`setPickerValue`、`handleSystemAlert`、`web:` ブロックの `within` は、通常の `Selector` のままです。
+  - `CssSelectorUnsupported` は `RuntimeError` で、`SelectorError` と `ValueError` のどちらにも属しません。
+  - `fake` プラットフォームは `cssSelector` を宣言しないので、`fake` ターゲットは設定の読み込み時に、`startWhen` と `hooks.interrupts` の `css` を拒否します。
+  - `css-selector` の finding の報告と集計は、型付きの走査 1 つに任せました。2 つ目の走査を段階評価の走査と相殺すると、ある出現を隠したり重複させたりするためです。
 
 ## 参考
 
