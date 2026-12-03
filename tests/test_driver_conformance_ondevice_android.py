@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import dataclasses
 import os
+import subprocess
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -144,7 +145,7 @@ def _without_ungrantable_notifications(eff: Effective) -> Effective:
     """
     try:
         sdk = int(adb.real_run(adb.get_prop_cmd(SERIAL, "ro.build.version.sdk")).strip())
-    except (OSError, ValueError):
+    except (subprocess.CalledProcessError, OSError, ValueError):
         return eff
     if sdk >= _POST_NOTIFICATIONS_MIN_API:
         return eff
