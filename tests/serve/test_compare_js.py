@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -18,7 +19,7 @@ from bajutsu import serve as srv
 _MODULE = Path(srv.__file__).parents[1] / "templates" / "serve.compare.mjs"
 
 
-def _node(expression: str, **data: Any) -> Any:
+def _node(expression: str, *, tz: str | None = None, **data: Any) -> Any:
     node = shutil.which("node")
     if node is None:
         pytest.skip("node is not installed")
@@ -32,6 +33,7 @@ def _node(expression: str, **data: Any) -> Any:
         capture_output=True,
         text=True,
         check=True,
+        env={**os.environ, "TZ": tz} if tz else None,
     )
     return json.loads(done.stdout)
 
@@ -109,7 +111,7 @@ _RUNS = [
     {"id": "20261120-100000", "ok": True, "platform": "playwright", "scenarios": ["cart"]},
     {"id": "garbage", "ok": True, "scenarios": []},
 ]
-_NOW = "new Date(2026, 11, 3, 12).getTime()"
+_NOW = "Date.UTC(2026, 11, 3, 12)"
 
 
 def _kept(f: str) -> list[str]:
@@ -130,3 +132,12 @@ def test_the_filters_narrow_by_verdict_evidence_platform_text_and_time() -> None
     assert _kept("{since: '7d'}") == ["20261203-100000"]
     assert _kept("{since: '30d'}") == ["20261203-100000", "20261120-100000"]
     assert _kept("{ids: new Set(['garbage'])}") == ["garbage"]
+
+
+@pytest.mark.parametrize("tz", ["UTC", "Asia/Tokyo", "America/Los_Angeles"])
+def test_a_run_id_is_read_as_utc_whatever_the_viewers_time_zone(tz: str) -> None:
+    # 16 hours before _NOW: a local-time reading would shift it out of (or into) the 24h window.
+    runs = [{"id": "20261202-200000", "ok": True}]
+    got = _node(f"m.filterRuns(d.runs, {{since: '24h'}}, {_NOW}).length", tz=tz, runs=runs)
+    assert got == 1
+    assert _node("m.runTime('20261202-200000')", tz=tz) == _node("Date.UTC(2026, 11, 2, 20)")

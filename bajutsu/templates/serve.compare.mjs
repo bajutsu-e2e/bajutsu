@@ -76,10 +76,10 @@ function sharedScenarios(a,b){
   return names(a).filter(n=>inB.has(n));
 }
 
-// A run id is its start time, `YYYYMMDD-HHMMSS`; anything else has no time to filter on.
+// A run id is its start time in UTC, `YYYYMMDD-HHMMSS`; anything else has no time to filter on.
 function runTime(id){
   const m=/^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})/.exec(String(id||''));
-  return m?new Date(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+m[6]).getTime():null;
+  return m?Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+m[6]):null;
 }
 const SINCE={'24h':864e5,'7d':6048e5,'30d':2592e6};
 
