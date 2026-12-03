@@ -1,0 +1,30 @@
+# Design tab of Settings (BE-0553) — the token reference page. It reads the live token contract and
+# paints each token with the active theme's own value, so it needs no scenario-specific state and no bound
+# config beyond the one every serve-ui run already has. Deterministic: the page is static markup
+# built from /api/themecontract, checked by the presence of its sections and by a count of each
+# group's token samples, because a section renders even with zero tokens.
+description: >-
+  Design — the Settings tab lists every token group of the design-token contract, one section each.
+scenarios:
+  - name: the design tab lists the token groups
+    description: Open Settings → Design and check that each token section renders with a sample token.
+    steps:
+      - tap: { id: nav.settings }
+      - wait: { for: { id: settings.tab-design }, timeout: 5 }
+      - tap: { id: settings.tab-design }
+      - wait: { for: { id: design.colors }, timeout: 10 }
+      - assert:
+          - exists: { id: design.status }
+          - exists: { id: design.typography }
+          - exists: { id: design.spacing }
+          - exists: { id: design.shape }
+          - exists: { id: design.motion }
+          # A section renders even with zero tokens, so count each group's samples (the ambiguous
+          # selector rule rules out `exists` for testids that many elements share).
+          - count: { sel: { id: design.token-colors }, atLeast: 10 }
+          - count: { sel: { id: design.token-typography }, atLeast: 5 }
+          - count: { sel: { id: design.token-spacing }, atLeast: 6 }
+          - count: { sel: { id: design.token-shape }, atLeast: 3 }
+          - count: { sel: { id: design.token-motion }, atLeast: 4 }
+    expect:
+      - exists: { id: design.error, negate: true }
