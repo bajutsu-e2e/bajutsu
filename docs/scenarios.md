@@ -2202,8 +2202,8 @@ On each response the step checks, in order:
 `HEAD` response carries no body.
 
 Inside a wait, each request gets the smaller of `requestTimeout` and the time left. The limit covers
-the whole request, not each socket read. A cancelled run leaves a request in flight, or a pause,
-within a fraction of a second. This holds with or without `timeout`.
+the whole request, not each socket read. A cancelled run breaks out of a request in flight, or out of
+a pause, within a fraction of a second. This holds with or without `timeout`.
 
 A wait that stops names the cause, and quotes no response body. After `failOn`, the report holds the
 attempt number, the last status, and the condition as authored. At the deadline it holds the last

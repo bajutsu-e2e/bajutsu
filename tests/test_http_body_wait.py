@@ -526,3 +526,31 @@ def test_a_request_thread_that_leaves_no_result_fails_the_step(
     monkeypatch.setattr(http_handler, "_send", interrupted)
     with pytest.raises(base.SelectorError, match="thread ended early"):
         http_handler._do_http(HttpRequest.model_validate({"url": "https://x"}), {})
+
+
+def test_a_null_operand_survives_the_substitution_round_trip() -> None:
+    from bajutsu.common.orchestrator.substitution import _interp_step
+
+    step = Step.model_validate(
+        {
+            "http": {
+                "url": "https://example.com/${vars.id}",
+                "timeout": 5,
+                "until": {"json": {"path": "state", "equals": None}},
+            }
+        }
+    )
+    rebuilt = _interp_step(step, {"vars.id": "1"})
+    assert rebuilt.http is not None
+    assert rebuilt.http.until is not None
+    assert rebuilt.http.until.json_ is not None
+    assert rebuilt.http.until.json_.has_equals
+    assert rebuilt.http.until.json_.equals == "null"
+
+
+def test_a_null_operand_matches_a_null_value() -> None:
+    calls: list[int] = []
+    with _serving(_bodies(['{"state": null}'], calls)) as port:
+        http = _http(port, until={"json": {"path": "state", "equals": None}})
+        _run(http, FakeClock())
+    assert len(calls) == 1

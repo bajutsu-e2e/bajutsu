@@ -47,6 +47,8 @@ _HTTP_POLL = 1.0
 _SLICE = 0.1
 _PAUSE_SLICE = 0.25
 _READ_CHUNK = 65536
+# What `_judge` returns when only the status missed, so the deadline report names no `until` miss.
+_STATUS_DIFFERS = "the status differs"
 # The shortest response body a secret-bearing request registers for literal masking (BE-0524). A
 # shorter body is a status word (`ok`, `{}`, `true`) that the redactor's plain replace would blank
 # across the rest of the scenario's evidence; the `saveBody` variable is still marked secret.
@@ -500,7 +502,7 @@ def _judge(
 ) -> str:
     """Judge one response of a wait: an empty string when it ends the wait, else why it does not.
 
-    The reason names the `until` miss, or is `"the status differs"` when only the status misses.
+    The reason names the `until` miss, or is `_STATUS_DIFFERS` when only the status misses.
 
     Raises:
         base.SelectorError: `failOn` holds, whatever the status is.
@@ -524,7 +526,7 @@ def _judge(
             until_miss = str(miss)
     if until_miss:
         return until_miss
-    return "" if wanted is None or response.status in wanted else "the status differs"
+    return "" if wanted is None or response.status in wanted else _STATUS_DIFFERS
 
 
 def _await_response(
@@ -577,7 +579,7 @@ def _await_response(
             return response.status, response.text
         _pause(max(0.0, min(interval, deadline - clock.now())), clock, cancelled)
     seen = "no response arrived" if last is None else f"last status was {last}"
-    if why_not is not None and why_not != "the status differs":
+    if why_not is not None and why_not != _STATUS_DIFFERS:
         seen += f"; until not met: {why_not}"
     # A cut-off last request may mean more than slowness, so its cause is kept.
     if cut_off is not None:

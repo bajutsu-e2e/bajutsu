@@ -438,8 +438,9 @@ def _do_clocked_step(
     selection: SelectionState | None,
     exchanges: list[ParallelExchange] | None,
 ) -> str:
-    """Run a step that needs the clock: `sleep`, `parallel`, or an `http` that waits for its status
-    under `timeout` (BE-0515). Returns the failure reason of a `parallel` that did not pass
+    """Run a step that needs the clock: `sleep`, `parallel`, or any `http` step. Every `http` step
+    sends on this path, so `requestTimeout` and cancellation apply with or without `timeout`
+    (BE-0515, BE-0534). Returns the failure reason of a `parallel` that did not pass
     (BE-0522), or an empty string; the other two fail by raising.
     """
     if step.sleep is not None:
@@ -452,7 +453,8 @@ def _do_clocked_step(
     else:
         assert step.http is not None
         _do_http(step.http, bindings, clock, cancelled)
-    # Bypassing `_do_action` skips its selection invalidation, so repeat it, as a one-shot `http` does.
+    # Bypassing `_do_action` skips its selection invalidation, so repeat it, as that function does
+    # for every other step.
     if selection is not None:
         selection.invalidate()
     return failure

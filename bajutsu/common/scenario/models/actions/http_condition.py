@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from typing import Self
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 
 from bajutsu.common.scenario.interp import _TOKEN
 from bajutsu.common.scenario.json_path import JsonPathError, parse_path
@@ -27,10 +27,17 @@ class HttpJsonCondition(_Model):
     in_: list[Operand] | None = Field(default=None, alias="in", min_length=1)
     matches: str | None = None
 
+    @field_validator("equals", mode="before")
+    @classmethod
+    def _null_operand(cls, value: object) -> object:
+        # A `null` operand compares as the JSON text `null`, the same text a string "null" gives. Kept
+        # as that text, it survives the dump with `exclude_none` that every step rebuild goes through.
+        return "null" if value is None else value
+
     @property
     def has_equals(self) -> bool:
-        """Whether `equals` was written (a `null` operand is a value, not an absence)."""
-        return "equals" in self.model_fields_set
+        """Whether `equals` was written."""
+        return self.equals is not None
 
     @model_validator(mode="after")
     def _check(self) -> Self:
