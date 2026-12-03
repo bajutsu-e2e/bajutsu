@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from bajutsu.common.agents.ai_config import PROVIDER_MANAGED_ENV
+from bajutsu.common.agents.ai_redaction import ai_redactor
 from bajutsu.common.backend_cli import simctl as _simctl
 from bajutsu.common.cancellation import GRACE_ENV, grace_seconds
 from bajutsu.common.capability.command_gate import CommandGate
@@ -54,6 +55,7 @@ if TYPE_CHECKING:
 
     from bajutsu.common.capability.worker_capability import WorkerCapability
     from bajutsu.common.cloud.devicefarm import Interrupt, RunInterrupted
+    from bajutsu.common.config import Effective
     from bajutsu.serve.batch_provider import BatchRequest
     from bajutsu.serve.server.db import Repository
 
@@ -115,7 +117,7 @@ def job_secret_env(state: ServeState, org: str) -> dict[str, str]:
 
     One of the two callers of `SecretStore.values_for_job`, both here, on the job-execution path
     and never on a response path an HTTP reader sees (BE-0136). A worker's lease reads it
-    (`lease_secret_env`).
+    (`lease_secret_env`), and `ai_input_redactor` masks with it.
     """
     from bajutsu.serve.operations.config import GIT_CONFIG_TOKEN_SECRET
 
@@ -142,6 +144,17 @@ def lease_secret_env(state: ServeState, org: str) -> dict[str, str]:
     store failure propagates, so the lease can fail the job rather than run it without them.
     """
     return job_secret_env(state, org)
+
+
+def ai_input_redactor(state: ServeState, org: str, eff: Effective) -> Redactor:
+    """The redactor for an agent that runs in the server process (BE-0047), for *org*'s target.
+
+    A stored secret may not be in this process's environment (BE-0449), so the org's secrets are
+    overlaid the way a spawned `record` job receives them. The caller gets a redactor and never the
+    values, which keeps the plaintext read in this module. A store failure propagates, so the
+    request fails rather than reach the model unmasked.
+    """
+    return ai_redactor(eff, {**os.environ, **job_secret_env(state, org)})
 
 
 def stored_git_credential(state: ServeState, org: str) -> str | None:

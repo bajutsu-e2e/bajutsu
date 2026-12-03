@@ -36,6 +36,10 @@ class Capability:
     # Resolve a standard CSS selector against the page for tap / doubleTap / longPress; web only
     # (BE-0525). A WebView context also has a DOM, but advertising it there is a later, additive step.
     CSS_SELECTOR = "cssSelector"
+    # Capture the whole scrollable page for a `visual` assertion with `fullPage: true`; web only
+    # (BE-0536). `capabilities_for_run` narrows it per browser kind, keeping only the bundled engines
+    # whose measured full-page capture neither relays out the page nor starts a lazy load.
+    FULL_PAGE_SCREENSHOT = "fullPageScreenshot"
     # `select`/`copy` on the focused field (BE-0265). A backend that can select and copy natively
     # advertises this; a coordinate-only backend with no select-all handle does not and raises
     # UnsupportedAction — the same actuate-or-raise promise as MULTI_TOUCH (BE-0280). `delete` needs

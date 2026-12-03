@@ -224,11 +224,11 @@ test.describe('Components', () => {
 
 | `Selector` field | Playwright locator |
 |---|---|
-| `id` | `page.getByTestId('…')` (the `data-testid` convention) |
+| `id` | `page.getByTestId('…')` (the `data-testid` convention). With a custom `driver.idAttributes` list (BE-0543), a CSS locator over every listed attribute, such as `page.locator('[data-testid="x"], [id="x"]')` |
 | `label` (alone) | `page.getByText('…', { exact: true })` |
 | `label` + `traits` | `page.getByRole(role, { name: '…', exact: true })` |
 | `traits` (alone) | `page.getByRole('button')` |
-| `idMatches` (fnmatch glob) | a `data-testid` CSS attribute selector: `prefix*` → `[…^="prefix"]`, `*suffix` → `[…$="suffix"]`, `*sub*` → `[…*="sub"]`; an interior `*`, a `?`, or a `[…]` class → `// TODO` |
+| `idMatches` (fnmatch glob) | a CSS attribute selector over `data-testid` (or every listed `driver.idAttributes` attribute): `prefix*` → `[…^="prefix"]`, `*suffix` → `[…$="suffix"]`, `*sub*` → `[…*="sub"]`; an interior `*`, a `?`, or a `[…]` class → `// TODO` |
 | `labelMatches` | `page.getByText(/regex/)` (a JS RegExp, matching the DSL's `re.search` semantics) |
 | `index` | narrows the locator with `.nth(<index>)` |
 | `value` / `within` | unsupported as an AND-constraint → `// TODO` |

@@ -17,6 +17,7 @@ from ._functions import _READ_MARK_HEADER as _READ_MARK_HEADER
 from ._functions import _SETTLED_HEADER as _SETTLED_HEADER
 from ._functions import _STALE_STATUS as _STALE_STATUS
 from ._functions import _SYSTEM_DECOR_PACKAGES as _SYSTEM_DECOR_PACKAGES
+from ._functions import TREE_READ_ENV as TREE_READ_ENV
 from ._functions import _act_read as _act_read
 from ._functions import _apk_digest as _apk_digest
 from ._functions import _channel as _channel
@@ -30,6 +31,7 @@ from ._functions import _warned as _warned
 from ._functions import (
     act,
     fetch_clock,
+    fetch_render_grid,
     fetch_source,
     gesture,
     narrowed_root,
@@ -53,6 +55,7 @@ from .resident_server import (
     GestureProbe,
     KeysProbe,
     PickerProbe,
+    RenderGridProbe,
     ResidentServer,
     Spawn,
     TypeProbe,
@@ -66,12 +69,14 @@ __all__ = [
     "Keepalive",
     "KeysProbe",
     "PickerProbe",
+    "RenderGridProbe",
     "ResidentChannel",
     "ResidentServer",
     "Spawn",
     "TypeProbe",
     "act",
     "fetch_clock",
+    "fetch_render_grid",
     "fetch_source",
     "gesture",
     "logger",

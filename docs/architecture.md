@@ -100,7 +100,7 @@ The `bajutsu/` package (Python 3.13+, pydantic v2 / typer / anthropic / pyyaml /
 | `common/assertions/` | Machine assertion evaluation, a total function that never raises. Package modules: `evaluate` / `network` / `visual` / `schema` / `_common` (BE-0250). | [selectors](selectors.md#assertion-evaluation) |
 | `common/orchestrator/` | The deterministic Tier 2 run loop (act → wait → verify). Package modules: `loop` / `waits` / `substitution` / `evidence_rules` / `actions` / `control_channel` / `step_exchanges`. | [run-loop](run-loop.md) |
 | `common/cancellation.py` | Cooperative cancellation (BE-0370). `CancelSource` is read-only, and the orchestrator's wait loops and the runner poll it. `RunCancelled` is the unwind exception that a poll loop raises to the nearest safe boundary. The module also holds the `SIGTERM`→event bridge that `bajutsu run`'s entry point installs. It imports nothing from Bajutsu, so the deterministic core, the CLI, and `serve` all reach it. | [run-loop](run-loop.md) |
-| `common/evidence/` | Evidence capture, split by role (BE-0257). `core`: instant / interval capture and Sinks. `intervals`: video / deviceLog as simctl child processes. `media`: a finished recording's duration, read from the file. `network`: collector and in-protocol deterministic mocks. `visual`: visual-regression image comparison. `golden`: element-tree comparison. `redaction`: labels / headers / fields and secret values. | [evidence](evidence.md) |
+| `common/evidence/` | Evidence capture, split by role (BE-0257). `core`: instant / interval capture and Sinks. `intervals`: video / deviceLog as simctl child processes. `media`: a finished recording's duration, read from the file. `network`: collector and in-protocol deterministic mocks. `visual`: visual-regression image comparison. `golden`: element-tree comparison. `redaction`: labels / headers / fields and secret values. `patterns`: the user-defined `redact.patterns` rules, their match counts, and the AI paths' numbered placeholders (BE-0539). | [evidence](evidence.md) |
 | `common/report/` | `manifest.json`, JUnit XML, CTRF JSON, and interactive HTML. The package also exports a finished run's `.zip` and reloads it offline for re-rendering. Package modules: `format` / `manifest` / `ctrf` / `rows` / `panels` / `html` / `richtext` / `archive` / `load`. `from_grouping.py` is the row-grouping helper that `rows.py` builds on. | [reporting](reporting.md) |
 | `common/scenario/interp.py` | `${ns.key}` interpolation primitive (`params.` / `row.` / `secrets.` / `vars.`) | [scenarios](scenarios.md) |
 | `common/mailbox.py` | Pure, network-free matching and extraction logic for the `email` step (BE-0046). It parses raw mail messages, matches on `to`/`subject`/`subjectMatches`, selects only a message that arrived after the step started, and extracts a value by regex into `${vars.*}`. | [scenarios](scenarios.md) |
@@ -420,6 +420,7 @@ Each red run spent about half an hour of a runner billed at 10x. BE-0361 measure
   - Parallel runs across N `BrowserContext` lanes.
   - A target-level `runsOn.browser.emulate`: the desktop default, or a Playwright device preset for mobile emulation (BE-0228).
   - A target-level `runsOn.browser.viewport` and `deviceScaleFactor`: an explicit size with the desktop user agent, refused beside a preset (BE-0528).
+  - A target-level `driver.idAttributes`: an ordered list of HTML attributes to read as an element's `id`, first match wins. The default stays `[data-testid]` alone (BE-0543).
   - The web has no `appTrace`: it has no app log to stream. iOS streams `os_log`, and Android streams a tag-filtered `logcat` (BE-0478).
   - The Playwright `query()` fills `value` from each element's own source:
     - `href` for `<a>`, `src` for `<img>`, and `datetime` for `<time>`.
@@ -567,10 +568,19 @@ Each red run spent about half an hour of a runner billed at 10x. BE-0361 measure
   - Every codegen target emits a labeled `// TODO`.
   - It replaces the `extractBody` option of `http`, which no longer loads.
 - DSL `var` assertion (BE-0541): judges the text of a variable an earlier step wrote, with `contains`, `excludes`, `matches`, and a `json` path comparison.
-  - The kind reads no device, so it runs on every backend. It is a read-once kind: a tree re-read cannot change its result, so the assertion poll ends at once.
+  - The kind reads no device, so it runs on every backend. It is a read-once kind: a tree re-read cannot change its result, so the poll stops as soon as every still-failing assertion is one of these kinds.
   - The evaluator substitutes `${vars.*}` and `${secrets.*}` tokens itself, since the generic substitution keeps a `var` entry as authored. A value substituted into a `matches` pattern is escaped. Each evaluation site (the `assert` step, `expect`, an `if` condition, and an interrupt guard) fills the context from the live bindings when it evaluates.
   - The JSON path grammar and its input cap live in `bajutsu/common/scenario/json_path.py`, shared with `parseJson` and `eval`.
   - A failing reason names the unmet condition and a short excerpt of the value. It quotes nothing for a variable that is secret or flagged unquotable. The `unquotable` set of `DerivedSecrets` marks a `saveBody` variable of a request that used a secret, what `email`, `totp`, and `otp` write, and whatever `eval` or `parseJson` derives from a flagged variable. It masks nothing.
+- `wait until: renderSettled` (BE-0547) is a strict condition wait on the rendered screen. Its details:
+  - The device computes a luminance grid (`render_grid`, `Capability.RENDER_GRID`).
+  - The Android resident server and the XCUITest runner each serve `/render-grid`.
+  - `changed_area` compares grids by arithmetic alone.
+  - Phase 1 ends on a first change, a screen-transition report, or the `onsetTimeout` cap.
+  - The cap counts from the last actuating step, on the device's clock.
+  - Phase 2 needs a `quietWindow` without a change of `quietArea`, across `minSamples` comparisons.
+  - A timeout fails the step.
+  - The thresholds live in `targets.<name>.renderSettle`. `audit` lists every such wait.
 - DSL `sleep` step (BE-0451) is the one sanctioned exception to condition waits. It is a fixed pause for a wait that no condition on the screen, the tree, or the network log can observe, such as a server-side throttle or an animation that outlives `until: settled`.
   - `seconds` (strict, `0 < seconds ≤ 30`) and a non-blank `reason` are both required. The loader rejects a longer or unexplained pause and points at `wait` instead.
   - The run loop executes the step beside `wait`, through the injected `Clock`, in quarter-second slices. A cancelled run leaves promptly, and a fake-clock test advances time with no wall-clock wait. The step touches no driver and needs no capability token.
@@ -593,6 +603,7 @@ Each red run spent about half an hour of a runner billed at 10x. BE-0361 measure
   - The target config carries the same two phases as `hooks.setup` and `hooks.cleanup` (BE-0452). `setup` merges config-then-scenario, and `cleanup` merges scenario-then-config.
   - A scenario's `preconditions.inheritSetup: false` skips its targets' `hooks.setup`.
   - Both phases report as their own blocks and reach every export.
+  - Separately from these two step phases, a `hooks.afterScenario` or `hooks.afterRun` *command* entry — the external-command lists of BE-0491 — reports its ending, its log, and its copied `files` in a report panel outside the pass/fail verdict when it carries `annotate` (BE-0546). The entry's own exit code and timeout never affect that verdict, while a command that could not start, or an unreadable `$BAJUTSU_OUTPUT`, still fails it.
 
 #### DSL gestures, text entry, and device actions
 
@@ -602,7 +613,7 @@ Each red run spent about half an hour of a runner billed at 10x. BE-0361 measure
   - What counts as showing that stillness is BE-0329's subject. Any one of three cases suffices:
     - An element that the loop watched move is still there, unclipped, has stopped, and is not chrome sitting outside the scrolling region. A collapsing app bar shifts once and then pins, which would otherwise stand for a list still scrolling behind it.
     - The region's bounds cut nothing off, so no frame can be hiding motion. A tree that reports a window or root view spanning the screen never meets this case.
-    - The tree can show neither of the above. A backend that clips an element taller than the screen to the screen reports the same frame while content scrolls behind it. In this case the captured screen's checksum did not change across the step either. The checksum is taken only on such a step and trusted only once two captures agree.
+    - The tree can show neither of the above. A backend that clips an element taller than the screen to the screen reports the same frame while content scrolls behind it. In this case the rendered screen did not change across the step either. A backend with `renderGrid` compares the cells of the scrolled region (BE-0547). A blinking caret thus stays below `regionOnsetArea`. Any other backend compares an exact screenshot checksum. The loop captures the screen on such a step alone. It trusts a capture once two of them agree.
   - A step after which nothing that had been in view is on screen at all (partly counts) is read as a possible overshoot. The loop halves the step fraction (floor 0.125) and takes one look-back step to read the span that passed. At the floor, it fails naming the overshoot.
   - The re-read confirmation exists because a queried tree can lag a gesture that has already moved the content.
     - Android publishes the accessibility update after the scroll. A read taken meanwhile describes the pre-scroll screen, and one read cannot tell that screen from a bottomed-out region.
@@ -802,6 +813,7 @@ Each red run spent about half an hour of a runner billed at 10x. BE-0361 measure
   - **Visual regression**: `visual` against a baseline, where the `approve` command promotes baselines.
   - `capturePolicy` firing.
   - **Redaction applied** to logs, element trees, and network exchanges before they are written.
+  - **`redact.patterns`** (BE-0539): config-declared regexes that mask data by shape (an email address, a phone number) across most of the text a run writes, including the text the AI authoring paths send to a model, where each distinct value gets a numbered placeholder. The `scenario.yaml` snapshot, the crawl's repro files, and the strings Bajutsu reads back to replay a run stay exempt ([evidence](evidence.md#what-redaction-does-not-guarantee)). `manifest.json` records each rule's match count, never the matched text.
 - **The in-app control channel** (BE-0365, iOS) lets `run` change one of BajutsuKit's in-app
   capabilities mid-scenario. The launch env reaches the app only once, at startup, so a capability
   would otherwise keep its launch-time setting for the life of the process. The run loop queues a
@@ -955,13 +967,15 @@ Each red run spent about half an hour of a runner billed at 10x. BE-0361 measure
       - The loop claims a due event with a claim that expires. One group and sink's events go out in order.
       - A delivery that does not succeed retries with a bounded backoff, then gives the event up. The loop writes nothing back to a job or a group.
       - The `github-check` adapter mints a GitHub App installation token for the group's repository. The adapter writes one check run per group and takes over an earlier attempt's finished run.
+      - With `BAJUTSU_PUBLIC_URL` set, the check links each scenario's run in the Evidence tab. It also links the group's run-set list, the History tab filtered to the group, as its `details_url`.
     - A Device Farm worker reuses an upload between the jobs it has in flight at once. It keys the application by compatibility key and the package by group, and drops the upload once no job in flight holds the key.
 - The `serve` local web UI (Tier 1) covers these areas:
   - **Authoring and running.** Author (`record` / `crawl`), edit, and run scenarios.
   - **Opening a config bundle.** Open a `.zip` bundle of config, scenarios, and the built app binary as the active config that the tabs run from (BE-0073).
   - **Compose & load.** The server also accepts those same three pieces as independent content-addressed artifacts and composes them into that tree at bind time (`POST /api/artifacts/{config,scenarios,binary}`, BE-0268). The UI has a **Compose & load** panel with a drop zone per artifact. Each artifact is hashed in the browser and uploaded on a content miss alone. The panel composes a bound config on demand. Reopening it pre-fills each zone from the active composition, with a per-zone **Clear**, so only the legs that changed need re-uploading. `POST /api/compose` stays a pure function of its request body (`GET /api/compose/current`, BE-0325).
+  - **A config alone binds (BE-0552).** `materialize_composition` leaves an unsupplied leg unfilled and records no readiness. `missing_legs` derives the list from the config and the tree beside it on each request (a scenarios dir that already holds a `*.yaml`, such as one Record authored, counts as filled) (`{"target", "leg"}` rows) and the compose reply, `GET /api/compose/current`, and `GET /api/targets` carry it. A job that reads a missing leg is refused with a `400` at its dispatch entry point (`run`, `run-set`, `record`, `crawl`, `triage`), before it is queued. Each kind checks the legs it reads. A job-scoped override fills its leg, and a target's `subject.build` waives the binary for a single `run`, `record`, or `crawl`, never for a fan-out. The run controls in Replay, Record, and Crawl read the same derivation from `/api/targets`.
   - **Reports and evidence.** Browse reports and evidence.
-  - **Evidence tab.** An **Evidence** tab lists past runs and shows each run's report, with no control that runs a scenario or approves a baseline (BE-0545).
+  - **Evidence tab.** An **Evidence** tab lists past runs and shows each run's report, with no control that runs a scenario or approves a baseline (BE-0545). A `?tab=evidence&run=…` URL shares a run, one scenario, or one executed step with another signed-in user (BE-0544).
   - **Fan-out.** A Replay-tab **Fan out to workers** checkbox turns the Run form into a fan-out. Pressing Run then dispatches one job per chosen scenario (`POST /api/run-set`, BE-0336). The request names no environment. The server routes each job by its target's platform (BE-0484). Any worker serving that platform can take it, local or Device Farm. A run-set panel follows every scenario's job in one list (BE-0465).
   - **Trash.** A per-row or bulk **delete** on the Replay, Evidence, or Crawl history list moves a run to a shared **Trash**. The run is restorable within a retention window before permanent removal (BE-0239).
   - **Resuming a crawl.** A past crawl's screen map can be **resumed live**. The resume continues the remaining frontier with the same budget and worker controls, or re-explores one pruned branch with the same budget (BE-0181).

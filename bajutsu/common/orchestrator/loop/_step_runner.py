@@ -34,6 +34,7 @@ from bajutsu.common.orchestrator.types import (
     StepPause,
     SystemAlertTap,
     UndeclaredInterruption,
+    app_text,
     drain_actuations,
     drain_banner_dismissals,
     drain_channel_notes,
@@ -43,6 +44,7 @@ from bajutsu.common.orchestrator.types import (
     undeclared_interruption_note,
 )
 from bajutsu.common.orchestrator.waits import (
+    ActuationMark,
     ResolvingReads,
     WaitTick,
     WaitTrace,
@@ -154,6 +156,10 @@ _SCREEN_ACTIONS = frozenset(
     }
 )
 
+# The step kinds that can set the screen moving, so each leaves the mark a later `renderSettled`
+# wait opens its onset window at (BE-0547).
+_ACTUATING = _SCREEN_ACTIONS | {"handle_system_alert", "relaunch", "foreground", "background"}
+
 # The screen actions that resolve no selector before they act — a `tapPoint`, a coordinate `swipe`,
 # `type` or `press` with no `into`, `back`, `navigate`, `openUrl`, `setViewport`, `copy` — so on a
 # device a group shares they would land on whichever member is in front (BE-0447). Every other screen
@@ -228,6 +234,22 @@ class _StepRunner:
         pinned = self.cfg.interrupts or []
         roster = self.state.roster
         return roster.interrupts_for(self.target, pinned) if roster is not None else pinned
+
+    def _actuation_mark(self) -> ActuationMark | None:
+        marks = self.state.actuation_marks
+        return None if marks is None else marks.get(self.target)
+
+    def _mark_actuation(self, started: float) -> None:
+        """Record when this target's screen was last acted on, on both clocks (BE-0547).
+
+        The runner-clock side is the step's *start*: a screen-transition report can arrive while the
+        step is still finishing, and a later stamp would discard it.
+        """
+        marks = self.state.actuation_marks
+        driver = self.cfg.driver
+        if marks is None or not isinstance(driver, base.RenderGridProvider):
+            return
+        marks[self.target] = ActuationMark(driver.render_clock_ms(), started)
 
     def _bring_up(self, target: str) -> None:
         """Start a later device-group member at its first `foreground` and route to it (BE-0447)."""
@@ -415,7 +437,8 @@ class _StepRunner:
         outcome = StepOutcome(index=idx, action=kind, target=self.target)
         if self.cfg.progress is not None:
             label = f"{self.cfg.phase} step" if self.cfg.phase else "step"
-            self.cfg.progress(f"{self.cfg.sid} · {label} {idx + 1}: {_step_label(step, kind)}")
+            shown = app_text(self.cfg.progress, _step_label(step, kind))
+            self.cfg.progress(f"{self.cfg.sid} · {label} {idx + 1}: {shown}")
         start = self.cfg.clock.now()
         # The absolute instant this step began, converted through the scenario's anchor pair
         # (BE-0348). The video correction is deliberately not applied here — the report derives it
@@ -1173,7 +1196,7 @@ class _StepRunner:
         # so the run log shows what it is blocked on, live. Only when progress is wired.
         wait_tick: WaitTick | None = None
         if self.cfg.progress is not None and kind == "wait" and interp_step.wait is not None:
-            desc = describe_wait(interp_step.wait)
+            desc = app_text(self.cfg.progress, describe_wait(interp_step.wait))
             phase_label = f"{self.cfg.phase} step" if self.cfg.phase else "step"
             prefix = f"{self.cfg.sid} · {phase_label} {idx + 1}"
 
@@ -1246,6 +1269,8 @@ class _StepRunner:
                     channel=self.cfg.channel,
                     hide_markers=self.cfg.hide_markers,
                     resolving=resolving,
+                    render_settle=self.cfg.render_settle,
+                    actuation_mark=self._actuation_mark(),
                 )
 
             # Push the interruption monitor this step's own declared alert for the
@@ -1295,6 +1320,8 @@ class _StepRunner:
                     hide_markers=self.cfg.hide_markers,
                     resolving=resolving,
                     exchanges=outcome.parallel_exchanges,
+                    render_settle=self.cfg.render_settle,
+                    actuation_mark=self._actuation_mark(),
                 )
                 if guard is not None and guard.failure is not None:
                     # A mid-wait recovery failure is a decided outcome — fail on it now rather than
@@ -1390,6 +1417,8 @@ class _StepRunner:
                     push_interruption_policy(active_driver, self.cfg.alert_guard)
         outcome.ok, outcome.reason, outcome.assertion_results = ok, reason, results
         outcome.duration_s = self.cfg.clock.now() - start
+        if kind in _ACTUATING:
+            self._mark_actuation(start)
         if reserved_alerts or reserved_undeclared:
             outcome.alerts.extend(reserved_alerts)
             if reserved_undeclared:
@@ -1536,10 +1565,13 @@ class _StepRunner:
             # decide which cause fired (BE-0231 Unit 1). Deterministic, no LLM (prime directive 1).
             # `polls > 0` fires only after a `for`-wait ran (only that branch records the trace), so
             # the trigger is a structural fact, not the wording of the timeout message.
-            if wait_trace is not None and not ok and wait_trace.polls > 0:
+            # A `renderSettled` wait is recorded whatever its outcome, so a pass that spent the onset
+            # cap shows too (BE-0547). It reads no tree, so none is read for the record.
+            render_wait = wait_trace is not None and wait_trace.render
+            if wait_trace is not None and (render_wait or not ok) and wait_trace.polls > 0:
                 try:
                     art = self.cfg.sink.wait_diagnostic(
-                        step_id, trace=wait_trace, elements=screen.get()
+                        step_id, trace=wait_trace, elements=[] if render_wait else screen.get()
                     )
                 except (OSError, base.AppNotInFront) as exc:
                     # Best-effort evidence (another device-group member in front leaves no tree of

@@ -454,3 +454,11 @@ def test_a_failed_excludes_on_a_quiet_token_shows_no_excerpt() -> None:
     r = evaluate_one([], a, ctx=EvalContext(vars=scope))
     assert not r.ok and "839201" not in r.reason + r.detail and "value:" not in r.reason
     assert "${vars.code}" in r.reason
+
+
+def test_json_equals_fails_when_its_token_substitutes_to_empty() -> None:
+    body = {"json": {"path": "state", "equals": "${vars.want}"}}
+    ok, reason, _ = _check(body, '{"state": ""}', extra={"vars.want": ""})
+    assert not ok and "empty string" in reason and "${vars.want}" in reason
+    # A literal empty `equals` stays a deliberate check.
+    assert _check({"json": {"path": "state", "equals": ""}}, '{"state": ""}')[0]

@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from bajutsu.common.drivers import base
 from bajutsu.common.evidence import Artifact
 from bajutsu.common.orchestrator.types import DerivedSecrets, SelectionState, StepOutcome
+from bajutsu.common.orchestrator.waits import ActuationMark
 
 from ._step_counter import _StepCounter
 from .app_crash_latches import AppCrashLatches
@@ -82,3 +83,7 @@ class StepLoopState:
     # `if` / `forEach` / `web` block hands its reason back through every enclosing step, so without
     # this latch the operator would be stopped once per level for the one failure that ends the run.
     failure_paused: bool = False
+    # The last actuating step's mark per target, which opens a `renderSettled` wait's onset window
+    # (BE-0547). Shared by every phase like `app_crash`; None for a scenario with no such wait, so
+    # no other run pays the clock read.
+    actuation_marks: dict[str, ActuationMark] | None = None

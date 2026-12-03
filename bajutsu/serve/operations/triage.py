@@ -10,7 +10,7 @@ from bajutsu.serve.authz import _record_audit
 from bajutsu.serve.commands import triage_command
 from bajutsu.serve.helpers import valid_run_id
 from bajutsu.serve.operations._common import _resolve_org_or_forbid
-from bajutsu.serve.operations.dispatch import _register_and_dispatch
+from bajutsu.serve.operations.dispatch import _missing_leg_refusal, _register_and_dispatch
 from bajutsu.serve.state import Job, ServeState
 
 if TYPE_CHECKING:
@@ -47,6 +47,8 @@ def start_triage(
     org, forbidden = _resolve_org_or_forbid(state, target, actor, session)
     if forbidden:
         return forbidden
+    if refused := _missing_leg_refusal(binding, target, "triage"):
+        return refused
     scope = state.for_org(org).scenarios.scope(target, session=session, org=org)
     if scope is None:
         return {"error": f"target '{target}' has no scenarios dir"}, 400

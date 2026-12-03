@@ -84,6 +84,7 @@ class Driver(Protocol):
 | `openUrl` | `openUrl` でシナリオの途中に URL を OS へ渡す（iOS と Android。BE-0487） | ✅ | ✅ | — | ✅ |
 | `elementAttribute` | `attribute` アサーションのために要素の HTML 属性を 1 つ読み取る（web のみ。BE-0466） | — | — | ✅ | ✅ |
 | `cssSelector` | `tap` / `doubleTap` / `longPress` のために、標準の CSS セレクタをページに対して解決する（web のみ。BE-0525） | — | — | ✅ | — |
+| `fullPageScreenshot` | `fullPage: true` の `visual` アサーションのために、スクロールできるページ全体を取得する（web のみ。ブラウザの種別ごとに絞り込む。BE-0536）。web バックエンドは、`fullPage` のジョブがワーカーまで届くように宣言する。ただしブラウザ種別ごとの表は全ページのキャプチャが入るまで空なので、今はどの実行の preflight も `fullPage` を拒否する | — | — | ✅ | — |
 | `handleSystemAlert` | iOS SpringBoard の許可プロンプトのボタンをネイティブにタップ | ✅ | — | — | ✅ |
 | `resolveAlerts` | 画面を読むリクエストの中で、ポリシーが指定するシステムアラートに答える（BE-0461、iOS のみ） | ✅ | — | — | — |
 | `pickerWheel` | ホイール型のピッカーを指定した行へ設定（Android の `NumberPicker` は常駐サーバー経由。BE-0480） | ✅ | ✅ | — | ✅ |
@@ -106,7 +107,7 @@ class Driver(Protocol):
 | `deviceControl.permissions.calendar` | `calendar` の権限を付与 / 取り消す（BE-0276） | ✅ | ✅ | — | — |
 | `deviceControl.permissions.notifications` | `notifications` の権限を付与 / 取り消す（BE-0276） | — | ✅ | — | — |
 | `deviceGroup` | デバイスグループのターゲットで 1 台のデバイスを共有する（BE-0447、iOS は Simulator のみ） | ✅ | ✅ | — | ✅ |
-| `renderGrid` | 描画された画面を輝度グリッドとして取得する（BE-0547。対応するバックエンドはまだありません） | — | — | — | — |
+| `renderGrid` | 描画された画面を、デバイス側で計算した輝度グリッドとして取得する（BE-0547。iOS は Simulator のみ） | ✅ | ✅ | — | — |
 
 > `deviceControl.*` トークンは、`DeviceControl` 一族を操作ごとに分割したものです
 > （BE-0212。BE-0128 の粗い `deviceControl` から分割しました）。
@@ -168,12 +169,16 @@ runner は各シナリオを actuator の能力と照合します（`bajutsu/com
 - `navigate` は `urlNavigation` を必要とします（web 専用）。`web:` / `app:` ブロックの中にあっても拒否されます。
 - `openUrl` は `openUrl` を必要とします（iOS と Android）。`app:` ブロックの中にあっても拒否されます。
   `web:` ブロックの中の `openUrl` は、ファイルを読み込む時点でシナリオのモデルが拒否します。
-  検査がブロックの中まで追う構文は、`navigate`、`openUrl`、`setViewport`、`attribute`、`css` セレクタの 5 つです。
+  検査がブロックの中まで追う構文には、`navigate`、`openUrl`、`setViewport`、`attribute`、`css` セレクタ、全ページの `visual` などがあります。
 - `setViewport` は `viewportResize` を必要とします（web 専用。BE-0528）。
   `runsOn.browser.emulate` にデバイスプリセットを指定したターゲットはこのトークンを持たないので、そこでも拒否されます。
 - `attribute` アサーションは `elementAttribute` を必要とします（web 専用。BE-0466）。
   `expect`、ステップの `assert`、`if` と `interrupts` の条件、`web:` / `app:` ブロックの中、
   `interrupts` の復旧ステップのどこにあっても見つけます。そのため、iOS の WebView コンテキストも拒否されます。
+- `fullPage: true` の `visual` アサーションは `fullPageScreenshot` を必要とします（web 専用。BE-0536）。
+  `attribute` アサーションと同じ場所を探します。
+  web ターゲットがこのトークンを持つのは、全ページのキャプチャを計測済みのブラウザ種別だけです。`chrome` と `edge` は持ちません。
+  全ページのキャプチャが入るまではどの種別も持たないので、今はどこでもこのアサーションを拒否します。
 - `tap` / `doubleTap` / `longPress` の `css` セレクタは `cssSelector` を必要とします（web 専用。BE-0525）。
   検査の範囲は `web:` / `app:` ブロックと `interrupts` の復旧ステップの中まで。iOS の WebView コンテキストもアプリをまたぐコンテキストも CSS を解決せず、どちらのブロックの中でも拒否の対象。
 - `select` / `copy` / `paste` は `textSelection`（全選択と、クリップボードへのコピーとペースト）を必要とします。
@@ -446,6 +451,12 @@ semantic tap を持たないため、抽象側で **id → frame 中心 → 座�
     常駐サーバの全画面ダンプはアクティブウィンドウへ絞り込むので、ダンプ経路と同じ `Element` を返します。
   - **フォールバック。** サーバが未ビルドのとき、またはリースが回復できないチャネルの障害が起きたときは、`uiautomator dump` にフォールバックします。
     `BAJUTSU_ADB_RESIDENT`（`0`／`1`）でどちらの経路にも固定できます。
+  - **直接のツリー読み取り（任意）。** `BAJUTSU_ADB_TREE_READ=traverse` を設定します。
+    すると常駐サーバーは、アクセシビリティノードを自分でたどって同じ XML を書きます。
+    `UiDevice.dumpWindowHierarchy` は呼びません。
+    デフォルトの経路は、この呼び出しを残します。
+    切り替えは `GET /source` と、`POST /act` の bounds の読み取りおよび返すツリーに効きます
+    （ロードマップ [BE-0537](../../roadmaps/BE-0537-android-direct-tree-read/BE-0537-android-direct-tree-read-ja.md)）。
   - **待ちの上限。** 端末側のすべての待ちには、ホストの読み取りの待ち時間 5 秒に収まる上限があります。
     そのため、idle にならない画面でも、読み取りに約 3.6 秒かかるだけでチャネルは失いません。
   - **回復の順序。** 時間切れはサーバーの消失を示しません。
@@ -651,6 +662,26 @@ Compose は、新しいカウントを映す `Text` が再コンポーズされ�
 （ロードマップ [BE-XXXX](../../roadmaps/BE-XXXX-adb-settle-proven-key/BE-XXXX-adb-settle-proven-key-ja.md)）。
 常駐チャネルでは、追いつきのバリア自身が無料で閉じたあとにも、座標解決は確認のための読み取りを 1 回（と短いポーリングの待ち）払います。
 バリア自身のダンプは無料ですが、settle のポーリングのダンプは無料ではありません。
+
+**デバイスが解決し直すジェスチャでは、settle を対象だけで終えられます**
+（[BE-0550](../../roadmaps/BE-0550-adb-target-scoped-settle/BE-0550-adb-target-scoped-settle-ja.md)）。
+画面全体の比較では、ほかの場所で動き続けるノードが 1 つあるだけで、すべてのジェスチャが settle の予算を使い切ります。
+常駐サーバーの `POST /act` が担う `tap`、`doubleTap`、`longPress` には、そこで 2 つ目の終了条件があります。
+
+- 連続する 2 回の読み取りが次の 3 点で一致すると、待ちを終えます。
+  - セレクタが、両方の読み取りで同じ frame の 1 要素に解決されること
+  - ノードの identifier の文書順が変わらないこと
+  - 対象と frame が重なるノード（祖先を含みます）が、すべて frame を保つこと
+- 前提として、デバイスが 2 回とも settled と報告し、時計の問い合わせにも答えている必要があります。
+  デバイスのマークがないと、ジェスチャが張るバリアは、射影が変わってから保たれた時点で閉じます。
+  アニメーション中の読み取りを基準にすると、バリアは早く閉じかねません。
+  この終了のあとで時計が何も答えなかったときは、画面全体の settle をやり直してからジェスチャを送ります。以後のジェスチャは狭い終了条件を使いません。
+- 狭い終了条件は画面全体の静止を証明しないので、証明済みのキーを消します。
+- 曖昧なセレクタはこの終了条件を通らず、ジェスチャは従来どおり `AmbiguousSelector` で失敗します。
+- `pinch`、`rotate`、座標へのフォールバックは画面全体の比較のままです。
+  これらは Python 側の frame から触れる位置を決めるか、全ノードから画面の大きさを読みます。
+- `settled_query()` と `is_tappable()` も画面全体の比較のままです。
+  どちらも、デバイスが解決し直すジェスチャのための読み取りではありません。
 
 **同じ settle は、プラットフォーム自身のノードキャッシュによる古い読み取りも防ぎます**
 （[BE-0490](../../roadmaps/BE-0490-adb-accessibility-cache-drop/BE-0490-adb-accessibility-cache-drop-ja.md)）。
@@ -958,6 +989,7 @@ Mac も Simulator も要らず Linux で動くため、`make check` と同じツ
 - `query()`: 文書ごと（メインページ、続いて各 iframe）に 1 本の `evaluate()` が、可視、操作可能、アクセシビリティ関連の DOM ノードを走査します。
   純粋なパーサ（`parse_dom`）が各ノードを `Element` に写像します。id 規約は iOS の accessibilityIdentifier の web 版です。
   - `data-testid` → `Selector.id`。
+  - `driver.idAttributes`（BE-0543）→ `Selector.id` の読み取り元になる、優先順の属性リスト（例：`[data-testid, id]`）。
   - ARIA `role`（またはタグ）→ `traits`。
     ネイティブの checkbox と radio は、タグではなく type を報告。どちらも ARIA の checkbox や radio の role と同じ `switch` trait。
   - accessible name → `label`。フォームの入力要素での優先順位は `aria-label`、関連付いた最初の `<label>` のテキスト、要素自身のテキストの順。

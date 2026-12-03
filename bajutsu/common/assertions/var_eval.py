@@ -172,13 +172,28 @@ def _eval_json(
             "" if quiet else f"; found {_shown(actual)}"
         )
     raw_expected = _str_equals(j)
-    expected = args.text(raw_expected) if raw_expected is not None else norm(json_text(j.equals))
+    expected = _expected_equals(j, args, norm)
     if norm(actual) == expected:
         return None
     shown_expected = args.shown(raw_expected) if raw_expected is not None else json_text(j.equals)
     if quiet:
         return f"json {j.path}: the value is not the expected {_quoted(shown_expected)}"
     return f"json {j.path} expected {_quoted(shown_expected)}, found {_shown(actual)}"
+
+
+def _expected_equals(j: VarJson, args: _Args, norm: _Normalizer) -> str:
+    """The text `json.equals` compares against, failing when a token in it vanished.
+
+    Raises:
+        _Unusable: A token substituted to nothing. A literal `equals: ""` is a deliberate check.
+    """
+    raw = _str_equals(j)
+    if raw is None:
+        return norm(json_text(j.equals))
+    expected = args.text(raw)
+    if not expected and find_tokens(raw):
+        args.non_empty(raw, expected, "json equals")
+    return expected
 
 
 def _str_equals(j: VarJson) -> str | None:

@@ -260,6 +260,35 @@ web --config demos/web/demo.config.yaml`（[web トラック](getting-started/we
 
 ---
 
+## 証跡の個人データをマスクする
+
+[`redact.patterns`](evidence.md#redactpatterns-による形のマスク) のルールは、データを形でマスクします。
+必要な例を config に写し、アプリのデータに合わせて範囲を狭めてください。
+
+```yaml
+defaults:
+  evidence:
+    redact:
+      patterns:
+        - name: email
+          regex: '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'
+        - name: email-in-url          # パーセントエンコードされた同じアドレス
+          regex: '[A-Za-z0-9._+-]+%40[A-Za-z0-9.-]+\.[A-Za-z]{2,}'
+        - name: phone-jp              # ハイフン区切りの日本の電話番号
+          regex: '\b0\d{1,4}-\d{1,4}-\d{3,4}\b'
+        - name: member-number         # 8桁の番号
+          regex: '\b\d{8}\b'
+```
+
+これらの例は、`"`、`&`、`=` に一致しないように書いています。これらの文字をまたぐルールは、JSON の
+リクエスト本文を解析できない状態にすることがあります。`email-in-url` が対象にするのは、
+パーセントエンコードされた形だけです。base64 などの他のエンコードは通り抜けます。
+
+シナリオを実行したら、`manifest.json` の `redactionRules` を確認します。想定していたデータの件数が `0` なら、
+ルールは一致していません。想定より件数の多いルールは、範囲を狭めることを検討してください。
+
+---
+
 ## これらの出どころ
 
 showcase 一式

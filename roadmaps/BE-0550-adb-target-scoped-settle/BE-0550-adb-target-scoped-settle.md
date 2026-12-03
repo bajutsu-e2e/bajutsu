@@ -7,8 +7,9 @@
 |---|---|
 | Proposal | [BE-0550](BE-0550-adb-target-scoped-settle.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0550") |
+| Implementing PR | [#2707](https://github.com/bajutsu-e2e/bajutsu/pull/2707) (units 1–3) |
 | Topic | Driver & backend architecture |
 | Related | [BE-0332](../BE-0332-read-lag-barrier/BE-0332-read-lag-barrier.md), [BE-0339](../BE-0339-adb-device-side-actuation/BE-0339-adb-device-side-actuation.md), [BE-0351](../BE-0351-adb-settle-proven-key/BE-0351-adb-settle-proven-key.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md) |
 <!-- /BE-METADATA -->
@@ -251,10 +252,16 @@ The unit tests drive `_settle()` with a fake resident channel and a fake clock:
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Pass the selector into `_settle()` from `_device_act()`'s resolution path alone.
-- [ ] Add the scoped agreement test, clearing `_settled_key` on a scoped exit.
-- [ ] Add the unit tests listed under *Tests*.
+- [x] Pass the selector into `_settle()` from `_device_act()`'s resolution path alone.
+- [x] Add the scoped agreement test, clearing `_settled_key` on a scoped exit.
+- [x] Add the unit tests listed under *Tests*.
 - [ ] Measure a tap step's settle on a screen with off-target motion, and record the figures here.
+
+Log:
+
+- 2026-12-02 — [#2707](https://github.com/bajutsu-e2e/bajutsu/pull/2707) landed units 1–3: the scoped agreement test in `AdbDriver._settle()`, the selector
+  passed from `_device_act()`'s resolution path alone, and the unit tests. The on-device measurement
+  (unit 4) is still open, so the item stays `In progress`.
 
 ## References
 

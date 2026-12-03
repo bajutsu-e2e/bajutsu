@@ -22,6 +22,10 @@ The map gates only the **true hard requirements** the capability set cleanly dec
 - an `attribute` assertion needs `elementAttribute` (BE-0466): only the web backend reads an HTML
   attribute, so the assertion — in `expect`, a step's `assert`, an `if` or `interrupts` condition,
   or inside a `web:` / `app:` block — is rejected before any device work everywhere else.
+- a `visual` assertion with `fullPage: true` needs `fullPageScreenshot` (BE-0536): only the web
+  backend captures the whole scrollable page, and only on a browser kind whose full-page capture was
+  measured, so it is rejected before any device work everywhere else, followed into `web:` / `app:`
+  blocks and `interrupts` the way an `attribute` assertion is.
 - a `css` selector in `tap` / `doubleTap` / `longPress` needs `cssSelector` (BE-0525): only the web
   backend resolves CSS against the page, so the scenario is rejected before any device work on
   iOS / Android, and inside a `web:` / `app:` block or an interrupt's steps as well.
@@ -207,6 +211,13 @@ _open_url_locations = _deep_step_locations(lambda s: s.open_url is not None)
 _set_viewport_locations = _deep_step_locations(lambda s: s.set_viewport is not None)
 
 
+# Deep, so a wait inside a block or an interrupt's recovery is refused before the lease too
+# (BE-0547): no backend falls back to a weaker signal.
+_render_settled_locations = _deep_step_locations(
+    lambda s: s.wait is not None and s.wait.until == "renderSettled"
+)
+
+
 def _press_steps(sc: Scenario) -> Iterator[tuple[str, Step, bool]]:
     """Every `press` step with its path, and whether it sits inside a `web:` block (BE-0527).
 
@@ -254,34 +265,57 @@ def _press_in_web(sc: Scenario) -> list[str]:
     ]
 
 
-def _attribute_locations(sc: Scenario) -> list[str]:
-    """The paths where an `attribute` assertion appears (BE-0466).
+def _deep_assertion_locations(
+    matches: Callable[[Assertion], bool],
+) -> Callable[[Scenario], list[str]]:
+    """The paths of every assertion that `matches`, inside `web:` / `app:` blocks and interrupts too.
 
-    Wider than `_assertions_with_path`, for the reason `_navigate_locations` gives: it follows `web:`
-    / `app:` blocks, whose backends (the iOS WebView context, the cross-app context) cannot read an
-    attribute either, and `interrupts`, whose conditions and recovery steps poll the leased device too.
+    Wider than `_assertions_with_path`, for the reason `_deep_step_locations` gives: it follows `web:`
+    / `app:` blocks, whose backends (the iOS WebView context, the cross-app context) run their
+    assertions on a context driver, and `interrupts`, whose conditions and recovery steps poll the
+    leased device too.
     """
 
     def found(pairs: Iterator[tuple[str, Step]]) -> Iterator[str]:
         for path, step in pairs:
             for j, a in enumerate(step.assert_ or []):
-                if a.attribute is not None:
+                if matches(a):
                     yield f"{path} > assert[{j}]"
-            if step.if_ is not None and step.if_.condition.attribute is not None:
+            if step.if_ is not None and matches(step.if_.condition):
                 yield f"{path} > if > condition"
             for name, block in (("web", step.web), ("app", step.app)):
                 if block is not None:
                     yield from found(_walk_steps(block.steps, f"{path} > {name}"))
 
-    paths = [f"expect[{i}]" for i, a in enumerate(sc.expect or []) if a.attribute is not None]
-    paths.extend(found(_walk_scenario(sc)))
-    for i, entry in enumerate(sc.interrupts):
-        if not isinstance(entry, Interrupt):
-            continue
-        if entry.condition.attribute is not None:
-            paths.append(f"interrupts[{i}] > condition")
-        paths.extend(found(_walk_steps(entry.steps, f"interrupts[{i}] ")))
-    return paths
+    def locations(sc: Scenario) -> list[str]:
+        paths = [f"expect[{i}]" for i, a in enumerate(sc.expect or []) if matches(a)]
+        paths.extend(found(_walk_scenario(sc)))
+        for i, entry in enumerate(sc.interrupts):
+            if not isinstance(entry, Interrupt):
+                continue
+            if matches(entry.condition):
+                paths.append(f"interrupts[{i}] > condition")
+            paths.extend(found(_walk_steps(entry.steps, f"interrupts[{i}] ")))
+        return paths
+
+    return locations
+
+
+# BE-0466: neither the iOS WebView context nor the cross-app context reads an HTML attribute.
+_attribute_locations = _deep_assertion_locations(lambda a: a.attribute is not None)
+# BE-0536: only the web backend captures a whole scrollable page, and no context driver does.
+_full_page_locations = _deep_assertion_locations(
+    lambda a: a.visual is not None and a.visual.full_page
+)
+
+
+def full_page_locations(sc: Scenario) -> list[str]:
+    """The paths of every `visual` assertion with `fullPage: true` in *sc* (BE-0536).
+
+    The same scan the preflight gates `fullPageScreenshot` on, so `run`'s refusal of a multi-engine
+    run finds exactly the assertions the preflight would.
+    """
+    return _full_page_locations(sc)
 
 
 def _text_selection_locations(sc: Scenario) -> list[str]:
@@ -368,9 +402,20 @@ _REQUIREMENTS = (
         _attribute_locations,
     ),
     _Requirement(
+        base.Capability.FULL_PAGE_SCREENSHOT,
+        "visual with fullPage: true (whole-page capture; web only, on a browser kind whose "
+        "full-page capture was measured)",
+        _full_page_locations,
+    ),
+    _Requirement(
         base.Capability.CSS_SELECTOR,
         "css selector (tap / doubleTap / longPress by CSS; web only, not supported on iOS / Android)",
         _css_selector_locations,
+    ),
+    _Requirement(
+        base.Capability.RENDER_GRID,
+        "wait until renderSettled (the rendered screen; iOS Simulator and Android only)",
+        _render_settled_locations,
     ),
     _Requirement(
         base.Capability.PICKER_WHEEL,

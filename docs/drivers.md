@@ -91,6 +91,7 @@ The two mobile backends differ in what they support.
 | `openUrl` | hand a URL to the operating system mid-scenario with `openUrl` (iOS and Android; BE-0487) | ✅ | ✅ | — | ✅ |
 | `elementAttribute` | read one HTML attribute of an element for the `attribute` assertion (web only; BE-0466) | — | — | ✅ | ✅ |
 | `cssSelector` | resolve a standard CSS selector against the page for `tap` / `doubleTap` / `longPress` (web only; BE-0525) | — | — | ✅ | — |
+| `fullPageScreenshot` | capture the whole scrollable page for a `visual` assertion with `fullPage: true` (web only, narrowed per browser kind; BE-0536). The web backend declares it so a `fullPage` job reaches a worker, but its per-kind table is empty until the full-page capture lands, so every run's preflight refuses `fullPage` for now | — | — | ✅ | — |
 | `handleSystemAlert` | tap an iOS SpringBoard permission-prompt button natively | ✅ | — | — | ✅ |
 | `resolveAlerts` | answer the policy's system alert inside the request that reads the screen (BE-0461; iOS only) | ✅ | — | — | — |
 | `pickerWheel` | set a wheel-style picker to a named row (an Android `NumberPicker` through the resident server; BE-0480) | ✅ | ✅ | — | ✅ |
@@ -113,7 +114,7 @@ The two mobile backends differ in what they support.
 | `deviceControl.permissions.calendar` | grant or revoke the `calendar` permission (BE-0276) | ✅ | ✅ | — | — |
 | `deviceControl.permissions.notifications` | grant or revoke the `notifications` permission (BE-0276) | — | ✅ | — | — |
 | `deviceGroup` | share one device between the targets of a device group (BE-0447; Simulator only on iOS) | ✅ | ✅ | — | ✅ |
-| `renderGrid` | capture the rendered screen as a luminance grid (BE-0547; no backend yet) | — | — | — | — |
+| `renderGrid` | capture the rendered screen as a luminance grid, computed on the device (BE-0547; on iOS, a Simulator only) | ✅ | ✅ | — | — |
 
 > The `deviceControl.*` tokens are the `DeviceControl` family split per operation (BE-0212, from the
 > coarse `deviceControl` of BE-0128).
@@ -188,14 +189,20 @@ The check gates only the **hard** requirements the capability set cleanly decide
 - `openUrl` needs the `openUrl` token (iOS and Android).
   The check catches it inside an `app:` block too.
   The scenario model already refuses an `openUrl` inside a `web:` block when the file loads.
-  `navigate`, `openUrl`, `setViewport`, `attribute`, and a `css` selector are the five constructs the
-  check follows into those blocks.
+  `navigate`, `openUrl`, `setViewport`, `attribute`, a `css` selector, and a full-page `visual` are
+  among the constructs the check follows into those blocks.
 - `setViewport` needs `viewportResize` (web only; BE-0528).
   A target with a device preset in `runsOn.browser.emulate` does not get it, so the check refuses
   the step there too.
 - An `attribute` assertion needs `elementAttribute` (web only; BE-0466).
   The check finds it anywhere. The places are `expect`, a step's `assert`, an `if` or `interrupts` condition, a `web:` or `app:` block, and `interrupts` recovery steps.
   The iOS WebView context is thus rejected too.
+- A `visual` assertion with `fullPage: true` needs `fullPageScreenshot` (web only; BE-0536).
+  The check finds it in the same places as an `attribute` assertion.
+  A web target keeps the token only on a browser kind whose full-page capture was measured, and
+  `chrome` and `edge` never keep it.
+  No kind keeps it until the full-page capture lands, so the check refuses the assertion everywhere for now,
+  and a `serve` job reaches a worker that refuses it instead of staying queued.
 - A `css` selector in `tap` / `doubleTap` / `longPress` needs `cssSelector` (web; BE-0525).
   The check follows `web:` and `app:` blocks and `interrupts` recovery steps.
   Neither the iOS WebView context nor the cross-app context resolves CSS.
@@ -555,6 +562,12 @@ Implementation:
   - **Fallback.** Without the built server, or on a channel failure the lease cannot recover from, `query()` falls back to
     `uiautomator dump`.
     `BAJUTSU_ADB_RESIDENT` (`0`/`1`) pins either path.
+  - **Direct tree read (opt-in).** Set `BAJUTSU_ADB_TREE_READ=traverse`.
+    The resident server then walks the accessibility nodes itself and writes the same XML.
+    It skips the `UiDevice.dumpWindowHierarchy` call.
+    The default path keeps that call.
+    The switch covers `GET /source`, and both the bounds lookup and the returned tree of `POST /act`
+    (roadmap [BE-0537](../roadmaps/BE-0537-android-direct-tree-read/BE-0537-android-direct-tree-read.md)).
   - **Bounded waits.** Every wait on the device has a bound that fits inside the host's 5-second read timeout.
     A screen that never goes idle thus costs a read about 3.6 s, rather than the channel.
   - **Recovery order.** A timeout does not show that the server is gone.
@@ -813,6 +826,24 @@ resident channel, a coordinate resolve still pays one confirmatory read (plus a 
 after the catch-up barrier itself closes for free.
 The barrier's own dump is free; the settle poll's
 is not.
+
+**A gesture the device re-resolves may end the settle on its target alone**
+([BE-0550](../roadmaps/BE-0550-adb-target-scoped-settle/BE-0550-adb-target-scoped-settle.md)).
+The whole-screen comparison lets one node that keeps moving elsewhere on screen hold every gesture for the full settle budget.
+A `tap`, `doubleTap`, or `longPress` that the resident `POST /act` path serves thus has a second exit.
+
+- Two reads in a row end the wait when three things hold. The selector resolves to one element with the same frame in both reads.
+  The node identifiers keep the same document order.
+  Every node whose frame overlaps the target, ancestors included, keeps its frame.
+- The device must report both reads as settled, and the clock probe must still answer.
+  Without a device mark, the barrier the gesture arms closes on a changed projection that then holds.
+  A baseline taken mid-animation could close it early.
+  A probe that answers nothing after such an exit sends the gesture only after a whole-screen settle, and no later gesture takes the narrower exit.
+- The narrower exit proves no whole-screen rest, so it clears the proven key.
+- An ambiguous selector never takes it, and the gesture still raises `AmbiguousSelector`.
+- `pinch`, `rotate`, and the coordinate fallback keep the whole-screen comparison.
+  They place a touch from the Python-side frame, or read the screen size from every node.
+- `settled_query()` and `is_tappable()` keep it too, because neither feeds a gesture the device re-resolves.
 
 **The settle also guards against the platform's own node cache**
 ([BE-0490](../roadmaps/BE-0490-adb-accessibility-cache-drop/BE-0490-adb-accessibility-cache-drop.md)).
@@ -1228,6 +1259,7 @@ Implementation:
   `Element`.
   The id convention is the web equivalent of iOS accessibilityIdentifier:
   - `data-testid` → `Selector.id`.
+  - `driver.idAttributes` (BE-0543) picks an ordered list such as `[data-testid, id]` instead.
   - ARIA `role` (or tag) → `traits`.
     A native checkbox or radio reports its type, not its tag.
     Both read as the `switch` trait, like an ARIA checkbox or radio role.

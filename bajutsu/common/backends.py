@@ -16,12 +16,13 @@ See `docs/vision.md` for the per-platform actuator/environment/id design.
 from __future__ import annotations
 
 import shutil
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from bajutsu.common.devices.browsers import browser_launch
 from bajutsu.common.drivers import base
+from bajutsu.common.drivers.dom import DEFAULT_ID_ATTRIBUTES
 from bajutsu.common.drivers.fake import FakeDriver
 
 if TYPE_CHECKING:
@@ -35,6 +36,7 @@ if TYPE_CHECKING:
         HierarchyFetch,
         KeysFn,
         PickerFn,
+        RenderGridFn,
         TypeFn,
     )
     from bajutsu.common.drivers.xcuitest import UrlSchemeSource
@@ -298,9 +300,9 @@ def capabilities_for_run(
 ) -> frozenset[str]:
     """The capability set for one run, narrowing the static set to the run's device target (BE-0238).
 
-    `capabilities_for` returns a backend's *static* capabilities. Two XCUITest device targets
-    narrow it, each so preflight (BE-0082) skips an unrunnable scenario up front instead of failing
-    late:
+    `capabilities_for` returns a backend's *static* capabilities. Two XCUITest device targets and
+    the web backend narrow it, each so preflight (BE-0082) skips an unrunnable scenario up front
+    instead of failing late:
 
     - **A live WebDriver endpoint** drives a reserved device through Appium's XCUITest `mobile:`
       commands, not simctl and not the native text selection the local runner does — so it advertises
@@ -322,7 +324,12 @@ def capabilities_for_run(
     width and the size a `setViewport` waits for may never be reported. The live driver's own
     `capabilities()` narrows the same way.
 
-    Every other backend is unchanged.
+    A web target also keeps `fullPageScreenshot` only on a browser kind listed in
+    `PlaywrightDriver.FULL_PAGE_SCREENSHOT_KINDS` (BE-0536): a kind whose full-page capture relays out
+    the page or starts a lazy load, or one nothing measures (`chrome`, `edge`), cannot capture the
+    image the assertion's tree describes.
+
+    The fake and adb backends are unchanged.
     """
     # Lazy import: `bajutsu.common.config` imports this module (`resolve` -> `platform_of`), so a top-level
     # import would close the cycle. By call time config is fully loaded.
@@ -347,8 +354,13 @@ def capabilities_for_run(
         if xcuitest_targets_real_device(eff):
             return capabilities_for_route("ios-device")
     web = eff.platform_config
-    if actuator == "playwright" and isinstance(web, WebConfig) and web.device_mode != "desktop":
-        return caps - {base.Capability.VIEWPORT_RESIZE}
+    if actuator == "playwright" and isinstance(web, WebConfig):
+        from bajutsu.common.drivers.playwright import PlaywrightDriver
+
+        if web.device_mode != "desktop":
+            caps -= {base.Capability.VIEWPORT_RESIZE}
+        if web.browser not in PlaywrightDriver.FULL_PAGE_SCREENSHOT_KINDS:
+            caps -= {base.Capability.FULL_PAGE_SCREENSHOT}
     return caps
 
 
@@ -357,10 +369,12 @@ def capabilities_for_route(route: str) -> frozenset[str]:
 
     The routes are the columns of the settings table (`settings_support.Route`). serve's dispatch
     reads this to advertise what a worker's routes can run before any target is resolved.
-    `capabilities_for_run` narrows a target to the same sets, with one exception that needs the
+    `capabilities_for_run` narrows a target to the same sets, with two exceptions that need the
     target's config a route does not carry: a web target with a device preset drops
-    `viewportResize` (BE-0528). Such a job still routes to a web worker, whose run preflight refuses
-    the step before the scenario starts.
+    `viewportResize` (BE-0528), and a web target on a browser kind outside
+    `PlaywrightDriver.FULL_PAGE_SCREENSHOT_KINDS` drops `fullPageScreenshot` (BE-0536). Such a job still routes to a web worker, whose run preflight refuses the step or
+    assertion before the scenario starts. The route still advertises `fullPageScreenshot`, so a `chrome`
+    or `edge` job, or any kind before the Capture unit lands, reaches a worker and is refused there.
 
     Raises:
         ValueError: *route* is not a known route.
@@ -383,6 +397,8 @@ def capabilities_for_route(route: str) -> frozenset[str]:
             - base.IOS_PERMISSION_CAPABILITIES
             - base.SIMCTL_EVIDENCE_CAPABILITIES
             - {base.Capability.DEVICE_GROUP}
+            # The render grid was measured on a Simulator only (BE-0547).
+            - {base.Capability.RENDER_GRID}
             # The `press` keys were measured on a Simulator only (BE-0527); a physical device has
             # not shown them reaching an app, so it declares none until a measurement there does.
             - base.PRESS_KEY_CAPABILITIES
@@ -556,6 +572,7 @@ def make_driver(
     device_mode: str = "desktop",
     viewport: tuple[int, int] | None = None,
     device_scale_factor: float | None = None,
+    id_attributes: Sequence[str] = DEFAULT_ID_ATTRIBUTES,
     record_video_dir: Path | None = None,
     runner_port: int = 0,
     runner_alive: Callable[[], bool] | None = None,
@@ -567,6 +584,7 @@ def make_driver(
     keys_on_device: KeysFn | None = None,
     set_picker_value: PickerFn | None = None,
     gesture_on_device: GestureFn | None = None,
+    render_grid_on_device: RenderGridFn | None = None,
     channel_recovery: ChannelRecovery | None = None,
     channel_start_failure: str | None = None,
     device_os: DeviceOS | None = None,
@@ -586,8 +604,9 @@ def make_driver(
     coordinate actuators stand in. `type_on_device` is its text endpoint, the route for text `input
     text` cannot carry, `keys_on_device` its key-event endpoint for the text it can (BE-0548),
     `gesture_on_device` its two-finger endpoint, the route for `pinch` /
-    `rotate` that needs no root, and `set_picker_value` its wheel endpoint (BE-0480). Every other
-    actuator ignores all seven. The xcuitest backend reads
+    `rotate` that needs no root, `set_picker_value` its wheel endpoint (BE-0480), and
+    `render_grid_on_device` its luminance-grid capture (BE-0547). Every other actuator ignores all
+    eight. The xcuitest backend reads
     `runner_alive` — the environment's `xcodebuild`-process liveness check — so crash-recovery can fail
     fast on a runner whose process has exited. It also takes `on_stall`, the environment's bounded
     diagnostics capture (BE-0361), called when that same layer declares a mid-run crash, and
@@ -623,6 +642,7 @@ def make_driver(
             keys_on_device=keys_on_device,
             set_picker_value=set_picker_value,
             gesture_on_device=gesture_on_device,
+            render_grid_on_device=render_grid_on_device,
             channel_recovery=channel_recovery,
             channel_start_failure=channel_start_failure,
             package=package,
@@ -661,6 +681,7 @@ def make_driver(
             device_mode=device_mode,
             viewport=viewport,
             device_scale_factor=device_scale_factor,
+            id_attributes=id_attributes,
             record_video_dir=record_video_dir,
         )
     if actuator in KNOWN_ACTUATORS:

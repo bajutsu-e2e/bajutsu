@@ -32,6 +32,7 @@ from bajutsu.common.mailbox import UnknownNewestError, extract_value, select
 from bajutsu.common.orchestrator.actions import _do_action, handle_system_alert_selector
 from bajutsu.common.orchestrator.actions.handlers.http import _do_http
 from bajutsu.common.orchestrator.actions.handlers.parallel import _do_parallel
+from bajutsu.common.orchestrator.actions.handlers.scroll import render_settle_scope
 from bajutsu.common.orchestrator.actions.handlers.totp import generator_key
 from bajutsu.common.orchestrator.control_channel import (
     ControlChannelError,
@@ -72,6 +73,7 @@ from bajutsu.common.orchestrator.types import (
     undeclared_interruption_note,
 )
 from bajutsu.common.orchestrator.waits import (
+    ActuationMark,
     ResolvingReads,
     WaitTick,
     WaitTrace,
@@ -90,12 +92,14 @@ from bajutsu.common.scenario import (
     ForEach,
     If,
     Interrupt,
+    RenderSettle,
     Scenario,
     Selector,
     Step,
     interp,
 )
 from bajutsu.common.scenario.models.actions import Otp, Totp
+from bajutsu.common.scenario.step_walk import nested_steps
 from bajutsu.common.totp import TOTP_PERIOD_SECONDS
 
 from ._loop_config import _LoopConfig
@@ -557,6 +561,8 @@ def _run_step_body(
     hide_markers: bool = False,
     resolving: ResolvingReads | None = None,
     exchanges: list[ParallelExchange] | None = None,
+    render_settle: RenderSettle | None = None,
+    actuation_mark: ActuationMark | None = None,
 ) -> tuple[bool, str, list[AssertionResult], list[base.Element] | None]:
     """Execute one step's effect, returning (ok, reason, assertion_results, snapshot).
 
@@ -603,6 +609,8 @@ def _run_step_body(
                 on_interrupt_poll=on_interrupt_poll,
                 cancelled=cancelled,
                 resolving=resolving,
+                render_settle=render_settle,
+                actuation_mark=actuation_mark,
             )
             return ok, reason, [], tree
         if kind == "handle_system_alert":
@@ -706,14 +714,16 @@ def _run_step_body(
         # Here rather than in the handler, like `sleep`: the wait needs the clock and the cancel
         # source, which the action-handler signature carries neither of (BE-0474).
         _align_step_window(step, bindings, clock, cancelled, warnings)
-        _do_action(
-            _action_driver(driver, resolving),
-            step,
-            relaunch,
-            control,
-            bindings,
-            selection,
-        )
+        # A `scroll`, or a `tap`'s scroll recovery, judges the rendered screen by this (BE-0547).
+        with render_settle_scope(render_settle):
+            _do_action(
+                _action_driver(driver, resolving),
+                step,
+                relaunch,
+                control,
+                bindings,
+                selection,
+            )
         # Four branches return from this block; hoisting only the last into an `else` would suggest
         # the other three are not on the success path.
         return True, "", [], None  # noqa: TRY300
@@ -911,6 +921,26 @@ def _capture_visual_actual(
 # same reasoning `pool.py`'s own `lease()` exemption gives (BE-0386). BE-0428's own-target interval
 # start/finish loop pushed the plain statement count over the line for the first time, and BE-0466's
 # `UnsupportedAction` handler the branch count.
+def _uses_render_settled(
+    scenario: Scenario,
+    target_runtimes: Mapping[str, TargetRuntime] | None,
+    interrupts: list[Interrupt] | None,
+) -> bool:
+    """Whether any step this run can execute is a `wait until: renderSettled` (BE-0547)."""
+    bodies = [scenario.setup, scenario.steps, *(rule.steps for rule in scenario.cleanup)]
+    declared = [
+        *scenario.interrupts,
+        *(interrupts or []),
+        *(entry for rt in (target_runtimes or {}).values() for entry in rt.interrupts),
+    ]
+    bodies.extend(entry.steps for entry in declared if isinstance(entry, Interrupt))
+    return any(
+        step.wait is not None and step.wait.until == "renderSettled"
+        for body in bodies
+        for step in nested_steps(body)
+    )
+
+
 def run_scenario(  # noqa: C901, PLR0912, PLR0915
     driver: base.Driver,
     scenario: Scenario,
@@ -941,6 +971,7 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
     app_launch_unconfirmed: bool = False,
     roster: TargetRoster | None = None,
     derived_secrets: DerivedSecrets | None = None,
+    render_settle: RenderSettle | None = None,
 ) -> RunResult:
     """Run one scenario deterministically, firing capturePolicy rules into `sink`.
 
@@ -1098,6 +1129,10 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
     # failing `relaunch` in `steps` latched must still suppress the probe for a `cleanup: on: failure`
     # rule dispatched afterward, which runs through its own freshly built `StepLoopState` (BE-0424).
     app_crash_latches = AppCrashLatches(unconfirmed_launch=app_launch_unconfirmed)
+    # Shared across phases, so a `renderSettled` wait first in `steps` still sees what `setup` did.
+    actuation_marks: dict[str, ActuationMark] | None = (
+        {} if _uses_render_settled(scenario, target_runtimes, interrupts) else None
+    )
     # Scenario-scoped for the same reason (BE-0472): a value `steps` derived from a secret stays
     # secret in `cleanup`. The runner passes one object across crash-recovery attempts, so a sink
     # this attempt leased starts out masking what an earlier attempt already derived.
@@ -1151,6 +1186,8 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
             roster,
             step_gate,
             derived,
+            render_settle,
+            actuation_marks,
         )
 
     try:
@@ -1639,6 +1676,7 @@ def _config_for(cfg: _LoopConfig, rt: TargetRuntime) -> _LoopConfig:
         mailbox=rt.mailbox,
         webview_bridge=rt.webview_bridge,
         transitions=rt.transitions,
+        render_settle=rt.render_settle,
         interrupts=rt.interrupts,
         locale=rt.locale,
         capture=rt.capture,
@@ -1681,6 +1719,8 @@ def _run_steps(
     roster: TargetRoster | None = None,
     step_gate: StepGate | None = None,
     derived: DerivedSecrets | None = None,
+    render_settle: RenderSettle | None = None,
+    actuation_marks: dict[str, ActuationMark] | None = None,
 ) -> str | None:
     """Run one phase's step loop, appending outcomes; return the failure string or None.
 
@@ -1714,6 +1754,7 @@ def _run_steps(
         app_crash=app_crash if app_crash is not None else AppCrashLatches(),
         roster=roster,
         derived=derived if derived is not None else DerivedSecrets(),
+        actuation_marks=actuation_marks,
     )
     cfg = _LoopConfig(
         driver=driver,
@@ -1741,6 +1782,7 @@ def _run_steps(
         step_gate=step_gate,
         channel=channel,
         hide_markers=hide_markers,
+        render_settle=render_settle or RenderSettle(),
     )
     # Imported in the body, not at module load: `_StepRunner` calls six helpers from this module,
     # so rule 5 breaks the cycle the split creates on the single edge back into it.

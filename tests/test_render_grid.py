@@ -76,6 +76,9 @@ def test_a_driver_opts_in_by_implementing_render_grid() -> None:
         def render_grid(self, cell_points: int) -> base.RenderGrid:
             return _grid([0], cell_points=cell_points)
 
+        def render_clock_ms(self) -> int | None:
+            return None
+
     assert isinstance(Capturing(), base.RenderGridProvider)
     assert not isinstance(object(), base.RenderGridProvider)
     assert Capturing().render_grid(8).cell_points == 8
@@ -83,4 +86,10 @@ def test_a_driver_opts_in_by_implementing_render_grid() -> None:
 
 def test_render_grid_is_traced() -> None:
     # `_TRACED_METHODS` is hand-maintained, so nothing else notices if the capture drops out.
-    assert "render_grid" in _TRACED_METHODS
+    assert {"render_grid", "render_clock_ms"} <= set(_TRACED_METHODS)
+
+
+def test_a_region_outside_the_grid_never_reads_as_unchanged() -> None:
+    grid = _grid([0, 0, 0, 0])
+
+    assert base.changed_area(grid, grid, 0, (0, 99, 2, 2)).fraction == 1.0

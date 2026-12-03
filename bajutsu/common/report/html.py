@@ -16,9 +16,11 @@ from jinja2 import Environment, FileSystemLoader
 
 from bajutsu.common.capability.route_tokens import (
     HOOKS_KEY,
+    report_annotations,
     report_hook_phases,
     report_notices,
 )
+from bajutsu.common.evidence.patterns import DEFINITIONS, RUN_DOCUMENT, Scope
 from bajutsu.common.evidence.redaction import Redactor
 from bajutsu.common.evidence.sink import RunArtifactWriter
 from bajutsu.common.orchestrator import RunResult
@@ -26,6 +28,7 @@ from bajutsu.common.report.ctrf import ctrf_json
 from bajutsu.common.report.format import _fmt_duration
 from bajutsu.common.report.identity_view import identity_lines
 from bajutsu.common.report.manifest import (
+    REDACTION_RULES_KEY,
     _matrix,
     _run_backend,
     junit_xml,
@@ -162,6 +165,7 @@ def html_report(
     notices: Sequence[str] = (),
     hook_phases: Sequence[Mapping[str, Any]] = (),
     identity: Sequence[Mapping[str, object]] = (),
+    annotations: Sequence[Mapping[str, Any]] = (),
 ) -> str:
     """A self-contained interactive HTML report (inline CSS + JS, no external assets).
 
@@ -179,7 +183,9 @@ def html_report(
     `hook_phases` are the target's external hook commands (BE-0491), each list its own block with a
     link to that entry's log — apart from the scenarios' numbered steps, the way `setup` and
     `cleanup` already are, so a reader can tell preparation and teardown from what was under test.
-    `identity` is the header's per-target build line (`identity_lines`, BE-0506).
+    `identity` is the header's per-target build line (`identity_lines`, BE-0506). `annotations`
+    are the `report_annotations` rows (BE-0546): each shows in its scenario's section, and the rest
+    at run level, in a panel that stays outside every pass and fail count.
     """
     passed = sum(1 for r in results if r.ok)
 
@@ -201,6 +207,21 @@ def html_report(
         )
         for i, r in enumerate(results)
     ]
+    run_annotations = []
+    for row in annotations:
+        # A matrix run repeats each scenario id once per pass, so the evidence subtree picks.
+        section = next(
+            (
+                scenarios[i]
+                for i, r in enumerate(results)
+                if r.sid == row["sid"] and r.evidence_prefix == row["prefix"]
+            ),
+            None,
+        )
+        if row["sid"] and section is not None:
+            section.setdefault("annotations", []).append(row)
+        else:
+            run_annotations.append(row)
     # Ordered-unique device count. A multi-target scenario names one device per declared target
     # rather than one for itself (BE-0428), so those count too — otherwise a run every one of whose
     # scenarios was multi-target would report "0 devices".
@@ -240,6 +261,7 @@ def html_report(
             notices=list(notices),
             hook_phases=list(hook_phases),
             identity=list(identity),
+            annotations=run_annotations,
         )
     )
 
@@ -251,6 +273,10 @@ def _sink(run_dir: Path, writer: RunArtifactWriter | None) -> RunArtifactWriter:
     run bound, so it gets an inert redactor — the sink's pattern backstop still runs (BE-0331).
     """
     return writer if writer is not None else RunArtifactWriter(run_dir, Redactor(None))
+
+
+# The annotation rows' own keys, which the report links or groups by; every other string is masked.
+_ANNOTATIONS = Scope(leaves=frozenset({"name", "entry", "owner", "sid", "prefix", "log", "href"}))
 
 
 def write_html_and_junit(
@@ -277,28 +303,37 @@ def write_html_and_junit(
     `html_report`'s own — see there; JUnit and CTRF list each not-applicable record as skipped.
     """
     sink = _sink(run_dir, writer)
-    sink.write_text("junit.xml", junit_xml(results, not_applicable))
+    # CTRF is a structured artifact, so the sink applies its own rules to it; give it the inputs as
+    # they are, and each match is counted once.
     sink.write_json(
         "ctrf.json",
         ctrf_json(run_id, results, provenance=provenance, not_applicable=not_applicable),
     )
+    # The two rendered files take the `redact.patterns` rules on every input instead (BE-0539): a
+    # rule run over the markup could break the page or the XML.
+    red = sink.redactor
+    shown = red.mask_tree(results, RUN_DOCUMENT)
+    skipped = red.mask_tree(list(not_applicable), RUN_DOCUMENT)
+    sink.write_text("junit.xml", junit_xml(shown, skipped), patterns=False)
     sink.write_text(
         "report.html",
         html_report(
             run_id,
-            results,
+            shown,
             run_dir,
-            definitions,
-            sources,
-            source_name,
-            description,
-            source_files,
+            red.mask_tree(definitions, DEFINITIONS),
+            red.mask_tree(sources, Scope()),
+            red.mask_tree(source_name, Scope()),
+            red.mask_tree(description, Scope()),
+            red.mask_tree(source_files, Scope()),
             step_lines,
-            not_applicable,
-            report_notices(provenance),
-            report_hook_phases((provenance or {}).get(HOOKS_KEY)),
-            identity_lines(provenance),
+            skipped,
+            red.mask_tree(report_notices(provenance), Scope()),
+            red.mask_tree(report_hook_phases((provenance or {}).get(HOOKS_KEY)), RUN_DOCUMENT),
+            red.mask_tree(identity_lines(provenance), Scope(leaves=frozenset({"target"}))),
+            red.mask_tree(report_annotations((provenance or {}).get(HOOKS_KEY)), _ANNOTATIONS),
         ),
+        patterns=False,
     )
 
 
@@ -330,8 +365,7 @@ def write_report(
         The manifest.json path.
     """
     sink = _sink(run_dir, writer)
-    manifest_path = sink.write_json(
-        "manifest.json",
+    manifest = sink.redact_document(
         manifest_dict(
             run_id,
             results,
@@ -340,8 +374,19 @@ def write_report(
             target=target,
             label=label,
             not_applicable=not_applicable,
-        ),
+        )
     )
+
+    def write_manifest() -> Path:
+        # `redactionRules` joins the already-redacted body, so no rule can rewrite a count and no
+        # match counts twice (BE-0539).
+        if (counts := sink.redactor.pattern_counts) is not None:
+            manifest[REDACTION_RULES_KEY] = counts
+        return sink.write_redacted_document("manifest.json", manifest)
+
+    # Written first, so a render that raises still leaves a manifest, and again once every other
+    # file of the report has added to the counts.
+    manifest_path = write_manifest()
     write_html_and_junit(
         run_dir,
         run_id,
@@ -356,4 +401,6 @@ def write_report(
         step_lines,
         not_applicable or (),
     )
+    if sink.redactor.pattern_counts is not None:
+        write_manifest()
     return manifest_path

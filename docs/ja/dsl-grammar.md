@@ -369,7 +369,7 @@ PointSelector ::=
 # ── Wait（for / until のどちらか一方）──────────────────────────────────
 Wait  ::= { for: <Selector>, timeout: number }
         | { until: <Until>,   timeout: number }
-Until ::= "screenChanged" | "settled"
+Until ::= "screenChanged" | "settled" | "renderSettled"
         | { gone: <Selector> }
         | { request: <RequestMatch> }
 
@@ -395,6 +395,10 @@ Assertion ::=
 TextMatch  ::= { sel: <Selector> } & ( {equals:string} | {contains:string} | {matches:string} )
 CountMatch ::= { sel: <Selector> } & ( {equals:integer} | {atLeast:integer} | {atMost:integer} )
 CountOp    ::= ( {equals:integer} | {atLeast:integer} | {atMost:integer} )   # セレクタを持たない件数比較。EventMatch の多重度に使う
+VarMatch ::= { name: string } & ( {contains:list(string)} | {excludes:list(string)} | {matches:string} | {json:<VarJson>} ) を 1 つ以上
+             & { normalize?: "none" | "casefold" | "nfkc" | list("nfkc" | "casefold") }   # nfkc が先に働く。normalize だけでは何も検証しない
+VarJson  ::= { path: string } & ( {equals:scalar} | {exists:true} | {notExists:true} | {matches:string} )   # ちょうど 1 つ。equals は null 不可
+
 ClipboardMatch ::= ( {equals:string} | {matches:string} )   # ちょうど 1 つ。matches は正規表現
 AttributeMatch ::= { sel: <Selector>, name: string }   # name は正しい HTML 属性名。小文字に変換しない
                & ( {equals:string} | {contains:string} | {matches:string} | {absent:true} )   # ちょうど 1 つ

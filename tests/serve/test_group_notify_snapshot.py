@@ -38,12 +38,23 @@ def _manifest(failure: str | None) -> dict[str, Any]:
     }
 
 
-def test_a_passing_group_counts_its_scenarios_and_lists_none() -> None:
-    rows = [_row("one", "done", {"exitCode": 0}), _row("two", "done", {"exitCode": 0})]
+def test_a_passing_group_lists_each_scenario_as_passed_with_its_run() -> None:
+    rows = [
+        _row("one", "done", {"exitCode": 0, "runId": "r1"}),
+        _row("two", "done", {"exitCode": 0}),
+    ]
 
     snapshot = group_snapshot(rows, lambda _run: None)
 
-    assert snapshot == {"conclusion": "success", "total": 2, "passed": 2, "rows": []}
+    assert snapshot == {
+        "conclusion": "success",
+        "total": 2,
+        "passed": 2,
+        "rows": [
+            {"scenario": "one.yaml", "outcome": "passed", "reason": "", "runId": "r1"},
+            {"scenario": "two.yaml", "outcome": "passed", "reason": ""},
+        ],
+    }
 
 
 def test_a_failed_scenario_shows_the_first_failure_line_of_its_manifest() -> None:
@@ -58,7 +69,13 @@ def test_a_failed_scenario_shows_the_first_failure_line_of_its_manifest() -> Non
     assert snapshot["conclusion"] == "failure"
     assert snapshot["passed"] == 1
     assert snapshot["rows"] == [
-        {"scenario": "one.yaml", "outcome": "failed", "reason": "expected 'Done' to be visible"}
+        {
+            "scenario": "one.yaml",
+            "outcome": "failed",
+            "reason": "expected 'Done' to be visible",
+            "runId": "r1",
+        },
+        {"scenario": "two.yaml", "outcome": "passed", "reason": ""},
     ]
 
 
@@ -70,6 +87,7 @@ def test_a_failed_scenario_without_a_manifest_names_its_exit_code() -> None:
             "scenario": "one.yaml",
             "outcome": "failed",
             "reason": "exit code 1: no failure detail recorded",
+            "runId": "gone",
         }
     ]
 

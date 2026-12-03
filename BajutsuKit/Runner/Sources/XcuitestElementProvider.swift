@@ -477,6 +477,42 @@ final class XcuitestElementProvider: ElementProviding {
         return app.screenshot().pngRepresentation
     }
 
+    func renderGrid(cellPoints: Int) -> RenderGridCapture? {
+        let capturedAt = RunnerClock.nowMs()
+        // The whole screen, whichever app is in front: the wait judges what a user sees.
+        let image = XCUIScreen.main.screenshot().image
+        // Redrawing bakes the image's orientation in and fixes the pixel layout, which the capture's
+        // own `cgImage` guarantees neither of.
+        let width = Int((image.size.width * image.scale).rounded())
+        let height = Int((image.size.height * image.scale).rounded())
+        let bytesPerRow = width * 4
+        var pixels = [UInt8](repeating: 0, count: bytesPerRow * height)
+        let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
+            guard
+                let context = CGContext(
+                    data: buffer.baseAddress, width: width, height: height,
+                    bitsPerComponent: 8, bytesPerRow: bytesPerRow,
+                    space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+            else { return false }
+            // UIKit draws top-down; a bitmap context counts from the bottom.
+            context.translateBy(x: 0, y: CGFloat(height))
+            context.scaleBy(x: 1, y: -1)
+            UIGraphicsPushContext(context)
+            image.draw(in: CGRect(x: 0, y: 0, width: width, height: height))
+            UIGraphicsPopContext()
+            return true
+        }
+        guard drawn else { return nil }
+        let cell = max(1, Int((CGFloat(cellPoints) * image.scale).rounded()))
+        guard
+            let grid = LumaGrid.compute(
+                pixels: pixels, width: width, height: height, bytesPerRow: bytesPerRow, cell: cell)
+        else { return nil }
+        return RenderGridCapture(
+            columns: grid.columns, rows: grid.rows, luma: grid.luma, capturedAt: capturedAt)
+    }
+
     func enterApp(bundleId: String) -> AppActivationResult {
         let target = XCUIApplication(bundleIdentifier: bundleId)
         target.activate()

@@ -536,3 +536,33 @@ def test_open_url_is_a_labeled_mobile_only_todo() -> None:
     # BE-0487: the web backend opens a URL with `navigate`, never `openUrl`.
     code = _gen('- name: x\n  steps:\n    - openUrl: "myapp://orders/42"\n')
     assert "// TODO: openUrl('myapp://orders/42') — iOS / Android only; not generated" in code
+
+
+def _gen_ids(yaml: str, ids: tuple[str, ...]) -> str:
+    return to_playwright(load_scenarios(yaml), "Fixture", BASE, {}, ids)
+
+
+def test_default_id_attributes_keep_get_by_test_id() -> None:
+    code = _gen_ids("- name: x\n  steps:\n    - tap: { id: a }\n", ("data-testid",))
+    assert "await page.getByTestId('a').click();" in code
+
+
+def test_custom_id_attributes_emit_a_locator_over_each_listed_attribute() -> None:
+    # `getByTestId` names `data-testid` alone, so a wider list needs a CSS locator (BE-0543).
+    code = _gen_ids("- name: x\n  steps:\n    - tap: { id: a }\n", ("data-testid", "id"))
+    assert 'await page.locator(\'[data-testid="a"], [id="a"]\').click();' in code
+    assert "getByTestId" not in code
+
+
+def test_custom_id_attributes_cover_id_matches() -> None:
+    code = _gen_ids(
+        "- name: x\n  steps:\n    - tap: { idMatches: 'row.*' }\n", ("data-testid", "id")
+    )
+    assert 'page.locator(\'[data-testid^="row."], [id^="row."]\')' in code
+
+
+def test_an_id_with_an_apostrophe_still_yields_parseable_typescript() -> None:
+    code = _gen_ids('- name: x\n  steps:\n    - tap: { id: "it\'s" }\n', ("id",))
+    assert "page.locator('[id=\"it\\'s\"]')" in code
+    glob = _gen_ids('- name: x\n  steps:\n    - tap: { idMatches: "it\'s*" }\n', ("data-testid",))
+    assert "page.locator('[data-testid^=\"it\\'s\"]')" in glob

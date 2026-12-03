@@ -455,6 +455,11 @@ def _emit_step(step: Step) -> list[str]:  # noqa: C901, PLR0911, PLR0912
             return [
                 f"// TODO: wait until request ({request_label(w.until.request)}) — {_NO_NETWORK}"
             ]
+        if w.until == "renderSettled":
+            # A strict condition with no equivalent here, so never passed off as an auto-wait (BE-0547).
+            return [
+                "// TODO: wait until renderSettled — the generated test cannot compare render grids"
+            ]
         return [f"// settle wait ({w.until}) — XCUITest auto-waits for hittability"]
     if step.assert_ is not None:
         return [line for a in step.assert_ for line in _emit_assertion(a)]

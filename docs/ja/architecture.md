@@ -100,7 +100,7 @@ flowchart TB
 | `common/assertions/` | 機械アサーション評価です。総関数であり、例外を投げません。パッケージの構成は `evaluate` / `network` / `visual` / `schema` / `_common` です（BE-0250）。 | [selectors](selectors.md#アサーション評価) |
 | `common/orchestrator/` | 決定的 Tier 2 run ループ（act → wait → verify）です。パッケージの構成は `loop` / `waits` / `substitution` / `evidence_rules` / `actions` / `control_channel` / `step_exchanges` です。 | [run-loop](run-loop.md) |
 | `common/cancellation.py` | 協調的キャンセル（BE-0370）です。orchestrator の wait ループと runner がポーリングする、読み取り専用の `CancelSource` を持ちます。あわせて、poll ループが安全な境界まで巻き戻すために投げる `RunCancelled` 例外と、`bajutsu run` のエントリポイントが組み込む `SIGTERM` → イベントのブリッジを持ちます。Bajutsu の他モジュールを一切 import しないため、決定的コア、CLI、`serve` のいずれからも参照できます。 | [run-loop](run-loop.md) |
-| `common/evidence/` | 証跡の取得を役割ごとに分けたパッケージです（BE-0257）。`core` は瞬時 / 区間の取得と Sink を担います。`intervals` は video / deviceLog の simctl 子プロセスを管理します。`media` は完了した録画の再生時間をファイルから読み取ります。`network` は collector とプロトコル内の決定的モックです。`visual` はビジュアルリグレッションの画像比較です。`golden` は要素ツリー比較です。`redaction` は、ラベル / ヘッダ / フィールドとシークレット値を対象にします。 | [evidence](evidence.md) |
+| `common/evidence/` | 証跡の取得を役割ごとに分けたパッケージです（BE-0257）。`core` は瞬時 / 区間の取得と Sink を担います。`intervals` は video / deviceLog の simctl 子プロセスを管理します。`media` は完了した録画の再生時間をファイルから読み取ります。`network` は collector とプロトコル内の決定的モックです。`visual` はビジュアルリグレッションの画像比較です。`golden` は要素ツリー比較です。`redaction` は、ラベル / ヘッダ / フィールドとシークレット値を対象にします。`patterns` は、利用者が定義する `redact.patterns` のルール、その一致件数、AI 経路の番号付きプレースホルダーを担います（BE-0539）。 | [evidence](evidence.md) |
 | `common/report/` | `manifest.json` / JUnit XML / CTRF JSON / インタラクティブ HTML のほか、完了した run の `.zip` エクスポートと、オフライン再読込（再描画用）を持ちます。構成は `format` / `manifest` / `ctrf` / `rows` / `panels` / `html` / `richtext` / `archive` / `load` です。`from_grouping.py` は `rows.py` が使う行グルーピングのヘルパーです。 | [reporting](reporting.md) |
 | `common/scenario/interp.py` | `${ns.key}` 補間プリミティブ（`params.` / `row.` / `secrets.` / `vars.`） | [scenarios](scenarios.md) |
 | `common/mailbox.py` | `email` ステップ（BE-0046）向けの、純粋でネットワークを使わない照合・抽出ロジックです。生のメールを解析し、`to`/`subject`/`subjectMatches` で照合します。ステップ開始後に届いたメッセージだけを選びます。正規表現で値を `${vars.*}` に取り出します。 | [scenarios](scenarios.md) |
@@ -410,6 +410,7 @@ iOS 側の対になるジョブ `pool (xcuitest)` は、Simulator を 2 台起�
   - ターゲット単位の `runsOn.browser.emulate`。既定はデスクトップで、Playwright のデバイスプリセットを指定するとモバイルをエミュレーションします（BE-0228）。
   - ターゲット単位の `runsOn.browser.viewport` と `deviceScaleFactor`。デスクトップのユーザーエージェントのままサイズを決めます。プリセットとの併用は拒否します（BE-0528）。
   - `navigate` ステップ（`Driver.goto`）を支える `URL_NAVIGATION` 能力。driver が相対参照をターゲットの `baseUrl` を基準に解決します（BE-0464）。この `URL_NAVIGATION` を申告する実バックエンドは Playwright だけです。
+  - ターゲット単位の `driver.idAttributes`。要素の `id` として読む HTML 属性を優先順位付きで列挙し、最初に一致したものを使います。既定は `[data-testid]` のみです（BE-0543）。
   - web には `appTrace` がありません。流すアプリのログがないためです。iOS は `os_log` を、Android はタグで絞った `logcat` を流します（BE-0478）。
   - Playwright の `query()` は、`value` を各タグ自身の値の出所から埋めます。
     - `<a>` には `href`、`<img>` には `src`、`<time>` には `datetime` を使います。
@@ -556,10 +557,19 @@ iOS 側の対になるジョブ `pool (xcuitest)` は、Simulator を 2 台起�
   - どの codegen ターゲットも、ラベル付きの `// TODO` を出力します。
   - `http` の `extractBody` オプションを置き換えるステップです。`extractBody` を含むシナリオは読み込めません。
 - DSL の `var` アサーション（BE-0541）は、先行ステップが書いた変数のテキストを、`contains`、`excludes`、`matches`、`json` パスの比較で判定します。
-  - この種類はデバイスを読まないため、すべてのバックエンドで動きます。ツリーを読み直しても結果が変わらない読み取り 1 回の種類なので、アサーションのポーリングは即座に終わります。
+  - この種類はデバイスを読まないため、すべてのバックエンドで動きます。ツリーを読み直しても結果が変わらない読み取り 1 回の種類なので、失敗中のアサーションがすべてこの種類だけになった時点で、ポーリングを止めます。
   - 汎用の置換は `var` のエントリを書いたままにするため、評価器が `${vars.*}` と `${secrets.*}` のトークンを自分で置換します。`matches` のパターンに差し込む値はエスケープします。評価する 4 か所（`assert` ステップ、`expect`、`if` の条件、割り込みガード）は、評価のたびに最新のバインディングから文脈を埋めます。
   - JSON パスの文法と入力上限は `bajutsu/common/scenario/json_path.py` にあり、`parseJson` と `eval` も同じものを読みます。
   - 失敗の理由は、満たされなかった条件と値の短い抜粋を示します。秘密情報の変数や引用不可の印が付いた変数では、値を一切引用しません。印は `DerivedSecrets` の `unquotable` に持ちます。対象は、秘密を使ったリクエストの `saveBody` 変数、`email`・`totp`・`otp` が書く値、印の付いた変数から `eval` や `parseJson` が導いた値です。この印はマスクをしません。
+- `wait until: renderSettled`（BE-0547）：描画された画面に対する厳密な条件待ち。内訳は次のとおり
+  - デバイス側で輝度グリッドを計算（`render_grid`、`Capability.RENDER_GRID`）
+  - Android の常駐サーバーと XCUITest ランナーが `/render-grid` を提供
+  - グリッドの比較は `changed_area` の算術のみ
+  - phase 1 の終了条件は、最初の変化、画面遷移の報告、`onsetTimeout` の上限のいずれか
+  - 上限の起点は、画面を操作した直前のステップ（デバイスの時計）
+  - phase 2 の条件は、`quietArea` の変化がない `quietWindow` と `minSamples` 回の比較
+  - タイムアウトはステップの失敗
+  - 閾値は `targets.<name>.renderSettle` に配置し、`audit` がこの待ちをすべて列挙
 - DSL の `sleep` ステップ（BE-0451）は、条件待ちのみという原則に対する唯一の正式な例外です。画面にも、ツリーにも、ネットワークログにも、どの条件も観測できない待ちのための固定の一時停止です。サーバー側のスロットルや、`until: settled` より長く続くアニメーションが当たります。
   - `seconds`（strict、`0 < seconds ≤ 30`）と、空でない `reason` の両方が必須です。これより長い、あるいは理由のない一時停止はローダーが拒否し、代わりに `wait` を使うよう示します。
   - run ループは、`wait` と並べてこのステップを実行します。注入された `Clock` を 0.25 秒刻みで呼ぶため、キャンセルされた run は 1 刻み以内で抜けます。fake clock を使うテストは、実際の待ち時間なしに時刻を進められます。ドライバには一切触れず、capability トークンも要りません。
@@ -582,6 +592,7 @@ iOS 側の対になるジョブ `pool (xcuitest)` は、Simulator を 2 台起�
   - target config 側は、同じ 2 つのフェーズを `hooks.setup` と `hooks.cleanup` として持ちます（BE-0452）。`setup` は config が先でシナリオが後、`cleanup` はシナリオが先で config が後という順に重なります。
   - シナリオの `preconditions.inheritSetup: false` は、そのシナリオの target の `hooks.setup` を飛ばします。
   - 2 つのフェーズはレポートで独立したブロックになり、すべてのエクスポートに載ります。
+  - この 2 つのステップのフェーズとは別に、BE-0491 の外部コマンドのリストである `hooks.afterScenario` や `hooks.afterRun` のエントリが `annotate` を持つと、その終了状況、ログ、コピーした `files` を、合否判定の外にあるレポートのパネルに表示します（BE-0546）。そのエントリ自身の終了コードやタイムアウトは合否判定に影響しませんが、コマンドが起動できなかった場合や `$BAJUTSU_OUTPUT` を読めなかった場合は、そのエントリの失敗として扱います。
 
 #### DSL のジェスチャ、テキスト入力、デバイス操作
 
@@ -591,7 +602,7 @@ iOS 側の対になるジョブ `pool (xcuitest)` は、Simulator を 2 台起�
   - 何をもって静止を示したとするかは、BE-0329 の主題です。次の 3 つのいずれかを満たせば足ります。
     - ループが動くのを見た要素が、切り取られずにそこへ残って止まっており、しかもスクロールする領域の外のクロームでないこと。折りたたむアプリバーは一度動いてから固定されるので、背後でリストがスクロールし続けていても止まったままになります。
     - 領域の枠が何も切っていないので、動きを隠せる frame がないこと。画面全体を覆うウィンドウや root view を報告するツリーは、これを満たしません。
-    - ツリーがそのどちらも示せない場合。画面より高い要素を画面に切り取って報告するバックエンドでは、背後で内容がスクロールしていても同じ frame を報告します。この場合は、画面のチェックサムも、ステップの前後で変化していないこと。チェックサムは、そうしたステップに限って撮影し、連続する 2 枚が一致してから信頼します。
+    - ツリーがそのどちらも示せない場合。画面より高い要素を画面に切り取って報告するバックエンドでは、背後で内容がスクロールしていても同じ frame を報告します。この場合の条件は、描画された画面もステップの前後で変化していないこと。`renderGrid` を持つバックエンドはスクロール領域のセルを比較（BE-0547。点滅するカーソルは `regionOnsetArea` 未満）。それ以外はスクリーンショットのチェックサムの完全一致を比較。撮影はこうしたステップに限定し、連続する 2 枚の一致後に信頼
   - ステップの前に視野にあったものが、その後どれも画面に残らなかったステップは、行き過ぎの可能性として読みます（一部だけ残っている場合は残ったと数えます）。ループはステップの割合を半分にし（下限 0.125）、通り抜けた範囲を読むために 1 ステップ戻ります。下限では、行き過ぎを名指して失敗します。
   - 再読み取りによる確認があるのは、問い合わせたツリーが、すでに内容を動かしたジェスチャより遅れうるからです。
     - Android は、スクロールで内容を動かした後にアクセシビリティ更新を公開します。公開までに読み取ったツリーはスクロール前の画面を表すため、1 回の読み取りでは末尾に達した領域と区別できません。
@@ -789,6 +800,7 @@ iOS 側の対になるジョブ `pool (xcuitest)` は、Simulator を 2 台起�
   - **ビジュアルリグレッション**：baseline に対する `visual`。`approve` コマンドで baseline を昇格します。
   - `capturePolicy` 発火。
   - 書き出し前の、ログ、要素ツリー、ネットワーク exchange への **redaction 適用**。
+  - **`redact.patterns`**（BE-0539）。メールアドレスや電話番号のような、形で判別できるデータを、config で宣言した正規表現でマスクします。対象は run が書き出すほぼすべてのテキスト証跡で、AI 執筆系パスの連番プレースホルダーも含みます。`manifest.json` は各ルールのマッチ件数を記録しますが、マッチしたテキスト自体は記録しません。
 - **アプリ内制御チャネル**（BE-0365、iOS）は、BajutsuKit の in-app capability をシナリオの途中で
   切り替えられるようにします。起動時の launch env が値をアプリに届けるのは、一度だけです。そのため、
   何もしなければ capability はプロセスが終わるまで起動時の設定のままになります。run ループが
@@ -940,14 +952,16 @@ iOS 側の対になるジョブ `pool (xcuitest)` は、Simulator を 2 台起�
       - ループは、期限付きの claim を付けて配信期限の来たイベントを取ります。1つのグループと sink のイベントは、順番どおりに送ります。
       - 配信に失敗すると、上限のある間隔を置いて再試行し、最後はイベントを破棄します。ループは job やグループに何も書き戻しません。
       - `github-check` アダプタは、グループのリポジトリに対する GitHub App のインストールトークンを発行します。アダプタはグループごとに1つの check run を書き、前の試行が終えた run を引き継ぎます。
+      - `BAJUTSU_PUBLIC_URL` を設定すると、check は各シナリオの run を Evidence タブで開くリンクを持ちます。グループに絞った History タブを、run-set の一覧として `details_url` にも設定します。
     - Device Farm の worker は、同時に処理中の job どうしでアップロードを使い回します。アプリケーションは互換性キーごとに、パッケージはグループごとに保持します。処理中の job がそのキーを持たなくなると、アップロードを手放します。
 - `serve` ローカル Web UI（Tier 1）は、次の範囲を備えます。
   - **オーサリングと実行。** ブラウザからシナリオをオーサリング（`record` / `crawl`）、編集、実行します。
   - **バンドルを開く。** config、シナリオ、ビルド済みアプリバイナリの **`.zip` バンドルをアクティブな config として開いて**、各タブをそこから動かします（BE-0073）。
   - **Compose & load。** サーバは、この 3 つをそれぞれ独立した content-addressed な成果物としても受け付け、バインド時にそのツリーへ合成します（`POST /api/artifacts/{config,scenarios,binary}`、BE-0268）。UI にも **Compose & load** パネルを備え、成果物ごとのドロップゾーンでブラウザ側でハッシュ化します。サーバがまだ持たないバイト列だけをアップロードしたうえで、要求に応じてバインド済みの config へ合成します。パネルを開き直すと、現在バインド中の合成内容から各ゾーンを事前入力します（ゾーンごとの **Clear** 操作つき）。変更のあった成果物だけを再アップロードすれば済み、`POST /api/compose` はリクエストボディだけで決まる純粋な処理のままです（`GET /api/compose/current`、BE-0325）。
+  - **config だけでもバインドできます（BE-0552）。** `materialize_composition` は、渡されなかった leg を埋めずに残し、準備状況を記録しません。`missing_legs` が config と隣のツリーから毎回その一覧（Record が書き出したものなど、`*.yaml` をすでに含む scenarios ディレクトリは、埋まっているものとして数えます）（`{"target", "leg"}` の行）を導き、compose の応答、`GET /api/compose/current`、`GET /api/targets` が運びます。不足している leg を読む job は、各入口（`run`、`run-set`、`record`、`crawl`、`triage`）で、キューに入る前に `400` で拒否します。種別ごとに、読む leg だけを確認します。job 単位の差し替えは自分の leg を供給し、target の `subject.build` は、単発の `run`、`record`、`crawl` に限ってバイナリを不要にします（fan-out は対象外）。Replay、Record、Crawl の実行ボタンも、同じ導出を `/api/targets` から読みます。
   - **レポートと証跡。** レポートと証跡を閲覧できます。
   - **ファンアウト。** Replay フォームの **Fan out to workers** にチェックを入れると、Run フォームがファンアウトに変わります。複数のシナリオを選び Run を押すと、1 回の run ではなくシナリオごとの job を発行します（`POST /api/run-set`、BE-0336）。リクエストは実行環境を指定しません。サーバは各 job を、ターゲットのプラットフォームを扱う worker へ振り分けます。ローカルの worker でも Device Farm の worker でもかまいません（BE-0484）。run-set パネルが、各シナリオの job を一覧で追います（BE-0465）。
-  - **Evidence タブ。** 過去の run を並べて各 run のレポートを表示します。シナリオの実行や baseline の承認の操作はありません（BE-0545）。
+  - **Evidence タブ。** 過去の run を並べて各 run のレポートを表示します。シナリオの実行や baseline の承認の操作はありません（BE-0545）。`?tab=evidence&run=…` という URL で、run 単位、シナリオ単位、あるいは実行済みステップ単位で、別のサインイン済みユーザーに共有できます（BE-0544）。
   - **ゴミ箱。** Replay の履歴タブでも Evidence タブでも crawl でも、行ごとまたは一括で削除すると、実行は共有の**ゴミ箱**へ移動するだけで、保持期間内であれば復元できます（BE-0239）。
   - **crawl の再開。** 過去の crawl のスクリーンマップは、**再開**できます。残りのフロンティアを同じ予算とワーカー設定のまま続けて探索するか、剪定済みの 1 つの分岐だけを同じ予算で再探索します（BE-0181）。
   - **run 統計ダッシュボード。** 集計 **run 統計ダッシュボード**の各軸（日付、backend、シナリオ、step/assertion のホットスポット）から、履歴一覧の該当する run へ直接ジャンプできます（BE-0241）。

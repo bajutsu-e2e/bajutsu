@@ -70,7 +70,7 @@ from .element_not_found import ElementNotFound
 from .element_not_tappable import ElementNotTappable
 from .evidence_provider import EvidenceProvider
 from .gave_up_alert import GaveUpAlert
-from .grid_comparison import ChangedArea, changed_area
+from .grid_comparison import ChangedArea, cell_edge, changed_area
 from .interruption_policy_target import InterruptionPolicyTarget
 from .manual_step_required import ManualStepRequired
 from .notification_banner_blocking import NotificationBannerBlocking
@@ -154,6 +154,7 @@ __all__ = [
     "Trait",
     "UnsupportedAction",
     "ViewportProvider",
+    "cell_edge",
     "changed_area",
     "contains",
     "deadline_ticks",

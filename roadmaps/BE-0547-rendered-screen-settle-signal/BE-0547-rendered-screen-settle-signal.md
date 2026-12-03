@@ -7,9 +7,9 @@
 |---|---|
 | Proposal | [BE-0547](BE-0547-rendered-screen-settle-signal.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **In progress** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0547") |
-| Implementing PR | [#2691](https://github.com/bajutsu-e2e/bajutsu/pull/2691) (unit 2), [#2704](https://github.com/bajutsu-e2e/bajutsu/pull/2704) (unit 1) |
+| Implementing PR | [#2691](https://github.com/bajutsu-e2e/bajutsu/pull/2691) (unit 2), [#2704](https://github.com/bajutsu-e2e/bajutsu/pull/2704) (unit 1), [#2705](https://github.com/bajutsu-e2e/bajutsu/pull/2705) (units 3–10) |
 | Topic | Driver & backend architecture |
 | Related | [BE-0029](../BE-0029-visual-regression-assertions/BE-0029-visual-regression-assertions.md), [BE-0310](../BE-0310-ios-accessibility-screen-change-readiness/BE-0310-ios-accessibility-screen-change-readiness.md), [BE-0329](../BE-0329-scroll-observed-motion-decisions/BE-0329-scroll-observed-motion-decisions.md), [BE-0332](../BE-0332-read-lag-barrier/BE-0332-read-lag-barrier.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md), [BE-0505](../BE-0505-adb-read-lag-attempt-bound/BE-0505-adb-read-lag-attempt-bound.md) |
 <!-- /BE-METADATA -->
@@ -337,14 +337,14 @@ longer blocks a judgment. A driver without the capability keeps the exact checks
 
 - [x] Unit 1 — measure the showcase app and derive the defaults
 - [x] Unit 2 — grid type, capability, and `changed_area`
-- [ ] Unit 3 — Android `GET /render-grid`
-- [ ] Unit 4 — iOS `GET /render-grid`
-- [ ] Unit 5 — `renderSettle` target configuration
-- [ ] Unit 6 — `until: renderSettled`
-- [ ] Unit 7 — `render-wait` audit finding
-- [ ] Unit 8 — `scroll` handler on the grid
-- [ ] Unit 9 — on-device check
-- [ ] Unit 10 — documentation, both languages
+- [x] Unit 3 — Android `GET /render-grid`
+- [x] Unit 4 — iOS `GET /render-grid`
+- [x] Unit 5 — `renderSettle` target configuration
+- [x] Unit 6 — `until: renderSettled`
+- [x] Unit 7 — `render-wait` audit finding
+- [x] Unit 8 — `scroll` handler on the grid
+- [x] Unit 9 — on-device check
+- [x] Unit 10 — documentation, both languages
 
 Log:
 
@@ -360,6 +360,24 @@ Log:
   ran on the iOS Simulator and the Android emulator. Every default now comes from that data. The
   report in `misc/render-settle/` records the limits. The `onsetArea` text now promises a switch.
   The Android button-style toggle changes less than the iOS clock does.
+
+- [#2705](https://github.com/bajutsu-e2e/bajutsu/pull/2705), 2026-12-01: Units 3 to 10.
+  - Took the `renderSettle` defaults from the Unit 1 measurements of #2704.
+  - Served `/render-grid` from the Android resident server and the XCUITest runner. The iOS
+    computation goes through Accelerate, since a Swift loop in the Debug runner took about a second.
+  - Added `renderSettle`, `until: renderSettled`, the `render-wait` audit finding, and the grid in
+    `scroll`. Code generation leaves a `TODO` for the wait.
+  - Added on-device tests for both backends. CI does not run them yet.
+
+  Where the shipped code differs from the design text:
+  - `RenderGridProvider` also has `render_clock_ms()`. The XCUITest runner serves `/clock`, so the
+    mark and the captures share one clock without assuming the host's.
+  - The wait reads no element tree, so the system-alert guard and `interrupts` do not act during it.
+  - A physical iPhone does not advertise `renderGrid`. Nothing has measured one.
+  - A `scroll` whose grid capture raises falls back to the exact screenshot checksum.
+  - The failing on-device wait uses a blinking caret with strict thresholds. The showcase has no
+    screen that animates in full. The scroll case checks the render judgment alone, not a whole
+    `scroll` step.
 
 ## References
 

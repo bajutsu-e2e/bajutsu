@@ -16,6 +16,14 @@ function parseShareQuery(search){
   return {run,scenario,step:scenario&&q.get('step')||null,org:q.get('org')||null};
 }
 
+// The group a run-set link (?tab=history&group=…) names, or null. Checked like a run id, since the
+// id goes into the request path of the group read.
+function parseGroupQuery(search){
+  const q=new URLSearchParams(search);
+  const group=q.get('group')||'';
+  return q.get('tab')==='history'&&RUN_ID.test(group)?group:null;
+}
+
 function shareQuery({run,scenario,step,org}){
   const q=new URLSearchParams({tab:'evidence',run});
   if(scenario)q.set('scenario',scenario);
@@ -43,4 +51,4 @@ function takeReturnQuery(storage,{pathname,search}){
   return stored&&stored.startsWith('?')&&pathname==='/'&&!search?stored:null;
 }
 
-export {parseShareQuery, shareQuery, shareUrl, stashReturnQuery, takeReturnQuery};
+export {parseGroupQuery, parseShareQuery, shareQuery, shareUrl, stashReturnQuery, takeReturnQuery};

@@ -370,7 +370,7 @@ PointSelector ::=
 # ── Wait (exactly one of for / until) ──────────────────────────────────
 Wait  ::= { for: <Selector>, timeout: number }
         | { until: <Until>,   timeout: number }
-Until ::= "screenChanged" | "settled"
+Until ::= "screenChanged" | "settled" | "renderSettled"
         | { gone: <Selector> }
         | { request: <RequestMatch> }
 
@@ -396,6 +396,10 @@ Assertion ::=
 TextMatch  ::= { sel: <Selector> } & ( {equals:string} | {contains:string} | {matches:string} )
 CountMatch ::= { sel: <Selector> } & ( {equals:integer} | {atLeast:integer} | {atMost:integer} )
 CountOp    ::= ( {equals:integer} | {atLeast:integer} | {atMost:integer} )   # a count comparison with no selector — an EventMatch's multiplicity
+VarMatch ::= { name: string } & ≥1 of ( {contains:list(string)} | {excludes:list(string)} | {matches:string} | {json:<VarJson>} )
+             & { normalize?: "none" | "casefold" | "nfkc" | list("nfkc" | "casefold") }   # nfkc runs first; normalize alone checks nothing
+VarJson  ::= { path: string } & ( {equals:scalar} | {exists:true} | {notExists:true} | {matches:string} )   # exactly one; equals is never null
+
 ClipboardMatch ::= ( {equals:string} | {matches:string} )   # exactly one; matches is a regex
 AttributeMatch ::= { sel: <Selector>, name: string }   # name: a valid HTML attribute name, never lowercased
                & ( {equals:string} | {contains:string} | {matches:string} | {absent:true} )   # exactly one

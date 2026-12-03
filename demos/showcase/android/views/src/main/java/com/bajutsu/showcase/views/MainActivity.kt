@@ -43,6 +43,12 @@ class MainActivity : AppCompatActivity() {
             setContentView(HybridScreen(this).root)
             return
         }
+        // BE-0548: the SHOWCASE_SIGNIN launch env swaps the whole five-tab UI for the sign-in screen
+        // (mirroring the iOS RootView). Otherwise the normal tab app is untouched.
+        if (launchEnv["SHOWCASE_SIGNIN"] != null) {
+            setContentView(SignInScreen(this).root)
+            return
+        }
         intent?.data?.let { model.selectedTab = model.deepLinkTab(it) }
 
         content = FrameLayout(this)
@@ -126,7 +132,7 @@ class MainActivity : AppCompatActivity() {
         val extras = intent?.extras ?: return emptyMap()
         val keys = listOf(
             "SHOWCASE_UITEST", "SHOWCASE_TAB", "SHOWCASE_API_URL", "SHOWCASE_HTTP_BASE",
-            "SHOWCASE_PICKERS", "SHOWCASE_WEBVIEW",
+            "SHOWCASE_PICKERS", "SHOWCASE_WEBVIEW", "SHOWCASE_SIGNIN",
             // The network collector bajutsu injects (BE-0283); BajutsuNet.configure reads these, AppModel ignores them.
             "BAJUTSU_COLLECTOR", "BAJUTSU_COLLECTOR_TOKEN",
         )

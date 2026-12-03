@@ -833,6 +833,23 @@ Bajutsu は、シナリオの最初のステップより前に、すべてのブ
 `_scenario` は予約した名前で、ターゲットの名前には使えません。レポートは、シナリオのコマンドを `(scenario)` という
 ラベルの付いた独立したブロックで表示します。
 
+### このシナリオだけの確認
+
+`afterScenario` のエントリは `annotate` と `files` も持てます。そのため、config を変えずに、シナリオごとの
+確認を宣言できます。コマンドの終了コードとタイムアウトは判定に影響しません
+（[configuration](configuration.md#判定に影響しない注釈annotatebe-0546)）。
+
+```yaml
+- name: checkout with an expired card
+  hooks:
+    afterScenario:
+      - cmd: "./scripts/review-layout.sh"
+        annotate: Layout
+        files: ["out/layout.html"]
+  steps:
+    - tap: { id: checkout.pay }
+```
+
 ## セレクタ（要素の指定）
 
 セレクタは、操作またはアサーションの対象となる **どの要素か** を指定します。1 つ以上のフィールドを与え、複数指定したフィールドは **AND**（すべて一致）で評価し、最低 1 つは必須です。セレクタが一意の要素にどう絞られるか、また曖昧なセレクタが最初の一致を選ばず失敗する理由は [selectors](selectors.md) を参照してください。形式的な形は [dsl-grammar](dsl-grammar.md#2-文法の全体像) にあります。
@@ -1341,14 +1358,40 @@ Androidでは、`bundleId`にパッケージ名（たとえば`com.android.setti
 - wait: { until: { gone: { id: home.spinner } }, timeout: 15 }  # until an element disappears
 - wait: { until: screenChanged, timeout: 5 }              # until query() changes
 - wait: { until: settled, timeout: 3 }                    # until the screen stops changing
+- wait: { until: renderSettled, timeout: 5 }              # until the rendered screen stops changing
 - wait: { until: { request: { method: GET, path: /items, status: 200 } }, timeout: 8 }  # until a matching request is observed
 ```
 
-`for` と `until` は排他です（片方のみ）。`until` の値は `screenChanged` / `settled` / `{ gone: <Selector> }` / `{ request: <RequestMatch> }` のいずれかです。
+`for` と `until` は排他です（片方のみ）。`until` の値は次のいずれかです。
+
+- `screenChanged`、`settled`、`renderSettled`
+- `{ gone: <Selector> }`、`{ request: <RequestMatch> }`
 
 `request` 形式はネットワーク collector（[evidence](evidence.md)、`--network` 実行フラグ）をポーリングし、観測した通信が 1 件でも一致するまで待ちます。マッチャは [`request` アサーション](#requestネットワークアサーション)と同じで、`method` / `url` / `urlMatches` / `path` / `pathMatches` / `status` / `bodyMatches` を AND で評価し、`count` で閾値を上げられます。エンドポイントは `url`（完全一致の URL）か `urlMatches`（正規表現/部分一致）、または `path` だけで指定します。
 
-タイムアウトの扱いは種別で異なります（[run-loop](run-loop.md#待機条件待機)）。`for` / `gone` / `screenChanged` / `request` はタイムアウトするとステップ失敗になります。`settled` は安定化のヒントなので、タイムアウトしても現在の画面で続行し、失敗にはなりません。
+タイムアウトの扱いは種別で異なります（[run-loop](run-loop.md#待機条件待機)）。`for` / `gone` / `screenChanged` / `request` / `renderSettled` はタイムアウトするとステップ失敗になります。`settled` は安定化のヒントなので、タイムアウトしても現在の画面で続行し、失敗にはなりません。
+
+#### `renderSettled`
+
+`renderSettled` は、要素ツリーではなく画面に描画された画素で判定します（[BE-0547](../../roadmaps/BE-0547-rendered-screen-settle-signal/BE-0547-rendered-screen-settle-signal-ja.md)）。デバイスは画面を、セルごとに明るさを 1 バイトで表すグリッドに縮めます。Bajutsu はグリッド同士を比べ、変化した面積を画面全体に対する割合として測ります。待ちは 2 段階です。
+
+| 段階 | 終了する条件 |
+|---|---|
+| onset（変化の開始） | 最初の変化が `onsetArea` に達する。iOS では画面遷移の報告も該当する |
+| onset の上限 | 画面を操作した直前のステップから `onsetTimeout` が経過する |
+| quiet（静止） | `quietArea` 以上の変化がない状態で `quietWindow` が経過し、比較が `minSamples` 回に達する |
+
+見た目が変わらない操作は正当です。そのため onset は上限で終わっても次の段階へ進みます。
+
+タイムアウトするとステップは失敗し、変化し続けた領域を理由に示します。
+
+```text
+wait timeout: renderSettled (5s): 41% of the screen still changing in (0,88)–(402,760)
+```
+
+閾値はターゲットの [`renderSettle`](configuration.md#render-settle) から読みます。ステップ単位の上書きはできません。ステップの証跡には、phase 1 の終わり方を記録した `render-settle.json` が残ります。
+
+`renderSettled` には `renderGrid` ケイパビリティが必要です。iOS Simulator と Android のターゲットが対応します。それ以外のバックエンドは事前検査で失敗します。Android のグリッドは常駐サーバーが返します。事前検査はデバイスを読まないため、常駐サーバーのないリースは、事前検査ではなく待ちのステップで失敗します。この待ちは要素ツリーを読みません。そのため待機中は、システムアラートのガードと `interrupts` が働きません。コード生成は、この待ちを `TODO` として残します。
 
 ### `sleep`（固定の待機）
 
@@ -1600,7 +1643,8 @@ Android では、`setLocation` はローカルのエミュレータならエミ�
 
 - 条件が成り立たない。
 - 変数が未設定である。`name` の打ち間違いが、空文字列への `excludes` として通ることはありません。
-- `json` 条件が JSON ではないテキストに出会う、または値が 1,048,576 文字を超える。
+- 値が 1,048,576 文字を超える。条件の種類は問いません。
+- `json` 条件が JSON ではないテキストに出会う。
 - `json` のパスが解決しない（条件が `notExists` の場合を除く）。
 - 置換後の `json` のパスが空、または不正である。演算子は問わず失敗し、`notExists` も例外ではありません。
 - 引数に、値のない `${...}` トークンがある、または置換の結果が空文字列になる。

@@ -23,6 +23,7 @@ import yaml
 from bajutsu.common.assertions import AssertionResult, VisualEvidence
 from bajutsu.common.capability.route_tokens import (
     HOOKS_KEY,
+    report_annotations,
     report_hook_phases,
     report_notices,
 )
@@ -420,6 +421,7 @@ def rerender_html(run_dir: Path) -> str:
         notices=report_notices(m.provenance),
         hook_phases=report_hook_phases((m.provenance or {}).get(HOOKS_KEY)),
         identity=identity_lines(m.provenance),
+        annotations=report_annotations((m.provenance or {}).get(HOOKS_KEY)),
     )
 
 

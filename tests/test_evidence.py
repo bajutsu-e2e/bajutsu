@@ -335,6 +335,20 @@ def test_file_sink_wait_diagnostic_writes_provenance_stamped_artifact(tmp_path: 
     assert [e["identifier"] for e in doc["elements"]] == ["a", "b"]
 
 
+def test_file_sink_wait_diagnostic_writes_a_render_waits_trace_alone(tmp_path: Path) -> None:
+    # BE-0547: a `renderSettled` wait reads no tree, so its record is the trace of how it ended.
+    from bajutsu.common.orchestrator.waits import WaitTrace
+
+    trace = WaitTrace(render=True, timeout_s=5.0, polls=7, onset_exit="cap", quiet_comparisons=6)
+    art = FileSink(tmp_path).wait_diagnostic("00-x/step0", trace=trace, elements=[])
+
+    assert art is not None
+    assert art.name == "00-x/step0/render-settle.json"
+    doc = json.loads((tmp_path / art.name).read_text(encoding="utf-8"))
+    assert doc["onsetExit"] == "cap"
+    assert doc["captures"] == 7
+
+
 def test_file_sink_wait_diagnostic_survives_missing_readiness_and_provenance(
     tmp_path: Path,
 ) -> None:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable, Iterable
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -22,7 +23,7 @@ from bajutsu.common.evidence import StepView, step_view
 from bajutsu.common.scenario import declared_name, load_scenario_file
 from bajutsu.common.scenario.models import STEP_ACTIONS, Scenario, Step
 from bajutsu.serve import jobs
-from bajutsu.serve.artifacts import Artifact, ArtifactStore
+from bajutsu.serve.artifacts import Artifact, ArtifactStore, is_attachment
 from bajutsu.serve.authz import _record_audit, _target_forbidden, role_allows
 from bajutsu.serve.helpers import (
     list_fs,
@@ -38,6 +39,7 @@ from bajutsu.serve.operations._common import (
     no_worker_notice,
 )
 from bajutsu.serve.operations.config import FS_DISABLED_ERROR, launch_label
+from bajutsu.serve.operations.missing_legs import read_gaps, target_report
 from bajutsu.serve.operations.runs import sweep_expired_trash
 from bajutsu.serve.orgs import DEFAULT_ORG
 from bajutsu.serve.server.db import (
@@ -65,7 +67,8 @@ def run_file(store: ArtifactStore, rel: str) -> Artifact | None:
         rendered = store.render_report(rel[: -len(_REPORT_SUFFIX)])
         if rendered is not None:
             return rendered
-    return store.get(rel)
+    art = store.get(rel)
+    return replace(art, sandbox=True) if art is not None and is_attachment(rel) else art
 
 
 def list_scenarios(
@@ -108,7 +111,17 @@ def list_targets_payload(
         names = list_targets(binding.config)
     else:
         names = sorted(state.targets_for(state.org_of(actor), session))
-    return [{"name": n, "backend": _primary_backend(config, n)} for n in names], 200
+    # A composed bind that lacks a leg reports it, with the job kinds it blocks, so the run controls
+    # can say why they are inactive to a viewer who cannot read `/api/compose/current` (BE-0552).
+    gaps = read_gaps(binding)  # one read for every target
+    return [
+        {
+            "name": n,
+            "backend": _primary_backend(config, n),
+            **target_report(binding, n, gaps),
+        }
+        for n in names
+    ], 200
 
 
 def browse_fs(state: ServeState, sub: str | None) -> tuple[Any, int]:

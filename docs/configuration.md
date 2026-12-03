@@ -16,9 +16,9 @@ Related: [app-agnostic in concepts](concepts.md#6-app-agnostic-push-differences-
 scenario** (the one closer to the test wins). A template is optional. It joins the chain when a
 target names one ([below](#templates-templates-be-0471)).
 
-A target accepts nine keys. Each key groups the settings for one purpose
+A target accepts ten keys. Each key groups the settings for one purpose
 ([BE-0452](../roadmaps/BE-0452-target-config-restructure/BE-0452-target-config-restructure.md)).
-Every target must name its `platform`. The loader fails on a key outside these nine and lists the
+Every target must name its `platform`. The loader fails on a key outside these ten and lists the
 keys a target accepts. It never reads the flat keys of earlier releases, such as `bundleId` or
 `appPath`.
 
@@ -52,6 +52,7 @@ the whole edit.
 | `evidence` | What a run keeps, how it compares, and what it masks | No |
 | `paths` | Where files live | No |
 | `ai` | Which provider backs the AI paths | No |
+| `renderSettle` | Thresholds of the rendered-screen settle signal ([below](#render-settle)) | No |
 
 `bajutsu config schema` prints the JavaScript Object Notation (JSON) Schema of this file
 ([cli](cli.md#config-schema)). Each target in the schema is a `oneOf` keyed by `platform`. An
@@ -97,7 +98,9 @@ targets:
         emulate: iPhone 13                     # omitted = a desktop context; else a Playwright device preset
         # viewport: { width: 768, height: 1024 }  # a desktop context at this size; refused beside a preset
         # deviceScaleFactor: 1                    # the context's device scale; refused beside a preset
-    driver: { headless: true }                 # false = a visible (headed) browser; --headed overrides per run
+    driver:
+      headless: true                           # false = a visible (headed) browser; --headed overrides per run
+      # idAttributes: [data-testid, id]        # which HTML attributes name an element, first match wins (BE-0543)
     hooks:
       beforeRun:
         - { name: server, cmd: "./scripts/serve-demo.sh", timeout: 30 }   # exits once :8787 answers
@@ -113,7 +116,7 @@ so a key another platform takes fails as unknown on this one, with the accepted 
 |---|---|---|---|
 | `subject` | `id`, `path`, `build`, `sourceRoot`, `reinstall`, `launch.env`, `launch.args`, `launch.deeplink`, `startWhen`, `idNamespaces` | `id`, `path`, `build`, `sourceRoot`, `reinstall`, `launch.env`, `launch.deeplink`, `grantPermissions`, `startWhen`, `idNamespaces` | `url`, `launch.env`, `startWhen`, `idNamespaces` |
 | `runsOn` | `ios.model`, `ios.os`, `ios.kind`, `ios.family`, `ios.locale`, `ios.seedPhotos` | `android.avd`, `android.apiLevel`, `android.locale`, `android.seedPhotos` | `browser.kind`, `browser.version`, `browser.emulate`, `browser.viewport`, `browser.deviceScaleFactor` |
-| `driver` | `runner.testRunner`, `runner.build`, `runner.hostAddress` | `nativeZ`, `residentRecovery.readRetries`, `residentRecovery.restart` | `headless` |
+| `driver` | `runner.testRunner`, `runner.build`, `runner.hostAddress` | `nativeZ`, `residentRecovery.readRetries`, `residentRecovery.restart` | `headless`, `idAttributes` |
 
 `runsOn` also takes `ignoredSettings` on every platform. That key names no destination. It lists
 the settings the target's environment cannot apply
@@ -131,6 +134,43 @@ The shared groups hold the same fields on every platform:
 | `evidence` | `capture`, `redact`, `collectNetwork`, `visualCompare`, `secrets` |
 | `paths` | `scenarios`, `baselines`, `schemas`, `goldens` |
 
+### Choosing the id attributes on the web (`driver.idAttributes`)
+
+A web target reads `data-testid` as an element's identifier. Some pages lack that attribute. On such a
+page, a form field, a container, or an unnamed icon button has no stable handle. The
+`idAttributes` key lists the attributes to read, in priority order. An element's identifier is the
+value of the first listed attribute that the element carries.
+
+```yaml
+targets:
+  web:
+    platform: web
+    subject: { url: "http://127.0.0.1:8787/ids.html" }
+    driver:
+      idAttributes: [data-testid, id]   # default: [data-testid]
+```
+
+With this list, the selector `id: foo` matches an element whose `data-testid` is `foo`. It also
+matches an element with no `data-testid` whose `id` is `foo`. An element with both attributes answers
+to its `data-testid` alone. A selector that matches zero elements, or two or more, still stops the
+step with an error. The default list leaves every existing scenario unchanged.
+
+Config load refuses an empty list and a repeated name. Names that differ in letter case count as
+repeated. Config load also refuses a name outside `[A-Za-z_][A-Za-z0-9_-]*`. The page query splices
+each name into a CSS selector. A bracket or a quote would break that selector.
+
+An element that a listed attribute brings into the snapshot gets its identifier. It gets no label,
+unless the snapshot already reports it as a plain text element. A wrapper `<div id="save-row">` around
+a button would otherwise repeat the button's label. A `label: Save` selector that passes today would
+then turn ambiguous after the list grows.
+
+The Playwright code generator emits `getByTestId` for the default list. For any other list, it emits
+a CSS locator that accepts every listed attribute. A generated test can then differ from the run for
+one kind of element. That element carries two listed attributes with different values.
+
+Tools can generate unstable `id` values. The determinism audit cannot tell a hand-written `id` from a
+generated one. It keeps grading every `id` selector as stable.
+
 ### Defaults
 
 `defaults` holds the shared groups directly. The platform-shaped groups sit under
@@ -142,7 +182,7 @@ The merge follows five rules:
 - A dictionary merges key by key, and the target's value wins.
 - A target clears an inherited value by writing `null`.
 - A list replaces the inherited one, except `evidence.secrets` and each `evidence.redact` list,
-  which union. Replacing them would let a target that adds one secret stop masking every team-wide
+  which union (`redact.patterns` [by rule name](#merging-redact)). Replacing them would let a target that adds one secret stop masking every team-wide
   one. `hooks.interrupts` merges form by form, since one list holds three forms: the screen entries
   replace the inherited ones when the target writes any, a `systemAlert` entry replaces the
   inherited entry for the same prompt, and a `tipKit` entry replaces the inherited one. A target
@@ -575,6 +615,17 @@ platforms — rather than `effective.bundle_id` directly, which does not exist.
 (`labels`, `headers`, `fields`, and `unmaskHeaders` each). The scenario's `redact`
 ([evidence](evidence.md#masking-redact)) layers on top.
 
+`patterns` ([evidence](evidence.md#masking-by-shape-with-redactpatterns)) merges by rule `name` instead:
+
+- A target adds rules to the inherited ones. An empty list keeps them.
+- A target may repeat an inherited name with the same `regex` and `replace`. The merge keeps one copy.
+- A different definition under an inherited name stops the load and names the rule.
+- A `null` stops the load.
+
+Two targets of one run may not define one name differently. Such a run exits with code 2 before any
+device work and names both targets. Each target's lease evidence uses its own rules. The run-level
+artifacts use every rule. A scenario's `redact` cannot declare `patterns`.
+
 ### Secrets (`evidence.secrets`)
 
 `evidence.secrets` (a list of **environment-variable names**, declared in `defaults.evidence` and/or
@@ -714,6 +765,8 @@ A scenario then reads the seeded value with no preparation step of its own:
 | `on` | `afterRun`, `afterScenario` | `always`, `success`, or `failure`. Default `always`. The same words a scenario's `cleanup` rule uses |
 | `mask` | all | When true, this entry's output values are masked in evidence, as a `${secrets.*}` value is. Default false |
 | `when` | all | Where and for which scenarios the entry runs: scenario tags, targets, platforms, routes, and environment variables ([below](#running-an-entry-for-some-scenarios-when-be-0497)). Absent, the entry always runs |
+| `annotate` | `afterRun`, `afterScenario` | A name for the report's annotation panel. The command's exit code and timeout then leave the verdict alone ([below](#annotations-outside-the-verdict-annotate-be-0546)) |
+| `files` | entries with `annotate` | Paths of files to copy into the run directory and link from the annotation. Default none |
 
 #### Lifecycle and order
 
@@ -904,6 +957,10 @@ rest of a teardown is the outcome teardown exists to avoid. A cancelled run stil
 lists — a `SIGTERM`, or the Web UI's Cancel button. The slice of the cancellation grace window a
 scenario's own `cleanup` uses bounds them.
 
+The table has one exception. An entry that carries
+[`annotate`](#annotations-outside-the-verdict-annotate-be-0546) may exit nonzero or time out, and
+the verdict stays the same.
+
 #### Passing values: the output file and the environment
 
 Each entry runs with an environment variable `BAJUTSU_OUTPUT` naming a fresh, empty file. The
@@ -998,6 +1055,62 @@ then copies that file in, replacing `${secrets.*}` values and the values of an e
 `mask: true`. The raw area carries owner-only permissions, and goes at the end of the run. The copy
 refuses a symbolic link, and any file that is not a regular one. That bound keeps a sandboxed
 command from pulling content off the machine into the run's evidence.
+
+#### Annotations outside the verdict (`annotate`, BE-0546)
+
+Teams review a run in ways that its assertions do not cover. Examples are an accessibility checker
+and a perceptual comparison of screenshots. An `afterScenario` or `afterRun` entry with `annotate`
+runs such a tool and reports what it left behind. The tool needs no change.
+
+```yaml
+targets:
+  web:
+    hooks:
+      afterScenario:
+        - cmd: "sh -c 'a11y-check --out /tmp/a11y-$BAJUTSU_WORKER.html'"
+          annotate: Accessibility
+          files: ["/tmp/a11y-$BAJUTSU_WORKER.html"]
+```
+
+`report.html` shows each such entry in a panel titled "Annotations (not part of the verdict)". An
+`afterScenario` entry appears in its scenario's section, and an `afterRun` entry at run level. A row
+holds the name, the entry's label, how the command ended, and links to the log and the files.
+Bajutsu reads neither the log nor the files. The JUnit and Common Test Report Format (CTRF) outputs
+carry no annotation. An entry that `on` or `when` skipped, or that a spent teardown budget left out,
+has no row.
+
+| What happened | Effect on the verdict |
+|---|---|
+| Exit code 0, a nonzero exit code, or a `timeout` | None |
+| The worker's policy refuses the command, or `use` names no command | The entry fails |
+| The command cannot start, for example because the executable is missing | The entry fails |
+| The `$BAJUTSU_OUTPUT` file is malformed or unreadable | The entry fails |
+
+A broken reviewing tool thus leaves the run passing. A reader notices it through the exit code and
+the log. A team that requires the tool to run checks that in a separate entry without `annotate`.
+
+`files` takes file paths alone, with these rules:
+
+| Aspect | Rule |
+|---|---|
+| Path | A file anywhere. The entry's `cwd` is the base of a relative path. Without one, and for a `use` entry, the base is the declaring file's directory |
+| Variables | A path expands the `BAJUTSU_*` variables of the entry. Parallel workers can thus avoid one shared path. A path naming any other one collects nothing, and the row names it. Examples are the output file's variable and the worker's own |
+| Kind | Regular files alone. No symbolic link, directory, or glob |
+| Size | 32 MiB per file at most. The row shows why a larger one was left out |
+| Missing file | The row shows why. The verdict stays the same |
+| Old file | Bajutsu copies what sits at the path, so the command removes any earlier output |
+| Masking | A UTF-8 text file gets secrets masked. Any other file stays as it is, and the row says "not masked" |
+
+The worker copies the files into `annotations/` in the run directory. Its policy must run command
+lines of the entry's source outside any container
+([self-hosting](self-hosting.md#which-config-commands-a-worker-runs-be-0492)). Otherwise the worker
+collects nothing, even for a `use` entry. Examples are `sandbox` and a mode that refuses command
+lines. The row says why.
+
+An attached file may hold any HTML. The `serve` command sends such a file with a
+`Content-Security-Policy: sandbox` header. Its scripts thus cannot act with the authority of the
+server.
+Object storage cannot set that header, so a file served from there downloads instead of opening.
 
 ### Environment-specific settings (`runsOn.ignoredSettings`, BE-0467)
 
@@ -1271,6 +1384,8 @@ defaults:
   redaction as written evidence (the target's `redact` keys + resolved secret values). Screenshots
   are images and `redaction` masks text, not pixels — so the second guarantee carries them: every
   input, screenshots included, goes only to the provider/endpoint you configured.
+  Enrichment in the web UI runs inside the server and applies the same redaction, including the
+  secrets stored through the UI.
 - **On-screen secrets stay in the pixels (BE-0151).** Because images cannot be masked, a secret the
   app *displays* — a typed password, an OTP, PII on screen — stays verbatim in the raw pixels of the
   screenshot the AI sees: the live screen every turn during `record`, and the captured failure
@@ -1487,6 +1602,35 @@ seeding membership, and it failed quietly: a bundle whose `orgs:` claimed its on
 you are not in left you with an empty target list and nothing explaining why. Leave `orgs:` out of
 an uploaded bundle — it decides nothing there. A deployment
 with no database keeps reading every field from this file, none of the above applying to it.
+
+<a id="render-settle"></a>
+
+## Rendered-screen settle (`renderSettle`, BE-0547)
+
+`targets.<name>.renderSettle` holds two sets of thresholds. One set belongs to
+[`wait until: renderSettled`](scenarios.md#rendersettled). The other belongs to a `scroll` that has
+to judge the rendered screen. Every key is optional. The defaults come from
+[measurements on the showcase app](../roadmaps/BE-0547-rendered-screen-settle-signal/misc/render-settle/README.md).
+
+```yaml
+targets:
+  showcase-swiftui:
+    renderSettle:
+      quietArea: 0.02        # raise it for a screen with a large spinner
+      onsetTimeout: 2
+```
+
+| Key | Default | Meaning |
+|---|---|---|
+| `cellSize` | 4 | The edge of one grid cell, in points on iOS and dp on Android |
+| `tolerance` | 4 | A cell counts as changed above this luminance difference |
+| `onsetArea` | 0.0025 | The changed fraction of the screen that ends the onset phase |
+| `quietArea` | 0.01 | The changed fraction the quiet phase must stay below |
+| `quietWindow` | 0.5 | Seconds without such a change |
+| `minSamples` | 3 | Comparisons the quiet phase needs since the last change |
+| `onsetTimeout` | 2 | Seconds the onset phase may spend, at most 10 |
+| `regionOnsetArea` | 0.01 | `scroll`: the changed fraction of the scrolled region that counts as motion |
+| `regionQuietArea` | 0.01 | `scroll`: the changed fraction of the region below which it is still |
 
 ## Selecting from the CLI
 

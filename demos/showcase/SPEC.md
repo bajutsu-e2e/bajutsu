@@ -259,7 +259,7 @@ sequence, each against a freshly erased device:
   `wait` step covering the interruption answers the prompt, which iOS raises only once the guard has
   cleared the save alert (BE-0406)
 
-**Sign In** (`SHOWCASE_SIGNIN`, SwiftUI only) — the *other* route iOS raises the same alert from: the
+**Sign In** (`SHOWCASE_SIGNIN`, SwiftUI and Android) — the *other* route iOS raises the same alert from: the
 app's own `.username` / `.password` fields rather than a page in the browser. A launch-env swap like
 `SHOWCASE_GESTURES`, so no other scenario's tab bar moves. Two things about it are load-bearing and
 were measured: the fields are plain `UITextField`s in a plain view controller (Password AutoFill did
@@ -272,6 +272,13 @@ sign-in screen. Driven by `save_password_native.yaml`:
 - `signin.submit` — pushes the signed-in screen
 - `signin.value` — `idle` / `signedIn`
 - `signin.signedIn` — element shown only on the pushed screen (a positive condition to wait for)
+
+The Android Compose and Views apps carry the same screen (BE-0548), without AutoFill's apparatus.
+It exists so a 7-bit `type` step can enter a real password field. Submitting pushes nothing.
+The screen sets `signin.value` to `signedIn` and shows `signin.signedIn` in place. A masked field
+reads back as dots, so the Android screens add one element. Driven by
+`text_entry_password_android.yaml`:
+- `signin.passwordLength` — the character count of the password field
 
 **System** — a pasteboard round-trip, mirroring state the backend's app-scoped query cannot
 otherwise observe. A value this app itself wrote reads back silently; a pasteboard seeded by another

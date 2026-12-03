@@ -106,15 +106,6 @@ def resolve_system_alert_handling_flag(
     return default if system_alert_handling is None else system_alert_handling
 
 
-def _secret_values(eff: Effective) -> list[str]:
-    """The declared secrets resolved from the environment (the literal values to mask).
-
-    The shared "resolve `eff.secrets` against `os.environ`" rule, so evidence redaction and AI-input
-    redaction never drift in how they read secrets.
-    """
-    return [os.environ[n] for n in eff.secrets if n in os.environ]
-
-
 def _warn_onscreen_secrets(eff: Effective) -> None:
     """Disclose that on-screen secrets leak into images before an AI path that binds them starts (BE-0151).
 
@@ -138,16 +129,6 @@ def _warn_onscreen_secrets(eff: Effective) -> None:
         "image goes to the AI provider you configured.",
         err=True,
     )
-
-
-def _ai_redactor(eff: Effective) -> Redactor:
-    """The run-scoped redactor for AI inputs (BE-0047), built like evidence's.
-
-    Same construction as `FileSink`/`pipeline`: the target's `redact` keys plus the literal secret
-    values resolved from the environment, so a secret in an element / instruction the model would
-    see is masked exactly as it is in written evidence.
-    """
-    return Redactor(eff.redact, values=_secret_values(eff))
 
 
 def _credential_gap_message(gap: str, eff: Effective) -> str:

@@ -14,3 +14,17 @@ targets:
     evidence:
       redact:
         fields: [password]
+  # The same server, a page with no `data-testid`: elements are addressed by their plain `id`
+  # attribute (BE-0543). `web-ids-off` is the negative twin without the key, which must not resolve
+  # them; `make -C demos/web e2e-id-attributes` runs both.
+  web-ids:
+    platform: web
+    subject: { url: "http://127.0.0.1:8787/ids.html" }
+    paths: { scenarios: scenarios-ids }
+    runsOn: { browser: { kind: chromium } }
+    driver: { idAttributes: [data-testid, id] }
+  web-ids-off:
+    platform: web
+    subject: { url: "http://127.0.0.1:8787/ids.html" }
+    paths: { scenarios: scenarios-ids }
+    runsOn: { browser: { kind: chromium } }

@@ -7,6 +7,7 @@ import contextlib
 import hashlib
 import http.client
 import math
+import os
 import select
 import subprocess
 import urllib.parse
@@ -31,6 +32,7 @@ from bajutsu.common.drivers.adb import (
     heads_up_banner,
     slice_hierarchy_root,
 )
+from bajutsu.common.drivers.base import RenderGrid
 
 from ._process import _Process
 from ._shared import _SERVER_APK, _TEST_APK, logger
@@ -75,6 +77,10 @@ _STALE_STATUS = 409
 # What an older resident server answers for a path it does not serve. Permanent for the lease, unlike a
 # socket fault, so the driver latches it instead of probing again on every gesture.
 _NO_ENDPOINT_STATUS = 404
+# The shape and capture time of a `/render-grid` reply (BE-0547 unit 3).
+_GRID_COLUMNS_HEADER = "X-Bajutsu-Grid-Columns"
+_GRID_ROWS_HEADER = "X-Bajutsu-Grid-Rows"
+_GRID_CAPTURED_AT_HEADER = "X-Bajutsu-Grid-Captured-At"
 # What the server answers when the platform rejected an injected event (its `INJECT_FAILED_STATUS`).
 _INJECT_FAILED_STATUS = 500
 
@@ -211,6 +217,18 @@ def _channel(
     keepalive.succeeded()
 
 
+# Set to `traverse` to have the resident server read the element tree by walking the accessibility
+# nodes instead of calling `UiDevice.dumpWindowHierarchy` (BE-0537). An environment variable rather
+# than a `targets.<name>` setting: it is an A/B switch for benchmarking and for maintainers, and the
+# dump path it falls back to is slated for removal.
+TREE_READ_ENV = "BAJUTSU_ADB_TREE_READ"
+
+
+def _tree_read_param() -> str | None:
+    """`traverse` when the opt-in asks for the direct tree read, else None (the server's own default)."""
+    return "traverse" if os.environ.get(TREE_READ_ENV) == "traverse" else None
+
+
 def fetch_source(
     host_port: int,
     since: float | None = None,
@@ -242,11 +260,13 @@ def fetch_source(
         AdbResidentError: the channel could not be reached or did not answer 200 — an infrastructure
             failure the driver catches to fall back to `uiautomator dump`, never a test outcome.
     """
-    query: dict[str, float] = {"budgetMs": WAIT_BUDGET_MS}
+    query: dict[str, float | str] = {"budgetMs": WAIT_BUDGET_MS}
     if since is not None:
         query["since"] = since
     if native_z:
         query["nativeZ"] = 1
+    if (read := _tree_read_param()) is not None:
+        query["read"] = read
     path = f"/source?{urllib.parse.urlencode(query)}"
     try:
         with _channel(host_port, keepalive, timeout) as conn:
@@ -318,6 +338,8 @@ def act(
         timeout += request.duration_ms / 1000
     if request.since is not None:
         fields["since"] = str(request.since)
+    if (read := _tree_read_param()) is not None:
+        fields["read"] = read
     # A longer timeout than a read: the server honors the `since` mark and settles before it injects,
     # and a press-and-hold then holds for its own duration on top of that.
     with _channel(host_port, keepalive, timeout) as conn:
@@ -395,6 +417,10 @@ def set_picker_value(
     }
     if request.since is not None:
         fields["since"] = str(request.since)
+    # The reply's tree is written by the same reader as every `/source` and `/act` body in a run,
+    # so a divergence between the two writers cannot show up on the picker path alone (BE-0537).
+    if (read := _tree_read_param()) is not None:
+        fields["read"] = read
     with _channel(host_port, keepalive, timeout) as conn:
         try:
             conn.request("POST", "/setPickerValue?" + urllib.parse.urlencode(fields))
@@ -723,6 +749,49 @@ def fetch_clock(
     # barrier, never fail the gesture that was about to take a mark.
     except (OSError, ValueError, UnicodeDecodeError, http.client.HTTPException, AdbResidentError):
         return None
+
+
+def fetch_render_grid(
+    host_port: int,
+    cell_px: int,
+    cell_points: int,
+    *,
+    timeout: float = READ_TIMEOUT_S,
+    keepalive: Keepalive | None = None,
+) -> RenderGrid:
+    """GET the resident server's luminance grid of the screen (BE-0547 unit 3).
+
+    Unlike `fetch_clock`, a fault raises: a wait judges the screen by this grid, so a missing one must
+    never read as an unchanged screen.
+
+    Args:
+        cell_px: The edge of one cell in device pixels, which is what the server works in.
+        cell_points: The same edge in dp, recorded on the returned grid.
+
+    Raises:
+        AdbResidentTimeout: no answer inside `timeout`.
+        AdbResidentError: the channel could not be reached, did not answer 200 (an older server
+            answers 404), or answered a grid whose headers and body disagree.
+    """
+    path = f"/render-grid?{urllib.parse.urlencode({'cell': cell_px})}"
+    try:
+        with _channel(host_port, keepalive, timeout) as conn:
+            conn.request("GET", path)
+            resp = conn.getresponse()
+            body = resp.read()
+            if resp.status != 200:
+                raise AdbResidentError(f"resident server returned HTTP {resp.status} for {path}")
+            return RenderGrid(
+                cell_points=cell_points,
+                columns=int(resp.getheader(_GRID_COLUMNS_HEADER, "")),
+                rows=int(resp.getheader(_GRID_ROWS_HEADER, "")),
+                luma=body,
+                captured_at=int(resp.getheader(_GRID_CAPTURED_AT_HEADER, "")),
+            )
+    except TimeoutError as exc:
+        raise AdbResidentTimeout(f"resident channel timed out on port {host_port}: {exc}") from exc
+    except (OSError, ValueError, http.client.HTTPException) as exc:
+        raise AdbResidentError(f"resident render grid failed on port {host_port}: {exc}") from exc
 
 
 def _apk_digest(path: Path) -> str:

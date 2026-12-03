@@ -155,6 +155,10 @@ public protocol ElementProviding: AnyObject {
     /// Capture a screenshot as PNG data.
     func screenshot() -> Data?
 
+    /// Capture the screen as a luminance grid with cells `cellPoints` points on a side (BE-0547),
+    /// nil when the capture or the pixel read fails.
+    func renderGrid(cellPoints: Int) -> RenderGridCapture?
+
     /// Activate the app named by `bundleId` — installed or not yet running, and never launched by
     /// the test target — and make it the target every other method in this protocol addresses,
     /// until a matching `leaveApp()`. Nests: a second `enterApp` before a `leaveApp`

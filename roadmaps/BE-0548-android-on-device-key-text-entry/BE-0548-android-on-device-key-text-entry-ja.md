@@ -7,9 +7,9 @@
 |---|---|
 | 提案 | [BE-0548](BE-0548-android-on-device-key-text-entry-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **実装中** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0548") |
-| 実装 PR | [#2695](https://github.com/bajutsu-e2e/bajutsu/pull/2695) |
+| 実装 PR | [#2695](https://github.com/bajutsu-e2e/bajutsu/pull/2695)（単位 1〜4、7）、[#2712](https://github.com/bajutsu-e2e/bajutsu/pull/2712)（単位 5〜6） |
 | トピック | Platform support |
 | 関連 | [BE-0476](../BE-0476-android-non-ascii-text-entry/BE-0476-android-non-ascii-text-entry-ja.md)、[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md)、[BE-0408](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)、[BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md)、[BE-0233](../BE-0233-adb-clipboard-fidelity/BE-0233-adb-clipboard-fidelity-ja.md)、[BE-0489](../BE-0489-paste-step/BE-0489-paste-step-ja.md) |
 <!-- /BE-METADATA -->
@@ -196,8 +196,11 @@ Android 12 以降は、別のアプリがコピーした内容をアプリが貼
 - [x] アイドルの後で最新の `TYPE_VIEW_TEXT_CHANGED` イベントによって入力を確かめる
 - [x] ドライバーで 7 ビットのテキストを新しいエンドポイントへ回し、404 からの戻りとバリアを実装する
 - [x] 経路の表、戻り、応答が失われたときの警告のユニットテストを加える
-- [ ] 両方のショーケースアプリで、`text_entry_android` と 7 ビットのパスワードフィールド入力を走らせる
-- [ ] ステップ遅延のベンチマークで、7 ビットの `type` ステップを変更の前後に測る
+- [x] 両方のショーケースアプリで、`text_entry_android` と 7 ビットのパスワードフィールド入力を走らせる
+- [x] ~~ステップ遅延のベンチマークで、7 ビットの `type` ステップを変更の前後に測る~~
+  - この単位が名指しするベンチマーク [BE-0538](../BE-0538-step-latency-benchmark/BE-0538-step-latency-benchmark-ja.md) へ移管。
+    ベンチマークは未実装で、手で計った結果には BE-0538 が取り除こうとするばらつきが残るため。
+    BE-0538 には、この計測を引き受ける旨を追記済み。
 - [x] ドライバーのドキュメントとサーバーの README を両言語で更新する
 
 ログ：
@@ -217,6 +220,13 @@ Views アプリにはパスワード欄がないため、実行の項目は残�
 同日、確認に使うイベントを、入力欄と同じウィンドウのものに限りました。
 エミュレーターでは、Views アプリの入力が確認済みになりました。
 Compose アプリはテキスト変更イベントを発行しなかったため、入力は未確認のまま、バリアを張ります。
+
+[#2712](https://github.com/bajutsu-e2e/bajutsu/pull/2712) で、2026-12-02 に Android の両方のショーケースアプリへサインイン画面（`SHOWCASE_SIGNIN`）を加えました。
+新しいシナリオ `text_entry_password_android` は、`%s` を含む 7 ビットのテキストをユーザー名とパスワードの欄へ入力します。
+Android 15 のエミュレーターでは、このシナリオと `text_entry_android` が両方のアプリで成功しました。
+ホストの負荷が高いときに、Views の 1 回の実行で、最初のキーが入った後に `/keys` の応答が失われました。
+ドライバーは再送せず、シナリオ自身のアサーションが実行を失敗させました。設計どおりの振る舞いです。
+ベンチマークによる計測は BE-0538 へ移したので、この項目は完了です。
 
 ## 参考
 

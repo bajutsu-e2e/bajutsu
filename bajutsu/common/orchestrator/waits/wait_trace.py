@@ -1,4 +1,4 @@
-"""A `for` wait's poll-by-poll record, filled in place so a timeout is diagnosable (BE-0231)."""
+"""A wait's poll-by-poll record, filled in place so a timeout is diagnosable (BE-0231)."""
 
 from __future__ import annotations
 
@@ -14,6 +14,9 @@ class WaitTrace:
     non-empty tree with `elements_at_timeout` content but a still-unmet target points at "the awaited
     element didn't render / readyWhen mismatch"; a large `first_nonempty_s` points at a slow
     cold-boot render. Pure diagnosis — it never enters a verdict (prime directive 1).
+
+    A `renderSettled` wait fills the render fields instead, and is written whatever its outcome, so
+    a pass that spent the onset cap is visible too.
     """
 
     target: str = ""
@@ -21,3 +24,10 @@ class WaitTrace:
     polls: int = 0
     first_nonempty_s: float | None = None
     elements_at_timeout: int = 0
+    # A `renderSettled` wait (BE-0547): what ended phase 1 (`change`, `transition`, or `cap`; None
+    # when it never ended), the quiet phase's comparisons, and the largest changed fraction of the
+    # last quiet window. `polls` counts its captures.
+    render: bool = False
+    onset_exit: str | None = None
+    quiet_comparisons: int = 0
+    max_changed_fraction: float | None = None

@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 from bajutsu.common.config import Config, load_config_file, resolve, unknown_target
 from bajutsu.common.scenario import load_scenario_file
+from bajutsu.serve.jobs import ai_input_redactor
 from bajutsu.serve.operations._common import (
     _default_driver_factory,
     _resolve_org_or_forbid,
@@ -19,7 +20,7 @@ if TYPE_CHECKING:
 
 
 def _enrichment_agent(
-    config: Config, target: str, agent_factory: Any | None
+    state: ServeState, org: str, config: Config, target: str, agent_factory: Any | None
 ) -> EnrichmentAgent | tuple[Any, int]:
     """The injected agent, else one built from the target's AI settings — or the 400 refusing it."""
     if agent_factory is not None:
@@ -39,7 +40,7 @@ def _enrichment_agent(
             {"error": f"enrichment cannot run: {ai_availability.message(gap, eff.ai)}"},
             400,
         )
-    return make_enrichment_agent(ai=eff.ai)
+    return make_enrichment_agent(ai=eff.ai, redactor=ai_input_redactor(state, org, eff))
 
 
 def start_enrich(
@@ -84,7 +85,7 @@ def start_enrich(
     if matched is None:
         return {"error": f"scenario '{name}' not found in file"}, 404
 
-    agent = _enrichment_agent(config, target, agent_factory)
+    agent = _enrichment_agent(state, org, config, target, agent_factory)
     if isinstance(agent, tuple):
         return agent
 

@@ -14,7 +14,7 @@
 
 `bajutsu.config.yaml` は 3 層で構成されています。値の解決順は **既定 < テンプレート < ターゲット < シナリオ** で、テストに近い方が優先されます。テンプレートは省略でき、ターゲットが名前を挙げたときだけ間に入ります（[後述](#テンプレートtemplatesbe-0471)）。
 
-ターゲットが受け付けるキーは 9 個です。各キーは 1 つの目的の設定をまとめます（[BE-0452](../../roadmaps/BE-0452-target-config-restructure/BE-0452-target-config-restructure-ja.md)）。`platform` はすべてのターゲットで必須です。ローダは 9 個以外のキーをエラーにし、ターゲットが受け付けるキーを列挙します。以前のリリースの平坦なキー（`bundleId` や `appPath` など）は読まずに拒否します。
+ターゲットが受け付けるキーは 10 個です。各キーは 1 つの目的の設定をまとめます（[BE-0452](../../roadmaps/BE-0452-target-config-restructure/BE-0452-target-config-restructure-ja.md)）。`platform` はすべてのターゲットで必須です。ローダは 10 個以外のキーをエラーにし、ターゲットが受け付けるキーを列挙します。以前のリリースの平坦なキー（`bundleId` や `appPath` など）は読まずに拒否します。
 
 `run` グループは [BE-0473](../../roadmaps/BE-0473-config-run-group-and-interrupts/BE-0473-config-run-group-and-interrupts-ja.md) で廃止されました。ターゲット、`defaults`、`defaults.platforms.<platform>` のいずれにも書けません。各フィールドは、同じ問いにすでに答えているグループへ移りました。まだ `run` と書いた config は読み込みに失敗し、エラーメッセージが含まれる各フィールドの移行先を示します。
 
@@ -39,6 +39,7 @@
 | `evidence` | run が残すもの、その比較方法、マスクするもの | 変わりません |
 | `paths` | ファイルの置き場所 | 変わりません |
 | `ai` | AI 経路を担うプロバイダ | 変わりません |
+| `renderSettle` | 描画された画面の静止を判定する閾値（[下記](#render-settle)） | 変わりません |
 
 `bajutsu config schema` は、このファイルの JavaScript Object Notation（JSON）Schema を出力します（[cli](cli.md#config-schema)）。スキーマの各ターゲットは、`platform` をキーにした `oneOf` です。そのため、エディタはターゲットが指定したプラットフォームのキーを補完できます。
 
@@ -82,7 +83,9 @@ targets:
         emulate: iPhone 13                     # 省略するとデスクトップのコンテキスト。それ以外は Playwright のデバイスプリセット
         # viewport: { width: 768, height: 1024 }  # このサイズのデスクトップのコンテキスト。プリセットとは併用できない
         # deviceScaleFactor: 1                    # コンテキストのデバイススケール。プリセットとは併用できない
-    driver: { headless: true }                 # false でブラウザを画面に表示。--headed が実行ごとに上書き
+    driver:
+      headless: true                           # false でブラウザを画面に表示。--headed が実行ごとに上書き
+      # idAttributes: [data-testid, id]        # 要素の名前として読む HTML 属性。先に見つかったものを使う（BE-0543）
     hooks:
       beforeRun:
         - { name: server, cmd: "./scripts/serve-demo.sh", timeout: 30 }   # :8787 が応答したら終了する
@@ -97,7 +100,7 @@ targets:
 |---|---|---|---|
 | `subject` | `id`、`path`、`build`、`sourceRoot`、`reinstall`、`launch.env`、`launch.args`、`launch.deeplink`、`startWhen`、`idNamespaces` | `id`、`path`、`build`、`sourceRoot`、`reinstall`、`launch.env`、`launch.deeplink`、`grantPermissions`、`startWhen`、`idNamespaces` | `url`、`launch.env`、`startWhen`、`idNamespaces` |
 | `runsOn` | `ios.model`、`ios.os`、`ios.kind`、`ios.family`、`ios.locale`、`ios.seedPhotos` | `android.avd`、`android.apiLevel`、`android.locale`、`android.seedPhotos` | `browser.kind`、`browser.version`、`browser.emulate`、`browser.viewport`、`browser.deviceScaleFactor` |
-| `driver` | `runner.testRunner`、`runner.build`、`runner.hostAddress` | `nativeZ`、`residentRecovery.readRetries`、`residentRecovery.restart` | `headless` |
+| `driver` | `runner.testRunner`、`runner.build`、`runner.hostAddress` | `nativeZ`、`residentRecovery.readRetries`、`residentRecovery.restart` | `headless`、`idAttributes` |
 
 `runsOn` は、どのプラットフォームでも `ignoredSettings` も受け付けます。このキーは宛先を表しません。ターゲットの環境が適用できない設定を列挙します（[後述](#環境ごとの設定runsonignoredsettingsbe-0467)）。
 
@@ -112,13 +115,34 @@ targets:
 | `evidence` | `capture`、`redact`、`collectNetwork`、`visualCompare`、`secrets` |
 | `paths` | `scenarios`、`baselines`、`schemas`、`goldens` |
 
+### web の id 属性を選ぶ（`driver.idAttributes`）
+
+web ターゲットは、`data-testid` を要素の identifier として読みます。この属性がないページでは、フォーム欄、コンテナ、名前を持たないアイコンボタンに、安定した手がかりがありません。`idAttributes` キーに読む属性を優先順に並べます。要素の identifier は、その要素が持つ最初の属性の値になります。
+
+```yaml
+targets:
+  web:
+    platform: web
+    subject: { url: "http://127.0.0.1:8787/ids.html" }
+    driver:
+      idAttributes: [data-testid, id]   # デフォルトは [data-testid]
+```
+
+このリストでは、セレクタ `id: foo` は、`data-testid` が `foo` の要素に一致します。`data-testid` を持たず `id` が `foo` の要素にも一致します。両方の属性を持つ要素は、`data-testid` の値にだけ一致します。一致する要素が 0 個、または 2 個以上のセレクタは、これまでどおりエラーでステップを止めます。デフォルトのリストなら、既存のシナリオは変わりません。
+
+空のリストと、重複した名前は、設定の読み込み時に拒否します。大文字小文字だけが異なる名前も重複です。名前は `[A-Za-z_][A-Za-z0-9_-]*` に合う必要があります。ページ側のクエリが、各名前を CSS セレクタへ埋め込むためです。
+
+リストの属性が理由でスナップショットに入る要素は、identifier を持ちます。ただし、すでにテキスト要素として報告される要素を除き、ラベルは持ちません。ボタンを囲む `<div id="save-row">` がラベルを繰り返すと、今は通る `label: Save` のセレクタが、リストを広げた時点で曖昧になるためです。
+
+Playwright のコード生成は、デフォルトのリストでは `getByTestId` を出力します。それ以外のリストでは、リストのすべての属性を受け付ける CSS ロケータを出力します。生成テストが実行と食い違うのは、リストの 2 つの属性を異なる値で持つ要素だけです。ツールが生成した `id` は、安定しないことがあります。決定性の監査は、手で書いた `id` と生成された `id` を区別できません。そのため、すべての `id` セレクタを安定とみなします。
+
 ### デフォルト値（`defaults`）
 
 `defaults` は、共通のグループを直下に持ちます。プラットフォームで形の変わるグループは `defaults.platforms.<platform>` の下に置き、そのプラットフォームのターゲットだけに効きます。そのため、1 つのファイルで複数のプラットフォームのデフォルト値を扱えます。ローダはターゲットを検証する前に `defaults` をマージします。`subject.id` のようにプラットフォームが必須とするフィールドも、デフォルト値から与えられます。マージは次の 5 つの規則に従います。
 
 - 辞書はキーごとにマージし、ターゲットの値が勝ちます。
 - ターゲットは `null` を書いて、継承した値を消せます。
-- リストは継承した値を置き換えます。ただし `evidence.secrets` と `evidence.redact` の各リストは和集合を取ります。置き換えにすると、シークレットを 1 つ足したターゲットが、チーム共通のシークレットをすべてマスクしなくなるためです。`hooks.interrupts` は 1 つのリストに 3 つの形式が入るので、形式ごとにマージします。画面のエントリは、ターゲットが 1 つでも書けば継承したものを置き換えます。`systemAlert` のエントリは、同じプロンプトの継承したエントリを置き換えます。`tipKit` のエントリは、継承したものを置き換えます。そのため、画面のハンドラを 1 つ足したターゲットでも、`defaults` が答えるプロンプトはそのまま残ります。空の `hooks.interrupts: []` を書けば、継承したエントリをすべて消せます。
+- リストは継承した値を置き換えます。ただし `evidence.secrets` と `evidence.redact` の各リストは和集合を取ります（`redact.patterns` は[ルール名でマージします](#redact-のマージ)）。置き換えにすると、シークレットを 1 つ足したターゲットが、チーム共通のシークレットをすべてマスクしなくなるためです。`hooks.interrupts` は 1 つのリストに 3 つの形式が入るので、形式ごとにマージします。画面のエントリは、ターゲットが 1 つでも書けば継承したものを置き換えます。`systemAlert` のエントリは、同じプロンプトの継承したエントリを置き換えます。`tipKit` のエントリは、継承したものを置き換えます。そのため、画面のハンドラを 1 つ足したターゲットでも、`defaults` が答えるプロンプトはそのまま残ります。空の `hooks.interrupts: []` を書けば、継承したエントリをすべて消せます。
 - ターゲットは、和集合を取るこれらのリストにも、`evidence` と `evidence.redact` にも `null` を書けません。読み込みはそのパスを示して失敗するので、ターゲットがチームのマスクを消すことはありません。
 - `ai` は、[後述](#ai-プロバイダaibe-0047)のとおりフィールドごとにマージします。
 
@@ -412,6 +436,21 @@ targets:
 
 `defaults.evidence.redact` と `targets.<name>.evidence.redact` は、リストごとに **union** されます。`labels`、`headers`、`fields`、`unmaskHeaders` のそれぞれで和集合を取ります。さらにシナリオの `redact`（[evidence](evidence.md#マスキングredact)）が重なります。
 
+`patterns`（[evidence](evidence.md#redactpatterns-による形のマスク)）は、ルールの `name` でマージします。
+
+| ターゲット側の書き方 | 結果 |
+|---|---|
+| 新しい名前のルール | 継承したルールに追加 |
+| 空のリスト | 継承したルールを維持 |
+| 継承した名前を同じ `regex` と `replace` で定義 | 1件に統合 |
+| 継承した名前を別の定義で指定 | ルール名を示して読み込みを中止 |
+| `null` | 読み込みを中止 |
+
+1回の実行で使う2つのターゲットは、同じ名前に別の定義を与えられません。そのような実行は、デバイスを
+操作する前に両方のターゲット名を示して終了コード2で終了します。各ターゲットのリースの証跡には、その
+ターゲット自身のルールを使います。実行全体の成果物には、すべてのルールを使います。シナリオの
+`redact` には `patterns` を書けません。
+
 ### シークレット（`evidence.secrets`）
 
 `evidence.secrets` は **環境変数名のリスト**で（`defaults.evidence` と `targets.<name>.evidence` の両方で宣言でき、ローダがマージするときに和集合にします）、シナリオが入力に使える `${secrets.X}` 変数の宣言元です。`bajutsu run` は実行時に、宣言された各名前を環境から解決し、その値を action に展開（`${secrets.X}`）したうえで、**証跡に現れる箇所すべてでその実値をマスク**します（[evidence](evidence.md#マスキングredact)）。シナリオ source には `${secrets.X}` トークンだけが残り、実値は残りません。
@@ -525,6 +564,8 @@ targets:
 | `on` | `afterRun`、`afterScenario` | `always`、`success`、`failure` のいずれかです。既定は `always` です。シナリオの `cleanup` ルールと同じ語を使います |
 | `mask` | すべて | true にすると、このエントリの出力値を `${secrets.*}` の値と同じようにエビデンスでマスクします。既定は false です |
 | `when` | すべて | このエントリを実行する条件です。シナリオのタグ、ターゲット、プラットフォーム、route、環境変数で絞り込めます（[下記](#一部のシナリオでだけエントリを実行するwhenbe-0497)）。省略すると、常に実行します |
+| `annotate` | `afterRun`、`afterScenario` | レポートの注釈パネルに出す名前です。指定したエントリでは、終了コードとタイムアウトが判定に影響しません（[下記](#判定に影響しない注釈annotatebe-0546)） |
+| `files` | `annotate` を持つエントリ | run ディレクトリへコピーして、注釈からリンクするファイルのパスです。省略すると空です |
 
 #### 実行の順序とライフサイクル
 
@@ -705,6 +746,9 @@ hook がアプリを判定することはありません。hook の失敗が run
 リストは実行されます（`SIGTERM`、または Web UI の Cancel ボタン）。その実行時間は、シナリオの `cleanup` が
 使うキャンセル猶予時間の一部で上限が決まります。
 
+表には例外が 1 つあります。[`annotate`](#判定に影響しない注釈annotatebe-0546) を持つエントリは、
+非ゼロで終了しても、タイムアウトしても、判定を変えません。
+
 #### 値の受け渡し：出力ファイルと環境変数
 
 各エントリは、環境変数 `BAJUTSU_OUTPUT` が指す空のファイルを与えられて実行されます。コマンドは 1 つの値を
@@ -795,6 +839,59 @@ hooks が `sandbox` モードに当たるターゲットは、このブロック
 置き換えます。生ファイルの置き場は所有者だけが読める権限を持ち、run の終わりに削除されます。コピーは
 シンボリックリンクと通常ファイル以外を拒否します。この制限によって、sandbox のコマンドがマシン上の内容を
 run のエビデンスへ持ち込むことはできません。
+
+#### 判定に影響しない注釈（`annotate`、BE-0546）
+
+チームは、アサーションが扱わない観点でも run を確認します。アクセシビリティの検査ツールや、
+スクリーンショットの知覚的な比較がその例です。`annotate` を持つ `afterScenario` か `afterRun` の
+エントリは、そうしたツールを実行して、残した結果をレポートに載せます。ツール側の変更は要りません。
+
+```yaml
+targets:
+  web:
+    hooks:
+      afterScenario:
+        - cmd: "sh -c 'a11y-check --out /tmp/a11y-$BAJUTSU_WORKER.html'"
+          annotate: Accessibility
+          files: ["/tmp/a11y-$BAJUTSU_WORKER.html"]
+```
+
+`report.html` は、このエントリを「Annotations (not part of the verdict)」という見出しのパネルに表示します。
+`afterScenario` のエントリはそのシナリオの欄に、`afterRun` のエントリは run 全体の欄に現れます。1 行には、
+名前、エントリのラベル、コマンドの終わり方、ログとファイルへのリンクが並びます。Bajutsu はログやファイルの中身を
+解釈しません。JUnit と Common Test Report Format（CTRF）の出力に注釈は含まれません。`on` や `when` で
+スキップしたエントリと、後片付けの時間切れで実行しなかったエントリは、行になりません。
+
+| 起きたこと | 判定への影響 |
+|---|---|
+| 終了コード 0、非ゼロの終了コード、`timeout` の超過 | ありません |
+| worker のポリシーがコマンドを拒否する、`use` の指すコマンドがない | エントリは失敗します |
+| 実行ファイルがないなどの理由で、コマンドを起動できない | エントリは失敗します |
+| `$BAJUTSU_OUTPUT` のファイルが不正、または読めない | エントリは失敗します |
+
+したがって、確認ツールが壊れていても run は成功します。読み手は終了コードとログで気付きます。ツールの実行を
+必須にするチームは、`annotate` を持たない別のエントリで実行を確かめます。
+
+`files` に書けるのはファイルのパスだけで、次の規則に従います。
+
+| 観点 | 規則 |
+|---|---|
+| パス | 場所を問わないファイルです。相対パスはエントリの `cwd` が起点です。`cwd` がない場合と `use` のエントリでは、宣言したファイルのディレクトリが起点です |
+| 変数 | Bajutsu がエントリに設定する `BAJUTSU_*` 変数を展開します。並列の worker は 1 つのパスを共有せずに済みます。それ以外の `BAJUTSU_*` を含むパスは何も収集せず、行に変数名を表示します。`BAJUTSU_OUTPUT` や worker 自身の環境の変数がその例です |
+| 種類 | 通常ファイルだけです。シンボリックリンク、ディレクトリ、glob は扱いません |
+| サイズ | 1 ファイルあたり 32 MiB までです。超えるファイルはコピーせず、行に理由を表示します |
+| ファイルがない | 行に理由を表示します。判定は変わりません |
+| 古いファイル | Bajutsu はパスにあるものをコピーします。以前の出力はコマンド側で削除します |
+| マスク | UTF-8 のテキストは秘密の値をマスクします。それ以外はそのまま保存し、行に「not masked」と表示します |
+
+コピー先は run ディレクトリの `annotations/` です。コピーするのは worker です。そのため、worker のポリシーが
+エントリの出所のコマンド行をホストで実行できる場合に限り、ファイルを収集します
+（[セルフホスティング](self-hosting.md#worker-が実行する-config-のコマンドbe-0492)）。`sandbox` や、
+コマンド行を拒否するモードでは、`use` のエントリでも何もコピーせず、行に理由を表示します。
+
+添付ファイルには任意の HTML を置けます。`serve` は添付ファイルに `Content-Security-Policy: sandbox`
+ヘッダーを付けて送るので、中のスクリプトが `serve` の権限で動くことはありません。オブジェクトストレージは
+このヘッダーを付けられないため、そこから配信するファイルは、開かずにダウンロードされます。
 
 ### 環境ごとの設定（`runsOn.ignoredSettings`、BE-0467）
 
@@ -912,6 +1009,7 @@ defaults:
 - **出力言語も設定が先の、もう一つの設定項目です**（[BE-0188](../../roadmaps/BE-0188-configurable-ai-output-language/BE-0188-configurable-ai-output-language-ja.md)）。`language`（または `BAJUTSU_AI_LANGUAGE`）は、AI が自分で生成する文章（散文）、すなわち `record` の `from:` 由来と `crawl` の流れる推論を、どの言語で書くかを固定します。値は `ja` / `en` / `auto` のいずれかで、`auto`（既定）は現状の挙動を保ちます。`record` はゴールの言語に追従し、`crawl` は英語のままです。実行ごとに `record` / `crawl` の `--language` で上書きでき（フラグ > config > `auto`）、`serve` の **Settings** パネルの「出力言語」プルダウンからも設定できます。未知の値は `auto` へフォールバックします（パネルは HTTP 400 で拒否します）。この設定が制御するのは記述と調査の文章だけで、決定論的な `run` の判定には触れません。下記のデバイス `locale`（アプリや UI の言語を設定するもの）とは別物です。
 - **フェイルクローズ。** `record`、`crawl`、`triage --ai` は、選択したプロバイダに使える資格情報が無いとき、プロバイダ別の明確なエラーで終了します。ホストされた既定先へ黙ってフォールバックするクライアントは決して構築しません。`run` は資格情報を一切参照しません（BE-0402）。
 - **テキスト系入力は秘匿化しますが、スクリーンショットは秘匿化できません。** モデルへ送る要素ツリー、失敗のテキスト、（ユーザー指定もありうる）アラート指示は、証跡の書き出しと同じ run スコープの秘匿化（対象の `redact` キーと解決済みの秘密値）で隠します。スクリーンショットは画像であり、秘匿化はテキストを隠せても画素は隠せません。そこで二つ目の保証がスクリーンショットを受け持ちます。スクリーンショットを含むすべての入力は、あなたが設定したプロバイダ／エンドポイントにのみ送られます。
+  web UI のエンリッチはサーバーの中で動き、UI から保存した秘密値も含めて同じ秘匿化を適用します。
 - **画面に表示された秘密は画素に残ります（BE-0151）。** 画像はマスクできないため、アプリが画面に表示する秘密（入力したパスワード、OTP、画面上の個人情報など）は、AI が見るスクリーンショットの画素にそのまま残ります。`record` は毎ターンのライブ画面を、`triage --ai` は run の `runs/` 証跡に保存された失敗時点のスクリーンショット（あれば）を送ります。この画像は設定から解決した AI プロバイダへ送られます。秘匿化が覆うのはテキスト（ネットワーク、要素ツリー、ログ）に現れる `${secrets.X}` の値であって、アプリが画面に描画した内容ではありません。これが不意打ちにならないよう、対象が `secrets:` をバインドしているとき、`record` と `triage --ai` は一度だけ警告を出します。これは緩和策ではなく告知です（視覚的な証跡こそが目的だからです）。この露出を完全に避けたいなら、秘密を含むフローで AI による作成を使わないか、テスト対象アプリで秘密を画面に出さないようにします。
 - **使用量とコストは属性付きの台帳に記録します（[BE-0196](../../roadmaps/BE-0196-ai-usage-cost-ledger/BE-0196-ai-usage-cost-ledger-ja.md)）。** すべての AI 呼び出しは、そのトークンが何に使われたか（コマンド、プロバイダ、モデル、シナリオ）を付けた 1 行を JSON Lines（JSONL）台帳に追記し、プロバイダにトークン単価があればドル換算のコストも付けます。これは記録のみで、ベストエフォートで書き出し、決定的な `run` の判定には一切触れません。`ai` の下の 2 つの任意フィールドで調整します。
 
@@ -1028,6 +1126,32 @@ OAuth を使う構成では、`orgs:` ブロックの宣言が必須です。た
 同じ名前の target を2つの org がそれぞれ要求してもよく、どちらの org もその target に対して認可されます。bind している config が1つである以上、その名前が解決する `targets:` の定義は両者で共有されます。
 
 **API 経由で bind した config――アップロードした bundle、compose した組、Git ソース――は、target の所有について `orgs:` ブロックを一切参照しません。** その config はある org **として** bind されたので、宣言されている target はすべてその org のものであり、ほかのどの org のものでもありません。ブロックに何が書かれていても変わりません。デプロイが管理していないファイルから所有を読むことは、そのファイルにメンバーシップを書かせないのと同じ信頼の問題であり、しかも黙って失敗していました。bundle の `orgs:` が唯一の target を自分の所属しない org のものだと主張していると、target の一覧が空になり、理由は何も示されませんでした。アップロードする bundle からは `orgs:` を外してください。そこでは何も決めません。データベースを繋いでいないデプロイは、以上のいずれとも無関係で、引き続きすべてのフィールドをこのファイルから読みます。
+
+<a id="render-settle"></a>
+
+## 描画画面の静止判定（`renderSettle`、BE-0547）
+
+`targets.<name>.renderSettle` には、[`wait until: renderSettled`](scenarios.md#rendersettled) と、描画された画面で判定する `scroll` の閾値を置きます。キーはすべて省略できます。デフォルト値は [showcase アプリの計測結果](../../roadmaps/BE-0547-rendered-screen-settle-signal/misc/render-settle/README.md)に基づきます。
+
+```yaml
+targets:
+  showcase-swiftui:
+    renderSettle:
+      quietArea: 0.02        # raise it for a screen with a large spinner
+      onsetTimeout: 2
+```
+
+| キー | デフォルト値 | 意味 |
+|---|---|---|
+| `cellSize` | 4 | グリッドの 1 セルの辺。iOS は pt、Android は dp |
+| `tolerance` | 4 | この輝度差を超えたセルを変化とみなす |
+| `onsetArea` | 0.0025 | onset の段階を終える、画面の変化割合 |
+| `quietArea` | 0.01 | quiet の段階で下回る必要がある変化割合 |
+| `quietWindow` | 0.5 | その変化がない状態を保つ秒数 |
+| `minSamples` | 3 | 直前の変化以降に必要な比較回数 |
+| `onsetTimeout` | 2 | onset の段階に使える秒数。上限は 10 |
+| `regionOnsetArea` | 0.01 | `scroll`：移動とみなす、スクロール領域の変化割合 |
+| `regionQuietArea` | 0.01 | `scroll`：静止とみなす、スクロール領域の変化割合の上限 |
 
 ## CLI からの選択
 

@@ -145,11 +145,20 @@ SERIAL ?= booted
 # (BE-0487), the launch URL included, through `am start --activity-single-top`. Compose only: its
 # ids carry the dotted form alone, and the URLs name the Compose app's own scheme.
 #
+# `text_entry_password_android` types 7-bit text into a masked field through the resident server's
+# `/keys` (BE-0548); both apps render the sign-in screen under SHOWCASE_SIGNIN, and its ids carry
+# both forms. It is the least settled entry here. On an emulator under heavy host load, `type`
+# steps took 5-26 s, one run on Views lost the `/keys` reply after the first key (the driver does
+# not resend, so the scenario's own assertion fails the run, by design), and one run found the
+# resident server cold. It has no run history on the software-rendered CI emulator yet, so a red
+# one is worth rerunning once before reading it as a regression. Moving it to its own per-PR
+# signal job, as the `adb connect` location run below does, is the follow-up if CI shows it flaky.
+#
 # Observed network capture lands in its own `e2e-network` target below (BE-0283); mocked network
 # (deterministic stub responses) stays a follow-up.
 E2E_SCENARIOS := smoke firstlook navigation search data_driven relaunch system components modals \
 	controls notices gestures gestures_multitouch permission device extract foreach interrupts \
-	text_entry_android text_selection_android picker_wheel select_photos select_photo_single app_android location_android \
+	text_entry_android text_entry_password_android text_selection_android picker_wheel select_photos select_photo_single app_android location_android \
 	webview open_url_android push push_android
 
 # Raise the condition-wait ceiling for this lane only: the CI x86_64 software-rendered emulator
@@ -177,7 +186,7 @@ E2E_ENV = BAJUTSU_MIN_WAIT_TIMEOUT=$(E2E_WAIT_FLOOR) BAJUTSU_LOG_LEVEL=$(E2E_LOG
 # themselves). Anywhere else no lane resolves it, so a typo in it could never fail (issue #2233).
 # `device.yaml` carries the underscore form, so it joins (verified on a local arm64 emulator).
 E2E_VIEWS_SCENARIOS := smoke firstlook navigation search data_driven relaunch system extract foreach \
-	interrupts device text_entry_android text_selection_android picker_wheel select_photos select_photo_single location_android \
+	interrupts device text_entry_android text_entry_password_android text_selection_android picker_wheel select_photos select_photo_single location_android \
 	webview push push_android
 
 # The wrapper jar IS committed (like any standard Android repo), so a fresh clone builds with no
@@ -481,6 +490,8 @@ e2e-conformance: compose-build
 	$(TOUCH_DEBUG_ON)
 	cd $(ROOT) && BAJUTSU_CONFORMANCE_SERIAL=$(SERIAL) \
 		uv run pytest tests/test_driver_conformance_ondevice_android.py -m ondevice -n0 -v
+	cd $(ROOT) && BAJUTSU_CONFORMANCE_SERIAL=$(SERIAL) BAJUTSU_ADB_TREE_READ=traverse \
+		uv run pytest tests/test_driver_conformance_ondevice_android.py -m ondevice -n0 -v
 
 # On-device fault injection (BE-0305) for the adb read path: put the display to sleep so the real read
 # source serves a genuinely empty accessibility tree, and check that `CoordinateTreeDriver`'s
@@ -491,14 +502,16 @@ e2e-conformance: compose-build
 # android-e2e.yml drives it in its own `fault-injection (adb)` job, on the `E2E (android)` aggregate's
 # `needs:` since BE-0305's promotion (it landed as a non-gating signal and was promoted once measured
 # stable). The same lane hosts BE-0490's withheld-event case: a screen change the platform cache is
-# never told about must still reach the next settled resident read.
+# never told about must still reach the next settled resident read, and BE-0537's equivalence case: the
+# direct tree read must build the same elements as the platform dump.
 e2e-fault-injection: compose-build
 	@[ -n "$(SERIAL)" ] || { echo "SERIAL is empty: the fault-injection module would skip and exit 0"; exit 1; }
 	$(ANR_QUIET)
 	$(TOUCH_DEBUG_OFF)
 	cd $(ROOT) && BAJUTSU_FAULT_INJECTION_SERIAL=$(SERIAL) \
 		uv run pytest tests/test_fault_injection_ondevice_android.py \
-		tests/test_cache_drop_ondevice_android.py -m ondevice -n0 -v
+		tests/test_cache_drop_ondevice_android.py \
+		tests/test_tree_traverse_ondevice_android.py -m ondevice -n0 -v
 
 # BE-0424: crash the app under test on purpose and assert the run diagnosed it. The scenario is
 # *expected* to fail — `||:` keeps that from ending the recipe — so the verdict comes from the

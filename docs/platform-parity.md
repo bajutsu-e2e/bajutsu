@@ -83,6 +83,7 @@ column.
 | `openUrl` | ✅ | ✅ | Hands a URL to the operating system for the app the scenario drives at that point ([BE-0487](../roadmaps/BE-0487-mobile-open-url-step/BE-0487-mobile-open-url-step.md)). iOS needs version 16.4 or later. The web backend opens a page with `navigate` instead. |
 | `elementAttribute` | n/a | n/a | Reads an attribute of a web page element, which the web backend alone has. |
 | `cssSelector` | n/a | n/a | Resolves a Cascading Style Sheets (CSS) selector against a web page, which the web backend alone has (BE-0525). |
+| `fullPageScreenshot` | n/a | n/a | Captures a whole scrollable web page for a full-page `visual` assertion ([BE-0536](../roadmaps/BE-0536-web-full-page-visual/BE-0536-web-full-page-visual.md)). A native app has no scrollable page in that sense. |
 | `handleSystemAlert` | ✅ | n/a | An Android system dialog appears in the dumped tree, so an ordinary `tap` reaches it. |
 | `resolveAlerts` | ✅ | n/a | Same reason as `handleSystemAlert`. |
 | `pickerWheel` | ✅ | ✅ | The resident server walks an Android `NumberPicker` row by row, spinner-mode `DatePicker` and `TimePicker` wheels included (BE-0480). A wheel that Jetpack Compose draws itself stays out of scope, since Compose ships no standard wheel. |
@@ -91,7 +92,7 @@ column.
 | `handleTipkitTip` | ✅ | n/a | TipKit is an iOS framework. |
 | `handleNotificationBanner` | ✅ | ✅ | Android reads a heads-up notification from SystemUI's own window, which the resident UI Automator server's read carries beside the app's tree ([BE-0496](../roadmaps/BE-0496-android-heads-up-notification-dismiss/BE-0496-android-heads-up-notification-dismiss.md)). Without that server, reads go through `uiautomator dump`, which sees the active window alone, so the banner guard is off. |
 | `deviceGroup` | ✅ | ✅ | |
-| `renderGrid` | gap | gap | Captures the rendered screen as a luminance grid. [BE-0547](../roadmaps/BE-0547-rendered-screen-settle-signal/BE-0547-rendered-screen-settle-signal.md) adds the capture route to both device-side servers. |
+| `renderGrid` | ✅ | ✅ | Captures the rendered screen as a luminance grid, computed by the device-side server. On iOS a Simulator only; a physical device is not measured. On Android it needs the resident server ([BE-0547](../roadmaps/BE-0547-rendered-screen-settle-signal/BE-0547-rendered-screen-settle-signal.md)). |
 | `deviceControl.setLocation` | ✅ | ✅ | Off a local emulator, Android needs the BajutsuAndroid library in the app. See the behavior table. |
 | `deviceControl.clipboard` | ✅ | ✅ | Android needs the BajutsuAndroid library in the app. See the behavior table. |
 | `deviceControl.push` | ✅ | ✅ | Android needs the BajutsuAndroid library in the app. See the behavior table. |

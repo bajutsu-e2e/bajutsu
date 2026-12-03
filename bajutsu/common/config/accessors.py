@@ -61,6 +61,15 @@ def web_base_url(eff: Effective) -> str | None:
     return eff.platform_config.base_url if isinstance(eff.platform_config, WebConfig) else None
 
 
+def web_id_attributes(eff: Effective) -> tuple[str, ...]:
+    """The web target's id attributes in priority order, or `data-testid` alone for a non-web target."""
+    return (
+        eff.platform_config.id_attributes
+        if isinstance(eff.platform_config, WebConfig)
+        else ("data-testid",)
+    )
+
+
 def web_engine(eff: Effective) -> str:
     """The web target's rendering engine, or the chromium default for a non-web target."""
     return eff.platform_config.browser if isinstance(eff.platform_config, WebConfig) else "chromium"

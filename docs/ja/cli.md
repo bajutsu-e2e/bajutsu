@@ -244,6 +244,10 @@ bajutsu audit <scenario.yaml> [--json] [--config bajutsu.config.yaml]
 `--config` で指定した config のディレクトリが、[コンポーネントファイルへの参照](scenarios.md#コンポーネントファイルを置ける場所)の境界になります。
 
 - 各セレクタを**安定度ラダー**（[selectors](selectors.md)）で採点します。一意な `id` / `idMatches` は **stable**、`label` / `labelMatches` / `traits` / `value` は **moderate**（id を伴わない補助的指定）、`index`（複数一致の n 番目）と Web の `css` セレクタ（BE-0525）は **fragile** です。加えて、**座標ジェスチャ**（`swipe {from,to}`。安定した id で置き換えられる）と**緩すぎる wait**（`until: screenChanged` / `settled`。具体的な条件を待たない）も指摘します。さらに、すべての**固定の待機**（`sleep`。理由も示す）を指摘します。1 つのシナリオで固定の待機の合計が 10 秒を超えると `Moderate` と評価します。
+- `wait until: renderSettled`：すべて `render-wait` の finding として列挙（適用される閾値と onset の上限を表示）
+  - onset の上限は、`sleep` と同じ固定の待機の合計に加算
+  - `--target` の指定時は、そのターゲットの [`renderSettle`](configuration.md#render-settle) を参照
+  - 指定がなければ、スキーマのデフォルト値を使ったことを finding に明記
 - シナリオごとに `grade`（`Stable` / `Moderate` / `Fragile`）、安定度の割合、位置付きの findings を出力します。テキスト、または `--json` で機械可読に出せます。`css` セレクタを使うシナリオでは、その使用数（JSON では `css`）も出力。この数は、チームが時間をかけて置き換えていく目安。
 - **助言的かつ read-only** です。シナリオを実行も編集もせず、**CI ゲートにもなりません**。成功した監査は **finding があっても終了 0**（シナリオファイルが無い/読めないときだけ終了 2）です。finding は直すべき箇所であって判定ではありません。flake を隠す retry-to-pass の逆の発想です。
 
@@ -951,8 +955,10 @@ bajutsu serve [--port 8765] [--config bajutsu.config.yaml] [--root .] [--runs ru
   **Compose & load**（`POST /api/compose`）は、選んだ `(config, scenarios, binary)` の**三つ組**を、結合バンドルが
   生むのと同じ封じ込めたツリーに組み立てます。**レイアウトの唯一の権威は config** で、自身の相対パス `paths.scenarios` /
   `subject.path` によって各部品の置き場所を指定します。組み立てたツリーはアクティブな config としてバインドするので、
-  バンドルのときと同じく **Replay / Record / Crawl** タブがそこから動きます。config が必要とする部品を渡していない
-  三つ組は、run に入る前に**拒否**します（中途半端なツリーで走ることはありません）。1 本の脚だけ差し替えて合成し
+  バンドルのときと同じく **Replay / Record / Crawl** タブがそこから動きます。config だけでもバインドできます
+  （[BE-0552](../../roadmaps/BE-0552-config-only-bind/BE-0552-config-only-bind-ja.md)）。応答の `missing` には、config が指して
+  いながらどのアーティファクトも埋めていない部品を列挙します。その部品を読む job は、キューに入る前に `400` で
+  **拒否**します（中途半端なツリーで走ることはありません）。1 本の脚だけ差し替えて合成し
   直せば、共有する部品を**再アップロードせず**に新しい**組み合わせ**（同じ scenario に対するバイナリ A と B、あるいは
   一つのバイナリに対する複数の scenario セット）を走らせられます。各 run の `manifest.json` には、三つ組の来歴を
   `compositionId` と部品ごとの `<kind>Sha` として記録するので、「この run は何を実行したか」を各部品の正確なバイト

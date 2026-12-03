@@ -23,6 +23,7 @@ from jinja2 import Environment, FileSystemLoader
 from bajutsu.serve import api_keys, gate, oplog
 from bajutsu.serve import operations as ops
 from bajutsu.serve._paths import TEMPLATES_DIR as _TEMPLATE_DIR
+from bajutsu.serve.artifacts import SANDBOX_POLICY
 from bajutsu.serve.helpers import (
     INLINE_ARTIFACT_CACHE_CONTROL,
     SIGNED_REDIRECT_CACHE_CONTROL,
@@ -779,6 +780,8 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
             status, chunk, headers = range_reply(data, self.headers.get("Range"))
             self.send_response(status)
             self.send_header("Cache-Control", INLINE_ARTIFACT_CACHE_CONTROL)
+            if art.sandbox:
+                self.send_header("Content-Security-Policy", SANDBOX_POLICY)
             if status != 416:
                 self.send_header("Content-Type", art.content_type)
                 if filename is not None:

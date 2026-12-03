@@ -20,6 +20,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING, get_args
+from urllib.parse import quote
 
 from bajutsu.common.capability import capability_preflight
 from bajutsu.common.capability.command_policy import (
@@ -115,6 +116,57 @@ def report_hook_phases(records: object) -> list[dict[str, object]]:
         if failure is not None:
             block["ok"] = False
     return list(blocks.values())
+
+
+def report_annotations(records: object) -> list[dict[str, object]]:
+    """The report's annotation rows, read from the manifest's hook records (BE-0546).
+
+    One row per `annotate` entry that did not sit out: what `on`, `when`, or a spent budget skipped
+    stays in the `hook commands` block alone. A row says how the command ended and links what it
+    left behind; it carries no pass or fail, which is why the block's `ok` has no counterpart here.
+    """
+    if not isinstance(records, list):
+        return []
+    rows: list[dict[str, object]] = []
+    for record in records:
+        if not isinstance(record, dict) or "annotate" not in record or record.get("skipped"):
+            continue
+        ending = []
+        if record.get("timedOut"):
+            ending.append("timed out")
+        elif "exitCode" in record:
+            ending.append(f"exit code {record['exitCode']}")
+        if record.get("failure"):
+            ending.append(str(record["failure"]))
+        files = record.get("files")
+        rows.append(
+            {
+                "name": str(record.get("annotate", "")),
+                "entry": str(record.get("entry", "")),
+                "owner": str(record.get("declaredBy") or record.get("target", "")),
+                # Empty for a run-level row, which then belongs to no scenario's section.
+                "sid": record.get("scenarioId") or "",
+                "prefix": record.get("evidencePrefix") or "",
+                "ending": " — ".join(ending),
+                "log": _href(record.get("log")),
+                "files": [
+                    {
+                        "name": str(f.get("path", "")).rsplit("/", 1)[-1],
+                        "href": _href(f.get("stored")),
+                        "reason": f.get("reason") or "",
+                        "uninspected": bool(f.get("uninspected")),
+                    }
+                    for f in (files if isinstance(files, list) else [])
+                    if isinstance(f, dict)
+                ],
+            }
+        )
+    return rows
+
+
+def _href(stored: object) -> str:
+    """A run-relative path as a link: quoted, since a file's name comes from outside."""
+    return quote(stored) if isinstance(stored, str) else ""
 
 
 def report_notices(provenance: Mapping[str, object] | None) -> list[str]:

@@ -1138,6 +1138,23 @@ A command's log goes to `hooks/<list>/_scenario/<scenario-index>/<name-or-index>
 directory. No target may take the name `_scenario`. The report shows the
 scenario's commands in blocks of their own, labeled `(scenario)`.
 
+### A review of this scenario alone
+
+An `afterScenario` entry takes `annotate` and `files`. A scenario can thus declare its own review
+without touching the config. The command's exit code and timeout leave the verdict alone
+([configuration](configuration.md#annotations-outside-the-verdict-annotate-be-0546)):
+
+```yaml
+- name: checkout with an expired card
+  hooks:
+    afterScenario:
+      - cmd: "./scripts/review-layout.sh"
+        annotate: Layout
+        files: ["out/layout.html"]
+  steps:
+    - tap: { id: checkout.pay }
+```
+
 ## Selectors (addressing an element)
 
 A selector identifies **which element** to act on or assert against. Provide one or more fields; multiple fields are **AND**-ed (all must hold), and at least one is required. How a selector resolves to exactly one element, and why an ambiguous selector fails instead of picking the first match, is covered in [selectors](selectors.md). The formal shape is in [dsl-grammar](dsl-grammar.md#2-grammar-at-a-glance).
@@ -1804,11 +1821,14 @@ A `wait` never sleeps for a fixed time (the one fixed pause is the separate [`sl
 - wait: { until: { gone: { id: home.spinner } }, timeout: 15 }  # until an element disappears
 - wait: { until: screenChanged, timeout: 5 }              # until query() changes
 - wait: { until: settled, timeout: 3 }                    # until the screen stops changing
+- wait: { until: renderSettled, timeout: 5 }              # until the rendered screen stops changing
 - wait: { until: { request: { method: GET, path: /items, status: 200 } }, timeout: 8 }  # until a matching request is observed
 ```
 
-`for` and `until` are mutually exclusive. `until` is `screenChanged` / `settled` /
-`{ gone: <Selector> }` / `{ request: <RequestMatch> }`.
+`for` and `until` are mutually exclusive. `until` takes one of these values:
+
+- `screenChanged`, `settled`, or `renderSettled`
+- `{ gone: <Selector> }` or `{ request: <RequestMatch> }`
 
 The `request` form polls the network collector ([evidence](evidence.md), the `--network` run flag)
 until at least one observed exchange matches. The matcher is the same as the
@@ -1817,8 +1837,40 @@ until at least one observed exchange matches. The matcher is the same as the
 endpoint is pinned by `url` (exact full URL), by `urlMatches` (regex/substring), or by `path` alone.
 
 Timeout handling differs by kind ([run-loop](run-loop.md#waits-condition-waits-only)). For
-`for` / `gone` / `screenChanged` / `request`, a timeout is a step failure. `settled` is a
-stabilization hint, so a timeout merely proceeds with the current screen and does not fail.
+`for`, `gone`, `screenChanged`, `request`, and `renderSettled`, a timeout fails the step.
+`settled` is a stabilization hint. Its timeout merely proceeds with the current screen.
+
+#### `renderSettled`
+
+`renderSettled` judges the pixels on screen rather than the element tree
+([BE-0547](../roadmaps/BE-0547-rendered-screen-settle-signal/BE-0547-rendered-screen-settle-signal.md)).
+The device reduces the screen to a grid with one brightness byte per cell. Bajutsu compares grids
+and measures the changed area as a fraction of the screen. The wait has two phases.
+
+| Phase | The phase ends when |
+|---|---|
+| Onset | A first change reaches `onsetArea`. On iOS, a screen-transition report also counts. |
+| Onset, at the latest | `onsetTimeout` has run since the last step that acted on the screen. |
+| Quiet | No change of `quietArea` occurred for `quietWindow`, over `minSamples` comparisons. |
+
+An action with no visible effect is legitimate. A wait whose onset phase ends at the cap thus
+moves on to the quiet phase rather than failing.
+
+A timeout fails the step and names the area that kept changing:
+
+```text
+wait timeout: renderSettled (5s): 41% of the screen still changing in (0,88)–(402,760)
+```
+
+The thresholds come from the target's [`renderSettle`](configuration.md#render-settle) block. A step
+cannot override them. The step's evidence includes `render-settle.json`, which records how phase 1
+ended.
+
+`renderSettled` needs the `renderGrid` capability. An iOS Simulator and an Android target have it.
+Any other backend fails in preflight. On Android the grid comes from the resident server. Preflight
+reads no device, so a lease without that server fails at the wait step instead. The wait reads no element tree. The
+system-alert guard and `interrupts` thus do not act while it runs. Code generation leaves a
+`TODO` for it.
 
 ### `sleep` (fixed pause)
 
@@ -2170,7 +2222,8 @@ The assertion fails, with its own reason, when:
 
 - A condition does not hold.
 - The variable is unset. A typo in `name` never passes `excludes` on an empty string.
-- A `json` condition meets text that is not JSON, or the value is longer than 1,048,576 characters.
+- The value is longer than 1,048,576 characters, whatever the condition.
+- A `json` condition meets text that is not JSON.
 - A `json` path does not resolve, unless the condition is `notExists`. A path that is empty or
   malformed after substitution fails for every operator, `notExists` included.
 - An argument holds a `${...}` token with no value, or one that substitutes to an empty string.
