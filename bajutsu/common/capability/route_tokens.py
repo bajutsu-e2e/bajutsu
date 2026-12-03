@@ -39,7 +39,9 @@ from bajutsu.common.capability.settings_support import (
 )
 from bajutsu.common.capability.worker_capability import (
     CAP_ROUTING_PREFIX,
+    ROUTE_ROUTING_PREFIX,
     SETTING_ROUTING_PREFIX,
+    AndroidKind,
 )
 from bajutsu.common.drivers import base
 
@@ -218,8 +220,13 @@ def token_route(token: str) -> str | None:
     return route if route in ROUTES else None
 
 
+def environment_route_token(route: Route) -> str:
+    """The token that names *route* itself, e.g. ``route:android-device`` (BE-0518)."""
+    return f"{ROUTE_ROUTING_PREFIX}{route}"
+
+
 def route_tokens(route: Route) -> set[str]:
-    """Every token a worker driving *route* advertises."""
+    """Every token a worker driving *route* advertises, `route:<route>` included."""
     from bajutsu.common.backends import capabilities_for_route
 
     caps = {cap_token(route, c) for c in capabilities_for_route(route)}
@@ -228,11 +235,19 @@ def route_tokens(route: Route) -> set[str]:
         for key, support in route_settings(route).items()
         if support != "unsupported"
     }
-    return caps | settings
+    return caps | settings | {environment_route_token(route)}
+
+
+# The routes a worker reaches only while a device of that kind is connected (BE-0518).
+DETECTED_ROUTES: tuple[Route, ...] = ("ios-device", "android-emulator", "android-device")
 
 
 def worker_routes(
-    actuators: Iterable[str], *, real_devices: bool | None = None, appium: bool = False
+    actuators: Iterable[str],
+    *,
+    real_devices: bool | None = None,
+    appium: bool = False,
+    android_kinds: Iterable[AndroidKind] | None = None,
 ) -> list[Route]:
     """The routes a worker drives, in `ROUTES` order.
 
@@ -241,10 +256,14 @@ def worker_routes(
         real_devices: Whether its `worker.yaml` says it drives attached real iPhones too; None (not
             said) counts as yes, so a worker that served real-device jobs before still does.
         appium: Whether it drives an Appium grid, which is the live WebDriver route.
+        android_kinds: The Android kinds its `worker.yaml` allows; None allows both.
     """
     routes = {r for a in actuators for r in _ACTUATOR_ROUTES.get(a, ())}
     if real_devices is not False and "xcuitest" in actuators:
         routes.add("ios-device")
+    if android_kinds is not None:
+        allowed = {f"android-{k}" for k in android_kinds}
+        routes -= {r for r in ("android-emulator", "android-device") if r not in allowed}
     if appium:
         routes.add("ios-live")
     return [r for r in ROUTES if r in routes]

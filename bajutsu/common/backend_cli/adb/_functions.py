@@ -1427,7 +1427,7 @@ def parse_location_result(out: str) -> None:
 # --- device catalog / serial resolution ---
 
 
-def _parse_devices(text: str) -> list[str]:
+def parse_devices(text: str) -> list[str]:
     """Serials in the `device` state from `adb devices` output (offline/unauthorized excluded)."""
     serials: list[str] = []
     for raw in text.splitlines():
@@ -1443,7 +1443,7 @@ def _parse_devices(text: str) -> list[str]:
 def booted_serials(run: RunFn = real_run) -> list[str]:
     """Serials of the currently-attached, ready devices/emulators (empty on any failure)."""
     try:
-        return _parse_devices(run(devices_cmd()))
+        return parse_devices(run(devices_cmd()))
     except (subprocess.CalledProcessError, OSError):
         return []
 

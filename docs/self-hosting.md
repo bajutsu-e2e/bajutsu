@@ -1699,7 +1699,11 @@ deterministic `run` verdict.
   offers. Of those, the worker counts each one its machine can start. The worker ignores its
   `--platform` here, since a scenario's other targets run on the same machine. An
   `xcuitest` worker adds the `ios-device` route unless its file sets `realDevices: false`, and an
-  `appium` worker advertises `ios-live`. The route set is as accurate as the file, so list the drivers
+  `appium` worker advertises `ios-live`. A local worker reads its devices before each lease
+  ([BE-0518](../roadmaps/BE-0518-android-routes-and-kind-any/BE-0518-android-routes-and-kind-any.md)).
+  It advertises `ios-device` while `devicectl` finds a real iPhone or iPad, and `android-emulator`
+  or `android-device` while adb lists a device of that kind and the file's `androidKinds` allows it.
+  Each route also carries a `route:<route>` token, which `--capabilities` may not claim. The route set is as accurate as the file, so list the drivers
   the machine has installed, and no others. Every such worker also advertises `cap:routing`, which marks it
   as computing route tokens; no job requires that token. The sets are never
   intersected. A Mac serving the Simulator and an attached iPhone thus never takes an `erase` job

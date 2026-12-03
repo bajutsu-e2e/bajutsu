@@ -31,6 +31,7 @@ import typer
 
 from bajutsu.common.backend_cli import simctl
 from bajutsu.common.backends import PLATFORMS
+from bajutsu.common.capability.settings_support import Route
 from bajutsu.common.capability.worker_capability import (
     APPIUM,
     BATCH_PROVIDER_PLATFORMS,
@@ -323,7 +324,11 @@ def _advertised_capabilities(
             run=simctl.real_run if "ios" in platforms else None,
             # One token set per route the kept drivers drive (BE-0467), the real-device route too
             # when worker.yaml says this Mac drives attached iPhones.
-            routes=worker_routes(drivable, real_devices=cap.real_devices),
+            routes=worker_routes(
+                drivable,
+                real_devices=cap.real_devices,
+                android_kinds=cap.android_kinds,
+            ),
         )
         | {host_token, RUN_INTENT_CAPABILITY}
         # The platforms it runs whose app this machine also builds, so a forced build routes here.
@@ -397,6 +402,68 @@ def _device_reader(
     return _DeviceTokens()
 
 
+def _device_gated_tokens() -> set[str]:
+    """Every token of a route a worker reaches only while a device of its kind is connected."""
+    from bajutsu.common.capability.route_tokens import DETECTED_ROUTES, route_tokens
+
+    return {t for route in DETECTED_ROUTES for t in route_tokens(route)}
+
+
+_ANDROID_ROUTES: dict[str, Route] = {"emulator": "android-emulator", "device": "android-device"}
+
+
+def _route_reader(
+    devices: Callable[[], set[str]] | None, worker_capability: WorkerCapability, host: str
+) -> Callable[[], set[str]] | None:
+    """What reads this worker's device tokens and device-gated routes before each lease (BE-0518).
+
+    The real-device route follows the same `devicectl` read as the `device:` tokens: it is
+    advertised while that read finds an iPhone or iPad. An Android route is advertised while adb
+    lists a device of that kind and `androidKinds` allows it. A device cloud, an `appium` grid and
+    a leased worker keep their routes as the file states them, so they get *devices* back as is.
+    """
+    from bajutsu.common.capability.route_tokens import route_tokens
+    from bajutsu.common.capability.worker_capability import AndroidKind
+    from bajutsu.common.devices.facts import DeviceReadError, android_device_kinds
+
+    cap = worker_capability
+    if not cap.is_local or cap.environment == LEASED:
+        return devices
+    drivable = _drivable(cap, host)
+    ios = devices is not None and cap.real_devices is not False and "xcuitest" in drivable
+    allowed: tuple[AndroidKind, ...] = (
+        ("emulator", "device") if cap.android_kinds is None else cap.android_kinds
+    )
+    android: _DeviceTokens | None = None
+    if "adb" in drivable and allowed:
+
+        def read_android(*, on_error: Callable[[str], None]) -> set[str]:
+            try:
+                found = android_device_kinds()
+            except DeviceReadError as e:
+                on_error(str(e))
+                return set()
+            tokens: set[str] = set()
+            for kind in allowed:
+                if kind in found:
+                    tokens |= route_tokens(_ANDROID_ROUTES[kind])
+            return tokens
+
+        android = _DeviceTokens(read_android, label="Android device")
+    if not ios and android is None:
+        return devices
+
+    def read() -> set[str]:
+        tokens = set(devices()) if devices is not None else set()
+        if ios and kind_capability("device") in tokens:
+            tokens |= route_tokens("ios-device")
+        if android is not None:
+            tokens |= android()
+        return tokens
+
+    return read
+
+
 class _DeviceRead(Protocol):
     """A real-device token reader that reports a failed read through *on_error*."""
 
@@ -423,8 +490,10 @@ class _DeviceTokens:
         *,
         interval: float = _DEVICE_REREAD_S,
         clock: Callable[[], float] = time.monotonic,
+        label: str = "real device",
     ) -> None:
         self._read = read or devicectl_capabilities
+        self._label = label
         self._interval = interval
         self._clock = clock
         self._last: tuple[frozenset[str], str | None] | None = None
@@ -441,9 +510,11 @@ class _DeviceTokens:
         state = (frozenset(tokens), errors[0] if errors else None)
         if state != self._last:
             if state[1] is not None:
-                _logger.warning("real-device read failed: %s; advertising no real device", state[1])
+                _logger.warning(
+                    "%s read failed: %s; advertising no %s", self._label, state[1], self._label
+                )
             elif self._last is not None:
-                _logger.info("real devices now: %s", ", ".join(sorted(tokens)) or "(none)")
+                _logger.info("%ss now: %s", self._label, ", ".join(sorted(tokens)) or "(none)")
         self._last = state
         return tokens
 
@@ -600,7 +671,12 @@ def worker(
     caps = sorted({*caps, *_command_policy_tokens_or_exit(capability)})
     if machine := _machine_token(machine_id, server_state_dir, capability):
         caps = sorted({*caps, machine})
-    devices = _device_reader(caps, capability)
+    from bajutsu.common.backends import current_host_os
+
+    devices = _route_reader(_device_reader(caps, capability), capability, current_host_os())
+    if devices is not None and capability.is_local and capability.environment != LEASED:
+        # The reader adds these routes back while a device of their kind answers (BE-0518).
+        caps = sorted(set(caps) - _device_gated_tokens())
     # After the flags are checked, so a typo'd flag is reported before any AWS client is built.
     _register_environment_or_exit(capability.environment)
 
@@ -1409,7 +1485,11 @@ def _route_tokens_now(worker_file: Path | None) -> set[str] | None:
     if not cap.is_local:
         return None
     return advertised_route_tokens(
-        worker_routes(_drivable(cap, current_host_os()), real_devices=cap.real_devices)
+        worker_routes(
+            _drivable(cap, current_host_os()),
+            real_devices=cap.real_devices,
+            android_kinds=cap.android_kinds,
+        )
     )
 
 

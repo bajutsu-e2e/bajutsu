@@ -1676,7 +1676,11 @@ Linux の web ワーカーに渡って失敗しかねません。その失敗は
   かかわらず、[worker 能力ファイル](drivers.md#worker-の能力検査be-0450)が提供し、ホストが起動できるもの
   すべてです。シナリオのほかのターゲットも、同じマシンで動くからです。`xcuitest` のワーカーは、ファイルで
   `realDevices: false` を設定しない限り、`ios-device` のルートも加えます。`appium` のワーカーは `ios-live`
-  を広告します。ルートの集合はファイルの記述どおりなので、ファイルにはマシンにインストール済みのドライバ
+  を広告します。ローカルのワーカーは、リースの前にデバイスを読み取ります
+  （[BE-0518](../../roadmaps/BE-0518-android-routes-and-kind-any/BE-0518-android-routes-and-kind-any-ja.md)）。
+  `devicectl` が実機の iPhone や iPad を見つけている間は `ios-device` を広告します。adb がその種類のデバイスを
+  一覧に挙げ、ファイルの `androidKinds` も許可している間は、`android-emulator` か `android-device` を広告します。
+  どのルートにも `route:<ルート名>` のトークンが付き、`--capabilities` では名乗れません。ルートの集合はファイルの記述どおりなので、ファイルにはマシンにインストール済みのドライバ
   だけを並べてください。こうしたワーカーはどれも `cap:routing` も広告します。`cap:routing` は、ルートのトークンを計算する
   ワーカーであることを示す印で、このトークンを必要とするジョブはありません。集合どうしの共通部分は取りません。
   そのため、Simulator と接続した iPhone の両方を動かす Mac は、実機のルートで `erase` を使うジョブを受け取らず、Simulator のジョブは

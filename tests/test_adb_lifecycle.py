@@ -267,7 +267,7 @@ def test_deeplink_cmd_is_scoped_to_the_package() -> None:
 
 def test_parse_devices_keeps_only_ready_devices() -> None:
     out = "List of devices attached\nemulator-5554\tdevice\nemulator-5556\toffline\n"
-    assert adb._parse_devices(out) == ["emulator-5554"]
+    assert adb.parse_devices(out) == ["emulator-5554"]
 
 
 def test_resolve_serial_picks_first_ready_device() -> None:
