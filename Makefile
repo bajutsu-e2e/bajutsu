@@ -1,4 +1,4 @@
-.PHONY: setup hooks git-guard-install install deps deps-check serve worktree preflight test lint lint-docstrings lint-imports format format-check typecheck typecheck-tests \
+.PHONY: step-bench setup hooks git-guard-install install deps deps-check serve worktree preflight test lint lint-docstrings lint-imports format format-check typecheck typecheck-tests \
         lock-check lint-sh lint-actions lint-js lint-roadmap lint-pr lint-secrets skills lint-skills \
         lint-coverage-floors coverage-floors \
         check new-roadmap-item \
@@ -333,6 +333,13 @@ roadmap-status:
 #   make roadmap-find ARGS="--id BE-0349"
 roadmap-find:
 	uv run python scripts/roadmap_query.py $(ARGS)
+
+# BE-0538: repeat one scenario on one device and report step latency with 95% confidence
+# intervals, optionally alternating two variants so both see the same device drift. Diagnostic only,
+# like --trace-driver; it drives a real device, so it stays out of `check`.
+#   make step-bench ARGS="--config demos/showcase/showcase.config.yaml --scenario <file> --target <t>"
+step-bench:
+	uv run python scripts/step_bench.py $(ARGS)
 
 # BE-0434: list candidate 敬体 register drift in `*-ja.md` roadmap items and `docs/ja/` pages, by
 # file and line. A review aid, not a gate — it always exits 0 and stays out of `check`, because the

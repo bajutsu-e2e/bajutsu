@@ -7,7 +7,7 @@
 |---|---|
 | 提案 | [BE-0538](BE-0538-step-latency-benchmark-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0538") |
 | トピック | コントリビューターワークフロー |
 | 関連 | [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard-ja.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md), [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md), [BE-0415](../BE-0415-driver-call-trace-per-scenario/BE-0415-driver-call-trace-per-scenario-ja.md), [BE-0548](../BE-0548-android-on-device-key-text-entry/BE-0548-android-on-device-key-text-entry-ja.md) |
@@ -163,16 +163,20 @@ BE-0407 の作業単位 9 は、別のプロセスへの呼び出しを省こう
 
 > 作業が進むたびに更新してください。チェックリストは「詳細設計」の MECE な作業分解（作業単位ごとに1項目）に対応し、ログには変更内容と時期を（古い順に）PR へのリンク付きで記録します。
 
-- [ ] 単位 1：`scripts/step_bench.py` の繰り返しのループと `make step-bench`
-- [ ] 単位 2：変種の指定と、事前の検査
-- [ ] 単位 3：`manifest.json` と `driver_trace.json` からの値の収集
-- [ ] 単位 4：固定シードでの中央値、p90、ブートストラップ信頼区間
-- [ ] 単位 5：計測の条件を含む `bench.json` と `bench.md`
-- [ ] 単位 6：固定ファイルを使うユニットテストと、`docs/cli.md` と `docs/ja/cli.md` の節
+- [x] 単位 1：`scripts/step_bench.py` の繰り返しのループと `make step-bench`
+- [x] 単位 2：変種の指定と、事前の検査
+- [x] 単位 3：`manifest.json` と `driver_trace.json` からの値の収集
+- [x] 単位 4：固定シードでの中央値、p90、ブートストラップ信頼区間
+- [x] 単位 5：計測の条件を含む `bench.json` と `bench.md`
+- [x] 単位 6：固定ファイルを使うユニットテストと、`docs/cli.md` と `docs/ja/cli.md` の節
 - [ ] 単位 7：表示領域の0.05、0.125、0.3、0.6での iOS の `POST /scroll` の所要時間
 - [ ] 単位 8：iOS の `GET /elements` の所要時間を、3つの部分に分けて計測
 - [ ] 単位 9（任意）：ドラッグの速さと行き過ぎが始まる境目を、複数の端末か iOS のバージョンで計測
 - [ ] `roadmap-id` ワークフローが `main` でこの項目の ID を割り当てたら、BE-0407、BE-0410、BE-0415 に相互の「関連」リンクを追記する
+
+ログ：
+
+- PR_LINK — 単位 1〜6。`scripts/step_bench.py` と `make step-bench` を追加しました。ウォームアップと変種の交互実行を持つ繰り返しのループ、変種の事前検査、`manifest.json` と `driver_trace.json` からの収集、固定シードのブートストラップ信頼区間つきの中央値、計測条件を含む `bench.json` と `bench.md` です。固定ファイルを使うテストで収集と統計を検証し、`docs/cli.md` とそのミラーにコマンドの説明を加えました。単位 7〜9 は iOS の計測で、未着手のままです。
 
 ## 参考
 

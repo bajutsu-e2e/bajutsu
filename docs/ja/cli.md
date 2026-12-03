@@ -188,6 +188,55 @@ drivers: [xcuitest, adb, playwright, fake]
 ことが必要なため、パイプや CI での実行は終了コード 2 で拒否します。複数のシナリオ、`--browsers` のマトリックス、
 1 を超える `--workers` も同様に拒否します。
 
+### ステップ遅延を計測する
+
+`make step-bench` は、1つのシナリオを1台のデバイスで繰り返し実行します。各ステップの所要時間を、95 パーセント信頼区間つきで報告します。ドライバを変更したときに、効果を誤差範囲つきの数値で示せます（[BE-0538](../../roadmaps/BE-0538-step-latency-benchmark/BE-0538-step-latency-benchmark-ja.md)）。
+
+診断用のコマンドです。`run --trace-driver` が書く `manifest.json` と `driver_trace.json` を読むだけで、判定には関わりません。
+
+```bash
+make step-bench ARGS="--config demos/showcase/showcase.config.yaml \
+  --scenario demos/showcase/scenarios/controls.yaml --target showcase-compose"
+```
+
+| フラグ | デフォルト | 意味 |
+|---|---|---|
+| `--config`、`--scenario` | 必須 | 繰り返すシナリオと、その設定ファイル |
+| `--target` | 設定のデフォルト | 実行するターゲット |
+| `--runs` | 30 | 変種ごとの計測回数 |
+| `--warmup` | 3 | 変種ごとに先に実行し、結果に含めない回数 |
+| `--variant NAME=SPEC` | `base` の1変種 | 名前つきの変種。2回指定すると比較します |
+| `--keep-partial` | オフ | 途中で止まった回の、成功したステップを残します |
+| `--out` | `runs/bench/<タイムスタンプ>` | すべての run とレポートの出力先 |
+
+変種の spec は、カンマでつないだ `KEY=VALUE` の組です。次の2つのキーだけは決まった意味を持ちます。
+
+| キー | 意味 |
+|---|---|
+| `args` | `bajutsu run` への追加引数 |
+| `cmd` | `bajutsu` を起動するコマンドの置き換え。別の worktree の `bajutsu` を走らせられる |
+
+それ以外のキーは環境変数になります。値にカンマは含められません。すべての spec は、最初の計測より前に検査します。書き間違いは数秒で止まります。
+
+```bash
+make step-bench ARGS="... --variant dump= --variant traverse=BAJUTSU_ADB_TREE_READ=traverse"
+```
+
+ウォームアップを最初に回します。続いて、決まった順で変種を交互に実行します。2つの変種が、同じデバイスのドリフトを受けます。シナリオが通らなかった回は標本から外し、レポートにその回数を載せます。
+
+出力先に `bench.md` と `bench.json` を書きます。ステップ、ドライバ呼び出し、トランスポートの往復ごとに、次の値を載せます。
+
+| 値 | 意味 |
+|---|---|
+| `n` | 標本数 |
+| `p50`、`p90` | 中央値と 90 パーセンタイル |
+| 最小、最大 | 最小と最大の標本 |
+| `ci95` | 中央値の区間。固定シードのブートストラップで求める |
+
+変種が2つのときは、中央値の比とその区間の表も付きます。区間が 1.0 を含む差は、ノイズの範囲内と表示します。
+
+各変種のコミット、実行したマシン、デバイス、シナリオファイルのハッシュも記録します。web バックエンドはドライバトレースを書かないため、レポートにはステップの所要時間だけが載ります。
+
 ## `doctor`
 
 **実行可能ゲート**と、現在画面の **規約充足度スコア**（AI 非依存。[configuration](configuration.md#doctor規約充足度スコア)）。
