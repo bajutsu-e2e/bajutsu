@@ -19,7 +19,7 @@
 
 server は、この情報をすでに workers テーブルに持っており、job の routing に使っています。ただし、
 テーブルを運用者に見せるページはなく、読み出す route もありません。Worker が動いているかを知りたい admin は、
-`/metrics` の出力を読むしかありません。あるいは、queued のまま動かない job から推測します。
+`/metrics` の出力を読むか、queued のまま動かない job から推測するしかありません。
 
 タブは admin だけに見せます。Worker はどの org にも属さず、capability にはそれを動かす
 マシンが現れるためです。
@@ -53,7 +53,7 @@ job が queued のまま動かないとき、admin は 3 つの場合を区別�
 3 つ目は、すべての Worker が使用中の場合です。確かめるには、各 Worker のマシンにログインするしかありません。
 
 本項目の出荷後は、admin が Workers タブを開き、1 つの表から答えを読み取れます。誤った platform で起動した Worker は、
-誤った capability を表示します。落ちた Worker は、行が lease timeout を過ぎると表から消えます。
+誤った capability を表示します。落ちた Worker は、行が lease timeout を過ぎたあとの次の取得で、表から消えます。
 
 結果は 2 か所で確認できます。タブには、`bajutsu_unroutable_jobs` が live と数えるのと同じ Worker が並びます。
 admin 以外の role には、タブは表示されず、route は 403 を返します。
@@ -119,7 +119,8 @@ token には `machine:<id>` と、接続中の device の family が入ります
 
 パスは意図して複数形にします。Worker の protocol は `/api/worker/` の下にあり、共有の Worker token で認証します。
 `_is_worker_route` は、末尾のスラッシュを含めてこの接頭辞に一致させます。新しいパスは一致しません。
-サインイン済みの運用者は新しい route に届き、Worker の token は届きません。
+サインイン済みの運用者は新しい route に届きます。GitHub OAuth を設定した後は、Worker の token は届きません。
+トークン 1 つで運用する構成では、共有 token が全 endpoint に届きます。`/api/orgs` と同じ扱いです。
 
 queue を持たない server には workers テーブルがありません。その場合、route は、store のない `/api/orgs` と
 同じ拒否を返します。
@@ -132,10 +133,12 @@ boot の読み出しの capability ブロックには、`orgs` の項目に倣�
 
 タブは Orgs タブに倣います。トップバーには、初期状態で隠したボタンを加えます。新しいセクションには、
 更新ボタンと表を置きます。新しい ES モジュール `serve.workers.mjs` が一覧を取得して描画します。
+モジュールは、Worker の id と token を、ほかのモジュールと同じ `esc` ヘルパーでエスケープします。
+どちらの値も Worker 自身の lease body から届き、server は文字列化するだけだからです。
 ほかのセクションと同じく、すべてのセクションの評価が終わった後に、エントリモジュールがこのモジュールの
 init 関数を呼びます。
 
-タブは、開いたときに一覧を取得します。更新ボタンを押すと、もう一度取得します。ページは poll しません。
+タブは、開いたときに一覧を取得します。更新ボタンを押すと、もう一度取得します。ボタンの隣に取得時刻を表示するので、止まった経過時間が live に見えることはありません。ページは poll しません。
 admin がこのページを読むのは、その場の 1 つの問いに答えるためです。
 
 各行には 4 つの列があります。

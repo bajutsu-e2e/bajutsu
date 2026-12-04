@@ -18,8 +18,8 @@ This item adds a Workers tab to the serve web UI. The tab lists every worker tha
 Each row shows the worker's capabilities, its last poll, and the jobs it holds.
 
 The server already keeps this data in its workers table and uses it to route jobs. No page and no
-route shows the table to an operator. An admin who wants to know whether a worker is running must
-read the `/metrics` output. The other way is to guess from a job that stays queued.
+route shows the table to an operator. An admin who wants to know whether a worker runs reads the `/metrics` output.
+The alternative is a guess from a job that stays queued.
 
 The tab is for admins alone. A worker belongs to no org, and its capabilities name the machine
 that runs it.
@@ -55,7 +55,7 @@ worker is busy. The admin has to log in to each worker machine to find out.
 
 Once this item ships, an admin opens the Workers tab and reads the answer from one table. A worker
 that started with the wrong platform shows the wrong capabilities. A worker that crashed
-disappears when its row ages past the lease timeout.
+leaves the table at the next fetch, once its row ages past the lease timeout.
 
 A reader can check the result in two places. The tab lists the same workers that
 `bajutsu_unroutable_jobs` counts as live. A non-admin role receives neither the tab nor the route.
@@ -121,8 +121,9 @@ tenant owns. The tokens include `machine:<id>` and the connected device families
 
 The path is plural on purpose. The worker protocol lives under `/api/worker/`, and a shared worker
 token authenticates it. The function `_is_worker_route` matches that prefix with its trailing
-slash. The new path does not match it. A signed-in operator reaches the new route. A worker
-token does not.
+slash. The new path does not match it. A signed-in operator reaches the new route. With GitHub
+OAuth set up, a worker token does not. A single-token deployment differs. There the shared
+token still reaches every endpoint, as it already does for `/api/orgs`.
 
 A server without a queue has no workers table. The route answers there with the same refusal that
 `/api/orgs` gives without a store.
@@ -135,10 +136,13 @@ either is missing. The page asks for the list when the entry says the list is av
 
 The tab follows the Orgs tab. The top bar gains a button that stays hidden by default. A new section
 holds a refresh button and a table. A new ES module, `serve.workers.mjs`, fetches the list and
-renders it. The entry module calls its init function. It does so after every section
-has evaluated, as for the other sections.
+renders it. The module escapes the worker id and every token with the `esc` helper that the other
+modules use. Both values come from a worker's own lease body, which the server merely stringifies.
+The entry module calls its init function. It does so after every section has evaluated, as for the
+other sections.
 
-The tab fetches the list when it opens, and the refresh button fetches it again. The page does not
+The tab fetches the list when it opens, and the refresh button fetches it again. The page shows
+the time of the fetch beside the button, so a frozen age never reads as live. The page does not
 poll. An admin reads it to answer one question at a time.
 
 Each row has four columns:
