@@ -1,11 +1,11 @@
-# Modals — the "Open config" and "Settings" overlays open and close, and the Settings AI provider
-# requires an explicit choice. Fully deterministic: the SPA toggles each modal via the `hidden`
-# attribute, and the provider selector starts on its placeholder (no default), so its value is
+# Modals — the "Open config" overlay opens and closes, and the Settings screen's AI provider
+# requires an explicit choice. Fully deterministic: the SPA toggles the modal and the screen via the
+# `hidden` attribute, and the provider selector starts on its placeholder (no default), so its value is
 # empty, the API-key section shows, and the Bedrock fields stay hidden — all checkable
 # deterministically.
 description: >-
-  Modals — open and close the config file browser and the Settings panel, and assert the Settings
-  AI provider is not pre-selected (the user must pick one explicitly).
+  Modals — open and close the config file browser, open the Settings screen and leave it with Back,
+  and assert the Settings AI provider is not pre-selected (the user must pick one explicitly).
 scenarios:
   - name: the config file browser opens and closes
     description: Open the "Open config" modal, see the browser chrome, then close it.
@@ -25,8 +25,8 @@ scenarios:
     description: Open Settings; with no provider picked, no provider-specific config shows (the API-key section and the Bedrock fields stay hidden) and Save is rejected with a prompt to choose one.
     steps:
       - tap: { id: nav.settings }
-      - wait: { for: { id: settings.close }, timeout: 5 }
-      - tap: { id: settings.tab-ai }   # Settings opens on Config (BE-0555)
+      - wait: { for: { id: view.settings }, timeout: 5 }
+      - tap: { id: settings.tab-ai }   # Settings opens on Config
       - assert:
           - exists: { id: settings.provider }
           - exists: { id: settings.apikey-section, negate: true }   # no provider picked → no config block shows
@@ -40,7 +40,8 @@ scenarios:
       - assert:
           # no default: Save refuses until the user explicitly picks a provider
           - label: { sel: { id: settings.status }, contains: "select an AI provider" }
-      - tap: { id: settings.close }
-      - wait: { until: { gone: { id: settings.modal } }, timeout: 5 }
+      - tap: { id: nav.back }
+      - wait: { until: { gone: { id: view.settings } }, timeout: 5 }
     expect:
-      - exists: { id: settings.modal, negate: true }
+      - exists: { id: view.settings, negate: true }
+      - exists: { id: view.evidence }   # Back returns to the screen Settings was opened from

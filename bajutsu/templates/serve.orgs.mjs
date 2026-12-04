@@ -9,7 +9,7 @@
 // hides the tab otherwise; a non-list answer from `/api/orgs` stays the fallback for a role that
 // changed after boot (issue 1721). The body only defines; the entry module (serve.author.mjs)
 // calls initOrgsView() once every section has evaluated.
-import {$, esc, postJSON, setStatus, getJSON, unavailableReason} from './serve.core.mjs';
+import {$, esc, postJSON, setStatus, getJSON, unavailableReason, screenSectionsChanged} from './serve.core.mjs';
 
 // The last list `/api/orgs` returned, so the edit form can prefill from what the server actually
 // holds rather than from what the row happens to render.
@@ -89,12 +89,13 @@ function openMembership(slug) {
 // non-array answer still hides the tab: the flag was read at boot and a role can change under it,
 // and the server, not the page, stays the authority on what this caller may see.
 async function loadOrgs() {
-  const tab = document.querySelector('#settingsmodal [data-settab="orgs"]');
+  const tab = document.querySelector('#view-settings [data-section="orgs"]');
   const blocked = unavailableReason('orgs');
   const list = blocked ? null : await getJSON('/api/orgs', null);
   const allowed = Array.isArray(list);
   orgsCache = allowed ? list : [];
   if (tab) tab.hidden = !allowed;
+  screenSectionsChanged();  // an address that asked for Orgs before this answered opens it now
   renderOrgsView();
 }
 

@@ -27,6 +27,25 @@ function parseGroupQuery(search){
   return q.get('tab')==='history'&&RUN_ID.test(group)?group:null;
 }
 
+// The Settings or Admin entry a query string names (?tab=settings&section=ai), or null when it names
+// neither screen. The section is only checked for shape here: which sections exist, and which this
+// role may see, is the screen's own markup, so the screen falls back to its first visible entry when
+// the named one is absent or hidden.
+const SCREENS=['settings','admin'];
+const SECTION=/^[a-z][a-z-]*$/;
+function parseScreenQuery(search){
+  const q=new URLSearchParams(search);
+  const screen=q.get('tab')||'';
+  if(!SCREENS.includes(screen))return null;
+  const section=q.get('section')||'';
+  return {screen,section:SECTION.test(section)?section:null};
+}
+function screenQuery(screen,section){
+  const q=new URLSearchParams({tab:screen});
+  if(section)q.set('section',section);
+  return '?'+q.toString();
+}
+
 function shareQuery({run,scenario,step,org,compare}){
   const q=new URLSearchParams({tab:'evidence',run});
   if(scenario)q.set('scenario',scenario);
@@ -55,4 +74,4 @@ function takeReturnQuery(storage,{pathname,search}){
   return stored&&stored.startsWith('?')&&pathname==='/'&&!search?stored:null;
 }
 
-export {parseGroupQuery, parseShareQuery, shareQuery, shareUrl, stashReturnQuery, takeReturnQuery};
+export {parseGroupQuery, parseScreenQuery, parseShareQuery, screenQuery, shareQuery, shareUrl, stashReturnQuery, takeReturnQuery};

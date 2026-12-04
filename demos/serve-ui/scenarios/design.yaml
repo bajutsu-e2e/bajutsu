@@ -1,18 +1,18 @@
-# Design tab of Settings (BE-0553) — the token reference page. It reads the live token contract and
+# Design entry of the Admin screen (BE-0553) — the token reference page. It reads the live token contract and
 # paints each token with the active theme's own value, so it needs no scenario-specific state and no bound
 # config beyond the one every serve-ui run already has. Deterministic: the page is static markup
 # built from /api/themecontract, checked by the presence of its sections and by a count of each
 # group's token samples, because a section renders even with zero tokens.
 description: >-
-  Design — the Settings tab lists every token group of the design-token contract, one section each,
+  Design — the Admin screen's Design entry lists every token group of the design-token contract, one section each,
   and the component catalog: every component in every state, once per registered theme.
 scenarios:
   - name: the design tab lists the token groups
-    description: Open Settings → Design and check that each token section renders with a sample token.
+    description: Open Admin › Design and check that each token section renders with a sample token.
     steps:
-      - tap: { id: nav.settings }
-      - wait: { for: { id: settings.tab-design }, timeout: 5 }
-      - tap: { id: settings.tab-design }
+      - tap: { id: nav.admin }
+      - wait: { for: { id: admin.tab-design }, timeout: 5 }
+      - tap: { id: admin.tab-design }
       - wait: { for: { id: design.colors }, timeout: 10 }
       - assert:
           - exists: { id: design.status }
@@ -31,12 +31,12 @@ scenarios:
       - exists: { id: design.error, negate: true }
   - name: the design tab renders the component catalog
     description: >-
-      Open Settings → Design and check that each catalog group renders, that every component is
+      Open Admin › Design and check that each catalog group renders, that every component is
       drawn, and that each is drawn in every state under both built-in themes.
     steps:
-      - tap: { id: nav.settings }
-      - wait: { for: { id: settings.tab-design }, timeout: 5 }
-      - tap: { id: settings.tab-design }
+      - tap: { id: nav.admin }
+      - wait: { for: { id: admin.tab-design }, timeout: 5 }
+      - tap: { id: admin.tab-design }
       - wait: { for: { id: design.group-actions }, timeout: 10 }
       - assert:
           - exists: { id: design.group-status }

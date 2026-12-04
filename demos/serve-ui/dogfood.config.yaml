@@ -8,7 +8,7 @@ targets:
     subject:
       url: "http://127.0.0.1:8799/"
       # The data-testid namespaces the WebUI exposes (the web equivalent of accessibility ids).
-      idNamespaces: [nav, view, record, replay, evidence, report, crawl, author, stats, coverage, settings, config, upload]
+      idNamespaces: [nav, view, record, replay, evidence, report, crawl, authoring, insights, stats, coverage, settings, admin, config, upload]
     # Bring up the inner serve (the WebUI under test) on :8799 for the run, then tear it down — so
     # the run needs no hand-started server. The start script reuses a server already answering
     # :8799 untouched, and hands its process id to the teardown through $BAJUTSU_OUTPUT, so only a

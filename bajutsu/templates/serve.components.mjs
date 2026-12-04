@@ -17,6 +17,13 @@ const field=(tag,inner)=>s=>tag==='input'
   ?`<input class="bj-input${m(s)}" type="text" value="${s==='error'?'':'checkout'}" placeholder="name"${dis(s)}>`
   :`<${tag} class="bj-input${m(s)}"${dis(s)}>${inner}</${tag}>`;
 
+// The list-and-detail layout of the Settings, Admin, and Insights screens. `hidden` drops an entry the
+// way a role-gated one is dropped (no gap); `narrow` draws the stacked phone layout with an entry open.
+const listDetail=s=>{
+  const item=(label,sel,hid)=>`<button type="button" class="bj-md-item${sel?' is-selected':''}" role="tab" aria-selected="${sel}"${hid?' hidden':''}>${esc(label)}</button>`;
+  return `<div class="bj-md${s==='narrow'?' is-narrow is-detail':''}" style="min-width:16rem"><div class="bj-md-list" role="tablist" aria-orientation="vertical">${item('Config',true)}${item('AI',false)}${item('Orgs',false,s==='hidden')}${item('Theme',false)}</div><div class="bj-md-detail"><button type="button" class="bj-link bj-md-back">Back to list</button><p>Bound config</p></div></div>`;
+};
+
 const BASIC=['normal','hover','focus','inactive'];
 const FIELD=['normal','hover','focus','inactive','error'];
 
@@ -52,6 +59,7 @@ const CATALOG=[
 
   {id:'pane',group:'Layout',label:'Pane',tokens:['--acc','--line','--radius-lg','--card','--fs-sm','--sp-2','--sp-4','--mut'],cls:['bj-pane','bj-pane-head','bj-pane-body'],states:['normal','focus'],render:s=>`<div class="bj-pane${m(s)}" tabindex="0"><div class="bj-pane-head">Log</div><div class="bj-pane-body">12 lines</div></div>`},
   {id:'divider',group:'Layout',label:'Divider',tokens:['--line','--radius-sm','--acc'],cls:['bj-divider'],states:['normal','hover'],render:s=>`<div class="bj-divider${m(s)}" role="separator"></div>`},
+  {id:'list-detail',group:'Layout',label:'List and detail',tokens:['--sp-5','--sp-1','--sp-4','--line','--fs-sm','--radius-sm','--mut','--sp-2','--fg','--bg2','--acc'],cls:['bj-md','bj-md-list','bj-md-item','bj-md-detail','bj-md-back'],states:['normal','hidden','narrow'],render:listDetail},
   {id:'tile-grip',group:'Layout',label:'Tile grip',tokens:['--sp-3','--mut','--line','--radius-sm','--acc'],cls:['bj-grip'],states:['normal','hover'],render:s=>`<span class="bj-grip${m(s)}" aria-label="Move pane">⠿</span>`},
 
   {id:'modal',group:'Overlay',label:'Modal',tokens:['--scrim','--sp-5','--radius-md','--card','--line','--radius-lg','--fs-sm','--sp-3'],cls:['bj-scrim','bj-modal','bj-modal-head'],states:['normal'],render:()=>`<div class="bj-scrim"><div class="bj-modal"><div class="bj-modal-head">Open config</div><p>Pick a config file to bind.</p></div></div>`},

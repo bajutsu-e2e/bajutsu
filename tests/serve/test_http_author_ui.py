@@ -43,15 +43,15 @@ def _author_js(tmp_path: Path) -> str:
 
 def test_author_tab_button_exists(tmp_path: Path) -> None:
     text = _index_text(tmp_path)
-    assert 'data-view="author"' in text
-    assert 'data-testid="nav.author"' in text
-    assert ">Author</button>" in text
+    assert 'data-view="authoring"' in text
+    assert 'data-testid="nav.authoring"' in text
+    assert ">Authoring</button>" in text
 
 
 def test_author_view_exists(tmp_path: Path) -> None:
     text = _index_text(tmp_path)
-    assert 'id="view-author"' in text
-    assert 'data-testid="view.author"' in text
+    assert 'id="view-authoring"' in text
+    assert 'data-testid="view.authoring"' in text
 
 
 def test_old_capture_editor_tabs_removed(tmp_path: Path) -> None:
@@ -75,11 +75,11 @@ def test_old_capture_editor_tabs_removed(tmp_path: Path) -> None:
 
 def test_author_has_mode_switcher(tmp_path: Path) -> None:
     text = _index_text(tmp_path)
-    assert 'data-testid="author.mode"' in text
+    assert 'data-testid="authoring.mode"' in text
     for mode in ("capture", "edit", "enrich"):
         assert f'data-mode="{mode}"' in text, mode
         # The per-mode testids are the stable hooks an E2E scenario clicks to switch mode.
-        assert f'data-testid="author.mode-{mode}"' in text, mode
+        assert f'data-testid="authoring.mode-{mode}"' in text, mode
 
 
 def test_author_mode_visibility_mechanism_ships(tmp_path: Path) -> None:
@@ -124,7 +124,7 @@ def test_author_has_viewswitch(tmp_path: Path) -> None:
     first-class tile pane rather than a card stacked inside the form column.
     """
     text = _index_text(tmp_path)
-    assert 'data-testid="author.switch"' in text
+    assert 'data-testid="authoring.switch"' in text
     for pane in ("form", "yaml", "screen", "steps"):
         assert f'data-pane="{pane}"' in text, pane
 
@@ -160,8 +160,8 @@ def test_author_edit_mode_live_session_controls(tmp_path: Path) -> None:
     for el in (
         'id="au-live-start"',
         'id="au-live-stop"',
-        'data-testid="author.live-start"',
-        'data-testid="author.live-stop"',
+        'data-testid="authoring.live-start"',
+        'data-testid="authoring.live-stop"',
     ):
         assert el in text, el
     # The controls belong to the Edit mode group, so setMode reveals them only in Edit.
@@ -248,9 +248,9 @@ def test_author_js_wires_codegen(tmp_path: Path) -> None:
 
 
 def test_author_registered_in_tiling_specs(tmp_path: Path) -> None:
-    """The tiler's SPECS lists view-author with the editor as its own pane (BE-0263)."""
+    """The tiler's SPECS lists view-authoring with the editor as its own pane (BE-0263)."""
     text = _author_js(tmp_path)
-    assert "'view-author'" in text
+    assert "'view-authoring'" in text
     # The four panes the spec addresses, each by the selector the tiler grabs.
     assert ".rec-stack .yamlpanel" in text
     assert ".rec-stack .au-steps-card" in text
@@ -277,12 +277,12 @@ def test_tiling_follows_the_narrow_tier_across_resizes(tmp_path: Path) -> None:
 
 
 def test_author_is_block_level_for_tiling(tmp_path: Path) -> None:
-    """The fixed #view-author grid is gone; it is block-level like the other tiled views, so
+    """The fixed #view-authoring grid is gone; it is block-level like the other tiled views, so
     the tiler's .tile-root fills the <main> (BE-0263)."""
     text = _index_text(tmp_path)
-    assert "#view-author:not([hidden])" in text
+    assert "#view-authoring:not([hidden])" in text
     # The old bespoke fixed-column grid must not linger.
-    assert "#view-author{grid-template-columns" not in text
+    assert "#view-authoring{grid-template-columns" not in text
 
 
 # ---------------------------------------------------------------------------

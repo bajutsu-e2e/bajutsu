@@ -26,14 +26,16 @@
           serve.core.mjs only when serve runs from a Git checkout and the caller may see them
           (admin-gated on a shared deployment). -#}
       <span class="appversion" id="appversion" data-testid="nav.app-version" hidden></span>
-      {#- The Settings entry (BE-0555): everything touched once in a while — the config, the AI provider,
-          secrets, the server, orgs, and the theme — lives behind it, so the tabs below carry only the
-          five daily screens. -#}
+      {#- Two full screens outside the five daily tabs. Settings holds the choices a user makes about
+          their own work (config, AI provider, secrets, orgs, theme). Admin describes the running server
+          and the interface (server, design tokens, theme editor). Admin shows to every role: each entry
+          keeps its own gate, so hiding the button would hide the server facts a viewer reads today. -#}
       <div class="brandctrls">
-        <button class="cfgbtn" id="opensettings" data-testid="nav.settings">Settings</button>
+        <button class="cfgbtn" id="opensettings" data-screen="settings" data-testid="nav.settings">Settings</button>
+        <button class="cfgbtn" id="openadmin" data-screen="admin" data-testid="nav.admin">Admin</button>
       </div>
     </div>
-    <div class="toptabs">
+    <div class="toptabs" id="toptabs">
       {#- Config controls come first so, once the header no longer fits one line, this (smaller)
           group is what stays on the shared first row while .viewtabs (the view tabs, a wider group)
           wraps onto its own second row as a whole — never interleaved button-by-button. -#}
@@ -61,12 +63,17 @@
             as it did. -#}
         <select class="projectsw" id="labelsw" data-testid="nav.label" aria-label="run-history label" hidden></select>
       </div>
-      <div class="viewtabs">
-        {#- Five daily screens (BE-0555). Evidence is the screen the Web UI opens on (BE-0554). Run and
-            Insights each group several views, switched by the sub-bar below the tabs. -#}
+      {#- Takes the tab row's place while Settings or Admin is open; the config controls above stay. -#}
+      <div class="screenbar" id="screenbar" data-testid="nav.screenbar" hidden>
+        <button class="cfgbtn" id="screenback" type="button" data-testid="nav.back">&larr; Back</button>
+        <span class="screentitle" id="screentitle" data-testid="nav.screen-title"></span>
+      </div>
+      <div class="viewtabs" id="viewtabs">
+        {#- Five daily screens (BE-0555). Evidence is the screen the Web UI opens on (BE-0554). Run groups
+            three modes, switched by the sub-bar below the tabs; Insights lists its sections on the left. -#}
         <button class="toptab active" data-view="evidence" data-testid="nav.evidence">Evidence</button>
         <button class="toptab" data-view="run" data-testid="nav.run">Run</button>
-        <button class="toptab" data-view="author" data-testid="nav.author">Author</button>
+        <button class="toptab" data-view="authoring" data-testid="nav.authoring">Authoring</button>
         <button class="toptab" data-view="insights" data-testid="nav.insights">Insights</button>
         {#- Trash (BE-0239): soft-deleted runs, restorable within the retention window. Always offered —
             run deletion is available on every deployment. -#}
@@ -77,15 +84,6 @@
         <button class="subtab active" data-view="replay" data-testid="nav.replay">Run</button>
         <button class="subtab" data-view="record" data-testid="nav.record">Record</button>
         <button class="subtab" data-view="crawl" data-testid="nav.crawl">Crawl</button>
-      </div>
-      {#- The Insights screen's section switch. Comparison shows whenever the bound config declares
-          more than one target. -#}
-      <div class="subtabs" data-group="insights" data-testid="nav.insights-sections" hidden>
-        <button class="subtab active" data-view="stats" data-testid="nav.stats">Stats</button>
-        <button class="subtab" data-view="flaky" data-testid="nav.flaky">Flaky</button>
-        <button class="subtab" data-view="coverage" data-testid="nav.coverage">Coverage</button>
-        <button class="subtab" data-view="metrics" data-testid="nav.metrics" hidden>Comparison</button>
-        <button class="subtab" data-view="usage" data-testid="nav.usage">Usage</button>
       </div>
     </div>
   </div>
@@ -463,8 +461,8 @@
      Unifies the former Capture (BE-0012) and Editor (BE-0013) tabs and the Enrich panel
      (BE-0014). The mode switcher below picks what a click on the shared screenshot does;
      switching mode never reloads the scenario or drops unsaved YAML edits. -->
-<main id="view-author" data-testid="view.author" data-pane="form" hidden>
-  <div class="viewswitch" role="tablist" data-testid="author.switch">
+<main id="view-authoring" data-testid="view.authoring" data-pane="form" hidden>
+  <div class="viewswitch" role="tablist" data-testid="authoring.switch">
     <button class="vstab active" data-pane="form">Form</button>
     <button class="vstab" data-pane="yaml">YAML</button>
     <button class="vstab" data-pane="screen">Screen</button>
@@ -473,19 +471,19 @@
 
   <div class="left" data-pane="form">
     <!-- Mode switcher: a button row, not tabs — distinct from the top-level nav above. -->
-    <div class="modeswitch" role="tablist" data-testid="author.mode">
-      <button class="modetab active" data-mode="capture" data-testid="author.mode-capture">Capture</button>
-      <button class="modetab" data-mode="edit" data-testid="author.mode-edit">Edit</button>
-      <button class="modetab" data-mode="enrich" data-testid="author.mode-enrich">Enrich</button>
+    <div class="modeswitch" role="tablist" data-testid="authoring.mode">
+      <button class="modetab active" data-mode="capture" data-testid="authoring.mode-capture">Capture</button>
+      <button class="modetab" data-mode="edit" data-testid="authoring.mode-edit">Edit</button>
+      <button class="modetab" data-mode="enrich" data-testid="authoring.mode-enrich">Enrich</button>
     </div>
     <div class="card au-controls-card">
       <div class="panel" id="panel-author">
-        <label>Target</label><select id="au-target" data-testid="author.target"></select>
+        <label>Target</label><select id="au-target" data-testid="authoring.target"></select>
         <!-- Scenario + run selection: Edit / Enrich load an existing scenario; Capture starts fresh. -->
         <div class="au-loadrow">
-          <label>Scenario</label><select id="au-scenario" data-testid="author.scenario"></select>
-          <label>Run</label><select id="au-run" data-testid="author.run"></select>
-          <button class="run" id="au-load" data-testid="author.load" data-idle="Load">Load</button>
+          <label>Scenario</label><select id="au-scenario" data-testid="authoring.scenario"></select>
+          <label>Run</label><select id="au-run" data-testid="authoring.run"></select>
+          <button class="run" id="au-load" data-testid="authoring.load" data-idle="Load">Load</button>
         </div>
         <!-- Capture-only: what a screenshot click records. -->
         <div class="au-cap">
@@ -516,30 +514,30 @@
       <div class="yamlhead">
         <span class="ttl">Scenario YAML</span>
         <!-- Determinism audit badge (BE-0145): the static stability grade of the live YAML. -->
-        <span class="grade-badge" id="au-grade" data-testid="author.grade" hidden></span>
+        <span class="grade-badge" id="au-grade" data-testid="authoring.grade" hidden></span>
         <div class="yaml-actions">
-          <button class="savebtn au-enrich" id="au-enrich" data-testid="author.enrich" disabled>Enrich</button>
+          <button class="savebtn au-enrich" id="au-enrich" data-testid="authoring.enrich" disabled>Enrich</button>
           <!-- codegen destination — only the emit valid for the target's backend is offered (BE-0137). -->
-          <select class="codegen-emit" id="au-emit" data-testid="author.emit" aria-label="codegen destination" title="codegen destination"></select>
-          <button class="savebtn" id="au-codegen" data-testid="author.codegen" disabled>Generate code</button>
-          <button class="savebtn" id="au-save" data-testid="author.save" disabled>Save</button>
+          <select class="codegen-emit" id="au-emit" data-testid="authoring.emit" aria-label="codegen destination" title="codegen destination"></select>
+          <button class="savebtn" id="au-codegen" data-testid="authoring.codegen" disabled>Generate code</button>
+          <button class="savebtn" id="au-save" data-testid="authoring.save" disabled>Save</button>
         </div>
       </div>
       <div class="yamledit">
         <div class="yamlgutter" id="au-gutter" aria-hidden="true"><div class="yamlgutter-inner" id="au-gutter-inner"></div></div>
-        <textarea id="au-yaml" class="yaml" data-testid="author.yaml" placeholder="Capture a flow or load a scenario to edit its YAML here." spellcheck="false"></textarea>
+        <textarea id="au-yaml" class="yaml" data-testid="authoring.yaml" placeholder="Capture a flow or load a scenario to edit its YAML here." spellcheck="false"></textarea>
         <div class="yamlcomplete" id="au-complete" hidden></div>
         <div class="yamlhover" id="au-hover" hidden></div>
       </div>
-      <div class="au-problems" id="au-problems" data-testid="author.problems" hidden></div>
+      <div class="au-problems" id="au-problems" data-testid="authoring.problems" hidden></div>
       <!-- Determinism findings (BE-0145): timeout-less waits, coordinate gestures, off-ladder selectors. -->
-      <div class="au-audit" id="au-audit" data-testid="author.audit" hidden></div>
+      <div class="au-audit" id="au-audit" data-testid="authoring.audit" hidden></div>
       <div class="enrich-panel" id="au-enrich-panel" hidden>
         <div class="enrich-head">
           <span class="ttl">Proposed assertions</span>
           <span class="enrich-actions">
-            <button class="savebtn enrich-accept" id="au-enrich-accept" data-testid="author.enrich-accept">Accept</button>
-            <button class="savebtn enrich-dismiss" id="au-enrich-dismiss" data-testid="author.enrich-dismiss">Dismiss</button>
+            <button class="savebtn enrich-accept" id="au-enrich-accept" data-testid="authoring.enrich-accept">Accept</button>
+            <button class="savebtn enrich-dismiss" id="au-enrich-dismiss" data-testid="authoring.enrich-dismiss">Dismiss</button>
           </span>
         </div>
         <div class="enrich-note" id="au-enrich-note"></div>
@@ -548,32 +546,32 @@
       <!-- codegen result: read-only view of the generated native test, with copy / download (BE-0137). -->
       <div class="codegen-panel" id="au-codegen-panel" hidden>
         <div class="codegen-head">
-          <span class="ttl" id="au-codegen-title" data-testid="author.codegen-filename">Generated code</span>
+          <span class="ttl" id="au-codegen-title" data-testid="authoring.codegen-filename">Generated code</span>
           <span class="codegen-actions">
-            <button class="savebtn" id="au-codegen-copy" data-testid="author.codegen-copy">Copy</button>
-            <button class="savebtn" id="au-codegen-download" data-testid="author.codegen-download">Download</button>
-            <button class="savebtn" id="au-codegen-close" data-testid="author.codegen-close">Close</button>
+            <button class="savebtn" id="au-codegen-copy" data-testid="authoring.codegen-copy">Copy</button>
+            <button class="savebtn" id="au-codegen-download" data-testid="authoring.codegen-download">Download</button>
+            <button class="savebtn" id="au-codegen-close" data-testid="authoring.codegen-close">Close</button>
           </span>
         </div>
-        <pre class="codegen-code" id="au-codegen-code" data-testid="author.codegen-code" tabindex="0"></pre>
+        <pre class="codegen-code" id="au-codegen-code" data-testid="authoring.codegen-code" tabindex="0"></pre>
       </div>
     </div>
     <div class="card au-screen-card" data-pane="screen">
       <!-- Capture-only: start / finish a live session. -->
       <div class="au-cap au-btnrow">
-        <button class="run" id="au-start" data-testid="author.start" data-idle="Start capture">Start capture</button>
-        <button class="run" id="au-finish" data-testid="author.finish" hidden>Finish &amp; save</button>
+        <button class="run" id="au-start" data-testid="authoring.start" data-idle="Start capture">Start capture</button>
+        <button class="run" id="au-finish" data-testid="authoring.finish" hidden>Finish &amp; save</button>
       </div>
       <!-- Edit-only: step navigation across the loaded run's screenshots. -->
       <div class="au-step-nav au-edit">
-        <button class="run au-nav-btn" id="au-prev" data-testid="author.prev" disabled>&larr; Prev</button>
+        <button class="run au-nav-btn" id="au-prev" data-testid="authoring.prev" disabled>&larr; Prev</button>
         <span class="au-step-label" id="au-step-label">No step loaded</span>
-        <button class="run au-nav-btn" id="au-next" data-testid="author.next" disabled>Next &rarr;</button>
+        <button class="run au-nav-btn" id="au-next" data-testid="authoring.next" disabled>Next &rarr;</button>
       </div>
       <!-- Edit-only: a live session to pick against the current screen with no prior run (BE-0262). -->
       <div class="au-live au-edit au-btnrow">
-        <button class="run" id="au-live-start" data-testid="author.live-start" data-idle="Start live session">Start live session</button>
-        <button class="run" id="au-live-stop" data-testid="author.live-stop" hidden>Stop session</button>
+        <button class="run" id="au-live-start" data-testid="authoring.live-start" data-idle="Start live session">Start live session</button>
+        <button class="run" id="au-live-stop" data-testid="authoring.live-stop" hidden>Stop session</button>
       </div>
       <div class="status" id="au-status"></div>
       <div class="au-screen-wrap" id="au-screen-wrap">
@@ -582,15 +580,27 @@
         <div class="au-feedback" id="au-feedback" hidden>
           <span class="au-rung" id="au-rung"></span>
           <span id="au-sel"></span>
-          <button class="savebtn au-edit" id="au-apply" data-testid="author.apply">Apply</button>
+          <button class="savebtn au-edit" id="au-apply" data-testid="authoring.apply">Apply</button>
         </div>
       </div>
     </div>
   </div>
 </main>
 
-<!-- ===== Stats (BE-0102): the read-only aggregate run-stats dashboard across the run history ===== -->
-<main id="view-stats" data-testid="view.stats" hidden>
+<!-- ===== Insights (BE-0555): five read-only analysis sections in one screen. The list on the left
+     picks the section; Comparison shows whenever the bound config declares more than one target. ===== -->
+<main id="view-insights" class="bj-md" data-testid="view.insights" hidden>
+  <nav class="bj-md-list" role="tablist" aria-orientation="vertical" aria-label="Insights sections" data-group="insights" data-testid="nav.insights-sections">
+    <button class="bj-md-item is-selected" type="button" role="tab" aria-selected="true" data-view="stats" data-testid="nav.stats">Stats</button>
+    <button class="bj-md-item" type="button" role="tab" aria-selected="false" data-view="flaky" data-testid="nav.flaky">Flaky</button>
+    <button class="bj-md-item" type="button" role="tab" aria-selected="false" data-view="coverage" data-testid="nav.coverage">Coverage</button>
+    <button class="bj-md-item" type="button" role="tab" aria-selected="false" data-view="metrics" data-testid="nav.metrics" hidden>Comparison</button>
+    <button class="bj-md-item" type="button" role="tab" aria-selected="false" data-view="usage" data-testid="nav.usage">Usage</button>
+  </nav>
+  <div class="bj-md-detail">
+    <button type="button" class="bj-link bj-md-back" data-testid="insights.back-to-list">Back to list</button>
+  <!-- ===== Stats (BE-0102): the read-only aggregate run-stats dashboard across the run history ===== -->
+  <div class="insightpanel" id="view-stats" data-testid="view.stats" hidden>
   <div class="card statscard">
     <div class="yamlhead">
       <span class="ttl">Run stats</span>
@@ -599,10 +609,10 @@
     </div>
     <div class="statshost" id="stats-host" data-testid="stats.host"><div class="empty" data-testid="stats.empty">Loading run stats…</div></div>
   </div>
-</main>
+  </div>
 
-<!-- ===== Flaky (BE-0220): the read-only ranked flaky-scenario surface across the run history ===== -->
-<main id="view-flaky" data-testid="view.flaky" hidden>
+  <!-- ===== Flaky (BE-0220): the read-only ranked flaky-scenario surface across the run history ===== -->
+  <div class="insightpanel" id="view-flaky" data-testid="view.flaky" hidden>
   <div class="card statscard">
     <div class="yamlhead">
       <span class="ttl">Flaky scenarios</span>
@@ -611,10 +621,10 @@
     </div>
     <div class="statshost" id="flaky-host" data-testid="flaky.host"><div class="empty" data-testid="flaky.empty">Loading flaky scenarios…</div></div>
   </div>
-</main>
+  </div>
 
-<!-- ===== Usage (BE-0195): the read-only AI token-usage & cost dashboard over the ledger ===== -->
-<main id="view-usage" data-testid="view.usage" hidden>
+  <!-- ===== Usage (BE-0195): the read-only AI token-usage & cost dashboard over the ledger ===== -->
+  <div class="insightpanel" id="view-usage" data-testid="view.usage" hidden>
   <div class="card statscard">
     <div class="yamlhead">
       <span class="ttl">AI usage</span>
@@ -623,10 +633,10 @@
     </div>
     <div class="statshost" id="usage-host" data-testid="usage.host"><div class="empty" data-testid="usage.empty">Loading AI usage…</div></div>
   </div>
-</main>
+  </div>
 
-<!-- ===== Coverage (BE-0146): the read-only E2E coverage map surfaced from `bajutsu coverage` ===== -->
-<main id="view-coverage" data-testid="view.coverage" hidden>
+  <!-- ===== Coverage (BE-0146): the read-only E2E coverage map surfaced from `bajutsu coverage` ===== -->
+  <div class="insightpanel" id="view-coverage" data-testid="view.coverage" hidden>
   <div class="card statscard">
     <div class="yamlhead">
       <span class="ttl">Coverage</span>
@@ -646,10 +656,10 @@
     </div>
     <div class="statshost" id="cov-host" data-testid="coverage.host"><div class="empty" data-testid="coverage.empty">Pick a target and compute the coverage map.</div></div>
   </div>
-</main>
+  </div>
 
-<!-- ===== Metrics (BE-0226, repointed by BE-0404): cross-target comparison — the org's targets side by side ===== -->
-<main id="view-metrics" data-testid="view.metrics" hidden>
+  <!-- ===== Metrics (BE-0226, repointed by BE-0404): cross-target comparison — the org's targets side by side ===== -->
+  <div class="insightpanel" id="view-metrics" data-testid="view.metrics" hidden>
   <div class="card statscard">
     <div class="yamlhead">
       <span class="ttl">Target comparison</span>
@@ -658,8 +668,9 @@
     </div>
     <div class="statshost" id="metrics-host" data-testid="metrics.host"><div class="empty" data-testid="metrics.empty">Loading target comparison…</div></div>
   </div>
+  </div>
+  </div>
 </main>
-
 
 <!-- ===== Trash (BE-0239): soft-deleted runs, restorable within the retention window; an admin can
      permanently delete one. Regular and crawl runs share the trash, so both appear here. ===== -->
@@ -807,26 +818,23 @@
   </div>
 </div>
 
-<!-- ===== Settings: AI provider + Claude API key (one panel) ===== -->
-<div class="modal" id="settingsmodal" data-testid="settings.modal" hidden>
-  <div class="fsbox">
-    <div class="fshead"><span class="ttl">Settings</span><button class="fsclose" id="settingsclose" data-testid="settings.close">&#10005;</button></div>
-    <!-- Two concerns, one modal: the AI provider an operator sets once per machine, and the scenario
-         secrets that vary with the bound config. The tab bar (same .tabs/.tab idiom as the Replay view)
-         shows one at a time; serve.core.mjs showSettingsTab() toggles the panels below. -->
-    <div class="tabs" role="tablist" data-testid="settings.tabs">
-      <button class="tab active" type="button" data-settab="config" data-testid="settings.tab-config">Config</button>
-      <button class="tab" type="button" data-settab="ai" data-testid="settings.tab-ai">AI</button>
-      <button class="tab" type="button" data-settab="secrets" data-testid="settings.tab-secrets">Secrets</button>
-      <button class="tab" type="button" data-settab="server" data-testid="settings.tab-server">Server</button>
-      {#- Orgs (BE-0375): admin-only and database-only. serve.orgs.mjs (loadOrgs) reveals the tab on
-          exactly that basis — whether `/api/orgs` answered with a list. #}
-      <button class="tab" type="button" data-settab="orgs" data-testid="settings.tab-orgs" hidden>Orgs</button>
-      <button class="tab" type="button" data-settab="theme" data-testid="settings.tab-theme">Theme</button>
-      {#- Design (BE-0553): the design-token reference, painted from the live contract. #}
-      <button class="tab" type="button" data-settab="design" data-testid="settings.tab-design">Design</button>
-    </div>
-    <div id="setpanel-config" data-testid="settings.panel-config">
+<!-- ===== Settings: the choices a user makes about their own work — the bound config, the AI
+     provider, scenario secrets, orgs, and the theme. A full screen, not a modal: it has an address
+     (?tab=settings&section=…), the browser's Back leaves it, and serve.core.mjs openScreen() drives
+     the list on the left and the panel on the right. ===== -->
+<main id="view-settings" class="bj-md screen" data-testid="view.settings" hidden>
+  <nav class="bj-md-list" role="tablist" aria-orientation="vertical" aria-label="Settings" data-testid="settings.tabs">
+    <button class="bj-md-item is-selected" type="button" role="tab" aria-selected="true" data-section="config" data-testid="settings.tab-config">Config</button>
+    <button class="bj-md-item" type="button" role="tab" aria-selected="false" data-section="ai" data-testid="settings.tab-ai">AI</button>
+    <button class="bj-md-item" type="button" role="tab" aria-selected="false" data-section="secrets" data-testid="settings.tab-secrets">Secrets</button>
+    {#- Orgs (BE-0375): admin-only and database-only. serve.orgs.mjs (loadOrgs) reveals the entry
+        on exactly that basis — whether `/api/orgs` answered with a list. #}
+    <button class="bj-md-item" type="button" role="tab" aria-selected="false" data-section="orgs" data-testid="settings.tab-orgs" hidden>Orgs</button>
+    <button class="bj-md-item" type="button" role="tab" aria-selected="false" data-section="theme" data-testid="settings.tab-theme">Theme</button>
+  </nav>
+  <div class="bj-md-detail">
+    <button type="button" class="bj-link bj-md-back" data-testid="settings.back-to-list">Back to list</button>
+<div id="setpanel-config" data-section-panel="config" data-testid="settings.panel-config">
     <div class="setsection">
       <div class="setlabel">Bound config</div>
       <div class="fshint">The config decides where each run's scenarios, binary, and secrets come from. Binding one stays an admin action.</div>
@@ -837,7 +845,7 @@
       <div class="fshint"><b>Open config</b> binds a config from Git, an uploaded bundle, or the server's file browser, and <b>Compose from artifacts</b> binds a config, a scenario tree, and a binary uploaded one at a time.</div>
     </div>
     </div><!-- /setpanel-config -->
-    <div id="setpanel-ai" data-testid="settings.panel-ai">
+<div id="setpanel-ai" data-section-panel="ai" data-testid="settings.panel-ai" hidden>
     <div class="setsection">
       <div class="setlabel">AI provider</div>
       <select id="provider" data-testid="settings.provider" class="keyinput">
@@ -915,7 +923,7 @@
       <span class="keystatus" id="setstatus" data-testid="settings.status"></span>
     </div>
     </div><!-- /setpanel-ai -->
-    <div id="setpanel-secrets" data-testid="settings.panel-secrets" hidden>
+<div id="setpanel-secrets" data-section-panel="secrets" data-testid="settings.panel-secrets" hidden>
     <!-- Scenario secrets (BE-0274): the ${secrets.X} names the bound config declares, each a masked
          write-once field. Populated by serve.core.mjs loadScenarioSecrets(). On its own tab now, the
          section always shows; #scnsecrets-empty stands in when the bound config declares none. -->
@@ -926,26 +934,7 @@
       <div id="scnsecrets-list" data-testid="settings.scnsecrets-list"></div>
     </div>
     </div><!-- /setpanel-secrets -->
-    <!-- Design (BE-0553): every token the active theme defines, drawn with the theme's own values. Its JS
-         ships as the serve.design.mjs ES module. -->
-    <div id="setpanel-design" data-testid="settings.panel-design" hidden>
-      <p class="muted">Every token the active theme defines, drawn with its own values. Switch the theme in the header to compare.</p>
-      <div id="design-content" data-testid="design.content"><p class="muted">Loading…</p></div>
-    </div>
-    <div id="setpanel-server" data-testid="settings.panel-server" hidden>
-    <!-- Server tab (BE-0318): a read-only view of how the running server is configured — deployment
-         mode, the bound config and its Git source, the backends this build can run, run storage /
-         retention / concurrency, the running version, and whether the bundled iOS test runner is
-         deployed. No inputs: populated by serve.core.mjs loadServerInfo() from GET /api/server, which
-         withholds host paths on a hosted deployment (BE-0108). The iOS runner row is the sharpest
-         value — its absence silently blocks every iOS Simulator run (BE-0290/BE-0292). -->
-    <div class="setsection" id="serverinfosection" data-testid="settings.serverinfo-section">
-      <div class="setlabel">Server</div>
-      <div class="fshint">How this running server is configured. Read-only &mdash; these values come from the launch command and environment; restart <code>serve</code> to change them.</div>
-      <div id="serverinfo-rows" data-testid="settings.serverinfo-rows"></div>
-    </div>
-    </div><!-- /setpanel-server -->
-<div id="setpanel-orgs" data-testid="settings.panel-orgs" hidden>
+<div id="setpanel-orgs" data-section-panel="orgs" data-testid="settings.panel-orgs" hidden>
   <div class="card statscard">
     <div class="yamlhead">
       <span class="ttl">Orgs</span>
@@ -966,9 +955,10 @@
     <div class="statshost" id="orgs-host" data-testid="orgs.host"><div class="empty" data-testid="orgs.empty">Loading orgs…</div></div>
   </div>
 </div><!-- /setpanel-orgs -->
-<div id="setpanel-theme" data-testid="settings.panel-theme" hidden>
+<div id="setpanel-theme" data-section-panel="theme" data-testid="settings.panel-theme" hidden>
     <div class="setsection">
       <div class="setlabel">Theme</div>
+      <div class="fshint">Your browser remembers the theme you pick here. To change a theme's colors and motion for everyone on this server, use <b>Admin &rsaquo; Theme editor</b>.</div>
       <div class="keyactions">
         {#- Theme picker (BE-0191 unit 3): replaces the old two-state toggle with a native <select> listing
             every registered theme (built-in + drop-in), grouped by dark/light kind. Options are rendered
@@ -991,13 +981,55 @@
             {%- endfor %}
           </select>
         </label>
-        <button class="cfgbtn" id="opentheme" title="Edit theme" data-testid="nav.open-theme">Edit theme</button>
       </div>
     </div>
     </div><!-- /setpanel-theme -->
-    <div class="fshint">Settings live in the running server's memory for this session only &mdash; <b>not written to disk</b>, so they reset when <code>serve</code> restarts. For values that survive restarts, set <code>ANTHROPIC_API_KEY</code> / <code>AWS_*</code> in your shell or a <code>.env</code> before launching <code>serve</code>.</div>
+    <div class="fshint" id="setmemnote">Settings live in the running server's memory for this session only &mdash; <b>not written to disk</b>, so they reset when <code>serve</code> restarts. For values that survive restarts, set <code>ANTHROPIC_API_KEY</code> / <code>AWS_*</code> in your shell or a <code>.env</code> before launching <code>serve</code>.</div>
   </div>
-</div>
+</main>
+
+<!-- ===== Admin: the running server and the interface itself — the server's configuration, the
+     design-token reference, and the theme editor. Every role may open it; each entry keeps the gate it
+     had (the server info withholds host paths on a hosted deployment, an upload still needs --themes). ===== -->
+<main id="view-admin" class="bj-md screen" data-testid="view.admin" hidden>
+  <nav class="bj-md-list" role="tablist" aria-orientation="vertical" aria-label="Admin" data-testid="admin.tabs">
+    <button class="bj-md-item is-selected" type="button" role="tab" aria-selected="true" data-section="server" data-testid="admin.tab-server">Server</button>
+    <button class="bj-md-item" type="button" role="tab" aria-selected="false" data-section="design" data-testid="admin.tab-design">Design</button>
+    <button class="bj-md-item" type="button" role="tab" aria-selected="false" data-section="theme-editor" data-testid="admin.tab-theme-editor">Theme editor</button>
+  </nav>
+  <div class="bj-md-detail">
+    <button type="button" class="bj-link bj-md-back" data-testid="admin.back-to-list">Back to list</button>
+<div id="setpanel-server" data-section-panel="server" data-testid="admin.panel-server">
+    <!-- Server tab (BE-0318): a read-only view of how the running server is configured — deployment
+         mode, the bound config and its Git source, the backends this build can run, run storage /
+         retention / concurrency, the running version, and whether the bundled iOS test runner is
+         deployed. No inputs: populated by serve.core.mjs loadServerInfo() from GET /api/server, which
+         withholds host paths on a hosted deployment (BE-0108). The iOS runner row is the sharpest
+         value — its absence silently blocks every iOS Simulator run (BE-0290/BE-0292). -->
+    <div class="setsection" id="serverinfosection" data-testid="admin.serverinfo-section">
+      <div class="setlabel">Server</div>
+      <div class="fshint">How this running server is configured. Read-only &mdash; these values come from the launch command and environment; restart <code>serve</code> to change them.</div>
+      <div id="serverinfo-rows" data-testid="admin.serverinfo-rows"></div>
+    </div>
+    </div><!-- /setpanel-server -->
+    <!-- Design (BE-0553): every token the active theme defines, drawn with the theme's own values. Its JS
+         ships as the serve.design.mjs ES module. -->
+    <div id="setpanel-design" data-section-panel="design" data-testid="admin.panel-design" hidden>
+      <p class="muted">Every token the active theme defines, drawn with its own values. Switch the theme in Settings to compare.</p>
+      <div id="design-content" data-testid="design.content"><p class="muted">Loading…</p></div>
+    </div>
+    <div id="setpanel-theme-editor" data-section-panel="theme-editor" data-testid="admin.panel-theme-editor" hidden>
+    <div class="setsection">
+      <div class="setlabel">Theme editor</div>
+      <div class="fshint">Edit a theme's colors and motion with a live preview. Save it as a draft in this browser, export it as a file, or upload it so every session on this server can pick it.</div>
+      <div class="keyactions">
+        <button class="cfgbtn" id="opentheme" title="Edit theme" data-testid="nav.open-theme">Open theme editor</button>
+      </div>
+    </div>
+    </div>
+  </div>
+</main>
+
 <!-- ===== Theme editor: create/edit themes with live preview (BE-0191 unit 6) ===== -->
 <div class="modal" id="thememodal" data-testid="theme.modal" hidden>
   <div class="fsbox">

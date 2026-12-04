@@ -302,7 +302,7 @@ function renderActions(){
   h+='<div class="evact-btns">'
     +(spot&&!lib.spot?`<button type="button" class="bj-btn bj-btn-default" id="ev-act-goto" data-testid="evidence.goto-failing">Go to the failing step</button>`:'')
     +`<button type="button" class="bj-btn bj-btn-default" id="ev-act-copy" data-testid="evidence.copy-link">Copy link${spot?' to this step':''}</button>`
-    +(spot?`<button type="button" class="bj-btn bj-btn-default" id="ev-act-author" data-testid="evidence.open-author">Open in Author</button>`:'')
+    +(spot?`<button type="button" class="bj-btn bj-btn-default" id="ev-act-author" data-testid="evidence.open-authoring">Open in Authoring</button>`:'')
     +`<a class="bj-btn bj-btn-default" data-testid="evidence.download" href="/runs/${esc(encodeURIComponent(lib.selected))}/archive.zip" download>Download .zip</a>`
     +'</div>';
   if(reviewOn()){

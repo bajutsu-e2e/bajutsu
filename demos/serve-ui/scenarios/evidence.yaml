@@ -31,7 +31,7 @@ scenarios:
     steps:
       - wait: { for: { id: evidence.failing-step, labelMatches: "Card number field not found" }, timeout: 10 }
       - tap: { label: "20250103-000000" }
-      - wait: { for: { id: evidence.open-author }, timeout: 10 }
+      - wait: { for: { id: evidence.open-authoring }, timeout: 10 }
     expect:
       - label: { sel: { id: evidence.actions }, contains: "main-1" }
       - exists: { id: evidence.goto-failing }
@@ -44,7 +44,7 @@ scenarios:
     steps:
       - wait: { for: { id: evidence.history, labelMatches: "20250103-000000" }, timeout: 10 }
       - tap: { label: "20250103-000000" }
-      - wait: { for: { id: evidence.open-author }, timeout: 10 }
+      - wait: { for: { id: evidence.open-authoring }, timeout: 10 }
       - tap: { id: evidence.review-mode }
       - wait: { for: { id: evidence.triage }, timeout: 10 }
       - tap: { id: evidence.review-mode }

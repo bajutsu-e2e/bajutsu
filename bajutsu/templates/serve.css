@@ -25,6 +25,11 @@ header .brand{font-weight:700}
    tabs always get their own row beneath the config controls — the header's third row, unless
    .brandrow itself wraps to two lines (see header .brandrow above), which pushes them down one. */
 .toptabs{display:flex;align-items:center;gap:.3rem;flex-wrap:wrap}
+/* In place of the view tabs while Settings or Admin is open: Back, then the screen's name. The config
+   controls and the org badge or switcher stay, since the screens act on that config and org. */
+.screenbar{display:flex;align-items:center;gap:.6rem;flex-basis:100%;border-top:1px solid var(--line);padding-top:.4rem}
+.screenbar[hidden],.viewtabs[hidden]{display:none}
+.screentitle{font-weight:700}
 /* Config controls (name, Open config, View, org switcher): one flex item so its buttons never
    interleave with the view tabs — which, per .viewtabs below, now always sit on their own row
    beneath it. flex-wrap stays nowrap here (own line as a single row) — it only turns on at the phone
@@ -90,7 +95,7 @@ main[hidden]{display:none}
    The :not([hidden]) keeps these id-level rules from overriding main[hidden]{display:none}. */
 /* position:relative anchors the tiler's double-buffered leave (BE-0191 unit 4): during a rebuild the
    outgoing .tile-root is held absolute over the view while it animates out (see initTiling rebuild). */
-#view-evidence:not([hidden]),#view-record:not([hidden]),#view-replay:not([hidden]),#view-crawl:not([hidden]),#view-author:not([hidden]){display:block;position:relative}
+#view-evidence:not([hidden]),#view-record:not([hidden]),#view-replay:not([hidden]),#view-crawl:not([hidden]),#view-authoring:not([hidden]){display:block;position:relative}
 .rec-stack{display:grid;grid-template-rows:var(--rec-top,1fr) var(--gw) 1fr;gap:0;height:100%;min-height:0}
 .rec-stack>.logpanel,.rec-stack>.yamlpanel{min-height:0;height:auto}
 /* Crawl view: config on the left, the live screen-map graph (+ progress log) filling the rest. */
@@ -473,6 +478,8 @@ textarea.yaml{flex:1;min-height:0;font-family:ui-monospace,SFMono-Regular,Menlo,
 /* Open-config control + its server-side file-browser modal. */
 .cfgbtn{background:var(--bg2);border:1px solid var(--line);color:var(--acc);padding:.3rem .8rem;font:inherit;font-weight:600;border-radius:8px;cursor:pointer}
 .cfgbtn:hover{color:var(--fg)}
+/* The Settings or Admin button of the screen on view. */
+.cfgbtn.active{color:var(--on-acc);background:var(--acc);border-color:var(--acc)}
 header .cfgname{color:var(--mut);font-size:.82em;max-width:32vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* Running-tool identity badge (BE-0272): a quiet, monospace stamp so several worktrees' serve
    instances are told apart at a glance. `.dirty` flags an edited checkout in the accent colour. */
@@ -646,7 +653,7 @@ header .appversion .dirty{color:var(--acc);font-weight:700}
 
   /* Every view becomes one column; its content flows, the switcher selects which pane shows. */
   main{display:block;overflow:visible;padding:.7rem;height:auto;min-height:0}
-  #view-evidence:not([hidden]),#view-record:not([hidden]),#view-replay:not([hidden]),#view-crawl:not([hidden]),#view-author:not([hidden]){display:block}
+  #view-evidence:not([hidden]),#view-record:not([hidden]),#view-replay:not([hidden]),#view-crawl:not([hidden]),#view-authoring:not([hidden]){display:block}
   .viewswitch{display:flex;gap:.35rem;margin-bottom:.7rem}
 
   /* Show only the pane the switcher selected (data-pane on <main>); the rest collapse. Every
@@ -758,7 +765,11 @@ header .appversion .dirty{color:var(--acc);font-weight:700}
    left with dead space beside it. Each gets a grid that fills the available width instead.
    The read-only dashboards (Stats / Flaky / Usage / Coverage / Metrics) are a single card: one
    full-width column. */
-#view-stats,#view-flaky,#view-usage,#view-coverage,#view-metrics{grid-template-columns:1fr}
+/* The read-only dashboards (Stats / Flaky / Usage / Coverage / Metrics) are the sections of the
+   Insights screen: each is one card that fills the detail side of the list beside it. */
+.insightpanel{display:flex;flex-direction:column;height:100%;min-height:0}
+.insightpanel[hidden]{display:none}
+.insightpanel>.statscard{flex:1}
 /* A disabled .cfgbtn must not read as pressable. The Orgs page is the first place one is disabled
    (the sign-in fallback's row, whose Membership and Delete are both refused), and without this it
    rendered identically to a live button. Matches button.run:disabled / .shotnav:disabled. */
@@ -783,7 +794,7 @@ header .appversion .dirty{color:var(--acc);font-weight:700}
    ~14px --gw gutter row instead of a fair share. Give Author's .rec-stack an explicit, gutter-free
    fallback split; initTiling() replaces these panes' parent wholesale with .tile-root once it runs, so
    this rule never fights the JS-driven layout. */
-#view-author .rec-stack{grid-template-rows:1fr 1fr 1fr}
+#view-authoring .rec-stack{grid-template-rows:1fr 1fr 1fr}
 /* Replay codegen action row: emit selector + Generate button below the run output. */
 .codegen-bar{display:flex;align-items:center;gap:.4em;margin-top:.5em}
 .codegen-bar .savebtn{background:var(--acc);color:var(--on-acc);border:0;border-radius:6px;font-weight:700;padding:.35rem .8rem;font-size:.85em;cursor:pointer}
@@ -979,3 +990,29 @@ main.pane-switching [data-pane]{animation:var(--motion-view-enter) var(--motion-
 .evcompare-reports{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;min-height:60vh}
 .evcmp-rep{display:flex;flex-direction:column;min-width:0;border:1px solid var(--line);border-radius:6px;overflow:auto;max-height:80vh}
 @media (max-width:640px){.evcompare-reports{grid-template-columns:1fr}#view-evidence>.evactions{margin-left:0}}
+/* List and detail: the Settings, Admin, and Insights screens put their entries in a vertical list on
+   the left and the chosen entry on the right. A hidden entry leaves no gap. Below phone width the
+   two stack: the list shows until an entry is chosen (.is-detail), then the entry shows with a way
+   back to the list. .is-narrow forces that stacked layout for the design reference page. */
+.bj-md{display:grid;grid-template-columns:minmax(10rem,13rem) minmax(0,1fr);gap:var(--sp-5);min-height:0}
+.bj-md-list{display:flex;flex-direction:column;gap:var(--sp-1);padding-right:var(--sp-4);border-right:1px solid var(--line);overflow-y:auto;min-height:0}
+.bj-md-item{font:inherit;font-weight:600;font-size:var(--fs-sm);text-align:left;background:none;border:0;border-left:2px solid transparent;border-radius:var(--radius-sm);color:var(--mut);padding:var(--sp-2) var(--sp-4);cursor:pointer}
+.bj-md-item[hidden]{display:none}
+.bj-md-item:hover,.bj-md-item.is-hover{color:var(--fg);background:var(--bg2)}
+.bj-md-item.is-selected{color:var(--fg);background:var(--bg2);border-left-color:var(--acc)}
+.bj-md-item:focus-visible,.bj-md-item.is-focus{outline:2px solid var(--acc);outline-offset:2px}
+.bj-md-detail{min-width:0;min-height:0;overflow-y:auto}
+.bj-md-back{display:none}
+.bj-md.is-narrow{grid-template-columns:1fr}
+.bj-md.is-narrow>.bj-md-list{border-right:0;padding-right:0}
+.bj-md.is-narrow:not(.is-detail)>.bj-md-detail,.bj-md.is-narrow.is-detail>.bj-md-list{display:none}
+.bj-md.is-narrow.is-detail .bj-md-back{display:inline-block}
+@media (max-width:640px){
+  main.bj-md{grid-template-columns:1fr}
+  main.bj-md>.bj-md-list{border-right:0;padding-right:0}
+  main.bj-md:not(.is-detail)>.bj-md-detail,main.bj-md.is-detail>.bj-md-list{display:none}
+  main.bj-md.is-detail .bj-md-back{display:inline-block}
+}
+/* Settings and Admin: the panels were sized for a modal, so a full screen keeps them to a readable
+   measure rather than stretching a form across the window. */
+.bj-md.screen>.bj-md-detail>[data-section-panel]{max-width:48rem}
