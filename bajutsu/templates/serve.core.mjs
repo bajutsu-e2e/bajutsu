@@ -622,8 +622,9 @@ function leaveScreen(){
   showView(back);
 }
 window.addEventListener('popstate',()=>{
-  // Drop a screen address the landed entry still carries, but leave a view's own share address.
-  if(screenUnwinding){screenUnwinding=false;if(parseScreenQuery(location.search))history.replaceState(null,'',location.pathname);return}
+  // Drop the address the pop lands on, then re-sync it for the view now shown: showView's own sync ran
+  // on the entry this pop discards.
+  if(screenUnwinding){screenUnwinding=false;history.replaceState(null,'',location.pathname);if(!$('#view-evidence').hidden)syncShareAddress('evidence');return}
   const s=parseScreenQuery(location.search);
   const kept=history.state&&typeof history.state.bjDetail==='boolean'?history.state.bjDetail:!!(s&&s.section);
   if(s){openScreen(s.screen,s.section,{push:false,detail:kept});return}
