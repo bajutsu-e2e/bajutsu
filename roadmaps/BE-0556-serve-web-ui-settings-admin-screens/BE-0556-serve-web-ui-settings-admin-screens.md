@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-serve-web-ui-settings-admin-screens-ja.md)
+**English** · [日本語](BE-0556-serve-web-ui-settings-admin-screens-ja.md)
 
-# BE-XXXX — Give the serve Web UI full-screen Settings and Admin screens with a list-and-detail layout
+# BE-0556 — Give the serve Web UI full-screen Settings and Admin screens with a list-and-detail layout
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-serve-web-ui-settings-admin-screens.md) |
+| Proposal | [BE-0556](BE-0556-serve-web-ui-settings-admin-screens.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0556") |
 | Implementing PR | [#2746](https://github.com/bajutsu-e2e/bajutsu/pull/2746) |
 | Topic | Authoring experience |
 | Related | [BE-0553](../BE-0553-serve-web-ui-design-system/BE-0553-serve-web-ui-design-system.md), [BE-0555](../BE-0555-serve-web-ui-run-insights-settings/BE-0555-serve-web-ui-run-insights-settings.md) |
