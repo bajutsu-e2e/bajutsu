@@ -9,6 +9,7 @@ scenarios:
   - name: the stats view loads the run dashboard
     description: Switch to Stats and wait for the loading placeholder to be replaced by the rendered dashboard.
     steps:
+      - tap: { id: nav.insights }
       - tap: { id: nav.stats }
       - wait: { for: { id: view.stats }, timeout: 5 }
       - assert:

@@ -10,6 +10,7 @@ scenarios:
   - name: the config file browser opens and closes
     description: Open the "Open config" modal, see the browser chrome, then close it.
     steps:
+      - tap: { id: nav.settings }
       - tap: { id: nav.open-config }
       - wait: { for: { id: config.close }, timeout: 5 }
       - assert:
@@ -25,6 +26,7 @@ scenarios:
     steps:
       - tap: { id: nav.settings }
       - wait: { for: { id: settings.close }, timeout: 5 }
+      - tap: { id: settings.tab-ai }   # Settings opens on Config (BE-0555)
       - assert:
           - exists: { id: settings.provider }
           - exists: { id: settings.apikey-section, negate: true }   # no provider picked → no config block shows

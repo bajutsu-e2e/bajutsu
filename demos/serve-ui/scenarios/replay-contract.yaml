@@ -10,6 +10,7 @@ scenarios:
   - name: the bound config populates the app and scenario pickers
     description: Switch to Replay and assert the default app is "web" and its scenario is the first listed file.
     steps:
+      - tap: { id: nav.run }
       - tap: { id: nav.replay }
       # The scenario picker is empty until /api/scenarios resolves; poll until the first listed
       # file reaches the select, then assert the bound values. The select's accessible name is its

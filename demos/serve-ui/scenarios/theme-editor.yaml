@@ -1,6 +1,6 @@
-# Theme editor (BE-0191 unit 6) — the in-UI authoring path. The "Edit" header button opens a modal
+# Theme editor (BE-0191 unit 6) — the in-UI authoring path. The "Edit theme" button under Settings → Theme opens a modal
 # whose form is generated from the token contract (GET /api/themecontract). Saving to the local draft
-# stores it in localStorage as the `custom` theme and surfaces it in the header picker at once, so the
+# stores it in localStorage as the `custom` theme and surfaces it in the Settings picker at once, so the
 # author can select their look immediately. Deterministic and side-effect-free: the local-draft path
 # is entirely client-side (no server write, no file touched), and each scenario starts from a fresh
 # browser context, so localStorage begins empty and the assertions hold on every run.
@@ -11,15 +11,17 @@
 # dogfood serve is started without it), proving the client only offers upload when it can succeed.
 description: >-
   Theme editor — opening the editor renders the contract-generated form, saving a local draft
-  surfaces it as the `custom` theme in the header picker, and the server-upload button is hidden when
+  surfaces it as the `custom` theme in the Settings picker, and the server-upload button is hidden when
   the instance runs without --themes.
 scenarios:
   - name: saving a local draft surfaces it as the custom theme in the picker
     description: >-
-      Open the editor, name the draft, save it to the local draft — the header picker gains the
+      Open the editor, name the draft, save it to the local draft — the Settings picker gains the
       `custom` theme and switches to it, all client-side.
     steps:
       - wait: { for: { id: view.evidence }, timeout: 10 }
+      - tap: { id: nav.settings }
+      - tap: { id: settings.tab-theme }
       - tap: { id: nav.open-theme }
       - wait: { for: { id: theme.name }, timeout: 10 }   # the contract-generated form has rendered
       - type: { text: "Dogfood Custom", into: { id: theme.name } }
@@ -27,6 +29,9 @@ scenarios:
       - wait: { for: { id: theme.status }, timeout: 5 }
       - assert:
           - label: { sel: { id: theme.status }, contains: "saved to local draft" }
+      - tap: { id: theme.close }
+      - tap: { id: nav.settings }
+      - tap: { id: settings.tab-theme }
     expect:
       - value: { sel: { id: nav.theme-picker }, equals: custom }   # the draft is now the selected theme
 
@@ -37,6 +42,8 @@ scenarios:
       remain available.
     steps:
       - wait: { for: { id: view.evidence }, timeout: 10 }
+      - tap: { id: nav.settings }
+      - tap: { id: settings.tab-theme }
       - tap: { id: nav.open-theme }
       - wait: { for: { id: theme.name }, timeout: 10 }
       - assert:

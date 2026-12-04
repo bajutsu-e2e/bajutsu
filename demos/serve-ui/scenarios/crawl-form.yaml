@@ -9,6 +9,7 @@ scenarios:
   - name: the crawl form holds the bound target and the default budget
     description: Switch to Crawl; the target picker holds the web app, Workers/Max screens/Max steps read their defaults, and Start is offered.
     steps:
+      - tap: { id: nav.run }
       - tap: { id: nav.crawl }
       # The picker fills from /api/targets at bind time; poll until the web app's option text
       # reaches the select, then pin the values (they retry natively in the exported spec).

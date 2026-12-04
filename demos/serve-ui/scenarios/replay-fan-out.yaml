@@ -15,6 +15,7 @@ scenarios:
       Switch to the Android target, turn fan-out on, run All scenarios, turn fan-out off (the live
       run-set stays), Stop all, and read the cancelled rows back with fan-out on.
     steps:
+      - tap: { id: nav.run }
       - tap: { id: nav.replay }
       - wait: { for: { id: replay.scenario, labelMatches: "counter" }, timeout: 10 }
       - selectOption: { sel: { id: replay.target }, option: zz-fanout-android }

@@ -14,20 +14,24 @@ scenarios:
       - assert:
           - exists: { id: view.record, negate: true }
           - exists: { id: view.replay, negate: true }
+      - tap: { id: nav.run }
       - tap: { id: nav.record }
       - wait: { for: { id: view.record }, timeout: 5 }
       - assert:
           - exists: { id: view.evidence, negate: true }
+      - tap: { id: nav.run }
       - tap: { id: nav.replay }
       - wait: { for: { id: view.replay }, timeout: 5 }
       - assert:
           - exists: { id: view.replay }
           - exists: { id: view.record, negate: true }
+      - tap: { id: nav.run }
       - tap: { id: nav.crawl }
       - wait: { for: { id: view.crawl }, timeout: 5 }
       - assert:
           - exists: { id: view.crawl }
           - exists: { id: view.replay, negate: true }
+      - tap: { id: nav.run }
       - tap: { id: nav.record }
       - wait: { for: { id: view.record }, timeout: 5 }
     expect:
@@ -43,11 +47,13 @@ scenarios:
       - assert:
           - exists: { id: view.author }
           - exists: { id: view.evidence, negate: true }
+      - tap: { id: nav.insights }
       - tap: { id: nav.stats }
       - wait: { for: { id: view.stats }, timeout: 5 }
       - assert:
           - exists: { id: view.stats }
           - exists: { id: view.author, negate: true }
+      - tap: { id: nav.insights }
       - tap: { id: nav.coverage }
       - wait: { for: { id: view.coverage }, timeout: 5 }
     expect:

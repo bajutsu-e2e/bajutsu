@@ -502,9 +502,28 @@ function openModal(el){
 // never opens the dialog on a guess.
 let configBound=null;
 const CONFIG_VIEWS=new Set(['record','replay','crawl','author','coverage']);
+// The five top tabs (BE-0555). Run and Insights each group several views, switched by a sub-bar:
+// a leaf view is one `#view-<name>` pane, and `VIEW_GROUP` names the top tab it sits under.
+const VIEW_GROUP={replay:'run',record:'run',crawl:'run',stats:'insights',flaky:'insights',coverage:'insights',metrics:'insights',usage:'insights'};
+const LEAF_VIEWS=['record','replay','evidence','crawl','author','stats','flaky','usage','coverage','metrics','trash'];
+// The leaf a group's tab opens on, remembered so leaving and returning lands where the user was.
+const groupLeaf={run:'replay',insights:'stats'};
+// The leaf view on screen: the active top tab, resolved through its group's remembered leaf.
+function currentView(){const v=document.querySelector('.toptab.active')?.dataset.view;return groupLeaf[v]||v;}
 function showView(name){
-  document.querySelectorAll('.toptab').forEach(t=>t.classList.toggle('active',t.dataset.view===name));
-  $('#view-record').hidden=name!=='record';$('#view-replay').hidden=name!=='replay';$('#view-evidence').hidden=name!=='evidence';$('#view-crawl').hidden=name!=='crawl';$('#view-author').hidden=name!=='author';$('#view-stats').hidden=name!=='stats';$('#view-flaky').hidden=name!=='flaky';$('#view-usage').hidden=name!=='usage';$('#view-coverage').hidden=name!=='coverage';$('#view-metrics').hidden=name!=='metrics';$('#view-orgs').hidden=name!=='orgs';$('#view-trash').hidden=name!=='trash';
+  if(groupLeaf[name]){
+    // A remembered leaf whose sub-tab is hidden (Comparison after the config drops to one target)
+    // falls back to the group's first visible sub-tab, read off the bar so a new group needs no edit.
+    const bar=document.querySelector('.subtabs[data-group="'+name+'"]');
+    const sub=bar&&bar.querySelector('.subtab[data-view="'+groupLeaf[name]+'"]');
+    name=sub&&!sub.hidden?groupLeaf[name]:(bar&&bar.querySelector('.subtab:not([hidden])')?.dataset.view)||groupLeaf[name];
+  }
+  const group=VIEW_GROUP[name]||name;
+  if(VIEW_GROUP[name])groupLeaf[group]=name;
+  document.querySelectorAll('.toptab').forEach(t=>t.classList.toggle('active',t.dataset.view===group));
+  document.querySelectorAll('.subtabs').forEach(b=>{b.hidden=b.dataset.group!==group});
+  document.querySelectorAll('.subtab').forEach(t=>t.classList.toggle('active',t.dataset.view===name));
+  LEAF_VIEWS.forEach(v=>{$('#view-'+v).hidden=v!==name});
   // The incoming view animates in (enter-only: the outgoing one is hidden instantly, so two sibling
   // views never overlap in the flex column). The picked theme decides the motion via --motion-view-*.
   const shown=$('#view-'+name);if(shown)playEnter(shown,'--motion-view-enter');
@@ -519,10 +538,9 @@ function showView(name){
   if(name==='usage')loadUsage();
   if(name==='coverage')coverageInit();
   if(name==='metrics')loadMetrics();
-  if(name==='orgs')loadOrgs();  // re-fetch so the page reflects an org another admin just changed
   if(name==='trash')loadTrash();  // BE-0239: list soft-deleted runs on entry
 }
-document.querySelectorAll('.toptab').forEach(t=>t.addEventListener('click',()=>showView(t.dataset.view)));
+document.querySelectorAll('.toptab,.subtab').forEach(t=>t.addEventListener('click',()=>showView(t.dataset.view)));
 
 // ---- config: bound at startup or opened from the UI's file browser ----
 // Whether the file-browser source is offered — a hosted deployment omits `fs` from configSources
@@ -573,7 +591,7 @@ async function loadConfig({skipOpenFs=false}={}){
   applyCaptureCapability();
   loadOrgs();
   if(c.hasConfig){await loadShared();}
-  else if(!skipOpenFs||CONFIG_VIEWS.has(document.querySelector('.toptab.active')?.dataset.view))openFs();
+  else if(!skipOpenFs||CONFIG_VIEWS.has(currentView()))openFs();
 }
 // Show which org this session acts as, next to the config it acts on (BE-0375). Both come from the
 // same boot read; the badge stays hidden unless the server named an identity, so a local or
@@ -664,7 +682,8 @@ async function browseFs(dir){
 }
 function openFs(){openModal($('#fsmodal'));$('#gitcred').value='';loadGitCred();if(fsSourceEnabled)browseFs('');seedComposeFromCurrent()}
 function closeFs(){closeModal($('#fsmodal'))}
-$('#opencfg').addEventListener('click',openFs);
+// Settings is a modal over the page, so close it before the dialog that binds a config opens.
+$('#opencfg').addEventListener('click',()=>{closeSettings();openFs();});
 $('#fsclose').addEventListener('click',closeFs);
 $('#fsmodal').addEventListener('click',e=>{if(e.target===$('#fsmodal'))closeFs()});
 
@@ -790,7 +809,7 @@ async function openCfgView(){
   cfgViewMode(!hasTree);
   openModal($('#cfgviewmodal'));
 }
-$('#viewcfg').addEventListener('click',openCfgView);
+$('#viewcfg').addEventListener('click',()=>{closeSettings();openCfgView();});
 $('#cfgviewclose').addEventListener('click',closeCfgView);
 $('#cfgview-structured').addEventListener('click',()=>cfgViewMode(false));
 $('#cfgview-raw').addEventListener('click',()=>cfgViewMode(true));
@@ -982,7 +1001,7 @@ async function refreshAiAvailability(){
   const ok=d.claudeAvailable!==false, hint=d.claudeHint||'set an API key, configure Bedrock, or sign in with `ant auth login`.';
   aiAvailable=ok;  // the triage panel's opt-in Claude toggle reads this (BE-0147)
   const ta=$('#triage-ai');if(ta)ta.disabled=!ok;  // reflect live if a triage panel is open
-  document.querySelectorAll('.toptab[data-view="record"],.toptab[data-view="crawl"]').forEach(t=>t.classList.toggle('disabled',!ok));
+  document.querySelectorAll('.subtab[data-view="record"],.subtab[data-view="crawl"]').forEach(t=>t.classList.toggle('disabled',!ok));
   [['#rec-aigate','#rec-go'],['#crawl-aigate','#crawl-go']].forEach(([gate,btn])=>{
     const g=$(gate);
     if(g){g.hidden=ok;if(!ok)g.innerHTML='<b>This needs Claude.</b> '+esc(hint)+' <button class="link" type="button" data-open-settings>Open Settings</button>';}
@@ -990,7 +1009,7 @@ async function refreshAiAvailability(){
   });
 }
 // One delegated listener: the gate banner's "Open Settings" button is re-created on every refresh.
-document.addEventListener('click',e=>{if(e.target.closest('[data-open-settings]'))openSettings();});
+document.addEventListener('click',e=>{if(e.target.closest('[data-open-settings]'))openSettings('ai');});
 // ---- Settings: one Save persists the provider; the API key saves on every path but Bedrock ----
 async function saveSettings(){
   const provider=$('#provider').value,body={provider};
@@ -1038,14 +1057,14 @@ async function saveSettings(){
   // waiting for the modal to reopen or the dropdown to toggle.
   if(provider==='ant')refreshAntLogin();
 }
-// ---- Settings modal: two tabs — the AI provider + API-key controls, and the scenario secrets ----
-// showSettingsTab is scoped to the modal so its .tab idiom collides with no other; the AI tab is the
-// entry point openSettings resets to.
+// ---- Settings modal: one panel per tab (config / ai / secrets / server / orgs / theme / design) ----
+// showSettingsTab is scoped to the modal so its .tab idiom collides with no other; Config is the
+// entry point openSettings resets to (BE-0555), and the AI gate's shortcut names the AI tab.
 function showSettingsTab(name){
   document.querySelectorAll('#settingsmodal .tab').forEach(t=>t.classList.toggle('active',t.dataset.settab===name));
-  $('#setpanel-ai').hidden=name!=='ai';$('#setpanel-secrets').hidden=name!=='secrets';$('#setpanel-server').hidden=name!=='server';
-  $('#setpanel-design').hidden=name!=='design';
+  ['config','ai','secrets','server','orgs','theme','design'].forEach(n=>{$('#setpanel-'+n).hidden=name!==n});
   if(name==='design')loadDesign();  // BE-0553: the token reference, painted from the live contract
+  if(name==='orgs')loadOrgs();  // re-fetch so the page reflects an org another admin just changed
 }
 // ---- Server tab (BE-0318): a read-only view of the running server's resolved configuration, read
 // once when the Settings modal opens (the server config doesn't change without a restart). Rows are
@@ -1100,9 +1119,10 @@ function loadServerInfo(){
     host.innerHTML=h;
   });
 }
-function openSettings(){openModal($('#settingsmodal'));showSettingsTab('ai');$('#apikey').value='';$('#cctoken').value='';setSettingsStatus('','');loadKey();loadCcTok();loadProv();loadScenarioSecrets();loadServerInfo();}
+function openSettings(tab='config'){openModal($('#settingsmodal'));showSettingsTab(tab);$('#apikey').value='';$('#cctoken').value='';setSettingsStatus('','');loadKey();loadCcTok();loadProv();loadScenarioSecrets();loadServerInfo();}
 function closeSettings(){closeModal($('#settingsmodal'))}
-$('#opensettings').addEventListener('click',openSettings);
+// A wrapper, so the click's Event never arrives as the tab name.
+$('#opensettings').addEventListener('click',()=>openSettings());
 $('#settingsclose').addEventListener('click',closeSettings);
 $('#settingsmodal').addEventListener('click',e=>{if(e.target===$('#settingsmodal'))closeSettings()});
 document.querySelectorAll('#settingsmodal .tab').forEach(t=>t.addEventListener('click',()=>showSettingsTab(t.dataset.settab)));
@@ -1141,7 +1161,7 @@ async function loadShared(){
   // The cross-target comparison (BE-0226, repointed by BE-0404) only means something with more than
   // one target to compare, so its tab tracks the bound config's target count — a single-target
   // config never shows it, exactly as a single-config serve never showed the earlier version.
-  const mtab=document.querySelector('.toptab[data-view="metrics"]');if(mtab)mtab.hidden=targets.length<2;
+  const mtab=document.querySelector('.subtab[data-view="metrics"]');if(mtab)mtab.hidden=targets.length<2;
   // each target carries its primary backend (data-backend) so the UI shows only that platform's device controls
   const opts=targets.map(a=>{const n=typeof a==='string'?a:a.name,b=typeof a==='string'?'':(a.backend||'');
     return `<option value="${esc(n)}" data-backend="${esc(b)}">${esc(n)}</option>`;}).join('');
@@ -1424,7 +1444,7 @@ function importThemeFile(){
 // ---- one-time wiring (page load) ----
 // The modal's static controls are wired exactly once; only the generated form inputs are rebuilt
 // (and re-listened) per open, so reopening the editor never stacks duplicate button listeners.
-$('#opentheme').addEventListener('click',()=>{initThemeEditor();openModal($('#thememodal'));});
+$('#opentheme').addEventListener('click',()=>{closeSettings();initThemeEditor();openModal($('#thememodal'));});
 $('#themeclose').addEventListener('click',()=>closeModal($('#thememodal')));
 // Dismiss on a backdrop click, like every other modal (this one was missing it).
 $('#thememodal').addEventListener('click',e=>{if(e.target===$('#thememodal'))closeModal($('#thememodal'))});

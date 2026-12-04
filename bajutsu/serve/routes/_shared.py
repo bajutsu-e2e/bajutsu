@@ -152,6 +152,13 @@ ROUTES: tuple[Route, ...] = (
     ),
     Route(
         "GET",
+        "/api/artifacts/binaries",
+        lambda state, ctx: ops.list_stored_binaries(
+            state, actor=ctx.actor(), machine_org=ctx.machine_org()
+        ),
+    ),
+    Route(
+        "GET",
         "/api/compose/current",
         lambda state, ctx: ops.compose_current(state, actor=ctx.actor(), session=ctx.session()),
     ),

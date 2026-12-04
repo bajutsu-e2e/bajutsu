@@ -17,6 +17,7 @@ scenarios:
       Open Replay, drag the controls↔log divider right, and assert the report panel keeps its
       50% width share while the dragged pair redistributes between themselves.
     steps:
+      - tap: { id: nav.run }
       - tap: { id: nav.replay }
       # The tiling layout renders the dividers and size readouts on view show; wait for the
       # divider we're about to drag before grabbing it.

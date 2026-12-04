@@ -57,6 +57,7 @@ _EXPECTED: frozenset[tuple[str, str]] = frozenset(
         ("GET", "/api/crawl/runs"),
         ("GET", "/api/runs/trash"),
         ("GET", "/api/artifacts/exists"),
+        ("GET", "/api/artifacts/binaries"),
         ("GET", "/api/compose/current"),
         ("GET", "/api/scenario"),
         ("GET", "/api/schema"),

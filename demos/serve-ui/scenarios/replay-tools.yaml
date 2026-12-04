@@ -10,6 +10,7 @@ scenarios:
   - name: the selected scenario gets a determinism grade
     description: Once the picker resolves (counter.yaml auto-selected), the audit badge appears with the id-based selector ratio.
     steps:
+      - tap: { id: nav.run }
       - tap: { id: nav.replay }
       - wait: { for: { id: replay.scenario, labelMatches: "counter" }, timeout: 10 }
       # The audit fires automatically when the scenario list loads; the badge unhides on response.
@@ -21,6 +22,7 @@ scenarios:
   - name: codegen exports the selected scenario as a Playwright test
     description: With counter.yaml selected on the web target, Generate code opens the result panel with counter.spec.ts; Close dismisses it.
     steps:
+      - tap: { id: nav.run }
       - tap: { id: nav.replay }
       - wait: { for: { id: replay.scenario, labelMatches: "counter" }, timeout: 10 }
       - assert:
@@ -43,11 +45,13 @@ scenarios:
   - name: the readiness panel is offered on Replay and Record
     description: Both views carry the doctor panel with an armed Check button and no grade yet — the check itself probes the host environment, so it is not run here.
     steps:
+      - tap: { id: nav.run }
       - tap: { id: nav.replay }
       - wait: { for: { id: replay.doctor }, timeout: 10 }
       - assert:
           - enabled: { id: replay.doctor-check }
           - exists: { id: replay.doctor-grade, negate: true }   # hidden until a check runs
+      - tap: { id: nav.run }
       - tap: { id: nav.record }
       - wait: { for: { id: record.doctor }, timeout: 5 }
     expect:

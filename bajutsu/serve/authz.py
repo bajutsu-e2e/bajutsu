@@ -554,6 +554,26 @@ def role_for(
     return "viewer"
 
 
+# The GETs a role gates, each handled ahead of the POST-only guard in `required_role`:
+# - Config content returns the active config's full body, a wider disclosure than the path-only
+#   `/api/config`, and a local or uploaded config may embed literal secrets, so it is gated like
+#   binding the config.
+# - The per-artifact exists check (BE-0268) confirms whether a sha256 is stored, the same admin tier
+#   as the upload routes it complements, so a viewer cannot probe artifact existence.
+# - The stored-binary list (BE-0555) is the editor's way to choose a binary: an editor may name a
+#   stored binary in a run override but cannot upload one, so it sits one tier below the exists probe.
+# - The composed bind's per-leg shas (the compose picker's resume seed) disclose stored digests.
+# - The server's own Git checkout (BE-0272): the branch name routinely encodes an in-progress BE
+#   slug, so on a shared deployment it leaks what is being worked on. `/api/version` alone stays open.
+_GATED_GETS: dict[str, str] = {
+    "/api/config/content": "admin",
+    "/api/artifacts/exists": "admin",
+    "/api/artifacts/binaries": "editor",
+    "/api/compose/current": "admin",
+    "/api/version/checkout": "admin",
+}
+
+
 # One branch per gated route class: the count tracks the schema's size, not tangled logic, and a
 # split would leave no single place a new gated route class clearly belongs (BE-0386).
 def required_role(method: str, path: str) -> str | None:
@@ -561,30 +581,11 @@ def required_role(method: str, path: str) -> str | None:
     Cancelling a job or answering its handoff are editor actions (they mutate a running job). The
     gated reads are ``GET /api/config/content``, ``GET /api/artifacts/exists``,
     ``GET /api/compose/current``, ``GET /api/version/checkout`` and ``GET /api/orgs`` (all admin), a
-    wider disclosure than their paths."""
-    # Config content is the one gated GET: it returns the active config's full body, a wider
-    # disclosure than the path-only `/api/config`, and a local/uploaded config may embed literal
-    # secrets. Gate it like binding the config (admin) so a viewer/editor can't read it.
-    if method == "GET" and path == "/api/config/content":
-        return "admin"
-    # The per-artifact exists check (BE-0268) confirms whether a given sha256 is already stored —
-    # the same admin tier as the upload routes it complements, so a viewer can't probe artifact
-    # existence. Needs its own early case, like `/api/config/content` above: it's a GET, and the
-    # generic `_ADMIN_PATHS` membership check below is only ever reached past the
-    # `method != "POST"` guard, so a GET path added there would silently never gate.
-    if method == "GET" and path == "/api/artifacts/exists":
-        return "admin"
-    # The active composed bind's per-leg shas (compose-picker resume seed). Same admin tier and
-    # early-case reason as `/api/artifacts/exists`: a GET disclosing stored digests must not sit in
-    # `_ADMIN_PATHS` alone (that set is only consulted past the POST-only guard).
-    if method == "GET" and path == "/api/compose/current":
-        return "admin"
-    # The server's own Git checkout (BE-0272): commit / branch / dirty. The branch name routinely
-    # encodes an in-progress BE slug (`claude/<topic>`), so on a shared deployment it leaks what's
-    # being worked on — gate it like the other wider-disclosure reads. The version string alone
-    # (`/api/version`) stays open. Same early-case reason as the two GETs above.
-    if method == "GET" and path == "/api/version/checkout":
-        return "admin"
+    wider disclosure than their paths. ``GET /api/artifacts/binaries`` is the one editor-tier read."""
+    # The reads in `_GATED_GETS`: each is a GET that discloses more than its path suggests, so the
+    # POST-only `_ADMIN_PATHS` check below could never gate it and it needs this early case.
+    if method == "GET" and path in _GATED_GETS:
+        return _GATED_GETS[path]
     # Org lifecycle (BE-0375): creating, deleting, or re-membering an org decides who else can sign
     # in and write, so every verb is admin — the list included, since it discloses one tenant's
     # membership to another. Handled ahead of the `method != "POST"` guard below because the list is

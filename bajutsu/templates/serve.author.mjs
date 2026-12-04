@@ -52,6 +52,11 @@ function syncPlatform(panelSel,appSel){
   document.querySelectorAll(panelSel+' .iosonly').forEach(el=>{
     if(ios)el.style.removeProperty('display');else el.style.setProperty('display','none','important');
   });
+  // A binary only a native target ships (BE-0555): hidden for a web target, where none applies.
+  const native=ios||isAndroidBackend(appBackend(appSel));
+  document.querySelectorAll(panelSel+' .nativeonly').forEach(el=>{
+    if(native)el.style.removeProperty('display');else el.style.setProperty('display','none','important');
+  });
   document.querySelectorAll(panelSel+' .webonly').forEach(el=>{
     if(ios)el.style.setProperty('display','none','important');else el.style.removeProperty('display');
   });
