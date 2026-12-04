@@ -1,14 +1,14 @@
-[English](BE-XXXX-serve-web-ui-flat-redesign.md) · **日本語**
+[English](BE-0559-serve-web-ui-flat-redesign.md) · **日本語**
 
-# BE-XXXX — serve の Web UI をフラットな見た目、サイドバー、外観モードに作り替える
+# BE-0559 — serve の Web UI をフラットな見た目、サイドバー、外観モードに作り替える
 
 <!-- BE-METADATA -->
 | 項目 | 値 |
 |---|---|
-| 提案 | [BE-XXXX](BE-XXXX-serve-web-ui-flat-redesign-ja.md) |
+| 提案 | [BE-0559](BE-0559-serve-web-ui-flat-redesign-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
-| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0559") |
 | 実装 PR | [#2749](https://github.com/bajutsu-e2e/bajutsu/pull/2749) |
 | トピック | オーサリング体験 |
 <!-- /BE-METADATA -->

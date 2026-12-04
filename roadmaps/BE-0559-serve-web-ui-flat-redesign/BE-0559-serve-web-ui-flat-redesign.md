@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-serve-web-ui-flat-redesign-ja.md)
+**English** · [日本語](BE-0559-serve-web-ui-flat-redesign-ja.md)
 
-# BE-XXXX — Redesign the serve Web UI as a flat interface with a sidebar and an appearance mode
+# BE-0559 — Redesign the serve Web UI as a flat interface with a sidebar and an appearance mode
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-serve-web-ui-flat-redesign.md) |
+| Proposal | [BE-0559](BE-0559-serve-web-ui-flat-redesign.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0559") |
 | Implementing PR | [#2749](https://github.com/bajutsu-e2e/bajutsu/pull/2749) |
 | Topic | Authoring experience |
 <!-- /BE-METADATA -->
