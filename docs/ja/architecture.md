@@ -242,7 +242,7 @@ flowchart TB
 - **コアはホスト非依存に保ちます（BE-0129）。** マルチテナントなホスティングの関心事は、`bajutsu/serve/` だけが持ちます。関心事とは、組織、ロール、テナンシーと、`db`（SQLAlchemy、Alembic、psycopg、cryptography）や `oauth`（Authlib、joserfc）の extra です。
   - 組織モデル（`OrgConfig`、`org_for_*`、`targets_for_org`、`load_serve_config`）は、`config/` ではなく `bajutsu/serve/orgs.py` にあります。
   - `Config` は `orgs` フィールドを持ちません。コアのローダーは検証の前にトップレベルの `orgs:` を取り除きます。そのため、組織情報を含む config を読むホスト型構成の run はそのまま動き、コアは組織を一切モデル化しません。
-  - 同じ仕組みが、トップレベルの `ui:` キー（BE-0191）も除去します。serve UI のプレゼンテーション設定（`ui.default_theme`）は serve の関心事です。この設定は `bajutsu/serve/themes/` で読み取られ、`Config` ではモデル化しません。
+  - トップレベルの `ui:` キーも、同じ仕組みで除去の対象。このブロックの中身は、廃止済みの `ui.default_theme` 設定。古い config を読み込めるよう、コアはこのブロックを引き続き受理。`bajutsu serve` は、このキーを読まない旨の警告をログに出力。
   - import-linter の forbidden 契約が、`config/`、`common/drivers/`、`common/runner/`、`scenario/` をこれらの extra から遠ざけます。`include_external_packages` により、外部 import も検出します。この契約は、同じパッケージを `bajutsu.serve` から遠ざける periphery 契約の上に重ねたものです。
 - **シナリオスキーマと `Driver` Protocol は、可搬なインナー契約に保ちます。** periphery だけでなく、runtime のコア（`common/orchestrator/`、`common/runner/`、`config/` など）からも独立させます。この独立により、契約は、利用者が runtime を引き込まずに依存できる安定したレイヤになります。バージョンをまたいだスキーマの読み取り（BE-0119）と、将来 periphery をコアから分離する余地も、この独立が下支えします。
 
@@ -983,7 +983,7 @@ iOS 側の対になるジョブ `pool (xcuitest)` は、Simulator を 2 台起�
   - **シナリオのアップロード。** 同じフォームには、**シナリオのアップロード**操作も備えます（BE-0340）。ローカルの `.yaml` 1 本は、既存の `POST /api/scenario` 経由で追加できます。複数本を束ねた `.zip` は、新設の `POST /api/scenarios/upload` 経由で追加できます。どちらも config の再バインドなしに、バインド済みの config のターゲットスコープへ直接反映されます。同名のファイルは、サイレントに置き換わるのではなく、上書きされたことがレスポンスで報告されます。zip の各エントリは書き込みの前にすべて解析され、1 件でも解析に失敗すると何も書き込まずアップロード全体を中止するため、不完全なバッチが部分的に残ることはありません。
   - **シークレットのパネル。** バインド済みの config が宣言する `${secrets.X}` の名前を一覧する **Scenario secrets** パネルも備えます。値をブラウザから書き込み専用で設定でき、そこから起動する Record / Replay / Crawl の run に引き継がれます（BE-0274）。
   - **Server タブ。** 実行中のサーバの解決済み設定を示す、読み取り専用の **Server** 設定タブも備えます（`GET /api/server`、BE-0318）。デプロイモード、バインド済み config の来歴、backend、run の保存先・保持期間・並行数の設定を示します。加えて、このビルドが同梱の iOS XCUITest Simulator runner を出荷しているか、出荷しているならどのツールチェーンでビルドしたかも示します。
-  - **テーマ。** **プラグイン可能なテーマシステム**を備えます。ドロップイン方式のビジュアルトークンと差し替え可能なトランジション、ヘッダーのピッカー、ライブプレビュー付きの UI 内エディタとローカル下書き / サーバアップロードの永続化です（BE-0191）。
+  - **外観。** Web UI の外観モードは、ダークとライトの 2 つ。利用者が UI で System、Light、Dark のいずれかを選択。System は、ブラウザが 2 つのモードのどちらかに解決。どちらのモードの実体も、`bajutsu/templates/serve.tokens.css` に定義したデザイントークンの組。読み取り専用の `GET /api/design-tokens` ルートが、それらのトークンを JSON で返却。
   - **バージョンバッジ。** このページを配信している bajutsu 自身のビルドをヘッダーに示す**バージョンバッジ**を持ちます（BE-0272、BE-0277）。
     - バージョン文字列は常に表示します。Git チェックアウトから起動しているときは、短縮コミット SHA、ブランチ名、dirty 判定も添えます。
     - `.git` を持たないセルフホストの Docker イメージでは、ビルド時に埋め込んだコミットにフォールバックします（`BAJUTSU_BUILD_COMMIT`。`source: "build-arg"` として示します）。

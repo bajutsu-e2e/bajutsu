@@ -94,11 +94,9 @@ def test_build_state_local_keeps_the_startup_cwd_and_provenance(tmp_path: Path) 
         token=None,
         cwd=cfg.parent,
         config_provenance={"repo": "acme/app", "sha": "abc"},
-        default_theme="light",
     )
     assert state.binding.cwd == cfg.parent
     assert state.binding.provenance == {"repo": "acme/app", "sha": "abc"}
-    assert state.default_theme == "light"
 
 
 def test_build_state_server_wires_the_hosted_seams(

@@ -33,7 +33,7 @@ def test_http_lists_and_index(tmp_path: Path) -> None:
 
 
 def test_http_index_inlines_css_and_loads_js_as_modules(tmp_path: Path) -> None:
-    """The index inlines the CSS/themes, but loads the JS as ES modules (BE-0247): it references the
+    """The index inlines the design tokens and the CSS, but loads the JS as ES modules (BE-0247): it references the
     entry module via `<script type="module">` and preloads the rest, rather than inlining the code."""
     scn_dir, cfg, runs = project(tmp_path)
     server, port = _serve(
@@ -43,7 +43,7 @@ def test_http_index_inlines_css_and_loads_js_as_modules(tmp_path: Path) -> None:
         status, body, ctype = _get(port, "/")
         text = body.decode("utf-8")
         assert status == 200 and ctype.startswith("text/html")
-        assert '[data-theme="daylight"]' in text  # from serve.themes.css (still inlined)
+        assert '[data-theme="light"]' in text  # from serve.tokens.css (inlined)
         assert "--bg2" in text  # from serve.css (theme-aware inset color, still inlined)
         # The frontend loads as a module, not inlined: the entry <script type="module"> and a
         # modulepreload for every section module are present.
@@ -233,7 +233,7 @@ def test_hosted_backend_serves_frontend_modules(tmp_path: Path) -> None:
 def test_serve_assets_present() -> None:
     """Guard against a template file going missing from the package — including every serve.*.mjs
     ES module (BE-0247), which handler.py serves at its own route."""
-    for name in ("serve.html.j2", "serve.css", "serve.themes.css", *srv.handler._JS_MODULES):
+    for name in ("serve.html.j2", "serve.css", "serve.tokens.css", *srv.handler._JS_MODULES):
         assert srv.handler._asset(name).strip()  # non-empty
 
 

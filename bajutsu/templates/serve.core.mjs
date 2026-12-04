@@ -320,89 +320,53 @@ function wireDoctor(ids,getTarget){
   });
 }
 
-// ---- theme picker (BE-0191 unit 3; theme token blocks live in serve.themes.css) ----
-// A <select> of every registered theme (window.__bajutsuThemes, built-in + drop-in), replacing the
-// old two-state toggle. Default follows the OS (or the configured ui.default_theme) and updates
-// live; an explicit pick persists in localStorage until the OS changes. The pre-paint inline script
-// (serve.html.j2) already applied the resolved theme before first paint — here we only seed the
-// widget's shown value from it and wire the change/OS handlers.
+// ---- appearance mode: System / Light / Dark ----
+// The look has two modes, dark and light (serve.tokens.css). The user picks System, Light, or Dark
+// from the top bar's appearance menu; the choice persists in localStorage under bajutsu-appearance.
+// System follows the OS scheme live. The pre-paint inline script (serve.html.j2) already resolved
+// and applied the mode before first paint; here we only wire the menu and the OS listener.
 const SYS_MQ=matchMedia('(prefers-color-scheme: light)');
-const THEMES=Array.isArray(window.__bajutsuThemes)?window.__bajutsuThemes:[];
-function themeExists(t){return THEMES.some(x=>x.id===t)}
-function systemTheme(){
-  // The OS scheme maps to whichever registered theme declares that kind first, falling back to the
-  // built-in pair so a registry that dropped one kind still resolves.
-  const want=SYS_MQ.matches?'light':'dark';
-  const hit=THEMES.find(x=>x.kind===want);
-  return hit?hit.id:(SYS_MQ.matches?'daylight':'midnight');
+const APPEARANCE_KEY='bajutsu-appearance';
+const APPEARANCES=['system','light','dark'];
+function appearanceChoice(){
+  let v=null;try{v=localStorage.getItem(APPEARANCE_KEY)}catch(e){}
+  return APPEARANCES.includes(v)?v:'system';
 }
-function currentTheme(){
-  return document.documentElement.getAttribute('data-theme')
-    ||localStorage.getItem('bajutsu-theme')
-    ||window.__bajutsuDefaultTheme
-    ||systemTheme();
+function resolvedMode(choice){
+  if(choice==='light'||choice==='dark')return choice;
+  return SYS_MQ.matches?'light':'dark';
 }
-function applyTheme(t,persist){
-  document.documentElement.setAttribute('data-theme',t);
-  try{if(persist)localStorage.setItem('bajutsu-theme',t)}catch(e){}
-  const sel=$('#theme');if(sel&&sel.value!==t&&themeExists(t))sel.value=t;
-  // An embedded report follows the theme's kind, and listens for the change (BE-0554).
+// Set <html data-theme> to the resolved mode and tell listeners (the embedded report, the Design
+// page) the look changed.
+function applyAppearance(choice){
+  const mode=resolvedMode(choice);
+  document.documentElement.setAttribute('data-theme',mode);
+  // The resolved mode, readable on the menu button by a scenario (the <html> root has no testid).
+  const btn=$('#appearancebtn');if(btn)btn.dataset.mode=mode;
+  document.documentElement.dataset.appearance=choice;
+  document.querySelectorAll('#appearancemenu [data-appearance]').forEach(b=>
+    b.setAttribute('aria-checked',String(b.dataset.appearance===choice)));
   document.dispatchEvent(new CustomEvent('bajutsu:theme'));
 }
-// A theme id from a display name: lowercased, non-alnum runs hyphenated, edges trimmed. Mirrors the
-// server's `_slug` so an exported/uploaded theme's id (its `[data-theme]` selector and filename
-// stem) agrees across both sides.
-function slugTheme(name){return (name||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');}
-
-// Keep the `[data-theme="custom"]` block in sync with the local draft's tokens. Scoped to the custom
-// theme (unlike the editor's `:root` live preview), so it only paints when `custom` is the selected
-// theme; tokens the draft omits fall back to the :root/midnight defaults, as the contract promises.
-function applyCustomThemeStyle(draft){
-  let el=$('#theme-custom');
-  if(!el){el=document.createElement('style');el.id='theme-custom';document.head.appendChild(el);}
-  const rules=Object.entries(draft&&draft.tokens||{}).filter(([k,v])=>safeThemeToken(k,v)).map(([k,v])=>`${k}:${v};`).join('');
-  el.textContent=`[data-theme="custom"]{${rules}}`;
+function setAppearance(choice){
+  try{localStorage.setItem(APPEARANCE_KEY,choice)}catch(e){}
+  applyAppearance(choice);
 }
-
-// Reflect the local draft as a `custom` entry in the picker: register it in THEMES (so it resolves
-// like any theme), inject its `<style>`, and add/refresh its <option>. With no draft, tear all three
-// down so a cleared draft leaves no dangling entry.
-function surfaceCustomDraft(){
-  const sel=$('#theme');
-  const opt=sel?sel.querySelector('option[value="custom"]'):null;
-  const draft=readCustomDraft();
-  if(!draft){
-    if(opt)opt.remove();
-    const el=$('#theme-custom');if(el)el.remove();
-    const i=THEMES.findIndex(x=>x.id==='custom');if(i>=0)THEMES.splice(i,1);
-    return;
-  }
-  const label=draft.name||'custom',kind=draft.kind==='light'?'light':'dark';
-  const entry=THEMES.find(x=>x.id==='custom');
-  if(entry){entry.name=label;entry.kind=kind;}else{THEMES.push({id:'custom',name:label,kind:kind});}
-  applyCustomThemeStyle(draft);
-  if(!sel)return;
-  // Always route through the optgroup for the current kind; appendChild re-parents an already-attached
-  // <option> (keeping its selected state), so editing the draft's kind moves `custom` under the right
-  // Dark/Light section header rather than stranding it under the old one.
-  const target=sel.querySelector(`optgroup[label="${kind==='light'?'Light':'Dark'}"]`)||sel;
-  if(opt){opt.textContent=label;target.appendChild(opt);}
-  else{
-    const o=document.createElement('option');o.value='custom';o.textContent=label;
-    target.appendChild(o);
-  }
-}
-
-function initTheme(){
-  const sel=$('#theme');
-  // Register any saved local draft before resolving the active theme, so a previously-selected
-  // `custom` pick (persisted in localStorage) both lists in the picker and paints on load.
-  surfaceCustomDraft();
-  applyTheme(currentTheme(),false);
-  // An explicit pick wins and is remembered until the OS scheme changes.
-  sel.addEventListener('change',()=>applyTheme(sel.value,true));
-  // An OS theme change drops any manual override and adopts the new system mode.
-  const onSys=()=>{try{localStorage.removeItem('bajutsu-theme')}catch(e){}applyTheme(systemTheme(),false)};
+function initAppearance(){
+  applyAppearance(appearanceChoice());
+  const btn=$('#appearancebtn'),menu=$('#appearancemenu');
+  const close=()=>{menu.hidden=true;btn.setAttribute('aria-expanded','false');};
+  btn.addEventListener('click',e=>{
+    e.stopPropagation();
+    menu.hidden=!menu.hidden;btn.setAttribute('aria-expanded',String(!menu.hidden));
+  });
+  menu.querySelectorAll('[data-appearance]').forEach(b=>b.addEventListener('click',()=>{
+    setAppearance(b.dataset.appearance);close();
+  }));
+  document.addEventListener('click',e=>{if(!menu.hidden&&!menu.contains(e.target))close();});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){close();btn.focus();}});
+  // Only System follows the OS; an explicit Light or Dark stays put.
+  const onSys=()=>{if(appearanceChoice()==='system')applyAppearance('system');};
   if(SYS_MQ.addEventListener)SYS_MQ.addEventListener('change',onSys);
   else if(SYS_MQ.addListener)SYS_MQ.addListener(onSys);
 }
@@ -411,6 +375,45 @@ function initTheme(){
 // the desktop drag-resize / tiling layouts are not applied (they have no touch equivalent and no
 // room). One matchMedia, shared by the layout guards and the switcher wiring.
 const NARROW_MQ=matchMedia('(max-width:640px)');
+
+// ---- sidebar: expanded, icon rail, or drawer ----
+// On a wide window the sidebar is either expanded (220px) or an icon rail (48px); the toggle flips it
+// and the choice persists under bajutsu-sidebar. With no stored choice, the tiled work screens (Run,
+// Record, Crawl, Authoring) start in the rail so their panels get the width, and the rest start
+// expanded. Below 640px the sidebar is a drawer the toggle opens over the content.
+const SIDEBAR_KEY='bajutsu-sidebar';
+const RAIL_VIEWS=new Set(['replay','record','crawl','authoring']);
+function storedSidebar(){
+  let v=null;try{v=localStorage.getItem(SIDEBAR_KEY)}catch(e){}
+  return v==='rail'||v==='expanded'?v:null;
+}
+function setSidebarMode(mode){
+  document.documentElement.dataset.sidebar=mode;
+  $('#sidebar').dataset.mode=mode;
+  if(!NARROW_MQ.matches)$('#sidebartoggle').setAttribute('aria-expanded',String(mode==='expanded'));
+}
+function setDrawer(open){
+  document.body.classList.toggle('drawer-open',open);
+  $('#sidebarscrim').hidden=!open;
+  if(NARROW_MQ.matches)$('#sidebartoggle').setAttribute('aria-expanded',String(open));
+}
+// The default for a view when the user has not chosen; called on every view switch.
+function sidebarForView(name){
+  if(NARROW_MQ.matches){setDrawer(false);return}
+  if(!storedSidebar())setSidebarMode(RAIL_VIEWS.has(name)?'rail':'expanded');
+}
+function initSidebar(){
+  setSidebarMode(storedSidebar()||document.documentElement.dataset.sidebar||'expanded');
+  $('#sidebartoggle').addEventListener('click',()=>{
+    if(NARROW_MQ.matches){setDrawer(!document.body.classList.contains('drawer-open'));return}
+    const next=document.documentElement.dataset.sidebar==='rail'?'expanded':'rail';
+    try{localStorage.setItem(SIDEBAR_KEY,next)}catch(e){}
+    setSidebarMode(next);
+  });
+  $('#sidebarscrim').addEventListener('click',()=>setDrawer(false));
+  const onNarrow=()=>{setDrawer(false);setSidebarMode(storedSidebar()||document.documentElement.dataset.sidebar||'expanded');};
+  if(NARROW_MQ.addEventListener)NARROW_MQ.addEventListener('change',onNarrow);
+}
 
 // ---- per-view switcher (BE-0072): at the phone tier, bring one stacked pane to full width ----
 // Each switcher's buttons carry data-pane; clicking one sets the view's data-pane, which the
@@ -422,7 +425,7 @@ document.querySelectorAll('.viewswitch').forEach(sw=>{
     view.dataset.pane=b.dataset.pane;
     sw.querySelectorAll('.vstab').forEach(x=>x.classList.toggle('active',x===b));
     // Fade the pane brought to full width (BE-0191 unit 4); a no-op on desktop, under reduced motion,
-    // or when the theme opts the enter animation out (--motion-view-enter:none → animationend never fires).
+    // or when the token opts the enter animation out (--motion-view-enter:none → animationend never fires).
     if(!prefersReducedMotion()&&!motionOff('--motion-view-enter')){
       view.classList.remove('pane-switching');void view.offsetWidth;view.classList.add('pane-switching');
       // End on the pane's own fade — guard e.target so an unrelated descendant animation (e.g. a
@@ -434,18 +437,18 @@ document.querySelectorAll('.viewswitch').forEach(sw=>{
 });
 
 // ---- themable screen transitions (BE-0191 unit 4) ----
-// JS only applies semantic state classes; the theme's CSS (--motion-* tokens + keyframes) decides
+// JS only applies semantic state classes; the CSS (--motion-* tokens + keyframes) decides
 // what they look like. Everything below is a no-op under prefers-reduced-motion, which is also the
 // determinism lever (unit 5): the Playwright backend runs with reduced_motion=reduce, so in the
 // dogfood every transition is instant and no condition-wait ever races an animation.
 const REDUCED_MOTION=matchMedia('(prefers-reduced-motion: reduce)');
 const prefersReducedMotion=()=>REDUCED_MOTION.matches;
-// Read a --motion-* animation-name token off <html> (where the theme sets it); '' / 'none' means the
-// theme opts that transition out, so it plays instantly.
+// Read a --motion-* animation-name token off <html> (serve.tokens.css sets it); '' / 'none' means
+// that transition is off, so it plays instantly.
 const motionOff=tok=>{const v=getComputedStyle(document.documentElement).getPropertyValue(tok).trim();return !v||v==='none';};
 // Restart-and-play an enter animation: toggling the class off, forcing a reflow, then on again lets
 // the same element re-animate on a repeat (a second view switch to the same view). `tok` is the
-// --motion-* enter token for this surface; if the theme sets it to `none`, skip immediately — with
+// --motion-* enter token for this surface; if the token is `none`, skip immediately — with
 // animation-name:none no animationend fires, so the class and its listener would otherwise leak.
 function playEnter(el,tok){
   if(prefersReducedMotion()||motionOff(tok))return;
@@ -454,8 +457,8 @@ function playEnter(el,tok){
   el.addEventListener('animationend',done);
 }
 // Close a modal with its leave animation, then hide it (and run an optional content-reset once the
-// animation is done, so nothing blanks mid-fade). Hidden instantly under reduced motion or when the
-// theme sets --motion-modal-leave:none (no animationend would fire) — the dogfood path is the former.
+// animation is done, so nothing blanks mid-fade). Hidden instantly under reduced motion or when
+// --motion-modal-leave is none (no animationend would fire) — the dogfood path is the former.
 function closeModal(el,cleanup){
   if(el.hidden){if(cleanup)cleanup();return;}
   // Abort (not just null) the controller so its animationend listener is *removed*. Nulling alone
@@ -529,8 +532,8 @@ function showView(name){
   // A daily view replaces a screen the user was on, even when code (not Back) moved them there.
   if(!SCREENS[name])activeScreen=null;
   const onScreen=!!SCREENS[name];
-  $('#viewtabs').hidden=onScreen;
   $('#screenbar').hidden=!onScreen;
+  sidebarForView(name);
   if(onScreen)$('#screentitle').textContent=SCREENS[name];
   document.querySelectorAll('.brandctrls [data-screen]').forEach(b=>b.classList.toggle('active',b.dataset.screen===name));
   document.querySelectorAll('.toptab').forEach(t=>t.classList.toggle('active',t.dataset.view===group));
@@ -540,7 +543,7 @@ function showView(name){
   LEAF_VIEWS.forEach(v=>{$('#view-'+v).hidden=v!==name});
   [...GROUP_SCREENS,...Object.keys(SCREENS)].forEach(g=>{$('#view-'+g).hidden=g!==group});
   // The incoming view animates in (enter-only: the outgoing one is hidden instantly, so two sibling
-  // views never overlap in the flex column). The picked theme decides the motion via --motion-view-*.
+  // views never overlap in the flex column). The --motion-view-* tokens decide the motion.
   // A section switch inside Insights animates only the section, so the list beside it stays still.
   const shown=$('#view-'+name);if(shown)playEnter(shown,'--motion-view-enter');
   syncShareAddress(name);
@@ -1370,224 +1373,13 @@ async function loadSims(){
   $('#rec-device').innerHTML=single;
 }
 
-// ---- theme editor (BE-0191 unit 6): modal form generated from the token contract ----
-// (Re)build the editor form from the token contract. Called on every open — the form's inputs are
-// replaced wholesale (innerHTML), so their `input` listeners live on the fresh elements and never
-// stack. The modal's *static* buttons are wired once at page load (see the bottom of this file), so
-// re-opening the editor cannot duplicate their listeners.
-async function initThemeEditor(){
-  // An error-shaped fallback, so a failure can't read as "the contract is empty": an empty
-  // {colors,transitions} would otherwise mean either "server returned nothing" or "request failed",
-  // and the editor would silently render an empty form. `error` also makes getJSON hand through the
-  // server's own message when the failing response carried one.
-  const contract=await getJSON('/api/themecontract',{error:'unreachable',colors:{},transitions:{}});
-  if(contract.error){setStatus($('#themestatus'),'contract not available','ng');return;}
-
-  const htmlParts=[];
-  // Reopen onto the saved local draft if one exists, so editing continues where it left off rather
-  // than resetting to the contract defaults every open.
-  const draft=readCustomDraft();
-
-  // The name seeds the export filename, the `custom` picker entry, and the uploaded theme's id — so
-  // the author names the theme here rather than it defaulting to a fixed "custom".
-  htmlParts.push('<div class="setsection"><div class="setlabel">Theme</div>');
-  htmlParts.push('<label class="keylabel" for="theme-name">name</label>');
-  htmlParts.push(`<input type="text" id="theme-name" data-testid="theme.name" class="keyinput" value="${esc(draft&&draft.name||'')}" placeholder="e.g. Ocean">`);
-  // Kind decides how the OS-scheme picker matches this theme once dropped in — a real property, not
-  // cosmetic — so the author picks it rather than it being hardcoded.
-  htmlParts.push('<label class="keylabel" for="theme-kind">kind</label>');
-  htmlParts.push('<select id="theme-kind" data-testid="theme.kind" class="keyinput"><option value="dark">dark</option><option value="light">light</option></select>');
-  htmlParts.push('</div>');
-
-  // Color token inputs. A native color swatch only when the default is a plain hex, since it silently
-  // coerces anything else (e.g. --scrim's rgba(...)) to #000000; a non-hex color (rgba/hsl) gets a
-  // text input so its value round-trips untouched.
-  if(Object.keys(contract.colors||{}).length>0){
-    htmlParts.push('<div class="setsection"><div class="setlabel">Colors</div>');
-    for(const[token,meta] of Object.entries(contract.colors||{})){
-      const val=meta.default||'';
-      htmlParts.push(`<label class="keylabel" for="${esc(token)}">${esc(token)}</label>`);
-      if(/^#[0-9a-fA-F]{6}$/.test(val)){
-        htmlParts.push(`<input type="color" id="${esc(token)}" value="${esc(val)}" class="theme-color" data-token="${esc(token)}">`);
-      }else{
-        htmlParts.push(`<input type="text" id="${esc(token)}" value="${esc(val||'#ffffff')}" class="theme-color" data-token="${esc(token)}" placeholder="e.g. rgba(0,0,0,.5)">`);
-      }
-    }
-    htmlParts.push('</div>');
-  }
-
-  // Motion token inputs (text: durations, easing, and keyframe names are all free-form CSS values).
-  if(Object.keys(contract.transitions||{}).length>0){
-    htmlParts.push('<div class="setsection"><div class="setlabel">Motion</div>');
-    for(const[token,meta] of Object.entries(contract.transitions||{})){
-      const val=meta.default||'';
-      const type=meta.type||'unknown';
-      const ph=type==='duration'?'e.g. 0.18s':type==='easing'?'e.g. cubic-bezier(.4,0,.2,1)':'keyframe name';
-      htmlParts.push(`<label class="keylabel" for="${esc(token)}">${esc(token)}</label>`);
-      htmlParts.push(`<input type="text" id="${esc(token)}" value="${esc(val)}" class="theme-motion" data-token="${esc(token)}" placeholder="${ph}">`);
-    }
-    htmlParts.push('</div>');
-  }
-
-  // Type, spacing, and shape tokens (BE-0553): plain CSS lengths, so text inputs in their own sections.
-  for(const[group,label] of [['typography','Type'],['spacing','Spacing'],['shape','Shape']]){
-    const entries=Object.entries(contract[group]||{});
-    if(entries.length===0)continue;
-    htmlParts.push(`<div class="setsection"><div class="setlabel">${label}</div>`);
-    for(const[token,meta] of entries){
-      htmlParts.push(`<label class="keylabel" for="${esc(token)}">${esc(token)}</label>`);
-      htmlParts.push(`<input type="text" id="${esc(token)}" value="${esc(meta.default||'')}" class="theme-scale" data-token="${esc(token)}" placeholder="e.g. 0.5rem">`);
-    }
-    htmlParts.push('</div>');
-  }
-
-  $('#themecontent').innerHTML=htmlParts.join('');
-  // Overlay the saved draft's kind + token values onto the freshly built form (which defaulted to the
-  // contract), so reopening resumes the draft rather than discarding it.
-  if(draft){
-    if(draft.kind)$('#theme-kind').value=draft.kind;
-    for(const[k,v] of Object.entries(draft.tokens||{})){const el=document.getElementById(k);if(el)el.value=v;}
-    applyThemePreview(collectThemeTokens());
-  }
-  document.querySelectorAll('#themecontent [class^="theme-"]').forEach(el=>el.addEventListener('input',()=>applyThemePreview(collectThemeTokens())));
-}
-
-// The saved local draft ({tokens,name,kind}) or null. A parse/quota failure degrades to "no draft"
-// rather than throwing — the editor still opens on the contract defaults.
-function readCustomDraft(){
-  try{const s=localStorage.getItem('bajutsu-custom-theme-draft');return s?JSON.parse(s):null;}catch(e){return null;}
-}
-
-// The current form's token values, keyed by token name.
-function collectThemeTokens(){
-  const tokens={};
-  document.querySelectorAll('#themecontent [class^="theme-"]').forEach(el=>{tokens[el.dataset.token]=el.value;});
-  return tokens;
-}
-// The author's chosen kind (defaults to dark if the form isn't built yet).
-function currentThemeKind(){const s=$('#theme-kind');return s?s.value:'dark';}
-
-// A token name/value that can't break out of the `:root{ … }` rule it's interpolated into. A theme
-// is operator-trusted (drop-in / their own upload — BE-0191), so this isn't a security boundary; it
-// stops a malformed *imported* value (a stray `{`/`}`/`;`) from silently corrupting the whole preview
-// stylesheet. The token name must be a plain custom property; the value carries no rule-delimiters.
-const safeThemeToken=(k,v)=>/^--[\w-]+$/.test(k)&&!/[{};]/.test(v);
-
-// Apply live preview: inject or update a <style> block with the edited token values.
-function applyThemePreview(tokens){
-  let styleEl=$('#theme-editor-preview');
-  if(!styleEl){
-    styleEl=document.createElement('style');
-    styleEl.id='theme-editor-preview';
-    document.head.appendChild(styleEl);
-  }
-  const rules=Object.entries(tokens).filter(([k,v])=>safeThemeToken(k,v)).map(([k,v])=>`${k}:${v};`).join('');
-  styleEl.textContent=`:root{${rules}}`;
-}
-
-// The author's chosen name (empty if the form isn't built yet).
-function currentThemeName(){const el=$('#theme-name');return el?el.value.trim():'';}
-
-// Save the edited theme to localStorage as a local draft, then surface it as the `custom` picker
-// entry and switch to it — so "Save to Local Draft" makes the look immediately selectable.
-function saveThemeLocal(){
-  const draft={tokens:collectThemeTokens(),name:currentThemeName()||'custom',kind:currentThemeKind()};
-  try{localStorage.setItem('bajutsu-custom-theme-draft',JSON.stringify(draft))}catch(e){
-    setStatus($('#themestatus'),'failed to save (quota exceeded?)','ng');return;
-  }
-  surfaceCustomDraft();
-  applyTheme('custom',true);
-  setStatus($('#themestatus'),'saved to local draft','ok');
-}
-
-// Export theme as a CSS file that round-trips with the drop-in format (manifest comment + block).
-// The id (its `[data-theme]` selector and filename stem) is the slug of the name — the same id the
-// server derives on upload — so an exported file, dropped into --themes, discovers under that id.
-function exportTheme(){
-  const tokens=collectThemeTokens(),kind=currentThemeKind(),name=currentThemeName()||'custom';
-  const id=slugTheme(name)||'custom';
-  // Mirror the server's manifest-name guard (upload_theme): strip `*/` and newlines/CR so a name
-  // can't close the comment early or introduce its own field line, and emit kind before name so the
-  // authoritative kind wins the parser's unanchored first-match `kind:` search.
-  const manifest=`/* bajutsu-theme\nkind: ${kind}\nname: ${name.replace(/\*\//g,'').replace(/[\r\n]/g,' ').trim()||id}\n*/\n`;
-  const css=`[data-theme="${id}"]{\n${Object.entries(tokens).filter(([k,v])=>safeThemeToken(k,v)).map(([k,v])=>`  ${k}: ${v};`).join('\n')}\n}\n`;
-  const blob=new Blob([manifest+css],{type:'text/css'});
-  const url=URL.createObjectURL(blob);
-  const a=document.createElement('a');
-  a.href=url;a.download=`${id}-theme.css`;a.click();
-  URL.revokeObjectURL(url);
-}
-
-// Upload the edited theme to the serve instance's --themes dir (BE-0191 unit 6, part 2). The server
-// slugs the name into the id, composes the canonical file, and rescans — so it becomes a discoverable
-// drop-in on the next load. Only wired when the instance was started with --themes (see below).
-async function uploadTheme(){
-  const name=currentThemeName();
-  if(!name){setStatus($('#themestatus'),'a theme name is required to upload','ng');return;}
-  const res=await postJSON('/api/theme',{name:name,kind:currentThemeKind(),tokens:collectThemeTokens()},{error:'upload failed'});
-  if(res&&res.ok)setStatus($('#themestatus'),'uploaded'+(res.overwritten?' (overwritten)':'')+' — reload to see it in the picker','ok');
-  else setStatus($('#themestatus'),(res&&res.error)||'upload failed','ng');
-}
-
-// Import a theme file: parse the [data-theme] block, populate the form, and preview. Values that a
-// native color input rejects are reported rather than silently dropped, so an invalid file fails
-// loudly instead of appearing to import while leaving those swatches unchanged.
-function importThemeFile(){
-  const file=$('#themeimport-input').files[0];
-  if(!file){return;}
-  const reader=new FileReader();
-  reader.onerror=()=>setStatus($('#themestatus'),'failed to read file','ng');
-  reader.onload=e=>{
-    try{
-      const match=e.target.result.match(/\[data-theme="[^"]+"\]\s*{([^}]*)}/);
-      if(!match){setStatus($('#themestatus'),'invalid theme file (no [data-theme] rule)','ng');return;}
-      const tokens={};
-      for(const line of match[1].split(';')){
-        const idx=line.indexOf(':');
-        if(idx>0){const k=line.slice(0,idx).trim();if(k.startsWith('--'))tokens[k]=line.slice(idx+1).trim();}
-      }
-      const rejected=[],unknown=[];
-      for(const[k,v] of Object.entries(tokens)){
-        const el=document.getElementById(k);
-        if(!el){unknown.push(k);continue;}  // token in the file has no form field (older export or typo)
-        el.value=v;
-        if(el.value.toLowerCase()!==v.toLowerCase()&&el.type==='color')rejected.push(k);  // the color input coerced/dropped it
-      }
-      applyThemePreview(collectThemeTokens());
-      const msgs=[];
-      if(rejected.length)msgs.push('invalid value for '+rejected.join(', '));
-      if(unknown.length)msgs.push('unknown token(s): '+unknown.join(', '));
-      if(msgs.length)setStatus($('#themestatus'),'imported; '+msgs.join('; '),'ng');
-      else setStatus($('#themestatus'),'imported','ok');
-    }catch(e){
-      setStatus($('#themestatus'),'import failed','ng');
-    }
-  };
-  reader.readAsText(file);
-}
-
-// ---- one-time wiring (page load) ----
-// The modal's static controls are wired exactly once; only the generated form inputs are rebuilt
-// (and re-listened) per open, so reopening the editor never stacks duplicate button listeners.
-$('#opentheme').addEventListener('click',()=>{initThemeEditor();openModal($('#thememodal'));});
-$('#themeclose').addEventListener('click',()=>closeModal($('#thememodal')));
-// Dismiss on a backdrop click, like every other modal (this one was missing it).
-$('#thememodal').addEventListener('click',e=>{if(e.target===$('#thememodal'))closeModal($('#thememodal'))});
-$('#themesave-local').addEventListener('click',saveThemeLocal);
-$('#themeexport').addEventListener('click',exportTheme);
-$('#themeimport-input').addEventListener('change',importThemeFile);
-$('#themeimport').addEventListener('click',()=>$('#themeimport-input').click());
-// The "Upload to Server" button ships hidden; reveal + wire it only when the instance was started
-// with --themes (there's a directory to write into), signaled by the server-set writable flag.
-if(window.__bajutsuThemesWritable){$('#themesave-upload').hidden=false;$('#themesave-upload').addEventListener('click',uploadTheme);}
-
 // Public surface the other section modules import. `state`, `scnFiles`, `aiAvailable` are already
 // exported at their declarations above; everything here is a plain shared helper or orchestrator.
 export {
   copyShareLink, switchOrg,
   $, setBusy, cancelJob, streamJob, appendLine, esc, setStatus, getJSON, postJSON, startJob,
   FETCH_ERROR, isFetchError, unavailableReason,
-  renderGradeBadge, wireDoctor, NARROW_MQ, prefersReducedMotion, motionOff, initTheme,
+  renderGradeBadge, wireDoctor, NARROW_MQ, prefersReducedMotion, motionOff, initAppearance, initSidebar,
   openModal, closeModal, showView, loadConfig, loadVersion, setCfgName, closeFs,
   loadShared, loadScenarios, loadSims, refreshAiAvailability, storeGitCred, refreshLegGate,
   restoreRun, purgeRun, wireHistoryList, labelParam, loadLabels, setLabelChoice,

@@ -1,11 +1,11 @@
-"""Unit tests for theme contract parsing (BE-0191 unit 6)."""
+"""Unit tests for the design-token parser behind GET /api/design-tokens."""
 
 from __future__ import annotations
 
-from bajutsu.serve import themes
+from bajutsu.serve.design_tokens import parse_design_tokens
 
 
-def test_parse_theme_tokens_color_extraction():
+def test_parse_design_tokens_color_extraction():
     """Extracting color tokens from CSS rules."""
     css = """:root {
       --bg: #fff;
@@ -14,7 +14,7 @@ def test_parse_theme_tokens_color_extraction():
       --mut: #888;
       --on-mut: #fff;
     }"""
-    result = themes.parse_theme_tokens(css)
+    result = parse_design_tokens(css)
     assert "--bg" in result["colors"]
     assert "--card" in result["colors"]
     assert "--fg" in result["colors"]
@@ -23,7 +23,7 @@ def test_parse_theme_tokens_color_extraction():
     assert len(result["transitions"]) == 0
 
 
-def test_parse_theme_tokens_motion_extraction():
+def test_parse_design_tokens_motion_extraction():
     """Extracting motion tokens from CSS rules."""
     css = """:root {
       --motion-view: 0.18s;
@@ -32,7 +32,7 @@ def test_parse_theme_tokens_motion_extraction():
       --motion-view-enter: bj-view-in;
       --motion-view-leave: bj-view-out;
     }"""
-    result = themes.parse_theme_tokens(css)
+    result = parse_design_tokens(css)
     assert "--motion-view" in result["transitions"]
     assert "--motion-modal" in result["transitions"]
     assert "--motion-ease" in result["transitions"]
@@ -45,14 +45,14 @@ def test_parse_theme_tokens_motion_extraction():
     assert result["transitions"]["--motion-modal"]["type"] == "duration"
 
 
-def test_parse_theme_tokens_mixed():
+def test_parse_design_tokens_mixed():
     """Parsing mixed color and motion tokens."""
     css = """:root {
       --bg: #0f172a;
       --motion-view: 0.18s;
       --fg: #e2e8f0;
     }"""
-    result = themes.parse_theme_tokens(css)
+    result = parse_design_tokens(css)
     assert "--bg" in result["colors"]
     assert "--fg" in result["colors"]
     assert "--motion-view" in result["transitions"]
@@ -60,14 +60,14 @@ def test_parse_theme_tokens_mixed():
     assert len(result["transitions"]) == 1
 
 
-def test_parse_theme_tokens_empty_css():
+def test_parse_design_tokens_empty_css():
     """Parsing a CSS with no tokens returns empty dicts."""
-    result = themes.parse_theme_tokens("/* just a comment */")
+    result = parse_design_tokens("/* just a comment */")
     assert result["colors"] == {}
     assert result["transitions"] == {}
 
 
-def test_parse_theme_tokens_scale_groups():
+def test_parse_design_tokens_scale_groups():
     """Type, spacing, and shape tokens get their own groups instead of landing in colors (BE-0553)."""
     css = """:root {
       --bg: #fff;
@@ -76,10 +76,29 @@ def test_parse_theme_tokens_scale_groups():
       --radius-md: 6px;
       --motion-view: .18s;
     }"""
-    result = themes.parse_theme_tokens(css)
+    result = parse_design_tokens(css)
     assert set(result["colors"]) == {"--bg"}
     assert set(result["typography"]) == {"--fs-sm"}
     assert set(result["spacing"]) == {"--sp-2"}
     assert set(result["shape"]) == {"--radius-md"}
     assert result["typography"]["--fs-sm"]["default"] == ".8rem"
     assert set(result["transitions"]) == {"--motion-view"}
+
+
+def test_parse_design_tokens_focus_ring_is_shape():
+    """`--focus-*` tokens group with shape, not colors."""
+    result = parse_design_tokens(":root{--focus-ring:0 0 0 3px rgba(0,0,0,.3);}")
+    assert set(result["shape"]) == {"--focus-ring"}
+    assert result["colors"] == {}
+
+
+def test_parse_design_tokens_defaults_come_from_the_dark_root_block():
+    """The `:root,[data-theme="dark"]` block fills defaults; the light block only adds names."""
+    css = """/* a header comment with --not-a-token: x; inside */
+    :root,[data-theme="dark"]{ --bg:#0d1117; --fg:#e6edf3; }
+    [data-theme="light"]{ --bg:#ffffff; --fg:#1f2328; --light-only:#123456; }"""
+    result = parse_design_tokens(css)
+    assert result["colors"]["--bg"]["default"] == "#0d1117"
+    assert result["colors"]["--fg"]["default"] == "#e6edf3"
+    assert result["colors"]["--light-only"]["default"] == ""
+    assert "--not-a-token" not in result["colors"]

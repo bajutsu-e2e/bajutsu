@@ -65,7 +65,7 @@ def _screen(index: str, name: str) -> str:
     return found.group(0)
 
 
-def test_settings_holds_the_five_entries(tmp_path: Path) -> None:
+def test_settings_holds_the_four_entries(tmp_path: Path) -> None:
     (index,) = _fetch_many(tmp_path, "/")
     assert 'id="settingsmodal"' not in index  # a screen now, not a dialog
     settings = _screen(index, "settings")
@@ -74,18 +74,54 @@ def test_settings_holds_the_five_entries(tmp_path: Path) -> None:
         "ai",
         "secrets",
         "orgs",
-        "theme",
     ]
-    for testid in ("nav.open-config", "nav.view-config", "nav.theme-picker", "orgs.host"):
+    for testid in ("nav.open-config", "nav.view-config", "orgs.host"):
         assert f'data-testid="{testid}"' in settings
 
 
-def test_admin_holds_server_design_and_the_theme_editor(tmp_path: Path) -> None:
+def test_admin_holds_server_and_design(tmp_path: Path) -> None:
     (index,) = _fetch_many(tmp_path, "/")
     admin = _screen(index, "admin")
-    assert re.findall(r'data-section="([a-z-]+)"', admin) == ["server", "design", "theme-editor"]
-    for testid in ("admin.serverinfo-rows", "admin.panel-design", "nav.open-theme"):
+    assert re.findall(r'data-section="([a-z-]+)"', admin) == ["server", "design"]
+    for testid in ("admin.serverinfo-rows", "admin.panel-design"):
         assert f'data-testid="{testid}"' in admin
+    # The theme system is gone: no picker, no editor, no drop-in theme manifest.
+    for gone in ("nav.theme-picker", "nav.open-theme", "theme.modal", "__bajutsuThemes"):
+        assert gone not in index
+
+
+def test_the_frame_is_a_top_bar_and_a_sidebar(tmp_path: Path) -> None:
+    (index,) = _fetch_many(tmp_path, "/")
+    topbar = re.search(r'<header class="topbar">.*?</header>', index, re.DOTALL)
+    sidebar = re.search(r'<nav class="sidebar".*?</nav>', index, re.DOTALL)
+    assert topbar and sidebar
+    for testid in (
+        "nav.sidebar-toggle",
+        "nav.config-name",
+        "nav.settings",
+        "nav.admin",
+        "nav.appearance",
+        "nav.appearance-system",
+        "nav.appearance-light",
+        "nav.appearance-dark",
+    ):
+        assert f'data-testid="{testid}"' in topbar.group(0), testid
+    # Every daily screen sits in the sidebar, with Run's three modes nested under Run.
+    assert re.findall(r'data-testid="(nav\.[a-z-]+)"', sidebar.group(0)) == [
+        "nav.sidebar",
+        "nav.evidence",
+        "nav.run",
+        "nav.run-modes",
+        "nav.replay",
+        "nav.record",
+        "nav.crawl",
+        "nav.authoring",
+        "nav.insights",
+        "nav.trash",
+    ]
+    # The pre-paint script resolves the appearance before the first paint.
+    head = index[: index.index("<body>")]
+    assert "bajutsu-appearance" in head and "prefers-color-scheme: light" in head
 
 
 def test_the_run_form_takes_a_scenario_and_an_optional_binary(tmp_path: Path) -> None:

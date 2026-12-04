@@ -1,7 +1,7 @@
 """Shared filesystem paths for the serve package.
 
 Centralises the ``templates/`` directory constant so ``handler.py`` (two ``.parent`` hops) and
-``operations/theme_editor.py`` (three hops, one package deeper) don't have to maintain
+``operations/design_tokens.py`` (three hops, one package deeper) don't have to maintain
 independently hand-counted ``Path(__file__).parent…`` chains that would silently diverge if
 either module moved.
 """

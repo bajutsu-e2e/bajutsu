@@ -7,8 +7,9 @@
 |---|---|
 | Proposal | [BE-XXXX](BE-XXXX-serve-web-ui-flat-redesign.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Implementing PR | Not opened yet; filled in once the PR is opened |
 | Topic | Authoring experience |
 <!-- /BE-METADATA -->
 
@@ -191,19 +192,24 @@ A deployment that later needs brand hues could bring back a minimal override of 
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Unit 1. Tokens: rename `serve.themes.css` to `serve.tokens.css`. Set the two modes and add `--cta`.
-- [ ] Unit 1b. Tokens: shrink the type and corner scales. Fix the `--motion-*` values. Add the contrast test.
-- [ ] Unit 2. Move the token parser out of `serve/themes/`. Add `GET /api/design-tokens` and point the Design page at it.
-- [ ] Unit 2b. Theme removal: delete the flag, the package, the editor, and both routes. Delete the theme tests too.
-- [ ] Unit 3. Appearance mode: add the menu, the pre-paint script, and the live System listener. Rewire the embedded report and the Design page.
-- [ ] Unit 4. Frame: build the top bar and the sidebar with rail and drawer forms. Keep every `nav.*` test id.
-- [ ] Unit 5. Components: restyle the `.bj-*` catalog. Add the underline tab and the counter.
-- [ ] Unit 5b. Components: add the literal-scan test for `serve.css` and the palette test for `report.css`.
-- [ ] Unit 6. Screens: restyle the five screens, Settings, and Admin.
-- [ ] Unit 7. Report pages: point `report.css` and the standalone templates at the new tokens.
-- [ ] Unit 8. Dogfood: add scenarios for the appearance menu and the sidebar toggle. Run the whole `demos/serve-ui/` set.
-- [ ] Unit 9. Documentation: update `docs/web-ui.md`, `docs/cli.md`, `docs/architecture.md`, and their mirrors.
-- [ ] Unit 9b. Documentation: add a `Superseded by` row to BE-0191 and a reciprocal `Related` note to BE-0553.
+- [x] Unit 1. Tokens: rename `serve.themes.css` to `serve.tokens.css`. Set the two modes and add `--cta`.
+- [x] Unit 1b. Tokens: shrink the type and corner scales. Fix the `--motion-*` values. Add the contrast test.
+- [x] Unit 2. Move the token parser out of `serve/themes/`. Add `GET /api/design-tokens` and point the Design page at it.
+- [x] Unit 2b. Theme removal: delete the flag, the package, the editor, and both routes. Delete the theme tests too.
+- [x] Unit 3. Appearance mode: add the menu, the pre-paint script, and the live System listener. Rewire the embedded report and the Design page.
+- [x] Unit 4. Frame: build the top bar and the sidebar with rail and drawer forms. Keep every `nav.*` test id.
+- [x] Unit 5. Components: restyle the `.bj-*` catalog. Add the underline tab and the counter.
+- [x] Unit 5b. Components: add the literal-scan test for `serve.css` and the palette test for `report.css`.
+- [x] Unit 6. Screens: restyle the five screens, Settings, and Admin.
+- [x] Unit 7. Report pages: point `report.css` and the standalone templates at the new tokens.
+- [x] Unit 8. Dogfood: add scenarios for the appearance menu and the sidebar toggle. Run the whole `demos/serve-ui/` set.
+- [x] Unit 9. Documentation: update `docs/web-ui.md`, `docs/cli.md`, `docs/architecture.md`, and their mirrors.
+- [ ] Unit 9b. Documentation, once `main` allocates the id. Add a `Superseded by` row to BE-0191. Add a reciprocal `Related` note to BE-0553.
+
+Log:
+
+- Implementing PR, not yet opened: landed units 1 to 9 in one change with this proposal. The tokens now live in `serve.tokens.css`, with a dark block and a light block. The change deletes the theme package, the theme editor, `--themes`, and both theme routes. `GET /api/design-tokens` lists the tokens for the Design page. The top bar, the sidebar, and the appearance menu replace the header tabs and the theme picker. New tests check contrast, scan `serve.css` for literals, and compare the report palette. The dogfood gains `appearance.yaml` and `sidebar.yaml`.
+- Unit 9b waits for the allocated id. The placeholder id may appear inside this item's directory and nowhere else. BE-0191 and BE-0553 can link this item once the merge allocates its id.
 
 ## References
 

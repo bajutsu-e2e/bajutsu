@@ -1,4 +1,4 @@
-# Settings and Admin screens — each header button replaces the tab bar with a Back bar and opens a
+# Settings and Admin screens — each top-bar button opens a Back header above a
 # full screen with its entries listed on the left and the chosen entry's detail on the right. Fully
 # deterministic: the SPA toggles each screen, panel, and bar via the `hidden` attribute, and Back
 # walks the browser history back to the view the screen was opened from.
@@ -17,7 +17,7 @@ scenarios:
       - assert:
           - exists: { id: nav.screenbar }
           - label: { sel: { id: nav.screen-title }, contains: "Settings" }
-          - exists: { id: nav.evidence, negate: true }   # the tab bar is hidden while a screen is open
+          - exists: { id: nav.sidebar }   # the sidebar stays beside a screen
           - exists: { id: view.evidence, negate: true }
           - exists: { id: settings.panel-config }
           - exists: { id: settings.panel-ai, negate: true }
@@ -32,10 +32,10 @@ scenarios:
       - exists: { id: nav.screenbar, negate: true }
       - exists: { id: nav.evidence }
 
-  - name: admin holds server, design, and the theme editor
+  - name: admin holds server and design
     description: >-
-      Open Admin from the Run tab; Server is the first entry shown, the list offers Design and the
-      theme editor, and Back returns to the Run tab.
+      Open Admin from the Run screen; Server is the first entry shown, the list offers Design, and
+      Back returns to the Run screen.
     steps:
       - wait: { for: { id: view.evidence }, timeout: 10 }
       - tap: { id: nav.run }
@@ -46,10 +46,9 @@ scenarios:
           - label: { sel: { id: nav.screen-title }, contains: "Admin" }
           - exists: { id: admin.panel-server }
           - exists: { id: admin.tab-design }
-          - exists: { id: admin.tab-theme-editor }
           - exists: { id: view.settings, negate: true }
-      - tap: { id: admin.tab-theme-editor }
-      - wait: { for: { id: nav.open-theme }, timeout: 5 }
+      - tap: { id: admin.tab-design }
+      - wait: { for: { id: admin.panel-design }, timeout: 5 }
       - assert:
           - exists: { id: admin.panel-server, negate: true }
       - tap: { id: nav.back }

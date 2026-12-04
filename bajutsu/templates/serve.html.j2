@@ -1,93 +1,97 @@
-{#- The serve WebUI shell. Markup lives here; CSS/themes are inlined (passed in as `themes_css` /
-    `css`). The JS is the serve.*.mjs ES modules (BE-0247), served at their own routes and loaded via
+{#- The serve WebUI shell. Markup lives here; the design tokens and styles are inlined (passed in as
+    `tokens_css` / `css`). The JS is the serve.*.mjs ES modules (BE-0247), served at their own routes and loaded via
     the entry module (`js_entry`); `js_modules` lists them for the modulepreload hints below. Keep
     this in sync with serve.css / the serve.*.mjs files. -#}
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>bajutsu</title>
-{#- The registered themes (built-in + drop-in) and the configured default, for the picker (BE-0191). -#}
-<script>window.__bajutsuThemes={{ themes_json|safe }};window.__bajutsuDefaultTheme={{ default_theme_json|safe }};window.__bajutsuThemesWritable={{ themes_writable_json|safe }};</script>
-{#- Resolve the theme before first paint so there is no dark→light flash on load: an explicit
-    choice wins, else the configured ui.default_theme, else the OS scheme. -#}
-<script>(function(){try{var t=localStorage.getItem('bajutsu-theme');if(!t)t=window.__bajutsuDefaultTheme||(matchMedia('(prefers-color-scheme: light)').matches?'daylight':'midnight');document.documentElement.setAttribute('data-theme',t)}catch(e){}})();</script>
-<style>{{ themes_css|safe }}{{ css|safe }}</style>
+{#- Resolve the appearance mode before first paint so there is no dark→light flash on load: an
+    explicit Light or Dark choice wins, else System follows the OS scheme. Also restore the sidebar
+    rail state. serve.core.mjs initAppearance / initSidebar take over after load. -#}
+<script>(function(){var d=document.documentElement;var o=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';try{var a=localStorage.getItem('bajutsu-appearance');if(a!=='light'&&a!=='dark')a=o;d.setAttribute('data-theme',a);var s=localStorage.getItem('bajutsu-sidebar');if(s==='rail'||s==='expanded')d.dataset.sidebar=s;}catch(e){d.setAttribute('data-theme',o);}})();</script>
+<style>{{ tokens_css|safe }}{{ css|safe }}</style>
 {#- Fetch every ES module in parallel rather than discovering them serially as imports resolve
     (BE-0247). A negligible nicety on localhost, but it keeps the request waterfall flat. -#}
 {% for m in js_modules %}<link rel="modulepreload" href="/{{ m }}">
 {% endfor %}</head>
 <body>
-<header>
-  <div class="brandcol">
-    <div class="brandrow">
-      <span class="brand">bajutsu</span>
-      {#- Running-tool identity (BE-0272): which build of bajutsu is serving this page — distinct
-          from the config-provenance badge, which is about where the *config* came from. Sits quietly
-          beside the title. Version is always shown; commit / branch / dirty are filled in by
-          serve.core.mjs only when serve runs from a Git checkout and the caller may see them
-          (admin-gated on a shared deployment). -#}
-      <span class="appversion" id="appversion" data-testid="nav.app-version" hidden></span>
-      {#- Two full screens outside the five daily tabs. Settings holds the choices a user makes about
-          their own work (config, AI provider, secrets, orgs, theme). Admin describes the running server
-          and the interface (server, design tokens, theme editor). Admin shows to every role: each entry
-          keeps its own gate, so hiding the button would hide the server facts a viewer reads today. -#}
-      <div class="brandctrls">
-        <button class="cfgbtn" id="opensettings" data-screen="settings" data-testid="nav.settings">Settings</button>
-        <button class="cfgbtn" id="openadmin" data-screen="admin" data-testid="nav.admin">Admin</button>
-      </div>
-    </div>
-    <div class="toptabs" id="toptabs">
-      {#- Config controls come first so, once the header no longer fits one line, this (smaller)
-          group is what stays on the shared first row while .viewtabs (the view tabs, a wider group)
-          wraps onto its own second row as a whole — never interleaved button-by-button. -#}
-      <div class="cfgctrls">
-        <span class="cfgname" id="cfgname" data-testid="nav.config-name"></span>
-        {#- Where the bound config came from (BE-0393 unit 7): what this member opened, what their
-            org last bound and this session inherited, or the deployment's own. Hidden on a local or
-            shared-token serve, like the org badge below: with one session and one binding there is
-            nothing to tell apart. -#}
-        <span class="cfgorigin" id="cfgorigin" data-testid="nav.config-origin" hidden></span>
-        {#- Which tenant this session acts as (BE-0375). Every tab is silently scoped to it — runs,
-            evidence, secrets, the run history — so an admin who administers several orgs can see
-            which one their own work lands in. Hidden until the boot read names an identity: a local
-            or shared-token session has none, and `default` shown to everyone would be noise. -#}
-        <span class="orgbadge" id="orgbadge" data-testid="nav.org" hidden></span>
-        {#- The same pair for a login that belongs to several orgs: a native <select> replaces the
-            badge, and changing it repoints every tab at the chosen tenant. Hidden — leaving the
-            badge in place — whenever there is only one org to act as, so a single-tenant deployment
-            looks exactly as before. -#}
-        <select class="projectsw" id="orgsw" data-testid="nav.org-switch" aria-label="acting as org" hidden></select>
-        {#- Run-history label filter (BE-0404 unit 4): a native <select> naming the partitions this
-            deployment's history holds. Changing it repoints the Replay history, Stats, and Flaky at
-            once, since all three read the same history. It stays hidden while every run carries the
-            same label — one config, nothing to tell apart — so a single-config `serve` looks exactly
-            as it did. -#}
-        <select class="projectsw" id="labelsw" data-testid="nav.label" aria-label="run-history label" hidden></select>
-      </div>
-      {#- Takes the tab row's place while Settings or Admin is open; the config controls above stay. -#}
-      <div class="screenbar" id="screenbar" data-testid="nav.screenbar" hidden>
-        <button class="cfgbtn" id="screenback" type="button" data-testid="nav.back">&larr; Back</button>
-        <span class="screentitle" id="screentitle" data-testid="nav.screen-title"></span>
-      </div>
-      <div class="viewtabs" id="viewtabs">
-        {#- Five daily screens (BE-0555). Evidence is the screen the Web UI opens on (BE-0554). Run groups
-            three modes, switched by the sub-bar below the tabs; Insights lists its sections on the left. -#}
-        <button class="toptab active" data-view="evidence" data-testid="nav.evidence">Evidence</button>
-        <button class="toptab" data-view="run" data-testid="nav.run">Run</button>
-        <button class="toptab" data-view="authoring" data-testid="nav.authoring">Authoring</button>
-        <button class="toptab" data-view="insights" data-testid="nav.insights">Insights</button>
-        {#- Trash (BE-0239): soft-deleted runs, restorable within the retention window. Always offered —
-            run deletion is available on every deployment. -#}
-        <button class="toptab" data-view="trash" data-testid="nav.trash">Trash</button>
-      </div>
-      {#- The Run screen's modes control: one form starts a run, a recording, or a crawl. -#}
-      <div class="subtabs" data-group="run" data-testid="nav.run-modes" hidden>
-        <button class="subtab active" data-view="replay" data-testid="nav.replay">Run</button>
-        <button class="subtab" data-view="record" data-testid="nav.record">Record</button>
-        <button class="subtab" data-view="crawl" data-testid="nav.crawl">Crawl</button>
+<header class="topbar">
+  {#- The sidebar toggle: collapses the sidebar to its icon rail on a wide window, and opens it as a
+      drawer below 640px. The choice persists in localStorage (serve.core.mjs initSidebar). -#}
+  <button class="iconbtn" id="sidebartoggle" type="button" data-testid="nav.sidebar-toggle" aria-controls="sidebar" aria-expanded="true" aria-label="Toggle sidebar" title="Toggle sidebar"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3.5h12M2 8h12M2 12.5h12"/></svg></button>
+  <span class="brand">bajutsu</span>
+  {#- Running-tool identity (BE-0272): which build of bajutsu is serving this page — distinct
+      from the config-provenance badge, which is about where the *config* came from. Sits quietly
+      beside the title. Version is always shown; commit / branch / dirty are filled in by
+      serve.core.mjs only when serve runs from a Git checkout and the caller may see them
+      (admin-gated on a shared deployment). -#}
+  <span class="appversion" id="appversion" data-testid="nav.app-version" hidden></span>
+  <div class="cfgctrls">
+    <span class="cfgname" id="cfgname" data-testid="nav.config-name"></span>
+    {#- Where the bound config came from (BE-0393 unit 7): what this member opened, what their
+        org last bound and this session inherited, or the deployment's own. Hidden on a local or
+        shared-token serve, like the org badge below: with one session and one binding there is
+        nothing to tell apart. -#}
+    <span class="cfgorigin" id="cfgorigin" data-testid="nav.config-origin" hidden></span>
+    {#- Which tenant this session acts as (BE-0375). Every screen is silently scoped to it — runs,
+        evidence, secrets, the run history — so an admin who administers several orgs can see
+        which one their own work lands in. Hidden until the boot read names an identity: a local
+        or shared-token session has none, and `default` shown to everyone would be noise. -#}
+    <span class="orgbadge" id="orgbadge" data-testid="nav.org" hidden></span>
+    {#- The same pair for a login that belongs to several orgs: a native <select> replaces the
+        badge, and changing it repoints every screen at the chosen tenant. Hidden — leaving the
+        badge in place — whenever there is only one org to act as. -#}
+    <select class="projectsw" id="orgsw" data-testid="nav.org-switch" aria-label="acting as org" hidden></select>
+    {#- Run-history label filter (BE-0404 unit 4): a native <select> naming the partitions this
+        deployment's history holds. Changing it repoints the Replay history, Stats, and Flaky at
+        once, since all three read the same history. It stays hidden while every run carries the
+        same label. -#}
+    <select class="projectsw" id="labelsw" data-testid="nav.label" aria-label="run-history label" hidden></select>
+  </div>
+  {#- Settings holds the choices a user makes about their own work (config, AI provider, secrets,
+      orgs). Admin describes the running server and the interface (server, design tokens). Admin
+      shows to every role: each entry keeps its own gate. The appearance menu picks System, Light,
+      or Dark. -#}
+  <div class="brandctrls">
+    <button class="cfgbtn" id="opensettings" data-screen="settings" data-testid="nav.settings">Settings</button>
+    <button class="cfgbtn" id="openadmin" data-screen="admin" data-testid="nav.admin">Admin</button>
+    <div class="appearance">
+      <button class="iconbtn" id="appearancebtn" type="button" data-testid="nav.appearance" aria-haspopup="menu" aria-expanded="false" aria-controls="appearancemenu" aria-label="Appearance" title="Appearance"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5v11A5.5 5.5 0 0 0 8 2.5z" class="fill"/></svg></button>
+      <div class="menu" id="appearancemenu" role="menu" data-testid="nav.appearance-menu" hidden>
+        <button type="button" role="menuitemradio" aria-checked="true" data-appearance="system" data-testid="nav.appearance-system">System</button>
+        <button type="button" role="menuitemradio" aria-checked="false" data-appearance="light" data-testid="nav.appearance-light">Light</button>
+        <button type="button" role="menuitemradio" aria-checked="false" data-appearance="dark" data-testid="nav.appearance-dark">Dark</button>
       </div>
     </div>
   </div>
 </header>
+{#- The sidebar: the five daily screens (BE-0555), with Run's three modes nested under it. Evidence is
+    the screen the Web UI opens on (BE-0554). Insights lists its own sections inside its screen.
+    Settings and Admin keep the sidebar; their content header carries Back and the title. -#}
+<nav class="sidebar" id="sidebar" data-testid="nav.sidebar" aria-label="Screens">
+  <div class="viewtabs" id="viewtabs">
+    <button class="toptab active" data-view="evidence" data-testid="nav.evidence" title="Evidence"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.5h6l3 3v10h-9z"/><path d="M9.5 1.5v3h3M5.5 8h5M5.5 11h5"/></svg><span class="lbl">Evidence</span></button>
+    <button class="toptab" data-view="run" data-testid="nav.run" title="Run"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.5v11l9-5.5z"/></svg><span class="lbl">Run</span></button>
+    {#- The Run screen's modes: one form starts a run, a recording, or a crawl. Shown while Run is open. -#}
+    <div class="subtabs" data-group="run" data-testid="nav.run-modes" hidden>
+      <button class="subtab active" data-view="replay" data-testid="nav.replay" title="Run"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9M2.5 2.5v2.5H5"/></svg><span class="lbl">Run</span></button>
+      <button class="subtab" data-view="record" data-testid="nav.record" title="Record"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><circle cx="8" cy="8" r="2.5" class="fill"/></svg><span class="lbl">Record</span></button>
+      <button class="subtab" data-view="crawl" data-testid="nav.crawl" title="Crawl"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.5" cy="4" r="1.8"/><circle cx="12.5" cy="4" r="1.8"/><circle cx="8" cy="12.5" r="1.8"/><path d="M5.3 4h5.4M4.4 5.6l2.7 5.3M11.6 5.6l-2.7 5.3"/></svg><span class="lbl">Crawl</span></button>
+    </div>
+    <button class="toptab" data-view="authoring" data-testid="nav.authoring" title="Authoring"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M11 2.5l2.5 2.5-8 8H3v-2.5z"/><path d="M9.5 4l2.5 2.5"/></svg><span class="lbl">Authoring</span></button>
+    <button class="toptab" data-view="insights" data-testid="nav.insights" title="Insights"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 13.5h11M4.5 11V8M8 11V4M11.5 11V6.5"/></svg><span class="lbl">Insights</span></button>
+    {#- Trash (BE-0239): soft-deleted runs, restorable within the retention window. Always offered —
+        run deletion is available on every deployment. -#}
+    <button class="toptab" data-view="trash" data-testid="nav.trash" title="Trash"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.8 9.5h6.4L12 4"/></svg><span class="lbl">Trash</span></button>
+  </div>
+</nav>
+{#- Settings and Admin's content header: Back, then the screen's name. Hidden on a daily screen. -#}
+<div class="screenbar" id="screenbar" data-testid="nav.screenbar" hidden>
+  <button class="cfgbtn" id="screenback" type="button" data-testid="nav.back">&larr; Back</button>
+  <span class="screentitle" id="screentitle" data-testid="nav.screen-title"></span>
+</div>
+{#- The drawer's backdrop below 640px: a click closes the open drawer. -#}
+<div class="sidebar-scrim" id="sidebarscrim" hidden></div>
 
 <!-- ===== Record: author a scenario from a natural-language goal ===== -->
 <main id="view-record" data-testid="view.record" data-pane="form" hidden>
@@ -819,7 +823,7 @@
 </div>
 
 <!-- ===== Settings: the choices a user makes about their own work — the bound config, the AI
-     provider, scenario secrets, orgs, and the theme. A full screen, not a modal: it has an address
+     provider, scenario secrets, and orgs. A full screen, not a modal: it has an address
      (?tab=settings&section=…), the browser's Back leaves it, and serve.core.mjs openScreen() drives
      the list on the left and the panel on the right. ===== -->
 <main id="view-settings" class="bj-md screen" data-testid="view.settings" hidden>
@@ -830,7 +834,6 @@
     {#- Orgs (BE-0375): admin-only and database-only. serve.orgs.mjs (loadOrgs) reveals the entry
         on exactly that basis — whether `/api/orgs` answered with a list. #}
     <button class="bj-md-item" type="button" role="tab" aria-selected="false" data-section="orgs" data-testid="settings.tab-orgs" hidden>Orgs</button>
-    <button class="bj-md-item" type="button" role="tab" aria-selected="false" data-section="theme" data-testid="settings.tab-theme">Theme</button>
   </nav>
   <div class="bj-md-detail">
     <button type="button" class="bj-link bj-md-back" data-testid="settings.back-to-list">Back to list</button>
@@ -955,47 +958,17 @@
     <div class="statshost" id="orgs-host" data-testid="orgs.host"><div class="empty" data-testid="orgs.empty">Loading orgs…</div></div>
   </div>
 </div><!-- /setpanel-orgs -->
-<div id="setpanel-theme" data-section-panel="theme" data-testid="settings.panel-theme" hidden>
-    <div class="setsection">
-      <div class="setlabel">Theme</div>
-      <div class="fshint">Your browser remembers the theme you pick here. To change a theme's colors and motion for everyone on this server, use <b>Admin &rsaquo; Theme editor</b>.</div>
-      <div class="keyactions">
-        {#- Theme picker (BE-0191 unit 3): replaces the old two-state toggle with a native <select> listing
-            every registered theme (built-in + drop-in), grouped by dark/light kind. Options are rendered
-            from the same manifest exposed as window.__bajutsuThemes; the option value is the theme id, so a
-            scenario selects a specific theme deterministically. serve.core.mjs seeds the selection from the
-            applied theme and persists a change. A native select stays keyboard/screen-reader accessible and
-            never overlaps the tiler/viewswitch controls at any width. -#}
-        <label class="themepick" title="visual theme (follows your system by default)">
-          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"/></svg>
-          <select id="theme" data-testid="nav.theme-picker" aria-label="visual theme">
-            {%- for kind, klabel in [("dark", "Dark"), ("light", "Light")] %}
-            {%- set group = themes | selectattr("kind", "equalto", kind) | list %}
-            {%- if group %}
-            <optgroup label="{{ klabel }}">
-              {%- for t in group %}
-              <option value="{{ t.id }}">{{ t.name }}</option>
-              {%- endfor %}
-            </optgroup>
-            {%- endif %}
-            {%- endfor %}
-          </select>
-        </label>
-      </div>
-    </div>
-    </div><!-- /setpanel-theme -->
     <div class="fshint" id="setmemnote">Settings live in the running server's memory for this session only &mdash; <b>not written to disk</b>, so they reset when <code>serve</code> restarts. For values that survive restarts, set <code>ANTHROPIC_API_KEY</code> / <code>AWS_*</code> in your shell or a <code>.env</code> before launching <code>serve</code>.</div>
   </div>
 </main>
 
 <!-- ===== Admin: the running server and the interface itself — the server's configuration, the
-     design-token reference, and the theme editor. Every role may open it; each entry keeps the gate it
-     had (the server info withholds host paths on a hosted deployment, an upload still needs --themes). ===== -->
+     and the design-token reference. Every role may open it; the server info withholds host paths on a
+     hosted deployment. ===== -->
 <main id="view-admin" class="bj-md screen" data-testid="view.admin" hidden>
   <nav class="bj-md-list" role="tablist" aria-orientation="vertical" aria-label="Admin" data-testid="admin.tabs">
     <button class="bj-md-item is-selected" type="button" role="tab" aria-selected="true" data-section="server" data-testid="admin.tab-server">Server</button>
     <button class="bj-md-item" type="button" role="tab" aria-selected="false" data-section="design" data-testid="admin.tab-design">Design</button>
-    <button class="bj-md-item" type="button" role="tab" aria-selected="false" data-section="theme-editor" data-testid="admin.tab-theme-editor">Theme editor</button>
   </nav>
   <div class="bj-md-detail">
     <button type="button" class="bj-link bj-md-back" data-testid="admin.back-to-list">Back to list</button>
@@ -1012,42 +985,15 @@
       <div id="serverinfo-rows" data-testid="admin.serverinfo-rows"></div>
     </div>
     </div><!-- /setpanel-server -->
-    <!-- Design (BE-0553): every token the active theme defines, drawn with the theme's own values. Its JS
-         ships as the serve.design.mjs ES module. -->
+    <!-- Design (BE-0553): every design token, drawn with the active appearance mode's values, and the
+         component catalog in both modes. Its JS ships as the serve.design.mjs ES module. -->
     <div id="setpanel-design" data-section-panel="design" data-testid="admin.panel-design" hidden>
-      <p class="muted">Every token the active theme defines, drawn with its own values. Switch the theme in Settings to compare.</p>
+      <p class="muted">Every design token, drawn with the values of the active appearance mode. Switch between Light and Dark from the appearance menu to compare.</p>
       <div id="design-content" data-testid="design.content"><p class="muted">Loading…</p></div>
-    </div>
-    <div id="setpanel-theme-editor" data-section-panel="theme-editor" data-testid="admin.panel-theme-editor" hidden>
-    <div class="setsection">
-      <div class="setlabel">Theme editor</div>
-      <div class="fshint">Edit a theme's colors and motion with a live preview. Save it as a draft in this browser, export it as a file, or upload it so every session on this server can pick it.</div>
-      <div class="keyactions">
-        <button class="cfgbtn" id="opentheme" title="Edit theme" data-testid="nav.open-theme">Open theme editor</button>
-      </div>
-    </div>
     </div>
   </div>
 </main>
 
-<!-- ===== Theme editor: create/edit themes with live preview (BE-0191 unit 6) ===== -->
-<div class="modal" id="thememodal" data-testid="theme.modal" hidden>
-  <div class="fsbox">
-    <div class="fshead"><span class="ttl">Theme Editor</span><button class="fsclose" id="themeclose" data-testid="theme.close">&#10005;</button></div>
-    <div id="themecontent" data-testid="theme.content">
-      <!-- Form populated by serve.core.mjs initThemeEditor(): a kind selector, a native color input
-           per color token, and a text input per motion token (durations, easing, keyframe names). -->
-    </div>
-    <div class="keyactions">
-      <button class="cfgbtn" id="themesave-local" data-testid="theme.save-local">Save to Local Draft</button>
-      <button class="cfgbtn" id="themesave-upload" data-testid="theme.save-upload" hidden>Upload to Server</button>
-      <button class="cfgbtn" id="themeexport" data-testid="theme.export">Export</button>
-      <button class="cfgbtn" id="themeimport" data-testid="theme.import">Import</button>
-      <input type="file" id="themeimport-input" accept=".css" hidden>
-      <span class="keystatus" id="themestatus" data-testid="theme.status"></span>
-    </div>
-  </div>
-</div>
 <!-- ===== Screenshot lightbox: the enlarged screen + where it goes next (Crawl tab) ===== -->
 <div class="modal" id="shotmodal" hidden>
   <div class="shotbox">

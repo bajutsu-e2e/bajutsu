@@ -304,8 +304,6 @@ def _build_state(
     evidence: EvidenceTarget | None = None,
     cwd: Path | None = None,
     config_provenance: dict[str, str] | None = None,
-    themes_dir: Path | None = None,
-    default_theme: str | None = None,
     host: str = "127.0.0.1",
     port: int = 8765,
 ) -> ServeState:
@@ -336,8 +334,6 @@ def _build_state(
             port=port,
             cwd=cwd,
             config_provenance=config_provenance,
-            themes_dir=themes_dir,
-            default_theme=default_theme,
         )
     except ImportError as e:
         # Only a missing third-party extra earns the install hint. A failed `bajutsu.*` import is a
@@ -368,8 +364,6 @@ def _build_server_state(  # noqa: C901
     port: int = 8765,
     cwd: Path | None = None,
     config_provenance: dict[str, str] | None = None,
-    themes_dir: Path | None = None,
-    default_theme: str | None = None,
 ) -> ServeState:
     """Wire the queue seams from the environment (the server backend, BE-0015/BE-0106/BE-0449).
 
@@ -578,12 +572,10 @@ def _build_server_state(  # noqa: C901
         scenarios_dir=scenarios_dir,
         root=root,
         baselines_dir=baselines_dir,
-        # The startup config's directory, its Git provenance, and the theme settings, as the local
+        # The startup config's directory and its Git provenance, as the local
         # backend always took them (BE-0449): a config's relative paths resolve from its own folder.
         cwd=cwd or Path.cwd(),
         config_provenance=config_provenance,
-        themes_dir=themes_dir,
-        default_theme=default_theme,
         max_concurrent=max_concurrent,
         max_concurrent_per_user=_max_concurrent_from_env(
             os.environ.get("BAJUTSU_MAX_CONCURRENT_PER_USER"),
@@ -844,8 +836,6 @@ def serve(
     asgi: bool = False,
     cwd: Path | None = None,
     config_provenance: dict[str, str] | None = None,
-    themes_dir: Path | None = None,
-    default_theme: str | None = None,
     group_sinks: dict[str, GroupSink] | None = None,
 ) -> None:
     state = _build_state(
@@ -859,8 +849,6 @@ def serve(
         evidence=evidence,
         cwd=cwd,
         config_provenance=config_provenance,
-        themes_dir=themes_dir,
-        default_theme=default_theme,
         host=host,
         port=port,
     )

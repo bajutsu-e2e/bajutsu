@@ -10,45 +10,45 @@
 <title>Screen map{% if run_id %} — {{ run_id }}{% endif %}</title>
 <style>
 :root { color-scheme: light dark; }
-body { font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-  margin: 0; padding: 1.5rem; color: #1d1d1f; background: #fff; }
+body { font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+  margin: 0; padding: 1.5rem; color: #1f2328; background: #ffffff; }
 h1 { font-size: 1.5rem; margin: 0 0 .25rem; }
 h2 { font-size: 1.05rem; margin: 1.75rem 0 .6rem; }
-.sub { color: #6e6e73; margin: 0 0 1rem; }
+.sub { color: #59636e; margin: 0 0 1rem; }
 .counts { font-weight: 600; margin: 0 0 1rem; }
-.graphwrap { position: relative; overflow: auto; border: 1px solid #e0e0e0; border-radius: 8px;
-  background: #fafafa; }
+.graphwrap { position: relative; overflow: auto; border: 1px solid #d0d7de; border-radius: 8px;
+  background: #f6f8fa; }
 .graphsvg { position: absolute; top: 0; left: 0; }
-.card { position: absolute; width: 176px; box-sizing: border-box; background: #fff;
-  border: 1px solid #d0d0d5; border-radius: 8px; padding: 6px; font-size: .8rem;
+.card { position: absolute; width: 176px; box-sizing: border-box; background: #ffffff;
+  border: 1px solid #d0d7de; border-radius: 8px; padding: 6px; font-size: .8rem;
   box-shadow: 0 1px 3px rgba(0,0,0,.08); }
 .card img { width: 100%; height: 110px; object-fit: cover; object-position: top;
-  border-radius: 4px; background: #ececf0; display: block; }
-.card .noshot { width: 100%; height: 110px; border-radius: 4px; background: #ececf0;
-  display: flex; align-items: center; justify-content: center; color: #b0b0b5; font-size: .75rem; }
+  border-radius: 4px; background: #eaeef2; display: block; }
+.card .noshot { width: 100%; height: 110px; border-radius: 4px; background: #eaeef2;
+  display: flex; align-items: center; justify-content: center; color: #8c959f; font-size: .75rem; }
 .card .fp { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 600;
   margin: 5px 0 2px; }
-.card .kind { color: #6e6e73; font-size: .72rem; }
+.card .kind { color: #59636e; font-size: .72rem; }
 .card ul { margin: 4px 0 0; padding-left: 1.1em; }
 .card code { font-size: .72rem; }
-.edge { fill: none; stroke: #b0b0b5; stroke-width: 1.5; }
-.edge.alert { stroke: #e8a33d; }
+.edge { fill: none; stroke: #8c959f; stroke-width: 1.5; }
+.edge.alert { stroke: #d29922; }
 .edgemark { font-size: 13px; }
 table { border-collapse: collapse; width: 100%; margin-top: .25rem; }
-td, th { text-align: left; padding: .35rem .6rem; border-bottom: 1px solid #ececec; }
-th { color: #6e6e73; font-weight: 600; font-size: .85rem; }
-code { background: #f2f2f7; border-radius: 4px; padding: .1rem .35rem; font-size: .85em; }
-.crash { color: #b00020; }
-.empty { color: #6e6e73; font-style: italic; }
+td, th { text-align: left; padding: .35rem .6rem; border-bottom: 1px solid #d0d7de; }
+th { color: #59636e; font-weight: 600; font-size: .85rem; }
+code { background: #f6f8fa; border-radius: 4px; padding: .1rem .35rem; font-size: .85em; }
+.crash { color: #d1242f; }
+.empty { color: #59636e; font-style: italic; }
 @media (prefers-color-scheme: dark) {
-  body { color: #f5f5f7; background: #1c1c1e; }
-  .sub, th, .card .kind { color: #98989d; }
-  .graphwrap { border-color: #3a3a3c; background: #161618; }
-  .card { background: #2c2c2e; border-color: #3a3a3c; }
-  .card img, .card .noshot { background: #3a3a3c; }
-  code { background: #2c2c2e; }
-  td, th { border-color: #2c2c2e; }
-  .crash { color: #ff6961; }
+  body { color: #e6edf3; background: #0d1117; }
+  .sub, th, .card .kind { color: #8d96a0; }
+  .graphwrap { border-color: #30363d; background: #010409; }
+  .card { background: #30363d; border-color: #30363d; }
+  .card img, .card .noshot { background: #30363d; }
+  code { background: #30363d; }
+  td, th { border-color: #30363d; }
+  .crash { color: #f85149; }
 }
 </style>
 </head>

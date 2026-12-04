@@ -35,10 +35,14 @@ def _view(index: str) -> str:
 
 def test_the_library_is_the_first_screen(tmp_path: Path) -> None:
     (index,) = _fetch_many(tmp_path, "/")
-    # The header's Settings, Admin, and Back controls precede the tabs but are no tab.
-    screens = {"nav.settings", "nav.admin", "nav.back"}
-    tabs = [t for t in re.findall(r'data-testid="(nav\.[a-z]+)">', index) if t not in screens]
+    # The sidebar's first screen is Evidence, and it is the one marked active on load.
+    sidebar = re.search(r'<nav class="sidebar".*?</nav>', index, re.DOTALL)
+    assert sidebar
+    tabs = re.findall(
+        r'class="toptab[^"]*" data-view="[a-z]+" data-testid="(nav\.[a-z]+)"', sidebar.group(0)
+    )
     assert tabs[0] == "nav.evidence"
+    assert 'class="toptab active" data-view="evidence"' in sidebar.group(0)
     assert '<main id="view-evidence" data-testid="view.evidence" data-pane="form">' in index
     assert '<main id="view-record" data-testid="view.record" data-pane="form" hidden>' in index
 

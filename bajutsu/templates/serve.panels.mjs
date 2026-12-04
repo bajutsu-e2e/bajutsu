@@ -327,7 +327,7 @@ function setReport(id,ok,repSel){
 // re-run) and the report's "Approve as baseline". This is screen layout, not access control — the
 // server keeps enforcing roles on both routes.
 // `embed` is the evidence library's mode (BE-0554): the report drops the header items its row
-// already shows and takes its palette from the Web UI's theme. It is a render option, never a query
+// already shows and takes its palette from the Web UI's design tokens. It is a render option, never a query
 // parameter, so an address cannot restyle a report.
 // Resolves to the report's shadow root, or null when there is no report to show.
 // `triage` puts the Triage button in the report's bar; the library offers it from its action pane
@@ -370,7 +370,7 @@ async function renderRunReport(rep,id,{ok,readOnly=false,embed=false,triage=!rea
   doc.querySelectorAll('script').forEach(s=>s.remove());
   let css=((doc.querySelector('style')||{}).textContent||'');
   // Embedded, the report defines no palette of its own: the custom properties inherit into the
-  // shadow root from the Web UI's theme, and its dark accents follow the theme's kind, not the OS.
+  // shadow root from the Web UI's tokens, and its dark accents follow the appearance mode, not the OS.
   if(embed)css=css.replace(/:root\{--[^}]*\}/g,'').replace(SCHEME_MQ,'@media '+schemeMedia());
   // :root vars and the body rule don't match inside a shadow root → retarget them to :host.
   css=css.replace(/:root/g,':host').replace(/(^|[\s,>}])body([\s{])/g,'$1:host$2');
@@ -392,12 +392,10 @@ async function renderRunReport(rep,id,{ok,readOnly=false,embed=false,triage=!rea
 // Each rendered report's host gets its own id, which its script names (BE-0554).
 let reportHosts=0;
 // The report's dark accents sit in one OS media query. An embedded copy swaps it for `all` or
-// `not all` by the active theme's kind, and swaps again when the theme changes.
+// `not all` by the appearance mode on <html data-theme>, and swaps again when the mode changes.
 const SCHEME_MQ=/@media \(prefers-color-scheme: dark\)/g;
 function themeIsDark(){
-  const t=document.documentElement.getAttribute('data-theme');
-  const hit=(Array.isArray(window.__bajutsuThemes)?window.__bajutsuThemes:[]).find(x=>x.id===t);
-  return hit?hit.kind!=='light':!matchMedia('(prefers-color-scheme: light)').matches;
+  return document.documentElement.getAttribute('data-theme')!=='light';
 }
 function schemeMedia(){return themeIsDark()?'all':'not all'}
 document.addEventListener('bajutsu:theme',()=>{

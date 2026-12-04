@@ -8,7 +8,7 @@
 // which serve.core.mjs (and panels) call at runtime, forming a safe import cycle with core.
 import {
   $, esc, getJSON, renderGradeBadge, wireDoctor, NARROW_MQ, prefersReducedMotion, motionOff,
-  initTheme, showView, loadConfig, loadVersion, loadSims, refreshAiAvailability, state, loadLabels,
+  initAppearance, initSidebar, showView, loadConfig, loadVersion, loadSims, refreshAiAvailability, state, loadLabels,
   unavailableReason, openScreen,
 } from './serve.core.mjs';
 import {initPanels} from './serve.panels.mjs';
@@ -236,7 +236,7 @@ function initTiling(){
     // data-testid attributes are stripped so the primary selector ladder can't match it. What actually
     // keeps a run deterministic, though, is the reduced-motion guard: with reduced_motion=reduce forced
     // by the Playwright backend the ghost is never created and this collapses to a plain replaceChildren
-    // with no duplicate DOM at all. It is also skipped when the theme opts out (--motion-view-leave:none).
+    // with no duplicate DOM at all. It is also skipped when the token opts out (--motion-view-leave:none).
     const old=V.view.querySelector(':scope>.tile-root');
     const leave=getComputedStyle(document.documentElement).getPropertyValue('--motion-view-leave').trim();
     const ghost=(old&&!prefersReducedMotion()&&leave&&leave!=='none')?old.cloneNode(true):null;
@@ -257,7 +257,7 @@ function initTiling(){
       const drop=e=>{if(e.target!==ghost)return;ghost.removeEventListener('animationend',drop);ghost.remove();};
       ghost.addEventListener('animationend',drop);
       V.view.appendChild(ghost);
-      // Guard the enter with the same motionOff check closeModal uses for the leave side: if a theme
+      // Guard the enter with the same motionOff check closeModal uses for the leave side: if a token
       // sets --motion-view-enter:none (an asymmetric per-token override the contract explicitly allows),
       // animation-name:none means no animationend fires and the class + listener would leak without it.
       if(!motionOff('--motion-view-enter')){
@@ -1156,7 +1156,8 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
   };
 })();
 
-initTheme();
+initAppearance();
+initSidebar();
 // A sign-in that went through GitHub lands on a bare `/`; put back the query it left with (BE-0544)
 // before anything below reads it.
 const _returnQuery=takeReturnQuery(()=>sessionStorage,location);

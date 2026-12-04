@@ -135,9 +135,9 @@ def test_a_settings_or_admin_address_names_its_screen_and_section() -> None:
         "screen": "settings",
         "section": "ai",
     }
-    assert _node("m.parseScreenQuery('?tab=admin&section=theme-editor')") == {
+    assert _node("m.parseScreenQuery('?tab=admin&section=design')") == {
         "screen": "admin",
-        "section": "theme-editor",
+        "section": "design",
     }
     # No section, or one that is no section id, leaves the screen to open its first entry.
     assert _node("m.parseScreenQuery('?tab=admin')") == {"screen": "admin", "section": None}

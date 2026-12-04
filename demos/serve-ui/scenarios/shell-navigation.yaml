@@ -1,9 +1,9 @@
-# Shell navigation — the top tabs swap the main view. Deterministic without any AI or
+# Shell navigation — the sidebar swaps the main view. Deterministic without any AI or
 # Simulator: the SPA toggles each <main> via the `hidden` attribute (display:none), which the
 # Playwright backend reads as "not in the element tree", so the active view exists and the others
 # do not. Byte-for-byte the same step/expect schema as the iOS demos — only the backend differs.
 description: >-
-  Shell navigation — the top tabs (Evidence / Run / Authoring / Insights) and their sections
+  Shell navigation — the sidebar (Evidence / Run / Authoring / Insights) and their sections
   swap the visible view. Asserts the active view's container is present and the inactive ones are
   gone, starting from the evidence library the Web UI opens on (BE-0554).
 scenarios:

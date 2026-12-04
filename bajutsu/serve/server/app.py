@@ -516,8 +516,7 @@ def make_app(state: ServeState) -> FastAPI:  # noqa: C901, PLR0915
     @app.get("/", response_class=HTMLResponse)
     @app.get("/index.html", response_class=HTMLResponse)
     async def index() -> HTMLResponse:
-        # Lockstep with the stdlib handler: forward the drop-in themes dir + default (BE-0191).
-        return HTMLResponse(_index_html(state.themes_dir, state.default_theme))
+        return HTMLResponse(_index_html())
 
     @app.get("/serve.{name}.mjs")
     async def frontend_module(name: str) -> Response:

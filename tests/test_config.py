@@ -1470,8 +1470,8 @@ def test_only_the_x_prefix_is_ignored_at_the_top_level() -> None:
 
 
 def test_load_config_drops_top_level_ui() -> None:
-    # `ui.default_theme` is a serve-only presentation setting (BE-0191); like `orgs`, the core run
-    # path must ignore it rather than reject the document under extra="forbid".
+    # `ui.default_theme` is retired, and `bajutsu serve` only warns about it; like `orgs`, the core
+    # run path must ignore the `ui:` block rather than reject an older document under extra="forbid".
     cfg = load_config(
         "targets:\n"
         "  demo:\n"

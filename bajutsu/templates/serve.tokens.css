@@ -1,0 +1,72 @@
+/* Design tokens for the serve WebUI and its embedded report.
+
+   The look has exactly two appearance modes, selected by data-theme="dark" or data-theme="light" on
+   <html>. The pre-paint script in serve.html.j2 resolves the user's System / Light / Dark choice to
+   one of the two before the first paint. The first block doubles as :root, so a page without the
+   attribute renders dark and every token is always defined.
+
+   Every color and surface style in serve.css resolves to one of these tokens. No rule uses a raw
+   color, corner, or font-size literal; tests/serve/test_design_tokens.py enforces both.
+
+   Tokens (all colors):
+     Surfaces   --bg        page and top-bar background
+                --bg2       sidebar, inset wells, popovers
+                --card      panel and card surface
+                --canvas    backdrop behind screenshots, reports, iframes (a neutral canvas)
+                --line      1px borders and dividers (the interface uses no shadows)
+                --scrim     modal overlay wash (semi-transparent)
+     Text       --fg        primary text
+                --mut       secondary text;                --on-mut  text on a --mut fill
+     Accent     --acc       links, the selected sidebar item, the focus ring; --on-acc text on --acc
+     Action     --cta       fill of a screen's one primary action; --on-cta text on --cta
+     Status     --ok        pass;                          --on-ok   text on --ok
+                --ng        fail and destructive actions;  --on-ng   text on --ng
+                --run       in progress;                   --on-run  text on --run
+     Run groups --rung-id / --rung-label / --rung-labelidx  run-grouping legend chips;
+                --on-rung   text on those chips
+     Notice     --warn      caution that is not a failure; --on-warn text on --warn
+                --info      neutral information;           --on-info text on --info
+
+   Scales — shared by every screen and the embedded report.
+     Type       --fs-xs … --fs-xl         12 / 13 / 14 / 16 / 20 px; the body is --fs-md
+     Spacing    --sp-1 … --sp-6           gaps and paddings, small to large
+     Shape      --radius-sm / -md / -lg   3px marks, 6px controls and panels, 12px modals
+     Focus      --focus-ring              the ring a focused control draws
+
+   Motion — fixed values. JS only applies the state classes (.is-entering / .is-leaving); these tokens
+   decide what those states look like. prefers-reduced-motion collapses all of it to instant.
+     Durations --motion-view / --motion-modal / --motion-pane / --motion-fast
+     Easing     --motion-ease
+     Keyframes  --motion-view-enter / --motion-view-leave / --motion-modal-enter / --motion-modal-leave
+*/
+:root,[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0d1117; --bg2:#010409; --card:#161b22; --canvas:#ffffff; --line:#30363d;
+  --fg:#e6edf3; --mut:#8d96a0; --on-mut:#0d1117; --acc:#2f81f7; --on-acc:#0d1117;
+  --cta:#238636; --on-cta:#ffffff;
+  --ok:#3fb950; --on-ok:#0d1117; --ng:#f85149; --on-ng:#0d1117;
+  --run:#d29922; --on-run:#0d1117;
+  --rung-id:#22aa66; --rung-label:#ddaa33; --rung-labelidx:#cc7733; --on-rung:#ffffff;
+  --warn:#e3b341; --on-warn:#0d1117; --info:#58a6ff; --on-info:#0d1117;
+  --scrim:rgba(1,4,9,.7);
+  --focus-ring:0 0 0 3px rgba(47,129,247,.3);
+  --fs-xs:12px; --fs-sm:13px; --fs-md:14px; --fs-lg:16px; --fs-xl:20px;
+  --sp-1:2px; --sp-2:4px; --sp-3:8px; --sp-4:12px; --sp-5:16px; --sp-6:24px;
+  --radius-sm:3px; --radius-md:6px; --radius-lg:12px;
+  --motion-view:.18s; --motion-modal:.16s; --motion-pane:.16s; --motion-fast:.3s;
+  --motion-ease:cubic-bezier(.4,0,.2,1);
+  --motion-view-enter:bj-view-in; --motion-view-leave:bj-view-out;
+  --motion-modal-enter:bj-modal-in; --motion-modal-leave:bj-modal-out;
+}
+[data-theme="light"]{
+  color-scheme:light;
+  --bg:#ffffff; --bg2:#f6f8fa; --card:#ffffff; --canvas:#ffffff; --line:#d0d7de;
+  --fg:#1f2328; --mut:#59636e; --on-mut:#ffffff; --acc:#0969da; --on-acc:#ffffff;
+  --cta:#1f883d; --on-cta:#ffffff;
+  --ok:#1a7f37; --on-ok:#ffffff; --ng:#d1242f; --on-ng:#ffffff;
+  --run:#9a6700; --on-run:#ffffff;
+  --rung-id:#22aa66; --rung-label:#ddaa33; --rung-labelidx:#cc7733; --on-rung:#ffffff;
+  --warn:#bc4c00; --on-warn:#ffffff; --info:#0550ae; --on-info:#ffffff;
+  --scrim:rgba(31,35,40,.45);
+  --focus-ring:0 0 0 3px rgba(9,105,218,.3);
+}

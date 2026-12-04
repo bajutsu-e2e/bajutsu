@@ -25,34 +25,34 @@
 <title>AI usage &amp; cost</title>
 <style>
 :root { color-scheme: light dark; }
-body { font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-  margin: 0; padding: 2rem; max-width: 880px; margin: 0 auto; color: #1d1d1f; background: #fff; }
+body { font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+  margin: 0; padding: 2rem; max-width: 880px; margin: 0 auto; color: #1f2328; background: #ffffff; }
 h1 { font-size: 1.5rem; margin: 0 0 .25rem; }
-h2 { font-size: 1.1rem; margin: 2rem 0 .75rem; border-bottom: 1px solid #e0e0e0; padding-bottom: .35rem; }
-.sub { color: #6e6e73; margin: 0 0 1.5rem; }
+h2 { font-size: 1.1rem; margin: 2rem 0 .75rem; border-bottom: 1px solid #d0d7de; padding-bottom: .35rem; }
+.sub { color: #59636e; margin: 0 0 1.5rem; }
 section { margin-bottom: 1.5rem; }
 .totals { display: flex; flex-wrap: wrap; gap: 1.5rem; margin: 0 0 .5rem; }
 .totals .metric { min-width: 7rem; }
 .totals .val { font-size: 1.4rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-.totals .lbl { color: #6e6e73; font-size: .85rem; }
+.totals .lbl { color: #59636e; font-size: .85rem; }
 table { border-collapse: collapse; width: 100%; }
-th, td { text-align: left; padding: .4rem .6rem; border-bottom: 1px solid #ececec; vertical-align: top; }
-th { color: #6e6e73; font-weight: 600; font-size: .85rem; }
+th, td { text-align: left; padding: .4rem .6rem; border-bottom: 1px solid #d0d7de; vertical-align: top; }
+th { color: #59636e; font-weight: 600; font-size: .85rem; }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-code { background: #f2f2f7; border-radius: 4px; padding: .1rem .35rem; font-size: .85em; }
-.empty { color: #6e6e73; font-style: italic; }
-.unpriced { color: #6e6e73; }
-.tag { display: inline-block; border-radius: 4px; padding: .05rem .35rem; font-size: .8em; background: #f2f2f7; color: #6e6e73; }
+code { background: #f6f8fa; border-radius: 4px; padding: .1rem .35rem; font-size: .85em; }
+.empty { color: #59636e; font-style: italic; }
+.unpriced { color: #59636e; }
+.tag { display: inline-block; border-radius: 4px; padding: .05rem .35rem; font-size: .8em; background: #f6f8fa; color: #59636e; }
 .trend { width: 100%; height: 120px; }
-.trend polyline { fill: none; stroke: #34c759; stroke-width: 2; }
-.trend .axis { stroke: #d0d0d5; stroke-width: 1; }
+.trend polyline { fill: none; stroke: #1a7f37; stroke-width: 2; }
+.trend .axis { stroke: #d0d7de; stroke-width: 1; }
 @media (prefers-color-scheme: dark) {
-  body { color: #f5f5f7; background: #1c1c1e; }
-  h2 { border-color: #3a3a3c; }
-  .sub, .lbl, th, .unpriced { color: #98989d; }
-  code, .tag { background: #2c2c2e; }
-  th, td { border-color: #2c2c2e; }
-  .trend .axis { stroke: #48484a; }
+  body { color: #e6edf3; background: #0d1117; }
+  h2 { border-color: #30363d; }
+  .sub, .lbl, th, .unpriced { color: #8d96a0; }
+  code, .tag { background: #30363d; }
+  th, td { border-color: #30363d; }
+  .trend .axis { stroke: #484f58; }
 }
 </style>
 </head>
