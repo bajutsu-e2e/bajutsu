@@ -18,11 +18,11 @@ This item gives the browser interface of `bajutsu serve` a new visual language a
 
 The item also removes the pluggable theme system. A single appearance menu replaces the theme picker. The menu offers System, Light, and Dark.
 
-The item builds on the design system that [BE-0553](../BE-0553-serve-web-ui-design-system/BE-0553-serve-web-ui-design-system.md) shipped. It keeps the token names, the `.bj-*` component catalog, and the reference page. It changes the values behind the tokens and restyles every screen. No feature changes. The roles, the runs, the verdicts, and the `data-testid` of every control stay as they are.
+The item builds on the design system that [BE-0553](../BE-0553-serve-web-ui-design-system/BE-0553-serve-web-ui-design-system.md) shipped. It also builds on the full-screen Settings and Admin screens of [BE-0556](../BE-0556-serve-web-ui-settings-admin-screens/BE-0556-serve-web-ui-settings-admin-screens.md). It keeps the token names, the `.bj-*` component catalog, and the reference page. It changes the values behind the tokens and restyles every screen. No feature changes. The roles, the runs, the verdicts, and the `data-testid` of every control stay as they are.
 
 ## Motivation
 
-The interface looks busy before the user reads a word. The header stacks up to four rows. They hold the title, the config, the five tabs, and the sub-tabs. The page background is a saturated navy. The accent fills every active tab and every primary button.
+The interface looks busy before the user reads a word. The header stacks up to four rows. They hold the title, the config, the five tabs, and the modes of the Run screen. The page background is a saturated navy. The accent fills every active tab and every primary button.
 
 The stylesheet `serve.css` also drifts from its own tokens. It rounds corners at nine pixel sizes beside the `--radius-*` tokens. The sizes run from 3 to 14 pixels. Its type sizes mix em, rem, and pixel units. A new component has no single look to copy.
 
@@ -77,35 +77,35 @@ The header becomes a top bar of one row. From left to right it holds these items
 - the bound config name with its origin mark;
 - the org badge or switch, and the run-history label selector.
 
-At the right edge sit the Settings button and the appearance menu. A selector that is absent today stays absent under the same conditions.
+At the right edge sit the Settings button, the Admin button, and the appearance menu. A selector that is absent today stays absent under the same conditions.
 
-The sidebar lists the five screens. Run and Insights hold their views as nested items.
+The sidebar lists the five screens. Run alone holds nested items. Insights keeps its own list inside the screen, as BE-0556 shipped it.
 
 | Item | Nested items | Test ids |
 |---|---|---|
 | Evidence | none | `nav.evidence` |
 | Run | Run, Record, Crawl | `nav.run`, `nav.replay`, `nav.record`, `nav.crawl` |
-| Author | none | `nav.author` |
-| Insights | Stats, Flaky, Coverage, Comparison, Usage | `nav.insights`, `nav.stats`, `nav.flaky`, `nav.coverage`, `nav.metrics`, `nav.usage` |
+| Authoring | none | `nav.authoring` |
+| Insights | none | `nav.insights` |
 | Trash | none | `nav.trash` |
 
 The nested items of the active group stay visible, so every view is one click away. A click on a group opens the view that the group showed last. Comparison stays hidden until the bound config declares two targets.
 
-The sidebar replaces the `.toptab` and `.subtab` rows. The item keeps their `data-view` values, so `showView` needs no change.
+The sidebar replaces the `.toptab` row and the Run modes row. The item keeps their `data-view` values, so `showView` needs no change. The Insights list keeps its five section ids.
 
 The sidebar has two widths. The expanded width is 220 pixels, with an icon and a label per item. The rail width is 48 pixels, with icons alone. The nested icons of the active group stay in the rail.
 
-The toggle switches between the two widths. The browser's local storage remembers an explicit choice. Without a stored choice, a tiled screen starts in the rail. Run, Record, Crawl, and Author start in the rail. Evidence also tiles its panes. It opens first, so it starts expanded like every other screen.
+The toggle switches between the two widths. The browser's local storage remembers an explicit choice. Without a stored choice, a tiled screen starts in the rail. Run, Record, Crawl, and Authoring start in the rail. Evidence also tiles its panes. It opens first, so it starts expanded like every other screen.
 
 A window narrower than 640 pixels turns the sidebar into a drawer. The toggle opens the drawer over the content. A click on an item closes the drawer.
 
-Each screen opens with a content header of one row. The row names the screen and, for a nested view, the group. The actions of the screen sit at the right of the row.
+Each screen opens with a content header of one row. The row names the screen and, for a nested view, the group. The actions of the screen sit at the right of the row. Settings and Admin keep the sidebar. Their header carries the Back button and the screen title.
 
 The tiling layout fills the area below the row and stays unchanged. The drag, the swap, and the stored arrangement keep working.
 
 ### Components
 
-The `.bj-*` catalog keeps its entries and its states. The item restyles them and adds two entries.
+The `.bj-*` catalog keeps its entries and states. That includes the list-and-detail component of BE-0556. The item restyles them and adds two entries.
 
 | Component | Look |
 |---|---|
@@ -117,7 +117,7 @@ The `.bj-*` catalog keeps its entries and its states. The item restyles them and
 | Table | Flat, with a `--bg2` header row, a divider per row, and a hover tint |
 | Panel | A 1-pixel border, 6-pixel corners, and an optional `--bg2` header strip |
 
-The report uses the underline tab. Settings uses a vertical menu. The remaining rules in `serve.css` that hold a corner or size literal move onto tokens. A test scans `serve.css` and fails on a literal that the token file does not define. A second test checks that the palette in `report.css` equals the token values.
+The report uses the underline tab. The list-and-detail screens keep their vertical list. The remaining rules in `serve.css` that hold a corner or size literal move onto tokens. A test scans `serve.css` and fails on a literal that the token file does not define. A second test checks that the palette in `report.css` equals the token values.
 
 ### Screens
 
@@ -127,10 +127,11 @@ Every screen keeps its feature set and its panes. The item changes how the panes
 |---|---|
 | Evidence | One toolbar holds the search box, the filter menus, and the counters. Run rows become two-line list rows with a status icon. The center pane embeds the report |
 | Run | One form in a panel. The scenario drop zone, the picker, and the binary field stack above one green Run button. The modes move into the sidebar |
-| Author | A toolbar row sits over the editor. The tiled panes keep their current split |
-| Insights | Each section opens with a row of counters, then a flat table or a chart panel |
+| Authoring | A toolbar row sits over the editor. The tiled panes keep their current split |
+| Insights | The list stays on the left. Each section opens with a row of counters, then a flat table or a chart panel |
 | Trash | A flat table with Restore and Delete in each row |
-| Settings | The modal widens to two panes. A vertical menu lists Config, AI, Secrets, Server, Orgs, and Design. The Theme entry is gone |
+| Settings | The list-and-detail screen lists Config, AI, Secrets, and Orgs. The Theme entry is gone, and the screen takes the new look |
+| Admin | The list-and-detail screen lists Server and Design. The Theme editor entry is gone |
 
 The report that the Evidence screen embeds reads the same tokens. The standalone pages read them too. Those pages are the stats, flakiness, usage, and coverage pages and the crawl report.
 
@@ -154,7 +155,7 @@ The removal is a breaking change. The item makes it in one step with no deprecat
 | `ui.default_theme` | The `serve` command stops reading the key and logs a warning when it finds one. The core already drops the whole `ui:` block, so a shared config still loads |
 | The `bajutsu/serve/themes/` package and `operations/theme_editor.py` | Deleted, with the manifest parser and the upload path. The token parser moves first |
 | `GET /api/themecontract` and `POST /api/theme` | Deleted |
-| The theme picker, the editor modal, and the Theme entry of Settings | Deleted |
+| The theme picker, the editor modal, the Theme entry of Settings, and the Theme editor entry of Admin | Deleted |
 | The theme tests and the `theme` and `theme-editor` dogfood scenarios | Deleted |
 
 The Design reference page needs the token list that the removed route supplied. The route `GET /api/design-tokens` replaces it and never writes. The route parses the renamed token file, `serve.tokens.css`. It returns the same grouped list and offers no write path.
@@ -198,7 +199,7 @@ A deployment that later needs brand hues could bring back a minimal override of 
 - [ ] Unit 4. Frame: build the top bar and the sidebar with rail and drawer forms. Keep every `nav.*` test id.
 - [ ] Unit 5. Components: restyle the `.bj-*` catalog. Add the underline tab and the counter.
 - [ ] Unit 5b. Components: add the literal-scan test for `serve.css` and the palette test for `report.css`.
-- [ ] Unit 6. Screens: restyle the five screens. Rebuild Settings as two panes.
+- [ ] Unit 6. Screens: restyle the five screens, Settings, and Admin.
 - [ ] Unit 7. Report pages: point `report.css` and the standalone templates at the new tokens.
 - [ ] Unit 8. Dogfood: add scenarios for the appearance menu and the sidebar toggle. Run the whole `demos/serve-ui/` set.
 - [ ] Unit 9. Documentation: update `docs/web-ui.md`, `docs/cli.md`, `docs/architecture.md`, and their mirrors.
@@ -208,6 +209,7 @@ A deployment that later needs brand hues could bring back a minimal override of 
 
 - [BE-0553](../BE-0553-serve-web-ui-design-system/BE-0553-serve-web-ui-design-system.md): the design system whose tokens and catalog this item restyles.
 - [BE-0555](../BE-0555-serve-web-ui-run-insights-settings/BE-0555-serve-web-ui-run-insights-settings.md): the five-screen navigation that the sidebar carries.
+- [BE-0556](../BE-0556-serve-web-ui-settings-admin-screens/BE-0556-serve-web-ui-settings-admin-screens.md): the full-screen Settings and Admin screens, the Insights list, and the Authoring name.
 - [BE-0554](../BE-0554-serve-web-ui-evidence-library/BE-0554-serve-web-ui-evidence-library.md): the evidence library that opens the interface.
 - [BE-0191](../BE-0191-pluggable-theme-system-serve-ui/BE-0191-pluggable-theme-system-serve-ui.md): the theme system that this item removes.
 - [BE-0263](../BE-0263-serve-author-tiling-layout/BE-0263-serve-author-tiling-layout.md): the tiling layout that stays unchanged.
