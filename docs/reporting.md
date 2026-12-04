@@ -649,7 +649,7 @@ The embedded report keeps every tab and control of the page on disk. Three parts
 | Part | Embedded behavior |
 |---|---|
 | Header | The run title and the summary counts stay hidden, since the run's row already shows them. |
-| Palette | The report drops its own palette and takes the Web UI theme's custom properties. Its dark accents follow the theme, not the operating system. |
+| Palette | The report drops its own palette and takes the Web UI's design-token custom properties. Its dark accents follow the Web UI's appearance mode (Light or Dark), not the operating system. |
 | Step rows | Clicking a step row tells the page which step you chose. The page then updates its action pane and its address. |
 
 The step choice travels as a `bajutsu:step-select` event. The event carries three facts:

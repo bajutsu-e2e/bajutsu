@@ -90,7 +90,7 @@ ROUTES: tuple[Route, ...] = (
         lambda state, ctx: ops.scenario_secrets_info(state, ctx.actor(), ctx.session()),
     ),
     Route("GET", "/api/provider", lambda state, ctx: ops.provider_info(state, ctx.actor())),
-    Route("GET", "/api/themecontract", lambda state, _ctx: ops.get_theme_contract(state)),
+    Route("GET", "/api/design-tokens", lambda state, _ctx: ops.get_design_tokens(state)),
     Route(
         "GET",
         "/api/ant/login",
@@ -313,9 +313,6 @@ ROUTES: tuple[Route, ...] = (
         "POST",
         "/api/secrets",
         lambda state, ctx: ops.set_scenario_secret(state, ctx.body(), ctx.actor(), ctx.session()),
-    ),
-    Route(
-        "POST", "/api/theme", lambda state, ctx: ops.upload_theme(state, ctx.body(), ctx.actor())
     ),
     Route(
         "POST",

@@ -1,89 +1,72 @@
-/* serve WebUI styles. Colors come from the design-token contract in serve.themes.css —
-   keep new rules theme-aware by using var(--…) (e.g. --bg2 for inset wells,
-   --on-acc / --on-run for text on the accent / running buttons, --canvas for screenshot
-   backdrops, --scrim for overlays) rather than literals; that file documents every token. */
-/* Non-themed globals: constants that don't vary by theme live here, not in the theme registry. */
-:root{--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace}
-*{box-sizing:border-box}body{margin:0;font:14px/1.5 system-ui,sans-serif;background:var(--bg2);color:var(--fg);display:flex;flex-direction:column;height:100vh;overflow:hidden}
-header{flex:0 0 auto;z-index:10;display:flex;align-items:center;gap:1rem;padding:.55rem 1rem;background:var(--bg);border-bottom:1px solid var(--line)}
-/* Grow to fill the header so .brandrow spans the full width — that lets its right-aligned
-   .brandctrls group (Settings, Edit, theme picker) reach the header's trailing edge instead of
-   floating at the header's vertical centre. */
-header .brandcol{display:flex;flex-direction:column;gap:.4rem;flex:1;min-width:0}
-/* Title and the build badge share a baseline-aligned row so the version sits quietly beside "bajutsu".
-   flex-wrap so .brandctrls (Settings, Edit, theme picker) drops to its own line rather than
-   overflowing when .appversion's admin-gated git info (an unbounded branch name) leaves no room. */
-header .brandrow{display:flex;align-items:baseline;gap:.5rem;flex-wrap:wrap;min-width:0}
-header .brand{font-weight:700}
-/* Settings, Edit, and the theme picker: per-session/operator controls grouped in .brandrow rather
-   than among .toptabs's config/view groups below. flex-wrap so a narrow header wraps its own
-   buttons rather than overflowing (this trio is small; atomicity isn't worth the complexity the
-   nested .cfgctrls/.viewtabs sizing needed). margin-left:auto right-aligns the whole group. */
-.brandctrls{display:flex;align-items:center;gap:.3rem;flex-wrap:wrap;margin-left:auto}
-/* .toptabs holds exactly two flex items: .cfgctrls (config controls) then .viewtabs (the view tabs).
-   flex-wrap lets .viewtabs (flex-basis:100%) always sit on its own line below .cfgctrls, so the view
-   tabs always get their own row beneath the config controls — the header's third row, unless
-   .brandrow itself wraps to two lines (see header .brandrow above), which pushes them down one. */
-.toptabs{display:flex;align-items:center;gap:.3rem;flex-wrap:wrap}
-/* In place of the view tabs while Settings or Admin is open: Back, then the screen's name. The config
-   controls and the org badge or switcher stay, since the screens act on that config and org. */
-.screenbar{display:flex;align-items:center;gap:.6rem;flex-basis:100%;border-top:1px solid var(--line);padding-top:.4rem}
-.screenbar[hidden],.viewtabs[hidden]{display:none}
-.screentitle{font-weight:700}
-/* Config controls (name, Open config, View, org switcher): one flex item so its buttons never
-   interleave with the view tabs — which, per .viewtabs below, now always sit on their own row
-   beneath it. flex-wrap stays nowrap here (own line as a single row) — it only turns on at the phone
-   breakpoint, where header .cfgname's forced flex-basis:100% relies on it to push the rest below.
-   min-width:0 is the standard nested-flex-container fix: without it, .cfgname's white-space:nowrap
-   makes its min-content contribution its full (untruncated) path text — which, once .cfgctrls is
-   itself a flex ITEM of .toptabs rather than a direct child, would inflate .cfgctrls's own sizing
-   and overflow the header instead of letting .cfgname's own overflow:hidden ellipsis do its job. */
-.cfgctrls{display:flex;align-items:center;gap:.3rem;min-width:0}
-/* The view tabs (Record, Replay, …): the other .toptabs flex item. flex-basis:100% forces it onto
-   its own line below .cfgctrls, so it always gets its own row beneath the config controls. Unlike
-   .cfgctrls it has no atomicity to preserve, so it wraps its own buttons onto further lines when it
-   doesn't fit even on a fresh full-width row of its own. The top border is the divider separating the
-   tab row from the config controls above; padding-top adds a gap between that divider and the tabs. */
-.viewtabs{display:flex;align-items:center;gap:.3rem;flex-wrap:wrap;flex-basis:100%;min-width:0;border-top:1px solid var(--line);padding-top:.4rem}
-/* white-space:nowrap on every pill button/tab: a flex item's default min-width:auto otherwise lets
-   flex-shrink compress it below its label's natural width by wrapping the text onto two lines —
-   an overflowing *group* should wrap onto a new row instead of an individual button's own label. */
-.toptab,.subtab,.cfgbtn{white-space:nowrap}
-.toptab{background:var(--bg2);border:1px solid var(--line);color:var(--mut);padding:.25rem .9rem;font:inherit;font-weight:600;font-size:.9em;border-radius:8px;cursor:pointer}
-.toptab:hover{color:var(--fg)}
-.toptab.active{color:var(--on-acc);background:var(--acc);border-color:var(--acc)}
-/* The sub-bar under the top tabs (BE-0555): the Run modes and the Insights sections. Quieter than the
-   top tabs, since it picks a view inside the screen rather than a screen. */
-.subtabs{display:flex;align-items:center;gap:.3rem;flex-wrap:wrap;flex-basis:100%;min-width:0}
-.subtabs[hidden]{display:none}
-.subtab{background:transparent;border:1px solid transparent;color:var(--mut);padding:.15rem .7rem;font:inherit;font-weight:600;font-size:.85em;border-radius:8px;cursor:pointer}
-.subtab[hidden]{display:none}
-.subtab:hover{color:var(--fg)}
-.subtab.active{color:var(--acc);border-color:var(--acc)}
-.subtab.disabled{opacity:.5}
-.subtab.disabled:not(.active){cursor:not-allowed}
+/* serve WebUI styles. Every color, corner, and font size comes from serve.tokens.css — keep new
+   rules on var(--…) (--bg2 for inset wells, --on-* for text on a fill, --canvas for screenshot
+   backdrops, --scrim for overlays) rather than literals. tests/serve/test_design_tokens.py fails on
+   a raw color, corner, or font-size literal here. The interface is flat: a 1px --line border
+   separates surfaces, and nothing casts a shadow. */
+/* Globals that don't vary by appearance mode: the system font stacks and the sidebar widths. */
+:root{--sans:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;--sb-w:200px}
+:root[data-side="0"]{--sb-w:0px}
+:root[data-side="0"] .sidebar{display:none}
+/* The frame: the top bar across (the global menu lives in it), a contextual sidebar down the left, and
+   the screen on the right. A screen with no sidebar sets html[data-side="0"], which gives its column back. */
+*{box-sizing:border-box}
+body{margin:0;font:var(--fs-md)/1.5 var(--sans);background:var(--bg);color:var(--fg);height:100vh;overflow:hidden;display:grid;grid-template-columns:var(--sb-w) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr)}
+body>main{grid-column:2;grid-row:3}
+:focus-visible{outline:none;box-shadow:var(--focus-ring)}
+a{color:var(--acc)}
+/* The top bar: two rows. The first holds the toggle, the name and version, the config controls, and the
+   appearance menu at the right edge. The second is the global menu. */
+.topbar{grid-column:1/-1;grid-row:1;z-index:10;display:flex;flex-direction:column;align-items:stretch;padding:0;background:var(--bg2);border-bottom:1px solid var(--line);min-width:0}
+.topline{display:flex;align-items:center;gap:var(--sp-3);min-height:48px;padding:0 var(--sp-4);min-width:0}
+.topbar .brand{font-weight:600;font-size:var(--fs-lg)}
+.ico{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.ico .fill{fill:currentColor;stroke:none}
+.iconbtn{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;background:transparent;border:1px solid var(--line);border-radius:var(--radius-md);color:var(--mut);cursor:pointer}
+.iconbtn:hover{color:var(--fg);background:var(--card)}
+.cfgctrls{display:flex;align-items:center;gap:var(--sp-3);min-width:0;flex:1}
+.topnav .appearance{display:flex;align-items:center;margin-left:var(--sp-2)}
+/* The appearance menu: System, Light, Dark. The checked entry carries a dot. */
+.appearance{position:relative}
+.menu{position:absolute;right:0;top:calc(100% + var(--sp-2));z-index:60;min-width:9rem;display:flex;flex-direction:column;padding:var(--sp-2);background:var(--card);border:1px solid var(--line);border-radius:var(--radius-md)}
+.menu[hidden]{display:none}
+.menu button{display:flex;align-items:center;gap:var(--sp-3);background:transparent;border:0;border-radius:var(--radius-sm);color:var(--fg);font:inherit;text-align:left;padding:var(--sp-2) var(--sp-3);cursor:pointer}
+.menu button::before{content:"";width:6px;height:6px;border-radius:50%;flex:none}
+.menu button[aria-checked="true"]::before{background:var(--acc)}
+.menu button:hover{background:var(--bg2)}
+/* The global menu, the bar's second row: the screens side by side at the left, Settings and Admin at the
+   right end, and a line under the one on view. The tabs stretch the full height of the row so the
+   line sits on the bar's bottom border. */
+.topnav{display:flex;align-items:stretch;gap:var(--sp-1);min-height:40px;padding:0 var(--sp-3);min-width:0}
+.topnav .navend{margin-left:auto}
+.toptab{display:flex;align-items:center;gap:var(--sp-2);padding:0 var(--sp-3);background:transparent;border:0;border-radius:0;color:var(--mut);font:inherit;white-space:nowrap;cursor:pointer;position:relative}
+.toptab .ico{color:var(--mut)}
+.toptab:hover{color:var(--fg);background:var(--card)}
+.toptab:hover .ico{color:var(--fg)}
+.toptab.active{color:var(--fg);font-weight:600}
+.toptab.active .ico{color:var(--fg)}
+.toptab.active::after{content:"";position:absolute;left:var(--sp-2);right:var(--sp-2);bottom:0;height:2px;border-radius:var(--radius-sm);background:var(--acc)}
 /* BE-0101: a Claude tab reads disabled when Claude is unreachable (still clickable, so the view's
    inline explanation is reachable). */
 .toptab.disabled{opacity:.5}
 .toptab.disabled:not(.active){cursor:not-allowed}
+/* The sidebar: the parts of the screen on view, one vertical list. */
+.sidebar{grid-column:1;grid-row:2/4;min-height:0;overflow-y:auto;overflow-x:hidden;background:var(--bg2);border-right:1px solid var(--line);padding:var(--sp-3) var(--sp-2)}
+.subtabs{display:flex;flex-direction:column;gap:var(--sp-1)}
+.subtabs[hidden]{display:none}
+.subtab,.kindtab{display:flex;align-items:center;gap:var(--sp-3);width:100%;min-height:32px;padding:var(--sp-2) var(--sp-3);background:transparent;border:0;border-radius:var(--radius-md);color:var(--mut);font:inherit;text-align:left;white-space:nowrap;cursor:pointer;position:relative}
+.subtab .ico,.kindtab .ico{color:var(--mut)}
+.subtab:hover,.kindtab:hover{background:var(--card)}
+.subtab[hidden]{display:none}
+/* The selected item: a --card fill and an --acc bar on its leading edge. */
+.subtab.active,.kindtab.active{background:var(--card);font-weight:600;color:var(--fg)}
+.subtab.active::before,.kindtab.active::before{content:"";position:absolute;left:calc(-1 * var(--sp-2));top:var(--sp-2);bottom:var(--sp-2);width:3px;border-radius:var(--radius-sm);background:var(--acc)}
+.subtab.active .ico,.kindtab.active .ico{color:var(--fg)}
+.subtab.disabled{opacity:.5}
+.subtab.disabled:not(.active){cursor:not-allowed}
+.subtab,.kindtab,.cfgbtn{white-space:nowrap}
 /* BE-0101: the record/crawl gate banner — an inline "this needs Claude" affordance. */
-.ai-gate{background:var(--bg2);border:1px solid var(--run);color:var(--fg);border-radius:8px;padding:.6rem .8rem;margin-bottom:.7rem;font-size:.88em;line-height:1.4}
+.ai-gate{background:var(--bg2);border:1px solid var(--run);color:var(--fg);border-radius:var(--radius-md);padding:.6rem .8rem;margin-bottom:.7rem;font-size:var(--fs-xs);line-height:1.4}
 .ai-gate .link{background:none;border:none;color:var(--acc);font:inherit;font-weight:600;padding:0;cursor:pointer;text-decoration:underline}
-/* theme picker (BE-0191) — a native <select> of every registered theme, flanked by a small icon.
-   Sits inside .brandctrls, which owns the group's right-alignment; a native control stays
-   keyboard/screen-reader accessible and, unlike a custom popup, never overlaps the
-   tiler/viewswitch controls at any width. */
-/* `margin-block:auto` vertically centres the picker against .brandrow's align-items:baseline
-   (which otherwise aligns it to the "bajutsu" text baseline instead of the row's true centre) — a
-   form-control cross-size quirk, the same fix this used before it lived in .cfgctrls. */
-.themepick{display:inline-flex;align-items:center;gap:.4rem;margin-block:auto;cursor:pointer}
-.themepick .ico{width:15px;height:15px;color:var(--mut);transition:color .15s;flex:none}
-.themepick #theme{max-width:9rem;color:var(--fg);background:var(--bg2);border:1px solid var(--line);border-radius:6px;padding:.2rem 1.4rem .2rem .5rem;font:inherit;cursor:pointer;appearance:none;
-  /* Themed chevron drawn as a background so the control tints with the palette, no extra markup. */
-  background-image:linear-gradient(45deg,transparent 50%,var(--mut) 50%),linear-gradient(135deg,var(--mut) 50%,transparent 50%);
-  background-position:calc(100% - 14px) 50%,calc(100% - 9px) 50%;background-size:5px 5px,5px 5px;background-repeat:no-repeat}
-.themepick #theme:hover{border-color:var(--acc)}
-.themepick #theme:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 main{flex:1 1 0;min-height:0;overflow:hidden;display:grid;grid-template-columns:var(--rep-left,340px) var(--gw) var(--rep-mid,340px) var(--gw) 1fr;grid-template-rows:1fr;gap:0;padding:1rem;align-items:stretch;--gw:14px}
 main[hidden]{display:none}
 /* Evidence library (BE-0554): tiled like Record and Replay (see initTiling); this grid is the layout
@@ -122,46 +105,46 @@ main[hidden]{display:none}
 .tile-divider:hover::before,.tile-divider.dragging::before{background:var(--acc)}
 .tile-row>.tile-divider:hover::before,.tile-row>.tile-divider.dragging::before{width:3px}
 .tile-col>.tile-divider:hover::before,.tile-col>.tile-divider.dragging::before{height:3px}
-.tile-grip{position:absolute;top:0;left:50%;transform:translateX(-50%);z-index:20;width:2.4rem;height:.95rem;display:flex;align-items:center;justify-content:center;color:var(--mut);background:var(--bg2);border:1px solid var(--line);border-top:none;border-radius:0 0 7px 7px;cursor:grab;opacity:.45;font-size:.7em;line-height:1;user-select:none}
+.tile-grip{position:absolute;top:0;left:50%;transform:translateX(-50%);z-index:20;width:2.4rem;height:.95rem;display:flex;align-items:center;justify-content:center;color:var(--mut);background:var(--bg2);border:1px solid var(--line);border-top:none;border-radius:0 0 var(--radius-md) var(--radius-md);cursor:grab;opacity:.45;font-size:var(--fs-xs);line-height:1;user-select:none}
 .tile-grip:hover{opacity:1;color:var(--acc);border-color:var(--acc)}
 .tile-leaf.tile-dragging{opacity:.5}
 /* Off-screen but in the layout/accessibility tree: a machine-readable readout (e.g. a tiled
    panel's size %) that a scenario can assert without being visible to a user. */
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-.tile-dropind{position:fixed;z-index:40;background:color-mix(in srgb,var(--acc) 22%,transparent);border:2px solid var(--acc);border-radius:6px;pointer-events:none}
+.tile-dropind{position:fixed;z-index:40;background:color-mix(in srgb,var(--acc) 22%,transparent);border:2px solid var(--acc);border-radius:var(--radius-md);pointer-events:none}
 body.reordering-active iframe{pointer-events:none}
 .crawl-graph-panel,.crawl-plan-panel,.crawl-console-panel{display:flex;flex-direction:column;min-height:0;overflow:hidden}
 .crawlhead{flex:0 0 auto;display:flex;align-items:center;gap:.6rem;margin-bottom:.5rem}
 .crawlhead .ttl{font-weight:600}
-.crawlcounts{color:var(--mut);font-size:.82em}
+.crawlcounts{color:var(--mut);font-size:var(--fs-xs)}
 .zoomctl{margin-left:auto;display:inline-flex;gap:.25rem}
-.zbtn{width:1.7rem;height:1.7rem;display:inline-flex;align-items:center;justify-content:center;background:var(--bg2);border:1px solid var(--line);color:var(--fg);border-radius:6px;cursor:pointer;font-size:1em;line-height:1;padding:0}
+.zbtn{width:1.7rem;height:1.7rem;display:inline-flex;align-items:center;justify-content:center;background:var(--bg2);border:1px solid var(--line);color:var(--fg);border-radius:var(--radius-md);cursor:pointer;font-size:var(--fs-md);line-height:1;padding:0}
 .zbtn:hover{border-color:var(--acc);color:var(--acc)}
 /* Crawl history (BE-0180): a "past crawl" badge so a reopened map never reads as live, and a strip of
    links to the crash/flow scenario files the run wrote. */
-.pastbadge{font-size:.72em;font-weight:600;color:var(--acc);border:1px solid var(--acc);border-radius:10px;padding:.05rem .5rem;text-transform:uppercase;letter-spacing:.03em}
-.pastcontinue{font-size:.74em;font-weight:600;color:var(--bg);background:var(--acc);border:1px solid var(--acc);border-radius:10px;padding:.1rem .6rem;cursor:pointer}
+.pastbadge{font-size:var(--fs-xs);font-weight:600;color:var(--acc);border:1px solid var(--acc);border-radius:var(--radius-md);padding:.05rem .5rem;text-transform:uppercase;letter-spacing:.03em}
+.pastcontinue{font-size:var(--fs-xs);font-weight:600;color:var(--bg);background:var(--acc);border:1px solid var(--acc);border-radius:var(--radius-md);padding:.1rem .6rem;cursor:pointer}
 .pastcontinue:hover{filter:brightness(1.08)}
-.crawl-artifacts{flex:0 0 auto;display:flex;flex-wrap:wrap;gap:.6rem;margin-bottom:.5rem;font-size:.82em}
+.crawl-artifacts{flex:0 0 auto;display:flex;flex-wrap:wrap;gap:.6rem;margin-bottom:.5rem;font-size:var(--fs-xs)}
 .crawl-artifacts .artgroup{display:inline-flex;align-items:center;gap:.4rem;flex-wrap:wrap}
-.crawl-artifacts .artlabel{color:var(--mut);text-transform:uppercase;letter-spacing:.03em;font-size:.9em}
+.crawl-artifacts .artlabel{color:var(--mut);text-transform:uppercase;letter-spacing:.03em;font-size:var(--fs-sm)}
 .crawl-artifacts a{color:var(--acc);text-decoration:none;border-bottom:1px dotted var(--acc)}
 .crawl-artifacts a:hover{border-bottom-style:solid}
 /* Body splits into the full-height transition graph (left) and a right column whose top half is
    the live exploration-plan tree and bottom half the console. */
 .crawlbody{flex:1;min-height:0;display:flex;gap:.5rem}
 .crawlside{flex:0 0 22rem;min-width:0;display:grid;grid-template-rows:auto auto var(--crawl-plan,1fr) var(--gw) auto 1fr;gap:.3rem}
-.crawlsub{flex:0 0 auto;font-weight:600;font-size:.78em;color:var(--mut);text-transform:uppercase;letter-spacing:.03em}
+.crawlsub{flex:0 0 auto;font-weight:600;font-size:var(--fs-xs);color:var(--mut);text-transform:uppercase;letter-spacing:.03em}
 /* Plan progress: how much of the planned operations have been explored, as a percent + bar. */
 .planhd{display:flex;justify-content:space-between;align-items:baseline}
 .planpct{font-weight:700;color:var(--ok);text-transform:none}
-.planbar{flex:0 0 auto;height:5px;margin:.45rem 0;background:var(--bg);border:1px solid var(--line);border-radius:3px;overflow:hidden}
+.planbar{flex:0 0 auto;height:5px;margin:.45rem 0;background:var(--bg);border:1px solid var(--line);border-radius:var(--radius-sm);overflow:hidden}
 .planfill{height:100%;width:0;background:var(--ok);transition:width var(--motion-fast) var(--motion-ease)}
-.crawlplan{flex:1;min-height:0;overflow:auto;background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:.35rem}
+.crawlplan{flex:1;min-height:0;overflow:auto;background:var(--bg2);border:1px solid var(--line);border-radius:var(--radius-md);padding:.35rem}
 .crawlplan .empty{height:100%}
 /* The graph viewport: the outer .graphpan layer translates (drag-pan, GPU-composited); the inner
    .graphwrap layer uses CSS `zoom` so text/borders re-rasterize crisply at any magnification. */
-.crawlgraph{flex:1;min-height:0;overflow:hidden;position:relative;background:var(--bg2);border:1px solid var(--line);border-radius:8px;cursor:grab;user-select:none;-webkit-user-select:none}
+.crawlgraph{flex:1;min-height:0;overflow:hidden;position:relative;background:var(--bg2);border:1px solid var(--line);border-radius:var(--radius-md);cursor:grab;user-select:none;-webkit-user-select:none}
 .crawlgraph.panning{cursor:grabbing}
 .crawlgraph .empty{height:100%}
 .crawllog{flex:1;min-height:0;height:auto}
@@ -180,10 +163,10 @@ body.reordering-active iframe{pointer-events:none}
 .gnode.faded{opacity:.32;transition:opacity .12s}
 /* A transition that taps through an OS alert: amber edge + a shield at its midpoint. */
 .graphsvg .edge.alert{stroke:var(--run);stroke-width:1.8;stroke-opacity:.6}
-.graphsvg .edgealert{text-anchor:middle;dominant-baseline:middle;font-size:13px}
+.graphsvg .edgealert{text-anchor:middle;dominant-baseline:middle;font-size:var(--fs-sm)}
 /* A unit card: a large screenshot on top, the label+info below. Grouped screens add a prominent
    full-width expand/collapse button so the merged state is obvious. */
-.gnode{position:absolute;box-sizing:border-box;background:var(--bg);border:1.5px solid var(--acc);border-radius:8px;overflow:hidden;cursor:grab;display:flex;flex-direction:column}
+.gnode{position:absolute;box-sizing:border-box;background:var(--bg);border:1.5px solid var(--acc);border-radius:var(--radius-md);overflow:hidden;cursor:grab;display:flex;flex-direction:column}
 .gnode:active{cursor:grabbing}
 .gnode.structural{border-style:dashed;border-color:var(--mut)}
 .gnode.member{border-color:var(--mut);border-left:3px solid var(--acc)}
@@ -198,64 +181,64 @@ body.reordering-active iframe{pointer-events:none}
 .gshot.missing{display:none}
 /* Expand (a collapsed group) / collapse (an expanded member): a small chip in the node's top-left
    corner, floated out of the flow so it never pushes the screenshot or info line off the card. */
-.gexpand,.gcollapse{position:absolute;top:5px;left:5px;z-index:2;box-sizing:border-box;border:0;border-radius:6px;padding:2px 7px;font:inherit;font-size:11px;font-weight:700;line-height:1.4;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.gexpand,.gcollapse{position:absolute;top:5px;left:5px;z-index:2;box-sizing:border-box;border:0;border-radius:var(--radius-md);padding:2px 7px;font:inherit;font-size:var(--fs-xs);font-weight:700;line-height:1.4;cursor:pointer;box-shadow:none}
 .gexpand{background:var(--acc);color:var(--on-acc)}
 .gexpand:hover{filter:brightness(1.08)}
 .gcollapse{background:var(--bg2);color:var(--mut)}
 .gcollapse:hover{color:var(--acc)}
 /* A frame drawn around the member states of an expanded group, so they read as one screen. */
-.gframe{position:absolute;box-sizing:border-box;border:2px dashed var(--acc);border-radius:14px;background:color-mix(in srgb,var(--acc) 7%,transparent);pointer-events:none}
-.gframelbl{position:absolute;top:-9px;left:12px;background:var(--card);color:var(--acc);font-size:11px;font-weight:700;padding:0 6px;border-radius:6px;white-space:nowrap}
+.gframe{position:absolute;box-sizing:border-box;border:2px dashed var(--acc);border-radius:var(--radius-lg);background:color-mix(in srgb,var(--acc) 7%,transparent);pointer-events:none}
+.gframelbl{position:absolute;top:-9px;left:12px;background:var(--card);color:var(--acc);font-size:var(--fs-xs);font-weight:700;padding:0 6px;border-radius:var(--radius-md);white-space:nowrap}
 .gmeta{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:flex-start;padding:5px 7px;gap:2px;overflow:hidden}
 .ghead{display:flex;align-items:flex-start;gap:5px}
 /* Labels wrap (and break long identifiers) instead of truncating eagerly — up to a couple of lines
    so most ids show in full; only genuinely long text clips. */
-.gtitle{flex:1;min-width:0;font-size:11px;font-weight:700;color:var(--fg);overflow-wrap:anywhere;word-break:break-word;display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
-.gsub{font-size:10px;color:var(--mut);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.gtitle{flex:1;min-width:0;font-size:var(--fs-xs);font-weight:700;color:var(--fg);overflow-wrap:anywhere;word-break:break-word;display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.gsub{font-size:var(--fs-xs);color:var(--mut);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 /* Plan badge: still-untried operations for this unit (the live frontier), dashed to read as "todo". */
-.gplan{flex:0 0 auto;font-size:9.5px;color:var(--run);border:1px dashed var(--run);border-radius:4px;padding:0 3px}
+.gplan{flex:0 0 auto;font-size:var(--fs-xs);color:var(--run);border:1px dashed var(--run);border-radius:var(--radius-sm);padding:0 3px}
 /* Screenshot lightbox: the enlarged shot beside the screens it transitions to next. */
-.shotbox{position:relative;display:flex;gap:1rem;width:min(960px,94vw);max-height:88vh;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:1rem}
-.shotclose{position:absolute;top:.5rem;right:.6rem;background:none;border:0;color:var(--mut);font-size:1.1em;cursor:pointer}
+.shotbox{position:relative;display:flex;gap:1rem;width:min(960px,94vw);max-height:88vh;background:var(--card);border:1px solid var(--line);border-radius:var(--radius-lg);padding:1rem}
+.shotclose{position:absolute;top:.5rem;right:.6rem;background:none;border:0;color:var(--mut);font-size:var(--fs-lg);cursor:pointer}
 /* Step through the transition chain: prev (a transition into this screen) / next (out of it). */
-.shotnav{flex:0 0 auto;align-self:center;width:2rem;height:2.6rem;display:flex;align-items:center;justify-content:center;background:var(--bg2);border:1px solid var(--line);color:var(--fg);border-radius:8px;font-size:1.4em;line-height:1;cursor:pointer}
+.shotnav{flex:0 0 auto;align-self:center;width:2rem;height:2.6rem;display:flex;align-items:center;justify-content:center;background:var(--bg2);border:1px solid var(--line);color:var(--fg);border-radius:var(--radius-md);font-size:var(--fs-xl);line-height:1;cursor:pointer}
 .shotnav:hover:not(:disabled){border-color:var(--acc);color:var(--acc)}
 .shotnav:disabled{opacity:.3;cursor:default}
 .shotmain{flex:1 1 auto;min-width:0;display:flex;align-items:center;justify-content:center}
 /* The frame shrink-wraps the image so the tap-location highlight, positioned in screen fractions,
    overlays it exactly. */
 .shotframe{position:relative;display:inline-block;line-height:0}
-.shotmain img{display:block;max-height:80vh;max-width:46vw;border-radius:10px;border:1px solid var(--line);background:var(--canvas)}
+.shotmain img{display:block;max-height:80vh;max-width:46vw;border-radius:var(--radius-md);border:1px solid var(--line);background:var(--canvas)}
 /* Hover a transition/planned row to highlight where its tap lands on the screenshot. */
-.shothi{position:absolute;border:2px solid var(--run);border-radius:5px;background:color-mix(in srgb,var(--run) 25%,transparent);box-shadow:0 0 0 2px color-mix(in srgb,var(--run) 40%,transparent),0 0 12px color-mix(in srgb,var(--run) 60%,transparent);pointer-events:none;transition:all .12s ease}
+.shothi{position:absolute;border:2px solid var(--run);border-radius:var(--radius-md);background:color-mix(in srgb,var(--run) 25%,transparent);box-shadow:0 0 0 2px color-mix(in srgb,var(--run) 40%,transparent);pointer-events:none;transition:all .12s ease}
 /* Every actionable spot on the shot, revealed on hover: a `go` spot has a known destination (an
    outgoing edge, clickable to step there); a `pend` spot is a still-pending operation. */
 .shothots{position:absolute;inset:0;pointer-events:none}
-.hot{position:absolute;border-radius:4px;opacity:0;transition:opacity .12s ease,background .12s ease;pointer-events:none}
+.hot{position:absolute;border-radius:var(--radius-sm);opacity:0;transition:opacity .12s ease,background .12s ease;pointer-events:none}
 .shotframe:hover .hot{opacity:1;pointer-events:auto}
 .hot.go{border:2px solid var(--acc);background:color-mix(in srgb,var(--acc) 16%,transparent);cursor:pointer}
-.hot.go:hover{background:color-mix(in srgb,var(--acc) 36%,transparent);box-shadow:0 0 10px color-mix(in srgb,var(--acc) 60%,transparent)}
+.hot.go:hover{background:color-mix(in srgb,var(--acc) 36%,transparent);box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 60%,transparent)}
 .hot.pend{border:2px dashed var(--run);background:color-mix(in srgb,var(--run) 10%,transparent)}
 .shotside{flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden}
-.shottitle{font-weight:700;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.85em;margin:.2rem 1.5rem .6rem 0;word-break:break-all}
+.shottitle{font-weight:700;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--fs-xs);margin:.2rem 1.5rem .6rem 0;word-break:break-all}
 .shotnext{overflow:auto;display:flex;flex-direction:column;gap:.4rem}
-.nexthd{color:var(--mut);font-size:.82em;margin-bottom:.2rem}
-.nextrow{display:flex;align-items:center;gap:.6rem;width:100%;text-align:left;background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:.35rem .5rem;cursor:pointer;color:var(--fg);font:inherit}
+.nexthd{color:var(--mut);font-size:var(--fs-xs);margin-bottom:.2rem}
+.nextrow{display:flex;align-items:center;gap:.6rem;width:100%;text-align:left;background:var(--bg2);border:1px solid var(--line);border-radius:var(--radius-md);padding:.35rem .5rem;cursor:pointer;color:var(--fg);font:inherit}
 .nextrow:hover{border-color:var(--acc)}
-.nextrow img{width:34px;height:46px;object-fit:contain;background:var(--bg);border-radius:4px;flex:0 0 auto}
+.nextrow img{width:34px;height:46px;object-fit:contain;background:var(--bg);border-radius:var(--radius-sm);flex:0 0 auto}
 .nxtxt{display:flex;flex-direction:column;min-width:0}
-.nxa{font-size:.85em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.nxf{color:var(--mut);font-size:.78em;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.nxa{font-size:var(--fs-xs);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nxf{color:var(--mut);font-size:var(--fs-xs);font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
 /* A queued (untried) operation — the live frontier, e.g. a vision-located tab to tap next. */
-.planrow{background:var(--bg2);border:1px dashed var(--run);border-radius:8px;padding:.3rem .5rem;font-size:.82em;color:var(--fg)}
+.planrow{background:var(--bg2);border:1px dashed var(--run);border-radius:var(--radius-md);padding:.3rem .5rem;font-size:var(--fs-xs);color:var(--fg)}
 /* The live exploration-plan tree: screens branch into their operations, each marked explored
    (✅, already traversed) or pending (⏳, the frontier). Depth is indented via the --d variable. */
-.plantree{font-size:11.5px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.plantree{font-size:var(--fs-xs);font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
 /* Indent per depth, but capped (min(--d, 10)) and with a slightly smaller step so a deep branch
    can't run off the panel; rows wrap with a hanging indent (text-indent pulls the marker left, the
    matching left padding aligns wrapped lines under the text) instead of being clipped with an
    ellipsis — so nothing is cut off however deep the tree goes. */
-.plrow{padding:1px 4px 1px calc(4px + min(var(--d), 10) * 12px + 1.3em);text-indent:-1.3em;overflow-wrap:anywhere;border-radius:4px}
+.plrow{padding:1px 4px 1px calc(4px + min(var(--d), 10) * 12px + 1.3em);text-indent:-1.3em;overflow-wrap:anywhere;border-radius:var(--radius-sm)}
 .plrow.scr{font-weight:600;margin-top:3px;color:var(--fg);cursor:pointer}
 .plrow.scr:hover{background:var(--bg)}
 .plrow.scr.full .pls{color:var(--ok)}
@@ -264,64 +247,66 @@ body.reordering-active iframe{pointer-events:none}
 .plrow.op.pruned{color:var(--mut);text-decoration:line-through;cursor:pointer}
 .plrow.op.pruned:hover{color:var(--acc);background:var(--bg)}
 .plrow.seen{color:var(--mut)}
-.plcov{color:var(--mut);font-weight:400;font-size:.92em}
+.plcov{color:var(--mut);font-weight:400;font-size:var(--fs-sm)}
 .pls{display:inline-block;width:1.2em}
 .plmut,.plarrow{color:var(--mut)}
 /* A global operation (queued on several screens, e.g. a tab switch) — tagged with its screen count. */
-.plglobal{color:var(--acc);font-size:.9em}
+.plglobal{color:var(--acc);font-size:var(--fs-sm)}
 /* "prune duplicates" toggle in the plan header — small, inline, overriding the block label default. */
 .planhd{align-items:center}
-.prunetog{display:inline-flex;align-items:center;gap:.3rem;margin:0;font-size:.72em;text-transform:none;letter-spacing:0;cursor:pointer;color:var(--mut)}
+.prunetog{display:inline-flex;align-items:center;gap:.3rem;margin:0;font-size:var(--fs-xs);text-transform:none;letter-spacing:0;cursor:pointer;color:var(--mut)}
 .prunetog input{width:auto;margin:0}
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:1rem}
-label{display:block;margin:.6rem 0 .2rem;color:var(--mut);font-size:.85em}
-select,input[type=text],input[type=number],textarea{width:100%;padding:.45rem;background:var(--bg2);color:var(--fg);border:1px solid var(--line);border-radius:6px;font:inherit}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius-md);padding:1rem}
+label{display:block;margin:var(--sp-3) 0 var(--sp-1);color:var(--fg);font-size:var(--fs-sm);font-weight:600}
+select,input[type=text],input[type=number],input[type=password],textarea{width:100%;min-height:32px;padding:var(--sp-1) var(--sp-3);background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:var(--radius-md);font:inherit}
+:is(select,input,textarea):focus-visible{border-color:var(--acc)}
 textarea.goal{min-height:5.5rem;resize:vertical;line-height:1.4}
 .row{display:flex;gap:1rem}.row>div{flex:1}
-.subhint{color:var(--mut);font-size:.78em;margin:.3rem 0 0;line-height:1.35}
+.subhint{color:var(--mut);font-size:var(--fs-xs);margin:.3rem 0 0;line-height:1.35}
 /* Upload: a dashed drop zone for the bundle .zip, plus a one-line provenance readout. */
-.drop{display:flex;flex-direction:column;align-items:center;gap:.4rem;border:2px dashed var(--line);border-radius:8px;padding:1rem;text-align:center;transition:border-color .12s,background .12s}
+.drop{display:flex;flex-direction:column;align-items:center;gap:.4rem;border:2px dashed var(--line);border-radius:var(--radius-md);padding:1rem;text-align:center;transition:border-color .12s,background .12s}
 .drop.dragover{border-color:var(--acc);background:var(--bg2)}
-.drop .dropmsg{color:var(--mut);font-size:.85em}
+.drop .dropmsg{color:var(--mut);font-size:var(--fs-xs)}
 /* The Run form's two drop zones (BE-0555) sit in a column of controls, so each is one compact row. */
 .drop.compact{flex-direction:row;justify-content:space-between;gap:.5rem;padding:.35rem .6rem}
-.drop.compact .dropmsg{font-size:.78em;text-align:left}
-.upmeta{margin:.5rem 0 .2rem;font-size:.85em;color:var(--fg);word-break:break-all}
+.drop.compact .dropmsg{font-size:var(--fs-xs);text-align:left}
+.upmeta{margin:.5rem 0 .2rem;font-size:var(--fs-xs);color:var(--fg);word-break:break-all}
 .upmeta code{color:var(--mut)}
 /* Compose-from-artifacts (BE-0268): three side-by-side content-addressed drop zones. */
 .composezones{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;margin-bottom:.5rem}
 .composezone{padding:.6rem}
-.composelbl{font-weight:600;font-size:.82em;margin-bottom:.4rem}
-.composereq{color:var(--acc);font-weight:400;font-size:.85em}
-.composeopt{color:var(--mut);font-weight:400;font-size:.85em}
+.composelbl{font-weight:600;font-size:var(--fs-xs);margin-bottom:.4rem}
+.composereq{color:var(--acc);font-weight:400;font-size:var(--fs-xs)}
+.composeopt{color:var(--mut);font-weight:400;font-size:var(--fs-xs)}
 .composerow{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center}
-.composeclr{padding:.25rem .5rem;font-size:.8em}
-.composestate{margin-top:.4rem;font-size:.75em;color:var(--fg);word-break:break-all}
+.composeclr{padding:.25rem .5rem;font-size:var(--fs-xs)}
+.composestate{margin-top:.4rem;font-size:var(--fs-xs);color:var(--fg);word-break:break-all}
 .composestate.reused,.composestate.inherited{color:var(--mut)}
-.composemissing{margin-top:.2rem;font-size:.75em;color:var(--ng)}
+.composemissing{margin-top:.2rem;font-size:var(--fs-xs);color:var(--ng)}
 @media(max-width:560px){.composezones{grid-template-columns:1fr}}
-.sims{max-height:24vh;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:.25rem}
-.sims label{display:flex;align-items:center;gap:.45rem;margin:0;padding:.22rem .35rem;color:var(--fg);cursor:pointer;font-size:.9em;border-radius:4px}
+.sims{max-height:24vh;overflow:auto;border:1px solid var(--line);border-radius:var(--radius-md);padding:.25rem}
+.sims label{display:flex;align-items:center;gap:.45rem;margin:0;padding:.22rem .35rem;color:var(--fg);cursor:pointer;font-size:var(--fs-sm);border-radius:var(--radius-sm)}
 .sims label:hover{background:var(--bg2)}
-.sims .rt{color:var(--mut);font-size:.85em;margin-left:auto;white-space:nowrap}
+.sims .rt{color:var(--mut);font-size:var(--fs-xs);margin-left:auto;white-space:nowrap}
 .sims .empty{color:var(--mut);padding:.35rem}
 .dot.off{background:var(--mut);opacity:.5}
 .checks{display:flex;flex-direction:column;gap:.7rem;margin-top:.7rem}
 .checks label{display:block;margin:0;color:var(--fg);cursor:pointer}
-.checks .hint{display:block;color:var(--mut);font-size:.78em;line-height:1.35;margin:.15rem 0 0 1.45rem}
-button.run{flex:0 0 auto;width:100%;padding:.6rem;background:var(--acc);color:var(--on-acc);border:0;border-radius:6px;font-weight:700;cursor:pointer}
+.checks .hint{display:block;color:var(--mut);font-size:var(--fs-xs);line-height:1.35;margin:.15rem 0 0 1.45rem}
+button.run{flex:0 0 auto;width:100%;min-height:32px;padding:var(--sp-2) var(--sp-4);background:var(--cta);color:var(--on-cta);border:1px solid var(--cta);border-radius:var(--radius-md);font:inherit;font-weight:600;cursor:pointer}
+button.run:hover:not(:disabled){filter:brightness(1.08)}
 .checks + button.run{margin-top:.7rem}  /* crawl: separate Start crawl from the checks above it */
 button.run:disabled{opacity:.5;cursor:default}
 /* While a job runs the button turns amber, shows a spinner, and stays disabled (Stop aborts it). */
 button.run.running{background:var(--run);color:var(--on-run);opacity:1;cursor:default}
 button.run.running::before{content:"";display:inline-block;width:.9em;height:.9em;margin-right:.5em;vertical-align:-.12em;border:2px solid color-mix(in srgb,var(--on-run) 30%,transparent);border-top-color:var(--on-run);border-radius:50%;animation:spin .7s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-button.stop{flex:0 0 auto;width:100%;margin-top:.5rem;padding:.6rem;background:var(--ng);color:var(--on-ng);border:0;border-radius:6px;font-weight:700;cursor:pointer}
+button.stop{flex:0 0 auto;width:100%;min-height:32px;margin-top:var(--sp-3);padding:var(--sp-2) var(--sp-4);background:var(--ng);color:var(--on-ng);border:1px solid var(--ng);border-radius:var(--radius-md);font:inherit;font-weight:600;cursor:pointer}
 button.stop:disabled{opacity:.5;cursor:default}
 button.stop[hidden]{display:none}
 .status{flex:0 0 auto;font-weight:600}.status:not(:empty){margin-top:.6rem}.status.ok{color:var(--ok)}.status.ng{color:var(--ng)}.status.run{color:var(--acc)}
 .logpanel{height:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden}
-pre.out{flex:1;min-height:0;margin:.6rem 0 0;overflow:auto;background:var(--bg2);border:1px solid var(--line);border-radius:6px;padding:.5rem;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+pre.out{flex:1;min-height:0;margin:.6rem 0 0;overflow:auto;background:var(--bg2);border:1px solid var(--line);border-radius:var(--radius-md);padding:.5rem;font-size:var(--fs-xs);white-space:pre-wrap;overflow-wrap:anywhere}
 pre.out:empty::before{content:attr(data-empty);color:var(--mut)}
 /* Fan-out Replay (BE-0465, BE-0484). A class on the view rather than inline display, so it composes with
    syncPlatform's inline .iosonly/.webonly toggling: an element shows only when neither hides it. */
@@ -343,39 +328,42 @@ pre.out:empty::before{content:attr(data-empty);color:var(--mut)}
 .rs-head .rs-toggle{flex:1;min-width:0;text-align:left;overflow-wrap:anywhere}
 .rs-status{font-weight:600}.rs-status.ok{color:var(--ok)}.rs-status.ng{color:var(--ng)}.rs-status.run{color:var(--acc)}
 .rs-row pre.rs-log{max-height:16rem}
-.report{height:100%;min-height:0;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--canvas)}
+.report{height:100%;min-height:0;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--radius-md);overflow:hidden;background:var(--canvas)}
+/* The Evidence report is drawn from the same tokens as the page, so its pane follows the appearance; the
+   canvas stays white for iframes and screenshots, which bring their own colors. */
+.report.evcenter{background:var(--bg)}
 .report>.empty{margin:auto}
 .repbar{flex:0 0 auto;display:flex;gap:.9rem;justify-content:flex-end;padding:.3rem .5rem;border-bottom:1px solid var(--line);background:var(--bg2)}
-.repopen,.repdl{font-size:.82rem;color:var(--acc);text-decoration:none}
+.repopen,.repdl{font-size:var(--fs-sm);color:var(--acc);text-decoration:none}
 .repopen:hover,.repdl:hover{text-decoration:underline}
 /* Triage panel (BE-0147): sits between the report bar and the report, expanding on demand. */
-.repbtn{font-size:.8rem;background:var(--acc);color:var(--on-acc);border:0;border-radius:6px;padding:.22rem .6rem;cursor:pointer;font-weight:600}
+.repbtn{font-size:var(--fs-sm);background:var(--acc);color:var(--on-acc);border:0;border-radius:var(--radius-md);padding:.22rem .6rem;cursor:pointer;font-weight:600}
 .repbtn:disabled{opacity:.5;cursor:default}
 .repcopy.copied::after{content:' ✓'}
-.sharenotice{flex:0 0 auto;padding:.45rem .6rem;font-size:.82rem;border-bottom:1px solid var(--line);background:var(--bg2)}
+.sharenotice{flex:0 0 auto;padding:.45rem .6rem;font-size:var(--fs-sm);border-bottom:1px solid var(--line);background:var(--bg2)}
 .repbtn.running{background:var(--run)}
 .triagepanel{flex:0 0 auto;border-bottom:1px solid var(--line);background:var(--bg2);padding:.55rem .7rem;max-height:45%;overflow:auto}
 .triagepanel[hidden]{display:none}
 .triagebar{display:flex;align-items:center;gap:.7rem}
 .triagetitle{font-weight:700}
-.triage-aiopt{display:flex;align-items:center;gap:.3rem;font-size:.85em;color:var(--fg)}
+.triage-aiopt{display:flex;align-items:center;gap:.3rem;font-size:var(--fs-xs);color:var(--fg)}
 .triagebar .stop{width:auto;margin-top:0;padding:.22rem .6rem}
-.triagelog{margin:.5rem 0 0;padding:.4rem .6rem;background:var(--canvas);border:1px solid var(--line);border-radius:6px;font-size:.8rem;max-height:9rem;overflow:auto;white-space:pre-wrap}
+.triagelog{margin:.5rem 0 0;padding:.4rem .6rem;background:var(--canvas);border:1px solid var(--line);border-radius:var(--radius-md);font-size:var(--fs-sm);max-height:9rem;overflow:auto;white-space:pre-wrap}
 .triagelog[hidden]{display:none}
-.triageresult{margin-top:.5rem;font-size:.88em}
+.triageresult{margin-top:.5rem;font-size:var(--fs-xs)}
 .triagediag{font-weight:600}
-.triagecat{display:inline-block;background:var(--acc);color:var(--on-acc);border-radius:4px;padding:0 .4rem;font-size:.76em;text-transform:uppercase;letter-spacing:.02em;margin-right:.3rem}
+.triagecat{display:inline-block;background:var(--acc);color:var(--on-acc);border-radius:var(--radius-sm);padding:0 .4rem;font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:.02em;margin-right:.3rem}
 .triagesugg{margin:.3rem 0 0;padding-left:1.1rem}
 .triagefix{margin-top:.5rem;font-weight:600}
-.triagediff{margin:.35rem 0 0;padding:.4rem .6rem;background:var(--canvas);border:1px solid var(--line);border-radius:6px;font-size:.8rem;overflow:auto;white-space:pre;max-height:12rem}
+.triagediff{margin:.35rem 0 0;padding:.4rem .6rem;background:var(--canvas);border:1px solid var(--line);border-radius:var(--radius-md);font-size:var(--fs-sm);overflow:auto;white-space:pre;max-height:12rem}
 .triageactions{display:flex;align-items:center;gap:.6rem;margin-top:.5rem}
 .triageerr{color:var(--ng);font-weight:600;margin-top:.4rem}
 .rephost{flex:1;min-height:0;overflow:auto}
-iframe{width:100%;height:100%;border:1px solid var(--line);border-radius:10px;background:var(--canvas)}
+iframe{width:100%;height:100%;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--canvas)}
 .empty{display:flex;align-items:center;justify-content:center;height:100%;color:var(--mut);text-align:center;padding:1rem}
-.names{color:var(--mut);font-size:.8em;margin-top:.2rem;min-height:1em}
-.names .finfo{color:var(--fg);font-size:1.05em;margin-bottom:.25rem}
-.scnlist{list-style:none;margin:.1rem 0 0;padding:0;font-size:1em;max-height:30vh;overflow:auto}
+.names{color:var(--mut);font-size:var(--fs-xs);margin-top:.2rem;min-height:1em}
+.names .finfo{color:var(--fg);font-size:var(--fs-md);margin-bottom:.25rem}
+.scnlist{list-style:none;margin:.1rem 0 0;padding:0;font-size:var(--fs-md);max-height:30vh;overflow:auto}
 .scnlist li{padding:.12rem 0;color:var(--fg)}
 .scnlist .sd{color:var(--mut)}
 .left{display:flex;flex-direction:column;gap:1rem;height:100%;min-height:0}
@@ -398,47 +386,47 @@ iframe{width:100%;height:100%;border:1px solid var(--line);border-radius:10px;ba
 .tab:hover{color:var(--fg)}.tab.active{color:var(--fg);border-bottom-color:var(--acc)}
 .panel[hidden]{display:none}
 .hhead{display:flex;justify-content:space-between;align-items:center;font-weight:600;margin-bottom:.5rem}
-.refresh{background:none;border:1px solid var(--line);color:var(--mut);border-radius:6px;cursor:pointer;padding:.1rem .45rem}
-.histfilter{font-size:.85em;color:var(--mut);margin-bottom:.5rem}
+.refresh{background:none;border:1px solid var(--line);color:var(--mut);border-radius:var(--radius-md);cursor:pointer;padding:.1rem .45rem}
+.histfilter{font-size:var(--fs-xs);color:var(--mut);margin-bottom:.5rem}
 .linklike{background:none;border:none;padding:0;font:inherit;color:var(--acc);cursor:pointer;text-decoration:underline}
 .history{list-style:none;margin:0;padding:0}
-.history li{display:flex;align-items:center;gap:.5rem;padding:.4rem .5rem;border-radius:6px;cursor:pointer}
+.history li{display:flex;align-items:center;gap:.5rem;padding:.4rem .5rem;border-radius:var(--radius-md);cursor:pointer}
 .history li:hover{background:var(--bg2)}
 .history li.sel{background:var(--bg2);outline:1px solid var(--acc)}
 .history li.muted{cursor:default}
 .history li.muted:hover{background:none}
 .dot{width:.6rem;height:.6rem;border-radius:50%;flex:0 0 auto}.dot.ok{background:var(--ok)}.dot.ng{background:var(--ng)}
 .hid{font-variant-numeric:tabular-nums}
-.hsum{color:var(--mut);font-size:.8em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hsum{color:var(--mut);font-size:var(--fs-xs);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .muted{color:var(--mut)}
 /* Run deletion + Trash (BE-0239): a per-row select checkbox and 🗑 delete on history rows, a bulk
    bar above the list, and the Trash view's restore / delete-forever actions. */
 .rowck{flex:0 0 auto;margin:0;cursor:pointer}
 .history li .hsum{min-width:0}
-.rowdel{margin-left:auto;flex:0 0 auto;background:none;border:none;color:var(--mut);cursor:pointer;padding:.1rem .4rem;border-radius:6px;font-size:.95em;line-height:1}
+.rowdel{margin-left:auto;flex:0 0 auto;background:none;border:none;color:var(--mut);cursor:pointer;padding:.1rem .4rem;border-radius:var(--radius-md);font-size:var(--fs-sm);line-height:1}
 .rowdel:hover{color:var(--ng);background:var(--bg2)}
-.bulkbar{display:flex;align-items:center;gap:.6rem;margin-bottom:.5rem;font-size:.85em}
+.bulkbar{display:flex;align-items:center;gap:.6rem;margin-bottom:.5rem;font-size:var(--fs-xs)}
 .bulksel{display:flex;align-items:center;gap:.3rem;color:var(--mut);cursor:pointer}
 .bulkcount{color:var(--mut)}
-.bulkbar .cfgbtn{padding:.2rem .6rem;font-size:.9em}
+.bulkbar .cfgbtn{padding:.2rem .6rem;font-size:var(--fs-sm)}
 .bulkbar .cfgbtn:disabled{opacity:.5;cursor:default}
 .trashlist li{cursor:default}
 .trashacts{margin-left:auto;display:flex;gap:.4rem;flex:0 0 auto}
-.trashacts .cfgbtn{padding:.2rem .6rem;font-size:.9em}
+.trashacts .cfgbtn{padding:.2rem .6rem;font-size:var(--fs-sm)}
 .yamlpanel{height:100%;min-height:0;display:flex;flex-direction:column}
 .yamlhead{display:flex;align-items:center;gap:.6rem;margin-bottom:.5rem}
 .yamlhead .ttl{font-weight:600}
-.yamlhead .savebtn{margin-left:auto;background:var(--acc);color:var(--on-acc);border:0;border-radius:6px;font-weight:700;padding:.35rem .9rem;cursor:pointer}
+.yamlhead .savebtn{margin-left:auto;background:var(--acc);color:var(--on-acc);border:0;border-radius:var(--radius-md);font-weight:700;padding:.35rem .9rem;cursor:pointer}
 .yamlhead .savebtn:disabled{opacity:.4;cursor:default}
-textarea.yaml{flex:1;min-height:0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:18px;padding:6px 8px;white-space:pre;overflow:auto;tab-size:2}
+textarea.yaml{flex:1;min-height:0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--fs-xs);line-height:18px;padding:6px 8px;white-space:pre;overflow:auto;tab-size:2}
 /* Inline validation (BE-0138): a line-number gutter synced to the textarea's scroll, error lines
    flagged; a problems list below; caret-anchored completion + hover from the scenario JSON Schema. */
 .yamledit{position:relative;flex:1;min-height:0;display:flex}
 .yamledit textarea.yaml{border-top-left-radius:0;border-bottom-left-radius:0}
-.yamlgutter{flex:0 0 3em;overflow:hidden;box-sizing:border-box;background:var(--bg2);border:1px solid var(--line);border-right:0;border-radius:8px 0 0 8px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:18px;padding:6px 0;user-select:none}
+.yamlgutter{flex:0 0 3em;overflow:hidden;box-sizing:border-box;background:var(--bg2);border:1px solid var(--line);border-right:0;border-radius:var(--radius-md) 0 0 var(--radius-md);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--fs-xs);line-height:18px;padding:6px 0;user-select:none}
 .yamlgutter .gl{padding:0 .5em 0 0;text-align:right;color:var(--mut);white-space:pre}
 .yamlgutter .gl.err{color:var(--ng);font-weight:700;background:color-mix(in srgb,var(--ng) 16%,transparent)}
-.au-problems{margin-top:.5rem;border:1px solid var(--line);border-radius:8px;background:var(--bg2);font-size:.82em;max-height:9rem;overflow:auto}
+.au-problems{margin-top:.5rem;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--bg2);font-size:var(--fs-xs);max-height:9rem;overflow:auto}
 .au-problems-head{padding:.3rem .6rem;font-weight:700;color:var(--ng);border-bottom:1px solid var(--line)}
 .au-problem{display:flex;gap:.5rem;padding:.25rem .6rem;cursor:pointer}
 .au-problem:hover{background:var(--bg)}
@@ -446,7 +434,7 @@ textarea.yaml{flex:1;min-height:0;font-family:ui-monospace,SFMono-Regular,Menlo,
 .au-problem .pl-none{color:var(--mut);font-weight:400}
 .au-problem .pm{overflow-wrap:anywhere}
 /* Determinism audit (BE-0145): a grade badge + a findings well, colour-keyed by stability. */
-.grade-badge{display:inline-block;padding:.1rem .5rem;border-radius:999px;font-size:.78em;font-weight:700;border:1px solid currentColor;white-space:nowrap}
+.grade-badge{display:inline-block;padding:.1rem .5rem;border-radius:var(--radius-lg);font-size:var(--fs-xs);font-weight:700;border:1px solid currentColor;white-space:nowrap}
 /* The display above outranks the UA's [hidden]{display:none}, which rendered every not-yet-graded
    badge as an empty pill; restore the hidden semantics the JS relies on. */
 .grade-badge[hidden]{display:none}
@@ -458,85 +446,85 @@ textarea.yaml{flex:1;min-height:0;font-family:ui-monospace,SFMono-Regular,Menlo,
 .grade-badge.partial{color:var(--run)}
 .grade-badge.blocked{color:var(--ng)}
 #scn-grade:not([hidden]){margin-top:.4rem}
-.au-audit{margin-top:.5rem;border:1px solid var(--line);border-radius:8px;background:var(--bg2);font-size:.82em;max-height:9rem;overflow:auto}
+.au-audit{margin-top:.5rem;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--bg2);font-size:var(--fs-xs);max-height:9rem;overflow:auto}
 .au-audit-head{padding:.3rem .6rem;font-weight:700;color:var(--run);border-bottom:1px solid var(--line)}
 .au-finding{padding:.25rem .6rem;overflow-wrap:anywhere}
 .au-finding+.au-finding{border-top:1px solid var(--line)}
 /* doctor readiness (BE-0148): the runnability check list; ✓ green / ✗ red per check */
 .doctor{margin-top:.7rem}
 .doctor .grade-badge:not([hidden]){margin-top:.4rem}
-.dr-checks:not(:empty){margin-top:.5rem;border:1px solid var(--line);border-radius:8px;background:var(--bg2);font-size:.82em;overflow:hidden}
+.dr-checks:not(:empty){margin-top:.5rem;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--bg2);font-size:var(--fs-xs);overflow:hidden}
 .dr-check-line{padding:.25rem .6rem;overflow-wrap:anywhere}
 .dr-check-line+.dr-check-line{border-top:1px solid var(--line)}
 .dr-check-line.ok{color:var(--ok)}
 .dr-check-line.ng{color:var(--ng)}
-.yamlcomplete{position:absolute;z-index:30;min-width:10rem;max-height:12rem;overflow:auto;background:var(--bg2);border:1px solid var(--line);border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.3);font-family:var(--mono);font-size:12px}
+.yamlcomplete{position:absolute;z-index:30;min-width:10rem;max-height:12rem;overflow:auto;background:var(--bg2);border:1px solid var(--line);border-radius:var(--radius-md);box-shadow:none;font-family:var(--mono);font-size:var(--fs-xs)}
 .yamlcomplete .ci{padding:.2rem .5rem;cursor:pointer;white-space:nowrap}
 .yamlcomplete .ci.sel,.yamlcomplete .ci:hover{background:var(--acc);color:var(--on-acc)}
-.yamlhover{position:absolute;z-index:30;max-width:22rem;background:var(--bg2);border:1px solid var(--line);border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.3);padding:.35rem .55rem;font-size:.8em;line-height:1.35;pointer-events:none}
+.yamlhover{position:absolute;z-index:30;max-width:22rem;background:var(--bg2);border:1px solid var(--line);border-radius:var(--radius-md);box-shadow:none;padding:.35rem .55rem;font-size:var(--fs-xs);line-height:1.35;pointer-events:none}
 .yamlhover .hk{font-family:var(--mono);font-weight:700;color:var(--acc)}
 /* Open-config control + its server-side file-browser modal. */
-.cfgbtn{background:var(--bg2);border:1px solid var(--line);color:var(--acc);padding:.3rem .8rem;font:inherit;font-weight:600;border-radius:8px;cursor:pointer}
-.cfgbtn:hover{color:var(--fg)}
+.cfgbtn{display:inline-flex;align-items:center;gap:var(--sp-2);min-height:32px;background:var(--bg2);border:1px solid var(--line);color:var(--fg);padding:var(--sp-1) var(--sp-4);font:inherit;font-weight:500;border-radius:var(--radius-md);cursor:pointer}
+.cfgbtn:hover{background:var(--card);border-color:var(--mut)}
 /* The Settings or Admin button of the screen on view. */
-.cfgbtn.active{color:var(--on-acc);background:var(--acc);border-color:var(--acc)}
-header .cfgname{color:var(--mut);font-size:.82em;max-width:32vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cfgbtn.active{color:var(--fg);background:var(--card);border-color:var(--acc)}
+.topbar .cfgname{color:var(--mut);font-size:var(--fs-xs);max-width:32vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* Running-tool identity badge (BE-0272): a quiet, monospace stamp so several worktrees' serve
    instances are told apart at a glance. `.dirty` flags an edited checkout in the accent colour. */
-header .appversion{color:var(--mut);font-size:.78em;font-family:var(--mono,ui-monospace,monospace);white-space:nowrap}
-header .appversion .dirty{color:var(--acc);font-weight:700}
+.topbar .appversion{color:var(--mut);font-size:var(--fs-xs);font-family:var(--mono,ui-monospace,monospace);white-space:nowrap}
+.topbar .appversion .dirty{color:var(--acc);font-weight:700}
 /* Full-viewport overlay: the scrim covers the toolbar too (the static header's z-index is inert, so
    this fixed z-index:50 layer paints over it), so a modal blocks the whole UI — its buttons can't be
    clicked to stack a second modal, and a click anywhere off the dialog (including over the toolbar)
    reaches the backdrop and closes it. */
 .modal{position:fixed;inset:0;z-index:50;background:var(--scrim);display:flex;align-items:center;justify-content:center}
 .modal[hidden]{display:none}
-.fsbox{width:min(560px,92vw);max-height:80vh;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:1rem;overflow-y:auto}
+.fsbox{width:min(560px,92vw);max-height:80vh;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:var(--radius-lg);padding:1rem;overflow-y:auto}
 /* Record's Run-result pane: like the other record cards, but its report body scrolls within it. */
 .rec-report-panel{display:flex;flex-direction:column;min-height:0}
 .rec-report-panel #rec-report{flex:1;min-height:0;overflow:auto}
 /* Human handoff modal (BE-0179): rendered in a `.fsbox` so it can't be missed below the fold. The
    body lays its fields out in a column; the screenshot never overflows the box. */
 .rec-handoff-body{display:flex;flex-direction:column;gap:.5em}
-.rec-handoff-body #rec-handoff-shot{max-width:100%;height:auto;border-radius:4px;align-self:flex-start}
+.rec-handoff-body #rec-handoff-shot{max-width:100%;height:auto;border-radius:var(--radius-sm);align-self:flex-start}
 .rec-handoff-body #rec-handoff-value{width:100%}
 /* Action row: Supply (primary) + resume (secondary) grouped left, Cancel (ghost) pushed right — so
    the destructive action reads as least prominent, not a full-width red bar. */
 .rec-handoff-actions{display:flex;align-items:center;gap:.5em;margin-top:.3em}
-.rec-handoff-actions button{padding:.45rem 1rem;border-radius:6px;font:inherit;font-weight:700;cursor:pointer}
+.rec-handoff-actions button{padding:.45rem 1rem;border-radius:var(--radius-md);font:inherit;font-weight:700;cursor:pointer}
 .rec-handoff-actions #rec-handoff-send{background:var(--acc);color:var(--on-acc);border:1px solid var(--acc)}
 .rec-handoff-actions #rec-handoff-send:disabled{opacity:.4;cursor:default}
 .rec-handoff-actions #rec-handoff-acted{background:var(--card);color:var(--fg);border:1px solid var(--line)}
 .rec-handoff-actions #rec-handoff-cancel{margin-left:auto;background:none;border:0;color:var(--mut);font-weight:600}
 .rec-handoff-actions #rec-handoff-cancel:hover{color:var(--ng)}
 .fshead{display:flex;align-items:center;margin-bottom:.6rem}.fshead .ttl{font-weight:700}
-.fshead .fsclose{margin-left:auto;background:none;border:0;color:var(--mut);font-size:1.1em;cursor:pointer}
-.fspath{color:var(--mut);font-size:.82em;margin-bottom:.4rem;word-break:break-all}
-.fslist{list-style:none;margin:0;padding:0;overflow:auto;flex:1;border:1px solid var(--line);border-radius:8px}
+.fshead .fsclose{margin-left:auto;background:none;border:0;color:var(--mut);font-size:var(--fs-lg);cursor:pointer}
+.fspath{color:var(--mut);font-size:var(--fs-xs);margin-bottom:.4rem;word-break:break-all}
+.fslist{list-style:none;margin:0;padding:0;overflow:auto;flex:1;border:1px solid var(--line);border-radius:var(--radius-md)}
 .fslist li{padding:.4rem .6rem;cursor:pointer;display:flex;gap:.5rem;align-items:center}
 .fslist li:hover{background:var(--bg2)}
 .fslist li .ic{width:1.2em;text-align:center}
 .fslist li.file .nm{color:var(--acc)}
 .fslist li.muted{color:var(--mut);cursor:default}.fslist li.muted:hover{background:none}
 /* The header org switcher, and the list rows the Orgs page reuses. */
-.projectsw{max-width:11rem;color:var(--fg);background:var(--bg2);border:1px solid var(--line);border-radius:6px;padding:.2rem .5rem;font:inherit;cursor:pointer}
+.projectsw{max-width:11rem;color:var(--fg);background:var(--bg2);border:1px solid var(--line);border-radius:var(--radius-md);padding:.2rem .5rem;font:inherit;cursor:pointer}
 .projectsw:hover{border-color:var(--acc)}
 .prjlist li.prjrow{cursor:default;gap:.6rem}
 .prjlist li.prjrow:hover{background:none}
 .prjname{font-weight:600}
-.prjsrc{color:var(--mut);font-size:.85em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.prjsrc{color:var(--mut);font-size:var(--fs-xs);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
 .prj-add{margin:0 0 .8rem}
 .prj-add .gitsrcrow{gap:.4rem}
 .prjremove{color:var(--ng);border-color:var(--ng)}
 .prjremove:hover{background:var(--ng);color:var(--on-acc)}
 /* Cross-target comparison (BE-0226 unit 3, BE-0404 unit 4): the sortable ranking table + sparkline. */
-.mtable{width:100%;border-collapse:collapse;font-size:.9em}
+.mtable{width:100%;border-collapse:collapse;font-size:var(--fs-sm)}
 .mtable th,.mtable td{padding:.45rem .6rem;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
 .mtable th:first-child,.mtable td:first-child{text-align:left}
 .mtable th.msort{cursor:pointer;user-select:none;color:var(--mut);font-weight:600}
 .mtable th.msort:hover{color:var(--fg)}
 .mtable th.msort.active{color:var(--acc)}
-.mtable th.msort .arrow{font-size:.8em;margin-left:.2em}
+.mtable th.msort .arrow{font-size:var(--fs-xs);margin-left:.2em}
 .mrow{cursor:pointer}
 .mrow:hover{background:var(--bg2)}
 .mtable td:last-child{width:1%}
@@ -549,34 +537,34 @@ header .appversion .dirty{color:var(--acc);font-weight:700}
    table semantics and the keyboard gets Enter and Space for free (issue 1720). */
 .mopen{background:none;border:0;padding:0;font:inherit;font-weight:600;color:var(--acc);cursor:pointer}
 .mopen:hover{text-decoration:underline}
-.mopen:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:3px}
+.mopen:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:var(--radius-sm)}
 .mrow .none{color:var(--mut);font-weight:400}
 .mspark{width:80px;height:22px;vertical-align:middle}
 .mspark polyline{fill:none;stroke:var(--ok);stroke-width:2}
 .mspark .axis{stroke:var(--line);stroke-width:1}
 .mempty{color:var(--mut);font-style:italic}
-.fshint{color:var(--mut);font-size:.78em;margin-top:.5rem}
+.fshint{color:var(--mut);font-size:var(--fs-xs);margin-top:.5rem}
 /* From-Git config source (BE-0063), above the local file browser */
 .gitsrc{margin-bottom:.6rem}
-.gitsrclbl{display:block;font-weight:600;font-size:.85em;margin-bottom:.35rem}
+.gitsrclbl{display:block;font-weight:600;font-size:var(--fs-xs);margin-bottom:.35rem}
 .gitsrcrow{display:flex;gap:.5rem}
-.gitsrcrow input{flex:1;background:var(--bg2);border:1px solid var(--line);color:var(--fg);padding:.35rem .55rem;font:inherit;border-radius:8px}
-.gitsrchint{color:var(--mut);font-size:.78em;margin-top:.35rem}
-.gitsrcerr{color:var(--ng);font-size:.8em;margin-top:.35rem;word-break:break-word}
+.gitsrcrow input{flex:1;background:var(--bg2);border:1px solid var(--line);color:var(--fg);padding:.35rem .55rem;font:inherit;border-radius:var(--radius-md)}
+.gitsrchint{color:var(--mut);font-size:var(--fs-xs);margin-top:.35rem}
+.gitsrcerr{color:var(--ng);font-size:var(--fs-xs);margin-top:.35rem;word-break:break-word}
 .gitcred{margin-top:.6rem}
-.gitcredstate{font-weight:400;color:var(--mut);font-size:.85em}
+.gitcredstate{font-weight:400;color:var(--mut);font-size:var(--fs-xs)}
 /* View-config modal (BE-0063): a structured key/value tree (or the raw YAML), plus Git provenance. */
 .cfgviewbox{width:min(760px,94vw)}
-.cfgviewtoggle{margin-left:auto;display:flex;gap:.25rem;background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:2px}
-.cfgtogbtn{background:none;border:0;color:var(--mut);font:inherit;font-size:.78em;font-weight:600;padding:.2rem .6rem;border-radius:6px;cursor:pointer}
+.cfgviewtoggle{margin-left:auto;display:flex;gap:.25rem;background:var(--bg2);border:1px solid var(--line);border-radius:var(--radius-md);padding:2px}
+.cfgtogbtn{background:none;border:0;color:var(--mut);font:inherit;font-size:var(--fs-xs);font-weight:600;padding:.2rem .6rem;border-radius:var(--radius-md);cursor:pointer}
 .cfgtogbtn.active{background:var(--card);color:var(--fg)}
 .cfgtogbtn:disabled{opacity:.4;cursor:not-allowed}
 .fshead .fsclose{margin-left:.5rem}
-.cfgprov{font-size:.82em;margin-bottom:.4rem}.cfgprov code{background:var(--bg2);padding:.05rem .3rem;border-radius:5px}
-.cfgpath{color:var(--mut);font-size:.76em;margin-bottom:.5rem;word-break:break-all}
-.cfgview{flex:1;min-height:0;overflow:auto;background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:.6rem .7rem;margin:0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.8em;line-height:1.5;white-space:pre;tab-size:2}
+.cfgprov{font-size:var(--fs-xs);margin-bottom:.4rem}.cfgprov code{background:var(--bg2);padding:.05rem .3rem;border-radius:var(--radius-md)}
+.cfgpath{color:var(--mut);font-size:var(--fs-xs);margin-bottom:.5rem;word-break:break-all}
+.cfgview{flex:1;min-height:0;overflow:auto;background:var(--bg2);border:1px solid var(--line);border-radius:var(--radius-md);padding:.6rem .7rem;margin:0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--fs-xs);line-height:1.5;white-space:pre;tab-size:2}
 /* Structured tree: nested <details> with a caret; scalars colored by JSON type. */
-.cfgtree{flex:1;min-height:0;overflow:auto;background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:.5rem .7rem;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.8em;line-height:1.6}
+.cfgtree{flex:1;min-height:0;overflow:auto;background:var(--bg2);border:1px solid var(--line);border-radius:var(--radius-md);padding:.5rem .7rem;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--fs-xs);line-height:1.6}
 .cfgchildren{padding-left:1.1rem;border-left:1px solid var(--line);margin-left:.3rem}
 .cfgdet>summary{cursor:pointer;list-style:none;user-select:none}
 .cfgdet>summary::-webkit-details-marker{display:none}
@@ -584,12 +572,12 @@ header .appversion .dirty{color:var(--acc);font-weight:700}
 .cfgdet[open]>summary::before{transform:rotate(90deg)}
 .cfgrow{padding-left:1em}
 .cfgkey{color:var(--acc);font-weight:600}
-.cfgmeta{color:var(--mut);margin-left:.4rem;font-size:.92em}
+.cfgmeta{color:var(--mut);margin-left:.4rem;font-size:var(--fs-sm)}
 .cfgval{margin-left:.4rem}
 .cfgval.str{color:var(--fg)}
 .cfgval.num{color:var(--acc)}
 .cfgval.bool,.cfgval.nul{color:var(--mut);font-style:italic}
-.fsor{color:var(--mut);font-size:.78em;text-transform:uppercase;letter-spacing:.04em;margin:.5rem 0 .4rem}
+.fsor{color:var(--mut);font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:.04em;margin:.5rem 0 .4rem}
 /* Scenario viewer (BE-0273): read-only per-scenario steps in the structured toggle. */
 .scnview-scn{padding:.35rem 0}
 .scnview-scn+.scnview-scn{margin-top:.45rem;padding-top:.55rem;border-top:1px solid var(--line)}
@@ -600,39 +588,32 @@ header .appversion .dirty{color:var(--acc);font-weight:700}
 /* Settings modal (AI provider + Claude API key) */
 .setsection{padding-top:.85rem;margin-top:.85rem;border-top:1px solid var(--line)}
 .setsection:first-of-type{padding-top:0;margin-top:0;border-top:0}
-.setlabel{font-weight:700;font-size:.95em;margin-bottom:.55rem}
-.keycur{font-size:.85em;color:var(--mut);margin-bottom:.7rem}
+.setlabel{font-weight:700;font-size:var(--fs-sm);margin-bottom:.55rem}
+.keycur{font-size:var(--fs-xs);color:var(--mut);margin-bottom:.7rem}
 .keycur code{color:var(--fg);font-family:inherit}
-.keylabel{display:block;font-size:.78em;color:var(--mut);margin-bottom:.25rem}
+.keylabel{display:block;font-size:var(--fs-xs);color:var(--mut);margin-bottom:.25rem}
 .keyrow{display:flex;gap:.4rem}
-.keyinput{flex:1;background:var(--bg2);border:1px solid var(--line);color:var(--fg);border-radius:8px;padding:.4rem .6rem;font:inherit}
+.keyinput{flex:1;background:var(--bg2);border:1px solid var(--line);color:var(--fg);border-radius:var(--radius-md);padding:.4rem .6rem;font:inherit}
 .keyactions{display:flex;align-items:center;gap:.6rem;margin-top:.7rem}
 /* Scenario secrets (BE-0274): one write-once field per declared name, stacked in the list. */
 .scnsecret{margin-top:.85rem}
 .scnsecret:first-child{margin-top:.4rem}
 /* Server tab (BE-0318): read-only key/value rows of the running server's resolved configuration. */
-.srvrow{display:flex;justify-content:space-between;gap:1rem;padding:.32rem 0;font-size:.85em;border-bottom:1px solid var(--line)}
+.srvrow{display:flex;justify-content:space-between;gap:1rem;padding:.32rem 0;font-size:var(--fs-xs);border-bottom:1px solid var(--line)}
 .srvrow:last-child{border-bottom:0}
 .srvkey{color:var(--mut);flex:0 0 auto}
 .srvval{color:var(--fg);text-align:right;word-break:break-word}
-.srvval code{background:var(--bg2);padding:.05rem .3rem;border-radius:5px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.srvval code{background:var(--bg2);padding:.05rem .3rem;border-radius:var(--radius-md);font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
 /* Value modifiers inside a row (`.muted` is global; `.ok` is scoped here to avoid a bare global). */
 .srvval .ok{color:var(--ok)}
-/* Theme editor (BE-0191 unit 6): the contract-generated form has one input per token, so it can be
-   far taller than the viewport. Cap the box and scroll only the form, keeping the header and the
-   action buttons pinned as a footer — otherwise Save/Upload sit below the fold (a usability trap,
-   and the reason a deterministic no-scroll tap in the dogfood would miss them). */
-#thememodal .fsbox{height:80vh;overflow:hidden}
-#thememodal #themecontent{flex:1 1 auto;min-height:0;overflow-y:auto}
-#thememodal .keyactions{flex-wrap:wrap}
-.keyclear{background:none;border:1px solid var(--line);color:var(--mut);padding:.3rem .8rem;font:inherit;font-weight:600;border-radius:8px;cursor:pointer}
+.keyclear{background:none;border:1px solid var(--line);color:var(--mut);padding:.3rem .8rem;font:inherit;font-weight:600;border-radius:var(--radius-md);cursor:pointer}
 .keyclear:hover{color:var(--ng);border-color:var(--ng)}
-.keystatus{font-size:.82em;color:var(--mut)}
+.keystatus{font-size:var(--fs-xs);color:var(--mut)}
 .keystatus.ok{color:var(--ok)}.keystatus.ng{color:var(--ng)}
 /* Per-view segmented switcher (BE-0072): a row of tabs that, at the phone tier, brings one stacked
    pane to full width. Hidden on desktop — the multi-pane grids show every pane at once there. */
 .viewswitch{display:none}
-.vstab{flex:1;background:var(--bg2);border:1px solid var(--line);color:var(--mut);padding:.5rem .4rem;font:inherit;font-weight:600;font-size:.85em;cursor:pointer;border-radius:8px}
+.vstab{flex:1;background:var(--bg2);border:1px solid var(--line);color:var(--mut);padding:.5rem .4rem;font:inherit;font-weight:600;font-size:var(--fs-xs);cursor:pointer;border-radius:var(--radius-md)}
 .vstab.active{color:var(--on-acc);background:var(--acc);border-color:var(--acc)}
 
 /* ===== Small-screen reflow (BE-0072) =====================================================
@@ -644,12 +625,21 @@ header .appversion .dirty{color:var(--acc);font-weight:700}
    keeps its own responsive rules (report.css), so we leave its internals alone. */
 @media (max-width:640px){
   body{height:auto;min-height:100vh;overflow-x:hidden;overflow-y:auto}
-  /* Header wraps onto multiple lines instead of forcing a wide single row. */
-  header{flex-wrap:wrap;gap:.5rem;padding:.55rem .7rem}
-  header .brandcol{flex:1 1 100%}
-  .toptab,.subtab,.cfgbtn{padding:.5rem .9rem;min-height:44px}
-  header .cfgname{max-width:100%;flex-basis:100%}
-  .cfgctrls{flex-wrap:wrap}
+  /* One column: the sidebar becomes a strip of items above the content. */
+  body{display:block}
+  .topbar{position:sticky;top:0}
+  .topline{flex-wrap:wrap;padding:var(--sp-2) var(--sp-3)}
+  .cfgctrls{flex-wrap:wrap;order:3;flex-basis:100%}
+  .topbar .cfgname{max-width:100%}
+  .sidebar{position:static;width:auto;padding:var(--sp-2) var(--sp-3);border-right:0;border-bottom:1px solid var(--line);overflow:visible}
+  .sidebar .subtabs{flex-direction:row;overflow-x:auto}
+  .sidebar .subtab,.sidebar .kindtab{width:auto}
+  /* The global menu shows icons only, so eight screens fit a phone. */
+  .topnav{overflow-x:auto;min-height:44px;padding:0}
+  .topnav .lbl{display:none}
+  .topnav .toptab{flex:1;justify-content:center}
+  .topnav .navend{margin-left:0}
+  .subtab,.kindtab,.cfgbtn{min-height:44px}
 
   /* Every view becomes one column; its content flows, the switcher selects which pane shows. */
   main{display:block;overflow:visible;padding:.7rem;height:auto;min-height:0}
@@ -695,7 +685,7 @@ header .appversion .dirty{color:var(--acc);font-weight:700}
 /* ---- Author (BE-0098): unified Capture / Edit / Enrich surface ---- */
 /* Mode switcher: a secondary control inside the view, distinct from the top-level .toptab nav. */
 .modeswitch{display:flex;gap:.3rem;margin-bottom:.2rem}
-.modetab{flex:1;background:var(--bg2);border:1px solid var(--line);color:var(--mut);padding:.35rem .6rem;font:inherit;font-weight:600;font-size:.85em;cursor:pointer;border-radius:8px}
+.modetab{flex:1;background:var(--bg2);border:1px solid var(--line);color:var(--mut);padding:.35rem .6rem;font:inherit;font-weight:600;font-size:var(--fs-xs);cursor:pointer;border-radius:var(--radius-md)}
 .modetab:hover{color:var(--fg)}
 .modetab.active{color:var(--on-acc);background:var(--acc);border-color:var(--acc)}
 /* A mode this deployment cannot serve is disabled, not removed (issue 1721) — so it must not read as
@@ -704,10 +694,10 @@ header .appversion .dirty{color:var(--acc);font-weight:700}
 .modetab:disabled{opacity:.5;cursor:not-allowed}
 .modetab:disabled:hover{color:var(--mut)}
 .au-screen-wrap{position:relative;display:flex;flex-direction:column;align-items:center;gap:.5em}
-.au-screenshot{max-width:100%;max-height:70vh;cursor:crosshair;border:1px solid var(--line);border-radius:6px}
-.au-placeholder{padding:2em;text-align:center;color:var(--mut);font-size:.9em}
-.au-feedback{display:flex;gap:.5em;align-items:center;font-size:.85em}
-.au-rung{padding:2px 8px;border-radius:4px;font-weight:600;font-size:.8em}
+.au-screenshot{max-width:100%;max-height:70vh;cursor:crosshair;border:1px solid var(--line);border-radius:var(--radius-md)}
+.au-placeholder{padding:2em;text-align:center;color:var(--mut);font-size:var(--fs-sm)}
+.au-feedback{display:flex;gap:.5em;align-items:center;font-size:var(--fs-xs)}
+.au-rung{padding:2px 8px;border-radius:var(--radius-sm);font-weight:600;font-size:var(--fs-xs)}
 .rung-id{background:var(--rung-id);color:var(--on-rung)}
 .rung-label{background:var(--rung-label);color:var(--on-rung)}
 .rung-label\+index{background:var(--rung-labelidx);color:var(--on-rung)}
@@ -715,10 +705,10 @@ header .appversion .dirty{color:var(--acc);font-weight:700}
 /* Mode-group visibility: the [hidden] attribute must beat the display rules above, so make it explicit. */
 .au-cap[hidden],.au-edit[hidden],.au-enrich[hidden],.au-loadrow[hidden]{display:none}
 .au-step-nav{display:flex;align-items:center;gap:.5em;margin-bottom:.5em}
-.au-step-label{flex:1;text-align:center;font-size:.85em;font-weight:600}
+.au-step-label{flex:1;text-align:center;font-size:var(--fs-xs);font-weight:600}
 .au-nav-btn{min-width:5em}
-.au-steplist{margin:0;padding:0 0 0 1.4em;font-size:.85em;font-family:var(--mono)}
-.au-steplist li{padding:2px 0;cursor:pointer;border-radius:3px}
+.au-steplist{margin:0;padding:0 0 0 1.4em;font-size:var(--fs-xs);font-family:var(--mono)}
+.au-steplist li{padding:2px 0;cursor:pointer;border-radius:var(--radius-sm)}
 .au-steplist li:hover{background:var(--bg2)}
 .au-steplist li.active{background:var(--acc);color:var(--on-acc)}
 /* Steps and screen are each a first-class tile pane (BE-0263): lay them out as a flex column that
@@ -730,12 +720,12 @@ header .appversion .dirty{color:var(--acc);font-weight:700}
 /* Enrichment panel (BE-0014) */
 .enrich-panel{border-top:1px solid var(--line);margin-top:.5em;padding-top:.5em}
 .enrich-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:.4em}
-.enrich-head .ttl{font-weight:600;font-size:.85em}
+.enrich-head .ttl{font-weight:600;font-size:var(--fs-xs)}
 .enrich-actions{display:flex;gap:.3em}
 .enrich-accept{background:var(--ok)!important;color:var(--on-ok)!important}
 .enrich-dismiss{background:var(--mut)!important;color:var(--on-mut)!important}
-.enrich-note{font-size:.8em;color:var(--mut);margin-bottom:.4em;font-style:italic}
-.enrich-list{margin:0;padding:0 0 0 1.2em;font-size:.85em;font-family:var(--mono)}
+.enrich-note{font-size:var(--fs-xs);color:var(--mut);margin-bottom:.4em;font-style:italic}
+.enrich-list{margin:0;padding:0 0 0 1.2em;font-size:var(--fs-xs);font-family:var(--mono)}
 .enrich-list li{padding:2px 0}
 .enrich-list .enrich-check{color:var(--acc);font-weight:600;margin-right:.3em}
 /* codegen (BE-0137): the emit selector + action buttons cluster right, next to Save. */
@@ -744,19 +734,19 @@ header .appversion .dirty{color:var(--acc);font-weight:700}
 /* Stop sits inline beside Save/Run here, so override the full-width stacked-panel .stop styling
    (width:100% + margin-top) that otherwise overflows the header row and clips the button. */
 .yamlhead .yaml-actions .stop{width:auto;margin-top:0;padding:.35rem .9rem}
-.codegen-emit{font:inherit;font-size:.85em;padding:.25rem .4rem;border-radius:6px;border:1px solid var(--line);background:var(--bg2);color:var(--fg);cursor:pointer}
+.codegen-emit{font:inherit;font-size:var(--fs-xs);padding:.25rem .4rem;border-radius:var(--radius-md);border:1px solid var(--line);background:var(--bg2);color:var(--fg);cursor:pointer}
 /* coverage (BE-0146): the target/run-set/compute controls above the rendered map. Target + its
    Compute button share the top row (.covrow); the Runs picker sits on its own row below. */
 .covctl{display:flex;flex-direction:column;gap:1em;margin:.8em 0}
 .covctl .covrow{display:flex;gap:1em;align-items:flex-end;flex-wrap:wrap}
 /* margin:0 drops the global label margin — otherwise flex-end aligns the label's margin box, not the
    select, so the select's bottom sits above the button's (see .covrow .run below). */
-.covctl label{display:flex;flex-direction:column;gap:.25em;font-size:.85em;margin:0}
+.covctl label{display:flex;flex-direction:column;gap:.25em;font-size:var(--fs-xs);margin:0}
 /* Compute sits beside Target, sized to its label — not the full-width bar the stacked .run default
    would give. The transparent 1px border matches the select's border so both stand the same height
    and their bottoms line up under align-items:flex-end. */
 .covctl .covrow .run{width:auto;padding:.45rem 1.2rem;border:1px solid transparent}
-.covctl .subhint{font-size:.75em;color:var(--mut)}
+.covctl .subhint{font-size:var(--fs-xs);color:var(--mut)}
 
 /* ===== Full-width single-card views ==============================================================
    The <main> grid above is sized for Record/Replay's five children (left · gutter · panel · gutter
@@ -776,12 +766,12 @@ header .appversion .dirty{color:var(--acc);font-weight:700}
 .cfgbtn:disabled{opacity:.5;cursor:default}
 /* Which org this session acts as (BE-0375), beside the config name it acts on. Reads as a quiet
    label rather than a control: it is a fact about the session, and nothing here changes it. */
-.orgbadge{font-size:.78rem;padding:.1rem .4rem;border:1px solid var(--line);border-radius:.5rem;color:var(--mut);white-space:nowrap}
+.orgbadge{font-size:var(--fs-sm);padding:.1rem .4rem;border:1px solid var(--line);border-radius:var(--radius-md);color:var(--mut);white-space:nowrap}
 /* The bound config's origin (BE-0393 unit 7), read as an annotation on the config name beside
    it rather than as a second badge competing with the org's — hence no border. */
-.cfgorigin{font-size:.72rem;color:var(--mut);white-space:nowrap;opacity:.85}
+.cfgorigin{font-size:var(--fs-xs);color:var(--mut);white-space:nowrap;opacity:.85}
 /* What a bind reaches, stated in the modal that makes one. */
-.inheritnote{font-size:.8rem;color:var(--mut);padding:.5rem .8rem;border-bottom:1px solid var(--line)}
+.inheritnote{font-size:var(--fs-sm);color:var(--mut);padding:.5rem .8rem;border-bottom:1px solid var(--line)}
 /* That card fills its cell and scrolls its (shadow-DOM report) body, not the page. */
 .statscard{display:flex;flex-direction:column;min-height:0;overflow:hidden}
 .statshost{flex:1;min-height:0;overflow:auto;margin-top:.6rem}
@@ -797,23 +787,20 @@ header .appversion .dirty{color:var(--acc);font-weight:700}
 #view-authoring .rec-stack{grid-template-rows:1fr 1fr 1fr}
 /* Replay codegen action row: emit selector + Generate button below the run output. */
 .codegen-bar{display:flex;align-items:center;gap:.4em;margin-top:.5em}
-.codegen-bar .savebtn{background:var(--acc);color:var(--on-acc);border:0;border-radius:6px;font-weight:700;padding:.35rem .8rem;font-size:.85em;cursor:pointer}
+.codegen-bar .savebtn{background:var(--acc);color:var(--on-acc);border:0;border-radius:var(--radius-md);font-weight:700;padding:.35rem .8rem;font-size:var(--fs-xs);cursor:pointer}
 .codegen-bar .savebtn:disabled{opacity:.4;cursor:default}
 .codegen-panel{border-top:1px solid var(--line);margin-top:.5em;padding-top:.5em}
 .codegen-head{display:flex;align-items:center;justify-content:space-between;gap:.4em;margin-bottom:.4em}
-.codegen-head .ttl{font-weight:600;font-size:.85em;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.codegen-head .ttl{font-weight:600;font-size:var(--fs-xs);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .codegen-actions{display:flex;gap:.3em;flex:0 0 auto}
-.codegen-actions .savebtn{background:var(--acc);color:var(--on-acc);border:0;border-radius:6px;font-weight:700;padding:.3rem .7rem;font-size:.85em;cursor:pointer}
+.codegen-actions .savebtn{background:var(--acc);color:var(--on-acc);border:0;border-radius:var(--radius-md);font-weight:700;padding:.3rem .7rem;font-size:var(--fs-xs);cursor:pointer}
 
-/* ===== Themable screen transitions (BE-0191 unit 4) =============================================
+/* ===== Screen transitions (BE-0191 unit 4) =====================================================
    The JS applies only semantic state classes (.is-entering / .is-leaving) at each transition point;
-   the theme decides what those states look like via the --motion-* tokens (serve.themes.css). A
-   theme that overrides none keeps this built-in motion; one that sets an *-enter/-leave token to
-   `none` opts out. Everything collapses to instant under prefers-reduced-motion (block at the end),
-   which is both the accessibility guarantee and the determinism lever (unit 5): with motion off, a
-   transition never races a condition-wait and the tiler's double-buffer never briefly duplicates an
-   element. The built-in animation keyframes below are the fallback the tokens point at; a drop-in
-   theme may define its own top-level @keyframes and point a token at them. */
+   the --motion-* tokens (serve.tokens.css) decide what those states look like. Everything collapses
+   to instant under prefers-reduced-motion (block at the end), which is both the accessibility
+   guarantee and the determinism lever (unit 5): with motion off, a transition never races a
+   condition-wait and the tiler's double-buffer never briefly duplicates an element. */
 @keyframes bj-view-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @keyframes bj-view-out{from{opacity:1;transform:none}to{opacity:0;transform:translateY(-6px)}}
 @keyframes bj-modal-in{from{opacity:0}to{opacity:1}}
@@ -841,7 +828,7 @@ main.pane-switching [data-pane]{animation:var(--motion-view-enter) var(--motion-
 
 /* Collapse all motion to instant (accessibility + the unit-5 determinism lever). The token zeroing
    handles transitions (e.g. .planfill); the !important animation reset handles the enter/leave
-   states even when a theme points a token at a keyframe of its own. */
+   states. */
 @media (prefers-reduced-motion: reduce){
   :root{
     --motion-view:0s; --motion-modal:0s; --motion-pane:0s; --motion-fast:0s;
@@ -850,7 +837,7 @@ main.pane-switching [data-pane]{animation:var(--motion-view-enter) var(--motion-
   main.is-entering,.tile-root.is-entering,.tile-root.is-leaving,main.pane-switching [data-pane],
   .modal.is-entering,.modal.is-leaving,.modal .fsbox,.modal .shotbox{animation:none!important}
 }
-.codegen-code{margin:0;max-height:340px;overflow:auto;background:var(--bg2);border:1px solid var(--line);border-radius:6px;padding:.6em;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:18px;white-space:pre;tab-size:2}
+.codegen-code{margin:0;max-height:340px;overflow:auto;background:var(--bg2);border:1px solid var(--line);border-radius:var(--radius-md);padding:.6em;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--fs-xs);line-height:18px;white-space:pre;tab-size:2}
 
 /* Design tab of the Settings modal (BE-0553): the token reference. Every rule reads a token, never a literal. */
 .ds-section{margin-top:var(--sp-6)}
@@ -877,19 +864,21 @@ main.pane-switching [data-pane]{animation:var(--motion-view-enter) var(--motion-
 .ds-state{margin:0;display:flex;flex-direction:column;gap:var(--sp-2);align-items:flex-start;min-width:6rem}
 .ds-state figcaption{font-size:var(--fs-xs);color:var(--mut)}
 .ds-demo{max-width:100%}
-:is(.bj-btn,.bj-iconbtn,.bj-link,.bj-chip,.bj-tab,.bj-navitem,.bj-crumb,.bj-input,.bj-check,.bj-listrow,.bj-pane,.bj-secret):is(:focus-visible,.is-focus),.bj-secret.is-focus .bj-input,.bj-check.is-focus input{outline:2px solid var(--acc);outline-offset:2px}
+:is(.bj-btn,.bj-iconbtn,.bj-link,.bj-chip,.bj-tab,.bj-navitem,.bj-crumb,.bj-input,.bj-check,.bj-listrow,.bj-pane,.bj-secret):is(:focus-visible,.is-focus),.bj-secret.is-focus .bj-input,.bj-check.is-focus input{outline:none;box-shadow:var(--focus-ring)}
 :is(.bj-btn,.bj-iconbtn,.bj-link,.bj-chip,.bj-tab,.bj-navitem,.bj-input,.bj-check,.bj-secret):is(:disabled,.is-inactive){opacity:.5;cursor:default;pointer-events:none}
-.bj-btn{font:inherit;font-size:var(--fs-sm);font-weight:600;padding:var(--sp-2) var(--sp-4);border-radius:var(--radius-md);border:1px solid var(--line);background:var(--bg2);color:var(--fg);cursor:pointer}
-.bj-btn:hover,.bj-btn.is-hover{border-color:var(--acc)}
-.bj-btn-primary{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
-.bj-btn-primary:hover,.bj-btn-primary.is-hover{filter:brightness(1.12)}
+.bj-btn{font:inherit;font-size:var(--fs-md);font-weight:500;height:32px;padding:0 var(--sp-4);border-radius:var(--radius-md);border:1px solid var(--line);background:var(--bg2);color:var(--fg);cursor:pointer}
+.bj-btn:hover,.bj-btn.is-hover{background:var(--card);border-color:var(--mut)}
+.bj-btn-primary{background:var(--cta);border-color:var(--cta);color:var(--on-cta)}
+.bj-btn-primary:hover,.bj-btn-primary.is-hover{background:var(--cta);border-color:var(--cta);filter:brightness(1.08)}
+.bj-btn-ghost{background:transparent;border-color:transparent;color:var(--fg)}
+.bj-btn-ghost:hover,.bj-btn-ghost.is-hover{background:var(--bg2);border-color:transparent}
 .bj-btn-danger{background:var(--ng);border-color:var(--ng);color:var(--on-ng)}
-.bj-btn-danger:hover,.bj-btn-danger.is-hover{filter:brightness(1.12)}
-.bj-iconbtn{font:inherit;width:2rem;height:2rem;border-radius:var(--radius-md);border:1px solid var(--line);background:var(--bg2);color:var(--fg);cursor:pointer}
-.bj-iconbtn:hover,.bj-iconbtn.is-hover{border-color:var(--acc);color:var(--acc)}
+.bj-btn-danger:hover,.bj-btn-danger.is-hover{background:var(--ng);border-color:var(--ng);filter:brightness(1.08)}
+.bj-iconbtn{font:inherit;width:32px;height:32px;border-radius:var(--radius-md);border:1px solid var(--line);background:var(--bg2);color:var(--mut);cursor:pointer}
+.bj-iconbtn:hover,.bj-iconbtn.is-hover{background:var(--card);color:var(--fg)}
 .bj-link{font:inherit;font-size:var(--fs-sm);background:none;border:0;padding:0;color:var(--acc);cursor:pointer}
 .bj-link:hover,.bj-link.is-hover{text-decoration:underline}
-.bj-pill{display:inline-block;padding:var(--sp-1) var(--sp-4);border-radius:var(--radius-lg);font-size:var(--fs-sm);font-weight:600;background:var(--ok);color:var(--on-ok)}
+.bj-pill{display:inline-block;padding:0 var(--sp-3);border-radius:var(--radius-lg);font-size:var(--fs-sm);font-weight:600;background:var(--ok);color:var(--on-ok)}
 .bj-pill.is-fail{background:var(--ng);color:var(--on-ng)}
 .bj-pill.is-running{background:var(--run);color:var(--on-run)}
 .bj-stripe{border-left:4px solid var(--info);background:var(--card);border-radius:var(--radius-sm);padding:var(--sp-2) var(--sp-4);font-size:var(--fs-sm)}
@@ -899,10 +888,13 @@ main.pane-switching [data-pane]{animation:var(--motion-view-enter) var(--motion-
 .bj-badge.is-fail{background:var(--ng);color:var(--on-ng)}
 .bj-navitem,.bj-tab{font:inherit;font-weight:600;background:none;border:0;border-bottom:2px solid transparent;color:var(--mut);padding:var(--sp-3) var(--sp-4);cursor:pointer}
 .bj-navitem:hover,.bj-navitem.is-hover,.bj-tab:hover,.bj-tab.is-hover{color:var(--fg)}
-.bj-navitem.is-active,.bj-tab.is-active{color:var(--fg);border-bottom-color:var(--acc)}
+.bj-navitem.is-active,.bj-tab.is-active{color:var(--fg);font-weight:600;border-bottom-color:var(--acc)}
+.bj-tabs{display:flex;gap:var(--sp-1);border-bottom:1px solid var(--line)}
+.bj-tab .bj-counter{margin-left:var(--sp-2)}
+.bj-counter{display:inline-block;min-width:20px;padding:0 var(--sp-2);border-radius:var(--radius-lg);background:var(--bg2);border:1px solid var(--line);color:var(--fg);font-size:var(--fs-xs);font-weight:500;line-height:18px;text-align:center}
 .bj-chip{font:inherit;font-size:var(--fs-sm);padding:var(--sp-1) var(--sp-4);border-radius:var(--radius-lg);border:1px solid var(--line);background:none;color:var(--fg);cursor:pointer}
 .bj-chip:hover,.bj-chip.is-hover{border-color:var(--acc)}
-.bj-chip.is-selected{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
+.bj-chip.is-selected{background:color-mix(in srgb,var(--acc) 15%,transparent);border-color:var(--acc);color:var(--fg)}
 .bj-crumbs{display:flex;gap:var(--sp-3);align-items:center;font-size:var(--fs-sm);color:var(--mut)}
 .bj-crumb{color:var(--acc);text-decoration:none}
 .bj-crumb:hover,.bj-crumb.is-hover{text-decoration:underline}
@@ -918,8 +910,9 @@ main.pane-switching [data-pane]{animation:var(--motion-view-enter) var(--motion-
 .bj-kv dt{color:var(--mut)}.bj-kv dd{margin:0}
 .bj-timeline{display:flex;gap:2px;width:12rem;height:.6rem;background:var(--bg2);border-radius:var(--radius-sm);overflow:hidden}
 .bj-empty{display:flex;flex-direction:column;gap:var(--sp-2);align-items:center;padding:var(--sp-5);border:1px dashed var(--line);border-radius:var(--radius-lg);color:var(--mut);font-size:var(--fs-sm)}
-.bj-input{font:inherit;font-size:var(--fs-sm);padding:var(--sp-2) var(--sp-3);border-radius:var(--radius-md);border:1px solid var(--line);background:var(--bg2);color:var(--fg);width:11rem}
-.bj-input:hover,.bj-input.is-hover{border-color:var(--acc)}
+.bj-input{font:inherit;font-size:var(--fs-md);height:32px;padding:0 var(--sp-3);border-radius:var(--radius-md);border:1px solid var(--line);background:var(--bg);color:var(--fg);width:11rem}
+.bj-input:hover,.bj-input.is-hover{border-color:var(--mut)}
+.bj-input:focus-visible,.bj-input.is-focus{border-color:var(--acc)}
 .bj-input.is-error{border-color:var(--ng)}
 .bj-check{display:inline-flex;gap:var(--sp-3);align-items:center;font-size:var(--fs-sm);cursor:pointer}
 .bj-drop{padding:var(--sp-5);border:2px dashed var(--line);border-radius:var(--radius-lg);color:var(--mut);font-size:var(--fs-sm)}
@@ -928,9 +921,9 @@ main.pane-switching [data-pane]{animation:var(--motion-view-enter) var(--motion-
 .bj-secret{display:inline-flex;gap:var(--sp-3);align-items:center}
 .bj-secret-state{font-size:var(--fs-xs);color:var(--mut)}
 .bj-secret.is-set .bj-secret-state{color:var(--ok)}
-.bj-pane{border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--card);min-width:9rem;font-size:var(--fs-sm)}
+.bj-pane{border:1px solid var(--line);border-radius:var(--radius-md);background:var(--card);min-width:9rem;font-size:var(--fs-sm)}
 .bj-pane.is-focus,.bj-pane:focus-visible{border-color:var(--acc)}
-.bj-pane-head{padding:var(--sp-2) var(--sp-4);border-bottom:1px solid var(--line);font-weight:600}
+.bj-pane-head{padding:var(--sp-3) var(--sp-4);border-bottom:1px solid var(--line);background:var(--bg2);font-weight:600}
 .bj-pane-body{padding:var(--sp-4);color:var(--mut)}
 .bj-divider{width:8rem;height:2px;background:var(--line);border-radius:var(--radius-sm)}
 .bj-divider:hover,.bj-divider.is-hover{background:var(--acc)}
@@ -948,22 +941,37 @@ main.pane-switching [data-pane]{animation:var(--motion-view-enter) var(--motion-
 /* Evidence library (BE-0554). The list rows carry a thumbnail and wrap their facts onto lines; the
    report pane hosts the embedded report, a crawl's static map, or a comparison of two runs. */
 .evlib .hhead{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3)}
-.evkinds{display:flex;gap:var(--sp-2)}
+.evtitle{font-weight:600}
 .evhead-ctl{display:flex;align-items:center;gap:var(--sp-3)}
-.evreview{font-size:.85em;white-space:nowrap}
+.evreview{font-size:var(--fs-xs);white-space:nowrap}
 .evreview[hidden]{display:none}
-.evfilters{display:flex;flex-direction:column;gap:var(--sp-2);margin:.5rem 0}
-.evfilters>.evsearch{width:100%}
-.evchips{display:flex;flex-wrap:wrap;gap:var(--sp-2)}
-.evchips[hidden],.evchips:empty{display:none}
+/* The filters take one row: the search box grows, the Filters button sits beside it, and its popover
+   lists the options (checkboxes for a set, radios for one choice). */
+.evfilters{display:flex;align-items:center;gap:var(--sp-2);margin:.5rem 0}
+.evfilters>.evsearch{flex:1;min-width:0}
+.filterpop{position:relative;flex:none}
+.filterpop[hidden]{display:none}
+.filterbtn{display:inline-flex;align-items:center;gap:var(--sp-2);padding-inline:var(--sp-3);font-weight:400;white-space:nowrap}
+.filtercount{min-width:18px;padding:0 var(--sp-2);border-radius:var(--radius-lg);background:var(--acc);color:var(--on-acc);font-size:var(--fs-xs);text-align:center}
+.filtercount[hidden]{display:none}
+.filtermenu{right:0;left:auto;min-width:15rem;gap:var(--sp-3);padding:var(--sp-4)}
+.fgroup{display:flex;flex-direction:column;gap:var(--sp-1);margin:0;padding:0;border:0;min-width:0}
+.fgroup[hidden]{display:none}
+.fgroup legend{padding:0;margin-bottom:var(--sp-1);color:var(--mut);font-size:var(--fs-xs);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.fopt{display:flex;align-items:center;gap:var(--sp-3);padding:var(--sp-1) var(--sp-2);border-radius:var(--radius-sm);cursor:pointer;font-size:var(--fs-sm);font-weight:400;color:var(--fg)}
+.fopt:hover{background:var(--bg2)}
+.fopt input{margin:0;accent-color:var(--acc)}
+.filtermenu button.filterclear{align-self:flex-start;padding:0;color:var(--acc)}
+.filtermenu button.filterclear::before{content:none}
+.filterclear[hidden]{display:none}
 .evlist li.evrow,.evlist li[data-testid="evidence.crawl-item"]{align-items:flex-start}
 .evlist .rowck{margin-top:.2rem}
 .evthumb{overflow:hidden;display:flex;align-items:center;justify-content:center}
 .evthumb img{width:100%;height:100%;object-fit:cover}
 .evmain{display:flex;flex-direction:column;gap:.15rem;min-width:0;flex:1}
 .evline{display:flex;align-items:center;gap:.4rem;min-width:0}
-.evplat,.evtime{color:var(--mut);font-size:.78em}
-.evfail{color:var(--ng);font-size:.8em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.evplat,.evtime{color:var(--mut);font-size:var(--fs-xs)}
+.evfail{color:var(--ng);font-size:var(--fs-xs);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .evbadges{display:flex;flex-wrap:wrap;gap:.25rem}
 .evcenter{min-width:0}
 .evbody{flex:1;min-height:0;display:flex;flex-direction:column;overflow:auto}
@@ -972,23 +980,23 @@ main.pane-switching [data-pane]{animation:var(--motion-view-enter) var(--motion-
 .evactions{display:flex;flex-direction:column;overflow:auto;min-height:0}
 .evact-body{flex:1;display:flex;flex-direction:column;gap:var(--sp-3)}
 .evact-body>.empty{margin:auto;text-align:center}
-.evact-head{font-weight:700;font-size:.85em;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.evact-head{font-weight:700;font-size:var(--fs-xs);color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
 .evact-btns{display:flex;flex-direction:column;gap:var(--sp-2)}
 .evact-btns>a{text-align:center;text-decoration:none}
-.evactions .triagepanel{border:1px solid var(--line);border-radius:6px;max-height:none}
+.evactions .triagepanel{border:1px solid var(--line);border-radius:var(--radius-md);max-height:none}
 /* A viewer never sees a control that changes stored state (BE-0554); the server refuses them too. */
 #view-evidence.noedit .rowdel,#view-evidence.noedit #ev-bulk-del,#view-evidence.noedit .evcontinue,
 #view-evidence.noedit #ev-crawls .rowck,#view-evidence.noedit.crawls #ev-bulk{display:none}
 .evcrawl,.evcompare{padding:.7rem;display:flex;flex-direction:column;gap:.7rem}
 .evcrawl-head,.evcompare-head{display:flex;flex-wrap:wrap;align-items:center;gap:.7rem;font-weight:600}
 .evscreens{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:.6rem}
-.evscreen{margin:0;display:flex;flex-direction:column;gap:.2rem;font-size:.75em;color:var(--mut)}
-.evscreen img{width:100%;border:1px solid var(--line);border-radius:6px;background:var(--canvas)}
+.evscreen{margin:0;display:flex;flex-direction:column;gap:.2rem;font-size:var(--fs-xs);color:var(--mut)}
+.evscreen img{width:100%;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--canvas)}
 .evcmp-table tr.evdiff>td{background:color-mix(in srgb,var(--ng) 12%,transparent)}
 .evcmp-table td{vertical-align:top}
-.evreason{color:var(--ng);font-size:.8em}
+.evreason{color:var(--ng);font-size:var(--fs-xs)}
 .evcompare-reports{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;min-height:60vh}
-.evcmp-rep{display:flex;flex-direction:column;min-width:0;border:1px solid var(--line);border-radius:6px;overflow:auto;max-height:80vh}
+.evcmp-rep{display:flex;flex-direction:column;min-width:0;border:1px solid var(--line);border-radius:var(--radius-md);overflow:auto;max-height:80vh}
 @media (max-width:640px){.evcompare-reports{grid-template-columns:1fr}#view-evidence>.evactions{margin-left:0}}
 /* List and detail: the Settings, Admin, and Insights screens put their entries in a vertical list on
    the left and the chosen entry on the right. A hidden entry leaves no gap. Below phone width the
@@ -1000,7 +1008,7 @@ main.pane-switching [data-pane]{animation:var(--motion-view-enter) var(--motion-
 .bj-md-item[hidden]{display:none}
 .bj-md-item:hover,.bj-md-item.is-hover{color:var(--fg);background:var(--bg2)}
 .bj-md-item.is-selected{color:var(--fg);background:var(--bg2);border-left-color:var(--acc)}
-.bj-md-item:focus-visible,.bj-md-item.is-focus{outline:2px solid var(--acc);outline-offset:2px}
+.bj-md-item:focus-visible,.bj-md-item.is-focus{outline:none;box-shadow:var(--focus-ring)}
 .bj-md-detail{min-width:0;min-height:0;overflow-y:auto}
 .bj-md-back{display:none}
 .bj-md.is-narrow{grid-template-columns:1fr}

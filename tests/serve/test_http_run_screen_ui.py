@@ -28,16 +28,23 @@ def _fetch_many(tmp_path: Path, *routes: str) -> list[str]:
         server.server_close()
 
 
-def test_the_header_ships_five_tabs_and_two_screen_buttons(tmp_path: Path) -> None:
+def test_the_global_menu_ships_six_screens_and_settings_and_admin_at_its_end(
+    tmp_path: Path,
+) -> None:
     (index,) = _fetch_many(tmp_path, "/")
-    tabs = re.findall(r'class="toptab[^"]*" data-view="([a-z]+)"', index)
-    assert tabs == ["evidence", "run", "authoring", "insights", "trash"]
-    assert index.count('data-testid="nav.settings"') == 1
-    assert index.count('data-testid="nav.admin"') == 1
+    menu = re.search(r'<nav class="topnav".*?</nav>', index, re.DOTALL)
+    assert menu
+    tabs = re.findall(r'class="toptab[^"]*" data-(?:view|screen)="([a-z]+)"', menu.group(0))
+    assert tabs == ["evidence", "run", "authoring", "insights", "trash", "settings", "admin"]
+    # The bar has two rows: the menu follows the first row, and Settings and Admin end the menu.
+    assert index.index('class="topline"') < index.index('class="topnav"')
+    for testid in ("nav.settings", "nav.admin"):
+        assert index.count(f'data-testid="{testid}"') == 1
+        assert f'data-testid="{testid}"' in menu.group(0)
     # What moved behind Settings no longer sits in the header.
     assert 'data-view="orgs"' not in index
-    # The bar that stands in for the tabs while a screen is open ships hidden.
-    assert 'data-testid="nav.screenbar" hidden' in index
+    # No Back bar: a screen is left by choosing another tab.
+    assert "nav.screenbar" not in index and "nav.back" not in index
 
 
 def test_the_run_modes_are_sub_tabs_and_insights_is_a_list(tmp_path: Path) -> None:
@@ -65,7 +72,7 @@ def _screen(index: str, name: str) -> str:
     return found.group(0)
 
 
-def test_settings_holds_the_five_entries(tmp_path: Path) -> None:
+def test_settings_holds_the_four_entries(tmp_path: Path) -> None:
     (index,) = _fetch_many(tmp_path, "/")
     assert 'id="settingsmodal"' not in index  # a screen now, not a dialog
     settings = _screen(index, "settings")
@@ -74,18 +81,57 @@ def test_settings_holds_the_five_entries(tmp_path: Path) -> None:
         "ai",
         "secrets",
         "orgs",
-        "theme",
     ]
-    for testid in ("nav.open-config", "nav.view-config", "nav.theme-picker", "orgs.host"):
+    for testid in ("nav.open-config", "nav.view-config", "orgs.host"):
         assert f'data-testid="{testid}"' in settings
 
 
-def test_admin_holds_server_design_and_the_theme_editor(tmp_path: Path) -> None:
+def test_admin_holds_server_and_design(tmp_path: Path) -> None:
     (index,) = _fetch_many(tmp_path, "/")
     admin = _screen(index, "admin")
-    assert re.findall(r'data-section="([a-z-]+)"', admin) == ["server", "design", "theme-editor"]
-    for testid in ("admin.serverinfo-rows", "admin.panel-design", "nav.open-theme"):
+    assert re.findall(r'data-section="([a-z-]+)"', admin) == ["server", "design"]
+    for testid in ("admin.serverinfo-rows", "admin.panel-design"):
         assert f'data-testid="{testid}"' in admin
+    # The theme system is gone: no picker, no editor, no drop-in theme manifest.
+    for gone in ("nav.theme-picker", "nav.open-theme", "theme.modal", "__bajutsuThemes"):
+        assert gone not in index
+
+
+def test_the_frame_is_a_top_bar_and_a_sidebar(tmp_path: Path) -> None:
+    (index,) = _fetch_many(tmp_path, "/")
+    topbar = re.search(r'<header class="topbar">.*?</header>', index, re.DOTALL)
+    sidebar = re.search(r'<nav class="sidebar".*?</nav>', index, re.DOTALL)
+    assert topbar and sidebar
+    for testid in (
+        "nav.tabs",
+        "nav.evidence",
+        "nav.run",
+        "nav.authoring",
+        "nav.insights",
+        "nav.trash",
+        "nav.config-name",
+        "nav.settings",
+        "nav.admin",
+        "nav.appearance",
+        "nav.appearance-system",
+        "nav.appearance-light",
+        "nav.appearance-dark",
+    ):
+        assert f'data-testid="{testid}"' in topbar.group(0), testid
+    # The sidebar is contextual: Evidence's two lists, then Run's three modes.
+    assert re.findall(r'data-testid="((?:nav|evidence)\.[a-z-]+)"', sidebar.group(0)) == [
+        "nav.sidebar",
+        "nav.evidence-kinds",
+        "evidence.kind-runs",
+        "evidence.kind-crawls",
+        "nav.run-modes",
+        "nav.replay",
+        "nav.record",
+        "nav.crawl",
+    ]
+    # The pre-paint script resolves the appearance before the first paint.
+    head = index[: index.index("<body>")]
+    assert "bajutsu-appearance" in head and "prefers-color-scheme: light" in head
 
 
 def test_the_run_form_takes_a_scenario_and_an_optional_binary(tmp_path: Path) -> None:

@@ -13,8 +13,7 @@ class SelectOption(_Model):
     backends refuse it (UnsupportedAction). `option` matches an option's *value* (not its visible
     label), mirroring the `value` assertion — which reads the `<select>`'s current value — so a
     picked option is directly assertable. A `<select>`'s dropdown is not in the DOM, so this is how a
-    web `<select>` (e.g. the BE-0191 theme picker) is switched deterministically rather than by a
-    coordinate click.
+    web `<select>` is switched deterministically rather than by a coordinate click.
     """
 
     sel: ElementSelector

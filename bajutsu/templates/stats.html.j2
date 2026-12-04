@@ -37,38 +37,40 @@
 <title>Run stats</title>
 <style>
 :root { color-scheme: light dark; }
-body { font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-  margin: 0; padding: 2rem; max-width: 880px; margin: 0 auto; color: #1d1d1f; background: #fff; }
+body { font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+  margin: 0; padding: 2rem; max-width: 880px; margin: 0 auto; color: #1f2328; background: #ffffff; }
 h1 { font-size: 1.5rem; margin: 0 0 .25rem; }
-h2 { font-size: 1.1rem; margin: 2rem 0 .75rem; border-bottom: 1px solid #e0e0e0; padding-bottom: .35rem; }
-.sub { color: #6e6e73; margin: 0 0 1.5rem; }
+h2 { font-size: 1.1rem; margin: 2rem 0 .75rem; border-bottom: 1px solid #d0d7de; padding-bottom: .35rem; }
+.sub { color: #59636e; margin: 0 0 1.5rem; }
 section { margin-bottom: 1.5rem; }
 .score { font-size: 1.05rem; font-weight: 600; margin: 0 0 .5rem; }
-.bar { background: #e8e8ed; border-radius: 5px; height: 10px; overflow: hidden; margin: .25rem 0 1rem; }
-.fill { background: #34c759; height: 100%; }
+.bar { background: #eaeef2; border-radius: 5px; height: 10px; overflow: hidden; margin: .25rem 0 1rem; }
+.fill { background: #1a7f37; height: 100%; }
 table { border-collapse: collapse; width: 100%; }
-th, td { text-align: left; padding: .4rem .6rem; border-bottom: 1px solid #ececec; vertical-align: top; }
-th { color: #6e6e73; font-weight: 600; font-size: .85rem; }
+th, td { text-align: left; padding: .4rem .6rem; border-bottom: 1px solid #d0d7de; vertical-align: top; }
+th { color: #59636e; font-weight: 600; font-size: .85rem; }
 td.num { text-align: right; font-variant-numeric: tabular-nums; }
-code { background: #f2f2f7; border-radius: 4px; padding: .1rem .35rem; font-size: .85em; }
+code { background: #f6f8fa; border-radius: 4px; padding: .1rem .35rem; font-size: .85em; }
 a.drill { color: inherit; text-decoration: none; }
-a.drill:hover { color: #0071e3; text-decoration: underline; }
-.empty { color: #6e6e73; font-style: italic; }
+a.drill:hover { color: #0969da; text-decoration: underline; }
+.empty { color: #59636e; font-style: italic; }
 .tag { display: inline-block; border-radius: 4px; padding: .1rem .4rem; font-size: .85em; }
-.flaky { background: #fde8e8; color: #b00020; }
+.flaky { background: #ffebe9; color: #d1242f; }
 .trend { width: 100%; height: 120px; }
-.trend polyline { fill: none; stroke: #34c759; stroke-width: 2; }
-.trend .axis { stroke: #d0d0d5; stroke-width: 1; }
+.trend polyline { fill: none; stroke: #1a7f37; stroke-width: 2; }
+.trend .axis { stroke: #d0d7de; stroke-width: 1; }
 @media (prefers-color-scheme: dark) {
-  body { color: #f5f5f7; background: #1c1c1e; }
-  h2 { border-color: #3a3a3c; }
-  .sub, th { color: #98989d; }
-  .bar { background: #3a3a3c; }
-  code { background: #2c2c2e; }
-  th, td { border-color: #2c2c2e; }
-  .flaky { background: #3a1f1f; color: #ff6961; }
-  a.drill:hover { color: #6db3ff; }
-  .trend .axis { stroke: #48484a; }
+  body { color: #e6edf3; background: #0d1117; }
+  h2 { border-color: #30363d; }
+  .sub, th { color: #8d96a0; }
+  .bar { background: #30363d; }
+  code { background: #30363d; }
+  th, td { border-color: #30363d; }
+  .flaky { background: #3c1e1e; color: #f85149; }
+  a.drill:hover { color: #58a6ff; }
+  .trend .axis { stroke: #484f58; }
+  .fill { background: #3fb950; }
+  .trend polyline { stroke: #3fb950; }
 }
 </style>
 </head>

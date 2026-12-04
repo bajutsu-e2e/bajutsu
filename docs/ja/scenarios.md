@@ -1072,7 +1072,7 @@ Web ページには、`id` を付けられない要素があります。サー�
 ### `selectOption`
 
 ```yaml
-- selectOption: { sel: { id: nav.theme-picker }, option: midnight }   # value が "midnight" の option に <select> を合わせる
+- selectOption: { sel: { id: checkout.country }, option: jp }   # value が "jp" の option に <select> を合わせる
 ```
 
 ネイティブの HTML `<select>` は、ドロップダウンがページの要素ツリーに含まれないため、座標タップでは値を決定的に切り替えられません。`selectOption` は、ほかのアクションと同じ一意解決のコアで `<select>` を解決したうえで、表示ラベルではなく option の **value** を指定して値を設定し、`change` イベントを発火します。これにより、ユーザーが選んだときと同じようにページが反応します。指定する value は `value` アサーションが `<select>` から読み取る値と一致するので、選択結果はそのまま検証できます。

@@ -429,32 +429,24 @@ def test_legacy_apps_grammar_is_rejected(tmp_path: Path) -> None:
     assert stale.status_code == 400
 
 
-def test_theme_contract_and_upload_routes_match_stdlib(tmp_path: Path) -> None:
-    # The FastAPI shell must expose the theme editor endpoints in lockstep with the stdlib handler
-    # (BE-0191 unit 6): GET the contract, POST an edited theme into --themes.
-    themes_dir = tmp_path / "themes"
-    themes_dir.mkdir()
-    _scn_dir, cfg, runs = project(tmp_path)
-    state = srv.ServeState(
-        config=cfg, runs_dir=runs, root=tmp_path, cwd=tmp_path, themes_dir=themes_dir
-    )
-    client = _client(state)
-    contract = client.get("/api/themecontract").json()
-    assert "--bg" in contract["colors"]
-    resp = client.post(
-        "/api/theme", json={"name": "App Theme", "kind": "light", "tokens": {"--bg": "#020"}}
-    )
-    assert resp.status_code == 200
-    assert resp.json()["id"] == "app-theme"
-    assert (themes_dir / "app-theme.css").exists()
-
-
-def test_theme_upload_requires_themes_dir(tmp_path: Path) -> None:
-    # Without --themes there is nowhere to persist a theme; the shared op returns a 400 either backend.
+def test_design_tokens_route_matches_stdlib(tmp_path: Path) -> None:
+    # The FastAPI shell serves the read-only token route in lockstep with the stdlib handler.
     client = _client(_state(tmp_path))
-    resp = client.post("/api/theme", json={"name": "x", "tokens": {"--bg": "#000"}})
-    assert resp.status_code == 400
-    assert "--themes" in resp.json()["error"]
+    resp = client.get("/api/design-tokens")
+    assert resp.status_code == 200
+    assert "--bg" in resp.json()["colors"]
+
+
+def test_retired_theme_routes_are_gone(tmp_path: Path) -> None:
+    # The theme contract and upload routes were removed with the drop-in theme system.
+    client = _client(_state(tmp_path))
+    assert client.get("/api/themecontract").status_code == 404
+    assert client.post(
+        "/api/theme", json={"name": "x", "tokens": {"--bg": "#000"}}
+    ).status_code in (
+        404,
+        405,
+    )
 
 
 class _FakeOAuth:

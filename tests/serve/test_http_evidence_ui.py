@@ -35,10 +35,14 @@ def _view(index: str) -> str:
 
 def test_the_library_is_the_first_screen(tmp_path: Path) -> None:
     (index,) = _fetch_many(tmp_path, "/")
-    # The header's Settings, Admin, and Back controls precede the tabs but are no tab.
-    screens = {"nav.settings", "nav.admin", "nav.back"}
-    tabs = [t for t in re.findall(r'data-testid="(nav\.[a-z]+)">', index) if t not in screens]
+    # The global menu's first screen is Evidence, and it is the one marked active on load.
+    menu = re.search(r'<nav class="topnav".*?</nav>', index, re.DOTALL)
+    assert menu
+    tabs = re.findall(
+        r'class="toptab[^"]*" data-view="[a-z]+" data-testid="(nav\.[a-z]+)"', menu.group(0)
+    )
     assert tabs[0] == "nav.evidence"
+    assert 'class="toptab active" data-view="evidence"' in menu.group(0)
     assert '<main id="view-evidence" data-testid="view.evidence" data-pane="form">' in index
     assert '<main id="view-record" data-testid="view.record" data-pane="form" hidden>' in index
 
@@ -48,13 +52,12 @@ def test_the_replay_and_crawl_history_lists_moved_into_the_library(tmp_path: Pat
     for gone in ('id="panel-history"', 'id="crawl-panel-history"', 'data-tab="crawlhistory"'):
         assert gone not in index
     view = _view(index)
-    for testid in (
-        "evidence.kind-runs",
-        "evidence.kind-crawls",
-        "evidence.crawls",
-        "evidence.actions",
-    ):
+    # The two lists are chosen in the sidebar; the library holds the lists and the actions.
+    for testid in ("evidence.crawls", "evidence.actions"):
         assert f'data-testid="{testid}"' in view
+    for testid in ("evidence.kind-runs", "evidence.kind-crawls"):
+        assert f'data-testid="{testid}"' in index
+        assert f'data-testid="{testid}"' not in view
 
 
 def test_view_has_a_list_a_report_and_bulk_delete(tmp_path: Path) -> None:

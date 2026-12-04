@@ -17,11 +17,12 @@ Linux 上で動きます。Web UI の決定的なリグレッション網であ�
 | `fanout/scenarios/` | `zz-fanout-android` が dispatch する 2 つのプレースホルダーシナリオ。実行はされない |
 | `web-scenarios/` | `demos/web/scenarios` のコピー（gitignore 済み）。実行のたびに `make web-scenarios` が作り直す。fan-out はこのディレクトリを zip にするので、`../web/scenarios` のようなパスは運べない |
 | `fanout/placeholder.apk` | `zz-fanout-android` が指すアプリの代わりのファイル。dispatch はアプリのファイルが無いと拒否するため、存在する必要がある |
-| `scenarios/shell-navigation.yaml` | 上部タブ（Record / Replay / Crawl / Author / Stats / Coverage）が表示中のビューを入れ替える |
-| `scenarios/theme.yaml` | テーマ切替が OS 設定に追従し、クリックで切り替わる |
+| `scenarios/shell-navigation.yaml` | サイドバー（Evidence / Run / Authoring / Insights / Trash）が表示中の画面を入れ替える |
+| `scenarios/appearance.yaml` | 外観メニューが OS 設定に追従し、ライトとダークを切り替えられる |
+| `scenarios/sidebar.yaml` | サイドバーが Evidence と Run の構成要素を並べ、それ以外の画面には出ない |
 | `scenarios/crawl-form.yaml` | Crawl フォームが bind したターゲットと既定の探索予算を持つ |
 | `scenarios/crawl-history.yaml` | evidence ライブラリに並ぶ過去の crawl が画面マップを表示し、未探索のフロンティアが残る crawl には「Continue exploring」を出す。Crawl タブで開くと読み取り専用になる（past-crawl バッジ）。コミット済みの `fixtures/crawl-runs` の run で駆動する |
-| `scenarios/design.yaml` | 設定の Design タブがデザイントークン契約の全グループ（色、状態、文字、余白、形、モーション）を一覧する |
+| `scenarios/design.yaml` | Admin の Design がデザイントークン契約の全グループ（色、状態、文字、余白、形、モーション）を一覧する |
 | `scenarios/modals.yaml` | config ブラウザと Settings パネルの開閉。AI provider は明示選択が必要（既定なし。選ぶまで Save は拒否される） |
 | `scenarios/config-sources.yaml` | config モーダルが三つのバインド元（`--root` を一覧するファイルブラウザ、Git 指定、バンドルのアップロード）をすべて提示する |
 | `scenarios/replay-contract.yaml` | 束ねた config が Replay のピッカーに届く（config → `/api/targets` → `/api/scenarios`） |
@@ -89,8 +90,9 @@ Web UI のコントロールは `data-testid` 属性を持ちます。iOS の ac
 
 | Web UI の機能（docs/ja/web-ui.md） | シナリオ |
 |---|---|
-| 上部タブが 6 ビューを切り替える | `shell-navigation.yaml` |
-| テーマ切替（既定は OS 追従。往復して戻る） | `theme.yaml` |
+| サイドバーが画面を切り替える | `shell-navigation.yaml` |
+| 外観メニュー（既定は OS 追従。切り替えて戻す） | `appearance.yaml` |
+| サイドバー（Evidence と Run の構成要素を並べ、それ以外の画面には出ない） | `sidebar.yaml` |
 | パネルのリサイズが隣接ペアに閉じる | `panel-resize.yaml` |
 | config モーダルの開閉 | `modals.yaml` |
 | config の 3 ソースの提示（`--root` を一覧するファイルブラウザ、Git 指定、アップロード枠） | `config-sources.yaml` |

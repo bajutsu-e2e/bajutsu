@@ -79,11 +79,6 @@ class ServeState:
     # by content sha256 (BE-0243) — a durable, reusable cache in front of the object store, not a
     # disposable per-bind sandbox. serve() defaults it onto the shared `~/.cache/bajutsu/` root.
     uploads_dir: Path = field(default_factory=lambda: Path("uploads"))
-    # Drop-in theme directory (BE-0191 unit 2): scanned once at startup, its `*.css` folded into the
-    # inlined theme stylesheet. None (the default / no `--themes`) means only the built-in themes.
-    themes_dir: Path | None = None
-    # The `ui.default_theme` initial selection, read from the startup config; None follows the OS.
-    default_theme: str | None = None
     # Init-only, like `config` above: `ServeState(cwd=…)` seeds the binding's `cwd`, and readers go
     # through `binding.cwd`.
     cwd: InitVar[Path | None] = None

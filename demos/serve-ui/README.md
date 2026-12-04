@@ -17,11 +17,12 @@ comes from machine assertions alone, never an LLM.
 | `fanout/scenarios/` | the two placeholder scenarios `zz-fanout-android` dispatches; they are never run |
 | `web-scenarios/` | a gitignored copy of `demos/web/scenarios` that `make web-scenarios` refreshes before each run; a fan-out zips this directory, and a `../web/scenarios` path cannot travel in it |
 | `fanout/placeholder.apk` | a stand-in for the app `zz-fanout-android` names; dispatch refuses a missing app file, so it has to exist |
-| `scenarios/shell-navigation.yaml` | the top tabs (Record / Replay / Crawl / Author / Stats / Coverage) swap the visible view |
-| `scenarios/theme.yaml` | the theme toggle follows the OS preference and flips on click |
+| `scenarios/shell-navigation.yaml` | the sidebar (Evidence / Run / Authoring / Insights / Trash) swaps the visible screen |
+| `scenarios/appearance.yaml` | the appearance menu follows the OS preference and switches between Light and Dark |
+| `scenarios/sidebar.yaml` | the sidebar defaults by screen, nests the Run modes, and keeps the toggle's choice |
 | `scenarios/crawl-form.yaml` | the Crawl form holds the bound target and the default exploration budget |
 | `scenarios/crawl-history.yaml` | a past crawl in the evidence library shows its screen map and, with a remaining frontier, offers "Continue exploring"; opened in the Crawl tab it is read-only (past-crawl badge) — driven off the committed `fixtures/crawl-runs` run |
-| `scenarios/design.yaml` | the Settings → Design tab lists every token group (colors, status, type, spacing, shape, motion) of the design-token contract |
+| `scenarios/design.yaml` | the Admin → Design entry lists every token group (colors, status, type, spacing, shape, motion) of the design-token contract |
 | `scenarios/modals.yaml` | the config browser and Settings panel open/close; the AI provider needs an explicit choice (no default — Save is rejected until one is picked) |
 | `scenarios/config-sources.yaml` | the config modal offers all three binding sources — the file browser (listing `--root`), a Git spec, and a bundle upload |
 | `scenarios/replay-contract.yaml` | a bound config reaches the Replay pickers (config → `/api/targets` → `/api/scenarios`) |
@@ -91,8 +92,9 @@ flows are excluded from any deterministic gate **by design** (prime directive 1)
 
 | Web-UI feature (docs/web-ui.md) | Scenario |
 |---|---|
-| Top tabs switch the six views | `shell-navigation.yaml` |
-| Theme toggle (OS-following default, flip and return) | `theme.yaml` |
+| The sidebar switches the screens | `shell-navigation.yaml` |
+| Appearance menu (OS-following default, switch and return) | `appearance.yaml` |
+| Sidebar (lists the parts of Evidence and Run, absent elsewhere) | `sidebar.yaml` |
 | Panel resize stays local to the dragged pair | `panel-resize.yaml` |
 | Config modal open/close | `modals.yaml` |
 | Config sources offered: file browser (lists `--root`), Git spec, upload zone | `config-sources.yaml` |

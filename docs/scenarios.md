@@ -1386,7 +1386,7 @@ Modifiers (a `use` step takes `target` alone — see the table row above):
 ### `selectOption`
 
 ```yaml
-- selectOption: { sel: { id: nav.theme-picker }, option: midnight }   # set the <select> to the option whose value is "midnight"
+- selectOption: { sel: { id: checkout.country }, option: jp }   # set the <select> to the option whose value is "jp"
 ```
 
 The dropdown of a native HTML `<select>` is not part of the page's element tree, so a coordinate tap

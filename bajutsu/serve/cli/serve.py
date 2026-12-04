@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import ipaddress
+import logging
 import os
 from pathlib import Path
 
 import typer
+import yaml
 
+from bajutsu.common import _yaml
 from bajutsu.common.run_meta.files import DEFAULT_RUNS_DIR
 
 # The notice a passed `--backend` prints (BE-0449). It names what replaced the flag, so an operator
@@ -18,6 +21,8 @@ BACKEND_DEPRECATION = (
     "`make serve` does), with the queue and artifact store from BAJUTSU_DATABASE_URL and "
     "BAJUTSU_SERVER_STORE, or local defaults under .bajutsu/ when they are unset"
 )
+
+_log = logging.getLogger(__name__)
 
 
 def _is_loopback(host: str) -> bool:
@@ -110,12 +115,6 @@ def serve(
         "",
         "--baselines",
         help="visual-regression baselines dir (default: a `baselines` folder under --scenarios)",
-    ),
-    themes: str = typer.Option(
-        "",
-        "--themes",
-        help="drop-in theme dir: each *.css adds a selectable UI theme (BE-0191); "
-        "the built-in dark/light pair is always offered",
     ),
     host: str = typer.Option("127.0.0.1", "--host"),
     max_concurrent_runs: int = typer.Option(
@@ -248,11 +247,7 @@ def serve(
 
     config_path, cwd, config_provenance = _bind_startup_config(config)
 
-    # The initial theme selection is a serve-only `ui.default_theme` key, read from the startup
-    # config here (the core Config never models it — BE-0191). None follows the OS as before.
-    from bajutsu.serve.themes import read_default_theme
-
-    default_theme = read_default_theme(config_path)
+    _warn_retired_default_theme(config_path)
 
     try:
         _serve(
@@ -269,8 +264,6 @@ def serve(
             asgi=asgi,
             cwd=cwd,
             config_provenance=config_provenance,
-            themes_dir=Path(themes) if themes else None,
-            default_theme=default_theme,
             group_sinks=group_sinks,
         )
     except ServeStartupError as e:
@@ -284,6 +277,29 @@ def serve(
         # caught — a plain ImportError (e.g. a real internal bug) keeps its traceback.
         typer.echo(str(e))
         raise typer.Exit(2) from None
+
+
+def _warn_retired_default_theme(config_path: Path | None) -> None:
+    """Warn when the startup config still sets the retired `ui.default_theme` key.
+
+    The Web UI has exactly two appearance modes, chosen per browser in the UI, so serve no longer
+    reads the key. The core loader drops `ui:` silently, so this warning is the one place an operator
+    learns the key is inert. It never raises: the authoritative loader reports a missing or
+    malformed config on its own path.
+    """
+    if config_path is None:
+        return
+    try:
+        data = _yaml.safe_load(config_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, yaml.YAMLError):
+        return
+    ui = data.get("ui") if isinstance(data, dict) else None
+    if isinstance(ui, dict) and "default_theme" in ui:
+        _log.warning(
+            "ignoring ui.default_theme in %s: the key is no longer read; "
+            "choose the appearance in the Web UI instead",
+            config_path,
+        )
 
 
 def register(app: typer.Typer) -> None:

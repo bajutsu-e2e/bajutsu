@@ -58,6 +58,7 @@ from bajutsu.serve.operations.config import (
     set_scenario_secret,
 )
 from bajutsu.serve.operations.coverage import coverage_html, coverage_view
+from bajutsu.serve.operations.design_tokens import get_design_tokens
 from bajutsu.serve.operations.dispatch import (
     _bool_flag,
     _boot_targets,
@@ -125,7 +126,6 @@ from bajutsu.serve.operations.sse import (
     job_sse,
 )
 from bajutsu.serve.operations.target_comparison import target_metrics_view
-from bajutsu.serve.operations.theme_editor import get_theme_contract, upload_theme
 from bajutsu.serve.operations.triage import start_triage
 from bajutsu.serve.operations.upload import (
     _safe_filename,
@@ -214,7 +214,7 @@ __all__ = [
     "format_sse",
     "generate_codegen",
     "generate_upload_urls",
-    "get_theme_contract",
+    "get_design_tokens",
     "git_credential_info",
     "import_run",
     "job_group_view",
@@ -279,7 +279,6 @@ __all__ = [
     "trashed_runs_payload",
     "update_org_membership",
     "upload_scenarios",
-    "upload_theme",
     "usage_html",
     "worker_artifact",
     "worker_artifact_urls",

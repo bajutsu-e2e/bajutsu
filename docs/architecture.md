@@ -247,7 +247,7 @@ Three contracts are enforced:
   - `Config` carries no `orgs` field. The core loader drops a top-level `orgs:` before validation.
   - A run in the hosted topology (which reads an org-bearing config) therefore keeps working.
   - The core never models orgs.
-  - The same mechanism drops a top-level `ui:` key (BE-0191). The serve UI's presentation settings (`ui.default_theme`) are a serve concern, parsed in `bajutsu/serve/themes/` and not modeled in `Config`.
+  - The same mechanism drops a top-level `ui:` key. That block held the retired `ui.default_theme` setting. The core still accepts the block, so an older config loads. `bajutsu serve` logs a warning that it ignores the key.
   - A forbidden import-linter contract keeps `config/`, `common/drivers/`, `common/runner/`, and `scenario/` off those extras. `include_external_packages` lets the contract see the external import. It sits on top of the periphery contract that already keeps those packages off `bajutsu.serve`.
 - **The scenario schema and `Driver` Protocol stay a portable inner contract.**
   - They are independent of the runtime core (`common/orchestrator/`, `common/runner/`, `config/`, and more) as well as the periphery.
@@ -994,7 +994,7 @@ Each red run spent about half an hour of a runner billed at 10x. BE-0361 measure
   - **Upload scenario.** An **upload scenario** control in the same form adds a local `.yaml` file (via the existing `POST /api/scenario`) or a `.zip` of more than one (`POST /api/scenarios/upload`) straight into the bound config's target scope, with no config rebind (BE-0340). It reports a same-named file as overwritten and does not replace it silently. It parses every zip entry before writing any of them, so one bad entry aborts the whole upload and leaves no partial batch behind.
   - **Scenario secrets.** A **scenario secrets** panel provisions the bound config's declared `${secrets.X}` names as write-once values from the browser. A spawned Record / Replay / Crawl run inherits them (BE-0274).
   - **Server tab.** A read-only **Server** settings tab reports the running server's resolved configuration (`GET /api/server`, BE-0318). The report covers deployment mode, bound config provenance, backends, and the run-storage, retention, and concurrency settings. It also says whether this build ships the bundled iOS XCUITest Simulator runner and what toolchain it was built against.
-  - **Themes.** A **pluggable theme system** offers drop-in visual tokens and swappable transitions, a header picker, and an in-UI editor with live preview and local-draft/server-upload persistence (BE-0191).
+  - **Appearance.** The Web UI has two appearance modes, dark and light. The user picks System, Light, or Dark in the UI. The browser resolves System to one of the two modes. Both modes are sets of design tokens in `bajutsu/templates/serve.tokens.css`. The `GET /api/design-tokens` route returns those tokens as JSON, and no route changes them.
   - **Version badge.** A header **version badge** reports which build of bajutsu is serving the page (BE-0272, BE-0277).
     - It always shows the version string.
     - It adds a short commit SHA, branch, and dirty flag when serve runs from a Git checkout. For a self-hosted Docker image that ships no `.git`, it shows a build-time-embedded commit instead (`BAJUTSU_BUILD_COMMIT`, surfaced with `source: "build-arg"`).

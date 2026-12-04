@@ -97,7 +97,7 @@ server runs, open the printed URL yourself. The default is `http://127.0.0.1:876
 you passed. These flags cover everyday use:
 
 - `--port`, `--config`, and `--root`;
-- `--runs`, `--baselines`, and `--themes`;
+- `--runs` and `--baselines`;
 - `--host`, `--token`, and `--max-concurrent-runs`;
 - `--evidence-store`.
 
@@ -105,14 +105,24 @@ The complete option list is in the [CLI reference](cli.md#serve).
 
 ## The layout
 
-The header holds five top-level tabs, a **Settings** button, and an **Admin** button. The tabs are
-these:
+The page has three parts. A top bar of two rows runs across the top. A sidebar on the left lists the
+parts of the screen on view. The chosen screen fills the rest.
+
+The first row of the top bar shows these items, from left to right:
+
+- the name `bajutsu` and the running version;
+- the bound config's name, and on a signed-in deployment the org you act as.
+
+The second row is the global menu. Five screens sit side by side at its left, and the screen on view
+carries a line under its name. **Settings**, **Admin**, and the appearance menu sit at its right end.
+Below 640 pixels the menu shows icons. The menu holds these screens:
 
 - **Evidence**, the library of past runs and crawls;
 - **Run**, where a scenario runs, a recording starts, or a crawl starts;
 - **Authoring**, where you edit one scenario;
 - **Insights**, the dashboards over the run history;
-- **Trash**, where deleted runs wait for their retention window to end.
+- **Trash**, where deleted runs wait for their retention window to end;
+- **Settings**, the choices you make about your own work (see [Settings](#settings)).
 
 The page opens on **Evidence** (see [Evidence](#evidence--the-library-of-past-runs-and-crawls)).
 Reading results needs no bound config, and the first screen never asks for one. A tab that runs or
@@ -120,26 +130,30 @@ authors something asks for a config when you open it.
 
 **Run** and **Insights** each group more than one view:
 
-- **Run** switches between three modes with a second row of controls under the tabs. The modes are
+- **Run** lists its three modes in the sidebar while you have it open. The modes are
   **Run**, **Record**, and **Crawl**. See [the Run screen](#the-run-screen).
 - **Insights** lists its five sections on the left and shows the chosen section on the right. See
   [Insights](#insights).
 
-The **Trash** tab lists soft-deleted runs, which stay restorable within a retention window (see
+The **Trash** screen lists soft-deleted runs. They stay restorable within a retention window (see
 [Trash](#trash--restore-or-permanently-delete-a-deleted-run)).
 
-The **Settings** button opens a full screen for what you touch once in a while (see
-[Settings](#settings)). Examples are the config, the AI provider, the secrets, and the theme. The
-theme picker and the **Open config** button live there, not in the header. The **Admin** button
-opens a second full screen. The Admin screen describes the running server and the interface itself
-(see [Admin](#admin)). The server also exposes a Prometheus scrape endpoint at `/metrics`. That
+**Settings** is a full screen for what you touch once in a while. Examples are the config, the AI
+provider, and the secrets. The **Open config** button lives there, not in the top bar. The **Admin**
+item opens a second full screen. The Admin screen describes the running server and the interface
+itself (see [Admin](#admin)). The server also exposes a Prometheus scrape endpoint at `/metrics`. That
 endpoint is a different surface from these screens.
 
-Once you bind a config, its name appears in the header. The **View** button, in **Settings** under
+**Sidebar.** The sidebar lists the parts of the screen on view. Evidence lists **Runs** and
+**Crawls**. Run lists its three modes. Every other screen has no parts to list, so it has no sidebar.
+The sidebar stays open wherever it shows. Below 640 pixels it turns into a strip of items above the
+screen.
+
+Once you bind a config, its name appears in the top bar. The **View** button, in **Settings** under
 **Config**, shows the exact config (see below).
 
 On a deployment where you sign in with GitHub, a small badge sits beside the config name. The badge
-names the **org** you now act as. The scope of every tab is that org:
+names the **org** you now act as. The scope of every screen is that org:
 
 - the targets you can run;
 - the runs and evidence you see;
@@ -161,7 +175,8 @@ Teams can act as any org the deployment has. That includes an org created after 
 A switch does not move work already done. A run keeps the org it started under, and so do its
 evidence and its audit entries.
 
-Each tab is a full screen of its own, and switching tabs never discards what another tab was doing.
+Each screen is a full screen of its own. Switching screens never discards the work of another
+screen.
 
 Some forms change with the backend:
 
@@ -170,54 +185,32 @@ Some forms change with the backend:
 | iOS Simulator (XCUITest) | A **Device** picker, a **Simulators** multi-select, and an **erase device first** option. |
 | Web target (Playwright / Chromium) | A **show browser (headed)** option in place of those. |
 
-The rest of each tab is the same across backends. The
-[Evidence](#evidence--the-library-of-past-runs-and-crawls) tab lists past runs and past crawls in
+The rest of each screen is the same across backends. The
+[Evidence](#evidence--the-library-of-past-runs-and-crawls) screen lists past runs and past crawls in
 one place.
 
-**Theme.** The picker in **Settings** under **Theme** chooses the visual theme. The picker lists every registered theme,
-grouped by dark and light. The list holds the built-in **Midnight** (dark) and **Daylight** (light).
-The list also holds any theme you drop in with `--themes` (see [the CLI reference](cli.md)). The
-picker follows your operating system's preference (or the configured `ui.default_theme`). That lasts
-until you choose a theme. The browser's local storage remembers an explicit choice until the system
-preference next changes. That change drops the override and re-adopts the system mode.
+**Appearance.** The appearance menu at the right of the top bar offers **System**, **Light**, and
+**Dark**. **System** is the default and follows your operating system's preference as it changes.
+**Light** and **Dark** fix the look whatever the system prefers. The browser's local storage keeps
+your choice. A script in the page applies it before the first paint, so a reload never flashes the
+other mode. The embedded report and the [Design entry](#the-design-entry) follow the same choice.
 
-A theme also defines the UI's **motion**: how views, modals, and panels animate as they switch.
-Screen transitions are part of the look, not hard-coded. A theme's `--motion-*` tokens decide the
-duration, easing, and enter/leave animation. `serve.themes.css` documents those tokens alongside the
-palette tokens. The settings apply to three transitions:
+The look is flat. Surfaces use a neutral gray palette. A 1-pixel border separates them, and nothing
+casts a shadow. Links, the selected sidebar item, and the focus ring take the blue accent. The one
+primary action of a screen takes a green fill. Run, Record, and Save are such actions. The design
+tokens in `serve.tokens.css` define every value. Tests keep each text and fill pair at a contrast
+ratio of at least 4.5 to 1 in both modes. The decorative run-group legend chips are the exception.
+
+The UI's **motion** comes from the same tokens. The `--motion-*` tokens set the duration, easing,
+and animation of three transitions:
 
 - a view switch;
 - a modal open/close;
 - a tiler pane reconstruction.
 
-A theme that sets no motion tokens keeps the built-in animation. A theme that sets an enter/leave
-token to `none` renders that transition instantly.
-
 All motion collapses to instant under the operating system's **reduce motion** accessibility
 preference. The UI thus never animates against a user's wishes. A run also drives the browser with
 that preference forced on. Animation thus never affects a deterministic `run`.
-
-**Theme editor.** Open **Admin**, choose **Theme editor**, and click **Open theme editor**. That
-opens the in-UI theme editor. The
-editor generates a form from the live token contract. A **name** and **kind** (dark/light) sit at
-the top. Below them come a native swatch per palette token and a text field per motion token. Edits
-apply instantly as a live preview. The running UI reflects each change with no page reload. From the
-editor, you can:
-
-- **Save to Local Draft**: persist the edited theme in the browser's local storage. The theme
-  appears at once as a **custom** entry in the theme picker, and the picker selects it. The draft
-  survives page reloads. The draft is browser-local (not shared across serve sessions). Reopening
-  the editor resumes the draft.
-- **Upload to Server**: write the theme into the `--themes` directory as a discoverable drop-in.
-  Sessions on that instance share the theme. The server derives the theme's id from the name. The
-  picker lists an uploaded theme on the next load. This button appears on an instance **started with
-  `--themes`** and on no other. Without a themes directory, the server has nowhere to persist the
-  theme.
-- **Export**: download a `<name>-theme.css` file in the drop-in format that `--themes` accepts. You
-  can then commit a locally authored theme to a repository and share it.
-- **Import**: load an exported `.css` file, or a hand-authored one, and populate the form. The
-  editor reports any token in the file with no matching form field. The editor does not drop such a
-  token unseen.
 
 **Panel management (desktop).** On a desktop-width window, these screens tile their panels:
 
@@ -420,19 +413,17 @@ re-presents verdicts that `run` already decided. The view never gates anything.
 
 ## Settings
 
-The **Settings** button in the header opens the Settings screen. The screen holds the choices you
-make about your own work. Settings is a full screen, not a dialog over the current tab.
+The **Settings** item at the right end of the global menu opens the Settings screen. The screen holds the choices you
+make about your own work. Settings is a full screen, not a dialog over the current screen.
 
-While the screen is open, a bar replaces the row of tabs. The bar holds a **← Back** button and the
-screen's title. The screen lists its entries on the left and shows the chosen entry's detail on the
+The screen lists its entries on the left and shows the chosen entry's detail on the
 right. On a narrow window, 640 pixels wide or less, the list and the detail stack. The detail then
 carries a **Back to list** control. The Settings screen opens on **Config**.
 
-**← Back** returns to the view you opened the screen from. The button steps the browser history
-back, so the browser's own back button does the same. The address names the screen and the entry,
-as in `?tab=settings&section=ai`. A link or a reload thus opens that screen on that entry.
+Choosing another tab leaves the screen. The browser's back button returns to the view you came
+from. The address names the screen and the entry, as in `?tab=settings&section=ai`. A link or a reload thus opens that screen on that entry.
 
-The screen lists up to five entries, in this order:
+The screen lists up to four entries, in this order:
 
 | Entry | What it holds |
 |---|---|
@@ -440,7 +431,6 @@ The screen lists up to five entries, in this order:
 | **AI** | The provider, model, reasoning effort, and output language. |
 | **Secrets** | A write-once field per secret that the bound config declares. |
 | **Orgs** | Org membership, for an admin on a database-backed deployment alone (see [Managing orgs](#managing-orgs)). |
-| **Theme** | The theme picker (see [The layout](#the-layout)), with a hint that points to **Admin** › **Theme editor** |
 
 The AI and Secrets entries write nothing to disk. Those settings live in the running server's memory and reset
 when `serve` restarts. For values that survive a restart, set `ANTHROPIC_API_KEY` / `AWS_*` before
@@ -517,20 +507,19 @@ an **admin** action on a role-gated deployment.
 
 ## Admin
 
-The **Admin** button in the header opens the Admin screen. The screen describes the running server
+The **Admin** item at the right end of the global menu opens the Admin screen. The screen describes the running server
 and the interface itself. Every role sees the button. An action that changes something keeps its
 own role gate.
 
-The Admin screen works like the [Settings](#settings) screen. A bar with **← Back** replaces the
-tabs. The screen lists its entries on the left and shows the chosen entry on the right. The address
-names the entry, as in `?tab=admin&section=design` for the Design entry. The screen lists three
+The Admin screen works like the [Settings](#settings) screen, and choosing a tab of the global
+menu leaves it. The screen lists its entries on the left and shows the chosen entry on the right. The address
+names the entry, as in `?tab=admin&section=design` for the Design entry. The screen lists two
 entries, in this order:
 
 | Entry | What it holds |
 |---|---|
 | **Server** | The running server's configuration and version, with no input. |
 | **Design** | The reference page of the design system. |
-| **Theme editor** | The **Open theme editor** button, which opens the theme editor (see [The layout](#the-layout)). |
 
 ### The Server entry
 
@@ -568,14 +557,14 @@ The **Design** entry is the reference page of the Web UI's design system
 It needs no bound config, and it writes nothing. The page has two parts.
 
 The first part lists the design tokens. A token is a Cascading Style Sheets (CSS) custom property
-that a theme defines. The page shows these tokens:
+that `serve.tokens.css` defines. The page reads the list from `GET /api/design-tokens`. The page shows these tokens:
 
 - the palette and the status pairs;
 - the type, spacing, and shape scales;
 - the motion tokens.
 
-Each sample takes the value the active theme resolves. Switching the theme in **Settings** thus
-restyles the page. A theme dropped in with `--themes` shows up in full.
+Each sample takes the value of the active appearance mode. Switching between **Light** and
+**Dark** in the appearance menu thus restyles the page.
 
 The second part is the **component catalog**. The catalog covers seven groups:
 
@@ -583,7 +572,8 @@ The second part is the **component catalog**. The catalog covers seven groups:
 - data, input, and layout;
 - overlay.
 
-Each component appears once for every registered theme. Each theme cell draws every state the component has:
+Each component appears once for each appearance mode, dark and light. Each cell draws every state
+the component has:
 
 - normal, hover, and focus;
 - inactive and error;
@@ -593,16 +583,16 @@ A caption under each component names the tokens it reads.
 
 Components are plain template functions in `serve.components.mjs`. A function returns a string of
 Hyper Text Markup Language (HTML). The `.bj-*` rules in `serve.css` style that string. Those rules take every
-value from a token rather than a literal. A new theme thus restyles every component with no code
-change. The same token names also drive the embedded report. A value changed in the theme editor
-restyles the report too.
+value from a token rather than a literal. A test fails on any new hex value, corner size, or font
+size written as a literal in `serve.css`. The same token names also drive the embedded report. A
+second test keeps the standalone report's own palette equal to the token values.
 
 ## The Run screen
 
 **What it does**
 ([BE-0555](../roadmaps/BE-0555-serve-web-ui-run-insights-settings/BE-0555-serve-web-ui-run-insights-settings.md)).
-The **Run** tab holds one form that starts work. A modes control under the tabs switches the form
-between three modes:
+The **Run** screen holds one form that starts work. The sidebar lists its three modes under **Run**,
+and picking one switches the form:
 
 | Mode | What it starts | Section |
 |---|---|---|
@@ -836,14 +826,17 @@ A device condition can leave a run with no matching device
 - the scenario names;
 - the action and reason of the step that did not pass.
 
-The chips narrow the list further:
+The filters take one row beside the search box. The **Filters** button opens a popover of options.
+The count on the button is the number of filters that are on. A click outside the popover or the Escape
+key closes it. **Clear filters** in the popover turns them all off. Verdict, Time, and Platform
+offer one choice each, and choosing the one that is on clears it. Evidence is a set of checkboxes.
 
-| Group | Chips |
+| Group | Options |
 |---|---|
-| Verdict | `failed`, `passed` |
-| Evidence | `video`, `network`, `log`, `crash`; a run must hold every ticked kind |
-| Time | `24h`, `7 days`, `30 days` |
-| Platform | One chip per backend among the listed runs |
+| Verdict | `Failed`, `Passed` |
+| Evidence | `Video`, `Network`, `Log`, `Crash`; a run must hold every ticked kind |
+| Time | `Last 24 hours`, `Last 7 days`, `Last 30 days` |
+| Platform | One option per backend among the listed runs |
 
 The list also follows the header's [label](glossary.md#label) selector. An empty list says
 `no runs yet`. A list that the filters empty says so. A list that the tab could not read says that
@@ -856,7 +849,7 @@ these parts:
 - its element-tree viewer and visual comparison.
 
 The embedded copy drops the header facts that the row already shows. The copy takes its palette from
-the Web UI's theme. The bar above the report holds **download .zip**, **open full report**, and
+the Web UI's design tokens and follows its appearance mode. The bar above the report holds **download .zip**, **open full report**, and
 **Copy link**. Clicking a step row inside the report selects that step. The action pane and the
 address bar then follow the selection.
 

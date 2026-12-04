@@ -1,0 +1,36 @@
+# Appearance mode — the top bar's menu picks System, Light, or Dark. The menu button carries the
+# resolved mode as data-mode, and each entry carries aria-checked, so both are assertable.
+# Deterministic: Playwright emulates prefers-color-scheme as light by default, so System resolves to
+# light; every scenario starts in a fresh browser context with no stored choice.
+description: >-
+  Appearance — the top bar's appearance menu starts on System (light here, following the OS), and
+  picking Dark or Light switches the whole interface and marks the picked entry.
+scenarios:
+  - name: the appearance follows the OS by default
+    description: With no stored choice the menu marks System, and the resolved mode is the OS's light scheme.
+    steps:
+      - wait: { for: { id: view.evidence }, timeout: 10 }
+      - tap: { id: nav.appearance }
+      - wait: { for: { id: nav.appearance-menu }, timeout: 5 }
+    expect:
+      - attribute: { sel: { id: nav.appearance-system }, name: aria-checked, equals: "true" }
+      - attribute: { sel: { id: nav.appearance }, name: data-mode, equals: light }
+
+  - name: picking dark and then light switches the mode
+    description: >-
+      Pick Dark from the menu, then Light; the resolved mode and the checked entry follow each pick,
+      and the menu closes after a pick.
+    steps:
+      - wait: { for: { id: view.evidence }, timeout: 10 }
+      - tap: { id: nav.appearance }
+      - tap: { id: nav.appearance-dark }
+      - assert:
+          - attribute: { sel: { id: nav.appearance }, name: data-mode, equals: dark }
+      - tap: { id: nav.appearance }
+      - assert:
+          - attribute: { sel: { id: nav.appearance-dark }, name: aria-checked, equals: "true" }
+          - attribute: { sel: { id: nav.appearance-system }, name: aria-checked, equals: "false" }
+      - tap: { id: nav.appearance-light }
+    expect:
+      - attribute: { sel: { id: nav.appearance }, name: data-mode, equals: light }
+      - attribute: { sel: { id: nav.appearance }, name: aria-expanded, equals: "false" }

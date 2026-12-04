@@ -40,8 +40,8 @@ scenarios:
       - assert:
           # no default: Save refuses until the user explicitly picks a provider
           - label: { sel: { id: settings.status }, contains: "select an AI provider" }
-      - tap: { id: nav.back }
+      - tap: { id: nav.evidence }
       - wait: { until: { gone: { id: view.settings } }, timeout: 5 }
     expect:
       - exists: { id: view.settings, negate: true }
-      - exists: { id: view.evidence }   # Back returns to the screen Settings was opened from
+      - exists: { id: view.evidence }   # choosing a tab leaves Settings

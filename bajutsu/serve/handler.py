@@ -14,7 +14,6 @@ import logging
 from collections.abc import Callable
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
@@ -422,7 +421,7 @@ def _make_handler(state: ServeState) -> type[BaseHTTPRequestHandler]:  # noqa: C
             # and the OAuth round-trip. The streaming/binary GETs are already handled by
             # `_serve_streaming_get` before this. Every other GET dispatches from the registry.
             if path in ("/", "/index.html"):
-                body = _index_html(state.themes_dir, state.default_theme).encode("utf-8")
+                body = _index_html().encode("utf-8")
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(body)))
@@ -834,9 +833,9 @@ def make_server(state: ServeState, host: str = "127.0.0.1", port: int = 0) -> Th
     return ThreadingHTTPServer((host, port), _make_handler(state))
 
 
-# The SPA shell + its CSS/themes live in bajutsu/templates/serve.* — split out of this module so
-# they read/edit as real files. The CSS/themes are still inlined into the one HTML response; the JS
-# is served as ES modules from their own routes (BE-0247, see _JS_MODULES) rather than inlined.
+# The SPA shell + its CSS and design tokens live in bajutsu/templates/serve.* — split out of this
+# module so they read/edit as real files. The CSS and tokens are still inlined into the one HTML
+# response; the JS is served as ES modules from their own routes (BE-0247, see _JS_MODULES).
 # _TEMPLATE_DIR is imported from bajutsu.serve._paths (shared constant, avoids independent
 # hand-counted .parent chains across modules at different package depths).
 
@@ -873,7 +872,7 @@ _JS_ENTRY = "serve.author.mjs"  # the module <script type="module"> loads; pulls
 _MODULE_PATHS = frozenset(f"/{name}" for name in _JS_MODULES)
 
 
-# Cache every bundled asset the server reads: the JS modules plus serve.css / serve.themes.css /
+# Cache every bundled asset the server reads: the JS modules plus serve.css / serve.tokens.css /
 # serve.html.j2. Size the cache off the module count so adding a module never silently starts
 # evicting (the +3 covers the two CSS files and the HTML template).
 @functools.lru_cache(maxsize=len(_JS_MODULES) + 3)
@@ -881,40 +880,14 @@ def _asset(name: str) -> str:
     return (_TEMPLATE_DIR / name).read_text(encoding="utf-8")
 
 
-def _script_json(value: object) -> str:
-    """`value` as JSON safe to inline in a <script> (escape `<` so a theme name can't close it)."""
-    return json.dumps(value).replace("<", "\\u003c")
-
-
-@functools.lru_cache(maxsize=8)
-def _index_html(themes_dir: Path | None = None, default_theme: str | None = None) -> str:
-    # Drop-in themes are static for the process lifetime (BE-0191 unit 2), so the scan is folded
-    # into this cached render — keyed on (themes_dir, default_theme), the only inputs that vary it.
-    from bajutsu.serve import themes as _themes
-
-    discovered = _themes.discover_themes(themes_dir)
-    manifests = [*_themes.BUILTIN_THEMES, *(t.manifest for t in discovered)]
-    if default_theme is not None and default_theme not in {m.id for m in manifests}:
-        logging.getLogger(__name__).warning(
-            "ui.default_theme %r does not match any registered theme id %s — "
-            "the page will load unthemed",
-            default_theme,
-            sorted(m.id for m in manifests),
-        )
+@functools.lru_cache(maxsize=1)
+def _index_html() -> str:
     return (
         _env()
         .get_template("serve.html.j2")
         .render(
             css=_asset("serve.css"),
-            themes_css=_asset("serve.themes.css") + "".join(t.css for t in discovered),
-            themes=manifests,
-            themes_json=_script_json(
-                [{"id": m.id, "name": m.name, "kind": m.kind} for m in manifests]
-            ),
-            default_theme_json=_script_json(default_theme),
-            # Only when --themes is configured is there a directory to upload a theme into; the
-            # client uses this to reveal the "Upload to Server" button (BE-0191 unit 6).
-            themes_writable_json=_script_json(themes_dir is not None),
+            tokens_css=_asset("serve.tokens.css"),
             # The frontend loads as ES modules from their own routes (BE-0247), no longer inlined.
             js_entry=_JS_ENTRY,
             js_modules=_JS_MODULES,

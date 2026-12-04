@@ -341,13 +341,14 @@ def parse_config_dict(
     """Validate an already-parsed config document into a `Config`.
 
     Top-level `orgs:` and `ui:` keys are dropped before validation: the hosted multi-tenancy org
-    model (BE-0129) and the serve UI's `ui.default_theme` (BE-0191) are `serve` concerns the
-    deterministic core does not model, and a run in the hosted topology legitimately reads a config
-    carrying them, so the core must ignore the keys rather than reject them under `extra="forbid"`.
-    `bajutsu.serve.orgs` / `bajutsu.serve.themes` parse those blocks separately. A key starting with
-    `x-` is dropped too: it only hosts a YAML anchor that targets merge with `<<` (BE-0473), and the
-    loader has already expanded every alias of it. Every other unknown key still fails loudly,
-    preserving the typo guard.
+    model (BE-0129) is a `serve` concern the deterministic core does not model, and a run in the
+    hosted topology legitimately reads a config carrying it, so the core must ignore the key rather
+    than reject it under `extra="forbid"`. `bajutsu.serve.orgs` parses that block separately. `ui:`
+    held the retired `ui.default_theme`; it stays accepted so an older config still loads, and
+    `bajutsu serve` warns that the key is no longer read. A key starting with `x-` is dropped too:
+    it only hosts a YAML anchor that targets merge with `<<` (BE-0473), and the loader has already
+    expanded every alias of it. Every other unknown key still fails loudly, preserving the typo
+    guard.
 
     Args:
         data: The parsed YAML document.

@@ -45,7 +45,7 @@ def test_author_tab_button_exists(tmp_path: Path) -> None:
     text = _index_text(tmp_path)
     assert 'data-view="authoring"' in text
     assert 'data-testid="nav.authoring"' in text
-    assert ">Authoring</button>" in text
+    assert '<span class="lbl">Authoring</span></button>' in text
 
 
 def test_author_view_exists(tmp_path: Path) -> None:
