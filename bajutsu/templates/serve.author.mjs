@@ -9,7 +9,7 @@
 import {
   $, esc, getJSON, renderGradeBadge, wireDoctor, NARROW_MQ, prefersReducedMotion, motionOff,
   initTheme, showView, loadConfig, loadVersion, loadSims, refreshAiAvailability, state, loadLabels,
-  unavailableReason,
+  unavailableReason, openScreen,
 } from './serve.core.mjs';
 import {initPanels} from './serve.panels.mjs';
 import {initCrawl} from './serve.crawl.mjs';
@@ -17,7 +17,7 @@ import {initMetrics} from './serve.metrics.mjs';
 import {initOrgsView} from './serve.orgs.mjs';
 import {initRunSet} from './serve.runset.mjs';
 import {initEvidence, holdShareAddress, followShareLink, setDrilldown} from './serve.evidence.mjs';
-import {parseGroupQuery, parseShareQuery, takeReturnQuery} from './serve.share.mjs';
+import {parseGroupQuery, parseScreenQuery, parseShareQuery, takeReturnQuery} from './serve.share.mjs';
 
 // authorInit / authorRefresh / applyCaptureCapability are assigned by the Author-tab IIFE below and
 // imported by core's showView / loadShared / loadConfig; declared here so they are real module
@@ -183,7 +183,7 @@ function initTiling(){
     // auto}, so Run/Load stay reachable without scrolling — see that rule's comment) rather than
     // flexing to fill whatever the split leaves it. An even split clips the Load button below the
     // divider on a typical viewport; 3:2 gives the card room for its own natural height.
-    {id:'view-author',def:{d:'row',k:[{d:'col',k:['controls','steps'],s:[3,2]},'yaml','screen'],s:[1,3,2]},sel:{controls:'.left',steps:'.rec-stack .au-steps-card',yaml:'.rec-stack .yamlpanel',screen:'.rec-stack .au-screen-card'}},
+    {id:'view-authoring',def:{d:'row',k:[{d:'col',k:['controls','steps'],s:[3,2]},'yaml','screen'],s:[1,3,2]},sel:{controls:'.left',steps:'.rec-stack .au-steps-card',yaml:'.rec-stack .yamlpanel',screen:'.rec-stack .au-screen-card'}},
   ];
   const leaves=n=>typeof n==='string'?[n]:n.k.flatMap(leaves);
   // A tree is valid when its leaves are unique, all known panels, and include every REQUIRED panel.
@@ -441,10 +441,10 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
     if(blocked){$('#au-status').textContent=blocked;$('#au-status').className='status';m='edit';}
     mode=m;
     document.querySelectorAll('.modetab').forEach(b=>b.classList.toggle('active',b.dataset.mode===m));
-    document.querySelectorAll('#view-author .au-cap').forEach(e=>e.hidden=m!=='capture');
-    document.querySelectorAll('#view-author .au-edit').forEach(e=>e.hidden=m!=='edit');
-    document.querySelectorAll('#view-author .au-enrich').forEach(e=>e.hidden=m!=='enrich');
-    document.querySelectorAll('#view-author .au-loadrow').forEach(e=>e.hidden=m==='capture');
+    document.querySelectorAll('#view-authoring .au-cap').forEach(e=>e.hidden=m!=='capture');
+    document.querySelectorAll('#view-authoring .au-edit').forEach(e=>e.hidden=m!=='edit');
+    document.querySelectorAll('#view-authoring .au-enrich').forEach(e=>e.hidden=m!=='enrich');
+    document.querySelectorAll('#view-authoring .au-loadrow').forEach(e=>e.hidden=m==='capture');
     // The proposal panel belongs to Enrich; leaving the mode hides any open proposal.
     if(m!=='enrich')$('#au-enrich-panel').hidden=true;
     // A live Edit session holds the single capture slot; leaving Edit closes it so Capture's Start
@@ -1120,7 +1120,7 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
   // Fetch the scenario schema once, for completion / hover.
   fetch('/api/schema').then(r=>r.ok?r.json():null).then(s=>{auSchema=s;}).catch(()=>{});
 
-  // Called by showView('author') — lazy init: default to Capture mode and load scenarios.
+  // Called by showView('authoring') — lazy init: default to Capture mode and load scenarios.
   authorInit=function(){
     if(auInited)return;
     auInited=true;
@@ -1133,7 +1133,7 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
   // that run's evidence, and show the chosen step. A step outside the main list (setup, cleanup)
   // has no row in the editor, so it opens on the first step.
   authorOpenAt=async function({target,scenario,runId,step}){
-    showView('author');
+    showView('authoring');
     if(target&&[...$('#au-target').options].some(o=>o.value===target))$('#au-target').value=target;
     await auLoadScenarios();
     const opt=[...$('#au-scenario').options].find(o=>o.value.split('|')[1]===scenario);
@@ -1179,6 +1179,10 @@ if(_shared)holdShareAddress(location.search);
 // The Web UI opens on the evidence library (BE-0554), which reads past runs with no config bound, so
 // the boot never opens the config dialog; a view that needs a config asks for one when entered.
 showView('evidence');
+// An address that names Settings or Admin (?tab=settings&section=ai) opens that screen over the
+// library, so the screen's Back lands on the library.
+const _screen=parseScreenQuery(location.search);
+if(_screen)openScreen(_screen.screen,_screen.section,{push:false,detail:!!_screen.section});
 const _booted=loadConfig({skipOpenFs:true});
 // Following waits for the boot read, which says what org this session acts as.
 if(_shared)_booted.then(()=>followShareLink(_shared));

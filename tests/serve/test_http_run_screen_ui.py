@@ -28,19 +28,24 @@ def _fetch_many(tmp_path: Path, *routes: str) -> list[str]:
         server.server_close()
 
 
-def test_the_header_ships_five_tabs_and_one_settings_entry(tmp_path: Path) -> None:
+def test_the_header_ships_five_tabs_and_two_screen_buttons(tmp_path: Path) -> None:
     (index,) = _fetch_many(tmp_path, "/")
     tabs = re.findall(r'class="toptab[^"]*" data-view="([a-z]+)"', index)
-    assert tabs == ["evidence", "run", "author", "insights", "trash"]
+    assert tabs == ["evidence", "run", "authoring", "insights", "trash"]
     assert index.count('data-testid="nav.settings"') == 1
+    assert index.count('data-testid="nav.admin"') == 1
     # What moved behind Settings no longer sits in the header.
     assert 'data-view="orgs"' not in index
+    # The bar that stands in for the tabs while a screen is open ships hidden.
+    assert 'data-testid="nav.screenbar" hidden' in index
 
 
-def test_the_run_modes_and_insights_sections_are_sub_tabs(tmp_path: Path) -> None:
+def test_the_run_modes_are_sub_tabs_and_insights_is_a_list(tmp_path: Path) -> None:
     (index,) = _fetch_many(tmp_path, "/")
     run = re.search(r'<div class="subtabs" data-group="run".*?</div>', index, re.DOTALL)
-    insights = re.search(r'<div class="subtabs" data-group="insights".*?</div>', index, re.DOTALL)
+    insights = re.search(
+        r'<nav class="bj-md-list"[^>]*data-group="insights".*?</nav>', index, re.DOTALL
+    )
     assert run and insights
     assert re.findall(r'data-view="([a-z]+)"', run.group(0)) == ["replay", "record", "crawl"]
     assert re.findall(r'data-view="([a-z]+)"', insights.group(0)) == [
@@ -54,18 +59,33 @@ def test_the_run_modes_and_insights_sections_are_sub_tabs(tmp_path: Path) -> Non
     assert 'data-testid="nav.metrics" hidden' in insights.group(0)
 
 
-def test_settings_holds_the_six_entries(tmp_path: Path) -> None:
+def _screen(index: str, name: str) -> str:
+    found = re.search(rf'<main id="view-{name}".*?</main>', index, re.DOTALL)
+    assert found, f"the {name} screen is missing from the index"
+    return found.group(0)
+
+
+def test_settings_holds_the_five_entries(tmp_path: Path) -> None:
     (index,) = _fetch_many(tmp_path, "/")
-    tabs = re.findall(r'data-settab="([a-z]+)"', index.split('id="settingsmodal"')[1])
-    assert tabs[:6] == ["config", "ai", "secrets", "server", "orgs", "theme"]
-    for testid in (
-        "nav.open-config",
-        "nav.view-config",
-        "nav.theme-picker",
-        "nav.open-theme",
-        "orgs.host",
-    ):
-        assert f'data-testid="{testid}"' in index.split('id="settingsmodal"')[1]
+    assert 'id="settingsmodal"' not in index  # a screen now, not a dialog
+    settings = _screen(index, "settings")
+    assert re.findall(r'data-section="([a-z-]+)"', settings) == [
+        "config",
+        "ai",
+        "secrets",
+        "orgs",
+        "theme",
+    ]
+    for testid in ("nav.open-config", "nav.view-config", "nav.theme-picker", "orgs.host"):
+        assert f'data-testid="{testid}"' in settings
+
+
+def test_admin_holds_server_design_and_the_theme_editor(tmp_path: Path) -> None:
+    (index,) = _fetch_many(tmp_path, "/")
+    admin = _screen(index, "admin")
+    assert re.findall(r'data-section="([a-z-]+)"', admin) == ["server", "design", "theme-editor"]
+    for testid in ("admin.serverinfo-rows", "admin.panel-design", "nav.open-theme"):
+        assert f'data-testid="{testid}"' in admin
 
 
 def test_the_run_form_takes_a_scenario_and_an_optional_binary(tmp_path: Path) -> None:

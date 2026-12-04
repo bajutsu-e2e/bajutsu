@@ -126,3 +126,25 @@ def test_a_run_set_link_names_its_group() -> None:
 )
 def test_a_query_that_names_no_group_is_not_a_run_set_link(search: str) -> None:
     assert _node(f"m.parseGroupQuery({json.dumps(search)})") is None
+
+
+def test_a_settings_or_admin_address_names_its_screen_and_section() -> None:
+    query = _node("m.screenQuery('settings', 'ai')")
+    assert query == "?tab=settings&section=ai"
+    assert _node(f"m.parseScreenQuery({json.dumps(query)})") == {
+        "screen": "settings",
+        "section": "ai",
+    }
+    assert _node("m.parseScreenQuery('?tab=admin&section=theme-editor')") == {
+        "screen": "admin",
+        "section": "theme-editor",
+    }
+    # No section, or one that is no section id, leaves the screen to open its first entry.
+    assert _node("m.parseScreenQuery('?tab=admin')") == {"screen": "admin", "section": None}
+    assert _node("m.parseScreenQuery('?tab=settings&section=%3Cscript%3E')")["section"] is None
+    assert _node("m.screenQuery('admin', null)") == "?tab=admin"
+
+
+@pytest.mark.parametrize("search", ["", "?tab=evidence&run=r1", "?tab=orgs", "?section=ai"])
+def test_a_query_that_names_neither_screen_is_not_a_screen_address(search: str) -> None:
+    assert _node(f"m.parseScreenQuery({json.dumps(search)})") is None

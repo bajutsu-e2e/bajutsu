@@ -7,8 +7,9 @@
 |---|---|
 | Proposal | [BE-XXXX](BE-XXXX-serve-web-ui-settings-admin-screens.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Implementing PR | To be filled in once the pull request is open |
 | Topic | Authoring experience |
 | Related | [BE-0553](../BE-0553-serve-web-ui-design-system/BE-0553-serve-web-ui-design-system.md), [BE-0555](../BE-0555-serve-web-ui-run-insights-settings/BE-0555-serve-web-ui-run-insights-settings.md) |
 <!-- /BE-METADATA -->
@@ -39,7 +40,7 @@ You can tell the item succeeded by three observations:
 
 - Clicking **Settings** opens a full-screen Settings. The browser's Back button returns to the previous screen.
 - The Settings screen, the Admin screen, and the Insights screen each show a list on the left. The right side shows the selected entry.
-- The header shows **Authoring** where it showed **Author**. A link saved before the rename still opens the screen.
+- The header shows **Authoring** where it showed **Author**, and the screen's test ids follow the new name.
 
 ## Detailed design
 
@@ -51,9 +52,9 @@ Settings and Admin become screens of their own, outside the five top tabs. Each 
 |---|---|
 | Back | Returns to the screen the user came from. The page opens Evidence when no screen was recorded, which happens when the user opens an address directly. |
 | Address | `?tab=settings&section=<id>` and `?tab=admin&section=<id>`. The address changes with each selection and goes through the browser's history. The browser's Back button therefore steps from one entry to the previous entry, then to the previous screen. |
-| Unknown section | An address naming a section that does not exist, or one the role may not see, opens the screen's first entry. |
+| Unknown section | An address naming a section that does not exist opens the screen's first entry. A section the role may not see yet also opens the first entry, and the page switches to the named section once the role check reveals it. The Orgs entry works this way. |
 
-The address parser accepts the section ids that each screen declares and no other value. It treats any other value as absent, as [`parseShareQuery`](../../bajutsu/templates/serve.share.mjs) already does for run ids.
+The address parser checks the shape of a section id. The screen falls back to its first visible entry for an id it does not declare. [`parseShareQuery`](../../bajutsu/templates/serve.share.mjs) already treats run ids this way.
 
 Two modals stay as they are: the Open config file browser and the theme editor. Each is a short task that returns a result, which suits a modal.
 
@@ -70,7 +71,7 @@ One component serves all three screens. It has two panes. A vertical list of ent
 | Keyboard | The list is a `tablist` with vertical orientation. The arrow keys move the selection and the panel follows. |
 | Narrow window | Below phone width the list and the detail stack. The list shows first. Choosing an entry shows its panel with a **Back to list** control, so no feature is lost. |
 
-The Settings and Admin screens do not use the tiling layout. A settings panel is a form, not a surface a user rearranges. Insights keeps its panels in tiles, with the list as a fixed column beside them.
+The Settings and Admin screens do not use the tiling layout. A settings panel is a form, not a surface a user rearranges. Insights does not tile either. Each of its sections is one card that fills the detail side.
 
 ### Settings entries
 
@@ -108,15 +109,17 @@ The Run screen keeps its modes control for Run, Record, and Crawl. Those three a
 
 ### Authoring
 
-The label, the `data-view` value, and every `data-testid` prefix change from `author` to `authoring`. The address accepts `?tab=authoring`. It also accepts `?tab=author` and rewrites it to `authoring` without a new history entry. A link saved before the rename keeps working.
+The label and the `data-view` value change from `author` to `authoring`. So do the view's element id and every `data-testid` prefix. The Evidence action reads **Open in Authoring**. No address names a top tab today, so no saved link breaks and there is no old address to accept.
 
-The Python side needs no change, because the server writes no `tab=author` address today. Module names, function names, and style class names keep their names. The visible name and the test ids are the public surface.
+The Python side needs no change. Module names, function names, and style class names keep their names. The visible name and the test ids are the public surface.
+
+The new screens take test ids of the same shape. The header buttons are `nav.settings` and `nav.admin`. The bar's Back button is `nav.back`. Settings keeps the `settings` prefix for its ids, and the Admin entries take the `admin` prefix. The button that opens the theme editor keeps its `nav.open-theme` id. The editor dialog keeps its present form.
 
 ### Documentation and tests
 
 `docs/web-ui.md` and `docs/ja/web-ui.md` describe the new navigation. The `demos/serve-ui/` scenarios and the `tests/serve/` UI tests move to the new ids. They name a renamed test id or the old Settings modal.
 
-A new scenario covers each screen. It opens the screen, selects each entry, and uses the Back button. A role scenario checks one more point. A viewer sees the Admin button but cannot run an action that needs a higher role.
+A new scenario covers each screen. It opens the screen, selects an entry, and uses the Back button. No role gate moves, so the existing tests of each gate keep covering a viewer.
 
 ### Prime directives
 
@@ -130,7 +133,7 @@ The item changes screens alone. It moves no role gate. It adds no Large Language
 | Fold Admin into Settings as a second group of list entries | The request was for a separate button. One list that mixes personal choices and server facts is what makes the AI provider hard to find today. |
 | Show the Admin button to the admin role only | A viewer would lose the server version and the concurrency caps that the Server entry shows today. The entries already enforce their own gates, so hiding the button adds none. |
 | Keep the five top tabs visible on the Settings and Admin screens | The user would see seven choices again, and none of the five tabs could show as selected. The dedicated bar says that the user has left the daily screens. |
-| Keep `author` as the internal id and rename only the label | The screen's name and its test ids would disagree, so a reader of a test would have to translate. Accepting the old address already covers the cost of the rename. |
+| Keep `author` as the internal id and rename only the label | The screen's name and its test ids would disagree, so a reader of a test would have to translate. No address names the tab, so the rename breaks no saved link. |
 | Turn Run, Record, and Crawl into a left list too | They are modes of one form that share every field. A list would suggest three screens. |
 
 ## Progress
@@ -139,14 +142,14 @@ The item changes screens alone. It moves no role gate. It adds no Large Language
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] List-and-detail component in the shared catalog, with its states on the reference page.
-- [ ] Shell for the Settings and Admin screens: the **Back** bar, the addresses, and the browser history.
-- [ ] Settings screen that replaces the modal, with five entries.
-- [ ] Admin screen with the Server, Design, and Theme editor entries, and the Admin header button.
-- [ ] Insights as a list on the left, replacing the sub-bar.
-- [ ] Rename Author to Authoring in the label, the ids, and the address, and accept the old address.
-- [ ] Tests: `demos/serve-ui/` scenarios for each screen and the viewer role, and the `tests/serve/` UI tests.
-- [ ] Documentation: `docs/web-ui.md` and `docs/ja/web-ui.md`.
+- [x] List-and-detail component in the shared catalog, with its states on the reference page.
+- [x] Shell for the Settings and Admin screens: the **Back** bar, the addresses, and the browser history.
+- [x] Settings screen that replaces the modal, with five entries.
+- [x] Admin screen with the Server, Design, and Theme editor entries, and the Admin header button.
+- [x] Insights as a list on the left, replacing the sub-bar.
+- [x] Rename Author to Authoring in the label and the ids.
+- [x] Tests: `demos/serve-ui/` scenarios for each screen, and the `tests/serve/` UI tests.
+- [x] Documentation: `docs/web-ui.md` and `docs/ja/web-ui.md`.
 
 Log:
 

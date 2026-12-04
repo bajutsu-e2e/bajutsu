@@ -35,7 +35,9 @@ def _view(index: str) -> str:
 
 def test_the_library_is_the_first_screen(tmp_path: Path) -> None:
     (index,) = _fetch_many(tmp_path, "/")
-    tabs = [t for t in re.findall(r'data-testid="(nav\.[a-z]+)">', index) if t != "nav.settings"]
+    # The header's Settings, Admin, and Back controls precede the tabs but are no tab.
+    screens = {"nav.settings", "nav.admin", "nav.back"}
+    tabs = [t for t in re.findall(r'data-testid="(nav\.[a-z]+)">', index) if t not in screens]
     assert tabs[0] == "nav.evidence"
     assert '<main id="view-evidence" data-testid="view.evidence" data-pane="form">' in index
     assert '<main id="view-record" data-testid="view.record" data-pane="form" hidden>' in index

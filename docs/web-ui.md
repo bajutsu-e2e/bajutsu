@@ -41,7 +41,7 @@ Most of what the UI does maps onto a CLI command:
 - `record`, `run`, and `crawl`;
 - `stats` and `lint`.
 
-The exception is the **Author** tab. Its Capture / Edit / Enrich flows help you build and edit
+The exception is the **Authoring** tab. Its Capture / Edit / Enrich flows help you build and edit
 scenario files. Those helpers exist in `serve` alone, with no CLI twin. When a detail here needs the
 full option list, the [CLI reference](cli.md) is the source of truth.
 
@@ -105,11 +105,12 @@ The complete option list is in the [CLI reference](cli.md#serve).
 
 ## The layout
 
-The header holds five top-level tabs and a **Settings** button:
+The header holds five top-level tabs, a **Settings** button, and an **Admin** button. The tabs are
+these:
 
 - **Evidence**, the library of past runs and crawls;
 - **Run**, where a scenario runs, a recording starts, or a crawl starts;
-- **Author**, where you edit one scenario;
+- **Authoring**, where you edit one scenario;
 - **Insights**, the dashboards over the run history;
 - **Trash**, where deleted runs wait for their retention window to end.
 
@@ -117,19 +118,22 @@ The page opens on **Evidence** (see [Evidence](#evidence--the-library-of-past-ru
 Reading results needs no bound config, and the first screen never asks for one. A tab that runs or
 authors something asks for a config when you open it.
 
-**Run** and **Insights** each group more than one view behind a second row of controls:
+**Run** and **Insights** each group more than one view:
 
-- **Run** switches between three modes: **Run**, **Record**, and **Crawl**
-  (see [the Run screen](#the-run-screen)).
-- **Insights** switches between five sections (see [Insights](#insights)).
+- **Run** switches between three modes with a second row of controls under the tabs. The modes are
+  **Run**, **Record**, and **Crawl**. See [the Run screen](#the-run-screen).
+- **Insights** lists its five sections on the left and shows the chosen section on the right. See
+  [Insights](#insights).
 
 The **Trash** tab lists soft-deleted runs, which stay restorable within a retention window (see
 [Trash](#trash--restore-or-permanently-delete-a-deleted-run)).
 
-The **Settings** button holds what you touch once in a while (see [Settings](#settings)). Examples
-are the config, the AI provider, the secrets, and the theme. The theme picker and the **Open config**
-button live there, not in the header. The server also exposes a Prometheus scrape
-endpoint at `/metrics`. That endpoint is a different surface from these screens.
+The **Settings** button opens a full screen for what you touch once in a while (see
+[Settings](#settings)). Examples are the config, the AI provider, the secrets, and the theme. The
+theme picker and the **Open config** button live there, not in the header. The **Admin** button
+opens a second full screen. The Admin screen describes the running server and the interface itself
+(see [Admin](#admin)). The server also exposes a Prometheus scrape endpoint at `/metrics`. That
+endpoint is a different surface from these screens.
 
 Once you bind a config, its name appears in the header. The **View** button, in **Settings** under
 **Config**, shows the exact config (see below).
@@ -193,7 +197,8 @@ All motion collapses to instant under the operating system's **reduce motion** a
 preference. The UI thus never animates against a user's wishes. A run also drives the browser with
 that preference forced on. Animation thus never affects a deterministic `run`.
 
-**Theme editor.** Click **Edit theme**, under the picker, to open the in-UI theme editor. The
+**Theme editor.** Open **Admin**, choose **Theme editor**, and click **Open theme editor**. The
+button opens the in-UI theme editor. The
 editor generates a form from the live token contract. A **name** and **kind** (dark/light) sit at
 the top. Below them come a native swatch per palette token and a text field per motion token. Edits
 apply instantly as a live preview. The running UI reflects each change with no page reload. From the
@@ -216,10 +221,11 @@ editor, you can:
 
 **Panel management (desktop).** On a desktop-width window, these screens tile their panels:
 
-- Evidence and Author;
+- Evidence and Authoring;
 - the three modes of Run: Run, Record, and Crawl.
 
-The **Insights** sections are single-column pages and do not tile.
+The **Insights** sections are single-column pages and do not tile. Neither do the **Settings** and
+**Admin** screens.
 
 - Drag the divider between two panels to redistribute that pair's widths. The other panels keep
   their share.
@@ -239,7 +245,7 @@ read as unavailable and their start buttons grey out. An inline banner names wha
 banner has an **Open Settings** shortcut. The state flips live as soon as you configure a provider.
 These other screens work without any AI setup:
 
-- Evidence, Author, and the Run mode of Run;
+- Evidence, Authoring, and the Run mode of Run;
 - every section of Insights.
 
 ## Choosing the active config
@@ -358,9 +364,9 @@ An **org** is a tenant of a hosted deployment. Its membership decides two matter
 
 The server admits the Team that may write too. That Team needs no second entry to be able to sign
 in. A deployment that runs against a database keeps that membership there, not in the config file.
-The **Orgs** tab of **Settings** is where an admin edits the membership (BE-0375). The tab appears
-for an admin on such a deployment and nowhere else. On any other deployment the server declines to list orgs, which
-keeps the tab hidden.
+The **Orgs** entry of **Settings** is where an admin edits the membership (BE-0375). The entry
+appears for an admin on such a deployment and nowhere else. On any other deployment the server
+declines to list orgs, which keeps the entry hidden.
 
 Each row shows these items:
 
@@ -369,7 +375,7 @@ Each row shows these items:
 - its editor Team;
 - the org's display name, when that differs from the slug the row already leads with.
 
-The tab offers three actions:
+The Orgs entry offers three actions:
 
 - **Create** takes a slug and an optional display name. The new org starts with no members at all.
   Nobody can sign in as it until you fill in its membership. The page says so inline, so that an
@@ -414,19 +420,29 @@ re-presents verdicts that `run` already decided. The view never gates anything.
 
 ## Settings
 
-The **Settings** button in the header opens a dialog with up to seven tabs:
+The **Settings** button in the header opens the Settings screen. The screen holds the choices you
+make about your own work. Settings is a full screen, not a dialog over the current tab.
 
-| Tab | What it holds |
+While the screen is open, a bar replaces the row of tabs. The bar holds a **← Back** button and the
+screen's title. The screen lists its entries on the left and shows the chosen entry's detail on the
+right. On a narrow window, 640 pixels wide or less, the list and the detail stack. The detail then
+carries a **Back to list** control. The Settings screen opens on **Config**.
+
+**← Back** returns to the view you opened the screen from. The button steps the browser history
+back, so the browser's own back button does the same. The address names the screen and the entry,
+as in `?tab=settings&section=ai`. A link or a reload thus opens that screen on that entry.
+
+The screen lists up to five entries, in this order:
+
+| Entry | What it holds |
 |---|---|
 | **Config** | **Open config**, **View**, and **Compose from artifacts** (see [Choosing the active config](#choosing-the-active-config)). |
 | **AI** | The provider, model, reasoning effort, and output language. |
 | **Secrets** | A write-once field per secret that the bound config declares. |
-| **Server** | The running server's configuration and version, with no input. |
 | **Orgs** | Org membership, for an admin on a database-backed deployment alone (see [Managing orgs](#managing-orgs)). |
-| **Theme** | The theme picker and the **Edit theme** button, which opens the theme editor (see [The layout](#the-layout)). |
-| **Design** | The reference page of the design system. |
+| **Theme** | The theme picker (see [The layout](#the-layout)), with a hint that points to **Admin** › **Theme editor** |
 
-The AI and Secrets tabs write nothing to disk. Those settings live in the running server's memory and reset
+The AI and Secrets entries write nothing to disk. Those settings live in the running server's memory and reset
 when `serve` restarts. For values that survive a restart, set `ANTHROPIC_API_KEY` / `AWS_*` before
 launching. Use your shell or a `.env`.
 
@@ -499,9 +515,28 @@ refreshes when you switch to a config with a different `evidence.secrets` list. 
 names that the config itself declares, never an arbitrary environment variable. Setting a secret is
 an **admin** action on a role-gated deployment.
 
-**Server** is a tab, with no input, reporting the running server's configuration
+## Admin
+
+The **Admin** button in the header opens the Admin screen. The screen describes the running server
+and the interface itself. Every role sees the button. An action that changes something keeps its
+own role gate.
+
+The Admin screen works like the [Settings](#settings) screen. A bar with **← Back** replaces the
+tabs. The screen lists its entries on the left and shows the chosen entry on the right. The address
+names the entry, as in `?tab=admin&section=design` for the Design entry. The screen lists three
+entries, in this order:
+
+| Entry | What it holds |
+|---|---|
+| **Server** | The running server's configuration and version, with no input. |
+| **Design** | The reference page of the design system. |
+| **Theme editor** | The **Open theme editor** button, which opens the theme editor (see [The layout](#the-layout)). |
+
+### The Server entry
+
+**Server** is an entry, with no input, reporting the running server's configuration
 ([BE-0318](../roadmaps/BE-0318-serve-server-settings-tab/BE-0318-serve-server-settings-tab.md)). The
-tab shows:
+entry shows:
 
 - the deployment mode (local or hosted);
 - the bound config and its source;
@@ -522,14 +557,15 @@ states:
 That is the one fact that decides whether an iOS Simulator run can start at all.
 
 A hosted deployment withholds the server machine's paths. Those are the config path and the runs and
-baselines directories. Every other row shows either way. The tab takes no input. The tab reports
-what the launch command and environment already resolved. The tab never writes anything back.
+baselines directories. Every other row shows either way. The entry takes no input. The entry
+reports what the launch command and environment already resolved. The entry never writes anything
+back.
 
-### The Design tab
+### The Design entry
 
-The **Design** tab is the reference page of the Web UI's design system
+The **Design** entry is the reference page of the Web UI's design system
 ([BE-0553](../roadmaps/BE-0553-serve-web-ui-design-system/BE-0553-serve-web-ui-design-system.md)).
-It needs no bound config, and it writes nothing. The tab has two parts.
+It needs no bound config, and it writes nothing. The page has two parts.
 
 The first part lists the design tokens. A token is a Cascading Style Sheets (CSS) custom property
 that a theme defines. The page shows these tokens:
@@ -585,7 +621,7 @@ Two routes that already existed take the upload. `POST /api/scenario` takes one 
 the status line says so.
 
 The **Scenario** picker lists the scenarios of the bound config. A scenario you saved in
-[Author](#author--capture-edit-and-enrich-one-scenario) stays one click away.
+[Authoring](#authoring--capture-edit-and-enrich-one-scenario) stays one click away.
 
 **The binary.** The **Binary** field is optional. A web target needs no binary, so the form hides
 the field there. What you can do in the field depends on your role:
@@ -725,7 +761,7 @@ Expanding a row streams that job's log. One log streams at a time, so a large fa
 stream per row. **Stop all** cancels every unfinished row.
 
 Under the log panel, a **Generate code** bar exports the selected scenario as a native test. The bar
-uses the same codegen as the [Author](#author--capture-edit-and-enrich-one-scenario) tab. The bar
+uses the same codegen as the [Authoring](#authoring--capture-edit-and-enrich-one-scenario) tab. The bar
 thus sits where you have run a scenario.
 
 Inside the embedded report, a visual check has an **Approve** button. The button promotes that run's
@@ -750,7 +786,7 @@ Triage can sometimes propose a mechanical fix:
 
 Triage then shows the fix as a **diff** against the selected scenario source:
 
-- **Apply fix** writes the patch back through the same validated save path that the Author tab uses.
+- **Apply fix** writes the patch back through the same validated save path that the Authoring tab uses.
 - **Apply & re-run** writes the patch and at once re-runs the scenario to confirm the fix.
 
 Triage writes the fix on that explicit click and at no other time. Nothing gets edited
@@ -829,7 +865,7 @@ step, a run that did not pass shows its first failing step. The pane offers thes
 
 - **Go to the failing step**: scroll the report to that step and mark it.
 - **Copy link**: copy a URL to the run or the selected step.
-- **Open in Author**: load the scenario in the Author tab's Edit mode at that step. The editor reads
+- **Open in Authoring**: load the scenario in the Authoring tab's Edit mode at that step. The editor reads
   this run's evidence.
 - **Download .zip**: download the run's archive.
 
@@ -1015,7 +1051,7 @@ The server writes every delete, restore, and permanent purge to the audit log. T
 an `oplog` event (`run.soft_deleted` / `run.restored` / `run.purged`). An operator can thus trace
 who removed which run and when.
 
-## Author — capture, edit, and enrich one scenario
+## Authoring — capture, edit, and enrich one scenario
 
 **What it does.** Works on one open scenario in three modes. The **Capture** / **Edit** / **Enrich**
 buttons choose the mode. Switching mode never reloads the scenario or drops unsaved YAML edits.
@@ -1092,7 +1128,10 @@ framework's idiom. It runs no device, no AI, and computes no verdict. Its known 
 
 **What it does**
 ([BE-0555](../roadmaps/BE-0555-serve-web-ui-run-insights-settings/BE-0555-serve-web-ui-run-insights-settings.md)).
-The **Insights** tab is one screen over the run history, with a section switch under the tabs:
+The **Insights** tab is one screen over the run history. The screen lists its sections on the left
+and shows the chosen section on the right. On a narrow window, 640 pixels wide or less, the list and
+the section stack. The section then carries a **Back to list** control. The screen lists these
+sections:
 
 | Section | What it shows |
 |---|---|

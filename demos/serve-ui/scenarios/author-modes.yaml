@@ -9,36 +9,36 @@ scenarios:
   - name: capture is the default mode and hides the load row
     description: On first visit the Author view is in Capture mode — capture controls show, the scenario load row does not, and codegen/save start disabled.
     steps:
-      - tap: { id: nav.author }
-      - wait: { for: { id: author.start }, timeout: 10 }
+      - tap: { id: nav.authoring }
+      - wait: { for: { id: authoring.start }, timeout: 10 }
       - assert:
-          - exists: { id: author.mode-capture }
-          - exists: { id: author.start }                  # capture-only control shows
-          - exists: { id: author.load, negate: true }     # load row is Edit/Enrich-only
-          - exists: { id: author.scenario, negate: true }
-          - exists: { id: author.enrich, negate: true }   # Enrich button is Enrich-only
-          - disabled: { id: author.codegen }              # nothing captured yet to export
-          - disabled: { id: author.save }
+          - exists: { id: authoring.mode-capture }
+          - exists: { id: authoring.start }                  # capture-only control shows
+          - exists: { id: authoring.load, negate: true }     # load row is Edit/Enrich-only
+          - exists: { id: authoring.scenario, negate: true }
+          - exists: { id: authoring.enrich, negate: true }   # Enrich button is Enrich-only
+          - disabled: { id: authoring.codegen }              # nothing captured yet to export
+          - disabled: { id: authoring.save }
     expect:
-      - exists: { id: view.author }
+      - exists: { id: view.authoring }
 
   - name: edit and enrich modes expose their controls
     description: Switching to Edit shows the load row and the step navigation; switching to Enrich swaps the step navigation for the Enrich button, still disabled until a scenario is loaded.
     steps:
-      - tap: { id: nav.author }
-      - wait: { for: { id: author.mode-edit }, timeout: 10 }
-      - tap: { id: author.mode-edit }
-      - wait: { for: { id: author.load }, timeout: 5 }
+      - tap: { id: nav.authoring }
+      - wait: { for: { id: authoring.mode-edit }, timeout: 10 }
+      - tap: { id: authoring.mode-edit }
+      - wait: { for: { id: authoring.load }, timeout: 5 }
       - assert:
-          - exists: { id: author.scenario }
-          - exists: { id: author.prev }                   # edit-only step navigation shows
-          - disabled: { id: author.prev }                 # nothing loaded yet
-          - exists: { id: author.start, negate: true }    # capture controls are gone
-      - tap: { id: author.mode-enrich }
-      - wait: { for: { id: author.enrich }, timeout: 5 }
+          - exists: { id: authoring.scenario }
+          - exists: { id: authoring.prev }                   # edit-only step navigation shows
+          - disabled: { id: authoring.prev }                 # nothing loaded yet
+          - exists: { id: authoring.start, negate: true }    # capture controls are gone
+      - tap: { id: authoring.mode-enrich }
+      - wait: { for: { id: authoring.enrich }, timeout: 5 }
       - assert:
-          - exists: { id: author.load }                   # Enrich also loads an existing scenario
-          - disabled: { id: author.enrich }               # armed only once a scenario is loaded
-          - exists: { id: author.prev, negate: true }     # edit-only step navigation is gone
+          - exists: { id: authoring.load }                   # Enrich also loads an existing scenario
+          - disabled: { id: authoring.enrich }               # armed only once a scenario is loaded
+          - exists: { id: authoring.prev, negate: true }     # edit-only step navigation is gone
     expect:
-      - exists: { id: view.author }
+      - exists: { id: view.authoring }

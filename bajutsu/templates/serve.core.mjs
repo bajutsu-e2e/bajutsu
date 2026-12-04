@@ -14,7 +14,7 @@ import {syncFanOutForm} from './serve.runset.mjs';
 import {loadOrgs} from './serve.orgs.mjs';
 import {loadEvidence, syncShareAddress, syncReviewAccess} from './serve.evidence.mjs';
 import {loadDesign} from './serve.design.mjs';
-import {shareUrl, stashReturnQuery} from './serve.share.mjs';
+import {parseScreenQuery, screenQuery, shareUrl, stashReturnQuery} from './serve.share.mjs';
 import {onCrawlSimChange} from './serve.crawl.mjs';
 import {applyCaptureCapability, authorInit, authorRefresh, syncPlatform, replayCodegen} from './serve.author.mjs';
 
@@ -501,38 +501,54 @@ function openModal(el){
 // Whether a config is bound: null until the boot read answers, so entering a view before it does
 // never opens the dialog on a guess.
 let configBound=null;
-const CONFIG_VIEWS=new Set(['record','replay','crawl','author','coverage']);
-// The five top tabs (BE-0555). Run and Insights each group several views, switched by a sub-bar:
-// a leaf view is one `#view-<name>` pane, and `VIEW_GROUP` names the top tab it sits under.
+const CONFIG_VIEWS=new Set(['record','replay','crawl','authoring','coverage']);
+// The five top tabs (BE-0555). Run groups three modes switched by a sub-bar, and Insights lists its
+// sections on the left: a leaf view is one `#view-<name>` pane, and `VIEW_GROUP` names the top tab it
+// sits under. Settings and Admin are full screens outside the tabs (see openScreen below).
 const VIEW_GROUP={replay:'run',record:'run',crawl:'run',stats:'insights',flaky:'insights',coverage:'insights',metrics:'insights',usage:'insights'};
-const LEAF_VIEWS=['record','replay','evidence','crawl','author','stats','flaky','usage','coverage','metrics','trash'];
+const LEAF_VIEWS=['record','replay','evidence','crawl','authoring','stats','flaky','usage','coverage','metrics','trash'];
+// A group whose leaves share one container: Insights' five sections sit in one list-and-detail screen.
+const GROUP_SCREENS=['insights'];
+const SCREENS={settings:'Settings',admin:'Admin'};
+// The full screen on view (settings / admin), or null on a daily view.
+let activeScreen=null;
 // The leaf a group's tab opens on, remembered so leaving and returning lands where the user was.
 const groupLeaf={run:'replay',insights:'stats'};
 // The leaf view on screen: the active top tab, resolved through its group's remembered leaf.
 function currentView(){const v=document.querySelector('.toptab.active')?.dataset.view;return groupLeaf[v]||v;}
 function showView(name){
   if(groupLeaf[name]){
-    // A remembered leaf whose sub-tab is hidden (Comparison after the config drops to one target)
-    // falls back to the group's first visible sub-tab, read off the bar so a new group needs no edit.
-    const bar=document.querySelector('.subtabs[data-group="'+name+'"]');
-    const sub=bar&&bar.querySelector('.subtab[data-view="'+groupLeaf[name]+'"]');
-    name=sub&&!sub.hidden?groupLeaf[name]:(bar&&bar.querySelector('.subtab:not([hidden])')?.dataset.view)||groupLeaf[name];
+    // A remembered leaf whose entry is hidden (Comparison after the config drops to one target)
+    // falls back to the group's first visible entry, read off its switch so a new group needs no edit.
+    const bar=document.querySelector('[data-group="'+name+'"]');
+    const sub=bar&&bar.querySelector('[data-view="'+groupLeaf[name]+'"]');
+    name=sub&&!sub.hidden?groupLeaf[name]:(bar&&bar.querySelector('[data-view]:not([hidden])')?.dataset.view)||groupLeaf[name];
   }
   const group=VIEW_GROUP[name]||name;
   if(VIEW_GROUP[name])groupLeaf[group]=name;
+  // A daily view replaces a screen the user was on, even when code (not Back) moved them there.
+  if(!SCREENS[name])activeScreen=null;
+  const onScreen=!!SCREENS[name];
+  $('#toptabs').hidden=onScreen;
+  $('#screenbar').hidden=!onScreen;
+  if(onScreen)$('#screentitle').textContent=SCREENS[name];
+  document.querySelectorAll('.brandctrls [data-screen]').forEach(b=>b.classList.toggle('active',b.dataset.screen===name));
   document.querySelectorAll('.toptab').forEach(t=>t.classList.toggle('active',t.dataset.view===group));
   document.querySelectorAll('.subtabs').forEach(b=>{b.hidden=b.dataset.group!==group});
   document.querySelectorAll('.subtab').forEach(t=>t.classList.toggle('active',t.dataset.view===name));
+  document.querySelectorAll('[data-group="insights"] [data-view]').forEach(t=>markSelected(t,t.dataset.view===name));
   LEAF_VIEWS.forEach(v=>{$('#view-'+v).hidden=v!==name});
+  [...GROUP_SCREENS,...Object.keys(SCREENS)].forEach(g=>{$('#view-'+g).hidden=g!==group});
   // The incoming view animates in (enter-only: the outgoing one is hidden instantly, so two sibling
   // views never overlap in the flex column). The picked theme decides the motion via --motion-view-*.
+  // A section switch inside Insights animates only the section, so the list beside it stays still.
   const shown=$('#view-'+name);if(shown)playEnter(shown,'--motion-view-enter');
   syncShareAddress(name);
   if(name==='evidence')loadEvidence();
   // The boot opens on the library without asking for a config (BE-0554), so a view that runs or
   // edits scenarios asks for one when it is entered with none bound.
   if(configBound===false&&CONFIG_VIEWS.has(name))openFs();
-  if(name==='author')authorInit();
+  if(name==='authoring')authorInit();
   if(name==='stats')loadStats();
   if(name==='flaky')loadFlaky();
   if(name==='usage')loadUsage();
@@ -541,6 +557,128 @@ function showView(name){
   if(name==='trash')loadTrash();  // BE-0239: list soft-deleted runs on entry
 }
 document.querySelectorAll('.toptab,.subtab').forEach(t=>t.addEventListener('click',()=>showView(t.dataset.view)));
+
+// ---- list and detail: the Insights, Settings, and Admin screens ----
+// One entry is selected at a time; aria-selected and the roving tabindex follow it, so the list reads
+// as one vertical tab list to a screen reader and the keyboard.
+function markSelected(item,on){
+  item.classList.toggle('is-selected',on);
+  item.setAttribute('aria-selected',on?'true':'false');
+  item.tabIndex=on?0:-1;
+}
+// Wire a list: a click (or Enter/Space, native to <button>) chooses the entry, and the arrow keys move
+// between the visible ones. `choose(item)` does the screen's own work for the chosen entry.
+function wireList(list,choose){
+  const visible=()=>[...list.querySelectorAll('.bj-md-item')].filter(i=>!i.hidden);
+  let viaKey=false;  // an arrow move chooses without opening the detail pane, so the list stays in view
+  list.querySelectorAll('.bj-md-item').forEach(i=>i.addEventListener('click',()=>{
+    choose(i,{keyboard:viaKey});
+    if(!viaKey)list.closest('.bj-md').classList.add('is-detail');  // below phone width, show the chosen entry
+  }));
+  list.addEventListener('keydown',e=>{
+    const step={ArrowDown:1,ArrowUp:-1}[e.key];
+    if(!step&&e.key!=='Home'&&e.key!=='End')return;
+    const items=visible();if(!items.length)return;
+    const at=items.indexOf(document.activeElement);
+    const next=e.key==='Home'?items[0]:e.key==='End'?items[items.length-1]:items[(at+step+items.length)%items.length];
+    e.preventDefault();next.focus();viaKey=true;next.click();viaKey=false;
+  });
+  // Below phone width the list and the entry stack; the entry's own Back returns to the list.
+  list.closest('.bj-md').querySelector('.bj-md-back')?.addEventListener('click',e=>{
+    const md=e.target.closest('.bj-md');md.classList.remove('is-detail');
+    md.querySelector('.bj-md-item.is-selected')?.focus();
+  });
+}
+wireList($('#view-insights .bj-md-list'),i=>showView(i.dataset.view));
+
+// ---- Settings and Admin: full screens with an address and a Back ----
+// Each section change goes through the browser's history, so its Back steps back through the entries
+// and then out to the screen the user came from. history.state.bjScreen counts the entries this page
+// pushed since entering, so the bar's Back can leave in one step however deep the user went.
+let screenPrev='evidence';      // the daily view the bar's Back returns to
+let screenWanted=null;          // a section asked for but hidden for now (Orgs before its probe answers)
+const screenDepth=()=>(history.state&&history.state.bjScreen)||0;
+function screenItems(screen){return [...$('#view-'+screen).querySelectorAll(':scope>.bj-md-list>.bj-md-item')]}
+// Select `section` on `screen`, or the first visible entry when it is absent or hidden. Returns the
+// section actually shown, which is what the address then names.
+function selectSection(screen,section){
+  const items=screenItems(screen);
+  const wanted=items.find(i=>i.dataset.section===section);
+  const item=wanted&&!wanted.hidden?wanted:items.find(i=>!i.hidden);
+  screenWanted=wanted&&wanted.hidden?section:null;
+  const chosen=item.dataset.section;
+  items.forEach(i=>markSelected(i,i===item));
+  $('#view-'+screen).querySelectorAll(':scope>.bj-md-detail>[data-section-panel]').forEach(p=>{p.hidden=p.dataset.sectionPanel!==chosen});
+  // The note that settings live in server memory belongs to the entries that hold such values.
+  const memnote=$('#setmemnote');if(memnote)memnote.hidden=!(screen==='settings'&&(chosen==='ai'||chosen==='secrets'));
+  if(chosen==='design')loadDesign();  // BE-0553: the token reference, painted from the live contract
+  if(chosen==='orgs')loadOrgs();      // re-fetch so the page reflects an org another admin just changed
+  return chosen;
+}
+// What each screen reads when it opens: the server values it shows can change under it between visits.
+function enterScreen(screen){
+  if(screen==='settings'){$('#apikey').value='';$('#cctoken').value='';setSettingsStatus('','');loadKey();loadCcTok();loadProv();loadScenarioSecrets();}
+  if(screen==='admin')loadServerInfo();
+}
+// Open `screen` on `section`. `push` adds a history entry (a click); without it the current entry is
+// rewritten (an address opened directly, or the browser's own Back/Forward landing here).
+function openScreen(screen,section,{push=true,detail=false}={}){
+  if(!activeScreen){const v=currentView();if(v)screenPrev=v;}
+  const entering=activeScreen!==screen;
+  if(entering){activeScreen=screen;showView(screen);enterScreen(screen);}
+  const chosen=selectSection(screen,section);
+  // Arriving with a section named (an address, the AI gate's shortcut) shows that entry at once below
+  // phone width; arriving from the header button shows the list first.
+  $('#view-'+screen).classList.toggle('is-detail',detail);
+  const addr=location.pathname+screenQuery(screen,chosen);
+  if(push)history.pushState({bjScreen:screenDepth()+1,bjDetail:detail},'',addr);
+  else history.replaceState({bjScreen:screenDepth(),bjDetail:detail},'',addr);
+}
+function leaveScreen(){
+  const back=screenPrev;
+  activeScreen=null;screenWanted=null;
+  showView(back);
+}
+// The bar's Back: step the history back past every entry this page pushed, which lands popstate below
+// on the address the user came from. A screen opened from its address has nothing to step back
+// through, so it leaves in place.
+let leaving=false;  // set while the bar's Back steps through history, so the entry it lands on is left, not reopened
+$('#screenback').addEventListener('click',()=>{
+  const depth=screenDepth();
+  if(depth>0){leaving=true;history.go(-depth);return}
+  history.replaceState(null,'',location.pathname);
+  leaveScreen();
+});
+window.addEventListener('popstate',()=>{
+  if(leaving){
+    // A page opened from `?tab=...` has that address as its first entry; Back leaves it for the view.
+    leaving=false;history.replaceState(null,'',location.pathname);
+    if(activeScreen)leaveScreen();
+    return;
+  }
+  const s=parseScreenQuery(location.search);
+  const kept=history.state&&typeof history.state.bjDetail==='boolean'?history.state.bjDetail:!!(s&&s.section);
+  if(s){openScreen(s.screen,s.section,{push:false,detail:kept});return}
+  if(activeScreen)leaveScreen();
+});
+document.querySelectorAll('.brandctrls [data-screen]').forEach(b=>b.addEventListener('click',()=>{
+  if(activeScreen===b.dataset.screen)return;
+  openScreen(b.dataset.screen,null);
+}));
+['settings','admin'].forEach(screen=>wireList($('#view-'+screen).querySelector(':scope>.bj-md-list'),(i,{keyboard}={})=>{
+  if(i.classList.contains('is-selected'))return;
+  const md=$('#view-'+screen);
+  // A click opens the detail pane below phone width; an arrow move rewrites the entry in place.
+  if(keyboard)openScreen(screen,i.dataset.section,{push:false,detail:md.classList.contains('is-detail')});
+  else openScreen(screen,i.dataset.section,{detail:true});
+}));
+// Called once a role-gated entry may have appeared (the Orgs probe answered): a section the address
+// asked for but that was hidden at the time opens now, without a new history entry.
+function screenSectionsChanged(){
+  if(!activeScreen||!screenWanted)return;
+  const item=screenItems(activeScreen).find(i=>i.dataset.section===screenWanted);
+  if(item&&!item.hidden)openScreen(activeScreen,screenWanted,{push:false,detail:true});
+}
 
 // ---- config: bound at startup or opened from the UI's file browser ----
 // Whether the file-browser source is offered — a hosted deployment omits `fs` from configSources
@@ -683,7 +821,7 @@ async function browseFs(dir){
 function openFs(){openModal($('#fsmodal'));$('#gitcred').value='';loadGitCred();if(fsSourceEnabled)browseFs('');seedComposeFromCurrent()}
 function closeFs(){closeModal($('#fsmodal'))}
 // Settings is a modal over the page, so close it before the dialog that binds a config opens.
-$('#opencfg').addEventListener('click',()=>{closeSettings();openFs();});
+$('#opencfg').addEventListener('click',()=>openFs());
 $('#fsclose').addEventListener('click',closeFs);
 $('#fsmodal').addEventListener('click',e=>{if(e.target===$('#fsmodal'))closeFs()});
 
@@ -809,7 +947,7 @@ async function openCfgView(){
   cfgViewMode(!hasTree);
   openModal($('#cfgviewmodal'));
 }
-$('#viewcfg').addEventListener('click',()=>{closeSettings();openCfgView();});
+$('#viewcfg').addEventListener('click',()=>openCfgView());
 $('#cfgviewclose').addEventListener('click',closeCfgView);
 $('#cfgview-structured').addEventListener('click',()=>cfgViewMode(false));
 $('#cfgview-raw').addEventListener('click',()=>cfgViewMode(true));
@@ -1057,17 +1195,8 @@ async function saveSettings(){
   // waiting for the modal to reopen or the dropdown to toggle.
   if(provider==='ant')refreshAntLogin();
 }
-// ---- Settings modal: one panel per tab (config / ai / secrets / server / orgs / theme / design) ----
-// showSettingsTab is scoped to the modal so its .tab idiom collides with no other; Config is the
-// entry point openSettings resets to (BE-0555), and the AI gate's shortcut names the AI tab.
-function showSettingsTab(name){
-  document.querySelectorAll('#settingsmodal .tab').forEach(t=>t.classList.toggle('active',t.dataset.settab===name));
-  ['config','ai','secrets','server','orgs','theme','design'].forEach(n=>{$('#setpanel-'+n).hidden=name!==n});
-  if(name==='design')loadDesign();  // BE-0553: the token reference, painted from the live contract
-  if(name==='orgs')loadOrgs();  // re-fetch so the page reflects an org another admin just changed
-}
-// ---- Server tab (BE-0318): a read-only view of the running server's resolved configuration, read
-// once when the Settings modal opens (the server config doesn't change without a restart). Rows are
+// ---- Admin › Server (BE-0318): a read-only view of the running server's resolved configuration, read
+// each time the Admin screen opens (the server config doesn't change without a restart). Rows are
 // built with the same innerHTML+esc pattern as the masked-field renders; host paths are absent from
 // the payload on a hosted deployment (BE-0108), so those rows simply don't render there.
 function srvRow(key,valHtml){return '<div class="srvrow"><span class="srvkey">'+esc(key)+'</span><span class="srvval">'+valHtml+'</span></div>'}
@@ -1119,13 +1248,9 @@ function loadServerInfo(){
     host.innerHTML=h;
   });
 }
-function openSettings(tab='config'){openModal($('#settingsmodal'));showSettingsTab(tab);$('#apikey').value='';$('#cctoken').value='';setSettingsStatus('','');loadKey();loadCcTok();loadProv();loadScenarioSecrets();loadServerInfo();}
-function closeSettings(){closeModal($('#settingsmodal'))}
-// A wrapper, so the click's Event never arrives as the tab name.
-$('#opensettings').addEventListener('click',()=>openSettings());
-$('#settingsclose').addEventListener('click',closeSettings);
-$('#settingsmodal').addEventListener('click',e=>{if(e.target===$('#settingsmodal'))closeSettings()});
-document.querySelectorAll('#settingsmodal .tab').forEach(t=>t.addEventListener('click',()=>showSettingsTab(t.dataset.settab)));
+// A shortcut into one Settings entry (the AI gate's banner names the AI entry): it shows that entry
+// at once, even below phone width where the header button shows the list first.
+function openSettings(section){openScreen('settings',section,{detail:true})}
 $('#provider').addEventListener('change',renderProv);
 $('#settingssave').addEventListener('click',saveSettings);
 $('#ant-login').addEventListener('click',antLogin);
@@ -1161,7 +1286,7 @@ async function loadShared(){
   // The cross-target comparison (BE-0226, repointed by BE-0404) only means something with more than
   // one target to compare, so its tab tracks the bound config's target count — a single-target
   // config never shows it, exactly as a single-config serve never showed the earlier version.
-  const mtab=document.querySelector('.subtab[data-view="metrics"]');if(mtab)mtab.hidden=targets.length<2;
+  const mtab=document.querySelector('[data-group="insights"] [data-view="metrics"]');if(mtab)mtab.hidden=targets.length<2;
   // each target carries its primary backend (data-backend) so the UI shows only that platform's device controls
   const opts=targets.map(a=>{const n=typeof a==='string'?a:a.name,b=typeof a==='string'?'':(a.backend||'');
     return `<option value="${esc(n)}" data-backend="${esc(b)}">${esc(n)}</option>`;}).join('');
@@ -1173,7 +1298,7 @@ async function loadShared(){
   syncPlatform('#panel-author','#au-target');
   replayCodegen.sync();  // offer the emit valid for the (re)loaded Replay target
   await loadScenarios();
-  if(!$('#view-author').hidden)authorRefresh();
+  if(!$('#view-authoring').hidden)authorRefresh();
   refreshAiAvailability();  // a newly-bound config's ai.keyEnv can change reachability
   loadScenarioSecrets();  // a newly-bound config declares its own `secrets:` — refresh the panel (BE-0274)
 }
@@ -1444,7 +1569,7 @@ function importThemeFile(){
 // ---- one-time wiring (page load) ----
 // The modal's static controls are wired exactly once; only the generated form inputs are rebuilt
 // (and re-listened) per open, so reopening the editor never stacks duplicate button listeners.
-$('#opentheme').addEventListener('click',()=>{closeSettings();initThemeEditor();openModal($('#thememodal'));});
+$('#opentheme').addEventListener('click',()=>{initThemeEditor();openModal($('#thememodal'));});
 $('#themeclose').addEventListener('click',()=>closeModal($('#thememodal')));
 // Dismiss on a backdrop click, like every other modal (this one was missing it).
 $('#thememodal').addEventListener('click',e=>{if(e.target===$('#thememodal'))closeModal($('#thememodal'))});
@@ -1466,4 +1591,5 @@ export {
   openModal, closeModal, showView, loadConfig, loadVersion, setCfgName, closeFs,
   loadShared, loadScenarios, loadSims, refreshAiAvailability, storeGitCred, refreshLegGate,
   restoreRun, purgeRun, wireHistoryList, labelParam, loadLabels, setLabelChoice,
+  openScreen, screenSectionsChanged,
 };

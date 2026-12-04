@@ -39,7 +39,7 @@ def _fetch(tmp_path: Path, route: str) -> str:
 def test_orgs_tab_and_panel_ship_with_the_tab_hidden(tmp_path: Path) -> None:
     # Orgs is a Settings entry (BE-0555), not a top tab.
     text = _fetch(tmp_path, "/")
-    assert 'data-settab="orgs"' in text
+    assert 'data-section="orgs"' in text
     assert 'data-testid="settings.tab-orgs" hidden' in text  # revealed only by a list answer
     assert 'data-testid="settings.panel-orgs"' in text
     assert 'data-view="orgs"' not in text
@@ -139,7 +139,7 @@ def test_show_view_toggles_every_declared_view(tmp_path: Path) -> None:
     # `LEAF_VIEWS`, so each declared tab or sub-tab must be a leaf, or a group that resolves to one.
     index, core = _fetch_many(tmp_path, "/", "/serve.core.mjs")
     views = set(re.findall(r'data-view="([a-z]+)"', index))
-    assert {"evidence", "run", "author", "insights", "trash", "replay", "stats"} <= views
+    assert {"evidence", "run", "authoring", "insights", "trash", "replay", "stats"} <= views
     leaves = re.search(r"const LEAF_VIEWS=\[([^\]]*)\]", core)
     assert leaves, "showView lost its LEAF_VIEWS list"
     declared = set(re.findall(r"'([a-z]+)'", leaves.group(1)))
@@ -152,18 +152,15 @@ def test_show_view_toggles_every_declared_view(tmp_path: Path) -> None:
     assert not paneless, f"LEAF_VIEWS names views the shell never renders: {paneless}"
 
 
-def test_the_orgs_view_gets_the_single_column_layout(tmp_path: Path) -> None:
-    # The second thing only a browser showed: the page rendered, in a ~340px column with every row
-    # truncated. A `main` view is a grid, and the single-card views name themselves in one rule to
-    # take the full width. Any single-card view added later needs that rule too — shipping the
-    # markup without it is exactly the miss this pins.
-    css = _fetch(tmp_path, "/")  # serve.css is inlined into the index
-    rule = next(
-        line
-        for line in css.splitlines()
-        if "grid-template-columns:1fr}" in line and "#view-" in line
-    )
-    assert "#view-metrics" in rule
+def test_the_insights_sections_fill_the_detail_side(tmp_path: Path) -> None:
+    # The second thing only a browser showed: a single-card view rendered in a ~340px column with
+    # every row truncated. The Insights sections are one card each, so each panel is a flex column
+    # whose card takes the whole detail side; a section added later inherits that by its class.
+    index = _fetch(tmp_path, "/")  # serve.css is inlined into the index
+    assert ".insightpanel{display:flex;flex-direction:column;height:100%;min-height:0}" in index
+    assert ".insightpanel>.statscard{flex:1}" in index
+    for view in ("stats", "flaky", "usage", "coverage", "metrics"):
+        assert f'<div class="insightpanel" id="view-{view}"' in index
 
 
 def test_core_js_refreshes_the_orgs_page_on_entry(tmp_path: Path) -> None:

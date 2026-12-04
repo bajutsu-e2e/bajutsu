@@ -1,4 +1,4 @@
-# Theme editor (BE-0191 unit 6) — the in-UI authoring path. The "Edit theme" button under Settings → Theme opens a modal
+# Theme editor (BE-0191 unit 6) — the in-UI authoring path. The "Open theme editor" button under Admin › Theme editor opens a modal
 # whose form is generated from the token contract (GET /api/themecontract). Saving to the local draft
 # stores it in localStorage as the `custom` theme and surfaces it in the Settings picker at once, so the
 # author can select their look immediately. Deterministic and side-effect-free: the local-draft path
@@ -20,8 +20,8 @@ scenarios:
       `custom` theme and switches to it, all client-side.
     steps:
       - wait: { for: { id: view.evidence }, timeout: 10 }
-      - tap: { id: nav.settings }
-      - tap: { id: settings.tab-theme }
+      - tap: { id: nav.admin }
+      - tap: { id: admin.tab-theme-editor }   # the editor lives under Admin › Theme editor
       - tap: { id: nav.open-theme }
       - wait: { for: { id: theme.name }, timeout: 10 }   # the contract-generated form has rendered
       - type: { text: "Dogfood Custom", into: { id: theme.name } }
@@ -42,8 +42,8 @@ scenarios:
       remain available.
     steps:
       - wait: { for: { id: view.evidence }, timeout: 10 }
-      - tap: { id: nav.settings }
-      - tap: { id: settings.tab-theme }
+      - tap: { id: nav.admin }
+      - tap: { id: admin.tab-theme-editor }   # the editor lives under Admin › Theme editor
       - tap: { id: nav.open-theme }
       - wait: { for: { id: theme.name }, timeout: 10 }
       - assert:

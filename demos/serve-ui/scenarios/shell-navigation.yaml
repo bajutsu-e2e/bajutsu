@@ -3,7 +3,7 @@
 # Playwright backend reads as "not in the element tree", so the active view exists and the others
 # do not. Byte-for-byte the same step/expect schema as the iOS demos — only the backend differs.
 description: >-
-  Shell navigation — the top tabs (Evidence / Record / Replay / Crawl / Author / Stats / Coverage)
+  Shell navigation — the top tabs (Evidence / Run / Authoring / Insights) and their sections
   swap the visible view. Asserts the active view's container is present and the inactive ones are
   gone, starting from the evidence library the Web UI opens on (BE-0554).
 scenarios:
@@ -39,20 +39,20 @@ scenarios:
       - exists: { id: view.crawl, negate: true }
 
   - name: the authoring and analytics tabs switch the view too
-    description: Switch to Author, then Stats, then Coverage — the newer views toggle the same way.
+    description: Switch to Authoring, then pick Stats and Coverage from the Insights list — the views toggle the same way.
     steps:
       - wait: { for: { id: view.evidence }, timeout: 10 }
-      - tap: { id: nav.author }
-      - wait: { for: { id: view.author }, timeout: 5 }
+      - tap: { id: nav.authoring }
+      - wait: { for: { id: view.authoring }, timeout: 5 }
       - assert:
-          - exists: { id: view.author }
+          - exists: { id: view.authoring }
           - exists: { id: view.evidence, negate: true }
       - tap: { id: nav.insights }
       - tap: { id: nav.stats }
       - wait: { for: { id: view.stats }, timeout: 5 }
       - assert:
           - exists: { id: view.stats }
-          - exists: { id: view.author, negate: true }
+          - exists: { id: view.authoring, negate: true }
       - tap: { id: nav.insights }
       - tap: { id: nav.coverage }
       - wait: { for: { id: view.coverage }, timeout: 5 }
