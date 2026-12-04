@@ -20,17 +20,16 @@ Linux 上で動きます。Web UI の決定的なリグレッション網であ�
 | `scenarios/shell-navigation.yaml` | 上部タブ（Record / Replay / Crawl / Author / Stats / Coverage）が表示中のビューを入れ替える |
 | `scenarios/theme.yaml` | テーマ切替が OS 設定に追従し、クリックで切り替わる |
 | `scenarios/crawl-form.yaml` | Crawl フォームが bind したターゲットと既定の探索予算を持つ |
-| `scenarios/crawl-history.yaml` | 過去の crawl run が読み取り専用で開き直し（past-crawl バッジ）、未探索のフロンティアが残る run は「続きを探索する」を出す。コミット済みの `fixtures/crawl-runs` の run で駆動する |
+| `scenarios/crawl-history.yaml` | evidence ライブラリに並ぶ過去の crawl が画面マップを表示し、未探索のフロンティアが残る crawl には「Continue exploring」を出す。Crawl タブで開くと読み取り専用になる（past-crawl バッジ）。コミット済みの `fixtures/crawl-runs` の run で駆動する |
 | `scenarios/design.yaml` | 設定の Design タブがデザイントークン契約の全グループ（色、状態、文字、余白、形、モーション）を一覧する |
 | `scenarios/modals.yaml` | config ブラウザと Settings パネルの開閉。AI provider は明示選択が必要（既定なし。選ぶまで Save は拒否される） |
 | `scenarios/config-sources.yaml` | config モーダルが三つのバインド元（`--root` を一覧するファイルブラウザ、Git 指定、バンドルのアップロード）をすべて提示する |
 | `scenarios/replay-contract.yaml` | 束ねた config が Replay のピッカーに届く（config → `/api/targets` → `/api/scenarios`） |
-| `scenarios/replay-tabs.yaml` | Replay の Run / History タブが左パネルを入れ替える |
 | `scenarios/replay-tools.yaml` | 選択中のシナリオに determinism grade が付き（BE-0145）、codegen が Playwright テストとして書き出し（BE-0137）、readiness パネル（BE-0148）が提示される |
 | `scenarios/record-form.yaml` | Record の Save はシナリオが存在するまで disabled。goal フィールドは入力を受け取る |
 | `scenarios/author-modes.yaml` | Author の Capture / Edit / Enrich モード切り替えが各モードのコントロールを出し分ける |
 | `scenarios/author-editor.yaml` | Edit モードの Load が YAML エディタを埋めて grade を付ける。不正な YAML はインラインの problems パネルに出る（BE-0138） |
-| `scenarios/evidence.yaml` | Evidence タブで過去の失敗した run を読み取り専用で開く。ダウンロードのリンクはあり、run の操作と Triage はない（BE-0545） |
+| `scenarios/evidence.yaml` | Web UI の最初の画面である evidence ライブラリ（BE-0554）。失敗した run の行が失敗したステップを示し、レポートはアクションペインの隣に読み取り専用で開く。Triage はレビューモードでだけ出る。フィルタで一覧を絞り込み、同じシナリオの 2 つの run をステップごとに比較し、共有 URL で run や比較を開く |
 | `scenarios/stats.yaml` | Stats ビューが run のダッシュボードを読み込む（BE-0102） |
 | `scenarios/coverage.yaml` | Compute がターゲットの coverage マップを描画する（BE-0146） |
 | `scenarios/replay-fan-out.yaml` | Replay の fan-out の切り替えで、run-set が使わない欄が隠れる。Android target ではシナリオを run-set パネルへ fan-out し、Stop all が全行を取り消す（BE-0465、BE-0484） |
@@ -99,14 +98,14 @@ Web UI のコントロールは `data-testid` 属性を持ちます。iOS の ac
 | Record フォーム：YAML ができるまで Save と ▶ Run は無効、goal は入力を受け取る | `record-form.yaml` |
 | Readiness（doctor）パネルが Record と Replay にある | `replay-tools.yaml` |
 | bind した config が Replay のピッカーを埋める | `replay-contract.yaml` |
-| Replay の Run / History タブ、レポートペインの初期表示 | `replay-tabs.yaml` |
+| evidence ライブラリ：失敗したステップを示す行、読み取り専用のレポートとアクションペイン、レビューモード、フィルタ、比較、共有 URL | `evidence.yaml` |
 | 選択中シナリオの determinism audit バッジ | `replay-tools.yaml` |
 | codegen の書き出し（Playwright emit の提示、コードとファイル名、閉じる） | `replay-tools.yaml` |
 | プラットフォーム対応のコントロール（web では iOS デバイス UI を隠し headed を出す） | `platform-ui.yaml` |
 | Replay の fan-out の切り替え（fan-out が使わない欄の非表示） | `replay-fan-out.yaml` |
 | run-set パネル（dispatch したシナリオごとに 1 行、Stop all による各行の取り消し） | `replay-fan-out.yaml` |
 | Crawl フォーム：bind したターゲット、既定の予算（1 / 50 / 200）、Start の提示 | `crawl-form.yaml` |
-| Crawl History：過去の run を読み取り専用で開き直す（past-crawl バッジ）、plan ツリーが保存済みマップを描画する | `crawl-history.yaml` |
+| 過去の crawl：ライブラリが保存済みマップを描画し、Crawl で開くと読み取り専用になり（past-crawl バッジ）、plan ツリーがそのマップを描画する | `crawl-history.yaml` |
 | Crawl の続きを探索する：未探索のフロンティアが残る過去の run が continue コントロールを出す | `crawl-history.yaml` |
 | Author のモード切替が各モードのコントロールを出し分ける | `author-modes.yaml` |
 | Author の Edit：Load が YAML を埋めて grade を付け、不正な YAML はインライン lint が指摘する | `author-editor.yaml` |
@@ -119,11 +118,11 @@ Web UI のコントロールは `data-testid` 属性を持ちます。iOS の ac
   **resume**（どちらも crawl を起動します）、Enrich の提案、Claude での Triage。ゲートの合否経路に
   LLM を置かないという設計により、どの決定的な網からも除外します。`crawl-history.yaml` は continue
   コントロールが**提示される**ことをアサートし、クリックはしません。
-- **過去の run を前提とするフロー**：埋め込みレポートの中身、visual の Approve、Triage
-  （ルールベースでも）、Replay の History の項目、Coverage の run 合成。Replay の run 履歴はホスト側の
-  状態なので、その中身のアサートはマシン依存になります。背後の operation は pytest が覆っています。
-  唯一の例外は **Crawl** の History で、コミット済みの `fixtures/crawl-runs` の画面マップ（BE-0181）で
-  駆動するので、読み取り専用の開き直しと continue コントロールを決定的にアサートします。
+- **保存済みの run の内側のフロー**：埋め込みレポートの中身、visual の Approve、Triage の開始
+  （ルールベースでも）、Coverage の run 合成。レポートは要素クエリが届かない shadow root に描画され、
+  Approve や Triage はコミット済みの fixture を書き換えてしまうためです。背後の operation は pytest が
+  覆っています。evidence ライブラリと過去の crawl は、ホスト側の状態ではなくコミット済みの
+  `fixtures/crawl-runs` の run を読むので、決定的にアサートします。
 - **run 実行の往復**：Replay の Run と Record の ▶ Run は入れ子の `bajutsu run`
   （ブラウザテストの中のブラウザ）を起動します。BE-0058 で先送りにしています。
 - **ネイティブ `<select>` の選択操作**：座標タップの web backend はネイティブのドロップダウンを

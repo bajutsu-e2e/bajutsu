@@ -107,10 +107,15 @@ The complete option list is in the [CLI reference](cli.md#serve).
 
 The header holds ten top-level tabs:
 
-- **Record**, **Replay**, and **Evidence**;
+- **Evidence**, **Record**, and **Replay**;
 - **Crawl**, **Author**, and **Stats**;
 - **Flaky**, **Usage**, and **Coverage**;
 - **Trash**.
+
+The page opens on **Evidence**, the library of past runs and crawls (see
+[Evidence](#evidence--the-library-of-past-runs-and-crawls)). Reading results needs no bound config,
+and the first screen never asks for one. A tab that runs or authors something asks for a config when
+you open it.
 
 The **Trash** tab lists soft-deleted runs, which stay restorable within a retention window (see
 [Trash](#trash--restore-or-permanently-delete-a-deleted-run)).
@@ -157,9 +162,9 @@ Some forms change with the backend:
 | iOS Simulator (XCUITest) | A **Device** picker, a **Simulators** multi-select, and an **erase device first** option. |
 | Web target (Playwright / Chromium) | A **show browser (headed)** option in place of those. |
 
-The rest of each tab is the same across backends. The **Replay** tab also carries a **History** list
-of past runs (see below). The [Evidence](#evidence--read-past-runs-without-running-anything) tab
-lists the same runs for reading.
+The rest of each tab is the same across backends. The
+[Evidence](#evidence--the-library-of-past-runs-and-crawls) tab lists past runs and past crawls in
+one place.
 
 **Theme.** The header's picker chooses the visual theme. The picker lists every registered theme,
 grouped by dark and light. The list holds the built-in **Midnight** (dark) and **Daylight** (light).
@@ -201,12 +206,14 @@ editor, you can:
   theme.
 - **Export**: download a `<name>-theme.css` file in the drop-in format that `--themes` accepts. You
   can then commit a locally authored theme to a repository and share it.
-- **Import**: load an exported (or hand-authored) `.css` file and populate the form. The editor
-  reports any token in the file with no matching form field. The editor does not drop such a token
-  unseen.
+- **Import**: load an exported `.css` file, or a hand-authored one, and populate the form. The
+  editor reports any token in the file with no matching form field. The editor does not drop such a
+  token unseen.
 
-**Panel management (desktop).** On a desktop-width window, three tabs tile their panels. Those tabs
-are Record, Replay, and Crawl.
+**Panel management (desktop).** On a desktop-width window, five tabs tile their panels:
+
+- Evidence and Record;
+- Replay, Crawl, and Author.
 
 - Drag the divider between two panels to redistribute that pair's widths. The other panels keep
   their share.
@@ -226,7 +233,7 @@ read as unavailable and their start buttons grey out. An inline banner names wha
 banner has an **Open Settings** shortcut. The state flips live as soon as you configure a provider.
 These other tabs work without any AI setup:
 
-- Replay, Author, and Stats;
+- Evidence, Replay, Author, and Stats;
 - Flaky, Usage, and Coverage.
 
 ## Choosing the active config
@@ -262,25 +269,27 @@ The server binds one config at a time, and opening another config replaces the b
 ### Binding a config before its scenarios and binary
 
 **Compose & load** ([BE-0552](../roadmaps/BE-0552-config-only-bind/BE-0552-config-only-bind.md))
-accepts a config alone. Drop the config into its zone and press **Compose & load**; the scenarios and the
-app binary can follow later, each on its own schedule. After the bind, the panel shows
-`missing for target <name>` beside the scenarios and binary zones for each part the config names and
-no artifact fills.
+accepts a config alone. Drop the config into its zone and press **Compose & load**. The scenarios
+and the app binary can follow later, each on its own schedule. A config can name a part that no
+artifact fills yet. After the bind, the panel shows `missing for target <name>` beside that part's
+zone.
 
-A job that reads a missing part is refused, so a half-built tree never runs:
+The server refuses a job that reads a missing part, and a half-built tree never runs:
 
 - The **Run**, **Generate** (Record), and **Start** (Crawl) buttons stay inactive. Each states the
-  reason, such as `target 'ios' needs a binary artifact`, with an **Open Compose & load** link.
-- A direct `POST /api/run` (or `record`, `crawl`, `run-set`, `triage`) answers `400` with the same
-  message, and no job is queued. Each kind checks only the parts it reads: triage reads scenarios
-  alone, and record and crawl read the binary alone.
-- A single run, record, or crawl on a target that declares `subject.build` needs no binary, since
-  the worker builds the app. A fan-out never builds, so it still needs one.
+  reason with an **Open Compose & load** link. One reason reads `target 'ios' needs a binary
+  artifact`.
+- A direct `POST /api/run` answers `400` with the same message and queues no job. The `record`,
+  `crawl`, `run-set`, and `triage` routes answer the same way.
+- Each kind of job checks the parts it reads and no others. Triage reads the scenarios, and record
+  and crawl read the binary.
+- A single run, record, or crawl needs no binary on a target that declares `subject.build`. The
+  worker builds the app there. A fan-out never builds, and it still needs a binary.
 - A job-scoped override (`binaryArtifact`, `scenariosArtifact`) supplies its own part for that one
   run.
 
-A part also counts as filled once its directory holds a scenario, so a scenario that Record authors
-into a config-only bind can be replayed without composing a scenarios artifact.
+A part also counts as filled once its directory holds a scenario. Record can write a scenario into a
+bind that holds a config alone. Replay then runs that scenario with no scenarios artifact.
 
 Open the panel again and drop the missing artifacts. The controls become active as soon as the
 compose succeeds, with no restart. The **Evidence** tab needs no bound parts at all.
@@ -321,8 +330,7 @@ Every run records a short string naming the config it ran. The string comes from
 name. A local file gives its file stem. A config fetched from Git gives its repository and in-repo
 path. By default, these views show that label's runs:
 
-- the run list;
-- Replay and Evidence;
+- the Evidence tab's run list;
 - the [Stats](#stats--the-run-history-dashboard) dashboard.
 
 Choose **all labels** to see the whole history again. A deployment may hold runs that predate the
@@ -507,22 +515,35 @@ The **Design** tab is the reference page of the Web UI's design system
 ([BE-0553](../roadmaps/BE-0553-serve-web-ui-design-system/BE-0553-serve-web-ui-design-system.md)).
 It needs no bound config, and it writes nothing. The tab has two parts.
 
-The first part lists the design tokens. A token is a CSS custom property that a theme defines. The
-page shows the colors, the status pairs, the type, spacing, and shape scales, and the motion tokens.
-Each sample is painted with the value the active theme resolves, so switching the theme in the
-header restyles the page. A theme dropped in with `--themes` shows up in full.
+The first part lists the design tokens. A token is a Cascading Style Sheets (CSS) custom property
+that a theme defines. The page shows these tokens:
 
-The second part is the **component catalog**. The catalog covers seven groups: actions, status,
-navigation, data, input, layout, and overlay. Each component appears once for every registered
-theme, and each theme cell draws every state the component has. Those states are normal, hover,
-focus, inactive, and error, plus the few that suit one component, such as selected or checked. A
-caption under each component names the tokens it reads.
+- the palette and the status pairs;
+- the type, spacing, and shape scales;
+- the motion tokens.
 
-Components are plain template functions in `serve.components.mjs`. A function returns an HTML
-string styled by `.bj-*` rules in `serve.css`. Those rules take every color, type size, space, and
-radius from a token rather than a literal, so a new theme restyles every component with no code
-change. The same token names also drive the
-embedded report, so a value changed in the theme editor restyles it too.
+Each sample takes the value the active theme resolves. Switching the theme in the header thus
+restyles the page. A theme dropped in with `--themes` shows up in full.
+
+The second part is the **component catalog**. The catalog covers seven groups:
+
+- actions, status, and navigation;
+- data, input, and layout;
+- overlay.
+
+Each component appears once for every registered theme. Each theme cell draws every state the component has:
+
+- normal, hover, and focus;
+- inactive and error;
+- any state that suits one component alone, such as selected or checked.
+
+A caption under each component names the tokens it reads.
+
+Components are plain template functions in `serve.components.mjs`. A function returns a string of
+Hyper Text Markup Language (HTML). The `.bj-*` rules in `serve.css` style that string. Those rules take every
+value from a token rather than a literal. A new theme thus restyles every component with no code
+change. The same token names also drive the embedded report. A value changed in the theme editor
+restyles the report too.
 
 ## Record — author a scenario from a goal
 
@@ -574,7 +595,8 @@ run.
 ## Replay — run a scenario and read its report
 
 **What it does.** Runs a scenario deterministically and embeds its report. The tab is the `run`
-command in the browser, with two sub-tabs: **Run** and **History**.
+command in the browser. The [Evidence](#evidence--the-library-of-past-runs-and-crawls) tab lists
+past runs for reading.
 
 **Run.**
 
@@ -591,7 +613,7 @@ command in the browser, with two sub-tabs: **Run** and **History**.
 **Cancelling a run does not discard it.** **Stop** asks the runner to finish on its own terms. The
 runner marks every scenario it did not complete as not passing, with the reason `cancelled`. The
 runner then writes the report that an ordinary non-passing run writes. The cancelled attempt appears
-under **History** like any other non-passing run. There, two cases stay distinguishable:
+in the Evidence library like any other non-passing run. There, two cases stay distinguishable:
 
 - "this scenario was never run";
 - "someone started this scenario, then cancelled it".
@@ -640,23 +662,8 @@ captured screenshot into the visual baseline. The `approve` CLI command makes th
 The next run then compares against the new baseline. This behavior is the review step of the run →
 review → approve → re-run loop. [Reporting](reporting.md) shows what each report section contains.
 
-**History.** The sub-tab lists past runs, newest first. Each run has a pass/fail dot and a scenario
-summary. The summary counts passed runs against the total. A device condition can leave a run with
-no matching device ([configuration](configuration.md#device-conditions-runson)). The summary then
-adds the count of not-applicable records as `N n/a`. Click a row to reopen its report. Use the
-refresh button to re-list.
-
-**Delete a run**
-([BE-0239](../roadmaps/BE-0239-deletable-runs-serve/BE-0239-deletable-runs-serve.md)). Each row
-carries a trash button that moves that run to the
-[Trash](#trash--restore-or-permanently-delete-a-deleted-run). The move takes its report,
-screenshots, video, and network capture along. The run stays restorable there for the retention
-window rather than vanishing at once. To clear a batch of runs, tick the per-row checkboxes (or
-**select all**). Then use **Delete selected** in the bar above the list. Both are editor-level
-actions. A soft-deleted run leaves the history at once and reappears if you restore it.
-
-**Triage a non-passing run.** When a run does not pass, a **Triage** button appears in the report
-bar. The button appears both on a newly finished report and when you reopen such a run from History.
+**Triage a non-passing run.** A run may not pass. A **Triage** button then appears in the bar of its
+newly finished report. The Evidence library offers the same button for a stored run in review mode.
 The button is the `triage` command in the browser. You can thus ask why a run did not pass without
 dropping to a terminal. Click it, then **Diagnose**. Triage reads the context that the run stored
 about what broke. Triage reports a root-cause summary, the implicated step, and suggestions. The
@@ -677,36 +684,131 @@ Triage then shows the fix as a **diff** against the selected scenario source:
 
 Triage writes the fix on that explicit click and at no other time. Nothing gets edited
 automatically. The run's pass/fail verdict comes from the deterministic run, and AI never
-recomputes it. Triage previews and applies against the scenario now selected in the **Run** sub-tab.
-Pick the matching scenario and target before triaging a run from History.
+recomputes it. In Replay, Triage previews and applies against the scenario and target now selected
+in the form. From the Evidence library, Triage uses the run's own scenario and target instead.
+Both **Triage** and its fix need the editor role.
 
-## Evidence — read past runs without running anything
+## Evidence — the library of past runs and crawls
 
-**What it does** ([BE-0545](../roadmaps/BE-0545-serve-evidence-tab/BE-0545-serve-evidence-tab.md)).
-Lists past runs on the left and shows the report of the run you pick on the right. The report holds
-the run's evidence: screenshots, video, logs, and network captures. The tab carries no control that
-starts a run. A reviewer who merely reads results thus passes through no target picker.
+**What it does**
+([BE-0554](../roadmaps/BE-0554-serve-web-ui-evidence-library/BE-0554-serve-web-ui-evidence-library.md)).
+The Evidence tab is the screen the Web UI opens on. The tab has three panes:
 
-**The list.** Runs appear newest first, as in Replay's History. Each run shows these items:
+- the list of every stored run and crawl, on the left;
+- the report of the run you pick, in the middle;
+- an action pane for the selected step, on the right.
 
-- its pass/fail dot and run id;
-- its counts and scenario names.
+The report holds the run's evidence: screenshots, video, logs, and network captures. The tab carries
+no control that starts a run. A reviewer who reads results thus passes through no target picker. The
+tab began as a view of past runs that offered no way to change them
+([BE-0545](../roadmaps/BE-0545-serve-evidence-tab/BE-0545-serve-evidence-tab.md)). The tab now also
+holds the history lists that Replay and Crawl used to carry.
 
-The list follows the same [label](glossary.md#label) selector. An empty list says `no runs yet`. A
-list that the tab could not read says so instead.
+Everything on the screen comes from stored run data. The tab involves no device and no AI, and it
+decides no verdict.
 
-**The report.** Clicking a row opens its report inline. The report comes with the **download .zip**
-and **open full report** links. The tab's copy of the report offers neither **Triage** nor **Approve
-as baseline**. Both change stored state. Leaving them out is a matter of screen layout, not
-access control. The full-page report still shows **Approve as baseline**, and the server enforces
-roles as before. Each screen keeps its own selected row, so a click here never moves Replay's
-History.
+**The run list.** Runs appear newest first. Each row shows these items:
 
-**Delete.** A row's trash button, or **select all** with **Delete selected**, moves runs to the
-[Trash](#trash--restore-or-permanently-delete-a-deleted-run). Deleting is an editor-level action.
+| Item | What it shows |
+|---|---|
+| Thumbnail | The last screenshot of the step that did not pass, else the first screenshot |
+| Dot, run id, platform | The verdict, the run, and the backend that drove it |
+| Counts and scenario names | Passed scenarios against the total |
+| Failing step | The scenario, step, action, and reason of the first step that did not pass |
+| Badges | `video`, `network`, `log`, and `crash`, for the evidence the run holds |
+| Time | When the run started, read from its run id |
 
-**Open it directly.** The address `/?tab=evidence` opens this tab. A page opened that way skips the
-**Open config** dialog, because reading past runs needs no config.
+A run recorded before a fact existed shows no thumbnail or badge for that fact, never a wrong one.
+A device condition can leave a run with no matching device
+([configuration](configuration.md#device-conditions-runson)). The counts then add those records as
+`N n/a`.
+
+**Search and filters.** The search box matches these fields:
+
+- the run id, label, target, and platform;
+- the scenario names;
+- the action and reason of the step that did not pass.
+
+The chips narrow the list further:
+
+| Group | Chips |
+|---|---|
+| Verdict | `failed`, `passed` |
+| Evidence | `video`, `network`, `log`, `crash`; a run must hold every ticked kind |
+| Time | `24h`, `7 days`, `30 days` |
+| Platform | One chip per backend among the listed runs |
+
+The list also follows the header's [label](glossary.md#label) selector. An empty list says
+`no runs yet`. A list that the filters empty says so. A list that the tab could not read says that
+instead.
+
+**The report.** Clicking a row opens the run's `report.html` in the middle pane. The report keeps
+these parts:
+
+- its Steps table and video playback;
+- its element-tree viewer and visual comparison.
+
+The embedded copy drops the header facts that the row already shows. The copy takes its palette from
+the Web UI's theme. The bar above the report holds **download .zip**, **open full report**, and
+**Copy link**. Clicking a step row inside the report selects that step. The action pane and the
+address bar then follow the selection.
+
+**The action pane.** The pane shows the run's facts, then the selected step. Before you select a
+step, a run that did not pass shows its first failing step. The pane offers these actions:
+
+- **Go to the failing step**: scroll the report to that step and mark it.
+- **Copy link**: copy a URL to the run or the selected step.
+- **Open in Author**: load the scenario in the Author tab's Edit mode at that step. The editor reads
+  this run's evidence.
+- **Download .zip**: download the run's archive.
+
+**Review mode.** The **Review mode** toggle adds the two actions that change stored state:
+
+- **Triage** in the action pane, on a run that did not pass. It works as in
+  [Replay](#replay--run-a-scenario-and-read-its-report), with the run's own scenario and target.
+- **Approve as baseline** on the report's visual checks.
+
+The toggle appears for the editor role alone. The server enforces that role on both actions. Review
+mode resets each time the page loads.
+
+**Compare two runs.** Tick two runs in the list, then click **Compare**. The button turns on when
+both runs carry the same scenario content fingerprint. A run of an edited scenario would line its
+steps up against different steps. The middle pane then shows a table with one row per step. The
+table aligns the steps by position and shows these items:
+
+- each run's outcome, action, and duration;
+- the duration difference, the later run minus the earlier one;
+- a mark on each row where the outcomes differ.
+
+The header names the first differing step. Below the table, both reports open side by side. Each
+report scrolls to that step. Two runs can share more than one scenario. A picker then chooses the
+scenario to compare. The comparison shows recorded facts. It does not say which run is right. **Back
+to the report** in the action pane leaves the comparison. The
+[Flaky](#flaky--the-ranked-flaky-scenario-surface) tab links to a comparison too.
+
+**Past crawls.** The **Crawls** switch above the list shows past crawls instead of runs. A crawl
+writes no `manifest.json`. The list reads the `screenmap.json` that every crawl streams instead.
+Each row shows the run id and its screen, transition, and `crash` counts. Picking a row draws the
+stored screen map in the middle pane. The map shows the screens and the transitions. The pane also
+links to the crawl's `crashes/` and `flows/` scenario files. The action pane then offers two
+actions:
+
+- **Open in Crawl**: reopen the map in the Crawl tab as an interactive graph that changes nothing.
+- **Continue exploring**: continue the crawl live. The action appears when the crawl stopped with
+  screens left to explore.
+
+The [Crawl](#crawl--explore-the-app-and-map-its-screens-live) section covers both actions.
+
+**Delete.** A row's trash button moves a run or crawl to the
+[Trash](#trash--restore-or-permanently-delete-a-deleted-run)
+([BE-0239](../roadmaps/BE-0239-deletable-runs-serve/BE-0239-deletable-runs-serve.md)). To move a
+batch, tick the rows or **select all**, then use **Delete selected**. The move takes the report,
+screenshots, video, and network capture along. A deleted run stays restorable there for the
+retention window. Deleting is an editor-level action.
+
+**Links into the list.** A [Stats](#stats--the-run-history-dashboard) drilldown and a run-set link
+narrow the list to their runs. A line above the list names the filter. Its **clear** link returns to
+the whole library.
 
 ### Share a run, scenario, or step by URL
 
@@ -717,7 +819,7 @@ recipient who can sign in to the server opens it and lands on that spot. The URL
 itself.
 
 ```
-/?tab=evidence&run=<runId>&scenario=<sid>&step=<phase>-<n>&org=<slug>
+/?tab=evidence&run=<runId>&scenario=<sid>&step=<phase>-<n>&compare=<runId>&org=<slug>
 ```
 
 | Parameter | Required | Meaning |
@@ -726,9 +828,11 @@ itself.
 | `run` | Yes | The run id. |
 | `scenario` | No | The scenario's evidence directory inside the run. A multi-engine run adds the engine, as `<engine>/<sid>`. A run split by `runsOn` conditions adds its `run-NN` directory. |
 | `step` | No | The step table (`setup`, `main`, or `cleanup`) and the step's recorded index there. Needs `scenario`. |
+| `compare` | No | A second run id. The page opens the comparison of `run` and this run. |
 | `org` | No | The organization that holds the run, on a deployment with organizations. |
 
-**Make a URL.** Picking a run in the tab writes its URL into the address bar. **Copy link** in the
+**Make a URL.** Picking a run in the tab writes its URL into the address bar. Selecting a step in
+the report narrows that URL to the step, and comparing two runs adds `compare`. **Copy link** in the
 report bar copies the run's URL. In the tab's report, the link button on a scenario or a step row
 copies the narrower URL. A step that did not run has no button. Replay's report bar has
 **Copy link** too, and that URL opens the Evidence tab. A browser offers the clipboard in two cases
@@ -739,7 +843,8 @@ a dialog shows the URL for you to copy.
 `scenario`, the report expands that scenario and scrolls to it. With `step`, it also opens the Steps
 tab and any folded group, then outlines the row. The report may be unable to name the spot. The run
 still opens then, and a notice says that the spot is not available. That happens with a stored
-report from an older version that `serve` cannot render again.
+report from an older version that `serve` cannot render again. With `compare`, the page opens the
+comparison of the two runs instead. A `scenario` then picks the scenario to compare.
 
 **Organizations.** When `org` names another organization you belong to, the page asks before it
 switches. When you do not belong to it, the page says `Run not found.` A deleted run gets the same
@@ -782,41 +887,32 @@ Clicking a screen in the map opens a **screenshot lightbox**. The lightbox shows
 screen. Use **‹** / **›** to step to a transition into or out of that screen. Hotspots mark the spot
 of each transition.
 
-**History.** A crawl writes no `manifest.json`, so a crawl never appears in the Replay tab's
-History. The Crawl tab's own **History** sub-tab lists crawl runs instead. The sub-tab keys on the
-`screenmap.json` that every crawl streams. Each entry shows the run id and its screen / transition /
-`crash` counts, newest first.
-
-Selecting an entry reopens that crawl's screen map **read-only**. The map is the same interactive
-graph, drawn from the stored map with no re-crawl. A **past crawl** badge keeps you from mistaking
-the map for a live run. The live form stays greyed out while the map shows. Beside the map, you get
-direct links to the run's scenario files:
+**Past crawls.** The [Evidence](#evidence--the-library-of-past-runs-and-crawls) tab lists past
+crawls under its **Crawls** switch. Deleting
+a crawl happens there too. **Open in Crawl** in that tab's action pane reopens a crawl's screen map
+here, **read-only**. The map is the same interactive graph, drawn from the stored map with no
+re-crawl. A **past crawl** badge keeps you from mistaking the map for a live run. The live form stays
+greyed out while the map shows. Beside the map, you get direct links to the run's scenario files:
 
 - `crashes/*.yaml` (a replayable `crash`);
 - `flows/*.yaml` (a reachable screen).
 
-Each link opens the raw YAML, ready to run with `bajutsu run`. Switch back to the **Form** sub-tab
-to return to the live crawl form.
-
-**Delete a crawl**
-([BE-0239](../roadmaps/BE-0239-deletable-runs-serve/BE-0239-deletable-runs-serve.md)). Like the
-Replay History, each crawl row carries a trash button. A **select all** / **Delete selected** bar
-clears a batch of crawls at once. A deleted crawl moves to the shared
-[Trash](#trash--restore-or-permanently-delete-a-deleted-run), restorable within the retention
-window.
+Each link opens the raw YAML, ready to run with `bajutsu run`. Click the badge's **✕** to leave the
+past crawl and return to the live crawl form.
 
 **Continue a past crawl**
 ([BE-0181](../roadmaps/BE-0181-crawl-continuation/BE-0181-crawl-continuation.md)). An open past run
 may have stopped on a budget with screens still left to explore. In that case, a
-**▸ continue exploring** button appears on the map header. Clicking the button leaves the history
-view and continues that run live. The continuation re-explores the run's whole remaining frontier.
+**▸ continue exploring** button appears on the map header. The Evidence tab's **Continue exploring**
+action does the same. Either way, the crawl leaves the past map and continues that run live. The
+continuation re-explores the run's whole remaining frontier.
 The frontier is every screen with untried operations. The results append to the same map. The
 continuation uses the current **Max screens** / **Max steps**. You can thus raise the budget in the
 same step. The continuation also uses the **Workers** / picked simulators to run in parallel.
 
 You can also tap a struck-through **pruned** operation while a past run is open. The tap likewise
-resumes exploring that one branch alone. Both are deliberate actions. The history view changes
-nothing until you ask to explore, so nothing drives a past map by accident.
+resumes exploring that one branch alone. Both are deliberate actions. A past map changes
+nothing until you ask to explore. Nothing thus drives a past map by accident.
 
 The [CLI reference](cli.md#crawl) covers these topics:
 
@@ -828,10 +924,10 @@ The [CLI reference](cli.md#crawl) covers these topics:
 
 **What it does**
 ([BE-0239](../roadmaps/BE-0239-deletable-runs-serve/BE-0239-deletable-runs-serve.md)). Lists the
-runs moved to the trash, each with its deletion time. A delete from Replay History, Evidence, or
-Crawl History moves a run there. Regular runs and crawl runs share one trash. A soft delete is not
-destructive: the run leaves the history lists but its bytes stay. **Restore** thus returns the run,
-intact, to the history it came from.
+runs moved to the trash, each with its deletion time. A delete from the Evidence tab moves a run or
+a crawl there. Regular runs and crawl runs share one trash. A soft delete is not destructive: the
+run leaves the Evidence list but its bytes stay. **Restore** thus returns the run, intact, to that
+list.
 
 **The retention window.** A run may outstay the retention window in the trash. The trash then
 permanently removes it. The window comes from `BAJUTSU_RUN_RETENTION_DAYS`. The default is 30 days.
@@ -935,10 +1031,10 @@ dashboard shows these items, summed up from each run's stored `manifest.json`:
 Every scenario row names the content fingerprint behind its series. Editing a scenario between runs
 starts a second series, which reads as its own row, not a repeat.
 
-The dashboard sums a window of the newest runs. The Replay tab's history list always covers that
-window. With a database, the dashboard and the history list read the same window. Without one, the
-history list carries no cap, so the dashboard's window sits inside the list. Either way, a drilldown
-opens a history that agrees with the row behind it.
+The dashboard sums a window of the newest runs. The Evidence tab's run list always covers that
+window. With a database, the dashboard and the run list read the same window. Without one, the run
+list carries no cap, so the dashboard's window sits inside the list. Either way, a drilldown opens a
+list that agrees with the row behind it.
 
 **How to use it.** Open the tab to load the dashboard. Use the refresh button to recompute the
 dashboard over the current run history. The tab involves no device, AI, or run.
@@ -952,7 +1048,9 @@ flaky-first by verdict flip rate. Each row shows these items:
 
 - the pass/fail counts;
 - the scenario's class (`flaky` / `deterministic` / `unproven`, reused from the determinism audit);
-- links to the evidence of the representative passing and failing runs.
+- links to the evidence of the representative passing and failing runs;
+- a **compare** link that opens those two runs side by side in the
+  [Evidence](#evidence--the-library-of-past-runs-and-crawls) tab.
 
 With a database wired up, the tab groups straight from each run row's provenance stamp (org-scoped).
 Otherwise, the tab builds the same records from each run's stored `manifest.json`.

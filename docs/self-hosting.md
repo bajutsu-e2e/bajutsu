@@ -1330,8 +1330,8 @@ internal name. With the variable set, the check changes in three ways:
 | Table | Adds the passing scenarios last, and an **Evidence** column of run links |
 | **Details** link | Opens the same run-set list, from the moment the check appears as queued |
 
-The run-set list is the History tab filtered to the group's runs. Its address looks like
-`https://bajutsu.example.com/?tab=history&group=<groupId>` for a group. The list reads every label.
+The run-set list is the Web UI's evidence library filtered to the group's runs. Its address looks
+like `https://bajutsu.example.com/?tab=history&group=<groupId>` for a group. The list reads every label.
 It shows the group's runs among the latest 200 runs of the active org. Some jobs end with no run:
 a user cancels one, `failFast` skips one, or a worker goes away. Such a row has no link. A large
 group can reach the summary limit. The passing rows then drop first, and the last row links to the

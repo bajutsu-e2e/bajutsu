@@ -863,6 +863,7 @@ _JS_MODULES = (
     "serve.components.mjs",
     "serve.design.mjs",
     "serve.share.mjs",
+    "serve.compare.mjs",
     "serve.author.mjs",
 )
 _JS_ENTRY = "serve.author.mjs"  # the module <script type="module"> loads; pulls in the rest

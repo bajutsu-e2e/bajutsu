@@ -8,11 +8,11 @@
 // loadSims / loadShared reach into) are real imports; core and the sections form an import cycle,
 // which is safe because every cross-module binding is used at call time, never at module-evaluation
 // time. serve.author.mjs is the entry module the page loads.
-import {loadHistory, loadStats, loadFlaky, loadUsage, coverageInit, showInfo, replayAudit, onSimChange, loadTrash, seedComposeFromCurrent} from './serve.panels.mjs';
+import {loadStats, loadFlaky, loadUsage, coverageInit, showInfo, replayAudit, onSimChange, loadTrash, seedComposeFromCurrent} from './serve.panels.mjs';
 import {loadMetrics} from './serve.metrics.mjs';
 import {syncFanOutForm} from './serve.runset.mjs';
 import {loadOrgs} from './serve.orgs.mjs';
-import {loadEvidence, syncShareAddress} from './serve.evidence.mjs';
+import {loadEvidence, syncShareAddress, syncReviewAccess} from './serve.evidence.mjs';
 import {loadDesign} from './serve.design.mjs';
 import {shareUrl, stashReturnQuery} from './serve.share.mjs';
 import {onCrawlSimChange} from './serve.crawl.mjs';
@@ -206,8 +206,8 @@ function historySelector({list, allBox, bar, count, delBtn, clearBtn, onDelete})
   return {sync, clear};
 }
 // The full BE-0239 delete surface for one history list — row-open click, per-row 🗑 delete (with
-// confirm), and the bulk-select toolbar — in one call. The Replay run-history and Crawl run-history
-// lists are otherwise identical here; they differ only in what "open a row" means (`onOpen`) and how
+// confirm), and the bulk-select toolbar — in one call. The evidence library's run and crawl lists
+// are otherwise identical here; they differ only in what "open a row" means (`onOpen`) and how
 // to reload after a change (`reload`), so unifying this avoids re-wiring the same delegation twice.
 //   o: {list, noun, onOpen(li), reload, allBox, bar, count, delBtn, clearBtn}
 // Returns the underlying historySelector so the caller can `.sync()` it after each re-render.
@@ -346,6 +346,8 @@ function applyTheme(t,persist){
   document.documentElement.setAttribute('data-theme',t);
   try{if(persist)localStorage.setItem('bajutsu-theme',t)}catch(e){}
   const sel=$('#theme');if(sel&&sel.value!==t&&themeExists(t))sel.value=t;
+  // An embedded report follows the theme's kind, and listens for the change (BE-0554).
+  document.dispatchEvent(new CustomEvent('bajutsu:theme'));
 }
 // A theme id from a display name: lowercased, non-alnum runs hyphenated, edges trimmed. Mirrors the
 // server's `_slug` so an exported/uploaded theme's id (its `[data-theme]` selector and filename
@@ -496,15 +498,21 @@ function openModal(el){
 }
 
 // ---- top-level Record / Replay / Crawl views ----
+// Whether a config is bound: null until the boot read answers, so entering a view before it does
+// never opens the dialog on a guess.
+let configBound=null;
+const CONFIG_VIEWS=new Set(['record','replay','crawl','author','coverage']);
 function showView(name){
   document.querySelectorAll('.toptab').forEach(t=>t.classList.toggle('active',t.dataset.view===name));
   $('#view-record').hidden=name!=='record';$('#view-replay').hidden=name!=='replay';$('#view-evidence').hidden=name!=='evidence';$('#view-crawl').hidden=name!=='crawl';$('#view-author').hidden=name!=='author';$('#view-stats').hidden=name!=='stats';$('#view-flaky').hidden=name!=='flaky';$('#view-usage').hidden=name!=='usage';$('#view-coverage').hidden=name!=='coverage';$('#view-metrics').hidden=name!=='metrics';$('#view-orgs').hidden=name!=='orgs';$('#view-trash').hidden=name!=='trash';
   // The incoming view animates in (enter-only: the outgoing one is hidden instantly, so two sibling
   // views never overlap in the flex column). The picked theme decides the motion via --motion-view-*.
   const shown=$('#view-'+name);if(shown)playEnter(shown,'--motion-view-enter');
-  if(name==='replay')loadHistory();
   syncShareAddress(name);
   if(name==='evidence')loadEvidence();
+  // The boot opens on the library without asking for a config (BE-0554), so a view that runs or
+  // edits scenarios asks for one when it is entered with none bound.
+  if(configBound===false&&CONFIG_VIEWS.has(name))openFs();
   if(name==='author')authorInit();
   if(name==='stats')loadStats();
   if(name==='flaky')loadFlaky();
@@ -523,6 +531,9 @@ export let fsSourceEnabled=true;
 // The org this session acts as and those it may switch to, which a share URL names (BE-0544). Null
 // on a deployment that names no identity, where a URL carries no org.
 export let activeOrg=null;
+// Whether this caller may triage and approve (BE-0554), from the boot read. The server checks both
+// routes itself; this only decides whether the evidence library offers its review mode.
+export let canEdit=false;
 export let orgChoices=[];
 // Put a run's, scenario's, or step's URL on the clipboard (BE-0544). The clipboard exists only in a
 // secure context, so a plain-HTTP deployment gets the URL in a field to copy by hand.
@@ -533,8 +544,8 @@ async function copyShareLink(btn,spot){
   btn.classList.add('copied');
   setTimeout(()=>btn.classList.remove('copied'),1500);
 }
-// `skipOpenFs` is set for a page that opened on the Evidence tab: reading past runs needs no config
-// (BE-0545), so the Open config dialog would only be in the way.
+// `skipOpenFs` is set by the boot, which opens on the evidence library: reading past runs needs no
+// config (BE-0545, BE-0554), so the Open config dialog waits until a view that needs one is entered.
 async function loadConfig({skipOpenFs=false}={}){
   const c=await getJSON('/api/config',{hasConfig:false});
   if(typeof c.retentionDays==='number')retentionDays=c.retentionDays;  // BE-0239: trash window for the delete confirms
@@ -545,6 +556,10 @@ async function loadConfig({skipOpenFs=false}={}){
   fsSourceEnabled=!c.configSources||c.configSources.includes('fs');
   $('#fssrc').hidden=!fsSourceEnabled;
   setCfgName(c.hasConfig?c.config:'no config bound — open one →',c.hasConfig);
+  configBound=!!c.hasConfig;
+  canEdit=c.canEdit===true;
+  // The library opens before its first poll, so an editor's Review toggle appears from this read.
+  syncReviewAccess();
   setOrgBadge(c.actor,c.org,c.orgs);
   activeOrg=c.actor&&c.org?c.org:null;
   orgChoices=Array.isArray(c.orgs)?c.orgs:[];
@@ -557,7 +572,8 @@ async function loadConfig({skipOpenFs=false}={}){
   // its own lazy init too, so whichever of the two happens first, the other still lands.
   applyCaptureCapability();
   loadOrgs();
-  if(c.hasConfig){await loadShared()}else if(!skipOpenFs){openFs()}
+  if(c.hasConfig){await loadShared();}
+  else if(!skipOpenFs||CONFIG_VIEWS.has(document.querySelector('.toptab.active')?.dataset.view))openFs();
 }
 // Show which org this session acts as, next to the config it acts on (BE-0375). Both come from the
 // same boot read; the badge stays hidden unless the server named an identity, so a local or
@@ -656,7 +672,7 @@ $('#fsmodal').addEventListener('click',e=>{if(e.target===$('#fsmodal'))closeFs()
 // ---- Run-history label filter (BE-0404 unit 4) ----
 // A `serve` process binds one config at a time, so restarting it against a second config used to
 // leave both configs' runs interleaved in one history. Every run now records the config it ran, and
-// the Replay history, Stats, and Flaky all read one label's runs — by default the bound config's.
+// the evidence library, Stats, and Flaky all read one label's runs — by default the bound config's.
 // The switcher names the partitions the history actually holds plus an "all labels" entry, and stays
 // hidden while there is only one, so a single-config serve sees no control it has no use for.
 export const ALL_LABELS='*';
@@ -1023,8 +1039,8 @@ async function saveSettings(){
   if(provider==='ant')refreshAntLogin();
 }
 // ---- Settings modal: two tabs — the AI provider + API-key controls, and the scenario secrets ----
-// showSettingsTab mirrors the Replay view's showTab (serve.panels.mjs), scoped to the modal so the
-// two .tab idioms don't collide; the AI tab is the entry point openSettings resets to.
+// showSettingsTab is scoped to the modal so its .tab idiom collides with no other; the AI tab is the
+// entry point openSettings resets to.
 function showSettingsTab(name){
   document.querySelectorAll('#settingsmodal .tab').forEach(t=>t.classList.toggle('active',t.dataset.settab===name));
   $('#setpanel-ai').hidden=name!=='ai';$('#setpanel-secrets').hidden=name!=='secrets';$('#setpanel-server').hidden=name!=='server';

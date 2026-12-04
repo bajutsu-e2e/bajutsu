@@ -1,4 +1,4 @@
-"""Structural tests for the Evidence tab (BE-0545).
+"""Structural tests for the evidence library (BE-0554), which began as the Evidence tab (BE-0545).
 
 Modelled on the Orgs page's UI tests: the markup ships from the index and the JS ships as ES modules,
 so these pin the surface and the invariants the browser dogfood cannot reach. The report renders into
@@ -33,10 +33,26 @@ def _view(index: str) -> str:
     return found.group(0)
 
 
-def test_tab_sits_next_to_replay(tmp_path: Path) -> None:
+def test_the_library_is_the_first_screen(tmp_path: Path) -> None:
     (index,) = _fetch_many(tmp_path, "/")
-    tabs = re.findall(r'data-testid="(nav\.[a-z]+)">', index)
-    assert tabs.index("nav.evidence") == tabs.index("nav.replay") + 1
+    tabs = [t for t in re.findall(r'data-testid="(nav\.[a-z]+)">', index) if t != "nav.settings"]
+    assert tabs[0] == "nav.evidence"
+    assert '<main id="view-evidence" data-testid="view.evidence" data-pane="form">' in index
+    assert '<main id="view-record" data-testid="view.record" data-pane="form" hidden>' in index
+
+
+def test_the_replay_and_crawl_history_lists_moved_into_the_library(tmp_path: Path) -> None:
+    (index,) = _fetch_many(tmp_path, "/")
+    for gone in ('id="panel-history"', 'id="crawl-panel-history"', 'data-tab="crawlhistory"'):
+        assert gone not in index
+    view = _view(index)
+    for testid in (
+        "evidence.kind-runs",
+        "evidence.kind-crawls",
+        "evidence.crawls",
+        "evidence.actions",
+    ):
+        assert f'data-testid="{testid}"' in view
 
 
 def test_view_has_a_list_a_report_and_bulk_delete(tmp_path: Path) -> None:
@@ -55,23 +71,36 @@ def test_view_carries_no_run_control(tmp_path: Path) -> None:
 
 def test_module_is_served_and_lists_runs_read_only(tmp_path: Path) -> None:
     (module,) = _fetch_many(tmp_path, "/serve.evidence.mjs")
-    assert "'/api/runs'+labelParam('?')" in module
-    assert "readOnly:true" in module
+    assert "'/api/runs'+labels" in module
+    # The report is read-only unless review mode is on, and review mode needs the editor role.
+    assert "readOnly:!reviewOn()" in module
+    assert "function reviewOn(){return lib.review&&canEdit}" in module
     assert "evidence.history-error" in module  # a failed read is told apart from no runs
     assert "evidence.history-empty" in module
 
 
 def test_read_only_report_drops_triage_and_approve(tmp_path: Path) -> None:
     (panels,) = _fetch_many(tmp_path, "/serve.panels.mjs")
-    assert "ok===false&&!readOnly" in panels
+    assert "triage=!readOnly" in panels
+    assert "ok===false&&triage" in panels
     assert "if(readOnly)sh.querySelectorAll('.vapprove').forEach(b=>b.remove());" in panels
 
 
-def test_deep_link_opens_the_tab_without_the_config_dialog(tmp_path: Path) -> None:
+def test_the_boot_opens_the_library_without_the_config_dialog(tmp_path: Path) -> None:
     author, core = _fetch_many(tmp_path, "/serve.author.mjs", "/serve.core.mjs")
-    assert "get('tab')==='evidence'" in author
-    assert "loadConfig({skipOpenFs:_startsOnEvidence})" in author
-    assert "else if(!skipOpenFs){openFs()}" in core
+    assert "showView('evidence');" in author
+    assert "loadConfig({skipOpenFs:true})" in author
+    # A view that needs a config asks for one when it is entered instead.
+    assert "configBound===false&&CONFIG_VIEWS.has(name)" in core
+
+
+def test_the_embedded_report_reports_the_selected_step(tmp_path: Path) -> None:
+    (evidence,) = _fetch_many(tmp_path, "/serve.evidence.mjs")
+    # report.js is inlined into each report, so it is read from the package rather than served.
+    report = (Path(srv.__file__).parents[1] / "templates" / "report.js").read_text(encoding="utf-8")
+    assert "'bajutsu:step-select'" in report and "composed: true" in report
+    assert "addEventListener('bajutsu:step-select',onStepSelect)" in evidence
+    assert "embed:true" in evidence
 
 
 def test_following_and_making_share_urls_is_wired(tmp_path: Path) -> None:
@@ -88,3 +117,83 @@ def test_following_and_making_share_urls_is_wired(tmp_path: Path) -> None:
     assert author.index("takeReturnQuery(()=>sessionStorage") < author.index(
         "parseShareQuery(location.search)"
     )
+
+
+def test_the_library_tiles_its_three_panes(tmp_path: Path) -> None:
+    author, index = _fetch_many(tmp_path, "/serve.author.mjs", "/")
+    assert "{id:'view-evidence',def:{d:'row',k:['list','report','actions']" in author
+    # The action pane redraws an inner body, so the tiler's grip on the pane itself survives.
+    assert '<div class="evact-body" id="ev-actions">' in _view(index)
+
+
+def test_the_crawl_list_shares_the_bulk_bar(tmp_path: Path) -> None:
+    (evidence,) = _fetch_many(tmp_path, "/serve.evidence.mjs")
+    # Both lists wire the one bar, each through a view gated on the list on show.
+    assert evidence.count("...bulkControls(") == 2
+    assert "...bulkControls('crawls')" in evidence
+    assert "if(lib.kind===kind)fn(e)" in evidence
+    # A crawl has no comparison, so the Crawls list hides Compare alone, never the whole bar.
+    assert "$('#ev-compare').hidden=kind!=='runs'" in evidence
+    assert "$('#ev-bulk').hidden" not in evidence
+
+
+def test_an_open_triage_survives_a_redraw_of_the_action_pane(tmp_path: Path) -> None:
+    (evidence,) = _fetch_many(tmp_path, "/serve.evidence.mjs")
+    keep = evidence.index("pane.querySelector('#triagepanel:not([hidden])')")
+    assert "pane.dataset.run===lib.selected?" in evidence
+    assert keep < evidence.index("pane.innerHTML=h;\n  pane.dataset.run=lib.selected;")
+    assert "pane.querySelector('#triagepanel')?.replaceWith(open)" in evidence
+
+
+def test_triage_diagnoses_the_failing_scenarios_own_file(tmp_path: Path) -> None:
+    (evidence,) = _fetch_many(tmp_path, "/serve.evidence.mjs")
+    assert "scenario:triageSource(fs,m)" in evidence
+    assert "querySelector('.scnfile')" in evidence
+    assert "d.dataset.scenario===fs.dir" in evidence
+
+
+def test_a_viewer_sees_no_control_that_changes_stored_state(tmp_path: Path) -> None:
+    evidence, core = _fetch_many(tmp_path, "/serve.evidence.mjs", "/serve.core.mjs")
+    # serve.css is inlined into the index, so it is read from the package.
+    css = (Path(srv.__file__).parents[1] / "templates" / "serve.css").read_text(encoding="utf-8")
+    assert "$('#view-evidence').classList.toggle('noedit',!canEdit)" in evidence
+    for hidden in (".rowdel", "#ev-bulk-del", ".evcontinue"):
+        assert f"#view-evidence.noedit {hidden}" in css
+    assert 'class="bj-btn bj-btn-primary evcontinue" id="ev-act-continue"' in evidence
+    # The editor's toggle shows from the config read, before the first poll.
+    assert core.index("canEdit=c.canEdit===true;") < core.index("syncReviewAccess();")
+
+
+def test_a_cloned_step_row_selects_no_step(tmp_path: Path) -> None:
+    (evidence,) = _fetch_many(tmp_path, "/serve.evidence.mjs")
+    report = (Path(srv.__file__).parents[1] / "templates" / "report.js").read_text(encoding="utf-8")
+    # The video overlay clones rows outside any scenario; they dispatch nothing.
+    assert "var scn = row.closest('details.scn'); if(!scn) return;" in report
+    assert "!d.step||!d.scenario)return;" in evidence
+
+
+def test_a_comparison_names_its_scenario_in_the_address(tmp_path: Path) -> None:
+    (evidence,) = _fetch_many(tmp_path, "/serve.evidence.mjs")
+    pick = evidence.index("const pick=name&&names.includes(name)")
+    assert pick < evidence.index("setAddress({run:a,compare:b,scenario:pick||undefined})")
+
+
+def test_an_older_stored_report_still_finds_its_root(tmp_path: Path) -> None:
+    (panels,) = _fetch_many(tmp_path, "/serve.panels.mjs")
+    shim = panels.index("window.__bajutsuReportRoot=sh;")
+    assert shim < panels.index("document.body.appendChild(s);s.remove();")
+    assert panels.index("document.body.appendChild(s);s.remove();") < panels.index(
+        "delete window.__bajutsuReportRoot;"
+    )
+
+
+def test_review_follow_ups_stay_wired(tmp_path: Path) -> None:
+    """A library Triage never borrows Replay's form, select all re-reads Compare, and the badge is keyboard-reachable."""
+    evidence, panels, crawl = _fetch_many(
+        tmp_path, "/serve.evidence.mjs", "/serve.panels.mjs", "/serve.crawl.mjs"
+    )
+    assert "const fromForm=tri.root===document" in panels
+    assert "$('#ev-bulk-all').addEventListener('change',syncCompare)" in evidence
+    # One copy of the crash and flow link strip, shared with the Crawl tab.
+    assert "crawlArtifactLinks" in evidence and "function crawlLinks" not in evidence
+    assert "pastbadge.addEventListener('keydown'" in crawl

@@ -1,9 +1,9 @@
 /* Palette: the shared serve.themes.css token names, defined here with the report's own values so a
-   report opened from disk looks as before. The Evidence tab retargets :root to :host, so the
-   embedded copy keeps this palette too: its surfaces are literals, and inheriting a host theme's
-   ink onto them would pair mismatched light and dark (BE-0553 review). Following the active theme
-   comes with the embed mode of the evidence library item, which moves those surfaces to tokens. */
-:root{--ok:#0a7d33;--ng:#c0362c;--bg:#f6f6f8;--card:#fff;--line:#e4e4e7;--mut:#777;--fg:#1c1c1e}
+   report opened from disk looks as before. Every surface that pairs with --fg reads a token, and the
+   panels that remain literal (the dark code, log, and video bars) pair their own ink with them, so
+   a host theme never sets light ink on a light literal. The evidence library embeds the report
+   without this :root rule, and the tokens then inherit from the Web UI's theme (BE-0554). */
+:root{--ok:#0a7d33;--ng:#c0362c;--bg:#f6f6f8;--bg2:#fafafb;--card:#fff;--line:#e4e4e7;--mut:#777;--fg:#1c1c1e}
 *{box-sizing:border-box}
 body{font-family:-apple-system,system-ui,"Segoe UI",sans-serif;margin:0;background:var(--bg,#f6f6f8);color:var(--fg,#1c1c1e)}
 header{position:sticky;top:0;z-index:5;background:#1c1c1e;color:#fff;padding:.7rem 1.1rem;
@@ -27,7 +27,7 @@ header h1{font-size:1rem;margin:0;font-weight:600}
 .dev{font:600 .68rem/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em;
  color:#0f766e;background:#e6f6f3;border:1px solid #b9e6dd;border-radius:5px;padding:.1rem .35rem}
 .sdur{font:600 .68rem/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em;
- color:var(--mut,#777);background:#f1f1f3;border:1px solid var(--line,#e4e4e7);border-radius:5px;padding:.1rem .35rem}
+ color:var(--mut,#777);background:var(--bg2,#f1f1f3);border:1px solid var(--line,#e4e4e7);border-radius:5px;padding:.1rem .35rem}
 .ctl{margin-left:auto;display:flex;gap:.6rem;align-items:center;font-size:.82rem}
 .ctl label{display:flex;gap:.3rem;align-items:center;cursor:pointer}
 .hbtn{background:#3a3a3c;color:#fff;border:0;border-radius:6px;padding:.25rem .6rem;cursor:pointer;font:inherit;font-size:.8rem}
@@ -131,7 +131,7 @@ summary::-webkit-details-marker{display:none}
 /* Where inside a step's bar its action landed — the instant the row lights up at — drawn as a
    brighter notch so the lead-in the step spent reading the screen stays visible beside it. */
 .vmark-act{position:absolute;top:50%;width:2px;height:12px;margin-left:-1px;transform:translateY(-50%);
- background:#fff;border-radius:1px;box-shadow:0 0 0 1px rgba(0,0,0,.45);pointer-events:none}
+ background:var(--card,#fff);border-radius:1px;box-shadow:0 0 0 1px rgba(0,0,0,.45);pointer-events:none}
 .vmtip{position:absolute;bottom:calc(100% + 5px);left:50%;transform:translateX(-50%);
  background:#000;color:#fff;white-space:nowrap;font:600 .66rem -apple-system,system-ui,sans-serif;
  padding:.14rem .44rem;border-radius:5px;opacity:0;pointer-events:none;transition:opacity .12s;
@@ -190,7 +190,7 @@ tr.srow.playing{background:var(--lane-bg);box-shadow:inset 3px 0 0 var(--lane),0
 tr.srow[class*="lane-"] .tgt{border-color:var(--lane);box-shadow:inset 3px 0 0 var(--lane);padding-left:.55em}
 td.ev{white-space:nowrap}
 img.shot{height:52px;border:1px solid var(--line,#e4e4e7);border-radius:4px;vertical-align:middle;
- cursor:pointer;background:#fafafa}
+ cursor:pointer;background:var(--bg2,#fafafa)}
 .elnk{font-size:.78rem;margin-left:.4rem}
 .treebtn{font:inherit;font-size:.78rem;border:0;padding:0;background:transparent;color:#0a6cff;
  cursor:pointer;text-decoration:underline}
@@ -263,7 +263,7 @@ img.shot{height:52px;border:1px solid var(--line,#e4e4e7);border-radius:4px;vert
 /* Step-info band above the element table: the step's number, result/action badges and
    tokenized detail, cloned from the step's own row so the elements read in context. */
 .tv-step{flex:none;display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;
- padding:.45rem 2rem .45rem .7rem;border-bottom:1px solid var(--line,#e4e4e7);background:#fafafb}
+ padding:.45rem 2rem .45rem .7rem;border-bottom:1px solid var(--line,#e4e4e7);background:var(--bg2,#fafafb)}
 .tv-step[hidden]{display:none}
 .tv-stepnum{font:700 .78rem -apple-system,system-ui,sans-serif;color:var(--mut,#777)}
 .tv-stepdesc{font:.82rem/1.45 ui-monospace,Menlo,Consolas,monospace;color:var(--fg,#1c1c1e);word-break:break-word}
@@ -274,7 +274,7 @@ img.shot{height:52px;border:1px solid var(--line,#e4e4e7);border-radius:4px;vert
 .tv-shot{flex:none;align-self:flex-start}
 .tv-shotframe{position:relative;display:inline-block;line-height:0}
 .tv-shot img{display:block;width:auto;max-width:300px;max-height:72vh;border:1px solid var(--line,#e4e4e7);
- border-radius:6px;background:#fafafa}
+ border-radius:6px;background:var(--bg2,#fafafa)}
 /* Element list column: the table scrolls internally; the step-nav bar is pinned beneath it. */
 .tv-main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
 /* ◀ N/M ▶ step controls, centered below the element list and always visible. */
@@ -313,7 +313,7 @@ img.shot{height:52px;border:1px solid var(--line,#e4e4e7);border-radius:4px;vert
 .envsec .pretbl:last-child{margin-bottom:0}
 .tgtlbl{display:block;margin-bottom:.2rem;font:700 .74rem ui-monospace,Menlo,Consolas,monospace;color:var(--fg,#1c1c1e)}
 details.pre{margin-bottom:.6rem;border:1px solid var(--line,#e4e4e7);border-radius:8px;overflow:hidden}
-details.pre>summary{display:block;cursor:pointer;padding:.32rem .6rem;background:#fafafb;
+details.pre>summary{display:block;cursor:pointer;padding:.32rem .6rem;background:var(--bg2,#fafafb);
  font:700 .72rem -apple-system,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.05em;color:var(--mut,#777)}
 details.pre>summary::before{content:"▸";display:inline-block;margin-right:.4rem;color:var(--mut,#777);transition:transform .15s}
 details.pre[open]>summary::before{transform:rotate(90deg)}
@@ -529,7 +529,7 @@ details.nx>summary::-webkit-details-marker{display:none}
  background:var(--mut,#777);color:#fff;min-width:2.4rem;text-align:center}
 .nxs.ok{background:var(--ok,#0a7d33)} .nxs.ng{background:var(--ng,#c0362c)}
 .nxd{flex:none}
-.nxbody{padding:.15rem .6rem .55rem;border-top:1px solid var(--line,#e4e4e7);background:#fafafb}
+.nxbody{padding:.15rem .6rem .55rem;border-top:1px solid var(--line,#e4e4e7);background:var(--bg2,#fafafb)}
 .nxsec{margin-top:.5rem}
 .nxlbl{display:block;font:700 .66rem -apple-system,system-ui,sans-serif;text-transform:uppercase;
  letter-spacing:.04em;color:var(--mut,#777);margin-bottom:.22rem}
@@ -553,7 +553,7 @@ tr.xrow{cursor:pointer}
 tr.xrow:hover{background:#eef4ff}
 .xmark{display:inline-block;color:var(--mut,#777);transition:transform .15s}
 tr.xrow.open .xmark{transform:rotate(90deg)}
-tr.nxdetail>td{display:block;background:#fafafb;padding:.15rem .7rem .5rem}
+tr.nxdetail>td{display:block;background:var(--bg2,#fafafb);padding:.15rem .7rem .5rem}
 .nxtbl{border-collapse:collapse;width:100%;margin:0}
 .nxtbl td{border:0;padding:.05rem 0;vertical-align:top}
 .nxtbl td.nxk{color:var(--mut,#777);font:600 .76rem -apple-system,system-ui,sans-serif;
@@ -563,18 +563,18 @@ tr.nxdetail>td{display:block;background:#fafafb;padding:.15rem .7rem .5rem}
 a{color:#0a6cff}
 /* Visual regression: an interactive baseline-vs-actual comparator beneath a `visual`
    expectation, with swipe / onion / mix-blend (and the machine pixel-diff) modes. */
-tr.visrow>td{background:#fafafb}
+tr.visrow>td{background:var(--bg2,#fafafb)}
 .vstrip{display:flex;flex-wrap:wrap;gap:.7rem;align-items:flex-start}
 .vshot{margin:0;display:flex;flex-direction:column;gap:.2rem}
 .vshot figcaption{font:600 .7rem -apple-system,system-ui,sans-serif;color:var(--mut,#777);text-transform:uppercase;letter-spacing:.03em}
-.vshot img{display:block;max-width:160px;max-height:320px;border:1px solid var(--line,#e4e4e7);border-radius:6px;background:#fff}
+.vshot img{display:block;max-width:160px;max-height:320px;border:1px solid var(--line,#e4e4e7);border-radius:6px;background:var(--card,#fff)}
 .vcmp{max-width:340px}
 .vcmp-ctl{display:flex;align-items:center;gap:.5rem;margin-bottom:.4rem;flex-wrap:wrap}
 .vcmp-modes{display:flex;gap:.2rem}
-.vcmp-mode{font:600 .74rem -apple-system,system-ui,sans-serif;color:var(--mut,#777);background:#f1f1f3;border:1px solid var(--line,#e4e4e7);border-radius:5px;padding:.12rem .55rem;cursor:pointer}
+.vcmp-mode{font:600 .74rem -apple-system,system-ui,sans-serif;color:var(--mut,#777);background:var(--bg2,#f1f1f3);border:1px solid var(--line,#e4e4e7);border-radius:5px;padding:.12rem .55rem;cursor:pointer}
 .vcmp-mode.active{color:#fff;background:#0a6cff;border-color:#0a6cff}
 .vcmp-range{flex:1;min-width:90px;max-width:170px;accent-color:#0a6cff}
-.vcmp-stage{position:relative;display:inline-block;line-height:0;border:1px solid var(--line,#e4e4e7);border-radius:6px;overflow:hidden;background:#fff;touch-action:none}
+.vcmp-stage{position:relative;display:inline-block;line-height:0;border:1px solid var(--line,#e4e4e7);border-radius:6px;overflow:hidden;background:var(--card,#fff);touch-action:none}
 .vcmp-base{display:block;width:100%;max-height:440px;object-fit:contain}
 .vcmp-over,.vcmp-diff{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;mix-blend-mode:normal}
 .vcmp-diff{display:none}
@@ -589,7 +589,7 @@ tr.visrow>td{background:#fafafb}
 .vcmp.mode-diff .vcmp-diff{display:block}
 .vcmp-legend{margin-top:.3rem;font:.74rem -apple-system,system-ui,sans-serif;color:var(--mut,#777)}
 .vmeta{display:flex;align-items:center;gap:.6rem;margin-top:.5rem}
-.vbadge{font:600 .76rem -apple-system,system-ui,sans-serif;color:var(--mut,#777);background:#f1f1f3;border:1px solid var(--line,#e4e4e7);border-radius:5px;padding:.1rem .4rem}
+.vbadge{font:600 .76rem -apple-system,system-ui,sans-serif;color:var(--mut,#777);background:var(--bg2,#f1f1f3);border:1px solid var(--line,#e4e4e7);border-radius:5px;padding:.1rem .4rem}
 .vbadge.miss{color:#fff;background:var(--ng,#c0362c);border-color:var(--ng,#c0362c)}
 .vapprove{font:600 .8rem -apple-system,system-ui,sans-serif;color:#fff;background:var(--ok,#0a7d33);border:0;border-radius:6px;padding:.3rem .8rem;cursor:pointer}
 .vapprove:hover{filter:brightness(1.08)}
@@ -620,7 +620,7 @@ tr.visrow>td{background:#fafafb}
 /* Dark mode — flip the palette variables, then the hardcoded light backgrounds and the
    token text colors that need lightening on a dark surface. */
 @media (prefers-color-scheme: dark){
- :root{--bg:#17181a;--card:#202124;--line:#34353a;--mut:#9aa0a6;--fg:#e8eaed;--ok:#2ea043;--ng:#e5534b}
+ :root{--bg:#17181a;--bg2:#1b1c1f;--card:#202124;--line:#34353a;--mut:#9aa0a6;--fg:#e8eaed;--ok:#2ea043;--ng:#e5534b}
  header{background:#0d0e10}
  .drv{color:#9db8f0;background:#1b2433;border-color:#2c3a52}
  .dev{color:#7fded0;background:#11221f;border-color:#1f3d37}
@@ -662,3 +662,9 @@ tr.visrow>td{background:#fafafb}
 /* An http step's summary row (BE-0524): a link into the Network tab, then the body's start. */
 .nxjump{display:inline;border:0;background:none;padding:0;margin:0;font:inherit;color:inherit;cursor:pointer;border-bottom:1px dotted var(--mut,#777)}
 .httprow .nxpre{margin:4px 0 0}
+
+/* Embed mode (BE-0554): the evidence library's row already shows the run id, the verdict, and the
+   counts, so the embedded report drops them from its header. Set as a render option, never read
+   from the address. */
+.embed header h1,.embed header .stats{display:none}
+.embed header{position:static}

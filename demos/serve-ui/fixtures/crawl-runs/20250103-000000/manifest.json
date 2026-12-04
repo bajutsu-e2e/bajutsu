@@ -1,0 +1,45 @@
+{
+ "runId": "20250103-000000",
+ "ok": false,
+ "backend": "web",
+ "provenance": {
+  "scenarioHash": "sha256:fixture-checkout"
+ },
+ "scenarios": [
+  {
+   "scenario": "checkout",
+   "sid": "00-checkout",
+   "ok": false,
+   "steps": [
+    {
+     "index": 0,
+     "action": "tap",
+     "ok": true,
+     "duration_s": 0.6,
+     "reason": "",
+     "artifacts": [
+      {
+       "name": "00-checkout/step0/after.png",
+       "kind": "screenshot",
+       "provider": "screenshot"
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "action": "type",
+     "ok": false,
+     "duration_s": 10.0,
+     "reason": "Card number field not found",
+     "artifacts": [
+      {
+       "name": "00-checkout/step1/after.png",
+       "kind": "screenshot",
+       "provider": "screenshot"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

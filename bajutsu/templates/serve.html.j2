@@ -88,10 +88,11 @@
         <select class="projectsw" id="labelsw" data-testid="nav.label" aria-label="run-history label" hidden></select>
       </div>
       <div class="viewtabs">
-        <button class="toptab active" data-view="record" data-testid="nav.record">Record</button>
+        {#- Evidence (BE-0545): past runs and their reports, with nothing that runs a scenario. It is the
+            screen the Web UI opens on (BE-0554), so it leads the row. #}
+        <button class="toptab active" data-view="evidence" data-testid="nav.evidence">Evidence</button>
+        <button class="toptab" data-view="record" data-testid="nav.record">Record</button>
         <button class="toptab" data-view="replay" data-testid="nav.replay">Replay</button>
-        {#- Evidence (BE-0545): past runs and their reports, with nothing that runs a scenario. #}
-        <button class="toptab" data-view="evidence" data-testid="nav.evidence">Evidence</button>
         <button class="toptab" data-view="crawl" data-testid="nav.crawl">Crawl</button>
         <button class="toptab" data-view="author" data-testid="nav.author">Author</button>
         <button class="toptab" data-view="stats" data-testid="nav.stats">Stats</button>
@@ -112,7 +113,7 @@
 </header>
 
 <!-- ===== Record: author a scenario from a natural-language goal ===== -->
-<main id="view-record" data-testid="view.record" data-pane="form">
+<main id="view-record" data-testid="view.record" data-pane="form" hidden>
   <!-- Per-view switcher (shown only at the phone tier): brings one stacked pane to full width. -->
   <div class="viewswitch" role="tablist" data-testid="record.switch">
     <button class="vstab active" data-pane="form">Form</button>
@@ -226,10 +227,6 @@
   </div>
   <div class="left" data-pane="form">
     <div class="card">
-      <div class="tabs">
-        <button class="tab active" data-tab="run" data-testid="replay.tab-run">Run</button>
-        <button class="tab" data-tab="history" id="histtab" data-testid="replay.tab-history">History</button>
-      </div>
       <div class="panel" id="panel-run" data-testid="replay.panel-run">
         <label class="localonly">Scenario</label>
         <select id="scn" class="localonly" data-testid="replay.scenario"></select><div class="names localonly" id="names" data-testid="replay.scenario-info"></div>
@@ -287,21 +284,6 @@
             <span class="hint">Run in a visible Chromium window in slow-motion so you can watch each step, instead of the default headless browser. The window opens on the machine running <code>serve</code> (so this is for a local server).</span></label>
         </div>
       </div>
-      <div class="panel" id="panel-history" data-testid="replay.panel-history" hidden>
-        <div class="hhead"><span>Past runs</span><button class="refresh" id="refresh" title="refresh">&#8635;</button></div>
-        <!-- Drilldown filter (BE-0241): shown only when the Stats dashboard deep-linked here with a
-             run set; "clear" drops back to the full history. -->
-        <div class="histfilter" id="histfilter" data-testid="replay.history-filter" hidden><span id="histfilter-label"></span> · <button type="button" class="linklike" id="histfilter-clear">clear</button></div>
-        <!-- Bulk delete (BE-0239): shown whenever the list has rows; "select all" arms it, and the
-             per-row checkboxes feed the count. Delete stays disabled until at least one run is picked. -->
-        <div class="bulkbar" id="histbulk" data-testid="replay.bulk-bar" hidden>
-          <label class="bulksel"><input type="checkbox" id="histbulk-all" data-testid="replay.bulk-all"> select all</label>
-          <span class="bulkcount" id="histbulk-count"></span>
-          <button type="button" class="cfgbtn prjremove" id="histbulk-del" data-testid="replay.bulk-delete" disabled>Delete selected</button>
-          <button type="button" class="linklike" id="histbulk-clear" data-testid="replay.bulk-clear">clear</button>
-        </div>
-        <ul class="history" id="history"></ul>
-      </div>
     </div>
   </div>
   <div class="gutter" data-var="--rep-left" data-min="260" data-max="560"></div>
@@ -338,29 +320,66 @@
   <div class="report" id="report" data-testid="replay.report" data-pane="report"><div class="empty">Run a scenario to see its report here.</div></div>
 </main>
 
-<!-- ===== Evidence (BE-0545): read past runs. Deliberately carries no control that runs a scenario
-     or changes a baseline. Its JS ships as the serve.evidence.mjs ES module. ===== -->
-<main id="view-evidence" data-testid="view.evidence" data-pane="form" hidden>
+<!-- ===== Evidence (BE-0545): read past runs. Controls that change stored state appear for
+     editors alone, and Approve and Triage also need review mode. Its JS ships as the serve.evidence.mjs ES module. ===== -->
+<main id="view-evidence" data-testid="view.evidence" data-pane="form">
+  <!-- The evidence library (BE-0554): every stored run and crawl, the run's own report in the middle,
+       and what to do with the selected step on the right. Reading needs no bound config. -->
   <div class="viewswitch" role="tablist" data-testid="evidence.switch">
-    <button class="vstab active" data-pane="form">Runs</button>
+    <button class="vstab active" data-pane="form">Library</button>
     <button class="vstab" data-pane="report">Report</button>
+    <button class="vstab" data-pane="actions">Actions</button>
   </div>
   <div class="left" data-pane="form">
-    <div class="card">
-      <div class="panel">
-        <div class="hhead"><span>Past runs</span><button class="refresh" id="ev-refresh" data-testid="evidence.refresh" title="refresh">&#8635;</button></div>
-        <div class="bulkbar" id="ev-bulk" data-testid="evidence.bulk-bar" hidden>
-          <label class="bulksel"><input type="checkbox" id="ev-bulk-all" data-testid="evidence.bulk-all"> select all</label>
-          <span class="bulkcount" id="ev-bulk-count"></span>
-          <button type="button" class="cfgbtn prjremove" id="ev-bulk-del" data-testid="evidence.bulk-delete" disabled>Delete selected</button>
-          <button type="button" class="linklike" id="ev-bulk-clear" data-testid="evidence.bulk-clear">clear</button>
+    <div class="card evlib">
+      <div class="hhead">
+        <span class="evkinds" role="tablist" aria-label="What to list">
+          <button type="button" class="bj-tab is-active" data-kind="runs" data-testid="evidence.kind-runs">Runs</button>
+          <button type="button" class="bj-tab" data-kind="crawls" data-testid="evidence.kind-crawls">Crawls</button>
+        </span>
+        <span class="evhead-ctl">
+          <label class="bj-check evreview" id="ev-review-wrap" title="Show Triage and Approve as baseline, which change stored state" hidden><input type="checkbox" id="ev-review" data-testid="evidence.review-mode"> Review mode</label>
+          <button class="refresh" id="ev-refresh" data-testid="evidence.refresh" title="refresh">&#8635;</button>
+        </span>
+      </div>
+      <div class="evfilters" id="ev-filters" data-testid="evidence.filters">
+        <input class="bj-input evsearch" id="ev-search" data-testid="evidence.search" type="search" placeholder="Search runs, scenarios, steps" aria-label="Search runs">
+        <div class="evchips" role="group" aria-label="Verdict">
+          <button type="button" class="bj-chip" data-filter="verdict" data-value="fail" data-testid="evidence.filter-fail">failed</button>
+          <button type="button" class="bj-chip" data-filter="verdict" data-value="pass" data-testid="evidence.filter-pass">passed</button>
         </div>
-        <ul class="history" id="ev-list" data-testid="evidence.history"><li class="muted">Loading…</li></ul>
+        <div class="evchips" role="group" aria-label="Evidence">
+          <button type="button" class="bj-chip" data-filter="evidence" data-value="video" data-testid="evidence.filter-video">video</button>
+          <button type="button" class="bj-chip" data-filter="evidence" data-value="network" data-testid="evidence.filter-network">network</button>
+          <button type="button" class="bj-chip" data-filter="evidence" data-value="deviceLog" data-testid="evidence.filter-log">log</button>
+          <button type="button" class="bj-chip" data-filter="evidence" data-value="crash" data-testid="evidence.filter-crash">crash</button>
+        </div>
+        <div class="evchips" role="group" aria-label="Time">
+          <button type="button" class="bj-chip" data-filter="since" data-value="24h" data-testid="evidence.filter-24h">24h</button>
+          <button type="button" class="bj-chip" data-filter="since" data-value="7d" data-testid="evidence.filter-7d">7 days</button>
+          <button type="button" class="bj-chip" data-filter="since" data-value="30d" data-testid="evidence.filter-30d">30 days</button>
+        </div>
+        <div class="evchips" role="group" aria-label="Platform" id="ev-platforms" data-testid="evidence.platforms"></div>
+      </div>
+      <!-- Drilldown filter (BE-0241): a Stats link or a run-set link names the runs to list; "clear"
+           drops back to the whole library. -->
+      <div class="histfilter" id="ev-drill" data-testid="evidence.drilldown" hidden><span id="ev-drill-label"></span> · <button type="button" class="linklike" id="ev-drill-clear" data-testid="evidence.drilldown-clear">clear</button></div>
+      <div class="bulkbar" id="ev-bulk" data-testid="evidence.bulk-bar" hidden>
+        <label class="bulksel"><input type="checkbox" id="ev-bulk-all" data-testid="evidence.bulk-all"> select all</label>
+        <span class="bulkcount" id="ev-bulk-count"></span>
+        <button type="button" class="bj-btn bj-btn-default" id="ev-compare" data-testid="evidence.compare" disabled title="Tick two runs of one scenario to compare them">Compare</button>
+        <button type="button" class="cfgbtn prjremove" id="ev-bulk-del" data-testid="evidence.bulk-delete" disabled>Delete selected</button>
+        <button type="button" class="linklike" id="ev-bulk-clear" data-testid="evidence.bulk-clear">clear</button>
+      </div>
+      <div class="panel">
+        <ul class="history evlist" id="ev-list" data-testid="evidence.history"><li class="muted">Loading…</li></ul>
+        <ul class="history evlist" id="ev-crawls" data-testid="evidence.crawls" hidden></ul>
       </div>
     </div>
   </div>
   <div class="gutter" data-var="--ev-left" data-min="260" data-max="640"></div>
-  <div class="report" id="ev-report" data-testid="evidence.report" data-pane="report"><div class="empty">Pick a run to read its report here.</div></div>
+  <div class="report evcenter" data-pane="report"><div class="evbody" id="ev-report" data-testid="evidence.report"><div class="empty">Pick a run to read its report here.</div></div></div>
+  <aside class="card evactions" data-testid="evidence.actions" data-pane="actions"><div class="evact-body" id="ev-actions"><div class="empty muted">Pick a run, then a step in its report.</div></div></aside>
 </main>
 
 <!-- ===== Crawl: explore the app breadth-first and map its screens live ===== -->
@@ -375,10 +394,6 @@
     <!-- Claude-reachability gate (BE-0101); see the record view above. -->
     <div class="ai-gate" id="crawl-aigate" data-testid="crawl.ai-gate" hidden></div>
     <div class="card">
-      <div class="tabs">
-        <button class="tab active" data-tab="crawlform" data-testid="crawl.tab-form">Form</button>
-        <button class="tab" data-tab="crawlhistory" id="crawl-histtab" data-testid="crawl.tab-history">History</button>
-      </div>
       <div class="panel" id="panel-crawl">
         <label>Target</label><select id="crawl-target" data-testid="crawl.target"></select>
         <div class="row" style="align-items:flex-end">
@@ -407,19 +422,6 @@
         <button class="stop" id="crawl-stop" hidden>Stop</button>
         <div class="status" id="crawl-status"></div>
       </div>
-      <!-- History (BE-0180): past crawls, keyed on the screenmap.json each one streams. Selecting one
-           reopens its screen map read-only via the existing loadGraph — no re-crawl, no verdict. -->
-      <div class="panel" id="crawl-panel-history" data-testid="crawl.panel-history" hidden>
-        <div class="hhead"><span>Past crawls</span><button class="refresh" id="crawl-refresh" title="refresh">&#8635;</button></div>
-        <!-- Bulk delete (BE-0239): mirrors the Replay history bulk bar. -->
-        <div class="bulkbar" id="crawlbulk" data-testid="crawl.bulk-bar" hidden>
-          <label class="bulksel"><input type="checkbox" id="crawlbulk-all" data-testid="crawl.bulk-all"> select all</label>
-          <span class="bulkcount" id="crawlbulk-count"></span>
-          <button type="button" class="cfgbtn prjremove" id="crawlbulk-del" data-testid="crawl.bulk-delete" disabled>Delete selected</button>
-          <button type="button" class="linklike" id="crawlbulk-clear" data-testid="crawl.bulk-clear">clear</button>
-        </div>
-        <ul class="history" id="crawl-history" data-testid="crawl.history"></ul>
-      </div>
     </div>
   </div>
   <div class="card crawl-graph-panel" data-pane="graph">
@@ -427,7 +429,7 @@
       <span class="ttl">Screen map</span>
       <span class="crawlcounts" id="crawl-counts"></span>
       <!-- Shown only while a historical run is open (BE-0180), to keep a past map from reading as live. -->
-      <span class="pastbadge" id="crawl-pastbadge" data-testid="crawl.past-badge" hidden></span>
+      <span class="pastbadge" id="crawl-pastbadge" data-testid="crawl.past-badge" role="button" tabindex="0" title="Leave the past crawl and return to the live form" hidden></span>
       <!-- Continue a past run's remaining frontier (BE-0181): shown for an open past run that still has
            untried operations. Clicking it leaves the read-only history view and continues exploring live. -->
       <button class="pastcontinue" id="crawl-continue" data-testid="crawl.continue" hidden></button>

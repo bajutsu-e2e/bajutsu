@@ -105,24 +105,19 @@ def test_metrics_separates_a_failed_read_from_an_empty_comparison(tmp_path: Path
 
 
 def test_history_separates_a_failed_read_from_an_empty_history(tmp_path: Path) -> None:
-    text = _fetch(tmp_path, "/serve.panels.mjs")
-    assert 'data-testid="replay.history-error"' in text
-    assert (
-        "'no runs yet'" in text
-    )  # still the copy for a genuinely empty history, not for a failure
-    # The bare assignment, distinct from the success path's `'History'+(runs.length?…)`: a failed
-    # read drops the tab's stale "(N)" rather than advertising a count nothing on screen backs.
-    assert "tab.textContent='History';" in _fn_body(text, "async function loadHistory(")
+    text = _fetch(tmp_path, "/serve.evidence.mjs")
+    body = _fn_body(text, "async function loadEvidence(")
+    assert 'data-testid="evidence.history-error"' in body
+    assert "evidence.history-empty" in text  # still the copy for a genuinely empty history
 
 
 def test_crawl_history_separates_a_failed_read_from_an_empty_history(tmp_path: Path) -> None:
     """The Crawl history is the same surface class as the Replay one — same `wireHistoryList` wiring,
     same placeholder — so it separates the two states the same way, rather than leaving the sibling
     list contradicting the rule."""
-    text = _fetch(tmp_path, "/serve.crawl.mjs")
-    assert 'data-testid="crawl.history-error"' in text
-    assert ">no crawls yet<" in text  # still the copy for a genuinely empty history
-    assert "tab.textContent='History';" in _fn_body(text, "async function loadCrawlHistory(")
+    text = _fetch(tmp_path, "/serve.evidence.mjs")
+    assert 'data-testid="evidence.crawls-error"' in _fn_body(text, "async function loadEvidence(")
+    assert "evidence.crawls-empty" in text  # still the copy for a genuinely empty history
 
 
 def test_coverage_run_picker_reports_a_failed_read(tmp_path: Path) -> None:

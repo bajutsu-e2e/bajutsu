@@ -513,9 +513,9 @@ def test_a_viewer_key_cannot_write_where_no_role_is_named(
     monkeypatch: pytest.MonkeyPatch, method: str
 ) -> None:
     # `required_role` answers None for this path under both verbs.
-    _open_routes(monkeypatch, (method, "/api/triage"))
-    assert gate.forbidden_for_api_key(method, "/api/triage", role="viewer")
-    assert not gate.forbidden_for_api_key(method, "/api/triage", role="editor")
+    _open_routes(monkeypatch, (method, "/api/lint"))
+    assert gate.forbidden_for_api_key(method, "/api/lint", role="viewer")
+    assert not gate.forbidden_for_api_key(method, "/api/lint", role="editor")
 
 
 def test_a_key_with_no_role_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:

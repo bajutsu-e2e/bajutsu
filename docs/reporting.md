@@ -639,6 +639,31 @@ recording then returns to its own player.
 
 Device Log / App Trace remain separate tabs.
 
+### Embedded in the Web UI
+
+The Web UI's [Evidence](web-ui.md#evidence--the-library-of-past-runs-and-crawls) tab shows
+`report.html` in its middle pane
+([BE-0554](../roadmaps/BE-0554-serve-web-ui-evidence-library/BE-0554-serve-web-ui-evidence-library.md)).
+The embedded report keeps every tab and control of the page on disk. Three parts differ:
+
+| Part | Embedded behavior |
+|---|---|
+| Header | The run title and the summary counts stay hidden, since the run's row already shows them. |
+| Palette | The report drops its own palette and takes the Web UI theme's custom properties. Its dark accents follow the theme, not the operating system. |
+| Step rows | Clicking a step row tells the page which step you chose. The page then updates its action pane and its address. |
+
+The step choice travels as a `bajutsu:step-select` event. The event carries three facts:
+
+- the scenario's evidence directory;
+- the step id, as `<phase>-<index>`;
+- whether the step passed.
+
+The page sets embedding as a render option, not as a query parameter. An address thus cannot
+restyle a report. Two reports can share one page, as the tab's run comparison does. Each report's
+script finds its own copy of the report.
+
+The **Approve as baseline** button appears in the embedded report in the tab's review mode alone.
+
 ## Runs that device conditions form
 
 A target may declare device conditions under `runsOn`

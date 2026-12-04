@@ -15,7 +15,7 @@ scenarios:
   - name: the theme picker reflects the OS scheme
     description: The picker renders in the header and reads daylight, the light built-in, following the (light) OS preference.
     steps:
-      - wait: { for: { id: view.record }, timeout: 10 }
+      - wait: { for: { id: view.evidence }, timeout: 10 }
     expect:
       - value: { sel: { id: nav.theme-picker }, equals: daylight }   # follows the (light) OS preference
 
@@ -24,7 +24,7 @@ scenarios:
       Selecting a theme by option value drives the native <select> and the picker reflects the pick,
       in both directions — proving the switch is deterministic regardless of scenario order.
     steps:
-      - wait: { for: { id: view.record }, timeout: 10 }
+      - wait: { for: { id: view.evidence }, timeout: 10 }
       - selectOption: { sel: { id: nav.theme-picker }, option: midnight }
       - assert:
           - value: { sel: { id: nav.theme-picker }, equals: midnight }   # switched to the dark built-in

@@ -12,8 +12,11 @@ function parseShareQuery(search){
   const run=q.get('run')||'';
   if(q.get('tab')!=='evidence'||!RUN_ID.test(run))return null;
   const scenario=q.get('scenario')||null;
-  // A step is numbered within one scenario, so it names nothing on its own.
-  return {run,scenario,step:scenario&&q.get('step')||null,org:q.get('org')||null};
+  // A step is numbered within one scenario, so it names nothing on its own. `compare` names a second
+  // run to align with `run` step by step (BE-0554), checked like a run id since it is fetched too.
+  const compare=q.get('compare')||'';
+  return {run,scenario,step:scenario&&q.get('step')||null,org:q.get('org')||null,
+    compare:RUN_ID.test(compare)?compare:null};
 }
 
 // The group a run-set link (?tab=history&group=…) names, or null. Checked like a run id, since the
@@ -24,10 +27,11 @@ function parseGroupQuery(search){
   return q.get('tab')==='history'&&RUN_ID.test(group)?group:null;
 }
 
-function shareQuery({run,scenario,step,org}){
+function shareQuery({run,scenario,step,org,compare}){
   const q=new URLSearchParams({tab:'evidence',run});
   if(scenario)q.set('scenario',scenario);
   if(scenario&&step)q.set('step',step);
+  if(compare)q.set('compare',compare);
   if(org)q.set('org',org);
   return '?'+q.toString();
 }

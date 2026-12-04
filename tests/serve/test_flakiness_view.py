@@ -104,6 +104,8 @@ def test_render_html_is_self_contained_with_links() -> None:
     # Rows link to the representative passing / failing runs' evidence.
     assert "/runs/20260101-000000/report.html" in html
     assert "/runs/20260102-000000/report.html" in html
+    # A row with both runs opens them side by side in the evidence library (BE-0554).
+    assert "/?tab=evidence&amp;run=20260101-000000&amp;compare=20260102-000000" in html
     # New-tab evidence links carry rel="noopener", like every other target="_blank" in the codebase.
     assert 'target="_blank" rel="noopener"' in html
     assert 'target="_blank">' not in html

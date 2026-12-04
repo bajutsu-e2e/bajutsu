@@ -102,6 +102,7 @@ def test_http_serves_each_js_module(tmp_path: Path) -> None:
             "serve.components.mjs": "const CATALOG",  # the component catalog (BE-0553)
             "serve.design.mjs": "function loadDesign",  # the Design tab (BE-0553)
             "serve.share.mjs": "function parseShareQuery",  # share URLs (BE-0544)
+            "serve.compare.mjs": "function compareRuns",  # the evidence library logic (BE-0554)
             "serve.author.mjs": "function initTiling",  # layout + Author + boot
         }
         assert set(markers) == set(srv.handler._JS_MODULES)  # every served module is covered here
@@ -187,22 +188,22 @@ def test_http_index_carries_responsive_layout(tmp_path: Path) -> None:
 
 
 def test_http_index_carries_crawl_history_markup(tmp_path: Path) -> None:
-    """The Crawl tab ships the history affordance (BE-0180): the Form/History sub-tabs, the list
-    container, the read-only "past crawl" badge, and the crash/flow links strip ship as markup in the
-    index; the JS wired to /api/crawl/runs ships in the crawl module. Structural facts only."""
+    """Past crawls (BE-0180) are listed in the evidence library (BE-0554); the Crawl tab keeps the
+    read-only "past crawl" badge and the crash/flow links strip for a past crawl opened there.
+    Structural facts only."""
     scn_dir, cfg, runs = project(tmp_path)
     server, port = _serve(
         srv.ServeState(scenarios_dir=scn_dir, config=cfg, runs_dir=runs, cwd=tmp_path)
     )
     try:
         text = _get(port, "/")[1].decode("utf-8")
-        assert 'id="crawl-histtab"' in text and 'data-tab="crawlhistory"' in text
-        assert 'id="crawl-history"' in text  # the list container
+        assert 'id="ev-crawls"' in text  # the list container, in the library
         assert 'id="crawl-pastbadge"' in text  # read-only framing badge
         assert 'id="crawl-artifacts"' in text  # crash/flow links strip
         # The crawl module fetches the crawl-specific listing and reuses the existing graph render path.
         crawl_js = _get(port, "/serve.crawl.mjs")[1].decode("utf-8")
-        assert "/api/crawl/runs" in crawl_js and "viewCrawlRun" in crawl_js
+        evidence_js = _get(port, "/serve.evidence.mjs")[1].decode("utf-8")
+        assert "/api/crawl/runs" in evidence_js and "function openPastCrawl" in crawl_js
     finally:
         server.shutdown()
         server.server_close()

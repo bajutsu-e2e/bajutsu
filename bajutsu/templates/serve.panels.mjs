@@ -6,10 +6,10 @@
 // `state` object rather than module-level lets, since more than one module writes it.
 import {
   $, esc, getJSON, isFetchError, FETCH_ERROR, postJSON, setStatus, setBusy, streamJob, cancelJob, appendLine, startJob,
-  openModal, closeModal, renderGradeBadge, setCfgName, closeFs, loadShared, loadScenarios, loadSims, refreshLegGate,
+  openModal, closeModal, showView, renderGradeBadge, setCfgName, closeFs, loadShared, loadScenarios, loadSims, refreshLegGate,
   state, scnFiles, aiAvailable,
-  restoreRun, purgeRun, wireHistoryList, retentionDays, labelParam, loadLabels, setLabelChoice, copyShareLink,
-  ALL_LABELS} from './serve.core.mjs';
+  restoreRun, purgeRun, retentionDays, labelParam, loadLabels, setLabelChoice, copyShareLink,
+} from './serve.core.mjs';
 import {replayCodegen} from './serve.author.mjs';
 import {fanOut, dispatchRunSet} from './serve.runset.mjs';
 import {loadEvidence} from './serve.evidence.mjs';
@@ -219,11 +219,10 @@ function runDone(j){
   if(j.cancelled)setStatus($('#status'),'cancelled','ng');
   else setStatus($('#status'),j.ok?'PASS':'FAIL', j.ok?'ok':'ng');
   if(j.runId)setReport(j.runId,j.ok);
-  loadHistory();
 }
 // Show a run's report inline (no iframe): render report.html into a shadow root so its CSS/JS stay
 // isolated, plus an "open full report ↗" link to view it as its own page. report.js is root-aware
-// (window.__bajutsuReportRoot), so its queries + delegated listeners run against the shadow root.
+// (its script names its host), so its queries + delegated listeners run against the shadow root.
 function setReport(id,ok,repSel){
   state.selectedRun=id;
   return renderRunReport($(repSel||'#report'),id,{ok});
@@ -232,14 +231,19 @@ function setReport(id,ok,repSel){
 // `readOnly` leaves out the two controls that change stored state: Triage (it can apply a fix and
 // re-run) and the report's "Approve as baseline". This is screen layout, not access control — the
 // server keeps enforcing roles on both routes.
+// `embed` is the evidence library's mode (BE-0554): the report drops the header items its row
+// already shows and takes its palette from the Web UI's theme. It is a render option, never a query
+// parameter, so an address cannot restyle a report.
 // Resolves to the report's shadow root, or null when there is no report to show.
-async function renderRunReport(rep,id,{ok,readOnly=false}){
-  // Offer "Triage" only on a failed run — the "why did this fail?" the Replay/History view asks
-  // right where the red report is (BE-0147). A passed run has nothing to diagnose.
-  const offerTriage=ok===false&&!readOnly;
+// `triage` puts the Triage button in the report's bar; the library offers it from its action pane
+// instead, so it turns this off while letting review mode keep "Approve as baseline".
+async function renderRunReport(rep,id,{ok,readOnly=false,embed=false,triage=!readOnly}){
+  // Offer "Triage" only on a failed run — the "why did this fail?" Replay asks right where the red
+  // report is (BE-0147). A passed run has nothing to diagnose.
+  const offerTriage=ok===false&&triage;
   const triageBtn=offerTriage?`<button class="repbtn" id="triagebtn" data-testid="replay.triage">🔧 Triage</button>`:'';
   // The triage panel's ids are singletons, so a read-only copy must not duplicate them.
-  const triagePanel=readOnly?'':'<div class="triagepanel" id="triagepanel" data-testid="replay.triage-panel" hidden></div>';
+  const triagePanel=offerTriage?'<div class="triagepanel" id="triagepanel" data-testid="replay.triage-panel" hidden></div>':'';
   // Replay's #report IS its tiled panel, so the drag grip (.tile-grip) and size readout (.tile-size)
   // are direct children the tiling engine owns. innerHTML would wipe them, and the grip — created
   // once at init, unlike the rebuild-healed .tile-size — would never return, leaving the report panel
@@ -265,22 +269,53 @@ async function renderRunReport(rep,id,{ok,readOnly=false}){
   }
   catch(e){host.textContent='report unavailable';return null;}
   // No <base> inside a shadow root, so resolve the report's relative asset URLs against its run dir.
-  html=html.replace(/\b(src|href|poster)="(?!https?:|data:|\/|#)([^"]*)"/g,`$1="/runs/${id}/$2"`);
+  html=html.replace(/\b(src|href|poster)="(?!https?:|data:|\/|#)([^"]*)"/g,`$1="/runs/${esc(encodeURIComponent(id))}/$2"`);
   const doc=new DOMParser().parseFromString(html,'text/html');
   const scr=doc.querySelector('script'),js=scr?scr.textContent:'';
   doc.querySelectorAll('script').forEach(s=>s.remove());
+  let css=((doc.querySelector('style')||{}).textContent||'');
+  // Embedded, the report defines no palette of its own: the custom properties inherit into the
+  // shadow root from the Web UI's theme, and its dark accents follow the theme's kind, not the OS.
+  if(embed)css=css.replace(/:root\{--[^}]*\}/g,'').replace(SCHEME_MQ,'@media '+schemeMedia());
   // :root vars and the body rule don't match inside a shadow root → retarget them to :host.
-  let css=((doc.querySelector('style')||{}).textContent||'').replace(/:root/g,':host')
-    .replace(/(^|[\s,>}])body([\s{])/g,'$1:host$2');
+  css=css.replace(/:root/g,':host').replace(/(^|[\s,>}])body([\s{])/g,'$1:host$2');
+  host.id='rephost-'+(++reportHosts);
   const sh=host.attachShadow({mode:'open'});
-  sh.innerHTML=`<style>:host{display:block}\n${css}</style><div data-run-id="${esc(id)}">${doc.body.innerHTML}</div>`;
+  sh.innerHTML=`<style>:host{display:block}\n${css}</style><div data-run-id="${esc(id)}"${embed?' class="embed"':''}>${doc.body.innerHTML}</div>`;
   if(readOnly)sh.querySelectorAll('.vapprove').forEach(b=>b.remove());
-  window.__bajutsuReportRoot=sh;                 // report.js reads this to scope to the shadow root
-  // A <script> inside a shadow root doesn't execute, so run it from the document (it still targets
-  // the shadow via window.__bajutsuReportRoot); inline scripts run synchronously, so remove it after.
-  const s=document.createElement('script');s.textContent=js;document.body.appendChild(s);s.remove();
+  // A <script> inside a shadow root doesn't execute, so run it from the document. It names its host,
+  // where report.js finds this shadow root, so two reports on one page share no global; inline
+  // scripts run synchronously, so remove it after.
+  const s=document.createElement('script');s.dataset.reportRoot=host.id;s.textContent=js;
+  // A report.html stored before BE-0554 still finds its root through this global; the current
+  // report.js ignores it. The script runs synchronously, so the global lives for that run alone.
+  window.__bajutsuReportRoot=sh;
+  document.body.appendChild(s);s.remove();
+  delete window.__bajutsuReportRoot;
   return sh;
 }
+// Each rendered report's host gets its own id, which its script names (BE-0554).
+let reportHosts=0;
+// The report's dark accents sit in one OS media query. An embedded copy swaps it for `all` or
+// `not all` by the active theme's kind, and swaps again when the theme changes.
+const SCHEME_MQ=/@media \(prefers-color-scheme: dark\)/g;
+function themeIsDark(){
+  const t=document.documentElement.getAttribute('data-theme');
+  const hit=(Array.isArray(window.__bajutsuThemes)?window.__bajutsuThemes:[]).find(x=>x.id===t);
+  return hit?hit.kind!=='light':!matchMedia('(prefers-color-scheme: light)').matches;
+}
+function schemeMedia(){return themeIsDark()?'all':'not all'}
+document.addEventListener('bajutsu:theme',()=>{
+  document.querySelectorAll('.rephost').forEach(h=>{
+    const embedded=h.shadowRoot&&h.shadowRoot.querySelector(':scope>div.embed');
+    if(!embedded)return;
+    for(const sheet of h.shadowRoot.styleSheets)for(const rule of sheet.cssRules){
+      if(!(rule instanceof CSSMediaRule))continue;
+      const media=rule.media.mediaText;
+      if(media==='all' || media==='not all')rule.media.mediaText=schemeMedia();
+    }
+  });
+});
 // Render a self-contained report page (no scripts, no relative assets) into a host's shadow root so
 // its inline CSS stays isolated — only retarget its :root/body rules to :host. Reusing the host's
 // shadow root is idempotent, so a refresh replaces the previous content in place. Shared by the Stats
@@ -310,37 +345,46 @@ function renderReportInShadow(host,html,opts){
 // and fully deterministic; Claude is opt-in and only investigates — no LLM ever decides pass/fail.
 // A proposed fix is previewed as a diff and written only on an explicit click, through the same
 // validated scenario-save path the editor uses. The run's verdict is read back, never recomputed. ----
-function openTriage(id){
-  const panel=$('#triagepanel');panel.hidden=false;
+// Where the triage panel lives and what it diagnoses. Replay's report reads the target and scenario
+// from its Run selectors at Diagnose time; the evidence library (BE-0554) passes the run's own and
+// draws the panel in its action pane. One triage job runs at a time, so one context is enough.
+let tri={root:document,target:null,scenario:null};
+const tq=sel=>tri.root.querySelector(sel);
+function openTriage(id,ctx={}){
+  tri={root:ctx.root||document,target:ctx.target||null,scenario:ctx.scenario||null};
+  const panel=tq('#triagepanel');panel.hidden=false;
   panel.innerHTML=`<div class="triagebar"><span class="triagetitle">Triage</span>`
     +`<label class="triage-aiopt" title="Diagnose with Claude instead of the built-in rules"><input type="checkbox" id="triage-ai" data-testid="replay.triage-ai"${aiAvailable?'':' disabled'}> Claude</label>`
     +`<button class="repbtn" id="triage-go" data-idle="Diagnose" data-testid="replay.triage-go">Diagnose</button>`
     +`<button class="stop" id="triage-stop" data-testid="replay.triage-stop" hidden>Stop</button></div>`
     +`<pre class="triagelog" id="triage-log" data-testid="replay.triage-log" hidden></pre>`
     +`<div class="triageresult" id="triage-result" data-testid="replay.triage-result"></div>`;
-  $('#triage-go').addEventListener('click',()=>runTriage(id));
-  $('#triage-stop').addEventListener('click',()=>cancelJob(state.triageJobId,$('#triage-stop')));
+  tq('#triage-go').addEventListener('click',()=>runTriage(id));
+  tq('#triage-stop').addEventListener('click',()=>cancelJob(state.triageJobId,tq('#triage-stop')));
 }
 async function runTriage(id){
-  const go=$('#triage-go'),stop=$('#triage-stop'),log=$('#triage-log'),res=$('#triage-result');
+  const go=tq('#triage-go'),stop=tq('#triage-stop'),log=tq('#triage-log'),res=tq('#triage-result');
   res.innerHTML='';log.textContent='';log.hidden=false;
   setBusy(go,stop,true,'Diagnosing…');
   // Capture the scenario source now (target + path) so Apply writes to the file that was
   // diagnosed, even if the user changes the Run-tab selectors while triage is streaming.
-  const target=$('#target').value,scenario=$('#scn').value,ai=$('#triage-ai').checked||undefined;
+  // The form's selectors are Replay's own. A library triage carries the run's own pair and must not
+  // borrow them, or Apply would patch whichever scenario the form happens to hold (BE-0554).
+  const fromForm=tri.root===document;
+  const target=tri.target||(fromForm?$('#target').value:''),scenario=tri.scenario||(fromForm?$('#scn').value:''),ai=tq('#triage-ai').checked||undefined;
   let r;try{r=await fetch('/api/triage',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({runId:id,target,scenario,ai})})}catch(e){r=null}
   const d=r&&r.ok?await r.json():{error:r?('HTTP '+r.status):'request failed'};
   if(!r||!r.ok||d.error){setBusy(go,stop,false);res.innerHTML=`<div class="triageerr">${esc(d.error||'triage failed')}</div>`;return}
   state.triageJobId=d.jobId;
   // A triage job waits in the queue for a worker (BE-0449), so the panel says why while none can take it.
-  streamJob(d.jobId,line=>{const l=$('#triage-log');if(l)appendLine(l,line)},j=>triageDone(id,target,scenario,j),null,
-    n=>{const el=$('#triage-result');if(el)el.innerHTML=n?`<div class="triagefix muted" data-testid="replay.triage-notice">${esc(n)}</div>`:''});
+  streamJob(d.jobId,line=>{const l=tq('#triage-log');if(l)appendLine(l,line)},j=>triageDone(id,target,scenario,j),null,
+    n=>{const el=tq('#triage-result');if(el)el.innerHTML=n?`<div class="triagefix muted" data-testid="replay.triage-notice">${esc(n)}</div>`:''});
 }
 function triageDone(id,target,scenario,j){
   state.triageJobId=null;
-  const res=$('#triage-result');if(!res)return;  // the panel was torn down (user navigated away)
-  setBusy($('#triage-go'),$('#triage-stop'),false);
+  const res=tq('#triage-result');if(!res)return;  // the panel was torn down (user navigated away)
+  setBusy(tq('#triage-go'),tq('#triage-stop'),false);
   if(j.cancelled){res.innerHTML='<div class="triageerr">cancelled</div>';return}
   if(!j.ok){res.innerHTML='<div class="triageerr">triage failed — see the log above.</div>';return}
   loadTriageResult(id,target,scenario);
@@ -350,12 +394,12 @@ function triageDone(id,target,scenario,j){
 // say so rather than leaving the panel blank.
 async function loadTriageResult(id,target,scenario){
   let d;try{const r=await fetch(`/runs/${encodeURIComponent(id)}/triage.json`);d=r.ok?await r.json():null}catch(e){d=null}
-  const res=$('#triage-result');if(!res)return;
+  const res=tq('#triage-result');if(!res)return;
   if(d)renderTriage(id,target,scenario,d);
   else res.innerHTML='<div class="triagefix muted">No diagnosis was produced for this run — see the log above.</div>';
 }
 function renderTriage(id,target,scenario,d){
-  const res=$('#triage-result');if(!res)return;
+  const res=tq('#triage-result');if(!res)return;
   let h=`<div class="triagediag"><span class="triagecat">${esc(d.category||'')}</span> ${esc(d.summary||'')}</div>`;
   if(d.suggestions&&d.suggestions.length)h+='<ul class="triagesugg">'+d.suggestions.map(s=>`<li>${esc(s)}</li>`).join('')+'</ul>';
   const ap=d.apply,hasFix=!!(d.fix&&ap&&ap.count>0);
@@ -371,14 +415,14 @@ function renderTriage(id,target,scenario,d){
   }
   res.innerHTML=h;
   if(hasFix){
-    $('#triage-apply').addEventListener('click',()=>applyTriage(target,scenario,d,false));
-    $('#triage-applyrun').addEventListener('click',()=>applyTriage(target,scenario,d,true));
+    tq('#triage-apply').addEventListener('click',()=>applyTriage(target,scenario,d,false));
+    tq('#triage-applyrun').addEventListener('click',()=>applyTriage(target,scenario,d,true));
   }
 }
 // Apply is the human's explicit action: write the previewed patch through POST /api/scenario (which
 // re-validates the YAML), against the scenario source that was diagnosed (captured at Diagnose time).
 async function applyTriage(target,scenario,d,rerun){
-  const st=$('#triage-applystatus'),apply=$('#triage-apply'),applyrun=$('#triage-applyrun');
+  const st=tq('#triage-applystatus'),apply=tq('#triage-apply'),applyrun=tq('#triage-applyrun');
   apply.disabled=true;applyrun.disabled=true;setStatus(st,'applying…','');
   let r;try{r=await fetch('/api/scenario',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({target,path:scenario,yaml:d.apply.patched})})}catch(e){r=null}
@@ -389,6 +433,7 @@ async function applyTriage(target,scenario,d,rerun){
   // Re-run the diagnosed scenario to confirm the fix. Realign the Run-tab selectors to the file we
   // patched: setting .value fires no `change` event, so load that target's scenarios explicitly and
   // await it (no racing rebuild) before selecting the scenario and running.
+  if(tri.root!==document)showView('replay');  // the re-run is Replay's; follow it there
   $('#target').value=target;
   await loadScenarios();
   $('#scn').value=scenario;
@@ -424,80 +469,6 @@ async function loadUsage(){
   try{const r=await fetch('/usage');if(!r.ok)throw 0;html=await r.text();}
   catch(e){setShadowContent(host,'<div style="color:#6e6e73;font-style:italic">usage unavailable</div>');return;}
   renderReportInShadow(host,html,{leftAlign:true});
-}
-// Drilldown filter (BE-0241): while set, loadHistory() renders only the runs a Stats-dashboard deep
-// link named, with a "filtered: <label> · clear" banner. null (the default) shows the full history.
-let historyFilter=null;
-function setHistoryFilter(ids,label){
-  const clean=(ids||[]).map(s=>String(s).trim()).filter(Boolean);
-  historyFilter=clean.length?{ids:new Set(clean),label:label||''}:null;
-}
-// A run-set link (?tab=history&group=…) filters to the group's runs, re-read on every load so a group
-// still running gains its runs. It reads every label: a run-set may run under another label than the
-// one the viewer has selected.
-function setGroupFilter(group){historyFilter={ids:new Set(),label:'run-set',group}}
-async function refreshGroupFilter(){
-  const group=historyFilter.group;
-  const read=await getJSON('/api/run-set/'+encodeURIComponent(group),FETCH_ERROR);
-  if(isFetchError(read)||!read||!Array.isArray(read.jobs))return false;
-  if(historyFilter&&historyFilter.group===group)
-    historyFilter.ids=new Set(read.jobs.map(j=>j.runId).filter(Boolean));
-  return true;
-}
-// Drop the ?tab=history&runs=… deep link from the URL too, so a reload after "clear" doesn't let the
-// serve.author.mjs boot handler silently reinstate the filter the user just cleared.
-function clearHistoryFilter(){historyFilter=null;history.replaceState(null,'',location.pathname);loadHistory();}
-function renderHistFilter(shown){
-  const box=$('#histfilter');if(!box)return;
-  if(!historyFilter){box.hidden=true;return}
-  // renderHistFilter owns the run count, so the label is just the drilldown's descriptor (may be blank).
-  const label=historyFilter.label?historyFilter.label+' ':'';
-  $('#histfilter-label').textContent=`filtered: ${label}(${shown} run${shown===1?'':'s'})`;
-  box.hidden=false;
-}
-// Per-run delete + bulk-select (BE-0239), wired via the shared `wireHistoryList` (serve.core.mjs) —
-// the Crawl history list (serve.crawl.mjs) wires the same way, so the delete confirm, bulk-delete
-// confirm, and row-click delegation live in one place. `histSel` is the selector wireHistoryList
-// returns (assigned in initPanels); loadHistory re-syncs it after each re-render.
-let histSel=null;
-// The run rows the History sub-tab and the Evidence tab (BE-0545) both draw from `GET /api/runs`.
-// `testid` namespaces each screen's controls so a scenario can tell the two lists apart.
-function renderRunRows(ul,runs,{selectedId,testid}){
-  ul.innerHTML=runs.map(r=>`<li data-id="${esc(r.id)}" data-ok="${r.ok?1:0}"${r.id===selectedId?' class="sel"':''}><input type="checkbox" class="rowck" aria-label="select run for deletion" data-testid="${testid}-select" value="${esc(r.id)}"><span class="dot ${r.ok?'ok':'ng'}"></span><span class="hid">${esc(r.id)}</span><span class="hsum">${r.passed}/${r.total}${r.notApplicable?' · '+r.notApplicable+' n/a':''}${r.scenarios.length?' · '+esc(r.scenarios.join(', ')):''}</span><button type="button" class="rowdel" title="Delete this run" aria-label="Delete run" data-testid="${testid}-delete">&#128465;</button></li>`).join('');
-}
-async function loadHistory(){
-  // FETCH_ERROR rather than a bare null-and-return (#1716): returning early left the list showing
-  // whatever was there — at boot, the "no runs yet" placeholder — so a failed read was
-  // indistinguishable from an empty history. Say it failed instead.
-  if(historyFilter&&historyFilter.group&&!await refreshGroupFilter()){
-    $('#history').innerHTML='<li class="muted" data-testid="replay.history-error">Couldn\u2019t load this run-set. Refresh to retry.</li>';
-    const tab=$('#histtab');if(tab)tab.textContent='History';
-    const box=$('#histfilter');if(box)box.hidden=true;
-    if(histSel)histSel.sync();
-    return;
-  }
-  const labels=historyFilter&&historyFilter.group?'?label='+encodeURIComponent(ALL_LABELS):labelParam('?');
-  const runs=await getJSON('/api/runs'+labels,FETCH_ERROR);
-  if(isFetchError(runs)){
-    $('#history').innerHTML='<li class="muted" data-testid="replay.history-error">Couldn\u2019t load the run history. Refresh to retry.</li>';
-    // Drop every count the last good read left behind — the tab's "(N)" and the drilldown banner's
-    // "(N runs)" alike. A failed refresh (a delete's reload, a tab revisit, a finished run) would
-    // otherwise leave both advertising a number nothing on screen backs, above copy saying the read
-    // failed: the same false signal in a smaller place. The bare "History" is what an empty list
-    // already shows, and the filter itself stays set, so a retry restores a count it can stand behind.
-    const tab=$('#histtab');if(tab)tab.textContent='History';
-    const box=$('#histfilter');if(box)box.hidden=true;
-    if(histSel)histSel.sync();
-    return;
-  }
-  if(!runs)return;
-  const tab=$('#histtab');if(tab)tab.textContent='History'+(runs.length?` (${runs.length})`:'');
-  const shown=historyFilter?runs.filter(r=>historyFilter.ids.has(r.id)):runs;
-  renderHistFilter(shown.length);
-  const ul=$('#history');
-  if(!shown.length){ul.innerHTML=`<li class="muted">${historyFilter?'no matching runs':'no runs yet'}</li>`;if(histSel)histSel.sync();return;}
-  renderRunRows(ul,shown,{selectedId:state.selectedRun,testid:'replay.history'});
-  if(histSel)histSel.sync();
 }
 // ---- Trash view (BE-0239): soft-deleted runs (regular + crawl share the trash), each restorable or,
 // for an admin, permanently deletable. Restore/purge key on the id alone, so one /api/runs route
@@ -544,7 +515,7 @@ async function purgeTrashRun(id){
 // returned self-contained report into a shadow root — the same isolation as loadStats. The aggregation
 // stays server-side (the CLI's `bajutsu coverage`), so nothing is recomputed in JS; the view only displays.
 async function coverageInit(){
-  // A target is already populated by loadShared; the crawl list is the Crawl tab's history, and its
+  // A target is already populated by loadShared; the crawl list is the evidence library's, and its
   // screenmap is the screens dimension's denominator. Both pickers are optional.
   await loadCoverageRuns();
   const crawls=await getJSON('/api/crawl/runs',[]);
@@ -580,12 +551,6 @@ async function loadCoverage(){
   catch(e){fail(e.message||'coverage unavailable');return}
   renderReportInShadow(host,resp.html);
 }
-function showTab(name){
-  document.querySelectorAll('#view-replay .tab').forEach(t=>t.classList.toggle('active',t.dataset.tab===name));
-  $('#panel-run').hidden=name!=='run';$('#panel-history').hidden=name!=='history';
-  if(name==='history')loadHistory();
-}
-
 // ---- Upload a bundle as the active config (BE-0073) ----
 // A self-contained .zip (config + scenarios + the built app binary its appPath names) is POSTed as a
 // raw body (not multipart: the SPA controls the request, so a streamed body needs no parser). The
@@ -854,16 +819,6 @@ function initPanels(){
       onLog:line=>appendLine($('#out'),line),onDone:runDone});
   });
   $('#stop').addEventListener('click',()=>cancelJob(state.runJobId,$('#stop')));
-  $('#refresh').addEventListener('click',loadHistory);
-  $('#histfilter-clear').addEventListener('click',clearHistoryFilter);
-  // History row-open + delete + bulk-select (BE-0239), via the shared wireHistoryList — the Crawl
-  // history list wires the same way in initCrawl.
-  histSel=wireHistoryList({
-    list:$('#history'), noun:'run', reload:loadHistory,
-    onOpen:li=>setReport(li.dataset.id,li.dataset.ok==='1'),
-    allBox:$('#histbulk-all'),bar:$('#histbulk'),count:$('#histbulk-count'),
-    delBtn:$('#histbulk-del'),clearBtn:$('#histbulk-clear'),
-  });
   // Trash view (BE-0239): refresh + delegated Restore / Delete-forever on the stable list.
   $('#trash-refresh').addEventListener('click',loadTrash);
   $('#trash-list').addEventListener('click',e=>{
@@ -877,7 +832,6 @@ function initPanels(){
   $('#usage-refresh').addEventListener('click',loadUsage);
   $('#cov-go').addEventListener('click',loadCoverage);
   $('#cov-target').addEventListener('change',loadCoverageRuns);
-  document.querySelectorAll('#view-replay .tab').forEach(t=>t.addEventListener('click',()=>showTab(t.dataset.tab)));
   // Upload & compose file zones (BE-0073 bundle upload, BE-0268 compose-from-artifacts). Both go
   // through wireFileZone; every element may be absent in a hosted deployment, so each binding self-guards.
   wireFileZone($('#up-pick'),$('#up-file'),$('#up-drop'),chooseUploadConfig);
@@ -889,19 +843,17 @@ function initPanels(){
   const cmpRun=$('#cmp-run');if(cmpRun)cmpRun.addEventListener('click',composeAndLoad);
 }
 
-// Repoint every history-backed view at the chosen partition at once: the Replay list, the Stats
+// Repoint every history-backed view at the chosen partition at once: the evidence library, the Stats
 // dashboard, and the Flaky panel all read the same run history, so leaving one on the previous
 // label would have the three disagree about what the deployment ran (BE-0404 unit 4).
 async function onLabelChange(value){
   setLabelChoice(value);
-  await loadHistory();
-  if(!$('#view-evidence').hidden)loadEvidence();
+  if(!$('#view-evidence').hidden)await loadEvidence();
   if(!$('#view-stats').hidden)loadStats();
   if(!$('#view-flaky').hidden)loadFlaky();
 }
 
 export {
-  loadHistory, loadStats, loadFlaky, loadUsage, coverageInit, showInfo, replayAudit, onSimChange,
-  setHistoryFilter, setGroupFilter, showTab, initPanels, loadTrash, seedComposeFromCurrent, onLabelChange, setReport,
-  renderRunReport, renderRunRows,
+  loadStats, loadFlaky, loadUsage, coverageInit, showInfo, replayAudit, onSimChange,
+  initPanels, loadTrash, seedComposeFromCurrent, onLabelChange, setReport, renderRunReport, openTriage,
 };

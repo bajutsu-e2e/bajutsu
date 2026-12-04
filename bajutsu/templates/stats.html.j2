@@ -5,7 +5,7 @@
 {%- macro bar(fraction) -%}
 <div class="bar"><div class="fill" style="width: {{ (fraction * 100) | round(1) }}%"></div></div>
 {%- endmacro -%}
-{#- Drilldown deep link (BE-0241): navigate to the serve SPA's History tab, filtered to `run_ids`,
+{#- Drilldown deep link (BE-0241): navigate to the serve SPA's evidence library, filtered to `run_ids`,
     labelled for the "filtered: <label>" affordance. No JS on this page — the anchor carries the ids
     and the SPA's boot reads the query. One `runs=` param per id (not a comma-joined value): the SPA
     reads them with `URLSearchParams.getAll('runs')`, which decodes each independently, so a run id

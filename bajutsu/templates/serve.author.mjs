@@ -11,18 +11,18 @@ import {
   initTheme, showView, loadConfig, loadVersion, loadSims, refreshAiAvailability, state, loadLabels,
   unavailableReason,
 } from './serve.core.mjs';
-import {loadHistory, setHistoryFilter, setGroupFilter, showTab, initPanels} from './serve.panels.mjs';
+import {initPanels} from './serve.panels.mjs';
 import {initCrawl} from './serve.crawl.mjs';
 import {initMetrics} from './serve.metrics.mjs';
 import {initOrgsView} from './serve.orgs.mjs';
 import {initRunSet} from './serve.runset.mjs';
-import {initEvidence, holdShareAddress, followShareLink} from './serve.evidence.mjs';
+import {initEvidence, holdShareAddress, followShareLink, setDrilldown} from './serve.evidence.mjs';
 import {parseGroupQuery, parseShareQuery, takeReturnQuery} from './serve.share.mjs';
 
 // authorInit / authorRefresh / applyCaptureCapability are assigned by the Author-tab IIFE below and
 // imported by core's showView / loadShared / loadConfig; declared here so they are real module
 // exports (a live binding core reads at call time) rather than the `window.*` globals BE-0202 used.
-let authorInit=()=>{}, authorRefresh=()=>{}, applyCaptureCapability=()=>{};
+let authorInit=()=>{}, authorRefresh=()=>{}, applyCaptureCapability=()=>{}, authorOpenAt=async()=>{};
 
 // Wire the section modules' listeners first — their bodies only define; this entry module owns the
 // explicit order. This must run before applyLayoutTier() below ever mounts the tiler: mount()
@@ -162,10 +162,12 @@ function clearSplits(){
 // Tiling layout (Record/Replay): drag a panel's grip and drop on another panel's edge to split
 // that way (up/down/left/right), or on its center to swap the two. Dividers resize both axes and
 // the layout tree persists in localStorage. A node is either a leaf (panel key) or a split
-// {d:'row'|'col', k:[node…], s:[size…]}. All three views (Record/Replay/Crawl) tile.
+// {d:'row'|'col', k:[node…], s:[size…]}. The evidence library, Record, Replay, Crawl, and Author tile.
 function initTiling(){
   const KEY='bajutsu-tiles';
   const SPECS=[
+    // The evidence library (BE-0554): the run list, the report it opens, and the action pane.
+    {id:'view-evidence',def:{d:'row',k:['list','report','actions'],s:[3,7,2]},sel:{list:'.left',report:'.evcenter',actions:'.evactions'}},
     {id:'view-replay',def:{d:'row',k:['controls','log','report'],s:[1,1,2]},sel:{controls:'.left',log:'.logpanel',report:'.report'}},
     {id:'view-record',def:{d:'row',k:['controls',{d:'col',k:['log','yaml'],s:[1,1]}],s:[1,2]},sel:{controls:'.left',log:'.rec-stack .logpanel',yaml:'.rec-stack .yamlpanel',report:'.rec-stack .rec-report-panel'},optional:['report']},
     {id:'view-crawl',def:{d:'row',k:['controls','graph',{d:'col',k:['plan','console'],s:[1,1]}],s:[1,2,1]},sel:{controls:'.left',graph:'.crawl-graph-panel',plan:'.crawl-plan-panel',console:'.crawl-console-panel'}},
@@ -1122,6 +1124,26 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
     auLoadScenarios();
     auSyncEmit();
   };
+  // The evidence library's "Open in Author" (BE-0554): load the run's scenario in Edit mode against
+  // that run's evidence, and show the chosen step. A step outside the main list (setup, cleanup)
+  // has no row in the editor, so it opens on the first step.
+  authorOpenAt=async function({target,scenario,runId,step}){
+    showView('author');
+    if(target&&[...$('#au-target').options].some(o=>o.value===target))$('#au-target').value=target;
+    await auLoadScenarios();
+    const opt=[...$('#au-scenario').options].find(o=>o.value.split('|')[1]===scenario);
+    if(!opt){
+      $('#au-status').textContent=`Scenario "${scenario}" is not among this target's scenarios.`;$('#au-status').className='status ng';
+      return;
+    }
+    $('#au-scenario').value=opt.value;
+    await auLoadRuns();
+    if(runId&&[...$('#au-run').options].some(o=>o.value===runId))$('#au-run').value=runId;
+    setMode('edit');
+    await auLoad();
+    const m=/^main-(\d+)$/.exec(step||'');
+    if(m&&+m[1]<auSteps.length)auShowStep(+m[1]);
+  };
   // Called by loadShared() after targets arrive — re-populate if Author is already visible.
   authorRefresh=function(){
     auLoadScenarios();
@@ -1136,10 +1158,23 @@ const _returnQuery=takeReturnQuery(()=>sessionStorage,location);
 if(_returnQuery)history.replaceState(null,'','/'+_returnQuery);
 const _shared=parseShareQuery(location.search);
 if(_shared)holdShareAddress(location.search);
-// The Evidence deep link (BE-0545): /?tab=evidence opens that tab, and skips the config dialog.
-const _startsOnEvidence=new URLSearchParams(location.search).get('tab')==='evidence';
-if(_startsOnEvidence)showView('evidence');
-const _booted=loadConfig({skipOpenFs:_startsOnEvidence});
+// Stats drilldown (BE-0241) and run-set links (BE-0465) still arrive as /?tab=history&runs=…&label=…
+// or &group=…, the address the Replay History list answered before the library absorbed it. They now
+// narrow the library to the linked runs. getAll (not get().split(',')): each id is its own runs=
+// param, so a run id containing a comma survives. A `group` the id check rejects must not fall through
+// to the unfiltered library, which the viewer would read as the run-set's, so the raw value is kept
+// and its read fails into the error state.
+(function(){
+  const q=new URLSearchParams(location.search);
+  if(q.get('tab')!=='history')return;
+  const rawGroup=q.get('group'),group=parseGroupQuery(location.search);
+  if(rawGroup)setDrilldown({group:group||rawGroup});
+  else setDrilldown({ids:q.getAll('runs'),label:q.get('label')||''});
+})();
+// The Web UI opens on the evidence library (BE-0554), which reads past runs with no config bound, so
+// the boot never opens the config dialog; a view that needs a config asks for one when entered.
+showView('evidence');
+const _booted=loadConfig({skipOpenFs:true});
 // Following waits for the boot read, which says what org this session acts as.
 if(_shared)_booted.then(()=>followShareLink(_shared));
 loadVersion();
@@ -1148,25 +1183,7 @@ loadLabels();
 // deployment has orgs to administer at all, so loadConfig fires it once that has arrived (#1721).
 refreshAiAvailability();
 loadSims();
-// Stats drilldown (BE-0241): a deep link lands here as /?tab=history&runs=…&label=…. Read it before
-// the first history render, switch to the History tab, and filter to the linked run set. A normal
-// load (no tab=history) is untouched — the default view and full, unfiltered history stand.
-const _deepLinked=(function(){
-  const q=new URLSearchParams(location.search);
-  if(q.get('tab')!=='history')return false;
-  // getAll (not get().split(',')): each id is its own runs= param, so a run id containing a comma
-  // survives — URLSearchParams decodes each value independently (matches stats.html.j2's drill macro).
-  // A `group` the id check rejects must not fall through to the unfiltered history, which the viewer
-  // would read as the run-set's. Keep the raw value, so the group read fails and shows the error state.
-  const rawGroup=q.get('group'),group=parseGroupQuery(location.search);
-  if(rawGroup)setGroupFilter(group||rawGroup);else setHistoryFilter(q.getAll('runs'),q.get('label')||'');
-  showView('replay');  // showView + showTab each refresh the history list, so skip the plain load below
-  showTab('history');
-  return true;
-})();
-if(!_deepLinked)loadHistory();
-setInterval(loadHistory,4000);
 
 // Imported by serve.core.mjs (and panels for replayCodegen) and called at runtime — the cycle is
 // safe because these bindings are only read after this entry module has finished evaluating.
-export {syncPlatform, replayCodegen, authorInit, authorRefresh, applyCaptureCapability};
+export {syncPlatform, replayCodegen, authorInit, authorRefresh, applyCaptureCapability, authorOpenAt};
