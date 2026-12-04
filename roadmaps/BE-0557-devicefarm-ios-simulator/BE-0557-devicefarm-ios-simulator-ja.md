@@ -1,14 +1,14 @@
-[English](BE-XXXX-devicefarm-ios-simulator.md) · **日本語**
+[English](BE-0557-devicefarm-ios-simulator.md) · **日本語**
 
-# BE-XXXX — AWS Device Farm の iOS Simulator で iOS シナリオを実行する
+# BE-0557 — AWS Device Farm の iOS Simulator で iOS シナリオを実行する
 
 <!-- BE-METADATA -->
 | 項目 | 値 |
 |---|---|
-| 提案 | [BE-XXXX](BE-XXXX-devicefarm-ios-simulator-ja.md) |
+| 提案 | [BE-0557](BE-0557-devicefarm-ios-simulator-ja.md) |
 | 提案者 | [@paihu](https://github.com/paihu) |
 | 状態 | **承認済み** |
-| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0557") |
 | トピック | Device-cloud execution |
 <!-- /BE-METADATA -->
 

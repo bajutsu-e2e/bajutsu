@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-devicefarm-ios-simulator-ja.md)
+**English** · [日本語](BE-0557-devicefarm-ios-simulator-ja.md)
 
-# BE-XXXX — Run iOS scenarios on AWS Device Farm's iOS Simulators
+# BE-0557 — Run iOS scenarios on AWS Device Farm's iOS Simulators
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-devicefarm-ios-simulator.md) |
+| Proposal | [BE-0557](BE-0557-devicefarm-ios-simulator.md) |
 | Author | [@paihu](https://github.com/paihu) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0557") |
 | Topic | Device-cloud execution |
 <!-- /BE-METADATA -->
 
