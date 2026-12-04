@@ -622,7 +622,8 @@ function leaveScreen(){
   showView(back);
 }
 window.addEventListener('popstate',()=>{
-  if(screenUnwinding){screenUnwinding=false;history.replaceState(null,'',location.pathname);return}
+  // Drop a screen address the landed entry still carries, but leave a view's own share address.
+  if(screenUnwinding){screenUnwinding=false;if(parseScreenQuery(location.search))history.replaceState(null,'',location.pathname);return}
   const s=parseScreenQuery(location.search);
   const kept=history.state&&typeof history.state.bjDetail==='boolean'?history.state.bjDetail:!!(s&&s.section);
   if(s){openScreen(s.screen,s.section,{push:false,detail:kept});return}
