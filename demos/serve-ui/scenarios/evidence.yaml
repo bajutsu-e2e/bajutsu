@@ -53,18 +53,26 @@ scenarios:
       - exists: { id: evidence.triage, negate: true }
 
   - name: the verdict filter narrows the list
-    description: The passed filter keeps only the passed run, and tapping it again restores the whole list.
+    description: >-
+      Open the Filters popover and choose Passed; the list keeps only the passed run and the button
+      counts one filter. Choosing it again restores the whole list.
     steps:
       - wait: { for: { id: evidence.history, labelMatches: "20250103-000000" }, timeout: 10 }
+      - assert:
+          - exists: { id: evidence.filter-menu, negate: true }
+      - tap: { id: evidence.filter-button }
+      - wait: { for: { id: evidence.filter-menu }, timeout: 5 }
       - tap: { id: evidence.filter-pass }
       - wait: { until: { gone: { id: evidence.failing-step } }, timeout: 5 }
       - assert:
           - count: { sel: { id: evidence.history-select }, equals: 1 }
           - label: { sel: { id: evidence.history }, contains: "20250102-000000" }
+          - label: { sel: { id: evidence.filter-count }, equals: "1" }
       - tap: { id: evidence.filter-pass }
       - wait: { for: { id: evidence.failing-step }, timeout: 5 }
     expect:
       - count: { sel: { id: evidence.history-select }, equals: 3 }
+      - exists: { id: evidence.filter-count, negate: true }
 
   - name: two runs of one scenario compare step by step
     description: Tick the passed and the failed run of one fingerprint, compare them, and read where they first differ.

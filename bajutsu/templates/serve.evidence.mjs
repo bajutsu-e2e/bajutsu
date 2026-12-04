@@ -127,7 +127,7 @@ function renderRuns(){
   if(runSel)runSel.sync();
   syncCompare();
 }
-// The platform chips are drawn from the runs present, so a filter never offers an empty choice.
+// The platform options are drawn from the runs present, so a filter never offers an empty choice.
 function renderPlatforms(){
   const have=[...new Set(lib.runs.map(r=>r.platform).filter(Boolean))].sort();
   const box=$('#ev-platforms');
@@ -135,7 +135,9 @@ function renderPlatforms(){
   if(box.dataset.key===key)return;
   box.dataset.key=key;
   if(lib.filter.platform&&!have.includes(lib.filter.platform))lib.filter.platform='';
-  box.innerHTML=have.map(p=>`<button type="button" class="bj-chip${lib.filter.platform===p?' is-selected':''}" data-filter="platform" data-value="${esc(p)}" data-testid="evidence.filter-platform">${esc(p)}</button>`).join('');
+  box.hidden=!have.length;
+  box.querySelectorAll('.fopt').forEach(o=>o.remove());
+  box.insertAdjacentHTML('beforeend',have.map(p=>`<label class="fopt"><input type="radio" name="ev-platform" data-filter="platform" data-value="${esc(p)}" data-testid="evidence.filter-platform"${lib.filter.platform===p?' checked':''}><span>${esc(p)}</span></label>`).join(''));
 }
 function crawlRow(r){
   return `<li data-id="${esc(r.id)}" data-testid="evidence.crawl-item"${r.id===lib.selected?' class="sel"':''}>`
@@ -157,24 +159,42 @@ function renderCrawls(){
 function setKind(kind){
   lib.kind=kind;
   $('#view-evidence').classList.toggle('crawls',kind==='crawls');
-  document.querySelectorAll('#view-evidence .evkinds .bj-tab').forEach(b=>b.classList.toggle('is-active',b.dataset.kind===kind));
+  document.querySelectorAll('#sidebar .kindtab').forEach(b=>b.classList.toggle('active',b.dataset.kind===kind));
+  $('#ev-title').textContent=kind==='runs'?'Runs':'Crawls';
   $('#ev-list').hidden=kind!=='runs';$('#ev-crawls').hidden=kind!=='crawls';
   // The run filters and Compare speak of runs; a crawl has no verdict, evidence, or comparison. The
   // bulk bar serves both lists, and each render repaints it for the list on show.
-  document.querySelectorAll('#ev-filters .evchips').forEach(g=>{g.hidden=kind!=='runs'});
+  $('#ev-filterpop').hidden=kind!=='runs';closeFilters();
   $('#ev-compare').hidden=kind!=='runs';
   if(kind==='runs')renderRuns();else renderCrawls();
 }
-function toggleFilter(btn){
-  const {filter:key,value}=btn.dataset,f=lib.filter;
-  if(key==='evidence'){
-    f.evidence=f.evidence.includes(value)?f.evidence.filter(k=>k!==value):[...f.evidence,value];
-    btn.classList.toggle('is-selected',f.evidence.includes(value));
-  }else{
+// One option of the filter popover changed. Evidence kinds are a set; verdict, time, and platform
+// are one choice each, so choosing the one already on clears it (a radio cannot be unticked by hand).
+function toggleFilter(input){
+  const {filter:key,value}=input.dataset,f=lib.filter;
+  if(key==='evidence')f.evidence=input.checked?[...f.evidence.filter(k=>k!==value),value]:f.evidence.filter(k=>k!==value);
+  else{
     f[key]=f[key]===value?'':value;
-    btn.parentElement.querySelectorAll('.bj-chip').forEach(b=>b.classList.toggle('is-selected',f[key]===b.dataset.value));
+    input.checked=f[key]===value;
   }
+  syncFilterCount();
   renderRuns();
+}
+function filterCount(){const f=lib.filter;return (f.verdict?1:0)+f.evidence.length+(f.since?1:0)+(f.platform?1:0)}
+function syncFilterCount(){
+  const n=filterCount(),c=$('#ev-filtercount');
+  c.textContent=String(n);c.hidden=!n;
+  $('#ev-filterclear').hidden=!n;
+}
+function openFilters(open){
+  $('#ev-filtermenu').hidden=!open;
+  $('#ev-filterbtn').setAttribute('aria-expanded',String(open));
+}
+function closeFilters(){openFilters(false)}
+function clearFilters(){
+  const f=lib.filter;f.verdict='';f.evidence=[];f.since='';f.platform='';
+  document.querySelectorAll('#ev-filtermenu input[data-filter]').forEach(i=>{i.checked=false});
+  syncFilterCount();renderRuns();
 }
 
 // ---- the report ----
@@ -475,14 +495,22 @@ function bulkControls(kind){
 function initEvidence(){
   $('#ev-refresh').addEventListener('click',loadEvidence);
   $('#ev-drill-clear').addEventListener('click',clearDrilldown);
-  document.querySelectorAll('#view-evidence .evkinds .bj-tab').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('#sidebar .kindtab').forEach(b=>b.addEventListener('click',()=>{
     setKind(b.dataset.kind);lib.selected=null;lib.compare=null;lib.spot=null;
     // A crawl has no share URL, so the run the address named leaves with the run list.
     address='';syncShareAddress('other');
     $('#ev-report').innerHTML=`<div class="empty">Pick a ${b.dataset.kind==='runs'?'run to read its report':'crawl to see its screen map'} here.</div>`;
     renderActions();
   }));
-  $('#ev-filters').addEventListener('click',e=>{const b=e.target.closest('.bj-chip[data-filter]');if(b)toggleFilter(b)});
+  // The popover opens on the button, and closes on an outside click or Escape. A radio fires no
+  // change when it is picked again, so its click reads the choice instead.
+  $('#ev-filterbtn').addEventListener('click',()=>openFilters($('#ev-filtermenu').hidden));
+  $('#ev-filtermenu').addEventListener('click',e=>{const i=e.target.closest('input[data-filter]');if(i&&i.type==='radio')toggleFilter(i)});
+  $('#ev-filtermenu').addEventListener('change',e=>{const i=e.target.closest('input[data-filter]');if(i&&i.type==='checkbox')toggleFilter(i)});
+  $('#ev-filterclear').addEventListener('click',clearFilters);
+  document.addEventListener('click',e=>{if(!e.target.closest('#ev-filterpop'))closeFilters()});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#ev-filtermenu').hidden){closeFilters();$('#ev-filterbtn').focus()}});
+  syncFilterCount();
   $('#ev-search').addEventListener('input',e=>{lib.filter.q=e.target.value;if(lib.kind==='runs')renderRuns();else renderCrawls()});
   $('#ev-review').addEventListener('change',e=>{
     lib.review=e.target.checked&&canEdit;

@@ -376,13 +376,15 @@ function initAppearance(){
 // room). One matchMedia, shared by the layout guards and the switcher wiring.
 const NARROW_MQ=matchMedia('(max-width:640px)');
 
-// ---- sidebar: expanded, icon rail, or drawer ----
-// On a wide window the sidebar is either expanded (220px) or an icon rail (48px); the toggle flips it
-// and the choice persists under bajutsu-sidebar. With no stored choice, the tiled work screens (Run,
-// Record, Crawl, Authoring) start in the rail so their panels get the width, and the rest start
-// expanded. Below 640px the sidebar is a drawer the toggle opens over the content.
+// ---- sidebar: expanded, icon rail, drawer, or absent ----
+// The sidebar lists the parts of the screen on view (Evidence's runs and crawls, Run's three modes);
+// a screen with no parts hides it and its toggle. On a wide window it is either expanded (220px) or
+// an icon rail (48px); the toggle flips it and the choice persists under bajutsu-sidebar. With no
+// stored choice, Run's tiled screens start in the rail so their panels get the width, and Evidence
+// starts expanded. Below 640px the sidebar is a drawer the toggle opens over the content.
 const SIDEBAR_KEY='bajutsu-sidebar';
-const RAIL_VIEWS=new Set(['replay','record','crawl','authoring']);
+const RAIL_VIEWS=new Set(['replay','record','crawl']);
+const SIDEBAR_GROUPS=new Set(['evidence','run']);
 function storedSidebar(){
   let v=null;try{v=localStorage.getItem(SIDEBAR_KEY)}catch(e){}
   return v==='rail'||v==='expanded'?v:null;
@@ -398,7 +400,8 @@ function setDrawer(open){
   if(NARROW_MQ.matches)$('#sidebartoggle').setAttribute('aria-expanded',String(open));
 }
 // The default for a view when the user has not chosen; called on every view switch.
-function sidebarForView(name){
+function sidebarForView(name,group){
+  document.documentElement.dataset.side=SIDEBAR_GROUPS.has(group)?'1':'0';
   if(NARROW_MQ.matches){setDrawer(false);return}
   if(!storedSidebar())setSidebarMode(RAIL_VIEWS.has(name)?'rail':'expanded');
 }
@@ -505,9 +508,10 @@ function openModal(el){
 // never opens the dialog on a guess.
 let configBound=null;
 const CONFIG_VIEWS=new Set(['record','replay','crawl','authoring','coverage']);
-// The five top tabs (BE-0555). Run groups three modes switched by a sub-bar, and Insights lists its
-// sections on the left: a leaf view is one `#view-<name>` pane, and `VIEW_GROUP` names the top tab it
-// sits under. Settings and Admin are full screens outside the tabs (see openScreen below).
+// The global menu (BE-0555): Evidence, Run, Authoring, Insights, Trash, and Settings. Run groups three
+// modes switched from the sidebar, and Insights lists its sections on the left: a leaf view is one
+// `#view-<name>` pane, and `VIEW_GROUP` names the tab it sits under. Settings is a tab that opens a
+// list-and-detail screen, and so does Admin, the one screen with no tab (see openScreen below).
 const VIEW_GROUP={replay:'run',record:'run',crawl:'run',stats:'insights',flaky:'insights',coverage:'insights',metrics:'insights',usage:'insights'};
 const LEAF_VIEWS=['record','replay','evidence','crawl','authoring','stats','flaky','usage','coverage','metrics','trash'];
 // A group whose leaves share one container: Insights' five sections sit in one list-and-detail screen.
@@ -530,13 +534,14 @@ function showView(name){
   const group=VIEW_GROUP[name]||name;
   if(VIEW_GROUP[name])groupLeaf[group]=name;
   // A daily view replaces a screen the user was on, even when code (not Back) moved them there.
+  const leavingScreen=activeScreen&&!SCREENS[name];
   if(!SCREENS[name])activeScreen=null;
   const onScreen=!!SCREENS[name];
-  $('#screenbar').hidden=!onScreen;
-  sidebarForView(name);
-  if(onScreen)$('#screentitle').textContent=SCREENS[name];
-  document.querySelectorAll('.brandctrls [data-screen]').forEach(b=>b.classList.toggle('active',b.dataset.screen===name));
-  document.querySelectorAll('.toptab').forEach(t=>t.classList.toggle('active',t.dataset.view===group));
+  sidebarForView(name,group);
+  // Leaving Settings or Admin by a tab drops its address, so a reload opens the screen now on view.
+  if(leavingScreen)history.replaceState(null,'',location.pathname);
+  document.querySelectorAll('[data-screen]').forEach(b=>b.classList.toggle('active',b.dataset.screen===name));
+  document.querySelectorAll('.toptab').forEach(t=>t.classList.toggle('active',(t.dataset.view||t.dataset.screen)===group));
   document.querySelectorAll('.subtabs').forEach(b=>{b.hidden=b.dataset.group!==group});
   document.querySelectorAll('.subtab').forEach(t=>t.classList.toggle('active',t.dataset.view===name));
   document.querySelectorAll('[data-group="insights"] [data-view]').forEach(t=>markSelected(t,t.dataset.view===name));
@@ -559,7 +564,7 @@ function showView(name){
   if(name==='metrics')loadMetrics();
   if(name==='trash')loadTrash();  // BE-0239: list soft-deleted runs on entry
 }
-document.querySelectorAll('.toptab,.subtab').forEach(t=>t.addEventListener('click',()=>showView(t.dataset.view)));
+document.querySelectorAll('.toptab:not([data-screen]),.subtab').forEach(t=>t.addEventListener('click',()=>showView(t.dataset.view)));
 
 // ---- list and detail: the Insights, Settings, and Admin screens ----
 // One entry is selected at a time; aria-selected and the roving tabindex follow it, so the list reads
@@ -598,7 +603,7 @@ wireList($('#view-insights .bj-md-list'),i=>showView(i.dataset.view));
 // Each section change goes through the browser's history, so its Back steps back through the entries
 // and then out to the screen the user came from. history.state.bjScreen counts the entries this page
 // pushed since entering, so the bar's Back can leave in one step however deep the user went.
-let screenPrev='evidence';      // the daily view the bar's Back returns to
+let screenPrev='evidence';      // the daily view the browser's Back returns to
 let screenWanted=null;          // a section asked for but hidden for now (Orgs before its probe answers)
 const screenDepth=()=>(history.state&&history.state.bjScreen)||0;
 function screenItems(screen){return [...$('#view-'+screen).querySelectorAll(':scope>.bj-md-list>.bj-md-item')]}
@@ -642,29 +647,13 @@ function leaveScreen(){
   activeScreen=null;screenWanted=null;
   showView(back);
 }
-// The bar's Back: step the history back past every entry this page pushed, which lands popstate below
-// on the address the user came from. A screen opened from its address has nothing to step back
-// through, so it leaves in place.
-let leaving=false;  // set while the bar's Back steps through history, so the entry it lands on is left, not reopened
-$('#screenback').addEventListener('click',()=>{
-  const depth=screenDepth();
-  if(depth>0){leaving=true;history.go(-depth);return}
-  history.replaceState(null,'',location.pathname);
-  leaveScreen();
-});
 window.addEventListener('popstate',()=>{
-  if(leaving){
-    // A page opened from `?tab=...` has that address as its first entry; Back leaves it for the view.
-    leaving=false;history.replaceState(null,'',location.pathname);
-    if(activeScreen)leaveScreen();
-    return;
-  }
   const s=parseScreenQuery(location.search);
   const kept=history.state&&typeof history.state.bjDetail==='boolean'?history.state.bjDetail:!!(s&&s.section);
   if(s){openScreen(s.screen,s.section,{push:false,detail:kept});return}
   if(activeScreen)leaveScreen();
 });
-document.querySelectorAll('.brandctrls [data-screen]').forEach(b=>b.addEventListener('click',()=>{
+document.querySelectorAll('[data-screen]').forEach(b=>b.addEventListener('click',()=>{
   if(activeScreen===b.dataset.screen)return;
   openScreen(b.dataset.screen,null);
 }));

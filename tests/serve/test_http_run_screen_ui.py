@@ -28,16 +28,20 @@ def _fetch_many(tmp_path: Path, *routes: str) -> list[str]:
         server.server_close()
 
 
-def test_the_header_ships_five_tabs_and_two_screen_buttons(tmp_path: Path) -> None:
+def test_the_global_menu_ships_six_tabs_and_an_admin_button(tmp_path: Path) -> None:
     (index,) = _fetch_many(tmp_path, "/")
-    tabs = re.findall(r'class="toptab[^"]*" data-view="([a-z]+)"', index)
-    assert tabs == ["evidence", "run", "authoring", "insights", "trash"]
+    menu = re.search(r'<nav class="topnav".*?</nav>', index, re.DOTALL)
+    assert menu
+    tabs = re.findall(r'class="toptab[^"]*" data-(?:view|screen)="([a-z]+)"', menu.group(0))
+    assert tabs == ["evidence", "run", "authoring", "insights", "trash", "settings"]
+    # Settings sits level with Evidence; Admin stays a button at the right of the bar.
     assert index.count('data-testid="nav.settings"') == 1
+    assert 'data-testid="nav.settings"' in menu.group(0)
     assert index.count('data-testid="nav.admin"') == 1
     # What moved behind Settings no longer sits in the header.
     assert 'data-view="orgs"' not in index
-    # The bar that stands in for the tabs while a screen is open ships hidden.
-    assert 'data-testid="nav.screenbar" hidden' in index
+    # No Back bar: a screen is left by choosing another tab.
+    assert "nav.screenbar" not in index and "nav.back" not in index
 
 
 def test_the_run_modes_are_sub_tabs_and_insights_is_a_list(tmp_path: Path) -> None:
@@ -97,6 +101,12 @@ def test_the_frame_is_a_top_bar_and_a_sidebar(tmp_path: Path) -> None:
     assert topbar and sidebar
     for testid in (
         "nav.sidebar-toggle",
+        "nav.tabs",
+        "nav.evidence",
+        "nav.run",
+        "nav.authoring",
+        "nav.insights",
+        "nav.trash",
         "nav.config-name",
         "nav.settings",
         "nav.admin",
@@ -106,18 +116,16 @@ def test_the_frame_is_a_top_bar_and_a_sidebar(tmp_path: Path) -> None:
         "nav.appearance-dark",
     ):
         assert f'data-testid="{testid}"' in topbar.group(0), testid
-    # Every daily screen sits in the sidebar, with Run's three modes nested under Run.
-    assert re.findall(r'data-testid="(nav\.[a-z-]+)"', sidebar.group(0)) == [
+    # The sidebar is contextual: Evidence's two lists, then Run's three modes.
+    assert re.findall(r'data-testid="((?:nav|evidence)\.[a-z-]+)"', sidebar.group(0)) == [
         "nav.sidebar",
-        "nav.evidence",
-        "nav.run",
+        "nav.evidence-kinds",
+        "evidence.kind-runs",
+        "evidence.kind-crawls",
         "nav.run-modes",
         "nav.replay",
         "nav.record",
         "nav.crawl",
-        "nav.authoring",
-        "nav.insights",
-        "nav.trash",
     ]
     # The pre-paint script resolves the appearance before the first paint.
     head = index[: index.index("<body>")]

@@ -26,6 +26,17 @@
       serve.core.mjs only when serve runs from a Git checkout and the caller may see them
       (admin-gated on a shared deployment). -#}
   <span class="appversion" id="appversion" data-testid="nav.app-version" hidden></span>
+  {#- The global menu: the screens of the Web UI, side by side. The open one carries a line under it
+      (serve.css .topnav). Evidence is the screen the Web UI opens on (BE-0554); Insights lists its
+      own sections inside its screen; Settings holds the choices a user makes about their own work. -#}
+  <nav class="topnav" id="viewtabs" data-testid="nav.tabs" aria-label="Screens">
+    <button class="toptab active" data-view="evidence" data-testid="nav.evidence" title="Evidence"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.5h6l3 3v10h-9z"/><path d="M9.5 1.5v3h3M5.5 8h5M5.5 11h5"/></svg><span class="lbl">Evidence</span></button>
+    <button class="toptab" data-view="run" data-testid="nav.run" title="Run"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.5v11l9-5.5z"/></svg><span class="lbl">Run</span></button>
+    <button class="toptab" data-view="authoring" data-testid="nav.authoring" title="Authoring"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M11 2.5l2.5 2.5-8 8H3v-2.5z"/><path d="M9.5 4l2.5 2.5"/></svg><span class="lbl">Authoring</span></button>
+    <button class="toptab" data-view="insights" data-testid="nav.insights" title="Insights"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 13.5h11M4.5 11V8M8 11V4M11.5 11V6.5"/></svg><span class="lbl">Insights</span></button>
+    <button class="toptab" data-view="trash" data-testid="nav.trash" title="Trash"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.8 9.5h6.4L12 4"/></svg><span class="lbl">Trash</span></button>
+    <button class="toptab" data-screen="settings" data-testid="nav.settings" title="Settings"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.5v1.8M8 12.7v1.8M1.5 8h1.8M12.7 8h1.8M3.4 3.4l1.3 1.3M11.3 11.3l1.3 1.3M12.6 3.4l-1.3 1.3M4.7 11.3l-1.3 1.3"/></svg><span class="lbl">Settings</span></button>
+  </nav>
   <div class="cfgctrls">
     <span class="cfgname" id="cfgname" data-testid="nav.config-name"></span>
     {#- Where the bound config came from (BE-0393 unit 7): what this member opened, what their
@@ -53,7 +64,6 @@
       shows to every role: each entry keeps its own gate. The appearance menu picks System, Light,
       or Dark. -#}
   <div class="brandctrls">
-    <button class="cfgbtn" id="opensettings" data-screen="settings" data-testid="nav.settings">Settings</button>
     <button class="cfgbtn" id="openadmin" data-screen="admin" data-testid="nav.admin">Admin</button>
     <div class="appearance">
       <button class="iconbtn" id="appearancebtn" type="button" data-testid="nav.appearance" aria-haspopup="menu" aria-expanded="false" aria-controls="appearancemenu" aria-label="Appearance" title="Appearance"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5v11A5.5 5.5 0 0 0 8 2.5z" class="fill"/></svg></button>
@@ -65,31 +75,20 @@
     </div>
   </div>
 </header>
-{#- The sidebar: the five daily screens (BE-0555), with Run's three modes nested under it. Evidence is
-    the screen the Web UI opens on (BE-0554). Insights lists its own sections inside its screen.
-    Settings and Admin keep the sidebar; their content header carries Back and the title. -#}
-<nav class="sidebar" id="sidebar" data-testid="nav.sidebar" aria-label="Screens">
-  <div class="viewtabs" id="viewtabs">
-    <button class="toptab active" data-view="evidence" data-testid="nav.evidence" title="Evidence"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.5h6l3 3v10h-9z"/><path d="M9.5 1.5v3h3M5.5 8h5M5.5 11h5"/></svg><span class="lbl">Evidence</span></button>
-    <button class="toptab" data-view="run" data-testid="nav.run" title="Run"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.5v11l9-5.5z"/></svg><span class="lbl">Run</span></button>
-    {#- The Run screen's modes: one form starts a run, a recording, or a crawl. Shown while Run is open. -#}
-    <div class="subtabs" data-group="run" data-testid="nav.run-modes" hidden>
-      <button class="subtab active" data-view="replay" data-testid="nav.replay" title="Run"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9M2.5 2.5v2.5H5"/></svg><span class="lbl">Run</span></button>
-      <button class="subtab" data-view="record" data-testid="nav.record" title="Record"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><circle cx="8" cy="8" r="2.5" class="fill"/></svg><span class="lbl">Record</span></button>
-      <button class="subtab" data-view="crawl" data-testid="nav.crawl" title="Crawl"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.5" cy="4" r="1.8"/><circle cx="12.5" cy="4" r="1.8"/><circle cx="8" cy="12.5" r="1.8"/><path d="M5.3 4h5.4M4.4 5.6l2.7 5.3M11.6 5.6l-2.7 5.3"/></svg><span class="lbl">Crawl</span></button>
-    </div>
-    <button class="toptab" data-view="authoring" data-testid="nav.authoring" title="Authoring"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M11 2.5l2.5 2.5-8 8H3v-2.5z"/><path d="M9.5 4l2.5 2.5"/></svg><span class="lbl">Authoring</span></button>
-    <button class="toptab" data-view="insights" data-testid="nav.insights" title="Insights"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 13.5h11M4.5 11V8M8 11V4M11.5 11V6.5"/></svg><span class="lbl">Insights</span></button>
-    {#- Trash (BE-0239): soft-deleted runs, restorable within the retention window. Always offered —
-        run deletion is available on every deployment. -#}
-    <button class="toptab" data-view="trash" data-testid="nav.trash" title="Trash"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.8 9.5h6.4L12 4"/></svg><span class="lbl">Trash</span></button>
+{#- The sidebar is contextual: it lists the parts of the screen on view, and is hidden on a screen with
+    none. Evidence lists what it holds (runs and crawls), and Run lists its three modes. Everything
+    else lives in the global menu in the top bar. -#}
+<nav class="sidebar" id="sidebar" data-testid="nav.sidebar" aria-label="Sections">
+  <div class="subtabs" data-group="evidence" data-testid="nav.evidence-kinds">
+    <button type="button" class="kindtab active" data-kind="runs" data-testid="evidence.kind-runs" title="Runs"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.5h6l3 3v10h-9z"/><path d="M9.5 1.5v3h3M5.5 8h5M5.5 11h5"/></svg><span class="lbl">Runs</span></button>
+    <button type="button" class="kindtab" data-kind="crawls" data-testid="evidence.kind-crawls" title="Crawls"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.5" cy="4" r="1.8"/><circle cx="12.5" cy="4" r="1.8"/><circle cx="8" cy="12.5" r="1.8"/><path d="M5 5l2.2 5.5M11 5L8.8 10.5"/></svg><span class="lbl">Crawls</span></button>
+  </div>
+  <div class="subtabs" data-group="run" data-testid="nav.run-modes" hidden>
+    <button class="subtab active" data-view="replay" data-testid="nav.replay" title="Run"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9M2.5 2.5v2.5H5"/></svg><span class="lbl">Run</span></button>
+    <button class="subtab" data-view="record" data-testid="nav.record" title="Record"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><circle cx="8" cy="8" r="2.5" class="fill"/></svg><span class="lbl">Record</span></button>
+    <button class="subtab" data-view="crawl" data-testid="nav.crawl" title="Crawl"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.5" cy="4" r="1.8"/><circle cx="12.5" cy="4" r="1.8"/><circle cx="8" cy="12.5" r="1.8"/><path d="M5.3 4h5.4M4.4 5.6l2.7 5.3M11.6 5.6l-2.7 5.3"/></svg><span class="lbl">Crawl</span></button>
   </div>
 </nav>
-{#- Settings and Admin's content header: Back, then the screen's name. Hidden on a daily screen. -#}
-<div class="screenbar" id="screenbar" data-testid="nav.screenbar" hidden>
-  <button class="cfgbtn" id="screenback" type="button" data-testid="nav.back">&larr; Back</button>
-  <span class="screentitle" id="screentitle" data-testid="nav.screen-title"></span>
-</div>
 {#- The drawer's backdrop below 640px: a click closes the open drawer. -#}
 <div class="sidebar-scrim" id="sidebarscrim" hidden></div>
 
@@ -336,33 +335,39 @@
   <div class="left" data-pane="form">
     <div class="card evlib">
       <div class="hhead">
-        <span class="evkinds" role="tablist" aria-label="What to list">
-          <button type="button" class="bj-tab is-active" data-kind="runs" data-testid="evidence.kind-runs">Runs</button>
-          <button type="button" class="bj-tab" data-kind="crawls" data-testid="evidence.kind-crawls">Crawls</button>
-        </span>
+        <span class="evtitle" id="ev-title" data-testid="evidence.title">Runs</span>
         <span class="evhead-ctl">
           <label class="bj-check evreview" id="ev-review-wrap" title="Show Triage and Approve as baseline, which change stored state" hidden><input type="checkbox" id="ev-review" data-testid="evidence.review-mode"> Review mode</label>
           <button class="refresh" id="ev-refresh" data-testid="evidence.refresh" title="refresh">&#8635;</button>
         </span>
       </div>
+      {#- The filters take one row: a search box and a Filters button. The button opens a popover of
+          option lists (checkboxes for evidence, radios for the single choices); the count on it says
+          how many filters are on, so nothing is hidden by closing it. -#}
       <div class="evfilters" id="ev-filters" data-testid="evidence.filters">
         <input class="bj-input evsearch" id="ev-search" data-testid="evidence.search" type="search" placeholder="Search runs, scenarios, steps" aria-label="Search runs">
-        <div class="evchips" role="group" aria-label="Verdict">
-          <button type="button" class="bj-chip" data-filter="verdict" data-value="fail" data-testid="evidence.filter-fail">failed</button>
-          <button type="button" class="bj-chip" data-filter="verdict" data-value="pass" data-testid="evidence.filter-pass">passed</button>
+        <div class="filterpop" id="ev-filterpop">
+          <button type="button" class="bj-btn bj-btn-ghost filterbtn" id="ev-filterbtn" data-testid="evidence.filter-button" aria-haspopup="true" aria-expanded="false" aria-controls="ev-filtermenu" title="Filter the list"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3.5h12L9.5 9v4l-3 1.5V9z"/></svg><span class="lbl">Filters</span><span class="filtercount" id="ev-filtercount" data-testid="evidence.filter-count" hidden></span></button>
+          <div class="menu filtermenu" id="ev-filtermenu" data-testid="evidence.filter-menu" hidden>
+            <fieldset class="fgroup" data-group="verdict"><legend>Verdict</legend>
+              <label class="fopt"><input type="radio" name="ev-verdict" data-filter="verdict" data-value="fail" data-testid="evidence.filter-fail"><span>Failed</span></label>
+              <label class="fopt"><input type="radio" name="ev-verdict" data-filter="verdict" data-value="pass" data-testid="evidence.filter-pass"><span>Passed</span></label>
+            </fieldset>
+            <fieldset class="fgroup" data-group="evidence"><legend>Evidence</legend>
+              <label class="fopt"><input type="checkbox" data-filter="evidence" data-value="video" data-testid="evidence.filter-video"><span>Video</span></label>
+              <label class="fopt"><input type="checkbox" data-filter="evidence" data-value="network" data-testid="evidence.filter-network"><span>Network</span></label>
+              <label class="fopt"><input type="checkbox" data-filter="evidence" data-value="deviceLog" data-testid="evidence.filter-log"><span>Log</span></label>
+              <label class="fopt"><input type="checkbox" data-filter="evidence" data-value="crash" data-testid="evidence.filter-crash"><span>Crash</span></label>
+            </fieldset>
+            <fieldset class="fgroup" data-group="since"><legend>Time</legend>
+              <label class="fopt"><input type="radio" name="ev-since" data-filter="since" data-value="24h" data-testid="evidence.filter-24h"><span>Last 24 hours</span></label>
+              <label class="fopt"><input type="radio" name="ev-since" data-filter="since" data-value="7d" data-testid="evidence.filter-7d"><span>Last 7 days</span></label>
+              <label class="fopt"><input type="radio" name="ev-since" data-filter="since" data-value="30d" data-testid="evidence.filter-30d"><span>Last 30 days</span></label>
+            </fieldset>
+            <fieldset class="fgroup" data-group="platform" id="ev-platforms" data-testid="evidence.platforms"><legend>Platform</legend></fieldset>
+            <button type="button" class="linklike filterclear" id="ev-filterclear" data-testid="evidence.filter-clear">Clear filters</button>
+          </div>
         </div>
-        <div class="evchips" role="group" aria-label="Evidence">
-          <button type="button" class="bj-chip" data-filter="evidence" data-value="video" data-testid="evidence.filter-video">video</button>
-          <button type="button" class="bj-chip" data-filter="evidence" data-value="network" data-testid="evidence.filter-network">network</button>
-          <button type="button" class="bj-chip" data-filter="evidence" data-value="deviceLog" data-testid="evidence.filter-log">log</button>
-          <button type="button" class="bj-chip" data-filter="evidence" data-value="crash" data-testid="evidence.filter-crash">crash</button>
-        </div>
-        <div class="evchips" role="group" aria-label="Time">
-          <button type="button" class="bj-chip" data-filter="since" data-value="24h" data-testid="evidence.filter-24h">24h</button>
-          <button type="button" class="bj-chip" data-filter="since" data-value="7d" data-testid="evidence.filter-7d">7 days</button>
-          <button type="button" class="bj-chip" data-filter="since" data-value="30d" data-testid="evidence.filter-30d">30 days</button>
-        </div>
-        <div class="evchips" role="group" aria-label="Platform" id="ev-platforms" data-testid="evidence.platforms"></div>
       </div>
       <!-- Drilldown filter (BE-0241): a Stats link or a run-set link names the runs to list; "clear"
            drops back to the whole library. -->

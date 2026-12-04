@@ -6,16 +6,18 @@
 /* Globals that don't vary by appearance mode: the system font stacks and the sidebar widths. */
 :root{--sans:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;--sb-w:220px}
 :root[data-sidebar="rail"]{--sb-w:48px}
-/* The frame: the top bar across, the sidebar down the left, and the screen on the right. Settings and
-   Admin add their content header (.screenbar) above the screen. */
+:root[data-side="0"]{--sb-w:0px}
+:root[data-side="0"] .sidebar,:root[data-side="0"] #sidebartoggle{display:none}
+/* The frame: the top bar across (the global menu lives in it), a contextual sidebar down the left, and
+   the screen on the right. A screen with no sidebar sets html[data-side="0"], which gives its column back. */
 *{box-sizing:border-box}
 body{margin:0;font:var(--fs-md)/1.5 var(--sans);background:var(--bg);color:var(--fg);height:100vh;overflow:hidden;display:grid;grid-template-columns:var(--sb-w) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr)}
 body>main{grid-column:2;grid-row:3}
 :focus-visible{outline:none;box-shadow:var(--focus-ring)}
 a{color:var(--acc)}
-/* The top bar: one row. Toggle, name and version, config controls, then Settings, Admin, and the
-   appearance menu at the right edge. */
-.topbar{grid-column:1/-1;grid-row:1;z-index:10;display:flex;align-items:center;gap:var(--sp-3);min-height:48px;padding:var(--sp-2) var(--sp-4);background:var(--bg2);border-bottom:1px solid var(--line);min-width:0}
+/* The top bar: one row. Toggle, name and version, the global menu, config controls, then Admin and
+   the appearance menu at the right edge. */
+.topbar{grid-column:1/-1;grid-row:1;z-index:10;display:flex;align-items:center;gap:var(--sp-3);min-height:48px;padding:0 var(--sp-4);background:var(--bg2);border-bottom:1px solid var(--line);min-width:0}
 .topbar .brand{font-weight:600;font-size:var(--fs-lg)}
 .ico{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .ico .fill{fill:currentColor;stroke:none}
@@ -31,39 +33,42 @@ a{color:var(--acc)}
 .menu button::before{content:"";width:6px;height:6px;border-radius:50%;flex:none}
 .menu button[aria-checked="true"]::before{background:var(--acc)}
 .menu button:hover{background:var(--bg2)}
-/* The sidebar: one vertical list of the daily screens. Run's modes nest under Run while it is open. */
-.sidebar{grid-column:1;grid-row:2/4;min-height:0;overflow-y:auto;overflow-x:hidden;background:var(--bg2);border-right:1px solid var(--line);padding:var(--sp-3) var(--sp-2)}
-.viewtabs{display:flex;flex-direction:column;gap:var(--sp-1)}
-.subtabs{display:flex;flex-direction:column;gap:var(--sp-1);padding-left:var(--sp-5)}
-.subtabs[hidden]{display:none}
-.toptab,.subtab{display:flex;align-items:center;gap:var(--sp-3);width:100%;min-height:32px;padding:var(--sp-2) var(--sp-3);background:transparent;border:0;border-radius:var(--radius-md);color:var(--fg);font:inherit;text-align:left;white-space:nowrap;cursor:pointer;position:relative}
-.toptab .ico,.subtab .ico{color:var(--mut)}
-.toptab:hover,.subtab:hover{background:var(--card)}
-.subtab{color:var(--mut)}
-.subtab[hidden]{display:none}
-/* The selected item: a --card fill and an --acc bar on its leading edge. */
-.toptab.active,.subtab.active{background:var(--card);font-weight:600;color:var(--fg)}
-.toptab.active::before,.subtab.active::before{content:"";position:absolute;left:calc(-1 * var(--sp-2));top:var(--sp-2);bottom:var(--sp-2);width:3px;border-radius:var(--radius-sm);background:var(--acc)}
-.toptab.active .ico,.subtab.active .ico{color:var(--fg)}
-.subtab.disabled{opacity:.5}
-.subtab.disabled:not(.active){cursor:not-allowed}
+/* The global menu: the screens side by side, and a line under the one on view. The tabs stretch the
+   full height of the bar so the line sits on its bottom border. */
+.topnav{display:flex;align-self:stretch;align-items:stretch;gap:var(--sp-1);margin-left:var(--sp-3);min-width:0}
+.toptab{display:flex;align-items:center;gap:var(--sp-2);padding:0 var(--sp-3);background:transparent;border:0;border-radius:0;color:var(--mut);font:inherit;white-space:nowrap;cursor:pointer;position:relative}
+.toptab .ico{color:var(--mut)}
+.toptab:hover{color:var(--fg);background:var(--card)}
+.toptab:hover .ico{color:var(--fg)}
+.toptab.active{color:var(--fg);font-weight:600}
+.toptab.active .ico{color:var(--fg)}
+.toptab.active::after{content:"";position:absolute;left:var(--sp-2);right:var(--sp-2);bottom:0;height:2px;border-radius:var(--radius-sm);background:var(--acc)}
 /* BE-0101: a Claude tab reads disabled when Claude is unreachable (still clickable, so the view's
    inline explanation is reachable). */
 .toptab.disabled{opacity:.5}
 .toptab.disabled:not(.active){cursor:not-allowed}
+/* The sidebar: the parts of the screen on view, one vertical list. */
+.sidebar{grid-column:1;grid-row:2/4;min-height:0;overflow-y:auto;overflow-x:hidden;background:var(--bg2);border-right:1px solid var(--line);padding:var(--sp-3) var(--sp-2)}
+.subtabs{display:flex;flex-direction:column;gap:var(--sp-1)}
+.subtabs[hidden]{display:none}
+.subtab,.kindtab{display:flex;align-items:center;gap:var(--sp-3);width:100%;min-height:32px;padding:var(--sp-2) var(--sp-3);background:transparent;border:0;border-radius:var(--radius-md);color:var(--mut);font:inherit;text-align:left;white-space:nowrap;cursor:pointer;position:relative}
+.subtab .ico,.kindtab .ico{color:var(--mut)}
+.subtab:hover,.kindtab:hover{background:var(--card)}
+.subtab[hidden]{display:none}
+/* The selected item: a --card fill and an --acc bar on its leading edge. */
+.subtab.active,.kindtab.active{background:var(--card);font-weight:600;color:var(--fg)}
+.subtab.active::before,.kindtab.active::before{content:"";position:absolute;left:calc(-1 * var(--sp-2));top:var(--sp-2);bottom:var(--sp-2);width:3px;border-radius:var(--radius-sm);background:var(--acc)}
+.subtab.active .ico,.kindtab.active .ico{color:var(--fg)}
+.subtab.disabled{opacity:.5}
+.subtab.disabled:not(.active){cursor:not-allowed}
 /* The icon rail: labels leave the layout but stay in the accessibility tree, so each item keeps its
-   name; the title attribute shows it on hover. Run's modes stay listed as icons. */
+   name; the title attribute shows it on hover. */
 :root[data-sidebar="rail"] .sidebar{padding-inline:var(--sp-1)}
-:root[data-sidebar="rail"] .toptab,:root[data-sidebar="rail"] .subtab{justify-content:center;padding-inline:0}
-:root[data-sidebar="rail"] .subtabs{padding-left:0}
-:root[data-sidebar="rail"] .lbl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
-:root[data-sidebar="rail"] .toptab.active::before,:root[data-sidebar="rail"] .subtab.active::before{left:0}
+:root[data-sidebar="rail"] .subtab,:root[data-sidebar="rail"] .kindtab{justify-content:center;padding-inline:0}
+:root[data-sidebar="rail"] .sidebar .lbl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+:root[data-sidebar="rail"] .subtab.active::before,:root[data-sidebar="rail"] .kindtab.active::before{left:0}
 .sidebar-scrim[hidden]{display:none}
-/* Settings and Admin's content header: Back, then the screen's name. */
-.screenbar{grid-column:2;grid-row:2;display:flex;align-items:center;gap:var(--sp-4);padding:var(--sp-3) var(--sp-5);border-bottom:1px solid var(--line)}
-.screenbar[hidden]{display:none}
-.screentitle{font-weight:600;font-size:var(--fs-lg)}
-.toptab,.subtab,.cfgbtn{white-space:nowrap}
+.subtab,.kindtab,.cfgbtn{white-space:nowrap}
 /* BE-0101: the record/crawl gate banner — an inline "this needs Claude" affordance. */
 .ai-gate{background:var(--bg2);border:1px solid var(--run);color:var(--fg);border-radius:var(--radius-md);padding:.6rem .8rem;margin-bottom:.7rem;font-size:var(--fs-xs);line-height:1.4}
 .ai-gate .link{background:none;border:none;color:var(--acc);font:inherit;font-weight:600;padding:0;cursor:pointer;text-decoration:underline}
@@ -630,10 +635,13 @@ textarea.yaml{flex:1;min-height:0;font-family:ui-monospace,SFMono-Regular,Menlo,
   .sidebar{position:fixed;z-index:55;top:0;bottom:0;left:0;width:260px;transform:translateX(-100%);transition:transform var(--motion-pane) var(--motion-ease)}
   body.drawer-open .sidebar{transform:none}
   .sidebar-scrim{position:fixed;inset:0;z-index:54;background:var(--scrim)}
-  :root[data-sidebar="rail"] .lbl{position:static;width:auto;height:auto;overflow:visible;clip:auto}
-  :root[data-sidebar="rail"] .toptab,:root[data-sidebar="rail"] .subtab{justify-content:flex-start;padding-inline:var(--sp-3)}
-  :root[data-sidebar="rail"] .subtabs{padding-left:var(--sp-5)}
-  .toptab,.subtab,.cfgbtn{min-height:44px}
+  :root[data-sidebar="rail"] .sidebar .lbl{position:static;width:auto;height:auto;overflow:visible;clip:auto}
+  :root[data-sidebar="rail"] .subtab,:root[data-sidebar="rail"] .kindtab{justify-content:flex-start;padding-inline:var(--sp-3)}
+  /* The global menu takes its own row, icons only, so six screens fit a phone. */
+  .topnav{order:2;flex-basis:100%;margin-left:0;overflow-x:auto;min-height:44px}
+  .topnav .lbl{display:none}
+  .topnav .toptab{flex:1;justify-content:center}
+  .subtab,.kindtab,.cfgbtn{min-height:44px}
 
   /* Every view becomes one column; its content flows, the switcher selects which pane shows. */
   main{display:block;overflow:visible;padding:.7rem;height:auto;min-height:0}
@@ -935,14 +943,29 @@ main.pane-switching [data-pane]{animation:var(--motion-view-enter) var(--motion-
 /* Evidence library (BE-0554). The list rows carry a thumbnail and wrap their facts onto lines; the
    report pane hosts the embedded report, a crawl's static map, or a comparison of two runs. */
 .evlib .hhead{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3)}
-.evkinds{display:flex;gap:var(--sp-2)}
+.evtitle{font-weight:600}
 .evhead-ctl{display:flex;align-items:center;gap:var(--sp-3)}
 .evreview{font-size:var(--fs-xs);white-space:nowrap}
 .evreview[hidden]{display:none}
-.evfilters{display:flex;flex-direction:column;gap:var(--sp-2);margin:.5rem 0}
-.evfilters>.evsearch{width:100%}
-.evchips{display:flex;flex-wrap:wrap;gap:var(--sp-2)}
-.evchips[hidden],.evchips:empty{display:none}
+/* The filters take one row: the search box grows, the Filters button sits beside it, and its popover
+   lists the options (checkboxes for a set, radios for one choice). */
+.evfilters{display:flex;align-items:center;gap:var(--sp-2);margin:.5rem 0}
+.evfilters>.evsearch{flex:1;min-width:0}
+.filterpop{position:relative;flex:none}
+.filterpop[hidden]{display:none}
+.filterbtn{display:inline-flex;align-items:center;gap:var(--sp-2);padding-inline:var(--sp-3);font-weight:400;white-space:nowrap}
+.filtercount{min-width:18px;padding:0 var(--sp-2);border-radius:var(--radius-lg);background:var(--acc);color:var(--on-acc);font-size:var(--fs-xs);text-align:center}
+.filtercount[hidden]{display:none}
+.filtermenu{right:0;left:auto;min-width:15rem;gap:var(--sp-3);padding:var(--sp-4)}
+.fgroup{display:flex;flex-direction:column;gap:var(--sp-1);margin:0;padding:0;border:0;min-width:0}
+.fgroup[hidden]{display:none}
+.fgroup legend{padding:0;margin-bottom:var(--sp-1);color:var(--mut);font-size:var(--fs-xs);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.fopt{display:flex;align-items:center;gap:var(--sp-3);padding:var(--sp-1) var(--sp-2);border-radius:var(--radius-sm);cursor:pointer;font-size:var(--fs-sm);font-weight:400;color:var(--fg)}
+.fopt:hover{background:var(--bg2)}
+.fopt input{margin:0;accent-color:var(--acc)}
+.filtermenu button.filterclear{align-self:flex-start;padding:0;color:var(--acc)}
+.filtermenu button.filterclear::before{content:none}
+.filterclear[hidden]{display:none}
 .evlist li.evrow,.evlist li[data-testid="evidence.crawl-item"]{align-items:flex-start}
 .evlist .rowck{margin-top:.2rem}
 .evthumb{overflow:hidden;display:flex;align-items:center;justify-content:center}

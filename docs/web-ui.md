@@ -105,23 +105,26 @@ The complete option list is in the [CLI reference](cli.md#serve).
 
 ## The layout
 
-The page has three parts. A top bar runs across the top. A sidebar lists the screens on the left.
-The chosen screen fills the rest.
+The page has three parts. A top bar runs across the top and holds the global menu. A sidebar on the
+left lists the parts of the screen on view. The chosen screen fills the rest.
 
 The top bar holds one row. From left to right, it shows these items:
 
 - the sidebar toggle;
 - the name `bajutsu` and the running version;
+- the global menu, described below;
 - the bound config's name, and on a signed-in deployment the org you act as;
-- the **Settings** button, the **Admin** button, and the appearance menu.
+- the **Admin** button and the appearance menu.
 
-The sidebar lists five screens:
+The global menu lists six screens side by side. The screen on view carries a line under its name.
+Below 640 pixels the menu takes its own row and shows icons. The screens are:
 
 - **Evidence**, the library of past runs and crawls;
 - **Run**, where a scenario runs, a recording starts, or a crawl starts;
 - **Authoring**, where you edit one scenario;
 - **Insights**, the dashboards over the run history;
-- **Trash**, where deleted runs wait for their retention window to end.
+- **Trash**, where deleted runs wait for their retention window to end;
+- **Settings**, the choices you make about your own work (see [Settings](#settings)).
 
 The page opens on **Evidence** (see [Evidence](#evidence--the-library-of-past-runs-and-crawls)).
 Reading results needs no bound config, and the first screen never asks for one. A tab that runs or
@@ -129,7 +132,7 @@ authors something asks for a config when you open it.
 
 **Run** and **Insights** each group more than one view:
 
-- **Run** lists its three modes beneath it in the sidebar while you have it open. The modes are
+- **Run** lists its three modes in the sidebar while you have it open. The modes are
   **Run**, **Record**, and **Crawl**. See [the Run screen](#the-run-screen).
 - **Insights** lists its five sections on the left and shows the chosen section on the right. See
   [Insights](#insights).
@@ -137,21 +140,20 @@ authors something asks for a config when you open it.
 The **Trash** screen lists soft-deleted runs. They stay restorable within a retention window (see
 [Trash](#trash--restore-or-permanently-delete-a-deleted-run)).
 
-The **Settings** button opens a full screen for what you touch once in a while (see
-[Settings](#settings)). Examples are the config, the AI provider, and the secrets. The **Open
-config** button lives there, not in the top bar. The **Admin** button opens a second full screen. The Admin screen describes the running server and the interface itself
-(see [Admin](#admin)). The server also exposes a Prometheus scrape endpoint at `/metrics`. That
+**Settings** is a full screen for what you touch once in a while. Examples are the config, the AI
+provider, and the secrets. The **Open config** button lives there, not in the top bar. The **Admin**
+button opens a second full screen. The Admin screen describes the running server and the interface
+itself (see [Admin](#admin)). The server also exposes a Prometheus scrape endpoint at `/metrics`. That
 endpoint is a different surface from these screens.
 
-Settings and Admin keep the sidebar. A header above the screen carries a **Back** button and the
-screen's title.
-
-**Sidebar.** The toggle in the top bar collapses the sidebar to a 48-pixel rail of icons. A second
+**Sidebar.** The sidebar lists the parts of the screen on view. Evidence lists **Runs** and
+**Crawls**. Run lists its three modes. Every other screen has no parts to list, so it has no sidebar
+and no toggle. The toggle in the top bar collapses the sidebar to a 48-pixel rail of icons. A second
 press expands it again. In the rail each item keeps its name as a tooltip. The browser's local
 storage remembers your choice for every screen. Until you choose, the sidebar picks a default per
-screen. Run, Record, Crawl, and Authoring tile their panels. They open in the rail to give their
-panels the width. The other screens open with the sidebar expanded. Below 640 pixels the sidebar
-becomes a drawer. The toggle opens it over the screen, and picking a screen closes it.
+screen. Run, Record, and Crawl tile their panels. They open in the rail to give their panels the
+width. Evidence opens with the sidebar expanded. Below 640 pixels the sidebar becomes a drawer. The
+toggle opens it over the screen, and picking an item closes it.
 
 Once you bind a config, its name appears in the top bar. The **View** button, in **Settings** under
 **Config**, shows the exact config (see below).
@@ -417,17 +419,15 @@ re-presents verdicts that `run` already decided. The view never gates anything.
 
 ## Settings
 
-The **Settings** button in the top bar opens the Settings screen. The screen holds the choices you
+The **Settings** tab of the global menu opens the Settings screen. The screen holds the choices you
 make about your own work. Settings is a full screen, not a dialog over the current screen.
 
-The sidebar stays while the screen is open. A header above the screen holds a **← Back** button and
-the screen's title. The screen lists its entries on the left and shows the chosen entry's detail on the
+The screen lists its entries on the left and shows the chosen entry's detail on the
 right. On a narrow window, 640 pixels wide or less, the list and the detail stack. The detail then
 carries a **Back to list** control. The Settings screen opens on **Config**.
 
-**← Back** returns to the view you opened the screen from. The button steps the browser history
-back, so the browser's own back button does the same. The address names the screen and the entry,
-as in `?tab=settings&section=ai`. A link or a reload thus opens that screen on that entry.
+Choosing another tab leaves the screen. The browser's back button returns to the view you came
+from. The address names the screen and the entry, as in `?tab=settings&section=ai`. A link or a reload thus opens that screen on that entry.
 
 The screen lists up to four entries, in this order:
 
@@ -517,8 +517,8 @@ The **Admin** button in the top bar opens the Admin screen. The screen describes
 and the interface itself. Every role sees the button. An action that changes something keeps its
 own role gate.
 
-The Admin screen works like the [Settings](#settings) screen. A header with **← Back** sits above
-it. The screen lists its entries on the left and shows the chosen entry on the right. The address
+The Admin screen works like the [Settings](#settings) screen, and choosing a tab of the global
+menu leaves it. The screen lists its entries on the left and shows the chosen entry on the right. The address
 names the entry, as in `?tab=admin&section=design` for the Design entry. The screen lists two
 entries, in this order:
 
@@ -832,14 +832,17 @@ A device condition can leave a run with no matching device
 - the scenario names;
 - the action and reason of the step that did not pass.
 
-The chips narrow the list further:
+The filters take one row beside the search box. The **Filters** button opens a popover of options.
+The count on the button is the number of filters that are on. A click outside the popover or the Escape
+key closes it. **Clear filters** in the popover turns them all off. Verdict, Time, and Platform
+offer one choice each, and choosing the one that is on clears it. Evidence is a set of checkboxes.
 
-| Group | Chips |
+| Group | Options |
 |---|---|
-| Verdict | `failed`, `passed` |
-| Evidence | `video`, `network`, `log`, `crash`; a run must hold every ticked kind |
-| Time | `24h`, `7 days`, `30 days` |
-| Platform | One chip per backend among the listed runs |
+| Verdict | `Failed`, `Passed` |
+| Evidence | `Video`, `Network`, `Log`, `Crash`; a run must hold every ticked kind |
+| Time | `Last 24 hours`, `Last 7 days`, `Last 30 days` |
+| Platform | One option per backend among the listed runs |
 
 The list also follows the header's [label](glossary.md#label) selector. An empty list says
 `no runs yet`. A list that the filters empty says so. A list that the tab could not read says that
