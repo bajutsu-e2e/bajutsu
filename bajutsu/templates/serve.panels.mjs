@@ -176,7 +176,9 @@ function initRunBinary(){
   wireFileZone($('#run-binary-pick'),$('#run-binary-file'),$('#run-binary-drop'),chooseRunBinary);
   // A target whose platform takes no binary puts the field out of play, so the choice must not
   // survive the switch: it would otherwise hold #rebuild disabled with nothing on screen saying why.
-  $('#target').addEventListener('change',()=>{if(getComputedStyle($('#run-binary')).display==='none')clearRunBinary();});
+  // The check waits a microtask: syncPlatform's own change listener, registered after this one, is what
+  // hides the field, so reading now would still see the outgoing target's state.
+  $('#target').addEventListener('change',()=>queueMicrotask(()=>{if(getComputedStyle($('#run-binary')).display==='none')clearRunBinary();}));
   $('#run-binary-stored').addEventListener('change',e=>{
     runBinary.sha=e.target.value||null;
     runBinaryStatus(runBinary.sha?'Using the stored binary '+runBinary.sha.slice(0,12)+'…':'',runBinary.sha?'ok':'');
