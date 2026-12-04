@@ -512,9 +512,11 @@ const groupLeaf={run:'replay',insights:'stats'};
 function currentView(){const v=document.querySelector('.toptab.active')?.dataset.view;return groupLeaf[v]||v;}
 function showView(name){
   if(groupLeaf[name]){
-    // A remembered leaf whose sub-tab is hidden (Comparison after the config drops to one target) falls back to the group's first.
-    const sub=document.querySelector('.subtab[data-view="'+groupLeaf[name]+'"]');
-    name=sub&&!sub.hidden?groupLeaf[name]:(name==='run'?'replay':'stats');
+    // A remembered leaf whose sub-tab is hidden (Comparison after the config drops to one target)
+    // falls back to the group's first visible sub-tab, read off the bar so a new group needs no edit.
+    const bar=document.querySelector('.subtabs[data-group="'+name+'"]');
+    const sub=bar&&bar.querySelector('.subtab[data-view="'+groupLeaf[name]+'"]');
+    name=sub&&!sub.hidden?groupLeaf[name]:(bar&&bar.querySelector('.subtab:not([hidden])')?.dataset.view)||groupLeaf[name];
   }
   const group=VIEW_GROUP[name]||name;
   if(VIEW_GROUP[name])groupLeaf[group]=name;
@@ -1007,7 +1009,7 @@ async function refreshAiAvailability(){
   });
 }
 // One delegated listener: the gate banner's "Open Settings" button is re-created on every refresh.
-document.addEventListener('click',e=>{if(e.target.closest('[data-open-settings]'))openSettings();});
+document.addEventListener('click',e=>{if(e.target.closest('[data-open-settings]'))openSettings('ai');});
 // ---- Settings: one Save persists the provider; the API key saves on every path but Bedrock ----
 async function saveSettings(){
   const provider=$('#provider').value,body={provider};
@@ -1055,9 +1057,9 @@ async function saveSettings(){
   // waiting for the modal to reopen or the dropdown to toggle.
   if(provider==='ant')refreshAntLogin();
 }
-// ---- Settings modal: two tabs — the AI provider + API-key controls, and the scenario secrets ----
-// showSettingsTab is scoped to the modal so its .tab idiom collides with no other; the AI tab is the
-// entry point openSettings resets to.
+// ---- Settings modal: one panel per tab (config / ai / secrets / server / orgs / theme / design) ----
+// showSettingsTab is scoped to the modal so its .tab idiom collides with no other; Config is the
+// entry point openSettings resets to (BE-0555), and the AI gate's shortcut names the AI tab.
 function showSettingsTab(name){
   document.querySelectorAll('#settingsmodal .tab').forEach(t=>t.classList.toggle('active',t.dataset.settab===name));
   ['config','ai','secrets','server','orgs','theme','design'].forEach(n=>{$('#setpanel-'+n).hidden=name!==n});
@@ -1117,9 +1119,10 @@ function loadServerInfo(){
     host.innerHTML=h;
   });
 }
-function openSettings(){openModal($('#settingsmodal'));showSettingsTab('config');$('#apikey').value='';$('#cctoken').value='';setSettingsStatus('','');loadKey();loadCcTok();loadProv();loadScenarioSecrets();loadServerInfo();}
+function openSettings(tab='config'){openModal($('#settingsmodal'));showSettingsTab(tab);$('#apikey').value='';$('#cctoken').value='';setSettingsStatus('','');loadKey();loadCcTok();loadProv();loadScenarioSecrets();loadServerInfo();}
 function closeSettings(){closeModal($('#settingsmodal'))}
-$('#opensettings').addEventListener('click',openSettings);
+// A wrapper, so the click's Event never arrives as the tab name.
+$('#opensettings').addEventListener('click',()=>openSettings());
 $('#settingsclose').addEventListener('click',closeSettings);
 $('#settingsmodal').addEventListener('click',e=>{if(e.target===$('#settingsmodal'))closeSettings()});
 document.querySelectorAll('#settingsmodal .tab').forEach(t=>t.addEventListener('click',()=>showSettingsTab(t.dataset.settab)));

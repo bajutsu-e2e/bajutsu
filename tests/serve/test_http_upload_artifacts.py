@@ -116,7 +116,7 @@ def test_exists_reports_false_before_upload_and_true_after(tmp_path: Path) -> No
 def test_binaries_lists_only_uploaded_binaries_newest_first(tmp_path: Path) -> None:
     server, port = _serve(_state(tmp_path))
     try:
-        assert _get_json(port, "/api/artifacts/binaries") == {"binaries": []}
+        assert _get_json(port, "/api/artifacts/binaries") == {"binaries": [], "truncated": False}
         blob = b"\x7fELF fake binary"
         _post_bytes(port, "/api/artifacts/binary", blob)
         _post_bytes(port, "/api/artifacts/config", b"targets: {}\n")  # another kind: not listed

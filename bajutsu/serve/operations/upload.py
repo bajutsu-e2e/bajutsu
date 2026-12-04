@@ -422,7 +422,8 @@ def list_stored_binaries(
     An editor may name a stored binary through the BE-0431 override but may not upload one, and
     nothing else tells the editor which digests exist, so this read is the editor's way to choose.
     Each entry is the content digest plus, where the cache can say, its size and last-write time.
-    The list is capped so a long-lived org never answers an unbounded body. The local cache lists
+    The list is capped so a long-lived org never answers an unbounded body, and ``truncated`` says
+    when the cap cut it so the picker can say so too. The local cache lists
     newest first. An object store lists in digest order, since its keys carry no write time here.
     """
     org = state.org_for(actor, machine_org)
@@ -437,7 +438,11 @@ def list_stored_binaries(
         except Exception:  # SDK-specific errors vary by backend (S3 vs GCS), same broad catch
             _logger.warning("could not list the stored binaries", exc_info=True)
             return {"error": "could not list the stored binaries"}, 503
-        return {"binaries": sorted(entries, key=lambda e: e["sha256"])[:_MAX_LISTED_BINARIES]}, 200
+        listed = sorted(entries, key=lambda e: e["sha256"])
+        return {
+            "binaries": listed[:_MAX_LISTED_BINARIES],
+            "truncated": len(listed) > _MAX_LISTED_BINARIES,
+        }, 200
     cache_dir = local_artifact_dir(_artifacts_dir(state), org, "binary")
     try:
         for entry in cache_dir.iterdir():
@@ -446,12 +451,15 @@ def list_stored_binaries(
             st = entry.stat()
             entries.append({"sha256": entry.name, "size": st.st_size, "mtime": int(st.st_mtime)})
     except FileNotFoundError:  # nothing uploaded for this org yet
-        return {"binaries": []}, 200
+        return {"binaries": [], "truncated": False}, 200
     except OSError:
         _logger.warning("could not read the binary artifact cache", exc_info=True)
         return {"error": "could not list the stored binaries"}, 503
     entries.sort(key=lambda e: (-e["mtime"], e["sha256"]))
-    return {"binaries": entries[:_MAX_LISTED_BINARIES]}, 200
+    return {
+        "binaries": entries[:_MAX_LISTED_BINARIES],
+        "truncated": len(entries) > _MAX_LISTED_BINARIES,
+    }, 200
 
 
 def store_artifact(

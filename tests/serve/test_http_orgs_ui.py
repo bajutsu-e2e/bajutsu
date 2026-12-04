@@ -146,6 +146,10 @@ def test_show_view_toggles_every_declared_view(tmp_path: Path) -> None:
     groups = set(re.findall(r"(\w+):'", core.split("const groupLeaf=")[1].split("}")[0]))
     missing = [v for v in sorted(views) if v not in declared and v not in groups]
     assert not missing, f"showView never unhides these declared views: {missing}"
+    # A leaf with no `#view-<name>` pane leaves `$('#view-'+v)` null, so every showView call throws and
+    # the tab bar stops working altogether: the half the old `#view-{v} in core` check pinned.
+    paneless = [v for v in sorted(declared) if f'id="view-{v}"' not in index]
+    assert not paneless, f"LEAF_VIEWS names views the shell never renders: {paneless}"
 
 
 def test_the_orgs_view_gets_the_single_column_layout(tmp_path: Path) -> None:

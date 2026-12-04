@@ -119,7 +119,7 @@ function clearRunBinary(){
 function runBinaryOverride(){
   // A binary picked for a native target must not ride a run of a web target it was hidden from.
   const field=$('#run-binary');
-  return runBinary.sha&&field&&field.style.display!=='none'?{binaryArtifact:runBinary.sha}:{};
+  return runBinary.sha&&field&&getComputedStyle(field).display!=='none'?{binaryArtifact:runBinary.sha}:{};
 }
 // The server refuses a rebuild together with a binary override (the binary replaces the build), so the
 // rebuild option stands down while a binary is chosen.
@@ -128,8 +128,13 @@ function syncRebuildGate(){
   if(runBinary.sha)rb.checked=false;
   rb.disabled=!!runBinary.sha;
 }
+let runBinaryBusy=false;  // a pick in flight: the #go handler refuses to start a run until it lands
 async function chooseRunBinary(file){
   if(!file)return;
+  runBinaryBusy=true;
+  try{await pickRunBinary(file);}finally{runBinaryBusy=false;}
+}
+async function pickRunBinary(file){
   runBinary.sha=null;
   if(!(window.crypto&&crypto.subtle)){runBinaryStatus('a binary needs a secure context (open serve over HTTPS or on localhost)','ng');return;}
   runBinaryStatus('Hashing '+file.name+'…','run');
@@ -152,15 +157,16 @@ async function chooseRunBinary(file){
 }
 async function loadStoredBinaries(){
   const sel=$('#run-binary-stored');if(!sel)return;
-  let list=null;
+  let list=null,truncated=false;
   try{
     const r=await fetch('/api/artifacts/binaries');
-    if(r.ok){const d=await r.json();if(d&&Array.isArray(d.binaries))list=d.binaries;}
+    if(r.ok){const d=await r.json();if(d&&Array.isArray(d.binaries)){list=d.binaries;truncated=!!d.truncated;}}
   }catch(e){list=null;}
   // A viewer, or a server that cannot list, gets no picker: it cannot run anyway.
   if(!list||!list.length){sel.hidden=true;return;}
+  const more=truncated?' (showing 200 of more)':'';
   const keep=runBinary.sha;
-  sel.innerHTML='<option value="">Or use a binary the org already stores…</option>'+list.map(b=>
+  sel.innerHTML='<option value="">Or use a binary the org already stores…'+more+'</option>'+list.map(b=>
     `<option value="${esc(b.sha256)}">${esc(b.sha256.slice(0,12))}…${b.size?' · '+esc(fmtSize(b.size)):''}${b.mtime?' · '+esc(new Date(b.mtime*1000).toLocaleString()):''}</option>`).join('');
   sel.value=list.some(b=>b.sha256===keep)?keep:'';
   sel.hidden=false;
@@ -168,6 +174,9 @@ async function loadStoredBinaries(){
 function initRunBinary(){
   if(!$('#run-binary'))return;
   wireFileZone($('#run-binary-pick'),$('#run-binary-file'),$('#run-binary-drop'),chooseRunBinary);
+  // A target whose platform takes no binary puts the field out of play, so the choice must not
+  // survive the switch: it would otherwise hold #rebuild disabled with nothing on screen saying why.
+  $('#target').addEventListener('change',()=>{if(getComputedStyle($('#run-binary')).display==='none')clearRunBinary();});
   $('#run-binary-stored').addEventListener('change',e=>{
     runBinary.sha=e.target.value||null;
     runBinaryStatus(runBinary.sha?'Using the stored binary '+runBinary.sha.slice(0,12)+'…':'',runBinary.sha?'ok':'');
@@ -893,6 +902,9 @@ function initPanels(){
   $('#simrefresh').addEventListener('click',loadSims);
   $('#go').addEventListener('click',async()=>{
     if(fanOut())return dispatchRunSet();  // the server routes each job by platform (BE-0484)
+    // A binary still hashing or uploading is not yet named by the run, so starting now would run
+    // against the bound build without saying so.
+    if(runBinaryBusy){setStatus($('#status'),'the binary is still uploading — try again once it finishes','ng');return;}
     $('#run-open-evidence').hidden=true;
     $('#out').textContent='';  // Replay's own pane clearing (the shared start skeleton lives in startJob)
     state.poll=await startJob({
