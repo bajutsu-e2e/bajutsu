@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0555") |
-| Implementing PR | PR_PLACEHOLDER |
+| Implementing PR | [#2745](https://github.com/bajutsu-e2e/bajutsu/pull/2745) |
 | Topic | Authoring experience |
 <!-- /BE-METADATA -->
 
@@ -124,7 +124,7 @@ The item changes screens alone. It moves no role gate. It adds no Large Language
 
 Log:
 
-- PR_PLACEHOLDER — landed every unit in one change. The header shows five tabs and a Settings button. Run groups Run, Record, and Crawl behind a modes control, takes a dropped scenario, and takes an optional binary that rides the BE-0431 override. Insights merges the five analysis views, and Settings holds the six entries (plus the Design reference). `GET /api/artifacts/binaries` joined the editor tier so an editor can name a stored binary. Three choices differ from the design text:
+- [#2745](https://github.com/bajutsu-e2e/bajutsu/pull/2745) — landed every unit in one change. The header shows five tabs and a Settings button. Run groups Run, Record, and Crawl behind a modes control, takes a dropped scenario, and takes an optional binary that rides the BE-0431 override. Insights merges the five analysis views, and Settings holds the six entries (plus the Design reference). `GET /api/artifacts/binaries` joined the editor tier so an editor can name a stored binary. Three choices differ from the design text:
 
 | Design text | What shipped |
 |---|---|

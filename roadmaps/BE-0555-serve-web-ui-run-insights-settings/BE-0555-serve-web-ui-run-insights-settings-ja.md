@@ -9,7 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0555") |
-| 実装 PR | PR_PLACEHOLDER |
+| 実装 PR | [#2745](https://github.com/bajutsu-e2e/bajutsu/pull/2745) |
 | トピック | オーサリング体験 |
 <!-- /BE-METADATA -->
 
@@ -121,7 +121,7 @@ Author と Trash は、共有の部品へ移り、機能は変えません。Aut
 
 ログ：
 
-- PR_PLACEHOLDER — すべての単位を1つの変更で実装しました。ヘッダは5つのタブと Settings ボタンになりました。Run は、Run、Record、Crawl をモードの切り替えにまとめ、ドロップしたシナリオと、BE-0431 のオーバーライドで送る省略可能なバイナリを受け取ります。Insights は5つの分析画面を統合し、Settings は6つの項目（と Design の参照）を持ちます。editor が保存済みのバイナリを指定できるよう、`GET /api/artifacts/binaries` を editor の層に加えました。設計の文章と異なる点は次の3つです。
+- [#2745](https://github.com/bajutsu-e2e/bajutsu/pull/2745) — すべての単位を1つの変更で実装しました。ヘッダは5つのタブと Settings ボタンになりました。Run は、Run、Record、Crawl をモードの切り替えにまとめ、ドロップしたシナリオと、BE-0431 のオーバーライドで送る省略可能なバイナリを受け取ります。Insights は5つの分析画面を統合し、Settings は6つの項目（と Design の参照）を持ちます。editor が保存済みのバイナリを指定できるよう、`GET /api/artifacts/binaries` を editor の層に加えました。設計の文章と異なる点は次の3つです。
 
 | 設計の文章 | 実装したもの |
 |---|---|
