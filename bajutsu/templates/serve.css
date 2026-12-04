@@ -25,10 +25,10 @@ header .brand{font-weight:700}
    tabs always get their own row beneath the config controls — the header's third row, unless
    .brandrow itself wraps to two lines (see header .brandrow above), which pushes them down one. */
 .toptabs{display:flex;align-items:center;gap:.3rem;flex-wrap:wrap}
-.toptabs[hidden]{display:none}
-/* In place of the tabs while Settings or Admin is open: Back, then the screen's name. */
-.screenbar{display:flex;align-items:center;gap:.6rem;border-top:1px solid var(--line);padding-top:.4rem}
-.screenbar[hidden]{display:none}
+/* In place of the view tabs while Settings or Admin is open: Back, then the screen's name. The config
+   controls and the org badge or switcher stay, since the screens act on that config and org. */
+.screenbar{display:flex;align-items:center;gap:.6rem;flex-basis:100%;border-top:1px solid var(--line);padding-top:.4rem}
+.screenbar[hidden],.viewtabs[hidden]{display:none}
 .screentitle{font-weight:700}
 /* Config controls (name, Open config, View, org switcher): one flex item so its buttons never
    interleave with the view tabs — which, per .viewtabs below, now always sit on their own row

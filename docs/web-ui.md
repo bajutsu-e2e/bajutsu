@@ -197,8 +197,8 @@ All motion collapses to instant under the operating system's **reduce motion** a
 preference. The UI thus never animates against a user's wishes. A run also drives the browser with
 that preference forced on. Animation thus never affects a deterministic `run`.
 
-**Theme editor.** Open **Admin**, choose **Theme editor**, and click **Open theme editor**. The
-button opens the in-UI theme editor. The
+**Theme editor.** Open **Admin**, choose **Theme editor**, and click **Open theme editor**. That
+opens the in-UI theme editor. The
 editor generates a form from the live token contract. A **name** and **kind** (dark/light) sit at
 the top. Below them come a native swatch per palette token and a text field per motion token. Edits
 apply instantly as a live preview. The running UI reflects each change with no page reload. From the

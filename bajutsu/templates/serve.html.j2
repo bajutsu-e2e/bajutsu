@@ -35,12 +35,6 @@
         <button class="cfgbtn" id="openadmin" data-screen="admin" data-testid="nav.admin">Admin</button>
       </div>
     </div>
-    {#- Shown in place of the tabs while Settings or Admin is open: Back returns to the screen the user
-        came from, so leaving a settings screen never means hunting for the tab they were on. -#}
-    <div class="screenbar" id="screenbar" data-testid="nav.screenbar" hidden>
-      <button class="cfgbtn" id="screenback" type="button" data-testid="nav.back">&larr; Back</button>
-      <span class="screentitle" id="screentitle" data-testid="nav.screen-title"></span>
-    </div>
     <div class="toptabs" id="toptabs">
       {#- Config controls come first so, once the header no longer fits one line, this (smaller)
           group is what stays on the shared first row while .viewtabs (the view tabs, a wider group)
@@ -69,7 +63,12 @@
             as it did. -#}
         <select class="projectsw" id="labelsw" data-testid="nav.label" aria-label="run-history label" hidden></select>
       </div>
-      <div class="viewtabs">
+      {#- Takes the tab row's place while Settings or Admin is open; the config controls above stay. -#}
+      <div class="screenbar" id="screenbar" data-testid="nav.screenbar" hidden>
+        <button class="cfgbtn" id="screenback" type="button" data-testid="nav.back">&larr; Back</button>
+        <span class="screentitle" id="screentitle" data-testid="nav.screen-title"></span>
+      </div>
+      <div class="viewtabs" id="viewtabs">
         {#- Five daily screens (BE-0555). Evidence is the screen the Web UI opens on (BE-0554). Run groups
             three modes, switched by the sub-bar below the tabs; Insights lists its sections on the left. -#}
         <button class="toptab active" data-view="evidence" data-testid="nav.evidence">Evidence</button>

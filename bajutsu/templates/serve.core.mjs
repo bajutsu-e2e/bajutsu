@@ -529,7 +529,7 @@ function showView(name){
   // A daily view replaces a screen the user was on, even when code (not Back) moved them there.
   if(!SCREENS[name])activeScreen=null;
   const onScreen=!!SCREENS[name];
-  $('#toptabs').hidden=onScreen;
+  $('#viewtabs').hidden=onScreen;
   $('#screenbar').hidden=!onScreen;
   if(onScreen)$('#screentitle').textContent=SCREENS[name];
   document.querySelectorAll('.brandctrls [data-screen]').forEach(b=>b.classList.toggle('active',b.dataset.screen===name));

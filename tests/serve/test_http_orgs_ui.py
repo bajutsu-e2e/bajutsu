@@ -137,7 +137,7 @@ def test_show_view_toggles_every_declared_view(tmp_path: Path) -> None:
     # The bug this exists for: a view whose tab shipped but which `showView` never unhid, so selecting
     # the tab hid every other view and revealed nothing. `showView` now hides every name in
     # `LEAF_VIEWS`, so each declared tab or sub-tab must be a leaf, or a group that resolves to one.
-    index, core = _fetch_many(tmp_path, "/", "/serve.core.mjs")
+    index, core, share = _fetch_many(tmp_path, "/", "/serve.core.mjs", "/serve.share.mjs")
     views = set(re.findall(r'data-view="([a-z]+)"', index))
     assert {"evidence", "run", "authoring", "insights", "trash", "replay", "stats"} <= views
     leaves = re.search(r"const LEAF_VIEWS=\[([^\]]*)\]", core)
@@ -150,6 +150,16 @@ def test_show_view_toggles_every_declared_view(tmp_path: Path) -> None:
     # the tab bar stops working altogether: the half the old `#view-{v} in core` check pinned.
     paneless = [v for v in sorted(declared) if f'id="view-{v}"' not in index]
     assert not paneless, f"LEAF_VIEWS names views the shell never renders: {paneless}"
+    # The containers and screens showView hides alongside the leaves carry the same hazard, and the
+    # address parser's own screen list must name the same screens as core's.
+    containers = set(
+        re.findall(r"'([a-z]+)'", core.split("const GROUP_SCREENS=[")[1].split("]")[0])
+    )
+    screens = set(re.findall(r"(\w+):'", core.split("const SCREENS={")[1].split("}")[0]))
+    missing_panes = [g for g in sorted(containers | screens) if f'id="view-{g}"' not in index]
+    assert not missing_panes, f"showView hides containers the shell never renders: {missing_panes}"
+    parsed = set(re.findall(r"'([a-z]+)'", share.split("const SCREENS=[")[1].split("]")[0]))
+    assert parsed == screens, "serve.share.mjs and serve.core.mjs disagree on the screen list"
 
 
 def test_the_insights_sections_fill_the_detail_side(tmp_path: Path) -> None:
