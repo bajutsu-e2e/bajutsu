@@ -8,7 +8,7 @@
 // which serve.core.mjs (and panels) call at runtime, forming a safe import cycle with core.
 import {
   $, esc, getJSON, renderGradeBadge, wireDoctor, NARROW_MQ, prefersReducedMotion, motionOff,
-  initAppearance, initSidebar, showView, loadConfig, loadVersion, loadSims, refreshAiAvailability, state, loadLabels,
+  initAppearance, showView, loadConfig, loadVersion, loadSims, refreshAiAvailability, state, loadLabels,
   unavailableReason, openScreen,
 } from './serve.core.mjs';
 import {initPanels} from './serve.panels.mjs';
@@ -1157,7 +1157,6 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
 })();
 
 initAppearance();
-initSidebar();
 // A sign-in that went through GitHub lands on a bare `/`; put back the query it left with (BE-0544)
 // before anything below reads it.
 const _returnQuery=takeReturnQuery(()=>sessionStorage,location);

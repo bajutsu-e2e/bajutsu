@@ -4,10 +4,9 @@
    a raw color, corner, or font-size literal here. The interface is flat: a 1px --line border
    separates surfaces, and nothing casts a shadow. */
 /* Globals that don't vary by appearance mode: the system font stacks and the sidebar widths. */
-:root{--sans:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;--sb-w:220px}
-:root[data-sidebar="rail"]{--sb-w:48px}
+:root{--sans:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;--sb-w:200px}
 :root[data-side="0"]{--sb-w:0px}
-:root[data-side="0"] .sidebar,:root[data-side="0"] #sidebartoggle{display:none}
+:root[data-side="0"] .sidebar{display:none}
 /* The frame: the top bar across (the global menu lives in it), a contextual sidebar down the left, and
    the screen on the right. A screen with no sidebar sets html[data-side="0"], which gives its column back. */
 *{box-sizing:border-box}
@@ -25,7 +24,7 @@ a{color:var(--acc)}
 .iconbtn{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;background:transparent;border:1px solid var(--line);border-radius:var(--radius-md);color:var(--mut);cursor:pointer}
 .iconbtn:hover{color:var(--fg);background:var(--card)}
 .cfgctrls{display:flex;align-items:center;gap:var(--sp-3);min-width:0;flex:1}
-.brandctrls{display:flex;align-items:center;gap:var(--sp-3);margin-left:auto;flex:none}
+.topnav .appearance{display:flex;align-items:center;margin-left:var(--sp-2)}
 /* The appearance menu: System, Light, Dark. The checked entry carries a dot. */
 .appearance{position:relative}
 .menu{position:absolute;right:0;top:calc(100% + var(--sp-2));z-index:60;min-width:9rem;display:flex;flex-direction:column;padding:var(--sp-2);background:var(--card);border:1px solid var(--line);border-radius:var(--radius-md)}
@@ -64,13 +63,6 @@ a{color:var(--acc)}
 .subtab.active .ico,.kindtab.active .ico{color:var(--fg)}
 .subtab.disabled{opacity:.5}
 .subtab.disabled:not(.active){cursor:not-allowed}
-/* The icon rail: labels leave the layout but stay in the accessibility tree, so each item keeps its
-   name; the title attribute shows it on hover. */
-:root[data-sidebar="rail"] .sidebar{padding-inline:var(--sp-1)}
-:root[data-sidebar="rail"] .subtab,:root[data-sidebar="rail"] .kindtab{justify-content:center;padding-inline:0}
-:root[data-sidebar="rail"] .sidebar .lbl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
-:root[data-sidebar="rail"] .subtab.active::before,:root[data-sidebar="rail"] .kindtab.active::before{left:0}
-.sidebar-scrim[hidden]{display:none}
 .subtab,.kindtab,.cfgbtn{white-space:nowrap}
 /* BE-0101: the record/crawl gate banner — an inline "this needs Claude" affordance. */
 .ai-gate{background:var(--bg2);border:1px solid var(--run);color:var(--fg);border-radius:var(--radius-md);padding:.6rem .8rem;margin-bottom:.7rem;font-size:var(--fs-xs);line-height:1.4}
@@ -633,17 +625,15 @@ textarea.yaml{flex:1;min-height:0;font-family:ui-monospace,SFMono-Regular,Menlo,
    keeps its own responsive rules (report.css), so we leave its internals alone. */
 @media (max-width:640px){
   body{height:auto;min-height:100vh;overflow-x:hidden;overflow-y:auto}
-  /* One column: the sidebar becomes a drawer the toggle opens over the content. */
+  /* One column: the sidebar becomes a strip of items above the content. */
   body{display:block}
   .topbar{position:sticky;top:0}
   .topline{flex-wrap:wrap;padding:var(--sp-2) var(--sp-3)}
   .cfgctrls{flex-wrap:wrap;order:3;flex-basis:100%}
   .topbar .cfgname{max-width:100%}
-  .sidebar{position:fixed;z-index:55;top:0;bottom:0;left:0;width:260px;transform:translateX(-100%);transition:transform var(--motion-pane) var(--motion-ease)}
-  body.drawer-open .sidebar{transform:none}
-  .sidebar-scrim{position:fixed;inset:0;z-index:54;background:var(--scrim)}
-  :root[data-sidebar="rail"] .sidebar .lbl{position:static;width:auto;height:auto;overflow:visible;clip:auto}
-  :root[data-sidebar="rail"] .subtab,:root[data-sidebar="rail"] .kindtab{justify-content:flex-start;padding-inline:var(--sp-3)}
+  .sidebar{position:static;width:auto;padding:var(--sp-2) var(--sp-3);border-right:0;border-bottom:1px solid var(--line);overflow:visible}
+  .sidebar .subtabs{flex-direction:row;overflow-x:auto}
+  .sidebar .subtab,.sidebar .kindtab{width:auto}
   /* The global menu shows icons only, so eight screens fit a phone. */
   .topnav{overflow-x:auto;min-height:44px;padding:0}
   .topnav .lbl{display:none}

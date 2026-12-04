@@ -210,6 +210,7 @@ Log:
 
 - Implementing PR, not yet opened: landed units 1 to 9 in one change with this proposal. The tokens now live in `serve.tokens.css`, with a dark block and a light block. The change deletes the theme package, the theme editor, `--themes`, and both theme routes. `GET /api/design-tokens` lists the tokens for the Design page. The top bar, the sidebar, and the appearance menu replace the header tabs and the theme picker. New tests check contrast, scan `serve.css` for literals, and compare the report palette. The dogfood gains `appearance.yaml` and `sidebar.yaml`.
 - Unit 9b waits for the allocated id. The placeholder id may appear inside this item's directory and nowhere else. BE-0191 and BE-0553 can link this item once the merge allocates its id.
+- The frame changed in review. The top bar now has two rows. The second row is the global menu. Five screens sit at its left. Settings, Admin, and the appearance menu sit at its right. The sidebar became contextual. It lists Runs and Crawls on Evidence, lists the three modes on Run, and is absent elsewhere. It has no toggle, rail, or drawer. The Back bar left, because choosing a tab leaves a screen. The evidence filters moved into a popover. The rail and drawer paragraphs above no longer apply.
 
 ## References
 

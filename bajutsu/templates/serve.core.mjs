@@ -376,46 +376,12 @@ function initAppearance(){
 // room). One matchMedia, shared by the layout guards and the switcher wiring.
 const NARROW_MQ=matchMedia('(max-width:640px)');
 
-// ---- sidebar: expanded, icon rail, drawer, or absent ----
-// The sidebar lists the parts of the screen on view (Evidence's runs and crawls, Run's three modes);
-// a screen with no parts hides it and its toggle. On a wide window it is either expanded (220px) or
-// an icon rail (48px); the toggle flips it and the choice persists under bajutsu-sidebar. With no
-// stored choice, Run's tiled screens start in the rail so their panels get the width, and Evidence
-// starts expanded. Below 640px the sidebar is a drawer the toggle opens over the content.
-const SIDEBAR_KEY='bajutsu-sidebar';
-const RAIL_VIEWS=new Set(['replay','record','crawl']);
+// ---- sidebar: present or absent ----
+// The sidebar lists the parts of the screen on view (Evidence's runs and crawls, Run's three modes).
+// A screen with no parts hides it and gives its column back; there is nothing to collapse.
 const SIDEBAR_GROUPS=new Set(['evidence','run']);
-function storedSidebar(){
-  let v=null;try{v=localStorage.getItem(SIDEBAR_KEY)}catch(e){}
-  return v==='rail'||v==='expanded'?v:null;
-}
-function setSidebarMode(mode){
-  document.documentElement.dataset.sidebar=mode;
-  $('#sidebar').dataset.mode=mode;
-  if(!NARROW_MQ.matches)$('#sidebartoggle').setAttribute('aria-expanded',String(mode==='expanded'));
-}
-function setDrawer(open){
-  document.body.classList.toggle('drawer-open',open);
-  $('#sidebarscrim').hidden=!open;
-  if(NARROW_MQ.matches)$('#sidebartoggle').setAttribute('aria-expanded',String(open));
-}
-// The default for a view when the user has not chosen; called on every view switch.
-function sidebarForView(name,group){
+function sidebarForView(group){
   document.documentElement.dataset.side=SIDEBAR_GROUPS.has(group)?'1':'0';
-  if(NARROW_MQ.matches){setDrawer(false);return}
-  if(!storedSidebar())setSidebarMode(RAIL_VIEWS.has(name)?'rail':'expanded');
-}
-function initSidebar(){
-  setSidebarMode(storedSidebar()||document.documentElement.dataset.sidebar||'expanded');
-  $('#sidebartoggle').addEventListener('click',()=>{
-    if(NARROW_MQ.matches){setDrawer(!document.body.classList.contains('drawer-open'));return}
-    const next=document.documentElement.dataset.sidebar==='rail'?'expanded':'rail';
-    try{localStorage.setItem(SIDEBAR_KEY,next)}catch(e){}
-    setSidebarMode(next);
-  });
-  $('#sidebarscrim').addEventListener('click',()=>setDrawer(false));
-  const onNarrow=()=>{setDrawer(false);setSidebarMode(storedSidebar()||document.documentElement.dataset.sidebar||'expanded');};
-  if(NARROW_MQ.addEventListener)NARROW_MQ.addEventListener('change',onNarrow);
 }
 
 // ---- per-view switcher (BE-0072): at the phone tier, bring one stacked pane to full width ----
@@ -537,7 +503,7 @@ function showView(name){
   const leavingScreen=activeScreen&&!SCREENS[name];
   if(!SCREENS[name])activeScreen=null;
   const onScreen=!!SCREENS[name];
-  sidebarForView(name,group);
+  sidebarForView(group);
   // Leaving Settings or Admin by a tab drops its address, so a reload opens the screen now on view.
   if(leavingScreen)history.replaceState(null,'',location.pathname);
   document.querySelectorAll('[data-screen]').forEach(b=>b.classList.toggle('active',b.dataset.screen===name));
@@ -1368,7 +1334,7 @@ export {
   copyShareLink, switchOrg,
   $, setBusy, cancelJob, streamJob, appendLine, esc, setStatus, getJSON, postJSON, startJob,
   FETCH_ERROR, isFetchError, unavailableReason,
-  renderGradeBadge, wireDoctor, NARROW_MQ, prefersReducedMotion, motionOff, initAppearance, initSidebar,
+  renderGradeBadge, wireDoctor, NARROW_MQ, prefersReducedMotion, motionOff, initAppearance,
   openModal, closeModal, showView, loadConfig, loadVersion, setCfgName, closeFs,
   loadShared, loadScenarios, loadSims, refreshAiAvailability, storeGitCred, refreshLegGate,
   restoreRun, purgeRun, wireHistoryList, labelParam, loadLabels, setLabelChoice,

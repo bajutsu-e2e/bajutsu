@@ -103,7 +103,6 @@ def test_the_frame_is_a_top_bar_and_a_sidebar(tmp_path: Path) -> None:
     sidebar = re.search(r'<nav class="sidebar".*?</nav>', index, re.DOTALL)
     assert topbar and sidebar
     for testid in (
-        "nav.sidebar-toggle",
         "nav.tabs",
         "nav.evidence",
         "nav.run",

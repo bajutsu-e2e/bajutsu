@@ -1,59 +1,35 @@
 # Sidebar — the contextual list of a screen's parts: Evidence's runs and crawls, and Run's three modes.
-# A screen with no parts (Insights, Settings) has no sidebar. The sidebar carries its state as
-# data-mode (expanded or rail), so the toggle is assertable. Deterministic: every scenario starts in
-# a fresh browser context with no stored sidebar choice, at the dogfood's desktop width (the drawer
-# applies only below 640px).
+# A screen with no parts (Insights, Settings) has no sidebar, and there is no toggle: the sidebar is
+# always open where it appears. Deterministic: every scenario starts in a fresh browser context.
 description: >-
-  Sidebar — Evidence opens with the sidebar expanded and lists runs and crawls, the tiled Run screen
-  starts in the icon rail and lists its three modes, a screen with no parts has none, and the
-  toggle's choice holds across screens.
+  Sidebar — Evidence lists runs and crawls, Run lists its three modes, and a screen with no parts has
+  no sidebar.
 scenarios:
-  - name: the sidebar defaults by screen
+  - name: the sidebar lists the parts of the screen on view
     description: >-
-      Evidence opens expanded and lists runs and crawls; Run starts in the icon rail so its panels
-      get the width, and lists its three modes.
+      Evidence lists runs and crawls; Run lists its three modes. Neither list shows on the other's
+      screen, and no toggle collapses the sidebar.
     steps:
       - wait: { for: { id: view.evidence }, timeout: 10 }
       - assert:
-          - attribute: { sel: { id: nav.sidebar }, name: data-mode, equals: expanded }
+          - exists: { id: nav.sidebar }
           - exists: { id: evidence.kind-runs }
           - exists: { id: evidence.kind-crawls }
           - exists: { id: nav.run-modes, negate: true }
+          - exists: { id: nav.sidebar-toggle, negate: true }
       - tap: { id: nav.run }
       - wait: { for: { id: view.replay }, timeout: 5 }
     expect:
-      - attribute: { sel: { id: nav.sidebar }, name: data-mode, equals: rail }
       - exists: { id: nav.replay }
       - exists: { id: nav.record }
       - exists: { id: nav.crawl }
-
-  - name: the toggle's choice holds across screens
-    description: >-
-      Collapse the sidebar to the rail on Evidence, then move to Run; the rail stays, and expanding it
-      there holds when returning to Evidence.
-    steps:
-      - wait: { for: { id: view.evidence }, timeout: 10 }
-      - tap: { id: nav.sidebar-toggle }
-      - assert:
-          - attribute: { sel: { id: nav.sidebar }, name: data-mode, equals: rail }
-          - attribute: { sel: { id: nav.sidebar-toggle }, name: aria-expanded, equals: "false" }
-      - tap: { id: nav.run }
-      - wait: { for: { id: view.replay }, timeout: 5 }
-      - assert:
-          - attribute: { sel: { id: nav.sidebar }, name: data-mode, equals: rail }
-      - tap: { id: nav.sidebar-toggle }
-      - tap: { id: nav.evidence }
-      - wait: { for: { id: view.evidence }, timeout: 5 }
-    expect:
-      - attribute: { sel: { id: nav.sidebar }, name: data-mode, equals: expanded }
-      - attribute: { sel: { id: nav.sidebar-toggle }, name: aria-expanded, equals: "true" }
+      - exists: { id: evidence.kind-runs, negate: true }
 
   - name: a screen with no parts has no sidebar
-    description: Insights lists its own sections inside the screen, so neither the sidebar nor its toggle is offered.
+    description: Insights lists its own sections inside the screen, so no sidebar is offered.
     steps:
       - wait: { for: { id: view.evidence }, timeout: 10 }
       - tap: { id: nav.insights }
       - wait: { for: { id: view.insights }, timeout: 5 }
     expect:
       - exists: { id: nav.sidebar, negate: true }
-      - exists: { id: nav.sidebar-toggle, negate: true }

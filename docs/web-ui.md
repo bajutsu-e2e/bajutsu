@@ -110,14 +110,12 @@ parts of the screen on view. The chosen screen fills the rest.
 
 The first row of the top bar shows these items, from left to right:
 
-- the sidebar toggle;
 - the name `bajutsu` and the running version;
-- the bound config's name, and on a signed-in deployment the org you act as;
-- the appearance menu.
+- the bound config's name, and on a signed-in deployment the org you act as.
 
-The second row is the global menu. Six screens sit side by side at its left, and the screen on view
-carries a line under its name. **Settings** and **Admin** sit at its right end. Below 640 pixels the
-menu shows icons. The six screens are:
+The second row is the global menu. Five screens sit side by side at its left, and the screen on view
+carries a line under its name. **Settings**, **Admin**, and the appearance menu sit at its right end.
+Below 640 pixels the menu shows icons. The screens are:
 
 - **Evidence**, the library of past runs and crawls;
 - **Run**, where a scenario runs, a recording starts, or a crawl starts;
@@ -147,13 +145,9 @@ itself (see [Admin](#admin)). The server also exposes a Prometheus scrape endpoi
 endpoint is a different surface from these screens.
 
 **Sidebar.** The sidebar lists the parts of the screen on view. Evidence lists **Runs** and
-**Crawls**. Run lists its three modes. Every other screen has no parts to list, so it has no sidebar
-and no toggle. The toggle in the top bar collapses the sidebar to a 48-pixel rail of icons. A second
-press expands it again. In the rail each item keeps its name as a tooltip. The browser's local
-storage remembers your choice for every screen. Until you choose, the sidebar picks a default per
-screen. Run, Record, and Crawl tile their panels. They open in the rail to give their panels the
-width. Evidence opens with the sidebar expanded. Below 640 pixels the sidebar becomes a drawer. The
-toggle opens it over the screen, and picking an item closes it.
+**Crawls**. Run lists its three modes. Every other screen has no parts to list, so it has no sidebar.
+The sidebar stays open wherever it shows. Below 640 pixels it turns into a strip of items above the
+screen.
 
 Once you bind a config, its name appears in the top bar. The **View** button, in **Settings** under
 **Config**, shows the exact config (see below).

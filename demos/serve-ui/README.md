@@ -94,7 +94,7 @@ flows are excluded from any deterministic gate **by design** (prime directive 1)
 |---|---|
 | The sidebar switches the screens | `shell-navigation.yaml` |
 | Appearance menu (OS-following default, switch and return) | `appearance.yaml` |
-| Sidebar (default by screen, icon rail toggle) | `sidebar.yaml` |
+| Sidebar (lists the parts of Evidence and Run, absent elsewhere) | `sidebar.yaml` |
 | Panel resize stays local to the dragged pair | `panel-resize.yaml` |
 | Config modal open/close | `modals.yaml` |
 | Config sources offered: file browser (lists `--root`), Git spec, upload zone | `config-sources.yaml` |
