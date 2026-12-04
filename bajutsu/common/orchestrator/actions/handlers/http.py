@@ -6,9 +6,13 @@ scenario's `network.json` (BE-0524)."""
 from __future__ import annotations
 
 import hashlib
+import json
+import re
+import threading
 import time
 import urllib.error
 import urllib.request
+import urllib.response
 from collections.abc import Mapping
 from dataclasses import dataclass
 from http.client import HTTPException
@@ -16,19 +20,35 @@ from pathlib import Path, PurePosixPath
 from urllib.parse import urlsplit
 from urllib.request import Request
 
+from bajutsu.common.assertions.dict_match import json_text
 from bajutsu.common.cancellation import CancelSource, RunCancelled, not_cancelled
 from bajutsu.common.drivers import base
 from bajutsu.common.evidence.network import NetworkExchange
 from bajutsu.common.orchestrator.actions._registry import _handler
 from bajutsu.common.orchestrator.step_exchanges import current_recorder
 from bajutsu.common.orchestrator.types import Clock, DerivedSecrets, RealClock
-from bajutsu.common.scenario import HttpRequest, MultipartPart, Step
-from bajutsu.common.scenario.interp import find_tokens
+from bajutsu.common.scenario import HttpCondition, HttpRequest, MultipartPart, Step
+from bajutsu.common.scenario.interp import _TOKEN, find_tokens, interpolate
+from bajutsu.common.scenario.json_path import (
+    MAX_CHARS,
+    JsonPathError,
+    PathSeg,
+    PathUnresolved,
+    parse_path,
+    resolve_path,
+    substitute_path,
+)
 
 # The ceiling on one request, and how often a `timeout` wait repeats it. Like `email`, each repeat
 # is a call to a remote service, so it runs about once a second rather than at the UI's poll rate.
 _REQUEST_TIMEOUT = 30.0
 _HTTP_POLL = 1.0
+# How long a wait on a request or a pause lasts before the cancel source is read again (BE-0370).
+_SLICE = 0.1
+_PAUSE_SLICE = 0.25
+_READ_CHUNK = 65536
+# What `_judge` returns when only the status missed, so the deadline report names no `until` miss.
+_STATUS_DIFFERS = "the status differs"
 # The shortest response body a secret-bearing request registers for literal masking (BE-0524). A
 # shorter body is a status word (`ok`, `{}`, `true`) that the redactor's plain replace would blank
 # across the rest of the scenario's evidence; the `saveBody` variable is still marked secret.
@@ -204,16 +224,35 @@ def _error_kind(cause: object) -> str:
     return "timeout" if isinstance(cause, TimeoutError) else "request error"
 
 
+def _read_within(
+    resp: urllib.response.addinfourl | urllib.error.HTTPError, deadline: float
+) -> bytes:
+    """Read a body in pieces, so a server that trickles it cannot outlast the request's time share."""
+    chunks: list[bytes] = []
+    while chunk := resp.read(_READ_CHUNK):
+        chunks.append(chunk)
+        if time.monotonic() > deadline:
+            raise TimeoutError
+    return b"".join(chunks)
+
+
 def _fetch_response(req: Request, timeout: float) -> _Response:
-    """Send a prepared request once and return the response as it arrived, whatever its status."""
+    """Send a prepared request once and return the response as it arrived, whatever its status.
+
+    `timeout` bounds the whole request: the socket limit covers each operation, and the body read
+    stops once the share has passed (BE-0534).
+    """
+    deadline = time.monotonic() + timeout
     # `OSError` / `HTTPException` as well as `URLError`: urllib wraps only a failure to send, so a
     # read timeout or a dropped connection would otherwise escape the step's own failure handling.
     try:
         try:
             with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 (http/https only)
-                return _Response(resp.status, dict(resp.headers.items()), resp.read())
+                return _Response(
+                    resp.status, dict(resp.headers.items()), _read_within(resp, deadline)
+                )
         except urllib.error.HTTPError as e:
-            return _Response(e.code, dict(e.headers.items()), e.read())
+            return _Response(e.code, dict(e.headers.items()), _read_within(e, deadline))
     except urllib.error.URLError as e:
         raise _HttpError(f"http: request failed: {e.reason}", _error_kind(e.reason)) from e
     except (OSError, HTTPException) as e:
@@ -231,12 +270,53 @@ def _send(request: HttpRequest, timeout: float) -> _Response:
     return _fetch_response(_prepare(request), timeout)
 
 
-def _attempt(request: HttpRequest, timeout: float, log: _Attempts) -> _Response:
-    """`_send`, with its outcome noted in *log*."""
+def _send_bounded(request: HttpRequest, timeout: float, cancelled: CancelSource) -> _Response:
+    """`_send` on a daemon thread, awaited in slices that read the cancel source (BE-0534).
+
+    The request gets `timeout` as a limit on the whole exchange. A request left behind keeps its own
+    socket limit and the bounded body read, so it closes on its own and its result is dropped.
+
+    Raises:
+        _HttpError: The time share passed, or the request got no response.
+        RunCancelled: The run was cancelled while the request was in flight.
+    """
+    box: dict[str, _Response | Exception] = {}
+
+    def work() -> None:
+        try:
+            box["result"] = _send(request, timeout)
+        except Exception as e:  # handed to the waiting step, which re-raises it
+            box["result"] = e
+
+    thread = threading.Thread(target=work, name="bajutsu-http-request", daemon=True)
+    started = time.monotonic()
+    thread.start()
+    while thread.is_alive():
+        if cancelled():
+            raise RunCancelled
+        left = timeout - (time.monotonic() - started)
+        if left <= 0:
+            raise _HttpError(f"http: request failed: no answer within {timeout:g}s", "timeout")
+        thread.join(min(_SLICE, left))
+    if cancelled():
+        raise RunCancelled
+    result = box.get("result")
+    if result is None:
+        # The thread ended on something no `except Exception` catches, so it left no result.
+        raise _HttpError("http: request failed: the request thread ended early", "request error")
+    if isinstance(result, Exception):
+        raise result
+    return result
+
+
+def _attempt(
+    request: HttpRequest, timeout: float, log: _Attempts, cancelled: CancelSource = not_cancelled
+) -> _Response:
+    """`_send_bounded`, with its outcome noted in *log*."""
     log.count += 1
     started = time.monotonic()
     try:
-        response = _send(request, timeout)
+        response = _send_bounded(request, timeout, cancelled)
     except Exception as e:
         # Any escape, not only the step's own `SelectorError`: an entry with neither a status nor
         # an error would say nothing about why the request got no answer.
@@ -262,24 +342,219 @@ def _store_response(
         bindings[f"vars.{http.save_status}"] = str(status)
 
 
-def _await_status(
-    http: HttpRequest, timeout: float, clock: Clock, cancelled: CancelSource, log: _Attempts
-) -> tuple[int, str]:
-    """Repeat the request until the response carries a status `http.status` names, and return it.
+class _ConditionError(base.SelectorError):
+    """A condition cannot be carried out; the message quotes no value (a value may be secret)."""
 
-    The first response whose status is any listed code ends the wait (BE-0515, BE-0541); the result
-    is that status and the body.
 
-    A condition wait bounded by `timeout`: another status leads to the next attempt, and so does a
-    request that used up its own time. A request that errors sooner fails at once.
+class _Miss(Exception):
+    """The body does not satisfy a condition; the message says why, quoting nothing."""
+
+
+def _not_json(_constant: str) -> object:
+    # `json` accepts `NaN` and `Infinity` by default; neither is JSON.
+    raise ValueError
+
+
+def _operand_text(value: object) -> str:
+    return value if isinstance(value, str) else json_text(value)
+
+
+def _escaped_pattern(pattern: str, bindings: Mapping[str, str]) -> re.Pattern[str]:
+    """Compile *pattern* with each token's value escaped, so a value matches as literal text."""
+    text = _TOKEN.sub(lambda m: re.escape(str(bindings[m.group(1).strip()])), pattern)
+    try:
+        return re.compile(text)
+    except re.error:
+        raise _ConditionError(
+            "http: a condition holds a regular expression that does not compile"
+        ) from None
+
+
+@dataclass
+class _Condition:
+    """One `until` / `failOn` condition, substituted and compiled for the run of a wait."""
+
+    authored: str
+    regex: re.Pattern[str] | None = None
+    segments: list[PathSeg] | None = None
+    equals: str | None = None
+    members: list[str] | None = None
+
+    def check(self, body: _Body) -> None:
+        """Return when the body satisfies the condition.
+
+        Raises:
+            _Miss: It does not; the message names the reason.
+        """
+        if self.segments is None:
+            assert self.regex is not None
+            if self.regex.search(body.text()) is None:
+                raise _Miss("the bodyMatches pattern found no match")
+            return
+        try:
+            found = resolve_path(body.data(), self.segments, "http: a condition path")
+        except PathUnresolved:
+            raise _Miss("the body lacked the path") from None
+        try:
+            text = found if isinstance(found, str) else json_text(found)
+        except RecursionError:
+            raise _Miss("the value is nested too deeply") from None
+        if self.equals is not None:
+            held = text == self.equals
+        elif self.members is not None:
+            held = text in self.members
+        else:
+            assert self.regex is not None
+            held = self.regex.search(text) is not None
+        if not held:
+            raise _Miss("the path held another value")
+
+
+class _Body:
+    """A response body read by conditions: the cap and the JSON parse are each paid once."""
+
+    def __init__(self, raw: str) -> None:
+        self._raw = raw
+        self._parsed: object | _Miss | None = None
+
+    def text(self) -> str:
+        if len(self._raw) > MAX_CHARS:
+            raise _Miss(f"the body exceeded the {MAX_CHARS}-character cap")
+        return self._raw
+
+    def data(self) -> object:
+        if self._parsed is None:
+            try:
+                self._parsed = json.loads(self.text(), parse_constant=_not_json)
+            except _Miss as e:
+                self._parsed = e
+            except (ValueError, RecursionError):
+                self._parsed = _Miss("the body was not JSON")
+        if isinstance(self._parsed, _Miss):
+            raise self._parsed
+        return self._parsed
+
+
+def _compile_condition(cond: HttpCondition, bindings: Mapping[str, str]) -> _Condition:
+    """Substitute and compile *cond*; its message quotes no value (BE-0534).
 
     Raises:
-        base.SelectorError: The deadline passed, or a request got no response.
+        _ConditionError: A token is unbound, or a substituted path or pattern fails its check.
+    """
+    authored = json.dumps(
+        cond.model_dump(by_alias=True, exclude_unset=True, exclude_none=False),
+        ensure_ascii=False,
+        separators=(",", ":"),
+    )
+    if cond.body_matches is not None:
+        return _Condition(authored, regex=_escaped_pattern(cond.body_matches, bindings))
+    json_cond = cond.json_
+    assert json_cond is not None
+    try:
+        segments = parse_path(
+            substitute_path(json_cond.path, "http: a condition path", bindings),
+            "http: a condition path",
+        )
+    except JsonPathError as e:
+        raise _ConditionError(str(e)) from None
+    compiled = _Condition(authored, segments=segments)
+    if json_cond.matches is not None:
+        compiled.regex = _escaped_pattern(json_cond.matches, bindings)
+    elif json_cond.in_ is not None:
+        compiled.members = [_operand_text(interpolate(v, bindings)) for v in json_cond.in_]
+    else:
+        compiled.equals = _operand_text(interpolate(json_cond.equals, bindings))
+    return compiled
+
+
+def _compile_conditions(
+    http: HttpRequest, bindings: Mapping[str, str]
+) -> tuple[_Condition | None, _Condition | None]:
+    """The `until` and `failOn` conditions, or None for each the step leaves out."""
+    given = [c for c in (http.until, http.fail_on) if c is not None]
+    tokens = find_tokens([c.model_dump(by_alias=True) for c in given])
+    missing = sorted(tokens - bindings.keys())
+    if missing:
+        # A token name is the author's own text, not a value, so naming it leaks nothing.
+        raise _ConditionError(
+            f"http: no value is bound for {', '.join('${' + m + '}' for m in missing)}"
+        )
+    until = _compile_condition(http.until, bindings) if http.until is not None else None
+    fail_on = _compile_condition(http.fail_on, bindings) if http.fail_on is not None else None
+    return until, fail_on
+
+
+def _pause(seconds: float, clock: Clock, cancelled: CancelSource) -> None:
+    """Wait *seconds* in slices that read the cancel source, like the `sleep` step."""
+    deadline = clock.now() + seconds
+    while (remaining := deadline - clock.now()) > 0:
+        if cancelled():
+            raise RunCancelled
+        clock.sleep(min(_PAUSE_SLICE, remaining))
+
+
+def _judge(
+    response: _Response,
+    wanted: list[int] | None,
+    until: _Condition | None,
+    fail_on: _Condition | None,
+    attempt: int,
+) -> str:
+    """Judge one response of a wait: an empty string when it ends the wait, else why it does not.
+
+    The reason names the `until` miss, or is `_STATUS_DIFFERS` when only the status misses.
+
+    Raises:
+        base.SelectorError: `failOn` holds, whatever the status is.
+    """
+    body = _Body(response.text)
+    if fail_on is not None:
+        try:
+            fail_on.check(body)
+        except _Miss:
+            pass
+        else:
+            raise base.SelectorError(
+                f"http: failOn held on attempt {attempt} (last status was {response.status}): "
+                f"{fail_on.authored}"
+            )
+    until_miss = ""
+    if until is not None:
+        try:
+            until.check(body)
+        except _Miss as miss:
+            until_miss = str(miss)
+    if until_miss:
+        return until_miss
+    return "" if wanted is None or response.status in wanted else _STATUS_DIFFERS
+
+
+def _await_response(
+    http: HttpRequest,
+    timeout: float,
+    clock: Clock,
+    cancelled: CancelSource,
+    log: _Attempts,
+    bindings: Mapping[str, str],
+) -> tuple[int, str]:
+    """Repeat the request until the response satisfies the step's wait, and return it.
+
+    Each response is judged in order (BE-0534): `failOn` stops the step at once, whatever the status;
+    then the success condition, the status (when set) and `until` (when set), ends the wait; else the
+    step pauses for `interval` and tries again. A request that used up its own time leads to the next
+    attempt, and one that errors sooner fails the step.
+
+    Raises:
+        base.SelectorError: `failOn` held, the deadline passed, or a request got no response.
         RunCancelled: The run was cancelled mid-wait (BE-0370).
     """
-    wanted = http.status_codes or []
+    until, fail_on = _compile_conditions(http, bindings)
+    wanted = http.status_codes
+    request_limit = http.request_timeout or _REQUEST_TIMEOUT
+    interval = http.interval if http.interval is not None else _HTTP_POLL
     deadline = clock.now() + timeout
     last: int | None = None
+    why_not: str | None = None
     cut_off: base.SelectorError | None = None
     while True:
         if cancelled():
@@ -287,10 +562,10 @@ def _await_status(
         remaining = deadline - clock.now()
         if remaining <= 0:
             break
-        budget = min(remaining, _REQUEST_TIMEOUT)
+        budget = min(remaining, request_limit)
         started = clock.now()
         try:
-            response = _attempt(http, budget, log)
+            response = _attempt(http, budget, log, cancelled)
         except base.SelectorError as e:
             # Elapsed time tells a real error from a request its own time limit cut short.
             if clock.now() - started < budget:
@@ -298,17 +573,23 @@ def _await_status(
             cut_off = e
             continue
         cut_off = None
-        if response.status in wanted:
-            return response.status, response.text
         last = response.status
-        clock.sleep(max(0.0, min(_HTTP_POLL, deadline - clock.now())))
+        why_not = _judge(response, wanted, until, fail_on, log.count)
+        if why_not == "":
+            return response.status, response.text
+        _pause(max(0.0, min(interval, deadline - clock.now())), clock, cancelled)
     seen = "no response arrived" if last is None else f"last status was {last}"
+    if why_not is not None and why_not != _STATUS_DIFFERS:
+        seen += f"; until not met: {why_not}"
     # A cut-off last request may mean more than slowness, so its cause is kept.
     if cut_off is not None:
         seen += f"; last attempt: {cut_off}"
-    raise base.SelectorError(
-        f"http: no status {http.status_label} within {timeout:g}s; {seen}"
-    ) from cut_off
+    seen += f"; {log.count} attempts"
+    if until is None:
+        head = f"http: no status {http.status_label} within {timeout:g}s"
+    else:
+        head = f"http: the wait ended without its condition within {timeout:g}s"
+    raise base.SelectorError(f"{head}; {seen}") from cut_off
 
 
 def _exchange(http: HttpRequest, log: _Attempts) -> NetworkExchange:
@@ -362,9 +643,14 @@ def _do_http(
     log = _Attempts()
     try:
         if http.timeout is not None:
-            status, body = _await_status(http, http.timeout, clock or RealClock(), cancelled, log)
+            try:
+                status, body = _await_response(
+                    http, http.timeout, clock or RealClock(), cancelled, log, bindings or {}
+                )
+            except _ConditionError as e:
+                raise base.SelectorError(str(e)) from None
         else:
-            response = _attempt(http, _REQUEST_TIMEOUT, log)
+            response = _attempt(http, http.request_timeout or _REQUEST_TIMEOUT, log, cancelled)
             status, body = response.status, response.text
             wanted = http.status_codes
             if wanted is not None and status not in wanted:

@@ -272,7 +272,7 @@ def test_a_local_worker_defaults_to_ios(monkeypatch: pytest.MonkeyPatch) -> None
     # No Simulator inventory is probed, so the platform axis and the host alone are advertised.
     monkeypatch.setattr(simctl, "real_run", None)
     caps = worker_mod._advertised_capabilities("", "", _worker("local"), "darwin")
-    assert [c for c in caps if not is_route_token(c)] == [
+    assert [c for c in caps if not is_route_token(c) and not c.startswith("route:")] == [
         "build:ios",
         "host:darwin",
         "job:run-intent",

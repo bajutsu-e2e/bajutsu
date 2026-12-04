@@ -1,12 +1,21 @@
 """Routing tokens for what each environment route can run and apply (BE-0467).
 
-serve routes a job by capability tokens (BE-0166). Two kinds name an environment route, one of the
+serve routes a job by capability tokens (BE-0166). Three kinds name an environment route, one of the
 columns of the settings table (`settings_support.Route`):
 
 - `cap:<route>:<capability>` — a step routed to a target on `<route>` needs the capability; a worker
   that drives `<route>` advertises every capability the route has.
 - `setting:<route>:<key>` — a setting is in effect on a target on `<route>` that does not declare it
   ignored; a worker that drives `<route>` advertises every key the route supports or satisfies.
+- `route:<route>` — the route itself (BE-0518). `is_route_token` leaves it out on purpose: unlike a
+  `cap:` or `setting:` need, this token is the worker's own claim to drive the route right now, and a
+  worker that cannot compute it must not be matched as if it could. The `can_serve` legacy fallback
+  (`checks_routes`) therefore cannot strip it. Once a job requires `route:<route>` (unit 4), a worker
+  from before BE-0467 advertises no `cap:` or `setting:` token, so the fallback drops those needs,
+  keeps `route:<route>`, and the job queues with no worker able to take it. That is the one break in
+  the fallback's "an upgrade never strands a queue". A BE-0467 worker fails the plain subset test
+  either way, since its `cap:` tokens keep `checks_routes` true. Upgrade the fleet with the dispatch
+  side.
 
 A platform alone is not enough, since the three iOS routes differ: a Mac serving the Simulator and an
 attached iPhone advertises both routes' sets, so it never takes an `erase` job on the device route
@@ -39,7 +48,9 @@ from bajutsu.common.capability.settings_support import (
 )
 from bajutsu.common.capability.worker_capability import (
     CAP_ROUTING_PREFIX,
+    ROUTE_ROUTING_PREFIX,
     SETTING_ROUTING_PREFIX,
+    AndroidKind,
 )
 from bajutsu.common.drivers import base
 
@@ -218,8 +229,13 @@ def token_route(token: str) -> str | None:
     return route if route in ROUTES else None
 
 
+def environment_route_token(route: Route) -> str:
+    """The token that names *route* itself, e.g. ``route:android-device`` (BE-0518)."""
+    return f"{ROUTE_ROUTING_PREFIX}{route}"
+
+
 def route_tokens(route: Route) -> set[str]:
-    """Every token a worker driving *route* advertises."""
+    """Every token a worker driving *route* advertises, `route:<route>` included."""
     from bajutsu.common.backends import capabilities_for_route
 
     caps = {cap_token(route, c) for c in capabilities_for_route(route)}
@@ -228,11 +244,19 @@ def route_tokens(route: Route) -> set[str]:
         for key, support in route_settings(route).items()
         if support != "unsupported"
     }
-    return caps | settings
+    return caps | settings | {environment_route_token(route)}
+
+
+# The routes a worker reaches only while a device of that kind is connected (BE-0518).
+DETECTED_ROUTES: tuple[Route, ...] = ("ios-device", "android-emulator", "android-device")
 
 
 def worker_routes(
-    actuators: Iterable[str], *, real_devices: bool | None = None, appium: bool = False
+    actuators: Iterable[str],
+    *,
+    real_devices: bool | None = None,
+    appium: bool = False,
+    android_kinds: Iterable[AndroidKind] | None = None,
 ) -> list[Route]:
     """The routes a worker drives, in `ROUTES` order.
 
@@ -241,10 +265,14 @@ def worker_routes(
         real_devices: Whether its `worker.yaml` says it drives attached real iPhones too; None (not
             said) counts as yes, so a worker that served real-device jobs before still does.
         appium: Whether it drives an Appium grid, which is the live WebDriver route.
+        android_kinds: The Android kinds its `worker.yaml` allows; None allows both.
     """
     routes = {r for a in actuators for r in _ACTUATOR_ROUTES.get(a, ())}
     if real_devices is not False and "xcuitest" in actuators:
         routes.add("ios-device")
+    if android_kinds is not None:
+        allowed = {f"android-{k}" for k in android_kinds}
+        routes -= {r for r in ("android-emulator", "android-device") if r not in allowed}
     if appium:
         routes.add("ios-live")
     return [r for r in ROUTES if r in routes]

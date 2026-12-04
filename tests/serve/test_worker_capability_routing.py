@@ -110,7 +110,7 @@ def test_a_target_requires_the_host_of_the_drivers_run_selects_from(tmp_path: Pa
 
 def test_a_local_worker_advertises_its_host() -> None:
     caps = worker_mod._advertised_capabilities("web", "", _local(), "linux")
-    assert [c for c in caps if not is_route_token(c)] == [
+    assert [c for c in caps if not is_route_token(c) and not c.startswith("route:")] == [
         "host:linux",
         "job:run-intent",
         "platform:web",
@@ -162,7 +162,7 @@ def test_a_local_worker_serves_the_platforms_its_file_and_host_allow() -> None:
     caps = worker_mod._advertised_capabilities(
         "ios,web", "", _local("xcuitest", "playwright"), "darwin"
     )
-    assert [c for c in caps if not is_route_token(c)] == [
+    assert [c for c in caps if not is_route_token(c) and not c.startswith("route:")] == [
         "build:ios",
         "host:darwin",
         "job:run-intent",
@@ -473,7 +473,7 @@ def test_the_worker_logs_each_change_in_its_real_devices(caplog: pytest.LogCaptu
         ]
 
     assert [r.getMessage() for r in caplog.records] == [
-        "real-device read failed: devicectl did not answer; advertising no real device",
+        "real device read failed: devicectl did not answer; advertising no real device",
         "real devices now: device:ipad",
     ]
 

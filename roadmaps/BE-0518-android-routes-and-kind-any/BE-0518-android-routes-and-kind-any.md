@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0518") |
-| Implementing PR | [#2611](https://github.com/bajutsu-e2e/bajutsu/pull/2611) (units 1–2), [#2736](https://github.com/bajutsu-e2e/bajutsu/pull/2736) (unit 3) |
+| Implementing PR | [#2611](https://github.com/bajutsu-e2e/bajutsu/pull/2611) (units 1–2), [#2736](https://github.com/bajutsu-e2e/bajutsu/pull/2736) (unit 3), [#2741](https://github.com/bajutsu-e2e/bajutsu/pull/2741) (unit 5) |
 | Topic | Platform support |
 | Related | [BE-0467](../BE-0467-environment-specific-settings/BE-0467-environment-specific-settings.md), [BE-0468](../BE-0468-runson-family-and-any-of/BE-0468-runson-family-and-any-of.md), [BE-0481](../BE-0481-android-device-set-location/BE-0481-android-device-set-location.md) |
 <!-- /BE-METADATA -->
@@ -234,7 +234,7 @@ first reason still holds, and this item accepts it: the preference stays virtual
 - [x] Unit 2 — Route split and physical mark on Android
 - [x] Unit 3 — Candidate selection under `any`
 - [ ] Unit 4 — Dispatch tokens
-- [ ] Unit 5 — Worker declaration and detection
+- [x] Unit 5 — Worker declaration and detection
 - [ ] Unit 6 — Documents and demos
 
 Log:
@@ -264,6 +264,14 @@ Log:
   Known limit: each `any` participant of one scenario picks its kind against the whole pool, so two
   `any` participants on a pool of one emulator and one phone both choose the emulator and the
   combination fails.
+
+- 2026-12-03 — Unit 5 landed ([#2741](https://github.com/bajutsu-e2e/bajutsu/pull/2741)). `worker.yaml`
+  takes `androidKinds`, and each route's token set now carries `route:<route>`, a reserved prefix.
+  Before each lease a local worker reads adb and adds `route:android-emulator` or
+  `route:android-device` for each allowed kind that answers. It adds `ios-device` while `devicectl`
+  finds a real iPhone or iPad. The startup set no longer holds those routes, and the claim-time
+  recheck still reads the file alone. No job requires the `route:` token yet — unit 4 adds the
+  dispatch side — so until it lands this change cannot strand a queued job.
 
 ## References
 

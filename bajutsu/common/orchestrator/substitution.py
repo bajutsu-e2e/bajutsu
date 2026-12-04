@@ -58,6 +58,9 @@ def _interp_step(step: Step, bindings: Mapping[str, str]) -> Step:
 _AUTHORED_ACTIONS = {"push": {"payload"}, "parseJson": {"from", "extract"}}
 
 
+# The `http` fields kept as authored (BE-0534).
+_HTTP_CONDITIONS = ("until", "failOn")
+
 # The keys a `var` assertion (BE-0541) may carry. Its set varies with the conditions written, so the
 # fixed-key rule above cannot name it; the `name` key plus these identify it, which keeps the string
 # a `parseJson` entry or a `generate` target stores under `var` substituted.
@@ -78,6 +81,12 @@ def _restore_authored(interpolated: object, authored: object) -> None:
     if isinstance(interpolated, dict) and isinstance(authored, dict):
         for key, value in interpolated.items():
             original = authored.get(key)
+            if key == "http" and isinstance(original, dict) and isinstance(value, dict):
+                # BE-0534: the wait's conditions substitute their own tokens in the handler, so a
+                # failure never quotes a substituted value.
+                for field in _HTTP_CONDITIONS:
+                    if field in original:
+                        value[field] = original[field]
             keys = _AUTHORED_ACTIONS.get(key)
             if (keys is not None and isinstance(original, dict) and original.keys() == keys) or (
                 key == "var" and _is_var_assertion(original)
