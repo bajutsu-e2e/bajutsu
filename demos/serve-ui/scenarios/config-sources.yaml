@@ -10,6 +10,7 @@ scenarios:
   - name: the config modal offers file, Git, and upload sources
     description: Open the modal; the file browser lists demos/serve-ui (dogfood.config.yaml shows), and the Git and upload sources are offered; close it again.
     steps:
+      - tap: { id: nav.settings }
       - tap: { id: nav.open-config }
       - wait: { for: { id: config.close }, timeout: 5 }
       - assert:

@@ -129,7 +129,7 @@ uses it as always. Each self-declaring file has it checked for membership instea
 | `--runs-dir` | `runs` | directory to write the run tree into. Lets a caller run from one working directory but persist the run elsewhere — `serve` uses it when the active config is bound from a different tree (a Git checkout or an uploaded bundle) to run from that tree while keeping the run in `serve`'s store ([BE-0073](../roadmaps/BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md)) |
 | `--evidence-store` | "" (also `BAJUTSU_EVIDENCE_STORE`) | after the run, upload the whole run tree to object storage at this URI — `s3://bucket/prefix` (AWS / R2 / MinIO) or `gs://bucket/prefix` (Google Cloud Storage). The remote layout mirrors the local one under the prefix (`<prefix><runId>/…`), so the upload path selects the cloud lifecycle policy (retain main-branch evidence, expire feature-branch evidence). Runs **after** the verdict, so an upload failure is reported as a warning and can't affect pass/fail. Needs the `s3` or `gcs` extra ([BE-0110](../roadmaps/BE-0110-evidence-store-uri/BE-0110-evidence-store-uri.md)) |
 | `--config` | `bajutsu.config.yaml` | the config file |
-| `--label` | the config's own name | tag this run's history entry with a short free-text label, so the runs of two configs stay readable apart in the run list, Replay, and the run-stats dashboard ([BE-0404](../roadmaps/BE-0404-collapse-project-layer/BE-0404-collapse-project-layer.md)). Opaque to the tool: never parsed, never matched against config, never consulted by authorization. A value longer than 120 characters is refused rather than shortened |
+| `--label` | the config's own name | tag this run's history entry with a short free-text label, so the runs of two configs stay readable apart in the run list, the Run screen, and the run-stats dashboard ([BE-0404](../roadmaps/BE-0404-collapse-project-layer/BE-0404-collapse-project-layer.md)). Opaque to the tool: never parsed, never matched against config, never consulted by authorization. A value longer than 120 characters is refused rather than shortened |
 | `--config-offline` | off | for a Git `--config` ([configuration](configuration.md#config-from-a-git-repository-be-0063)): use the local cache and never touch the network — needs a pinned `@<sha>`, since a branch can't be resolved offline |
 | `--require-pinned-config` | off | for a Git `--config`: fail unless it pins a commit SHA — a branch or tag can move under a gate, so only a SHA is accepted |
 | `--rebuild` | off | run the target's `subject.build` before the run even when its built app (`subject.path`) already exists, so a source change is never tested against a stale build. Without the flag, `run` builds only a missing app, for an iOS or an Android target and from a local or a Git config. Each target the run drives builds once per run, the primary first, including the device-group members it installs. A target that declares no `subject.build` exits 2, and so does a target whose device comes from a `devicefarm-host` or `appium` worker environment, which installs the app itself and never builds it here. The run also exits 2 when it needs a build and this machine's [worker capability file](drivers.md#worker-capability-check-be-0450) does not list the target's platform under `build` |
@@ -1149,12 +1149,16 @@ bajutsu approve [<run_dir>] --baselines <dir> [--scenario <id>] [--all] [--runs 
 ## `serve`
 
 A local web UI to **author, run, and explore**. It is a Tier-1 convenience and **not part of the CI
-gate**. Four top-level tabs over the CLI: **Record** authors a scenario from a goal
-(`python -m bajutsu record ...`), **Replay** runs a scenario and shows its report
-(`python -m bajutsu.run.internal ...`, the body of `bajutsu run`), **Crawl** explores the app and draws its screen map live
-(`python -m bajutsu crawl ...`), and **Stats** shows the aggregate run-stats dashboard across the
-run history (`bajutsu stats`). All of these tabs run against the **active config**, which you open from
-the file browser, a Git repository, or an uploaded `.zip` bundle (see "Open config" below).
+gate**. Five top-level tabs sit over the CLI, plus a **Settings** button
+([BE-0555](../roadmaps/BE-0555-serve-web-ui-run-insights-settings/BE-0555-serve-web-ui-run-insights-settings.md)).
+**Run** groups three modes. **Run** runs a scenario and shows its report
+(`python -m bajutsu.run.internal ...`, the body of `bajutsu run`). **Record** authors a scenario from
+a goal (`python -m bajutsu record ...`). **Crawl** explores the app and draws its screen map live
+(`python -m bajutsu crawl ...`). **Insights** groups the dashboards, among them the aggregate
+run-stats dashboard across the run history (`bajutsu stats`). **Evidence**, **Author**, and
+**Trash** are the other tabs. The tabs run against the **active config**, which you open from
+**Settings** under **Config**. The sources are the file browser, a Git repository, and an uploaded
+`.zip` bundle (see "Open config" below). The [web UI guide](web-ui.md) covers each screen.
 Each request queues a job. A `bajutsu worker` runs it, since the server runs none itself
 (BE-0449). The server streams the job's output. It serves the produced `runs/<id>/` tree. The
 report's relative asset links resolve against it, as does the crawl's `screenmap.json`. The server
@@ -1185,8 +1189,8 @@ bajutsu serve [--port 8765] [--config bajutsu.config.yaml] [--root .] [--runs ru
 
 ### Opening a config
 
-- `--config` is **optional**. Omit it and open a `config.yml` from the UI's file browser (an
-  "Open config" button); the browser is confined to `--root` (default: the current directory).
+- `--config` is **optional**. Omit it and open a `config.yml` from the UI's file browser (the
+  **Open config** button in Settings → Config); the browser is confined to `--root` (default: the current directory).
   `--scenarios <dir>` is available as an override of the selected app's configured dir.
 - **From a Git repository ([BE-0063](../roadmaps/BE-0063-git-config-source/BE-0063-git-config-source.md)).**
   `--config` also accepts a Git source (`github:owner/repo@ref:path`), and the "Open config" dialog
@@ -1211,38 +1215,38 @@ bajutsu serve [--port 8765] [--config bajutsu.config.yaml] [--root .] [--runs ru
   pair is always offered; discovered themes extend it. Scanned once at startup (no live reload). An
   optional `ui.default_theme` in the config sets the initial selection (otherwise the OS scheme is
   followed until the user picks one).
-- Pick an app (its scenarios populate the dropdown), set backend / udid / erase / `disable
+- In the **Run** mode, pick an app (its scenarios populate the dropdown), set backend / udid / erase / `disable
   alert-dismiss`, hit **Run**; the output streams live and the `report.html` embeds on completion.
-- The **Crawl** tab picks an app, a pool of simulators (multi-select, like Replay — two or more
+- The **Crawl** mode picks an app, a pool of simulators (multi-select, like the Run mode — two or more
   crawl in parallel, sharing one screen map; [BE-0064](../roadmaps/BE-0064-parallel-crawl/BE-0064-parallel-crawl.md)),
   and a budget (max screens / steps), then `POST /api/crawl` spawns the crawl; the returned run id
   lets the UI poll `runs/<id>/screenmap.json` and draw the screen map as it grows (screens laid out
-  in breadth-first layers, transitions as arrows). The **Stop** button aborts it, like Replay.
-- The **Stats** tab renders the aggregate run-stats dashboard
+  in breadth-first layers, transitions as arrows). The **Stop** button aborts it, like the Run mode's.
+- The **Stats** section of Insights renders the aggregate run-stats dashboard
   ([BE-0102](../roadmaps/BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md)). The dashboard shows the same
   read-only trend as `bajutsu stats`, live over the server's run history: pass-rate over time,
   slowest and flakiest scenarios, failure hotspots, and run volume. It reuses the same deterministic
   aggregator, reading each run's `manifest.json` from the artifact store (the run-id list comes from
   the system of record when a database is wired, org-scoped, else the artifact store), with no device, no
-  AI, and no verdict. The server serves the dashboard at `GET /stats`, and the tab's refresh button refreshes it.
-- The **Flaky** tab renders the ranked flaky-scenario surface
+  AI, and no verdict. The server serves the dashboard at `GET /stats`, and the section's refresh button refreshes it.
+- The **Flaky** section of Insights renders the ranked flaky-scenario surface
   ([BE-0220](../roadmaps/BE-0220-flaky-suggestion-and-cross-run-fix/BE-0220-flaky-suggestion-and-cross-run-fix.md)).
-  The tab shows the same read-only ranking as `bajutsu flakiness`, live over the server's run history: scenarios
+  The section shows the same read-only ranking as `bajutsu flakiness`, live over the server's run history: scenarios
   sorted flaky-first by verdict flip rate, each row linking to the representative passing and failing
   runs' evidence. When a database is wired it groups straight from the provenance stamp on each run
   row (org-scoped); otherwise it builds the same records from each run's `manifest.json`. Each row
   also names the device OS version its runs happened on, and rows are grouped per version
   ([BE-0358](../roadmaps/BE-0358-device-os-as-a-first-class-fact/BE-0358-device-os-as-a-first-class-fact.md)).
-  The tab needs no device and no AI, and renders no verdict. The server serves it at `GET /flakiness`, and the tab's refresh
+  The section needs no device and no AI, and renders no verdict. The server serves it at `GET /flakiness`, and the section's refresh
   button refreshes it.
 - **Upload a bundle ([BE-0073](../roadmaps/BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md)).**
-  The "Open config" dialog has a third source, **Upload a bundle**, that lets a browser user **bring
+  The "Open config" dialog (Settings → Config) has a third source, **Upload a bundle**, that lets a browser user **bring
   their own suite** to a hosted `serve` with no file-system access to the host. Drop a `.zip` whose
   layout is just a working local checkout — a `bajutsu.config.yaml`, its `paths.scenarios` tree, and the
   built app binary the config's `subject.path` names (a `.app` dir, a zipped `.app`, or an `.ipa`).
   `serve` extracts it into a confined sandbox (a sibling of `runs/`, never `--root`) and **binds it
-  as the active config**, exactly like the file-browser and Git sources — so the **Replay / Record /
-  Crawl** tabs then run from the extracted tree (the config's relative `subject.path` / `paths.scenarios` /
+  as the active config**, exactly like the file-browser and Git sources — so the **Run / Record /
+  Crawl** modes then run from the extracted tree (the config's relative `subject.path` / `paths.scenarios` /
   `paths.baselines` resolve against the bundle). Runs land in `serve`'s own store (`--runs-dir`), not the
   sandbox, so they stay in the [evidence library](web-ui.md#evidence--the-library-of-past-runs-and-crawls); the upload's file name and the zip's **sha256** are
   recorded into each run's `manifest.json` (`provenance`), so "what did this run execute?" stays
@@ -1271,10 +1275,13 @@ bajutsu serve [--port 8765] [--config bajutsu.config.yaml] [--root .] [--runs ru
   its bytes (`POST /api/artifacts/{config,scenarios,binary}`). Because a part is addressed by its
   content, an **unchanged** part is skipped entirely: the browser hashes the file and asks
   `GET /api/artifacts/exists` before uploading, so the same binary never travels the wire twice.
+  A reader with the editor role lists the binaries the org already stores through
+  `GET /api/artifacts/binaries` (digest, size, and time, capped at 200; newest first from a local cache). The Run form
+  offers that list, so an editor can name a stored binary in a run's job-scoped override.
   **Compose & load** (`POST /api/compose`) then assembles a chosen `(config, scenarios, binary)`
   **triple** into exactly the same confined tree a combined bundle produces — the **config is the
   sole layout authority**, naming via its own relative `paths.scenarios` / `subject.path` where each part lands —
-  and binds it as the active config, so the **Replay / Record / Crawl** tabs run from it just as with
+  and binds it as the active config, so the **Run / Record / Crawl** modes run from it just as with
   a bundle. A config alone binds too ([BE-0552](../roadmaps/BE-0552-config-only-bind/BE-0552-config-only-bind.md)):
   the reply lists as `missing` each part the config names and no artifact fills, and a job that reads
   a missing part is **refused** with a `400` before it is queued (never a half-built tree). Swapping one leg and composing again runs a new **combination** (binary A
@@ -1313,7 +1320,7 @@ bajutsu serve [--port 8765] [--config bajutsu.config.yaml] [--root .] [--runs ru
   (its output streams into the job log); a build failure aborts the run before it spawns. Set
   `targets.<name>.subject.build` to the shell command that produces `subject.path` (e.g. `make -C demos/showcase
   swiftui-build`) to build on demand from the UI without a manual build first. The build runs for an iOS
-  or an Android target. Replay's **rebuild the app first** checkbox (`rebuild: true` on `POST /api/run`)
+  or an Android target. The Run mode's **rebuild the app first** checkbox (`rebuild: true` on `POST /api/run`)
   runs the build even when the app exists; the request is refused with 400 when the target declares no
   `subject.build` the server may run, or when it also names a `binaryArtifact`.
 - The [evidence library](web-ui.md#evidence--the-library-of-past-runs-and-crawls) lists past runs

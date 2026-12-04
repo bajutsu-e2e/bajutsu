@@ -11,6 +11,7 @@ scenarios:
       On the Record view with no AI provider configured, the gate banner is present, Generate and
       Save are disabled, and typing a goal changes neither.
     steps:
+      - tap: { id: nav.run }
       - tap: { id: nav.record }
       - wait: { for: { id: view.record }, timeout: 10 }
       - assert:

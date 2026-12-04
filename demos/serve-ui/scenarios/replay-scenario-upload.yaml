@@ -13,6 +13,7 @@ scenarios:
       Switching to Replay auto-binds the default target; the upload control is present and enabled
       once that resolves — the same precondition View scenario already applies to a picked scenario.
     steps:
+      - tap: { id: nav.run }
       - tap: { id: nav.replay }
       # replay.target is static markup, present empty before the config/scenario fetch resolves —
       # wait on the scenario picker actually populating (the same settled condition

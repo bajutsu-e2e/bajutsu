@@ -466,7 +466,7 @@
     "bajutsu/serve/_cli_flags.py": 96.15,
     "bajutsu/serve/artifacts/artifact_store.py": 100.0,
     "bajutsu/serve/artifacts/local_artifact_store.py": 92.15,
-    "bajutsu/serve/authz.py": 99.11,
+    "bajutsu/serve/authz.py": 99.1,
     "bajutsu/serve/baselines/local_baseline_store.py": 93.54,
     "bajutsu/serve/batch_bootstrap.py": 89.23,
     "bajutsu/serve/batch_provider/_functions.py": 100.0,

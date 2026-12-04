@@ -36,11 +36,13 @@ def _fetch(tmp_path: Path, route: str) -> str:
     return _fetch_many(tmp_path, route)[0]
 
 
-def test_orgs_tab_and_view_ship_with_the_tab_hidden(tmp_path: Path) -> None:
+def test_orgs_tab_and_panel_ship_with_the_tab_hidden(tmp_path: Path) -> None:
+    # Orgs is a Settings entry (BE-0555), not a top tab.
     text = _fetch(tmp_path, "/")
-    assert 'data-view="orgs"' in text
-    assert 'data-testid="nav.orgs-view" hidden' in text  # revealed only by a list answer
-    assert 'data-testid="view.orgs"' in text
+    assert 'data-settab="orgs"' in text
+    assert 'data-testid="settings.tab-orgs" hidden' in text  # revealed only by a list answer
+    assert 'data-testid="settings.panel-orgs"' in text
+    assert 'data-view="orgs"' not in text
     assert 'data-testid="orgs.host"' in text  # the client-rendered list host
 
 
@@ -132,15 +134,17 @@ def test_switching_org_reloads_the_page(tmp_path: Path) -> None:
 
 
 def test_show_view_toggles_every_declared_view(tmp_path: Path) -> None:
-    # The bug this exists for: the Orgs tab, its section, and its refresh hook all shipped, every
-    # test passed, and the page was unreachable — `showView` sets `.hidden` on one `#view-<name>` per
-    # view by hand, and `#view-orgs` was missing from that line, so selecting the tab hid every other
-    # view and revealed nothing. Asserted over every tab the shell declares rather than over `orgs`
-    # alone, since the hand-written line is one edit away from dropping the next view the same way.
+    # The bug this exists for: a view whose tab shipped but which `showView` never unhid, so selecting
+    # the tab hid every other view and revealed nothing. `showView` now hides every name in
+    # `LEAF_VIEWS`, so each declared tab or sub-tab must be a leaf, or a group that resolves to one.
     index, core = _fetch_many(tmp_path, "/", "/serve.core.mjs")
     views = set(re.findall(r'data-view="([a-z]+)"', index))
-    assert "orgs" in views  # the regex has to be finding tabs at all for the rest to mean anything
-    missing = [v for v in sorted(views) if f"#view-{v}" not in core]
+    assert {"evidence", "run", "author", "insights", "trash", "replay", "stats"} <= views
+    leaves = re.search(r"const LEAF_VIEWS=\[([^\]]*)\]", core)
+    assert leaves, "showView lost its LEAF_VIEWS list"
+    declared = set(re.findall(r"'([a-z]+)'", leaves.group(1)))
+    groups = set(re.findall(r"(\w+):'", core.split("const groupLeaf=")[1].split("}")[0]))
+    missing = [v for v in sorted(views) if v not in declared and v not in groups]
     assert not missing, f"showView never unhides these declared views: {missing}"
 
 
@@ -155,7 +159,7 @@ def test_the_orgs_view_gets_the_single_column_layout(tmp_path: Path) -> None:
         for line in css.splitlines()
         if "grid-template-columns:1fr}" in line and "#view-" in line
     )
-    assert "#view-orgs" in rule and "#view-metrics" in rule
+    assert "#view-metrics" in rule
 
 
 def test_core_js_refreshes_the_orgs_page_on_entry(tmp_path: Path) -> None:

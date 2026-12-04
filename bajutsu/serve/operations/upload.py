@@ -57,6 +57,9 @@ _logger = logging.getLogger(__name__)
 # kind can't silently drift between the two.
 _COMPOSED_KINDS: tuple[ArtifactKind, ...] = tuple(k for k in ARTIFACT_KINDS if k != "config")
 
+# How many stored binaries the Run screen's picker is offered (BE-0555).
+_MAX_LISTED_BINARIES = 200
+
 
 def _safe_filename(name: str, *, default: str = "bundle.zip") -> str:
     """A display-safe basename for an uploaded file (provenance only): strip any directory and
@@ -406,6 +409,49 @@ def artifact_presence(state: ServeState, org: str, kind: ArtifactKind, sha256: s
     except OSError:
         _logger.warning("could not read the %s artifact cache", kind, exc_info=True)
         return None
+
+
+def list_stored_binaries(
+    state: ServeState,
+    *,
+    actor: str | None = None,
+    machine_org: str | None = None,
+) -> tuple[Any, int]:
+    """The binaries this actor's org already stores, for the Run screen's picker (BE-0555).
+
+    An editor may name a stored binary through the BE-0431 override but may not upload one, and
+    nothing else tells the editor which digests exist, so this read is the editor's way to choose.
+    Each entry is the content digest plus, where the cache can say, its size and last-write time.
+    The list is capped so a long-lived org never answers an unbounded body. The local cache lists
+    newest first. An object store lists in digest order, since its keys carry no write time here.
+    """
+    org = state.org_for(actor, machine_org)
+    entries: list[dict[str, Any]] = []
+    if state.object_store is not None:
+        try:
+            prefix = artifact_store_key(state.object_store_prefix, org, "binary", "")
+            for key in state.object_store.list_keys(prefix):
+                sha = key[len(prefix) :]
+                if valid_sha256(sha):
+                    entries.append({"sha256": sha})
+        except Exception:  # SDK-specific errors vary by backend (S3 vs GCS), same broad catch
+            _logger.warning("could not list the stored binaries", exc_info=True)
+            return {"error": "could not list the stored binaries"}, 503
+        return {"binaries": sorted(entries, key=lambda e: e["sha256"])[:_MAX_LISTED_BINARIES]}, 200
+    cache_dir = local_artifact_dir(_artifacts_dir(state), org, "binary")
+    try:
+        for entry in cache_dir.iterdir():
+            if not valid_sha256(entry.name):
+                continue
+            st = entry.stat()
+            entries.append({"sha256": entry.name, "size": st.st_size, "mtime": int(st.st_mtime)})
+    except FileNotFoundError:  # nothing uploaded for this org yet
+        return {"binaries": []}, 200
+    except OSError:
+        _logger.warning("could not read the binary artifact cache", exc_info=True)
+        return {"error": "could not list the stored binaries"}, 503
+    entries.sort(key=lambda e: (-e["mtime"], e["sha256"]))
+    return {"binaries": entries[:_MAX_LISTED_BINARIES]}, 200
 
 
 def store_artifact(

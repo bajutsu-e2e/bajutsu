@@ -110,7 +110,7 @@ web backend が動く Windows では、`run` は BE-0449 以前と同じく run 
 | `--runs-dir` | `runs` | run ツリーを書き出すディレクトリ。作業ディレクトリと出力先を分けられる。`serve` は、アクティブな config が別のツリー（Git チェックアウトやアップロードされたバンドル）からバインドされているとき、そのツリーで走らせつつ run を `serve` のストアに残すためにこれを使います（[BE-0073](../../roadmaps/BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload-ja.md)） |
 | `--evidence-store` | "" (環境変数 `BAJUTSU_EVIDENCE_STORE` も可) | run の後に、run ツリー全体をこの URI のオブジェクトストレージへアップロードします。`s3://bucket/prefix`（AWS / R2 / MinIO）または `gs://bucket/prefix`（Google Cloud Storage）を指定します。リモートのレイアウトはローカルと同じ構造を prefix 配下に再現するので（`<prefix><runId>/…`）、アップロード先のパスによってクラウドのライフサイクルポリシーが切り替わります（main ブランチの証跡は保持し、feature ブランチの証跡は短期で失効させる、など）。**判定の後**に走るので、アップロードが失敗しても警告を出すだけで pass/fail には影響しません。`s3` または `gcs` の extra が必要です（[BE-0110](../../roadmaps/BE-0110-evidence-store-uri/BE-0110-evidence-store-uri-ja.md)） |
 | `--config` | `bajutsu.config.yaml` | config ファイル |
-| `--label` | config 自身の名前 | この run の履歴エントリに、短い自由記述のラベルを付けます。2 つの config の run を、run 一覧・Replay・run 統計ダッシュボードで読み分けられるようになります（[BE-0404](../../roadmaps/BE-0404-collapse-project-layer/BE-0404-collapse-project-layer-ja.md)）。ツールにとってラベルは不透明な値で、解析も config との照合も権限判定もしません。120 文字を超える値は、切り詰めずに拒否します |
+| `--label` | config 自身の名前 | この run の履歴エントリに、短い自由記述のラベルを付けます。2 つの config の run を、run 一覧・Run 画面・run 統計ダッシュボードで読み分けられるようになります（[BE-0404](../../roadmaps/BE-0404-collapse-project-layer/BE-0404-collapse-project-layer-ja.md)）。ツールにとってラベルは不透明な値で、解析も config との照合も権限判定もしません。120 文字を超える値は、切り詰めずに拒否します |
 | `--config-offline` | off | Git ソースの `--config`（[configuration](configuration.md#git-リポジトリからの-configbe-0063)）向け。ローカルキャッシュだけを使い、ネットワークには一切触れません。ブランチはオフラインで解決できないので、pinned な `@<sha>` が必要です |
 | `--require-pinned-config` | off | Git ソースの `--config` 向け。コミット SHA を pin していなければ失敗します。ブランチや tag はゲート下で動きうるので、SHA だけを受け付けます |
 | `--rebuild` | off | ビルド済みアプリ（`subject.path`）がすでにあっても、run の前にターゲットの `subject.build` を実行します。ソースの変更を古いビルドで検証することがなくなります。このフラグがなければ、`run` はアプリが存在しないときだけビルドします。iOS と Android のどちらのターゲットでも、ローカルと Git のどちらの config でも同じです。run が扱う各ターゲットのビルドは、主ターゲットから順に、端末グループのメンバーとしてインストールするものも含めて、1回の run につき1回です。`subject.build` を宣言していないターゲットでは終了コード 2 で終わります。`devicefarm-host` か `appium` の worker 環境から端末を受け取るターゲットも同じです。こうした環境はアプリを自らインストールするので、ここではビルドしません。ビルドが必要なのに、このマシンの [worker 能力ファイル](drivers.md#worker-の能力検査be-0450)の `build` が target のプラットフォームを含まないときも、終了コード 2 で終わります |
@@ -891,12 +891,19 @@ bajutsu approve [<run_dir>] --baselines <dir> [--scenario <id>] [--all] [--runs 
 ## `serve`
 
 **オーサリング、実行、探索**のためのローカル Web UI です。Tier 1 の利便機能で、**CI ゲートには含まれません**。
-CLI を覆う 4 つのトップレベルタブがあります。**Record** はゴールからシナリオを著し（`python -m bajutsu
-record ...`）、**Replay** はシナリオを実行してレポートを表示し（`bajutsu run` の本体である `python -m bajutsu.run.internal ...`）、**Crawl** は
-アプリを探索して画面マップをリアルタイムに描き（`python -m bajutsu crawl ...`）、**Stats** は run 履歴を
-横断した集計 run 統計ダッシュボードを表示します（`bajutsu stats`）。いずれも**アクティブな
-config** に対して動きます。config はファイルブラウザ、Git リポジトリ、アップロードした `.zip` バンドルの
-いずれかから開きます（後述の「Open config」を参照）。リクエストごとに job をキューに積み、
+CLI を覆う 5 つのトップレベルタブと **Settings** ボタンがあります
+（[BE-0555](../../roadmaps/BE-0555-serve-web-ui-run-insights-settings/BE-0555-serve-web-ui-run-insights-settings-ja.md)）。
+**Run** は 3 つのモードをまとめます。
+
+- **Run**：シナリオを実行してレポートを表示します（`bajutsu run` の本体である `python -m bajutsu.run.internal ...`）。
+- **Record**：ゴールからシナリオを著します（`python -m bajutsu record ...`）。
+- **Crawl**：アプリを探索して画面マップをリアルタイムに描きます（`python -m bajutsu crawl ...`）。
+
+**Insights** はダッシュボードをまとめ、run 統計ダッシュボード（`bajutsu stats`）もその 1 つです。
+ほかのタブは **Evidence**、**Author**、**Trash** です。タブは**アクティブな config** に対して動きます。
+config は **Settings** の **Config** から開きます。ソースはファイルブラウザ、Git リポジトリ、アップロードした
+`.zip` バンドルです（後述の「Open config」を参照）。各画面は [Web UI ガイド](web-ui.md)にあります。
+リクエストごとに job をキューに積み、
 `bajutsu worker` がその job を実行します。サーバ自身は job を実行しません（BE-0449）。サーバは job の出力を
 ストリームし、生成された `runs/<id>/` ツリーを配信します（report の相対アセットリンクと crawl の
 `screenmap.json` が解決します）。バインド先は `127.0.0.1` です。
@@ -925,7 +932,7 @@ bajutsu serve [--port 8765] [--config bajutsu.config.yaml] [--root .] [--runs ru
 
 ### config とディレクトリの指定
 
-- `--config` は**任意**です。省略すると UI のファイルブラウザ（「Open config」ボタン）から `config.yml` を開けます。
+- `--config` は**任意**です。省略すると UI のファイルブラウザ（**Settings** → **Config** の「Open config」ボタン）から `config.yml` を開けます。
   ブラウザの走査は `--root`（既定: カレントディレクトリ）配下に限定されます。`--scenarios <dir>` は選択アプリの設定済み
   ディレクトリの上書きとして使えます。
 - **Git リポジトリから（[BE-0063](../../roadmaps/BE-0063-git-config-source/BE-0063-git-config-source-ja.md)）。**
@@ -952,24 +959,24 @@ bajutsu serve [--port 8765] [--config bajutsu.config.yaml] [--root .] [--runs ru
 
 ### 各タブの機能
 
-- **Crawl** タブは、app、シミュレータのプール（Replay と同様の複数選択。2 台以上選ぶと 1 つの画面マップを
+- **Crawl** モードは、app、シミュレータのプール（Run モードと同様の複数選択。2 台以上選ぶと 1 つの画面マップを
   共有して並列にクロールします。詳細は [BE-0064](../../roadmaps/BE-0064-parallel-crawl/BE-0064-parallel-crawl-ja.md)）、
   予算（max screens / steps）を選び、`POST /api/crawl` で crawl を起動します。返ってきた run id で UI が
   `runs/<id>/screenmap.json` をポーリングし、画面マップを成長に合わせて描きます（画面は幅優先の層に配置し、
-  遷移は矢印で表示）。**Stop** ボタンで Replay と同様に中止できます。
-- **Stats** タブは集計 run 統計ダッシュボード（[BE-0102](../../roadmaps/BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard-ja.md)）を
+  遷移は矢印で表示）。**Stop** ボタンで Run モードと同様に中止できます。
+- Insights の **Stats** セクションは集計 run 統計ダッシュボード（[BE-0102](../../roadmaps/BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard-ja.md)）を
   描きます。`bajutsu stats` と同じ read-only の傾向を、サーバの run 履歴に対してライブで表示します。合格率の推移、
   遅い／flaky なシナリオ、失敗ホットスポット、run のボリュームを示します。同じ決定的な集計器を再利用し、各 run の
   `manifest.json` を artifact store から読みます（run-id の一覧は、データベースを配線しているときは system of record
   から org スコープで、そうでなければ artifact store から取得）。デバイスも AI も判定も使いません。`GET /stats` で配信し、
-  タブの更新ボタンで再取得します。
-- **Flaky** タブはランク付きのフレーキシナリオ一覧（[BE-0220](../../roadmaps/BE-0220-flaky-suggestion-and-cross-run-fix/BE-0220-flaky-suggestion-and-cross-run-fix-ja.md)）を
+  セクションの更新ボタンで再取得します。
+- Insights の **Flaky** セクションはランク付きのフレーキシナリオ一覧（[BE-0220](../../roadmaps/BE-0220-flaky-suggestion-and-cross-run-fix/BE-0220-flaky-suggestion-and-cross-run-fix-ja.md)）を
   描きます。`bajutsu flakiness` と同じ read-only のランク付けを、サーバの run 履歴に対してライブで表示します。判定の反転率で
   flaky を先頭に並べ、各行は代表的な合格 run と失敗 run の証跡へリンクします。データベースを配線しているときは各 run の行に
   刻まれた provenance から直接グルーピングし（org スコープ）、そうでなければ各 run の `manifest.json` から同じレコードを組み立てます。
   各行は run が動いたデバイスの OS バージョンも示し、行はバージョンごとに分かれます
   （[BE-0358](../../roadmaps/BE-0358-device-os-as-a-first-class-fact/BE-0358-device-os-as-a-first-class-fact-ja.md)）。
-  デバイスも AI も判定も使いません。`GET /flakiness` で配信し、タブの更新ボタンで再取得します。
+  デバイスも AI も判定も使いません。`GET /flakiness` で配信し、セクションの更新ボタンで再取得します。
 
 ### バンドルのアップロードと合成
 
@@ -979,7 +986,7 @@ bajutsu serve [--port 8765] [--config bajutsu.config.yaml] [--root .] [--runs ru
   そのものの `.zip`、つまり `bajutsu.config.yaml`、その `paths.scenarios` ツリー、config の `subject.path` が指すビルド済み
   アプリバイナリ（`.app` ディレクトリ、zip 化した `.app`、`.ipa`）を投下します。`serve` はそれを封じ込めた
   サンドボックス（`runs/` の兄弟で、`--root` ではない）へ展開し、ファイルブラウザや Git ソースとまったく同じく
-  **アクティブな config としてバインド**します。以後 **Replay / Record / Crawl** タブはその展開先から動きます
+  **アクティブな config としてバインド**します。以後 **Run / Record / Crawl** モードはその展開先から動きます
   （config の相対パス `subject.path` / `paths.scenarios` / `paths.baselines` はバンドルを基準に解決されます）。run は
   サンドボックスではなく `serve` 自身のストアに着地するので（`--runs-dir`）、[Evidence のライブラリ](web-ui.md#evidence-で過去の-run-と-crawl-をライブラリとして読む)に残ります。アップロードの
   ファイル名と zip の **sha256** は各 run の `manifest.json`（`provenance`）に記録するので、「この run は何を実行
@@ -1003,10 +1010,13 @@ bajutsu serve [--port 8765] [--config bajutsu.config.yaml] [--root .] [--runs ru
   各部品はバイト列の sha256 で保存します（`POST /api/artifacts/{config,scenarios,binary}`）。部品を内容で
   アドレス指定するので、変わっていない部品はまるごと省けます。ブラウザはファイルをハッシュし、アップロード前に
   `GET /api/artifacts/exists` で在庫を問い合わせるため、同じバイナリが 2 度も回線を通ることはありません。
+  editor 権限があれば、org がすでに保存しているバイナリを `GET /api/artifacts/binaries` で一覧できます
+  （ダイジェスト、サイズ、時刻を最大 200 件。ローカルのキャッシュでは新しい順）。Run フォームはこの一覧を出すので、editor は
+  保存済みのバイナリを run の job 単位の上書きで指名できます。
   **Compose & load**（`POST /api/compose`）は、選んだ `(config, scenarios, binary)` の**三つ組**を、結合バンドルが
   生むのと同じ封じ込めたツリーに組み立てます。**レイアウトの唯一の権威は config** で、自身の相対パス `paths.scenarios` /
   `subject.path` によって各部品の置き場所を指定します。組み立てたツリーはアクティブな config としてバインドするので、
-  バンドルのときと同じく **Replay / Record / Crawl** タブがそこから動きます。config だけでもバインドできます
+  バンドルのときと同じく **Run / Record / Crawl** モードがそこから動きます。config だけでもバインドできます
   （[BE-0552](../../roadmaps/BE-0552-config-only-bind/BE-0552-config-only-bind-ja.md)）。応答の `missing` には、config が指して
   いながらどのアーティファクトも埋めていない部品を列挙します。その部品を読む job は、キューに入る前に `400` で
   **拒否**します（中途半端なツリーで走ることはありません）。1 本の脚だけ差し替えて合成し
@@ -1042,7 +1052,7 @@ bajutsu serve [--port 8765] [--config bajutsu.config.yaml] [--root .] [--runs ru
   実行します（出力は job ログにストリーム）。ビルド失敗時は run を開始せず中止します。`targets.<name>.subject.build`
   に `subject.path` を生成するシェルコマンド（例: `make -C demos/showcase swiftui-build`）を設定すると、
   手動ビルド無しに UI からオンデマンドでビルドできます。ビルドは iOS と Android のどちらのターゲットでも実行します。
-  Replay の **rebuild the app first** チェックボックス（`POST /api/run` の `rebuild: true`）は、アプリが
+  Run モードの **rebuild the app first** チェックボックス（`POST /api/run` の `rebuild: true`）は、アプリが
   あってもビルドを実行します。ターゲットがサーバの実行してよい `subject.build` を宣言していないとき、
   あるいはリクエストが `binaryArtifact` も指定しているときは、ステータス 400 で拒否します。
 - [Evidence のライブラリ](web-ui.md#evidence-で過去の-run-と-crawl-をライブラリとして読む)に過去の run（新しい順、pass/fail ドット、シナリオ要約）が並び、

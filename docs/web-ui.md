@@ -75,13 +75,13 @@ server alone, for example to attach your own workers. To do that, set `SERVE_WOR
 SERVE_WORKER=0 make serve
 ```
 
-A queued run says why it waits. The Replay status line shows a notice that no worker is available.
+A queued run says why it waits. The Run form's status line shows a notice that no worker is available.
 `GET /api/jobs/<id>` carries the same text as `notice`. The notice clears once a worker that can
 serve the run polls the server.
 
 Triage, record, and crawl jobs go through the same worker. The server runs no job in its own process
 (BE-0449). A deployment with a bucket must name a database for its queue, or the server refuses to
-start. While a crawl runs, the Crawl tab draws its graph from the screen map that the worker relays.
+start. While a crawl runs, the Crawl mode draws its graph from the screen map that the worker relays.
 A record that pauses for a person shows its request as before. The answer then travels back to the
 worker.
 
@@ -105,33 +105,37 @@ The complete option list is in the [CLI reference](cli.md#serve).
 
 ## The layout
 
-The header holds ten top-level tabs:
+The header holds five top-level tabs and a **Settings** button:
 
-- **Evidence**, **Record**, and **Replay**;
-- **Crawl**, **Author**, and **Stats**;
-- **Flaky**, **Usage**, and **Coverage**;
-- **Trash**.
+- **Evidence**, the library of past runs and crawls;
+- **Run**, where a scenario runs, a recording starts, or a crawl starts;
+- **Author**, where you edit one scenario;
+- **Insights**, the dashboards over the run history;
+- **Trash**, where deleted runs wait for their retention window to end.
 
-The page opens on **Evidence**, the library of past runs and crawls (see
-[Evidence](#evidence--the-library-of-past-runs-and-crawls)). Reading results needs no bound config,
-and the first screen never asks for one. A tab that runs or authors something asks for a config when
-you open it.
+The page opens on **Evidence** (see [Evidence](#evidence--the-library-of-past-runs-and-crawls)).
+Reading results needs no bound config, and the first screen never asks for one. A tab that runs or
+authors something asks for a config when you open it.
+
+**Run** and **Insights** each group more than one view behind a second row of controls:
+
+- **Run** switches between three modes: **Run**, **Record**, and **Crawl**
+  (see [the Run screen](#the-run-screen)).
+- **Insights** switches between five sections (see [Insights](#insights)).
 
 The **Trash** tab lists soft-deleted runs, which stay restorable within a retention window (see
 [Trash](#trash--restore-or-permanently-delete-a-deleted-run)).
 
-An eleventh tab, **Comparison**, appears once the bound config declares more than one
-[target](glossary.md#target-app-device). Until then the tab stays hidden, since its job is comparing
-targets (see [Comparing targets](#comparing-targets)). The tab's name says what it shows. The same
-server exposes a Prometheus scrape endpoint at `/metrics`. That endpoint is a different surface
-entirely.
+The **Settings** button holds what you touch once in a while (see [Settings](#settings)). Examples
+are the config, the AI provider, the secrets, and the theme. The theme picker and the **Open config**
+button live there, not in the header. The server also exposes a Prometheus scrape
+endpoint at `/metrics`. That endpoint is a different surface from these screens.
 
-To the right of the tabs are **Open config**, **Settings**, and a theme picker. The picker follows
-your system by default. Once you bind a config, its name appears beside **Open config**. A **View**
-button to inspect the config appears with the name (see below).
+Once you bind a config, its name appears in the header. The **View** button, in **Settings** under
+**Config**, shows the exact config (see below).
 
 On a deployment where you sign in with GitHub, a small badge sits beside the config name. The badge
-names the **org** you now act as. Every tab's scope is that org:
+names the **org** you now act as. The scope of every tab is that org:
 
 - the targets you can run;
 - the runs and evidence you see;
@@ -166,7 +170,7 @@ The rest of each tab is the same across backends. The
 [Evidence](#evidence--the-library-of-past-runs-and-crawls) tab lists past runs and past crawls in
 one place.
 
-**Theme.** The header's picker chooses the visual theme. The picker lists every registered theme,
+**Theme.** The picker in **Settings** under **Theme** chooses the visual theme. The picker lists every registered theme,
 grouped by dark and light. The list holds the built-in **Midnight** (dark) and **Daylight** (light).
 The list also holds any theme you drop in with `--themes` (see [the CLI reference](cli.md)). The
 picker follows your operating system's preference (or the configured `ui.default_theme`). That lasts
@@ -189,14 +193,14 @@ All motion collapses to instant under the operating system's **reduce motion** a
 preference. The UI thus never animates against a user's wishes. A run also drives the browser with
 that preference forced on. Animation thus never affects a deterministic `run`.
 
-**Theme editor.** Click the **Edit** button next to the picker to open the in-UI theme editor. The
+**Theme editor.** Click **Edit theme**, under the picker, to open the in-UI theme editor. The
 editor generates a form from the live token contract. A **name** and **kind** (dark/light) sit at
 the top. Below them come a native swatch per palette token and a text field per motion token. Edits
 apply instantly as a live preview. The running UI reflects each change with no page reload. From the
 editor, you can:
 
 - **Save to Local Draft**: persist the edited theme in the browser's local storage. The theme
-  appears at once as a **custom** entry in the header picker, and the picker selects it. The draft
+  appears at once as a **custom** entry in the theme picker, and the picker selects it. The draft
   survives page reloads. The draft is browser-local (not shared across serve sessions). Reopening
   the editor resumes the draft.
 - **Upload to Server**: write the theme into the `--themes` directory as a discoverable drop-in.
@@ -210,10 +214,12 @@ editor, you can:
   editor reports any token in the file with no matching form field. The editor does not drop such a
   token unseen.
 
-**Panel management (desktop).** On a desktop-width window, five tabs tile their panels:
+**Panel management (desktop).** On a desktop-width window, these screens tile their panels:
 
-- Evidence and Record;
-- Replay, Crawl, and Author.
+- Evidence and Author;
+- the three modes of Run: Run, Record, and Crawl.
+
+The **Insights** sections are single-column pages and do not tile.
 
 - Drag the divider between two panels to redistribute that pair's widths. The other panels keep
   their share.
@@ -227,19 +233,19 @@ tiling when a run starts. The pane leaves the tiling when you dismiss it.
 a small switcher that brings one pane to full width at a time. Examples of a pane are the form, the
 log, and the report. You lose no feature; the arrangement alone changes.
 
-**When Claude is unreachable.** Record and Crawl need an AI provider (see [Settings](#settings)).
-Claude may be unreachable for lack of a key or a signed-in CLI. While that lasts, those two tabs
+**When Claude is unreachable.** The Record and Crawl modes need an AI provider (see [Settings](#settings)).
+Claude may be unreachable for lack of a key or a signed-in CLI. While that lasts, those two modes
 read as unavailable and their start buttons grey out. An inline banner names what is missing. The
 banner has an **Open Settings** shortcut. The state flips live as soon as you configure a provider.
-These other tabs work without any AI setup:
+These other screens work without any AI setup:
 
-- Evidence, Replay, Author, and Stats;
-- Flaky, Usage, and Coverage.
+- Evidence, Author, and the Run mode of Run;
+- every section of Insights.
 
 ## Choosing the active config
 
-Every tab runs against one **active config**. Click **Open config** to bind it. The dialog offers
-three sources:
+Every tab runs against one **active config**. Open **Settings**, choose **Config**, and click
+**Open config** to bind it. The dialog offers three sources:
 
 - **From a Git repository.** Enter a spec in the form
   `github:owner/repo@ref:path/to/bajutsu.config.yaml` and click **Load**. The `ref` is a branch,
@@ -276,7 +282,7 @@ zone.
 
 The server refuses a job that reads a missing part, and a half-built tree never runs:
 
-- The **Run**, **Generate** (Record), and **Start** (Crawl) buttons stay inactive. Each states the
+- The **Run**, **Generate** (Record mode), and **Start** (Crawl mode) buttons stay inactive. Each states the
   reason with an **Open Compose & load** link. One reason reads `target 'ios' needs a binary
   artifact`.
 - A direct `POST /api/run` answers `400` with the same message and queues no job. The `record`,
@@ -289,14 +295,14 @@ The server refuses a job that reads a missing part, and a half-built tree never 
   run.
 
 A part also counts as filled once its directory holds a scenario. Record can write a scenario into a
-bind that holds a config alone. Replay then runs that scenario with no scenarios artifact.
+bind that holds a config alone. Run then runs that scenario with no scenarios artifact.
 
 Open the panel again and drop the missing artifacts. The controls become active as soon as the
 compose succeeds, with no restart. The **Evidence** tab needs no bound parts at all.
 
 ### Confirming what is bound
 
-Click **View** (beside the config name) to see the exact config the tabs run from. The dialog opens
+Click **View**, in **Settings** under **Config**, to see the exact config the tabs run from. The dialog opens
 on a **Structured** view. That view is a collapsible key/value tree. Each nested object and list is
 a toggle you expand where you need it. A **Raw** toggle switches to the verbatim YAML (comments and
 all).
@@ -352,8 +358,8 @@ An **org** is a tenant of a hosted deployment. Its membership decides two matter
 
 The server admits the Team that may write too. That Team needs no second entry to be able to sign
 in. A deployment that runs against a database keeps that membership there, not in the config file.
-The **Orgs** tab is where an admin edits the membership (BE-0375). The tab appears for an admin on
-such a deployment and nowhere else. On any other deployment the server declines to list orgs, which
+The **Orgs** tab of **Settings** is where an admin edits the membership (BE-0375). The tab appears
+for an admin on such a deployment and nowhere else. On any other deployment the server declines to list orgs, which
 keeps the tab hidden.
 
 Each row shows these items:
@@ -384,8 +390,9 @@ none until an entry there names some.
 
 ### Comparing targets
 
-Once the bound config declares more than one target, the **Comparison** tab appears. The tab opens a
-comparison across every target at once. The comparison writes nothing. The tab answers a question
+Once the bound config declares more than one [target](glossary.md#target-app-device), the
+**Comparison** section appears in **Insights**. The section opens a
+comparison across every target at once. The comparison writes nothing. The section answers a question
 that a single [Stats](#stats--the-run-history-dashboard) dashboard cannot. One example is "the
 Android target passes while the iOS target does not". Each target is one row, showing:
 
@@ -407,10 +414,19 @@ re-presents verdicts that `run` already decided. The view never gates anything.
 
 ## Settings
 
-**Settings** opens on four tabs. **AI** and **Secrets** hold the choices the AI paths need.
-**Design** (below) is the reference page of the design system. **Server** (below) is a view of the
-running server's configuration, with no input. The AI and
-Secrets tabs write nothing to disk. Those settings live in the running server's memory and reset
+The **Settings** button in the header opens a dialog with up to seven tabs:
+
+| Tab | What it holds |
+|---|---|
+| **Config** | **Open config**, **View**, and **Compose from artifacts** (see [Choosing the active config](#choosing-the-active-config)). |
+| **AI** | The provider, model, reasoning effort, and output language. |
+| **Secrets** | A write-once field per secret that the bound config declares. |
+| **Server** | The running server's configuration and version, with no input. |
+| **Orgs** | Org membership, for an admin on a database-backed deployment alone (see [Managing orgs](#managing-orgs)). |
+| **Theme** | The theme picker and the **Edit theme** button, which opens the theme editor (see [The layout](#the-layout)). |
+| **Design** | The reference page of the design system. |
+
+The AI and Secrets tabs write nothing to disk. Those settings live in the running server's memory and reset
 when `serve` restarts. For values that survive a restart, set `ANTHROPIC_API_KEY` / `AWS_*` before
 launching. Use your shell or a `.env`.
 
@@ -460,10 +476,10 @@ Three overrides apply across providers:
 **Claude API key** (shown when you select the Anthropic API provider) is **write-once**. Enter a key
 and **Save**. The page then shows the key masked and never displays it again. To change the key, set
 a new one; **Clear** removes it. The key powers the Anthropic API provider (Bedrock uses AWS
-credentials instead). The AI paths alone need the key: **Record** and **Crawl**. Replay does not
+credentials instead). The AI paths alone need the key: **Record** and **Crawl**. **Run** does not
 need it. Since
 [BE-0402](../roadmaps/BE-0402-run-alert-guard-drop-vision-fallback/BE-0402-run-alert-guard-drop-vision-fallback.md),
-the Replay alert guard is the native path alone (BE-0315). That path clears the common prompts with
+the Run alert guard is the native path alone (BE-0315). That path clears the common prompts with
 no key and consults none.
 
 **Scenario secrets**
@@ -476,7 +492,7 @@ config's `evidence.secrets` list. A scenario references them as `${secrets.X}`. 
 displays it again. You can thus provision a scenario's credentials from the Web UI. You do not have
 to `export` them or hand-edit a `.env` before launching `serve`.
 
-A value set here materializes under its own declared name. A spawned **Replay** / **Record** /
+A value set here materializes under its own declared name. A spawned **Run** / **Record** /
 **Crawl** inherits it, so `${secrets.X}` resolves in the run. The panel always shows. When the bound
 config declares no secrets, an empty-state message in the panel explains the feature. The panel
 refreshes when you switch to a config with a different `evidence.secrets` list. You can set the
@@ -522,7 +538,7 @@ that a theme defines. The page shows these tokens:
 - the type, spacing, and shape scales;
 - the motion tokens.
 
-Each sample takes the value the active theme resolves. Switching the theme in the header thus
+Each sample takes the value the active theme resolves. Switching the theme in **Settings** thus
 restyles the page. A theme dropped in with `--themes` shows up in full.
 
 The second part is the **component catalog**. The catalog covers seven groups:
@@ -545,10 +561,65 @@ value from a token rather than a literal. A new theme thus restyles every compon
 change. The same token names also drive the embedded report. A value changed in the theme editor
 restyles the report too.
 
+## The Run screen
+
+**What it does**
+([BE-0555](../roadmaps/BE-0555-serve-web-ui-run-insights-settings/BE-0555-serve-web-ui-run-insights-settings.md)).
+The **Run** tab holds one form that starts work. A modes control under the tabs switches the form
+between three modes:
+
+| Mode | What it starts | Section |
+|---|---|---|
+| **Run** | A deterministic run of a scenario. The mode was called Replay before. | [Replay](#replay--run-a-scenario-and-read-its-report) |
+| **Record** | An AI recording from a goal. | [Record](#record--author-a-scenario-from-a-goal) |
+| **Crawl** | An AI crawl that maps the app's screens. | [Crawl](#crawl--explore-the-app-and-map-its-screens-live) |
+
+The forms keep their fields. This section covers the two inputs a run needs: the scenario and the
+binary.
+
+**The scenario.** Drop a `.yaml` file, or a `.zip` of a scenario tree, on the scenario drop zone. The
+server writes the files into the open target's scope and selects the scenario to run.
+
+Two routes that already existed take the upload. `POST /api/scenario` takes one YAML file, and
+`POST /api/scenarios/upload` takes a zip. A scenario of the same name is overwritten in place, and
+the status line says so.
+
+The **Scenario** picker lists the scenarios of the bound config. A scenario you saved in
+[Author](#author--capture-edit-and-enrich-one-scenario) stays one click away.
+
+**The binary.** The **Binary** field is optional. A web target needs no binary, so the form hides
+the field there. What you can do in the field depends on your role:
+
+| Role | What the field offers |
+|---|---|
+| admin | Drop a zipped `.app`, an `.ipa`, or an `.apk`. The upload goes to `POST /api/artifacts/binary`, which stays admin-only. |
+| editor | Pick a binary that the org already stores. The list comes from `GET /api/artifacts/binaries`. |
+
+The editor-tier route `GET /api/artifacts/binaries` lists each stored binary. An entry carries a
+digest, a size, and a time. The list holds 200 entries at most. Where the server keeps binaries in a local cache, the list runs newest first. An object store lists them in digest order.
+
+The run names the chosen binary through the job-scoped override `binaryArtifact`. The override
+rides on `POST /api/run`
+([BE-0431](../roadmaps/BE-0431-job-scoped-artifact-override/BE-0431-job-scoped-artifact-override.md)).
+The override rebinds nothing, and the org's bound config keeps its binding. The form forgets the
+chosen binary when a run starts.
+
+The override needs a job queue with workers. A server without a queue answers `400` and says why. A
+fan-out run ignores the binary.
+
+**Who may do what.** Admin and editor may run. Viewer may not. Uploading a binary stays an admin
+action. An upload changes what every later run in the org serves.
+
+**After a run.** A finished run shows an **Open in Evidence** button. The button opens the run in
+the [evidence library](#evidence--the-library-of-past-runs-and-crawls).
+
+**Compose from artifacts** stays in **Settings** under **Config**. Composing binds a config (see
+[Choosing the active config](#choosing-the-active-config)).
+
 ## Record — author a scenario from a goal
 
 **What it does.** Explores toward a natural-language goal with AI. Writes the resulting scenario,
-turn by turn. The tab is the `record` command in the browser.
+turn by turn. The mode is the `record` command in the browser.
 
 **How to use it.**
 
@@ -567,18 +638,18 @@ turn by turn. The tab is the `record` command in the browser.
 
 **What happens.** When authoring finishes, the YAML appears in the **Generated scenario** panel.
 Edit it there if you like, then click **Save**. The button stays greyed out until you have something
-to save. The tab writes the scenario under the target's scenarios directory. The scenario then
-appears in the **Replay** tab's **Scenario** picker, ready to run. [Recording](recording.md)
+to save. The mode writes the scenario under the target's scenarios directory. The scenario then
+appears in the **Scenario** picker of the Run mode, ready to run. [Recording](recording.md)
 explains how the authoring loop and the alert guard work.
 
 **Run it in place.** The **▶ Run** button sits beside Save. The button runs the panel's current
-content without switching tabs. The button also stays greyed out until YAML exists. That content is
+content without switching modes. The button also stays greyed out until YAML exists. That content is
 either the newly authored scenario or YAML you pasted or edited by hand. A run-result pane opens
 with the live log and the finished report. **Stop** cancels the run, and a close button dismisses
-the pane. The verdict is the deterministic runner's, the same as on the Replay tab.
+the pane. The verdict is the deterministic runner's, the same as in the Run mode.
 
 **Readiness (doctor).** A **Readiness** panel with a **Check** button sits in the form. The panel is
-the `doctor` command in the browser, shared by the Record and Replay tabs. The panel reports two
+the `doctor` command in the browser, shared by the Record and Run modes. The panel reports two
 halves:
 
 - the runnability checks:
@@ -594,14 +665,14 @@ run.
 
 ## Replay — run a scenario and read its report
 
-**What it does.** Runs a scenario deterministically and embeds its report. The tab is the `run`
-command in the browser. The [Evidence](#evidence--the-library-of-past-runs-and-crawls) tab lists
+**What it does.** Runs a scenario deterministically and embeds its report. The **Run** mode of the
+Run tab, once named Replay, is the `run` command in the browser. The [Evidence](#evidence--the-library-of-past-runs-and-crawls) tab lists
 past runs for reading.
 
 **Run.**
 
 1. Pick a **Scenario** and a **Target**.
-2. On iOS, pick the **Simulators** to run on. The tab boots shut-down simulators first. Pick two or
+2. On iOS, pick the **Simulators** to run on. The form boots shut-down simulators first. Pick two or
    more to run scenarios in parallel across them, and **Workers** tracks the count.
    **erase device first** and **disable alert-dismiss** apply as in Record. On web, tick
    **show browser (headed)** to watch the run in a visible Chromium window.
@@ -620,7 +691,7 @@ in the Evidence library like any other non-passing run. There, two cases stay di
 
 You may cancel a run before its first scenario starts (while a Simulator boots or the app builds).
 Such a run still stops outright and leaves no report. The run has reached no verdict yet to
-preserve. **Stop** on the Record and Crawl tabs behaves as before for the same reason. Neither tab
+preserve. **Stop** in the Record and Crawl modes behaves as before for the same reason. Neither mode
 reaches a verdict of its own.
 
 **Fan out to workers.** The checkbox turns the Run form into a fan-out
@@ -684,8 +755,8 @@ Triage then shows the fix as a **diff** against the selected scenario source:
 
 Triage writes the fix on that explicit click and at no other time. Nothing gets edited
 automatically. The run's pass/fail verdict comes from the deterministic run, and AI never
-recomputes it. In Replay, Triage previews and applies against the scenario and target now selected
-in the form. From the Evidence library, Triage uses the run's own scenario and target instead.
+recomputes it. In the Run mode, Triage previews and applies against the form's scenario and
+target. From the Evidence library, Triage uses the run's own scenario and target instead.
 Both **Triage** and its fix need the editor role.
 
 ## Evidence — the library of past runs and crawls
@@ -702,7 +773,7 @@ The report holds the run's evidence: screenshots, video, logs, and network captu
 no control that starts a run. A reviewer who reads results thus passes through no target picker. The
 tab began as a view of past runs that offered no way to change them
 ([BE-0545](../roadmaps/BE-0545-serve-evidence-tab/BE-0545-serve-evidence-tab.md)). The tab now also
-holds the history lists that Replay and Crawl used to carry.
+holds the history lists that the Run and Crawl modes used to carry.
 
 Everything on the screen comes from stored run data. The tab involves no device and no AI, and it
 decides no verdict.
@@ -784,7 +855,7 @@ The header names the first differing step. Below the table, both reports open si
 report scrolls to that step. Two runs can share more than one scenario. A picker then chooses the
 scenario to compare. The comparison shows recorded facts. It does not say which run is right. **Back
 to the report** in the action pane leaves the comparison. The
-[Flaky](#flaky--the-ranked-flaky-scenario-surface) tab links to a comparison too.
+[Flaky](#flaky--the-ranked-flaky-scenario-surface) section links to a comparison too.
 
 **Past crawls.** The **Crawls** switch above the list shows past crawls instead of runs. A crawl
 writes no `manifest.json`. The list reads the `screenmap.json` that every crawl streams instead.
@@ -793,7 +864,7 @@ stored screen map in the middle pane. The map shows the screens and the transiti
 links to the crawl's `crashes/` and `flows/` scenario files. The action pane then offers two
 actions:
 
-- **Open in Crawl**: reopen the map in the Crawl tab as an interactive graph that changes nothing.
+- **Open in Crawl**: reopen the map in the Crawl mode as an interactive graph that changes nothing.
 - **Continue exploring**: continue the crawl live. The action appears when the crawl stopped with
   screens left to explore.
 
@@ -834,7 +905,7 @@ itself.
 **Make a URL.** Picking a run in the tab writes its URL into the address bar. Selecting a step in
 the report narrows that URL to the step, and comparing two runs adds `compare`. **Copy link** in the
 report bar copies the run's URL. In the tab's report, the link button on a scenario or a step row
-copies the narrower URL. A step that did not run has no button. Replay's report bar has
+copies the narrower URL. A step that did not run has no button. The Run mode's report bar has
 **Copy link** too, and that URL opens the Evidence tab. A browser offers the clipboard in two cases
 alone. One is Hyper Text Transfer Protocol Secure (HTTPS), and the other is `localhost`. Elsewhere,
 a dialog shows the URL for you to copy.
@@ -856,7 +927,7 @@ alone.
 ## Crawl — explore the app and map its screens live
 
 **What it does.** Explores the app breadth-first. Draws the reachable screens as the crawl discovers
-them. The drawing includes the transitions between them. The tab is the `crawl` command in
+them. The drawing includes the transitions between them. The mode is the `crawl` command in
 the browser. Crawl is a **discovery tool, never a pass/fail gate**. The exploration engine is
 deterministic: screen identity, transitions, and `crashes`. The AI provider chosen in **Settings**
 proposes *what to try*.
@@ -998,7 +1069,7 @@ the ratio of `id`-based selectors. A findings list below the editor names each d
 - a raw-coordinate gesture.
 
 The badge is the [`audit`](cli.md) command's static score in the browser. The score changes nothing,
-uses no device and no AI, stays purely informational, and never gates. The **Replay** tab shows the
+uses no device and no AI, stays purely informational, and never gates. The Run mode shows the
 same badge for the scenario you have selected. The stability signal is thus visible both where you
 write a scenario and where you run it.
 
@@ -1017,10 +1088,34 @@ command surfaced in the UI. The command is a structural mapping from the scenari
 framework's idiom. It runs no device, no AI, and computes no verdict. Its known limits are
 `codegen`'s own.
 
+## Insights
+
+**What it does**
+([BE-0555](../roadmaps/BE-0555-serve-web-ui-run-insights-settings/BE-0555-serve-web-ui-run-insights-settings.md)).
+The **Insights** tab is one screen over the run history, with a section switch under the tabs:
+
+| Section | What it shows |
+|---|---|
+| **Stats** | The run-history dashboard. |
+| **Flaky** | The scenarios ranked by verdict flips. |
+| **Coverage** | The E2E coverage map for a target. |
+| **Comparison** | The targets side by side, shown when the bound config declares several targets. |
+| **Usage** | The AI token-usage and cost dashboard. |
+
+Every section reports and advises. None decides a verdict. The sections are single-column pages
+and do not tile.
+
+A row in Stats, Flaky, or Comparison opens the
+[evidence library](#evidence--the-library-of-past-runs-and-crawls) filtered to its runs.
+
+The standalone pages keep working, so a shared link still opens. They are `GET /stats`,
+`/flakiness`, `/usage`, and `/coverage`. A page and its section render from the same code. The sections below
+describe each one.
+
 ## Stats — the run-history dashboard
 
-**What it does.** Renders the summary run-stats dashboard across the server's run history. The tab
-is the `stats` command in the browser. The tab is **read-only and advisory, not a verdict**. The
+**What it does.** Renders the summary run-stats dashboard across the server's run history. The section
+is the `stats` command in the browser. The section is **read-only and advisory, not a verdict**. The
 dashboard shows these items, summed up from each run's stored `manifest.json`:
 
 - pass-rate over time;
@@ -1036,14 +1131,14 @@ window. With a database, the dashboard and the run list read the same window. Wi
 list carries no cap, so the dashboard's window sits inside the list. Either way, a drilldown opens a
 list that agrees with the row behind it.
 
-**How to use it.** Open the tab to load the dashboard. Use the refresh button to recompute the
-dashboard over the current run history. The tab involves no device, AI, or run.
+**How to use it.** Open the section to load the dashboard. Use the refresh button to recompute the
+dashboard over the current run history. The section involves no device, AI, or run.
 
 ## Flaky — the ranked flaky-scenario surface
 
 **What it does.** Ranks the server's run history by verdict flips. The measure is how much each
-scenario's verdict flips at a constant content fingerprint. The tab is the `flakiness` command in
-the browser. The tab is **read-only and advisory, not a verdict**. The tab sorts scenarios
+scenario's verdict flips at a constant content fingerprint. The section is the `flakiness` command in
+the browser. The section is **read-only and advisory, not a verdict**. The section sorts scenarios
 flaky-first by verdict flip rate. Each row shows these items:
 
 - the pass/fail counts;
@@ -1052,12 +1147,12 @@ flaky-first by verdict flip rate. Each row shows these items:
 - a **compare** link that opens those two runs side by side in the
   [Evidence](#evidence--the-library-of-past-runs-and-crawls) tab.
 
-With a database wired up, the tab groups straight from each run row's provenance stamp (org-scoped).
-Otherwise, the tab builds the same records from each run's stored `manifest.json`.
+A wired-up database lets the section group runs from each row's provenance stamp (org-scoped).
+Otherwise, the section builds the same records from each run's stored `manifest.json`.
 
-**How to use it.** Open the tab to load the ranking. Use the refresh button to recompute the ranking
-over the current run history. The tab cannot group a run with no scenario fingerprint or no recorded
-verdict. The tab reports such a run as skipped. The tab involves no device, AI, or run.
+**How to use it.** Open the section to load the ranking. Use the refresh button to recompute the ranking
+over the current run history. The section cannot group a run with no scenario fingerprint or no recorded
+verdict. The section reports such a run as skipped. The section involves no device, AI, or run.
 
 **Diagnosing a flaky scenario.** Start from a flaky scenario that this panel names. The AI cross-run
 *fix proposal* then reads that scenario's passing and failing runs together. The proposal explains
@@ -1081,20 +1176,20 @@ Every figure is a deterministic sum over the ledger, and the dashboard consults 
 subscription provider or an unknown model records tokens without a per-token price. The dashboard
 shows those calls as unpriced (a "—") rather than a fabricated `$0.00`.
 
-**How to use it.** Open the tab to load the dashboard. Use the refresh button to recompute the
+**How to use it.** Open the section to load the dashboard. Use the refresh button to recompute the
 dashboard over the current ledger. The dashboard resolves the ledger from the target-merged `ai`
 block, as the AI paths do. A `targets.<name>.ai.usageLedger` overrides the team-wide
 `defaults.ai.usageLedger`. The dashboard covers the `serve` process as a whole rather than a single
 target. The dashboard thus reads and sums every ledger that the config's targets name.
 
-The ledger may hold no usage yet: the AI paths never ran, or persistence is off. The tab
+The ledger may hold no usage yet: the AI paths never ran, or persistence is off. The section
 then shows an empty state that explains how to enable recording. The ledger defaults to
-`runs/usage.jsonl`; `ai.usageLedger` moves it, and an empty string turns it off. The tab involves no
+`runs/usage.jsonl`; `ai.usageLedger` moves it, and an empty string turns it off. The section involves no
 device, AI, or run.
 
 ## Coverage — the E2E coverage map
 
-**What it does.** Renders the E2E coverage map for a target. The tab is the `coverage` command in
+**What it does.** Renders the E2E coverage map for a target. The section is the `coverage` command in
 the browser. The command compares the suite's stable-id references with the app's declared
 `subject.idNamespaces`. The map shows:
 
@@ -1126,7 +1221,7 @@ of that target's own scenarios and no others. A run of another target's scenario
 that the map cannot place. Selecting runs adds the run-evidence dimensions. Selecting a crawl
 alongside them adds the screens-visited dimension. The crawl list is **not** scoped that way,
 because a crawl records no target to scope on. Pick one of the same app's crawls; a crawl of another
-app measures as every screen unvisited. The tab involves no device, AI, or run.
+app measures as every screen unvisited. The section involves no device, AI, or run.
 
 **Opening it directly.** `GET /coverage?target=<name>` renders the same map as a standalone page.
 You can link or bookmark a coverage map the way `/stats`, `/flakiness`, and `/usage` already allow.
@@ -1154,4 +1249,4 @@ the query string it stored in the browser before leaving.
 
 ---
 
-Screenshots of each tab are a planned follow-up; this guide stays text-based for now.
+Screenshots of each screen are a planned follow-up; this guide stays text-based for now.

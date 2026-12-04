@@ -113,6 +113,59 @@ def test_exists_reports_false_before_upload_and_true_after(tmp_path: Path) -> No
         server.server_close()
 
 
+def test_binaries_lists_only_uploaded_binaries_newest_first(tmp_path: Path) -> None:
+    server, port = _serve(_state(tmp_path))
+    try:
+        assert _get_json(port, "/api/artifacts/binaries") == {"binaries": []}
+        blob = b"\x7fELF fake binary"
+        _post_bytes(port, "/api/artifacts/binary", blob)
+        _post_bytes(port, "/api/artifacts/config", b"targets: {}\n")  # another kind: not listed
+        listed = _get_json(port, "/api/artifacts/binaries")["binaries"]
+        assert [b["sha256"] for b in listed] == [hashlib.sha256(blob).hexdigest()]
+        assert listed[0]["size"] == len(blob)
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_binaries_lists_the_object_store_keys(tmp_path: Path) -> None:
+    store = FakeObjectStore()
+    server, port = _serve(_state(tmp_path, object_store=store))
+    try:
+        blob = b"an apk"
+        _post_bytes(port, "/api/artifacts/binary", blob)
+        listed = _get_json(port, "/api/artifacts/binaries")["binaries"]
+        assert [b["sha256"] for b in listed] == [hashlib.sha256(blob).hexdigest()]
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_binaries_refuses_with_503_when_the_object_store_cannot_list(tmp_path: Path) -> None:
+    class _Broken(FakeObjectStore):
+        def list_keys(self, prefix: str) -> list[str]:
+            raise RuntimeError("store down")
+
+    server, port = _serve(_state(tmp_path, object_store=_Broken()))
+    try:
+        status, body = _get(port, "/api/artifacts/binaries")
+        assert status == 503 and "error" in body
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_binaries_refuses_with_503_when_the_cache_is_unreadable(tmp_path: Path) -> None:
+    from bajutsu.serve import operations as ops
+
+    state = _state(tmp_path)
+    cache = tmp_path / "uploads" / "artifacts" / "binary"
+    cache.parent.mkdir(parents=True)
+    cache.write_text("a file where the cache directory should be")  # iterdir on it raises OSError
+    body, status = ops.list_stored_binaries(state)
+    assert status == 503 and "error" in body
+
+
 def test_exists_rejects_unknown_kind(tmp_path: Path) -> None:
     server, port = _serve(_state(tmp_path))
     try:

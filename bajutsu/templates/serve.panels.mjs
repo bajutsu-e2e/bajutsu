@@ -12,7 +12,7 @@ import {
 } from './serve.core.mjs';
 import {replayCodegen} from './serve.author.mjs';
 import {fanOut, dispatchRunSet} from './serve.runset.mjs';
-import {loadEvidence} from './serve.evidence.mjs';
+import {loadEvidence, followShareLink} from './serve.evidence.mjs';
 
 // ---- Record: author a scenario from a goal ----
 async function recDone(j){
@@ -100,6 +100,79 @@ function showInfo(){
   if(f.description)h+=`<div class="finfo">${esc(f.description)}</div>`;
   if(f.scenarios&&f.scenarios.length)h+='<ul class="scnlist">'+f.scenarios.map(s=>`<li><b>${esc(s.name)}</b>${s.description?' &mdash; <span class="sd">'+esc(s.description)+'</span>':''}</li>`).join('')+'</ul>';
   el.innerHTML=h;
+}
+// ---- The Run form's optional binary (BE-0555) ----
+// A run names its binary through the job-scoped override (BE-0431): the digest of an artifact the org
+// already stores. Two ways to get one. An admin drops a binary, which is hashed here, stored through
+// `POST /api/artifacts/binary` (an admin route, so anyone else is refused with the server's reason), and
+// named in the run. Anyone allowed to run may instead pick a binary the org stores, listed by
+// `GET /api/artifacts/binaries`, since an editor cannot upload one. Nothing is remembered: the choice
+// is cleared once a run starts, so a later run never reuses a binary by accident.
+const runBinary={sha:null};
+function runBinaryStatus(text,cls){setStatus($('#run-binary-status'),text,cls||'');syncRebuildGate();}
+function clearRunBinary(){
+  runBinary.sha=null;runBinaryStatus('','');
+  const sel=$('#run-binary-stored');if(sel)sel.value='';
+}
+// The extra /api/run fields for the chosen binary: none when nothing is chosen, so a run stays
+// exactly what it was.
+function runBinaryOverride(){
+  // A binary picked for a native target must not ride a run of a web target it was hidden from.
+  const field=$('#run-binary');
+  return runBinary.sha&&field&&field.style.display!=='none'?{binaryArtifact:runBinary.sha}:{};
+}
+// The server refuses a rebuild together with a binary override (the binary replaces the build), so the
+// rebuild option stands down while a binary is chosen.
+function syncRebuildGate(){
+  const rb=$('#rebuild');if(!rb)return;
+  if(runBinary.sha)rb.checked=false;
+  rb.disabled=!!runBinary.sha;
+}
+async function chooseRunBinary(file){
+  if(!file)return;
+  runBinary.sha=null;
+  if(!(window.crypto&&crypto.subtle)){runBinaryStatus('a binary needs a secure context (open serve over HTTPS or on localhost)','ng');return;}
+  runBinaryStatus('Hashing '+file.name+'…','run');
+  let sha;
+  try{sha=await sha256Hex(file);}catch(e){runBinaryStatus('could not read '+file.name,'ng');return;}
+  let have=false;
+  try{const d=await getJSON('/api/artifacts/exists?kind=binary&sha256='+sha,null);have=!!(d&&d.exists);}catch(e){have=false;}
+  if(!have){
+    runBinaryStatus('Uploading '+file.name+' ('+fmtSize(file.size)+')…','run');
+    try{
+      const r=await fetch('/api/artifacts/binary',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:file});
+      const d=await r.json();
+      if(!r.ok||d.error){runBinaryStatus((d&&d.error)||'upload failed','ng');return;}
+    }catch(e){runBinaryStatus('upload failed','ng');return;}
+  }
+  runBinary.sha=sha;
+  const sel=$('#run-binary-stored');if(sel)sel.value='';
+  runBinaryStatus(file.name+' · sha256 '+sha.slice(0,12)+'…'+(have?' (already stored)':''),'ok');
+  loadStoredBinaries();
+}
+async function loadStoredBinaries(){
+  const sel=$('#run-binary-stored');if(!sel)return;
+  let list=null;
+  try{
+    const r=await fetch('/api/artifacts/binaries');
+    if(r.ok){const d=await r.json();if(d&&Array.isArray(d.binaries))list=d.binaries;}
+  }catch(e){list=null;}
+  // A viewer, or a server that cannot list, gets no picker: it cannot run anyway.
+  if(!list||!list.length){sel.hidden=true;return;}
+  const keep=runBinary.sha;
+  sel.innerHTML='<option value="">Or use a binary the org already stores…</option>'+list.map(b=>
+    `<option value="${esc(b.sha256)}">${esc(b.sha256.slice(0,12))}…${b.size?' · '+esc(fmtSize(b.size)):''}${b.mtime?' · '+esc(new Date(b.mtime*1000).toLocaleString()):''}</option>`).join('');
+  sel.value=list.some(b=>b.sha256===keep)?keep:'';
+  sel.hidden=false;
+}
+function initRunBinary(){
+  if(!$('#run-binary'))return;
+  wireFileZone($('#run-binary-pick'),$('#run-binary-file'),$('#run-binary-drop'),chooseRunBinary);
+  $('#run-binary-stored').addEventListener('change',e=>{
+    runBinary.sha=e.target.value||null;
+    runBinaryStatus(runBinary.sha?'Using the stored binary '+runBinary.sha.slice(0,12)+'…':'',runBinary.sha?'ok':'');
+  });
+  loadStoredBinaries();
 }
 // ---- Add a scenario file, or a .zip of scenarios, straight into the open target's scope (BE-0340)
 // — no config rebind, unlike the bundle/compose uploads below. Dispatches on the picked file's
@@ -218,7 +291,18 @@ function runDone(j){
   // report like any other failed run (BE-0370), so fall through to embed them.
   if(j.cancelled)setStatus($('#status'),'cancelled','ng');
   else setStatus($('#status'),j.ok?'PASS':'FAIL', j.ok?'ok':'ng');
-  if(j.runId)setReport(j.runId,j.ok);
+  if(j.runId){
+    setReport(j.runId,j.ok);
+    const open=$('#run-open-evidence');
+    if(open){open.hidden=false;open.dataset.run=j.runId;}
+  }
+}
+// The Run screen's link into the library (BE-0555): the same report the run just rendered inline,
+// with the library's steps, filters, and comparison around it.
+function openRunInEvidence(){
+  const id=$('#run-open-evidence').dataset.run;if(!id)return;
+  showView('evidence');
+  followShareLink({run:id,scenario:null,step:null,org:null,compare:null});
 }
 // Show a run's report inline (no iframe): render report.html into a shadow root so its CSS/JS stay
 // isolated, plus an "open full report ↗" link to view it as its own page. report.js is root-aware
@@ -495,7 +579,7 @@ async function loadTrash(){
   const runs=await getJSON('/api/runs/trash',null);
   if(!runs){list.innerHTML='<li class="muted">trash unavailable</li>';return}
   if(!runs.length){list.innerHTML='<li class="muted" data-testid="trash.empty">Trash is empty</li>';return}
-  list.innerHTML=runs.map(r=>`<li data-id="${esc(r.id)}" data-testid="trash.item"><span class="hid">${esc(r.id)}</span><span class="hsum">deleted ${esc(fmtDeletedAt(r.deletedAt))}</span><span class="trashacts"><button type="button" class="cfgbtn" data-act="restore" data-testid="trash.restore">Restore</button><button type="button" class="cfgbtn prjremove" data-act="purge" data-testid="trash.purge">Delete forever</button></span></li>`).join('');
+  list.innerHTML=runs.map(r=>`<li data-id="${esc(r.id)}" data-testid="trash.item"><span class="hid">${esc(r.id)}</span><span class="hsum">deleted ${esc(fmtDeletedAt(r.deletedAt))}</span><span class="trashacts"><button type="button" class="bj-btn bj-btn-default" data-act="restore" data-testid="trash.restore">Restore</button><button type="button" class="bj-btn bj-btn-danger" data-act="purge" data-testid="trash.purge">Delete forever</button></span></li>`).join('');
 }
 async function restoreTrashRun(id){
   const d=await restoreRun(id);
@@ -799,7 +883,9 @@ function initPanels(){
   // Replay.
   $('#scn').addEventListener('change',()=>{showInfo();replayAudit();replayCodegen.reset();});
   $('#viewscn').addEventListener('click',openScnView);
-  wireFileZone($('#replay-upload-pick'),$('#replay-upload-file'),null,chooseReplayUpload);
+  wireFileZone($('#replay-upload-pick'),$('#replay-upload-file'),$('#replay-upload-drop'),chooseReplayUpload);
+  initRunBinary();
+  $('#run-open-evidence').addEventListener('click',openRunInEvidence);
   $('#scnviewclose').addEventListener('click',closeScnView);
   $('#scnview-structured').addEventListener('click',()=>scnViewMode(false));
   $('#scnview-raw').addEventListener('click',()=>scnViewMode(true));
@@ -807,6 +893,7 @@ function initPanels(){
   $('#simrefresh').addEventListener('click',loadSims);
   $('#go').addEventListener('click',async()=>{
     if(fanOut())return dispatchRunSet();  // the server routes each job by platform (BE-0484)
+    $('#run-open-evidence').hidden=true;
     $('#out').textContent='';  // Replay's own pane clearing (the shared start skeleton lives in startJob)
     state.poll=await startJob({
       prev:state.poll,btn:$('#go'),stop:$('#stop'),busyLabel:'Running…',status:$('#status'),
@@ -814,8 +901,8 @@ function initPanels(){
         scenario:$('#scn').value,target:$('#target').value,udid:pickedUdids().join(',')||'booted',
         workers:parseInt($('#workers').value,10)||1,headed:$('#headed').checked||undefined,
         erase:$('#erasedev').checked||undefined,rebuild:$('#rebuild').checked||undefined,
-        systemAlertHandling:$('#nodismiss').checked?false:undefined},
-      onStart:d=>{state.runJobId=d.jobId;},
+        systemAlertHandling:$('#nodismiss').checked?false:undefined,...runBinaryOverride()},
+      onStart:d=>{state.runJobId=d.jobId;clearRunBinary();},
       onLog:line=>appendLine($('#out'),line),onDone:runDone});
   });
   $('#stop').addEventListener('click',()=>cancelJob(state.runJobId,$('#stop')));

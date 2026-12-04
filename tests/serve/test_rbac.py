@@ -140,6 +140,9 @@ def test_required_role_maps_endpoints() -> None:
     # A stored project bundle (BE-0530) is what a run naming it executes, so a viewer may not store one.
     assert ops.required_role("POST", "/api/artifacts/bundle") == "admin"
     assert ops.required_role("GET", "/api/artifacts/exists") == "admin"
+    # The stored-binary picker (BE-0555): an editor names a stored binary but cannot upload one, so
+    # the digests the org holds are an editor read while the upload above stays admin.
+    assert ops.required_role("GET", "/api/artifacts/binaries") == "editor"
     # A scenario zip added straight to a bound config's scope (BE-0340) sits at the same tier as
     # /api/scenario, not the content-addressed compose leg above.
     assert ops.required_role("POST", "/api/scenarios/upload") == "editor"

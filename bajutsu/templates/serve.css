@@ -43,10 +43,20 @@ header .brand{font-weight:700}
 /* white-space:nowrap on every pill button/tab: a flex item's default min-width:auto otherwise lets
    flex-shrink compress it below its label's natural width by wrapping the text onto two lines —
    an overflowing *group* should wrap onto a new row instead of an individual button's own label. */
-.toptab,.cfgbtn{white-space:nowrap}
+.toptab,.subtab,.cfgbtn{white-space:nowrap}
 .toptab{background:var(--bg2);border:1px solid var(--line);color:var(--mut);padding:.25rem .9rem;font:inherit;font-weight:600;font-size:.9em;border-radius:8px;cursor:pointer}
 .toptab:hover{color:var(--fg)}
 .toptab.active{color:var(--on-acc);background:var(--acc);border-color:var(--acc)}
+/* The sub-bar under the top tabs (BE-0555): the Run modes and the Insights sections. Quieter than the
+   top tabs, since it picks a view inside the screen rather than a screen. */
+.subtabs{display:flex;align-items:center;gap:.3rem;flex-wrap:wrap;flex-basis:100%;min-width:0}
+.subtabs[hidden]{display:none}
+.subtab{background:transparent;border:1px solid transparent;color:var(--mut);padding:.15rem .7rem;font:inherit;font-weight:600;font-size:.85em;border-radius:8px;cursor:pointer}
+.subtab[hidden]{display:none}
+.subtab:hover{color:var(--fg)}
+.subtab.active{color:var(--acc);border-color:var(--acc)}
+.subtab.disabled{opacity:.5}
+.subtab.disabled:not(.active){cursor:not-allowed}
 /* BE-0101: a Claude tab reads disabled when Claude is unreachable (still clickable, so the view's
    inline explanation is reachable). */
 .toptab.disabled{opacity:.5}
@@ -268,6 +278,9 @@ textarea.goal{min-height:5.5rem;resize:vertical;line-height:1.4}
 .drop{display:flex;flex-direction:column;align-items:center;gap:.4rem;border:2px dashed var(--line);border-radius:8px;padding:1rem;text-align:center;transition:border-color .12s,background .12s}
 .drop.dragover{border-color:var(--acc);background:var(--bg2)}
 .drop .dropmsg{color:var(--mut);font-size:.85em}
+/* The Run form's two drop zones (BE-0555) sit in a column of controls, so each is one compact row. */
+.drop.compact{flex-direction:row;justify-content:space-between;gap:.5rem;padding:.35rem .6rem}
+.drop.compact .dropmsg{font-size:.78em;text-align:left}
 .upmeta{margin:.5rem 0 .2rem;font-size:.85em;color:var(--fg);word-break:break-all}
 .upmeta code{color:var(--mut)}
 /* Compose-from-artifacts (BE-0268): three side-by-side content-addressed drop zones. */
@@ -309,6 +322,8 @@ pre.out:empty::before{content:attr(data-empty);color:var(--mut)}
    syncPlatform's inline .iosonly/.webonly toggling: an element shows only when neither hides it. */
 /* renderGradeBadge rewrites the badge's className, so it is hidden by id rather than by class. */
 #view-replay.fanout .localonly,#view-replay.fanout #scn-grade{display:none!important}
+/* A fan-out sends no binary override (the server refuses one without a bundle), so its field stands down. */
+#view-replay.fanout #run-binary{display:none!important}
 #view-replay:not(.fanout) .fanoutonly{display:none!important}
 /* A fan-out still running keeps its panel and Stop all in view after fan-out is turned off. */
 #view-replay.runset-live #runset{display:flex!important}
@@ -625,7 +640,7 @@ header .appversion .dirty{color:var(--acc);font-weight:700}
   /* Header wraps onto multiple lines instead of forcing a wide single row. */
   header{flex-wrap:wrap;gap:.5rem;padding:.55rem .7rem}
   header .brandcol{flex:1 1 100%}
-  .toptab,.cfgbtn{padding:.5rem .9rem;min-height:44px}
+  .toptab,.subtab,.cfgbtn{padding:.5rem .9rem;min-height:44px}
   header .cfgname{max-width:100%;flex-basis:100%}
   .cfgctrls{flex-wrap:wrap}
 
@@ -743,7 +758,7 @@ header .appversion .dirty{color:var(--acc);font-weight:700}
    left with dead space beside it. Each gets a grid that fills the available width instead.
    The read-only dashboards (Stats / Flaky / Usage / Coverage / Metrics) are a single card: one
    full-width column. */
-#view-stats,#view-flaky,#view-usage,#view-coverage,#view-metrics,#view-orgs{grid-template-columns:1fr}
+#view-stats,#view-flaky,#view-usage,#view-coverage,#view-metrics{grid-template-columns:1fr}
 /* A disabled .cfgbtn must not read as pressable. The Orgs page is the first place one is disabled
    (the sign-in fallback's row, whose Membership and Delete are both refused), and without this it
    rendered identically to a live button. Matches button.run:disabled / .shotnav:disabled. */

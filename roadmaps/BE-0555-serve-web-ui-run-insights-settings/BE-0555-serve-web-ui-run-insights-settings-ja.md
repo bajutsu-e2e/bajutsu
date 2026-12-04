@@ -7,8 +7,9 @@
 |---|---|
 | 提案 | [BE-0555](BE-0555-serve-web-ui-run-insights-settings-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0555") |
+| 実装 PR | PR_PLACEHOLDER |
 | トピック | オーサリング体験 |
 <!-- /BE-METADATA -->
 
@@ -107,16 +108,26 @@ Author と Trash は、共有の部品へ移り、機能は変えません。Aut
 > 作業の進行に合わせて更新します。チェックリストは、*詳細設計* の MECE な作業分解を写したものです
 > （作業の単位ごとに1つの項目）。ログは、何がいつ変わったかを古い順に記録し、PR へリンクします。
 
-- [ ] Run 画面：シナリオのドロップ欄とバインドした config のシナリオの選択、省略できるバイナリのドロップ欄（web ターゲットでは隠す）、ターゲットとデバイス、Workers、fan-out。
-- [ ] Record、Crawl、Run を、モードの切り替えを持つ1つのフォームにし、**Open in Evidence** のリンクを置く。
-- [ ] ドロップしたファイルを BE-0431 のオーバーライドで送り、各 run の `manifest.json` が各入力の sha256 を記録し続ける。
-- [ ] editor が、org がすでに保存しているバイナリを指定できるようにし、バイナリのアップロードは admin のままにする。
-- [ ] 5つの節を持つ Insights 画面。単独ページとコードを共有する。
-- [ ] 6つの項目を持つ Settings 画面。
-- [ ] Author と Trash を共有の部品へ移し、証跡ライブラリからの Author の入口を加える。
-- [ ] ヘッダを、5つのタブと1つの設定の入口に減らす。
-- [ ] テスト：各画面とロールの制限の `demos/serve-ui/` シナリオ。
-- [ ] ドキュメント：`docs/web-ui.md`、`docs/cli.md` と、`docs/ja/` の対訳。
+- [x] Run 画面：シナリオのドロップ欄とバインドした config のシナリオの選択、省略できるバイナリのドロップ欄（web ターゲットでは隠す）、ターゲットとデバイス、Workers、fan-out。
+- [x] Record、Crawl、Run を、モードの切り替えを持つ1つのフォームにし、**Open in Evidence** のリンクを置く。
+- [x] ドロップしたファイルを BE-0431 のオーバーライドで送り、各 run の `manifest.json` が各入力の sha256 を記録し続ける。
+- [x] editor が、org がすでに保存しているバイナリを指定できるようにし、バイナリのアップロードは admin のままにする。
+- [x] 5つの節を持つ Insights 画面。単独ページとコードを共有する。
+- [x] 6つの項目を持つ Settings 画面。
+- [x] Author と Trash を共有の部品へ移し、証跡ライブラリからの Author の入口を加える。
+- [x] ヘッダを、5つのタブと1つの設定の入口に減らす。
+- [x] テスト：各画面とロールの制限の `demos/serve-ui/` シナリオ。
+- [x] ドキュメント：`docs/web-ui.md`、`docs/cli.md` と、`docs/ja/` の対訳。
+
+ログ：
+
+- PR_PLACEHOLDER — すべての単位を1つの変更で実装しました。ヘッダは5つのタブと Settings ボタンになりました。Run は、Run、Record、Crawl をモードの切り替えにまとめ、ドロップしたシナリオと、BE-0431 のオーバーライドで送る省略可能なバイナリを受け取ります。Insights は5つの分析画面を統合し、Settings は6つの項目（と Design の参照）を持ちます。editor が保存済みのバイナリを指定できるよう、`GET /api/artifacts/binaries` を editor の層に加えました。設計の文章と異なる点は次の3つです。
+
+| 設計の文章 | 実装したもの |
+|---|---|
+| 5つの分析タブを1画面の節にし、行から Evidence を開く。 | Stats、Flaky、Comparison の行は、すでに Evidence を開いており、そのままです。Coverage と Usage は多数の run を集計するので、行ごとの run の集合がありません。 |
+| 証跡ライブラリからの Author の入口を加える。 | BE-0554 で **Open in Author** として出荷済みです。この変更では動作を保つだけです。 |
+| Author と Trash を共有の部品へ移す。 | Trash のボタンは共有のボタン部品にしました。Author は、部品のカタログがまだ覆っていないため、既存のマークアップのままです。 |
 
 ## 参考
 
