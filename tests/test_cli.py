@@ -7,6 +7,7 @@ an unknown backend explicitly rather than leaning on the host's toolchain.
 
 from __future__ import annotations
 
+import re
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
@@ -2314,13 +2315,13 @@ def test_serve_ignores_an_allow_remote_build_env_that_read_as_off(
 
 def test_serve_rejects_the_removed_themes_flag(monkeypatch: pytest.MonkeyPatch) -> None:
     # Drop-in themes are gone, so `--themes` is an unknown option rather than a silent no-op.
-    import bajutsu.serve as srv
-
     started: list[object] = []
-    monkeypatch.setattr(srv, "serve", lambda **kw: started.append(kw))
+    monkeypatch.setattr("bajutsu.serve.serve", lambda **kw: started.append(kw))
     r = invoke(runner, app, ["serve", "--themes", "themes", "--config", "bajutsu.config.yaml"])
     assert r.exit_code == 2
-    assert "--themes" in r.output
+    # The usage error styles the option name, so the escape codes can split `--themes` on a wide
+    # terminal; strip them before looking for it.
+    assert "--themes" in re.sub(r"\x1b\[[0-9;]*m", "", r.output)
     assert started == []
 
 
@@ -2328,12 +2329,10 @@ def test_serve_warns_on_retired_ui_default_theme(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     # `ui.default_theme` is no longer read: serve still starts, and a warning says why it is inert.
-    import bajutsu.serve as srv
-
     cfg = tmp_path / "c.yaml"
     cfg.write_text("ui:\n  default_theme: daylight\n", encoding="utf-8")
     captured: dict[str, object] = {}
-    monkeypatch.setattr(srv, "serve", lambda **kw: captured.update(kw))
+    monkeypatch.setattr("bajutsu.serve.serve", lambda **kw: captured.update(kw))
     with caplog.at_level("WARNING", logger="bajutsu.serve.cli.serve"):
         r = invoke(runner, app, ["serve", "--config", str(cfg)])
     assert r.exit_code == 0
