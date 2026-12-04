@@ -15,7 +15,7 @@
 
 ## Introduction
 
-This item gives the browser interface of `bajutsu serve` a new visual language and a new frame. The visual language is flat. It uses neutral gray surfaces, thin borders, one blue accent, and a green primary action. The frame is a slim top bar above a collapsible left sidebar and one content area.
+This item gives the browser interface of `bajutsu serve` a new visual language and a new frame. The visual language is flat. It uses neutral gray surfaces, thin borders, one blue accent, and a green primary action. The frame is a two-row top bar above a contextual left sidebar and one content area.
 
 The item also removes the pluggable theme system. A single appearance menu replaces the theme picker. The menu offers System, Light, and Dark.
 
@@ -33,7 +33,7 @@ The second cause is the pluggable theme system. It asks every component to look 
 
 You can tell the item succeeded by four observations:
 
-- The header is one bar of about 48 pixels. Each screen gains the height of the rows that left.
+- The header is two rows, of about 48 and 40 pixels. Each screen gains the height of the rows that left.
 - `serve.css` holds no corner-rounding or font-size literal outside the token file. A test fails on a new one. The palette of `report.css` equals the token values.
 - A user picks System, Light, or Dark from the top bar. The choice survives a reload, and System follows the operating system live.
 - `bajutsu serve --themes <dir>` exits with an unknown-option error.
@@ -71,36 +71,37 @@ The motion tokens stop being a theme concern. They stay `--motion-*` custom prop
 
 ### Frame: top bar and sidebar
 
-The header becomes a top bar of one row. From left to right it holds these items:
+The header becomes a top bar of two rows. The first row holds these items from left to right:
 
-- the sidebar toggle;
 - the product name with the version badge;
 - the bound config name with its origin mark;
 - the org badge or switch, and the run-history label selector.
 
-At the right edge sit the Settings button, the Admin button, and the appearance menu. A selector that is absent today stays absent under the same conditions.
+The second row is the global menu. The five screens of the table below sit at its left, with a line under the one on view. Settings, Admin, and the appearance menu sit at its right end.
 
-The sidebar lists the five screens. Run alone holds nested items. Insights keeps its own list inside the screen, as BE-0556 shipped it.
+A selector that is absent today stays absent under the same conditions.
 
-| Item | Nested items | Test ids |
+The sidebar lists the parts of the screen on view, not the screens. Evidence lists Runs and Crawls. Run lists its three modes. Insights keeps its own list inside the screen, as BE-0556 shipped it.
+
+| Menu item | Parts in the sidebar | Test ids |
 |---|---|---|
-| Evidence | none | `nav.evidence` |
+| Evidence | Runs, Crawls | `nav.evidence`, `evidence.kind-runs`, `evidence.kind-crawls` |
 | Run | Run, Record, Crawl | `nav.run`, `nav.replay`, `nav.record`, `nav.crawl` |
 | Authoring | none | `nav.authoring` |
 | Insights | none | `nav.insights` |
 | Trash | none | `nav.trash` |
 
-The nested items of the active group stay visible, so every view is one click away. A click on a group opens the view that the group showed last. Comparison stays hidden until the bound config declares two targets.
+The parts of the screen on view stay visible, so every view is one click away. A click on Run opens the view that Run showed last. Comparison stays hidden until the bound config declares two targets.
 
-The sidebar replaces the `.toptab` row and the Run modes row. The item keeps their `data-view` values, so `showView` needs no change. The Insights list keeps its five section ids.
+The global menu and the sidebar replace the old tab row and the Run modes row. The items keep their `data-view` values, so `showView` needs no change. The Insights list keeps its five section ids.
 
-The sidebar has two widths. The expanded width is 220 pixels, with an icon and a label per item. The rail width is 48 pixels, with icons alone. The nested icons of the active group stay in the rail.
+The sidebar has one width of 200 pixels, with an icon and a label per item. It has no toggle, no rail, and no drawer.
 
-The toggle switches between the two widths. The browser's local storage remembers an explicit choice. Without a stored choice, a tiled screen starts in the rail. Run, Record, Crawl, and Authoring start in the rail. Evidence also tiles its panes. It opens first, so it starts expanded like every other screen.
+A screen with parts to list shows the sidebar. Every other screen sets `html[data-side="0"]`, which hides it and gives its column back.
 
-A window narrower than 640 pixels turns the sidebar into a drawer. The toggle opens the drawer over the content. A click on an item closes the drawer.
+A window narrower than 640 pixels turns the sidebar into a strip of items above the screen.
 
-Each screen opens with a content header of one row. The row names the screen and, for a nested view, the group. The actions of the screen sit at the right of the row. Settings and Admin keep the sidebar. Their header carries the Back button and the screen title.
+Each screen opens with a content header of one row. The row names the screen and, for a nested view, the group. The actions of the screen sit at the right of the row. Settings and Admin list their own entries inside the screen, so neither shows the sidebar. Choosing another tab leaves the screen, so neither carries a Back bar.
 
 The tiling layout fills the area below the row and stays unchanged. The drag, the swap, and the stored arrangement keep working.
 
@@ -197,12 +198,12 @@ A deployment that later needs brand hues could bring back a minimal override of 
 - [x] Unit 2. Move the token parser out of `serve/themes/`. Add `GET /api/design-tokens` and point the Design page at it.
 - [x] Unit 2b. Theme removal: delete the flag, the package, the editor, and both routes. Delete the theme tests too.
 - [x] Unit 3. Appearance mode: add the menu, the pre-paint script, and the live System listener. Rewire the embedded report and the Design page.
-- [x] Unit 4. Frame: build the top bar and the sidebar with rail and drawer forms. Keep every `nav.*` test id.
+- [x] Unit 4. Frame: build the two-row top bar and the contextual sidebar. Keep every `nav.*` test id.
 - [x] Unit 5. Components: restyle the `.bj-*` catalog. Add the underline tab and the counter.
 - [x] Unit 5b. Components: add the literal-scan test for `serve.css` and the palette test for `report.css`.
 - [x] Unit 6. Screens: restyle the five screens, Settings, and Admin.
 - [x] Unit 7. Report pages: point `report.css` and the standalone templates at the new tokens.
-- [x] Unit 8. Dogfood: add scenarios for the appearance menu and the sidebar toggle. Run the whole `demos/serve-ui/` set.
+- [x] Unit 8. Dogfood: add scenarios for the appearance menu and the sidebar. Run the whole `demos/serve-ui/` set.
 - [x] Unit 9. Documentation: update `docs/web-ui.md`, `docs/cli.md`, `docs/architecture.md`, and their mirrors.
 - [ ] Unit 9b. Documentation, once `main` allocates the id. Add a `Superseded by` row to BE-0191. Add a reciprocal `Related` note to BE-0553.
 
@@ -210,7 +211,7 @@ Log:
 
 - Implementing PR [#2749](https://github.com/bajutsu-e2e/bajutsu/pull/2749): landed units 1 to 9 in one change with this proposal. The tokens now live in `serve.tokens.css`, with a dark block and a light block. The change deletes the theme package, the theme editor, `--themes`, and both theme routes. `GET /api/design-tokens` lists the tokens for the Design page. The top bar, the sidebar, and the appearance menu replace the header tabs and the theme picker. New tests check contrast, scan `serve.css` for literals, and compare the report palette. The dogfood gains `appearance.yaml` and `sidebar.yaml`.
 - Unit 9b waits for the allocated id. The placeholder id may appear inside this item's directory and nowhere else. BE-0191 and BE-0553 can link this item once the merge allocates its id.
-- The frame changed in review. The top bar now has two rows. The second row is the global menu. Five screens sit at its left. Settings, Admin, and the appearance menu sit at its right. The sidebar became contextual. It lists Runs and Crawls on Evidence, lists the three modes on Run, and is absent elsewhere. It has no toggle, rail, or drawer. The Back bar left, because choosing a tab leaves a screen. The evidence filters moved into a popover. The rail and drawer paragraphs above no longer apply.
+- The frame changed in review. The top bar now has two rows. The second row is the global menu. Five screens sit at its left. Settings, Admin, and the appearance menu sit at its right. The sidebar became contextual. It lists Runs and Crawls on Evidence, lists the three modes on Run, and is absent elsewhere. It has no toggle, rail, or drawer. The Back bar left, because choosing a tab leaves a screen. The evidence filters moved into a popover.
 
 ## References
 
@@ -220,4 +221,4 @@ Log:
 - [BE-0554](../BE-0554-serve-web-ui-evidence-library/BE-0554-serve-web-ui-evidence-library.md): the evidence library that opens the interface.
 - [BE-0191](../BE-0191-pluggable-theme-system-serve-ui/BE-0191-pluggable-theme-system-serve-ui.md): the theme system that this item removes.
 - [BE-0263](../BE-0263-serve-author-tiling-layout/BE-0263-serve-author-tiling-layout.md): the tiling layout that stays unchanged.
-- [BE-0072](../BE-0072-responsive-web-ui/BE-0072-responsive-web-ui.md): the responsive rules that the drawer extends.
+- [BE-0072](../BE-0072-responsive-web-ui/BE-0072-responsive-web-ui.md): the responsive rules that the narrow-window sidebar strip extends.

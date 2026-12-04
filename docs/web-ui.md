@@ -115,7 +115,7 @@ The first row of the top bar shows these items, from left to right:
 
 The second row is the global menu. Five screens sit side by side at its left, and the screen on view
 carries a line under its name. **Settings**, **Admin**, and the appearance menu sit at its right end.
-Below 640 pixels the menu shows icons. The screens are:
+Below 640 pixels the menu shows icons. The menu holds these screens:
 
 - **Evidence**, the library of past runs and crawls;
 - **Run**, where a scenario runs, a recording starts, or a crawl starts;

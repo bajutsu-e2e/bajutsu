@@ -502,10 +502,10 @@ function showView(name){
   // A daily view replaces a screen the user was on, even when code (not Back) moved them there.
   const leavingScreen=activeScreen&&!SCREENS[name];
   if(!SCREENS[name])activeScreen=null;
-  const onScreen=!!SCREENS[name];
   sidebarForView(group);
-  // Leaving Settings or Admin by a tab drops its address, so a reload opens the screen now on view.
-  if(leavingScreen)history.replaceState(null,'',location.pathname);
+  // Leaving Settings or Admin by a tab unwinds the entries the screen pushed, so Back returns to the
+  // view the user came from; the address it lands on is then dropped, so a reload opens the view on view.
+  if(leavingScreen)unwindScreen();
   document.querySelectorAll('[data-screen]').forEach(b=>b.classList.toggle('active',b.dataset.screen===name));
   document.querySelectorAll('.toptab').forEach(t=>t.classList.toggle('active',(t.dataset.view||t.dataset.screen)===group));
   document.querySelectorAll('.subtabs').forEach(b=>{b.hidden=b.dataset.group!==group});
@@ -565,11 +565,12 @@ function wireList(list,choose){
 }
 wireList($('#view-insights .bj-md-list'),i=>showView(i.dataset.view));
 
-// ---- Settings and Admin: full screens with an address and a Back ----
-// Each section change goes through the browser's history, so its Back steps back through the entries
-// and then out to the screen the user came from. history.state.bjScreen counts the entries this page
-// pushed since entering, so the bar's Back can leave in one step however deep the user went.
+// ---- Settings and Admin: full screens with an address ----
+// Each section change goes through the browser's history, so the browser's Back steps back through the
+// entries and then out to the view the user came from. history.state.bjScreen counts the entries this
+// page pushed since entering, so choosing a tab of the global menu can pop them all in one step.
 let screenPrev='evidence';      // the daily view the browser's Back returns to
+let screenUnwinding=false;      // history.go is async: its popstate must not reopen the screen
 let screenWanted=null;          // a section asked for but hidden for now (Orgs before its probe answers)
 const screenDepth=()=>(history.state&&history.state.bjScreen)||0;
 function screenItems(screen){return [...$('#view-'+screen).querySelectorAll(':scope>.bj-md-list>.bj-md-item')]}
@@ -608,12 +609,20 @@ function openScreen(screen,section,{push=true,detail=false}={}){
   if(push)history.pushState({bjScreen:screenDepth()+1,bjDetail:detail},'',addr);
   else history.replaceState({bjScreen:screenDepth(),bjDetail:detail},'',addr);
 }
+// Pop every entry the screen pushed. The entry it lands on can still carry the screen's address (an
+// address opened directly), so the next popstate drops that address instead of reopening the screen.
+function unwindScreen(){
+  const d=screenDepth();
+  if(d>0){screenUnwinding=true;history.go(-d);}
+  else history.replaceState(null,'',location.pathname);
+}
 function leaveScreen(){
   const back=screenPrev;
   activeScreen=null;screenWanted=null;
   showView(back);
 }
 window.addEventListener('popstate',()=>{
+  if(screenUnwinding){screenUnwinding=false;history.replaceState(null,'',location.pathname);return}
   const s=parseScreenQuery(location.search);
   const kept=history.state&&typeof history.state.bjDetail==='boolean'?history.state.bjDetail:!!(s&&s.section);
   if(s){openScreen(s.screen,s.section,{push:false,detail:kept});return}
