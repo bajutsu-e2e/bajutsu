@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-serve-workers-view-ja.md)
+**English** · [日本語](BE-0558-serve-workers-view-ja.md)
 
-# BE-XXXX — List the workers the server knows in the serve web UI
+# BE-0558 — List the workers the server knows in the serve web UI
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-serve-workers-view.md) |
+| Proposal | [BE-0558](BE-0558-serve-workers-view.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0558") |
 | Topic | Hosting the web UI |
 <!-- /BE-METADATA -->
 
