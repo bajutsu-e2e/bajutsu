@@ -105,19 +105,19 @@ The complete option list is in the [CLI reference](cli.md#serve).
 
 ## The layout
 
-The page has three parts. A top bar runs across the top and holds the global menu. A sidebar on the
-left lists the parts of the screen on view. The chosen screen fills the rest.
+The page has three parts. A top bar of two rows runs across the top. A sidebar on the left lists the
+parts of the screen on view. The chosen screen fills the rest.
 
-The top bar holds one row. From left to right, it shows these items:
+The first row of the top bar shows these items, from left to right:
 
 - the sidebar toggle;
 - the name `bajutsu` and the running version;
-- the global menu, described below;
 - the bound config's name, and on a signed-in deployment the org you act as;
-- the **Admin** button and the appearance menu.
+- the appearance menu.
 
-The global menu lists six screens side by side. The screen on view carries a line under its name.
-Below 640 pixels the menu takes its own row and shows icons. The screens are:
+The second row is the global menu. Six screens sit side by side at its left, and the screen on view
+carries a line under its name. **Settings** and **Admin** sit at its right end. Below 640 pixels the
+menu shows icons. The six screens are:
 
 - **Evidence**, the library of past runs and crawls;
 - **Run**, where a scenario runs, a recording starts, or a crawl starts;
@@ -142,7 +142,7 @@ The **Trash** screen lists soft-deleted runs. They stay restorable within a rete
 
 **Settings** is a full screen for what you touch once in a while. Examples are the config, the AI
 provider, and the secrets. The **Open config** button lives there, not in the top bar. The **Admin**
-button opens a second full screen. The Admin screen describes the running server and the interface
+item opens a second full screen. The Admin screen describes the running server and the interface
 itself (see [Admin](#admin)). The server also exposes a Prometheus scrape endpoint at `/metrics`. That
 endpoint is a different surface from these screens.
 
@@ -419,7 +419,7 @@ re-presents verdicts that `run` already decided. The view never gates anything.
 
 ## Settings
 
-The **Settings** tab of the global menu opens the Settings screen. The screen holds the choices you
+The **Settings** item at the right end of the global menu opens the Settings screen. The screen holds the choices you
 make about your own work. Settings is a full screen, not a dialog over the current screen.
 
 The screen lists its entries on the left and shows the chosen entry's detail on the
@@ -513,7 +513,7 @@ an **admin** action on a role-gated deployment.
 
 ## Admin
 
-The **Admin** button in the top bar opens the Admin screen. The screen describes the running server
+The **Admin** item at the right end of the global menu opens the Admin screen. The screen describes the running server
 and the interface itself. Every role sees the button. An action that changes something keeps its
 own role gate.
 

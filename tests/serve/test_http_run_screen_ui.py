@@ -28,16 +28,19 @@ def _fetch_many(tmp_path: Path, *routes: str) -> list[str]:
         server.server_close()
 
 
-def test_the_global_menu_ships_six_tabs_and_an_admin_button(tmp_path: Path) -> None:
+def test_the_global_menu_ships_six_screens_and_settings_and_admin_at_its_end(
+    tmp_path: Path,
+) -> None:
     (index,) = _fetch_many(tmp_path, "/")
     menu = re.search(r'<nav class="topnav".*?</nav>', index, re.DOTALL)
     assert menu
     tabs = re.findall(r'class="toptab[^"]*" data-(?:view|screen)="([a-z]+)"', menu.group(0))
-    assert tabs == ["evidence", "run", "authoring", "insights", "trash", "settings"]
-    # Settings sits level with Evidence; Admin stays a button at the right of the bar.
-    assert index.count('data-testid="nav.settings"') == 1
-    assert 'data-testid="nav.settings"' in menu.group(0)
-    assert index.count('data-testid="nav.admin"') == 1
+    assert tabs == ["evidence", "run", "authoring", "insights", "trash", "settings", "admin"]
+    # The bar has two rows: the menu follows the first row, and Settings and Admin end the menu.
+    assert index.index('class="topline"') < index.index('class="topnav"')
+    for testid in ("nav.settings", "nav.admin"):
+        assert index.count(f'data-testid="{testid}"') == 1
+        assert f'data-testid="{testid}"' in menu.group(0)
     # What moved behind Settings no longer sits in the header.
     assert 'data-view="orgs"' not in index
     # No Back bar: a screen is left by choosing another tab.

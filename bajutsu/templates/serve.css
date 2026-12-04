@@ -15,9 +15,10 @@ body{margin:0;font:var(--fs-md)/1.5 var(--sans);background:var(--bg);color:var(-
 body>main{grid-column:2;grid-row:3}
 :focus-visible{outline:none;box-shadow:var(--focus-ring)}
 a{color:var(--acc)}
-/* The top bar: one row. Toggle, name and version, the global menu, config controls, then Admin and
-   the appearance menu at the right edge. */
-.topbar{grid-column:1/-1;grid-row:1;z-index:10;display:flex;align-items:center;gap:var(--sp-3);min-height:48px;padding:0 var(--sp-4);background:var(--bg2);border-bottom:1px solid var(--line);min-width:0}
+/* The top bar: two rows. The first holds the toggle, the name and version, the config controls, and the
+   appearance menu at the right edge. The second is the global menu. */
+.topbar{grid-column:1/-1;grid-row:1;z-index:10;display:flex;flex-direction:column;align-items:stretch;padding:0;background:var(--bg2);border-bottom:1px solid var(--line);min-width:0}
+.topline{display:flex;align-items:center;gap:var(--sp-3);min-height:48px;padding:0 var(--sp-4);min-width:0}
 .topbar .brand{font-weight:600;font-size:var(--fs-lg)}
 .ico{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .ico .fill{fill:currentColor;stroke:none}
@@ -33,9 +34,11 @@ a{color:var(--acc)}
 .menu button::before{content:"";width:6px;height:6px;border-radius:50%;flex:none}
 .menu button[aria-checked="true"]::before{background:var(--acc)}
 .menu button:hover{background:var(--bg2)}
-/* The global menu: the screens side by side, and a line under the one on view. The tabs stretch the
-   full height of the bar so the line sits on its bottom border. */
-.topnav{display:flex;align-self:stretch;align-items:stretch;gap:var(--sp-1);margin-left:var(--sp-3);min-width:0}
+/* The global menu, the bar's second row: the screens side by side at the left, Settings and Admin at the
+   right end, and a line under the one on view. The tabs stretch the full height of the row so the
+   line sits on the bar's bottom border. */
+.topnav{display:flex;align-items:stretch;gap:var(--sp-1);min-height:40px;padding:0 var(--sp-3);min-width:0}
+.topnav .navend{margin-left:auto}
 .toptab{display:flex;align-items:center;gap:var(--sp-2);padding:0 var(--sp-3);background:transparent;border:0;border-radius:0;color:var(--mut);font:inherit;white-space:nowrap;cursor:pointer;position:relative}
 .toptab .ico{color:var(--mut)}
 .toptab:hover{color:var(--fg);background:var(--card)}
@@ -632,7 +635,8 @@ textarea.yaml{flex:1;min-height:0;font-family:ui-monospace,SFMono-Regular,Menlo,
   body{height:auto;min-height:100vh;overflow-x:hidden;overflow-y:auto}
   /* One column: the sidebar becomes a drawer the toggle opens over the content. */
   body{display:block}
-  .topbar{position:sticky;top:0;flex-wrap:wrap;padding:var(--sp-2) var(--sp-3)}
+  .topbar{position:sticky;top:0}
+  .topline{flex-wrap:wrap;padding:var(--sp-2) var(--sp-3)}
   .cfgctrls{flex-wrap:wrap;order:3;flex-basis:100%}
   .topbar .cfgname{max-width:100%}
   .sidebar{position:fixed;z-index:55;top:0;bottom:0;left:0;width:260px;transform:translateX(-100%);transition:transform var(--motion-pane) var(--motion-ease)}
@@ -640,10 +644,11 @@ textarea.yaml{flex:1;min-height:0;font-family:ui-monospace,SFMono-Regular,Menlo,
   .sidebar-scrim{position:fixed;inset:0;z-index:54;background:var(--scrim)}
   :root[data-sidebar="rail"] .sidebar .lbl{position:static;width:auto;height:auto;overflow:visible;clip:auto}
   :root[data-sidebar="rail"] .subtab,:root[data-sidebar="rail"] .kindtab{justify-content:flex-start;padding-inline:var(--sp-3)}
-  /* The global menu takes its own row, icons only, so six screens fit a phone. */
-  .topnav{order:2;flex-basis:100%;margin-left:0;overflow-x:auto;min-height:44px}
+  /* The global menu shows icons only, so eight screens fit a phone. */
+  .topnav{overflow-x:auto;min-height:44px;padding:0}
   .topnav .lbl{display:none}
   .topnav .toptab{flex:1;justify-content:center}
+  .topnav .navend{margin-left:0}
   .subtab,.kindtab,.cfgbtn{min-height:44px}
 
   /* Every view becomes one column; its content flows, the switcher selects which pane shows. */

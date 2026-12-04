@@ -16,6 +16,7 @@
 {% endfor %}</head>
 <body>
 <header class="topbar">
+<div class="topline">
   {#- The sidebar toggle: collapses the sidebar to its icon rail on a wide window, and opens it as a
       drawer below 640px. The choice persists in localStorage (serve.core.mjs initSidebar). -#}
   <button class="iconbtn" id="sidebartoggle" type="button" data-testid="nav.sidebar-toggle" aria-controls="sidebar" aria-expanded="true" aria-label="Toggle sidebar" title="Toggle sidebar"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3.5h12M2 8h12M2 12.5h12"/></svg></button>
@@ -26,17 +27,6 @@
       serve.core.mjs only when serve runs from a Git checkout and the caller may see them
       (admin-gated on a shared deployment). -#}
   <span class="appversion" id="appversion" data-testid="nav.app-version" hidden></span>
-  {#- The global menu: the screens of the Web UI, side by side. The open one carries a line under it
-      (serve.css .topnav). Evidence is the screen the Web UI opens on (BE-0554); Insights lists its
-      own sections inside its screen; Settings holds the choices a user makes about their own work. -#}
-  <nav class="topnav" id="viewtabs" data-testid="nav.tabs" aria-label="Screens">
-    <button class="toptab active" data-view="evidence" data-testid="nav.evidence" title="Evidence"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.5h6l3 3v10h-9z"/><path d="M9.5 1.5v3h3M5.5 8h5M5.5 11h5"/></svg><span class="lbl">Evidence</span></button>
-    <button class="toptab" data-view="run" data-testid="nav.run" title="Run"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.5v11l9-5.5z"/></svg><span class="lbl">Run</span></button>
-    <button class="toptab" data-view="authoring" data-testid="nav.authoring" title="Authoring"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M11 2.5l2.5 2.5-8 8H3v-2.5z"/><path d="M9.5 4l2.5 2.5"/></svg><span class="lbl">Authoring</span></button>
-    <button class="toptab" data-view="insights" data-testid="nav.insights" title="Insights"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 13.5h11M4.5 11V8M8 11V4M11.5 11V6.5"/></svg><span class="lbl">Insights</span></button>
-    <button class="toptab" data-view="trash" data-testid="nav.trash" title="Trash"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.8 9.5h6.4L12 4"/></svg><span class="lbl">Trash</span></button>
-    <button class="toptab" data-screen="settings" data-testid="nav.settings" title="Settings"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.5v1.8M8 12.7v1.8M1.5 8h1.8M12.7 8h1.8M3.4 3.4l1.3 1.3M11.3 11.3l1.3 1.3M12.6 3.4l-1.3 1.3M4.7 11.3l-1.3 1.3"/></svg><span class="lbl">Settings</span></button>
-  </nav>
   <div class="cfgctrls">
     <span class="cfgname" id="cfgname" data-testid="nav.config-name"></span>
     {#- Where the bound config came from (BE-0393 unit 7): what this member opened, what their
@@ -64,7 +54,6 @@
       shows to every role: each entry keeps its own gate. The appearance menu picks System, Light,
       or Dark. -#}
   <div class="brandctrls">
-    <button class="cfgbtn" id="openadmin" data-screen="admin" data-testid="nav.admin">Admin</button>
     <div class="appearance">
       <button class="iconbtn" id="appearancebtn" type="button" data-testid="nav.appearance" aria-haspopup="menu" aria-expanded="false" aria-controls="appearancemenu" aria-label="Appearance" title="Appearance"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5v11A5.5 5.5 0 0 0 8 2.5z" class="fill"/></svg></button>
       <div class="menu" id="appearancemenu" role="menu" data-testid="nav.appearance-menu" hidden>
@@ -74,6 +63,22 @@
       </div>
     </div>
   </div>
+</div>
+  {#- The global menu: the second row of the bar. The screens of the Web UI sit side by side at the left,
+      with a line under the one on view; Settings and Admin sit at the right end of the same row.
+      Evidence is the screen the Web UI opens on (BE-0554); Insights lists its own sections inside
+      its screen; Settings holds the choices a user makes about their own work, and Admin describes
+      the running server and the interface. -#}
+  <nav class="topnav" id="viewtabs" data-testid="nav.tabs" aria-label="Screens">
+    <button class="toptab active" data-view="evidence" data-testid="nav.evidence" title="Evidence"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.5h6l3 3v10h-9z"/><path d="M9.5 1.5v3h3M5.5 8h5M5.5 11h5"/></svg><span class="lbl">Evidence</span></button>
+    <button class="toptab" data-view="run" data-testid="nav.run" title="Run"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.5v11l9-5.5z"/></svg><span class="lbl">Run</span></button>
+    <button class="toptab" data-view="authoring" data-testid="nav.authoring" title="Authoring"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M11 2.5l2.5 2.5-8 8H3v-2.5z"/><path d="M9.5 4l2.5 2.5"/></svg><span class="lbl">Authoring</span></button>
+    <button class="toptab" data-view="insights" data-testid="nav.insights" title="Insights"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 13.5h11M4.5 11V8M8 11V4M11.5 11V6.5"/></svg><span class="lbl">Insights</span></button>
+    <button class="toptab" data-view="trash" data-testid="nav.trash" title="Trash"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.8 9.5h6.4L12 4"/></svg><span class="lbl">Trash</span></button>
+    {#- Settings and Admin sit at the right end of the same row. -#}
+    <button class="toptab navend" data-screen="settings" data-testid="nav.settings" title="Settings"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.5v1.8M8 12.7v1.8M1.5 8h1.8M12.7 8h1.8M3.4 3.4l1.3 1.3M11.3 11.3l1.3 1.3M12.6 3.4l-1.3 1.3M4.7 11.3l-1.3 1.3"/></svg><span class="lbl">Settings</span></button>
+    <button class="toptab" data-screen="admin" id="openadmin" data-testid="nav.admin" title="Admin"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5l5.5 2v4c0 3.2-2.3 5.6-5.5 7-3.2-1.4-5.5-3.8-5.5-7v-4z"/></svg><span class="lbl">Admin</span></button>
+  </nav>
 </header>
 {#- The sidebar is contextual: it lists the parts of the screen on view, and is hidden on a screen with
     none. Evidence lists what it holds (runs and crawls), and Run lists its three modes. Everything
