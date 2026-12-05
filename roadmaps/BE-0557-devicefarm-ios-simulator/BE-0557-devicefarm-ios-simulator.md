@@ -9,7 +9,7 @@
 | Author | [@paihu](https://github.com/paihu) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0557") |
-| Implementing PR | [#2755](https://github.com/bajutsu-e2e/bajutsu/pull/2755) (units 4, 5), [#2758](https://github.com/bajutsu-e2e/bajutsu/pull/2758) (units 1, 2, 3) |
+| Implementing PR | [#2755](https://github.com/bajutsu-e2e/bajutsu/pull/2755) (units 4, 5), [#2758](https://github.com/bajutsu-e2e/bajutsu/pull/2758) (units 1, 2, 3), [#2763](https://github.com/bajutsu-e2e/bajutsu/pull/2763) (units 6, 7, 8) |
 | Topic | Device-cloud execution |
 <!-- /BE-METADATA -->
 
@@ -329,6 +329,13 @@ Log:
   host and its `default` mapping has no Simulator row. The submitter refuses a pool that reserves
   the other device type before uploading. The compatibility key needed no change, since it already
   hashes the config that holds the kind. The physical serve route now selects `PHYSICAL` too.
+- [#2763](https://github.com/bajutsu-e2e/bajutsu/pull/2763) — units 6, 7, and 8. A Device Farm worker's `worker.yaml` gains `kinds`, which
+  defaults to `[device]`, and a worker that lists `simulator` advertises `kind:simulator`. The
+  manual workflow gains an `ios-simulator` route that builds on macOS and reads its own
+  `DEVICEFARM_SIMULATOR_POOL_ARN`, since a pool holds one device type. `docs/devicefarm.md` records
+  the Simulator target, its metered-only billing, and the proof of concept. The worker still
+  advertises no route tokens, so a scenario the managed route refuses stops on the Device Farm host
+  rather than at dispatch.
 
 ## References
 
