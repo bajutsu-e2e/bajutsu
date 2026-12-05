@@ -1,14 +1,14 @@
-[English](BE-XXXX-serve-webui-component-migration.md) · **日本語**
+[English](BE-0560-serve-webui-component-migration.md) · **日本語**
 
-# BE-XXXX — serve Web UI の各画面をデザインシステムのコンポーネントへ移行する
+# BE-0560 — serve Web UI の各画面をデザインシステムのコンポーネントへ移行する
 
 <!-- BE-METADATA -->
 | 項目 | 値 |
 |---|---|
-| 提案 | [BE-XXXX](BE-XXXX-serve-webui-component-migration-ja.md) |
+| 提案 | [BE-0560](BE-0560-serve-webui-component-migration-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **承認済み** |
-| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0560") |
 | トピック | Authoring experience |
 | 関連 | [BE-0553](../BE-0553-serve-web-ui-design-system/BE-0553-serve-web-ui-design-system-ja.md) |
 <!-- /BE-METADATA -->
