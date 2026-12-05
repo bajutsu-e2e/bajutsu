@@ -99,7 +99,7 @@ Every node takes the following fields.
 | Field | Meaning |
 |---|---|
 | `id` | A name unique within its parent. The path of ids forms the default test id. |
-| `testid` | An explicit test id. It overrides the path, so a node keeps the id tests use. Validation fails a layout whose rendered test ids repeat within a screen, so no selector matches two nodes. |
+| `testid` | An explicit test id. It overrides the path, so a node keeps the id tests use. Validation fails a layout whose rendered test ids repeat anywhere in the page, since every screen's markup shares one document, so no selector matches two nodes. |
 | `title`, `icon` | The heading and the list icon of a screen, a section, or a group. |
 | `use`, `props` | The catalog component and the values its render function takes. |
 | `when` | The name of a predicate that decides whether the node shows. |
