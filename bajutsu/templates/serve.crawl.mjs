@@ -147,7 +147,7 @@ function shortLabel(n){const ids=n.ids||[];return ids.length?ids[0]+(ids.length>
 function renderPlan(data){
   const box=$('#crawl-plan');
   const nodes=data.nodes||[],edges=data.edges||[],plan=data.plan||{};
-  if(!nodes.length){box.innerHTML=component('empty-state').render('normal',{text:'The plan tree grows as the crawl explores.'});return}
+  if(!nodes.length){box.innerHTML=component('empty-state').render('normal',{text:'The plan tree grows as the crawl explores.'});return};
   // Operations the engine pruned as duplicate global controls (a tab/nav explored once from its
   // owner screen), grouped by the screen where they were skipped — shown struck through, and tappable
   // to resume exploring that branch.

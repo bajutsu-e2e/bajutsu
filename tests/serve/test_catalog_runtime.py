@@ -169,6 +169,44 @@ def test_data_accepting_renders_escape_html_metacharacters() -> None:
         assert _EVIL not in html, name
 
 
+def test_dattrs_stamps_identity_attributes_under_their_dom_names() -> None:
+    # dattrs is the one place a data key becomes a DOM attribute name, and the mapping is a
+    # contract the rest of the system is written against: the demos/serve-ui scenarios select
+    # on data-testid, and the delegated listeners dispatch on data-action. Pin every key
+    # dattrs owns, through two different components so the pin covers the shared helper
+    # rather than one render, plus the disabled flag the button render adds on top of it
+    # (dattrs itself does not own disabled).
+    data = {
+        "action": "save",
+        "act": "row",
+        "testid": "x.y",
+        "id": "el-1",
+        "title": "T",
+        "idle": "Save",
+    }
+    got: dict[str, str] = _node(
+        "({"
+        "btn: m.component('button-primary').render('normal',"
+        "  {...d.data, label: 'Save', disabled: true}),"
+        "pill: m.component('status-pill').render('pass', {...d.data, label: 'pass'})"
+        "})",
+        data=data,
+    )
+    expected = (
+        'data-action="save"',
+        'data-act="row"',
+        'data-testid="x.y"',
+        'id="el-1"',
+        'title="T"',
+        'data-idle="Save"',
+    )
+    for html in got.values():
+        for attr in expected:
+            assert attr in html, (attr, html)
+    assert " disabled" in got["btn"]
+    assert " disabled" not in got["pill"]
+
+
 def test_the_component_layer_imports_only_the_pure_layer_below_it() -> None:
     # The node tests above import the shipped component module by file URI with no shim; that
     # works only while the layering holds — components import the pure layer and nothing else,

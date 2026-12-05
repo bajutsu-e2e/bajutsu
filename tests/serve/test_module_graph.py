@@ -5,6 +5,11 @@ components and theme above it, the one shared module (core) above those, section
 and serve.author.mjs as the entry that may import all. A cycle would silently restore the old
 arrangement, where a binding was safe only because it was read at call time. This parses every
 module's import statements as text and asserts the directed graph is acyclic; no JavaScript runs.
+
+The same text scraping guards the section-hook registry core dispatches through: dispatch reads
+a name with the throwing `hook('…')` accessor, and a name no section registered would throw at
+runtime — this asserts statically that every dispatched name is a registered one, so the throw
+stays a guard against future wiring mistakes rather than a live failure.
 """
 
 from __future__ import annotations
@@ -71,3 +76,27 @@ def test_the_pure_layer_and_components_import_no_shared_module() -> None:
         "serve.components.mjs",
     }
     assert not (graph["serve.core.mjs"] & sections), graph["serve.core.mjs"]
+
+
+_HOOK_READ = re.compile(r"hook\('(\w+)'\)")
+_REGISTER_CALL = re.compile(r"registerHooks\(\{(.*?)\}\);", re.DOTALL)
+_REGISTERED_KEY = re.compile(r"(?:^|[,{])\s*([A-Za-z_$][\w$]*)\s*(?=[:,}]|$)")
+
+
+def _hook_names() -> tuple[set[str], set[str]]:
+    dispatched: set[str] = set()
+    registered: set[str] = set()
+    for path in sorted(TEMPLATES_DIR.glob("serve.*.mjs")):
+        src = path.read_text(encoding="utf-8")
+        dispatched.update(_HOOK_READ.findall(src))
+        for block in _REGISTER_CALL.findall(src):
+            registered.update(_REGISTERED_KEY.findall(block))
+    return dispatched, registered
+
+
+def test_every_dispatched_hook_name_is_registered() -> None:
+    dispatched, registered = _hook_names()
+    # Floors, so the subset check cannot pass vacuously if either scrape breaks.
+    assert len(dispatched) >= 30
+    assert len(registered) >= 30
+    assert dispatched <= registered, dispatched - registered

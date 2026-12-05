@@ -91,21 +91,26 @@ wireDoctor({btn:'#recdr-check',status:'#recdr-status',badge:'#recdr-grade',check
 // and the Author IIFE register (selector, type, handler) triples here instead of binding per
 // element; initAuthorDelegation() attaches one listener per event type to each screen root
 // (Author and Replay — makeCodegen serves both) and dispatches on the closest matching
-// selector. What stays per-element, as rule-4 exceptions: the splitter and tiling drag/resize
-// handlers, listeners on window/document, and wirePlatform's change listeners (cross-panel
-// shell sync on the panels' static selects, not this module's rendered markup).
+// selector. The type list is fixed, not derived from the registrations in place at init: the
+// dispatch reads the live `delegated` list, so a registration added later still fires, and
+// every registration whose selector matches runs — two overlapping selectors both fire, the
+// way two addEventListener calls would. What stays per-element, as rule-4 exceptions: the
+// splitter and tiling drag/resize handlers, listeners on window/document, and wirePlatform's
+// change listeners (cross-panel shell sync on the panels' static selects, not this module's
+// rendered markup).
 const delegated=[];
 function on(sel,type,fn){delegated.push({sel,type,fn})}
+const DELEGATED_TYPES=['click','change','input','keydown','mousedown','mousemove','mouseout','focusout','scroll'];
 function initAuthorDelegation(){
   for(const rootSel of ['#view-authoring','#view-replay']){
     const root=$(rootSel);if(!root)continue;
-    for(const type of [...new Set(delegated.map(d=>d.type))]){
+    for(const type of DELEGATED_TYPES){
       // scroll does not bubble, so its listener captures from the root down to the textarea.
       root.addEventListener(type,e=>{
         for(const d of delegated){
           if(d.type!==type)continue;
           const el=e.target.closest&&e.target.closest(d.sel);
-          if(el){d.fn(e,el);return}
+          if(el)d.fn(e,el);
         }
       },type==='scroll');
     }
@@ -1187,8 +1192,9 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
   };
 })();
 
-// Every registration above (makeCodegen's, the Author IIFE's) is in place now; attach the
-// delegated listeners they dispatch through.
+// Attach the delegated listeners the registrations above dispatch through. The listeners
+// cover the fixed type list and read the registrations live, so this call's position only
+// needs to follow the roots existing, not every registration.
 initAuthorDelegation();
 
 initAppearance();

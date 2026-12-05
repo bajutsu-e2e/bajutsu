@@ -190,7 +190,9 @@ def test_core_js_refreshes_the_orgs_page_on_entry(tmp_path: Path) -> None:
     text = _fetch(tmp_path, "/serve.core.mjs")
     # Since the core split (BE-0560 unit 4) core dispatches to the Orgs section through the
     # registry rather than importing it, so the entry refresh reads as a registry dispatch.
-    assert "sectionHooks.loadOrgs?.()" in text
+    # The dispatch goes through the throwing hook() accessor, not an optional call, so a
+    # missing registration fails loudly instead of skipping the refresh (PR #2761 review).
+    assert "hook('loadOrgs')()" in text
 
 
 def test_js_asks_for_the_roster_only_where_the_server_offers_one(tmp_path: Path) -> None:

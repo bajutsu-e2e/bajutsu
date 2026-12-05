@@ -7,7 +7,7 @@
 import {
   $, esc, getJSON, isFetchError, FETCH_ERROR, postJSON, setStatus, setBusy, streamJob, cancelJob, appendLine, startJob,
   openModal, closeModal, showView, renderGradeBadge, setCfgName, closeFs, loadShared, loadScenarios, loadSims, refreshLegGate,
-  state, scnFiles, aiAvailable, sectionHooks, registerHooks,
+  state, scnFiles, aiAvailable, hook, registerHooks,
   restoreRun, purgeRun, retentionDays, labelParam, loadLabels, setLabelChoice, copyShareLink,
 } from './serve.core.mjs';
 import {component} from './serve.components.mjs';
@@ -304,7 +304,7 @@ function runDone(j){
 function openRunInEvidence(){
   const id=$('#run-open-evidence').dataset.run;if(!id)return;
   showView('evidence');
-  sectionHooks.followShareLink?.({run:id,scenario:null,step:null,org:null,compare:null});
+  hook('followShareLink')({run:id,scenario:null,step:null,org:null,compare:null});
 }
 // Show a run's report inline (no iframe): render report.html into a shadow root so its CSS/JS stay
 // isolated, plus an "open full report ↗" link to view it as its own page. report.js is root-aware
@@ -868,7 +868,7 @@ function initPanels(){
   wireFileZone($('#replay-upload-pick'),$('#replay-upload-file'),$('#replay-upload-drop'),chooseReplayUpload);
   initRunBinary();
   const startReplayRun=async()=>{
-    if(sectionHooks.fanOut?.())return sectionHooks.dispatchRunSet?.();  // the server routes each job by platform (BE-0484)
+    if(hook('fanOut')())return hook('dispatchRunSet')();  // the server routes each job by platform (BE-0484)
     // A binary still hashing or uploading is not yet named by the run, so starting now would run
     // against the bound build without saying so.
     if(runBinaryBusy){setStatus($('#status'),'the binary is still uploading — try again once it finishes','ng');return;}
@@ -928,7 +928,7 @@ function initPanels(){
     if(e.target.closest('#stop')){cancelJob(state.runJobId,$('#stop'));return}
   });
   $('#view-replay').addEventListener('change',e=>{
-    if(e.target.closest('#scn')){showInfo();replayAudit();sectionHooks.replayCodegen?.reset();return}
+    if(e.target.closest('#scn')){showInfo();replayAudit();hook('replayCodegen').reset();return}
     // A target whose platform takes no binary puts the field out of play, so the choice must not
     // survive the switch: it would otherwise hold #rebuild disabled with nothing on screen
     // saying why. The check waits a task: syncPlatform's own change listener on #target is what
@@ -989,7 +989,7 @@ function initPanels(){
 // label would have the three disagree about what the deployment ran (BE-0404 unit 4).
 async function onLabelChange(value){
   setLabelChoice(value);
-  if(!$('#view-evidence').hidden)await sectionHooks.loadEvidence?.();
+  if(!$('#view-evidence').hidden)await hook('loadEvidence')();
   if(!$('#view-stats').hidden)loadStats();
   if(!$('#view-flaky').hidden)loadFlaky();
 }

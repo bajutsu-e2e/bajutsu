@@ -96,7 +96,9 @@ def test_run_posts_explicit_scenario_names_to_run_set(tmp_path: Path) -> None:
     assert "scnFiles.map(s=>s.file)" in js
     # Since the core split (BE-0560 unit 4) panels reach the run-set section through the
     # registry rather than importing it, so the fan-out dispatch reads in its registry form.
-    assert "if(sectionHooks.fanOut?.())return sectionHooks.dispatchRunSet?.();" in panels
+    # The dispatch goes through the throwing hook() accessor, not an optional call, so a
+    # missing registration fails loudly instead of skipping the dispatch (PR #2761 review).
+    assert "if(hook('fanOut')())return hook('dispatchRunSet')();" in panels
 
 
 def test_rows_poll_the_job_without_its_log_and_stream_one_row_at_a_time(tmp_path: Path) -> None:

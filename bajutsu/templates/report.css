@@ -10,13 +10,15 @@
    3px corners). The report's other sizes stay in rem: they are tuned fractions the scale does
    not hold, and naming them with a scale token would change the rendered geometry.
    Shared parts (BE-0560 unit 6): the report is standalone and cannot load serve.components.css,
-   so its status pill (.exst, the header's .chip) and its tables keep their own rules here; the
-   pill rule also answers to the catalog's .bj-pill name (with .is-pass/.is-fail for .ok/.ng)
-   and the table rule to .bj-table, so the two surfaces name the shared parts the same way and
-   read the same token values (.exst.ok/.ng already fill from --ok/--ng). The class names the
+   so its status pill (.exst, the header's .chip) and its tables keep their own rules here. A
+   second pill rule answers to the catalog's .bj-pill name with the catalog rule's own values,
+   its .is-fail and .is-running modifiers included, and a second table rule answers to
+   .bj-table with the catalog rule's own values.
+   The two surfaces name the shared parts the same way and read the same token values
+   (.exst.ok/.ng already fill from --ok/--ng). The class names the
    report's own markup uses stay, because the embed in serve.panels.mjs rewrites this file's
    :root/body rules as text and the Python templates emit the existing names. */
-:root{--ok:#1a7f37;--ng:#d1242f;--bg:#ffffff;--bg2:#f6f8fa;--card:#ffffff;--line:#d0d7de;--mut:#59636e;--fg:#1f2328;--fs-xs:12px;--fs-sm:13px;--fs-md:14px;--fs-lg:16px;--fs-xl:20px;--sp-1:2px;--sp-2:4px;--sp-3:8px;--sp-4:12px;--sp-5:16px;--sp-6:24px;--radius-sm:3px;--radius-md:6px;--radius-lg:12px}
+:root{--ok:#1a7f37;--on-ok:#ffffff;--ng:#d1242f;--on-ng:#ffffff;--run:#9a6700;--on-run:#ffffff;--bg:#ffffff;--bg2:#f6f8fa;--card:#ffffff;--line:#d0d7de;--mut:#59636e;--fg:#1f2328;--fs-xs:12px;--fs-sm:13px;--fs-md:14px;--fs-lg:16px;--fs-xl:20px;--sp-1:2px;--sp-2:4px;--sp-3:8px;--sp-4:12px;--sp-5:16px;--sp-6:24px;--radius-sm:3px;--radius-md:6px;--radius-lg:12px}
 *{box-sizing:border-box}
 body{font-family:-apple-system,system-ui,"Segoe UI",sans-serif;margin:0;background:var(--bg,#ffffff);color:var(--fg,#1f2328)}
 header{position:sticky;top:0;z-index:5;background:#1c1c1e;color:#fff;padding:.7rem 1.1rem;
@@ -168,9 +170,14 @@ summary::-webkit-details-marker{display:none}
  color:var(--mut,#59636e);border-bottom:2px solid transparent}
 .tab.active{color:var(--fg,#1f2328);border-bottom-color:var(--fg,#1f2328);font-weight:600}
 .panel{display:none} .panel.active{display:block}
-table,.bj-table{border-collapse:collapse;width:100%;font-size:.84rem}
+table{border-collapse:collapse;width:100%;font-size:.84rem}
 th,td{border-bottom:1px solid var(--line,#d0d7de);padding:.32rem .5rem;text-align:left}
 th{color:var(--mut,#59636e);font-weight:600}
+/* The catalog's table under its own name: the same values as the .bj-table rule in
+   serve.components.css, so a table the report draws under the catalog name matches the app's. */
+.bj-table{border-collapse:collapse;font-size:var(--fs-sm,13px);min-width:12rem}
+.bj-table th,.bj-table td{padding:var(--sp-2,4px) var(--sp-4,12px)}
+.bj-table tbody tr:hover,.bj-table tr.is-hover{background:var(--bg2,#f6f8fa)}
 tr.ng{background:#fff4f3}
 tr.srow{cursor:pointer}
 /* On the `tr` itself, not each `td`: the step row is a CSS grid with gaps between its cells
@@ -364,9 +371,16 @@ details.pre[open]>summary::before{transform:rotate(90deg)}
 .extbl td{vertical-align:top}
 .extbl td:nth-child(-n+2),.extbl th:nth-child(-n+2),.extbl td:nth-child(4),.extbl th:nth-child(4){
  width:1%;white-space:nowrap}
-.exst,.bj-pill{display:inline-block;font:700 .68rem/1.4 -apple-system,system-ui,sans-serif;letter-spacing:.04em;
+.exst{display:inline-block;font:700 .68rem/1.4 -apple-system,system-ui,sans-serif;letter-spacing:.04em;
  color:#fff;background:var(--mut,#59636e);border-radius:5px;padding:.06rem .42rem;min-width:3.1rem;text-align:center}
-.exst.ok,.bj-pill.is-pass{background:var(--ok,#1a7f37)} .exst.ng,.bj-pill.is-fail{background:var(--ng,#d1242f)}
+.exst.ok{background:var(--ok,#1a7f37)} .exst.ng{background:var(--ng,#d1242f)}
+/* The catalog's status pill under its own name: the same values as the .bj-pill rule in
+   serve.components.css, read from the token variables above, so a pill the report draws under
+   the catalog name (report.js's step-result badge) matches the app's — running state included. */
+.bj-pill{display:inline-block;padding:0 var(--sp-3,8px);border-radius:var(--radius-lg,12px);
+ font-size:var(--fs-sm,13px);font-weight:600;background:var(--ok,#1a7f37);color:var(--on-ok,#ffffff)}
+.bj-pill.is-fail{background:var(--ng,#d1242f);color:var(--on-ng,#ffffff)}
+.bj-pill.is-running{background:var(--run,#9a6700);color:var(--on-run,#ffffff)}
 .exreason{color:var(--ng,#d1242f);font-size:.8rem;font-style:italic}
 /* An extra full-width row beneath the check it explains, shown only when the row has a reason —
    keeps the table at four columns instead of a fifth that is empty on nearly every row. */
@@ -633,7 +647,7 @@ tr.visrow>td{background:var(--bg2,#f6f8fa)}
 /* Dark mode — flip the palette variables, then the hardcoded light backgrounds and the
    token text colors that need lightening on a dark surface. */
 @media (prefers-color-scheme: dark){
- :root{--bg:#0d1117;--bg2:#010409;--card:#161b22;--line:#30363d;--mut:#8d96a0;--fg:#e6edf3;--ok:#3fb950;--ng:#f85149}
+ :root{--bg:#0d1117;--bg2:#010409;--card:#161b22;--line:#30363d;--mut:#8d96a0;--fg:#e6edf3;--ok:#3fb950;--on-ok:#0d1117;--ng:#f85149;--on-ng:#0d1117;--run:#d29922;--on-run:#0d1117}
  header{background:#0d0e10}
  .drv{color:#9db8f0;background:#1b2433;border-color:#2c3a52}
  .dev{color:#7fded0;background:#11221f;border-color:#1f3d37}

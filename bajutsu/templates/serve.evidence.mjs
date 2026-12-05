@@ -5,7 +5,7 @@
 // only defines, and initEvidence() wires the listeners. Everything here reads stored results: no
 // device, no AI, and no verdict. The comparison and the filters are pure (serve.compare.mjs).
 import {$, esc, getJSON, isFetchError, FETCH_ERROR, wireHistoryList, labelParam,
-  copyShareLink, switchOrg, activeOrg, orgChoices, ALL_LABELS, canEdit, sectionHooks, registerHooks} from './serve.core.mjs';
+  copyShareLink, switchOrg, activeOrg, orgChoices, ALL_LABELS, canEdit, hook, registerHooks} from './serve.core.mjs';
 import {shareQuery} from './serve.share.mjs';
 import {component} from './serve.components.mjs';
 import {compareRuns, filterRuns, runTime, sharedScenarios} from './serve.compare.mjs';
@@ -250,7 +250,7 @@ function revealSpot(sh,{scenario,step}){
 function reportOptions(ok){return {ok,readOnly:!reviewOn(),embed:true,triage:false}}
 // `quiet` is for the comparison's best-effort scroll, which no link asked for.
 async function renderReport(host,id,ok,spot,{quiet=false}={}){
-  const sh=await sectionHooks.renderRunReport?.(host,id,reportOptions(ok));
+  const sh=await hook('renderRunReport')(host,id,reportOptions(ok));
   if(!sh)return null;
   addCopyButtons(sh,id);
   if(spot&&!revealSpot(sh,spot)&&!quiet)showShareNotice(host,'The linked scenario or step is not available in this report.');
@@ -375,7 +375,7 @@ async function openCrawl(r){
   });
   rep.innerHTML=`<div class="evcrawl" data-testid="evidence.crawl-map">`
     +`<div class="evcrawl-head">${nodes.length} screens · ${edges.length} transitions · ${(m.crashes||[]).length} crashes${m.stop_reason?' · stopped: '+esc(m.stop_reason):''}</div>`
-    +sectionHooks.crawlArtifactLinks?.(r.id,'crashes','crashes',r.crashFiles)+sectionHooks.crawlArtifactLinks?.(r.id,'flows','flows',r.flowFiles)
+    +hook('crawlArtifactLinks')(r.id,'crashes','crashes',r.crashFiles)+hook('crawlArtifactLinks')(r.id,'flows','flows',r.flowFiles)
     +(shots?`<div class="evscreens">${shots}</div>`:'<div class="empty">No screens recorded.</div>')
     +(rows.length?component('table').render('normal',{head:['<th>From</th>','<th>Operation</th>','<th>To</th>'],rows}):'')
     +'</div>';
@@ -503,15 +503,15 @@ function initEvidence(){
       setAddress({run:id,scenario:spot.scenario,step:spot.step});
       renderActions();
     }
-    else if(a==='open-authoring'){const {spot,r,id}=ctx;sectionHooks.authorOpenAt?.({target:r&&r.target,scenario:scenarioName(spot.scenario),runId:id,step:spot.step});}
+    else if(a==='open-authoring'){const {spot,r,id}=ctx;hook('authorOpenAt')({target:r&&r.target,scenario:scenarioName(spot.scenario),runId:id,step:spot.step});}
     else if(a==='triage'){
       const {r,fs,id}=ctx;
       (async()=>{const m=await getJSON('/runs/'+encodeURIComponent(id)+'/manifest.json',null);
-        sectionHooks.openTriage?.(id,{root:$('#ev-actions'),target:r.target||(m&&m.target),scenario:triageSource(fs,m)});})();
+        hook('openTriage')(id,{root:$('#ev-actions'),target:r.target||(m&&m.target),scenario:triageSource(fs,m)});})();
     }
-    else if(a==='crawl-open')sectionHooks.openPastCrawl?.(ctx.crawl);
+    else if(a==='crawl-open')hook('openPastCrawl')(ctx.crawl);
     else if(a==='crawl-continue'){const r=ctx.crawl;
-      if(confirm(`Continue exploring crawl ${r.id}? It runs with the Crawl tab’s target and budget.`))sectionHooks.openPastCrawl?.(r,{cont:true});}
+      if(confirm(`Continue exploring crawl ${r.id}? It runs with the Crawl tab’s target and budget.`))hook('openPastCrawl')(r,{cont:true});}
   });
   root.addEventListener('change',e=>{
     const fi=e.target.closest('#ev-filtermenu input[data-filter]');

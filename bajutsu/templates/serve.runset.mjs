@@ -3,7 +3,7 @@
 // chosen scenarios to /api/run-set, the server routes each job to any worker serving the target's
 // platform, and the panel tracks one row per dispatched job. Off leaves the single-run form untouched.
 import {
-  $, esc, postJSON, setStatus, setBusy, streamJob, appendLine, scnFiles, sectionHooks, registerHooks,
+  $, esc, postJSON, setStatus, setBusy, streamJob, appendLine, scnFiles, hook, registerHooks,
 } from './serve.core.mjs';
 import {component} from './serve.components.mjs';
 
@@ -151,7 +151,7 @@ function onRowClick(e){
   const row=set.rows.find(r=>r.id===li.dataset.job);if(!row)return;
   const act=e.target.closest('[data-action]');if(!act)return;
   if(act.dataset.action==='toggle')toggleRow(set,row);
-  else if(act.dataset.action==='report'&&row.view&&row.view.runId)sectionHooks.setReport?.(row.view.runId,row.view.ok);
+  else if(act.dataset.action==='report'&&row.view&&row.view.runId)hook('setReport')(row.view.runId,row.view.ok);
 }
 // The cancel's refusal, or '' when it was accepted. The shared cancel helper swallows a refusal, so
 // Stop all posts its own and reports each failure on its row.

@@ -17,8 +17,12 @@ import {prefersReducedMotion, motionOff, playEnter} from './serve.theme.mjs';
 
 // The view-loader registry: section name is not needed — each entry point's name is unique across
 // sections, so one flat map serves every dispatch. Sections call registerHooks at module scope.
+// Dispatch goes through hook(), never an optional call on the map: a name no section registered
+// is a wiring bug, and it must throw here instead of silently skipping the view's loader.
+// test_module_graph.py scrapes both name sets and asserts every dispatch names a registration.
 export const sectionHooks={};
 export function registerHooks(hooks){Object.assign(sectionHooks,hooks);}
+export function hook(name){const fn=sectionHooks[name];if(!fn)throw new Error('unregistered section hook: '+name);return fn;}
 
 // ---- login: a request 401s when the server requires auth. If GitHub OAuth is configured, send the
 // browser through it; otherwise prompt for the shared token, POST /api/login (which sets an HttpOnly
@@ -412,19 +416,19 @@ function showView(name){
   // views never overlap in the flex column). The --motion-view-* tokens decide the motion.
   // A section switch inside Insights animates only the section, so the list beside it stays still.
   const shown=$('#view-'+name);if(shown)playEnter(shown,'--motion-view-enter');
-  sectionHooks.syncShareAddress?.(name);
+  hook('syncShareAddress')(name);
   if(!SCREENS[name])syncViewAddress(name);
-  if(name==='evidence')sectionHooks.loadEvidence?.();
+  if(name==='evidence')hook('loadEvidence')();
   // The boot opens on the library without asking for a config (BE-0554), so a view that runs or
   // edits scenarios asks for one when it is entered with none bound.
   if(configBound===false&&CONFIG_VIEWS.has(name))openFs();
-  if(name==='authoring')sectionHooks.authorInit?.();
-  if(name==='stats')sectionHooks.loadStats?.();
-  if(name==='flaky')sectionHooks.loadFlaky?.();
-  if(name==='usage')sectionHooks.loadUsage?.();
-  if(name==='coverage')sectionHooks.coverageInit?.();
-  if(name==='metrics')sectionHooks.loadMetrics?.();
-  if(name==='trash')sectionHooks.loadTrash?.();  // BE-0239: list soft-deleted runs on entry
+  if(name==='authoring')hook('authorInit')();
+  if(name==='stats')hook('loadStats')();
+  if(name==='flaky')hook('loadFlaky')();
+  if(name==='usage')hook('loadUsage')();
+  if(name==='coverage')hook('coverageInit')();
+  if(name==='metrics')hook('loadMetrics')();
+  if(name==='trash')hook('loadTrash')();  // BE-0239: list soft-deleted runs on entry
 }
 document.querySelectorAll('.toptab:not([data-screen]),.subtab').forEach(t=>t.addEventListener('click',()=>showView(t.dataset.view)));
 // Every daily view keeps its selection in the address: the tab, a Run mode or Insights section, the
@@ -498,14 +502,14 @@ function selectSection(screen,section){
   // The note that settings live in server memory belongs to the entries that hold such values.
   const memnote=$('#setmemnote');if(memnote)memnote.hidden=!(screen==='settings'&&(chosen==='ai'||chosen==='secrets'));
   if(chosen==='config'&&screen==='settings')enterConfigSection();
-  if(chosen==='design')sectionHooks.loadDesign?.();  // BE-0553: the token reference, painted from the live contract
-  if(chosen==='orgs')sectionHooks.loadOrgs?.();      // re-fetch so the page reflects an org another admin just changed
+  if(chosen==='design')hook('loadDesign')();  // BE-0553: the token reference, painted from the live contract
+  if(chosen==='orgs')hook('loadOrgs')();      // re-fetch so the page reflects an org another admin just changed
   return chosen;
 }
 // What each screen reads when it opens: the server values it shows can change under it between visits.
 function enterScreen(screen){
-  if(screen==='settings')sectionHooks.enterSettings?.();
-  if(screen==='admin')sectionHooks.loadServerInfo?.();
+  if(screen==='settings')hook('enterSettings')();
+  if(screen==='admin')hook('loadServerInfo')();
 }
 // Open `screen` on `section`. `push` adds a history entry (a click); without it the current entry is
 // rewritten (an address opened directly, or the browser's own Back/Forward landing here).
@@ -536,7 +540,7 @@ function leaveScreen(){
 window.addEventListener('popstate',()=>{
   // Drop the address the pop lands on, then re-sync it for the view now shown: showView's own sync ran
   // on the entry this pop discards.
-  if(screenUnwinding){screenUnwinding=false;history.replaceState(null,'',location.pathname);if(!$('#view-evidence').hidden)sectionHooks.syncShareAddress?.('evidence');else syncViewAddress();return}
+  if(screenUnwinding){screenUnwinding=false;history.replaceState(null,'',location.pathname);if(!$('#view-evidence').hidden)hook('syncShareAddress')('evidence');else syncViewAddress();return}
   const s=parseScreenQuery(location.search);
   const kept=history.state&&typeof history.state.bjDetail==='boolean'?history.state.bjDetail:!!(s&&s.section);
   if(s){openScreen(s.screen,s.section,{push:false,detail:kept});return}
@@ -596,7 +600,7 @@ async function loadConfig({skipOpenFs=false}={}){
   configBound=!!c.hasConfig;
   canEdit=c.canEdit===true;
   // The library opens before its first poll, so an editor's Review toggle appears from this read.
-  sectionHooks.syncReviewAccess?.();
+  hook('syncReviewAccess')();
   setOrgBadge(c.actor,c.org,c.orgs);
   activeOrg=c.actor&&c.org?c.org:null;
   orgChoices=Array.isArray(c.orgs)?c.orgs:[];
@@ -607,8 +611,8 @@ async function loadConfig({skipOpenFs=false}={}){
   // Both capability consumers run from here, not from the entry module's boot, so each reads a
   // block that has arrived (#1721). The Author tab may already have initialised — it re-applies on
   // its own lazy init too, so whichever of the two happens first, the other still lands.
-  sectionHooks.applyCaptureCapability?.();
-  sectionHooks.loadOrgs?.();
+  hook('applyCaptureCapability')();
+  hook('loadOrgs')();
   if(c.hasConfig){await loadShared();}
   else if(!skipOpenFs||CONFIG_VIEWS.has(currentView()))openFs();
 }
@@ -714,7 +718,7 @@ function openFs(){
 function closeFs(){if(configGate){configGate=false;if(activeScreen)leaveScreen();}}
 // What the Config section reads each time it opens: the credential state, the file browser, and the
 // artifact zones seeded from the bound composition.
-function enterConfigSection(){$('#gitcred').value='';loadGitCred();sectionHooks.seedComposeFromCurrent?.()}
+function enterConfigSection(){$('#gitcred').value='';loadGitCred();hook('seedComposeFromCurrent')()}
 $('#fsopen').addEventListener('click',()=>{openSheet('fsbrowse','Browse the server');browseFs('')});
 
 
@@ -967,15 +971,15 @@ async function loadShared(){
     return `<option value="${esc(n)}" data-backend="${esc(b)}">${esc(n)}</option>`;}).join('');
   $('#target').innerHTML=opts;$('#rec-target').innerHTML=opts;$('#crawl-target').innerHTML=opts;$('#au-target').innerHTML=opts;$('#cov-target').innerHTML=opts;
   applyLegGate();
-  sectionHooks.syncPlatform?.('#panel-run','#target');
-  sectionHooks.syncPlatform?.('#panel-record','#rec-target');
-  sectionHooks.syncPlatform?.('#panel-crawl','#crawl-target');
-  sectionHooks.syncPlatform?.('#panel-author','#au-target');
-  sectionHooks.replayCodegen?.sync();  // offer the emit valid for the (re)loaded Replay target
+  hook('syncPlatform')('#panel-run','#target');
+  hook('syncPlatform')('#panel-record','#rec-target');
+  hook('syncPlatform')('#panel-crawl','#crawl-target');
+  hook('syncPlatform')('#panel-author','#au-target');
+  hook('replayCodegen').sync();  // offer the emit valid for the (re)loaded Replay target
   await loadScenarios();
-  if(!$('#view-authoring').hidden)sectionHooks.authorRefresh?.();
+  if(!$('#view-authoring').hidden)hook('authorRefresh')();
   refreshAiAvailability();  // a newly-bound config's ai.keyEnv can change reachability
-  sectionHooks.loadScenarioSecrets?.();  // a newly-bound config declares its own `secrets:` — refresh the panel (BE-0274)
+  hook('loadScenarioSecrets')();  // a newly-bound config declares its own `secrets:` — refresh the panel (BE-0274)
 }
 // ---- Missing legs of a composed bind (BE-0552): a config can bind before its scenarios and binary
 // arrive. `/api/targets` reports, per target, which job kinds that blocks and why — the same
@@ -1025,9 +1029,9 @@ async function loadScenarios(){
   const target=$('#target').value;
   scnFiles=target?await getJSON('/api/scenarios?target='+encodeURIComponent(target),[]):[];
   $('#scn').innerHTML=scnFiles.map(s=>`<option value="${esc(s.path)}">${esc(s.file)}</option>`).join('');
-  sectionHooks.showInfo?.();sectionHooks.replayAudit?.();sectionHooks.syncFanOutForm?.();
+  hook('showInfo')();hook('replayAudit')();hook('syncFanOutForm')();
 }
-$('#target').addEventListener('change',()=>{loadScenarios();sectionHooks.replayCodegen?.sync();sectionHooks.replayCodegen?.reset();});
+$('#target').addEventListener('change',()=>{loadScenarios();hook('replayCodegen').sync();hook('replayCodegen').reset();});
 async function loadSims(){
   sims=await getJSON('/api/simulators',[]);
   // One checklist template for both multi-select pickers — Replay and Crawl differ only in the
@@ -1037,9 +1041,9 @@ async function loadSims(){
     el.querySelectorAll('.'+cls).forEach(c=>c.addEventListener('change',onChange));
   };
   // Replay: multi-select checkboxes (parallel pool).
-  simChecklist($('#sims'),'simck',e=>sectionHooks.onSimChange?.(e));
+  simChecklist($('#sims'),'simck',e=>hook('onSimChange')(e));
   // Crawl: multi-select checkboxes too (a parallel pool sharing one screen map — BE-0064).
-  simChecklist($('#crawl-sims'),'crawl-simck',e=>sectionHooks.onCrawlSimChange?.(e));
+  simChecklist($('#crawl-sims'),'crawl-simck',e=>hook('onCrawlSimChange')(e));
   // Record: single-device dropdown ("booted" = whatever is already up).
   const single='<option value="booted">booted (already up)</option>'+sims.map(s=>`<option value="${esc(s.udid)}">${esc(s.name)} · ${esc(s.runtime)}${s.booted?'':' · off'}</option>`).join('');
   $('#rec-device').innerHTML=single;

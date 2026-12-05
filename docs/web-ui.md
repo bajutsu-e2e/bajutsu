@@ -603,8 +603,10 @@ a template of its own. The Design tab draws the same render functions. The catal
 from the screens that users see.
 
 An interactive element names its action in a `data-action` attribute. The one delegated listener
-on the screen root dispatches on that name. Drag, resize, and server-sent event hookups are the
-recorded exceptions. Those three keep per-element listeners.
+on the screen root dispatches on that name. The modules record the exceptions that keep their
+own per-element listeners. The exceptions are drag and resize, and the server-sent event
+hookups. They also cover the file-upload zones, and listeners on `document` or `window`. The
+last one is the report bar and triage panel. The Replay and Evidence screens share that panel.
 
 The shell inlines the style layers in one fixed order. `serve.tokens.css` comes first, and
 `serve.base.css` follows it. `serve.components.css` holds the `.bj-*` component rules.

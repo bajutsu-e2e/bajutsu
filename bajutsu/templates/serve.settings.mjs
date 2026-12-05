@@ -53,8 +53,10 @@ async function postScnSecret(name,value,row,err,inp){
 }
 // Fetch the declared list and (re)render one field per name. Called on config change and when the
 // Settings modal opens, so switching to a config with a different `secrets:` refreshes the panel.
-// Row markup follows the innerHTML+esc pattern of renderKey/renderGitCred; only the two nodes that
-// take listeners are grabbed afterward. `d.name` is escaped, like every other masked-field render.
+// Row markup follows the innerHTML+esc pattern of renderKey/renderGitCred. `d.name` is escaped,
+// like every other masked-field render, and rides on the row as a data attribute the delegated
+// listener below reads back — the buttons carry data-action names, not per-row listeners
+// (BE-0560 rule 4).
 async function loadScenarioSecrets(){
   const sec=$('#scnsecretsection'),host=$('#scnsecrets-list');if(!sec||!host)return;
   const list=await getJSON('/api/secrets',[]);
@@ -64,18 +66,27 @@ async function loadScenarioSecrets(){
   // config declares no secrets, so the Secrets tab teaches the feature instead of showing a blank body.
   const empty=$('#scnsecrets-empty');if(empty)empty.hidden=items.length!==0;
   for(const d of items){
-    const row=document.createElement('div');row.className='scnsecret';
+    const row=document.createElement('div');row.className='scnsecret';row.dataset.secret=d.name;
     row.innerHTML='<label class="keylabel">'+esc(d.name)+'</label>'
       +'<div class="keycur scnsecret-cur"></div>'
       +'<div class="keyrow"><input type="password" class="keyinput" autocomplete="off" spellcheck="false" data-testid="settings.scnsecret-input"></div>'
-      +'<div class="keyactions"><button class="cfgbtn scnsecret-save" data-testid="settings.scnsecret-save">Save</button>'
-      +'<button class="keyclear scnsecret-clear" data-testid="settings.scnsecret-clear">Clear</button>'
+      +'<div class="keyactions"><button class="cfgbtn scnsecret-save" data-action="scnsecret-save" data-testid="settings.scnsecret-save">Save</button>'
+      +'<button class="keyclear scnsecret-clear" data-action="scnsecret-clear" data-testid="settings.scnsecret-clear">Clear</button>'
       +'<span class="keystatus scnsecret-err"></span></div>';
     host.appendChild(row);renderScnSecret(row,d);
-    const inp=row.querySelector('input'),err=row.querySelector('.scnsecret-err');
-    row.querySelector('.scnsecret-save').addEventListener('click',()=>postScnSecret(d.name,inp.value,row,err,inp));
-    row.querySelector('.scnsecret-clear').addEventListener('click',()=>postScnSecret(d.name,'',row,err,inp));
   }
+}
+// The Secrets list's one delegated listener: Save posts the row's input value, Clear posts the
+// empty value, and the row supplies the name, input, and status span for either.
+{
+  const host=$('#scnsecrets-list');
+  if(host)host.addEventListener('click',e=>{
+    const btn=e.target.closest('[data-action]');if(!btn)return;
+    const row=btn.closest('.scnsecret');if(!row)return;
+    const inp=row.querySelector('input'),err=row.querySelector('.scnsecret-err');
+    if(btn.dataset.action==='scnsecret-save')postScnSecret(row.dataset.secret,inp.value,row,err,inp);
+    else if(btn.dataset.action==='scnsecret-clear')postScnSecret(row.dataset.secret,'',row,err,inp);
+  });
 }
 
 // ---- Claude Code OAuth token (BE-0215): the claude-code provider's headless credential. Same
@@ -151,7 +162,7 @@ async function antLogin(){
   setAntStatus('starting sign-in…','');
   const d=await postJSON('/api/ant/login',{},{error:'request failed'});
   if(myGen!==antLoginGen)return;                    // a newer click already took over
-  if(d.error){await refreshAntLogin();setAntStatus(d.error,'ng');return}  // restore button, then show why
+  if(d.error){await refreshAntLogin();setAntStatus(d.error,'ng');return};  // restore button, then show why
   if(btn)btn.textContent='Retry sign-in';           // keep it enabled so a stuck flow can be restarted
   setAntStatus('complete the sign-in in your browser…','');
   for(let i=0;i<200;i++){                            // ~5 min ceiling (matches the CLI's callback timeout)
@@ -162,7 +173,7 @@ async function antLogin(){
     if(s.state==='ok'){
       // Align the server's active provider to `ant` so the record/crawl gate reflects the new
       // credential, then re-read availability and the button (which restores its label).
-      try{await fetch('/api/provider',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:'ant'})})}catch(e){}
+      try{await fetch('/api/provider',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:'ant'})})}catch(e){};
       if($('#provider').value==='ant')setSettingsStatus('signed in — provider set to ant','ok');
       refreshAiAvailability();refreshAntLogin();
     }else{

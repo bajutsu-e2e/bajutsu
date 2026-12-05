@@ -178,9 +178,9 @@ def test_a_viewer_sees_no_control_that_changes_stored_state(tmp_path: Path) -> N
     # The editor's toggle shows from the config read, before the first poll.
     # Since the core split (BE-0560 unit 4) the review-access sync is a registry dispatch to the
     # Evidence section, not an import; the ordering this pins (flag set before the sync) is unchanged.
-    assert core.index("canEdit=c.canEdit===true;") < core.index(
-        "sectionHooks.syncReviewAccess?.();"
-    )
+    # The dispatch goes through the throwing hook() accessor, not an optional call, so a
+    # missing registration fails loudly instead of skipping the sync (PR #2761 review).
+    assert core.index("canEdit=c.canEdit===true;") < core.index("hook('syncReviewAccess')();")
 
 
 def test_a_cloned_step_row_selects_no_step(tmp_path: Path) -> None:
