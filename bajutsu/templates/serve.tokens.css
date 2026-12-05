@@ -32,7 +32,7 @@
      Spacing    --sp-1 … --sp-6           gaps and paddings, small to large
      Shape      --radius-sm / -md / -lg   3px marks, 6px controls and panels, 12px modals
      Focus      --focus-ring              the ring a focused control draws
-     Layout     --measure-narrow          the width of narrow content (Settings); full content has no cap
+     Layout     --measure-narrow          the width of narrow content (Settings and Admin); full content (Insights) has no cap
 
    Motion — fixed values. JS only applies the state classes (.is-entering / .is-leaving); these tokens
    decide what those states look like. prefers-reduced-motion collapses all of it to instant.
