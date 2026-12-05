@@ -1,5 +1,5 @@
 # Modals — the config sources show inline on Settings, and the Settings screen's AI provider
-# requires an explicit choice. Fully deterministic: the SPA toggles the modal and the screen via the
+# requires an explicit choice. Fully deterministic: the SPA toggles the screen and its sections via the
 # `hidden` attribute, and the provider selector starts on its placeholder (no default), so its value is
 # empty, the API-key section shows, and the Bedrock fields stay hidden — all checkable
 # deterministically.
@@ -16,7 +16,7 @@ scenarios:
           - exists: { id: config.git-spec }
           - exists: { id: config.fs-open }
     expect:
-      - exists: { id: config.modal, negate: true }
+      - exists: { id: settings.panel-config }
 
   - name: the settings panel requires an explicit AI-provider choice
     description: Open Settings; with no provider picked, no provider-specific config shows (the API-key section and the Bedrock fields stay hidden) and Save is rejected with a prompt to choose one.

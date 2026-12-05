@@ -9,7 +9,7 @@
 import {
   $, esc, getJSON, renderGradeBadge, wireDoctor, NARROW_MQ, prefersReducedMotion, motionOff,
   initAppearance, showView, loadConfig, loadVersion, loadSims, refreshAiAvailability, state, loadLabels,
-  unavailableReason, openScreen,
+  unavailableReason, openScreen, syncViewAddress,
 } from './serve.core.mjs';
 import {initPanels} from './serve.panels.mjs';
 import {initCrawl} from './serve.crawl.mjs';
@@ -454,6 +454,7 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
     if(m!=='edit'&&liveActive)auLiveStop();
     // Capture starts fresh with no saved scenario, so codegen has nothing to export there.
     if(m==='capture'){auCodegenReset();$('#au-codegen').disabled=true;}
+    syncViewAddress();
   }
   document.querySelectorAll('.modetab').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
 

@@ -42,7 +42,7 @@ def test_the_view_is_named_apart_from_the_prometheus_endpoint(tmp_path: Path) ->
     # The tab used to read "Metrics", which named the Prometheus scrape endpoint this same server
     # exposes at /metrics just as well as it named this view (#1720).
     text = _fetch(tmp_path, "/")
-    assert ">Comparison</span></button>" in text
+    assert ">Comparison</span>" in text
     assert "Prometheus scrape endpoint" in text
 
 

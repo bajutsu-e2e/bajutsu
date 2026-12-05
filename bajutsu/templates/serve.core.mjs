@@ -500,7 +500,7 @@ function showView(name){
   const group=VIEW_GROUP[name]||name;
   if(VIEW_GROUP[name])groupLeaf[group]=name;
   // A daily view replaces a screen the user was on, even when code (not Back) moved them there.
-  closeSheet();
+  closeSheet(true);
   const leavingScreen=activeScreen&&!SCREENS[name];
   if(!SCREENS[name])activeScreen=null;
   sidebarForView(group);
@@ -537,14 +537,14 @@ document.querySelectorAll('.toptab:not([data-screen]),.subtab').forEach(t=>t.add
 // Authoring mode, and Evidence's list (that last one in serve.evidence.mjs, which also carries a run's
 // share link). Written in place, so choosing a tab adds no history entry; Settings and Admin push
 // their own entries (openScreen). `name` defaults to the leaf on screen.
-function syncViewAddress(name=currentView()){
+export function syncViewAddress(name=currentView()){
   if(activeScreen||name==='evidence')return;
   const mode=document.querySelector('.modetab.active')?.dataset.mode;
   const q=viewQuery(name,{mode});
   if(q)history.replaceState(history.state,'',location.pathname+q);
 }
-// The Authoring mode switch lives in serve.author.mjs; read it back once its own handler has run.
-document.addEventListener('click',e=>{if(e.target.closest('.modetab'))queueMicrotask(()=>syncViewAddress())});
+// The Authoring mode switch lives in serve.author.mjs, whose setMode calls this once the mode has
+// actually changed (a click, the boot default, or the Capture-unavailable fallback).
 
 // ---- list and detail: the Insights, Settings, and Admin screens ----
 // One entry is selected at a time; aria-selected and the roving tabindex follow it, so the list reads
@@ -599,7 +599,7 @@ function selectSection(screen,section){
   const chosen=item.dataset.section;
   screenSection[screen]=chosen;
   items.forEach(i=>markSelected(i,i===item));
-  closeSheet();
+  closeSheet(true);
   $('#view-'+screen).querySelectorAll(':scope>.bj-md-detail>[data-section-panel]').forEach(p=>{p.hidden=p.dataset.sectionPanel!==chosen});
   // The note that settings live in server memory belongs to the entries that hold such values.
   const memnote=$('#setmemnote');if(memnote)memnote.hidden=!(screen==='settings'&&(chosen==='ai'||chosen==='secrets'));
@@ -650,8 +650,7 @@ window.addEventListener('popstate',()=>{
 });
 document.querySelectorAll('[data-screen]').forEach(b=>b.addEventListener('click',()=>{
   if(activeScreen===b.dataset.screen)return;
-  const kept=screenSection[b.dataset.screen]||null;
-  openScreen(b.dataset.screen,kept,{detail:!!kept});
+  openScreen(b.dataset.screen,screenSection[b.dataset.screen]||null);
 }));
 ['settings','admin'].forEach(screen=>wireList($('#view-'+screen).querySelector(':scope>.bj-md-list'),(i,{keyboard}={})=>{
   if(i.classList.contains('is-selected'))return;
@@ -809,10 +808,14 @@ async function browseFs(dir){
 // Binding a config happens on Settings > Config, where the sources sit inline. A view that needs a
 // config and finds none sends the user there; once one binds, that user returns to the view they
 // came from. Someone who navigated to Config themselves stays on it and sees the bound name.
-let configGate=false;
+let configGate=false,gatedFrom=null;
 function openFs(){
   if(activeScreen==='settings'&&$('#view-settings [data-section="config"]').classList.contains('is-selected'))return;
-  configGate=true;openScreen('settings','config',{detail:true});
+  // Leaving the gate lands back on the view that raised it, so re-gating would trap the user (and push
+  // another history entry on every Back): the gate fires once per view until a config actually binds.
+  const from=currentView();
+  if(gatedFrom===from)return;
+  gatedFrom=from;configGate=true;openScreen('settings','config',{detail:true});
 }
 function closeFs(){if(configGate){configGate=false;if(activeScreen)leaveScreen();}}
 // What the Config section reads each time it opens: the credential state, the file browser, and the
@@ -887,9 +890,9 @@ async function saveGitCred(){
 $('#gitcredsave').addEventListener('click',saveGitCred);
 
 // ---- detail sheet: a panel from the right edge, laid over the content ----
-// One sheet serves every detail view; `name` picks which `data-sheet-panel` it shows. It overlays the
-// page (position:fixed), so what is beneath keeps its width, and it closes by its button, Esc, or any
-// change of screen or section.
+// One sheet serves every detail view; `name` picks which `data-sheet-panel` it shows. It is laid over
+// the content inside `.bj-sheet-host` (absolute, fixed only at the phone tier), so what is beneath keeps
+// its width, and it closes by its button, Esc, or any change of screen or section.
 function openSheet(name,title){
   const sh=$('#sheet');
   sh.querySelectorAll('[data-sheet-panel]').forEach(p=>{p.hidden=p.dataset.sheetPanel!==name});
@@ -900,18 +903,19 @@ function openSheet(name,title){
   sh.hidden=false;
   playEnter(sh,'--motion-view-enter');
 }
-// Closing slides the sheet back out before it is hidden. A reduced-motion setting, or a token that
-// turns the animation off, hides it at once (no animationend would fire); a reopen mid-close wins.
-function closeSheet(){
+// Closing slides the sheet back out before it is hidden. A reduced-motion setting, a token that turns
+// the animation off, or `immediate` (the screen around it is about to be hidden, so no animationend
+// would fire) hides it at once; a reopen mid-close wins.
+function closeSheet(immediate){
   const sh=$('#sheet');
   if(sh.hidden||sh.classList.contains('is-leaving'))return;
   const finish=()=>{sh.classList.remove('is-leaving');sh.hidden=true;};
-  if(prefersReducedMotion()||motionOff('--motion-modal-leave')){finish();return;}
+  if(immediate||prefersReducedMotion()||motionOff('--motion-modal-leave')){finish();return;}
   sh.classList.remove('is-entering');
   sh.classList.add('is-leaving');
   sh.addEventListener('animationend',e=>{if(e.target===sh&&sh.classList.contains('is-leaving'))finish()},{once:true});
 }
-$('#sheet-close').addEventListener('click',closeSheet);
+$('#sheet-close').addEventListener('click',()=>closeSheet());
 // The sheet's width is the user's to set: drag its left edge, or focus it and use the arrow keys (Home
 // resets). The width is kept in the browser, so the next sheet opens as wide as the last was left.
 const SHEET_W_KEY='bajutsu-sheet-w',SHEET_MIN=320,SHEET_DEFAULT=560;
@@ -954,7 +958,7 @@ try{const w=+localStorage.getItem(SHEET_W_KEY);if(w)document.documentElement.sty
     e.preventDefault();
   });
 })();
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet();});
 
 // ---- view the loaded config: a structured key/value tree (or the raw YAML) + its Git origin ----
 // Toggle between the collapsible structured tree and the raw YAML text.
