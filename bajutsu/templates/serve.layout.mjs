@@ -46,9 +46,9 @@ const bound=n=>n.on?` data-on="${esc(Object.entries(n.on).map(([e,a])=>`${e}:${a
 
 // Leaf components. Each takes (node, props) and returns markup; the classes are the design system's.
 const COMPONENTS={
-  hint:(n,p)=>`<div class="${esc(p.class||'fshint')}"${common(n,hide(n,CTX))}>${p.html!==undefined?p.html:esc(p.text)}</div>`,
-  block:(n,p)=>{const t=esc(p.tag||'div');return `<${t}${p.class?` class="${esc(p.class)}"`:''}${common(n,attrs(p.attrs)+hide(n,CTX))}>${p.html||''}</${t}>`},
-  checkbox:(n,p)=>`<label class="bj-check"><input type="checkbox"${common(n)}${bound(n)}> ${esc(p.label)}</label>`,
+  hint:(n,p)=>`<div class="${esc(p.class||'fshint')}"${common(n,hide(n,CTX)+bound(n))}>${p.html!==undefined?p.html:esc(p.text)}</div>`,
+  block:(n,p)=>{const t=esc(p.tag||'div');return `<${t}${p.class?` class="${esc(p.class)}"`:''}${common(n,attrs(p.attrs)+hide(n,CTX)+bound(n))}>${p.html||''}</${t}>`},
+  checkbox:(n,p)=>`<label class="bj-check"${hide(n,CTX)}><input type="checkbox"${common(n)}${bound(n)}> ${esc(p.label)}</label>`,
   button:(n,p)=>`<button type="button" class="bj-btn bj-btn-${esc(p.kind||'default')}"${common(n,hide(n,CTX))}${bound(n)}>${esc(p.label)}</button>`,
 };
 let CTX={flags:{}};

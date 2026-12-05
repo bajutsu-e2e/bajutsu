@@ -204,3 +204,42 @@ def test_a_button_carries_its_binding_as_data() -> None:
     )
     assert 'data-on="click:x.go"' in html
     assert '<div class="bj-group setsection">' in html
+
+
+def test_a_group_inside_a_group_holds_components() -> None:
+    def nest(d: dict[str, Any]) -> None:
+        inner = {
+            "id": "inner",
+            "title": "Inner",
+            "children": [{"use": "hint", "props": {"text": "x"}}],
+        }
+        d["screens"][0]["sections"][2]["groups"][0]["children"].append(inner)
+
+    lay.validate(_mutated(nest))
+
+
+def test_a_section_testid_must_be_unique_across_the_page() -> None:
+    with pytest.raises(lay.LayoutError, match="duplicate testid"):
+        lay.validate(_mutated(lambda d: d["screens"][2]["sections"][1].update(testid="nav.stats")))
+    with pytest.raises(lay.LayoutError, match="duplicate panel_testid"):
+        lay.validate(
+            _mutated(
+                lambda d: d["screens"][0]["sections"][3].update(
+                    panel_testid="settings.scnsecrets-empty"
+                )
+            )
+        )
+
+
+def test_every_leaf_component_honors_when_hidden_and_on() -> None:
+    node = "{{use: '{u}', dom_id: 'a', testid: 'x.a', when: 'multi-target', on: {{click: 'x.go'}}, props: {{label: 'L', text: 'T', hidden: true}}}}"
+    for use in ("hint", "block", "checkbox", "button"):
+        html = _node(
+            "m.renderScreen({id: 'x', title: 'X', sections: [{id: 's', title: 'S', icon: 'file', groups:"
+            " [{id: 'g', title: 'G', children: [" + node.format(u=use) + "]}]}]})"
+        )
+        assert (
+            " hidden"
+            in html.split('data-testid="x.a"')[0] + html.split('data-testid="x.a"')[1].split(">")[0]
+        ), use
+        assert 'data-on="click:x.go"' in html, use

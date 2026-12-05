@@ -77,7 +77,7 @@ def _node(n: Any, where: str, depth: int, seen: set[str]) -> None:
             "a slot is named `legacy:<id>`",
         )
     if "children" in n:
-        _need(depth < 2, where, "a group nests one level deep at most")
+        _need(depth < 3, where, "a group nests one level deep at most")
         _need(isinstance(n["children"], list), where, "`children` is a list")
         for i, c in enumerate(n["children"]):
             _node(c, f"{where}.children[{i}]", depth + 1, seen)
@@ -133,6 +133,11 @@ def validate(layout: Any) -> None:
                 "bad or duplicate id",
             )
             sec_ids.add(s["id"])
+            for key in ("testid", "panel_testid"):
+                if key in s:
+                    _need(isinstance(s[key], str), swhere, f"`{key}` is a string")
+                    _need(s[key] not in seen, swhere, f"duplicate {key} {s[key]!r}")
+                    seen.add(s[key])
             _need(isinstance(s.get("title"), str), swhere, "needs a title")
             _need(s.get("icon") in ICONS, swhere, f"unknown icon {s.get('icon')!r}")
             _need(("groups" in s) != ("slot" in s), swhere, "exactly one of `groups`, `slot`")
