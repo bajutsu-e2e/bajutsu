@@ -9,7 +9,7 @@
 | 提案者 | [@paihu](https://github.com/paihu) |
 | 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0557") |
-| 実装 PR | [#2755](https://github.com/bajutsu-e2e/bajutsu/pull/2755)（単位 4、5） |
+| 実装 PR | [#2755](https://github.com/bajutsu-e2e/bajutsu/pull/2755)（単位 4、5）、[#2758](https://github.com/bajutsu-e2e/bajutsu/pull/2758)（単位 1、2、3） |
 | トピック | Device-cloud execution |
 <!-- /BE-METADATA -->
 
@@ -323,6 +323,11 @@ Device Farm で走らせたいオペレーターは、そのプラットフォ�
   新しい設定の route `ios-managed-simulator` では、`clipboard`、`background`、`foreground`、
   `clearKeychain`、`deviceGroup` を外し、`erase`、`install`、`seedPhotos` を拒否します。provider ごとに
   capability を絞る仕組みがなかったため、この route をその仕組みとしました。
+- [#2758](https://github.com/bajutsu-e2e/bajutsu/pull/2758) — 単位 1、2、3。Simulator のターゲットは `VIRTUAL` のデバイスを予約し、spec は
+  `ios_test_host: macos_tahoe` を固定します。AWS のガイドが Simulator の run にこの host の明示を求め、
+  `default` の対応表に Simulator の行がないためです。submit スクリプトは、別の種類のデバイスを予約する
+  pool をアップロードの前に拒否します。互換性キーは kind を持つ設定ファイルをすでにハッシュしているので、
+  変更は要りませんでした。実機の serve ルートも `PHYSICAL` を選ぶようになりました。
 
 ## 参考
 
