@@ -633,7 +633,7 @@ defaults:
 | `when.exclude` | シナリオが、このタグを 1 つも持たないとき。`exclude` は `tags` より優先します |
 | `when.targets` | 判定対象のターゲットが、このリストにあるとき。config が宣言していない名前は読み込みに失敗します |
 | `when.platforms` | 判定対象のターゲットのプラットフォームが、このリストにあるとき。値は `ios`、`android`、`web`、`fake` です |
-| `when.routes` | 判定対象のターゲットの route が、このリストにあるとき。値は `ios-simulator`、`ios-device`、`ios-live`、`android-emulator`、`android-device`、`web` です |
+| `when.routes` | 判定対象のターゲットの route が、このリストにあるとき。値は `ios-simulator`、`ios-managed-simulator`、`ios-device`、`ios-live`、`android-emulator`、`android-device`、`web` です |
 | `when.env` | `bajutsu run` のプロセスで、書いた変数がすべて一致するとき |
 
 1 つのリストの中の値は「または」で、異なるフィールドどうしは「かつ」で組み合わせます。すべての
@@ -646,7 +646,8 @@ defaults:
 **route** は、ターゲットが動く宛先の種類です。設定の対応表と同じ名前を使います
 （[BE-0467](../../roadmaps/BE-0467-environment-specific-settings/BE-0467-environment-specific-settings-ja.md)）。
 route は `--backend` と `--udid` で決まります。iOS のターゲットは、Simulator なら `ios-simulator`、
-実機なら `ios-device`、WebDriver のエンドポイントなら `ios-live` で動きます。Android のターゲットは、
+AWS Device Farm のホストがアプリを入れて起動済みにした Simulator なら `ios-managed-simulator`
+（[BE-0557](../../roadmaps/BE-0557-devicefarm-ios-simulator/BE-0557-devicefarm-ios-simulator-ja.md)）、実機なら `ios-device`、WebDriver のエンドポイントなら `ios-live` で動きます。Android のターゲットは、
 `runsOn.android.kind` に応じて `android-emulator` か `android-device` で動きます。`routes: [android]` も
 引き続き読み込め、Android の 2 つの route の両方を指します。Android の route は、BE-0518 で分けるまで
 `android` の 1 つでした。`fake` のバックエンドには route がないので、`routes` の条件は成り立ちません。

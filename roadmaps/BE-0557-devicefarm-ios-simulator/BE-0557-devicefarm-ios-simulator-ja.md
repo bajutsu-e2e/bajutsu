@@ -7,7 +7,7 @@
 |---|---|
 | 提案 | [BE-0557](BE-0557-devicefarm-ios-simulator-ja.md) |
 | 提案者 | [@paihu](https://github.com/paihu) |
-| 状態 | **承認済み** |
+| 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0557") |
 | トピック | Device-cloud execution |
 <!-- /BE-METADATA -->
@@ -311,8 +311,8 @@ Device Farm で走らせたいオペレーターは、そのプラットフォ�
 - [ ] 単位1：kind から `DEVICE_TYPE` の条件を導き、submitter の pool を検査する
 - [ ] 単位2：Simulator の run 向けに `ios_test_host` と Simulator の確認を生成する
 - [ ] 単位3：Simulator 用の runner とアプリをパッケージにし、アップロードのキーに kind を加える
-- [ ] 単位4：XCUITest の Simulator ルートが provider の準備状況の報告に従うようにする
-- [ ] 単位5：Device Farm の Simulator で、検証済みの `simctl` の capability を公開し、残りを絞る
+- [x] 単位4：XCUITest の Simulator ルートが provider の準備状況の報告に従うようにする
+- [x] 単位5：Device Farm の Simulator で、検証済みの `simctl` の capability を公開し、残りを絞る
 - [ ] 単位6：概念実証の結果を `docs/devicefarm.md` に記録する
 - [ ] 単位7：Device Farm worker の `worker.yaml` に `kinds` による宣言を加える
 - [ ] 単位8：ルートを両言語で文書化し、workflow に入力を加える

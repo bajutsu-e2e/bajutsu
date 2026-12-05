@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0557](BE-0557-devicefarm-ios-simulator.md) |
 | Author | [@paihu](https://github.com/paihu) |
-| Status | **Approved** |
+| Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0557") |
 | Topic | Device-cloud execution |
 <!-- /BE-METADATA -->
@@ -311,8 +311,8 @@ capability work above, though. A separate item keeps this item's review focused 
 - [ ] Unit 1: derive the `DEVICE_TYPE` filter from the kind, and check the submitter's pool
 - [ ] Unit 2: render `ios_test_host` and the Simulator probe for a Simulator run
 - [ ] Unit 3: package a Simulator runner and app, and add the kind to the upload key
-- [ ] Unit 4: make the XCUITest Simulator route honor the provider's readiness report
-- [ ] Unit 5: advertise the verified `simctl`-backed capabilities and narrow the rest on a Device Farm Simulator
+- [x] Unit 4: make the XCUITest Simulator route honor the provider's readiness report
+- [x] Unit 5: advertise the verified `simctl`-backed capabilities and narrow the rest on a Device Farm Simulator
 - [ ] Unit 6: record the proof of concept's findings in `docs/devicefarm.md`
 - [ ] Unit 7: add the `kinds` opt-in to a Device Farm worker's `worker.yaml`
 - [ ] Unit 8: document the route in both languages and add the workflow input

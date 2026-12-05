@@ -41,7 +41,13 @@ SettingSupport = Literal["supported", "satisfied", "unsupported"]
 # are separate because they support different settings; the two Android routes start with the same
 # column, so a later difference costs one cell rather than a new route (BE-0518).
 Route = Literal[
-    "ios-simulator", "ios-device", "ios-live", "android-emulator", "android-device", "web"
+    "ios-simulator",
+    "ios-managed-simulator",
+    "ios-device",
+    "ios-live",
+    "android-emulator",
+    "android-device",
+    "web",
 ]
 
 _PERMISSION_PREFIX = "permissions."
@@ -91,6 +97,18 @@ _ROWS: dict[Route, dict[str, SettingSupport]] = {
         "launchArgs": _S,
         "deeplink": _S,
     },
+    # A Simulator its device provider booted with the app installed (BE-0557): that provider owns the
+    # device and the build, so nothing here may wipe or reinstall it. The locale reaches the app as a
+    # launch argument alone; the provider's Simulator is never pinned, so SpringBoard keeps its own.
+    "ios-managed-simulator": {
+        "erase": _U,
+        "install": _U,
+        "seedPhotos": _U,
+        "locale": _S,
+        "launchEnv": _S,
+        "launchArgs": _S,
+        "deeplink": _S,
+    },
     # simctl cannot reach a physical device, and its build is installed out of band (BE-0238). The
     # locale travels to the app as a launch argument, which a device receives like any other.
     "ios-device": {
@@ -131,8 +149,8 @@ _ROWS: dict[Route, dict[str, SettingSupport]] = {
 def route_for(actuator: str | None, eff: Effective, udid_spec: str = "booted") -> Route | None:
     """The environment route *actuator* drives for *eff*, or None for a backend with no table.
 
-    Uses the two predicates `capabilities_for_run` narrows on — a WebDriver endpoint, then a real
-    device — so the route and the capability set always describe the same environment. The `fake`
+    Uses the predicates `capabilities_for_run` narrows on — a WebDriver endpoint, a real device, then
+    a Simulator a `devicefarm-host` provider manages — so the route and the capability set always describe the same environment. The `fake`
     backend has no route: it applies nothing, so it has nothing to refuse.
     """
     if actuator == "adb":
@@ -145,6 +163,7 @@ def route_for(actuator: str | None, eff: Effective, udid_spec: str = "booted") -
         return "web"
     if actuator != "xcuitest":
         return None
+    from bajutsu.common.capability.worker_capability import DEVICEFARM_HOST
     from bajutsu.common.config import xcuitest_targets_real_device
     from bajutsu.common.platform_lifecycle.environments.xcuitest_live import is_webdriver_endpoint
 
@@ -155,6 +174,8 @@ def route_for(actuator: str | None, eff: Effective, udid_spec: str = "booted") -
         return "ios-live"
     if xcuitest_targets_real_device(eff):
         return "ios-device"
+    if provider is not None and provider.kind == DEVICEFARM_HOST:
+        return "ios-managed-simulator"
     return "ios-simulator"
 
 
