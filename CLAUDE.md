@@ -285,9 +285,11 @@ colliding or regressing each other. Full guide: [`docs/ai-development.md`](docs/
   unnaturally). **No omissions** (each document is self-contained; spell out an acronym in full on
   first use with the acronym in parentheses, e.g. role-based access control (RBAC), then use the
   acronym alone). Japanese docs, meaning `docs/ja/` and every roadmap `*-ja.md`, are written in
-  **敬体 (ですます調)**, never 常体, under the
-  [`japanese-document-writing`](.apm/skills/japanese-document-writing/SKILL.md) skill (above). Full
-  guidance: [`docs/ai-development.md`](docs/ai-development.md).
+  **敬体 (ですます調)** in prose, under the
+  [`japanese-document-writing`](.apm/skills/japanese-document-writing/SKILL.md) skill (above).
+  Bulleted and numbered list items take the plain style instead. The textlint rule
+  `no-mix-dearu-desumasu` requires that style. Plain list items under it do not count as
+  register mixing. Full guidance: [`docs/ai-development.md`](docs/ai-development.md).
 - **Roadmap items use BE IDs (strict).** Every item is one directory `roadmaps/BE-NNNN-<slug>/`
   holding **both** language files `BE-NNNN-<slug>.md` and `BE-NNNN-<slug>-ja.md` (`BE` = *Bajutsu
   Evolution*, `NNNN` a zero-padded monotonic ID). The path is fixed when the ID is allocated and

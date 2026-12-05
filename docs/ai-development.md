@@ -1288,14 +1288,16 @@ apply equally when reporting on or summarizing work.
   Japanese under those norms, not as a literal rendering of the English. The skill sits beneath the
   [`document-writing`](../.apm/skills/document-writing/SKILL.md) umbrella (above); apply both for
   Japanese prose.
-- **Japanese documents use 敬体 (the polite *desu/masu* style, ですます調).** Every Japanese file
-  under `docs/ja/` and every roadmap `*-ja.md` is written in 敬体, never the plain *da/dearu* style
-  (常体). Keep the whole document consistent. Sentence-final predicates alone take the polite form.
-  Embedded clauses, conditionals, and connective forms (連体修飾・〜すると・〜であり) stay plain as
-  usual, and headings or pure noun-phrase labels (体言止め) need no copula. A checklist bullet
-  (`- [ ]` / `- [x]`) under a roadmap item's `## Progress` / `## 進捗` heading is exempt on the same
-  footing (BE-0434). It names a work item rather than prose a reader follows, so it may take any
-  register without counting as mixing.
+- **Japanese documents use 敬体 (the polite *desu/masu* style, ですます調) in prose.** Every
+  Japanese file under `docs/ja/` and every roadmap `*-ja.md` writes its prose in 敬体.
+  Sentence-final predicates alone take the polite form. Embedded clauses, conditionals, and
+  connective forms (連体修飾・〜すると・〜であり) stay plain as usual. Headings and pure
+  noun-phrase labels (体言止め) need no copula. Bulleted and numbered list items take the plain
+  *da/dearu* style (常体). A noun-phrase ending is fine too. The textlint rule
+  `no-mix-dearu-desumasu` requires that style for list items. Plain list items are the norm,
+  not register mixing. A checklist bullet (`- [ ]` / `- [x]`) under a roadmap item's
+  `## Progress` / `## 進捗` heading is exempt on the same footing (BE-0434). It names a work item
+  rather than prose a reader follows, so it may take any register without counting as mixing.
 
 The short form of these rules is in [`CLAUDE.md`](../CLAUDE.md).
 
