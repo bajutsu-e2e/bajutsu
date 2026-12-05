@@ -9,15 +9,15 @@
 import {
   $, esc, getJSON, renderGradeBadge, wireDoctor, NARROW_MQ, prefersReducedMotion, motionOff,
   initAppearance, showView, loadConfig, loadVersion, loadSims, refreshAiAvailability, state, loadLabels,
-  unavailableReason, openScreen,
+  unavailableReason, openScreen, syncViewAddress,
 } from './serve.core.mjs';
 import {initPanels} from './serve.panels.mjs';
 import {initCrawl} from './serve.crawl.mjs';
 import {initMetrics} from './serve.metrics.mjs';
 import {initOrgsView} from './serve.orgs.mjs';
 import {initRunSet} from './serve.runset.mjs';
-import {initEvidence, holdShareAddress, followShareLink, setDrilldown} from './serve.evidence.mjs';
-import {parseGroupQuery, parseScreenQuery, parseShareQuery, takeReturnQuery} from './serve.share.mjs';
+import {initEvidence, holdShareAddress, followShareLink, setDrilldown, showKind} from './serve.evidence.mjs';
+import {parseGroupQuery, parseScreenQuery, parseShareQuery, parseViewQuery, takeReturnQuery} from './serve.share.mjs';
 
 // authorInit / authorRefresh / applyCaptureCapability are assigned by the Author-tab IIFE below and
 // imported by core's showView / loadShared / loadConfig; declared here so they are real module
@@ -169,13 +169,15 @@ function clearSplits(){
 // the layout tree persists in localStorage. A node is either a leaf (panel key) or a split
 // {d:'row'|'col', k:[node…], s:[size…]}. The evidence library, Record, Replay, Crawl, and Author tile.
 function initTiling(){
-  const KEY='bajutsu-tiles';
+  // Bumped when the default layouts change, so a saved layout from before the left-list navigation
+  // does not pin the old arrangement.
+  const KEY='bajutsu-tiles-v2';
   const SPECS=[
     // The evidence library (BE-0554): the run list, the report it opens, and the action pane.
-    {id:'view-evidence',def:{d:'row',k:['list','report','actions'],s:[3,7,2]},sel:{list:'.left',report:'.evcenter',actions:'.evactions'}},
-    {id:'view-replay',def:{d:'row',k:['controls','log','report'],s:[1,1,2]},sel:{controls:'.left',log:'.logpanel',report:'.report'}},
+    {id:'view-evidence',def:{d:'row',k:['list','report','actions'],s:[3,6,2]},sel:{list:'.left',report:'.evcenter',actions:'.evactions'}},
+    {id:'view-replay',def:{d:'row',k:['controls',{d:'col',k:['report','log'],s:[3,2]}],s:[2,3]},sel:{controls:'.left',log:'.logpanel',report:'.report'}},
     {id:'view-record',def:{d:'row',k:['controls',{d:'col',k:['log','yaml'],s:[1,1]}],s:[1,2]},sel:{controls:'.left',log:'.rec-stack .logpanel',yaml:'.rec-stack .yamlpanel',report:'.rec-stack .rec-report-panel'},optional:['report']},
-    {id:'view-crawl',def:{d:'row',k:['controls','graph',{d:'col',k:['plan','console'],s:[1,1]}],s:[1,2,1]},sel:{controls:'.left',graph:'.crawl-graph-panel',plan:'.crawl-plan-panel',console:'.crawl-console-panel'}},
+    {id:'view-crawl',def:{d:'row',k:['controls',{d:'col',k:['graph',{d:'row',k:['plan','console'],s:[1,1]}],s:[3,2]}],s:[2,3]},sel:{controls:'.left',graph:'.crawl-graph-panel',plan:'.crawl-plan-panel',console:'.crawl-console-panel'}},
     // Author (BE-0263): the editor gets its own dominant pane, controls + steps stack on the left, the
     // screen sits on the right. All four panes are always present (nothing shows/hides like Record's
     // Run-result), so none is optional. controls outweighs steps (3:2, not 1:1): unlike Record/Replay's
@@ -318,7 +320,7 @@ function initTiling(){
     keys.forEach(k=>{
       const g=document.createElement('div');g.className='tile-grip';g.title='drag to move / swap';g.textContent='⠿';
       g.addEventListener('mousedown',e=>{e.preventDefault();pdrag={V,key:k};panel[k].classList.add('tile-dragging');document.body.classList.add('reordering-active');document.body.style.userSelect='none';document.body.style.cursor='grabbing';});
-      panel[k].appendChild(g);
+      panel[k].insertBefore(g,panel[k].firstChild);  // first in flow: the handle reserves its own strip
     });
     views.push(V);
   });
@@ -452,6 +454,7 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
     if(m!=='edit'&&liveActive)auLiveStop();
     // Capture starts fresh with no saved scenario, so codegen has nothing to export there.
     if(m==='capture'){auCodegenReset();$('#au-codegen').disabled=true;}
+    syncViewAddress();
   }
   document.querySelectorAll('.modetab').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
 
@@ -1161,6 +1164,7 @@ initAppearance();
 // before anything below reads it.
 const _returnQuery=takeReturnQuery(()=>sessionStorage,location);
 if(_returnQuery)history.replaceState(null,'','/'+_returnQuery);
+const _bootSearch=location.search;  // read below, after showView('evidence') has written its own address
 const _shared=parseShareQuery(location.search);
 if(_shared)holdShareAddress(location.search);
 // Stats drilldown (BE-0241) and run-set links (BE-0465) still arrive as /?tab=history&runs=…&label=…
@@ -1181,8 +1185,22 @@ if(_shared)holdShareAddress(location.search);
 showView('evidence');
 // An address that names Settings or Admin (?tab=settings&section=ai) opens that screen over the
 // library, so the screen's Back lands on the library.
-const _screen=parseScreenQuery(location.search);
+const _screen=parseScreenQuery(_bootSearch);
 if(_screen)openScreen(_screen.screen,_screen.section,{push:false,detail:!!_screen.section});
+// An address that names a daily view (?tab=run&section=crawl, ?tab=insights&section=usage, ?tab=authoring
+// &mode=edit, ?tab=evidence&kind=crawls, ?tab=trash) opens it. A share link or a run-set link has
+// its own handling above and below, so it is left alone.
+else if(!_shared){
+  const v=parseViewQuery(_bootSearch);
+  if(v){
+    // A hidden entry (Comparison, until two targets exist) is not offered, so the group opens on its first.
+    const entry=v.view&&document.querySelector('[data-group] [data-view="'+v.view+'"]');
+    if(v.view==='evidence'){if(v.kind)showKind(v.kind);}
+    else if(v.view&&!(entry&&entry.hidden))showView(v.view);
+    else showView(v.tab);
+    if(v.mode)document.querySelector('.modetab[data-mode="'+v.mode+'"]')?.click();
+  }
+}
 const _booted=loadConfig({skipOpenFs:true});
 // Following waits for the boot read, which says what org this session acts as.
 if(_shared)_booted.then(()=>followShareLink(_shared));

@@ -23,8 +23,8 @@ Linux 上で動きます。Web UI の決定的なリグレッション網であ�
 | `scenarios/crawl-form.yaml` | Crawl フォームが bind したターゲットと既定の探索予算を持つ |
 | `scenarios/crawl-history.yaml` | evidence ライブラリに並ぶ過去の crawl が画面マップを表示し、未探索のフロンティアが残る crawl には「Continue exploring」を出す。Crawl タブで開くと読み取り専用になる（past-crawl バッジ）。コミット済みの `fixtures/crawl-runs` の run で駆動する |
 | `scenarios/design.yaml` | Admin の Design がデザイントークン契約の全グループ（色、状態、文字、余白、形、モーション）を一覧する |
-| `scenarios/modals.yaml` | config ブラウザと Settings パネルの開閉。AI provider は明示選択が必要（既定なし。選ぶまで Save は拒否される） |
-| `scenarios/config-sources.yaml` | config モーダルが三つのバインド元（`--root` を一覧するファイルブラウザ、Git 指定、バンドルのアップロード）をすべて提示する |
+| `scenarios/modals.yaml` | config のバインド元は Settings にインラインで並ぶ。AI provider は明示選択が必要（既定なし。選ぶまで Save は拒否される） |
+| `scenarios/config-sources.yaml` | Config セクションが三つのバインド元（`--root` を一覧するファイルブラウザ、Git 指定、バンドルのアップロード）をすべて提示する |
 | `scenarios/replay-contract.yaml` | 束ねた config が Replay のピッカーに届く（config → `/api/targets` → `/api/scenarios`） |
 | `scenarios/replay-tools.yaml` | 選択中のシナリオに determinism grade が付き（BE-0145）、codegen が Playwright テストとして書き出し（BE-0137）、readiness パネル（BE-0148）が提示される |
 | `scenarios/record-form.yaml` | Record の Save はシナリオが存在するまで disabled。goal フィールドは入力を受け取る |
@@ -94,7 +94,6 @@ Web UI のコントロールは `data-testid` 属性を持ちます。iOS の ac
 | 外観メニュー（既定は OS 追従。切り替えて戻す） | `appearance.yaml` |
 | サイドバー（Evidence と Run の構成要素を並べ、それ以外の画面には出ない） | `sidebar.yaml` |
 | パネルのリサイズが隣接ペアに閉じる | `panel-resize.yaml` |
-| config モーダルの開閉 | `modals.yaml` |
 | config の 3 ソースの提示（`--root` を一覧するファイルブラウザ、Git 指定、アップロード枠） | `config-sources.yaml` |
 | Settings：既定 provider なし、Save 拒否、選ぶまで provider 固有欄は非表示、model / effort の上書きの提示 | `modals.yaml` |
 | Record フォーム：YAML ができるまで Save と ▶ Run は無効、goal は入力を受け取る | `record-form.yaml` |

@@ -4,38 +4,39 @@
 # panel, because the other siblings kept their small weights while the dragged pair jumped to
 # pixel-scale ones.
 #
-# The Replay view tiles into three columns with default weights [1, 1, 2] → controls 25%, log 25%,
-# report 50%. The web backend reads no geometry, so each panel mirrors its weight share (integer %)
-# into a visually-hidden `*.size.*` readout (serve.js initTiling). We drag the FIRST divider
-# (controls↔log) 100px right and assert report is STILL 50% — under the bug it dropped to ~0.
+# The Replay view tiles into a controls column beside a report-over-log stack (default weights [2, 3]
+# outside, [3, 2] inside) → controls 40%, and within the stack report 60%, log 40%. The web backend reads no geometry, so each panel mirrors its weight share (integer %)
+# into a visually-hidden `*.size.*` readout (serve.js initTiling). We drag the OUTER divider
+# (controls↔stack) right and assert the stack's own split is STILL 60 / 40 — under the bug it dropped to ~0.
 description: >-
-  Panel resize is local — dragging the Replay controls↔log divider redistributes only that pair
-  (controls grows, log shrinks) and leaves the non-adjacent report panel at its 50% share.
+  Panel resize is local — dragging the Replay controls↔stack divider redistributes only that pair
+  (controls grows) and leaves the report and log panels at their 60 / 40 share of the stack.
 scenarios:
   - name: resizing one divider does not break a non-adjacent panel
     description: >-
-      Open Replay, drag the controls↔log divider right, and assert the report panel keeps its
-      50% width share while the dragged pair redistributes between themselves.
+      Open Replay, drag the outer divider right, and assert the report and log panels keep their
+      60 / 40 share of the stack while controls grows.
     steps:
       - tap: { id: nav.run }
       - tap: { id: nav.replay }
       # The tiling layout renders the dividers and size readouts on view show; wait for the
       # divider we're about to drag before grabbing it.
-      - wait: { for: { id: replay.divider.controls-log }, timeout: 5 }
-      # Baseline: the default [1,1,2] weights → 25 / 25 / 50.
+      - wait: { for: { id: replay.divider.n0 }, timeout: 5 }
+      # Baseline: the default weights → controls 40, report 60, log 40.
       - assert:
-          - label: { sel: { id: replay.size.controls }, equals: "25" }
-          - label: { sel: { id: replay.size.log }, equals: "25" }
-          - label: { sel: { id: replay.size.report }, equals: "50" }
-      # Drag the controls↔log divider right: controls should grow and log shrink, their combined
-      # share unchanged. This is a real pointer drag of the divider (a grabbed handle), not a scroll,
+          - label: { sel: { id: replay.size.controls }, equals: "40" }
+          - label: { sel: { id: replay.size.log }, equals: "40" }
+          - label: { sel: { id: replay.size.report }, equals: "60" }
+      # Drag the outer divider right: controls should grow and the stack shrink.
+      # This is a real pointer drag of the divider (a grabbed handle), not a scroll,
       # so it uses `drag` — on web a directional `swipe` is a wheel scroll that would not move it
       # (BE-0227).
-      - drag: { on: { id: replay.divider.controls-log }, direction: right }
+      - drag: { on: { id: replay.divider.n0 }, direction: right }
     expect:
-      # The invariant the bug violated: the non-adjacent report panel is untouched at 50%.
-      - label: { sel: { id: replay.size.report }, equals: "50" }
+      # The invariant the bug violated: the panels inside the stack, not adjacent to the dragged
+      # divider, keep their split.
+      - label: { sel: { id: replay.size.report }, equals: "60" }
+      - label: { sel: { id: replay.size.log }, equals: "40" }
       # The dragged pair did redistribute (also proves the drag wasn't a no-op): controls grew past
-      # its 25% start, log shrank below it. Ranges, not exact values, so the check is viewport-tolerant.
-      - label: { sel: { id: replay.size.controls }, matches: "^(2[6-9]|[345][0-9])$" }
-      - label: { sel: { id: replay.size.log }, matches: "^([0-9]|1[0-9]|2[0-4])$" }
+      # its 40% start. A range, not an exact value, so the check is viewport-tolerant.
+      - label: { sel: { id: replay.size.controls }, matches: "^(4[1-9]|[5-8][0-9])$" }

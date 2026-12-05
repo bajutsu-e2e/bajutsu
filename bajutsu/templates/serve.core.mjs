@@ -14,7 +14,7 @@ import {syncFanOutForm} from './serve.runset.mjs';
 import {loadOrgs} from './serve.orgs.mjs';
 import {loadEvidence, syncShareAddress, syncReviewAccess} from './serve.evidence.mjs';
 import {loadDesign} from './serve.design.mjs';
-import {parseScreenQuery, screenQuery, shareUrl, stashReturnQuery} from './serve.share.mjs';
+import {parseScreenQuery, screenQuery, shareUrl, stashReturnQuery, viewQuery} from './serve.share.mjs';
 import {onCrawlSimChange} from './serve.crawl.mjs';
 import {applyCaptureCapability, authorInit, authorRefresh, syncPlatform, replayCodegen} from './serve.author.mjs';
 
@@ -500,6 +500,7 @@ function showView(name){
   const group=VIEW_GROUP[name]||name;
   if(VIEW_GROUP[name])groupLeaf[group]=name;
   // A daily view replaces a screen the user was on, even when code (not Back) moved them there.
+  closeSheet(true);
   const leavingScreen=activeScreen&&!SCREENS[name];
   if(!SCREENS[name])activeScreen=null;
   sidebarForView(group);
@@ -518,6 +519,7 @@ function showView(name){
   // A section switch inside Insights animates only the section, so the list beside it stays still.
   const shown=$('#view-'+name);if(shown)playEnter(shown,'--motion-view-enter');
   syncShareAddress(name);
+  if(!SCREENS[name])syncViewAddress(name);
   if(name==='evidence')loadEvidence();
   // The boot opens on the library without asking for a config (BE-0554), so a view that runs or
   // edits scenarios asks for one when it is entered with none bound.
@@ -531,6 +533,18 @@ function showView(name){
   if(name==='trash')loadTrash();  // BE-0239: list soft-deleted runs on entry
 }
 document.querySelectorAll('.toptab:not([data-screen]),.subtab').forEach(t=>t.addEventListener('click',()=>showView(t.dataset.view)));
+// Every daily view keeps its selection in the address: the tab, a Run mode or Insights section, the
+// Authoring mode, and Evidence's list (that last one in serve.evidence.mjs, which also carries a run's
+// share link). Written in place, so choosing a tab adds no history entry; Settings and Admin push
+// their own entries (openScreen). `name` defaults to the leaf on screen.
+export function syncViewAddress(name=currentView()){
+  if(activeScreen||name==='evidence')return;
+  const mode=document.querySelector('.modetab.active')?.dataset.mode;
+  const q=viewQuery(name,{mode});
+  if(q)history.replaceState(history.state,'',location.pathname+q);
+}
+// The Authoring mode switch lives in serve.author.mjs, whose setMode calls this once the mode has
+// actually changed (a click, the boot default, or the Capture-unavailable fallback).
 
 // ---- list and detail: the Insights, Settings, and Admin screens ----
 // One entry is selected at a time; aria-selected and the roving tabindex follow it, so the list reads
@@ -572,6 +586,7 @@ wireList($('#view-insights .bj-md-list'),i=>showView(i.dataset.view));
 let screenPrev='evidence';      // the daily view the browser's Back returns to
 let screenUnwinding=false;      // history.go is async: its popstate must not reopen the screen
 let screenWanted=null;          // a section asked for but hidden for now (Orgs before its probe answers)
+const screenSection={};         // the entry each screen last showed, so its tab reopens there rather than on the default
 const screenDepth=()=>(history.state&&history.state.bjScreen)||0;
 function screenItems(screen){return [...$('#view-'+screen).querySelectorAll(':scope>.bj-md-list>.bj-md-item')]}
 // Select `section` on `screen`, or the first visible entry when it is absent or hidden. Returns the
@@ -582,10 +597,13 @@ function selectSection(screen,section){
   const item=wanted&&!wanted.hidden?wanted:items.find(i=>!i.hidden);
   screenWanted=wanted&&wanted.hidden?section:null;
   const chosen=item.dataset.section;
+  screenSection[screen]=chosen;
   items.forEach(i=>markSelected(i,i===item));
+  closeSheet(true);
   $('#view-'+screen).querySelectorAll(':scope>.bj-md-detail>[data-section-panel]').forEach(p=>{p.hidden=p.dataset.sectionPanel!==chosen});
   // The note that settings live in server memory belongs to the entries that hold such values.
   const memnote=$('#setmemnote');if(memnote)memnote.hidden=!(screen==='settings'&&(chosen==='ai'||chosen==='secrets'));
+  if(chosen==='config'&&screen==='settings')enterConfigSection();
   if(chosen==='design')loadDesign();  // BE-0553: the token reference, painted from the live contract
   if(chosen==='orgs')loadOrgs();      // re-fetch so the page reflects an org another admin just changed
   return chosen;
@@ -624,7 +642,7 @@ function leaveScreen(){
 window.addEventListener('popstate',()=>{
   // Drop the address the pop lands on, then re-sync it for the view now shown: showView's own sync ran
   // on the entry this pop discards.
-  if(screenUnwinding){screenUnwinding=false;history.replaceState(null,'',location.pathname);if(!$('#view-evidence').hidden)syncShareAddress('evidence');return}
+  if(screenUnwinding){screenUnwinding=false;history.replaceState(null,'',location.pathname);if(!$('#view-evidence').hidden)syncShareAddress('evidence');else syncViewAddress();return}
   const s=parseScreenQuery(location.search);
   const kept=history.state&&typeof history.state.bjDetail==='boolean'?history.state.bjDetail:!!(s&&s.section);
   if(s){openScreen(s.screen,s.section,{push:false,detail:kept});return}
@@ -632,7 +650,7 @@ window.addEventListener('popstate',()=>{
 });
 document.querySelectorAll('[data-screen]').forEach(b=>b.addEventListener('click',()=>{
   if(activeScreen===b.dataset.screen)return;
-  openScreen(b.dataset.screen,null);
+  openScreen(b.dataset.screen,screenSection[b.dataset.screen]||null);
 }));
 ['settings','admin'].forEach(screen=>wireList($('#view-'+screen).querySelector(':scope>.bj-md-list'),(i,{keyboard}={})=>{
   if(i.classList.contains('is-selected'))return;
@@ -750,7 +768,7 @@ async function switchOrg(slug){
   location.reload();
 }
 // Set the nav's config-name label and reveal the "View" button only when a config is actually bound.
-function setCfgName(text,hasConfig){$('#cfgname').textContent=text;$('#viewcfg').hidden=!hasConfig}
+function setCfgName(text,hasConfig){if(hasConfig)configBound=true;$('#cfgname').textContent=text;$('#viewcfg').hidden=!hasConfig}
 // Running-tool identity badge (BE-0272): "which build of bajutsu am I looking at". Version is
 // always shown once the endpoint answers; commit/branch/dirty are appended only when serve runs
 // from a Git checkout AND the caller may see them — the checkout read is admin-gated, and getJSON's
@@ -787,12 +805,23 @@ async function browseFs(dir){
   $('#fslist').querySelectorAll('li[data-dir]').forEach(li=>li.addEventListener('click',()=>browseFs(li.dataset.dir)));
   $('#fslist').querySelectorAll('li[data-file]').forEach(li=>li.addEventListener('click',()=>chooseConfig(li.dataset.file)));
 }
-function openFs(){openModal($('#fsmodal'));$('#gitcred').value='';loadGitCred();if(fsSourceEnabled)browseFs('');seedComposeFromCurrent()}
-function closeFs(){closeModal($('#fsmodal'))}
-// Settings is a modal over the page, so close it before the dialog that binds a config opens.
-$('#opencfg').addEventListener('click',()=>openFs());
-$('#fsclose').addEventListener('click',closeFs);
-$('#fsmodal').addEventListener('click',e=>{if(e.target===$('#fsmodal'))closeFs()});
+// Binding a config happens on Settings > Config, where the sources sit inline. A view that needs a
+// config and finds none sends the user there; once one binds, that user returns to the view they
+// came from. Someone who navigated to Config themselves stays on it and sees the bound name.
+let configGate=false,gatedFrom=null;
+function openFs(){
+  if(activeScreen==='settings'&&$('#view-settings [data-section="config"]').classList.contains('is-selected'))return;
+  // Leaving the gate lands back on the view that raised it, so re-gating would trap the user (and push
+  // another history entry on every Back): the gate fires once per view until a config actually binds.
+  const from=currentView();
+  if(gatedFrom===from)return;
+  gatedFrom=from;configGate=true;openScreen('settings','config',{detail:true});
+}
+function closeFs(){if(configGate){configGate=false;if(activeScreen)leaveScreen();}}
+// What the Config section reads each time it opens: the credential state, the file browser, and the
+// artifact zones seeded from the bound composition.
+function enterConfigSection(){$('#gitcred').value='';loadGitCred();seedComposeFromCurrent()}
+$('#fsopen').addEventListener('click',()=>{openSheet('fsbrowse','Browse the server');browseFs('')});
 
 
 // ---- Run-history label filter (BE-0404 unit 4) ----
@@ -860,8 +889,78 @@ async function saveGitCred(){
 }
 $('#gitcredsave').addEventListener('click',saveGitCred);
 
+// ---- detail sheet: a panel from the right edge, laid over the content ----
+// One sheet serves every detail view; `name` picks which `data-sheet-panel` it shows. It is laid over
+// the content inside `.bj-sheet-host` (absolute, fixed only at the phone tier), so what is beneath keeps
+// its width, and it closes by its button, Esc, or any change of screen or section.
+function openSheet(name,title){
+  const sh=$('#sheet');
+  sh.querySelectorAll('[data-sheet-panel]').forEach(p=>{p.hidden=p.dataset.sheetPanel!==name});
+  $('#sheet-title').textContent=title;
+  sh.classList.remove('is-leaving');
+  sh.dataset.panel=name;
+  document.documentElement.style.setProperty('--sheet-max',sheetMax()+'px');
+  sh.hidden=false;
+  playEnter(sh,'--motion-view-enter');
+}
+// Closing slides the sheet back out before it is hidden. A reduced-motion setting, a token that turns
+// the animation off, or `immediate` (the screen around it is about to be hidden, so no animationend
+// would fire) hides it at once; a reopen mid-close wins.
+function closeSheet(immediate){
+  const sh=$('#sheet');
+  if(sh.hidden||sh.classList.contains('is-leaving'))return;
+  const finish=()=>{sh.classList.remove('is-leaving');sh.hidden=true;};
+  if(immediate||prefersReducedMotion()||motionOff('--motion-modal-leave')){finish();return;}
+  sh.classList.remove('is-entering');
+  sh.classList.add('is-leaving');
+  sh.addEventListener('animationend',e=>{if(e.target===sh&&sh.classList.contains('is-leaving'))finish()},{once:true});
+}
+$('#sheet-close').addEventListener('click',()=>closeSheet());
+// The sheet's width is the user's to set: drag its left edge, or focus it and use the arrow keys (Home
+// resets). The width is kept in the browser, so the next sheet opens as wide as the last was left.
+const SHEET_W_KEY='bajutsu-sheet-w',SHEET_MIN=320,SHEET_DEFAULT=560;
+// The sheet belongs to the content, so its host is the content pane's own grid cell: the global menu and
+// the left list are outside it. The sheet never grows past the host.
+const sheetBox=()=>{const r=$('#sheet-host').getBoundingClientRect();return {left:r.left,right:r.right}};
+const sheetMax=()=>Math.floor((sheetBox().right-sheetBox().left)*.96);
+function setSheetWidth(px,save=true){
+  const w=Math.max(SHEET_MIN,Math.min(Math.max(SHEET_MIN,sheetMax()),Math.round(px)));
+  document.documentElement.style.setProperty('--sheet-w',w+'px');
+  if(save)try{localStorage.setItem(SHEET_W_KEY,String(w))}catch(e){}
+  return w;
+}
+try{const w=+localStorage.getItem(SHEET_W_KEY);if(w)document.documentElement.style.setProperty('--sheet-w',w+'px');}catch(e){}
+(function(){
+  const grip=$('#sheet-resize');
+  // Pointer events with capture: the drag keeps following the pointer past the window edge or over
+  // other content, and a touch screen drags it too.
+  grip.addEventListener('pointerdown',e=>{
+    if(e.button!==0)return;
+    e.preventDefault();try{grip.setPointerCapture(e.pointerId)}catch{}
+    grip.classList.add('dragging');document.body.style.userSelect='none';document.body.style.cursor='col-resize';
+  });
+  grip.addEventListener('pointermove',e=>{if(grip.hasPointerCapture(e.pointerId))setSheetWidth(sheetBox().right-e.clientX,false)});
+  const end=e=>{
+    if(!grip.hasPointerCapture(e.pointerId))return;
+    grip.releasePointerCapture(e.pointerId);
+    grip.classList.remove('dragging');document.body.style.userSelect='';document.body.style.cursor='';
+    setSheetWidth(sheetBox().right-e.clientX);
+  };
+  grip.addEventListener('pointerup',end);
+  grip.addEventListener('pointercancel',end);
+  grip.addEventListener('dblclick',()=>setSheetWidth(SHEET_DEFAULT));
+  grip.addEventListener('keydown',e=>{
+    const cur=$('#sheet').getBoundingClientRect().width;
+    if(e.key==='ArrowLeft')setSheetWidth(cur+24);
+    else if(e.key==='ArrowRight')setSheetWidth(cur-24);
+    else if(e.key==='Home')setSheetWidth(SHEET_DEFAULT);
+    else return;
+    e.preventDefault();
+  });
+})();
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet();});
+
 // ---- view the loaded config: a structured key/value tree (or the raw YAML) + its Git origin ----
-function closeCfgView(){closeModal($('#cfgviewmodal'))}
 // Toggle between the collapsible structured tree and the raw YAML text.
 function cfgViewMode(raw){
   $('#cfgviewtree').hidden=raw;$('#cfgviewbody').hidden=!raw;
@@ -900,7 +999,7 @@ async function openCfgView(){
   const d=await getJSON('/api/config/content',{error:'request failed'});
   const prov=$('#cfgprov'),tree=$('#cfgviewtree');
   tree.textContent='';
-  if(d.error){prov.hidden=true;$('#cfgviewpath').textContent='';$('#cfgviewbody').textContent=d.error;$('#cfgview-structured').disabled=true;cfgViewMode(true);openModal($('#cfgviewmodal'));return;}
+  if(d.error){prov.hidden=true;$('#cfgviewpath').textContent='';$('#cfgviewbody').textContent=d.error;$('#cfgview-structured').disabled=true;cfgViewMode(true);openSheet('cfgview','Loaded config');return;}
   const p=d.provenance;
   if(p){
     // A Git source: show which commit was materialized (ref → resolved sha), not the opaque cache path.
@@ -914,13 +1013,11 @@ async function openCfgView(){
   if(hasTree)tree.appendChild(cfgNode(null,d.parsed,0));
   $('#cfgview-structured').disabled=!hasTree;
   cfgViewMode(!hasTree);
-  openModal($('#cfgviewmodal'));
+  openSheet('cfgview','Loaded config');
 }
 $('#viewcfg').addEventListener('click',()=>openCfgView());
-$('#cfgviewclose').addEventListener('click',closeCfgView);
 $('#cfgview-structured').addEventListener('click',()=>cfgViewMode(false));
 $('#cfgview-raw').addEventListener('click',()=>cfgViewMode(true));
-$('#cfgviewmodal').addEventListener('click',e=>{if(e.target===$('#cfgviewmodal'))closeCfgView()});
 
 // ---- Claude API key: write-once — shown masked only, never revealed (BE-0136) ----
 let keyState={set:false,masked:''};
@@ -1227,7 +1324,7 @@ async function chooseConfig(path){
   const r=await fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path})});
   const d=await r.json();
   if(d.error){$('#fslist').innerHTML='<li class="muted">'+esc(d.error)+'</li>';return}
-  setCfgName(d.config,true);closeFs();await loadShared();
+  setCfgName(d.config,true);closeSheet();closeFs();await loadShared();
 }
 // From-Git picker (BE-0063): POST the github:… spec; the server materializes the checkout, binds
 // its config, and repoints its cwd there. Errors (a bad spec, a fetch/auth failure) show inline.
@@ -1346,8 +1443,31 @@ export {
   $, setBusy, cancelJob, streamJob, appendLine, esc, setStatus, getJSON, postJSON, startJob,
   FETCH_ERROR, isFetchError, unavailableReason,
   renderGradeBadge, wireDoctor, NARROW_MQ, prefersReducedMotion, motionOff, initAppearance,
-  openModal, closeModal, showView, loadConfig, loadVersion, setCfgName, closeFs,
+  openModal, closeModal, openSheet, closeSheet, showView, loadConfig, loadVersion, setCfgName, closeFs,
   loadShared, loadScenarios, loadSims, refreshAiAvailability, storeGitCred, refreshLegGate,
   restoreRun, purgeRun, wireHistoryList, labelParam, loadLabels, setLabelChoice,
   openScreen, screenSectionsChanged,
 };
+
+// ---- Debug mode: outlines of every element, colored by nesting depth ----
+// An outline (not a border) leaves every size and position alone. The depth is the element's distance
+// from <body>, which a child-combinator chain expresses, so a style sheet built once colors the page
+// without walking the DOM; the hue steps 52 degrees per level, so neighbours differ and 7 levels wrap.
+(function initDebugOutlines(){
+  const KEY='bajutsu-debug-outlines',DEPTHS=24,HUES=7;
+  const hue=d=>Math.round((d%HUES)*360/HUES);
+  const color=d=>`hsl(${hue(d)} 90% 52%)`;
+  let sel='body',css='';
+  for(let d=0;d<DEPTHS;d++){
+    css+=`html.dbg-outlines ${sel}{outline:1px solid ${color(d)};outline-offset:-1px}\n`;
+    sel+='>*';
+  }
+  const st=document.createElement('style');st.id='dbg-outline-style';st.textContent=css;document.head.appendChild(st);
+  const box=$('#dbg-outlines');if(!box)return;
+  const apply=on=>{document.documentElement.classList.toggle('dbg-outlines',on);box.checked=on};
+  let on=false;try{on=localStorage.getItem(KEY)==='1';}catch(e){}
+  apply(on);
+  box.addEventListener('change',()=>{apply(box.checked);try{localStorage.setItem(KEY,box.checked?'1':'0')}catch(e){}});
+  const leg=$('#dbg-legend');
+  if(leg)for(let i=0;i<HUES;i++){const li=document.createElement('li');li.style.borderLeftColor=color(i);li.textContent='depth '+(i+1)+(i===HUES-1?' (then repeats)':'');leg.appendChild(li);}
+})();

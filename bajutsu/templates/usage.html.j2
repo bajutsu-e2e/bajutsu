@@ -24,34 +24,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AI usage &amp; cost</title>
 <style>
-:root { color-scheme: light dark; }
-body { font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
-  margin: 0; padding: 2rem; max-width: 880px; margin: 0 auto; color: #1f2328; background: #ffffff; }
-h1 { font-size: 1.5rem; margin: 0 0 .25rem; }
-h2 { font-size: 1.1rem; margin: 2rem 0 .75rem; border-bottom: 1px solid #d0d7de; padding-bottom: .35rem; }
-.sub { color: #59636e; margin: 0 0 1.5rem; }
-section { margin-bottom: 1.5rem; }
+{% include "_report_base.css" %}
 .totals { display: flex; flex-wrap: wrap; gap: 1.5rem; margin: 0 0 .5rem; }
 .totals .metric { min-width: 7rem; }
 .totals .val { font-size: 1.4rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .totals .lbl { color: #59636e; font-size: .85rem; }
-table { border-collapse: collapse; width: 100%; }
-th, td { text-align: left; padding: .4rem .6rem; border-bottom: 1px solid #d0d7de; vertical-align: top; }
-th { color: #59636e; font-weight: 600; font-size: .85rem; }
-td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-code { background: #f6f8fa; border-radius: 4px; padding: .1rem .35rem; font-size: .85em; }
-.empty { color: #59636e; font-style: italic; }
 .unpriced { color: #59636e; }
-.tag { display: inline-block; border-radius: 4px; padding: .05rem .35rem; font-size: .8em; background: #f6f8fa; color: #59636e; }
+.tag.unpriced { background: #f6f8fa; }
 .trend { width: 100%; height: 120px; }
 .trend polyline { fill: none; stroke: #1a7f37; stroke-width: 2; }
 .trend .axis { stroke: #d0d7de; stroke-width: 1; }
 @media (prefers-color-scheme: dark) {
-  body { color: #e6edf3; background: #0d1117; }
-  h2 { border-color: #30363d; }
-  .sub, .lbl, th, .unpriced { color: #8d96a0; }
-  code, .tag { background: #30363d; }
-  th, td { border-color: #30363d; }
+  .lbl, .unpriced { color: #8d96a0; }
+  .tag.unpriced { background: #30363d; }
   .trend .axis { stroke: #484f58; }
   .trend polyline { stroke: #3fb950; }
 }

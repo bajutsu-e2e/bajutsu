@@ -16,7 +16,7 @@ body>main{grid-column:2;grid-row:3}
 a{color:var(--acc)}
 /* The top bar: two rows. The first holds the toggle, the name and version, the config controls, and the
    appearance menu at the right edge. The second is the global menu. */
-.topbar{grid-column:1/-1;grid-row:1;z-index:10;display:flex;flex-direction:column;align-items:stretch;padding:0;background:var(--bg2);border-bottom:1px solid var(--line);min-width:0}
+.topbar{grid-column:1/-1;grid-row:1;position:relative;z-index:40;display:flex;flex-direction:column;align-items:stretch;padding:0;background:var(--bg2);border-bottom:1px solid var(--line);min-width:0}
 .topline{display:flex;align-items:center;gap:var(--sp-3);min-height:48px;padding:0 var(--sp-4);min-width:0}
 .topbar .brand{font-weight:600;font-size:var(--fs-lg)}
 .ico{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
@@ -52,23 +52,39 @@ a{color:var(--acc)}
 /* The sidebar: the parts of the screen on view, one vertical list. */
 .sidebar{grid-column:1;grid-row:2/4;min-height:0;overflow-y:auto;overflow-x:hidden;background:var(--bg2);border-right:1px solid var(--line);padding:var(--sp-3) var(--sp-2)}
 .subtabs{display:flex;flex-direction:column;gap:var(--sp-1)}
+/* A narrow window shrinks the sidebar to its icons. Hover or keyboard focus restores the full width,
+   laid over the content (the grid column keeps its narrow track), so the screen never reflows. The
+   phone tier below 641px has its own horizontal strip and is left out. */
+@media (min-width:641px) and (max-width:960px){
+  :root{--sb-w:52px}
+  .sidebar{justify-self:start;width:var(--sb-w);z-index:30;transition:width var(--motion-pane,.15s) ease,box-shadow var(--motion-pane,.15s) ease}
+  .sidebar .lbl{display:none}
+  .sidebar:hover,.sidebar:focus-within{width:200px;box-shadow:0 0 0 1px var(--line)}
+  .sidebar:hover .lbl,.sidebar:focus-within .lbl{display:inline}
+}
+
 .subtabs[hidden]{display:none}
-.subtab,.kindtab{display:flex;align-items:center;gap:var(--sp-3);width:100%;min-height:32px;padding:var(--sp-2) var(--sp-3);background:transparent;border:0;border-radius:var(--radius-md);color:var(--mut);font:inherit;text-align:left;white-space:nowrap;cursor:pointer;position:relative}
-.subtab .ico,.kindtab .ico{color:var(--mut)}
-.subtab:hover,.kindtab:hover{background:var(--card)}
+.subtab,.kindtab,.bj-md-item{display:flex;align-items:center;gap:var(--sp-3);width:100%;min-height:32px;padding:var(--sp-2) var(--sp-3);background:transparent;border:0;border-radius:var(--radius-md);color:var(--mut);font:inherit;text-align:left;white-space:nowrap;cursor:pointer;position:relative}
+.subtab .ico,.kindtab .ico,.bj-md-item .ico{color:var(--mut)}
+.subtab:hover,.kindtab:hover,.bj-md-item:hover{background:var(--card)}
 .subtab[hidden]{display:none}
 /* The selected item: a --card fill and an --acc bar on its leading edge. */
-.subtab.active,.kindtab.active{background:var(--card);font-weight:600;color:var(--fg)}
-.subtab.active::before,.kindtab.active::before{content:"";position:absolute;left:calc(-1 * var(--sp-2));top:var(--sp-2);bottom:var(--sp-2);width:3px;border-radius:var(--radius-sm);background:var(--acc)}
-.subtab.active .ico,.kindtab.active .ico{color:var(--fg)}
+.subtab.active,.kindtab.active,.bj-md-item.is-selected{background:var(--card);font-weight:600;color:var(--fg)}
+.subtab.active::before,.kindtab.active::before,.bj-md-item.is-selected::before{content:"";position:absolute;left:calc(-1 * var(--sp-2));top:var(--sp-2);bottom:var(--sp-2);width:3px;border-radius:var(--radius-sm);background:var(--acc)}
+.subtab.active .ico,.kindtab.active .ico,.bj-md-item.is-selected .ico{color:var(--fg)}
 .subtab.disabled{opacity:.5}
 .subtab.disabled:not(.active){cursor:not-allowed}
 .subtab,.kindtab,.cfgbtn{white-space:nowrap}
+/* A button never outgrows its container: it shrinks and truncates its label with an ellipsis. */
+.cfgbtn,.repbtn,.refresh,button.run,button.stop,.yamlhead .savebtn{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-sizing:border-box}
+button.run,button.stop{display:block}
 /* BE-0101: the record/crawl gate banner — an inline "this needs Claude" affordance. */
 .ai-gate{background:var(--bg2);border:1px solid var(--run);color:var(--fg);border-radius:var(--radius-md);padding:.6rem .8rem;margin-bottom:.7rem;font-size:var(--fs-xs);line-height:1.4}
 .ai-gate .link{background:none;border:none;color:var(--acc);font:inherit;font-weight:600;padding:0;cursor:pointer;text-decoration:underline}
 main{flex:1 1 0;min-height:0;overflow:hidden;display:grid;grid-template-columns:var(--rep-left,340px) var(--gw) var(--rep-mid,340px) var(--gw) 1fr;grid-template-rows:1fr;gap:0;padding:1rem;align-items:stretch;--gw:14px}
 main[hidden]{display:none}
+/* Trash is one card, not the multi-pane grid the other views share, so it spans the whole width. */
+#view-trash{grid-template-columns:minmax(0,1fr)}
 /* Evidence library (BE-0554): tiled like Record and Replay (see initTiling); this grid is the layout
    before the tiler mounts. */
 #view-evidence{grid-template-columns:var(--ev-left,380px) var(--gw) minmax(0,1fr) 300px;column-gap:0}
@@ -96,7 +112,6 @@ main[hidden]{display:none}
 .tile-split{display:flex;width:100%;height:100%;min-width:0;min-height:0}
 .tile-row{flex-direction:row}.tile-col{flex-direction:column}
 .tile-split>*{min-width:0;min-height:0}
-.tile-leaf{position:relative;overflow:hidden}
 .tile-divider{flex:0 0 10px;position:relative;z-index:5}
 .tile-row>.tile-divider{cursor:col-resize}.tile-col>.tile-divider{cursor:row-resize}
 .tile-divider::before{content:"";position:absolute;background:var(--line)}
@@ -105,8 +120,42 @@ main[hidden]{display:none}
 .tile-divider:hover::before,.tile-divider.dragging::before{background:var(--acc)}
 .tile-row>.tile-divider:hover::before,.tile-row>.tile-divider.dragging::before{width:3px}
 .tile-col>.tile-divider:hover::before,.tile-col>.tile-divider.dragging::before{height:3px}
-.tile-grip{position:absolute;top:0;left:50%;transform:translateX(-50%);z-index:20;width:2.4rem;height:.95rem;display:flex;align-items:center;justify-content:center;color:var(--mut);background:var(--bg2);border:1px solid var(--line);border-top:none;border-radius:0 0 var(--radius-md) var(--radius-md);cursor:grab;opacity:.45;font-size:var(--fs-xs);line-height:1;user-select:none}
-.tile-grip:hover{opacity:1;color:var(--acc);border-color:var(--acc)}
+/* The panel contract. Every movable panel (.tile-leaf) is built the same way, whatever it holds:
+     handle (the top edge, --panel-pad tall) / content (one column, --panel-pad on the other three sides).
+   One variable sets the spacing, so the top, sides, and bottom match and a change is one edit. The panel
+   never scrolls sideways: it clips the x axis, breaks long words, and shrinks its content to its own
+   width. It is a size container (`panel`), so the reflow rules below follow the panel's width, not the
+   window's, and a panel dragged narrow adapts the same way as a narrow window. The selector is doubled to
+   outrank the per-panel rules (.card, .report, .left) that padded, framed, or scrolled panels each their
+   own way. */
+.tile-root .tile-leaf.tile-leaf{--panel-pad:var(--sp-4);position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;padding:0 var(--panel-pad) var(--panel-pad);border:0;border-radius:0;overflow-x:hidden;overflow-y:auto;overflow-wrap:anywhere;gap:0;container:panel/inline-size}
+/* The space between a panel's blocks is one value too, whatever each panel set for itself before. The
+   handle is not a block: the first one starts right below it. */
+.tile-leaf>:not(.tile-grip)~:not(.sr-only){margin-top:var(--panel-pad)}
+/* A panel is one surface. A card or an empty-state box inside it, at any depth, is not a second frame:
+   it draws no border, background, or corner of its own and adds no padding, so the panel's --panel-pad
+   is the only spacing between its edge and its content. */
+.tile-root .tile-leaf :is(div,pre,ol,ul,section,aside,article):not([class*=dot],[class*=chip],[class*=tag],[class*=badge],[class*=pill],[class*=swatch]){border-radius:0}
+.tile-leaf .card,.tile-leaf .empty,.tile-leaf .evbody{padding:0;border:0;border-radius:0;background:none;box-shadow:none}
+.tile-leaf>:not(.tile-grip){min-width:0;max-width:100%}
+/* Reflow, by mechanism rather than per panel. A row that holds controls wraps instead of squeezing them,
+   a control may shrink below its content and never past the panel, text areas and fields claim the
+   free width of their row, and media and tables fit the panel. */
+.tile-leaf :is(div,nav,header,section,span,label,p,li):has(>button,>input,>select,>textarea){flex-wrap:wrap}
+.tile-leaf :is(button,input,select,textarea,img,video,canvas,iframe,table,pre,svg:not(.ico)){min-width:0;max-width:100%}
+.tile-leaf :is(input:not([type=checkbox],[type=radio]),select,textarea){flex:1 1 9rem}
+.tile-leaf :is(img,video,canvas){height:auto}
+.tile-leaf pre{white-space:pre-wrap;overflow-x:hidden}
+.tile-leaf table{table-layout:fixed;width:100%}
+/* Narrow panel: a row of buttons stacks to full-width buttons, grids drop to one column. */
+@container panel (max-width:15rem){
+  .tile-leaf :is(button,.bj-btn):not(.iconbtn,.refresh){flex:1 1 100%}
+  .tile-leaf :is(.card,div)[style*="grid-template-columns"]{grid-template-columns:1fr!important}
+}
+.tile-grip{position:relative;flex:0 0 auto;align-self:stretch;margin:0 calc(-1*var(--panel-pad,0px));z-index:1;height:var(--panel-grip,var(--sp-5));cursor:grab;font-size:0;line-height:0;user-select:none;touch-action:none}
+/* The same pill as the detail sheet's resize handle (.bj-sheet-resize), laid flat on the panel's top edge. */
+.tile-grip::before{content:"";position:absolute;left:50%;top:calc((var(--panel-grip,var(--sp-5)) - 4px)/2);width:36px;height:4px;margin-left:-18px;border-radius:var(--radius-sm);background:var(--line);transition:background .12s}
+.tile-grip:hover::before,.tile-leaf.tile-dragging .tile-grip::before{background:var(--acc)}
 .tile-leaf.tile-dragging{opacity:.5}
 /* Off-screen but in the layout/accessibility tree: a machine-readable readout (e.g. a tiled
    panel's size %) that a scenario can assert without being visible to a user. */
@@ -368,7 +417,7 @@ iframe{width:100%;height:100%;border:1px solid var(--line);border-radius:var(--r
 .scnlist .sd{color:var(--mut)}
 .left{display:flex;flex-direction:column;gap:1rem;height:100%;min-height:0}
 .left>.card{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
-.left>.card>.panel{flex:1;min-height:0;overflow-y:auto}
+.left>.card>.panel{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden}
 /* Author stacks three cards on the left; an equal split leaves the controls card two rows tall on
    short viewports, scrolling Run/Load out of reach. Size it to its content — the pickers and the
    Load button stay visible; Steps and the YAML editor share the rest.
@@ -414,7 +463,8 @@ iframe{width:100%;height:100%;border:1px solid var(--line);border-radius:var(--r
 .trashacts{margin-left:auto;display:flex;gap:.4rem;flex:0 0 auto}
 .trashacts .cfgbtn{padding:.2rem .6rem;font-size:var(--fs-sm)}
 .yamlpanel{height:100%;min-height:0;display:flex;flex-direction:column}
-.yamlhead{display:flex;align-items:center;gap:.6rem;margin-bottom:.5rem}
+.yamlhead{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .6rem;margin-bottom:.5rem}
+.yamlhead>.muted{flex:1 1 14rem;min-width:0}
 .yamlhead .ttl{font-weight:600}
 .yamlhead .savebtn{margin-left:auto;background:var(--acc);color:var(--on-acc);border:0;border-radius:var(--radius-md);font-weight:700;padding:.35rem .9rem;cursor:pointer}
 .yamlhead .savebtn:disabled{opacity:.4;cursor:default}
@@ -464,7 +514,7 @@ textarea.yaml{flex:1;min-height:0;font-family:ui-monospace,SFMono-Regular,Menlo,
 .yamlhover{position:absolute;z-index:30;max-width:22rem;background:var(--bg2);border:1px solid var(--line);border-radius:var(--radius-md);box-shadow:none;padding:.35rem .55rem;font-size:var(--fs-xs);line-height:1.35;pointer-events:none}
 .yamlhover .hk{font-family:var(--mono);font-weight:700;color:var(--acc)}
 /* Open-config control + its server-side file-browser modal. */
-.cfgbtn{display:inline-flex;align-items:center;gap:var(--sp-2);min-height:32px;background:var(--bg2);border:1px solid var(--line);color:var(--fg);padding:var(--sp-1) var(--sp-4);font:inherit;font-weight:500;border-radius:var(--radius-md);cursor:pointer}
+.cfgbtn{display:inline-block;min-height:32px;background:var(--bg2);border:1px solid var(--line);color:var(--fg);padding:var(--sp-1) var(--sp-4);font:inherit;line-height:22px;font-weight:500;border-radius:var(--radius-md);cursor:pointer}
 .cfgbtn:hover{background:var(--card);border-color:var(--mut)}
 /* The Settings or Admin button of the screen on view. */
 .cfgbtn.active{color:var(--fg);background:var(--card);border-color:var(--acc)}
@@ -547,8 +597,8 @@ textarea.yaml{flex:1;min-height:0;font-family:ui-monospace,SFMono-Regular,Menlo,
 /* From-Git config source (BE-0063), above the local file browser */
 .gitsrc{margin-bottom:.6rem}
 .gitsrclbl{display:block;font-weight:600;font-size:var(--fs-xs);margin-bottom:.35rem}
-.gitsrcrow{display:flex;gap:.5rem}
-.gitsrcrow input{flex:1;background:var(--bg2);border:1px solid var(--line);color:var(--fg);padding:.35rem .55rem;font:inherit;border-radius:var(--radius-md)}
+.gitsrcrow{display:flex;flex-wrap:wrap;gap:.5rem}
+.gitsrcrow input{flex:1 1 12rem;min-width:0;background:var(--bg2);border:1px solid var(--line);color:var(--fg);padding:.35rem .55rem;font:inherit;border-radius:var(--radius-md)}
 .gitsrchint{color:var(--mut);font-size:var(--fs-xs);margin-top:.35rem}
 .gitsrcerr{color:var(--ng);font-size:var(--fs-xs);margin-top:.35rem;word-break:break-word}
 .gitcred{margin-top:.6rem}
@@ -594,7 +644,7 @@ textarea.yaml{flex:1;min-height:0;font-family:ui-monospace,SFMono-Regular,Menlo,
 .keylabel{display:block;font-size:var(--fs-xs);color:var(--mut);margin-bottom:.25rem}
 .keyrow{display:flex;gap:.4rem}
 .keyinput{flex:1;background:var(--bg2);border:1px solid var(--line);color:var(--fg);border-radius:var(--radius-md);padding:.4rem .6rem;font:inherit}
-.keyactions{display:flex;align-items:center;gap:.6rem;margin-top:.7rem}
+.keyactions{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;margin-top:.7rem}
 /* Scenario secrets (BE-0274): one write-once field per declared name, stacked in the list. */
 .scnsecret{margin-top:.85rem}
 .scnsecret:first-child{margin-top:.4rem}
@@ -774,7 +824,7 @@ textarea.yaml{flex:1;min-height:0;font-family:ui-monospace,SFMono-Regular,Menlo,
 .inheritnote{font-size:var(--fs-sm);color:var(--mut);padding:.5rem .8rem;border-bottom:1px solid var(--line)}
 /* That card fills its cell and scrolls its (shadow-DOM report) body, not the page. */
 .statscard{display:flex;flex-direction:column;min-height:0;overflow:hidden}
-.statshost{flex:1;min-height:0;overflow:auto;margin-top:.6rem}
+.statshost{flex:1;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;margin-top:.6rem}
 /* Author is tiled like Record/Replay/Crawl (BE-0263): initTiling owns the layout via the block-level
    <main> + .tile-root, so there is no fixed grid here — the panes resize/split/swap and persist. */
 /* .rec-stack's own grid-template-rows (line 50) was built for Record's log/gutter/yaml triple, whose
@@ -1004,12 +1054,11 @@ main.pane-switching [data-pane]{animation:var(--motion-view-enter) var(--motion-
    back to the list. .is-narrow forces that stacked layout for the design reference page. */
 .bj-md{display:grid;grid-template-columns:minmax(10rem,13rem) minmax(0,1fr);gap:var(--sp-5);min-height:0}
 .bj-md-list{display:flex;flex-direction:column;gap:var(--sp-1);padding-right:var(--sp-4);border-right:1px solid var(--line);overflow-y:auto;min-height:0}
-.bj-md-item{font:inherit;font-weight:600;font-size:var(--fs-sm);text-align:left;background:none;border:0;border-left:2px solid transparent;border-radius:var(--radius-sm);color:var(--mut);padding:var(--sp-2) var(--sp-4);cursor:pointer}
 .bj-md-item[hidden]{display:none}
-.bj-md-item:hover,.bj-md-item.is-hover{color:var(--fg);background:var(--bg2)}
-.bj-md-item.is-selected{color:var(--fg);background:var(--bg2);border-left-color:var(--acc)}
 .bj-md-item:focus-visible,.bj-md-item.is-focus{outline:none;box-shadow:var(--focus-ring)}
-.bj-md-detail{min-width:0;min-height:0;overflow-y:auto}
+.bj-md>.bj-md-list{grid-column:1;grid-row:1}
+.bj-md>.bj-md-detail{grid-column:-2/-1;grid-row:1}
+.bj-md-detail{min-width:0;min-height:0;overflow-y:auto;overflow-x:hidden}
 .bj-md-back{display:none}
 .bj-md.is-narrow{grid-template-columns:1fr}
 .bj-md.is-narrow>.bj-md-list{border-right:0;padding-right:0}
@@ -1021,6 +1070,70 @@ main.pane-switching [data-pane]{animation:var(--motion-view-enter) var(--motion-
   main.bj-md:not(.is-detail)>.bj-md-detail,main.bj-md.is-detail>.bj-md-list{display:none}
   main.bj-md.is-detail .bj-md-back{display:inline-block}
 }
+/* The left list of a list-and-detail screen is the same component as the contextual sidebar Evidence and
+   Run use: a full-height column against the left edge, the same items, and the same shrink to icons in a
+   narrow window with the full width laid over the content on hover. The screen (<main>) therefore spans
+   the page grid from the left edge, and its list takes the place the sidebar would. */
+@media (min-width:641px){
+  main.bj-md{grid-column:1/-1;grid-row:2/4;grid-template-columns:var(--md-list-w,200px) minmax(0,1fr);gap:0;padding:0}
+  main.bj-md>.bj-md-list{position:relative;z-index:30;background:var(--bg2);border-right:1px solid var(--line);padding:var(--sp-3) var(--sp-2);overflow-y:auto;overflow-x:hidden}
+  main.bj-md>.bj-md-detail{padding:1rem}
+}
+@media (min-width:641px) and (max-width:960px){
+  main.bj-md{--md-list-w:52px}
+  main.bj-md>.bj-md-list{justify-self:start;width:52px;transition:width var(--motion-pane,.15s) ease,box-shadow var(--motion-pane,.15s) ease}
+  main.bj-md>.bj-md-list .lbl{display:none}
+  main.bj-md>.bj-md-list:hover,main.bj-md>.bj-md-list:focus-within{width:200px;box-shadow:0 0 0 1px var(--line)}
+  main.bj-md>.bj-md-list:hover .lbl,main.bj-md>.bj-md-list:focus-within .lbl{display:inline}
+}
 /* Settings and Admin: the panels were sized for a modal, so a full screen keeps them to a readable
    measure rather than stretching a form across the window. */
 .bj-md.screen>.bj-md-detail>[data-section-panel]{max-width:48rem}
+
+/* Detail sheet: a panel from the right edge of the content, laid over it so the width beneath never
+   changes. It follows the page hierarchy (global menu > left list > items; content): the sheet belongs to
+   the content, so it is a child of the screen, in a host that shares the detail column's grid cell and
+   clips to it. Its shadow and slide therefore never reach the global menu or the left list, and with no
+   scrim the page stays usable while it is open. */
+.bj-sheet-host{grid-column:-2/-1;grid-row:1;position:relative;z-index:5;min-height:0;overflow:hidden;pointer-events:none}
+.bj-sheet{position:absolute;top:0;right:0;bottom:0;pointer-events:auto;z-index:1;width:var(--sheet-w,560px);max-width:var(--sheet-max,92%);display:flex;flex-direction:column;background:var(--card);border-left:1px solid var(--line);box-shadow:none}
+.bj-sheet[hidden]{display:none}
+.bj-sheet.is-entering{animation:bj-sheet-in var(--motion-modal,.18s) var(--motion-ease,ease) both}
+@keyframes bj-sheet-in{from{transform:translateX(100%)}to{transform:none}}
+.bj-sheet.is-leaving{animation:bj-sheet-out var(--motion-modal,.18s) var(--motion-ease,ease) both}
+@keyframes bj-sheet-out{from{transform:none}to{transform:translateX(100%)}}
+.bj-sheet-head{display:flex;align-items:center;gap:var(--sp-3);padding:var(--sp-3) var(--sp-4);border-bottom:1px solid var(--line)}
+.bj-sheet-title{font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bj-sheet-close{margin-left:auto;background:none;border:0;color:var(--mut);font-size:var(--fs-lg);cursor:pointer}
+.bj-sheet-close:hover{color:var(--fg)}
+.bj-sheet-body{flex:1;min-height:0;display:flex;flex-direction:column;padding:var(--sp-4);overflow:hidden}
+.bj-sheet-panel{flex:1;min-height:0;display:flex;flex-direction:column}
+.bj-sheet-panel[hidden]{display:none}
+.bj-sheet-panel .cfgviewtoggle{align-self:flex-start;margin:0 0 var(--sp-3)}
+@media (prefers-reduced-motion:reduce){.bj-sheet.is-entering,.bj-sheet.is-leaving{animation:none}}
+.bj-sheet-resize{position:absolute;top:0;bottom:0;left:-5px;width:14px;cursor:col-resize;z-index:1;touch-action:none}
+/* A short pill in the middle of the edge says the edge can be dragged, before the pointer is on it. */
+.bj-sheet-resize::before{content:"";position:absolute;top:50%;left:5px;width:4px;height:36px;margin-top:-18px;border-radius:var(--radius-sm);background:var(--line);transition:background .12s}
+.bj-sheet-resize:hover::before,.bj-sheet-resize:focus-visible::before,.bj-sheet-resize.dragging::before{background:var(--acc)}
+.bj-sheet-resize::after{content:"";position:absolute;top:0;bottom:0;left:6px;width:1px;background:transparent;transition:background .12s}
+.bj-sheet-resize:hover::after,.bj-sheet-resize:focus-visible::after,.bj-sheet-resize.dragging::after{width:3px;left:5px;background:var(--acc)}
+.bj-sheet-resize:focus-visible{outline:none}
+@media (max-width:640px){.bj-sheet-resize{display:none}}
+@media (max-width:640px){.bj-sheet{position:fixed;top:0;right:0;bottom:0;width:100%;max-width:100%}}
+
+/* Debug mode: layout outlines. The per-depth rules are generated by serve.core.mjs (initDebugOutlines). */
+.dbg-legend{list-style:none;margin:var(--sp-3) 0 0;padding:0;display:flex;flex-wrap:wrap;gap:var(--sp-2)}
+.dbg-legend li{font-size:var(--fs-xs);padding:var(--sp-1) var(--sp-3);background:var(--bg2);border-left:4px solid}
+
+/* Insights and Trash show their content flat: the report or list sits on the page itself, with no card
+   frame, corner, or extra padding around it (the screen already pads its detail pane). */
+#view-insights .card.statscard,#view-trash .card.statscard{border:0;border-radius:0;background:none;padding:0;box-shadow:none}
+#view-insights .history li,#view-trash .history li{border-radius:0}
+
+/* A section header row always aligns its parts to the top: the title, its note, and its buttons share one
+   top edge, so a row that wraps (or holds a taller button) never floats the title to the middle. Any
+   element whose class names a head (.yamlhead, .crawlhead, .mdetailhead, ...) takes the rule, so a new
+   header needs no edit here. */
+div:is([class*=head],.planhd),header:is([class*=head],.planhd),.evlib .hhead{align-items:flex-start}
+/* Fields that take typed text keep their rounded corners wherever they sit. */
+.tile-root .tile-leaf :is(textarea,input:not([type=checkbox],[type=radio])){border-radius:var(--radius-md)}

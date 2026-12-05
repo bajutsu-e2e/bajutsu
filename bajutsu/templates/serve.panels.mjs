@@ -412,7 +412,8 @@ document.addEventListener('bajutsu:theme',()=>{
 // Render a self-contained report page (no scripts, no relative assets) into a host's shadow root so
 // its inline CSS stays isolated — only retarget its :root/body rules to :host. Reusing the host's
 // shadow root is idempotent, so a refresh replaces the previous content in place. Shared by the Stats
-// (BE-0102) and Coverage (BE-0146) dashboards; the richer setReport keeps its own script-aware path.
+// (BE-0102), Flaky, Usage, and Coverage (BE-0146) dashboards, which share one column width
+// (`_report_base.css`); the richer setReport keeps its own script-aware path.
 // Attach (or reuse) the host's shadow root, set its content, and drop any light-DOM `.empty`
 // placeholder. Once anything is rendered into the shadow — a report, a stats/coverage dashboard, OR
 // an error message — the stale placeholder still reads as the host's text (accessibility / the
@@ -423,16 +424,11 @@ function setShadowContent(host,inner){
   host.querySelectorAll(':scope>.empty').forEach(e=>e.remove());
   return sh;
 }
-function renderReportInShadow(host,html,opts){
+function renderReportInShadow(host,html){
   const doc=new DOMParser().parseFromString(html,'text/html');
   const css=((doc.querySelector('style')||{}).textContent||'').replace(/:root/g,':host')
     .replace(/(^|[\s,>}])body([\s{])/g,'$1:host$2');
-  // The standalone report centers its body at max-width:880px via `margin:0 auto`; inside the
-  // full-width serve card the text dashboards (Stats/Flaky/Usage) read better pinned to the left.
-  // An outer stylesheet rule can't override a shadow-tree `:host` declaration, so append the
-  // left-align here — same tree scope, later in source order, so it wins on the report's margin.
-  const extra=opts&&opts.leftAlign?'\n:host{margin-left:0;margin-right:auto}':'';
-  setShadowContent(host,`<style>:host{display:block}\n${css}${extra}</style>${doc.body.innerHTML}`);
+  setShadowContent(host,`<style>:host{display:block}\n${css}</style>${doc.body.innerHTML}`);
 }
 // ---- Triage (BE-0147): diagnose a failed run in the browser. The heuristic agent is the default
 // and fully deterministic; Claude is opt-in and only investigates — no LLM ever decides pass/fail.
@@ -541,7 +537,7 @@ async function loadStats(){
   // shadow root so a failed refresh replaces the stale dashboard instead of leaving it on screen.
   try{const r=await fetch('/stats'+labelParam('?'));if(!r.ok)throw 0;html=await r.text();}
   catch(e){setShadowContent(host,'<div style="color:#6e6e73;font-style:italic">stats unavailable</div>');return;}
-  renderReportInShadow(host,html,{leftAlign:true});
+  renderReportInShadow(host,html);
 }
 // Flaky (BE-0220): fetch the self-contained flaky-scenario panel and render it into a shadow root,
 // the same isolation as loadStats. The ranking stays server-side (/flakiness over the run history);
@@ -551,7 +547,7 @@ async function loadFlaky(){
   let html;
   try{const r=await fetch('/flakiness'+labelParam('?'));if(!r.ok)throw 0;html=await r.text();}
   catch(e){setShadowContent(host,'<div style="color:#6e6e73;font-style:italic">flaky scenarios unavailable</div>');return;}
-  renderReportInShadow(host,html,{leftAlign:true});
+  renderReportInShadow(host,html);
 }
 // Usage (BE-0195): fetch the self-contained AI usage/cost dashboard and render it into a shadow root,
 // the same isolation as loadStats. Aggregation stays server-side (/usage over the ledger); the view
@@ -561,7 +557,7 @@ async function loadUsage(){
   let html;
   try{const r=await fetch('/usage');if(!r.ok)throw 0;html=await r.text();}
   catch(e){setShadowContent(host,'<div style="color:#6e6e73;font-style:italic">usage unavailable</div>');return;}
-  renderReportInShadow(host,html,{leftAlign:true});
+  renderReportInShadow(host,html);
 }
 // ---- Trash view (BE-0239): soft-deleted runs (regular + crawl share the trash), each restorable or,
 // for an admin, permanently deletable. Restore/purge key on the id alone, so one /api/runs route
