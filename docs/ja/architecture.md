@@ -139,7 +139,7 @@ flowchart TB
 | `common/lint.py` | シナリオ linter と JSON Schema 生成です（`lint` / `schema` コマンド）。 | [cli](cli.md) |
 | `common/target_lint.py` | `lint --config --target` です。run と同じステップ・設定・前提条件のチェックを、デバイスなしでターゲットごとに行います（BE-0467）。 | [cli](cli.md) |
 | `analysis/` | 実機も AI も使わない読み取り専用の助言的分析パッケージです（BE-0257）。CI を止めません。`audit` は決定性・フレーキネス監査です（BE-0049）。`coverage` はシナリオの id 名前空間カバレッジです（BE-0050）。`impact` は、diff から影響ステップを選ぶテスト影響分析です（BE-0321）。`stats` は集計 run 統計ダッシュボードです（BE-0102）。`flakiness` はクロスランのフレーキネスランキングです（BE-0220）。`trace.py` は `trace` タイムラインで、`bajutsu trace` コマンドの本体です。それぞれの Typer コマンドは `cli/`（機能ごとに 1 ファイル）にあります。 | [cli](cli.md) |
-| `cli/` | Typer アプリの組み立てです。各機能自身の CLI（`run`/`crawl`/`record`/`repl`/`triage`/`mcp`/`codegen`/`serve`/`analysis`）と、機能を持たない `commands/`（`doctor`/`lint`/`schema`/`config`/`report`/`runner`）、`.env` ローダ（`dotenv.py`）をマウントします。 | [cli](cli.md) |
+| `cli/` | Typer アプリの組み立てです。各機能自身の CLI（`run`/`crawl`/`record`/`repl`/`triage`/`mcp`/`codegen`/`serve`/`analysis`）と、機能を持たない `commands/`（`bundle`/`config`/`doctor`/`lint`/`report`/`runner`/`schema`）、`.env` ローダ（`dotenv.py`）をマウントします。 | [cli](cli.md) |
 | `common/screenshots.py` | AI 経路が共有するスクリーンショット取得 + ピクセル座標のヘルパ（`screenshot_bytes`、`png_size`、`fraction`、BE-0246） | [recording](recording.md) |
 | `common/handoff/` | 人手介在ハンドオフの契約です（Tier 1、BE-0179）。transport 中立なリクエスト/レスポンスを定め、`record`（端末の stdin）と `serve`（SSE）が同じように実装します。 | [recording](recording.md) |
 | `common/deprecations.py` | 改名済みのオーサリング/CLI 表記への一度きりの非推奨通知（`warn_once`）と、廃止済み表記への明示的な拒否（`reject_renamed_key`） | — |
@@ -859,7 +859,7 @@ iOS 側の対になるジョブ `pool (xcuitest)` は、Simulator を 2 台起�
 
 #### CLI、`serve`、codegen
 
-- CLI：`run` / `doctor` / `audit` / `coverage` / `impact` / `stats` / `flakiness` / `export` / `trace` / `report` / `triage` / `record` / `crawl` / `repl` / `codegen` / `approve` / `serve` / `mcp` / `worker` / `lint` / `schema` / `config` / `runner`。
+- CLI：`run` / `doctor` / `audit` / `coverage` / `impact` / `stats` / `flakiness` / `export` / `trace` / `report` / `triage` / `record` / `crawl` / `repl` / `codegen` / `approve` / `serve` / `mcp` / `worker` / `lint` / `schema` / `config` / `runner` / `bundle`。
   - `record` と `crawl` が Tier 1 の AI オーサリング経路で、alert guard を伴います。
   - `repl` は、その隣に並ぶ、AI を使わない手動シェルです（BE-0423）。
   - `repl --attach`（BE-0455、ローカルの iOS Simulator 限定）は、この手動シェルを、すでに動いている target アプリへ erase もインストールも再起動もせずに接続します。オペレータは、すでに見ていたその画面をそのまま調べられます。動いていないアプリは起動しますが、そのときも erase やインストールはしません。
