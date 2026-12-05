@@ -46,6 +46,35 @@ function screenQuery(screen,section){
   return '?'+q.toString();
 }
 
+// The selection a daily view names: ?tab=run&section=crawl, ?tab=insights&section=usage,
+// ?tab=authoring&mode=edit, ?tab=evidence&kind=crawls, ?tab=trash. Only the shape is checked; a leaf
+// the page does not offer (Comparison with one target) falls back at the call site. A share link
+// (?tab=evidence&run=…) is read by parseShareQuery, which runs first, so this one never meets it.
+const LEAVES={run:['replay','record','crawl'],insights:['stats','flaky','coverage','metrics','usage']};
+const MODES=['capture','edit','enrich'],KINDS=['runs','crawls'];
+function parseViewQuery(search){
+  const q=new URLSearchParams(search);
+  const tab=q.get('tab')||'';
+  if(LEAVES[tab]){
+    const section=q.get('section')||'';
+    return {tab,view:LEAVES[tab].includes(section)?section:null,kind:null,mode:null};
+  }
+  if(tab==='authoring'){const m=q.get('mode')||'';return {tab,view:'authoring',kind:null,mode:MODES.includes(m)?m:null}}
+  if(tab==='evidence'){const k=q.get('kind')||'';return {tab,view:'evidence',kind:KINDS.includes(k)?k:null,mode:null}}
+  if(tab==='trash')return {tab,view:'trash',kind:null,mode:null};
+  return null;
+}
+// The address a leaf view holds, or null for one with no daily address (Settings and Admin keep theirs).
+const TAB_OF={replay:'run',record:'run',crawl:'run',stats:'insights',flaky:'insights',coverage:'insights',metrics:'insights',usage:'insights',authoring:'authoring',trash:'trash'};
+function viewQuery(view,{mode}={}){
+  const tab=TAB_OF[view];
+  if(!tab)return null;
+  const q=new URLSearchParams({tab});
+  if(LEAVES[tab])q.set('section',view);
+  if(tab==='authoring'&&mode)q.set('mode',mode);
+  return '?'+q.toString();
+}
+
 function shareQuery({run,scenario,step,org,compare}){
   const q=new URLSearchParams({tab:'evidence',run});
   if(scenario)q.set('scenario',scenario);
@@ -74,4 +103,4 @@ function takeReturnQuery(storage,{pathname,search}){
   return stored&&stored.startsWith('?')&&pathname==='/'&&!search?stored:null;
 }
 
-export {parseGroupQuery, parseScreenQuery, parseShareQuery, screenQuery, shareQuery, shareUrl, stashReturnQuery, takeReturnQuery};
+export {parseGroupQuery, parseScreenQuery, parseShareQuery, parseViewQuery, viewQuery, screenQuery, shareQuery, shareUrl, stashReturnQuery, takeReturnQuery};

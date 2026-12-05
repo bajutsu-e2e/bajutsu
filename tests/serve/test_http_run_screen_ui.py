@@ -72,7 +72,7 @@ def _screen(index: str, name: str) -> str:
     return found.group(0)
 
 
-def test_settings_holds_the_four_entries(tmp_path: Path) -> None:
+def test_settings_holds_its_entries(tmp_path: Path) -> None:
     (index,) = _fetch_many(tmp_path, "/")
     assert 'id="settingsmodal"' not in index  # a screen now, not a dialog
     settings = _screen(index, "settings")
@@ -80,16 +80,18 @@ def test_settings_holds_the_four_entries(tmp_path: Path) -> None:
         "config",
         "ai",
         "secrets",
-        "orgs",
+        "debug",
     ]
-    for testid in ("nav.open-config", "nav.view-config", "orgs.host"):
+    # The config sources sit inline on the Config panel: no button opens a dialog for them.
+    for testid in ("nav.view-config", "config.git-spec", "upload.drop"):
         assert f'data-testid="{testid}"' in settings
+    assert "nav.open-config" not in settings
 
 
 def test_admin_holds_server_and_design(tmp_path: Path) -> None:
     (index,) = _fetch_many(tmp_path, "/")
     admin = _screen(index, "admin")
-    assert re.findall(r'data-section="([a-z-]+)"', admin) == ["server", "design"]
+    assert re.findall(r'data-section="([a-z-]+)"', admin) == ["server", "design", "orgs"]
     for testid in ("admin.serverinfo-rows", "admin.panel-design"):
         assert f'data-testid="{testid}"' in admin
     # The theme system is gone: no picker, no editor, no drop-in theme manifest.

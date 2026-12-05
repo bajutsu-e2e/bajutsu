@@ -37,11 +37,11 @@ def _fetch(tmp_path: Path, route: str) -> str:
 
 
 def test_orgs_tab_and_panel_ship_with_the_tab_hidden(tmp_path: Path) -> None:
-    # Orgs is a Settings entry (BE-0555), not a top tab.
+    # Orgs is an Admin entry, not a top tab.
     text = _fetch(tmp_path, "/")
     assert 'data-section="orgs"' in text
-    assert 'data-testid="settings.tab-orgs" hidden' in text  # revealed only by a list answer
-    assert 'data-testid="settings.panel-orgs"' in text
+    assert 'data-testid="admin.tab-orgs" hidden' in text  # revealed only by a list answer
+    assert 'data-testid="admin.panel-orgs"' in text
     assert 'data-view="orgs"' not in text
     assert 'data-testid="orgs.host"' in text  # the client-rendered list host
 

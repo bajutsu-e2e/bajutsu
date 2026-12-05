@@ -31,7 +31,10 @@ let drawnRuns='',drawnCrawls='';
 let address='';
 function holdShareAddress(search){address=search}
 function syncShareAddress(view){
-  if(view==='evidence'){if(address)history.replaceState(null,'',location.pathname+address);return}
+  // With no run open the address still names the list on show: ?tab=evidence, plus kind=crawls.
+  if(view==='evidence'){
+    if(!address&&new URLSearchParams(location.search).get('tab')==='history')return;  // a drilldown link keeps its own address
+    history.replaceState(null,'',location.pathname+(address||'?tab=evidence'+(lib.kind==='crawls'?'&kind=crawls':'')));return}
   if(new URLSearchParams(location.search).get('tab')==='evidence')history.replaceState(null,'',location.pathname);
 }
 function setAddress(spot){
@@ -498,7 +501,7 @@ function initEvidence(){
   document.querySelectorAll('#sidebar .kindtab').forEach(b=>b.addEventListener('click',()=>{
     setKind(b.dataset.kind);lib.selected=null;lib.compare=null;lib.spot=null;
     // A crawl has no share URL, so the run the address named leaves with the run list.
-    address='';syncShareAddress('other');
+    address='';syncShareAddress('evidence');
     $('#ev-report').innerHTML=`<div class="empty">Pick a ${b.dataset.kind==='runs'?'run to read its report':'crawl to see its screen map'} here.</div>`;
     renderActions();
   }));
@@ -542,4 +545,6 @@ function initEvidence(){
   setInterval(()=>{if(!$('#view-evidence').hidden)loadEvidence()},4000);
 }
 
-export {loadEvidence, initEvidence, holdShareAddress, syncShareAddress, followShareLink, setDrilldown, syncReviewAccess};
+// Open the list a ?kind= link names (before any run is chosen).
+function showKind(kind){setKind(kind);syncShareAddress('evidence')}
+export {showKind, loadEvidence, initEvidence, holdShareAddress, syncShareAddress, followShareLink, setDrilldown, syncReviewAccess};
