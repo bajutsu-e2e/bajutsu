@@ -89,7 +89,7 @@ function openMembership(slug) {
 // non-array answer still hides the tab: the flag was read at boot and a role can change under it,
 // and the server, not the page, stays the authority on what this caller may see.
 async function loadOrgs() {
-  const tab = document.querySelector('#view-settings [data-section="orgs"]');
+  const tab = document.querySelector('#view-admin [data-section="orgs"]');
   const blocked = unavailableReason('orgs');
   const list = blocked ? null : await getJSON('/api/orgs', null);
   const allowed = Array.isArray(list);
