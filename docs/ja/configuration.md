@@ -645,7 +645,7 @@ defaults:
 
 **route** は、ターゲットが動く宛先の種類です。設定の対応表と同じ名前を使います
 （[BE-0467](../../roadmaps/BE-0467-environment-specific-settings/BE-0467-environment-specific-settings-ja.md)）。
-route は `--backend`、`--udid`、ターゲットの `deviceProvider` で決まります。iOS のターゲットは、Simulator なら `ios-simulator`、
+route は `--backend`、`--udid`、コマンドが従う `worker.yaml` の `environment`（[マシンが実行できるもの](#マシンが実行できるもの設定の外be-0450)）で決まります。iOS のターゲットは、Simulator なら `ios-simulator`、
 AWS Device Farm のホストがアプリを入れて起動済みにした Simulator なら `ios-managed-simulator`
 （[BE-0557](../../roadmaps/BE-0557-devicefarm-ios-simulator/BE-0557-devicefarm-ios-simulator-ja.md)）、実機なら `ios-device`、WebDriver のエンドポイントなら `ios-live` で動きます。Android のターゲットは、
 `runsOn.android.kind` に応じて `android-emulator` か `android-device` で動きます。`routes: [android]` も

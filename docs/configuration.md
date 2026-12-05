@@ -856,8 +856,9 @@ and data expansion. A `${row.*}` token in `tags` then gives each data row its ow
 
 A *route* is the kind of destination a target runs on. The names are those of the settings support
 table ([BE-0467](../roadmaps/BE-0467-environment-specific-settings/BE-0467-environment-specific-settings.md)).
-The `--backend` and `--udid` flags and the target's `deviceProvider` decide the route. An iOS target
-runs on one of four routes:
+The `--backend` and `--udid` flags and the `environment` of the `worker.yaml` the command runs under
+([what a machine can run](#what-a-machine-can-run-outside-the-config-be-0450)) decide the route. An
+iOS target runs on one of four routes:
 
 - `ios-simulator` on a Simulator
 - `ios-managed-simulator` on a Simulator an AWS Device Farm host booted with the app installed
