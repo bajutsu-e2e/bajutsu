@@ -35,7 +35,7 @@ Three parts decide what a screen of the Web UI looks like and does.
 - CSS class names decide the hierarchy, such as `setsection`, `setlabel`, and `yamlhead`.
 - Listeners in the ES modules decide what each part does. `serve.core.mjs` alone holds 53 calls to `addEventListener`.
 
-A listener finds its part by an id or a test id. The HTML must keep that id in sync.
+A listener finds its part by an id or a test id. The HTML must keep that id unchanged.
 
 Moving a button into another group means editing the template and a CSS rule. A handler's selector may need an edit too. The three edits share no description. Nothing checks that they agree.
 
@@ -50,7 +50,7 @@ A layout file closes the gap. It states the hierarchy once. The design system de
 The item has succeeded when three observations hold:
 
 - Moving a group to another section, or reordering a screen's sections, edits the layout file alone.
-- A name in the file that matches no catalog component or handler fails a test. It also fails the server at start.
+- A name in the file that matches no catalog component or handler fails a test.
 - The Settings, Admin, and Insights screens have no hand-written section markup left in `serve.html.j2`.
 
 ## Detailed design
@@ -63,7 +63,7 @@ The layout names four levels of information. A fifth node keeps markup that has 
 |---|---|---|---|
 | `screen` | One address, such as `?tab=settings` | Sections | Frame, address, list-and-detail arrangement |
 | `section` | One entry of the screen's left list, with its region | Groups | List entry, region heading, role-based visibility |
-| `group` | Related components under one subtitle | Components | Spacing, top-aligned header, wrapping when narrow |
+| `group` | Related components under one subtitle | Components, and one level of groups | Spacing, top-aligned header, wrapping when narrow |
 | `component` | One catalog entry, chosen by `use` | Nothing | The component's own markup and tokens |
 | `slot` | A block of existing HTML kept during migration | Nothing | Its place in the group |
 
@@ -99,7 +99,7 @@ Every node takes the following fields.
 | Field | Meaning |
 |---|---|
 | `id` | A name unique within its parent. The path of ids forms the default test id. |
-| `testid` | An explicit test id. It overrides the path, so a node keeps the id tests use. |
+| `testid` | An explicit test id. It overrides the path, so a node keeps the id tests use. Validation fails a layout whose rendered test ids repeat within a screen, so no selector matches two nodes. |
 | `title`, `icon` | The heading and the list icon of a screen, a section, or a group. |
 | `use`, `props` | The catalog component and the values its render function takes. |
 | `when` | The name of a predicate that decides whether the node shows. |
@@ -110,7 +110,7 @@ Every node takes the following fields.
 The file never contains code. A `when` value and an `on` value are names. The browser looks each name up in a registry.
 
 - The **action registry** maps a name such as `config.view-bound` to a function. A module registers an action with `registerAction(name, fn)`. The function receives the node, its element, and the page's shared state. The function keeps owning that state.
-- The **predicate registry** maps a name such as `role-admin` to a function that returns a Boolean. Today the role checks sit in scattered conditions. They move behind these names.
+- The **predicate registry** maps a name such as `role-admin` to a function that returns a Boolean. Today the role checks sit in scattered conditions. They move behind these names. A predicate decides what the page shows. The server keeps enforcing roles on every route, and it refuses the action of a hidden node. The server ships the whole tree. The browser hides the nodes a predicate rules out, as the role checks do today.
 
 A name in the file that its registry lacks is an error. A Node.js test imports the modules and compares the names in the file with the registries. This repository already runs Node.js tests for `serve.share.mjs`.
 
