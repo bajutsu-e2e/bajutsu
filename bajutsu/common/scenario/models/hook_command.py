@@ -55,7 +55,13 @@ HookPlatform = Literal["ios", "android", "web", "fake"]
 # environment. Spelled here because the scenario models may not import `capability`, whose
 # `settings_support.Route` lists the same names; a test keeps the two in step.
 HookRoute = Literal[
-    "ios-simulator", "ios-device", "ios-live", "android-emulator", "android-device", "web"
+    "ios-simulator",
+    "ios-managed-simulator",
+    "ios-device",
+    "ios-live",
+    "android-emulator",
+    "android-device",
+    "web",
 ]
 HOOK_ROUTES: tuple[str, ...] = get_args(HookRoute)
 
@@ -74,7 +80,7 @@ def route_names(routes: Iterable[str]) -> set[str]:
 # The routes each platform can run on, which the load check on a target's own condition reads to
 # refuse a `routes` that names none of its owner's. `fake` has no route at all.
 PLATFORM_ROUTES: dict[HookPlatform, tuple[HookRoute, ...]] = {
-    "ios": ("ios-simulator", "ios-device", "ios-live"),
+    "ios": ("ios-simulator", "ios-managed-simulator", "ios-device", "ios-live"),
     "android": ("android-emulator", "android-device"),
     "web": ("web",),
     "fake": (),

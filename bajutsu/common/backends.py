@@ -300,7 +300,7 @@ def capabilities_for_run(
 ) -> frozenset[str]:
     """The capability set for one run, narrowing the static set to the run's device target (BE-0238).
 
-    `capabilities_for` returns a backend's *static* capabilities. Two XCUITest device targets and
+    `capabilities_for` returns a backend's *static* capabilities. Three XCUITest device targets and
     the web backend narrow it, each so preflight (BE-0082) skips an unrunnable scenario up front
     instead of failing late:
 
@@ -318,6 +318,9 @@ def capabilities_for_run(
       cannot reach a physical device), the
       same fail-fast the permission preconditions already get in the XCUITest lifecycle (Unit 1). This
       keys on config (`deviceType`), which a udid spec cannot express, so it stays an `eff` check.
+    - **A Simulator a `devicefarm-host` provider manages** (BE-0557) keeps the simctl families a
+      proof of concept verified on Device Farm's host and loses the rest: `simctl pbcopy` crashed
+      there, and the others no scenario has yet exercised.
 
     A web target that names a device preset in `runsOn.browser.emulate` loses `viewportResize`
     (BE-0528): a preset sets `is_mobile`, so the page's own viewport meta tag can set the layout
@@ -333,6 +336,7 @@ def capabilities_for_run(
     """
     # Lazy import: `bajutsu.common.config` imports this module (`resolve` -> `platform_of`), so a top-level
     # import would close the cycle. By call time config is fully loaded.
+    from bajutsu.common.capability.worker_capability import DEVICEFARM_HOST
     from bajutsu.common.config import xcuitest_targets_real_device
     from bajutsu.common.config.effective import WebConfig
 
@@ -353,6 +357,8 @@ def capabilities_for_run(
             return capabilities_for_route("ios-live")
         if xcuitest_targets_real_device(eff):
             return capabilities_for_route("ios-device")
+        if provider is not None and provider.kind == DEVICEFARM_HOST:
+            return capabilities_for_route("ios-managed-simulator")
     web = eff.platform_config
     if actuator == "playwright" and isinstance(web, WebConfig):
         from bajutsu.common.drivers.playwright import PlaywrightDriver
@@ -381,6 +387,16 @@ def capabilities_for_route(route: str) -> frozenset[str]:
     """
     if route == "ios-simulator":
         return capabilities_for("xcuitest")
+    if route == "ios-managed-simulator":
+        # Each one a later manual run verifies on the host moves back in (BE-0557). The device and
+        # its build belong to the provider, so it cannot share the device with a second build either.
+        return capabilities_for("xcuitest") - {
+            base.Capability.DC_CLIPBOARD,
+            base.Capability.DC_BACKGROUND,
+            base.Capability.DC_FOREGROUND,
+            base.Capability.DC_CLEAR_KEYCHAIN,
+            base.Capability.DEVICE_GROUP,
+        }
     if route == "ios-live":
         from bajutsu.common.drivers.xcuitest_live import XcuitestLiveDriver
 

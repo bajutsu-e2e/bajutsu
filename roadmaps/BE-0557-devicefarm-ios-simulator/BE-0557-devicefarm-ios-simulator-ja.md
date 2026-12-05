@@ -7,8 +7,9 @@
 |---|---|
 | 提案 | [BE-0557](BE-0557-devicefarm-ios-simulator-ja.md) |
 | 提案者 | [@paihu](https://github.com/paihu) |
-| 状態 | **承認済み** |
+| 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0557") |
+| 実装 PR | [#2755](https://github.com/bajutsu-e2e/bajutsu/pull/2755)（単位 4、5） |
 | トピック | Device-cloud execution |
 <!-- /BE-METADATA -->
 
@@ -311,11 +312,20 @@ Device Farm で走らせたいオペレーターは、そのプラットフォ�
 - [ ] 単位1：kind から `DEVICE_TYPE` の条件を導き、submitter の pool を検査する
 - [ ] 単位2：Simulator の run 向けに `ios_test_host` と Simulator の確認を生成する
 - [ ] 単位3：Simulator 用の runner とアプリをパッケージにし、アップロードのキーに kind を加える
-- [ ] 単位4：XCUITest の Simulator ルートが provider の準備状況の報告に従うようにする
-- [ ] 単位5：Device Farm の Simulator で、検証済みの `simctl` の capability を公開し、残りを絞る
+- [x] 単位4：XCUITest の Simulator ルートが provider の準備状況の報告に従うようにする
+- [x] 単位5：Device Farm の Simulator で、検証済みの `simctl` の capability を公開し、残りを絞る
 - [ ] 単位6：概念実証の結果を `docs/devicefarm.md` に記録する
 - [ ] 単位7：Device Farm worker の `worker.yaml` に `kinds` による宣言を加える
 - [ ] 単位8：ルートを両言語で文書化し、workflow に入力を加える
+
+ログ：
+
+- [#2755](https://github.com/bajutsu-e2e/bajutsu/pull/2755) — 単位 4 と 5。XCUITest の環境が `devicefarm-host` の準備状況の報告を受け取るように
+  しました。準備済みの Simulator では、起動、ロケールの固定、アプリのインストールを行いません。消去、
+  再起動、差し替えも行いません。`reinstall: clean` では、インストール済みのバンドルを複製して入れ直します。
+  新しい設定の route `ios-managed-simulator` では、`clipboard`、`background`、`foreground`、
+  `clearKeychain`、`deviceGroup` を外し、`erase`、`install`、`seedPhotos` を拒否します。provider ごとに
+  capability を絞る仕組みがなかったため、この route をその仕組みとしました。
 
 ## 参考
 

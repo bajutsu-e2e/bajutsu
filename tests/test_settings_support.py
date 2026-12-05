@@ -310,3 +310,40 @@ def test_android_applies_its_own_locale() -> None:
 def test_an_unsupported_platform_field_names_the_route_platform() -> None:
     check = check_settings("xcuitest", _eff("ios"), ResolvedPreconditions(locale="fr"), None, _GRID)
     assert check.problems()[0].startswith("runsOn.ios.locale is not supported")
+
+
+# --- a Simulator a device cloud provisioned (BE-0557 Unit 5) --- #
+
+
+def _provisioned(*lines: str) -> Effective:
+    return replace(_eff("ios", lines=lines), device_provider=DeviceProvider(kind="devicefarm-host"))
+
+
+def test_a_devicefarm_host_simulator_takes_its_own_route() -> None:
+    assert route_for("xcuitest", _provisioned()) == "ios-managed-simulator"
+    device = _provisioned("    runsOn:", "      ios: {kind: device}")
+    assert route_for("xcuitest", device) == "ios-device"
+
+
+def test_a_provisioned_simulator_refuses_what_would_wipe_or_reinstall_it() -> None:
+    table = settings_support("xcuitest", _provisioned())
+    for key in ("erase", "install", "seedPhotos"):
+        assert table[key] == "unsupported", key
+    for key in ("locale", "launchEnv", "launchArgs", "deeplink", "permissions.camera"):
+        assert table[key] == "supported", key
+
+
+def test_a_provisioned_simulator_advertises_only_the_verified_simctl_capabilities() -> None:
+    caps = backends.capabilities_for_run("xcuitest", _provisioned())
+    c = base.Capability
+    for kept in (c.DC_SET_LOCATION, c.DC_PUSH, c.DC_STATUS_BAR, c.VIDEO, c.APP_TRACE, c.DEVICE_LOG):
+        assert kept in caps, kept
+    assert caps >= base.IOS_PERMISSION_CAPABILITIES
+    for narrowed in (
+        c.DC_CLIPBOARD,
+        c.DC_BACKGROUND,
+        c.DC_FOREGROUND,
+        c.DC_CLEAR_KEYCHAIN,
+        c.DEVICE_GROUP,
+    ):
+        assert narrowed not in caps, narrowed
