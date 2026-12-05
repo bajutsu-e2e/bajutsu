@@ -106,12 +106,14 @@ All four kanji-range rules are pinned in `package.json` but left disabled (`fals
 
 `preset-ja-technical-writing`'s own `no-mix-dearu-desumasu` stays enabled. The rule requires every
 bulleted or numbered list in a document to use plain (である) style. It fails the moment even one
-list item ends in です/ます. The writing norms now match the rule. `japanese-document-writing`
-and `CLAUDE.md` set the prose register for both surfaces. Both keep roadmap and `docs/ja/` prose
-in 敬体 (ですます). Both assign bulleted and numbered list items to the plain style. Plain list items
-are the documented norm, not register mixing. Zero findings is the bar for every file. No residue
-acceptance and no count-based bar remain. See `document-writing`'s "Mandatory textlint verification
-after drafting" section.
+list item ends in です/ます. The writing norms now match that rule.
+`japanese-document-writing` and `CLAUDE.md` keep prose in 敬体 (ですます).
+That covers roadmap items and `docs/ja/` pages.
+Both assign bulleted and numbered list items to the plain style.
+A plain list item is the documented norm, not register mixing.
+Zero findings is the bar for every file a change writes or edits.
+No residue allowance and no count-based bar remain.
+See `document-writing`'s "Mandatory textlint verification after drafting" section.
 
 ### English
 

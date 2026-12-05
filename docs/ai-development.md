@@ -1290,6 +1290,7 @@ apply equally when reporting on or summarizing work.
   Japanese prose.
 - **Japanese documents use 敬体 (the polite *desu/masu* style, ですます調) in prose.** Every
   Japanese file under `docs/ja/` and every roadmap `*-ja.md` writes its prose in 敬体.
+  Do not mix 敬体 and 常体 within one document's prose.
   Sentence-final predicates alone take the polite form. Embedded clauses, conditionals, and
   connective forms (連体修飾・〜すると・〜であり) stay plain as usual. Headings and pure
   noun-phrase labels (体言止め) need no copula. Bulleted and numbered list items take the plain

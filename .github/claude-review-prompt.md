@@ -195,7 +195,8 @@ or declines it with a reason.
   [`CLAUDE.md`](../CLAUDE.md)). Flag only a **clear, nameable violation**: wrong register (常体
   mixed into ですます調), a forced/unnatural translation of a term that should stay untranslated, a
   coined term, an omission, or a sentence a native reader would actually find confusing or
-  ambiguous. Attach a concrete rewrite. Do **not** flag a sentence that is already grammatical,
+  ambiguous. A plain-style (常体) bulleted or numbered list item is the norm, not register
+  mixing. Attach a concrete rewrite. Do **not** flag a sentence that is already grammatical,
   natural, and clear merely because you'd phrase it slightly differently — a same-quality
   alternative is not a finding.
 - **English documentation and roadmap prose quality — same elevated floor as the bullet above.**
