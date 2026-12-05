@@ -593,8 +593,8 @@ class XcuitestEnvironment(_DeviceEnvironment):
         spawned = _spawn_cold_with_retry(
             spawn,
             timeout=timeout,
-            # Every rung of the ladder reboots or replaces the device, which a provisioned Simulator
-            # is not this run's to do.
+            # A provisioned Simulator is not this run's to reboot or replace, which is what the
+            # ladder's two repairing rungs do; the probe's own notes go with them (BE-0557).
             recover=_no_recovery
             if device_type == "device" or self._provision.boot_ready
             else recover,
@@ -1911,13 +1911,16 @@ class XcuitestEnvironment(_DeviceEnvironment):
         simctl has no data-only reset, and the package carries no build of its own to install.
 
         Raises:
-            DeviceError: if the bundle the provider reported is not installed.
+            DeviceError: if the installed bundle cannot be read, or cannot be copied or reinstalled.
         """
         installed = e.app_container(bundle_id)
         if installed is None:
+            # Lenient on purpose: an absent app and a device that cannot answer both read as no path,
+            # and a retry after a failed reinstall below finds the app this run removed. So the fault
+            # is named without blaming the provider.
             raise simctl.DeviceError(
-                f"{bundle_id} is not installed on Simulator {self._udid}, "
-                "though its device provider reported it was"
+                f"could not read {bundle_id}'s installed bundle on Simulator {self._udid} "
+                "to reinstall it for `reinstall: clean`"
             )
         with tempfile.TemporaryDirectory() as tmp:
             copy = Path(tmp) / Path(installed).name

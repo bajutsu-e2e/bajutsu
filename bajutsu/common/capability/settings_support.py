@@ -37,7 +37,7 @@ _logger = logging.getLogger(__name__)
 
 SettingSupport = Literal["supported", "satisfied", "unsupported"]
 
-# The environment routes a target resolves to: the columns of BE-0467's table. The three iOS routes
+# The environment routes a target resolves to: the columns of BE-0467's table. The four iOS routes
 # are separate because they support different settings; the two Android routes start with the same
 # column, so a later difference costs one cell rather than a new route (BE-0518).
 Route = Literal[
@@ -98,8 +98,11 @@ _ROWS: dict[Route, dict[str, SettingSupport]] = {
         "deeplink": _S,
     },
     # A Simulator its device provider booted with the app installed (BE-0557): that provider owns the
-    # device and the build, so nothing here may wipe or reinstall it. The locale reaches the app as a
-    # launch argument alone; the provider's Simulator is never pinned, so SpringBoard keeps its own.
+    # device and the build, so nothing here erases the device or installs `subject.path` over it.
+    # `reinstall: clean` still clears the app's data by reinstalling a copy of the provider's own
+    # bundle (`_reinstall_provisioned`), since simctl has no data-only reset. The locale reaches the
+    # app as a launch argument alone; the provider's Simulator is never pinned, so SpringBoard keeps
+    # its own.
     "ios-managed-simulator": {
         "erase": _U,
         "install": _U,
