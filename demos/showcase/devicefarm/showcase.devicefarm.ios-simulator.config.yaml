@@ -1,0 +1,44 @@
+# Bajutsu config for the showcase SwiftUI app on an AWS Device Farm iOS Simulator (BE-0557).
+#
+# The Simulator twin of showcase.devicefarm.ios.config.yaml. Every difference lives in config:
+#   * **`runsOn.ios.kind: simulator`.** The submitter reads it to render the Simulator test spec
+#     (the `macos_tahoe` test host, a `simctl` probe) and refuses a device pool of physical devices
+#     before any upload.
+#   * **No `subject.path`.** Device Farm installs the uploaded Simulator `.ipa` before the test spec
+#     starts, so the run drives the installed build.
+#   * **No signing.** Device Farm does not re-sign a Simulator build, so both the app and the runner
+#     are the unsigned Simulator builds the local lanes already use.
+#
+# Build the two artifacts, then submit with a pool of Simulators (DEVICE_TYPE VIRTUAL):
+#   make -C demos/showcase swiftui-ipa-simulator runner-build
+#   uv run python scripts/devicefarm_submit.py \
+#     --platform ios \
+#     --scenario scenarios/firstlook.yaml \
+#     --target showcase-swiftui \
+#     --config showcase.devicefarm.ios-simulator.config.yaml \
+#     --app demos/showcase/ios/swiftui/build/BajutsuShowcaseSwiftUI-simulator.ipa \
+#     --package .=. \
+#     --package demos/showcase/devicefarm/showcase.devicefarm.ios-simulator.config.yaml=showcase.devicefarm.ios-simulator.config.yaml \
+#     --package demos/showcase/scenarios=scenarios \
+#     --package BajutsuKit/Runner/build/dd/Build/Products=. \
+#     --project-arn ... --device-pool-arn ...
+#
+# The Simulator capabilities a Device Farm host has not been shown to run (the clipboard steps,
+# background/foreground, clearKeychain) are skipped by the preflight with a reason, before any
+# device work (BE-0557 unit 5).
+targets:
+  showcase-swiftui:
+    platform: ios
+    subject:
+      id: com.bajutsu.showcase.ios.swiftui
+      launch: { env: { SHOWCASE_UITEST: "1" } }
+      idNamespaces: [stable, horse, search, log, notice, perm, sys, net]
+      startWhen: { exists: { id: [stable.row.1, stable_row_1] } }
+    runsOn: { ios: { kind: simulator } }
+    driver:
+      # The unsigned Simulator runner from `make -C demos/showcase runner-build`, packaged with its
+      # whole Products dir, since the `.xctestrun` references its test bundles by `__TESTROOT__`.
+      runner:
+        testRunner: BajutsuRunner.xctestrun
+    paths:
+      scenarios: scenarios

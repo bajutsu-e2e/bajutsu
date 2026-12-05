@@ -35,7 +35,9 @@ from bajutsu.common.cloud.devicefarm import (
     _store_artifact,
     _wait_run,
     build_package,
+    check_pool_kind,
     device_selection_for,
+    pool_device_type,
     render_test_spec,
     schedule_run,
     submit_and_collect,
@@ -1181,7 +1183,7 @@ def test_main_package_only_renders_an_ios_spec_via_platform_and_app_alias(tmp_pa
     # `--platform ios` renders an XCUITest spec, and `--app` is the platform-neutral alias for
     # `--app-apk` (the app is an .ipa on iOS, not an APK).
     config = tmp_path / "c.yaml"
-    config.write_text("targets: {}")
+    config.write_text(_IOS_TARGET.format(kind="device"))
     out = tmp_path / "package.zip"
 
     exit_code = main(
@@ -1331,3 +1333,185 @@ def test_build_package_never_zips_an_earlier_archive_it_left_in_the_source(tmp_p
     assert first == second
     with zipfile.ZipFile(out) as zf:
         assert "out.zip" not in zf.namelist()
+
+
+# ---------------------------------------------------------------------------
+# A Simulator route on Device Farm (BE-0557)
+# ---------------------------------------------------------------------------
+
+
+def test_a_simulator_spec_names_the_test_host_device_farm_runs_simulators_on() -> None:
+    spec = yaml.safe_load(
+        render_test_spec(
+            ["s.yaml"], target="t", config="c.yaml", platform="ios", ios_kind="simulator"
+        )
+    )
+    assert spec["ios_test_host"] == "macos_tahoe"
+    assert spec["phases"]["pre_test"]["commands"][0] == "xcrun simctl list devices booted"
+
+
+def test_a_device_spec_keeps_its_shape() -> None:
+    spec = yaml.safe_load(render_test_spec(["s.yaml"], target="t", config="c.yaml", platform="ios"))
+    assert "ios_test_host" not in spec
+    assert spec["phases"]["pre_test"]["commands"][0] == "xcrun xctrace list devices"
+
+
+def test_a_simulator_xctest_spec_copies_the_simulator_products() -> None:
+    spec = render_test_spec(
+        ["s.yaml"],
+        target="t",
+        config="c.yaml",
+        platform="ios",
+        xctest_runner="products/Runner.xctestrun",
+        ios_kind="simulator",
+    )
+    pre_test = yaml.safe_load(spec)["phases"]["pre_test"]["commands"]
+    assert (
+        'ditto "$(dirname "$DEVICEFARM_XCUITESTRUN_FILE")/Debug-iphonesimulator"'
+        ' "$HOME/bajutsu-work"/products/Debug-iphonesimulator'
+    ) in pre_test
+
+
+def test_a_simulator_kind_applies_to_ios_alone() -> None:
+    with pytest.raises(ValueError, match="iOS alone"):
+        render_test_spec(["s.yaml"], target="t", config="c.yaml", ios_kind="simulator")
+
+
+def test_a_device_type_narrows_the_selection_beside_the_platform() -> None:
+    filters = device_selection_for("ios", device_type="VIRTUAL")["filters"]
+    assert {"attribute": "DEVICE_TYPE", "operator": "EQUALS", "values": ["VIRTUAL"]} in filters
+    assert filters[0]["attribute"] == "PLATFORM"
+    assert len(device_selection_for("ios")["filters"]) == 1
+
+
+class _Pools:
+    """A device-pool reader holding one pool's rules and each device's type."""
+
+    def __init__(self, rules: list[dict[str, str]], devices: dict[str, str] | None = None) -> None:
+        self.rules = rules
+        self.devices = devices or {}
+        self.read: list[str] = []
+
+    def get_device_pool(self, *, arn: str) -> dict[str, Any]:
+        return {"devicePool": {"arn": arn, "rules": self.rules}}
+
+    def get_device(self, *, arn: str) -> dict[str, Any]:
+        self.read.append(arn)
+        return {"device": {"arn": arn, "type": self.devices[arn]}}
+
+
+def test_a_pool_type_rule_decides_the_pools_device_type() -> None:
+    pools = _Pools([{"attribute": "DEVICE_TYPE", "operator": "EQUALS", "value": '"VIRTUAL"'}])
+    assert pool_device_type(pools, "pool") == "VIRTUAL"
+
+
+def test_a_pool_of_listed_devices_is_read_device_by_device() -> None:
+    pools = _Pools(
+        [{"attribute": "ARN", "operator": "IN", "value": '["d1", "d2"]'}],
+        {"d1": "PHYSICAL", "d2": "PHYSICAL"},
+    )
+    assert pool_device_type(pools, "pool") == "PHYSICAL"
+    assert pools.read == ["d1", "d2"]
+
+
+def test_a_pool_that_names_no_type_is_undecided() -> None:
+    pools = _Pools([{"attribute": "PLATFORM", "operator": "EQUALS", "value": '"IOS"'}])
+    assert pool_device_type(pools, "pool") is None
+    check_pool_kind(pools, "pool", "simulator")  # an undecided pool is let through
+
+
+def test_a_pool_of_the_other_device_type_is_refused() -> None:
+    pools = _Pools([{"attribute": "DEVICE_TYPE", "operator": "EQUALS", "value": '"PHYSICAL"'}])
+    with pytest.raises(DeviceFarmError, match=r"runsOn\.ios\.kind is 'simulator'"):
+        check_pool_kind(pools, "pool", "simulator")
+    check_pool_kind(pools, "pool", "device")
+
+
+_IOS_TARGET = (
+    "targets:\n  showcase-swiftui:\n    platform: ios\n    subject: {{ id: com.example }}\n"
+    "    runsOn: {{ ios: {{ kind: {kind} }} }}\n"
+)
+
+
+def _ios_argv(tmp_path: Path, kind: str, *extra: str) -> list[str]:
+    bundle = tmp_path / "bundle"
+    bundle.mkdir()
+    (bundle / "c.yaml").write_text(_IOS_TARGET.format(kind=kind))
+    return [
+        "--scenario",
+        "s.yaml",
+        "--target",
+        "showcase-swiftui",
+        "--config",
+        "c.yaml",
+        "--app",
+        str(tmp_path / "app.ipa"),
+        "--package",
+        f"{bundle}=.",
+        "--out",
+        str(tmp_path / "package.zip"),
+        "--platform",
+        "ios",
+        *extra,
+    ]
+
+
+def test_main_renders_a_simulator_spec_for_a_simulator_target(tmp_path: Path) -> None:
+    assert main(_ios_argv(tmp_path, "simulator", "--package-only")) == 0
+    spec = yaml.safe_load((tmp_path / "testspec.yml").read_text(encoding="utf-8"))
+    assert spec["ios_test_host"] == "macos_tahoe"
+
+
+def test_main_refuses_a_pool_of_the_other_device_type_before_any_upload(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import scripts.devicefarm_submit as mod
+
+    pools = _Pools([{"attribute": "DEVICE_TYPE", "operator": "EQUALS", "value": '"PHYSICAL"'}])
+    monkeypatch.setattr(mod, "_devicefarm_client", lambda: pools)
+    monkeypatch.setattr(mod, "submit_and_collect", pytest.fail)
+    argv = _ios_argv(tmp_path, "simulator", "--project-arn", "p", "--device-pool-arn", "pool")
+    with pytest.raises(DeviceFarmError, match="reserves PHYSICAL devices"):
+        main(argv)
+
+
+def test_main_refuses_an_ios_config_outside_the_package(tmp_path: Path) -> None:
+    argv = _ios_argv(tmp_path, "device", "--package-only")
+    argv[argv.index("c.yaml")] = "elsewhere.yaml"
+    with pytest.raises(SystemExit):
+        main(argv)
+
+
+def test_main_refuses_a_target_that_may_run_on_either_kind(tmp_path: Path) -> None:
+    with pytest.raises(DeviceFarmError, match="one kind"):
+        main(_ios_argv(tmp_path, "any", "--package-only"))
+
+
+@pytest.mark.parametrize(
+    ("layout", "arcname"),
+    [
+        ({"c.yaml": "c.yaml"}, "c.yaml"),
+        ({"pkg": "sub"}, "sub/c.yaml"),
+        ({"pkg": "."}, "c.yaml"),
+    ],
+    ids=["exact-file", "nested-dir", "root-dir"],
+)
+def test_local_path_resolves_a_packaged_config(
+    tmp_path: Path, layout: dict[str, str], arcname: str
+) -> None:
+    import scripts.devicefarm_submit as mod
+
+    (tmp_path / "pkg").mkdir()
+    (tmp_path / "pkg" / "c.yaml").write_text("x")
+    (tmp_path / "c.yaml").write_text("x")
+    entries = [(tmp_path / src, arc) for src, arc in layout.items()]
+    found = mod._local_path(entries, arcname)
+    assert found is not None
+    assert found.read_text() == "x"
+
+
+def test_local_path_is_none_outside_every_entry(tmp_path: Path) -> None:
+    import scripts.devicefarm_submit as mod
+
+    (tmp_path / "c.yaml").write_text("x")
+    assert mod._local_path([(tmp_path, "sub")], "other/c.yaml") is None

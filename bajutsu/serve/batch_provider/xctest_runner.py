@@ -1,4 +1,4 @@
-"""The device runner build an iOS fan-out ships for Device Farm to re-sign (BE-0465)."""
+"""The runner build an iOS fan-out ships to Device Farm (BE-0465, Simulator builds BE-0557)."""
 
 from __future__ import annotations
 
@@ -48,8 +48,9 @@ def xctest_runner(work_dir: Path, config: str, target: str) -> XctestRunner:
     test_runner = runner.get("testRunner") if isinstance(runner, dict) else None
     if not isinstance(test_runner, str):
         raise DeviceFarmError(
-            f"target {target!r} names no driver.runner.testRunner: an iOS fan-out ships a device "
-            "runner build for Device Farm to re-sign (`bajutsu runner build --device --out`)"
+            f"target {target!r} names no driver.runner.testRunner: an iOS fan-out ships a runner "
+            "build (`bajutsu runner build --device --out` for a device, an unsigned Simulator "
+            "build for a Simulator)"
         )
     root = work_dir.resolve()
     xctestrun = (config_path.parent / test_runner).resolve()

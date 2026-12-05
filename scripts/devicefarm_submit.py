@@ -24,11 +24,15 @@ from bajutsu.common.cloud.devicefarm import (
     REQUIREMENTS_TXT,
     DeviceFarmClient,
     DeviceFarmError,
+    DevicePoolReader,
     HttpTransfer,
+    IosKind,
     build_package,
+    check_pool_kind,
     render_test_spec,
     submit_and_collect,
 )
+from bajutsu.common.config import load_config_file, resolve
 
 
 def _devicefarm_client() -> DeviceFarmClient:
@@ -42,6 +46,38 @@ def _devicefarm_client() -> DeviceFarmClient:
     # Device Farm's control plane lives only in us-west-2. boto3's dynamically built client is
     # untyped, so present it as the DeviceFarmClient slice we actually use.
     return cast("DeviceFarmClient", boto3.client("devicefarm", region_name="us-west-2"))
+
+
+def _local_path(entries: Sequence[tuple[Path, str]], arcname: str) -> Path | None:
+    """The local file that lands at *arcname* inside the package, if a `--package` entry holds it."""
+    for src, arc in entries:
+        prefix = arc.strip("/")
+        if prefix in ("", "."):
+            candidate = src / arcname
+        elif arcname == prefix:
+            candidate = src
+        elif arcname.startswith(f"{prefix}/"):
+            candidate = src / arcname[len(prefix) + 1 :]
+        else:
+            continue
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def _ios_kind(config: Path, target: str) -> IosKind:
+    """*target*'s `runsOn.ios.kind`, which decides the spec and the pool it needs (BE-0557).
+
+    Raises:
+        DeviceFarmError: The target may run on either kind, but a pool reserves one device type.
+    """
+    kinds = resolve(load_config_file(config), target).kind_set
+    if len(kinds) != 1:
+        raise DeviceFarmError(
+            f"target {target!r} runsOn.ios.kind must name one kind on Device Farm, whose pool "
+            f"reserves one device type (got {', '.join(kinds)})"
+        )
+    return cast("IosKind", kinds[0])
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -107,21 +143,29 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
+    entries: list[tuple[Path, str]] = []
+    for raw in args.package_entries:
+        src, _, arcname = raw.partition("=")
+        entries.append((Path(src), arcname or Path(src).name))
+    ios_kind: IosKind | None = None
+    if args.platform == "ios":
+        local_config = _local_path(entries, args.config)
+        if local_config is None:
+            parser.error(f"--config {args.config} is in no --package entry")
+        ios_kind = _ios_kind(local_config, args.target)
+
     spec = render_test_spec(
         args.scenarios,
         target=args.target,
         config=args.config,
         platform=args.platform,
         python_version=args.python_version,
+        ios_kind=ios_kind or "device",
     )
     spec_path = args.out.parent / "testspec.yml"
     spec_path.parent.mkdir(parents=True, exist_ok=True)
     spec_path.write_text(spec, encoding="utf-8")
 
-    entries: list[tuple[Path, str]] = []
-    for raw in args.package_entries:
-        src, _, arcname = raw.partition("=")
-        entries.append((Path(src), arcname or Path(src).name))
     build_package(entries, args.out, extra_texts={"requirements.txt": REQUIREMENTS_TXT})
     print(f"wrote package {args.out} and spec {spec_path}")
 
@@ -130,8 +174,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not args.project_arn or not args.device_pool_arn:
         parser.error("--project-arn and --device-pool-arn are required unless --package-only")
 
+    client = _devicefarm_client()
+    if ios_kind is not None:
+        # boto3's client carries the pool reads too; the cast names the slice this check uses.
+        check_pool_kind(cast("DevicePoolReader", client), args.device_pool_arn, ios_kind)
     verdict = submit_and_collect(
-        _devicefarm_client(),
+        client,
         HttpTransfer(),
         project_arn=args.project_arn,
         device_pool_arn=args.device_pool_arn,

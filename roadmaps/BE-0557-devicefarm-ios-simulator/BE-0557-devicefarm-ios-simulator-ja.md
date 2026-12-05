@@ -99,23 +99,21 @@ Android の選択は、当面 `PLATFORM` だけの絞り込みのままとしま
 合うかは、単位6の未解決の問いです。合う場合は、`PHYSICAL` の条件を固定で加えます。Device Farm 向けの
 Android ターゲットは `kind: device` を設定するからです。Android emulator は後続の項目で扱います。
 
-### 2. test spec で host の選択を Device Farm に任せる
+### 2. test spec で Simulator の test host を固定する
 
 test spec は、最上位の `ios_test_host` キーで、テストを動かす macOS マシン（test host）を選びます。
-2026-12 時点で、Device Farm が iOS Simulator を動かす host は `macos_tahoe` だけです。これは今の
-サービスの状態であってルールではないので、生成する spec はこの値を固定しません。代わりに
-`ios_test_host: default` を設定します。`default` では、Device Farm が予約したデバイスの OS バージョンから
-host を選びます。これは、機種と OS バージョンを Device Farm に任せる単位1の選択と合います。
-Simulator の run 向けに生成する spec は、次の2か所が変わります。
+2026-12 時点で、Device Farm が iOS Simulator を動かす host は `macos_tahoe` だけです。
+[iOS の custom host のガイド](https://docs.aws.amazon.com/devicefarm/latest/developerguide/custom-test-environments-hosts-ios.html)は、Simulator の run ではこの host を明示するよう求めています。
+ガイドの `default` の対応表には Simulator の行がないので、Simulator の run 向けに生成する spec は
+`ios_test_host: macos_tahoe` を固定します。Simulator の run 向けに生成する spec は、次の2か所が変わります。
 
 | spec の部分 | 実機ルート | Simulator ルート |
 |---|---|---|
-| test host | 指定せず、Device Farm が legacy host に fallback する | `ios_test_host: default` |
+| test host | 指定せず、Device Farm が legacy host に fallback する | `ios_test_host: macos_tahoe` |
 | `pre_test` の確認 | `xcrun xctrace list devices` | 起動中デバイスの `simctl` による一覧 |
 
-文書の `default` の対応表には Simulator の行がありません。そのため、`default` で Simulator が動く
-host に割り当てられるかは、単位6の未解決の問いです。答えが否であれば、Simulator ルートに限って
-生成時に `macos_tahoe` を固定します。
+`default` でこの固定を置き換えられるかは、単位6の未解決の問いです。答えが是であれば、生成時の
+固定をやめ、実機ルートと同じく host の選択を Device Farm に任せます。
 
 run のコマンドは、`--backend xcuitest` と `--udid "$DEVICEFARM_DEVICE_UDID"` のままです。実機ルートの
 spec は、ここでは今の形を保ちます。実機ルートを `default` に移す件は、
@@ -135,21 +133,20 @@ Simulator のターゲットでは、2つの成果物が変わります。
 
 | 成果物 | 実機ルート | Simulator ルート |
 |---|---|---|
-| runner | `runner-build-device`、署名あり | `runner-build`、署名なし、arm64（Intel の host では x86_64 も） |
+| runner | `runner-build-device`、署名あり | `runner-build`、署名なし、arm64 |
 | アプリのアップロード | 実機用の `.ipa`、再署名あり | Simulator 用の `.app` を収めた `.ipa` |
 
 Simulator 用の `.ipa` は、アプリを `Payload/<name>.app` に収めます。アプリと runner の
-どちらのビルドにも、`macos_tahoe` のアーキテクチャである arm64 を含める必要があります。単位6の
-`default` の問いの答えが、Intel の legacy host への割り当てを許すなら、アプリと runner の両方に
-x86_64 も必要になります。showcase のデモには、次の2つを
-加えます。
+どちらのビルドにも、`macos_tahoe` のアーキテクチャである arm64 を含める必要があります。host を
+固定するので、x86_64 は要りません。showcase のデモには、次の2つを加えます。
 
 - Simulator 用の `.ipa` をビルドする make ターゲット
 - ターゲットに `kind: simulator` を設定した Device Farm 用の設定ファイル
 
 worker は、互換性キーが同じジョブの間でアプリのアップロードを使い回します
-（[BE-0484](../BE-0484-job-group-lease/BE-0484-job-group-lease-ja.md)）。このキーに kind を加えます。
-これにより worker が、Simulator 用のビルドを実機のジョブに渡すことも、その逆もなくなります。
+（[BE-0484](../BE-0484-job-group-lease/BE-0484-job-group-lease-ja.md)）。このキーは
+すでに kind を区別します。`_compat_key` は設定ファイルの本文とターゲットをハッシュし、
+`runsOn.ios.kind` はその設定ファイルにあるからです。そのため worker が、Simulator 用のビルドを実機のジョブに渡すことも、その逆もなくなります。
 
 ### 4. Simulator ルートが provider の準備状況の報告に従う
 
@@ -218,7 +215,7 @@ Simulator で `firstlook.yaml` に合格しました。判定は、Bajutsu が�
 
 | 問い | 答えに左右されるもの |
 |---|---|
-| `ios_test_host: default` で、Simulator が動く host に割り当てられるか | 単位2の test host |
+| `ios_test_host: default` で、Simulator の `macos_tahoe` の固定を置き換えられるか | 単位2の固定した test host |
 | `PLATFORM` だけの選択で Android emulator が予約されうるか | 単位1の Android の選択 |
 
 概念実証は host を固定していたので、1つ目の問いには答えていません。2つ目は iOS の run では
@@ -309,9 +306,9 @@ Device Farm で走らせたいオペレーターは、そのプラットフォ�
 > 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
 > ともに記録します。
 
-- [ ] 単位1：kind から `DEVICE_TYPE` の条件を導き、submitter の pool を検査する
-- [ ] 単位2：Simulator の run 向けに `ios_test_host` と Simulator の確認を生成する
-- [ ] 単位3：Simulator 用の runner とアプリをパッケージにし、アップロードのキーに kind を加える
+- [x] 単位1：kind から `DEVICE_TYPE` の条件を導き、submitter の pool を検査する
+- [x] 単位2：Simulator の run 向けに `ios_test_host` と Simulator の確認を生成する
+- [x] 単位3：Simulator 用の runner とアプリをパッケージにし、アップロードのキーに kind を加える
 - [x] 単位4：XCUITest の Simulator ルートが provider の準備状況の報告に従うようにする
 - [x] 単位5：Device Farm の Simulator で、検証済みの `simctl` の capability を公開し、残りを絞る
 - [ ] 単位6：概念実証の結果を `docs/devicefarm.md` に記録する

@@ -4,7 +4,7 @@
 .PHONY: build-all \
 	swiftui-gen swiftui-build swiftui-noax-build swiftui-previous-build \
 	uikit-gen uikit-build uikit-noax-build runner-build \
-	swiftui-archive-device swiftui-ipa-device runner-build-device \
+	swiftui-archive-device swiftui-ipa-device runner-build-device swiftui-ipa-simulator \
 	run-swiftui run-uikit run-swiftui-tabs run-uikit-tabs \
 	run-swiftui-noax run-uikit-noax doctor record ui-test ui-test-coverage \
 	vrt vrt-approve vrt-swiftui vrt-swiftui-approve vrt-uikit vrt-uikit-approve \
@@ -123,6 +123,22 @@ runner-build-device:
 	rm -rf $(RUNNER_DEVICE_PRODUCTS)
 	cd $(ROOT) && uv run bajutsu runner build --device --out $(RUNNER_DEVICE_PRODUCTS) $(if $(SIGNING),--signing $(SIGNING))
 	@echo "device .xctestrun: $(RUNNER_DEVICE_PRODUCTS)/BajutsuRunner.xctestrun (package its Products dir alongside)"
+
+# ---- A Simulator build for AWS Device Farm (BE-0557) ----------------------------------------------
+# Device Farm installs a Simulator app from an IOS_APP upload too: an `.ipa` holding the unsigned
+# Simulator `.app` under `Payload/`. Device Farm does not re-sign a Simulator build, so no team or
+# signing file takes part. Pair it with `runner-build` (the unsigned Simulator runner) and
+# devicefarm/showcase.devicefarm.ios-simulator.config.yaml.
+SWIFTUI_SIM_APP     := $(SWIFTUI)/build/dd/Build/Products/Debug-iphonesimulator/BajutsuShowcaseSwiftUI.app
+SWIFTUI_SIM_PAYLOAD := $(SWIFTUI)/build/ipa-simulator
+SWIFTUI_SIM_IPA     := $(SWIFTUI)/build/BajutsuShowcaseSwiftUI-simulator.ipa
+
+swiftui-ipa-simulator: swiftui-build
+	rm -rf $(SWIFTUI_SIM_PAYLOAD) $(SWIFTUI_SIM_IPA)
+	mkdir -p $(SWIFTUI_SIM_PAYLOAD)/Payload
+	cp -R $(SWIFTUI_SIM_APP) $(SWIFTUI_SIM_PAYLOAD)/Payload/
+	cd $(SWIFTUI_SIM_PAYLOAD) && zip -qry $(abspath $(SWIFTUI_SIM_IPA)) Payload
+	@echo "Simulator .ipa: $(SWIFTUI_SIM_IPA)"
 
 # Run the shared id-based scenarios against the a11y apps on a booted Simulator. `--backend ios`
 # resolves to XCUITest, the sole iOS backend since idb was retired (BE-0290). `scenarios/tabs.yaml`
