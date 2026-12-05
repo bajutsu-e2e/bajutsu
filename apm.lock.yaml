@@ -82,7 +82,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:fc5195a91c809e4970e43a3512264b78dd23f2dff0a930a3982c573504037641
+  content_hash: sha256:9545b67ebbbfa6d0b04cdf26c028213a5fcf3c6f9485a0025254f46ce747f645
 - kind: project-relative
   target: claude
   value: .claude/skills/document-writing/references/structure.md
@@ -438,7 +438,7 @@ local_deployed_file_hashes:
   .claude/skills/be-progress-tracker/references/template.html: sha256:3123ba2f3926a994dec11121e6051afeec5fc44e5b3d1e23c7bcf6c3f16feb5c
   .claude/skills/claude-review/SKILL.md: sha256:638baff8aec517b81ca0cc771d850811ba9e18d7a1b9bc70c252c6733cfca972
   .claude/skills/cleanup/SKILL.md: sha256:23ba7b078cec388b2a16b3029e554cebdd6410b0dd7b703802ce194e6553f5ca
-  .claude/skills/document-writing/SKILL.md: sha256:fc5195a91c809e4970e43a3512264b78dd23f2dff0a930a3982c573504037641
+  .claude/skills/document-writing/SKILL.md: sha256:9545b67ebbbfa6d0b04cdf26c028213a5fcf3c6f9485a0025254f46ce747f645
   .claude/skills/document-writing/references/structure.md: sha256:08e58a7538f647d85bafb30ef1cf8ef3787d9885d954a2ff747ae9f17cf93878
   .claude/skills/english-document-writing/SKILL.md: sha256:00fcaa5bf91eb3a05a58bd4f729ad43e42bf010ee7bead75db4fdfe741060afa
   .claude/skills/fix-issue/SKILL.md: sha256:4973daf8060fe0a5053b4fdf02df901840c6d14b96554d64e1d1489c1cbc2cfe
