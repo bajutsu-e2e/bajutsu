@@ -162,7 +162,7 @@ async function antLogin(){
   setAntStatus('starting sign-in…','');
   const d=await postJSON('/api/ant/login',{},{error:'request failed'});
   if(myGen!==antLoginGen)return;                    // a newer click already took over
-  if(d.error){await refreshAntLogin();setAntStatus(d.error,'ng');return};  // restore button, then show why
+  if(d.error){await refreshAntLogin();setAntStatus(d.error,'ng');return;}  // restore button, then show why
   if(btn)btn.textContent='Retry sign-in';           // keep it enabled so a stuck flow can be restarted
   setAntStatus('complete the sign-in in your browser…','');
   for(let i=0;i<200;i++){                            // ~5 min ceiling (matches the CLI's callback timeout)
