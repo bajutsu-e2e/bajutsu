@@ -173,6 +173,15 @@ def test_the_insights_sections_fill_the_detail_side(tmp_path: Path) -> None:
         assert f'<div class="insightpanel bj-content-full" id="view-{view}"' in index
 
 
+def test_every_section_panel_declares_a_content_width(tmp_path: Path) -> None:
+    """Nothing caps a Settings or Admin panel structurally now, so each one must declare its width."""
+    index = _fetch(tmp_path, "/")
+    panels = re.findall(r'<div([^>]*\sdata-section-panel="[^"]*"[^>]*)>', index)
+    assert len(panels) == 7
+    for attrs in panels:
+        assert "bj-content-narrow" in attrs, attrs
+
+
 def test_core_js_refreshes_the_orgs_page_on_entry(tmp_path: Path) -> None:
     # Another admin may have created or retired an org since this tab was last opened.
     text = _fetch(tmp_path, "/serve.core.mjs")

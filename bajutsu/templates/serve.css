@@ -1086,10 +1086,11 @@ main.pane-switching [data-pane]{animation:var(--motion-view-enter) var(--motion-
   main.bj-md>.bj-md-list:hover,main.bj-md>.bj-md-list:focus-within{width:200px;box-shadow:0 0 0 1px var(--line)}
   main.bj-md>.bj-md-list:hover .lbl,main.bj-md>.bj-md-list:focus-within .lbl{display:inline}
 }
-/* Content width of a detail column (two variants, tokens in serve.tokens.css). Narrow is a form or a
-   settings panel, held to a readable measure rather than stretched across the window: Settings and
-   Admin. Full is a table or chart that uses the whole column: the Insights sections, Comparison
-   first. A panel in a list-and-detail screen carries exactly one of the two. */
+/* Content width of a detail column (two variants, token in serve.tokens.css). The variant follows the
+   screen, not the kind of content: narrow for the Settings and Admin screens, which were sized for a
+   modal and keep a readable measure, full for the Insights sections, which use the whole column
+   (Comparison first). A new Admin table is therefore still narrow. A panel in a list-and-detail
+   screen carries exactly one of the two, and a test pins that for every Settings and Admin panel. */
 .bj-content-narrow{max-width:var(--measure-narrow)}
 .bj-content-full{max-width:none}
 

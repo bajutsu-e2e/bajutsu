@@ -592,11 +592,14 @@ second test keeps the standalone report's own palette equal to the token values.
 A screen that lists entries on the left and shows one on the right draws the chosen entry's content
 in one of two widths. Every panel in the right column carries exactly one of them:
 
-- **Narrow** (`bj-content-narrow`) holds a form or a settings panel to a readable measure, so the
-  form does not stretch across the window. The cap is the `--measure-narrow` token. The Settings and
-  Admin entries are narrow.
-- **Full** (`bj-content-full`) has no cap and uses the whole column. A table or a chart needs the
-  room. Every Insights section is full, and the target comparison is the reference case.
+- **Narrow** (`bj-content-narrow`) holds the panel to a readable measure, so it does not stretch
+  across the window. The cap is the `--measure-narrow` token. Every Settings and Admin entry is
+  narrow, whatever it holds. Those screens were sized for a modal, so a table added to Admin stays
+  narrow too.
+- **Full** (`bj-content-full`) has no cap and uses the whole column. Every Insights section is full,
+  and the target comparison is the reference case.
+
+The variant follows the screen. It does not follow the kind of content in the panel.
 
 The **Layout** group of the component catalog draws both widths side by side.
 

@@ -24,10 +24,11 @@ const listDetail=s=>{
   return `<div class="bj-md${s==='narrow'?' is-narrow is-detail':''}" style="min-width:16rem"><div class="bj-md-list" role="tablist" aria-orientation="vertical">${item('Config',true)}${item('AI',false)}${item('Orgs',false,s==='hidden')}${item('Secrets',false)}</div><div class="bj-md-detail"><button type="button" class="bj-link bj-md-back">Back to list</button><p>Bound config</p></div></div>`;
 };
 
-// The two widths of a detail column's content: narrow holds a form to a readable measure (Settings),
-// full lets a table or chart use the whole column (Insights, Comparison). Each cell draws the same
-// block inside a column frame, so the cap shows against the frame's edge.
-const contentWidth=s=>`<div style="width:100%;min-width:16rem;border:1px dashed var(--line);border-radius:var(--radius-md);padding:var(--sp-3)"><div class="bj-content-${s==='full'?'full':'narrow'}" style="border:1px solid var(--line);border-radius:var(--radius-md);padding:var(--sp-4);color:var(--mut);font-size:var(--fs-sm)">${s==='full'?'Full: fills the column':'Narrow: capped at the measure'}</div></div>`;
+// The two widths of a detail column's content, by screen: narrow for Settings and Admin, full for
+// Insights (Comparison first). A catalog cell is far narrower than the real measure, so the frame
+// scales --measure-narrow down locally. The class still reads the token, and the cap shows against
+// the frame's edge: narrow stops short of it, full reaches it.
+const contentWidth=s=>`<div style="--measure-narrow:10rem;width:100%;min-width:16rem;border:1px dashed var(--line);border-radius:var(--radius-md);padding:var(--sp-3)"><div class="bj-content-${s==='full'?'full':'narrow'}" style="border:1px solid var(--line);border-radius:var(--radius-md);padding:var(--sp-4);color:var(--mut);font-size:var(--fs-sm)">${s==='full'?'Full: fills the column':'Narrow: capped at the measure'}</div></div>`;
 
 const BASIC=['normal','hover','focus','inactive'];
 const FIELD=['normal','hover','focus','inactive','error'];
