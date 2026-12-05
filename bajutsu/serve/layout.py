@@ -63,6 +63,13 @@ def _unknown(obj: dict[str, Any], allowed: set[str], where: str) -> None:
     _need(not extra, where, f"unknown key(s) {extra}")
 
 
+def _claim(seen: set[str], value: Any, where: str, key: str) -> None:
+    """Register one test id the renderer will emit; every screen shares one document."""
+    _need(isinstance(value, str), where, f"`{key}` is a string")
+    _need(value not in seen, where, f"duplicate {key} {value!r}")
+    seen.add(value)
+
+
 def _node(n: Any, where: str, depth: int, seen: set[str]) -> None:
     _need(isinstance(n, dict), where, "a node must be a mapping")
     _unknown(n, _NODE_KEYS, where)
@@ -120,6 +127,9 @@ def validate(layout: Any) -> None:
         _unknown(sc, _SCREEN_KEYS, where)
         _need(isinstance(sc.get("title"), str), where, "needs a title")
         _need(sc.get("key_attr", "data-section") in _KEY_ATTRS, where, "bad key_attr")
+        _claim(seen, f"view.{sid}", where, "view testid")
+        _claim(seen, sc.get("nav_testid", f"{sid}.tabs"), where, "nav_testid")
+        _claim(seen, sc.get("back_testid", f"{sid}.back-to-list"), where, "back_testid")
         secs = sc.get("sections")
         _need(isinstance(secs, list) and bool(secs), where, "needs sections")
         sec_ids: set[str] = set()
@@ -133,11 +143,12 @@ def validate(layout: Any) -> None:
                 "bad or duplicate id",
             )
             sec_ids.add(s["id"])
-            for key in ("testid", "panel_testid"):
-                if key in s:
-                    _need(isinstance(s[key], str), swhere, f"`{key}` is a string")
-                    _need(s[key] not in seen, swhere, f"duplicate {key} {s[key]!r}")
-                    seen.add(s[key])
+            # The ids the renderer emits, defaults included (serve.layout.mjs renderTab and
+            # renderSectionBody). A slot-only section has no panel of its own: its block brings one.
+            _claim(seen, s.get("testid", f"{sid}.tab-{s['id']}"), swhere, "testid")
+            if "groups" in s:
+                default = f"{sid}.panel-{s['id']}"
+                _claim(seen, s.get("panel_testid", default), swhere, "panel_testid")
             _need(isinstance(s.get("title"), str), swhere, "needs a title")
             _need(s.get("icon") in ICONS, swhere, f"unknown icon {s.get('icon')!r}")
             _need(("groups" in s) != ("slot" in s), swhere, "exactly one of `groups`, `slot`")

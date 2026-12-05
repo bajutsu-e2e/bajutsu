@@ -238,8 +238,39 @@ def test_every_leaf_component_honors_when_hidden_and_on() -> None:
             "m.renderScreen({id: 'x', title: 'X', sections: [{id: 's', title: 'S', icon: 'file', groups:"
             " [{id: 'g', title: 'G', children: [" + node.format(u=use) + "]}]}]})"
         )
-        assert (
-            " hidden"
-            in html.split('data-testid="x.a"')[0] + html.split('data-testid="x.a"')[1].split(">")[0]
-        ), use
+        at = html.index('data-testid="x.a"')
+        own = html[html.rindex("<", 0, at) : html.index(">", at) + 1]
+        label = html[html.rindex("<label", 0, at) : at] if use == "checkbox" else ""
+        assert " hidden" in own + label, use
         assert 'data-on="click:x.go"' in html, use
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        # A default tab id (`settings.tab-config`) taken by an explicit one.
+        (
+            lambda d: d["screens"][2]["sections"][0].update(testid="settings.tab-config"),
+            "duplicate testid",
+        ),
+        # A default panel id (`settings.panel-secrets`) taken by an explicit one.
+        (
+            lambda d: d["screens"][1]["sections"][0]["groups"][0].update(
+                testid="settings.panel-secrets"
+            ),
+            "duplicate testid",
+        ),
+        (lambda d: d["screens"][1].update(nav_testid="settings.tabs"), "duplicate nav_testid"),
+        (
+            lambda d: d["screens"][1].update(back_testid="settings.back-to-list"),
+            "duplicate back_testid",
+        ),
+        (
+            lambda d: d["screens"][1]["sections"][0].update(testid="view.settings"),
+            "duplicate testid",
+        ),
+    ],
+)
+def test_every_rendered_test_id_including_defaults_is_unique(change: Any, message: str) -> None:
+    with pytest.raises(lay.LayoutError, match=message):
+        lay.validate(_mutated(change))
