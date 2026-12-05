@@ -203,6 +203,13 @@ project and device-pool Amazon Resource Names (ARNs) from the `DEVICEFARM_PROJEC
 `DEVICEFARM_DEVICE_POOL_ARN` repository variables. With any of the three unset, the job is a green
 no-op (a `::notice::`, never red), so it stays dormant until an operator wires up an account.
 
+The workflow's `route` input picks what it submits. `android`, the default, builds the showcase
+Compose APK and submits it to the pool above. `ios-simulator` builds the unsigned SwiftUI Simulator
+`.ipa` and runner on a macOS runner and submits them to a pool of Device Farm iOS Simulators
+([An iOS Simulator target](#an-ios-simulator-target)). That pool comes from its own
+`DEVICEFARM_SIMULATOR_POOL_ARN` repository variable, since a pool holds physical or virtual devices,
+never both. With that variable unset, the `ios-simulator` route is a green no-op as well.
+
 ## Dispatching from serve
 
 The submitter and the workflow above are the headless path: one run packages the whole suite and
@@ -266,7 +273,8 @@ tokens:
 - `environment:devicefarm`, which keeps plain runs off the worker
 - `host:<os>`, the token every worker advertises for its machine
 - `job:run-intent`, which says the worker can turn a fan-out job into a batch
-- `kind:device`, since every device the worker reserves is physical
+- `kind:device`, and `kind:simulator` as well once its `worker.yaml` opts in with `kinds`
+  ([An iOS Simulator target](#an-ios-simulator-target))
 - `platform:android` and `platform:ios`, the platforms Device Farm serves
 
 It advertises no device-family token, since Device Farm picks a device by nothing more than its
@@ -279,7 +287,8 @@ A fan-out job requires its target's `platform:<p>` token and `job:run-intent`. I
 scenario's own `cap:` and `setting:` tokens. An iOS job adds its target's device-family tokens. It
 adds one `kind:<kind>` token per kind its runs take. A listed `runsOn.ios.kind` names those kinds.
 Without one, the target's driver implies the kind. An iOS target meant for Device Farm thus declares
-the scalar `kind: device`. A fan-out job requires no `host:` or `environment:` token. A worker from
+the scalar `kind: device`, or `kind: simulator` for a worker that opts into Simulators. A fan-out
+job requires no `host:` or `environment:` token. A worker from
 before BE-0484 lacks `job:run-intent` and leaves the job queued.
 
 A worker advertising `environment:devicefarm` leases a fan-out job and no other job. Plain runs thus
@@ -375,6 +384,63 @@ products. Before the run, the test spec copies Device Farm's re-signed runner to
 
 The fan-out carries no secret to the Device Farm host. A scenario that reads `${secrets.*}` gets no
 value there.
+
+### An iOS Simulator target
+
+A Device Farm worker can also run an iOS target on one of Device Farm's iOS Simulators
+([BE-0557](../roadmaps/BE-0557-devicefarm-ios-simulator/BE-0557-devicefarm-ios-simulator.md)).
+A Simulator target differs from the device target above in four ways:
+
+- The target sets `runsOn.ios.kind: simulator`. Its `subject.path` names the Simulator `.ipa` inside
+  the config's directory, the file the worker uploads. Device Farm installs it before the test spec
+  starts, and the run drives that build. The headless submitter takes the `.ipa` from `--app`
+  instead, so the showcase config below names no `subject.path`.
+- The app upload is an unsigned Simulator build. `make -C demos/showcase swiftui-ipa-simulator`
+  places the Simulator `.app` at `Payload/<name>.app` inside an `.ipa`. Device Farm does not re-sign
+  a Simulator build.
+- Its `driver.runner.testRunner` names the unsigned Simulator runner from
+  `make -C demos/showcase runner-build`. Copy that build's whole `Products` directory, as for a
+  device runner. Both builds need arm64.
+- The rendered test spec sets `ios_test_host: macos_tahoe`, the only host that runs Simulators as of
+  2026-12. Device Farm's
+  [iOS custom host guide](https://docs.aws.amazon.com/devicefarm/latest/developerguide/custom-test-environments-hosts-ios.html)
+  asks a Simulator run to name that host.
+
+The worker reserves a device of type `VIRTUAL` for such a target and `PHYSICAL` for a device
+target. A Device Farm pool holds devices of one type alone, so the headless submitter refuses a
+`--device-pool-arn` whose pool reserves the other type, before it uploads anything. The showcase
+config [`showcase.devicefarm.ios-simulator.config.yaml`](https://github.com/bajutsu-e2e/bajutsu/blob/main/demos/showcase/devicefarm/showcase.devicefarm.ios-simulator.config.yaml)
+holds a complete Simulator target and the submit command.
+
+A Simulator run takes the `ios-managed-simulator` settings route
+([Configuration](configuration.md)). Device Farm boots the Simulator and installs the app, so the
+run never erases, reboots, or replaces it. A scenario that needs `erase`, `install`, or
+`seedPhotos` stops on the Device Farm host before any device work. Device Farm has reserved, and
+bills for, the Simulator by then. A Device Farm worker advertises no `cap:` or `setting:` token, so
+serve does not hold such a scenario back from it. The clipboard, `background`, `foreground`,
+`clearKeychain`, and device-group steps are skipped by the preflight with a reason, since a Device
+Farm host has not been shown to run them.
+
+A Device Farm worker leases no Simulator job until its `worker.yaml` opts in with `kinds`:
+
+```yaml
+version: 1
+environment: devicefarm
+kinds: [device, simulator]
+drivers: [adb, xcuitest]
+```
+
+The default is `[device]`, so an existing worker keeps Simulator fan-outs on the local workers that
+served them before. A worker that lists `simulator` advertises `kind:simulator` as well. With the
+opt-in, a Simulator fan-out may go to a local worker or to the Device Farm worker, and the first
+worker to lease the job decides. The run's `workerEnvironment` records which one ran it. One target
+does not suit both workers: a local worker installs a `.app`, while the Device Farm worker uploads an
+`.ipa`. Run no local iOS Simulator worker beside a Device Farm worker that opts into Simulators.
+
+Device Farm always bills an iOS Simulator run by the metered device minute. iOS device slots cover
+physical devices alone, so an unmetered plan does not cover a Simulator run
+([device slots](https://docs.aws.amazon.com/devicefarm/latest/developerguide/how-to-purchase-device-slots.html)).
+Size `maxJobConcurrency` (below) with that bill in mind.
 
 ### The job budget
 
@@ -753,3 +819,33 @@ account. The proof itself is a manual, human procedure:
 
 Once confirmed for your account, the workflow can run the fuller iOS scenario set on demand, the same
 way it does for Android.
+
+## The manual iOS Simulator proof of concept
+
+A manual proof of concept for the [iOS Simulator target](#an-ios-simulator-target) ran on
+2026-12-01. An unsigned showcase build passed `scenarios/firstlook.yaml` on a Device Farm iPhone 16
+Simulator, and the verdict came from the `manifest.json` Bajutsu wrote on the test machine. That
+run, with a sweep of the `simctl` capabilities on the same host, settled what Device Farm's
+documentation left open for iOS
+([BE-0557](../roadmaps/BE-0557-devicefarm-ios-simulator/BE-0557-devicefarm-ios-simulator.md)):
+
+| Question | Finding |
+|---|---|
+| Whether Device Farm boots the Simulator and installs the app before `pre_test` | yes |
+| Whether `$DEVICEFARM_DEVICE_UDID` names the Simulator | yes |
+| Whether the test spec can call `xcrun simctl` | yes, except `pbcopy` |
+| Whether the `IOS_APP` upload type accepts a Simulator `.ipa` | yes |
+| Whether an `XCTEST_UI` run on a Simulator follows a custom test spec | yes |
+
+Two questions stay open:
+
+| Question | What depends on the answer |
+|---|---|
+| Whether `ios_test_host: default` can replace the `macos_tahoe` pin for a Simulator | the test host the spec pins |
+| Whether a platform-only selection can reserve an Android emulator | the Android device selection |
+
+The proof of concept pinned the host, so it left the first question open. An iOS run cannot answer
+the second. To repeat the proof, create a pool of iOS Simulators (`DEVICE_TYPE` `VIRTUAL`) in
+`us-west-2`, then run the submit command in the showcase Simulator config, or dispatch the workflow
+with `route: ios-simulator`. Read the verdict from Bajutsu's own `manifest.json`, never from Device
+Farm's PASSED/FAILED classification.
