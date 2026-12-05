@@ -603,7 +603,7 @@
   <div class="bj-md-detail">
     <button type="button" class="bj-link bj-md-back" data-testid="insights.back-to-list">Back to list</button>
   <!-- ===== Stats (BE-0102): the read-only aggregate run-stats dashboard across the run history ===== -->
-  <div class="insightpanel" id="view-stats" data-testid="view.stats" hidden>
+  <div class="insightpanel bj-content-full" id="view-stats" data-testid="view.stats" hidden>
   <div class="card statscard">
     <div class="yamlhead">
       <span class="ttl">Run stats</span>
@@ -615,7 +615,7 @@
   </div>
 
   <!-- ===== Flaky (BE-0220): the read-only ranked flaky-scenario surface across the run history ===== -->
-  <div class="insightpanel" id="view-flaky" data-testid="view.flaky" hidden>
+  <div class="insightpanel bj-content-full" id="view-flaky" data-testid="view.flaky" hidden>
   <div class="card statscard">
     <div class="yamlhead">
       <span class="ttl">Flaky scenarios</span>
@@ -627,7 +627,7 @@
   </div>
 
   <!-- ===== Usage (BE-0195): the read-only AI token-usage & cost dashboard over the ledger ===== -->
-  <div class="insightpanel" id="view-usage" data-testid="view.usage" hidden>
+  <div class="insightpanel bj-content-full" id="view-usage" data-testid="view.usage" hidden>
   <div class="card statscard">
     <div class="yamlhead">
       <span class="ttl">AI usage</span>
@@ -639,7 +639,7 @@
   </div>
 
   <!-- ===== Coverage (BE-0146): the read-only E2E coverage map surfaced from `bajutsu coverage` ===== -->
-  <div class="insightpanel" id="view-coverage" data-testid="view.coverage" hidden>
+  <div class="insightpanel bj-content-full" id="view-coverage" data-testid="view.coverage" hidden>
   <div class="card statscard">
     <div class="yamlhead">
       <span class="ttl">Coverage</span>
@@ -662,7 +662,7 @@
   </div>
 
   <!-- ===== Metrics (BE-0226, repointed by BE-0404): cross-target comparison — the org's targets side by side ===== -->
-  <div class="insightpanel" id="view-metrics" data-testid="view.metrics" hidden>
+  <div class="insightpanel bj-content-full" id="view-metrics" data-testid="view.metrics" hidden>
   <div class="card statscard">
     <div class="yamlhead">
       <span class="ttl">Target comparison</span>
@@ -721,7 +721,7 @@
   </nav>
   <div class="bj-md-detail">
     <button type="button" class="bj-link bj-md-back" data-testid="settings.back-to-list">Back to list</button>
-<div id="setpanel-config" data-section-panel="config" data-testid="settings.panel-config">
+<div class="bj-content-narrow" id="setpanel-config" data-section-panel="config" data-testid="settings.panel-config">
     <!-- Bound config: the sources sit here directly, so binding needs no dialog. A run view opened with
          no config bound lands on this panel (serve.core.mjs openFs). -->
     <div class="setsection">
@@ -814,7 +814,7 @@
       <div class="gitsrchint">Pick a <code>.yml</code>/<code>.yaml</code> config file from the server. Browsing is limited to the server's <code>--root</code>.</div>
     </div>
     </div><!-- /setpanel-config -->
-<div id="setpanel-ai" data-section-panel="ai" data-testid="settings.panel-ai" hidden>
+<div class="bj-content-narrow" id="setpanel-ai" data-section-panel="ai" data-testid="settings.panel-ai" hidden>
     <div class="setsection">
       <div class="setlabel">AI provider</div>
       <select id="provider" data-testid="settings.provider" class="keyinput">
@@ -892,7 +892,7 @@
       <span class="keystatus" id="setstatus" data-testid="settings.status"></span>
     </div>
     </div><!-- /setpanel-ai -->
-<div id="setpanel-debug" data-section-panel="debug" data-testid="settings.panel-debug" hidden>
+<div class="bj-content-narrow" id="setpanel-debug" data-section-panel="debug" data-testid="settings.panel-debug" hidden>
     <div class="setsection">
       <div class="setlabel">Layout outlines</div>
       <div class="fshint">Draws a line around every element of the page so the layout's nesting is visible. Each depth has its own color, shallow to deep as listed below; the cycle repeats after seven levels. The lines are outlines, so they never change a size or a position. The choice is kept in this browser.</div>
@@ -900,7 +900,7 @@
       <ol class="dbg-legend" id="dbg-legend" data-testid="debug.legend" aria-label="Depth colors"></ol>
     </div>
   </div>
-<div id="setpanel-secrets" data-section-panel="secrets" data-testid="settings.panel-secrets" hidden>
+<div class="bj-content-narrow" id="setpanel-secrets" data-section-panel="secrets" data-testid="settings.panel-secrets" hidden>
     <!-- Scenario secrets (BE-0274): the ${secrets.X} names the bound config declares, each a masked
          write-once field. Populated by serve.core.mjs loadScenarioSecrets(). On its own tab now, the
          section always shows; #scnsecrets-empty stands in when the bound config declares none. -->
@@ -961,7 +961,7 @@
   </nav>
   <div class="bj-md-detail">
     <button type="button" class="bj-link bj-md-back" data-testid="admin.back-to-list">Back to list</button>
-<div id="setpanel-server" data-section-panel="server" data-testid="admin.panel-server">
+<div class="bj-content-narrow" id="setpanel-server" data-section-panel="server" data-testid="admin.panel-server">
     <!-- Server tab (BE-0318): a read-only view of how the running server is configured — deployment
          mode, the bound config and its Git source, the backends this build can run, run storage /
          retention / concurrency, the running version, and whether the bundled iOS test runner is
@@ -976,11 +976,11 @@
     </div><!-- /setpanel-server -->
     <!-- Design (BE-0553): every design token, drawn with the active appearance mode's values, and the
          component catalog in both modes. Its JS ships as the serve.design.mjs ES module. -->
-    <div id="setpanel-design" data-section-panel="design" data-testid="admin.panel-design" hidden>
+    <div class="bj-content-narrow" id="setpanel-design" data-section-panel="design" data-testid="admin.panel-design" hidden>
       <p class="muted">Every design token, drawn with the values of the active appearance mode. Switch between Light and Dark from the appearance menu to compare.</p>
       <div id="design-content" data-testid="design.content"><p class="muted">Loading…</p></div>
     </div>
-<div id="setpanel-orgs" data-section-panel="orgs" data-testid="admin.panel-orgs" hidden>
+<div class="bj-content-narrow" id="setpanel-orgs" data-section-panel="orgs" data-testid="admin.panel-orgs" hidden>
   <div class="card statscard">
     <div class="yamlhead">
       <span class="ttl">Orgs</span>

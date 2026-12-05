@@ -1086,9 +1086,12 @@ main.pane-switching [data-pane]{animation:var(--motion-view-enter) var(--motion-
   main.bj-md>.bj-md-list:hover,main.bj-md>.bj-md-list:focus-within{width:200px;box-shadow:0 0 0 1px var(--line)}
   main.bj-md>.bj-md-list:hover .lbl,main.bj-md>.bj-md-list:focus-within .lbl{display:inline}
 }
-/* Settings and Admin: the panels were sized for a modal, so a full screen keeps them to a readable
-   measure rather than stretching a form across the window. */
-.bj-md.screen>.bj-md-detail>[data-section-panel]{max-width:48rem}
+/* Content width of a detail column (two variants, tokens in serve.tokens.css). Narrow is a form or a
+   settings panel, held to a readable measure rather than stretched across the window: Settings and
+   Admin. Full is a table or chart that uses the whole column: the Insights sections, Comparison
+   first. A panel in a list-and-detail screen carries exactly one of the two. */
+.bj-content-narrow{max-width:var(--measure-narrow)}
+.bj-content-full{max-width:none}
 
 /* Detail sheet: a panel from the right edge of the content, laid over it so the width beneath never
    changes. It follows the page hierarchy (global menu > left list > items; content): the sheet belongs to

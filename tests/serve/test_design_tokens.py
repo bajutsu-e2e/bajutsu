@@ -23,7 +23,7 @@ _DEFINE = re.compile(r"(--[a-z0-9-]+)\s*:")
 _VAR_NO_FALLBACK = re.compile(r"var\(\s*(--[a-z0-9-]+)\s*\)")
 _HEX = re.compile(r"#[0-9a-fA-F]{3,8}\b")
 # The scales live once, in the :root block; the light block redefines only colors and the ring.
-_SCALE_PREFIXES = ("--fs-", "--sp-", "--radius-", "--motion-")
+_SCALE_PREFIXES = ("--fs-", "--sp-", "--radius-", "--motion-", "--measure-")
 
 
 def _strip_comments(css: str) -> str:
