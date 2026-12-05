@@ -11,6 +11,7 @@
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0553") |
 | Implementing PR | [#2730](https://github.com/bajutsu-e2e/bajutsu/pull/2730) (units 1–3), [#2737](https://github.com/bajutsu-e2e/bajutsu/pull/2737) (units 4–7) |
 | Topic | Authoring experience |
+| Related | [BE-0559](../BE-0559-serve-web-ui-flat-redesign/BE-0559-serve-web-ui-flat-redesign.md) |
 <!-- /BE-METADATA -->
 
 ## Introduction
