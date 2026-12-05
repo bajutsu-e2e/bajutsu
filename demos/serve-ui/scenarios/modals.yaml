@@ -14,7 +14,7 @@ scenarios:
       - wait: { for: { id: settings.panel-config }, timeout: 5 }
       - assert:
           - exists: { id: config.git-spec }
-          - exists: { id: config.path }
+          - exists: { id: config.fs-open }
     expect:
       - exists: { id: config.modal, negate: true }
 
