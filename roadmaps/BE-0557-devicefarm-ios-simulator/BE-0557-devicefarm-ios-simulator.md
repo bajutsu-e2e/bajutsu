@@ -9,6 +9,7 @@
 | Author | [@paihu](https://github.com/paihu) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0557") |
+| Implementing PR | [#2755](https://github.com/bajutsu-e2e/bajutsu/pull/2755) (units 4, 5) |
 | Topic | Device-cloud execution |
 <!-- /BE-METADATA -->
 
@@ -316,6 +317,15 @@ capability work above, though. A separate item keeps this item's review focused 
 - [ ] Unit 6: record the proof of concept's findings in `docs/devicefarm.md`
 - [ ] Unit 7: add the `kinds` opt-in to a Device Farm worker's `worker.yaml`
 - [ ] Unit 8: document the route in both languages and add the workflow input
+
+Log:
+
+- [#2755](https://github.com/bajutsu-e2e/bajutsu/pull/2755) — units 4 and 5. The XCUITest environment now takes the `devicefarm-host` readiness
+  report. A provisioned Simulator is not booted, locale-pinned, or installed onto, and it is never
+  erased, rebooted, or replaced. `reinstall: clean` reinstalls a copy of the installed bundle. A new
+  `ios-managed-simulator` settings route narrows `clipboard`, `background`, `foreground`,
+  `clearKeychain`, and `deviceGroup`, and refuses `erase`, `install`, and `seedPhotos`. No hook
+  for a per-provider narrowing existed, so the route is that hook.
 
 ## References
 
