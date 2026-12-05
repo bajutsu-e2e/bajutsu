@@ -1510,6 +1510,17 @@ def test_local_path_resolves_a_packaged_config(
     assert found.read_text() == "x"
 
 
+def test_local_path_takes_the_later_entry_at_a_shared_arcname(tmp_path: Path) -> None:
+    import scripts.devicefarm_submit as mod
+
+    (tmp_path / "c.yaml").write_text("root")
+    (tmp_path / "override.yaml").write_text("override")
+    entries = [(tmp_path, "."), (tmp_path / "override.yaml", "c.yaml")]
+    found = mod._local_path(entries, "c.yaml")
+    assert found is not None
+    assert found.read_text() == "override"
+
+
 def test_local_path_is_none_outside_every_entry(tmp_path: Path) -> None:
     import scripts.devicefarm_submit as mod
 

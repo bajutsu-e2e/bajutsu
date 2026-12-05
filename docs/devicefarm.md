@@ -269,8 +269,8 @@ tokens:
 - `kind:device`, since every device the worker reserves is physical
 - `platform:android` and `platform:ios`, the platforms Device Farm serves
 
-It advertises no device-family token, since Device Farm picks a device by platform and, on iOS, by
-device type alone
+It advertises no device-family token, since Device Farm picks a device by nothing more than its
+platform and, on iOS, its device type
 ([BE-0557](../roadmaps/BE-0557-devicefarm-ios-simulator/BE-0557-devicefarm-ios-simulator.md)). A target
 that names `runsOn.ios.family` thus never routes to a Device Farm worker. Its jobs wait for a
 local worker that holds the family. Until one is live, they count in `bajutsu_unroutable_jobs`.

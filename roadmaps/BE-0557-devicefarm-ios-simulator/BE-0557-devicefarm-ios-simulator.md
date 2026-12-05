@@ -103,7 +103,7 @@ A spec picks the test host, the macOS machine that runs the tests, through its t
 `ios_test_host` key. As of 2026-12, Device Farm runs iOS Simulators on the `macos_tahoe` host alone,
 and its [iOS custom host guide](https://docs.aws.amazon.com/devicefarm/latest/developerguide/custom-test-environments-hosts-ios.html) tells a Simulator run to name that host explicitly. The
 guide's `default` mapping has no Simulator row, so the rendered spec for a Simulator run pins
-`ios_test_host: macos_tahoe`. The rendered spec for a Simulator run changes in two places:
+`ios_test_host: macos_tahoe`. That spec changes in two places:
 
 | Spec part | Physical route | Simulator route |
 |---|---|---|

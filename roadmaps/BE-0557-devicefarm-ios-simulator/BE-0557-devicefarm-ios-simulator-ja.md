@@ -105,7 +105,7 @@ test spec は、最上位の `ios_test_host` キーで、テストを動かす m
 2026-12 時点で、Device Farm が iOS Simulator を動かす host は `macos_tahoe` だけです。
 [iOS の custom host のガイド](https://docs.aws.amazon.com/devicefarm/latest/developerguide/custom-test-environments-hosts-ios.html)は、Simulator の run ではこの host を明示するよう求めています。
 ガイドの `default` の対応表には Simulator の行がないので、Simulator の run 向けに生成する spec は
-`ios_test_host: macos_tahoe` を固定します。Simulator の run 向けに生成する spec は、次の2か所が変わります。
+`ios_test_host: macos_tahoe` を固定します。この spec は、次の2か所が変わります。
 
 | spec の部分 | 実機ルート | Simulator ルート |
 |---|---|---|
