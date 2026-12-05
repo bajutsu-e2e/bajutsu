@@ -34,7 +34,7 @@ from bajutsu.common.cloud.devicefarm import (
     schedule_run,
     upload,
 )
-from bajutsu.common.config import load_config_file, resolve, xcuitest_targets_real_device
+from bajutsu.common.config import load_config_file, resolve
 from bajutsu.common.config.schema._merge import merge_defaults
 from bajutsu.common.config.schema._templates import expand_extends
 from bajutsu.common.config.schema.platform import PLATFORM_SCHEMAS
@@ -110,8 +110,8 @@ def _ios_kind(config_path: Path, target: str, *, root: Path) -> IosKind:
 
     `_check_no_conditions` has already refused a list or `any`, so the kind is a single one.
     """
-    eff = resolve(load_config_file(config_path, root=root), target)
-    return "device" if xcuitest_targets_real_device(eff) else "simulator"
+    kinds = resolve(load_config_file(config_path, root=root), target).kind_set
+    return "device" if kinds[:1] == ("device",) else "simulator"
 
 
 def _check_no_conditions(config_path: Path, target: str, *, root: Path | None = None) -> None:

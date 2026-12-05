@@ -49,8 +49,12 @@ def _devicefarm_client() -> DeviceFarmClient:
 
 
 def _local_path(entries: Sequence[tuple[Path, str]], arcname: str) -> Path | None:
-    """The local file that lands at *arcname* inside the package, if a `--package` entry holds it."""
-    for src, arc in entries:
+    """The local file that lands at *arcname* inside the package, if a `--package` entry holds it.
+
+    Scanned last entry first, since `build_package` keys its members by arcname: a later
+    `--package` entry overwrites an earlier one that lands at the same path.
+    """
+    for src, arc in reversed(entries):
         prefix = arc.strip("/")
         if prefix in ("", "."):
             candidate = src / arcname
