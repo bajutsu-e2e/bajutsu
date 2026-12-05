@@ -63,6 +63,14 @@ TEST_UPLOAD_TYPES: dict[TestType, tuple[str, str]] = {
 # the deviceSelectionConfiguration the serve fan-out path schedules with (see `device_selection_for`).
 _DF_PLATFORM_ATTR: dict[Platform, str] = {"android": "ANDROID", "ios": "IOS"}
 
+IosKind = Literal["simulator", "device"]
+DeviceType = Literal["VIRTUAL", "PHYSICAL"]
+# Device Farm's DEVICE_TYPE for each `runsOn.ios.kind` (BE-0557). A pool or a run cannot mix the two.
+DEVICE_TYPE: dict[IosKind, DeviceType] = {"simulator": "VIRTUAL", "device": "PHYSICAL"}
+# Device Farm runs an iOS Simulator on this test host alone, and its guide says to name it (BE-0557).
+_SIMULATOR_TEST_HOST = "macos_tahoe"
+_SIMULATOR_PROBE = "xcrun simctl list devices booted"
+
 
 # Android resolves the single connected device through adb's `booted` alias; iOS has no such alias,
 # so the XCUITest backend takes the reserved device's UDID that Device Farm exposes as
@@ -192,7 +200,7 @@ def _python_bootstrap_commands(
     ]
 
 
-def _xctest_layout(xctest_runner: str) -> _SpecLayout:
+def _xctest_layout(xctest_runner: str, products_dir: str) -> _SpecLayout:
     """The layout of an XCTEST_UI run, whose package Device Farm unpacks beside its runner build.
 
     Device Farm does not unpack Bajutsu into $DEVICEFARM_TEST_PACKAGE_PATH for this test type, so
@@ -200,7 +208,7 @@ def _xctest_layout(xctest_runner: str) -> _SpecLayout:
     """
     # Device Farm writes the re-signed runner beside its own .xctestrun; both land where the
     # config's testRunner points, so the run needs no config of its own.
-    products = posixpath.join(posixpath.dirname(xctest_runner), "Debug-iphoneos")
+    products = posixpath.join(posixpath.dirname(xctest_runner), products_dir)
     return _SpecLayout(
         package=f'"{_WORK}"',
         stage=(
@@ -210,7 +218,7 @@ def _xctest_layout(xctest_runner: str) -> _SpecLayout:
             f' && rm -rf "{_WORK}" && cp -R "$PKG" "{_WORK}"',
         ),
         runner_setup=(
-            f'ditto "$(dirname "$DEVICEFARM_XCUITESTRUN_FILE")/Debug-iphoneos"'
+            f'ditto "$(dirname "$DEVICEFARM_XCUITESTRUN_FILE")/{products_dir}"'
             f' "{_WORK}"/{shlex.quote(products)}',
             f'cp "$DEVICEFARM_XCUITESTRUN_FILE" "{_WORK}"/{shlex.quote(xctest_runner)}',
         ),
@@ -229,6 +237,7 @@ def render_test_spec(
     pre_test_commands: Sequence[str] = (),
     worker_config: str | None = None,
     xctest_runner: str | None = None,
+    ios_kind: IosKind = "device",
 ) -> str:
     """Render a Device Farm custom-environment test spec that runs the given scenarios.
 
@@ -267,10 +276,12 @@ def render_test_spec(
             the config's `driver.runner.testRunner` names. The spec installs Bajutsu from that
             directory, and puts Device Farm's re-signed runner there before the run (BE-0465). None
             renders the APPIUM_PYTHON spec, which runs from the unpacked package itself.
+        ios_kind: The target's `runsOn.ios.kind`. A `simulator` run names the test host Device Farm
+            runs Simulators on and probes them through `simctl` (BE-0557).
 
     Raises:
         ValueError: If `scenarios` is empty — a spec that runs nothing would silently "pass" — or if
-            `xctest_runner` is given for a platform other than iOS.
+            `xctest_runner` or a `simulator` kind is given for a platform other than iOS.
         TypeError: If `scenarios` or `pre_test_commands` is a bare `str`, which `Sequence[str]`
             matches but would splice one command per character.
     """
@@ -286,13 +297,20 @@ def render_test_spec(
         raise ValueError("cannot render a test spec with no scenario to run")
     if xctest_runner is not None and platform != "ios":
         raise ValueError("an XCTEST_UI runner applies to iOS alone")
+    simulator = ios_kind == "simulator"
+    if simulator and platform != "ios":
+        raise ValueError("a Simulator kind applies to iOS alone")
     run = _PLATFORM_RUN[platform]
     # `target`, `config`, and each scenario path trace back to workflow_dispatch text inputs, so
     # quote every splice: an unescaped space or shell metacharacter would otherwise break argument
     # parsing or inject a command onto the Device Farm host running under the OIDC-minted AWS role.
     # `run.backend` / `run.udid` are fixed, code-controlled tokens (not user input), so they are not
     # quoted — the iOS `udid` intentionally carries the shell reference the host must expand.
-    layout = _xctest_layout(xctest_runner) if xctest_runner is not None else _APPIUM_LAYOUT
+    layout = (
+        _xctest_layout(xctest_runner, "Debug-iphonesimulator" if simulator else "Debug-iphoneos")
+        if xctest_runner is not None
+        else _APPIUM_LAYOUT
+    )
     worker_arg = f" --worker-config {shlex.quote(worker_config)}" if worker_config else ""
     run_cmds = [
         f"{layout.cd}{_BAJUTSU} run"
@@ -302,12 +320,13 @@ def render_test_spec(
     ]
     spec: dict[str, Any] = {
         "version": 0.1,
+        **({"ios_test_host": _SIMULATOR_TEST_HOST} if simulator else {}),
         "phases": {
             "install": {"commands": _python_bootstrap_commands(python_version, layout)},
             "pre_test": {
                 "commands": [
                     # Prove the reserved device is visible before running (the serial-resolution PoC).
-                    run.probe,
+                    _SIMULATOR_PROBE if simulator else run.probe,
                     *layout.runner_setup,
                     # Caller-supplied device-side setup runs after the probe (BE-0432); empty by default.
                     *pre_test_commands,
@@ -530,22 +549,25 @@ def stop_run(client: DeviceFarmClient, run_arn: str) -> None:
         _logger.warning("could not stop Device Farm run %s", run_arn, exc_info=True)
 
 
-def device_selection_for(platform: Platform, *, max_devices: int = 1) -> dict[str, Any]:
+def device_selection_for(
+    platform: Platform, *, max_devices: int = 1, device_type: DeviceType | None = None
+) -> dict[str, Any]:
     """Build a ``deviceSelectionConfiguration`` that reserves `max_devices` of `platform` per run.
 
     ScheduleRun takes *either* a static ``devicePoolArn`` (which runs on every device in the pool) *or*
     a ``deviceSelectionConfiguration`` whose ``maxDevices`` bounds how many of the matching devices one
     run reserves — the two are mutually exclusive. BE-0336's serve fan-out needs one device per run so
     the Bajutsu-side budget `K` alone governs the device count, so it schedules with this selection
-    (``maxDevices`` defaulting to one) rather than a pool. The only filter in this version is the
-    platform; device-type filters (OS version, model) are deliberately out of scope.
+    (``maxDevices`` defaulting to one) rather than a pool. `device_type` adds a ``DEVICE_TYPE`` filter,
+    so an iOS target reserves a Simulator or a physical device as its kind says (BE-0557); the model
+    and the OS version stay Device Farm's choice.
     """
-    return {
-        "filters": [
-            {"attribute": "PLATFORM", "operator": "EQUALS", "values": [_DF_PLATFORM_ATTR[platform]]}
-        ],
-        "maxDevices": max_devices,
-    }
+    filters = [
+        {"attribute": "PLATFORM", "operator": "EQUALS", "values": [_DF_PLATFORM_ATTR[platform]]}
+    ]
+    if device_type is not None:
+        filters.append({"attribute": "DEVICE_TYPE", "operator": "EQUALS", "values": [device_type]})
+    return {"filters": filters, "maxDevices": max_devices}
 
 
 def submit_and_collect(

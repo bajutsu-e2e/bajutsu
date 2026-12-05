@@ -9,7 +9,7 @@
 | Author | [@paihu](https://github.com/paihu) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0557") |
-| Implementing PR | [#2755](https://github.com/bajutsu-e2e/bajutsu/pull/2755) (units 4, 5) |
+| Implementing PR | [#2755](https://github.com/bajutsu-e2e/bajutsu/pull/2755) (units 4, 5), [#2758](https://github.com/bajutsu-e2e/bajutsu/pull/2758) (units 1, 2, 3) |
 | Topic | Device-cloud execution |
 <!-- /BE-METADATA -->
 
@@ -97,23 +97,21 @@ Android selection keeps its `PLATFORM` filter alone for now. Whether that filter
 Android emulator is an open question in unit 6. A match would add a fixed `PHYSICAL` clause, since a
 Device Farm Android target sets `kind: device`. Android emulators belong to a follow-up item.
 
-### 2. The test spec lets Device Farm pick the host
+### 2. The test spec pins the Simulator test host
 
 A spec picks the test host, the macOS machine that runs the tests, through its top-level
-`ios_test_host` key. As of 2026-12, Device Farm runs iOS Simulators on the `macos_tahoe` host alone.
-That fact describes today's service rather than a rule, so the rendered spec does not pin it.
-It sets `ios_test_host: default` instead. With `default`, Device Farm picks the host from the OS
-version of the device it reserved. That fits the selection in unit 1, which leaves the model and the
-OS version to Device Farm. The rendered spec for a Simulator run changes in two places:
+`ios_test_host` key. As of 2026-12, Device Farm runs iOS Simulators on the `macos_tahoe` host alone,
+and its [iOS custom host guide](https://docs.aws.amazon.com/devicefarm/latest/developerguide/custom-test-environments-hosts-ios.html) tells a Simulator run to name that host explicitly. The
+guide's `default` mapping has no Simulator row, so the rendered spec for a Simulator run pins
+`ios_test_host: macos_tahoe`. That spec changes in two places:
 
 | Spec part | Physical route | Simulator route |
 |---|---|---|
-| Test host | omitted, so Device Farm falls back to a legacy host | `ios_test_host: default` |
+| Test host | omitted, so Device Farm falls back to a legacy host | `ios_test_host: macos_tahoe` |
 | `pre_test` probe | `xcrun xctrace list devices` | a `simctl` listing of booted devices |
 
-The documentation shows no Simulator row in the `default` mapping, so whether `default` lands a
-Simulator on a host that runs it is an open question in unit 6. A negative answer pins
-`macos_tahoe` in the renderer for the Simulator route alone.
+Whether `default` could replace the pin is an open question in unit 6. A positive answer lets the
+renderer drop the pin and leave the host to Device Farm, as the physical route will.
 
 The run command keeps `--backend xcuitest` and `--udid "$DEVICEFARM_DEVICE_UDID"`. The physical
 route's spec keeps its current shape here. Its own move to `default` is tracked in
@@ -132,19 +130,19 @@ Two artifacts change for a Simulator target:
 
 | Artifact | Physical route | Simulator route |
 |---|---|---|
-| Runner | `runner-build-device`, signed | `runner-build`, unsigned, arm64 (plus x86_64 on an Intel host) |
+| Runner | `runner-build-device`, signed | `runner-build`, unsigned, arm64 |
 | App upload | device `.ipa`, re-signed | Simulator `.app` inside an `.ipa` |
 
 The Simulator `.ipa` holds the app at `Payload/<name>.app`. Both builds must include arm64,
-the architecture of `macos_tahoe`. Should the `default` question in unit 6 allow a legacy Intel
-host, both the app and the runner builds need x86_64 as well. The showcase demo gains two pieces:
+the architecture of `macos_tahoe`. The pinned host makes x86_64 unnecessary. The showcase demo gains two pieces:
 
 - a make target that builds the Simulator `.ipa`
 - a Device Farm config whose target sets `kind: simulator`
 
 A worker reuses an app upload across jobs that share a compatibility key
-([BE-0484](../BE-0484-job-group-lease/BE-0484-job-group-lease.md)). The key gains the kind. A
-worker then never hands a Simulator build to a physical job, nor the reverse.
+([BE-0484](../BE-0484-job-group-lease/BE-0484-job-group-lease.md)). The key already separates
+the kinds: `_compat_key` hashes the config text and the target, and `runsOn.ios.kind` lives in that
+config. A worker therefore never hands a Simulator build to a physical job, nor the reverse.
 
 ### 4. The Simulator route honors the provider's readiness report
 
@@ -217,7 +215,7 @@ Two questions stay open:
 
 | Question | What depends on the answer |
 |---|---|
-| Whether `ios_test_host: default` places a Simulator on a host that runs it | the test host in unit 2 |
+| Whether `ios_test_host: default` can replace the `macos_tahoe` pin for a Simulator | the pinned test host in unit 2 |
 | Whether a `PLATFORM`-only selection can reserve an Android emulator | the Android selection in unit 1 |
 
 The proof of concept pinned the host, so it left the first question open. An iOS run cannot answer
@@ -309,9 +307,9 @@ capability work above, though. A separate item keeps this item's review focused 
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Unit 1: derive the `DEVICE_TYPE` filter from the kind, and check the submitter's pool
-- [ ] Unit 2: render `ios_test_host` and the Simulator probe for a Simulator run
-- [ ] Unit 3: package a Simulator runner and app, and add the kind to the upload key
+- [x] Unit 1: derive the `DEVICE_TYPE` filter from the kind, and check the submitter's pool
+- [x] Unit 2: render `ios_test_host` and the Simulator probe for a Simulator run
+- [x] Unit 3: package a Simulator runner and app, and add the kind to the upload key
 - [x] Unit 4: make the XCUITest Simulator route honor the provider's readiness report
 - [x] Unit 5: advertise the verified `simctl`-backed capabilities and narrow the rest on a Device Farm Simulator
 - [ ] Unit 6: record the proof of concept's findings in `docs/devicefarm.md`
@@ -326,6 +324,11 @@ Log:
   `ios-managed-simulator` settings route narrows `clipboard`, `background`, `foreground`,
   `clearKeychain`, and `deviceGroup`, and refuses `erase`, `install`, and `seedPhotos`. No hook
   for a per-provider narrowing existed, so the route is that hook.
+- [#2758](https://github.com/bajutsu-e2e/bajutsu/pull/2758) — units 1, 2, and 3. A Simulator target reserves a `VIRTUAL` device, and its
+  spec pins `ios_test_host: macos_tahoe`, because the AWS guide asks a Simulator run to name that
+  host and its `default` mapping has no Simulator row. The submitter refuses a pool that reserves
+  the other device type before uploading. The compatibility key needed no change, since it already
+  hashes the config that holds the kind. The physical serve route now selects `PHYSICAL` too.
 
 ## References
 
