@@ -9,7 +9,7 @@
 | Author | [@paihu](https://github.com/paihu) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0557") |
-| Implementing PR | [#2755](https://github.com/bajutsu-e2e/bajutsu/pull/2755) (units 4, 5) |
+| Implementing PR | [#2755](https://github.com/bajutsu-e2e/bajutsu/pull/2755) (units 4, 5), [#2758](https://github.com/bajutsu-e2e/bajutsu/pull/2758) (units 1, 2, 3) |
 | Topic | Device-cloud execution |
 <!-- /BE-METADATA -->
 
@@ -324,6 +324,11 @@ Log:
   `ios-managed-simulator` settings route narrows `clipboard`, `background`, `foreground`,
   `clearKeychain`, and `deviceGroup`, and refuses `erase`, `install`, and `seedPhotos`. No hook
   for a per-provider narrowing existed, so the route is that hook.
+- [#2758](https://github.com/bajutsu-e2e/bajutsu/pull/2758) — units 1, 2, and 3. A Simulator target reserves a `VIRTUAL` device, and its
+  spec pins `ios_test_host: macos_tahoe`, because the AWS guide asks a Simulator run to name that
+  host and its `default` mapping has no Simulator row. The submitter refuses a pool that reserves
+  the other device type before uploading. The compatibility key needed no change, since it already
+  hashes the config that holds the kind. The physical serve route now selects `PHYSICAL` too.
 
 ## References
 
