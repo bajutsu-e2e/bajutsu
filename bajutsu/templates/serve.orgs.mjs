@@ -9,7 +9,8 @@
 // hides the tab otherwise; a non-list answer from `/api/orgs` stays the fallback for a role that
 // changed after boot (issue 1721). The body only defines; the entry module (serve.author.mjs)
 // calls initOrgsView() once every section has evaluated.
-import {$, esc, postJSON, setStatus, getJSON, unavailableReason, screenSectionsChanged} from './serve.core.mjs';
+import {$, esc, postJSON, setStatus, getJSON, unavailableReason, screenSectionsChanged, registerHooks} from './serve.core.mjs';
+import {component} from './serve.components.mjs';
 
 // The last list `/api/orgs` returned, so the edit form can prefill from what the server actually
 // holds rather than from what the row happens to render.
@@ -35,8 +36,8 @@ function orgRow(o) {
   return `<li class="prjrow orgrow" data-testid="orgs.row" data-slug="${esc(o.slug)}"${o.reserved ? ' data-reserved="1"' : ''}>
     <span class="prjname" data-testid="orgs.slug">${esc(o.slug)}</span>
     <span class="prjsrc" data-testid="orgs.summary">${o.reserved ? 'sign-in fallback · ' : ''}${o.name && o.name !== o.slug ? esc(o.name) + ' · ' : ''}${o.members.length} member(s) · ${o.githubOrgs.length} GitHub org(s) · ${o.githubTeams.length} Team(s) · ${o.editorTeams.length} editor Team(s)</span>
-    <button class="cfgbtn" data-act="edit" data-testid="orgs.edit" title="${esc(editTitle)}"${o.reserved ? ' disabled' : ''}>Membership</button>
-    <button class="cfgbtn prjremove" data-act="remove" data-testid="orgs.remove" title="${esc(removeTitle)}"${disabled ? ' disabled' : ''}>Delete</button>
+    ${component('button-default').render('normal', {label: 'Membership', action: 'edit', testid: 'orgs.edit', title: editTitle, disabled: !!o.reserved})}
+    ${component('button-danger').render('normal', {label: 'Delete', action: 'remove', testid: 'orgs.remove', title: removeTitle, disabled})}
   </li>`;
 }
 
@@ -44,14 +45,16 @@ function orgRow(o) {
 // replaced as one unit — the same granularity a config edit had — so the form always shows the
 // whole roster rather than offering per-entry adds that could interleave.
 function membershipForm(o) {
+  const field = (id, testid, placeholder, value) =>
+    component('text-field').render('normal', {id, testid, placeholder, value});
   return `<div class="gitsrc orgedit" data-testid="orgs.form" data-slug="${esc(o.slug)}">
     <label class="gitsrclbl" for="orgs-members">Membership of "${esc(o.slug)}" — replaces all four fields</label>
-    <input type="text" id="orgs-members" data-testid="orgs.members" placeholder="member GitHub logins (comma-separated)" value="${esc(o.members.join(', '))}">
-    <input type="text" id="orgs-github-orgs" data-testid="orgs.github-orgs" placeholder="GitHub organizations (comma-separated)" value="${esc(o.githubOrgs.join(', '))}">
-    <input type="text" id="orgs-github-teams" data-testid="orgs.github-teams" placeholder="GitHub Teams that may sign in, e.g. acme-gh/qa (comma-separated)" value="${esc(o.githubTeams.join(', '))}">
-    <input type="text" id="orgs-editor-teams" data-testid="orgs.editor-teams" placeholder="editor Teams, e.g. acme-gh/scenario-maintainers (comma-separated) — their members may sign in too" value="${esc(o.editorTeams.join(', '))}">
-    <button class="cfgbtn" data-act="save" data-testid="orgs.save">Save</button>
-    <button class="cfgbtn" data-act="cancel" data-testid="orgs.cancel">Cancel</button>
+    ${field('orgs-members', 'orgs.members', 'member GitHub logins (comma-separated)', o.members.join(', '))}
+    ${field('orgs-github-orgs', 'orgs.github-orgs', 'GitHub organizations (comma-separated)', o.githubOrgs.join(', '))}
+    ${field('orgs-github-teams', 'orgs.github-teams', 'GitHub Teams that may sign in, e.g. acme-gh/qa (comma-separated)', o.githubTeams.join(', '))}
+    ${field('orgs-editor-teams', 'orgs.editor-teams', 'editor Teams, e.g. acme-gh/scenario-maintainers (comma-separated) — their members may sign in too', o.editorTeams.join(', '))}
+    ${component('button-default').render('normal', {label: 'Save', action: 'save', testid: 'orgs.save'})}
+    ${component('button-default').render('normal', {label: 'Cancel', action: 'cancel', testid: 'orgs.cancel'})}
   </div>`;
 }
 
@@ -59,14 +62,10 @@ function renderOrgsView() {
   const host = $('#orgs-host');
   if (!host) return;
   if (!orgsCache.length) {
-    host.innerHTML = '<div class="empty" data-testid="orgs.empty">No orgs yet — create one above.</div>';
+    host.innerHTML = component('empty-state').render('normal', {testid: 'orgs.empty', text: 'No orgs yet — create one above.'});
     return;
   }
   host.innerHTML = '<ul class="fslist prjlist" data-testid="orgs.list">' + orgsCache.map(orgRow).join('') + '</ul>';
-  host.querySelectorAll('button[data-act="edit"]').forEach(b =>
-    b.addEventListener('click', () => openMembership(b.closest('.orgrow').dataset.slug)));
-  host.querySelectorAll('button[data-act="remove"]').forEach(b =>
-    b.addEventListener('click', () => deleteOrg(b.closest('.orgrow').dataset.slug)));
 }
 
 function openMembership(slug) {
@@ -79,8 +78,7 @@ function openMembership(slug) {
   const row = $('#orgs-host').querySelector(`.orgrow[data-slug="${CSS.escape(slug)}"]`);
   row.insertAdjacentHTML('afterend', `<li class="prjrow">${membershipForm(org)}</li>`);
   const form = row.nextElementSibling.querySelector('.orgedit');
-  form.querySelector('button[data-act="save"]').addEventListener('click', () => saveMembership(slug));
-  form.querySelector('button[data-act="cancel"]').addEventListener('click', () => renderOrgsView());
+  form.querySelector('input').focus();  // its Save/Cancel clicks are the panel's delegated listener's
 }
 
 // Fetch the roster — but only where there is one to fetch. The boot read says whether this
@@ -148,11 +146,27 @@ async function deleteOrg(slug) {
   await loadOrgs();
 }
 
-// Wire the static controls once. Called by the entry module's boot after every section evaluates.
+// One delegated listener on the page's root (BE-0560 unit 3, rule 4): the static controls by id,
+// the rendered rows and form by their data-action. Enter in the slug field still creates the org,
+// through a delegated keydown on the same root. Called by the entry module's boot after every
+// section evaluates.
 function initOrgsView() {
-  $('#orgs-add-submit').addEventListener('click', addOrg);
-  $('#orgs-add-slug').addEventListener('keydown', e => { if (e.key === 'Enter') addOrg(); });
-  $('#orgs-refresh').addEventListener('click', loadOrgs);
+  const panel = $('#setpanel-orgs');
+  panel.addEventListener('click', e => {
+    if (e.target.closest('#orgs-add-submit')) { addOrg(); return; }
+    if (e.target.closest('#orgs-refresh')) { loadOrgs(); return; }
+    const act = e.target.closest('[data-action]');
+    if (!act) return;
+    const row = act.closest('.orgrow');
+    const form = act.closest('.orgedit');
+    if (act.dataset.action === 'edit' && row) openMembership(row.dataset.slug);
+    else if (act.dataset.action === 'remove' && row) deleteOrg(row.dataset.slug);
+    else if (act.dataset.action === 'save' && form) saveMembership(form.dataset.slug);
+    else if (act.dataset.action === 'cancel') renderOrgsView();
+  });
+  panel.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'orgs-add-slug') addOrg(); });
 }
+
+registerHooks({loadOrgs});
 
 export {loadOrgs, initOrgsView};

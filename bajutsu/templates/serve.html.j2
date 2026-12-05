@@ -1,7 +1,7 @@
 {#- The serve WebUI shell. Markup lives here; the design tokens and styles are inlined (passed in as
     `tokens_css` / `css`). The JS is the serve.*.mjs ES modules (BE-0247), served at their own routes and loaded via
     the entry module (`js_entry`); `js_modules` lists them for the modulepreload hints below. Keep
-    this in sync with serve.css / the serve.*.mjs files. -#}
+    this in sync with the serve.*.css layers / the serve.*.mjs files. -#}
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>bajutsu</title>
@@ -104,23 +104,23 @@
       <div class="panel" id="panel-record">
         <label>Goal (natural language)</label>
         <textarea id="rec-goal" data-testid="record.goal" class="goal" placeholder="e.g. increment the counter twice and check it reads 2"></textarea>
-        <label>Target</label><select id="rec-target" data-testid="record.target"></select>
+        <label>Target</label><select class="bj-input" id="rec-target" data-testid="record.target"></select>
         <label class="iosonly">Device</label>
         <div class="row iosonly" style="align-items:flex-end">
-          <div><select id="rec-device"></select></div>
-          <div style="flex:0 0 auto"><button class="refresh" id="rec-simrefresh" title="refresh devices">&#8635;</button></div>
+          <div><select class="bj-input" id="rec-device"></select></div>
+          <div style="flex:0 0 auto"><button class="bj-iconbtn" id="rec-simrefresh" title="refresh devices">&#8635;</button></div>
         </div>
         <!-- Readiness (BE-0148): the same doctor pre-run check as the Replay panel, so authoring
              a scenario can start from a known-runnable, addressable app. Read-only and AI-free. -->
         <div class="doctor" data-testid="record.doctor">
-          <div class="hhead"><span>Readiness</span><button class="refresh" id="recdr-check" title="check readiness" data-testid="record.doctor-check">Check</button></div>
+          <div class="hhead"><span>Readiness</span><button class="bj-btn bj-btn-default" id="recdr-check" title="check readiness" data-testid="record.doctor-check">Check</button></div>
           <div class="status" id="recdr-status"></div>
           <div class="grade-badge" id="recdr-grade" data-testid="record.doctor-grade" hidden></div>
           <div class="dr-checks" id="recdr-checks"></div>
           <div class="au-audit" id="recdr-findings" hidden></div>
         </div>
         <label>Save as</label>
-        <input id="rec-name" type="text" placeholder="generated.yaml — leave blank to default">
+        <input class="bj-input" id="rec-name" type="text" placeholder="generated.yaml — leave blank to default">
         <div class="subhint">The recorded scenario is written under the scenarios dir, so it shows up in the <b>Replay</b> tab to run. Blank defaults to <code>generated.yaml</code>; if the name already exists, the run's date-time is appended (e.g. <code>generated-20260613-153045.yaml</code>) so nothing is overwritten.</div>
         <div class="checks iosonly">
           <label><input type="checkbox" id="rec-erase"> erase device first
@@ -164,7 +164,7 @@
       <div class="yamlhead">
         <span class="ttl">Run result</span>
         <span class="muted" id="rec-runstatus" style="font-size:.8em"></span>
-        <button class="fsclose" id="rec-runclose" data-testid="record.run-close" style="margin-left:auto">&#10005;</button>
+        <button class="bj-iconbtn" id="rec-runclose" data-testid="record.run-close" style="margin-left:auto">&#10005;</button>
       </div>
       <div id="rec-report" data-testid="record.run-report"></div>
     </div>
@@ -182,11 +182,11 @@
       <div class="muted" id="rec-handoff-screen" style="font-size:.85em"></div>
       <img id="rec-handoff-shot" alt="the screen the record paused on" hidden />
       <label class="muted" for="rec-handoff-value" style="font-size:.85em">Supply a value (e.g. a one-time password), or operate the device yourself and resume:</label>
-      <input id="rec-handoff-value" data-testid="record.handoff-value" type="text" placeholder="value to supply" />
+      <input class="bj-input" id="rec-handoff-value" data-testid="record.handoff-value" type="text" placeholder="value to supply" />
       <div class="rec-handoff-actions">
-        <button id="rec-handoff-send" data-testid="record.handoff-send">Supply value</button>
-        <button id="rec-handoff-acted" data-testid="record.handoff-acted">I did it — resume</button>
-        <button id="rec-handoff-cancel" data-testid="record.handoff-cancel">Cancel</button>
+        <button class="bj-btn bj-btn-primary" id="rec-handoff-send" data-testid="record.handoff-send">Supply value</button>
+        <button class="bj-btn bj-btn-default" id="rec-handoff-acted" data-testid="record.handoff-acted">I did it — resume</button>
+        <button class="bj-btn bj-btn-ghost" id="rec-handoff-cancel" data-testid="record.handoff-cancel">Cancel</button>
       </div>
     </div>
   </div>
@@ -203,17 +203,17 @@
     <div class="card">
       <div class="panel" id="panel-run" data-testid="replay.panel-run">
         <label class="localonly">Scenario</label>
-        <select id="scn" class="localonly" data-testid="replay.scenario"></select><div class="names localonly" id="names" data-testid="replay.scenario-info"></div>
+        <select class="bj-input localonly" id="scn" data-testid="replay.scenario"></select><div class="names localonly" id="names" data-testid="replay.scenario-info"></div>
         <!-- See what you're about to run (BE-0273): a read-only view of the selected scenario's
              raw YAML + runner-parsed steps. Enabled once a scenario is picked; no run required. -->
-        <button class="cfgbtn localonly" id="viewscn" data-testid="replay.view-scenario" disabled>View scenario</button>
+        <button class="bj-btn bj-btn-default localonly" id="viewscn" data-testid="replay.view-scenario" disabled>View scenario</button>
         <!-- Determinism audit badge (BE-0145): the selected scenario's static stability grade. -->
         <div class="grade-badge" id="scn-grade" data-testid="replay.grade" hidden></div>
         <!-- A fan-out (BE-0465) runs a set of scenarios, so it picks several. The names
              sent are exactly the ones listed here, so each run-set row labels the file it ran. -->
         <div class="fanoutonly" data-testid="replay.scenario-set">
           <label>Scenarios</label>
-          <label class="allscn"><input type="checkbox" id="all-scns" data-testid="replay.all-scenarios"> All scenarios</label>
+          <label class="allscn bj-check"><input type="checkbox" id="all-scns" data-testid="replay.all-scenarios"> All scenarios</label>
           <select id="scns" multiple size="6" data-testid="replay.scenarios" aria-label="scenarios to fan out"></select>
         </div>
         <!-- Add a scenario straight into the open target's scope (BE-0340): a lone .yaml, or a .zip
@@ -225,7 +225,7 @@
         <div class="drop compact" id="replay-upload-drop" data-testid="replay.scenario-drop">
           <input type="file" id="replay-upload-file" data-testid="replay.upload-file" accept=".yaml,application/x-yaml,text/yaml,.zip,application/zip" hidden>
           <span class="dropmsg">Drop a scenario (.yaml or .zip)</span>
-          <button class="cfgbtn" id="replay-upload-pick" type="button" data-testid="replay.upload-pick" disabled>Upload scenario&hellip;</button>
+          <button class="bj-btn bj-btn-default" id="replay-upload-pick" type="button" data-testid="replay.upload-pick" disabled>Upload scenario&hellip;</button>
         </div>
         <div class="status" id="replay-upload-status" data-testid="replay.upload-status"></div>
         <!-- The binary, for a target that needs one (BE-0555); hidden for a web target. An admin drops a
@@ -237,17 +237,17 @@
           <div class="drop compact" id="run-binary-drop" data-testid="replay.binary-drop">
             <input type="file" id="run-binary-file" data-testid="replay.binary-file" accept=".zip,.ipa,.apk,application/zip,application/vnd.android.package-archive,application/octet-stream" hidden>
             <span class="dropmsg">Drop a zipped .app, .ipa, or .apk</span>
-            <button class="cfgbtn" id="run-binary-pick" type="button" data-testid="replay.binary-pick">Choose&hellip;</button>
+            <button class="bj-btn bj-btn-default" id="run-binary-pick" type="button" data-testid="replay.binary-pick">Choose&hellip;</button>
           </div>
-          <select id="run-binary-stored" data-testid="replay.binary-stored" aria-label="a binary this org already stores" hidden></select>
+          <select class="bj-input" id="run-binary-stored" data-testid="replay.binary-stored" aria-label="a binary this org already stores" hidden></select>
           <div class="status" id="run-binary-status" data-testid="replay.binary-status"></div>
         </div>
-        <label>Target</label><select id="target" data-testid="replay.target"></select>
+        <label>Target</label><select class="bj-input" id="target" data-testid="replay.target"></select>
         <!-- Fan-out (BE-0484) sends the chosen scenarios through run-set, one job each, and the server
              routes each to any worker serving the target's platform; off keeps the form below. -->
-        <label class="allscn"><input type="checkbox" id="fanout" data-testid="replay.fan-out"> Fan out to workers</label>
-        <div class="row iosonly localonly"><div><label>Workers</label><input id="workers" type="number" min="1" value="1"></div></div>
-        <div class="hhead iosonly localonly" data-testid="replay.simulators"><span>Simulators</span><button class="refresh" id="simrefresh" title="refresh devices">&#8635;</button></div>
+        <label class="allscn bj-check"><input type="checkbox" id="fanout" data-testid="replay.fan-out"> Fan out to workers</label>
+        <div class="row iosonly localonly"><div><label>Workers</label><input class="bj-input" id="workers" type="number" min="1" value="1"></div></div>
+        <div class="hhead iosonly localonly" data-testid="replay.simulators"><span>Simulators</span><button class="bj-iconbtn" id="simrefresh" title="refresh devices">&#8635;</button></div>
         <div class="sims iosonly localonly" id="sims"></div>
         <div class="subhint iosonly localonly">Pick the simulators to run on &mdash; shut-down ones are booted (and waited for) before the run. Pick two or more (Workers auto-tracks the count) to run the scenarios in parallel across them: each device gets its own network capture, video / device log, and setLocation / push. None picked = the already-booted device.</div>
         <!-- Readiness (BE-0148): shells out to the same doctor checks the CLI runs — tool/device
@@ -256,7 +256,7 @@
              AI-free; it never gates the run. The checks come back backend-appropriate, so the
              panel shows for iOS and web alike (simulator-only form controls above stay .iosonly). -->
         <div class="doctor localonly" data-testid="replay.doctor">
-          <div class="hhead"><span>Readiness</span><button class="refresh" id="dr-check" title="check readiness" data-testid="replay.doctor-check">Check</button></div>
+          <div class="hhead"><span>Readiness</span><button class="bj-btn bj-btn-default" id="dr-check" title="check readiness" data-testid="replay.doctor-check">Check</button></div>
           <div class="status" id="dr-status"></div>
           <div class="grade-badge" id="dr-grade" data-testid="replay.doctor-grade" hidden></div>
           <div class="dr-checks" id="dr-checks"></div>
@@ -286,12 +286,12 @@
     <div class="status" id="status"></div>
     <!-- A finished run opens in the evidence library (BE-0555), where its report, its steps, and a
          comparison with another run live. -->
-    <button class="cfgbtn" id="run-open-evidence" data-testid="replay.open-evidence" hidden>Open in Evidence</button>
+    <button class="bj-btn bj-btn-default" id="run-open-evidence" data-testid="replay.open-evidence" hidden>Open in Evidence</button>
     <pre class="out localonly" id="out" data-empty="Run a scenario to see its output here."></pre>
     <!-- The run-set panel (BE-0465): one row per dispatched scenario, polled for its status without
          its log; expanding a row streams that one job's log, so connections never scale with rows. -->
     <div class="runset fanoutonly" id="runset" data-testid="replay.runset">
-      <div class="hhead"><span>Run set</span><button class="stop" id="runset-stop" data-testid="replay.runset-stop" data-idle="Stop all" disabled>Stop all</button></div>
+      <div class="hhead"><span>Run set</span><button class="bj-btn bj-btn-danger" data-action="stop-all" id="runset-stop" data-testid="replay.runset-stop" data-idle="Stop all" disabled>Stop all</button></div>
       <div class="subhint" id="runset-empty">Run to fan the chosen scenarios out to the workers serving this target&rsquo;s platform.</div>
       <ul class="runset-rows" id="runset-rows"></ul>
     </div>
@@ -332,7 +332,7 @@
         <span class="evtitle" id="ev-title" data-testid="evidence.title">Runs</span>
         <span class="evhead-ctl">
           <label class="bj-check evreview" id="ev-review-wrap" title="Show Triage and Approve as baseline, which change stored state" hidden><input type="checkbox" id="ev-review" data-testid="evidence.review-mode"> Review mode</label>
-          <button class="refresh" id="ev-refresh" data-testid="evidence.refresh" title="refresh">&#8635;</button>
+          <button class="bj-iconbtn" id="ev-refresh" data-testid="evidence.refresh" title="refresh">&#8635;</button>
         </span>
       </div>
       {#- The filters take one row: a search box and a Filters button. The button opens a popover of
@@ -359,19 +359,19 @@
               <label class="fopt"><input type="radio" name="ev-since" data-filter="since" data-value="30d" data-testid="evidence.filter-30d"><span>Last 30 days</span></label>
             </fieldset>
             <fieldset class="fgroup" data-group="platform" id="ev-platforms" data-testid="evidence.platforms"><legend>Platform</legend></fieldset>
-            <button type="button" class="linklike filterclear" id="ev-filterclear" data-testid="evidence.filter-clear">Clear filters</button>
+            <button type="button" class="bj-link filterclear" id="ev-filterclear" data-testid="evidence.filter-clear">Clear filters</button>
           </div>
         </div>
       </div>
       <!-- Drilldown filter (BE-0241): a Stats link or a run-set link names the runs to list; "clear"
            drops back to the whole library. -->
-      <div class="histfilter" id="ev-drill" data-testid="evidence.drilldown" hidden><span id="ev-drill-label"></span> · <button type="button" class="linklike" id="ev-drill-clear" data-testid="evidence.drilldown-clear">clear</button></div>
+      <div class="histfilter" id="ev-drill" data-testid="evidence.drilldown" hidden><span id="ev-drill-label"></span> · <button type="button" class="bj-link" id="ev-drill-clear" data-testid="evidence.drilldown-clear">clear</button></div>
       <div class="bulkbar" id="ev-bulk" data-testid="evidence.bulk-bar" hidden>
         <label class="bulksel"><input type="checkbox" id="ev-bulk-all" data-testid="evidence.bulk-all"> select all</label>
         <span class="bulkcount" id="ev-bulk-count"></span>
         <button type="button" class="bj-btn bj-btn-default" id="ev-compare" data-testid="evidence.compare" disabled title="Tick two runs of one scenario to compare them">Compare</button>
-        <button type="button" class="cfgbtn prjremove" id="ev-bulk-del" data-testid="evidence.bulk-delete" disabled>Delete selected</button>
-        <button type="button" class="linklike" id="ev-bulk-clear" data-testid="evidence.bulk-clear">clear</button>
+        <button type="button" class="bj-btn bj-btn-danger" id="ev-bulk-del" data-testid="evidence.bulk-delete" disabled>Delete selected</button>
+        <button type="button" class="bj-link" id="ev-bulk-clear" data-testid="evidence.bulk-clear">clear</button>
       </div>
       <div class="panel">
         <ul class="history evlist" id="ev-list" data-testid="evidence.history"><li class="muted">Loading…</li></ul>
@@ -397,17 +397,17 @@
     <div class="ai-gate" id="crawl-aigate" data-testid="crawl.ai-gate" hidden></div>
     <div class="card">
       <div class="panel" id="panel-crawl">
-        <label>Target</label><select id="crawl-target" data-testid="crawl.target"></select>
+        <label>Target</label><select class="bj-input" id="crawl-target" data-testid="crawl.target"></select>
         <div class="row" style="align-items:flex-end">
-          <div><label>Workers</label><input id="crawl-workers" data-testid="crawl.workers" type="number" min="1" value="1"></div>
+          <div><label>Workers</label><input class="bj-input" id="crawl-workers" data-testid="crawl.workers" type="number" min="1" value="1"></div>
         </div>
         <div class="subhint webonly">Crawl this many browser processes at once, sharing one screen map (BE-0077): independent branches explore in parallel and the AI guide's round-trips overlap, so the map builds faster. Each worker is its own browser, so one that wedges is relaunched without sinking the crawl. 1 = a single browser.</div>
-        <div class="hhead iosonly"><span>Simulators</span><button class="refresh" id="crawl-simrefresh" title="refresh devices">&#8635;</button></div>
+        <div class="hhead iosonly"><span>Simulators</span><button class="bj-iconbtn" id="crawl-simrefresh" title="refresh devices">&#8635;</button></div>
         <div class="sims iosonly" id="crawl-sims"></div>
         <div class="subhint iosonly">Pick the simulators to crawl on &mdash; shut-down ones are booted (and waited for) first. Pick two or more (Workers auto-tracks the count) to crawl across them in parallel: they share one screen map, so independent branches explore at once and the AI guide's round-trips overlap (BE-0064). None picked = the already-booted device.</div>
         <div class="row">
-          <div><label>Max screens</label><input id="crawl-maxscreens" data-testid="crawl.max-screens" type="number" min="1" value="50"></div>
-          <div><label>Max steps</label><input id="crawl-maxsteps" data-testid="crawl.max-steps" type="number" min="1" value="200"></div>
+          <div><label>Max screens</label><input class="bj-input" id="crawl-maxscreens" data-testid="crawl.max-screens" type="number" min="1" value="50"></div>
+          <div><label>Max steps</label><input class="bj-input" id="crawl-maxsteps" data-testid="crawl.max-steps" type="number" min="1" value="200"></div>
         </div>
         <div class="subhint">Crawl explores the app breadth-first, discovering screens and the transitions between them &mdash; a discovery tool, never a pass/fail gate. It is AI-driven: the engine (screen identity, transitions, crashes) is always deterministic, while the <b>AI</b> proposes <i>what to try</i> &mdash; richer operations and realistic inputs to enable controls whose precondition isn't obvious. The AI backend is the one chosen in <b>Settings</b> &mdash; the Anthropic API, Amazon Bedrock, or the Claude Code CLI. Stops at the first of Max screens / Max steps.</div>
         <div class="checks iosonly">
@@ -434,12 +434,12 @@
       <span class="pastbadge" id="crawl-pastbadge" data-testid="crawl.past-badge" role="button" tabindex="0" title="Leave the past crawl and return to the live form" hidden></span>
       <!-- Continue a past run's remaining frontier (BE-0181): shown for an open past run that still has
            untried operations. Clicking it leaves the read-only history view and continues exploring live. -->
-      <button class="pastcontinue" id="crawl-continue" data-testid="crawl.continue" hidden></button>
+      <button class="bj-btn bj-btn-primary" id="crawl-continue" data-testid="crawl.continue" hidden></button>
       <span class="zoomctl">
-        <button class="zbtn" id="crawl-zoomout" title="zoom out">&minus;</button>
-        <button class="zbtn" id="crawl-zoomreset" title="reset view">&#9678;</button>
-        <button class="zbtn" id="crawl-zoomin" title="zoom in">+</button>
-        <button class="zbtn" id="crawl-realign" title="realign nodes">&#8634;</button>
+        <button class="bj-iconbtn" id="crawl-zoomout" title="zoom out">&minus;</button>
+        <button class="bj-iconbtn" id="crawl-zoomreset" title="reset view">&#9678;</button>
+        <button class="bj-iconbtn" id="crawl-zoomin" title="zoom in">+</button>
+        <button class="bj-iconbtn" id="crawl-realign" title="realign nodes">&#8634;</button>
       </span>
     </div>
     <!-- Crash/flow scenario links for a selected past run (BE-0180): each crawl writes one
@@ -481,11 +481,11 @@
     </div>
     <div class="card au-controls-card">
       <div class="panel" id="panel-author">
-        <label>Target</label><select id="au-target" data-testid="authoring.target"></select>
+        <label>Target</label><select class="bj-input" id="au-target" data-testid="authoring.target"></select>
         <!-- Scenario + run selection: Edit / Enrich load an existing scenario; Capture starts fresh. -->
         <div class="au-loadrow">
-          <label>Scenario</label><select id="au-scenario" data-testid="authoring.scenario"></select>
-          <label>Run</label><select id="au-run" data-testid="authoring.run"></select>
+          <label>Scenario</label><select class="bj-input" id="au-scenario" data-testid="authoring.scenario"></select>
+          <label>Run</label><select class="bj-input" id="au-run" data-testid="authoring.run"></select>
           <button class="run" id="au-load" data-testid="authoring.load" data-idle="Load">Load</button>
         </div>
         <!-- Capture-only: what a screenshot click records. -->
@@ -497,7 +497,7 @@
           </div>
           <div id="au-type-field" hidden>
             <label>Text to type</label>
-            <input id="au-text" type="text" placeholder="text to enter into the focused field">
+            <input class="bj-input" id="au-text" type="text" placeholder="text to enter into the focused field">
           </div>
         </div>
       </div>
@@ -608,7 +608,7 @@
     <div class="yamlhead">
       <span class="ttl">Run stats</span>
       <span class="muted" style="font-size:.8em">Read-only trend across the run history — no verdict, advisory only.</span>
-      <button class="refresh" id="stats-refresh" data-testid="stats.refresh" title="refresh">&#8635;</button>
+      <button class="bj-iconbtn" id="stats-refresh" data-testid="stats.refresh" title="refresh">&#8635;</button>
     </div>
     <div class="statshost" id="stats-host" data-testid="stats.host"><div class="empty" data-testid="stats.empty">Loading run stats…</div></div>
   </div>
@@ -620,7 +620,7 @@
     <div class="yamlhead">
       <span class="ttl">Flaky scenarios</span>
       <span class="muted" style="font-size:.8em">Read-only ranking of scenarios whose verdict flips at a constant fingerprint — advisory, never a gate.</span>
-      <button class="refresh" id="flaky-refresh" data-testid="flaky.refresh" title="refresh">&#8635;</button>
+      <button class="bj-iconbtn" id="flaky-refresh" data-testid="flaky.refresh" title="refresh">&#8635;</button>
     </div>
     <div class="statshost" id="flaky-host" data-testid="flaky.host"><div class="empty" data-testid="flaky.empty">Loading flaky scenarios…</div></div>
   </div>
@@ -632,7 +632,7 @@
     <div class="yamlhead">
       <span class="ttl">AI usage</span>
       <span class="muted" style="font-size:.8em">Read-only view of recorded AI token usage and cost — no verdict, advisory only.</span>
-      <button class="refresh" id="usage-refresh" data-testid="usage.refresh" title="refresh">&#8635;</button>
+      <button class="bj-iconbtn" id="usage-refresh" data-testid="usage.refresh" title="refresh">&#8635;</button>
     </div>
     <div class="statshost" id="usage-host" data-testid="usage.host"><div class="empty" data-testid="usage.empty">Loading AI usage…</div></div>
   </div>
@@ -649,12 +649,12 @@
       <!-- Target and its Compute button share a row; the optional Runs and Crawl pickers each
            sit on their own row below. -->
       <div class="covrow">
-        <label>Target <select id="cov-target" data-testid="coverage.target"></select></label>
-        <button class="run" id="cov-go" data-testid="coverage.compute" data-idle="Compute">Compute</button>
+        <label>Target <select class="bj-input" id="cov-target" data-testid="coverage.target"></select></label>
+        <button class="bj-btn bj-btn-primary" id="cov-go" data-testid="coverage.compute" data-idle="Compute">Compute</button>
       </div>
       <label>Runs <select id="cov-runs" data-testid="coverage.runs" multiple size="4"></select>
         <span class="subhint">optional — runs of the selected target's scenarios; select some to fold in endpoints observed vs asserted</span></label>
-      <label>Crawl <select id="cov-crawl" data-testid="coverage.crawl"></select>
+      <label>Crawl <select class="bj-input" id="cov-crawl" data-testid="coverage.crawl"></select>
         <span class="subhint">optional — with runs selected, adds how many of that crawl's discovered screens they reached; crawls are not scoped to the target, so pick one of this app's own</span></label>
     </div>
     <div class="statshost" id="cov-host" data-testid="coverage.host"><div class="empty" data-testid="coverage.empty">Pick a target and compute the coverage map.</div></div>
@@ -667,7 +667,7 @@
     <div class="yamlhead">
       <span class="ttl">Target comparison</span>
       <span class="muted" style="font-size:.8em">Read-only ranking of the bound config&#39;s targets — pick a row for that target&#39;s run history. Not the Prometheus scrape endpoint at <code>/metrics</code>. Advisory, never a gate.</span>
-      <button class="refresh" id="metrics-refresh" data-testid="metrics.refresh" title="refresh">&#8635;</button>
+      <button class="bj-iconbtn" id="metrics-refresh" data-testid="metrics.refresh" title="refresh">&#8635;</button>
     </div>
     <div class="statshost" id="metrics-host" data-testid="metrics.host"><div class="empty" data-testid="metrics.empty">Loading target comparison…</div></div>
   </div>
@@ -682,7 +682,7 @@
     <div class="yamlhead">
       <span class="ttl">Trash</span>
       <span class="muted" id="trash-note" data-testid="trash.note" style="font-size:.8em"></span>
-      <button class="refresh" id="trash-refresh" data-testid="trash.refresh" title="refresh">&#8635;</button>
+      <button class="bj-iconbtn" id="trash-refresh" data-testid="trash.refresh" title="refresh">&#8635;</button>
     </div>
     <ul class="history trashlist" id="trash-list" data-testid="trash.list"><li class="muted">Loading…</li></ul>
   </div>
@@ -699,7 +699,7 @@
         <button class="cfgtogbtn active" id="scnview-structured" data-testid="replay.scenario-view-toggle-structured">Structured</button>
         <button class="cfgtogbtn" id="scnview-raw" data-testid="replay.scenario-view-toggle-raw">Raw</button>
       </div>
-      <button class="fsclose" id="scnviewclose" data-testid="replay.scenario-view-close">&#10005;</button>
+      <button class="bj-iconbtn" id="scnviewclose" data-testid="replay.scenario-view-close">&#10005;</button>
     </div>
     <div class="cfgpath" id="scnviewpath" data-testid="replay.scenario-view-path"></div>
     <div class="cfgtree scnview-steps" id="scnviewtree" data-testid="replay.scenario-view-structured"></div>
@@ -985,14 +985,14 @@
     <div class="yamlhead">
       <span class="ttl">Orgs</span>
       <span class="muted" style="font-size:.8em">An org is a tenant: its membership decides who may sign in as it and who among them may write. Changes take effect on each member's next sign-in. Which targets an org owns still comes from the config's <code>orgs:</code> block.</span>
-      <button class="refresh" id="orgs-refresh" data-testid="orgs.refresh" title="refresh">&#8635;</button>
+      <button class="bj-iconbtn" id="orgs-refresh" data-testid="orgs.refresh" title="refresh">&#8635;</button>
     </div>
     <div class="gitsrc prj-add">
       <label class="gitsrclbl" for="orgs-add-slug">Create an org</label>
       <div class="gitsrcrow">
-        <input type="text" id="orgs-add-slug" data-testid="orgs.add-slug" placeholder="slug, e.g. acme">
-        <input type="text" id="orgs-add-name" data-testid="orgs.add-name" placeholder="display name (optional)">
-        <button class="cfgbtn" id="orgs-add-submit" data-testid="orgs.add-submit">Create</button>
+        <input class="bj-input" type="text" id="orgs-add-slug" data-testid="orgs.add-slug" placeholder="slug, e.g. acme">
+        <input class="bj-input" type="text" id="orgs-add-name" data-testid="orgs.add-name" placeholder="display name (optional)">
+        <button class="bj-btn bj-btn-default" id="orgs-add-submit" data-testid="orgs.add-submit">Create</button>
       </div>
       <div class="gitsrchint">A new org starts with <b>no</b> members, so nobody can sign in as it until you set its membership below. It also owns no target until the config's <code>orgs:</code> block names some. Deleting an org keeps its runs and audit history, and its slug stays reserved.</div>
       <span class="status" id="orgs-add-status" data-testid="orgs.add-status"></span>

@@ -3,8 +3,20 @@
    matches the Web UI. tests/serve/test_design_tokens.py keeps the two files equal. Every surface
    that pairs with --fg reads a token, and the panels that remain literal (the dark code, log, and
    video bars) pair their own ink with them. The evidence library embeds the report without this
-   :root rule, and the tokens then inherit from the Web UI's appearance mode (BE-0554). */
-:root{--ok:#1a7f37;--ng:#d1242f;--bg:#ffffff;--bg2:#f6f8fa;--card:#ffffff;--line:#d0d7de;--mut:#59636e;--fg:#1f2328}
+   :root rule, and the tokens then inherit from the Web UI's appearance mode (BE-0554).
+   Scales (BE-0560 unit 6): the :root block also carries the token scale values (--fs-*, --sp-*,
+   --radius-*) from serve.tokens.css, and the rules below read them with a literal fallback
+   wherever a report value already equals a scale step exactly (the 12px mono type, the 6px and
+   3px corners). The report's other sizes stay in rem: they are tuned fractions the scale does
+   not hold, and naming them with a scale token would change the rendered geometry.
+   Shared parts (BE-0560 unit 6): the report is standalone and cannot load serve.components.css,
+   so its status pill (.exst, the header's .chip) and its tables keep their own rules here; the
+   pill rule also answers to the catalog's .bj-pill name (with .is-pass/.is-fail for .ok/.ng)
+   and the table rule to .bj-table, so the two surfaces name the shared parts the same way and
+   read the same token values (.exst.ok/.ng already fill from --ok/--ng). The class names the
+   report's own markup uses stay, because the embed in serve.panels.mjs rewrites this file's
+   :root/body rules as text and the Python templates emit the existing names. */
+:root{--ok:#1a7f37;--ng:#d1242f;--bg:#ffffff;--bg2:#f6f8fa;--card:#ffffff;--line:#d0d7de;--mut:#59636e;--fg:#1f2328;--fs-xs:12px;--fs-sm:13px;--fs-md:14px;--fs-lg:16px;--fs-xl:20px;--sp-1:2px;--sp-2:4px;--sp-3:8px;--sp-4:12px;--sp-5:16px;--sp-6:24px;--radius-sm:3px;--radius-md:6px;--radius-lg:12px}
 *{box-sizing:border-box}
 body{font-family:-apple-system,system-ui,"Segoe UI",sans-serif;margin:0;background:var(--bg,#ffffff);color:var(--fg,#1f2328)}
 header{position:sticky;top:0;z-index:5;background:#1c1c1e;color:#fff;padding:.7rem 1.1rem;
@@ -31,7 +43,7 @@ header h1{font-size:1rem;margin:0;font-weight:600}
  color:var(--mut,#59636e);background:var(--bg2,#f6f8fa);border:1px solid var(--line,#d0d7de);border-radius:5px;padding:.1rem .35rem}
 .ctl{margin-left:auto;display:flex;gap:.6rem;align-items:center;font-size:.82rem}
 .ctl label{display:flex;gap:.3rem;align-items:center;cursor:pointer}
-.hbtn{background:#3a3a3c;color:#fff;border:0;border-radius:6px;padding:.25rem .6rem;cursor:pointer;font:inherit;font-size:.8rem}
+.hbtn{background:#3a3a3c;color:#fff;border:0;border-radius:var(--radius-md,6px);padding:.25rem .6rem;cursor:pointer;font:inherit;font-size:.8rem}
 main{padding:1.1rem;max-width:1100px;margin:0 auto}
 /* The border-radius clips the card's own background/border; children stay inside it via
    .body's padding, and wide network tables are bounded by .detail{min-width:0}. */
@@ -127,7 +139,7 @@ summary::-webkit-details-marker{display:none}
    inline, in %, by report.js) instead of a single line — `left` marks the start edge, so unlike
    the point tick above this one isn't centered on it. */
 .vmark-range{margin-left:0;justify-content:stretch}
-.vmark-range::after{width:100%;height:6px;border-radius:3px}
+.vmark-range::after{width:100%;height:6px;border-radius:var(--radius-sm,3px)}
 .vmark-range:hover::after{height:8px}
 /* Where inside a step's bar its action landed — the instant the row lights up at — drawn as a
    brighter notch so the lead-in the step spent reading the screen stays visible beside it. */
@@ -156,7 +168,7 @@ summary::-webkit-details-marker{display:none}
  color:var(--mut,#59636e);border-bottom:2px solid transparent}
 .tab.active{color:var(--fg,#1f2328);border-bottom-color:var(--fg,#1f2328);font-weight:600}
 .panel{display:none} .panel.active{display:block}
-table{border-collapse:collapse;width:100%;font-size:.84rem}
+table,.bj-table{border-collapse:collapse;width:100%;font-size:.84rem}
 th,td{border-bottom:1px solid var(--line,#d0d7de);padding:.32rem .5rem;text-align:left}
 th{color:var(--mut,#59636e);font-weight:600}
 tr.ng{background:#fff4f3}
@@ -224,7 +236,7 @@ img.shot{height:52px;border:1px solid var(--line,#d0d7de);border-radius:4px;vert
 .vz-tabs{position:absolute;top:.4rem;left:.6rem;z-index:2;display:flex;gap:.3rem}
 .vz-tabs[hidden]{display:none}
 .vz-tab{font:600 .78rem -apple-system,system-ui,sans-serif;color:#fff;background:rgba(255,255,255,.12);
- border:1px solid rgba(255,255,255,.25);border-radius:6px;padding:.2rem .6rem;cursor:pointer}
+ border:1px solid rgba(255,255,255,.25);border-radius:var(--radius-md,6px);padding:.2rem .6rem;cursor:pointer}
 .vz-tab.active{background:rgba(255,255,255,.28)}
 /* report.js moves the player's own `.vctl` bar in alongside its `<video>` (not just the video),
    so the enlarged view keeps play/pause, the scrubber, and tick marks — the same reason `.player`
@@ -247,13 +259,13 @@ img.shot{height:52px;border:1px solid var(--line,#d0d7de);border-radius:4px;vert
 .tv-box{position:relative;background:var(--card,#ffffff);color:var(--fg,#1f2328);width:min(94vw,1040px);max-height:84vh;border-radius:10px;
  box-shadow:0 10px 50px rgba(0,0,0,.5);display:flex;flex-direction:column;overflow:hidden}
 /* ◀ / ▶ walk to the previous / next step's screenshot + elements (same as the arrow keys). */
-.tv-nav{flex:none;border:1px solid var(--line,#d0d7de);background:var(--bg,#ffffff);color:var(--fg,#1f2328);border-radius:6px;
+.tv-nav{flex:none;border:1px solid var(--line,#d0d7de);background:var(--bg,#ffffff);color:var(--fg,#1f2328);border-radius:var(--radius-md,6px);
  padding:.18rem .5rem;font-size:.8rem;line-height:1;cursor:pointer}
 .tv-nav:hover:not(:disabled){border-color:#0a6cff;color:#0a6cff}
 .tv-nav:disabled{opacity:.35;cursor:default}
 /* Element filter, on its own row below the step-info band. */
 .tv-filter{flex:none;display:flex;gap:.5rem;align-items:center;padding:.45rem .7rem;border-bottom:1px solid var(--line,#d0d7de)}
-.tvfilter{flex:1;padding:.32rem .55rem;border:1px solid var(--line,#d0d7de);border-radius:6px;font:inherit;
+.tvfilter{flex:1;padding:.32rem .55rem;border:1px solid var(--line,#d0d7de);border-radius:var(--radius-md,6px);font:inherit;
  font-size:.84rem;background:var(--bg,#ffffff);color:var(--fg,#1f2328)}
 .tvcount{flex:none}
 /* Close floats in the box's top-right corner; the step band is the topmost row, so each
@@ -275,7 +287,7 @@ img.shot{height:52px;border:1px solid var(--line,#d0d7de);border-radius:4px;vert
 .tv-shot{flex:none;align-self:flex-start}
 .tv-shotframe{position:relative;display:inline-block;line-height:0}
 .tv-shot img{display:block;width:auto;max-width:300px;max-height:72vh;border:1px solid var(--line,#d0d7de);
- border-radius:6px;background:var(--bg2,#f6f8fa)}
+ border-radius:var(--radius-md,6px);background:var(--bg2,#f6f8fa)}
 /* Element list column: the table scrolls internally; the step-nav bar is pinned beneath it. */
 .tv-main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
 /* ◀ N/M ▶ step controls, centered below the element list and always visible. */
@@ -299,9 +311,9 @@ img.shot{height:52px;border:1px solid var(--line,#d0d7de);border-radius:4px;vert
 .media{align-self:start}
 .pass{color:var(--ok,#1a7f37);font-weight:700} .fail{color:var(--ng,#d1242f);font-weight:700}
 .logbar{display:flex;gap:.5rem;align-items:center;margin:.1rem 0 .35rem}
-.logbar input{flex:1;padding:.32rem .55rem;border:1px solid var(--line,#d0d7de);border-radius:6px;font:inherit;font-size:.84rem}
+.logbar input{flex:1;padding:.32rem .55rem;border:1px solid var(--line,#d0d7de);border-radius:var(--radius-md,6px);font:inherit;font-size:.84rem}
 .log{background:#1c1c1e;color:#e6e6e6;border-radius:8px;padding:.5rem .65rem;max-height:360px;overflow:auto;
- font:12px/1.55 ui-monospace,Menlo,Consolas,monospace;counter-reset:ln}
+ font:var(--fs-xs,12px)/1.55 ui-monospace,Menlo,Consolas,monospace;counter-reset:ln}
 .log .ln{white-space:pre-wrap;word-break:break-word;padding-left:3.2rem;text-indent:-3.2rem}
 .log .ln::before{counter-increment:ln;content:counter(ln);display:inline-block;width:2.8rem;
  margin-right:.4rem;color:#6b6b6e;text-align:right;text-indent:0}
@@ -334,7 +346,7 @@ details.pre[open]>summary::before{transform:rotate(90deg)}
 /* Inline value tokens — subtle, lowercase, NOT solid badges, so ids (variables)
    and string/number literals (constants) are identifiable at a glance. */
 .tk{font-family:inherit}
-.tk.id{color:#3a4ba0;background:#eef1fc;border-radius:3px;padding:0 .2rem}
+.tk.id{color:#3a4ba0;background:#eef1fc;border-radius:var(--radius-sm,3px);padding:0 .2rem}
 .tk.str{color:#9a5b00}
 .tk.num{color:#0a6b6b}
 .tk.re{color:#7a3aa8;font-style:italic}
@@ -352,9 +364,9 @@ details.pre[open]>summary::before{transform:rotate(90deg)}
 .extbl td{vertical-align:top}
 .extbl td:nth-child(-n+2),.extbl th:nth-child(-n+2),.extbl td:nth-child(4),.extbl th:nth-child(4){
  width:1%;white-space:nowrap}
-.exst{display:inline-block;font:700 .68rem/1.4 -apple-system,system-ui,sans-serif;letter-spacing:.04em;
+.exst,.bj-pill{display:inline-block;font:700 .68rem/1.4 -apple-system,system-ui,sans-serif;letter-spacing:.04em;
  color:#fff;background:var(--mut,#59636e);border-radius:5px;padding:.06rem .42rem;min-width:3.1rem;text-align:center}
-.exst.ok{background:var(--ok,#1a7f37)} .exst.ng{background:var(--ng,#d1242f)}
+.exst.ok,.bj-pill.is-pass{background:var(--ok,#1a7f37)} .exst.ng,.bj-pill.is-fail{background:var(--ng,#d1242f)}
 .exreason{color:var(--ng,#d1242f);font-size:.8rem;font-style:italic}
 /* An extra full-width row beneath the check it explains, shown only when the row has a reason —
    keeps the table at four columns instead of a fifth that is empty on nearly every row. */
@@ -517,7 +529,7 @@ tr.genrow>td{display:block;background:var(--card,#ffffff);border-top:1px dashed 
 .vt.active{background:#1c1c1e;color:#fff}
 .view{display:none} .view.active{display:block}
 .src{background:#1c1c1e;color:#e6e6e6;border-radius:8px;padding:.6rem .75rem;max-height:460px;
- overflow:auto;font:12px/1.55 ui-monospace,Menlo,Consolas,monospace;white-space:pre;margin:0}
+ overflow:auto;font:var(--fs-xs,12px)/1.55 ui-monospace,Menlo,Consolas,monospace;white-space:pre;margin:0}
 /* Network tab — the exchanges BajutsuKit captured (network.json). */
 .nxlist{display:flex;flex-direction:column;gap:.3rem;margin-top:.45rem}
 details.nx{border:1px solid var(--line,#d0d7de);border-radius:7px;overflow:hidden;background:var(--card,#ffffff)}
@@ -534,11 +546,11 @@ details.nx>summary::-webkit-details-marker{display:none}
 .nxsec{margin-top:.5rem}
 .nxlbl{display:block;font:700 .66rem -apple-system,system-ui,sans-serif;text-transform:uppercase;
  letter-spacing:.04em;color:var(--mut,#59636e);margin-bottom:.22rem}
-.nxh{display:flex;gap:.5rem;font:12px/1.55 ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
+.nxh{display:flex;gap:.5rem;font:var(--fs-xs,12px)/1.55 ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
 .nxh.err{color:var(--ng,#d1242f)}
 .nxhk{color:#3a4ba0;min-width:9rem;flex:none} .nxhv{color:var(--fg,#1f2328);word-break:break-all}
 .nxpre{background:#1c1c1e;color:#e6e6e6;border-radius:7px;padding:.45rem .6rem;max-height:240px;overflow:auto;
- font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word;margin:0}
+ font:var(--fs-xs,12px)/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word;margin:0}
 .nxat{flex:none;font:600 .7rem/1.4 ui-monospace,Menlo,Consolas,monospace}
 .nxmock{flex:none;font:600 .62rem/1 -apple-system,system-ui,sans-serif;text-transform:uppercase;
  letter-spacing:.04em;color:#7a3aa8;background:#f3eafc;border:1px solid #e2cdf5;border-radius:4px;padding:.05rem .3rem}
@@ -568,14 +580,14 @@ tr.visrow>td{background:var(--bg2,#f6f8fa)}
 .vstrip{display:flex;flex-wrap:wrap;gap:.7rem;align-items:flex-start}
 .vshot{margin:0;display:flex;flex-direction:column;gap:.2rem}
 .vshot figcaption{font:600 .7rem -apple-system,system-ui,sans-serif;color:var(--mut,#59636e);text-transform:uppercase;letter-spacing:.03em}
-.vshot img{display:block;max-width:160px;max-height:320px;border:1px solid var(--line,#d0d7de);border-radius:6px;background:var(--card,#ffffff)}
+.vshot img{display:block;max-width:160px;max-height:320px;border:1px solid var(--line,#d0d7de);border-radius:var(--radius-md,6px);background:var(--card,#ffffff)}
 .vcmp{max-width:340px}
 .vcmp-ctl{display:flex;align-items:center;gap:.5rem;margin-bottom:.4rem;flex-wrap:wrap}
 .vcmp-modes{display:flex;gap:.2rem}
 .vcmp-mode{font:600 .74rem -apple-system,system-ui,sans-serif;color:var(--mut,#59636e);background:var(--bg2,#f6f8fa);border:1px solid var(--line,#d0d7de);border-radius:5px;padding:.12rem .55rem;cursor:pointer}
 .vcmp-mode.active{color:#fff;background:#0a6cff;border-color:#0a6cff}
 .vcmp-range{flex:1;min-width:90px;max-width:170px;accent-color:#0a6cff}
-.vcmp-stage{position:relative;display:inline-block;line-height:0;border:1px solid var(--line,#d0d7de);border-radius:6px;overflow:hidden;background:var(--card,#ffffff);touch-action:none}
+.vcmp-stage{position:relative;display:inline-block;line-height:0;border:1px solid var(--line,#d0d7de);border-radius:var(--radius-md,6px);overflow:hidden;background:var(--card,#ffffff);touch-action:none}
 .vcmp-base{display:block;width:100%;max-height:440px;object-fit:contain}
 .vcmp-over,.vcmp-diff{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;mix-blend-mode:normal}
 .vcmp-diff{display:none}
@@ -592,7 +604,7 @@ tr.visrow>td{background:var(--bg2,#f6f8fa)}
 .vmeta{display:flex;align-items:center;gap:.6rem;margin-top:.5rem}
 .vbadge{font:600 .76rem -apple-system,system-ui,sans-serif;color:var(--mut,#59636e);background:var(--bg2,#f6f8fa);border:1px solid var(--line,#d0d7de);border-radius:5px;padding:.1rem .4rem}
 .vbadge.miss{color:#fff;background:var(--ng,#d1242f);border-color:var(--ng,#d1242f)}
-.vapprove{font:600 .8rem -apple-system,system-ui,sans-serif;color:#fff;background:var(--ok,#1a7f37);border:0;border-radius:6px;padding:.3rem .8rem;cursor:pointer}
+.vapprove{font:600 .8rem -apple-system,system-ui,sans-serif;color:#fff;background:var(--ok,#1a7f37);border:0;border-radius:var(--radius-md,6px);padding:.3rem .8rem;cursor:pointer}
 .vapprove:hover{filter:brightness(1.08)}
 .vapprove:disabled{opacity:.55;cursor:default}
 .vapprove.done{background:var(--mut,#59636e)}
@@ -659,7 +671,7 @@ tr.visrow>td{background:var(--bg2,#f6f8fa)}
 
 /* The declared target a step ran against (BE-0428): a quiet chip beside the action badge,
    absent entirely on a scenario that declares no targets. */
-.tgt{display:inline-block;margin-left:.35em;padding:0 .35em;border-radius:3px;font-size:.78em;color:var(--mut,#59636e);border:1px solid var(--line,#d0d7de)}
+.tgt{display:inline-block;margin-left:.35em;padding:0 .35em;border-radius:var(--radius-sm,3px);font-size:.78em;color:var(--mut,#59636e);border:1px solid var(--line,#d0d7de)}
 /* An http step's summary row (BE-0524): a link into the Network tab, then the body's start. */
 .nxjump{display:inline;border:0;background:none;padding:0;margin:0;font:inherit;color:inherit;cursor:pointer;border-bottom:1px dotted var(--mut,#59636e)}
 .httprow .nxpre{margin:4px 0 0}

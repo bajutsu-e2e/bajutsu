@@ -20,7 +20,12 @@ from pathlib import Path
 import bajutsu
 
 _TEMPLATES = Path(bajutsu.__file__).parent / "templates"
-_SERVE_CSS = (_TEMPLATES / "serve.css").read_text(encoding="utf-8")
+# BE-0560 unit 5 split serve.css into layers; read the concatenated layer set in served order
+# so the checks below keep covering every rule the shell serves.
+_SERVE_CSS = "".join(
+    (_TEMPLATES / name).read_text(encoding="utf-8")
+    for name in ("serve.base.css", "serve.components.css", "serve.views.css")
+)
 # Comments quote declarations verbatim (including this fix's own rationale), so strip them before
 # matching or a quoted `flex:0 0 auto` would read as a live rule.
 _NO_COMMENTS = re.sub(r"/\*.*?\*/", "", _SERVE_CSS, flags=re.DOTALL)

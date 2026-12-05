@@ -399,7 +399,9 @@ def test_html_dark_mode_and_log_highlight() -> None:
     out = html_report("run9", [_passing()])
     assert "@media (prefers-color-scheme: dark)" in out  # dark-mode CSS is bundled
     assert ".log mark{" in out  # highlight style for log matches
-    assert "'<mark>'" in out  # the log filter wraps matches in <mark>
+    assert (
+        "<mark>" in out and "</mark>" in out
+    )  # the log filter wraps matches in <mark> (BE-0560 unit 6: built by a template literal, was '<mark>' concatenation)
 
 
 def _group_scenario_result(*, second_step_id: str) -> tuple[Scenario, RunResult]:

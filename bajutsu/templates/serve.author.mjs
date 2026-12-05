@@ -4,13 +4,17 @@
 // pulled in and every section body has evaluated before this module's body runs. That is why this
 // file's top-level code (the wiring below, and the boot at the end) may use the imports directly,
 // and why it — not each section — owns the explicit init order: it calls initPanels/initCrawl/
-// initMetrics before booting. It exports syncPlatform / replayCodegen / authorInit / authorRefresh,
-// which serve.core.mjs (and panels) call at runtime, forming a safe import cycle with core.
+// initMetrics before booting. It registers syncPlatform / replayCodegen / authorInit /
+// authorRefresh in core's sectionHooks, which serve.core.mjs (and panels) dispatch through at
+// runtime — the registry is what keeps the module graph acyclic (BE-0560 unit 4).
 import {
-  $, esc, getJSON, renderGradeBadge, wireDoctor, NARROW_MQ, prefersReducedMotion, motionOff,
-  initAppearance, showView, loadConfig, loadVersion, loadSims, refreshAiAvailability, state, loadLabels,
-  unavailableReason, openScreen, syncViewAddress,
+  $, esc, getJSON, renderGradeBadge, wireDoctor,
+  showView, loadConfig, loadVersion, loadSims, refreshAiAvailability, state, loadLabels,
+  unavailableReason, openScreen, syncViewAddress, registerHooks,
 } from './serve.core.mjs';
+import {NARROW_MQ, prefersReducedMotion, motionOff, initAppearance} from './serve.theme.mjs';
+import './serve.design.mjs';  // registers loadDesign in sectionHooks
+import './serve.settings.mjs';  // registers the Settings/Admin entry reads in sectionHooks
 import {initPanels} from './serve.panels.mjs';
 import {initCrawl} from './serve.crawl.mjs';
 import {initMetrics} from './serve.metrics.mjs';
@@ -20,8 +24,9 @@ import {initEvidence, holdShareAddress, followShareLink, setDrilldown, showKind}
 import {parseGroupQuery, parseScreenQuery, parseShareQuery, parseViewQuery, takeReturnQuery} from './serve.share.mjs';
 
 // authorInit / authorRefresh / applyCaptureCapability are assigned by the Author-tab IIFE below and
-// imported by core's showView / loadShared / loadConfig; declared here so they are real module
-// exports (a live binding core reads at call time) rather than the `window.*` globals BE-0202 used.
+// reached by core's showView / loadShared / loadConfig through sectionHooks; declared here as
+// lets so the registration below can wrap them in delegating functions that read the current
+// assignment at call time, rather than the `window.*` globals BE-0202 used.
 let authorInit=()=>{}, authorRefresh=()=>{}, applyCaptureCapability=()=>{}, authorOpenAt=async()=>{};
 
 // Wire the section modules' listeners first — their bodies only define; this entry module owns the
@@ -82,6 +87,31 @@ wireDoctor({btn:'#recdr-check',status:'#recdr-status',badge:'#recdr-grade',check
 // download. The Author and Replay views both call this — one endpoint, one client behaviour. `ids`
 // names the view's elements, `getScenario` returns the scenario path (or "" when none is selected).
 // Returns {sync, reset} so the caller can re-pick the emit and drop a stale result on its own events.
+// One delegated dispatch for this module's own screens (BE-0560 unit 3, rule 4): makeCodegen
+// and the Author IIFE register (selector, type, handler) triples here instead of binding per
+// element; initAuthorDelegation() attaches one listener per event type to each screen root
+// (Author and Replay — makeCodegen serves both) and dispatches on the closest matching
+// selector. What stays per-element, as rule-4 exceptions: the splitter and tiling drag/resize
+// handlers, listeners on window/document, and wirePlatform's change listeners (cross-panel
+// shell sync on the panels' static selects, not this module's rendered markup).
+const delegated=[];
+function on(sel,type,fn){delegated.push({sel,type,fn})}
+function initAuthorDelegation(){
+  for(const rootSel of ['#view-authoring','#view-replay']){
+    const root=$(rootSel);if(!root)continue;
+    for(const type of [...new Set(delegated.map(d=>d.type))]){
+      // scroll does not bubble, so its listener captures from the root down to the textarea.
+      root.addEventListener(type,e=>{
+        for(const d of delegated){
+          if(d.type!==type)continue;
+          const el=e.target.closest&&e.target.closest(d.sel);
+          if(el){d.fn(e,el);return}
+        }
+      },type==='scroll');
+    }
+  }
+}
+
 function makeCodegen(ids,targetSel,getScenario){
   let result=null;
   const setStat=(msg,cls)=>{const s=$(ids.status);if(s){s.textContent=msg;s.className='status'+(cls?' '+cls:'');}};
@@ -90,7 +120,7 @@ function makeCodegen(ids,targetSel,getScenario){
     ?'<option value="xcuitest">XCUITest</option>'
     :isAndroidBackend(b)?'<option value="uiautomator">UI Automator</option>'
     :'<option value="playwright">Playwright</option>';}
-  $(ids.btn).addEventListener('click',async()=>{
+  on(ids.btn,'click',async()=>{
     const scenario=getScenario();
     if(!scenario){setStat('Load a scenario first.');return;}
     const emit=$(ids.emit).value;
@@ -105,12 +135,12 @@ function makeCodegen(ids,targetSel,getScenario){
     }catch(e){setStat(String(e),'ng');}
     finally{$(ids.btn).disabled=false;}
   });
-  $(ids.copy).addEventListener('click',async()=>{
+  on(ids.copy,'click',async()=>{
     if(!result)return;
     try{await navigator.clipboard.writeText(result.code);setStat('Copied '+result.filename+' to clipboard','ok');}
     catch(e){setStat('Copy failed: '+e,'ng');}
   });
-  $(ids.download).addEventListener('click',()=>{
+  on(ids.download,'click',()=>{
     if(!result)return;
     const url=URL.createObjectURL(new Blob([result.code],{type:'text/plain'}));
     const a=document.createElement('a');a.href=url;a.download=result.filename;
@@ -118,7 +148,7 @@ function makeCodegen(ids,targetSel,getScenario){
     // some browsers (Safari) before the blob navigation starts.
     document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),0);
   });
-  $(ids.close).addEventListener('click',reset);
+  on(ids.close,'click',reset);
   return {sync,reset};
 }
 const CODEGEN_IDS=pfx=>({emit:'#'+pfx+'-emit',btn:'#'+pfx+'-codegen',panel:'#'+pfx+'-codegen-panel',
@@ -181,7 +211,7 @@ function initTiling(){
     // Author (BE-0263): the editor gets its own dominant pane, controls + steps stack on the left, the
     // screen sits on the right. All four panes are always present (nothing shows/hides like Record's
     // Run-result), so none is optional. controls outweighs steps (3:2, not 1:1): unlike Record/Replay's
-    // '.left', Author's controls card is sized to its content (serve.css .au-controls-card{flex:0 0
+    // '.left', Author's controls card is sized to its content (serve.views.css .au-controls-card{flex:0 0
     // auto}, so Run/Load stay reachable without scrolling — see that rule's comment) rather than
     // flexing to fill whatever the split leaves it. An even split clips the Load button below the
     // divider on a typical viewport; 3:2 gives the card room for its own natural height.
@@ -431,7 +461,7 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
   let auDiagnostics=[];      // last /api/lint findings [{line, column, message, severity}]
   let auLintTimer=null;      // debounce handle for live validation
   let auCharW=0;             // measured monospace char width, for caret ↔ pixel math
-  const AU_LH=18, AU_PADX=8, AU_PADY=6;  // must match textarea.yaml line-height / padding in serve.css
+  const AU_LH=18, AU_PADX=8, AU_PADY=6;  // must match textarea.yaml line-height / padding in serve.views.css
 
   // ---- mode switching ----
   function setMode(m){
@@ -456,7 +486,7 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
     if(m==='capture'){auCodegenReset();$('#au-codegen').disabled=true;}
     syncViewAddress();
   }
-  document.querySelectorAll('.modetab').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
+  on('.modetab','click',(e,el)=>setMode(el.dataset.mode));
 
   // Gate the two controls that need the `/api/capture/*` routes, from the boot read's capability
   // block (#1721): Capture mode, and Edit's live picker, which boots into the same session slot.
@@ -474,16 +504,16 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
   applyCaptureCapability=applyCapture;
 
   // ---- Capture mode (BE-0012): record actions by clicking on a screenshot ----
-  document.querySelectorAll('input[name="au-mode"]').forEach(r=>r.addEventListener('change',()=>{
-    $('#au-type-field').hidden=r.value!=='type'||!r.checked;
-  }));
+  on('input[name="au-mode"]','change',(e,el)=>{
+    $('#au-type-field').hidden=el.value!=='type'||!el.checked;
+  });
 
   function capMode(){
     const checked=document.querySelector('input[name="au-mode"]:checked');
     return checked?checked.value:'tap';
   }
 
-  $('#au-start').addEventListener('click',async()=>{
+  on('#au-start','click',async()=>{
     const target=$('#au-target').value;
     if(!target){$('#au-status').textContent='Select a target first.';return;}
     $('#au-status').textContent='Starting capture…';$('#au-status').className='status run';
@@ -534,7 +564,7 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
     }catch(e){$('#au-status').textContent=String(e);$('#au-status').className='status ng';}
   }
 
-  $('#au-finish').addEventListener('click',async()=>{
+  on('#au-finish','click',async()=>{
     if(!capActive)return;
     $('#au-status').textContent='Saving…';$('#au-status').className='status run';
     try{
@@ -642,7 +672,7 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
     auSteps.forEach((s,i)=>{
       const li=document.createElement('li');
       li.textContent=(i+1)+'. '+auStepLabel(s);
-      li.addEventListener('click',()=>auShowStep(i));
+      li.dataset.i=i;
       ol.appendChild(li);
     });
     $('#au-step-count').textContent=auSteps.length+' step'+(auSteps.length===1?'':'s');
@@ -754,7 +784,7 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
   }
 
   // Shared screenshot click — routed by the active mode.
-  $('#au-screenshot').addEventListener('click',(e)=>{
+  on('#au-screenshot','click',(e)=>{
     const rect=e.target.getBoundingClientRect();
     const nx=(e.clientX-rect.left)/rect.width;
     const ny=(e.clientY-rect.top)/rect.height;
@@ -766,7 +796,7 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
   // Apply: write the resolved selector into the current step. The backend parses the YAML, sets the
   // selector on the located step through the scenario model, and returns the round-tripped file
   // (BE-0261) — the serializer owns quoting and the browser no longer scans lines by prefix.
-  $('#au-apply').addEventListener('click',async()=>{
+  on('#au-apply','click',async()=>{
     if(!auResolvedSel||auIdx<0)return;
     const s=auSteps[auIdx];
     const combo=$('#au-scenario').value;
@@ -831,9 +861,6 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
       auDiagnostics.map((d,i)=>'<div class="au-problem" data-i="'+i+'">'+
         (d.line?'<span class="pl">L'+d.line+(d.column?':'+d.column:'')+'</span>':'<span class="pl pl-none">—</span>')+
         '<span class="pm">'+esc(d.message)+'</span></div>').join('');
-    box.querySelectorAll('.au-problem').forEach(el=>{
-      el.addEventListener('click',()=>{const d=auDiagnostics[+el.dataset.i];if(d&&d.line)auJumpToLine(d.line);});
-    });
   }
 
   async function auLint(){
@@ -940,9 +967,6 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
   function auRenderComplete(keys){
     $('#au-complete').innerHTML=auCompItems.map((k,i)=>
       '<div class="ci'+(i===auCompSel?' sel':'')+'" data-k="'+esc(k)+'" title="'+esc(keys[k]||'')+'">'+esc(k)+'</div>').join('');
-    $('#au-complete').querySelectorAll('.ci').forEach(el=>{
-      el.addEventListener('mousedown',e=>{e.preventDefault();auAcceptComplete(el.dataset.k);});
-    });
   }
 
   function auAcceptComplete(key){
@@ -973,7 +997,7 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
   }
 
   // Save.
-  $('#au-save').addEventListener('click',async()=>{
+  on('#au-save','click',async()=>{
     if(!auPath){$('#au-status').textContent='Nothing to save yet — capture a flow or load a scenario first.';$('#au-status').className='status ng';return;}
     const target=$('#au-target').value;
     const yaml=$('#au-yaml').value;
@@ -1051,7 +1075,7 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
     }catch(e){$('#au-status').textContent=String(e);$('#au-status').className='status ng';}
   }
 
-  $('#au-enrich').addEventListener('click',async()=>{
+  on('#au-enrich','click',async()=>{
     const combo=$('#au-scenario').value;
     if(!combo){$('#au-status').textContent='Load a scenario first.';return;}
     const [path,scnName]=combo.split('|');
@@ -1071,8 +1095,8 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
     finally{$('#au-enrich').disabled=false;}
   });
 
-  $('#au-enrich-accept').addEventListener('click',enrichApply);
-  $('#au-enrich-dismiss').addEventListener('click',()=>{
+  on('#au-enrich-accept','click',enrichApply);
+  on('#au-enrich-dismiss','click',()=>{
     $('#au-enrich-panel').hidden=true;enrichResult=null;
     $('#au-status').textContent='Enrichment dismissed';$('#au-status').className='status';
   });
@@ -1085,34 +1109,38 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
     ()=>{const c=$('#au-scenario').value;return c?c.split('|')[0]:'';});
   const auSyncEmit=authorCodegen.sync, auCodegenReset=authorCodegen.reset;
 
+  // The rendered rows: step list, problems, and completion items dispatch here.
+  on('#au-steplist li','click',(e,el)=>auShowStep(+el.dataset.i));
+  on('#au-problems .au-problem','click',(e,el)=>{const d=auDiagnostics[+el.dataset.i];if(d&&d.line)auJumpToLine(d.line);});
+  on('#au-complete .ci','mousedown',(e,el)=>{e.preventDefault();auAcceptComplete(el.dataset.k);});
   // Nav buttons.
-  $('#au-prev').addEventListener('click',()=>{if(auIdx>0)auShowStep(auIdx-1);});
-  $('#au-next').addEventListener('click',()=>{if(auIdx<auSteps.length-1)auShowStep(auIdx+1);});
+  on('#au-prev','click',()=>{if(auIdx>0)auShowStep(auIdx-1);});
+  on('#au-next','click',()=>{if(auIdx<auSteps.length-1)auShowStep(auIdx+1);});
   // Load button.
-  $('#au-load').addEventListener('click',auLoad);
+  on('#au-load','click',auLoad);
   // Live Edit session controls (BE-0262).
-  $('#au-live-start').addEventListener('click',auLiveStart);
-  $('#au-live-stop').addEventListener('click',auLiveStop);
+  on('#au-live-start','click',auLiveStart);
+  on('#au-live-stop','click',auLiveStop);
   // Picking a different scenario invalidates any open generation — drop it so Copy/Download can't
   // export the previous scenario's file — and re-scopes the run picker to the new scenario (BE-0262).
-  $('#au-scenario').addEventListener('change',()=>{auCodegenReset();auLoadRuns();});
+  on('#au-scenario','change',()=>{auCodegenReset();auLoadRuns();});
   // Target change reloads scenarios and re-picks the emit valid for the new backend; any open
   // codegen result is for the old target, so drop it rather than let Copy/Download export a stale file.
   // A live session is bound to the old target's driver, so close it too (BE-0262).
-  $('#au-target').addEventListener('change',()=>{if(liveActive)auLiveStop();auLoadScenarios();auSyncEmit();auCodegenReset();auLintSoon();});
+  on('#au-target','change',()=>{if(liveActive)auLiveStop();auLoadScenarios();auSyncEmit();auCodegenReset();auLintSoon();});
   // YAML textarea edits enable save and re-validate (BE-0138): gutter updates instantly, lint debounced.
-  $('#au-yaml').addEventListener('input',()=>{
+  on('#au-yaml','input',()=>{
     $('#au-save').disabled=false;auRenderGutter();auLintSoon();
     if(!$('#au-complete').hidden)auShowComplete();
     // Editing the YAML makes any generated code stale (codegen ran against the saved scenario).
     auCodegenReset();
   });
-  $('#au-yaml').addEventListener('scroll',()=>{auGutterSync();auHideComplete();});
-  $('#au-yaml').addEventListener('blur',()=>{auHideComplete();$('#au-hover').hidden=true;});
-  $('#au-yaml').addEventListener('mousemove',auHover);
-  $('#au-yaml').addEventListener('mouseleave',()=>{$('#au-hover').hidden=true;});
+  on('#au-yaml','scroll',()=>{auGutterSync();auHideComplete();});
+  on('#au-yaml','focusout',()=>{auHideComplete();$('#au-hover').hidden=true;});
+  on('#au-yaml','mousemove',auHover);
+  on('#au-yaml','mouseout',()=>{$('#au-hover').hidden=true;});
   // Completion: Ctrl/Cmd+Space opens; arrows/Enter/Tab drive it while open; Escape closes.
-  $('#au-yaml').addEventListener('keydown',e=>{
+  on('#au-yaml','keydown',e=>{
     if((e.ctrlKey||e.metaKey)&&e.code==='Space'){e.preventDefault();auShowComplete();return;}
     if($('#au-complete').hidden)return;
     if(e.key==='Escape'){e.preventDefault();auHideComplete();}
@@ -1158,6 +1186,10 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
     auSyncEmit();
   };
 })();
+
+// Every registration above (makeCodegen's, the Author IIFE's) is in place now; attach the
+// delegated listeners they dispatch through.
+initAuthorDelegation();
 
 initAppearance();
 // A sign-in that went through GitHub lands on a bare `/`; put back the query it left with (BE-0544)
@@ -1211,6 +1243,10 @@ loadLabels();
 refreshAiAvailability();
 loadSims();
 
-// Imported by serve.core.mjs (and panels for replayCodegen) and called at runtime — the cycle is
-// safe because these bindings are only read after this entry module has finished evaluating.
+// Registered in core's sectionHooks (BE-0560 unit 4): core's showView / loadShared / loadConfig
+// and panels dispatch to these at runtime. The delegating wrappers read the lets above at call
+// time, so the IIFE's later assignments are what a dispatch reaches.
+registerHooks({syncPlatform, replayCodegen,
+  authorInit:(...a)=>authorInit(...a), authorRefresh:(...a)=>authorRefresh(...a),
+  applyCaptureCapability:(...a)=>applyCaptureCapability(...a), authorOpenAt:(...a)=>authorOpenAt(...a)});
 export {syncPlatform, replayCodegen, authorInit, authorRefresh, applyCaptureCapability, authorOpenAt};

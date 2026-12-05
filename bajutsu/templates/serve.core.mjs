@@ -1,22 +1,24 @@
-// serve.core.mjs — shared helpers, cross-panel state, config, and Settings for the serve Web UI.
+// serve.core.mjs — the one small shared module of the serve Web UI (BE-0560 unit 4, rule 8):
+// the login fetch wrapper, the JSON fetch helpers, the cross-panel mutable state (`state`), job
+// and run-delete helpers, the modal/sheet helpers, the shared data loaders, and the view /
+// list-and-detail framework. The pure helpers live in serve.pure.mjs, appearance and motion in
+// serve.theme.mjs, and the Settings/Admin sections in serve.settings.mjs.
 //
-// One of the serve.*.mjs section files, now native ES modules (BE-0247, converting BE-0202's split):
-// each file `export`s its public surface and `import`s what it needs, so a file's dependencies are
-// declared in the file itself rather than implied by a load order handler.py used to maintain. This
-// file holds the shared primitives (`$`, setBusy, streamJob, startJob, …) the panels import, plus the
-// cross-panel mutable state (`state`). The forward references below (the section functions showView /
-// loadSims / loadShared reach into) are real imports; core and the sections form an import cycle,
-// which is safe because every cross-module binding is used at call time, never at module-evaluation
-// time. serve.author.mjs is the entry module the page loads.
-import {loadStats, loadFlaky, loadUsage, coverageInit, showInfo, replayAudit, onSimChange, loadTrash, seedComposeFromCurrent} from './serve.panels.mjs';
-import {loadMetrics} from './serve.metrics.mjs';
-import {syncFanOutForm} from './serve.runset.mjs';
-import {loadOrgs} from './serve.orgs.mjs';
-import {loadEvidence, syncShareAddress, syncReviewAccess} from './serve.evidence.mjs';
-import {loadDesign} from './serve.design.mjs';
+// Core imports no section module. A section registers the entry points the framework dispatches
+// to (its view loaders, the Author hooks, the Settings entry reads) in `sectionHooks` at its own
+// module scope, and showView / loadConfig / loadShared dispatch through that registry — so the
+// import graph among the serve.*.mjs modules is acyclic (test_module_graph.py proves it), where
+// core and the sections used to form a cycle that was safe only because every cross-module
+// binding was read at call time. serve.author.mjs is the entry module the page loads; it imports
+// every section, so the registry is complete before any dispatch happens.
+import {esc, FETCH_ERROR, isFetchError, failedJSON, gradeSummary, GRADE_CLASS, DR_GRADE_CLASS, doctorFindings, cfgIsContainer, cfgScalar, cfgScalarClass} from './serve.pure.mjs';
 import {parseScreenQuery, screenQuery, shareUrl, stashReturnQuery, viewQuery} from './serve.share.mjs';
-import {onCrawlSimChange} from './serve.crawl.mjs';
-import {applyCaptureCapability, authorInit, authorRefresh, syncPlatform, replayCodegen} from './serve.author.mjs';
+import {prefersReducedMotion, motionOff, playEnter} from './serve.theme.mjs';
+
+// The view-loader registry: section name is not needed — each entry point's name is unique across
+// sections, so one flat map serves every dispatch. Sections call registerHooks at module scope.
+export const sectionHooks={};
+export function registerHooks(hooks){Object.assign(sectionHooks,hooks);}
 
 // ---- login: a request 401s when the server requires auth. If GitHub OAuth is configured, send the
 // browser through it; otherwise prompt for the shared token, POST /api/login (which sets an HttpOnly
@@ -91,22 +93,7 @@ function streamJob(id,onLog,onDone,onHuman,onNotice,onArtifact){
   return es;
 }
 function appendLine(el,line){el.textContent+=(el.textContent?'\n':'')+line;el.scrollTop=el.scrollHeight}
-function esc(s){return (s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function setStatus(el,t,c){el.textContent=t;el.className='status '+c}
-// The failure value a caller passes as its `fallback` when it must tell "the request failed" apart
-// from "the result was legitimately empty" (#1716). Frozen and compared by identity, so no server
-// payload can ever be mistaken for one.
-const FETCH_ERROR=Object.freeze({fetchError:true});
-function isFetchError(v){return v===FETCH_ERROR}
-// The failure value for `fallback`. An `{error:'…'}` fallback marks a call site that renders
-// `d.error`, so a failing response carrying its own message hands that message through — the server's
-// specific reason beats a generic stand-in. Every other shape (an empty list, null, FETCH_ERROR)
-// passes straight back, so an error body can never reach a caller as data.
-function failedJSON(fallback,body){
-  return fallback&&typeof fallback.error==='string'&&body&&typeof body.error==='string'&&body.error
-    ?{...fallback,error:body.error}
-    :fallback;
-}
 // Fetch JSON, resolving to `fallback` on any failure — a network error, a non-2xx response, or an
 // unparseable body. Every panel degrades this way, so the try/catch lives here once instead of at
 // each call site. `res.ok` is part of that: a non-2xx body is the server's error payload, never data
@@ -253,14 +240,6 @@ async function startJob(o){
 // ---- determinism audit badge (BE-0145): shared by the Author editor and the Replay views ----
 // The audit returns one report per scenario in a file; the badge shows the file's worst grade and
 // its overall id-based selector ratio. Read-only and AI-free — it never gates a run.
-const GRADE_CLASS={Stable:'stable',Moderate:'moderate',Fragile:'fragile'};
-const GRADE_RANK={Stable:0,Moderate:1,Fragile:2};
-function gradeSummary(reports){
-  const grade=reports.reduce((w,r)=>GRADE_RANK[r.grade]>GRADE_RANK[w]?r.grade:w,'Stable');
-  const sel=reports.reduce((a,r)=>a+r.selectors,0);
-  const stable=reports.reduce((a,r)=>a+r.stable,0);
-  return {grade,text:grade+(sel?' · '+stable+'/'+sel+' id-based':'')};
-}
 function renderGradeBadge(el,reports){
   if(!reports||!reports.length){el.hidden=true;return;}
   const {grade,text}=gradeSummary(reports);
@@ -272,7 +251,6 @@ function renderGradeBadge(el,reports){
 // Simulator booted?) and the current screen's convention score (Ready/Partial/Blocked with the
 // per-id gaps). Read-only and AI-free — it never gates a run. Shared by the Record and Replay
 // panels; a sequence guard drops a stale response so a slow check can't overwrite a newer one.
-const DR_GRADE_CLASS={Ready:'ready',Partial:'partial',Blocked:'blocked'};
 function renderDoctorChecks(box,checks){
   box.innerHTML=(checks||[]).map(c=>
     `<div class="dr-check-line ${c.ok?'ok':'ng'}">${c.ok?'✓':'✗'} ${esc(c.name)}: ${esc(c.detail)}</div>`).join('');
@@ -282,15 +260,6 @@ function renderDoctorScore(el,score){
   el.hidden=false;
   el.textContent=score.grade+' · '+Math.round(score.idCoverage*100)+'% id coverage';
   el.className='grade-badge '+(DR_GRADE_CLASS[score.grade]||'');
-}
-// The score's "what to fix" list: unnamed controls, off-namespace ids, and duplicate ids.
-function doctorFindings(score){
-  const out=[];
-  if(score.noActionable)out.push('no actionable elements — is the app on the expected screen and loaded?');
-  (score.missingId||[]).forEach(m=>out.push('missing id: '+(m.label||'(no label)')+' ['+(m.traits||[]).join(', ')+']'));
-  (score.offNamespace||[]).forEach(i=>out.push('off-namespace id: '+i));
-  (score.duplicates||[]).forEach(i=>out.push('duplicate id: '+i));
-  return out;
 }
 function wireDoctor(ids,getTarget){
   const btn=$(ids.btn);
@@ -320,61 +289,6 @@ function wireDoctor(ids,getTarget){
   });
 }
 
-// ---- appearance mode: System / Light / Dark ----
-// The look has two modes, dark and light (serve.tokens.css). The user picks System, Light, or Dark
-// from the top bar's appearance menu; the choice persists in localStorage under bajutsu-appearance.
-// System follows the OS scheme live. The pre-paint inline script (serve.html.j2) already resolved
-// and applied the mode before first paint; here we only wire the menu and the OS listener.
-const SYS_MQ=matchMedia('(prefers-color-scheme: light)');
-const APPEARANCE_KEY='bajutsu-appearance';
-const APPEARANCES=['system','light','dark'];
-function appearanceChoice(){
-  let v=null;try{v=localStorage.getItem(APPEARANCE_KEY)}catch(e){}
-  return APPEARANCES.includes(v)?v:'system';
-}
-function resolvedMode(choice){
-  if(choice==='light'||choice==='dark')return choice;
-  return SYS_MQ.matches?'light':'dark';
-}
-// Set <html data-theme> to the resolved mode and tell listeners (the embedded report, the Design
-// page) the look changed.
-function applyAppearance(choice){
-  const mode=resolvedMode(choice);
-  document.documentElement.setAttribute('data-theme',mode);
-  // The resolved mode, readable on the menu button by a scenario (the <html> root has no testid).
-  const btn=$('#appearancebtn');if(btn)btn.dataset.mode=mode;
-  document.documentElement.dataset.appearance=choice;
-  document.querySelectorAll('#appearancemenu [data-appearance]').forEach(b=>
-    b.setAttribute('aria-checked',String(b.dataset.appearance===choice)));
-  document.dispatchEvent(new CustomEvent('bajutsu:theme'));
-}
-function setAppearance(choice){
-  try{localStorage.setItem(APPEARANCE_KEY,choice)}catch(e){}
-  applyAppearance(choice);
-}
-function initAppearance(){
-  applyAppearance(appearanceChoice());
-  const btn=$('#appearancebtn'),menu=$('#appearancemenu');
-  const close=()=>{menu.hidden=true;btn.setAttribute('aria-expanded','false');};
-  btn.addEventListener('click',e=>{
-    e.stopPropagation();
-    menu.hidden=!menu.hidden;btn.setAttribute('aria-expanded',String(!menu.hidden));
-  });
-  menu.querySelectorAll('[data-appearance]').forEach(b=>b.addEventListener('click',()=>{
-    setAppearance(b.dataset.appearance);close();
-  }));
-  document.addEventListener('click',e=>{if(!menu.hidden&&!menu.contains(e.target))close();});
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){close();btn.focus();}});
-  // Only System follows the OS; an explicit Light or Dark stays put.
-  const onSys=()=>{if(appearanceChoice()==='system')applyAppearance('system');};
-  if(SYS_MQ.addEventListener)SYS_MQ.addEventListener('change',onSys);
-  else if(SYS_MQ.addListener)SYS_MQ.addListener(onSys);
-}
-
-// Phone tier (BE-0072): below this width the single-column stack + per-view switcher take over, so
-// the desktop drag-resize / tiling layouts are not applied (they have no touch equivalent and no
-// room). One matchMedia, shared by the layout guards and the switcher wiring.
-const NARROW_MQ=matchMedia('(max-width:640px)');
 
 // ---- sidebar: present or absent ----
 // The sidebar lists the parts of the screen on view (Evidence's runs and crawls, Run's three modes).
@@ -405,26 +319,6 @@ document.querySelectorAll('.viewswitch').forEach(sw=>{
   }));
 });
 
-// ---- themable screen transitions (BE-0191 unit 4) ----
-// JS only applies semantic state classes; the CSS (--motion-* tokens + keyframes) decides
-// what they look like. Everything below is a no-op under prefers-reduced-motion, which is also the
-// determinism lever (unit 5): the Playwright backend runs with reduced_motion=reduce, so in the
-// dogfood every transition is instant and no condition-wait ever races an animation.
-const REDUCED_MOTION=matchMedia('(prefers-reduced-motion: reduce)');
-const prefersReducedMotion=()=>REDUCED_MOTION.matches;
-// Read a --motion-* animation-name token off <html> (serve.tokens.css sets it); '' / 'none' means
-// that transition is off, so it plays instantly.
-const motionOff=tok=>{const v=getComputedStyle(document.documentElement).getPropertyValue(tok).trim();return !v||v==='none';};
-// Restart-and-play an enter animation: toggling the class off, forcing a reflow, then on again lets
-// the same element re-animate on a repeat (a second view switch to the same view). `tok` is the
-// --motion-* enter token for this surface; if the token is `none`, skip immediately — with
-// animation-name:none no animationend fires, so the class and its listener would otherwise leak.
-function playEnter(el,tok){
-  if(prefersReducedMotion()||motionOff(tok))return;
-  el.classList.remove('is-entering');void el.offsetWidth;el.classList.add('is-entering');
-  const done=e=>{if(e.target!==el)return;el.removeEventListener('animationend',done);el.classList.remove('is-entering');};
-  el.addEventListener('animationend',done);
-}
 // Close a modal with its leave animation, then hide it (and run an optional content-reset once the
 // animation is done, so nothing blanks mid-fade). Hidden instantly under reduced motion or when
 // --motion-modal-leave is none (no animationend would fire) — the dogfood path is the former.
@@ -518,19 +412,19 @@ function showView(name){
   // views never overlap in the flex column). The --motion-view-* tokens decide the motion.
   // A section switch inside Insights animates only the section, so the list beside it stays still.
   const shown=$('#view-'+name);if(shown)playEnter(shown,'--motion-view-enter');
-  syncShareAddress(name);
+  sectionHooks.syncShareAddress?.(name);
   if(!SCREENS[name])syncViewAddress(name);
-  if(name==='evidence')loadEvidence();
+  if(name==='evidence')sectionHooks.loadEvidence?.();
   // The boot opens on the library without asking for a config (BE-0554), so a view that runs or
   // edits scenarios asks for one when it is entered with none bound.
   if(configBound===false&&CONFIG_VIEWS.has(name))openFs();
-  if(name==='authoring')authorInit();
-  if(name==='stats')loadStats();
-  if(name==='flaky')loadFlaky();
-  if(name==='usage')loadUsage();
-  if(name==='coverage')coverageInit();
-  if(name==='metrics')loadMetrics();
-  if(name==='trash')loadTrash();  // BE-0239: list soft-deleted runs on entry
+  if(name==='authoring')sectionHooks.authorInit?.();
+  if(name==='stats')sectionHooks.loadStats?.();
+  if(name==='flaky')sectionHooks.loadFlaky?.();
+  if(name==='usage')sectionHooks.loadUsage?.();
+  if(name==='coverage')sectionHooks.coverageInit?.();
+  if(name==='metrics')sectionHooks.loadMetrics?.();
+  if(name==='trash')sectionHooks.loadTrash?.();  // BE-0239: list soft-deleted runs on entry
 }
 document.querySelectorAll('.toptab:not([data-screen]),.subtab').forEach(t=>t.addEventListener('click',()=>showView(t.dataset.view)));
 // Every daily view keeps its selection in the address: the tab, a Run mode or Insights section, the
@@ -604,14 +498,14 @@ function selectSection(screen,section){
   // The note that settings live in server memory belongs to the entries that hold such values.
   const memnote=$('#setmemnote');if(memnote)memnote.hidden=!(screen==='settings'&&(chosen==='ai'||chosen==='secrets'));
   if(chosen==='config'&&screen==='settings')enterConfigSection();
-  if(chosen==='design')loadDesign();  // BE-0553: the token reference, painted from the live contract
-  if(chosen==='orgs')loadOrgs();      // re-fetch so the page reflects an org another admin just changed
+  if(chosen==='design')sectionHooks.loadDesign?.();  // BE-0553: the token reference, painted from the live contract
+  if(chosen==='orgs')sectionHooks.loadOrgs?.();      // re-fetch so the page reflects an org another admin just changed
   return chosen;
 }
 // What each screen reads when it opens: the server values it shows can change under it between visits.
 function enterScreen(screen){
-  if(screen==='settings'){$('#apikey').value='';$('#cctoken').value='';setSettingsStatus('','');loadKey();loadCcTok();loadProv();loadScenarioSecrets();}
-  if(screen==='admin')loadServerInfo();
+  if(screen==='settings')sectionHooks.enterSettings?.();
+  if(screen==='admin')sectionHooks.loadServerInfo?.();
 }
 // Open `screen` on `section`. `push` adds a history entry (a click); without it the current entry is
 // rewritten (an address opened directly, or the browser's own Back/Forward landing here).
@@ -642,7 +536,7 @@ function leaveScreen(){
 window.addEventListener('popstate',()=>{
   // Drop the address the pop lands on, then re-sync it for the view now shown: showView's own sync ran
   // on the entry this pop discards.
-  if(screenUnwinding){screenUnwinding=false;history.replaceState(null,'',location.pathname);if(!$('#view-evidence').hidden)syncShareAddress('evidence');else syncViewAddress();return}
+  if(screenUnwinding){screenUnwinding=false;history.replaceState(null,'',location.pathname);if(!$('#view-evidence').hidden)sectionHooks.syncShareAddress?.('evidence');else syncViewAddress();return}
   const s=parseScreenQuery(location.search);
   const kept=history.state&&typeof history.state.bjDetail==='boolean'?history.state.bjDetail:!!(s&&s.section);
   if(s){openScreen(s.screen,s.section,{push:false,detail:kept});return}
@@ -702,7 +596,7 @@ async function loadConfig({skipOpenFs=false}={}){
   configBound=!!c.hasConfig;
   canEdit=c.canEdit===true;
   // The library opens before its first poll, so an editor's Review toggle appears from this read.
-  syncReviewAccess();
+  sectionHooks.syncReviewAccess?.();
   setOrgBadge(c.actor,c.org,c.orgs);
   activeOrg=c.actor&&c.org?c.org:null;
   orgChoices=Array.isArray(c.orgs)?c.orgs:[];
@@ -713,8 +607,8 @@ async function loadConfig({skipOpenFs=false}={}){
   // Both capability consumers run from here, not from the entry module's boot, so each reads a
   // block that has arrived (#1721). The Author tab may already have initialised — it re-applies on
   // its own lazy init too, so whichever of the two happens first, the other still lands.
-  applyCaptureCapability();
-  loadOrgs();
+  sectionHooks.applyCaptureCapability?.();
+  sectionHooks.loadOrgs?.();
   if(c.hasConfig){await loadShared();}
   else if(!skipOpenFs||CONFIG_VIEWS.has(currentView()))openFs();
 }
@@ -820,7 +714,7 @@ function openFs(){
 function closeFs(){if(configGate){configGate=false;if(activeScreen)leaveScreen();}}
 // What the Config section reads each time it opens: the credential state, the file browser, and the
 // artifact zones seeded from the bound composition.
-function enterConfigSection(){$('#gitcred').value='';loadGitCred();seedComposeFromCurrent()}
+function enterConfigSection(){$('#gitcred').value='';loadGitCred();sectionHooks.seedComposeFromCurrent?.()}
 $('#fsopen').addEventListener('click',()=>{openSheet('fsbrowse','Browse the server');browseFs('')});
 
 
@@ -968,9 +862,6 @@ function cfgViewMode(raw){
   $('#cfgview-structured').classList.toggle('active',!raw);
 }
 // Is `v` a container (object or array) that gets a collapsible node, vs a scalar leaf?
-function cfgIsContainer(v){return v!==null&&typeof v==='object'}
-function cfgScalar(v){return v===null?'null':(typeof v==='string'?v:String(v))}
-function cfgScalarClass(v){return v===null?'nul':(typeof v==='boolean'?'bool':(typeof v==='number'?'num':'str'))}
 // Build one node: a scalar row, or a <details> whose summary is the key and body its children. The
 // first two levels open by default so `defaults`/`targets` are visible without a click; deeper nests
 // stay collapsed. `key` is null for a scalar array item (shown as a bare value).
@@ -1019,182 +910,8 @@ $('#viewcfg').addEventListener('click',()=>openCfgView());
 $('#cfgview-structured').addEventListener('click',()=>cfgViewMode(false));
 $('#cfgview-raw').addEventListener('click',()=>cfgViewMode(true));
 
-// ---- Claude API key: write-once — shown masked only, never revealed (BE-0136) ----
-let keyState={set:false,masked:''};
-function setSettingsStatus(t,c){const st=$('#setstatus');st.textContent=t;st.className='keystatus '+(c||'')}
-function renderKey(){
-  const cur=$('#keycur'),inp=$('#apikey');
-  if(keyState.set){
-    cur.innerHTML='Current key: <code>'+esc(keyState.masked)+'</code>';
-    inp.placeholder='Enter a new key to replace it';
-  }else{cur.textContent='No key set yet.';inp.placeholder='sk-ant-…'}
-}
-async function loadKey(){
-  const d=await getJSON('/api/apikey',{set:false});
-  keyState={set:!!d.set,masked:d.masked||''};
-  renderKey();
-}
-async function postKey(value){
-  const r=await fetch('/api/apikey',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({value})});
-  return r.json();
-}
-async function clearKey(){
-  if(!keyState.set){setSettingsStatus('no key to clear','ng');return}
-  setSettingsStatus('clearing…','');
-  let d;try{d=await postKey('')}catch(e){d={error:'request failed'}}
-  if(d.error){setSettingsStatus(d.error,'ng');return}
-  $('#apikey').value='';keyState={set:false,masked:''};renderKey();
-  setSettingsStatus('cleared','ok');
-}
-$('#keyclear').addEventListener('click',clearKey);
 
-// ---- Scenario secrets (BE-0274): the ${secrets.X} names the bound config declares, each a
-// write-once masked field — the same non-disclosure shape as the API key, looped over the declared
-// list. Set/cleared through POST /api/secrets (admin); the section hides entirely when none.
-function renderScnSecret(row,d){
-  const cur=row.querySelector('.scnsecret-cur'),inp=row.querySelector('input');
-  if(d.set){cur.innerHTML='Current: <code>'+esc(d.masked||'')+'</code>';inp.placeholder='Enter a new value to replace it'}
-  else{cur.textContent='Not set yet.';inp.placeholder='value'}
-}
-async function postScnSecret(name,value,row,err,inp){
-  err.textContent='';err.className='keystatus';
-  const d=await postJSON('/api/secrets',{name,value},{error:'request failed'});
-  if(d.error){err.textContent=d.error;err.className='keystatus ng';return;}
-  inp.value='';renderScnSecret(row,{set:!!d.set,masked:d.masked||''});
-  err.textContent=d.set?'saved':'cleared';err.className='keystatus ok';
-}
-// Fetch the declared list and (re)render one field per name. Called on config change and when the
-// Settings modal opens, so switching to a config with a different `secrets:` refreshes the panel.
-// Row markup follows the innerHTML+esc pattern of renderKey/renderGitCred; only the two nodes that
-// take listeners are grabbed afterward. `d.name` is escaped, like every other masked-field render.
-async function loadScenarioSecrets(){
-  const sec=$('#scnsecretsection'),host=$('#scnsecrets-list');if(!sec||!host)return;
-  const list=await getJSON('/api/secrets',[]);
-  const items=Array.isArray(list)?list:[];
-  host.textContent='';
-  // On its own Settings tab the section stays visible; an empty-state line stands in when the bound
-  // config declares no secrets, so the Secrets tab teaches the feature instead of showing a blank body.
-  const empty=$('#scnsecrets-empty');if(empty)empty.hidden=items.length!==0;
-  for(const d of items){
-    const row=document.createElement('div');row.className='scnsecret';
-    row.innerHTML='<label class="keylabel">'+esc(d.name)+'</label>'
-      +'<div class="keycur scnsecret-cur"></div>'
-      +'<div class="keyrow"><input type="password" class="keyinput" autocomplete="off" spellcheck="false" data-testid="settings.scnsecret-input"></div>'
-      +'<div class="keyactions"><button class="cfgbtn scnsecret-save" data-testid="settings.scnsecret-save">Save</button>'
-      +'<button class="keyclear scnsecret-clear" data-testid="settings.scnsecret-clear">Clear</button>'
-      +'<span class="keystatus scnsecret-err"></span></div>';
-    host.appendChild(row);renderScnSecret(row,d);
-    const inp=row.querySelector('input'),err=row.querySelector('.scnsecret-err');
-    row.querySelector('.scnsecret-save').addEventListener('click',()=>postScnSecret(d.name,inp.value,row,err,inp));
-    row.querySelector('.scnsecret-clear').addEventListener('click',()=>postScnSecret(d.name,'',row,err,inp));
-  }
-}
 
-// ---- Claude Code OAuth token (BE-0215): the claude-code provider's headless credential. Same
-// write-once shape as the API key — masked only, never revealed — held under CLAUDE_CODE_OAUTH_TOKEN.
-let ccTokState={set:false,masked:''};
-function renderCcTok(){
-  const cur=$('#cctokcur'),inp=$('#cctoken');if(!cur||!inp)return;
-  if(ccTokState.set){
-    cur.innerHTML='Current token: <code>'+esc(ccTokState.masked)+'</code>';
-    inp.placeholder='Enter a new token to replace it';
-  }else{cur.textContent='No token set yet.';inp.placeholder='sk-ant-oat01-…'}
-}
-async function loadCcTok(){
-  const d=await getJSON('/api/claudecodetoken',{set:false});
-  ccTokState={set:!!d.set,masked:d.masked||''};
-  renderCcTok();
-}
-async function postCcTok(value){
-  const r=await fetch('/api/claudecodetoken',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({value})});
-  return r.json();
-}
-async function clearCcTok(){
-  if(!ccTokState.set){setSettingsStatus('no token to clear','ng');return}
-  setSettingsStatus('clearing…','');
-  let d;try{d=await postCcTok('')}catch(e){d={error:'request failed'}}
-  if(d.error){setSettingsStatus(d.error,'ng');return}
-  $('#cctoken').value='';ccTokState={set:false,masked:''};renderCcTok();
-  setSettingsStatus('cleared','ok');
-}
-$('#cctokclear').addEventListener('click',clearCcTok);
-
-// ---- AI provider: Anthropic API (Claude API key), Amazon Bedrock (AWS creds), Anthropic CLI (ant, OAuth), or Claude Code CLI (claude, subscription) ----
-// Each provider's remembered model/effort/region, keyed by provider name (BE-0183); loadProv fills
-// it from /api/provider's `providers` map so a dropdown change swaps to that provider's own values
-// instead of leaving the previous provider's sitting in what looks like a shared textbox.
-let provState={};
-// Show only the selected provider's own config block — nothing until one is explicitly picked — and
-// swap the model/effort/region fields to the selected provider's remembered values (BE-0183).
-function renderProv(){
-  const v=$('#provider').value;
-  $('#apikeysection').hidden=v!=='api-key';        // the Claude API key is the api-key provider's config
-  $('#bedrockfields').hidden=v!=='bedrock';        // region + model id
-  $('#antfields').hidden=v!=='ant';                // ant CLI prerequisites (OAuth sign-in button)
-  $('#claudecodefields').hidden=v!=='claude-code'; // claude CLI prerequisites (subscription sign-in note)
-  const s=provState[v]||{};
-  if(v==='bedrock'){$('#bedrock-region').value=s.region||'';$('#bedrock-model').value=s.model||'';}
-  else{$('#ai-model').value=s.model||'';}          // the non-Bedrock providers share the general model field
-  $('#ai-effort').value=s.effort||'';
-  if(v==='ant')refreshAntLogin();                  // reflect the CLI's current sign-in state on the button
-}
-// ---- ant CLI SSO sign-in (BE-0175): start `ant auth login` from the Web UI instead of a terminal.
-// Local serve only (the server refuses it when hosted). The button state comes from /api/provider —
-// the same reachability the record/crawl gate reads — so "Signed in ✓" and the gate never disagree.
-function setAntStatus(t,c){const st=$('#ant-login-status');if(st){st.textContent=t;st.className='keystatus '+(c||'')}}
-async function refreshAntLogin(){
-  const btn=$('#ant-login');if(!btn)return;
-  const d=await getJSON('/api/provider',{});
-  // claudeGap is provider-specific only once `ant` is the active provider; before Save we can't tell
-  // "signed in" apart, so the button stays actionable and the login endpoint reports a missing CLI.
-  const signedIn=d.provider==='ant'&&d.claudeAvailable===true;
-  btn.hidden=false;btn.disabled=signedIn;
-  btn.textContent=signedIn?'Signed in ✓':'Sign in with SSO';
-  setAntStatus(signedIn?'signed in':'', signedIn?'ok':'');
-}
-// Each click bumps the generation; a poll loop bails the moment a newer click supersedes it, so a
-// stale attempt (the operator abandoned the browser flow and clicked again) can't clobber the UI or
-// leave two loops running. The button stays clickable throughout — clicking while a sign-in is still
-// waiting restarts it (the server terminates the stuck CLI and spawns a fresh one).
-let antLoginGen=0;
-async function antLogin(){
-  const myGen=++antLoginGen;
-  const btn=$('#ant-login');
-  setAntStatus('starting sign-in…','');
-  const d=await postJSON('/api/ant/login',{},{error:'request failed'});
-  if(myGen!==antLoginGen)return;                    // a newer click already took over
-  if(d.error){await refreshAntLogin();setAntStatus(d.error,'ng');return}  // restore button, then show why
-  if(btn)btn.textContent='Retry sign-in';           // keep it enabled so a stuck flow can be restarted
-  setAntStatus('complete the sign-in in your browser…','');
-  for(let i=0;i<200;i++){                            // ~5 min ceiling (matches the CLI's callback timeout)
-    await new Promise(r=>setTimeout(r,1500));
-    if(myGen!==antLoginGen)return;                   // superseded — stop polling, let the newer loop drive
-    const s=await getJSON('/api/ant/login',{state:'error',detail:'status check failed'});
-    if(s.state==='running')continue;
-    if(s.state==='ok'){
-      // Align the server's active provider to `ant` so the record/crawl gate reflects the new
-      // credential, then re-read availability and the button (which restores its label).
-      try{await fetch('/api/provider',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:'ant'})})}catch(e){}
-      if($('#provider').value==='ant')setSettingsStatus('signed in — provider set to ant','ok');
-      refreshAiAvailability();refreshAntLogin();
-    }else{
-      await refreshAntLogin();                       // restore the button, then surface why it failed
-      setAntStatus(s.detail||'sign-in did not complete','ng');
-    }
-    return;
-  }
-  await refreshAntLogin();
-  setAntStatus('sign-in timed out — try again','ng');
-}
-async function loadProv(){
-  // Explicit selection: don't pre-select a provider from the server's (env-derived) default —
-  // the user must consciously pick one, so the #provider placeholder stays until they do. The
-  // per-provider map is cached so renderProv can pre-fill each provider's own values on pick (BE-0183).
-  const d=await getJSON('/api/provider',{});
-  provState=d.providers||{};
-  $('#ai-language').value=d.language||'auto';  // AI output language (BE-0188); blank env = auto
-  renderProv();
-}
 // ---- Claude reachability (BE-0101): the record/crawl surfaces degrade gracefully when Claude
 // can't be reached — the tabs read disabled and each view shows an inline explanation naming what
 // is missing with a pointer to Settings, instead of only failing on click. Flips live as soon as a
@@ -1212,114 +929,6 @@ async function refreshAiAvailability(){
     const b=$(btn);if(b)b.disabled=!ok||!!b.dataset.legBlocked;
   });
 }
-// One delegated listener: the gate banner's "Open Settings" button is re-created on every refresh.
-document.addEventListener('click',e=>{if(e.target.closest('[data-open-settings]'))openSettings('ai');});
-// ---- Settings: one Save persists the provider; the API key saves on every path but Bedrock ----
-async function saveSettings(){
-  const provider=$('#provider').value,body={provider};
-  if(!provider){setSettingsStatus('select an AI provider','ng');return}  // explicit choice required
-  // The reasoning effort applies to any provider that supports it; the general model override applies
-  // to the non-Bedrock providers (Bedrock keeps its own prefixed id). Blank clears either.
-  body.effort=$('#ai-effort').value;
-  body.language=$('#ai-language').value;  // AI output language (BE-0188); auto clears the override
-  if(provider==='bedrock'){
-    body.region=$('#bedrock-region').value.trim();
-    body.model=$('#bedrock-model').value.trim();
-    if(!body.model){setSettingsStatus('enter a Bedrock model id','ng');return}
-  }else{
-    body.aiModel=$('#ai-model').value.trim();
-  }
-  setSettingsStatus('saving…','');
-  const d=await postJSON('/api/provider',body,{error:'request failed'});
-  if(d.error){setSettingsStatus(d.error,'ng');return}
-  // Remember this provider's just-saved values locally so switching away and back keeps them (BE-0183),
-  // matching the per-provider slot the server now holds.
-  provState[provider]={model:body.model||body.aiModel||'',effort:body.effort||'',region:body.region||''};
-  if(provider==='api-key'){  // only the api-key provider needs the key (Bedrock uses AWS creds, ant uses its OAuth token)
-    const v=$('#apikey').value.trim();
-    if(v){
-      let k;try{k=await postKey(v)}catch(e){k={error:'request failed'}}
-      if(k.error){setSettingsStatus(k.error,'ng');return}
-      $('#apikey').value='';keyState={set:true,masked:k.masked||''};renderKey();
-    }
-  }
-  if(provider==='claude-code'){  // optional headless credential; blank leaves an interactive login in place (BE-0215)
-    const v=$('#cctoken').value.trim();
-    if(v){
-      let t;try{t=await postCcTok(v)}catch(e){t={error:'request failed'}}
-      if(t.error){setSettingsStatus(t.error,'ng');return}
-      $('#cctoken').value='';ccTokState={set:true,masked:t.masked||''};renderCcTok();
-    }
-  }
-  // persisted: true = durably saved; false = save failed (won't survive restart); null = session-only
-  // (hosted deployment, no durable store). Only false warrants a warning (BE-0184).
-  if(d.persisted===false){setSettingsStatus('active for this session, but could not be saved — it will reset on restart','ng');}
-  else{setSettingsStatus('saved','ok');}
-  refreshAiAvailability();  // a just-saved key / provider can flip the record/crawl gate live
-  // The ant sign-in button reads the *server-side* active provider (d.provider==='ant'), which only
-  // becomes ant once the save lands; refresh it now so "Signed in ✓" reflects the save without
-  // waiting for the modal to reopen or the dropdown to toggle.
-  if(provider==='ant')refreshAntLogin();
-}
-// ---- Admin › Server (BE-0318): a read-only view of the running server's resolved configuration, read
-// each time the Admin screen opens (the server config doesn't change without a restart). Rows are
-// built with the same innerHTML+esc pattern as the masked-field renders; host paths are absent from
-// the payload on a hosted deployment (BE-0108), so those rows simply don't render there.
-function srvRow(key,valHtml){return '<div class="srvrow"><span class="srvkey">'+esc(key)+'</span><span class="srvval">'+valHtml+'</span></div>'}
-function loadServerInfo(){
-  const host=$('#serverinfo-rows');if(!host)return;
-  return getJSON('/api/server',{}).then(d=>{
-    if(!d||!d.mode){host.innerHTML='<div class="fshint">Server info is unavailable.</div>';return}
-    let h='';
-    h+=srvRow('Deployment mode','<code>'+esc(d.mode)+'</code>');
-    if(d.version)h+=srvRow('Version','v'+esc(d.version));
-    // Bound config: the path locally, "(hosted — path hidden)" when hosted, or the no-config note.
-    if(d.hasConfig){
-      const cfg='config' in d?('<code>'+esc(d.config)+'</code>'):'<span class="muted">(hosted &mdash; path hidden)</span>';
-      h+=srvRow('Config',cfg);
-    }else{h+=srvRow('Config','<span class="muted">no config bound</span>')}
-    // Config source: the Git provenance stamp when the config came from Git, else a local/upload
-    // note. Mirrors the config-view provenance line (host/owner/repo @ ref → sha) for consistency.
-    const src=d.configSource;
-    if(src&&src.repo){
-      let s='<code>'+esc([src.host,src.owner,src.repo].filter(Boolean).join('/'))+'</code>';
-      if(src.ref)s+=' @ <code>'+esc(src.ref)+'</code>';
-      if(src.sha)s+=' &rarr; <code>'+esc(String(src.sha).slice(0,12))+'</code>';
-      h+=srvRow('Config source',s);
-    }else if(d.hasConfig){h+=srvRow('Config source','<span class="muted">local file / upload</span>')}
-    if(Array.isArray(d.backends)&&d.backends.length)h+=srvRow('Backends','<code>'+esc(d.backends.join(', '))+'</code>');
-    if('runsDir' in d)h+=srvRow('Runs directory','<code>'+esc(d.runsDir)+'</code>');
-    if('baselinesDir' in d)h+=srvRow('Baselines directory','<code>'+esc(d.baselinesDir)+'</code>');
-    if(typeof d.retentionDays==='number')h+=srvRow('Trash retention',d.retentionDays>0?(d.retentionDays+' days'):'<span class="muted">disabled</span>');
-    const c=d.concurrency||{};
-    // cap() returns only digits or the literal "unlimited", so the row needs no escaping.
-    const cap=v=>(typeof v==='number'&&v>0)?String(v):'unlimited';
-    h+=srvRow('Max concurrent runs',cap(c.total)+' total &middot; '+cap(c.perUser)+' / user &middot; '+cap(c.perOrg)+' / org');
-    // iOS test runner (BE-0292/BE-0318): the one row whose absence silently blocks every iOS
-    // Simulator run — shown "deployed / not deployed", with the build toolchain when known and a note
-    // when the bound config overrides the runner (so the bundle isn't what would run).
-    const ios=d.iosRunner||{};
-    let iosHtml;
-    if(ios.bundled){
-      let s='<span class="ok">deployed</span>';
-      const bi=ios.buildInfo;
-      if(bi&&(bi.xcode||bi.sdk)){
-        const parts=[];if(bi.xcode)parts.push('Xcode '+esc(bi.xcode));if(bi.sdk)parts.push('SDK '+esc(bi.sdk));
-        s+=' <span class="muted">(built against '+parts.join(' / ')+')</span>';
-      }
-      iosHtml=s;
-    }else{iosHtml='<span class="muted">not deployed</span>'}
-    if(ios.override)iosHtml+=' <span class="muted">&mdash; config sets an explicit testRunner</span>';
-    h+=srvRow('iOS test runner',iosHtml);
-    host.innerHTML=h;
-  });
-}
-// A shortcut into one Settings entry (the AI gate's banner names the AI entry): it shows that entry
-// at once, even below phone width where the header button shows the list first.
-function openSettings(section){openScreen('settings',section,{detail:true})}
-$('#provider').addEventListener('change',renderProv);
-$('#settingssave').addEventListener('click',saveSettings);
-$('#ant-login').addEventListener('click',antLogin);
 async function chooseConfig(path){
   const r=await fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path})});
   const d=await r.json();
@@ -1358,15 +967,15 @@ async function loadShared(){
     return `<option value="${esc(n)}" data-backend="${esc(b)}">${esc(n)}</option>`;}).join('');
   $('#target').innerHTML=opts;$('#rec-target').innerHTML=opts;$('#crawl-target').innerHTML=opts;$('#au-target').innerHTML=opts;$('#cov-target').innerHTML=opts;
   applyLegGate();
-  syncPlatform('#panel-run','#target');
-  syncPlatform('#panel-record','#rec-target');
-  syncPlatform('#panel-crawl','#crawl-target');
-  syncPlatform('#panel-author','#au-target');
-  replayCodegen.sync();  // offer the emit valid for the (re)loaded Replay target
+  sectionHooks.syncPlatform?.('#panel-run','#target');
+  sectionHooks.syncPlatform?.('#panel-record','#rec-target');
+  sectionHooks.syncPlatform?.('#panel-crawl','#crawl-target');
+  sectionHooks.syncPlatform?.('#panel-author','#au-target');
+  sectionHooks.replayCodegen?.sync();  // offer the emit valid for the (re)loaded Replay target
   await loadScenarios();
-  if(!$('#view-authoring').hidden)authorRefresh();
+  if(!$('#view-authoring').hidden)sectionHooks.authorRefresh?.();
   refreshAiAvailability();  // a newly-bound config's ai.keyEnv can change reachability
-  loadScenarioSecrets();  // a newly-bound config declares its own `secrets:` — refresh the panel (BE-0274)
+  sectionHooks.loadScenarioSecrets?.();  // a newly-bound config declares its own `secrets:` — refresh the panel (BE-0274)
 }
 // ---- Missing legs of a composed bind (BE-0552): a config can bind before its scenarios and binary
 // arrive. `/api/targets` reports, per target, which job kinds that blocks and why — the same
@@ -1416,9 +1025,9 @@ async function loadScenarios(){
   const target=$('#target').value;
   scnFiles=target?await getJSON('/api/scenarios?target='+encodeURIComponent(target),[]):[];
   $('#scn').innerHTML=scnFiles.map(s=>`<option value="${esc(s.path)}">${esc(s.file)}</option>`).join('');
-  showInfo();replayAudit();syncFanOutForm();
+  sectionHooks.showInfo?.();sectionHooks.replayAudit?.();sectionHooks.syncFanOutForm?.();
 }
-$('#target').addEventListener('change',()=>{loadScenarios();replayCodegen.sync();replayCodegen.reset();});
+$('#target').addEventListener('change',()=>{loadScenarios();sectionHooks.replayCodegen?.sync();sectionHooks.replayCodegen?.reset();});
 async function loadSims(){
   sims=await getJSON('/api/simulators',[]);
   // One checklist template for both multi-select pickers — Replay and Crawl differ only in the
@@ -1428,9 +1037,9 @@ async function loadSims(){
     el.querySelectorAll('.'+cls).forEach(c=>c.addEventListener('change',onChange));
   };
   // Replay: multi-select checkboxes (parallel pool).
-  simChecklist($('#sims'),'simck',onSimChange);
+  simChecklist($('#sims'),'simck',e=>sectionHooks.onSimChange?.(e));
   // Crawl: multi-select checkboxes too (a parallel pool sharing one screen map — BE-0064).
-  simChecklist($('#crawl-sims'),'crawl-simck',onCrawlSimChange);
+  simChecklist($('#crawl-sims'),'crawl-simck',e=>sectionHooks.onCrawlSimChange?.(e));
   // Record: single-device dropdown ("booted" = whatever is already up).
   const single='<option value="booted">booted (already up)</option>'+sims.map(s=>`<option value="${esc(s.udid)}">${esc(s.name)} · ${esc(s.runtime)}${s.booted?'':' · off'}</option>`).join('');
   $('#rec-device').innerHTML=single;
@@ -1442,7 +1051,7 @@ export {
   copyShareLink, switchOrg,
   $, setBusy, cancelJob, streamJob, appendLine, esc, setStatus, getJSON, postJSON, startJob,
   FETCH_ERROR, isFetchError, unavailableReason,
-  renderGradeBadge, wireDoctor, NARROW_MQ, prefersReducedMotion, motionOff, initAppearance,
+  renderGradeBadge, wireDoctor,
   openModal, closeModal, openSheet, closeSheet, showView, loadConfig, loadVersion, setCfgName, closeFs,
   loadShared, loadScenarios, loadSims, refreshAiAvailability, storeGitCred, refreshLegGate,
   restoreRun, purgeRun, wireHistoryList, labelParam, loadLabels, setLabelChoice,

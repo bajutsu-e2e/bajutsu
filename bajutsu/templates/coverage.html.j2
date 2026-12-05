@@ -14,13 +14,9 @@
 <title>Coverage{% if target %} — {{ target }}{% endif %}</title>
 <style>
 {% include "_report_base.css" %}
-.gap { color: #d1242f; }
-.tag { background: #ffebe9; color: #d1242f; margin: 0 .3rem .3rem 0; }
+.gap { color: var(--ng, #d1242f); }
+.tag { background: color-mix(in srgb, var(--ng, #d1242f) 12%, var(--card, #ffffff)); color: var(--ng, #d1242f); margin: 0 .3rem .3rem 0; }
 .tag code { background: transparent; padding: 0; }
-@media (prefers-color-scheme: dark) {
-  .gap { color: #f85149; }
-  .tag { background: #3c1e1e; color: #f85149; }
-}
 </style>
 </head>
 <body>

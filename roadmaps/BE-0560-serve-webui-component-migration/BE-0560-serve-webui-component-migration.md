@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0560](BE-0560-serve-webui-component-migration.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0560") |
 | Topic | Authoring experience |
 | Related | [BE-0553](../BE-0553-serve-web-ui-design-system/BE-0553-serve-web-ui-design-system.md) |
@@ -100,18 +100,19 @@ The item changes presentation and code structure alone. The item adds no LLM cal
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Unit 1: make the catalog importable as the runtime component set. Add the catalog-versus-screen divergence test.
-- [ ] Unit 2: migrate the screens onto the catalog components. Use one PR per screen. Delete each screen's legacy rules for the migrated parts.
-- [ ] Unit 3: move each screen module to one delegated event listener. Give every action a `data-action` name.
-- [ ] Unit 4: split `serve.core.mjs` by concern. Leave no import cycle behind.
-- [ ] Unit 5: split `serve.css` into tokens, base, components, and views. Delete the legacy rules that stay.
-- [ ] Unit 6: convert `report.js` to the module method. Put the standalone report pages on one token-generated base.
-- [ ] Unit 7: add node-run render tests. Turn on ESLint `no-undef` with hand-declared globals.
-- [ ] Documentation: `docs/web-ui.md` and its `docs/ja/` mirror describe the component method. The method is the way teams build screens.
+- [x] Unit 1: make the catalog importable as the runtime component set. Add the catalog-versus-screen divergence test.
+- [x] Unit 2: migrate the screens onto the catalog components. Use one PR per screen. Delete each screen's legacy rules for the migrated parts.
+- [x] Unit 3: move each screen module to one delegated event listener. Give every action a `data-action` name.
+- [x] Unit 4: split `serve.core.mjs` by concern. Leave no import cycle behind.
+- [x] Unit 5: split `serve.css` into tokens, base, components, and views. Delete the legacy rules that stay.
+- [x] Unit 6: convert `report.js` to the module method. Put the standalone report pages on one token-generated base.
+- [x] Unit 7: add node-run render tests. Turn on ESLint `no-undef` with hand-declared globals.
+- [x] Documentation: `docs/web-ui.md` and its `docs/ja/` mirror describe the component method. The method is the way teams build screens.
 
 Log:
 
 - 2026-12-05 — A full inventory of the Web UI on `main` grounds this item. *Motivation* holds the file and line counts. The item follows the component method BE-0553 selected. No code exists yet.
+- 2026-12-05 — All seven units and the documentation item landed on one branch. The owner directed one pull request (PR) for all units. That direction overrides the one-PR-per-unit line in this item. Screens now render their shared parts through the catalog. Each screen root carries one delegated listener. The branch splits `serve.core.mjs` and `serve.css`. The report surfaces follow the same method. Node render tests and ESLint `no-undef` guard the component layer. `docs/web-ui.md` describes the method.
 
 ## References
 

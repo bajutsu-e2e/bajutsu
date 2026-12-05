@@ -1,7 +1,7 @@
 """The design catalog's "Reads …" captions must match the CSS rules that draw each component (BE-0553).
 
-The caption lives in serve.components.mjs and the truth lives in serve.css, so nothing else keeps
-them honest. This reads both templates as text: no JavaScript runs.
+The caption lives in serve.components.mjs and the truth lives in the CSS layers, so nothing
+else keeps them honest. This reads both templates as text: no JavaScript runs.
 """
 
 from __future__ import annotations
@@ -25,7 +25,13 @@ def _catalog() -> list[tuple[str, str, list[str], list[str]]]:
 
 
 def _component_rules() -> list[tuple[str, str]]:
-    css = (TEMPLATES_DIR / "serve.css").read_text(encoding="utf-8")
+    # BE-0560 unit 5 split serve.css into layers; reading the concatenated layer set in served
+    # order keeps this check's reach identical — the marker heads serve.components.css, and the
+    # segment from it onward is what this check has always read.
+    css = "".join(
+        (TEMPLATES_DIR / name).read_text(encoding="utf-8")
+        for name in ("serve.base.css", "serve.components.css", "serve.views.css")
+    )
     css = css[css.index("/* Design-system components (BE-0553)") :]
     return [(sel.strip(), body) for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css)]
 

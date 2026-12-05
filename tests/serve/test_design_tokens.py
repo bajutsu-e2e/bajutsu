@@ -1,7 +1,8 @@
 """The serve UI's design tokens (serve.tokens.css) are complete, readable, and the only source of the look.
 
 The Web UI has two appearance modes, dark and light. These checks keep that look closed:
-``serve.css`` reads only defined tokens and holds no raw color, corner, or font-size literal; every
+``serve.css`` (now the serve.base/components/views.css layers) reads only defined tokens and
+holds no raw color, corner, or font-size literal; every
 fill meets a 4.5:1 contrast ratio with the text placed on it in both modes; and the standalone
 report's palette equals the token values, so a report opened from disk matches the Web UI.
 """
@@ -14,7 +15,12 @@ from bajutsu.serve._paths import TEMPLATES_DIR
 from bajutsu.serve.design_tokens import parse_design_tokens
 
 _TOKENS_CSS = (TEMPLATES_DIR / "serve.tokens.css").read_text(encoding="utf-8")
-_SERVE_CSS = (TEMPLATES_DIR / "serve.css").read_text(encoding="utf-8")
+# BE-0560 unit 5 split serve.css into layers; the checks below keep their reach by reading the
+# concatenated layer set in served order (tokens are read separately above, as before).
+_SERVE_CSS = "".join(
+    (TEMPLATES_DIR / name).read_text(encoding="utf-8")
+    for name in ("serve.base.css", "serve.components.css", "serve.views.css")
+)
 _REPORT_CSS = (TEMPLATES_DIR / "report.css").read_text(encoding="utf-8")
 # The tiler and graph set some geometry tokens live via inline `style="--x:…"` (BE-0072).
 _JS = "\n".join(p.read_text(encoding="utf-8") for p in sorted(TEMPLATES_DIR.glob("serve.*.mjs")))
@@ -178,3 +184,41 @@ def test_report_fallbacks_equal_the_light_tokens() -> None:
     for name, fallback in re.findall(r"var\((--[a-z0-9]+),\s*(#[0-9a-fA-F]+)\)", _REPORT_CSS):
         if name in _SHARED:
             assert fallback == _LIGHT[name], f"{name} falls back to {fallback}"
+
+
+# --- _report_base.css is generated from the same tokens (BE-0560 unit 6) ----------------------
+# The standalone pages (stats, coverage, flakiness, usage, crawl) share this base; its palette
+# must equal the tokens exactly the way report.css's does, so the checks below mirror the
+# report.css ones and are no weaker: light equality, dark equality, and literal fallbacks.
+
+_REPORT_BASE_CSS = (TEMPLATES_DIR / "_report_base.css").read_text(encoding="utf-8")
+_REPORT_PAGES = ("stats", "coverage", "flakiness", "usage", "crawl")
+# The base also names the link and running colors; both are token values in both modes.
+_BASE_EXTRA = ("--acc", "--run")
+
+
+def test_report_base_palette_equals_the_light_tokens() -> None:
+    palette = _report_root(_strip_comments(_REPORT_BASE_CSS))
+    assert {k: palette[k] for k in _SHARED} == {k: _LIGHT[k] for k in _SHARED}
+    assert {k: palette[k] for k in _BASE_EXTRA} == {k: _LIGHT[k] for k in _BASE_EXTRA}
+
+
+def test_report_base_dark_palette_equals_the_dark_tokens() -> None:
+    dark_media = _REPORT_BASE_CSS[_REPORT_BASE_CSS.index("@media (prefers-color-scheme: dark)") :]
+    palette = _report_root(dark_media)
+    assert {k: palette[k] for k in _SHARED} == {k: _DARK[k] for k in _SHARED}
+    assert {k: palette[k] for k in _BASE_EXTRA} == {k: _DARK[k] for k in _BASE_EXTRA}
+
+
+def test_report_base_and_page_fallbacks_equal_the_light_tokens() -> None:
+    # Same rule as report.css: a shared-token read never appears without a fallback, and every
+    # fallback in the base or in a page's own <style> is the light token value.
+    named = "|".join(t.removeprefix("--") for t in (*_SHARED, *_BASE_EXTRA))
+    sources = [_REPORT_BASE_CSS] + [
+        (TEMPLATES_DIR / f"{page}.html.j2").read_text(encoding="utf-8") for page in _REPORT_PAGES
+    ]
+    for css in sources:
+        assert not re.search(rf"var\(\s*--(?:{named})\s*\)", css)
+        for name, fallback in re.findall(r"var\((--[a-z0-9]+),\s*(#[0-9a-fA-F]+)\)", css):
+            if name in (*_SHARED, *_BASE_EXTRA):
+                assert fallback == _LIGHT[name], f"{name} falls back to {fallback}"

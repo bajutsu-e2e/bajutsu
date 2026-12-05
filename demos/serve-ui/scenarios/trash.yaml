@@ -1,0 +1,17 @@
+# Trash view (BE-0239) — switching to Trash loads the soft-deleted runs from /api/runs/trash.
+# What the list holds varies with what was deleted, so the scenario asserts only the view's own
+# surfaces: the note, the refresh control, and the list itself. Deterministic and AI-free.
+description: >-
+  Trash — opening the view offers the retention note, the refresh control, and the list of
+  soft-deleted runs.
+scenarios:
+  - name: the trash view loads
+    description: Switch to Trash and wait for the view and its list to be on screen.
+    steps:
+      - tap: { id: nav.trash }
+      - wait: { for: { id: view.trash }, timeout: 5 }
+      - assert:
+          - exists: { id: trash.refresh }
+          - exists: { id: trash.note }
+    expect:
+      - exists: { id: trash.list }

@@ -852,7 +852,10 @@ def _env() -> Environment:
 # <script>, each module is served at its own URL below. Order here is no longer load-bearing (the
 # import graph decides evaluation order); this is just the set of module files the server exposes.
 _JS_MODULES = (
+    "serve.pure.mjs",
+    "serve.theme.mjs",
     "serve.core.mjs",
+    "serve.settings.mjs",
     "serve.panels.mjs",
     "serve.crawl.mjs",
     "serve.metrics.mjs",
@@ -872,10 +875,10 @@ _JS_ENTRY = "serve.author.mjs"  # the module <script type="module"> loads; pulls
 _MODULE_PATHS = frozenset(f"/{name}" for name in _JS_MODULES)
 
 
-# Cache every bundled asset the server reads: the JS modules plus serve.css / serve.tokens.css /
-# serve.html.j2. Size the cache off the module count so adding a module never silently starts
-# evicting (the +3 covers the two CSS files and the HTML template).
-@functools.lru_cache(maxsize=len(_JS_MODULES) + 3)
+# Cache every bundled asset the server reads: the JS modules plus the CSS layers /
+# serve.tokens.css / serve.html.j2. Size the cache off the module count so adding a module never
+# silently starts evicting (the +5 covers the four CSS files and the HTML template).
+@functools.lru_cache(maxsize=len(_JS_MODULES) + 5)
 def _asset(name: str) -> str:
     return (_TEMPLATE_DIR / name).read_text(encoding="utf-8")
 
@@ -886,7 +889,11 @@ def _index_html() -> str:
         _env()
         .get_template("serve.html.j2")
         .render(
-            css=_asset("serve.css"),
+            # The CSS layers in their one served order (BE-0560 unit 5, rule 7): tokens first
+            # (passed separately below), then base, components, and views.
+            css=_asset("serve.base.css")
+            + _asset("serve.components.css")
+            + _asset("serve.views.css"),
             tokens_css=_asset("serve.tokens.css"),
             # The frontend loads as ES modules from their own routes (BE-0247), no longer inlined.
             js_entry=_JS_ENTRY,

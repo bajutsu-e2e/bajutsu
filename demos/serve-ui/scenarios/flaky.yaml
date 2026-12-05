@@ -1,0 +1,20 @@
+# Flaky view (BE-0220) — switching to Flaky fetches /flakiness and renders the ranking into a
+# shadow root (which the element query does not pierce), removing the light-DOM loading
+# placeholder. The placeholder leaving the tree is exactly "the panel render path ran" — the
+# ranking itself varies with run history and is never asserted. Deterministic and AI-free.
+description: >-
+  Flaky — opening the view loads the flaky-scenario ranking: the loading placeholder is replaced
+  and the refresh control is offered.
+scenarios:
+  - name: the flaky view loads the flaky-scenario ranking
+    description: Switch to Flaky and wait for the loading placeholder to be replaced by the rendered panel.
+    steps:
+      - tap: { id: nav.insights }
+      - tap: { id: nav.flaky }
+      - wait: { for: { id: view.flaky }, timeout: 5 }
+      - assert:
+          - exists: { id: flaky.refresh }
+      # The placeholder node is removed once /flakiness responds and the shadow render lands.
+      - wait: { until: { gone: { id: flaky.empty } }, timeout: 10 }
+    expect:
+      - exists: { id: flaky.host }

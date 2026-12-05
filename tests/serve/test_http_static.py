@@ -92,7 +92,10 @@ def test_http_serves_each_js_module(tmp_path: Path) -> None:
     try:
         # One unique marker per module; each is served with a JavaScript MIME and is a real module.
         markers = {
+            "serve.pure.mjs": "function esc",  # the pure layer (BE-0560 unit 4)
+            "serve.theme.mjs": "function initAppearance",  # appearance + motion (BE-0560 unit 4)
             "serve.core.mjs": "function startJob",  # shared helpers
+            "serve.settings.mjs": "function saveSettings",  # Settings/Admin sections (BE-0560 unit 4)
             "serve.panels.mjs": "function loadGenerated",  # Record/Replay/Triage
             "serve.crawl.mjs": "function openShot",  # crawl graph / lightbox
             "serve.metrics.mjs": "function renderMetrics",  # cross-target comparison
@@ -233,7 +236,15 @@ def test_hosted_backend_serves_frontend_modules(tmp_path: Path) -> None:
 def test_serve_assets_present() -> None:
     """Guard against a template file going missing from the package — including every serve.*.mjs
     ES module (BE-0247), which handler.py serves at its own route."""
-    for name in ("serve.html.j2", "serve.css", "serve.tokens.css", *srv.handler._JS_MODULES):
+    # BE-0560 unit 5: serve.css is now the three layers the handler concatenates.
+    for name in (
+        "serve.html.j2",
+        "serve.base.css",
+        "serve.components.css",
+        "serve.views.css",
+        "serve.tokens.css",
+        *srv.handler._JS_MODULES,
+    ):
         assert srv.handler._asset(name).strip()  # non-empty
 
 

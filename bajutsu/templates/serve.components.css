@@ -1,0 +1,284 @@
+/* serve.components.css — the component layer of the serve Web UI (BE-0560 unit 5, rule 7):
+   the .bj-* rules the catalog in serve.components.mjs renders against, plus the list-and-detail
+   and detail-sheet layout those components own. Served after serve.tokens.css and
+   serve.base.css, before serve.views.css. A per-view rule may not restyle a .bj-* component
+   (rule 7): a variant belongs here, as a component state or modifier class. */
+.bj-md-item{display:flex;align-items:center;gap:var(--sp-3);width:100%;min-height:32px;padding:var(--sp-2) var(--sp-3);background:transparent;border:0;border-radius:var(--radius-md);color:var(--mut);font:inherit;text-align:left;white-space:nowrap;cursor:pointer;position:relative}
+
+.bj-md-item .ico{color:var(--mut)}
+
+.bj-md-item:hover{background:var(--card)}
+
+.bj-md-item.is-selected{background:var(--card);font-weight:600;color:var(--fg)}
+
+.bj-md-item.is-selected::before{content:"";position:absolute;left:calc(-1 * var(--sp-2));top:var(--sp-2);bottom:var(--sp-2);width:3px;border-radius:var(--radius-sm);background:var(--acc)}
+
+.bj-md-item.is-selected .ico{color:var(--fg)}
+
+/* Design-system components (BE-0553). Each .bj-* rule takes its colors and its type, spacing, and shape values from tokens; every pseudo-class rule is
+   paired with a forced .is-* class so the reference page can draw hover/focus without a pointer. */
+:is(.bj-btn,.bj-iconbtn,.bj-link,.bj-chip,.bj-tab,.bj-navitem,.bj-crumb,.bj-input,.bj-check,.bj-listrow,.bj-pane,.bj-secret):is(:focus-visible,.is-focus),.bj-secret.is-focus .bj-input,.bj-check.is-focus input{outline:none;box-shadow:var(--focus-ring)}
+
+:is(.bj-btn,.bj-iconbtn,.bj-link,.bj-chip,.bj-tab,.bj-navitem,.bj-input,.bj-check,.bj-secret):is(:disabled,.is-inactive){opacity:.5;cursor:default;pointer-events:none}
+
+.bj-btn{font:inherit;font-size:var(--fs-md);font-weight:500;height:32px;padding:0 var(--sp-4);border-radius:var(--radius-md);border:1px solid var(--line);background:var(--bg2);color:var(--fg);cursor:pointer}
+
+.bj-btn:hover,.bj-btn.is-hover{background:var(--card);border-color:var(--mut)}
+
+.bj-btn-primary{background:var(--cta);border-color:var(--cta);color:var(--on-cta)}
+
+.bj-btn-primary:hover,.bj-btn-primary.is-hover{background:var(--cta);border-color:var(--cta);filter:brightness(1.08)}
+
+.bj-btn-ghost{background:transparent;border-color:transparent;color:var(--fg)}
+
+.bj-btn-ghost:hover,.bj-btn-ghost.is-hover{background:var(--bg2);border-color:transparent}
+
+.bj-btn-danger{background:var(--ng);border-color:var(--ng);color:var(--on-ng)}
+
+.bj-btn-danger:hover,.bj-btn-danger.is-hover{background:var(--ng);border-color:var(--ng);filter:brightness(1.08)}
+
+.bj-iconbtn{font:inherit;width:32px;height:32px;border-radius:var(--radius-md);border:1px solid var(--line);background:var(--bg2);color:var(--mut);cursor:pointer}
+
+.bj-iconbtn:hover,.bj-iconbtn.is-hover{background:var(--card);color:var(--fg)}
+
+.bj-link{font:inherit;font-size:var(--fs-sm);background:none;border:0;padding:0;color:var(--acc);cursor:pointer}
+
+.bj-link:hover,.bj-link.is-hover{text-decoration:underline}
+
+.bj-pill{display:inline-block;padding:0 var(--sp-3);border-radius:var(--radius-lg);font-size:var(--fs-sm);font-weight:600;background:var(--ok);color:var(--on-ok)}
+
+.bj-pill.is-fail{background:var(--ng);color:var(--on-ng)}
+
+.bj-pill.is-running{background:var(--run);color:var(--on-run)}
+
+.bj-stripe{border-left:4px solid var(--info);background:var(--card);border-radius:var(--radius-sm);padding:var(--sp-2) var(--sp-4);font-size:var(--fs-sm)}
+
+.bj-stripe.is-warning{border-left-color:var(--warn)}
+
+.bj-stripe.is-error{border-left-color:var(--ng)}
+
+.bj-badge{display:inline-block;padding:0 var(--sp-3);border-radius:var(--radius-sm);font-size:var(--fs-xs);font-weight:600;background:var(--mut);color:var(--on-mut)}
+
+.bj-badge.is-fail{background:var(--ng);color:var(--on-ng)}
+
+.bj-navitem,.bj-tab{font:inherit;font-weight:600;background:none;border:0;border-bottom:2px solid transparent;color:var(--mut);padding:var(--sp-3) var(--sp-4);cursor:pointer}
+
+.bj-navitem:hover,.bj-navitem.is-hover,.bj-tab:hover,.bj-tab.is-hover{color:var(--fg)}
+
+.bj-navitem.is-active,.bj-tab.is-active{color:var(--fg);font-weight:600;border-bottom-color:var(--acc)}
+
+.bj-tabs{display:flex;gap:var(--sp-1);border-bottom:1px solid var(--line)}
+
+.bj-tab .bj-counter{margin-left:var(--sp-2)}
+
+.bj-counter{display:inline-block;min-width:20px;padding:0 var(--sp-2);border-radius:var(--radius-lg);background:var(--bg2);border:1px solid var(--line);color:var(--fg);font-size:var(--fs-xs);font-weight:500;line-height:18px;text-align:center}
+
+.bj-chip{font:inherit;font-size:var(--fs-sm);padding:var(--sp-1) var(--sp-4);border-radius:var(--radius-lg);border:1px solid var(--line);background:none;color:var(--fg);cursor:pointer}
+
+.bj-chip:hover,.bj-chip.is-hover{border-color:var(--acc)}
+
+.bj-chip.is-selected{background:color-mix(in srgb,var(--acc) 15%,transparent);border-color:var(--acc);color:var(--fg)}
+
+.bj-crumbs{display:flex;gap:var(--sp-3);align-items:center;font-size:var(--fs-sm);color:var(--mut)}
+
+.bj-crumb{color:var(--acc);text-decoration:none}
+
+.bj-crumb:hover,.bj-crumb.is-hover{text-decoration:underline}
+
+.bj-table{border-collapse:collapse;font-size:var(--fs-sm);min-width:12rem}
+
+.bj-table th,.bj-table td{text-align:left;padding:var(--sp-2) var(--sp-4);border-bottom:1px solid var(--line)}
+
+.bj-table th{color:var(--mut);font-weight:600}
+
+.bj-table tbody tr:hover,.bj-table tr.is-hover{background:var(--bg2)}
+
+.bj-listrow{display:flex;gap:var(--sp-4);align-items:center;padding:var(--sp-3);border:1px solid var(--line);border-radius:var(--radius-md);background:var(--card);font-size:var(--fs-sm)}
+
+.bj-listrow:hover,.bj-listrow.is-hover{background:var(--bg2)}
+
+.bj-listrow.is-selected{border-color:var(--acc)}
+
+.bj-thumb{width:2.5rem;height:2.5rem;border-radius:var(--radius-sm);background:var(--canvas);border:1px solid var(--line);flex:none}
+
+.bj-kv{display:grid;grid-template-columns:auto 1fr;gap:var(--sp-2) var(--sp-5);margin:0;font-size:var(--fs-sm)}
+
+.bj-kv dt{color:var(--mut)}
+
+.bj-kv dd{margin:0}
+
+.bj-timeline{display:flex;gap:2px;width:12rem;height:.6rem;background:var(--bg2);border-radius:var(--radius-sm);overflow:hidden}
+
+.bj-empty{display:flex;flex-direction:column;gap:var(--sp-2);align-items:center;padding:var(--sp-5);border:1px dashed var(--line);border-radius:var(--radius-lg);color:var(--mut);font-size:var(--fs-sm)}
+
+.bj-input{font:inherit;font-size:var(--fs-md);height:32px;padding:0 var(--sp-3);border-radius:var(--radius-md);border:1px solid var(--line);background:var(--bg);color:var(--fg);width:11rem}
+
+.bj-input:hover,.bj-input.is-hover{border-color:var(--mut)}
+
+.bj-input:focus-visible,.bj-input.is-focus{border-color:var(--acc)}
+
+.bj-input.is-error{border-color:var(--ng)}
+
+.bj-check{display:inline-flex;gap:var(--sp-3);align-items:center;font-size:var(--fs-sm);cursor:pointer}
+
+.bj-drop{padding:var(--sp-5);border:2px dashed var(--line);border-radius:var(--radius-lg);color:var(--mut);font-size:var(--fs-sm)}
+
+.bj-drop:hover,.bj-drop.is-hover{border-color:var(--acc);color:var(--fg)}
+
+.bj-drop.is-inactive{opacity:.5}
+
+.bj-secret{display:inline-flex;gap:var(--sp-3);align-items:center}
+
+.bj-secret-state{font-size:var(--fs-xs);color:var(--mut)}
+
+.bj-secret.is-set .bj-secret-state{color:var(--ok)}
+
+.bj-pane{border:1px solid var(--line);border-radius:var(--radius-md);background:var(--card);min-width:9rem;font-size:var(--fs-sm)}
+
+.bj-pane.is-focus,.bj-pane:focus-visible{border-color:var(--acc)}
+
+.bj-pane-head{padding:var(--sp-3) var(--sp-4);border-bottom:1px solid var(--line);background:var(--bg2);font-weight:600}
+
+.bj-pane-body{padding:var(--sp-4);color:var(--mut)}
+
+.bj-divider{width:8rem;height:2px;background:var(--line);border-radius:var(--radius-sm)}
+
+.bj-divider:hover,.bj-divider.is-hover{background:var(--acc)}
+
+.bj-grip{display:inline-block;padding:0 var(--sp-3);color:var(--mut);border:1px solid var(--line);border-radius:var(--radius-sm);cursor:grab}
+
+.bj-grip:hover,.bj-grip.is-hover{color:var(--acc);border-color:var(--acc)}
+
+.bj-scrim{background:var(--scrim);padding:var(--sp-5);border-radius:var(--radius-md)}
+
+.bj-modal{background:var(--card);border:1px solid var(--line);border-radius:var(--radius-lg);padding:var(--sp-5);font-size:var(--fs-sm);min-width:12rem}
+
+.bj-modal-head{font-weight:700;margin-bottom:var(--sp-3)}
+
+.bj-modal p{margin:0}
+
+.bj-modal-actions{display:flex;gap:var(--sp-3);justify-content:flex-end}
+
+.bj-toast{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--info);border-radius:var(--radius-md);padding:var(--sp-3) var(--sp-5);font-size:var(--fs-sm)}
+
+.bj-toast.is-ok{border-left-color:var(--ok)}
+
+.bj-toast.is-error{border-left-color:var(--ng)}
+
+/* List and detail: the Settings, Admin, and Insights screens put their entries in a vertical list on
+   the left and the chosen entry on the right. A hidden entry leaves no gap. Below phone width the
+   two stack: the list shows until an entry is chosen (.is-detail), then the entry shows with a way
+   back to the list. .is-narrow forces that stacked layout for the design reference page. */
+.bj-md{display:grid;grid-template-columns:minmax(10rem,13rem) minmax(0,1fr);gap:var(--sp-5);min-height:0}
+
+.bj-md-list{display:flex;flex-direction:column;gap:var(--sp-1);padding-right:var(--sp-4);border-right:1px solid var(--line);overflow-y:auto;min-height:0}
+
+.bj-md-item[hidden]{display:none}
+
+.bj-md-item:focus-visible,.bj-md-item.is-focus{outline:none;box-shadow:var(--focus-ring)}
+
+.bj-md>.bj-md-list{grid-column:1;grid-row:1}
+
+.bj-md>.bj-md-detail{grid-column:-2/-1;grid-row:1}
+
+.bj-md-detail{min-width:0;min-height:0;overflow-y:auto;overflow-x:hidden}
+
+.bj-md-back{display:none}
+
+.bj-md.is-narrow{grid-template-columns:1fr}
+
+.bj-md.is-narrow>.bj-md-list{border-right:0;padding-right:0}
+
+.bj-md.is-narrow:not(.is-detail)>.bj-md-detail,.bj-md.is-narrow.is-detail>.bj-md-list{display:none}
+
+.bj-md.is-narrow.is-detail .bj-md-back{display:inline-block}
+
+@media (max-width:640px){
+main.bj-md{grid-template-columns:1fr}
+main.bj-md>.bj-md-list{border-right:0;padding-right:0}
+main.bj-md:not(.is-detail)>.bj-md-detail,main.bj-md.is-detail>.bj-md-list{display:none}
+main.bj-md.is-detail .bj-md-back{display:inline-block}
+}
+
+@media (min-width:641px){
+main.bj-md{grid-column:1/-1;grid-row:2/4;grid-template-columns:var(--md-list-w,200px) minmax(0,1fr);gap:0;padding:0}
+main.bj-md>.bj-md-list{position:relative;z-index:30;background:var(--bg2);border-right:1px solid var(--line);padding:var(--sp-3) var(--sp-2);overflow-y:auto;overflow-x:hidden}
+main.bj-md>.bj-md-detail{padding:1rem}
+}
+
+@media (min-width:641px) and (max-width:960px){
+main.bj-md{--md-list-w:52px}
+main.bj-md>.bj-md-list{justify-self:start;width:52px;transition:width var(--motion-pane,.15s) ease,box-shadow var(--motion-pane,.15s) ease}
+main.bj-md>.bj-md-list .lbl{display:none}
+main.bj-md>.bj-md-list:hover,main.bj-md>.bj-md-list:focus-within{width:200px;box-shadow:0 0 0 1px var(--line)}
+main.bj-md>.bj-md-list:hover .lbl,main.bj-md>.bj-md-list:focus-within .lbl{display:inline}
+}
+
+/* Content width of a detail column (two variants, token in serve.tokens.css). The variant follows the
+   screen, not the kind of content: narrow for the Settings and Admin screens, which were sized for a
+   modal and keep a readable measure, full for the Insights sections, which use the whole column
+   (Comparison first). A new Admin table is therefore still narrow. A panel in a list-and-detail
+   screen carries exactly one of the two, and a test pins that for every Settings and Admin panel. */
+.bj-content-narrow{max-width:var(--measure-narrow)}
+
+.bj-content-full{max-width:none}
+
+/* Detail sheet: a panel from the right edge of the content, laid over it so the width beneath never
+   changes. It follows the page hierarchy (global menu > left list > items; content): the sheet belongs to
+   the content, so it is a child of the screen, in a host that shares the detail column's grid cell and
+   clips to it. Its shadow and slide therefore never reach the global menu or the left list, and with no
+   scrim the page stays usable while it is open. */
+.bj-sheet-host{grid-column:-2/-1;grid-row:1;position:relative;z-index:5;min-height:0;overflow:hidden;pointer-events:none}
+
+.bj-sheet{position:absolute;top:0;right:0;bottom:0;pointer-events:auto;z-index:1;width:var(--sheet-w,560px);max-width:var(--sheet-max,92%);display:flex;flex-direction:column;background:var(--card);border-left:1px solid var(--line);box-shadow:none}
+
+.bj-sheet[hidden]{display:none}
+
+.bj-sheet.is-entering{animation:bj-sheet-in var(--motion-modal,.18s) var(--motion-ease,ease) both}
+
+@keyframes bj-sheet-in{from{transform:translateX(100%)}to{transform:none}}
+
+.bj-sheet.is-leaving{animation:bj-sheet-out var(--motion-modal,.18s) var(--motion-ease,ease) both}
+
+@keyframes bj-sheet-out{from{transform:none}to{transform:translateX(100%)}}
+
+.bj-sheet-head{display:flex;align-items:center;gap:var(--sp-3);padding:var(--sp-3) var(--sp-4);border-bottom:1px solid var(--line)}
+
+.bj-sheet-title{font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.bj-sheet-close{margin-left:auto;background:none;border:0;color:var(--mut);font-size:var(--fs-lg);cursor:pointer}
+
+.bj-sheet-close:hover{color:var(--fg)}
+
+.bj-sheet-body{flex:1;min-height:0;display:flex;flex-direction:column;padding:var(--sp-4);overflow:hidden}
+
+.bj-sheet-panel{flex:1;min-height:0;display:flex;flex-direction:column}
+
+.bj-sheet-panel[hidden]{display:none}
+
+.bj-sheet-panel .cfgviewtoggle{align-self:flex-start;margin:0 0 var(--sp-3)}
+
+@media (prefers-reduced-motion:reduce){
+.bj-sheet.is-entering,.bj-sheet.is-leaving{animation:none}
+}
+
+.bj-sheet-resize{position:absolute;top:0;bottom:0;left:-5px;width:14px;cursor:col-resize;z-index:1;touch-action:none}
+
+/* A short pill in the middle of the edge says the edge can be dragged, before the pointer is on it. */
+.bj-sheet-resize::before{content:"";position:absolute;top:50%;left:5px;width:4px;height:36px;margin-top:-18px;border-radius:var(--radius-sm);background:var(--line);transition:background .12s}
+
+.bj-sheet-resize:hover::before,.bj-sheet-resize:focus-visible::before,.bj-sheet-resize.dragging::before{background:var(--acc)}
+
+.bj-sheet-resize::after{content:"";position:absolute;top:0;bottom:0;left:6px;width:1px;background:transparent;transition:background .12s}
+
+.bj-sheet-resize:hover::after,.bj-sheet-resize:focus-visible::after,.bj-sheet-resize.dragging::after{width:3px;left:5px;background:var(--acc)}
+
+.bj-sheet-resize:focus-visible{outline:none}
+
+@media (max-width:640px){
+.bj-sheet-resize{display:none}
+}
+
+@media (max-width:640px){
+.bj-sheet{position:fixed;top:0;right:0;bottom:0;width:100%;max-width:100%}
+}
