@@ -11,6 +11,7 @@
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0559") |
 | 実装 PR | [#2749](https://github.com/bajutsu-e2e/bajutsu/pull/2749) |
 | トピック | オーサリング体験 |
+| 関連 | [BE-0191](../BE-0191-pluggable-theme-system-serve-ui/BE-0191-pluggable-theme-system-serve-ui-ja.md), [BE-0553](../BE-0553-serve-web-ui-design-system/BE-0553-serve-web-ui-design-system-ja.md) |
 <!-- /BE-METADATA -->
 
 ## はじめに

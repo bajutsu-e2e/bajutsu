@@ -113,7 +113,7 @@ serve UI にはすでに動作するダーク・ライト機構があります�
 - [x] 4. テーマが定義する差し替え可能なトランジション（4 つの面での意味的状態クラス＋`--motion-*` トークン、タイラー `rebuild()` の改修、`prefers-reduced-motion` での畳み込み）。
 - [x] 5. 決定論とドッグフードとの整合（reduced-motion が条件待ちの安全性を保証、`demos/serve-ui/scenarios/theme.yaml` をピッカー向けに更新）。
 - [x] 6. UI 内のテーマエディタ、ライブプレビュー、アップロード / エクスポート（契約から導くフォーム、クライアント側ライブプレビュー、ローカル下書きと専用の `POST /api/theme` エンドポイントによるアップロードの永続化 2 層、エクスポート / インポートのラウンドトリップ）。
-- [x] [BE-0559](../BE-0559-serve-web-ui-flat-redesign/BE-0559-serve-web-ui-flat-redesign-ja.md) により無効化：フラットな再設計が、この項目で作ったプラガブルなテーマシステムを取り除きました。`--themes` フラグ、`ui.default_theme`、`bajutsu/serve/themes/` パッケージ、テーマエディタ、アップロードのルート、テーマのテストはすべて削除されます。単一の外観メニュー（System、Light、Dark）が、ピッカーとドロップインの仕組みに代わります。
+- [x] [BE-0559](../BE-0559-serve-web-ui-flat-redesign/BE-0559-serve-web-ui-flat-redesign-ja.md) により無効化：フラットな再設計が、この項目で作ったプラガブルなテーマシステムを取り除きました。`--themes` フラグ、`bajutsu/serve/themes/` パッケージ、テーマエディタ、アップロードのルート、テーマのテストは、すべて削除されました。`ui.default_theme` は、削除ではなく廃止です。古い設定がそのまま読み込めるように、キー自体は受け付けますが、もう読まれず、`serve` が警告します。単一の外観メニュー（System、Light、Dark）が、ピッカーとドロップインの仕組みに代わります。
 
 ### ログ
 

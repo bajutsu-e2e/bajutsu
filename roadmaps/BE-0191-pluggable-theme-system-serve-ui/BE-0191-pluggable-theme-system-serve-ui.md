@@ -231,7 +231,7 @@ be created and shared without touching the filesystem.
 - [x] 4. Swappable, theme-defined transitions (semantic state classes + `--motion-*` tokens across the four surfaces; tiler `rebuild()` refactor; `prefers-reduced-motion` collapse).
 - [x] 5. Determinism and dogfood alignment (reduced-motion guarantees condition-wait safety; update `demos/serve-ui/scenarios/theme.yaml` for the picker).
 - [x] 6. In-UI theme editor, live preview, and upload / export (contract-derived form, client-side live preview, local-draft + server-upload persistence tiers via a dedicated `POST /api/theme` endpoint, export/import round-trip).
-- [x] Superseded by [BE-0559](../BE-0559-serve-web-ui-flat-redesign/BE-0559-serve-web-ui-flat-redesign.md): the flat redesign removes the pluggable theme system this item built. The `--themes` flag, `ui.default_theme`, the `bajutsu/serve/themes/` package, the theme editor, the upload route, and the theme tests are all deleted. A single appearance menu (System, Light, Dark) replaces the picker and the drop-in mechanism.
+- [x] Superseded by [BE-0559](../BE-0559-serve-web-ui-flat-redesign/BE-0559-serve-web-ui-flat-redesign.md): the flat redesign removes the pluggable theme system this item built. The `--themes` flag, the `bajutsu/serve/themes/` package, the theme editor, the upload route, and the theme tests are all deleted. `ui.default_theme` is retired rather than deleted: the key is still accepted so an older config loads, but nothing reads it and `serve` warns on it. A single appearance menu (System, Light, Dark) replaces the picker and the drop-in mechanism.
 
 ### Log
 
