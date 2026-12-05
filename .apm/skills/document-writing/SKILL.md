@@ -214,11 +214,13 @@ for the norms above, so clearing it does not mean the piece satisfies them.
 - **Clear a finding by revising the prose.** Never loosen
   [`.textlintrc.json`](../../../tools/textlint/.textlintrc.json), raise a threshold, or add a
   disable comment to reach zero.
-- **Japanese keeps 敬体, and still reaches zero.** [`CLAUDE.md`](../../../CLAUDE.md) puts every
-  `*-ja.md` and `docs/ja/` page in 敬体. `no-mix-dearu-desumasu` fires on 敬体 bullet and numbered
-  lists. Reach zero with paragraphs, tables, or noun-ending lines. Never switch the file to である調
-  to silence the rule. A `## Progress` / `## 進捗` checklist bullet is exempt, like a heading
-  (BE-0434).
+- **Japanese prose keeps 敬体; list items take the plain style.** The prose rule sits in
+  [`CLAUDE.md`](../../../CLAUDE.md) and covers every `*-ja.md` and every `docs/ja/` page.
+  Bulleted and numbered list items take the plain style instead, which is what
+  `no-mix-dearu-desumasu` requires of a list, so a plain list item is the norm rather than
+  register mixing. Writing each register in its own place reaches zero without restructuring a
+  list into paragraphs or a table. A `## Progress` / `## 進捗` checklist bullet is exempt, like a
+  heading (BE-0434).
 
 Practical lessons that save reruns:
 
