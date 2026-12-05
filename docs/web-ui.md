@@ -560,6 +560,7 @@ that `serve.tokens.css` defines. The page reads the list from `GET /api/design-t
 
 - the palette and the status pairs;
 - the type, spacing, and shape scales;
+- the layout measure;
 - the motion tokens.
 
 Each sample takes the value of the active appearance mode. Switching between **Light** and
@@ -585,6 +586,22 @@ Hyper Text Markup Language (HTML). The `.bj-*` rules in `serve.css` style that s
 value from a token rather than a literal. A test fails on any new hex value, corner size, or font
 size written as a literal in `serve.css`. The same token names also drive the embedded report. A
 second test keeps the standalone report's own palette equal to the token values.
+
+### Content width
+
+A screen that lists entries on the left and shows one on the right draws the chosen entry's content
+in one of two widths. Every panel in the right column carries exactly one of them:
+
+- **Narrow** (`bj-content-narrow`) holds the panel to a readable measure, so it does not stretch
+  across the window. The cap is the `--measure-narrow` token. Every Settings and Admin entry is
+  narrow, whatever it holds. Those screens were sized for a modal, so a table added to Admin stays
+  narrow too.
+- **Full** (`bj-content-full`) has no cap and uses the whole column. Every Insights section is full,
+  and the target comparison is the reference case.
+
+The variant follows the screen. It does not follow the kind of content in the panel.
+
+The **Layout** group of the component catalog draws both widths side by side.
 
 ## The Run screen
 

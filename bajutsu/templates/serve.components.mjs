@@ -24,6 +24,12 @@ const listDetail=s=>{
   return `<div class="bj-md${s==='narrow'?' is-narrow is-detail':''}" style="min-width:16rem"><div class="bj-md-list" role="tablist" aria-orientation="vertical">${item('Config',true)}${item('AI',false)}${item('Orgs',false,s==='hidden')}${item('Secrets',false)}</div><div class="bj-md-detail"><button type="button" class="bj-link bj-md-back">Back to list</button><p>Bound config</p></div></div>`;
 };
 
+// The two widths of a detail column's content, by screen: narrow for Settings and Admin, full for
+// Insights (Comparison first). A catalog cell is far narrower than the real measure, so the frame
+// scales --measure-narrow down locally. The class still reads the token, and the cap shows against
+// the frame's edge: narrow stops short of it, full reaches it.
+const contentWidth=s=>`<div style="--measure-narrow:10rem;width:100%;min-width:16rem;border:1px dashed var(--line);border-radius:var(--radius-md);padding:var(--sp-3)"><div class="bj-content-${s==='full'?'full':'narrow'}" style="border:1px solid var(--line);border-radius:var(--radius-md);padding:var(--sp-4);color:var(--mut);font-size:var(--fs-sm)">${s==='full'?'Full: fills the column':'Narrow: capped at the measure'}</div></div>`;
+
 const BASIC=['normal','hover','focus','inactive'];
 const FIELD=['normal','hover','focus','inactive','error'];
 
@@ -62,6 +68,7 @@ const CATALOG=[
   {id:'pane',group:'Layout',label:'Pane',tokens:['--focus-ring','--line','--radius-md','--card','--fs-sm','--acc','--sp-3','--sp-4','--bg2','--mut'],cls:['bj-pane','bj-pane-head','bj-pane-body'],states:['normal','focus'],render:s=>`<div class="bj-pane${m(s)}" tabindex="0"><div class="bj-pane-head">Log</div><div class="bj-pane-body">12 lines</div></div>`},
   {id:'divider',group:'Layout',label:'Divider',tokens:['--line','--radius-sm','--acc'],cls:['bj-divider'],states:['normal','hover'],render:s=>`<div class="bj-divider${m(s)}" role="separator"></div>`},
   {id:'list-detail',group:'Layout',label:'List and detail',tokens:['--sp-5','--sp-1','--sp-4','--sp-2','--sp-3','--line','--bg2','--focus-ring'],cls:['bj-md','bj-md-list','bj-md-item','bj-md-detail','bj-md-back'],states:['normal','hidden','narrow'],render:listDetail},
+  {id:'content-width',group:'Layout',label:'Content width',tokens:['--measure-narrow'],cls:['bj-content-narrow','bj-content-full'],states:['narrow','full'],render:contentWidth},
   {id:'tile-grip',group:'Layout',label:'Tile grip',tokens:['--sp-3','--mut','--line','--radius-sm','--acc'],cls:['bj-grip'],states:['normal','hover'],render:s=>`<span class="bj-grip${m(s)}" aria-label="Move pane">⠿</span>`},
 
   {id:'modal',group:'Overlay',label:'Modal',tokens:['--scrim','--sp-5','--radius-md','--card','--line','--radius-lg','--fs-sm','--sp-3'],cls:['bj-scrim','bj-modal','bj-modal-head'],states:['normal'],render:()=>`<div class="bj-scrim"><div class="bj-modal"><div class="bj-modal-head">Open config</div><p>Pick a config file to bind.</p></div></div>`},

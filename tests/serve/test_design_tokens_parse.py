@@ -102,3 +102,10 @@ def test_parse_design_tokens_defaults_come_from_the_dark_root_block():
     assert result["colors"]["--fg"]["default"] == "#e6edf3"
     assert result["colors"]["--light-only"]["default"] == ""
     assert "--not-a-token" not in result["colors"]
+
+
+def test_parse_design_tokens_measure_is_layout():
+    """`--measure-*` tokens form the layout group, not colors."""
+    result = parse_design_tokens(":root{--measure-narrow:48rem;}")
+    assert result["layout"]["--measure-narrow"]["default"] == "48rem"
+    assert result["colors"] == {}

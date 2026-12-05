@@ -16,6 +16,7 @@ _TOKEN_GROUP_PREFIXES: tuple[tuple[str, str], ...] = (
     ("--sp-", "spacing"),
     ("--radius-", "shape"),
     ("--focus-", "shape"),
+    ("--measure-", "layout"),
 )
 
 
@@ -34,8 +35,8 @@ def parse_design_tokens(css: str) -> dict[str, dict[str, dict[str, str]]]:
         css: The token stylesheet's text (``serve.tokens.css``).
 
     Returns:
-        A mapping with the keys ``"colors"``, ``"transitions"``, ``"typography"``, ``"spacing"``
-        and ``"shape"``. Each maps a token name to its metadata: ``"default"`` is the value the
+        A mapping with the keys ``"colors"``, ``"transitions"``, ``"typography"``, ``"spacing"``,
+        ``"shape"`` and ``"layout"``. Each maps a token name to its metadata: ``"default"`` is the value the
         ``:root`` block declares (the dark appearance, which doubles as the fallback), or ``""`` when
         only another block declares it. A transition token also carries ``"type"``: ``"keyframe"``,
         ``"easing"`` or ``"duration"``.
@@ -75,6 +76,7 @@ def parse_design_tokens(css: str) -> dict[str, dict[str, dict[str, str]]]:
         "typography": {},
         "spacing": {},
         "shape": {},
+        "layout": {},
     }
     for name, meta in tokens_found.items():
         groups[_token_group(name)][name] = meta

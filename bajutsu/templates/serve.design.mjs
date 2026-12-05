@@ -20,6 +20,9 @@ function spaceSample(token){
 function shapeSample(token){
   return `<div class="ds-row" data-testid="design.token-shape" data-token="${esc(token)}"><code>${esc(token)}</code><span class="ds-box" style="border-radius:var(${esc(token)})"></span></div>`;
 }
+function measureSample(token){
+  return `<div class="ds-row" data-testid="design.token-layout" data-token="${esc(token)}"><code>${esc(token)}</code><span class="ds-bar" style="width:var(${esc(token)});max-width:100%"></span></div>`;
+}
 function section(title,id,body){
   return `<section class="ds-section" data-testid="design.${id}"><h2>${esc(title)}</h2>${body}</section>`;
 }
@@ -51,6 +54,7 @@ async function loadDesign(){
   parts.push(section('Type','typography',names('typography').map(typeSample).join('')));
   parts.push(section('Spacing','spacing',names('spacing').map(spaceSample).join('')));
   parts.push(section('Shape','shape',names('shape').map(shapeSample).join('')));
+  parts.push(section('Layout','layout',names('layout').map(measureSample).join('')));
   parts.push(section('Motion','motion',`<div class="ds-grid">${names('transitions').map(t=>`<div class="ds-swatch" data-testid="design.token-motion" data-token="${esc(t)}"><code>${esc(t)}</code><span class="muted">${esc(contract.transitions[t].default||'')}</span></div>`).join('')}</div>`));
   parts.push(`<h1 class="ds-h1">Components</h1>`,componentSections());
   root.innerHTML=parts.join('');
