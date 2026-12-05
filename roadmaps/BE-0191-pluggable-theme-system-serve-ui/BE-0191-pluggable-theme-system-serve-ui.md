@@ -11,6 +11,7 @@
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0191") |
 | Implementing PR | [#826](https://github.com/bajutsu-e2e/bajutsu/pull/826), [#837](https://github.com/bajutsu-e2e/bajutsu/pull/837), [#855](https://github.com/bajutsu-e2e/bajutsu/pull/855), [#859](https://github.com/bajutsu-e2e/bajutsu/pull/859), [#881](https://github.com/bajutsu-e2e/bajutsu/pull/881), [#883](https://github.com/bajutsu-e2e/bajutsu/pull/883), [#900](https://github.com/bajutsu-e2e/bajutsu/pull/900) |
 | Topic | Authoring experience |
+| Superseded by | [BE-0559](../BE-0559-serve-web-ui-flat-redesign/BE-0559-serve-web-ui-flat-redesign.md) |
 <!-- /BE-METADATA -->
 
 ## Introduction
@@ -230,6 +231,7 @@ be created and shared without touching the filesystem.
 - [x] 4. Swappable, theme-defined transitions (semantic state classes + `--motion-*` tokens across the four surfaces; tiler `rebuild()` refactor; `prefers-reduced-motion` collapse).
 - [x] 5. Determinism and dogfood alignment (reduced-motion guarantees condition-wait safety; update `demos/serve-ui/scenarios/theme.yaml` for the picker).
 - [x] 6. In-UI theme editor, live preview, and upload / export (contract-derived form, client-side live preview, local-draft + server-upload persistence tiers via a dedicated `POST /api/theme` endpoint, export/import round-trip).
+- [x] Superseded by [BE-0559](../BE-0559-serve-web-ui-flat-redesign/BE-0559-serve-web-ui-flat-redesign.md): the flat redesign removes the pluggable theme system this item built. The `--themes` flag, `ui.default_theme`, the `bajutsu/serve/themes/` package, the theme editor, the upload route, and the theme tests are all deleted. A single appearance menu (System, Light, Dark) replaces the picker and the drop-in mechanism.
 
 ### Log
 
