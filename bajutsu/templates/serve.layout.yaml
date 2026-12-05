@@ -1,0 +1,116 @@
+# serve.layout.yaml — the layout of the serve Web UI's list-and-detail screens (BE-XXXX).
+# The server validates this file at start and embeds it in the page; serve.layout.mjs renders it.
+# The file holds names, never code: `use` names a component, `when` a predicate, `on` an action.
+#
+# screen -> section -> group -> component. A `slot` keeps a block of HTML that has not moved yet,
+# named by the id of the element in serve.html.j2's "legacy-slots" container. An edit takes effect
+# after a restart, like a template edit.
+screens:
+  - id: settings
+    title: Settings
+    sections:
+      - id: config
+        title: Config
+        icon: file
+        slot: "legacy:setpanel-config"
+      - id: ai
+        title: AI
+        icon: sparkle
+        slot: "legacy:setpanel-ai"
+      - id: secrets
+        title: Secrets
+        icon: lock
+        groups:
+          # Scenario secrets (BE-0274): populated by serve.core.mjs loadScenarioSecrets().
+          - id: scenario-secrets
+            title: Scenario secrets
+            dom_id: scnsecretsection
+            testid: settings.scnsecrets-section
+            children:
+              - use: hint
+                props:
+                  html: "The secrets this config's scenarios declare (<code>${secrets.X}</code>, BE-0032). Set each one here instead of <code>export</code>ing it before launching <code>serve</code>. Write-once &mdash; stored masked and never shown again; a spawned <b>Replay</b> / <b>Record</b> / <b>Crawl</b> resolves <code>${secrets.X}</code> from it."
+              - use: hint
+                dom_id: scnsecrets-empty
+                testid: settings.scnsecrets-empty
+                props:
+                  hidden: true
+                  html: "This config's scenarios declare no secrets. When a scenario references <code>${secrets.X}</code>, a masked field for each name appears here."
+              - use: block
+                dom_id: scnsecrets-list
+                testid: settings.scnsecrets-list
+      - id: debug
+        title: Debug
+        icon: bug
+        groups:
+          - id: outlines
+            title: Layout outlines
+            children:
+              - use: hint
+                props:
+                  text: "Draws a line around every element of the page so the layout's nesting is visible. Each depth has its own color, shallow to deep as listed below; the cycle repeats after seven levels. The lines are outlines, so they never change a size or a position. The choice is kept in this browser."
+              - use: checkbox
+                dom_id: dbg-outlines
+                testid: debug.outlines
+                props: { label: Show UI outlines }
+              - use: block
+                dom_id: dbg-legend
+                testid: debug.legend
+                props:
+                  tag: ol
+                  class: dbg-legend
+                  attrs: { aria-label: Depth colors }
+    # Below the panels, inside the detail pane.
+    detail_tail:
+      - use: hint
+        dom_id: setmemnote
+        props:
+          html: "Settings live in the running server's memory for this session only &mdash; <b>not written to disk</b>, so they reset when <code>serve</code> restarts. For values that survive restarts, set <code>ANTHROPIC_API_KEY</code> / <code>AWS_*</code> in your shell or a <code>.env</code> before launching <code>serve</code>."
+    # Below the detail pane: the sheet that the config viewer and the file browser slide in.
+    tail:
+      - slot: "legacy:sheet-host"
+
+  - id: admin
+    title: Admin
+    sections:
+      - id: server
+        title: Server
+        icon: server
+        groups:
+          # Server tab (BE-0318): read-only, filled by serve.core.mjs loadServerInfo() from GET /api/server.
+          - id: server
+            title: Server
+            dom_id: serverinfosection
+            testid: admin.serverinfo-section
+            children:
+              - use: hint
+                props:
+                  html: "How this running server is configured. Read-only &mdash; these values come from the launch command and environment; restart <code>serve</code> to change them."
+              - use: block
+                dom_id: serverinfo-rows
+                testid: admin.serverinfo-rows
+      - id: design
+        title: Design
+        icon: palette
+        slot: "legacy:setpanel-design"
+      # Orgs (BE-0375): admin-only and database-only; serve.orgs.mjs reveals the entry when /api/orgs answers.
+      - id: orgs
+        title: Orgs
+        icon: people
+        when: orgs-listed
+        slot: "legacy:setpanel-orgs"
+
+  - id: insights
+    title: Insights
+    element_class: bj-md
+    key_attr: data-view
+    nav_label: Insights sections
+    nav_testid: nav.insights-sections
+    nav_attrs: { data-group: insights }
+    sections:
+      - { id: stats, title: Stats, icon: bars, testid: nav.stats, slot: "legacy:view-stats" }
+      - { id: flaky, title: Flaky, icon: pulse, testid: nav.flaky, slot: "legacy:view-flaky" }
+      - { id: coverage, title: Coverage, icon: target, testid: nav.coverage, slot: "legacy:view-coverage" }
+      # Comparison shows whenever the bound config declares more than one target.
+      - { id: metrics, title: Comparison, icon: compare, testid: nav.metrics, when: multi-target, slot: "legacy:view-metrics" }
+      - { id: usage, title: Usage, icon: pie, testid: nav.usage, slot: "legacy:view-usage" }

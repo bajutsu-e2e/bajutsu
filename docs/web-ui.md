@@ -587,6 +587,39 @@ value from a token rather than a literal. A test fails on any new hex value, cor
 size written as a literal in `serve.css`. The same token names also drive the embedded report. A
 second test keeps the standalone report's own palette equal to the token values.
 
+## The layout file
+
+The Settings, Admin, and Insights screens are described by one file, `bajutsu/templates/serve.layout.yaml`. The server reads and validates the file at start and sends it to the browser as JSON inside the page. A malformed file stops the server before any page loads. An edit takes effect after a restart, like a template edit.
+
+The file names four levels of information.
+
+| Level | What it is |
+|---|---|
+| `screen` | One address, such as `?tab=settings`. It holds sections. |
+| `section` | One entry of the screen's list on the left, with its panel on the right. It holds groups. |
+| `group` | Related components under one subtitle. A group may hold one level of nested groups. |
+| `component` | One entry the file picks with `use`: `hint`, `block`, `checkbox`, or `button`. |
+
+A component never sits directly in a section, so every control belongs to a named group. A `slot` keeps a block of existing HTML that has not moved onto the file yet. It is named `legacy:<id>`, after the element's id in the template's `legacy-slots` container.
+
+Every node can carry the following fields.
+
+| Field | Meaning |
+|---|---|
+| `dom_id` | The element's `id`, which the page's scripts look up. |
+| `testid` | The node's `data-testid`. Nodes keep the ids that tests and demo scenarios use. |
+| `props` | The values a component takes, such as `text`, `html`, `label`, or `hidden`. |
+| `when` | The name of a predicate that decides whether the node shows when the screen is drawn. |
+| `on` | A map from an event to the name of an action. |
+
+The file never holds code. A `when` or `on` value is a name, which the browser looks up in a registry: `PREDICATES` for predicates and `registerAction(name, fn)` for actions. A handler binds by event delegation, so it needs no listener of its own. A name that no registry holds is an error. `tests/serve/test_layout.py` imports the renderer in Node.js and compares the names in the file with the registries. It also fails on a registered action that no node uses.
+
+To move a group, cut it from its section in the file and paste it into another. To move a block of HTML onto the file, replace its slot with groups that rebuild the markup, then delete the block from the template.
+
+Today the Secrets, Debug, and Server entries are built from groups. The Config, AI, Design, and Orgs entries, the Insights panels, and the detail sheet are slots. The default arrangement of the movable panels is not on the file yet.
+
+The design system's [reference page](#the-design-entry) shows the `section` and `group` entries beside the other layout components.
+
 ## The Run screen
 
 **What it does**

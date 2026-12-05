@@ -62,6 +62,7 @@ from bajutsu.serve.helpers import (
     range_reply,
     valid_run_id,
 )
+from bajutsu.serve.layout import load_layout
 from bajutsu.serve.routes import ROUTES, Handle, Route, json_body_cap
 from bajutsu.serve.server.file_object_store import FileObjectStore, PendingPut
 from bajutsu.serve.sessions import MACHINE, Principal
@@ -333,6 +334,7 @@ def _register_store_routes(app: FastAPI, store: FileObjectStore) -> None:
 # its own, so the exemption loses no signal (BE-0386).
 def make_app(state: ServeState) -> FastAPI:  # noqa: C901, PLR0915
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    load_layout()  # a malformed layout file fails the server's start, not a user's page load (BE-XXXX)
 
     def _authorized(request: Request) -> bool:
         return gate.is_authorized(

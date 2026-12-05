@@ -15,6 +15,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from _shared import _get, _serve, project
+from test_layout import render_screen
 
 from bajutsu import serve as srv
 
@@ -33,16 +34,17 @@ def _fetch(tmp_path: Path, route: str) -> str:
 
 def test_metrics_tab_and_view_ship(tmp_path: Path) -> None:
     text = _fetch(tmp_path, "/")
-    assert 'data-view="metrics"' in text  # the header tab
-    assert 'data-testid="nav.metrics"' in text
-    assert 'data-testid="view.metrics"' in text  # the view shell
+    tab = render_screen("insights")  # the list entry is drawn from the layout file (BE-XXXX)
+    assert 'data-view="metrics"' in tab
+    assert 'data-testid="nav.metrics"' in tab
+    assert 'data-testid="view.metrics"' in text  # the view shell, a slot still
 
 
 def test_the_view_is_named_apart_from_the_prometheus_endpoint(tmp_path: Path) -> None:
     # The tab used to read "Metrics", which named the Prometheus scrape endpoint this same server
     # exposes at /metrics just as well as it named this view (#1720).
     text = _fetch(tmp_path, "/")
-    assert ">Comparison</span></button>" in text
+    assert ">Comparison</span></button>" in render_screen("insights")
     assert "Prometheus scrape endpoint" in text
 
 

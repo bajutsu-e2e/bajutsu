@@ -6,6 +6,8 @@
 // and why it — not each section — owns the explicit init order: it calls initPanels/initCrawl/
 // initMetrics before booting. It exports syncPlatform / replayCodegen / authorInit / authorRefresh,
 // which serve.core.mjs (and panels) call at runtime, forming a safe import cycle with core.
+// The layout renders first: it imports nothing, so it evaluates before any section reads the page (BE-XXXX).
+import './serve.layout.mjs';
 import {
   $, esc, getJSON, renderGradeBadge, wireDoctor, NARROW_MQ, prefersReducedMotion, motionOff,
   initAppearance, showView, loadConfig, loadVersion, loadSims, refreshAiAvailability, state, loadLabels,

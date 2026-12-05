@@ -6,7 +6,8 @@
 // template-string style the other modules already use. Hover and focus are drawn by pairing each
 // pseudo-class rule with a forced `.is-hover` / `.is-focus` class, so the reference page can show
 // every state at once without a real pointer.
-import {esc} from './serve.core.mjs';
+// Imports nothing: serve.layout.mjs imports this module and must evaluate before the other sections (BE-XXXX).
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 // State name → the modifier class the CSS pairs with the matching pseudo-class or attribute.
 const MOD={hover:' is-hover',focus:' is-focus',inactive:' is-inactive',error:' is-error',selected:' is-selected',active:' is-active',checked:' is-checked',pass:' is-pass',fail:' is-fail',running:' is-running',info:' is-info',warning:' is-warning',ok:' is-ok',danger:' is-danger',set:' is-set'};
@@ -23,6 +24,20 @@ const listDetail=s=>{
   const item=(label,sel,hid)=>`<button type="button" class="bj-md-item${sel?' is-selected':''}" role="tab" aria-selected="${sel}"${hid?' hidden':''}>${esc(label)}</button>`;
   return `<div class="bj-md${s==='narrow'?' is-narrow is-detail':''}" style="min-width:16rem"><div class="bj-md-list" role="tablist" aria-orientation="vertical">${item('Config',true)}${item('AI',false)}${item('Orgs',false,s==='hidden')}${item('Secrets',false)}</div><div class="bj-md-detail"><button type="button" class="bj-link bj-md-back">Back to list</button><p>Bound config</p></div></div>`;
 };
+
+// The two levels the layout file adds (BE-XXXX). A section is one region of a screen, the panel its list
+// entry opens; a group is related components under one subtitle. Both stay plain wrappers so the
+// markup a screen had before it moved onto the layout file is unchanged: the heading of a section is
+// optional, and a group keeps the `setsection` and `setlabel` classes that space it today.
+const renderSection=(p,body)=>`<div${p.panelId?` id="${esc(p.panelId)}"`:''} data-section-panel="${esc(p.key)}"${p.testid?` data-testid="${esc(p.testid)}"`:''}${p.hidden?' hidden':''}>${p.heading?`<h2 class="bj-section-title">${esc(p.heading)}</h2>`:''}${body}</div>`;
+const renderGroup=(p,body)=>`<div class="bj-group setsection${p.nested?' bj-group-nested':''}"${p.dom_id?` id="${esc(p.dom_id)}"`:''}${p.testid?` data-testid="${esc(p.testid)}"`:''}${p.hidden?' hidden':''}>${p.title?`<div class="bj-group-title setlabel">${esc(p.title)}</div>`:''}${body}</div>`;
+// A section's reference drawing: its list entry (with or without an icon) beside its panel.
+const sectionDemo=s=>{
+  const icon=s==='icon'?'<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.5h6l3 3v10h-9z"/></svg>':'';
+  return `<div class="bj-md" style="min-width:16rem"><div class="bj-md-list" role="tablist"><button type="button" class="bj-md-item is-selected" role="tab" aria-selected="true">${icon}<span class="lbl">Config</span></button><button type="button" class="bj-md-item" role="tab" aria-selected="false"${s==='hidden'?' hidden':''}>Orgs</button></div><div class="bj-md-detail">${renderSection({key:'config',heading:'Config'},'<p>Bound config</p>')}</div></div>`;
+};
+// A group's reference drawing: a subtitle over components that wrap when the pane is narrow.
+const groupDemo=s=>renderGroup({title:'Bound config',nested:s==='nested'},`<div class="keyactions"><button type="button" class="bj-btn bj-btn-default">View</button><button type="button" class="bj-btn bj-btn-default">Bind</button><button type="button" class="bj-btn bj-btn-default">Upload</button></div>`);
 
 const BASIC=['normal','hover','focus','inactive'];
 const FIELD=['normal','hover','focus','inactive','error'];
@@ -62,6 +77,8 @@ const CATALOG=[
   {id:'pane',group:'Layout',label:'Pane',tokens:['--focus-ring','--line','--radius-md','--card','--fs-sm','--acc','--sp-3','--sp-4','--bg2','--mut'],cls:['bj-pane','bj-pane-head','bj-pane-body'],states:['normal','focus'],render:s=>`<div class="bj-pane${m(s)}" tabindex="0"><div class="bj-pane-head">Log</div><div class="bj-pane-body">12 lines</div></div>`},
   {id:'divider',group:'Layout',label:'Divider',tokens:['--line','--radius-sm','--acc'],cls:['bj-divider'],states:['normal','hover'],render:s=>`<div class="bj-divider${m(s)}" role="separator"></div>`},
   {id:'list-detail',group:'Layout',label:'List and detail',tokens:['--sp-5','--sp-1','--sp-4','--sp-2','--sp-3','--line','--bg2','--focus-ring'],cls:['bj-md','bj-md-list','bj-md-item','bj-md-detail','bj-md-back'],states:['normal','hidden','narrow'],render:listDetail},
+  {id:'section',group:'Layout',label:'Section',tokens:['--fs-md','--sp-4'],cls:['bj-section-title'],states:['normal','icon','hidden'],render:sectionDemo},
+  {id:'group',group:'Layout',label:'Group',tokens:['--sp-4'],cls:['bj-group-nested'],states:['normal','nested'],render:groupDemo},
   {id:'tile-grip',group:'Layout',label:'Tile grip',tokens:['--sp-3','--mut','--line','--radius-sm','--acc'],cls:['bj-grip'],states:['normal','hover'],render:s=>`<span class="bj-grip${m(s)}" aria-label="Move pane">⠿</span>`},
 
   {id:'modal',group:'Overlay',label:'Modal',tokens:['--scrim','--sp-5','--radius-md','--card','--line','--radius-lg','--fs-sm','--sp-3'],cls:['bj-scrim','bj-modal','bj-modal-head'],states:['normal'],render:()=>`<div class="bj-scrim"><div class="bj-modal"><div class="bj-modal-head">Open config</div><p>Pick a config file to bind.</p></div></div>`},
@@ -72,4 +89,4 @@ const CATALOG=[
 // Group order follows first appearance in CATALOG, so a new group cannot be left off the page.
 const GROUPS=[...new Set(CATALOG.map(c=>c.group))];
 
-export {CATALOG,GROUPS};
+export {CATALOG,GROUPS,renderSection,renderGroup};

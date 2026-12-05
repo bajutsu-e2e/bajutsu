@@ -12,6 +12,7 @@ import re
 from pathlib import Path
 
 from _shared import _get, _serve, project
+from test_layout import render_screen
 
 from bajutsu import serve as srv
 
@@ -50,9 +51,8 @@ def test_the_global_menu_ships_six_screens_and_settings_and_admin_at_its_end(
 def test_the_run_modes_are_sub_tabs_and_insights_is_a_list(tmp_path: Path) -> None:
     (index,) = _fetch_many(tmp_path, "/")
     run = re.search(r'<div class="subtabs" data-group="run".*?</div>', index, re.DOTALL)
-    insights = re.search(
-        r'<nav class="bj-md-list"[^>]*data-group="insights".*?</nav>', index, re.DOTALL
-    )
+    # Insights' list comes from the layout file, rendered in the browser (BE-XXXX).
+    insights = re.search(r'<nav class="bj-md-list".*?</nav>', render_screen("insights"), re.DOTALL)
     assert run and insights
     assert re.findall(r'data-view="([a-z]+)"', run.group(0)) == ["replay", "record", "crawl"]
     assert re.findall(r'data-view="([a-z]+)"', insights.group(0)) == [
@@ -67,9 +67,13 @@ def test_the_run_modes_are_sub_tabs_and_insights_is_a_list(tmp_path: Path) -> No
 
 
 def _screen(index: str, name: str) -> str:
-    found = re.search(rf'<main id="view-{name}".*?</main>', index, re.DOTALL)
-    assert found, f"the {name} screen is missing from the index"
-    return found.group(0)
+    """A list-and-detail screen as the browser builds it from the layout file (BE-XXXX).
+
+    Blocks that have not moved onto the layout yet stay in the page as slots; their markup is in
+    ``index``, so a test of one reads it there.
+    """
+    assert f'data-layout-screen="{name}"' in index, f"the {name} screen is missing from the index"
+    return render_screen(name)
 
 
 def test_settings_holds_its_entries(tmp_path: Path) -> None:
@@ -84,8 +88,8 @@ def test_settings_holds_its_entries(tmp_path: Path) -> None:
     ]
     # The config sources sit inline on the Config panel: no button opens a dialog for them.
     for testid in ("nav.view-config", "config.git-spec", "upload.drop"):
-        assert f'data-testid="{testid}"' in settings
-    assert "nav.open-config" not in settings
+        assert f'data-testid="{testid}"' in index  # a slot still: the block lives in the page
+    assert "nav.open-config" not in index
 
 
 def test_admin_holds_server_and_design(tmp_path: Path) -> None:
@@ -93,7 +97,7 @@ def test_admin_holds_server_and_design(tmp_path: Path) -> None:
     admin = _screen(index, "admin")
     assert re.findall(r'data-section="([a-z-]+)"', admin) == ["server", "design", "orgs"]
     for testid in ("admin.serverinfo-rows", "admin.panel-design"):
-        assert f'data-testid="{testid}"' in admin
+        assert f'data-testid="{testid}"' in admin + index
     # The theme system is gone: no picker, no editor, no drop-in theme manifest.
     for gone in ("nav.theme-picker", "nav.open-theme", "theme.modal", "__bajutsuThemes"):
         assert gone not in index

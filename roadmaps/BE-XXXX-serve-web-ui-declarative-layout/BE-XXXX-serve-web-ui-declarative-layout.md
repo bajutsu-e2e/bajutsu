@@ -184,10 +184,10 @@ The `demos/serve-ui/` scenarios keep their selectors, because nodes keep their t
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Catalog entries for `section` and `group`, with their states on the reference page.
-- [ ] Layout file format, the JSON Schema, and the server's load and validation at start.
-- [ ] Renderer `serve.layout.mjs`, with event delegation for bindings and the slot node.
-- [ ] Action and predicate registries, and the node-run test that compares them with the file.
+- [x] Catalog entries for `section` and `group`, with their states on the reference page.
+- [x] Layout file format, its schema check, and the server's load and validation at start.
+- [x] Renderer `serve.layout.mjs`, with event delegation for bindings and the slot node.
+- [x] Action and predicate registries, and the node-run test that compares them with the file.
 - [ ] Settings screen moved onto the layout file, section by section, through slots.
 - [ ] Admin and Insights screens moved onto the layout file.
 - [ ] Default panel arrangement moved into the layout file as a `tiles` node.
@@ -195,7 +195,7 @@ The `demos/serve-ui/` scenarios keep their selectors, because nodes keep their t
 
 Log:
 
-(none yet)
+- 2026-12-05: Added the catalog entries, `serve.layout.yaml`, `serve.layout.mjs`, the server's start-time validation (`bajutsu/serve/layout.py`, a Python check of the file's shape rather than a separate JSON Schema document), and the registries. Settings (Secrets and Debug), Admin (Server), and the Insights list entries now render from the file; the other blocks are slots. No production action is registered yet, because the existing handlers still bind by id in their own modules. The Settings, Admin, Insights, panel-defaults, and `demos/serve-ui/` boxes stay open until the remaining slots migrate and the demos are re-run on a device.
 
 ## References
 

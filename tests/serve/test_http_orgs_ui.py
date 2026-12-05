@@ -15,6 +15,7 @@ import re
 from pathlib import Path
 
 from _shared import _get, _serve, project
+from test_layout import render_screen
 
 from bajutsu import serve as srv
 
@@ -39,8 +40,9 @@ def _fetch(tmp_path: Path, route: str) -> str:
 def test_orgs_tab_and_panel_ship_with_the_tab_hidden(tmp_path: Path) -> None:
     # Orgs is an Admin entry, not a top tab.
     text = _fetch(tmp_path, "/")
-    assert 'data-section="orgs"' in text
-    assert 'data-testid="admin.tab-orgs" hidden' in text  # revealed only by a list answer
+    admin = render_screen("admin")
+    assert 'data-section="orgs"' in admin
+    assert 'data-testid="admin.tab-orgs" hidden' in admin  # revealed only by a list answer
     assert 'data-testid="admin.panel-orgs"' in text
     assert 'data-view="orgs"' not in text
     assert 'data-testid="orgs.host"' in text  # the client-rendered list host
@@ -138,7 +140,7 @@ def test_show_view_toggles_every_declared_view(tmp_path: Path) -> None:
     # the tab hid every other view and revealed nothing. `showView` now hides every name in
     # `LEAF_VIEWS`, so each declared tab or sub-tab must be a leaf, or a group that resolves to one.
     index, core, share = _fetch_many(tmp_path, "/", "/serve.core.mjs", "/serve.share.mjs")
-    views = set(re.findall(r'data-view="([a-z]+)"', index))
+    views = set(re.findall(r'data-view="([a-z]+)"', index + render_screen("insights")))
     assert {"evidence", "run", "authoring", "insights", "trash", "replay", "stats"} <= views
     leaves = re.search(r"const LEAF_VIEWS=\[([^\]]*)\]", core)
     assert leaves, "showView lost its LEAF_VIEWS list"
@@ -156,7 +158,12 @@ def test_show_view_toggles_every_declared_view(tmp_path: Path) -> None:
         re.findall(r"'([a-z]+)'", core.split("const GROUP_SCREENS=[")[1].split("]")[0])
     )
     screens = set(re.findall(r"(\w+):'", core.split("const SCREENS={")[1].split("}")[0]))
-    missing_panes = [g for g in sorted(containers | screens) if f'id="view-{g}"' not in index]
+    # A layout-file screen is a placeholder in the page; the browser draws its pane (BE-XXXX).
+    missing_panes = [
+        g
+        for g in sorted(containers | screens)
+        if f'id="view-{g}"' not in index and f'data-layout-screen="{g}"' not in index
+    ]
     assert not missing_panes, f"showView hides containers the shell never renders: {missing_panes}"
     parsed = set(re.findall(r"'([a-z]+)'", share.split("const SCREENS=[")[1].split("]")[0]))
     assert parsed == screens, "serve.share.mjs and serve.core.mjs disagree on the screen list"

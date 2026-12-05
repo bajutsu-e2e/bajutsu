@@ -29,6 +29,7 @@ from bajutsu.serve.helpers import (
     range_reply,
     valid_run_id,
 )
+from bajutsu.serve.layout import layout_json
 from bajutsu.serve.routes import ROUTES, json_body_cap, match_route
 from bajutsu.serve.sessions import MACHINE
 from bajutsu.serve.state import ServeState
@@ -860,6 +861,7 @@ _JS_MODULES = (
     "serve.runset.mjs",
     "serve.evidence.mjs",
     "serve.components.mjs",
+    "serve.layout.mjs",
     "serve.design.mjs",
     "serve.share.mjs",
     "serve.compare.mjs",
@@ -891,5 +893,6 @@ def _index_html() -> str:
             # The frontend loads as ES modules from their own routes (BE-0247), no longer inlined.
             js_entry=_JS_ENTRY,
             js_modules=_JS_MODULES,
+            layout_json=layout_json(),
         )
     )
