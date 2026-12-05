@@ -11,7 +11,7 @@ import './serve.layout.mjs';
 import {
   $, esc, getJSON, renderGradeBadge, wireDoctor, NARROW_MQ, prefersReducedMotion, motionOff,
   initAppearance, showView, loadConfig, loadVersion, loadSims, refreshAiAvailability, state, loadLabels,
-  unavailableReason, openScreen,
+  unavailableReason, openScreen, syncViewAddress,
 } from './serve.core.mjs';
 import {initPanels} from './serve.panels.mjs';
 import {initCrawl} from './serve.crawl.mjs';
@@ -456,6 +456,7 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
     if(m!=='edit'&&liveActive)auLiveStop();
     // Capture starts fresh with no saved scenario, so codegen has nothing to export there.
     if(m==='capture'){auCodegenReset();$('#au-codegen').disabled=true;}
+    syncViewAddress();
   }
   document.querySelectorAll('.modetab').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
 
@@ -1196,7 +1197,7 @@ else if(!_shared){
   if(v){
     // A hidden entry (Comparison, until two targets exist) is not offered, so the group opens on its first.
     const entry=v.view&&document.querySelector('[data-group] [data-view="'+v.view+'"]');
-    if(v.view==='evidence'){if(v.kind)showKind(v.kind)}
+    if(v.view==='evidence'){if(v.kind)showKind(v.kind);}
     else if(v.view&&!(entry&&entry.hidden))showView(v.view);
     else showView(v.tab);
     if(v.mode)document.querySelector('.modetab[data-mode="'+v.mode+'"]')?.click();

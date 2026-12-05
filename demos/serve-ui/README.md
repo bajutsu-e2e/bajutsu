@@ -23,8 +23,8 @@ comes from machine assertions alone, never an LLM.
 | `scenarios/crawl-form.yaml` | the Crawl form holds the bound target and the default exploration budget |
 | `scenarios/crawl-history.yaml` | a past crawl in the evidence library shows its screen map and, with a remaining frontier, offers "Continue exploring"; opened in the Crawl tab it is read-only (past-crawl badge) — driven off the committed `fixtures/crawl-runs` run |
 | `scenarios/design.yaml` | the Admin → Design entry lists every token group (colors, status, type, spacing, shape, motion) of the design-token contract |
-| `scenarios/modals.yaml` | the config browser and Settings panel open/close; the AI provider needs an explicit choice (no default — Save is rejected until one is picked) |
-| `scenarios/config-sources.yaml` | the config modal offers all three binding sources — the file browser (listing `--root`), a Git spec, and a bundle upload |
+| `scenarios/modals.yaml` | the config sources sit inline on Settings; the AI provider needs an explicit choice (no default — Save is rejected until one is picked) |
+| `scenarios/config-sources.yaml` | the Config section offers all three binding sources — the file browser (listing `--root`), a Git spec, and a bundle upload |
 | `scenarios/replay-contract.yaml` | a bound config reaches the Replay pickers (config → `/api/targets` → `/api/scenarios`) |
 | `scenarios/replay-tools.yaml` | the selected scenario gets its determinism grade (BE-0145), codegen exports it as a Playwright test (BE-0137), and the readiness panel (BE-0148) is offered |
 | `scenarios/record-form.yaml` | Record's Save stays disabled until a scenario exists; the goal field takes input |
@@ -67,7 +67,7 @@ accessibilityIdentifier, namespaced by view (`nav.*`, `view.*`, `record.*`, `rep
 
 The scenarios assert only what the deterministic core can check without an LLM or a device:
 
-- which `<main>` view and which modal are present (the SPA toggles them via the `hidden` attribute,
+- which `<main>` view and which sheet are present (the SPA toggles them via the `hidden` attribute,
   so the Playwright backend sees the active one and not the others),
 - whether a button is `enabled` / `disabled`,
 - the `value` a field or picker holds.
@@ -96,7 +96,6 @@ flows are excluded from any deterministic gate **by design** (prime directive 1)
 | Appearance menu (OS-following default, switch and return) | `appearance.yaml` |
 | Sidebar (lists the parts of Evidence and Run, absent elsewhere) | `sidebar.yaml` |
 | Panel resize stays local to the dragged pair | `panel-resize.yaml` |
-| Config modal open/close | `modals.yaml` |
 | Config sources offered: file browser (lists `--root`), Git spec, upload zone | `config-sources.yaml` |
 | Settings: no default provider, Save refused, provider blocks hidden until a choice, model/effort overrides offered | `modals.yaml` |
 | Record form: Save and ▶ Run disabled until YAML exists, goal takes input | `record-form.yaml` |

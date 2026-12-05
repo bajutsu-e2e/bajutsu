@@ -21,6 +21,8 @@ scenarios:
       # The browser starts at --root (demos/serve-ui); its listing reaches the page async. The
       # label check re-pins the listing content — it retries natively when this scenario is
       # exported as a Playwright test, where the wait above degrades to a visibility check.
+      # The Config form is taller than the viewport, so bring the button into view before tapping.
+      - scroll: { to: { id: config.fs-open }, direction: down }
       - tap: { id: config.fs-open }
       - wait: { for: { id: config.list, labelMatches: "dogfood.config.yaml" }, timeout: 10 }
       - assert:
