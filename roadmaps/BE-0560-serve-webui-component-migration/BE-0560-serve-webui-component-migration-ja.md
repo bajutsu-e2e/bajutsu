@@ -9,6 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0560") |
+| 実装 PR | [#2761](https://github.com/bajutsu-e2e/bajutsu/pull/2761) |
 | トピック | Authoring experience |
 | 関連 | [BE-0553](../BE-0553-serve-web-ui-design-system/BE-0553-serve-web-ui-design-system-ja.md) |
 <!-- /BE-METADATA -->
@@ -112,7 +113,7 @@
 変更の記録は次のとおりです。
 
 - 2026-12-05 — `main` 上のWeb UIの全数調査から項目を作成した。ファイル数と行数は *動機* を参照。BE-0553 が選定したコンポーネント方式に従う。コードはまだない。
-- 2026-12-05 — 全7単位とドキュメント項目を1本のブランチで実装した。オーナーの指示により、全単位を1本のPRにまとめた。本項目の「画面ごとに1PR」という行より、その指示を優先した。各画面は共有部品をカタログ経由で描画する。各画面のルートには委譲リスナが1つある。`serve.core.mjs` と `serve.css` は分割した。レポート面も同じ方式に従う。nodeのrenderテストとESLintの `no-undef` がコンポーネント層を守る。`docs/web-ui.md` に方式を記述した。
+- 2026-12-05 — [#2761](https://github.com/bajutsu-e2e/bajutsu/pull/2761) — 全7単位とドキュメント項目を1本のブランチで実装した。オーナーの指示により、全単位を1本のPRにまとめた。本項目の「画面ごとに1PR」という行より、その指示を優先した。各画面は共有部品をカタログ経由で描画する。各画面のルートには委譲リスナが1つある。`serve.core.mjs` と `serve.css` は分割した。レポート面も同じ方式に従う。nodeのrenderテストとESLintの `no-undef` がコンポーネント層を守る。`docs/web-ui.md` に方式を記述した。
 
 ## 参考
 

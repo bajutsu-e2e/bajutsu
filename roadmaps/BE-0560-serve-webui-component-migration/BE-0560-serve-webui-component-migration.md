@@ -9,6 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0560") |
+| Implementing PR | [#2761](https://github.com/bajutsu-e2e/bajutsu/pull/2761) |
 | Topic | Authoring experience |
 | Related | [BE-0553](../BE-0553-serve-web-ui-design-system/BE-0553-serve-web-ui-design-system.md) |
 <!-- /BE-METADATA -->
@@ -112,7 +113,7 @@ The item changes presentation and code structure alone. The item adds no LLM cal
 Log:
 
 - 2026-12-05 — A full inventory of the Web UI on `main` grounds this item. *Motivation* holds the file and line counts. The item follows the component method BE-0553 selected. No code exists yet.
-- 2026-12-05 — All seven units and the documentation item landed on one branch. The owner directed one pull request (PR) for all units. That direction overrides the one-PR-per-unit line in this item. Screens now render their shared parts through the catalog. Each screen root carries one delegated listener. The branch splits `serve.core.mjs` and `serve.css`. The report surfaces follow the same method. Node render tests and ESLint `no-undef` guard the component layer. `docs/web-ui.md` describes the method.
+- 2026-12-05 — [#2761](https://github.com/bajutsu-e2e/bajutsu/pull/2761) — All seven units and the documentation item landed on one branch. The owner directed one pull request (PR) for all units. That direction overrides the one-PR-per-unit line in this item. Screens now render their shared parts through the catalog. Each screen root carries one delegated listener. The branch splits `serve.core.mjs` and `serve.css`. The report surfaces follow the same method. Node render tests and ESLint `no-undef` guard the component layer. `docs/web-ui.md` describes the method.
 
 ## References
 
