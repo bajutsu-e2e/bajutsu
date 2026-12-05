@@ -115,14 +115,13 @@ The first row of the top bar shows these items, from left to right:
 
 The second row is the global menu. Five screens sit side by side at its left, and the screen on view
 carries a line under its name. **Settings**, **Admin**, and the appearance menu sit at its right end.
-Below 640 pixels the menu shows icons. The menu holds these screens:
+Below 640 pixels the menu shows icons. The five are:
 
 - **Evidence**, the library of past runs and crawls;
 - **Run**, where a scenario runs, a recording starts, or a crawl starts;
 - **Authoring**, where you edit one scenario;
 - **Insights**, the dashboards over the run history;
-- **Trash**, where deleted runs wait for their retention window to end;
-- **Settings**, the choices you make about your own work (see [Settings](#settings)).
+- **Trash**, where deleted runs wait for their retention window to end.
 
 The page opens on **Evidence** (see [Evidence](#evidence--the-library-of-past-runs-and-crawls)).
 Reading results needs no bound config, and the first screen never asks for one. A tab that runs or
