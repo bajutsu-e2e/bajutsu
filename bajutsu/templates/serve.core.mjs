@@ -925,7 +925,7 @@ function setSheetWidth(px,save=true){
   if(save)try{localStorage.setItem(SHEET_W_KEY,String(w))}catch(e){}
   return w;
 }
-try{const w=+localStorage.getItem(SHEET_W_KEY);if(w)document.documentElement.style.setProperty('--sheet-w',w+'px')}catch(e){}
+try{const w=+localStorage.getItem(SHEET_W_KEY);if(w)document.documentElement.style.setProperty('--sheet-w',w+'px');}catch(e){}
 (function(){
   const grip=$('#sheet-resize');
   // Pointer events with capture: the drag keeps following the pointer past the window edge or over
@@ -1461,9 +1461,9 @@ export {
   const st=document.createElement('style');st.id='dbg-outline-style';st.textContent=css;document.head.appendChild(st);
   const box=$('#dbg-outlines');if(!box)return;
   const apply=on=>{document.documentElement.classList.toggle('dbg-outlines',on);box.checked=on};
-  let on=false;try{on=localStorage.getItem(KEY)==='1'}catch(e){}
+  let on=false;try{on=localStorage.getItem(KEY)==='1';}catch(e){}
   apply(on);
   box.addEventListener('change',()=>{apply(box.checked);try{localStorage.setItem(KEY,box.checked?'1':'0')}catch(e){}});
   const leg=$('#dbg-legend');
-  if(leg)for(let i=0;i<HUES;i++){const li=document.createElement('li');li.style.borderLeftColor=color(i);li.textContent='depth '+(i+1)+(i===HUES-1?' (then repeats)':'');leg.appendChild(li)}
+  if(leg)for(let i=0;i<HUES;i++){const li=document.createElement('li');li.style.borderLeftColor=color(i);li.textContent='depth '+(i+1)+(i===HUES-1?' (then repeats)':'');leg.appendChild(li);}
 })();
