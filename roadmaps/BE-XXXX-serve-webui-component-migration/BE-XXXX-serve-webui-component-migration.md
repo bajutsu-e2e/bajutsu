@@ -66,7 +66,7 @@ Move each screen module onto rule 4. Work screen by screen. One delegated listen
 
 ### Unit 4 — Split `serve.core.mjs`
 
-Cut five pieces out of `serve.core.mjs`. Each piece becomes a module of its own. Rule 8 fixes the import direction for each piece. The pure helpers come first. `esc` sits among the pure helpers. The pure helpers import nothing. The fetch and login wrapper comes next. Theme handling comes next. The shared cross-screen state comes next. Settings comes last. The fetch wrapper and the cross-screen state form one module together. That module is the one small shared module of rule 8. `serve.core.mjs` ends as that shared module. A rename can say so. No import cycle survives the split. The PR shows the module graph. A lint or test note in the PR shows the graph has no cycles.
+Cut four modules out of `serve.core.mjs`. Rule 8 fixes the import direction for each one. The pure helpers come first. `esc` sits among the pure helpers. The pure helpers import nothing. Theme handling comes next. Settings comes next. The fetch and login wrapper and the shared cross-screen state form the last module together. That module is the one small shared module of rule 8. `serve.core.mjs` ends as that shared module. A rename can say so. No import cycle survives the split. The PR shows the module graph. A lint or test note in the PR shows the graph has no cycles.
 
 ### Unit 5 — Split `serve.css` and delete the legacy layer
 
@@ -78,7 +78,7 @@ Convert `report.js` to an ES module. The module matches the style of the app mod
 
 ### Unit 7 — Verification strength
 
-Add unit tests that node runs. The tests target the component render functions. The tests import the pure layer and nothing else. The pure layer holds the components and the pure helpers. The tests need no DOM shim. The tests need no fetch shim. One test checks the declared modifier classes. States must render those classes. One test checks escaping. The tests feed data into a render function. The function must escape the data. Turn on ESLint's `no-undef` for the `serve.*.mjs` files. Declare the browser globals in the flat config itself. That step adds no npm package. Both steps close the deferrals in `eslint.config.mjs`.
+Add unit tests that node runs. The tests target the component render functions. The tests import the component layer and the pure layer below it. Neither layer touches the DOM or `fetch`. The tests need no DOM shim. The tests need no fetch shim. One test checks the declared modifier classes. States must render those classes. One test checks escaping. The tests feed data into a render function. The function must escape the data. Turn on ESLint's `no-undef` for the `serve.*.mjs` files. Declare the browser globals in the flat config itself. That step adds no npm package. Both steps close the deferrals in `eslint.config.mjs`.
 
 ### Prime directives
 
