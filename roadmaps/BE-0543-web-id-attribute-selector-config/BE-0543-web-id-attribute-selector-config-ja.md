@@ -11,6 +11,7 @@
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0543") |
 | 実装 PR | [#2710](https://github.com/bajutsu-e2e/bajutsu/pull/2710) |
 | トピック | シナリオ記述機能 |
+| 関連 | [BE-0526](../BE-0526-web-html-id-attribute-selector/BE-0526-web-html-id-attribute-selector-ja.md) |
 <!-- /BE-METADATA -->
 
 ## はじめに

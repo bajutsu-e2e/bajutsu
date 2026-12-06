@@ -7,12 +7,20 @@
 |---|---|
 | Proposal | [BE-0526](BE-0526-web-html-id-attribute-selector.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Rejected** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0526") |
 | Topic | Scenario authoring features |
+| Superseded by | [BE-0543](../BE-0543-web-id-attribute-selector-config/BE-0543-web-id-attribute-selector-config.md) |
 <!-- /BE-METADATA -->
 
 ## Introduction
+
+> **Rejected — BE-0543 already lets a web target match an element by its HTML `id`.**
+> BE-0543 shipped a target-level list, `driver.idAttributes`, that names the attributes a selector
+> reads. A scenario on an app without `data-testid` now passes with one line of config. This item
+> rejected that list as an alternative, and BE-0543 in turn rejected a second identifier for each
+> element. A selector field on top of the list would give two ways to name the same attribute. The
+> item waits on no blocker, so it is rejected rather than deferred.
 
 This item adds an `idAttribute` field to the selector. Consider the web step below.
 
@@ -144,13 +152,20 @@ The fast suite covers each unit from the schema to the generated locator. The te
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Field, allowed names, use with `id` or `idMatches`, and value length cap
-- [ ] Capability, and the preflight check over every selector position
-- [ ] Map in both branches and every walk; `Element` field; matcher; hit check
-- [ ] Audit grade and finding; coverage leaves the field out
-- [ ] Playwright code generation with escaping
-- [ ] Fast-suite tests, and tests in real Chromium
-- [ ] Docs in both languages
+- [ ] Not pursued: Field, allowed names, use with `id` or `idMatches`, and value length cap
+- [ ] Not pursued: Capability, and the preflight check over every selector position
+- [ ] Not pursued: Map in both branches and every walk; `Element` field; matcher; hit check
+- [ ] Not pursued: Audit grade and finding; coverage leaves the field out
+- [ ] Not pursued: Playwright code generation with escaping
+- [ ] Not pursued: Fast-suite tests, and tests in real Chromium
+- [ ] Not pursued: Docs in both languages
+
+Log:
+
+- 2026-12-06: Rejected. BE-0543 shipped the target-level list of id attributes.
+  The list covers the main motivation of this item: a scenario reaching an element by its HTML `id`.
+  This item drops two sub-goals. One is the audit grading such a selector as moderate.
+  The other is an element staying reachable by either of its attributes.
 
 ## References
 
