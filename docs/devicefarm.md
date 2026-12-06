@@ -287,8 +287,9 @@ that names `runsOn.ios.family` thus never routes to a Device Farm worker. Its jo
 local worker that holds the family. Until one is live, they count in `bajutsu_unroutable_jobs`.
 
 A fan-out job requires its target's `platform:<p>` token and `job:run-intent`. It also requires the
-`route:<route>` token of its target's route. Its scenario's own `cap:` and `setting:` tokens come
-next, which this worker never advertises, so the server sets them aside for it. An iOS job adds its target's device-family tokens. It
+`route:<route>` token of its target's route, and its scenario's own `cap:` and `setting:` tokens,
+which this worker never advertises, so the server sets them aside for it. An iOS job adds its
+target's device-family tokens. It
 adds one `kind:<kind>` token per kind its runs take. A listed `runsOn.ios.kind` names those kinds.
 Without one, the target's driver implies the kind. An iOS target meant for Device Farm thus declares
 the scalar `kind: device`, or `kind: simulator` for a worker that opts into Simulators. A fan-out

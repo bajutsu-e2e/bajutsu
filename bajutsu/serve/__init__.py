@@ -27,7 +27,7 @@ import os
 import sys
 from functools import partial
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 from bajutsu.common.config_source import _bajutsu_cache_root
 from bajutsu.common.run_meta.object_store import EvidenceTarget
@@ -348,12 +348,13 @@ def _build_state(
         ) from e
 
 
-def _retiring_stale_routes(repo: Any) -> Any:
+def _retiring_stale_routes[R](repo: R) -> R:
     """*repo* after it fails the queued jobs an older server left on the retired Android route.
 
-    Returns *repo* itself (None for no database), so a caller wraps its construction in one call.
+    Returns *repo* itself (None for no database), so a caller wraps its construction in one call and
+    keeps its own type for the rest of the startup wiring.
     """
-    if repo is not None and (retired := repo.retire_stale_route_jobs()):
+    if repo is not None and (retired := cast(Any, repo).retire_stale_route_jobs()):
         _logger.warning(
             "failed %d queued Android job(s) from before the route split (BE-0518): %s",
             len(retired),

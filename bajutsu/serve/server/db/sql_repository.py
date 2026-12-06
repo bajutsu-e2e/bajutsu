@@ -38,6 +38,7 @@ if TYPE_CHECKING:
 
 # The delivery loop's logger, so a yielded claim reads beside the retries and abandonments (BE-0500).
 _contended_log = logging.getLogger("bajutsu.serve.group_notify")
+_retire_log = logging.getLogger("bajutsu.serve.route_retirement")
 
 # The order one group and sink's events deliver in (BE-0500).
 _RANKS = {"queued": 0, "started": 1, "completed": 2}
@@ -1385,7 +1386,13 @@ class SqlRepository:
                             _note_group_completion(session, group_id)
                     session.commit()
             except (OperationalError, ProgrammingError):
-                # A group table the old schema lacks: leave the rest to the operator's migration.
+                # A group table the old schema lacks: leave the rest to the operator's migration,
+                # but never in silence, since those jobs wait on a token no worker advertises.
+                _retire_log.warning(
+                    "could not retire %d queued Android job(s) from before the route split "
+                    "(BE-0518): migrate the database, then restart the server",
+                    len(stale) - len(retired),
+                )
                 break
         return retired
 

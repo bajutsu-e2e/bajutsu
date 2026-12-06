@@ -291,8 +291,9 @@ def advertised_route_tokens(routes: Iterable[Route]) -> set[str]:
     return out
 
 
-# The routes whose worker advertises `route:<route>`. The web route and a Device Farm host's managed
-# Simulator carry no such token: no job of theirs picks between kinds, so none needs the name.
+# The routes whose jobs require `route:<route>`. The web route and a Device Farm host's managed
+# Simulator are left out: no job of theirs picks between kinds, so none needs the name. A worker
+# still advertises the token of every route it drives, `route:web` included (`route_tokens`).
 ROUTE_TOKEN_ROUTES: frozenset[str] = frozenset(
     {"ios-simulator", "ios-device", "ios-live", "android-emulator", "android-device"}
 )
