@@ -48,10 +48,11 @@ from ._functions import (
     attribute_query_script,
     css_attribute_script,
     css_query_script,
+    file_input_script,
     query_script,
 )
 from ._hit_result import _HitResult
-from ._page import _Page
+from ._page import _HandlePage, _Page
 from ._shared import Starter
 
 if TYPE_CHECKING:
@@ -1325,6 +1326,80 @@ class PlaywrightDriver:
         if result == "no-option":
             raise base.ElementNotFound(f"selectOption: no option with value {option!r}: {sel!r}")
 
+    @_wedge_guard
+    def choose_files(self, sel: base.Selector, files: Sequence[base.UploadFile]) -> None:
+        # Resolves through a dedicated query over every `input[type=file]`, hidden ones included: a
+        # page often hides the input behind a styled button, and the ordinary tree skips an element
+        # with no box. No pointer input is sent, so the occlusion check does not apply. Uniqueness
+        # still does (prime directive 2), counted among the file inputs alone, so a selector that is
+        # ambiguous for `tap` can be unique here (BE-0535).
+        css = sel.get("css")
+        query = css if css is not None else "input[type=file]"
+        found = self._evaluate_across_navigation(file_input_script(query, self._id_attributes))
+        if not isinstance(found, dict):
+            raise simctl.DeviceError(
+                f"web browser fault: file input read returned {type(found).__name__}"
+            )
+        if "error" in found:
+            raise base.SelectorError(f"invalid css selector {css!r}: {found['error']}")
+        records = [r for r in found.get("inputs", []) if isinstance(r, dict)]
+        elements = parse_dom(records)
+        if css is not None:
+            if len(records) > 1:
+                raise base.AmbiguousSelector(
+                    f"{len(records)} {base.AMBIGUOUS_MATCH_MARKER} file inputs for css {css!r}"
+                )
+            if not records:
+                raise base.ElementNotFound(f"chooseFiles: css {css!r} matched no file input")
+            chosen = records[0]
+        else:
+            # `resolve_unique` collapses candidates with identical content, which suits a duplicated
+            # XCUITest registration but not here: two hidden inputs share an empty frame and value.
+            # The query never lists a node twice, so every extra match is a distinct input.
+            matches = base.find_all(elements, sel)
+            pick = sel.get("index")
+            if pick is None and len(matches) > 1:
+                raise base.AmbiguousSelector(
+                    f"{len(matches)} {base.AMBIGUOUS_MATCH_MARKER} file inputs for {sel!r}; "
+                    "add `index` to disambiguate"
+                )
+            if pick is None:
+                el = base.resolve_unique(elements, sel)
+            elif -len(matches) <= pick < len(matches):
+                el = matches[pick]
+            else:
+                raise base.ElementNotFound(
+                    f"chooseFiles: index {pick} is out of range for {len(matches)} file inputs"
+                )
+            # `el` is one of the snapshot's own dicts, so identity finds its record.
+            chosen = next(r for e, r in zip(elements, records, strict=True) if e is el)
+        if len(files) > 1 and not chosen.get("multiple"):
+            raise base.SelectorError(
+                f"chooseFiles: the file input {sel!r} has no `multiple` attribute, "
+                f"but {len(files)} files were given"
+            )
+        # The handle comes from the same `document.querySelectorAll` the record's index counts, so the
+        # two cannot disagree about shadow roots the way Playwright's own selector engine would.
+        index = chosen["index"]
+        if not isinstance(index, int):
+            raise base.ElementNotFound(f"chooseFiles: the file input moved while resolving {sel!r}")
+        js = cast(_HandlePage, self._page).evaluate_handle(
+            "([s, i]) => document.querySelectorAll(s)[i] ?? null", [query, index]
+        )
+        try:
+            handle = js.as_element()
+            if handle is None:
+                raise base.ElementNotFound(
+                    f"chooseFiles: the file input moved while resolving {sel!r}"
+                )
+            self._record_actuation(Actuation(gesture="chooseFiles", via="input", unit=_UNIT))
+            # Payloads, not paths: the page sees the authored ref's name and the mapped type.
+            handle.set_input_files(
+                [{"name": f.name, "mimeType": f.mime_type, "buffer": f.data} for f in files]
+            )
+        finally:
+            js.dispose()
+
     def set_picker_value(self, sel: base.Selector, value: str) -> None:  # noqa: ARG002  # Driver shape
         # The mirror of `select_option`'s iOS/Android refusal (BE-0356): a picker wheel is a native
         # iOS control with no DOM counterpart — a `<select>` is how the web expresses the same intent.
@@ -1522,6 +1597,7 @@ class PlaywrightDriver:
             base.Capability.NETWORK,
             base.Capability.MULTI_TOUCH,
             base.Capability.SELECT_OPTION,
+            base.Capability.CHOOSE_FILES,
             base.Capability.TEXT_SELECTION,
             base.Capability.URL_NAVIGATION,
             base.Capability.VIEWPORT_RESIZE,

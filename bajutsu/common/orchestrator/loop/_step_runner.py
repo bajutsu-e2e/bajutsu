@@ -142,6 +142,7 @@ _SCREEN_ACTIONS = frozenset(
         "paste",
         "press",
         "select_option",
+        "choose_files",
         "select_photos",
         "set_picker_value",
         "swipe",

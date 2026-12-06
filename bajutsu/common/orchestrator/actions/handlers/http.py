@@ -24,7 +24,7 @@ from urllib.request import Request
 from bajutsu.common.assertions.dict_match import json_text
 from bajutsu.common.cancellation import CancelSource, RunCancelled, not_cancelled
 from bajutsu.common.drivers import base
-from bajutsu.common.evidence.network import NetworkExchange
+from bajutsu.common.evidence.network import NetworkExchange, RequestFile
 from bajutsu.common.evidence.stream_events import DuplicateStreamName, SavedStream, StreamStore
 from bajutsu.common.orchestrator.actions._registry import _handler
 from bajutsu.common.orchestrator.actions.handlers.http_sse import (
@@ -65,6 +65,9 @@ _MIN_DERIVED_BODY = 8
 # well inside the format's 70-character limit (RFC 2046).
 _BOUNDARY_PREFIX = "bajutsu-"
 _OCTET_STREAM = "application/octet-stream"
+# Stands for a file part's bytes in the recorded `multipart` body; the number is the part's
+# `requestFiles` index, so a reader (and the redactor) can pair the two records.
+_FILE_PLACEHOLDER = "[file:{index}]"
 
 
 class _HttpError(base.SelectorError):
@@ -91,6 +94,30 @@ class _Response:
 
 
 @dataclass
+class _Sent:
+    """What one request carried, as its exchange record shows it (BE-0535).
+
+    `body` is the text the record keeps: the encoded `multipart` with each file part's bytes replaced
+    by `_FILE_PLACEHOLDER`, or None for a `bodyFile` (the digest in `files` says what it held).
+    """
+
+    headers: dict[str, str]
+    body: str | None
+    files: list[RequestFile]
+
+
+class _SentBox:
+    """Where `_prepare` leaves the `_Sent` of the attempt whose thread it runs on."""
+
+    sent: _Sent | None = None
+
+
+# `_send` runs on a worker thread and tests replace it, so the box reaches `_prepare` through the
+# thread rather than a parameter either would have to carry.
+_BOX = threading.local()
+
+
+@dataclass
 class _Attempts:
     """What the step's requests came to, kept for its exchange record (BE-0524).
 
@@ -104,6 +131,7 @@ class _Attempts:
     duration_ms: float = 0.0
     # Monotonic, like a collector entry's receive time, so the pipeline converts both alike.
     completed: float = 0.0
+    sent: _Sent | None = None
 
 
 def _read_fixture(ref: str, path: Path | None) -> bytes:
@@ -151,8 +179,8 @@ def _boundary(digests: list[str]) -> str:
     return _BOUNDARY_PREFIX + combined[:32]
 
 
-def _multipart(parts: list[MultipartPart]) -> tuple[bytes, str]:
-    """The encoded `multipart/form-data` body and its `Content-Type` (BE-0535).
+def _multipart(parts: list[MultipartPart]) -> tuple[bytes, str, _Sent]:
+    """The encoded `multipart/form-data` body, its `Content-Type`, and what the record keeps (BE-0535).
 
     Raises:
         _HttpError: A part field holds a line break or a double quote, a fixture fails to read, or a
@@ -160,6 +188,7 @@ def _multipart(parts: list[MultipartPart]) -> tuple[bytes, str]:
     """
     encoded: list[tuple[MultipartPart, bytes, str | None]] = []
     digests: list[str] = []
+    files: list[RequestFile] = []
     for part in parts:
         _check_header_value("name", part.name)
         if part.filename is not None:
@@ -168,10 +197,19 @@ def _multipart(parts: list[MultipartPart]) -> tuple[bytes, str]:
             _check_header_value("contentType", part.content_type)
         if part.file is not None:
             data = _read_fixture(part.file, part.resolved_file)
-            digests.append(hashlib.sha256(data).hexdigest())
+            digest = hashlib.sha256(data).hexdigest()
+            digests.append(digest)
             # The authored ref's base name, not the resolved one a symlink may differ by.
             filename = part.filename if part.filename is not None else PurePosixPath(part.file).name
             _check_header_value("filename", filename)
+            files.append(
+                RequestFile(
+                    filename=filename,
+                    size=len(data),
+                    sha256=digest,
+                    contentType=part.content_type or _OCTET_STREAM,
+                )
+            )
             encoded.append((part, data, filename))
         else:
             assert part.value is not None  # `MultipartPart` requires one of value / file
@@ -179,6 +217,8 @@ def _multipart(parts: list[MultipartPart]) -> tuple[bytes, str]:
     boundary = _boundary(digests)
     delimiter = boundary.encode("ascii")
     out = bytearray()
+    record = bytearray()
+    index = 0
     for part, data, shown_name in encoded:
         if delimiter in data:
             raise _HttpError(
@@ -190,27 +230,47 @@ def _multipart(parts: list[MultipartPart]) -> tuple[bytes, str]:
         content_type = part.content_type
         if content_type is None and shown_name is not None:
             content_type = _OCTET_STREAM
-        out += f"--{boundary}\r\nContent-Disposition: {disposition}\r\n".encode()
+        head = f"--{boundary}\r\nContent-Disposition: {disposition}\r\n".encode()
         if content_type is not None:
-            out += f"Content-Type: {content_type}\r\n".encode()
-        out += b"\r\n" + data + b"\r\n"
-    out += f"--{boundary}--\r\n".encode()
-    return bytes(out), f"multipart/form-data; boundary={boundary}"
+            head += f"Content-Type: {content_type}\r\n".encode()
+        head += b"\r\n"
+        shown = data
+        if shown_name is not None:
+            shown = _FILE_PLACEHOLDER.format(index=index).encode("ascii")
+            index += 1
+        out += head + data + b"\r\n"
+        record += head + shown + b"\r\n"
+    tail = f"--{boundary}--\r\n".encode()
+    out += tail
+    record += tail
+    content_type = f"multipart/form-data; boundary={boundary}"
+    return bytes(out), content_type, _Sent({}, record.decode("utf-8"), files)
 
 
-def _body(request: HttpRequest) -> tuple[bytes | None, dict[str, str]]:
-    """The request's body bytes and headers, for whichever body form it sets."""
+def _body(request: HttpRequest) -> tuple[bytes | None, dict[str, str], _Sent | None]:
+    """The request's body bytes, headers, and record, for whichever body form it sets.
+
+    The record is None for a text `body`, whose exchange entry has always been built from the step.
+    """
     headers = dict(request.headers or {})
     if request.body_file is not None:
         data = _read_fixture(request.body_file, request.resolved_body_file)
-        if not any(k.lower() == "content-type" for k in headers):
-            headers["Content-Type"] = _OCTET_STREAM
-        return data, headers
+        content_type = next((v for k, v in headers.items() if k.lower() == "content-type"), None)
+        if content_type is None:
+            content_type = headers["Content-Type"] = _OCTET_STREAM
+        file = RequestFile(
+            filename=PurePosixPath(request.body_file).name,
+            size=len(data),
+            sha256=hashlib.sha256(data).hexdigest(),
+            contentType=content_type,
+        )
+        return data, headers, _Sent(dict(headers), None, [file])
     if request.multipart is not None:
-        data, content_type = _multipart(request.multipart)
+        data, content_type, sent = _multipart(request.multipart)
         headers["Content-Type"] = content_type
-        return data, headers
-    return (request.body.encode("utf-8") if request.body else None), headers
+        sent.headers = dict(headers)
+        return data, headers, sent
+    return (request.body.encode("utf-8") if request.body else None), headers, None
 
 
 def _prepare(request: HttpRequest) -> Request:
@@ -219,7 +279,10 @@ def _prepare(request: HttpRequest) -> Request:
         raise _HttpError(
             f"http: only http/https URLs are allowed, got {request.url!r}", "disallowed protocol"
         )
-    data, headers = _body(request)
+    data, headers, sent = _body(request)
+    box = getattr(_BOX, "box", None)
+    if box is not None:
+        box.sent = sent
     return Request(  # noqa: S310 (scheme restricted to http/https above)
         request.url,
         data=data,
@@ -278,7 +341,12 @@ def _send(request: HttpRequest, timeout: float) -> _Response:
     return _fetch_response(_prepare(request), timeout)
 
 
-def _send_bounded(request: HttpRequest, timeout: float, cancelled: CancelSource) -> _Response:
+def _send_bounded(
+    request: HttpRequest,
+    timeout: float,
+    cancelled: CancelSource,
+    sent_box: _SentBox | None = None,
+) -> _Response:
     """`_send` on a daemon thread, awaited in slices that read the cancel source (BE-0534).
 
     The request gets `timeout` as a limit on the whole exchange. A request left behind keeps its own
@@ -291,6 +359,7 @@ def _send_bounded(request: HttpRequest, timeout: float, cancelled: CancelSource)
     box: dict[str, _Response | Exception] = {}
 
     def work() -> None:
+        _BOX.box = sent_box
         try:
             box["result"] = _send(request, timeout)
         except Exception as e:  # handed to the waiting step, which re-raises it
@@ -323,8 +392,9 @@ def _attempt(
     """`_send_bounded`, with its outcome noted in *log*."""
     log.count += 1
     started = time.monotonic()
+    sent_box = _SentBox()
     try:
-        response = _send_bounded(request, timeout, cancelled)
+        response = _send_bounded(request, timeout, cancelled, sent_box)
     except Exception as e:
         # Any escape, not only the step's own `SelectorError`: an entry with neither a status nor
         # an error would say nothing about why the request got no answer.
@@ -334,6 +404,7 @@ def _attempt(
         log.response, log.error = response, None
         return response
     finally:
+        log.sent = sent_box.sent
         log.completed = time.monotonic()
         log.duration_ms = (log.completed - started) * 1000.0
 
@@ -619,6 +690,7 @@ def _exchange(http: HttpRequest, log: _Attempts) -> NetworkExchange:
     UTF-8 cannot be masked, so only its length is kept.
     """
     response = log.response
+    sent = log.sent
     text: str | None = None
     binary_bytes: int | None = None
     if response is not None:
@@ -631,8 +703,9 @@ def _exchange(http: HttpRequest, log: _Attempts) -> NetworkExchange:
         url=http.url,
         path=_url_path(http.url),
         status=response.status if response is not None else None,
-        requestHeaders=dict(http.headers or {}),
-        requestBody=http.body,
+        requestHeaders=dict(sent.headers if sent else http.headers or {}),
+        requestBody=sent.body if sent else http.body,
+        requestFiles=sent.files if sent else None,
         responseHeaders=response.headers if response is not None else {},
         responseBody=text,
         responseBodyBytes=binary_bytes,
@@ -680,7 +753,7 @@ def _do_http(
 
 
 def _stream_exchange(
-    http: HttpRequest, outcome: StreamOutcome, error: str | None
+    http: HttpRequest, outcome: StreamOutcome, error: str | None, sent: _Sent | None = None
 ) -> NetworkExchange:
     """A stream step's record: the request and the response head; the events go to `events.json`."""
     return NetworkExchange(
@@ -688,8 +761,9 @@ def _stream_exchange(
         url=http.url,
         path=_url_path(http.url),
         status=outcome.status,
-        requestHeaders=dict(http.headers or {}),
-        requestBody=http.body,
+        requestHeaders=dict(sent.headers if sent else http.headers or {}),
+        requestBody=sent.body if sent else http.body,
+        requestFiles=sent.files if sent else None,
         responseHeaders=outcome.headers,
         durationMs=round(outcome.duration_ms, 1),
         error=error if outcome.status is None else None,
@@ -725,8 +799,14 @@ def _do_stream(http: HttpRequest, bindings: dict[str, str] | None, cancelled: Ca
             raise base.SelectorError(str(e)) from None
     outcome = StreamOutcome()
     error: str | None = None
+    sent_box = _SentBox()
     try:
-        req = _prepare(http)
+        # `_prepare` runs on this thread, so install the box here as `_send_bounded`'s worker does.
+        _BOX.box = sent_box
+        try:
+            req = _prepare(http)
+        finally:
+            _BOX.box = None
         try:
             read_stream(req, http.stream, http.status_codes, outcome, cancelled)
         except StreamFailed as e:
@@ -744,7 +824,8 @@ def _do_stream(http: HttpRequest, bindings: dict[str, str] | None, cancelled: Ca
     finally:
         if recorder is not None and (outcome.status is not None or error is not None):
             recorder.add(
-                _stream_exchange(http, outcome, error), outcome.completed or time.monotonic()
+                _stream_exchange(http, outcome, error, sent_box.sent),
+                outcome.completed or time.monotonic(),
             )
             if outcome.accepted:
                 recorder.add_stream(outcome.saved)

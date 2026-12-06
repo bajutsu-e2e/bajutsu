@@ -9,6 +9,7 @@ from ._shared import Frame, Point
 from .element import Element
 from .selector import Selector
 from .selector_error import SelectorError
+from .upload_file import UploadFile
 
 
 @runtime_checkable
@@ -106,6 +107,12 @@ class Driver(Protocol):
     # a `<select>` has no native counterpart on iOS / Android, so those backends raise
     # UnsupportedAction (BE-0191).
     def select_option(self, sel: Selector, option: str) -> None: ...
+    # Set the files of the `<input type=file>` `sel` resolves to, and fire the page's `input` and
+    # `change` events, without opening the OS file dialog (BE-0535). The input may be hidden: no
+    # pointer input is sent, so the occlusion check does not apply. Only a backend advertising
+    # CHOOSE_FILES supports it; the rest raise UnsupportedAction. An input without `multiple`
+    # given two or more files, or an element that is no file input, raises SelectorError.
+    def choose_files(self, sel: Selector, files: Sequence[UploadFile]) -> None: ...
     # For each `(sel, name)`, the value of HTML attribute `name` on the element `sel` resolves to
     # (via `resolve_unique`), None when the element has no such attribute, or the SelectorError
     # resolving `sel` raised — returned, not raised, so one bad selector leaves the other reads
