@@ -295,7 +295,8 @@ class FakeDriver:
     def choose_files(self, sel: base.Selector, files: Sequence[base.UploadFile]) -> None:
         # Like a real driver, require a unique match. Only each file's name, type and size reach the
         # record, never its bytes (BE-0535).
-        self._log_target("chooseFiles", base.resolve_unique(self.screen, sel))
+        base.resolve_unique(self.screen, sel)
+        self._actuations.record(Actuation(gesture="chooseFiles", via="input", unit=_UNIT))
         self._record("choose_files", (sel, [(f.name, f.mime_type, len(f.data)) for f in files]))
 
     def query_css(self, css: Sequence[str]) -> list[list[base.Element] | base.SelectorError]:

@@ -1353,6 +1353,13 @@ class PlaywrightDriver:
                 raise base.ElementNotFound(f"chooseFiles: css {css!r} matched no file input")
             chosen = records[0]
         else:
+            # `resolve_unique` collapses candidates with identical content, which suits a duplicated
+            # XCUITest registration but not here: two hidden inputs share an empty frame and value.
+            # The query never lists a node twice, so every extra match is a distinct input.
+            if "index" not in sel and len(base.find_all(elements, sel)) > 1:
+                raise base.AmbiguousSelector(
+                    f"{base.AMBIGUOUS_MATCH_MARKER} file inputs for {sel!r}"
+                )
             el = base.resolve_unique(elements, sel)
             # resolve_unique hands back one of the snapshot's own dicts, so identity finds its record.
             chosen = next(r for e, r in zip(elements, records, strict=True) if e is el)
@@ -1375,6 +1382,7 @@ class PlaywrightDriver:
                 raise base.ElementNotFound(
                     f"chooseFiles: the file input moved while resolving {sel!r}"
                 )
+            self._record_actuation(Actuation(gesture="chooseFiles", via="input", unit=_UNIT))
             # Payloads, not paths: the page sees the authored ref's name and the mapped type.
             handle.set_input_files(
                 [{"name": f.name, "mimeType": f.mime_type, "buffer": f.data} for f in files]

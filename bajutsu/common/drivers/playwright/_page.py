@@ -20,6 +20,7 @@ class _FileInputHandle(Protocol):
 
     def as_element(self) -> _FileInputHandle | None:
         """The element behind a JS handle, or None when the handle is not an element."""
+        ...
 
 
 class _HandlePage(Protocol):
@@ -27,6 +28,7 @@ class _HandlePage(Protocol):
 
     def evaluate_handle(self, expression: str, arg: Any = None) -> _FileInputHandle:
         """A handle to the value *expression* returns, evaluated in the page with *arg*."""
+        ...
 
 
 class _Page(Protocol):

@@ -370,3 +370,25 @@ def test_an_input_that_vanished_before_the_handle_query_is_not_found() -> None:
     with pytest.raises(base.ElementNotFound, match="moved"):
         drv.choose_files({"id": "one"}, _FILES)
     assert page.handles[0].files is None
+
+
+def test_two_identical_hidden_inputs_are_ambiguous_not_collapsed() -> None:
+    hidden = {"frame": [0, 0, 0, 0]}
+    drv, page = _upload_driver(_input("dup", index=0) | hidden, _input("dup", index=1) | hidden)
+    with pytest.raises(base.AmbiguousSelector):
+        drv.choose_files({"id": "dup"}, _FILES)
+    assert all(h.files is None for h in page.handles)
+
+
+def test_the_upload_is_recorded_as_an_input_actuation() -> None:
+    drv, _ = _upload_driver(_input("one"))
+    drv.choose_files({"id": "one"}, _FILES)
+    assert [(r.gesture, r.via) for r in drv.drain_actuations().records] == [
+        ("chooseFiles", "input")
+    ]
+    fake = FakeDriver([{"identifier": "u", "label": None, "traits": [], "value": None,
+                        "frame": (0.0, 0.0, 10.0, 10.0), "nativeZ": None}])  # fmt: skip
+    fake.choose_files({"id": "u"}, _FILES)
+    assert [(r.gesture, r.via) for r in fake.drain_actuations().records] == [
+        ("chooseFiles", "input")
+    ]

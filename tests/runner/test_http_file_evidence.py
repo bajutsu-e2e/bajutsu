@@ -165,3 +165,18 @@ def test_a_malformed_recorded_multipart_and_file_entry_pass_through() -> None:
     out = Redactor(Redact(fields=["avatar"])).redact_exchange(exchange)
     assert out["requestFiles"] == ["not-an-object"]
     assert "avatar" in out["requestBody"]
+
+
+def test_a_masked_content_type_header_still_masks_the_named_part() -> None:
+    boundary = "bnd"
+    body = (
+        f'--{boundary}\r\nContent-Disposition: form-data; name="avatar"\r\n\r\nsecret-value\r\n'
+        f"--{boundary}--\r\n"
+    )
+    exchange: dict[str, Any] = {
+        "requestHeaders": {"Content-Type": f"multipart/form-data; boundary={boundary}"},
+        "requestBody": body,
+    }
+    out = Redactor(Redact(headers=["Content-Type"], fields=["avatar"])).redact_exchange(exchange)
+    assert out["requestHeaders"]["Content-Type"] == "[REDACTED]"
+    assert "secret-value" not in out["requestBody"]

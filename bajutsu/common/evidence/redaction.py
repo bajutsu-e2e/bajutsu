@@ -614,7 +614,8 @@ class Redactor:
                     for k, v in headers.items()
                 }
         masked_files: set[int] = set()
-        boundary = _multipart_boundary(out.get("requestHeaders"))
+        # From the unmasked headers: a masked `Content-Type` hides the boundary the body still holds.
+        boundary = _multipart_boundary(exchange.get("requestHeaders"))
         if boundary is not None and isinstance(out.get("requestBody"), str):
             out["requestBody"], masked_files = self._mask_multipart_parts(
                 out["requestBody"], boundary
