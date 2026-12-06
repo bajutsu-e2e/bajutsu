@@ -277,12 +277,10 @@ convention = "google"
 # be installed locally — so the gate is hermetic regardless of the venv's state, even when an
 # `ANTHROPIC_API_KEY` happens to be set.
 #
-# `--dist worksteal` rather than xdist's default `load`: the suite mixes a few multi-second tests
-# (subprocess wrappers, bounded-retry waits) with thousands of millisecond ones, and `load` hands
-# each worker a fixed batch up front, so one worker holding several slow tests finishes long after
-# the rest sit idle. `worksteal` lets an idle worker take queued tests from a busy one: the full
-# gate's suite dropped from ~240s to ~120s on a 10-core host with identical results.
-addopts = "-n auto --dist worksteal -m 'not web and not ondevice and not live and not postgres and not mcp_wire and not roadmap_dates'"
+# The work-stealing scheduler is chosen in tests/conftest.py (`pytest_xdist_make_scheduler`), not
+# by a `--dist` flag here: `-n0` overrides `-n auto` but not `--dist`, so a flag in `addopts` would
+# leak into every serial `-n0` lane.
+addopts = "-n auto -m 'not web and not ondevice and not live and not postgres and not mcp_wire and not roadmap_dates'"
 markers = [
     "web: browser-driven test requiring the Playwright web extra + a browser binary: Chromium, plus WebKit for the full-page capture fixture (web CI only)",
     "ondevice: iOS Simulator test requiring a booted device + the showcase app (E2E workflow only)",

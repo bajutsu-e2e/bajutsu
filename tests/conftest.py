@@ -31,6 +31,19 @@ if TYPE_CHECKING:
     from bajutsu.serve.artifacts import Artifact
 
 
+@pytest.hookimpl(tryfirst=True)
+def pytest_xdist_make_scheduler(config: pytest.Config, log: object) -> object:
+    """Hand idle xdist workers queued tests from busy ones instead of fixed up-front batches.
+
+    The suite mixes a few multi-second tests (subprocess wrappers, bounded-retry waits) with
+    thousands of millisecond ones, so xdist's default `load` leaves workers idle behind a straggler.
+    Chosen here rather than via `--dist worksteal` in `addopts`, which `-n0` does not override.
+    """
+    from xdist.scheduler import WorkStealingScheduling
+
+    return WorkStealingScheduling(config, log)
+
+
 def pytest_configure(config: pytest.Config) -> None:
     # When pytest runs inside a subprocess whose stdout pipe is in O_NONBLOCK mode (e.g. through
     # Claude Code's Bash tool, which captures output via non-blocking reads), pytest-cov's terminal
