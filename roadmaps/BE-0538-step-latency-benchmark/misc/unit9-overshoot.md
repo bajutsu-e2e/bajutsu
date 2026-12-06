@@ -7,8 +7,11 @@ present in both element-tree reads that bracket the drag. One build served every
 from the item's wording, which names a build per constant; the result is the same.
 
 For each of seven speeds (100, 200, 300, 400, 500, 600, 800 points per second) the four unit 7
-scenarios ran once each, giving one drag at 0.6, two at 0.3, four at 0.125, and nine at 0.05. All 28
-runs passed. `overshoot_onset.py` builds the table; the raw drags are in
+scenarios ran once each, and all 28 runs passed. A run stops once `notice.row.20` is on screen, so a
+faster speed needs fewer drags: 16 per speed at 100 and 200 (one at 0.6, two at 0.3, four at 0.125,
+and nine at 0.05), then 11 at 300, 9 at 400, 6 at 500, and 4 at 600 and at 800 (one per step size) —
+66 drags in all. A cell drawn from one drag is weaker evidence than one drawn from nine.
+`overshoot_onset.py` builds the table; the raw drags are in
 `unit9/scroll-iphone17pro-ios26.5.log`.
 
 ## iPhone 17 Pro, iOS 26.5 Simulator
@@ -33,8 +36,10 @@ the request. Above +10 counts as overshoot (BE-0400 found a drag at a safe speed
   at every speed, 87 short of its request. Unit 7 shows one `POST /scroll` reaches `notice.row.20`
   at this size, so the list ends within that travel and clamps the drag. The Notices list is too short
   to measure a 0.6 drag; a longer list is needed before drawing a conclusion for this size.
-- At 100 and 200 the 0.05 drags came back 8 points long, inside the tolerance but unlike the 10-point
-  shortfall BE-0400 reports at these speeds. This unit does not explain it.
+- At 100 and 200 the first 0.05 drag of each run came back 8 points long, inside the tolerance but
+  unlike the 10-point shortfall BE-0400 reports at these speeds. The other eight 0.05 drags of those
+  runs did come back the 10 points short, and the cell holds the largest difference, so that one
+  drag sets the `+8`. This unit does not explain it.
 - **One device, one iOS version.** The item asks for more than one device or iOS version. The
   second lease did not come up: provisioning an iPhone 16 failed on iOS 18.6 (clone timed out),
   iOS 26.4, and iOS 26.5 (boot timed out) while the host load average sat between 131 and 200
