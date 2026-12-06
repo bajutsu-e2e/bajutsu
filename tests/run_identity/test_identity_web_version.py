@@ -126,7 +126,7 @@ def test_redirect_loop_is_a_fetch_failure(site) -> None:  # type: ignore[no-unty
 
 
 def test_deadline_bounds_a_slow_read(site, monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    # No socket timeout fires here; only the wall-clock bound ends the read.
+    # The socket timeout stays at its default, so only the wall-clock bound can end this read.
     import time
 
     def slow(_p: str) -> Reply:

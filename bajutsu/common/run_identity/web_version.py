@@ -20,7 +20,10 @@ from bajutsu.common.config.effective import WebVersionSource
 from bajutsu.common.config.schema.platform.web import origin_of
 from bajutsu.common.run_identity.gap import Gap, Reason
 
+# The wall-clock bound on the whole read, and the per-operation socket timeout, as two knobs: the
+# socket timeout restarts on every byte, so only the first bounds a server that trickles bytes.
 TIMEOUT_SECONDS = 10.0
+SOCKET_TIMEOUT_SECONDS = 10.0
 MAX_BODY_BYTES = 64 * 1024
 MAX_REDIRECTS = 5
 _CHUNK = 8192
@@ -63,7 +66,7 @@ def _fetch_unbounded(url: str) -> bytes | Gap:
     opener = urllib.request.build_opener(_SameOriginRedirects(origin_of(url)))
     req = Request(url, headers={"Accept": "application/json"})  # noqa: S310 (config load checks http/https)
     try:
-        with opener.open(req, timeout=TIMEOUT_SECONDS) as resp:
+        with opener.open(req, timeout=SOCKET_TIMEOUT_SECONDS) as resp:
             body = bytearray()
             while chunk := resp.read(_CHUNK):
                 body += chunk
