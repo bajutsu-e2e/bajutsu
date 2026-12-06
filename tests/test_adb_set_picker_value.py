@@ -321,7 +321,9 @@ def serve() -> object:
     def start(status: int = 200, body: bytes = b"ok\n", *, drop: bool = False) -> int:
         _PickerHandler.status, _PickerHandler.body, _PickerHandler.drop_reply = status, body, drop
         server = http.server.HTTPServer(("127.0.0.1", 0), _PickerHandler)
-        threading.Thread(target=server.serve_forever, daemon=True).start()
+        threading.Thread(
+            target=server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True
+        ).start()
         servers.append(server)
         return server.server_port
 
