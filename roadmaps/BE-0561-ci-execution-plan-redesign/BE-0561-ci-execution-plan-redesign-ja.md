@@ -1,14 +1,14 @@
-[English](BE-XXXX-ci-execution-plan-redesign.md) · **日本語**
+[English](BE-0561-ci-execution-plan-redesign.md) · **日本語**
 
-# BE-XXXX — 同時実行の上限を前提に CI のワークフロー計画を組み直す
+# BE-0561 — 同時実行の上限を前提に CI のワークフロー計画を組み直す
 
 <!-- BE-METADATA -->
 | 項目 | 値 |
 |---|---|
-| 提案 | [BE-XXXX](BE-XXXX-ci-execution-plan-redesign-ja.md) |
+| 提案 | [BE-0561](BE-0561-ci-execution-plan-redesign-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **承認済み** |
-| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0561") |
 | トピック | CI / build infrastructure |
 | 関連 | [BE-0517](../BE-0517-ios-ci-simulator-service-reduction/BE-0517-ios-ci-simulator-service-reduction-ja.md), [BE-0282](../BE-0282-real-backend-network-coverage/BE-0282-real-backend-network-coverage-ja.md), [BE-0305](../BE-0305-driver-resilience-fault-injection/BE-0305-driver-resilience-fault-injection-ja.md) |
 <!-- /BE-METADATA -->

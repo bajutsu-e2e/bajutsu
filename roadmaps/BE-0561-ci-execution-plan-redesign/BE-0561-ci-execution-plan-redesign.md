@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-ci-execution-plan-redesign-ja.md)
+**English** · [日本語](BE-0561-ci-execution-plan-redesign-ja.md)
 
-# BE-XXXX — Rebuild the CI workflow plan around the concurrency cap
+# BE-0561 — Rebuild the CI workflow plan around the concurrency cap
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-ci-execution-plan-redesign.md) |
+| Proposal | [BE-0561](BE-0561-ci-execution-plan-redesign.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0561") |
 | Topic | CI / build infrastructure |
 | Related | [BE-0517](../BE-0517-ios-ci-simulator-service-reduction/BE-0517-ios-ci-simulator-service-reduction.md), [BE-0282](../BE-0282-real-backend-network-coverage/BE-0282-real-backend-network-coverage.md), [BE-0305](../BE-0305-driver-resilience-fault-injection/BE-0305-driver-resilience-fault-injection.md) |
 <!-- /BE-METADATA -->
