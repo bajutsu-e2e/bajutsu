@@ -156,6 +156,26 @@ class TargetConfig(_Model):
         return self
 
     @model_validator(mode="after")
+    def _version_hook_is_readable(self) -> TargetConfig:
+        # A `from: hook` version names a `beforeRun` entry of this target, and the stamp is plain
+        # metadata that several writers copy, so a masked entry's value must not enter it (BE-0532).
+        version = getattr(self.subject, "version", None)
+        if version is None or version.source != "hook":
+            return self
+        entry = next((e for e in self.hooks.before_run if e.qualified_name == version.hook), None)
+        if entry is None:
+            raise ValueError(
+                f"subject.version.hook names {version.hook!r}, which is no hooks.beforeRun entry "
+                "of this target"
+            )
+        if entry.mask:
+            raise ValueError(
+                f"subject.version.hook names {version.hook!r}, which sets `mask: true`; a masked "
+                "value must not enter the provenance stamp"
+            )
+        return self
+
+    @model_validator(mode="after")
     def _css_needs_web(self) -> TargetConfig:
         # Like `attribute` above: a `css` selector in the readiness condition or a config-declared
         # interrupt is read by no scenario-side preflight, so it is refused here (BE-0542).

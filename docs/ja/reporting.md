@@ -354,6 +354,11 @@ label を持たない run では省かれます。
 | `not-a-git-repo` | `subject.sourceRoot` に Git が追跡するファイルがない |
 | `git-unavailable` | `git` コマンドがないか、時間切れ |
 | `status-read-failed` | `git status` がエラーを返したか、実行しなかった |
+| `version-fetch-failed` | web ターゲットのバージョン取得が、接続できなかった、時間切れになった、オリジンの外へ出た、またはリダイレクトの上限を超えた |
+| `version-http-error` | バージョンの応答ステータスが 2xx ではなかった |
+| `version-body-unparsable` | バージョンの本文が 64 KiB を超えた、JSON ではなかった、または文字列でも数値でもない値だった |
+| `json-path-missing` | JSON の本文の、設定したパスに値がないか、空の文字列だった |
+| `hook-output-missing` | 指定した `beforeRun` エントリが、設定したキーの値を書かなかったか、空の値を書いた |
 
 ランナーが `git status` を実行するのは、運用者が選んだ config の場合だけです。
 `--config-source` が `uploaded` か `remote` のときは、代わりに `status-read-failed` を記録します。
@@ -363,10 +368,36 @@ label を持たない run では省かれます。
 ターゲットが設定していないグループは省かれます。
 `subject.path` のないターゲットには `app` がありません。
 `subject.sourceRoot` のないターゲットには `appSource` がありません。
-web ターゲットには両方ともありません。
+web ターゲットには、`subject.version` を設定しない限り、両方ともありません（[後述](#web-ターゲットのデプロイ済みバージョン)）。
 デバイスプロバイダがアプリをインストールするターゲットにも、`app` はありません。
 iOS の実機も同じです。ビルドは Bajutsu の外でインストールされます。
 これらの場合、`subject.path` のファイルがテスト対象のバイナリだとは言えないためです。
+
+### web ターゲットのデプロイ済みバージョン
+
+web ターゲットには、ハッシュを取るバイナリがありません。
+`subject.version` を設定すると
+（[BE-0532](../../roadmaps/BE-0532-web-app-version-provenance/BE-0532-web-app-version-provenance-ja.md)）、
+ランナーはサイトが配信していたビルドを `schemaVersion` 25 から記録します。
+
+| キー | 内容 |
+|---|---|
+| `app.version` | サイトのバージョン文書、または `beforeRun` エントリの出力から読んだ文字列 |
+| `appSource.commit` | デプロイ済みのコミット。`commitPath` か `commitKey` を指定したときだけ入ります |
+
+web ターゲットの `app` が持つのは `version` だけで、`appSource` が持つのは `commit` だけです。
+デプロイ済みのサイトには、バイナリも作業ツリーもないためです。
+`hash`、`hashKind`、`buildNumber`、`uncommitted` のキーはありません。
+ランナーは値を run につき一度だけ読みます。
+読むのはそのターゲットの `beforeRun` エントリの後、最初のリースの前です。
+読めなかった場合は上の規則に従います。
+理由は 5 つです。3 つの `version-*`、`json-path-missing`、`hook-output-missing` のどれかです。
+
+`report.html` のターゲットのヘッダ行には、バージョンとコミットが載ります。
+`ctrf.json` は、両方を `environment.extra` に入れます。
+serve の実行履歴では、`GET /api/runs` の `appVersion` クエリで絞り込めます。
+どれかの web ターゲットがそのバージョンを実行した run だけが残ります。
+設定は [`subject.version`](configuration.md#web-ターゲットのデプロイ済みバージョンを記録する-subjectversion) を参照してください。
 
 ## junit.xml
 

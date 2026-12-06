@@ -40,6 +40,7 @@ class Repository(Protocol):
         org_id: str,
         label: str | None = None,
         target: str | None = None,
+        app_version: str | None = None,
         limit: int | None = DEFAULT_RUN_LIMIT,
         include_deleted: bool = False,
     ) -> list[RunRecord]:
@@ -49,7 +50,8 @@ class Repository(Protocol):
 
         *label* and *target* narrow the result to that partition and that target when given
         (BE-0404 units 2 and 4); an unlabeled run matches every *label*, since it belongs to no
-        partition. Soft-deleted runs are excluded unless *include_deleted* (BE-0239).
+        partition. *app_version* keeps the runs where any web target exercised that deployed
+        version (BE-0532). Soft-deleted runs are excluded unless *include_deleted* (BE-0239).
         """
 
     def finish_import(self, run_id: str, *, org_id: str, reserved_at: datetime) -> bool:
