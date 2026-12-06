@@ -11,7 +11,9 @@
 #     whatever git does not track — the authoritative sweep.
 #   - Otherwise: the diff of each commit in origin/main..HEAD. This is the content a push carries,
 #     and unlike a final-state scan it also sees a secret added in one commit and removed in the
-#     next, which stays in the pushed history. Uncommitted changes are not scanned: the pre-commit
+#     next, which stays in the pushed history. A merge commit is diffed against its first parent
+#     (git log shows no patch for a merge otherwise), so a conflict resolution is scanned, and a
+#     merge of origin/main re-scans what it brings in. Uncommitted changes are not scanned: the pre-commit
 #     hook covers them when they are committed, and a push carries only commits.
 #   - A change to .gitleaks.toml widens a local run to every tracked file, because new or removed
 #     rules and allowlists can change the verdict on files nobody touched.
@@ -41,8 +43,11 @@ scan() {
 }
 
 sweep() {
-	local work tree
+	local tree
+	# Global, not `local`: the EXIT trap runs after this function returns, and `set -u` would turn
+	# an unset `work` into an error. The trap also covers Ctrl-C and a failing `tar` under `set -e`.
 	work=$(mktemp -d "${TMPDIR:-/tmp}/lint-secrets.XXXXXX")
+	trap 'rm -rf "$work"' EXIT
 	tree="$work/tree"
 	mkdir "$tree"
 	# A tracked file deleted in the working tree is still listed; tar would fail on it.
@@ -51,10 +56,7 @@ sweep() {
 	done >"$work/files"
 	tar -cf - --null -T "$work/files" | tar -xf - -C "$tree"
 	echo "lint-secrets: scanning $1"
-	local status=0
-	(cd "$tree" && scan dir .) || status=$?
-	rm -rf "$work"
-	return "$status"
+	(cd "$tree" && scan dir .)
 }
 
 if [ -n "${CI:-}" ] || [ "${LINT_SECRETS_FULL:-}" = 1 ]; then
@@ -67,5 +69,5 @@ elif [ -z "$(git rev-list -1 origin/main..HEAD)" ]; then
 	echo "lint-secrets: no commits ahead of origin/main — nothing to scan"
 else
 	echo "lint-secrets: scanning the commits in origin/main..HEAD"
-	scan git . --log-opts="origin/main..HEAD"
+	scan git . --log-opts="--diff-merges=first-parent origin/main..HEAD"
 fi

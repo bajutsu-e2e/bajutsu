@@ -49,7 +49,8 @@ def _repo(tmp_path: Path) -> Path:
 
 
 def _run(repo: Path, **extra: str) -> subprocess.CompletedProcess[str]:
-    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_") and k != "CI"}
+    stripped = ("CI", "LINT_SECRETS_FULL")
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_") and k not in stripped}
     env.update(extra)
     return subprocess.run(
         ["bash", str(SCRIPT)], cwd=repo, env=env, capture_output=True, text=True, check=False
@@ -120,3 +121,33 @@ def test_deleted_tracked_file_does_not_break_the_sweep(tmp_path: Path) -> None:
     (repo / "fine.txt").write_text("ok\n", encoding="utf-8")
     result = _run(repo, LINT_SECRETS_FULL="1")
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_sweep_leaves_out_untracked_and_ignored_content(tmp_path: Path) -> None:
+    """The copy the sweep scans holds only tracked files, which is the point of the change."""
+    repo = _repo(tmp_path)
+    (repo / "old.txt").write_text("clean\n", encoding="utf-8")
+    _commit_all(repo)
+    (repo / "ignored").mkdir()
+    (repo / "ignored" / "key.txt").write_text(f"k = {SECRET}\n", encoding="utf-8")
+    (repo / "untracked.txt").write_text(f"k = {SECRET}\n", encoding="utf-8")
+    result = _run(repo, LINT_SECRETS_FULL="1")
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_secret_added_in_a_merge_commit_and_removed_later_still_fails(tmp_path: Path) -> None:
+    """`git log -p` prints no patch for a merge unless asked, so a resolution could slip through."""
+    repo = _repo(tmp_path)
+    _git(repo, "checkout", "-q", "-b", "other", "main")
+    (repo / "other.txt").write_text("other\n", encoding="utf-8")
+    _commit_all(repo, "other")
+    _git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    _git(repo, "checkout", "-q", "topic")
+    (repo / "topic.txt").write_text("topic\n", encoding="utf-8")
+    _commit_all(repo, "topic")
+    _git(repo, "merge", "--no-ff", "--no-commit", "origin/main")
+    (repo / "resolved.txt").write_text(f"k = {SECRET}\n", encoding="utf-8")
+    _commit_all(repo, "merge")
+    (repo / "resolved.txt").write_text("clean\n", encoding="utf-8")
+    _commit_all(repo, "drop")
+    assert _run(repo).returncode != 0
