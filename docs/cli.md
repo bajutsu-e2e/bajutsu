@@ -294,11 +294,12 @@ Any other value leaves the request unchanged. The waits between dumps count as `
 table below. The two waits that `dumpWindowHierarchy` runs inside itself land in each `dump` row.
 The switch cuts those too.
 
-Compare the `idle` and `dump` rows of two variants when both closed their settles after the same
-number of dumps, and not otherwise. A `dump` row sums every dump of a request.
-A differing count adds a whole walk to the difference. The `n` column cannot show this. Count the `dump=` laps on the lines of the
-raw log instead. The same caution rules out the difference of two whole-call medians. With no idle
-wait between its dumps, the settle can close after a different number of dumps.
+Two variants' `idle` and `dump` rows compare when both settles closed after the same number of
+dumps. A `dump` row sums every dump of a request.
+A differing count adds a whole walk to the difference.
+The `n` column cannot show a differing count. Count the dump laps on each line of the raw log
+instead. The same caution rules out the difference of two whole-call medians. With no idle wait
+between its dumps, the settle can close after a different number of dumps.
 
 The server logs one line per request under the logcat tag `BajutsuResidentServer`.
 `scripts/resident_laps.py` reads that log. For each request label, it prints the median and the
