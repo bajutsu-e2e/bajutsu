@@ -167,6 +167,7 @@ from bajutsu.run.device_matrix import (
     render_not_applicable,
 )
 from bajutsu.run.device_matrix import plan as plan_device_matrix
+from bajutsu.run.extras import websocket_problem
 from bajutsu.run.pool_demand import pool_demand
 from bajutsu.run.step_gate import PromptStepGate
 
@@ -2495,8 +2496,10 @@ def _run_conditions_or_exit(
     The routes come from the actuator and device spec each pool runs on, the ones `run_all` reads
     from the same setups, so a hook command and a setup block decide one `when` alike (BE-0513).
     Fixed before the first hook, with the environment snapshot every condition reads, which is also
-    when the run-time half of the `${hooks.*}` check can first decide `env` and `routes`.
+    when the run-time half of the `${hooks.*}` check can first decide `env` and `routes`. The
+    optional-package check runs here too, so no hook has run when it stops the run (BE-0533).
     """
+    _require_extras_or_exit(scenarios, effs)
     conditions = condition_context(
         effs,
         actuators={name: setup.actuator for name, setup in setups.items()},
@@ -2504,6 +2507,17 @@ def _run_conditions_or_exit(
     )
     _reject_unmet_run_conditions(scenarios, effs, primary, conditions)
     return conditions
+
+
+def _require_extras_or_exit(scenarios: Sequence[Scenario], effs: Mapping[str, Effective]) -> None:
+    """Exit 2 when a scenario needs an optional package the install lacks (BE-0533).
+
+    Runs ahead of the target's `hooks.setup` and every scenario's own `setup`, so the run never
+    stops midway with the app already changed.
+    """
+    if (problem := websocket_problem(scenarios, effs)) is not None:
+        typer.echo(f"error: {problem}", err=True)
+        raise typer.Exit(2)
 
 
 def _hook_session_or_exit(
