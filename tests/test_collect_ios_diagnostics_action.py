@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import contextlib
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -50,7 +51,7 @@ def _script(phase: str) -> str:
     for slow, quick in (
         ("reap $! 15", "reap $! 1"),
         ('reap "$video" 15', 'reap "$video" 1'),
-        ("sleep 5", "sleep 1"),
+        ("sleep 5", "sleep 0.2"),
         ("bounded 300", "bounded 1"),
         ("bounded 180", "bounded 1"),
         ("bounded 30", "bounded 1"),
@@ -58,7 +59,22 @@ def _script(phase: str) -> str:
         ("reap $! 20", "reap $! 1"),
     ):
         run = run.replace(slow, quick)
-    return run
+    return _WATCHDOG.sub(_tick_faster, run)
+
+
+# Both watchdogs count one-second ticks, so a probe that exits at once still costs a whole second
+# whenever the first `kill -0` beats its exit. Tick ten times as often and count ten times as far:
+# every limit above is the same second it was, polled at a tenth of one.
+_WATCHDOG = re.compile(r"^( *)(?:reap|bounded)\(\) \{\n.*?^\1\}\n", re.DOTALL | re.MULTILINE)
+
+
+def _tick_faster(watchdog: re.Match[str]) -> str:
+    body = watchdog.group(0)
+    # Fail here, loudly, if the action's loop is ever reshaped — not by quietly testing the slow one.
+    assert body.count("sleep 1\n") == 1 and body.count('"$waited" -ge "$limit"') == 1, body
+    return body.replace("sleep 1\n", "sleep 0.1\n").replace(
+        '"$waited" -ge "$limit"', '"$waited" -ge "$((limit * 10))"'
+    )
 
 
 def _stub_xcrun(bin_dir: Path, *, hangs: bool) -> None:

@@ -104,6 +104,14 @@ SHELL_SCRIPTS := .githooks/pre-push .githooks/commit-msg .githooks/pre-commit .g
 # allowlist (not an ignore list) so an unmigrated module never accidentally falls under the gate.
 DOCSTRING_PATHS := bajutsu/common/ai bajutsu/common/drivers/base bajutsu/common/drivers/actuation bajutsu/common/drivers/coordinate_tree.py bajutsu/common/drivers/fake bajutsu/common/drivers/xcuitest bajutsu/common/drivers/adb bajutsu/common/drivers/playwright bajutsu/common/drivers/xcuitest_live bajutsu/common/assertions bajutsu/common/evidence/network bajutsu/common/runner bajutsu/common/scenario bajutsu/mcp bajutsu/cli bajutsu/common/doctor bajutsu/analysis/audit bajutsu/analysis/coverage bajutsu/analysis/stats bajutsu/analysis/trace.py bajutsu/triage/heuristic bajutsu/common/report bajutsu/common/evidence/core bajutsu/common/evidence/intervals bajutsu/common/evidence/redaction.py bajutsu/common/config bajutsu/common/config_source bajutsu/codegen/xcuitest.py bajutsu/codegen/common bajutsu/codegen/playwright.py bajutsu/common/backends.py bajutsu/common/capability/capability_preflight.py bajutsu/common/provisioning/requirements bajutsu/common/provisioning/provision bajutsu/crawl/core bajutsu/crawl/serialize.py bajutsu/crawl/guide bajutsu/crawl/tabs bajutsu/common/agents/protocols bajutsu/common/agents/factory.py bajutsu/common/agents/claude bajutsu/common/agents/claude_backed.py bajutsu/common/agents/claude_triage bajutsu/common/agents/alerts bajutsu/common/agents/ai_config.py bajutsu/common/agents/anthropic_client.py bajutsu/record/loop.py bajutsu/common/screenshots.py bajutsu/common/evidence/visual.py bajutsu/common/drivers/web_network.py bajutsu/common/report/from_grouping.py
 
+# An environment that exports PYTHONDONTWRITEBYTECODE=1 (some agent harnesses do) leaves no `.pyc`
+# behind, so every xdist worker re-runs pytest's assertion rewriter over all of `tests/` and
+# recompiles `bajutsu/` on each run: ~20-30s of pure overhead, and the 10 workers each pay it. CI and
+# a plain terminal already cache bytecode; this makes the gate behave the same everywhere.
+# Dropping the variable here is safe: caches are validated by source mtime and size, and
+# `__pycache__/` is gitignored.
+unexport PYTHONDONTWRITEBYTECODE
+
 # Run the suite with a coverage floor — a regression that quietly drops coverage fails the gate.
 # The floor itself is `fail_under` in pyproject.toml's [tool.coverage.report], not a flag here
 # (BE-0385): pytest-cov adopts that key when `--cov-fail-under` is absent, so the gate, the drift

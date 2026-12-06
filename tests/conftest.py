@@ -11,8 +11,10 @@ from __future__ import annotations
 import logging
 import os
 import sys
+import time
 from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
+from types import ModuleType
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -151,6 +153,66 @@ def _fresh_checkout_bundled_runner_gate(monkeypatch: pytest.MonkeyPatch) -> None
         "runner_source_present",
         lambda *a, **kw: real(*a, **kw) if a or kw else False,
     )
+
+
+class VirtualClock:
+    """A stand-in for a module's `time`: `sleep` advances `monotonic` instead of blocking.
+
+    Everything else (`time()`, `perf_counter()`, ...) stays the real clock, so only a
+    sleep-to-a-deadline loop is affected.
+    """
+
+    def __init__(self) -> None:
+        self.now = time.monotonic()
+
+    def monotonic(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        # Never stand still: a zero poll under a clock that only sleep advances would spin forever.
+        self.now += max(seconds, 0.001)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(time, name)
+
+
+@pytest.fixture
+def virtual_time(monkeypatch: pytest.MonkeyPatch) -> Callable[..., VirtualClock]:
+    """Put the named modules' `time` on one virtual clock, for a test that waits a timeout out.
+
+    Opt-in and per module, never autouse: the wait still polls to its full deadline, tick for tick,
+    but a condition that needs real time to come true (a thread, a subprocess) would now time out
+    at once. Use it where the outcome under test *is* the timeout, and nowhere a real wait is
+    being measured.
+    """
+
+    def install(*modules: ModuleType) -> VirtualClock:
+        clock = VirtualClock()
+        for module in modules:
+            monkeypatch.setattr(module, "time", clock)
+        return clock
+
+    return install
+
+
+@pytest.fixture
+def virtual_deadlines(virtual_time: Callable[..., VirtualClock]) -> VirtualClock:
+    """`virtual_time` for `base.deadline_ticks`: the fake backend's readiness wait, which no screen
+    ever satisfies, and every other condition wait built on it."""
+    from bajutsu.common.drivers.base import _functions
+
+    return virtual_time(_functions)
+
+
+@pytest.fixture(autouse=True)
+def _no_instance_metadata_lookup(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep botocore's credential chain off the network.
+
+    A test that builds a real S3 client with no credentials in the environment otherwise falls
+    through to the EC2 instance-metadata endpoint: two connects to 169.254.169.254 that answer in
+    microseconds or time out after a second each, depending on the network the gate runs on.
+    """
+    monkeypatch.setenv("AWS_EC2_METADATA_DISABLED", "true")
 
 
 class ShotDriver(FakeDriver):
