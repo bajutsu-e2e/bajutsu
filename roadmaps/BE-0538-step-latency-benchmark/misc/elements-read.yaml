@@ -1,0 +1,33 @@
+# BE-0538 unit 8: a screen read many times, so one repetition yields many element reads. Each
+# `assert` queries the tree; the driver follows a public read with a `/zorder` request for an app
+# linked with BajutsuKit. See unit8-elements.md for the measured table.
+- name: elements-read
+  preconditions:
+    subject:
+      launch:
+        env: { SHOWCASE_UITEST: "1" }
+  steps:
+    - tap: { label: "Notices", traits: [button] }
+    - wait: { for: { id: notice.row.1 }, timeout: 10 }
+    - assert:
+        - exists: { id: notice.row.1 }
+    - assert:
+        - exists: { id: notice.row.1 }
+    - assert:
+        - exists: { id: notice.row.1 }
+    - assert:
+        - exists: { id: notice.row.1 }
+    - assert:
+        - exists: { id: notice.row.1 }
+    - assert:
+        - exists: { id: notice.row.1 }
+    - assert:
+        - exists: { id: notice.row.1 }
+    - assert:
+        - exists: { id: notice.row.1 }
+    - assert:
+        - exists: { id: notice.row.1 }
+    - assert:
+        - exists: { id: notice.row.1 }
+  expect:
+    - exists: { id: notice.row.1 }

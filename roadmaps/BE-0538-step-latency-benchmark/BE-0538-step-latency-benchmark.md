@@ -275,10 +275,10 @@ and its iOS version.
 - [x] Unit 4 — the median, p90, and bootstrap confidence intervals, with a fixed seed.
 - [x] Unit 5 — `bench.json` and `bench.md`, with the conditions of the measurement.
 - [x] Unit 6 — fixture-based unit tests, plus the section in `docs/cli.md` and `docs/ja/cli.md`.
-- [ ] Unit 7 — iOS `POST /scroll` time at 0.05, 0.125, 0.3, and 0.6 of the viewport.
-- [ ] Unit 8 — the three parts of the iOS `GET /elements` time, timed apart.
+- [x] Unit 7 — iOS `POST /scroll` time at 0.05, 0.125, 0.3, and 0.6 of the viewport.
+- [x] Unit 8 — the three parts of the iOS `GET /elements` time, timed apart.
 - [ ] Unit 9 (optional) — the overshoot onset by drag speed, on more than one device or iOS version.
-- [ ] Once the `roadmap-id` workflow allocates the id of this item on `main`, backfill a reciprocal
+- [x] Once the `roadmap-id` workflow allocates the id of this item on `main`, backfill a reciprocal
   `Related` link on BE-0407, BE-0410, and BE-0415.
 
 Log:
@@ -288,6 +288,16 @@ Log:
   `driver_trace.json`, medians with seeded bootstrap intervals, and `bench.json` / `bench.md` with the
   measurement conditions. Fixture-based tests cover collection and statistics. `docs/cli.md` and its
   mirror describe the command. Units 7–9 are iOS measurements and stay open.
+- Units 7 and 8, the backfill, and a partial unit 9. Unit 7: `POST /scroll` on an iPhone 17 Pro with
+  iOS 26.5 takes a median of 0.86, 1.16, 2.30, and 3.58 seconds at step sizes 0.05, 0.125, 0.3, and
+  0.6 (30 repetitions each, 120 passing). The overshoot recovery stayed idle at every size. Unit 8:
+  `app.snapshot()` takes a median of 51.7 ms of a 59.0 ms `GET /elements`; the
+  `safariViewService.state` read takes about 0 ms and the `/zorder` round trip 1.5 ms. Unit 9 stays
+  open: the overshoot onset on the one device measured is 300, 400, and 500 points per second at
+  step sizes 0.05, 0.125, and 0.3, but the 0.6 drag is clamped by the end of the Notices list, and
+  every attempt to boot a second simulator timed out while the host load average was 131–200. The
+  scenarios, scripts, reports, and result tables are in `misc/`. `BE-0407`, `BE-0410`, and `BE-0415`
+  now list this item under `Related`.
 
 ## References
 
