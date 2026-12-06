@@ -69,6 +69,7 @@ class _FakeClient:
 
     def __init__(self) -> None:
         self.schedule_calls = 0
+        self.selection: dict[str, Any] = {}
         self.upload_types: list[str] = []
         self.test_type: str | None = None
 
@@ -82,6 +83,7 @@ class _FakeClient:
     def schedule_run(self, **kwargs: Any) -> dict[str, Any]:
         self.schedule_calls += 1
         self.test_type = kwargs["test"]["type"]
+        self.selection = kwargs["deviceSelectionConfiguration"]
         return {"run": {"arn": f"arn:run/{self.schedule_calls}"}}
 
     def get_run(self, *, arn: str) -> dict[str, Any]:
@@ -157,30 +159,33 @@ def _bundle(root: Path) -> Path:
     return root
 
 
-def _ios_bundle(root: Path, *, runner: str | None = "products/Runner.xctestrun") -> Path:
-    """An iOS job's bundle: a device target, its `.ipa`, and the runner build `testRunner` names."""
+def _ios_bundle(
+    root: Path, *, runner: str | None = "products/Runner.xctestrun", kind: str = "device"
+) -> Path:
+    """An iOS job's bundle: a target of *kind*, its `.ipa`, and the runner build `testRunner` names."""
+    sdk = "Debug-iphonesimulator" if kind == "simulator" else "Debug-iphoneos"
     (root / "scenarios").mkdir(parents=True)
     (root / "scenarios" / "one.yaml").write_text(_SCENARIO, encoding="utf-8")
     driver = f"    driver: {{ runner: {{ testRunner: {runner} }} }}\n" if runner else ""
     (root / "bajutsu.config.yaml").write_text(
         "targets:\n  demo:\n    platform: ios\n    subject: { id: com.example, path: app.ipa }\n"
-        f"    runsOn: {{ ios: {{ kind: device }} }}\n{driver}",
+        f"    runsOn: {{ ios: {{ kind: {kind} }} }}\n{driver}",
         encoding="utf-8",
     )
     (root / "app.ipa").write_bytes(b"IPA")
     products = root / "products"
-    runner_app = products / "Debug-iphoneos" / "Runner.app"
+    runner_app = products / sdk / "Runner.app"
     (runner_app / "PlugIns" / "UITests.xctest").mkdir(parents=True)
     (runner_app / "Runner").write_bytes(b"MACHO")
     (runner_app / "PlugIns" / "UITests.xctest" / "UITests").write_bytes(b"MACHO")
-    (products / "Debug-iphoneos" / "Host.app").mkdir()
-    (products / "Debug-iphoneos" / "Host.app" / "Host").write_bytes(b"MACHO")
+    (products / sdk / "Host.app").mkdir()
+    (products / sdk / "Host.app" / "Host").write_bytes(b"MACHO")
     (products / "Runner.xctestrun").write_bytes(
         plistlib.dumps(
             {
                 "UITests": {
-                    "TestHostPath": "__TESTROOT__/Debug-iphoneos/Runner.app",
-                    "UITargetAppPath": "__TESTROOT__/Debug-iphoneos/Host.app",
+                    "TestHostPath": f"__TESTROOT__/{sdk}/Runner.app",
+                    "UITargetAppPath": f"__TESTROOT__/{sdk}/Host.app",
                 },
                 "__xctestrun_metadata__": {"FormatVersion": 1},
             }
@@ -418,6 +423,29 @@ def test_an_ios_run_ships_its_runner_for_device_farm_to_re_sign(
     assert "bajutsu-package/bundle/app.ipa" not in names
     pre_test = " ".join(_spec_phases(transfer)["pre_test"]["commands"])
     assert '"$HOME/bajutsu-work"/bundle/products/Runner.xctestrun' in pre_test
+
+
+@pytest.mark.parametrize(
+    ("kind", "device_type", "products"),
+    [("device", "PHYSICAL", "Debug-iphoneos"), ("simulator", "VIRTUAL", "Debug-iphonesimulator")],
+)
+def test_an_ios_run_reserves_the_device_type_its_kind_names(
+    tmp_path: Path, kind: str, device_type: str, products: str
+) -> None:
+    provider, client, transfer = _provider(_source_tree(tmp_path / "src"))
+    work_dir = _ios_bundle(tmp_path / "bundle", kind=kind)
+    assert provider.submit(_ios_request(), work_dir=work_dir, dest=tmp_path / "dest").ok
+    assert {"attribute": "DEVICE_TYPE", "operator": "EQUALS", "values": [device_type]} in (
+        client.selection["filters"]
+    )
+    pre_test = " ".join(_spec_phases(transfer)["pre_test"]["commands"])
+    assert f'"$HOME/bajutsu-work"/bundle/products/{products}' in pre_test
+
+
+def test_an_android_run_reserves_by_platform_alone(tmp_path: Path) -> None:
+    provider, client, _ = _provider(_source_tree(tmp_path / "src"))
+    provider.submit(_request(), work_dir=_bundle(tmp_path / "bundle"), dest=tmp_path / "dest")
+    assert [f["attribute"] for f in client.selection["filters"]] == ["PLATFORM"]
 
 
 def test_an_ios_target_without_a_runner_build_fails_before_any_upload(tmp_path: Path) -> None:
