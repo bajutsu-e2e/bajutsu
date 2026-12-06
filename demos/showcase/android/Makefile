@@ -4,7 +4,7 @@
 #
 # `run` / `doctor` land with the BE-0007 adb backend; until then these targets only build.
 .PHONY: build-all wrapper \
-	compose-build compose-noax-build compose-previous-build views-build views-noax-build e2e e2e-pool e2e-network e2e-golden \
+	compose-build compose-noax-build compose-previous-build views-build views-noax-build e2e e2e-compose e2e-views e2e-pool e2e-network e2e-golden \
 	e2e-fallback e2e-visual e2e-conformance e2e-fault-injection e2e-app-crash e2e-notification-banner e2e-codegen e2e-device-group \
 	e2e-location-connect clean
 
@@ -281,23 +281,16 @@ ANR_QUIET = $(ADB) shell settings put global hide_error_dialogs 1 && $(ADB) shel
 TOUCH_DEBUG_ON = $(ADB) shell settings put system show_touches 1 && $(ADB) shell settings put system pointer_location 1
 TOUCH_DEBUG_OFF = $(ADB) shell settings put system show_touches 0 && $(ADB) shell settings put system pointer_location 0
 
-e2e: compose-build views-build
+# `e2e` is split into two shards that android-e2e.yml runs as parallel jobs (each on its own AVD):
+# `e2e-compose` (the full Compose set, plus the unrooted multitouch run) and `e2e-views` (the Views
+# subset). Both share the same prelude (`adb root`, TOUCH_DEBUG) and the same bounded `adb unroot`
+# teardown, defined once below. `e2e` composes them for a local run, building only what each needs.
+define E2E_ROOT
 	adb root && adb wait-for-device
 	$(TOUCH_DEBUG_ON)
-	cd $(ROOT) && for s in $(E2E_SCENARIOS); do \
-		echo "=== showcase-compose / $$s ==="; \
-		$(ANR_QUIET) && \
-		$(E2E_ENV) \
-		uv run bajutsu run --scenario demos/showcase/scenarios/$$s.yaml \
-			--target showcase-compose --udid $(SERIAL) --backend android --config $(CONFIG) || exit 1; \
-	done
-	cd $(ROOT) && for s in $(E2E_VIEWS_SCENARIOS); do \
-		echo "=== showcase-views / $$s ==="; \
-		$(ANR_QUIET) && \
-		$(E2E_ENV) \
-		uv run bajutsu run --scenario demos/showcase/scenarios/$$s.yaml \
-			--target showcase-views --udid $(SERIAL) --backend android --config $(CONFIG) || exit 1; \
-	done
+endef
+
+define E2E_UNROOT
 	for attempt in $$(seq 1 $(UNROOT_ATTEMPTS)); do \
 		adb unroot || true; \
 		adb wait-for-device; \
@@ -306,11 +299,41 @@ e2e: compose-build views-build
 		echo "adb unroot: attempt $$attempt left uid='$$uid'"; \
 	done; \
 	echo "adb unroot: adbd still runs as root after $(UNROOT_ATTEMPTS) attempts" >&2; exit 1
+endef
+
+# One emulator serves both shards, so they must never overlap: under `make -j` they would interleave
+# their `adb root` / `adb unroot` and installs on the same $(SERIAL). Both APKs are built up front so a
+# compile error fails before the first scenario, and the shards run as ordered recipe lines.
+e2e: compose-build views-build
+	$(MAKE) e2e-compose
+	$(MAKE) e2e-views
+
+e2e-compose: compose-build
+	$(E2E_ROOT)
+	cd $(ROOT) && for s in $(E2E_SCENARIOS); do \
+		echo "=== showcase-compose / $$s ==="; \
+		$(ANR_QUIET) && \
+		$(E2E_ENV) \
+		uv run bajutsu run --scenario demos/showcase/scenarios/$$s.yaml \
+			--target showcase-compose --udid $(SERIAL) --backend android --config $(CONFIG) || exit 1; \
+	done
+	$(E2E_UNROOT)
 	echo "=== showcase-compose / gestures_multitouch (unrooted) ==="
 	$(ANR_QUIET)
 	cd $(ROOT) && $(E2E_ENV) uv run bajutsu run \
 		--scenario demos/showcase/scenarios/gestures_multitouch.yaml \
 		--target showcase-compose --udid $(SERIAL) --backend android --config $(CONFIG)
+
+e2e-views: views-build
+	$(E2E_ROOT)
+	cd $(ROOT) && for s in $(E2E_VIEWS_SCENARIOS); do \
+		echo "=== showcase-views / $$s ==="; \
+		$(ANR_QUIET) && \
+		$(E2E_ENV) \
+		uv run bajutsu run --scenario demos/showcase/scenarios/$$s.yaml \
+			--target showcase-views --udid $(SERIAL) --backend android --config $(CONFIG) || exit 1; \
+	done
+	$(E2E_UNROOT)
 
 # The in-app setLocation route on the emulator lane (BE-0481). `e2e` runs location_android.yaml over
 # the local `emulator-<port>` serial, which takes the console's `emu geo fix`; this target runs it again
