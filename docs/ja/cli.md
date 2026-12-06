@@ -250,15 +250,17 @@ Android の常駐サーバーは、ツリーの読み取りを複数の段階に
 
 これ以外の値では、リクエストは変わりません。idle 待ちの費用は、後述の lap 表の `idle` の行から読み取ってください。呼び出し全体の中央値どうしの差からは読み取れません。dump の間に idle 待ちがないと、settle が閉じるまでの dump の回数が変わりうるためです。その差には、idle 待ちの費用と、走査の回数の変化が混ざります。
 
-サーバーは、リクエストごとに1行を logcat のタグ `BajutsuResidentServer` で記録します。`scripts/resident_laps.py` はそのログを読み、リクエストの種類ごとに、段階ごとの中央値と 90 パーセンタイルを表示します。
+サーバーは、リクエストごとに1行を logcat のタグ `BajutsuResidentServer` で記録します。`scripts/resident_laps.py` はそのログを読み、リクエストの種類ごとに、段階ごとの中央値と 90 パーセンタイルを、その段階を記録したリクエストの数 `n` とともに表示します。
 
 ```bash
 adb -s <serial> logcat -c
-make step-bench ARGS="... --variant idle0=BAJUTSU_ADB_IDLE_WAIT=0"
+make step-bench ARGS="... --warmup 0 --variant idle0=BAJUTSU_ADB_IDLE_WAIT=0"
 adb -s <serial> logcat -d -s BajutsuResidentServer:D | uv run python scripts/resident_laps.py
 ```
 
-出力は、`source` や `act` などの種類ごとの表で、段階ごとに1行です。1つのリクエストの中で繰り返す段階（settle の2回の dump など）は合計します。ログに変種の名前は残らないため、変種ごとに別々に実行し、間にログを消してください。
+出力は、`source` や `act` などの種類ごとの表で、段階ごとに1行です。1つのリクエストの中で繰り返す段階（settle の2回の dump など）は合計します。サーバーが条件つきで記録する段階は、`n` がリクエスト数を下回ると、値が低く出ます。`postdate` は、マークを持つ読み取りでだけ実行します。settle は `drop` か `dropFailed` の一方だけを記録します。
+
+ログに変種の名前は残らないため、変種ごとに別々に実行し、間にログを消してください。`--warmup 0` を指定します。lap のスクリプトにはウォームアップの回を除く手段がなく、step-bench は自分の表からそれを除くためです。
 
 ## `doctor`
 

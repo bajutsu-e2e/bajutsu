@@ -274,7 +274,7 @@ class ResidentServerTest {
         private val label: String,
         private val device: UiDevice,
         private val budgetMs: Long,
-        private val idleCapMs: Long = IDLE_WAIT_MS,
+        private val idleCapMs: Long,
     ) {
         private val startedAt = SystemClock.uptimeMillis()
         private val deadline = startedAt + budgetMs
@@ -436,7 +436,7 @@ class ResidentServerTest {
         // Present but possibly empty, like an identity field: an empty row label is still a label.
         val value = paramOf(target, "value")
             ?: return respond(out, BAD_REQUEST, TEXT, "no value\n".bytes())
-        val budget = WaitBudget("setPickerValue", device, budgetOf(target))
+        val budget = WaitBudget("setPickerValue", device, budgetOf(target), IDLE_WAIT_MS)
         budget.awaitIdle()
         sinceOf(target)?.let {
             readMark.awaitPostdate(it, POSTDATE_BUDGET_MS)
@@ -498,7 +498,7 @@ class ResidentServerTest {
             WalkEnd.LANDED ->
                 respondLanded(
                     out, device, readMark, injectedAt, paramOf(target, "tree") != "0",
-                    readsByTraversal(target),
+                    readsByTraversal(target), IDLE_WAIT_MS,
                 )
             WalkEnd.ABSENT ->
                 refusePicker(out, PICKER_VALUE_ABSENT, "the wheel holds no row \"$value\" ($rows rows walked)")
@@ -956,7 +956,7 @@ class ResidentServerTest {
 
     /** The wait both text endpoints open with: an event newer than `since`, then idle. */
     private fun awaitTextScreen(label: String, device: UiDevice, readMark: ReadMark, target: String) {
-        val budget = WaitBudget(label, device, budgetOf(target))
+        val budget = WaitBudget(label, device, budgetOf(target), IDLE_WAIT_MS)
         budget.awaitIdle()
         sinceOf(target)?.let {
             readMark.awaitPostdate(it, POSTDATE_BUDGET_MS)
@@ -1011,7 +1011,7 @@ class ResidentServerTest {
         // Idle is judged by the last event delivered, so on a screen quiet until now it would be reported
         // before the keys' own events arrive. Wait for one of those first.
         readMark.awaitPostdate(lastKeyDown.toDouble(), ACT_PUBLISH_BUDGET_MS)
-        val budget = WaitBudget("keys landed", device, KEYS_IDLE_BUDGET_MS)
+        val budget = WaitBudget("keys landed", device, KEYS_IDLE_BUDGET_MS, IDLE_WAIT_MS)
         budget.awaitIdle()
         budget.report()
         val changed = readMark.lastTextChange(field.windowId)
@@ -1152,7 +1152,7 @@ class ResidentServerTest {
         injectedAt: Long,
         wantTree: Boolean,
         traverse: Boolean,
-        idleCapMs: Long = IDLE_WAIT_MS,
+        idleCapMs: Long,
     ) {
         val published = publishHeader(readMark, injectedAt)
         if (published.isEmpty() || !wantTree) return respond(out, "200 OK", TEXT, "ok\n".bytes())

@@ -26,9 +26,11 @@ def test_parse_groups_by_label_and_sums_repeated_stages() -> None:
 
 def test_summarize_takes_median_and_p90_counting_a_missing_stage_as_zero() -> None:
     stats = rl.summarize(rl.parse(_LOG.splitlines()))["source"]
-    assert stats["dump"] == (300.0, 300.0)
-    assert stats["drop"][0] == 0.0  # the second request has no drop lap
-    assert stats["total"][0] == pytest.approx(315.0)
+    assert stats["dump"] == (2, 300.0, 300.0)
+    # The second request has no drop lap: it counts as 0 in the time but not in `n`.
+    assert stats["drop"][0] == 1
+    assert stats["drop"][1] == 0.0
+    assert stats["total"][:2] == (2, pytest.approx(315.0))
 
 
 def test_percentile_interpolates() -> None:
@@ -42,7 +44,8 @@ def test_render_and_main(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> 
     assert rl.main([str(log)]) == 0
     out = capsys.readouterr().out
     assert "### source (2 requests)" in out
-    assert "| total | 315 |" in out
+    assert "| total | 2 | 315 |" in out
+    assert "| drop | 1 | 0 |" in out
 
 
 def test_main_reports_a_log_without_laps(

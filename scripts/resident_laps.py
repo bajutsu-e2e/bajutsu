@@ -63,13 +63,20 @@ def percentile(values: Sequence[float], q: float) -> float:
 
 def summarize(
     requests: dict[str, list[dict[str, int]]],
-) -> dict[str, dict[str, tuple[float, float]]]:
-    """Per label and stage: ``(median, p90)`` in ms. A request without a stage counts it as 0."""
-    out: dict[str, dict[str, tuple[float, float]]] = {}
+) -> dict[str, dict[str, tuple[int, float, float]]]:
+    """Per label and stage: ``(n, median, p90)``, the times in ms.
+
+    A request without a stage counts it as 0 in the times, so a stage's time is spread over every
+    request. ``n`` is how many requests recorded the stage. The server laps some stages
+    conditionally: ``postdate`` only with a ``since`` mark, and ``drop`` or ``dropFailed``, never
+    both. Such a row is diluted when its ``n`` is below the request count.
+    """
+    out: dict[str, dict[str, tuple[int, float, float]]] = {}
     for label, reqs in requests.items():
         stages = [*sorted({s for r in reqs for s in r} - {"total"}), "total"]
         out[label] = {
             stage: (
+                sum(1 for r in reqs if stage in r),
                 percentile([r.get(stage, 0) for r in reqs], 0.5),
                 percentile([r.get(stage, 0) for r in reqs], 0.9),
             )
@@ -85,10 +92,12 @@ def render(requests: dict[str, list[dict[str, int]]]) -> str:
         lines += [
             f"### {label} ({len(requests[label])} requests)",
             "",
-            "| Stage | Median ms | p90 ms |",
-            "|---|---|---|",
+            "| Stage | n | Median ms | p90 ms |",
+            "|---|---|---|---|",
         ]
-        lines += [f"| {stage} | {med:.0f} | {p90:.0f} |" for stage, (med, p90) in stages.items()]
+        lines += [
+            f"| {stage} | {n} | {med:.0f} | {p90:.0f} |" for stage, (n, med, p90) in stages.items()
+        ]
         lines.append("")
     return "\n".join(lines)
 

@@ -297,17 +297,22 @@ mixes the cost of the waits with a changed number of walks.
 
 The server logs one line per request under the logcat tag `BajutsuResidentServer`.
 `scripts/resident_laps.py` reads that log. For each request label, it prints the median and the
-90th percentile of every stage.
+90th percentile of every stage. It adds `n`, the number of requests that recorded the stage.
 
 ```bash
 adb -s <serial> logcat -c
-make step-bench ARGS="... --variant idle0=BAJUTSU_ADB_IDLE_WAIT=0"
+make step-bench ARGS="... --warmup 0 --variant idle0=BAJUTSU_ADB_IDLE_WAIT=0"
 adb -s <serial> logcat -d -s BajutsuResidentServer:D | uv run python scripts/resident_laps.py
 ```
 
 The output is one table for each label, such as `source` or `act`, with one row for each stage. A stage that
-repeats inside a request, such as the two settle dumps, adds up. Run each variant on its own and
-clear the log between them, since the log does not name the variant.
+repeats inside a request, such as the two settle dumps, adds up. A stage that the server laps
+sometimes reads low when its `n` is below the request count. The `postdate` stage runs for a read
+that carries a mark and for no other. A settle records `drop` or `dropFailed`, never both.
+
+Run each variant on its own. Clear the log between them, since the log does not name the variant.
+Pass `--warmup 0`. Step-bench leaves the warm-up repetitions out of its own tables. The lap
+script cannot drop them.
 
 ## `doctor`
 
