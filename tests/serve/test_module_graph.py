@@ -9,7 +9,9 @@ module's import statements as text and asserts the directed graph is acyclic; no
 The same text scraping guards the section-hook registry core dispatches through: dispatch reads
 a name with the throwing `hook('…')` accessor, and a name no section registered would throw at
 runtime — this asserts statically that every dispatched name is a registered one, so the throw
-stays a guard against future wiring mistakes rather than a live failure.
+stays a guard against future wiring mistakes rather than a live failure. The name set alone
+cannot catch ordering, so a further test pins that the entry module registers its own hooks
+before the boot block dispatches synchronously.
 """
 
 from __future__ import annotations
@@ -100,3 +102,14 @@ def test_every_dispatched_hook_name_is_registered() -> None:
     assert len(dispatched) >= 30
     assert len(registered) >= 30
     assert dispatched <= registered, dispatched - registered
+
+
+def test_entry_registers_hooks_before_the_boot_block() -> None:
+    # The boot dispatches synchronously while the entry module's body is still evaluating:
+    # ?tab=authoring reaches hook('authorInit')() in showView before a registerHooks call left
+    # at the end of the module would have run, so the throw would abort the boot and the page
+    # would load with no config, no targets, and no version. The boot block opens on the
+    # evidence library first, so the registration must precede that line. (The showView
+    # inside authorOpenAt is a function body, not a boot dispatch, so it is not the anchor.)
+    src = (TEMPLATES_DIR / "serve.author.mjs").read_text(encoding="utf-8")
+    assert src.index("registerHooks({") < src.index("showView('evidence');")

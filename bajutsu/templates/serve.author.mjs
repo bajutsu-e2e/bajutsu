@@ -1192,6 +1192,16 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
   };
 })();
 
+// Registered in core's sectionHooks (BE-0560 unit 4): core's showView / loadShared / loadConfig
+// and panels dispatch to these at runtime. This sits above the boot block because the boot
+// dispatches synchronously: ?tab=authoring reaches hook('authorInit')() in showView before the
+// module body ends, so a registration left at the end would throw out of the boot and the page
+// would load with no config, no targets, and no version. The delegating wrappers read the lets
+// at call time, so registering here — right after the IIFE assigned them — loses nothing.
+registerHooks({syncPlatform, replayCodegen,
+  authorInit:(...a)=>authorInit(...a), authorRefresh:(...a)=>authorRefresh(...a),
+  applyCaptureCapability:(...a)=>applyCaptureCapability(...a), authorOpenAt:(...a)=>authorOpenAt(...a)});
+
 // Attach the delegated listeners the registrations above dispatch through. The listeners
 // cover the fixed type list and read the registrations live, so this call's position only
 // needs to follow the roots existing, not every registration.
@@ -1249,10 +1259,4 @@ loadLabels();
 refreshAiAvailability();
 loadSims();
 
-// Registered in core's sectionHooks (BE-0560 unit 4): core's showView / loadShared / loadConfig
-// and panels dispatch to these at runtime. The delegating wrappers read the lets above at call
-// time, so the IIFE's later assignments are what a dispatch reaches.
-registerHooks({syncPlatform, replayCodegen,
-  authorInit:(...a)=>authorInit(...a), authorRefresh:(...a)=>authorRefresh(...a),
-  applyCaptureCapability:(...a)=>applyCaptureCapability(...a), authorOpenAt:(...a)=>authorOpenAt(...a)});
 export {syncPlatform, replayCodegen, authorInit, authorRefresh, applyCaptureCapability, authorOpenAt};
