@@ -38,15 +38,10 @@
 <style>
 {% include "_report_base.css" %}
 a.drill { color: inherit; text-decoration: none; }
-a.drill:hover { color: #0969da; text-decoration: underline; }
+a.drill:hover { color: var(--acc, #0969da); text-decoration: underline; }
 .trend { width: 100%; height: 120px; }
-.trend polyline { fill: none; stroke: #1a7f37; stroke-width: 2; }
-.trend .axis { stroke: #d0d7de; stroke-width: 1; }
-@media (prefers-color-scheme: dark) {
-  a.drill:hover { color: #58a6ff; }
-  .trend .axis { stroke: #484f58; }
-  .trend polyline { stroke: #3fb950; }
-}
+.trend polyline { fill: none; stroke: var(--ok, #1a7f37); stroke-width: 2; }
+.trend .axis { stroke: var(--line, #d0d7de); stroke-width: 1; }
 </style>
 </head>
 <body>

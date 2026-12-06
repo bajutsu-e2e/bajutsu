@@ -115,7 +115,9 @@ def test_following_and_making_share_urls_is_wired(tmp_path: Path) -> None:
     )
     for hook in ("details.scn[data-scenario]", "tr[data-step]", "evidence.share-notice"):
         assert hook in evidence
-    assert 'data-testid="report.copy-link"' in panels
+    # Since BE-0560 unit 2's Record/Replay pass the Copy-link button is the catalog's default
+    # button render, so its testid rides as the render's data argument, not a literal attribute.
+    assert "testid:'report.copy-link'" in panels
     assert "'Run not found.'" in panels
     assert "stashReturnQuery(()=>sessionStorage,location.search)" in core
     # The stored query is put back before anything reads the address.
@@ -159,21 +161,35 @@ def test_triage_diagnoses_the_failing_scenarios_own_file(tmp_path: Path) -> None
 
 def test_a_viewer_sees_no_control_that_changes_stored_state(tmp_path: Path) -> None:
     evidence, core = _fetch_many(tmp_path, "/serve.evidence.mjs", "/serve.core.mjs")
-    # serve.css is inlined into the index, so it is read from the package.
-    css = (Path(srv.__file__).parents[1] / "templates" / "serve.css").read_text(encoding="utf-8")
+    # The CSS layers are inlined into the index, so they are read from the package (BE-0560
+    # unit 5 split serve.css into the layers; read the set so the check keeps its reach).
+    _tpl = Path(srv.__file__).parents[1] / "templates"
+    css = "".join(
+        (_tpl / name).read_text(encoding="utf-8")
+        for name in ("serve.base.css", "serve.components.css", "serve.views.css")
+    )
     assert "$('#view-evidence').classList.toggle('noedit',!canEdit)" in evidence
     for hidden in (".rowdel", "#ev-bulk-del", ".evcontinue"):
         assert f"#view-evidence.noedit {hidden}" in css
-    assert 'class="bj-btn bj-btn-primary evcontinue" id="ev-act-continue"' in evidence
+    # Since BE-0560 unit 2 the Continue button is the catalog's primary button render; the
+    # .evcontinue class (which the noedit rule above hides) rides as its per-view extra class.
+    assert "component('button-primary').render" in evidence
+    assert "cls:'evcontinue'" in evidence and "id:'ev-act-continue'" in evidence
     # The editor's toggle shows from the config read, before the first poll.
-    assert core.index("canEdit=c.canEdit===true;") < core.index("syncReviewAccess();")
+    # Since the core split (BE-0560 unit 4) the review-access sync is a registry dispatch to the
+    # Evidence section, not an import; the ordering this pins (flag set before the sync) is unchanged.
+    # The dispatch goes through the throwing hook() accessor, not an optional call, so a
+    # missing registration fails loudly instead of skipping the sync (PR #2761 review).
+    assert core.index("canEdit=c.canEdit===true;") < core.index("hook('syncReviewAccess')();")
 
 
 def test_a_cloned_step_row_selects_no_step(tmp_path: Path) -> None:
     (evidence,) = _fetch_many(tmp_path, "/serve.evidence.mjs")
     report = (Path(srv.__file__).parents[1] / "templates" / "report.js").read_text(encoding="utf-8")
     # The video overlay clones rows outside any scenario; they dispatch nothing.
-    assert "var scn = row.closest('details.scn'); if(!scn) return;" in report
+    assert (
+        "let scn = row.closest('details.scn'); if(!scn) return;" in report
+    )  # BE-0560 unit 6: `let`, was `var`
     assert "!d.step||!d.scenario)return;" in evidence
 
 
@@ -198,7 +214,10 @@ def test_review_follow_ups_stay_wired(tmp_path: Path) -> None:
         tmp_path, "/serve.evidence.mjs", "/serve.panels.mjs", "/serve.crawl.mjs"
     )
     assert "const fromForm=tri.root===document" in panels
-    assert "$('#ev-bulk-all').addEventListener('change',syncCompare)" in evidence
+    # Since BE-0560 unit 3 the select-all change reaches syncCompare through the screen
+    # root's delegated change listener, not a per-element binding.
+    assert "e.target.closest('#ev-bulk-all')" in evidence and "syncCompare()" in evidence
     # One copy of the crash and flow link strip, shared with the Crawl tab.
     assert "crawlArtifactLinks" in evidence and "function crawlLinks" not in evidence
-    assert "pastbadge.addEventListener('keydown'" in crawl
+    # The badge's keyboard reach likewise rides the Crawl root's delegated keydown.
+    assert "e.target.closest('#crawl-pastbadge')" in crawl and "e.key==='Enter'" in crawl

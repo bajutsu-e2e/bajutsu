@@ -456,8 +456,12 @@ def test_html_highlight_switches_at_the_action_and_row_clicks_seek_just_before_i
     out = html_report("run1", [_passing()])
     # One rule decides both where a row lights up and where a click on it seeks.
     assert "function rowSwitchTime(row)" in out
-    assert "var t = rowSwitchTime(rows[i]);" in out  # inside pickPlayingRow
-    assert "var t = rowSwitchTime(r);" in out  # compact row click
+    assert (
+        "let t = rowSwitchTime(rows[i]);" in out
+    )  # inside pickPlayingRow (BE-0560 unit 6: `let`, was `var`)
+    assert (
+        "let t = rowSwitchTime(r);" in out
+    )  # compact row click (BE-0560 unit 6: `let`, was `var`)
     assert "return isNaN(a) ? t : Math.max(t, a);" in out
     # The playhead is read every animation frame, not only on the coarse `timeupdate` cadence —
     # and from `currentTime`, never a video-frame callback, whose timestamp lags on a recording
@@ -509,7 +513,9 @@ def test_html_shows_step_screenshot_and_tree(tmp_path: Path) -> None:
     # the ◀ N/M ▶ step controls are built below the element list (in JS), and the element filter
     # sits in its own band below the step info (not in the head).
     assert "tv-treenav" in out and "tv-prev" in out and "tv-next" in out
-    assert "tv-pos" in out and "(tvIndex + 1) + '/' + tvScope.length" in out  # the N/M counter
+    assert (
+        "tv-pos" in out and "`${tvIndex + 1}/${tvScope.length}`" in out
+    )  # the N/M counter (BE-0560 unit 6: template literal, was concatenation)
     assert 'class="tv-filter"' in out
 
 

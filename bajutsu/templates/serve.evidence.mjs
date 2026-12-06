@@ -5,12 +5,10 @@
 // only defines, and initEvidence() wires the listeners. Everything here reads stored results: no
 // device, no AI, and no verdict. The comparison and the filters are pure (serve.compare.mjs).
 import {$, esc, getJSON, isFetchError, FETCH_ERROR, wireHistoryList, labelParam,
-  copyShareLink, switchOrg, activeOrg, orgChoices, ALL_LABELS, canEdit} from './serve.core.mjs';
-import {renderRunReport, openTriage} from './serve.panels.mjs';
+  copyShareLink, switchOrg, activeOrg, orgChoices, ALL_LABELS, canEdit, hook, registerHooks} from './serve.core.mjs';
 import {shareQuery} from './serve.share.mjs';
+import {component} from './serve.components.mjs';
 import {compareRuns, filterRuns, runTime, sharedScenarios} from './serve.compare.mjs';
-import {openPastCrawl, crawlArtifactLinks} from './serve.crawl.mjs';
-import {authorOpenAt} from './serve.author.mjs';
 
 const lib={
   kind:'runs',
@@ -24,6 +22,7 @@ const lib={
   review:false,    // per-screen; never remembered, so a page always opens with it off
 };
 let runSel=null,crawlSel=null;
+let paneCtx=null;  // {spot, fs, r, id} or {crawl} from the last action-pane render, for its delegated clicks
 // The last list each poll drew, so an unchanged poll leaves the rows (and their thumbnails) alone.
 let drawnRuns='',drawnCrawls='';
 // The query the address bar holds while this screen is on, which leaves the address bar with the
@@ -101,7 +100,7 @@ function thumbURL(id,path){
 function runRow(r){
   const fs=r.failingStep;
   const thumb=r.thumbnail?`<img loading="lazy" alt="" src="${esc(thumbURL(r.id,r.thumbnail))}">`:'';
-  const badges=(r.evidence||[]).map(k=>`<span class="bj-badge${k==='crash'?' is-fail':''}" data-testid="evidence.badge-${esc(BADGE[k]||k)}">${esc(BADGE[k]||k)}</span>`).join('');
+  const badges=(r.evidence||[]).map(k=>component('evidence-badge').render(k,{label:BADGE[k]||k,testid:'evidence.badge-'+(BADGE[k]||k)})).join('');
   const sum=`${r.passed}/${r.total}${r.notApplicable?' · '+r.notApplicable+' n/a':''}${r.scenarios.length?' · '+esc(r.scenarios.join(', ')):''}`;
   return `<li data-id="${esc(r.id)}" data-ok="${r.ok?1:0}" class="evrow${r.id===lib.selected||r.id===lib.compare?' sel':''}">`
     +`<input type="checkbox" class="rowck" aria-label="select run" data-testid="evidence.history-select" value="${esc(r.id)}">`
@@ -147,7 +146,7 @@ function crawlRow(r){
     +`<input type="checkbox" class="rowck" aria-label="select crawl for deletion" data-testid="evidence.crawl-select" value="${esc(r.id)}">`
     +`<span class="evmain"><span class="evline"><span class="hid">${esc(r.id)}</span></span>`
     +`<span class="hsum">${r.screens} screens · ${r.transitions} transitions${r.crashes?' · '+r.crashes+' crashes':''}</span>`
-    +(r.crashes?'<span class="evbadges"><span class="bj-badge is-fail">crash</span></span>':'')
+    +(r.crashes?`<span class="evbadges">${component('evidence-badge').render('crash')}</span>`:'')
     +`<span class="evtime">${esc(fmtTime(r.id))}</span></span>`
     +`<button type="button" class="rowdel" title="Delete this crawl" aria-label="Delete crawl" data-testid="evidence.crawl-delete">&#128465;</button></li>`;
 }
@@ -201,7 +200,7 @@ function clearFilters(){
 }
 
 // ---- the report ----
-// The report is a shadow root, out of serve.css's reach. Its buttons draw their glyph from CSS and
+// The report is a shadow root, out of reach of the serve CSS layers. Its buttons draw their glyph from CSS and
 // hold no text, because report.js reads a row's first cell as the step number. The video overlay
 // clones step rows, so the buttons are hidden there, where a clone carries no listener.
 const SHARE_CSS='.share-copy{margin-left:.4rem;padding:0 .2rem;font:inherit;font-size:.75rem;cursor:pointer;background:none;border:1px solid transparent;border-radius:4px;opacity:.55;color:inherit}'
@@ -251,7 +250,7 @@ function revealSpot(sh,{scenario,step}){
 function reportOptions(ok){return {ok,readOnly:!reviewOn(),embed:true,triage:false}}
 // `quiet` is for the comparison's best-effort scroll, which no link asked for.
 async function renderReport(host,id,ok,spot,{quiet=false}={}){
-  const sh=await renderRunReport(host,id,reportOptions(ok));
+  const sh=await hook('renderRunReport')(host,id,reportOptions(ok));
   if(!sh)return null;
   addCopyButtons(sh,id);
   if(spot&&!revealSpot(sh,spot)&&!quiet)showShareNotice(host,'The linked scenario or step is not available in this report.');
@@ -293,15 +292,12 @@ function syncReviewAccess(){
   $('#view-evidence').classList.toggle('noedit',!canEdit);
   if(!canEdit&&lib.review){lib.review=false;$('#ev-review').checked=false}
 }
-function kv(pairs){
-  return '<dl class="bj-kv">'+pairs.filter(([,v])=>v!==undefined&&v!==null&&v!=='')
-    .map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(String(v))}</dd>`).join('')+'</dl>';
-}
+function kv(pairs){return component('key-value').render('normal',{pairs})}
 function renderActions(){
   const pane=$('#ev-actions');
   if(lib.kind==='crawls'){renderCrawlActions(pane);return;}
   const r=runById(lib.selected);
-  if(!lib.selected){pane.innerHTML='<div class="empty muted">Pick a run, then a step in its report.</div>';return;}
+  if(!lib.selected){paneCtx=null;pane.innerHTML='<div class="empty muted">Pick a run, then a step in its report.</div>';return;}
   const fs=r&&r.failingStep;
   const spot=lib.spot||(fs&&fs.dir?{scenario:fs.dir,step:fs.step,ok:false}:null);
   let h=`<div class="evact-head">Run</div>`+kv([
@@ -310,9 +306,9 @@ function renderActions(){
   ]);
   if(lib.compare){
     h+=`<div class="evact-head">Comparing</div>`+kv([['with',lib.compare]])
-      +`<div class="evact-btns"><button type="button" class="bj-btn bj-btn-default" id="ev-act-endcompare" data-testid="evidence.end-compare">Back to the report</button></div>`;
+      +`<div class="evact-btns">${component('button-default').render('normal',{label:'Back to the report',action:'end-compare',id:'ev-act-endcompare',testid:'evidence.end-compare'})}</div>`;
     pane.innerHTML=h;
-    $('#ev-act-endcompare').addEventListener('click',()=>openEvidenceRun(lib.selected));
+    paneCtx={};
     return;
   }
   if(spot){
@@ -323,14 +319,14 @@ function renderActions(){
     ]);
   }
   h+='<div class="evact-btns">'
-    +(spot&&!lib.spot?`<button type="button" class="bj-btn bj-btn-default" id="ev-act-goto" data-testid="evidence.goto-failing">Go to the failing step</button>`:'')
-    +`<button type="button" class="bj-btn bj-btn-default" id="ev-act-copy" data-testid="evidence.copy-link">Copy link${spot?' to this step':''}</button>`
-    +(spot?`<button type="button" class="bj-btn bj-btn-default" id="ev-act-author" data-testid="evidence.open-authoring">Open in Authoring</button>`:'')
+    +(spot&&!lib.spot?component('button-default').render('normal',{label:'Go to the failing step',action:'goto-failing',id:'ev-act-goto',testid:'evidence.goto-failing'}):'')
+    +component('button-default').render('normal',{label:'Copy link'+(spot?' to this step':''),action:'copy-link',id:'ev-act-copy',testid:'evidence.copy-link'})
+    +(spot?component('button-default').render('normal',{label:'Open in Authoring',action:'open-authoring',id:'ev-act-author',testid:'evidence.open-authoring'}):'')
     +`<a class="bj-btn bj-btn-default" data-testid="evidence.download" href="/runs/${esc(encodeURIComponent(lib.selected))}/archive.zip" download>Download .zip</a>`
     +'</div>';
   if(reviewOn()){
     h+=`<div class="evact-head">Review</div><div class="subhint">Approve a visual baseline from its row in the report.</div>`;
-    if(r&&!r.ok)h+=`<div class="evact-btns"><button type="button" class="bj-btn bj-btn-primary" id="ev-act-triage" data-testid="evidence.triage">Triage</button></div>`
+    if(r&&!r.ok)h+=`<div class="evact-btns">${component('button-primary').render('normal',{label:'Triage',action:'triage',id:'ev-act-triage',testid:'evidence.triage'})}</div>`
       +'<div class="triagepanel" id="triagepanel" data-testid="evidence.triage-panel" hidden></div>';
   }
   // A step click or a poll redraws the pane; a Triage under way for the same run survives it.
@@ -339,23 +335,7 @@ function renderActions(){
   pane.innerHTML=h;
   pane.dataset.run=lib.selected;
   if(open)pane.querySelector('#triagepanel')?.replaceWith(open);
-  const id=lib.selected;
-  $('#ev-act-copy').addEventListener('click',e=>copyShareLink(e.currentTarget,spot?{run:id,scenario:spot.scenario,step:spot.step}:{run:id}));
-  const goto=$('#ev-act-goto');
-  if(goto)goto.addEventListener('click',()=>{
-    const sh=$('#ev-report .rephost')?.shadowRoot;
-    lib.spot={scenario:spot.scenario,step:spot.step,ok:false};
-    if(sh)revealSpot(sh,spot);
-    setAddress({run:id,scenario:spot.scenario,step:spot.step});
-    renderActions();
-  });
-  const au=$('#ev-act-author');
-  if(au)au.addEventListener('click',()=>authorOpenAt({target:r&&r.target,scenario:scenarioName(spot.scenario),runId:id,step:spot.step}));
-  const tri=$('#ev-act-triage');
-  if(tri)tri.addEventListener('click',async()=>{
-    const m=await getJSON('/runs/'+encodeURIComponent(id)+'/manifest.json',null);
-    openTriage(id,{root:pane,target:r.target||(m&&m.target),scenario:triageSource(fs,m)});
-  });
+  paneCtx={spot,fs,r,id:lib.selected};
 }
 // The file Triage diagnoses. A run of a scenario directory records the directory as `sourceName`,
 // which Triage refuses, so the failing scenario's own file is read from the report, which shows
@@ -392,30 +372,26 @@ async function openCrawl(r){
   const rows=edges.map(e=>{
     const act=e.action&&typeof e.action==='object'?(e.action.label||e.action.id||e.action.kind||JSON.stringify(e.action)):String(e.action||'');
     return `<tr><td>${esc(short(e.src))}</td><td>${esc(act)}</td><td>${esc(short(e.dst))}</td></tr>`;
-  }).join('');
+  });
   rep.innerHTML=`<div class="evcrawl" data-testid="evidence.crawl-map">`
     +`<div class="evcrawl-head">${nodes.length} screens · ${edges.length} transitions · ${(m.crashes||[]).length} crashes${m.stop_reason?' · stopped: '+esc(m.stop_reason):''}</div>`
-    +crawlArtifactLinks(r.id,'crashes','crashes',r.crashFiles)+crawlArtifactLinks(r.id,'flows','flows',r.flowFiles)
+    +hook('crawlArtifactLinks')(r.id,'crashes','crashes',r.crashFiles)+hook('crawlArtifactLinks')(r.id,'flows','flows',r.flowFiles)
     +(shots?`<div class="evscreens">${shots}</div>`:'<div class="empty">No screens recorded.</div>')
-    +(rows?`<table class="bj-table"><thead><tr><th>From</th><th>Operation</th><th>To</th></tr></thead><tbody>${rows}</tbody></table>`:'')
+    +(rows.length?component('table').render('normal',{head:['<th>From</th>','<th>Operation</th>','<th>To</th>'],rows}):'')
     +'</div>';
 }
 function renderCrawlActions(pane){
   const r=lib.crawls.find(x=>x.id===lib.selected);
-  if(!r){pane.innerHTML='<div class="empty muted">Pick a crawl to see its screen map.</div>';return}
+  if(!r){paneCtx=null;pane.innerHTML='<div class="empty muted">Pick a crawl to see its screen map.</div>';return}
   pane.innerHTML=`<div class="evact-head">Crawl</div>`+kv([
     ['crawl',r.id],['screens',r.screens],['transitions',r.transitions],['crashes',r.crashes],
     ['stopped',r.stopReason],['left to explore',r.frontier?r.frontier+' screen'+(r.frontier>1?'s':''):''],
   ])+'<div class="evact-btns">'
-    +`<button type="button" class="bj-btn bj-btn-default" id="ev-act-crawlopen" data-testid="evidence.crawl-open">Open in Crawl</button>`
-    +(r.frontier>0?`<button type="button" class="bj-btn bj-btn-primary evcontinue" id="ev-act-continue" data-testid="evidence.crawl-continue">Continue exploring</button>`:'')
+    +component('button-default').render('normal',{label:'Open in Crawl',action:'crawl-open',id:'ev-act-crawlopen',testid:'evidence.crawl-open'})
+    +(r.frontier>0?component('button-primary').render('normal',{label:'Continue exploring',action:'crawl-continue',id:'ev-act-continue',testid:'evidence.crawl-continue',cls:'evcontinue'}):'')
     +'</div>'
     +(r.frontier>0?'<div class="subhint evcontinue">Continuing runs the crawl again with the Crawl tab’s target and budget.</div>':'');
-  $('#ev-act-crawlopen').addEventListener('click',()=>openPastCrawl(r));
-  const c=$('#ev-act-continue');
-  if(c)c.addEventListener('click',()=>{
-    if(confirm(`Continue exploring crawl ${r.id}? It runs with the Crawl tab’s target and budget.`))openPastCrawl(r,{cont:true});
-  });
+  paneCtx={crawl:r};
 }
 
 // ---- comparison ----
@@ -447,14 +423,15 @@ async function openComparison(x,y,name){
   if(c.error){rep.innerHTML=`<div class="empty" data-testid="evidence.compare-error">${esc(c.error)}</div>`;return;}
   const cell=s=>s?`<span class="dot ${s.ok?'ok':'ng'}"></span>${esc(s.action)} <span class="muted">${s.duration.toFixed(2)}s</span>${s.reason?`<div class="evreason">${esc(s.reason)}</div>`:''}`:'<span class="muted">—</span>';
   const fmtDelta=d=>d===null?'':(d>0?'+':'')+d.toFixed(2)+'s';
-  const rows=c.rows.map(r=>`<tr class="${r.differs?'evdiff':''}" data-step="${esc(r.step)}"><td>${esc(r.step)}</td><td>${cell(r.a)}</td><td>${cell(r.b)}</td><td>${esc(fmtDelta(r.delta))}</td></tr>`).join('');
-  const picker=names.length>1?`<select class="bj-input" id="ev-cmp-scn" data-testid="evidence.compare-scenario">${names.map(n=>`<option${n===c.scenario?' selected':''}>${esc(n)}</option>`).join('')}</select>`:'';
+  const rows=c.rows.map(r=>`<tr class="${r.differs?'evdiff':''}" data-step="${esc(r.step)}"><td>${esc(r.step)}</td><td>${cell(r.a)}</td><td>${cell(r.b)}</td><td>${esc(fmtDelta(r.delta))}</td></tr>`);
+  const picker=names.length>1?component('select').render('normal',{id:'ev-cmp-scn',testid:'evidence.compare-scenario',options:names.map(n=>`<option${n===c.scenario?' selected':''}>${esc(n)}</option>`).join('')}):'';
   rep.innerHTML=`<div class="evcompare" data-testid="evidence.compare-view">`
     +`<div class="evcompare-head"><span>${esc(c.scenario)}</span>${picker}<span class="muted">${c.firstDiff?'first difference at '+esc(c.firstDiff):'every step has the same outcome'}</span></div>`
-    +`<table class="bj-table evcmp-table" data-testid="evidence.compare-table"><thead><tr><th>Step</th><th>${esc(a)}</th><th>${esc(b)}</th><th>Δ duration</th></tr></thead><tbody>${rows}</tbody></table>`
+    +component('table').render('normal',{cls:'evcmp-table',testid:'evidence.compare-table',head:[`<th>Step</th>`,`<th>${esc(a)}</th>`,`<th>${esc(b)}</th>`,'<th>Δ duration</th>'],rows})
     +`<div class="evcompare-reports"><div class="evcmp-rep" id="ev-cmp-a"></div><div class="evcmp-rep" id="ev-cmp-b"></div></div></div>`;
-  // openComparison names the picked scenario in the address.
-  const sel=$('#ev-cmp-scn');if(sel)sel.addEventListener('change',()=>openComparison(a,b,sel.value));
+  // openComparison names the picked scenario in the address. The pair rides on the select for
+  // the delegated change handler in initEvidence.
+  const sel=$('#ev-cmp-scn');if(sel){sel.dataset.a=a;sel.dataset.b=b;}
   // Both reports open scrolled to the first differing step, side by side.
   const spot=c.firstDiff?{scenario:c.scenario,step:c.firstDiff}:{scenario:c.scenario};
   await Promise.all([[a,'#ev-cmp-a'],[b,'#ev-cmp-b']].map(([id,host])=>renderReport($(host),id,(runById(id)||{}).ok,spot,{quiet:true})));
@@ -496,32 +473,77 @@ function bulkControls(kind){
     delBtn:gate($('#ev-bulk-del')),clearBtn:gate($('#ev-bulk-clear'))};
 }
 function initEvidence(){
-  $('#ev-refresh').addEventListener('click',loadEvidence);
-  $('#ev-drill-clear').addEventListener('click',clearDrilldown);
-  document.querySelectorAll('#sidebar .kindtab').forEach(b=>b.addEventListener('click',()=>{
+  // One delegated listener per event type on the screen root (BE-0560 unit 3, rule 4): the
+  // static controls dispatch by id, the filter inputs by their data-filter, and the action
+  // pane's catalog buttons by their data-action against the context the last render captured
+  // in paneCtx. The document listeners below stay per-element: they are document listeners
+  // (the popover's outside-click / Escape close), a rule-4 exception. The report's copy buttons
+  // likewise keep their own listeners: they live in the report embed's shadow root, which is
+  // report.js's machinery, not this screen's rendered markup.
+  const root=$('#view-evidence');
+  root.addEventListener('click',e=>{
+    if(e.target.closest('#ev-refresh')){loadEvidence();return}
+    if(e.target.closest('#ev-drill-clear')){clearDrilldown();return}
+    if(e.target.closest('#ev-filterbtn')){openFilters($('#ev-filtermenu').hidden);return}
+    // A radio fires no change when it is picked again, so its click reads the choice instead.
+    const fi=e.target.closest('#ev-filtermenu input[data-filter]');
+    if(fi&&fi.type==='radio'){toggleFilter(fi);return}
+    if(e.target.closest('#ev-filterclear')){clearFilters();return}
+    if(e.target.closest('#ev-bulk-clear')){syncCompare();return}
+    if(e.target.closest('#ev-compare')){const [a,b]=ticked();if(a&&b)openComparison(a,b);return}
+    const act=e.target.closest('[data-action]');
+    if(!act)return;
+    const a=act.dataset.action,ctx=paneCtx||{};
+    if(a==='end-compare')openEvidenceRun(lib.selected);
+    else if(a==='copy-link'){const {spot,id}=ctx;copyShareLink(act,spot?{run:id,scenario:spot.scenario,step:spot.step}:{run:id});}
+    else if(a==='goto-failing'){
+      const {spot,id}=ctx,sh=$('#ev-report .rephost')?.shadowRoot;
+      lib.spot={scenario:spot.scenario,step:spot.step,ok:false};
+      if(sh)revealSpot(sh,spot);
+      setAddress({run:id,scenario:spot.scenario,step:spot.step});
+      renderActions();
+    }
+    else if(a==='open-authoring'){const {spot,r,id}=ctx;hook('authorOpenAt')({target:r&&r.target,scenario:scenarioName(spot.scenario),runId:id,step:spot.step});}
+    else if(a==='triage'){
+      const {r,fs,id}=ctx;
+      (async()=>{const m=await getJSON('/runs/'+encodeURIComponent(id)+'/manifest.json',null);
+        hook('openTriage')(id,{root:$('#ev-actions'),target:r.target||(m&&m.target),scenario:triageSource(fs,m)});})();
+    }
+    else if(a==='crawl-open')hook('openPastCrawl')(ctx.crawl);
+    else if(a==='crawl-continue'){const r=ctx.crawl;
+      if(confirm(`Continue exploring crawl ${r.id}? It runs with the Crawl tab’s target and budget.`))hook('openPastCrawl')(r,{cont:true});}
+  });
+  root.addEventListener('change',e=>{
+    const fi=e.target.closest('#ev-filtermenu input[data-filter]');
+    if(fi&&fi.type==='checkbox'){toggleFilter(fi);return}
+    if(e.target.closest('#ev-review')){
+      lib.review=e.target.checked&&canEdit;
+      $('#view-evidence').classList.toggle('reviewing',lib.review);
+      // Approve sits in the report, so the open report is drawn again under the new mode.
+      if(lib.selected&&lib.kind==='runs'&&!lib.compare)openEvidenceRun(lib.selected,{spot:lib.spot});
+      else renderActions();
+      return;
+    }
+    if(e.target.closest('#ev-cmp-scn')){const sel=e.target.closest('#ev-cmp-scn');openComparison(sel.dataset.a,sel.dataset.b,sel.value);return}
+    if(e.target.closest('#ev-list .rowck')||e.target.closest('#ev-bulk-all'))syncCompare();
+  });
+  root.addEventListener('input',e=>{
+    if(!e.target.closest('#ev-search'))return;
+    lib.filter.q=e.target.value;if(lib.kind==='runs')renderRuns();else renderCrawls();
+  });
+  // The kind tabs sit in the shared sidebar, outside the screen root; one delegated listener
+  // there serves the two of them.
+  $('#sidebar').addEventListener('click',e=>{
+    const b=e.target.closest('.kindtab');if(!b)return;
     setKind(b.dataset.kind);lib.selected=null;lib.compare=null;lib.spot=null;
     // A crawl has no share URL, so the run the address named leaves with the run list.
     address='';syncShareAddress('evidence');
     $('#ev-report').innerHTML=`<div class="empty">Pick a ${b.dataset.kind==='runs'?'run to read its report':'crawl to see its screen map'} here.</div>`;
     renderActions();
-  }));
-  // The popover opens on the button, and closes on an outside click or Escape. A radio fires no
-  // change when it is picked again, so its click reads the choice instead.
-  $('#ev-filterbtn').addEventListener('click',()=>openFilters($('#ev-filtermenu').hidden));
-  $('#ev-filtermenu').addEventListener('click',e=>{const i=e.target.closest('input[data-filter]');if(i&&i.type==='radio')toggleFilter(i)});
-  $('#ev-filtermenu').addEventListener('change',e=>{const i=e.target.closest('input[data-filter]');if(i&&i.type==='checkbox')toggleFilter(i)});
-  $('#ev-filterclear').addEventListener('click',clearFilters);
+  });
   document.addEventListener('click',e=>{if(!e.target.closest('#ev-filterpop'))closeFilters()});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#ev-filtermenu').hidden){closeFilters();$('#ev-filterbtn').focus()}});
   syncFilterCount();
-  $('#ev-search').addEventListener('input',e=>{lib.filter.q=e.target.value;if(lib.kind==='runs')renderRuns();else renderCrawls()});
-  $('#ev-review').addEventListener('change',e=>{
-    lib.review=e.target.checked&&canEdit;
-    $('#view-evidence').classList.toggle('reviewing',lib.review);
-    // Approve sits in the report, so the open report is drawn again under the new mode.
-    if(lib.selected&&lib.kind==='runs'&&!lib.compare)openEvidenceRun(lib.selected,{spot:lib.spot});
-    else renderActions();
-  });
   runSel=wireHistoryList({
     list:$('#ev-list'), noun:'run', reload:loadEvidence,
     onOpen:li=>{
@@ -535,16 +557,13 @@ function initEvidence(){
     onOpen:li=>{const r=lib.crawls.find(x=>x.id===li.dataset.id);if(r)openCrawl(r)},
     ...bulkControls('crawls'),
   });
-  $('#ev-list').addEventListener('change',e=>{if(e.target.closest('.rowck'))syncCompare()});
-  $('#ev-bulk-clear').addEventListener('click',syncCompare);
-  // select all ticks rows programmatically, which fires no change on them, so Compare re-reads here.
-  $('#ev-bulk-all').addEventListener('change',syncCompare);
-  $('#ev-compare').addEventListener('click',()=>{const [a,b]=ticked();if(a&&b)openComparison(a,b)});
-  $('#ev-report').addEventListener('bajutsu:step-select',onStepSelect);
+  root.addEventListener('bajutsu:step-select',onStepSelect);
   // Polled like the other history lists, but only while this screen is on.
   setInterval(()=>{if(!$('#view-evidence').hidden)loadEvidence()},4000);
 }
 
 // Open the list a ?kind= link names (before any run is chosen).
 function showKind(kind){setKind(kind);syncShareAddress('evidence')}
+registerHooks({loadEvidence, syncShareAddress, syncReviewAccess, followShareLink});
+
 export {showKind, loadEvidence, initEvidence, holdShareAddress, syncShareAddress, followShareLink, setDrilldown, syncReviewAccess};

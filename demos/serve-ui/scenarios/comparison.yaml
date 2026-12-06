@@ -1,0 +1,31 @@
+# Comparison (BE-0554) — two runs of one scenario fingerprint, compared step by step in the
+# evidence library. Driven off the committed runs under fixtures/crawl-runs: one passed
+# (20250102-000000) and one that fails at its second step (20250103-000000), the same pair the
+# evidence scenario ticks in the list. Here the pair is opened through its share URL, so the
+# comparison surface is asserted on its own: the view, its step table, the scenario picker
+# staying absent for a single shared scenario, and the way back to the one run's report.
+# Deterministic and AI-free.
+description: >-
+  Comparison — a share URL naming two runs of one scenario opens their step-by-step
+  comparison, and ending the comparison returns to the first run's report.
+scenarios:
+  - name: a comparison URL opens the step-by-step comparison
+    description: Follow a URL naming the passed and the failed run of one fingerprint.
+    steps:
+      - navigate: /?tab=evidence&run=20250102-000000&compare=20250103-000000
+      - wait: { for: { id: evidence.compare-table }, timeout: 10 }
+    expect:
+      - label: { sel: { id: evidence.compare-view }, contains: "first difference at main-1" }
+      - label: { sel: { id: evidence.compare-table }, contains: "Card number field not found" }
+      - exists: { id: evidence.end-compare }
+
+  - name: ending the comparison returns to the run report
+    description: Open the comparison, then go back to the first run's own report.
+    steps:
+      - navigate: /?tab=evidence&run=20250102-000000&compare=20250103-000000
+      - wait: { for: { id: evidence.compare-table }, timeout: 10 }
+      - tap: { id: evidence.end-compare }
+      - wait: { for: { id: report.download }, timeout: 10 }
+    expect:
+      - exists: { id: evidence.compare-table, negate: true }
+      - exists: { id: evidence.download }

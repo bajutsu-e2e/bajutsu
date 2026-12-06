@@ -1,0 +1,29 @@
+# Orgs page (BE-0375) — the Orgs entry of Admin is offered where /api/orgs answers with a
+# list: an admin on a database-backed deployment. The dogfood's inner serve has a repository
+# (the local file store), so /api/orgs answers with the sign-in fallback org and the entry is
+# offered with exactly that one reserved row. The roster surfaces themselves (orgs.host,
+# orgs.add-submit, orgs.row) are pinned by tests/serve/test_http_orgs_ui.py against the served
+# markup and module. Deterministic and AI-free.
+description: >-
+  Orgs — on the dogfood serve, Admin offers the Orgs entry, and the roster holds only the
+  sign-in fallback org.
+scenarios:
+  - name: admin offers the orgs entry with the fallback org
+    description: Open Admin from the Run screen; Server is shown, the Orgs entry is offered, and opening it lists the default sign-in fallback org.
+    steps:
+      - wait: { for: { id: view.evidence }, timeout: 10 }
+      - tap: { id: nav.run }
+      - wait: { for: { id: view.replay }, timeout: 5 }
+      - tap: { id: nav.admin }
+      - wait: { for: { id: view.admin }, timeout: 5 }
+      - assert:
+          - exists: { id: admin.panel-server }
+          - exists: { id: admin.tab-orgs }
+      - tap: { id: admin.tab-orgs }
+      - wait: { for: { id: admin.panel-orgs }, timeout: 5 }
+      - wait: { for: { id: orgs.row }, timeout: 10 }
+      - assert:
+          - exists: { id: orgs.add-submit }
+          - label: { sel: { id: orgs.slug }, contains: "default" }
+    expect:
+      - exists: { id: view.admin }

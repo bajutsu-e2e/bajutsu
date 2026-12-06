@@ -67,8 +67,11 @@ def test_the_drilldown_is_reachable_by_keyboard(tmp_path: Path) -> None:
     text = _fetch(tmp_path, "/serve.metrics.mjs")
     # Plain <tr> elements with a click listener were unreachable without a pointer (#1720). The
     # control is a real button in the name cell, so Enter and Space come from the platform.
-    assert 'data-testid="metrics.open"' in text
-    assert '<button type="button" class="mopen"' in text
+    # Since BE-0560 unit 2 the button is the catalog's link button (its render emits the real
+    # <button> with the data-testid), carrying the view's .mopen class as the component's
+    # per-view extra class.
+    assert "component('link-button')" in text
+    assert "cls:'mopen'" in text and "testid:'metrics.open'" in text
 
 
 def test_the_row_keeps_its_table_semantics(tmp_path: Path) -> None:

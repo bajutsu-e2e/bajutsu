@@ -2,7 +2,8 @@
 // A serve.*.mjs section module (BE-0247). It reads the token list from /api/design-tokens and
 // paints every token with the var() the active appearance mode resolves, so switching between
 // Light and Dark restyles the page. It needs no bound config.
-import {$, getJSON, esc} from './serve.core.mjs';
+import {$, getJSON, registerHooks} from './serve.core.mjs';
+import {esc} from './serve.pure.mjs';
 import {CATALOG, GROUPS} from './serve.components.mjs';
 
 // Status tokens shown as the pill pairs the UI uses: a fill and the text color placed on it.
@@ -59,5 +60,7 @@ async function loadDesign(){
   parts.push(`<h1 class="ds-h1">Components</h1>`,componentSections());
   root.innerHTML=parts.join('');
 }
+
+registerHooks({loadDesign});
 
 export {loadDesign};

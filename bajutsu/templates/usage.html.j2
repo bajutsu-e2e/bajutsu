@@ -28,18 +28,12 @@
 .totals { display: flex; flex-wrap: wrap; gap: 1.5rem; margin: 0 0 .5rem; }
 .totals .metric { min-width: 7rem; }
 .totals .val { font-size: 1.4rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-.totals .lbl { color: #59636e; font-size: .85rem; }
-.unpriced { color: #59636e; }
-.tag.unpriced { background: #f6f8fa; }
+.totals .lbl { color: var(--mut, #59636e); font-size: .85rem; }
+.unpriced { color: var(--mut, #59636e); }
+.tag.unpriced { background: var(--bg2, #f6f8fa); }
 .trend { width: 100%; height: 120px; }
-.trend polyline { fill: none; stroke: #1a7f37; stroke-width: 2; }
-.trend .axis { stroke: #d0d7de; stroke-width: 1; }
-@media (prefers-color-scheme: dark) {
-  .lbl, .unpriced { color: #8d96a0; }
-  .tag.unpriced { background: #30363d; }
-  .trend .axis { stroke: #484f58; }
-  .trend polyline { stroke: #3fb950; }
-}
+.trend polyline { fill: none; stroke: var(--ok, #1a7f37); stroke-width: 2; }
+.trend .axis { stroke: var(--line, #d0d7de); stroke-width: 1; }
 </style>
 </head>
 <body>

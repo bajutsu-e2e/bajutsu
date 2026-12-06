@@ -7,12 +7,10 @@
 import {
   $, esc, getJSON, isFetchError, FETCH_ERROR, postJSON, setStatus, setBusy, streamJob, cancelJob, appendLine, startJob,
   openModal, closeModal, showView, renderGradeBadge, setCfgName, closeFs, loadShared, loadScenarios, loadSims, refreshLegGate,
-  state, scnFiles, aiAvailable,
+  state, scnFiles, aiAvailable, hook, registerHooks,
   restoreRun, purgeRun, retentionDays, labelParam, loadLabels, setLabelChoice, copyShareLink,
 } from './serve.core.mjs';
-import {replayCodegen} from './serve.author.mjs';
-import {fanOut, dispatchRunSet} from './serve.runset.mjs';
-import {loadEvidence, followShareLink} from './serve.evidence.mjs';
+import {component} from './serve.components.mjs';
 
 // ---- Record: author a scenario from a goal ----
 async function recDone(j){
@@ -174,15 +172,8 @@ async function loadStoredBinaries(){
 function initRunBinary(){
   if(!$('#run-binary'))return;
   wireFileZone($('#run-binary-pick'),$('#run-binary-file'),$('#run-binary-drop'),chooseRunBinary);
-  // A target whose platform takes no binary puts the field out of play, so the choice must not
-  // survive the switch: it would otherwise hold #rebuild disabled with nothing on screen saying why.
-  // The check waits a task: syncPlatform's own change listener, registered after this one, is what
-  // hides the field, and a microtask would land between the two listeners on a user-dispatched event.
-  $('#target').addEventListener('change',()=>setTimeout(()=>{if(getComputedStyle($('#run-binary')).display==='none')clearRunBinary();},0));
-  $('#run-binary-stored').addEventListener('change',e=>{
-    runBinary.sha=e.target.value||null;
-    runBinaryStatus(runBinary.sha?'Using the stored binary '+runBinary.sha.slice(0,12)+'…':'',runBinary.sha?'ok':'');
-  });
+  // The stored-binary pick and the target switch that stands it down are wired by the Replay
+  // root's delegated change listener in initPanels (BE-0560 unit 3).
   loadStoredBinaries();
 }
 // ---- Add a scenario file, or a .zip of scenarios, straight into the open target's scope (BE-0340)
@@ -313,7 +304,7 @@ function runDone(j){
 function openRunInEvidence(){
   const id=$('#run-open-evidence').dataset.run;if(!id)return;
   showView('evidence');
-  followShareLink({run:id,scenario:null,step:null,org:null,compare:null});
+  hook('followShareLink')({run:id,scenario:null,step:null,org:null,compare:null});
 }
 // Show a run's report inline (no iframe): render report.html into a shadow root so its CSS/JS stay
 // isolated, plus an "open full report ↗" link to view it as its own page. report.js is root-aware
@@ -336,7 +327,7 @@ async function renderRunReport(rep,id,{ok,readOnly=false,embed=false,triage=!rea
   // Offer "Triage" only on a failed run — the "why did this fail?" Replay asks right where the red
   // report is (BE-0147). A passed run has nothing to diagnose.
   const offerTriage=ok===false&&triage;
-  const triageBtn=offerTriage?`<button class="repbtn" id="triagebtn" data-testid="replay.triage">🔧 Triage</button>`:'';
+  const triageBtn=offerTriage?component('button-primary').render('normal',{label:'🔧 Triage',id:'triagebtn',testid:'replay.triage',cls:'repbtn'}):'';
   // The triage panel's ids are singletons, so a read-only copy must not duplicate them.
   const triagePanel=offerTriage?'<div class="triagepanel" id="triagepanel" data-testid="replay.triage-panel" hidden></div>':'';
   // Replay's #report IS its tiled panel, so the drag grip (.tile-grip) and size readout (.tile-size)
@@ -345,7 +336,7 @@ async function renderRunReport(rep,id,{ok,readOnly=false,embed=false,triage=!rea
   // un-draggable. Detach and re-attach them around the rewrite. (Record's #rec-report is nested inside
   // its gripped panel, so it has none of these and this is a no-op there.)
   const gripped=[...rep.querySelectorAll(':scope>.tile-grip,:scope>.tile-size')];
-  rep.innerHTML=`<div class="repbar"><a class="repdl" data-testid="report.download" href="/runs/${esc(id)}/archive.zip" download>⬇ download .zip</a><a class="repopen" href="/runs/${esc(id)}/report.html" target="_blank" rel="noopener">open full report ↗</a><button type="button" class="repbtn repcopy" data-testid="report.copy-link">Copy link</button>${triageBtn}</div>${triagePanel}<div class="rephost"></div>`;
+  rep.innerHTML=`<div class="repbar"><a class="repdl" data-testid="report.download" href="/runs/${esc(id)}/archive.zip" download>⬇ download .zip</a><a class="repopen" href="/runs/${esc(id)}/report.html" target="_blank" rel="noopener">open full report ↗</a>${component('button-default').render('normal',{label:'Copy link',testid:'report.copy-link',cls:'repbtn repcopy'})}${triageBtn}</div>${triagePanel}<div class="rephost"></div>`;
   gripped.forEach(el=>rep.appendChild(el));
   if(offerTriage)$('#triagebtn').addEventListener('click',()=>openTriage(id));
   rep.querySelector('.repcopy').addEventListener('click',e=>copyShareLink(e.currentTarget,{run:id}));
@@ -356,7 +347,7 @@ async function renderRunReport(rep,id,{ok,readOnly=false,embed=false,triage=!rea
     if(!res.ok){
       // One message for a missing run and another org's run, so a URL reveals neither (BE-0544).
       const gone=res.status===404||res.status===403;
-      host.innerHTML=`<div class="empty" data-testid="report.error">${gone?'Run not found.':'report unavailable'}</div>`;
+      host.innerHTML=component('empty-state').render('normal',{testid:'report.error',text:gone?'Run not found.':'report unavailable'});
       if(gone)rep.querySelectorAll('.repbar>*').forEach(el=>el.remove());
       return null;
     }
@@ -444,7 +435,7 @@ function openTriage(id,ctx={}){
   const panel=tq('#triagepanel');panel.hidden=false;
   panel.innerHTML=`<div class="triagebar"><span class="triagetitle">Triage</span>`
     +`<label class="triage-aiopt" title="Diagnose with Claude instead of the built-in rules"><input type="checkbox" id="triage-ai" data-testid="replay.triage-ai"${aiAvailable?'':' disabled'}> Claude</label>`
-    +`<button class="repbtn" id="triage-go" data-idle="Diagnose" data-testid="replay.triage-go">Diagnose</button>`
+    +component('button-primary').render('normal',{label:'Diagnose',id:'triage-go',idle:'Diagnose',testid:'replay.triage-go',cls:'repbtn'})
     +`<button class="stop" id="triage-stop" data-testid="replay.triage-stop" hidden>Stop</button></div>`
     +`<pre class="triagelog" id="triage-log" data-testid="replay.triage-log" hidden></pre>`
     +`<div class="triageresult" id="triage-result" data-testid="replay.triage-result"></div>`;
@@ -494,8 +485,8 @@ function renderTriage(id,target,scenario,d){
   const ap=d.apply,hasFix=!!(d.fix&&ap&&ap.count>0);
   if(hasFix){
     h+=`<div class="triagefix">${esc(d.fix.summary)}</div><pre class="triagediff">${esc(ap.diff)}</pre>`
-      +`<div class="triageactions"><button class="repbtn" id="triage-apply" data-testid="replay.triage-apply">Apply fix</button>`
-      +`<button class="repbtn" id="triage-applyrun" data-testid="replay.triage-applyrun">Apply &amp; re-run</button>`
+      +`<div class="triageactions">${component('button-primary').render('normal',{label:'Apply fix',id:'triage-apply',testid:'replay.triage-apply',cls:'repbtn'})}`
+      +component('button-primary').render('normal',{label:'Apply & re-run',id:'triage-applyrun',testid:'replay.triage-applyrun',cls:'repbtn'})
       +`<span class="status" id="triage-applystatus"></span></div>`;
   }else if(d.fix){
     h+=`<div class="triagefix muted">${esc(d.fix.summary)} — not found in the current scenario source, nothing to apply.</div>`;
@@ -583,8 +574,8 @@ async function loadTrash(){
   const note=$('#trash-note');if(note)note.textContent=trashHeaderNote();
   const runs=await getJSON('/api/runs/trash',null);
   if(!runs){list.innerHTML='<li class="muted">trash unavailable</li>';return}
-  if(!runs.length){list.innerHTML='<li class="muted" data-testid="trash.empty">Trash is empty</li>';return}
-  list.innerHTML=runs.map(r=>`<li data-id="${esc(r.id)}" data-testid="trash.item"><span class="hid">${esc(r.id)}</span><span class="hsum">deleted ${esc(fmtDeletedAt(r.deletedAt))}</span><span class="trashacts"><button type="button" class="bj-btn bj-btn-default" data-act="restore" data-testid="trash.restore">Restore</button><button type="button" class="bj-btn bj-btn-danger" data-act="purge" data-testid="trash.purge">Delete forever</button></span></li>`).join('');
+  if(!runs.length){list.innerHTML=`<li>${component('empty-state').render('normal',{testid:'trash.empty',text:'Trash is empty'})}</li>`;return}
+  list.innerHTML=runs.map(r=>`<li data-id="${esc(r.id)}" data-testid="trash.item"><span class="hid">${esc(r.id)}</span><span class="hsum">deleted ${esc(fmtDeletedAt(r.deletedAt))}</span><span class="trashacts">${component('button-default').render('normal',{label:'Restore',action:'restore',testid:'trash.restore'})}${component('button-danger').render('normal',{label:'Delete forever',action:'purge',testid:'trash.purge'})}</span></li>`).join('');
 }
 async function restoreTrashRun(id){
   const d=await restoreRun(id);
@@ -810,8 +801,7 @@ function initPanels(){
   const labelsw=$('#labelsw');
   if(labelsw)labelsw.addEventListener('change',e=>onLabelChange(e.target.value));
   // Record.
-  $('#rec-simrefresh').addEventListener('click',loadSims);
-  $('#rec-go').addEventListener('click',async()=>{
+  const startRecord=async()=>{
     const goal=$('#rec-goal').value.trim();
     if(!goal){setStatus($('#rec-status'),'enter a goal first','ng');return}
     // Record's own pane clearing (the shared start skeleton lives in startJob). Clear any prior
@@ -834,19 +824,12 @@ function initPanels(){
         headed:$('#rec-headed').checked||undefined},
       onStart:d=>{state.recPath=d.path;state.recJobId=d.jobId;},
       onLog:line=>appendLine($('#rec-out'),line),onDone:recDone,onHuman:onHandoffRequest});
-  });
-  $('#rec-stop').addEventListener('click',()=>cancelJob(state.recJobId,$('#rec-stop')));
-  $('#rec-yaml').addEventListener('input',syncRecActions);
-  $('#rec-handoff-value').addEventListener('input',syncHandoffSend);
-  $('#rec-handoff-value').addEventListener('keydown',e=>{if(e.key==='Enter'&&!$('#rec-handoff-send').disabled)$('#rec-handoff-send').click();});
-  $('#rec-handoff-send').addEventListener('click',()=>{const v=$('#rec-handoff-value').value.trim();if(!v)return;sendHandoff({values:[v]});});
-  $('#rec-handoff-acted').addEventListener('click',()=>sendHandoff({acted:true}));
-  $('#rec-handoff-cancel').addEventListener('click',()=>sendHandoff({cancelled:true}));
+  };
   // Run the current scenario in place, without switching to Replay. Persist the YAML first (creating
   // the file for hand-pasted YAML; a parse error means it isn't runnable, so it's surfaced and Run
   // stops), then start a normal run: the live log streams to the Progress console (like Generate) and
   // only the final report lands in the dismissable Run-result pane.
-  $('#rec-run').addEventListener('click',async()=>{
+  const startRecRun=async()=>{
     const yaml=$('#rec-yaml').value;
     if(!yaml.trim())return;
     if(state.recRunPoll)state.recRunPoll.close();
@@ -870,12 +853,8 @@ function initPanels(){
     state.recRunJobId=jobId;
     state.recRunPoll=streamJob(jobId,line=>appendLine($('#rec-out'),line),recRunDone,null,
       n=>{const el=$('#rec-runstatus');if(el)setStatus(el,n||'',n?'ng':'run')});
-  });
-  $('#rec-runstop').addEventListener('click',()=>cancelJob(state.recRunJobId,$('#rec-runstop')));
-  // Dismiss the Run-result pane with its X. A run in progress keeps going (Stop lives on the Generated
-  // scenario panel) and the pane reappears on the next Run.
-  $('#rec-runclose').addEventListener('click',hideReportPanel);
-  $('#rec-save').addEventListener('click',async()=>{
+  };
+  const saveRecYaml=async()=>{
     if(!$('#rec-yaml').value.trim())return;
     $('#rec-save').disabled=true;$('#rec-save').textContent='Saving…';
     const r=await fetch('/api/scenario',{method:'POST',headers:{'Content-Type':'application/json'},
@@ -884,20 +863,12 @@ function initPanels(){
     $('#rec-save').textContent='Save';$('#rec-save').disabled=false;
     if(d.error){setStatus($('#rec-status'),d.error,'ng')}
     else{state.recPath=d.path;$('#rec-yamlinfo').textContent=state.recPath.split('/').pop();setStatus($('#rec-status'),'saved ✓','ok');loadScenarios();refreshLegGate()}
-  });
+  };
   // Replay.
-  $('#scn').addEventListener('change',()=>{showInfo();replayAudit();replayCodegen.reset();});
-  $('#viewscn').addEventListener('click',openScnView);
   wireFileZone($('#replay-upload-pick'),$('#replay-upload-file'),$('#replay-upload-drop'),chooseReplayUpload);
   initRunBinary();
-  $('#run-open-evidence').addEventListener('click',openRunInEvidence);
-  $('#scnviewclose').addEventListener('click',closeScnView);
-  $('#scnview-structured').addEventListener('click',()=>scnViewMode(false));
-  $('#scnview-raw').addEventListener('click',()=>scnViewMode(true));
-  $('#scnviewmodal').addEventListener('click',e=>{if(e.target===$('#scnviewmodal'))closeScnView()});
-  $('#simrefresh').addEventListener('click',loadSims);
-  $('#go').addEventListener('click',async()=>{
-    if(fanOut())return dispatchRunSet();  // the server routes each job by platform (BE-0484)
+  const startReplayRun=async()=>{
+    if(hook('fanOut')())return hook('dispatchRunSet')();  // the server routes each job by platform (BE-0484)
     // A binary still hashing or uploading is not yet named by the run, so starting now would run
     // against the bound build without saying so.
     if(runBinaryBusy){setStatus($('#status'),'the binary is still uploading — try again once it finishes','ng');return;}
@@ -912,30 +883,105 @@ function initPanels(){
         systemAlertHandling:$('#nodismiss').checked?false:undefined,...runBinaryOverride()},
       onStart:d=>{state.runJobId=d.jobId;clearRunBinary();},
       onLog:line=>appendLine($('#out'),line),onDone:runDone});
+  };
+  // Record and Replay (BE-0560 unit 3, rule 4): one delegated listener per event type on each
+  // screen root, dispatching on the control's id, instead of a binding per control. The two
+  // modals Record/Replay own (the human handoff and the scenario viewer) are their own roots
+  // outside the <main> views, so each takes the same delegated shape. Exceptions that stay
+  // per-element: wireFileZone's zones (drag/drop is rule 4's drag case, and the hidden file
+  // input's change is part of that zone contract), the report bar's Triage / Copy-link buttons
+  // and the triage panel's own buttons (renderRunReport/openTriage re-render them per report
+  // and the panel also lives in the Evidence root — shared report infrastructure), the
+  // document-level bajutsu:theme listener, and the topbar's label switcher above (no screen
+  // root owns it).
+  $('#view-record').addEventListener('click',e=>{
+    if(e.target.closest('#rec-simrefresh')){loadSims();return}
+    if(e.target.closest('#rec-go')){startRecord();return}
+    if(e.target.closest('#rec-stop')){cancelJob(state.recJobId,$('#rec-stop'));return}
+    if(e.target.closest('#rec-run')){startRecRun();return}
+    if(e.target.closest('#rec-runstop')){cancelJob(state.recRunJobId,$('#rec-runstop'));return}
+    // Dismiss the Run-result pane with its X. A run in progress keeps going (Stop lives on the
+    // Generated scenario panel) and the pane reappears on the next Run.
+    if(e.target.closest('#rec-runclose')){hideReportPanel();return}
+    if(e.target.closest('#rec-save')){saveRecYaml();return}
   });
-  $('#stop').addEventListener('click',()=>cancelJob(state.runJobId,$('#stop')));
-  // Trash view (BE-0239): refresh + delegated Restore / Delete-forever on the stable list.
-  $('#trash-refresh').addEventListener('click',loadTrash);
-  $('#trash-list').addEventListener('click',e=>{
-    const li=e.target.closest('li[data-id]');if(!li)return;
-    const act=e.target.closest('button[data-act]');if(!act)return;
-    if(act.dataset.act==='restore')restoreTrashRun(li.dataset.id);
-    else if(act.dataset.act==='purge')purgeTrashRun(li.dataset.id);
+  $('#view-record').addEventListener('input',e=>{
+    if(e.target.closest('#rec-yaml'))syncRecActions();
   });
-  $('#stats-refresh').addEventListener('click',loadStats);
-  $('#flaky-refresh').addEventListener('click',loadFlaky);
-  $('#usage-refresh').addEventListener('click',loadUsage);
-  $('#cov-go').addEventListener('click',loadCoverage);
-  $('#cov-target').addEventListener('change',loadCoverageRuns);
+  const handoff=$('#rec-handoffmodal');
+  handoff.addEventListener('click',e=>{
+    if(e.target.closest('#rec-handoff-send')){const v=$('#rec-handoff-value').value.trim();if(v)sendHandoff({values:[v]});return}
+    if(e.target.closest('#rec-handoff-acted')){sendHandoff({acted:true});return}
+    if(e.target.closest('#rec-handoff-cancel')){sendHandoff({cancelled:true});return}
+  });
+  handoff.addEventListener('input',e=>{
+    if(e.target.closest('#rec-handoff-value'))syncHandoffSend();
+  });
+  handoff.addEventListener('keydown',e=>{
+    if(e.target.closest('#rec-handoff-value')&&e.key==='Enter'&&!$('#rec-handoff-send').disabled)$('#rec-handoff-send').click();
+  });
+  $('#view-replay').addEventListener('click',e=>{
+    if(e.target.closest('#viewscn')){openScnView();return}
+    if(e.target.closest('#run-open-evidence')){openRunInEvidence();return}
+    if(e.target.closest('#simrefresh')){loadSims();return}
+    if(e.target.closest('#go')){startReplayRun();return}
+    if(e.target.closest('#stop')){cancelJob(state.runJobId,$('#stop'));return}
+  });
+  $('#view-replay').addEventListener('change',e=>{
+    if(e.target.closest('#scn')){showInfo();replayAudit();hook('replayCodegen').reset();return}
+    // A target whose platform takes no binary puts the field out of play, so the choice must not
+    // survive the switch: it would otherwise hold #rebuild disabled with nothing on screen
+    // saying why. The check waits a task: syncPlatform's own change listener on #target is what
+    // hides the field, and a microtask would land between the two on a user-dispatched event.
+    if(e.target.closest('#target')){setTimeout(()=>{if(getComputedStyle($('#run-binary')).display==='none')clearRunBinary();},0);return}
+    if(e.target.closest('#run-binary-stored')){
+      runBinary.sha=e.target.value||null;
+      runBinaryStatus(runBinary.sha?'Using the stored binary '+runBinary.sha.slice(0,12)+'…':'',runBinary.sha?'ok':'');
+    }
+  });
+  $('#scnviewmodal').addEventListener('click',e=>{
+    if(e.target.closest('#scnviewclose')){closeScnView();return}
+    if(e.target.closest('#scnview-structured')){scnViewMode(false);return}
+    if(e.target.closest('#scnview-raw')){scnViewMode(true);return}
+    if(e.target===$('#scnviewmodal'))closeScnView();
+  });
+  // Trash, Stats, Flaky, Usage, and Coverage (BE-0560 unit 3, rule 4): one delegated listener
+  // per screen root instead of a binding per control. The roots' static controls dispatch by id;
+  // the Trash rows' catalog buttons dispatch on their data-action. The Comparison panel inside
+  // the Insights root is serve.metrics.mjs's own root and delegation, so its refresh is ignored
+  // here and handled there.
+  $('#view-trash').addEventListener('click',e=>{
+    if(e.target.closest('#trash-refresh')){loadTrash();return}
+    const act=e.target.closest('[data-action]');if(!act)return;
+    const li=act.closest('li[data-id]');if(!li)return;
+    if(act.dataset.action==='restore')restoreTrashRun(li.dataset.id);
+    else if(act.dataset.action==='purge')purgeTrashRun(li.dataset.id);
+  });
+  $('#view-insights').addEventListener('click',e=>{
+    const btn=e.target.closest('button');if(!btn)return;
+    if(btn.id==='stats-refresh')loadStats();
+    else if(btn.id==='flaky-refresh')loadFlaky();
+    else if(btn.id==='usage-refresh')loadUsage();
+    else if(btn.id==='cov-go')loadCoverage();
+  });
+  $('#view-insights').addEventListener('change',e=>{
+    if(e.target.id==='cov-target')loadCoverageRuns();
+  });
   // Upload & compose file zones (BE-0073 bundle upload, BE-0268 compose-from-artifacts). Both go
   // through wireFileZone; every element may be absent in a hosted deployment, so each binding self-guards.
   wireFileZone($('#up-pick'),$('#up-file'),$('#up-drop'),chooseUploadConfig);
   COMPOSE_KINDS.forEach(kind=>{
     wireFileZone(
       $('#cmp-'+kind+'-pick'),$('#cmp-'+kind+'-file'),$('#cmp-'+kind+'-drop'),f=>chooseArtifact(kind,f));
-    const clr=$('#cmp-'+kind+'-clear');if(clr)clr.addEventListener('click',()=>clearComposeZone(kind));
   });
-  const cmpRun=$('#cmp-run');if(cmpRun)cmpRun.addEventListener('click',composeAndLoad);
+  // The compose zones' Clear buttons and the Compose & load button dispatch from the Config
+  // panel root (BE-0560 unit 3); the zones' pick/drop wiring stays in wireFileZone above.
+  const cfgPanel=$('#setpanel-config');
+  if(cfgPanel)cfgPanel.addEventListener('click',e=>{
+    if(e.target.closest('#cmp-run')){composeAndLoad();return}
+    const clr=e.target.closest('[id^="cmp-"][id$="-clear"]');
+    if(clr)clearComposeZone(clr.id.slice(4,-6));
+  });
 }
 
 // Repoint every history-backed view at the chosen partition at once: the evidence library, the Stats
@@ -943,10 +989,12 @@ function initPanels(){
 // label would have the three disagree about what the deployment ran (BE-0404 unit 4).
 async function onLabelChange(value){
   setLabelChoice(value);
-  if(!$('#view-evidence').hidden)await loadEvidence();
+  if(!$('#view-evidence').hidden)await hook('loadEvidence')();
   if(!$('#view-stats').hidden)loadStats();
   if(!$('#view-flaky').hidden)loadFlaky();
 }
+
+registerHooks({loadStats, loadFlaky, loadUsage, coverageInit, showInfo, replayAudit, onSimChange, loadTrash, seedComposeFromCurrent, renderRunReport, openTriage, setReport});
 
 export {
   loadStats, loadFlaky, loadUsage, coverageInit, showInfo, replayAudit, onSimChange,

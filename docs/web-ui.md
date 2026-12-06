@@ -582,22 +582,62 @@ the component has:
 A caption under each component names the tokens it reads.
 
 Components are plain template functions in `serve.components.mjs`. A function returns a string of
-Hyper Text Markup Language (HTML). The `.bj-*` rules in `serve.css` style that string. Those rules take every
-value from a token rather than a literal. A test fails on any new hex value, corner size, or font
-size written as a literal in `serve.css`. The same token names also drive the embedded report. A
+Hyper Text Markup Language (HTML). The `.bj-*` rules in `serve.components.css` style that string. Those rules take every
+value from a token rather than a literal. A test fails on any hex value, corner size, or font
+size written as a literal in the CSS layers. The same token names also drive the embedded report. A
 second test keeps the standalone report's own palette equal to the token values.
+
+### How screens are built
+
+Every screen follows the same component method, and the catalog above is its runtime. The method
+has four layers:
+
+- **Tokens.** `serve.tokens.css` defines every palette value, type size, space, and corner size.
+- **Components.** `serve.components.mjs` holds one pure render function per component.
+- **Events.** Each screen root carries one delegated listener.
+- **Styles.** Three CSS layers style the markup the components return.
+
+A render function takes plain data and returns an HTML string. A screen imports the entry it
+needs through `component(id)` or the `COMPONENTS` map. A screen never copies catalog markup into
+a template of its own. The Design tab draws the same render functions. The catalog cannot drift
+from the screens that users see.
+
+An interactive element names its action in a `data-action` attribute. The one delegated listener
+on the screen root dispatches on that name. The modules record the exceptions that keep their
+own per-element listeners. The exceptions are drag and resize, and the server-sent event
+hookups. They also cover the file-upload zones, and listeners on `document` or `window`. The
+last one is the report bar and triage panel. The Replay and Evidence screens share that panel.
+
+The shell inlines the style layers in one fixed order. `serve.tokens.css` comes first, and
+`serve.base.css` follows it. `serve.components.css` holds the `.bj-*` component rules.
+`serve.views.css` holds the per-view rules. No view rule restyles a `.bj-*` component.
+
+The modules form an acyclic graph in three tiers. `serve.pure.mjs` sits at the bottom, and it
+imports nothing. The pure layer holds `esc` and the other data helpers. It touches no
+Document Object Model (DOM) and runs no fetch. `serve.components.mjs` sits above it, and the
+components import the pure layer alone. `serve.core.mjs` is the one small shared module. It
+holds the fetch wrapper and the cross-screen state. `serve.theme.mjs` holds appearance and
+motion. `serve.settings.mjs` holds the Settings and Admin sections. Screen modules sit at the
+top, and imports point downward. A node test renders every catalog component with no DOM or
+fetch shim. The layering makes the shim-free rendering possible.
+
+The report surfaces follow the same method. `report.js` uses the app modules' style, and it
+delegates its listeners on its root. The report page and the serve embed each inline
+`report.js` as a classic script. Module syntax stays out of the file. The standalone report
+pages share `_report_base.css`. The design tokens generate that base, and each page adds the
+rules it alone needs.
 
 ### Content width
 
-A screen that lists entries on the left and shows one on the right draws the chosen entry's content
-in one of two widths. Every panel in the right column carries exactly one of them:
+A screen lists entries on the left and shows one on the right. It draws the chosen entry's
+content in one of two widths. Every panel in the right column carries one of them:
 
-- **Narrow** (`bj-content-narrow`) holds the panel to a readable measure, so it does not stretch
-  across the window. The cap is the `--measure-narrow` token. Every Settings and Admin entry is
-  narrow, whatever it holds. Those screens were sized for a modal, so a table added to Admin stays
-  narrow too.
-- **Full** (`bj-content-full`) has no cap and uses the whole column. Every Insights section is full,
-  and the target comparison is the reference case.
+- **Narrow** (`bj-content-narrow`) holds the panel to a readable measure. The panel does not
+  stretch across the window. The cap is the `--measure-narrow` token. Every Settings and Admin
+  entry is narrow, whatever it holds. Those screens took their size from a modal. A table that
+  Admin gains later stays narrow too.
+- **Full** (`bj-content-full`) has no cap and uses the whole column. Every Insights section is
+  full. The target comparison is the reference case.
 
 The variant follows the screen. It does not follow the kind of content in the panel.
 

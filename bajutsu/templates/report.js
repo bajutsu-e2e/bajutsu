@@ -1,31 +1,38 @@
-(function(){
-  // ROOT is the document when this report is its own page, or its shadow root when the serve Web UI
-  // embeds it inline. The embedding page names the host on the script it runs this from, so two
-  // reports side by side each find their own root and share no global (BE-0554). Queries and
-  // delegated listeners resolve against ROOT so they work inside the embed (shadow-DOM event
-  // retargeting hides inner targets from the host document) and unchanged on the standalone page.
-  var ME = document.currentScript;
-  var HOST = ME && ME.getAttribute('data-report-root') && document.getElementById(ME.getAttribute('data-report-root'));
-  var ROOT = (HOST && HOST.shadowRoot) || document;
-  function esc(s){ return s.replace(/[&<>]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c]; }); }
-  ROOT.addEventListener('click', function(e){
-    var t = e.target.closest('.tab'); if(!t) return;
-    var scn = t.closest('.scn'), name = t.getAttribute('data-tab');
-    scn.querySelectorAll('.tab').forEach(function(b){ b.classList.toggle('active', b===t); });
-    scn.querySelectorAll('.panel').forEach(function(p){ p.classList.toggle('active', p.getAttribute('data-panel')===name); });
+// report.js — the run report's behavior, written in the app modules' ES style (BE-0560 unit 6):
+// const/let, arrow functions, and template literals, with no `var` and no per-element wiring.
+// It is NOT an ES module and must never gain import/export or top-level await: the report page
+// (report.html.j2) and the serve Web UI's shadow-DOM embed (serve.panels.mjs) both inline this
+// file's text as a CLASSIC <script>, so it stays one self-contained script in an arrow IIFE,
+// which keeps its names out of the host page's scope exactly as the old ES5 IIFE did.
+// ROOT is the document when this report is its own page, or its shadow root when the serve Web UI
+// embeds it inline. The embedding page names the host on the script it runs this from (via
+// document.currentScript + data-report-root), so two reports side by side each find their own
+// root and share no global (BE-0554). Queries and delegated listeners resolve against ROOT so
+// they work inside the embed (shadow-DOM event retargeting hides inner targets from the host
+// document) and unchanged on the standalone page.
+(() => {
+  const ME = document.currentScript;
+  const HOST = ME && ME.getAttribute('data-report-root') && document.getElementById(ME.getAttribute('data-report-root'));
+  const ROOT = (HOST && HOST.shadowRoot) || document;
+  const esc = (s) => s.replace(/[&<>]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+  ROOT.addEventListener('click', (e) => {
+    let t = e.target.closest('.tab'); if(!t) return;
+    let scn = t.closest('.scn'), name = t.getAttribute('data-tab');
+    scn.querySelectorAll('.tab').forEach((b) => { b.classList.toggle('active', b===t); });
+    scn.querySelectorAll('.panel').forEach((p) => { p.classList.toggle('active', p.getAttribute('data-panel')===name); });
   });
   // An http step's summary row opens its exchange in the Network tab (BE-0524).
-  ROOT.addEventListener('click', function(e){
-    var b = e.target.closest('.nxjump'); if(!b) return;
-    var scn = b.closest('.scn'); if(!scn) return;
-    var tab = scn.querySelector('.tab[data-tab=net]'); if(tab) tab.click();
-    var nx = scn.querySelector('.nx[data-nx="' + b.getAttribute('data-nx') + '"]'); if(!nx) return;
+  ROOT.addEventListener('click', (e) => {
+    let b = e.target.closest('.nxjump'); if(!b) return;
+    let scn = b.closest('.scn'); if(!scn) return;
+    let tab = scn.querySelector('.tab[data-tab=net]'); if(tab) tab.click();
+    let nx = scn.querySelector(`.nx[data-nx="${b.getAttribute('data-nx')}"]`); if(!nx) return;
     nx.open = true; nx.scrollIntoView({block: 'nearest'});
   });
   // A network request/response row expands its full settings table in the row below.
-  ROOT.addEventListener('click', function(e){
-    var row = e.target.closest('tr.xrow'); if(!row) return;
-    var det = row.nextElementSibling;
+  ROOT.addEventListener('click', (e) => {
+    let row = e.target.closest('tr.xrow'); if(!row) return;
+    const det = row.nextElementSibling;
     if(det && det.classList.contains('nxdetail')){
       if(det.hasAttribute('hidden')){ det.removeAttribute('hidden'); row.classList.add('open'); }
       else { det.setAttribute('hidden',''); row.classList.remove('open'); }
@@ -33,131 +40,131 @@
   });
   // A `group:` fold's heading toggles every row sharing its `group_id` — the body row and any
   // companion rows (alertrow/actrow/genrow) a member step also emitted.
-  ROOT.addEventListener('click', function(e){
-    var btn = e.target.closest('.grouptoggle'); if(!btn) return;
-    var gid = btn.getAttribute('data-group-id');
-    var open = btn.getAttribute('aria-expanded') !== 'true';
+  ROOT.addEventListener('click', (e) => {
+    let btn = e.target.closest('.grouptoggle'); if(!btn) return;
+    let gid = btn.getAttribute('data-group-id');
+    const open = btn.getAttribute('aria-expanded') !== 'true';
     btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-    ROOT.querySelectorAll('tr[data-group-id="'+gid+'"]:not(.grouphead)').forEach(function(row){
+    ROOT.querySelectorAll(`tr[data-group-id="${gid}"]:not(.grouphead)`).forEach((row) => {
       if(open){ row.removeAttribute('hidden'); } else { row.setAttribute('hidden',''); }
     });
   });
   // Visual-regression baseline approval. Only works when the report is served (so the
   // POST can reach the bajutsu serve endpoint); a report opened from disk hides the button.
   if (location.protocol === 'file:') {
-    ROOT.querySelectorAll('.vapprove').forEach(function(b){ b.hidden = true; });
+    ROOT.querySelectorAll('.vapprove').forEach((b) => { b.hidden = true; });
   }
-  ROOT.addEventListener('click', function(e){
-    var b = e.target.closest('.vapprove'); if(!b || b.disabled) return;
-    var runId = (ROOT.querySelector('[data-run-id]') || document.body).getAttribute('data-run-id');
-    var sid = b.getAttribute('data-sid'), baseline = b.getAttribute('data-baseline');
+  ROOT.addEventListener('click', (e) => {
+    let b = e.target.closest('.vapprove'); if(!b || b.disabled) return;
+    const runId = (ROOT.querySelector('[data-run-id]') || document.body).getAttribute('data-run-id');
+    const sid = b.getAttribute('data-sid'), baseline = b.getAttribute('data-baseline');
     if(!runId || !sid || !baseline) return;
-    b.disabled = true; var label = b.textContent; b.textContent = 'Approving…';
+    b.disabled = true; let label = b.textContent; b.textContent = 'Approving…';
     fetch('/api/approve', {method:'POST', headers:{'Content-Type':'application/json'},
       body: JSON.stringify({runId: runId, sid: sid, baseline: baseline})})
-      .then(function(r){ return r.json(); })
-      .then(function(d){
+      .then((r) => { return r.json(); })
+      .then((d) => {
         if(d && d.ok){ b.textContent = 'Approved ✓'; b.classList.add('done'); }
-        else { b.textContent = (d && d.error) ? ('Failed: '+d.error) : 'Failed'; b.disabled = false; }
+        else { b.textContent = (d && d.error) ? `Failed: ${d.error}` : 'Failed'; b.disabled = false; }
       })
-      .catch(function(){ b.textContent = label; b.disabled = false; });
+      .catch(() => { b.textContent = label; b.disabled = false; });
   });
   // Visual-regression comparator: swipe / onion / mix-blend (+ the precomputed pixel diff).
   // The mode lives as a class on the widget; the range means "wipe position" (swipe) or
   // "actual opacity" (onion); blend/diff need no slider. The handle is draggable in swipe.
   function initComparator(c){
-    var stage = c.querySelector('.vcmp-stage'),
+    const stage = c.querySelector('.vcmp-stage'),
         over = c.querySelector('.vcmp-over'),
         range = c.querySelector('.vcmp-range');
-    function mode(){ var m = c.className.match(/mode-(\w+)/); return m ? m[1] : 'swipe'; }
+    function mode(){ let m = c.className.match(/mode-(\w+)/); return m ? m[1] : 'swipe'; }
     function setMode(m){
-      c.className = 'vcmp mode-' + m;
+      c.className = `vcmp mode-${m}`;
       over.style.opacity = (m === 'onion') ? (range.value / 100) : '';
       range.style.display = (m === 'swipe' || m === 'onion') ? '' : 'none';
-      if(m === 'swipe') c.style.setProperty('--p', range.value + '%');
+      if(m === 'swipe') c.style.setProperty('--p', `${range.value}%`);
     }
-    c.querySelectorAll('.vcmp-mode').forEach(function(b){
-      b.addEventListener('click', function(){
-        c.querySelectorAll('.vcmp-mode').forEach(function(x){ x.classList.toggle('active', x === b); });
+    c.querySelectorAll('.vcmp-mode').forEach((b) => {
+      b.addEventListener('click', () => {
+        c.querySelectorAll('.vcmp-mode').forEach((x) => { x.classList.toggle('active', x === b); });
         setMode(b.getAttribute('data-mode'));
       });
     });
-    range.addEventListener('input', function(){
-      var m = mode();
-      if(m === 'swipe') c.style.setProperty('--p', range.value + '%');
+    range.addEventListener('input', () => {
+      let m = mode();
+      if(m === 'swipe') c.style.setProperty('--p', `${range.value}%`);
       else if(m === 'onion') over.style.opacity = range.value / 100;
     });
     function wipeTo(e){
-      var r = stage.getBoundingClientRect();
-      var p = Math.max(0, Math.min(100, (e.clientX - r.left) / r.width * 100));
-      range.value = p; c.style.setProperty('--p', p + '%');
+      const r = stage.getBoundingClientRect();
+      const p = Math.max(0, Math.min(100, (e.clientX - r.left) / r.width * 100));
+      range.value = p; c.style.setProperty('--p', `${p}%`);
     }
-    var dragging = false;
-    stage.addEventListener('pointerdown', function(e){ if(mode() !== 'swipe') return; dragging = true; wipeTo(e); e.preventDefault(); });
-    window.addEventListener('pointermove', function(e){ if(dragging) wipeTo(e); });
-    window.addEventListener('pointerup', function(){ dragging = false; });
+    let dragging = false;
+    stage.addEventListener('pointerdown', (e) => { if(mode() !== 'swipe') return; dragging = true; wipeTo(e); e.preventDefault(); });
+    window.addEventListener('pointermove', (e) => { if(dragging) wipeTo(e); });
+    window.addEventListener('pointerup', () => { dragging = false; });
     setMode('swipe');
   }
   ROOT.querySelectorAll('.vcmp').forEach(initComparator);
   // Rich / YAML toggle within the merged Result tab.
-  ROOT.addEventListener('click', function(e){
-    var t = e.target.closest('.vt'); if(!t) return;
-    var panel = t.closest('.panel'), view = t.getAttribute('data-view');
-    panel.querySelectorAll('.vt').forEach(function(b){ b.classList.toggle('active', b===t); });
-    panel.querySelectorAll('.view').forEach(function(v){
+  ROOT.addEventListener('click', (e) => {
+    let t = e.target.closest('.vt'); if(!t) return;
+    let panel = t.closest('.panel'), view = t.getAttribute('data-view');
+    panel.querySelectorAll('.vt').forEach((b) => { b.classList.toggle('active', b===t); });
+    panel.querySelectorAll('.view').forEach((v) => {
       v.classList.toggle('active', v.classList.contains('view-'+view));
     });
   });
-  ROOT.addEventListener('input', function(e){
+  ROOT.addEventListener('input', (e) => {
     if(!e.target.classList.contains('logfilter')) return;
-    var panel = e.target.closest('.panel'), ql = e.target.value.toLowerCase(), n = 0;
-    panel.querySelectorAll('.log .ln').forEach(function(l){
-      var raw = l.getAttribute('data-raw');
+    let panel = e.target.closest('.panel'), ql = e.target.value.toLowerCase(), n = 0;
+    panel.querySelectorAll('.log .ln').forEach((l) => {
+      let raw = l.getAttribute('data-raw');
       if(raw === null){ raw = l.textContent; l.setAttribute('data-raw', raw); }
       if(!ql){ l.textContent = raw; l.classList.remove('hide'); n++; return; }
       if(raw.toLowerCase().indexOf(ql) === -1){ l.classList.add('hide'); l.textContent = raw; return; }
       l.classList.remove('hide'); n++;
       // Rebuild the line with each match wrapped in <mark> (highlight).
-      var html = '', low = raw.toLowerCase(), i = 0, j;
+      let html = '', low = raw.toLowerCase(), i = 0, j;
       while((j = low.indexOf(ql, i)) !== -1){
-        html += esc(raw.slice(i, j)) + '<mark>' + esc(raw.slice(j, j + ql.length)) + '</mark>';
+        html += `${esc(raw.slice(i, j))}<mark>${esc(raw.slice(j, j + ql.length))}</mark>`;
         i = j + ql.length;
       }
       l.innerHTML = html + esc(raw.slice(i));
     });
-    var cnt = panel.querySelector('.logcount'); if(cnt) cnt.textContent = n + ' lines';
+    const cnt = panel.querySelector('.logcount'); if(cnt) cnt.textContent = `${n} lines`;
   });
   function onlyFailures(cb){
-    ROOT.querySelectorAll('details.scn').forEach(function(d){
+    ROOT.querySelectorAll('details.scn').forEach((d) => {
       d.style.display = (cb.checked && d.getAttribute('data-ok')==='true') ? 'none' : '';
     });
   }
   function toggleAll(open){
-    ROOT.querySelectorAll('details.scn').forEach(function(d){ d.open = open; });
-    ROOT.querySelectorAll('.grouptoggle').forEach(function(btn){
+    ROOT.querySelectorAll('details.scn').forEach((d) => { d.open = open; });
+    ROOT.querySelectorAll('.grouptoggle').forEach((btn) => {
       btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-      var gid = btn.getAttribute('data-group-id');
-      ROOT.querySelectorAll('tr[data-group-id="'+gid+'"]:not(.grouphead)').forEach(function(row){
+      let gid = btn.getAttribute('data-group-id');
+      ROOT.querySelectorAll(`tr[data-group-id="${gid}"]:not(.grouphead)`).forEach((row) => {
         if(open){ row.removeAttribute('hidden'); } else { row.setAttribute('hidden',''); }
       });
     });
   }
   // The header's controls, wired here rather than through inline handlers, which would resolve to
   // whichever embedded report defined its global last.
-  ROOT.addEventListener('change', function(e){
+  ROOT.addEventListener('change', (e) => {
     if(e.target.getAttribute && e.target.getAttribute('data-act') === 'only-failures') onlyFailures(e.target);
   });
-  ROOT.addEventListener('click', function(e){
-    var b = e.target.closest('[data-act]'); if(!b) return;
-    var act = b.getAttribute('data-act');
+  ROOT.addEventListener('click', (e) => {
+    let b = e.target.closest('[data-act]'); if(!b) return;
+    let act = b.getAttribute('data-act');
     if(act === 'expand-all' || act === 'collapse-all') toggleAll(act === 'expand-all');
   });
   // Choosing a step tells the embedding page which one (BE-0554), which moves its action pane and
   // its address. `composed` carries the event out of the shadow root; a standalone page ignores it.
-  ROOT.addEventListener('click', function(e){
-    var row = e.target.closest('tr[data-step]'); if(!row) return;
+  ROOT.addEventListener('click', (e) => {
+    let row = e.target.closest('tr[data-step]'); if(!row) return;
     // The video overlay's cloned rows sit outside any scenario, so they name no step.
-    var scn = row.closest('details.scn'); if(!scn) return;
+    let scn = row.closest('details.scn'); if(!scn) return;
     row.dispatchEvent(new CustomEvent('bajutsu:step-select', {bubbles: true, composed: true, detail: {
       scenario: scn.getAttribute('data-scenario'),
       step: row.getAttribute('data-step'),
@@ -168,45 +175,45 @@
   // captured accessibility elements in an overlay — embedded inline, so it works offline
   // (no new tab). The step's own info is shown above the element table; ◀ / ▶ (and the
   // ← / → keys) walk the steps of the *current scenario only*, wrapping around at the ends.
-  var tv = ROOT.getElementById('tv');
-  var tvBody = tv && tv.querySelector('.tv-body');
-  var tvStep = tv && tv.querySelector('.tv-step');
-  var tvInput = tv && tv.querySelector('.tvfilter');
-  var tvCount = tv && tv.querySelector('.tvcount');
+  const tv = ROOT.getElementById('tv');
+  const tvBody = tv && tv.querySelector('.tv-body');
+  const tvStep = tv && tv.querySelector('.tv-step');
+  const tvInput = tv && tv.querySelector('.tvfilter');
+  const tvCount = tv && tv.querySelector('.tvcount');
   // The step "view" cells with embedded element data within one scenario, in document order.
   function tvScopeFor(host){
-    var scn = host.closest('details.scn') || ROOT;
-    return Array.prototype.slice.call(scn.querySelectorAll('td.ev')).filter(function(td){
+    let scn = host.closest('details.scn') || ROOT;
+    return [...scn.querySelectorAll('td.ev')].filter((td) => {
       return td.querySelector('template.treedata');
     });
   }
-  var tvScope = [];   // hosts in the currently shown scenario — the loop the arrows walk
-  var tvIndex = -1;
+  let tvScope = [];   // hosts in the currently shown scenario — the loop the arrows walk
+  let tvIndex = -1;
   // Screen extent (points) of the currently shown step, used to map an element's frame
   // onto the screenshot. Seeded from the element bounding box, refined from the shot's
   // real pixel size (see tvOpen) so a long scrolling list doesn't distort the mapping.
-  var tvScreenW = NaN, tvScreenH = NaN;
+  let tvScreenW = NaN, tvScreenH = NaN;
   function tvHighlight(tr){
-    var hl = tvBody && tvBody.querySelector('.tv-hl'); if(!hl) return;
-    var x = parseFloat(tr.getAttribute('data-x')), y = parseFloat(tr.getAttribute('data-y'));
-    var w = parseFloat(tr.getAttribute('data-w')), h = parseFloat(tr.getAttribute('data-h'));
+    let hl = tvBody && tvBody.querySelector('.tv-hl'); if(!hl) return;
+    let x = parseFloat(tr.getAttribute('data-x')), y = parseFloat(tr.getAttribute('data-y'));
+    let w = parseFloat(tr.getAttribute('data-w')), h = parseFloat(tr.getAttribute('data-h'));
     if(!(tvScreenW > 0) || !(tvScreenH > 0) || isNaN(x) || isNaN(y)){ hl.hidden = true; return; }
-    hl.style.left = (x / tvScreenW * 100) + '%';
-    hl.style.top = (y / tvScreenH * 100) + '%';
-    hl.style.width = Math.max(0, w / tvScreenW * 100) + '%';
-    hl.style.height = Math.max(0, h / tvScreenH * 100) + '%';
+    hl.style.left = `${x / tvScreenW * 100}%`;
+    hl.style.top = `${y / tvScreenH * 100}%`;
+    hl.style.width = `${Math.max(0, w / tvScreenW * 100)}%`;
+    hl.style.height = `${Math.max(0, h / tvScreenH * 100)}%`;
     hl.hidden = false;
   }
-  function tvUnhighlight(){ var hl = tvBody && tvBody.querySelector('.tv-hl'); if(hl) hl.hidden = true; }
+  function tvUnhighlight(){ let hl = tvBody && tvBody.querySelector('.tv-hl'); if(hl) hl.hidden = true; }
   function tvFilter(q){
     if(!tvBody) return;
     tvUnhighlight();
-    q = q.toLowerCase(); var n = 0;
-    tvBody.querySelectorAll('tbody tr').forEach(function(r){
-      var hit = !q || r.textContent.toLowerCase().indexOf(q) !== -1;
+    q = q.toLowerCase(); let n = 0;
+    tvBody.querySelectorAll('tbody tr').forEach((r) => {
+      const hit = !q || r.textContent.toLowerCase().indexOf(q) !== -1;
       r.style.display = hit ? '' : 'none'; if(hit) n++;
     });
-    if(tvCount) tvCount.textContent = n + (n === 1 ? ' element' : ' elements');
+    if(tvCount) tvCount.textContent = `${n} ${n === 1 ? 'element' : 'elements'}`;
   }
   function tvClose(){ if(tv){ tv.classList.remove('open'); if(tvBody) tvBody.innerHTML = ''; tvScope = []; tvIndex = -1; } }
   // Step by ±1 within the scenario, wrapping at the ends (no-op for a single-step scenario).
@@ -219,25 +226,25 @@
   function tvBuildStep(host){
     if(!tvStep) return;
     tvStep.innerHTML = '';
-    var row = host.closest('tr.srow');
+    let row = host.closest('tr.srow');
     if(!row){ tvStep.hidden = true; return; }
-    var cells = row.children;
-    var num = cells[0] ? cells[0].textContent.trim() : '';
-    if(num){ var n = document.createElement('span'); n.className = 'tv-stepnum'; n.textContent = 'step ' + num; tvStep.appendChild(n); }
-    var rb = cells[1] && cells[1].querySelector('.exst'); if(rb) tvStep.appendChild(rb.cloneNode(true));
-    var ab = cells[2] && cells[2].querySelector('.act'); if(ab) tvStep.appendChild(ab.cloneNode(true));
-    if(cells[3]){ var d = document.createElement('span'); d.className = 'tv-stepdesc'; d.innerHTML = cells[3].innerHTML; tvStep.appendChild(d); }
+    const cells = row.children;
+    let num = cells[0] ? cells[0].textContent.trim() : '';
+    if(num){ let n = document.createElement('span'); n.className = 'tv-stepnum'; n.textContent = `step ${num}`; tvStep.appendChild(n); }
+    const rb = cells[1] && cells[1].querySelector('.exst'); if(rb) tvStep.appendChild(rb.cloneNode(true));
+    const ab = cells[2] && cells[2].querySelector('.act'); if(ab) tvStep.appendChild(ab.cloneNode(true));
+    if(cells[3]){ const d = document.createElement('span'); d.className = 'tv-stepdesc'; d.innerHTML = cells[3].innerHTML; tvStep.appendChild(d); }
     // The `at` cell can hold two buttons (start + end, no separator between them) for a step
     // with a visible duration — take the start button's own text so the band shows one instant,
     // not "1.5s→2.6s" run together. Bare text (network/skip rows) still falls through as-is.
-    var atCell = cells[4], atJump = atCell && atCell.querySelector('.stepjump');
-    var at = atJump ? atJump.textContent.trim() : (atCell ? atCell.textContent.trim() : '');
-    if(at){ var a = document.createElement('span'); a.className = 'tv-stepat muted'; a.textContent = at; tvStep.appendChild(a); }
+    const atCell = cells[4], atJump = atCell && atCell.querySelector('.stepjump');
+    const at = atJump ? atJump.textContent.trim() : (atCell ? atCell.textContent.trim() : '');
+    if(at){ let a = document.createElement('span'); a.className = 'tv-stepat muted'; a.textContent = at; tvStep.appendChild(a); }
     tvStep.hidden = false;
   }
   function tvOpen(host){
     if(!host || !tv || !tvBody) return;
-    var tpl = host.querySelector('template.treedata'); if(!tpl) return;
+    const tpl = host.querySelector('template.treedata'); if(!tpl) return;
     tvScope = tvScopeFor(host);
     tvIndex = tvScope.indexOf(host);
     tvBuildStep(host);
@@ -245,51 +252,51 @@
     // Show the step's screenshot beside its elements so the two can be read together;
     // hovering an element row highlights its frame on the shot (tv-hl overlay). The screenshot
     // stays fixed; only the element list scrolls, with the ◀ / ▶ controls pinned beneath it.
-    var shot = host.querySelector('img.shot'), imEl = null;
-    var sd = document.createElement('div'); sd.className = 'tv-shot';
+    let shot = host.querySelector('img.shot'), imEl = null;
+    const sd = document.createElement('div'); sd.className = 'tv-shot';
     if(shot){
-      var frame = document.createElement('div'); frame.className = 'tv-shotframe';
+      const frame = document.createElement('div'); frame.className = 'tv-shotframe';
       imEl = document.createElement('img'); imEl.alt = 'step screenshot';
       imEl.src = shot.getAttribute('src');
       imEl.style.cursor = 'zoom-in';  // click the viewer's screenshot to enlarge it full-screen
-      imEl.addEventListener('click', function(e){ e.stopPropagation(); openImg(imEl.getAttribute('src')); });
-      var hl = document.createElement('div'); hl.className = 'tv-hl'; hl.hidden = true;
+      imEl.addEventListener('click', (e) => { e.stopPropagation(); openImg(imEl.getAttribute('src')); });
+      let hl = document.createElement('div'); hl.className = 'tv-hl'; hl.hidden = true;
       frame.appendChild(imEl); frame.appendChild(hl); sd.appendChild(frame);
     }
     tvBody.appendChild(sd);
     // Element list (scrolls internally) with the step-nav bar pinned below it.
-    var main = document.createElement('div'); main.className = 'tv-main';
-    var tree = document.createElement('div'); tree.className = 'tv-tree';
+    let main = document.createElement('div'); main.className = 'tv-main';
+    const tree = document.createElement('div'); tree.className = 'tv-tree';
     tree.innerHTML = tpl.innerHTML;
-    tree.addEventListener('mouseover', function(e){ var tr = e.target.closest('tr.tvrow'); if(tr) tvHighlight(tr); });
+    tree.addEventListener('mouseover', (e) => { const tr = e.target.closest('tr.tvrow'); if(tr) tvHighlight(tr); });
     tree.addEventListener('mouseleave', tvUnhighlight);
     main.appendChild(tree);
-    var nav = document.createElement('div'); nav.className = 'tv-treenav';
+    const nav = document.createElement('div'); nav.className = 'tv-treenav';
     function navBtn(cls, glyph, label, delta){
-      var btn = document.createElement('button'); btn.type = 'button';
+      let btn = document.createElement('button'); btn.type = 'button';
       btn.className = 'tv-nav ' + cls; btn.textContent = glyph;
-      btn.setAttribute('aria-label', label); btn.title = label + ' (' + (delta < 0 ? '←' : '→') + ')';
+      btn.setAttribute('aria-label', label); btn.title = `${label} (${delta < 0 ? '←' : '→'})`;
       btn.disabled = tvScope.length < 2;  // nothing to loop through in a single-step scenario
-      btn.addEventListener('click', function(){ tvGo(delta); });
+      btn.addEventListener('click', () => { tvGo(delta); });
       return btn;
     }
     nav.appendChild(navBtn('tv-prev', '◀', 'previous step', -1));
     // current position / total steps in this scenario, between the arrows
-    var pos = document.createElement('span'); pos.className = 'tv-pos';
-    pos.textContent = (tvIndex + 1) + '/' + tvScope.length;
+    const pos = document.createElement('span'); pos.className = 'tv-pos';
+    pos.textContent = `${tvIndex + 1}/${tvScope.length}`;
     nav.appendChild(pos);
     nav.appendChild(navBtn('tv-next', '▶', 'next step', 1));
     main.appendChild(nav);
     tvBody.appendChild(main);
     // Seed the screen extent from the element bounding box, then refine: derive the
     // device scale from the width (which rarely scrolls) and recompute the height.
-    var tbl = tree.querySelector('.tvtbl');
+    const tbl = tree.querySelector('.tvtbl');
     tvScreenW = tbl ? parseFloat(tbl.getAttribute('data-sw')) : NaN;
     tvScreenH = tbl ? parseFloat(tbl.getAttribute('data-sh')) : NaN;
     if(imEl){
-      var refine = function(){
+      const refine = () => {
         if(imEl.naturalWidth > 0 && tvScreenW > 0){
-          var scale = Math.max(1, Math.round(imEl.naturalWidth / tvScreenW));
+          const scale = Math.max(1, Math.round(imEl.naturalWidth / tvScreenW));
           tvScreenW = imEl.naturalWidth / scale;
           tvScreenH = imEl.naturalHeight / scale;
         }
@@ -303,15 +310,15 @@
   }
   // The "tree" button or a step screenshot opens the element viewer (the step's screenshot beside
   // its elements, with ◀ / ▶ and ← / → to walk the scenario's steps).
-  ROOT.addEventListener('click', function(e){
-    var b = e.target.closest('.treebtn') || e.target.closest('.shot'); if(!b) return;
+  ROOT.addEventListener('click', (e) => {
+    let b = e.target.closest('.treebtn') || e.target.closest('.shot'); if(!b) return;
     tvOpen(b.closest('td.ev') || b.parentNode);
   });
   if(tv){
-    tv.addEventListener('click', function(e){ if(e.target === tv) tvClose(); });  // backdrop only
-    var tvX = tv.querySelector('.tv-close'); if(tvX) tvX.addEventListener('click', tvClose);
-    if(tvInput) tvInput.addEventListener('input', function(){ tvFilter(this.value); });
-    document.addEventListener('keydown', function(e){
+    tv.addEventListener('click', (e) => { if(e.target === tv) tvClose(); });  // backdrop only
+    const tvX = tv.querySelector('.tv-close'); if(tvX) tvX.addEventListener('click', tvClose);
+    if(tvInput) tvInput.addEventListener('input', (e) => { tvFilter(e.target.value); });
+    document.addEventListener('keydown', (e) => {
       if(!tv.classList.contains('open')) return;
       if(imgz && imgz.classList.contains('open')) return;  // the enlarged screenshot handles its own keys
       if(e.key === 'Escape'){ tvClose(); return; }
@@ -325,13 +332,13 @@
   // ← / → walk the scenario's steps' screenshots: they drive the viewer underneath (tvGo) and the
   // lightbox mirrors its screenshot, so the two stay in sync and closing it lands on that step.
   // The backdrop or Esc closes it.
-  var imgz = ROOT.getElementById('imgz'), imgzImg = imgz && imgz.querySelector('img');
+  const imgz = ROOT.getElementById('imgz'), imgzImg = imgz && imgz.querySelector('img');
   function openImg(src){ if(imgz && imgzImg && src){ imgzImg.src = src; imgz.classList.add('open'); } }
   function closeImg(){ if(imgz){ imgz.classList.remove('open'); if(imgzImg) imgzImg.removeAttribute('src'); } }
-  function imgzSync(){ var im = ROOT.querySelector('#tv .tv-shot img'); if(im && imgzImg) imgzImg.src = im.getAttribute('src'); }
+  function imgzSync(){ const im = ROOT.querySelector('#tv .tv-shot img'); if(im && imgzImg) imgzImg.src = im.getAttribute('src'); }
   if(imgz){
     imgz.addEventListener('click', closeImg);
-    document.addEventListener('keydown', function(e){
+    document.addEventListener('keydown', (e) => {
       if(!imgz.classList.contains('open')) return;
       if(e.key === 'Escape'){ closeImg(); return; }
       if(e.key === 'ArrowLeft'){ e.preventDefault(); tvGo(-1); imgzSync(); }
@@ -342,32 +349,32 @@
   // modal, with that scenario's step list cloned beside it, synced the same way the compact
   // view already is. `videoHome` (declared with the per-player setup loop below) is how the
   // moved <video> finds its way back to its own player on close.
-  var vz = ROOT.getElementById('vz');
-  var vzVideoSlot = vz && vz.querySelector('.vz-video');
-  var vzStepsEl = vz && vz.querySelector('.vz-steps');
-  var vzTabsEl = vz && vz.querySelector('.vz-tabs');
-  var vzActive = null;          // the <video> currently mounted inside the modal
-  var vzUntrack = null;         // unbinds vzActive's playhead tracker (trackPlayhead) on swap/close
-  var vzStepClick = null;       // the click listener bound to vzStepsEl, removed on rebuild/close
+  const vz = ROOT.getElementById('vz');
+  const vzVideoSlot = vz && vz.querySelector('.vz-video');
+  const vzStepsEl = vz && vz.querySelector('.vz-steps');
+  const vzTabsEl = vz && vz.querySelector('.vz-tabs');
+  let vzActive = null;          // the <video> currently mounted inside the modal
+  let vzUntrack = null;         // unbinds vzActive's playhead tracker (trackPlayhead) on swap/close
+  let vzStepClick = null;       // the click listener bound to vzStepsEl, removed on rebuild/close
   // Puts vzActive's video back in its own player and clears the modal's own listener/state.
   // Idempotent (a no-op once vzActive is already null), so both vzMount and vzClose can call it.
   function vzRestore(){
     if(!vzActive) return;
     if(vzUntrack){ vzUntrack(); vzUntrack = null; }
-    var home = videoHome.get(vzActive);
+    const home = videoHome.get(vzActive);
     if(home){
       home.appendChild(vzActive);
       // The player's own `.vctl` moved into the modal alongside its video (vzMount, below) so the
       // enlarged view keeps play/pause and the scrubber — move it back too, in the same order.
-      var vctl = vzVideoSlot && vzVideoSlot.querySelector('.vctl');
+      let vctl = vzVideoSlot && vzVideoSlot.querySelector('.vctl');
       if(vctl){
-        var x = vctl.querySelector('.vexpand'); if(x) x.hidden = false;
+        let x = vctl.querySelector('.vexpand'); if(x) x.hidden = false;
         home.appendChild(vctl);
       }
       home.hidden = false;
       // Hiding/showing a player changes `.players`' own height (BE-0428 stacks them), so the
       // Result view's height bound (syncResultHeight, below) needs recomputing against it.
-      var scn = home.closest('.scn');
+      let scn = home.closest('.scn');
       if(scn) syncResultHeight(scn);
     }
     vzActive = null;
@@ -378,22 +385,22 @@
     if(!vzStepsEl) return;
     if(vzStepClick){ vzStepsEl.removeEventListener('click', vzStepClick); vzStepClick = null; }
     vzStepsEl.innerHTML = '';
-    var scn = player.closest('.scn');
-    var target = player.getAttribute('data-target') || '';
-    var mine = rowsFor(scn, target);
-    var cloneRows = [];
-    var anyCloned = false;
+    let scn = player.closest('.scn');
+    let target = player.getAttribute('data-target') || '';
+    let mine = rowsFor(scn, target);
+    const cloneRows = [];
+    let anyCloned = false;
     // A COMPANION_CLASSES row (alertrow/actrow/genrow) belongs to the srow it immediately
     // follows — clone it alongside, in the same order, or the clone loses that context.
-    var COMPANION_CLASSES = ['alertrow', 'actrow', 'genrow'];
+    const COMPANION_CLASSES = ['alertrow', 'actrow', 'genrow'];
     // `rich()` (report.html.j2) renders up to three `.steps-sec` blocks per scenario — `setup`,
     // the scenario's own steps, `cleanup` — each its own `.deflbl` heading and its own `.sttbl`
     // whose row numbers restart at 0. Flattening all three into one table would run those numbers
     // together (two different steps both "0") and drop which phase is which; cloning one
     // `.vz-sttbl` per section, carrying its own `.deflbl` text, keeps that structure.
-    var sections = scn ? Array.prototype.slice.call(scn.querySelectorAll('.steps-sec')) : [];
-    sections.forEach(function(section){
-      var srcTable = section.querySelector('table.sttbl');
+    const sections = scn ? [...scn.querySelectorAll('.steps-sec')] : [];
+    sections.forEach((section) => {
+      const srcTable = section.querySelector('table.sttbl');
       if(!srcTable) return;
       // A step that never ran (execution stopped at an earlier failure) renders as `tr.skip`, not
       // `tr.srow` — `rowsFor` alone would silently drop it from the clone, unlike the compact
@@ -402,20 +409,18 @@
       // tab; walking every `tr.srow` / `tr.skip` in this section's own document order — keeping
       // this player's own `srow`s and every `skip` — reproduces what the compact view shows, just
       // filtered to this player's own executed steps.
-      var candidates = Array.prototype.slice.call(
-        srcTable.querySelectorAll('tr.srow[data-target], tr.skip[data-target]')
-      );
-      var tbody = document.createElement('tbody');
-      candidates.forEach(function(r){
-        var isMine = r.classList.contains('skip') || mine.indexOf(r) !== -1;
+      const candidates = [...srcTable.querySelectorAll('tr.srow[data-target], tr.skip[data-target]')];
+      const tbody = document.createElement('tbody');
+      candidates.forEach((r) => {
+        const isMine = r.classList.contains('skip') || mine.indexOf(r) !== -1;
         if(!isMine) return;
-        var clone = r.cloneNode(true);
+        const clone = r.cloneNode(true);
         // Empty (not remove) the screenshot/element-tree cell: `.sttbl` lays its columns out by
         // `:nth-child`, so removing the cell would shift every later column into the wrong slot.
         // Emptying it drops the `.shot`/`.treebtn` markers that would otherwise reopen the
         // Element Viewer (`.tv`) on top of this modal, and the existing `td:empty{display:none}`
         // rule hides the now-blank cell.
-        var evCell = clone.querySelector('td.ev');
+        const evCell = clone.querySelector('td.ev');
         if(evCell) evCell.textContent = '';
         // `.grouptoggle`'s click handler is delegated globally by `data-group-id` — leaving this
         // attribute on a clone would let a click on the compact view's fold heading toggle the
@@ -428,9 +433,9 @@
         tbody.appendChild(clone);
         anyCloned = true;
         if(r.classList.contains('srow')) cloneRows.push(clone);
-        var sib = r.nextElementSibling;
-        while(sib && COMPANION_CLASSES.some(function(c){ return sib.classList.contains(c); })){
-          var sibClone = sib.cloneNode(true);
+        let sib = r.nextElementSibling;
+        while(sib && COMPANION_CLASSES.some((c) => { return sib.classList.contains(c); })){
+          const sibClone = sib.cloneNode(true);
           sibClone.removeAttribute('data-group-id');
           sibClone.hidden = false;
           tbody.appendChild(sibClone);
@@ -438,14 +443,14 @@
         }
       });
       if(!tbody.children.length) return;
-      var deflbl = section.querySelector('.deflbl');
+      const deflbl = section.querySelector('.deflbl');
       if(deflbl){
-        var label = document.createElement('span');
+        let label = document.createElement('span');
         label.className = 'deflbl';
         label.textContent = deflbl.textContent;
         vzStepsEl.appendChild(label);
       }
-      var table = document.createElement('table');
+      const table = document.createElement('table');
       table.className = 'sttbl vz-sttbl';
       // `.sttbl`'s own `display:block` / `display:grid` rules (report.css) strip the implicit
       // table roles, which is why report.html.j2 sets them explicitly — the clone must too, or
@@ -460,47 +465,47 @@
     // scenario's shared `skip` rows still belong in its modal, the same way the compact table
     // shows them regardless of which target was next in line.
     if(!anyCloned) return;
-    vzStepClick = function(e){
+    vzStepClick = (e) => {
       if(!vzActive) return;
-      var jump = e.target.closest('.stepjump');
+      const jump = e.target.closest('.stepjump');
       if(jump){
         e.stopPropagation();
-        var jt = parseFloat(jump.getAttribute('data-t'));
+        const jt = parseFloat(jump.getAttribute('data-t'));
         if(!isNaN(jt)) vzActive.currentTime = jt;
         return;
       }
       if(e.target.closest('a')) return;
-      var row = e.target.closest('tr.srow');
+      let row = e.target.closest('tr.srow');
       if(!row) return;
       // Same target as the compact view's row click: the step's action.
-      var t = rowSwitchTime(row);
+      let t = rowSwitchTime(row);
       if(!isNaN(t)) vzActive.currentTime = t;
     };
     vzStepsEl.addEventListener('click', vzStepClick);
-    var lastCur = null;
+    let lastCur = null;
     // Toggles every clone on each call rather than only on a change: a clone copies the compact
     // row's own `playing` class, so the first call has to clear it even when nothing is playing.
-    vzUntrack = trackPlayhead(vzActive, function(t){
-      var cur = pickPlayingRow(cloneRows, t);
-      cloneRows.forEach(function(r){ r.classList.toggle('playing', r === cur); });
+    vzUntrack = trackPlayhead(vzActive, (t) => {
+      let cur = pickPlayingRow(cloneRows, t);
+      cloneRows.forEach((r) => { r.classList.toggle('playing', r === cur); });
       if(cur !== lastCur){ lastCur = cur; if(cur) scrollIntoBox(vzStepsEl, cur); }
     });
     // Paint the current position straight away, rather than waiting for the first frame or event.
-    var initial = pickPlayingRow(cloneRows, vzActive.currentTime);
-    cloneRows.forEach(function(r){ r.classList.toggle('playing', r === initial); });
+    const initial = pickPlayingRow(cloneRows, vzActive.currentTime);
+    cloneRows.forEach((r) => { r.classList.toggle('playing', r === initial); });
   }
   // Moves `player`'s own <video> — and its `.vctl` control bar, so play/pause and the scrubber
   // come along — into the modal, restoring whichever one was there before. Exactly one recording
   // ever sits inside `.vz-video` at a time.
   function vzMount(player){
     vzRestore();
-    var v = player.querySelector('video'), vctl = player.querySelector('.vctl');
+    let v = player.querySelector('video'), vctl = player.querySelector('.vctl');
     if(!v || !vzVideoSlot) return;
     vzVideoSlot.appendChild(v);
     if(vctl){
       // The moved bar's own `.vexpand` would find no `.player` ancestor to open (it now sits in
       // the modal it already opened) — hide it rather than leave a button that does nothing.
-      var x = vctl.querySelector('.vexpand'); if(x) x.hidden = true;
+      let x = vctl.querySelector('.vexpand'); if(x) x.hidden = true;
       vzVideoSlot.appendChild(vctl);
     }
     player.hidden = true;
@@ -518,19 +523,19 @@
   // gets a tab per target so the modal can show one recording at a time.
   function vzOpen(player){
     if(!vz) return;
-    var scn = player.closest('.scn');
-    var players = scn ? Array.prototype.slice.call(scn.querySelectorAll('.player')) : [player];
+    let scn = player.closest('.scn');
+    const players = scn ? [...scn.querySelectorAll('.player')] : [player];
     if(vzTabsEl){
       vzTabsEl.innerHTML = '';
       if(players.length > 1){
         vzTabsEl.hidden = false;
-        players.forEach(function(p){
-          var tab = document.createElement('button');
+        players.forEach((p) => {
+          let tab = document.createElement('button');
           tab.type = 'button';
           tab.className = 'vz-tab' + (p === player ? ' active' : '');
           tab.textContent = p.getAttribute('data-target') || 'primary';
-          tab.addEventListener('click', function(){
-            vzTabsEl.querySelectorAll('.vz-tab').forEach(function(b){ b.classList.toggle('active', b === tab); });
+          tab.addEventListener('click', () => {
+            vzTabsEl.querySelectorAll('.vz-tab').forEach((b) => { b.classList.toggle('active', b === tab); });
             vzMount(p);
           });
           vzTabsEl.appendChild(tab);
@@ -542,15 +547,15 @@
     vzMount(player);
     vz.classList.add('open');
   }
-  ROOT.addEventListener('click', function(e){
-    var b = e.target.closest('.vexpand'); if(!b) return;
-    var player = b.closest('.player'); if(!player) return;
+  ROOT.addEventListener('click', (e) => {
+    let b = e.target.closest('.vexpand'); if(!b) return;
+    let player = b.closest('.player'); if(!player) return;
     vzOpen(player);
   });
   if(vz){
-    vz.addEventListener('click', function(e){ if(e.target === vz) vzClose(); });  // backdrop only
-    var vzX = vz.querySelector('.vz-close'); if(vzX) vzX.addEventListener('click', vzClose);
-    document.addEventListener('keydown', function(e){
+    vz.addEventListener('click', (e) => { if(e.target === vz) vzClose(); });  // backdrop only
+    const vzX = vz.querySelector('.vz-close'); if(vzX) vzX.addEventListener('click', vzClose);
+    document.addEventListener('keydown', (e) => {
       if(!vz.classList.contains('open')) return;
       if(tv && tv.classList.contains('open')) return;      // .tv handles its own Escape
       if(imgz && imgz.classList.contains('open')) return;   // .imgz handles its own Escape
@@ -561,8 +566,8 @@
   // so the controls never overlay the video frame the way the native HTML5 controls do.
   function fmtT(t){
     if(!isFinite(t) || t < 0) t = 0;
-    var m = Math.floor(t / 60), s = Math.floor(t % 60);
-    return m + ':' + (s < 10 ? '0' : '') + s;
+    let m = Math.floor(t / 60), s = Math.floor(t % 60);
+    return `${m}:${s < 10 ? '0' : ''}${s}`;
   }
   // Bound the Result view to the recording's height so the steps list scrolls within its
   // own container (instead of pushing the page) and ends level with the player; the
@@ -572,19 +577,19 @@
     // `.players` (BE-0428) wraps every video a multi-target scenario shows, stacked — bound to its
     // combined height, not just the first one's, so the steps list doesn't overflow past a second
     // or third player underneath it.
-    var player = scn.querySelector('.players') || scn.querySelector('.player');
-    var wrap = scn.querySelector('.rich-wrap');
+    let player = scn.querySelector('.players') || scn.querySelector('.player');
+    const wrap = scn.querySelector('.rich-wrap');
     if(!wrap) return;
     if(!player){ wrap.style.maxHeight = ''; return; }
-    var pr = player.getBoundingClientRect();
+    const pr = player.getBoundingClientRect();
     if(pr.height < 80){ wrap.style.maxHeight = ''; return; }   // collapsed / metadata not loaded yet
-    var h = pr.bottom - wrap.getBoundingClientRect().top;
+    let h = pr.bottom - wrap.getBoundingClientRect().top;
     wrap.style.maxHeight = h > 120 ? h + 'px' : '';
   }
   function syncAllHeights(){ ROOT.querySelectorAll('.scn').forEach(syncResultHeight); }
   window.addEventListener('resize', syncAllHeights);
-  ROOT.querySelectorAll('details.scn').forEach(function(d){
-    d.addEventListener('toggle', function(){ if(d.open) syncResultHeight(d); });
+  ROOT.querySelectorAll('details.scn').forEach((d) => {
+    d.addEventListener('toggle', () => { if(d.open) syncResultHeight(d); });
   });
   // Which declared target names this scenario's *other* players (BE-0428's extra targets, tagged
   // on their own `Artifact`) already claim — everything a row could carry that is NOT the
@@ -595,20 +600,20 @@
   // scenario declaring none at all leaves every row `""` too, the case this set stays empty for).
   // So a row belongs to the primary's player exactly when its own target is *not* one of these.
   function ownedTargets(scn){
-    var owned = {};
+    let owned = {};
     if(scn){
-      scn.querySelectorAll('.player').forEach(function(q){
-        var t = q.getAttribute('data-target') || '';
+      scn.querySelectorAll('.player').forEach((q) => {
+        let t = q.getAttribute('data-target') || '';
         if(t) owned[t] = true;
       });
     }
     return owned;
   }
   function rowsFor(scn, target){
-    var owned = ownedTargets(scn);
-    return Array.prototype.slice.call(scn ? scn.querySelectorAll('tr.srow[data-target]') : []).filter(
-      function(r){
-        var rt = r.getAttribute('data-target') || '';
+    let owned = ownedTargets(scn);
+    return [...(scn ? scn.querySelectorAll('tr.srow[data-target]') : [])].filter(
+      (r) => {
+        const rt = r.getAttribute('data-target') || '';
         return target ? rt === target : !owned[rt];
       }
     );
@@ -617,35 +622,35 @@
   // click, seek, or play/pause on any one of a multi-target scenario's recordings can find its
   // siblings and follow — the group is looked up live inside each player's own listeners below,
   // not captured at setup time, so it already holds every player by the time any of them fires.
-  var scnGroups = new Map();
+  const scnGroups = new Map();
   // The expand overlay (`.vz` below) moves a player's own <video> out of it rather than cloning
   // it, so it can find its way back on close — this map remembers each video's own home player.
-  var videoHome = new WeakMap();
-  ROOT.querySelectorAll('.player').forEach(function(p){
-    var v = p.querySelector('video'), btn = p.querySelector('.vplay');
-    var seek = p.querySelector('.vseek'), time = p.querySelector('.vtime');
-    var marks = p.querySelector('.vmarks'), segs = p.querySelector('.vsegs'), scn = p.closest('.scn');
-    var knob = p.querySelector('.vknob');
+  const videoHome = new WeakMap();
+  ROOT.querySelectorAll('.player').forEach((p) => {
+    let v = p.querySelector('video'), btn = p.querySelector('.vplay');
+    const seek = p.querySelector('.vseek'), time = p.querySelector('.vtime');
+    let marks = p.querySelector('.vmarks'), segs = p.querySelector('.vsegs'), scn = p.closest('.scn');
+    const knob = p.querySelector('.vknob');
     // This player's own declared target ("" for the primary/single-target case) and how many
     // seconds ahead of the *first* video in this scenario its own recording started — never the
     // raw wall-clock instant itself (the server deliberately never sends one; see `_videos` in
     // panels.py). `syncSiblings` below turns that small delta into "the same moment, on a sibling
     // video's own timeline" (BE-0428).
-    var target = p.getAttribute('data-target') || '';
-    var offset = parseFloat(p.getAttribute('data-offset')); if(isNaN(offset)) offset = 0;
+    let target = p.getAttribute('data-target') || '';
+    let offset = parseFloat(p.getAttribute('data-offset')); if(isNaN(offset)) offset = 0;
     // This player's own rows (`rowsFor`, above) — every row naming this exact target, or, for the
     // primary's own player, every row no *other* player already claims. Scoping ticks/bands/
     // highlighting to these — instead of every row in the scenario — is what keeps a second
     // target's steps off the first target's scrubber and vice versa.
     function myRows(){ return rowsFor(scn, target); }
     if(scn){
-      var group = scnGroups.get(scn);
+      let group = scnGroups.get(scn);
       if(!group){ group = []; scnGroups.set(scn, group); }
       group.push({v: v, offset: offset});
     }
     function moveKnob(){
       if(!knob || !isFinite(v.duration) || v.duration <= 0) return;
-      knob.style.left = Math.max(0, Math.min(100, v.currentTime / v.duration * 100)) + '%';
+      knob.style.left = `${Math.max(0, Math.min(100, v.currentTime / v.duration * 100))}%`;
     }
     if(v) videoHome.set(v, p);   // WeakMap.set(null, …) throws, so guard the missing-video case
     if(!v || !btn || !seek || !time) return;
@@ -661,7 +666,7 @@
       // to a new row on `timeupdate`), so without this the last-matched row would keep animating
       // forever once every recording in the scenario has paused or ended.
       if(scn) scn.classList.toggle('has-live',
-        Array.prototype.some.call(scn.querySelectorAll('.player video'), function(x){ return !x.paused; }));
+        [...scn.querySelectorAll('.player video')].some((x) => !x.paused));
     }
     function clock(){ time.textContent = fmtT(v.currentTime) + ' / ' + fmtT(v.duration); }
     // Carry this video's play/pause state and playhead onto every sibling recording in the same
@@ -681,21 +686,21 @@
     function syncSiblings(){
       if(v._synced){ v._synced = false; return; }
       if(!scn) return;
-      var group = scnGroups.get(scn);
+      let group = scnGroups.get(scn);
       if(!group || group.length < 2) return;
       // A position is `wallClock - anchor` (the same subtraction `video_seconds` in panels.py
       // uses for a step's own `data-t`), so the wall-clock instant behind *this* video's current
       // position is `currentTime + offset` (offset already being `thisAnchor - referenceAnchor`),
       // and a sibling's own position at that same instant is that instant minus the sibling's own
       // offset — `currentTime + offset - sib.offset`, not the other sign.
-      var wallClock = v.currentTime + offset;
-      var playing = !v.paused;
-      group.forEach(function(sib){
+      const wallClock = v.currentTime + offset;
+      const playing = !v.paused;
+      group.forEach((sib) => {
         if(sib.v === v) return;
-        var t = wallClock - sib.offset;
+        let t = wallClock - sib.offset;
         t = isFinite(sib.v.duration) && sib.v.duration > 0 ? Math.max(0, Math.min(sib.v.duration, t)) : Math.max(0, t);
         if(Math.abs(sib.v.currentTime - t) > 0.08){ sib.v._synced = true; sib.v.currentTime = t; }
-        if(playing && sib.v.paused){ sib.v._synced = true; sib.v.play().catch(function(){}); }
+        if(playing && sib.v.paused){ sib.v._synced = true; sib.v.play().catch(() => {}); }
         else if(!playing && !sib.v.paused){ sib.v._synced = true; sib.v.pause(); }
       });
     }
@@ -705,20 +710,20 @@
       // end — an approximation (steps mark starts, not phase boundaries) good enough to show
       // roughly where setup/teardown sit relative to the scenario's own steps.
       if(!segs || !scn || !isFinite(v.duration) || v.duration <= 0) return;
-      var setup = [], main = [], cleanup = [];
-      myRows().forEach(function(r){
-        var t = parseFloat(r.getAttribute('data-t')); if(isNaN(t)) return;
-        var phase = r.getAttribute('data-phase');
+      let setup = [], main = [], cleanup = [];
+      myRows().forEach((r) => {
+        let t = parseFloat(r.getAttribute('data-t')); if(isNaN(t)) return;
+        const phase = r.getAttribute('data-phase');
         (phase === 'setup' ? setup : phase === 'cleanup' ? cleanup : main).push(t);
       });
-      var html = '';
+      let html = '';
       // Decorative only (pointer-events:none, see report.css) — no title, since a band is never
       // a hit-test target for the browser to hang a tooltip on.
       function band(cls, from, to){
         if(to == null || from == null || to <= from) return;
-        var l = Math.max(0, Math.min(100, from / v.duration * 100));
-        var w = Math.max(0, Math.min(100 - l, (to - from) / v.duration * 100));
-        html += '<span class="vseg ' + cls + '" style="left:' + l.toFixed(3) + '%;width:' + w.toFixed(3) + '%"></span>';
+        const l = Math.max(0, Math.min(100, from / v.duration * 100));
+        let w = Math.max(0, Math.min(100 - l, (to - from) / v.duration * 100));
+        html += `<span class="vseg ${cls}" style="left:${l.toFixed(3)}%;width:${w.toFixed(3)}%"></span>`;
       }
       if(setup.length) band('vseg-setup', 0, main.length ? main[0] : setup[setup.length - 1]);
       if(cleanup.length) band('vseg-cleanup', cleanup[0], v.duration);
@@ -732,30 +737,27 @@
       // itself, not only in the step row's own jump buttons. Each carries a hover bubble (step
       // number + time, or time range) and seeks to the start on click.
       if(!marks || !scn || !isFinite(v.duration) || v.duration <= 0) return;
-      var html = '';
-      myRows().forEach(function(r){
-        var t = parseFloat(r.getAttribute('data-t')); if(isNaN(t)) return;
-        var endAttr = r.getAttribute('data-t-end');
-        var tEnd = endAttr !== null ? parseFloat(endAttr) : NaN;
-        var pct = Math.max(0, Math.min(100, t / v.duration * 100));
-        var td = r.querySelector('td'), num = td ? td.textContent.trim() : '';
+      let html = '';
+      myRows().forEach((r) => {
+        let t = parseFloat(r.getAttribute('data-t')); if(isNaN(t)) return;
+        let endAttr = r.getAttribute('data-t-end');
+        let tEnd = endAttr !== null ? parseFloat(endAttr) : NaN;
+        const pct = Math.max(0, Math.min(100, t / v.duration * 100));
+        let td = r.querySelector('td'), num = td ? td.textContent.trim() : '';
         if(!isNaN(tEnd) && tEnd > t){
-          var pctEnd = Math.max(0, Math.min(100, tEnd / v.duration * 100));
-          var w = Math.max(0.5, pctEnd - pct);   // floor so a short step's bar stays visible/clickable
+          const pctEnd = Math.max(0, Math.min(100, tEnd / v.duration * 100));
+          let w = Math.max(0.5, pctEnd - pct);   // floor so a short step's bar stays visible/clickable
           // The notch where the step's action landed, placed within the bar itself — `left` is a
           // fraction of the step's own span, so it stays put however wide the bar is drawn.
-          var act = parseFloat(r.getAttribute('data-t-act'));
-          var notch = '', actTip = '';
+          let act = parseFloat(r.getAttribute('data-t-act'));
+          let notch = '', actTip = '';
           if(!isNaN(act) && act > t && act <= tEnd){
-            notch = '<span class="vmark-act" style="left:' + ((act - t) / (tEnd - t) * 100).toFixed(3) + '%"></span>';
-            actTip = ' (acted ' + fmtT(act) + ')';
+            notch = `<span class="vmark-act" style="left:${((act - t) / (tEnd - t) * 100).toFixed(3)}%"></span>`;
+            actTip = ` (acted ${fmtT(act)})`;
           }
-          html += '<span class="vmark vmark-range" data-t="' + t + '" data-t-end="' + tEnd
-            + '" style="left:' + pct.toFixed(3) + '%;width:' + w.toFixed(3) + '%">' + notch
-            + '<span class="vmtip">Step ' + esc(num) + ' · ' + fmtT(t) + '–' + fmtT(tEnd) + actTip + '</span></span>';
+          html += `<span class="vmark vmark-range" data-t="${t}" data-t-end="${tEnd}" style="left:${pct.toFixed(3)}%;width:${w.toFixed(3)}%">${notch}<span class="vmtip">Step ${esc(num)} · ${fmtT(t)}–${fmtT(tEnd)}${actTip}</span></span>`;
         } else {
-          html += '<span class="vmark" data-t="' + t + '" style="left:' + pct.toFixed(3) + '%">'
-            + '<span class="vmtip">Step ' + esc(num) + ' · ' + fmtT(t) + '</span></span>';
+          html += `<span class="vmark" data-t="${t}" style="left:${pct.toFixed(3)}%"><span class="vmtip">Step ${esc(num)} · ${fmtT(t)}</span></span>`;
         }
       });
       marks.innerHTML = html;
@@ -772,15 +774,15 @@
       // 7px inset `.vmarks`/`.vsegs`/`.vknobwrap` all share) until release, exactly like dragging
       // the native thumb would. A plain click (no movement) leaves `moved` false and falls
       // through to the precise per-mark seek below instead.
-      var moved = false;
+      let moved = false;
       function timeFromClientX(clientX){
         // `marks`' own box *is* the inset track (report.css gives .vmarks/.vsegs/.vknobwrap the
         // same left:7px;right:7px) — read that geometry instead of re-deriving it from the 7px
         // literal + .vseekwrap, which only happens to match today because the input is its sole
         // laid-out child.
-        var rect = marks.getBoundingClientRect();
-        var usable = Math.max(1, rect.width);
-        var frac = Math.max(0, Math.min(1, (clientX - rect.left) / usable));
+        let rect = marks.getBoundingClientRect();
+        const usable = Math.max(1, rect.width);
+        let frac = Math.max(0, Math.min(1, (clientX - rect.left) / usable));
         return frac * v.duration;
       }
       function applyTime(t){
@@ -789,8 +791,8 @@
         moveKnob();
         syncSiblings();
       }
-      marks.addEventListener('pointerdown', function(e){
-        var m = e.target.closest('.vmark');
+      marks.addEventListener('pointerdown', (e) => {
+        let m = e.target.closest('.vmark');
         if(!m || e.button !== 0 || !isFinite(v.duration) || v.duration <= 0) return;
         e.preventDefault();   // no text selection while dragging — focus is restored explicitly below
         // A mark sits on top of (and so intercepts clicks meant for) the native input beneath —
@@ -799,7 +801,7 @@
         // otherwise be unreachable. Focus it ourselves to keep that native affordance working.
         seek.focus();
         moved = false;
-        var startX = e.clientX;
+        const startX = e.clientX;
         applyTime(timeFromClientX(e.clientX));
         function onMove(ev){
           if(Math.abs(ev.clientX - startX) > 2) moved = true;
@@ -818,25 +820,25 @@
         document.addEventListener('pointerup', onUp);
         document.addEventListener('pointercancel', onUp);
       });
-      marks.addEventListener('click', function(e){
+      marks.addEventListener('click', (e) => {
         if(moved){ moved = false; return; }   // this click just ended a drag; already seeked
         // A point tick has one instant to seek to. A range bar has two — its exact start and end
         // — plus everything between, so a fixed-width hit zone at each edge (not a fraction of
         // the bar's own width, which would shrink to nothing on a short step) snaps a click there
         // to the exact boundary; a click elsewhere in the bar interpolates to the time under it,
         // rather than always snapping to the start regardless of where the bar itself was clicked.
-        var m = e.target.closest('.vmark'); if(!m) return;
-        var t = parseFloat(m.getAttribute('data-t')); if(isNaN(t)) return;
-        var endAttr = m.getAttribute('data-t-end');
-        var tEnd = endAttr !== null ? parseFloat(endAttr) : NaN;
+        let m = e.target.closest('.vmark'); if(!m) return;
+        let t = parseFloat(m.getAttribute('data-t')); if(isNaN(t)) return;
+        let endAttr = m.getAttribute('data-t-end');
+        let tEnd = endAttr !== null ? parseFloat(endAttr) : NaN;
         if(!isNaN(tEnd) && tEnd > t){
-          var rect = m.getBoundingClientRect(), x = e.clientX - rect.left;
-          var EDGE = Math.min(6, rect.width / 2);   // a sub-12px bar splits at its midpoint instead
+          let rect = m.getBoundingClientRect(), x = e.clientX - rect.left;
+          const EDGE = Math.min(6, rect.width / 2);   // a sub-12px bar splits at its midpoint instead
           if(x <= EDGE){ /* exact start */ }
           else if(x >= rect.width - EDGE){ t = tEnd; }
           else{
-            var span = Math.max(1, rect.width - 2 * EDGE);
-            var frac = Math.max(0, Math.min(1, (x - EDGE) / span));
+            const span = Math.max(1, rect.width - 2 * EDGE);
+            let frac = Math.max(0, Math.min(1, (x - EDGE) / span));
             t = t + frac * (tEnd - t);
           }
         }
@@ -853,7 +855,7 @@
     // own end (see the `pause` handler below) — a sibling that starts in the right place is left to
     // play on at its own native rate after that, exactly like an ordinary unsynced video would.
     v.addEventListener('play', syncSiblings);
-    v.addEventListener('pause', function(){
+    v.addEventListener('pause', () => {
       // The shorter recording reaches `pause` via its own natural end (`v.ended`) before a longer
       // sibling does — that must not stop the sibling early. Only a real pause (the button, or the
       // frame click, both call `v.pause()` directly with `ended` still false) propagates.
@@ -862,12 +864,12 @@
     });
     v.addEventListener('seeked', syncSiblings);
     v.addEventListener('loadedmetadata', meta);
-    v.addEventListener('timeupdate', function(){
+    v.addEventListener('timeupdate', () => {
       if(!seek.matches(':active')) seek.value = v.currentTime;   // don't fight an active drag
       clock();
       moveKnob();
     });
-    seek.addEventListener('input', function(){ v.currentTime = parseFloat(seek.value); moveKnob(); syncSiblings(); });
+    seek.addEventListener('input', () => { v.currentTime = parseFloat(seek.value); moveKnob(); syncSiblings(); });
     paint(); meta();   // handle the case where metadata is already cached (event won't fire)
   });
   // Sync each scenario's recording with its step rows: click a step to seek there (or
@@ -875,7 +877,7 @@
   // window the playhead is in — scrolling it into view within the bounded steps list.
   function scrollIntoBox(box, row){
     if(!box || !row) return;
-    var cr = box.getBoundingClientRect(), rr = row.getBoundingClientRect();
+    const cr = box.getBoundingClientRect(), rr = row.getBoundingClientRect();
     if(cr.height <= 0) return;   // result view not visible (another tab is active)
     if(rr.top < cr.top) box.scrollTop -= (cr.top - rr.top) + 8;
     else if(rr.bottom > cr.bottom) box.scrollTop += (rr.bottom - cr.bottom) + 8;
@@ -890,8 +892,8 @@
   // switches at its start. Monotonic across a scenario's rows, because every step acts after it
   // starts and starts after the previous one ended.
   function rowSwitchTime(row){
-    var t = parseFloat(row.getAttribute('data-t'));
-    var a = parseFloat(row.getAttribute('data-t-act'));
+    let t = parseFloat(row.getAttribute('data-t'));
+    let a = parseFloat(row.getAttribute('data-t-act'));
     return isNaN(a) ? t : Math.max(t, a);
   }
   // The shared "which row is playing" rule: the last row (in array order) whose `rowSwitchTime` has
@@ -899,9 +901,9 @@
   // expand modal's clone (`vzBuildSteps`, above) use this same window on their own row set, so a
   // later change to it only has to land here once.
   function pickPlayingRow(rows, currentTime){
-    var ct = currentTime + 0.001, cur = null;
-    for(var i = 0; i < rows.length; i++){
-      var t = rowSwitchTime(rows[i]);
+    let ct = currentTime + 0.001, cur = null;
+    for(let i = 0; i < rows.length; i++){
+      let t = rowSwitchTime(rows[i]);
       if(!isNaN(t) && t <= ct) cur = rows[i];
     }
     return cur;
@@ -916,7 +918,7 @@
   // paused-scrub path and as a safety net. Returns an unbind function, since the expand modal
   // rebinds its tracker on every mount.
   function trackPlayhead(v, onTime){
-    var raf = 0;
+    let raf = 0;
     function cancel(){ if(raf) cancelAnimationFrame(raf); raf = 0; }
     function tick(){
       raf = 0;
@@ -925,12 +927,12 @@
     }
     function onPlay(){ if(!raf) raf = requestAnimationFrame(tick); }
     function onStill(){ if(v.paused || v.ended) cancel(); onTime(v.currentTime); }
-    var events = { play: onPlay, playing: onPlay, pause: onStill, ended: onStill, seeked: onStill, timeupdate: onStill };
-    Object.keys(events).forEach(function(k){ v.addEventListener(k, events[k]); });
+    const events = { play: onPlay, playing: onPlay, pause: onStill, ended: onStill, seeked: onStill, timeupdate: onStill };
+    Object.keys(events).forEach((k) => { v.addEventListener(k, events[k]); });
     if(!v.paused && !v.ended) onPlay();
-    return function(){
+    return () => {
       cancel();
-      Object.keys(events).forEach(function(k){ v.removeEventListener(k, events[k]); });
+      Object.keys(events).forEach((k) => { v.removeEventListener(k, events[k]); });
     };
   }
   // A multi-target scenario's players each highlight their own step at once, so one shared tint
@@ -938,33 +940,33 @@
   // takes a `lane-N` color (report.css) and hands it to its own rows — label, row tint, and the
   // row's target chip then all read as one pair. A single-player scenario stays unlaned and
   // keeps the plain default look.
-  var LANES = 4;
+  const LANES = 4;
   function assignLanes(scn){
-    var players = scn.querySelectorAll('.player');
+    let players = scn.querySelectorAll('.player');
     if(players.length < 2) return;
-    Array.prototype.forEach.call(players, function(p, i){
-      var lane = 'lane-' + (i % LANES);
-      var rows = rowsFor(scn, p.getAttribute('data-target') || '');
+    [...players].forEach((p, i) => {
+      const lane = `lane-${i % LANES}`;
+      let rows = rowsFor(scn, p.getAttribute('data-target') || '');
       p.classList.add(lane);
-      rows.forEach(function(r){ r.classList.add(lane); });
+      rows.forEach((r) => { r.classList.add(lane); });
     });
   }
-  ROOT.querySelectorAll('.scn').forEach(function(scn){
+  ROOT.querySelectorAll('.scn').forEach((scn) => {
     assignLanes(scn);
-    var box = scn.querySelector('.rich-scroll');
+    const box = scn.querySelector('.rich-scroll');
     // One pass per player rather than per scenario (BE-0428): each recording only ever seeks
     // itself and only ever highlights its own target's rows — a click on a web step never moves
     // the iOS recording's playhead, only (via `syncSiblings` above) follows it there. `rowsFor`
     // (above) is what ties a row to the one player it belongs to, including the primary's own,
     // whose player carries no target name of its own to match against.
-    scn.querySelectorAll('.player').forEach(function(p){
-      var v = p.querySelector('video'); if(!v) return;
-      var target = p.getAttribute('data-target') || '';
-      var rows = rowsFor(scn, target);
+    scn.querySelectorAll('.player').forEach((p) => {
+      let v = p.querySelector('video'); if(!v) return;
+      let target = p.getAttribute('data-target') || '';
+      let rows = rowsFor(scn, target);
       if(!rows.length) return;
-      var lastCur = null;
-      rows.forEach(function(r){
-        r.addEventListener('click', function(e){
+      let lastCur = null;
+      rows.forEach((r) => {
+        r.addEventListener('click', (e) => {
           // links / tree button / screenshot / the step's own jump buttons handled elsewhere
           // (a jump button seeks to its own instant instead of the row's default start).
           if(e.target.closest('a') || e.target.closest('.treebtn') || e.target.closest('.shot') || e.target.closest('.stepjump')) return;
@@ -972,25 +974,25 @@
           // the one lit, and what it did appears a moment later. The row's own start stays one
           // click away on its `.stepjump` button. Seek only: keep playing if
           // already playing, stay paused if paused.
-          var t = rowSwitchTime(r);
+          let t = rowSwitchTime(r);
           if(!isNaN(t)){ v.currentTime = t; }
         });
         // A step's own start/end jump buttons (its `before`/`after` moment) — stop the click from
         // also firing the row handler above, which would otherwise re-seek to the row's start right
         // after the end button just seeked past it. Scoped to this player's own rows, same as the
         // row click above: a jump button always belongs to the row it is drawn inside of.
-        r.querySelectorAll('.stepjump').forEach(function(btn){
-          btn.addEventListener('click', function(e){
+        r.querySelectorAll('.stepjump').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
             e.stopPropagation();
-            var t = parseFloat(btn.getAttribute('data-t'));
+            let t = parseFloat(btn.getAttribute('data-t'));
             if(!isNaN(t)){ v.currentTime = t; }
           });
         });
       });
-      trackPlayhead(v, function(t){
-        var cur = pickPlayingRow(rows, t);
+      trackPlayhead(v, (t) => {
+        let cur = pickPlayingRow(rows, t);
         if(cur === lastCur) return;
-        rows.forEach(function(r){ r.classList.toggle('playing', r===cur); });
+        rows.forEach((r) => { r.classList.toggle('playing', r===cur); });
         lastCur = cur; if(cur) scrollIntoBox(box, cur);
       });
     });

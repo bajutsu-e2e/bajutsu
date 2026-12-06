@@ -84,9 +84,14 @@ def test_post_json_still_hands_back_a_write_s_error_body(tmp_path: Path) -> None
 
 
 def test_the_failure_sentinel_ships_and_is_exported(tmp_path: Path) -> None:
+    # Since the core split (BE-0560 unit 4) the sentinel is defined in the pure layer; core
+    # re-exports it, so the sections that import it from core keep working.
+    pure = (Path(srv.__file__).parents[1] / "templates" / "serve.pure.mjs").read_text(
+        encoding="utf-8"
+    )
+    assert "Object.freeze(" in pure  # identity-compared, so no payload can match it
+    assert "function isFetchError(" in pure
     text = _fetch(tmp_path, "/serve.core.mjs")
-    assert "Object.freeze(" in text  # identity-compared, so no payload can match it
-    assert "function isFetchError(" in text
     # Importable by the section modules, wherever the export list happens to order it.
     exports = text[text.index("\nexport {") : text.index("};", text.index("\nexport {"))]
     assert "FETCH_ERROR" in exports
@@ -95,8 +100,10 @@ def test_the_failure_sentinel_ships_and_is_exported(tmp_path: Path) -> None:
 
 def test_metrics_separates_a_failed_read_from_an_empty_comparison(tmp_path: Path) -> None:
     text = _fetch(tmp_path, "/serve.metrics.mjs")
-    assert 'data-testid="metrics.error"' in text
-    assert 'data-testid="metrics.empty"' in text  # the genuine "no targets declared" state
+    # Since BE-0560 unit 2 both states are the catalog's empty state; the testids ride in the
+    # render's data argument and land on the rendered div.
+    assert "testid:'metrics.error'" in text
+    assert "testid:'metrics.empty'" in text  # the genuine "no targets declared" state
     body = _fn_body(text, "async function loadMetrics(")
     assert "/api/metrics/targets" in body
     assert (

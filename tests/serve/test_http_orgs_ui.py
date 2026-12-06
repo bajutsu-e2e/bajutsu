@@ -78,7 +78,10 @@ def test_js_offers_no_control_on_the_reserved_fallback_row(tmp_path: Path) -> No
     text = _fetch(tmp_path, "/serve.orgs.mjs")
     body = text.split("function orgRow")[1].split("\n}")[0]
     assert "o.reserved" in body
-    assert 'data-act="edit"' in body and "disabled" in body
+    # Since BE-0560 units 2-3 the row's buttons are catalog renders; the edit action (dispatched
+    # by the panel's one delegated listener) and the reserved row's disabled flag ride in the
+    # render's data argument.
+    assert "action: 'edit'" in body and "disabled" in body
 
 
 def test_js_keeps_one_membership_form_open_at_a_time(tmp_path: Path) -> None:
@@ -185,7 +188,11 @@ def test_every_section_panel_declares_a_content_width(tmp_path: Path) -> None:
 def test_core_js_refreshes_the_orgs_page_on_entry(tmp_path: Path) -> None:
     # Another admin may have created or retired an org since this tab was last opened.
     text = _fetch(tmp_path, "/serve.core.mjs")
-    assert "loadOrgs()" in text
+    # Since the core split (BE-0560 unit 4) core dispatches to the Orgs section through the
+    # registry rather than importing it, so the entry refresh reads as a registry dispatch.
+    # The dispatch goes through the throwing hook() accessor, not an optional call, so a
+    # missing registration fails loudly instead of skipping the refresh (PR #2761 review).
+    assert "hook('loadOrgs')()" in text
 
 
 def test_js_asks_for_the_roster_only_where_the_server_offers_one(tmp_path: Path) -> None:
