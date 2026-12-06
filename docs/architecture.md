@@ -138,7 +138,7 @@ The `bajutsu/` package (Python 3.13+, pydantic v2 / typer / anthropic / pyyaml /
 | `common/lint.py` | Scenario linter and JSON Schema generation (`lint` / `schema` commands). | [cli](cli.md) |
 | `common/target_lint.py` | `lint --config --target`: the run's step, settings, and precondition checks per target, without a device (BE-0467). | [cli](cli.md) |
 | `analysis/` | Read-only advisory analysis (BE-0257). It needs no device or AI and never gates CI. `audit`: determinism/flakiness audit (BE-0049). `coverage`: scenario id-namespace coverage (BE-0050). `impact`: test impact analysis, the affected steps from a diff (BE-0321). `stats`: the aggregate run-stats dashboard (BE-0102). `flakiness`: cross-run flakiness ranking (BE-0220). `trace.py`: the `trace` timeline, the `bajutsu trace` command's core. Each has its own Typer command in `cli/` (one file per command, feature-colocated). | [cli](cli.md) |
-| `cli/` | Typer app assembly. It mounts each feature's own CLI (`run`/`crawl`/`record`/`repl`/`triage`/`mcp`/`codegen`/`serve`/`analysis`), the feature-less `commands/` (`doctor`/`lint`/`schema`/`config`/`report`/`runner`), and the `.env` loader (`dotenv.py`). | [cli](cli.md) |
+| `cli/` | Typer app assembly. It mounts each feature's own CLI (`run`/`crawl`/`record`/`repl`/`triage`/`mcp`/`codegen`/`serve`/`analysis`), the feature-less `commands/` (`bundle`/`config`/`doctor`/`lint`/`report`/`runner`/`schema`), and the `.env` loader (`dotenv.py`). | [cli](cli.md) |
 | `common/screenshots.py` | Screenshot capture + pixel-coordinate helpers shared across the AI paths (`screenshot_bytes`, `png_size`, `fraction`, BE-0246) | [recording](recording.md) |
 | `common/handoff/` | The human-in-the-loop handoff contract (Tier 1, BE-0179): the transport-neutral request/response. `record` (terminal stdin) and `serve` (SSE) implement it the same way. | [recording](recording.md) |
 | `common/deprecations.py` | One-time deprecation notices (`warn_once`) and hard rejections for removed authoring/CLI spellings (`reject_renamed_key`) | — |
@@ -868,7 +868,7 @@ Each red run spent about half an hour of a runner billed at 10x. BE-0361 measure
 
 #### The CLI, `serve`, and codegen
 
-- The CLI: `run` / `doctor` / `audit` / `coverage` / `impact` / `stats` / `flakiness` / `export` / `trace` / `report` / `triage` / `record` / `crawl` / `repl` / `codegen` / `approve` / `serve` / `mcp` / `worker` / `lint` / `schema` / `config` / `runner`.
+- The CLI: `run` / `doctor` / `audit` / `coverage` / `impact` / `stats` / `flakiness` / `export` / `trace` / `report` / `triage` / `record` / `crawl` / `repl` / `codegen` / `approve` / `serve` / `mcp` / `worker` / `lint` / `schema` / `config` / `runner` / `bundle`.
   - `record` and `crawl` are the Tier 1 AI authoring paths and the alert guard.
   - `repl` is the AI-free manual shell beside them (BE-0423).
   - `repl --attach` (BE-0455, local iOS Simulator only) connects that shell to a target app that is already running, with no erase, install, or relaunch. An operator thus inspects the exact screen they were already looking at. An app that is not yet running is launched instead, and that launch still skips erase and install.
