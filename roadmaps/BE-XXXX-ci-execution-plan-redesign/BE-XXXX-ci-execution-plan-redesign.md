@@ -71,8 +71,10 @@ Swift paths. It also runs on the weekly schedule and on `workflow_dispatch`.
 A workflow-level `paths` filter stops a non-Swift merge from starting the workflow.
 Such a merge cancels nothing.
 
-`codeql.yml` keeps a Swift job for `pull_request` and `merge_group` events alone.
-Its condition drops the clause that ran the job on every other event.
+`codeql.yml` keeps its Swift job, with a narrower condition.
+The job runs on a pull request that touches Swift paths.
+It also runs on every `merge_group` event, because the path detection has no diff data there.
+Without that clause, the queue would skip Swift and still report a green `CodeQL` check.
 Each weekly run, push, or dispatch starts one Swift analysis, in `codeql-swift.yml`. The required `CodeQL` check keeps its name and meaning.
 
 A later Swift-touching merge cancels an older Swift run and analyses the newest commit.
