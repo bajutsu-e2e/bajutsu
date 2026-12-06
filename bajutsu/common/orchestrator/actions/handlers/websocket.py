@@ -51,6 +51,9 @@ MAX_UNMATCHED_FRAMES = 1000
 # A text payload is cut to this many characters in the evidence file and in any message that quotes
 # a frame, after the run's masking has seen it whole.
 EVIDENCE_CAP = 4096
+# What one secret-bearing step may register as masking terms, in characters (BE-0524).
+MAX_REGISTERED_BYTES = 256 * 1024
+_OMITTED = "[omitted: over the masking budget of a secret-bearing step]"
 # How long a wait on the connection lasts before the cancel source is read again (BE-0370).
 _SLICE = 0.1
 # How long a close handshake may take before the step abandons it; the verdict never depends on it.
@@ -430,6 +433,28 @@ def _store(
         )
 
 
+def _register_received(exchange: list[dict[str, Any]], derived: DerivedSecrets) -> None:
+    """Register the received text frames, up to a byte budget; later ones leave the evidence.
+
+    Every registered value costs a replace pass over each later artifact's strings, so a streaming
+    peer must not grow that without bound. A frame past the budget cannot be masked, so its payload
+    is replaced in the document (the entries are the ones the evidence write holds) rather than
+    written as it arrived.
+    """
+    spent = 0
+    for entry in exchange:
+        payload = entry.get("payload")
+        if entry.get("direction") != "received" or not isinstance(payload, str):
+            continue
+        if len(payload) < _MIN_DERIVED_BODY:
+            continue
+        spent += len(payload)
+        if spent > MAX_REGISTERED_BYTES:
+            entry["payload"] = _OMITTED
+        else:
+            derived.register([payload])
+
+
 def record_websocket_secret(
     spec: Websocket,
     exchange: list[dict[str, Any]],
@@ -456,15 +481,7 @@ def record_websocket_secret(
     )
     flagged = any(derived.is_flagged_input(t) for t in tokens)
     if secret:
-        derived.register(
-            [
-                p
-                for e in exchange
-                if e.get("direction") == "received"
-                and isinstance(p := e.get("payload"), str)
-                and len(p) >= _MIN_DERIVED_BODY
-            ]
-        )
+        _register_received(exchange, derived)
     for name in names:
         if flagged:
             derived.unquotable.add(name)

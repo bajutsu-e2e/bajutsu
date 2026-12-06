@@ -561,6 +561,21 @@ def test_every_received_text_frame_is_registered_for_a_secret_bearing_step() -> 
     assert other.values == []
 
 
+def test_frames_past_the_masking_budget_leave_the_evidence_instead_of_going_unmasked() -> None:
+    from bajutsu.common.orchestrator.actions.handlers import websocket as wsh
+    from bajutsu.common.orchestrator.types import DerivedSecrets
+
+    derived = DerivedSecrets()
+    ws = _step("wss://x.test", headers={"Authorization": "Bearer ${secrets.T}"})
+    chunk = "a" * (wsh.MAX_REGISTERED_BYTES // 2 + 1)
+    exchange: list[dict[str, Any]] = [
+        {"direction": "received", "kind": "text", "payload": chunk + str(i)} for i in range(3)
+    ]
+    wsh.record_websocket_secret(ws, exchange, {}, derived, completed=True)
+    assert len(derived.values) == 1
+    assert [e["payload"] for e in exchange[1:]] == [wsh._OMITTED, wsh._OMITTED]
+
+
 def test_a_step_without_saves_marks_nothing() -> None:
     from bajutsu.common.orchestrator.actions.handlers.websocket import record_websocket_secret
     from bajutsu.common.orchestrator.types import DerivedSecrets
