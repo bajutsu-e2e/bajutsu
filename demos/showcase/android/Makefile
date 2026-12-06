@@ -527,9 +527,8 @@ e2e-fault-injection: compose-build
 # `bajutsu run` mints its own timestamped run id (there is no `--run-id` override), so `--runs-dir`
 # points at a directory this target creates fresh and owns alone, and the one run inside it is found
 # the same way `scripts/android_pool_e2e.sh` finds its own single run directory. Gitignored `tmp/`,
-# not the repo root, and removed first: `make lint-secrets` runs `gitleaks dir .`, a directory scan
-# that does not consult .gitignore, so a leftover run tree at the repo root would redden the gate —
-# the same reasoning `NET_RUNS` documents for its own run directory (demos/showcase/Makefile).
+# not the repo root, so run output never sits among tracked files, and removed first so a leftover
+# tree from an earlier run is never mistaken for this one's.
 APP_CRASH_RUNS := $(ROOT)/tmp/showcase-android-app-crash-runs
 e2e-app-crash: compose-build
 	$(ANR_QUIET)
@@ -692,8 +691,7 @@ e2e-codegen:
 	( cd $(HERE) && $(GRADLEW) :compose:connectedA11yDebugAndroidTest ); rc=$$?; \
 	exit "$$rc"
 
-# $(APP_CRASH_RUNS) is gitignored but still swept: `make lint-secrets` runs `gitleaks dir .`, and a
-# directory scan does not consult .gitignore — the same reasoning demos/showcase/Makefile documents
-# for its own $(NET_RUNS).
+# $(APP_CRASH_RUNS) is gitignored run output; clean removes it with the other generated trees,
+# like $(NET_RUNS) in demos/showcase/Makefile.
 clean:
 	rm -rf $(HERE)/build $(HERE)/compose/build $(HERE)/views/build $(HERE)/.gradle $(APP_CRASH_RUNS)

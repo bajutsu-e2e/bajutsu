@@ -596,8 +596,7 @@ run-flutter-android: flutter-android-build
 			--target showcase-flutter-android --backend android --config $(CONFIG) || exit 1; \
 	done
 
-# $(NET_RUNS) is gitignored but still swept: `make lint-secrets` runs `gitleaks dir .`, and a
-# directory scan does not consult .gitignore (.gitleaks.toml), so a stale local run can redden the gate.
+# $(NET_RUNS) is gitignored run output; clean removes it with the other generated trees.
 clean:
 	rm -rf $(SWIFTUI)/build $(UIKIT)/build \
 		$(SWIFTUI)/*.xcodeproj $(UIKIT)/*.xcodeproj $(FLUTTER)/build $(NET_RUNS)
