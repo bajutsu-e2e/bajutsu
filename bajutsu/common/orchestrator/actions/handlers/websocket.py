@@ -495,13 +495,9 @@ def record_websocket_secret(
             derived.unquotable.discard(name)
         if secret:
             derived.secret_vars.add(name)
-            # The saved variable shares the budget: its frames are registered one by one above, so
-            # a value past the budget is left to them.
-            if (
-                _MIN_DERIVED_BODY
-                <= len(value := bindings.get(f"vars.{name}", ""))
-                <= MAX_REGISTERED_BYTES
-            ):
+            # One saved value is one masking term whatever its length, so only the floor applies:
+            # the count cap above bounds the per-term replace passes, which is the real cost.
+            if len(value := bindings.get(f"vars.{name}", "")) >= _MIN_DERIVED_BODY:
                 derived.register([value])
         elif completed:
             derived.secret_vars.discard(name)

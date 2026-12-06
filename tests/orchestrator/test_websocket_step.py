@@ -592,6 +592,20 @@ def test_the_masking_count_is_capped_as_well_as_the_bytes() -> None:
     assert [e["payload"] for e in exchange[cap:]] == [wsh._OMITTED] * 5
 
 
+def test_a_saved_value_past_the_byte_budget_is_still_a_masking_term() -> None:
+    from bajutsu.common.orchestrator.actions.handlers import websocket as wsh
+    from bajutsu.common.orchestrator.types import DerivedSecrets
+
+    derived = DerivedSecrets()
+    ws = _step(
+        "wss://x.test", headers={"Authorization": "Bearer ${secrets.T}"}, saveMatched="token"
+    )
+    big = "t" * (wsh.MAX_REGISTERED_BYTES + 1)
+    exchange: list[dict[str, Any]] = [{"direction": "received", "kind": "text", "payload": big}]
+    wsh.record_websocket_secret(ws, exchange, {"vars.token": big}, derived, completed=True)
+    assert derived.values == [big]
+
+
 def test_a_step_without_saves_marks_nothing() -> None:
     from bajutsu.common.orchestrator.actions.handlers.websocket import record_websocket_secret
     from bajutsu.common.orchestrator.types import DerivedSecrets
