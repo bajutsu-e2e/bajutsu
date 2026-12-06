@@ -1,0 +1,25 @@
+# A tap on a screen whose off-target node never stops moving (BE-0550). `motion.ticker` slides for as
+# long as the screen is up and never overlaps `motion.target`, so the adb settle can end only on its
+# target-scoped agreement; a whole-screen settle would run to its eight-second deadline on every tap.
+# The scenario passes either way. What it records is the tap step's latency, which
+# `make step-bench` compares before and after the scoped exit.
+#
+# Tagged `android` so the iOS lanes exclude it, and it runs on showcase-compose alone, the only app
+# with the motion screen.
+- name: taps land on a screen with off-target motion (android)
+  tags: [android]
+  preconditions:
+    subject:
+      launch:
+        env: { SHOWCASE_UITEST: "1", SHOWCASE_MOTION: "1" }
+  steps:
+    - wait: { for: { id: motion.target }, timeout: 10 }
+    - tap: { id: motion.target }
+    - tap: { id: motion.target }
+    - tap: { id: motion.target }
+    - tap: { id: motion.target }
+    - tap: { id: motion.target }
+    - wait: { for: { id: motion.count, value: "5" }, timeout: 5 }
+  expect:
+    - exists: { id: motion.count, value: "5" }
+    - exists: { id: motion.ticker }

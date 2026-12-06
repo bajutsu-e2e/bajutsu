@@ -111,6 +111,7 @@ The scenario sets these variables via `launchEnv` ([DESIGN §6.1](../../DESIGN.m
 | `SHOWCASE_API_URL` | base URL for the catalog GET (`/horses`) | `https://example.com` |
 | `SHOWCASE_HTTP_BASE` | base for the echo POST/DELETE endpoints | `https://httpbin.org` |
 | `SHOWCASE_BROWSER_URL` | page the in-app browser opens (§5.4) | `https://example.com` |
+| `SHOWCASE_MOTION` | swap the tab UI for a screen whose off-target node never stops moving (§5.4; Android Compose only) | unset |
 | `SHOWCASE_SAVED_NOTE` | swap the tab UI for the persisted saved-note screen (§5.6; SwiftUI and Compose only) | unset |
 
 > The app has **no auth gate**: it launches straight into the tab UI, always on the Stable tab.
@@ -279,6 +280,16 @@ The screen sets `signin.value` to `signedIn` and shows `signin.signedIn` in plac
 reads back as dots, so the Android screens add one element. Driven by
 `text_entry_password_android.yaml`:
 - `signin.passwordLength` — the character count of the password field
+
+**Motion** (`SHOWCASE_MOTION`, Android Compose only) — a screen with one tap target and one node that
+slides back and forth for as long as the screen is up (BE-0550). The slide changes the node's layout
+bounds, and the node sits far from the target, so a whole-screen settle never sees two equal reads
+while the target's own neighborhood stays still. It exists to measure the Android driver's
+target-scoped settle exit. A launch-env swap like `SHOWCASE_SIGNIN`, so no other scenario's tab bar
+moves. Driven by `tap_with_motion_android.yaml`:
+- `motion.target` — the button the scenario taps
+- `motion.count` — how many taps landed
+- `motion.ticker` — the node that keeps moving
 
 **System** — a pasteboard round-trip, mirroring state the backend's app-scoped query cannot
 otherwise observe. A value this app itself wrote reads back silently; a pasteboard seeded by another

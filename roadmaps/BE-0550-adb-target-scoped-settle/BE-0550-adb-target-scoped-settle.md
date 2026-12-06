@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0550") |
-| Implementing PR | [#2707](https://github.com/bajutsu-e2e/bajutsu/pull/2707) (units 1–3) |
+| Implementing PR | [#2707](https://github.com/bajutsu-e2e/bajutsu/pull/2707) (units 1–3), [#NNNN](https://github.com/bajutsu-e2e/bajutsu/pull/NNNN) (unit 4 fixture and measurement) |
 | Topic | Driver & backend architecture |
 | Related | [BE-0332](../BE-0332-read-lag-barrier/BE-0332-read-lag-barrier.md), [BE-0339](../BE-0339-adb-device-side-actuation/BE-0339-adb-device-side-actuation.md), [BE-0351](../BE-0351-adb-settle-proven-key/BE-0351-adb-settle-proven-key.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md) |
 <!-- /BE-METADATA -->
@@ -262,6 +262,17 @@ Log:
 - 2026-12-02 — [#2707](https://github.com/bajutsu-e2e/bajutsu/pull/2707) landed units 1–3: the scoped agreement test in `AdbDriver._settle()`, the selector
   passed from `_device_act()`'s resolution path alone, and the unit tests. The on-device measurement
   (unit 4) is still open, so the item stays `In progress`.
+- 2026-12-06 — [#NNNN](https://github.com/bajutsu-e2e/bajutsu/pull/NNNN) added the measurement fixture and took the
+  measurement, which came out negative. The fixture is the Android Compose showcase's `SHOWCASE_MOTION` launch env
+  (a button plus a ticker that never stops moving) and `tap_with_motion_android.yaml`. `scripts/step_bench.py` ran it
+  six times per variant on one emulator, alternating the pre-BE-0550 commit and this one. The median duration of the
+  five tap steps was 17.2, 22.9, 22.9, 21.0 and 22.0 s before, and 18.0, 23.8, 24.0, 23.4 and 22.5 s after. The
+  after-to-before ratios were 1.02–1.12, and every confidence interval spans 1, so the change is within the noise
+  (the host was loaded by other work, which inflates both variants). No run logged the scoped exit's "target and its
+  neighbors at rest" line, and every tap still logged `the tree was still changing after 5 reads`. By reading the
+  code, the cause is the *device reported both reads as settled* precondition: the device settles on two agreeing
+  whole-tree dumps (BE-0505), which a screen with perpetual motion never gives. The exit cannot fire on the case it
+  was written for. Unit 4 stays unticked, and a stronger device-side settled judgment is separate work.
 
 ## References
 
