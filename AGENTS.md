@@ -27,9 +27,13 @@ Do these steps in order before the first edit, every session, with no step skipp
    the in-repo part (hooks and `uv sync`) for you, but never edits your shell rc, so run
    `make setup` yourself anyway.
 3. **Start from the latest `main`.** Run `git fetch origin && git rebase origin/main`.
-4. **Check the cloud fit.** Run the [`cloud-fit`](.apm/skills/cloud-fit/SKILL.md) skill. When this
-   session is local and the task can be developed and verified in a Claude cloud session, it asks
-   whether to move the work there. It never moves without a yes.
+4. **Move to a cloud session when the task fits.** Run the
+   [`cloud-fit`](.apm/skills/cloud-fit/SKILL.md) skill before the first edit and again when the
+   scope grows. Its criteria decide the side: Python core, Playwright web, docs, roadmap, and PR
+   work belong in a Claude cloud session. macOS, Simulator, device, and local-file work stays
+   local. When this session is local and the criteria say the task fits the cloud, ask the user
+   once, and on a yes commit, push, and move the session with `move_to_cloud`. Never move without a
+   yes, and never ask again after a no.
 5. **Find before you read.** Locate files with the commands in [Find it before you read
    it](#find-it-before-you-read-it), then read only the range you need.
 

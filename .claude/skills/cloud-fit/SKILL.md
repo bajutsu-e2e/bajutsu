@@ -70,17 +70,32 @@ two lines, then these options:
 If the user declines, do not ask again for this task. Do not ask when the verdict is Local only, or
 when the user already said to keep the work here.
 
-On a yes:
+## 5. Move (only after a yes)
 
-1. Commit the work in progress with a scoped message and push the branch. Cloud starts from the
-   pushed branch only. Confirm the push succeeded.
-2. Load `mcp__ccd_session__move_to_cloud` with `ToolSearch` (`select:mcp__ccd_session__move_to_cloud`)
-   and call it. Hand over a brief that names the branch, the task, what is done, and what remains.
-   For a split, the brief covers only the cloud piece.
-3. Tell the user which piece stays local, if any.
+`mcp__ccd_session__move_to_cloud` continues this very session in the cloud with the conversation
+carried over, then archives the local one when the turn ends. Load it first with `ToolSearch`
+(`select:mcp__ccd_session__move_to_cloud`).
 
-If the move tool fails or no cloud environment exists, report the error and carry on locally. Do not
-retry in a loop.
+1. **Commit everything.** The tool refuses uncommitted changes. Commit with a scoped message
+   (`feat(run): …`), then confirm `git status --short` is empty. A change the user will not commit
+   stays local, so say that and stop instead of moving without it.
+2. **Rebase on `origin/main`.** The cloud session starts from the branch as pushed.
+3. **Push the branch yourself.** The pre-push hook runs `make check`, which can take minutes, and a
+   long hook can drop an idle SSH connection (exit 141). Push with
+   `GIT_SSH_COMMAND="ssh -o ServerAliveInterval=15" git push -u origin <branch> > <file> 2>&1`,
+   redirecting the output to a file. Never pass `--no-verify`.
+4. **Call the tool with `skip_push: true`** once the push succeeded, so the app starts from what
+   origin already has instead of pushing again. Leave `environment_id` out unless the user named
+   one. If the tool refuses an unknown environment, ask the user instead of guessing.
+5. **Write `summary` for the cloud session**, in plain prose: the task and its BE item or issue, what
+   is done and committed, what remains, and anything the conversation summary would not carry (a
+   secret the cloud environment must hold, a check that needs a local follow-up). For a split, the
+   summary covers only the cloud piece and names the piece that stays local.
+6. **Report in one line** with the returned link, then end the turn. The local session is archived
+   at that point, so start nothing else.
+
+If the tool reports why nothing moved, fix that reason and call again once. If it fails again, or no
+cloud environment exists, say so and carry on locally. Do not retry in a loop.
 
 ## Rules
 
@@ -88,4 +103,4 @@ retry in a loop.
   example when a Python task starts to need a Simulator check.
 - **Never move on a guess.** An uncommitted change, an unpushed branch, or a missing secret is a
   reason to say so and ask, not to move.
-- **Read-only until a yes.** Steps 1 to 3 change nothing.
+- **Read-only until a yes.** Steps 1 to 4 change nothing.
