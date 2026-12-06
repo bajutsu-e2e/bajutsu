@@ -211,6 +211,13 @@ def test_a_send_that_blocks_runs_into_the_deadline_and_is_unblocked() -> None:
     assert release.is_set() and time.monotonic() - start < 5
 
 
+def test_nothing_to_send_never_reports_a_send_failure() -> None:
+    from bajutsu.common.orchestrator.actions.handlers.websocket import _Exchange, _send_all
+
+    # Past the deadline already, as after a handshake that finished in the last slice.
+    _send_all(object(), [], _Exchange(), lambda: -1.0, lambda: False)
+
+
 def test_a_send_that_blocks_ends_on_cancellation() -> None:
     from bajutsu.common.cancellation import RunCancelled
     from bajutsu.common.orchestrator.actions.handlers.websocket import _Exchange, _send_all

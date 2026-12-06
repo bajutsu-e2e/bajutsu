@@ -317,6 +317,9 @@ def _send_all(
     """
     from websockets import exceptions
 
+    if not sends:
+        return
+
     box: dict[str, BaseException] = {}
 
     def work() -> None:
