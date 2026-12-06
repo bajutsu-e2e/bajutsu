@@ -10,6 +10,7 @@ signals. It only classifies a report; whether a test passes never depends on it.
 from __future__ import annotations
 
 import re
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from bajutsu.common.drivers import base
@@ -22,6 +23,10 @@ DEFAULT_PROBE_PATH = Path(DEFAULT_RUNS_DIR) / "diagnostics" / "render-probe.txt"
 # appends a `recovery screenshot:` line) is healthy again. recordVideo is deliberately not read: it
 # produces no bytes on every scenario of these runners, green runs included.
 _SCREENSHOT = re.compile(r"^(?:recovery )?screenshot: (.*)$", re.MULTILINE)
+# A job is capped at 60 minutes; a probe older than this belongs to an earlier run that left its
+# report behind on a reused checkout, and must not colour this run's failures.
+_MAX_PROBE_AGE = timedelta(hours=2)
+_STAMP = re.compile(r"^probed at (\S+) against", re.MULTILINE)
 _FOREGROUND_MARKERS = ("did not reach the foreground", "did not reach foreground")
 
 
@@ -33,7 +38,7 @@ def render_probe_failed(probe_text: str) -> bool:
     last = readings[-1]
     if last.startswith("STILL RUNNING"):
         return True
-    exit_code = re.match(r"exit (\d+)(?: in \d+s)?, (\d+) bytes", last)
+    exit_code = re.match(r"exit (\d+)(?: in \d+s)?,\s*(\d+) bytes", last)
     if exit_code is None:
         return False
     return exit_code.group(1) != "0" or exit_code.group(2) == "0"
@@ -46,10 +51,26 @@ def is_foreground_failure(exc: BaseException) -> bool:
     )
 
 
-def is_host_fault_on_wedged_render(exc: BaseException, probe_path: Path | None = None) -> bool:
+def probe_is_current(probe_text: str, now: datetime) -> bool:
+    """Whether the probe's own timestamp says it was taken during this job, not an earlier run."""
+    match = _STAMP.search(probe_text)
+    if match is None:
+        return False
+    try:
+        taken = datetime.fromisoformat(match.group(1))
+    except ValueError:
+        return False
+    if taken.tzinfo is None:
+        taken = taken.replace(tzinfo=UTC)
+    return -timedelta(minutes=5) <= now - taken <= _MAX_PROBE_AGE
+
+
+def is_host_fault_on_wedged_render(
+    exc: BaseException, probe_path: Path | None = None, now: datetime | None = None
+) -> bool:
     """Whether a foreground failure coincides with a failed render probe on this host.
 
-    An absent or unreadable probe means "no evidence", so the failure keeps its contract reading.
+    An absent, unreadable or stale probe means "no evidence", so the failure keeps its contract reading.
     """
     if not is_foreground_failure(exc):
         return False
@@ -57,4 +78,4 @@ def is_host_fault_on_wedged_render(exc: BaseException, probe_path: Path | None =
         text = (probe_path or DEFAULT_PROBE_PATH).read_text(encoding="utf-8", errors="replace")
     except OSError:
         return False
-    return render_probe_failed(text)
+    return probe_is_current(text, now or datetime.now(UTC)) and render_probe_failed(text)

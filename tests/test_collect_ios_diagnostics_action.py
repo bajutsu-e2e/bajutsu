@@ -31,6 +31,8 @@ from pathlib import Path
 import pytest
 import yaml
 
+from bajutsu.common.runner.recovery.render_probe import render_probe_failed
+
 # Verbatim from a real job log's `shell:` line. Actions supplies `-e`, which is the whole reason the
 # script must disable it: writing `set -uo pipefail` alone leaves errexit on.
 _ACTIONS_SHELL = ["bash", "--noprofile", "--norc", "-e", "-o", "pipefail"]
@@ -316,6 +318,11 @@ def test_a_wedged_render_service_fails_the_step_only_when_the_gate_is_on(tmp_pat
     assert "host fault" in done.stdout
     report = (tmp_path / "on/runs/diagnostics/render-probe.txt").read_text()
     assert "recovery screenshot: STILL RUNNING" in report
+    # Tie the shipped classifier to the script whose output it parses, so a reworded probe line fails
+    # here instead of silently reporting `hostFaults: 0` again.
+    assert render_probe_failed(report)
+    # The verdict is declared only after the host evidence it rests on has been collected.
+    assert (tmp_path / "on/runs/diagnostics/ps-baseline.txt").exists()
 
 
 def test_a_healthy_render_service_passes_the_gate_without_a_reboot(tmp_path: Path) -> None:
