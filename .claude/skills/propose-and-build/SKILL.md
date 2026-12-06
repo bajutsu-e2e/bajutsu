@@ -234,7 +234,7 @@ already-gated `implement-be` end state plus the id-confinement invariant above.
   only, never implements).
 - [`implement-be`](../../../.apm/skills/implement-be/SKILL.md) — the skill this composes for Phase B (steps 3–9); the
   deterministic counterpart that ships a numbered item.
-- [`CLAUDE.md`](../../../CLAUDE.md) · [`DESIGN.md`](../../../DESIGN.md) — the prime directives
+- [`AGENTS.md`](../../../AGENTS.md) · [`DESIGN.md`](../../../DESIGN.md) — the prime directives
   every change must honor.
 - [`docs/ai-development.md`](../../../docs/ai-development.md) — the parallel-work rules and the
   three-skill triangle (`ideation` / `implement-be` / `propose-and-build`) this fits into.

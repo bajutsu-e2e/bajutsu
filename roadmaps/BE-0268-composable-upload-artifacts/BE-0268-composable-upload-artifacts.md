@@ -221,7 +221,7 @@ The web (Playwright) backend has no app binary. Its analogue is a bundled static
 
 ## References
 
-- [CLAUDE.md](../../CLAUDE.md), [DESIGN §1](../../DESIGN.md) (Bajutsu receives a prebuilt app, does
+- [CLAUDE.md](../../AGENTS.md), [DESIGN §1](../../DESIGN.md) (Bajutsu receives a prebuilt app, does
   not build it), [DESIGN §2](../../DESIGN.md) (AI never judges; determinism first; clean environment
   per test).
 - [BE-0073 — Upload a config + scenarios + app-binary bundle as a zip](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload.md)

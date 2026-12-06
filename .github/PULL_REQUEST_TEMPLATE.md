@@ -55,7 +55,7 @@
 <!--
   Keep only the lines the change actually bears on; delete the others. A docs-only or
   pure-infrastructure PR can replace this whole block with a single sentence saying so.
-  Reference: CLAUDE.md#prime-directives-do-not-violate
+  Reference: AGENTS.md#prime-directives-do-not-violate
 -->
 
 - **AI never judges** — no LLM is consulted on the verdict; the `run` / CI gate stays deterministic.

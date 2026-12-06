@@ -3,7 +3,7 @@
 # Bajutsu への貢献
 
 貢献に関心をお寄せいただきありがとうございます。このページは人間の貢献者向けの入口です。
-人間と AI エージェントは、同じ詳しい作業協定に従います。作業協定は [`CLAUDE.md`](CLAUDE.md) と、
+人間と AI エージェントは、同じ詳しい作業協定に従います。作業協定は [`AGENTS.md`](AGENTS.md) と、
 その詳細版である [`docs/ai-development.md`](docs/ai-development.md) にあります。
 このページは、作業協定の内容を再掲せずに案内する役割に徹し、両者の記述が食い違わないようにしています。
 
@@ -33,7 +33,7 @@ API キーが必要なのは AI パス（`record`、`crawl`、`triage --ai`）�
 どこでも動きます。**変更を完了とする前と、push する前に**必ず実行してください。
 
 ```bash
-make check   # 決定的なゲート（ステップの全一覧は CLAUDE.md）
+make check   # 決定的なゲート（ステップの全一覧は Makefile の `check:` ターゲット）
 ```
 
 このゲートは [CI](.github/workflows/ci.yml) と完全に一致するため、「ローカルで緑」なら「CI でも緑」だと
@@ -84,7 +84,7 @@ make check   # 決定的なゲート（ステップの全一覧は CLAUDE.md）
 ## 守るべき原則
 
 次の設計上の不変条件は、プロジェクト全体が依拠するものであり、破ってはいけません。全リストは
-[`CLAUDE.md`](CLAUDE.md#prime-directives-do-not-violate) にあります。
+[`AGENTS.md`](AGENTS.md#prime-directives-do-not-violate) にあります。
 
 1. **AI は author（作成者）であり failure investigator（失敗の調査役）であって、judge（判定者）
    ではない。** `run` は完全に決定論的で、合否は機械検証可能なアサーションだけから決まります。

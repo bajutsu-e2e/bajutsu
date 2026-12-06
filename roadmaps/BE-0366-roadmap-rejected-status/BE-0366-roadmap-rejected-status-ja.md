@@ -125,7 +125,7 @@
   - 文字列と並んで、バケット数を述べた記述も2箇所古びます。`roadmap_query.py` のモジュール docstring と `roadmap-filter` の冒頭は、どちらもダッシュボードが「4つの状態バケット」にわたって項目を並べると述べています。この数が5つになります。
 - [`docs/ai-development.md`](../../docs/ai-development.md) とその
   [`docs/ja/ai-development.md`](../../docs/ja/ai-development.md) 対訳：状態→区分の表に `Rejected` の行を追加し、`Deferred` の行から `Proposal (…)` の枠組みを外します。`Proposal (deferred)` を名指ししている周辺の散文も追従します。
-- [`CLAUDE.md`](../../CLAUDE.md)：`Status`（`Implemented` / `In progress` / `Proposal` /
+- [`CLAUDE.md`](../../AGENTS.md)：`Status`（`Implemented` / `In progress` / `Proposal` /
   `Proposal (deferred)`）という状態の一覧を5値にします。`Deferred` と `Rejected` は、どちらも単独の値にします。
 - [`roadmaps/README.md`](../README.md) と [`README-ja.md`](../README-ja.md)：
   ページ冒頭の導入部の注記にある1行の状態一覧に、`Rejected` を加えます。

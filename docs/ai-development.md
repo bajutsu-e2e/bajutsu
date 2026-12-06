@@ -3,7 +3,7 @@
 # Developing with AI agents (and humans) in parallel
 
 > How several sessions — humans and AI agents — work this repo at the same time without
-> colliding or regressing each other. The short version lives in [`CLAUDE.md`](../CLAUDE.md).
+> colliding or regressing each other. The short version lives in [`AGENTS.md`](../AGENTS.md).
 > This page is the full operational guide.
 
 > **New to contributing? Start with the [contributor workflow tutorial](contributor-workflow-tutorial.md)** —
@@ -23,7 +23,7 @@ make check
 ```
 
 Its steps mirror [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) exactly. The current
-step list lives in [`CLAUDE.md`](../CLAUDE.md), the single source of truth for the gate. The Python
+step list is the `check:` target of the [`Makefile`](../Makefile), the single source of truth for the gate. The Python
 core needs no Simulator, so the gate runs on Linux in seconds. Run it before you call a change done
 and again before you push. On-device E2E (macOS + Simulator) is a separate, heavier path and is
 **not** part of this gate.
@@ -154,7 +154,7 @@ with `git commit --no-verify`.
 When you change behavior, change a test with it — the suite is the contract that protects every
 other session from your change.
 
-The short form of this rule is in [`CLAUDE.md`](../CLAUDE.md).
+The short form of this rule is in [`AGENTS.md`](../AGENTS.md).
 
 ## Block a secret before it's committed
 
@@ -198,7 +198,7 @@ runs the same scan independently: `make lint-secrets` re-scans every tracked fil
 into `make check`. This mirrors the way `make check` itself runs both locally and in CI. Neither a
 skipped `make setup` nor a `--no-verify` commit slips a secret past review.
 
-The short form of this rule is in [`CLAUDE.md`](../CLAUDE.md).
+The short form of this rule is in [`AGENTS.md`](../AGENTS.md).
 
 ## Rebase early, integrate small conflicts
 
@@ -250,7 +250,7 @@ deployed tree it rewrote.
 Like `core.hooksPath`, these are per-clone local git settings that clone and pull never carry
 over, so `make check` and `make setup` re-wire them every time.
 
-The short form of this rule is in [`CLAUDE.md`](../CLAUDE.md).
+The short form of this rule is in [`AGENTS.md`](../AGENTS.md).
 
 ## Isolate concurrent sessions with worktrees
 
@@ -333,7 +333,7 @@ the same.)
 A worktree that genuinely needs either setting — a bare main repository keeping `core.bare = true` —
 adds it back afterwards with `git config --worktree`, never to the shared file.
 
-The short form of this rule is in [`CLAUDE.md`](../CLAUDE.md).
+The short form of this rule is in [`AGENTS.md`](../AGENTS.md).
 
 ## Agent skills: one source, one deployment (BE-0390)
 
@@ -402,7 +402,7 @@ step. Where one splits, its `SKILL.md` opens by telling the host to load every `
 before drafting. No step *needs* a norm, so a host left to load on demand could apply a subset and
 still believe it followed the skill.
 
-The short form of this rule is in [`CLAUDE.md`](../CLAUDE.md#agent-skill-layout).
+The short form of this rule is in [`.apm/AGENTS.md`](../.apm/AGENTS.md).
 
 ## Stay in your lane
 
@@ -746,7 +746,7 @@ The sections that recur, and what each carries:
 - **`## Prime-directive compliance`** — include it whenever the change touches tool behavior or the
   runtime. State it plainly: no model is consulted on the verdict, the `run` / CI gate stays
   deterministic, and per-target differences stay in config. Write a line per [prime
-  directive](../CLAUDE.md#prime-directives-do-not-violate) the change bears on. A docs-only or
+  directive](../AGENTS.md#prime-directives-do-not-violate) the change bears on. A docs-only or
   infrastructure PR can say so in a sentence instead.
 - **`## Scope`** (often *Scope (deferred to …)*) — what is deliberately **not** in this PR, so a
   reviewer never has to infer the boundary. For a slice of a larger item, list what later slices
@@ -813,7 +813,7 @@ tests cover <…>.
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 ```
 
-The short form of these rules is in [`CLAUDE.md`](../CLAUDE.md).
+The short form of these rules is in [`AGENTS.md`](../AGENTS.md).
 
 ## Responding to PR review comments
 
@@ -899,7 +899,7 @@ never blocks. A PR with no review yet therefore means the Environment isn't conf
 The prompt points the reviewer at *this repository's* contract, so it catches what a generic
 reviewer cannot. The contract covers:
 
-- the three [prime directives](../CLAUDE.md#prime-directives-do-not-violate)
+- the three [prime directives](../AGENTS.md#prime-directives-do-not-violate)
 - design/maintenance debt with a concrete future-bug cost
 - security
 - silent failures
@@ -978,7 +978,7 @@ which holds the shared shape so the two cannot drift apart. They differ in three
 - their contract file ([`.github/roadmap-refresh-prompt.md`](../.github/roadmap-refresh-prompt.md),
   [`.github/docs-refresh-prompt.md`](../.github/docs-refresh-prompt.md))
 - their **path allowlist** (`roadmaps/**`; `docs/**` + `DESIGN.md`, deliberately excluding the
-  `README*` / `CLAUDE.md` contract surface)
+  `README*` / `AGENTS.md` contract surface)
 
 The key properties, all consistent with the sibling automations:
 
@@ -1217,7 +1217,7 @@ every time an item's `Status` changed.
 `make lint-roadmap ARGS="--fix"` rewrites a broken item link to the target's current path.
 Milestones M1–M4 are `BE-0001`–`BE-0004` (implemented).
 
-This is a hard rule agents must follow; the short form is in [`CLAUDE.md`](../CLAUDE.md).
+This is a hard rule agents must follow; the short form is in [`AGENTS.md`](../AGENTS.md).
 
 ## Documentation style (every document, both languages)
 
@@ -1300,7 +1300,7 @@ apply equally when reporting on or summarizing work.
   `## Progress` / `## 進捗` heading is exempt on the same footing (BE-0434). It names a work item
   rather than prose a reader follows, so it may take any register without counting as mixing.
 
-The short form of these rules is in [`CLAUDE.md`](../CLAUDE.md).
+The short form of these rules is in [`AGENTS.md`](../AGENTS.md).
 
 ## Code documentation comments (docstrings) — BE-0065
 
@@ -1379,7 +1379,7 @@ extra.
 ## Cite an argument instead of repeating it (comments and docstrings)
 
 Bajutsu's comments already favor *why* over *what* (see *Conventions* in
-[`CLAUDE.md`](../CLAUDE.md)). This section adds the discipline for *where the why lives*. Suppose a
+[`AGENTS.md`](../AGENTS.md)). This section adds the discipline for *where the why lives*. Suppose a
 comment's reasoning already exists as an argued case in a roadmap item or a `docs/` page. The
 comment should point to that case, not restate it. A comment that repeats an argument drifts from
 its source the moment someone edits either side. It also inflates the file with reasoning a reader

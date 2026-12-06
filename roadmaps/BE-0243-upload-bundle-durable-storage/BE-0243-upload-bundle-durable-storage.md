@@ -105,7 +105,7 @@ The fix follows a shape the codebase already uses twice, so it adds no new mecha
   has the same shape and belongs behind the same seam, not in a fourth bespoke store.
 
 None of this touches pass/fail, the runner, the drivers, or the scenario schema. It is acquisition
-plumbing ahead of the deterministic `run`, so prime directives 1–3 ([CLAUDE.md](../../CLAUDE.md)) hold
+plumbing ahead of the deterministic `run`, so prime directives 1–3 ([CLAUDE.md](../../AGENTS.md)) hold
 unchanged.
 
 The item also leaves AI provider and model settings persistence alone. That is a separate, already

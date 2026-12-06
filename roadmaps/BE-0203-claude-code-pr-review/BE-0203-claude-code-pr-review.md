@@ -23,7 +23,7 @@ triggers on open and on each push, and posts **inline line-level comments**, inc
 also posted a top-level summary. The Progress log records why that was dropped: a fresh summary on
 every re-run left stale, contradictory overviews on the PR.) The gain over Copilot is that Claude
 Code reviews against **this repository's own contract**, which a generic reviewer cannot know:
-the three [prime directives](../../CLAUDE.md#prime-directives-do-not-violate), the docstring
+the three [prime directives](../../AGENTS.md#prime-directives-do-not-violate), the docstring
 standard, the bilingual-docs rule, and the BE-ID lifecycle.
 
 The one hard boundary this item never crosses is **prime directive 1**: the automated review is
@@ -130,7 +130,7 @@ runner.
    Bedrock). The credential is stored as an Actions secret scoped via an Environment, so an
    unrelated job cannot read it. By GitHub's design, a plain `pull_request` event from a **fork**
    does not expose secrets. Auto-review therefore covers the same-repo `claude/<topic>` /
-   `<user>/<topic>` branches that [CLAUDE.md](../../CLAUDE.md) already assumes, and a maintainer
+   `<user>/<topic>` branches that [CLAUDE.md](../../AGENTS.md) already assumes, and a maintainer
    reviews a fork PR on demand instead. This item deliberately does **not** use
    `pull_request_target`, which would run with secrets against untrusted fork code. *Alternatives
    considered* records that trade-off.
@@ -294,7 +294,7 @@ Log:
   admin-state constraints it mirrors.
 - [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) — the deterministic gate that stays
   the only merge arbiter; the `concurrency` shape this workflow mirrors.
-- [`CLAUDE.md`](../../CLAUDE.md) — the three prime directives the review prompt (item 5) encodes.
+- [`CLAUDE.md`](../../AGENTS.md) — the three prime directives the review prompt (item 5) encodes.
 - [BE-0104](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend.md),
   [BE-0053](../BE-0053-bedrock-ai-provider/BE-0053-bedrock-ai-provider.md),
   [BE-0163](../BE-0163-ant-cli-oauth-provider/BE-0163-ant-cli-oauth-provider.md) — the

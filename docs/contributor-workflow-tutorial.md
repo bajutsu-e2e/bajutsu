@@ -26,7 +26,7 @@ You need a working checkout and a green gate, exactly as in
 ```bash
 uv sync --group dev   # .venv (Python 3.13) + deps + dev tools
 make setup            # the above, plus wiring the tracked git hooks (run once on a fresh clone)
-make check            # the deterministic gate; must be green (full step list in CLAUDE.md)
+make check            # the deterministic gate; must be green (full step list in the Makefile `check:` target)
 ```
 
 `make check` is the **contract**: it mirrors CI exactly, needs no Simulator, and runs anywhere. You
@@ -78,7 +78,7 @@ Then it ideates *with* you. It offers bounded shapes and asks the questions that
 the idea is for, and which [tier](glossary.md#the-two-tiers) it touches. Above all, it asks **what
 the machine-checkable outcome is**, meaning what a deterministic `run` or unit test could verify. An
 idea that cannot be built inside the
-[prime directives](../CLAUDE.md#prime-directives-do-not-violate) is reshaped to fit and never
+[prime directives](../AGENTS.md#prime-directives-do-not-violate) is reshaped to fit and never
 dropped.
 
 The skill classifies each surviving idea into one of three landings and tells you which it chose:
@@ -125,7 +125,7 @@ make check
 ```
 
 Then push your branch and **open the PR**. A proposal PR is purely documentation, so per the
-[working agreement](../CLAUDE.md) it opens **Ready for review** (not Draft) with the
+[pull request rules](../.github/AGENTS.md) it opens **Ready for review** (not Draft) with the
 `steering-committee` team as reviewer:
 
 ```bash
@@ -344,5 +344,5 @@ reference pages cover each piece in depth:
   setup.
 - [roadmaps/README](../roadmaps/README.md): how to add a roadmap item, what is already out of
   scope, and unsorted ideas awaiting a BE number.
-- [`CLAUDE.md`](../CLAUDE.md): the working agreement and the three prime directives every change
+- [`AGENTS.md`](../AGENTS.md): the working agreement and the three prime directives every change
   honors.

@@ -63,7 +63,7 @@ redirects a user who wants to build, not propose, without leaning on a label to 
    - one clear cause
    - a localized change
    - no user-facing behavior or configuration surface beyond what the issue already specifies
-   - no tension with the [three prime directives](../../CLAUDE.md#prime-directives-do-not-violate)
+   - no tension with the [three prime directives](../../AGENTS.md#prime-directives-do-not-violate)
 
    When a fix turns out to need a design decision, a cross-cutting change, or a reshaping of an idea
    that brushes a directive, the skill stops and tells the user why. It points at
@@ -109,7 +109,7 @@ redirects a user who wants to build, not propose, without leaning on a label to 
    - A Claude Code adapter, `.claude/skills/fix-issue/SKILL.md`, declares `model: opus` in its
      frontmatter. That is the same Heavy tier as `implement-be`, since both ship product code.
    - A Codex adapter, `.agent-hosts/codex/skills/fix-issue/SKILL.md`, keeps the host parity that
-     every existing skill has today ([`CLAUDE.md`](../../CLAUDE.md#agent-skill-layout)).
+     every existing skill has today ([`CLAUDE.md`](../../.apm/AGENTS.md)).
    - BE-0390 later folded the three files into the single source `.apm/skills/fix-issue/SKILL.md`.
 6. **Documentation and hand-off wiring.**
    - [`docs/ai-development.md`](../../docs/ai-development.md) (and its `docs/ja/` mirror) gains a
@@ -117,7 +117,7 @@ redirects a user who wants to build, not propose, without leaning on a label to 
      for `propose-and-build`, for the same reason. The page also gains a short note beside "Authoring
      and shipping roadmap items: the three skills". The note points at `fix-issue` as the sibling
      path for work that never receives a BE id.
-   - The bullet "Who opens the PR depends on the work (BE-0230)" in [`CLAUDE.md`](../../CLAUDE.md)
+   - The bullet "Who opens the PR depends on the work (BE-0230)" in [`CLAUDE.md`](../../AGENTS.md)
      names `fix-issue` alongside `implement-be` under "Implementation work." A `fix-issue` PR is the
      same self-contained, gate-green change. That bullet already auto-opens such a PR as a Draft and
      drives it with the paced follow-up loop.

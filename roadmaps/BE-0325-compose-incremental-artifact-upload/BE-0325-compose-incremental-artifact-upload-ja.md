@@ -160,7 +160,7 @@ sha をボディに残さないためです。
 
 ## 参考
 
-- [CLAUDE.md](../../CLAUDE.md)、[DESIGN §2](../../DESIGN.md)（決定性を最優先し、推測せず失敗する）。
+- [CLAUDE.md](../../AGENTS.md)、[DESIGN §2](../../DESIGN.md)（決定性を最優先し、推測せず失敗する）。
 - [BE-0268：config・シナリオ・アプリバイナリを独立した content-addressed な成果物として個別にアップロードし run ごとに合成する](../BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts-ja.md)：本項目が差分更新にする compose ピッカーと `POST /api/compose`。
 - [BE-0073：config + シナリオ + アプリバイナリのバンドルを zip としてアップロードする](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload-ja.md)：leg ごとの継承を露出しない従来の単一 zip バインド。
 - [BE-0243：アップロードした zip の config バンドルをオブジェクトストレージへ永続化する](../BE-0243-upload-bundle-durable-storage/BE-0243-upload-bundle-durable-storage-ja.md)：本項目の読み取り経路が尊重する org スコープのアップロードキャッシュ。

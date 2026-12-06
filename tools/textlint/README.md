@@ -107,7 +107,7 @@ All four kanji-range rules are pinned in `package.json` but left disabled (`fals
 `preset-ja-technical-writing`'s own `no-mix-dearu-desumasu` stays enabled. The rule requires every
 bulleted or numbered list in a document to use plain (である) style. It fails the moment even one
 list item ends in です/ます. The writing norms now match that rule.
-`japanese-document-writing` and `CLAUDE.md` keep prose in 敬体 (ですます).
+`japanese-document-writing` and `AGENTS.md` keep prose in 敬体 (ですます).
 That covers roadmap items and `docs/ja/` pages.
 Both assign bulleted and numbered list items to the plain style.
 A plain list item is the documented norm, not register mixing.

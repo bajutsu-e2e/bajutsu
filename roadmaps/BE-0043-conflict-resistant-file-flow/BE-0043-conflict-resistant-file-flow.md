@@ -120,4 +120,4 @@ Mechanisms 2 and 4 are reinforcement.
 - [ai-development.md](../../docs/ai-development.md) — parallel-work guide (worktrees, rebase, lanes)
 - [`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py) — the existing
   ID-race fix this generalizes
-- [CLAUDE.md](../../CLAUDE.md) — "Working in parallel without breaking each other"
+- [CLAUDE.md](../../AGENTS.md) — "Working in parallel without breaking each other"

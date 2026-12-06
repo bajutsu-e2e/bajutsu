@@ -1260,8 +1260,8 @@ flowchart LR
    every push and refuses a red one. `git push --no-verify` is forbidden, without exception, since
    it merely moves the same red result onto the shared PR instead of catching it locally. The kind
    of work decides whether the session or a human opens the PR, and whether the PR opens Draft or
-   Ready for review. See [`CLAUDE.md`](../CLAUDE.md)'s "Who opens the PR depends on the work" and
-   "PRs created by Claude Code always start as Draft". The full parallel-development picture
+   Ready for review. See "Who opens it, and in which state" in
+   [`.github/AGENTS.md`](../.github/AGENTS.md). The full parallel-development picture
    (rebase discipline, git defenses, worktree isolation) is [AI development](ai-development.md).
 
 ### 10.3 Verification, by what you touched

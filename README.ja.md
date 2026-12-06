@@ -300,7 +300,7 @@ make check                # 完全なゲート: format + lint + 型チェック 
 uv run pytest -q          # テストのみ（Simulator 不要）
 ```
 
-作業規約は [`CLAUDE.md`](CLAUDE.md) と [`CONTRIBUTING.ja.md`](CONTRIBUTING.ja.md) を参照してください。
+作業規約は [`AGENTS.md`](AGENTS.md) と [`CONTRIBUTING.ja.md`](CONTRIBUTING.ja.md) を参照してください。
 
 ## プロジェクト構成
 

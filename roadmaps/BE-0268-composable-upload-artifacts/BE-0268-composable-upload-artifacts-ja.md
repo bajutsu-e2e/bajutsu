@@ -179,7 +179,7 @@ web（Playwright）バックエンドには、アプリバイナリがありま�
 
 ## 参考
 
-- [CLAUDE.md](../../CLAUDE.md)、[DESIGN §1](../../DESIGN.md)（Bajutsu はビルド済みアプリを受け取り、ビルドはしない）、[DESIGN §2](../../DESIGN.md)（AI は判定しない。決定論優先。テストごとにクリーンな環境）。
+- [CLAUDE.md](../../AGENTS.md)、[DESIGN §1](../../DESIGN.md)（Bajutsu はビルド済みアプリを受け取り、ビルドはしない）、[DESIGN §2](../../DESIGN.md)（AI は判定しない。決定論優先。テストごとにクリーンな環境）。
 - [BE-0073：config、シナリオ、アプリバイナリを zip でまとめてアップロード](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload-ja.md)：本項目が分解する合体バンドル。再利用する相対パスの不変条件と展開・検証のガード。
 - [BE-0243：アップロードした zip の config バンドルをオブジェクトストレージへ永続化](../BE-0243-upload-bundle-durable-storage/BE-0243-upload-bundle-durable-storage-ja.md)：各成果物を格納する content-addressed な `ObjectStore`（`bajutsu/object_store.py`）。
 - [BE-0225：serve の config プロジェクトハブ](../BE-0225-config-project-hub/BE-0225-config-project-hub-ja.md)：`upload` 種別の config-source レコードを 1 本の zip sha から三つ組へ広げる。

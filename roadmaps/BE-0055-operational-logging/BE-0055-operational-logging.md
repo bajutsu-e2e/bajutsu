@@ -25,7 +25,7 @@ The contract covers the tool's *own* diagnostic trace. Three log surfaces alread
 - **Run output.** The `--progress` scenario and step stream. The serve LogBus delivers it live and stores it (BE-0015). It is not in scope here.
 - **Audit log.** Who did what, in the `audit_log` table (BE-0015). It is adjacent but separate, and a viewer for it is a distinct concern.
 
-The prime directives ([CLAUDE.md](../../CLAUDE.md), [DESIGN.md](../../DESIGN.md)) shape the design. The deterministic `run` / CI gate must stay lean: stdlib-only, quiet, and human-readable. **Secrets must never reach a log line.**
+The prime directives ([CLAUDE.md](../../AGENTS.md), [DESIGN.md](../../DESIGN.md)) shape the design. The deterministic `run` / CI gate must stay lean: stdlib-only, quiet, and human-readable. **Secrets must never reach a log line.**
 
 ## Motivation
 

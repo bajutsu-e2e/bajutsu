@@ -37,7 +37,7 @@
 
 **3. ユーザーに求める id の規律を、自分たちのコードで示します。** selector の安定性は、決定性の要です（[DESIGN §2/§5](../../DESIGN.md)）。Web UI には、iOS の `accessibilityIdentifier` に相当する Web 側の id として `data-testid` を与えます。これは Web UI を行儀のよいテスト対象にします。ツールが報いようとする規律を、自分たちのコードで実演もします。BE-0045 と同じ対照実験の精神を、Web 側で行うものです。
 
-**4. すべての prime directive を尊重します**（[CLAUDE.md](../../CLAUDE.md)）。シナリオは純粋な Tier 2 です。合否は、機械的なアサーションだけから決まります。どのビューやモーダルが存在するか、ボタンの enabled と disabled、フィールドの値です。モデルは関与しません。Web UI は `baseUrl` の背後にあるもう 1 つのアプリにすぎず、1 つの `apps.<name>` エントリで取り込みます。app 非依存を保ち、アプリ固有の差分は config に置きます。
+**4. すべての prime directive を尊重します**（[CLAUDE.md](../../AGENTS.md)）。シナリオは純粋な Tier 2 です。合否は、機械的なアサーションだけから決まります。どのビューやモーダルが存在するか、ボタンの enabled と disabled、フィールドの値です。モデルは関与しません。Web UI は `baseUrl` の背後にあるもう 1 つのアプリにすぎず、1 つの `apps.<name>` エントリで取り込みます。app 非依存を保ち、アプリ固有の差分は config に置きます。
 
 ## 詳細設計
 

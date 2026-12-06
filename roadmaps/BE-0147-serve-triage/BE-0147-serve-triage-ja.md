@@ -113,5 +113,5 @@ Tier 1 の助言であり、UI は既存のコマンドを起動するだけで�
   （拡張する UI）、
   [BE-0072 — serve Web UI のレスポンシブ対応](../BE-0072-responsive-web-ui/BE-0072-responsive-web-ui-ja.md)
   （パネルが引き継ぐ小さい画面向けレイアウト）。
-* [CLAUDE.md](../../CLAUDE.md)、[DESIGN §2](../../DESIGN.md)（AI は判定しない、決定性ファースト。
+* [CLAUDE.md](../../AGENTS.md)、[DESIGN §2](../../DESIGN.md)（AI は判定しない、決定性ファースト。
   トリアージは助言にとどまり、合否は読み戻すだけで計算し直しません）。

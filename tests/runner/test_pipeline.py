@@ -1461,7 +1461,7 @@ def test_sanitize_source_stem_leaves_dots_dashes_and_underscores_unchanged() -> 
 
 
 def test_sanitize_source_stem_leaves_japanese_characters_unchanged() -> None:
-    # Fullwidth/Japanese characters are ordinary in this codebase's own scenario names (CLAUDE.md);
+    # Fullwidth/Japanese characters are ordinary in this codebase's own scenario names (AGENTS.md);
     # a stem built from one must stay identifiable, not collapse to a run of underscores.
     assert sanitize_source_stem("決済フロー") == "決済フロー"
 

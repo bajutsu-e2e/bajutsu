@@ -111,5 +111,5 @@ The feature is Tier-1 and read-only. The UI shells out to the existing audit.
   [BE-0072 — Responsive serve Web UI](../BE-0072-responsive-web-ui/BE-0072-responsive-web-ui.md)
   — the UI this item extends and the small-screen layout it inherits.
 * [selectors.md](../../docs/selectors.md) — the stability ladder the audit grades against.
-  [CLAUDE.md](../../CLAUDE.md), [DESIGN §2](../../DESIGN.md) — the audit is read-only and AI-free,
+  [CLAUDE.md](../../AGENTS.md), [DESIGN §2](../../DESIGN.md) — the audit is read-only and AI-free,
   never a verdict.

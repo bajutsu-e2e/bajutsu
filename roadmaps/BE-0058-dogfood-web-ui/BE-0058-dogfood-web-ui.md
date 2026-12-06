@@ -37,7 +37,7 @@ The first slice ships three things:
 
 **3. It models the id discipline we ask of users.** Selector stability is *the* determinism lever ([DESIGN §2/§5](../../DESIGN.md)). The Web UI gets `data-testid` ids, the web equivalent of an iOS `accessibilityIdentifier`. They make it a well-behaved subject, and they demonstrate on our own code the practice that the tool exists to reward. The spirit is the same controlled experiment as BE-0045, on the web side.
 
-**4. It respects every prime directive** ([CLAUDE.md](../../CLAUDE.md)). The scenarios are pure Tier-2. Pass/fail comes only from machine assertions: which view or modal is present, a button's enabled or disabled state, and a field's value. No model takes part. The Web UI is just another app behind a `baseUrl`, onboarded through one `apps.<name>` entry. It stays app-agnostic, with per-app differences in config.
+**4. It respects every prime directive** ([CLAUDE.md](../../AGENTS.md)). The scenarios are pure Tier-2. Pass/fail comes only from machine assertions: which view or modal is present, a button's enabled or disabled state, and a field's value. No model takes part. The Web UI is just another app behind a `baseUrl`, onboarded through one `apps.<name>` entry. It stays app-agnostic, with per-app differences in config.
 
 ## Detailed design
 

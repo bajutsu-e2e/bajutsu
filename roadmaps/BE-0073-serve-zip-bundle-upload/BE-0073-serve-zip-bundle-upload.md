@@ -85,7 +85,7 @@ Uploading a binary and executing it on the host means, by construction, "run cod
 
 ### Determinism, the gate, and app-agnosticism
 
-- **No LLM, no effect on the verdict.** The change is acquisition and extraction before the deterministic `run`. Pass/fail is still computed only from machine assertions. Prime directives 1 and 2 ([CLAUDE.md](../../CLAUDE.md)) hold by construction.
+- **No LLM, no effect on the verdict.** The change is acquisition and extraction before the deterministic `run`. Pass/fail is still computed only from machine assertions. Prime directives 1 and 2 ([CLAUDE.md](../../AGENTS.md)) hold by construction.
 - **Linux-testable.** Extraction, zip-slip rejection, the resource bounds, and the path-base resolution are pure packaging and plumbing. They unit-test on the existing Linux gate against fixture zips, with no Simulator. Only the actual app *install and run* needs a Mac, exactly as for any iOS run.
 - **App-agnostic.** Per-app differences stay in the bundled config (`apps.<name>`). The tool, the drivers, and the runner do not branch per bundle.
 
@@ -116,7 +116,7 @@ The **web (Playwright)** backend has no "app binary". Its analogue is bundling a
 
 ## References
 
-- [CLAUDE.md](../../CLAUDE.md), [DESIGN §1](../../DESIGN.md) (Bajutsu receives a prebuilt app,
+- [CLAUDE.md](../../AGENTS.md), [DESIGN §1](../../DESIGN.md) (Bajutsu receives a prebuilt app,
   does not build it), [DESIGN §2](../../DESIGN.md) (AI never judges; determinism first; clean
   environment per test).
 - [BE-0060 — Download / export a run report as a zip](../BE-0060-run-report-zip-export/BE-0060-run-report-zip-export.md)

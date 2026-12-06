@@ -1256,8 +1256,8 @@ flowchart LR
    push のたびに `make check` を走らせ、red なら拒否します。`git push --no-verify` は例外なく
    禁止です。それはローカルで捕まえるはずの red な結果を、共有 PR に持ち越すだけだからです。
    セッションと人間のどちらが PR を開くか、Draft で開くか Ready for review で開くかは、
-   作業の種類によります。[`CLAUDE.md`](../../CLAUDE.md) の「Who opens the PR depends on the
-   work」と「PRs created by Claude Code always start as Draft」を参照してください。並行開発の
+   作業の種類によります。[`.github/AGENTS.md`](../../.github/AGENTS.md) の「Who opens it, and in which
+   state」を参照してください。並行開発の
    全体像（リベースの規律、git 側の防御、worktree による隔離）は
    [AI 開発](ai-development.md)にあります。
 

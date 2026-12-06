@@ -6,7 +6,7 @@ item's shape cannot:
 
 - **Cross-link resolution.** Every markdown link to an item's file must resolve to a file that
   exists — both the links *between* items and the links *into* ``roadmaps/`` from ``docs/`` and the
-  top-level ``README*`` / ``CLAUDE.md`` (BE-0096). Since BE-0159 every item lives at a permanent flat
+  top-level ``README*`` / ``AGENTS.md`` (BE-0096). Since BE-0159 every item lives at a permanent flat
   ``roadmaps/BE-NNNN-<slug>/`` path, so promotion no longer moves a file and cannot rot a link; this
   still catches the plain mistakes a fixed layout doesn't prevent — a typo'd slug, a link to a
   renamed item, or a reference to an id that never existed.
@@ -36,7 +36,7 @@ from roadmap_ids import is_numbered_dir, iter_item_dirs
 ROADMAP = Path(__file__).resolve().parent.parent / "roadmaps"
 # Markdown outside roadmaps/ that links *into* it and so rots on promotion the same way item bodies
 # do (BE-0096): every page under docs/, plus the repo-root README/CLAUDE files.
-TOP_LEVEL_DOCS = ("README.md", "README.ja.md", "CLAUDE.md")
+TOP_LEVEL_DOCS = ("README.md", "README.ja.md", "AGENTS.md")
 # Excluded from that scan: the generated roadmap dashboard (build_roadmap_dashboard.py). It is a
 # build artifact regenerated from live metadata on every docs build (never committed, so it cannot
 # rot on promotion the way authored prose can), and it deliberately links every item via an absolute
@@ -88,7 +88,7 @@ def _item_files(roadmap: Path) -> list[Path]:
 
 def _docs_files(repo: Path) -> list[Path]:
     """Markdown that may link into ``roadmaps/``: every page under ``docs/`` plus the top-level
-    ``README*`` / ``CLAUDE.md`` (BE-0096). These rot on promotion just like item bodies do."""
+    ``README*`` / ``AGENTS.md`` (BE-0096). These rot on promotion just like item bodies do."""
     files = sorted((repo / "docs").rglob("*.md"))
     files.extend(p for name in TOP_LEVEL_DOCS if (p := repo / name).is_file())
     return [p for p in files if p.relative_to(repo).as_posix() not in _EXCLUDED_DOCS]
@@ -150,7 +150,7 @@ def broken_links(roadmap: Path) -> list[BrokenLink]:
 
 
 def docs_broken_links(roadmap: Path, repo: Path | None = None) -> list[BrokenLink]:
-    """Every ``docs/`` (or top-level ``README*`` / ``CLAUDE.md``) link into ``roadmaps/`` that does
+    """Every ``docs/`` (or top-level ``README*`` / ``AGENTS.md``) link into ``roadmaps/`` that does
     not resolve (BE-0096). ``repo`` defaults to the parent of ``roadmap``."""
     item_dirs = _item_dirs(roadmap)
     return _broken_in(_docs_files(repo or roadmap.parent), item_dirs, _dirs_by_id(item_dirs))

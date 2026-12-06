@@ -13,7 +13,7 @@ this file (or a linked follow-up comment on the item).
 ## Prerequisites
 
 - macOS with Xcode and a booted Simulator (`make -C demos/showcase run-swiftui` already works —
-  see the repo root [`CLAUDE.md`](../../CLAUDE.md) for `make deps` / `make runner-build` setup).
+  see the repo root [`AGENTS.md`](../../AGENTS.md) for `make deps` / `make runner-build` setup).
 - Both showcase apps already call `BajutsuNet.startIfEnabled()`
   ([`ShowcaseApp.swift`](ios/swiftui/Sources/ShowcaseApp.swift),
   [`AppDelegate.swift`](ios/uikit/Sources/AppDelegate.swift)), which now also activates

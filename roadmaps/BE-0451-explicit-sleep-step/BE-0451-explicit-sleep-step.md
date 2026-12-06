@@ -15,7 +15,7 @@
 
 ## Introduction
 
-This item adds a `sleep` step: `sleep: { seconds: 2, reason: "the server rate-limits retries for two seconds" }`. The step pauses the scenario for a fixed number of seconds and does nothing else. It is the one sanctioned exception to "condition waits only" ([prime directive 2](../../CLAUDE.md#prime-directives-do-not-violate)), and it is built to stay visible: the schema requires a `reason` and caps `seconds`, the report shows every fixed pause, and the determinism audit ([BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit.md)) lists each one as a finding.
+This item adds a `sleep` step: `sleep: { seconds: 2, reason: "the server rate-limits retries for two seconds" }`. The step pauses the scenario for a fixed number of seconds and does nothing else. It is the one sanctioned exception to "condition waits only" ([prime directive 2](../../AGENTS.md#prime-directives-do-not-violate)), and it is built to stay visible: the schema requires a `reason` and caps `seconds`, the report shows every fixed pause, and the determinism audit ([BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit.md)) lists each one as a finding.
 
 The step is for a wait that no condition on the screen, the accessibility tree, or the network log can observe. A scenario author has no way to express such a wait today, so the author either invents a `wait` with an unrelated condition or leaves the scenario flaky.
 
@@ -79,7 +79,7 @@ The Web UI's Author editor ([`serve.author.mjs`](../../bajutsu/templates/serve.a
 ### Prime-directive compliance
 
 - **AI never judges.** A fixed pause has no verdict. The pass or fail of the scenario still comes from the assertions, and no model call is involved.
-- **Determinism first.** The pause is deterministic in duration and recorded. It is a deliberate, named exception: the cap, the mandatory reason, the report line, and the audit finding keep it from becoming a silent habit. The wording of the principle in [`CLAUDE.md`](../../CLAUDE.md), `README.md`, `DESIGN.md`, and the `docs/` pages that restate it gains the exception, so the documents and the schema do not disagree.
+- **Determinism first.** The pause is deterministic in duration and recorded. It is a deliberate, named exception: the cap, the mandatory reason, the report line, and the audit finding keep it from becoming a silent habit. The wording of the principle in [`CLAUDE.md`](../../AGENTS.md), `README.md`, `DESIGN.md`, and the `docs/` pages that restate it gains the exception, so the documents and the schema do not disagree.
 - **App-agnostic.** The step takes no selector and no target-specific value, so nothing about one application enters the tool.
 
 ### Work breakdown (MECE)

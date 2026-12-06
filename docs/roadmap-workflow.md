@@ -44,7 +44,7 @@ flowchart TB
 
 </details>
 
-The two skills share the same three **prime directives** ([`CLAUDE.md`](../CLAUDE.md)): AI authors
+The two skills share the same three **prime directives** ([`AGENTS.md`](../AGENTS.md)): AI authors
 and investigates but never judges, determinism comes first, and the tool stays app-agnostic. They
 share the directives because they are two ends of one pipeline, not two unrelated tools.
 
@@ -172,4 +172,4 @@ far easier to review than a freehand change. The loop is the point.
   scope, and unsorted ideas awaiting a BE number.
 - [concepts](concepts.md): the determinism and AI-boundary principles that the prime directives
   encode.
-- [`CLAUDE.md`](../CLAUDE.md): the working agreement the prime directives come from.
+- [`AGENTS.md`](../AGENTS.md): the working agreement the prime directives come from.

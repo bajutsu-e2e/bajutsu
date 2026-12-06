@@ -92,5 +92,5 @@ Save を押して 1 つの例外を受け取るまで、何も見えない状態
   [BE-0072：serve Web UI のレスポンシブ対応](../BE-0072-responsive-web-ui/BE-0072-responsive-web-ui-ja.md)
   （拡張する UI と、引き継ぐ小さい画面向けレイアウト）。
 * [scenarios.md](../../docs/ja/scenarios.md)（lint と schema が検証の基準にするシナリオ文法）。
-  [CLAUDE.md](../../CLAUDE.md)、[DESIGN §2](../../DESIGN.md)（検証は静的で AI を使わず、合否には
+  [CLAUDE.md](../../AGENTS.md)、[DESIGN §2](../../DESIGN.md)（検証は静的で AI を使わず、合否には
   なりません）。

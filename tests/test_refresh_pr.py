@@ -63,6 +63,17 @@ def test_partition_matches_any_of_several_patterns() -> None:
     assert [c.path for c in disallowed] == ["README.md"]
 
 
+def test_partition_never_allows_an_agents_md_inside_an_allowed_subtree() -> None:
+    changes = [
+        Change("docs/AGENTS.md", untracked=False),
+        Change("roadmaps/AGENTS.md", untracked=False),
+        Change("docs/architecture.md", untracked=False),
+    ]
+    allowed, disallowed = partition(changes, ["docs/**", "roadmaps/**"])
+    assert [c.path for c in allowed] == ["docs/architecture.md"]
+    assert [c.path for c in disallowed] == ["docs/AGENTS.md", "roadmaps/AGENTS.md"]
+
+
 def test_partition_everything_disallowed_leaves_no_allowed() -> None:
     changes = [Change("bajutsu/run.py", untracked=False)]
     allowed, disallowed = partition(changes, ["roadmaps/**"])
@@ -106,7 +117,7 @@ def test_pr_body_reports_gate_pass_and_fail_distinctly() -> None:
 def test_pr_body_surfaces_discarded_strays_to_the_reviewer() -> None:
     # A repeated attempt to reach product code is worth showing the human who is the sole merger.
     clean = pr_body("docs", "main", "pass", [])
-    strayed = pr_body("docs", "main", "pass", ["bajutsu/run.py", "CLAUDE.md"])
+    strayed = pr_body("docs", "main", "pass", ["bajutsu/run.py", "AGENTS.md"])
     assert "attempted edits outside" not in clean
     assert "attempted edits outside" in strayed
-    assert "`bajutsu/run.py`" in strayed and "`CLAUDE.md`" in strayed
+    assert "`bajutsu/run.py`" in strayed and "`AGENTS.md`" in strayed

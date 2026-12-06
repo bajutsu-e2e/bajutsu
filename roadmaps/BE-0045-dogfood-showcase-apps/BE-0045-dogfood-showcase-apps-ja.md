@@ -89,7 +89,7 @@ UIKit の双子は、SwiftUI の双子と*同じ*識別子契約を露出しま�
 - crawl の画面マップ
 - `doctor` の全画面カバレッジ（[BE-0024](../BE-0024-doctor-onboarding/BE-0024-doctor-onboarding-ja.md)）
 
-この群は、すべてのプライム・ディレクティブ（[CLAUDE.md](../../CLAUDE.md)）を尊重します。
+この群は、すべてのプライム・ディレクティブ（[CLAUDE.md](../../AGENTS.md)）を尊重します。
 純粋にテスト*対象*と config とシナリオです。
 どのゲートにも LLM 呼び出しを**加えず**、ツールもドライバも実行系も**何も**変えません。
 群全体は、[DESIGN §7.1](../../DESIGN.md) のとおり、`apps.<name>` エントリでオンボーディングされます。

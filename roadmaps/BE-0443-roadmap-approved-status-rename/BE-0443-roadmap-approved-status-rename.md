@@ -147,7 +147,7 @@ left untouched.
 ### Documentation
 
 The following pages enumerate `Status`'s possible values and are updated to list `Approved` in
-place of `Proposal`: [`CLAUDE.md`](../../CLAUDE.md), [`roadmaps/README.md`](../../roadmaps/README.md)
+place of `Proposal`: [`CLAUDE.md`](../../AGENTS.md), [`roadmaps/README.md`](../../roadmaps/README.md)
 and its [`README-ja.md`](../../roadmaps/README-ja.md) mirror,
 [`docs/ai-development.md`](../../docs/ai-development.md) and its
 [`docs/ja/ai-development.md`](../../docs/ja/ai-development.md) mirror,

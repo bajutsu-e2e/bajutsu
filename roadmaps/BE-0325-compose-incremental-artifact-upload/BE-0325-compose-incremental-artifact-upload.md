@@ -184,7 +184,7 @@ discover the incremental workflow without reading this item.
 
 ## References
 
-- [CLAUDE.md](../../CLAUDE.md), [DESIGN §2](../../DESIGN.md) (determinism first; fail rather than
+- [CLAUDE.md](../../AGENTS.md), [DESIGN §2](../../DESIGN.md) (determinism first; fail rather than
   guess).
 - [BE-0268 — Upload config, scenarios, and app binary as independent content-addressed artifacts](../BE-0268-composable-upload-artifacts/BE-0268-composable-upload-artifacts.md)
   — the compose picker and `POST /api/compose` this item makes incremental.

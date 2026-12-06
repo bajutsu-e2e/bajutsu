@@ -25,7 +25,7 @@
 - **run 出力。** `--progress` の scenario と step のストリームです。serve の LogBus がライブで配信し、保存します（BE-0015）。本提案の対象ではありません。
 - **監査ログ。** 誰が何をしたかを、`audit_log` テーブルに記録します（BE-0015）。隣接しますが別物で、その閲覧手段は別の関心事です。
 
-設計は、prime directive（[CLAUDE.md](../../CLAUDE.md)、[DESIGN.md](../../DESIGN.md)）に従います。決定的な `run` / CI ゲートは、軽量に保ちます。stdlib のみで、静かで、人間が読める形です。**機密は、ログ行に絶対に出しません。**
+設計は、prime directive（[CLAUDE.md](../../AGENTS.md)、[DESIGN.md](../../DESIGN.md)）に従います。決定的な `run` / CI ゲートは、軽量に保ちます。stdlib のみで、静かで、人間が読める形です。**機密は、ログ行に絶対に出しません。**
 
 ## 動機
 

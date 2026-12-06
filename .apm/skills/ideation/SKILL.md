@@ -257,7 +257,7 @@ green is the contract. (It needs no Simulator and runs on Linux.)
 ### 7. Open the PR (only when the user is happy)
 
 Work on the session's designated branch. If the session has none — a bare worktree sitting on
-`main`, say — cut `claude/<topic>` before committing; CLAUDE.md forbids committing to `main`
+`main`, say — cut `claude/<topic>` before committing; AGENTS.md forbids committing to `main`
 directly, and a detached or default checkout is not an exemption. Commit with a scoped message
 (`docs(roadmap): …`), push, and — **only if the user asked for a PR** — open it. The PR
 title and body are in English. In the body, state plainly that the items carry the

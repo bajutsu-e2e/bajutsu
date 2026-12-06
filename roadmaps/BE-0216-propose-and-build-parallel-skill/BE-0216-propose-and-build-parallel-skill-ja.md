@@ -279,5 +279,5 @@ SKILL.md が符号化する ID を閉じ込める不変条件に帰着します�
 - [`scripts/lint_pr.py`](../../scripts/lint_pr.py) · [`.github/workflows/pr-title.yml`](../../.github/workflows/pr-title.yml)：
   BE 作成ブランチを素の scoped タイトルに保つ CI チェック。ブランチが本物の ID を含む場合にだけ働き、
   このフローのブランチは決して含まない
-- [`CLAUDE.md`](../../CLAUDE.md) · [`docs/ai-development.md`](../../docs/ai-development.md)：このドキュメント
+- [`CLAUDE.md`](../../AGENTS.md) · [`docs/ai-development.md`](../../docs/ai-development.md)：このドキュメント
   が記す並行作業の規則と、三つのスキルの三角形

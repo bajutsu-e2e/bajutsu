@@ -15,11 +15,11 @@
 
 ## はじめに
 
-本項目は、いまは**散文**として存在するコントリビュータ向けの手順を、**人間が実行できるコマンド**へ昇格させます。散文は、[`CLAUDE.md`](../../CLAUDE.md)、`ideation` と `implement-be` の skill、[`docs/ja/ai-development.md`](../../docs/ja/ai-development.md) にあります。コマンドは、小さなスクリプトを背後に持つ `make` ターゲットです。
+本項目は、いまは**散文**として存在するコントリビュータ向けの手順を、**人間が実行できるコマンド**へ昇格させます。散文は、[`CLAUDE.md`](../../AGENTS.md)、`ideation` と `implement-be` の skill、[`docs/ja/ai-development.md`](../../docs/ja/ai-development.md) にあります。コマンドは、小さなスクリプトを背後に持つ `make` ターゲットです。
 
 そうすれば、1 つの入口を、作業を始める人間と、その人間に代わって作業する AI の双方が使えます。ガードレールは、散文を読んだエージェントだけが確実にたどれる手順ではなくなります。誰でも実行できるコマンドになります。
 
-変更するのは、開発者向けの基盤だけです。LLM は足さず、`run` の中で動くことはなく、決定的なゲートにも触れません。prime directive（[CLAUDE.md](../../CLAUDE.md)）は、構造上保たれます。
+変更するのは、開発者向けの基盤だけです。LLM は足さず、`run` の中で動くことはなく、決定的なゲートにも触れません。prime directive（[CLAUDE.md](../../AGENTS.md)）は、構造上保たれます。
 
 本項目は、*コントリビューターワークフロー* の系譜の続きです。
 
@@ -133,7 +133,7 @@ PR の文脈が要る部分は、強制ではなく任意のままにします�
 
 ## 参考
 
-- [CLAUDE.md](../../CLAUDE.md)：これらのコマンドが置き換える散文の手順と、本項目が守る prime
+- [CLAUDE.md](../../AGENTS.md)：これらのコマンドが置き換える散文の手順と、本項目が守る prime
   directive（ゲートに LLM を入れない、開発者向けだけ）。
 - [BE-0043 — コンフリクトに強いファイル流動](../BE-0043-conflict-resistant-file-flow/BE-0043-conflict-resistant-file-flow-ja.md)：
   手で編集する台帳を生成物に変えた、*コントリビューターワークフロー* の先例。

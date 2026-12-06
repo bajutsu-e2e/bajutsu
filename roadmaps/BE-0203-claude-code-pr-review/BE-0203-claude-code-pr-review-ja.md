@@ -23,7 +23,7 @@
 要約も投稿していましたが、のちに取りやめました。詳細は進捗ログを参照してください。再実行のたびに新しい要約を
 出すと、古い要約が残って PR 上で矛盾するためです。）Copilot に対する利点は、Claude Code が
 **このリポジトリ自身の契約** に照らしてレビューできる点にあります。三つの
-[prime directive](../../CLAUDE.md#prime-directives-do-not-violate)、docstring 規約、ドキュメントの二言語ルール、
+[prime directive](../../AGENTS.md#prime-directives-do-not-violate)、docstring 規約、ドキュメントの二言語ルール、
 BE ID のライフサイクルといった、汎用のレビュアーには知りようのない事項です。
 
 この項目が決して越えない一線は **prime directive 1** です。自動レビューは**助言**にとどまります。ほかの
@@ -123,7 +123,7 @@ BE ID のライフサイクルといった、汎用のレビュアーには知�
    （`ANTHROPIC_API_KEY`、OAuth トークン、または Bedrock 向けの Amazon Web Services（AWS）資格情報）を通じて認証し、
    その資格情報は Environment でスコープした Actions のシークレットとして保管して、無関係なジョブから読めないように
    します。フォークからの素の `pull_request` イベントは（GitHub の設計上）シークレットを露出しないため、自動レビューは
-   [CLAUDE.md](../../CLAUDE.md) がすでに前提とする同一リポジトリの `claude/<topic>` / `<user>/<topic>` ブランチを
+   [CLAUDE.md](../../AGENTS.md) がすでに前提とする同一リポジトリの `claude/<topic>` / `<user>/<topic>` ブランチを
    対象とし、フォークの PR は代わりにメンテナーがオンデマンドでレビューします。この項目はあえて
    `pull_request_target`（信頼できないフォークのコードに対してシークレット付きで実行する）を**使いません**。この
    トレードオフは*代替案*に記録します。
@@ -270,7 +270,7 @@ BE ID のライフサイクルといった、汎用のレビュアーには知�
   のルール（すでに AI レビュアーに言及）と、そこがならう必須ステータスチェック／管理状態の制約。
 - [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml)：唯一のマージ裁定者であり続ける決定論的なゲート。
   このワークフローがならう `concurrency` の形。
-- [`CLAUDE.md`](../../CLAUDE.md)：レビュープロンプト（項目 5）が符号化する三つの prime directive。
+- [`CLAUDE.md`](../../AGENTS.md)：レビュープロンプト（項目 5）が符号化する三つの prime directive。
 - [BE-0104](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend.md)、
   [BE-0053](../BE-0053-bedrock-ai-provider/BE-0053-bedrock-ai-provider.md)、
   [BE-0163](../BE-0163-ant-cli-oauth-provider/BE-0163-ant-cli-oauth-provider.md)：ワークフローが認証を通す、

@@ -65,7 +65,7 @@ Claude Codeのハーネス自体には、この問題の前半に対応する仕
 
 ## 詳細設計
 
-**スキルの構成。** [`CLAUDE.md`](../../CLAUDE.md#agent-skill-layout)は単一ソースの規約を定めて
+**スキルの構成。** [`CLAUDE.md`](../../.apm/AGENTS.md)は単一ソースの規約を定めて
 います。これに従い、スキルはソースのディレクトリ1つ`.apm/skills/record-issue/`にまとめます。
 その`SKILL.md`が、手順と、Claude Codeでの呼び出し方の両方を持ちます。本体がAPMのサイズ予算を
 超える深さは`references/`のファイルへ降ろします。配備先`.claude/skills/record-issue/`へは
@@ -313,4 +313,4 @@ grepのキーワードは、下の選択へ結果を渡す前に、候補を絞�
   すでに候補の1つとして扱っており、このスキルが起票したIssueを拾う側。
 - [BE-0380](../BE-0380-fix-issue-skill/BE-0380-fix-issue-skill-ja.md)：このスキルが起票したIssueの
   実装を担う受け手。
-- [`CLAUDE.md`](../../CLAUDE.md#agent-skill-layout)：この項目のスキル構成が従う単一ソースの規約（BE-0390）。
+- [`CLAUDE.md`](../../.apm/AGENTS.md)：この項目のスキル構成が従う単一ソースの規約（BE-0390）。

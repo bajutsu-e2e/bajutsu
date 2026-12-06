@@ -141,7 +141,7 @@ frontmatter に**既定の `model:` を埋め込む**ことです。こうすれ
 
 `.claude/skills/ideation/SKILL.md`、`.claude/skills/implement-be/SKILL.md`、
 `.claude/skills/japanese-tech-writing/SKILL.md`（既定の `model:` が加わる frontmatter）、
-[`CLAUDE.md`](../../CLAUDE.md) と [`docs/ai-development.md`](../../docs/ai-development.md)
+[`CLAUDE.md`](../../AGENTS.md) と [`docs/ai-development.md`](../../docs/ai-development.md)
 （規約が置かれる作業合意とコントリビューターガイドの面）、Claude Code のスキルごと/サブエージェントごとの
 `model:` frontmatter、Agent ツールの `model` 上書き、対話的な `/model` / `/fast`（エフォート）制御。
 関連として [BE-0069](../BE-0069-executable-contributor-guardrails/BE-0069-executable-contributor-guardrails-ja.md)

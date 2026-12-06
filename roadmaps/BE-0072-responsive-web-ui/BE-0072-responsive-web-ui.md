@@ -17,7 +17,7 @@
 
 This proposal makes the `bajutsu serve` Web UI usable on a small screen, such as a phone or a narrow tablet. The UI is desktop-first and multi-pane. Below a width breakpoint, it reflows into a single-column, touch-friendly layout. Its mouse-only interactions gain a touch path.
 
-The change is **frontend-only** and touches the inlined `serve.*` templates. It adds no server route, job, or config, and it changes nothing the deterministic runner does. `serve` stays a Tier-1 convenience that shells out to the deterministic CLI. The proposal therefore sits inside the prime directives ([CLAUDE.md](../../CLAUDE.md)): no large language model (LLM) enters the gate, no verdict changes, and per-app behavior stays in config.
+The change is **frontend-only** and touches the inlined `serve.*` templates. It adds no server route, job, or config, and it changes nothing the deterministic runner does. `serve` stays a Tier-1 convenience that shells out to the deterministic CLI. The proposal therefore sits inside the prime directives ([CLAUDE.md](../../AGENTS.md)): no large language model (LLM) enters the gate, no verdict changes, and per-app behavior stays in config.
 
 ## Motivation
 
@@ -124,7 +124,7 @@ Extending the BE-0058 net this way keeps the determinism-first contract intact. 
 
 ## References
 
-* [CLAUDE.md](../../CLAUDE.md), [DESIGN.md](../../DESIGN.md) — the prime directives this respects: AI never judges, determinism first, app-agnostic. The change adds no LLM and never computes a verdict; it only rearranges a Tier-1 convenience.
+* [CLAUDE.md](../../AGENTS.md), [DESIGN.md](../../DESIGN.md) — the prime directives this respects: AI never judges, determinism first, app-agnostic. The change adds no LLM and never computes a verdict; it only rearranges a Tier-1 convenience.
 * [BE-0011 — Local web UI (`bajutsu serve`)](../BE-0011-local-web-ui-serve/BE-0011-local-web-ui-serve.md) — the UI this reshapes, and its stdlib-only, single-self-contained-HTML, no-build-step constraints that bound the design.
 * [BE-0013 — Scenario GUI editor](../BE-0013-scenario-gui-editor/BE-0013-scenario-gui-editor.md) — the future structured-editing surface that will live in the same UI and must also behave on a small screen.
 * [BE-0015 — Public hosting of the web UI](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md), [BE-0016 — Self-hosting of the web UI](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md) — the hosting direction that turns phone access into a realistic, desirable entry point.

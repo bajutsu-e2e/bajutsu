@@ -15,11 +15,11 @@
 
 ## Introduction
 
-This item promotes the contributor procedures that today live only as **prose** into **human-runnable commands**. The prose sits in [`CLAUDE.md`](../../CLAUDE.md), in the `ideation` and `implement-be` skills, and in [`docs/ai-development.md`](../../docs/ai-development.md). The commands are `make` targets backed by small scripts.
+This item promotes the contributor procedures that today live only as **prose** into **human-runnable commands**. The prose sits in [`CLAUDE.md`](../../AGENTS.md), in the `ideation` and `implement-be` skills, and in [`docs/ai-development.md`](../../docs/ai-development.md). The commands are `make` targets backed by small scripts.
 
 One entrypoint then serves both a human who starts a task and an AI that does it on behalf of that human. A guardrail stops being a recipe that only an agent follows reliably from prose. It becomes a command that anyone can run.
 
-The change is purely developer-facing infrastructure. It adds no LLM, never runs inside `run`, and does not touch the deterministic gate, so the prime directives ([CLAUDE.md](../../CLAUDE.md)) hold by construction.
+The change is purely developer-facing infrastructure. It adds no LLM, never runs inside `run`, and does not touch the deterministic gate, so the prime directives ([CLAUDE.md](../../AGENTS.md)) hold by construction.
 
 This item continues the *Contributor workflow* line:
 
@@ -133,7 +133,7 @@ Each phase is a small, independent PR, following the parallel-work model of BE-0
 
 ## References
 
-- [CLAUDE.md](../../CLAUDE.md) — the prose procedures these commands replace, and the Prime
+- [CLAUDE.md](../../AGENTS.md) — the prose procedures these commands replace, and the Prime
   directives this respects (no LLM in the gate; developer-facing only).
 - [BE-0043 — Conflict-resistant file flow](../BE-0043-conflict-resistant-file-flow/BE-0043-conflict-resistant-file-flow.md)
   — turning a hand-edited ledger into a generated artifact; the *Contributor workflow*

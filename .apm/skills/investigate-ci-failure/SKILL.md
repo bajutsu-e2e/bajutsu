@@ -160,7 +160,7 @@ at step 3 and skips twenty downloads.
 **Edit the source copy, then redeploy — and stop there.** The file to append to is
 `.apm/skills/investigate-ci-failure/references/known-ci-failure-patterns.md`, named from the
 repository root, never the deployed `.claude/skills/…` copy that a running agent's own relative
-paths resolve to. `CLAUDE.md` forbids hand-editing the deployed tree, and the next `make skills`
+paths resolve to. `AGENTS.md` forbids hand-editing the deployed tree, and the next `make skills`
 overwrites it — discarding a pattern that cost twenty artifact downloads to establish. After the
 edit run `make skills`, or the two trees disagree and `make lint-skills` fails at the caller's next
 `make check`, manufacturing exactly the `gate-mechanical` drift this skill catalogs.

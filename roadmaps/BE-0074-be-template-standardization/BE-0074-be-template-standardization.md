@@ -23,7 +23,7 @@ Every roadmap item is a pair of files: an English `BE-NNNN-<slug>.md` and a Japa
 - a metadata block
 - the five Swift-Evolution sections (`Introduction` / `Motivation` / `Detailed design` / `Alternatives considered` / `References`)
 
-Prose describes that shape across [`CLAUDE.md`](../../CLAUDE.md), [`roadmaps/README.md`](../README.md), and the [`ideation`](../../.claude/skills/ideation/SKILL.md) skill. The index tables are already generated from each item's metadata and gate-checked ([`scripts/build_roadmap_index.py`](../../scripts/build_roadmap_index.py), `tests/test_roadmap_index.py`).
+Prose describes that shape across [`CLAUDE.md`](../../AGENTS.md), [`roadmaps/README.md`](../README.md), and the [`ideation`](../../.claude/skills/ideation/SKILL.md) skill. The index tables are already generated from each item's metadata and gate-checked ([`scripts/build_roadmap_index.py`](../../scripts/build_roadmap_index.py), `tests/test_roadmap_index.py`).
 
 Nothing yet pins the body of each item file: the exact metadata labels, the heading wording, and which sections are mandatory. Authors, human and agent alike, reconstruct the shape from neighbouring files each time. Small variations have crept in as a result.
 
@@ -210,7 +210,7 @@ The same change fixed the drift listed under *Motivation*: the two `## 代替案
 
 ## References
 
-- [`CLAUDE.md`](../../CLAUDE.md) — the roadmap-item rules this item makes machine-checkable.
+- [`CLAUDE.md`](../../AGENTS.md) — the roadmap-item rules this item makes machine-checkable.
 - [`roadmaps/README.md`](../README.md#adding-a-roadmap-item--be-ids) — the
   prose description of the BE format and ID rules.
 - [`.claude/skills/ideation/SKILL.md`](../../.claude/skills/ideation/SKILL.md) — the skill that

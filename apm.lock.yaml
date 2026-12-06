@@ -82,7 +82,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:9545b67ebbbfa6d0b04cdf26c028213a5fcf3c6f9485a0025254f46ce747f645
+  content_hash: sha256:0afeb29ed6bf476c047fc86d63d320ea32b2ea3c8ab84aabe65ae3d356eb5d67
 - kind: project-relative
   target: claude
   value: .claude/skills/document-writing/references/structure.md
@@ -127,7 +127,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:4973daf8060fe0a5053b4fdf02df901840c6d14b96554d64e1d1489c1cbc2cfe
+  content_hash: sha256:727990bb46f6dfa3f8b80bb9d099f98b7c66363381b4dc0fdfac1de0b5a1ba7d
 - kind: project-relative
   target: claude
   value: .claude/skills/git-sync
@@ -163,7 +163,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:0e511d2f4b9bfa529032884f260acf858cf56f650963118e2d92c9d30edb9854
+  content_hash: sha256:8fc53f2109dcccdea647a4c368d7d7f3dff728fdafd77f574951b0a7adf95b7c
 - kind: project-relative
   target: claude
   value: .claude/skills/implement-be
@@ -181,7 +181,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:2a0d2869897342eb4baa734512f9003944ca120d8b02a21f180140a395566ad8
+  content_hash: sha256:321507e5cccc1c9fb74f3e701523bbb64fcb8acaf185aa8b962193d029e0e511
 - kind: project-relative
   target: claude
   value: .claude/skills/implement-be/references/pr-followup-loop.md
@@ -217,7 +217,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:0e495a1ec2f9ff4c6ede8c666b5091efb235f3a115b9d4377386c2ddcf6ed057
+  content_hash: sha256:0c9ef6c3caa38d503cbd3838e207eaf733345586ca1bc295171d1cbd7f2e52ea
 - kind: project-relative
   target: claude
   value: .claude/skills/investigate-ci-failure/references/known-ci-failure-patterns.md
@@ -262,7 +262,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:5767975c6e2da82aa12a527efbdde04aa0ff2dd45ad71c9852dae1dd099c02cf
+  content_hash: sha256:56d7d54daee3a7826c571e98fccb7dcf2d891499e117feb3acce65544b2f2411
 - kind: project-relative
   target: claude
   value: .claude/skills/japanese-document-writing/references/argument.md
@@ -334,7 +334,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:c9f9637c806e714b560e7c31380c085d012bdd070efb5ee3d57112db97936d60
+  content_hash: sha256:ff3f4ad23f87d081ceb92811767ac4c4941b94c5f476104cbb08df29073e13e1
 - kind: project-relative
   target: claude
   value: .claude/skills/record-issue
@@ -352,7 +352,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:11faa3c2956527a035e5a41f5b485c6e47ce5c00de48fb8aaf946b0a2083f45e
+  content_hash: sha256:3c08a1a7e46084852c5180daf4525c889faa0a03840d2efa29a7fe36f59a01fc
 - kind: project-relative
   target: claude
   value: .claude/skills/roadmap-filter
@@ -438,25 +438,25 @@ local_deployed_file_hashes:
   .claude/skills/be-progress-tracker/references/template.html: sha256:3123ba2f3926a994dec11121e6051afeec5fc44e5b3d1e23c7bcf6c3f16feb5c
   .claude/skills/claude-review/SKILL.md: sha256:638baff8aec517b81ca0cc771d850811ba9e18d7a1b9bc70c252c6733cfca972
   .claude/skills/cleanup/SKILL.md: sha256:23ba7b078cec388b2a16b3029e554cebdd6410b0dd7b703802ce194e6553f5ca
-  .claude/skills/document-writing/SKILL.md: sha256:9545b67ebbbfa6d0b04cdf26c028213a5fcf3c6f9485a0025254f46ce747f645
+  .claude/skills/document-writing/SKILL.md: sha256:0afeb29ed6bf476c047fc86d63d320ea32b2ea3c8ab84aabe65ae3d356eb5d67
   .claude/skills/document-writing/references/structure.md: sha256:08e58a7538f647d85bafb30ef1cf8ef3787d9885d954a2ff747ae9f17cf93878
   .claude/skills/english-document-writing/SKILL.md: sha256:00fcaa5bf91eb3a05a58bd4f729ad43e42bf010ee7bead75db4fdfe741060afa
-  .claude/skills/fix-issue/SKILL.md: sha256:4973daf8060fe0a5053b4fdf02df901840c6d14b96554d64e1d1489c1cbc2cfe
+  .claude/skills/fix-issue/SKILL.md: sha256:727990bb46f6dfa3f8b80bb9d099f98b7c66363381b4dc0fdfac1de0b5a1ba7d
   .claude/skills/git-sync/SKILL.md: sha256:f9c2eb3a39c02a4a415294e9874c7dca8feb1654ffc5950d1705f84fe68970ea
-  .claude/skills/ideation/SKILL.md: sha256:0e511d2f4b9bfa529032884f260acf858cf56f650963118e2d92c9d30edb9854
-  .claude/skills/implement-be/SKILL.md: sha256:2a0d2869897342eb4baa734512f9003944ca120d8b02a21f180140a395566ad8
+  .claude/skills/ideation/SKILL.md: sha256:8fc53f2109dcccdea647a4c368d7d7f3dff728fdafd77f574951b0a7adf95b7c
+  .claude/skills/implement-be/SKILL.md: sha256:321507e5cccc1c9fb74f3e701523bbb64fcb8acaf185aa8b962193d029e0e511
   .claude/skills/implement-be/references/pr-followup-loop.md: sha256:63c02814474bb76847371daaa8f6046a538bec1af680278958d9859c93fb0a26
   .claude/skills/implement-be/references/self-review.md: sha256:f324ce9be4397e623035253643aca81254ff08896d2191d0e1031e2ce02bff4f
-  .claude/skills/investigate-ci-failure/SKILL.md: sha256:0e495a1ec2f9ff4c6ede8c666b5091efb235f3a115b9d4377386c2ddcf6ed057
+  .claude/skills/investigate-ci-failure/SKILL.md: sha256:0c9ef6c3caa38d503cbd3838e207eaf733345586ca1bc295171d1cbd7f2e52ea
   .claude/skills/investigate-ci-failure/references/known-ci-failure-patterns.md: sha256:f097a37319d95e9c52824caf18ea49ba213d419d75fd62515e189e6518ee68aa
   .claude/skills/investigate-scenario-flakiness/SKILL.md: sha256:7bc61965a17fad81ed516248e966ac64980d0d6a34039477d27dc0320a2f9810
-  .claude/skills/japanese-document-writing/SKILL.md: sha256:5767975c6e2da82aa12a527efbdde04aa0ff2dd45ad71c9852dae1dd099c02cf
+  .claude/skills/japanese-document-writing/SKILL.md: sha256:56d7d54daee3a7826c571e98fccb7dcf2d891499e117feb3acce65544b2f2411
   .claude/skills/japanese-document-writing/references/argument.md: sha256:34a642cd51b155203f6be2342db2b6ae5a96a7a40ee7c400001560f16d89a3cf
   .claude/skills/japanese-document-writing/references/expression.md: sha256:a9868652cdd9fcf00a2604b1536b0876795709b779523acd9b0522b979ffa9ae
   .claude/skills/japanese-document-writing/references/formatting.md: sha256:761a618d1b70ec5e5d8ac22130c77675d0f0f1291fd50db487c67e8de2299125
   .claude/skills/japanese-document-writing/references/structure.md: sha256:01a6c319abddfe46c9938d34e4c305738d07f663d5be0c8b4e36e126144f6b08
   .claude/skills/pr-followup/SKILL.md: sha256:4386314ab5ce7557b57f352c1f0949034a157178461b6e64bdb007451f00cf4e
-  .claude/skills/propose-and-build/SKILL.md: sha256:c9f9637c806e714b560e7c31380c085d012bdd070efb5ee3d57112db97936d60
-  .claude/skills/record-issue/SKILL.md: sha256:11faa3c2956527a035e5a41f5b485c6e47ce5c00de48fb8aaf946b0a2083f45e
+  .claude/skills/propose-and-build/SKILL.md: sha256:ff3f4ad23f87d081ceb92811767ac4c4941b94c5f476104cbb08df29073e13e1
+  .claude/skills/record-issue/SKILL.md: sha256:3c08a1a7e46084852c5180daf4525c889faa0a03840d2efa29a7fe36f59a01fc
   .claude/skills/roadmap-filter/SKILL.md: sha256:39e7daaa6e376346ae35c868dcfd763fa20dcd255bc25a8c267ca56caf251f6b
   .claude/skills/task-select/SKILL.md: sha256:f80e4bda306d4b05e2713ce37065fa5f8dcc6f25ef43b3b081a5e9c610e735d0

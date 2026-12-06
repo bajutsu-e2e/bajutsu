@@ -23,7 +23,7 @@
 - メタデータブロック
 - Swift-Evolution 形式の 5 つの節（Introduction / Motivation / Detailed design / Alternatives considered / References）
 
-この形は、[`CLAUDE.md`](../../CLAUDE.md)、[`roadmaps/README.md`](../README-ja.md)、[`ideation`](../../.claude/skills/ideation/SKILL.md) スキルの散文で説明されています。索引テーブルのほうは、すでに各項目のメタデータから生成され、ゲートで検査されています（[`scripts/build_roadmap_index.py`](../../scripts/build_roadmap_index.py)、`tests/test_roadmap_index.py`）。
+この形は、[`CLAUDE.md`](../../AGENTS.md)、[`roadmaps/README.md`](../README-ja.md)、[`ideation`](../../.claude/skills/ideation/SKILL.md) スキルの散文で説明されています。索引テーブルのほうは、すでに各項目のメタデータから生成され、ゲートで検査されています（[`scripts/build_roadmap_index.py`](../../scripts/build_roadmap_index.py)、`tests/test_roadmap_index.py`）。
 
 各項目ファイルの本体は、まだ何にも固定されていません。メタデータのラベル、見出しの文言、どの節を必須とするかが該当します。著者は人間も AI も、その都度近くのファイルから形を組み立て直しています。その結果、細かなばらつきが入り込んでいます。
 
@@ -192,7 +192,7 @@ H1 のタイトル行は、両ファイルとも `# BE-NNNN — <タイトル>` 
 
 ## 参考
 
-- [`CLAUDE.md`](../../CLAUDE.md)：本項目が機械検査にかけるロードマップ項目の規則です。
+- [`CLAUDE.md`](../../AGENTS.md)：本項目が機械検査にかけるロードマップ項目の規則です。
 - [`roadmaps/README.md`](../README-ja.md)：BE 書式と ID 規則の散文による説明です。
 - [`.claude/skills/ideation/SKILL.md`](../../.claude/skills/ideation/SKILL.md)：この形から新規項目を起草するスキルです。
 - [`scripts/build_roadmap_index.py`](../../scripts/build_roadmap_index.py)、[`scripts/promote_roadmap_items.py`](../../scripts/promote_roadmap_items.py)、`tests/test_roadmap_index.py`：本項目が囲みブロックを軸に再定義するメタデータパーサと、本体に対して倣う索引への既存の「生成して検査する」扱いです。

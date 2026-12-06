@@ -3,7 +3,7 @@
 # AI エージェント（と人間）で並行開発する
 
 > 複数のセッション（人間と AI エージェント）が同時に同じリポジトリで作業しても、衝突したり
-> 互いの機能を壊し合ったりしないための運用ガイドです。要点は [`CLAUDE.md`](../../CLAUDE.md) にあり、
+> 互いの機能を壊し合ったりしないための運用ガイドです。要点は [`AGENTS.md`](../../AGENTS.md) にあり、
 > このページはその詳細版です。
 
 > **貢献が初めての方は、[コントリビューターワークフローチュートリアル](contributor-workflow-tutorial.md)から
@@ -22,7 +22,7 @@ make check
 ```
 
 各ステップは [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) と完全に一致します。
-ステップの現在の一覧は、ゲートの唯一の拠り所である [`CLAUDE.md`](../../CLAUDE.md) にあります。Python
+ステップの現在の一覧は、ゲートの唯一の拠り所である [`Makefile`](../../Makefile) の `check:` ターゲットにあります。Python
 コアは Simulator 不要なので Linux で数秒で完了します。変更を「完了」と呼ぶ前と push 前に必ず走らせて
 ください。実機 E2E（macOS + Simulator）は別の重い経路で、このゲートには **含まれません**。
 
@@ -141,7 +141,7 @@ zsh を起動している場合など）は、`BAJUTSU_GUARD_RC_FILE` を明示�
 
 挙動を変えたらテストも一緒に変えてください。スイートは、その変更から他の全セッションを守る契約です。
 
-このルールの短縮版は [`CLAUDE.md`](../../CLAUDE.md) にあります。
+このルールの短縮版は [`AGENTS.md`](../../AGENTS.md) にあります。
 
 ## コミット前にシークレットをブロックする
 
@@ -185,7 +185,7 @@ gitleaks はこのファイルを普通の追跡対象ファイルとして直�
 `make check` 自体がローカルと CI の両方で走ります。
 そのため、`make setup` を飛ばしたクローンや `--no-verify` のコミットからも、シークレットがレビューの目をすり抜けることはありません。
 
-このルールの短縮版は [`CLAUDE.md`](../../CLAUDE.md) にあります。
+このルールの短縮版は [`AGENTS.md`](../../AGENTS.md) にあります。
 
 ## 早めに rebase し、小さな衝突のうちに統合する
 
@@ -235,7 +235,7 @@ make preflight   # git fetch origin && git rebase origin/main && make check の�
 `core.hooksPath` と同様、これらは clone/pull が引き継がない、クローンごとのローカル git 設定です。
 そのため `make check` と `make setup` が、毎回再配線します。
 
-このルールの短縮版は [`CLAUDE.md`](../../CLAUDE.md) にあります。
+このルールの短縮版は [`AGENTS.md`](../../AGENTS.md) にあります。
 
 ## worktree で同時セッションを隔離する
 
@@ -314,7 +314,7 @@ worktree しか直しません。共有の値は残り、ほかのすべての w
 です。消したあとで `git config --worktree` を使い、自分の設定ファイルに書き戻します。共有のファイル
 には書きません。
 
-このルールの短縮版は [`CLAUDE.md`](../../CLAUDE.md) にあります。
+このルールの短縮版は [`AGENTS.md`](../../AGENTS.md) にあります。
 
 ## エージェントスキル: 単一のソースと単一の配備先（BE-0390）
 
@@ -376,7 +376,7 @@ git が見ているファイルだけを写した一時ツリーを監査しま�
 どの手順がどの規範を必要とするかという対応が規範の側になく、必要に応じて読む形にすると、一部だけを
 適用したまま規範に従ったつもりになれてしまうからです。
 
-このルールの短い版は [`CLAUDE.md`](../../CLAUDE.md#agent-skill-layout) にあります。
+このルールの短い版は [`.apm/AGENTS.md`](../../.apm/AGENTS.md) にあります。
 
 ## 自分のレーンに留まる
 
@@ -684,7 +684,7 @@ PR は、人間が頼まない限り自分では開きません（[1 トピッ�
 - **`## Prime-directive compliance`**：変更がツールの挙動やランタイムに触れるときに置きます。判定に
   モデルを介在させないこと、`run` / CI ゲートが決定論的なままであること、アプリごとの違いは設定に
   留まることを、はっきり述べます。変更が関わる[prime
-  directive](../../CLAUDE.md#prime-directives-do-not-violate)ごとに 1 行です。ドキュメントのみ、または
+  directive](../../AGENTS.md#prime-directives-do-not-violate)ごとに 1 行です。ドキュメントのみ、または
   基盤のみの PR は、その旨を 1 文で述べれば足ります。
 - **`## Scope`**（多くは *Scope (deferred to …)*）：この PR に意図的に**含めない**ものを書きます。境界を
   レビュアーに推測させないためです。より大きな項目の一部なら、後続の一部が負っている残りを挙げます。
@@ -748,7 +748,7 @@ tests cover <…>.
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 ```
 
-このルールの短縮版は [`CLAUDE.md`](../../CLAUDE.md) にあります。
+このルールの短縮版は [`AGENTS.md`](../../AGENTS.md) にあります。
 
 ## PR レビューコメントへの対応
 
@@ -819,7 +819,7 @@ push のたびに実行が 1 回かかるため、コミットごとではなく
 
 プロンプトは、レビュアーを*このリポジトリの*契約に向けます。契約が扱う観点は次のとおりです。
 
-- 三つの [prime directive](../../CLAUDE.md#prime-directives-do-not-violate)
+- 三つの [prime directive](../../AGENTS.md#prime-directives-do-not-violate)
 - 将来のバグに具体的につながる設計と保守のコスト
 - セキュリティ
 - サイレント障害
@@ -889,7 +889,7 @@ pull request の範囲外の指摘は GitHub Issue にします。
 
 - ブランチ
 - 契約ファイル（[`.github/roadmap-refresh-prompt.md`](../../.github/roadmap-refresh-prompt.md)、[`.github/docs-refresh-prompt.md`](../../.github/docs-refresh-prompt.md)）
-- **パス許可リスト**（`roadmaps/**`、または `docs/**` と `DESIGN.md`。`README*` / `CLAUDE.md` の契約面は意図的に除外します）
+- **パス許可リスト**（`roadmaps/**`、または `docs/**` と `DESIGN.md`。`README*` / `AGENTS.md` の契約面は意図的に除外します）
 
 どちらも既存の自動化と揃えてあります。
 
@@ -1081,7 +1081,7 @@ BE-0159 以降、すべての項目は、パスが固定された一つの `road
 lint-roadmap ARGS="--fix"` は壊れた項目リンクを対象の現在のパスへ書き換えます。
 マイルストーン M1–M4 は `BE-0001`–`BE-0004`（実装済み）です。
 
-これはエージェントが従うべき厳格なルールです。短縮版は [`CLAUDE.md`](../../CLAUDE.md) にあります。
+これはエージェントが従うべき厳格なルールです。短縮版は [`AGENTS.md`](../../AGENTS.md) にあります。
 
 ## 両言語のドキュメントの書き方
 
@@ -1156,7 +1156,7 @@ lint-roadmap ARGS="--fix"` は壊れた項目リンクを対象の現在のパ�
   同じ扱いである（BE-0434）。作業項目の名前であって、読者が論理を追う散文ではないため、
   どの文体で書いても混在には数えない。
 
-このルールの短縮版は [`CLAUDE.md`](../../CLAUDE.md) にあります。
+このルールの短縮版は [`AGENTS.md`](../../AGENTS.md) にあります。
 
 ## docstring の書き方（BE-0065）
 
@@ -1223,11 +1223,11 @@ scoped な `ruff` `D` の強制と Pages ホスティングは、その後に入
 小さな PR にします。
 
 リファレンスはローカルで `make docs`（プレビューは `make docs-serve`）でビルドします。`docs` extra が要ります。
-このルールの短縮版は [`CLAUDE.md`](../../CLAUDE.md) にあります。
+このルールの短縮版は [`AGENTS.md`](../../AGENTS.md) にあります。
 
 ## コメントと docstring で議論を繰り返さず参照する
 
-Bajutsu のコメントは、すでに「何を」ではなく「なぜ」を書く方針を取っています（[`CLAUDE.md`](../../CLAUDE.md)
+Bajutsu のコメントは、すでに「何を」ではなく「なぜ」を書く方針を取っています（[`AGENTS.md`](../../AGENTS.md)
 の Conventions を参照してください）。この節は、その「なぜ」をどこに置くべきかを定める補足です。コメントの
 根拠がロードマップ項目や `docs/` 配下のページにすでに論じられているときは、それを繰り返さず参照します。
 議論を繰り返すコメントは、どちらか一方を編集した瞬間に食い違い始めますし、参照だけで済む論拠でファイルを

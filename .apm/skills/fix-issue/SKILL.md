@@ -24,7 +24,7 @@ issue has none of — skip them.
 
 ## Prime directives (these bound every line you write)
 
-Re-read [`CLAUDE.md`](../../../CLAUDE.md) and [`DESIGN.md`](../../../DESIGN.md) before you touch code.
+Re-read [`AGENTS.md`](../../../AGENTS.md) and [`DESIGN.md`](../../../DESIGN.md) before you touch code.
 The fix must honor all three directives, and a fix that brushes any of them is an escalation (step
 3), never something to work around quietly:
 
@@ -197,7 +197,7 @@ quiet-and-green and report it — marking the PR ready is the human's sign-off, 
 - [`pr-followup`](../pr-followup/SKILL.md) — the skill step 8's loop runs each iteration.
 - [`task-select`](../task-select/SKILL.md) — the read-only survey that ranks plain issues as
   candidates and hands the chosen one to this skill.
-- [`CLAUDE.md`](../../../CLAUDE.md) · [`DESIGN.md`](../../../DESIGN.md) — the prime directives every
+- [`AGENTS.md`](../../../AGENTS.md) · [`DESIGN.md`](../../../DESIGN.md) — the prime directives every
   change must honor.
 - [`.github/claude-review-prompt.md`](../../../.github/claude-review-prompt.md) — the review contract
   step 5 applies to the diff. It advises the author; only `make check` judges.

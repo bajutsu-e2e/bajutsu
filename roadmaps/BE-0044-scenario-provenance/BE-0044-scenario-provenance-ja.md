@@ -59,7 +59,7 @@ DESIGN は、「由来を `# from:` コメントか sidecar として残す」�
 4. **決定性は無傷。**
    `from:` は純粋なメタデータです。
    `run` は決して読まないので、ゲートに LLM 呼び出しを**一切**増やさず、合否にも影響しません。
-   このフィールドは、完全にオーサリング側にとどまります（[DESIGN §2](../../DESIGN.md)、[CLAUDE.md](../../CLAUDE.md) の第 1 原則）。
+   このフィールドは、完全にオーサリング側にとどまります（[DESIGN §2](../../DESIGN.md)、[CLAUDE.md](../../AGENTS.md) の第 1 原則）。
 
 ## 詳細設計
 
@@ -162,7 +162,7 @@ DESIGN は、「由来を `# from:` コメントか sidecar として残す」�
 ## 参考
 
 - [DESIGN §6.5](../../DESIGN.md) — 正規化とラウンドトリップ。`# from:` / 来歴の要件
-- [DESIGN §2](../../DESIGN.md)、[CLAUDE.md](../../CLAUDE.md) — AI は著者であって判定者ではない / 決定性優先
+- [DESIGN §2](../../DESIGN.md)、[CLAUDE.md](../../AGENTS.md) — AI は著者であって判定者ではない / 決定性優先
 - [BE-0002 — AI authoring loop & evidence (M2)](../BE-0002-m2-ai-loop-and-evidence/BE-0002-m2-ai-loop-and-evidence-ja.md) — 来歴が先送りされた箇所
 - [recording.md](../../docs/ja/recording.md) — `record` ループと `Agent` 抽象
 - [scenarios.md](../../docs/ja/scenarios.md)、`bajutsu/scenario.py` — シナリオスキーマと load/dump 経路

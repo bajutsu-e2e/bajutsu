@@ -212,6 +212,6 @@ a test rather than silently mis-narrowing the lane.
 - [BE-0069](../BE-0069-executable-contributor-guardrails/BE-0069-executable-contributor-guardrails.md):
   the contributor-workflow guardrails that this item speeds up.
 - [`scripts/e2e_changes.py`](../../scripts/e2e_changes.py): the filter that this item extends.
-- [CLAUDE.md](../../CLAUDE.md): the CI and parallel-work contract.
+- [CLAUDE.md](../../AGENTS.md): the CI and parallel-work contract.
 - [docs/ai-development.md](../../docs/ai-development.md): the contributor workflow in which this item
   reduces latency.

@@ -124,7 +124,7 @@ The work breaks down into four independent units.
    - The *Documentation style* section of [`docs/ai-development.md`](../../docs/ai-development.md)
      names `tech-writing` as the authoritative prose norm for both languages. The name sits beside
      the current `japanese-tech-writing` pointer.
-   - The *Conventions* section of [`CLAUDE.md`](../../CLAUDE.md) gains a short-form pointer, beside
+   - The *Conventions* section of [`CLAUDE.md`](../../AGENTS.md) gains a short-form pointer, beside
      the existing `japanese-tech-writing` line.
    - [`roadmaps/README.md`](../../roadmaps/README.md) (and `README-ja.md`) note in the BE-authoring
      section that items follow `tech-writing`. The note sits next to the existing 敬体 /

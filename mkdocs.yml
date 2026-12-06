@@ -21,6 +21,7 @@ use_directory_urls: false
 exclude_docs: |
   README.md
   ja/README.md
+  AGENTS.md
 
 theme:
   name: material

@@ -101,5 +101,5 @@ Tier 1 の読み取り専用です。UI は既存のチェックを起動する�
   [BE-0072 — serve Web UI のレスポンシブ対応](../BE-0072-responsive-web-ui/BE-0072-responsive-web-ui-ja.md)
   （拡張する UI と、引き継ぐ小さい画面向けレイアウト）。
 * [configuration.md](../../docs/ja/configuration.md)（`doctor` スコアと runnability ゲート）。
-  [CLAUDE.md](../../CLAUDE.md)、[DESIGN §2](../../DESIGN.md)（決定性ファースト。チェックは AI を
+  [CLAUDE.md](../../AGENTS.md)、[DESIGN §2](../../DESIGN.md)（決定性ファースト。チェックは AI を
   使いません）。

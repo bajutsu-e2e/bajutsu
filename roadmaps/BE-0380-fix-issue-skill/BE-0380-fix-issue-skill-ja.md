@@ -60,7 +60,7 @@ BE提案を書かずに、軽い不具合や改善をIssueとして出すこと�
    - 原因が1つに絞れること。
    - 変更が局所的であること。
    - Issue自身が示している範囲を超えて、ユーザー向けの振る舞いや設定面を広げないこと。
-   - [3つの基本原則](../../CLAUDE.md#prime-directives-do-not-violate)と衝突しないこと。
+   - [3つの基本原則](../../AGENTS.md#prime-directives-do-not-violate)と衝突しないこと。
 
    修正が、設計判断、横断的な変更、基本原則に触れるアイデアの再構成のいずれかを要すると判明した場合、スキルは止まります。
    理由をユーザーに伝え、続行せずに[`ideation`](../../.apm/skills/ideation/SKILL.md)や
@@ -97,11 +97,11 @@ BE提案を書かずに、軽い不具合や改善をIssueとして出すこと�
 5. **新設するスキルのファイルです。**
    - ホストに依存しない`.agent-workflows/fix-issue/workflow.md`が、上記の手順を記述します。
    - Claude Codeアダプター`.claude/skills/fix-issue/SKILL.md`は、フロントマターで`model: opus`を宣言します。両者ともプロダクトコードを出荷するため、`implement-be`と同じHeavyティアです。
-   - Codexアダプター`.agent-hosts/codex/skills/fix-issue/SKILL.md`は、既存のすべてのスキルが今日備えているホスト間の対応関係を保ちます（[`CLAUDE.md`](../../CLAUDE.md#agent-skill-layout)）。
+   - Codexアダプター`.agent-hosts/codex/skills/fix-issue/SKILL.md`は、既存のすべてのスキルが今日備えているホスト間の対応関係を保ちます（[`CLAUDE.md`](../../.apm/AGENTS.md)）。
    - BE-0390が、のちにこの3つのファイルを単一ソース`.apm/skills/fix-issue/SKILL.md`へ畳み込みました。
 6. **ドキュメントと引き渡しの整備です。**
    - [`docs/ai-development.md`](../../docs/ai-development.md)（および`docs/ja/`側の対訳）のスキル別モデル一覧に、`fix-issue` → `opus`（Heavy）の1行を加えます。`propose-and-build`の項目の隣に、同じ理由で置きます。「ロードマップ項目を起草し出荷する3つのスキル」の節にも、短い注記を加えます。注記は、BE番号を一切受け取らない作業の対になる道として、`fix-issue`を指します。
-   - [`CLAUDE.md`](../../CLAUDE.md)の「PRを開く担当は作業内容で決まる（BE-0230）」の箇条書きが、「実装作業」の項で`implement-be`と並べて`fix-issue`を挙げます。`fix-issue`が生むPRは、その箇条書きがすでにDraftとして自動で開き、ペースを保った追跡ループで進めている、まとまった状態でゲートを通る変更そのものだからです。
+   - [`CLAUDE.md`](../../AGENTS.md)の「PRを開く担当は作業内容で決まる（BE-0230）」の箇条書きが、「実装作業」の項で`implement-be`と並べて`fix-issue`を挙げます。`fix-issue`が生むPRは、その箇条書きがすでにDraftとして自動で開き、ペースを保った追跡ループで進めている、まとまった状態でゲートを通る変更そのものだからです。
    - [`task-select`](../../.apm/skills/task-select/SKILL.md)の手順5の推奨コマンドは、選ばれた候補がBE番号を持たない素のGitHub Issueのとき、`fix-issue #<N>`になります。ロードマップ項目に対する既存の`implement-be BE-NNNN`という推奨は変わりません。
 
 ## 検討した代替案

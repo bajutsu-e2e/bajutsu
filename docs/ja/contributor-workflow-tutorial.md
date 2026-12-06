@@ -26,7 +26,7 @@ green のゲートが必要です。
 ```bash
 uv sync --group dev   # .venv（Python 3.13）+ 依存 + 開発ツール
 make setup            # 上記に加え、追跡されている git フックを配線する（新しいクローンで一度だけ実行）
-make check            # 決定的なゲート。green でなければならない（ステップの全一覧は CLAUDE.md）
+make check            # 決定的なゲート。green でなければならない（ステップの全一覧は Makefile の `check:` ターゲット）
 ```
 
 `make check` は **契約** です。CI と完全に一致し、Simulator を必要とせず、どこでも走ります。以下の両半分の
@@ -76,7 +76,7 @@ make check            # 決定的なゲート。green でなければならな�
 それから、あなたと *一緒に* 発想します。範囲の定まった形を提示し、範囲を研ぎ澄ます問いを投げかけます。
 誰のためのアイデアか、どの [tier](glossary.md#2-つの層) に触れるかを問います。何より問うのは、
 **機械可読な成果** は何か、つまり決定的な `run` や単体テストが検証できるものは何か、という点です。
-[プライムディレクティブ](../../CLAUDE.md)の内側で作れないアイデアは、捨てられず、収まるように
+[プライムディレクティブ](../../AGENTS.md)の内側で作れないアイデアは、捨てられず、収まるように
 作り直されます。
 
 スキルは、生き残った各アイデアを次の 3 つの落とし所のいずれかに分類し、どれを選んだかを告げます。
@@ -121,8 +121,8 @@ docs だけの変更でも、ゲートは green のままです。
 make check
 ```
 
-続いてブランチを push し、**PR を開きます**。提案 PR は純粋にドキュメントなので、[working
-agreement](../../CLAUDE.md) に従い、Draft ではなく **Ready for review** で、`steering-committee` チームを
+続いてブランチを push し、**PR を開きます**。提案 PR は純粋にドキュメントなので、[PR
+の規約](../../.github/AGENTS.md) に従い、Draft ではなく **Ready for review** で、`steering-committee` チームを
 reviewer にして開きます。
 
 ```bash
@@ -330,4 +330,4 @@ BE 作成 PR として出します。この PR は、ロードマップ項目と
 - [`CONTRIBUTING.md`](../../CONTRIBUTING.ja.md)：人間のコントリビューターの入口と、環境の準備。
 - [roadmaps/README](../../roadmaps/README-ja.md)：ロードマップ項目の追加方法、すでにスコープ外のもの、
   BE 番号を待つ未整理のアイデア。
-- [`CLAUDE.md`](../../CLAUDE.md)：working agreement と、あらゆる変更が守る 3 つのプライムディレクティブ。
+- [`AGENTS.md`](../../AGENTS.md)：working agreement と、あらゆる変更が守る 3 つのプライムディレクティブ。

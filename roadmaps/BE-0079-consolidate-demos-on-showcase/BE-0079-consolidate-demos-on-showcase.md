@@ -70,7 +70,7 @@ representative subject instead of a throwaway app each time. Those capabilities 
 visual-regression baselines, data-driven runs, the crawl screen-map, and `doctor`'s whole-app
 coverage. BE-0045 motivation #4 asked for this, and removing the alternatives realises it.
 
-**4. The change respects every prime directive** ([CLAUDE.md](../../CLAUDE.md)). It touches only
+**4. The change respects every prime directive** ([CLAUDE.md](../../AGENTS.md)). It touches only
 test *subjects*, config, scenarios, CI wiring, and docs. It adds **no** LLM call to any gate and
 leaves the tool, drivers, and runner unchanged. Entries under `targets.<name>` onboard the showcase
 entirely, as [DESIGN §7.1](../../DESIGN.md) prescribes.

@@ -307,7 +307,7 @@ make check                # the full gate: format + lint + typecheck + tests (mi
 uv run pytest -q          # just the tests (no Simulator)
 ```
 
-See [`CLAUDE.md`](CLAUDE.md) and [`CONTRIBUTING.md`](CONTRIBUTING.md) for the working agreement.
+See [`AGENTS.md`](AGENTS.md) and [`CONTRIBUTING.md`](CONTRIBUTING.md) for the working agreement.
 
 ## Project layout
 

@@ -85,7 +85,7 @@ my-suite.zip
 
 ### 決定性、ゲート、app 非依存
 
-- **LLM なし、合否に影響なし。** 変更は、決定的な `run` の前段にある取得と展開です。合否は、依然として機械アサーションだけで決まります。prime directive 1 と 2（[CLAUDE.md](../../CLAUDE.md)）は構造上保たれます。
+- **LLM なし、合否に影響なし。** 変更は、決定的な `run` の前段にある取得と展開です。合否は、依然として機械アサーションだけで決まります。prime directive 1 と 2（[CLAUDE.md](../../AGENTS.md)）は構造上保たれます。
 - **Linux でテスト可能。** 展開、zip-slip 拒否、リソース上限、パス基準の解決は、純粋なパッケージングと配線です。fixture の zip に対して、既存の Linux ゲートでユニットテストでき、Simulator は不要です。実際のアプリの*インストールと実行*だけが Mac を必要とします。これは、あらゆる iOS run と同じです。
 - **app 非依存。** アプリ固有の差分は、束の config（`apps.<name>`）に残ります。ツール、ドライバ、ランナーは、束ごとに分岐しません。
 
@@ -116,7 +116,7 @@ my-suite.zip
 
 ## 参考
 
-- [CLAUDE.md](../../CLAUDE.md)、[DESIGN §1](../../DESIGN.md)（Bajutsu はビルド済みアプリを受け取り、ビルドはしない）、[DESIGN §2](../../DESIGN.md)（AI は判定者にならない、決定性優先、テストごとにクリーン環境）。
+- [CLAUDE.md](../../AGENTS.md)、[DESIGN §1](../../DESIGN.md)（Bajutsu はビルド済みアプリを受け取り、ビルドはしない）、[DESIGN §2](../../DESIGN.md)（AI は判定者にならない、決定性優先、テストごとにクリーン環境）。
 - [BE-0060 — run レポートを zip でダウンロード／エクスポート](../BE-0060-run-report-zip-export/BE-0060-run-report-zip-export-ja.md)：**エクスポート**側の鏡像です。共有する stdlib `zipfile` の土台であり、往復の相手です。
 - [BE-0063 — config（とそのシナリオ木）を Git リポジトリ + ref から読む](../BE-0063-git-config-source/BE-0063-git-config-source-ja.md)：**プル**側の兄弟です。本提案が再利用する `ConfigSource` シームと、「ツリーを materialize し展開ルートを基準に config を解決する」機構です。
 - [BE-0051 — ホスティングのための serve hardening](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting-ja.md)：本提案が乗る token 認証とパス封じ込めです。`_confined_config_path` の不変条件を展開へ拡張します。

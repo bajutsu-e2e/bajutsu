@@ -33,7 +33,7 @@ Both gaps matter more now, because **agentic coding is a primary way that people
 
 Agents with repository access still read source. The larger payoff of the standard is therefore the *consistency and the rendered surface*, not the format alone (see *Alternatives considered*).
 
-The change covers documentation and tooling only. It adds no LLM anywhere and never runs inside `run`, and the reference build lives outside the gate. Prime directives 1 and 2 ([CLAUDE.md](../../CLAUDE.md)) hold by construction.
+The change covers documentation and tooling only. It adds no LLM anywhere and never runs inside `run`, and the reference build lives outside the gate. Prime directives 1 and 2 ([CLAUDE.md](../../AGENTS.md)) hold by construction.
 
 ## Detailed design
 
@@ -129,7 +129,7 @@ The alternative is `Sphinx + autodoc + napoleon`, with `myst-parser` for Markdow
 
 ### Where the standard lives
 
-The standard itself is documented in [`docs/ai-development.md`](../../docs/ai-development.md) (and its `docs/ja/` mirror) as a *Code documentation comments (docstrings)* section. A summary goes in the **Conventions** list of [`CLAUDE.md`](../../CLAUDE.md). The existing *Documentation style* rule already splits its text the same way.
+The standard itself is documented in [`docs/ai-development.md`](../../docs/ai-development.md) (and its `docs/ja/` mirror) as a *Code documentation comments (docstrings)* section. A summary goes in the **Conventions** list of [`CLAUDE.md`](../../AGENTS.md). The existing *Documentation style* rule already splits its text the same way.
 
 ### Migration, in phases
 
@@ -154,7 +154,7 @@ The standard itself is documented in [`docs/ai-development.md`](../../docs/ai-de
 
 ## References
 
-- [CLAUDE.md](../../CLAUDE.md) — Conventions (comments explain *why*; bilingual docs; code
+- [CLAUDE.md](../../AGENTS.md) — Conventions (comments explain *why*; bilingual docs; code
   comments in English) and the Prime directives this respects (no LLM in the gate).
 - [BE-0043 — Conflict-resistant file flow](../BE-0043-conflict-resistant-file-flow/BE-0043-conflict-resistant-file-flow.md)
   — the *Contributor workflow* precedent: generated docs as artifacts, small conflict-free PRs.

@@ -156,7 +156,7 @@ validation.
 
 `.claude/skills/ideation/SKILL.md` · `.claude/skills/implement-be/SKILL.md` ·
 `.claude/skills/japanese-tech-writing/SKILL.md` (the frontmatter that gains a `model:` default),
-[`CLAUDE.md`](../../CLAUDE.md) and [`docs/ai-development.md`](../../docs/ai-development.md)
+[`CLAUDE.md`](../../AGENTS.md) and [`docs/ai-development.md`](../../docs/ai-development.md)
 (the working-agreement and contributor-guide surfaces the convention lives in), the Claude Code
 per-skill / per-subagent `model:` frontmatter, the Agent tool `model` override, and the interactive
 `/model` / `/fast` (effort) controls; [BE-0069](../BE-0069-executable-contributor-guardrails/BE-0069-executable-contributor-guardrails.md)

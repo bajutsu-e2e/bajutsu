@@ -72,7 +72,7 @@ UI では、**ダウンロード**ボタンを、**History** の一覧と **Repl
 
 ### 決定性、ゲート、機密
 
-* **LLM なし、合否への影響なし。** エクスポートは、決定的な `run` がすでに出力した成果物を、事後に梱包するだけです。`run` の合否は、zip より前に、zip とは独立に決まります。`--zip` は、合否のあとに梱包の一手を足します。prime directive の 1 と 2（[CLAUDE.md](../../CLAUDE.md)）は、構造上保たれます。
+* **LLM なし、合否への影響なし。** エクスポートは、決定的な `run` がすでに出力した成果物を、事後に梱包するだけです。`run` の合否は、zip より前に、zip とは独立に決まります。`--zip` は、合否のあとに梱包の一手を足します。prime directive の 1 と 2（[CLAUDE.md](../../AGENTS.md)）は、構造上保たれます。
 * **Linux でテストできます。** ディレクトリの zip 化に、Simulator は要りません。アーカイバとエンドポイントは、フィクスチャの run ディレクトリを相手に、既存の Linux ゲートで単体テストできます。
 * **機密はスクラブされたままです。** run は、成果物から機密の値をすでに redact しています（[BE-0032](../BE-0032-secret-variables/BE-0032-secret-variables-ja.md)）。zip はディスク上のものを梱包するだけなので、そのスクラブを引き継ぎ、新たに何かを混入させません。アーカイバは、**run ディレクトリだけ**を固めます。`.env`、設定、run ディレクトリより上のものには、決して手を伸ばしません。
 
@@ -107,7 +107,7 @@ Simulator を要しないテストが、アーカイバとエンドポイント�
 
 ## 参考
 
-* [CLAUDE.md](../../CLAUDE.md)、[DESIGN §2](../../DESIGN.md)：AI は判定者にならない、決定性優先。アーカイバは LLM を足さず、合否のあとに走ります。
+* [CLAUDE.md](../../AGENTS.md)、[DESIGN §2](../../DESIGN.md)：AI は判定者にならない、決定性優先。アーカイバは LLM を足さず、合否のあとに走ります。
 * [BE-0011 — ローカル Web UI（`bajutsu serve`）](../BE-0011-local-web-ui-serve/BE-0011-local-web-ui-serve-ja.md)：本項目が拡張する、埋め込みレポートと相対リンクの証跡配信。ダウンロードボタンの置き場所でもあります。
 * [BE-0015 — Web UI の公開ホスティング](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md)、[BE-0016 — Web UI のセルフホスティング](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting-ja.md)：ブラウザから worker のファイルシステムに触れない状況で、ダウンロード用エンドポイントが重要になる理由。
 * [BE-0032 — Secret 変数](../BE-0032-secret-variables/BE-0032-secret-variables-ja.md)：zip が引き継ぐ、既存の成果物スクラブ。
