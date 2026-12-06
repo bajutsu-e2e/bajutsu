@@ -181,9 +181,67 @@ gitleaks はこのファイルを普通の追跡対象ファイルとして直�
 
 ローカルのフックは、それが配線されていて `--no-verify` で回避されていないクローンにしか効きません。
 そこで CI は、同じスキャンを独立に実行します。
-`make lint-secrets` は追跡対象の全ファイルを再スキャンし、`make check` に組み込まれています。
-`make check` 自体がローカルと CI の両方で走ります。
+`make lint-secrets` は `make check` に組み込まれています。
 そのため、`make setup` を飛ばしたクローンや `--no-verify` のコミットからも、シークレットがレビューの目をすり抜けることはありません。
+
+ローカルと CI では、走査する範囲が異なります。
+`gitleaks dir .` は、無視されたビルドツリーや兄弟 worktree を含め、ディレクトリ配下のすべてのファイルを読み、全コアで 1 MB あたり約 1 CPU 秒を使うためです。
+CI は追跡対象の全ファイルを走査します。
+ローカルの実行（[`scripts/lint_secrets.sh`](../../scripts/lint_secrets.sh)）は、`origin/main..HEAD` に含まれる各コミットの diff を、低い優先度かつ 2 スレッドで走査します。
+これは push が運ぶ内容そのものです。あるコミットで入れて次のコミットで消したシークレットも検出できます。最終状態のツリーを走査する方式では、見逃します。
+コミット前の変更は pre-commit フックの担当です。
+`.gitleaks.toml` を変更すると、ローカルの実行も追跡対象の全ファイルに広がります。
+`LINT_SECRETS_FULL=1` を付けると、同じ全件走査を強制できます。
+
+このルールの短縮版は [`AGENTS.md`](../../AGENTS.md) にあります。
+
+## コミット前にシークレットをブロックする
+
+`core.hooksPath` は、追跡対象の次の 2 つのフックも配線します。
+
+- **pre-commit フック**（[`.githooks/pre-commit`](../../.githooks/pre-commit)）
+- **prepare-commit-msg フック**（[`.githooks/prepare-commit-msg`](../../.githooks/prepare-commit-msg)）
+
+
+どちらも [gitleaks](https://github.com/gitleaks/gitleaks) を使います。
+
+- pre-commit フックは、ステージ済みの全ファイルを禁止パターンでスキャンし、一致すればコミットを拒否します。禁止パターンの例は、AWS の認証情報、GitHub のトークン、Anthropic の API キー、貼り付けられた秘密鍵のブロックです。
+- prepare-commit-msg フックは、別ブランチの履歴からシークレットを取り込んでしまう merge に対して、同じチェックを行います。
+
+既存の commit-msg フック（[`.githooks/commit-msg`](../../.githooks/commit-msg)）にも、コミットメッセージ本文向けの同じスキャンを、subject のスコープチェックと並べて追加しました。
+git は 1 つのフック名につき 1 本のスクリプトしか実行しません。そのため、両方のチェックを 1 つのファイルにまとめています。
+
+パターンそのものは、追跡対象のファイル [`.gitleaks.toml`](../../.gitleaks.toml) に置いてあります。
+ローカルの `git config` に設定を保存するツールは、クローンごとの設定になり、`core.hooksPath` と同じく clone/pull では伝播しません。
+gitleaks はこのファイルを普通の追跡対象ファイルとして直接読み込むので、クローンごとの登録手順を自己修復する必要がそもそもありません。
+
+このファイルは、gitleaks 自身の組み込みルールセットを拡張します。
+組み込みルールセットは、AWS の認証情報、GitHub のトークン、PEM 秘密鍵を扱います。
+拡張では、このリポジトリ固有の 2 つの形を追加しています。
+
+- Anthropic の API キーまたは OAuth トークン
+- `deploy/self-host/` の実際のデプロイ時シークレットである `BAJUTSU_SERVE_TOKEN` と `GRAFANA_ADMIN_PASSWORD`
+
+`gitleaks` が未インストールのときは、すべて緩やかに縮退します。
+フックと（後述の）`make lint-secrets` は、コミットやゲートをブロックせず、通知だけを出してスキップします。
+インストールは `brew install gitleaks`（macOS。[`Brewfile`](../../Brewfile) にも記載）か、[リリースバイナリ](https://github.com/gitleaks/gitleaks/releases)から行えます。
+
+パターンには一致するもののシークレットではない文字列があるときは、パターン自体を緩めないでください。
+そのような文字列の例は、フィクスチャ、ドキュメント中のプレースホルダー、シェル変数の参照です。
+`.gitleaks.toml` 内の絞り込んだ `[[allowlists]]` エントリで除外してください。
+これは gitleaks 自身が用意する例外の仕組みです。
+
+ローカルのフックは、それが配線されていて `--no-verify` で回避されていないクローンにしか効きません。
+そこで CI は、同じスキャンを独立に実行します。
+`make lint-secrets` は `make check` に組み込まれています。
+そのため、`make setup` を飛ばしたクローンや `--no-verify` のコミットからも、シークレットがレビューの目をすり抜けることはありません。
+
+ローカルと CI では、走査する範囲が異なります。
+`gitleaks dir .` は、無視されたビルドツリーや兄弟 worktree を含め、ディレクトリ配下のすべてのファイルを読み、全コアで 1 MB あたり約 1 CPU 秒を使うためです。
+CI は追跡対象の全ファイルを走査します。
+ローカルの実行（[`scripts/lint_secrets.sh`](../../scripts/lint_secrets.sh)）は、`origin/main` と差があるファイルだけのコピーを、低い優先度かつ 2 スレッドで走査します。
+`.gitleaks.toml` を変更すると、ローカルの実行も追跡対象の全ファイルに広がります。
+`LINT_SECRETS_FULL=1` を付けると、同じ全件走査を強制できます。
 
 このルールの短縮版は [`AGENTS.md`](../../AGENTS.md) にあります。
 

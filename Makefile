@@ -97,7 +97,7 @@ preflight:
 
 # Shell scripts the gate lints. pre-push/pre-commit/prepare-commit-msg have no .sh suffix, so
 # they're listed explicitly.
-SHELL_SCRIPTS := .githooks/pre-push .githooks/commit-msg .githooks/pre-commit .githooks/prepare-commit-msg scripts/serve.sh scripts/install.sh scripts/worktree.sh scripts/preflight.sh scripts/worktree_cleanup.sh scripts/check_worktree_config.sh scripts/merge-uv-lock.sh scripts/merge-apm-generated.sh scripts/install-no-verify-guard.sh scripts/collect_android_diagnostics.sh scripts/android_pin_display_cutout.sh scripts/android_pool_e2e.sh scripts/gradle_retry_429.sh scripts/install_android_sdk_packages.sh scripts/repl_attach_e2e.sh .claude/hooks/session-start.sh demos/tour/demo.sh demos/serve-ui/scripts/start-inner-serve.sh demos/serve-ui/scripts/stop-inner-serve.sh .github/actions/reduce-simulator-services/apply.sh .github/actions/reduce-simulator-services/counts.sh
+SHELL_SCRIPTS := .githooks/pre-push .githooks/commit-msg .githooks/pre-commit .githooks/prepare-commit-msg scripts/serve.sh scripts/install.sh scripts/worktree.sh scripts/preflight.sh scripts/worktree_cleanup.sh scripts/check_worktree_config.sh scripts/merge-uv-lock.sh scripts/merge-apm-generated.sh scripts/install-no-verify-guard.sh scripts/lint_secrets.sh scripts/collect_android_diagnostics.sh scripts/android_pin_display_cutout.sh scripts/android_pool_e2e.sh scripts/gradle_retry_429.sh scripts/install_android_sdk_packages.sh scripts/repl_attach_e2e.sh .claude/hooks/session-start.sh demos/tour/demo.sh demos/serve-ui/scripts/start-inner-serve.sh demos/serve-ui/scripts/stop-inner-serve.sh .github/actions/reduce-simulator-services/apply.sh .github/actions/reduce-simulator-services/counts.sh
 
 # Modules whose public surface has migrated to the Google-style docstring standard (BE-0065),
 # enforced by `lint-docstrings`. This list GROWS module-by-module as more migrate; keep it the
@@ -277,19 +277,15 @@ lint-pr:
 	uv run python scripts/lint_pr.py
 	uv run python scripts/coverage_drift.py
 
-# Re-scan every tracked file for a committed secret with gitleaks: defense-in-depth alongside the
-# pre-commit hook, which a `--no-verify` commit or a clone that skipped `make setup` never runs.
-# Config is the tracked .gitleaks.toml — no per-clone registration step needed. Skips with a
-# notice, like `lint-actions`/`lint-js`, when gitleaks isn't on PATH (CI always installs it, a
-# pinned release of https://github.com/gitleaks/gitleaks) — an if/else, not `cmd && ... || echo
-# ...`: the latter would also print (and mask a real failure behind) the "not installed" notice
-# whenever `gitleaks dir` itself found a match and exited non-zero.
+# Re-scan for a committed secret with gitleaks: defense-in-depth alongside the pre-commit hook,
+# which a `--no-verify` commit or a clone that skipped `make setup` never runs. CI sweeps every
+# tracked file; a local run scans the diff of each commit in origin/main..HEAD, so ignored build
+# trees and sibling worktrees are never read (scripts/lint_secrets.sh has the scope rules and why).
+# Config is the tracked .gitleaks.toml. Skips with a notice, like `lint-actions`/`lint-js`, when
+# gitleaks isn't on PATH (CI always installs a pinned release of
+# https://github.com/gitleaks/gitleaks).
 lint-secrets:
-	@if command -v gitleaks >/dev/null 2>&1; then \
-		gitleaks dir . --no-banner --redact; \
-	else \
-		echo "lint-secrets: gitleaks not installed — skipping (CI enforces it); see docs/ai-development.md"; \
-	fi
+	@scripts/lint_secrets.sh
 
 # Deploy the agent skills: APM reads apm.yml, copies each .apm/skills/<name>/ source tree to
 # .claude/skills/<name>/, and records a SHA-256 per deployed file in apm.lock.yaml (BE-0390).

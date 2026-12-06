@@ -194,9 +194,67 @@ placeholder, or a shell variable reference. Exempt it with a scoped `[[allowlist
 `.gitleaks.toml` — gitleaks' own escape valve — rather than by loosening a pattern.
 
 A local hook only helps a clone that has one wired and isn't bypassed with `--no-verify`. CI therefore
-runs the same scan independently: `make lint-secrets` re-scans every tracked file and is folded
-into `make check`. This mirrors the way `make check` itself runs both locally and in CI. Neither a
+runs the same scan independently: `make lint-secrets` is folded into `make check`. Neither a
 skipped `make setup` nor a `--no-verify` commit slips a secret past review.
+
+The two runs differ in scope, because `gitleaks dir .` reads every file under the directory,
+including ignored build trees and sibling worktrees, and costs about one CPU-second per megabyte
+on every core. CI scans every tracked file. A local run
+([`scripts/lint_secrets.sh`](../scripts/lint_secrets.sh)) scans the diff of each commit in
+`origin/main..HEAD`, at low priority on two threads. That is what a push carries, and it also sees
+a secret added in one commit and removed in the next, which a scan of the final tree would miss.
+Uncommitted changes are left to the pre-commit hook. A change to `.gitleaks.toml` widens the local
+run to every tracked file, and `LINT_SECRETS_FULL=1` forces that sweep.
+
+The short form of this rule is in [`AGENTS.md`](../AGENTS.md).
+
+## Block a secret before it's committed
+
+`core.hooksPath` also wires a tracked **pre-commit hook**
+([`.githooks/pre-commit`](../.githooks/pre-commit)) and a **prepare-commit-msg hook**
+([`.githooks/prepare-commit-msg`](../.githooks/prepare-commit-msg)). Both are backed by
+[gitleaks](https://github.com/gitleaks/gitleaks).
+
+- The pre-commit hook scans every staged file for a prohibited pattern (an AWS credential, a GitHub
+  token, an Anthropic API key, a pasted private-key block). It refuses the commit on a match.
+- The prepare-commit-msg hook does the same for a merge that would otherwise pull a secret in from
+  another branch's history.
+
+The existing commit-msg hook ([`.githooks/commit-msg`](../.githooks/commit-msg)) gained the same
+scan for the message body itself, alongside its scoped-subject check. Git runs one script per hook
+name, so both checks share that one file.
+
+The patterns live in a tracked file, [`.gitleaks.toml`](../.gitleaks.toml). gitleaks reads it
+directly. A tool that stores its configuration in local `git config` has a per-clone setting that
+clone and pull never carry over, the same problem `core.hooksPath` has. This file has no per-clone
+registration step to self-heal.
+
+The file extends gitleaks' own built-in ruleset (AWS credentials, GitHub tokens, PEM private keys)
+with two shapes specific to this repository:
+
+- an Anthropic API key or OAuth token
+- the `BAJUTSU_SERVE_TOKEN` and `GRAFANA_ADMIN_PASSWORD` deploy-time secrets from
+  `deploy/self-host/`
+
+Everything degrades gracefully when `gitleaks` isn't installed yet. The hooks and `make lint-secrets`
+(below) skip with a notice rather than blocking a commit or the gate. Install gitleaks with
+`brew install gitleaks` (macOS, also in the [`Brewfile`](../Brewfile)) or from a
+[release binary](https://github.com/gitleaks/gitleaks/releases).
+
+A string may legitimately match a pattern without being a secret: a fixture, a documented
+placeholder, or a shell variable reference. Exempt it with a scoped `[[allowlists]]` entry in
+`.gitleaks.toml` — gitleaks' own escape valve — rather than by loosening a pattern.
+
+A local hook only helps a clone that has one wired and isn't bypassed with `--no-verify`. CI therefore
+runs the same scan independently: `make lint-secrets` is folded into `make check`. Neither a
+skipped `make setup` nor a `--no-verify` commit slips a secret past review.
+
+The two runs differ in scope, because `gitleaks dir .` reads every file under the directory,
+including ignored build trees and sibling worktrees, and costs about one CPU-second per megabyte
+on every core. CI scans every tracked file. A local run
+([`scripts/lint_secrets.sh`](../scripts/lint_secrets.sh)) scans a copy of only the files that
+differ from `origin/main`, at low priority on two threads. A change to `.gitleaks.toml` widens the
+local run to every tracked file, and `LINT_SECRETS_FULL=1` forces that sweep.
 
 The short form of this rule is in [`AGENTS.md`](../AGENTS.md).
 
