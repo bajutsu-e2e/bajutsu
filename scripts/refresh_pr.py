@@ -99,6 +99,11 @@ def parse_porcelain(output: str) -> list[Change]:
     return changes
 
 
+def _is_agent_contract(path: str) -> bool:
+    """Whether ``path`` is an ``AGENTS.md``, which no refresher may edit."""
+    return path.rsplit("/", 1)[-1] == "AGENTS.md"
+
+
 def partition(changes: list[Change], allowlist: list[str]) -> tuple[list[Change], list[Change]]:
     """Split changes into (allowed, disallowed) by matching each path against the glob allowlist.
 
@@ -106,11 +111,16 @@ def partition(changes: list[Change], allowlist: list[str]) -> tuple[list[Change]
     every edit and open nothing, never open a PR carrying arbitrary paths. ``fnmatch`` treats ``*`` as
     crossing ``/``, which is exactly right for the configured whole-subtree allowlists (``roadmaps/**``,
     ``docs/**``, ``DESIGN.md``); a narrower future pattern would need a stricter matcher.
+
+    An ``AGENTS.md`` at any depth is always disallowed: those files are the agents' operating
+    contract, and the scoped ones sit inside the ``docs/**`` and ``roadmaps/**`` subtrees.
     """
     allowed: list[Change] = []
     disallowed: list[Change] = []
     for change in changes:
-        if any(fnmatch.fnmatch(change.path, pattern) for pattern in allowlist):
+        if _is_agent_contract(change.path):
+            disallowed.append(change)
+        elif any(fnmatch.fnmatch(change.path, pattern) for pattern in allowlist):
             allowed.append(change)
         else:
             disallowed.append(change)

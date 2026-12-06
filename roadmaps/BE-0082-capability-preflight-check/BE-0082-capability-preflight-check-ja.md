@@ -110,4 +110,4 @@ runner は必要な capability の集合を集め、`driver.capabilities()` と�
 - [BE-0009 — Cross-platform abstractions](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions-ja.md)：`capabilities()`
   を backend の契約とするプラットフォームごとの backend の組み合わせ。本項目は、runner
   が前もってその契約を強制するようにします。
-- [CLAUDE.md](../../CLAUDE.md)：prime directive #2（決定論優先：推測したり中途半端に進めたりせず、速く失敗する）。
+- [CLAUDE.md](../../AGENTS.md)：prime directive #2（決定論優先：推測したり中途半端に進めたりせず、速く失敗する）。

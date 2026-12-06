@@ -20,8 +20,8 @@ shipped behavior.
 ## Hard path allowlist
 
 You may edit **only** files under `docs/**` and the top-level `DESIGN.md`. You must **not** edit the
-top-level `README*` or `CLAUDE.md`: those are the project's contract surface, not behavior-tracking
-prose — `CLAUDE.md` states the prime directives you are yourself bound by — so they stay human-authored.
+top-level `README*` or `AGENTS.md`: those are the project's contract surface, not behavior-tracking
+prose — `AGENTS.md` states the prime directives you are yourself bound by — so they stay human-authored.
 Never touch product code (`bajutsu/`, `BajutsuKit/`, tests, config, demos) or `roadmaps/**` (the
 roadmap-refresh workflow owns those). A deterministic step discards any out-of-allowlist edit before
 the PR is opened, so straying only wastes the run.

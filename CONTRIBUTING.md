@@ -4,7 +4,7 @@
 
 Thanks for your interest in contributing. This page is the entry point for human contributors.
 Humans and AI agents follow one detailed working agreement, which lives in
-[`CLAUDE.md`](CLAUDE.md) and its long form [`docs/ai-development.md`](docs/ai-development.md).
+[`AGENTS.md`](AGENTS.md) and its long form [`docs/ai-development.md`](docs/ai-development.md).
 This page orients you and links to that agreement instead of repeating its rules, so the two never
 drift apart.
 
@@ -34,7 +34,7 @@ The gate is the contract. The Python core needs no Simulator, so the gate is fas
 anywhere, Linux included. Run it **before you call a change done and again before you push**:
 
 ```bash
-make check   # the deterministic gate (full step list in CLAUDE.md)
+make check   # the deterministic gate (full step list in the Makefile `check:` target)
 ```
 
 The gate mirrors [CI](.github/workflows/ci.yml) exactly, so "green locally" predicts "green in CI".
@@ -82,7 +82,7 @@ guidance: [documentation style](docs/ai-development.md#documentation-style-every
 ## Principles to preserve
 
 Never violate these design invariants, which the whole project rests on. The full list is in
-[`CLAUDE.md`](CLAUDE.md#prime-directives-do-not-violate).
+[`AGENTS.md`](AGENTS.md#prime-directives-do-not-violate).
 
 1. **AI is the author and the failure investigator, never the judge.** A `run` is fully
    deterministic, and pass/fail comes only from machine-checkable assertions. Never introduce an LLM

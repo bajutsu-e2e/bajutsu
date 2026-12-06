@@ -77,7 +77,7 @@
 - 9 つの実装中項目の組（`状態` の値、両言語）
 - [`tests/test_roadmap_format.py`](../../tests/test_roadmap_format.py) の `STATUS_PAIR`
 - [`scripts/build_roadmap_index.py`](../../scripts/build_roadmap_index.py) の `status_display` 写像。索引はすでに中間の状態を「In progress」/「実装中」と表示しているので、変わるのは生のキーです。
-- 状態の集合を列挙している散文（[`CLAUDE.md`](../../CLAUDE.md)、[`docs/ai-development.md`](../../docs/ai-development.md)、両言語の README 索引ページ）
+- 状態の集合を列挙している散文（[`CLAUDE.md`](../../AGENTS.md)、[`docs/ai-development.md`](../../docs/ai-development.md)、両言語の README 索引ページ）
 
 ### `状態` を唯一の根拠とし、`トラック` を退役させる
 
@@ -152,7 +152,7 @@
 
 ## 参考
 
-- [`CLAUDE.md`](../../CLAUDE.md)：本項目が改める、ロードマップの状態とフォルダの規則です。
+- [`CLAUDE.md`](../../AGENTS.md)：本項目が改める、ロードマップの状態とフォルダの規則です。
 - [`roadmaps/README.md`](../README-ja.md)：4 つになる 2 フォルダモデルの、散文による説明です。
 - [`docs/ai-development.md`](../../docs/ai-development.md)：コントリビュータガイドの「状態 → トラック」表と、「ディレクトリを移す」ライフサイクルの散文です。どちらも本項目が更新します。
 - [`scripts/build_roadmap_index.py`](../../scripts/build_roadmap_index.py)、[`scripts/promote_roadmap_items.py`](../../scripts/promote_roadmap_items.py)、[`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py)：2 フォルダ前提をハードコードしている 3 つのスクリプトと、それを守る `tests/test_roadmap_format.py` / `tests/test_roadmap_index.py` / `tests/test_promote_roadmap_items.py` です。

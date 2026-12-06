@@ -34,7 +34,7 @@ The batch route reaches a physical device, and a physical device demands a signe
 
 - **Device Farm installs a device build, and a device build must be signed.** Device Farm is a batch service. It installs the uploaded app on the reserved device and runs `bajutsu run --backend xcuitest` against the udid of the device. The upload must be a device `.ipa`. The existing `swiftui-build` target emits an unsigned `iphonesimulator` `.app`. `xcodebuild archive` refuses to produce a device `.ipa` without a signing identity.
 - **Two artifacts, signed differently.** The app installs as an `.ipa`, which Device Farm re-signs with its own provisioning profile, so a development export suffices. The XCUITest runner instead ships as a device-built `.xctestrun` *inside* the Python test package, and Device Farm does not re-sign it. The runner must already carry a device-valid signature when someone packages it.
-- **No signing credential belongs in the repository.** [`CLAUDE.md`](../../CLAUDE.md) forbids hardcoded credentials, so the build reads the Team ID from the environment. The Simulator lanes and the deterministic `make check` gate must stay unsigned. The gate then still runs on any machine, Linux included, with no Apple Developer account.
+- **No signing credential belongs in the repository.** [`CLAUDE.md`](../../AGENTS.md) forbids hardcoded credentials, so the build reads the Team ID from the environment. The Simulator lanes and the deterministic `make check` gate must stay unsigned. The gate then still runs on any machine, Linux included, with no Apple Developer account.
 
 ## Detailed design
 

@@ -52,7 +52,7 @@ dashboard do not help either, because both narrow *which* cards show and never *
 in.
 
 The change is a documentation and contributor-workflow improvement, and it stays clear of every prime
-directive ([`CLAUDE.md`](../../CLAUDE.md)):
+directive ([`CLAUDE.md`](../../AGENTS.md)):
 
 - The dashboard is a static docs-site artifact, so no large language model (LLM) sits near it.
 - No `run`/CI verdict path exists here.

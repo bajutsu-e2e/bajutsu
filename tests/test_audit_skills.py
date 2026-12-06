@@ -71,7 +71,7 @@ def _detached_from_the_caller_repository(monkeypatch: pytest.MonkeyPatch) -> Non
     the relative `.git`, which does not resolve from a `tmp_path` and so falls back to discovery; in
     a linked worktree it is absolute, and the `git init` / `git add` / `apm install` calls these
     tests make would be aimed at the pushing checkout rather than at the tree just built. Worktrees
-    are how this repository asks concurrent sessions to work (CLAUDE.md), so without this the gate
+    are how this repository asks concurrent sessions to work (AGENTS.md), so without this the gate
     cannot pass where it is normally run.
 
     This isolates the commands the tests issue themselves. `git_visible_files` strips the same
@@ -122,7 +122,7 @@ def test_an_inherited_git_dir_never_supplies_a_scope(
     `GIT_DIR` overrides `cwd` for repository discovery, so an ambient one answers this read from
     whatever repository it names — the scan returns *that* tree's files, and the audit goes on to
     mirror and pass on a checkout nobody asked about. A git hook exports exactly that variable into
-    the `make check` it runs, absolute in a linked worktree, which is how CLAUDE.md asks concurrent
+    the `make check` it runs, absolute in a linked worktree, which is how AGENTS.md asks concurrent
     sessions to work. CI runs no hook, so this is the only place the behaviour is pinned.
     """
     elsewhere = _checkout(tmp_path / "elsewhere")

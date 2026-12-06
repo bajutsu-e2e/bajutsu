@@ -89,7 +89,7 @@ the seams the gate can't reach — design and coupling, semantic and data-flow v
 cross-file semantic drift, a type-checking-but-wrong `Protocol` body, injection-shaped bugs in the JS
 templates the gate only syntax-checks, and prose quality. Every lens below targets one of these seams.
 
-## The three prime directives ([`CLAUDE.md`](../CLAUDE.md#prime-directives-do-not-violate)) — highest priority
+## The three prime directives ([`AGENTS.md`](../AGENTS.md#prime-directives-do-not-violate)) — highest priority
 
 1. **AI authors and investigates, never judges.** Flag any LLM call that reaches the Tier-2
    `run` / CI verdict path. Pass/fail must come only from machine-checkable assertions. An LLM is
@@ -114,7 +114,7 @@ future maintenance cost concretely:
   in two places to stay correct.
 - **A leak in the backend-agnostic `Driver` abstraction** — the deterministic core taking on
   knowledge of a specific backend (XCUITest / Playwright / Android). This is the "platform is a backend"
-  seam from `CLAUDE.md`'s "What this is" section — distinct from prime directive 3, which covers
+  seam from `AGENTS.md`'s "What this is" section — distinct from prime directive 3, which covers
   per-app (not per-backend) agnosticism; a leak here makes every future backend harder to add.
 - **Premature abstraction** introduced before a second caller justifies it, and **duplicated logic**
   that will silently drift out of sync.
@@ -185,14 +185,14 @@ house conventions with no functional consequence, so leave them to human review.
 below are the sole exception, and they keep their own, already-strict floor rather than the blanket
 rule above, for two reasons: a concrete `suggestion` block already makes the fix a one-line apply on
 the same pull request, and this review is the only automated check on the `document-writing` prose
-norms [`CLAUDE.md`](../CLAUDE.md) already requires — textlint enforces mechanics, never wording
+norms [`AGENTS.md`](../AGENTS.md) already requires — textlint enforces mechanics, never wording
 quality itself. The author fixes such a finding on the same pull request,
 or declines it with a reason.
 
 - **Japanese prose quality — raise the floor higher than the other lenses.** Any Japanese the PR
   adds or edits — `docs/ja/`, roadmap `*-ja.md`, or Japanese in comments — must follow the
   [`japanese-document-writing`](../.apm/skills/japanese-document-writing/SKILL.md) skill (mandated by
-  [`CLAUDE.md`](../CLAUDE.md)). Flag only a **clear, nameable violation**: wrong register (常体
+  [`AGENTS.md`](../AGENTS.md)). Flag only a **clear, nameable violation**: wrong register (常体
   mixed into ですます調), a forced/unnatural translation of a term that should stay untranslated, a
   coined term, an omission, or a sentence a native reader would actually find confusing or
   ambiguous. A plain-style (常体) bulleted or numbered list item is the norm, not register

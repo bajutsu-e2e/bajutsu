@@ -17,7 +17,7 @@
 
 This item brings the autonomous crawl ([BE-0038](../BE-0038-autonomous-crawl-exploration/BE-0038-autonomous-crawl-exploration.md)) to the Web (Playwright) backend ([BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md)). `bajutsu crawl --backend web` then explores a web app breadth-first and produces the *same* outputs as the iOS crawl at full parity: a screen map, crash repro scenarios, candidate scenarios, and a whole-app coverage feed. The optional AI guide (`--guide ai`) is included.
 
-The crawl engine is already platform-neutral. This item adds the platform-specific lifecycle wiring and web-appropriate crash and dialog semantics. AI stays out of the verdict throughout ([prime directive #1](../../CLAUDE.md)).
+The crawl engine is already platform-neutral. This item adds the platform-specific lifecycle wiring and web-appropriate crash and dialog semantics. AI stays out of the verdict throughout ([prime directive #1](../../AGENTS.md)).
 
 ## Motivation
 
@@ -77,7 +77,7 @@ The iOS crash signal is the app process dying while the accessibility tree colla
 
 The signals need a small addition to [`PlaywrightDriver`](../../bajutsu/drivers/playwright.py). The driver registers the `pageerror` (and console-error) handlers and tracks the last main-frame response status. It exposes both as a health accessor that the crawl reads, the web counterpart of `is_app_alive`. The single `is_app_alive(landed)` call in the engine becomes a platform-dispatched health check: iOS uses `shows_app_ui`, and web uses the signals of the driver.
 
-On a detected crash, the crawl captures the full evidence set via the existing `result:error` safety net ([DESIGN §9](../../DESIGN.md)). It emits the replayed path (the entry URL plus the recorded actions) as a minimal repro scenario that `run` can execute directly on web. A pageerror is an event, an HTTP status is a number, and a blank DOM is set emptiness. [Prime directive #1](../../CLAUDE.md) therefore holds, and AI stays out of the verdict.
+On a detected crash, the crawl captures the full evidence set via the existing `result:error` safety net ([DESIGN §9](../../DESIGN.md)). It emits the replayed path (the entry URL plus the recorded actions) as a minimal repro scenario that `run` can execute directly on web. A pageerror is an event, an HTTP status is a number, and a blank DOM is set emptiness. [Prime directive #1](../../AGENTS.md) therefore holds, and AI stays out of the verdict.
 
 ### Blocking-overlay guard → web dialog handler
 
@@ -99,7 +99,7 @@ The Crawl tab gains the web backend as a target alongside the Simulator. It reus
 
 **Use Playwright's native crawling or semantic click instead of the shared engine.** Rejected. Routing matching through Playwright's own engine (`get_by_test_id().click()`) diverges from the determinism core. That divergence is the reason [`drivers/playwright.py`](../../bajutsu/drivers/playwright.py) deliberately resolves every action through the shared `base.resolve_unique` against a `query()` snapshot. The shared crawl engine keeps the web crawl and the iOS crawl identical and their screen maps comparable.
 
-**AI-judged crash detection** ("ask the model whether the page looks broken"). Rejected. It violates [prime directive #1](../../CLAUDE.md), and the web already exposes cheap deterministic signals (pageerror, HTTP status, and blank DOM) that need no model.
+**AI-judged crash detection** ("ask the model whether the page looks broken"). Rejected. It violates [prime directive #1](../../AGENTS.md), and the web already exposes cheap deterministic signals (pageerror, HTTP status, and blank DOM) that need no model.
 
 **Fold this into BE-0038.** Rejected. BE-0038 is framed entirely around iOS and is already in progress, and the web crash semantics and the lifecycle seam are a distinct design surface. The web `run` path followed the same course: it became its own item ([BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md)) rather than an edit to `run`. [BE-0064 (parallel crawl)](../BE-0064-parallel-crawl/BE-0064-parallel-crawl.md) has the same "same engine, new axis" relationship with BE-0038. That item varies concurrency, and this one varies platform.
 
@@ -116,4 +116,4 @@ The Crawl tab gains the web backend as a target alongside the Simulator. It reus
 - [BE-0054 — Web backend completion](../BE-0054-web-backend-completion/BE-0054-web-backend-completion.md) — rich web capture (network / video / parallel) that enriches a web crawl later.
 - [BE-0064 — Parallel crawl across multiple simulators](../BE-0064-parallel-crawl/BE-0064-parallel-crawl.md) — the sibling crawl axis (concurrency); parallel web crawl is the intersection of the two.
 - [`crawl.py`](../../bajutsu/crawl.py), [`cli/commands/crawl.py`](../../bajutsu/cli/commands/crawl.py), [`runner/launch.py`](../../bajutsu/runner/launch.py), [`runner/pool.py`](../../bajutsu/runner/pool.py), [`drivers/playwright.py`](../../bajutsu/drivers/playwright.py), [`config.py`](../../bajutsu/config.py).
-- [DESIGN §2 / §3.1 / §5 / §7.2 / §9](../../DESIGN.md), [CLAUDE.md](../../CLAUDE.md) prime directives #1 (AI never judges) and #2 (determinism first), [multi-platform.md](../../docs/multi-platform.md).
+- [DESIGN §2 / §3.1 / §5 / §7.2 / §9](../../DESIGN.md), [CLAUDE.md](../../AGENTS.md) prime directives #1 (AI never judges) and #2 (determinism first), [multi-platform.md](../../docs/multi-platform.md).

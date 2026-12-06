@@ -194,7 +194,7 @@ Rejecting it after the fact would misstate what happened.
   [`docs/ja/ai-development.md`](../../docs/ja/ai-development.md) mirror: the Status→bucket table
   gains the `Rejected` row, and the `Deferred` row loses its `Proposal (…)` wrapper. The surrounding
   prose that names `Proposal (deferred)` follows.
-- [`CLAUDE.md`](../../CLAUDE.md): the status list `Status` (`Implemented` / `In progress` /
+- [`CLAUDE.md`](../../AGENTS.md): the status list `Status` (`Implemented` / `In progress` /
   `Proposal` / `Proposal (deferred)`) becomes five values. `Deferred` and `Rejected` are both bare.
 - [`roadmaps/README.md`](../README.md) and [`README-ja.md`](../README-ja.md): the one-line status
   list in the introductory note at the top of the page gains `Rejected`.

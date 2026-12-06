@@ -310,7 +310,7 @@ BE-0061、
 - [`tests/test_roadmap_format.py`](../../tests/test_roadmap_format.py)、
   [`tests/test_roadmap_index.py`](../../tests/test_roadmap_index.py)：`^BE-(\d{4})-` で判定し、
   プレースホルダを無視するゲートテストです。
-- [`CLAUDE.md`](../../CLAUDE.md) ·
+- [`CLAUDE.md`](../../AGENTS.md) ·
   [`roadmaps/README.md`](../README.md) ·
   [`docs/ai-development.md`](../../docs/ai-development.md)：番号を PR オープン時ではなくマージ後の
   `main` で採番し、BE 作成 PR のタイトルに `[BE-NNNN]` 接頭辞を付けない（接頭辞ルールは、採番済みの項目を

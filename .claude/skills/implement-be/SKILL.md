@@ -69,7 +69,7 @@ ls -d roadmaps/BE-*<id-or-slug>*/
 ```
 
 Read the **English** `BE-NNNN-<slug>.md`. It is the authoritative spec, and per
-[`CLAUDE.md`](../../../CLAUDE.md) the `-ja.md` mirror holds nothing the English file lacks, so
+[`AGENTS.md`](../../../AGENTS.md) the `-ja.md` mirror holds nothing the English file lacks, so
 don't spend a read on the mirror to understand the item — you still *edit* both at step 8.
 
 **When more than one directory matches, read them all before choosing, and tell the user which you

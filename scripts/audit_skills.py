@@ -6,7 +6,7 @@ deployed ``.claude/skills/`` tree against ``apm.lock.yaml``, so a hand-edited de
 forgotten ``make skills`` both fail. Its content-integrity scan, though, walks each governed deploy
 prefix whole, and the ``claude`` target's prefix resolves to ``.claude/`` — the directory Claude
 Code also fills with one full checkout per concurrent session, at ``.claude/worktrees/``, the
-location CLAUDE.md itself prescribes for isolating sessions. Every such checkout carries its own
+location AGENTS.md itself prescribes for isolating sessions. Every such checkout carries its own
 ``.venv/`` and ``node_modules/``, and third-party sources legitimately contain bidi characters
 (jinja2's identifier table, zod's string tests), so the gate went red over files that are neither
 this repository's nor present in CI's checkout: red locally, green on the same commit in CI, and

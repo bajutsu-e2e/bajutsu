@@ -67,7 +67,7 @@ implement セッションは設計の会話をまるごと抱えています。�
 [`propose-and-build`](../../.claude/skills/propose-and-build/SKILL.md) の提案フェーズです。提案 PR は人間の
 レビューの分岐点です。その BE id は、人間がマージしたあとに初めて採番されます
 （[BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation.md)）。この分岐を
-明示するため、[`CLAUDE.md`](../../CLAUDE.md) の working agreement も更新します。
+明示するため、[`CLAUDE.md`](../../AGENTS.md) の working agreement も更新します。
 
 ## 詳細設計
 
@@ -284,6 +284,6 @@ working agreement の PR 規則を更新し、二つの経路を明示的かつ�
 - [`pr-followup`](../../.claude/skills/pr-followup/SKILL.md)：ループが各周回で呼ぶスキル。
 - [`ideation`](../../.claude/skills/ideation/SKILL.md) ·
   [`propose-and-build`](../../.claude/skills/propose-and-build/SKILL.md)：auto-PR から明示的に除外する、BE を作成するスキル。
-- [`CLAUDE.md`](../../CLAUDE.md)：Unit 4 が PR 規則を更新する working agreement。
+- [`CLAUDE.md`](../../AGENTS.md)：Unit 4 が PR 規則を更新する working agreement。
 - [BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation.md)：マージ時の
   BE id 採番。提案 PR が人間のレビューの分岐点であり続ける理由。

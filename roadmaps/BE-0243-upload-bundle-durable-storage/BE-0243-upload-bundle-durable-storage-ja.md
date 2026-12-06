@@ -54,7 +54,7 @@ BE-0073 の「設計上一時的である」という判断には、デプロイ
 - **内容アドレス方式。** BE-0073 は、証跡のために zip の sha256 をすでに計算しており、`manifest.json` に記録します。BE-0225 は、それを `upload` 種別の source レコードの一部として、すでに永続化しています。このハッシュは、耐久性があり衝突しにくい鍵として、そのまま使えます。Git source にとっての、解決済み commit SHA と同じ役割です。
 - **オブジェクトストレージの seam。** [BE-0204](../BE-0204-server-storage-gcs-support/BE-0204-server-storage-gcs-support-ja.md) は、`server` バックエンドに、認証済みの `ObjectStore`（`BAJUTSU_SERVER_STORE`、`s3://` / `gs://`）をすでに与えています。このストアは、レプリカより長生きし、どのレプリカからも読み取れる必要があるデータのためのものです。今日は、run のアーティファクト、シナリオ、visual baseline に使われています。アップロードされたバンドルの内容も同じ種類のデータであり、4 つ目の独自ストアではなく、同じ seam の背後に置くべきものです。
 
-本項目は、pass/fail、runner、ドライバ、シナリオスキーマのいずれにも触れません。決定的な `run` より前の取得段階の配線にすぎないため、prime directive 1〜3（[CLAUDE.md](../../CLAUDE.md)）はそのまま成り立ちます。
+本項目は、pass/fail、runner、ドライバ、シナリオスキーマのいずれにも触れません。決定的な `run` より前の取得段階の配線にすぎないため、prime directive 1〜3（[CLAUDE.md](../../AGENTS.md)）はそのまま成り立ちます。
 
 AI provider・モデル設定の永続化にも触れません。これは、別に追跡されているギャップです（[BE-0184](../BE-0184-persist-serve-ai-provider-settings/BE-0184-persist-serve-ai-provider-settings-ja.md) の保留中の hosted DB バックエンド化）。
 

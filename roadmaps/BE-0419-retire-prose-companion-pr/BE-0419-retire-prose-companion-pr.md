@@ -76,7 +76,7 @@ request.
     nameable violation with a concrete rewrite. Its rationale no longer cites a free fix.
   - The bar stays for two reasons. A `suggestion` block already makes the rewrite a one-line apply.
     And these two lenses are the only automated check the review runs on the `document-writing` prose
-    norms that [`CLAUDE.md`](../../CLAUDE.md) already requires.
+    norms that [`CLAUDE.md`](../../AGENTS.md) already requires.
 - [`.github/workflows/claude-review.yml`](../../.github/workflows/claude-review.yml) drops the
   `prose-companion` job entirely. The `review` job stays unchanged. BE-0203 introduced it, and
   [BE-0347](../BE-0347-bounded-ci-review-cycle/BE-0347-bounded-ci-review-cycle.md) narrowed it to
@@ -88,7 +88,7 @@ request.
 - [`.apm/skills/claude-review/SKILL.md`](../../.apm/skills/claude-review/SKILL.md) drops the
   marker-posting instructions: the scope note in its step 3 and the posting format in its step 5.
   `make skills` then syncs the deployed `.claude/skills/claude-review/SKILL.md` copy.
-- [`CLAUDE.md`](../../CLAUDE.md) drops the bullet "a wording-only review finding arrives as a
+- [`CLAUDE.md`](../../AGENTS.md) drops the bullet "a wording-only review finding arrives as a
   companion PR".
 - [`docs/ai-development.md`](../../docs/ai-development.md) and its
   [`docs/ja/ai-development.md`](../../docs/ja/ai-development.md) mirror drop the section "The
@@ -127,7 +127,7 @@ No new companion pull request opens once this item merges.
   suggests that the underlying judgment of the two lenses has become less valuable. Only shipping the
   fix through a second pull request has stopped paying for itself. Removing the lenses too would
   quietly lower the review's coverage of the `document-writing` house convention that
-  [`CLAUDE.md`](../../CLAUDE.md) still requires.
+  [`CLAUDE.md`](../../AGENTS.md) still requires.
 
 ## Progress
 

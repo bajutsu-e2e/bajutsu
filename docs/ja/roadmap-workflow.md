@@ -45,7 +45,7 @@ flowchart TB
 
 </details>
 
-2 つのスキルは、同じ 3 つの **絶対指針**（[`CLAUDE.md`](../../CLAUDE.md)）を共有します。AI は起草と調査を
+2 つのスキルは、同じ 3 つの **絶対指針**（[`AGENTS.md`](../../AGENTS.md)）を共有します。AI は起草と調査を
 担い判定はしないこと、決定性を最優先すること、アプリ非依存であること、の 3 つです。両者が指針を共有する
 のは、無関係な 2 つの道具ではなく 1 本のパイプラインの両端だからです。
 
@@ -164,4 +164,4 @@ Bajutsu は、テスト実行の合否判定から AI を締め出します。�
 - [roadmaps/README](../../roadmaps/README-ja.md)：ロードマップ項目の追加方法、すでにスコープ外のもの、
   BE 番号を待つ未整理のアイデア。
 - [concepts](concepts.md)：絶対指針が体現する、決定性と AI の境界の原則。
-- [`CLAUDE.md`](../../CLAUDE.md)：絶対指針の出どころである working agreement。
+- [`AGENTS.md`](../../AGENTS.md)：絶対指針の出どころである working agreement。

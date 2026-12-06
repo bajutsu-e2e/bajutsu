@@ -187,7 +187,7 @@ every target's config already names (directive 3).
 
 ## References
 
-- [CLAUDE.md](../../CLAUDE.md): determinism first; app-agnostic.
+- [CLAUDE.md](../../AGENTS.md): determinism first; app-agnostic.
 - [BE-0063 — Load config (and its scenario tree) from a Git repository + ref](../BE-0063-git-config-source/BE-0063-git-config-source.md):
   the Git bind path whose checkout root `_scenarios_dir_for` already resolves against, for the
   local backend.

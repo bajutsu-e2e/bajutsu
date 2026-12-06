@@ -17,7 +17,7 @@
 
 本項目は、自律クロール（[BE-0038](../BE-0038-autonomous-crawl-exploration/BE-0038-autonomous-crawl-exploration-ja.md)）を Web（Playwright）backend（[BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md)）へ広げます。これにより、`bajutsu crawl --backend web` が web アプリを幅優先に探索し、iOS のクロールと同じ成果物を等価に出力します。成果物は、画面マップ、クラッシュ再現シナリオ、候補シナリオ、全画面カバレッジ用のダンプです。オプションの AI ガイド（`--guide ai`）も含みます。
 
-クロールのエンジンは、すでにプラットフォーム非依存です。本項目が足すのは、プラットフォーム固有のライフサイクル配線と、web に適したクラッシュ判定およびダイアログ処理です。いずれも、AI を判定に入れない原則（[prime directive #1](../../CLAUDE.md)）を保ったまま行います。
+クロールのエンジンは、すでにプラットフォーム非依存です。本項目が足すのは、プラットフォーム固有のライフサイクル配線と、web に適したクラッシュ判定およびダイアログ処理です。いずれも、AI を判定に入れない原則（[prime directive #1](../../AGENTS.md)）を保ったまま行います。
 
 ## 動機
 
@@ -77,7 +77,7 @@ iOS と同じく、これは AI ライブの経路であり、決定的ゲート
 
 これらの信号には、[`PlaywrightDriver`](../../bajutsu/drivers/playwright.py) への小さな追加が要ります。ドライバは、`pageerror`（とコンソールエラー）のハンドラを登録し、直近のメインフレーム応答ステータスを保持します。両方を、クロールが読む健全性アクセサとして公開します。これは `is_app_alive` の web 版です。エンジンにある唯一の `is_app_alive(landed)` 呼び出しは、プラットフォームで分岐する健全性チェックになります。iOS は `shows_app_ui` を、web はドライバの信号を使います。
 
-クラッシュを検出すると、クロールは既存の `result:error` 安全網で証跡一式を取得します（[DESIGN §9](../../DESIGN.md)）。再生したパス（入口 URL と記録した操作）は、最小の再現シナリオとして出力します。このシナリオは、web の `run` でそのまま実行できます。pageerror はイベント、HTTP ステータスは数値、空 DOM は集合の空です。したがって [prime directive #1](../../CLAUDE.md) は保たれ、AI は判定の外にとどまります。
+クラッシュを検出すると、クロールは既存の `result:error` 安全網で証跡一式を取得します（[DESIGN §9](../../DESIGN.md)）。再生したパス（入口 URL と記録した操作）は、最小の再現シナリオとして出力します。このシナリオは、web の `run` でそのまま実行できます。pageerror はイベント、HTTP ステータスは数値、空 DOM は集合の空です。したがって [prime directive #1](../../AGENTS.md) は保たれ、AI は判定の外にとどまります。
 
 ### 妨害オーバーレイのガードから web のダイアログハンドラへ
 
@@ -99,7 +99,7 @@ Crawl タブに、Simulator と並ぶターゲットとして web backend を加
 
 **共有エンジンではなく、Playwright のネイティブなクロールやセマンティッククリックを使う。** 却下します。マッチングを Playwright 自身のエンジン（`get_by_test_id().click()`）に通すと、決定性コアから外れます。[`drivers/playwright.py`](../../bajutsu/drivers/playwright.py) が、すべての操作を `query()` スナップショットに対する共有の `base.resolve_unique` で解決しているのは、この理由によります。共有のクロールエンジンは、web と iOS のクロールを同一に保ち、画面マップを比較可能にします。
 
-**AI にクラッシュを判定させる**（「ページが壊れて見えるかをモデルに尋ねる」）。却下します。[prime directive #1](../../CLAUDE.md) に反します。web には、モデルを要しない安価な決定的信号（pageerror、HTTP ステータス、空 DOM）がすでにあります。
+**AI にクラッシュを判定させる**（「ページが壊れて見えるかをモデルに尋ねる」）。却下します。[prime directive #1](../../AGENTS.md) に反します。web には、モデルを要しない安価な決定的信号（pageerror、HTTP ステータス、空 DOM）がすでにあります。
 
 **BE-0038 に統合する。** 却下します。BE-0038 は全面的に iOS を前提に書かれており、すでに着手済みです。web のクラッシュ判定とライフサイクル seam は、独立した設計面です。web の `run` 経路も、同じ道をたどりました。`run` の改修ではなく、独立した項目（[BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md)）になったのです。[BE-0064（並列クロール）](../BE-0064-parallel-crawl/BE-0064-parallel-crawl-ja.md)も、BE-0038 に対して「同じエンジン、別の軸」という同じ関係にあります。あちらは並行度を変え、本項目はプラットフォームを変えます。
 
@@ -116,4 +116,4 @@ Crawl タブに、Simulator と並ぶターゲットとして web backend を加
 - [BE-0054 — Web backend の完成](../BE-0054-web-backend-completion/BE-0054-web-backend-completion-ja.md)：後の web クロールを豊かにするリッチな取得（network / video / 並列）。
 - [BE-0064 — 複数シミュレータでの並列クロール](../BE-0064-parallel-crawl/BE-0064-parallel-crawl-ja.md)：別の軸（並行度）の兄弟項目。web の並列クロールは両者の交点。
 - [`crawl.py`](../../bajutsu/crawl.py)、[`cli/commands/crawl.py`](../../bajutsu/cli/commands/crawl.py)、[`runner/launch.py`](../../bajutsu/runner/launch.py)、[`runner/pool.py`](../../bajutsu/runner/pool.py)、[`drivers/playwright.py`](../../bajutsu/drivers/playwright.py)、[`config.py`](../../bajutsu/config.py)。
-- [DESIGN §2 / §3.1 / §5 / §7.2 / §9](../../DESIGN.md)、[CLAUDE.md](../../CLAUDE.md) の prime directive #1（AI は判定しない）と #2（決定性優先）、[multi-platform.md](../../docs/ja/multi-platform.md)。
+- [DESIGN §2 / §3.1 / §5 / §7.2 / §9](../../DESIGN.md)、[CLAUDE.md](../../AGENTS.md) の prime directive #1（AI は判定しない）と #2（決定性優先）、[multi-platform.md](../../docs/ja/multi-platform.md)。

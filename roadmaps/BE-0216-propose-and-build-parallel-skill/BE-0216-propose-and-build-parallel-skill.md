@@ -287,5 +287,5 @@ The other is the id-confinement invariant that the SKILL.md encodes.
 - [`scripts/lint_pr.py`](../../scripts/lint_pr.py) · [`.github/workflows/pr-title.yml`](../../.github/workflows/pr-title.yml)
   — the CI check that keeps a BE-creation branch on a plain scoped title; it fires only when a branch
   encodes a real id, which this flow's branch never does.
-- [`CLAUDE.md`](../../CLAUDE.md) · [`docs/ai-development.md`](../../docs/ai-development.md) — the
+- [`CLAUDE.md`](../../AGENTS.md) · [`docs/ai-development.md`](../../docs/ai-development.md) — the
   parallel-work rules and the three-skill triangle this documents.

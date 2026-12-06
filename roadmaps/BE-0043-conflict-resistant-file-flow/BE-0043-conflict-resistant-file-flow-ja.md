@@ -121,4 +121,4 @@ BE ID の採番レースは、すでに解決済みです。
 - [ai-development.md](../../docs/ja/ai-development.md) — 並行作業ガイド（worktree、rebase、レーン分け）
 - [`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py) — 本提案が一般化する
   既存の ID レース対策
-- [CLAUDE.md](../../CLAUDE.md) — 「Working in parallel without breaking each other」
+- [CLAUDE.md](../../AGENTS.md) — 「Working in parallel without breaking each other」

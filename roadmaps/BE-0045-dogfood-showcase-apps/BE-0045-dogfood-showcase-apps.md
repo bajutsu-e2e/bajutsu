@@ -89,7 +89,7 @@ All of these then have a ready, representative subject:
 - the crawl screen-map
 - `doctor`'s whole-app coverage ([BE-0024](../BE-0024-doctor-onboarding/BE-0024-doctor-onboarding.md))
 
-The suite respects every prime directive ([CLAUDE.md](../../CLAUDE.md)).
+The suite respects every prime directive ([CLAUDE.md](../../AGENTS.md)).
 It is purely a test *subject* plus config and scenarios.
 It adds **no** LLM call to any gate, and it changes **nothing** in the tool, drivers, or runner.
 The whole suite is onboarded through `apps.<name>` entries, exactly as [DESIGN §7.1](../../DESIGN.md) prescribes.

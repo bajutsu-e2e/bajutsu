@@ -71,7 +71,7 @@ Screen *identity* (the fingerprint), transition detection, crash detection, and 
 - an HTTP 4xx/5xx main-frame status
 - a blank DOM
 
-None of these is an LLM judgment. AI still only chooses *what to try* and never judges ([prime directive #1](../../CLAUDE.md)).
+None of these is an LLM judgment. AI still only chooses *what to try* and never judges ([prime directive #1](../../AGENTS.md)).
 
 Parallelism relaxes two things: the **exploration order** and the **recorded canonical `path_to`**. Which worker reaches a screen first depends on scheduling. For an app with its own non-determinism, the recorded paths (and the tie-broken discovery order) can therefore differ from run to run. For a deterministic app, the *set* of nodes and edges discovered is invariant, and only the ordering and path metadata vary.
 
@@ -114,4 +114,4 @@ Both are "N lanes in the web pool", and the unit is chosen per use case.
 * [BE-0038 — Autonomous crawl exploration](../BE-0038-autonomous-crawl-exploration/BE-0038-autonomous-crawl-exploration.md) — the platform-neutral crawl engine.
 * [BE-0041 — Web (Playwright) backend](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md) — the web driver and the deterministic web `run` path.
 * [`bajutsu/runner/pool.py`](../../bajutsu/runner/pool.py), [`bajutsu/crawl.py`](../../bajutsu/crawl.py), [`bajutsu/cli/commands/crawl.py`](../../bajutsu/cli/commands/crawl.py), [`bajutsu/drivers/playwright.py`](../../bajutsu/drivers/playwright.py).
-* [CLAUDE.md](../../CLAUDE.md) — prime directive #1 (AI never judges) and #2 (determinism first); [DESIGN §7.2](../../DESIGN.md) — whole-app coverage from crawl dumps, which a faster crawl makes practical.
+* [CLAUDE.md](../../AGENTS.md) — prime directive #1 (AI never judges) and #2 (determinism first); [DESIGN §7.2](../../DESIGN.md) — whole-app coverage from crawl dumps, which a faster crawl makes practical.

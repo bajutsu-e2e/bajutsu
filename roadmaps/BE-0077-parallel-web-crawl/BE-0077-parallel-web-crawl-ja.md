@@ -71,7 +71,7 @@ iOS と同じく、クロールは Tier 1 の探索と発見のツールにと�
 - メインフレームの HTTP 4xx/5xx ステータス
 - 空の DOM
 
-いずれも LLM の判断ではありません。AI は、依然として「何を試すか」だけを選び、判定は下しません（[prime directive #1](../../CLAUDE.md)）。
+いずれも LLM の判断ではありません。AI は、依然として「何を試すか」だけを選び、判定は下しません（[prime directive #1](../../AGENTS.md)）。
 
 並列化で緩むのは、**探索順序**と、**記録される正準 `path_to`** の 2 つです。どのワーカーが画面に先に到達するかは、スケジュールに依存します。アプリ自体に非決定性があると、記録されるパス（およびタイブレークされた発見順）は、実行ごとに変わりえます。決定的なアプリでは、発見されるノードとエッジの*集合*は不変で、順序とパスのメタデータだけが変わります。
 
@@ -114,4 +114,4 @@ iOS と同じく、クロールは Tier 1 の探索と発見のツールにと�
 * [BE-0038 — 自律クロール探索](../BE-0038-autonomous-crawl-exploration/BE-0038-autonomous-crawl-exploration-ja.md)：プラットフォーム非依存のクロールエンジン。
 * [BE-0041 — Web（Playwright）バックエンド](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md)：Web ドライバと、決定的な Web `run` 経路。
 * [`bajutsu/runner/pool.py`](../../bajutsu/runner/pool.py)、[`bajutsu/crawl.py`](../../bajutsu/crawl.py)、[`bajutsu/cli/commands/crawl.py`](../../bajutsu/cli/commands/crawl.py)、[`bajutsu/drivers/playwright.py`](../../bajutsu/drivers/playwright.py)。
-* [CLAUDE.md](../../CLAUDE.md)：prime directive #1（AI は判定しない）と #2（決定性優先）。[DESIGN §7.2](../../DESIGN.md)：クロールのダンプから全画面カバレッジを得ます。クロールが速くなれば実用的になります。
+* [CLAUDE.md](../../AGENTS.md)：prime directive #1（AI は判定しない）と #2（決定性優先）。[DESIGN §7.2](../../DESIGN.md)：クロールのダンプから全画面カバレッジを得ます。クロールが速くなれば実用的になります。

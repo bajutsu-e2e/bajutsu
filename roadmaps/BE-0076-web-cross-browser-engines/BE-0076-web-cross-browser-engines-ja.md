@@ -20,7 +20,7 @@
 1. **エンジンの選択。** `--browser chromium|firefox|webkit` フラグ（および設定での既定値）を設け、`record` と `run` が選んだエンジンを駆動できるようにします。現状は、どちらも Chromium に固定されています。
 2. **クロスブラウザマトリクス。** `--browsers chromium,firefox,webkit` のように複数エンジンを指定すると、同じシナリオを各エンジンで実行します。**エンジン × シナリオの pass/fail マトリクス**を決定論的に出力します。あるエンジンだけ落ちて他は通ったセルは、レンダリングエンジンや仕様の差による非互換として、機械的に検出されます。
 
-ブラウザエンジンは、`--workers` や端末選択と同じ**実行軸**であり、シナリオの内容ではありません。そのため、シナリオはエンジン非依存、プラットフォーム非依存のままです。ゲートに大規模言語モデル（LLM）は入りません。エンジンごとの結果は既存の決定論的 `run` の判定そのものであり、マトリクスはその判定を集計するだけです。本提案は、prime directive（[CLAUDE.md](../../CLAUDE.md)）の内側に完全に収まります。
+ブラウザエンジンは、`--workers` や端末選択と同じ**実行軸**であり、シナリオの内容ではありません。そのため、シナリオはエンジン非依存、プラットフォーム非依存のままです。ゲートに大規模言語モデル（LLM）は入りません。エンジンごとの結果は既存の決定論的 `run` の判定そのものであり、マトリクスはその判定を集計するだけです。本提案は、prime directive（[CLAUDE.md](../../AGENTS.md)）の内側に完全に収まります。
 
 ## 動機
 
@@ -181,7 +181,7 @@ AI の役割は、従来どおり助言にとどまります。`triage`（[BE-00
 
 ## 参考
 
-* [CLAUDE.md](../../CLAUDE.md)、[DESIGN.md](../../DESIGN.md)：本提案が守る prime directive。AI は判定しない（マトリクスは決定論的判定の集計）、決定論優先（エンジンごとの条件待ち run）、アプリ非依存（エンジンは実行軸でありシナリオの内容ではない）。
+* [CLAUDE.md](../../AGENTS.md)、[DESIGN.md](../../DESIGN.md)：本提案が守る prime directive。AI は判定しない（マトリクスは決定論的判定の集計）、決定論優先（エンジンごとの条件待ち run）、アプリ非依存（エンジンは実行軸でありシナリオの内容ではない）。
 * [BE-0041 — Web (Playwright) backend](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md)：本項目が拡張する backend と、その「クロスブラウザ」という seam の約束。
 * [BE-0054 — Web backend completion](../BE-0054-web-backend-completion/BE-0054-web-backend-completion-ja.md)：このファンアウトが再利用する並列レーンのプール。スコープ（単一エンジンの rich 機能）としては別物。
 * [BE-0021 — AI triage](../BE-0021-ai-triage/BE-0021-ai-triage-ja.md)：エンジン固有の失敗の助言的調査。

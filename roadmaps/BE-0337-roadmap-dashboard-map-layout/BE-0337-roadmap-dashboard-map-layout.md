@@ -41,7 +41,7 @@ The rearrangement also removes the one part of the view that could not be checke
 - A row's items ascend by identifier.
 - Every line ends on two drawn items.
 
-This is a documentation-site change, so it stays clear of every prime directive ([`CLAUDE.md`](../../CLAUDE.md)):
+This is a documentation-site change, so it stays clear of every prime directive ([`CLAUDE.md`](../../AGENTS.md)):
 
 - No large language model (LLM) sits anywhere near the page.
 - No `run` or continuous integration (CI) verdict path passes through the page.

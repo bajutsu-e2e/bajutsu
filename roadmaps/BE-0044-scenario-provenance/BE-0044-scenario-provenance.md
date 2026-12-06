@@ -58,7 +58,7 @@ Four reasons explain why provenance matters, and why it is a structured field ra
 4. **Determinism is untouched.**
    `from:` is pure metadata.
    `run` never reads it, so it adds **no** LLM call to the gate and cannot affect pass or fail.
-   The field stays squarely on the authoring side ([DESIGN §2](../../DESIGN.md), [CLAUDE.md](../../CLAUDE.md) prime directive 1).
+   The field stays squarely on the authoring side ([DESIGN §2](../../DESIGN.md), [CLAUDE.md](../../AGENTS.md) prime directive 1).
 
 ## Detailed design
 
@@ -162,7 +162,7 @@ The `Agent` already proposes one action per turn, and the provenance is the natu
 ## References
 
 - [DESIGN §6.5](../../DESIGN.md) — normalization & round-trip; the `# from:` / provenance requirement
-- [DESIGN §2](../../DESIGN.md), [CLAUDE.md](../../CLAUDE.md) — AI authors, never judges; determinism first
+- [DESIGN §2](../../DESIGN.md), [CLAUDE.md](../../AGENTS.md) — AI authors, never judges; determinism first
 - [BE-0002 — AI authoring loop & evidence (M2)](../BE-0002-m2-ai-loop-and-evidence/BE-0002-m2-ai-loop-and-evidence.md) — where provenance was deferred
 - [recording.md](../../docs/recording.md) — the `record` loop and the `Agent` abstraction
 - [scenarios.md](../../docs/scenarios.md), `bajutsu/scenario.py` — the scenario schema and load/dump path

@@ -247,5 +247,5 @@ Three rules keep the unattended path honest:
   unattended turn's pending-draft path.
 - [`task-select`](../../../.apm/skills/task-select/SKILL.md) and [`fix-issue`](../../../.apm/skills/fix-issue/SKILL.md) — the consumers
   that rank a filed issue as a candidate and then ship it.
-- [`CLAUDE.md`](../../../CLAUDE.md) · [`DESIGN.md`](../../../DESIGN.md) — the prime directives every
+- [`AGENTS.md`](../../../AGENTS.md) · [`DESIGN.md`](../../../DESIGN.md) — the prime directives every
   change must honor. Nothing here touches the `run` / CI verdict.

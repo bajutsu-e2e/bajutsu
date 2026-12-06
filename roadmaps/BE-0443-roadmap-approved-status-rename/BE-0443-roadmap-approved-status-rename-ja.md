@@ -153,7 +153,7 @@ CI ゲートが見るのは1項目につき2ファイルの差分だけなので
 ### ドキュメント
 
 `状態` の取りうる値を列挙している次のページを更新し、`Proposal` を `Approved` に差し替えます。
-[`CLAUDE.md`](../../CLAUDE.md)、[`roadmaps/README.md`](../../roadmaps/README.md) と日本語版の
+[`CLAUDE.md`](../../AGENTS.md)、[`roadmaps/README.md`](../../roadmaps/README.md) と日本語版の
 [`README-ja.md`](../../roadmaps/README-ja.md)、
 [`docs/ai-development.md`](../../docs/ai-development.md) と
 [`docs/ja/ai-development.md`](../../docs/ja/ai-development.md)、

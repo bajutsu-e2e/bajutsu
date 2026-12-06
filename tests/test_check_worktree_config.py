@@ -34,7 +34,7 @@ its own purpose:
   worktree either way.
 - The **environment-identity** tests, for the `GIT_AUTHOR_EMAIL`/`GIT_COMMITTER_EMAIL` vector —
   including that the report never claims the shared config is at fault when only the environment is.
-- The **linked worktree** tests. CLAUDE.md mandates worktrees for concurrent sessions and both real
+- The **linked worktree** tests. AGENTS.md mandates worktrees for concurrent sessions and both real
   incidents happened in one, so the path where `--git-common-dir` resolves the *main* checkout's
   config is the guard's whole reason for existing.
 - The **loud-failure** tests. A guard against a silent misconfiguration is worthless if it reports a
@@ -664,7 +664,7 @@ def test_a_linked_worktree_is_judged_by_the_shared_config(tmp_path: Path) -> Non
 
     This is what `--git-common-dir` buys over `--git-dir`. In a linked worktree `--git-dir` names
     `.git/worktrees/<name>/`, which holds no `config` at all, so a guard built on it would find
-    nothing to read and wave the repository through — silent, on precisely the arrangement CLAUDE.md
+    nothing to read and wave the repository through — silent, on precisely the arrangement AGENTS.md
     mandates for concurrent sessions and the one the incident occurred in.
     """
     main, linked = _linked_worktree(tmp_path)

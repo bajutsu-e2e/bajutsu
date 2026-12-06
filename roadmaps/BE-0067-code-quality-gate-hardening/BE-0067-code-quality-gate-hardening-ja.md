@@ -15,7 +15,7 @@
 
 ## はじめに
 
-Bajutsu の決定的な開発時ゲートは `make check` で、lock-check、format-check、ruff、shellcheck、actionlint、mypy、pytest とカバレッジを実行します。pre-push フックと CI が、これを反映しています。このゲートのおかげで、多数の並行ブランチが衝突せずに緑を保てます（[CLAUDE.md](../../CLAUDE.md)、[BE-0043](../BE-0043-conflict-resistant-file-flow/BE-0043-conflict-resistant-file-flow-ja.md)）。
+Bajutsu の決定的な開発時ゲートは `make check` で、lock-check、format-check、ruff、shellcheck、actionlint、mypy、pytest とカバレッジを実行します。pre-push フックと CI が、これを反映しています。このゲートのおかげで、多数の並行ブランチが衝突せずに緑を保てます（[CLAUDE.md](../../AGENTS.md)、[BE-0043](../BE-0043-conflict-resistant-file-flow/BE-0043-conflict-resistant-file-flow-ja.md)）。
 
 ゲート*自体*を監査したところ、土台は堅牢でしたが、確定した忠実性の不具合が 1 つと、欠けている層がいくつか見つかりました。本項目は、ゲートを次の 4 点で強化します。
 
@@ -99,6 +99,6 @@ CI の `audit` ジョブが、ロックされた依存グラフ（`uv export`、
 
 ## 参考
 
-- [CLAUDE.md](../../CLAUDE.md)：契約としてのゲート。`make check` を CI と pre-push フックが反映します。
+- [CLAUDE.md](../../AGENTS.md)：契約としてのゲート。`make check` を CI と pre-push フックが反映します。
 - [BE-0043 — コンフリクトに強いファイル流動](../BE-0043-conflict-resistant-file-flow/BE-0043-conflict-resistant-file-flow-ja.md)：本項目が拡張する、コントリビューターワークフローの姉妹項目（自己修復フック、索引の生成）。
 - [.github/workflows/ci.yml](../../.github/workflows/ci.yml)、[Makefile](../../Makefile)、[pyproject.toml](../../pyproject.toml)：本項目が強化するゲート。

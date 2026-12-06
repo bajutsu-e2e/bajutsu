@@ -98,7 +98,7 @@ Vitter の記事は、この英語側の空白をちょうど埋める、簡潔�
 3. **重複のない参照配線。** 中身を写し取るのではなく、既存の置き場所から新しいスキルを指します。
    - [`docs/ai-development.md`](../../docs/ai-development.md) の *Documentation style* 節で、両言語の
      散文規範として `tech-writing` を名指します。現在の `japanese-tech-writing` へのポインタと並べます。
-   - [`CLAUDE.md`](../../CLAUDE.md) の *Conventions* に短い形のポインタを、既存の
+   - [`CLAUDE.md`](../../AGENTS.md) の *Conventions* に短い形のポインタを、既存の
      `japanese-tech-writing` の行と並べて足します。
    - [`roadmaps/README.md`](../../roadmaps/README.md)（と `README-ja.md`）の BE 執筆節に、項目は
      `tech-writing` に従う旨を、既存の敬体と `japanese-tech-writing` の記述の隣に書きます。

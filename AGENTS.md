@@ -1,41 +1,123 @@
-# AGENTS.md
+# AGENTS.md — working agreement for every AI session
 
-This repository's agent instructions live in **[`CLAUDE.md`](CLAUDE.md)**. That file is the single
-source of truth for Claude Code and for any other AI coding agent (Codex, Cursor, and so on).
+Every agent (Claude Code, Codex, Cursor, and others) starts here. This file holds only what every
+session needs. Task-specific rules live in the files listed under
+[Load more only when the task needs it](#load-more-only-when-the-task-needs-it). Rationale lives in
+[`docs/ai-development.md`](docs/ai-development.md). Human contributors start from
+[`CONTRIBUTING.md`](CONTRIBUTING.md).
 
-Read [`CLAUDE.md`](CLAUDE.md) before starting. In short:
+**Bajutsu** (馬術) is a natural-language-driven E2E testing tool. A scenario (YAML) drives one
+backend-agnostic driver interface, with iOS Simulator (XCUITest), web (Playwright), and Android
+(adb) backends. AI helps author and investigate, and a deterministic runner decides pass/fail.
+Python core: [`bajutsu/`](bajutsu/). Swift support: [`BajutsuKit/`](BajutsuKit/). Examples:
+[`demos/`](demos/).
 
-- **Find it before you read it.** `make repo-map ARGS="--docs"` and `make repo-map ARGS="--code"`
-  print a map of the tree on every run, and `make roadmap-find ARGS="--grep <word>"` finds the
-  roadmap items on a topic. For a large file, `make repo-map ARGS="--headings <path>"` gives each
-  heading and its line span. Read that range, not the file.
-- **Verify with `make check`** before calling a change done and before pushing. The command mirrors
-  CI exactly, and [`CLAUDE.md`](CLAUDE.md) lists its full step list.
-- **AI never judges a `run`.** Pass/fail is deterministic and comes from machine assertions
-  alone. Never add an LLM call to the run/CI gate.
-- **Work in parallel safely.** Use one topic per `claude/<topic>` branch, keep changes small, never
-  push red (the pre-push hook enforces the gate), and rebase on `origin/main` before pushing.
-  Outside Claude Code, create topic worktrees with `make worktree`. Claude Code keeps its
-  `.claude/worktrees/` flow. Full guide: [`docs/ai-development.md`](docs/ai-development.md).
-- **Split features into files to avoid conflicts.** When implementing a feature, prefer adding a
-  new focused file over editing a shared monolith, and keep modules split by concern so concurrent
-  work touches disjoint files. New CLI commands go in `bajutsu/cli/commands/<name>.py`, and new
-  tests go in the matching `tests/<area>/` module. Adding a file conflicts far less than appending
-  to a large shared one (BE-0043).
-- **Ship the roadmap item where its code lands.** The PR that ships an item's code sets the item's
-  `Status` to `Implemented` in that same PR. Full rule:
-  [`docs/ai-development.md`](docs/ai-development.md#roadmap-items-be-ids-strict).
-- **PR titles and bodies follow one shape.** Write a thorough body, never a one-line restatement of
-  the title. Add the `[BE-NNNN]` prefix and a back-link when the PR implements a roadmap item.
-  Bodies and titles stay in English. Full convention:
-  [`docs/ai-development.md`](docs/ai-development.md#pull-requests-title-and-body).
-- **Resolve AI PR reviews before stopping, and reply per comment with the grounds.** When you are
-  unsure how to handle a comment, ask the human instead of guessing. Full guide:
-  [`docs/ai-development.md`](docs/ai-development.md#responding-to-pr-review-comments).
-- **Launch the web UI with `make serve`** (never `bajutsu serve` directly). The target installs the
-  configured backend's deps on demand (for the web backend, Playwright's browser). Pass flags via
-  `ARGS`.
-- **Write docs as plain technical prose, in both languages.** Full rule:
-  [`docs/ai-development.md`](docs/ai-development.md#documentation-style-every-document-both-languages).
-  For Japanese prose, also apply the
-  [`japanese-document-writing`](.apm/skills/japanese-document-writing/SKILL.md) skill.
+## Start every session the same way
+
+Do these steps in order before the first edit, every session, with no step skipped.
+
+1. **Work in a dedicated worktree on a topic branch.** Claude Code creates one under
+   `.claude/worktrees/` on a `claude/<topic>` branch. Every other agent runs
+   `make worktree TOPIC=<topic>` (add `PREFIX=<user>` for a human branch) and works in the
+   `../bajutsu-<topic>` directory it prints. Never edit the shared main checkout.
+2. **Bootstrap the worktree.** Run `make setup`. It wires the tracked git hooks and merge drivers,
+   runs `uv sync --group dev` (Python 3.13 via [uv](https://docs.astral.sh/uv/)), and installs the
+   `--no-verify` guard. It is idempotent. The Claude Code SessionStart hook runs it for you, and
+   running it again is harmless.
+3. **Start from the latest `main`.** Run `git fetch origin && git rebase origin/main`.
+4. **Find before you read.** Locate files with the commands in [Find it before you read
+   it](#find-it-before-you-read-it), then read only the range you need.
+
+Install nothing else unless the task needs it:
+
+- `ANTHROPIC_API_KEY` is needed only by the AI paths (`record`, `crawl`, `triage --ai`). Copy
+  [`.env.example`](.env.example) to `.env`, which is gitignored.
+- On-device iOS E2E needs `make deps` and macOS. It is not part of the gate, so never block core
+  work on it.
+- `gitleaks` and `actionlint` are optional locally (`brew bundle` installs `gitleaks`). `make`
+  skips their steps with a notice, and CI always runs them.
+
+## Prime directives (do not violate)
+
+1. **AI is the author and the failure investigator, never the judge.** `run` is fully
+   deterministic, and pass/fail comes only from machine-checkable assertions. Never add an LLM
+   call to the run/CI gate.
+2. **Determinism first.** Use condition waits only. The one fixed pause is the explicit `sleep`
+   step, which is capped, needs a reason, and is listed by the determinism audit. An ambiguous
+   selector fails immediately.
+3. **App-agnostic.** Per-app differences live in config (`targets.<name>`). The tool, drivers, and
+   runner stay unchanged across targets.
+
+## Find it before you read it
+
+- `make repo-map ARGS="--docs"` lists every `docs/` page with a one-line description.
+  `ARGS="--code"` lists every `bajutsu/` module. Add `--grep <word>` to narrow either.
+- `make repo-map ARGS="--headings <path>"` prints each heading with its line span. Read that range,
+  not the whole file.
+- `make repo-map ARGS="--methods <path>"` lists a file's or package's classes, methods, and
+  signatures without opening it.
+- `make roadmap-find ARGS="--grep <word>"` finds roadmap items on a topic.
+- In `roadmaps/`, read the English `.md` only. The `-ja.md` mirror adds nothing.
+- Don't read a file back after `Edit` or `Write`. Those tools fail loudly when a change does not
+  apply.
+
+## The gate
+
+Run `make check` before you call a change done and again before you push. It mirrors CI
+([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) exactly and needs no Simulator. Its steps
+are listed in the `check:` target of the [`Makefile`](Makefile), and each runs alone as
+`make <step>`.
+
+- **Never push red.** The tracked pre-push hook runs `make check`.
+- **`git push --no-verify` is forbidden, with no exceptions.** When the hook fails on what looks
+  like a false positive, fix the root cause or verify from a clean worktree.
+- **Behavior changes come with a test change.** The test suite is the regression net.
+- **Coverage only ratchets up.** A file below its floor in
+  [`coverage-floors.json`](coverage-floors.json) fails the gate. After coverage rises, run
+  `make coverage-floors` and commit the result. Details:
+  [the coverage ratchet](docs/ai-development.md#the-coverage-ratchet-be-0385).
+- `make format` rewrites files. `make preflight` runs fetch, rebase, and the gate in one step.
+
+## Working alongside other sessions
+
+- **One topic per branch, small changes.** Touch only the files your task needs. Prefer a new
+  focused file over appending to a shared one, for example a new CLI command in
+  `bajutsu/cli/commands/<name>.py` with tests in the matching `tests/<area>/`.
+- **Record out-of-scope findings instead of fixing them.** Use the
+  [`record-issue`](.apm/skills/record-issue/SKILL.md) skill to file a GitHub Issue.
+- **Push coherent units.** Each push to a PR triggers a review, and a newer push cancels the
+  running one.
+- **Never commit a secret.** gitleaks hooks and CI block it.
+- **Never set `core.worktree` or `core.bare = true` in the shared `.git/config`.** Use
+  `git config --worktree` when a single worktree needs one.
+- **Right-size the model.** Implementation, refactoring, and design need a capable model at high
+  effort. Mechanical chores downshift. Skills set a default `model:` in their frontmatter.
+- **Launch the web UI with `make serve`**, never `bajutsu serve` directly. Pass flags through
+  `ARGS`, e.g. `make serve ARGS="--config demos/showcase/showcase.config.yaml --port 8766"`.
+
+## Code conventions
+
+- `mypy` is strict and `ruff` is configured in [`pyproject.toml`](pyproject.toml). Fullwidth and
+  Japanese characters in strings are intentional.
+- Comments explain why, never what, and never the change that produced the code. When the
+  reasoning lives in a roadmap item or a `docs/` page, cite it instead of repeating it. Full rule:
+  [inline code comments](docs/ai-development.md#inline-code-comments).
+- The public API uses Google-style docstrings in English: a one-line summary, then `Args:` /
+  `Returns:` / `Raises:` only where they add meaning. Never restate types. Internal helpers get one
+  line of why. Full rule:
+  [docstrings](docs/ai-development.md#code-documentation-comments-docstrings--be-0065).
+- Commit messages are imperative and scoped: `feat(run): …`, `fix(record): …`, `docs: …`.
+
+## Load more only when the task needs it
+
+Read the matching file before you start that kind of work. Claude Code also loads a directory's
+`AGENTS.md` on its own when you touch a file there.
+
+| When you are about to | Read first |
+|---|---|
+| Open, update, or reply on a pull request | [`.github/AGENTS.md`](.github/AGENTS.md) |
+| Write or revise any prose: `docs/`, README, CONTRIBUTING, this file | [`docs/AGENTS.md`](docs/AGENTS.md) |
+| Create or change a roadmap (BE) item | [`roadmaps/AGENTS.md`](roadmaps/AGENTS.md) |
+| Create or change an agent skill | [`.apm/AGENTS.md`](.apm/AGENTS.md) |
+| Implement a BE item or fix an issue end to end | the [`implement-be`](.apm/skills/implement-be/SKILL.md) or [`fix-issue`](.apm/skills/fix-issue/SKILL.md) skill |
+| Understand why a rule exists | [`docs/ai-development.md`](docs/ai-development.md), one section at a time |

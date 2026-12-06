@@ -70,7 +70,7 @@ auto-PR. They are [`ideation`](../../.claude/skills/ideation/SKILL.md) and the p
 [`propose-and-build`](../../.claude/skills/propose-and-build/SKILL.md). A proposal PR is a human
 review checkpoint. Its BE id is allocated only after a human merges it
 ([BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation.md)). The
-working agreement in [`CLAUDE.md`](../../CLAUDE.md) is updated to state this split explicitly.
+working agreement in [`CLAUDE.md`](../../AGENTS.md) is updated to state this split explicitly.
 
 ## Detailed design
 
@@ -301,6 +301,6 @@ Log:
 - [`pr-followup`](../../.claude/skills/pr-followup/SKILL.md) — the skill the loop invokes each iteration.
 - [`ideation`](../../.claude/skills/ideation/SKILL.md) · [`propose-and-build`](../../.claude/skills/propose-and-build/SKILL.md)
   — the BE-authoring skills explicitly excluded from auto-PR.
-- [`CLAUDE.md`](../../CLAUDE.md) — the working agreement whose PR rules Unit 4 updates.
+- [`CLAUDE.md`](../../AGENTS.md) — the working agreement whose PR rules Unit 4 updates.
 - [BE-0089](../BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation.md) — merge-time
   BE-id allocation, the reason proposal PRs stay a human checkpoint.

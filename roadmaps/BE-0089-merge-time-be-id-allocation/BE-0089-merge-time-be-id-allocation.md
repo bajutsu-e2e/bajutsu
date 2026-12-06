@@ -327,7 +327,7 @@ and [BE-0078](../BE-0078-roadmap-status-folders/BE-0078-roadmap-status-folders.m
 - [`tests/test_roadmap_format.py`](../../tests/test_roadmap_format.py),
   [`tests/test_roadmap_index.py`](../../tests/test_roadmap_index.py) — the gate tests that key on
   `^BE-(\d{4})-` and so ignore the placeholder.
-- [`CLAUDE.md`](../../CLAUDE.md) ·
+- [`CLAUDE.md`](../../AGENTS.md) ·
   [`roadmaps/README.md`](../README.md) ·
   [`docs/ai-development.md`](../../docs/ai-development.md) — the authoring rules updated to say the
   number is allocated on `main` after the merge, not at PR-open, and that a BE-creation PR's title

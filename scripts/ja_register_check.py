@@ -6,7 +6,7 @@
 # ///
 """Report candidate 敬体 register drift in Japanese docs (BE-0434).
 
-``CLAUDE.md`` requires 敬体 (ですます調) for every roadmap ``*-ja.md`` item and every page under
+``AGENTS.md`` requires 敬体 (ですます調) for every roadmap ``*-ja.md`` item and every page under
 ``docs/ja/``. This script lists each sentence whose final predicate carries no 敬体 marker, grouped
 by file and line, so a contributor converting a file can find every line to touch — and confirm
 afterwards that only the candidates they kept on purpose remain.

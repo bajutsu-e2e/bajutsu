@@ -16,7 +16,7 @@ Related: [concepts](concepts.md) · [drivers](drivers.md) · [selectors](selecto
 ## The invariant: what never changes
 
 Every future direction is evaluated against the **prime directives**
-([CLAUDE.md](../CLAUDE.md) · [concepts](concepts.md) · [DESIGN §2](../DESIGN.md)). The directives
+([AGENTS.md](../AGENTS.md) · [concepts](concepts.md) · [DESIGN §2](../DESIGN.md)). The directives
 stay fixed across every direction below:
 
 1. **AI is the author and the failure investigator, never the judge.** No future feature may put
@@ -111,7 +111,7 @@ list lets the showcase's shared scenarios run unchanged on both Android UI toolk
 | Flutter / hybrids | An id convention on the existing iOS / Android backends, not a new actuator or a semantics bridge | Implemented ([BE-0008](../roadmaps/BE-0008-flutter-support/BE-0008-flutter-support.md)) |
 
 Web landed before Android, even though Android is architecturally closer to a coordinate backend.
-Web needed no macOS and no device emulator, so it fit inside the [`make check`](../CLAUDE.md) /
+Web needed no macOS and no device emulator, so it fit inside the [`make check`](../AGENTS.md) /
 [CI](ci.md) gate from day one and proved the core platform-neutral at the lowest possible cost.
 Android then confirmed the same lean, coordinate-driven path on an already-generalized core, on its
 own emulator-backed gate.

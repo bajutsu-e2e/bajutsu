@@ -33,7 +33,7 @@ Python コアは、すでによくコメントされています。module docstr
 
 リポジトリにアクセスできるエージェントは、依然としてソースを読みます。そのため、規範のより大きな効果は、*一貫性と描画された面*にあり、形式そのものの重要性は下がります（「検討した代替案」を参照）。
 
-変更の対象は、ドキュメントとツールだけです。どこにも LLM を足さず、`run` の中で動くこともなく、リファレンスの生成はゲートの外に置きます。prime directive の 1 と 2（[CLAUDE.md](../../CLAUDE.md)）は、構造上保たれます。
+変更の対象は、ドキュメントとツールだけです。どこにも LLM を足さず、`run` の中で動くこともなく、リファレンスの生成はゲートの外に置きます。prime directive の 1 と 2（[CLAUDE.md](../../AGENTS.md)）は、構造上保たれます。
 
 ## 詳細設計
 
@@ -129,7 +129,7 @@ class Selector(TypedDict, total=False):
 
 ### 規範の置き場所
 
-規範そのものは、[`docs/ai-development.md`](../../docs/ai-development.md)（と `docs/ja/` のミラー）に、*コードのドキュメンテーションコメント（docstring）* の節として書きます。要約は、[`CLAUDE.md`](../../CLAUDE.md) の **Conventions** に置きます。既存の *ドキュメントの書き方* の規則も、同じ分け方をしています。
+規範そのものは、[`docs/ai-development.md`](../../docs/ai-development.md)（と `docs/ja/` のミラー）に、*コードのドキュメンテーションコメント（docstring）* の節として書きます。要約は、[`CLAUDE.md`](../../AGENTS.md) の **Conventions** に置きます。既存の *ドキュメントの書き方* の規則も、同じ分け方をしています。
 
 ### 段階的な移行
 
@@ -154,7 +154,7 @@ class Selector(TypedDict, total=False):
 
 ## 参考
 
-- [CLAUDE.md](../../CLAUDE.md)：Conventions（コメントは *why*、ドキュメントは日英、コードコメントは
+- [CLAUDE.md](../../AGENTS.md)：Conventions（コメントは *why*、ドキュメントは日英、コードコメントは
   英語）と、本項目が守る prime directive（ゲートに LLM を入れない）。
 - [BE-0043 — コンフリクトに強いファイル流動](../BE-0043-conflict-resistant-file-flow/BE-0043-conflict-resistant-file-flow-ja.md)：
   *コントリビューターワークフロー* の先例。成果物としての生成ドキュメント、衝突しない小さな PR。

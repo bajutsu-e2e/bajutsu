@@ -87,7 +87,7 @@ The promise stays precise: re-rendering reflects template and feature changes *t
 
 ### Determinism, the gate, and the verdict
 
-- **No LLM, no effect on pass/fail.** Rendering re-presents outcomes that the deterministic `run` already recorded, and it never re-evaluates an assertion. The verdict of a run is read from the stored model and never recomputed, so re-rendering cannot change it. Prime directives 1 and 2 ([CLAUDE.md](../../CLAUDE.md)) hold by construction. The result strengthens determinism, because the report becomes a reproducible function of stored evidence ([DESIGN §2](../../DESIGN.md)).
+- **No LLM, no effect on pass/fail.** Rendering re-presents outcomes that the deterministic `run` already recorded, and it never re-evaluates an assertion. The verdict of a run is read from the stored model and never recomputed, so re-rendering cannot change it. Prime directives 1 and 2 ([CLAUDE.md](../../AGENTS.md)) hold by construction. The result strengthens determinism, because the report becomes a reproducible function of stored evidence ([DESIGN §2](../../DESIGN.md)).
 - **App-agnostic.** Rendering depends on the run model and on no app. Nothing here touches the `apps.<name>` config, the drivers, or the runner.
 - **Linux-testable.** Re-rendering needs no Simulator, because it reads files and renders. The loader, the renderer, and the command are unit-tested on the existing Linux gate against a fixture run directory.
 
@@ -124,7 +124,7 @@ Three topics stay out of scope:
 
 ## References
 
-- [CLAUDE.md](../../CLAUDE.md), [DESIGN §2](../../DESIGN.md) — AI never judges; determinism
+- [CLAUDE.md](../../AGENTS.md), [DESIGN §2](../../DESIGN.md) — AI never judges; determinism
   first. Re-rendering adds no LLM and never recomputes a verdict; it makes the report a
   reproducible function of stored data.
 - [DESIGN §9](../../DESIGN.md) — `manifest.json` as the single source of truth for the report

@@ -15,7 +15,7 @@
 
 ## はじめに
 
-本項目は `sleep` step を追加します。書き方は `sleep: { seconds: 2, reason: "サーバーが再試行を 2 秒間制限する" }` です。この step は、指定した秒数だけシナリオを止め、それ以外は何もしません。「待機は条件待ちのみ」という原則（[Prime directive 2](../../CLAUDE.md#prime-directives-do-not-violate)）に対する、唯一の公認された例外です。例外が埋もれないように、スキーマで `reason` を必須にして `seconds` に上限を設けます。report は固定の待機をすべて表示し、決定性の監査（[BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit.md)）は 1 件ずつ finding として挙げます。
+本項目は `sleep` step を追加します。書き方は `sleep: { seconds: 2, reason: "サーバーが再試行を 2 秒間制限する" }` です。この step は、指定した秒数だけシナリオを止め、それ以外は何もしません。「待機は条件待ちのみ」という原則（[Prime directive 2](../../AGENTS.md#prime-directives-do-not-violate)）に対する、唯一の公認された例外です。例外が埋もれないように、スキーマで `reason` を必須にして `seconds` に上限を設けます。report は固定の待機をすべて表示し、決定性の監査（[BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit.md)）は 1 件ずつ finding として挙げます。
 
 対象は、画面、アクセシビリティツリー、ネットワークログのどの条件でも観測できない待機です。現状では、そのような待機をシナリオに書く手段がありません。そのため作者は、無関係な条件で `wait` をでっち上げるか、flaky なままシナリオを放置しています。
 
@@ -79,7 +79,7 @@ Web UI の Author エディタ（[`serve.author.mjs`](../../bajutsu/templates/se
 ### Prime directive との整合
 
 - **AI は判定者ではない。** 固定待機に判定はありません。シナリオの合否は従来どおりアサーションが決め、モデルの呼び出しは含みません。
-- **決定性が最優先。** 待機の長さは決まっており、記録されます。意図して名前を付けた例外であり、上限、必須の reason、report の行、audit の finding が、例外が無自覚な習慣になることを防ぎます。原則の文言は [`CLAUDE.md`](../../CLAUDE.md)、`README.md`、`DESIGN.md`、原則を述べ直す `docs/` のページで、例外を明記する形に改めます。文書とスキーマが食い違うことを避けるためです。
+- **決定性が最優先。** 待機の長さは決まっており、記録されます。意図して名前を付けた例外であり、上限、必須の reason、report の行、audit の finding が、例外が無自覚な習慣になることを防ぎます。原則の文言は [`CLAUDE.md`](../../AGENTS.md)、`README.md`、`DESIGN.md`、原則を述べ直す `docs/` のページで、例外を明記する形に改めます。文書とスキーマが食い違うことを避けるためです。
 - **アプリ非依存。** セレクタもターゲット固有の値も取らないので、特定のアプリの事情はツールに入りません。
 
 ### 作業分解（MECE）

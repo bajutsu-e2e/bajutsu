@@ -14,7 +14,7 @@ swizzle が、showcase の両ツールキットで実際に遷移を報告する
 
 - Xcode を入れた macOS と、起動済みのシミュレータです。`make -C demos/showcase run-swiftui` がすでに動く状態を
   前提とします。`make deps` や `make runner-build` のセットアップは、リポジトリルートの
-  [`CLAUDE.md`](../../CLAUDE.md) を参照してください。
+  [`AGENTS.md`](../../AGENTS.md) を参照してください。
 - 両方の showcase アプリは、すでに `BajutsuNet.startIfEnabled()` を呼んでいます。呼び出し箇所は
   [`ShowcaseApp.swift`](ios/swiftui/Sources/ShowcaseApp.swift) と
   [`AppDelegate.swift`](ios/uikit/Sources/AppDelegate.swift) です。これが `BajutsuScreen` も同時に

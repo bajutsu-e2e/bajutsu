@@ -88,6 +88,6 @@ bot のトークンは、fork のブランチに push することも、この�
 ## 参考
 
 - [BE-0043 — コンフリクトに強いファイル流動](../BE-0043-conflict-resistant-file-flow/BE-0043-conflict-resistant-file-flow-ja.md)：ファイルから ID へと延長した、本項目の姉妹（自己修復するフック、生成される索引、マージドライバ）。
-- [CLAUDE.md](../../CLAUDE.md)、[docs/ai-development.md](../../docs/ja/ai-development.md)：本項目が固める、ロードマップ ID のルールと、採番と修復の流れ。
+- [CLAUDE.md](../../AGENTS.md)、[docs/ai-development.md](../../docs/ja/ai-development.md)：本項目が固める、ロードマップ ID のルールと、採番と修復の流れ。
 - [`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py)（採番）、[`tests/test_allocate_roadmap_ids.py`](../../tests/test_allocate_roadmap_ids.py)。claim の台帳（`scripts/be_claims.sh`）と、open な PR のタイブレーク入力（`scripts/open_pr_be_map.sh`）は、予約層の撤去に伴い削除しました（*進捗*を参照）。
 - [`.github/workflows/roadmap-id.yml`](../../.github/workflows/roadmap-id.yml)：マージ時の採番器。`roadmap-id-repair` と `roadmap-claims-gc` のワークフローは、予約層とともに削除しました。

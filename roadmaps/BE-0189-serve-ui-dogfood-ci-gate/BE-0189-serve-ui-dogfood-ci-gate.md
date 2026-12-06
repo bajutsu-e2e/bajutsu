@@ -45,7 +45,7 @@ are genuine signal, not flakiness:
   *across* the element, so `down` lands about 50px away, beside the handle on the neighbouring panel,
   and drags nothing. The limitation belongs to the swipe primitive, not just to this scenario.
 
-**3. The change respects every prime directive** ([CLAUDE.md](../../CLAUDE.md)). The job stays purely
+**3. The change respects every prime directive** ([CLAUDE.md](../../AGENTS.md)). The job stays purely
 Tier-2: keyless, no model, pass/fail from machine assertions alone, on Linux with no Mac or
 Simulator. The proposed gesture change keeps the swipe deterministic (a fixed travel from a resolved
 element, no `sleep`, no ambiguity). Nothing here puts an LLM on the `run`/CI path.

@@ -14,7 +14,7 @@
 
 ## 不変条件: 何が決して変わらないか
 
-すべての将来方向は **prime directive**（[CLAUDE.md](../../CLAUDE.md) · [concepts](concepts.md) ·
+すべての将来方向は **prime directive**（[AGENTS.md](../../AGENTS.md) · [concepts](concepts.md) ·
 [DESIGN §2](../../DESIGN.md)）に照らして評価します。これらは以下のどの方向でも固定されたままです。
 
 1. **AI は著者であり失敗時の調査役であって、決して判定者ではありません。** どの将来機能も、Tier-2 の
@@ -107,7 +107,7 @@ YAML のセレクタ `{ id: settings.reindex }` はすでにプラットフォ�
 | Flutter / ハイブリッド | 新しい actuator や semantics ブリッジではなく、既存の iOS / Android backend 上の id 規約 | 実装済み（[BE-0008](../../roadmaps/BE-0008-flutter-support/BE-0008-flutter-support-ja.md)） |
 
 Android のほうが座標駆動の backend に構造的に近いにもかかわらず、Web が先に出荷されました。Web は macOS も
-デバイスエミュレータも不要な唯一のプラットフォームで、初日から [`make check`](../../CLAUDE.md) /
+デバイスエミュレータも不要な唯一のプラットフォームで、初日から [`make check`](../../AGENTS.md) /
 [CI](ci.md) ゲートの内側に収まったからです。この順序により、コアがプラットフォーム中立であることを最小
 コストで証明できました。その後 Android が、一般化済みのコアの上で、同じ軽量な座標駆動のパスを裏づけました。
 裏づけは、Android 専用のエミュレータ付きゲートによります。
