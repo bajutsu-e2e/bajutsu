@@ -225,7 +225,8 @@ meaning after the run that produced it exits
   ([BE-0049](../roadmaps/BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit.md)).
   It holds these keys:
   - `scenarioHash`: a `sha256:` fingerprint of the `scenario.yaml` that ran. Suppose an `http` step
-    sends a fixture file through `bodyFile` or a `multipart` file part. The fingerprint then also
+    sends a fixture file through `bodyFile` or a `multipart` file part, or a `chooseFiles` step
+    names a file. The fingerprint then also
     covers each fixture's authored ref. It covers each fixture's Secure Hash Algorithm 256
     (SHA-256) digest too, in step order. A changed fixture thus starts a new history. A moved
     checkout does not. See

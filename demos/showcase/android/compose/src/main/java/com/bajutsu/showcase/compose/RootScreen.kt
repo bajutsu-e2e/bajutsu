@@ -67,6 +67,12 @@ fun RootScreen(model: AppModel) {
         SignInScreen()
         return
     }
+    // BE-0550: the SHOWCASE_MOTION launch env swaps the whole five-tab UI for the screen with a
+    // perpetually moving node. Otherwise the normal tab app (BE-0079) is untouched.
+    if (model.motionMode) {
+        MotionScreen()
+        return
+    }
     Scaffold(
         modifier = Modifier
             .fillMaxSize()

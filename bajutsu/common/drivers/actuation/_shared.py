@@ -27,6 +27,7 @@ GESTURES: tuple[str, ...] = (
     "navigate",
     "openUrl",
     "setViewport",
+    "chooseFiles",
 )
 
 # How a gesture reached its target. `coordinate` and `resident` are the values that imply `points`.
@@ -42,6 +43,7 @@ CHANNELS: tuple[str, ...] = (
     # a page load by URL (`navigate`) or a URL handed to the OS (`openUrl`); the URL itself stays out
     # of the record
     "url",
+    "input",  # files set on a file input (`chooseFiles`): no pointer input, no coordinate
     "window",  # the browser window's size (`setViewport`), addressing no element
 )
 

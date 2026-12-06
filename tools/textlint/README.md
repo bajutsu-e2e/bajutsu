@@ -46,6 +46,12 @@ To bump a version, edit `package.json`, run `npm install` once, and always commi
 - `js-yaml: ^4.3.2`, with per-parent `^3.15.2` for `prh`, `textlint-rule-ja-hiragana-fukushi`, and
   `textlint-rule-ja-hiragana-hojodoushi` (which require the 3.x line): GHSA-2883-xcg3-v3hh
 
+- `minimatch: ^11.0.8`, `glob: ^14.0.6`, and `cross-spawn: ^7.1.1`: Dependabot alerts #163 to #170.
+  `glob` is a tree-wide floor rather than a per-parent one, so `textlint`'s declared `^13.0.6` and
+  `unified-engine`'s `^8.0.0` both resolve to 14.x. After the `glob` bump no `cross-spawn` node
+  remains in the lock, so that entry only guards against a transitive dependency reintroducing an
+  affected version.
+
 After any bump, re-run `npm audit` in this directory and confirm it still reports 0 vulnerabilities.
 
 ## The rules enabled today

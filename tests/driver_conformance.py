@@ -573,6 +573,25 @@ class DriverConformanceContract:
             with pytest.raises(base.UnsupportedAction):
                 driver.select_option({"id": "sel"}, "opt")
 
+    def test_choose_files_capability_matches_behavior(self, harness: ConformanceHarness) -> None:
+        # capabilities() is a promise (BE-0535): a CHOOSE_FILES backend must not raise
+        # UnsupportedAction (the harness renders no file input, so ElementNotFound or another
+        # selector error is acceptable); one without it refuses rather than silently no-op'ing.
+        files = [base.UploadFile("a.txt", "text/plain", b"x")]
+        driver = harness.with_screen([element(identifier="up")])
+        if base.Capability.CHOOSE_FILES in driver.capabilities():
+            try:
+                driver.choose_files({"id": "up"}, files)
+            except base.UnsupportedAction:
+                pytest.fail(
+                    "CHOOSE_FILES capability declared but choose_files raised UnsupportedAction"
+                )
+            except Exception:
+                pass  # no file input in the harness page: any other failure is acceptable
+        else:
+            with pytest.raises(base.UnsupportedAction):
+                driver.choose_files({"id": "up"}, files)
+
     def test_url_navigation_capability_matches_behavior(self, harness: ConformanceHarness) -> None:
         # capabilities() is a promise (BE-0464): a URL_NAVIGATION backend loads the URL; one without
         # it refuses with UnsupportedAction rather than silently staying put. `about:blank` is

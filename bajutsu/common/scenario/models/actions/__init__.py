@@ -8,6 +8,7 @@ from ._functions import _check_regex as _check_regex
 from ._functions import bypass_hint
 from .back import Back
 from .background import Background
+from .choose_files import ChooseFiles
 from .clear import Clear
 from .clear_clipboard import ClearClipboard
 from .clear_keychain import ClearKeychain
@@ -69,6 +70,7 @@ __all__ = [
     "PRESS_MAX_COUNT",
     "Back",
     "Background",
+    "ChooseFiles",
     "Clear",
     "ClearClipboard",
     "ClearKeychain",

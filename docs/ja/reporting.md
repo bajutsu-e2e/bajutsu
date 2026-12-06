@@ -254,7 +254,7 @@ label の対応表にない言語でも、何をなぜ押したかがわかり�
 
 | キー | 内容 |
 |---|---|
-| `scenarioHash` | 実行した `scenario.yaml` の `sha256:` フィンガープリントです。`http` ステップがフィクスチャのファイル（`bodyFile` か `multipart` のファイルパート）を送る場合は、各フィクスチャの書いたままの参照と、その Secure Hash Algorithm 256（SHA-256）ダイジェストもステップ順に含めます（[BE-0535](../../roadmaps/BE-0535-file-upload-http-web/BE-0535-file-upload-http-web-ja.md)）。そのため、フィクスチャを変えると新しい履歴が始まり、チェックアウトの場所を移しても履歴は変わりません |
+| `scenarioHash` | 実行した `scenario.yaml` の `sha256:` フィンガープリントです。`http` ステップがフィクスチャのファイル（`bodyFile` か `multipart` のファイルパート）を送る場合や、`chooseFiles` ステップがファイルを指す場合は、各フィクスチャの書いたままの参照と、その Secure Hash Algorithm 256（SHA-256）ダイジェストもステップ順に含めます（[BE-0535](../../roadmaps/BE-0535-file-upload-http-web/BE-0535-file-upload-http-web-ja.md)）。そのため、フィクスチャを変えると新しい履歴が始まり、チェックアウトの場所を移しても履歴は変わりません |
 | `toolVersion` | `bajutsu.__version__` |
 | `gitRevision` | コミット。Git チェックアウト内の run のときだけ付く |
 | `configSource` | `{ host, owner, repo, ref, sha }`。ブランチ指定の run が実際に実行した正確なコミットで、config が Git ソース由来のときに付く（[BE-0063](../../roadmaps/BE-0063-git-config-source/BE-0063-git-config-source-ja.md)） |

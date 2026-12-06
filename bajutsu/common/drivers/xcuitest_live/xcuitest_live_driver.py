@@ -381,6 +381,9 @@ class XcuitestLiveDriver:
     def select_option(self, sel: base.Selector, option: str) -> None:  # noqa: ARG002  # Driver shape
         raise base.UnsupportedAction("selectOption is web-only; iOS has no native <select>")
 
+    def choose_files(self, sel: base.Selector, files: Sequence[base.UploadFile]) -> None:  # noqa: ARG002  # Driver shape
+        raise base.UnsupportedAction("chooseFiles is web-only; iOS has no file input to fill")
+
     def read_attributes(
         self,
         reads: Sequence[tuple[base.Selector, str]],  # noqa: ARG002  # Driver shape
