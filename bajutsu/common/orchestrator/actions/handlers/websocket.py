@@ -17,7 +17,7 @@ import json
 import re
 import socket
 import threading
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, MutableMapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
@@ -426,12 +426,6 @@ def _store(
         return
     if ws.save_messages is not None:
         saved = json.dumps([f.saved() for f in [*kept, match]], ensure_ascii=False)
-        # Masking registers this whole value as one term, re-encoded on every later registration,
-        # so the array is capped at one frame's size and a larger exchange fails the step.
-        if len(saved) > MAX_FRAME_BYTES:
-            raise _WebsocketError(
-                f"websocket: the frames to save in saveMessages exceed {MAX_FRAME_BYTES} bytes"
-            )
         bindings[f"vars.{ws.save_messages}"] = saved
     if ws.save_matched is not None:
         bindings[f"vars.{ws.save_matched}"] = (
@@ -470,7 +464,7 @@ def _register_received(exchange: list[dict[str, Any]], derived: DerivedSecrets) 
 def record_websocket_secret(
     spec: Websocket,
     exchange: list[dict[str, Any]],
-    bindings: Mapping[str, str],
+    bindings: MutableMapping[str, str],
     derived: DerivedSecrets,
     *,
     completed: bool,
@@ -501,10 +495,13 @@ def record_websocket_secret(
             derived.unquotable.discard(name)
         if secret:
             derived.secret_vars.add(name)
-            # One saved value is one masking term whatever its length, so only the floor applies.
-            # `saveMessages` is bounded where `_store` builds it: dropping the term here would
-            # leave the value unmasked instead.
-            if len(value := bindings.get(f"vars.{name}", "")) >= _MIN_DERIVED_BODY:
+            value = bindings.get(f"vars.{name}", "")
+            if len(value) > MAX_FRAME_BYTES:
+                # One term this large is re-encoded on every later registration, and an unmasked
+                # value would reach later evidence in plain text, so the value leaves the run
+                # instead, as an omitted frame leaves the evidence document.
+                bindings[f"vars.{name}"] = _OMITTED
+            elif len(value) >= _MIN_DERIVED_BODY:
                 derived.register([value])
         elif completed:
             derived.secret_vars.discard(name)
