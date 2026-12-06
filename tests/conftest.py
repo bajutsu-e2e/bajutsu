@@ -39,7 +39,7 @@ def pytest_xdist_make_scheduler(config: pytest.Config, log: object) -> object:
     thousands of millisecond ones, so xdist's default `load` leaves workers idle behind a straggler.
     Chosen here rather than via `--dist worksteal` in `addopts`, which `-n0` does not override.
     """
-    from xdist.scheduler import WorkStealingScheduling
+    from xdist.scheduler import WorkStealingScheduling  # type: ignore[import-untyped]
 
     return WorkStealingScheduling(config, log)
 
