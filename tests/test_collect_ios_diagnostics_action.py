@@ -57,6 +57,8 @@ def _script(phase: str) -> str:
         ("bounded 30", "bounded 1"),
         ("bounded 20", "bounded 1"),
         ("reap $! 20", "reap $! 1"),
+        ("reap $! 60", "reap $! 1"),
+        ("reap $! 180", "reap $! 1"),
     ):
         run = run.replace(slow, quick)
     return _WATCHDOG.sub(_tick_faster, run)
@@ -77,6 +79,12 @@ def _tick_faster(watchdog: re.Match[str]) -> str:
     )
 
 
+# A healthy device: a screenshot lands as a non-empty file, anything else answers an empty JSON object.
+_ANSWERS = (
+    'for a; do last=$a; done\ncase $last in *.png) echo frame >"$last";; *) echo "{}";; esac\n'
+)
+
+
 def _stub_xcrun(bin_dir: Path, *, hangs: bool) -> None:
     """Put an `xcrun` on PATH that either hangs forever or answers instantly.
 
@@ -85,7 +93,7 @@ def _stub_xcrun(bin_dir: Path, *, hangs: bool) -> None:
     nor anything the watchdog is meant to handle.
     """
     bin_dir.mkdir(parents=True, exist_ok=True)
-    body = "exec sleep 3600\n" if hangs else 'echo "{}"\n'
+    body = "exec sleep 3600\n" if hangs else _ANSWERS
     (bin_dir / "xcrun").write_text(f"#!/bin/bash\n{body}")
     (bin_dir / "xcrun").chmod(0o755)
 
@@ -136,6 +144,7 @@ def _spawn(
             "DEST": "runs/diagnostics",
             "RUNNER_TEMP": str(tmp_path),
             "FAILED": env.get("FAILED", "false"),
+            "GATE": env.get("GATE", "false"),
             "CORESIM_LOG_BYTES": "1024",
             "LOG_WINDOW": "1m",
         },
@@ -296,3 +305,21 @@ def test_the_recorder_pid_match_reads_the_full_command_line() -> None:
     # runner path; the Linux gate's procps never truncates, so pin the flag against the script.
     for phase in ("start", "collect"):
         assert "ps -ww -p" in _script(phase), phase
+
+
+def test_a_wedged_render_service_fails_the_step_only_when_the_gate_is_on(tmp_path: Path) -> None:
+    # Gate off (every caller but the bundled action): the probe is an observer, so the step stays green.
+    assert _run("start", tmp_path / "off", hangs=True).returncode == 0
+    # Gate on: one reboot, a re-probe that still hangs, then a step that names a host fault.
+    done = _run("start", tmp_path / "on", hangs=True, GATE="true")
+    assert done.returncode == 1, done.stderr
+    assert "host fault" in done.stdout
+    report = (tmp_path / "on/runs/diagnostics/render-probe.txt").read_text()
+    assert "recovery screenshot: STILL RUNNING" in report
+
+
+def test_a_healthy_render_service_passes_the_gate_without_a_reboot(tmp_path: Path) -> None:
+    # The green path must add no recovery section: no reboot, no re-probe.
+    done = _run("start", tmp_path, hangs=False, GATE="true")
+    assert done.returncode == 0, done.stderr
+    assert "recovery" not in (tmp_path / "runs/diagnostics/render-probe.txt").read_text()

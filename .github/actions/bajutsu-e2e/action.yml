@@ -75,6 +75,8 @@ runs:
       with:
         phase: start
         udid: ${{ inputs.udid }}
+        # Fail fast on a wedged render service instead of running every scenario into it.
+        gate: "true"
 
     # Inputs go through env: so the shell sees them as data, not as script text spliced in
     # before parsing (the GitHub Actions ${{ }} injection pattern). See BE-0123.

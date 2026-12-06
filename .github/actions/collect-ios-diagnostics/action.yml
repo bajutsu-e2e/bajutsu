@@ -30,6 +30,16 @@ inputs:
       always tier.
     required: false
     default: "false"
+  gate:
+    description: >-
+      'true' makes the `start` phase act on the render probe instead of only recording it: when the
+      screenshot probe finds the render service wedged, reboot the device once in place (same UDID, so
+      no caller's output changes) and re-probe; if it is still wedged, fail the step with a message
+      naming a host fault, rather than let the job burn its remaining minutes on scenarios that cannot
+      pass. 'false' (the default) keeps this action a pure observer. The success path adds nothing: the
+      probe is the one `start` already takes.
+    required: false
+    default: "false"
   dest:
     description: Directory the collection is written into, under the uploaded `runs/` artifact.
     required: false
@@ -55,6 +65,7 @@ runs:
       env:
         UDID: ${{ inputs.udid }}
         DEST: ${{ inputs.dest }}
+        GATE: ${{ inputs.gate }}
       run: |
         set +e
         set -uo pipefail
@@ -132,6 +143,42 @@ runs:
               chmod 600 "$DEST/render-probe.png" "$DEST/render-probe.mp4" 2>/dev/null || true
             fi
           } >"$DEST/render-probe.txt" 2>&1
+        fi
+
+        # BE-0378 follow-up: a wedged render service is the host's fault, and every scenario after it
+        # fails as `app did not reach the foreground`, which reads as a Bajutsu failure. Only when the
+        # caller opts in (`gate`), and only once per job (a recovery line in the report marks it done, so the
+        # second `start` of a bundled-runner job does not reboot again): reboot the same device once — the UDID and the installed app survive
+        # a reboot, so no caller's output or earlier step is disturbed — then re-probe. The verdict
+        # still belongs to the test step: this never turns a failing scenario green, it only refuses to
+        # start scenarios on a host that cannot render.
+        wedged() { grep -Eq '^(screenshot: STILL RUNNING|screenshot: exit [1-9]|screenshot: exit 0 in [0-9]+s, 0 bytes)' "$DEST/render-probe.txt"; }
+        if [ "${GATE:-false}" = "true" ] && [ -n "$udid" ] && ! grep -q "^recovery screenshot:" "$DEST/render-probe.txt" && wedged; then
+          echo "::warning::bajutsu render gate: the Simulator render service is not answering; rebooting $udid once"
+          {
+            xcrun simctl shutdown "$udid" >/dev/null 2>&1 &
+            reap $! 60
+            xcrun simctl boot "$udid" >/dev/null 2>&1 &
+            reap $! 60
+            xcrun simctl bootstatus "$udid" -b >/dev/null 2>&1 &
+            reap $! 180
+            [ $? -eq 124 ] && echo "recovery: bootstatus did not finish in 180s"
+            rm -f "$DEST/render-probe-retry.png"
+            xcrun simctl io "$udid" screenshot "$DEST/render-probe-retry.png" >/dev/null 2>&1 &
+            reap $! 15
+            rc=$?
+            if [ "$rc" -eq 124 ]; then
+              echo "recovery screenshot: STILL RUNNING after 15s — killed (the render service is not answering)"
+            else
+              echo "recovery screenshot: exit $rc, $(bytes "$DEST/render-probe-retry.png") bytes"
+            fi
+          } >>"$DEST/render-probe.txt" 2>&1
+          chmod 600 "$DEST/render-probe-retry.png" 2>/dev/null || true
+          if grep -Eq '^recovery screenshot: (STILL RUNNING|exit [1-9]|exit 0, 0 bytes)' "$DEST/render-probe.txt"; then
+            echo "::error::host fault: the Simulator render service is wedged and a device reboot did not clear it (see $DEST/render-probe.txt). This is the macOS runner, not Bajutsu; re-run the job on a fresh runner."
+            exit 1
+          fi
+          echo "bajutsu render gate: the render service answered after the reboot"
         fi
 
         # A process baseline, once per job, beside the render probe and for the same reason: the stall

@@ -342,6 +342,7 @@
     "bajutsu/common/runner/recovery/__init__.py": 100.0,
     "bajutsu/common/runner/recovery/_functions.py": 100.0,
     "bajutsu/common/runner/recovery/crash_recovery_budget.py": 100.0,
+    "bajutsu/common/runner/recovery/render_probe.py": 100.0,
     "bajutsu/common/runner/recovery/run_crash_recovery_budget.py": 100.0,
     "bajutsu/common/runner/sandbox.py": 93.4,
     "bajutsu/common/runner/types.py": 95.83,
