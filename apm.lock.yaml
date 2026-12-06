@@ -67,6 +67,24 @@ deployments:
   content_hash: sha256:23ba7b078cec388b2a16b3029e554cebdd6410b0dd7b703802ce194e6553f5ca
 - kind: project-relative
   target: claude
+  value: .claude/skills/cloud-fit
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/cloud-fit/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:9c7ef84e90a81c4e7436c6049f07074629e541fac881cd0cd08362d88d2288d1
+- kind: project-relative
+  target: claude
   value: .claude/skills/document-writing
   runtime: null
   scope: project
@@ -415,6 +433,8 @@ local_deployed_files:
 - .claude/skills/claude-review/SKILL.md
 - .claude/skills/cleanup
 - .claude/skills/cleanup/SKILL.md
+- .claude/skills/cloud-fit
+- .claude/skills/cloud-fit/SKILL.md
 - .claude/skills/document-writing
 - .claude/skills/document-writing/SKILL.md
 - .claude/skills/document-writing/references/structure.md
@@ -458,6 +478,7 @@ local_deployed_file_hashes:
   .claude/skills/be-progress-tracker/references/template.html: sha256:3123ba2f3926a994dec11121e6051afeec5fc44e5b3d1e23c7bcf6c3f16feb5c
   .claude/skills/claude-review/SKILL.md: sha256:638baff8aec517b81ca0cc771d850811ba9e18d7a1b9bc70c252c6733cfca972
   .claude/skills/cleanup/SKILL.md: sha256:23ba7b078cec388b2a16b3029e554cebdd6410b0dd7b703802ce194e6553f5ca
+  .claude/skills/cloud-fit/SKILL.md: sha256:9c7ef84e90a81c4e7436c6049f07074629e541fac881cd0cd08362d88d2288d1
   .claude/skills/document-writing/SKILL.md: sha256:0afeb29ed6bf476c047fc86d63d320ea32b2ea3c8ab84aabe65ae3d356eb5d67
   .claude/skills/document-writing/references/structure.md: sha256:08e58a7538f647d85bafb30ef1cf8ef3787d9885d954a2ff747ae9f17cf93878
   .claude/skills/english-document-writing/SKILL.md: sha256:00fcaa5bf91eb3a05a58bd4f729ad43e42bf010ee7bead75db4fdfe741060afa

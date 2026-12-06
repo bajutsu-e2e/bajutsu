@@ -184,10 +184,12 @@ with two shapes specific to this repository:
 - the `BAJUTSU_SERVE_TOKEN` and `GRAFANA_ADMIN_PASSWORD` deploy-time secrets from
   `deploy/self-host/`
 
-Everything degrades gracefully when `gitleaks` isn't installed yet. The hooks and `make lint-secrets`
-(below) skip with a notice rather than blocking a commit or the gate. Install gitleaks with
-`brew install gitleaks` (macOS, also in the [`Brewfile`](../Brewfile)) or from a
-[release binary](https://github.com/gitleaks/gitleaks/releases).
+Nothing skips when `gitleaks` is missing. The hooks and `make lint-secrets` (below) fail with a
+pointer to `make lint-tools`, because a scan that passes by not running proves nothing. That target
+runs [`scripts/install-lint-tools.sh`](../scripts/install-lint-tools.sh), which installs gitleaks and
+actionlint through Homebrew on macOS, and on Linux (x86_64 and arm64) from the same pinned releases
+CI uses, verified against their sha256. `make setup` and the Claude Code SessionStart hook run it
+too, so a fresh worktree or a cloud session needs no manual step.
 
 A string may legitimately match a pattern without being a secret: a fixture, a documented
 placeholder, or a shell variable reference. Exempt it with a scoped `[[allowlists]]` entry in
