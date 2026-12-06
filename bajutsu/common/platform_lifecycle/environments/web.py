@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 from bajutsu.common import backends
 from bajutsu.common.backend_cli import simctl
@@ -20,6 +20,7 @@ from bajutsu.common.platform_lifecycle.protocols import CollectorHost
 from bajutsu.common.platform_lifecycle.relaunchers import _web_relauncher
 from bajutsu.common.platform_lifecycle.webview_source import NO_WEBVIEW_SOURCE, WebViewSource
 from bajutsu.common.scenario import Scenario
+from bajutsu.common.scenario.models.web_context import WebContext
 from bajutsu.crawl import AliveCheck, ClearBlocking, Recover, Reset
 
 
@@ -58,6 +59,8 @@ class WebEnvironment:
             raise simctl.DeviceError(
                 "web backend requires baseUrl (set targets.<name>.subject.url)"
             )
+        context = _resolved_context(pre.web_context, eff.base_dir)
+        context_kwargs: dict[str, Any] = {"web_context": context} if context is not None else {}
         driver = backends.make_driver(
             self._actuator,
             "",
@@ -69,6 +72,8 @@ class WebEnvironment:
             device_scale_factor=web.device_scale_factor,
             id_attributes=web.id_attributes,
             record_video_dir=record_video_dir,
+            # Passed only when set, so a driver built for a target with no block is built as before.
+            **context_kwargs,
         )
         cast(base.BackendLifecycle, driver).navigate()  # web-only lifecycle, confined to this env
         return driver
@@ -216,3 +221,25 @@ class WebEnvironment:
             return cast(PlaywrightDriver, driver).pop_dialogs()
 
         return clear
+
+
+def _resolved_context(context: WebContext | None, base_dir: Path | None) -> WebContext | None:
+    """The context block with its `storageState` made an absolute path inside the suite (BE-0529).
+
+    A relative path resolves against the config's directory, and the resolved real path must stay
+    inside it, so a scenario cannot point the browser at a file outside its suite. A missing file
+    fails here, before the browser starts, naming the field and not the file's contents.
+    """
+    if context is None or context.storage_state is None:
+        return context
+    root = (base_dir or Path.cwd()).resolve()
+    path = (root / context.storage_state).resolve()
+    if not path.is_relative_to(root):
+        raise simctl.DeviceError(
+            f"subject.context.storageState {context.storage_state!r} resolves outside the suite root"
+        )
+    if not path.is_file():
+        raise simctl.DeviceError(
+            f"subject.context.storageState {context.storage_state!r} is not a file"
+        )
+    return context.model_copy(update={"storage_state": str(path)})

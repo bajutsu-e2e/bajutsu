@@ -166,6 +166,7 @@ def _platform_config(a: TargetConfig) -> PlatformConfig:
             viewport=_viewport(runs_on.browser.viewport),
             device_scale_factor=runs_on.browser.device_scale_factor,
             id_attributes=tuple(driver.id_attributes),
+            context=app.context,
         )
     if isinstance(app, AndroidApp):
         driver = a.driver

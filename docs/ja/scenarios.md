@@ -109,6 +109,8 @@ scenarios:
 - `subject.launch.env` はキーごとにマージします。
 - `subject.launch.args` はターゲットの引数の後ろに追記します。
 
+web ターゲットは `subject.context` も受け付けます。ブラウザコンテキストが開始時に持つ、Cookie とストレージステートファイルです。シナリオの Cookie は、ターゲットのものと `name`、`domain`、`path` で統合します。シナリオの `storageState` はターゲットのものを置き換え、`context: null` はターゲットのブロックを捨てます（[設定](configuration.md#web-のサインイン状態)）。
+
 システムアラートや TipKit の tip のように、run が自動で答えるものは前提条件ではありません。シナリオは
 それらを自身のトップレベルの `interrupts` のエントリとして宣言し、そのエントリがターゲットの
 `hooks.interrupts` の上に重なります（[下記](#層の重ね方1-つのキーは-3-か所から届く)）。

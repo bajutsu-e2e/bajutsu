@@ -539,6 +539,48 @@ A baseline image records one size, so a `visual` assertion compared at another s
 mismatch. Give a target that sets `viewport`, or a preset in `emulate`, its own `paths.baselines`
 when another target runs the same scenarios.
 
+#### Web sign-in state
+
+A web target's `subject.context` block starts every browser context signed in. The scenario needs no
+login step. The block holds Cookies, a Playwright storage-state file, or both
+([BE-0529](../roadmaps/BE-0529-web-browser-context-auth-injection/BE-0529-web-browser-context-auth-injection.md)).
+
+```yaml
+subject:
+  url: http://127.0.0.1:8787/
+  context:
+    storageState: auth/state.json        # a Playwright storage-state file, inside the suite
+    cookies:
+      - name: session
+        value: "${secrets.session_token}"  # a secret or a hook output, never a literal credential
+        httpOnly: true
+        sameSite: Lax
+```
+
+A Cookie takes these keys:
+
+- `name` and `value`
+- `domain`, which defaults to the hostname of `subject.url`
+- `path`, which defaults to `/`
+- `secure`, `httpOnly`, `sameSite`, and `expires`
+
+The listed Cookies overlay the Cookies of the state file.
+
+A value may name `${secrets.<name>}` or `${hooks.<name>.<key>}`. The runner substitutes it after the
+setup commands finish and before the browser starts. The recorded scenario keeps the token. A token
+that names nothing the run provides fails the scenario before the first step.
+
+A relative `storageState` resolves against the directory of the config file. The resolved file must
+stay inside that directory. A reset context and a relaunched browser apply the same block again.
+
+A scenario writes the same block under `preconditions.subject.context`. Cookies merge with the
+target's by `name`, `domain`, and `path`, and the scenario's entry wins. A scenario's `storageState`
+replaces the target's. The value `context: null` drops the target's block. A target of any other
+platform fails at load when it declares the block.
+
+This release applies cookies and storage state. Request headers need a scope that survives
+redirects, and a separate item will cover them.
+
 #### Android app locale (`runsOn.android.locale`, BE-0478)
 
 `runsOn.android.locale` sets the language of the app under test. It takes the spelling of

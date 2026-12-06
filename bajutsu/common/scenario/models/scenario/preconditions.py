@@ -13,6 +13,7 @@ from typing import Any, Literal
 from pydantic import Field, model_validator
 
 from bajutsu.common.scenario.models._base import _Model
+from bajutsu.common.scenario.models.web_context import WebContext
 
 # Where each flat key of the pre-BE-0452 `preconditions` went; the loader reads none of them, and a
 # stored run's plan is rewritten by `load_stored_scenario_file` instead.
@@ -120,6 +121,9 @@ class PreconditionsApp(_Model):
     # built-in `clean` (BE-0452).
     reinstall: Literal["overwrite", "clean", "erase"] | None = None
     launch: PreconditionsLaunch = Field(default_factory=PreconditionsLaunch)
+    # The web browser context's cookies and storage state (BE-0529), merged over the target's. An
+    # explicit `null` drops the target's block, which `model_fields_set` tells apart from unset.
+    context: WebContext | None = None
 
 
 class PreconditionsIosDevice(_Model):

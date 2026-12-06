@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from bajutsu.common.scenario.models.web_context import WebContext
+
 
 @dataclass(frozen=True)
 class WebConfig:
@@ -27,3 +29,5 @@ class WebConfig:
     device_scale_factor: float | None = None
     # The HTML attributes an element id is read from, in priority order (BE-0543).
     id_attributes: tuple[str, ...] = ("data-testid",)
+    # The cookies and storage-state file a context starts from (BE-0529); None starts blank.
+    context: WebContext | None = None

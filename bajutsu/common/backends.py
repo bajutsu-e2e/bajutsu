@@ -24,6 +24,7 @@ from bajutsu.common.devices.browsers import browser_launch
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.dom import DEFAULT_ID_ATTRIBUTES
 from bajutsu.common.drivers.fake import FakeDriver
+from bajutsu.common.scenario.models.web_context import WebContext
 
 if TYPE_CHECKING:
     from bajutsu.common.config import Effective
@@ -590,6 +591,7 @@ def make_driver(
     device_scale_factor: float | None = None,
     id_attributes: Sequence[str] = DEFAULT_ID_ATTRIBUTES,
     record_video_dir: Path | None = None,
+    web_context: WebContext | None = None,
     runner_port: int = 0,
     runner_alive: Callable[[], bool] | None = None,
     on_stall: Callable[[], None] | None = None,
@@ -699,6 +701,7 @@ def make_driver(
             device_scale_factor=device_scale_factor,
             id_attributes=id_attributes,
             record_video_dir=record_video_dir,
+            web_context=web_context,
         )
     if actuator in KNOWN_ACTUATORS:
         raise NotImplementedError(

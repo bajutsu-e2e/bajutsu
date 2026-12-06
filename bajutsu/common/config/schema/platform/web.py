@@ -8,6 +8,7 @@ from typing import Any, Self
 from pydantic import Field, field_validator, model_validator
 
 from bajutsu.common.devices.browsers import BROWSER_KINDS, BrowserKind
+from bajutsu.common.scenario.models.web_context import WebContext
 
 from .._model import _Model
 from ._shared import AppCommon, LaunchEnv, RangeField, RunsOnGroup, check_choices, check_list
@@ -19,6 +20,8 @@ class WebApp(AppCommon):
     url: str = Field(min_length=1)
     # The web run passes the launch environment nowhere; Playwright code generation reads it.
     launch: LaunchEnv = Field(default_factory=LaunchEnv)
+    # Cookies and a storage-state file the browser context starts from (BE-0529).
+    context: WebContext | None = None
 
 
 class WebViewport(_Model):
