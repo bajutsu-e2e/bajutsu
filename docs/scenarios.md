@@ -1317,6 +1317,7 @@ or more actions fails validation (`scenario/models/steps.py` `_one_action`).
 | `paste` | `paste: { into: <Selector> }` | focus the field and paste the clipboard at the caret that focusing tap leaves (on a field that already holds text, wherever the tap lands), replacing any selection; the clipboard holds what a `copy` or a `setClipboard` put there; verify the result with a `value` assertion; the web context raises. On iOS it taps the edit menu's Paste item (a hardware Cmd+V pastes nothing from a clipboard `setClipboard` wrote), accepting UIKit's label in any language because the menu follows the app's localization. Depending on the Simulator build that paste raises iOS's paste-consent prompt, so declare `interrupts: [{ systemAlert: paste, choice: grant }]` to have the guard answer it |
 | `press` | `press: <Key>` or `press: { key: <Key>, count?: <int>, into?: <Selector> }` | send one key from a fixed vocabulary (`Enter`, `Escape`, `Tab`, `Space`, `Backspace`, `Delete`, `ArrowUp`, `ArrowDown`, `ArrowLeft`, `ArrowRight`, `Home`, `End`, `PageUp`, `PageDown`) to whatever holds focus, `count` times (1–50, default 1); with `into`, taps that field first, as `type` does. The step does not wait for the key's effect, so check it with a later assertion. Each backend declares the keys it can send, and preflight stops any other key before the run: the web and Android backends send all fourteen, the iOS Simulator sends `Enter`, `Space`, and `Backspace`, and a real iOS device or a `web:` block sends none ([BE-0527](../roadmaps/BE-0527-press-key-step/BE-0527-press-key-step.md)) |
 | `selectOption` | `selectOption: { sel: <Selector>, option: "..." }` | set a web `<select>` to the option with this value; web only (iOS / Android raise) |
+| `chooseFiles` | `chooseFiles: { into: <Selector>, files: [path, ...] }` | hand fixture files to a web `<input type=file>` without opening the OS dialog; web only (iOS / Android raise) ([below](#choosefiles)) |
 | `selectPhotos` | `selectPhotos: { indices: [0, 1], timeout: 10 }` | pick the cells at these positions (0 = the first cell, newest image first) from the system photo picker the app has already opened, then confirm: `PHPickerViewController` on iOS (XCUITest), the Android 13+ photo picker on adb. A single-selection picker closes on its one tap; an index beyond the visible grid fails |
 | `setPickerValue` | `setPickerValue: { sel: <Selector>, value: "..." }` | move a wheel-style picker (`UIPickerView` or a wheel-mode `UIDatePicker` on iOS; `NumberPicker` or a spinner-mode `DatePicker` on Android) to the row with this value ([below](#setpickervalue)); iOS (XCUITest) and Android (adb). `sel` addresses one wheel — a multi-component picker's siblings are separated by `within` / `traits` / `index`, one step each |
 | `swipe` | `swipe: { on: <Selector>, direction: up\|down\|left\|right }` or `swipe: { from: [x,y], to: [x,y] }` | selector form and coordinate form cannot mix; the directional form **scrolls** |
@@ -1335,7 +1336,7 @@ or more actions fails validation (`scenario/models/steps.py` `_one_action`).
 | `relaunch` | `relaunch: { env?: {...}, args?: [...] }` | terminate + relaunch the app (re-applying launch env/args, plus the given overrides), then wait until ready |
 | `setLocation` | `setLocation: { lat: <num>, lon: <num> }` | override the simulated GPS location (`simctl location set`) |
 | `push` | `push: { payload: {...} }` | deliver a simulated push notification with this APNs (Apple Push Notification service) payload: `simctl push` on iOS, the in-app BajutsuAndroid push receiver on Android |
-| `http` | `http: { method?, url, headers?, body?, status?, timeout?, saveBody?, saveStatus? }` | issue an HTTP request (test-data setup / webhook / API); checks `status` (one code or a list) and stores the body and status in `vars.*`; `timeout` repeats the request until `status` ([below](#http-request-for-test-data-setup)) |
+| `http` | `http: { method?, url, headers?, body? \| bodyFile? \| multipart?, status?, timeout?, saveBody?, saveStatus? }` | issue an HTTP request (test-data setup / webhook / API), optionally sending a fixture file ([below](#sending-a-file-with-http)); checks `status` (one code or a list) and stores the body and status in `vars.*`; `timeout` repeats the request until `status` ([below](#http-request-for-test-data-setup)) |
 | `parallel` | `parallel: { steps: [ { http: ... }, ... ], statusCounts? }` | send several `http` requests at the same time and judge the set of statuses ([below](#parallel-send-requests-at-the-same-time)) |
 | `totp` | `totp: { secret, into?: { var }, name? }` | generate an RFC 6238 time-based one-time password (2FA) locally into `${vars.<var>}`; `name` also registers the secret for later `otp` steps |
 | `otp` | `otp: { from, into: { var }, minRemaining? }` | write the current code of the generator a `totp` step registered as `from` into `${vars.<var>}` ([below](#fetch-a-fresh-code-later-with-otp)) |
@@ -1398,6 +1399,51 @@ assertable.
 
 `selectOption` is a web-only action. A `<select>` has no native counterpart on iOS or Android, so
 those backends fail the step with a clear "unsupported action" reason rather than doing nothing.
+
+### `chooseFiles`
+
+```yaml
+- chooseFiles: { into: { id: upload-input }, files: [fixtures/sample.pdf] }
+```
+
+`chooseFiles` sets the files of a web `<input type=file>`. It triggers the page's `input` and
+`change` events. It never opens the operating system's file dialog, so no system timing enters the
+run ([BE-0535](../roadmaps/BE-0535-file-upload-http-web/BE-0535-file-upload-http-web.md)).
+
+`into` is a selector. It resolves among the page's file inputs alone. A hidden input behind a styled
+button resolves too, because the step sends no pointer input. A selector that matches two file
+inputs fails at once as ambiguous. A selector that matches none fails as not found. The message
+names the selector. The search covers the top document, not an `<iframe>`.
+
+The step does not wait. Suppose the page mounts its upload control late. Then add a `wait` before
+the step. Wait on a visible element that appears with the control, such as the styled button.
+
+Each `files` entry is a path. It resolves against the directory of the file that holds the step. It
+must stay inside the suite root, under the same check as `use:` and `dataFile`. It must also name an
+existing, readable file when the scenario loads. Three kinds of path are load errors:
+
+- a path that leaves the root
+- a path that holds a `${vars.*}` token
+- a path that names a missing file
+
+The tokens `${params.*}` and `${row.*}` substitute before a path resolves. Nothing else does.
+
+An empty `files` list fails to load. Such a list would clear the input, so the step would pass while
+sending nothing. Two or more paths against an input without the `multiple` attribute fail the step.
+The message names the input.
+
+The page sees each file under the base name of the authored path. The type comes from that name's
+extension, as a user's own upload would carry it. An unknown extension gives
+`application/octet-stream`. The mapping never reads the machine's media-type database. Every
+machine thus gives the same type.
+
+The scenario hash covers each file's authored path and digest. A changed fixture thus starts a new
+history.
+
+`chooseFiles` needs the `chooseFiles` capability, which the web backend alone declares. On another
+backend, a scenario with the step fails in preflight, before the run takes a device. A step nested
+inside a `web:` block fails the same way. A mobile web view needs a different mechanism. This step
+leaves it out.
 
 ### `navigate`
 
@@ -2064,6 +2110,57 @@ must lie from 100 to 599. An empty list or a code outside that range is a scenar
 without `status` accepts any status. A later step can then read a status the scenario did not
 predict. `saveStatus` and `saveBody` on one step must name different variables.
 
+#### Sending a file with `http`
+
+A request takes one of three body forms:
+
+| Form | What it sends |
+|---|---|
+| `body` | Text, encoded as UTF-8 |
+| `bodyFile` | The bytes of one file, unchanged |
+| `multipart` | A form of parts, each with a `name` and either a text `value` or a `file` |
+
+A step that sets two forms fails to load.
+
+```yaml
+- http: { method: POST, url: "https://api.test/v1/audio", bodyFile: fixtures/sample.wav,
+          headers: { Content-Type: audio/wav }, status: 201 }
+- http:
+    method: POST
+    url: https://api.test/v1/documents
+    multipart:
+      - { name: file, file: fixtures/sample.pdf, contentType: application/pdf }
+      - { name: title, value: "sample" }
+    status: 201
+```
+
+A file path follows the rules of the [`chooseFiles`](#choosefiles) paths. It resolves against the
+scenario file's directory and stays inside the suite root. It names a readable file at load time.
+
+`bodyFile` sends `application/octet-stream` unless `headers` sets a `Content-Type`, in any letter
+case. A `file` part may set two fields:
+
+- `filename`, which defaults to the base name of the authored path
+- `contentType`, which defaults to `application/octet-stream`
+
+The step never guesses a type from an extension. A `value` part takes no `filename`.
+
+A `multipart` step sets its own `Content-Type`, which carries the boundary. A `Content-Type`
+header beside `multipart` thus fails to load.
+
+The step fails when a `name`, `filename`, or `contentType` holds any of these characters:
+
+- a line break
+- a double quote
+- a backslash
+
+The boundary derives from the digests of the file parts alone. A run thus sends the same bytes every
+time. A secret in a `value` never shapes the boundary. A part whose bytes hold the boundary fails
+the step by name.
+
+A step that sets `timeout` with `bodyFile` or `multipart` fails to load. An upload is never
+repeated.
+
 #### What the run records of the request
 
 Each `http` step leaves one entry in the scenario's `network.json`
@@ -2084,6 +2181,7 @@ on the row opens the full entry in the Network tab.
 | `bodyTruncated` | `true` when the stored body was cut to its first 64 KiB |
 | `responseBodyBytes` | The length of the masked body before the cut, or of a body that is not text |
 | `responseBodySha256` | The hash of the masked, uncut text body |
+| `requestFiles` | One entry per file the request sent: `filename`, `size`, `sha256`, and `contentType`. Never the bytes |
 
 The masking decides the rules for the body.
 
@@ -2095,6 +2193,13 @@ The masking decides the rules for the body.
   that body in every later artifact. A token received for a credential stays hidden this way.
 - The run skips that masking for a body shorter than eight characters, such as `ok`. Masking it
   would blank ordinary words. The `saveBody` variable still counts as secret.
+- A `bodyFile` request stores no `requestBody`. Its `requestFiles` entry says which fixture the run
+  sent.
+- A `multipart` request stores its encoded form. A placeholder such as `[file:0]` stands in for each
+  file part's bytes. The number is the index of that part's `requestFiles` entry. The `value` parts
+  stay visible.
+- A part whose `name` is a `redact.fields` key has its value, `filename`, and type masked in both
+  records.
 
 With `timeout`, the entry describes the last request alone. A scenario with more than one target
 writes the entry into the file of its primary target.

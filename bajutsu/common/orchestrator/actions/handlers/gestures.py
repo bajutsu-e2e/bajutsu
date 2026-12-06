@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from pathlib import Path, PurePosixPath
 
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.elements import screen_size
@@ -12,6 +13,7 @@ from bajutsu.common.orchestrator.actions.handlers.scroll import scroll_until_tap
 from bajutsu.common.orchestrator.css_target import resolve_element
 from bajutsu.common.orchestrator.types import RealClock
 from bajutsu.common.orchestrator.waits import wait_for_system_alert
+from bajutsu.common.run_meta.object_store import content_type_for
 from bajutsu.common.scenario import Step, SystemAlertRole
 
 # The recovery scroll's step bound: small, well under `scroll`'s own default of 15, for the first
@@ -200,6 +202,43 @@ def _do_press(driver: base.Driver, step: Step, _r: object, _c: object, _b: objec
 def _do_select_option(driver: base.Driver, step: Step, _r: object, _c: object, _b: object) -> None:
     assert step.select_option is not None
     driver.select_option(step.select_option.sel.as_selector(), step.select_option.option)
+
+
+def _upload_file(ref: str, path: Path | None) -> base.UploadFile:
+    """One fixture as the page sees it: the authored ref's base name, its extension's type, its bytes.
+
+    Raises:
+        SelectorError: The step never passed through the loader's resolver, or the read failed. The
+            message names the authored ref, never the resolved path (BE-0535).
+    """
+    if path is None:
+        raise base.SelectorError(
+            f"chooseFiles: fixture {ref!r} was not resolved when the scenario loaded, so no file "
+            "is read"
+        )
+    try:
+        data = path.read_bytes()
+    except OSError as e:
+        # The OS error quotes the path, so only its kind is kept.
+        raise base.SelectorError(
+            f"chooseFiles: cannot read fixture {ref!r} ({type(e).__name__})"
+        ) from None
+    name = PurePosixPath(ref).name
+    return base.UploadFile(name=name, mime_type=content_type_for(name), data=data)
+
+
+@_handler("choose_files")
+def _do_choose_files(driver: base.Driver, step: Step, _r: object, _c: object, _b: object) -> None:
+    assert step.choose_files is not None
+    choose = step.choose_files
+    resolved = choose.resolved_files
+    files = [
+        _upload_file(ref, resolved[i] if i < len(resolved) else None)
+        for i, ref in enumerate(choose.files)
+    ]
+    # No capability guard here: preflight rejects a CHOOSE_FILES-less backend before any device work,
+    # and the driver's own UnsupportedAction is the mid-run backstop (mirrors select_option).
+    driver.choose_files(choose.into.as_selector(), files)
 
 
 @_handler("set_picker_value")

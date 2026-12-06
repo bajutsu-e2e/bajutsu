@@ -1004,6 +1004,7 @@ Web ページには、`id` を付けられない要素があります。サー�
 | `paste` | `paste: { into: <Selector> }` | フィールドにフォーカスし、そのタップで置かれたカーソル位置にクリップボードをペーストする（文字列のあるフィールドでは、タップした位置になる）。選択中の内容があれば置き換える。クリップボードには `copy` か `setClipboard` が入れた内容が入っている。結果は `value` アサーションで確かめる。web コンテキストは非対応。iOS では編集メニューの「Paste」項目をタップする（`setClipboard` で入れたクリップボードはハードウェアの Cmd+V では貼り付けられないため）。メニューはアプリのローカライズに従うので、UIKit の Paste ラベルをどの言語でも受け付ける。Simulator のビルドによってはこの貼り付けで iOS の貼り付け同意ダイアログが出るので、`interrupts: [{ systemAlert: paste, choice: grant }]` を宣言してガードに応答させる |
 | `press` | `press: <Key>` または `press: { key: <Key>, count?: <int>, into?: <Selector> }` | 固定の語彙（`Enter`、`Escape`、`Tab`、`Space`、`Backspace`、`Delete`、`ArrowUp`、`ArrowDown`、`ArrowLeft`、`ArrowRight`、`Home`、`End`、`PageUp`、`PageDown`）からキーを 1 つ選び、フォーカスを持つ要素へ `count` 回送ります（1〜50、省略時は 1）。`into` があれば、`type` と同じく先にそのフィールドをタップします。ステップはキーの効果を待たないので、効果はあとのアサーションで確かめます。送れるキーはバックエンドごとに宣言され、それ以外のキーは preflight が実行前に拒否します。web と Android は 14 個すべてを送れます。iOS Simulator が送れるのは `Enter`、`Space`、`Backspace` です。実機の iOS と `web:` ブロックは 1 つも送れません（[BE-0527](../../roadmaps/BE-0527-press-key-step/BE-0527-press-key-step-ja.md)） |
 | `selectOption` | `selectOption: { sel: <Selector>, option: "..." }` | web の `<select>` をこの value を持つ option に合わせる。web 専用（iOS / Android は失敗する） |
+| `chooseFiles` | `chooseFiles: { into: <Selector>, files: [path, ...] }` | OS のファイルダイアログを開かずに、web の `<input type=file>` へフィクスチャのファイルを渡す。web 専用（iOS / Android は失敗する）（[後述](#choosefiles)） |
 | `selectPhotos` | `selectPhotos: { indices: [0, 1], timeout: 10 }` | アプリがすでに開いたシステムの写真選択画面から、指定した位置のセル（0 が先頭で、新しい画像ほど前）を選んで確定する。iOS（XCUITest）では `PHPickerViewController`、adb では Android 13 以降の写真選択画面を操作する。単一選択の画面は 1 回のタップで閉じる。見えているグリッドを超える位置は失敗する |
 | `setPickerValue` | `setPickerValue: { sel: <Selector>, value: "..." }` | ホイール型のピッカー（iOS では `UIPickerView` かホイール表示の `UIDatePicker`、Android では `NumberPicker` かスピナー表示の `DatePicker`）をこの value を持つ行へ動かす（[後述](#setpickervalue)）。iOS（XCUITest）と Android（adb）で使える。`sel` は 1 つのホイールを指し、複数コンポーネントのピッカーは `within` / `traits` / `index` で兄弟のホイールを区別し、コンポーネントごとに 1 ステップずつ書く |
 | `swipe` | `swipe: { on: <Selector>, direction: up\|down\|left\|right }` または `swipe: { from: [x,y], to: [x,y] }` | セレクタ形と座標形は混在できない。方向指定形式は**スクロール**する |
@@ -1022,7 +1023,7 @@ Web ページには、`id` を付けられない要素があります。サー�
 | `relaunch` | `relaunch: { env?: {...}, args?: [...] }` | アプリを terminate + 再起動し（launch env/args を再適用し、指定分で上書き）、ready まで待つ |
 | `setLocation` | `setLocation: { lat: <num>, lon: <num> }` | シミュレータの GPS 位置を上書きする（`simctl location set`） |
 | `push` | `push: { payload: {...} }` | この APNs（Apple Push Notification service）ペイロードで疑似プッシュ通知を配信する（iOS は `simctl push`、Android はアプリ内の BajutsuAndroid のプッシュレシーバ） |
-| `http` | `http: { method?, url, headers?, body?, status?, timeout?, saveBody?, saveStatus? }` | HTTP リクエストを送る（テストデータ準備 / Webhook / API）。`status`（1 つのコード、またはリスト）を検証し（`timeout` を指定すると一致するまで繰り返し）、ボディとステータスを `vars.*` に保存する（[後述](#httpテストデータ準備用のリクエスト)） |
+| `http` | `http: { method?, url, headers?, body? \| bodyFile? \| multipart?, status?, timeout?, saveBody?, saveStatus? }` | HTTP リクエストを送る（テストデータ準備 / Webhook / API）。フィクスチャのファイルも送れる（[後述](#http-でファイルを送る)）。`status`（1 つのコード、またはリスト）を検証し（`timeout` を指定すると一致するまで繰り返し）、ボディとステータスを `vars.*` に保存する（[後述](#httpテストデータ準備用のリクエスト)） |
 | `parallel` | `parallel: { steps: [ { http: ... }, ... ], statusCounts? }` | 複数の `http` リクエストを同時に送り、ステータスの集まりを判定する（[後述](#parallelリクエストの同時送信)） |
 | `totp` | `totp: { secret, into?: { var }, name? }` | RFC 6238 の時刻ベースワンタイムパスワード（2FA）をローカルで生成し `${vars.<var>}` に入れる。`name` を指定すると、後続の `otp` ステップ向けにシークレットも登録する |
 | `otp` | `otp: { from, into: { var }, minRemaining? }` | `totp` ステップが `from` の名前で登録したジェネレータの現在のコードを `${vars.<var>}` に入れる（[後述](#otp-で後から新しいコードを取得する)） |
@@ -1078,6 +1079,40 @@ Web ページには、`id` を付けられない要素があります。サー�
 ネイティブの HTML `<select>` は、ドロップダウンがページの要素ツリーに含まれないため、座標タップでは値を決定的に切り替えられません。`selectOption` は、ほかのアクションと同じ一意解決のコアで `<select>` を解決したうえで、表示ラベルではなく option の **value** を指定して値を設定し、`change` イベントを発火します。これにより、ユーザーが選んだときと同じようにページが反応します。指定する value は `value` アサーションが `<select>` から読み取る値と一致するので、選択結果はそのまま検証できます。
 
 `selectOption` は web 専用のアクションです。`<select>` は iOS や Android にネイティブの対応物がないため、これらのバックエンドは何もせずに済ませるのではなく、「サポート外のアクション」という明確な理由でステップを失敗させます。
+
+### `chooseFiles`
+
+```yaml
+- chooseFiles: { into: { id: upload-input }, files: [fixtures/sample.pdf] }
+```
+
+`chooseFiles` は、web の `<input type=file>` にファイルを設定し、ページの `input` イベントと
+`change` イベントを発火させます。OS のファイルダイアログは開かないので、
+システムのタイミングが run に入り込みません（[BE-0535](../../roadmaps/BE-0535-file-upload-http-web/BE-0535-file-upload-http-web-ja.md)）。
+
+`into` はセレクタです。ページのファイル入力だけを対象に解決します。スタイル付きのボタンの陰に隠れた入力も
+解決できます。このステップはポインタ入力を送らないためです。2つのファイル入力に一致するセレクタは、
+曖昧として即座に失敗します。どれにも一致しないセレクタは、見つからないものとして失敗し、
+メッセージにセレクタの名前が入ります。ステップは待機しません。ページがアップロードのコントロールを
+遅れて組み込む場合は、ステップの前に、同時に現れる可視の要素（スタイル付きのボタンなど）を待ちます。
+検索の対象は最上位のドキュメントで、`<iframe>` の中は含みません。
+
+`files` の各項目は、ステップを含むファイルのあるディレクトリを基準に解決されるパスです。パスは
+`use:` や `dataFile` と同じ検査でスイートのルートの内側に収まる必要があり、シナリオの読み込み時に、
+存在して読めるファイルを指していなければなりません。ルートの外に出るパス、`${vars.*}` を含むパス、
+存在しないファイルを指すパスは、シナリオの読み込みエラーです。パスの解決より前に置換されるのは
+`${params.*}` と `${row.*}` だけです。空のリストは読み込みに失敗します。空のリストは入力を空にして
+しまい、何も送らないまま通ってしまうためです。`multiple` 属性のない入力に2つ以上のパスを渡すと、
+ステップは失敗し、メッセージに入力が示されます。
+
+ページには、書いたパスの基本名でファイルが見えます。型は、利用者自身のアップロードと同じように、その名前の
+拡張子から決まります。未知の拡張子は `application/octet-stream` になります。対応づけはマシンのメディアタイプの
+データベースを読まないので、どのマシンでも同じ型になります。シナリオのハッシュは各ファイルの書いたままのパスと
+ダイジェストを含むため、フィクスチャを変えると新しい履歴が始まります。
+
+`chooseFiles` には `chooseFiles` 能力が必要です。この能力を申告するのは web バックエンドだけです。
+ほかのバックエンドでこのステップを使うシナリオは、デバイスを確保する前の preflight で失敗します。
+`web:` ブロックの中に入れたステップも同じです。モバイルの web ビューには別の仕組みが必要で、この項目の対象外です。
 
 ### `navigate`
 
@@ -1549,6 +1584,38 @@ Android では、`setLocation` はローカルのエミュレータならエミ�
 
 `saveStatus` は、レスポンスのステータスを 10 進数の文字列として `${vars.<name>}` に保存します（[BE-0522](../../roadmaps/BE-0522-parallel-http-requests/BE-0522-parallel-http-requests-ja.md)）。`status` を持たないステップはどのステータスも受け付けます。そのため、シナリオが予測していないステータスも後続ステップで読めます。1 つのステップの `saveStatus` と `saveBody` には、別々の変数名を指定します。
 
+#### `http` でファイルを送る
+
+リクエストの本文は、3つの形のうち1つを取ります。`body` は UTF-8 で送るテキストです。`bodyFile` は
+1つのファイルのバイト列をそのまま送ります。`multipart` は、`name` と、テキストの `value` または `file` を
+持つパートからなるフォームを送ります。2つの形を指定したステップは、読み込みに失敗します。
+
+```yaml
+- http: { method: POST, url: "https://api.test/v1/audio", bodyFile: fixtures/sample.wav,
+          headers: { Content-Type: audio/wav }, status: 201 }
+- http:
+    method: POST
+    url: https://api.test/v1/documents
+    multipart:
+      - { name: file, file: fixtures/sample.pdf, contentType: application/pdf }
+      - { name: title, value: "sample" }
+    status: 201
+```
+
+ファイルのパスには、[`chooseFiles`](#choosefiles) のパスと同じ規則が働きます。シナリオファイルのあるディレクトリを
+基準に解決され、スイートのルートの内側に収まり、読み込み時に読めるファイルを指していなければなりません。
+`bodyFile` は、`headers` が `Content-Type` を（大文字小文字を問わず）指定しない限り
+`application/octet-stream` で送ります。`file` パートは `filename`（デフォルトは書いたパスの基本名）と
+`contentType`（デフォルトは `application/octet-stream`）を指定できます。拡張子から型を推測することはありません。
+`value` パートに `filename` は指定できません。
+
+`multipart` のステップは、boundary を含む `Content-Type` を自分で設定します。そのため、`multipart` と
+一緒に `Content-Type` ヘッダを書くと読み込みに失敗します。`name`、`filename`、`contentType` に改行、
+二重引用符、バックスラッシュが含まれると、ステップは失敗します。boundary はファイルパートのダイジェストだけから
+導くので、run のたびに同じバイト列を送り、`value` に入った秘密情報が boundary の形を決めることはありません。
+パートのバイト列が boundary を含むと、ステップは名前を挙げて失敗します。`timeout` を `bodyFile` や `multipart` と
+一緒に指定したステップは、読み込みに失敗します。アップロードは決して繰り返さないためです。
+
 #### 実行が記録するリクエストの内容
 
 各 `http` ステップは、シナリオの `network.json` にエントリを 1 件残します（[BE-0524](../../roadmaps/BE-0524-http-step-exchange-evidence/BE-0524-http-step-exchange-evidence-ja.md)）。アプリの通信を取得しない実行でも残ります。エントリには、`${...}` の置換を終えて実際に送ったリクエストと、返ってきたレスポンスが入ります。秘匿化は、アプリ自身の通信と同じ処理を通ります。`report.html` では、`http` ステップの行にステータス、所要時間、秘匿化したレスポンスボディの冒頭数行が表示されます。行をクリックすると、Network タブで該当エントリ全体が開きます。
@@ -1563,6 +1630,7 @@ Android では、`setLocation` はローカルのエミュレータならエミ�
 | `bodyTruncated` | 保存したボディを先頭 64 KiB で切ったときに `true` になります |
 | `responseBodyBytes` | 切る前の秘匿化済みボディの長さ、またはテキストでないボディの長さです |
 | `responseBodySha256` | 秘匿化済みで、切る前のテキストボディのハッシュです |
+| `requestFiles` | リクエストが送ったファイルごとに1件。`filename`、`size`、`sha256`、`contentType` を持ちます。バイト列は持ちません |
 
 ボディの扱いは秘匿化の順序から決まります。
 
@@ -1570,6 +1638,7 @@ Android では、`setLocation` はローカルのエミュレータならエミ�
 |---|---|
 | ボディ全体を秘匿化してから切る | 切り詰めで秘密情報が半分に割れると、値全体で照合するマスクをすり抜けるためです |
 | テキストとして読めないボディは保存せず、長さだけを残す | 生のバイト列は秘匿化できないためです。`saveBody` には従来どおりボディが入ります |
+| `bodyFile` のリクエストは `requestBody` を保存せず、`multipart` は各ファイルパートのバイト列を `[file:0]` のようなプレースホルダに置き換えたエンコード結果を保存する。`name` が `redact.fields` のキーのパートは、値、`filename`、型を両方の記録でマスクする | `requestFiles` がどのフィクスチャを送ったかを示すためです。プレースホルダの数字は `requestFiles` の項目の添字です。`value` のパートは読めるまま残ります |
 | `${secrets.*}` の値を含むリクエストのレスポンスボディを秘密情報として扱う | 認証情報と引き換えに受け取ったトークンを、そのシナリオの以後の成果物すべてでマスクするためです。ただし `ok` のような 8 文字未満のボディはマスクしません。普通の単語まで消えてしまうためです。`saveBody` の変数は秘密情報として扱います |
 
 `timeout` を指定した場合、エントリは最後のリクエストを表します。ターゲットを複数宣言したシナリオでは、主ターゲットの `network.json` にエントリが入ります。エンドポイントのカバレッジと、Result 表のリクエスト行は、ステップのエントリを含めません。これらのエントリはアプリではなく runner 自身の呼び出しを表すためです。`request` と `responseSchema` のアサーションも、ステップのエントリを対象にしません。`parallel` ステップの子リクエストは、ここにはエントリを残しません。各リクエストは `parallel` ステップ自身の行に並びます。

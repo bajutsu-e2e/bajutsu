@@ -273,6 +273,7 @@ prime directive 3 は、どの backend も 1 つの `Driver` 界面の背後に�
   - 全選択、クリップボードへのコピー、ペーストは、`TEXT_SELECTION` を申告したときに限り動作します。デバイスのクリップボードを読める harness では、コピーしたテキストがクリップボードに入ったことも確かめます。何もしないコピーはここで失敗します（#2390）。フィールドの `value` を報告するバックエンドでは、空にしたフィールドへのペーストでコピーしたテキストが戻ることも確かめます。
   - ネイティブな `<select>` を値で設定する操作は、`SELECT_OPTION` を申告したときに限り動作します。
   - URL の読み込みは、`URL_NAVIGATION` を申告したときに限り動作します。
+  - ファイル入力へのファイルの設定は、`CHOOSE_FILES` を申告したときに限り動作する。
   - `read_attributes` は、`ELEMENT_ATTRIBUTE` を申告したときに限り、タップと同じ規則で各セレクタを解決して属性を読みます。
 - フォーカス中のフィールドで、テキスト編集が往復します。入力してから削除すると、報告される文字数が減ります。`tap_point` は生の座標タップで、アラート消去の経路です。フィールドの中心を狙うと、そのフィールドをフォーカスし、semantic tap と同じ観測可能な効果を持ちます（BE-0280）。
 - `wait_for` は現在の画面を 1 回だけ判定します。共有の `wait_until` ループが、それを固定 sleep なしの条件待ちに変えます。
@@ -648,6 +649,12 @@ iOS 側の対になるジョブ `pool (xcuitest)` は、Simulator を 2 台起�
   - `http`/`https` 以外のスキームは拒否されます。リテラル値ならロード時に、`${...}` トークンを含む値なら実行時に失敗します。
   - ステップは、ページの `load` イベントが発火した時点で戻ります。レスポンスのステータスは読まないため、cookie とストレージはそのまま引き継がれます。
   - 新設の `Driver.goto(url)` メソッドに乗り、`urlNavigation` capability でゲートされています。これを宣言するのは Playwright バックエンドだけなので、`web:` ブロックの中に入れ子にした `navigate` を含め、デバイス側の作業に入る前に preflight で iOS や Android を拒否します。
+- DSL の `chooseFiles` ステップ（BE-0535、web 限定）は、OS のファイルダイアログを開かずに、`<input type=file>` へフィクスチャのファイルを渡す。
+  - `Driver.choose_files` に乗り、`chooseFiles` capability でゲートされる。これを申告するのは Playwright バックエンドだけである。preflight は、ステップを `web:` / `app:` ブロックと interrupts の中まで追う。
+  - Playwright driver は、隠れたものを含むすべての `input[type=file]` を対象にした専用のクエリで、セレクタを解決する。一意性は、それらの入力の中だけで数える。
+  - 続けて、一致した要素ハンドルに対して `set_input_files` を呼ぶ。各ファイルはペイロードとして渡すので、ページには書いたパスの基本名と、拡張子から決まる型で見える。
+  - フィクスチャのリゾルバ（`scenario/fixture_refs.py`）は、`http` ステップと同じように、読み込み時に各パスを解決して封じ込める。
+  - 解決されないままハンドラに届いたステップは、名前を挙げて失敗する。serve の enrichment のリプレイは、そのようなステップを持つシナリオを拒否する。
 - DSL の `setViewport` ステップ（BE-0528、web 限定）は、シナリオの途中でページのサイズを変えます。そのあと必須の `timeout` の範囲で、`window.innerWidth` / `innerHeight` が新しいサイズを返すまで条件待ちします。
   - `Driver.set_viewport` に乗り、`viewportResize` capability でゲートされています。これを宣言するのは Playwright バックエンドだけで、デバイスプリセットを指定したターゲットでは `capabilities_for_run` が外します。preflight は `web:` / `app:` ブロックと interrupts の中まで追います。
   - `reset_context` と `relaunch` が config からコンテキストを作るので、どのシナリオもターゲット自身のサイズで始まります。

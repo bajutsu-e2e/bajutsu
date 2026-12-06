@@ -27,6 +27,9 @@ class Capability:
     )
     WEBVIEW = "webView"  # DOM query/tap inside an embedded WKWebView (BE-0037)
     SELECT_OPTION = "selectOption"  # set a native <select> by value; web only (BE-0191)
+    # Hand fixture files to a file input without opening the OS dialog (`chooseFiles`); web only
+    # (BE-0535)
+    CHOOSE_FILES = "chooseFiles"
     URL_NAVIGATION = "urlNavigation"  # open a URL mid-scenario (`navigate`); web only (BE-0464)
     # Resize the page mid-scenario (`setViewport`); web only, and not under a device preset (BE-0528)
     VIEWPORT_RESIZE = "viewportResize"

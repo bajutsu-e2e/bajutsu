@@ -283,6 +283,7 @@ The contract (`tests/driver_conformance.py`) is the "done" definition that a new
   - Select-all, clipboard copy, and paste work exactly when `TEXT_SELECTION` is declared. A harness that can read the device clipboard also checks that the copied text lands there, so a copy that silently does nothing fails (#2390). Where a backend reports `value`, a paste into the emptied field must restore the copied text.
   - Setting a native `<select>` by value works exactly when `SELECT_OPTION` is declared.
   - Loading a URL works exactly when `URL_NAVIGATION` is declared.
+  - A backend that declares `CHOOSE_FILES` sets a file input's files. The rest raise `UnsupportedAction`.
   - `read_attributes` resolves each selector like a tap exactly when `ELEMENT_ATTRIBUTE` is declared.
 - Text editing round-trips on the focused field: typing, then deleting, reduces the reported length. `tap_point` is a raw coordinate tap and the alert-dismissal path. Aimed at the field's center, it focuses the field, the same observable effect as a semantic tap (BE-0280).
 - `wait_for` is a single-shot check of the current screen. The shared `wait_until` loop turns it into a condition wait with no fixed sleep.
@@ -658,6 +659,15 @@ Each red run spent about half an hour of a runner billed at 10x. BE-0361 measure
   - The step rejects any scheme other than `http`/`https`: at load time for a literal value, and at run time for a value that carries a `${...}` token.
   - The step returns once the page's `load` event fires, without reading the response status. Cookies and storage persist across it.
   - It rides on a new `Driver.goto(url)` method, gated on the `urlNavigation` capability. Only the Playwright backend declares the capability. Preflight therefore rejects the step on iOS or Android before any device work, including a `navigate` nested inside a `web:` block.
+- DSL `chooseFiles` step (BE-0535, a web feature) hands fixture files to an `<input type=file>`. It opens no file dialog.
+  - It rides on `Driver.choose_files`, gated on the `chooseFiles` capability.
+  - The Playwright backend alone declares the capability. Preflight follows the step into `web:` / `app:` blocks and interrupts.
+  - The Playwright driver resolves the selector with a dedicated query. The query covers every `input[type=file]`, hidden ones included.
+  - Uniqueness counts those inputs alone.
+  - The driver then calls `set_input_files` on the matched element handle. Each file goes in as a payload.
+  - The page thus sees the authored path's base name and the type its extension maps to.
+  - The fixture resolver (`scenario/fixture_refs.py`) resolves and contains each path at load time. It does the same for the `http` step.
+  - A step that reaches the handler unresolved fails by name. Serve's enrichment replay refuses a scenario that holds one.
 - DSL `setViewport` step (BE-0528, web only) resizes the page mid-scenario, then condition-waits until `window.innerWidth` / `innerHeight` report the new size within the step's required `timeout`.
   - It rides on `Driver.set_viewport`, gated on the `viewportResize` capability. Only the Playwright backend declares it, and `capabilities_for_run` drops it for a target with a device preset. Preflight follows it into `web:` / `app:` blocks and interrupts.
   - Each scenario starts at the target's own size, since `reset_context` and `relaunch` build the context from config.

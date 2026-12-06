@@ -17,6 +17,7 @@ from bajutsu.common.scenario.models._base import (
 from bajutsu.common.scenario.models.actions import (
     Back,
     Background,
+    ChooseFiles,
     Clear,
     ClearClipboard,
     ClearKeychain,
@@ -106,6 +107,9 @@ class Step(_Model):
     select_option: SelectOption | None = Field(default=None, alias="selectOption")
     select_photos: SelectPhotos | None = Field(default=None, alias="selectPhotos")
     set_picker_value: SetPickerValue | None = Field(default=None, alias="setPickerValue")
+    # A web-only step gated by the `chooseFiles` capability (BE-0535): hands fixture files to a
+    # file input without opening the OS dialog.
+    choose_files: ChooseFiles | None = Field(default=None, alias="chooseFiles")
     swipe: Swipe | None = None
     drag: Drag | None = None
     scroll: Scroll | None = None
