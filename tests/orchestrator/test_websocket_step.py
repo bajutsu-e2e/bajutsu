@@ -606,16 +606,21 @@ def test_a_saved_value_past_the_byte_budget_is_still_a_masking_term() -> None:
     assert derived.values == [big]
 
 
-def test_a_secret_bearing_saved_value_past_one_frame_is_omitted_not_left_unmasked() -> None:
+def test_a_secret_bearing_step_fails_when_its_saved_array_cannot_be_masked() -> None:
     from bajutsu.common.orchestrator.actions.handlers import websocket as wsh
-    from bajutsu.common.orchestrator.types import DerivedSecrets
 
-    ws = _step("wss://x.test", headers={"Authorization": "Bearer ${secrets.T}"}, saveMessages="all")
-    bindings = {"vars.all": "m" * (wsh.MAX_FRAME_BYTES + 1)}
-    derived = DerivedSecrets()
-    wsh.record_websocket_secret(ws, [], bindings, derived, completed=True)
-    assert bindings["vars.all"] == wsh._OMITTED
-    assert derived.values == [] and "all" in derived.secret_vars
+    frame = "m" * (wsh.MAX_FRAME_BYTES // 2 + 1)
+
+    def handler(conn: Any) -> None:
+        for text in (frame, frame, "ready"):
+            conn.send(text)
+
+    with _serve(handler) as url:
+        ws = _step(url, saveMessages="all", until={"text": {"contains": "ready"}})
+        bindings: dict[str, str] = {}
+        with pytest.raises(base.SelectorError, match=r"cannot be masked"):
+            _do_websocket(ws, bindings, secret_bearing=True)
+    assert bindings == {}
 
 
 def test_a_step_without_a_secret_saves_a_large_array_untouched() -> None:
@@ -636,6 +641,8 @@ def test_a_step_without_a_secret_saves_a_large_array_untouched() -> None:
     derived = DerivedSecrets()
     wsh.record_websocket_secret(ws, [], bindings, derived, completed=True)
     assert derived.values == [] and bindings["vars.all"] != wsh._OMITTED
+    assert not wsh.is_secret_bearing(ws, derived)
+    assert wsh.is_secret_bearing(_step("wss://x.test", headers={"A": "${secrets.T}"}), derived)
 
 
 def test_a_step_without_saves_marks_nothing() -> None:

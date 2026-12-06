@@ -2498,8 +2498,8 @@ A cancelled run leaves the wait like every other condition wait.
 
 `saveMessages` stores the received frames as a JSON array in `vars.<name>`. A text frame is a
 string, and a binary frame is the object `{ size, sha256 }`. `saveMatched` stores the matching frame
-alone, so a later `parseJson` step can read its fields. The step stores both when it passes. On a
-secret-bearing step, a saved value larger than 1 MiB is replaced by an omitted marker, since it cannot be masked.
+alone, so a later `parseJson` step can read its fields. The step stores both when it passes. A
+`saveMessages` array larger than 1 MiB fails a secret-bearing step, since the run could not mask it.
 
 Whatever the ending, the step writes one file into its evidence directory, named
 `websocket-<n>.json`. The number is the step's outcome index. Each entry has four fields: `time`,

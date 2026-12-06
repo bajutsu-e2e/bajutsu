@@ -487,6 +487,7 @@ def _do_clocked_step(
     selection: SelectionState | None,
     exchanges: list[ParallelExchange] | None,
     on_exchange: Callable[[list[dict[str, Any]]], None] | None = None,
+    secret_bearing: bool = False,
 ) -> str:
     """Run a step that needs the clock: `sleep`, `parallel`, `websocket`, or any `http` step. Every
     `http` step sends on this path, so `requestTimeout` and cancellation apply with or without
@@ -501,7 +502,7 @@ def _do_clocked_step(
         records = exchanges if exchanges is not None else []
         failure = _do_parallel(step.parallel, bindings, clock, cancelled, records)
     elif step.websocket is not None:
-        _do_websocket(step.websocket, bindings, clock, cancelled, on_exchange)
+        _do_websocket(step.websocket, bindings, clock, cancelled, on_exchange, secret_bearing)
     else:
         assert step.http is not None
         _do_http(step.http, bindings, clock, cancelled)
@@ -623,6 +624,7 @@ def _run_step_body(
     artifacts: list[Artifact] | None = None,
     deferred_writes: list[Callable[[], None]] | None = None,
     websocket_log: list[dict[str, Any]] | None = None,
+    secret_bearing: bool = False,
 ) -> tuple[bool, str, list[AssertionResult], list[base.Element] | None]:
     """Execute one step's effect, returning (ok, reason, assertion_results, snapshot).
 
@@ -727,6 +729,7 @@ def _run_step_body(
                     deferred_writes if deferred_writes is not None else [],
                     websocket_log if websocket_log is not None else [],
                 ),
+                secret_bearing,
             )
             return not failure, failure, [], None
         if kind == "email":

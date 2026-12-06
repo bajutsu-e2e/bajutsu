@@ -23,7 +23,10 @@ from bajutsu.common.orchestrator.actions.handlers.parse_json import (
     record_parse_json,
     target_names,
 )
-from bajutsu.common.orchestrator.actions.handlers.websocket import record_websocket_secret
+from bajutsu.common.orchestrator.actions.handlers.websocket import (
+    is_secret_bearing,
+    record_websocket_secret,
+)
 from bajutsu.common.orchestrator.evidence_rules import _collect_captures, _kind_of, _run_extract
 from bajutsu.common.orchestrator.step_exchanges import current_recorder
 from bajutsu.common.orchestrator.substitution import _interp_step, _resolve_system_alert
@@ -1223,6 +1226,10 @@ class _StepRunner:
         deferred_writes: list[Callable[[], None]] = []
         # Every frame a `websocket` step sent or received, for the secret registration below.
         websocket_log: list[dict[str, Any]] = []
+        # Decided before the body runs: a secret-bearing step bounds what it saves (BE-0524).
+        secret_bearing = step.websocket is not None and is_secret_bearing(
+            step.websocket, self.state.derived
+        )
         # The title its prompt must show, so the step never taps a look-alike prompt (Local Network
         # shares notifications' buttons) and the guard stays free to answer that one.
         system_alert_title = self._system_alert_title(step)
@@ -1281,6 +1288,7 @@ class _StepRunner:
                     artifacts=outcome.artifacts,
                     deferred_writes=deferred_writes,
                     websocket_log=websocket_log,
+                    secret_bearing=secret_bearing,
                 )
 
             # Push the interruption monitor this step's own declared alert for the
@@ -1336,6 +1344,7 @@ class _StepRunner:
                     artifacts=outcome.artifacts,
                     deferred_writes=deferred_writes,
                     websocket_log=websocket_log,
+                    secret_bearing=secret_bearing,
                 )
                 if guard is not None and guard.failure is not None:
                     # A mid-wait recovery failure is a decided outcome — fail on it now rather than

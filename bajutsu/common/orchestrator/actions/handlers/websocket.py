@@ -17,7 +17,7 @@ import json
 import re
 import socket
 import threading
-from collections.abc import Callable, Mapping, MutableMapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
@@ -420,17 +420,38 @@ def _is_too_big(e: Exception) -> bool:
 
 
 def _store(
-    ws: Websocket, kept: list[_Frame], match: _Frame, bindings: dict[str, str] | None
+    ws: Websocket,
+    kept: list[_Frame],
+    match: _Frame,
+    bindings: dict[str, str] | None,
+    secret_bearing: bool,
 ) -> None:
     if bindings is None:
         return
     if ws.save_messages is not None:
         saved = json.dumps([f.saved() for f in [*kept, match]], ensure_ascii=False)
+        # A secret-bearing step masks this whole value as one term, re-encoded on every later
+        # registration, so it must stay within a frame's size. The step fails here, at the step,
+        # rather than leaving the array unmasked or replaced by a marker a later step trips on.
+        if secret_bearing and len(saved) > MAX_FRAME_BYTES:
+            raise _WebsocketError(
+                f"websocket: the frames to save in saveMessages exceed {MAX_FRAME_BYTES} bytes "
+                "on a step that sends a secret, so they cannot be masked"
+            )
         bindings[f"vars.{ws.save_messages}"] = saved
     if ws.save_matched is not None:
         bindings[f"vars.{ws.save_matched}"] = (
             match.text if match.text is not None else json.dumps(match.saved())
         )
+
+
+def is_secret_bearing(spec: Websocket, derived: DerivedSecrets) -> bool:
+    """Whether the written step sends a `${secrets.*}` value or a secret variable."""
+    return any(
+        t.startswith("secrets.")
+        or (t.startswith("vars.") and t.removeprefix("vars.") in derived.secret_vars)
+        for t in find_tokens(spec.model_dump(by_alias=True))
+    )
 
 
 def _register_received(exchange: list[dict[str, Any]], derived: DerivedSecrets) -> None:
@@ -464,7 +485,7 @@ def _register_received(exchange: list[dict[str, Any]], derived: DerivedSecrets) 
 def record_websocket_secret(
     spec: Websocket,
     exchange: list[dict[str, Any]],
-    bindings: MutableMapping[str, str],
+    bindings: Mapping[str, str],
     derived: DerivedSecrets,
     *,
     completed: bool,
@@ -480,11 +501,7 @@ def record_websocket_secret(
     """
     names = [n for n in (spec.save_messages, spec.save_matched) if n is not None]
     tokens = find_tokens(spec.model_dump(by_alias=True))
-    secret = any(
-        t.startswith("secrets.")
-        or (t.startswith("vars.") and t.removeprefix("vars.") in derived.secret_vars)
-        for t in tokens
-    )
+    secret = is_secret_bearing(spec, derived)
     flagged = any(derived.is_flagged_input(t) for t in tokens)
     if secret:
         _register_received(exchange, derived)
@@ -495,13 +512,7 @@ def record_websocket_secret(
             derived.unquotable.discard(name)
         if secret:
             derived.secret_vars.add(name)
-            value = bindings.get(f"vars.{name}", "")
-            if len(value) > MAX_FRAME_BYTES:
-                # One term this large is re-encoded on every later registration, and an unmasked
-                # value would reach later evidence in plain text, so the value leaves the run
-                # instead, as an omitted frame leaves the evidence document.
-                bindings[f"vars.{name}"] = _OMITTED
-            elif len(value) >= _MIN_DERIVED_BODY:
+            if len(value := bindings.get(f"vars.{name}", "")) >= _MIN_DERIVED_BODY:
                 derived.register([value])
         elif completed:
             derived.secret_vars.discard(name)
@@ -513,6 +524,7 @@ def _do_websocket(
     clock: Clock | None = None,
     cancelled: CancelSource = not_cancelled,
     on_exchange: Callable[[list[dict[str, Any]]], None] | None = None,
+    secret_bearing: bool = False,
 ) -> None:
     """Run the step: connect, send, receive until a frame matches, and record the exchange.
 
@@ -541,7 +553,7 @@ def _do_websocket(
 
         conn = _connect(ws.url, headers, left, cancelled)
         kept, match = _receive(conn, matcher, sends, exchange, left, cancelled, ws.timeout)
-        _store(ws, kept, match, bindings)
+        _store(ws, kept, match, bindings, secret_bearing)
     finally:
         if conn is not None:
             with contextlib.suppress(Exception):  # closing never changes the verdict
