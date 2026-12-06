@@ -291,6 +291,7 @@ Action    ::=
   | { generate:    <Generate> }                            # 実行時に計算した乱数または現在日時の値 → vars.<var>（BE-0377）
   | { eval:        <Eval> }                                # 保持している値を固定語彙の操作で変換 → vars.*（BE-0472）
   | { parseJson:   { from: string, extract: list({ var: string, path: string }) } }  # テキスト内の JSON path が指す値 → vars.<var>（BE-0516）
+  | { websocket:   { url: string, headers?: map(string,string), send?: list({ text: string } | { json: map|list } | { file: string }), until: { json: list({ path: string, equals | in }) } | { text: { contains | matches: string } }, timeout: number, saveMessages?: string, saveMatched?: string } }  # runner 側の WebSocket のやり取り。フレームを送り、合うフレームを待つ（BE-0533）。url は ws:// か wss:// で始める。timeout は 0 より大きく 300 以下。`file` の参照はスイートのルート内に収める
   | { background:       {} }                               # Home ボタン（SpringBoard 経由でバックグラウンド化。終了はしない）
   | { foreground:       {} }                               # アプリを終了させずに前面に出す。動いていないアプリは `relaunch` と同じように起動し、準備が整うまで待つ（iOS と Android、BE-0447）。background の対
   | { installApp:       { from: string, keepData?: boolean } }  # 後から入るデバイスグループのメンバーのビルドをステップのデバイスにインストールする。keepData 既定 true（上書きでデータを保持）、false は先にアンインストール。何も起動しない（BE-0447）
@@ -537,6 +538,7 @@ MockResponse ::= { status?: integer, headers?: map(string,string), body?: string
 | `EventMatch`（`event`） | `method`/`url`/`urlMatches`/`path`/`pathMatches`/`query`/`body` の **1 つ以上** | `scenario/models/assertions.py` |
 | `Parallel` | `steps` は **2〜32** 個で、すべて `http` ステップ。子の修飾子は `name` / `from` だけで、`status` と `timeout` は不可。同じ変数への保存は不可。`statusCounts` を指定した場合は合計がステップ数と一致（BE-0522） | `scenario/models/steps/parallel.py` |
 | `HttpRequest` | `saveStatus` と `saveBody` は別の変数名（BE-0522） | `scenario/models/actions/http_request.py` |
+| `Websocket` | `url` は `ws://` か `wss://` で始まる（`${...}` トークンがスキームを供給してもよい）。`until` と `timeout` は必須で、`timeout` は **0 より大きく 300 以下**。`send` の各エントリは `text` / `json` / `file` の **ちょうど 1 つ**。`until` は `json`（空でない条件のリスト。各条件は `path` と `equals` / `in` の **ちょうど 1 つ**）か `text`（`contains` / `matches` の **ちょうど 1 つ**で、`matches` は有効なパターン）の **ちょうど 1 つ**（BE-0533） | `scenario/models/actions/websocket.py` |
 | `CountOp`（`event.count`） | `equals` / `atLeast` / `atMost` の **ちょうど 1 つ** | `scenario/models/assertions.py` |
 | `Assertion.requestSequence` | **1 件以上** | `scenario/models/assertions.py` |
 | `Trigger`（`capturePolicy[].on`） | `action` / `event` / `result` の **ちょうど 1 つ**。`idMatches` は `action` と **併用時のみ** | `scenario/models/evidence.py` |

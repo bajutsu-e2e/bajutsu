@@ -45,7 +45,8 @@
 > - iOS Simulator（XCUITest）backend：`uv sync --extra worker-ios`。XCUITest backend は backend の
 >   pip extra を必要としません。`xcodebuild` は Xcode が供給し、target が事前ビルドの
 >   `driver.runner.testRunner` を供給します。そのため `worker-ios` は `visual` / `schema` の
->   アサーション依存だけを持ちます。
+>   アサーション依存と、`websocket` ステップ（BE-0533）用の `websocket` だけを持ちます。
+>   どの backend の実行も、このステップに到達できるからです。
 >
 > backend の extra 単体（たとえば `web`）では入れ足りず、その実行はアサーションの時点で遅延的に失敗します。
 > クロージャをまったく入れずに飛ばすと、実行のディスパッチ時に `no available actuator` で失敗します。
@@ -1430,7 +1431,7 @@ lease で、ブラウザのログインは受け取りません。保存した G
 
 各 Mac で（Tier A と同じ Aqua セッション設定。auto-login と `caffeinate`/`pmset`）、iOS ワーカーの
 ランタイムクロージャ `bajutsu[worker-ios]`（iOS（XCUITest）ワーカーは backend の pip extra を必要としないので、
-実行が到達する `visual` / `schema` のアサーション依存だけ。BE-0173）をインストールし、tailnet 越しに
+実行が到達する `visual` / `schema` のアサーション依存と `websocket` クライアントだけ。BE-0173、BE-0533）をインストールし、tailnet 越しに
 コントロールプレーンへ向けます:
 
 ```bash
@@ -1564,7 +1565,7 @@ docker compose --profile web-worker up -d --build
 
 このサービスは [`worker-web.Dockerfile`](../../deploy/self-host/worker-web.Dockerfile) をビルドします。これは
 マルチステージのイメージで、ワーカーのランタイムクロージャ（`bajutsu[worker-web]` = `web` backend +
-`visual` + `schema`）と、ブラウザに必要なヘッドレス Chromium だけを入れます。コントロールプレーンのスタック
+`visual` + `schema` + `websocket`）と、ブラウザに必要なヘッドレス Chromium だけを入れます。コントロールプレーンのスタック
 （`server` / `db` / `oauth`）、cloud SDK、AI SDK は、あえて入れません。ワーカーはコントロールプレーンと
 オブジェクトストレージへ HTTP で話し、BE-0160 のとおりオブジェクトストレージの認証情報を**一切持たない**
 ためです（必要なのは `BAJUTSU_SERVER_URL` と `BAJUTSU_TOKEN` だけです）。

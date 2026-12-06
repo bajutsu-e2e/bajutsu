@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0533](BE-0533-websocket-step.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0533") |
 | Topic | Verification & coverage |
 | Related | [BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps.md), [BE-0048](../BE-0048-behavioral-protocol-assertions/BE-0048-behavioral-protocol-assertions.md), [BE-0153](../BE-0153-encode-aware-secret-redaction/BE-0153-encode-aware-secret-redaction.md), [BE-0482](../BE-0482-android-webview-cdp/BE-0482-android-webview-cdp.md), [BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait.md) |
@@ -252,12 +252,16 @@ needs. The reason is that most apps expose no WebSocket contract worth testing a
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Step model and load checks
-- [ ] Client, wait, and error messages
-- [ ] Evidence file and saved values
-- [ ] Optional extra and pre-run check
-- [ ] Documents in both languages
-- [ ] Labeled codegen placeholder
+- [x] Step model and load checks
+- [x] Client, wait, and error messages
+- [x] Evidence file and saved values
+- [x] Optional extra and pre-run check
+- [x] Documents in both languages
+- [x] Labeled codegen placeholder
+
+Log:
+
+- PR-PLACEHOLDER, 2026-12-06: Added the `websocket` step. The model and its load checks reuse the BE-0535 fixture resolver for `send: file` (containment, hook steps, fingerprint digests) and keep `until` as authored through substitution. The handler uses the `websockets` sync client on the run loop's clock and cancel source. It fails on a refused handshake, a peer close, the 1,001st unmatched frame, an oversize frame, or the deadline. It writes `websocket-<n>.json` through a new `EvidenceSink.write_step_document`, which masks before it cuts, and it flags `saveMessages` / `saveMatched` secret as `http` does for `saveBody`. A new `websocket` extra holds the one `websockets` pin, which `android` and both worker closures now name. `bajutsu run` checks the package before any hook runs. Every codegen target emits a labeled `// TODO`, and the documents move in both languages.
 
 ## References
 

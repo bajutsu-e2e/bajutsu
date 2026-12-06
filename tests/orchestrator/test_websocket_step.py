@@ -450,3 +450,16 @@ def test_a_step_without_saves_marks_nothing() -> None:
     derived = DerivedSecrets()
     record_websocket_secret(_step("wss://x.test"), {}, derived, completed=True)
     assert derived.secret_vars == set()
+
+
+def test_the_plain_action_path_runs_the_step_on_the_real_clock() -> None:
+    from bajutsu.common.orchestrator.actions import _do_action
+    from bajutsu.common.scenario import Step
+
+    bindings: dict[str, str] = {}
+    with _serve(lambda c: c.send(json.dumps({"type": "ready"}))) as url:
+        step = Step.model_validate(
+            {"websocket": _step(url, saveMatched="m").model_dump(by_alias=True)}
+        )
+        _do_action(None, step, None, None, bindings)  # type: ignore[arg-type]
+    assert json.loads(bindings["vars.m"]) == {"type": "ready"}

@@ -294,6 +294,7 @@ Action    ::=
   | { generate:    <Generate> }                            # a random or current-datetime value computed at run time → vars.<var> (BE-0377)
   | { eval:        <Eval> }                                # transform a held value through a fixed op vocabulary → vars.* (BE-0472)
   | { parseJson:   { from: string, extract: list({ var: string, path: string }) } }  # values at JSON paths in a text → vars.<var> (BE-0516)
+  | { websocket:   { url: string, headers?: map(string,string), send?: list({ text: string } | { json: map|list } | { file: string }), until: { json: list({ path: string, equals | in }) } | { text: { contains | matches: string } }, timeout: number, saveMessages?: string, saveMatched?: string } }  # runner-side WebSocket exchange: send frames, wait for a match (BE-0533); url starts ws:// or wss://; timeout > 0 and ≤ 300; a `file` ref is contained in the suite root
   | { background:       {} }                               # Home button (backgrounds via SpringBoard, no terminate)
   | { foreground:       {} }                               # bring the app to the front, no terminate; an app that is not running launches as `relaunch` would and waits until ready (iOS and Android, BE-0447); the other half of background
   | { installApp:       { from: string, keepData?: boolean } }  # install a later device-group member's build on the step's device; keepData default true (install over, data kept), false uninstalls first; launches nothing (BE-0447)
@@ -548,6 +549,7 @@ error. The table is the **authoritative list of "exactly one", "at least one", a
 | `EventMatch` (`event`) | **≥ 1** of `method`/`url`/`urlMatches`/`path`/`pathMatches`/`query`/`body` | `scenario/models/assertions.py` |
 | `Parallel` | **2–32** `steps`, each an `http` step with no modifier besides `name` / `from`, no `status`, and no `timeout`; no two saves naming one variable; `statusCounts`, when set, sums to the number of steps (BE-0522) | `scenario/models/steps/parallel.py` |
 | `HttpRequest` | `saveStatus` and `saveBody` name different variables (BE-0522) | `scenario/models/actions/http_request.py` |
+| `Websocket` | `url` starts with `ws://` or `wss://` (a `${...}` token may supply the scheme); `until` and `timeout` mandatory, `timeout` **> 0** and **≤ 300**; each `send` entry holds **exactly one** of `text` / `json` / `file`; `until` holds **exactly one** of `json` (a non-empty list of conditions, each `path` plus **exactly one** of `equals` / `in`) or `text` (**exactly one** of `contains` / `matches`, a valid pattern) (BE-0533) | `scenario/models/actions/websocket.py` |
 | `CountOp` (`event.count`) | **exactly one** of `equals` / `atLeast` / `atMost` | `scenario/models/assertions.py` |
 | `Assertion.requestSequence` | **≥ 1** item | `scenario/models/assertions.py` |
 | `Trigger` (`capturePolicy[].on`) | **exactly one** of `action` / `event` / `result`; `idMatches` only **with** `action` | `scenario/models/evidence.py` |

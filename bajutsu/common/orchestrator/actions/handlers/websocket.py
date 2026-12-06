@@ -24,13 +24,14 @@ from typing import Any
 from bajutsu.common.assertions.dict_match import json_text
 from bajutsu.common.cancellation import CancelSource, RunCancelled, not_cancelled
 from bajutsu.common.drivers import base
+from bajutsu.common.orchestrator.actions._registry import _handler
 from bajutsu.common.orchestrator.actions.handlers.http import (
     _MIN_DERIVED_BODY,
     _escaped_pattern,
     _operand_text,
 )
 from bajutsu.common.orchestrator.types import Clock, DerivedSecrets, RealClock
-from bajutsu.common.scenario import Websocket, WebsocketUntil
+from bajutsu.common.scenario import Step, Websocket, WebsocketUntil
 from bajutsu.common.scenario.interp import find_tokens, interpolate
 from bajutsu.common.scenario.json_path import (
     JsonPathError,
@@ -467,3 +468,12 @@ def _do_websocket(
                 conn.close()
         if on_exchange is not None:
             on_exchange(exchange.entries)
+
+
+@_handler("websocket")
+def _do_websocket_action(
+    _d: object, step: Step, _r: object, _c: object, bindings: dict[str, str] | None
+) -> None:
+    """The `_do_action` path (the REPL), which has no run loop: it waits on the real clock."""
+    assert step.websocket is not None
+    _do_websocket(step.websocket, bindings)
