@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0536") |
-| Implementing PR | [#2719](https://github.com/bajutsu-e2e/bajutsu/pull/2719) (unit 1), [#2731](https://github.com/bajutsu-e2e/bajutsu/pull/2731) (units 2-6) |
+| Implementing PR | [#2719](https://github.com/bajutsu-e2e/bajutsu/pull/2719) (unit 1), [#2731](https://github.com/bajutsu-e2e/bajutsu/pull/2731) (units 2-6), [#2766](https://github.com/bajutsu-e2e/bajutsu/pull/2766) (WebKit) |
 | Topic | Verification & coverage |
 <!-- /BE-METADATA -->
 
@@ -452,6 +452,7 @@ Log:
 
 - [#2719](https://github.com/bajutsu-e2e/bajutsu/pull/2719) — Unit 1: `fullPage` on `visual` and the `fullPageScreenshot` token. No backend advertises the token yet, so the preflight, the multi-kind `run` check, the `hooks.interrupts` config check, and an evaluation-time backstop refuse `fullPage: true` until the Capture unit lands.
 - [#2731](https://github.com/bajutsu-e2e/bajutsu/pull/2731) — Units 2–6: the opt-in `FullPageCaptureProvider` and the Playwright capture with retakes, the element tree mapped into image pixels, per-mode capture in `VisualContext`, the pixel budgets, the inner-scroll rule, tests, and docs. Chromium is the one measured engine, so `FULL_PAGE_SCREENSHOT_KINDS` lists `chromium` only; measuring Firefox and WebKit stays open.
+- [#2766](https://github.com/bajutsu-e2e/bajutsu/pull/2766) — WebKit: ran the relayout, lazy-load, placement, and horizontal-axis fixture on WebKit. It passed, so `FULL_PAGE_SCREENSHOT_KINDS` lists `chromium` and `webkit`, and `web-e2e.yml` installs WebKit. Firefox could not launch in the sandboxed measuring session, so its measurement stays open.
 
 ## References
 
