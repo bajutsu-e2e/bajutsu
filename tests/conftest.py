@@ -37,8 +37,14 @@ def pytest_xdist_make_scheduler(config: pytest.Config, log: object) -> object:
 
     The suite mixes a few multi-second tests (subprocess wrappers, bounded-retry waits) with
     thousands of millisecond ones, so xdist's default `load` leaves workers idle behind a straggler.
-    Chosen here rather than via `--dist worksteal` in `addopts`, which `-n0` does not override.
+    Chosen here rather than via `--dist worksteal` in `addopts`, which `-n0` does not override. An
+    explicit `--dist` on the command line (or any mode other than the coerced `load`) still wins:
+    this hook is `firstresult`, so returning `None` falls through to xdist's own scheduler choice.
     """
+    if config.option.dist != "load" or any(
+        arg.startswith("--dist") for arg in config.invocation_params.args
+    ):
+        return None
     from xdist.scheduler import WorkStealingScheduling  # type: ignore[import-untyped]
 
     return WorkStealingScheduling(config, log)
