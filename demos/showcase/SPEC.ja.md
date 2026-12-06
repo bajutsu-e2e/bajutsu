@@ -109,6 +109,7 @@ Views のレーンが実行しないシナリオは、ドット形の id だけ�
 | `SHOWCASE_API_URL` | カタログ GET（`/horses`）の base URL | `https://example.com` |
 | `SHOWCASE_HTTP_BASE` | エコー用 POST/DELETE エンドポイントの base | `https://httpbin.org` |
 | `SHOWCASE_BROWSER_URL` | アプリ内ブラウザが開くページ（§5.4） | `https://example.com` |
+| `SHOWCASE_MOTION` | タブ UI を、操作対象から離れたノードが動き続ける画面に差し替える（§5.4。Android Compose のみ） | 未設定 |
 | `SHOWCASE_SAVED_NOTE` | タブ UI を永続化される保存メモ画面に差し替える（§5.6。SwiftUI と Compose のみ） | 未設定 |
 
 > **認証ゲートはありません**。アプリは起動直後からタブ UI に入り、つねに Stable タブに着地します。
@@ -273,6 +274,17 @@ Android の Compose 版と Views 版も同じ画面を持ちます（BE-0548）�
 `signin.value` を `signedIn` にして `signin.signedIn` を表示します。伏せ字の欄は値が点にしか見えないので、
 Android 版だけに次の要素を足しています。`text_entry_password_android.yaml` が駆動します。
 - `signin.passwordLength`：パスワード欄が保持する文字数
+
+**Motion**（`SHOWCASE_MOTION`、Android Compose のみ）：タップ対象を 1 つと、左右に動き続けるノードを 1 つ
+持つ画面です（BE-0550）。ノードは画面が表示されている間、止まりません。動くノードはレイアウト上の bounds が変わります。
+しかもタップ対象から離れた位置にあります。そのため、対象の周辺が静止していても、画面全体を比べる settle は
+一致する 2 回の読み取りを得られません。Android ドライバの、対象に絞った settle の終了条件を計測するために
+あります。`SHOWCASE_SIGNIN` と同じく起動環境で画面を差し替えるので、ほかのシナリオが操作するタブ UI は
+変わりません。`tap_with_motion_android.yaml` が操作します。
+- `motion.target`：シナリオがタップするボタン
+- `motion.count`：タップが届いた回数
+- `motion.ticker`：動き続けるノード
+- `motion.sweeps`：ティッカーが端から端まで動いた回数。ミラーされる値は 2 で頭打ちにし（表示テキストは実際の回数のまま）、`wait` が取りこぼさないようにする。端末のアニメーション倍率ではなくフレームクロックに従うので、アニメーションを無効にした端末でも動きの証拠になる
 
 **System**：ペーストボードの往復で、バックエンドのアプリ内クエリでは本来観測できない状態をミラーします。
 このアプリ自身が書いた値は黙って読み戻せます。別プロセスが仕込んだペーストボードを読むと iOS のペースト同意
