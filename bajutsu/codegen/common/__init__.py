@@ -39,6 +39,7 @@ from ._functions import (
     sleep_comment,
     sleep_ms,
     totp_todo,
+    websocket_todo,
 )
 from .cleanup_emission import CleanupEmission
 from .code_generator import CodeGenerator
@@ -66,4 +67,5 @@ __all__ = [
     "sleep_comment",
     "sleep_ms",
     "totp_todo",
+    "websocket_todo",
 ]
