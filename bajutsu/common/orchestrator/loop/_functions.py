@@ -124,7 +124,16 @@ _SLEEP_SLICE = 0.25
 # them. Any other (tree-derived) kind — value / label / exists / count / state / golden, and any
 # future UI kind — keeps the wait, which is the read-race this poll exists to close.
 _READ_ONCE_KINDS = frozenset(
-    {"clipboard", "visual", "request", "responseSchema", "requestSequence", "event", "var"}
+    {
+        "clipboard",
+        "visual",
+        "request",
+        "responseSchema",
+        "requestSequence",
+        "event",
+        "var",
+        "streamEvents",
+    }
 )
 
 # Mid-wait TipKit dismisses allowed within one step, for the same reason as the two ceilings above.

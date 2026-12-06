@@ -19,6 +19,7 @@ from .gone import Gone
 from .request_match import RequestMatch
 from .response_schema_match import ResponseSchemaMatch
 from .selector_region import SelectorRegion
+from .stream_events_match import StreamEventsMatch
 from .text_match import TextMatch
 from .var_match import VarJson, VarMatch
 from .visual_match import VisualMatch
@@ -39,6 +40,7 @@ __all__ = [
     "RequestMatch",
     "ResponseSchemaMatch",
     "SelectorRegion",
+    "StreamEventsMatch",
     "TextMatch",
     "VarJson",
     "VarMatch",

@@ -46,6 +46,9 @@ class Parallel(_Model):
                     raise ValueError(f"{where}: {alias} is not supported inside parallel")
             if http.timeout is not None:
                 raise ValueError(f"{where}: timeout is not supported inside parallel")
+            if http.stream is not None:
+                # The parallel handler sends its children itself and reads each body whole.
+                raise ValueError(f"{where}: stream is not supported inside parallel")
             if http.request_timeout is not None:
                 raise ValueError(
                     f"{where}: requestTimeout is not supported inside parallel; each child keeps "

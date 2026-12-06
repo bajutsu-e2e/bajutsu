@@ -1631,6 +1631,11 @@ class _StepRunner:
                     self.state.bindings,
                     self.state.derived,
                     completed=outcome.ok,
+                    events=(
+                        exchanges.latest_stream(self.cfg.phase, idx)
+                        if exchanges is not None
+                        else None
+                    ),
                 )
 
             # Evidence only, recorded whatever the verdict: `ok` and `reason` never see it, so a

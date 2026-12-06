@@ -10,6 +10,7 @@ from pydantic import Field, PrivateAttr, model_validator
 from bajutsu.common.scenario.models._base import _Model
 
 from .http_condition import HttpCondition
+from .http_stream import HttpStream, SaveEventData
 
 _EXTRACT_BODY_REMOVED = (
     "http: extractBody was removed (BE-0516). Keep the response with `saveBody: <name>`, then add "
@@ -76,6 +77,10 @@ class HttpRequest(_Model):
 
     The body takes one of three forms (BE-0535): ``body``, text sent as UTF-8; ``bodyFile``, one
     fixture file's bytes sent unchanged; or ``multipart``, a form of text and file parts.
+
+    ``stream`` (BE-0540) reads a Server-Sent Events response as events instead of one body.
+    ``saveEvents`` keeps the parsed list under a name for the `streamEvents` assertion and the run's
+    `events.json`, and ``saveEventData`` stores one event's `data` in a variable.
     """
 
     method: str = "GET"
@@ -96,6 +101,9 @@ class HttpRequest(_Model):
     )
     save_body: str | None = Field(default=None, alias="saveBody")
     save_status: str | None = Field(default=None, alias="saveStatus")
+    stream: HttpStream | None = None
+    save_events: str | None = Field(default=None, min_length=1, alias="saveEvents")
+    save_event_data: SaveEventData | None = Field(default=None, alias="saveEventData")
     # Set by the fixture resolver at load (`scenario/fixture_refs.py`); never serialized.
     _resolved_body_file: Path | None = PrivateAttr(default=None)
 
@@ -195,5 +203,50 @@ class HttpRequest(_Model):
             raise ValueError(
                 f"http: saveStatus and saveBody must name different variables, both are "
                 f"{self.save_status!r}"
+            )
+        data = self.save_event_data
+        if data is not None and self.save_status == data.var:
+            raise ValueError(
+                f"http: saveStatus and saveEventData must name different variables, both are "
+                f"{data.var!r}"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _check_stream(self) -> HttpRequest:
+        if self.stream is None:
+            named = [
+                k
+                for k, v in (
+                    ("saveEvents", self.save_events),
+                    ("saveEventData", self.save_event_data),
+                )
+                if v is not None
+            ]
+            if named:
+                raise ValueError(f"http: {', '.join(named)} requires a stream block")
+            return self
+        # `timeout` is the repeating status wait of BE-0515, and a stream cannot be sent twice;
+        # `saveBody` has no single value to keep once the body is a sequence of events.
+        refused = [
+            k
+            for k, v in (
+                ("timeout", self.timeout),
+                ("requestTimeout", self.request_timeout),
+                ("saveBody", self.save_body),
+            )
+            if v is not None
+        ]
+        if refused:
+            raise ValueError(
+                f"http: a stream block cannot go with {', '.join(refused)}; stream.timeout bounds "
+                "the whole step"
+            )
+        outside = [c for c in self.status_codes or [] if not 200 <= c < 300]
+        if outside:
+            # A refused request has no events to read; a plain `http` step covers it.
+            raise ValueError(
+                f"http: a stream block takes only 2xx statuses, got {outside}; check a refused "
+                "request with an http step without stream"
             )
         return self

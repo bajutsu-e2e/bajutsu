@@ -32,6 +32,7 @@ from bajutsu.common.scenario.models.steps import (
 from ._group_nesting import _check_no_nested_group
 from ._navigate_urls import _check_navigate_urls
 from ._open_urls import _check_open_urls
+from ._stream_names import _check_stream_names
 from ._targets import _check_target_requirements, _expand_target_groups
 from .preconditions import Preconditions
 from .scenario_hooks import ScenarioHooks
@@ -292,4 +293,9 @@ class Scenario(_Model):
     @model_validator(mode="after")
     def _open_urls(self) -> Self:
         _check_open_urls(self)
+        return self
+
+    @model_validator(mode="after")
+    def _stream_names(self) -> Self:
+        _check_stream_names(self)
         return self

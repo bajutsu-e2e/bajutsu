@@ -2210,6 +2210,91 @@ attempt number, the last status, and the condition as authored. At the deadline 
 status, the attempt count, and why the last body missed `until`. Open the step's exchange in the run
 report to see the job state.
 
+#### Reading a Server-Sent Events stream with `stream`
+
+A `stream` block reads a Server-Sent Events (SSE) response as a list of events.
+It replaces the single body read
+([BE-0540](../roadmaps/BE-0540-http-sse-stream-events/BE-0540-http-sse-stream-events.md)). An SSE
+response is a `text/event-stream` body that the server keeps open and fills with events. Chat
+replies from a generative-AI API and progress feeds for long jobs often take this form.
+
+```yaml
+- http:
+    method: POST
+    url: https://api.example.test/v1/stream
+    headers: { Content-Type: application/json, Accept: text/event-stream }
+    body: '{"message":"hello"}'
+    stream:
+      kind: sse
+      until: { event: done }
+      idleTimeout: 90
+      timeout: 600
+    saveEvents: chat
+    saveEventData: { event: done, which: last, var: finalData }
+```
+
+| Key | Meaning |
+|---|---|
+| `kind` | The stream protocol. `sse` is the one value today |
+| `timeout` | Required. The limit, in seconds, on the whole step |
+| `idleTimeout` | The longest gap, in seconds, between two chunks. Defaults to `timeout` |
+| `until` | The event that ends the read, by `event` name, by whole `data` text, or both |
+| `maxEvents` / `maxBytes` | Caps on the event count and the bytes received. Defaults: 10,000 events and 16 MiB |
+| `saveEvents` | Keeps the event list under a name, for the `streamEvents` assertion and `events.json` |
+| `saveEventData` | Stores the `data` of the `first` or `last` event of one name in `${vars.<var>}` |
+
+The step sends the request once and reads the stream as events. A blank line ends an event. The
+reader keeps the `event`, `data`, and `id` fields, and joins consecutive `data` lines with a newline.
+An event with no `event` field gets the name `message`. The reader drops comment lines and the
+`retry` field. It never reconnects, so it never sends `Last-Event-ID`.
+
+The step passes in two cases:
+
+- The `until` event arrives. The reader then closes the connection.
+- The server closes the stream, and the step sets no `until`.
+
+Every other ending fails the step:
+
+| Cause | Message |
+|---|---|
+| The server closes the stream before the `until` event | "the stream ended before `done`" |
+| No bytes arrive for `idleTimeout` seconds | "no bytes arrived for …" |
+| The whole read outlasts `timeout` | "the stream did not end within its timeout" |
+| The events or bytes cross `maxEvents` or `maxBytes` | "the stream crossed maxEvents" |
+| The status does not match | "expected status …", read before any event |
+| The media type is not `text/event-stream` | "expected media type …", read before any event |
+
+A stream accepts a 2xx status alone. With `status` omitted, a status outside 2xx fails the step.
+A plain `http` step skips that check, but a stream must never parse an error body as events. A
+comment line such as
+`: keepalive` resets the idle limit but not `timeout`. The media-type match ignores case and
+parameters, so `text/event-stream; charset=utf-8` passes. A cancelled run leaves the read within
+about a second.
+
+`until: { data: "[DONE]" }` matches an event whose whole `data` equals the text. Such an event
+marks the end and carries no content. `saveEventData` and the `monotonic` check skip it. An `until` with
+`event` alone skips nothing. `saveEventData` fails the step when no event of its name arrived.
+
+`saveEvents` writes the list to the scenario's `events.json`, beside `network.json`. Each entry holds
+these fields:
+
+- the position
+- the event name, `id`, and `data`
+- the offset in milliseconds from the request start
+
+
+The file goes through the same masking as `network.json`. A step that stops mid-read still saves the
+events that arrived up to that point. A response refused on its status or media type saves nothing.
+
+Two steps that can both write one `saveEvents` name stop the scenario from loading. A pair split
+across the `then` and `else` of one `if` step is exempt, since a run takes one branch.
+The runner checks a name holding `${...}` once it substitutes the name. A second write at run time
+fails the step, since an overwrite would drop the earlier list. An `http` step inside `forEach` thus needs a name such as `chat-${vars.item}`.
+
+On the same step, a `stream` block refuses `timeout`, `requestTimeout`, and `saveBody`. It also
+refuses a `status` outside 2xx. A `parallel` step refuses a child with a `stream` block. `saveEvents` and
+`saveEventData` need a `stream` block.
+
 ### `parallel` (send requests at the same time)
 
 Some defects appear when two requests meet, such as a double-submitted order. A `parallel` step
@@ -3322,6 +3407,50 @@ expect:
 > rather than guessing). Dictionary values support `${vars.*}` / `${secrets.*}` tokens like the rest
 > of the DSL. Write a top-level `body` key that starts with `$` as `$$`, since a single `$` marks an
 > operator.
+
+### `streamEvents` (events of a saved stream)
+
+`streamEvents` checks a list of events that an `http` step saved with `saveEvents`
+([BE-0540](../roadmaps/BE-0540-http-sse-stream-events/BE-0540-http-sse-stream-events.md)).
+[Reading a Server-Sent Events stream with `stream`](#reading-a-server-sent-events-stream-with-stream)
+covers the step. Every check reads the saved list in memory, unmasked, and nothing else. One list
+thus always gives one verdict. The name differs from `event`, which checks an analytics event the app
+sent.
+
+| Field | Check |
+|---|---|
+| `from` | Required. The `saveEvents` name to read |
+| `include` / `exclude` | Event names that must, or must not, appear |
+| `order` | Names to find as a subsequence: each after the match for the one before. Other events may sit between them |
+| `count` | Exactly one of `equals` / `atLeast` / `atMost`. Counts every event, or those of `name` |
+| `name` | Scopes `count` and `monotonic` to events of that name |
+| `monotonic` | A JSON path into each checked event's `data`. The number there must rise strictly |
+
+```yaml
+- assert:
+    - streamEvents: { from: chat, include: [done], exclude: [error], order: [start, done] }
+    - streamEvents: { from: chat, name: result, count: { atLeast: 1 } }
+    - streamEvents: { from: chat, name: delta, monotonic: seq }
+```
+
+`monotonic` uses the path grammar of [`parseJson`](#parsejson-read-values-out-of-json-text). It
+skips the end marker that an `until` on `data` matched. It does not pass in these cases:
+
+- A checked event's `data` is not JSON.
+- A checked event lacks the key.
+- The value at the key is not a number.
+- The list holds no event to check, so a misspelled `name` cannot pass by matching nothing.
+
+A check that does not pass names, in its reason, the position of the event at fault. That position
+matches the event's entry in `events.json`. An `order` check that does not pass names the first listed name with
+no match. A reason never quotes an event's `data`.
+A `from` name that no step saved fails the check.
+
+The scenario fails to load when a `streamEvents` check tests nothing:
+
+- It sets `from` alone.
+- It sets `name` without `count` or `monotonic`.
+- It sets an empty `include`, `exclude`, or `order` list.
 
 ### `requestSequence` (ordered requests)
 

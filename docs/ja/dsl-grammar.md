@@ -96,6 +96,7 @@ graph LR
   AS -->|count| CM["CountMatch"]
   AS -->|"request·requestSequence·<br/>responseSchema"| RM
   AS -->|event| EM["EventMatch"]
+  AS -->|streamEvents| SEM["StreamEventsMatch"]
   TM --> SEL
   CM --> SEL
 
@@ -284,7 +285,7 @@ Action    ::=
   | { relaunch:    { env?: map(string,string), args?: list(string) } }
   | { setLocation: { lat: number, lon: number } }
   | { push:        { payload: map(string,any) } }          # APNs ペイロード 例 {aps:{alert:"…"}}。`aps` オブジェクトが必須、`aps.alert` は文字列か {title?: string, body?: string}、既定の json.dumps テキストで 4,096 バイト以内（BE-0498）
-  | { http:        { method?: string, url: string, headers?: map(string,string), body?: string, status?: integer | list(integer), timeout?: number, until?: HttpCondition, failOn?: HttpCondition, interval?: number, requestTimeout?: number, saveBody?: string, saveStatus?: string } }  # method 既定 GET; saveBody / saveStatus → vars.<name>。status は 1 つのコード、または許容するコードの空でないリスト（各 100〜599、BE-0541）。timeout は status が返る、または until が成り立つまで繰り返す（BE-0515、BE-0534）。HttpCondition は { bodyMatches: string } | { json: { path: string, equals | in | matches } }。interval は 0.5〜60、requestTimeout は 1〜300（いずれも秒）
+  | { http:        { method?: string, url: string, headers?: map(string,string), body?: string, status?: integer | list(integer), timeout?: number, until?: HttpCondition, failOn?: HttpCondition, interval?: number, requestTimeout?: number, saveBody?: string, saveStatus?: string, stream?: HttpStream, saveEvents?: string, saveEventData?: SaveEventData } }  # method 既定 GET; saveBody / saveStatus → vars.<name>。status は 1 つのコード、または許容するコードの空でないリスト（各 100〜599、BE-0541）。timeout は status が返る、または until が成り立つまで繰り返す（BE-0515、BE-0534）。HttpCondition は { bodyMatches: string } | { json: { path: string, equals | in | matches } }。interval は 0.5〜60、requestTimeout は 1〜300（いずれも秒）。HttpStream は { kind: "sse", timeout: number, idleTimeout?: number, until?: { event?: string, data?: string }, maxEvents?: integer, maxBytes?: integer }、SaveEventData は { event: string, which: "first" | "last", var: string }（BE-0540）
   | { totp:        { secret: string, into?: { var: string }, name?: string, minRemaining?: integer } }  # RFC 6238 OTP → vars.<var>（secret は base32）。name は otp 向けにシークレットを登録する（into と name の少なくとも一方が必要）。minRemaining は 1〜30（into が必要）で、残りがそれ未満なら次の 30 秒ウィンドウを待つ（BE-0474）
   | { otp:         { from: string, into: { var: string }, minRemaining?: integer } }  # totp ステップが from の名前で登録したジェネレータの現在のコード → vars.<var>。minRemaining は totp と同じ
   | { email:       { match: { to?: string, subject?: string, subjectMatches?: string }, extract: { var: string, bodyMatches: string }, timeout: number } }  # メールボックスをポーリング → vars.<var>
@@ -410,6 +411,7 @@ Assertion ::=
   | { responseSchema: <ResponseSchemaMatch> }   # 取得したレスポンスボディを JSON Schema で検証する（BE-0048）
   | { visual:   <VisualMatch> }
   | { var:      <VarMatch> }         # 先行ステップが書いた変数のテキスト。デバイス不要（BE-0541）
+  | { streamEvents: <StreamEventsMatch> }   # http ステップの stream ブロックが保存したイベント。デバイス不要（BE-0540）
   | { clipboard: <ClipboardMatch> }   # デバイスのクリップボードの読み戻し（simctl pbpaste、Android は BajutsuAndroid）
   | { attribute: <AttributeMatch> }   # 1 つの要素の HTML 属性を必要なときに読み取る（web のみ。BE-0466）
   | { golden:   <GoldenMatch> }       # 実行中の要素ツリーを記録済みの golden ファイルと比較する（BE-0006）
@@ -420,6 +422,8 @@ CountOp    ::= ( {equals:integer} | {atLeast:integer} | {atMost:integer} )   # �
 VarMatch ::= { name: string } & ( {contains:list(string)} | {excludes:list(string)} | {matches:string} | {json:<VarJson>} ) を 1 つ以上
              & { normalize?: "none" | "casefold" | "nfkc" | list("nfkc" | "casefold") }   # nfkc が先に働く。normalize だけでは何も検証しない
 VarJson  ::= { path: string } & ( {equals:scalar} | {exists:true} | {notExists:true} | {matches:string} )   # ちょうど 1 つ。equals は null 不可
+StreamEventsMatch ::= { from: string } & ( {include:list(string)} | {exclude:list(string)} | {order:list(string)} | {count:<CountOp>} | {monotonic:string} ) を 1 つ以上
+                      & { name?: string }   # name は count / monotonic の対象を絞る。monotonic は parseJson のパス
 
 ClipboardMatch ::= ( {equals:string} | {matches:string} )   # ちょうど 1 つ。matches は正規表現
 AttributeMatch ::= { sel: <Selector>, name: string }   # name は正しい HTML 属性名。小文字に変換しない
@@ -537,6 +541,8 @@ MockResponse ::= { status?: integer, headers?: map(string,string), body?: string
 | `EventMatch`（`event`） | `method`/`url`/`urlMatches`/`path`/`pathMatches`/`query`/`body` の **1 つ以上** | `scenario/models/assertions.py` |
 | `Parallel` | `steps` は **2〜32** 個で、すべて `http` ステップ。子の修飾子は `name` / `from` だけで、`status` と `timeout` は不可。同じ変数への保存は不可。`statusCounts` を指定した場合は合計がステップ数と一致（BE-0522） | `scenario/models/steps/parallel.py` |
 | `HttpRequest` | `saveStatus` と `saveBody` は別の変数名（BE-0522） | `scenario/models/actions/http_request.py` |
+| `HttpRequest.stream` | `timeout` は必須。同じステップの `timeout` / `requestTimeout` / `saveBody` と 2xx 以外の `status` は不可。`until` は `event` か `data` が必要。`saveEvents` / `saveEventData` は `stream` が必要。`saveEventData.which` は必須。`parallel` の中では不可。`if` の 2 つの分岐に分かれる場合を除き、見えている 2 つのステップが同じ `saveEvents` の名前を使うことは不可（BE-0540） | `scenario/models/actions/http_stream.py`, `scenario/models/actions/http_request.py`, `scenario/models/steps/parallel.py`, `scenario/models/scenario/_stream_names.py` |
+| `StreamEventsMatch`（`streamEvents`） | `from` と、`include` / `exclude` / `order` / `count` / `monotonic` の **1 つ以上**。リストは空でないこと。`name` は `count` か `monotonic` と併用する場合だけ | `scenario/models/assertions/stream_events_match.py` |
 | `CountOp`（`event.count`） | `equals` / `atLeast` / `atMost` の **ちょうど 1 つ** | `scenario/models/assertions.py` |
 | `Assertion.requestSequence` | **1 件以上** | `scenario/models/assertions.py` |
 | `Trigger`（`capturePolicy[].on`） | `action` / `event` / `result` の **ちょうど 1 つ**。`idMatches` は `action` と **併用時のみ** | `scenario/models/evidence.py` |
