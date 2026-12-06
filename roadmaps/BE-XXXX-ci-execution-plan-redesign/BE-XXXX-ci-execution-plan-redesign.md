@@ -65,18 +65,19 @@ in-flight run. A running Swift analysis is no exception.
 A paths filter inside the jobs cannot change that. It would also skip the Swift job on the run
 that did the cancelling.
 
-The `analyze-swift` job moves to its own workflow, `codeql-swift.yml`. That workflow gets its own
-concurrency group per event. It runs on a push to `main` that touches Swift paths.
-It also runs on the weekly schedule and on `workflow_dispatch`.
+The `analyze-swift` job moves from `codeql.yml` to its own workflow, `codeql-swift.yml`.
+That workflow gets its own concurrency group per event. It runs on a push to `main` that touches
+Swift paths. It also runs on the weekly schedule and on `workflow_dispatch`.
 A workflow-level `paths` filter stops a non-Swift merge from starting the workflow.
 Such a merge cancels nothing.
+
+`codeql.yml` keeps a Swift job for `pull_request` and `merge_group` events alone.
+Its condition drops the clause that ran the job on every other event.
+Each weekly run, push, or dispatch starts one Swift analysis, in `codeql-swift.yml`. The required `CodeQL` check keeps its name and meaning.
 
 A later Swift-touching merge cancels an older Swift run and analyses the newest commit.
 The weekly run guarantees a completed Swift baseline.
 The cost is at most one macOS slot, and arises on a merge that touches Swift paths.
-
-`codeql.yml` keeps `analyze-swift` for pull requests. The required `CodeQL` check keeps its name and meaning.
-On a push, `codeql.yml` skips that job.
 
 ### 2. Split each on-device workflow into a gate tier and a signal tier
 
