@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0518") |
-| Implementing PR | [#2611](https://github.com/bajutsu-e2e/bajutsu/pull/2611) (units 1–2), [#2736](https://github.com/bajutsu-e2e/bajutsu/pull/2736) (unit 3), [#2741](https://github.com/bajutsu-e2e/bajutsu/pull/2741) (unit 5) |
+| Implementing PR | [#2611](https://github.com/bajutsu-e2e/bajutsu/pull/2611) (units 1–2), [#2736](https://github.com/bajutsu-e2e/bajutsu/pull/2736) (unit 3), [#2741](https://github.com/bajutsu-e2e/bajutsu/pull/2741) (unit 5), [#2772](https://github.com/bajutsu-e2e/bajutsu/pull/2772) (unit 4) |
 | Topic | Platform support |
 | Related | [BE-0467](../BE-0467-environment-specific-settings/BE-0467-environment-specific-settings.md), [BE-0468](../BE-0468-runson-family-and-any-of/BE-0468-runson-family-and-any-of.md), [BE-0481](../BE-0481-android-device-set-location/BE-0481-android-device-set-location.md) |
 <!-- /BE-METADATA -->
@@ -273,7 +273,7 @@ Log:
   recheck still reads the file alone. No job requires the `route:` token yet — unit 4 adds the
   dispatch side — so until it lands this change cannot strand a queued job.
 
-- 2026-12-06 — Unit 4 landed. Every iOS and Android job now requires `route:<route>`, even one
+- 2026-12-06 — Unit 4 landed ([#2772](https://github.com/bajutsu-e2e/bajutsu/pull/2772)). Every iOS and Android job now requires `route:<route>`, even one
   with no capability or setting. A list-kind job needs the tokens of every listed route. A
   `kind: any` job needs one `routeset:` token per scenario and target pair: it lists the whole token
   set of each candidate route, and a worker meets it by holding every token of one of them, so a
