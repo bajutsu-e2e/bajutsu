@@ -278,7 +278,7 @@ convention = "google"
 # `ANTHROPIC_API_KEY` happens to be set.
 addopts = "-n auto -m 'not web and not ondevice and not live and not postgres and not mcp_wire and not roadmap_dates'"
 markers = [
-    "web: browser-driven test requiring the Playwright web extra + a Chromium binary (web CI only)",
+    "web: browser-driven test requiring the Playwright web extra + a browser binary: Chromium, plus WebKit for the full-page capture fixture (web CI only)",
     "ondevice: iOS Simulator test requiring a booted device + the showcase app (E2E workflow only)",
     "live: real-model smoke test firing a billable network model call (opt-in only, `-m live`)",
     "postgres: DB test run against a real Postgres service container (serve-db.yml lane only)",

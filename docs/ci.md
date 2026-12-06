@@ -56,7 +56,7 @@ The `mcp_wire` marker keeps the suite out of the fast gate (pyproject `addopts` 
 
 ### `web-e2e.yml`: the web (Playwright) backend lane
 
-This workflow is the **web (Playwright) backend** lane (BE-0279). It runs six jobs against a headless Chromium:
+This workflow is the **web (Playwright) backend** lane (BE-0279). It runs six jobs against headless browsers, Chromium throughout plus WebKit for the full-page capture fixture:
 
 - **smoke (playwright)** runs the `demos/web` scenarios (`make -C demos/web e2e`).
 - **dogfood (serve UI)** drives Bajutsu's own serve web app (BE-0058).

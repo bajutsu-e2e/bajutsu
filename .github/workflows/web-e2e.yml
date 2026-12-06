@@ -186,12 +186,13 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('uv.lock') }}
+          # Own key: this job needs WebKit too, and the shared key is written by a Chromium-only job.
+          key: playwright-${{ runner.os }}-webkit-${{ hashFiles('uv.lock') }}
           restore-keys: |
-            playwright-${{ runner.os }}-
+            playwright-${{ runner.os }}-webkit-
 
-      - name: Install the web backend + test tooling (Playwright + Chromium + pytest)
-        run: uv sync --extra web --group dev && uv run --no-sync playwright install --with-deps chromium
+      - name: Install the web backend + test tooling (Playwright + Chromium + WebKit + pytest)
+        run: uv sync --extra web --group dev && uv run --no-sync playwright install --with-deps chromium webkit
 
       # `-m web` overrides the default `-m 'not web'` (pyproject addopts) so the browser-driven
       # conformance suite — deselected everywhere else — actually runs here. `-n0` overrides the
@@ -224,9 +225,6 @@ jobs:
       # which browser kinds keep `fullPageScreenshot`, and the page reads the verdict is built from.
       # Only a real engine can answer either; same `-m web -n0` reasoning as above. Chromium and WebKit
       # are the measured engines the kind table lists; Firefox joins once it has been measured.
-      - name: Install WebKit for the full-page capture fixture
-        run: uv run --no-sync playwright install --with-deps webkit
-
       - name: full-page capture (Playwright)
         run: uv run --no-sync pytest tests/test_full_page_web.py -m web -n0
 
