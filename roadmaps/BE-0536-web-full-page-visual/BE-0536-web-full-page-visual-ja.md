@@ -413,7 +413,8 @@ Playwright の codegen は、現状ではすべての `visual` assertion に対�
 - [x] テスト
 - [x] テスト（境界の場合）
 - [x] ドキュメント
-- [ ] Firefox と WebKit を計測し、種別の表に加える（この項目の最初の全体実装では Chromium だけを計測したため、`FULL_PAGE_SCREENSHOT_KINDS` は `chromium` だけを挙げ、`web-e2e.yml` も Chromium だけをインストールします）
+- [x] WebKit を計測し、種別の表に加える
+- [ ] Firefox を計測し、種別の表に加える（ほかの 2 つを計測したサンドボックス内のセッションでは起動できなかったため、`FULL_PAGE_SCREENSHOT_KINDS` に `firefox` はありません）
 
 ログ：
 

@@ -91,7 +91,7 @@ The two mobile backends differ in what they support.
 | `openUrl` | hand a URL to the operating system mid-scenario with `openUrl` (iOS and Android; BE-0487) | ✅ | ✅ | — | ✅ |
 | `elementAttribute` | read one HTML attribute of an element for the `attribute` assertion (web only; BE-0466) | — | — | ✅ | ✅ |
 | `cssSelector` | resolve a standard CSS selector against the page for `tap` / `doubleTap` / `longPress` (web only; BE-0525) | — | — | ✅ | — |
-| `fullPageScreenshot` | capture the whole scrollable page for a `visual` assertion with `fullPage: true` (web only, narrowed per browser kind; BE-0536). The web backend declares it so a `fullPage` job reaches a worker, and keeps it per run only on `chromium`, the one kind whose full-page capture the relayout and lazy-load fixture measured | — | — | ✅ | — |
+| `fullPageScreenshot` | capture the whole scrollable page for a `visual` assertion with `fullPage: true` (web only, narrowed per browser kind; BE-0536). The web backend declares it so a `fullPage` job reaches a worker, and keeps it per run only on `chromium` and `webkit`, the kinds whose full-page capture the relayout and lazy-load fixture measured | — | — | ✅ | — |
 | `handleSystemAlert` | tap an iOS SpringBoard permission-prompt button natively | ✅ | — | — | ✅ |
 | `resolveAlerts` | answer the policy's system alert inside the request that reads the screen (BE-0461; iOS only) | ✅ | — | — | — |
 | `pickerWheel` | set a wheel-style picker to a named row (an Android `NumberPicker` through the resident server; BE-0480) | ✅ | ✅ | — | ✅ |
@@ -200,7 +200,7 @@ The check gates only the **hard** requirements the capability set cleanly decide
 - A `visual` assertion with `fullPage: true` needs `fullPageScreenshot` (web only; BE-0536).
   The check finds it in the same places as an `attribute` assertion.
   A web target keeps the token only on a browser kind whose full-page capture was measured, which is
-  `chromium` alone today, and `chrome` and `edge` never keep it.
+  `chromium` and `webkit` today, and `chrome` and `edge` never keep it.
   A `serve` job for any other kind reaches a worker that refuses it instead of staying queued.
 - A `css` selector in `tap` / `doubleTap` / `longPress` needs `cssSelector` (web; BE-0525).
   The check follows `web:` and `app:` blocks and `interrupts` recovery steps.

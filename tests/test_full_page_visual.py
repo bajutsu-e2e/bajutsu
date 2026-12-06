@@ -142,9 +142,9 @@ def test_the_route_advertises_the_token_for_every_kind_but_a_run_keeps_it_for_ch
     assert _TOKEN in backends.capabilities_for_route("web")
     for kind in ("chromium", "firefox", "webkit", "chrome", "edge"):
         caps = backends.capabilities_for_run("playwright", _web_eff(f"{{kind: {kind}}}"))
-        assert (_TOKEN in caps) is (kind == "chromium"), kind
+        assert (_TOKEN in caps) is (kind in ("chromium", "webkit")), kind
         refused = bool(capability_preflight.unsupported(_sc(expect=[_FULL]), caps))
-        assert refused is (kind != "chromium"), kind
+        assert refused is (kind not in ("chromium", "webkit")), kind
 
 
 # --- Per browser kind --------------------------------------------------------------------------
@@ -163,8 +163,8 @@ def _web_eff(kind: str) -> Effective:
 
 def test_the_kind_table_lists_only_a_measured_engine_and_never_a_system_build() -> None:
     kinds = PlaywrightDriver.FULL_PAGE_SCREENSHOT_KINDS
-    # Chromium alone has run the relayout and lazy-load fixture (`test_full_page_web.py`).
-    assert kinds == frozenset({"chromium"})
+    # Chromium and WebKit have run the relayout and lazy-load fixture (`test_full_page_web.py`).
+    assert kinds == frozenset({"chromium", "webkit"})
     assert not kinds & {"chrome", "edge"}
 
 

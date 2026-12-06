@@ -222,8 +222,11 @@ jobs:
 
       # The full-page capture (BE-0536): the relayout / lazy-load / placement fixture that decides
       # which browser kinds keep `fullPageScreenshot`, and the page reads the verdict is built from.
-      # Only a real engine can answer either; same `-m web -n0` reasoning as above. Only Chromium is
-      # installed here, so it is the one engine the kind table lists.
+      # Only a real engine can answer either; same `-m web -n0` reasoning as above. Chromium and WebKit
+      # are the measured engines the kind table lists; Firefox joins once it has been measured.
+      - name: Install WebKit for the full-page capture fixture
+        run: uv run --no-sync playwright install --with-deps webkit
+
       - name: full-page capture (Playwright)
         run: uv run --no-sync pytest tests/test_full_page_web.py -m web -n0
 

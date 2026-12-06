@@ -1504,11 +1504,11 @@ class PlaywrightDriver:
 
     # The browser kinds that keep `fullPageScreenshot` (BE-0536), read by `capabilities_for_run` and
     # `capabilities()`; the static `CAPABILITIES` carries the token for the route. An entry needs the relayout and
-    # lazy-load fixture (`tests/test_full_page_web.py`) to show neither on that engine, and only
-    # Chromium has been measured. `firefox` and `webkit` join once their run shows the same; `chrome`
-    # and `edge` never do: they run system builds that update outside Playwright, which nothing
+    # lazy-load fixture (`tests/test_full_page_web.py`) to show neither on that engine. Chromium and
+    # WebKit have been measured. `firefox` joins once its run shows the same; `chrome` and `edge`
+    # never do: they run system builds that update outside Playwright, which nothing
     # measures.
-    FULL_PAGE_SCREENSHOT_KINDS: frozenset[str] = frozenset({"chromium"})
+    FULL_PAGE_SCREENSHOT_KINDS: frozenset[str] = frozenset({"chromium", "webkit"})
 
     # Playwright has a genuine semantic click, native auto-waiting, native network observation +
     # stubbing, and (via CDP touch synthesis) two-finger gestures (BE-0054). Class constant so the

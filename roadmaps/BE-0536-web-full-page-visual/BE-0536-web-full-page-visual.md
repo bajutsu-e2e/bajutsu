@@ -445,7 +445,8 @@ confirms that `fullPage` takes the same path. Codegen never emits a viewport che
 - [x] Tests
 - [x] Tests, boundary cases
 - [x] Documentation
-- [ ] Measure Firefox and WebKit, and add them to the kind table (this item's first full run measured Chromium alone, so `FULL_PAGE_SCREENSHOT_KINDS` lists `chromium` only and `web-e2e.yml` still installs Chromium only)
+- [x] Measure WebKit, and add it to the kind table
+- [ ] Measure Firefox, and add it to the kind table (it could not launch in the sandboxed session that measured the other two, so `FULL_PAGE_SCREENSHOT_KINDS` lacks `firefox`)
 
 Log:
 
