@@ -509,7 +509,9 @@ class _ScenarioRunner:
             ]
         return ignored
 
-    def _lease_targets(self, s: Scenario, launch_scenario: Scenario) -> dict[str, Lease]:
+    def _lease_targets(
+        self, s: Scenario, launch_scenario: Scenario, bindings: Mapping[str, str] | None = None
+    ) -> dict[str, Lease]:
         """One live lease per target *s* declares, brought up before its first step runs.
 
         Pools are acquired in one fixed order — the pool's own actuator, then the target name —
@@ -538,10 +540,14 @@ class _ScenarioRunner:
             for group in sorted(groups, key=lambda g: (self.targets[g[0]].actuator, g[0])):
                 anchor, *joining = reversed(group)
                 pool = self.targets[anchor]
-                lease = pool.lease(pool.eff, launch_scenario)
+                eff, launch = resolve_context_tokens(pool.eff, launch_scenario, bindings)
+                lease = pool.lease(eff, launch)
                 held[anchor] = lease
                 for name in joining:
-                    held[name] = _join(lease, name, self.targets[name].eff, launch_scenario)
+                    member_eff, member_launch = resolve_context_tokens(
+                        self.targets[name].eff, launch_scenario, bindings
+                    )
+                    held[name] = _join(lease, name, member_eff, member_launch)
         except BaseException:
             _release_all(held)
             raise
@@ -1517,14 +1523,14 @@ class _ScenarioRunner:
         driver the report attributes the run to and whose lease the crash-recovery loop judges.
         """
         routed = self._routed(s)
+        # A web context block holds tokens that name a secret or a hook output (BE-0529); they are
+        # substituted into the lease's own copies, so the recorded scenario keeps the token. One rule
+        # serves the single-target and the multi-target path.
+        bindings = self._bindings_with_hooks(hook_outputs)
         if not routed:
-            # A web context block holds tokens that name a secret or a hook output (BE-0529); they are
-            # substituted into the lease's own copies, so the recorded scenario keeps the token.
-            eff, launch = resolve_context_tokens(
-                self.eff, launch_scenario, self._bindings_with_hooks(hook_outputs)
-            )
+            eff, launch = resolve_context_tokens(self.eff, launch_scenario, bindings)
             return self.lease(eff, launch), {}
-        held = self._lease_targets(s, launch_scenario)
+        held = self._lease_targets(s, launch_scenario, bindings)
         primary = held.pop(routed[0])
         return primary, held
 

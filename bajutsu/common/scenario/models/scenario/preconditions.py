@@ -8,9 +8,10 @@ a run happens belongs to the target alone (BE-0469): a scenario names a target t
 from __future__ import annotations
 
 from collections.abc import Callable
+from pathlib import PurePath
 from typing import Any, Literal
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 
 from bajutsu.common.scenario.models._base import _Model
 from bajutsu.common.scenario.models.web_context import WebContext
@@ -124,6 +125,19 @@ class PreconditionsApp(_Model):
     # The web browser context's cookies and storage state (BE-0529), merged over the target's. An
     # explicit `null` drops the target's block, which `model_fields_set` tells apart from unset.
     context: WebContext | None = None
+
+    @field_validator("context")
+    @classmethod
+    def _storage_state_is_relative(cls, v: WebContext | None) -> WebContext | None:
+        # The target's path is rebased and confined with the config; a scenario's resolves later
+        # against the suite, so an absolute path would leave it.
+        if (
+            v is not None
+            and v.storage_state is not None
+            and PurePath(v.storage_state).is_absolute()
+        ):
+            raise ValueError("preconditions.subject.context.storageState must be a relative path")
+        return v
 
 
 class PreconditionsIosDevice(_Model):

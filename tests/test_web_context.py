@@ -197,6 +197,10 @@ class _Context:
         self.page = _Page()
 
     def add_cookies(self, cookies: list[dict[str, Any]]) -> None:
+        for c in cookies:  # Playwright's own contract
+            assert "url" in c or ("domain" in c and "path" in c), (
+                "Cookies should have a url or a domain/path pair"
+            )
         self.cookies.extend(cookies)
 
     def new_page(self) -> _Page:
@@ -240,7 +244,9 @@ def test_a_reset_context_re_applies_the_storage_state_and_cookies() -> None:
     browser = _Browser()
     ctx = WebContext(
         storageState="/s/state.json",
-        cookies=[WebCookie(name="session", value="v", httpOnly=True, sameSite="Lax")],
+        cookies=[
+            WebCookie(name="session", value="v", domain="app.test", httpOnly=True, sameSite="Lax")
+        ],
     )
     drv = _driver(browser, ctx)
     drv.reset_context()
@@ -249,6 +255,7 @@ def test_a_reset_context_re_applies_the_storage_state_and_cookies() -> None:
         {
             "name": "session",
             "value": "v",
+            "domain": "app.test",
             "path": "/",
             "secure": False,
             "httpOnly": True,
@@ -267,7 +274,9 @@ def test_a_context_with_no_block_adds_nothing() -> None:
 
 def test_an_unresolved_token_fails_without_quoting_the_value() -> None:
     browser = _Browser()
-    drv = _driver(browser, WebContext(cookies=[WebCookie(name="s", value="${hooks.x.y}")]))
+    drv = _driver(
+        browser, WebContext(cookies=[WebCookie(name="s", value="${hooks.x.y}", domain="app.test")])
+    )
     with pytest.raises(ValueError, match=r"cookie 's' still holds an unresolved") as exc:
         drv.reset_context()
     assert "hooks.x.y" not in str(exc.value)
@@ -287,3 +296,55 @@ def test_an_unresolved_token_in_a_domain_fails_too() -> None:
     cookie = WebCookie(name="s", value="v", domain="${hooks.a.b}")
     with pytest.raises(ValueError, match="unresolved"):
         _driver(browser, WebContext(cookies=[cookie])).reset_context()
+
+
+# --- Review follow-ups ---
+
+
+def test_the_default_domain_lands_on_the_cookie_itself() -> None:
+    eff = _eff("{cookies: [{name: s, value: v}]}")
+    ctx = resolve_preconditions(eff, _scenario().preconditions).web_context
+    assert ctx is not None
+    assert ctx.cookies[0].domain == "127.0.0.1"
+    over = _scenario("context: {cookies: [{name: t, value: v, domain: other.test}]}")
+    merged = resolve_preconditions(eff, over.preconditions).web_context
+    assert merged is not None
+    assert {c.name: c.domain for c in merged.cookies} == {"s": "127.0.0.1", "t": "other.test"}
+
+
+@pytest.mark.parametrize("domain", ["app.test:8080", "user@app.test"])
+def test_a_domain_with_a_port_or_userinfo_is_not_a_hostname(domain: str) -> None:
+    with pytest.raises(ValidationError, match="not a hostname"):
+        WebCookie(name="s", value="v", domain=domain)
+
+
+@pytest.mark.parametrize("domain", ["app.test", ".app.test", "APP.TEST"])
+def test_a_plain_hostname_domain_passes(domain: str) -> None:
+    assert WebCookie(name="s", value="v", domain=domain).domain == domain
+
+
+def test_a_scenario_storage_state_must_be_relative() -> None:
+    with pytest.raises(ValidationError, match="relative path"):
+        _scenario("context: {storageState: /etc/passwd}")
+
+
+def test_a_rebased_target_storage_state_passes_through_absolute(tmp_path: Path) -> None:
+    (tmp_path / "s.json").write_text("{}")
+    eff = _eff("{storageState: s.json}").rebased(tmp_path)
+    stored = _web(eff).context
+    assert stored is not None and stored.storage_state == str(tmp_path / "s.json")
+    assert _resolved_context(stored, tmp_path) == stored.model_copy(
+        update={"storage_state": str((tmp_path / "s.json").resolve())}
+    )
+
+
+def test_a_target_storage_state_that_escapes_the_config_dir_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="escapes the confinement root"):
+        _eff("{storageState: ../s.json}").rebased(tmp_path)
+
+
+def test_rebasing_a_web_target_without_a_storage_state_changes_nothing(tmp_path: Path) -> None:
+    assert _web(_eff().rebased(tmp_path)).context is None
+    cookies_only = _eff("{cookies: [{name: s, value: v}]}").rebased(tmp_path)
+    ctx = _web(cookies_only).context
+    assert ctx is not None and ctx.storage_state is None

@@ -32,9 +32,10 @@ class WebCookie(_Model):
     def _domain_is_a_host(cls, v: str | None) -> str | None:
         if v is None:
             return v
-        # `urlsplit` reads a bare host as a path, so prefix a scheme; a stray `/` or space is not a host.
+        # `urlsplit` reads a bare host as a path, so prefix a scheme; anything it strips off as a
+        # port or userinfo, and a space it keeps, means the value was never a bare hostname.
         host = urlsplit(f"//{v}").hostname
-        if not v.strip(".") or host is None or "/" in v or " " in v:
+        if not v.strip(".") or host is None or host != v.lower() or " " in v:
             raise ValueError(f"cookie domain {v!r} is not a hostname")
         return v
 

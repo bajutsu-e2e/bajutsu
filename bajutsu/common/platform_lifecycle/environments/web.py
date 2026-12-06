@@ -226,15 +226,17 @@ class WebEnvironment:
 def _resolved_context(context: WebContext | None, base_dir: Path | None) -> WebContext | None:
     """The context block with its `storageState` made an absolute path inside the suite (BE-0529).
 
-    A relative path resolves against the config's directory, and the resolved real path must stay
-    inside it, so a scenario cannot point the browser at a file outside its suite. A missing file
-    fails here, before the browser starts, naming the field and not the file's contents.
+    A target's path arrives absolute: `Effective.rebased` resolved and confined it with every other
+    path field. A scenario's path arrives relative, since the scenario schema refuses an absolute one,
+    and resolves against the config's directory here; its real path must stay inside that directory.
+    A missing file fails before the browser starts, naming the field and not the file's contents.
     """
     if context is None or context.storage_state is None:
         return context
     root = (base_dir or Path.cwd()).resolve()
-    path = (root / context.storage_state).resolve()
-    if not path.is_relative_to(root):
+    given = Path(context.storage_state)
+    path = given if given.is_absolute() else (root / given).resolve()
+    if not given.is_absolute() and not path.is_relative_to(root):
         raise simctl.DeviceError(
             f"subject.context.storageState {context.storage_state!r} resolves outside the suite root"
         )

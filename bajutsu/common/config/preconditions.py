@@ -101,11 +101,22 @@ def _web_context(eff: Effective, pre: Preconditions) -> WebContext | None:
     if not isinstance(cfg, WebConfig):
         return None
     host = (urlsplit(cfg.base_url or "").hostname or "").lower()
-    return merge_web_context(
+    merged = merge_web_context(
         cfg.context,
         pre.subject.context,
         default_domain=host,
         dropped="context" in pre.subject.model_fields_set and pre.subject.context is None,
+    )
+    if merged is None:
+        return None
+    # Playwright's `add_cookies` refuses a cookie with neither a `domain`/`path` pair nor a `url`,
+    # so the documented default lands on the cookie itself, not only on its merge key.
+    return merged.model_copy(
+        update={
+            "cookies": [
+                c if c.domain else c.model_copy(update={"domain": host}) for c in merged.cookies
+            ]
+        }
     )
 
 

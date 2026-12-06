@@ -9,6 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0529") |
+| Implementing PR | [#2782](https://github.com/bajutsu-e2e/bajutsu/pull/2782) (spike, schema, context wiring) |
 | Topic | Platform support |
 | Related | [BE-0031](../BE-0031-data-driven-scenarios/BE-0031-data-driven-scenarios.md), [BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md), [BE-0076](../BE-0076-web-cross-browser-engines/BE-0076-web-cross-browser-engines.md), [BE-0130](../BE-0130-default-network-secret-redaction/BE-0130-default-network-secret-redaction.md), [BE-0174](../BE-0174-scenario-ref-path-containment/BE-0174-scenario-ref-path-containment.md), [BE-0228](../BE-0228-web-device-mode-emulation/BE-0228-web-device-mode-emulation.md), [BE-0452](../BE-0452-target-config-restructure/BE-0452-target-config-restructure.md), [BE-0464](../BE-0464-web-navigate-step/BE-0464-web-navigate-step.md), [BE-0468](../BE-0468-runson-family-and-any-of/BE-0468-runson-family-and-any-of.md), [BE-0469](../BE-0469-runson-destination-blocks/BE-0469-runson-destination-blocks.md), [BE-0470](../BE-0470-subject-group-rename/BE-0470-subject-group-rename.md), [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md), [BE-0501](../BE-0501-scenario-command-hooks/BE-0501-scenario-command-hooks.md) |
 <!-- /BE-METADATA -->
@@ -350,6 +351,13 @@ one line. The default thus favors the safe side.
     The header half returns to design as a follow-up item. This item keeps Cookies and storage state.
 - [ ] Evidence: manifest names, `injectedHeaders`, and default masking
 - [ ] Tests, a real-backend scenario with no login step, and the docs in both languages
+
+Log:
+
+- [#2782](https://github.com/bajutsu-e2e/bajutsu/pull/2782) — Ran the spike on Chromium. A fulfilled redirect skips the route handler, and a streaming response breaks. The header unit thus returns to design. This PR ships `subject.context` with Cookies and storage state.
+  It adds the schema and merge rules.
+  It substitutes tokens before the lease on the single- and multi-target paths.
+  The driver applies the block on every context it builds.
 
 ## References
 
