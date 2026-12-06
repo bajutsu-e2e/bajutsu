@@ -49,7 +49,9 @@ def grid_server() -> Iterator[int]:
         "X-Bajutsu-Grid-Captured-At": "4242",
     }
     server = http.server.HTTPServer(("127.0.0.1", 0), _GridHandler)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    threading.Thread(
+        target=server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True
+    ).start()
     try:
         yield server.server_port
     finally:

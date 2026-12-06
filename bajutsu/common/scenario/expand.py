@@ -20,6 +20,7 @@ from bajutsu.common.scenario.models import (
     Scenario,
     Step,
     _check_open_urls,
+    _check_stream_names,
     _check_target_requirements,
     _expand_target_groups,
 )
@@ -362,10 +363,12 @@ def expand_components(
         # `model_validator` against — so a component's own steps would otherwise splice in a
         # `target` the load-time pass never saw (BE-0428), or a target group it never expanded
         # (BE-0437; see `models/scenario/_targets.py`), or an `openUrl` a component splices under a
-        # `web:` block (BE-0487; see `_open_urls.py`).
+        # `web:` block (BE-0487; see `_open_urls.py`), or a second `saveEvents` of one name
+        # (BE-0540; see `_stream_names.py`).
         _expand_target_groups(scenario)
         _check_target_requirements(scenario)
         _check_open_urls(scenario)
+        _check_stream_names(scenario)
 
 
 def expand_steps(

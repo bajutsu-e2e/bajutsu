@@ -1162,6 +1162,7 @@ def test_run_rejects_extract_body_in_a_target_config_hook(tmp_path: Path) -> Non
     assert "extractBody was removed" in str(r.exception)
 
 
+@pytest.mark.usefixtures("virtual_deadlines")
 def test_run_tag_filtering_away_a_multi_target_scenario_lets_the_rest_run(
     tmp_path: Path,
 ) -> None:
@@ -1250,6 +1251,7 @@ def _suite_dir_with_a_cross_target_file(tmp_path: Path) -> Path:
     return cfg
 
 
+@pytest.mark.usefixtures("virtual_deadlines")
 def test_run_scenarios_dir_excluding_a_cross_target_file_runs_the_rest(tmp_path: Path) -> None:
     # The showcase lanes run the whole scenarios dir with `--exclude multi-target`; the
     # self-declaring check runs after that selection, so the excluded file no longer turns the

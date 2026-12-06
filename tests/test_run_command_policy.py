@@ -224,6 +224,7 @@ def test_a_refused_scenario_command_fails_before_any_device_is_reserved(
     assert entry["decision"] == "refused"
 
 
+@pytest.mark.usefixtures("virtual_deadlines")
 def test_a_run_whose_only_commands_sit_in_a_scenario_runs_them_beside_it(tmp_path: Path) -> None:
     seen = tmp_path / "seen.txt"
     script = tmp_path / "seed.sh"
@@ -261,6 +262,7 @@ def test_an_unknown_scenario_source_is_a_usage_error(tmp_path: Path) -> None:
     assert "--scenario-source 'elsewhere'" in (tmp_path / "output.txt").read_text()
 
 
+@pytest.mark.usefixtures("virtual_deadlines")
 def test_a_config_component_among_uploaded_scenarios_answers_to_their_source(
     tmp_path: Path,
 ) -> None:
@@ -296,6 +298,7 @@ def test_a_config_component_among_uploaded_scenarios_answers_to_their_source(
     )
 
 
+@pytest.mark.usefixtures("virtual_deadlines")
 def test_a_component_at_the_common_root_of_two_uploaded_scenarios_is_theirs(
     tmp_path: Path,
 ) -> None:

@@ -148,6 +148,9 @@ ELEMENTS = Scope(leaves=frozenset({"identifier", "traits"}))
 
 EXCHANGES = Scope(leaves=frozenset({"method", "source", "phase", "responseBodySha256"}))
 
+# `events.json` (BE-0540): every string an event carries can echo a secret, so no leaf is kept.
+STREAM_EVENTS = Scope()
+
 APP_TRACE = Scope(leaves=frozenset({"begin", "end"}))
 
 # The manifest, `result.json`, `ctrf.json`, diagnostics, and the report's render inputs: run, step,

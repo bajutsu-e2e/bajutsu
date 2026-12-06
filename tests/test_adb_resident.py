@@ -245,7 +245,9 @@ def _serve_once(status: int = 200, mark: str | None = None) -> tuple[int, http.s
         None  # opt in per test; a leaked value would confirm a publish here
     )
     server = http.server.HTTPServer(("127.0.0.1", 0), _SourceHandler)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    threading.Thread(
+        target=server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True
+    ).start()
     return server.server_port, server
 
 
@@ -290,7 +292,9 @@ def _serve_act_tree(
     _ActTreeHandler.act_body = body
     _ActTreeHandler.act_mark = mark
     server = http.server.HTTPServer(("127.0.0.1", 0), _ActTreeHandler)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    threading.Thread(
+        target=server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True
+    ).start()
     return server.server_port, server
 
 
@@ -484,7 +488,9 @@ def test_set_picker_value_forwards_the_direct_tree_read_when_opted_in(
             pass
 
     server = http.server.HTTPServer(("127.0.0.1", 0), _Picker)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    threading.Thread(
+        target=server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True
+    ).start()
     try:
         monkeypatch.delenv(adb_resident.TREE_READ_ENV, raising=False)
         adb_resident.set_picker_value(server.server_port, _act_request(), "opt")
@@ -512,7 +518,9 @@ def _serve_keepalive() -> tuple[int, http.server.HTTPServer]:
     _SourceHandler.mark = None
     _SourceHandler.act_publish = None
     server = http.server.HTTPServer(("127.0.0.1", 0), _KeepaliveHandler)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    threading.Thread(
+        target=server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True
+    ).start()
     return server.server_port, server
 
 
@@ -739,7 +747,7 @@ def test_fetch_source_raises_on_unreachable_channel() -> None:
     port, server = _serve_once()
     server.shutdown()  # nothing is listening now
     with pytest.raises(AdbResidentError):
-        adb_resident.fetch_source(port)
+        adb_resident.fetch_source(port, timeout=0.2)
 
 
 def test_fetch_source_raises_on_non_200() -> None:
@@ -766,7 +774,7 @@ def test_fetch_clock_returns_none_on_fault_rather_than_raising() -> None:
     # None (barrier falls back to the budget) rather than raising and failing a gesture.
     port, server = _serve_once()
     server.shutdown()  # nothing is listening now
-    assert adb_resident.fetch_clock(port) is None
+    assert adb_resident.fetch_clock(port, timeout=0.2) is None
 
 
 def test_fetch_clock_returns_none_on_non_200() -> None:
@@ -798,7 +806,9 @@ def test_fetch_source_raises_on_a_truncated_response() -> None:
     # http.client.IncompleteRead; fetch_source must normalize it to AdbResidentError (not let it
     # escape past the driver's AdbResidentError-only catch) so the driver falls back to the dump.
     server = http.server.HTTPServer(("127.0.0.1", 0), _TruncatedHandler)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    threading.Thread(
+        target=server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True
+    ).start()
     try:
         with pytest.raises(AdbResidentError):
             adb_resident.fetch_source(server.server_port)

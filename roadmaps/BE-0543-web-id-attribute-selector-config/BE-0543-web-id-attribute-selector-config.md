@@ -11,6 +11,7 @@
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0543") |
 | Implementing PR | [#2710](https://github.com/bajutsu-e2e/bajutsu/pull/2710) |
 | Topic | Scenario authoring features |
+| Related | [BE-0526](../BE-0526-web-html-id-attribute-selector/BE-0526-web-html-id-attribute-selector.md) |
 <!-- /BE-METADATA -->
 
 ## Introduction

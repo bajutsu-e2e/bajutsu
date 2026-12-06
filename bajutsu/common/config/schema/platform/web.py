@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import re
-from typing import Any, Self
+from typing import Any, Literal, Self
+from urllib.parse import urlsplit
 
 from pydantic import Field, field_validator, model_validator
 
@@ -14,14 +15,81 @@ from .._model import _Model
 from ._shared import AppCommon, LaunchEnv, RangeField, RunsOnGroup, check_choices, check_list
 
 
+def origin_of(url: str) -> tuple[str, str, int | None] | None:
+    """A URL's protocol, server name, and port, or None when it is not an absolute http(s) URL.
+
+    The default port is filled in, so `https://a.test` and `https://a.test:443` are one origin.
+    """
+    try:
+        parts = urlsplit(url)
+        port = parts.port
+    except ValueError:
+        return None
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        return None
+    return parts.scheme, parts.hostname.lower(), port or (443 if parts.scheme == "https" else 80)
+
+
+class WebVersion(_Model):
+    """`subject.version`: where the deployed build a web run exercised is read from (BE-0532).
+
+    `from: url` reads a JSON document the site serves; `from: hook` reads a value a `beforeRun`
+    entry of the same target wrote. Which keys each form takes is checked here; that the hook entry
+    exists and is unmasked is checked on the target, which is where `hooks` is visible.
+    """
+
+    source: Literal["url", "hook"] = Field(alias="from")
+    url: str | None = None
+    json_path: str | None = Field(default=None, alias="jsonPath")
+    commit_path: str | None = Field(default=None, alias="commitPath")
+    hook: str | None = None
+    key: str | None = None
+    commit_key: str | None = Field(default=None, alias="commitKey")
+
+    @model_validator(mode="after")
+    def _keys_match_the_form(self) -> Self:
+        if self.source == "url":
+            wanted = {"url": self.url, "jsonPath": self.json_path}
+            stray = {"hook": self.hook, "key": self.key, "commitKey": self.commit_key}
+        else:
+            wanted = {"hook": self.hook, "key": self.key}
+            stray = {"url": self.url, "jsonPath": self.json_path, "commitPath": self.commit_path}
+        if missing := [k for k, v in wanted.items() if not v]:
+            raise ValueError(f"subject.version from: {self.source} needs {', '.join(missing)}")
+        if given := [k for k, v in stray.items() if v is not None]:
+            raise ValueError(
+                f"subject.version {', '.join(given)} belongs to the other form, not from: {self.source}"
+            )
+        return self
+
+
 class WebApp(AppCommon):
     """`subject` on the web: the page under test."""
 
     url: str = Field(min_length=1)
+    version: WebVersion | None = None
     # The web run passes the launch environment nowhere; Playwright code generation reads it.
     launch: LaunchEnv = Field(default_factory=LaunchEnv)
     # Cookies and a storage-state file the browser context starts from (BE-0529).
     context: WebContext | None = None
+
+    @model_validator(mode="after")
+    def _version_url_is_the_sites_origin(self) -> Self:
+        # The runner's request then reaches nothing the browser does not already load; a version
+        # hosted elsewhere is read through `from: hook` instead (BE-0532).
+        if self.version is None or self.version.url is None:
+            return self
+        wanted, given = origin_of(self.url), origin_of(self.version.url)
+        if given is None or "@" in urlsplit(self.version.url).netloc:
+            raise ValueError(
+                "subject.version.url must be an absolute http(s) URL without credentials"
+            )
+        if wanted != given:
+            raise ValueError(
+                "subject.version.url must share the protocol, server name, and port of "
+                "subject.url; read a version hosted elsewhere with from: hook"
+            )
+        return self
 
 
 class WebViewport(_Model):

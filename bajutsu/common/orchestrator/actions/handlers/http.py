@@ -1,7 +1,8 @@
 """The `http` step: issue an HTTP request (test-data setup, webhook triggers, API calls) and
 optionally save the response body (`saveBody`) and status (`saveStatus`) to vars.*. With `timeout`,
-the request repeats until the expected status (BE-0515). Each step leaves one exchange in the
-scenario's `network.json` (BE-0524)."""
+the request repeats until the expected status (BE-0515). With `stream`, the response is read as
+Server-Sent Events (BE-0540). Each step leaves one exchange in the scenario's `network.json`
+(BE-0524)."""
 
 from __future__ import annotations
 
@@ -24,7 +25,13 @@ from bajutsu.common.assertions.dict_match import json_text
 from bajutsu.common.cancellation import CancelSource, RunCancelled, not_cancelled
 from bajutsu.common.drivers import base
 from bajutsu.common.evidence.network import NetworkExchange
+from bajutsu.common.evidence.stream_events import DuplicateStreamName, SavedStream, StreamStore
 from bajutsu.common.orchestrator.actions._registry import _handler
+from bajutsu.common.orchestrator.actions.handlers.http_sse import (
+    StreamFailed,
+    StreamOutcome,
+    read_stream,
+)
 from bajutsu.common.orchestrator.step_exchanges import current_recorder
 from bajutsu.common.orchestrator.types import Clock, DerivedSecrets, RealClock
 from bajutsu.common.scenario import HttpCondition, HttpRequest, MultipartPart, Step
@@ -38,6 +45,7 @@ from bajutsu.common.scenario.json_path import (
     resolve_path,
     substitute_path,
 )
+from bajutsu.common.scenario.models.actions.http_stream import SaveEventData
 
 # The ceiling on one request, and how often a `timeout` wait repeats it. Like `email`, each repeat
 # is a call to a remote service, so it runs about once a second rather than at the UI's poll rate.
@@ -592,6 +600,18 @@ def _await_response(
     raise base.SelectorError(f"{head}; {seen}") from cut_off
 
 
+def _url_path(url: str) -> str:
+    """The URL's path, or empty when `urlsplit` rejects the URL.
+
+    An exchange is built in the step's `finally`, so a `ValueError` raised here must not replace the
+    step's own error.
+    """
+    try:
+        return urlsplit(url).path
+    except ValueError:
+        return ""
+
+
 def _exchange(http: HttpRequest, log: _Attempts) -> NetworkExchange:
     """The step's record: the request as sent, and the last response or why there was none.
 
@@ -606,16 +626,10 @@ def _exchange(http: HttpRequest, log: _Attempts) -> NetworkExchange:
             text = response.raw.decode("utf-8")
         except UnicodeDecodeError:
             binary_bytes = len(response.raw)
-    # Built in `_do_http`'s `finally`, so a URL `urlsplit` rejects must not replace the step's own
-    # error with a `ValueError` raised here.
-    try:
-        path = urlsplit(http.url).path
-    except ValueError:
-        path = ""
     return NetworkExchange(
         method=http.method,
         url=http.url,
-        path=path,
+        path=_url_path(http.url),
         status=response.status if response is not None else None,
         requestHeaders=dict(http.headers or {}),
         requestBody=http.body,
@@ -640,6 +654,9 @@ def _do_http(
     caller with no run loop (the REPL) waits on the real clock. Whatever the outcome, the last
     request is handed to the scenario's step-exchange recorder when one is open (BE-0524).
     """
+    if http.stream is not None:
+        _do_stream(http, bindings, cancelled)
+        return
     log = _Attempts()
     try:
         if http.timeout is not None:
@@ -662,21 +679,103 @@ def _do_http(
             recorder.add(_exchange(http, log), log.completed)
 
 
+def _stream_exchange(
+    http: HttpRequest, outcome: StreamOutcome, error: str | None
+) -> NetworkExchange:
+    """A stream step's record: the request and the response head; the events go to `events.json`."""
+    return NetworkExchange(
+        method=http.method,
+        url=http.url,
+        path=_url_path(http.url),
+        status=outcome.status,
+        requestHeaders=dict(http.headers or {}),
+        requestBody=http.body,
+        responseHeaders=outcome.headers,
+        durationMs=round(outcome.duration_ms, 1),
+        error=error if outcome.status is None else None,
+    )
+
+
+def pick_event_data(spec: SaveEventData, saved: SavedStream) -> str:
+    """The `data` of the first or last event named `spec.event`, skipping an `until` data marker.
+
+    Raises:
+        base.SelectorError: No such event arrived.
+    """
+    found = [e for e in saved.events if e.name == spec.event and e.position != saved.marker]
+    if not found:
+        raise base.SelectorError(f"http: saveEventData found no {spec.event!r} event in the stream")
+    return (found[0] if spec.which == "first" else found[-1]).data
+
+
+def _do_stream(http: HttpRequest, bindings: dict[str, str] | None, cancelled: CancelSource) -> None:
+    """Send the request once and read its Server-Sent Events (BE-0540).
+
+    A list that read past the status and media-type check is saved even when the step then fails, so
+    a reader of the run sees what arrived; a second write to one `saveEvents` name fails the step
+    before the request is sent.
+    """
+    assert http.stream is not None
+    recorder = current_recorder()
+    store = recorder.streams if recorder is not None else StreamStore()
+    if http.save_events is not None:
+        try:
+            store.reserve(http.save_events)
+        except DuplicateStreamName as e:
+            raise base.SelectorError(str(e)) from None
+    outcome = StreamOutcome()
+    error: str | None = None
+    try:
+        req = _prepare(http)
+        try:
+            read_stream(req, http.stream, http.status_codes, outcome, cancelled)
+        except StreamFailed as e:
+            error = str(e)
+            raise base.SelectorError(error) from None
+        if http.save_event_data is not None and bindings is not None:
+            data = pick_event_data(http.save_event_data, outcome.saved)
+            bindings[f"vars.{http.save_event_data.var}"] = data
+        if http.save_status is not None and bindings is not None and outcome.status is not None:
+            bindings[f"vars.{http.save_status}"] = str(outcome.status)
+    except Exception as e:
+        if error is None:
+            error = str(e) or repr(e)
+        raise
+    finally:
+        if recorder is not None and (outcome.status is not None or error is not None):
+            recorder.add(
+                _stream_exchange(http, outcome, error), outcome.completed or time.monotonic()
+            )
+            if outcome.accepted:
+                recorder.add_stream(outcome.saved)
+        if outcome.accepted and http.save_events is not None:
+            store.save(http.save_events, outcome.saved)
+
+
+def _saved_text_vars(spec: HttpRequest) -> list[str]:
+    """The variables that hold response text: `saveBody`, and `saveEventData` (BE-0540)."""
+    names = [spec.save_body] if spec.save_body is not None else []
+    if spec.save_event_data is not None:
+        names.append(spec.save_event_data.var)
+    return names
+
+
 def flag_saved_body(spec: HttpRequest, derived: DerivedSecrets, *, completed: bool) -> None:
-    """Flag the `saveBody` variable unquotable when the request used a secret (BE-0541).
+    """Flag the `saveBody` / `saveEventData` variable unquotable when the request used a secret (BE-0541).
 
     A `var` assertion reason quotes an excerpt of the body it judges, and an authenticated call's
     body can hold a token or personal data that no masking rule knows. The flag covers a `${secrets.*}`
     token, a secret variable, or an already flagged variable anywhere in the request (URL, headers,
     body). Fail-closed like `record_http_secret`: only a *completed* step clears an earlier flag.
     """
-    if spec.save_body is None:
+    names = _saved_text_vars(spec)
+    if not names:
         return
     tokens = find_tokens(spec.model_dump(by_alias=True))
     if any(derived.is_flagged_input(t) for t in tokens):
-        derived.unquotable.add(spec.save_body)
+        derived.unquotable.update(names)
     elif completed:
-        derived.unquotable.discard(spec.save_body)
+        derived.unquotable.difference_update(names)
 
 
 def record_http_secret(
@@ -686,6 +785,7 @@ def record_http_secret(
     derived: DerivedSecrets,
     *,
     completed: bool,
+    events: SavedStream | None = None,
 ) -> None:
     """After an `http` step: treat what a secret-bearing request received as secret (BE-0524).
 
@@ -701,16 +801,20 @@ def record_http_secret(
         or (t.startswith("vars.") and t.removeprefix("vars.") in derived.secret_vars)
         for t in tokens
     )
-    saved = f"vars.{spec.save_body}" if spec.save_body is not None else None
+    names = _saved_text_vars(spec)
     flag_saved_body(spec, derived, completed=completed)
     if secret:
         values = [exchange.response_body] if exchange and exchange.response_body else []
-        if saved is not None and saved in bindings:
-            values.append(bindings[saved])
-            derived.secret_vars.add(saved.removeprefix("vars."))
+        # A stream's events are its body, held in `events.json` instead of the exchange (BE-0540).
+        if events is not None:
+            values.extend(e.data for e in events.events)
+        for name in names:
+            if f"vars.{name}" in bindings:
+                values.append(bindings[f"vars.{name}"])
+                derived.secret_vars.add(name)
         derived.register([v for v in values if len(v) >= _MIN_DERIVED_BODY])
-    elif completed and spec.save_body is not None:
-        derived.secret_vars.discard(spec.save_body)
+    elif completed:
+        derived.secret_vars.difference_update(names)
 
 
 @_handler("http")

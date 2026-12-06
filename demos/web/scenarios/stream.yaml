@@ -1,0 +1,42 @@
+# Server-Sent Events (BE-0540): call a streaming chat API from an `http` step and assert on its
+# events. demos/web/stream/sse_server.py plays the API: it streams start, three deltas, a result, and
+# done, then holds the connection open, so the step passes only by stopping at `done` with `until`.
+# Tagged `stream` because it needs that server: `make -C demos/web e2e-stream` starts it, and the
+# default `make -C demos/web e2e` excludes the tag. The verdict comes from `streamEvents` and `var`
+# alone, which read the saved list and a variable; no model is consulted anywhere.
+description: >-
+  Web stream — sign in, then call a local streaming chat API and check which events arrived, their
+  order, their count, and a rising sequence number. The run directory keeps the events in
+  events.json.
+scenarios:
+  - name: a streamed chat reply ends in done with rising deltas
+    description: >-
+      Onboard and sign in, send one chat message to the local SSE server, stop at the done event,
+      and assert the event sequence and the final answer.
+    tags: [stream]
+    steps:
+      - tap: { id: onboarding.start }
+      - type: { text: "a@b.com", into: { id: auth.email } }
+      - type: { text: "pw", into: { id: auth.password } }
+      - tap: { id: auth.submit }
+      - wait: { for: { id: home.title }, timeout: 5 }
+      - http:
+          method: POST
+          url: http://127.0.0.1:8789/v1/chat
+          headers: { Content-Type: application/json, Accept: text/event-stream }
+          body: '{"message":"hello"}'
+          stream:
+            kind: sse
+            until: { event: done }
+            idleTimeout: 10
+            timeout: 30
+          saveEvents: chat
+          saveEventData: { event: done, which: last, var: finalData }
+      - assert:
+          - streamEvents: { from: chat, include: [done], exclude: [error], order: [start, delta, done] }
+          - streamEvents: { from: chat, name: result, count: { atLeast: 1 } }
+          - streamEvents: { from: chat, name: delta, monotonic: seq }
+          - var: { name: finalData, json: { path: answer, equals: "Hello from the stream" } }
+    expect:
+      - exists: { id: home.title }
+      - streamEvents: { from: chat, count: { equals: 6 } }

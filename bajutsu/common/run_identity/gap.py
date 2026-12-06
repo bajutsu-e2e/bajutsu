@@ -22,6 +22,11 @@ class Reason(StrEnum):
     NOT_A_GIT_REPO = "not-a-git-repo"
     GIT_UNAVAILABLE = "git-unavailable"
     STATUS_READ_FAILED = "status-read-failed"
+    VERSION_FETCH_FAILED = "version-fetch-failed"
+    VERSION_HTTP_ERROR = "version-http-error"
+    VERSION_BODY_UNPARSABLE = "version-body-unparsable"
+    JSON_PATH_MISSING = "json-path-missing"
+    HOOK_OUTPUT_MISSING = "hook-output-missing"
 
 
 @dataclass(frozen=True)

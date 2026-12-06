@@ -48,6 +48,7 @@ from bajutsu.common.evidence.network import NetworkExchange, _no_transitions
 from bajutsu.common.evidence.patterns import PatternCounter
 from bajutsu.common.evidence.redaction import Redactor
 from bajutsu.common.evidence.sink import RunArtifactWriter, prepare_run_dir
+from bajutsu.common.evidence.stream_events import SavedStream
 from bajutsu.common.orchestrator import (
     AlertGuardConfig,
     Clock,
@@ -125,6 +126,7 @@ from bajutsu.common.scenario import (
     Scenario,
     Step,
     UncoveredSystemAlertLocale,
+    _check_stream_names,
     _check_target_requirements,
     _expand_target_groups,
     _scenarios_declaring_targets,
@@ -246,6 +248,21 @@ def _write_network(
     name = f"{sid}/network.json"
     writer.write_exchanges(name, data)
     return Artifact(name, "network", provider)
+
+
+def _write_stream_events(
+    saved: Mapping[str, SavedStream], writer: RunArtifactWriter | None, sid: str
+) -> Artifact | None:
+    """Write a scenario's `saveEvents` lists to <sid>/events.json, next to `network.json` (BE-0540).
+
+    Written through the sink, which masks each event before it reaches disk; the lists the
+    assertions read stay unmasked in memory.
+    """
+    if writer is None or not saved:
+        return None
+    name = f"{sid}/events.json"
+    writer.write_stream_events(name, {k: v.to_json() for k, v in saved.items()})
+    return Artifact(name, "events", "step")
 
 
 def _started_monotonic(entry: tuple[NetworkExchange, float]) -> float:
@@ -1941,6 +1958,9 @@ class _ScenarioRunner:
                 multi=multi,
                 step_exchanges=step_exchanges.snapshot_timed(),
             )
+            events_art = _write_stream_events(step_exchanges.streams.snapshot(), writer, sid)
+            if events_art is not None:
+                result.artifacts.append(events_art)
             # Only a scenario that reached a lease went without them; one the preflight refused
             # ignored nothing.
             result.ignored_settings = self._ignored_settings(s, actuator)
@@ -2375,10 +2395,11 @@ def with_lifecycle_phases(
     # `model_copy(update=...)` never re-runs a `model_validator` — so a config-level `setup`/`cleanup`
     # hook would otherwise splice in steps the load-time pass never saw, each free to omit the
     # `target` its scenario requires (BE-0428), or a target group it never expanded (BE-0437; see
-    # `scenario/models/scenario/_targets.py`).
+    # `scenario/models/scenario/_targets.py`), or a second `saveEvents` of one name (BE-0540).
     for s in folded:
         _expand_target_groups(s)
         _check_target_requirements(s)
+        _check_stream_names(s)
     return folded
 
 

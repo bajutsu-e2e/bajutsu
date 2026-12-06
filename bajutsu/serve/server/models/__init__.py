@@ -18,6 +18,7 @@ from .oidc_jti import OidcJti
 from .org import Org
 from .provider_settings_row import ProviderSettingsRow
 from .run import Run
+from .run_app_version import RunAppVersion
 from .secret import Secret
 from .session_record import SessionRecord
 from .user import User
@@ -35,6 +36,7 @@ __all__ = [
     "Org",
     "ProviderSettingsRow",
     "Run",
+    "RunAppVersion",
     "Secret",
     "SessionRecord",
     "User",
