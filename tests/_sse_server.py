@@ -42,8 +42,7 @@ def serving(script: Script) -> Iterator[str]:
 
         def _serve(self) -> None:
             script.requests.append({k.lower(): v for k, v in self.headers.items()})
-            # Closing with the body still unread resets the connection, which the client can see
-            # before it has read the response.
+            # Closing with the body still unread resets the connection under the client.
             self.rfile.read(int(self.headers.get("Content-Length", 0)))
             self.send_response(script.status)
             self.send_header("Content-Type", script.content_type)
