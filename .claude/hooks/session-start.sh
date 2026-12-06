@@ -4,8 +4,10 @@
 # Two independent jobs:
 #   1. Ensure the official `pr-review-toolkit` plugin is installed. The implement-be skill's step-6
 #      review pass launches its agents.
-#   2. Run `make setup`, the bootstrap AGENTS.md requires at the start of every session, so local,
-#      worktree, and web sessions all start from the same state (hooks wired, venv synced).
+#   2. Wire the git hooks and sync the venv, the in-repo half of the `make setup` that AGENTS.md
+#      requires at session start, so local, worktree, and web sessions all start from the same
+#      state. The other half, the `--no-verify` shell guard, edits the user's shell rc outside the
+#      repository, so it stays with the explicit `make setup` the contributor runs.
 #
 # This hook must never abort a session: every step is best-effort, and project-dir discovery skips
 # cleanly when it can't be determined. Progress goes to stderr to keep the agent's context (stdout)
@@ -29,12 +31,14 @@ if [ -z "$project_dir" ]; then
   project_dir="$(git rev-parse --show-toplevel 2>/dev/null || true)"
 fi
 if [ -z "$project_dir" ] || ! cd "$project_dir" 2>/dev/null; then
-  log "project dir unavailable — skipping make setup"
+  log "project dir unavailable — skipping hooks and venv sync"
   exit 0
 fi
 
-# Idempotent: `uv sync` is a no-op once the venv matches the lockfile.
-log "make setup"
-make setup >&2 || log "make setup failed (non-fatal) — run it by hand before editing"
+# Both are idempotent: `make hooks` rewrites a few config values, and `uv sync` is a no-op once the
+# venv matches the lockfile.
+log "make hooks && uv sync --group dev"
+make hooks >&2 || log "make hooks failed (non-fatal) — run 'make setup' by hand before editing"
+uv sync --group dev >&2 || log "uv sync failed (non-fatal) — run 'make setup' by hand before editing"
 
 log "ready — run 'make check' before calling a change done"

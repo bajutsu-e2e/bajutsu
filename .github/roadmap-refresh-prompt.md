@@ -18,7 +18,8 @@ never silently lags the code:
 
 ## Hard path allowlist
 
-You may edit **only** files under `roadmaps/**` (BE item files). Never touch
+You may edit **only** files under `roadmaps/**` (BE item files), and never `roadmaps/AGENTS.md`,
+which is part of the contract surface, not an item. Never touch
 product code (`bajutsu/`, `BajutsuKit/`, tests, config, demos), docs, or the top-level contract files
 — a deterministic step discards any out-of-allowlist edit before the PR is opened, so straying only
 wastes the run.

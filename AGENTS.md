@@ -22,8 +22,9 @@ Do these steps in order before the first edit, every session, with no step skipp
    `../bajutsu-<topic>` directory it prints. Never edit the shared main checkout.
 2. **Bootstrap the worktree.** Run `make setup`. It wires the tracked git hooks and merge drivers,
    runs `uv sync --group dev` (Python 3.13 via [uv](https://docs.astral.sh/uv/)), and installs the
-   `--no-verify` guard. It is idempotent. The Claude Code SessionStart hook runs it for you, and
-   running it again is harmless.
+   `--no-verify` guard in your shell rc. It is idempotent. The Claude Code SessionStart hook runs
+   the in-repo part (hooks and `uv sync`) for you, but never edits your shell rc, so run
+   `make setup` yourself anyway.
 3. **Start from the latest `main`.** Run `git fetch origin && git rebase origin/main`.
 4. **Find before you read.** Locate files with the commands in [Find it before you read
    it](#find-it-before-you-read-it), then read only the range you need.
