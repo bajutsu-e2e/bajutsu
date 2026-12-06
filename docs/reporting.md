@@ -345,8 +345,8 @@ the runner records the build the site was serving, from `schemaVersion` 25.
 The `app` group of a web target holds `version` alone, and `appSource` holds `commit` alone. The
 group has no `hash`, `hashKind`, `buildNumber`, or `uncommitted` key, since a deployed site has no
 binary or working tree. The runner reads the value once per run, after the target's `beforeRun`
-entries and before the first lease. A failed read follows the gap rule above, with one of the five
-`version-*`, `json-path-missing`, and `hook-output-missing` reasons.
+entries and before the first lease. A failed read follows the gap rule above, with one of five
+reasons: the three `version-*` codes, `json-path-missing`, or `hook-output-missing`.
 
 The `report.html` header line of the target shows the version and the commit, and `ctrf.json`
 carries both in `environment.extra`. The serve run history takes an `appVersion` query parameter on

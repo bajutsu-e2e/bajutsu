@@ -391,7 +391,7 @@ web ターゲットの `app` が持つのは `version` だけで、`appSource` �
 ランナーは値を run につき一度だけ読みます。
 読むのはそのターゲットの `beforeRun` エントリの後、最初のリースの前です。
 読めなかった場合は上の規則に従います。
-理由は `version-*`、`json-path-missing`、`hook-output-missing` の 5 つのどれかです。
+理由は 5 つです。3 つの `version-*`、`json-path-missing`、`hook-output-missing` のどれかです。
 
 `report.html` のターゲットのヘッダ行には、バージョンとコミットが載ります。
 `ctrf.json` は、両方を `environment.extra` に入れます。
