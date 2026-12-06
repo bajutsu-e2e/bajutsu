@@ -7,9 +7,9 @@
 |---|---|
 | 提案 | [BE-0536](BE-0536-web-full-page-visual-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **実装中** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0536") |
-| 実装 PR | [#2719](https://github.com/bajutsu-e2e/bajutsu/pull/2719)（単位 1）、[#2731](https://github.com/bajutsu-e2e/bajutsu/pull/2731)（単位 2〜6）、[#2766](https://github.com/bajutsu-e2e/bajutsu/pull/2766)（WebKit）、[#2770](https://github.com/bajutsu-e2e/bajutsu/pull/2770)（Firefox、未合格） |
+| 実装 PR | [#2719](https://github.com/bajutsu-e2e/bajutsu/pull/2719)（単位 1）、[#2731](https://github.com/bajutsu-e2e/bajutsu/pull/2731)（単位 2〜6）、[#2766](https://github.com/bajutsu-e2e/bajutsu/pull/2766)（WebKit）、[#2770](https://github.com/bajutsu-e2e/bajutsu/pull/2770)（Firefox） |
 | トピック | Verification & coverage |
 <!-- /BE-METADATA -->
 
@@ -414,14 +414,14 @@ Playwright の codegen は、現状ではすべての `visual` assertion に対�
 - [x] テスト（境界の場合）
 - [x] ドキュメント
 - [x] WebKit を計測し、種別の表に加える
-- [ ] Firefox を計測し、種別の表に加える（Firefox 150.0.2 で計測し、quirks モードの横方向の広がりのテストを除いて通ったため、`FULL_PAGE_SCREENSHOT_KINDS` には依然 `firefox` がありません。ログを参照）
+- [x] Firefox を計測し、種別の表に加える
 
 ログ：
 
 - [#2719](https://github.com/bajutsu-e2e/bajutsu/pull/2719) — 単位 1：`visual` の `fullPage` と `fullPageScreenshot` トークンを追加しました。どのバックエンドもこのトークンをまだ宣言しないため、preflight、複数種別での `run` の検査、`hooks.interrupts` の設定検証、評価時の安全策が、撮影の単位が入るまで `fullPage: true` を拒否します。
 - [#2731](https://github.com/bajutsu-e2e/bajutsu/pull/2731) — 単位 2〜6：オプトインの `FullPageCaptureProvider` と、撮り直しを備えた Playwright のキャプチャ、画像ピクセルへ対応づけた要素ツリー、`VisualContext` のモード別撮影、ピクセル予算、内部スクロールの規則、テスト、ドキュメントを追加しました。計測したエンジンは Chromium だけなので、`FULL_PAGE_SCREENSHOT_KINDS` は `chromium` だけを挙げます。Firefox と WebKit の計測は未了です。
 - [#2766](https://github.com/bajutsu-e2e/bajutsu/pull/2766) — WebKit：レイアウトのやり直し、遅延読み込み、配置、横方向の広がりを確かめるフィクスチャを WebKit 26.4（Playwright 1.60.0、macOS、ヘッドレス）で実行しました。すべて合格したため、`FULL_PAGE_SCREENSHOT_KINDS` は `chromium` と `webkit` を挙げ、`web-e2e.yml` は WebKit をインストールします。Firefox は、計測したサンドボックス内のセッションで起動できなかったため、計測は未了のままです。
-- [#2770](https://github.com/bajutsu-e2e/bajutsu/pull/2770) — Firefox：フィクスチャ全体を Firefox 150.0.2（Playwright 1.63.0、Ubuntu 24.04 の CI ランナー、ヘッドレス）で実行しました。最初に試した Mac では起動しませんでしたが、ここでは起動します。25 件中 24 件が通りました。撮影中のレイアウトのやり直しはなく、遅延読み込みも始まらず、fixed と sticky の要素はフレームにスクロール量を足した位置に収まります。通らなかったのは横方向の広がりのテストです。doctype のないページで、文書がビューポートより低いとき、PNG は 1500x400 になりますが `expected_size` は 1500x300 になります。状態の読み取りが `documentElement.scrollHeight` を使い、Firefox は quirks モードでこれを内容の高さとして返すためです。そのため `firefox` は `FULL_PAGE_SCREENSHOT_KINDS` に加えず、この PR ではフィクスチャとワークフローを `main` のままにしています。次は `expected_size` に `scrollHeight` と `clientHeight` の大きいほうを使い（スクローラーの範囲はすでにそうしています）、標準モードのページをフィクスチャに足して Firefox を再実行します。
+- [#2770](https://github.com/bajutsu-e2e/bajutsu/pull/2770) — Firefox：フィクスチャ全体を Firefox 150.0.2（Playwright 1.63.0、Ubuntu 24.04 の CI ランナー、ヘッドレス）で実行しました。最初の実行では 25 件中 24 件が通り、横方向の広がりのテストだけが通りませんでした。doctype のない、ビューポートより低いページで、状態の読み取りが `documentElement.scrollHeight` を使い、Firefox は quirks モードでこれを内容の高さとして返すため、PNG が 1500x400 のところ `expected_size` が 1500x300 になっていました。状態の読み取りは、文書の大きさをスクロール要素から取るようにしました。このテストの標準モード版もフィクスチャに足し、Chromium、WebKit、Firefox のすべてでフィクスチャ全体が通ります。`FULL_PAGE_SCREENSHOT_KINDS` に `firefox` を加え、`web-e2e.yml` にも Firefox を入れました。`chrome` と `edge` は今後も加えません。進捗のチェックがすべて埋まったため、この項目は実装済みです。
 
 ## 参考
 

@@ -3434,8 +3434,8 @@ compares the whole scrollable page as one image:
 resolve against the element tree read at the moment of the capture, so a scroll between that read
 and the shutter cannot move a mask without notice. The capture is a web capability
 (`fullPageScreenshot`). A scenario that uses it against iOS or Android stops at preflight, before the run
-leases a device. Only the bundled Chromium and WebKit have been measured so far, so a `chrome`, `edge`, or
-`firefox` target refuses it too. A run that spans more than one browser kind (`--browsers`, or a
+leases a device. Only the bundled Chromium, WebKit, and Firefox have been measured so far, so a `chrome` or
+`edge` target refuses it too. A run that spans more than one browser kind (`--browsers`, or a
 listed `runsOn.browser.kind`) refuses it as well, because engines differ in how far a full-page
 capture widens.
 

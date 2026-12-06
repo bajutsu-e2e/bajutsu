@@ -7,9 +7,9 @@
 |---|---|
 | Proposal | [BE-0536](BE-0536-web-full-page-visual.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **In progress** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0536") |
-| Implementing PR | [#2719](https://github.com/bajutsu-e2e/bajutsu/pull/2719) (unit 1), [#2731](https://github.com/bajutsu-e2e/bajutsu/pull/2731) (units 2-6), [#2766](https://github.com/bajutsu-e2e/bajutsu/pull/2766) (WebKit measured), [#2770](https://github.com/bajutsu-e2e/bajutsu/pull/2770) (Firefox measured, not yet passing) |
+| Implementing PR | [#2719](https://github.com/bajutsu-e2e/bajutsu/pull/2719) (unit 1), [#2731](https://github.com/bajutsu-e2e/bajutsu/pull/2731) (units 2-6), [#2766](https://github.com/bajutsu-e2e/bajutsu/pull/2766) (WebKit measured), [#2770](https://github.com/bajutsu-e2e/bajutsu/pull/2770) (Firefox measured) |
 | Topic | Verification & coverage |
 <!-- /BE-METADATA -->
 
@@ -446,14 +446,14 @@ confirms that `fullPage` takes the same path. Codegen never emits a viewport che
 - [x] Tests, boundary cases
 - [x] Documentation
 - [x] Measure WebKit, and add it to the kind table
-- [ ] Measure Firefox, and add it to the kind table (measured on Firefox 150.0.2: all but the quirks-mode horizontal-axis test pass, so `FULL_PAGE_SCREENSHOT_KINDS` still lacks `firefox`; see the Log)
+- [x] Measure Firefox, and add it to the kind table
 
 Log:
 
 - [#2719](https://github.com/bajutsu-e2e/bajutsu/pull/2719) — Unit 1: `fullPage` on `visual` and the `fullPageScreenshot` token. No backend advertises the token yet, so the preflight, the multi-kind `run` check, the `hooks.interrupts` config check, and an evaluation-time backstop refuse `fullPage: true` until the Capture unit lands.
 - [#2731](https://github.com/bajutsu-e2e/bajutsu/pull/2731) — Units 2–6: the opt-in `FullPageCaptureProvider` and the Playwright capture with retakes, the element tree mapped into image pixels, per-mode capture in `VisualContext`, the pixel budgets, the inner-scroll rule, tests, and docs. Chromium is the one measured engine, so `FULL_PAGE_SCREENSHOT_KINDS` lists `chromium` only; measuring Firefox and WebKit stays open.
 - [#2766](https://github.com/bajutsu-e2e/bajutsu/pull/2766) — WebKit: ran the relayout, lazy-load, placement, and horizontal-axis fixture on WebKit 26.4 (Playwright 1.60.0, macOS, headless). It passed, so `FULL_PAGE_SCREENSHOT_KINDS` lists `chromium` and `webkit`, and `web-e2e.yml` installs WebKit. Firefox could not launch in the sandboxed measuring session, so its measurement stays open.
-- [#2770](https://github.com/bajutsu-e2e/bajutsu/pull/2770) — Firefox: ran the whole fixture on Firefox 150.0.2 (Playwright 1.63.0, Ubuntu 24.04 CI runner, headless; the browser launches there, unlike on the Mac that first tried it). 24 of 25 tests passed: no relayout during capture, no lazy-load started, and fixed and sticky elements land at frame plus scroll offset. The horizontal-axis test failed: for a page without a doctype whose document is shorter than the viewport, the PNG is 1500x400 but `expected_size` is 1500x300, because the state read takes `documentElement.scrollHeight`, which Firefox reports as the content height in quirks mode. `firefox` therefore stays out of `FULL_PAGE_SCREENSHOT_KINDS`, and this PR leaves the fixture and workflow as on `main`. The next step is to take the larger of `scrollHeight` and `clientHeight` (as the scroller bounds already do) for `expected_size`, then re-run Firefox with a standards-mode variant of the page added to the fixture.
+- [#2770](https://github.com/bajutsu-e2e/bajutsu/pull/2770) — Firefox: ran the whole fixture on Firefox 150.0.2 (Playwright 1.63.0, Ubuntu 24.04 CI runner, headless). The first run passed 24 of 25 tests; the horizontal-axis test failed for a page with no doctype shorter than the viewport, because the state read took `documentElement.scrollHeight`, which Firefox reports as content height in quirks mode, so `expected_size` was 1500x300 against a 1500x400 PNG. The state read now takes the document's size from the scrolling element, a standards-mode twin of that test joins the fixture, and the whole fixture passes on Chromium, WebKit, and Firefox. `FULL_PAGE_SCREENSHOT_KINDS` lists `firefox`, `web-e2e.yml` installs it, and `chrome` and `edge` still never join. Every Progress box is ticked, so the item is Implemented.
 
 ## References
 
