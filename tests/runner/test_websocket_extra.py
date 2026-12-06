@@ -92,3 +92,14 @@ def test_the_run_exits_2_before_any_hook(monkeypatch: pytest.MonkeyPatch, capsys
     assert exc.value.exit_code == 2
     assert "bajutsu[websocket]" in capsys.readouterr().err
     run_cli._require_extras_or_exit([_scenario()], {"web": _eff()})
+
+
+def test_a_target_hook_cleanup_rule_and_interrupt_handler_count() -> None:
+    from bajutsu.common.scenario import CleanupRule, Interrupt
+
+    steps = Scenario.model_validate({"name": "x", "steps": [_WS]}).steps
+    cleanup = [CleanupRule.model_validate({"on": "always", "steps": [_WS]})]
+    interrupt = Interrupt.model_validate({"condition": {"exists": {"id": "a"}}, "steps": [_WS]})
+    assert steps
+    assert extras.uses_websocket([_scenario()], {"web": _eff(cleanup=cleanup)})
+    assert extras.uses_websocket([_scenario()], {"web": _eff(interrupts=[interrupt])})

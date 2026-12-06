@@ -2347,10 +2347,10 @@ to load, and the message points to `saveBody` plus `parseJson`.
     saveMatched: reply
 ```
 
-The `websocket` step tests a short WebSocket conversation, such as a start message that the service
-answers with a ready message
-([BE-0533](../roadmaps/BE-0533-websocket-step/BE-0533-websocket-step.md)). Like `http`, it runs in
-the runner beside the app. It does not observe the app's own WebSocket traffic.
+The `websocket` step tests a short WebSocket conversation
+([BE-0533](../roadmaps/BE-0533-websocket-step/BE-0533-websocket-step.md)). An example is a start
+message that the service answers with a ready message. Like `http`, the step runs in the runner beside
+the app. It does not observe the app's own WebSocket traffic.
 
 The step runs in this order:
 
@@ -2359,8 +2359,8 @@ The step runs in this order:
 3. The runner receives frames until one satisfies `until`. Frames that arrive while the runner is
    still sending count too.
 4. The step stores `saveMessages` and `saveMatched`, and the step passes.
-5. The runner closes the connection, whatever the ending. A close that the peer does not
-   acknowledge within a short bound is abandoned, and it never changes the verdict.
+5. The runner closes the connection, whatever the ending. If the peer does not acknowledge the
+   close within a short bound, the runner abandons it. The close never changes the verdict.
 
 `url`, `until`, and `timeout` are mandatory. `url` must start with `ws://` or `wss://`. A step
 without `send` waits and sends nothing. Each `send` entry takes one form:
@@ -2385,9 +2385,9 @@ load. Component parameters and data rows still fill it before the check.
 
 A JSON condition is `{ path, equals }` or `{ path, in }`. `path` uses the grammar of
 [`parseJson`](#parsejson-read-values-out-of-json-text). A frame that is not JSON, or that lacks the
-path, does not match. The step compares the value at `path` as text, in the form `parseJson` stores,
-and it reads `equals` and each `in` entry as text too. Binary frames never match. List two
-conditions to wait for an error with a given code:
+path, does not match. The step compares the value at `path` as text, in the form `parseJson` stores.
+It reads `equals` and each `in` entry as text too. Binary frames never match. List two
+conditions to wait for an error with a given code. The example below does so.
 
 ```yaml
 until:
@@ -2396,16 +2396,16 @@ until:
     - { path: code, equals: INVALID_CONFIG }
 ```
 
-`timeout` counts seconds, is greater than 0, and has a ceiling of 300. It bounds the whole step,
-from the connection attempt through the sends to the match. The wait is a condition wait. The step
-adds no fixed pause. These endings fail the step at once:
+The `timeout` value counts seconds. It must be greater than 0, with a ceiling of 300. It bounds the whole step
+from the connection attempt through the sends to the match. The wait is a condition wait, with no
+fixed pause. The endings below fail the step at once.
 
 - The server refuses the handshake. The message names the HTTP status, such as 403, and never
   quotes the response body.
 - The peer closes the connection and no frame received before the close matches. The message names
   the close code. A frame that arrived before the close still counts.
-- The step receives a 1,001st frame that does not match. The step tests each frame against `until`
-  first, so the cap never fails a matching frame.
+- The step receives a 1,001st frame that does not match. It tests each frame before it applies the
+  cap, so the cap never fails a matching frame.
 - A frame is larger than 1 MiB.
 - The deadline passes. The message gives the frame count and the last text frame.
 
@@ -2413,21 +2413,23 @@ A cancelled run leaves the wait like every other condition wait.
 
 `saveMessages` stores the received frames as a JSON array in `vars.<name>`. A text frame is a
 string, and a binary frame is the object `{ size, sha256 }`. `saveMatched` stores the matching frame
-alone, so a later `parseJson` step can read its fields. Both are stored when the step passes.
+alone, so a later `parseJson` step can read its fields. The step stores both when it passes.
 
-Whatever the ending, the step writes `websocket-<n>.json` into its evidence directory, where `<n>` is
-the step's outcome index. Each entry has `time`, `direction` (`sent` or `received`), `kind` (`text` or
-`binary`), and `payload`. A binary payload holds its byte size and SHA-256 digest. The run's
-secret masking covers each payload first. The step then cuts a text payload to 4,096 characters. No
-error message quotes a header value.
+Whatever the ending, the step writes one file into its evidence directory, named
+`websocket-<n>.json`. The number is the step's outcome index. Each entry has four fields: `time`,
+`direction` (sent or received), `kind` (text or binary), and `payload`. A binary payload holds its
+byte size and its Secure Hash Algorithm 256 (SHA-256) digest. The run's secret masking covers each
+payload first. Then the step cuts a text payload to 4,096 characters. No error message quotes a
+header value.
 
-A request that sends a `${secrets.*}` value, or a secret variable, marks `saveMessages` and
-`saveMatched` secret, as `http` does for `saveBody`. The run masks what they hold in later artifacts,
-and a [`var` assertion](#var-assert-on-the-text-of-a-variable) never quotes them.
+Sending a secret marks the saved variables secret. The secret can be a `${secrets.*}` value or a
+secret variable. Both `saveMessages` and `saveMatched` then count as secret, as `saveBody` does for
+`http`. The run masks what they hold in later artifacts. A
+[`var` assertion](#var-assert-on-the-text-of-a-variable) never quotes them.
 
 A scenario that uses the step needs the `websocket` extra (`pip install 'bajutsu[websocket]'`). The
-run checks for it before anything runs, hooks included, and exits with the install command when it is
-missing. Every codegen target renders the step as a labeled `// TODO`.
+run checks for the package before anything runs, hooks included. When the package is absent, the run
+exits with the install command. Every codegen target renders the step as a labeled `// TODO`.
 
 ### `var` (assert on the text of a variable)
 

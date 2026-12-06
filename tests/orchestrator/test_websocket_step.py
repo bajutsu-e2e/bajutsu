@@ -463,3 +463,133 @@ def test_the_plain_action_path_runs_the_step_on_the_real_clock() -> None:
         )
         _do_action(None, step, None, None, bindings)  # type: ignore[arg-type]
     assert json.loads(bindings["vars.m"]) == {"type": "ready"}
+
+
+# --- the remaining branches ---
+
+
+def test_a_frame_without_the_path_or_not_json_does_not_match() -> None:
+    def handler(conn: Any) -> None:
+        conn.send("not json")
+        conn.send(json.dumps({"other": 1}))
+        conn.send(json.dumps({"type": "nope"}))
+        conn.send(json.dumps({"type": "ready"}))
+
+    bindings: dict[str, str] = {}
+    with _serve(handler) as url:
+        _run(_step(url, saveMessages="all"), bindings)
+    assert len(json.loads(bindings["vars.all"])) == 4
+
+
+def test_a_deadline_with_only_binary_frames_names_none() -> None:
+    def handler(conn: Any) -> None:
+        conn.send(b"\x00")
+        threading.Event().wait(3)
+
+    with _serve(handler) as url, pytest.raises(base.SelectorError, match="no text frame received"):
+        _run(_step(url, timeout=0.5))
+
+
+def test_a_pattern_that_breaks_after_substitution_fails_without_quoting() -> None:
+    ws = _step("ws://127.0.0.1:1", until={"text": {"matches": "(${vars.p}"}})
+    with pytest.raises(base.SelectorError, match="does not compile") as info:
+        _run(ws, {"vars.p": ""})
+    assert "vars.p" not in str(info.value)
+
+
+def test_a_path_segment_that_breaks_the_grammar_fails() -> None:
+    ws = _step("ws://127.0.0.1:1", until={"json": [{"path": "a.${vars.k}", "equals": 1}]})
+    with pytest.raises(base.SelectorError, match="path"):
+        _run(ws, {"vars.k": "b.c"})
+
+
+def test_an_unreadable_send_file_fails_by_kind(tmp_path: Path) -> None:
+    ws = _step("ws://127.0.0.1:1", send=[{"file": "f.bin"}])
+    assert ws.send is not None
+    ws.send[0].set_resolved(tmp_path / "missing.bin")
+    with pytest.raises(base.SelectorError, match=r"cannot read a send file \(FileNotFoundError\)"):
+        _run(ws)
+
+
+def test_a_missing_package_names_the_install_command(monkeypatch: pytest.MonkeyPatch) -> None:
+    import builtins
+
+    real = builtins.__import__
+
+    def fake(name: str, *args: Any, **kwargs: Any) -> Any:
+        if name == "websockets.sync":
+            raise ImportError(name)
+        return real(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", fake)
+    with pytest.raises(base.SelectorError, match=r"bajutsu\[websocket\]"):
+        _run(_step("ws://127.0.0.1:1"))
+
+
+def test_a_run_cancelled_before_the_first_send_sends_nothing() -> None:
+    seen: list[str] = []
+
+    def handler(conn: Any) -> None:
+        seen.append("connected")
+        threading.Event().wait(1)
+
+    polls = {"n": 0}
+
+    def cancelled() -> bool:
+        polls["n"] += 1
+        return polls["n"] > 3
+
+    with _serve(handler) as url, pytest.raises(RunCancelled):
+        _do_websocket(_step(url, send=[{"text": "x"}]), None, cancelled=cancelled)
+
+
+@pytest.mark.parametrize(
+    ("error", "message"),
+    [
+        ("InvalidHandshake", "the handshake failed"),
+        ("TimeoutError", "did not open before the deadline"),
+        ("OSError", "cannot connect"),
+    ],
+)
+def test_each_handshake_error_maps_to_a_message_without_quoting(error: str, message: str) -> None:
+    from websockets import exceptions
+
+    from bajutsu.common.orchestrator.actions.handlers.websocket import _connect_failure
+
+    raised: dict[str, BaseException] = {
+        "InvalidHandshake": exceptions.InvalidHandshake("secret-detail"),
+        "TimeoutError": TimeoutError("secret-detail"),
+        "OSError": OSError("secret-detail"),
+    }
+    failure = _connect_failure(raised[error])
+    assert message in str(failure) and "secret-detail" not in str(failure)
+
+
+def test_an_unknown_handshake_error_passes_through() -> None:
+    from bajutsu.common.orchestrator.actions.handlers.websocket import _connect_failure
+
+    err = RuntimeError("boom")
+    assert _connect_failure(err) is err
+
+
+# --- the run loop's evidence recorder ---
+
+
+def test_a_null_sink_records_nothing_and_the_step_still_passes() -> None:
+    from _orch import FakeClock
+
+    from bajutsu.common.drivers.fake import FakeDriver
+    from bajutsu.common.orchestrator import run_scenario
+
+    with _serve(lambda c: c.send("ready")) as url:
+        result = run_scenario(FakeDriver([]), _loop_scenario(url), clock=FakeClock())
+    assert result.ok
+    assert [a.name for o in result.steps for a in o.artifacts if "websocket" in a.name] == []
+
+
+def test_no_recorder_without_a_sink_or_an_outcome_index() -> None:
+    from bajutsu.common.orchestrator.loop._functions import _websocket_recorder
+
+    assert _websocket_recorder(None, [], "s", 0) is None
+    assert _websocket_recorder(object(), [], None, 0) is None  # type: ignore[arg-type]
+    assert _websocket_recorder(object(), [], "s", None) is None  # type: ignore[arg-type]

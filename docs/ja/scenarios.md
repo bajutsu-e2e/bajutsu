@@ -1796,7 +1796,7 @@ until:
 
 `saveMessages` は、受信したフレームを JSON 配列として `vars.<name>` に保存します。テキストフレームは文字列、バイナリフレームは `{ size, sha256 }` のオブジェクトです。`saveMatched` は、合ったフレームだけを保存します。後続の `parseJson` ステップが、そのフィールドを読めます。どちらも、ステップが成功したときに保存します。
 
-ステップは、どの終わり方でも、証跡ディレクトリに `websocket-<n>.json` を書きます。`<n>` はステップの結果の添字です。各エントリは `time`、`direction`（`sent` か `received`）、`kind`（`text` か `binary`）、`payload` を持ちます。バイナリの payload は、バイト数と SHA-256 のダイジェストを持ちます。まず実行のシークレットマスクが各 payload にかかり、そのあとでステップがテキストの payload を 4,096 文字に切ります。エラーメッセージは、ヘッダーの値を引用しません。
+ステップは、どの終わり方でも、証跡ディレクトリに `websocket-<n>.json` を書きます。`<n>` はステップの結果の添字です。各エントリは `time`、`direction`（`sent` か `received`）、`kind`（`text` か `binary`）、`payload` を持ちます。バイナリの payload は、バイト数と Secure Hash Algorithm 256（SHA-256）のダイジェストを持ちます。まず実行のシークレットマスクが各 payload にかかり、そのあとでステップがテキストの payload を 4,096 文字に切ります。エラーメッセージは、ヘッダーの値を引用しません。
 
 `${secrets.*}` の値やシークレット変数を送るステップでは、`saveMessages` と `saveMatched` もシークレットになります。`http` の `saveBody` と同じ扱いです。実行は、その値を以後の証跡でマスクします。[`var` アサーション](#var変数のテキストのアサーション)も、その値を引用しません。
 
