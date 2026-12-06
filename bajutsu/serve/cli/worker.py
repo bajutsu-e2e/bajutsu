@@ -40,6 +40,7 @@ from bajutsu.common.capability.worker_capability import (
     LEASED,
     LOCAL,
     RESERVED_ROUTING_REASON,
+    RUNNER_RESOLVE_TOKEN,
     WorkerCapability,
 )
 from bajutsu.common.cloud.devicefarm import RunInterrupted
@@ -244,7 +245,11 @@ def _advertised_capabilities(
     """
     from bajutsu.common.backends import current_host_os
     from bajutsu.common.capability.capability_preflight import filter_actuators
-    from bajutsu.common.capability.route_tokens import advertised_route_tokens, worker_routes
+    from bajutsu.common.capability.route_tokens import (
+        advertised_route_tokens,
+        environment_route_token,
+        worker_routes,
+    )
     from bajutsu.common.capability.worker_capability import load_worker_capability
     from bajutsu.common.deprecations import warn_worker_capabilities
 
@@ -296,6 +301,13 @@ def _advertised_capabilities(
                 host_token,
                 *map(kind_capability, cap.device_kinds),
                 *map(platform_capability, BATCH_PROVIDER_PLATFORMS.get(cap.environment, ())),
+                # The route of each kind of device it reserves, which a fan-out job names (BE-0518).
+                *map(
+                    environment_route_token,
+                    _provider_routes(
+                        BATCH_PROVIDER_PLATFORMS.get(cap.environment, ()), cap.device_kinds
+                    ),
+                ),
                 *parse_capabilities(override),
             }
         )
@@ -412,6 +424,19 @@ def _device_gated_tokens(routes: Iterable[Route]) -> set[str]:
 _ANDROID_ROUTES: dict[str, Route] = {"emulator": "android-emulator", "device": "android-device"}
 
 
+def _provider_routes(platforms: Iterable[str], kinds: Iterable[str]) -> list[Route]:
+    """The routes a device cloud's worker drives: Android devices are physical, iOS follows *kinds*."""
+    routes: list[Route] = []
+    if "android" in platforms:
+        routes.append("android-device")
+    if "ios" in platforms:
+        routes += [r for k, r in _IOS_PROVIDER_ROUTES.items() if k in kinds]
+    return routes
+
+
+_IOS_PROVIDER_ROUTES: dict[str, Route] = {"device": "ios-device", "simulator": "ios-simulator"}
+
+
 def _gated_routes(
     devices: Callable[[], set[str]] | None, cap: WorkerCapability, host: str
 ) -> list[Route]:
@@ -470,7 +495,9 @@ def _route_reader(
     def read() -> set[str]:
         tokens = set(devices()) if devices is not None else set()
         if ios and kind_capability("device") in tokens:
-            tokens |= route_tokens("ios-device")
+            # A local worker that drives a real iPhone resolves the XCUITest runner itself, which a
+            # job whose target pins none relies on (BE-0518).
+            tokens |= route_tokens("ios-device") | {RUNNER_RESOLVE_TOKEN}
         if android is not None:
             tokens |= android()
         return tokens

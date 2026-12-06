@@ -118,7 +118,11 @@ def test_fan_out_registers_one_batch_job_per_scenario(tmp_path: Path) -> None:
     for job in executor.jobs:
         # The platform routes the job, to a local worker or a device cloud alike (BE-0484).
         assert job.batch is None and job.intent is not None
-        assert _placement(job.capabilities) == [RUN_INTENT_CAPABILITY, "platform:android"]
+        assert _placement(job.capabilities) == [
+            RUN_INTENT_CAPABILITY,
+            "platform:android",
+            "route:android-emulator",
+        ]
         assert job.intent.target == "demo"
         assert job.intent.platform == "android"
         assert job.intent.config == "bajutsu.config.yaml"
@@ -256,6 +260,7 @@ def test_an_ios_group_job_requires_its_kind_and_family_but_no_host(tmp_path: Pat
         RUN_INTENT_CAPABILITY,
         "kind:simulator",
         "platform:ios",
+        "route:ios-simulator",
     ]
 
 
@@ -624,7 +629,11 @@ def test_fan_out_ships_a_local_config_directory_as_one_bundle(tmp_path: Path) ->
         assert job.materials == {}
         assert job.batch_app is None  # the bundle carries the binary
         assert job_spec(job)["cwd"] is None
-        assert _placement(job.capabilities) == [RUN_INTENT_CAPABILITY, "platform:android"]
+        assert _placement(job.capabilities) == [
+            RUN_INTENT_CAPABILITY,
+            "platform:android",
+            "route:android-emulator",
+        ]
 
 
 def test_fan_out_names_a_bundled_config_by_the_name_a_worker_finds(tmp_path: Path) -> None:

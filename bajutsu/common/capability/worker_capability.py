@@ -101,6 +101,10 @@ KIND_ROUTING_PREFIX = "kind:"
 # `route:<route>`: the environment route a worker drives right now (BE-0518). Reserved because the
 # worker earns it by reading its devices, so a hand-written one could claim a phone it lacks.
 ROUTE_ROUTING_PREFIX = "route:"
+# `runner:resolve`: a local worker that drives real iOS devices resolves the XCUITest runner itself
+# (BE-0518), so a job whose target pins no `testRunner` can take a real device only on such a worker.
+RUNNER_ROUTING_PREFIX = "runner:"
+RUNNER_RESOLVE_TOKEN = f"{RUNNER_ROUTING_PREFIX}resolve"
 # `build:<platform>`: the platforms whose app this worker can build from `subject.build`, as its
 # `worker.yaml` declares them, so a job that forces a build reaches a worker that can make it.
 BUILD_ROUTING_PREFIX = "build:"
@@ -115,6 +119,7 @@ RESERVED_ROUTING_PREFIXES: tuple[str, ...] = (
     PLATFORM_ROUTING_PREFIX,
     KIND_ROUTING_PREFIX,
     ROUTE_ROUTING_PREFIX,
+    RUNNER_ROUTING_PREFIX,
     BUILD_ROUTING_PREFIX,
     # The command policy's tokens (BE-0492): a hand-written one could claim a source the worker's
     # `commandExecution` block denies.
@@ -124,7 +129,7 @@ RESERVED_ROUTING_PREFIXES: tuple[str, ...] = (
 )
 RESERVED_ROUTING_REASON = (
     "the environment:, host:, machine:, device:, cap:, setting:, job:, platform:, kind:, route:, "
-    "build:, "
+    "runner:, build:, "
     "command-execution:, named-execution:, and named-command: prefixes are reserved: a worker "
     "advertises them itself, from its worker.yaml environment, drivers, builds, and command policy, "
     "the machine it runs on, the server machine it shares, the devices it can run on, and the jobs "

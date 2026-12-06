@@ -143,10 +143,11 @@ DEVICEFARM_PROJECT_ARN=arn:aws:devicefarm:us-west-2:123456789012:project:abc \
 - `job:run-intent`：fan-out のジョブの実行内容（run intent）を、自分の provider のバッチに変換できることを示します。
 - `kind:<kind>`：`worker.yaml` の `kinds` に挙げた種類ごとに 1 つ広告します。既定は `[device]` なので、何も挙げなければ `kind:device` だけです。`kinds: [simulator]` なら `kind:simulator` だけを広告し、`kind:device` は広告しません（[iOS Simulator のターゲット](#ios-simulator-のターゲット)）。
 - `platform:android` と `platform:ios`：Device Farm が扱うプラットフォームです。
+- `route:android-device`：Android の実機のルートです。iOS は、worker.yaml で受け持つと宣言した種別に応じて `route:ios-device` と `route:ios-simulator` を広告します。
 
 デバイスファミリーのトークンは広告しません。Device Farm はプラットフォームと、iOS ではデバイスの種類（Simulator か実機か）だけでデバイスを選ぶからです（[BE-0557](../../roadmaps/BE-0557-devicefarm-ios-simulator/BE-0557-devicefarm-ios-simulator-ja.md)）。そのため、`runsOn.ios.family` を指定したターゲットは、Device Farm のワーカーには振り分けられません。そのジョブは、そのファミリーの端末を持つローカルのワーカーを待ちます。そうしたワーカーが稼働するまで、ジョブは `bajutsu_unroutable_jobs` に数えられます。
 
-fan-out のジョブは、ターゲットの `platform:<p>` トークンと `job:run-intent` を要求します。シナリオ自身の `cap:` と `setting:` のトークンも要求します。iOS のジョブは、さらにターゲットのデバイスファミリーのトークンと、実行が取る種別ごとの `kind:<kind>` トークンを要求します。種別は、リストで書いた `runsOn.ios.kind` か、それがなければドライバから決まる種別です。そのため、Device Farm で動かす iOS のターゲットは、スカラーの `kind: device` を宣言します。Simulator を受け持つと宣言したワーカー向けなら `kind: simulator` です。`host:` と `environment:` のトークンは要求しません。BE-0484 より前のワーカーは `job:run-intent` を持たないため、ジョブはキューに残ります。
+fan-out のジョブは、ターゲットの `platform:<p>` トークンと `job:run-intent` を要求します。ターゲットのルートの `route:<route>` トークンも要求します。シナリオ自身の `cap:` と `setting:` のトークンも要求しますが、このワーカーはどちらも広告しないので、サーバーはこれらの要求を外して照合します。iOS のジョブは、さらにターゲットのデバイスファミリーのトークンと、実行が取る種別ごとの `kind:<kind>` トークンを要求します。種別は、リストで書いた `runsOn.ios.kind` か、それがなければドライバから決まる種別です。そのため、Device Farm で動かす iOS のターゲットは、スカラーの `kind: device` を宣言します。Simulator を受け持つと宣言したワーカー向けなら `kind: simulator` です。`host:` と `environment:` のトークンは要求しません。BE-0484 より前のワーカーは `job:run-intent` を持たないため、ジョブはキューに残ります。
 
 `environment:devicefarm` を広告するワーカーは、fan-out のジョブだけをリースします。そのため、通常の実行が Device Farm ワーカーに届くことはありません。同じプラットフォームを扱うローカルのワーカーも、fan-out のジョブをリースできます。ワーカーに `environment:` という接頭辞のトークンを付けられるのは、この登録だけです。`--capabilities` と `$BAJUTSU_WORKER_CAPABILITIES` は、起動時にこの接頭辞を拒否します。`platform:` と `kind:` も同じく拒否します。これらを渡されたワーカーは、接頭辞を示して起動を拒みます。
 
@@ -168,7 +169,7 @@ fan-out のジョブがどこで動くかは、リースしたワーカーが決
 
 > **デバイス上の実行。** Device Farm は、テスト仕様が始まる前に、アップロードされたアプリを予約デバイスへインストールします。そのため、パッケージはバイナリを含めず、代わりに `devicefarm-host.worker.yaml` を含めます。テスト仕様の各実行は、このファイルを `--worker-config` として受け取ります。このファイルの `devicefarm-host` 環境は、デバイスが起動済みで、アプリもインストール済みであることを実行に伝えます。実行はインストール済みのビルドを起動し、`subject.path` をインストールしません。これは Android と iOS で共通です（BE-0465）。シナリオは、そこでビルドを入れ替えられません。`reinstall: clean` はインストール済みのビルドを残し、データだけを消去します。`install` ステップは、パッケージにバイナリがないため失敗します。iOS のデバイスでは、ほかの実機と同じく、`erase` と権限の付与が失敗します。
 
-> **デバイスの種類。** Android のターゲットは `runsOn.android.kind: device` を設定します（[BE-0518](../../roadmaps/BE-0518-android-routes-and-kind-any/BE-0518-android-routes-and-kind-any-ja.md)）。Device Farm は実機の端末を予約しますが、Android のターゲットの既定値はエミュレーターです。このキーがない run は、デバイスを操作する前に止まり、メッセージで `runsOn.android.kind` のフィールドを示します。
+> **デバイスの種類。** Android のターゲットは `runsOn.android.kind: device` を設定します（[BE-0518](../../roadmaps/BE-0518-android-routes-and-kind-any/BE-0518-android-routes-and-kind-any-ja.md)）。Device Farm は実機の端末を予約しますが、Android のターゲットの既定値はエミュレーターです。このキーがないジョブは `route:android-emulator` を要求します。Device Farm のワーカーはこのトークンを広告しないので、ジョブはエミュレーターを持つワーカーを待ってキューに残ります。
 
 ### iOS のターゲット
 

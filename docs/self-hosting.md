@@ -1688,11 +1688,25 @@ deterministic `run` verdict.
   `ios-device`, `ios-live` (a WebDriver endpoint), `android-emulator`, `android-device`, or `web`.
   A platform alone is not enough, since the three iOS routes support different settings. An Android
   target's `runsOn.android.kind` picks its route
-  ([BE-0518](../roadmaps/BE-0518-android-routes-and-kind-any/BE-0518-android-routes-and-kind-any.md)). The job requires two kinds of
+  ([BE-0518](../roadmaps/BE-0518-android-routes-and-kind-any/BE-0518-android-routes-and-kind-any.md)). The job requires three kinds of
   token:
+  - `route:<route>` for every iOS and Android target. A scenario that needs no capability and no
+    setting still carries it. A `kind: device` Android job thus stays queued while the workers
+    hold emulators alone. A fake-driver job needs none;
   - `cap:<route>:<capability>` for each capability the steps routed to that target need;
   - `setting:<route>:<key>` for each setting it puts in effect that the target does not declare
     under `runsOn.ignoredSettings`.
+
+  A target whose `kind` is a list needs the tokens of every listed route. One worker runs the whole
+  list. A target whose `kind` is `any` needs the tokens of one candidate route, taken together. A
+  capability of the Simulator route and a setting of the device route do not make a route.
+
+  A job stores the choice among candidates as one `routeset:` token. The token lists each
+  candidate route's whole token set. A worker meets it by holding every token of one set.
+  An iOS candidate set also carries the family tokens of its kind. A fan-out job adds the `kind:`
+  token. The real-device set adds `runner:resolve`. An `any` target cannot pin a `testRunner`, so
+  a local worker that resolves the runner itself must take it. A device cloud never does.
+  An Android set holds no `kind:` token, since the route token names the kind.
 
   A run on an Appium grid puts its iOS targets on `ios-live`.
 - **A worker advertises one token set per route its drivers drive.** `xcuitest` drives the
@@ -1706,7 +1720,13 @@ deterministic `run` verdict.
   it advertises `ios-device` only while `devicectl` finds a real iPhone or iPad, and
   `android-emulator` or `android-device` only while adb lists a device of that kind and the file's
   `androidKinds` allows it. Each route also carries a `route:<route>` token, which `--capabilities`
-  may not claim. The file bounds the route set but no longer fixes it, so list the drivers the
+  may not claim. A local worker that drives a real iPhone adds `runner:resolve`, which `--capabilities`
+  may not claim either. A Device Farm worker advertises the routes of the devices it reserves, and no `cap:`
+  or `setting:` token. The server never sets the `route:` need aside. A worker from before this
+  change takes no iOS or Android job. Upgrade the server and every worker together, and drain the
+  queue first. At startup, the upgraded server fails each queued Android job that
+  waits on a `cap:android:` or `setting:android:` token. Its message names the upgrade.
+  The file bounds the route set but no longer fixes it, so list the drivers the
   machine has installed and no others, and expect a device route to come and go with the device.
   Every such worker also advertises `cap:routing`, which marks it
   as computing route tokens; no job requires that token. The sets are never

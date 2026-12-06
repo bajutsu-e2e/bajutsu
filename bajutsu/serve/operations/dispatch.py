@@ -24,7 +24,7 @@ from bajutsu.common.capability.command_policy import (
     OPERATOR,
     ConfigSource,
 )
-from bajutsu.common.capability.route_tokens import hook_command_needs
+from bajutsu.common.capability.route_tokens import hook_command_needs, route_set_alternatives
 from bajutsu.common.capability.worker_capability import APPIUM
 from bajutsu.common.cloud.devicefarm import (
     DeviceFarmError,
@@ -1128,6 +1128,17 @@ def _run_set_refusal(state: ServeState, body: dict[str, Any]) -> tuple[Any, int]
     return None
 
 
+def _needed_by(needs: Mapping[str, list[str]], token: str) -> list[str]:
+    """Why *token* is needed: its own reasons, or those of the `routeset:` token that holds it."""
+    if token in needs:
+        return needs[token]
+    for key, why in needs.items():
+        alternatives = route_set_alternatives(key)
+        if alternatives is not None and any(token in alt for alt in alternatives):
+            return why
+    return []
+
+
 def _group_routes(
     state: ServeState,
     cfg: Path,
@@ -1155,7 +1166,7 @@ def _group_routes(
         key = (text, sources[name])
         if key not in needs_of:
             needs_of[key] = {
-                **scenario_route_needs(cfg, target, "", text, directory),
+                **scenario_route_needs(cfg, target, "", text, directory, fan_out=True),
                 **merge_needs(
                     command_needs,
                     scenario_command_needs(
@@ -1170,7 +1181,9 @@ def _group_routes(
         needs = needs_of[key]
         capabilities = sorted({*base, *needs})
         if missing := route_refusal(capabilities, live):
-            lines = [f"{token} (needed by {'; '.join(needs.get(token, []))})" for token in missing]
+            lines = [
+                f"{token} (needed by {'; '.join(_needed_by(needs, token))})" for token in missing
+            ]
             return [], (
                 {
                     "error": f"no live worker can run scenario '{name}' on its route; missing "
@@ -1228,7 +1241,7 @@ def _run_capabilities(
     if state.repository is not None and (
         missing := route_refusal(capabilities, state.repository.live_worker_capabilities())
     ):
-        lines = [f"{token} (needed by {'; '.join(needs.get(token, []))})" for token in missing]
+        lines = [f"{token} (needed by {'; '.join(_needed_by(needs, token))})" for token in missing]
         return capabilities, (
             {
                 "error": "no live worker can run this scenario on its route; missing "

@@ -27,7 +27,7 @@ import os
 import sys
 from functools import partial
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 from bajutsu.common.config_source import _bajutsu_cache_root
 from bajutsu.common.run_meta.object_store import EvidenceTarget
@@ -348,6 +348,21 @@ def _build_state(
         ) from e
 
 
+def _retiring_stale_routes[R](repo: R) -> R:
+    """*repo* after it fails the queued jobs an older server left on the retired Android route.
+
+    Returns *repo* itself (None for no database), so a caller wraps its construction in one call and
+    keeps its own type for the rest of the startup wiring.
+    """
+    if repo is not None and (retired := cast(Any, repo).retire_stale_route_jobs()):
+        _logger.warning(
+            "failed %d queued Android job(s) from before the route split (BE-0518): %s",
+            len(retired),
+            ", ".join(retired),
+        )
+    return repo
+
+
 # The count folds in the nested closures below (`_warn`, `make_bundle` and its org-store helpers),
 # which ruff checks on their own, plus a flat run of independent startup checks (BE-0386).
 def _build_server_state(  # noqa: C901
@@ -434,7 +449,7 @@ def _build_server_state(  # noqa: C901
     # unless it names a database.
     local_db_url = local_database_url(state_dir) if local_layout and not db_url else None
     # `repository_from_env` migrates the default SQLite, since no operator will.
-    repo = repository_from_env(default_url=local_db_url)
+    repo = _retiring_stale_routes(repository_from_env(default_url=local_db_url))
     engine_url = db_url or local_db_url
     # Every start that reaches here has a database: the configured one, or a local start's SQLite.
     assert repo is not None and engine_url is not None

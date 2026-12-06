@@ -1666,10 +1666,25 @@ Linux の web ワーカーに渡って失敗しかねません。その失敗は
   各ターゲットは環境ルートに解決されます。ルートは `ios-simulator`、`ios-device`、`ios-live`（WebDriver の
   エンドポイント）、`android-emulator`、`android-device`、`web` のいずれかです。3 つの iOS ルートは対応する
   設定が異なるので、プラットフォームだけでは区別できません。Android のターゲットのルートは
-  `runsOn.android.kind` で決まります（[BE-0518](../../roadmaps/BE-0518-android-routes-and-kind-any/BE-0518-android-routes-and-kind-any-ja.md)）。ジョブは次の 2 種類のトークンを必要とします。
+  `runsOn.android.kind` で決まります（[BE-0518](../../roadmaps/BE-0518-android-routes-and-kind-any/BE-0518-android-routes-and-kind-any-ja.md)）。ジョブは次の 3 種類のトークンを必要とします。
+  - `route:<route>`：iOS と Android のターゲットごとに 1 つ。シナリオが capability も設定も必要としない
+    場合も付きます。そのため、`kind: device` の Android ターゲットのジョブは、ワーカーがエミュレーターしか
+    持たない間はキューに残ります。fake ドライバのジョブはデバイスを動かさないので、ルートのトークンを必要と
+    しません。
   - `cap:<route>:<capability>`：そのターゲットに割り当てたステップが必要とする capability ごとに 1 つ
   - `setting:<route>:<key>`：ジョブが有効にする設定のうち、ターゲットが `runsOn.ignoredSettings` で無視を
     宣言していないものごとに 1 つ
+
+  `kind` がリストのターゲットは、1 台のワーカーがリスト全体を動かすので、挙げたルートすべてのトークンを
+  必要とします。`kind` が `any` のターゲットは、候補のルートのうち 1 つについて、そのトークンをまとめて
+  必要とします。Simulator のルートの capability と実機のルートの設定を組み合わせても、1 つのルートには
+  なりません。ジョブは、この選択を `routeset:` トークン 1 つに保存します。このトークンは候補のルートごとに
+  トークンの集合を丸ごと並べ、ワーカーはそのうち 1 つの集合のトークンをすべて持てば満たします。iOS の候補の
+  集合には、その種類のファミリーのトークンも入り、fan-out のジョブは `kind:` のトークンも加えます。実機の
+  集合には `runner:resolve` が入ります。`any` のターゲットは `testRunner` を固定できないので、runner を
+  自分で解決するローカルのワーカーだけが受け取れるからです。デバイスクラウドは受け取りません。Android の
+  集合に `kind:` のトークンは入りません。`route:android-emulator` と `route:android-device` が、すでに種類を
+  表すからです。
 
   Appium のグリッドで動かす実行では、iOS のターゲットを `ios-live` に置きます。
 - **ワーカーは、ドライバが動かすルートごとにトークンの集合を広告します。** `xcuitest` は Simulator の
@@ -1682,7 +1697,12 @@ Linux の web ワーカーに渡って失敗しかねません。その失敗は
   `ios-device` を広告するのは、`devicectl` が実機の iPhone や iPad を見つけている間だけです。
   `android-emulator` と `android-device` を広告するのは、その種類のデバイスを adb が一覧に挙げ、
   ファイルの `androidKinds` も許可している間だけです。どのルートにも `route:<ルート名>` のトークンが
-  付き、`--capabilities` では名乗れません。ファイルはルートの集合の上限を決めますが、集合そのものを
+  付き、`--capabilities` では名乗れません。実機の iPhone を動かすローカルのワーカーは `runner:resolve` も
+  広告し、このトークンも予約されています。Device Farm のワーカーは、予約するデバイスのルートを広告しますが、`cap:` と `setting:` のトークンは広告しません。サーバーは `route:` の
+  要求を外さないので、この変更より前のワーカーは iOS と Android のジョブを受け取れません。サーバーと
+  すべてのワーカーを同時にアップグレードし、先にキューを空にしてください。アップグレード後のサーバーは、
+  起動時に、`cap:android:` か `setting:android:` のトークンを待つキュー内の Android ジョブを、アップグレードを
+  名指しするメッセージで失敗させます。ファイルはルートの集合の上限を決めますが、集合そのものを
   固定はしなくなったので、ファイルにはマシンにインストール済みのドライバだけを並べ、デバイスのルートは
   デバイスの抜き差しに合わせて増減すると考えてください。
   こうしたワーカーはどれも `cap:routing` も広告します。`cap:routing` は、ルートのトークンを計算する
