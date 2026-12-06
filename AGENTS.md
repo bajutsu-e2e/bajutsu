@@ -16,8 +16,9 @@ Python core: [`bajutsu/`](bajutsu/). Swift support: [`BajutsuKit/`](BajutsuKit/)
 
 Do these steps in order before the first edit, every session, with no step skipped.
 
-1. **Work in a dedicated worktree on a topic branch.** Claude Code creates one under
-   `.claude/worktrees/` on a `claude/<topic>` branch. Every other agent runs
+1. **Work in a dedicated worktree on a topic branch.** Claude Code keeps its worktrees under
+   `.claude/worktrees/` on a `claude/<topic>` branch. When the session is not already in one, ask
+   for one instead of editing the checkout you landed in. Every other agent runs
    `make worktree TOPIC=<topic>` (add `PREFIX=<user>` for a human branch) and works in the
    `../bajutsu-<topic>` directory it prints. Never edit the shared main checkout.
 2. **Bootstrap the worktree.** Run `make setup`. It wires the tracked git hooks and merge drivers,
@@ -111,8 +112,8 @@ are listed in the `check:` target of the [`Makefile`](Makefile), and each runs a
 
 ## Load more only when the task needs it
 
-Read the matching file before you start that kind of work. Claude Code also loads a directory's
-`AGENTS.md` on its own when you touch a file there.
+Read the matching file before you start that kind of work. Read it explicitly: don't count on a
+tool loading a directory's `AGENTS.md` on its own.
 
 | When you are about to | Read first |
 |---|---|
