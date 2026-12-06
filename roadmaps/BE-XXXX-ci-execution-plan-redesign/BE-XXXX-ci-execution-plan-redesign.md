@@ -58,13 +58,13 @@ stay as they are. No model enters the verdict path, so prime directive 1 holds.
 A job asks for a runner slot, so the unit of cost is the slot minute, the time a job holds a
 runner. The design cuts slot minutes per push first. It shortens the critical path second.
 
-### 1. Make CodeQL on `main` cheap and complete
+### 1. Make CodeQL on `main` cheap and keep a weekly baseline
 
 On a push to `main`, `analyze-swift` runs when a Swift path changed. It reuses the paths filter that
-pull requests already use. A push to `main` keeps cancelling an older push run.
-The analysis covers the newest `main` commit.
+pull requests already use. A push to `main` keeps cancelling an older push run. A burst of Swift-touching merges can still
+end with no completed analysis. The paths filter makes such a burst rare.
 The weekly schedule moves to its own concurrency group. A push can then no longer cancel it.
-The weekly run keeps the full matrix and refreshes the Swift baseline every week.
+The weekly run keeps the full matrix. It guarantees a completed Swift baseline every week.
 The cost is at most one macOS slot, and arises on a merge that touches Swift paths.
 
 ### 2. Split each on-device workflow into a gate tier and a signal tier
@@ -89,7 +89,7 @@ Setting `types` replaces the defaults. The list reads `opened`, `synchronize`, `
 
 The per-job narrowing reuses `scripts/e2e_changes.py`, with two changes.
 The lookup that reads a lane's workflow text learns about both workflow files.
-The relevant-path fragment for each lane names the signal workflow file as well.
+The fragment of relevant paths for each lane names the signal workflow file as well.
 Without that second change, editing the signal workflow alone would mark a pull request irrelevant.
 
 Moving jobs out must not lower the bar. Promotion from signal to gate counts runs.
@@ -174,7 +174,7 @@ starts in the signal tier. Promotion to the gate states the slot minutes it adds
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Make CodeQL on `main` cheap and complete
+- [ ] Make CodeQL on `main` cheap and keep a weekly baseline
 - [ ] Split each on-device workflow into a gate tier and a signal tier
 - [ ] Harden the status jobs
 - [ ] Reuse the build artifact in the iOS signal jobs
