@@ -182,6 +182,56 @@ def test_headers_reach_the_server() -> None:
     assert seen["origin"] == "https://app.example.test"
 
 
+def test_a_send_that_blocks_runs_into_the_deadline_and_is_unblocked() -> None:
+    import time
+
+    from bajutsu.common.orchestrator.actions.handlers.websocket import _Exchange, _send_all
+
+    release = threading.Event()
+
+    class _Socket:
+        def shutdown(self, _how: int) -> None:
+            release.set()
+
+    class _Conn:
+        socket = _Socket()
+
+        def send(self, _payload: object) -> None:
+            release.wait(10)  # a peer that stopped reading: the buffer is full
+
+    start = time.monotonic()
+    with pytest.raises(base.SelectorError, match="not all sent before the deadline"):
+        _send_all(
+            _Conn(),
+            ["x"],
+            _Exchange(),
+            lambda: 0.3 - (time.monotonic() - start),
+            lambda: False,
+        )
+    assert release.is_set() and time.monotonic() - start < 5
+
+
+def test_a_send_that_blocks_ends_on_cancellation() -> None:
+    from bajutsu.common.cancellation import RunCancelled
+    from bajutsu.common.orchestrator.actions.handlers.websocket import _Exchange, _send_all
+
+    release = threading.Event()
+
+    class _Socket:
+        def shutdown(self, _how: int) -> None:
+            release.set()
+
+    class _Conn:
+        socket = _Socket()
+
+        def send(self, _payload: object) -> None:
+            release.wait(10)
+
+    with pytest.raises(RunCancelled):
+        _send_all(_Conn(), ["x"], _Exchange(), lambda: 60.0, lambda: True)
+    assert release.is_set()
+
+
 def test_a_header_with_a_line_break_fails_without_quoting_it() -> None:
     ws = _step("ws://127.0.0.1:1", headers={"X-A": "secret\r\nInjected: 1"})
     with pytest.raises(base.SelectorError, match="a header holds a line break") as info:
@@ -194,12 +244,12 @@ def test_a_server_that_never_answers_runs_into_the_deadline() -> None:
         conn.send("one")
         conn.send(b"two")
         conn.send("three secret-ish")
-        threading.Event().wait(3)
+        threading.Event().wait(10)
 
     with _serve(handler) as url:
         seen: list[dict[str, Any]] = []
-        with pytest.raises(base.SelectorError, match=r"no frame matched within 0\.5s") as info:
-            _do_websocket(_step(url, timeout=0.5), None, on_exchange=seen.extend)
+        with pytest.raises(base.SelectorError, match=r"no frame matched within 2s") as info:
+            _do_websocket(_step(url, timeout=2), None, on_exchange=seen.extend)
     assert "3 frame(s) received" in str(info.value)
     assert "three secret-ish" in str(info.value)
     assert len(seen) == 3

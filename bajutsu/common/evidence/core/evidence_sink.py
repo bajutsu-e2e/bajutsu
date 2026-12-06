@@ -60,6 +60,7 @@ class EvidenceSink(Protocol):
         The run's masking sees *document* whole first, and *bound*, when given, then cuts the masked
         structure to size, so a secret straddling the cut is never left as an unmasked prefix.
         """
+        ...
 
     def start_scenario_intervals(
         self, scenario_id: str, kinds: list[str]

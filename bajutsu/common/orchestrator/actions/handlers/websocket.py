@@ -15,6 +15,7 @@ import contextlib
 import hashlib
 import json
 import re
+import socket
 import threading
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
@@ -298,20 +299,56 @@ def _close_code(conn: Any) -> str:
 
 
 def _send_all(
-    conn: Any, sends: list[str | bytes], exchange: _Exchange, cancelled: CancelSource
+    conn: Any,
+    sends: list[str | bytes],
+    exchange: _Exchange,
+    left: Callable[[], float],
+    cancelled: CancelSource,
 ) -> None:
+    """Send each frame on a daemon thread, awaited in slices that read the deadline and cancel source.
+
+    `Connection.send` takes no timeout, so a peer that stops reading would hold a large frame in a
+    full send buffer past `timeout` and past cancellation. The wait here bounds the sends as it
+    bounds the handshake and the receive loop.
+
+    Raises:
+        _WebsocketError: The sends did not finish by the deadline.
+        RunCancelled: The run was cancelled while a frame was being sent.
+    """
     from websockets import exceptions
 
-    for payload in sends:
-        if cancelled():
-            raise RunCancelled
+    box: dict[str, BaseException] = {}
+
+    def work() -> None:
         try:
-            conn.send(payload)
+            for payload in sends:
+                conn.send(payload)
+                exchange.add("sent", payload)
         except exceptions.ConnectionClosed:
             # Frames the peer sent before closing are still read next and tested against `until`;
             # the read then ends on the close, which names its code.
             return
-        exchange.add("sent", payload)
+        except Exception as e:  # handed to the waiting step, which re-raises it
+            box["error"] = e
+
+    thread = threading.Thread(target=work, name="bajutsu-websocket-send", daemon=True)
+    thread.start()
+    while thread.is_alive():
+        if cancelled():
+            _unblock(conn)
+            raise RunCancelled
+        if left() <= 0:
+            _unblock(conn)
+            raise _WebsocketError("websocket: the frames were not all sent before the deadline")
+        thread.join(min(_SLICE, max(left(), 0.001)))
+    if "error" in box:
+        raise box["error"]
+
+
+def _unblock(conn: Any) -> None:
+    """Shut the socket so a send blocked on a full buffer returns and the close can proceed."""
+    with contextlib.suppress(Exception):
+        conn.socket.shutdown(socket.SHUT_RDWR)
 
 
 def _closed_failure(conn: Any, error: Exception, kept: list[_Frame]) -> _WebsocketError:
@@ -338,7 +375,7 @@ def _receive(
     from websockets import exceptions
 
     kept: list[_Frame] = []
-    _send_all(conn, sends, exchange, cancelled)
+    _send_all(conn, sends, exchange, left, cancelled)
     while True:
         if cancelled():
             raise RunCancelled
