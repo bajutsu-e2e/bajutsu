@@ -18,6 +18,9 @@ from ._functions import _IFRAME_CONTENT_BOX_JS, _intersect, _playwright_error_ty
 # document's own scrolling element and a body whose overflow propagates to the viewport; it leaves
 # out a scroller the user cannot see (hidden, fully transparent, zero-area, off the document) and one
 # that hides a pixel or less, which is layout rounding. Frames are viewport-relative CSS pixels.
+# The document's size comes from the scrolling element, not `documentElement`: with no doctype
+# (quirks mode) Firefox gives the root's own content height, while the scrolling element (the body
+# there) reports the viewport-floored size the screenshot has (BE-0536).
 _STATE_JS = """
 () => {
   const de = document.documentElement;
@@ -33,8 +36,8 @@ _STATE_JS = """
   const label = (n) => n.getAttribute('data-testid') || n.id
     || (n.tagName.toLowerCase() + (n.className && typeof n.className === 'string'
         ? '.' + n.className.trim().split(/\\s+/).join('.') : ''));
-  const docW = Math.max(de.scrollWidth, de.clientWidth);
-  const docH = Math.max(de.scrollHeight, de.clientHeight);
+  const docW = Math.max(se.scrollWidth, se.clientWidth);
+  const docH = Math.max(se.scrollHeight, se.clientHeight);
   const scrollers = [];
   for (const n of document.querySelectorAll('*')) {
     if (n === de || (n === document.body && propagates)) continue;
@@ -52,7 +55,7 @@ _STATE_JS = """
   return {
     href: location.href.split('#')[0], timeOrigin: performance.timeOrigin,
     sx, sy, dpr: window.devicePixelRatio,
-    sw: de.scrollWidth, sh: de.scrollHeight, ch: de.clientHeight,
+    sw: se.scrollWidth, sh: se.scrollHeight, ch: se.clientHeight,
     docHidden: se.scrollHeight - se.clientHeight, scrollers,
   };
 }
