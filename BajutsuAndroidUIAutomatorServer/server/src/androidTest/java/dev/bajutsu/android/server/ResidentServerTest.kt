@@ -998,6 +998,7 @@ class ResidentServerTest {
             val held = "${field.className} in ${field.packageName}"
             return respond(out, NOT_EDITABLE_STATUS, TEXT, "the focused node ($held) is not editable\n".bytes())
         }
+        awaitInputMethodWindow()
         val events: Array<KeyEvent>? = if (text.isEmpty()) {
             emptyArray()
         } else {
@@ -1047,6 +1048,30 @@ class ResidentServerTest {
             if (!automation.injectInputEvent(stamped, true)) return null
         }
         return lastKeyDown
+    }
+
+    /**
+     * Wait for the input method's window to exist, so the first key does not reach a field whose input
+     * connection is still binding.
+     *
+     * Focus is judged from the application window alone, so it can be answered before the keyboard is
+     * up; a key sent then may take a different path than the ones after it and be overtaken (CI typed
+     * `hello` and read back `ehllo`). A mitigation of that unproven cause: a window being present is
+     * the closest signal this API gives that the connection is bound. When none appears within
+     * [IME_WINDOW_BUDGET_MS] (a hardware-keyboard setup shows no soft keyboard) typing goes ahead as
+     * before, so a missing input method never hangs the step.
+     */
+    private fun awaitInputMethodWindow() {
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        val deadline = SystemClock.uptimeMillis() + IME_WINDOW_BUDGET_MS
+        while (true) {
+            if (automation.windows.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }) return
+            if (SystemClock.uptimeMillis() >= deadline) {
+                Log.w(TAG, "no input method window within ${IME_WINDOW_BUDGET_MS}ms; typing anyway")
+                return
+            }
+            SystemClock.sleep(FOCUS_POLL_MS)
+        }
     }
 
     /**
@@ -2082,6 +2107,9 @@ class ResidentServerTest {
         // How long `/type` and `/keys` wait for input focus to arrive after the tap that asked for it.
         const val FOCUS_BUDGET_MS = 2_000L
         const val FOCUS_POLL_MS = 20L
+
+        // How long `/keys` waits for the input method's window before typing without it.
+        const val IME_WINDOW_BUDGET_MS = 1_000L
 
         // How many nodes the cache-free focus walk reads before giving up; an app screen holds far
         // fewer, so the bound only stops a pathological tree from eating the focus budget.
