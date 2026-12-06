@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -17,6 +18,7 @@ from bajutsu.common.backend_cli import adb
 from bajutsu.common.backend_cli.adb_resident import ResidentChannel
 from bajutsu.common.config import AndroidConfig, Effective, ResolvedPreconditions
 from bajutsu.common.drivers.adb import ActOutcome, AdbDriver, HierarchyRead
+from bajutsu.common.evidence.intervals import _functions as intervals_functions
 from bajutsu.common.platform_lifecycle import AndroidEnvironment, ProvisionProfile, environment_for
 from bajutsu.common.platform_lifecycle.readiness import await_boot
 from bajutsu.common.scenario import Redact
@@ -376,7 +378,11 @@ def test_android_environment_start_runs_the_adb_sequence() -> None:
     assert any("action.VIEW -d showcasecompose://permissions" in j for j in joined)
 
 
-def test_android_environment_starts_screenrecord_before_launching_the_app(tmp_path: Path) -> None:
+def test_android_environment_starts_screenrecord_before_launching_the_app(
+    tmp_path: Path, virtual_time: Callable[..., object]
+) -> None:
+    # Nothing here ever grows the recording, so the growth check would wait its whole five seconds.
+    virtual_time(intervals_functions)
     # The video must begin before `am start` so the app's cold start is recorded; the running
     # screenrecord is exposed for the sink to adopt rather than started on demand after launch.
     events: list[str] = []
@@ -423,7 +429,11 @@ def test_android_environment_starts_screenrecord_before_launching_the_app(tmp_pa
     assert started[0].true_start is not None
 
 
-def test_android_environment_stops_the_prestarted_video_when_launch_fails(tmp_path: Path) -> None:
+def test_android_environment_stops_the_prestarted_video_when_launch_fails(
+    tmp_path: Path, virtual_time: Callable[..., object]
+) -> None:
+    # Nothing here ever grows the recording, so the growth check would wait its whole five seconds.
+    virtual_time(intervals_functions)
     # A launch failure after the recording started must finalize it, not leak the local `adb shell`
     # client and the device-side `screenrecord` (which would otherwise run to its ~180s cap).
     stopped: list[int] = []
@@ -1009,6 +1019,7 @@ def test_await_boot_gives_up_at_the_deadline_rather_than_spinning(
     assert all("getprop sys.boot_completed" in " ".join(argv) for argv in polls)
 
 
+@pytest.mark.usefixtures("virtual_deadlines")
 def test_relauncher_invalidates_the_driver_settled_cache() -> None:
     # relaunch() replaces the screen via force_stop + launch on adb.Env directly, never through the
     # driver's own actuators — the one door AdbDriver._settled_key needs closed that `_act` cannot
@@ -1024,6 +1035,7 @@ def test_relauncher_invalidates_the_driver_settled_cache() -> None:
     assert driver._settled_key is None
 
 
+@pytest.mark.usefixtures("virtual_deadlines")
 def test_crawl_reset_invalidates_the_driver_settled_cache() -> None:
     # Same gap as relauncher above, on the crawl entry point.
     env = AndroidEnvironment("adb", "S", adb_run=_resolve_activity_run([]))

@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import base64
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 from typing import Any
 
@@ -27,6 +27,7 @@ from bajutsu.common.drivers.xcuitest_live import (
     WebDriverClient,
     WebDriverError,
     XcuitestLiveDriver,
+    xcuitest_live_driver,
 )
 from bajutsu.common.platform_lifecycle.environments.xcuitest import XcuitestEnvironment
 from bajutsu.common.platform_lifecycle.environments.xcuitest_live import (
@@ -874,7 +875,12 @@ def test_live_environment_start_raises_on_locale() -> None:
         env.start(_live_eff(), ResolvedPreconditions(locale="ja_JP"))
 
 
-def test_live_environment_start_closes_session_on_await_ready_failure() -> None:
+def test_live_environment_start_closes_session_on_await_ready_failure(
+    virtual_time: Callable[..., object],
+) -> None:
+    # The grid below never readies, so `await_ready` polls to its ten-second deadline.
+    virtual_time(xcuitest_live_driver)
+
     # If `await_ready()` raises, the already-open WebDriver session must be closed — `launch_driver`
     # has no try/finally, and `pool.py` only wires teardown after `start()` succeeds, so a readiness
     # failure leaks the reserved cloud device's session without the fix.

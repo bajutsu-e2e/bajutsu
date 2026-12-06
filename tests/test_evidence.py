@@ -537,7 +537,7 @@ def test_filesink_without_web_provider_uses_udid_gate(tmp_path: Path) -> None:
 
 
 def test_filesink_dispatches_adb_driver_intervals_end_to_end(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, virtual_time: Callable[..., object]
 ) -> None:
     # The real seam: FileSink + AdbDriver.driver_interval start BOTH kinds via adb (not the simctl
     # path), even with a udid set. The subprocess spawn is faked so no adb process runs; the video's
@@ -552,6 +552,8 @@ def test_filesink_dispatches_adb_driver_intervals_end_to_end(
     monkeypatch.setattr(
         intervals._functions, "_SubprocessProc", lambda argv, stdout_path: _FakeProc()
     )
+    # The scripted device never grows the recording, so the growth check would wait five seconds.
+    virtual_time(intervals._functions)
 
     ran: list[list[str]] = []
     pgrep_calls = 0
