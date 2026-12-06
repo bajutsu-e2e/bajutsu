@@ -1642,7 +1642,8 @@ deterministic `run` verdict.
   each platform it runs whose app its file's `build` list says it can build, and a run that forces a
   build (`rebuild`) requires that token. A Device Farm worker advertises
   `platform:android`, `platform:ios`, and `kind:device`. These are the platforms and the device kind
-  the service reserves. Its file's `kinds` list adds `kind:simulator` once it names `simulator`
+  the service reserves. Its file's `kinds` list replaces that `kind:device` with one `kind:<kind>` token per
+  kind it names, so `kinds: [simulator]` advertises `kind:simulator` and no `kind:device`
   ([BE-0557](../roadmaps/BE-0557-devicefarm-ios-simulator/BE-0557-devicefarm-ios-simulator.md)).
 - **A local worker refuses a platform it cannot serve.** At startup, the worker checks each
   `--platform` against its [worker capability file](drivers.md#worker-capability-check-be-0450) and

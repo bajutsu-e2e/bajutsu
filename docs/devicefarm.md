@@ -204,9 +204,9 @@ project and device-pool Amazon Resource Names (ARNs) from the `DEVICEFARM_PROJEC
 no-op (a `::notice::`, never red), so it stays dormant until an operator wires up an account.
 
 The workflow's `route` input picks what it submits. `android`, the default, builds the showcase
-Compose APK and submits it to the pool above. `ios-simulator` builds the unsigned SwiftUI Simulator
-`.ipa` and runner on a macOS runner and submits them to a pool of Device Farm iOS Simulators
-([An iOS Simulator target](#an-ios-simulator-target)). That pool comes from its own
+Compose APK and submits it to the pool above. `ios-simulator` runs on a macOS runner: it builds the
+unsigned SwiftUI Simulator `.ipa` and runner, then submits them to a pool of Device Farm iOS
+Simulators ([An iOS Simulator target](#an-ios-simulator-target)). That pool comes from its own
 `DEVICEFARM_SIMULATOR_POOL_ARN` repository variable, since a pool holds physical or virtual devices,
 never both. With that variable unset, the `ios-simulator` route is a green no-op as well.
 
@@ -273,7 +273,8 @@ tokens:
 - `environment:devicefarm`, which keeps plain runs off the worker
 - `host:<os>`, the token every worker advertises for its machine
 - `job:run-intent`, which says the worker can turn a fan-out job into a batch
-- `kind:device`, and `kind:simulator` as well once its `worker.yaml` opts in with `kinds`
+- one `kind:<kind>` token for each entry of its `worker.yaml`'s `kinds` list, which defaults to
+  `[device]`; `kinds: [simulator]` thus advertises `kind:simulator` and no `kind:device`
   ([An iOS Simulator target](#an-ios-simulator-target))
 - `platform:android` and `platform:ios`, the platforms Device Farm serves
 
@@ -431,7 +432,8 @@ drivers: [adb, xcuitest]
 ```
 
 The default is `[device]`, so an existing worker keeps Simulator fan-outs on the local workers that
-served them before. A worker that lists `simulator` advertises `kind:simulator` as well. With the
+served them before. The list replaces that default rather than extending it: a worker advertises
+`kind:<kind>` for each kind it lists, so `kinds: [simulator]` drops `kind:device`. With the
 opt-in, a Simulator fan-out may go to a local worker or to the Device Farm worker, and the first
 worker to lease the job decides. The run's `workerEnvironment` records which one ran it. One target
 does not suit both workers: a local worker installs a `.app`, while the Device Farm worker uploads an

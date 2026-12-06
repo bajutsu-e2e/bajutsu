@@ -96,7 +96,7 @@ Device Farm のジョブでは、`runsOn.ios.model` や `runsOn.ios.os` のよ�
 
 [`.github/workflows/devicefarm.yml`](https://github.com/bajutsu-e2e/bajutsu/blob/main/.github/workflows/devicefarm.yml) は、サブミッターを**手動でオプトインする**ワークフローとしてラップします。`workflow_dispatch` のみで起動し、push や pull request では動きません。したがってマージ経路には乗らず、必須チェックにもなりません。ワークフローの GitHub OpenID Connect（OIDC）トークンを `AWS_DEVICEFARM_ROLE_ARN` のロールと交換して短命の AWS 認証情報を発行し（静的なキーは使いません）、`devicefarm` という Environment にスコープします。プロジェクトとデバイスプールの Amazon リソースネーム（ARN）は、リポジトリ変数 `DEVICEFARM_PROJECT_ARN` と `DEVICEFARM_DEVICE_POOL_ARN` から読み取ります。この 3 つのいずれかが未設定のとき、ジョブは緑の no-op になります（`::notice::` を出すだけで、赤にはなりません）。運用者がアカウントを接続するまで、休止したままです。
 
-ワークフローの入力 `route` で、投入するものを選びます。既定の `android` は、showcase の Compose の APK をビルドし、上のプールへ投入します。`ios-simulator` は、未署名の SwiftUI の Simulator 用 `.ipa` とランナーを macOS のランナーでビルドし、Device Farm の iOS Simulator のプールへ投入します（[iOS Simulator のターゲット](#ios-simulator-のターゲット)）。プールは 1 つの種類のデバイスしか持てないので、このプールは専用のリポジトリ変数 `DEVICEFARM_SIMULATOR_POOL_ARN` から読みます。この変数が未設定なら、`ios-simulator` も緑の no-op になります。
+ワークフローの入力 `route` で、投入するものを選びます。既定の `android` は、showcase の Compose の APK をビルドし、上のプールへ投入します。`ios-simulator` は macOS のランナーで動き、未署名の SwiftUI の Simulator 用 `.ipa` とランナーをビルドして、Device Farm の iOS Simulator のプールへ投入します（[iOS Simulator のターゲット](#ios-simulator-のターゲット)）。プールは 1 つの種類のデバイスしか持てないので、このプールは専用のリポジトリ変数 `DEVICEFARM_SIMULATOR_POOL_ARN` から読みます。この変数が未設定なら、`ios-simulator` も緑の no-op になります。
 
 ## serve からのディスパッチ
 
@@ -141,7 +141,7 @@ DEVICEFARM_PROJECT_ARN=arn:aws:devicefarm:us-west-2:123456789012:project:abc \
 - `environment:devicefarm`：通常の実行を、このワーカーから遠ざけます。
 - `host:<os>`：どのワーカーも自分のマシンを表すために広告します。
 - `job:run-intent`：fan-out のジョブの実行内容（run intent）を、自分の provider のバッチに変換できることを示します。
-- `kind:device`：実機を予約します。`worker.yaml` の `kinds` で宣言すると、`kind:simulator` も広告します（[iOS Simulator のターゲット](#ios-simulator-のターゲット)）。
+- `kind:<kind>`：`worker.yaml` の `kinds` に挙げた種類ごとに 1 つ広告します。既定は `[device]` なので、何も挙げなければ `kind:device` だけです。`kinds: [simulator]` なら `kind:simulator` だけを広告し、`kind:device` は広告しません（[iOS Simulator のターゲット](#ios-simulator-のターゲット)）。
 - `platform:android` と `platform:ios`：Device Farm が扱うプラットフォームです。
 
 デバイスファミリーのトークンは広告しません。Device Farm はプラットフォームと、iOS ではデバイスの種類（Simulator か実機か）だけでデバイスを選ぶからです（[BE-0557](../../roadmaps/BE-0557-devicefarm-ios-simulator/BE-0557-devicefarm-ios-simulator-ja.md)）。そのため、`runsOn.ios.family` を指定したターゲットは、Device Farm のワーカーには振り分けられません。そのジョブは、そのファミリーの端末を持つローカルのワーカーを待ちます。そうしたワーカーが稼働するまで、ジョブは `bajutsu_unroutable_jobs` に数えられます。
@@ -212,7 +212,7 @@ kinds: [device, simulator]
 drivers: [adb, xcuitest]
 ```
 
-既定は `[device]` です。そのため既存のワーカーでは、Simulator の fan-out はこれまでどおりローカルのワーカーが受け持ちます。`simulator` を挙げたワーカーは、`kind:simulator` も広告します。宣言したあとは、Simulator の fan-out はローカルのワーカーと Device Farm のワーカーのどちらにも届きうるので、先にリースしたワーカーが受け持ちます。どちらが動かしたかは、実行の `workerEnvironment` に記録されます。1 つのターゲットが両方のワーカーに合うことはありません。ローカルのワーカーは `.app` をインストールし、Device Farm のワーカーは `.ipa` をアップロードするからです。Simulator を受け持つと宣言した Device Farm のワーカーの隣では、iOS Simulator のローカルのワーカーを動かさないでください。
+既定は `[device]` です。そのため既存のワーカーでは、Simulator の fan-out はこれまでどおりローカルのワーカーが受け持ちます。このリストは既定に足すのではなく置き換えます。ワーカーは挙げた種類ごとに `kind:<kind>` を広告するので、`kinds: [simulator]` なら `kind:device` を広告しなくなります。宣言したあとは、Simulator の fan-out はローカルのワーカーと Device Farm のワーカーのどちらにも届きうるので、先にリースしたワーカーが受け持ちます。どちらが動かしたかは、実行の `workerEnvironment` に記録されます。1 つのターゲットが両方のワーカーに合うことはありません。ローカルのワーカーは `.app` をインストールし、Device Farm のワーカーは `.ipa` をアップロードするからです。Simulator を受け持つと宣言した Device Farm のワーカーの隣では、iOS Simulator のローカルのワーカーを動かさないでください。
 
 Device Farm は、iOS Simulator での実行を常にデバイス分単位の従量課金で請求します。iOS のデバイススロットは実機だけを対象とするので、定額のプランは Simulator での実行に適用されません（[デバイススロット](https://docs.aws.amazon.com/devicefarm/latest/developerguide/how-to-purchase-device-slots.html)）。下の `maxJobConcurrency` は、この請求を念頭に決めてください。
 

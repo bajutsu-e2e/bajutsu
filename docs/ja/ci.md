@@ -20,7 +20,7 @@
 | [`swift.yml`](../../.github/workflows/swift.yml) | macOS | `main` への push + `BajutsuKit/**` を触る PR |
 | [`ios-e2e.yml`](../../.github/workflows/ios-e2e.yml) | macOS | 手動 + 全 PR + マージキュー（必須の `E2E (iOS)` チェック） |
 | [`android-e2e.yml`](../../.github/workflows/android-e2e.yml) | Linux | 手動 + 全 PR + マージキュー（必須の `E2E (android)` チェック） |
-| [`devicefarm.yml`](../../.github/workflows/devicefarm.yml) | Linux | **手動のみ**（`workflow_dispatch`） |
+| [`devicefarm.yml`](../../.github/workflows/devicefarm.yml) | Linux（`android` のルート）、macOS（`ios-simulator` のルート） | **手動のみ**（`workflow_dispatch`） |
 | [`ai-smoke.yml`](../../.github/workflows/ai-smoke.yml) | Linux | **手動のみ**（`workflow_dispatch`） |
 
 ### `ci.yml`：Python のゲート
@@ -374,6 +374,8 @@ sheet/cover のフロー（`components`、`modals`）も、このレーンに限
 この workflow は決定的なコアの外側の CI 側のグルーなので、判定に LLM は触れません。起動は `workflow_dispatch` のみで、push / PR では動かず、必須チェックにもなりません。
 
 認証は、GitHub の OpenID Connect から発行する短命の AWS 認証情報（`AWS_DEVICEFARM_ROLE_ARN`）です。この認証情報を `devicefarm` の Environment にスコープします。プロジェクトとデバイスプールの Amazon Resource Name（ARN）は、リポジトリ変数に置きます。いずれかが未設定ならジョブは緑の no-op になり、運用者がアカウントを接続するまで休止します。
+
+入力 `route` で、workflow が投入するものを選びます。既定の `android` は、上で説明した Linux のジョブです。`ios-simulator` は macOS のランナーで動き、未署名の SwiftUI の Simulator 用 `.ipa` と XCUITest のランナーをビルドして、`--platform ios` で Device Farm の iOS Simulator のプールへ投入します（BE-0557）。プールは 1 つの種類のデバイスしか持てないので、このプールは 3 つ目のリポジトリ変数 `DEVICEFARM_SIMULATOR_POOL_ARN` から読みます。この変数が未設定なら、`ios-simulator` のジョブも緑の no-op になります。詳しくは [AWS Device Farm](devicefarm.md#ios-simulator-のターゲット) をご参照ください。
 
 実アカウントでのシリアル解決の実証は、文書化した手動手順です（[AWS Device Farm](devicefarm.md) を参照）。決定的ゲートからは意図的に外しています。
 
