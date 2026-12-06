@@ -248,7 +248,7 @@ AVD を起動する各ジョブは、最初のエミュレータのステップ�
 
 **warm gradle cache (adb)** ジョブは、Compose と resident server の Android Package Kit（APK）を先に一括でビルドします。`smoke`、`golden`、`conformance`、`fault-injection`、`pool` が、そろってこの APK をビルドするためです。この5つのジョブは、その分だけ依存解決とコンパイルを5回コールドでやり直さずに済みます。温めておいた Gradle の依存キャッシュとビルドキャッシュを復元して、ビルドを走らせます。
 
-Views は、ここではビルドしません。Views を必要とするのは `smoke` だけです。ここで温めると、残り4つのジョブが（ジョブレベルの `needs:` のため）使いもしない Views のコンパイルを待つことになります。`smoke` 自身の Views ビルドは、このジョブができる前と同じく温めないままです。
+Views は、ここではビルドしません。Views を必要とするのは `smoke` の Views シャードだけです。ここで温めると、残り4つのジョブが（ジョブレベルの `needs:` のため）使いもしない Views のコンパイルを待つことになります。Views シャード自身のビルドは、このジョブができる前と同じく温めないままです。
 
 `network`、`visual`、`codegen` は、意図してこの `needs:` から外しています。`codegen` はさらに Compose の AndroidTest（計装）バリアントを必要としますが、warm gradle cache (adb) はこれをビルドしません。ジョブレベルの `needs:` は、Gradle と無関係な AVD キャッシュのステップまで巻き込みます。ビルドが終わるまで、その軽いジョブ自身を丸ごと止めてしまいます。キャッシュヒットで得られる以上の待ち時間を強いることになるからです。
 
@@ -260,7 +260,7 @@ warm gradle cache (adb) が外れる、あるいは失敗しても、失うの�
 
 #### Android のジョブ
 
-**smoke (adb)** は、Compose と Views の showcase APK をビルドします。Stable タブのシナリオを `--backend android` で実行します（`make -C demos/showcase/android e2e`）。シナリオは、コアの id/tap/type/value のフローに、詳細画面へ進んでから戻る back ナビゲーションを加えたものです。
+**smoke (adb, compose)** と **smoke (adb, views)** は、1 つのマトリクスジョブを 2 つに分けた並列のシャードで、それぞれ専用の AVD を使います。各シャードがビルドするのは自分の showcase APK だけです。Compose は全シナリオ（`make -C demos/showcase/android e2e-compose`）を、Views は Stable タブのサブセット（`e2e-views`）を、どちらも `--backend android` で実行します。ローカルでは `make e2e` が両方を順に走らせます。実行時間は 2 つの合計ではなく、遅いほうのシャードで決まります。シナリオは、コアの id/tap/type/value のフローに、詳細画面へ進んでから戻る back ナビゲーションを加えたものです。
 
 **golden (adb)** は、Compose の Stable カタログの golden 要素ツリーを実機でチェックします（BE-0006 / BE-0208 ユニット 4）。コマンドは `make -C demos/showcase/android e2e-golden` です。続いて resident チャネルを切って再実行します（BE-0245）。コマンドは `make -C demos/showcase/android e2e-fallback` です。両方の読み取り経路が一致することを確かめます。
 
@@ -335,7 +335,7 @@ sheet/cover のフロー（`components`、`modals`）も、このレーンに限
 
 決定論的で実行環境に依存しない次のジョブを、常に結果を報告する集約ジョブ `E2E (android)`（必須チェック、BE-0279）に集約します。
 
-- `smoke (adb)`
+- `smoke (adb, compose)` と `smoke (adb, views)`（1 つの `smoke` ジョブの 2 シャード）
 - `conformance (adb)`
 - `network (adb)`
 - `fault-injection (adb)`
@@ -479,7 +479,7 @@ GitHub が代わりに当てるデフォルトは 360 分だからです。そ�
 |---|---|
 | AWS Device Farm への投入 | 180 分 |
 | iOS のシナリオジョブ | 60 分 |
-| Android の `smoke` | 30 分 |
+| Android の `smoke` の各シャード | 30 分 |
 | Android のその他のシナリオジョブ | 25 分 |
 | `claude-review` | 20 分 |
 | Android の Gradle キャッシュを温めるジョブ | 15 分 |

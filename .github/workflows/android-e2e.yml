@@ -3,7 +3,8 @@
 # Linux runner and drives the showcase over `--backend android` (the adb driver, BE-0007), asserting
 # deterministic pass/fail. Like the iOS and web lanes, the work is split into per-concern jobs so a
 # red check names the capability that broke from the checks list alone, not one bundled pass/fail:
-#   - smoke (adb): the functional heart — run the core scenarios through `bajutsu run`, against both
+#   - smoke (adb, compose|views): the functional heart, two parallel shards of one matrix job —
+#     run the core scenarios through `bajutsu run`, against both
 #     Android UI toolkits (Compose over the full `E2E_SCENARIOS`, Views over the Stable-tab
 #     `E2E_VIEWS_SCENARIOS` subset; `components`/`modals` stay Compose-only for now), the sets
 #     defined in the Android Makefile. Each scenario's selectors list both id forms (BE-0221).
@@ -204,8 +205,25 @@ jobs:
   # bajutsu drive Android?" check — the Android twin of ios-e2e.yml's `smoke (xcuitest)` and web-e2e.yml's
   # `smoke (playwright)`. Builds both a11y APKs and the resident UI Automator server (BE-0245) so the
   # reads go over the resident channel by default (bajutsu/platform_lifecycle.py).
+  #
+  # Two parallel shards, one per UI toolkit (a matrix over the one `smoke` job id, which the
+  # `E2E (android)` gate and the `needs:` anchors below keep naming). Each shard boots its own AVD and
+  # runs `make e2e-<toolkit>`, so wall time is the slower shard rather than the sum: the single job
+  # took 33-39min of its 40min budget (two runs were cut off at the limit on 2026-12-06), the shards
+  # are estimated at ~20min each from that run history — not yet measured after the split. Billed
+  # runner time grows only by the second shard's setup (checkout, toolchain, AVD restore, boot).
   smoke:
-    name: smoke (adb)
+    name: smoke (adb, ${{ matrix.toolkit }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - toolkit: compose
+            target: showcase-compose
+            builds: compose-build
+          - toolkit: views
+            target: showcase-views
+            builds: views-build
     needs: &warm-cache-consumer-needs [changes, warm-gradle-cache]
     # `!cancelled()`, not `always()`: it must still tolerate a warm-gradle-cache flake or failure
     # without blocking this functional job, but `always()` would also re-dispatch it after the run
@@ -217,18 +235,18 @@ jobs:
     # conjunct, so it restates the three conditions rather than aliasing them.
     if: &warm-cache-consumer-if "!cancelled() && needs.changes.result == 'success' && needs.changes.outputs.relevant == 'true'"
     runs-on: ubuntu-latest
-    # A passing run with a warm AVD and Gradle cache already takes 25–29min. `Cache AVD` saves only on
-    # success, so a branch with no green run starts cold on every rerun: a missed AVD cache, a
-    # regenerated snapshot, and a cold Gradle build add ~5min. 40 lets that cold run finish and save
-    # the cache, while still catching a real hang such as a wedged AVD boot or adb (#2440).
-    timeout-minutes: 40
+    # Each shard is estimated at ~20min on a warm AVD and Gradle cache (the unsplit job took 25–29min
+    # warm and 33-39min in practice). `Cache AVD` saves only on success, so a branch with no green
+    # run starts cold on every rerun: a missed AVD cache, a regenerated snapshot, and a cold Gradle
+    # build add ~5min. 30 lets that cold run finish and save the cache with headroom, while still
+    # catching a real hang such as a wedged AVD boot or adb (#2440).
+    timeout-minutes: 30
     # The adb backend itself is pure subprocess, but `webview.yaml`'s `web:` block reaches the page
     # over the Chrome DevTools Protocol (CDP), whose websocket client is the `android` extra
     # (BE-0482), so this job syncs that extra. It skips the dev group (mypy / pytest / ruff), which
     # the Linux `check` gate owns.
     #
-    # This job runs the largest scenario set in the lane (Compose full set + Views subset), so it is
-    # the one most exposed to a mid-run backend crash (BAJUTSU_CRASH_RETRIES/
+    # The Compose shard runs the largest scenario set in the lane, so it is the one most exposed to a mid-run backend crash (BAJUTSU_CRASH_RETRIES/
     # BAJUTSU_CRASH_RECOVERY_BUDGET, bajutsu/common/runner/pipeline.py) — unset elsewhere in this workflow,
     # falling back to one retry and an unbounded per-scenario budget. These two numbers were sized
     # against a *bare* in-place respawn and, unlike ios-e2e.yml's own knobs (re-derived in 2115b10),
@@ -245,15 +263,15 @@ jobs:
     # BAJUTSU_RUN_CRASH_RECOVERY_BUDGET (_default_run_crash_recovery_budget) is the run-scoped
     # counterpart: it caps crash-recovery time across every scenario in one `bajutsu run` process, not
     # per scenario. On this lane that scope is narrower than it sounds: `make -C
-    # demos/showcase/android e2e` shells one `bajutsu run --scenario …` per file, one separate
-    # invocation per entry in E2E_SCENARIOS + E2E_VIEWS_SCENARIOS, each getting its own fresh 480s budget — not
+    # demos/showcase/android e2e-<toolkit>` shells one `bajutsu run --scenario …` per file, one separate
+    # invocation per entry in E2E_SCENARIOS (Compose) or E2E_VIEWS_SCENARIOS (Views), each getting its own fresh 480s budget — not
     # the single job-wide budget ios-e2e.yml's `run`/`actuation` jobs get by folding many scenarios into
     # one invocation. Most of those files hold one scenario, and a scenario can never observe its own
     # in-progress spend (billed only once its own retry loop ends), so on this lane the budget is inert
     # for the common case rather than a lane-wide backstop: it only bounds a file that itself sequences
     # more than one scenario. Set to keep parity with the per-scenario knobs above and to bound the few
     # multi-scenario files that do exist here, not on a claim that it caps the whole job — a
-    # systemically degrading emulator still runs every one of those invocations to this job's 40min
+    # systemically degrading emulator still runs every one of those invocations to this job's 30min
     # `timeout-minutes` regardless of this knob.
     env:
       UV_NO_DEV: "1"
@@ -269,12 +287,12 @@ jobs:
       - name: Install the base package + android extra (no dev)
         run: uv sync --no-dev --extra android
 
-      # Build both a11y APKs outside the emulator session so the AVD is only alive during the run
-      # itself; bajutsu's launch installs each from the config's subject.path. Views joins Compose
+      # Build this shard's a11y APK outside the emulator session so the AVD is only alive during the
+      # run itself; bajutsu's launch installs it from the config's subject.path. Views joins Compose
       # (BE-0221): the Stable-tab subset drives both toolkits, whose ids differ only in `.`/`-` vs
-      # `_` — each scenario's selectors list both forms.
-      - name: Build the Compose + Views showcase APKs
-        run: make -C demos/showcase/android compose-build views-build
+      # `_` — each scenario's selectors list both forms. Each shard builds only its own toolkit.
+      - name: Build the ${{ matrix.toolkit }} showcase APK
+        run: make -C demos/showcase/android ${{ matrix.builds }}
 
       # Build the resident UI Automator server APKs (BE-0245) so the adb backend's reads run over the
       # resident channel by default (bajutsu/platform_lifecycle.py).
@@ -343,7 +361,7 @@ jobs:
       # no injected-fake unit test can see. It must run here (not as a plain step) because the
       # environment gate counts attached devices, which only exist while this action holds the
       # emulator up. A ✗ fails the step and this gating job before the scenarios run.
-      - name: Run the core scenarios (adb)
+      - name: Run the ${{ matrix.toolkit }} scenarios (adb)
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2.38.0
         env:
           # Only ever "true" on a deliberate `workflow_dispatch` with the input set — `pull_request`
@@ -367,7 +385,7 @@ jobs:
           # The emulator-runner runs each script *line* as its own `/usr/bin/sh -c`, so a `set -e`
           # line and backslash continuations don't carry across lines. Keep it one command joined
           # with `&&` (the folded scalar collapses to a single line), so a ✗ from the doctor gate
-          # short-circuits before `make e2e` and fails the job — the drift this gate exists to catch,
+          # short-circuits before `make e2e-<toolkit>` and fails the job — the drift this gate exists to catch,
           # which a two-statement script would mask by returning only `make e2e`'s exit code.
           #
           # A background `dumpsys cpuinfo` poller can run alongside the scenarios, appending a
@@ -390,9 +408,9 @@ jobs:
             +%Y-%m-%dT%H:%M:%S.%3NZ; adb shell dumpsys cpuinfo; } >>runs/cpuinfo.log 2>&1; sleep 2;
             done & echo $! >/tmp/cpuinfo.pid ); fi
             && uv run --no-sync python scripts/assert_doctor_env.py --expect ok
-            --target showcase-compose --backend android
+            --target ${{ matrix.target }} --backend android
             --config demos/showcase/showcase.config.yaml
-            && make -C demos/showcase/android e2e
+            && make -C demos/showcase/android e2e-${{ matrix.toolkit }}
             ; rc=$?
             ; if [ "$POLL_CPUINFO" = "true" ]; then kill "$(cat /tmp/cpuinfo.pid)" 2>/dev/null; fi
             ; scripts/collect_android_diagnostics.sh "$rc" || true
@@ -408,7 +426,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
         with:
-          name: android-e2e-smoke-run
+          name: android-e2e-smoke-${{ matrix.toolkit }}-run
           path: runs/
           if-no-files-found: ignore
 
