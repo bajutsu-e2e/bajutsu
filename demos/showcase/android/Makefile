@@ -160,7 +160,7 @@ SERIAL ?= booted
 # (deterministic stub responses) stays a follow-up.
 E2E_SCENARIOS := smoke firstlook navigation search data_driven relaunch system components modals \
 	controls notices gestures gestures_multitouch permission device extract foreach interrupts \
-	text_entry_android text_entry_password_android tap_with_motion_android text_selection_android picker_wheel select_photos select_photo_single app_android location_android \
+	text_entry_android text_entry_password_android text_selection_android picker_wheel select_photos select_photo_single app_android location_android \
 	webview open_url_android push push_android
 
 # Raise the condition-wait ceiling for this lane only: the CI x86_64 software-rendered emulator

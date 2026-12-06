@@ -290,6 +290,8 @@ moves. Driven by `tap_with_motion_android.yaml`:
 - `motion.target` — the button the scenario taps
 - `motion.count` — how many taps landed
 - `motion.ticker` — the node that keeps moving
+- `motion.sweeps` — how many end-to-end sweeps the ticker has made; it follows the frame clock, not the
+  device animation scale, so the count proves the motion even with animations disabled
 
 **System** — a pasteboard round-trip, mirroring state the backend's app-scoped query cannot
 otherwise observe. A value this app itself wrote reads back silently; a pasteboard seeded by another

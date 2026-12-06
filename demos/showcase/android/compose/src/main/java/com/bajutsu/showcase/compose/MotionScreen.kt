@@ -1,11 +1,5 @@
 package com.bajutsu.showcase.compose
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,10 +8,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -32,12 +29,21 @@ import kotlin.math.roundToInt
 @Composable
 fun MotionScreen() {
     var taps by remember { mutableIntStateOf(0) }
-    val slide by rememberInfiniteTransition(label = "motion").animateFloat(
-        initialValue = 0f,
-        targetValue = 200f,
-        animationSpec = infiniteRepeatable(tween(1500, easing = LinearEasing), RepeatMode.Reverse),
-        label = "ticker",
-    )
+    var slide by remember { mutableFloatStateOf(0f) }
+    var sweeps by remember { mutableIntStateOf(0) }
+    // `withFrameMillis` is the plain frame clock, which `animator_duration_scale` does not scale; a
+    // `tween` would stand still under the lane's `disable-animations` and silently void the fixture.
+    LaunchedEffect(Unit) {
+        var dx = 8f
+        while (true) {
+            withFrameMillis { }
+            slide = (slide + dx).coerceIn(0f, 200f)
+            if (slide <= 0f || slide >= 200f) {
+                dx = -dx
+                sweeps += 1
+            }
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -47,6 +53,8 @@ fun MotionScreen() {
     ) {
         Button(onClick = { taps += 1 }, modifier = Modifier.aid("motion.target")) { Text("Tap") }
         Text("Taps: $taps", Modifier.padding(top = 8.dp).aid("motion.count").stateValue(taps.toString()))
+        // Counts the ticker's end-to-end sweeps, so a scenario can prove the motion happened.
+        Text("Sweeps: $sweeps", Modifier.aid("motion.sweeps").stateValue(sweeps.toString()))
         Box(Modifier.padding(top = 160.dp)) {
             Text(
                 "●",
