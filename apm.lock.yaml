@@ -301,6 +301,24 @@ deployments:
   content_hash: sha256:01a6c319abddfe46c9938d34e4c305738d07f663d5be0c8b4e36e126144f6b08
 - kind: project-relative
   target: claude
+  value: .claude/skills/local-fit
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/local-fit/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:ea7dc1ccf610da4c8af86838b1c32245be9b8fd073c0c85870c7b8acd2ca8969
+- kind: project-relative
+  target: claude
   value: .claude/skills/pr-followup
   runtime: null
   scope: project
@@ -423,6 +441,8 @@ local_deployed_files:
 - .claude/skills/japanese-document-writing/references/expression.md
 - .claude/skills/japanese-document-writing/references/formatting.md
 - .claude/skills/japanese-document-writing/references/structure.md
+- .claude/skills/local-fit
+- .claude/skills/local-fit/SKILL.md
 - .claude/skills/pr-followup
 - .claude/skills/pr-followup/SKILL.md
 - .claude/skills/propose-and-build
@@ -455,6 +475,7 @@ local_deployed_file_hashes:
   .claude/skills/japanese-document-writing/references/expression.md: sha256:a9868652cdd9fcf00a2604b1536b0876795709b779523acd9b0522b979ffa9ae
   .claude/skills/japanese-document-writing/references/formatting.md: sha256:761a618d1b70ec5e5d8ac22130c77675d0f0f1291fd50db487c67e8de2299125
   .claude/skills/japanese-document-writing/references/structure.md: sha256:01a6c319abddfe46c9938d34e4c305738d07f663d5be0c8b4e36e126144f6b08
+  .claude/skills/local-fit/SKILL.md: sha256:ea7dc1ccf610da4c8af86838b1c32245be9b8fd073c0c85870c7b8acd2ca8969
   .claude/skills/pr-followup/SKILL.md: sha256:4386314ab5ce7557b57f352c1f0949034a157178461b6e64bdb007451f00cf4e
   .claude/skills/propose-and-build/SKILL.md: sha256:ff3f4ad23f87d081ceb92811767ac4c4941b94c5f476104cbb08df29073e13e1
   .claude/skills/record-issue/SKILL.md: sha256:3c08a1a7e46084852c5180daf4525c889faa0a03840d2efa29a7fe36f59a01fc

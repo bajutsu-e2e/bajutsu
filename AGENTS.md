@@ -94,6 +94,13 @@ are listed in the `check:` target of the [`Makefile`](Makefile), and each runs a
   `git config --worktree` when a single worktree needs one.
 - **Right-size the model.** Implementation, refactoring, and design need a capable model at high
   effort. Mechanical chores downshift. Skills set a default `model:` in their frontmatter.
+- **Move a cloud session local only when it must.** A cloud session (`CLAUDE_CODE_REMOTE=true`)
+  stays in the cloud while the remaining work is `make check`, tests, docs, review, CI fixes, or
+  headless web work. It moves when the remaining work needs the user's Mac: iOS Simulator or
+  `xcodebuild`, an Android device, an absent `ANTHROPIC_API_KEY` for an AI path, or a step the
+  user must watch or sign in to. Then push a clean branch and hand off with the
+  [`local-fit`](.apm/skills/local-fit/SKILL.md) skill, which holds the full criteria.
+  Only the user can run `claude --teleport`, so stop after the hand-off note.
 - **Launch the web UI with `make serve`**, never `bajutsu serve` directly. Pass flags through
   `ARGS`, e.g. `make serve ARGS="--config demos/showcase/showcase.config.yaml --port 8766"`.
 
