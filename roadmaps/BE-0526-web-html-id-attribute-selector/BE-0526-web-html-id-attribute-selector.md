@@ -162,7 +162,10 @@ The fast suite covers each unit from the schema to the generated locator. The te
 
 Log:
 
-- 2026-12-06: Rejected. BE-0543 shipped the target-level list of id attributes, which covers the motivation of this item.
+- 2026-12-06: Rejected. BE-0543 shipped the target-level list of id attributes.
+  The list covers the main motivation of this item: a scenario reaching an element by its HTML `id`.
+  This item drops two sub-goals. One is the audit grading such a selector as moderate.
+  The other is an element staying reachable by either of its attributes.
 
 ## References
 
