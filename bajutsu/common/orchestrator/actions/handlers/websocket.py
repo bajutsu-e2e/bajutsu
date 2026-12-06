@@ -442,6 +442,10 @@ def _register_received(exchange: list[dict[str, Any]], derived: DerivedSecrets) 
     written as it arrived.
     """
     spent = 0
+    budgeted: list[str] = []
+    # Each registered value costs a replace pass over every string of every later artifact, so the
+    # count is capped as well as the bytes: 1,000 short frames fit the byte budget whole.
+    max_values = MAX_REGISTERED_BYTES // EVIDENCE_CAP
     for entry in exchange:
         payload = entry.get("payload")
         if entry.get("direction") != "received" or not isinstance(payload, str):
@@ -449,10 +453,12 @@ def _register_received(exchange: list[dict[str, Any]], derived: DerivedSecrets) 
         if len(payload) < _MIN_DERIVED_BODY:
             continue
         spent += len(payload)
-        if spent > MAX_REGISTERED_BYTES:
+        if spent > MAX_REGISTERED_BYTES or len(budgeted) >= max_values:
             entry["payload"] = _OMITTED
         else:
-            derived.register([payload])
+            budgeted.append(payload)
+    # One batch: every `register` call rebuilds each listener's whole term set from scratch.
+    derived.register(budgeted)
 
 
 def record_websocket_secret(
@@ -489,7 +495,13 @@ def record_websocket_secret(
             derived.unquotable.discard(name)
         if secret:
             derived.secret_vars.add(name)
-            if len(value := bindings.get(f"vars.{name}", "")) >= _MIN_DERIVED_BODY:
+            # The saved variable shares the budget: its frames are registered one by one above, so
+            # a value past the budget is left to them.
+            if (
+                _MIN_DERIVED_BODY
+                <= len(value := bindings.get(f"vars.{name}", ""))
+                <= MAX_REGISTERED_BYTES
+            ):
                 derived.register([value])
         elif completed:
             derived.secret_vars.discard(name)

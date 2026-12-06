@@ -576,6 +576,22 @@ def test_frames_past_the_masking_budget_leave_the_evidence_instead_of_going_unma
     assert [e["payload"] for e in exchange[1:]] == [wsh._OMITTED, wsh._OMITTED]
 
 
+def test_the_masking_count_is_capped_as_well_as_the_bytes() -> None:
+    from bajutsu.common.orchestrator.actions.handlers import websocket as wsh
+    from bajutsu.common.orchestrator.types import DerivedSecrets
+
+    derived = DerivedSecrets()
+    ws = _step("wss://x.test", headers={"Authorization": "Bearer ${secrets.T}"})
+    cap = wsh.MAX_REGISTERED_BYTES // wsh.EVIDENCE_CAP
+    exchange: list[dict[str, Any]] = [
+        {"direction": "received", "kind": "text", "payload": f"frame-{i:05d}"}
+        for i in range(cap + 5)
+    ]
+    wsh.record_websocket_secret(ws, exchange, {}, derived, completed=True)
+    assert len(derived.values) == cap
+    assert [e["payload"] for e in exchange[cap:]] == [wsh._OMITTED] * 5
+
+
 def test_a_step_without_saves_marks_nothing() -> None:
     from bajutsu.common.orchestrator.actions.handlers.websocket import record_websocket_secret
     from bajutsu.common.orchestrator.types import DerivedSecrets
