@@ -9,6 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0532") |
+| Implementing PR | [#2781](https://github.com/bajutsu-e2e/bajutsu/pull/2781) |
 | Topic | Verification & coverage |
 <!-- /BE-METADATA -->
 
@@ -169,7 +170,7 @@ A cross-origin fetch would serve a version hosted elsewhere. It would also give 
 
 Log:
 
-- 2026-12-06 — all five units landed together. These points go beyond the design above.
+- 2026-12-06 — [#2781](https://github.com/bajutsu-e2e/bajutsu/pull/2781): all five units landed together. These points go beyond the design above.
   - The platform check needed no validator of its own: the iOS and Android `subject` models already
     refuse an unknown key, so `subject.version` on either fails at load, and a test pins that.
   - A URL carrying credentials is refused at load, since the read sends none.

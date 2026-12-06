@@ -9,6 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0532") |
+| 実装 PR | [#2781](https://github.com/bajutsu-e2e/bajutsu/pull/2781) |
 | トピック | Verification & coverage |
 <!-- /BE-METADATA -->
 
@@ -166,7 +167,7 @@ BE-0506 は、`report.html` の見出しにターゲットごとの 1 行を出�
 
 ログ：
 
-- 2026-12-06 — 5 つの単位をまとめて実装
+- 2026-12-06 — [#2781](https://github.com/bajutsu-e2e/bajutsu/pull/2781) で 5 つの単位をまとめて実装
 
 設計から踏み込んだ点は次のとおりです。
 
