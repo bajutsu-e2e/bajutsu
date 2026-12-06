@@ -186,13 +186,13 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: ~/.cache/ms-playwright
-          # Own key: this job needs WebKit and Firefox too, and the shared key is written by a Chromium-only job.
-          key: playwright-${{ runner.os }}-webkit-firefox-${{ hashFiles('uv.lock') }}
+          # Own key: this job needs WebKit too, and the shared key is written by a Chromium-only job.
+          key: playwright-${{ runner.os }}-webkit-${{ hashFiles('uv.lock') }}
           restore-keys: |
-            playwright-${{ runner.os }}-webkit-firefox-
+            playwright-${{ runner.os }}-webkit-
 
-      - name: Install the web backend + test tooling (Playwright + Chromium + WebKit + Firefox + pytest)
-        run: uv sync --extra web --group dev && uv run --no-sync playwright install --with-deps chromium webkit firefox
+      - name: Install the web backend + test tooling (Playwright + Chromium + WebKit + pytest)
+        run: uv sync --extra web --group dev && uv run --no-sync playwright install --with-deps chromium webkit
 
       # `-m web` overrides the default `-m 'not web'` (pyproject addopts) so the browser-driven
       # conformance suite — deselected everywhere else — actually runs here. `-n0` overrides the
