@@ -213,14 +213,14 @@ Every job that boots an AVD installs two packages before its first emulator step
 
 **warm gradle cache (adb)** builds one set of APKs up front. The set is the Compose + resident-server APKs. `smoke`/`golden`/`conformance`/`fault-injection`/`pool` all build them. Those five jobs' own unchanged builds then restore a warm Gradle dependency and build cache. They no longer resolve and compile cold five times over.
 
-- The job skips Views. `smoke` alone needs Views. Warming Views here would make the other four jobs wait on a compile none of them uses. The wait comes from a job-level `needs:`. `smoke`'s own Views build stays cold, the same as before this job existed.
+- The job skips Views. The `smoke` Views shard alone needs Views. Warming Views here would make the other four jobs wait on a compile none of them uses. The wait comes from a job-level `needs:`. The Views shard's own build stays cold, the same as before this job existed.
 - `actions/cache` cannot share a still-unsaved cache between concurrent jobs of one run. The warm-up runs first, and those five jobs declare `needs: warm-gradle-cache`. None of them passes `cache-read-only` explicitly. They rely on the composite action's own default. That default is safe: `true`, the mode that reads the cache without writing it. `gradle/actions` documents this multi-job cache-sharing pattern.
 - `network`, `visual`, and `codegen` stay out of that `needs:` on purpose. `codegen` also needs the Compose AndroidTest/instrumentation variant. warm-gradle-cache never builds that variant. A job-level `needs:` would also block their own unrelated AVD-cache step until the build finished. That costs those lighter jobs more than a cache hit could save.
 - A cache miss or an outright red warm-up costs time and never correctness. Every consumer job's `if:` thus uses `!cancelled()`. It does not inherit a hard `needs` dependency on the warm-up's success. It does not use `always()`. That function would survive this file's own `concurrency: cancel-in-progress`. A superseded run's jobs would keep dispatching. The warm-up never joins `E2E (android)`'s `needs:`.
 
 #### Android jobs
 
-- **smoke (adb)** builds the Compose and Views showcase APKs. It runs the Stable-tab scenarios through `--backend android` (`make -C demos/showcase/android e2e`). The scenarios are the core id/tap/type/value flows. A flow that pushes a screen and navigates back joins them.
+- **smoke (adb, compose)** and **smoke (adb, views)** are two parallel shards of one matrix job, one AVD each. Each builds only its own showcase APK. Compose runs the full scenario set (`make -C demos/showcase/android e2e-compose`) and Views runs the Stable-tab subset (`e2e-views`). Both go through `--backend android`. `make e2e` runs the two in turn for a local run. Wall time is the slower shard, not the sum. The scenarios are the core id/tap/type/value flows. A flow that pushes a screen and navigates back joins them.
 - **golden (adb)** runs the on-device golden element-tree check (BE-0006 / BE-0208 unit 4). The catalog is the Compose Stable catalog. The command is `make -C demos/showcase/android e2e-golden`. The job then re-runs the check with the resident channel forced off (BE-0245). That command is `make -C demos/showcase/android e2e-fallback`. The two reruns prove that both read channels agree.
 - **network (adb)** drives the BE-0283 network-capture assertion. A `request` step observes real emulator traffic. BajutsuAndroid's interceptor reports that traffic over the `adb reverse` collector bridge.
 - **conformance (adb)** runs the driver conformance suite (BE-0114) against the real adb backend. The job is the Android twin of `ios-e2e.yml`'s `conformance (xcuitest)`. It runs on three emulators, one per API level (BE-0537). The levels are 34, 33, and 32. The direct tree read then reaches every branch of its writer. The other jobs stay on level 34.
@@ -258,7 +258,7 @@ The `uiautomator (codegen)` job is the codegen output path (BE-0294). The comman
 
 Four jobs are deterministic and host-independent. They feed the always-reporting `E2E (android)` aggregator, the required check (BE-0279):
 
-- `smoke (adb)`
+- `smoke (adb, compose)` and `smoke (adb, views)`, both shards of the one `smoke` job
 - `conformance (adb)`
 - `network (adb)`
 - `fault-injection (adb)`
@@ -443,7 +443,7 @@ the reasoning in a comment beside it.
 
 - 180 minutes for the AWS Device Farm submission.
 - 60 minutes for the iOS scenario jobs.
-- 30 minutes for the Android `smoke` job.
+- 35 minutes for each Android `smoke` shard.
 - 25 minutes for the other Android scenario jobs.
 - 20 minutes for `claude-review`.
 - 15 minutes for the Android Gradle-cache warm-up.

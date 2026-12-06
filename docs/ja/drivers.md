@@ -79,6 +79,7 @@ class Driver(Protocol):
 | `pressKey.PageUp` | `press` で `PageUp` キーを送る（BE-0527） | — | ✅ | ✅ | ✅ |
 | `pressKey.PageDown` | `press` で `PageDown` キーを送る（BE-0527） | — | ✅ | ✅ | ✅ |
 | `selectOption` | ネイティブ `<select>` を値で設定（web のみ） | — | — | ✅ | ✅ |
+| `chooseFiles` | `chooseFiles` で、OS のダイアログを開かずに web の `<input type=file>` のファイルを設定する（web のみ。BE-0535） | — | — | ✅ | ✅ |
 | `urlNavigation` | `navigate` でシナリオの途中に URL を開く（web のみ。BE-0464） | — | — | ✅ | ✅ |
 | `viewportResize` | `setViewport` でシナリオの途中にページのサイズを変える（web のみ。`runsOn.browser.emulate` にデバイスプリセットを指定したターゲットでは外れる。BE-0528） | — | — | ✅ | ✅ |
 | `openUrl` | `openUrl` でシナリオの途中に URL を OS へ渡す（iOS と Android。BE-0487） | ✅ | ✅ | — | ✅ |
@@ -166,6 +167,7 @@ runner は各シナリオを actuator の能力と照合します（`bajutsu/com
 - `pinch` / `rotate` は `multiTouch` を必要とします。
 - `selectOption` は `selectOption` トークンを必要とします。web だけで通る `<select>` の切り替えなので、
   iOS / Android はデバイス作業の前に拒否されます。
+- `chooseFiles` は `chooseFiles` トークンを必要とする（web 専用。BE-0535）。`web:` / `app:` ブロックの中にあっても拒否される。
 - `navigate` は `urlNavigation` を必要とします（web 専用）。`web:` / `app:` ブロックの中にあっても拒否されます。
 - `openUrl` は `openUrl` を必要とします（iOS と Android）。`app:` ブロックの中にあっても拒否されます。
   `web:` ブロックの中の `openUrl` は、ファイルを読み込む時点でシナリオのモデルが拒否します。
