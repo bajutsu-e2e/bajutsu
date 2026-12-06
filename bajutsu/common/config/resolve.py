@@ -24,6 +24,7 @@ from bajutsu.common.config.effective import (
     PlatformConfig,
     RunDefaults,
     WebConfig,
+    WebVersionSource,
 )
 from bajutsu.common.config.schema import (
     AiSettings,
@@ -36,7 +37,13 @@ from bajutsu.common.config.schema.hooks import Hooks
 from bajutsu.common.config.schema.platform._shared import ANY_KIND, AppCommon, RunsOnGroup
 from bajutsu.common.config.schema.platform.android import AndroidApp, AndroidDriver, AndroidRunsOn
 from bajutsu.common.config.schema.platform.ios import IosApp, IosDriver, IosKind, IosRunsOn
-from bajutsu.common.config.schema.platform.web import WebApp, WebDriver, WebRunsOn, WebViewport
+from bajutsu.common.config.schema.platform.web import (
+    WebApp,
+    WebDriver,
+    WebRunsOn,
+    WebVersion,
+    WebViewport,
+)
 from bajutsu.common.scenario import (
     CleanupRule,
     Interrupt,
@@ -144,6 +151,20 @@ def _xcuitest(driver: _Model, runs_on: _Model) -> XcuitestConfig | None:
     )
 
 
+def _version_source(v: WebVersion | None) -> WebVersionSource | None:
+    if v is None:
+        return None
+    return WebVersionSource(
+        source=v.source,
+        url=v.url,
+        json_path=v.json_path,
+        commit_path=v.commit_path,
+        hook=v.hook,
+        key=v.key,
+        commit_key=v.commit_key,
+    )
+
+
 def _platform_config(a: TargetConfig) -> PlatformConfig:
     """Build the platform-specific sub-config for the target's platform (BE-0126).
 
@@ -166,6 +187,7 @@ def _platform_config(a: TargetConfig) -> PlatformConfig:
             viewport=_viewport(runs_on.browser.viewport),
             device_scale_factor=runs_on.browser.device_scale_factor,
             id_attributes=tuple(driver.id_attributes),
+            version_source=_version_source(app.version),
         )
     if isinstance(app, AndroidApp):
         driver = a.driver

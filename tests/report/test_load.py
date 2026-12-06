@@ -111,7 +111,7 @@ def test_manifest_carries_schema_version_and_source_name() -> None:
     # bumped for a scenario's `evidence_prefix` (v24, BE-0546), after the `redact.patterns` match
     # counts (v23, BE-0539), a `press` actuation's key and count (v22, BE-0527) and a `parallel`
     # step's per-request records (v21, BE-0522)
-    assert data["schemaVersion"] == 24
+    assert data["schemaVersion"] == 25
     assert data["sourceName"] == "smoke.yaml"
 
 

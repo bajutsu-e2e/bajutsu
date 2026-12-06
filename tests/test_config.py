@@ -1834,3 +1834,105 @@ def test_a_sandbox_port_outside_the_range_is_refused() -> None:
             "targets:\n  web:\n    platform: web\n    subject: {url: 'http://x/'}\n"
             "    hooks: {sandbox: {dockerImage: node:20-slim, ports: [0]}}\n"
         )
+
+
+_VERSION_CFG = (
+    "targets:\n"
+    "  web:\n"
+    "    platform: web\n"
+    "    subject:\n"
+    "      url: https://app.example.test/\n"
+    "      version: {version}\n"
+    "{hooks}"
+)
+
+
+def _version_cfg(version: str, hooks: str = "") -> str:
+    return _VERSION_CFG.format(version=version, hooks=hooks)
+
+
+def test_web_version_url_form_resolves() -> None:
+    # BE-0532: the block reaches the resolved web config for the runner to read.
+    cfg = load_config(
+        _version_cfg(
+            "{from: url, url: 'https://app.example.test/version.json', "
+            "jsonPath: version, commitPath: commit}"
+        )
+    )
+    source = _web(resolve(cfg, "web")).version_source
+    assert source is not None
+    assert (source.source, source.json_path, source.commit_path) == ("url", "version", "commit")
+
+
+def test_web_without_version_has_no_source() -> None:
+    cfg = load_config(
+        "targets:\n  web:\n    platform: web\n    subject: {url: 'http://127.0.0.1:8787/'}\n"
+    )
+    assert _web(resolve(cfg, "web")).version_source is None
+
+
+_HOOK_ENTRY = "    hooks:\n      beforeRun:\n        - {{name: env, cmd: 'true'{extra}}}\n"
+
+
+def test_web_version_hook_form_resolves() -> None:
+    cfg = load_config(
+        _version_cfg("{from: hook, hook: env, key: app_version}", _HOOK_ENTRY.format(extra=""))
+    )
+    source = _web(resolve(cfg, "web")).version_source
+    assert source is not None and (source.hook, source.key) == ("env", "app_version")
+
+
+@pytest.mark.parametrize(
+    ("version", "hooks", "fragment"),
+    [
+        (
+            "{from: url, url: 'https://other.example.test/v.json', jsonPath: v}",
+            "",
+            "share the protocol, server name, and port",
+        ),
+        (
+            "{from: url, url: 'http://app.example.test/v.json', jsonPath: v}",
+            "",
+            "share the protocol, server name, and port",
+        ),
+        (
+            "{from: url, url: 'https://app.example.test:8443/v.json', jsonPath: v}",
+            "",
+            "share the protocol, server name, and port",
+        ),
+        (
+            "{from: url, url: 'https://u:p@app.example.test/v.json', jsonPath: v}",
+            "",
+            "without credentials",
+        ),
+        ("{from: url, url: 'https://app.example.test/v.json'}", "", "needs jsonPath"),
+        ("{from: hook, hook: env}", "", "needs key"),
+        (
+            "{from: hook, hook: env, key: v, url: 'https://app.example.test/v.json'}",
+            _HOOK_ENTRY.format(extra=""),
+            "belongs to the other form",
+        ),
+        ("{from: hook, hook: nope, key: v}", _HOOK_ENTRY.format(extra=""), "no hooks.beforeRun"),
+        (
+            "{from: hook, hook: env, key: v}",
+            _HOOK_ENTRY.format(extra=", mask: true"),
+            "mask: true",
+        ),
+    ],
+)
+def test_web_version_refusals(version: str, hooks: str, fragment: str) -> None:
+    with pytest.raises(ValidationError, match=fragment):
+        load_config(_version_cfg(version, hooks))
+
+
+def test_web_version_default_port_is_the_same_origin() -> None:
+    load_config(
+        _version_cfg("{from: url, url: 'https://app.example.test:443/v.json', jsonPath: v}")
+    )
+
+
+@pytest.mark.parametrize("platform", ["android", "ios"])
+def test_version_is_web_only(platform: str) -> None:
+    subject = "{id: com.x, version: {from: hook, hook: e, key: k}}"
+    with pytest.raises(ValidationError):
+        load_config(f"targets:\n  a:\n    platform: {platform}\n    subject: {subject}\n")

@@ -41,6 +41,9 @@ class RunRecord:
     # ran on different coordinates; None for a row recorded before the column existed, which the
     # flakiness score reads as `""` because no such run could carry a condition.
     run_coordinates: str | None = None
+    # The deployed version each web target of the run exercised, by target name (BE-0532): the rows
+    # the history filter reads. Empty for a run that stamped none.
+    app_versions: dict[str, str] = field(default_factory=dict)
     # Soft-delete marker (BE-0239): when set, the run is trashed — hidden from `list_runs` unless
     # `include_deleted`. None for a live run. `record_run` never writes these (a status update must
     # not resurrect or re-trash a run); only `soft_delete_run`/`restore_run` touch them.

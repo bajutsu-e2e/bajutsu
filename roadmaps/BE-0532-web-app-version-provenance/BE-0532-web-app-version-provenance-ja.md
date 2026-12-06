@@ -7,7 +7,7 @@
 |---|---|
 | 提案 | [BE-0532](BE-0532-web-app-version-provenance-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0532") |
 | トピック | Verification & coverage |
 <!-- /BE-METADATA -->
@@ -158,11 +158,23 @@ BE-0506 は、`report.html` の見出しにターゲットごとの 1 行を出�
 > 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
 > ともに記録します。
 
-- [ ] `subject.version` ブロックと読み込み時の検査を加える
-- [ ] `url` と `hook` の読み取り処理を加える
-- [ ] web ターゲットを run ごとに一度だけスタンプし、`schemaVersion` を上げる
-- [ ] `ctrf.json`、`report.html`、serve の履歴に版を表示する
-- [ ] 日英のドキュメント、`DESIGN.md`、`docs/architecture.md` を更新する
+- [x] `subject.version` ブロックと読み込み時の検査を加える
+- [x] `url` と `hook` の読み取り処理を加える
+- [x] web ターゲットを run ごとに一度だけスタンプし、`schemaVersion` を上げる
+- [x] `ctrf.json`、`report.html`、serve の履歴に版を表示する
+- [x] 日英のドキュメント、`DESIGN.md`、`docs/architecture.md` を更新する
+
+ログ：
+
+- 2026-12-06 — 5 つの単位をまとめて実装
+
+設計から踏み込んだ点は次のとおりです。
+
+- プラットフォームの検査に専用のバリデータは要りませんでした。iOS と Android の `subject` モデルはすでに未知のキーを拒否するため、どちらでも `subject.version` は読み込みで失敗します。テストでそれを固定しました。
+- クレデンシャルを含む URL は、読み込みで拒否します。読み取りはクレデンシャルを送らないためです。
+- ランナーは `beforeRun` の出力を識別情報の読み取りへ渡します。`hooks` コンポーネントが持ち込んだエントリは、まずそのターゲットのスコープで探します（BE-0512）。
+- 履歴の絞り込みは `GET /api/runs` の `appVersion` クエリです。UI にコントロールはありません。データベース経路は子テーブルを引き、アーティファクトストア経路は run の要約の `appVersions` を読みます。
+- `DESIGN.md` はビルドの識別情報を述べていないため、変更は不要でした。
 
 ## 参考
 

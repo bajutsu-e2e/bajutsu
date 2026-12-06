@@ -449,3 +449,23 @@ def test_runs_payload_target_and_scenario_scopes_compose(tmp_path: Path) -> None
     _run_dir_for(state, "r2", "checkout")
     scoped = ops.runs_payload(state, target="demo", scenario="checkout")[0]
     assert [r["id"] for r in scoped] == ["r2"]
+
+
+def test_history_filters_the_local_store_on_a_deployed_version(tmp_path: Path) -> None:
+    # The artifact-store path has no query to push into, so the filter reads the run summary (BE-0532).
+    from _shared import project, write_run
+
+    from bajutsu import serve as srv
+    from bajutsu.serve.operations import runs_payload
+
+    scn_dir, cfg, runs = project(tmp_path)
+    for run_id, version in (("20260621-1", "2026.11.3"), ("20260621-2", "2026.11.2")):
+        write_run(runs, run_id, ok=True, scenarios=[("a", True)])
+        manifest = runs / run_id / "manifest.json"
+        doc = json.loads(manifest.read_text())
+        doc["provenance"] = {"targets": {"web": {"app": {"version": version}}}}
+        manifest.write_text(json.dumps(doc))
+    state = srv.ServeState(scenarios_dir=scn_dir, config=cfg, runs_dir=runs, cwd=tmp_path)
+    payload, _ = runs_payload(state, app_version="2026.11.3")
+    assert [r["id"] for r in payload] == ["20260621-1"]
+    assert payload[0]["appVersions"] == {"web": "2026.11.3"}

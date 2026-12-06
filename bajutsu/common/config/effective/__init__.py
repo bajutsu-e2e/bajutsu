@@ -16,7 +16,7 @@ from .evidence_dirs import EvidenceDirs
 from .hook_phases import HookPhases
 from .ios_config import IosConfig
 from .run_defaults import RunDefaults
-from .web_config import WebConfig
+from .web_config import WebConfig, WebVersionSource
 
 __all__ = [
     "AiConfig",
@@ -29,4 +29,5 @@ __all__ = [
     "PlatformConfig",
     "RunDefaults",
     "WebConfig",
+    "WebVersionSource",
 ]

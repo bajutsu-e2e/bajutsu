@@ -314,16 +314,44 @@ the reason for each such key. An unreadable value never changes a verdict and ne
 | `not-a-git-repo` | `subject.sourceRoot` holds no file a Git checkout tracks |
 | `git-unavailable` | The `git` command is missing or timed out |
 | `status-read-failed` | `git status` errored, or the runner did not run it |
+| `version-fetch-failed` | A web target's version request did not connect, timed out, left the origin, or exceeded the redirect limit |
+| `version-http-error` | The version response status was not 2xx |
+| `version-body-unparsable` | The version body was over 64 KiB, was not JSON, or held a value that is neither a string nor a number |
+| `json-path-missing` | The JSON body holds nothing, or empty text, at the configured path |
+| `hook-output-missing` | The named `beforeRun` entry wrote no value, or an empty one, for the configured key |
 
 The runner runs `git status` for a config the operator chose, and for no other. A `--config-source`
 of `uploaded` or `remote` records `status-read-failed` instead. Git can run commands that such a tree
 configures during a status read. The runner still records the commit.
 
 The stamp omits a group the target never configured. A target with no `subject.path` has no `app`
-group. A target with no `subject.sourceRoot` has no `appSource` group. A web target has neither. A
+group. A target with no `subject.sourceRoot` has no `appSource` group. A web target has neither unless
+it configures `subject.version` ([below](#the-deployed-version-of-a-web-target)). A
 target whose device provider installs the app also has no `app` group. A real iOS device is the same
 case, since its build arrives out of band. The file at `subject.path` is not known to be the binary
 under test there.
+
+### The deployed version of a web target
+
+A web target has no binary to hash. When it configures `subject.version`
+([BE-0532](../roadmaps/BE-0532-web-app-version-provenance/BE-0532-web-app-version-provenance.md)),
+the runner records the build the site was serving, from `schemaVersion` 25.
+
+| Key | Content |
+|---|---|
+| `app.version` | The text read from the site's version document or from a `beforeRun` entry's output |
+| `appSource.commit` | The deployed commit, when `commitPath` or `commitKey` names a key |
+
+The `app` group of a web target holds `version` alone, and `appSource` holds `commit` alone. The
+group has no `hash`, `hashKind`, `buildNumber`, or `uncommitted` key, since a deployed site has no
+binary or working tree. The runner reads the value once per run, after the target's `beforeRun`
+entries and before the first lease. A failed read follows the gap rule above, with one of the five
+`version-*`, `json-path-missing`, and `hook-output-missing` reasons.
+
+The `report.html` header line of the target shows the version and the commit, and `ctrf.json`
+carries both in `environment.extra`. The serve run history takes an `appVersion` query parameter on
+`GET /api/runs`, which keeps the runs where any web target exercised that version. See
+[`subject.version`](configuration.md#recording-the-deployed-version-of-a-web-target-subjectversion).
 
 ## junit.xml
 

@@ -222,9 +222,12 @@ def runs_payload(
     target: str | None = None,
     label: str | None = None,
     ran_target: str | None = None,
+    app_version: str | None = None,
     machine_org: str | None = None,
 ) -> tuple[Any, int]:
     """The run history for the actor's org, newest first.
+
+    *app_version* keeps the runs where any web target exercised that deployed version (BE-0532).
 
     Two different target filters, deliberately named apart. *target* scopes to the runs whose
     scenarios belong to that target's suite — the Coverage picker's question, answered from the
@@ -257,7 +260,11 @@ def runs_payload(
         runs = [
             r.summary
             for r in state.repository.list_runs(
-                org_id=org, label=partition, target=ran_target, limit=limit
+                org_id=org,
+                label=partition,
+                target=ran_target,
+                app_version=app_version,
+                limit=limit,
             )
         ]
         if not runs and partition is not None:
@@ -265,7 +272,9 @@ def runs_payload(
             # page, the same fallback the artifact-store path applies.
             runs = [
                 r.summary
-                for r in state.repository.list_runs(org_id=org, target=ran_target, limit=limit)
+                for r in state.repository.list_runs(
+                    org_id=org, target=ran_target, app_version=app_version, limit=limit
+                )
             ]
     else:
         runs = apply_label_filter(state, state.artifacts.list_runs(), label, session, org)
@@ -273,6 +282,8 @@ def runs_payload(
             # The artifact-store listing carries the manifest's own `target` stamp, so the same
             # partition is a post-filter here — the local stand-in, as the label filter is.
             runs = [r for r in runs if r.get("target") == ran_target]
+        if app_version is not None:
+            runs = [r for r in runs if app_version in (r.get("appVersions") or {}).values()]
     # Scope the Author run picker to the loaded scenario (BE-0262): a chosen run's step ids only line
     # up with a scenario of the same name, so a run that never executed it can't feed the picker.
     # Scenario name is the step-id compatibility key the run-backed resolve already keys on (a run's

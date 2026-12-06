@@ -12,11 +12,24 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from bajutsu.common.config.accessors import xcuitest_targets_real_device
-from bajutsu.common.config.effective import AndroidConfig, Effective, IosConfig
+from bajutsu.common.config.effective import (
+    AndroidConfig,
+    Effective,
+    IosConfig,
+    WebConfig,
+    WebVersionSource,
+)
 from bajutsu.common.run_identity.app_version import android_version, ios_version
 from bajutsu.common.run_identity.binary import hash_binary
 from bajutsu.common.run_identity.gap import Gap, with_gaps
 from bajutsu.common.run_identity.git import source_identity, tool_source
+from bajutsu.common.run_identity.web_version import (
+    VersionRead,
+    read_hook_version,
+    read_url_version,
+)
+from bajutsu.common.runner.hook_commands import HookOutputs
+from bajutsu.common.scenario.models.hook_command import SCOPE_SEP
 
 
 @dataclass(frozen=True)
@@ -53,9 +66,48 @@ def _installed_elsewhere(eff: Effective) -> bool:
     return eff.device_provider is not None and eff.device_provider.kind != "local"
 
 
-def target_identity(eff: Effective, *, trusted: bool) -> dict[str, object]:
-    """One target's `app` and `appSource`; empty for a target with neither (a web target)."""
+def _hook_values(
+    source: WebVersionSource, target: str, outputs: HookOutputs | None
+) -> dict[str, str]:
+    """The keys the named `beforeRun` entry wrote, under either name a run stores it by.
+
+    An entry a `hooks` component brought is stored under its target's scope (BE-0512), so the
+    scoped name is tried first.
+    """
+    if outputs is None or source.hook is None:
+        return {}
+    return (
+        outputs.values.get(f"{target}{SCOPE_SEP}{source.hook}")
+        or outputs.values.get(source.hook)
+        or {}
+    )
+
+
+def web_identity(
+    source: WebVersionSource, target: str, outputs: HookOutputs | None
+) -> dict[str, object]:
+    """A web target's `app.version`, and `appSource.commit` when the config names one (BE-0532)."""
+    read: VersionRead = (
+        read_url_version(source)
+        if source.source == "url"
+        else read_hook_version(source, _hook_values(source, target, outputs))
+    )
+    version, commit = read
+    out: dict[str, object] = {"app": with_gaps({"version": version})}
+    if commit is not None:
+        out["appSource"] = with_gaps({"commit": commit})
+    return out
+
+
+def target_identity(
+    eff: Effective, *, trusted: bool, name: str = "", outputs: HookOutputs | None = None
+) -> dict[str, object]:
+    """One target's `app` and `appSource`; empty for a target with nothing configured to read."""
     config = eff.platform_config
+    if isinstance(config, WebConfig):
+        if config.version_source is None:
+            return {}
+        return web_identity(config.version_source, name, outputs)
     if not isinstance(config, IosConfig | AndroidConfig):
         return {}
     out: dict[str, object] = {}
@@ -66,16 +118,23 @@ def target_identity(eff: Effective, *, trusted: bool) -> dict[str, object]:
     return out
 
 
-def read_run_identity(target_effs: Mapping[str, Effective], *, trusted: bool) -> RunIdentity:
+def read_run_identity(
+    target_effs: Mapping[str, Effective],
+    *,
+    trusted: bool,
+    outputs: HookOutputs | None = None,
+) -> RunIdentity:
     """Read every target's identity and Bajutsu's own.
 
     Call it after the run's builds and before its first lease, so the hash covers what the run
     launches and a rebuild mid-run cannot give two scenarios different values. *trusted* is
-    `source_identity`'s own.
+    `source_identity`'s own. *outputs* is what `beforeRun` wrote, which a web target's `from: hook`
+    version reads.
     """
     return RunIdentity(
         targets={
-            name: target_identity(eff, trusted=trusted) for name, eff in sorted(target_effs.items())
+            name: target_identity(eff, trusted=trusted, name=name, outputs=outputs)
+            for name, eff in sorted(target_effs.items())
         },
         tool_source=tool_source(),
     )

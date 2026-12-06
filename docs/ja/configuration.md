@@ -136,6 +136,54 @@ targets:
 
 Playwright のコード生成は、デフォルトのリストでは `getByTestId` を出力します。それ以外のリストでは、リストのすべての属性を受け付ける CSS ロケータを出力します。生成テストが実行と食い違うのは、リストの 2 つの属性を異なる値で持つ要素だけです。ツールが生成した `id` は、安定しないことがあります。決定性の監査は、手で書いた `id` と生成された `id` を区別できません。そのため、すべての `id` セレクタを安定とみなします。
 
+### web ターゲットのデプロイ済みバージョンを記録する（`subject.version`）
+
+web の run はデプロイ済みのビルドをテストします。
+どこから読むかをターゲットが示さない限り、`manifest.json` はそのビルドを名指しできません
+（[BE-0532](../../roadmaps/BE-0532-web-app-version-provenance/BE-0532-web-app-version-provenance-ja.md)）。
+任意の `subject.version` ブロックには、`from` で選ぶ 2 つの形があります。
+1 つ目は、サイトが配信する JSON 文書を読みます。
+
+```yaml
+targets:
+  web:
+    platform: web
+    subject:
+      url: https://app.example.test/
+      version:
+        from: url
+        url: https://app.example.test/version.json
+        jsonPath: version        # JSON 本文へのドット区切りのパス
+        commitPath: commit       # 任意
+```
+
+2 つ目は、同じターゲットの `beforeRun` エントリが `$BAJUTSU_OUTPUT` に書いた値を読みます。
+
+```yaml
+      version:
+        from: hook
+        hook: env                # このターゲットの hooks.beforeRun エントリの名前
+        key: app_version
+        commitKey: app_commit    # 任意
+```
+
+次の場合、設定の読み込みはエラーにします。
+`web` 以外のプラットフォームにブロックがある場合。
+`from: hook` の `hook` が、そのターゲットの `beforeRun` エントリに存在しない場合。
+その `hook` が `mask: true` のエントリを指す場合。
+`from: url` の `url` が、`subject.url` とプロトコル、サーバー名、ポートのどれかで異なる場合、
+またはクレデンシャルを含む場合。
+別の場所でバージョンを配信しているなら、`from: hook` を使ってください。
+
+ランナーは値を run につき一度だけ、そのターゲットの `beforeRun` エントリの後に読みます。
+`url` の形は、クレデンシャルなしで `GET` を 1 回だけ送ります。
+リダイレクトを含む読み取り全体のタイムアウトは 10 秒です。
+リダイレクトは最大 5 回までで、すべてオリジンの内側に限ります。
+本文は 64 KiB までです。数値は書かれたとおりの桁で残るため、`1.10` は `1.10` のままです。
+値はメタデータにとどまり、判定には入りません。
+読み取りに失敗したときは、理由つきの空欄が残ります。
+キーと理由コードは、[provenance スタンプ](reporting.md#web-ターゲットのデプロイ済みバージョン)にあります。
+
 ### デフォルト値（`defaults`）
 
 `defaults` は、共通のグループを直下に持ちます。プラットフォームで形の変わるグループは `defaults.platforms.<platform>` の下に置き、そのプラットフォームのターゲットだけに効きます。そのため、1 つのファイルで複数のプラットフォームのデフォルト値を扱えます。ローダはターゲットを検証する前に `defaults` をマージします。`subject.id` のようにプラットフォームが必須とするフィールドも、デフォルト値から与えられます。マージは次の 5 つの規則に従います。

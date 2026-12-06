@@ -58,11 +58,20 @@ def identity_lines(provenance: Mapping[str, object] | None) -> list[dict[str, ob
     for name, stamp in _mapping(_mapping(provenance).get("targets")).items():
         app = _mapping(_mapping(stamp).get("app"))
         source = _mapping(_mapping(stamp).get("appSource"))
-        parts = [_shown(app, "version", "version"), _shown(app, "hash", "hash")] if app else []
+        parts = [_shown(app, "version", "version")] if app else []
+        # A web target's app group carries a version alone: it serves no binary to hash, so a hash
+        # line would read as a read that had not finished (BE-0532).
+        if "hash" in app:
+            parts.append(_shown(app, "hash", "hash"))
         if source:
             parts.append(_shown(source, "commit", "source"))
-            # An unreadable status is its own gap; saying nothing would read as a clean tree.
-            if source.get("uncommitted") is None and source.get("commit") is not None:
+            # An unreadable status is its own gap; saying nothing would read as a clean tree. A
+            # deployed site has no working tree, so its group has no such key to report.
+            if (
+                "uncommitted" in source
+                and source.get("uncommitted") is None
+                and source.get("commit") is not None
+            ):
                 parts.append(_shown(source, "uncommitted", "changes"))
         if parts:
             lines.append(

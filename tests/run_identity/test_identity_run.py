@@ -191,3 +191,38 @@ def test_a_run_reads_the_binary_its_build_and_before_run_hook_wrote(tmp_path: Pa
     assert result.exit_code == 0, result.output
     manifest = json.loads(next((tmp_path / "runs").glob("*/manifest.json")).read_text("utf-8"))
     assert manifest["provenance"]["targets"]["one"]["app"]["version"] == "2.0"
+
+
+def _web_eff(version: str, hooks: str = "") -> Effective:
+    cfg = (
+        "targets:\n  web:\n    platform: web\n    subject:\n      url: http://127.0.0.1:1/\n"
+        f"      version: {version}\n{hooks}"
+    )
+    return resolve(load_config(cfg), "web")
+
+
+def test_a_web_target_without_a_version_block_records_nothing() -> None:
+    cfg = "targets:\n  web:\n    platform: web\n    subject: {url: 'http://127.0.0.1:1/'}\n"
+    assert target_identity(resolve(load_config(cfg), "web"), trusted=True) == {}
+
+
+def test_a_web_hook_version_reads_the_entry_output() -> None:
+    from bajutsu.common.runner.hook_commands import HookOutputs
+
+    eff = _web_eff(
+        "{from: hook, hook: env, key: v, commitKey: c}",
+        "    hooks:\n      beforeRun:\n        - {name: env, cmd: 'true'}\n",
+    )
+    outputs = HookOutputs(values={"env": {"v": "2026.11.3", "c": "abc"}})
+    stamp = target_identity(eff, trusted=True, name="web", outputs=outputs)
+    assert stamp == {"app": {"version": "2026.11.3"}, "appSource": {"commit": "abc"}}
+
+
+def test_an_unreachable_endpoint_is_a_gap_not_an_error() -> None:
+    # Nothing listens on port 1: the read fails, the stamp says why, and nothing is raised, so the
+    # run's verdict cannot depend on it (BE-0532).
+    eff = _web_eff("{from: url, url: 'http://127.0.0.1:1/v.json', jsonPath: version}")
+    identity = read_run_identity({"web": eff}, trusted=True)
+    assert identity.targets["web"] == {
+        "app": {"version": None, "unavailable": {"version": "version-fetch-failed"}}
+    }

@@ -450,6 +450,25 @@ def test_0030_adds_an_unset_notify_and_an_empty_group_events_table(migration_db_
 
 
 @pytest.mark.parametrize("migration_db_url", _DIALECTS, indirect=True)
+def test_0031_adds_an_empty_run_app_versions_table(migration_db_url: str) -> None:
+    """0031 only adds a table, so existing runs are untouched; the downgrade drops it (BE-0532)."""
+    from alembic import command
+
+    cfg = _alembic_config()
+    command.upgrade(cfg, "0030")
+    engine = create_engine(migration_db_url)
+    try:
+        command.upgrade(cfg, "0031")
+        assert "run_app_versions" in inspect(engine).get_table_names()
+        with engine.connect() as conn:
+            assert conn.execute(text("SELECT count(*) FROM run_app_versions")).scalar_one() == 0
+        command.downgrade(cfg, "0030")
+        assert "run_app_versions" not in inspect(engine).get_table_names()
+    finally:
+        engine.dispose()
+
+
+@pytest.mark.parametrize("migration_db_url", _DIALECTS, indirect=True)
 def test_0027_adds_an_unset_fail_fast_flag_and_cancel_reason_to_existing_rows(
     migration_db_url: str,
 ) -> None:
