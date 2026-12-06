@@ -4,7 +4,8 @@ description: >-
   transient failure. The apt fetch behind --with-deps and the browser download both hit the network,
   and a slow mirror failed a job with no code cause (exit 100, "Failed to install browsers"). Three
   attempts with a short backoff; the last is not caught, so a persistent failure still fails the job.
-  The success path runs the installer once and adds no time. Run `uv sync --extra web` first.
+  The success path runs the installer once and adds no time. Run `uv sync --extra web` first. It covers
+  the Python installer only; `codegen` installs through npx inside demos/web/Makefile and carries its own retry.
 
 inputs:
   browsers:

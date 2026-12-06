@@ -130,7 +130,14 @@ e2e-id-attributes: web-deps
 codegen-e2e:
 	cd $(ROOT) && uv run bajutsu codegen demos/web/scenarios/smoke.yaml --target web --emit playwright \
 		--config $(CONFIG) -o $(CODEGEN)/smoke.spec.ts
-	cd $(CODEGEN) && npm ci && npx playwright install --with-deps chromium && npx playwright test
+	cd $(CODEGEN) && npm ci
+	# A transient apt/CDN fault fails `--with-deps` with no code cause, so retry it twice (the last attempt
+	# is not caught). The Node runner pins its own Chromium revision, so the Python-side
+	# .github/actions/playwright-install cannot stand in for this install.
+	cd $(CODEGEN) && { npx playwright install --with-deps chromium \
+		|| { echo "playwright install failed; retrying in 15s" >&2; sleep 15; npx playwright install --with-deps chromium; } \
+		|| { echo "playwright install failed; retrying in 30s" >&2; sleep 30; npx playwright install --with-deps chromium; }; }
+	cd $(CODEGEN) && npx playwright test
 	cd $(ROOT) && git diff --exit-code HEAD -- demos/web/codegen/smoke.spec.ts \
 		|| { echo "generated spec drifted from the checked-in fixture — commit the regenerated demos/web/codegen/smoke.spec.ts" >&2; exit 1; }
 
