@@ -257,3 +257,13 @@ def test_a_scenario_asserts_on_its_saved_stream() -> None:
         with recording(StepExchangeRecorder()):
             result = run_scenario(FakeDriver([el("ok", "OK", ["button"])]), scenario)
     assert result.ok, result
+
+
+def test_event_label_names_each_endpoint_field() -> None:
+    from bajutsu.common.assertions.evaluate._functions import _event_label
+    from bajutsu.common.scenario.models.assertions.event_match import EventMatch
+
+    match = EventMatch.model_validate(
+        {"method": "post", "urlMatches": "chat", "pathMatches": "^/v1", "count": {"equals": 2}}
+    )
+    assert _event_label(match) == "POST url~chat ~^/v1 count==2"
