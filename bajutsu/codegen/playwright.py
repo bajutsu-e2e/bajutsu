@@ -41,6 +41,7 @@ from bajutsu.codegen.common import (
     sleep_comment,
     sleep_ms,
     totp_todo,
+    websocket_todo,
 )
 from bajutsu.common.assertions import request_label
 from bajutsu.common.drivers import base
@@ -546,6 +547,8 @@ def _emit_step(step: Step) -> list[str]:  # noqa: C901, PLR0911, PLR0912
     if (todo := parse_json_todo(step)) is not None:
         return [todo]
     if (todo := parallel_todo(step)) is not None:
+        return [todo]
+    if (todo := websocket_todo(step)) is not None:
         return [todo]
     if (todo := totp_todo(step)) is not None:
         return [todo]

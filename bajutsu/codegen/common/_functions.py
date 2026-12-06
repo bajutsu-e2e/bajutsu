@@ -194,6 +194,21 @@ def parse_json_todo(step: Step) -> str | None:
     return f"// TODO: parseJson(into: {names}) — runner-computed values; not generated"
 
 
+def websocket_todo(step: Step) -> str | None:
+    """The `// TODO` for a `websocket` step (BE-0533), else None.
+
+    The bajutsu runner opens the connection, sends the frames, and judges the replies; no generated
+    test has an equivalent, so it renders as a labeled comment giving the count, never the address
+    or a header.
+    """
+    if step.websocket is None:
+        return None
+    return (
+        f"// TODO: websocket({len(step.websocket.send or [])} frames sent) — "
+        "a runner-side protocol exchange; not generated"
+    )
+
+
 def parallel_todo(step: Step) -> str | None:
     """The `// TODO` for a `parallel` step (BE-0522), else None.
 

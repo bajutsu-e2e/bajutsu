@@ -1030,6 +1030,7 @@ Web ページには、`id` を付けられない要素があります。サー�
 | `generate` | `generate: { random\|datetime: {...}, into: { var } }` | 乱数または現在日時の値を実行時に計算し、`${vars.<var>}` に保存する（[後述](#generate実行時に計算する値)） |
 | `eval` | `eval: { from, ops: [...], into: { var } \| { vars: [...] } }` | シナリオがすでに持つ値を分割、結合、絞り込みなどで変換し、`${vars.*}` に保存する（[後述](#eval変数に入った値の変換)） |
 | `parseJson` | `parseJson: { from, extract: [{ var, path }] }` | テキスト内の JSON のパスが指す値を `${vars.<var>}` にコピーする（[後述](#parsejsonjson-テキストからの値の読み出し)） |
+| `websocket` | `websocket: { url, headers?, send?, until, timeout, saveMessages?, saveMatched? }` | runner から WebSocket 接続を開き、フレームを送り、`until` に合うフレームを待つ。やり取りを証跡に残す（[後述](#websocketメッセージを送って応答を待つ)） |
 | `manual` | `manual: { label: "...", bypass?: "..." }` | `record` 中に記録される人による操作の引き取り（BE-0185）。決定的な実行時の等価物がないため、`run` 時に**明示的に失敗する**（合格を偽装しない） |
 | `background` | `background: {}` | アプリをバックグラウンドへ送る（Home ボタン） |
 | `foreground` | `foreground: {}` | ステップのターゲットのアプリを、終了させずに前面へ出す。動いていないアプリは、終了を除いて `relaunch` と同じように起動し、準備が整うまで待つ。iOS と Android |
@@ -1810,6 +1811,78 @@ SSE のレスポンスは `text/event-stream` のボディで、サーバーは�
 `from`、`var`、`path` のいずれかが `${secrets.*}` を読むと、取り出した値はシークレットになります。以前の `eval` や `parseJson` がシークレットとした変数を読む場合も同じです。実行は、[`eval`](#eval変数に入った値の変換) と同じように、シークレットになった値を以後のすべての証跡でマスクします。取り出した値は、実行の記録に載りません。どの codegen ターゲットも、`parseJson` をラベル付きの `// TODO` として出力します。
 
 以前の `http` ステップにあった `extractBody` オプションは削除しました。`extractBody` を使うシナリオは読み込みに失敗し、メッセージが `saveBody` と `parseJson` の組み合わせを案内します。
+
+### `websocket`（メッセージを送って応答を待つ）
+
+```yaml
+- websocket:
+    url: wss://api.example.test/ws/session
+    headers: { Origin: https://app.example.test }
+    send:
+      - json: { type: hello, version: 1 }
+      - file: fixtures/sample.bin
+      - json: { type: end }
+    until:
+      json:
+        - { path: type, in: [ready, error] }
+    timeout: 60
+    saveMessages: ws
+    saveMatched: reply
+```
+
+`websocket` ステップは、短い WebSocket の会話を検証します。たとえば、開始メッセージにサービスが ready メッセージで答える場面です（[BE-0533](../../roadmaps/BE-0533-websocket-step/BE-0533-websocket-step-ja.md)）。`http` と同じく、アプリの外側で runner が動かします。アプリ自身の WebSocket 通信は観察しません。
+
+ステップは次の順に動きます。
+
+1. runner が `headers` を付けて接続を開く。
+2. runner が `send` の各エントリを順に送る。1 エントリが 1 フレームになる。
+3. runner が、`until` を満たすフレームが届くまで受信する。送信の途中で届いたフレームも数える。
+4. ステップが `saveMessages` と `saveMatched` を保存し、成功する。
+5. runner が、どの終わり方でも接続を閉じる。相手が短い上限時間のうちに close を返さないときは、待たずに諦める。close は判定を変えない。
+
+`url`、`until`、`timeout` は必須です。`url` は `ws://` か `wss://` で始めます。`send` を省くと、何も送らずに待ちます。`send` の各エントリは、次のどれか 1 つの形を取ります。
+
+| 形 | runner が送るフレーム |
+|---|---|
+| `text` | その文字列のテキストフレーム |
+| `json` | 圧縮した JSON のテキストフレーム |
+| `file` | ファイルのバイト列のバイナリフレーム |
+
+`file` のパスは、ステップを書いたファイルを基準に解決します。ターゲットの `hooks` に書いたステップでは、config ファイルが基準です。パスはスイートのルートの内側に収める必要があります。`use:` や `dataFile` の参照と同じ規則です。実行時の `${...}` 置換は使えないので、`${vars.*}` を書くと読み込みで失敗します。コンポーネントのパラメータとデータ行は、確認の前に展開されます。
+
+`until` は次の 2 つの形のどちらかです。
+
+| 形 | メッセージが合う条件 |
+|---|---|
+| `json: [ <条件>... ]` | フレームが JSON テキストで、すべての条件を満たす |
+| `text: { contains }` または `text: { matches }` | フレームがテキストで、部分文字列を含むか、正規表現に合う |
+
+JSON の条件は `{ path, equals }` か `{ path, in }` です。`path` の文法は [`parseJson`](#parsejsonjson-テキストからの値の読み出し) と同じです。JSON でないフレームや、パスを持たないフレームは、合いません。ステップは `path` の値を、`parseJson` が保存するのと同じテキストの形で比べます。`equals` と `in` の各項目も、テキストとして読みます。バイナリフレームは合いません。エラーコードを待つときは、条件を 2 つ並べます。
+
+```yaml
+until:
+  json:
+    - { path: type, equals: error }
+    - { path: code, equals: INVALID_CONFIG }
+```
+
+`timeout` は秒数で、0 より大きく、上限は 300 です。接続の試行から送信、一致までのステップ全体を区切ります。待機は条件待機で、固定の待ちは入れません。次の終わり方は、ステップをすぐに失敗させます。
+
+- サーバーがハンドシェイクを拒否した。メッセージは 403 のような HTTP ステータスを示し、レスポンスのボディは引用しない。
+- 相手が接続を閉じ、閉じる前に受け取ったフレームのどれも合わなかった。メッセージは close コードを示す。閉じる前に届いたフレームは、判定の対象に入る。
+- `until` に合わない 1,001 個目のフレームを受け取った。ステップは、上限を適用する前に各フレームを `until` と照らす。そのため、上限が合うフレームを失敗させることはない。
+- 1 MiB を超えるフレームが届いた。
+- 期限が過ぎた。メッセージはフレーム数と、最後のテキストフレームを示す。
+
+キャンセルされた実行は、ほかの条件待機と同じように待機から抜けます。
+
+`saveMessages` は、受信したフレームを JSON 配列として `vars.<name>` に保存します。テキストフレームは文字列、バイナリフレームは `{ size, sha256 }` のオブジェクトです。`saveMatched` は、合ったフレームだけを保存します。後続の `parseJson` ステップが、そのフィールドを読めます。どちらも、ステップが成功したときに保存します。`saveMessages` の配列が 1 MiB を超えると、ステップは失敗します。そのため、シークレットを扱うステップは、その値を必ずマスクできます。
+
+ステップは、どの終わり方でも、証跡ディレクトリに `websocket-<n>.json` を書きます。`<n>` はステップの結果の添字です。各エントリは `time`、`direction`（`sent` か `received`）、`kind`（`text` か `binary`）、`payload` を持ちます。バイナリの payload は、バイト数と Secure Hash Algorithm 256（SHA-256）のダイジェストを持ちます。まず実行のシークレットマスクが各 payload にかかり、そのあとでステップがテキストの payload を 4,096 文字に切ります。エラーメッセージは、ヘッダーの値を引用しません。
+
+`${secrets.*}` の値やシークレット変数を送るステップでは、`saveMessages` と `saveMatched` もシークレットになります。`http` の `saveBody` と同じ扱いです。実行は、その値を以後の証跡でマスクします。[`var` アサーション](#var変数のテキストのアサーション)も、その値を引用しません。
+
+このステップを使うシナリオには、`websocket` extra（`pip install 'bajutsu[websocket]'`）が必要です。実行は、フックを含め何かを動かす前に、パッケージの有無を確かめます。ないときは、インストールコマンドを示して終了します。どの codegen ターゲットも、このステップをラベル付きの `// TODO` として出力します。
 
 ### `var`（変数のテキストのアサーション）
 

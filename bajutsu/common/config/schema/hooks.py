@@ -204,7 +204,11 @@ class Hooks(_Model):
         # file; the config's own steps resolve beside the config, both bounded by its directory
         # (BE-0535). A config carries no data rows, so nothing is left to substitute first.
         steps = self._all_steps()
-        if not any(s.http is not None and s.http.sends_files for s in steps):
+        if not any(
+            (s.http is not None and s.http.sends_files)
+            or (s.websocket is not None and s.websocket.sends_files)
+            for s in steps
+        ):
             return self
         config_dir = _config_dir(info, "hooks send a fixture file")
         from bajutsu.common.scenario.fixture_refs import resolve_step_fixtures

@@ -71,6 +71,11 @@ from bajutsu.common.scenario.models.actions import (
     Totp,
     TypeText,
     VarTarget,
+    Websocket,
+    WebsocketJsonCondition,
+    WebsocketSend,
+    WebsocketText,
+    WebsocketUntil,
 )
 from bajutsu.common.scenario.models.assertions import _ASSERTION_KINDS as ASSERTION_KINDS
 from bajutsu.common.scenario.models.assertions import (
@@ -262,6 +267,11 @@ __all__ = [
     "Wait",
     "WaitRequest",
     "Web",
+    "Websocket",
+    "WebsocketJsonCondition",
+    "WebsocketSend",
+    "WebsocketText",
+    "WebsocketUntil",
     "check_interrupt_entries",
     "compile_redact_regex",
     "default_replacement",

@@ -1343,6 +1343,7 @@ or more actions fails validation (`scenario/models/steps.py` `_one_action`).
 | `generate` | `generate: { random\|datetime: {...}, into: { var } }` | compute a random or current-datetime value at run time into `${vars.<var>}` ([below](#generate-a-value-computed-at-run-time)) |
 | `eval` | `eval: { from, ops: [...], into: { var } \| { vars: [...] } }` | split, join, filter, and otherwise transform a value the scenario already holds, into `${vars.*}` ([below](#eval-transform-a-value-held-in-a-variable)) |
 | `parseJson` | `parseJson: { from, extract: [{ var, path }] }` | copy the values at JSON paths in a text into `${vars.<var>}` ([below](#parsejson-read-values-out-of-json-text)) |
+| `websocket` | `websocket: { url, headers?, send?, until, timeout, saveMessages?, saveMatched? }` | open a WebSocket from the runner, send frames, and wait for one that matches `until`; records the exchange ([below](#websocket-send-messages-and-wait-for-a-reply)) |
 | `manual` | `manual: { label: "...", bypass?: "..." }` | a human takeover recorded during `record` (BE-0185); has no deterministic run-time equivalent, so it **fails loudly** at `run` time — never a silent pass |
 | `background` | `background: {}` | send the app to the background (Home button) |
 | `foreground` | `foreground: {}` | bring the step's target app to the front without terminating it; an app that is not running launches the way `relaunch` would, minus the terminate, then waits until ready. iOS and Android |
@@ -2412,6 +2413,109 @@ labeled `// TODO`.
 
 The `http` step's former `extractBody` option has been removed. A scenario that still uses it fails
 to load, and the message points to `saveBody` plus `parseJson`.
+
+### `websocket` (send messages and wait for a reply)
+
+```yaml
+- websocket:
+    url: wss://api.example.test/ws/session
+    headers: { Origin: https://app.example.test }
+    send:
+      - json: { type: hello, version: 1 }
+      - file: fixtures/sample.bin
+      - json: { type: end }
+    until:
+      json:
+        - { path: type, in: [ready, error] }
+    timeout: 60
+    saveMessages: ws
+    saveMatched: reply
+```
+
+The `websocket` step tests a short WebSocket conversation
+([BE-0533](../roadmaps/BE-0533-websocket-step/BE-0533-websocket-step.md)). An example is a start
+message that the service answers with a ready message. Like `http`, the step runs in the runner beside
+the app. It does not observe the app's own WebSocket traffic.
+
+The step runs in this order:
+
+1. The runner opens the connection with `headers`.
+2. The runner sends each `send` entry in order, one frame per entry.
+3. The runner receives frames until one satisfies `until`. Frames that arrive while the runner is
+   still sending count too.
+4. The step stores `saveMessages` and `saveMatched`, and the step passes.
+5. The runner closes the connection, whatever the ending. If the peer does not acknowledge the
+   close within a short bound, the runner abandons it. The close never changes the verdict.
+
+`url`, `until`, and `timeout` are mandatory. `url` must start with `ws://` or `wss://`. A step
+without `send` waits and sends nothing. Each `send` entry takes one form:
+
+| Form | Frame the runner sends |
+|---|---|
+| `text` | A text frame with the string |
+| `json` | A text frame with compact JSON |
+| `file` | A binary frame with the bytes of the file |
+
+A `file` path resolves against the file that holds the step. A step in a target's `hooks` resolves
+against the config file instead. The path must stay inside the suite root, the same rule as `use:`
+and `dataFile` refs. It takes no run-time `${...}` substitution, so a `${vars.*}` token in it fails at
+load. Component parameters and data rows still fill it before the check.
+
+`until` takes one of two forms:
+
+| Form | A message matches when |
+|---|---|
+| `json: [ <condition>... ]` | The frame is JSON text and every condition holds |
+| `text: { contains }` or `text: { matches }` | The frame is text and holds the substring or matches the regular expression |
+
+A JSON condition is `{ path, equals }` or `{ path, in }`. `path` uses the grammar of
+[`parseJson`](#parsejson-read-values-out-of-json-text). A frame that is not JSON, or that lacks the
+path, does not match. The step compares the value at `path` as text, in the form `parseJson` stores.
+It reads `equals` and each `in` entry as text too. Binary frames never match. List two
+conditions to wait for an error with a given code. The example below does so.
+
+```yaml
+until:
+  json:
+    - { path: type, equals: error }
+    - { path: code, equals: INVALID_CONFIG }
+```
+
+The `timeout` value counts seconds. It must be greater than 0, with a ceiling of 300. It bounds the whole step
+from the connection attempt through the sends to the match. The wait is a condition wait, with no
+fixed pause. The endings below fail the step at once.
+
+- The server refuses the handshake. The message names the HTTP status, such as 403, and never
+  quotes the response body.
+- The peer closes the connection and no frame received before the close matches. The message names
+  the close code. A frame that arrived before the close still counts.
+- The step receives a 1,001st frame that does not match. It tests each frame before it applies the
+  cap, so the cap never fails a matching frame.
+- A frame is larger than 1 MiB.
+- The deadline passes. The message gives the frame count and the last text frame.
+
+A cancelled run leaves the wait like every other condition wait.
+
+`saveMessages` stores the received frames as a JSON array in `vars.<name>`. A text frame is a
+string, and a binary frame is the object `{ size, sha256 }`. `saveMatched` stores the matching frame
+alone, so a later `parseJson` step can read its fields. The step stores both when it passes. A
+`saveMessages` array larger than 1 MiB fails the step, so a secret-bearing step can always mask it.
+
+Whatever the ending, the step writes one file into its evidence directory, named
+`websocket-<n>.json`. The number is the step's outcome index. Each entry has four fields: `time`,
+`direction` (sent or received), `kind` (text or binary), and `payload`. A binary payload holds its
+byte size and its Secure Hash Algorithm 256 (SHA-256) digest. The run's secret masking covers each
+payload first. Then the step cuts a text payload to 4,096 characters. No error message quotes a
+header value.
+
+Sending a secret marks the saved variables secret. The secret can be a `${secrets.*}` value or a
+secret variable. Both `saveMessages` and `saveMatched` then count as secret, as `saveBody` does for
+`http`. The run masks what they hold in later artifacts. A
+[`var` assertion](#var-assert-on-the-text-of-a-variable) never quotes them.
+
+A scenario that uses the step needs the `websocket` extra (`pip install 'bajutsu[websocket]'`). The
+run checks for the package before anything runs, hooks included. When the package is absent, the run
+exits with the install command. Every codegen target renders the step as a labeled `// TODO`.
 
 ### `var` (assert on the text of a variable)
 

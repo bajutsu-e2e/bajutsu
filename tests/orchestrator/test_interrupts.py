@@ -58,6 +58,9 @@ class _RecordingSink:
             if token.partition(".")[0] == "screenshot"
         ]
 
+    def write_step_document(self, *args: object, **kwargs: object) -> Artifact | None:
+        return None
+
     def wait_diagnostic(
         self, step_id: str, *, trace: WaitTrace, elements: list[base.Element]
     ) -> Artifact | None:

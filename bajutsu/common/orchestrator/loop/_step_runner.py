@@ -6,6 +6,7 @@ import logging
 from collections.abc import Callable
 from dataclasses import replace
 from functools import partial
+from typing import Any
 
 from bajutsu.common.assertions import AssertionResult, EvalContext, VarScope
 from bajutsu.common.cancellation import RunCancelled
@@ -22,6 +23,7 @@ from bajutsu.common.orchestrator.actions.handlers.parse_json import (
     record_parse_json,
     target_names,
 )
+from bajutsu.common.orchestrator.actions.handlers.websocket import record_websocket_secret
 from bajutsu.common.orchestrator.evidence_rules import _collect_captures, _kind_of, _run_extract
 from bajutsu.common.orchestrator.step_exchanges import current_recorder
 from bajutsu.common.orchestrator.substitution import _interp_step, _resolve_system_alert
@@ -1217,6 +1219,10 @@ class _StepRunner:
         system_alert_taps: list[str] = []
         # Non-fatal notes the step's body left for the report, e.g. a `totp` wall-clock jump (BE-0474).
         step_warnings: list[str] = []
+        # Evidence writes the step body queued until its secrets are registered (BE-0524).
+        deferred_writes: list[Callable[[], None]] = []
+        # Every frame a `websocket` step sent or received, for the secret registration below.
+        websocket_log: list[dict[str, Any]] = []
         # The title its prompt must show, so the step never taps a look-alike prompt (Local Network
         # shares notifications' buttons) and the guard stays free to answer that one.
         system_alert_title = self._system_alert_title(step)
@@ -1271,6 +1277,10 @@ class _StepRunner:
                     resolving=resolving,
                     render_settle=self.cfg.render_settle,
                     actuation_mark=self._actuation_mark(),
+                    sink=self.cfg.sink,
+                    artifacts=outcome.artifacts,
+                    deferred_writes=deferred_writes,
+                    websocket_log=websocket_log,
                 )
 
             # Push the interruption monitor this step's own declared alert for the
@@ -1322,6 +1332,10 @@ class _StepRunner:
                     exchanges=outcome.parallel_exchanges,
                     render_settle=self.cfg.render_settle,
                     actuation_mark=self._actuation_mark(),
+                    sink=self.cfg.sink,
+                    artifacts=outcome.artifacts,
+                    deferred_writes=deferred_writes,
+                    websocket_log=websocket_log,
                 )
                 if guard is not None and guard.failure is not None:
                     # A mid-wait recovery failure is a decided outcome — fail on it now rather than
@@ -1359,9 +1373,9 @@ class _StepRunner:
                     # discarding the verdicts of every scenario that already passed. Convert it to this
                     # step's failure, which is what a refused actuation means everywhere else.
                     tip_cleared = False
-                    # Neither retry below runs for `parallel`: a re-run would send every request a
-                    # second time (BE-0522).
-                    resendable = kind != "parallel"
+                    # Neither retry below runs for `parallel` or `websocket`: a re-run would send every
+                    # request, or every frame, a second time (BE-0522, BE-0533).
+                    resendable = kind not in ("parallel", "websocket")
                     if not ok and resendable:
                         try:
                             tip_cleared = _dismiss_blocking_tip(active_driver, self.cfg.scenario)
@@ -1624,6 +1638,19 @@ class _StepRunner:
                 )
             # Marked before the capture too: a token a secret-bearing request received must be
             # masked in this step's own evidence and the exchange the pipeline writes (BE-0524).
+            if step.websocket is not None:
+                record_websocket_secret(
+                    step.websocket,
+                    websocket_log,
+                    self.state.bindings,
+                    self.state.derived,
+                    completed=outcome.ok,
+                )
+            # The evidence file is written only now, so it is masked with the token just registered.
+            # A cancelled run unwinds past this and writes none, which fails closed.
+            for write in deferred_writes:
+                write()
+            deferred_writes.clear()
             if step.http is not None:
                 record_http_secret(
                     step.http,

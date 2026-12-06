@@ -39,6 +39,7 @@ from bajutsu.codegen.common import (
     render_test_file,
     sleep_comment,
     totp_todo,
+    websocket_todo,
 )
 from bajutsu.codegen.common.codegen_error import CodegenError
 from bajutsu.common.assertions import request_label
@@ -472,6 +473,8 @@ def _emit_step(step: Step) -> list[str]:  # noqa: C901, PLR0911, PLR0912
     if (todo := parse_json_todo(step)) is not None:
         return [todo]
     if (todo := parallel_todo(step)) is not None:
+        return [todo]
+    if (todo := websocket_todo(step)) is not None:
         return [todo]
     if step.relaunch is not None:
         return ["app.terminate()", "app.launch()"]
