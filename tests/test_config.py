@@ -1936,3 +1936,17 @@ def test_version_is_web_only(platform: str) -> None:
     subject = "{id: com.x, version: {from: hook, hook: e, key: k}}"
     with pytest.raises(ValidationError):
         load_config(f"targets:\n  a:\n    platform: {platform}\n    subject: {subject}\n")
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "ftp://app.example.test/v.json",
+        "https://app.example.test:99999/v.json",
+        "/v.json",
+        "https:///v",
+    ],
+)
+def test_web_version_url_must_be_an_absolute_http_url(url: str) -> None:
+    with pytest.raises(ValidationError, match="absolute http"):
+        load_config(_version_cfg(f"{{from: url, url: '{url}', jsonPath: v}}"))
