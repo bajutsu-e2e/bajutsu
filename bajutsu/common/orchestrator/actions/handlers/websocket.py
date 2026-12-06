@@ -250,7 +250,7 @@ def _connect(
                 open_timeout=max(left(), 0.001),
                 close_timeout=_CLOSE_TIMEOUT,
             )
-        except BaseException as e:  # handed to the waiting step, which re-raises it
+        except Exception as e:  # handed to the waiting step, which re-raises it
             box["error"] = e
             return
         box["conn"] = conn
@@ -273,7 +273,7 @@ def _connect(
     raise _connect_failure(error)
 
 
-def _connect_failure(error: BaseException) -> BaseException:
+def _connect_failure(error: Exception) -> Exception:
     """The step's own failure for what the handshake raised, quoting no address or response body."""
     from websockets import exceptions
 

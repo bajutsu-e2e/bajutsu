@@ -556,7 +556,7 @@ def test_each_handshake_error_maps_to_a_message_without_quoting(error: str, mess
 
     from bajutsu.common.orchestrator.actions.handlers.websocket import _connect_failure
 
-    raised: dict[str, BaseException] = {
+    raised: dict[str, Exception] = {
         "InvalidHandshake": exceptions.InvalidHandshake("secret-detail"),
         "TimeoutError": TimeoutError("secret-detail"),
         "OSError": OSError("secret-detail"),
