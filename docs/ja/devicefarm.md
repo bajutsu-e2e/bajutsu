@@ -96,6 +96,8 @@ Device Farm のジョブでは、`runsOn.ios.model` や `runsOn.ios.os` のよ�
 
 [`.github/workflows/devicefarm.yml`](https://github.com/bajutsu-e2e/bajutsu/blob/main/.github/workflows/devicefarm.yml) は、サブミッターを**手動でオプトインする**ワークフローとしてラップします。`workflow_dispatch` のみで起動し、push や pull request では動きません。したがってマージ経路には乗らず、必須チェックにもなりません。ワークフローの GitHub OpenID Connect（OIDC）トークンを `AWS_DEVICEFARM_ROLE_ARN` のロールと交換して短命の AWS 認証情報を発行し（静的なキーは使いません）、`devicefarm` という Environment にスコープします。プロジェクトとデバイスプールの Amazon リソースネーム（ARN）は、リポジトリ変数 `DEVICEFARM_PROJECT_ARN` と `DEVICEFARM_DEVICE_POOL_ARN` から読み取ります。この 3 つのいずれかが未設定のとき、ジョブは緑の no-op になります（`::notice::` を出すだけで、赤にはなりません）。運用者がアカウントを接続するまで、休止したままです。
 
+ワークフローの入力 `route` で、投入するものを選びます。既定の `android` は、showcase の Compose の APK をビルドし、上のプールへ投入します。`ios-simulator` は macOS のランナーで動き、未署名の SwiftUI の Simulator 用 `.ipa` とランナーをビルドして、Device Farm の iOS Simulator のプールへ投入します（[iOS Simulator のターゲット](#ios-simulator-のターゲット)）。プールは 1 つの種類のデバイスしか持てないので、このプールは専用のリポジトリ変数 `DEVICEFARM_SIMULATOR_POOL_ARN` から読みます。この変数が未設定なら、`ios-simulator` も緑の no-op になります。
+
 ## serve からのディスパッチ
 
 上記のサブミッターとワークフローはヘッドレスの経路です。1 回の実行が一式をまとめてパッケージ化し、そのシナリオを 1 台の予約デバイス上で順番に実行します。`bajutsu serve`（BE-0336）は、運用者がすでに実行のディスパッチと履歴の確認に使っている画面に、2 つ目の経路を加えます。そしてその形を変えます。1 回に直列化した実行ではなく、serve は**シナリオごとに 1 つの Device Farm 実行へと一式を展開（fan-out）**します。これによりシナリオは並列に走ります。同時に走る数の上限を決めるのは 1 台のデバイスではなく、各ワーカーのジョブ予算とサーバの同時実行の上限です。
@@ -139,13 +141,13 @@ DEVICEFARM_PROJECT_ARN=arn:aws:devicefarm:us-west-2:123456789012:project:abc \
 - `environment:devicefarm`：通常の実行を、このワーカーから遠ざけます。
 - `host:<os>`：どのワーカーも自分のマシンを表すために広告します。
 - `job:run-intent`：fan-out のジョブの実行内容（run intent）を、自分の provider のバッチに変換できることを示します。
-- `kind:device`：このワーカーが予約するデバイスは、すべて実機です。
+- `kind:<kind>`：`worker.yaml` の `kinds` に挙げた種類ごとに 1 つ広告します。既定は `[device]` なので、何も挙げなければ `kind:device` だけです。`kinds: [simulator]` なら `kind:simulator` だけを広告し、`kind:device` は広告しません（[iOS Simulator のターゲット](#ios-simulator-のターゲット)）。
 - `platform:android` と `platform:ios`：Device Farm が扱うプラットフォームです。
 - `route:android-device` と `route:ios-device`：それらのプラットフォームの実機のルートです。
 
 デバイスファミリーのトークンは広告しません。Device Farm はプラットフォームと、iOS ではデバイスの種類（Simulator か実機か）だけでデバイスを選ぶからです（[BE-0557](../../roadmaps/BE-0557-devicefarm-ios-simulator/BE-0557-devicefarm-ios-simulator-ja.md)）。そのため、`runsOn.ios.family` を指定したターゲットは、Device Farm のワーカーには振り分けられません。そのジョブは、そのファミリーの端末を持つローカルのワーカーを待ちます。そうしたワーカーが稼働するまで、ジョブは `bajutsu_unroutable_jobs` に数えられます。
 
-fan-out のジョブは、ターゲットの `platform:<p>` トークンと `job:run-intent` を要求します。ターゲットのルートの `route:<route>` トークンも要求します。シナリオ自身の `cap:` と `setting:` のトークンも要求しますが、このワーカーはどちらも広告しないので、サーバーはこれらの要求を外して照合します。iOS のジョブは、さらにターゲットのデバイスファミリーのトークンと、実行が取る種別ごとの `kind:<kind>` トークンを要求します。種別は、リストで書いた `runsOn.ios.kind` か、それがなければドライバから決まる種別です。そのため、Device Farm で動かす iOS のターゲットは、スカラーの `kind: device` を宣言します。`host:` と `environment:` のトークンは要求しません。BE-0484 より前のワーカーは `job:run-intent` を持たないため、ジョブはキューに残ります。
+fan-out のジョブは、ターゲットの `platform:<p>` トークンと `job:run-intent` を要求します。ターゲットのルートの `route:<route>` トークンも要求します。シナリオ自身の `cap:` と `setting:` のトークンも要求しますが、このワーカーはどちらも広告しないので、サーバーはこれらの要求を外して照合します。iOS のジョブは、さらにターゲットのデバイスファミリーのトークンと、実行が取る種別ごとの `kind:<kind>` トークンを要求します。種別は、リストで書いた `runsOn.ios.kind` か、それがなければドライバから決まる種別です。そのため、Device Farm で動かす iOS のターゲットは、スカラーの `kind: device` を宣言します。Simulator を受け持つと宣言したワーカー向けなら `kind: simulator` です。`host:` と `environment:` のトークンは要求しません。BE-0484 より前のワーカーは `job:run-intent` を持たないため、ジョブはキューに残ります。
 
 `environment:devicefarm` を広告するワーカーは、fan-out のジョブだけをリースします。そのため、通常の実行が Device Farm ワーカーに届くことはありません。同じプラットフォームを扱うローカルのワーカーも、fan-out のジョブをリースできます。ワーカーに `environment:` という接頭辞のトークンを付けられるのは、この登録だけです。`--capabilities` と `$BAJUTSU_WORKER_CAPABILITIES` は、起動時にこの接頭辞を拒否します。`platform:` と `kind:` も同じく拒否します。これらを渡されたワーカーは、接頭辞を示して起動を拒みます。
 
@@ -188,6 +190,32 @@ iOS のターゲットも Android と同じように fan-out できます。違�
 ワーカーは、iOS のジョブを `XCTEST_UI` の実行として送ります。Android のジョブが使う `APPIUM_PYTHON` ではありません。iPhone がランナーをインストールするのは、その端末を含むプロファイルで署名されているときだけです。`APPIUM_PYTHON` ではランナーが自身の署名のまま届くので、プロファイルにない iPhone はインストールを拒みます（`0xe8008012`）。`XCTEST_UI` の実行では、Device Farm が予約した端末向けにテストパッケージを署名し直します。そのためパッケージは、ルートにランナーのアプリを置き、Bajutsu とジョブのバンドルを `bajutsu-package/` の下に置きます。バンドルにはランナーのビルド成果物を入れません。実行の前に、テスト spec が Device Farm の署名し直したランナーを `driver.runner.testRunner` の指す場所へコピーします。
 
 fan-out は、Device Farm のホストへシークレットを運びません。`${secrets.*}` を読むシナリオは、そこで値を得られません。
+
+### iOS Simulator のターゲット
+
+Device Farm のワーカーは、iOS のターゲットを Device Farm の iOS Simulator で動かすこともできます（[BE-0557](../../roadmaps/BE-0557-devicefarm-ios-simulator/BE-0557-devicefarm-ios-simulator-ja.md)）。Simulator のターゲットは、上の実機のターゲットと次の 4 点が違います。
+
+- ターゲットには `runsOn.ios.kind: simulator` を設定します。`subject.path` は、設定ファイルのディレクトリにある Simulator 用の `.ipa` を指します。ワーカーはこのファイルをアップロードし、Device Farm がテスト spec の開始前にインストールします。実行はそのビルドを操作します。ヘッドレスのサブミッターは `.ipa` を `--app` から受け取るので、下の showcase の設定ファイルは `subject.path` を書きません。
+- アプリのアップロードは、未署名の Simulator 用ビルドです。`make -C demos/showcase swiftui-ipa-simulator` が、Simulator 用の `.app` を `.ipa` の中の `Payload/<name>.app` に収めます。Device Farm は Simulator 用のビルドを署名し直しません。
+- `driver.runner.testRunner` は、`make -C demos/showcase runner-build` でビルドした未署名の Simulator 用ランナーを指します。実機のランナーと同じく、ビルドの `Products` ディレクトリを丸ごとコピーします。アプリとランナーのどちらのビルドにも arm64 が必要です。
+- 生成するテスト spec は `ios_test_host: macos_tahoe` を設定します。2026-12 時点で Simulator を動かす host はこれだけです。Device Farm の [iOS の custom host のガイド](https://docs.aws.amazon.com/devicefarm/latest/developerguide/custom-test-environments-hosts-ios.html)は、Simulator の実行ではこの host を明示するよう求めています。
+
+ワーカーは、このターゲットには種類が `VIRTUAL` のデバイスを、実機のターゲットには `PHYSICAL` のデバイスを予約します。Device Farm のデバイスプールは 1 つの種類のデバイスしか持てません。そのためヘッドレスのサブミッターは、`--device-pool-arn` のプールが別の種類のデバイスを予約するなら、何もアップロードする前に拒否します。showcase の設定ファイル [`showcase.devicefarm.ios-simulator.config.yaml`](https://github.com/bajutsu-e2e/bajutsu/blob/main/demos/showcase/devicefarm/showcase.devicefarm.ios-simulator.config.yaml) に、Simulator のターゲットの全体と投入のコマンドがあります。
+
+Simulator での実行は、設定の route `ios-managed-simulator` を取ります（[設定](configuration.md)）。Simulator の起動とアプリのインストールは Device Farm が行うので、実行が Simulator を消去、再起動、差し替えることはありません。`erase`、`install`、`seedPhotos` を必要とするシナリオは、Device Farm のホストで、デバイスの操作の前に止まります。その時点で Device Farm は Simulator を予約しており、料金も発生しています。Device Farm のワーカーは `cap:` と `setting:` のトークンを広告しないので、serve はこうしたシナリオをこのワーカーから外しません。クリップボード、`background`、`foreground`、`clearKeychain`、デバイスグループのステップは、Device Farm のホストで動くことがまだ確かめられていないので、preflight が理由を示してスキップします。
+
+Device Farm のワーカーは、`worker.yaml` の `kinds` で宣言するまで、Simulator のジョブをリースしません。
+
+```yaml
+version: 1
+environment: devicefarm
+kinds: [device, simulator]
+drivers: [adb, xcuitest]
+```
+
+既定は `[device]` です。そのため既存のワーカーでは、Simulator の fan-out はこれまでどおりローカルのワーカーが受け持ちます。このリストは既定に足すのではなく置き換えます。ワーカーは挙げた種類ごとに `kind:<kind>` を広告するので、`kinds: [simulator]` なら `kind:device` を広告しなくなります。宣言したあとは、Simulator の fan-out はローカルのワーカーと Device Farm のワーカーのどちらにも届きうるので、先にリースしたワーカーが受け持ちます。どちらが動かしたかは、実行の `workerEnvironment` に記録されます。1 つのターゲットが両方のワーカーに合うことはありません。ローカルのワーカーは `.app` をインストールし、Device Farm のワーカーは `.ipa` をアップロードするからです。Simulator を受け持つと宣言した Device Farm のワーカーの隣では、iOS Simulator のローカルのワーカーを動かさないでください。
+
+Device Farm は、iOS Simulator での実行を常にデバイス分単位の従量課金で請求します。iOS のデバイススロットは実機だけを対象とするので、定額のプランは Simulator での実行に適用されません（[デバイススロット](https://docs.aws.amazon.com/devicefarm/latest/developerguide/how-to-purchase-device-slots.html)）。下の `maxJobConcurrency` は、この請求を念頭に決めてください。
 
 ### ジョブ予算
 
@@ -420,3 +448,24 @@ iOS には、Android の経路にはない未知が加わります。バッチ�
 4. ダウンロードした成果物から、シナリオが期待どおりの判定を持つ `manifest.json` を生成したことを確認します。Android の経路と同じく、サブミッターは CUSTOMER_ARTIFACT の zip（マニフェストを含む `runs/` ツリー）を保存先に展開し、Device Farm のファイル形式の成果物はその隣の `logs/` サブディレクトリに書き出します。判定は Bajutsu 自身の `manifest.json` から読み取り、Device Farm の PASSED/FAILED の分類からは読み取りません。落とされたエンタイトルメントに依存する機能では再署名後の挙動を、`simctl` に支えられたデバイス制御や権限付与を使うシナリオでは preflight によるスキップを、それぞれ見込んでください。いずれも上記の[実機の注意事項](#ios-再署名と実機のケーパビリティ)の 2 点です。
 
 自分のアカウントで確認できたら、Android と同じように、ワークフローはより広い iOS のシナリオ一式を必要に応じて実行できます。
+
+## iOS Simulator での実行を手動で実証する
+
+[iOS Simulator のターゲット](#ios-simulator-のターゲット)の概念実証を、2026-12-01 に手動で行いました。未署名の showcase のビルドが、Device Farm の iPhone 16 Simulator で `scenarios/firstlook.yaml` に合格しました。判定は、Bajutsu がテスト用マシンで書いた `manifest.json` から出ています。この実行と、同じホストで `simctl` の機能を順に確かめた結果から、Device Farm の文書が iOS について明らかにしていなかった事実が定まりました（[BE-0557](../../roadmaps/BE-0557-devicefarm-ios-simulator/BE-0557-devicefarm-ios-simulator-ja.md)）。
+
+| 問い | 結果 |
+|---|---|
+| `pre_test` の前に Simulator が起動し、アプリが入っているか | はい |
+| `$DEVICEFARM_DEVICE_UDID` が Simulator を指すか | はい |
+| テスト spec から `xcrun simctl` を呼べるか | はい（`pbcopy` を除く） |
+| `IOS_APP` のアップロード種別が Simulator 用の `.ipa` を受け付けるか | はい |
+| Simulator での `XCTEST_UI` の実行が独自のテスト spec に従うか | はい |
+
+未解決の問いが 2 つ残ります。
+
+| 問い | 答えに左右されるもの |
+|---|---|
+| `ios_test_host: default` で、Simulator の `macos_tahoe` の固定を置き換えられるか | spec が固定する test host |
+| プラットフォームだけの選択で Android emulator が予約されうるか | Android のデバイスの選択 |
+
+概念実証は host を固定していたので、1 つ目の問いには答えていません。2 つ目は iOS の実行では答えられません。実証を繰り返すには、`us-west-2` に iOS Simulator（`DEVICE_TYPE` が `VIRTUAL`）のデバイスプールを作り、showcase の Simulator 用の設定ファイルにある投入のコマンドを実行します。ワークフローを `route: ios-simulator` で起動しても構いません。判定は Bajutsu 自身の `manifest.json` から読み取り、Device Farm の PASSED/FAILED の分類からは読み取りません。

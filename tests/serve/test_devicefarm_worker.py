@@ -1144,3 +1144,42 @@ def test_a_package_composed_from_the_source_tree_carries_every_file_its_build_ne
     arcnames = {arc for _, arc in provider._package_entries(root / "bundle")}
     assert needed <= arcnames
     assert all((root / name).is_file() for name in needed)
+
+
+@pytest.mark.parametrize(
+    ("kinds", "tokens"),
+    [
+        ((), ["kind:device"]),
+        (("simulator",), ["kind:simulator"]),
+        (("device", "simulator"), ["kind:device", "kind:simulator"]),
+    ],
+    ids=["default", "simulator-only", "both"],
+)
+def test_a_device_farm_worker_advertises_the_kinds_its_worker_yaml_opts_into(
+    kinds: tuple[str, ...], tokens: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A Simulator fan-out reaches Device Farm only when the operator opts in (BE-0557).
+    monkeypatch.delenv("BAJUTSU_WORKER_CAPABILITIES", raising=False)
+    extra = {"kinds": kinds} if kinds else {}
+    cap = WorkerCapability.model_validate(
+        {"version": 1, "environment": "devicefarm", "drivers": ["xcuitest"], **extra}
+    )
+    caps = worker_mod._advertised_capabilities("", "", cap, "linux")
+    assert [c for c in caps if c.startswith("kind:")] == tokens
+
+
+def test_a_simulator_fan_out_routes_to_an_opted_in_device_farm_worker() -> None:
+    from bajutsu.serve.capabilities import can_serve
+
+    # The worker advertises no route token, so a fan-out's route tokens do not gate it (BE-0467).
+    job = ["job:run-intent", "platform:ios", "kind:simulator", "cap:ios-simulator:query"]
+    opted = [
+        "environment:devicefarm",
+        "host:linux",
+        "job:run-intent",
+        "kind:device",
+        "kind:simulator",
+        "platform:ios",
+    ]
+    assert can_serve(job, opted)
+    assert not can_serve(job, [t for t in opted if t != "kind:simulator"])

@@ -140,6 +140,8 @@ RESERVED_ROUTING_REASON = (
 BuildPlatform = Literal["ios", "android"]
 # The kinds of Android device a worker may serve (`androidKinds`, BE-0518).
 AndroidKind = Literal["emulator", "device"]
+# The iOS device kinds a Device Farm worker may reserve (BE-0557); a pool holds one kind alone.
+DeviceFarmKind = Literal["device", "simulator"]
 BUILD_PLATFORMS: tuple[BuildPlatform, ...] = ("ios", "android")
 
 
@@ -245,6 +247,9 @@ class WorkerCapability(BaseModel):
         android_kinds: The kinds of Android device a local `adb` worker may serve, `emulator` and
             `device`. None, the default, allows both. The worker advertises an Android route only
             while a device of an allowed kind answers over adb (BE-0518).
+        kinds: The iOS device kinds a `devicefarm` worker serves, `device` and `simulator`; valid with
+            that environment alone. None, the default, means `device`, so a worker that predates the
+            field keeps Simulator fan-outs on the local workers that served them (BE-0557).
         build: The platforms whose app this worker can build by running a target's
             `subject.build`. None, the default, means every platform with an app to build, since a
             worker built any app before the field existed; `[]` builds none, so a run that needs a
@@ -265,6 +270,7 @@ class WorkerCapability(BaseModel):
     drivers: tuple[str, ...]
     real_devices: bool | None = Field(default=None, alias="realDevices")
     android_kinds: tuple[AndroidKind, ...] | None = Field(default=None, alias="androidKinds")
+    kinds: tuple[DeviceFarmKind, ...] | None = Field(default=None, min_length=1)
     build: tuple[BuildPlatform, ...] | None = None
     command_execution: CommandExecution = Field(
         default_factory=CommandExecution, alias="commandExecution"
@@ -326,6 +332,18 @@ class WorkerCapability(BaseModel):
         return self
 
     @model_validator(mode="after")
+    def _kinds_belong_to_device_farm(self) -> WorkerCapability:
+        if self.kinds is None:
+            return self
+        if self.environment != "devicefarm":
+            raise ValueError(
+                f"a `kinds:` key belongs to environment 'devicefarm', not '{self.environment}'"
+            )
+        if len(set(self.kinds)) != len(self.kinds):
+            raise ValueError(f"kinds lists a kind twice: {list(self.kinds)}")
+        return self
+
+    @model_validator(mode="after")
     def _local_runs_one_job(self) -> WorkerCapability:
         # Several local jobs at once need a device allocated to each job, which is separate work;
         # `run --workers` lanes are a different mechanism and stay unaffected.
@@ -354,6 +372,12 @@ class WorkerCapability(BaseModel):
     def can_build(self, platform: str) -> bool:
         """Whether this worker can build the app of a target on *platform* from `subject.build`."""
         return platform in self.buildable
+
+    @property
+    def device_kinds(self) -> tuple[DeviceFarmKind, ...]:
+        """The iOS device kinds this worker routes, in a fixed order."""
+        declared = self.kinds or ("device",)
+        return tuple(k for k in get_args(DeviceFarmKind) if k in declared)
 
     @property
     def is_local(self) -> bool:

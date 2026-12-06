@@ -292,19 +292,21 @@ def _advertised_capabilities(
                 "it takes no --platform; the phone belongs to the provider's host",
                 param_hint="--platform",
             )
-        # Its provider's platforms, on physical devices alone, take a `run-set` job (BE-0484). No
-        # family token: the provider selects devices by platform alone.
+        # Its provider's platforms take a `run-set` job (BE-0484), on the device kinds its worker.yaml
+        # opts into (BE-0557). No family token: the provider selects devices by platform alone.
         return sorted(
             {
                 environment_capability(cap.environment),
                 RUN_INTENT_CAPABILITY,
                 host_token,
-                kind_capability("device"),
+                *map(kind_capability, cap.device_kinds),
                 *map(platform_capability, BATCH_PROVIDER_PLATFORMS.get(cap.environment, ())),
-                # Its devices are physical, so it names the real-device route of each platform (BE-0518).
-                *(
-                    environment_route_token(_PHYSICAL_ROUTES[p])
-                    for p in BATCH_PROVIDER_PLATFORMS.get(cap.environment, ())
+                # The route of each kind of device it reserves, which a fan-out job names (BE-0518).
+                *map(
+                    environment_route_token,
+                    _provider_routes(
+                        BATCH_PROVIDER_PLATFORMS.get(cap.environment, ()), cap.device_kinds
+                    ),
                 ),
                 *parse_capabilities(override),
             }
@@ -420,8 +422,19 @@ def _device_gated_tokens(routes: Iterable[Route]) -> set[str]:
 
 
 _ANDROID_ROUTES: dict[str, Route] = {"emulator": "android-emulator", "device": "android-device"}
-# The real-device route each platform's physical devices take.
-_PHYSICAL_ROUTES: dict[str, Route] = {"android": "android-device", "ios": "ios-device"}
+
+
+def _provider_routes(platforms: Iterable[str], kinds: Iterable[str]) -> list[Route]:
+    """The routes a device cloud's worker drives: Android devices are physical, iOS follows *kinds*."""
+    routes: list[Route] = []
+    if "android" in platforms:
+        routes.append("android-device")
+    if "ios" in platforms:
+        routes += [r for k, r in _IOS_PROVIDER_ROUTES.items() if k in kinds]
+    return routes
+
+
+_IOS_PROVIDER_ROUTES: dict[str, Route] = {"device": "ios-device", "simulator": "ios-simulator"}
 
 
 def _gated_routes(
