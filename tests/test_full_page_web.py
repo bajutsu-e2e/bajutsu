@@ -1,4 +1,5 @@
-"""`PlaywrightDriver.capture_full_page` against real headless Chromium and WebKit (BE-0536).
+"""`PlaywrightDriver.capture_full_page` against real headless Chromium, WebKit, and Firefox
+(BE-0536).
 
 Two jobs only a real engine can do. The placement fixture measures, per engine, whether a full-page
 capture relays out the page or starts a lazy load, and where a fixed or stuck-sticky element lands;
@@ -54,9 +55,7 @@ window.__vh = []; new ResizeObserver(() => window.__vh.push(
 </script></body></html>"""
 
 
-# Firefox joins once it has been measured: it cannot launch in the sandboxed session that
-# measured the other two (BE-0536).
-@pytest.fixture(scope="module", params=["chromium", "webkit"])
+@pytest.fixture(scope="module", params=["chromium", "webkit", "firefox"])
 def browser(request: pytest.FixtureRequest) -> Iterator[Any]:
     from playwright.sync_api import sync_playwright
 
@@ -367,6 +366,18 @@ def test_the_engine_expands_the_horizontal_axis_to_the_documents_width(
     browser: Any, tmp_path: Path
 ) -> None:
     d = _driver(browser, "<body style='margin:0'><div style='width:1500px;height:300px'>x</div>")
+    path = tmp_path / "p.png"
+    cap = d.capture_full_page(str(path), max_pixels=10**9)
+    assert _size(path) == cap.expected_size == (1500, 400)
+
+
+def test_a_page_shorter_than_the_viewport_is_viewport_sized_in_standards_mode(
+    browser: Any, tmp_path: Path
+) -> None:
+    d = _driver(
+        browser,
+        "<!doctype html><body style='margin:0'><div style='width:1500px;height:300px'>x</div>",
+    )
     path = tmp_path / "p.png"
     cap = d.capture_full_page(str(path), max_pixels=10**9)
     assert _size(path) == cap.expected_size == (1500, 400)

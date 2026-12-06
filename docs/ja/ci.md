@@ -57,7 +57,7 @@ in-process の `tests/test_mcp.py` が触れない次の 3 点を検証します
 
 ### `web-e2e.yml`：web（Playwright）バックエンドのレーン
 
-この workflow は **web（Playwright）バックエンド**のレーンです（BE-0279）。ヘッドレスブラウザに対する 6 ジョブから成ります。全体は Chromium で、全ページのキャプチャのフィクスチャだけが WebKit も使います。
+この workflow は **web（Playwright）バックエンド**のレーンです（BE-0279）。ヘッドレスブラウザに対する 6 ジョブから成ります。全体は Chromium で、全ページのキャプチャのフィクスチャだけが WebKit と Firefox も使います。
 
 **smoke (playwright)** は、`demos/web` のシナリオを実行します（`make -C demos/web e2e`）。
 

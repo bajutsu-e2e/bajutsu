@@ -142,9 +142,9 @@ def test_the_route_advertises_the_token_for_every_kind_but_a_run_keeps_it_for_th
     assert _TOKEN in backends.capabilities_for_route("web")
     for kind in ("chromium", "firefox", "webkit", "chrome", "edge"):
         caps = backends.capabilities_for_run("playwright", _web_eff(f"{{kind: {kind}}}"))
-        assert (_TOKEN in caps) is (kind in ("chromium", "webkit")), kind
+        assert (_TOKEN in caps) is (kind in ("chromium", "webkit", "firefox")), kind
         refused = bool(capability_preflight.unsupported(_sc(expect=[_FULL]), caps))
-        assert refused is (kind not in ("chromium", "webkit")), kind
+        assert refused is (kind not in ("chromium", "webkit", "firefox")), kind
 
 
 # --- Per browser kind --------------------------------------------------------------------------
@@ -163,14 +163,15 @@ def _web_eff(kind: str) -> Effective:
 
 def test_the_kind_table_lists_only_a_measured_engine_and_never_a_system_build() -> None:
     kinds = PlaywrightDriver.FULL_PAGE_SCREENSHOT_KINDS
-    # Chromium and WebKit have run the relayout and lazy-load fixture (`test_full_page_web.py`).
-    assert kinds == frozenset({"chromium", "webkit"})
+    # Chromium, WebKit, and Firefox have run the relayout and lazy-load fixture
+    # (`test_full_page_web.py`).
+    assert kinds == frozenset({"chromium", "webkit", "firefox"})
     assert not kinds & {"chrome", "edge"}
 
 
 @pytest.mark.parametrize(
     ("kind", "kept"),
-    [("chromium", True), ("firefox", False), ("chrome", False), ("edge", False)],
+    [("chromium", True), ("webkit", False), ("chrome", False), ("edge", False)],
 )
 def test_capabilities_for_run_narrows_the_token_per_kind(
     monkeypatch: pytest.MonkeyPatch, kind: str, kept: bool
@@ -204,14 +205,14 @@ def test_one_kind_proceeds() -> None:
     narrowed = apply_engine(listed, "chromium")
     run_cli._reject_full_page_across_kinds([_sc(expect=[_FULL])], {"web": narrowed}, [])
     run_cli._reject_full_page_across_kinds(
-        [_sc(expect=[_FULL])], {"web": _web_eff("{kind: firefox}")}, ["firefox"]
+        [_sc(expect=[_FULL])], {"web": _web_eff("{kind: chrome}")}, ["chrome"]
     )
 
 
 def test_many_kinds_without_full_page_proceed() -> None:
     eff = _web_eff("{kind: [chromium, webkit]}")
     run_cli._reject_full_page_across_kinds(
-        [_sc(expect=[_VIEWPORT])], {"web": eff}, ["chromium", "firefox"]
+        [_sc(expect=[_VIEWPORT])], {"web": eff}, ["chromium", "chrome"]
     )
 
 
@@ -312,7 +313,7 @@ def _cli_config(tmp_path: Path, kinds: str) -> Path:
 @pytest.mark.parametrize(
     ("kinds", "extra"),
     [
-        ("{kind: chromium}", ["--browsers", "chromium,firefox"]),
+        ("{kind: chromium}", ["--browsers", "chromium,chrome"]),
         ("{kind: [chromium, webkit]}", []),
     ],
     ids=["browsers-flag", "listed-kinds"],

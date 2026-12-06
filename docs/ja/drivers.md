@@ -84,7 +84,7 @@ class Driver(Protocol):
 | `openUrl` | `openUrl` でシナリオの途中に URL を OS へ渡す（iOS と Android。BE-0487） | ✅ | ✅ | — | ✅ |
 | `elementAttribute` | `attribute` アサーションのために要素の HTML 属性を 1 つ読み取る（web のみ。BE-0466） | — | — | ✅ | ✅ |
 | `cssSelector` | `tap` / `doubleTap` / `longPress` のために、標準の CSS セレクタをページに対して解決する（web のみ。BE-0525） | — | — | ✅ | — |
-| `fullPageScreenshot` | `fullPage: true` の `visual` アサーションのために、スクロールできるページ全体を取得する（web のみ、BE-0536）。ブラウザの種別ごとに絞り込む。web バックエンドが宣言するので、ジョブはワーカーまで届く。実行ごとにこのトークンを保つのは、計測済みの `chromium` と `webkit` だけだ。 | — | — | ✅ | — |
+| `fullPageScreenshot` | `fullPage: true` の `visual` アサーションのために、スクロールできるページ全体を取得する（web のみ、BE-0536）。ブラウザの種別ごとに絞り込む。web バックエンドが宣言するので、ジョブはワーカーまで届く。実行ごとにこのトークンを保つのは、計測済みの `chromium`、`webkit`、`firefox` だけだ。 | — | — | ✅ | — |
 | `handleSystemAlert` | iOS SpringBoard の許可プロンプトのボタンをネイティブにタップ | ✅ | — | — | ✅ |
 | `resolveAlerts` | 画面を読むリクエストの中で、ポリシーが指定するシステムアラートに答える（BE-0461、iOS のみ） | ✅ | — | — | — |
 | `pickerWheel` | ホイール型のピッカーを指定した行へ設定（Android の `NumberPicker` は常駐サーバー経由。BE-0480） | ✅ | ✅ | — | ✅ |
@@ -177,7 +177,7 @@ runner は各シナリオを actuator の能力と照合します（`bajutsu/com
   `interrupts` の復旧ステップのどこにあっても見つけます。そのため、iOS の WebView コンテキストも拒否されます。
 - `fullPage: true` の `visual` アサーションは `fullPageScreenshot` を必要とします（web 専用。BE-0536）。
   `attribute` アサーションと同じ場所を探します。
-  web ターゲットがこのトークンを持つのは、全ページのキャプチャを計測済みのブラウザ種別だけで、現時点では `chromium` と `webkit` です。`chrome` と `edge` は持ちません。
+  web ターゲットがこのトークンを持つのは、全ページのキャプチャを計測済みのブラウザ種別だけで、現時点では `chromium`、`webkit`、`firefox` です。`chrome` と `edge` は持ちません。
   ほかの種別の `serve` ジョブは、キューに残らずワーカーまで届き、ワーカーが拒否します。
 - `tap` / `doubleTap` / `longPress` の `css` セレクタは `cssSelector` を必要とします（web 専用。BE-0525）。
   検査の範囲は `web:` / `app:` ブロックと `interrupts` の復旧ステップの中まで。iOS の WebView コンテキストもアプリをまたぐコンテキストも CSS を解決せず、どちらのブロックの中でも拒否の対象。
