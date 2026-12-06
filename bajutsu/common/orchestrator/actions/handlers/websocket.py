@@ -429,6 +429,7 @@ def _store(
 
 def record_websocket_secret(
     spec: Websocket,
+    exchange: list[dict[str, Any]],
     bindings: Mapping[str, str],
     derived: DerivedSecrets,
     *,
@@ -439,11 +440,11 @@ def record_websocket_secret(
     A token a service returns in exchange for a credential matches no configured name or known
     value, so the redactor learns it here, as for `http` (BE-0524). *spec* is the written step,
     since only the uninterpolated form says whether an input was a secret. Fail-closed: only a
-    *completed* step clears an earlier mark on its `saveMessages` / `saveMatched` variables.
+    *completed* step clears an earlier mark on its `saveMessages` / `saveMatched` variables. Every
+    text frame received is registered, not only a saved one: the evidence file holds them all, a
+    failing step included, and a saved array is no substring of the frame text it was built from.
     """
     names = [n for n in (spec.save_messages, spec.save_matched) if n is not None]
-    if not names:
-        return
     tokens = find_tokens(spec.model_dump(by_alias=True))
     secret = any(
         t.startswith("secrets.")
@@ -451,6 +452,16 @@ def record_websocket_secret(
         for t in tokens
     )
     flagged = any(derived.is_flagged_input(t) for t in tokens)
+    if secret:
+        derived.register(
+            [
+                p
+                for e in exchange
+                if e.get("direction") == "received"
+                and isinstance(p := e.get("payload"), str)
+                and len(p) >= _MIN_DERIVED_BODY
+            ]
+        )
     for name in names:
         if flagged:
             derived.unquotable.add(name)

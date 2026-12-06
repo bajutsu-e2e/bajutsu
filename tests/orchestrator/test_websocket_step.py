@@ -473,6 +473,27 @@ def test_a_token_the_peer_returns_is_masked_in_the_steps_own_evidence(tmp_path: 
     assert credential not in text and received not in text
 
 
+def test_a_token_in_an_unsaved_or_unmatched_frame_is_masked_too(tmp_path: Path) -> None:
+    credential, early = "fixture-credential-value", "fixture-early-token-value"
+
+    def handler(conn: Any) -> None:
+        conn.send(json.dumps({"type": "hello", "session": early}))
+        conn.send("ready")
+
+    with _serve(handler) as url:
+        scenario = _loop_scenario(
+            url,
+            headers={"Authorization": "Bearer ${secrets.T}"},
+            saveMessages="all",
+        )
+        result = _run_loop(
+            tmp_path, scenario, bindings={"secrets.T": credential}, secrets=[credential]
+        )
+    assert result.ok
+    text = (tmp_path / "run" / "ws" / "step0" / "websocket-0.json").read_text()
+    assert credential not in text and early not in text
+
+
 def test_a_failing_step_still_writes_its_evidence(tmp_path: Path) -> None:
     with _serve(lambda c: c.send("nope")) as url:
         result = _run_loop(
@@ -500,16 +521,37 @@ def test_a_secret_bearing_connection_marks_what_it_saves(tmp_path: Path) -> None
         }
     )
     record_websocket_secret(
-        ws, {"vars.reply": "token-from-server", "vars.all": "[]"}, derived, completed=True
+        ws, [], {"vars.reply": "token-from-server", "vars.all": "[]"}, derived, completed=True
     )
     assert derived.secret_vars == {"reply", "all"}
     assert derived.unquotable == {"reply", "all"}
     assert derived.values == ["token-from-server"]
     plain = ws.model_copy(update={"headers": None})
-    record_websocket_secret(plain, {"vars.reply": "x"}, derived, completed=False)
+    record_websocket_secret(plain, [], {"vars.reply": "x"}, derived, completed=False)
     assert derived.secret_vars == {"reply", "all"}  # a step that did not finish clears nothing
-    record_websocket_secret(plain, {"vars.reply": "x"}, derived, completed=True)
+    record_websocket_secret(plain, [], {"vars.reply": "x"}, derived, completed=True)
     assert derived.secret_vars == set() and derived.unquotable == set()
+
+
+def test_every_received_text_frame_is_registered_for_a_secret_bearing_step() -> None:
+    from bajutsu.common.orchestrator.actions.handlers.websocket import record_websocket_secret
+    from bajutsu.common.orchestrator.types import DerivedSecrets
+
+    derived = DerivedSecrets()
+    ws = _step("wss://x.test", headers={"Authorization": "Bearer ${secrets.T}"})
+    exchange: list[dict[str, Any]] = [
+        {"direction": "sent", "kind": "text", "payload": "hello-from-client"},
+        {"direction": "received", "kind": "text", "payload": "early-token-frame"},
+        {"direction": "received", "kind": "text", "payload": "short"},
+        {"direction": "received", "kind": "binary", "payload": {"size": 1, "sha256": "x"}},
+    ]
+    # No `save*` at all, and a step that did not complete: both still register what arrived.
+    record_websocket_secret(ws, exchange, {}, derived, completed=False)
+    assert derived.values == ["early-token-frame"]
+    plain = _step("wss://x.test")
+    other = DerivedSecrets()
+    record_websocket_secret(plain, exchange, {}, other, completed=True)
+    assert other.values == []
 
 
 def test_a_step_without_saves_marks_nothing() -> None:
@@ -517,7 +559,7 @@ def test_a_step_without_saves_marks_nothing() -> None:
     from bajutsu.common.orchestrator.types import DerivedSecrets
 
     derived = DerivedSecrets()
-    record_websocket_secret(_step("wss://x.test"), {}, derived, completed=True)
+    record_websocket_secret(_step("wss://x.test"), [], {}, derived, completed=True)
     assert derived.secret_vars == set()
 
 
@@ -656,10 +698,12 @@ def test_a_null_sink_records_nothing_and_the_step_still_passes() -> None:
     assert [a.name for o in result.steps for a in o.artifacts if "websocket" in a.name] == []
 
 
-def test_no_recorder_without_a_sink_or_an_outcome_index() -> None:
+def test_the_recorder_only_logs_without_a_sink_or_an_outcome_index() -> None:
     from bajutsu.common.orchestrator.loop._functions import _websocket_recorder
 
-    assert _websocket_recorder(None, [], "s", 0, []) is None
-    assert _websocket_recorder(object(), [], None, 0, []) is None  # type: ignore[arg-type]
-    assert _websocket_recorder(object(), [], "s", None, []) is None  # type: ignore[arg-type]
-    assert _websocket_recorder(object(), [], "s", 0, None) is None  # type: ignore[arg-type]
+    entry = {"direction": "received", "kind": "text", "payload": "x"}
+    for sink, step_id, index in ((None, "s", 0), (object(), None, 0), (object(), "s", None)):
+        queue: list[Any] = []
+        log: list[dict[str, Any]] = []
+        _websocket_recorder(sink, [], step_id, index, queue, log)([entry])  # type: ignore[arg-type]
+        assert log == [entry] and queue == []

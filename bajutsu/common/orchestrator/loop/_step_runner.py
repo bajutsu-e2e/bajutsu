@@ -6,6 +6,7 @@ import logging
 from collections.abc import Callable
 from dataclasses import replace
 from functools import partial
+from typing import Any
 
 from bajutsu.common.assertions import AssertionResult, EvalContext, VarScope
 from bajutsu.common.cancellation import RunCancelled
@@ -1220,6 +1221,8 @@ class _StepRunner:
         step_warnings: list[str] = []
         # Evidence writes the step body queued until its secrets are registered (BE-0524).
         deferred_writes: list[Callable[[], None]] = []
+        # Every frame a `websocket` step sent or received, for the secret registration below.
+        websocket_log: list[dict[str, Any]] = []
         # The title its prompt must show, so the step never taps a look-alike prompt (Local Network
         # shares notifications' buttons) and the guard stays free to answer that one.
         system_alert_title = self._system_alert_title(step)
@@ -1277,6 +1280,7 @@ class _StepRunner:
                     sink=self.cfg.sink,
                     artifacts=outcome.artifacts,
                     deferred_writes=deferred_writes,
+                    websocket_log=websocket_log,
                 )
 
             # Push the interruption monitor this step's own declared alert for the
@@ -1331,6 +1335,7 @@ class _StepRunner:
                     sink=self.cfg.sink,
                     artifacts=outcome.artifacts,
                     deferred_writes=deferred_writes,
+                    websocket_log=websocket_log,
                 )
                 if guard is not None and guard.failure is not None:
                     # A mid-wait recovery failure is a decided outcome — fail on it now rather than
@@ -1635,7 +1640,11 @@ class _StepRunner:
             # masked in this step's own evidence and the exchange the pipeline writes (BE-0524).
             if step.websocket is not None:
                 record_websocket_secret(
-                    step.websocket, self.state.bindings, self.state.derived, completed=outcome.ok
+                    step.websocket,
+                    websocket_log,
+                    self.state.bindings,
+                    self.state.derived,
+                    completed=outcome.ok,
                 )
             # The evidence file is written only now, so it is masked with the token just registered.
             # A cancelled run unwinds past this and writes none, which fails closed.

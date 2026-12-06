@@ -436,19 +436,24 @@ def _websocket_recorder(
     artifacts: list[Artifact] | None,
     step_id: str | None,
     step_index: int | None,
-    deferred: list[Callable[[], None]] | None,
-) -> Callable[[list[dict[str, Any]]], None] | None:
+    deferred: list[Callable[[], None]],
+    log: list[dict[str, Any]],
+) -> Callable[[list[dict[str, Any]]], None]:
     """The callback that queues a `websocket` step's `websocket-<n>.json` write.
 
     `<n>` is the step's outcome index, so a retry or a `forEach` iteration never overwrites another
     file, as `visual-<n>` already works (BE-0533). The write is queued, not made: a token the peer
     returned is registered as a secret only after the step body, and the file must be masked with
-    it, so the step runner runs the queue once `record_websocket_secret` has run (BE-0524).
+    it, so the step runner runs the queue once `record_websocket_secret` has run (BE-0524). `log`
+    collects the entries as well, whether or not a sink writes them, since that registration reads
+    every frame the peer sent.
     """
-    if sink is None or step_id is None or step_index is None or deferred is None:
-        return None
 
     def record(entries: list[dict[str, Any]]) -> None:
+        log.extend(entries)
+        if sink is None or step_id is None or step_index is None:
+            return
+
         def write() -> None:
             art = sink.write_step_document(
                 step_id,
@@ -608,6 +613,7 @@ def _run_step_body(
     sink: EvidenceSink | None = None,
     artifacts: list[Artifact] | None = None,
     deferred_writes: list[Callable[[], None]] | None = None,
+    websocket_log: list[dict[str, Any]] | None = None,
 ) -> tuple[bool, str, list[AssertionResult], list[base.Element] | None]:
     """Execute one step's effect, returning (ok, reason, assertion_results, snapshot).
 
@@ -704,7 +710,14 @@ def _run_step_body(
                 cancelled,
                 selection,
                 exchanges,
-                _websocket_recorder(sink, artifacts, step_id, step_index, deferred_writes),
+                _websocket_recorder(
+                    sink,
+                    artifacts,
+                    step_id,
+                    step_index,
+                    deferred_writes if deferred_writes is not None else [],
+                    websocket_log if websocket_log is not None else [],
+                ),
             )
             return not failure, failure, [], None
         if kind == "email":
