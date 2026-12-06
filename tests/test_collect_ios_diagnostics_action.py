@@ -316,6 +316,8 @@ def test_a_wedged_render_service_fails_the_step_only_when_the_gate_is_on(tmp_pat
     done = _run("start", tmp_path / "on", hangs=True, GATE="true")
     assert done.returncode == 1, done.stderr
     assert "host fault" in done.stdout
+    # The log must not claim a recovery the reboot did not earn.
+    assert "answered after the reboot" not in done.stdout
     report = (tmp_path / "on/runs/diagnostics/render-probe.txt").read_text()
     assert "recovery screenshot: STILL RUNNING" in report
     # Tie the shipped classifier to the script whose output it parses, so a reworded probe line fails

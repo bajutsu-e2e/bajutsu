@@ -182,8 +182,9 @@ runs:
             echo "::error::host fault: the Simulator render service is wedged and a device reboot did not clear it (see $DEST/render-probe.txt). This is the macOS runner, not Bajutsu; re-run the job on a fresh runner."
             # Fail at the END of the step, so the host evidence this verdict rests on is still collected.
             render_gate_fault=1
+          else
+            echo "bajutsu render gate: the render service answered after the reboot"
           fi
-          echo "bajutsu render gate: the render service answered after the reboot"
         fi
 
         # A process baseline, once per job, beside the render probe and for the same reason: the stall
