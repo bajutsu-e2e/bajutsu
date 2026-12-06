@@ -1155,7 +1155,7 @@ def _group_routes(
         key = (text, sources[name])
         if key not in needs_of:
             needs_of[key] = {
-                **scenario_route_needs(cfg, target, "", text, directory),
+                **scenario_route_needs(cfg, target, "", text, directory, fan_out=True),
                 **merge_needs(
                     command_needs,
                     scenario_command_needs(

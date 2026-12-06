@@ -40,6 +40,7 @@ from bajutsu.common.capability.worker_capability import (
     LEASED,
     LOCAL,
     RESERVED_ROUTING_REASON,
+    RUNNER_RESOLVE_TOKEN,
     WorkerCapability,
 )
 from bajutsu.common.cloud.devicefarm import RunInterrupted
@@ -244,7 +245,11 @@ def _advertised_capabilities(
     """
     from bajutsu.common.backends import current_host_os
     from bajutsu.common.capability.capability_preflight import filter_actuators
-    from bajutsu.common.capability.route_tokens import advertised_route_tokens, worker_routes
+    from bajutsu.common.capability.route_tokens import (
+        advertised_route_tokens,
+        environment_route_token,
+        worker_routes,
+    )
     from bajutsu.common.capability.worker_capability import load_worker_capability
     from bajutsu.common.deprecations import warn_worker_capabilities
 
@@ -296,6 +301,11 @@ def _advertised_capabilities(
                 host_token,
                 kind_capability("device"),
                 *map(platform_capability, BATCH_PROVIDER_PLATFORMS.get(cap.environment, ())),
+                # Its devices are physical, so it names the real-device route of each platform (BE-0518).
+                *(
+                    environment_route_token(_PHYSICAL_ROUTES[p])
+                    for p in BATCH_PROVIDER_PLATFORMS.get(cap.environment, ())
+                ),
                 *parse_capabilities(override),
             }
         )
@@ -410,6 +420,8 @@ def _device_gated_tokens(routes: Iterable[Route]) -> set[str]:
 
 
 _ANDROID_ROUTES: dict[str, Route] = {"emulator": "android-emulator", "device": "android-device"}
+# The real-device route each platform's physical devices take.
+_PHYSICAL_ROUTES: dict[str, Route] = {"android": "android-device", "ios": "ios-device"}
 
 
 def _gated_routes(
@@ -470,7 +482,9 @@ def _route_reader(
     def read() -> set[str]:
         tokens = set(devices()) if devices is not None else set()
         if ios and kind_capability("device") in tokens:
-            tokens |= route_tokens("ios-device")
+            # A local worker that drives a real iPhone resolves the XCUITest runner itself, which a
+            # job whose target pins none relies on (BE-0518).
+            tokens |= route_tokens("ios-device") | {RUNNER_RESOLVE_TOKEN}
         if android is not None:
             tokens |= android()
         return tokens

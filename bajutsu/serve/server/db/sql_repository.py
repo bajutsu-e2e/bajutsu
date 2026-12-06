@@ -107,6 +107,17 @@ def _reclaimed_outcome(
     return {"status": "queued"}
 
 
+# The Android route was one before BE-0518, so a job queued by an older server holds `cap:android:` or
+# `setting:android:` tokens, which no worker advertises any more. `android-emulator:` and
+# `android-device:` differ at the colon, so they are not matched.
+_RETIRED_ROUTE_PREFIXES = ("cap:android:", "setting:android:")
+_RETIRED_ROUTE_ERROR = (
+    "this job was queued before the Android route was split into android-emulator and "
+    "android-device (BE-0518), and no worker advertises the old tokens it waits on; "
+    "submit it again after the upgrade"
+)
+
+
 class SqlRepository:
     """A SQLAlchemy-backed `Repository`. Works against any engine SQLAlchemy supports — SQLite on
     the gate, Postgres in production — since the models pick JSONB only on Postgres."""
@@ -1333,6 +1344,46 @@ class SqlRepository:
 
         with Session(self._engine) as session:
             return self._live_capabilities(session)
+
+    def retire_stale_route_jobs(self) -> list[str]:
+        from sqlalchemy import select, update
+        from sqlalchemy.exc import OperationalError, ProgrammingError
+        from sqlalchemy.orm import Session
+
+        from bajutsu.serve.server.models import JobRecord
+
+        try:
+            with Session(self._engine) as session:
+                queued = session.execute(
+                    select(JobRecord.id, JobRecord.capabilities).where(JobRecord.status == "queued")
+                ).all()
+        except (OperationalError, ProgrammingError):
+            # The operator migrates a configured database, and a start may precede that: no jobs
+            # table means no queued job to retire.
+            return []
+        stale = [
+            job_id
+            for job_id, caps in queued
+            if any(str(t).startswith(_RETIRED_ROUTE_PREFIXES) for t in caps or [])
+        ]
+        retired: list[str] = []
+        for job_id in stale:
+            with Session(self._engine) as session:
+                locked = self._lock_group(session, job_id)
+                done = session.execute(
+                    update(JobRecord)
+                    .where(JobRecord.id == job_id, JobRecord.status == "queued")
+                    .values(status="failed", result={"error": _RETIRED_ROUTE_ERROR})
+                )
+                if _rowcount(done) == 1:
+                    retired.append(job_id)
+                    if locked is not None:
+                        group_id, fail_fast = locked
+                        if fail_fast:
+                            _stop_group(session, group_id, job_id)
+                        _note_group_completion(session, group_id)
+                session.commit()
+        return retired
 
     def lacks_live_worker(self, job_id: str) -> bool:
         from sqlalchemy import select

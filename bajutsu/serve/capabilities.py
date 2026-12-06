@@ -24,10 +24,12 @@ from typing import get_args
 
 from bajutsu.common.backend_cli import simctl as _simctl
 from bajutsu.common.capability.route_tokens import (
+    ROUTE_SET_PREFIX,
     UNCHECKED_PROVENANCE_KEY,
     UNCHECKED_PROVENANCE_VALUE,
     advertised_route_tokens,
     is_route_token,
+    route_set_alternatives,
     token_route,
 )
 from bajutsu.common.capability.settings_support import Route
@@ -38,6 +40,7 @@ from bajutsu.common.capability.worker_capability import (
     HOST_ROUTING_PREFIX,
     KIND_ROUTING_PREFIX,
     MACHINE_ROUTING_PREFIX,
+    ROUTE_ROUTING_PREFIX,
     reserved_routing_tokens,
 )
 from bajutsu.common.config.schema.platform.ios import IosFamily
@@ -295,18 +298,39 @@ def can_serve(required: Iterable[str], advertised: Iterable[str]) -> bool:
     # A run-intent job names no placement (BE-0484): its platform and kind tokens route it instead.
     if environments and not environments & needed and RUN_INTENT_CAPABILITY not in needed:
         return False
-    if not checks_routes(offered):
+    checked = checks_routes(offered)
+    if not checked:
         # A worker from before BE-0467 advertises no `cap:` / `setting:` token, so it is matched on
         # the other tokens alone: an upgrade never strands a queue. The lease records on the job that
-        # such a worker ran it (`UNCHECKED_PROVENANCE`).
+        # such a worker ran it (`UNCHECKED_PROVENANCE`). The `route:` token stays (BE-0518).
         needed = {t for t in needed if not is_route_token(t)}
+    sets = {t for t in needed if t.startswith(ROUTE_SET_PREFIX)}
     groups = {t for t in needed if t.startswith(ANY_OF_PREFIX)}
-    if any(
-        not offered & set(group.removeprefix(ANY_OF_PREFIX).split(_ANY_OF_SEPARATOR))
-        for group in groups
-    ):
+    if any(not _group_met(group, offered) for group in groups):
         return False
-    return needed - groups <= offered
+    if any(not _route_set_met(token, offered, checked) for token in sets):
+        return False
+    return needed - groups - sets <= offered
+
+
+def _group_met(group: str, offered: set[str]) -> bool:
+    """Whether *offered* holds any one member of the ``anyof:`` token *group*."""
+    return bool(offered & set(group.removeprefix(ANY_OF_PREFIX).split(_ANY_OF_SEPARATOR)))
+
+
+def _route_set_met(token: str, offered: set[str], checked: bool) -> bool:
+    """Whether *offered* holds every token of one set of the `routeset:` token (BE-0518).
+
+    A worker that checks no routes drops the `cap:` and `setting:` tokens from the set, as it does
+    from the flat ones, and keeps the `route:` token.
+    """
+    for alternative in route_set_alternatives(token) or []:
+        tokens = alternative if checked else {t for t in alternative if not is_route_token(t)}
+        if all(
+            _group_met(t, offered) if t.startswith(ANY_OF_PREFIX) else t in offered for t in tokens
+        ):
+            return True
+    return False
 
 
 # What a lease stamps on the job's provenance when a worker from before BE-0467 takes a job that needs
@@ -316,7 +340,24 @@ UNCHECKED_PROVENANCE: dict[str, str] = {UNCHECKED_PROVENANCE_KEY: UNCHECKED_PROV
 
 def unchecked_lease(required: Iterable[str], advertised: Iterable[str]) -> bool:
     """Whether a worker advertising *advertised* serves *required* without its route tokens."""
-    return any(is_route_token(t) for t in required) and not checks_routes(advertised)
+    return any(is_route_token(t) for t in _flat_tokens(required)) and not checks_routes(advertised)
+
+
+def _flat_tokens(required: Iterable[str]) -> set[str]:
+    """*required* with each `routeset:` token replaced by the tokens of all its sets."""
+    out: set[str] = set()
+    for token in required:
+        alternatives = route_set_alternatives(token)
+        if alternatives is None:
+            out.add(token)
+        else:
+            out |= set().union(*alternatives)
+    return out
+
+
+def _is_checked(token: str) -> bool:
+    """Whether a worker earns *token* from the routes it drives: `cap:`, `setting:`, or `route:`."""
+    return is_route_token(token) or token.startswith(ROUTE_ROUTING_PREFIX)
 
 
 def claim_refusal(required: Iterable[str], current: Iterable[str] | None) -> str | None:
@@ -330,12 +371,19 @@ def claim_refusal(required: Iterable[str], current: Iterable[str] | None) -> str
     if current is None:
         return None
     offered = set(current)
-    missing = sorted(t for t in required if is_route_token(t) and t not in offered)
+    missing = {t for t in required if _is_checked(t) and t not in offered}
+    for token in required:
+        alternatives = route_set_alternatives(token)
+        if alternatives is None:
+            continue
+        gaps = [{t for t in a if _is_checked(t)} - offered for a in alternatives]
+        if gaps and all(gaps):
+            missing |= min(gaps, key=len)
     if not missing:
         return None
     return (
         "this worker's environment no longer offers what the job was routed by: missing "
-        + ", ".join(missing)
+        + ", ".join(sorted(missing))
     )
 
 
@@ -376,12 +424,23 @@ def route_refusal(required: Iterable[str], live: Iterable[Iterable[str]]) -> lis
         The missing tokens of the closest such worker, sorted; None when the job should queue.
     """
     needed = set(required)
-    routes = {token_route(t) for t in needed if is_route_token(t)}
+    flat = {t for t in needed if _is_checked(t)}
+    alternatives = [a for t in needed if (a := route_set_alternatives(t)) is not None]
+    named = flat | {t for a in alternatives for alt in a for t in alt if _is_checked(t)}
+    routes = {token_route(t) for t in named} - {None}
     workers = [set(adv) for adv in live]
     if not routes or any(can_serve(needed, adv) for adv in workers):
         return None
     drivers = [adv for adv in workers if any(token_route(t) in routes for t in adv)]
-    gaps: list[set[str]] = [{t for t in needed if is_route_token(t)} - adv for adv in drivers]
+    gaps: list[set[str]] = []
+    for adv in drivers:
+        gap = flat - adv
+        for a in alternatives:
+            # The nearest set stands for the group: the one with the fewest tokens missing.
+            gap |= min(
+                ({t for t in alt if _is_checked(t)} - adv for alt in a), key=len, default=set()
+            )
+        gaps.append(gap)
     if not gaps or not all(gaps):
         return None
     closest = gaps[0]

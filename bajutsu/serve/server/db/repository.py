@@ -393,6 +393,17 @@ class Repository(Protocol):
         Live means seen within the lease timeout, as for `lacks_live_worker`.
         """
 
+    def retire_stale_route_jobs(self) -> list[str]:
+        """Fail every queued job that waits on an Android route token no worker advertises (BE-0518).
+
+        An upgrade replaces the one `android` route with `android-emulator` and `android-device`, so
+        a job a server from before it queued holds tokens that match no upgraded worker. It would sit
+        in the queue with no error; this ends it with a message that names the upgrade.
+
+        Returns:
+            The ids it failed.
+        """
+
     def live_environments(self) -> dict[str, int]:
         """Live workers per advertised `environment:<name>` capability (BE-0465).
 

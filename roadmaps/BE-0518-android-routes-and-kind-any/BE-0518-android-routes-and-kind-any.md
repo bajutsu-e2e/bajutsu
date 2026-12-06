@@ -233,7 +233,7 @@ first reason still holds, and this item accepts it: the preference stays virtual
 - [x] Unit 1 — Config keys, load checks, and `--kind`
 - [x] Unit 2 — Route split and physical mark on Android
 - [x] Unit 3 — Candidate selection under `any`
-- [ ] Unit 4 — Dispatch tokens
+- [x] Unit 4 — Dispatch tokens
 - [x] Unit 5 — Worker declaration and detection
 - [ ] Unit 6 — Documents and demos
 
@@ -272,6 +272,21 @@ Log:
   finds a real iPhone or iPad. The startup set no longer holds those routes, and the claim-time
   recheck still reads the file alone. No job requires the `route:` token yet — unit 4 adds the
   dispatch side — so until it lands this change cannot strand a queued job.
+
+- 2026-12-06 — Unit 4 landed. Every iOS and Android job now requires `route:<route>`, even one
+  with no capability or setting. A list-kind job needs the tokens of every listed route. A
+  `kind: any` job needs one `routeset:` token per scenario and target pair: it lists the whole token
+  set of each candidate route, and a worker meets it by holding every token of one of them, so a
+  capability of one route never combines with a setting of the other. The iOS sets carry the family
+  tokens of their kind, a fan-out job adds `kind:`, and the real-device set adds `runner:resolve`,
+  which a local worker that finds a real iPhone advertises and a Device Farm worker does not, so an
+  `any` job reaches a local worker. A Device Farm worker advertises `route:android-device` and
+  `route:ios-device`. The server never sets the `route:` need aside, and the claim-time recheck reads
+  it too. At startup the server fails each queued job that waits on a `cap:android:` or
+  `setting:android:` token, with a message that names the upgrade. A run-set job whose target takes
+  the default `emulator` kind no longer reaches a Device Farm worker: add `kind: device` to such a
+  target. Known limits: a job with no scenario text routes by its base tokens alone, and the
+  members of one device group each pick their own route set rather than the kinds they share.
 
 ## References
 

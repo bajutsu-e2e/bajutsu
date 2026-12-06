@@ -264,6 +264,8 @@ def test_a_device_farm_worker_advertises_its_providers_platforms_and_device_kind
         "kind:device",
         "platform:android",
         "platform:ios",
+        "route:android-device",
+        "route:ios-device",
     ]
 
 
@@ -523,6 +525,7 @@ def _storage_state(
             "targets:\n"
             "  demo:\n"
             "    platform: android\n"
+            "    runsOn: {android: {kind: device}}\n"
             f"    subject: {{id: com.example.demo, path: {app_path}}}\n"
             f"    paths: {{scenarios: scenarios}}\n"
         ),
@@ -593,6 +596,7 @@ def test_a_leased_fan_out_job_runs_on_the_worker_from_its_own_workspace(
     assert [c for c in job.capabilities if not c.startswith(("cap:", "setting:"))] == [
         "job:run-intent",
         "platform:android",
+        "route:android-device",
     ]
     assert spec["batch_app"] == hashlib.sha256(b"APK").hexdigest()
     assert state.object_store is not None

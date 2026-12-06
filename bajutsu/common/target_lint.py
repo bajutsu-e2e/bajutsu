@@ -37,6 +37,7 @@ from bajutsu.common.scenario import (
 from bajutsu.common.scenario.component_file import NO_CONFIG, ConfigDir
 
 if TYPE_CHECKING:
+    from bajutsu.common.capability.route_tokens import KindTokens
     from bajutsu.common.config import Effective
 
 # A finding on a main `steps` entry starts with its 1-based index (`_walk_steps`); the lifecycle
@@ -141,8 +142,10 @@ def required_route_tokens(
     tags: Sequence[str] = (),
     exclude: Sequence[str] = (),
     grid: bool = False,
+    fan_out: bool = False,
+    kind_tokens: KindTokens | None = None,
 ) -> dict[str, list[str]]:
-    """The `cap:` and `setting:` tokens a job running *path* needs, each with what needs it (BE-0467).
+    """The `cap:`, `setting:`, and `route:` tokens a job running *path* needs, each with what needs it (BE-0467).
 
     serve routes the job by these, so it reaches only a worker whose routes can run every step and
     apply every setting it puts in effect — the same two checks the run preflight makes.
@@ -158,13 +161,15 @@ def required_route_tokens(
         tags: The job's `--tag` selection; empty runs every scenario.
         exclude: The job's `--exclude` selection.
         grid: Whether the job runs on an Appium grid, which puts its iOS targets on the live route.
+        fan_out: Whether the job is a `run-set` fan-out, which adds each route's `kind:` token.
+        kind_tokens: What the server adds to each candidate route of a `kind: any` target.
 
     Raises:
         OSError: A referenced component or CSV cannot be read.
         ValueError: The file does not load or expand.
     """
     from bajutsu.common.backends import backend_override
-    from bajutsu.common.capability.route_tokens import target_route_needs
+    from bajutsu.common.capability.route_tokens import route_set_token, target_route_options
     from bajutsu.common.scenario import select_scenarios
 
     expanded = load_expanded_scenarios(path, root, config_dir=config_dir, text=text)
@@ -174,7 +179,7 @@ def required_route_tokens(
     for plan in _plans(expanded, effective, target, backend=backend, grid=grid):
         for name, eff in plan.effs.items():
             actuator = offline_actuator(eff, backend_override(backend, eff.backend))
-            for token, why in target_route_needs(
+            options = target_route_options(
                 plan.folded,
                 name,
                 actuator,
@@ -182,7 +187,15 @@ def required_route_tokens(
                 routed=plan.declared,
                 grouped=name in plan.grouped,
                 grid=grid,
-            ).items():
+                fan_out=fan_out,
+                kind_tokens=kind_tokens,
+            )
+            # One candidate route is plain tokens; several are one group, which a worker meets by
+            # holding every token of any one of them (BE-0518).
+            found = options[0] if len(options) == 1 else {}
+            if len(options) > 1:
+                found = {route_set_token(options): [f"target '{name}': kind any"]}
+            for token, why in found.items():
                 needs.setdefault(token, []).extend(f"{plan.scenario.name}: {w}" for w in why)
     return needs
 
