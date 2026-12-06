@@ -110,7 +110,7 @@ jobs:
           restore-keys: |
             playwright-${{ runner.os }}-
 
-      - name: Install the web backend (Playwright + Chromium)
+      - name: Install the web backend package (Playwright, no browsers yet)
         run: uv sync --extra web
 
       - name: Install the Playwright browsers (retried on a transient fault)
@@ -166,7 +166,7 @@ jobs:
           restore-keys: |
             playwright-${{ runner.os }}-
 
-      - name: Install the web backend (Playwright + Chromium)
+      - name: Install the web backend package (Playwright, no browsers yet)
         run: uv sync --extra web
 
       - name: Install the Playwright browsers (retried on a transient fault)
@@ -203,7 +203,7 @@ jobs:
           restore-keys: |
             playwright-${{ runner.os }}-webkit-firefox-
 
-      - name: Install the web backend + test tooling (Playwright + Chromium + WebKit + Firefox + pytest)
+      - name: Install the web backend package + test tooling (Playwright, pytest; no browsers yet)
         run: uv sync --extra web --group dev
 
       - name: Install the Playwright browsers (retried on a transient fault)
@@ -286,7 +286,7 @@ jobs:
           restore-keys: |
             playwright-${{ runner.os }}-
 
-      - name: Install the web backend (Playwright + Chromium)
+      - name: Install the web backend package (Playwright, no browsers yet)
         run: uv sync --extra web
 
       - name: Install the Playwright browsers (retried on a transient fault)
