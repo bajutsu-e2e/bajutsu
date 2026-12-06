@@ -8,7 +8,7 @@ a hard bound on time, size, and redirects, and no credentials.
 from __future__ import annotations
 
 import json
-import time
+import threading
 import urllib.error
 import urllib.request
 from collections.abc import Mapping
@@ -59,8 +59,7 @@ class _SameOriginRedirects(HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def _fetch(url: str) -> bytes | Gap:
-    deadline = time.monotonic() + TIMEOUT_SECONDS
+def _fetch_unbounded(url: str) -> bytes | Gap:
     opener = urllib.request.build_opener(_SameOriginRedirects(origin_of(url)))
     req = Request(url, headers={"Accept": "application/json"})  # noqa: S310 (config load checks http/https)
     try:
@@ -70,8 +69,6 @@ def _fetch(url: str) -> bytes | Gap:
                 body += chunk
                 if len(body) > MAX_BODY_BYTES:
                     return Gap(Reason.VERSION_BODY_UNPARSABLE)
-                if time.monotonic() > deadline:
-                    return Gap(Reason.VERSION_FETCH_FAILED)
             return bytes(body)
     except urllib.error.HTTPError:
         return Gap(Reason.VERSION_HTTP_ERROR)
@@ -79,6 +76,19 @@ def _fetch(url: str) -> bytes | Gap:
     # every one is a read that did not finish, and the stamp must never stop the run.
     except (_Refused, OSError, HTTPException, ValueError):
         return Gap(Reason.VERSION_FETCH_FAILED)
+
+
+def _fetch(url: str) -> bytes | Gap:
+    """The body at *url*, with the whole read bounded by `TIMEOUT_SECONDS` of wall-clock time.
+
+    A socket timeout restarts on every byte, so a server trickling bytes would hold the run before
+    its first lease; the worker thread is abandoned at the deadline instead.
+    """
+    result: list[bytes | Gap] = []
+    worker = threading.Thread(target=lambda: result.append(_fetch_unbounded(url)), daemon=True)
+    worker.start()
+    worker.join(TIMEOUT_SECONDS)
+    return result[0] if result else Gap(Reason.VERSION_FETCH_FAILED)
 
 
 def _refuse_constant(name: str) -> NoReturn:

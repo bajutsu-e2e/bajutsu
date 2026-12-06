@@ -226,3 +226,16 @@ def test_an_unreachable_endpoint_is_a_gap_not_an_error() -> None:
     assert identity.targets["web"] == {
         "app": {"version": None, "unavailable": {"version": "version-fetch-failed"}}
     }
+
+
+def test_an_empty_scoped_hook_does_not_read_another_targets_entry() -> None:
+    from bajutsu.common.runner.hook_commands import HookOutputs
+    from bajutsu.common.scenario.models.hook_command import SCOPE_SEP
+
+    eff = _web_eff(
+        "{from: hook, hook: env, key: v}",
+        "    hooks:\n      beforeRun:\n        - {name: env, cmd: 'true'}\n",
+    )
+    outputs = HookOutputs(values={f"web{SCOPE_SEP}env": {}, "env": {"v": "other"}})
+    stamp: Any = target_identity(eff, trusted=True, name="web", outputs=outputs)
+    assert stamp["app"]["unavailable"] == {"version": "hook-output-missing"}

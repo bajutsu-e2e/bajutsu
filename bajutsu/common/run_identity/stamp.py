@@ -76,11 +76,10 @@ def _hook_values(
     """
     if outputs is None or source.hook is None:
         return {}
-    return (
-        outputs.values.get(f"{target}{SCOPE_SEP}{source.hook}")
-        or outputs.values.get(source.hook)
-        or {}
-    )
+    scoped = f"{target}{SCOPE_SEP}{source.hook}"
+    # Membership, not truthiness: an entry that wrote nothing is stored as {} and must not fall
+    # through to another target's entry of the same name.
+    return outputs.values.get(scoped if scoped in outputs.values else source.hook, {})
 
 
 def web_identity(

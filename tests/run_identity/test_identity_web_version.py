@@ -125,10 +125,19 @@ def test_redirect_loop_is_a_fetch_failure(site) -> None:  # type: ignore[no-unty
     assert read_url_version(_src(base + "/a"))[0] == Gap(Reason.VERSION_FETCH_FAILED)
 
 
-def test_deadline_bounds_a_slow_body(site, monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    base = site(_json('{"version": "1"}'))
-    monkeypatch.setattr(web_version, "TIMEOUT_SECONDS", -1.0)
+def test_deadline_bounds_a_slow_read(site, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    # No socket timeout fires here; only the wall-clock bound ends the read.
+    import time
+
+    def slow(_p: str) -> Reply:
+        time.sleep(1.5)
+        return 200, b'{"version": "1"}', {}
+
+    base = site(slow)
+    monkeypatch.setattr(web_version, "TIMEOUT_SECONDS", 0.3)
+    started = time.monotonic()
     assert read_url_version(_src(base))[0] == Gap(Reason.VERSION_FETCH_FAILED)
+    assert time.monotonic() - started < 1.2
 
 
 def _hook(commit_key: str | None = None) -> WebVersionSource:
