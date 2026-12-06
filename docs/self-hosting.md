@@ -1721,7 +1721,7 @@ deterministic `run` verdict.
   `android-emulator` or `android-device` only while adb lists a device of that kind and the file's
   `androidKinds` allows it. Each route also carries a `route:<route>` token, which `--capabilities`
   may not claim. A local worker that drives a real iPhone adds `runner:resolve`, which `--capabilities`
-  may not claim either. A Device Farm worker advertises `route:android-device` and `route:ios-device`, and no `cap:`
+  may not claim either. A Device Farm worker advertises the routes of the devices it reserves, and no `cap:`
   or `setting:` token. The server never sets the `route:` need aside. A worker from before this
   change takes no iOS or Android job. Upgrade the server and every worker together, and drain the
   queue first. At startup, the upgraded server fails each queued Android job that

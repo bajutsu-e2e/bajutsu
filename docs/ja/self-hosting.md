@@ -1698,8 +1698,7 @@ Linux の web ワーカーに渡って失敗しかねません。その失敗は
   `android-emulator` と `android-device` を広告するのは、その種類のデバイスを adb が一覧に挙げ、
   ファイルの `androidKinds` も許可している間だけです。どのルートにも `route:<ルート名>` のトークンが
   付き、`--capabilities` では名乗れません。実機の iPhone を動かすローカルのワーカーは `runner:resolve` も
-  広告し、このトークンも予約されています。Device Farm のワーカーは `route:android-device` と
-  `route:ios-device` を広告しますが、`cap:` と `setting:` のトークンは広告しません。サーバーは `route:` の
+  広告し、このトークンも予約されています。Device Farm のワーカーは、予約するデバイスのルートを広告しますが、`cap:` と `setting:` のトークンは広告しません。サーバーは `route:` の
   要求を外さないので、この変更より前のワーカーは iOS と Android のジョブを受け取れません。サーバーと
   すべてのワーカーを同時にアップグレードし、先にキューを空にしてください。アップグレード後のサーバーは、
   起動時に、`cap:android:` か `setting:android:` のトークンを待つキュー内の Android ジョブを、アップグレードを

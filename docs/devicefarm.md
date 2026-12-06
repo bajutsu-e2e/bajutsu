@@ -277,7 +277,8 @@ tokens:
   `[device]`; `kinds: [simulator]` thus advertises `kind:simulator` and no `kind:device`
   ([An iOS Simulator target](#an-ios-simulator-target))
 - `platform:android` and `platform:ios`, the platforms Device Farm serves
-- `route:android-device` and `route:ios-device`, the real-device routes of those platforms
+- `route:android-device`, plus `route:ios-device` and `route:ios-simulator` for each iOS kind the
+  worker opts into, the routes of the devices it reserves
 
 It advertises no device-family token, since Device Farm picks a device by nothing more than its
 platform and, on iOS, its device type

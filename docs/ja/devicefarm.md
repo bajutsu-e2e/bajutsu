@@ -143,7 +143,7 @@ DEVICEFARM_PROJECT_ARN=arn:aws:devicefarm:us-west-2:123456789012:project:abc \
 - `job:run-intent`：fan-out のジョブの実行内容（run intent）を、自分の provider のバッチに変換できることを示します。
 - `kind:<kind>`：`worker.yaml` の `kinds` に挙げた種類ごとに 1 つ広告します。既定は `[device]` なので、何も挙げなければ `kind:device` だけです。`kinds: [simulator]` なら `kind:simulator` だけを広告し、`kind:device` は広告しません（[iOS Simulator のターゲット](#ios-simulator-のターゲット)）。
 - `platform:android` と `platform:ios`：Device Farm が扱うプラットフォームです。
-- `route:android-device` と `route:ios-device`：それらのプラットフォームの実機のルートです。
+- `route:android-device`：Android の実機のルートです。iOS は、worker.yaml で受け持つと宣言した種別に応じて `route:ios-device` と `route:ios-simulator` を広告します。
 
 デバイスファミリーのトークンは広告しません。Device Farm はプラットフォームと、iOS ではデバイスの種類（Simulator か実機か）だけでデバイスを選ぶからです（[BE-0557](../../roadmaps/BE-0557-devicefarm-ios-simulator/BE-0557-devicefarm-ios-simulator-ja.md)）。そのため、`runsOn.ios.family` を指定したターゲットは、Device Farm のワーカーには振り分けられません。そのジョブは、そのファミリーの端末を持つローカルのワーカーを待ちます。そうしたワーカーが稼働するまで、ジョブは `bajutsu_unroutable_jobs` に数えられます。
 
