@@ -7,9 +7,9 @@
 |---|---|
 | 提案 | [BE-0557](BE-0557-devicefarm-ios-simulator-ja.md) |
 | 提案者 | [@paihu](https://github.com/paihu) |
-| 状態 | **実装中** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0557") |
-| 実装 PR | [#2755](https://github.com/bajutsu-e2e/bajutsu/pull/2755)（単位 4、5）、[#2758](https://github.com/bajutsu-e2e/bajutsu/pull/2758)（単位 1、2、3） |
+| 実装 PR | [#2755](https://github.com/bajutsu-e2e/bajutsu/pull/2755)（単位 4、5）、[#2758](https://github.com/bajutsu-e2e/bajutsu/pull/2758)（単位 1、2、3）、[#2763](https://github.com/bajutsu-e2e/bajutsu/pull/2763)（単位 6、7、8） |
 | トピック | Device-cloud execution |
 <!-- /BE-METADATA -->
 
@@ -311,9 +311,9 @@ Device Farm で走らせたいオペレーターは、そのプラットフォ�
 - [x] 単位3：Simulator 用の runner とアプリをパッケージにし、アップロードのキーに kind を加える
 - [x] 単位4：XCUITest の Simulator ルートが provider の準備状況の報告に従うようにする
 - [x] 単位5：Device Farm の Simulator で、検証済みの `simctl` の capability を公開し、残りを絞る
-- [ ] 単位6：概念実証の結果を `docs/devicefarm.md` に記録する
-- [ ] 単位7：Device Farm worker の `worker.yaml` に `kinds` による宣言を加える
-- [ ] 単位8：ルートを両言語で文書化し、workflow に入力を加える
+- [x] 単位6：概念実証の結果を `docs/devicefarm.md` に記録する
+- [x] 単位7：Device Farm worker の `worker.yaml` に `kinds` による宣言を加える
+- [x] 単位8：ルートを両言語で文書化し、workflow に入力を加える
 
 ログ：
 
@@ -328,6 +328,12 @@ Device Farm で走らせたいオペレーターは、そのプラットフォ�
   `default` の対応表に Simulator の行がないためです。submit スクリプトは、別の種類のデバイスを予約する
   pool をアップロードの前に拒否します。互換性キーは kind を持つ設定ファイルをすでにハッシュしているので、
   変更は要りませんでした。実機の serve ルートも `PHYSICAL` を選ぶようになりました。
+- [#2763](https://github.com/bajutsu-e2e/bajutsu/pull/2763) — 単位 6、7、8。Device Farm のワーカーの `worker.yaml` に `kinds` を加えました。既定は
+  `[device]` で、`simulator` を挙げたワーカーは `kind:simulator` も広告します。手動の workflow には、
+  macOS でビルドする `ios-simulator` のルートを加えました。プールは 1 つの種類のデバイスしか持てないので、
+  このルートは専用の `DEVICEFARM_SIMULATOR_POOL_ARN` を読みます。`docs/devicefarm.md` には、Simulator の
+  ターゲット、従量課金だけであること、概念実証の結果を記録しました。ワーカーは今も route のトークンを
+  広告しないので、管理された route が拒否するシナリオは、ディスパッチではなく Device Farm のホストで止まります。
 
 ## 参考
 

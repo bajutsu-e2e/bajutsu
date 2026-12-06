@@ -18,7 +18,7 @@ The table lists each workflow with its runner and its triggers. The sections aft
 | [`swift.yml`](../.github/workflows/swift.yml) | macOS | push to `main` + PRs touching `BajutsuKit/**` |
 | [`ios-e2e.yml`](../.github/workflows/ios-e2e.yml) | macOS | manual + every PR + merge queue (required `E2E (iOS)` check) |
 | [`android-e2e.yml`](../.github/workflows/android-e2e.yml) | Linux | manual + every PR + merge queue (required `E2E (android)` check) |
-| [`devicefarm.yml`](../.github/workflows/devicefarm.yml) | Linux | **manual only** (`workflow_dispatch`) |
+| [`devicefarm.yml`](../.github/workflows/devicefarm.yml) | Linux (`android` route), macOS (`ios-simulator` route) | **manual only** (`workflow_dispatch`) |
 | [`ai-smoke.yml`](../.github/workflows/ai-smoke.yml) | Linux | **manual only** (`workflow_dispatch`) |
 
 ### `ci.yml`: the Python gate
@@ -291,6 +291,8 @@ This workflow is the **Amazon Web Services (AWS) Device Farm batch submit** (BE-
 The workflow is CI-side glue outside the deterministic core, so no LLM touches the verdict. It runs on `workflow_dispatch` alone, never on push/PR, and is not a required check.
 
 Authentication is a short-lived AWS credential, `AWS_DEVICEFARM_ROLE_ARN`. It comes from GitHub's OpenID Connect. A `devicefarm` Environment scopes the credential. The project and device-pool ARNs live in repository variables. With any of them unset, the job is a green no-op. It stays dormant until an operator wires up an account.
+
+The `route` input picks what the workflow submits. The default, `android`, is the Linux job described above. `ios-simulator` runs on a macOS runner instead: it builds the unsigned SwiftUI Simulator `.ipa` and the XCUITest runner, and submits them with `--platform ios` to a pool of Device Farm iOS Simulators (BE-0557). That pool comes from a third repository variable, `DEVICEFARM_SIMULATOR_POOL_ARN`, because a Device Farm pool holds physical or virtual devices, never both. With that variable unset, the `ios-simulator` job is a green no-op as well. See [AWS Device Farm](devicefarm.md#an-ios-simulator-target).
 
 The real-account serial-resolution proof of concept (PoC) is a documented human procedure. See [AWS Device Farm](devicefarm.md). The procedure stays off the deterministic gate on purpose.
 

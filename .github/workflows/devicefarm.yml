@@ -16,13 +16,21 @@
 # variables. With any of the three unset the job is a green no-op (a `::notice::`, never red), so it
 # stays dormant until an operator wires the account up. The real-account serial-resolution PoC is a
 # documented human procedure (docs/devicefarm.md), deliberately kept out of the deterministic gate.
+# The `ios-simulator` route (BE-0557) builds the unsigned SwiftUI Simulator app on macOS and submits
+# it to a pool of Device Farm Simulators named by its own repository variable.
 name: Device Farm submit
 
 on:
   workflow_dispatch:
     inputs:
+      route:
+        description: 'android (the Compose APK on a physical phone) or ios-simulator (the SwiftUI app on a Device Farm iOS Simulator, BE-0557)'
+        required: true
+        type: choice
+        options: [android, ios-simulator]
+        default: android
       target:
-        description: 'targets.<name> config entry to run against'
+        description: 'targets.<name> config entry for the android route (the ios-simulator route runs showcase-swiftui)'
         required: true
         default: showcase-compose
       scenarios:
@@ -39,6 +47,7 @@ permissions:
 jobs:
   submit:
     name: device farm submit
+    if: inputs.route == 'android'
     runs-on: ubuntu-latest
     # A Device Farm custom-environment execution is capped at 150 minutes; add slack for build,
     # upload, and download, then fail fast rather than tie up a runner indefinitely.
@@ -116,4 +125,81 @@ jobs:
             --out devicefarm-package.zip \
             --project-arn "$PROJECT_ARN" \
             --device-pool-arn "$DEVICE_POOL_ARN" \
+            --dest devicefarm-artifacts
+
+  # A Simulator build needs Xcode, so this route runs on macOS. Its pool is a separate variable: a
+  # Device Farm pool holds physical or virtual devices, never both, and the submitter refuses a pool
+  # of the wrong kind before it uploads anything (BE-0557).
+  submit-ios-simulator:
+    name: device farm submit (iOS Simulator)
+    if: inputs.route == 'ios-simulator'
+    runs-on: macos-latest
+    # The repository caps a job at 180 minutes; the Device Farm run itself is capped at 150.
+    timeout-minutes: 180
+    environment: devicefarm
+    steps:
+      - name: Gate on Device Farm configuration (or no-op)
+        id: gate
+        env:
+          ROLE_ARN: ${{ secrets.AWS_DEVICEFARM_ROLE_ARN }}
+          PROJECT_ARN: ${{ vars.DEVICEFARM_PROJECT_ARN }}
+          SIMULATOR_POOL_ARN: ${{ vars.DEVICEFARM_SIMULATOR_POOL_ARN }}
+        run: |
+          if [ -n "$ROLE_ARN" ] && [ -n "$PROJECT_ARN" ] && [ -n "$SIMULATOR_POOL_ARN" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::AWS_DEVICEFARM_ROLE_ARN secret and DEVICEFARM_PROJECT_ARN / DEVICEFARM_SIMULATOR_POOL_ARN variables are not all set — the Device Farm Simulator submit is dormant (BE-0557). No-op."
+          fi
+
+      - name: Checkout
+        if: steps.gate.outputs.enabled == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Set up the iOS toolchain
+        if: steps.gate.outputs.enabled == 'true'
+        uses: ./.github/actions/setup-ios-toolchain
+        with:
+          boot: "false"
+
+      - name: Set up uv
+        if: steps.gate.outputs.enabled == 'true'
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9  # v9.0.0
+        with:
+          enable-cache: true
+
+      - name: Build the Simulator .ipa and runner
+        if: steps.gate.outputs.enabled == 'true'
+        run: make -C demos/showcase swiftui-ipa-simulator runner-build
+
+      - name: Configure AWS credentials (OIDC)
+        if: steps.gate.outputs.enabled == 'true'
+        uses: aws-actions/configure-aws-credentials@e6de054238d6b7531b4efff3b6587d9aade6a06c  # v6.2.3
+        with:
+          role-to-assume: ${{ secrets.AWS_DEVICEFARM_ROLE_ARN }}
+          aws-region: us-west-2
+
+      - name: Submit to Device Farm and collect Bajutsu's verdict
+        if: steps.gate.outputs.enabled == 'true'
+        env:
+          PROJECT_ARN: ${{ vars.DEVICEFARM_PROJECT_ARN }}
+          SIMULATOR_POOL_ARN: ${{ vars.DEVICEFARM_SIMULATOR_POOL_ARN }}
+          SCENARIOS: ${{ inputs.scenarios }}
+        run: |
+          cfg=showcase.devicefarm.ios-simulator.config.yaml
+          args=()
+          for s in $SCENARIOS; do args+=(--scenario "$s"); done
+          uv run --extra aws python scripts/devicefarm_submit.py \
+            "${args[@]}" \
+            --platform ios \
+            --target showcase-swiftui \
+            --config "$cfg" \
+            --app demos/showcase/ios/swiftui/build/BajutsuShowcaseSwiftUI-simulator.ipa \
+            --package .=. \
+            --package "demos/showcase/devicefarm/$cfg=$cfg" \
+            --package demos/showcase/scenarios=scenarios \
+            --package BajutsuKit/Runner/build/dd/Build/Products=. \
+            --out devicefarm-package.zip \
+            --project-arn "$PROJECT_ARN" \
+            --device-pool-arn "$SIMULATOR_POOL_ARN" \
             --dest devicefarm-artifacts

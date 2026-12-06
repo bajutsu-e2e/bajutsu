@@ -287,14 +287,14 @@ def _advertised_capabilities(
                 "it takes no --platform; the phone belongs to the provider's host",
                 param_hint="--platform",
             )
-        # Its provider's platforms, on physical devices alone, take a `run-set` job (BE-0484). No
-        # family token: the provider selects devices by platform alone.
+        # Its provider's platforms take a `run-set` job (BE-0484), on the device kinds its worker.yaml
+        # opts into (BE-0557). No family token: the provider selects devices by platform alone.
         return sorted(
             {
                 environment_capability(cap.environment),
                 RUN_INTENT_CAPABILITY,
                 host_token,
-                kind_capability("device"),
+                *map(kind_capability, cap.device_kinds),
                 *map(platform_capability, BATCH_PROVIDER_PLATFORMS.get(cap.environment, ())),
                 *parse_capabilities(override),
             }

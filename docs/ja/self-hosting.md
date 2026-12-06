@@ -1622,7 +1622,8 @@ Linux の web ワーカーに渡って失敗しかねません。その失敗は
   `realDevices: false` を設定すると、このトークンは広告しません。ローカルのワーカーは、自身が動かすプラットフォームの
   うち、ファイルの `build` のリストでビルドできるとしたものごとに `build:<platform>` を広告します。強制ビルド
   （`rebuild`）を伴う実行は、このトークンを要求します。Device Farm のワーカーは `platform:android`、
-  `platform:ios`、`kind:device` を広告します。サービスが予約するプラットフォームとデバイスの種類です。
+  `platform:ios`、`kind:device` を広告します。サービスが予約するプラットフォームとデバイスの種類です。ファイルの
+  `kinds` を設定すると、`kind:device` の代わりに、挙げた種類ごとの `kind:<kind>` を広告します。`kinds: [simulator]` なら `kind:simulator` だけで、`kind:device` は広告しません（[BE-0557](../../roadmaps/BE-0557-devicefarm-ios-simulator/BE-0557-devicefarm-ios-simulator-ja.md)）。
 - **ローカルのワーカーは、扱えないプラットフォームを拒否します。** ワーカーは起動時に、各 `--platform` を
   [worker 能力ファイル](drivers.md#worker-の能力検査be-0450)とホストに照らして検査します。ファイルが
   そのプラットフォームのドライバを含まないとき、またはホストがそのドライバを動かせないとき、ワーカーは

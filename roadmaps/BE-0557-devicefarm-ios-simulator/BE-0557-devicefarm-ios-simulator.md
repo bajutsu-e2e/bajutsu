@@ -7,9 +7,9 @@
 |---|---|
 | Proposal | [BE-0557](BE-0557-devicefarm-ios-simulator.md) |
 | Author | [@paihu](https://github.com/paihu) |
-| Status | **In progress** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0557") |
-| Implementing PR | [#2755](https://github.com/bajutsu-e2e/bajutsu/pull/2755) (units 4, 5), [#2758](https://github.com/bajutsu-e2e/bajutsu/pull/2758) (units 1, 2, 3) |
+| Implementing PR | [#2755](https://github.com/bajutsu-e2e/bajutsu/pull/2755) (units 4, 5), [#2758](https://github.com/bajutsu-e2e/bajutsu/pull/2758) (units 1, 2, 3), [#2763](https://github.com/bajutsu-e2e/bajutsu/pull/2763) (units 6, 7, 8) |
 | Topic | Device-cloud execution |
 <!-- /BE-METADATA -->
 
@@ -312,9 +312,9 @@ capability work above, though. A separate item keeps this item's review focused 
 - [x] Unit 3: package a Simulator runner and app, and add the kind to the upload key
 - [x] Unit 4: make the XCUITest Simulator route honor the provider's readiness report
 - [x] Unit 5: advertise the verified `simctl`-backed capabilities and narrow the rest on a Device Farm Simulator
-- [ ] Unit 6: record the proof of concept's findings in `docs/devicefarm.md`
-- [ ] Unit 7: add the `kinds` opt-in to a Device Farm worker's `worker.yaml`
-- [ ] Unit 8: document the route in both languages and add the workflow input
+- [x] Unit 6: record the proof of concept's findings in `docs/devicefarm.md`
+- [x] Unit 7: add the `kinds` opt-in to a Device Farm worker's `worker.yaml`
+- [x] Unit 8: document the route in both languages and add the workflow input
 
 Log:
 
@@ -329,6 +329,13 @@ Log:
   host and its `default` mapping has no Simulator row. The submitter refuses a pool that reserves
   the other device type before uploading. The compatibility key needed no change, since it already
   hashes the config that holds the kind. The physical serve route now selects `PHYSICAL` too.
+- [#2763](https://github.com/bajutsu-e2e/bajutsu/pull/2763) — units 6, 7, and 8. A Device Farm worker's `worker.yaml` gains `kinds`, which
+  defaults to `[device]`, and a worker that lists `simulator` advertises `kind:simulator`. The
+  manual workflow gains an `ios-simulator` route that builds on macOS and reads its own
+  `DEVICEFARM_SIMULATOR_POOL_ARN`, since a pool holds one device type. `docs/devicefarm.md` records
+  the Simulator target, its metered-only billing, and the proof of concept. The worker still
+  advertises no route tokens, so a scenario the managed route refuses stops on the Device Farm host
+  rather than at dispatch.
 
 ## References
 
