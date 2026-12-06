@@ -53,8 +53,10 @@ fun MotionScreen() {
     ) {
         Button(onClick = { taps += 1 }, modifier = Modifier.aid("motion.target")) { Text("Tap") }
         Text("Taps: $taps", Modifier.padding(top = 8.dp).aid("motion.count").stateValue(taps.toString()))
-        // Counts the ticker's end-to-end sweeps, so a scenario can prove the motion happened.
-        Text("Sweeps: $sweeps", Modifier.aid("motion.sweeps").stateValue(sweeps.toString()))
+        // Counts the ticker's end-to-end sweeps, so a scenario can prove the motion happened. The
+        // mirrored value saturates at 2 so a `wait` for it is a latch, not a race against a counter
+        // that has already climbed past the number the step is looking for.
+        Text("Sweeps: $sweeps", Modifier.aid("motion.sweeps").stateValue(sweeps.coerceAtMost(2).toString()))
         Box(Modifier.padding(top = 160.dp)) {
             Text(
                 "●",
