@@ -392,3 +392,12 @@ def test_the_upload_is_recorded_as_an_input_actuation() -> None:
     assert [(r.gesture, r.via) for r in fake.drain_actuations().records] == [
         ("chooseFiles", "input")
     ]
+
+
+def test_index_picks_among_identical_hidden_inputs() -> None:
+    hidden = {"frame": [0, 0, 0, 0]}
+    drv, page = _upload_driver(_input("dup", index=0) | hidden, _input("dup", index=1) | hidden)
+    drv.choose_files({"id": "dup", "index": 1}, _FILES)
+    assert page.handles[1].files is not None and page.handles[0].files is None
+    with pytest.raises(base.ElementNotFound, match="out of range"):
+        drv.choose_files({"id": "dup", "index": 2}, _FILES)

@@ -1356,12 +1356,22 @@ class PlaywrightDriver:
             # `resolve_unique` collapses candidates with identical content, which suits a duplicated
             # XCUITest registration but not here: two hidden inputs share an empty frame and value.
             # The query never lists a node twice, so every extra match is a distinct input.
-            if "index" not in sel and len(base.find_all(elements, sel)) > 1:
+            matches = base.find_all(elements, sel)
+            pick = sel.get("index")
+            if pick is None and len(matches) > 1:
                 raise base.AmbiguousSelector(
-                    f"{base.AMBIGUOUS_MATCH_MARKER} file inputs for {sel!r}"
+                    f"{len(matches)} {base.AMBIGUOUS_MATCH_MARKER} file inputs for {sel!r}; "
+                    "add `index` to disambiguate"
                 )
-            el = base.resolve_unique(elements, sel)
-            # resolve_unique hands back one of the snapshot's own dicts, so identity finds its record.
+            if pick is None:
+                el = base.resolve_unique(elements, sel)
+            elif -len(matches) <= pick < len(matches):
+                el = matches[pick]
+            else:
+                raise base.ElementNotFound(
+                    f"chooseFiles: index {pick} is out of range for {len(matches)} file inputs"
+                )
+            # `el` is one of the snapshot's own dicts, so identity finds its record.
             chosen = next(r for e, r in zip(elements, records, strict=True) if e is el)
         if len(files) > 1 and not chosen.get("multiple"):
             raise base.SelectorError(
