@@ -9,6 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0540") |
+| 実装 PR | [#2779](https://github.com/bajutsu-e2e/bajutsu/pull/2779) |
 | トピック | 検証とカバレッジ |
 <!-- /BE-METADATA -->
 
@@ -243,6 +244,16 @@ assertion はメモリ上の保存した列だけを読むので、同じ列か�
 - [x] `streamEvents` assertion を加える。
 - [x] `saveEventData` を加える。
 - [x] シナリオのドキュメントを英語と日本語で更新し、ローカルの SSE サーバーを使うデモを加える。
+
+ログ：
+
+- 2026-12-06 — 6つの単位をまとめて実装した（[#2779](https://github.com/bajutsu-e2e/bajutsu/pull/2779)）。
+  - 読み取りは、デーモンスレッドがキューへ送る形にした。
+  - これにより、ソケットのタイムアウトではなくステップ自身が、すべての期限とキャンセルの確認を持つ。
+  - 提案が挙げていなかった `requestTimeout` も、`stream` との併用を拒む。
+  - 理由は、`stream.timeout` がステップ全体をすでに制限するため。
+  - ステータスかメディアタイプで拒んだストリームは、何も保存しない。
+  - 読み取りの途中で失敗した場合は、届いた分を残す。
 
 ## 参考
 

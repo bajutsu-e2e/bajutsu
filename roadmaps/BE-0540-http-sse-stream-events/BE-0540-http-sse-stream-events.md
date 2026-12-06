@@ -9,6 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0540") |
+| Implementing PR | [#2779](https://github.com/bajutsu-e2e/bajutsu/pull/2779) |
 | Topic | Verification & coverage |
 <!-- /BE-METADATA -->
 
@@ -296,6 +297,16 @@ that each test fails when someone breaks the behavior it covers.
 - [x] Add the `streamEvents` assertion.
 - [x] Add `saveEventData`.
 - [x] Update the scenario docs in both languages, and add a demo with a local SSE server.
+
+Log:
+
+- 2026-12-06 — All six units landed together ([#2779](https://github.com/bajutsu-e2e/bajutsu/pull/2779)).
+  - The reader runs on a daemon thread that feeds a queue.
+  - The step thus owns every deadline and the cancel check, not a socket timeout.
+  - `requestTimeout` is also refused beside `stream`, which the proposal did not list.
+  - The reason: `stream.timeout` already bounds the whole step.
+  - A stream refused on status or media type saves no list.
+  - A stream that fails mid-read keeps the events that arrived.
 
 ## References
 
