@@ -24,10 +24,12 @@ from bajutsu.common.assertions.network import (
     request_label,
 )
 from bajutsu.common.assertions.schema import _eval_response_schema
+from bajutsu.common.assertions.stream_events_eval import eval_stream_events
 from bajutsu.common.assertions.var_eval import eval_var
 from bajutsu.common.assertions.visual import _eval_visual
 from bajutsu.common.drivers import base
 from bajutsu.common.evidence.network import NetworkExchange
+from bajutsu.common.evidence.stream_events import current_streams
 from bajutsu.common.scenario import (
     ASSERTION_KINDS,
     Assertion,
@@ -466,6 +468,14 @@ def _do_var(
 ) -> AssertionResult:
     assert a.var is not None
     return eval_var(a.var, ctx.vars)
+
+
+@_evaluator("stream_events")
+def _do_stream_events(
+    a: Assertion, _el: list[base.Element], _e: list[NetworkExchange], _c: EvalContext
+) -> AssertionResult:
+    assert a.stream_events is not None
+    return eval_stream_events(a.stream_events, current_streams())
 
 
 @_evaluator("attribute")

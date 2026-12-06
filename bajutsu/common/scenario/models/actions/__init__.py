@@ -27,6 +27,7 @@ from .handle_system_alert import _SYSTEM_ALERT_SEL_FIELDS as _SYSTEM_ALERT_SEL_F
 from .handle_system_alert import HandleSystemAlert
 from .http_condition import HttpCondition, HttpJsonCondition
 from .http_request import HttpRequest, MultipartPart
+from .http_stream import HttpStream
 from .install_app import InstallApp
 from .long_press import LongPress
 from .manual import Manual
@@ -87,6 +88,7 @@ __all__ = [
     "HttpCondition",
     "HttpJsonCondition",
     "HttpRequest",
+    "HttpStream",
     "InstallApp",
     "LongPress",
     "Manual",

@@ -139,6 +139,7 @@ def test_assertion_kinds_derived_from_model() -> None:
         "visual",
         "clipboard",
         "var",
+        "stream_events",
         "attribute",
         "golden",
     )

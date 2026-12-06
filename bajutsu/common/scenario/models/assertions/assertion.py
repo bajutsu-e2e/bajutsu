@@ -17,6 +17,7 @@ from .exists import Exists
 from .golden_match import GoldenMatch
 from .request_match import RequestMatch
 from .response_schema_match import ResponseSchemaMatch
+from .stream_events_match import StreamEventsMatch
 from .text_match import TextMatch
 from .var_match import VarMatch
 from .visual_match import VisualMatch
@@ -42,6 +43,8 @@ class Assertion(_Model):
     clipboard: ClipboardMatch | None = None
     # Reads a variable an earlier step wrote (BE-0541), so it needs no device or tree.
     var: VarMatch | None = None
+    # Reads the events an `http` step's `stream` block saved (BE-0540); no device or tree either.
+    stream_events: StreamEventsMatch | None = Field(default=None, alias="streamEvents")
     # Web only (BE-0466): read on demand through `Driver.read_attributes`, gated by `elementAttribute`.
     attribute: AttributeMatch | None = None
     golden: GoldenMatch | None = None

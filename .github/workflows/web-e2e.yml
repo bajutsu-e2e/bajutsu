@@ -116,6 +116,10 @@ jobs:
       - name: Web smoke (demos/web)
         run: make -C demos/web e2e
 
+      # An `http` step reads a local Server-Sent Events chat API and asserts on its events (BE-0540).
+      - name: Web stream (demos/web)
+        run: make -C demos/web e2e-stream
+
       # A page with no `data-testid`, addressed through `driver.idAttributes` (BE-0543), plus the
       # negative twin that must fail without the key.
       - name: Web id attributes (demos/web)

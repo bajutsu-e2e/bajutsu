@@ -98,6 +98,7 @@ graph LR
   AS -->|count| CM["CountMatch"]
   AS -->|"request·requestSequence·<br/>responseSchema"| RM
   AS -->|event| EM["EventMatch"]
+  AS -->|streamEvents| SEM["StreamEventsMatch"]
   TM --> SEL
   CM --> SEL
 
@@ -287,7 +288,7 @@ Action    ::=
   | { relaunch:    { env?: map(string,string), args?: list(string) } }
   | { setLocation: { lat: number, lon: number } }
   | { push:        { payload: map(string,any) } }          # APNs payload, e.g. {aps:{alert:"…"}}; needs an `aps` object, `aps.alert` a string or {title?: string, body?: string}, at most 4,096 bytes of default json.dumps text (BE-0498)
-  | { http:        { method?: string, url: string, headers?: map(string,string), body?: string, status?: integer | list(integer), timeout?: number, until?: HttpCondition, failOn?: HttpCondition, interval?: number, requestTimeout?: number, saveBody?: string, saveStatus?: string } }  # method default GET; saveBody / saveStatus → vars.<name>; status is one code or a non-empty list of acceptable codes, each 100 to 599 (BE-0541); timeout repeats the request until status or until (BE-0515, BE-0534); HttpCondition is { bodyMatches: string } | { json: { path: string, equals | in | matches } }; interval 0.5 to 60 and requestTimeout 1 to 300, in seconds
+  | { http:        { method?: string, url: string, headers?: map(string,string), body?: string, status?: integer | list(integer), timeout?: number, until?: HttpCondition, failOn?: HttpCondition, interval?: number, requestTimeout?: number, saveBody?: string, saveStatus?: string, stream?: HttpStream, saveEvents?: string, saveEventData?: SaveEventData } }  # method default GET; saveBody / saveStatus → vars.<name>; status is one code or a non-empty list of acceptable codes, each 100 to 599 (BE-0541); timeout repeats the request until status or until (BE-0515, BE-0534); HttpCondition is { bodyMatches: string } | { json: { path: string, equals | in | matches } }; interval 0.5 to 60 and requestTimeout 1 to 300, in seconds; HttpStream is { kind: "sse", timeout: number, idleTimeout?: number, until?: { event?: string, data?: string }, maxEvents?: integer, maxBytes?: integer } and SaveEventData is { event: string, which: "first" | "last", var: string } (BE-0540)
   | { totp:        { secret: string, into?: { var: string }, name?: string, minRemaining?: integer } }  # RFC 6238 OTP → vars.<var> (secret is base32); name registers the secret for `otp` (into and/or name required); minRemaining 1–30 (needs into): wait for the next 30s window when fewer seconds are left (BE-0474)
   | { otp:         { from: string, into: { var: string }, minRemaining?: integer } }  # current code of the generator a totp step registered as `from` → vars.<var>; minRemaining as for totp
   | { email:       { match: { to?: string, subject?: string, subjectMatches?: string }, extract: { var: string, bodyMatches: string }, timeout: number } }  # poll mailbox → vars.<var>
@@ -413,6 +414,7 @@ Assertion ::=
   | { visual:   <VisualMatch> }
   | { clipboard: <ClipboardMatch> }   # read-back of the device clipboard (simctl pbpaste; BajutsuAndroid on Android)
   | { var:      <VarMatch> }         # the text of a variable an earlier step wrote; needs no device (BE-0541)
+  | { streamEvents: <StreamEventsMatch> }   # the events an http step's stream block saved; needs no device (BE-0540)
   | { attribute: <AttributeMatch> }   # an HTML attribute of one element, read on demand (web only; BE-0466)
   | { golden:   <GoldenMatch> }       # compare the live element tree to a recorded golden file (BE-0006)
 
@@ -422,6 +424,8 @@ CountOp    ::= ( {equals:integer} | {atLeast:integer} | {atMost:integer} )   # a
 VarMatch ::= { name: string } & ≥1 of ( {contains:list(string)} | {excludes:list(string)} | {matches:string} | {json:<VarJson>} )
              & { normalize?: "none" | "casefold" | "nfkc" | list("nfkc" | "casefold") }   # nfkc runs first; normalize alone checks nothing
 VarJson  ::= { path: string } & ( {equals:scalar} | {exists:true} | {notExists:true} | {matches:string} )   # exactly one; equals is never null
+StreamEventsMatch ::= { from: string } & ≥1 of ( {include:list(string)} | {exclude:list(string)} | {order:list(string)} | {count:<CountOp>} | {monotonic:string} )
+                      & { name?: string }   # name scopes count / monotonic; monotonic is a parseJson path
 
 ClipboardMatch ::= ( {equals:string} | {matches:string} )   # exactly one; matches is a regex
 AttributeMatch ::= { sel: <Selector>, name: string }   # name: a valid HTML attribute name, never lowercased
@@ -548,6 +552,8 @@ error. The table is the **authoritative list of "exactly one", "at least one", a
 | `EventMatch` (`event`) | **≥ 1** of `method`/`url`/`urlMatches`/`path`/`pathMatches`/`query`/`body` | `scenario/models/assertions.py` |
 | `Parallel` | **2–32** `steps`, each an `http` step with no modifier besides `name` / `from`, no `status`, and no `timeout`; no two saves naming one variable; `statusCounts`, when set, sums to the number of steps (BE-0522) | `scenario/models/steps/parallel.py` |
 | `HttpRequest` | `saveStatus` and `saveBody` name different variables (BE-0522) | `scenario/models/actions/http_request.py` |
+| `HttpRequest.stream` | `timeout` required; refuses `timeout` / `requestTimeout` / `saveBody` on the step and a `status` outside 2xx; `until` needs `event` or `data`; `saveEvents` / `saveEventData` need `stream`; `saveEventData.which` required; refused inside `parallel`; two visible steps may not save one `saveEvents` name outside an `if`'s two branches (BE-0540) | `scenario/models/actions/http_stream.py` |
+| `StreamEventsMatch` (`streamEvents`) | `from` plus **≥ 1** of `include` / `exclude` / `order` / `count` / `monotonic`; lists non-empty; `name` only with `count` or `monotonic` | `scenario/models/assertions/stream_events_match.py` |
 | `CountOp` (`event.count`) | **exactly one** of `equals` / `atLeast` / `atMost` | `scenario/models/assertions.py` |
 | `Assertion.requestSequence` | **≥ 1** item | `scenario/models/assertions.py` |
 | `Trigger` (`capturePolicy[].on`) | **exactly one** of `action` / `event` / `result`; `idMatches` only **with** `action` | `scenario/models/evidence.py` |

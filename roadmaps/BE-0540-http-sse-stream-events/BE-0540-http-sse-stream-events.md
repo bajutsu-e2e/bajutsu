@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0540](BE-0540-http-sse-stream-events.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0540") |
 | Topic | Verification & coverage |
 <!-- /BE-METADATA -->
@@ -287,12 +287,15 @@ that each test fails when someone breaks the behavior it covers.
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Measure what the web collector holds for an open and a closed stream. Record the result here.
-- [ ] Add the `stream` block, its load-time checks, and the SSE reader with its caps.
-- [ ] Add `saveEvents` with its duplicate-name checks, and write `events.json` through masking. Include steps that fail.
-- [ ] Add the `streamEvents` assertion.
-- [ ] Add `saveEventData`.
-- [ ] Update the scenario docs in both languages, and add a demo with a local SSE server.
+- [x] Measure what the web collector holds for an open and a closed stream. Record the result here.
+  - An `EventSource` that never closes leaves no exchange in `network.json`.
+  - A stream that closes leaves one exchange. Its body holds every event as raw text, with no per-event arrival time.
+  - The page's own traffic thus cannot replace the `http` step's reader. A later item can still run `streamEvents` over a closed stream's body.
+- [x] Add the `stream` block, its load-time checks, and the SSE reader with its caps.
+- [x] Add `saveEvents` with its duplicate-name checks, and write `events.json` through masking. Include steps that fail.
+- [x] Add the `streamEvents` assertion.
+- [x] Add `saveEventData`.
+- [x] Update the scenario docs in both languages, and add a demo with a local SSE server.
 
 ## References
 

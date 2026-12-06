@@ -36,6 +36,7 @@ from bajutsu.common.evidence.patterns import (
     EXCHANGES,
     RUN_DOCUMENT,
     SCREEN_MAP,
+    STREAM_EVENTS,
     Scope,
 )
 from bajutsu.common.evidence.redaction import Redactor, mask_credential_shapes
@@ -133,6 +134,25 @@ class RunArtifactWriter:
             for e in exchanges
         ]
         return self._write_json(name, masked)
+
+    def write_stream_events(self, name: str, lists: dict[str, dict[str, Any]]) -> Path:
+        """Write a scenario's saved event lists, masked like a network exchange's body (BE-0540).
+
+        Each event's name, `id`, and `data` pass through the free-text scrub an exchange body gets,
+        then the rule pass; the lists in memory stay unmasked for the assertions that read them.
+        """
+        masked: dict[str, dict[str, Any]] = {}
+        for key, entry in lists.items():
+            events = [
+                {
+                    k: self._redactor.redact_text(v) if isinstance(v, str) else v
+                    for k, v in event.items()
+                }
+                for event in entry.get("events", [])
+            ]
+            # A name can interpolate `${...}`, so it is scrubbed like the text it labels.
+            masked[self._redactor.redact_text(key)] = {**entry, "events": events}
+        return self._write_json(name, self._redactor.mask_tree(masked, STREAM_EVENTS))
 
     def write_screen_map(self, name: str, screen_map: dict[str, Any]) -> Path:
         """Write a crawl's screen map, masking the input values its actions carry.
