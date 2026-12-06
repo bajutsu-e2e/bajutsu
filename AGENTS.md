@@ -27,7 +27,14 @@ Do these steps in order before the first edit, every session, with no step skipp
    the in-repo part (hooks and `uv sync`) for you, but never edits your shell rc, so run
    `make setup` yourself anyway.
 3. **Start from the latest `main`.** Run `git fetch origin && git rebase origin/main`.
-4. **Find before you read.** Locate files with the commands in [Find it before you read
+4. **Move to a cloud session when the task fits.** Run the
+   [`cloud-fit`](.apm/skills/cloud-fit/SKILL.md) skill before the first edit and again when the
+   scope grows. Its criteria decide the side: Python core, Playwright web, docs, roadmap, and PR
+   work belong in a Claude cloud session. macOS, Simulator, device, and local-file work stays
+   local. When this session is local and the criteria say the task fits the cloud, ask the user
+   once, and on a yes commit, push, and move the session with `move_to_cloud`. Never move without a
+   yes, and never ask again after a no.
+5. **Find before you read.** Locate files with the commands in [Find it before you read
    it](#find-it-before-you-read-it), then read only the range you need.
 
 Install nothing else unless the task needs it:
@@ -36,8 +43,9 @@ Install nothing else unless the task needs it:
   [`.env.example`](.env.example) to `.env`, which is gitignored.
 - On-device iOS E2E needs `make deps` and macOS. It is not part of the gate, so never block core
   work on it.
-- `gitleaks` and `actionlint` are optional locally (`brew bundle` installs `gitleaks`). `make`
-  skips their steps with a notice, and CI always runs them.
+- `gitleaks` and `actionlint` are required. `make setup` and the Claude Code SessionStart hook run
+  `make lint-tools`, which installs whichever is missing. Their gate steps and the commit hooks
+  fail when a tool is absent instead of skipping.
 
 ## Prime directives (do not violate)
 
@@ -94,6 +102,13 @@ are listed in the `check:` target of the [`Makefile`](Makefile), and each runs a
   `git config --worktree` when a single worktree needs one.
 - **Right-size the model.** Implementation, refactoring, and design need a capable model at high
   effort. Mechanical chores downshift. Skills set a default `model:` in their frontmatter.
+- **Move a cloud session local only when it must.** A cloud session (`CLAUDE_CODE_REMOTE=true`)
+  stays in the cloud while the remaining work is `make check`, tests, docs, review, CI fixes, or
+  headless web work. It moves when the remaining work needs the user's Mac: iOS Simulator or
+  `xcodebuild`, an Android device, an absent `ANTHROPIC_API_KEY` for an AI path, or a step the
+  user must watch or sign in to. Then push a clean branch and hand off with the
+  [`local-fit`](.apm/skills/local-fit/SKILL.md) skill, which holds the full criteria.
+  Only the user can run `claude --teleport`, so stop after the hand-off note.
 - **Launch the web UI with `make serve`**, never `bajutsu serve` directly. Pass flags through
   `ARGS`, e.g. `make serve ARGS="--config demos/showcase/showcase.config.yaml --port 8766"`.
 

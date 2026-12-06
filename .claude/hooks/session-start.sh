@@ -1,13 +1,16 @@
 #!/bin/bash
 # SessionStart hook for Claude Code.
 #
-# Two independent jobs:
+# Three independent jobs:
 #   1. Ensure the official `pr-review-toolkit` plugin is installed. The implement-be skill's step-6
 #      review pass launches its agents.
 #   2. Wire the git hooks and sync the venv, the in-repo half of the `make setup` that AGENTS.md
 #      requires at session start, so local, worktree, and web sessions all start from the same
 #      state. The other half, the `--no-verify` shell guard, edits the user's shell rc outside the
 #      repository, so it stays with the explicit `make setup` the contributor runs.
+#   3. Install gitleaks and actionlint when absent. This one does touch state outside the
+#      repository (a binary in /usr/local/bin or ~/.local/bin, or a `brew install`), which the
+#      gate needs and a cloud session starts without. It installs tools only and never edits a rc.
 #
 # This hook must never abort a session: every step is best-effort, and project-dir discovery skips
 # cleanly when it can't be determined. Progress goes to stderr to keep the agent's context (stdout)
@@ -40,5 +43,9 @@ fi
 log "make hooks && uv sync --group dev"
 make hooks >&2 || log "make hooks failed (non-fatal) — run 'make setup' by hand before editing"
 uv sync --group dev >&2 || log "uv sync failed (non-fatal) — run 'make setup' by hand before editing"
+
+# gitleaks and actionlint are not uv-installable and the gate fails without them, so a fresh cloud
+# session or worktree installs them here. Best-effort: a failure surfaces again at `make check`.
+./scripts/install-lint-tools.sh >&2 || log "install-lint-tools failed (non-fatal) — run 'make lint-tools' by hand"
 
 log "ready — run 'make check' before calling a change done"

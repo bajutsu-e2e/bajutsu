@@ -170,9 +170,12 @@ gitleaks はこのファイルを普通の追跡対象ファイルとして直�
 - Anthropic の API キーまたは OAuth トークン
 - `deploy/self-host/` の実際のデプロイ時シークレットである `BAJUTSU_SERVE_TOKEN` と `GRAFANA_ADMIN_PASSWORD`
 
-`gitleaks` が未インストールのときは、すべて緩やかに縮退します。
-フックと（後述の）`make lint-secrets` は、コミットやゲートをブロックせず、通知だけを出してスキップします。
-インストールは `brew install gitleaks`（macOS。[`Brewfile`](../../Brewfile) にも記載）か、[リリースバイナリ](https://github.com/gitleaks/gitleaks/releases)から行えます。
+`gitleaks` が未インストールのときは、何もスキップせずに失敗します。
+フックと（後述の）`make lint-secrets` は、`make lint-tools` を案内して終了します。
+走らないことで通るスキャンは、何も保証しないからです。
+このターゲットは [`scripts/install-lint-tools.sh`](../../scripts/install-lint-tools.sh) を実行し、gitleaks と actionlint を入れます。
+macOS では Homebrew から入れます。Linux（x86_64 と arm64）では、CI と同じ固定リリースを取得し、sha256 で検証して入れます。
+`make setup` と Claude Code の SessionStart フックも同じスクリプトを実行するので、新しいワークツリーやクラウドセッションで手作業は要りません。
 
 パターンには一致するもののシークレットではない文字列があるときは、パターン自体を緩めないでください。
 そのような文字列の例は、フィクスチャ、ドキュメント中のプレースホルダー、シェル変数の参照です。
@@ -359,7 +362,7 @@ git が見ているファイルだけを写した一時ツリーを監査しま�
 その差分は破棄してかまいません。
 
 `make lint-skills` は、どちらの向きのずれも捕まえます。配備先を手で書き換えた場合と、ソースを編集して
-`make skills` を忘れた場合の両方です。`lint-actions` や `lint-secrets` と違って、この段には**スキップの
+`make skills` を忘れた場合の両方です。この段には**スキップの
 分岐がありません**。`apm-cli` は、[`pyproject.toml`](../../pyproject.toml) で版を固定した `dev` の依存です。
 `uv sync --group dev` がどのクローンにも入れるので、走らないことで通ってしまう余地がないからです。
 固定は下限ではなく厳密な指定で、`uv.lock` にも記録されます。したがって `apm.lock.yaml` を書き出す版は、手元でも CI でも同じです。

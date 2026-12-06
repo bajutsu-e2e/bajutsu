@@ -417,6 +417,39 @@ def test_fetch_source_asks_for_the_direct_tree_read_only_when_opted_in(
         server.shutdown()
 
 
+def test_fetch_source_cuts_the_idle_waits_only_for_the_exact_diagnostic_value(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # BE-0537 unit 1: `idle=0` is a stage-baseline diagnostic. Anything but `0` leaves the bare path.
+    port, server = _serve_once()
+    try:
+        monkeypatch.delenv(adb_resident.IDLE_WAIT_ENV, raising=False)
+        adb_resident.fetch_source(port)
+        assert _SourceHandler.last_source_path == "/source?budgetMs=3500"
+        monkeypatch.setenv(adb_resident.IDLE_WAIT_ENV, "1")
+        adb_resident.fetch_source(port)
+        assert _SourceHandler.last_source_path == "/source?budgetMs=3500"
+        monkeypatch.setenv(adb_resident.IDLE_WAIT_ENV, "0")
+        adb_resident.fetch_source(port)
+        assert _SourceHandler.last_source_path == "/source?budgetMs=3500&idle=0"
+    finally:
+        server.shutdown()
+
+
+def test_act_forwards_the_idle_diagnostic_only_when_asked(monkeypatch: pytest.MonkeyPatch) -> None:
+    port, server = _serve_once()
+    _SourceHandler.act_status = 200
+    try:
+        monkeypatch.delenv(adb_resident.IDLE_WAIT_ENV, raising=False)
+        adb_resident.act(port, _act_request())
+        assert "idle=" not in (_SourceHandler.last_act_path or "")
+        monkeypatch.setenv(adb_resident.IDLE_WAIT_ENV, "0")
+        adb_resident.act(port, _act_request())
+        assert "idle=0" in (_SourceHandler.last_act_path or "")
+    finally:
+        server.shutdown()
+
+
 def test_act_asks_for_the_direct_tree_read_only_when_opted_in(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

@@ -239,6 +239,31 @@ make step-bench ARGS="... --variant dump= --variant traverse=BAJUTSU_ADB_TREE_RE
 
 `setup` や `cleanup` のフックも、ステップを 0 から番号づけします。トレースにはフェーズの情報がないため、フックのステップのドライバ時間は、同じ番号と種類のメインのステップに加算されます。そのため、ドライバの値がすぐ隣のステップの所要時間より大きく見えることがあります。フックを持つターゲットでは、ドライバの表を比べるときに注意してください。
 
+### Android の読み取りを段階ごとに分ける
+
+Android の常駐サーバーは、ツリーの読み取りを複数の段階に分けて処理します。step-bench の表が測るのは呼び出し全体の時間です。段階ごとの時間は、2つの環境変数と1つのスクリプトで確認できます（[BE-0537](../../roadmaps/BE-0537-android-direct-tree-read/BE-0537-android-direct-tree-read-ja.md)）。どれも診断用で、`run` の判定経路には入りません。
+
+| 環境変数 | 値 | 効果 |
+|---|---|---|
+| `BAJUTSU_ADB_TREE_READ` | `traverse` | サーバーが `dumpWindowHierarchy` を呼ばず、アクセシビリティノードを直接たどる |
+| `BAJUTSU_ADB_IDLE_WAIT` | `0` | サーバーが読み取りの idle 待ちをすべて 0 にし、`dumpWindowHierarchy` はそのまま使う |
+
+これ以外の値では、リクエストは変わりません。dump の間の待ちは、後述の lap 表で `idle` に計上されます。`dumpWindowHierarchy` が内部で実行する2回の待ちは `dump` の各行に入り、この切り替えはそれも 0 にします。
+
+2つの変種の `idle` と `dump` の行を比べるのは、両方の settle が同じ回数の dump で閉じたときに限ります。`dump` の行は1つのリクエストの dump をすべて合計するため、回数が違うと、その差に走査1回分が加わります。`n` 列では、この違いは読み取れません。生のログの各行で、`dump=` の lap の数を数えてください。呼び出し全体の中央値どうしの差も、同じ理由で使えません。dump の間に idle 待ちがないと、settle が閉じるまでの dump の回数が変わりうるためです。
+
+サーバーは、リクエストごとに1行を logcat のタグ `BajutsuResidentServer` で記録します。`scripts/resident_laps.py` はそのログを読み、リクエストの種類ごとに、段階ごとの中央値と 90 パーセンタイルを、その段階を記録したリクエストの数 `n` とともに表示します。
+
+```bash
+adb -s <serial> logcat -c
+make step-bench ARGS="... --warmup 0 --variant idle0=BAJUTSU_ADB_IDLE_WAIT=0"
+adb -s <serial> logcat -d -s BajutsuResidentServer:D | uv run python scripts/resident_laps.py
+```
+
+出力は、`source` や `act` などの種類ごとの表で、段階ごとに1行です。1つのリクエストの中で繰り返す段階（settle の2回の dump など）は合計します。サーバーが条件つきで記録する段階は、`n` がリクエスト数を下回ると、値が低く出ます。`postdate` は、マークを持つ読み取りでだけ実行します。settle は `drop` か `dropFailed` の一方だけを記録します。
+
+ログに変種の名前は残らないため、変種ごとに別々に実行し、間にログを消してください。`--warmup 0` を指定します。lap のスクリプトにはウォームアップの回を除く手段がなく、step-bench は自分の表からそれを除くためです。
+
 ## `doctor`
 
 **実行可能ゲート**と、現在画面の **規約充足度スコア**（AI 非依存。[configuration](configuration.md#doctor規約充足度スコア)）。

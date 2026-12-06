@@ -18,12 +18,12 @@
 #   - A change to .gitleaks.toml widens a local run to every tracked file, because new or removed
 #     rules and allowlists can change the verdict on files nobody touched.
 #
-# Skips with a notice when gitleaks is not installed (CI installs it), like lint-actions.
+# Fails when gitleaks is not installed, so the scan cannot pass by not running.
 set -euo pipefail
 
 if ! command -v gitleaks >/dev/null 2>&1; then
-	echo "lint-secrets: gitleaks not installed — skipping (CI enforces it); see docs/ai-development.md"
-	exit 0
+	echo "lint-secrets: gitleaks not installed — run 'make lint-tools'" >&2
+	exit 1
 fi
 
 # git exports its own location into hooks; this runs from `make check` inside the pre-push hook.

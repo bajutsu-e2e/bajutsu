@@ -278,6 +278,48 @@ carries no phase. Driver time from such a step adds to the main step with the sa
 A driver figure can then read larger than the step duration beside it. Compare the driver tables of
 a target with these phases with care.
 
+### Splitting an Android read by stage
+
+The resident server on Android answers each tree read in stages. The step-bench tables time whole
+calls. Two switches and one script show where a read spends its time
+([BE-0537](../roadmaps/BE-0537-android-direct-tree-read/BE-0537-android-direct-tree-read.md)).
+Each one is diagnostic. None sits on the `run` verdict path.
+
+| Variable | Value | Effect |
+|---|---|---|
+| `BAJUTSU_ADB_TREE_READ` | `traverse` | The server walks the accessibility nodes instead of calling `dumpWindowHierarchy` |
+| `BAJUTSU_ADB_IDLE_WAIT` | `0` | The server cuts every idle wait of a read to nothing and keeps `dumpWindowHierarchy` |
+
+Any other value leaves the request unchanged. The waits between dumps count as `idle` in the lap
+table below. The two waits that `dumpWindowHierarchy` runs inside itself land in each `dump` row.
+The switch cuts those too.
+
+Two variants' `idle` and `dump` rows compare when both settles closed after the same number of
+dumps. A `dump` row sums every dump of a request.
+A differing count adds a whole walk to the difference.
+The `n` column cannot show a differing count. Count the dump laps on each line of the raw log
+instead. The same caution rules out the difference of two whole-call medians. With no idle wait
+between its dumps, the settle can close after a different number of dumps.
+
+The server logs one line per request under the logcat tag `BajutsuResidentServer`.
+`scripts/resident_laps.py` reads that log. For each request label, it prints the median and the
+90th percentile of every stage. It adds `n`, the number of requests that recorded the stage.
+
+```bash
+adb -s <serial> logcat -c
+make step-bench ARGS="... --warmup 0 --variant idle0=BAJUTSU_ADB_IDLE_WAIT=0"
+adb -s <serial> logcat -d -s BajutsuResidentServer:D | uv run python scripts/resident_laps.py
+```
+
+The output is one table for each label, such as `source` or `act`, with one row for each stage. A stage that
+repeats inside a request, such as the two settle dumps, adds up. A stage that the server laps
+sometimes reads low when its `n` is below the request count. The `postdate` stage runs for a read
+that carries a mark and for no other. A settle records `drop` or `dropFailed`, never both.
+
+Run each variant on its own. Clear the log between them, since the log does not name the variant.
+Pass `--warmup 0`. Step-bench leaves the warm-up repetitions out of its own tables. The lap
+script cannot drop them.
+
 ## `doctor`
 
 A **runnability gate** plus the **convention score** for the current screen (AI-independent;

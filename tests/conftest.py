@@ -98,6 +98,10 @@ def _fresh_clone_resident_gate(monkeypatch: pytest.MonkeyPatch) -> None:
     # A developer's own Redis URL would switch every queue-backed state to the Redis log bus, which
     # needs the redis package the gate does not install (BE-0449).
     monkeypatch.delenv("BAJUTSU_REDIS_URL", raising=False)
+    # The two A/B read switches (BE-0537) change the request path, so an operator who exported one to
+    # take a baseline would turn every exact-path assertion red. The tests that cover a switch set it.
+    monkeypatch.delenv("BAJUTSU_ADB_TREE_READ", raising=False)
+    monkeypatch.delenv("BAJUTSU_ADB_IDLE_WAIT", raising=False)
     # Only the gate's ambient, argument-less call is answered "not built"; an explicit-path call (the
     # function's own test) keeps the real logic, since the paths it asks about are its own fixtures.
     # Positional and keyword paths both forward, so naming them cannot silently land in the stub.
