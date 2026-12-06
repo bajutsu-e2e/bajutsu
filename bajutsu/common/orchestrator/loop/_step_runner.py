@@ -1218,6 +1218,8 @@ class _StepRunner:
         system_alert_taps: list[str] = []
         # Non-fatal notes the step's body left for the report, e.g. a `totp` wall-clock jump (BE-0474).
         step_warnings: list[str] = []
+        # Evidence writes the step body queued until its secrets are registered (BE-0524).
+        deferred_writes: list[Callable[[], None]] = []
         # The title its prompt must show, so the step never taps a look-alike prompt (Local Network
         # shares notifications' buttons) and the guard stays free to answer that one.
         system_alert_title = self._system_alert_title(step)
@@ -1274,6 +1276,7 @@ class _StepRunner:
                     actuation_mark=self._actuation_mark(),
                     sink=self.cfg.sink,
                     artifacts=outcome.artifacts,
+                    deferred_writes=deferred_writes,
                 )
 
             # Push the interruption monitor this step's own declared alert for the
@@ -1327,6 +1330,7 @@ class _StepRunner:
                     actuation_mark=self._actuation_mark(),
                     sink=self.cfg.sink,
                     artifacts=outcome.artifacts,
+                    deferred_writes=deferred_writes,
                 )
                 if guard is not None and guard.failure is not None:
                     # A mid-wait recovery failure is a decided outcome — fail on it now rather than
@@ -1633,6 +1637,11 @@ class _StepRunner:
                 record_websocket_secret(
                     step.websocket, self.state.bindings, self.state.derived, completed=outcome.ok
                 )
+            # The evidence file is written only now, so it is masked with the token just registered.
+            # A cancelled run unwinds past this and writes none, which fails closed.
+            for write in deferred_writes:
+                write()
+            deferred_writes.clear()
             if step.http is not None:
                 record_http_secret(
                     step.http,

@@ -404,6 +404,25 @@ def test_the_run_loop_writes_the_evidence_file_masked_before_the_cut(tmp_path: P
     assert "ws/step0/websocket-0.json" in names
 
 
+def test_a_token_the_peer_returns_is_masked_in_the_steps_own_evidence(tmp_path: Path) -> None:
+    # Plain words, so the repository's own secret scan stays quiet.
+    credential, received = "fixture-credential-value", "fixture-received-value"
+    reply = json.dumps({"type": "ready", "session": received})
+    with _serve(lambda c: c.send(reply)) as url:
+        scenario = _loop_scenario(
+            url,
+            headers={"Authorization": "Bearer ${secrets.T}"},
+            until={"json": [{"path": "type", "equals": "ready"}]},
+            saveMatched="reply",
+        )
+        result = _run_loop(
+            tmp_path, scenario, bindings={"secrets.T": credential}, secrets=[credential]
+        )
+    assert result.ok
+    text = (tmp_path / "run" / "ws" / "step0" / "websocket-0.json").read_text()
+    assert credential not in text and received not in text
+
+
 def test_a_failing_step_still_writes_its_evidence(tmp_path: Path) -> None:
     with _serve(lambda c: c.send("nope")) as url:
         result = _run_loop(
@@ -590,6 +609,7 @@ def test_a_null_sink_records_nothing_and_the_step_still_passes() -> None:
 def test_no_recorder_without_a_sink_or_an_outcome_index() -> None:
     from bajutsu.common.orchestrator.loop._functions import _websocket_recorder
 
-    assert _websocket_recorder(None, [], "s", 0) is None
-    assert _websocket_recorder(object(), [], None, 0) is None  # type: ignore[arg-type]
-    assert _websocket_recorder(object(), [], "s", None) is None  # type: ignore[arg-type]
+    assert _websocket_recorder(None, [], "s", 0, []) is None
+    assert _websocket_recorder(object(), [], None, 0, []) is None  # type: ignore[arg-type]
+    assert _websocket_recorder(object(), [], "s", None, []) is None  # type: ignore[arg-type]
+    assert _websocket_recorder(object(), [], "s", 0, None) is None  # type: ignore[arg-type]
