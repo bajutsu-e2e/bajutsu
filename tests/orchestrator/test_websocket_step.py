@@ -604,6 +604,11 @@ def test_a_saved_value_past_the_byte_budget_is_still_a_masking_term() -> None:
     exchange: list[dict[str, Any]] = [{"direction": "received", "kind": "text", "payload": big}]
     wsh.record_websocket_secret(ws, exchange, {"vars.token": big}, derived, completed=True)
     assert derived.values == [big]
+    # A saved array past one frame's size is no term at all: it would be re-encoded on every call.
+    huge = "t" * (wsh.MAX_FRAME_BYTES + 1)
+    other = DerivedSecrets()
+    wsh.record_websocket_secret(ws, [], {"vars.token": huge}, other, completed=True)
+    assert other.values == [] and "token" in other.secret_vars
 
 
 def test_a_step_without_saves_marks_nothing() -> None:
