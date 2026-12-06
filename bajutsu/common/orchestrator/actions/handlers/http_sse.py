@@ -149,7 +149,7 @@ def media_type(headers: dict[str, str]) -> str:
 class StreamFailed(Exception):
     """The stream did not end as the step requires; the message says why, quoting no `data`.
 
-    ``kind`` names the reason in a word, for the step exchange's record.
+    ``kind`` names the reason in a word; no caller reads it today.
     """
 
     def __init__(self, message: str, kind: str) -> None:

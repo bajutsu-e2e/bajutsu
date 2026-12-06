@@ -3441,8 +3441,8 @@ skips the end marker that an `until` on `data` matched. It does not pass in thes
 - The value at the key is not a number.
 - The list holds no event to check, so a misspelled `name` cannot pass by matching nothing.
 
-A reason that does not pass names the position of the event at fault. That position matches the
-event's entry in `events.json`. An `order` check that does not pass names the first listed name with
+A check that does not pass names, in its reason, the position of the event at fault. That position
+matches the event's entry in `events.json`. An `order` check that does not pass names the first listed name with
 no match. A reason never quotes an event's `data`.
 A `from` name that no step saved fails the check.
 

@@ -541,7 +541,7 @@ MockResponse ::= { status?: integer, headers?: map(string,string), body?: string
 | `EventMatch`（`event`） | `method`/`url`/`urlMatches`/`path`/`pathMatches`/`query`/`body` の **1 つ以上** | `scenario/models/assertions.py` |
 | `Parallel` | `steps` は **2〜32** 個で、すべて `http` ステップ。子の修飾子は `name` / `from` だけで、`status` と `timeout` は不可。同じ変数への保存は不可。`statusCounts` を指定した場合は合計がステップ数と一致（BE-0522） | `scenario/models/steps/parallel.py` |
 | `HttpRequest` | `saveStatus` と `saveBody` は別の変数名（BE-0522） | `scenario/models/actions/http_request.py` |
-| `HttpRequest.stream` | `timeout` は必須。同じステップの `timeout` / `requestTimeout` / `saveBody` と 2xx 以外の `status` は不可。`until` は `event` か `data` が必要。`saveEvents` / `saveEventData` は `stream` が必要。`saveEventData.which` は必須。`parallel` の中では不可。`if` の 2 つの分岐に分かれる場合を除き、見えている 2 つのステップが同じ `saveEvents` の名前を使うことは不可（BE-0540） | `scenario/models/actions/http_stream.py` |
+| `HttpRequest.stream` | `timeout` は必須。同じステップの `timeout` / `requestTimeout` / `saveBody` と 2xx 以外の `status` は不可。`until` は `event` か `data` が必要。`saveEvents` / `saveEventData` は `stream` が必要。`saveEventData.which` は必須。`parallel` の中では不可。`if` の 2 つの分岐に分かれる場合を除き、見えている 2 つのステップが同じ `saveEvents` の名前を使うことは不可（BE-0540） | `scenario/models/actions/http_stream.py`, `actions/http_request.py`, `steps/parallel.py`, `scenario/_stream_names.py` |
 | `StreamEventsMatch`（`streamEvents`） | `from` と、`include` / `exclude` / `order` / `count` / `monotonic` の **1 つ以上**。リストは空でないこと。`name` は `count` か `monotonic` と併用する場合だけ | `scenario/models/assertions/stream_events_match.py` |
 | `CountOp`（`event.count`） | `equals` / `atLeast` / `atMost` の **ちょうど 1 つ** | `scenario/models/assertions.py` |
 | `Assertion.requestSequence` | **1 件以上** | `scenario/models/assertions.py` |
