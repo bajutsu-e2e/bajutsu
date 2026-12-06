@@ -245,6 +245,15 @@ class ResidentServerTest {
         paramOf(target, "budgetMs")?.toLongOrNull()?.coerceIn(0L, DEFAULT_WAIT_BUDGET_MS)
             ?: DEFAULT_WAIT_BUDGET_MS
 
+    /**
+     * The longest any one idle wait of this request may take: [IDLE_WAIT_MS], or 0 when the host sent
+     * `idle=0`. A diagnostic for the stage baseline of BE-0537 only: with it the same dump runs with
+     * its idle waits cut to nothing, which separates what the waits cost from what the walk costs.
+     * Nothing but the exact value `0` changes the cap, so a malformed one cannot lengthen a wait.
+     */
+    private fun idleCapOf(target: String): Long =
+        if (paramOf(target, "idle") == "0") 0L else IDLE_WAIT_MS
+
     /** What one [settled] call ended with: the last read, and whether two reads agreed on it. */
     private class Settle<T>(val value: T, val closed: Boolean)
 
@@ -265,6 +274,7 @@ class ResidentServerTest {
         private val label: String,
         private val device: UiDevice,
         private val budgetMs: Long,
+        private val idleCapMs: Long = IDLE_WAIT_MS,
     ) {
         private val startedAt = SystemClock.uptimeMillis()
         private val deadline = startedAt + budgetMs
@@ -277,7 +287,7 @@ class ResidentServerTest {
 
         /** One bounded idle wait. A cap per wait keeps the first from spending the whole budget. */
         fun awaitIdle() {
-            Configurator.getInstance().waitForIdleTimeout = minOf(IDLE_WAIT_MS, remaining())
+            Configurator.getInstance().waitForIdleTimeout = minOf(idleCapMs, remaining())
             device.waitForIdle()
             lap("idle")
         }
@@ -285,7 +295,7 @@ class ResidentServerTest {
         /** Bound the waits inside the next dump, sharing what is left between them. */
         fun capDumpWaits() {
             Configurator.getInstance().waitForIdleTimeout =
-                minOf(IDLE_WAIT_MS, remaining() / WAITS_PER_DUMP)
+                minOf(idleCapMs, remaining() / WAITS_PER_DUMP)
         }
 
         fun lap(stage: String) {
@@ -347,7 +357,7 @@ class ResidentServerTest {
             paramOf(target, it.first)
                 ?: return respond(out, BAD_REQUEST, TEXT, "no ${it.first}\n".bytes())
         }
-        val budget = WaitBudget("act", device, budgetOf(target))
+        val budget = WaitBudget("act", device, budgetOf(target), idleCapOf(target))
         budget.awaitIdle()
         sinceOf(target)?.let {
             readMark.awaitPostdate(it, POSTDATE_BUDGET_MS)
@@ -388,6 +398,7 @@ class ResidentServerTest {
         }
         respondLanded(
             out, device, readMark, injectedAt, paramOf(target, "tree") != "0", readsByTraversal(target),
+            idleCapOf(target),
         )
     }
 
@@ -1141,13 +1152,14 @@ class ResidentServerTest {
         injectedAt: Long,
         wantTree: Boolean,
         traverse: Boolean,
+        idleCapMs: Long = IDLE_WAIT_MS,
     ) {
         val published = publishHeader(readMark, injectedAt)
         if (published.isEmpty() || !wantTree) return respond(out, "200 OK", TEXT, "ok\n".bytes())
         // Snapshot before the settle, for the reason [respondSource] states at length: the mark must
         // never outrun the body it is stamped on, or a stale tree would certify as caught up.
         val mark = readMark.current()
-        val budget = WaitBudget("act tree", device, ACT_TREE_BUDGET_MS)
+        val budget = WaitBudget("act tree", device, ACT_TREE_BUDGET_MS, idleCapMs)
         val dump = settledDump(device, budget, traverse)
         budget.report()
         respond(
@@ -1301,7 +1313,7 @@ class ResidentServerTest {
         // dumpWindowHierarchy traverses every window, so this XML also carries the SystemUI status
         // bar (clock, wifi, battery, notification icons — 29 nodes) that the platform `uiautomator
         // dump` omits by scoping to the active window. `parse_hierarchy` parses the format unchanged.
-        val budget = WaitBudget("source", device, budgetOf(target))
+        val budget = WaitBudget("source", device, budgetOf(target), idleCapOf(target))
         budget.awaitIdle()
         if (since != null) {
             // The mark-anchored barrier (BE-0332 Unit 4): block until an accessibility event postdates

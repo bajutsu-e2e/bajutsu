@@ -278,6 +278,35 @@ carries no phase. Driver time from such a step adds to the main step with the sa
 A driver figure can then read larger than the step duration beside it. Compare the driver tables of
 a target with these phases with care.
 
+### Splitting an Android read by stage
+
+The resident server on Android answers each tree read in stages. The step-bench tables time whole
+calls. Two switches and one script show where a read spends its time
+([BE-0537](../roadmaps/BE-0537-android-direct-tree-read/BE-0537-android-direct-tree-read.md)).
+Each one is diagnostic. None sits on the `run` verdict path.
+
+| Variable | Value | Effect |
+|---|---|---|
+| `BAJUTSU_ADB_TREE_READ` | `traverse` | The server walks the accessibility nodes instead of calling `dumpWindowHierarchy` |
+| `BAJUTSU_ADB_IDLE_WAIT` | `0` | The server cuts every idle wait of a read to nothing and keeps `dumpWindowHierarchy` |
+
+Any other value leaves the request unchanged. Pair the second switch with the default read. The two
+medians then differ by the cost of the idle waits alone.
+
+The server logs one line per request under the logcat tag `BajutsuResidentServer`.
+`scripts/resident_laps.py` reads that log. For each request label, it prints the median and the
+90th percentile of every stage.
+
+```bash
+adb -s <serial> logcat -c
+make step-bench ARGS="... --variant idle0=BAJUTSU_ADB_IDLE_WAIT=0"
+adb -s <serial> logcat -d -s BajutsuResidentServer:D | uv run python scripts/resident_laps.py
+```
+
+The output is one table for each label, such as `source` or `act`, with one row for each stage. A stage that
+repeats inside a request, such as the two settle dumps, adds up. Run each variant on its own and
+clear the log between them, since the log does not name the variant.
+
 ## `doctor`
 
 A **runnability gate** plus the **convention score** for the current screen (AI-independent;
