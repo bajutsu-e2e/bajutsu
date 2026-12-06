@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from typing import TYPE_CHECKING
+from collections.abc import Callable, Sequence
+from typing import TYPE_CHECKING, Any
 
 from bajutsu.common.drivers import base
 from bajutsu.common.evidence import intervals
@@ -35,6 +35,17 @@ class NullSink:
         *,
         trace: WaitTrace,  # noqa: ARG002
         elements: list[base.Element],  # noqa: ARG002
+    ) -> Artifact | None:
+        return None
+
+    def write_step_document(
+        self,
+        step_id: str,  # noqa: ARG002  # EvidenceSink shape
+        name: str,  # noqa: ARG002
+        document: Any,  # noqa: ARG002
+        *,
+        kind: str,  # noqa: ARG002
+        bound: Callable[[Any], Any] | None = None,  # noqa: ARG002
     ) -> Artifact | None:
         return None
 

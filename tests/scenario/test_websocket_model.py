@@ -112,7 +112,7 @@ def test_a_send_file_resolves_beside_the_scenario(tmp_path: Path) -> None:
 
 def test_a_send_file_cannot_leave_the_root(tmp_path: Path) -> None:
     (tmp_path.parent / "outside.bin").write_bytes(b"x")
-    with pytest.raises(ValueError, match="outside.bin"):
+    with pytest.raises(ValueError, match=r"outside\.bin"):
         _load(tmp_path, _STEP.format(ref="../../outside.bin"))
 
 

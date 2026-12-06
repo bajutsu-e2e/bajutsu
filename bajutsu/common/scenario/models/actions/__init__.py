@@ -72,6 +72,7 @@ from .websocket import (
 
 __all__ = [
     "MAX_SLEEP_SECONDS",
+    "MAX_WEBSOCKET_TIMEOUT",
     "PRESS_KEYS",
     "PRESS_MAX_COUNT",
     "Back",
@@ -131,7 +132,6 @@ __all__ = [
     "TapPoint",
     "Totp",
     "TypeText",
-    "MAX_WEBSOCKET_TIMEOUT",
     "VarTarget",
     "Websocket",
     "WebsocketJsonCondition",

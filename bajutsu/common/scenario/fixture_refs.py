@@ -135,11 +135,11 @@ def copy_fixture_state(source: Step, target: Step) -> None:
     """
     target.set_fixture_base(source.fixture_base)
     if source.websocket is not None and target.websocket is not None:
-        for src, dst in zip(
+        for ws_src, ws_dst in zip(
             source.websocket.send or [], target.websocket.send or [], strict=False
         ):
-            if (path := src.resolved_file) is not None:
-                dst.set_resolved(path)
+            if (path := ws_src.resolved_file) is not None:
+                ws_dst.set_resolved(path)
     if source.http is not None and target.http is not None:
         if (path := source.http.resolved_body_file) is not None:
             target.http.set_resolved_body_file(path)

@@ -6,7 +6,7 @@ import subprocess
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
-from typing import cast
+from typing import Any, cast
 
 from bajutsu.common import assertions
 from bajutsu.common.assertions import AssertionResult, EvalContext, VarScope, VisualContext
@@ -34,6 +34,7 @@ from bajutsu.common.orchestrator.actions.handlers.http import _do_http
 from bajutsu.common.orchestrator.actions.handlers.parallel import _do_parallel
 from bajutsu.common.orchestrator.actions.handlers.scroll import render_settle_scope
 from bajutsu.common.orchestrator.actions.handlers.totp import generator_key
+from bajutsu.common.orchestrator.actions.handlers.websocket import _do_websocket, bound_entries
 from bajutsu.common.orchestrator.control_channel import (
     ControlChannelError,
     capability_suspended,
@@ -430,6 +431,34 @@ def _do_sleep(seconds: float, clock: Clock, cancelled: CancelSource) -> None:
         clock.sleep(min(_SLEEP_SLICE, remaining))
 
 
+def _websocket_recorder(
+    sink: EvidenceSink | None,
+    artifacts: list[Artifact] | None,
+    step_id: str | None,
+    step_index: int | None,
+) -> Callable[[list[dict[str, Any]]], None] | None:
+    """The callback that writes a `websocket` step's `websocket-<n>.json` and notes the artifact.
+
+    `<n>` is the step's outcome index, so a retry or a `forEach` iteration never overwrites another
+    file, as `visual-<n>` already works (BE-0533).
+    """
+    if sink is None or step_id is None or step_index is None:
+        return None
+
+    def record(entries: list[dict[str, Any]]) -> None:
+        art = sink.write_step_document(
+            step_id,
+            f"websocket-{step_index}.json",
+            entries,
+            kind="websocket",
+            bound=bound_entries,
+        )
+        if art is not None and artifacts is not None:
+            artifacts.append(art)
+
+    return record
+
+
 def _do_clocked_step(
     step: Step,
     clock: Clock,
@@ -437,11 +466,12 @@ def _do_clocked_step(
     cancelled: CancelSource,
     selection: SelectionState | None,
     exchanges: list[ParallelExchange] | None,
+    on_exchange: Callable[[list[dict[str, Any]]], None] | None = None,
 ) -> str:
-    """Run a step that needs the clock: `sleep`, `parallel`, or any `http` step. Every `http` step
-    sends on this path, so `requestTimeout` and cancellation apply with or without `timeout`
-    (BE-0515, BE-0534). Returns the failure reason of a `parallel` that did not pass
-    (BE-0522), or an empty string; the other two fail by raising.
+    """Run a step that needs the clock: `sleep`, `parallel`, `websocket`, or any `http` step. Every
+    `http` step sends on this path, so `requestTimeout` and cancellation apply with or without
+    `timeout` (BE-0515, BE-0534). Returns the failure reason of a `parallel` that did not pass
+    (BE-0522), or an empty string; the others fail by raising.
     """
     if step.sleep is not None:
         _do_sleep(step.sleep.seconds, clock, cancelled)
@@ -450,6 +480,8 @@ def _do_clocked_step(
     if step.parallel is not None:
         records = exchanges if exchanges is not None else []
         failure = _do_parallel(step.parallel, bindings, clock, cancelled, records)
+    elif step.websocket is not None:
+        _do_websocket(step.websocket, bindings, clock, cancelled, on_exchange)
     else:
         assert step.http is not None
         _do_http(step.http, bindings, clock, cancelled)
@@ -567,6 +599,8 @@ def _run_step_body(
     exchanges: list[ParallelExchange] | None = None,
     render_settle: RenderSettle | None = None,
     actuation_mark: ActuationMark | None = None,
+    sink: EvidenceSink | None = None,
+    artifacts: list[Artifact] | None = None,
 ) -> tuple[bool, str, list[AssertionResult], list[base.Element] | None]:
     """Execute one step's effect, returning (ok, reason, assertion_results, snapshot).
 
@@ -653,10 +687,18 @@ def _run_step_body(
             except ControlChannelError as exc:
                 return False, f"control channel: {exc}", [], None
             return True, "", [], None
-        if kind in ("sleep", "parallel", "http"):
+        if kind in ("sleep", "parallel", "http", "websocket"):
             # Here rather than through `_do_action`, like `wait`: each needs the clock and the
             # cancel source, which the action-handler signature carries neither of.
-            failure = _do_clocked_step(step, clock, bindings, cancelled, selection, exchanges)
+            failure = _do_clocked_step(
+                step,
+                clock,
+                bindings,
+                cancelled,
+                selection,
+                exchanges,
+                _websocket_recorder(sink, artifacts, step_id, step_index),
+            )
             return not failure, failure, [], None
         if kind == "email":
             assert step.email is not None

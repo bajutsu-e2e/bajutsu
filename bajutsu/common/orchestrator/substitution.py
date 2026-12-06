@@ -87,11 +87,15 @@ def _restore_authored(interpolated: object, authored: object) -> None:
                 for field in _HTTP_CONDITIONS:
                     if field in original:
                         value[field] = original[field]
-            if key == "websocket" and isinstance(original, dict) and isinstance(value, dict):
+            if (
+                key == "websocket"
+                and isinstance(original, dict)
+                and isinstance(value, dict)
+                and "until" in original
+            ):
                 # BE-0533: `until` substitutes its own tokens in the handler, so a failure never
                 # quotes a substituted value.
-                if "until" in original:
-                    value["until"] = original["until"]
+                value["until"] = original["until"]
             keys = _AUTHORED_ACTIONS.get(key)
             if (keys is not None and isinstance(original, dict) and original.keys() == keys) or (
                 key == "var" and _is_var_assertion(original)
