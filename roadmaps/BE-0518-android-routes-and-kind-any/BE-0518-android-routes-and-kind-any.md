@@ -285,7 +285,8 @@ Log:
   it too. At startup the server fails each queued job that waits on a `cap:android:` or
   `setting:android:` token, with a message that names the upgrade. A run-set job whose target takes
   the default `emulator` kind no longer reaches a Device Farm worker: add `kind: device` to such a
-  target. Known limits: a job with no scenario text routes by its base tokens alone, and the
+  target. Known limits: a job with no scenario text routes by its base tokens alone, and a `kind: any` one then also
+  lacks its family tokens. The
   members of one device group each pick their own route set rather than the kinds they share.
 
 ## References

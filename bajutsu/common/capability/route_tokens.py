@@ -411,8 +411,9 @@ def _kind_options(
             for token, why in needs_for(routes[kind]).items():
                 merged.setdefault(token, []).extend(why)
         return [merged]
-    # `any`: the candidates the run itself would pick from. With none, every kind stays, so a worker
-    # leases the job and the run stops with the reason `kind_candidates` gives.
+    # `any`: the candidates the run itself would pick from. With none, every kind stays. No checked
+    # worker advertises a token a route lacks, so the job then finds no worker and is refused at
+    # submission, naming the tokens each route lacks.
     candidates = kind_candidates(eff, s).kinds or tuple(routes)
     options: list[dict[str, list[str]]] = []
     for kind in candidates:

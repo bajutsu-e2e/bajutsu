@@ -1368,21 +1368,25 @@ class SqlRepository:
         ]
         retired: list[str] = []
         for job_id in stale:
-            with Session(self._engine) as session:
-                locked = self._lock_group(session, job_id)
-                done = session.execute(
-                    update(JobRecord)
-                    .where(JobRecord.id == job_id, JobRecord.status == "queued")
-                    .values(status="failed", result={"error": _RETIRED_ROUTE_ERROR})
-                )
-                if _rowcount(done) == 1:
-                    retired.append(job_id)
-                    if locked is not None:
-                        group_id, fail_fast = locked
-                        if fail_fast:
-                            _stop_group(session, group_id, job_id)
-                        _note_group_completion(session, group_id)
-                session.commit()
+            try:
+                with Session(self._engine) as session:
+                    locked = self._lock_group(session, job_id)
+                    done = session.execute(
+                        update(JobRecord)
+                        .where(JobRecord.id == job_id, JobRecord.status == "queued")
+                        .values(status="failed", result={"error": _RETIRED_ROUTE_ERROR})
+                    )
+                    if _rowcount(done) == 1:
+                        retired.append(job_id)
+                        if locked is not None:
+                            group_id, fail_fast = locked
+                            if fail_fast:
+                                _stop_group(session, group_id, job_id)
+                            _note_group_completion(session, group_id)
+                    session.commit()
+            except (OperationalError, ProgrammingError):
+                # A group table the old schema lacks: leave the rest to the operator's migration.
+                break
         return retired
 
     def lacks_live_worker(self, job_id: str) -> bool:

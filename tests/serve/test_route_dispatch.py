@@ -308,3 +308,22 @@ def test_retiring_a_job_of_a_fail_fast_group_stops_its_siblings(
 
     status = {j: (repo.get_job(j) or {}).get("status") for j in ("old", "sibling")}
     assert status == {"old": "failed", "sibling": "cancelled"}
+
+
+def test_a_worker_that_checks_no_routes_is_no_driver_that_could_refuse_a_job(cfg: Path) -> None:
+    # A Device Farm worker names its device route and advertises no `cap:` or `setting:` token, so
+    # a gap on those tokens must not turn a submission it cannot take anyway into a refusal.
+    required = _required(cfg, "phone")
+    cloud = {"environment:devicefarm", "platform:android", "route:android-device"}
+    assert route_refusal(required, [cloud]) is None
+
+
+def test_a_refusal_names_why_the_route_set_that_holds_a_token_is_needed(cfg: Path) -> None:
+    from bajutsu.serve.operations.dispatch import _needed_by
+
+    needs = _needs(cfg, "either")
+    (group,) = [t for t in needs if t.startswith(ROUTE_SET_PREFIX)]
+    inner = next(iter(route_set_alternatives(group) or []))
+    assert _needed_by(needs, next(iter(inner))) == needs[group]
+    assert _needed_by({"a": ["x"]}, "a") == ["x"]
+    assert _needed_by({}, "missing") == []

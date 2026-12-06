@@ -431,7 +431,11 @@ def route_refusal(required: Iterable[str], live: Iterable[Iterable[str]]) -> lis
     workers = [set(adv) for adv in live]
     if not routes or any(can_serve(needed, adv) for adv in workers):
         return None
-    drivers = [adv for adv in workers if any(token_route(t) in routes for t in adv)]
+    # A worker that checks no routes (a Device Farm worker) names its routes with `route:` alone, and
+    # `can_serve` sets its `cap:` and `setting:` needs aside, so a gap on those tokens is no refusal.
+    drivers = [
+        adv for adv in workers if checks_routes(adv) and any(token_route(t) in routes for t in adv)
+    ]
     gaps: list[set[str]] = []
     for adv in drivers:
         gap = flat - adv
