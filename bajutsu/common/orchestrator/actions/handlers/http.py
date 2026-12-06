@@ -753,7 +753,7 @@ def _do_http(
 
 
 def _stream_exchange(
-    http: HttpRequest, outcome: StreamOutcome, error: str | None
+    http: HttpRequest, outcome: StreamOutcome, error: str | None, sent: _Sent | None = None
 ) -> NetworkExchange:
     """A stream step's record: the request and the response head; the events go to `events.json`."""
     return NetworkExchange(
@@ -761,8 +761,9 @@ def _stream_exchange(
         url=http.url,
         path=_url_path(http.url),
         status=outcome.status,
-        requestHeaders=dict(http.headers or {}),
-        requestBody=http.body,
+        requestHeaders=dict(sent.headers if sent else http.headers or {}),
+        requestBody=sent.body if sent else http.body,
+        requestFiles=sent.files if sent else None,
         responseHeaders=outcome.headers,
         durationMs=round(outcome.duration_ms, 1),
         error=error if outcome.status is None else None,
@@ -798,8 +799,14 @@ def _do_stream(http: HttpRequest, bindings: dict[str, str] | None, cancelled: Ca
             raise base.SelectorError(str(e)) from None
     outcome = StreamOutcome()
     error: str | None = None
+    sent_box = _SentBox()
     try:
-        req = _prepare(http)
+        # `_prepare` runs on this thread, so install the box here as `_send_bounded`'s worker does.
+        _BOX.box = sent_box
+        try:
+            req = _prepare(http)
+        finally:
+            _BOX.box = None
         try:
             read_stream(req, http.stream, http.status_codes, outcome, cancelled)
         except StreamFailed as e:
@@ -817,7 +824,8 @@ def _do_stream(http: HttpRequest, bindings: dict[str, str] | None, cancelled: Ca
     finally:
         if recorder is not None and (outcome.status is not None or error is not None):
             recorder.add(
-                _stream_exchange(http, outcome, error), outcome.completed or time.monotonic()
+                _stream_exchange(http, outcome, error, sent_box.sent),
+                outcome.completed or time.monotonic(),
             )
             if outcome.accepted:
                 recorder.add_stream(outcome.saved)

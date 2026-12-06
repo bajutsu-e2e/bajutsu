@@ -16,6 +16,8 @@ from pathlib import Path
 from threading import Thread
 from typing import Any
 
+import pytest
+
 from bajutsu.common.evidence.network import NetworkExchange
 from bajutsu.common.evidence.redaction import Redactor
 from bajutsu.common.evidence.sink import RunArtifactWriter
@@ -180,3 +182,28 @@ def test_a_masked_content_type_header_still_masks_the_named_part() -> None:
     out = Redactor(Redact(headers=["Content-Type"], fields=["avatar"])).redact_exchange(exchange)
     assert out["requestHeaders"]["Content-Type"] == "[REDACTED]"
     assert "secret-value" not in out["requestBody"]
+
+
+def test_a_stream_step_records_the_files_it_sent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "a.pdf").write_bytes(b"%PDF")
+    path = tmp_path / "s.yaml"
+    path.write_text(
+        "- name: up\n  steps:\n    - http:\n        method: POST\n        url: http://127.0.0.1:1/x\n"
+        "        multipart: [{ name: f, file: a.pdf }]\n        stream: { kind: sse, timeout: 5 }\n",
+        encoding="utf-8",
+    )
+    [s] = load_expanded_scenarios(path, root=tmp_path, config_dir=tmp_path)
+    assert s.steps[0].http is not None
+
+    def fake_read(req: Any, stream: Any, codes: Any, outcome: Any, cancelled: Any) -> None:
+        outcome.status = 200
+
+    monkeypatch.setattr(http_handler, "read_stream", fake_read)
+    recorder = StepExchangeRecorder()
+    with recording(recorder):
+        http_handler._do_http(s.steps[0].http, {})
+    [(ex, _)] = recorder.snapshot_timed()
+    assert ex.request_files is not None and ex.request_files[0].size == 4
+    assert (ex.request_headers or {}).get("Content-Type", "").startswith("multipart/form-data")
