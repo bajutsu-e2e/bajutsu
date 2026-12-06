@@ -68,7 +68,7 @@ from bajutsu.common.platform_lifecycle.environments.xcuitest import (
     xcuitest_environment as xcuitest_env_impl,
 )
 from bajutsu.common.platform_lifecycle.factories import environment_for
-from bajutsu.common.platform_lifecycle.protocols import CollectorHost
+from bajutsu.common.platform_lifecycle.protocols import CollectorHost, ProvisionProfile
 
 _DEVICE_UDID = "00008030-000A1B2C3D4E"  # a physical-device id shape (not a simctl UUID)
 
@@ -4275,3 +4275,232 @@ def test_a_failed_simctl_fallback_set_is_a_device_error() -> None:
     assert control is not None
     with pytest.raises(simctl.DeviceError):
         control.set_location(1.0, 2.0)
+
+
+# --- a Simulator a device cloud already provisioned (BE-0557 Unit 4) --- #
+#
+# The `devicefarm-host` provider reports the Simulator booted with the app in place. The run must
+# take that report at its word: the package carries no app to install, and a Simulator the host
+# manages is not this run's to erase, shut down, or replace.
+
+_MANAGED = ProvisionProfile(boot_ready=True, app_preinstalled=True)
+# `clean` reinstalls the provisioned bundle; the tests not about that keep it with `overwrite`.
+_KEEP = ResolvedPreconditions(reinstall="overwrite")
+
+
+def _managed_eff(*, test_runner: str, app_path: str | None = None) -> Effective:
+    # The route `devicefarm-host` selects (BE-0557), so `enforce_settings` judges what production does.
+    lines = ["targets:", "  s:", "    platform: ios", "    subject:", "      id: com.x"]
+    if app_path is not None:
+        # A package carries no build; a target keeping `subject.path` declares its install ignored.
+        lines += [
+            f"      path: {app_path}",
+            "    runsOn:",
+            "      ignoredSettings: {install: preinstalled}",
+        ]
+    lines += ["    driver:", f"      runner: {{testRunner: {test_runner}}}"]
+    eff = resolve(load_config("\n".join(lines) + "\n"), "s")
+    return replace(eff, device_provider=DeviceProvider(kind="devicefarm-host"))
+
+
+def _managed_env(run: simctl.RunFn) -> XcuitestEnvironment:
+    env = environment_for("xcuitest", "UDID", run, provision=_MANAGED)
+    assert isinstance(env, XcuitestEnvironment)
+    return env
+
+
+def test_a_provisioned_simulator_is_neither_booted_nor_pinned_nor_installed_onto(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _, calls, run = _fake_toolchain(monkeypatch)
+    eff = _managed_eff(
+        test_runner=str(_write_runner(tmp_path)), app_path=str(tmp_path / "absent.app")
+    )
+    _managed_env(run).start(eff, _KEEP)
+    touched = set(_verbs(calls)) & {"boot", "bootstatus", "shutdown", "erase", "install", "spawn"}
+    assert touched == set()
+
+
+def _installed_bundle(tmp_path: Path) -> Path:
+    app = tmp_path / "Installed.app"
+    app.mkdir()
+    with (app / "Info.plist").open("wb") as f:
+        plistlib.dump({"CFBundleExecutable": "Showcase"}, f)
+    return app
+
+
+def _with_container(base_run: simctl.RunFn, app: Path) -> Callable[..., str]:
+    def _run(argv: list[str], env: Mapping[str, str] | None = None) -> str:
+        if argv[2:3] == ["get_app_container"]:
+            return f"{app}\n"
+        return base_run(argv, env)
+
+    return _run
+
+
+def test_a_clean_reinstall_reinstalls_the_provisioned_bundle_from_a_copy(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # `clean` still clears the app's data, using the build the provider installed rather than the
+    # `appPath` the package left out.
+    _, calls, base_run = _fake_toolchain(monkeypatch)
+    app = _installed_bundle(tmp_path)
+    eff = _managed_eff(
+        test_runner=str(_write_runner(tmp_path)), app_path=str(tmp_path / "absent.app")
+    )
+    _managed_env(_with_container(base_run, app)).start(
+        eff, ResolvedPreconditions(reinstall="clean")
+    )
+    verbs = _verbs(calls)
+    assert verbs.index("uninstall") < verbs.index("install")
+    installed_from = next(c for c in calls if c[2:3] == ["install"])[-1]
+    assert Path(installed_from).name == "Installed.app" and installed_from != str(app)
+
+
+def test_an_overwrite_leaves_the_provisioned_app_alone(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _, calls, run = _fake_toolchain(monkeypatch)
+    eff = _managed_eff(
+        test_runner=str(_write_runner(tmp_path)), app_path=str(tmp_path / "absent.app")
+    )
+    _managed_env(run).start(eff, ResolvedPreconditions(reinstall="overwrite"))
+    assert set(_verbs(calls)) & {"uninstall", "install"} == set()
+
+
+def test_a_clean_reinstall_of_a_missing_provisioned_app_fails_loudly(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _, _, base_run = _fake_toolchain(monkeypatch)
+
+    def _run(argv: list[str], env: Mapping[str, str] | None = None) -> str:
+        if argv[2:3] == ["get_app_container"]:
+            raise subprocess.CalledProcessError(2, argv)
+        return base_run(argv, env)
+
+    eff = _managed_eff(test_runner=str(_write_runner(tmp_path)))
+    with pytest.raises(simctl.DeviceError, match=r"could not read com\.x's installed bundle"):
+        _managed_env(_run).start(eff, ResolvedPreconditions(reinstall="clean"))
+
+
+def test_a_provisioned_bundle_that_will_not_reinstall_names_the_run_as_its_remover(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _, calls, base_run = _fake_toolchain(monkeypatch)
+    with_container = _with_container(base_run, _installed_bundle(tmp_path))
+
+    def _run(argv: list[str], env: Mapping[str, str] | None = None) -> str:
+        if argv[2:3] == ["install"]:
+            raise subprocess.CalledProcessError(1, argv)
+        return with_container(argv, env)
+
+    eff = _managed_eff(test_runner=str(_write_runner(tmp_path)))
+    with pytest.raises(simctl.DeviceError, match="uninstalled for `reinstall: clean`"):
+        _managed_env(_run).start(eff, ResolvedPreconditions(reinstall="clean"))
+    assert "uninstall" in _verbs(calls)
+
+
+def test_a_provisioned_bundle_that_cannot_be_copied_is_never_uninstalled(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _, calls, base_run = _fake_toolchain(monkeypatch)
+    vanished = tmp_path / "Vanished.app"  # listed by the device, gone from disk
+    eff = _managed_eff(test_runner=str(_write_runner(tmp_path)))
+    with pytest.raises(simctl.DeviceError, match="could not copy"):
+        _managed_env(_with_container(base_run, vanished)).start(
+            eff, ResolvedPreconditions(reinstall="clean")
+        )
+    assert "uninstall" not in _verbs(calls)
+
+
+def test_the_managed_route_refuses_an_erase(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _, calls, run = _fake_toolchain(monkeypatch)
+    eff = _managed_eff(test_runner=str(_write_runner(tmp_path)))
+    with pytest.raises(base.UnsupportedAction, match="erase"):
+        _managed_env(run).start(eff, ResolvedPreconditions(reinstall="erase"))
+    assert "erase" not in _verbs(calls)
+
+
+def test_a_provisioned_simulator_refuses_an_erase_its_route_let_through(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # The environment's own backstop, for a provisioned lease whose provider kind the settings table
+    # does not map to `ios-managed-simulator`.
+    _, calls, run = _fake_toolchain(monkeypatch)
+    eff = _sim_eff(test_runner=str(_write_runner(tmp_path)))
+    with pytest.raises(simctl.DeviceError, match="erase"):
+        _managed_env(run).start(eff, ResolvedPreconditions(reinstall="erase"))
+    assert "erase" not in _verbs(calls)
+
+
+def test_a_provisioned_simulator_refuses_a_replacement(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _, calls, run = _fake_toolchain(monkeypatch)
+    env = _managed_env(run)
+    eff = _managed_eff(test_runner=str(_write_runner(tmp_path)))
+    env.start(eff, _KEEP)
+    env.request_device_replacement()
+    with pytest.raises(simctl.DeviceError, match="replace"):
+        env.start(eff, _KEEP)
+    assert set(_verbs(calls)) & {"shutdown", "create"} == set()
+    assert env.replaced_device() is None
+
+
+def test_a_provisioned_simulator_never_enters_the_recovery_ladder(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    simctl_calls: list[list[str]] = []
+
+    def _run(argv: list[str], env: Mapping[str, str] | None = None) -> str:
+        simctl_calls.append(argv)
+        return ""
+
+    class _DeadProc:
+        pid = 9999
+
+        def poll(self) -> int:
+            return 70
+
+        def wait(self, timeout: float | None = None) -> int:
+            return 0
+
+    class _Driver:
+        def health_ready(self) -> bool:
+            return False
+
+        def await_ready(self, timeout: float = 10.0) -> None:
+            pass
+
+    monkeypatch.setattr(subprocess, "Popen", lambda *_a, **_k: _DeadProc())
+    monkeypatch.setattr(backends, "make_driver", lambda *_a, **_k: _Driver())
+    _patch_group_signals(monkeypatch)
+    env = _managed_env(_run)
+    with pytest.raises(XcuitestChannelError, match="did not come up"):
+        env.start(_managed_eff(test_runner=str(_write_runner(tmp_path))), _KEEP)
+    touched = set(_verbs(simctl_calls)) & {"list", "shutdown", "boot", "create", "erase"}
+    assert touched == set()
+
+
+def test_a_provisioned_app_crash_falls_back_to_the_unified_log_via_the_installed_bundle(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # The package carries no app, so the executable name comes from the bundle the host installed,
+    # even when the target's `appPath` still names the build it left out.
+    _, _, base_run = _fake_toolchain(monkeypatch)
+    with_container = _with_container(base_run, _installed_bundle(tmp_path))
+
+    def _run(argv: list[str], env: Mapping[str, str] | None = None) -> str:
+        if "log" in argv and "show" in argv:
+            return "Showcase: the crash reason\n"
+        return with_container(argv, env)
+
+    monkeypatch.setattr(f"{_XCUITEST_MODULE}._diagnostic_reports_dir", lambda: tmp_path / "none")
+    env = _managed_env(_run)
+    eff = _managed_eff(
+        test_runner=str(_write_runner(tmp_path)), app_path=str(tmp_path / "absent.app")
+    )
+    env.start(eff, ResolvedPreconditions(reinstall="overwrite"))
+    assert env.app_crash_artifacts() == [("unified-log.txt", b"Showcase: the crash reason\n")]

@@ -844,7 +844,7 @@ defaults:
 | `when.exclude` | the scenario carries none of these tags. `exclude` wins over `tags` |
 | `when.targets` | a judged target is listed. A name the config does not declare fails to load |
 | `when.platforms` | a judged target has a listed platform: `ios`, `android`, `web`, or `fake` |
-| `when.routes` | a judged target runs on a listed route: `ios-simulator`, `ios-device`, `ios-live`, `android-emulator`, `android-device`, or `web` |
+| `when.routes` | a judged target runs on a listed route: `ios-simulator`, `ios-managed-simulator`, `ios-device`, `ios-live`, `android-emulator`, `android-device`, or `web` |
 | `when.env` | every listed variable of the `bajutsu run` process matches |
 
 Values inside one list combine with "or". Different fields combine with "and". A `when` block with
@@ -856,9 +856,13 @@ and data expansion. A `${row.*}` token in `tags` then gives each data row its ow
 
 A *route* is the kind of destination a target runs on. The names are those of the settings support
 table ([BE-0467](../roadmaps/BE-0467-environment-specific-settings/BE-0467-environment-specific-settings.md)).
-The `--backend` and `--udid` flags decide the route. An iOS target runs on one of three routes:
+The `--backend` and `--udid` flags and the `environment` of the `worker.yaml` the command runs under
+([what a machine can run](#what-a-machine-can-run-outside-the-config-be-0450)) decide the route. An
+iOS target runs on one of four routes:
 
 - `ios-simulator` on a Simulator
+- `ios-managed-simulator` on a Simulator an AWS Device Farm host booted with the app installed
+  ([BE-0557](../roadmaps/BE-0557-devicefarm-ios-simulator/BE-0557-devicefarm-ios-simulator.md))
 - `ios-device` on a real device
 - `ios-live` on a WebDriver endpoint
 

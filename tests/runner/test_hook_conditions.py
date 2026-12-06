@@ -28,6 +28,7 @@ from bajutsu.common.runner.pipeline import with_lifecycle_phases
 from bajutsu.common.scenario import Scenario, load_scenarios
 from bajutsu.common.scenario.models.hook_command import (
     HOOK_ROUTES,
+    PLATFORM_ROUTES,
     HookCommand,
     HookWhen,
     JudgedTarget,
@@ -48,6 +49,11 @@ def _when(**fields: Any) -> HookWhen:
 
 def test_the_route_names_match_the_settings_routes() -> None:
     assert typing.get_args(Route) == HOOK_ROUTES
+
+
+def test_every_route_belongs_to_its_platform() -> None:
+    by_platform = {r for routes in PLATFORM_ROUTES.values() for r in routes}
+    assert by_platform == set(HOOK_ROUTES)
 
 
 @pytest.mark.parametrize(
