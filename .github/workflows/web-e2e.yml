@@ -111,7 +111,11 @@ jobs:
             playwright-${{ runner.os }}-
 
       - name: Install the web backend (Playwright + Chromium)
-        run: uv sync --extra web && uv run --no-sync playwright install --with-deps chromium
+        run: uv sync --extra web
+
+      - name: Install the Playwright browsers (retried on a transient fault)
+        uses: ./.github/actions/playwright-install
+
 
       - name: Web smoke (demos/web)
         run: make -C demos/web e2e
@@ -163,7 +167,11 @@ jobs:
             playwright-${{ runner.os }}-
 
       - name: Install the web backend (Playwright + Chromium)
-        run: uv sync --extra web && uv run --no-sync playwright install --with-deps chromium
+        run: uv sync --extra web
+
+      - name: Install the Playwright browsers (retried on a transient fault)
+        uses: ./.github/actions/playwright-install
+
 
       - name: Serve UI dogfood (demos/serve-ui)
         run: make -C demos/serve-ui e2e
@@ -196,7 +204,13 @@ jobs:
             playwright-${{ runner.os }}-webkit-firefox-
 
       - name: Install the web backend + test tooling (Playwright + Chromium + WebKit + Firefox + pytest)
-        run: uv sync --extra web --group dev && uv run --no-sync playwright install --with-deps chromium webkit firefox
+        run: uv sync --extra web --group dev
+
+      - name: Install the Playwright browsers (retried on a transient fault)
+        uses: ./.github/actions/playwright-install
+        with:
+          browsers: chromium webkit firefox
+
 
       # `-m web` overrides the default `-m 'not web'` (pyproject addopts) so the browser-driven
       # conformance suite — deselected everywhere else — actually runs here. `-n0` overrides the
@@ -273,7 +287,11 @@ jobs:
             playwright-${{ runner.os }}-
 
       - name: Install the web backend (Playwright + Chromium)
-        run: uv sync --extra web && uv run --no-sync playwright install --with-deps chromium
+        run: uv sync --extra web
+
+      - name: Install the Playwright browsers (retried on a transient fault)
+        uses: ./.github/actions/playwright-install
+
 
       - name: Web network smoke + redaction check (demos/web)
         run: make -C demos/web e2e-network
