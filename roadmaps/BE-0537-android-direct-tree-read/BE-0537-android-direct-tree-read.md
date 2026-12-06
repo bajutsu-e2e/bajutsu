@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0537") |
-| Implementing PR | [#2709](https://github.com/bajutsu-e2e/bajutsu/pull/2709), [#2739](https://github.com/bajutsu-e2e/bajutsu/pull/2739) |
+| Implementing PR | [#2709](https://github.com/bajutsu-e2e/bajutsu/pull/2709), [#2739](https://github.com/bajutsu-e2e/bajutsu/pull/2739), [#2767](https://github.com/bajutsu-e2e/bajutsu/pull/2767) (unit 1, tooling) |
 | Topic | Platform support |
 | Related | [BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md), [BE-0245](../BE-0245-adb-resident-uiautomator-server/BE-0245-adb-resident-uiautomator-server.md), [BE-0332](../BE-0332-read-lag-barrier/BE-0332-read-lag-barrier.md), [BE-0355](../BE-0355-native-z-position/BE-0355-native-z-position.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md) |
 <!-- /BE-METADATA -->
@@ -215,6 +215,12 @@ Log:
   The `conformance (adb)` job now covers API levels 34, 33, and 32 on separate emulators.
   The `read=traverse` rerun then reaches each branch of the writer.
   The writer builds in the Android end-to-end job alone, so that job's first run is its first build.
+
+- [#2767](https://github.com/bajutsu-e2e/bajutsu/pull/2767) — Unit 1, tooling only. The server takes `idle=0`, which cuts every idle wait of a
+  read to nothing and keeps `dumpWindowHierarchy`. The driver sends it when `BAJUTSU_ADB_IDLE_WAIT=0`.
+  `scripts/resident_laps.py` summarizes the per-stage laps from a logcat dump. The measurement did not
+  run: the host's load average was near 200 and both leased emulators lost `system_server`. The box
+  stays unticked until the three variants (default, `idle=0`, `read=traverse`) are measured on a quiet machine.
 
 ## References
 
