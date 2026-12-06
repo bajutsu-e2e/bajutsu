@@ -75,6 +75,12 @@ def test_a_save_nested_in_foreach_collides_with_a_top_level_one() -> None:
         _scenario([loop, _save("chat")])
 
 
+def test_a_save_inside_a_group_collides_with_one_outside_it() -> None:
+    group = {"group": {"name": "g", "steps": [_save("chat")]}}
+    with pytest.raises(ValidationError, match="two steps save events"):
+        _scenario([group, _save("chat")])
+
+
 def test_then_and_else_of_one_if_are_exempt() -> None:
     branch = {
         "if": {

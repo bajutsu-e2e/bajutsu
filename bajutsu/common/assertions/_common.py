@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING
 
 from bajutsu.common.drivers import base
 from bajutsu.common.scenario import Selector
+from bajutsu.common.scenario.models.assertions.count_op import CountOp
 
 if TYPE_CHECKING:
     from bajutsu.common.assertions.visual import VisualEvidence
@@ -98,3 +99,21 @@ def _resolve_one(
         return base.only_css_match(cand, sel.as_selector()["css"]), ""
     except base.SelectorError as e:
         return None, str(e)
+
+
+def count_op_label(c: CountOp) -> str:
+    """Render a count operator as `==n`, `>=n`, or `<=n`."""
+    if c.equals is not None:
+        return f"=={c.equals}"
+    if c.at_least is not None:
+        return f">={c.at_least}"
+    return f"<={c.at_most}"
+
+
+def count_op_holds(n: int, c: CountOp) -> bool:
+    """Whether a count of `n` satisfies the operator; one definition for every count-taking kind."""
+    if c.equals is not None:
+        return n == c.equals
+    if c.at_least is not None:
+        return n >= c.at_least
+    return c.at_most is not None and n <= c.at_most

@@ -34,7 +34,9 @@ def _saves(steps: list[Step], path: _Path) -> Iterator[tuple[str, _Path]]:
         http = step.http
         if http is not None and http.save_events is not None and "${" not in http.save_events:
             yield http.save_events, path
-        for attrs, _ in STEP_CONTAINERS:
+        # `STEP_CONTAINERS` has no `group:` entry, so that body is walked here too, as
+        # `_open_urls.py`'s own `_children` does.
+        for attrs in (*(a for a, _ in STEP_CONTAINERS), ("group", "steps")):
             nested: Any = step
             for attr in attrs:
                 nested = getattr(nested, attr, None)

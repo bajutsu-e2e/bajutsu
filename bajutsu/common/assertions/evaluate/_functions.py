@@ -10,6 +10,8 @@ from bajutsu.common.assertions._common import (
     CssMatches,
     _compile,
     _resolve_one,
+    count_op_holds,
+    count_op_label,
     find_all_of,
     sel_str,
 )
@@ -194,23 +196,12 @@ def _eval_request(exchanges: list[NetworkExchange], req: RequestMatch) -> Assert
     return AssertionResult(False, "request", detail, reason)
 
 
-def _count_op_label(c: CountOp) -> str:
-    if c.equals is not None:
-        return f"=={c.equals}"
-    if c.at_least is not None:
-        return f">={c.at_least}"
-    return f"<={c.at_most}"
+_count_op_label = count_op_label
 
 
 def _count_satisfied(n: int, c: CountOp | None) -> bool:
     """Whether `n` matches satisfy the count operator (default: at least one)."""
-    if c is None:
-        return n >= 1
-    if c.equals is not None:
-        return n == c.equals
-    if c.at_least is not None:
-        return n >= c.at_least
-    return c.at_most is not None and n <= c.at_most
+    return n >= 1 if c is None else count_op_holds(n, c)
 
 
 def _event_label(m: EventMatch) -> str:

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 
-from bajutsu.common.assertions._common import AssertionResult
+from bajutsu.common.assertions._common import AssertionResult, count_op_holds, count_op_label
 from bajutsu.common.evidence.stream_events import SavedStream, StreamEvent, StreamStore
 from bajutsu.common.scenario.json_path import (
     JsonPathError,
@@ -18,7 +18,6 @@ from bajutsu.common.scenario.json_path import (
     parse_path,
     resolve_path,
 )
-from bajutsu.common.scenario.models.assertions.count_op import CountOp
 from bajutsu.common.scenario.models.assertions.stream_events_match import StreamEventsMatch
 
 _KIND = "streamEvents"
@@ -26,22 +25,6 @@ _KIND = "streamEvents"
 
 class _Unusable(Exception):
     """An event a `monotonic` check cannot read; the message names its position."""
-
-
-def _count_label(c: CountOp) -> str:
-    if c.equals is not None:
-        return f"=={c.equals}"
-    if c.at_least is not None:
-        return f">={c.at_least}"
-    return f"<={c.at_most}"
-
-
-def _count_holds(n: int, c: CountOp) -> bool:
-    if c.equals is not None:
-        return n == c.equals
-    if c.at_least is not None:
-        return n >= c.at_least
-    return c.at_most is not None and n <= c.at_most
 
 
 def stream_events_label(m: StreamEventsMatch) -> str:
@@ -53,7 +36,7 @@ def stream_events_label(m: StreamEventsMatch) -> str:
     if m.name is not None:
         parts.append(f"name {m.name}")
     if m.count is not None:
-        parts.append(f"count{_count_label(m.count)}")
+        parts.append(f"count{count_op_label(m.count)}")
     if m.monotonic is not None:
         parts.append(f"monotonic {m.monotonic}")
     return "streamEvents " + " ".join(parts)
@@ -94,10 +77,10 @@ def _count(m: StreamEventsMatch, events: list[StreamEvent]) -> list[str]:
     if m.count is None:
         return []
     n = len(_scoped(m, events))
-    if _count_holds(n, m.count):
+    if count_op_holds(n, m.count):
         return []
     what = f"`{m.name}` events" if m.name is not None else "events"
-    return [f"count: {n} {what}, expected count{_count_label(m.count)}"]
+    return [f"count: {n} {what}, expected count{count_op_label(m.count)}"]
 
 
 def _number(event: StreamEvent, segments: list[PathSeg]) -> float:
