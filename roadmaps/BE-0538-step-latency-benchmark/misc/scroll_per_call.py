@@ -36,7 +36,8 @@ def calls(out: Path) -> tuple[list[float], list[int]]:
     times: list[float] = []
     per_run: list[int] = []
     for run in sorted((out / "runs").glob("base-run*")):  # warm-ups are named base-warmup*
-        manifest = next(iter(run.glob("*/manifest.json")), None)
+        found = sorted(run.glob("*/manifest.json"))  # step_bench.find_run_dir takes the last
+        manifest = found[-1] if found else None
         if manifest is None:
             continue
         doc = json.loads(manifest.read_text(encoding="utf-8"))
@@ -66,6 +67,8 @@ def main(argv: list[str]) -> int:
             print(f"{size}: no {CALL} records under {directory}", file=sys.stderr)
             continue
         rows.append((size, step_bench.summarize(times), per_run))
+    if not rows:
+        return 1
     print(
         f"| step size | repetitions | `{CALL}` calls | calls per run (min–max) | p50 (s) | p90 (s) | low–high (s) | 95% CI of p50 (s) |"
     )

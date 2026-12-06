@@ -35,8 +35,11 @@ def parse(log: Path) -> list[tuple[float, float, float]]:
 
 
 def size_of(request: float, viewport: float) -> float:
-    """The step size whose drag length (``size * viewport``) is nearest ``request``."""
-    return min(SIZES, key=lambda s: abs(s * viewport - request))
+    """The step size whose drag length (``size * viewport``) matches ``request``, within a point."""
+    nearest = min(SIZES, key=lambda s: abs(s * viewport - request))
+    if abs(nearest * viewport - request) > 1.0:
+        raise SystemExit(f"drag request {request} matches no step size at viewport {viewport}")
+    return nearest
 
 
 def main(argv: list[str]) -> int:

@@ -34,8 +34,11 @@ the request. Above +10 counts as overshoot (BE-0400 found a drag at a safe speed
   below the onset at every size measured, with a margin of one 100-point step at the smallest size.
 - The 0.6 row is **not** evidence that a long drag tolerates any speed. It travelled the same 437 points
   at every speed, 87 short of its request. Unit 7 shows one `POST /scroll` reaches `notice.row.20`
-  at this size, so the list ends within that travel and clamps the drag. The Notices list is too short
-  to measure a 0.6 drag; a longer list is needed before drawing a conclusion for this size.
+  at this size, so the list ends within that travel and clamps the drag. BE-0400 saw a 0.6 step
+  overshoot by 133 points at about 500 points per second on the same device and iOS version because
+  it measured on the driver conformance scrollable screen (402 by 874 points), whose content runs far
+  beyond one step, not on the 20-row Notices list. A follow-up should run the 0.6 drag on that screen
+  instead of building a longer list.
 - At 100 and 200 the first 0.05 drag of each run came back 8 points long, inside the tolerance but
   unlike the 10-point shortfall BE-0400 reports at these speeds. The other eight 0.05 drags of those
   runs did come back the 10 points short, and the cell holds the largest difference, so that one
