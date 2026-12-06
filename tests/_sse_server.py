@@ -66,6 +66,7 @@ def serving(script: Script) -> Iterator[str]:
                         self.wfile.write(b": keepalive\n\n")
                         self.wfile.flush()
             except OSError:
+                # The client closing the stream is how a read ends; `finally` records it.
                 pass
             finally:
                 script.client_left.set()
