@@ -135,7 +135,10 @@ def _run_backend(results: list[RunResult]) -> str:
 # in the run's artifacts, never what it matched. Absent on a run that configures no rule.
 # v24 (BE-0546): a scenario carries "evidence_prefix", the run-dir subtree its matrix pass wrote
 # under, so an offline re-render places each annotation in the pass that produced it.
-SCHEMA_VERSION = 24
+# v25 (BE-0532): a web target that configures `subject.version` records `app.version` (and
+# `appSource.commit`) under `provenance.targets.<name>`, with the same null-and-`unavailable` gap
+# convention as v19.
+SCHEMA_VERSION = 25
 
 REDACTION_RULES_KEY = "redactionRules"
 
@@ -350,6 +353,19 @@ def manifest_dict(
     return manifest
 
 
+def stamped_app_versions(manifest: Mapping[str, object]) -> dict[str, str]:
+    """Each target's recorded `app.version`, by target name; gaps and older runs contribute none."""
+    prov = manifest.get("provenance")
+    targets = prov.get("targets") if isinstance(prov, Mapping) else None
+    out: dict[str, str] = {}
+    for name, stamp in targets.items() if isinstance(targets, Mapping) else ():
+        app = stamp.get("app") if isinstance(stamp, Mapping) else None
+        version = app.get("version") if isinstance(app, Mapping) else None
+        if isinstance(name, str) and isinstance(version, str) and version:
+            out[name] = version
+    return out
+
+
 def history_summary(manifest: Mapping[str, object]) -> dict[str, object]:
     """The names and counts a run-history row shows, read from a stored manifest.
 
@@ -372,6 +388,8 @@ def history_summary(manifest: Mapping[str, object]) -> dict[str, object]:
     skipped = manifest.get("notApplicable")
     if isinstance(skipped, list) and skipped:
         summary["notApplicable"] = len(skipped)
+    if versions := stamped_app_versions(manifest):
+        summary["appVersions"] = versions
     return summary
 
 

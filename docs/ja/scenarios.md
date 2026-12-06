@@ -1647,6 +1647,88 @@ Android では、`setLocation` はローカルのエミュレータならエミ�
 
 待機が止まったときは、原因をレポートに載せます。レスポンスのボディは引用しません。`failOn` で止まった場合は、試行回数、最後のステータス、書いたとおりの条件を載せます。期限に達した場合は、最後のステータス、試行回数、最後のボディが `until` を満たさなかった理由を載せます。ジョブの状態は、実行レポートでステップのやり取りを開いて確認します。
 
+#### `stream` で Server-Sent Events を読む
+
+`stream` ブロックを付けると、Server-Sent Events（SSE）のレスポンスをイベントの並びとして読みます
+（[BE-0540](../../roadmaps/BE-0540-http-sse-stream-events/BE-0540-http-sse-stream-events-ja.md)）。
+SSE のレスポンスは `text/event-stream` のボディで、サーバーは接続を開いたままイベントを送り続けます。
+生成 AI の API が返すチャットの応答や、長いジョブの進捗通知がこの形をとります。
+
+```yaml
+- http:
+    method: POST
+    url: https://api.example.test/v1/stream
+    headers: { Content-Type: application/json, Accept: text/event-stream }
+    body: '{"message":"hello"}'
+    stream:
+      kind: sse
+      until: { event: done }
+      idleTimeout: 90
+      timeout: 600
+    saveEvents: chat
+    saveEventData: { event: done, which: last, var: finalData }
+```
+
+| キー | 意味 |
+|---|---|
+| `kind` | ストリームのプロトコル。いまは `sse` だけ |
+| `timeout` | 必須。ステップ全体の上限（秒） |
+| `idleTimeout` | チャンクとチャンクの間隔の上限（秒）。省略すると `timeout` と同じ値 |
+| `until` | 読み取りを終えるイベント。`event` の名前、`data` の全文、またはその両方で指定する |
+| `maxEvents` / `maxBytes` | イベント数と受信バイト数の上限。省略時は 10,000 件と 16 MiB |
+| `saveEvents` | イベントの並びを名前付きで保存する。`streamEvents` アサーションと `events.json` が読む |
+| `saveEventData` | 指定した名前のイベントのうち `first` か `last` の `data` を `${vars.<var>}` に保存する |
+
+ステップはリクエストを一度だけ送り、ストリームをイベントに分けて読みます。空行が1つのイベントの終わりです。
+読み取りは `event`、`data`、`id` の各フィールドを取り出し、続く `data` 行を改行でつなぎます。
+`event` フィールドのないイベントの名前は `message` です。コメント行と `retry` フィールドは捨てます。
+再接続はしないので、`Last-Event-ID` を送ることもありません。
+
+ステップが成功するのは次の2つの場合です。
+
+- `until` のイベントが届いた。このとき接続を閉じる。
+- `until` を指定しておらず、サーバーがストリームを閉じた。
+
+それ以外の終わり方では、ステップは失敗します。
+
+| 原因 | メッセージ |
+|---|---|
+| `until` のイベントより先にサーバーがストリームを閉じた | 「the stream ended before `done`」 |
+| `idleTimeout` 秒のあいだ1バイトも届かなかった | 「no bytes arrived for …」 |
+| 読み取り全体が `timeout` を超えた | 「the stream did not end within its timeout」 |
+| イベント数かバイト数が `maxEvents` か `maxBytes` を超えた | 「the stream crossed maxEvents」 |
+| ステータスが一致しない | 「expected status …」。イベントを読む前に判定する |
+| メディアタイプが `text/event-stream` でない | 「expected media type …」。イベントを読む前に判定する |
+
+ストリームが受け付けるのは 2xx のステータスだけです。`status` を省略すると、2xx 以外のステータスでステップは失敗します。
+通常の `http` ステップはこの判定を省きますが、ストリームではエラーのボディをイベントとして読むわけにはいきません。
+`: keepalive` のようなコメント行は、間隔の上限をリセットしますが、`timeout` はリセットしません。
+メディアタイプの照合は大文字小文字とパラメータを無視するので、`text/event-stream; charset=utf-8` も通ります。
+実行をキャンセルすると、読み取りは1秒ほどで止まります。
+
+`until: { data: "[DONE]" }` は、`data` の全文が指定のテキストと等しいイベントに一致します。
+このイベントは終わりの印であって、中身を持ちません。`saveEventData` と `monotonic` の検査は、このイベントを飛ばします。
+`event` だけを指定した `until` では、何も飛ばしません。指定した名前のイベントが届かなかった場合、`saveEventData` はステップを失敗させます。
+
+`saveEvents` は、イベントの並びをシナリオの `events.json` に書き出します。置き場所は `network.json` の隣です。
+各エントリは次のフィールドを持ちます。
+
+- 位置
+- イベント名、`id`、`data`
+- リクエスト開始からの経過時間（ミリ秒）
+
+このファイルは `network.json` と同じマスキングを通ります。読み取りの途中で止まったステップも、
+それまでに届いたイベントは保存します。ステータスかメディアタイプで拒んだレスポンスは、何も保存しません。
+
+同じ `saveEvents` の名前に書き込みうるステップが2つあると、シナリオの読み込みが失敗します。
+1つの `if` ステップの `then` と `else` に分かれた組は対象外です。実行はどちらか一方の分岐しか通らないからです。
+`${...}` を含む名前は、実行時の代入の後で判定します。実行時の2度目の書き込みは、先の並びを上書きせずにステップを失敗させます。
+上書きすると証拠が黙って消えるからです。このため、`forEach` の中の `http` ステップには `chat-${vars.item}` のような名前が必要です。
+
+`stream` ブロックは、同じステップの `timeout`、`requestTimeout`、`saveBody` を受け付けません。
+2xx 以外の `status` も受け付けません。`parallel` ステップは、`stream` ブロックを持つ子を受け付けません。
+`saveEvents` と `saveEventData` には `stream` ブロックが必要です。
+
 ### `parallel`（リクエストの同時送信）
 
 2 つのリクエストがぶつかって初めて現れる不具合があります。二重送信された注文はその例です。`parallel` ステップは、子の `http` ステップを同時に送り、すべての完了を待ちます（[BE-0522](../../roadmaps/BE-0522-parallel-http-requests/BE-0522-parallel-http-requests-ja.md)）。
@@ -2714,6 +2796,48 @@ expect:
 > JSON でない、オブジェクトでない、あるいは存在しないリクエストボディは `body` 条件に一致しません（推測せず
 > 失敗します）。辞書の値は DSL の他の箇所と同じく `${vars.*}` / `${secrets.*}` トークンを使えます。単独の
 > `$` は演算子を表すため、`$` で始まる最上位の `body` キーは `$$` と書きます。
+
+### `streamEvents`（保存したストリームのイベント）
+
+`streamEvents` は、`http` ステップが `saveEvents` で保存したイベントの並びを検査します
+（[BE-0540](../../roadmaps/BE-0540-http-sse-stream-events/BE-0540-http-sse-stream-events-ja.md)）。
+ステップの書き方は、上の `http` の節にある「`stream` で Server-Sent Events を読む」で説明しています。
+どの検査も、メモリ上の保存済みの並びをマスクせずに読み、それ以外は読みません。同じ並びからは、いつも同じ判定が出ます。
+名前を `event` と分けたのは、`event` がアプリの送った分析イベントを検査するアサーションだからです。
+
+| フィールド | 検査 |
+|---|---|
+| `from` | 必須。読む `saveEvents` の名前 |
+| `include` / `exclude` | 現れなければならない、または現れてはならないイベント名 |
+| `order` | 部分列として探す名前。各名前は、直前の名前に一致した位置より後に現れる必要がある。あいだに別のイベントがあってもよい |
+| `count` | `equals` / `atLeast` / `atMost` のいずれか1つ。すべてのイベント、または `name` のイベントだけを数える |
+| `name` | `count` と `monotonic` の対象を、その名前のイベントに絞る |
+| `monotonic` | 検査対象の各イベントの `data` に対する JSON パス。そこにある数値は狭義単調に増加する必要がある |
+
+```yaml
+- assert:
+    - streamEvents: { from: chat, include: [done], exclude: [error], order: [start, done] }
+    - streamEvents: { from: chat, name: result, count: { atLeast: 1 } }
+    - streamEvents: { from: chat, name: delta, monotonic: seq }
+```
+
+`monotonic` のパスは、`parseJson` ステップと同じ文法です。`data` を指定した `until` に一致した終わりの印は飛ばします。
+次の場合、`monotonic` の検査は通りません。
+
+- 検査対象のイベントの `data` が JSON でない。
+- 検査対象のイベントにキーがない。
+- キーの値が数値でない。
+- 検査するイベントが1つもない。名前を書き間違えた `name` が、何にも一致しないまま通ることはない。
+
+検査が通らなかったときの理由は、原因になったイベントの位置を示します。この位置は `events.json` のエントリと対応します。
+`order` の検査が通らなかったときは、一致しなかった最初の名前を示します。理由がイベントの `data` を引用することはありません。
+どのステップも保存していない `from` の名前は、検査を通しません。
+
+何も検査しない `streamEvents` は、シナリオの読み込みで拒みます。
+
+- `from` だけを指定している。
+- `name` を指定しながら、`count` と `monotonic` のどちらも指定していない。
+- `include`、`exclude`、`order` のいずれかが空のリストである。
 
 ### `requestSequence`（順序付きリクエスト）
 

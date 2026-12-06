@@ -15,6 +15,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field
 
 from bajutsu.common.evidence.network import NetworkExchange
+from bajutsu.common.evidence.stream_events import SavedStream, StreamStore, using_streams
 
 
 @dataclass
@@ -28,6 +29,10 @@ class StepExchangeRecorder:
     _entries: list[tuple[NetworkExchange, float]] = field(default_factory=list)
     _phase: str = ""
     _index: int = 0
+    # The `saveEvents` lists of this attempt (BE-0540): a crash retry builds a new recorder, so it
+    # starts with none, as it starts with no exchanges.
+    streams: StreamStore = field(default_factory=StreamStore)
+    _step_streams: dict[tuple[str, int], SavedStream] = field(default_factory=dict)
 
     def at(self, phase: str, index: int) -> None:
         """Name the step the next exchange belongs to: its phase (`""` for main) and outcome index."""
@@ -39,6 +44,14 @@ class StepExchangeRecorder:
             update={"source": "step", "step_index": self._index, "phase": self._phase or None}
         )
         self._entries.append((stamped, completed))
+
+    def add_stream(self, saved: SavedStream) -> None:
+        """Note the events the step `at` named read, saved by name or not, for secret tracking."""
+        self._step_streams[(self._phase, self._index)] = saved
+
+    def latest_stream(self, phase: str, index: int) -> SavedStream | None:
+        """The events that step read, if it carried a `stream` block and got a stream."""
+        return self._step_streams.get((phase, index))
 
     def latest(self, phase: str, index: int) -> NetworkExchange | None:
         """The exchange recorded for that step, if it recorded one."""
@@ -63,7 +76,8 @@ def recording(recorder: StepExchangeRecorder) -> Iterator[StepExchangeRecorder]:
     """Make *recorder* the one this thread's `http` steps report to, until the block exits."""
     token = _RECORDER.set(recorder)
     try:
-        yield recorder
+        with using_streams(recorder.streams):
+            yield recorder
     finally:
         _RECORDER.reset(token)
 

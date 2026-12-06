@@ -171,6 +171,49 @@ one kind of element. That element carries two listed attributes with different v
 Tools can generate unstable `id` values. The determinism audit cannot tell a hand-written `id` from a
 generated one. It keeps grading every `id` selector as stable.
 
+### Recording the deployed version of a web target (`subject.version`)
+
+A web run exercises a deployed build, which `manifest.json` cannot name unless the target says where
+to read it
+([BE-0532](../roadmaps/BE-0532-web-app-version-provenance/BE-0532-web-app-version-provenance.md)).
+The optional `subject.version` block has two forms, chosen by `from`. The first reads a JSON document
+that the site serves.
+
+```yaml
+targets:
+  web:
+    platform: web
+    subject:
+      url: https://app.example.test/
+      version:
+        from: url
+        url: https://app.example.test/version.json
+        jsonPath: version        # a dotted path into the JSON body
+        commitPath: commit       # optional
+```
+
+The second reads a value that a `beforeRun` entry of the same target wrote to `$BAJUTSU_OUTPUT`.
+
+```yaml
+      version:
+        from: hook
+        hook: env                # the name of a hooks.beforeRun entry of this target
+        key: app_version
+        commitKey: app_commit    # optional
+```
+
+Config load refuses a block on a platform other than `web`, and a `from: hook` block whose `hook`
+names no `beforeRun` entry of the target or an entry that sets `mask: true`. It also refuses a
+`from: url` block whose `url` differs from `subject.url` in protocol, server name, or port, or that
+carries credentials. A version hosted elsewhere goes through `from: hook`.
+
+The runner reads the value once per run, after the target's `beforeRun` entries. The `url` form sends
+one `GET` request with no credentials. The whole read, redirects included, has a 10-second timeout.
+It follows at most five redirects, all inside the origin. It reads at most 64 KiB. A number keeps its
+digits as written, so `1.10` stays `1.10`. The value only becomes metadata. It never enters a verdict,
+and a read that fails leaves a gap with a reason. The keys and the reason codes are in
+[the provenance stamp](reporting.md#the-deployed-version-of-a-web-target).
+
 ### Defaults
 
 `defaults` holds the shared groups directly. The platform-shaped groups sit under

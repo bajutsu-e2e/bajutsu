@@ -1,7 +1,7 @@
 # Build / run targets for the web demo (BE-0041): the Playwright backend driving a tiny static
 # web app. Unlike the iOS demos this needs no Mac and no Simulator — it runs on Linux inside the
 # same toolchain as `make check`. Invoke from anywhere with `make -C demos/web <target>`.
-.PHONY: web-deps app-serve e2e e2e-network e2e-id-attributes codegen-e2e record record-handoff record-offline record-handoff-offline
+.PHONY: web-deps app-serve e2e e2e-network e2e-stream e2e-id-attributes codegen-e2e record record-handoff record-offline record-handoff-offline
 
 ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/../..)
 APP := $(ROOT)/demos/web/app
@@ -35,7 +35,7 @@ e2e: web-deps
 	  sleep 0.1; \
 	done; \
 	if [ "$$ready" -ne 1 ]; then echo "demo server did not answer on port $(PORT) within the readiness timeout" >&2; exit 1; fi; \
-	cd $(ROOT) && BAJUTSU_MIN_WAIT_TIMEOUT=$(E2E_WAIT_FLOOR) uv run bajutsu run --target web --backend web --config $(CONFIG) --no-network --exclude network --workers 2
+	cd $(ROOT) && BAJUTSU_MIN_WAIT_TIMEOUT=$(E2E_WAIT_FLOOR) uv run bajutsu run --target web --backend web --config $(CONFIG) --no-network --exclude network,stream --workers 2
 
 # Web network smoke (BE-0282): the real network path — page.route interception, requestfinished
 # capture, the `mocked` flag, and redaction of really-captured evidence — which `e2e` above opts out
@@ -67,6 +67,29 @@ e2e-network: web-deps
 	cd $(ROOT) && uv run bajutsu run --target web --backend web --config $(CONFIG) \
 		--network --tag network --runs-dir $(NET_RUNS) && \
 	uv run python demos/web/network/assert_redaction.py $(NET_RUNS)
+
+# Server-Sent Events (BE-0540): an `http` step reads a local streaming chat API, saves its events,
+# and asserts on them with `streamEvents`. Runs ONLY the `stream`-tagged scenario (stream.yaml),
+# which the default `e2e` excludes because it needs stream/sse_server.py next to the app server.
+# Both servers start in the background, each behind a readiness poll (never a fixed sleep). The run
+# writes into its own fresh directory under tmp/ (gitignored), and the lane then checks that it left
+# the events in events.json. No device, no Simulator — pure Linux.
+STREAM_PORT ?= 8789
+e2e-stream: web-deps
+	cd $(APP) && python3 -m http.server $(PORT) >/dev/null 2>&1 & srv=$$!; \
+	python3 $(ROOT)/demos/web/stream/sse_server.py $(STREAM_PORT) >/dev/null 2>&1 & sse=$$!; \
+	trap 'kill $$srv $$sse 2>/dev/null' EXIT; \
+	for url in "http://localhost:$(PORT)/" "http://127.0.0.1:$(STREAM_PORT)/health"; do \
+	  ready=0; for i in $$(seq 1 100); do \
+	    if curl -sf --max-time 2 -o /dev/null "$$url"; then ready=1; break; fi; \
+	    sleep 0.1; \
+	  done; \
+	  if [ "$$ready" -ne 1 ]; then echo "$$url did not answer within the readiness timeout" >&2; exit 1; fi; \
+	done; \
+	mkdir -p $(ROOT)/tmp; out=$$(mktemp -d $(ROOT)/tmp/web-stream.XXXXXX); \
+	cd $(ROOT) && BAJUTSU_MIN_WAIT_TIMEOUT=$(E2E_WAIT_FLOOR) uv run bajutsu run --target web --backend web --config $(CONFIG) \
+		--no-network --tag stream --runs-dir $$out || exit 1; \
+	ls $$out/*/*/events.json >/dev/null || { echo "the run wrote no events.json" >&2; exit 1; }
 
 # Id attributes (BE-0543): a page with no `data-testid`, addressed by plain `id` attributes through
 # the `web-ids` target's `driver.idAttributes`. The negative check runs the very same scenario against

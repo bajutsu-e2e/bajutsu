@@ -88,6 +88,19 @@ def _run_fields(run: RunRecord) -> dict[str, Any]:
     return fields
 
 
+def _write_app_versions(session: Any, run: RunRecord) -> None:
+    """Replace *run*'s per-target version rows with those it names (BE-0532)."""
+    from sqlalchemy import delete
+
+    from bajutsu.serve.server.models import RunAppVersion
+
+    session.execute(delete(RunAppVersion).where(RunAppVersion.run_id == run.id))
+    session.add_all(
+        RunAppVersion(run_id=run.id, target=target, version=version)
+        for target, version in run.app_versions.items()
+    )
+
+
 def _reclaimed_outcome(
     job_id: str, attempts: int, *, exhausted: bool, cancelling: bool
 ) -> dict[str, Any]:
@@ -144,6 +157,11 @@ class SqlRepository:
                 session.rollback()
                 session.merge(Run(**fields))
                 session.commit()
+            # A status-only re-record carries no versions and must not erase the ones a completed
+            # run wrote, so rows change only when this record names some (BE-0532).
+            if run.app_versions:
+                _write_app_versions(session, run)
+                session.commit()
 
     def record_run_if_absent(self, run: RunRecord) -> bool:
         from sqlalchemy.exc import IntegrityError
@@ -166,6 +184,9 @@ class SqlRepository:
                 if session.get(Run, run.id) is not None:
                     return False
                 raise
+            if run.app_versions:
+                _write_app_versions(session, run)
+                session.commit()
         return True
 
     def get_run(self, run_id: str) -> RunRecord | None:
@@ -183,15 +204,21 @@ class SqlRepository:
         org_id: str,
         label: str | None = None,
         target: str | None = None,
+        app_version: str | None = None,
         limit: int | None = DEFAULT_RUN_LIMIT,
         include_deleted: bool = False,
     ) -> list[RunRecord]:
-        from sqlalchemy import select
+        from sqlalchemy import exists, select
         from sqlalchemy.orm import Session
 
-        from bajutsu.serve.server.models import Run
+        from bajutsu.serve.server.models import Run, RunAppVersion
 
         stmt = select(Run).where(Run.org_id == org_id, Run.status != IMPORTING_STATUS)
+        if app_version is not None:
+            # Any of a run's web targets may have exercised the version (BE-0532).
+            stmt = stmt.where(
+                exists().where(RunAppVersion.run_id == Run.id, RunAppVersion.version == app_version)
+            )
         if label is not None:
             # An unlabeled run matches every label filter (BE-0404 unit 4): a run recorded before
             # the column existed, or one enqueued with no config bound, belongs to no partition, and
@@ -233,7 +260,7 @@ class SqlRepository:
         from sqlalchemy import delete
         from sqlalchemy.orm import Session
 
-        from bajutsu.serve.server.models import Run
+        from bajutsu.serve.server.models import Run, RunAppVersion
 
         stmt = delete(Run).where(
             Run.id == run_id,
@@ -243,6 +270,8 @@ class SqlRepository:
         )
         with Session(self._engine) as session:
             result = session.execute(stmt)
+            if _rowcount(result) == 1:
+                session.execute(delete(RunAppVersion).where(RunAppVersion.run_id == run_id))
             session.commit()
             return _rowcount(result) == 1
 
@@ -310,14 +339,17 @@ class SqlRepository:
             return True
 
     def purge_run(self, run_id: str, *, org_id: str) -> bool:
+        from sqlalchemy import delete
         from sqlalchemy.orm import Session
 
-        from bajutsu.serve.server.models import Run
+        from bajutsu.serve.server.models import Run, RunAppVersion
 
         with Session(self._engine) as session:
             run = session.get(Run, run_id)
             if run is None or run.org_id != org_id:
                 return False
+            # Explicitly, since SQLite does not enforce the cascade without its foreign-key pragma.
+            session.execute(delete(RunAppVersion).where(RunAppVersion.run_id == run_id))
             session.delete(run)
             session.commit()
             return True

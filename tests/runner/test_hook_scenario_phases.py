@@ -414,7 +414,9 @@ def test_a_cancelled_run_bounds_its_scenario_teardown(
 
     from bajutsu.common import cancellation
 
-    monkeypatch.setattr(cancellation, "grace_seconds", lambda: 1.0)
+    # Through the environment, the one seam every reader of the window shares: `pipeline` binds
+    # `grace_seconds` by name at import, so replacing it on `cancellation` would change nothing.
+    monkeypatch.setenv(cancellation.GRACE_ENV, "10")  # a tenth of it is teardown's: one second
     phases = HookPhases(
         after_scenario=[HookCommand(cmd=_script(tmp_path, "slow2.sh", "sleep 30"), timeout=300)]
     )

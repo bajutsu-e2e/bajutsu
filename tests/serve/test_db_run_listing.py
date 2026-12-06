@@ -451,3 +451,54 @@ def test_list_stale_imports_spans_orgs_and_skips_fresh_and_finished_rows(
     stale = repo.list_stale_imports(before=now - timedelta(hours=1))
 
     assert sorted(r.id for r in stale) == ["stale-acme", "stale-default"]
+
+
+def _versioned(run_id: str, versions: dict[str, str], created: datetime) -> RunRecord:
+    return RunRecord(
+        id=run_id,
+        org_id="default",
+        status="done",
+        created_at=created,
+        summary={"id": run_id, "appVersions": versions},
+        app_versions=versions,
+    )
+
+
+def test_history_filters_on_a_deployed_version(serve_engine: Callable[..., Engine]) -> None:
+    # BE-0532: a run matches when any of its web targets exercised the version.
+    repo = _repo(serve_engine)
+    now = datetime.now(UTC)
+    repo.record_run(_versioned("a", {"web": "2026.11.3"}, now))
+    repo.record_run(_versioned("b", {"web": "2026.11.2", "admin": "2026.11.3"}, now - timedelta(1)))
+    repo.record_run(_versioned("c", {"web": "2026.11.2"}, now - timedelta(2)))
+    repo.record_run(RunRecord(id="d", org_id="default", status="done", created_at=now))
+
+    def ids(**kw: Any) -> list[str]:
+        return [r.id for r in repo.list_runs(org_id="default", **kw)]
+
+    assert ids(app_version="2026.11.3") == ["a", "b"]
+    assert ids(app_version="2026.11.2") == ["b", "c"]
+    assert ids(app_version="nope") == []
+    assert sorted(ids()) == ["a", "b", "c", "d"]
+
+
+def test_a_status_only_rerecord_keeps_the_versions(serve_engine: Callable[..., Engine]) -> None:
+    repo = _repo(serve_engine)
+    now = datetime.now(UTC)
+    repo.record_run(_versioned("a", {"web": "1"}, now))
+    repo.record_run(RunRecord(id="a", org_id="default", status="done", created_at=now))
+    assert [r.id for r in repo.list_runs(org_id="default", app_version="1")] == ["a"]
+    # A record that names versions replaces the earlier ones.
+    repo.record_run(_versioned("a", {"web": "2"}, now))
+    assert repo.list_runs(org_id="default", app_version="1") == []
+    assert [r.id for r in repo.list_runs(org_id="default", app_version="2")] == ["a"]
+
+
+def test_purging_a_run_drops_its_versions(serve_engine: Callable[..., Engine]) -> None:
+    from sqlalchemy import text
+
+    repo = _repo(serve_engine)
+    repo.record_run(_versioned("a", {"web": "1"}, datetime.now(UTC)))
+    assert repo.purge_run("a", org_id="default")
+    with repo._engine.connect() as conn:
+        assert conn.execute(text("SELECT count(*) FROM run_app_versions")).scalar_one() == 0

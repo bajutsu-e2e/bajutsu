@@ -4498,6 +4498,9 @@ def test_a_provisioned_app_crash_falls_back_to_the_unified_log_via_the_installed
         return with_container(argv, env)
 
     monkeypatch.setattr(f"{_XCUITEST_MODULE}._diagnostic_reports_dir", lambda: tmp_path / "none")
+    # No crash report ever lands here, so the wait for one would run its whole 30 seconds.
+    monkeypatch.setattr(f"{_XCUITEST_MODULE}._APP_CRASH_REPORT_TIMEOUT", 0.05)
+    monkeypatch.setattr(f"{_XCUITEST_MODULE}._APP_CRASH_REPORT_POLL", 0.001)
     env = _managed_env(_run)
     eff = _managed_eff(
         test_runner=str(_write_runner(tmp_path)), app_path=str(tmp_path / "absent.app")

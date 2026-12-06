@@ -39,6 +39,7 @@ from bajutsu.common.scenario.models.actions import (
     HttpCondition,
     HttpJsonCondition,
     HttpRequest,
+    HttpStream,
     InstallApp,
     LongPress,
     Manual,
@@ -91,6 +92,7 @@ from bajutsu.common.scenario.models.assertions import (
     RequestMatch,
     ResponseSchemaMatch,
     SelectorRegion,
+    StreamEventsMatch,
     TextMatch,
     VarJson,
     VarMatch,
@@ -122,6 +124,9 @@ from bajutsu.common.scenario.models.scenario import (
 )
 from bajutsu.common.scenario.models.scenario import (
     _check_open_urls as _check_open_urls,
+)
+from bajutsu.common.scenario.models.scenario import (
+    _check_stream_names as _check_stream_names,
 )
 from bajutsu.common.scenario.models.scenario import (
     _check_target_requirements as _check_target_requirements,
@@ -195,6 +200,7 @@ __all__ = [
     "HttpCondition",
     "HttpJsonCondition",
     "HttpRequest",
+    "HttpStream",
     "If",
     "InstallApp",
     "Interrupt",
@@ -243,6 +249,7 @@ __all__ = [
     "SetViewport",
     "Sleep",
     "Step",
+    "StreamEventsMatch",
     "Swipe",
     "SystemAlertInterrupt",
     "SystemAlertRule",

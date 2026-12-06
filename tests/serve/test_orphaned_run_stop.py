@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -15,6 +16,20 @@ from bajutsu.run import INTERNAL_MODULE, PARENT_FD_ENV
 from bajutsu.serve import jobs as srv_jobs
 
 _RUN = [sys.executable, "-m", INTERNAL_MODULE]
+
+_QUICK_READINESS = """\
+from bajutsu.common.platform_lifecycle import readiness
+from bajutsu.common.runner import launch
+
+_real = readiness.await_ready
+
+
+def _quick(driver, timeout=10.0, *args, **kwargs):
+    return _real(driver, 0.05, *args, **kwargs)
+
+
+launch.await_ready = _quick
+"""
 
 
 class _Done:
@@ -45,7 +60,18 @@ def test_only_a_piped_run_watches_its_worker(tmp_path: Path, cmd: list[str], pip
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX pipes and signals")
-def test_closing_the_pipe_cancels_the_run_and_it_still_writes_its_manifest(tmp_path: Path) -> None:
+def test_closing_the_pipe_cancels_the_run_and_it_still_writes_its_manifest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The fake app never renders a screen, so the child's readiness wait would run its whole ten
+    # seconds before the `sleep` step this test waits for. Shorten that wait, and nothing else, in
+    # the child (the same `sitecustomize` `test_run_wrapper.py` puts on its children's path).
+    site = tmp_path / "site"
+    site.mkdir()
+    (site / "sitecustomize.py").write_text(_QUICK_READINESS, encoding="utf-8")
+    monkeypatch.setenv(
+        "PYTHONPATH", os.pathsep.join(p for p in (str(site), os.environ.get("PYTHONPATH", "")) if p)
+    )
     config = tmp_path / "bajutsu.config.yaml"
     config.write_text(
         "targets:\n  demo: { platform: android, subject: { id: com.example.demo } }\n",

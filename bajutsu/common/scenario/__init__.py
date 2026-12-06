@@ -69,6 +69,7 @@ from bajutsu.common.scenario.models import (
     HttpCondition,
     HttpJsonCondition,
     HttpRequest,
+    HttpStream,
     If,
     InstallApp,
     Interrupt,
@@ -117,6 +118,7 @@ from bajutsu.common.scenario.models import (
     SetViewport,
     Sleep,
     Step,
+    StreamEventsMatch,
     Swipe,
     SystemAlertInterrupt,
     SystemAlertRule,
@@ -147,6 +149,7 @@ from bajutsu.common.scenario.models import (
     system_alert_entries,
     tip_kit_entry,
 )
+from bajutsu.common.scenario.models import _check_stream_names as _check_stream_names
 from bajutsu.common.scenario.models import _check_target_requirements as _check_target_requirements
 from bajutsu.common.scenario.models import _expand_target_groups as _expand_target_groups
 from bajutsu.common.scenario.models import (
@@ -220,6 +223,7 @@ __all__ = [
     "HttpCondition",
     "HttpJsonCondition",
     "HttpRequest",
+    "HttpStream",
     "If",
     "InstallApp",
     "Interrupt",
@@ -270,6 +274,7 @@ __all__ = [
     "SetViewport",
     "Sleep",
     "Step",
+    "StreamEventsMatch",
     "Swipe",
     "SystemAlertChoice",
     "SystemAlertInterrupt",

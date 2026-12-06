@@ -831,6 +831,7 @@ def test_repeat_runs_a_scenario_s_own_commands_every_time(tmp_path: Path) -> Non
     assert seen.read_text().split() == ["x", "x"], result.output
 
 
+@pytest.mark.usefixtures("virtual_deadlines")
 def test_a_failed_after_run_of_a_repeat_audit_is_reported_and_exits_2(tmp_path: Path) -> None:
     # A teardown that did not hold exits 2, as it does for `run` (BE-0491); `audit` reporting it and
     # exiting 0 would leave whatever a `beforeRun` hook started undone with nobody told.

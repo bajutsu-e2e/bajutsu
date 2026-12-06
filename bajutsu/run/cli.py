@@ -2648,6 +2648,7 @@ def _dispatch(plan: _RunPlan) -> tuple[list[RunResult], Path, list[dict[str, str
             identity=read_run_identity(
                 {name: setup.eff for name, setup in plan.targets.items()},
                 trusted=plan.command_gate.policy.source == OPERATOR,
+                outputs=plan.hooks.outputs if plan.hooks is not None else None,
             ),
         )
         if plan.matrix is not None:
