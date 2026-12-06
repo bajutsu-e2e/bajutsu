@@ -9,6 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0533") |
+| Implementing PR | [#2780](https://github.com/bajutsu-e2e/bajutsu/pull/2780) |
 | Topic | Verification & coverage |
 | Related | [BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps.md), [BE-0048](../BE-0048-behavioral-protocol-assertions/BE-0048-behavioral-protocol-assertions.md), [BE-0153](../BE-0153-encode-aware-secret-redaction/BE-0153-encode-aware-secret-redaction.md), [BE-0482](../BE-0482-android-webview-cdp/BE-0482-android-webview-cdp.md), [BE-0515](../BE-0515-http-status-wait/BE-0515-http-status-wait.md) |
 <!-- /BE-METADATA -->
@@ -261,7 +262,7 @@ needs. The reason is that most apps expose no WebSocket contract worth testing a
 
 Log:
 
-- PR-PLACEHOLDER, 2026-12-06: Added the `websocket` step. The model and its load checks reuse the BE-0535 fixture resolver for `send: file` (containment, hook steps, fingerprint digests) and keep `until` as authored through substitution. The handler uses the `websockets` sync client on the run loop's clock and cancel source. It fails on a refused handshake, a peer close, the 1,001st unmatched frame, an oversize frame, or the deadline. It writes `websocket-<n>.json` through a new `EvidenceSink.write_step_document`, which masks before it cuts, and it flags `saveMessages` / `saveMatched` secret as `http` does for `saveBody`. A new `websocket` extra holds the one `websockets` pin, which `android` and both worker closures now name. `bajutsu run` checks the package before any hook runs. Every codegen target emits a labeled `// TODO`, and the documents move in both languages.
+- [#2780](https://github.com/bajutsu-e2e/bajutsu/pull/2780), 2026-12-06: Added the `websocket` step. The model and its load checks reuse the BE-0535 fixture resolver for `send: file` (containment, hook steps, fingerprint digests) and keep `until` as authored through substitution. The handler uses the `websockets` sync client on the run loop's clock and cancel source. It fails on a refused handshake, a peer close, the 1,001st unmatched frame, an oversize frame, or the deadline. It writes `websocket-<n>.json` through a new `EvidenceSink.write_step_document`, which masks before it cuts, and it flags `saveMessages` / `saveMatched` secret as `http` does for `saveBody`. A new `websocket` extra holds the one `websockets` pin, which `android` and both worker closures now name. `bajutsu run` checks the package before any hook runs. Every codegen target emits a labeled `// TODO`, and the documents move in both languages.
 
 ## References
 
