@@ -86,6 +86,7 @@ The two mobile backends differ in what they support.
 | `pressKey.PageUp` | send the `PageUp` key with `press` (BE-0527) | — | ✅ | ✅ | ✅ |
 | `pressKey.PageDown` | send the `PageDown` key with `press` (BE-0527) | — | ✅ | ✅ | ✅ |
 | `selectOption` | set a native `<select>` by value (web only) | — | — | ✅ | ✅ |
+| `chooseFiles` | set the files of a web `<input type=file>` with `chooseFiles`, without the OS dialog (web only; BE-0535) | — | — | ✅ | ✅ |
 | `urlNavigation` | open a URL mid-scenario with `navigate` (web only; BE-0464) | — | — | ✅ | ✅ |
 | `viewportResize` | resize the page mid-scenario with `setViewport` (web only, and dropped for a target with a device preset in `runsOn.browser.emulate`; BE-0528) | — | — | ✅ | ✅ |
 | `openUrl` | hand a URL to the operating system mid-scenario with `openUrl` (iOS and Android; BE-0487) | ✅ | ✅ | — | ✅ |
@@ -183,6 +184,8 @@ The check gates only the **hard** requirements the capability set cleanly decide
 - `selectOption` needs the `selectOption` token.
   It is a web-only `<select>` switch, so iOS and
   Android are rejected before any device work.
+- `chooseFiles` needs the `chooseFiles` token (a web feature; BE-0535).
+  The check catches it inside a `web:` or `app:` block too.
 - `navigate` needs `urlNavigation` (web only).
   The check catches it even inside a `web:` or `app:`
   block.

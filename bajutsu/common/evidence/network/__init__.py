@@ -47,7 +47,7 @@ from .in_app_capability import InAppCapability, ToggleCapability
 from .network_collector import _BRIDGE_PORT_BASE as _BRIDGE_PORT_BASE
 from .network_collector import _BRIDGE_PORT_SPAN as _BRIDGE_PORT_SPAN
 from .network_collector import NetworkCollector
-from .network_exchange import NetworkExchange
+from .network_exchange import NetworkExchange, RequestFile
 from .screen_transition import ScreenTransition
 
 __all__ = [
@@ -60,6 +60,7 @@ __all__ = [
     "NetworkCollector",
     "NetworkExchange",
     "PendingCommand",
+    "RequestFile",
     "ScreenTransition",
     "ToggleCapability",
     "TransitionSource",

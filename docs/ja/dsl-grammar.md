@@ -267,6 +267,7 @@ Action    ::=
   | { paste:       { into: <Selector> } }                  # フィールドにフォーカスし、カーソル位置にクリップボードをペースト（web コンテキストは非対応）
   | { press:       <PressKey> | { key: <PressKey>, count?: integer, into?: <Selector> } }  # フォーカスを持つ要素へキーを 1 つ count 回送る（1〜50、既定 1）。into があれば先にタップする。キーごとに pressKey.<Key> トークンで判定する（BE-0527）
   | { selectOption:{ sel: <Selector>, option: string } }   # web の <select> をこの value を持つ option に設定（web 専用。iOS/Android は非対応）
+  | { chooseFiles: { into: <Selector>, files: list(string) } }  # OS のダイアログを開かずに web の <input type=file> へファイルを設定（web 専用。BE-0535）
   | { navigate:    string }                                # baseUrl を基準に解決した URL を開く。http/https のみ（web 専用。BE-0464）
   | { setViewport: { width: int, height: int, timeout: number } }  # ページのサイズを変え、そのサイズになるまで待つ（web 専用。BE-0528）
   | { openUrl:     string }                                # シナリオが操作中のアプリに向けて絶対 URL を OS へ渡す。javascript:/data:/file: 以外の任意のスキーム。web: の中には置けない（iOS と Android。BE-0487）
@@ -285,7 +286,7 @@ Action    ::=
   | { relaunch:    { env?: map(string,string), args?: list(string) } }
   | { setLocation: { lat: number, lon: number } }
   | { push:        { payload: map(string,any) } }          # APNs ペイロード 例 {aps:{alert:"…"}}。`aps` オブジェクトが必須、`aps.alert` は文字列か {title?: string, body?: string}、既定の json.dumps テキストで 4,096 バイト以内（BE-0498）
-  | { http:        { method?: string, url: string, headers?: map(string,string), body?: string, status?: integer | list(integer), timeout?: number, until?: HttpCondition, failOn?: HttpCondition, interval?: number, requestTimeout?: number, saveBody?: string, saveStatus?: string, stream?: HttpStream, saveEvents?: string, saveEventData?: SaveEventData } }  # method 既定 GET; saveBody / saveStatus → vars.<name>。status は 1 つのコード、または許容するコードの空でないリスト（各 100〜599、BE-0541）。timeout は status が返る、または until が成り立つまで繰り返す（BE-0515、BE-0534）。HttpCondition は { bodyMatches: string } | { json: { path: string, equals | in | matches } }。interval は 0.5〜60、requestTimeout は 1〜300（いずれも秒）。HttpStream は { kind: "sse", timeout: number, idleTimeout?: number, until?: { event?: string, data?: string }, maxEvents?: integer, maxBytes?: integer }、SaveEventData は { event: string, which: "first" | "last", var: string }（BE-0540）
+  | { http:        { method?: string, url: string, headers?: map(string,string), body?: string, bodyFile?: string, multipart?: list(MultipartPart), status?: integer | list(integer), timeout?: number, until?: HttpCondition, failOn?: HttpCondition, interval?: number, requestTimeout?: number, saveBody?: string, saveStatus?: string, stream?: HttpStream, saveEvents?: string, saveEventData?: SaveEventData } }  # method 既定 GET; saveBody / saveStatus → vars.<name>。status は 1 つのコード、または許容するコードの空でないリスト（各 100〜599、BE-0541）。timeout は status が返る、または until が成り立つまで繰り返す（BE-0515、BE-0534）。HttpCondition は { bodyMatches: string } | { json: { path: string, equals | in | matches } }。interval は 0.5〜60、requestTimeout は 1〜300（いずれも秒）。HttpStream は { kind: "sse", timeout: number, idleTimeout?: number, until?: { event?: string, data?: string }, maxEvents?: integer, maxBytes?: integer }、SaveEventData は { event: string, which: "first" | "last", var: string }（BE-0540）。`body`、`bodyFile`、`multipart` のうち指定できるのは多くて 1 つ（BE-0535）
   | { totp:        { secret: string, into?: { var: string }, name?: string, minRemaining?: integer } }  # RFC 6238 OTP → vars.<var>（secret は base32）。name は otp 向けにシークレットを登録する（into と name の少なくとも一方が必要）。minRemaining は 1〜30（into が必要）で、残りがそれ未満なら次の 30 秒ウィンドウを待つ（BE-0474）
   | { otp:         { from: string, into: { var: string }, minRemaining?: integer } }  # totp ステップが from の名前で登録したジェネレータの現在のコード → vars.<var>。minRemaining は totp と同じ
   | { email:       { match: { to?: string, subject?: string, subjectMatches?: string }, extract: { var: string, bodyMatches: string }, timeout: number } }  # メールボックスをポーリング → vars.<var>
@@ -314,6 +315,7 @@ Action    ::=
 Group ::= { name: string, steps: list(<Step>) }   # どちらも必須、空を許さない。コンパイル時マクロで、runの前に消える（§6.2）
 If ::= { condition: <Assertion>, then: list(<Step>), else?: list(<Step>) }
 ForEach ::= { sel: <Selector>, as: string, steps: list(<Step>) }
+MultipartPart ::= { name: string, value?: string, file?: string, filename?: string, contentType?: string }   # value と file のどちらか一方だけ。filename は file パートだけ（BE-0535）
 Parallel ::= { steps: list(<Step>), statusCounts?: map(integer, integer) }   # `http` ステップ 2〜32 個。statusCounts の合計はその個数（BE-0522）
 Web ::= { within: <Selector>, steps: list(<Step>) }
     # `within` はネイティブに解決してちょうど1つの WKWebView ホストを指す。内側の `steps` はネイティブの
@@ -543,6 +545,9 @@ MockResponse ::= { status?: integer, headers?: map(string,string), body?: string
 | `HttpRequest` | `saveStatus` と `saveBody` は別の変数名（BE-0522） | `scenario/models/actions/http_request.py` |
 | `HttpRequest.stream` | `timeout` は必須。同じステップの `timeout` / `requestTimeout` / `saveBody` と 2xx 以外の `status` は不可。`until` は `event` か `data` が必要。`saveEvents` / `saveEventData` は `stream` が必要。`saveEventData.which` は必須。`parallel` の中では不可。`if` の 2 つの分岐に分かれる場合を除き、見えている 2 つのステップが同じ `saveEvents` の名前を使うことは不可（BE-0540） | `scenario/models/actions/http_stream.py`, `scenario/models/actions/http_request.py`, `scenario/models/steps/parallel.py`, `scenario/models/scenario/_stream_names.py` |
 | `StreamEventsMatch`（`streamEvents`） | `from` と、`include` / `exclude` / `order` / `count` / `monotonic` の **1 つ以上**。リストは空でないこと。`name` は `count` か `monotonic` と併用する場合だけ | `scenario/models/assertions/stream_events_match.py` |
+| `HttpRequest.bodyFile` / `multipart` | `body`、`bodyFile`、`multipart` のうち指定できるのは多くて 1 つ。`bodyFile` や `multipart` と `timeout` は同時に指定できず、`multipart` と `Content-Type` ヘッダも同時に指定できない。各ファイルパートと `bodyFile` のパスは、スイートのルートの内側で読めるファイルに解決され、`${vars.*}` を含まない（BE-0535） | `scenario/models/actions/http_request.py`、`scenario/fixture_refs.py` |
+| `MultipartPart` | `value` と `file` の**どちらか一方だけ**。`filename` は `file` パートだけ | `scenario/models/actions/http_request.py` |
+| `ChooseFiles` | `files` は空でなく、各パスはスイートのルートの内側で読めるファイルを指し、`${vars.*}` を含まない（BE-0535） | `scenario/models/actions/choose_files.py`、`scenario/fixture_refs.py` |
 | `CountOp`（`event.count`） | `equals` / `atLeast` / `atMost` の **ちょうど 1 つ** | `scenario/models/assertions.py` |
 | `Assertion.requestSequence` | **1 件以上** | `scenario/models/assertions.py` |
 | `Trigger`（`capturePolicy[].on`） | `action` / `event` / `result` の **ちょうど 1 つ**。`idMatches` は `action` と **併用時のみ** | `scenario/models/evidence.py` |

@@ -14,6 +14,7 @@ from bajutsu.common.drivers.base import (
     Selector,
     SelectorError,
     UnsupportedAction,
+    UploadFile,
     find_all,
     frame_center,
     resolve_unique,
@@ -177,6 +178,9 @@ class WebContextDriver:
 
     def select_option(self, sel: Selector, option: str) -> None:  # noqa: ARG002  # Driver shape
         raise UnsupportedAction("selectOption is not supported in web context (first slice)")
+
+    def choose_files(self, sel: Selector, files: Sequence[UploadFile]) -> None:  # noqa: ARG002  # Driver shape
+        raise UnsupportedAction("chooseFiles is not supported in web context")
 
     def read_attributes(
         self,

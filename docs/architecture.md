@@ -283,6 +283,7 @@ The contract (`tests/driver_conformance.py`) is the "done" definition that a new
   - Select-all, clipboard copy, and paste work exactly when `TEXT_SELECTION` is declared. A harness that can read the device clipboard also checks that the copied text lands there, so a copy that silently does nothing fails (#2390). Where a backend reports `value`, a paste into the emptied field must restore the copied text.
   - Setting a native `<select>` by value works exactly when `SELECT_OPTION` is declared.
   - Loading a URL works exactly when `URL_NAVIGATION` is declared.
+  - A backend that declares `CHOOSE_FILES` sets a file input's files. The rest raise `UnsupportedAction`.
   - `read_attributes` resolves each selector like a tap exactly when `ELEMENT_ATTRIBUTE` is declared.
 - Text editing round-trips on the focused field: typing, then deleting, reduces the reported length. `tap_point` is a raw coordinate tap and the alert-dismissal path. Aimed at the field's center, it focuses the field, the same observable effect as a semantic tap (BE-0280).
 - `wait_for` is a single-shot check of the current screen. The shared `wait_until` loop turns it into a condition wait with no fixed sleep.
@@ -658,6 +659,15 @@ Each red run spent about half an hour of a runner billed at 10x. BE-0361 measure
   - The step rejects any scheme other than `http`/`https`: at load time for a literal value, and at run time for a value that carries a `${...}` token.
   - The step returns once the page's `load` event fires, without reading the response status. Cookies and storage persist across it.
   - It rides on a new `Driver.goto(url)` method, gated on the `urlNavigation` capability. Only the Playwright backend declares the capability. Preflight therefore rejects the step on iOS or Android before any device work, including a `navigate` nested inside a `web:` block.
+- DSL `chooseFiles` step (BE-0535, a web feature) hands fixture files to an `<input type=file>`. It opens no file dialog.
+  - It rides on `Driver.choose_files`, gated on the `chooseFiles` capability.
+  - The Playwright backend alone declares the capability. Preflight follows the step into `web:` / `app:` blocks and interrupts.
+  - The Playwright driver resolves the selector with a dedicated query. The query covers every `input[type=file]`, hidden ones included.
+  - Uniqueness counts those inputs alone.
+  - The driver then calls `set_input_files` on the matched element handle. Each file goes in as a payload.
+  - The page thus sees the authored path's base name and the type its extension maps to.
+  - The fixture resolver (`scenario/fixture_refs.py`) resolves and contains each path at load time. It does the same for the `http` step.
+  - A step that reaches the handler unresolved fails by name. Serve's enrichment replay refuses a scenario that holds one.
 - DSL `setViewport` step (BE-0528, web only) resizes the page mid-scenario, then condition-waits until `window.innerWidth` / `innerHeight` report the new size within the step's required `timeout`.
   - It rides on `Driver.set_viewport`, gated on the `viewportResize` capability. Only the Playwright backend declares it, and `capabilities_for_run` drops it for a target with a device preset. Preflight follows it into `web:` / `app:` blocks and interrupts.
   - Each scenario starts at the target's own size, since `reset_context` and `relaunch` build the context from config.
@@ -695,7 +705,7 @@ Each red run spent about half an hour of a runner billed at 10x. BE-0361 measure
     - The pipeline writes the lists, masked, to `<sid>/events.json`.
     - `streamEvents` and `saveEventData` read the unmasked list in memory.
     - The verdict thus depends on the saved events alone.
-  - The `http` action's body can be a fixture file instead of text (BE-0535). `bodyFile` sends one file's bytes unchanged, and `multipart` sends an ordered list of text and file parts. Each file path resolves against the directory of the file that holds the step and must stay inside the suite root, under the same containment check `use:`/`dataFile` already follow, and the scenario hash covers each fixture's digest. The step derives the multipart boundary from the file parts' SHA-256 digests alone, never from a `value`, because the boundary reaches the evidence unmasked in `Content-Type` and one derived from a `value` would be a guessing oracle for a substituted secret (BE-0524). `chooseFiles`, the web counterpart that hands a file to a page's file input, and the exchange's own `requestFiles` evidence are later units of the same item and are not yet wired up.
+  - The `http` action's body can be a fixture file instead of text (BE-0535). `bodyFile` sends one file's bytes unchanged, and `multipart` sends an ordered list of text and file parts. Each file path resolves against the directory of the file that holds the step and must stay inside the suite root, under the same containment check `use:`/`dataFile` already follow, and the scenario hash covers each fixture's digest. The step derives the multipart boundary from the file parts' SHA-256 digests alone, never from a `value`, because the boundary reaches the evidence unmasked in `Content-Type` and one derived from a `value` would be a guessing oracle for a substituted secret (BE-0524). The exchange records each sent file as `requestFiles` evidence (name, size, digest, type) without its bytes.
   - The `parallel` step (BE-0522) sends 2 to 32 `http` requests through one start gate. It waits for every request. Each request must get a response. With `statusCounts`, the multiset of statuses must match too. Arrival order never affects the verdict. The run loop dispatches the step itself, as it does `sleep`. The report records each request's start offset.
 - DSL `setPickerValue` (BE-0356) moves a wheel-style picker to a named row. On iOS the picker is a `UIPickerView`, or a `UIDatePicker` in a wheel mode. The step calls XCUITest's own `adjust(toPickerWheelValue:)` on the resolved wheel.
   - On Android (BE-0480) the picker is an `android.widget.NumberPicker`, spinner-mode `DatePicker` and `TimePicker` included. The adb driver resolves the wheel as it resolves a tap target. It sends the wheel's identity to the resident server's `/setPickerValue` endpoint. The server steps the wheel one row at a time through `NumberPicker`'s accessibility scroll actions. It reads the row back after each step. A 400-row cap and a deadline bound the walk. The step has no coordinate fallback.
