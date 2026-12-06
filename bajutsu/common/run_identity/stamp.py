@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from bajutsu.common.config.accessors import xcuitest_targets_real_device
 from bajutsu.common.config.effective import (
@@ -28,8 +29,11 @@ from bajutsu.common.run_identity.web_version import (
     read_hook_version,
     read_url_version,
 )
-from bajutsu.common.runner.hook_commands import HookOutputs
 from bajutsu.common.scenario.models.hook_command import SCOPE_SEP
+
+if TYPE_CHECKING:
+    # Runtime import would close a cycle: the report manifest imports this module.
+    from bajutsu.common.runner.hook_commands import HookOutputs
 
 
 @dataclass(frozen=True)
