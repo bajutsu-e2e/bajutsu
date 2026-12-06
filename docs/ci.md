@@ -443,7 +443,7 @@ the reasoning in a comment beside it.
 
 - 180 minutes for the AWS Device Farm submission.
 - 60 minutes for the iOS scenario jobs.
-- 30 minutes for each Android `smoke` shard.
+- 35 minutes for each Android `smoke` shard.
 - 25 minutes for the other Android scenario jobs.
 - 20 minutes for `claude-review`.
 - 15 minutes for the Android Gradle-cache warm-up.

@@ -301,7 +301,12 @@ define E2E_UNROOT
 	echo "adb unroot: adbd still runs as root after $(UNROOT_ATTEMPTS) attempts" >&2; exit 1
 endef
 
-e2e: e2e-compose e2e-views
+# One emulator serves both shards, so they must never overlap: under `make -j` they would interleave
+# their `adb root` / `adb unroot` and installs on the same $(SERIAL). Both APKs are built up front so a
+# compile error fails before the first scenario, and the shards run as ordered recipe lines.
+e2e: compose-build views-build
+	$(MAKE) e2e-compose
+	$(MAKE) e2e-views
 
 e2e-compose: compose-build
 	$(E2E_ROOT)

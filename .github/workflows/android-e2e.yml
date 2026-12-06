@@ -210,7 +210,7 @@ jobs:
   # `E2E (android)` gate and the `needs:` anchors below keep naming). Each shard boots its own AVD and
   # runs `make e2e-<toolkit>`, so wall time is the slower shard rather than the sum: the single job
   # took 33-39min of its 40min budget (two runs were cut off at the limit on 2026-12-06), the shards
-  # are estimated at ~20min each from that run history — not yet measured after the split. Billed
+  # are estimated at 20-25min from that run history (Compose the longer) — not yet measured after the split. Billed
   # runner time grows only by the second shard's setup (checkout, toolchain, AVD restore, boot).
   smoke:
     name: smoke (adb, ${{ matrix.toolkit }})
@@ -235,12 +235,14 @@ jobs:
     # conjunct, so it restates the three conditions rather than aliasing them.
     if: &warm-cache-consumer-if "!cancelled() && needs.changes.result == 'success' && needs.changes.outputs.relevant == 'true'"
     runs-on: ubuntu-latest
-    # Each shard is estimated at ~20min on a warm AVD and Gradle cache (the unsplit job took 25–29min
-    # warm and 33-39min in practice). `Cache AVD` saves only on success, so a branch with no green
-    # run starts cold on every rerun: a missed AVD cache, a regenerated snapshot, and a cold Gradle
-    # build add ~5min. 30 lets that cold run finish and save the cache with headroom, while still
-    # catching a real hang such as a wedged AVD boot or adb (#2440).
-    timeout-minutes: 30
+    # The shards are asymmetric: Compose runs the larger set plus the unrooted multitouch rerun, so it
+    # keeps most of the old run body (the unsplit job took 25–29min warm and 33-39min in practice) and
+    # is the one to size against; Views is the shorter shard. `Cache AVD` saves only on success, so a
+    # branch with no green run starts cold on every rerun: a missed AVD cache, a regenerated snapshot,
+    # and a cold Gradle build add ~5min. 35 keeps a cold Compose shard inside the bound so it can
+    # save the cache, until post-split run history justifies tightening it, and still catches a real
+    # hang such as a wedged AVD boot or adb (#2440) well inside the old 40min.
+    timeout-minutes: 35
     # The adb backend itself is pure subprocess, but `webview.yaml`'s `web:` block reaches the page
     # over the Chrome DevTools Protocol (CDP), whose websocket client is the `android` extra
     # (BE-0482), so this job syncs that extra. It skips the dev group (mypy / pytest / ruff), which
@@ -271,7 +273,7 @@ jobs:
     # for the common case rather than a lane-wide backstop: it only bounds a file that itself sequences
     # more than one scenario. Set to keep parity with the per-scenario knobs above and to bound the few
     # multi-scenario files that do exist here, not on a claim that it caps the whole job — a
-    # systemically degrading emulator still runs every one of those invocations to this job's 30min
+    # systemically degrading emulator still runs every one of those invocations to this job's 35min
     # `timeout-minutes` regardless of this knob.
     env:
       UV_NO_DEV: "1"

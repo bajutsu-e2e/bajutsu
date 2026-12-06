@@ -479,7 +479,7 @@ GitHub が代わりに当てるデフォルトは 360 分だからです。そ�
 |---|---|
 | AWS Device Farm への投入 | 180 分 |
 | iOS のシナリオジョブ | 60 分 |
-| Android の `smoke` の各シャード | 30 分 |
+| Android の `smoke` の各シャード | 35 分 |
 | Android のその他のシナリオジョブ | 25 分 |
 | `claude-review` | 20 分 |
 | Android の Gradle キャッシュを温めるジョブ | 15 分 |
