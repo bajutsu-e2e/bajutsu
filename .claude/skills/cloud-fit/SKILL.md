@@ -82,11 +82,15 @@ carried over, then archives the local one when the turn ends. Load it first with
 1. **Commit everything.** The tool refuses uncommitted changes. Commit with a scoped message
    (`feat(run): …`), then confirm `git status --short` is empty. A change the user will not commit
    stays local, so say that and stop instead of moving without it.
-2. **Rebase on `origin/main`.** The cloud session starts from the branch as pushed.
+2. **Rebase on the latest `origin/main`.** Run `git fetch origin && git rebase origin/main`, so the
+   cloud session starts from the branch as pushed on top of current `main`.
 3. **Push the branch yourself.** The pre-push hook runs `make check`, which can take minutes, and a
    long hook can drop an idle SSH connection (exit 141). Push with
    `GIT_SSH_COMMAND="ssh -o ServerAliveInterval=15" git push -u origin <branch> > <file> 2>&1`,
-   redirecting the output to a file. Never pass `--no-verify`.
+   redirecting the output to a file. When step 2 rewrote commits the branch had already pushed, that
+   push is rejected as non-fast-forward: repeat the same command with `--force-with-lease`. Never
+   pass `--no-verify`. If the push still fails, report it and stay local: never move a session to a
+   branch origin does not have.
 4. **Call the tool with `skip_push: true`** once the push succeeded, so the app starts from what
    origin already has instead of pushing again. Leave `environment_id` out unless the user named
    one. If the tool refuses an unknown environment, ask the user instead of guessing.
