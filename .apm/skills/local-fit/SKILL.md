@@ -13,8 +13,10 @@ switch, so stay in the cloud whenever the task can finish there.
 
 ## Step 1: Am I in a cloud session?
 
-Run `printenv CLAUDE_CODE_REMOTE`. A value of `true` means cloud. Anything else means this is
-already a local session: stop and report that nothing needs migrating.
+Run `printenv CLAUDE_CODE_REMOTE`. A value of `true` means cloud. If it is unset or holds anything
+else, do not conclude "local" from that alone: run `uname -s`. `Darwin` means this is already a
+local session, so stop and report that nothing needs migrating. Anything else means the macOS and
+device work in Step 2 cannot run here whatever the variable says, so continue to Step 2.
 
 ## Step 2: Decide
 
@@ -46,16 +48,18 @@ A teleported session carries the conversation and the pushed branch. It does not
 uncommitted files, running processes, or installed dependencies. So before anything else:
 
 1. Finish or revert any half-edited file. Leave no uncommitted change.
-2. Run `make check` if the work so far is meant to be pushable. If it is red and the remaining
-   work is exactly the part that needs the Mac, commit as a clearly labeled WIP and say so in
-   the note.
+2. Run `make check` if the work so far is meant to be pushable, and fix it here when it is red.
+   The gate needs no Simulator (`AGENTS.md`, "The gate"), so a red gate is never the part that
+   needs the Mac, and the pre-push hook rejects a red push anyway. Never push red and never use
+   `--no-verify`.
 3. Commit with an imperative scoped message, then `git push -u origin HEAD`. Never use
    `--no-verify`.
 4. If the work already has a PR, leave it as is. Do not open one only to migrate.
 
 ## Step 4: Write the hand-off note
 
-Reply to the user with exactly these parts, in Japanese when the session is conducted in it:
+Reply to the user with these parts, in this order, then Step 5's closing question as the last
+line, in Japanese when the session is conducted in it:
 
 - **Why local**: the blocker from the table, in one sentence.
 - **Branch and HEAD**: the branch name and short SHA that were pushed.
