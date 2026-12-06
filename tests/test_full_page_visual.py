@@ -171,7 +171,7 @@ def test_the_kind_table_lists_only_a_measured_engine_and_never_a_system_build() 
 
 @pytest.mark.parametrize(
     ("kind", "kept"),
-    [("chromium", True), ("firefox", True), ("chrome", False), ("edge", False)],
+    [("chromium", True), ("webkit", False), ("chrome", False), ("edge", False)],
 )
 def test_capabilities_for_run_narrows_the_token_per_kind(
     monkeypatch: pytest.MonkeyPatch, kind: str, kept: bool
