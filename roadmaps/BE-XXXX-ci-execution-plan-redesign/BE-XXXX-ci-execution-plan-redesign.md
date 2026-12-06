@@ -61,9 +61,11 @@ runner. The design cuts slot minutes per push first. It shortens the critical pa
 ### 1. Make CodeQL on `main` cheap and complete
 
 On a push to `main`, `analyze-swift` runs when a Swift path changed. It reuses the paths filter that
-pull requests already use. The `main` branch also stops cancelling an earlier CodeQL run.
-The `cancel-in-progress` setting becomes true off `main` alone.
-The weekly schedule keeps running the full matrix. Swift analysis still happens every week.
+pull requests already use. A push to `main` keeps cancelling an older push run.
+The analysis covers the newest `main` commit.
+The weekly schedule moves to its own concurrency group. A push can then no longer cancel it.
+The weekly run keeps the full matrix and refreshes the Swift baseline every week.
+The cost is at most one macOS slot, and arises on a merge that touches Swift paths.
 
 ### 2. Split each on-device workflow into a gate tier and a signal tier
 
@@ -82,8 +84,13 @@ then no longer cancel the gate run on the same ref. A signal job runs in four ca
 - on a pull request that changes that lane's own scenarios or workflow
 - on a pull request with the label `e2e-signals`, once `labeled` joins the trigger types
 
-The path narrowing per job reuses `scripts/e2e_changes.py`. Setting `types` replaces the defaults. The list reads `opened`, `synchronize`, `reopened`, and
+Setting `types` replaces the defaults. The list reads `opened`, `synchronize`, `reopened`, and
 `labeled`.
+
+The per-job narrowing reuses `scripts/e2e_changes.py`, with two changes.
+The lookup that reads a lane's workflow text learns about both workflow files.
+The relevant-path fragment for each lane names the signal workflow file as well.
+Without that second change, editing the signal workflow alone would mark a pull request irrelevant.
 
 Moving jobs out must not lower the bar. Promotion from signal to gate counts runs.
 BE-0282 promoted a job after 50 runs in a row passed. A nightly cadence alone would need about 50 days. The
@@ -95,23 +102,27 @@ request runs and dispatches too.
 Each status job (`E2E (iOS)` and `E2E (android)`) fails on `failure` or `cancelled` today. A
 mistake in a tier condition could skip a gate job and still pass. Each status job gets a stronger
 rule. When `changes.relevant` is `true`, every gate job must be `success`. A gate job may be
-`skipped` when `relevant` is `false`. A matrix gets a check per shard, because
-`needs.<job>.result` folds the shards into one value.
+`skipped` when `relevant` is `false`. A downstream job sees `needs.<job>.result` and nothing finer. A matrix folds its legs into one value.
+The gate thus uses no matrix for anything it must see per leg.
+Each `smoke` shard and the gating conformance level gets its own job id, and `needs:` lists them all.
 
 The rulesets keep pinning the status job names. A matrix value or a shard name never becomes a
 required check. Renaming it would leave that check pending forever.
 
 ### 4. Reuse the build artifact in the iOS signal jobs
 
-The `visual`, `network`, and `device-group` jobs download the products of `build`, as the other lanes
-do. They stop building the app again.
-Each saves 3 to 8 minutes of build time.
+The signal workflow carries its own `build` job. A separate workflow cannot depend on the gate's `build`.
+The `visual`, `network`, and `device-group` jobs download its products, as the other lanes do.
+One signal run then builds the app once instead of three times.
+That saves two builds of 3 to 8 minutes each per run.
 The `visual` job keeps its pinned device model.
 
 ### 5. Run one Android API level per pull request
 
-A pull request runs API level 34. API levels 32 and 33 run nightly. They also run on a pull request
-that changes the adb driver or the resident server. The status job depends on the level-34 job.
+The gate holds one `conformance` job for API level 34, with its own job id.
+The status job depends on that job.
+API levels 32 and 33 move to the signal workflow as a matrix, since no gate needs them per leg.
+They run nightly, and on a pull request that changes the adb driver or the resident server.
 
 ### 6. Take the Gradle warm-up off the pull request critical path
 
@@ -122,11 +133,13 @@ saves about 2.5 minutes and one queue stage.
 
 ### 7. Shard Android `smoke` and report queue time
 
-The `smoke` job splits into three shards. They hold the first half of the Compose scenarios,
+The `smoke` job splits into three jobs with their own ids. They hold the first half of the Compose scenarios,
 the second half, and the Views subset. The longest job drops from about 34 minutes to about 12.
 
 The parser in `scripts/e2e_changes.py` reads scenario declarations line by line.
-That parser and its test file change in the same pull request.
+It changes with the job split.
+It also changes with the two-file lookup of unit 2.
+Its test file changes in the same pull request.
 
 A new script, `scripts/ci_queue_report.py`, reads the run history through the GitHub API. For each
 job it prints queue wait and run time at the median and the 90th percentile. It groups them by
