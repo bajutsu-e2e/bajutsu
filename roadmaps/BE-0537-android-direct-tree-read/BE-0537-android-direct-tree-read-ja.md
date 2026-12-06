@@ -9,7 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0537") |
-| 実装 PR | [#2709](https://github.com/bajutsu-e2e/bajutsu/pull/2709), [#2739](https://github.com/bajutsu-e2e/bajutsu/pull/2739) |
+| 実装 PR | [#2709](https://github.com/bajutsu-e2e/bajutsu/pull/2709), [#2739](https://github.com/bajutsu-e2e/bajutsu/pull/2739), [#2767](https://github.com/bajutsu-e2e/bajutsu/pull/2767)（単位 1、ツール） |
 | トピック | プラットフォーム対応 |
 | 関連 | [BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md), [BE-0245](../BE-0245-adb-resident-uiautomator-server/BE-0245-adb-resident-uiautomator-server-ja.md), [BE-0332](../BE-0332-read-lag-barrier/BE-0332-read-lag-barrier-ja.md), [BE-0355](../BE-0355-native-z-position/BE-0355-native-z-position-ja.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md), [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md) |
 <!-- /BE-METADATA -->
@@ -134,6 +134,8 @@ BE-0407 では、以前にセトル段階の2回目の確認用ダンプを省�
 API レベル34未満では何もしません。`conformance (adb)` ジョブは API レベル34、33、32で動かします。
 これで `read=traverse` での再実行が、書き出し処理の各分岐に届きます。書き出し処理は
 Android の end-to-end ジョブでしかビルドされないため、そのジョブの最初の実行が最初のビルドです。
+
+[#2767](https://github.com/bajutsu-e2e/bajutsu/pull/2767) — 単位 1、ツールのみ。サーバーが `idle=0` を受け付け、読み取りのアイドル待ちをすべて0にして `dumpWindowHierarchy` はそのまま使います。ドライバーは `BAJUTSU_ADB_IDLE_WAIT=0` のときにこれを送ります。`scripts/resident_laps.py` は、logcat のダンプから段階ごとの lap を集計します。計測は実行できませんでした。ホストの負荷平均が200近くあり、借りたエミュレーター2台とも `system_server` が落ちたためです。3つの変種（デフォルト、`idle=0`、`read=traverse`）を負荷の低いマシンで計測するまで、チェックは外したままにします。
 
 ## 参考
 

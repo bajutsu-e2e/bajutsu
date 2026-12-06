@@ -229,6 +229,17 @@ def _tree_read_param() -> str | None:
     return "traverse" if os.environ.get(TREE_READ_ENV) == "traverse" else None
 
 
+# Set to `0` to cut every idle wait of a tree read to nothing (BE-0537 unit 1). A diagnostic only:
+# paired with the default dump it separates what the waits cost from what the walk costs, and it
+# is the one setting that has no place in a run's own configuration.
+IDLE_WAIT_ENV = "BAJUTSU_ADB_IDLE_WAIT"
+
+
+def _idle_wait_param() -> str | None:
+    """`0` when the diagnostic asks for no idle waits, else None (the server's own cap)."""
+    return "0" if os.environ.get(IDLE_WAIT_ENV) == "0" else None
+
+
 def fetch_source(
     host_port: int,
     since: float | None = None,
@@ -267,6 +278,8 @@ def fetch_source(
         query["nativeZ"] = 1
     if (read := _tree_read_param()) is not None:
         query["read"] = read
+    if (idle := _idle_wait_param()) is not None:
+        query["idle"] = idle
     path = f"/source?{urllib.parse.urlencode(query)}"
     try:
         with _channel(host_port, keepalive, timeout) as conn:
@@ -340,6 +353,8 @@ def act(
         fields["since"] = str(request.since)
     if (read := _tree_read_param()) is not None:
         fields["read"] = read
+    if (idle := _idle_wait_param()) is not None:
+        fields["idle"] = idle
     # A longer timeout than a read: the server honors the `since` mark and settles before it injects,
     # and a press-and-hold then holds for its own duration on top of that.
     with _channel(host_port, keepalive, timeout) as conn:
