@@ -425,8 +425,14 @@ def _store(
     if bindings is None:
         return
     if ws.save_messages is not None:
-        saved = [f.saved() for f in [*kept, match]]
-        bindings[f"vars.{ws.save_messages}"] = json.dumps(saved, ensure_ascii=False)
+        saved = json.dumps([f.saved() for f in [*kept, match]], ensure_ascii=False)
+        # Masking registers this whole value as one term, re-encoded on every later registration,
+        # so the array is capped at one frame's size and a larger exchange fails the step.
+        if len(saved) > MAX_FRAME_BYTES:
+            raise _WebsocketError(
+                f"websocket: the frames to save in saveMessages exceed {MAX_FRAME_BYTES} bytes"
+            )
+        bindings[f"vars.{ws.save_messages}"] = saved
     if ws.save_matched is not None:
         bindings[f"vars.{ws.save_matched}"] = (
             match.text if match.text is not None else json.dumps(match.saved())
@@ -495,14 +501,10 @@ def record_websocket_secret(
             derived.unquotable.discard(name)
         if secret:
             derived.secret_vars.add(name)
-            # One saved value is one masking term whatever its length, so the ceiling is a frame
-            # rather than the step's byte budget: a matched frame past that budget is `_OMITTED`
-            # above and reaches no term of its own, while a `saveMessages` array stays bounded.
-            if (
-                _MIN_DERIVED_BODY
-                <= len(value := bindings.get(f"vars.{name}", ""))
-                <= MAX_FRAME_BYTES
-            ):
+            # One saved value is one masking term whatever its length, so only the floor applies.
+            # `saveMessages` is bounded where `_store` builds it: dropping the term here would
+            # leave the value unmasked instead.
+            if len(value := bindings.get(f"vars.{name}", "")) >= _MIN_DERIVED_BODY:
                 derived.register([value])
         elif completed:
             derived.secret_vars.discard(name)

@@ -604,11 +604,21 @@ def test_a_saved_value_past_the_byte_budget_is_still_a_masking_term() -> None:
     exchange: list[dict[str, Any]] = [{"direction": "received", "kind": "text", "payload": big}]
     wsh.record_websocket_secret(ws, exchange, {"vars.token": big}, derived, completed=True)
     assert derived.values == [big]
-    # A saved array past one frame's size is no term at all: it would be re-encoded on every call.
-    huge = "t" * (wsh.MAX_FRAME_BYTES + 1)
-    other = DerivedSecrets()
-    wsh.record_websocket_secret(ws, [], {"vars.token": huge}, other, completed=True)
-    assert other.values == [] and "token" in other.secret_vars
+
+
+def test_a_save_messages_array_past_one_frame_fails_the_step_instead_of_going_unmasked() -> None:
+    from bajutsu.common.orchestrator.actions.handlers import websocket as wsh
+
+    frame = "m" * (wsh.MAX_FRAME_BYTES // 2 + 1)
+
+    def handler(conn: Any) -> None:
+        for text in (frame, frame, "ready"):
+            conn.send(text)
+
+    with _serve(handler) as url:
+        ws = _step(url, saveMessages="all", until={"text": {"contains": "ready"}})
+        with pytest.raises(base.SelectorError, match=r"exceed .* bytes"):
+            _do_websocket(ws, {})
 
 
 def test_a_step_without_saves_marks_nothing() -> None:
