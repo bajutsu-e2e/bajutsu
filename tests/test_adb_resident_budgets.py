@@ -192,6 +192,7 @@ def test_keys_fits_inside_its_timeout_before_its_per_character_allowance() -> No
     waits = (
         budgets.WAIT_BUDGET_MS / 1000
         + _seconds("FOCUS_BUDGET_MS")
+        + _seconds("IME_WINDOW_BUDGET_MS")
         + _seconds("ACT_PUBLISH_BUDGET_MS")
         + _seconds("KEYS_IDLE_BUDGET_MS")
     )
