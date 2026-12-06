@@ -134,7 +134,7 @@ def test_only_the_web_backend_declares_the_token_statically() -> None:
     assert _TOKEN not in FakeDriver.CAPABILITIES
 
 
-def test_the_route_advertises_the_token_for_every_kind_but_a_run_keeps_it_for_chromium_alone() -> (
+def test_the_route_advertises_the_token_for_every_kind_but_a_run_keeps_it_for_the_measured_kinds() -> (
     None
 ):
     # The route advertises it, so a `fullPage` job reaches a worker instead of sitting queued as
