@@ -10,10 +10,11 @@
 # worktree is protected from the moment development starts, not from a separate step a session
 # can forget to run under time pressure. `|| true`: this edits the caller's shell rc, a file
 # `setup` doesn't otherwise touch, so a failure here (unwritable rc, unrecognized $SHELL) must
-# never block the toolchain install that follows it.
+# never block the toolchain install that follows it. The same holds for the lint-tools install
+# above it: enforcement lives in `check`, so a failed install here must not skip the guard.
 setup: hooks
 	uv sync --group dev
-	@./scripts/install-lint-tools.sh
+	@./scripts/install-lint-tools.sh || true
 	@./scripts/install-no-verify-guard.sh || true
 
 # Wire per-clone local git settings that clone/pull never carry over, so this self-heals
@@ -98,7 +99,7 @@ preflight:
 
 # Shell scripts the gate lints. pre-push/pre-commit/prepare-commit-msg have no .sh suffix, so
 # they're listed explicitly.
-SHELL_SCRIPTS := .githooks/pre-push .githooks/commit-msg .githooks/pre-commit .githooks/prepare-commit-msg scripts/serve.sh scripts/install.sh scripts/worktree.sh scripts/preflight.sh scripts/worktree_cleanup.sh scripts/check_worktree_config.sh scripts/merge-uv-lock.sh scripts/merge-apm-generated.sh scripts/install-no-verify-guard.sh scripts/collect_android_diagnostics.sh scripts/android_pin_display_cutout.sh scripts/android_pool_e2e.sh scripts/gradle_retry_429.sh scripts/install_android_sdk_packages.sh scripts/repl_attach_e2e.sh .claude/hooks/session-start.sh demos/tour/demo.sh demos/serve-ui/scripts/start-inner-serve.sh demos/serve-ui/scripts/stop-inner-serve.sh .github/actions/reduce-simulator-services/apply.sh .github/actions/reduce-simulator-services/counts.sh
+SHELL_SCRIPTS := .githooks/pre-push .githooks/commit-msg .githooks/pre-commit .githooks/prepare-commit-msg scripts/serve.sh scripts/install.sh scripts/worktree.sh scripts/preflight.sh scripts/worktree_cleanup.sh scripts/check_worktree_config.sh scripts/merge-uv-lock.sh scripts/merge-apm-generated.sh scripts/install-no-verify-guard.sh scripts/install-lint-tools.sh scripts/collect_android_diagnostics.sh scripts/android_pin_display_cutout.sh scripts/android_pool_e2e.sh scripts/gradle_retry_429.sh scripts/install_android_sdk_packages.sh scripts/repl_attach_e2e.sh .claude/hooks/session-start.sh demos/tour/demo.sh demos/serve-ui/scripts/start-inner-serve.sh demos/serve-ui/scripts/stop-inner-serve.sh .github/actions/reduce-simulator-services/apply.sh .github/actions/reduce-simulator-services/counts.sh
 
 # Modules whose public surface has migrated to the Google-style docstring standard (BE-0065),
 # enforced by `lint-docstrings`. This list GROWS module-by-module as more migrate; keep it the
@@ -227,7 +228,7 @@ lint-actions:
 # fallback — the glob never touched it), so it goes unchecked — CI always has uv, so the gate is
 # unaffected. The flat-config eslint (eslint.config.mjs) adds a few structural checks and runs only
 # when eslint is already resolvable, so the gate never downloads it. Node absence skips with a notice
-# — the same pattern lint-actions uses for actionlint — so `check` runs anywhere.
+# — so `check` runs on a host without Node, unlike the actionlint and gitleaks steps, which fail.
 lint-js:
 	@set -e; \
 	if ! command -v node >/dev/null 2>&1; then \

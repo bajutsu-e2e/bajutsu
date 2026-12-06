@@ -174,7 +174,7 @@ gitleaks はこのファイルを普通の追跡対象ファイルとして直�
 フックと（後述の）`make lint-secrets` は、`make lint-tools` を案内して終了します。
 走らないことで通るスキャンは、何も保証しないからです。
 このターゲットは [`scripts/install-lint-tools.sh`](../../scripts/install-lint-tools.sh) を実行し、gitleaks と actionlint を入れます。
-macOS では Homebrew から、Linux では CI が固定するリリースから、CI と同じ sha256 で検証して入れます。
+macOS では Homebrew から入れます。Linux（x86_64 と arm64）では、CI と同じ固定リリースを取得し、sha256 で検証して入れます。
 `make setup` と Claude Code の SessionStart フックも同じスクリプトを実行するので、新しいワークツリーやクラウドセッションで手作業は要りません。
 
 パターンには一致するもののシークレットではない文字列があるときは、パターン自体を緩めないでください。

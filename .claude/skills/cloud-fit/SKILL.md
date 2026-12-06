@@ -19,7 +19,10 @@ echo "${CLAUDE_CODE_REMOTE:-local}"
 
 - `true` means a cloud session. Skip to step 3 and report only the blockers, because there is no
   move to offer.
-- Anything else means local. Continue.
+- Any other value means local. `local` is also what the default supplies when the variable is
+  unset, which is absence of evidence, not evidence of a local session. Say which of the two you
+  saw, and confirm with the user that this session is local before step 4 offers any move. A wrong
+  "local" costs a wasted prompt, but a wrong "cloud fits" costs a push. Continue.
 
 ## 2. Classify the task
 
