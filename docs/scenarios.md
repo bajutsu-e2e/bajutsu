@@ -119,6 +119,11 @@ fields combine with the target's instead:
 - `subject.launch.env` merges key by key.
 - `subject.launch.args` appends after the target's arguments.
 
+A web target also accepts `subject.context`. It holds the Cookies and storage-state file that
+a browser context starts from. A scenario's Cookies merge with the target's by `name`, `domain`, and `path`.
+A scenario's `storageState` replaces the target's. The value `context: null` drops the target's
+block ([configuration](configuration.md#web-sign-in-state)).
+
 A system alert or a TipKit tip, which the run answers on its own, is not a precondition. A
 scenario declares one as an entry of its own top-level `interrupts`. Those entries layer over the
 target's `hooks.interrupts` ([below](#layering-a-key-reaches-a-run-from-three-places)).
