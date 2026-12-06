@@ -9,7 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0538") |
-| 実装 PR | [#2729](https://github.com/bajutsu-e2e/bajutsu/pull/2729) (単位 1〜6) |
+| 実装 PR | [#2729](https://github.com/bajutsu-e2e/bajutsu/pull/2729) (単位 1〜6)、[#2771](https://github.com/bajutsu-e2e/bajutsu/pull/2771) (単位 7〜8、単位 9 は一部) |
 | トピック | コントリビューターワークフロー |
 | 関連 | [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard-ja.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md), [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md), [BE-0415](../BE-0415-driver-call-trace-per-scenario/BE-0415-driver-call-trace-per-scenario-ja.md), [BE-0548](../BE-0548-android-on-device-key-text-entry/BE-0548-android-on-device-key-text-entry-ja.md) |
 <!-- /BE-METADATA -->
@@ -178,7 +178,7 @@ BE-0407 の作業単位 9 は、別のプロセスへの呼び出しを省こう
 ログ：
 
 - [#2729](https://github.com/bajutsu-e2e/bajutsu/pull/2729) — 単位 1〜6。`scripts/step_bench.py` と `make step-bench` を追加しました。ウォームアップと変種の交互実行を持つ繰り返しのループ、変種の事前検査、`manifest.json` と `driver_trace.json` からの収集、固定シードのブートストラップ信頼区間つきの中央値、計測条件を含む `bench.json` と `bench.md` です。固定ファイルを使うテストで収集と統計を検証し、`docs/cli.md` とそのミラーにコマンドの説明を加えました。単位 7〜9 は iOS の計測で、未着手のままです。
-- 単位 7、単位 8、相互リンクの追記、そして単位 9 の一部。単位 7：iPhone 17 Pro（iOS 26.5）での `POST /scroll` の中央値は、ステップの大きさ 0.05、0.125、0.3、0.6 の順に 0.86、1.16、2.30、3.58 秒でした（各30回、計120回すべて成功）。どの大きさでも、行き過ぎを戻す処理は動きませんでした。単位 8：59.0 ミリ秒の `GET /elements` のうち、`app.snapshot()` の中央値は 51.7 ミリ秒です。`safariViewService.state` の読み取りはほぼ 0 ミリ秒、`/zorder` の往復は 1.5 ミリ秒でした。単位 9 は未完了です。計測した1台では、行き過ぎが始まる速さがステップの大きさ 0.05、0.125、0.3 でそれぞれ毎秒 300、400、500 ポイントでした。0.6 のドラッグは Notices リストの端で止まるため判定できていません。2台目のシミュレータは、負荷平均が 131〜200 の間、起動のたびにタイムアウトしました。シナリオ、スクリプト、レポート、結果の表は `misc/` にあります。BE-0407、BE-0410、BE-0415 の「関連」に、この項目を追記しました。
+- [#2771](https://github.com/bajutsu-e2e/bajutsu/pull/2771) — 単位 7、単位 8、相互リンクの追記、そして単位 9 の一部。単位 7：iPhone 17 Pro（iOS 26.5）での `POST /scroll` の中央値は、ステップの大きさ 0.05、0.125、0.3、0.6 の順に 0.86、1.16、2.30、3.58 秒でした（各30回、計120回すべて成功）。どの大きさでも、行き過ぎを戻す処理は動きませんでした。単位 8：59.0 ミリ秒の `GET /elements` のうち、`app.snapshot()` の中央値は 51.7 ミリ秒です。`safariViewService.state` の読み取りはほぼ 0 ミリ秒、`/zorder` の往復は 1.5 ミリ秒でした。単位 9 は未完了です。計測した1台では、行き過ぎが始まる速さがステップの大きさ 0.05、0.125、0.3 でそれぞれ毎秒 300、400、500 ポイントでした。0.6 のドラッグは Notices リストの端で止まるため判定できていません。2台目のシミュレータは、負荷平均が 131〜200 の間、起動のたびにタイムアウトしました。シナリオ、スクリプト、レポート、結果の表は `misc/` にあります。BE-0407、BE-0410、BE-0415 の「関連」に、この項目を追記しました。
 
 ## 参考
 

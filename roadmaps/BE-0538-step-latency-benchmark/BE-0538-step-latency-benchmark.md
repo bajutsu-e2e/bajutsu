@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0538") |
-| Implementing PR | [#2729](https://github.com/bajutsu-e2e/bajutsu/pull/2729) (units 1–6) |
+| Implementing PR | [#2729](https://github.com/bajutsu-e2e/bajutsu/pull/2729) (units 1–6), [#2771](https://github.com/bajutsu-e2e/bajutsu/pull/2771) (units 7–8, partial unit 9) |
 | Topic | Contributor workflow |
 | Related | [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md), [BE-0415](../BE-0415-driver-call-trace-per-scenario/BE-0415-driver-call-trace-per-scenario.md), [BE-0548](../BE-0548-android-on-device-key-text-entry/BE-0548-android-on-device-key-text-entry.md) |
 <!-- /BE-METADATA -->
@@ -288,7 +288,7 @@ Log:
   `driver_trace.json`, medians with seeded bootstrap intervals, and `bench.json` / `bench.md` with the
   measurement conditions. Fixture-based tests cover collection and statistics. `docs/cli.md` and its
   mirror describe the command. Units 7–9 are iOS measurements and stay open.
-- Units 7 and 8, the backfill, and a partial unit 9. Unit 7: `POST /scroll` on an iPhone 17 Pro with
+- [#2771](https://github.com/bajutsu-e2e/bajutsu/pull/2771) — Units 7 and 8, the backfill, and a partial unit 9. Unit 7: `POST /scroll` on an iPhone 17 Pro with
   iOS 26.5 takes a median of 0.86, 1.16, 2.30, and 3.58 seconds at step sizes 0.05, 0.125, 0.3, and
   0.6 (30 repetitions each, 120 passing). The overshoot recovery stayed idle at every size. Unit 8:
   `app.snapshot()` takes a median of 51.7 ms of a 59.0 ms `GET /elements`; the
