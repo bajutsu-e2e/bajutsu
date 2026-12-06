@@ -132,8 +132,8 @@ codegen-e2e:
 		--config $(CONFIG) -o $(CODEGEN)/smoke.spec.ts
 	cd $(CODEGEN) && npm ci
 	# A transient apt/CDN fault fails `--with-deps` with no code cause, so retry it twice (the last attempt
-	# is not caught). The Node runner pins its own Chromium revision, so the Python-side
-	# .github/actions/playwright-install cannot stand in for this install.
+	# is not caught). The retry lives here rather than in .github/actions/playwright-install because the
+	# recipe must also run outside CI, where that composite action does not exist.
 	cd $(CODEGEN) && { npx playwright install --with-deps chromium \
 		|| { echo "playwright install failed; retrying in 15s" >&2; sleep 15; npx playwright install --with-deps chromium; } \
 		|| { echo "playwright install failed; retrying in 30s" >&2; sleep 30; npx playwright install --with-deps chromium; }; }
