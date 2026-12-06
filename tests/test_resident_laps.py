@@ -30,7 +30,8 @@ def test_summarize_takes_median_and_p90_counting_a_missing_stage_as_zero() -> No
     # The second request has no drop lap: it counts as 0 in the time but not in `n`.
     assert stats["drop"][0] == 1
     assert stats["drop"][1] == 0.0
-    assert stats["total"][:2] == (2, pytest.approx(315.0))
+    assert stats["total"][0] == 2
+    assert stats["total"][1] == pytest.approx(315.0)
 
 
 def test_percentile_interpolates() -> None:

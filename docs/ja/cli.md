@@ -248,7 +248,7 @@ Android の常駐サーバーは、ツリーの読み取りを複数の段階に
 | `BAJUTSU_ADB_TREE_READ` | `traverse` | サーバーが `dumpWindowHierarchy` を呼ばず、アクセシビリティノードを直接たどる |
 | `BAJUTSU_ADB_IDLE_WAIT` | `0` | サーバーが読み取りの idle 待ちをすべて 0 にし、`dumpWindowHierarchy` はそのまま使う |
 
-これ以外の値では、リクエストは変わりません。idle 待ちの費用は、後述の lap 表の `idle` の行から読み取ってください。呼び出し全体の中央値どうしの差からは読み取れません。dump の間に idle 待ちがないと、settle が閉じるまでの dump の回数が変わりうるためです。その差には、idle 待ちの費用と、走査の回数の変化が混ざります。
+これ以外の値では、リクエストは変わりません。idle 待ちの費用は、後述の lap 表の `idle` と `dump` の行から読み取ってください。dump の間の待ちは `idle` に計上されます。`dumpWindowHierarchy` が内部で実行する2回の待ちは `dump` の各行に入り、この切り替えはそれも 0 にします。呼び出し全体の中央値どうしの差からは読み取れません。dump の間に idle 待ちがないと、settle が閉じるまでの dump の回数が変わりうるためです。その差には、idle 待ちの費用と、走査の回数の変化が混ざります。
 
 サーバーは、リクエストごとに1行を logcat のタグ `BajutsuResidentServer` で記録します。`scripts/resident_laps.py` はそのログを読み、リクエストの種類ごとに、段階ごとの中央値と 90 パーセンタイルを、その段階を記録したリクエストの数 `n` とともに表示します。
 
