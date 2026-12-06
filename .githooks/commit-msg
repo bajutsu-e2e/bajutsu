@@ -12,9 +12,11 @@
 # Bypass for a genuine one-off:   git commit --no-verify
 set -euo pipefail
 
-if command -v gitleaks >/dev/null 2>&1; then
-	gitleaks stdin --redact --no-banner <"$1"
+if ! command -v gitleaks >/dev/null 2>&1; then
+	echo "gitleaks is not installed — run 'make lint-tools' (a commit must not skip the secret scan)" >&2
+	exit 1
 fi
+gitleaks stdin --redact --no-banner <"$1"
 
 command -v uv >/dev/null 2>&1 || exit 0  # no toolchain → don't block the commit
 exec uv run --no-sync python scripts/lint_pr.py --commit-msg "$1"

@@ -41,4 +41,8 @@ log "make hooks && uv sync --group dev"
 make hooks >&2 || log "make hooks failed (non-fatal) — run 'make setup' by hand before editing"
 uv sync --group dev >&2 || log "uv sync failed (non-fatal) — run 'make setup' by hand before editing"
 
+# gitleaks and actionlint are not uv-installable and the gate fails without them, so a fresh cloud
+# session or worktree installs them here. Best-effort: a failure surfaces again at `make check`.
+./scripts/install-lint-tools.sh >&2 || log "install-lint-tools failed (non-fatal) — run 'make lint-tools' by hand"
+
 log "ready — run 'make check' before calling a change done"

@@ -460,7 +460,7 @@ sheet/cover のフロー（`components`、`modals`）も、このレーンに限
 
 dev ツールは `dev` 依存グループにあります。そのため Linux ジョブは、`uv sync --group dev` → `uv run --no-sync …` の順で実行します。素の `uv run` は、デフォルトの集合に再同期して dev ツールを落としてしまいます。
 
-このゲートは、[`make check`](../../Makefile) と [`pre-push`](../../.githooks/pre-push) フックを段ごとにミラーしています。`actionlint` と `gitleaks` を除けば、新規クローンでも `uv` だけで同一に走ります。この 2 つは CI が個別に導入するツールで、手元にないときは各段が通知を出して飛ばします。この同一性が、「ローカルで緑」＝「CI で緑」を担保します。スキルのずれの検査は例外ではなく、`uv` の側にあります。`apm-cli` は `dev` の依存なので（BE-0390）、`make lint-skills` にスキップの分岐はありません。
+このゲートは、[`make check`](../../Makefile) と [`pre-push`](../../.githooks/pre-push) フックを段ごとにミラーしています。`actionlint` と `gitleaks` を除けば、新規クローンでも `uv` だけで同一に走ります。この 2 つは CI が個別に導入するツールで、手元では `make lint-tools` が導入します。どちらも手元になければ、各段は飛ばさずに失敗します。この同一性が、「ローカルで緑」＝「CI で緑」を担保します。スキルのずれの検査は例外ではなく、`uv` の側にあります。`apm-cli` は `dev` の依存なので（BE-0390）、`make lint-skills` に別途のインストールは要りません。
 
 ### すべてのジョブが宣言するタイムアウト
 

@@ -420,11 +420,11 @@ It puts no LLM on the path and has no bearing on any run's pass/fail verdict.
 The dev tools live in the `dev` dependency group. The Linux job thus runs `uv sync --group dev`, then
 `uv run --no-sync …`. A plain `uv run` would re-sync to the default set and drop the dev tools. The
 gate mirrors [`make check`](../Makefile) and the [`pre-push`](../.githooks/pre-push) script step for
-step. Two tools sit outside `uv`: `actionlint` and `gitleaks`. CI installs both separately, and each
-step skips with a notice when its tool is absent. Every other check runs the same way on a fresh
+step. Two tools sit outside `uv`: `actionlint` and `gitleaks`. CI installs both separately, and locally
+`make lint-tools` does. Each step fails when its tool is absent instead of skipping. Every other check runs the same way on a fresh
 clone through `uv` alone. That parity makes "green locally" predict "green in CI". The skill-drift
 check belongs to the `uv` half, not to the exceptions. `apm-cli` is a `dev` dependency (BE-0390), so
-`make lint-skills` has no skip branch.
+`make lint-skills` needs no separate install.
 
 ### Every job declares a timeout
 

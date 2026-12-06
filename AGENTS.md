@@ -27,7 +27,10 @@ Do these steps in order before the first edit, every session, with no step skipp
    the in-repo part (hooks and `uv sync`) for you, but never edits your shell rc, so run
    `make setup` yourself anyway.
 3. **Start from the latest `main`.** Run `git fetch origin && git rebase origin/main`.
-4. **Find before you read.** Locate files with the commands in [Find it before you read
+4. **Check the cloud fit.** Run the [`cloud-fit`](.apm/skills/cloud-fit/SKILL.md) skill. When this
+   session is local and the task can be developed and verified in a Claude cloud session, it asks
+   whether to move the work there. It never moves without a yes.
+5. **Find before you read.** Locate files with the commands in [Find it before you read
    it](#find-it-before-you-read-it), then read only the range you need.
 
 Install nothing else unless the task needs it:
@@ -36,8 +39,9 @@ Install nothing else unless the task needs it:
   [`.env.example`](.env.example) to `.env`, which is gitignored.
 - On-device iOS E2E needs `make deps` and macOS. It is not part of the gate, so never block core
   work on it.
-- `gitleaks` and `actionlint` are optional locally (`brew bundle` installs `gitleaks`). `make`
-  skips their steps with a notice, and CI always runs them.
+- `gitleaks` and `actionlint` are required. `make setup` and the Claude Code SessionStart hook run
+  `make lint-tools`, which installs whichever is missing. Their gate steps and the commit hooks
+  fail when a tool is absent instead of skipping.
 
 ## Prime directives (do not violate)
 
