@@ -9,6 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0558") |
+| 実装 PR | [#2803](https://github.com/bajutsu-e2e/bajutsu/pull/2803) |
 | トピック | Hosting the web UI |
 <!-- /BE-METADATA -->
 
@@ -204,7 +205,7 @@ admin 以外にはタブが見えないことを確かめます。
 
 ログ：
 
-- 4 単位すべてを実装しました。Workers は、Orgs と同じ Admin 画面の項目にしました。実際のワーカーは 100 を超える
+- [#2803](https://github.com/bajutsu-e2e/bajutsu/pull/2803)：4 単位すべてを実装しました。Workers は、Orgs と同じ Admin 画面の項目にしました。実際のワーカーは 100 を超える
   トークンを広告するため、8 個を超えるグループは折りたたんで表示します。
 
 ## 参考

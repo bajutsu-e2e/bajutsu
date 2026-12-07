@@ -9,6 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0558") |
+| Implementing PR | [#2803](https://github.com/bajutsu-e2e/bajutsu/pull/2803) |
 | Topic | Hosting the web UI |
 <!-- /BE-METADATA -->
 
@@ -208,7 +209,7 @@ list in `docs/architecture.md` and its mirror name the new module and the new ro
 
 Log:
 
-- Shipped all four units. Workers is an entry of the Admin screen, where Orgs lives. A real worker
+- [#2803](https://github.com/bajutsu-e2e/bajutsu/pull/2803): shipped all four units. Workers is an entry of the Admin screen, where Orgs lives. A real worker
   advertises more than a hundred tokens, so a group of more than eight starts folded.
 
 ## References
