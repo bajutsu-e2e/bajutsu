@@ -262,6 +262,22 @@ def test_a_masked_entry_hides_its_own_output_values(tmp_path: Path) -> None:
     assert "hunter2" not in (run_dir / "hooks" / "beforeRun" / "web" / "1.log").read_text()
 
 
+def test_an_entry_a_web_context_reads_is_masked_without_asking(tmp_path: Path) -> None:
+    # BE-0529: the context value is a live session, and BE-0491 copies the entry's log into the run.
+    run_dir = tmp_path / "runs" / "20260101-000000"
+    writer = RunArtifactWriter(run_dir, Redactor(Redact(), []))
+    runner = _runner(tmp_path, writer=writer, masked_names=["login"])
+    body = 'echo "token=s3cr3t-token" > $BAJUTSU_OUTPUT; echo issued s3cr3t-token'
+    result = runner.run_list(
+        "beforeRun",
+        [HookCommand(name="login", cmd=_script(tmp_path, "login.sh", body))],
+        _ctx(run_dir=run_dir),
+    )
+    assert result.ok, result.reason
+    assert result.outputs.secret_values() == ["s3cr3t-token"]
+    assert "s3cr3t-token" not in (run_dir / "hooks" / "beforeRun" / "web" / "login.log").read_text()
+
+
 def test_the_scenario_log_path_carries_the_scenario_index(tmp_path: Path) -> None:
     run_dir = tmp_path / "runs" / "20260101-000000"
     writer = RunArtifactWriter(run_dir, Redactor(Redact(), []))

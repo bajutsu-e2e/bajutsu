@@ -1,0 +1,27 @@
+# Sign-in state real-backend coverage (BE-0529): start on a page behind a login with no login step.
+# The cookie comes from `cookies` and the profile name from the storage-state file, so each source is
+# observed separately. The second scenario carries no block and proves the first one's state came
+# from it. The cookie value is a made-up demo string; a real session reads `${secrets.*}`.
+description: >-
+  Web sign-in state — open a signed-in page with a cookie and a storage-state file, and no login step.
+scenarios:
+  - name: starts signed in from the context block
+    preconditions:
+      subject:
+        context:
+          storageState: state/signed-in.json
+          cookies:
+            - { name: session, value: demo-session }
+    steps:
+      - navigate: /account.html
+      - wait: { for: { id: account.title }, timeout: 5 }
+    expect:
+      - exists: { id: account.session, label: "Signed in" }
+      - exists: { id: account.name, label: "Ada" }
+  - name: starts signed out without the context block
+    steps:
+      - navigate: /account.html
+      - wait: { for: { id: account.title }, timeout: 5 }
+    expect:
+      - exists: { id: account.session, label: "Signed out" }
+      - exists: { id: account.name, label: "Guest" }

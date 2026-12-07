@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0529](BE-0529-web-browser-context-auth-injection.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **In progress** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0529") |
 | Implementing PR | [#2782](https://github.com/bajutsu-e2e/bajutsu/pull/2782) (spike, schema, context wiring) |
 | Topic | Platform support |
@@ -345,12 +345,16 @@ one line. The default thus favors the safe side.
   A token that names nothing fails at the driver.
 - [x] Context wiring: `storage_state` and `add_cookies`, applied again on `reset_context` and `relaunch`.
   A `storageState` path stays inside the suite root.
-- [ ] ~~Scoped header handler with manual redirect following, and the mock handler's switch to
+- [x] ~~Scoped header handler with manual redirect following, and the mock handler's switch to
   `fallback()`~~
   - The spike showed that a fulfilled redirect skips the handler and that a streaming response breaks.
-    The header half returns to design as a follow-up item. This item keeps Cookies and storage state.
-- [ ] Evidence: manifest names, `injectedHeaders`, and default masking
-- [ ] Tests, a real-backend scenario with no login step, and the docs in both languages
+    This item does not pursue the header half, which needs a new design. This item keeps Cookies and
+    storage state.
+- [x] Evidence: manifest names and default masking. The manifest, the HTML report, JUnit, and CTRF
+  name the injected Cookies and say whether a state file seeded the context. A hook that a `context`
+  value reads is masked as if it set `mask: true`. The `injectedHeaders` list belonged to the header
+  half and did not ship.
+- [x] Tests, a real-backend scenario with no login step, and the docs in both languages
 
 Log:
 
@@ -358,6 +362,9 @@ Log:
   It adds the schema and merge rules.
   It substitutes tokens before the lease on the single- and multi-target paths.
   The driver applies the block on every context it builds.
+- This change adds the evidence unit, the `demos/web` scenario `signed_in.yaml`, and the docs. Two
+  parts of the design did not ship: a `storageState` path built from a `${hooks.*}` token (with its
+  scratch directories), and the load-time check of the block's `${hooks.*}` tokens.
 
 ## References
 
