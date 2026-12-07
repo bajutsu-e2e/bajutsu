@@ -575,7 +575,9 @@ testmanagerd 自身の観測を記録します。記録するのは、正確な 
 ランナープロセスに届きます。`<NAME>` が `BAJUTSU_` で始まる場合は警告を出して無視するので、この仕組みで
 Bajutsu 自身の変数を設定したり上書きしたりできません。`fault-injection`
 ジョブと `visual` ジョブは、この仕組みで `PERFC_LOG_REPORTS_TO_STDERR=1` を設定します。この設定により、
-Thread Performance Checker は優先度逆転のレポートを、捕捉したランナーログへ出力します。後続のステップが
+Thread Performance Checker は優先度逆転のレポートを、捕捉したランナーログへ出力します。両ジョブは
+あわせて `PERFC_SUPPRESS_SYSTEM_REPORTS=0` も設定し、システムのコードに帰属するレポートも出力させます。
+後続のステップが
 レポートの件数をジョブのサマリーに書きますが、ジョブを失敗させることはありません
 （[BE-0362](../../roadmaps/BE-0362-runner-http-queue-qos/BE-0362-runner-http-queue-qos-ja.md)）。
 
