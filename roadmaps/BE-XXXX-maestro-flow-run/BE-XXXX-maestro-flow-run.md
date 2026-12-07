@@ -41,7 +41,7 @@ A form translates when it maps onto the Bajutsu DSL.
 A command form is one command with one parameter shape, such as `tapOn` with an `id`.
 Eligible forms are the ones Bajutsu can accept without breaking a prime directive.
 The first release targets 70 percent of all documented forms and 90 percent of the eligible forms.
-A script prints both numbers, and the gate fails when either one drops.
+A script prints both numbers, and the gate fails when the count of translating forms drops.
 
 Maestro and Bajutsu disagree on determinism, and the translator must not hide that.
 Maestro retries and waits implicitly.
@@ -123,7 +123,8 @@ A construct that means something different in Python's `re` stays unsupported.
 Maestro waits implicitly before `tapOn` and `assertVisible`.
 The translator makes that wait explicit with a condition `wait` and a timeout before the action.
 One constant sets the default timeout, and `--maestro-timeout` overrides it.
-Implementation matches the constant to Maestro's documented auto-wait after checking the reference.
+The implementation checks the official reference first.
+It then sets that constant to Maestro's documented auto-wait.
 The translator never emits a fixed sleep.
 
 Maestro's `repeat` with `while` has no bound.
@@ -137,7 +138,7 @@ That wait polls until the screen stops changing, then proceeds on timeout withou
 Maestro's command also proceeds when the animation does not end.
 The mapping carries the narrowed class.
 Bajutsu reads the UI tree, and a tree can stay still while pixels animate.
-Implementation checks whether `renderSettled` fits better, even though a timeout fails that wait.
+The implementation checks whether `renderSettled` fits better, even though a timeout fails that wait.
 Either way, the command stays a condition wait with a timeout, never a fixed pause.
 
 ### Compatibility corpus and score
@@ -156,7 +157,9 @@ The report lists each ineligible form by name, with its reason.
 The reasons are script evaluation, model judgment, and implicit tolerance.
 Listing them keeps the second number honest.
 Shrinking the eligible set cannot raise the score unnoticed.
-A floors file records both scores, and the gate fails when a score falls below its floor.
+A floors file records both scores and the count of forms that translate.
+The gate ratchets on that count and fails when it falls.
+A newly documented form then lowers a score without failing the gate.
 The mechanism copies the coverage ratchet in `coverage-floors.json`.
 
 The web subset of the corpus also runs end to end under Playwright in the gate.
