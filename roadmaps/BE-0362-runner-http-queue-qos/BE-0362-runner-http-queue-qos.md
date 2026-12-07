@@ -172,8 +172,11 @@ Log:
   limits. Every run searched already carried unit 2, so it says nothing about the priorities before
   the declaration. No run provoked an inversion on purpose, so the silence is not checked against a
   known positive. `PERFC_SUPPRESS_SYSTEM_REPORTS` stayed at 1, which by its name filters reports
-  attributed to system code, so the silence may not cover those. No report names a waiting or
-  holding thread, so this item takes no further action.
+  attributed to system code, so the silence may not cover those. This item leaves that third
+  limit unmeasured on purpose: unit 1 asks only for the stderr switch, and the case for declaring
+  the QoS does not rest on finding an inversion. A later measurement can lift the filter by
+  forwarding `PERFC_SUPPRESS_SYSTEM_REPORTS` as 0 through the same passthrough. No report names a
+  waiting or holding thread, so this item takes no further action.
   The search step stays in both jobs and keeps writing its count to each job summary.
 
 ## References
