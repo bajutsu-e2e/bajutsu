@@ -530,11 +530,11 @@ It does not resolve through frame-center coordinates.
   The driver reads one verdict per touch from it, with no configuration:
   - `delivered`: nothing was discarded. The step continues.
   - `dropped`: `backboardd` logged that it skipped the touch's events.
-    The driver sends a tap (including a double tap, a long press, and a system-alert button) again,
-    at most twice.
+    The driver sends a tap (including a long press and a system-alert button) again, at most twice.
     A third drop fails the step with `TouchNotDelivered`.
     A swipe, scroll, pinch, rotate, or picker adjustment fails at once, because part of its travel
     may already have reached the app.
+    A double tap also fails at once, because one of its two taps may already have reached the app.
   - `unverified`: the log did not answer within 30 seconds. The step continues, and the record says so.
 
   A log stream that never shows the runner's startup marker, or dies mid-run, fails the run by name.

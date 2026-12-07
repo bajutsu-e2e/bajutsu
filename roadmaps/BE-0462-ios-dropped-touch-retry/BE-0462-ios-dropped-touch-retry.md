@@ -115,7 +115,10 @@ Second, the runner's interruption monitor taps an alert button or swipes away a 
 in the middle of an outer actuation. Those touches get markers of their own, described below.
 
 Detection covers every endpoint above. Until Unit 1 clears the continuous gestures, the driver
-re-issues the discrete touches alone: `/tap` and `/systemAlert/tap`.
+re-issues the discrete touches alone: `/tap` and `/systemAlert/tap`. A `/tap` with a tap count above
+one (a double tap) is the exception. Its verdict covers the whole window, so one of its taps may
+already have reached the app, and a re-issue would act once more. A dropped double tap therefore
+fails at once, as a continuous gesture does. A single tap and a long press are re-issued.
 
 The picker-wheel adjustment may synthesize multiple drags in one call. Its drags are continuous, so
 the adjustment follows the continuous rule above. If Unit 1 clears them, re-issuing the adjustment
@@ -215,14 +218,14 @@ therefore never claims an answer the app did not receive.
 ### Re-issue, then fail by name
 
 `XcuitestDriver` (`bajutsu/common/drivers/xcuitest/xcuitest_driver.py`) re-issues a `dropped`
-discrete request (`/tap` and `/systemAlert/tap`) at most twice. Each re-issue goes through the same
+discrete request (`/tap` with one tap or a long press, and `/systemAlert/tap`) at most twice. Each re-issue goes through the same
 path as the original. That path includes the handle re-resolution that a `stale` reply already
 triggers (BE-0289).
 
 A third `dropped` verdict raises a new `TouchNotDelivered` error. Its reason names the Simulator
 race, not the selector, so the failure is not mistaken for a missing element. A continuous gesture
 whose verdict is `dropped` raises the same error at once, without a re-issue, unless Unit 1 has
-cleared it.
+cleared it. So does a dropped double tap, for the reason given under Scope.
 
 Each actuation record in the run's evidence gains the verdicts it went through. A re-issued tap
 shows up in the report with its drop, not as an ordinary tap.
@@ -382,16 +385,21 @@ Log:
     The eighth held `unknown digitizer` alone, and the app received the whole tap. The drop rule now
     requires `skipping event`.
 - Units 3 to 5. `TouchMonitor` streams the log and `XcuitestDriver` re-issues or raises
-  `TouchNotDelivered`. The code differs from the design in three places:
+  `TouchNotDelivered`. The code differs from the design in four places:
   - The stream lives as long as one runner rather than one device session, so a reboot between
     runners cannot leave a dead stream behind.
   - A stream that dies mid-run fails the run, as a stream that never showed the startup marker does.
-  - A `handleSystemAlert` step no longer takes an interruption monitor press whose every touch
-    dropped as its own answer.
+  - A `handleSystemAlert` step does not take an interruption monitor press whose every touch
+    dropped as its answer while the alert is still up. XCUITest's monitor may press the alert again
+    on a later query, after the step drained the dropped press, and the runner records no entry for
+    that re-press. The step therefore remembers the dropped press of its own button and passes once
+    a later read finds no alert up.
+  - A dropped double tap fails at once instead of being re-issued, because one of its two taps may
+    already have reached the app.
 - Two limits remain. The startup marker proves that the stream sees the runner, not that it sees
   `backboardd`, so a renamed message or category would pass every touch as `delivered`. A re-press
   made after its showing's record was drained is not added to that record, which then stays
-  `unconfirmed`.
+  `unconfirmed` in the report, even when the step passed on the alert going away.
 
 ## References
 

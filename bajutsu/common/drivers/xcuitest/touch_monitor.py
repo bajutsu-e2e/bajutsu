@@ -48,9 +48,24 @@ def stream_command(udid: str) -> list[str]:
 class TouchMonitor:
     """One `log stream` process on one Simulator, living as long as the runner it watches."""
 
-    def __init__(self, command: list[str], *, bound: float = BOUND_SECONDS) -> None:
+    def __init__(
+        self,
+        command: list[str],
+        *,
+        bound: float = BOUND_SECONDS,
+        attach_bound: float = BOUND_SECONDS,
+    ) -> None:
+        """Hold the command; nothing runs until `start`.
+
+        Args:
+            command: The `log stream` invocation, or a stand-in for it.
+            bound: How long a verdict or the startup marker is waited for.
+            attach_bound: How long `start` waits for the stream to attach, kept apart from `bound`
+                because spawning the process can take longer than a short verdict bound allows.
+        """
         self._command = command
         self._bound = bound
+        self._attach_bound = attach_bound
         self._log = TouchLog()
         self._attached = threading.Event()
         self._stopping = threading.Event()
@@ -77,10 +92,10 @@ class TouchMonitor:
             target=self._read, args=(master, slave, self._process), daemon=True
         )
         self._reader.start()
-        if not self._attached.wait(self._bound) or self._log.closed:
+        if not self._attached.wait(self._attach_bound) or self._log.closed:
             self.stop()
             raise TouchMonitorError(
-                f"touch monitor: `log stream` did not attach within {self._bound:.0f}s"
+                f"touch monitor: `log stream` did not attach within {self._attach_bound:.0f}s"
             )
 
     @property

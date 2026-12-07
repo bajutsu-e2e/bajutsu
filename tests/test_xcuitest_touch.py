@@ -19,9 +19,11 @@ from bajutsu.analysis.trace import _actuation_summary
 from bajutsu.common.backend_cli import simctl
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.actuation import Actuation, ActuationLog
+from bajutsu.common.drivers.fake import FakeDriver
 from bajutsu.common.drivers.xcuitest import (
     TouchMonitor,
     TouchMonitorError,
+    XcuitestChannelError,
     XcuitestDriver,
     _decode,
     _parse_drain_fold,
@@ -30,6 +32,7 @@ from bajutsu.common.drivers.xcuitest import (
 from bajutsu.common.drivers.xcuitest.touch_log import TouchLog
 from bajutsu.common.drivers.xcuitest.touch_monitor import stream_command
 from bajutsu.common.orchestrator.types import AlertEvent, drain_interruptions
+from bajutsu.common.orchestrator.waits import wait_for_system_alert
 from bajutsu.common.orchestrator.waits._functions import _policy_answered_alert
 from bajutsu.common.platform_lifecycle.environments.xcuitest import xcuitest_environment
 from bajutsu.common.report.rows import _actuation_rows
@@ -132,13 +135,18 @@ def test_lines_that_are_not_events_are_ignored() -> None:
     assert not log.wait_serving(0)
 
 
-def _stream(*lines: str, exit_after: bool = False) -> list[str]:
-    """A stand-in `log stream`: the preamble, then *lines*, then it idles or exits."""
+# Spawning a Python child can be slow on a loaded host, so attaching gets a generous bound of its
+# own while each test keeps the short verdict bound it exercises.
+_ATTACH = 60.0
+
+
+def _stream(*lines: str) -> list[str]:
+    """A stand-in `log stream`: the preamble, then *lines*, then it idles."""
     script = [
         "import sys, time",
         "print('Filtering the log data using ...', flush=True)",
         *(f"print({line!r}, flush=True)" for line in lines),
-        "pass" if exit_after else "time.sleep(30)",
+        "time.sleep(30)",
     ]
     return [sys.executable, "-c", "\n".join(script)]
 
@@ -153,6 +161,7 @@ def test_the_monitor_judges_a_touch_from_its_stream() -> None:
             _marker(2.1, "fence"),
         ),
         bound=10,
+        attach_bound=_ATTACH,
     )
     monitor.start()
     try:
@@ -165,7 +174,7 @@ def test_the_monitor_judges_a_touch_from_its_stream() -> None:
 
 
 def test_a_stalled_stream_reads_as_unverified() -> None:
-    monitor = TouchMonitor(_stream(), bound=1)
+    monitor = TouchMonitor(_stream(), bound=1, attach_bound=_ATTACH)
     monitor.start()
     try:
         assert monitor.verdict("ab12/1") == "unverified"
@@ -174,7 +183,7 @@ def test_a_stalled_stream_reads_as_unverified() -> None:
 
 
 def test_a_stream_that_never_shows_the_runner_fails_by_name() -> None:
-    monitor = TouchMonitor(_stream(), bound=1)
+    monitor = TouchMonitor(_stream(), bound=1, attach_bound=_ATTACH)
     monitor.start()
     try:
         with pytest.raises(TouchMonitorError, match="startup marker"):
@@ -184,9 +193,16 @@ def test_a_stream_that_never_shows_the_runner_fails_by_name() -> None:
 
 
 def test_a_stream_that_died_fails_the_verdict() -> None:
-    monitor = TouchMonitor(_stream(exit_after=True), bound=10)
+    monitor = TouchMonitor(_stream(), bound=10, attach_bound=_ATTACH)
     monitor.start()
     try:
+        # Ended from here, after `start` returned, so the death cannot race the attach itself.
+        process, reader = monitor._process, monitor._reader
+        assert process is not None and reader is not None
+        process.terminate()
+        process.wait(timeout=_ATTACH)
+        reader.join(timeout=_ATTACH)
+        assert not monitor.alive
         with pytest.raises(TouchMonitorError, match="ended before"):
             monitor.verdict("ab12/1")
     finally:
@@ -196,7 +212,7 @@ def test_a_stream_that_died_fails_the_verdict() -> None:
 @pytest.mark.parametrize("command", [["/no/such/log"], [sys.executable, "-c", "pass"]])
 def test_a_stream_that_cannot_attach_fails_to_start(command: list[str]) -> None:
     with pytest.raises(TouchMonitorError):
-        TouchMonitor(command, bound=10).start()
+        TouchMonitor(command, bound=10, attach_bound=_ATTACH).start()
 
 
 def test_the_stream_command_selects_the_markers_and_touch_events() -> None:
@@ -207,7 +223,7 @@ def test_the_stream_command_selects_the_markers_and_touch_events() -> None:
 
 def test_a_reply_carries_its_synthesis_id() -> None:
     body = json.dumps({"status": "ok", "synthesisId": "ab12/1"}).encode()
-    assert _decode("application/json", 200, body).synthesis_id == "ab12/1"
+    assert _decode("/tap", 200, body).synthesis_id == "ab12/1"
 
 
 class _Runner:
@@ -294,6 +310,22 @@ def test_a_dropped_continuous_gesture_fails_without_a_second_send(gesture: Any) 
     with pytest.raises(base.TouchNotDelivered, match="not sent twice"):
         gesture(driver)
     assert len(runner.posts) == 1
+
+
+def test_a_dropped_double_tap_fails_without_a_second_send() -> None:
+    # The verdict covers both taps' window, so one of them may already have reached the app.
+    runner = _Runner()
+    driver = _driver(runner, **{"n/1": "dropped"})
+    with pytest.raises(base.TouchNotDelivered, match="double tap is not sent twice"):
+        driver.double_tap({"id": "go"})
+    assert runner.posts == ["/tap"]
+
+
+def test_a_dropped_long_press_is_sent_again() -> None:
+    runner = _Runner()
+    driver = _driver(runner, **{"n/1": "dropped"})
+    driver.long_press({"id": "go"}, 1.0)
+    assert runner.posts == ["/tap", "/tap"]
 
 
 def test_a_driver_without_a_monitor_asks_nothing() -> None:
@@ -406,6 +438,74 @@ def test_a_handle_system_alert_step_never_takes_a_dropped_press_as_its_answer() 
     assert verdict is None
     assert tapped == []
     assert alerts == [AlertEvent(label="Allow", unconfirmed=True)]
+
+
+class _LogicalClock:
+    def __init__(self) -> None:
+        self._t = 0.0
+
+    def now(self) -> float:
+        return self._t
+
+    def sleep(self, seconds: float) -> None:
+        self._t += seconds
+
+
+class _DroppedOwnPress(FakeDriver):
+    """The monitor pressed the step's own alert and the press dropped; then each read in turn."""
+
+    def __init__(self, *reads: list[str] | Exception) -> None:
+        super().__init__([])
+        self._reads = list(reads)
+        self._drained = False
+
+    def system_alert_labels(self) -> list[str]:
+        read = self._reads.pop(0) if len(self._reads) > 1 else self._reads[0]
+        if isinstance(read, Exception):
+            raise read
+        return list(read)
+
+    def drain_interruptions(self) -> base.DrainedInterruptions:
+        if self._drained:
+            return base.DrainedInterruptions.empty()
+        self._drained = True
+        return base.DrainedInterruptions(
+            tapped=["Allow"], declined=[], banners=[], unconfirmed_taps=frozenset({0})
+        )
+
+
+def test_a_dropped_own_press_passes_once_a_later_read_finds_the_alert_gone() -> None:
+    # XCUITest's monitor pressed the alert again on a later query, and nothing recorded it.
+    driver = _DroppedOwnPress([], [])
+    alerts: list[AlertEvent] = []
+    tapped: list[str] = []
+    ok, reason = wait_for_system_alert(
+        driver, {"label": "Allow"}, 5.0, _LogicalClock(), alerts=alerts, tapped=tapped
+    )
+    assert ok, reason
+    assert tapped == ["Allow"]
+    assert alerts == [AlertEvent(label="Allow", unconfirmed=True)]
+    assert not [a for a in driver.actions if a[0] == "handle_system_alert"]
+    # A caller that keeps no tapped list gets the same verdict.
+    ok, reason = wait_for_system_alert(
+        _DroppedOwnPress([], []), {"label": "Allow"}, 5.0, _LogicalClock()
+    )
+    assert ok, reason
+
+
+def test_a_dropped_own_press_does_not_pass_while_the_alert_is_still_up() -> None:
+    # The labels stay up while the step's own tap keeps missing the button.
+    driver = _DroppedOwnPress([], ["Allow", "Don’t Allow"])
+    tapped: list[str] = []
+    ok, _ = wait_for_system_alert(driver, {"label": "Allow"}, 2.0, _LogicalClock(), tapped=tapped)
+    assert not ok
+    assert tapped == []
+
+
+def test_a_failed_read_after_a_dropped_own_press_is_not_taken_for_no_alert() -> None:
+    driver = _DroppedOwnPress([], XcuitestChannelError("read failed"))
+    with pytest.raises(XcuitestChannelError):
+        wait_for_system_alert(driver, {"label": "Allow"}, 5.0, _LogicalClock())
 
 
 def test_the_report_names_a_dropped_and_an_unverified_touch() -> None:

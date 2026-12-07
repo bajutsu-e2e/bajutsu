@@ -490,7 +490,7 @@ class XcuitestDriver:
                 if not self._dropped(reply):
                     return
                 drops += 1
-                self._raise_unless_reissuable(path, drops)
+                self._raise_unless_reissuable(path, drops, request)
                 continue
             if reply.status == _STALE:
                 if attempt == _STALE_MAX_ATTEMPTS:
@@ -547,7 +547,7 @@ class XcuitestDriver:
             if reply.status != _OK or not self._dropped(reply):
                 return reply
             drops += 1
-            self._raise_unless_reissuable(path, drops)
+            self._raise_unless_reissuable(path, drops, body)
 
     def _dropped(self, reply: _Reply) -> bool:
         """Whether the monitor saw this reply's touch dropped, noting the verdict on its record."""
@@ -557,15 +557,19 @@ class XcuitestDriver:
         self._actuations.judge(verdict)
         return verdict == "dropped"
 
-    def _raise_unless_reissuable(self, path: str, drops: int) -> None:
-        if path in _REISSUABLE_PATHS and drops <= _MAX_REISSUES:
+    def _raise_unless_reissuable(self, path: str, drops: int, body: Mapping[str, Any]) -> None:
+        # The verdict covers a double tap's whole window, so one of its two taps may already have
+        # reached the app, and sending it again would act once more (BE-0462).
+        multi_tap = int(body.get("taps", 1) or 1) > 1
+        if path in _REISSUABLE_PATHS and not multi_tap and drops <= _MAX_REISSUES:
             _logger.warning("the Simulator dropped the touch of %s; sending it again", path)
             return
-        sent = (
-            f"{drops} times in a row"
-            if path in _REISSUABLE_PATHS
-            else "and a continuous gesture is not sent twice"
-        )
+        if multi_tap:
+            sent = "and a double tap is not sent twice"
+        elif path in _REISSUABLE_PATHS:
+            sent = f"{drops} times in a row"
+        else:
+            sent = "and a continuous gesture is not sent twice"
         raise base.TouchNotDelivered(
             f"the iOS Simulator dropped this touch ({path}) {sent}: backboardd discarded it before "
             "the app received it (BE-0462)"
