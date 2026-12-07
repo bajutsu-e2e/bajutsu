@@ -336,6 +336,8 @@ def test_an_early_end_waits_for_the_output_still_being_read(
 
     monkeypatch.setattr(broker, "_keep_tail", held)
     monkeypatch.setattr(threading, "Thread", Joinable)
+    # The join returns at end of file, so a wide bound keeps a loaded host from deciding the verdict.
+    monkeypatch.setattr(broker, "_STDERR_DRAIN_SECONDS", 30.0)
     command, _ = lease_command(tmp_path, "dies")
     borrowed = _borrow(command)
     for _ in range(200):
