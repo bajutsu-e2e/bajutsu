@@ -392,3 +392,38 @@ def test_a_re_lease_by_a_checking_worker_clears_the_unchecked_stamp(
     leased = repo.lease_job("sim", ["platform:ios", "cap:ios-simulator:query"])
     assert leased is not None
     assert leased.spec["provenance"] == {"source": "x"}
+
+
+def test_list_live_workers_leaves_out_a_stale_row(serve_engine: Callable[..., Engine]) -> None:
+    repo = _repo(serve_engine)
+    repo.register_worker("old", ["platform:ios"])
+    _age_all_workers(repo)
+    repo.register_worker("fresh", ["platform:ios", "kind:simulator"])
+    [worker] = repo.list_live_workers()
+    assert worker.id == "fresh"
+    assert worker.capabilities == ["platform:ios", "kind:simulator"]
+    assert 0 <= worker.last_seen_seconds_ago < repo.lease_timeout_seconds
+    assert worker.leased_jobs == []
+
+
+def test_list_live_workers_attaches_each_leased_job_to_its_holder(
+    serve_engine: Callable[..., Engine],
+) -> None:
+    repo = _repo(serve_engine)
+    repo.register_worker("busy", ["platform:ios"])
+    repo.register_worker("idle", ["platform:ios"])
+    repo.enqueue_job("held", "o", {}, capabilities=["platform:ios"])
+    assert repo.lease_job("busy", ["platform:ios"]) is not None
+    repo.enqueue_job("waiting", "o", {}, capabilities=["platform:ios"])
+    held = {w.id: w.leased_jobs for w in repo.list_live_workers()}
+    assert held == {"busy": ["held"], "idle": []}
+
+
+def test_list_live_workers_drops_a_finished_job(serve_engine: Callable[..., Engine]) -> None:
+    repo = _repo(serve_engine)
+    repo.register_worker("mac", ["platform:ios"])
+    repo.enqueue_job("done", "o", {}, capabilities=["platform:ios"])
+    assert repo.lease_job("mac", ["platform:ios"]) is not None
+    assert repo.complete_job("done", {}, worker_id="mac")
+    [worker] = repo.list_live_workers()
+    assert worker.leased_jobs == []

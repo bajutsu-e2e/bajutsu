@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-serve-org-api-keys-ui-ja.md)
+**English** · [日本語](BE-0564-serve-org-api-keys-ui-ja.md)
 
-# BE-XXXX — Manage an organization's API keys from the Orgs page
+# BE-0564 — Manage an organization's API keys from the Orgs page
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-serve-org-api-keys-ui.md) |
+| Proposal | [BE-0564](BE-0564-serve-org-api-keys-ui.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0564") |
 | Implementing PR | [#2799](https://github.com/bajutsu-e2e/bajutsu/pull/2799) |
 | Topic | Hosting the web UI |
 <!-- /BE-METADATA -->

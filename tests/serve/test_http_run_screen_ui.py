@@ -91,7 +91,7 @@ def test_settings_holds_its_entries(tmp_path: Path) -> None:
 def test_admin_holds_server_and_design(tmp_path: Path) -> None:
     (index,) = _fetch_many(tmp_path, "/")
     admin = _screen(index, "admin")
-    assert re.findall(r'data-section="([a-z-]+)"', admin) == ["server", "design", "orgs"]
+    assert re.findall(r'data-section="([a-z-]+)"', admin) == ["server", "design", "orgs", "workers"]
     for testid in ("admin.serverinfo-rows", "admin.panel-design"):
         assert f'data-testid="{testid}"' in admin
     # The theme system is gone: no picker, no editor, no drop-in theme manifest.

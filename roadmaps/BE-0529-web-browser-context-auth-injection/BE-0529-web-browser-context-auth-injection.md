@@ -347,9 +347,12 @@ one line. The default thus favors the safe side.
   A `storageState` path stays inside the suite root.
 - [x] ~~Scoped header handler with manual redirect following, and the mock handler's switch to
   `fallback()`~~
-  - The spike showed that a fulfilled redirect skips the handler and that a streaming response breaks.
-    This item does not pursue the header half, which needs a new design;
-    [#2805](https://github.com/bajutsu-e2e/bajutsu/issues/2805) tracks it. This item keeps Cookies and storage state.
+  - In the spike, a fulfilled redirect skipped the handler. A streaming response broke.
+    The header half moves to a follow-up item. That item is *Send scoped
+    request headers from the web browser on Chromium*. This item keeps Cookies and storage state.
+    That item supersedes the `headers` parts of *Detailed design* above. They include
+    *Scoping the headers*, *Redirects*, and the `headers` rows of the block. The header sentences of
+    *Merging the two levels* and *Evidence and masking* count too. This item no longer plans any of them.
 - [x] Evidence: manifest names and default masking. The manifest, the HTML report, JUnit, and CTRF
   name the injected Cookies and say whether a state file seeded the context. A hook that a `context`
   value reads is masked as if it set `mask: true`. The `injectedHeaders` list belonged to the header

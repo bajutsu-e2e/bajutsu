@@ -7,9 +7,9 @@
 |---|---|
 | Proposal | [BE-0563](BE-0563-runner-github-release.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **In progress** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0563") |
-| Implementing PR | [#2795](https://github.com/bajutsu-e2e/bajutsu/pull/2795) (units 1, 2) |
+| Implementing PR | [#2795](https://github.com/bajutsu-e2e/bajutsu/pull/2795) (units 1, 2), [#2797](https://github.com/bajutsu-e2e/bajutsu/pull/2797) (units 3, 4, 5), [#2801](https://github.com/bajutsu-e2e/bajutsu/pull/2801) (unit 6), [#2811](https://github.com/bajutsu-e2e/bajutsu/pull/2811) (iOS startup ceiling), [#2816](https://github.com/bajutsu-e2e/bajutsu/pull/2816) (units 6, 7) |
 | Topic | CI / build infrastructure |
 <!-- /BE-METADATA -->
 
@@ -255,16 +255,30 @@ command that lifts the quarantine.
 
 - [x] Compatibility check on both platforms, with tests
 - [x] Config key `driver.runner.apkDir`, with tests
-- [ ] Archive targets for both platforms
-- [ ] `scripts/runner_release.py` and its fast-gate tests
-- [ ] Workflow: trigger, two build-and-verify jobs, and the release job
-- [ ] Documentation in both languages, including the browser download check
-- [ ] First release confirmed on the Releases page
+- [x] Archive targets for both platforms
+- [x] `scripts/runner_release.py` and its fast-gate tests
+- [x] Workflow: trigger, two build-and-verify jobs, and the release job
+- [x] Documentation in both languages, including the browser download check
+- [x] First release confirmed on the Releases page
 
 Log:
 
-- [#2795](https://github.com/bajutsu-e2e/bajutsu/pull/2795) — units 1 and 2: both runners state protocol number 1 in `GET /health`, and a run stops on any other
+- [#2795](https://github.com/bajutsu-e2e/bajutsu/pull/2795) — units 1 and 2: both runners state protocol number 1 in `GET /health`. A run stops on any other
   answer. `driver.runner.apkDir` names a prebuilt Android runner.
+- [#2797](https://github.com/bajutsu-e2e/bajutsu/pull/2797) — units 3 to 5: one `make` target per platform builds an archive.
+  `scripts/runner_release.py` builds or copies each platform. `runner-release.yml` publishes both.
+  No release exists yet.
+- [#2801](https://github.com/bajutsu-e2e/bajutsu/pull/2801): unit 6, the download steps in both languages. The browser download check waits for the
+  first release, so the unit stays open.
+- [#2811](https://github.com/bajutsu-e2e/bajutsu/pull/2811): the first run published nothing, because the iOS check timed out waiting for a cold
+  runner. The iOS job now waits up to 300 seconds, as the on-device tests do.
+- [#2816](https://github.com/bajutsu-e2e/bajutsu/pull/2816): units 6 and 7. The first release, `runner-20261207-2847d758b-2`, is on the Releases page
+  with both archives. We downloaded the iOS archive with a browser on a Mac that had not built it.
+  macOS quarantined the archive and the unpacked files. With Xcode 27.0 and an iOS 27.0 Simulator,
+  the runner still started and reported protocol number 1. We started it with `xcodebuild
+  test-without-building`, not `bajutsu run`: the leased Simulator was in a device set that Bajutsu
+  cannot address. No `bajutsu run` has therefore used a browser-downloaded runner. The documents keep
+  the command that lifts the quarantine, for a Mac where macOS blocks the runner.
 
 ## References
 

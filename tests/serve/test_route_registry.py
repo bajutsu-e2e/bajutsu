@@ -52,6 +52,7 @@ _EXPECTED: frozenset[tuple[str, str]] = frozenset(
         ("GET", "/api/simulators"),
         ("GET", "/api/runs"),
         ("GET", "/api/orgs"),
+        ("GET", "/api/workers"),
         ("GET", "/api/orgs/{slug}/keys"),
         ("GET", "/api/metrics/targets"),
         ("GET", "/api/crawl/runs"),
