@@ -1,14 +1,14 @@
-[English](BE-XXXX-runner-github-release.md) · **日本語**
+[English](BE-0563-runner-github-release.md) · **日本語**
 
-# BE-XXXX — iOS と Android の Runner を 1 つの GitHub Release で配布する
+# BE-0563 — iOS と Android の Runner を 1 つの GitHub Release で配布する
 
 <!-- BE-METADATA -->
 | 項目 | 値 |
 |---|---|
-| 提案 | [BE-XXXX](BE-XXXX-runner-github-release-ja.md) |
+| 提案 | [BE-0563](BE-0563-runner-github-release-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **承認済み** |
-| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0563") |
 | トピック | CI / build infrastructure |
 <!-- /BE-METADATA -->
 

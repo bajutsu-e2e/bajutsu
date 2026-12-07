@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-runner-github-release-ja.md)
+**English** · [日本語](BE-0563-runner-github-release-ja.md)
 
-# BE-XXXX — Publish the iOS and Android runners in one GitHub Release
+# BE-0563 — Publish the iOS and Android runners in one GitHub Release
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-runner-github-release.md) |
+| Proposal | [BE-0563](BE-0563-runner-github-release.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0563") |
 | Topic | CI / build infrastructure |
 <!-- /BE-METADATA -->
 
