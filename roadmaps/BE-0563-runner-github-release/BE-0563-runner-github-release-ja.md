@@ -9,7 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0563") |
-| 実装 PR | [#2795](https://github.com/bajutsu-e2e/bajutsu/pull/2795)（単位 1、2）、[#2797](https://github.com/bajutsu-e2e/bajutsu/pull/2797)（単位 3、4、5）、[#2801](https://github.com/bajutsu-e2e/bajutsu/pull/2801)（単位 6）、[#2811](https://github.com/bajutsu-e2e/bajutsu/pull/2811)（iOS の起動期限） |
+| 実装 PR | [#2795](https://github.com/bajutsu-e2e/bajutsu/pull/2795)（単位 1、2）、[#2797](https://github.com/bajutsu-e2e/bajutsu/pull/2797)（単位 3、4、5）、[#2801](https://github.com/bajutsu-e2e/bajutsu/pull/2801)（単位 6）、[#2811](https://github.com/bajutsu-e2e/bajutsu/pull/2811)（iOS の起動期限）、[#2817](https://github.com/bajutsu-e2e/bajutsu/pull/2817)（単位 6、7） |
 | トピック | CI / build infrastructure |
 <!-- /BE-METADATA -->
 
@@ -263,7 +263,7 @@ iOS の導入ページと Android サーバーの README に、ダウンロー�
 - [#2801](https://github.com/bajutsu-e2e/bajutsu/pull/2801)：単位 6 のうち、日英のダウンロード手順を書いた。ブラウザからのダウンロードの確認は最初の Release を待つため、この単位は未完了のままにする。
 - [#2811](https://github.com/bajutsu-e2e/bajutsu/pull/2811)：最初の実行は何も公開しなかった。iOS の検証が、コールド起動するランナーを待ちきれなかったためである。
   iOS のジョブは、`ios-e2e.yml` と同じく最大 300 秒待つようにした。
-- 単位 6 と 7 が完了した。2 回目の実行が[最初の Release](https://github.com/bajutsu-e2e/bajutsu/releases/tag/runner-20261207-2847d758b-2) を公開した。ジョブは `--latest=false` を指定しているが、Release が 1 件だけの間は GitHub が latest と表示する。
+- [#2817](https://github.com/bajutsu-e2e/bajutsu/pull/2817)：単位 6 と 7 が完了した。2 回目の実行が[最初の Release](https://github.com/bajutsu-e2e/bajutsu/releases/tag/runner-20261207-2847d758b-2) を公開した。ジョブは `--latest=false` を指定しているが、Release が 1 件だけの間は GitHub が latest と表示する。
   ビルドに使っていない Mac で iOS のアーカイブを Safari からダウンロードすると、展開後も検疫の属性が残った。属性を取り除かずに smoke シナリオが成功した（Xcode 27.0、iOS 27.0 の Simulator）。
   ドキュメントの解除コマンドは、止められた場合の手段として残す。
 

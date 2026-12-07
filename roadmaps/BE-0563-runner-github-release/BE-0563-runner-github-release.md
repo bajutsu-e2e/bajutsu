@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0563") |
-| Implementing PR | [#2795](https://github.com/bajutsu-e2e/bajutsu/pull/2795) (units 1, 2), [#2797](https://github.com/bajutsu-e2e/bajutsu/pull/2797) (units 3, 4, 5), [#2801](https://github.com/bajutsu-e2e/bajutsu/pull/2801) (unit 6), [#2811](https://github.com/bajutsu-e2e/bajutsu/pull/2811) (iOS startup ceiling) |
+| Implementing PR | [#2795](https://github.com/bajutsu-e2e/bajutsu/pull/2795) (units 1, 2), [#2797](https://github.com/bajutsu-e2e/bajutsu/pull/2797) (units 3, 4, 5), [#2801](https://github.com/bajutsu-e2e/bajutsu/pull/2801) (unit 6), [#2811](https://github.com/bajutsu-e2e/bajutsu/pull/2811) (iOS startup ceiling), [#2817](https://github.com/bajutsu-e2e/bajutsu/pull/2817) (units 6, 7) |
 | Topic | CI / build infrastructure |
 <!-- /BE-METADATA -->
 
@@ -272,7 +272,7 @@ Log:
   first release, so the unit stays open.
 - [#2811](https://github.com/bajutsu-e2e/bajutsu/pull/2811): the first run published nothing, because the iOS check timed out waiting for a cold
   runner. The iOS job now waits up to 300 seconds, as the on-device tests do.
-- Units 6 and 7 are done. The second run published
+- [#2817](https://github.com/bajutsu-e2e/bajutsu/pull/2817): units 6 and 7 are done. The second run published
   [the first release](https://github.com/bajutsu-e2e/bajutsu/releases/tag/runner-20261207-2847d758b-2). GitHub shows it as
   latest while it is the only release, although the job passes `--latest=false`. The iOS archive,
   downloaded with Safari on a Mac that did not build it, kept the quarantine attribute after
