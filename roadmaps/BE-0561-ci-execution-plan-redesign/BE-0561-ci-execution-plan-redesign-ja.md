@@ -9,6 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0561") |
+| 実装 PR | [#2807](https://github.com/bajutsu-e2e/bajutsu/pull/2807) |
 | トピック | CI / build infrastructure |
 | 関連 | [BE-0517](../BE-0517-ios-ci-simulator-service-reduction/BE-0517-ios-ci-simulator-service-reduction-ja.md), [BE-0282](../BE-0282-real-backend-network-coverage/BE-0282-real-backend-network-coverage-ja.md), [BE-0305](../BE-0305-driver-resilience-fault-injection/BE-0305-driver-resilience-fault-injection-ja.md) |
 <!-- /BE-METADATA -->
@@ -203,7 +204,7 @@ main での夜間の実行が書き込みを引き継ぎ、プルリクエスト
 
 2026-12-06：直近 150 件の実行で待ち時間とジョブ時間を計測したうえで提案しました。
 
-2026-12-07：7 つの単位をすべて実装し、単位 2 にシグナル失敗の Issue を加えました。
+2026-12-07：[#2807](https://github.com/bajutsu-e2e/bajutsu/pull/2807) で 7 つの単位をすべて実装し、単位 2 にシグナル失敗の Issue を加えました。
 コードが設計と異なっていた点は次のように扱いました。
 iOS は関係する変更でもシナリオ単位で絞り込みます。
 そのためステータスのジョブは、ジョブ自身の実行条件が偽の場合に `skipped` を認めます。

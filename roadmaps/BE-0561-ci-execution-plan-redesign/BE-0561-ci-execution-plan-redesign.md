@@ -9,6 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0561") |
+| Implementing PR | [#2807](https://github.com/bajutsu-e2e/bajutsu/pull/2807) |
 | Topic | CI / build infrastructure |
 | Related | [BE-0517](../BE-0517-ios-ci-simulator-service-reduction/BE-0517-ios-ci-simulator-service-reduction.md), [BE-0282](../BE-0282-real-backend-network-coverage/BE-0282-real-backend-network-coverage.md), [BE-0305](../BE-0305-driver-resilience-fault-injection/BE-0305-driver-resilience-fault-injection.md) |
 <!-- /BE-METADATA -->
@@ -204,7 +205,7 @@ starts in the signal tier. Promotion to the gate states the slot minutes it adds
 Log:
 
 - 2026-12-06: proposed after measuring queue wait and job time on the 150 most recent runs.
-- 2026-12-07: implemented all seven units, plus the signal failure Issue under unit 2. Where the
+- 2026-12-07: [#2807](https://github.com/bajutsu-e2e/bajutsu/pull/2807) implemented all seven units, plus the signal failure Issue under unit 2. Where the
   code differed from the design: a status job allows `skipped` when the job's own condition is
   false, because iOS narrows by scenario even on a relevant change. The iOS signal jobs reuse the
   build through a `PREBUILT=1` Makefile switch. The Gradle change moves only the cache writer,
