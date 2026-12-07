@@ -41,6 +41,13 @@ concurrency:
   group: runner-release-${{ github.ref == 'refs/heads/main' && 'main' || github.run_id }}
   cancel-in-progress: false
 
+# The preinstall step and the emulator-runner must name one image, or the runner downloads its own
+# unguarded (issue #2519).
+env:
+  ANDROID_API_LEVEL: 34
+  ANDROID_TARGET: google_apis
+  ANDROID_ARCH: x86_64
+
 jobs:
   ios:
     name: iOS runner
@@ -133,9 +140,9 @@ jobs:
         if: steps.prepare.outputs.build == 'true'
         uses: ./.github/actions/install-android-emulator-sdk
         with:
-          api-level: 34
-          target: google_apis
-          arch: x86_64
+          api-level: ${{ env.ANDROID_API_LEVEL }}
+          target: ${{ env.ANDROID_TARGET }}
+          arch: ${{ env.ANDROID_ARCH }}
 
       - name: Unpack the archive
         if: steps.prepare.outputs.build == 'true'
@@ -153,9 +160,9 @@ jobs:
         env:
           BAJUTSU_MIN_WAIT_TIMEOUT: "15"
         with:
-          api-level: 34
-          arch: x86_64
-          target: google_apis
+          api-level: ${{ env.ANDROID_API_LEVEL }}
+          arch: ${{ env.ANDROID_ARCH }}
+          target: ${{ env.ANDROID_TARGET }}
           profile: pixel_6
           emulator-options: -memory 8192 -cores 2 -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           disable-animations: true
