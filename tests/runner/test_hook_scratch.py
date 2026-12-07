@@ -183,6 +183,29 @@ def test_an_overridden_target_path_needs_no_value(tmp_path: Path) -> None:
     session.after_run("success")
 
 
+def test_a_scratch_directory_that_cannot_be_made_fails_that_scenario_alone(
+    tmp_path: Path,
+) -> None:
+    phases = HookPhases(before_run=[_script(tmp_path, "login.sh", "true")])
+    eff = _web_eff(tmp_path, phases, "{cookies: [{name: s, value: x}]}")
+    session = _session(tmp_path, eff)
+    assert session.scratch is not None
+    remove_scratch(session.scratch.root)
+
+    results, leased = _run(eff, session, _scenario(), _scenario())
+
+    assert leased == [] and [r.ok for r in results] == [False, False]
+    assert all("scratch directory could not be prepared" in (r.failure or "") for r in results)
+    session.after_run("failure")
+
+
+def test_a_losing_target_path_never_reaches_the_lease_unchecked(tmp_path: Path) -> None:
+    eff = _web_eff(tmp_path, HookPhases(), f"{{storageState: '{STATE}'}}")
+    s = _scenario(preconditions={"subject": {"context": {"storageState": "own.json"}}})
+    resolved, _ = resolve_context_tokens(eff, s, {"hooks.login.statePath": "/etc/passwd"})
+    assert _context(resolved).storage_state is None
+
+
 def test_a_component_entry_is_read_by_its_own_targets_block(tmp_path: Path) -> None:
     entry = _script(tmp_path, "login.sh", WRITE_STATE)
     origin = HookOrigin(component="/c/login.hook.yaml")
@@ -265,7 +288,7 @@ def test_a_command_with_no_scenario_refuses_the_token_before_running_anything(
     torn_down: list[bool] = []
     with pytest.raises(typer.Exit):
         _start_hooks_or_exit(
-            eff, run_id="r1", teardown_at_exit=True, on_error=lambda: torn_down.append(True)
+            eff, run_id="r1", scenarioless=True, on_error=lambda: torn_down.append(True)
         )
     assert torn_down == [True] and not ran.exists()
 

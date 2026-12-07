@@ -264,6 +264,7 @@ def record(
         runs_dir=runs_root(),
         run_dir=runs_root() / hook_run_id,
         teardown_at_exit=True,
+        scenarioless=True,
         actuator=actuator,
         udid_spec=udid,
     )

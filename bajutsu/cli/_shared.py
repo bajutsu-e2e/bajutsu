@@ -1160,6 +1160,7 @@ def _start_hooks_or_exit(
     worker: WorkerCapability | None = None,
     on_error: Callable[[], None] | None = None,
     teardown_at_exit: bool = False,
+    scenarioless: bool = False,
     scenario_targets: Collection[str] = (),
     scenarios: Sequence[Scenario] = (),
     actuator: str | None = None,
@@ -1182,6 +1183,8 @@ def _start_hooks_or_exit(
         teardown_at_exit: Register the `afterRun` teardown with `atexit`, which the three commands
             that run no scenario file want (`record` / `crawl` / `repl`). `audit` leaves it off and
             calls `after_run` itself, since it knows the verdict.
+        scenarioless: The command runs no scenario file, so no `beforeScenario` entry runs and a
+            context token naming one is refused.
         scenario_targets: The targets a scenario's own commands may need a container of (BE-0501);
             non-empty exactly when some scenario declares a command.
         scenarios: The set a run-level `when` reads (BE-0497): what `audit` replays, and empty for
@@ -1199,7 +1202,7 @@ def _start_hooks_or_exit(
 
     # The three commands that run no scenario file run no `beforeScenario` entry either, so a
     # context token naming one can never resolve: refused here, ahead of any command.
-    if teardown_at_exit and (why := _scenarioless_context_error(eff)) is not None:
+    if scenarioless and (why := _scenarioless_context_error(eff)) is not None:
         typer.echo(why)
         if on_error is not None:
             on_error()

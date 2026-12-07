@@ -129,9 +129,13 @@ def resolve_context_tokens(
             return block
         values = interp.interpolate(dumped, bindings)
         state = dumped.get("storageState")
-        if wins and state is not None and holds_hook_token(state):
-            values["storageState"] = resolve_state_path(
-                state, bindings, base_dir=eff.base_dir, scratch=scratch
+        if state is not None and holds_hook_token(state):
+            # Dropped rather than left unchecked when another level's path wins: the merge discards
+            # this one, so it must never carry a path nothing confined.
+            values["storageState"] = (
+                resolve_state_path(state, bindings, base_dir=eff.base_dir, scratch=scratch)
+                if wins
+                else None
             )
         return WebContext.model_validate(values)
 

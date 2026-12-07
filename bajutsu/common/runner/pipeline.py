@@ -116,7 +116,7 @@ from bajutsu.common.runner.recovery import (
     _default_crash_retries,
     _default_run_crash_recovery_budget,
 )
-from bajutsu.common.runner.sandbox import SandboxRuntime
+from bajutsu.common.runner.sandbox import SandboxError, SandboxRuntime
 from bajutsu.common.runner.scenario_hooks import driven_targets, nested, own_phases
 from bajutsu.common.runner.types import AlertGuardFor, Lease, LeaseFn, TargetPool
 from bajutsu.common.runner.web_context_tokens import (
@@ -834,7 +834,22 @@ class _ScenarioRunner:
             )
             self._write_result(s, sid, result)
             return result
-        with self._scenario_scratch() as scratch_dir:
+        with contextlib.ExitStack() as stack:
+            try:
+                scratch_dir = stack.enter_context(self._scenario_scratch())
+            except (OSError, SandboxError) as exc:
+                # Preparation for this scenario alone, so it fails this one; raising would discard
+                # every other scenario's verdict. Only the entry is guarded, never the steps.
+                result = RunResult(
+                    scenario=s.name,
+                    ok=False,
+                    steps=[],
+                    backend=self.actuator or "",
+                    sid=sid,
+                    failure=f"the scenario's scratch directory could not be prepared: {exc}",
+                )
+                self._write_result(s, sid, result)
+                return result
             return self._run_one_hooked(i, s, sid, derived, scratch_dir)
 
     def _run_one_hooked(
