@@ -471,8 +471,9 @@ e2e-pool: compose-build
 # (bajutsu/evidence/golden.py), so the baseline recorded on the local arm64 emulator also passes on the CI
 # x86_64 one: identity / label / traits are stable across the ABI, only the density-scaled frame
 # differs and it is only sanity-checked. The scenario runs on the Stable tab (the launch tab), so it
-# needs no tab-bar navigation. Not part of `make check`: it needs a booted AVD, so android-e2e.yml
-# drives it in its own `golden (adb)` job, which runs this target then `e2e-fallback` in one AVD boot.
+# needs no tab-bar navigation. Not part of `make check`: it needs a booted AVD, so
+# android-e2e-signals.yml drives it in its own `golden (adb)` job, which runs this target then
+# `e2e-fallback` in one AVD boot.
 e2e-golden: compose-build
 	$(ANR_QUIET)
 	$(TOUCH_DEBUG_OFF)
@@ -486,7 +487,8 @@ e2e-golden: compose-build
 # `e2e-golden` exercise that path; this target pins BAJUTSU_ADB_RESIDENT=0 to run the *same* golden
 # through the dump path instead, so the fallback stays exercised on every run and the two paths are
 # proven to yield the same element tree. Not part of `make check`: it needs a booted AVD, so
-# android-e2e.yml drives it right after `e2e-golden` in the same `golden (adb)` job's AVD session.
+# android-e2e-signals.yml drives it right after `e2e-golden` in the same `golden (adb)` job's AVD
+# session.
 e2e-fallback: compose-build
 	$(ANR_QUIET)
 	$(TOUCH_DEBUG_OFF)
@@ -501,9 +503,9 @@ e2e-fallback: compose-build
 # pixel baseline is host-specific — the CI x86_64 software renderer (swiftshader) and a local arm64
 # emulator diverge per pixel — so the baseline is RECORDED ON CI and committed (see that dir's
 # README); this target reads it via --baselines. Runs on the Stable (launch) tab, so it needs no
-# tab-bar navigation. Not part of `make check`: it needs a booted AVD, so android-e2e.yml drives it
-# in its own `visual (adb)` job (a separate AVD boot). The pixel compare needs Pillow, so this
-# pulls in the `visual` extra (the element-tree golden does not) — the adb backend itself has none.
+# tab-bar navigation. Not part of `make check`: it needs a booted AVD, so android-e2e-signals.yml
+# drives it in its own `visual (adb)` job (a separate AVD boot). The pixel compare needs Pillow, so
+# this pulls in the `visual` extra (the element-tree golden does not) — the adb backend itself has none.
 #
 # The pin script runs first: the emulator enables the pixel_6 display-cutout overlays at a varying
 # point of boot, sometimes not at all, and System UI keeps whatever geometry it laid out first. The
@@ -570,7 +572,7 @@ e2e-fault-injection: compose-build
 # The fast suite covers the parsing against stubbed `adb` output; only a real crash shows that
 # `logcat`'s crash buffer carries the `FATAL EXCEPTION` block and that `pidof` plus
 # `dumpsys activity exit-info` then report it. Not part of `make check`: it needs a booted AVD, so
-# android-e2e.yml drives it in its own `app-crash (adb)` job.
+# android-e2e-signals.yml drives it in its own `app-crash (adb)` job.
 #
 # `bajutsu run` mints its own timestamped run id (there is no `--run-id` override), so `--runs-dir`
 # points at a directory this target creates fresh and owns alone, and the one run inside it is found
@@ -600,12 +602,13 @@ e2e-app-crash: compose-build
 # reads the finished run's manifest for a `notificationBanner` dismissal and names the cause when the
 # resident channel was down (the guard needs its SystemUI windows). Both toolkits run it, each into
 # its own fresh runs directory under gitignored `tmp/`, found the way `e2e-app-crash` finds its one
-# run. Builds the resident server too: without it reads fall back to `uiautomator dump`, which cannot
-# see the banner. Not part of `make check`: it needs a booted AVD, so android-e2e.yml drives it in its
-# own `notification-banner (adb)` job. Rerunning it locally within a minute fails the evidence check:
-# SystemUI snoozes an app's heads-ups for a minute after one is swiped away, so the next post shows no
-# banner at all. The CI job runs each toolkit once on a fresh emulator, and the two toolkits are two
-# packages, so it never meets the snooze.
+# run. Builds the resident server too: without it reads fall back to `uiautomator dump`, which
+# cannot see the banner. Not part of `make check`: it needs a booted AVD, so
+# android-e2e-signals.yml drives it in its own `notification-banner (adb)` job. Rerunning it
+# locally within a minute fails the evidence check: SystemUI snoozes an app's heads-ups for a
+# minute after one is swiped away, so the next post shows no banner at all. The CI job runs each
+# toolkit once on a fresh emulator, and the two toolkits are two packages, so it never meets the
+# snooze.
 #
 # SystemUI drops a heads-up after about five seconds, and a step on a software-rendered CI emulator
 # takes seconds of its own: on the first CI run the tap arrived after the banner had left, so the run
@@ -668,7 +671,7 @@ e2e-device-group: compose-build compose-previous-build views-build
 # Automator API drift), then `connectedA11yDebugAndroidTest` builds the app + instrumentation APKs,
 # installs both, and runs the generated test against the booted emulator. Compose only, matching the
 # XCUITest gate's single-toolkit scope; the a11y flavor carries the ids the test queries by name. Not
-# part of `make check`: it needs a booted AVD, so android-e2e.yml drives it in its own
+# part of `make check`: it needs a booted AVD, so android-e2e-signals.yml drives it in its own
 # `uiautomator (codegen)` job (a separate AVD boot).
 CODEGEN_SCENARIO := codegen_android
 CODEGEN_KT := demos/showcase/android/compose/src/androidTest/java/CodegenAndroidUITest.kt
@@ -689,7 +692,8 @@ e2e-codegen:
 	# On failure the generated test dumps the window hierarchy, a screenshot, and the accessibility
 	# window list into the directory Gradle names with `additionalTestOutputDir` and copies back into
 	# compose/build/outputs/connected_android_test_additional_output — no `adb pull` here, because
-	# `adb` cannot read /sdcard/Android/data/<package> from Android 11 on. android-e2e.yml uploads it.
+	# `adb` cannot read /sdcard/Android/data/<package> from Android 11 on.
+	# android-e2e-signals.yml uploads it.
 	#
 	# This lane has been observed flaky (a launcher ANR dialog transiently stealing window focus so
 	# the app's own window drops out of the accessibility tree, or the tree reporting empty right

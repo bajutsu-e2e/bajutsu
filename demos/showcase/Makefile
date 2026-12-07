@@ -313,10 +313,10 @@ vrt-uikit-approve: vrt-uikit
 # Committed iOS pixel VRT (parity with android/Makefile's e2e-visual + baselines_android). Unlike the
 # `vrt` demo above — every screen, XCUITest, local gitignored baselines — this is one screen (the
 # Stable catalog on the launch tab, so no tab navigation is needed), compared to a committed baseline
-# under scenarios/visual/baselines_ios/. It runs on the path-gated, non-required ios-e2e.yml lane (the
-# iOS twin of android-e2e.yml's e2e-visual): a pixel baseline is host-specific (Simulator renderer
-# varies by Xcode / device / OS), so drift surfaces on that lane rather than blocking PRs on the
-# required gate. `e2e-visual-approve` re-records the baseline from the latest run (do this on the
+# under scenarios/visual/baselines_ios/. It runs in the non-required ios-e2e-signals.yml workflow
+# (the iOS twin of android-e2e-signals.yml's e2e-visual): a pixel baseline is host-specific
+# (Simulator renderer varies by Xcode / device / OS), so drift surfaces as a signal rather than
+# blocking PRs on the required gate. `e2e-visual-approve` re-records the baseline from the latest run (do this on the
 # lane's Simulator if it drifts). Needs the `visual` extra (Pillow); status bar + Liquid Glass tab bar
 # are masked in the scenario.
 BASELINES_IOS_VRT = $(HERE)/scenarios/visual/baselines_ios
