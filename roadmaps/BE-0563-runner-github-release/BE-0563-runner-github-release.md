@@ -9,6 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0563") |
+| Implementing PR | [#2795](https://github.com/bajutsu-e2e/bajutsu/pull/2795) (units 1, 2) |
 | Topic | CI / build infrastructure |
 <!-- /BE-METADATA -->
 
@@ -262,7 +263,7 @@ command that lifts the quarantine.
 
 Log:
 
-- Units 1 and 2: both runners state protocol number 1 in `GET /health`, and a run stops on any other
+- [#2795](https://github.com/bajutsu-e2e/bajutsu/pull/2795) — units 1 and 2: both runners state protocol number 1 in `GET /health`, and a run stops on any other
   answer. `driver.runner.apkDir` names a prebuilt Android runner.
 
 ## References

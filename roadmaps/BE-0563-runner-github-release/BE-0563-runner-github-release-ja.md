@@ -9,6 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0563") |
+| 実装 PR | [#2795](https://github.com/bajutsu-e2e/bajutsu/pull/2795)（単位 1、2） |
 | トピック | CI / build infrastructure |
 <!-- /BE-METADATA -->
 
@@ -255,7 +256,7 @@ iOS の導入ページと Android サーバーの README に、ダウンロー�
 
 ログ：
 
-- 単位 1 と 2 を実装した。両ランナーは `GET /health` でプロトコル番号 1 を返す。ほかの応答では run が停止する。
+- [#2795](https://github.com/bajutsu-e2e/bajutsu/pull/2795)：単位 1 と 2 を実装した。両ランナーは `GET /health` でプロトコル番号 1 を返す。ほかの応答では run が停止する。
   ビルド済みの Android ランナーは `driver.runner.apkDir` で指定する。
 
 ## 参考
