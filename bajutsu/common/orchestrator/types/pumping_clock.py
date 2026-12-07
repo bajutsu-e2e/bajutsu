@@ -30,7 +30,10 @@ class PumpingClock:
         return self._inner.now()
 
     def sleep(self, seconds: float) -> None:
-        pumping = [d for d in self._drivers() if getattr(d, "pumps_events", lambda: False)()]
+        # `is True`, so a driver that merely answers every attribute (a test double) never counts.
+        pumping = [
+            d for d in self._drivers() if getattr(d, "pumps_events", lambda: False)() is True
+        ]
         if not pumping or seconds <= 0:
             self._inner.sleep(seconds)
             return

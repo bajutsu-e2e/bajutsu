@@ -320,7 +320,12 @@ class PlaywrightDriver:
         The synchronous Playwright API delivers events only inside one of its calls, so a plain
         sleep would hold every request the header handler has paused for its whole length.
         """
-        cast(Any, self._page).wait_for_timeout(seconds * 1000.0)
+        try:
+            cast(Any, self._page).wait_for_timeout(seconds * 1000.0)
+        except _playwright_error_types():
+            # A crashed or closed page has no events left to deliver; a pause on it stays harmless,
+            # as it was before the handler existed.
+            time.sleep(seconds)
 
     def injected_header_names(self, method: str, url: str) -> list[str]:
         """The header names Bajutsu added to the request, which the page's own view never shows."""
@@ -1063,7 +1068,11 @@ class PlaywrightDriver:
         self._log_coordinate("longPress", (x, y), el, duration_s=duration, via_label=via_label)
         self._page.mouse.move(x, y)
         self._page.mouse.down()
-        time.sleep(duration)
+        # A press that triggers a request must not hold it paused for the whole press (BE-0565).
+        if self.pumps_events():
+            self.idle(duration)
+        else:
+            time.sleep(duration)
         self._page.mouse.up()
 
     @_wedge_guard

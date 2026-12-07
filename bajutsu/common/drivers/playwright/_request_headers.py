@@ -37,7 +37,8 @@ def _patterns(groups: list[WebHeaders], base_url: str) -> list[str]:
         patterns.append(f"{origin}/*")
         # A default port may be spelled out or omitted in the request's URL.
         if parts.port == _DEFAULT_PORTS.get(parts.scheme):
-            patterns.append(f"{parts.scheme}://{parts.hostname}/*")
+            host = f"[{parts.hostname}]" if ":" in (parts.hostname or "") else parts.hostname
+            patterns.append(f"{parts.scheme}://{host}/*")
     return patterns
 
 
@@ -48,7 +49,7 @@ class RequestHeaderInjector:
         self._groups = groups
         self._base_origin = origin_of(base_url)
         self._patterns = _patterns(groups, base_url)
-        self._session: Any = None
+        self._session: Any = None  # set by `attach`, before the first request can pause
         # What the page cannot see of its own requests: the names added, by method and address.
         self._injected: dict[tuple[str, str], set[str]] = {}
         self._failures: list[str] = []
@@ -60,9 +61,6 @@ class RequestHeaderInjector:
         self._session.send(
             "Fetch.enable", {"patterns": [{"urlPattern": p} for p in self._patterns]}
         )
-
-    def detach(self) -> None:
-        self._session = None
 
     def injected_names(self, method: str, url: str) -> list[str]:
         """The header names added to the exchange for *method* and *url*, sorted."""
@@ -94,8 +92,6 @@ class RequestHeaderInjector:
         ]
         headers.extend({"name": k, "value": v} for k, v in added.items())
         session = self._session
-        if session is None:
-            return
         if added:
             self._injected.setdefault((request["method"].upper(), url), set()).update(added)
         try:

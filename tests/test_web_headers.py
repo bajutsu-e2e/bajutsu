@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from typing import Any, cast
 
 import pytest
@@ -271,6 +272,12 @@ def test_attaching_enables_fetch_for_the_scoped_origin_only() -> None:
     assert {p["urlPattern"] for p in params["patterns"]} == {"http://127.0.0.1:8787/*"}
 
 
+def test_an_ipv6_origin_keeps_its_brackets_in_the_default_port_pattern() -> None:
+    patterns = _patterns([WebHeaders(values={"X-A": "1"})], "http://[::1]/")
+    assert "http://[::1]:80/*" in patterns
+    assert "http://[::1]/*" in patterns
+
+
 def test_a_default_port_is_matched_spelled_out_and_omitted() -> None:
     patterns = _patterns([WebHeaders(values={"X-A": "1"}, scope=[OTHER])], "http://app.test/")
     assert "https://api.example.test:443/*" in patterns
@@ -329,13 +336,6 @@ def test_a_page_that_closed_mid_request_is_not_a_failure() -> None:
     session.pause(URL + "x")
     assert inj.pop_failures() == []
     assert not any(m == "Fetch.failRequest" for m, _ in session.sent)
-
-
-def test_a_detached_injector_lets_late_events_pass() -> None:
-    inj, session = _injector([WebHeaders(values={"X-A": "1"})])
-    inj.detach()
-    session.pause(URL)
-    assert [m for m, _ in session.sent] == ["Fetch.enable"]
 
 
 # --- The driver ---
@@ -414,6 +414,45 @@ def test_the_idle_wait_delivers_events_through_a_playwright_call() -> None:
     assert cast(_Page, drv._page).waited == [250.0]
 
 
+class _PwError(Exception):
+    pass
+
+
+def test_an_idle_wait_on_a_closed_page_still_pauses(monkeypatch: pytest.MonkeyPatch) -> None:
+    from bajutsu.common.drivers.playwright import playwright_driver
+
+    monkeypatch.setattr(playwright_driver, "_playwright_error_types", lambda: (_PwError,))
+    drv = _driver(_Session(), _ctx({"X-A": "1"}))
+
+    def closed(_ms: float) -> None:
+        raise _PwError("Target page, context or browser has been closed")
+
+    cast(Any, drv._page).wait_for_timeout = closed
+    start = time.monotonic()
+    drv.idle(0.05)
+    assert time.monotonic() - start >= 0.04
+
+
+def test_a_long_press_idles_instead_of_sleeping_when_headers_are_set() -> None:
+    drv = _driver(_Session(), _ctx({"X-A": "1"}))
+    calls: list[str] = []
+    page = cast(Any, drv._page)
+    page.mouse = type(
+        "M",
+        (),
+        {
+            "move": lambda s, x, y: None,
+            "down": lambda s: calls.append("down"),
+            "up": lambda s: calls.append("up"),
+        },
+    )()
+    page.wait_for_timeout = lambda ms: calls.append(f"idle{ms:g}")
+    cast(Any, drv)._point_target = lambda sel, timeout: ((1, 2), object(), False)
+    cast(Any, drv)._log_coordinate = lambda *a, **k: None
+    drv.long_press(cast(Any, object()), 0.5)
+    assert calls == ["down", "idle500", "up"]
+
+
 def test_the_scenario_fails_at_the_next_read_after_a_failed_request() -> None:
     session = _Session(fail="protocol error")
     drv = _driver(session, _ctx({"X-A": "1"}))
@@ -467,6 +506,14 @@ def test_slices_rotate_over_drivers_so_the_duration_holds_with_two_targets() -> 
     PumpingClock(_Clock(), lambda: [a, b]).sleep(1.0)
     assert len(a.idles) == len(b.idles) == 5
     assert sum(a.idles) + sum(b.idles) == pytest.approx(1.0)
+
+
+def test_a_driver_that_answers_every_attribute_is_not_a_pumping_driver() -> None:
+    from unittest.mock import MagicMock
+
+    inner = _Clock()
+    PumpingClock(inner, lambda: [MagicMock()]).sleep(1.0)
+    assert inner.slept == [1.0]
 
 
 def test_a_zero_pause_is_left_to_the_inner_clock() -> None:
