@@ -137,9 +137,11 @@ of a 2-second sleep. An email wait could then hold the request that sends the em
 matching request for its whole length.
 
 The web driver thus offers an idle wait that keeps delivering events. The run loop takes each pause
-through the driver, not through the clock directly. A driver with nothing to deliver pauses as it
-does today. The web driver uses the idle wait when its context carries headers. With more than one target, each such driver keeps delivering. Each pause keeps its duration, so no new fixed wait
-appears.
+through the drivers of the scenario, not through the clock directly. It cuts the pause into short
+slices and gives the slices to those drivers in turn. A pause thus keeps its duration with any
+number of targets, and no new fixed wait appears. A paused request waits for its driver's next
+slice at most. A driver with nothing to deliver sleeps through its slice. The web driver uses the
+idle wait when its context carries headers.
 
 The idle wait has one limit. Some calls block without touching the browser. Such a call still holds
 a matching request until the call returns.
