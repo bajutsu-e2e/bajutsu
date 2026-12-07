@@ -9,7 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0529") |
-| 実装 PR | [#2782](https://github.com/bajutsu-e2e/bajutsu/pull/2782)（spike、スキーマ、コンテキストへの配線） |
+| 実装 PR | [#2782](https://github.com/bajutsu-e2e/bajutsu/pull/2782)（spike、スキーマ、コンテキストへの配線）、[#2804](https://github.com/bajutsu-e2e/bajutsu/pull/2804)（証跡、デモ、ドキュメント） |
 | トピック | プラットフォーム対応 |
 | 関連 | [BE-0031](../BE-0031-data-driven-scenarios/BE-0031-data-driven-scenarios-ja.md)、[BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md)、[BE-0076](../BE-0076-web-cross-browser-engines/BE-0076-web-cross-browser-engines-ja.md)、[BE-0130](../BE-0130-default-network-secret-redaction/BE-0130-default-network-secret-redaction-ja.md)、[BE-0174](../BE-0174-scenario-ref-path-containment/BE-0174-scenario-ref-path-containment-ja.md)、[BE-0228](../BE-0228-web-device-mode-emulation/BE-0228-web-device-mode-emulation-ja.md)、[BE-0452](../BE-0452-target-config-restructure/BE-0452-target-config-restructure-ja.md)、[BE-0464](../BE-0464-web-navigate-step/BE-0464-web-navigate-step-ja.md)、[BE-0468](../BE-0468-runson-family-and-any-of/BE-0468-runson-family-and-any-of-ja.md)、[BE-0469](../BE-0469-runson-destination-blocks/BE-0469-runson-destination-blocks-ja.md)、[BE-0470](../BE-0470-subject-group-rename/BE-0470-subject-group-rename-ja.md)、[BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks-ja.md)、[BE-0501](../BE-0501-scenario-command-hooks/BE-0501-scenario-command-hooks-ja.md) |
 <!-- /BE-METADATA -->
@@ -296,7 +296,7 @@ scope が守られたかは、宛先の origin を含まない scope のヘッ�
 ログ：
 
 - [#2782](https://github.com/bajutsu-e2e/bajutsu/pull/2782) — Chromium で spike を実施した。fulfill したリダイレクトが route ハンドラを通らず、ストリーミング応答も壊れるため、ヘッダの単位は設計に戻す。`subject.context` の Cookie とストレージステートを出荷した。スキーマと統合規則、単一ターゲットと複数ターゲットの両方での lease 前のトークン置換、ドライバーが作るすべてのコンテキストへの適用である。
-- この変更で、証跡の単位、`demos/web` の `signed_in.yaml`、ドキュメントを追加した。設計のうち次の 2 つは出荷していない。`${hooks.*}` のトークンから組み立てる `storageState` のパス（作業ディレクトリを含む）と、ブロックの `${hooks.*}` トークンに対する読み込み時の検査である。
+- [#2804](https://github.com/bajutsu-e2e/bajutsu/pull/2804) — 証跡の単位、`demos/web` の `signed_in.yaml`、ドキュメントを追加した。設計のうち次の 2 つは出荷していない。`${hooks.*}` のトークンから組み立てる `storageState` のパス（作業ディレクトリを含む）と、ブロックの `${hooks.*}` トークンに対する読み込み時の検査である。
 
 ## 参考
 
