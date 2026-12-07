@@ -20,6 +20,7 @@ The table lists each workflow with its runner and its triggers. The sections aft
 | [`android-e2e.yml`](../.github/workflows/android-e2e.yml) | Linux | manual + every PR + merge queue (required `E2E (android)` check) |
 | [`devicefarm.yml`](../.github/workflows/devicefarm.yml) | Linux (`android` route), macOS (`ios-simulator` route) | **manual only** (`workflow_dispatch`) |
 | [`ai-smoke.yml`](../.github/workflows/ai-smoke.yml) | Linux | **manual only** (`workflow_dispatch`) |
+| [`runner-release.yml`](../.github/workflows/runner-release.yml) | macOS and Linux | manual + push to `main` touching a runner source |
 
 ### `ci.yml`: the Python gate
 
@@ -319,6 +320,27 @@ Both jobs run on `workflow_dispatch` alone, never on push/PR. A fork-triggered r
 
 The lane wires the direct Anthropic API adapter alone. Bedrock needs a live AWS role. `ant` needs a signed-in OAuth Command Line Interface (CLI) seat. Neither is realistically a CI secret. Their `-m live` tests still run locally or manually.
 
+### `runner-release.yml`: the prebuilt runner release
+
+This workflow publishes the prebuilt on-device runners in one GitHub Release (BE-0563). It runs on a push to `main` that touches a runner source. It also runs by hand (`workflow_dispatch`), where the `rebuild` input forces a platform to build.
+
+| Job | Machine | What it does |
+|---|---|---|
+| `ios` | macOS | builds and verifies the XCUITest runner, or copies the previous one |
+| `android` | Linux | builds and verifies the resident UI Automator server, or copies the previous one |
+| `release` | Linux | writes the manifest and creates the release |
+
+[`scripts/runner_release.py`](../scripts/runner_release.py) decides whether to build each platform. It compares a hash of the runner sources and the toolchain versions with the newest `runner-` release. When neither platform changed, the workflow creates no release.
+
+A job that builds also unpacks its own archive and runs a scenario through it. A platform job that does not pass stops the whole release. The `release` job alone holds `contents: write`.
+
+Two `make` targets reproduce the archives locally:
+
+```bash
+make runner-archive-ios
+make runner-archive-android
+```
+
 ### Which E2E checks gate a merge (BE-0279)
 
 Each backend lane carries one always-reporting aggregator. That aggregator is the lane's required
@@ -443,6 +465,8 @@ the reasoning in a comment beside it.
 
 - 180 minutes for the AWS Device Farm submission.
 - 60 minutes for the iOS scenario jobs.
+- 60 minutes for the iOS job of `runner-release`.
+- 45 minutes for the Android job of `runner-release`.
 - 35 minutes for each Android `smoke` shard.
 - 25 minutes for the other Android scenario jobs.
 - 20 minutes for `claude-review`.

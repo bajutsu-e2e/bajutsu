@@ -460,8 +460,11 @@ runner-archive-ios:
 	$(MAKE) runner-bundle RUNNER_BUILD_FLAGS=ARCHS=arm64
 	mkdir -p $(RUNNER_DIST)/ios/stage
 	ditto bajutsu/_xcuitest_runner $(RUNNER_DIST)/ios/stage/bajutsu-runner-ios-simulator
+	# Xcode also leaves the macOS-host build tools in Products; nothing in the .xctestrun names them.
+	rm -rf $(RUNNER_DIST)/ios/stage/bajutsu-runner-ios-simulator/Debug \
+		$(RUNNER_DIST)/ios/stage/bajutsu-runner-ios-simulator/PluginExecutables
 	name=$$(uv run python scripts/runner_release.py archive-name --platform ios) && \
-		ditto -c -k --keepParent $(RUNNER_DIST)/ios/stage/bajutsu-runner-ios-simulator $(RUNNER_DIST)/ios/$$name && \
+		ditto -c -k --norsrc --noextattr --keepParent $(RUNNER_DIST)/ios/stage/bajutsu-runner-ios-simulator $(RUNNER_DIST)/ios/$$name && \
 		cd $(RUNNER_DIST)/ios && shasum -a 256 $$name > $$name.sha256
 	rm -rf $(RUNNER_DIST)/ios/stage
 

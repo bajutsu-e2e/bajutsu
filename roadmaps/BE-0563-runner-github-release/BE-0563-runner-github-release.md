@@ -255,9 +255,9 @@ command that lifts the quarantine.
 
 - [x] Compatibility check on both platforms, with tests
 - [x] Config key `driver.runner.apkDir`, with tests
-- [ ] Archive targets for both platforms
-- [ ] `scripts/runner_release.py` and its fast-gate tests
-- [ ] Workflow: trigger, two build-and-verify jobs, and the release job
+- [x] Archive targets for both platforms
+- [x] `scripts/runner_release.py` and its fast-gate tests
+- [x] Workflow: trigger, two build-and-verify jobs, and the release job
 - [ ] Documentation in both languages, including the browser download check
 - [ ] First release confirmed on the Releases page
 
