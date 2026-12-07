@@ -77,7 +77,7 @@ The item adds six pieces:
 - the tracker inside `until: renderSettled`
 - the tracker inside `until: settled`
 - the audit finding
-- three showcase screens in the iOS and Android apps: a blink, a stepped pulse, and a progress bar
+- iOS and Android screens: a blink, a stepped pulse, a fade, and a progress bar
 
 The item leaves five areas alone.
 
@@ -177,8 +177,9 @@ The schema caps `window` at 10 seconds, as it caps `onsetTimeout`. A longer wind
 screen look closed. Per-app differences stay in target configuration. The tool, the drivers, and the runner
 stay the same across targets.
 
-The change applies by default and fails no wait that passes today. For `renderSettled`, the two floors
-keep one more promise. While every change stays below `quietArea`, the tracker never returns before
+The change applies by default. No `renderSettled` wait that passes today fails after it. A `settled`
+wait can return earlier than a following step expects. For `renderSettled`, the two floors keep one
+more promise. While every change stays below `quietArea`, the tracker never returns before
 the quiet window does. A target with a long `quietWindow` keeps it. Every existing configuration
 still loads. A larger change back to a seen state restarts the quiet window but not the tracker.
 The tracker can return first there, which is the purpose of this item.
@@ -232,12 +233,12 @@ phase 1 to the tracker. A change to an already seen state would then not end ons
 
 ### Work breakdown
 
-1. **Showcase blink screens.** Add three screens to the iOS and Android showcase apps, one region each. One screen holds a banner that switches on and off once a second without a fade. A second
+1. **Showcase blink screens.** Add four screens to the iOS and Android showcase apps, one region each. One screen holds a banner that switches on and off once a second without a fade. A second
    holds a button that pulses through four fixed opacity levels. A third holds a progress bar that fills for longer
-   than `window`. The web showcase gets no screen. The web backend has no
+   than `window`. A fourth holds a button that fades without steps, for measurement alone. The web showcase gets no screen. The web backend has no
    `renderSettled`, and the `settled` path is the same on every backend.
 2. **Measure and set defaults.** Run the screens on both backends. Use the fastest capture rate and
-   also a slowed one, each for a full step timeout. Also run one continuous fade. Record the states
+   also a slowed one, each for a full step timeout. Include the continuous fade screen. Record the states
    that each region produces and the length of each cycle. Derive `window` and `minRecurrences` from
    the data. Set `maxStates` above the largest count of the blink and pulse screens. Store the report under this item's `misc/cycle-settle/`.
 3. **The tracker.** Add `recurrence.py`. Test it over synthetic sequences. Cover a two-state blink and a
