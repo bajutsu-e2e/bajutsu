@@ -6,7 +6,7 @@
 // a frozen age never reads as live. The body only defines; the entry module (serve.author.mjs)
 // calls initWorkersView() once every section has evaluated.
 import {$, esc, getJSON, unavailableReason, screenSectionsChanged, openSheet, closeSheet, registerHooks} from './serve.core.mjs';
-import {parseCapabilities} from './serve.pure.mjs';
+import {parseCapabilities, capabilityRows, sectionAxes} from './serve.pure.mjs';
 import {component} from './serve.components.mjs';
 
 // Which fetch is the latest, so a slow earlier answer never overwrites a newer one.
@@ -14,32 +14,6 @@ let workersFetch = 0;
 // The last list drawn, which the detail panel reads, and the worker it shows.
 let workersCache = [];
 let detailWorker = null;
-
-// The axes the detail panel names and explains. An axis missing here still shows, under "Other", so
-// a new routing axis needs no change on either side.
-const SECTIONS = [
-  {title: 'Runs on', axes: [
-    ['platform', 'Platforms'],
-    ['route', 'Routes', 'The ways this worker drives a target.'],
-    ['kind', 'Device kinds'],
-    ['device', 'Connected devices', 'Real devices plugged into the machine.'],
-    ['', 'Device families', 'Simulator and device families it can offer.'],
-    ['environment', 'Environment'],
-  ]},
-  {title: 'Machine', axes: [
-    ['host', 'Host OS'],
-    ['machine', 'Machine id'],
-  ]},
-  {title: 'Execution', axes: [
-    ['build', 'Can build', 'Platforms whose app it can build from the target’s build setting.'],
-    ['runner', 'Test runner', 'resolve: it finds the XCUITest runner for a real iOS device itself.'],
-    ['job', 'Job types'],
-    ['command-execution', 'Shell commands from', 'Config sources whose command lines it may run.'],
-    ['named-execution', 'Named commands from', 'Config sources that may call its named commands.'],
-    ['named-command', 'Named commands'],
-    ['cap', 'Routing flags'],
-  ]},
-];
 
 const MATRICES = [
   ['cap', 'Step capabilities', 'What a scenario step may ask for, by route.'],
@@ -70,17 +44,9 @@ function axisList(entries) {
   ).join('')}</dl>`;
 }
 
-// One row per name and one column per route, so a gap between two routes reads at a glance. Names
-// sharing a prefix before a dot (`deviceControl.push`) sit under one heading.
+// One row per name and one column per route, so a gap between two routes reads at a glance.
 function capabilityMatrix({routes, rows}) {
-  const groups = new Map([['', []]]);
-  for (const row of rows) {
-    const dot = row.name.indexOf('.');
-    const head = dot < 0 ? '' : row.name.slice(0, dot);
-    if (!groups.has(head)) groups.set(head, []);
-    groups.get(head).push({...row, label: dot < 0 ? row.name : row.name.slice(dot + 1)});
-  }
-  const body = [...groups].map(([head, members]) =>
+  const body = capabilityRows(rows).map(({head, members}) =>
     (head ? `<tr class="wgroup"><th colspan="${routes.length + 1}">${esc(head)}</th></tr>` : '')
     + members.map(r => `<tr><td${head ? ' class="wsub"' : ''}>${esc(r.label)}</td>${routes.map(route => r.routes.includes(route)
       ? '<td class="wyes" aria-label="yes">✓</td>'
@@ -92,19 +58,13 @@ function capabilityMatrix({routes, rows}) {
 
 function workerDetail(w) {
   const caps = parseCapabilities(w.capabilities);
-  const axis = new Map(caps.axes);
-  if (caps.bare.length) axis.set('', caps.bare);
-  const known = new Set();
+  const {sections, other} = sectionAxes(caps);
   const section = (title, body) => `<section><h3>${esc(title)}</h3>${body}</section>`;
   let html = `<p class="muted">Last seen ${Math.round(w.lastSeenSecondsAgo)} s ago · ${w.leasedJobs.length ? `holds ${esc(w.leasedJobs.join(', '))}` : 'idle'}</p>`;
-  for (const {title, axes} of SECTIONS) {
-    const entries = axes.filter(([key]) => axis.has(key)).map(([key, label, note]) => { known.add(key); return [label, axis.get(key), note]; });
-    if (entries.length) html += section(title, axisList(entries));
-  }
+  html += sections.map(({title, entries}) => section(title, axisList(entries))).join('');
   for (const [key, title, note] of MATRICES) {
     if (caps[key].rows.length) html += section(title, `<p class="muted">${esc(note)}</p>${capabilityMatrix(caps[key])}`);
   }
-  const other = [...axis].filter(([key]) => !known.has(key));
   if (other.length) html += section('Other', axisList(other));
   return html + `<details><summary>All ${w.capabilities.length} tokens</summary><pre class="wraw">${esc(w.capabilities.join('\n'))}</pre></details>`;
 }

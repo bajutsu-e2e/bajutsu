@@ -617,7 +617,7 @@ The list is fetched when the entry opens and again on the refresh button. The pa
 it shows the time of the fetch beside the button. With no live worker, the page says that no worker
 polled within the lease timeout. Queued jobs wait until a worker starts.
 
-A job that stays queued has one of three causes, and this table tells them apart. No worker runs, no
+A job stays queued for one of three reasons, and this table tells them apart: no worker runs, no
 worker advertises a capability that the job requires, or every worker is busy.
 
 ### How screens are built
