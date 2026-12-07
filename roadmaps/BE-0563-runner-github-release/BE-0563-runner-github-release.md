@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0563") |
-| Implementing PR | [#2795](https://github.com/bajutsu-e2e/bajutsu/pull/2795) (units 1, 2), [#2797](https://github.com/bajutsu-e2e/bajutsu/pull/2797) (units 3, 4, 5), [#2801](https://github.com/bajutsu-e2e/bajutsu/pull/2801) (unit 6) |
+| Implementing PR | [#2795](https://github.com/bajutsu-e2e/bajutsu/pull/2795) (units 1, 2), [#2797](https://github.com/bajutsu-e2e/bajutsu/pull/2797) (units 3, 4, 5), [#2801](https://github.com/bajutsu-e2e/bajutsu/pull/2801) (unit 6), [#2811](https://github.com/bajutsu-e2e/bajutsu/pull/2811) (iOS startup ceiling) |
 | Topic | CI / build infrastructure |
 <!-- /BE-METADATA -->
 
@@ -270,6 +270,8 @@ Log:
   No release exists yet.
 - [#2801](https://github.com/bajutsu-e2e/bajutsu/pull/2801): unit 6, the download steps in both languages. The browser download check waits for the
   first release, so the unit stays open.
+- [#2811](https://github.com/bajutsu-e2e/bajutsu/pull/2811): the first run published nothing, because the iOS check timed out waiting for a cold
+  runner. The iOS job now waits up to 300 seconds, as the on-device tests do.
 
 ## References
 
