@@ -90,7 +90,8 @@ The categories stay stable even if single commands move.
 | Flow header `env` and `tags` | The templating layer and scenario tags |
 | `evalScript`, `runScript`, `assertTrue`, JavaScript in `${...}` | Not translatable, since a script cannot be made checkable |
 | `assertWithAI` and other model-judged commands | Not translatable, since a model may not judge |
-| `waitForAnimationToEnd`, `retry` | Not translatable, since both are implicit tolerance |
+| `waitForAnimationToEnd` | `wait` until `settled`, narrowed as described below |
+| `retry` | Not translatable, since it is implicit tolerance |
 | `repeat` with `while` | Not translatable, since the DSL has no deterministic bounded loop |
 
 ### Strict translation, never silent
@@ -120,6 +121,14 @@ The translator makes that wait explicit with a condition `wait` and a timeout be
 One constant sets the default timeout, and `--maestro-timeout` overrides it.
 Implementation matches the constant to Maestro's documented auto-wait after checking the reference.
 The translator never emits a fixed sleep.
+
+`waitForAnimationToEnd` maps to `wait: { until: settled }`.
+That wait polls until the screen stops changing, then proceeds on timeout without failing.
+Maestro's command also proceeds when the animation does not end.
+The mapping carries the narrowed class.
+Bajutsu reads the UI tree, and a tree can stay still while pixels animate.
+Implementation checks whether `renderSettled` fits better, even though a timeout fails that wait.
+Either way, the command stays a condition wait with a timeout, never a fixed pause.
 
 ### Compatibility corpus and score
 
