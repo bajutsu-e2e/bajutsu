@@ -292,6 +292,29 @@ def test_the_condition_check_reads_the_merged_block(tmp_path: Path) -> None:
     assert read(_scenario(preconditions=override)) == set()
 
 
+def test_a_hand_written_target_scope_is_refused_without_a_traceback(tmp_path: Path) -> None:
+    eff = _web_eff(tmp_path, HookPhases(), "{cookies: [{name: s, value: '${hooks.web:x.k}'}]}")
+    why = _scenarioless_context_error(eff)
+    assert why is not None and why.startswith("subject.context:") and "scope" in why
+    # The condition check leaves it to the token check, which words it the same way.
+    assert find_tokens(_decided_body(_scenario(), ["web"], {"web": eff}, lambda *_: True)) == set()
+    assert "scope" in (scenario_hooks.scenario_hook_error(_scenario(), {"web": eff}, "web") or "")
+
+
+def test_a_template_keeps_a_spaced_hooks_token_as_written(tmp_path: Path) -> None:
+    template = tmp_path / "templates" / "web.yaml"
+    template.parent.mkdir()
+    template.write_text(
+        "platform: web\nsubject:\n  url: http://127.0.0.1/\n"
+        "  context: {storageState: '${ hooks.login.statePath }'}\n",
+        encoding="utf-8",
+    )
+    config = tmp_path / "bajutsu.config.yaml"
+    config.write_text("targets:\n  web:\n    extends: templates/web.yaml\n", encoding="utf-8")
+    eff = resolve(load_config(config.read_text(encoding="utf-8"), path=config), "web")
+    assert _context(eff).storage_state == "${ hooks.login.statePath }"
+
+
 # --- confinement, the sandbox, and cleanup ---
 
 

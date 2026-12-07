@@ -7,6 +7,7 @@ genuinely cross-command pieces belong here, so adding a command rarely edits thi
 from __future__ import annotations
 
 import atexit
+import contextlib
 import json
 import os
 from dataclasses import dataclass, replace
@@ -431,12 +432,13 @@ def _decided_body(
 
     # Each target's merged context block, in place of the scenario's own: a target token the
     # scenario overrode is not read, and a component name is scoped to its target (BE-0529).
-    context = [
-        f"${{{token}}}"
-        for name in driven
-        if name in effs
-        for token in sorted(context_tokens(effs[name], s.preconditions))
-    ]
+    context: list[str] = []
+    for name in driven:
+        if name not in effs:
+            continue
+        # A token that cannot be scoped is the token check's to report, as in `_scoped_reads`.
+        with contextlib.suppress(ValueError):
+            context += [f"${{{t}}}" for t in sorted(context_tokens(effs[name], s.preconditions))]
     body = own.model_dump(
         by_alias=True, exclude={"hooks": True, "preconditions": {"subject": {"context"}}}
     )
@@ -1258,7 +1260,11 @@ def _scenarioless_context_error(eff: Effective) -> str | None:
     from bajutsu.common.scenario.models.hook_command import SCOPE_SEP, split_hook_token
 
     readable = {n for e in eff.hooks.before_run if (n := e.qualified_name) is not None}
-    for token in sorted(context_tokens(eff, Preconditions())):
+    try:
+        tokens = context_tokens(eff, Preconditions())
+    except ValueError as e:
+        return f"subject.context: {e}"
+    for token in sorted(tokens):
         if not token.startswith("hooks."):
             continue
         if split_hook_token(token)[0].rpartition(SCOPE_SEP)[2] not in readable:
