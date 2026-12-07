@@ -11,10 +11,9 @@ inputs:
     description: >-
       Passed through to gradle/actions/setup-gradle's own `cache-read-only` input. Defaults to
       'true' (read-only) so a caller that forgets to set this never becomes an accidental second
-      cache writer; only the `warm-gradle-cache` job in android-e2e.yml overrides it to 'false' to
-      write the shared cache, per gradle/actions' documented multi-job cache-sharing pattern.
-      setup-gradle otherwise writes the cache only from the default branch, so that override must be
-      explicit ('false', not left unset) to write on `pull_request`/`merge_group` runs too.
+      cache writer; only the `warm-gradle-cache` job overrides it to 'false'. That job runs on
+      `main` alone, so its entry sits in the default branch's cache scope, which every pull request
+      and merge-queue ref can restore from (BE-0561).
     required: false
     default: 'true'
 
