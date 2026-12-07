@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-cycle-aware-settle-ja.md)
+**English** · [日本語](BE-0562-cycle-aware-settle-ja.md)
 
-# BE-XXXX — Treat a repeating screen as settled
+# BE-0562 — Treat a repeating screen as settled
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-cycle-aware-settle.md) |
+| Proposal | [BE-0562](BE-0562-cycle-aware-settle.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0562") |
 | Topic | Driver & backend architecture |
 | Related | [BE-0547](../BE-0547-rendered-screen-settle-signal/BE-0547-rendered-screen-settle-signal.md), [BE-0550](../BE-0550-adb-target-scoped-settle/BE-0550-adb-target-scoped-settle.md) |
 <!-- /BE-METADATA -->
