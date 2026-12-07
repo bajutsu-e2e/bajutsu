@@ -283,6 +283,40 @@ def test_an_unmigrated_database_retires_nothing(serve_engine: Callable[..., Engi
     assert SqlRepository(serve_engine()).retire_stale_route_jobs() == []
 
 
+def test_a_missing_group_table_leaves_the_job_queued_and_says_so(
+    serve_engine: Callable[..., Engine], caplog: pytest.LogCaptureFixture
+) -> None:
+    from bajutsu.serve.server.db import QueuedJob
+
+    engine = serve_engine()
+    Base.metadata.create_all(engine)
+    repo = SqlRepository(engine)
+    repo.register_job_group(
+        "g1",
+        org_id="default",
+        key="k1",
+        digest="d",
+        compat_key=None,
+        jobs=[
+            QueuedJob(id="old", spec={}, capabilities=["cap:android:query"]),
+            QueuedJob(id="old-setting", spec={}, capabilities=["setting:android:erase"]),
+        ],
+        fail_fast=True,
+    )
+    with engine.begin() as conn:
+        conn.exec_driver_sql("DROP TABLE job_groups")
+
+    with caplog.at_level("WARNING"):
+        assert repo.retire_stale_route_jobs() == []
+
+    # One warning for both: the first failure stops the pass and counts every job it leaves.
+    assert caplog.text.count("could not retire") == 1
+    assert "could not retire 2 queued Android job(s)" in caplog.text
+    for job_id in ("old", "old-setting"):
+        job = repo.get_job(job_id)
+        assert job is not None and job["status"] == "queued"
+
+
 def test_retiring_a_job_of_a_fail_fast_group_stops_its_siblings(
     serve_engine: Callable[..., Engine],
 ) -> None:
