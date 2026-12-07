@@ -1,4 +1,4 @@
-"""`bajutsu run` masks a hook that a web context reads, with no `mask: true` on the entry (BE-0529).
+"""Every command that runs hooks masks one a web context reads, with no `mask: true` (BE-0529).
 
 The names travel from the CLI to the hook runner; a pass-through dropped along the way would copy a
 live session into the run's evidence while every unit test of the two ends stayed green.
@@ -13,6 +13,8 @@ from run_cli import invoke
 from typer.testing import CliRunner
 
 from bajutsu.cli import app
+from bajutsu.cli._shared import _start_hooks_or_exit
+from bajutsu.common.config import load_config, resolve
 from bajutsu.common.platform_lifecycle import ReadinessResult
 
 _TOKEN = "s3cr3t-session-token"
@@ -27,14 +29,15 @@ def _ready_at_once(monkeypatch: pytest.MonkeyPatch) -> None:
     )
 
 
-def test_a_hook_a_context_cookie_reads_leaves_no_token_in_the_evidence(tmp_path: Path) -> None:
+def _config(tmp_path: Path) -> Path:
     script = tmp_path / "login.sh"
     script.write_text(
         f'#!/bin/sh\necho "token={_TOKEN}" > "$BAJUTSU_OUTPUT"\necho issued {_TOKEN}\n',
         encoding="utf-8",
     )
     script.chmod(0o755)
-    (tmp_path / "bajutsu.config.yaml").write_text(
+    config = tmp_path / "bajutsu.config.yaml"
+    config.write_text(
         "targets:\n"
         "  site:\n"
         "    platform: web\n"
@@ -45,6 +48,17 @@ def test_a_hook_a_context_cookie_reads_leaves_no_token_in_the_evidence(tmp_path:
         f"      beforeRun: [{{name: login, cmd: '{script}'}}]\n",
         encoding="utf-8",
     )
+    return config
+
+
+def _leaks(run_dir: Path) -> list[Path]:
+    files = [p for p in run_dir.rglob("*") if p.is_file()]
+    assert any(p.name == "login.log" for p in files)
+    return [p for p in files if _TOKEN.encode() in p.read_bytes()]
+
+
+def test_a_hook_a_context_cookie_reads_leaves_no_token_in_the_evidence(tmp_path: Path) -> None:
+    config = _config(tmp_path)
     (tmp_path / "s.yaml").write_text("scenarios:\n  - name: s\n    steps: []\n", encoding="utf-8")
 
     result = invoke(
@@ -52,13 +66,25 @@ def test_a_hook_a_context_cookie_reads_leaves_no_token_in_the_evidence(tmp_path:
         app,
         [
             *("run", "--target", "site", "--scenario", str(tmp_path / "s.yaml")),
-            *("--backend", "fake", "--config", str(tmp_path / "bajutsu.config.yaml")),
+            *("--backend", "fake", "--config", str(config)),
             *("--runs-dir", str(tmp_path / "runs")),
         ],
     )
 
     assert result.exit_code == 0, result.output
-    (run_dir,) = (tmp_path / "runs").glob("*/manifest.json")
-    files = [p for p in run_dir.parent.rglob("*") if p.is_file()]
-    assert any(p.name == "login.log" for p in files)
-    assert [p for p in files if _TOKEN.encode() in p.read_bytes()] == []
+    (manifest,) = (tmp_path / "runs").glob("*/manifest.json")
+    assert _leaks(manifest.parent) == []
+
+
+def test_the_hook_start_record_crawl_repl_and_audit_share_masks_it_too(tmp_path: Path) -> None:
+    config = _config(tmp_path)
+    eff = resolve(load_config(config.read_text(encoding="utf-8")), "site")
+    run_dir = tmp_path / "runs" / "record-1"
+
+    session = _start_hooks_or_exit(
+        eff, run_id="record-1", runs_dir=tmp_path / "runs", run_dir=run_dir
+    )
+
+    assert session is not None
+    assert _leaks(run_dir) == []
+    session.after_run("success")

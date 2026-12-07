@@ -288,7 +288,7 @@ scope が守られたかは、宛先の origin を含まない scope のヘッ�
 - [x] コンテキストへの配線：`storage_state` と `add_cookies`、`reset_context` と `relaunch` での再適用。
   `storageState` のパスは、スイートのルートの内側に限る。
 - [x] ~~リダイレクトを自分で追う scope 付きヘッダのハンドラと、モックのハンドラの `fallback()` への切り替え。~~
-  - spike で、fulfill したリダイレクトがハンドラを通らないことと、ストリーミング応答が壊れることが分かった。ヘッダの半分は新しい設計が必要なので、このアイテムでは追わない。このアイテムは Cookie とストレージステートを扱う。
+  - spike で、fulfill したリダイレクトがハンドラを通らないことと、ストリーミング応答が壊れることが分かった。ヘッダの半分は新しい設計が必要なので、このアイテムでは追わず、[#2805](https://github.com/bajutsu-e2e/bajutsu/issues/2805) で追跡する。このアイテムは Cookie とストレージステートを扱う。
 - [x] 証跡：manifest の名前とデフォルトのマスク。manifest、HTML レポート、JUnit、CTRF に、注入した Cookie 名とステートファイルの有無を残す。
   `context` の値が読むフックは、`mask: true` と同じ扱いでマスクする。`injectedHeaders` の一覧はヘッダの半分に属するので、含めていない。
 - [x] テストと、ログイン手順を持たない実 backend のシナリオ、両言語のドキュメント。
@@ -296,7 +296,7 @@ scope が守られたかは、宛先の origin を含まない scope のヘッ�
 ログ：
 
 - [#2782](https://github.com/bajutsu-e2e/bajutsu/pull/2782) — Chromium で spike を実施した。fulfill したリダイレクトが route ハンドラを通らず、ストリーミング応答も壊れるため、ヘッダの単位は設計に戻す。`subject.context` の Cookie とストレージステートを出荷した。スキーマと統合規則、単一ターゲットと複数ターゲットの両方での lease 前のトークン置換、ドライバーが作るすべてのコンテキストへの適用である。
-- [#2804](https://github.com/bajutsu-e2e/bajutsu/pull/2804) — 証跡の単位、`demos/web` の `signed_in.yaml`、ドキュメントを追加した。設計のうち次の 2 つは出荷していない。`${hooks.*}` のトークンから組み立てる `storageState` のパス（作業ディレクトリを含む）と、ブロックの `${hooks.*}` トークンに対する読み込み時の検査である。
+- [#2804](https://github.com/bajutsu-e2e/bajutsu/pull/2804) — 証跡の単位、`demos/web` の `signed_in.yaml`、ドキュメントを追加した。設計のうち次の 2 つは出荷していない。`${hooks.*}` のトークンから組み立てる `storageState` のパス（作業ディレクトリを含む）と、ブロックの `${hooks.*}` トークンに対する読み込み時の検査である。どちらも [#2805](https://github.com/bajutsu-e2e/bajutsu/issues/2805) で追跡する。
 
 ## 参考
 

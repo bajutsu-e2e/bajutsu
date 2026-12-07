@@ -348,8 +348,8 @@ one line. The default thus favors the safe side.
 - [x] ~~Scoped header handler with manual redirect following, and the mock handler's switch to
   `fallback()`~~
   - The spike showed that a fulfilled redirect skips the handler and that a streaming response breaks.
-    This item does not pursue the header half, which needs a new design. This item keeps Cookies and
-    storage state.
+    This item does not pursue the header half, which needs a new design;
+    [#2805](https://github.com/bajutsu-e2e/bajutsu/issues/2805) tracks it. This item keeps Cookies and storage state.
 - [x] Evidence: manifest names and default masking. The manifest, the HTML report, JUnit, and CTRF
   name the injected Cookies and say whether a state file seeded the context. A hook that a `context`
   value reads is masked as if it set `mask: true`. The `injectedHeaders` list belonged to the header
@@ -365,6 +365,7 @@ Log:
 - [#2804](https://github.com/bajutsu-e2e/bajutsu/pull/2804) — adds the evidence unit, the `demos/web` scenario `signed_in.yaml`, and the docs. Two
   parts of the design did not ship: a `storageState` path built from a `${hooks.*}` token (with its
   scratch directories), and the load-time check of the block's `${hooks.*}` tokens.
+  [#2805](https://github.com/bajutsu-e2e/bajutsu/issues/2805) tracks both.
 
 ## References
 

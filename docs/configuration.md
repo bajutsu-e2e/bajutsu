@@ -627,11 +627,11 @@ also says whether a storage-state file seeded the context. It records no value
 ([reporting](reporting.md)).
 
 A `context` value can read the output of a `hooks` entry. Bajutsu masks the outputs of that entry,
-as if it set `mask: true`. A literal value is different. The run copies the scenario or config text
-into its evidence. Write a credential as a `${...}` token.
+as if it set `mask: true`. A literal value gets no such masking: the run copies the scenario or
+config text into its evidence. Write a credential as a `${...}` token.
 
 The block holds cookies and storage state. It does not set request headers: a header needs a scope
-that survives redirects.
+that survives redirects ([#2805](https://github.com/bajutsu-e2e/bajutsu/issues/2805)).
 
 #### Android app locale (`runsOn.android.locale`, BE-0478)
 
