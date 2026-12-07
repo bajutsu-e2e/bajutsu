@@ -464,10 +464,9 @@ string:
 - `serve db (postgres)` (`serve-db.yml`)
 
 Suppose you rename one of those jobs but leave the ruleset's `required_status_checks` alone. Every
-open PR then waits on a check that no longer reports. Merges stop, and nothing says why. A normal PR
-can't carry a ruleset edit. The ruleset lives outside the repository, under admin control. So keep
-those six names as they are. For a deliberate rename, ask an admin to edit the ruleset at the same
-time.
+open PR then waits on a check that no longer reports. Merges stop, and nothing says why. Ruleset
+edits are out-of-repo admin state a normal PR can't carry. Keep those six names as they are. For a
+deliberate rename, ask an admin to edit the ruleset at the same time.
 
 ### The per-platform E2E job set
 
