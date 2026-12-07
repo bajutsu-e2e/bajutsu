@@ -9,6 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0566") |
+| 実装 PR | [#2823](https://github.com/bajutsu-e2e/bajutsu/pull/2823) |
 | トピック | シナリオ記述機能 |
 <!-- /BE-METADATA -->
 
@@ -136,6 +137,11 @@ While ::= { condition: <Assertion>, maxIterations: integer, steps: list(<Step>) 
 - [x] 公開スキーマと、DSL文法とシナリオのリファレンス（`docs/ja/`のミラーを含む）。
 - [x] テスト：0回、条件での終了、最後の実行後の終了、上限での失敗、読み込み時の拒否。
 - [x] コード生成器：`if`や`forEach`と同じく、`CodegenError`でこのステップを拒否する。
+
+ログ：
+
+- [#2823](https://github.com/bajutsu-e2e/bajutsu/pull/2823) — `while` ステップを追加しました。モデル、ウォーカー、ランナーの周期、確認ごとの証跡（マニフェスト
+  スキーマ v26）、`CodegenError` での拒否、テスト、英日のドキュメントを含み、すべての単位を完了します。
 
 ## 参考
 
