@@ -9,7 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0563") |
-| 実装 PR | [#2795](https://github.com/bajutsu-e2e/bajutsu/pull/2795)（単位 1、2）、[#2797](https://github.com/bajutsu-e2e/bajutsu/pull/2797)（単位 3、4、5）、[#2801](https://github.com/bajutsu-e2e/bajutsu/pull/2801)（単位 6）、[#2811](https://github.com/bajutsu-e2e/bajutsu/pull/2811)（iOS の起動期限）、[#2817](https://github.com/bajutsu-e2e/bajutsu/pull/2817)（単位 6、7） |
+| 実装 PR | [#2795](https://github.com/bajutsu-e2e/bajutsu/pull/2795)（単位 1、2）、[#2797](https://github.com/bajutsu-e2e/bajutsu/pull/2797)（単位 3、4、5）、[#2801](https://github.com/bajutsu-e2e/bajutsu/pull/2801)（単位 6）、[#2811](https://github.com/bajutsu-e2e/bajutsu/pull/2811)（iOS の起動期限）、[#2816](https://github.com/bajutsu-e2e/bajutsu/pull/2816)（単位 6、7）、[#2817](https://github.com/bajutsu-e2e/bajutsu/pull/2817)（ダウンロード版の実行） |
 | トピック | CI / build infrastructure |
 <!-- /BE-METADATA -->
 
@@ -263,9 +263,14 @@ iOS の導入ページと Android サーバーの README に、ダウンロー�
 - [#2801](https://github.com/bajutsu-e2e/bajutsu/pull/2801)：単位 6 のうち、日英のダウンロード手順を書いた。ブラウザからのダウンロードの確認は最初の Release を待つため、この単位は未完了のままにする。
 - [#2811](https://github.com/bajutsu-e2e/bajutsu/pull/2811)：最初の実行は何も公開しなかった。iOS の検証が、コールド起動するランナーを待ちきれなかったためである。
   iOS のジョブは、`ios-e2e.yml` と同じく最大 300 秒待つようにした。
-- [#2817](https://github.com/bajutsu-e2e/bajutsu/pull/2817)：単位 6 と 7 が完了した。2 回目の実行が[最初の Release](https://github.com/bajutsu-e2e/bajutsu/releases/tag/runner-20261207-2847d758b-2) を公開した。ジョブは `--latest=false` を指定しているが、Release が 1 件だけの間は GitHub が latest と表示する。
-  ビルドに使っていない Mac で iOS のアーカイブを Safari からダウンロードすると、展開後も検疫の属性が残った。属性を取り除かずに smoke シナリオが成功した（Xcode 27.0、iOS 27.0 の Simulator）。
-  ドキュメントの解除コマンドは、止められた場合の手段として残す。
+- [#2816](https://github.com/bajutsu-e2e/bajutsu/pull/2816)：単位 6 と 7 を完了した。最初の Release である `runner-20261207-2847d758b-2` は、両方のアーカイブを添えて Releases ページに公開されている。
+  ランナーをビルドしていない Mac で、iOS のアーカイブをブラウザからダウンロードした。macOS はアーカイブと展開後のファイルに検疫の属性を付けた。
+  属性が付いたままでも、Xcode 27.0 と iOS 27.0 の Simulator でランナーは起動し、プロトコル番号 1 を返した。
+  起動には `bajutsu run` ではなく `xcodebuild test-without-building` を使った。借りた Simulator は、Bajutsu が指定できないデバイスセットにあったためである。
+  したがって、ブラウザでダウンロードしたランナーを `bajutsu run` で使う経路は未確認である。
+  macOS がランナーの実行を止める Mac に備えて、検疫を解除するコマンドの記載は残す。
+- [#2817](https://github.com/bajutsu-e2e/bajutsu/pull/2817)：ブラウザでダウンロードしたランナーを使う `bajutsu run` を実行した。Safari でダウンロードした iOS のアーカイブで、検疫の属性を残したまま smoke シナリオが成功した（Xcode 27.0、iOS 27.0 の Simulator）。
+  借りた Simulator のデバイスセットを Bajutsu から扱うため、リポジトリ外の一時的な `xcrun` と `xcodebuild` のラッパーを使った。
 
 ## 参考
 
