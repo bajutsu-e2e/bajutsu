@@ -58,7 +58,7 @@ The `mcp_wire` marker keeps the suite out of the fast gate (pyproject `addopts` 
 
 ### `web-e2e.yml`: the web (Playwright) backend lane
 
-This workflow is the **web (Playwright) backend** lane (BE-0279). It runs six jobs against headless browsers. Every job uses Chromium. The full-page capture fixture also uses WebKit and Firefox:
+This workflow is the **web (Playwright) backend** lane (BE-0279). Each of its six jobs runs against headless Chromium. The full-page capture fixture adds WebKit and Firefox. The six jobs are:
 
 - **smoke (playwright)** runs the `demos/web` scenarios (`make -C demos/web e2e`).
 - **dogfood (serve UI)** drives Bajutsu's own serve web app (BE-0058).
@@ -325,7 +325,7 @@ The workflow is CI-side glue outside the deterministic core, so no LLM touches t
 
 Authentication is a short-lived AWS credential, `AWS_DEVICEFARM_ROLE_ARN`. It comes from GitHub's OpenID Connect. A `devicefarm` Environment scopes the credential. The project and device-pool ARNs live in repository variables. With any of them unset, the job is a green no-op. It stays dormant until an operator wires up an account.
 
-The `route` input picks what the workflow submits. The default, `android`, is the Linux job described above. The `ios-simulator` route runs on a macOS runner instead. It builds the unsigned SwiftUI Simulator app archive and the XCUITest runner. It submits both with `--platform ios` to a pool of Device Farm iOS Simulators (BE-0557). A third repository variable names that pool: `DEVICEFARM_SIMULATOR_POOL_ARN`. A Device Farm pool holds physical or virtual devices, never both. With that variable unset, the `ios-simulator` job is a green no-op as well. See [AWS Device Farm](devicefarm.md#an-ios-simulator-target).
+The `route` input picks what the workflow submits. The default, `android`, is the Linux job described above. `ios-simulator` runs on a macOS runner instead. It builds the unsigned SwiftUI Simulator `.ipa` and the XCUITest runner. It then submits both with `--platform ios` to a pool of Device Farm iOS Simulators (BE-0557). A Device Farm pool holds physical or virtual devices, never both. That rule is why the pool comes from a third repository variable, `DEVICEFARM_SIMULATOR_POOL_ARN`. With that variable unset, the `ios-simulator` job is a green no-op as well. See [AWS Device Farm](devicefarm.md#an-ios-simulator-target).
 
 The real-account serial-resolution proof of concept (PoC) is a documented human procedure. See [AWS Device Farm](devicefarm.md). The procedure stays off the deterministic gate on purpose.
 
@@ -564,10 +564,11 @@ ride there.
     `xcodebuild` embeds a Simulator `system.logarchive` in the bundle. We measured that archive at
     163 MB for a single spawn. The targeted extracts below exist to replace that whole-archive
     collection.
-  - `xcodebuild` does not pass its own environment through to the runner. A variable named
-    `BAJUTSU_XCUITEST_RUNNER_PROCESS_ENV_<NAME>` reaches the runner as `<NAME>` instead. The
-    passthrough skips a `<NAME>` in the `BAJUTSU_` namespace and warns. It thus cannot set or
-    override any of Bajutsu's own variables. The `fault-injection` and `visual` jobs use it to set
+  - Set `BAJUTSU_XCUITEST_RUNNER_PROCESS_ENV_<NAME>` where `bajutsu` starts to reach the runner.
+    The runner process receives the variable under the shorter `<NAME>` form. The passthrough exists
+    because `xcodebuild` does not pass its own environment through. A `<NAME>` in the `BAJUTSU_`
+    namespace draws a warning and has no effect. The passthrough thus cannot set or override any of
+    Bajutsu's own variables. The `fault-injection` and `visual` jobs use it to set
     `PERFC_LOG_REPORTS_TO_STDERR=1`. That switch makes Thread Performance Checker print its
     priority-inversion reports into the captured runner log. A follow-up step counts any report into
     the job summary and never fails the job
@@ -642,7 +643,8 @@ ride there.
     `runningboardd`, through the `bajutsu-e2e` action's `log-predicate` input. Unfiltered,
     `navigation.yaml` alone streamed 455,715 lines in 80 seconds, two thirds of them from one
     system daemon. The other iOS jobs still capture every process.
-  - The `run` and `actuation` jobs turn off Simulator services that no scenario needs, through the
+  - Five jobs turn off Simulator services that no scenario needs: `run`, `actuation`, `golden`,
+    `fault-injection`, and `network`. They use the
     [`reduce-simulator-services`](../.github/actions/reduce-simulator-services/action.yml) action
     ([BE-0517](../roadmaps/BE-0517-ios-ci-simulator-service-reduction/BE-0517-ios-ci-simulator-service-reduction.md)).
     After the boot, the action runs `launchctl disable` for each label in its list and reboots the
@@ -652,7 +654,7 @@ ride there.
     A manual run can also pick `lanes: measure`, which runs the build, `run`, and `actuation` jobs
     alone. Each such run gets its own concurrency group, so two runs in flight do not cancel each
     other. `lanes: extend` does the same for the build, `golden`, `conformance`, `fault-injection`,
-    and `network` jobs. Those four jobs turn the services off on that run and on no other.
+    and `network` jobs. The `conformance` job turns the services off on that run alone.
 - **Before anything ran**, also from `start`. One bounded `ps aux` plus `vm_stat` land in
   `runs/diagnostics/ps-baseline.txt`. The stall captures snapshot `ps` at a stall. That snapshot
   answers what was resident when the runner broke. It cannot answer whether that state differed from
@@ -960,12 +962,16 @@ neither arm, and an arm may then fall short of twenty.
 
 ### Deciding whether the other lanes keep the reduced Simulator services
 
-The `golden`, `conformance`, `fault-injection`, and `network` jobs may turn the services off too.
-Unit 5 of the same roadmap item covers them. They stay on the stock Simulator on every trigger
-except a manual run with `lanes: extend`. A lane that has not yet earned the change thus carries
-neither the reboot nor the risk. Two of the four, `conformance` and `fault-injection`, erase their
-device at the start of a test. Each job logs its count of services turned off at the start and the
-end. A smaller count at the end shows that an erase or a replacement device dropped the list.
+Unit 5 of the same roadmap item measured four more lanes on 2026-12-07. The `golden`,
+`fault-injection`, and `network` jobs adopted the change. They turn the services off on every
+trigger. The `conformance` job stays on the stock Simulator, because one of its five reduced jobs
+did not pass. A manual run with `lanes: extend` still turns the services off there.
+
+The steps below measure the lanes again, for example before changing the `conformance` decision.
+Each job logs its count of services turned off at the start and the end. A smaller count at the end
+shows that an erase or a replacement device dropped the list. No suite erases the device at its
+start, since each launches under the default reinstall mode. A crash-triggered retry can still force
+an erase, and a recovery can replace the device.
 
 1. Start five runs of each arm on `main`, alternating them within the same hours. `golden` and
    `network` sit in `ios-e2e-signals.yml`, so each arm dispatches both workflows.
@@ -988,12 +994,15 @@ end. A smaller count at the end shows that an erase or a replacement device drop
    python3 scripts/ci_telemetry.py extension tmp/be-0517 --since 2026-12-01T00:00:00Z
    ```
 
-Each lane gets its own verdict. A lane adopts the change when two conditions hold. Every reduced
-job passes. The total of recovery reboots and replacement devices is not above the stock arm's.
+Each lane gets its own verdict. A lane adopts the change when it meets both conditions:
+
+- Every reduced job passes.
+- The total of recovery reboots and replacement devices is not above the stock arm's.
+
 The verdicts mean what they do for `adoption`, with one difference. A lane is `incomplete` unless
-each arm holds five jobs. The table also counts the jobs that lost the list. The report shows that
-count and never judges it. A frequent loss calls for a separate item that applies the list again
-from configuration.
+each arm holds five jobs, no more and no fewer. The table also counts the jobs that lost the list.
+The report shows that count and never judges it. A frequent loss calls for a separate item that
+applies the list again from configuration.
 
 ## Running bajutsu in your app's CI
 

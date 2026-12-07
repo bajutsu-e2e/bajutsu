@@ -100,6 +100,7 @@ def test_http_serves_each_js_module(tmp_path: Path) -> None:
             "serve.crawl.mjs": "function openShot",  # crawl graph / lightbox
             "serve.metrics.mjs": "function renderMetrics",  # cross-target comparison
             "serve.orgs.mjs": "function renderOrgsView",  # the Orgs page (BE-0375)
+            "serve.workers.mjs": "function renderWorkers",  # the Workers page (BE-0558)
             "serve.runset.mjs": "function dispatchRunSet",  # device-cloud fan-out (BE-0465)
             "serve.evidence.mjs": "function loadEvidence",  # the Evidence tab (BE-0545)
             "serve.components.mjs": "const CATALOG",  # the component catalog (BE-0553)

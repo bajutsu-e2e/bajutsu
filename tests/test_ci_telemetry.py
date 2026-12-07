@@ -871,16 +871,21 @@ def test_extend_dispatch_runs_only_the_extension_lanes(name: str) -> None:
     workflow = _ios_workflow(name)
     assert "github.run_id" in workflow["concurrency"]["group"]
     extended = set(ct.EXTENSION_LANES)
+    adopted = {"golden", "fault-injection", "network"}
     kept = _EXTEND_KEPT[name]
     for job_name, job in workflow["jobs"].items():
         gated = "inputs.lanes != 'extend'" in str(job.get("if", ""))
         assert gated is (job_name not in kept), job_name
         steps = {s.get("name"): s for s in job.get("steps", [])}
         reduce = steps.get("Reduce Simulator services")
-        # Only a `lanes: extend` dispatch applies the list to these lanes; every other trigger keeps
-        # the stock Simulator, and run and actuation keep their own unconditional step.
+        # The lanes unit 5 adopted apply the list on every trigger, as run and actuation do. The
+        # one it did not adopt applies it only on a `lanes: extend` dispatch.
         if job_name in extended:
-            assert reduce is not None and reduce["if"] == "inputs.lanes == 'extend'", job_name
-            assert "inputs.lanes == 'extend'" in steps["Log Simulator service counts"]["if"], (
-                job_name
-            )
+            assert reduce is not None, job_name
+            counts_if = steps["Log Simulator service counts"]["if"]
+            if job_name in adopted:
+                assert "if" not in reduce, job_name
+                assert "inputs.lanes" not in counts_if, job_name
+            else:
+                assert reduce["if"] == "inputs.lanes == 'extend'", job_name
+                assert "inputs.lanes == 'extend'" in counts_if, job_name

@@ -453,16 +453,20 @@ tool or scope when that adds information — `E2E (Simulator)`, `Swift (BajutsuK
 quoting so YAML doesn't read it as a nested mapping — `name: "Roadmap: allocate BE IDs"`.
 
 One constraint bounds any rename. A required status check's context is the **job's** `name:`
-verbatim, not the workflow's. The `main` branch-protection ruleset pins a few of these by exact
+verbatim, not the workflow's. The `main` branch-protection ruleset pins six of these by exact
 string:
 
 - `check` (`ci.yml`)
+- `CodeQL` (`codeql.yml`)
 - `E2E (iOS)` (`ios-e2e.yml`)
+- `E2E (android)` (`android-e2e.yml`)
+- `E2E (web)` (`web-e2e.yml`)
+- `serve db (postgres)` (`serve-db.yml`)
 
-Renaming one of those job names without editing the ruleset's `required_status_checks` in the same
-instant strands every open PR on a check that no longer reports, silently blocking merges. Ruleset
-edits are out-of-repo admin state a normal PR can't carry, so leave those two names as they are.
-A deliberate rename must be paired with a human admin edit to the ruleset.
+Suppose you rename one of those jobs but leave the ruleset's `required_status_checks` alone. Every
+open PR then waits on a check that no longer reports. Merges stop, and nothing says why. Ruleset
+edits are out-of-repo admin state a normal PR can't carry. Keep those six names as they are. For a
+deliberate rename, ask an admin to edit the ruleset at the same time.
 
 ### The per-platform E2E job set
 

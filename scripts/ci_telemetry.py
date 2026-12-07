@@ -1038,10 +1038,10 @@ def render_adoption(result: Mapping[str, Any]) -> str:
 
 
 # --- BE-0517 unit 5: the lanes beyond `run` and `actuation` -------------------------------------
-# Each lane is its own sample, since a lane that erases its device (conformance, fault-injection)
-# can lose the list where one that does not (golden, network) keeps it. Five jobs an arm is what
-# a `lanes: extend` dispatch yields in five alternating pairs. The criteria are fixed here before
-# the first measured run, like unit 4's.
+# Each lane is its own sample, since a retry or a recovery that erases or replaces the device can
+# drop the list in one lane and not in another. Five jobs an arm is what a `lanes: extend` dispatch
+# yields in five alternating pairs. The criteria are fixed here before the first measured run, like
+# unit 4's.
 EXTENSION_JOBS_PER_ARM = 5
 EXTENSION_LANES = ("golden", "conformance", "fault-injection", "network")
 
@@ -1055,7 +1055,7 @@ def extension(records: Sequence[Mapping[str, Any]], *, since: str) -> dict[str, 
     """
     lanes: dict[str, Any] = {}
     for lane in EXTENSION_LANES:
-        # These lanes apply the list only on a `lanes: extend` dispatch, so a green job with no arm
+        # A lane may apply the list only on a `lanes: extend` dispatch, so a green job with no arm
         # simply ran on another trigger; only a red one may have stopped inside the reduce step.
         arms, unattributed = _split_arms(
             records, since, re.compile(rf"^{re.escape(lane)} \("), red_only=True

@@ -56,6 +56,7 @@ on:
       # BE-0517 measures the jobs that apply the reduced service list with and without it,
       # alternating arms: `run` and `actuation` in unit 4, and under `lanes: extend` golden,
       # conformance, fault-injection and network in unit 5. Every other trigger takes the default.
+      # Unit 5 adopted every one of those but conformance, which still applies it only on `extend`.
       # Those jobs straddle this file and ios-e2e-signals.yml, which carries the same two inputs, so
       # a measurement dispatches both (BE-0561).
       simulator-services:
@@ -67,7 +68,7 @@ on:
       # dispatches do not pay for every other macOS lane, and gives each dispatch its own concurrency
       # group so alternating arms in the same hours do not cancel each other.
       # `extend` is the same idea for BE-0517 unit 5: build, golden, conformance, fault-injection and
-      # network, the lanes that apply the reduced list only on this dispatch.
+      # network, the lanes unit 5 measured.
       lanes:
         description: Jobs to run; 'measure' keeps build, run and actuation, 'extend' keeps build, golden, conformance, fault-injection and network (BE-0517)
         type: choice
@@ -744,8 +745,8 @@ jobs:
       - name: Wait for the Simulator
         run: xcrun simctl bootstatus "${{ steps.toolchain.outputs.udid }}" -b
 
-      # BE-0517 unit 5: on a `lanes: extend` dispatch only, turn off the Simulator services no scenario
-      # needs, then reboot so they stay off. Every other trigger keeps the stock Simulator.
+      # BE-0517 unit 5 left this lane on the stock Simulator: one reduced job of five did not pass.
+      # A `lanes: extend` dispatch still applies the list, so the lane can be measured again.
       - name: Reduce Simulator services
         if: inputs.lanes == 'extend'
         uses: ./.github/actions/reduce-simulator-services
@@ -869,10 +870,9 @@ jobs:
       - name: Wait for the Simulator
         run: xcrun simctl bootstatus "${{ steps.toolchain.outputs.udid }}" -b
 
-      # BE-0517 unit 5: on a `lanes: extend` dispatch only, turn off the Simulator services no scenario
-      # needs, then reboot so they stay off. Every other trigger keeps the stock Simulator.
+      # BE-0517: turn off the Simulator services no scenario needs, then reboot so they stay off. Unit 5
+      # adopted this lane; a manual run with `simulator-services: stock` still gives the control arm.
       - name: Reduce Simulator services
-        if: inputs.lanes == 'extend'
         uses: ./.github/actions/reduce-simulator-services
         with:
           udid: ${{ steps.toolchain.outputs.udid }}
@@ -939,10 +939,10 @@ jobs:
           path: runs/
           if-no-files-found: ignore
 
-      # BE-0517 unit 5: the end-of-job figure, read beside the start figure the reduce step logged.
+      # BE-0517: the end-of-job figure, read beside the start figure the reduce step logged.
       # A smaller count than at the start means an erase or a replacement device dropped the list.
       - name: Log Simulator service counts
-        if: always() && inputs.lanes == 'extend' && steps.toolchain.outputs.udid != ''
+        if: always() && steps.toolchain.outputs.udid != ''
         run: .github/actions/reduce-simulator-services/counts.sh "${{ steps.toolchain.outputs.udid }}" end
 
   # Single required status check for E2E. Always runs so it reports even when the macOS

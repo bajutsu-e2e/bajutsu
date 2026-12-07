@@ -25,6 +25,7 @@ from .concurrency_caps import ConcurrencyCaps
 from .group_event_claim import GroupEventClaim
 from .job_metrics import JobMetrics
 from .leased_job import LeasedJob
+from .live_worker import LiveWorker
 from .org_record import OrgRecord
 from .queued_job import QueuedJob
 from .run_record import RunRecord
@@ -1377,6 +1378,42 @@ class SqlRepository:
 
         with Session(self._engine) as session:
             return self._live_capabilities(session)
+
+    @property
+    def lease_timeout_seconds(self) -> float:
+        return self._lease_timeout.total_seconds()
+
+    def list_live_workers(self) -> list[LiveWorker]:
+        from sqlalchemy import select
+        from sqlalchemy.orm import Session
+
+        from bajutsu.serve.server.models import JobRecord, WorkerRecord
+
+        now = datetime.now(UTC)
+        with Session(self._engine) as session:
+            workers = session.execute(
+                select(WorkerRecord.id, WorkerRecord.capabilities, WorkerRecord.last_seen).where(
+                    WorkerRecord.last_seen >= now - self._lease_timeout
+                )
+            ).all()
+            # Only the holder is read, never `spec` or `result`, which carry the run's materials.
+            leased = session.execute(
+                select(JobRecord.id, JobRecord.leased_by)
+                .where(JobRecord.status == "leased")
+                .order_by(JobRecord.created_at, JobRecord.id)
+            ).all()
+        held: dict[str, list[str]] = {}
+        for job_id, worker_id in leased:
+            held.setdefault(worker_id, []).append(job_id)
+        return [
+            LiveWorker(
+                id=worker_id,
+                capabilities=list(caps or []),
+                last_seen_seconds_ago=_age_seconds(now, last_seen),
+                leased_jobs=held.get(worker_id, []),
+            )
+            for worker_id, caps, last_seen in workers
+        ]
 
     def retire_stale_route_jobs(self) -> list[str]:
         from sqlalchemy import select, update
