@@ -308,3 +308,25 @@ def test_a_scalar_tag_stays_one_tag(tmp_path: Path) -> None:
 def test_a_unicode_character_class_is_reported_as_narrowed(tmp_path: Path) -> None:
     translation = _translate(tmp_path, "- assertVisible: 'Item \\d+'\n")
     assert any("non-ASCII" in f.reason for f in translation.findings)
+
+
+def test_permissions_set_before_the_launch_are_not_reported_as_dropped(tmp_path: Path) -> None:
+    translation = _translate(
+        tmp_path, "- setPermissions: {permissions: {camera: allow}}\n- launchApp\n- back\n"
+    )
+    assert _scenario(translation)["permissions"] == {"camera": "grant"}
+    assert not [f for f in translation.findings if "permissions" in f.reason]
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "inputRandomNumber: {length: 0}",
+        "setLocation: {latitude: 200, longitude: 0}",
+        "scrollUntilVisible: {element: Terms, direction: sideways}",
+    ],
+)
+def test_a_value_the_scenario_rejects_is_reported_at_its_line(tmp_path: Path, command: str) -> None:
+    (finding,) = _translate(tmp_path, f"- back\n- {command}\n").unsupported
+    assert finding.line == 4
+    assert "\n" not in finding.reason

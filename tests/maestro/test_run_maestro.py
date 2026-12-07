@@ -8,6 +8,9 @@ import pytest
 from run_cli import RUN_APP
 from typer.testing import CliRunner, Result
 
+from bajutsu.common.config import load_config, resolve
+from bajutsu.run.maestro_source import MaestroRun
+
 
 def _invoke(tmp_path: Path, body: str, *args: str) -> Result:
     flow = tmp_path / "flow.yaml"
@@ -79,3 +82,30 @@ def test_a_file_that_is_not_a_flow_exits_2(tmp_path: Path) -> None:
     result = _invoke(tmp_path, "- : [\n")
     assert result.exit_code == 2
     assert "not valid YAML" in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("target", "platform", "app_id", "base_url"),
+    [
+        (
+            "platform: android\n    subject: { id: com.example.app }",
+            "android",
+            "com.example.app",
+            None,
+        ),
+        (
+            'platform: web\n    subject: { url: "https://example.com/" }',
+            "web",
+            "",
+            "https://example.com/",
+        ),
+    ],
+)
+def test_the_resolved_target_feeds_the_translator(
+    tmp_path: Path, target: str, platform: str, app_id: str, base_url: str | None
+) -> None:
+    config = tmp_path / "bajutsu.config.yaml"
+    config.write_text(f"targets:\n  demo:\n    {target}\n", encoding="utf-8")
+    eff = resolve(load_config(config.read_text(encoding="utf-8")), "demo")
+    options = MaestroRun(tmp_path / "flow.yaml")._options(eff)
+    assert (options.platform, options.app_id, options.base_url) == (platform, app_id, base_url)

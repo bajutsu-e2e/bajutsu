@@ -22,6 +22,7 @@ from pydantic import ValidationError
 
 from bajutsu.common.drivers.base import PERMISSION_SERVICES
 from bajutsu.common.scenario.models import ScenarioFile
+from bajutsu.common.scenario.models import Step as ScenarioStep
 from bajutsu.common.scenario.models.actions.open_url import open_url_problem
 from bajutsu.common.scenario.models.actions.press import PRESS_MAX_COUNT
 from bajutsu.common.scenario.serialize import dump_scenario_file
@@ -120,6 +121,14 @@ class _Scope:
     path: Path
     env: dict[str, str]
     stack: tuple[Path, ...]
+
+
+def _brief(error: Exception) -> str:
+    """One line, since a report entry is one line and a pydantic error is many."""
+    if not isinstance(error, ValidationError):
+        return str(error)
+    first = error.errors()[0]
+    return f"{'.'.join(str(part) for part in first['loc'])}: {first['msg']}"
 
 
 def _seconds(milliseconds: Any) -> float:
@@ -350,9 +359,12 @@ class _Translator:
         """Translate one command, turning its refusal into a finding so the walk goes on."""
         try:
             steps = self._translate(command, scope)
+            # Checked per command, so a value the scenario model rejects is reported at its own line.
+            for step in steps:
+                ScenarioStep.model_validate(step)
         except (Unsupported, TypeError, ValueError, OverflowError) as e:
             self._current = (scope.path, command.line, command.name)
-            reason = str(e) if isinstance(e, Unsupported) else f"malformed arguments: {e}"
+            reason = str(e) if isinstance(e, Unsupported) else f"malformed arguments: {_brief(e)}"
             self._add(Disposition.UNSUPPORTED, reason)
             return []
         if steps:
@@ -475,7 +487,7 @@ class _Translator:
         self.cleared = self.cleared or clear
         if "permissions" in own:
             self._grant(own["permissions"])
-        elif self.options.platform != "web":
+        elif not self.permissions and self.options.platform != "web":
             self._narrowed("permissions stay as the target configures them, not all granted")
 
     def _set_permissions(self, args: Any) -> list[Step]:
@@ -564,6 +576,8 @@ class _Translator:
 
     def _input_random(self, args: Any, charset: str, suffix: str = "") -> list[Step]:
         length = int(self._params(args, {"length"}).get("length", _RANDOM_LENGTH))
+        if length < 1:
+            raise Unsupported("`length` must be at least 1")
         self.random_count += 1
         var = f"maestroRandom{self.random_count}"
         generate = {"random": {"string": {"length": length, "charset": charset}}}
