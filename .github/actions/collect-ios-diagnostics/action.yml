@@ -7,7 +7,8 @@ description: >-
   phases: `start`, right after the device is booted, begins a background host-telemetry sampler and
   probes the render pipeline once; `collect`, at the end of the job, stops the sampler and gathers
   the OS-side state. Everything lands under `runs/`, which the consuming jobs already upload, so no
-  new upload wiring is needed. Purely an observer — it collects evidence and never decides a verdict.
+  new upload wiring is needed. An observer by default. `gate: true` additionally fails the `start` step when the host's
+  render service is wedged: a statement about the host, never a verdict about the app.
 
 inputs:
   phase:
@@ -30,6 +31,16 @@ inputs:
       always tier.
     required: false
     default: "false"
+  gate:
+    description: >-
+      'true' makes the `start` phase act on the render probe instead of only recording it: when the
+      screenshot probe finds the render service wedged, reboot the device once in place (same UDID, so
+      no caller's output changes) and re-probe; if it is still wedged, fail the step with a message
+      naming a host fault, rather than let the job burn its remaining minutes on scenarios that cannot
+      pass. 'false' (the default) keeps this action a pure observer. The success path adds nothing: the
+      probe is the one `start` already takes.
+    required: false
+    default: "false"
   dest:
     description: Directory the collection is written into, under the uploaded `runs/` artifact.
     required: false
@@ -48,13 +59,16 @@ runs:
     # errexit took the whole step — and with it five iOS jobs, whose real test step was then skipped.
     # Every probe here is best-effort by construction: a missing log, an absent process, or a wedged
     # collector must never decide a job whose verdict belongs to the test step alone. Each step ends
-    # with an explicit `exit 0` for the same reason.
+    # with an explicit `exit 0` for the same reason — except `start` under `gate: true`, which ends with
+    # a nonzero status after all of its evidence is collected, when the render service is wedged: a
+    # fault of the host, never a verdict about the app.
     - name: Start host telemetry and probe the render pipeline
       if: inputs.phase == 'start'
       shell: bash
       env:
         UDID: ${{ inputs.udid }}
         DEST: ${{ inputs.dest }}
+        GATE: ${{ inputs.gate }}
       run: |
         set +e
         set -uo pipefail
@@ -87,7 +101,7 @@ runs:
         # silences: the shell performs the redirection and reports its own failure before `wc` is
         # ever exec'd, so the redirect error lands in the report this function feeds.
         bytes() {
-          if [ -f "$1" ]; then wc -c <"$1"; else echo 0; fi
+          if [ -f "$1" ]; then wc -c <"$1" | tr -d ' '; else echo 0; fi
         }
 
         udid="$UDID"
@@ -132,6 +146,45 @@ runs:
               chmod 600 "$DEST/render-probe.png" "$DEST/render-probe.mp4" 2>/dev/null || true
             fi
           } >"$DEST/render-probe.txt" 2>&1
+        fi
+
+        # BE-0378 follow-up: a wedged render service is the host's fault, and every scenario after it
+        # fails as `app did not reach the foreground`, which reads as a Bajutsu failure. Only when the
+        # caller opts in (`gate`), and only once per job (a recovery line in the report marks it done, so the
+        # second `start` of a bundled-runner job does not reboot again): reboot the same device once — the UDID and the installed app survive
+        # a reboot, so no caller's output or earlier step is disturbed — then re-probe. The verdict
+        # still belongs to the test step: this never turns a failing scenario green, it only refuses to
+        # start scenarios on a host that cannot render.
+        render_gate_fault=0
+        wedged() { grep -Eq '^(screenshot: STILL RUNNING|screenshot: exit [1-9]|screenshot: exit 0 in [0-9]+s,[[:space:]]*0 bytes)' "$DEST/render-probe.txt"; }
+        if [ "${GATE:-false}" = "true" ] && [ -n "$udid" ] && ! grep -q "^recovery screenshot:" "$DEST/render-probe.txt" && wedged; then
+          echo "::warning::bajutsu render gate: the Simulator render service is not answering; rebooting $udid once"
+          {
+            xcrun simctl shutdown "$udid" >/dev/null 2>&1 &
+            reap $! 60
+            xcrun simctl boot "$udid" >/dev/null 2>&1 &
+            reap $! 60
+            xcrun simctl bootstatus "$udid" -b >/dev/null 2>&1 &
+            reap $! 180
+            [ $? -eq 124 ] && echo "recovery: bootstatus did not finish in 180s"
+            rm -f "$DEST/render-probe-retry.png"
+            xcrun simctl io "$udid" screenshot "$DEST/render-probe-retry.png" >/dev/null 2>&1 &
+            reap $! 15
+            rc=$?
+            if [ "$rc" -eq 124 ]; then
+              echo "recovery screenshot: STILL RUNNING after 15s — killed (the render service is not answering)"
+            else
+              echo "recovery screenshot: exit $rc, $(bytes "$DEST/render-probe-retry.png") bytes"
+            fi
+          } >>"$DEST/render-probe.txt" 2>&1
+          chmod 600 "$DEST/render-probe-retry.png" 2>/dev/null || true
+          if grep -Eq '^recovery screenshot: (STILL RUNNING|exit [1-9]|exit 0,[[:space:]]*0 bytes)' "$DEST/render-probe.txt"; then
+            echo "::error::host fault: the Simulator render service is wedged and a device reboot did not clear it (see $DEST/render-probe.txt). This is the macOS runner, not Bajutsu; re-run the job on a fresh runner."
+            # Fail at the END of the step, so the host evidence this verdict rests on is still collected.
+            render_gate_fault=1
+          else
+            echo "bajutsu render gate: the render service answered after the reboot"
+          fi
         fi
 
         # A process baseline, once per job, beside the render probe and for the same reason: the stall
@@ -193,7 +246,7 @@ runs:
         pidfile="$DEST/host-telemetry.pid"
         if [ -f "$pidfile" ] && kill -0 "$(cat "$pidfile")" 2>/dev/null; then
           echo "host telemetry already sampling (pid $(cat "$pidfile"))"
-          exit 0
+          exit "$render_gate_fault"
         fi
         sampler="${RUNNER_TEMP:-/tmp}/bajutsu-host-telemetry.sh"
         telemetry="$PWD/$DEST/host-telemetry.log"
@@ -228,7 +281,7 @@ runs:
         nohup "$sampler" >/dev/null 2>&1 &
         echo $! >"$pidfile"
         echo "host telemetry sampling every 20s → $telemetry (pid $(cat "$pidfile"))"
-        exit 0
+        exit "$render_gate_fault"
 
     - name: Collect Simulator, CoreSimulator, and host diagnostics
       if: inputs.phase == 'collect'
