@@ -266,7 +266,9 @@ iOS の導入ページと Android サーバーの README に、ダウンロー�
 - [#2816](https://github.com/bajutsu-e2e/bajutsu/pull/2816)：単位 6 と 7 を完了した。最初の Release である `runner-20261207-2847d758b-2` は、両方のアーカイブを添えて Releases ページに公開されている。
   ランナーをビルドしていない Mac で、iOS のアーカイブをブラウザからダウンロードした。macOS はアーカイブと展開後のファイルに検疫の属性を付けた。
   属性が付いたままでも、Xcode 27.0 と iOS 27.0 の Simulator でランナーは起動し、プロトコル番号 1 を返した。
-  macOS が実行を止める Mac に備えて、検疫を解除するコマンドの記載は残す。
+  起動には `bajutsu run` ではなく `xcodebuild test-without-building` を使った。借りた Simulator は、Bajutsu が指定できないデバイスセットにあったためである。
+  したがって、ブラウザでダウンロードしたランナーを `bajutsu run` で使う経路は未確認である。
+  macOS がランナーの実行を止める Mac に備えて、検疫を解除するコマンドの記載は残す。
 
 ## 参考
 

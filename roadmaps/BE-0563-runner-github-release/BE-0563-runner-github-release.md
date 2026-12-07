@@ -275,8 +275,10 @@ Log:
 - [#2816](https://github.com/bajutsu-e2e/bajutsu/pull/2816): units 6 and 7. The first release, `runner-20261207-2847d758b-2`, is on the Releases page
   with both archives. We downloaded the iOS archive with a browser on a Mac that had not built it.
   macOS quarantined the archive and the unpacked files. With Xcode 27.0 and an iOS 27.0 Simulator,
-  the runner still started and reported protocol number 1. The documented command that lifts the
-  quarantine stays for a Mac that does block it.
+  the runner still started and reported protocol number 1. We started it with `xcodebuild
+  test-without-building`, not `bajutsu run`: the leased Simulator was in a device set that Bajutsu
+  cannot address. No `bajutsu run` has therefore used a browser-downloaded runner. The documents keep
+  the command that lifts the quarantine, for a Mac where macOS blocks the runner.
 
 ## References
 
