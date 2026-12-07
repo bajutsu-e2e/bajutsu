@@ -1,0 +1,32 @@
+# The runner release's own check (BE-0563): each target drives a showcase app through an unpacked
+# archive, named by the config key a user would set. Neither target has a command that builds a
+# runner, so a broken archive cannot pass by way of a fresh local build.
+# `.github/workflows/runner-release.yml` unpacks into build/runner-release/verify/ before the run.
+targets:
+  released-ios:
+    platform: ios
+    subject:
+      id: com.bajutsu.showcase.ios.swiftui
+      launch: { env: { SHOWCASE_UITEST: "1" } }
+      idNamespaces: [stable, horse, search, log, notice, perm, sys, net, saved]
+      startWhen: { exists: { id: [stable.row.1, stable_row_1] } }
+      path: ios/swiftui/build/dd/Build/Products/Debug-iphonesimulator/BajutsuShowcaseSwiftUI.app
+    driver:
+      runner:
+        testRunner: ../../build/runner-release/verify/bajutsu-runner-ios-simulator/BajutsuRunner.xctestrun
+    paths:
+      scenarios: scenarios
+
+  released-android:
+    platform: android
+    subject:
+      id: com.bajutsu.showcase.android.compose
+      launch: { env: { SHOWCASE_UITEST: "1" } }
+      grantPermissions: [android.permission.POST_NOTIFICATIONS]
+      idNamespaces: [stable, horse, search, log, notice, perm, sys, net, saved]
+      path: android/compose/build/outputs/apk/a11y/debug/compose-a11y-debug.apk
+    driver:
+      runner:
+        apkDir: ../../build/runner-release/verify/bajutsu-runner-android
+    paths:
+      scenarios: scenarios

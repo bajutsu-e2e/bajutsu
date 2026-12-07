@@ -1,0 +1,224 @@
+# Publishes the prebuilt on-device runners for iOS and Android in one GitHub Release (BE-0563).
+#
+# Each platform job asks scripts/runner_release.py whether its runner's sources or toolchain differ
+# from the newest `runner-` release. A platform that differs is built, unpacked, and driven through
+# its config key before it counts; one that matches is copied from that release unbuilt. The last
+# job publishes when at least one was built. It runs no LLM.
+#
+# The `paths:` filter must match the script's SOURCES / EXCLUDED lists
+# (tests/test_runner_release.py holds the two equal).
+name: Runner release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - Package.swift
+      - Package.resolved
+      - BajutsuKit/Runner/project.yml
+      - BajutsuKit/Runner/Host/**
+      - BajutsuKit/Runner/Sources/**
+      - BajutsuKit/Sources/**
+      - '!BajutsuKit/Sources/BajutsuKit/**'
+      - BajutsuAndroidUIAutomatorServer/**
+      - '!BajutsuAndroidUIAutomatorServer/**/*.md'
+  # A new machine image starts no run by itself; this entry rebuilds at once.
+  workflow_dispatch:
+    inputs:
+      rebuild:
+        description: Platforms to rebuild even when nothing changed
+        type: choice
+        options: [none, ios, android, both]
+        default: none
+
+permissions:
+  contents: read
+
+# One group, so each run reads a finished previous release. GitHub keeps one waiting run and replaces
+# it with a newer one, whose commit contains the earlier change.
+concurrency:
+  group: runner-release
+  cancel-in-progress: false
+
+jobs:
+  ios:
+    name: iOS runner
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - uses: ./.github/actions/setup-ios-toolchain
+        with:
+          boot: "false"
+
+      - run: uv sync --no-dev
+
+      - name: Build or copy
+        id: prepare
+        env:
+          REBUILD: ${{ inputs.rebuild || 'none' }}
+        run: >-
+          uv run --no-sync python scripts/runner_release.py prepare --platform ios
+          --out build/runner-release/ios --rebuild "$REBUILD"
+
+      - name: Build the archive and the app that checks it
+        if: steps.prepare.outputs.build == 'true'
+        run: |
+          make runner-archive-ios
+          make -C demos/showcase swiftui-build
+
+      - name: Boot a Simulator
+        id: boot
+        if: steps.prepare.outputs.build == 'true'
+        uses: ./.github/actions/boot-simulator
+
+      - name: Run the smoke scenario through the unpacked archive
+        if: steps.prepare.outputs.build == 'true'
+        env:
+          UDID: ${{ steps.boot.outputs.udid }}
+        run: |
+          (cd build/runner-release/ios && shasum -a 256 -c ./*.sha256)
+          rm -rf build/runner-release/verify BajutsuKit/Runner/build bajutsu/_xcuitest_runner
+          ditto -x -k build/runner-release/ios/*.zip build/runner-release/verify
+          uv run --no-sync bajutsu run --scenario demos/showcase/scenarios/smoke.yaml \
+            --target released-ios --backend xcuitest --udid "$UDID" \
+            --config demos/showcase/runner-release.config.yaml
+
+      - name: Record what was built
+        if: steps.prepare.outputs.build == 'true'
+        run: >-
+          uv run --no-sync python scripts/runner_release.py record --platform ios
+          --out build/runner-release/ios
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+        with:
+          name: runner-ios
+          path: build/runner-release/ios
+          if-no-files-found: error
+
+  android:
+    name: Android runner
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - uses: ./.github/actions/setup-android-toolchain
+
+      - run: uv sync --no-dev --extra android
+
+      - name: Build or copy
+        id: prepare
+        env:
+          REBUILD: ${{ inputs.rebuild || 'none' }}
+        run: >-
+          uv run --no-sync python scripts/runner_release.py prepare --platform android
+          --out build/runner-release/android --rebuild "$REBUILD"
+
+      - name: Build the archive and the app that checks it
+        if: steps.prepare.outputs.build == 'true'
+        run: |
+          make runner-archive-android
+          make -C demos/showcase/android compose-build
+
+      - name: Install the emulator SDK packages
+        if: steps.prepare.outputs.build == 'true'
+        uses: ./.github/actions/install-android-emulator-sdk
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+
+      - name: Unpack the archive
+        if: steps.prepare.outputs.build == 'true'
+        run: |
+          (cd build/runner-release/android && shasum -a 256 -c ./*.sha256)
+          rm -rf build/runner-release/verify BajutsuAndroidUIAutomatorServer/server/build
+          unzip -q 'build/runner-release/android/*.zip' -d build/runner-release/verify
+
+      # The scenario types text `adb shell input text` cannot carry, which only the resident server
+      # enters, so a broken APK cannot pass by way of `uiautomator dump`. The emulator-runner runs
+      # each script line in its own shell, hence the single folded line.
+      - name: Run the text entry scenario through the unpacked archive
+        if: steps.prepare.outputs.build == 'true'
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2.38.0
+        env:
+          BAJUTSU_MIN_WAIT_TIMEOUT: "15"
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          emulator-options: -memory 8192 -cores 2 -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          disable-animations: true
+          script: >-
+            adb shell settings put global hide_error_dialogs 1
+            && uv run --no-sync bajutsu run
+            --scenario demos/showcase/scenarios/text_entry_android.yaml
+            --target released-android --backend android
+            --config demos/showcase/runner-release.config.yaml
+
+      - name: Record what was built
+        if: steps.prepare.outputs.build == 'true'
+        run: >-
+          uv run --no-sync python scripts/runner_release.py record --platform android
+          --out build/runner-release/android
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+        with:
+          name: runner-android
+          path: build/runner-release/android
+          if-no-files-found: error
+
+  # Runs only when both platform jobs passed, so a release never holds a runner behind `main`.
+  release:
+    name: Publish
+    needs: [ios, android]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9  # v9.0.0
+        with:
+          enable-cache: true
+
+      - run: uv sync --no-dev
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c  # v8.0.1
+        with:
+          name: runner-ios
+          path: build/runner-release/ios
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c  # v8.0.1
+        with:
+          name: runner-android
+          path: build/runner-release/android
+
+      - name: Assemble the release
+        id: assemble
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
+        run: >-
+          uv run --no-sync python scripts/runner_release.py assemble
+          --ios build/runner-release/ios --android build/runner-release/android
+          --out build/runner-release/release --run-number "$RUN_NUMBER"
+
+      - name: Publish the release
+        if: steps.assemble.outputs.publish == 'true'
+        env:
+          TAG: ${{ steps.assemble.outputs.tag }}
+        run: >-
+          uv run --no-sync python scripts/runner_release.py publish
+          --out build/runner-release/release --tag "$TAG" --target "$GITHUB_SHA"
