@@ -123,8 +123,9 @@ targets:
 ```
 
 The server and your Bajutsu must speak the same
-[protocol number](../docs/drivers.md#runner-protocol-number). On a mismatch the run stops. Pick
-another release, or update Bajutsu. The
+[protocol number](../docs/drivers.md#runner-protocol-number). On a mismatch the run stops. Each
+release's notes state the protocol number of both runners. Pick a release whose number matches, or
+update Bajutsu. The
 [configuration reference](../docs/configuration.md#prebuilt-android-runner) describes `apkDir` in
 full.
 

@@ -3,8 +3,8 @@
 # BajutsuAndroidUIAutomatorServer — 常駐 UI Automator サーバ
 
 BajutsuAndroidUIAutomatorServer は、自己完結した UI Automator インストルメンテーションです。bajutsu は、
-このサーバを Android Package Kit（APK）として対象デバイスにインストールします。サーバは、画面の読み取りに
-ローカルソケット越しで答えます。実行のあいだは、`UiAutomation` セッションを 1 つだけ生かし続けます。
+このサーバを Android Package Kit（APK）として対象デバイスにインストールします。サーバは、画面の読み取りを
+ローカルソケット越しに答えます。実行のあいだは、`UiAutomation` セッションを 1 つだけ生かし続けます。
 
 このサーバの目的は、`adb exec-out uiautomator dump` が呼び出しのたびに払う起動コスト（毎回およそ 2.4 秒、
 ツリーの大きさによりません）を取り除くことです。このコストのために、Android の adb バックエンドは iOS より
@@ -123,7 +123,8 @@ targets:
 ```
 
 サーバと Bajutsu は、同じ[プロトコル番号](../docs/ja/drivers.md#ランナーのプロトコル番号)を話す必要があります。
-番号が一致しなければ、実行は停止します。別のリリースを選ぶか、Bajutsu を更新してください。`apkDir` の詳細は
+番号が一致しなければ、実行は停止します。各リリースのノートには、両ランナーのプロトコル番号が載っています。
+番号の一致するリリースを選ぶか、Bajutsu を更新してください。`apkDir` の詳細は
 [設定リファレンス](../docs/ja/configuration.md#ビルド済みの-android-ランナー)にあります。
 
 ## 遅い読み取りの測定

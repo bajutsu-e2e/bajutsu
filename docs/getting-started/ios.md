@@ -209,8 +209,9 @@ targets:
 ```
 
 The runner and your Bajutsu must speak the same
-[protocol number](../drivers.md#runner-protocol-number). On a mismatch the run stops. Pick another
-release, or update Bajutsu. The release's `bajutsu-runner-manifest.json` file records the Xcode build
+[protocol number](../drivers.md#runner-protocol-number). On a mismatch the run stops. Each release's
+notes state the protocol number of both runners. Pick a release whose number matches, or update
+Bajutsu. The release's `bajutsu-runner-manifest.json` file records the Xcode build
 that produced the runner.
 
 ### Author a scenario with AI
