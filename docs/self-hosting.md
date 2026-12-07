@@ -44,7 +44,8 @@ backend runs a headless browser and needs none of them. It can serve from any Ma
 > - Web (Playwright) backend: `uv sync --extra worker-web && playwright install chromium`.
 > - iOS Simulator (XCUITest) backend: `uv sync --extra worker-ios`. The XCUITest backend needs no
 >   backend pip extra: Xcode supplies `xcodebuild`, and the target supplies its prebuilt
->   `driver.runner.testRunner`. So `worker-ios` holds just the `visual` + `schema` assertion deps.
+>   `driver.runner.testRunner`. So `worker-ios` holds just the `visual` + `schema` assertion deps,
+>   plus `websocket` for the `websocket` step (BE-0533), which a run on any backend can reach.
 >
 > Installing a bare backend extra (e.g. `web`) under-installs, and such a run fails lazily at
 > assertion time. Skipping the closure entirely makes runs fail at dispatch with
@@ -1443,7 +1444,8 @@ not. The stored Git config-source token reaches the control plane's own fetch, n
 
 On each Mac (the same Aqua-session setup as Tier A — auto-login, `caffeinate`/`pmset`), install the
 iOS worker's runtime closure `bajutsu[worker-ios]` (the iOS (XCUITest) worker needs no backend pip
-extra, so this is just the `visual` / `schema` assertion deps a run reaches, BE-0173) and point it at
+extra, so this is the `visual` / `schema` assertion deps and the `websocket` client a run reaches,
+BE-0173, BE-0533) and point it at
 the control plane over the tailnet:
 
 ```bash
@@ -1579,7 +1581,7 @@ docker compose --profile web-worker up -d --build
 
 The service builds [`worker-web.Dockerfile`](../deploy/self-host/worker-web.Dockerfile), a multi-stage
 image that installs only the worker's runtime closure (`bajutsu[worker-web]` = the `web` backend +
-`visual` + `schema`) and the headless Chromium the browser needs. The image deliberately omits the
+`visual` + `schema` + `websocket`) and the headless Chromium the browser needs. The image deliberately omits the
 control plane's stack (`server` / `db` / `oauth`), the cloud SDKs, and the AI SDK. The worker talks
 to the control plane and object store over plain HTTP and, per BE-0160, holds **no object-store
 credentials** (it needs only `BAJUTSU_SERVER_URL` and `BAJUTSU_TOKEN`).

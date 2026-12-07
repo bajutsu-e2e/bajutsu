@@ -47,6 +47,7 @@ from bajutsu.codegen.common import (
     sleep_comment,
     sleep_ms,
     totp_todo,
+    websocket_todo,
 )
 from bajutsu.common.assertions import request_label
 from bajutsu.common.backend_cli.adb import CLIPBOARD_ACTION, CLIPBOARD_RESULT_OK
@@ -417,8 +418,9 @@ def _device_control_todo(step: Step) -> str:
         return f"// TODO: manual step — {manual_todo(step.manual.label, step.manual.bypass)}"
     if (todo := device_group_todo(step)) is not None:
         return todo
-    # Work only the bajutsu runner does (BE-0472, BE-0516, BE-0522).
-    if (todo := eval_todo(step) or parse_json_todo(step) or parallel_todo(step)) is not None:
+    # Work only the bajutsu runner does (BE-0472, BE-0516, BE-0522, BE-0533).
+    runner_only = eval_todo(step) or parse_json_todo(step) or parallel_todo(step)
+    if (todo := runner_only or websocket_todo(step)) is not None:
         return todo
     web_only = _web_only_todo(step)
     if web_only is not None:

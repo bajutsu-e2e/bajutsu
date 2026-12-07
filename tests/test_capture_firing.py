@@ -88,6 +88,9 @@ class RecordingSink:
     ) -> list[Artifact]:
         return []
 
+    def write_step_document(self, *args: object, **kwargs: object) -> Artifact | None:
+        return None
+
     def wait_diagnostic(
         self, step_id: str, *, trace: WaitTrace, elements: list[base.Element]
     ) -> Artifact | None:
@@ -431,6 +434,9 @@ class IntervalSink:
     ) -> list[Artifact]:
         self.finished.append(scenario_id)
         return [Artifact(name=str(i.path), kind=i.kind, provider="simctl") for i in started]
+
+    def write_step_document(self, *args: object, **kwargs: object) -> Artifact | None:
+        return None
 
     def wait_diagnostic(
         self, step_id: str, *, trace: WaitTrace, elements: list[base.Element]

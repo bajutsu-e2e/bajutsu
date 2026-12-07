@@ -570,6 +570,13 @@ Each red run spent about half an hour of a runner billed at 10x. BE-0361 measure
   - A value read from a secret input is registered as a secret, under the same rules as `eval`. The extracted values are not recorded on the step's manifest entry.
   - Every codegen target emits a labeled `// TODO`.
   - It replaces the `extractBody` option of `http`, which no longer loads.
+- DSL `websocket` step (BE-0533): opens a WebSocket from the runner, sends `send` in order, and receives until a frame satisfies `until`.
+  - It is a runner-side protocol step beside `http`. It speaks to a service and never observes the app's own WebSocket traffic.
+  - The verdict is a refused handshake, a peer close, a frame cap or size limit, the required deadline, or a machine-checked match. No fixed pause and no model sit on the path.
+  - A `send: file` ref resolves through the same load-time containment as the `http` fixtures (`scenario/fixture_refs.py`). Unlike `http`, `until` stays as authored through substitution and the handler substitutes it.
+  - The handler hands its sent and received frames to the evidence sink, which masks them whole before it cuts a text payload to the evidence cap, and writes `websocket-<n>.json` under every ending.
+  - The client is the `websockets` package, in the `websocket` extra. `bajutsu run` checks for it before any hook runs when a scenario holds the step.
+  - Every codegen target emits a labeled `// TODO`.
 - DSL `var` assertion (BE-0541): judges the text of a variable an earlier step wrote, with `contains`, `excludes`, `matches`, and a `json` path comparison.
   - The kind reads no device, so it runs on every backend. It is a read-once kind: a tree re-read cannot change its result, so the poll stops as soon as every still-failing assertion is one of these kinds.
   - The evaluator substitutes `${vars.*}` and `${secrets.*}` tokens itself, since the generic substitution keeps a `var` entry as authored. A value substituted into a `matches` pattern is escaped. Each evaluation site (the `assert` step, `expect`, an `if` condition, and an interrupt guard) fills the context from the live bindings when it evaluates.

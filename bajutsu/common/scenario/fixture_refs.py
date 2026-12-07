@@ -59,6 +59,16 @@ def _check_ref(ref: str, *, root: Path, base: Path) -> Path:
     return path
 
 
+def _resolve_websocket(step: Step, *, root: Path, base: Path) -> None:
+    for i, entry in enumerate(step.websocket.send or [] if step.websocket else []):
+        if entry.file is None:
+            continue
+        try:
+            entry.set_resolved(_check_ref(entry.file, root=root, base=base))
+        except ValueError as e:
+            raise ValueError(f"websocket: send entry {i + 1}: {e}") from None
+
+
 def _resolve_step(step: Step, *, root: Path, base: Path) -> None:
     if step.choose_files is not None:
         choose = step.choose_files
@@ -69,6 +79,7 @@ def _resolve_step(step: Step, *, root: Path, base: Path) -> None:
             except ValueError as e:
                 raise ValueError(f"chooseFiles: {e}") from None
         choose.set_resolved(resolved)
+    _resolve_websocket(step, root=root, base=base)
     http = step.http
     if http is None:
         return
@@ -134,6 +145,12 @@ def copy_fixture_state(source: Step, target: Step) -> None:
     target.set_fixture_base(source.fixture_base)
     if source.choose_files is not None and target.choose_files is not None:
         target.choose_files.set_resolved(source.choose_files.resolved_files)
+    if source.websocket is not None and target.websocket is not None:
+        for ws_src, ws_dst in zip(
+            source.websocket.send or [], target.websocket.send or [], strict=False
+        ):
+            if (path := ws_src.resolved_file) is not None:
+                ws_dst.set_resolved(path)
     if source.http is not None and target.http is not None:
         if (path := source.http.resolved_body_file) is not None:
             target.http.set_resolved_body_file(path)
@@ -179,6 +196,12 @@ def fixture_digests(scenarios: Iterable[Scenario]) -> list[tuple[str, str]]:
                     resolved = choose.resolved_files
                     for i, ref in enumerate(choose.files):
                         out.append((ref, _digest(resolved[i] if i < len(resolved) else None)))
+                if step.websocket is not None:
+                    out.extend(
+                        (e.file, _digest(e.resolved_file))
+                        for e in step.websocket.send or []
+                        if e.file is not None
+                    )
                 http = step.http
                 if http is None:
                     continue
@@ -212,6 +235,9 @@ def holds_fixture_ref(scenarios: Iterable[Scenario], *, steps_only: bool = False
     for s in scenarios:
         for steps in [s.steps] if steps_only else scenario_step_lists(s):
             for step in _walk(steps):
+                if step.websocket is not None and step.websocket.sends_files:
+                    refs = ", ".join(repr(r) for r in step.websocket.fixture_refs())
+                    return f"scenario {s.name!r}: a websocket step sends {refs}"
                 if step.http is not None and step.http.sends_files:
                     refs = ", ".join(repr(r) for r in step.http.fixture_refs())
                     return (

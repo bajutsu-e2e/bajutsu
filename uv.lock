@@ -234,7 +234,7 @@ resolution-markers = [
     "python_full_version < '3.14' and sys_platform != 'win32'",
 ]
 dependencies = [
-    { name = "idna", marker = "python_full_version < '3.15'" },
+    { name = "idna" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/61/cc/a381afa6efea9f496eff839d4a6a1aed3bfafc7b3ab4b0d1b243a12573dd/anyio-4.14.2.tar.gz", hash = "sha256:cfa139f3ed1a23ee8f88a145ddb5ac7605b8bbfd8592baacd7ce3d8bb4313c7f", size = 260176, upload-time = "2026-07-12T20:29:07.082Z" }
 wheels = [
@@ -249,7 +249,7 @@ resolution-markers = [
     "python_full_version >= '3.15'",
 ]
 dependencies = [
-    { name = "idna", marker = "python_full_version >= '3.15'" },
+    { name = "idna" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/a9/d2/f4d173e22df740bc37b1db102b386ba719b66e95b0f0d751f556b387e6d2/anyio-4.15.1.tar.gz", hash = "sha256:9f28306018cbd6d329e64a36d58256edff76dd996fe423bc957326e578b82a94", size = 276966, upload-time = "2026-09-05T10:42:39.44Z" }
 wheels = [
@@ -466,20 +466,25 @@ visual = [
 web = [
     { name = "playwright" },
 ]
+websocket = [
+    { name = "websockets" },
+]
 worker-ios = [
     { name = "jsonschema" },
     { name = "pillow" },
+    { name = "websockets" },
 ]
 worker-web = [
     { name = "jsonschema" },
     { name = "pillow" },
     { name = "playwright" },
+    { name = "websockets" },
 ]
 
 [package.dev-dependencies]
 dev = [
     { name = "apm-cli" },
-    { name = "bajutsu", extra = ["ai", "android", "bedrock", "cloud", "db", "githubapp", "mcp", "oauth", "schema", "server", "visual"] },
+    { name = "bajutsu", extra = ["ai", "android", "bedrock", "cloud", "db", "githubapp", "mcp", "oauth", "schema", "server", "visual", "websocket"] },
     { name = "httpx" },
     { name = "import-linter" },
     { name = "libcst" },
@@ -500,8 +505,9 @@ requires-dist = [
     { name = "authlib", marker = "extra == 'oauth'", specifier = ">=1.9.1" },
     { name = "bajutsu", extras = ["ai"], marker = "extra == 'bedrock'" },
     { name = "bajutsu", extras = ["s3", "gcs"], marker = "extra == 'cloud'" },
-    { name = "bajutsu", extras = ["visual", "schema"], marker = "extra == 'worker-ios'" },
-    { name = "bajutsu", extras = ["web", "visual", "schema"], marker = "extra == 'worker-web'" },
+    { name = "bajutsu", extras = ["visual", "schema", "websocket"], marker = "extra == 'worker-ios'" },
+    { name = "bajutsu", extras = ["web", "visual", "schema", "websocket"], marker = "extra == 'worker-web'" },
+    { name = "bajutsu", extras = ["websocket"], marker = "extra == 'android'" },
     { name = "boto3", marker = "extra == 'aws'", specifier = ">=1.34" },
     { name = "boto3", marker = "extra == 's3'", specifier = ">=1.34" },
     { name = "boto3", marker = "extra == 'server'", specifier = ">=1.34" },
@@ -526,14 +532,14 @@ requires-dist = [
     { name = "sqlalchemy", specifier = ">=2.0" },
     { name = "typer", specifier = ">=0.12" },
     { name = "uvicorn", specifier = ">=0.27" },
-    { name = "websockets", marker = "extra == 'android'", specifier = ">=13" },
+    { name = "websockets", marker = "extra == 'websocket'", specifier = ">=13" },
 ]
-provides-extras = ["ai", "web", "android", "visual", "mcp", "bedrock", "worker", "worker-web", "worker-ios", "server", "db", "oauth", "schema", "githubapp", "s3", "gcs", "cloud", "aws", "docs"]
+provides-extras = ["ai", "web", "websocket", "android", "visual", "mcp", "bedrock", "worker", "worker-web", "worker-ios", "server", "db", "oauth", "schema", "githubapp", "s3", "gcs", "cloud", "aws", "docs"]
 
 [package.metadata.requires-dev]
 dev = [
     { name = "apm-cli", specifier = "==0.28.0" },
-    { name = "bajutsu", extras = ["ai", "android", "bedrock", "server", "worker", "db", "oauth", "mcp", "visual", "schema", "cloud", "githubapp"] },
+    { name = "bajutsu", extras = ["ai", "android", "websocket", "bedrock", "server", "worker", "db", "oauth", "mcp", "visual", "schema", "cloud", "githubapp"] },
     { name = "httpx", specifier = ">=0.27" },
     { name = "import-linter", specifier = ">=2.0" },
     { name = "libcst", specifier = ">=1.4" },
@@ -1087,11 +1093,11 @@ server = [
 
 [[package]]
 name = "filelock"
-version = "4.3.3"
+version = "4.2.4"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/40/b8/a74f3f881abc18a1c5a79db682eeaef2913703dc9c1b7abb39b880285f5b/filelock-4.3.3.tar.gz", hash = "sha256:91d2427a74e2a5e78a1c94fc348dc8803b5f3f64dc5d6e6bab10bad29278650f", size = 746439, upload-time = "2026-12-04T18:20:48.789Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/d8/28/3893324bcadf8f89b1616637468d766af3f625008c0735bf704fdfa86617/filelock-4.2.4.tar.gz", hash = "sha256:c6d8663535e1650ee430507b4ffbac7b464dd64b7647ea0112a9f406499d163d", size = 652444, upload-time = "2026-10-19T01:57:51.001Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/89/27/26e0ff3ad56081f0b33527ca308ff7ca75bbb6783013f63ba4f1f6cfa894/filelock-4.3.3-py3-none-any.whl", hash = "sha256:a03c1dac54ffe24bd0e8478b37aa19d8f89186a9ccc90e2acac88ad809deb3b3", size = 245561, upload-time = "2026-12-04T18:20:47.249Z" },
+    { url = "https://files.pythonhosted.org/packages/e0/1b/5e74289a1878e666bb4b65fe5805a04cafcac2aa5f519ef1ead67ef91c56/filelock-4.2.4-py3-none-any.whl", hash = "sha256:301241438c57936ef93f4243a94f2559022268bfcf9b375a9a72eb0f8db8358e", size = 162475, upload-time = "2026-10-19T01:57:49.419Z" },
 ]
 
 [[package]]
@@ -3310,8 +3316,8 @@ name = "secretstorage"
 version = "3.5.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "cryptography", marker = "python_full_version >= '3.15' or sys_platform != 'win32'" },
-    { name = "jeepney", marker = "python_full_version >= '3.15' or sys_platform != 'win32'" },
+    { name = "cryptography" },
+    { name = "jeepney" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/1c/03/e834bcd866f2f8a49a85eaff47340affa3bfa391ee9912a952a1faa68c7b/secretstorage-3.5.0.tar.gz", hash = "sha256:f04b8e4689cbce351744d5537bf6b1329c6fc68f91fa666f60a380edddcd11be", size = 19884, upload-time = "2025-11-23T19:02:53.191Z" }
 wheels = [
