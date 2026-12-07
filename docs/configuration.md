@@ -613,7 +613,8 @@ A value may name `${secrets.<name>}` or `${hooks.<name>.<key>}`. The runner subs
 setup commands finish and before the browser starts. The recorded scenario keeps the token. A token
 that names nothing the run provides fails the scenario before the first step.
 
-A relative `storageState` resolves against the directory of the config file. The resolved file must
+The `storageState` path is a literal: it cannot hold a `${...}` token. A relative path resolves against
+the directory of the config file. The resolved file must
 stay inside that directory. A reset context and a relaunched browser apply the same block again.
 
 A scenario writes the same block under `preconditions.subject.context`. Cookies merge with the

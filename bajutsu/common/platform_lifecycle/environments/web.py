@@ -229,6 +229,8 @@ def _resolved_context(context: WebContext | None, base_dir: Path | None) -> WebC
     A target's path arrives absolute: `Effective.rebased` resolved and confined it with every other
     path field. A scenario's path arrives relative, since the scenario schema refuses an absolute one,
     and resolves against the config's directory here; its real path must stay inside that directory.
+    The schema also refuses a `${...}` token in the path, so substitution can never change where
+    either kind points after the check.
     A missing file fails before the browser starts, naming the field and not the file's contents.
     """
     if context is None or context.storage_state is None:

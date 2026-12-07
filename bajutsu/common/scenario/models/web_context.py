@@ -56,6 +56,10 @@ class WebContext(_Model):
     def _non_empty(cls, v: str | None) -> str | None:
         if v is not None and not v.strip():
             raise ValueError("storageState must name a file")
+        # The path is confined before any token is substituted, so a token could turn a confined
+        # path into one outside the suite. A token-built path waits for the scratch directories.
+        if v is not None and "${" in v:
+            raise ValueError("storageState cannot hold a ${...} token: it must be a literal path")
         return v
 
     def is_empty(self) -> bool:

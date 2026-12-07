@@ -348,3 +348,13 @@ def test_rebasing_a_web_target_without_a_storage_state_changes_nothing(tmp_path:
     cookies_only = _eff("{cookies: [{name: s, value: v}]}").rebased(tmp_path)
     ctx = _web(cookies_only).context
     assert ctx is not None and ctx.storage_state is None
+
+
+def test_a_storage_state_path_cannot_hold_a_token() -> None:
+    # A token substituted after the path was confined could point outside the suite, so a literal only.
+    with pytest.raises(ValidationError, match="literal path"):
+        WebContext(storageState="${hooks.auth.state}")
+    with pytest.raises(ValidationError, match="literal path"):
+        _scenario("context: {storageState: '${secrets.p}'}")
+    with pytest.raises(ValueError, match="literal path"):
+        _eff("{storageState: '${secrets.p}'}")
