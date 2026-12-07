@@ -244,3 +244,13 @@ def test_js_defaults_a_new_key_to_editor(tmp_path: Path) -> None:
     # viewer produced keys whose first import answered 403.
     text = _fetch(tmp_path, "/serve.orgs.mjs")
     assert '<option value="editor" selected>' in text
+
+
+def test_js_names_the_key_when_the_panel_closes_before_the_secret_is_shown(tmp_path: Path) -> None:
+    # The issue request is async. If the panel goes away meanwhile, the reveal node is detached and
+    # the only copy of the secret would be lost with the key still live, so the page must say which
+    # key to revoke. The guard must precede the panel lookups, which return null once it is gone.
+    text = _fetch(tmp_path, "/serve.orgs.mjs")
+    body = text.split("async function issueKey")[1].split("\n}")[0]
+    assert "reveal.isConnected" in body and "${d.id}" in body
+    assert body.index("reveal.isConnected") < body.index("$('#orgs-key-name').value = ''")

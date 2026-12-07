@@ -154,6 +154,15 @@ async function issueKey(slug) {
   if (days) body.expiresInDays = /^\d+$/.test(days) ? Number(days) : days;
   const d = await postJSON(keysUrl(slug), body, {error: 'request failed'});
   if (d && d.error) { err.textContent = d.error; err.hidden = false; return; }
+  // The panel can close while the request is in flight (Close, refresh, another row's button). `reveal`
+  // is then a detached node, and the one copy of the secret would vanish while the key stays live on
+  // the server, so say which key to revoke instead. The guard sits before any panel lookup, which
+  // would return null.
+  if (!reveal.isConnected) {
+    err.textContent = `issued key ${d.id}, but the panel closed before its secret could be shown — revoke it from the list and issue another`;
+    err.hidden = false;
+    return;
+  }
   $('#orgs-key-name').value = '';
   reveal.innerHTML = `<div class="gitsrchint"><b>Copy this key now — it is not shown again, and refreshing the list clears it.</b> It expires ${esc(d.expiresAt.slice(0, 10))}.</div>
     <div class="gitsrcrow"><code class="prjsrc" data-testid="orgs.key-value">${esc(d.key)}</code>
