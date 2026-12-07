@@ -64,7 +64,7 @@ A scenario writes it like this:
     maxIterations: 5
     steps:
       - tap: { id: dialog.close }
-      - wait: { until: screenChanged, timeout: 2 }
+      - wait: { until: settled, timeout: 2 }
 ```
 
 Three rules apply, and load-time validation enforces each one:

@@ -63,7 +63,7 @@ While ::= { condition: <Assertion>, maxIterations: integer, steps: list(<Step>) 
     maxIterations: 5
     steps:
       - tap: { id: dialog.close }
-      - wait: { until: screenChanged, timeout: 2 }
+      - wait: { until: settled, timeout: 2 }
 ```
 
 規則は3つで、すべて読み込み時の検証で強制します。
