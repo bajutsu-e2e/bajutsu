@@ -22,6 +22,7 @@
 | [`android-e2e.yml`](../../.github/workflows/android-e2e.yml) | Linux | 手動 + 全 PR + マージキュー（必須の `E2E (android)` チェック） |
 | [`devicefarm.yml`](../../.github/workflows/devicefarm.yml) | Linux（`android` のルート）、macOS（`ios-simulator` のルート） | **手動のみ**（`workflow_dispatch`） |
 | [`ai-smoke.yml`](../../.github/workflows/ai-smoke.yml) | Linux | **手動のみ**（`workflow_dispatch`） |
+| [`runner-release.yml`](../../.github/workflows/runner-release.yml) | macOS と Linux | 手動 + ランナーのソースに触れる `main` への push |
 
 ### `ci.yml`：Python のゲート
 
@@ -260,7 +261,7 @@ warm gradle cache (adb) が外れる、あるいは失敗しても、失うの�
 
 #### Android のジョブ
 
-**smoke (adb, compose)** と **smoke (adb, views)** は、1 つのマトリクスジョブを 2 つに分けた並列のシャードで、それぞれ専用の AVD を使います。各シャードがビルドするのは自分の showcase APK だけです。Compose は全シナリオ（`make -C demos/showcase/android e2e-compose`）を、Views は Stable タブのサブセット（`e2e-views`）を、どちらも `--backend android` で実行します。ローカルでは `make e2e` が両方を順に走らせます。実行時間は 2 つの合計ではなく、遅いほうのシャードで決まります。シナリオは、コアの id/tap/type/value のフローに、詳細画面へ進んでから戻る back ナビゲーションを加えたものです。
+**smoke (adb, compose)** と **smoke (adb, views)** は、1 つのマトリックスジョブを 2 つに分けた並列のシャードで、それぞれ専用の AVD を使います。各シャードがビルドするのは自分の showcase APK だけです。Compose は全シナリオ（`make -C demos/showcase/android e2e-compose`）を実行します。Views は Stable タブのサブセット（`e2e-views`）を実行します。どちらも `--backend android` を使います。ローカルでは `make e2e` が両方を順に走らせます。実行時間は 2 つの合計ではなく、遅いほうのシャードで決まります。シナリオは、コアの id/tap/type/value のフローに、詳細画面へ進んでから戻る back ナビゲーションを加えたものです。
 
 **golden (adb)** は、Compose の Stable カタログの golden 要素ツリーを実機でチェックします（BE-0006 / BE-0208 ユニット 4）。コマンドは `make -C demos/showcase/android e2e-golden` です。続いて resident チャネルを切って再実行します（BE-0245）。コマンドは `make -C demos/showcase/android e2e-fallback` です。両方の読み取り経路が一致することを確かめます。
 
@@ -375,7 +376,7 @@ sheet/cover のフロー（`components`、`modals`）も、このレーンに限
 
 認証は、GitHub の OpenID Connect から発行する短命の AWS 認証情報（`AWS_DEVICEFARM_ROLE_ARN`）です。この認証情報を `devicefarm` の Environment にスコープします。プロジェクトとデバイスプールの Amazon Resource Name（ARN）は、リポジトリ変数に置きます。いずれかが未設定ならジョブは緑の no-op になり、運用者がアカウントを接続するまで休止します。
 
-入力 `route` で、workflow が投入するものを選びます。既定の `android` は、上で説明した Linux のジョブです。`ios-simulator` は macOS のランナーで動き、未署名の SwiftUI の Simulator 用 `.ipa` と XCUITest のランナーをビルドして、`--platform ios` で Device Farm の iOS Simulator のプールへ投入します（BE-0557）。プールは 1 つの種類のデバイスしか持てないので、このプールは 3 つ目のリポジトリ変数 `DEVICEFARM_SIMULATOR_POOL_ARN` から読みます。この変数が未設定なら、`ios-simulator` のジョブも緑の no-op になります。詳しくは [AWS Device Farm](devicefarm.md#ios-simulator-のターゲット) をご参照ください。
+入力 `route` で、workflow が投入するものを選びます。デフォルトの `android` は、上で説明した Linux のジョブです。`ios-simulator` は macOS のランナーで動き、未署名の SwiftUI の Simulator 用 `.ipa` と XCUITest のランナーをビルドします。その後、`--platform ios` で Device Farm の iOS Simulator のプールへ投入します（BE-0557）。プールは 1 つの種類のデバイスしか持てないので、このプールは 3 つ目のリポジトリ変数 `DEVICEFARM_SIMULATOR_POOL_ARN` から読みます。この変数が未設定なら、`ios-simulator` のジョブも緑の no-op になります。詳しくは [AWS Device Farm](devicefarm.md#ios-simulator-のターゲット) をご参照ください。
 
 実アカウントでのシリアル解決の実証は、文書化した手動手順です（[AWS Device Farm](devicefarm.md) を参照）。決定的ゲートからは意図的に外しています。
 
@@ -405,6 +406,27 @@ sheet/cover のフロー（`components`、`modals`）も、このレーンに限
 起動はどちらも `workflow_dispatch` のみで、push / PR では動きません。そのため、フォークからの実行が認証情報を目にすることはありません（`devicefarm.yml` が引く境界と同じです）。認証は、`ai-smoke` の Environment にスコープした `ANTHROPIC_API_KEY` のリポジトリ secret です。未設定ならテストが自身をスキップし、どちらのジョブも緑の no-op になります。運用者が secret を接続するまで、レーンは休止します。
 
 配線したのは、直接 Anthropic API アダプタのみです。Bedrock は稼働中の AWS ロールを、`ant` はサインイン済みの OAuth CLI シートを要します。いずれも現実的には CI の secret にできないためです。それらの `-m live` テストは、ローカルや手動でなら実行できます。
+
+### `runner-release.yml`：ビルド済みランナーのリリース
+
+この workflow は、デバイス上で動くビルド済みランナーを 1 つの GitHub Release で公開します（BE-0563）。ランナーのソースに触れる `main` への push で動きます。手動（`workflow_dispatch`）でも実行でき、`rebuild` の入力で指定したプラットフォームを強制的にビルドします。待機中の実行は、新しい実行に置き換わります。手動実行が push に置き換えられた場合は、もう一度実行してください。
+
+| ジョブ | マシン | 内容 |
+|---|---|---|
+| `ios` | macOS | XCUITest ランナーのビルドと検証、または前回分のコピー |
+| `android` | Linux | 常駐 UI Automator サーバのビルドと検証、または前回分のコピー |
+| `release` | Linux | manifest の書き出しとリリースの作成 |
+
+ビルドするかどうかは [`scripts/runner_release.py`](../../scripts/runner_release.py) が決めます。比較の対象は、ランナーのソースのハッシュとツールチェインのバージョンです。比較先は、最新の `runner-` リリースです。どちらのプラットフォームも変わっていなければ、リリースを作りません。
+
+ビルドしたジョブは自分のアーカイブを展開し、展開したランナーでシナリオを実行します。通らないプラットフォームがあれば、リリース全体が止まります。`contents: write` を持つのは `release` ジョブだけです。
+
+2 つのアーカイブは、手元でも再現できます。
+
+```bash
+make runner-archive-ios
+make runner-archive-android
+```
 
 ### マージを止める E2E チェックはどれか（BE-0279）
 
@@ -479,6 +501,8 @@ GitHub が代わりに当てるデフォルトは 360 分だからです。そ�
 |---|---|
 | AWS Device Farm への投入 | 180 分 |
 | iOS のシナリオジョブ | 60 分 |
+| `runner-release` の iOS ジョブ | 60 分 |
+| `runner-release` の Android ジョブ | 45 分 |
 | Android の `smoke` の各シャード | 35 分 |
 | Android のその他のシナリオジョブ | 25 分 |
 | `claude-review` | 20 分 |
@@ -551,7 +575,9 @@ testmanagerd 自身の観測を記録します。記録するのは、正確な 
 ランナープロセスに届きます。`<NAME>` が `BAJUTSU_` で始まる場合は警告を出して無視するので、この仕組みで
 Bajutsu 自身の変数を設定したり上書きしたりできません。`fault-injection`
 ジョブと `visual` ジョブは、この仕組みで `PERFC_LOG_REPORTS_TO_STDERR=1` を設定します。この設定により、
-Thread Performance Checker は優先度逆転のレポートを、捕捉したランナーログへ出力します。後続のステップが
+Thread Performance Checker は優先度逆転のレポートを、捕捉したランナーログへ出力します。両ジョブは
+あわせて `PERFC_SUPPRESS_SYSTEM_REPORTS=0` も設定し、システムのコードに帰属するレポートも出力させます。
+後続のステップが
 レポートの件数をジョブのサマリーに書きますが、ジョブを失敗させることはありません
 （[BE-0362](../../roadmaps/BE-0362-runner-http-queue-qos/BE-0362-runner-http-queue-qos-ja.md)）。
 
@@ -645,7 +671,8 @@ Simulator を駆動する各ジョブが、このアクションを呼びます�
 455,715行を流し、その3分の2は1つのシステムデーモンの出力でした。ほかの iOS ジョブは、引き続き
 全プロセスのログを取得します。
 
-`run` と `actuation` のジョブが、どのシナリオも使わないシミュレータのサービスを止めます。
+`run`、`actuation`、`golden`、`fault-injection`、`network` のジョブが、どのシナリオも使わない
+シミュレータのサービスを止めます。
 止めるのは [`reduce-simulator-services`](../../.github/actions/reduce-simulator-services/action.yml)
 アクションです（[BE-0517](../../roadmaps/BE-0517-ios-ci-simulator-service-reduction/BE-0517-ios-ci-simulator-service-reduction-ja.md)）。
 アクションは起動後に、一覧の各ラベルに `launchctl disable` を実行してからシミュレータを再起動します。
@@ -655,7 +682,7 @@ Simulator を駆動する各ジョブが、このアクションを呼びます�
 手動で実行するときは `lanes: measure` も選べます。この場合は build、`run`、`actuation` のジョブだけが
 走ります。実行ごとに別の concurrency group を使うので、同時に走る 2 つの実行が互いをキャンセルしません。
 `lanes: extend` を選ぶと、build、`golden`、`conformance`、`fault-injection`、`network` のジョブが同じ
-ように走ります。この 4 つのジョブがサービスを止めるのは、この実行のときだけです。
+ように走ります。`conformance` のジョブがサービスを止めるのは、この実行のときだけです。
 
 **何も走る前のホスト。** これも `start` が担います。上限付きの `ps aux` と `vm_stat` を一度だけ
 `runs/diagnostics/ps-baseline.txt` へ書きます。ストール時の捕捉が撮る `ps` は、壊れた時点で何が
@@ -953,11 +980,15 @@ python3 scripts/ci_telemetry.py adoption tmp/be-0517 --since 2026-12-01T00:00:00
 
 ### ほかのレーンで止めたサービスを残すかを決める
 
-`golden`、`conformance`、`fault-injection`、`network` のジョブでも、サービスを止められる可能性があります
-（同じロードマップ項目の単位 5）。手動で `lanes: extend` を選んだ実行を除くと、どの契機でもこの 4 つは
-通常のシミュレータのままです。変更をまだ確かめていないレーンに、再起動の負担と未検証の変更を持ち込まないためです。
-`conformance` と `fault-injection` は、テストの開始時にデバイスを erase します。各ジョブは開始時と終了時に
-止めたサービスの数をログに出すので、終了時の数が少なければ、erase や差し替えたデバイスで一覧が落ちたとわかります。
+同じロードマップ項目の単位 5 では、2026-12-07 に 4 つのレーンを追加で計測しました。`golden`、
+`fault-injection`、`network` のジョブは変更を採用し、どの契機でもサービスを止めます。
+`conformance` のジョブは通常のシミュレータのままで、サービスを止めるのは手動で `lanes: extend` を
+選んだ実行だけです。変更を入れた 5 ジョブのうち 1 つが通らなかったためです。
+
+次の手順は、`conformance` の判断を見直す前などに、レーンを計測し直すためのものです。各ジョブは開始時と
+終了時に、止めたサービスの数をログに出します。終了時の数が少なければ、erase や差し替えたデバイスで
+一覧が落ちたとわかります。どのスイートもデフォルトの再インストール方式で起動するので、開始時にはデバイスを
+erase しません。ただし、クラッシュ後の再試行は erase を強制することがあり、復旧がデバイスを差し替える場合もあります。
 
 手順は 2 段階です。最初に、`main` で各群を 5 回ずつ、同じ時間帯で交互に実行します。
 

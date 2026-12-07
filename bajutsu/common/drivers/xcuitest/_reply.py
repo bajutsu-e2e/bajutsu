@@ -29,4 +29,6 @@ class _Reply:
     app_state: str | None = None
     # Why `/app/openUrl` did not open its URL, set with `not-opened` alone (BE-0487).
     reason: str | None = None
+    # The runner's protocol number from `/health` (BE-0563); None when the reply states none.
+    protocol: int | None = None
     raw: bytes | None = field(default=None, repr=False)

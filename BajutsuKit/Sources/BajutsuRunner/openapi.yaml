@@ -643,7 +643,7 @@ components:
   schemas:
     HealthReply:
       type: object
-      required: [status]
+      required: [status, protocol]
       properties:
         status:
           type: string
@@ -651,6 +651,10 @@ components:
           description: >-
             The driver's readiness wait compares this against the literal `ready`, so it is an enum
             for the same reason `ActuationReply.status` is: a rename has to stop compiling.
+        protocol:
+          type: integer
+          description: >-
+            The runner's protocol number (BE-0563). The driver requires an exact match with its own.
     RenderGridReply:
       type: object
       required: [columns, rows, capturedAt, luma]

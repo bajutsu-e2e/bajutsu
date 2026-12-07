@@ -63,9 +63,18 @@ from .tap_point import TapPoint
 from .totp import Totp
 from .type_text import TypeText
 from .var_target import VarTarget
+from .websocket import (
+    MAX_WEBSOCKET_TIMEOUT,
+    Websocket,
+    WebsocketJsonCondition,
+    WebsocketSend,
+    WebsocketText,
+    WebsocketUntil,
+)
 
 __all__ = [
     "MAX_SLEEP_SECONDS",
+    "MAX_WEBSOCKET_TIMEOUT",
     "PRESS_KEYS",
     "PRESS_MAX_COUNT",
     "Back",
@@ -128,6 +137,11 @@ __all__ = [
     "Totp",
     "TypeText",
     "VarTarget",
+    "Websocket",
+    "WebsocketJsonCondition",
+    "WebsocketSend",
+    "WebsocketText",
+    "WebsocketUntil",
     "bypass_hint",
     "navigate_url_problem",
     "open_url_problem",

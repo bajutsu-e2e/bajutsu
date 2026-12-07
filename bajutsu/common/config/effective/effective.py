@@ -203,7 +203,8 @@ class Effective:
             ),
         )
         if isinstance(self.platform_config, AndroidConfig):
-            # The Android sub-config's rebasable paths are the APK (BE-0007) and the seeded photos.
+            # The Android sub-config's rebasable paths are the APK (BE-0007), the resident
+            # server's directory (BE-0563), and the seeded photos.
             android = self.platform_config
             return replace(
                 common,
@@ -211,13 +212,24 @@ class Effective:
                     android,
                     app_path=at("subject.path", android.app_path),
                     source_root=at("subject.sourceRoot", android.source_root),
+                    resident_apk_dir=at("driver.runner.apkDir", android.resident_apk_dir),
                 ),
                 seed_photos=[
                     at("runsOn.android.seedPhotos", photo) or photo for photo in self.seed_photos
                 ],
             )
-        if not isinstance(self.platform_config, IosConfig):
-            return common  # only the iOS / Android sub-configs carry rebasable path fields
+        if isinstance(self.platform_config, WebConfig):
+            # A target's `storageState` resolves against the file that declares it and is confined
+            # like every other path field here (BE-0529).
+            ctx = self.platform_config.context
+            if ctx is None or ctx.storage_state is None:
+                return common
+            rebased_ctx = ctx.model_copy(
+                update={"storage_state": at("subject.context.storageState", ctx.storage_state)}
+            )
+            return replace(
+                common, platform_config=replace(self.platform_config, context=rebased_ctx)
+            )
         # Seeded photos resolve against the file that declares them, as `subject.path` does (BE-0452).
         common = replace(
             common,

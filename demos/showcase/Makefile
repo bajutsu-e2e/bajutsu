@@ -66,7 +66,7 @@ runner-build:
 	cd $(RUNNER) && xcodegen generate
 	cd $(RUNNER) && xcodebuild build-for-testing -project BajutsuRunner.xcodeproj -scheme BajutsuRunner \
 		-destination 'generic/platform=iOS Simulator' -derivedDataPath build/dd \
-		-skipPackagePluginValidation
+		-skipPackagePluginValidation $(RUNNER_BUILD_FLAGS)
 	cp $(RUNNER_PRODUCTS)/BajutsuRunner_*.xctestrun $(RUNNER_PRODUCTS)/BajutsuRunner.xctestrun
 
 # ---- Device builds for a device cloud (BE-0238 batch route) ---------------------------------------

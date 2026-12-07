@@ -56,6 +56,7 @@ from bajutsu.serve.operations.upload import (
     remember_org_config_source,
     restore_uploaded_config,
 )
+from bajutsu.serve.operations.workers import NO_WORKER_QUEUE_ERROR
 from bajutsu.serve.orgs import (
     DEFAULT_ORG,
     orgs_declaring_membership,
@@ -157,6 +158,7 @@ CAPTURE_NO_LOCAL_ROUTES_REASON = "this server does not serve the capture routes"
 # Why a caller cannot administer orgs on a deployment that does have a database: the roster
 # discloses one tenant's membership to another, so every `/api/orgs` verb is admin-only.
 ORGS_ADMIN_ONLY_REASON = "org management is admin-only"
+WORKERS_ADMIN_ONLY_REASON = "the worker list is admin-only"
 
 
 def _capability(reason: str | None) -> dict[str, Any]:
@@ -193,6 +195,15 @@ def _orgs_unavailable(state: ServeState, actor: str | None) -> str | None:
     return None
 
 
+def _workers_unavailable(state: ServeState, actor: str | None) -> str | None:
+    """Why *actor* cannot list the workers here, or None; `_orgs_unavailable`'s gate for BE-0558."""
+    if state.repository is None:
+        return NO_WORKER_QUEUE_ERROR
+    if actor and forbidden_for_role(state, actor, "GET", "/api/workers"):
+        return WORKERS_ADMIN_ONLY_REASON
+    return None
+
+
 def serve_capabilities(state: ServeState, actor: str | None = None) -> dict[str, Any]:
     """What this deployment can serve *this* caller, for the UI to gate its own surface on (#1721).
 
@@ -208,6 +219,7 @@ def serve_capabilities(state: ServeState, actor: str | None = None) -> dict[str,
     return {
         "capture": _capability(_capture_unavailable(state)),
         "orgs": _capability(_orgs_unavailable(state, actor)),
+        "workers": _capability(_workers_unavailable(state, actor)),
     }
 
 

@@ -48,6 +48,8 @@ _DF_CAPS = [
     "kind:device",
     "platform:android",
     "platform:ios",
+    "route:android-device",
+    "route:ios-device",
 ]
 
 
@@ -168,6 +170,7 @@ def _fan_out_state(
             "targets:\n"
             "  demo:\n"
             "    platform: android\n"
+            "    runsOn: {android: {kind: device}}\n"
             "    subject: {id: com.example.demo, path: app.apk}\n"
             "    paths: {scenarios: scenarios}\n"
         ),

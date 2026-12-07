@@ -143,6 +143,7 @@ def _android_batch_project(tmp_path: Path, *, scenarios: list[str]) -> tuple[Pat
             "targets:\n"
             "  demo:\n"
             "    platform: android\n"
+            "    runsOn: {android: {kind: device}}\n"
             "    subject: {id: com.example.demo, path: app.apk}\n"
             "    paths: {scenarios: scenarios}\n"
         ),
@@ -179,6 +180,7 @@ def test_relative_app_path_travels_as_a_logical_reference(tmp_path: Path) -> Non
             "targets:\n"
             "  demo:\n"
             "    platform: android\n"
+            "    runsOn: {android: {kind: device}}\n"
             "    subject: {id: com.example.demo, path: app.apk}\n"
             "    paths: {scenarios: scenarios}\n"
         ),  # relative to the config's own directory (tmp_path)
@@ -220,6 +222,7 @@ def test_request_paths_are_relative_to_the_config_directory(tmp_path: Path) -> N
             "targets:\n"
             "  demo:\n"
             "    platform: android\n"
+            "    runsOn: {android: {kind: device}}\n"
             "    subject: {id: com.example.demo, path: app.apk}\n"
             "    paths: {scenarios: scenarios}\n"
         ),
@@ -249,6 +252,7 @@ def test_request_paths_are_relative_to_the_config_directory(tmp_path: Path) -> N
     assert [c for c in job.capabilities if not c.startswith(("cap:", "setting:"))] == [
         "job:run-intent",
         "platform:android",
+        "route:android-device",
     ]
 
 
@@ -265,6 +269,7 @@ def test_a_scenario_outside_the_config_directory_is_refused(tmp_path: Path) -> N
             "targets:\n"
             "  demo:\n"
             "    platform: android\n"
+            "    runsOn: {android: {kind: device}}\n"
             f"    subject: {{id: com.example.demo, path: app.apk}}\n"
             f"    paths: {{scenarios: {scn_dir}}}\n"
         ),

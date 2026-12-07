@@ -25,6 +25,7 @@ from .concurrency_caps import ConcurrencyCaps
 from .group_event_claim import GroupEventClaim
 from .job_metrics import JobMetrics
 from .leased_job import LeasedJob
+from .live_worker import LiveWorker
 from .org_record import OrgRecord
 from .queued_job import QueuedJob
 from .run_record import RunRecord
@@ -38,6 +39,7 @@ if TYPE_CHECKING:
 
 # The delivery loop's logger, so a yielded claim reads beside the retries and abandonments (BE-0500).
 _contended_log = logging.getLogger("bajutsu.serve.group_notify")
+_retire_log = logging.getLogger("bajutsu.serve.route_retirement")
 
 # The order one group and sink's events deliver in (BE-0500).
 _RANKS = {"queued": 0, "started": 1, "completed": 2}
@@ -118,6 +120,17 @@ def _reclaimed_outcome(
             },
         }
     return {"status": "queued"}
+
+
+# The Android route was one before BE-0518, so a job queued by an older server holds `cap:android:` or
+# `setting:android:` tokens, which no worker advertises any more. `android-emulator:` and
+# `android-device:` differ at the colon, so they are not matched.
+_RETIRED_ROUTE_PREFIXES = ("cap:android:", "setting:android:")
+_RETIRED_ROUTE_ERROR = (
+    "this job was queued before the Android route was split into android-emulator and "
+    "android-device (BE-0518), and no worker advertises the old tokens it waits on; "
+    "submit it again after the upgrade"
+)
 
 
 class SqlRepository:
@@ -1365,6 +1378,92 @@ class SqlRepository:
 
         with Session(self._engine) as session:
             return self._live_capabilities(session)
+
+    @property
+    def lease_timeout_seconds(self) -> float:
+        return self._lease_timeout.total_seconds()
+
+    def list_live_workers(self) -> list[LiveWorker]:
+        from sqlalchemy import select
+        from sqlalchemy.orm import Session
+
+        from bajutsu.serve.server.models import JobRecord, WorkerRecord
+
+        now = datetime.now(UTC)
+        with Session(self._engine) as session:
+            workers = session.execute(
+                select(WorkerRecord.id, WorkerRecord.capabilities, WorkerRecord.last_seen).where(
+                    WorkerRecord.last_seen >= now - self._lease_timeout
+                )
+            ).all()
+            # Only the holder is read, never `spec` or `result`, which carry the run's materials.
+            leased = session.execute(
+                select(JobRecord.id, JobRecord.leased_by)
+                .where(JobRecord.status == "leased")
+                .order_by(JobRecord.created_at, JobRecord.id)
+            ).all()
+        held: dict[str, list[str]] = {}
+        for job_id, worker_id in leased:
+            held.setdefault(worker_id, []).append(job_id)
+        return [
+            LiveWorker(
+                id=worker_id,
+                capabilities=list(caps or []),
+                last_seen_seconds_ago=_age_seconds(now, last_seen),
+                leased_jobs=held.get(worker_id, []),
+            )
+            for worker_id, caps, last_seen in workers
+        ]
+
+    def retire_stale_route_jobs(self) -> list[str]:
+        from sqlalchemy import select, update
+        from sqlalchemy.exc import OperationalError, ProgrammingError
+        from sqlalchemy.orm import Session
+
+        from bajutsu.serve.server.models import JobRecord
+
+        try:
+            with Session(self._engine) as session:
+                queued = session.execute(
+                    select(JobRecord.id, JobRecord.capabilities).where(JobRecord.status == "queued")
+                ).all()
+        except (OperationalError, ProgrammingError):
+            # The operator migrates a configured database, and a start may precede that: no jobs
+            # table means no queued job to retire.
+            return []
+        stale = [
+            job_id
+            for job_id, caps in queued
+            if any(str(t).startswith(_RETIRED_ROUTE_PREFIXES) for t in caps or [])
+        ]
+        retired: list[str] = []
+        for job_id in stale:
+            try:
+                with Session(self._engine) as session:
+                    locked = self._lock_group(session, job_id)
+                    done = session.execute(
+                        update(JobRecord)
+                        .where(JobRecord.id == job_id, JobRecord.status == "queued")
+                        .values(status="failed", result={"error": _RETIRED_ROUTE_ERROR})
+                    )
+                    if _rowcount(done) == 1:
+                        retired.append(job_id)
+                        if locked is not None:
+                            group_id, fail_fast = locked
+                            if fail_fast:
+                                _stop_group(session, group_id, job_id)
+                            _note_group_completion(session, group_id)
+                    session.commit()
+            except (OperationalError, ProgrammingError):
+                # A group table the old schema lacks: leave the rest to the operator's migration,
+                # but never in silence, since those jobs wait on a token no worker advertises.
+                _retire_log.warning(
+                    "could not retire %d queued Android job(s) from before the route split "
+                    "(BE-0518): migrate the database, then restart the server",
+                    len(stale) - len(retired),
+                )
+                break
+        return retired
 
     def lacks_live_worker(self, job_id: str) -> bool:
         from sqlalchemy import select

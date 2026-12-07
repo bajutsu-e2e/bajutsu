@@ -187,6 +187,7 @@ def _platform_config(a: TargetConfig) -> PlatformConfig:
             viewport=_viewport(runs_on.browser.viewport),
             device_scale_factor=runs_on.browser.device_scale_factor,
             id_attributes=tuple(driver.id_attributes),
+            context=app.context,
             version_source=_version_source(app.version),
         )
     if isinstance(app, AndroidApp):
@@ -202,6 +203,7 @@ def _platform_config(a: TargetConfig) -> PlatformConfig:
             native_z=driver.native_z,
             resident_read_retries=driver.resident_recovery.read_retries,
             resident_restart=driver.resident_recovery.restart,
+            resident_apk_dir=driver.runner.apk_dir,
             locale=android.locale if android is not None else None,
             # A listed kind, and `any`, resolve to their first; each run replaces it (BE-0518).
             device_kind=android.kinds[0] if android is not None else "emulator",

@@ -119,7 +119,7 @@ final class Router {
     }
 
     private func handleHealth() -> HTTPResponse {
-        .json(200, ["status": "ready"])
+        .json(200, ["status": "ready", "protocol": RunnerProtocol.version])
     }
 
     // The device screen size, for the `scroll` action's on-screen stop condition (BE-0326). The

@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from typing import TYPE_CHECKING, Protocol
+from collections.abc import Callable, Sequence
+from typing import TYPE_CHECKING, Any, Protocol
 
 from bajutsu.common.drivers import base
 from bajutsu.common.evidence import intervals
@@ -46,6 +46,22 @@ class EvidenceSink(Protocol):
         trace: WaitTrace,
         elements: list[base.Element],
     ) -> Artifact | None: ...
+    def write_step_document(
+        self,
+        step_id: str,
+        name: str,
+        document: Any,
+        *,
+        kind: str,
+        bound: Callable[[Any], Any] | None = None,
+    ) -> Artifact | None:
+        """Write one step's structured record under <step_id>/ and return it as an artifact (BE-0533).
+
+        The run's masking sees *document* whole first, and *bound*, when given, then cuts the masked
+        structure to size, so a secret straddling the cut is never left as an unmasked prefix.
+        """
+        ...
+
     def start_scenario_intervals(
         self, scenario_id: str, kinds: list[str]
     ) -> list[intervals.Interval]: ...

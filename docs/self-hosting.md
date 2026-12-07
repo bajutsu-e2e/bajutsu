@@ -44,7 +44,8 @@ backend runs a headless browser and needs none of them. It can serve from any Ma
 > - Web (Playwright) backend: `uv sync --extra worker-web && playwright install chromium`.
 > - iOS Simulator (XCUITest) backend: `uv sync --extra worker-ios`. The XCUITest backend needs no
 >   backend pip extra: Xcode supplies `xcodebuild`, and the target supplies its prebuilt
->   `driver.runner.testRunner`. So `worker-ios` holds just the `visual` + `schema` assertion deps.
+>   `driver.runner.testRunner`. So `worker-ios` holds just the `visual` + `schema` assertion deps,
+>   plus `websocket` for the `websocket` step (BE-0533), which a run on any backend can reach.
 >
 > Installing a bare backend extra (e.g. `web`) under-installs, and such a run fails lazily at
 > assertion time. Skipping the closure entirely makes runs fail at dispatch with
@@ -1367,6 +1368,11 @@ one the three routes below answer `409`.
 adds a key-callable route adds it there. The allowlist names
 [`POST /api/runs/import`](#importing-a-finished-run) alone. Any other route answers `403`.
 
+An administrator can issue, list, and revoke keys without `curl`. In **Admin → Orgs**, the **API keys**
+button on an organization's row opens a panel for that organization. The panel shows a new key once,
+beside a **Copy** button, and the list never shows a key again. The role defaults to `editor`, because
+importing a run needs `editor`: a `viewer` key gets `403` there.
+
 | Request | What it does |
 |---|---|
 | `POST /api/orgs/<slug>/keys` | Issue a key from `{"name": "...", "role": "viewer" or "editor", "expiresInDays": 90}`. `expiresInDays` is optional, from 1 to 365 (default 90). The reply carries the key in `key`, and no later request returns it. |
@@ -1378,8 +1384,11 @@ All three are admin actions, like the rest of `/api/orgs/…`:
 ```bash
 # -b: the admin's own signed-in session cookie.
 curl -X POST "$BAJUTSU_URL/api/orgs/acme/keys" -b cookies.txt \
-  -H 'Content-Type: application/json' -d '{"name": "laptop", "role": "viewer"}'
+  -H 'Content-Type: application/json' -d '{"name": "laptop", "role": "editor"}'
 ```
+
+The example uses `editor` to let the script import runs. A `viewer` key can call no
+allowlisted route today. It is for read routes that a later feature adds.
 
 The key is written `bajutsu_<id>_<secret>`. `serve` stores the identifier and a SHA-256 hash of the
 secret, never the secret itself, so a lost key cannot be recovered. A key never has the `admin` role,
@@ -1443,7 +1452,8 @@ not. The stored Git config-source token reaches the control plane's own fetch, n
 
 On each Mac (the same Aqua-session setup as Tier A — auto-login, `caffeinate`/`pmset`), install the
 iOS worker's runtime closure `bajutsu[worker-ios]` (the iOS (XCUITest) worker needs no backend pip
-extra, so this is just the `visual` / `schema` assertion deps a run reaches, BE-0173) and point it at
+extra, so this is the `visual` / `schema` assertion deps and the `websocket` client a run reaches,
+BE-0173, BE-0533) and point it at
 the control plane over the tailnet:
 
 ```bash
@@ -1579,7 +1589,7 @@ docker compose --profile web-worker up -d --build
 
 The service builds [`worker-web.Dockerfile`](../deploy/self-host/worker-web.Dockerfile), a multi-stage
 image that installs only the worker's runtime closure (`bajutsu[worker-web]` = the `web` backend +
-`visual` + `schema`) and the headless Chromium the browser needs. The image deliberately omits the
+`visual` + `schema` + `websocket`) and the headless Chromium the browser needs. The image deliberately omits the
 control plane's stack (`server` / `db` / `oauth`), the cloud SDKs, and the AI SDK. The worker talks
 to the control plane and object store over plain HTTP and, per BE-0160, holds **no object-store
 credentials** (it needs only `BAJUTSU_SERVER_URL` and `BAJUTSU_TOKEN`).
@@ -1688,11 +1698,25 @@ deterministic `run` verdict.
   `ios-device`, `ios-live` (a WebDriver endpoint), `android-emulator`, `android-device`, or `web`.
   A platform alone is not enough, since the three iOS routes support different settings. An Android
   target's `runsOn.android.kind` picks its route
-  ([BE-0518](../roadmaps/BE-0518-android-routes-and-kind-any/BE-0518-android-routes-and-kind-any.md)). The job requires two kinds of
+  ([BE-0518](../roadmaps/BE-0518-android-routes-and-kind-any/BE-0518-android-routes-and-kind-any.md)). The job requires three kinds of
   token:
+  - `route:<route>` for every iOS and Android target. A scenario that needs no capability and no
+    setting still carries it. A `kind: device` Android job thus stays queued while the workers
+    hold emulators alone. A fake-driver job needs none;
   - `cap:<route>:<capability>` for each capability the steps routed to that target need;
   - `setting:<route>:<key>` for each setting it puts in effect that the target does not declare
     under `runsOn.ignoredSettings`.
+
+  A target whose `kind` is a list needs the tokens of every listed route. One worker runs the whole
+  list. A target whose `kind` is `any` needs the tokens of one candidate route, taken together. A
+  capability of the Simulator route and a setting of the device route do not make a route.
+
+  A job stores the choice among candidates as one `routeset:` token. The token lists each
+  candidate route's whole token set. A worker meets it by holding every token of one set.
+  An iOS candidate set also carries the family tokens of its kind. A fan-out job adds the `kind:`
+  token. The real-device set adds `runner:resolve`. An `any` target cannot pin a `testRunner`, so
+  a local worker that resolves the runner itself must take it. A device cloud never does.
+  An Android set holds no `kind:` token, since the route token names the kind.
 
   A run on an Appium grid puts its iOS targets on `ios-live`.
 - **A worker advertises one token set per route its drivers drive.** `xcuitest` drives the
@@ -1706,7 +1730,13 @@ deterministic `run` verdict.
   it advertises `ios-device` only while `devicectl` finds a real iPhone or iPad, and
   `android-emulator` or `android-device` only while adb lists a device of that kind and the file's
   `androidKinds` allows it. Each route also carries a `route:<route>` token, which `--capabilities`
-  may not claim. The file bounds the route set but no longer fixes it, so list the drivers the
+  may not claim. A local worker that drives a real iPhone adds `runner:resolve`, which `--capabilities`
+  may not claim either. A Device Farm worker advertises the routes of the devices it reserves, and no `cap:`
+  or `setting:` token. The server never sets the `route:` need aside. A worker from before this
+  change takes no iOS or Android job. Upgrade the server and every worker together, and drain the
+  queue first. At startup, the upgraded server fails each queued Android job that
+  waits on a `cap:android:` or `setting:android:` token. Its message names the upgrade.
+  The file bounds the route set but no longer fixes it, so list the drivers the
   machine has installed and no others, and expect a device route to come and go with the device.
   Every such worker also advertises `cap:routing`, which marks it
   as computing route tokens; no job requires that token. The sets are never

@@ -59,6 +59,7 @@ from bajutsu.common.scenario.models.actions import (
     TapPoint,
     Totp,
     TypeText,
+    Websocket,
 )
 from bajutsu.common.scenario.models.assertions import Assertion, Wait
 from bajutsu.common.scenario.models.hook_command import HookWhen
@@ -135,6 +136,8 @@ class Step(_Model):
     push: Push | None = None
     use: Use | None = None
     http: HttpRequest | None = None
+    # A runner-side protocol step beside `http` (BE-0533).
+    websocket: Websocket | None = None
     totp: Totp | None = None
     otp: Otp | None = None
     generate: Generate | None = None

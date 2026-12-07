@@ -45,7 +45,8 @@
 > - iOS Simulator（XCUITest）backend：`uv sync --extra worker-ios`。XCUITest backend は backend の
 >   pip extra を必要としません。`xcodebuild` は Xcode が供給し、target が事前ビルドの
 >   `driver.runner.testRunner` を供給します。そのため `worker-ios` は `visual` / `schema` の
->   アサーション依存だけを持ちます。
+>   アサーション依存と、`websocket` ステップ（BE-0533）用の `websocket` だけを持ちます。
+>   どの backend の実行も、このステップに到達できるからです。
 >
 > backend の extra 単体（たとえば `web`）では入れ足りず、その実行はアサーションの時点で遅延的に失敗します。
 > クロージャをまったく入れずに飛ばすと、実行のディスパッチ時に `no available actuator` で失敗します。
@@ -1354,6 +1355,11 @@ org の最新200件に入る run を並べます。利用者による取り消�
 キーで呼べる route を追加する機能が、それぞれその route を許可リストに載せます。現在の許可リストには
 [`POST /api/runs/import`](#完了した-run-の取り込み) だけが載っています。ほかの route には `403` を返します。
 
+管理者は、`curl` を使わずにキーの発行、一覧、失効を行えます。**Admin → Orgs** で org の行の
+**API keys** ボタンを押すと、その org のパネルが開きます。発行したキーは、**Copy** ボタンと並べて
+一度だけ表示します。一覧にキーが再び表示されることはありません。role の初期値は `editor` です。
+run の取り込みには `editor` が必要で、`viewer` のキーは取り込みで `403` になります。
+
 | リクエスト | 動作 |
 |---|---|
 | `POST /api/orgs/<slug>/keys` | `{"name": "...", "role": "viewer" か "editor", "expiresInDays": 90}` からキーを発行します。`expiresInDays` は省略でき、1 から 365 までです（デフォルトは 90）。応答の `key` にキーが入ります。後からキーを返すリクエストはありません。 |
@@ -1365,8 +1371,11 @@ org の最新200件に入る run を並べます。利用者による取り消�
 ```bash
 # -b: 管理者自身のサインイン済み Cookie です。
 curl -X POST "$BAJUTSU_URL/api/orgs/acme/keys" -b cookies.txt \
-  -H 'Content-Type: application/json' -d '{"name": "laptop", "role": "viewer"}'
+  -H 'Content-Type: application/json' -d '{"name": "laptop", "role": "editor"}'
 ```
+
+この例は、スクリプトが run を取り込めるように `editor` を指定しています。現在、`viewer` のキーで呼べる route は
+許可リストにありません。`viewer` は、今後の機能が許可リストに加える読み取りの route のためのものです。
 
 キーは `bajutsu_<id>_<secret>` という形です。`serve` が保存するのは識別子とシークレットの SHA-256 ハッシュで、
 シークレットそのものは保存しません。そのため、紛失したキーは復元できません。キーが `admin` role を持つことは
@@ -1430,7 +1439,7 @@ lease で、ブラウザのログインは受け取りません。保存した G
 
 各 Mac で（Tier A と同じ Aqua セッション設定。auto-login と `caffeinate`/`pmset`）、iOS ワーカーの
 ランタイムクロージャ `bajutsu[worker-ios]`（iOS（XCUITest）ワーカーは backend の pip extra を必要としないので、
-実行が到達する `visual` / `schema` のアサーション依存だけ。BE-0173）をインストールし、tailnet 越しに
+実行が到達する `visual` / `schema` のアサーション依存と `websocket` クライアントだけ。BE-0173、BE-0533）をインストールし、tailnet 越しに
 コントロールプレーンへ向けます:
 
 ```bash
@@ -1564,7 +1573,7 @@ docker compose --profile web-worker up -d --build
 
 このサービスは [`worker-web.Dockerfile`](../../deploy/self-host/worker-web.Dockerfile) をビルドします。これは
 マルチステージのイメージで、ワーカーのランタイムクロージャ（`bajutsu[worker-web]` = `web` backend +
-`visual` + `schema`）と、ブラウザに必要なヘッドレス Chromium だけを入れます。コントロールプレーンのスタック
+`visual` + `schema` + `websocket`）と、ブラウザに必要なヘッドレス Chromium だけを入れます。コントロールプレーンのスタック
 （`server` / `db` / `oauth`）、cloud SDK、AI SDK は、あえて入れません。ワーカーはコントロールプレーンと
 オブジェクトストレージへ HTTP で話し、BE-0160 のとおりオブジェクトストレージの認証情報を**一切持たない**
 ためです（必要なのは `BAJUTSU_SERVER_URL` と `BAJUTSU_TOKEN` だけです）。
@@ -1666,10 +1675,25 @@ Linux の web ワーカーに渡って失敗しかねません。その失敗は
   各ターゲットは環境ルートに解決されます。ルートは `ios-simulator`、`ios-device`、`ios-live`（WebDriver の
   エンドポイント）、`android-emulator`、`android-device`、`web` のいずれかです。3 つの iOS ルートは対応する
   設定が異なるので、プラットフォームだけでは区別できません。Android のターゲットのルートは
-  `runsOn.android.kind` で決まります（[BE-0518](../../roadmaps/BE-0518-android-routes-and-kind-any/BE-0518-android-routes-and-kind-any-ja.md)）。ジョブは次の 2 種類のトークンを必要とします。
+  `runsOn.android.kind` で決まります（[BE-0518](../../roadmaps/BE-0518-android-routes-and-kind-any/BE-0518-android-routes-and-kind-any-ja.md)）。ジョブは次の 3 種類のトークンを必要とします。
+  - `route:<route>`：iOS と Android のターゲットごとに 1 つ。シナリオが capability も設定も必要としない
+    場合も付きます。そのため、`kind: device` の Android ターゲットのジョブは、ワーカーがエミュレーターしか
+    持たない間はキューに残ります。fake ドライバのジョブはデバイスを動かさないので、ルートのトークンを必要と
+    しません。
   - `cap:<route>:<capability>`：そのターゲットに割り当てたステップが必要とする capability ごとに 1 つ
   - `setting:<route>:<key>`：ジョブが有効にする設定のうち、ターゲットが `runsOn.ignoredSettings` で無視を
     宣言していないものごとに 1 つ
+
+  `kind` がリストのターゲットは、1 台のワーカーがリスト全体を動かすので、挙げたルートすべてのトークンを
+  必要とします。`kind` が `any` のターゲットは、候補のルートのうち 1 つについて、そのトークンをまとめて
+  必要とします。Simulator のルートの capability と実機のルートの設定を組み合わせても、1 つのルートには
+  なりません。ジョブは、この選択を `routeset:` トークン 1 つに保存します。このトークンは候補のルートごとに
+  トークンの集合を丸ごと並べ、ワーカーはそのうち 1 つの集合のトークンをすべて持てば満たします。iOS の候補の
+  集合には、その種類のファミリーのトークンも入り、fan-out のジョブは `kind:` のトークンも加えます。実機の
+  集合には `runner:resolve` が入ります。`any` のターゲットは `testRunner` を固定できないので、runner を
+  自分で解決するローカルのワーカーだけが受け取れるからです。デバイスクラウドは受け取りません。Android の
+  集合に `kind:` のトークンは入りません。`route:android-emulator` と `route:android-device` が、すでに種類を
+  表すからです。
 
   Appium のグリッドで動かす実行では、iOS のターゲットを `ios-live` に置きます。
 - **ワーカーは、ドライバが動かすルートごとにトークンの集合を広告します。** `xcuitest` は Simulator の
@@ -1682,7 +1706,12 @@ Linux の web ワーカーに渡って失敗しかねません。その失敗は
   `ios-device` を広告するのは、`devicectl` が実機の iPhone や iPad を見つけている間だけです。
   `android-emulator` と `android-device` を広告するのは、その種類のデバイスを adb が一覧に挙げ、
   ファイルの `androidKinds` も許可している間だけです。どのルートにも `route:<ルート名>` のトークンが
-  付き、`--capabilities` では名乗れません。ファイルはルートの集合の上限を決めますが、集合そのものを
+  付き、`--capabilities` では名乗れません。実機の iPhone を動かすローカルのワーカーは `runner:resolve` も
+  広告し、このトークンも予約されています。Device Farm のワーカーは、予約するデバイスのルートを広告しますが、`cap:` と `setting:` のトークンは広告しません。サーバーは `route:` の
+  要求を外さないので、この変更より前のワーカーは iOS と Android のジョブを受け取れません。サーバーと
+  すべてのワーカーを同時にアップグレードし、先にキューを空にしてください。アップグレード後のサーバーは、
+  起動時に、`cap:android:` か `setting:android:` のトークンを待つキュー内の Android ジョブを、アップグレードを
+  名指しするメッセージで失敗させます。ファイルはルートの集合の上限を決めますが、集合そのものを
   固定はしなくなったので、ファイルにはマシンにインストール済みのドライバだけを並べ、デバイスのルートは
   デバイスの抜き差しに合わせて増減すると考えてください。
   こうしたワーカーはどれも `cap:routing` も広告します。`cap:routing` は、ルートのトークンを計算する

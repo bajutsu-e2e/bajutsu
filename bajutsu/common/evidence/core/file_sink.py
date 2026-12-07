@@ -5,7 +5,7 @@ from __future__ import annotations
 import subprocess
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 from bajutsu.common.drivers import base
 from bajutsu.common.evidence import intervals
@@ -151,6 +151,23 @@ class FileSink:
             provenance=self.provenance,
         )
         return Artifact(name, "waitDiagnostic", "runner")
+
+    def write_step_document(
+        self,
+        step_id: str,
+        name: str,
+        document: Any,
+        *,
+        kind: str,
+        bound: Callable[[Any], Any] | None = None,
+    ) -> Artifact | None:
+        """Write *document* under <step_id>/, masked whole before *bound* cuts it (BE-0533)."""
+        masked = self._writer.redact_document(document)
+        if bound is not None:
+            masked = bound(masked)
+        path = f"{step_id}/{name}"
+        self._writer.write_redacted_document(path, masked)
+        return Artifact(path, kind, "runner")
 
     def start_scenario_intervals(
         self, scenario_id: str, kinds: list[str]

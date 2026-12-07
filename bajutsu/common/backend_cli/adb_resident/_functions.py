@@ -6,6 +6,7 @@ import base64
 import contextlib
 import hashlib
 import http.client
+import json
 import math
 import os
 import select
@@ -764,6 +765,34 @@ def fetch_clock(
     # barrier, never fail the gesture that was about to take a mark.
     except (OSError, ValueError, UnicodeDecodeError, http.client.HTTPException, AdbResidentError):
         return None
+
+
+def fetch_protocol(
+    host_port: int, *, timeout: float = READ_TIMEOUT_S, keepalive: Keepalive | None = None
+) -> int | None:
+    """GET the resident server's protocol number (BE-0563), or None when it states none.
+
+    A server older than the route answers 404, which is a server with no number rather than a fault.
+
+    Raises:
+        AdbResidentError: the channel could not be reached, which says nothing about the number.
+    """
+    try:
+        with _channel(host_port, keepalive, timeout) as conn:
+            conn.request("GET", "/health")
+            resp = conn.getresponse()
+            body = resp.read()
+            if resp.status != 200:
+                return None
+    except (OSError, http.client.HTTPException) as exc:
+        raise AdbResidentError(f"resident channel unreachable on port {host_port}: {exc}") from exc
+    try:
+        reply = json.loads(body)
+    except ValueError:
+        return None
+    number = reply.get("protocol") if isinstance(reply, dict) else None
+    # `type(...) is int`, so a `true` is not read as protocol 1.
+    return number if type(number) is int else None
 
 
 def fetch_render_grid(

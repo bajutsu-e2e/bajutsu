@@ -128,6 +128,12 @@ def test_the_real_device_route_follows_what_devicectl_finds(
     found |= {"device:iphone", "kind:device"}
     assert IOS_DEVICE in reader()
     assert route_tokens("ios-device") <= reader()
+    # A local worker that drives a real iPhone resolves the XCUITest runner itself (BE-0518).
+    assert "runner:resolve" in reader()
+
+
+def test_a_hand_written_runner_token_is_refused() -> None:
+    assert reserved_routing_tokens(["runner:resolve", "ipad"]) == ["runner:resolve"]
 
 
 def test_a_simulator_only_mac_never_advertises_the_real_device_route(

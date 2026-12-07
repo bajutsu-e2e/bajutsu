@@ -953,6 +953,65 @@ textarea.yaml{flex:1;min-height:0;font-family:ui-monospace,SFMono-Regular,Menlo,
 .prj-add{margin:0 0 .8rem}
 
 .prj-add .gitsrcrow{gap:.4rem}
+/* The API-key panel sits in a flex row of its own: without min-width:0 its form controls and the revealed key overflow the card instead of wrapping. */
+.orgkeys{flex:1;min-width:0}
+.orgkeys .gitsrcrow select{flex:0 1 15rem;min-width:0}
+.orgkey-reveal code{flex:1 1 18rem;min-width:0;overflow-wrap:anywhere;user-select:all}
+.orgkeys li.keyrow{flex-wrap:wrap}
+.orgkeys li.keyrow .prjsrc{white-space:normal}
+
+/* The admin's worker list and its detail panel (BE-0558). */
+.wtable{width:100%}
+
+.wtable td{vertical-align:top;overflow-wrap:break-word}
+
+.wtable td:nth-child(4),.wtable th:nth-child(4){white-space:nowrap}
+
+.wtable tbody tr{cursor:pointer}
+
+.wchips{display:flex;flex-wrap:wrap;gap:var(--sp-2)}
+
+.wchip,.wplat{padding:0 var(--sp-3);border:1px solid var(--line);font-size:var(--fs-xs);overflow-wrap:anywhere}
+
+.wchip{border-radius:var(--radius-sm);background:var(--bg2)}
+
+.wplat{border-radius:var(--radius-lg);font-weight:600}
+
+.wplat[data-platform="ios"]{border-color:var(--info);color:var(--info)}
+
+.wplat[data-platform="android"]{border-color:var(--ok);color:var(--ok)}
+
+.wplat[data-platform="web"]{border-color:var(--warn);color:var(--warn)}
+
+.workerdetail{flex:1;min-height:0;overflow:auto;font-size:var(--fs-sm)}
+
+.workerdetail section{margin-bottom:var(--sp-5)}
+
+.workerdetail h3{margin:0 0 var(--sp-3);padding-bottom:var(--sp-2);border-bottom:1px solid var(--line);font-size:var(--fs-md)}
+
+.waxes{display:grid;grid-template-columns:minmax(8rem,max-content) minmax(0,1fr);gap:var(--sp-3) var(--sp-4);margin:0}
+
+.waxes dt{color:var(--mut)}
+
+.waxes dd{margin:0}
+
+.wmatrix{width:100%}
+
+.wmatrix thead th{position:sticky;top:0;background:var(--card)}
+
+.wmatrix th:not(:first-child),.wmatrix td:not(:first-child){text-align:center}
+
+.wmatrix .wroute{white-space:nowrap}
+
+.wmatrix .wgroup th{background:var(--bg2);color:var(--fg);text-align:left}
+
+.wmatrix td.wsub{padding-left:var(--sp-5)}
+
+.wyes{color:var(--ok);font-weight:700}
+
+.wno{color:var(--mut)}
+
+.wraw{white-space:pre-wrap;overflow-wrap:anywhere}
 
 /* Cross-target comparison (BE-0226 unit 3, BE-0404 unit 4): the sortable ranking table + sparkline. */
 .mtable{width:100%;border-collapse:collapse;font-size:var(--fs-sm)}
