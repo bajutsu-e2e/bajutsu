@@ -92,7 +92,8 @@ The categories stay stable even if single commands move.
 | `assertWithAI` and other model-judged commands | Not translatable, since a model may not judge |
 | `waitForAnimationToEnd` | `wait` until `settled`, narrowed as described below |
 | `retry` | Not translatable, since it is implicit tolerance |
-| `repeat` with `while` | Not translatable, since the DSL has no deterministic bounded loop |
+| `repeat` with `while` on a screen condition | The bounded `while` step, with the bound from `--maestro-while-max` |
+| `repeat` with `while` on a script condition | Not translatable, since a script cannot be made checkable |
 
 ### Strict translation, never silent
 
@@ -121,6 +122,12 @@ The translator makes that wait explicit with a condition `wait` and a timeout be
 One constant sets the default timeout, and `--maestro-timeout` overrides it.
 Implementation matches the constant to Maestro's documented auto-wait after checking the reference.
 The translator never emits a fixed sleep.
+
+Maestro's `repeat` with `while` has no bound.
+The bounded `while` step item (slug `bounded-while-step`) requires one.
+The translator never invents that number.
+The author passes it with `--maestro-while-max`, and the report lists the choice as narrowed.
+Without the flag, or until that item lands, the translator refuses such a loop.
 
 `waitForAnimationToEnd` maps to `wait: { until: settled }`.
 That wait polls until the screen stops changing, then proceeds on timeout without failing.
@@ -177,7 +184,7 @@ Mobile forms get translation checks plus the existing iOS and Android lanes.
 - [ ] Re-verify the command inventory against the official reference and fix the denominator.
 - [ ] Flow reader: the config header, the command list, and `runFlow` includes, into an intermediate model.
 - [ ] Translator: selectors and actions, waits and flow control, plus the report.
-- [ ] Entry points: `bajutsu run --maestro`, `--maestro-dump`, and `--maestro-timeout`.
+- [ ] Entry points: `bajutsu run --maestro`, `--maestro-dump`, `--maestro-timeout`, and `--maestro-while-max`.
 - [ ] Idempotency tests: byte-identical double translation and dump round trip.
 - [ ] Compatibility corpus, `make maestro-compat`, the floors file, and the gate step.
 - [ ] Web corpus subset that runs end to end under Playwright in the gate.
