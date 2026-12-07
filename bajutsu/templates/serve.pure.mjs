@@ -51,7 +51,7 @@ function parseCapabilities(tokens){
   const axes=new Map(),bare=[],matrices={cap:new Map(),setting:new Map()};
   for(const token of tokens){
     const i=token.indexOf(':');
-    if(i<0){bare.push(token);continue}
+    if(i<0){bare.push(token);continue;}
     const axis=token.slice(0,i),rest=token.slice(i+1),j=rest.indexOf(':');
     if(Object.hasOwn(matrices,axis)&&j>0){
       const name=rest.slice(j+1);
