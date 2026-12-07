@@ -262,7 +262,7 @@ iOS の導入ページと Android サーバーの README に、ダウンロー�
   `scripts/runner_release.py` がビルドするかコピーするかを決め、`runner-release.yml` が両方を公開する。Release はまだない。
 - [#2801](https://github.com/bajutsu-e2e/bajutsu/pull/2801)：単位 6 のうち、日英のダウンロード手順を書いた。ブラウザからのダウンロードの確認は最初の Release を待つため、この単位は未完了のままにする。
 - [#2811](https://github.com/bajutsu-e2e/bajutsu/pull/2811)：最初の実行は何も公開しなかった。iOS の検証が、コールド起動するランナーを待ちきれなかったためである。
-  iOS のジョブは、実機テストと同じく最大 300 秒待つようにした。
+  iOS のジョブは、`ios-e2e.yml` と同じく最大 300 秒待つようにした。
 
 ## 参考
 
