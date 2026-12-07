@@ -20,7 +20,7 @@ This page covers Steps 4 and 5 of the shared walkthrough. Before you start, chec
 | Requirement | Detail |
 |---|---|
 | Steps 1–3 of the [shared walkthrough](index.md) | Install, run the unit suite, and read a scenario. Those steps need nothing specific to macOS. |
-| macOS with **Xcode** | Xcode provides the iOS Simulator and `xcodebuild`, which the XCUITest backend drives. |
+| macOS with **Xcode** 26 or later | Xcode provides the iOS Simulator and `xcodebuild`, which the XCUITest backend drives. |
 | [XcodeGen](https://github.com/yonaskolb/XcodeGen) | The showcase build generates its Xcode project with XcodeGen. |
 
 The XCUITest backend needs no extra `brew` package and no pip extra. Xcode alone is enough.

@@ -21,7 +21,7 @@
 | 条件 | 内容 |
 |---|---|
 | [共通ウォークスルー](index.md)のステップ 1〜3 | インストール、ユニットテストの実行、シナリオの読み方を済ませます。この3つのステップは macOS を必要としません。 |
-| **Xcode** の入った macOS | Xcode が、iOS Simulator と `xcodebuild` を提供します。XCUITest backend は `xcodebuild` を通して Simulator を操作します。 |
+| **Xcode** 26 以降の入った macOS | Xcode が、iOS Simulator と `xcodebuild` を提供します。XCUITest backend は `xcodebuild` を通して Simulator を操作します。 |
 | [XcodeGen](https://github.com/yonaskolb/XcodeGen) | showcase のビルドは、XcodeGen で Xcode プロジェクトを生成します。 |
 
 XCUITest backend には、`brew` の追加パッケージも pip の extra も要りません。Xcode だけで動きます。
@@ -88,18 +88,22 @@ uv run bajutsu run --scenario demos/showcase/scenarios/smoke.yaml --target showc
 
 各フラグの意味は次のとおりです。
 
-- `--config demos/showcase/showcase.config.yaml` は、showcase の config を読みます。このフラグがないと、
-  `run` はカレントディレクトリの `bajutsu.config.yaml` を読みます。リポジトリのルートにあるこのファイルは、
-  ドキュメントサイト用のターゲットしか定めていません。
-- `--target showcase-swiftui` は、ターゲットの定義 `targets.showcase-swiftui` を選びます。この定義は
-  [`demos/showcase/showcase.config.yaml`](../../../demos/showcase/showcase.config.yaml) にあります。
-  アプリの bundle id、起動時の環境変数、許可する id の名前空間を定めています。ツール自体はどのアプリでも
-  同じで、アプリごとの違いは config に置きます（[configuration](../configuration.md)）。
-- `--backend ios` は backend を確かめます。ターゲットの `platform: ios` が、すでに XCUITest の actuator
-  を選んでいます。`--backend xcuitest` と書けば、同じ actuator を明示できます。ターゲットと食い違う値を
-  渡すと、終了コード 2 で終わります。
-- `--udid booted` は、上で起動した Simulator を対象にします。
-- `--no-erase` は、最初に `simctl erase` をかけず、インストール済みのアプリをそのまま使います。
+`--config demos/showcase/showcase.config.yaml` は、showcase の config を読みます。このフラグがないと、
+`run` はカレントディレクトリの `bajutsu.config.yaml` を読みます。リポジトリのルートにあるこのファイルは、
+ドキュメントサイト用のターゲットしか定めていません。
+
+`--target showcase-swiftui` は、ターゲットの定義 `targets.showcase-swiftui` を選びます。この定義は
+[`demos/showcase/showcase.config.yaml`](../../../demos/showcase/showcase.config.yaml) にあります。
+アプリの bundle id、起動時の環境変数、許可する id の名前空間を定めています。ツール自体はどのアプリでも
+同じで、アプリごとの違いは config に置きます（[configuration](../configuration.md)）。
+
+`--backend ios` は backend を確かめます。ターゲットの `platform: ios` が、すでに XCUITest の actuator
+を選んでいます。`--backend xcuitest` と書けば、同じ actuator を明示できます。ターゲットと食い違う値を
+渡すと、終了コード 2 で終わります。
+
+`--udid booted` は、上で起動した Simulator を対象にします。
+
+`--no-erase` は、最初に `simctl erase` をかけず、インストール済みのアプリをそのまま使います。
 
 ### 実行結果を確かめる
 

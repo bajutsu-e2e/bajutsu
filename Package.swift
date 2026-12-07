@@ -17,6 +17,9 @@ let package = Package(
     // listener; declaring it before then would link SwiftNIO into the wheel-bundled runner for code
     // nothing calls, and force the package's iOS floor to 17 for the same nothing.
     dependencies: [
+        // Both of these declare `swift-tools-version:6.2`, so building BajutsuKit needs Xcode 26 or
+        // later even though this manifest declares 5.9. CI selects `latest-stable` Xcode and never
+        // exercises that floor.
         .package(url: "https://github.com/apple/swift-openapi-generator", exact: "1.14.4"),
         .package(url: "https://github.com/apple/swift-openapi-runtime", exact: "1.13.4"),
         // Declared even though the OpenAPI runtime already brings it in: `LegacyBackedTransport`
