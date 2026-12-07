@@ -7,8 +7,9 @@ Reads the run history of each workflow through the GitHub API (`gh`) and prints 
 - per job across every trigger, how many runs finished, how many passed, and the current streak of
   passes — the count a signal job's promotion to the gate is judged on (BE-0282's rule).
 
-A skipped job never asked for a runner, and a cancelled one says nothing about the job, so neither
-is counted. The report only observes; it decides nothing.
+A skipped job never asked for a runner, and a superseded one says nothing about the job, so neither
+is counted. A job killed by its `timeout-minutes` also reports `cancelled`; it counts as a failure.
+The report only observes; it decides nothing.
 
 Usage:
     python3 scripts/ci_queue_report.py [--workflow ios-e2e.yml ...] [--limit 30] [--json]
@@ -51,6 +52,17 @@ def _seconds(start: str | None, end: str | None) -> float | None:
     return max(span.total_seconds(), 0.0)
 
 
+def _timed_out(gh: Gh, repo: str, job_id: object) -> bool:
+    """Whether a cancelled job was killed by its timeout: only the check run's annotation says so."""
+    try:
+        messages = gh(
+            ["api", f"repos/{repo}/check-runs/{job_id}/annotations", "--jq", ".[].message"]
+        )
+    except subprocess.CalledProcessError:
+        return False
+    return "exceeded the maximum execution time" in messages
+
+
 def percentile(values: Sequence[float], share: float) -> float | None:
     """The nearest-rank percentile, so every reported number is one a job really took."""
     if not values:
@@ -84,7 +96,12 @@ def collect(
             )  # fmt: skip
             for line in listing.splitlines():
                 job = json.loads(line)
-                if job.get("conclusion") not in ("success", "failure"):
+                conclusion = job.get("conclusion")
+                if conclusion == "cancelled":
+                    # One that never started cannot have timed out, and costs no API call.
+                    if not job.get("runner_name") or not _timed_out(gh, repo, job.get("id")):
+                        continue
+                elif conclusion not in ("success", "failure"):
                     continue
                 records.append(
                     {

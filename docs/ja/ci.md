@@ -109,6 +109,7 @@ in-process の `tests/test_mcp.py` が触れない次の 3 点を検証します
 - `e2e-signals` ラベルを付けた PR
 
 シグナルの workflow の `changes` ジョブは、`scripts/e2e_changes.py` を `E2E_TIER=signals` で実行します。出力の `signal_jobs` が走らせるジョブを列挙し、各シグナルジョブの `if:` がその一覧を読みます。runner のような共有コードの変更では、PR 上のシグナルジョブは1つも選ばれません。その変更は毎晩の実行が確かめます。PR ですべてのシグナルジョブを走らせたいときは、`e2e-signals` ラベルを付けます。
+ほかのラベルを付けると、全ジョブが `skipped` になる実行が始まります。PR のチェック一覧では、その実行が以前のシグナルの結果を隠すことがあります。以前の結果は Actions タブに残ります。
 
 各シグナルの workflow の最後のジョブは `report signal failures` です。毎晩の実行と、`main` での手動実行で走ります。通らなかったシグナルジョブを、レーンごとに1つの GitHub Issue へ記録します。既存の Issue があれば更新します。PR 上で赤くなったシグナルジョブは、その PR に表示されます。
 

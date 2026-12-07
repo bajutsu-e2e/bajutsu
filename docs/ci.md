@@ -97,7 +97,7 @@ A signal job runs in four cases:
 - on a PR that edits one of the job's own scenarios, or the signal workflow itself
 - on a PR that carries the `e2e-signals` label
 
-The `changes` job of the signal workflow runs `scripts/e2e_changes.py` with `E2E_TIER=signals`. Its `signal_jobs` output lists the jobs to run, and each signal job's `if:` reads that list. A change to shared code, such as the runner, selects no signal job on the PR. The nightly run covers it instead. Add the `e2e-signals` label to run every signal job on a PR.
+The `changes` job of the signal workflow runs `scripts/e2e_changes.py` with `E2E_TIER=signals`. Its `signal_jobs` output lists the jobs to run, and each signal job's `if:` reads that list. A change to shared code, such as the runner, selects no signal job on the PR. The nightly run covers it instead. Add the `e2e-signals` label to run every signal job on a PR. Adding any other label starts a run whose jobs all report `skipped`. That run can hide earlier signal results in the PR's check list, though the earlier run keeps them in the Actions tab.
 
 Each signal workflow ends with the `report signal failures` job. The job runs nightly and on a manual run from `main`. It files or updates one GitHub Issue per lane. The issue lists the signal jobs that did not pass. A red signal job on a PR shows on the PR instead.
 

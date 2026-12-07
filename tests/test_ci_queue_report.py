@@ -49,6 +49,26 @@ def test_skipped_and_cancelled_jobs_are_not_counted() -> None:
     assert (records[0]["queue_s"], records[0]["run_s"]) == (60.0, 300.0)
 
 
+def test_a_timed_out_job_breaks_the_streak_and_a_superseded_one_does_not() -> None:
+    jobs = {
+        1: _job("success", 0),
+        2: {**_job("cancelled", 10), "id": 2, "runner_name": "r"},
+        3: {**_job("cancelled", 20), "id": 3, "runner_name": "r"},
+        4: _job("success", 30),
+    }
+    listing = _gh(jobs)
+
+    def gh(args: Sequence[str]) -> str:
+        if args[0] == "api" and "check-runs" in args[1]:
+            timed_out = "check-runs/2/" in args[1]
+            return "The job has exceeded the maximum execution time" if timed_out else "canceled"
+        return listing(args)
+
+    records = qr.collect(["ios-e2e.yml"], 30, repo="o/r", gh=gh)
+    (history,) = qr.history_rows(records)
+    assert (history["runs"], history["passed"], history["streak"]) == (3, 2, 1)
+
+
 def test_rows_group_timings_and_count_the_current_pass_streak() -> None:
     runs = {
         1: _job("success", 0),
