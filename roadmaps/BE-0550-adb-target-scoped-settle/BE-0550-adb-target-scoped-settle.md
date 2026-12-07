@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0550](BE-0550-adb-target-scoped-settle.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **In progress** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0550") |
 | Implementing PR | [#2707](https://github.com/bajutsu-e2e/bajutsu/pull/2707) (units 1–3), [#2777](https://github.com/bajutsu-e2e/bajutsu/pull/2777) (unit 4 fixture and measurement) |
 | Topic | Driver & backend architecture |
@@ -255,24 +255,45 @@ The unit tests drive `_settle()` with a fake resident channel and a fake clock:
 - [x] Pass the selector into `_settle()` from `_device_act()`'s resolution path alone.
 - [x] Add the scoped agreement test, clearing `_settled_key` on a scoped exit.
 - [x] Add the unit tests listed under *Tests*.
-- [ ] Measure a tap step's settle on a screen with off-target motion, and record the figures here.
+- [x] Measure a tap step's settle on a screen with off-target motion, and record the figures here.
 
 Log:
 
-- 2026-12-02 — [#2707](https://github.com/bajutsu-e2e/bajutsu/pull/2707) landed units 1–3: the scoped agreement test in `AdbDriver._settle()`, the selector
-  passed from `_device_act()`'s resolution path alone, and the unit tests. The on-device measurement
-  (unit 4) is still open, so the item stays `In progress`.
-- 2026-12-06 — [#2777](https://github.com/bajutsu-e2e/bajutsu/pull/2777) added the measurement fixture and took the
-  measurement, which came out negative. The fixture is the Android Compose showcase's `SHOWCASE_MOTION` launch env
-  (a button plus a ticker that never stops moving) and `tap_with_motion_android.yaml`. `scripts/step_bench.py` ran it
-  six times per variant on one emulator, alternating the pre-BE-0550 commit and this one. The median duration of the
-  five tap steps was 17.2, 22.9, 22.9, 21.0 and 22.0 s before, and 18.0, 23.8, 24.0, 23.4 and 22.5 s after. The
-  after-to-before ratios were 1.02–1.12, and every confidence interval spans 1, so the change is within the noise
-  (the host was loaded by other work, which inflates both variants). No run logged the scoped exit's "target and its
-  neighbors at rest" line, and every tap still logged `the tree was still changing after 5 reads`. By reading the
-  code, the cause is the *device reported both reads as settled* precondition: the device settles on two agreeing
-  whole-tree dumps (BE-0505), which a screen with perpetual motion never gives. The exit cannot fire on the case it
-  was written for. Unit 4 stays unticked, and a stronger device-side settled judgment is separate work.
+- 2026-12-02 — [#2707](https://github.com/bajutsu-e2e/bajutsu/pull/2707) landed units 1–3.
+  Those units are the scoped agreement test in `AdbDriver._settle()` and its unit tests.
+  The selector now comes from `_device_act()`'s resolution path alone.
+  The on-device measurement (unit 4) is still open, so the item stays `In progress`.
+- 2026-12-06 — [#2777](https://github.com/bajutsu-e2e/bajutsu/pull/2777) added the measurement
+  fixture and took the reading. The result came out negative.
+  The fixture is the `SHOWCASE_MOTION` launch env of the Android Compose showcase.
+  It shows a button plus a ticker that never stops moving.
+  The scenario is `tap_with_motion_android.yaml`.
+  `scripts/step_bench.py` ran it six times per variant on one emulator.
+  It alternated the pre-BE-0550 commit and this one.
+  The table gives the median duration of each of the five tap steps, in seconds.
+
+  | Tap step | 1 | 2 | 3 | 4 | 5 |
+  |---|---|---|---|---|---|
+  | Before | 17.2 | 22.9 | 22.9 | 21.0 | 22.0 |
+  | After | 18.0 | 23.8 | 24.0 | 23.4 | 22.5 |
+
+  The after-to-before ratios were 1.02–1.12.
+  Every confidence interval spans 1, so the change is within the noise.
+  Other work on the same machine inflated both variants.
+  No run logged the scoped exit's "target and its neighbors at rest" line.
+  Every tap still logged `the tree was still changing after 5 reads`.
+  By reading the code, the cause is the *device reported both reads as settled* precondition.
+  The device settles on two agreeing whole-tree dumps (BE-0505).
+  A screen with perpetual motion never gives such a pair.
+  The exit cannot apply to the case that motivated it.
+  Unit 4 stays unticked, and a stronger device-side settled judgment is separate work.
+- 2026-12-07 — We closed the last unit.
+  The unit asked for a measurement and its figures, and the 2026-12-06 entry records both.
+  The effect this item predicted did not follow.
+  Gestures on a screen with off-target motion are no faster.
+  A follow-up proposal carries that goal.
+  Its title is *Report where an unsettled adb read moved, so the scoped settle can apply*.
+  The item is `Implemented`, since its whole work breakdown has shipped.
 
 ## References
 
