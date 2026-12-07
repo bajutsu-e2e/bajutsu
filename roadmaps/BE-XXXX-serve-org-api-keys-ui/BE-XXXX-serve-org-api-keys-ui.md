@@ -7,8 +7,9 @@
 |---|---|
 | Proposal | [BE-XXXX](BE-XXXX-serve-org-api-keys-ui.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Implementing PR | [#2799](https://github.com/bajutsu-e2e/bajutsu/pull/2799) |
 | Topic | Hosting the web UI |
 <!-- /BE-METADATA -->
 
@@ -108,9 +109,9 @@ list, and revoke. The test carries the `web` marker, which `make check` skips.
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Panel: the button, the issue form, the one-time reveal, and the key list with revoke.
-- [ ] Tests: the structural checks and the browser test.
-- [ ] Documentation: the guide section, its `docs/ja/` mirror, and the `editor` example.
+- [x] Panel: the button, the issue form, the one-time reveal, and the key list with revoke.
+- [x] Tests: the structural checks and the browser test.
+- [x] Documentation: the guide section, its `docs/ja/` mirror, and the `editor` example.
 
 ## References
 
