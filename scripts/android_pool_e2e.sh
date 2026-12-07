@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run the concurrent-device pool scenarios against TWO emulators (BE-0298).
 #
-# This must run from *inside* android-e2e.yml's `reactivecircus/android-emulator-runner` step, like
+# This must run from *inside* android-e2e-signals.yml's `reactivecircus/android-emulator-runner` step, like
 # scripts/collect_android_diagnostics.sh: that action boots one emulator, runs its `script:`, and
 # kills it when the step ends, so the second emulator has to be booted here — inside the same step —
 # and there is no later step where a device is still attached. The action itself has no

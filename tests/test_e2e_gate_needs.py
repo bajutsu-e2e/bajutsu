@@ -280,3 +280,128 @@ def test_the_verdict_script_reddens_the_gate_for_every_dependency() -> None:
                     f"{lane}: with {var}={result} the gate exited {completed.returncode}, "
                     f"expected {'non-zero' if must_redden else 'zero'}\n{completed.stdout}"
                 )
+
+
+# --- The signal tier and the context-aware verdict (BE-0561) -------------------------------------
+# Each on-device lane's non-gating jobs live in `<lane>-e2e-signals.yml`. A skip used to pass the gate
+# outright, so a mistake in a gate job's `if:` that skipped it on a relevant change read as green. The
+# verdict now also checks that every gate job ran whenever its own `if:` was true; the tests below tie
+# that table to each job's real `if:`, so the two cannot drift apart.
+
+SIGNAL_LANES = ("ios", "android")
+
+# The conjuncts a gate job's `if:` may be built from. Anything else in a guard is a condition the
+# verdict's table does not model, so the drift test refuses it rather than guessing.
+_RELEVANT = "needs.changes.outputs.relevant == 'true'"
+_SHARED = "needs.changes.outputs.shared == 'true'"
+_LANES_EXCLUSION = re.compile(r"inputs\.lanes != '(\w+)'")
+_AFFECTED = re.compile(r"contains\(fromJSON\(needs\.changes\.outputs\.affected\), '([\w-]+)'\)")
+
+
+def _signal_jobs(lane: str) -> dict[str, Any]:
+    parsed = yaml.safe_load((WORKFLOWS / f"{lane}-e2e-signals.yml").read_text(encoding="utf-8"))
+    assert isinstance(parsed, dict)
+    jobs: dict[str, Any] = parsed["jobs"]
+    return jobs
+
+
+def _parse_guard(job_id: str, guard: str) -> tuple[bool, set[str]]:
+    """Whether the guard narrows on `affected`, and the `lanes` values it excludes."""
+    keyed = set(_AFFECTED.findall(guard))
+    assert keyed <= {job_id}, (job_id, keyed)
+    assert _RELEVANT in guard, f"{job_id}: its `if:` does not require `relevant`"
+    if keyed:
+        assert _SHARED in guard, f"{job_id}: narrows on `affected` without the `shared` escape"
+    rest = _AFFECTED.sub("", _LANES_EXCLUSION.sub("", guard)).replace(_RELEVANT, "")
+    rest = rest.replace(_SHARED, "")
+    assert set(rest) <= set("&|() \n"), f"{job_id}: an `if:` conjunct the verdict does not model"
+    return bool(keyed), set(_LANES_EXCLUSION.findall(guard))
+
+
+def _contexts() -> list[dict[str, str]]:
+    affected = ("[]", '["run"]', '["codegen", "run"]', '["bundled-runner", "run"]', '["actuation"]')
+    contexts = [{"RELEVANT": "false", "SHARED": "false", "AFFECTED": "[]", "LANES": ""}]
+    contexts += [
+        {"RELEVANT": "true", "SHARED": "true", "AFFECTED": "[]", "LANES": lanes}
+        for lanes in ("", "all", "measure", "extend")
+    ]
+    contexts += [
+        {"RELEVANT": "true", "SHARED": "false", "AFFECTED": value, "LANES": ""}
+        for value in affected
+    ]
+    return contexts
+
+
+def test_the_verdict_reddens_a_gate_job_skipped_while_its_own_if_was_true() -> None:
+    """Run the real script with one gate job skipped, under each context its `if:` can see.
+
+    The gate must go red exactly when that job's guard was true — the job should have run — and stay
+    green when the guard was false, which is the only legitimate skip. The guard is read from the job
+    itself, so a change to an `if:` that the verdict's table does not follow fails here.
+    """
+    for lane in SIGNAL_LANES:
+        jobs = _jobs(lane)
+        step = _check_step(_aggregator(lane))
+        read = _read_jobs(step)
+        for var, job_id in read.items():
+            if job_id == "changes":
+                continue
+            keyed, excluded = _parse_guard(job_id, str(jobs[job_id].get("if", "")))
+            for context in _contexts():
+                should_run = (
+                    context["RELEVANT"] == "true"
+                    and (context["LANES"] or "all") not in excluded
+                    and (
+                        not keyed
+                        or context["SHARED"] == "true"
+                        or f'"{job_id}"' in context["AFFECTED"]
+                    )
+                )
+                env = dict.fromkeys(read, "success") | {var: "skipped"} | context
+                completed = subprocess.run(
+                    ["bash", "-e", "-c", step["run"]],
+                    env=os.environ | env,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                assert (completed.returncode != 0) is should_run, (
+                    f"{lane}: {job_id} skipped under {context} exited {completed.returncode}, "
+                    f"expected {'non-zero' if should_run else 'zero'}\n{completed.stdout}"
+                )
+
+
+def test_no_signal_job_takes_a_required_check_name() -> None:
+    """A ruleset pins `E2E (...)` by name; a signal job carrying one would gate as a twin."""
+    for lane in SIGNAL_LANES:
+        for job_id, job in _signal_jobs(lane).items():
+            assert not str(job.get("name", "")).startswith("E2E"), (lane, job_id)
+
+
+def test_the_signal_workflows_never_share_the_gates_concurrency_group() -> None:
+    """A shared group would let a label or a dispatch cancel the gate run on the same ref."""
+    for lane in SIGNAL_LANES:
+        gate = yaml.safe_load((WORKFLOWS / f"{lane}-e2e.yml").read_text(encoding="utf-8"))
+        signals = yaml.safe_load(
+            (WORKFLOWS / f"{lane}-e2e-signals.yml").read_text(encoding="utf-8")
+        )
+        assert signals["concurrency"]["group"].startswith(f"{lane}-e2e-signals-"), lane
+        assert gate["concurrency"]["group"].startswith(f"{lane}-e2e-$"), lane
+        # An unrelated `labeled` event must not cancel the signal run already in flight.
+        assert "-noop-" in signals["concurrency"]["group"], lane
+
+
+def test_report_failures_needs_every_other_signal_job() -> None:
+    """A job left out of `needs:` would never appear in the failure report it feeds."""
+    for lane in SIGNAL_LANES:
+        jobs = _signal_jobs(lane)
+        report = jobs["report-failures"]
+        assert set(report["needs"]) == set(jobs) - {"report-failures"}, lane
+        assert report["steps"][-1]["env"]["LANE"] == lane
+
+
+def test_the_ios_signal_workflow_mirrors_the_gates_env() -> None:
+    """Every macOS job reads the workflow-level env, so the two copies must stay equal."""
+    gate = yaml.safe_load((WORKFLOWS / "ios-e2e.yml").read_text(encoding="utf-8"))
+    signals = yaml.safe_load((WORKFLOWS / "ios-e2e-signals.yml").read_text(encoding="utf-8"))
+    assert gate["env"] == signals["env"]

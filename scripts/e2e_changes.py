@@ -37,6 +37,16 @@ the lane (``ios`` — the default — / ``android`` / ``web``); it writes ``rele
 ``GITHUB_OUTPUT``. An empty ``BASE_SHA`` (a manual ``workflow_dispatch`` with no PR context) always
 counts as relevant.
 
+BE-0561 splits the iOS and Android lanes into a gate workflow (``<lane>-e2e.yml``) and a signal
+workflow (``<lane>-e2e-signals.yml``). ``E2E_TIER`` names the tier the ``changes`` job decides for:
+``gate`` (the default) or ``signals``. The signal file is relevant to the signals tier alone, so a
+signal-only edit never fires the gate. The scenario lookup reads both files of a lane. The signals
+tier also writes ``touched`` (the signal jobs whose own scenarios the change edits, read from both
+workflow files and, on Android, from ``demos/showcase/android/Makefile``), ``signals_changed`` (the
+signal workflow or this module changed), and ``signal_jobs``, the JSON array every signal job guards
+on: every signal job on a schedule or a dispatch, under the ``e2e-signals`` label, or when
+``signals_changed``; otherwise ``touched`` plus ``pool`` on the parallel-run surface.
+
 A fourth output, ``pool``, keys the concurrent-device job BE-0298 adds. That job boots **two** real
 devices, which is the lane's most expensive and most environment-sensitive work, and no other job can
 observe what it checks — every other job boots one device, so the pool's cross-worker isolation is
@@ -57,7 +67,8 @@ in ``affected``); a dimension job that declares no scenario runs whenever ``rele
 iOS the ``codegen``, ``visual``, ``network``, and ``device-group`` jobs are scenario-keyed too
 (BE-0338): they declare their scenarios in ``demos/showcase/Makefile`` targets rather than a workflow
 input, so ``job_scenario_map`` never sees them — ``lane_job_scenario_map`` folds those
-Makefile-declared scenarios into the map. What the ``affected`` narrowing then leaves on iOS is ``conformance`` and
+Makefile-declared scenarios into the map. Of the gate's jobs, the ``affected`` narrowing keys
+``run``, ``codegen``, and ``bundled-runner``; what it then leaves on iOS is ``conformance`` and
 ``fault-injection``, which declare no scenario subset (each drives its own whole suite) and so fire
 whenever ``relevant`` is true; and ``build``, which stages the products every consumer job installs,
 on the same bare guard. The decision over-selects toward the whole lane — a shared-code change, an
@@ -394,10 +405,10 @@ _LANE_PATHS: dict[str, str] = {
 # the runner package (the pool itself, the pipeline that fans scenarios out to it), the whole
 # lifecycle package (a change to any device's bring-up or teardown changes what two concurrent leases
 # contend over), the two evidence modules that name a scenario's own directory, this module and the
-# assertion the job gates on, the Android lane's own job definition and its two-emulator script, the
-# showcase Android Makefile holding the `e2e-pool` target that job runs, and the Android toolchain
-# composite that mints its first device. Over-selects by directory, the same safe direction the sweep
-# above takes.
+# assertion the job gates on, the Android signal workflow holding the job and its two-emulator script,
+# the showcase Android Makefile holding the `e2e-pool` target that job runs, and the Android
+# toolchain composite that mints its first device. Over-selects by directory, the same safe direction
+# the sweep above takes.
 _POOL_PATHS = (
     r"bajutsu/common/runner/"
     r"|bajutsu/common/platform_lifecycle/"
@@ -410,20 +421,61 @@ _POOL_PATHS = (
     r"|scripts/assert_pool_isolation\.py$"
     r"|scripts/e2e_changes\.py$"
     r"|scripts/android_pool_e2e\.sh$"
-    r"|\.github/workflows/android-e2e\.yml$"
+    r"|\.github/workflows/android-e2e-signals\.yml$"
     r"|\.github/actions/setup-android-toolchain/"
     r"|demos/showcase/android/Makefile$"
 )
 
 _POOL_RE = re.compile(r"^(?:" + _POOL_PATHS + r")")
 
-# One path is enough to trigger; anchored at the start of each path. Compiled once per lane so the
-# positive-list reads as a single source of truth.
-_LANE_RE: dict[str, re.Pattern[str]] = {
-    lane: re.compile(r"^(?:" + _RUN_PATH + extra + r")") for lane, extra in _LANE_PATHS.items()
+# Each on-device lane splits into a gate workflow and a signal workflow (BE-0561). The signal file
+# belongs to the signals tier alone: naming it in the shared lane fragment would make a signal-only
+# edit fire the whole gate.
+_LANE_SIGNAL_PATHS: dict[str, str] = {
+    "ios": r"|\.github/workflows/ios-e2e-signals\.yml$",
+    "android": r"|\.github/workflows/android-e2e-signals\.yml$",
+}
+
+GATE_TIER = "gate"
+SIGNALS_TIER = "signals"
+
+# One path is enough to trigger; anchored at the start of each path. Compiled once per lane and tier
+# so the positive-list reads as a single source of truth.
+_LANE_RE: dict[tuple[str, str], re.Pattern[str]] = {
+    (lane, GATE_TIER): re.compile(r"^(?:" + _RUN_PATH + extra + r")")
+    for lane, extra in _LANE_PATHS.items()
+} | {
+    (lane, SIGNALS_TIER): re.compile(r"^(?:" + _RUN_PATH + _LANE_PATHS[lane] + extra + r")")
+    for lane, extra in _LANE_SIGNAL_PATHS.items()
 }
 
 DEFAULT_LANE = "ios"
+
+# The workflow files each lane's jobs live in, gate first (BE-0561).
+_LANE_WORKFLOWS: dict[str, tuple[str, ...]] = {
+    "ios": ("ios-e2e.yml", "ios-e2e-signals.yml"),
+    "android": ("android-e2e.yml", "android-e2e-signals.yml"),
+    "web": ("web-e2e.yml",),
+}
+
+# The jobs of each signal workflow (BE-0561). `signal_jobs` selects from these, and a test pins them
+# against the workflow's own job ids.
+SIGNAL_JOBS: dict[str, tuple[str, ...]] = {
+    "ios": ("actuation", "golden", "app-crash", "visual", "network", "device-group"),
+    "android": (
+        "golden",
+        "location-connect",
+        "app-crash",
+        "notification-banner",
+        "device-group",
+        "visual",
+        "codegen",
+        "pool",
+    ),
+}
+
+# The label that asks a pull request to run every signal job (BE-0561).
+SIGNALS_LABEL = "e2e-signals"
 
 # The scenario-file subset of each lane's relevant surface (BE-0322). A change confined to these
 # files is `scenario-only` and can be narrowed to the jobs that declare a changed scenario; a
@@ -454,6 +506,9 @@ _JOBS_HEADER_RE = re.compile(r"^jobs:\s*(?:#.*)?$")
 _TOP_LEVEL_KEY_RE = re.compile(r"^[^\s#]")
 _JOB_ID_RE = re.compile(r"^  ([A-Za-z0-9_-]+):\s*(?:#.*)?$")
 _SCENARIOS_INPUT_RE = re.compile(r"^\s+scenarios:\s*(.*?)\s*(?:#.*)?$")
+# A raw `bajutsu run --scenario <path>` in a `run:` step — the form a job uses when its run is expected
+# to fail and the bajutsu-e2e action's exit-code check cannot decide it (iOS `app-crash`).
+_RAW_SCENARIO_RE = re.compile(r"--scenario\s+(demos/showcase/scenarios/[\w./-]+\.ya?ml)")
 # A job's `if:` reading the `pool` output — the mark of a two-device job, which names its scenarios
 # without being keyed on them (BE-0298). Matched anywhere in the job's block, since the guard is a
 # folded scalar spanning lines.
@@ -464,32 +519,35 @@ _POOL_GUARD_RE = re.compile(r"needs\.changes\.outputs\.pool")
 _PLAIN_PATH_RE = re.compile(r"^[\w./-]+$")
 
 
-def _lane_re(lane: str) -> re.Pattern[str]:
-    """The compiled relevance pattern for ``lane``.
+def _lane_re(lane: str, tier: str = GATE_TIER) -> re.Pattern[str]:
+    """The compiled relevance pattern for ``lane``'s ``tier``.
 
     Raises:
-        ValueError: ``lane`` is none of the known lanes. ``E2E_LANE`` is a literal each workflow
-            hard-codes, not user input, so an unrecognized value is a config bug — it must fail the
-            `changes` job loudly rather than silently substitute another lane's filter, which could
-            under-trigger and let a required aggregator report green without exercising this lane.
+        ValueError: ``lane`` is none of the known lanes, or it has no ``tier``. ``E2E_LANE`` and
+            ``E2E_TIER`` are literals each workflow hard-codes, not user input, so an unrecognized
+            value is a config bug — it must fail the `changes` job loudly rather than silently
+            substitute another lane's filter, which could under-trigger and let a required
+            aggregator report green without exercising this lane.
     """
+    if lane not in _LANE_PATHS:
+        raise ValueError(f"Unknown E2E lane {lane!r}; expected one of {sorted(_LANE_PATHS)}")
     try:
-        return _LANE_RE[lane]
+        return _LANE_RE[(lane, tier)]
     except KeyError:
-        raise ValueError(f"Unknown E2E lane {lane!r}; expected one of {sorted(_LANE_RE)}") from None
+        raise ValueError(f"E2E lane {lane!r} has no {tier!r} tier") from None
 
 
-def is_relevant(paths: Iterable[str], lane: str = DEFAULT_LANE) -> bool:
+def is_relevant(paths: Iterable[str], lane: str = DEFAULT_LANE, tier: str = GATE_TIER) -> bool:
     """Whether any changed path is one the given lane's E2E jobs actually exercise.
 
     Raises:
         ValueError: ``lane`` is none of the known lanes (see ``_lane_re``).
     """
-    pattern = _lane_re(lane)
+    pattern = _lane_re(lane, tier)
     return any(pattern.match(p) for p in paths)
 
 
-def touches_pool(paths: Iterable[str], lane: str = DEFAULT_LANE) -> bool:
+def touches_pool(paths: Iterable[str], lane: str = DEFAULT_LANE, tier: str = GATE_TIER) -> bool:
     """Whether ``lane``'s concurrent-device job should run for this change (BE-0298).
 
     A conjunction: the change must be relevant to the lane at all *and* touch the parallel-run
@@ -502,10 +560,11 @@ def touches_pool(paths: Iterable[str], lane: str = DEFAULT_LANE) -> bool:
     Raises:
         ValueError: ``lane`` is unknown — see ``_lane_re``.
     """
-    return is_relevant(paths, lane) and any(_POOL_RE.match(path) for path in paths)
+    paths = list(paths)
+    return is_relevant(paths, lane, tier) and any(_POOL_RE.match(path) for path in paths)
 
 
-def classify_change(paths: Iterable[str], lane: str = DEFAULT_LANE) -> str:
+def classify_change(paths: Iterable[str], lane: str = DEFAULT_LANE, tier: str = GATE_TIER) -> str:
     """Partition ``lane``'s changed files into ``none`` / ``scenario-only`` / ``shared`` (BE-0322).
 
     Returns:
@@ -518,7 +577,7 @@ def classify_change(paths: Iterable[str], lane: str = DEFAULT_LANE) -> str:
     Raises:
         ValueError: ``lane`` is none of the known lanes (see ``_lane_re``).
     """
-    pattern = _lane_re(lane)
+    pattern = _lane_re(lane, tier)
     relevant = [p for p in paths if pattern.match(p)]
     if not relevant:
         return "none"
@@ -607,6 +666,9 @@ def job_scenario_map(workflow_text: str) -> dict[str, set[str]]:  # noqa: C901
                 result.setdefault(current_job, set()).add(value)
             else:
                 raise ValueError(f"unparseable `scenarios:` value {value!r} in job {current_job!r}")
+        elif current_job is not None and not line.lstrip().startswith("#"):
+            for path in _RAW_SCENARIO_RE.findall(line):
+                result.setdefault(current_job, set()).add(path)
     if not in_jobs:
         raise ValueError("workflow YAML has no `jobs` mapping")
     for job in pool_keyed:
@@ -631,9 +693,26 @@ _MAKEFILE_JOB_TARGETS: dict[str, tuple[str, ...]] = {
     "device-group": ("e2e-device-group",),
 }
 
+# The Android signal jobs and the `demos/showcase/android/Makefile` targets each runs (BE-0561). Read
+# only for the signals tier's `touched`, never for the gate's `affected`: the Android gate keys no job
+# on scenarios, so a scenario edit still fires it whole. `pool` stays keyed on the parallel-run surface
+# alone (BE-0298), so it is absent here.
+_ANDROID_MAKEFILE_JOB_TARGETS: dict[str, tuple[str, ...]] = {
+    "golden": ("e2e-golden", "e2e-fallback"),
+    "visual": ("e2e-visual",),
+    "app-crash": ("e2e-app-crash",),
+    "notification-banner": ("e2e-notification-banner",),
+    "device-group": ("e2e-device-group",),
+    "location-connect": ("e2e-location-connect",),
+    "codegen": ("e2e-codegen",),
+}
+
 # A `demos/showcase/scenarios/…` YAML path as it appears literally in a Makefile recipe — the same
 # repo-root-relative form `changed_files` and `_LANE_SCENARIO_RE` compare against.
 _MAKEFILE_SCENARIO_RE = re.compile(r"demos/showcase/scenarios/[\w./-]+\.ya?ml")
+# A one-line `NAME := value` assignment, expanded into recipes so a scenario named through a variable
+# (`$(CODEGEN_SCENARIO).yaml`) still reads as a literal path.
+_MAKEFILE_SIMPLE_VAR_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)\s*:?=\s*([\w./-]+)\s*$")
 
 
 def affected_jobs(changed_scenarios: Iterable[str], job_map: dict[str, set[str]]) -> set[str]:
@@ -656,6 +735,11 @@ def _makefile_target_scenarios(makefile_text: str, target: str) -> set[str]:
     bleeds one target's scenarios into another's.
     """
     header_re = re.compile(rf"^{re.escape(target)}\s*:(?!=)")
+    variables = {
+        m.group(1): m.group(2)
+        for line in makefile_text.splitlines()
+        if (m := _MAKEFILE_SIMPLE_VAR_RE.match(line))
+    }
     scenarios: set[str] = set()
     in_recipe = False
     for line in makefile_text.splitlines():
@@ -664,7 +748,10 @@ def _makefile_target_scenarios(makefile_text: str, target: str) -> set[str]:
                 # A tab-then-`#` line is a shell comment `make` never runs, so it names no scenario
                 # the target exercises — skip it, the same as a column-0 comment.
                 if not line.lstrip().startswith("#"):
-                    scenarios.update(_MAKEFILE_SCENARIO_RE.findall(line))
+                    expanded = line
+                    for name, value in variables.items():
+                        expanded = expanded.replace(f"$({name})", value)
+                    scenarios.update(_MAKEFILE_SCENARIO_RE.findall(expanded))
                 continue
             if not line.strip() or line.lstrip().startswith("#"):
                 continue  # blank / comment within or just after the recipe
@@ -674,8 +761,12 @@ def _makefile_target_scenarios(makefile_text: str, target: str) -> set[str]:
     return scenarios
 
 
-def makefile_job_scenarios(makefile_text: str) -> dict[str, set[str]]:
+def makefile_job_scenarios(
+    makefile_text: str, job_targets: dict[str, tuple[str, ...]] | None = None
+) -> dict[str, set[str]]:
     """Map each Makefile-declared job to the scenarios its showcase target runs (BE-0338).
+
+    ``job_targets`` defaults to the iOS showcase map; the Android signals tier passes its own.
 
     Raises:
         ValueError: a mapped job lists no target at all, or any mapped target names no scenario — a
@@ -686,7 +777,7 @@ def makefile_job_scenarios(makefile_text: str) -> dict[str, set[str]]:
             firing the whole lane, the same fail-closed direction ``job_scenario_map`` takes.
     """
     result: dict[str, set[str]] = {}
-    for job, targets in _MAKEFILE_JOB_TARGETS.items():
+    for job, targets in (_MAKEFILE_JOB_TARGETS if job_targets is None else job_targets).items():
         # The one degenerate input the per-target ladder below cannot see: zero targets iterates zero
         # times, so the job would land in the map with an empty scenario set and then be selected by
         # nothing — a silent under-fire, the direction this module exists to avoid.
@@ -704,38 +795,58 @@ def makefile_job_scenarios(makefile_text: str) -> dict[str, set[str]]:
     return result
 
 
-def showcase_makefile_text() -> str | None:
-    """The text of the showcase Makefile, or None when it is absent (BE-0338)."""
+def showcase_makefile_text(lane: str = DEFAULT_LANE) -> str | None:
+    """The text of ``lane``'s showcase Makefile, or None when it is absent (BE-0338)."""
     path = _REPO_ROOT / "demos" / "showcase" / "Makefile"
+    if lane == "android":
+        path = _REPO_ROOT / "demos" / "showcase" / "android" / "Makefile"
     try:
         return path.read_text(encoding="utf-8")
     except OSError:
         return None
 
 
-def lane_workflow_text(lane: str) -> str | None:
-    """The text of ``lane``'s E2E workflow file, or None when it is absent."""
-    path = _REPO_ROOT / ".github" / "workflows" / f"{lane}-e2e.yml"
+def _workflow_file_text(name: str) -> str | None:
     try:
-        return path.read_text(encoding="utf-8")
+        return (_REPO_ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
     except OSError:
         return None
 
 
-def lane_job_scenario_map(lane: str, workflow_text: str) -> dict[str, set[str]]:
-    """The full job-to-scenario map for ``lane`` (BE-0322 + BE-0338).
+def lane_workflow_text(lane: str, tier: str = GATE_TIER) -> str | None:
+    """The text of ``lane``'s ``tier`` workflow file, or None when it is absent."""
+    files = _LANE_WORKFLOWS.get(lane, (f"{lane}-e2e.yml",))
+    index = 1 if tier == SIGNALS_TIER else 0
+    return _workflow_file_text(files[index]) if index < len(files) else None
 
-    The workflow's own ``scenarios:`` declarations (``job_scenario_map``), plus — on the iOS lane
-    only — the scenarios the showcase Makefile declares for ``codegen`` / ``visual`` / ``network`` /
-    ``device-group``,
-    folded in so a change to one of them names its job in ``affected``. Android and web key no jobs on
-    scenarios, so their map is the workflow map unchanged.
+
+def lane_workflow_texts(lane: str) -> list[str] | None:
+    """The text of every workflow file of ``lane``, or None when any of them is absent (BE-0561)."""
+    texts = [_workflow_file_text(name) for name in _LANE_WORKFLOWS.get(lane, (f"{lane}-e2e.yml",))]
+    return [text for text in texts if text is not None] if None not in texts else None
+
+
+def lane_job_scenario_map(lane: str, *workflow_texts: str) -> dict[str, set[str]]:
+    """The full job-to-scenario map for ``lane`` (BE-0322 + BE-0338 + BE-0561).
+
+    Each workflow's own ``scenarios:`` declarations (``job_scenario_map``), merged across the lane's
+    gate and signal files, plus — on the iOS lane only — the scenarios the showcase Makefile declares
+    for ``codegen`` / ``visual`` / ``network`` / ``device-group``, folded in so a change to one of
+    them names its job in ``affected``. Android and web key no jobs on scenarios, so their map is the
+    workflow map unchanged. Each file is scanned on its own, since the scan stops at the first
+    column-0 key after `jobs:` and a concatenation would end at the second file's `name:`.
 
     Raises:
-        ValueError: the workflow YAML, or (on iOS) the showcase Makefile, can't be parsed. The caller
-            falls back to firing the whole lane.
+        ValueError: a workflow YAML, or (on iOS) the showcase Makefile, can't be parsed, or one
+            scenario-keyed job id appears in two files. The caller falls back to firing the whole
+            lane.
     """
-    job_map = job_scenario_map(workflow_text)
+    job_map: dict[str, set[str]] = {}
+    for text in workflow_texts:
+        file_map = job_scenario_map(text)
+        if clash := set(file_map) & set(job_map):
+            raise ValueError(f"scenario-keyed job ids in more than one workflow: {sorted(clash)}")
+        job_map |= file_map
     if lane == DEFAULT_LANE:
         makefile_text = showcase_makefile_text()
         if makefile_text is None:
@@ -755,11 +866,11 @@ def _affected_or_fallback(changed: list[str], lane: str) -> list[str] | None:
     fragment or a scenario no job runs). A lane with no scenario-keyed jobs (Android, web) lands here
     too: its map is empty, so every changed scenario is unattributable and the whole lane fires.
     """
-    text = lane_workflow_text(lane)
-    if text is None:
+    texts = lane_workflow_texts(lane)
+    if texts is None:
         return None
     try:
-        job_map = lane_job_scenario_map(lane, text)
+        job_map = lane_job_scenario_map(lane, *texts)
     except ValueError:
         return None
     scenario_re = _LANE_SCENARIO_RE[lane]
@@ -783,6 +894,14 @@ def changed_files(base: str, head: str) -> list[str]:
     return [line for line in out.stdout.splitlines() if line]
 
 
+def _write_outputs(lines: list[str]) -> None:
+    for line in lines:
+        print(line)
+    if output := os.environ.get("GITHUB_OUTPUT"):
+        with Path(output).open("a", encoding="utf-8") as fh:
+            fh.write("\n".join(lines) + "\n")
+
+
 def _emit(relevant: bool, shared: bool, affected: list[str], pool: bool) -> None:
     """Print the verdict and append it to ``GITHUB_OUTPUT`` when the workflow provides one.
 
@@ -791,50 +910,116 @@ def _emit(relevant: bool, shared: bool, affected: list[str], pool: bool) -> None
     the scenario-keyed jobs a scenario-only change reached; empty unless the change was narrowed),
     plus ``pool`` (the change reached the parallel-run surface, so the two-device job runs — BE-0298).
     """
-    lines = [
-        f"relevant={str(relevant).lower()}",
-        f"shared={str(shared).lower()}",
-        f"affected={json.dumps(affected)}",
-        f"pool={str(pool).lower()}",
-    ]
-    for line in lines:
-        print(line)
-    if output := os.environ.get("GITHUB_OUTPUT"):
-        with Path(output).open("a", encoding="utf-8") as fh:
-            fh.write("\n".join(lines) + "\n")
+    _write_outputs(
+        [
+            f"relevant={str(relevant).lower()}",
+            f"shared={str(shared).lower()}",
+            f"affected={json.dumps(affected)}",
+            f"pool={str(pool).lower()}",
+        ]
+    )
+
+
+def touched_signal_jobs(changed: Iterable[str], lane: str) -> list[str]:
+    """The signal jobs whose own scenarios a change edits (BE-0561).
+
+    Worked out for any change, mixed or shared included, because a signal job runs on a pull request
+    that edits its scenarios whatever else the pull request edits. An unreadable workflow or Makefile
+    selects every signal job, the same over-selection the gate's fallback takes.
+    """
+    changed_scenarios = {p for p in changed if _LANE_SCENARIO_RE[lane].match(p)}
+    if not changed_scenarios:
+        return []
+    texts = lane_workflow_texts(lane)
+    makefile_text = showcase_makefile_text("android") if lane == "android" else ""
+    if texts is None or makefile_text is None:
+        return list(SIGNAL_JOBS[lane])
+    try:
+        job_map = lane_job_scenario_map(lane, *texts)
+        if lane == "android":
+            job_map |= makefile_job_scenarios(makefile_text, _ANDROID_MAKEFILE_JOB_TARGETS)
+    except ValueError:
+        return list(SIGNAL_JOBS[lane])
+    return sorted(affected_jobs(changed_scenarios, job_map) & set(SIGNAL_JOBS[lane]))
+
+
+def signals_workflow_changed(changed: Iterable[str], lane: str) -> bool:
+    """Whether a change edits the signal workflow itself or the selector that reads it (BE-0561)."""
+    pattern = re.compile(
+        r"^(?:" + _LANE_SIGNAL_PATHS[lane].removeprefix("|") + r"|scripts/e2e_changes\.py$)"
+    )
+    return any(pattern.match(path) for path in changed)
+
+
+def select_signal_jobs(changed: list[str] | None, lane: str, labels: Iterable[str]) -> list[str]:
+    """The signal jobs to run for this event (BE-0561).
+
+    Every one when there is no pull request diff (a schedule or a dispatch, ``changed`` None), when
+    the pull request carries the ``e2e-signals`` label, or when it edits the signal workflow or this
+    selector; otherwise the jobs whose scenarios it edits, plus ``pool`` on the parallel-run surface.
+    """
+    every = list(SIGNAL_JOBS[lane])
+    if changed is None or SIGNALS_LABEL in labels or signals_workflow_changed(changed, lane):
+        return every
+    selected = set(touched_signal_jobs(changed, lane))
+    if "pool" in every and touches_pool(changed, lane, SIGNALS_TIER):
+        selected.add("pool")
+    return [job for job in every if job in selected]
+
+
+def _labels_from_env() -> list[str]:
+    raw = os.environ.get("LABELS", "")
+    parsed = json.loads(raw) if raw else None
+    return [label for label in parsed if isinstance(label, str)] if isinstance(parsed, list) else []
+
+
+def _emit_signals(changed: list[str] | None, lane: str) -> None:
+    """The signals tier's extra outputs: ``touched``, ``signals_changed``, and ``signal_jobs``."""
+    _write_outputs(
+        [
+            f"touched={json.dumps(touched_signal_jobs(changed or [], lane))}",
+            f"signals_changed={str(signals_workflow_changed(changed or [], lane)).lower()}",
+            f"signal_jobs={json.dumps(select_signal_jobs(changed, lane, _labels_from_env()))}",
+        ]
+    )
 
 
 def main() -> int:
     lane = os.environ.get("E2E_LANE", DEFAULT_LANE)
+    tier = os.environ.get("E2E_TIER", GATE_TIER)
+    _lane_re(lane, tier)  # fail loudly on a misconfigured lane or tier before touching git
     base = os.environ.get("BASE_SHA", "")
     head = os.environ.get("HEAD_SHA", "")
     if not base:
         # workflow_dispatch: no PR context, so nothing to path-gate against — run the whole lane,
         # the two-device job included (a manual dispatch is how that job is exercised on demand).
         _emit(relevant=True, shared=True, affected=[], pool=True)
+        if tier == SIGNALS_TIER:
+            _emit_signals(None, lane)
         return 0
 
     changed = changed_files(base, head)
-    print(f"Lane: {lane}")
+    print(f"Lane: {lane} ({tier})")
     print("Changed files:")
     for path in changed:
         print(f"  {path}")
 
-    kind = classify_change(changed, lane)
+    kind = classify_change(changed, lane, tier)
     if kind == "none":
         _emit(relevant=False, shared=False, affected=[], pool=False)
-        return 0
-
-    # A scenario-only change narrows to the jobs that declare a changed scenario; anything else — a
-    # shared-code change, or a scenario-only change the workflow can't attribute (`None`) — fires the
-    # whole lane, the safe over-selection.
-    affected = _affected_or_fallback(changed, lane) if kind == "scenario-only" else None
-    _emit(
-        relevant=True,
-        shared=affected is None,
-        affected=affected or [],
-        pool=touches_pool(changed, lane),
-    )
+    else:
+        # A scenario-only change narrows to the jobs that declare a changed scenario; anything else —
+        # a shared-code change, or a scenario-only change the workflows can't attribute (`None`) —
+        # fires the whole lane, the safe over-selection.
+        affected = _affected_or_fallback(changed, lane) if kind == "scenario-only" else None
+        _emit(
+            relevant=True,
+            shared=affected is None,
+            affected=affected or [],
+            pool=touches_pool(changed, lane, tier),
+        )
+    if tier == SIGNALS_TIER:
+        _emit_signals(changed, lane)
     return 0
 
 

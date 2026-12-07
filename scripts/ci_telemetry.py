@@ -36,6 +36,7 @@ configuration change (BE-0517), never a scenario's result. Standard library only
 Usage:
     python3 scripts/ci_telemetry.py summarize --lane ios [--runs runs] [--out DIR]
     python3 scripts/ci_telemetry.py fetch --workflow ios-e2e.yml [--limit 30] [--out DIR]
+    python3 scripts/ci_telemetry.py fetch --workflow ios-e2e-signals.yml [--limit 30] [--out DIR]
     python3 scripts/ci_telemetry.py report DIR [--json]
     python3 scripts/ci_telemetry.py adoption DIR --since 2026-12-01T00:00:00Z [--json]
     python3 scripts/ci_telemetry.py extension DIR --since 2026-12-01T00:00:00Z [--json]
@@ -855,7 +856,8 @@ def _lost_change(record: Mapping[str, Any]) -> bool:
     return isinstance(start, int) and isinstance(end, int) and end < start
 
 
-# The jobs that apply the arm (`.github/workflows/ios-e2e.yml`'s `run` and `actuation`).
+# The jobs that apply the arm: `run` in `.github/workflows/ios-e2e.yml` and `actuation` in
+# `ios-e2e-signals.yml` (BE-0561), so a measurement fetches both workflows.
 _MEASURED_JOBS = re.compile(r"^(run|actuation) \(")
 
 

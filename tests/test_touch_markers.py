@@ -9,7 +9,7 @@ regression, in any app, at any step.
 
 Nothing in the Python gate can run UIKit, so these tests guard the premise rather than the runtime:
 the drawing code must not reach for a view, and the on-device scenario pair that exercises the
-visualization must stay paired. The runtime half is the `golden` job in `.github/workflows/ios-e2e.yml`.
+visualization must stay paired. The runtime half is the `golden` job in `.github/workflows/ios-e2e-signals.yml`.
 """
 
 from __future__ import annotations

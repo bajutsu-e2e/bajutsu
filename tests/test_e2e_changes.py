@@ -10,21 +10,26 @@ whose base branch has moved on isn't charged for files it never touched.
 from __future__ import annotations
 
 import ast
+import json
 import os
 import re
 import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 
 from scripts.e2e_changes import (
+    _ANDROID_MAKEFILE_JOB_TARGETS,
     _LANE_CLAIMED,
     _LANE_PATHS,
     _LANE_SCENARIO_PATHS,
+    _LANE_SIGNAL_PATHS,
     _MAKEFILE_JOB_TARGETS,
     _PERIPHERY_EXCLUSIONS,
     _POOL_PATHS,
     _RUN_PATH,
+    SIGNAL_JOBS,
     _makefile_target_scenarios,
     affected_jobs,
     changed_files,
@@ -35,7 +40,9 @@ from scripts.e2e_changes import (
     lane_workflow_text,
     main,
     makefile_job_scenarios,
+    select_signal_jobs,
     showcase_makefile_text,
+    touched_signal_jobs,
     touches_pool,
 )
 
@@ -217,6 +224,21 @@ def test_the_repl_attach_e2e_script_fires_the_ios_lane_alone() -> None:
 def test_only_e2e_workflow_is_relevant() -> None:
     assert is_relevant([".github/workflows/ios-e2e.yml"]) is True
     assert is_relevant([".github/workflows/ci.yml"]) is False
+
+
+def test_a_signal_workflow_fires_its_own_signals_tier_but_not_the_gate() -> None:
+    # BE-0561: a signal-only edit must not pay for the whole macOS gate, yet it must still run the
+    # signal tier it changed rather than read as irrelevant.
+    for lane in ("ios", "android"):
+        signals = f".github/workflows/{lane}-e2e-signals.yml"
+        gate = f".github/workflows/{lane}-e2e.yml"
+        assert is_relevant([signals], lane) is False, lane
+        assert is_relevant([signals], lane, "signals") is True, lane
+        assert is_relevant([gate], lane, "signals") is True, lane
+        assert classify_change([signals], lane) == "none", lane
+    assert is_relevant([".github/workflows/ios-e2e-signals.yml"], "android", "signals") is False
+    with pytest.raises(ValueError, match="signals"):
+        is_relevant(["demos/web/scenario.yaml"], "web", "signals")
 
 
 def test_showcase_makefile_is_relevant_but_root_makefile_path_form_matters() -> None:
@@ -772,7 +794,12 @@ def test_every_plain_literal_path_in_the_filter_exists() -> None:
     # route. Checking the patterns against the real tree turns that into a `make check` failure on the
     # PR doing the rename.
     checked = 0
-    for label, pattern in [("shared", _RUN_PATH), ("pool", _POOL_PATHS), *_LANE_PATHS.items()]:
+    for label, pattern in [
+        ("shared", _RUN_PATH),
+        ("pool", _POOL_PATHS),
+        *_LANE_PATHS.items(),
+        *_LANE_SIGNAL_PATHS.items(),
+    ]:
         for candidate in _plain_literal_paths(pattern.removeprefix("|")):
             target = _REPO_ROOT / candidate
             if candidate.endswith("/"):
@@ -972,9 +999,12 @@ def test_pool_does_not_fire_on_a_relevant_change_off_that_surface() -> None:
 
 def test_pool_is_conjoined_with_the_lanes_own_relevance() -> None:
     # `_POOL_PATHS` names the Android lane's two-emulator machinery without naming the lane, so the
-    # conjunction with `is_relevant` is what stops another lane's change firing that job.
-    assert touches_pool([".github/workflows/android-e2e.yml"], "android") is True
-    assert touches_pool([".github/workflows/android-e2e.yml"], "ios") is False
+    # conjunction with `is_relevant` is what stops another lane's change firing that job. The job
+    # lives in the signal workflow (BE-0561), which only the signals tier reads.
+    signals = ".github/workflows/android-e2e-signals.yml"
+    assert touches_pool([signals], "android", "signals") is True
+    assert touches_pool([signals], "android") is False
+    assert touches_pool([".github/workflows/android-e2e.yml"], "android") is False
     assert touches_pool(["scripts/android_pool_e2e.sh"], "android") is True
     assert touches_pool(["scripts/android_pool_e2e.sh"], "ios") is False
     assert touches_pool(["demos/showcase/android/Makefile"], "android") is True
@@ -1249,19 +1279,54 @@ def test_every_scenario_path_prefix_is_also_relevant() -> None:
             )
 
 
+def _job_ids(text: str) -> set[str]:
+    return set(yaml.safe_load(text)["jobs"])
+
+
+def _ios_texts() -> tuple[str, str]:
+    gate, signals = lane_workflow_text("ios"), lane_workflow_text("ios", "signals")
+    assert gate is not None
+    assert signals is not None
+    return gate, signals
+
+
 def test_every_scenario_keyed_job_guard_matches_the_map() -> None:
-    # Each scenario-keyed iOS job carries an `if:` guard `contains(fromJSON(...affected...), '<job>')`.
-    # That literal must equal the job id the map is keyed on: a rename that updates the job key but not
-    # its guard (or vice versa) would leave a job whose guard never fires on a scenario-only change.
-    # Pin the guarded-job set equal to the map-key set so such a divergence fails here. The map is the
-    # combined lane map (BE-0338): `codegen` and `visual` declare their scenarios in the showcase
-    # Makefile, so they are keyed via `lane_job_scenario_map`, not `job_scenario_map` alone.
-    text = lane_workflow_text("ios")
-    assert text is not None
+    # Each scenario-keyed iOS gate job carries an `if:` guard `contains(fromJSON(...affected...),
+    # '<job>')`. That literal must equal the job id the map is keyed on: a rename that updates the job
+    # key but not its guard (or vice versa) would leave a job whose guard never fires on a
+    # scenario-only change. Pin the guarded-job set equal to the gate's share of the map so such a
+    # divergence fails here. The map is the combined lane map (BE-0338, BE-0561): it reads both
+    # workflow files, and `codegen` declares its scenarios in the showcase Makefile.
+    gate, signals = _ios_texts()
     guarded = set(
-        re.findall(r"contains\(fromJSON\(needs\.changes\.outputs\.affected\), '([^']+)'\)", text)
+        re.findall(r"contains\(fromJSON\(needs\.changes\.outputs\.affected\), '([^']+)'\)", gate)
     )
-    assert guarded == set(lane_job_scenario_map("ios", text))
+    assert guarded == set(lane_job_scenario_map("ios", gate, signals)) & _job_ids(gate)
+    assert "needs.changes.outputs.affected" not in signals
+
+
+def test_every_signal_job_guards_on_its_own_signal_jobs_slot() -> None:
+    # BE-0561: `signal_jobs` is the one selection every signal job reads. A job whose guard names
+    # another id, or none, never runs on the pull request that edits its scenarios, and a
+    # `SIGNAL_JOBS` entry the workflow lacks would select nothing.
+    for lane, jobs in SIGNAL_JOBS.items():
+        text = lane_workflow_text(lane, "signals")
+        assert text is not None
+        guarded = re.findall(
+            r"contains\(fromJSON\(needs\.changes\.outputs\.signal_jobs\), '([^']+)'\)", text
+        )
+        assert sorted(guarded) == sorted(jobs), lane
+        plumbing = {"changes", "build", "warm-gradle-cache", "report-failures"}
+        assert _job_ids(text) - plumbing == set(jobs), lane
+
+
+def test_no_scenario_keyed_job_id_sits_in_both_workflow_files() -> None:
+    # The two files are scanned apart and merged; a job id in both would merge two jobs' scenarios
+    # under one name, so the lookup refuses it and the caller fires the whole lane.
+    gate, signals = _ios_texts()
+    assert not (set(job_scenario_map(gate)) & set(job_scenario_map(signals)))
+    with pytest.raises(ValueError, match="more than one workflow"):
+        lane_job_scenario_map("ios", _WORKFLOW_SAMPLE, _WORKFLOW_SAMPLE)
 
 
 def test_affected_jobs_intersects_changed_scenarios_with_the_map() -> None:
@@ -1278,13 +1343,16 @@ def test_affected_jobs_intersects_changed_scenarios_with_the_map() -> None:
 
 
 def test_real_ios_workflow_declares_the_scenario_keyed_jobs() -> None:
-    # Pin the map against the real workflow: the scenario-keyed jobs the narrowing acts on, and
+    # Pin the map against the real workflows: the scenario-keyed jobs the narrowing acts on, and
     # smoke.yaml declared by both `run` and `bundled-runner`. A job rename or a scenario move surfaces
-    # here rather than silently mis-narrowing the lane.
-    text = lane_workflow_text("ios")
-    assert text is not None
-    job_map = job_scenario_map(text)
-    assert set(job_map) == {"run", "actuation", "golden", "bundled-runner"}
+    # here rather than silently mis-narrowing the lane. `app-crash` declares its scenario through a
+    # raw `--scenario`, read the same way (BE-0561).
+    gate, signals = _ios_texts()
+    assert set(job_scenario_map(gate)) == {"run", "bundled-runner"}
+    signal_map = job_scenario_map(signals)
+    assert set(signal_map) == {"actuation", "golden", "app-crash"}
+    assert signal_map["app-crash"] == {"demos/showcase/scenarios/app_crash.yaml"}
+    job_map = job_scenario_map(gate) | signal_map
     assert "demos/showcase/scenarios/smoke.yaml" in job_map["run"]
     assert job_map["bundled-runner"] == {"demos/showcase/scenarios/smoke.yaml"}
     # The golden job runs both tree goldens on one warm runner: golden.yaml's Stable rows, and
@@ -1300,7 +1368,7 @@ def test_ios_actuation_job_still_declares_the_paste_consent_scenario() -> None:
     # The same coverage pin, for the same reason (BE-0369): `paste_system_alert.yaml` is the only
     # place `prompt: paste` — and the cross-process paste consent itself — meets a real Simulator,
     # and it sits on the non-gating `actuation` job, where a silent drop shows no red X.
-    text = lane_workflow_text("ios")
+    text = lane_workflow_text("ios", "signals")
     assert text is not None
     declared = job_scenario_map(text)["actuation"]
     assert "demos/showcase/scenarios/paste_system_alert.yaml" in declared, (
@@ -1313,7 +1381,7 @@ def test_ios_actuation_job_still_declares_the_reactive_alert_scenarios() -> None
     # The same coverage pin for the reactive guard: `system_alert_handling.yaml` is the only place a
     # `systemAlertHandling.rules` entry for `tracking` or `paste`, or a `deny` choice, meets a real
     # Simulator, and the non-gating `actuation` job shows no red X if it is dropped.
-    text = lane_workflow_text("ios")
+    text = lane_workflow_text("ios", "signals")
     assert text is not None
     declared = job_scenario_map(text)["actuation"]
     assert "demos/showcase/scenarios/system_alert_handling.yaml" in declared, (
@@ -1328,7 +1396,7 @@ def test_ios_actuation_job_still_declares_the_authoring_scenarios() -> None:
     # place any of them runs against a real Simulator. Dropping one from the workflow would retire that
     # coverage silently — the job is off the `E2E` gate, so nobody is watching a red X. The fast gate
     # cannot run a Simulator, but it can check the wiring.
-    text = lane_workflow_text("ios")
+    text = lane_workflow_text("ios", "signals")
     assert text is not None
     declared = job_scenario_map(text)["actuation"]
     authoring = {
@@ -1346,10 +1414,10 @@ def test_ios_actuation_job_still_declares_the_authoring_scenarios() -> None:
 def test_android_and_web_workflows_have_no_scenario_keyed_jobs() -> None:
     # Neither lane drives the bajutsu-e2e action, so both maps are empty — every scenario-only change
     # on them is unattributable and falls back to the whole fleet (they keep today's behavior).
-    for lane in ("android", "web"):
-        text = lane_workflow_text(lane)
+    for lane, tier in (("android", "gate"), ("android", "signals"), ("web", "gate")):
+        text = lane_workflow_text(lane, tier)
         assert text is not None
-        assert job_scenario_map(text) == {}, lane
+        assert job_scenario_map(text) == {}, (lane, tier)
 
 
 def test_no_ios_declared_scenario_includes_another_declared_scenario() -> None:
@@ -1360,9 +1428,7 @@ def test_no_ios_declared_scenario_includes_another_declared_scenario() -> None:
     # by a job), so the narrowing is safe. Lock that in: if a future author makes one declared
     # scenario `use` another, this fails rather than letting the lane mis-narrow.
     repo_root = Path(__file__).resolve().parent.parent
-    text = lane_workflow_text("ios")
-    assert text is not None
-    declared = set().union(*job_scenario_map(text).values())
+    declared = set().union(*lane_job_scenario_map("ios", *_ios_texts()).values())
     component_ref = re.compile(r"component:\s*([\w./-]+)")
     for scenario in declared:
         scenario_path = repo_root / scenario
@@ -1551,13 +1617,12 @@ def test_lane_job_scenario_map_folds_the_makefile_jobs_on_ios_only() -> None:
     # On iOS the combined map carries the workflow-declared jobs *and* the Makefile-declared
     # `codegen` / `visual` / `network`. On Android / web the Makefile jobs are not folded — they key no
     # jobs on scenarios (BE-0338 is iOS-only), so the combined map equals the (empty) workflow map.
-    ios_text = lane_workflow_text("ios")
-    assert ios_text is not None
-    ios_map = lane_job_scenario_map("ios", ios_text)
+    ios_map = lane_job_scenario_map("ios", *_ios_texts())
     assert set(ios_map) == {
         "run",
         "actuation",
         "golden",
+        "app-crash",
         "bundled-runner",
         "codegen",
         "visual",
@@ -1577,20 +1642,27 @@ def test_lane_job_scenario_map_folds_the_makefile_jobs_on_ios_only() -> None:
         "demos/showcase/scenarios/network_live.yaml",
         "demos/showcase/scenarios/network_echo.yaml",
     }
-    for lane in ("android", "web"):
-        text = lane_workflow_text(lane)
-        assert text is not None
-        assert lane_job_scenario_map(lane, text) == {}, lane
+    android = [lane_workflow_text("android"), lane_workflow_text("android", "signals")]
+    web = lane_workflow_text("web")
+    assert None not in android
+    assert web is not None
+    assert lane_job_scenario_map("android", *[t for t in android if t is not None]) == {}
+    assert lane_job_scenario_map("web", web) == {}
 
 
 def test_the_makefile_declared_jobs_carry_the_scenario_keyed_guard() -> None:
-    # Unit 4 wiring: each of these jobs must guard on its `affected` slot, not fire on bare
-    # `relevant`. A revert of the `if:` (back to `relevant == 'true'`) would silently un-narrow it, so
-    # pin the guard's presence here alongside the map-key match test above.
-    text = lane_workflow_text("ios")
-    assert text is not None
+    # Unit 4 wiring: each of these jobs must guard on its own slot, not fire on bare `relevant`. A
+    # revert of the `if:` (back to `relevant == 'true'`) would silently un-narrow it, so pin the
+    # guard's presence here alongside the map-key match test above. Each job sits in exactly one of
+    # the two files (BE-0561), and the file decides which output it reads.
+    gate, signals = _ios_texts()
     for job in _MAKEFILE_JOB_TARGETS:
-        assert f"contains(fromJSON(needs.changes.outputs.affected), '{job}')" in text, job
+        in_gate, in_signals = job in _job_ids(gate), job in _job_ids(signals)
+        assert in_gate != in_signals, job
+        if in_gate:
+            assert f"contains(fromJSON(needs.changes.outputs.affected), '{job}')" in gate, job
+        else:
+            assert f"contains(fromJSON(needs.changes.outputs.signal_jobs), '{job}')" in signals, job
 
 
 def test_makefile_target_job_map_covers_only_the_makefile_declared_jobs() -> None:
@@ -1613,21 +1685,10 @@ def test_makefile_job_targets_match_the_workflow_make_invocations() -> None:
     # The addition check filters on scenario-bearing recipes via `_makefile_target_scenarios`, so the
     # non-scenario build targets these jobs legitimately invoke (`swiftui-build`, `runner-build`) are
     # ignored rather than forced into the dict.
-    text = lane_workflow_text("ios")
-    assert text is not None
     makefile = showcase_makefile_text()
     assert makefile is not None
-    # Extract a rough "job section" for each job: collect lines from the job's header until the next
-    # same-level (2-space-indented) job header.
-    job_section_re = re.compile(r"^  ([A-Za-z0-9_-]+):\s*(?:#.*)?$")
     make_step_re = re.compile(r"make -C demos/showcase (\S+)")
-    sections: dict[str, list[str]] = {}
-    current_job: str | None = None
-    for line in text.splitlines():
-        if m := job_section_re.match(line):
-            current_job = m.group(1)
-        if current_job is not None:
-            sections.setdefault(current_job, []).append(line)
+    sections = _job_sections(*_ios_texts())
     for job, targets in _MAKEFILE_JOB_TARGETS.items():
         assert job in sections, f"job {job!r} not found in ios-e2e.yml"
         section_text = "\n".join(sections[job])
@@ -1645,6 +1706,69 @@ def test_makefile_job_targets_match_the_workflow_make_invocations() -> None:
                     f"names scenarios, but _MAKEFILE_JOB_TARGETS[{job!r}] omits it — a change to that "
                     f"scenario would not fire {job!r}. Add {invoked!r} to the dict."
                 )
+
+
+def _job_sections(*texts: str) -> dict[str, list[str]]:
+    """A rough "job section" per job: its header's lines until the next 2-space-indented job key."""
+    job_section_re = re.compile(r"^  ([A-Za-z0-9_-]+):\s*(?:#.*)?$")
+    sections: dict[str, list[str]] = {}
+    for text in texts:
+        current_job: str | None = None
+        for line in text.splitlines():
+            if m := job_section_re.match(line):
+                current_job = m.group(1)
+            if current_job is not None:
+                sections.setdefault(current_job, []).append(line)
+    return sections
+
+
+def test_android_makefile_job_targets_match_the_signal_jobs_make_invocations() -> None:
+    # The Android twin of the loop above (BE-0561): each Android signal job that `touched` attributes
+    # through a Makefile target must still run that target, and each target must name a scenario —
+    # an empty or renamed target would leave the job selected by nothing.
+    signals = lane_workflow_text("android", "signals")
+    makefile = showcase_makefile_text("android")
+    assert signals is not None
+    assert makefile is not None
+    sections = _job_sections(signals)
+    for job, targets in _ANDROID_MAKEFILE_JOB_TARGETS.items():
+        section_text = "\n".join(sections[job])
+        for target in targets:
+            assert f"make -C demos/showcase/android {target}" in section_text, (job, target)
+            assert _makefile_target_scenarios(makefile, target), (job, target)
+    assert set(_ANDROID_MAKEFILE_JOB_TARGETS) <= set(SIGNAL_JOBS["android"])
+    # `$(CODEGEN_SCENARIO)` is expanded, so the codegen job is attributed to its literal scenario.
+    assert makefile_job_scenarios(makefile, _ANDROID_MAKEFILE_JOB_TARGETS)["codegen"] == {
+        "demos/showcase/scenarios/codegen_android.yaml"
+    }
+
+
+def test_touched_names_the_signal_jobs_whose_scenarios_change() -> None:
+    nav = "demos/showcase/scenarios/navigation.yaml"
+    golden = "demos/showcase/scenarios/golden/golden.yaml"
+    assert touched_signal_jobs([nav], "ios") == ["actuation"]
+    assert touched_signal_jobs([golden, "bajutsu/common/runner/pipeline.py"], "ios") == ["golden"]
+    assert touched_signal_jobs([golden], "android") == ["golden"]
+    assert touched_signal_jobs(["demos/showcase/scenarios/app_crash.yaml"], "android") == [
+        "app-crash"
+    ]
+    # A gate-only scenario touches no signal job; nightly or the label covers a shared-code change.
+    assert touched_signal_jobs(["demos/showcase/scenarios/smoke.yaml"], "ios") == []
+    assert touched_signal_jobs(["bajutsu/common/runner/pipeline.py"], "ios") == []
+
+
+def test_select_signal_jobs_runs_everything_without_a_diff_under_the_label_or_on_its_own_file() -> (
+    None
+):
+    for lane, every in SIGNAL_JOBS.items():
+        assert select_signal_jobs(None, lane, []) == list(every), lane
+        assert select_signal_jobs(["docs/ci.md"], lane, ["e2e-signals"]) == list(every), lane
+        signals = f".github/workflows/{lane}-e2e-signals.yml"
+        assert select_signal_jobs([signals], lane, []) == list(every), lane
+        assert select_signal_jobs(["scripts/e2e_changes.py"], lane, []) == list(every), lane
+        assert select_signal_jobs(["docs/ci.md"], lane, ["documentation"]) == [], lane
+    # The pool job keeps its own narrower key (BE-0298).
+    assert select_signal_jobs(["scripts/android_pool_e2e.sh"], "android", []) == ["pool"]
 
 
 # --- main() end to end over the real iOS workflow (BE-0322) --------------------------------------
@@ -1818,3 +1942,109 @@ def test_main_narrows_a_visual_scenario_change_to_the_visual_job(
         output.read_text(encoding="utf-8")
         == 'relevant=true\nshared=false\naffected=["visual"]\npool=false\n'
     )
+
+
+def test_main_narrows_an_app_crash_scenario_change_to_its_signal_job(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # app_crash.yaml is read from the signal job's raw `--scenario` (BE-0561), so the gate narrows
+    # it out of every scenario-keyed gate job instead of firing the whole lane.
+    _init_repo(tmp_path, monkeypatch)
+    _commit(tmp_path, "README.md", "seed")
+    _git(tmp_path, "branch", "pr")
+    main_tip = _commit(tmp_path, "main_only.txt", "unrelated on main")
+    _git(tmp_path, "checkout", "-q", "pr")
+    pr_tip = _commit(tmp_path, "demos/showcase/scenarios/app_crash.yaml", "crash edit")
+
+    output = tmp_path / "github_output"
+    monkeypatch.setenv("BASE_SHA", main_tip)
+    monkeypatch.setenv("HEAD_SHA", pr_tip)
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    assert main() == 0
+    assert (
+        output.read_text(encoding="utf-8")
+        == 'relevant=true\nshared=false\naffected=["app-crash"]\npool=false\n'
+    )
+
+
+def _signals_main(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, lane: str, path: str, labels: str
+) -> str:
+    _init_repo(tmp_path, monkeypatch)
+    _commit(tmp_path, "README.md", "seed")
+    _git(tmp_path, "branch", "pr")
+    main_tip = _commit(tmp_path, "main_only.txt", "unrelated on main")
+    _git(tmp_path, "checkout", "-q", "pr")
+    pr_tip = _commit(tmp_path, path, "the pull request's change")
+    output = tmp_path / "github_output"
+    monkeypatch.setenv("E2E_LANE", lane)
+    monkeypatch.setenv("E2E_TIER", "signals")
+    monkeypatch.setenv("BASE_SHA", main_tip)
+    monkeypatch.setenv("HEAD_SHA", pr_tip)
+    monkeypatch.setenv("LABELS", labels)
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    assert main() == 0
+    return output.read_text(encoding="utf-8")
+
+
+def test_main_signals_tier_selects_the_jobs_a_scenario_edit_touches(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    out = _signals_main(
+        tmp_path, monkeypatch, "ios", "demos/showcase/scenarios/navigation.yaml", '["bug"]'
+    )
+    assert out == (
+        'relevant=true\nshared=false\naffected=["actuation"]\npool=false\n'
+        'touched=["actuation"]\nsignals_changed=false\nsignal_jobs=["actuation"]\n'
+    )
+
+
+def test_main_signals_tier_runs_every_job_under_the_label(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    out = _signals_main(tmp_path, monkeypatch, "android", "docs/ci.md", '["e2e-signals"]')
+    assert out.endswith(f"signal_jobs={json.dumps(list(SIGNAL_JOBS['android']))}\n")
+    assert out.startswith("relevant=false\n")
+
+
+def test_main_signals_tier_runs_every_job_when_its_own_file_changes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    out = _signals_main(
+        tmp_path, monkeypatch, "ios", ".github/workflows/ios-e2e-signals.yml", "null"
+    )
+    assert "signals_changed=true\n" in out
+    assert out.endswith(f"signal_jobs={json.dumps(list(SIGNAL_JOBS['ios']))}\n")
+
+
+def test_main_signals_tier_runs_nothing_on_a_shared_code_change(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A shared-code change reaches the signal jobs nightly, not per pull request (BE-0561).
+    out = _signals_main(tmp_path, monkeypatch, "ios", "bajutsu/common/runner/pipeline.py", "[]")
+    assert out.startswith("relevant=true\nshared=true\n")
+    assert out.endswith("touched=[]\nsignals_changed=false\nsignal_jobs=[]\n")
+
+
+def test_main_signals_tier_without_a_diff_runs_every_job(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A schedule or a dispatch carries no pull request, so there is no diff to select by.
+    monkeypatch.delenv("BASE_SHA", raising=False)
+    monkeypatch.delenv("HEAD_SHA", raising=False)
+    monkeypatch.delenv("LABELS", raising=False)
+    monkeypatch.setenv("E2E_LANE", "android")
+    monkeypatch.setenv("E2E_TIER", "signals")
+    output = tmp_path / "github_output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    assert main() == 0
+    assert output.read_text(encoding="utf-8").endswith(
+        f"signal_jobs={json.dumps(list(SIGNAL_JOBS['android']))}\n"
+    )
+
+
+def test_main_raises_on_a_misconfigured_e2e_tier(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("E2E_LANE", "web")
+    monkeypatch.setenv("E2E_TIER", "signals")
+    with pytest.raises(ValueError, match="signals"):
+        main()
