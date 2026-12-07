@@ -9,6 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0565") |
+| Implementing PR | [#2826](https://github.com/bajutsu-e2e/bajutsu/pull/2826) |
 | Topic | Platform support |
 | Related | [BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md), [BE-0076](../BE-0076-web-cross-browser-engines/BE-0076-web-cross-browser-engines.md), [BE-0130](../BE-0130-default-network-secret-redaction/BE-0130-default-network-secret-redaction.md), [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md), [BE-0529](../BE-0529-web-browser-context-auth-injection/BE-0529-web-browser-context-auth-injection.md) |
 <!-- /BE-METADATA -->
@@ -231,16 +232,16 @@ accept the limit and add no such form.
 
 Log:
 
-- Unit 1: measured the CDP `Fetch` handler on three browsers. They were
+- [#2826](https://github.com/bajutsu-e2e/bajutsu/pull/2826) — unit 1: measured the CDP `Fetch` handler on three browsers. They were
   headless Chromium, headed Chromium under Xvfb, and an installed Chrome 158.
   Each scoped the header to the app's origin and kept it off a cross-origin redirect hop. Each held
   a paused request for a whole `time.sleep`. The build environment has no Edge binary. Edge thus
   joins the supported list on its Chromium engine, and the docs call it unmeasured.
-- Units 2–5: added `WebHeaders` and its merge to `subject.context`. Added the engine check in
+- [#2826](https://github.com/bajutsu-e2e/bajutsu/pull/2826) — units 2–5: added `WebHeaders` and its merge to `subject.context`. Added the engine check in
   `WebEnvironment.start` and `RequestHeaderInjector` over a browser-level CDP connection. Added
   `PumpingClock` for the run loop's pauses. Added the manifest's `requestHeaders`, `injectedHeaders`
   on each exchange, and the masked names and command-output values.
-- Unit 6: added unit tests and a `web`-marked test against real Chromium and two loopback origins.
+- [#2826](https://github.com/bajutsu-e2e/bajutsu/pull/2826) — unit 6: added unit tests and a `web`-marked test against real Chromium and two loopback origins.
   Updated the docs in both languages. The real-backend check is that pytest, not a demo scenario.
   The demo's static server cannot echo the headers it receives.
 
