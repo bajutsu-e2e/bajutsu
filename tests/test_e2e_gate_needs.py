@@ -405,3 +405,15 @@ def test_the_ios_signal_workflow_mirrors_the_gates_env() -> None:
     gate = yaml.safe_load((WORKFLOWS / "ios-e2e.yml").read_text(encoding="utf-8"))
     signals = yaml.safe_load((WORKFLOWS / "ios-e2e-signals.yml").read_text(encoding="utf-8"))
     assert gate["env"] == signals["env"]
+
+
+def test_the_android_conformance_contract_covers_every_api_level_once() -> None:
+    """The gate runs API 34 and the signal job the older levels (BE-0537, BE-0561)."""
+    gate = _jobs("android")["conformance"]
+    older = _signal_jobs("android")["conformance-older-api"]
+    assert "strategy" not in gate
+    assert gate["name"] == "conformance (adb, api 34)"
+    levels = older["strategy"]["matrix"]["api-level"]
+    env = yaml.safe_load((WORKFLOWS / "android-e2e.yml").read_text(encoding="utf-8"))["env"]
+    assert sorted([env["ANDROID_API_LEVEL"], *levels], reverse=True) == [34, 33, 32]
+    assert older["strategy"]["fail-fast"] is False

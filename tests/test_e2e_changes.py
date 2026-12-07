@@ -20,6 +20,7 @@ import pytest
 import yaml
 
 from scripts.e2e_changes import (
+    _ADB_CORE_PATHS,
     _ANDROID_MAKEFILE_JOB_TARGETS,
     _LANE_CLAIMED,
     _LANE_PATHS,
@@ -43,6 +44,7 @@ from scripts.e2e_changes import (
     select_signal_jobs,
     showcase_makefile_text,
     touched_signal_jobs,
+    touches_adb_core,
     touches_pool,
 )
 
@@ -797,6 +799,7 @@ def test_every_plain_literal_path_in_the_filter_exists() -> None:
     for label, pattern in [
         ("shared", _RUN_PATH),
         ("pool", _POOL_PATHS),
+        ("adb core", _ADB_CORE_PATHS),
         *_LANE_PATHS.items(),
         *_LANE_SIGNAL_PATHS.items(),
     ]:
@@ -1771,6 +1774,38 @@ def test_select_signal_jobs_runs_everything_without_a_diff_under_the_label_or_on
     assert select_signal_jobs(["scripts/android_pool_e2e.sh"], "android", []) == ["pool"]
 
 
+@pytest.mark.parametrize(
+    "path",
+    [
+        "bajutsu/common/drivers/adb/driver.py",
+        "bajutsu/common/drivers/coordinate_tree.py",
+        "bajutsu/common/backend_cli/adb_resident/client.py",
+        "bajutsu/common/platform_lifecycle/environments/android/boot.py",
+        "BajutsuAndroidUIAutomatorServer/server/src/main/Traversal.kt",
+        "tests/driver_conformance.py",
+        "tests/test_driver_conformance_ondevice_android.py",
+    ],
+)
+def test_an_adb_core_change_selects_the_older_api_conformance_job(path: str) -> None:
+    # The gate runs the contract on API 34 alone, and the traversal writer branches below it
+    # (BE-0537), so an edit there also runs the older levels (BE-0561).
+    assert touches_adb_core([path])
+    assert "conformance-older-api" in select_signal_jobs([path], "android", [])
+
+
+def test_a_change_outside_the_adb_core_leaves_the_older_api_conformance_job_to_nightly() -> None:
+    for path in (
+        "bajutsu/common/drivers/xcuitest/driver.py",
+        "demos/showcase/scenarios/smoke.yaml",
+    ):
+        assert not touches_adb_core([path])
+        assert "conformance-older-api" not in select_signal_jobs([path], "android", [])
+    # The iOS lane has no such job, so the same edit selects nothing there.
+    assert "conformance-older-api" not in select_signal_jobs(
+        ["bajutsu/common/drivers/adb/driver.py"], "ios", []
+    )
+
+
 # --- main() end to end over the real iOS workflow (BE-0322) --------------------------------------
 
 
@@ -1995,7 +2030,7 @@ def test_main_signals_tier_selects_the_jobs_a_scenario_edit_touches(
     )
     assert out == (
         'relevant=true\nshared=false\naffected=["actuation"]\npool=false\n'
-        'touched=["actuation"]\nsignals_changed=false\nsignal_jobs=["actuation"]\n'
+        'touched=["actuation"]\nsignals_changed=false\nadb_core=false\nsignal_jobs=["actuation"]\n'
     )
 
 
@@ -2023,7 +2058,7 @@ def test_main_signals_tier_runs_nothing_on_a_shared_code_change(
     # A shared-code change reaches the signal jobs nightly, not per pull request (BE-0561).
     out = _signals_main(tmp_path, monkeypatch, "ios", "bajutsu/common/runner/pipeline.py", "[]")
     assert out.startswith("relevant=true\nshared=true\n")
-    assert out.endswith("touched=[]\nsignals_changed=false\nsignal_jobs=[]\n")
+    assert out.endswith("touched=[]\nsignals_changed=false\nadb_core=false\nsignal_jobs=[]\n")
 
 
 def test_main_signals_tier_without_a_diff_runs_every_job(

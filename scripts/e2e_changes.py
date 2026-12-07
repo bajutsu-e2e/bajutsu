@@ -428,6 +428,22 @@ _POOL_PATHS = (
 
 _POOL_RE = re.compile(r"^(?:" + _POOL_PATHS + r")")
 
+# The adb read and actuation core whose behavior branches on the device's API level: the traversal
+# writer in the resident server differs below 33, at 33, and from 34 (BE-0537). The gate runs the
+# conformance contract on API 34 alone, so a change here also selects `conformance-older-api`, the
+# signal job that runs it on the older levels (BE-0561). Over-selects by directory.
+_ADB_CORE_PATHS = (
+    r"bajutsu/common/drivers/adb/"
+    r"|bajutsu/common/drivers/coordinate_tree\.py$"
+    r"|bajutsu/common/backend_cli/adb_resident/"
+    r"|bajutsu/common/platform_lifecycle/environments/android/"
+    r"|BajutsuAndroidUIAutomatorServer/"
+    r"|tests/driver_conformance\.py$"
+    r"|tests/test_driver_conformance_ondevice_android\.py$"
+)
+
+_ADB_CORE_RE = re.compile(r"^(?:" + _ADB_CORE_PATHS + r")")
+
 # Each on-device lane splits into a gate workflow and a signal workflow (BE-0561). The signal file
 # belongs to the signals tier alone: naming it in the shared lane fragment would make a signal-only
 # edit fire the whole gate.
@@ -471,6 +487,7 @@ SIGNAL_JOBS: dict[str, tuple[str, ...]] = {
         "visual",
         "codegen",
         "pool",
+        "conformance-older-api",
     ),
 }
 
@@ -951,12 +968,18 @@ def signals_workflow_changed(changed: Iterable[str], lane: str) -> bool:
     return any(pattern.match(path) for path in changed)
 
 
+def touches_adb_core(paths: Iterable[str]) -> bool:
+    """Whether a change reaches the adb core whose behavior differs by API level (BE-0537)."""
+    return any(_ADB_CORE_RE.match(path) for path in paths)
+
+
 def select_signal_jobs(changed: list[str] | None, lane: str, labels: Iterable[str]) -> list[str]:
     """The signal jobs to run for this event (BE-0561).
 
     Every one when there is no pull request diff (a schedule or a dispatch, ``changed`` None), when
     the pull request carries the ``e2e-signals`` label, or when it edits the signal workflow or this
-    selector; otherwise the jobs whose scenarios it edits, plus ``pool`` on the parallel-run surface.
+    selector; otherwise the jobs whose scenarios it edits, plus ``pool`` on the parallel-run surface
+    and ``conformance-older-api`` on the API-level-dependent adb core.
     """
     every = list(SIGNAL_JOBS[lane])
     if changed is None or SIGNALS_LABEL in labels or signals_workflow_changed(changed, lane):
@@ -964,6 +987,8 @@ def select_signal_jobs(changed: list[str] | None, lane: str, labels: Iterable[st
     selected = set(touched_signal_jobs(changed, lane))
     if "pool" in every and touches_pool(changed, lane, SIGNALS_TIER):
         selected.add("pool")
+    if "conformance-older-api" in every and touches_adb_core(changed):
+        selected.add("conformance-older-api")
     return [job for job in every if job in selected]
 
 
@@ -974,11 +999,12 @@ def _labels_from_env() -> list[str]:
 
 
 def _emit_signals(changed: list[str] | None, lane: str) -> None:
-    """The signals tier's extra outputs: ``touched``, ``signals_changed``, and ``signal_jobs``."""
+    """The signals tier's extra outputs: ``touched``, ``signals_changed``, ``adb_core``, and ``signal_jobs``."""
     _write_outputs(
         [
             f"touched={json.dumps(touched_signal_jobs(changed or [], lane))}",
             f"signals_changed={str(signals_workflow_changed(changed or [], lane)).lower()}",
+            f"adb_core={str(touches_adb_core(changed or [])).lower()}",
             f"signal_jobs={json.dumps(select_signal_jobs(changed, lane, _labels_from_env()))}",
         ]
     )
