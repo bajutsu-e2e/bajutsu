@@ -23,6 +23,7 @@ TEMPLATE_KEYS: tuple[str, ...] = (*TARGET_KEYS, "extends")
 REBASED_PATHS: tuple[tuple[str, ...], ...] = (
     ("subject", "path"),
     ("subject", "sourceRoot"),
+    ("subject", "context", "storageState"),
     ("runsOn", "ios", "seedPhotos"),
     ("runsOn", "android", "seedPhotos"),
     ("driver", "runner", "testRunner"),

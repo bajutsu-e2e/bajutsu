@@ -124,7 +124,7 @@ def test_defaults_are_what_an_omitted_block_means() -> None:
             "subject",
             {"id": "x", "url": "u"},
             "subject.id",
-            "startWhen, idNamespaces, url, version, launch",
+            "startWhen, idNamespaces, url, version, launch, context",
         ),
         # a nested unknown key lists the nested block's fields
         (

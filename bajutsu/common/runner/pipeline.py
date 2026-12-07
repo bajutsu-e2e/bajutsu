@@ -117,6 +117,7 @@ from bajutsu.common.runner.recovery import (
 from bajutsu.common.runner.sandbox import SandboxRuntime
 from bajutsu.common.runner.scenario_hooks import driven_targets, nested, own_phases
 from bajutsu.common.runner.types import AlertGuardFor, Lease, LeaseFn, TargetPool
+from bajutsu.common.runner.web_context_tokens import resolve_context_tokens
 from bajutsu.common.scenario import (
     CleanupRule,
     Interrupt,
@@ -508,7 +509,9 @@ class _ScenarioRunner:
             ]
         return ignored
 
-    def _lease_targets(self, s: Scenario, launch_scenario: Scenario) -> dict[str, Lease]:
+    def _lease_targets(
+        self, s: Scenario, launch_scenario: Scenario, bindings: Mapping[str, str] | None = None
+    ) -> dict[str, Lease]:
         """One live lease per target *s* declares, brought up before its first step runs.
 
         Pools are acquired in one fixed order — the pool's own actuator, then the target name —
@@ -537,10 +540,14 @@ class _ScenarioRunner:
             for group in sorted(groups, key=lambda g: (self.targets[g[0]].actuator, g[0])):
                 anchor, *joining = reversed(group)
                 pool = self.targets[anchor]
-                lease = pool.lease(pool.eff, launch_scenario)
+                eff, launch = resolve_context_tokens(pool.eff, launch_scenario, bindings)
+                lease = pool.lease(eff, launch)
                 held[anchor] = lease
                 for name in joining:
-                    held[name] = _join(lease, name, self.targets[name].eff, launch_scenario)
+                    member_eff, member_launch = resolve_context_tokens(
+                        self.targets[name].eff, launch_scenario, bindings
+                    )
+                    held[name] = _join(lease, name, member_eff, member_launch)
         except BaseException:
             _release_all(held)
             raise
@@ -1158,7 +1165,7 @@ class _ScenarioRunner:
                 # the retry leases afresh — a cold respawn, since the pool drops the dead warm runner.
                 try:
                     try:
-                        lz, others = self._lease_set(s, retry_scenario)
+                        lz, others = self._lease_set(s, retry_scenario, hook_outputs)
                     except device_errors.DeviceError as exc:
                         # A failed forced-erase prep (`simctl.DeviceError`/`adb.DeviceError`, e.g. the
                         # device rejected `erase`/`shutdown`/`boot`) is not a `BackendCrashError`, so it
@@ -1199,7 +1206,7 @@ class _ScenarioRunner:
                             s.name,
                             exc,
                         )
-                        lz, others = self._lease_set(s, s)
+                        lz, others = self._lease_set(s, s, hook_outputs)
                     if self.trace_driver:
                         # BE-0415: wraps the `Lease` this attempt just returned, not anything inside
                         # `pool.py` — `device_pool`'s warm-driver cache stores the raw driver
@@ -1505,7 +1512,9 @@ class _ScenarioRunner:
             return ""
         return f"; the app's own crash report is in {directory}"
 
-    def _lease_set(self, s: Scenario, launch_scenario: Scenario) -> tuple[Lease, dict[str, Lease]]:
+    def _lease_set(
+        self, s: Scenario, launch_scenario: Scenario, hook_outputs: HookOutputs | None = None
+    ) -> tuple[Lease, dict[str, Lease]]:
         """The scenario's primary lease and, for a self-declaring scenario, every other one.
 
         A scenario declaring no targets leases exactly as it did before BE-0428. One that declares
@@ -1514,9 +1523,14 @@ class _ScenarioRunner:
         driver the report attributes the run to and whose lease the crash-recovery loop judges.
         """
         routed = self._routed(s)
+        # A web context block holds tokens that name a secret or a hook output (BE-0529); they are
+        # substituted into the lease's own copies, so the recorded scenario keeps the token. One rule
+        # serves the single-target and the multi-target path.
+        bindings = self._bindings_with_hooks(hook_outputs)
         if not routed:
-            return self.lease(self.eff, launch_scenario), {}
-        held = self._lease_targets(s, launch_scenario)
+            eff, launch = resolve_context_tokens(self.eff, launch_scenario, bindings)
+            return self.lease(eff, launch), {}
+        held = self._lease_targets(s, launch_scenario, bindings)
         primary = held.pop(routed[0])
         return primary, held
 

@@ -26,10 +26,12 @@ from bajutsu.common.drivers.dom import (
     parse_dom_with_attributes,
 )
 from bajutsu.common.evidence import intervals
+from bajutsu.common.scenario.models.web_context import WebContext
 
 from . import _full_page
 from ._frame_scope import _FrameScope
 from ._functions import (
+    _add_cookies,
     _device_context_kwargs,
     _id_args,
     _iframe_elements,
@@ -44,6 +46,7 @@ from ._functions import (
     _rotate_point,
     _size_context_kwargs,
     _start_browser,
+    _storage_state_kwargs,
     _wedge_guard,
     attribute_query_script,
     css_attribute_script,
@@ -224,8 +227,12 @@ class PlaywrightDriver:
         page: _Page | None = None,
         starter: Starter | None = None,
         record_video_dir: Path | None = None,
+        web_context: WebContext | None = None,
     ) -> None:
         self._base_url = base_url
+        # The cookies and storage state every context starts from (BE-0529), kept so a reset or a
+        # relaunch re-applies them: a fresh context keeps the identity of the one it replaces.
+        self._web_context = web_context
         # Kept so a wedged browser can be relaunched in place (BE-0077): the same starter + headless
         # mode build the replacement process. An explicit `starter` (the test seam) wins; otherwise
         # build one for the requested engine so relaunch() rebuilds the *same* engine (BE-0076) and
@@ -245,7 +252,7 @@ class PlaywrightDriver:
         self._starter = (
             starter
             if starter is not None
-            else _start_browser(browser, device_mode, viewport, device_scale_factor)
+            else _start_browser(browser, device_mode, viewport, device_scale_factor, web_context)
         )
         # When set, contexts are created with Playwright's record_video_dir so the whole scenario is
         # filmed (BE-0054); the `video` interval finalizes and collects it. None = no recording.
@@ -299,10 +306,13 @@ class PlaywrightDriver:
             "reduced_motion": "reduce",
             **self._resolved_device_kwargs(),
             **self._size_kwargs,
+            **_storage_state_kwargs(self._web_context),
         }
         if self._record_video_dir:
             kwargs["record_video_dir"] = str(self._record_video_dir)
-        return self._browser.new_context(**kwargs)
+        context = self._browser.new_context(**kwargs)
+        _add_cookies(context, self._web_context)
+        return context
 
     def _resolved_device_kwargs(self) -> dict[str, Any]:
         """The device descriptor for the current mode (BE-0228), resolved once against the live pw.

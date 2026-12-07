@@ -13,12 +13,14 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Literal
+from urllib.parse import urlsplit
 
-from bajutsu.common.config.effective import AndroidConfig, Effective, IosConfig
+from bajutsu.common.config.effective import AndroidConfig, Effective, IosConfig, WebConfig
 from bajutsu.common.config.schema.platform import accepts_field, schema_for
 from bajutsu.common.devices.runs import condition_path
 from bajutsu.common.devices.version import VersionSpec
 from bajutsu.common.scenario import Preconditions
+from bajutsu.common.scenario.models.web_context import WebContext, merge_web_context
 
 
 @dataclass(frozen=True)
@@ -39,6 +41,8 @@ class ResolvedPreconditions:
     # `AndroidConfig.locale` on Android).
     locale: str | None = None
     seed_photos: list[str] = field(default_factory=list)
+    # The web context's cookies and storage state with the scenario's laid over the target's (BE-0529).
+    web_context: WebContext | None = None
 
     @property
     def erase(self) -> bool:
@@ -87,6 +91,32 @@ def resolve_preconditions(
         deeplink=pre.subject.launch.deeplink or eff.deeplink,
         locale=locale or None,
         seed_photos=seed if seed is not None else list(eff.seed_photos),
+        web_context=_web_context(eff, pre),
+    )
+
+
+def _web_context(eff: Effective, pre: Preconditions) -> WebContext | None:
+    """The web context the run starts from: the target's block with the scenario's laid over it."""
+    cfg = eff.platform_config
+    if not isinstance(cfg, WebConfig):
+        return None
+    host = (urlsplit(cfg.base_url or "").hostname or "").lower()
+    merged = merge_web_context(
+        cfg.context,
+        pre.subject.context,
+        default_domain=host,
+        dropped="context" in pre.subject.model_fields_set and pre.subject.context is None,
+    )
+    if merged is None:
+        return None
+    # Playwright's `add_cookies` refuses a cookie with neither a `domain`/`path` pair nor a `url`,
+    # so the documented default lands on the cookie itself, not only on its merge key.
+    return merged.model_copy(
+        update={
+            "cookies": [
+                c if c.domain else c.model_copy(update={"domain": host}) for c in merged.cookies
+            ]
+        }
     )
 
 
@@ -119,6 +149,7 @@ def _subject_fields(pre: Preconditions) -> list[tuple[str, ...]]:
         (("launch", "env"), bool(launch.env)),
         (("launch", "args"), bool(launch.args)),
         (("launch", "deeplink"), launch.deeplink is not None),
+        (("context",), "context" in pre.subject.model_fields_set),
     ]
     return [path for path, written in candidates if written]
 

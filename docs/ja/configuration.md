@@ -418,6 +418,33 @@ runsOn:
 
 ベースライン画像は 1 つのサイズを記録します。そのため、別のサイズで比べた `visual` アサーションはサイズの不一致を報告します。サイズを決めたターゲットがほかのターゲットと同じシナリオを実行するなら、専用の `paths.baselines` を設定します。ここでいうサイズを決めたターゲットとは、`viewport` か `emulate` のプリセットを指定したものです。
 
+
+#### Web のサインイン状態
+
+web ターゲットの `subject.context` ブロックを書くと、シナリオにログイン手順がなくても、ブラウザコンテキストがサインイン済みの状態で始まります（BE-0529）。ブロックには、Cookie と Playwright のストレージステートファイルのどちらか、または両方を書きます。
+
+```yaml
+subject:
+  url: http://127.0.0.1:8787/
+  context:
+    storageState: auth/state.json        # スイート内の Playwright ストレージステートファイル
+    cookies:
+      - name: session
+        value: "${secrets.session_token}"  # 認証情報は直書きせず、シークレットかフックの出力を使う
+        httpOnly: true
+        sameSite: Lax
+```
+
+Cookie には `name`、`value`、`domain`、`path`、`secure`、`httpOnly`、`sameSite`、`expires` を書けます。`domain` のデフォルトは `subject.url` のホスト、`path` のデフォルトは `/` です。列挙した Cookie は、ステートファイルの Cookie に重なります。
+
+値には `${secrets.<name>}` や `${hooks.<name>.<key>}` を書けます。ランナーは、フックのコマンドが終わった後、ブラウザを起動する前に値を置き換えます。記録されるシナリオには、トークンがそのまま残ります。ランナーが値を用意していないトークンは、最初のステップの前にシナリオを失敗させます。
+
+`storageState` のパスは文字列そのままで、`${...}` のトークンは書けません。相対パスは、設定ファイルのあるディレクトリを基準に解決します。解決したファイルは、そのディレクトリの内側になければなりません。コンテキストのリセットとブラウザの再起動でも、同じブロックを再び適用します。
+
+シナリオは `preconditions.subject.context` に同じブロックを書けます。Cookie は、ターゲットのものと `name`、`domain`、`path` で統合し、シナリオのエントリが優先されます。シナリオの `storageState` は、ターゲットのものを置き換えます。`context: null` と書くと、ターゲットのブロックを捨てます。web 以外のターゲットがブロックを宣言すると、読み込み時に失敗します。
+
+今回の変更が適用するのは、Cookie とストレージステートです。リクエストヘッダーにはリダイレクトに耐えるスコープが必要なので、別のアイテムで扱います。
+
 #### Android アプリの言語
 
 `runsOn.android.locale` は、テスト対象アプリの言語を設定します（BE-0478）。書き方は `runsOn.ios.locale` と同じで、`ja_JP` のように書きます。run はこの値を Best Current Practice 47（BCP 47）の言語タグ（`ja-JP`）に変換します。起動のたびに、run は `cmd locale set-app-locales` でタグを設定し、読み戻します。読み戻した値が違えば起動は失敗し、パッケージ名と言語を示します。
