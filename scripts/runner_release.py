@@ -62,7 +62,12 @@ Gh = Callable[[list[str]], str]
 
 
 def _gh(args: list[str]) -> str:
-    return gh_cli.run(args, capture=True)
+    try:
+        return gh_cli.run(args, capture=True)
+    except subprocess.CalledProcessError as exc:
+        # The traceback alone says only "exit status 1", never gh's reason.
+        print(exc.stderr, file=sys.stderr, end="")
+        raise
 
 
 def _output(args: list[str], cwd: Path = ROOT) -> str:
@@ -248,11 +253,15 @@ def release_notes(entries: dict[str, dict[str, Any]], built: dict[str, bool]) ->
 
 
 def publish(out: Path, tag: str, target: str, gh: Gh = _gh) -> None:
-    """Create the release, leaving an existing one with this tag untouched."""
-    listed = json.loads(gh(["release", "list", "--limit", "100", "--json", "tagName"]))
-    if any(release["tagName"] == tag for release in listed):
+    """Create the release, leaving a published one with this tag untouched."""
+    listed = json.loads(gh(["release", "list", "--limit", "100", "--json", "tagName,isDraft"]))
+    existing = [release for release in listed if release["tagName"] == tag]
+    if any(not release["isDraft"] for release in existing):
         print(f"{tag} is already published; leaving it as it is")
         return
+    if existing:
+        # `release create` drafts, uploads, then publishes: an interrupted run leaves the draft.
+        gh(["release", "delete", tag, "--yes"])
     assets = sorted(str(path) for path in (out / "assets").iterdir())
     gh(
         [

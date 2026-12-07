@@ -409,7 +409,7 @@ sheet/cover のフロー（`components`、`modals`）も、このレーンに限
 
 ### `runner-release.yml`：ビルド済みランナーのリリース
 
-この workflow は、デバイス上で動くビルド済みランナーを 1 つの GitHub Release で公開します（BE-0563）。ランナーのソースに触れる `main` への push で動きます。手動（`workflow_dispatch`）でも実行でき、`rebuild` の入力で指定したプラットフォームを強制的にビルドします。
+この workflow は、デバイス上で動くビルド済みランナーを 1 つの GitHub Release で公開します（BE-0563）。ランナーのソースに触れる `main` への push で動きます。手動（`workflow_dispatch`）でも実行でき、`rebuild` の入力で指定したプラットフォームを強制的にビルドします。待機中の実行は、新しい実行に置き換わります。手動実行が push に置き換えられた場合は、もう一度実行してください。
 
 | ジョブ | マシン | 内容 |
 |---|---|---|

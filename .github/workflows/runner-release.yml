@@ -35,9 +35,10 @@ permissions:
   contents: read
 
 # One group, so each run reads a finished previous release. GitHub keeps one waiting run and replaces
-# it with a newer one, whose commit contains the earlier change.
+# it with a newer one, whose commit contains the earlier change. A dispatch from another branch gets a
+# group of its own: its jobs all skip, and it must not replace a waiting run on main.
 concurrency:
-  group: runner-release
+  group: runner-release-${{ github.ref == 'refs/heads/main' && 'main' || github.run_id }}
   cancel-in-progress: false
 
 jobs:

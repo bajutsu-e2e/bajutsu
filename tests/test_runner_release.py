@@ -104,18 +104,27 @@ class _Releases:
     def __init__(self, releases: dict[str, dict[str, bytes]] | None = None) -> None:
         self.releases = releases or {}
         self.created: list[list[str]] = []
+        self.drafts: set[str] = set()
+        self.deleted: list[str] = []
 
     def __call__(self, args: list[str]) -> str:
         verb = args[1]
         if verb == "list":
             return json.dumps(
                 [
-                    {"tagName": tag, "isDraft": False, "publishedAt": f"2026-01-{n:02}"}
+                    {
+                        "tagName": tag,
+                        "isDraft": tag in self.drafts,
+                        "publishedAt": f"2026-01-{n:02}",
+                    }
                     for n, tag in enumerate(self.releases, start=1)
                 ]
             )
         if verb == "create":
             self.created.append(args)
+            return ""
+        if verb == "delete":
+            self.deleted.append(args[2])
             return ""
         tag, pattern, out = args[2], args[4], Path(args[6])
         found = {
@@ -260,6 +269,28 @@ def test_publish_leaves_an_existing_tag_alone(tmp_path: Path) -> None:
     gh = _Releases({"runner-x-1": {}})
     release.publish(tmp_path, "runner-x-1", "sha", gh=gh)
     assert gh.created == []
+    assert gh.deleted == []
+
+
+def test_publish_replaces_a_draft_an_interrupted_run_left(tmp_path: Path) -> None:
+    _, out = _assemble(tmp_path, ios=True, android=True)
+    gh = _Releases({"runner-x-1": {}})
+    gh.drafts.add("runner-x-1")
+    release.publish(out, "runner-x-1", "sha", gh=gh)
+    assert gh.deleted == ["runner-x-1"]
+    assert len(gh.created) == 1
+
+
+def test_a_gh_failure_shows_the_reason_gh_gave(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def refuse(args: list[str], **_: Any) -> str:
+        raise subprocess.CalledProcessError(1, args, stderr="HTTP 403: not allowed\n")
+
+    monkeypatch.setattr("scripts.runner_release.gh_cli.run", refuse)
+    with pytest.raises(subprocess.CalledProcessError):
+        release.newest_release()
+    assert "HTTP 403" in capsys.readouterr().err
 
 
 # --- names and entries ---
