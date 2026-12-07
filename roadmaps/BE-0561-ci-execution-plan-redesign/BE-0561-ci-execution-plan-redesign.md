@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0561](BE-0561-ci-execution-plan-redesign.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0561") |
 | Topic | CI / build infrastructure |
 | Related | [BE-0517](../BE-0517-ios-ci-simulator-service-reduction/BE-0517-ios-ci-simulator-service-reduction.md), [BE-0282](../BE-0282-real-backend-network-coverage/BE-0282-real-backend-network-coverage.md), [BE-0305](../BE-0305-driver-resilience-fault-injection/BE-0305-driver-resilience-fault-injection.md) |
@@ -111,6 +111,11 @@ BE-0282 promoted a job after 50 runs in a row passed. A nightly cadence alone wo
 report in unit 7 counts runs per job across all four triggers. History then builds up from pull
 request runs and dispatches too.
 
+A signal job gates nothing, so a failure needs its own way to reach a person. A nightly run, or a
+dispatch on `main`, ends with a job that keeps one GitHub Issue per platform. A failure opens the
+Issue or comments on it. A run where every signal job passes closes it.
+[Signal job failures](../../docs/ai-development.md#signal-job-failures) says how to respond.
+
 ### 3. Harden the status jobs
 
 Each status job (`E2E (iOS)` and `E2E (android)`) fails on `failure` or `cancelled` today. A
@@ -188,17 +193,24 @@ starts in the signal tier. Promotion to the gate states the slot minutes it adds
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Make CodeQL on `main` cheap and keep a weekly baseline
-- [ ] Split each on-device workflow into a gate tier and a signal tier
-- [ ] Harden the status jobs
-- [ ] Reuse the build artifact in the iOS signal jobs
-- [ ] Run one Android API level per pull request
-- [ ] Take the Gradle warm-up off the pull request critical path
-- [ ] Shard Android `smoke` and report queue time
+- [x] Make CodeQL on `main` cheap and keep a weekly baseline
+- [x] Split each on-device workflow into a gate tier and a signal tier
+- [x] Harden the status jobs
+- [x] Reuse the build artifact in the iOS signal jobs
+- [x] Run one Android API level per pull request
+- [x] Take the Gradle warm-up off the pull request critical path
+- [x] Shard Android `smoke` and report queue time
 
 Log:
 
 - 2026-12-06: proposed after measuring queue wait and job time on the 150 most recent runs.
+- 2026-12-07: implemented all seven units, plus the signal failure Issue under unit 2. Where the
+  code differed from the design: a status job allows `skipped` when the job's own condition is
+  false, because iOS narrows by scenario even on a relevant change. The iOS signal jobs reuse the
+  build through a `PREBUILT=1` Makefile switch. The Gradle change moves only the cache writer,
+  since pull request jobs already read without writing. The signal workflow file counts as
+  relevant to the signal tier alone, so editing it does not run the gate. The queue-time targets
+  remain to be measured with `scripts/ci_queue_report.py` after the merge.
 
 ## References
 
