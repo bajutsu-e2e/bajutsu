@@ -321,8 +321,8 @@ targets:
 
 | プラットフォーム | 条件 |
 |---|---|
-| iOS | `ios.model`、`ios.os`、`ios.family` と、`ios.kind` に書いたリスト |
-| Android | `android.avd`、`android.apiLevel` と、`android.kind` に書いたリスト |
+| iOS | `ios.model`、`ios.os`、`ios.family` と、`ios.kind` に書いたリストか `any` |
+| Android | `android.avd`、`android.apiLevel` と、`android.kind` に書いたリストか `any` |
 | Web | `browser.version` と、`browser.kind` に書いたリスト |
 
 `model` と `avd` に書いたリストも条件になります。バージョンの範囲は npm の [node-semver の範囲の文法](https://github.com/npm/node-semver#ranges)で書きます（`">=17 <19"` など）。形が誤った範囲は、ローダが拒否します。YAML は `18.10` を `18.1` として読むので、小数のバージョンは引用符で囲みます。

@@ -1675,11 +1675,11 @@ Linux の web ワーカーに渡って失敗しかねません。その失敗は
   実機のファミリーも広告し続けます。そこへ振り分けられたジョブは、キューに残るのではなく、実行がデバイスを
   操作する時点で失敗します。
 - **run のジョブは、ルート上でステップと設定が必要とするものも要求します（[BE-0467](../../roadmaps/BE-0467-environment-specific-settings/BE-0467-environment-specific-settings-ja.md)）。**
-  各ターゲットは環境ルートに解決されます。ルートは `ios-simulator`、`ios-device`、`ios-live`（WebDriver の
-  エンドポイント）、`android-emulator`、`android-device`、`web` のいずれかです。iOS のルートは対応する
+  各ターゲットは環境ルートに解決されます。ルートは `ios-simulator`、`ios-managed-simulator`（Device Farm の managed Simulator）、
+  `ios-device`、`ios-live`（WebDriver のエンドポイント）、`android-emulator`、`android-device`、`web` のいずれかです。iOS のルートは対応する
   設定が異なるので、プラットフォームだけでは区別できません。Android のターゲットのルートは
   `runsOn.android.kind` で決まります（[BE-0518](../../roadmaps/BE-0518-android-routes-and-kind-any/BE-0518-android-routes-and-kind-any-ja.md)）。ジョブは次の 3 種類のトークンを必要とします。
-  - `route:<route>`：iOS と Android のターゲットごとに 1 つ。シナリオが capability も設定も必要としない
+  - `route:<route>`：iOS と Android のターゲットごとに 1 つ。ただし managed Simulator のターゲットには付きません。シナリオが capability も設定も必要としない
     場合も付きます。そのため、`kind: device` の Android ターゲットのジョブは、ワーカーがエミュレーターしか
     持たない間はキューに残ります。fake ドライバのジョブはデバイスを動かさないので、ルートのトークンを必要と
     しません。
@@ -1796,7 +1796,7 @@ Linux の web ワーカーに渡って失敗しかねません。その失敗は
 >
 > BE-0518 では、サーバーとすべてのワーカーを同時に更新する必要があります。先にキューを空にしてください。
 > iOS と Android のジョブはすべて `route:<route>` を必要とするようになり、その変更より前のビルドのワーカーは
-> このトークンを広告しません。更新後のサーバーは、起動時に、`cap:android:` か `setting:android:` の
+> このトークンを広告しません。例外は managed Simulator のジョブだけです。更新後のサーバーは、起動時に、`cap:android:` か `setting:android:` の
 > トークンを待ち続けるキュー内のジョブを失敗させます。Android のターゲットの既定は
 > `runsOn.android.kind: emulator` になったので、実機を操作するターゲットには `kind: device` を追加してください。
 

@@ -1697,12 +1697,13 @@ deterministic `run` verdict.
   routed to that worker fails when its run drives the device. The job does not stay queued.
 - **A run job also requires what its steps and settings need on its route
   ([BE-0467](../roadmaps/BE-0467-environment-specific-settings/BE-0467-environment-specific-settings.md)).** Each target resolves to an environment route: `ios-simulator`,
-  `ios-device`, `ios-live` (a WebDriver endpoint), `android-emulator`, `android-device`, or `web`.
+  `ios-managed-simulator` (a Device Farm managed Simulator), `ios-device`, `ios-live` (a WebDriver
+  endpoint), `android-emulator`, `android-device`, or `web`.
   A platform alone is not enough, since the iOS routes support different settings. An Android
   target's `runsOn.android.kind` picks its route
   ([BE-0518](../roadmaps/BE-0518-android-routes-and-kind-any/BE-0518-android-routes-and-kind-any.md)). The job requires three kinds of
   token:
-  - `route:<route>` for every iOS and Android target. A scenario that needs no capability and no
+  - `route:<route>` for every iOS and Android target, except one on the managed Simulator. A scenario that needs no capability and no
     setting still carries it. A `kind: device` Android job thus stays queued while the workers
     hold emulators alone. A fake-driver job needs none;
   - `cap:<route>:<capability>` for each capability the steps routed to that target need;
@@ -1820,6 +1821,7 @@ deterministic `run` verdict.
 >
 > BE-0518 needs the server and every worker upgraded together. Drain the queue first. Every iOS and
 > Android job now requires `route:<route>`, which a worker built before that change never advertises.
+> A managed Simulator job is the one exception.
 > At startup, the upgraded server fails each queued job that still waits on a `cap:android:` or
 > `setting:android:` token. An Android target now defaults to `runsOn.android.kind: emulator`, so add
 > `kind: device` to each target that drives a real device.

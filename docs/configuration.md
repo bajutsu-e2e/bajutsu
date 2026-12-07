@@ -407,8 +407,8 @@ Some `runsOn` fields are device conditions:
 
 | Platform | Conditions |
 |---|---|
-| iOS | `ios.model`, `ios.os`, `ios.family`, and a list on `ios.kind` |
-| Android | `android.avd`, `android.apiLevel`, and a list on `android.kind` |
+| iOS | `ios.model`, `ios.os`, `ios.family`, and a list or `any` on `ios.kind` |
+| Android | `android.avd`, `android.apiLevel`, and a list or `any` on `android.kind` |
 | Web | `browser.version`, and a list on `browser.kind` |
 
 A list on `model` or `avd` counts as a condition too. A version range uses npm's
