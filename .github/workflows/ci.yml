@@ -74,6 +74,9 @@ jobs:
       - name: Lint module map (architecture table vs the package tree)
         run: make lint-module-map
 
+      - name: Maestro compatibility ratchet
+        run: make lint-maestro-compat
+
       # gitleaks (https://github.com/gitleaks/gitleaks) isn't pip/uv-installable — one of the two
       # gate checks needing its own install, alongside actionlint below. Same pattern
       # as actionlint: pin

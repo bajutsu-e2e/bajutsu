@@ -1,6 +1,6 @@
 .PHONY: step-bench setup hooks git-guard-install install deps deps-check serve worktree preflight test lint lint-docstrings lint-imports format format-check typecheck typecheck-tests \
         lock-check lint-tools lint-sh lint-actions lint-js lint-roadmap lint-pr lint-secrets skills lint-skills \
-        lint-coverage-floors coverage-floors \
+        lint-coverage-floors coverage-floors lint-maestro-compat maestro-compat \
         check new-roadmap-item \
         roadmap-status ja-register-check roadmap-dashboard docs docs-serve docs-diagrams runner-bundle runner-source runner-archive-ios runner-archive-android
 
@@ -273,6 +273,15 @@ lint-roadmap:
 lint-module-map:
 	uv run python scripts/lint_module_map.py
 
+# The Maestro compatibility ratchet (BE-0567): translate the command-form corpus and fail when fewer
+# forms translate than maestro-compat-floors.json records. `make maestro-compat` prints the scores;
+# `make maestro-compat ARGS=--write` records new floors after the count rises.
+maestro-compat:
+	uv run python scripts/maestro_compat.py $(ARGS)
+
+lint-maestro-compat:
+	uv run python scripts/maestro_compat.py
+
 # Scaffold a new roadmap (BE) item — both language files in the canonical format, with the literal
 # BE-XXXX placeholder (CI allocates the real id). The error-prone item-authoring recipe as one
 # command (BE-0069). Usage:
@@ -394,7 +403,7 @@ coverage-floors: test
 # predicts "green in CI". The uv-native checks run identically everywhere; actionlint and gitleaks
 # are the exceptions — CI installs each one, and locally `make lint-tools` does. Both steps fail
 # when the tool is absent (see lint-actions / lint-secrets above).
-check: hooks lint-tools format-check lint lint-docstrings lint-imports lint-sh lint-actions lint-js lint-roadmap lint-skills lint-module-map lint-secrets lock-check typecheck test lint-coverage-floors
+check: hooks lint-tools format-check lint lint-docstrings lint-imports lint-sh lint-actions lint-js lint-roadmap lint-skills lint-module-map lint-maestro-compat lint-secrets lock-check typecheck test lint-coverage-floors
 
 # Generated API reference (BE-0065). Deliberately NOT in `check`: like on-device E2E, the
 # reference build is a separate, heavier path (it pulls the `docs` extra) and must not slow the

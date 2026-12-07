@@ -129,6 +129,10 @@ jobs:
       - name: Web id attributes (demos/web)
         run: make -C demos/web e2e-id-attributes
 
+      # Maestro flows run through the deterministic translation (BE-0567).
+      - name: Web Maestro flows (demos/web)
+        run: make -C demos/web e2e-maestro
+
       # First user of the post-evidence action (BE-0504): one sticky comment per job on the PR, with
       # the failing step's screenshot and video. `always()` so a red run is the case it exists for;
       # the action never changes the job's result. A fork PR gets a read-only token, so the comment
