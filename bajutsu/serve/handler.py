@@ -860,6 +860,7 @@ _JS_MODULES = (
     "serve.crawl.mjs",
     "serve.metrics.mjs",
     "serve.orgs.mjs",
+    "serve.workers.mjs",
     "serve.runset.mjs",
     "serve.evidence.mjs",
     "serve.components.mjs",

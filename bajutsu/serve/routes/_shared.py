@@ -116,6 +116,9 @@ ROUTES: tuple[Route, ...] = (
     # The org roster an admin administers (BE-0375). Admin-gated in `authz.required_role`, which
     # needs its own early case for this path since two of the four routes here aren't POST.
     Route("GET", "/api/orgs", lambda state, ctx: ops.list_orgs_view(state, actor=ctx.actor())),
+    # The live workers (BE-0558), admin-gated like the org roster. Plural on purpose: the worker
+    # token reaches `/api/worker/*`, and this must stay outside that prefix.
+    Route("GET", "/api/workers", lambda state, _ctx: ops.list_workers_view(state)),
     Route(
         "GET",
         "/api/orgs/{slug}/keys",
