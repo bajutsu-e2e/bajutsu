@@ -56,7 +56,7 @@ The `mcp_wire` marker keeps the suite out of the fast gate (pyproject `addopts` 
 
 ### `web-e2e.yml`: the web (Playwright) backend lane
 
-This workflow is the **web (Playwright) backend** lane (BE-0279). It runs six jobs against headless browsers. All use Chromium. The full-page capture fixture adds WebKit and Firefox:
+This workflow is the **web (Playwright) backend** lane (BE-0279). Each of its six jobs runs against headless Chromium. The full-page capture fixture adds WebKit and Firefox. The six jobs are:
 
 - **smoke (playwright)** runs the `demos/web` scenarios (`make -C demos/web e2e`).
 - **dogfood (serve UI)** drives Bajutsu's own serve web app (BE-0058).
@@ -531,9 +531,10 @@ ride there.
     `xcodebuild` embeds a Simulator `system.logarchive` in the bundle. We measured that archive at
     163 MB for a single spawn. The targeted extracts below exist to replace that whole-archive
     collection.
-  - The variable `BAJUTSU_XCUITEST_RUNNER_PROCESS_ENV_<NAME>` reaches the runner process
-    as `<NAME>`. The prefix exists because `xcodebuild` does not pass its own environment through. A `<NAME>` in the
-    `BAJUTSU_` namespace draws a warning and has no effect, so the passthrough cannot set or override any of
+  - Set `BAJUTSU_XCUITEST_RUNNER_PROCESS_ENV_<NAME>` where `bajutsu` starts to reach the runner.
+    The runner process receives the variable under the shorter `<NAME>` form. The passthrough exists
+    because `xcodebuild` does not pass its own environment through. A `<NAME>` in the `BAJUTSU_`
+    namespace draws a warning and has no effect. The passthrough thus cannot set or override any of
     Bajutsu's own variables. The `fault-injection` and `visual` jobs use it to set
     `PERFC_LOG_REPORTS_TO_STDERR=1`. That switch makes Thread Performance Checker print its
     priority-inversion reports into the captured runner log. A follow-up step counts any report into
@@ -923,8 +924,9 @@ did not pass. A manual run with `lanes: extend` still turns the services off the
 
 The steps below measure the lanes again, for example before changing the `conformance` decision.
 Each job logs its count of services turned off at the start and the end. A smaller count at the end
-shows that an erase or a replacement device dropped the list. The test suites launch with the
-default reinstall mode, which does not erase the device.
+shows that an erase or a replacement device dropped the list. No suite erases the device at its
+start, since each launches under the default reinstall mode. A crash-triggered retry can still force
+an erase, and a recovery can replace the device.
 
 1. Start five runs of each arm on `main`, alternating them within the same hours.
 
