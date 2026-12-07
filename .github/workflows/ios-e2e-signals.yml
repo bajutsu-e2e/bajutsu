@@ -263,16 +263,17 @@ jobs:
           LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
         run: python3 scripts/e2e_changes.py
 
-  # Build once, fan out — the same products as ios-e2e.yml's `build`. Compile the two showcase apps (SwiftUI + UIKit) and the resident XCUITest
-  # runner, and stage the bundled runner — every host-independent product the consumer jobs install —
-  # then tar them into one artifact each consumer downloads. Building here rather than in every
-  # consumer trades their cold Swift builds on 10x-billed macOS runners for one, and rolls the
-  # cold-build flake dice once instead of once per job. A `tar` (not upload-artifact's per-file
-  # upload) preserves the .app bundles' executable bits and symlinks; the runner's .xctestrun uses
-  # __TESTROOT__-relative references (demos/showcase/Makefile) and every macOS runner unpacks to the
-  # identical GITHUB_WORKSPACE path, so the products relocate cleanly across jobs. `codegen` and
-  # `visual` are not consumers — they compile a different product (the UITests scheme / a
-  # `make e2e-visual` rebuild) and stay self-contained.
+  # Build once, fan out — the products of ios-e2e.yml's `build`, plus the previous SwiftUI release
+  # the device-group lane starts on. Compile the two showcase apps (SwiftUI + UIKit), that previous
+  # build, and the resident XCUITest runner, and stage the bundled runner, then tar them into one
+  # artifact every job below downloads. Building here rather than in every consumer trades their cold
+  # Swift builds on 10x-billed macOS runners for one, and rolls the cold-build flake dice once instead
+  # of once per job. A `tar` (not upload-artifact's per-file upload) preserves the .app bundles'
+  # executable bits and symlinks; the runner's .xctestrun uses __TESTROOT__-relative references
+  # (demos/showcase/Makefile) and every macOS runner unpacks to the identical GITHUB_WORKSPACE path,
+  # so the products relocate cleanly across jobs. The `make` lanes (`visual`, `network`,
+  # `device-group`) pass `PREBUILT=1` so their targets install these products instead of rebuilding
+  # (BE-0561).
   build:
     name: build (app + runner)
     needs: changes
@@ -280,7 +281,7 @@ jobs:
     if: needs.changes.outputs.signal_jobs != '[]'
     runs-on: macos-latest
     # Cap the metered macOS job (10x billing): a hung xcodebuild would otherwise run to the 6h
-    # default. A cold build of both apps + the runner is ~6min, so 60 catches a real hang with
+    # default. A cold build of the apps + the runner is ~6min, so 60 catches a real hang with
     # comfortable headroom.
     timeout-minutes: 60
     steps:
@@ -340,6 +341,7 @@ jobs:
       - name: Build the apps + runner
         run: |
           make -C demos/showcase swiftui-build
+          make -C demos/showcase swiftui-previous-build
           make -C demos/showcase uikit-build
           make runner-bundle
 
@@ -350,6 +352,7 @@ jobs:
         run: |
           tar -cf ios-build.tar \
             demos/showcase/ios/swiftui/build/dd/Build/Products/Debug-iphonesimulator/BajutsuShowcaseSwiftUI.app \
+            demos/showcase/ios/swiftui/build/dd/Build/Products/Debug-iphonesimulator/BajutsuShowcaseSwiftUIPrevious.app \
             demos/showcase/ios/uikit/build/dd/Build/Products/Debug-iphonesimulator/BajutsuShowcaseUIKit.app \
             BajutsuKit/Runner/build/dd/Build/Products \
             bajutsu/_xcuitest_runner
@@ -773,13 +776,13 @@ jobs:
   # Android baseline used.
   visual:
     name: visual (xcuitest)
-    needs: changes
+    needs: [changes, build]
     # BE-0561: selected by `signal_jobs` (see `actuation`). Its scenario (visual/visual_ios.yaml) is
     # declared in demos/showcase/Makefile's `e2e-visual` target, which scripts/e2e_changes.py reads.
     if: inputs.lanes != 'measure' && inputs.lanes != 'extend' && contains(fromJSON(needs.changes.outputs.signal_jobs), 'visual')
     runs-on: macos-latest
-    # A cold Xcode build (~2.5min) + a fresh Simulator boot (~80s) + the VRT run is well under this;
-    # 60 catches a hung Simulator/runner on the metered macOS runner with comfortable headroom.
+    # An install + a fresh Simulator boot (~80s) + the VRT run is well under this; 60 catches a hung
+    # Simulator/runner on the metered macOS runner with comfortable headroom.
     timeout-minutes: 60
     # Raise the wait floor so a cold-boot Simulator has budget to render the first Stable row before
     # the scenario's own 10s first-wait — the same knob ios-e2e.yml's `run` job and the Android lane use.
@@ -800,44 +803,17 @@ jobs:
           # loudly rather than silently drifting.
           device-type: iPhone 17
 
-      # Cache the showcase app's DerivedData so `swiftui-build` is incremental across runs (matches
-      # the `build` job's app cache). A miss just rebuilds cold, so the cache only ever speeds the build.
-      - name: Cache DerivedData (app)
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        with:
-          path: demos/showcase/ios/swiftui/build/dd
-          key: xcode-dd-app-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.xcode-version }}-${{ hashFiles('Package.swift', 'BajutsuKit/**/*.swift', 'demos/showcase/ios/swiftui/**/*.swift', 'demos/showcase/ios/swiftui/**/project.yml') }}
-          restore-keys: |
-            xcode-dd-app-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.xcode-version }}-
+      # Install the prebuilt products from the `build` job instead of compiling here (see the build
+      # job's header).
+      - name: Download the prebuilt apps + runner
+        uses: ./.github/actions/download-ios-build
 
-      # The resident XCUITest runner builds into its own DerivedData dir; cache it separately so
-      # `runner-build` is incremental too. The key covers the runner's Swift sources and project
-      # spec, plus three inputs that are not Swift and so would otherwise restore a stale build:
-      # Package.swift (the manifest lives at the repo root, so the BajutsuKit/**/*.swift glob no
-      # longer covers it), Package.resolved (the resolved dependency versions, which now include
-      # Hummingbird and SwiftNIO), and openapi.yaml with its generator config (the build-tool
-      # plugin's input, from which the server types are generated).
-      - name: Cache DerivedData (runner)
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        with:
-          path: BajutsuKit/Runner/build/dd
-          key: xcode-dd-runner-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.xcode-version }}-${{ hashFiles('Package.swift', 'BajutsuKit/**/*.swift', 'BajutsuKit/Runner/project.yml', 'Package.resolved', 'BajutsuKit/Sources/BajutsuRunner/openapi.yaml', 'BajutsuKit/Sources/BajutsuRunner/openapi-generator-config.yaml') }}
-          restore-keys: |
-            xcode-dd-runner-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.xcode-version }}-
+      - name: Unpack the build products
+        run: tar -xpf ios-build.tar
 
-      # Sync the visual Python extra concurrently with the app + runner build (the extra is
-      # independent of the build): the pixel-compare deps `make e2e-visual` needs. A build failure
-      # exits first under `set -e`; the trap stops the background sync so it doesn't trail on a
-      # metered runner.
-      - name: Build the app + runner (fetch visual deps concurrently)
-        run: |
-          uv sync --extra visual --no-dev &
-          sync_pid=$!
-          trap 'kill "$sync_pid" 2>/dev/null || true' EXIT
-          make -C demos/showcase swiftui-build
-          make -C demos/showcase runner-build
-          wait "$sync_pid"
-          trap - EXIT
+      # The pixel-compare deps `make e2e-visual` needs.
+      - name: Sync the visual Python extra
+        run: uv sync --extra visual --no-dev
 
       - name: Wait for the Simulator
         run: xcrun simctl bootstatus "${{ steps.toolchain.outputs.udid }}" -b
@@ -855,14 +831,14 @@ jobs:
           udid: ${{ steps.toolchain.outputs.udid }}
 
       # Run the committed pixel VRT over XCUITest. `make e2e-visual` (demos/showcase/Makefile)
-      # installs the freshly-built app, drives the Stable catalog on the launch tab, and
+      # installs the prebuilt app, drives the Stable catalog on the launch tab, and
       # pixel-compares it against baselines_ios/stable.png with the status bar + tab bar masked.
       - name: Run the visual regression (VRT, pixel snapshot)
         id: vrt
         env:
           # Makes Thread Performance Checker print its reports into the runner log (BE-0362 unit 1).
           BAJUTSU_XCUITEST_RUNNER_PROCESS_ENV_PERFC_LOG_REPORTS_TO_STDERR: "1"
-        run: make -C demos/showcase e2e-visual SIM=${{ steps.toolchain.outputs.udid }}
+        run: make -C demos/showcase e2e-visual PREBUILT=1 SIM=${{ steps.toolchain.outputs.udid }}
 
       # BE-0362 unit 1: the step above ran the runner with Thread Performance Checker's stderr reporting
       # on; count any report into the job summary. Observes, never decides.
@@ -896,20 +872,18 @@ jobs:
   # scenarios into a throwaway runs dir and then checks that file
   # (demos/showcase/network/assert_network_evidence.py).
   #
-  # Self-contained like `visual` rather than a `build`-artifact consumer: it drives a `make` target,
-  # and that target's own `swiftui-build` / `runner-build` prerequisites are what make it runnable on
-  # a developer's Mac too. The two DerivedData caches below keep the build incremental across runs.
+  # A `build`-artifact consumer that still drives a `make` target: `PREBUILT=1` drops the target's own
+  # `swiftui-build` / `runner-build` prerequisites, which keep it runnable on a developer's Mac.
   # Deliberately NOT in the `E2E` gate's `needs:` (ios-e2e.yml): new on-device coverage lands as a signal
   # first and is promoted once stable, the path the web twin took before joining `E2E (web)`.
   network:
     name: network (xcuitest)
-    needs: changes
+    needs: [changes, build]
     # BE-0561: selected by `signal_jobs` (see `actuation`). Its scenarios are declared in
     # demos/showcase/Makefile's `e2e-network` target, which scripts/e2e_changes.py reads.
     if: inputs.lanes != 'measure' && contains(fromJSON(needs.changes.outputs.signal_jobs), 'network')
     runs-on: macos-latest
-    # Same 60-minute cap as the other Simulator jobs: an incremental Xcode build, a fresh boot, and
-    # two short scenarios are well under it, so the cap backs a genuine hang on the metered runner.
+    # Same 60-minute cap as the other Simulator jobs: an install, a fresh boot, and two short scenarios are well under it, so the cap backs a genuine hang on the metered runner.
     timeout-minutes: 60
     # Raise the wait floor so a cold-boot Simulator has budget to render the Stable tab before
     # network_live.yaml's own 10s first wait — the same knob `run`, `visual`, and the Android lane
@@ -924,36 +898,19 @@ jobs:
         id: toolchain
         uses: ./.github/actions/setup-ios-toolchain
 
-      # Same app / runner DerivedData caches (and keys) the `visual` job uses, so this job's build is
-      # incremental across runs. A miss just rebuilds cold, so the cache only ever speeds it up.
-      - name: Cache DerivedData (app)
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        with:
-          path: demos/showcase/ios/swiftui/build/dd
-          key: xcode-dd-app-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.xcode-version }}-${{ hashFiles('Package.swift', 'BajutsuKit/**/*.swift', 'demos/showcase/ios/swiftui/**/*.swift', 'demos/showcase/ios/swiftui/**/project.yml') }}
-          restore-keys: |
-            xcode-dd-app-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.xcode-version }}-
+      # Install the prebuilt products from the `build` job instead of compiling here (see the build
+      # job's header).
+      - name: Download the prebuilt apps + runner
+        uses: ./.github/actions/download-ios-build
 
-      - name: Cache DerivedData (runner)
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        with:
-          path: BajutsuKit/Runner/build/dd
-          key: xcode-dd-runner-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.xcode-version }}-${{ hashFiles('Package.swift', 'BajutsuKit/**/*.swift', 'BajutsuKit/Runner/project.yml', 'Package.resolved', 'BajutsuKit/Sources/BajutsuRunner/openapi.yaml', 'BajutsuKit/Sources/BajutsuRunner/openapi-generator-config.yaml') }}
-          restore-keys: |
-            xcode-dd-runner-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.xcode-version }}-
+      - name: Unpack the build products
+        run: tar -xpf ios-build.tar
 
       # The run path is the base install (the XCUITest backend needs no pip extra), and the redaction
       # check imports `bajutsu.evidence.redaction` for the placeholder it compares against, so the
-      # same environment serves both. Synced concurrently with the build, which does not depend on it.
-      - name: Build the app + runner (fetch Python deps concurrently)
-        run: |
-          uv sync --no-dev &
-          sync_pid=$!
-          trap 'kill "$sync_pid" 2>/dev/null || true' EXIT
-          make -C demos/showcase swiftui-build
-          make -C demos/showcase runner-build
-          wait "$sync_pid"
-          trap - EXIT
+      # same environment serves both.
+      - name: Sync Python deps
+        run: uv sync --no-dev
 
       - name: Wait for the Simulator
         run: xcrun simctl bootstatus "${{ steps.toolchain.outputs.udid }}" -b
@@ -979,7 +936,7 @@ jobs:
 
       - name: Run the network capture, mock, and redaction lane
         id: network
-        run: make -C demos/showcase e2e-network SIM=${{ steps.toolchain.outputs.udid }}
+        run: make -C demos/showcase e2e-network PREBUILT=1 SIM=${{ steps.toolchain.outputs.udid }}
 
       - name: Collect iOS diagnostics
         if: always()
@@ -1013,13 +970,13 @@ jobs:
   # BE-0447's device-group lane (`make -C demos/showcase e2e-device-group`): two apps on one
   # Simulator. device_group_update.yaml starts on the previous SwiftUI build and installs the current
   # one over it with its data kept; device_group_companion.yaml runs the SwiftUI and UIKit apps side by
-  # side and switches between them with `foreground`. Self-contained like `network`: the `make` target
-  # builds what it needs (both SwiftUI builds, UIKit, and the runner), so it runs on a developer's Mac
-  # unchanged. Deliberately NOT in the `E2E` gate's `needs:` (ios-e2e.yml), the same signal-first path every
-  # newly-wired lane takes.
+  # side and switches between them with `foreground`. A `build`-artifact consumer like `network`: the
+  # artifact carries both SwiftUI builds, UIKit, and the runner, and `PREBUILT=1` keeps the `make`
+  # target from rebuilding them. Deliberately NOT in the `E2E` gate's `needs:` (ios-e2e.yml), the
+  # same signal-first path every newly-wired lane takes.
   device-group:
     name: device-group (xcuitest)
-    needs: changes
+    needs: [changes, build]
     # BE-0561: selected by `signal_jobs` (see `actuation`). Its scenarios are declared in
     # demos/showcase/Makefile's `e2e-device-group` target, which scripts/e2e_changes.py reads.
     if: inputs.lanes != 'measure' && inputs.lanes != 'extend' && contains(fromJSON(needs.changes.outputs.signal_jobs), 'device-group')
@@ -1036,43 +993,16 @@ jobs:
         id: toolchain
         uses: ./.github/actions/setup-ios-toolchain
 
-      # The `build` job's three DerivedData caches (and keys), so this job's builds are incremental.
-      # The previous SwiftUI build shares the app cache: it is a second scheme of the same project.
-      - name: Cache DerivedData (app)
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        with:
-          path: demos/showcase/ios/swiftui/build/dd
-          key: xcode-dd-app-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.xcode-version }}-${{ hashFiles('Package.swift', 'BajutsuKit/**/*.swift', 'demos/showcase/ios/swiftui/**/*.swift', 'demos/showcase/ios/swiftui/**/project.yml') }}
-          restore-keys: |
-            xcode-dd-app-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.xcode-version }}-
+      # Install the prebuilt products from the `build` job instead of compiling here (see the build
+      # job's header).
+      - name: Download the prebuilt apps + runner
+        uses: ./.github/actions/download-ios-build
 
-      - name: Cache DerivedData (uikit)
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        with:
-          path: demos/showcase/ios/uikit/build/dd
-          key: xcode-dd-uikit-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.xcode-version }}-${{ hashFiles('Package.swift', 'BajutsuKit/**/*.swift', 'demos/showcase/ios/uikit/**/*.swift', 'demos/showcase/ios/uikit/**/project.yml') }}
-          restore-keys: |
-            xcode-dd-uikit-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.xcode-version }}-
+      - name: Unpack the build products
+        run: tar -xpf ios-build.tar
 
-      - name: Cache DerivedData (runner)
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        with:
-          path: BajutsuKit/Runner/build/dd
-          key: xcode-dd-runner-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.xcode-version }}-${{ hashFiles('Package.swift', 'BajutsuKit/**/*.swift', 'BajutsuKit/Runner/project.yml', 'Package.resolved', 'BajutsuKit/Sources/BajutsuRunner/openapi.yaml', 'BajutsuKit/Sources/BajutsuRunner/openapi-generator-config.yaml') }}
-          restore-keys: |
-            xcode-dd-runner-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.xcode-version }}-
-
-      - name: Build the apps + runner (fetch Python deps concurrently)
-        run: |
-          uv sync --no-dev &
-          sync_pid=$!
-          trap 'kill "$sync_pid" 2>/dev/null || true' EXIT
-          make -C demos/showcase swiftui-build
-          make -C demos/showcase swiftui-previous-build
-          make -C demos/showcase uikit-build
-          make -C demos/showcase runner-build
-          wait "$sync_pid"
-          trap - EXIT
+      - name: Sync Python deps
+        run: uv sync --no-dev
 
       - name: Wait for the Simulator
         run: xcrun simctl bootstatus "${{ steps.toolchain.outputs.udid }}" -b
@@ -1088,7 +1018,7 @@ jobs:
 
       - name: Run the device-group lane
         id: device-group
-        run: make -C demos/showcase e2e-device-group SIM=${{ steps.toolchain.outputs.udid }}
+        run: make -C demos/showcase e2e-device-group PREBUILT=1 SIM=${{ steps.toolchain.outputs.udid }}
 
       - name: Collect iOS diagnostics
         if: always()
