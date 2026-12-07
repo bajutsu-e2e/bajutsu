@@ -818,9 +818,9 @@ jobs:
   # it. `scripts/assert_pool_isolation.py` turns the claim into a verdict, read from the finished
   # run's manifest and the run directory's own listing.
   #
-  # Keyed on `changes.outputs.pool`, not the lane-wide `relevant` signal every other job here uses —
-  # the surface it guards is narrow and rarely touched (see `touches_pool` in
-  # scripts/e2e_changes.py), and this job boots two emulators against a host that sizes the single-
+  # Selected through `signal_jobs`: `select_signal_jobs` adds `pool` for a change only when it reaches
+  # the narrow parallel-run surface `touches_pool` keys on (scripts/e2e_changes.py), never because a
+  # scenario it runs was edited. This job boots two emulators against a host that sizes the single-
   # emulator jobs at `-memory 8192 -cores 2`. Both instances therefore run at `-memory 3072 -cores 1`,
   # and with `-read-only`, which is what lets two processes share one AVD at all. That flag also
   # disables snapshot load, so unlike every other job here this one always cold-boots both devices,

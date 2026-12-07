@@ -1039,8 +1039,7 @@ jobs:
           scenarios: demos/showcase/scenarios/smoke.yaml
   pool:
     if: >-
-      needs.changes.outputs.relevant == 'true' &&
-      needs.changes.outputs.pool == 'true'
+      contains(fromJSON(needs.changes.outputs.signal_jobs), 'pool')
     steps:
       - uses: ./.github/actions/bajutsu-e2e
         with:
@@ -1062,16 +1061,29 @@ jobs:
       - uses: ./.github/actions/bajutsu-e2e
         with:
           scenarios: demos/showcase/scenarios/smoke.yaml
-  # Keyed on needs.changes.outputs.pool rather than the lane-wide signal, so an ordinary change
+  # Guarded by contains(fromJSON(needs.changes.outputs.signal_jobs), 'pool') rather than the lane-wide signal, so an ordinary change
   # does not pay for two booted devices.
   pool:
-    if: needs.changes.outputs.pool == 'true'
+    if: contains(fromJSON(needs.changes.outputs.signal_jobs), 'pool')
     steps:
       - uses: ./.github/actions/bajutsu-e2e
         with:
           scenarios: demos/showcase/scenarios/smoke.yaml
 """
     assert job_scenario_map(workflow) == {"run": {"demos/showcase/scenarios/smoke.yaml"}}
+
+
+def test_the_real_pool_job_never_becomes_scenario_keyed() -> None:
+    # The scanner knows the two-device job by its guard text, so the real guard and the pattern must
+    # move together: a scenario path added to that job must still not map to it.
+    text = lane_workflow_text("android", "signals")
+    assert text is not None
+    marker = "    if: contains(fromJSON(needs.changes.outputs.signal_jobs), 'pool')\n"
+    assert marker in text
+    with_scenario = text.replace(
+        marker, marker + "    env:\n      X: --scenario demos/showcase/scenarios/smoke.yaml\n"
+    )
+    assert "pool" not in job_scenario_map(with_scenario)
 
 
 def test_pool_does_not_fire_on_an_irrelevant_change() -> None:

@@ -526,10 +526,12 @@ _SCENARIOS_INPUT_RE = re.compile(r"^\s+scenarios:\s*(.*?)\s*(?:#.*)?$")
 # A raw `bajutsu run --scenario <path>` in a `run:` step — the form a job uses when its run is expected
 # to fail and the bajutsu-e2e action's exit-code check cannot decide it (iOS `app-crash`).
 _RAW_SCENARIO_RE = re.compile(r"--scenario\s+(demos/showcase/scenarios/[\w./-]+\.ya?ml)")
-# A job's `if:` reading the `pool` output — the mark of a two-device job, which names its scenarios
+# A job's `if:` selecting itself as `pool` — the mark of a two-device job, which names its scenarios
 # without being keyed on them (BE-0298). Matched anywhere in the job's block, since the guard is a
 # folded scalar spanning lines.
-_POOL_GUARD_RE = re.compile(r"needs\.changes\.outputs\.pool")
+_POOL_GUARD_RE = re.compile(
+    r"contains\(fromJSON\(needs\.changes\.outputs\.signal_jobs\),\s*'pool'\)"
+)
 # A single unquoted scenario path — the only form these workflows use. A `scenarios:` value that is
 # quoted, a block scalar (`|` / `>`), or a multi-item list matches neither and is rejected below, so
 # the scanner fails loud into the caller's whole-fleet fallback rather than mis-parsing it silently.
@@ -603,7 +605,7 @@ def classify_change(paths: Iterable[str], lane: str = DEFAULT_LANE, tier: str = 
 
 
 def _is_pool_guard(line: str) -> bool:
-    """Whether this line reads the `pool` output as part of a job's `if:` guard (BE-0298).
+    """Whether this line is a two-device job's `if:` guard (BE-0298).
 
     A comment never counts. The scanner reads the comment block above a job key while `current_job`
     still names the *previous* job, so one prose line quoting the expression — which these workflows'
@@ -627,12 +629,10 @@ def job_scenario_map(workflow_text: str) -> dict[str, set[str]]:  # noqa: C901
     valid. A line scan keeps the caller on the standard library (the ``changes`` job runs a bare
     ``python3`` with no PyYAML); the format is regular block YAML pinned by the tests.
 
-    A job guarded on ``needs.changes.outputs.pool`` is dropped even when it declares scenarios
-    (BE-0298). The two-device jobs name the scenarios they run, but they are not *keyed* on them:
-    editing one of those files must not fire a job that boots two devices, and the job's own ``if:``
-    reads ``pool`` rather than ``affected``, so leaving it in the map would credit it with an
-    ``affected`` entry no guard ever consults — which the guard/map equality test would then read as
-    a rename that lost its guard.
+    A job that selects itself as ``pool`` is dropped even when it declares scenarios (BE-0298). The
+    two-device job names the scenarios it runs, but it is not *keyed* on them: editing one of those
+    files must not fire a job that boots two devices, and ``select_signal_jobs`` adds ``pool`` only
+    on the parallel-run surface.
 
     Raises:
         ValueError: the text has no ``jobs`` block; a ``scenarios:`` value is a quoted path, a list,

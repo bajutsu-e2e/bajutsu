@@ -40,7 +40,7 @@ on:
       # `extend` is the same idea for BE-0517 unit 5: build, golden, conformance, fault-injection and
       # network, the lanes that apply the reduced list only on this dispatch.
       lanes:
-        description: Jobs to run; 'measure' keeps build, run and actuation, 'extend' keeps build, golden, conformance, fault-injection and network (BE-0517)
+        description: Jobs to run; 'measure' keeps build and actuation, 'extend' keeps build, golden and network — dispatch ios-e2e.yml too for each arm's other jobs (BE-0517)
         type: choice
         options: [all, measure, extend]
         default: all
@@ -1043,7 +1043,7 @@ jobs:
   report-failures:
     name: report signal failures
     needs: [changes, build, actuation, golden, app-crash, visual, network, device-group]
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (inputs.lanes || 'all') == 'all' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

@@ -820,7 +820,8 @@ def test_fetch_can_narrow_to_one_trigger(tmp_path: Path) -> None:
 
 # BE-0561 split the iOS lane across a gate and a signal file; a measure or extend dispatch starts
 # both, so each file keeps only its own share of the arm's jobs. The signal file's `changes`,
-# `build` and `report-failures` carry no lanes conjunct.
+# `build` and `report-failures` carry no `!=` lanes conjunct; the report skips a partial arm through
+# its own `== 'all'` guard.
 _IOS_WORKFLOWS = ("ios-e2e.yml", "ios-e2e-signals.yml")
 _MEASURE_KEPT = {
     "ios-e2e.yml": {"changes", "build", "run", "e2e"},
@@ -839,6 +840,13 @@ def _ios_workflow(name: str) -> Any:
 def test_the_measure_and_extend_kept_sets_cover_the_arm_lanes() -> None:
     assert set().union(*_EXTEND_KEPT.values()) >= set(ct.EXTENSION_LANES)
     assert set().union(*_MEASURE_KEPT.values()) >= {"run", "actuation"}
+
+
+def test_a_measurement_dispatch_files_no_signal_failure() -> None:
+    # An arm runs a few lanes on purpose, so its red result is the experiment's, not `main`'s, and
+    # the skipped rest would keep the Issue from ever closing.
+    guard = _ios_workflow("ios-e2e-signals.yml")["jobs"]["report-failures"]["if"]
+    assert "(inputs.lanes || 'all') == 'all'" in guard
 
 
 @pytest.mark.parametrize("name", _IOS_WORKFLOWS)

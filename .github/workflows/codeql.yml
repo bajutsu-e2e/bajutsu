@@ -3,9 +3,10 @@
 # Android java-kotlin (the demos/showcase/android Compose + Views app) are each analysed
 # only when their own sources — or the workflows that analyse them — change, while the lightweight
 # always-on languages (actions / javascript-typescript / python) run every time. Non-PR
-# events (push to main, merge queue, the weekly schedule) run every language here except Swift,
-# whose default-branch baseline lives in codeql-swift.yml (BE-0561): this workflow's concurrency
-# group cancels the previous run on `main`, which kept the long Swift analysis from finishing.
+# events (push to `main` and the weekly schedule) run every language here except Swift, whose
+# default-branch baseline lives in codeql-swift.yml (BE-0561): this workflow's concurrency group
+# cancels the previous run on `main`, which kept the long Swift analysis from finishing. A merge
+# group still analyses Swift here — see `analyze-swift` below for why.
 #
 # The Android job uses `build-mode: manual` with an explicit Gradle build: CodeQL's buildless
 # extractor sees no Kotlin in an Android Gradle project, and autobuild can't find a build command
