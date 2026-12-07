@@ -128,8 +128,8 @@ function syncDetail() {
 
 function renderWorkers(data) {
   const host = $('#workers-host');
-  if (!data) {
-    host.innerHTML = component('empty-state').render('normal', {testid: 'workers.error', text: 'Couldn’t load the workers. Refresh to retry.'});
+  if (!Array.isArray(data.workers)) {
+    host.innerHTML = component('empty-state').render('normal', {testid: 'workers.error', text: data.error});
     return;
   }
   if (!data.workers.length) {
@@ -143,12 +143,13 @@ function renderWorkers(data) {
 async function loadWorkers() {
   if (unavailableReason('workers')) return;
   const mine = ++workersFetch;
-  const data = await getJSON('/api/workers', null);
+  // The server's own reason where it gives one: a refused role or a missing queue is not retryable.
+  const data = await getJSON('/api/workers', {error: 'Couldn’t load the workers. Refresh to retry.'});
   if (mine !== workersFetch) return;
-  const ok = !!data && Array.isArray(data.workers);
+  const ok = Array.isArray(data.workers);
   $('#workers-fetched').textContent = ok ? `Fetched at ${new Date().toLocaleTimeString()}` : '';
   workersCache = ok ? data.workers : [];
-  renderWorkers(ok ? data : null);
+  renderWorkers(data);
   syncDetail();
 }
 

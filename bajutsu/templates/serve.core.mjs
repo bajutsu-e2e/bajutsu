@@ -609,7 +609,7 @@ async function loadConfig({skipOpenFs=false}={}){
   // The bind modal says what a bind reaches only where the org actually remembers one: no org store
   // means nothing is inherited, and a member who may not administer orgs may not bind either.
   const note=$('#inheritnote');if(note)note.hidden=!(c.actor&&c.org&&capabilities.orgs&&capabilities.orgs.available);
-  // Both capability consumers run from here, not from the entry module's boot, so each reads a
+  // Every capability consumer runs from here, not from the entry module's boot, so each reads a
   // block that has arrived (#1721). The Author tab may already have initialised — it re-applies on
   // its own lazy init too, so whichever of the two happens first, the other still lands.
   hook('applyCaptureCapability')();

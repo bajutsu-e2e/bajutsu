@@ -79,3 +79,10 @@ def test_the_empty_state_names_the_server_s_lease_timeout(tmp_path: Path) -> Non
     [module] = _fetch(tmp_path, "/serve.workers.mjs")
     render = _body(module, "renderWorkers")
     assert "data.leaseTimeoutSeconds" in render and "workers.empty" in render
+
+
+def test_a_refused_list_shows_the_server_s_reason(tmp_path: Path) -> None:
+    [module] = _fetch(tmp_path, "/serve.workers.mjs")
+    # An `error` key in the fallback is what makes getJSON pass the response's own message through.
+    assert "getJSON('/api/workers', {error:" in _body(module, "loadWorkers")
+    assert "text: data.error" in _body(module, "renderWorkers")
