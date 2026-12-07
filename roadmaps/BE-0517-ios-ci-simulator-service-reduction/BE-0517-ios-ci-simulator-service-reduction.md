@@ -7,9 +7,9 @@
 |---|---|
 | Proposal | [BE-0517](BE-0517-ios-ci-simulator-service-reduction.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **In progress** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0517") |
-| Implementing PR | [#2584](https://github.com/bajutsu-e2e/bajutsu/pull/2584) (units 1–3), [#2587](https://github.com/bajutsu-e2e/bajutsu/pull/2587) (unit 4, tooling), [#2594](https://github.com/bajutsu-e2e/bajutsu/pull/2594) (unit 4, log fetch fix), [#2617](https://github.com/bajutsu-e2e/bajutsu/pull/2617) (unit 4, verdict), [#2735](https://github.com/bajutsu-e2e/bajutsu/pull/2735) (unit 5, tooling) |
+| Implementing PR | [#2584](https://github.com/bajutsu-e2e/bajutsu/pull/2584) (units 1–3), [#2587](https://github.com/bajutsu-e2e/bajutsu/pull/2587) (unit 4, tooling), [#2594](https://github.com/bajutsu-e2e/bajutsu/pull/2594) (unit 4, log fetch fix), [#2617](https://github.com/bajutsu-e2e/bajutsu/pull/2617) (unit 4, verdict), [#2735](https://github.com/bajutsu-e2e/bajutsu/pull/2735) (unit 5, tooling), [#2796](https://github.com/bajutsu-e2e/bajutsu/pull/2796) (unit 5, verdict) |
 | Topic | CI / build infrastructure |
 | Related | [BE-0494](../BE-0494-simslim-ci-simulator-slimming/BE-0494-simslim-ci-simulator-slimming.md), [BE-0088](../BE-0088-overlap-simulator-boot/BE-0088-overlap-simulator-boot.md) |
 <!-- /BE-METADATA -->
@@ -181,7 +181,7 @@ item would design how to apply the list again from configuration.
 - [x] Apply the change before the first boot, or after it with a reboot
 - [x] Wire the `run` and `actuation` jobs
 - [x] Measure and decide adoption
-- [ ] Extend to other lanes and decide on applying again after an erase
+- [x] Extend to other lanes and decide on applying again after an erase
 
 Log:
 
@@ -237,6 +237,36 @@ In progress.
 | Per-lane judgment | `scripts/ci_telemetry.py extension` judges each lane against its own stock jobs. A lane adopts when every reduced job passes and recoveries are not above stock. Five jobs an arm fix the sample before the first run |
 | Erase | Each job logs its service count at the start and the end, so a lower end count in `conformance` and `fault-injection` shows an erase dropping the list. The count is reported and never judged |
 | One at a time | The design adds the lanes one at a time. One dispatch runs all four, each a separate job on its own runner, and `extension` gives each its own verdict and its own five pairs, so a lane's decision never waits on another's. Each lane is still adopted or left stock on its own |
+
+- [#2796](https://github.com/bajutsu-e2e/bajutsu/pull/2796): unit 5 measured and closed. Five pairs of `lanes: extend` runs ran on `main` on 2026-12-07, one
+  pair at a time. The table gives what `extension` printed, with reboots and replacements summed.
+  Its last row adds median job times from the same records. Each cell reads reduced against stock.
+
+| Figure | `golden` | `conformance` | `fault-injection` | `network` |
+|---|---|---|---|---|
+| Verdict | `adopt` | `trace` | `adopt` | `adopt` |
+| Jobs that did not pass | 0 / 0 | 1 / 0 | 0 / 0 | 0 / 0 |
+| Jobs with an unconfirmed recording start | 0 / 5 | 0 / 0 | 0 / 0 | 0 / 3 |
+| Runner-channel retries | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 0 |
+| Recovery reboots and replacement devices | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| Jobs that lost the change | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| Median job time in seconds | 549 / 813 | 775 / 902 | 622 / 822 | 862 / 1008 |
+
+`golden`, `fault-injection`, and `network` now turn the services off on every trigger.
+`conformance` stays on the stock Simulator and applies the list on `lanes: extend` alone.
+
+One reduced `conformance` job
+([run](https://github.com/bajutsu-e2e/bajutsu/actions/runs/47742111278)) did not pass
+`test_app_context_capability_matches_behavior`. The app did not reach the foreground while leaving
+Settings. Pull requests on the stock Simulator have shown the same message. Their dates are
+[2026-10-01](https://github.com/bajutsu-e2e/bajutsu/actions/runs/36800430561),
+[2026-10-13](https://github.com/bajutsu-e2e/bajutsu/actions/runs/38460631498), and
+[2026-11-25](https://github.com/bajutsu-e2e/bajutsu/actions/runs/45559929488). The test may be
+unstable on its own. We did not trace the job to a service. The fixed criteria did not give
+`adopt`, so the lane keeps the stock Simulator.
+
+No job lost the list, here or in unit 4, so we file no item for applying it again. No measured job
+erased or replaced its device. We have not verified whether either event drops the list.
 
 ## References
 

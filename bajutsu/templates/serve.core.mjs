@@ -504,6 +504,7 @@ function selectSection(screen,section){
   if(chosen==='config'&&screen==='settings')enterConfigSection();
   if(chosen==='design')hook('loadDesign')();  // BE-0553: the token reference, painted from the live contract
   if(chosen==='orgs')hook('loadOrgs')();      // re-fetch so the page reflects an org another admin just changed
+  if(chosen==='workers')hook('loadWorkers')(); // fetched on open, never polled (BE-0558)
   return chosen;
 }
 // What each screen reads when it opens: the server values it shows can change under it between visits.
@@ -608,11 +609,12 @@ async function loadConfig({skipOpenFs=false}={}){
   // The bind modal says what a bind reaches only where the org actually remembers one: no org store
   // means nothing is inherited, and a member who may not administer orgs may not bind either.
   const note=$('#inheritnote');if(note)note.hidden=!(c.actor&&c.org&&capabilities.orgs&&capabilities.orgs.available);
-  // Both capability consumers run from here, not from the entry module's boot, so each reads a
+  // Every capability consumer runs from here, not from the entry module's boot, so each reads a
   // block that has arrived (#1721). The Author tab may already have initialised — it re-applies on
   // its own lazy init too, so whichever of the two happens first, the other still lands.
   hook('applyCaptureCapability')();
   hook('loadOrgs')();
+  hook('applyWorkersCapability')();
   if(c.hasConfig){await loadShared();}
   else if(!skipOpenFs||CONFIG_VIEWS.has(currentView()))openFs();
 }
@@ -793,6 +795,9 @@ $('#gitcredsave').addEventListener('click',saveGitCred);
 // its width, and it closes by its button, Esc, or any change of screen or section.
 function openSheet(name,title){
   const sh=$('#sheet');
+  // The one host moves to the screen that opens it, so every list-and-detail screen shares the sheet.
+  const screen=activeScreen&&$('#view-'+activeScreen);
+  if(screen&&$('#sheet-host').parentElement!==screen)screen.append($('#sheet-host'));
   sh.querySelectorAll('[data-sheet-panel]').forEach(p=>{p.hidden=p.dataset.sheetPanel!==name});
   $('#sheet-title').textContent=title;
   sh.classList.remove('is-leaving');

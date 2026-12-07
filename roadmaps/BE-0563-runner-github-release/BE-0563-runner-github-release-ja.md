@@ -7,8 +7,9 @@
 |---|---|
 | 提案 | [BE-0563](BE-0563-runner-github-release-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0563") |
+| 実装 PR | [#2795](https://github.com/bajutsu-e2e/bajutsu/pull/2795)（単位 1、2）、[#2797](https://github.com/bajutsu-e2e/bajutsu/pull/2797)（単位 3、4、5）、[#2801](https://github.com/bajutsu-e2e/bajutsu/pull/2801)（単位 6） |
 | トピック | CI / build infrastructure |
 <!-- /BE-METADATA -->
 
@@ -245,13 +246,21 @@ iOS の導入ページと Android サーバーの README に、ダウンロー�
 > 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
 > ともに記録します。
 
-- [ ] 両プラットフォームの互換性チェックとテスト
-- [ ] 設定キー `driver.runner.apkDir` とテスト
-- [ ] 両プラットフォームのアーカイブ用ターゲット
-- [ ] `scripts/runner_release.py` と高速ゲートのテスト
-- [ ] ワークフロー：起動条件、ビルドと検証の 2 ジョブ、公開ジョブ
+- [x] 両プラットフォームの互換性チェックとテスト
+- [x] 設定キー `driver.runner.apkDir` とテスト
+- [x] 両プラットフォームのアーカイブ用ターゲット
+- [x] `scripts/runner_release.py` と高速ゲートのテスト
+- [x] ワークフロー：起動条件、ビルドと検証の 2 ジョブ、公開ジョブ
 - [ ] 日英のドキュメントと、ブラウザからのダウンロードの確認
 - [ ] 最初の Release を Releases ページで確認
+
+ログは次のとおりです。
+
+- [#2795](https://github.com/bajutsu-e2e/bajutsu/pull/2795)：単位 1 と 2 を実装した。両ランナーは `GET /health` でプロトコル番号 1 を返す。ほかの応答では run が停止する。
+  ビルド済みの Android ランナーは `driver.runner.apkDir` で指定する。
+- [#2797](https://github.com/bajutsu-e2e/bajutsu/pull/2797)：単位 3 から 5 を実装した。アーカイブはプラットフォームごとの `make` ターゲットで作る。
+  `scripts/runner_release.py` がビルドするかコピーするかを決め、`runner-release.yml` が両方を公開する。Release はまだない。
+- [#2801](https://github.com/bajutsu-e2e/bajutsu/pull/2801)：単位 6 のうち、日英のダウンロード手順を書いた。ブラウザからのダウンロードの確認は最初の Release を待つため、この単位は未完了のままにする。
 
 ## 参考
 

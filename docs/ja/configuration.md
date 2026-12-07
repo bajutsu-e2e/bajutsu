@@ -100,7 +100,7 @@ targets:
 |---|---|---|---|
 | `subject` | `id`、`path`、`build`、`sourceRoot`、`reinstall`、`launch.env`、`launch.args`、`launch.deeplink`、`startWhen`、`idNamespaces` | `id`、`path`、`build`、`sourceRoot`、`reinstall`、`launch.env`、`launch.deeplink`、`grantPermissions`、`startWhen`、`idNamespaces` | `url`、`launch.env`、`startWhen`、`idNamespaces` |
 | `runsOn` | `ios.model`、`ios.os`、`ios.kind`、`ios.family`、`ios.locale`、`ios.seedPhotos` | `android.avd`、`android.apiLevel`、`android.locale`、`android.seedPhotos` | `browser.kind`、`browser.version`、`browser.emulate`、`browser.viewport`、`browser.deviceScaleFactor` |
-| `driver` | `runner.testRunner`、`runner.build`、`runner.hostAddress` | `nativeZ`、`residentRecovery.readRetries`、`residentRecovery.restart` | `headless`、`idAttributes` |
+| `driver` | `runner.testRunner`、`runner.build`、`runner.hostAddress` | `runner.apkDir`、`nativeZ`、`residentRecovery.readRetries`、`residentRecovery.restart` | `headless`、`idAttributes` |
 
 `runsOn` は、どのプラットフォームでも `ignoredSettings` も受け付けます。このキーは宛先を表しません。ターゲットの環境が適用できない設定を列挙します（[後述](#環境ごとの設定runsonignoredsettingsbe-0467)）。
 
@@ -259,7 +259,13 @@ targets:
 
 - パスは、その `extends` を書いたファイルのディレクトリを基準に解決します。
 - ファイルはスイートのルートの内側になければなりません。ファイルの `hooks` が呼ぶコンポーネントは、[config ディレクトリ](scenarios.md#コンポーネントファイルを置ける場所)の内側に置きます。
-- ファイル内の相対的な値は、そのファイル自身のディレクトリを基準に解決します。対象は、入れ子の `extends` の要素、パスのフィールド、`hooks` が `use` で呼ぶコンポーネントです。パスのフィールドは `subject.path`、`subject.sourceRoot`、`runsOn.ios.seedPhotos`、`driver.runner.testRunner`、`paths.*` です。
+- ファイル内の相対的な値は、そのファイル自身のディレクトリを基準に解決する。
+  - 対象は、入れ子の `extends` の要素、パスのフィールド、`hooks` が `use` で呼ぶコンポーネント。
+  - パスのフィールドは次のとおり。
+    - `subject.path`、`subject.sourceRoot`
+    - `runsOn.ios.seedPhotos`
+    - `driver.runner.testRunner`、`driver.runner.apkDir`
+    - `paths.*`
 - ビルドのコマンド（`subject.build`、`driver.runner.build`）は書き換えません。ターゲット自身のコマンドと同じく、config ファイルのディレクトリで実行します。ビルドのコマンドと、それが作るパスは同じ場所に書いてください。分けると、ビルドの出力先とパスの指す先が食い違います。
 - テンプレートファイルは自前の `templates:` を持たないので、ファイルの `extends` にはファイルだけを書けます。
 
@@ -485,6 +491,7 @@ targets:
 | `platform_config.grant_permissions`（`AndroidConfig`） | `subject.grantPermissions` | Android のみ: 起動前に付与する実行時の権限です（`pm grant`）。権限のプロンプトがシナリオを止めないようにします |
 | `platform_config.native_z`（`AndroidConfig`） | `driver.nativeZ` | Android のみ: `nativeZ: true` は、opt-in した各ビュー自身の `View.getZ()` を端末に要求します。`elements.json` は診断用フィールド `nativeZ` として報告します（[BE-0355](../../roadmaps/BE-0355-native-z-position/BE-0355-native-z-position-ja.md)）。指定しなければ off です。値を返すノード走査は画面の読み取りごとに走り、20 ミリ秒から 100 ミリ秒かかるうえ、テスト対象のアプリが `BajutsuAndroid` をリンクしてビューを opt-in していなければ何も報告しないためです。on にしたターゲットは、確認が取れたジェスチャの応答が省いてくれるはずだった往復も手放します。その応答は `nativeZ` の値を運べないため、位置がすべて未計測になるツリーを受け取る代わりに、そもそも作らないよう端末へ要求します（[BE-0407](../../roadmaps/BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md) の作業単位 18〜19）。iOS に対応するフラグはありません。レスポンダは BajutsuKit をリンクしたアプリにだけ応答するためです |
 | `platform_config.resident_read_retries`、`platform_config.resident_restart`（`AndroidConfig`） | `driver.residentRecovery.readRetries`、`driver.residentRecovery.restart` | Android のみ: 常駐 UI Automator サーバーからの読み取りが時間切れになったとき、リースが `uiautomator dump` に切り替える前に試すことを決めます。`readRetries`（0 から 5、既定は 1）は、新しい接続で読み直す回数です。`restart`（既定は `true`）は、そのあとにサーバーを再起動するかどうかを決めます。チャネルを失ったあとの非 ASCII の `type` ステップがサーバーを立ち上げ直せるかどうかも、この設定で決まります。接続の拒否や切断ではどちらも行いません。サーバーが応答できないことを示しているためです |
+| `platform_config.resident_apk_dir`（`AndroidConfig`） | `driver.runner.apkDir` | Android のみ。ビルド済みの常駐 UI Automator サーバーを置いたディレクトリ（[後述](#ビルド済みの-android-ランナー)） |
 | `platform_config.headless`（`WebConfig`） | `driver.headless` | web のみ: `true`（既定）はヘッドレス、`false` はブラウザを画面に表示し低速再生します。`bajutsu run --headed / --no-headed` と Web UI の「show browser」トグルが実行ごとに上書きします |
 | `platform_config.browser`（`WebConfig`） | `runsOn.browser.kind` | web のみ: 駆動するブラウザです。`chromium`（既定）、`chrome`、`edge`、`firefox`、`webkit` から選びます。`chrome` と `edge` は、ホストにインストールされた Google Chrome と Microsoft Edge を、Playwright の `chromium` エンジンのチャネルとして起動します。`webkit` は、Playwright が駆動できない Safari の代わりです。`bajutsu run/record --browser <kind>` が実行ごとに上書きし（フラグ > config > 既定）、`bajutsu run --browsers <list>` はクロスブラウザマトリクスを実行します（後述）。Playwright のエンジンが無ければ実行時に取得します。Chrome や Edge が無いときは、その run が失敗します。取得するとホスト自身のブラウザが変わってしまうからです。未知の値は config 読み込み時に拒否されます（[BE-0468](../../roadmaps/BE-0468-runson-family-and-any-of/BE-0468-runson-family-and-any-of-ja.md)） |
 | `platform_config.device_mode`（`WebConfig`） | `runsOn.browser.emulate` | web のみ: ブラウザコンテキストを生成するときのデバイスモードです。省略するとデスクトップのコンテキストになり、Playwright のデバイスプリセット名（例 `iPhone 13`）を指定すると、viewport / `device_scale_factor` / `is_mobile` / `has_touch` / `user_agent` をエミュレートし、web ターゲットをそのモバイル端末として駆動します。これはデスクトップ級ブラウザでのエミュレーション（Chrome DevTools のデバイスツールバー）であり、実機ではありません（[drivers → Playwright](drivers.md#playwrightweb)）。ドライバーの中で `playwright.devices` に対して**遅延**して解決するため、config 読み込みが Playwright を import することはありません。不明なプリセットは config 読み込み時ではなくドライバー起動時に明示的なエラーで失敗します（[BE-0228](../../roadmaps/BE-0228-web-device-mode-emulation/BE-0228-web-device-mode-emulation-ja.md)） |
@@ -1148,6 +1155,29 @@ drivers: [xcuitest, adb, playwright, fake]
 ```
 
 デバイスを駆動するコマンドは、いずれも `--worker-config` でこのファイルを受け付けます。`run`、`record`、`crawl`、`repl`、`audit`、`doctor`、`bajutsu mcp` です。グリッドのプラットフォームのターゲットは、エンドポイントをデバイスとして使います。同じシナリオのほかのターゲットは、このマシンに残ります。エンドポイントは 1 台のデバイスとして数えるので、グリッドのターゲットを 2 つ持つシナリオを run は拒否します。`--udid` は URL を受け付けなくなりました。Device Farm のファンアウトは、バッチの provider を指定しません。ターゲットの旧 `cloudBatch` もありません。サーバは、ファンアウトの各ジョブをターゲットのプラットフォームで振り分けます（[Device Farm](devicefarm.md)）。
+
+### ビルド済みの Android ランナー
+
+adb バックエンドは、常駐 UI Automator サーバーを通すと画面を速く読めます。サーバーの実体は、2 つの APK（Android Package Kit、Android のアプリ形式）ファイルです（[drivers](drivers.md#adbandroid)）。
+`driver.runner.apkDir` には、ビルド済みの `server-debug.apk` と `server-debug-androidTest.apk` を置いたディレクトリを指定します。相対パスは config ファイルを基準に解決します。
+
+```yaml
+targets:
+  showcase-android:
+    platform: android
+    subject: { id: com.example.app }
+    driver:
+      runner: { apkDir: runners/bajutsu-runner-android }
+```
+
+| 設定 | 挙動 |
+|---|---|
+| `apkDir` が未設定 | checkout のビルド出力があれば使う |
+| `apkDir` を設定し、2 ファイルが揃っている | その 2 ファイルをインストールする |
+| `apkDir` を設定し、ファイルが欠けている | 欠けたファイル名を示すエラーで run を停止する |
+| `BAJUTSU_ADB_RESIDENT=0` | `apkDir` の指定にかかわらず常駐サーバーを使わない |
+
+サーバーのプロトコル番号は、Bajutsu の番号と一致する必要があります（[drivers](drivers.md#ランナーのプロトコル番号)）。
 
 ### 実機のホストアドレス（`driver.runner.hostAddress`）
 

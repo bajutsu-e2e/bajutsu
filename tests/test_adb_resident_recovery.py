@@ -14,6 +14,7 @@ from conftest import el
 from bajutsu.common import stall_diagnostics
 from bajutsu.common.backend_cli import adb_resident
 from bajutsu.common.backend_cli.adb_resident import Keepalive, budgets
+from bajutsu.common.devices.runner_protocol import ANDROID_RUNNER_PROTOCOL
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.adb import (
     ActRequest,
@@ -92,6 +93,7 @@ class _Lease:
             run=run,
             spawn=spawn,
             fetch=fetch,
+            protocol_probe=lambda port: ANDROID_RUNNER_PROTOCOL,
             server_apk=server_apk,
             test_apk=test_apk,
             **kwargs,  # type: ignore[arg-type]

@@ -458,6 +458,20 @@ A hosted run job now requires its platform and its driver's host alone.
 A `run-set` job requires no host, since a worker on any host may take it
 ([self-hosting](self-hosting.md#capability-routed-queues-be-0166)).
 
+### Runner protocol number
+
+A runner is the program on the device through which Bajutsu drives an app. iOS has the XCUITest
+runner, and Android has the resident UI Automator server. A runner can come from a different commit
+than your Bajutsu. Each platform has a protocol number for that reason. The number is an integer
+that rises when the two sides stop being compatible.
+
+The runner states its number in the answer to `GET /health`. Bajutsu reads it when the runner
+becomes ready, and requires an exact match. A different or missing number stops the run. The error
+names both numbers, and asks you to rebuild the runner or download a matching one.
+
+The check covers every runner, whether downloaded or built locally. On Android, a mismatch does not
+fall back to `uiautomator dump`. `BAJUTSU_ADB_RESIDENT=0` still turns the resident server off.
+
 ## XCUITest (iOS)
 
 XCUITest is the **sole iOS backend** since [BE-0290](../roadmaps/BE-0290-xcuitest-default-ios-backend/BE-0290-xcuitest-default-ios-backend.md)

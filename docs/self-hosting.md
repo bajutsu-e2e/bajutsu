@@ -1368,6 +1368,11 @@ one the three routes below answer `409`.
 adds a key-callable route adds it there. The allowlist names
 [`POST /api/runs/import`](#importing-a-finished-run) alone. Any other route answers `403`.
 
+An administrator can issue, list, and revoke keys without `curl`. In **Admin → Orgs**, the **API keys**
+button on an organization's row opens a panel for that organization. The panel shows a new key once,
+beside a **Copy** button, and the list never shows a key again. The role defaults to `editor`, because
+importing a run needs `editor`: a `viewer` key gets `403` there.
+
 | Request | What it does |
 |---|---|
 | `POST /api/orgs/<slug>/keys` | Issue a key from `{"name": "...", "role": "viewer" or "editor", "expiresInDays": 90}`. `expiresInDays` is optional, from 1 to 365 (default 90). The reply carries the key in `key`, and no later request returns it. |
@@ -1379,8 +1384,11 @@ All three are admin actions, like the rest of `/api/orgs/…`:
 ```bash
 # -b: the admin's own signed-in session cookie.
 curl -X POST "$BAJUTSU_URL/api/orgs/acme/keys" -b cookies.txt \
-  -H 'Content-Type: application/json' -d '{"name": "laptop", "role": "viewer"}'
+  -H 'Content-Type: application/json' -d '{"name": "laptop", "role": "editor"}'
 ```
+
+The example uses `editor` to let the script import runs. A `viewer` key can call no
+allowlisted route today. It is for read routes that a later feature adds.
 
 The key is written `bajutsu_<id>_<secret>`. `serve` stores the identifier and a SHA-256 hash of the
 secret, never the secret itself, so a lost key cannot be recovered. A key never has the `admin` role,
