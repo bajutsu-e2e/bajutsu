@@ -13,7 +13,7 @@ emitter makes). The only fixed timings emitted are gesture durations.
 
 A construct with no faithful Playwright form emits a `// TODO` line rather than failing, so the
 output is always reviewable; a runtime-only construct the shared walk cannot translate at all
-(`if` / `forEach` / `extract`) fails loudly with a `CodegenError` instead of a silent no-op stub
+(`if` / `forEach` / `while` / `extract`) fails loudly with a `CodegenError` instead of a silent no-op stub
 (BE-0297).
 """
 

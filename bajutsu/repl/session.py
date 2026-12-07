@@ -93,7 +93,7 @@ _HELP = (
     "  step {pinch: {sel: {id: map}, scale: 0.5}}",
     "any one-shot action a scenario's own steps accept works this way — tap, type, scroll, swipe,",
     "drag, pinch, rotate, setPickerValue, selectOption, navigate, openUrl, select, copy, paste, press,",
-    "handleSystemAlert, and more — except wait / assert / control-flow (if/forEach/web/app) / use,",
+    "handleSystemAlert, and more — except wait / assert / control-flow (if/forEach/while/web/app) / use,",
     "which need a whole scenario to run",
 )
 

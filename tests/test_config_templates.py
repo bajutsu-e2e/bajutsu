@@ -306,6 +306,7 @@ _NESTING = [
     ("if", "then"),
     ("if", "else"),
     ("forEach", "steps"),
+    ("while", "steps"),
     ("web", "steps"),
     ("app", "steps"),
     ("parallel", "steps"),

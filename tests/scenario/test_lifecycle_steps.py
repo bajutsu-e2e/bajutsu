@@ -87,9 +87,18 @@ def test_set_primary_target_must_name_a_declared_target() -> None:
     [
         [{"if": {"condition": {"exists": {"id": "x"}}, "then": [_MOVE]}}],
         [{"forEach": {"sel": {"id": "row"}, "as": "r", "steps": [_MOVE]}}],
+        [
+            {
+                "while": {
+                    "condition": {"exists": {"id": "x"}},
+                    "maxIterations": 2,
+                    "steps": [_MOVE],
+                }
+            }
+        ],
         [{"target": "old", "web": {"within": {"id": "wv"}, "steps": [_MOVE]}}],
     ],
-    ids=["if", "forEach", "web"],
+    ids=["if", "forEach", "while", "web"],
 )
 def test_set_primary_target_is_refused_off_the_top_level(steps: list[dict[str, object]]) -> None:
     with pytest.raises(ValidationError, match="setPrimaryTarget is"):

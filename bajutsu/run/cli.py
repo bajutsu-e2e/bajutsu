@@ -1211,6 +1211,8 @@ def _install_steps(s: Scenario) -> Iterator[Step]:
                 yield from walk(step.if_.else_ or [])
             if step.for_each is not None:
                 yield from walk(step.for_each.steps)
+            if step.while_ is not None:
+                yield from walk(step.while_.steps)
             # A conditional setup block, still undecided before the run (BE-0513).
             if step.steps is not None:
                 yield from walk(step.steps)
@@ -1700,6 +1702,8 @@ def _walk_visual_steps(steps: list[Step]) -> Iterator[Step]:
             yield from _walk_visual_steps(step.if_.else_ or [])
         if step.for_each is not None:
             yield from _walk_visual_steps(step.for_each.steps)
+        if step.while_ is not None:
+            yield from _walk_visual_steps(step.while_.steps)
         if step.app is not None:
             yield from _walk_visual_steps(step.app.steps)
         # A conditional setup block, still undecided before the run (BE-0513).
@@ -1981,6 +1985,8 @@ def _mock_swaps(
             yield from _mock_swaps(step.if_.else_ or [], block, runs_on)
         if step.for_each is not None:
             yield from _mock_swaps(step.for_each.steps, block, runs_on)
+        if step.while_ is not None:
+            yield from _mock_swaps(step.while_.steps, block, runs_on)
         if step.app is not None:
             yield from _mock_swaps(step.app.steps, block or "app", runs_on)
         if step.web is not None:

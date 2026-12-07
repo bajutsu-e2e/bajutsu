@@ -331,6 +331,24 @@ def test_config_rejects_an_attribute_in_a_recovery_if_condition() -> None:
         load_config(text)
 
 
+def test_config_rejects_an_attribute_in_a_while_condition_of_an_interrupt_on_a_non_web_target() -> (
+    None
+):
+    text = (
+        _CONFIG.format(platform="ios", app="{id: com.example.app}")
+        .replace(
+            "attribute: {sel: {id: banner}, name: data-state, equals: open}", "exists: {id: b}"
+        )
+        .replace(
+            "- tap: {id: banner.close}",
+            "- while: {condition: {attribute: {sel: {id: x}, name: open, absent: true}},"
+            " maxIterations: 2, steps: [{tap: {id: x}}]}",
+        )
+    )
+    with pytest.raises(ValidationError, match="needs a web target"):
+        load_config(text)
+
+
 def test_config_accepts_a_non_web_target_whose_interrupts_read_no_attribute() -> None:
     text = _CONFIG.format(platform="ios", app="{id: com.example.app}").replace(
         "attribute: {sel: {id: banner}, name: data-state, equals: open}", "exists: {id: b}"

@@ -304,6 +304,33 @@ def test_if_condition_css_reads_the_page_and_picks_the_branch() -> None:
     assert len(driver.actions) == 1
 
 
+def test_while_condition_with_an_invalid_css_string_fails_the_step() -> None:
+    driver = FakeDriver([el("a", "A")])
+    driver.invalid_css.add("div[")
+    result = run_scenario(
+        driver,
+        _scenario(
+            {
+                "name": "while bad css",
+                "steps": [
+                    {
+                        "while": {
+                            "condition": {"exists": {"css": "div["}},
+                            "maxIterations": 2,
+                            "steps": [{"tap": {"id": "a"}}],
+                        }
+                    }
+                ],
+            }
+        ),
+        clock=FakeClock(),
+    )
+    assert result.ok is False
+    assert result.failure is not None
+    assert "while condition: invalid css selector 'div['" in result.failure
+    assert driver.actions == []
+
+
 def test_if_condition_with_an_invalid_css_string_fails_the_step_not_the_else_branch() -> None:
     driver = FakeDriver([el("a", "A")])
     driver.invalid_css.add("div[")

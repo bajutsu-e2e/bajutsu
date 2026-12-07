@@ -1011,7 +1011,7 @@ anywhere else:
 
 - inside another block or a target group
 - inside `steps`, `cleanup`, or an `interrupts` entry
-- inside an `if` or `forEach` step
+- inside an `if`, `forEach`, or `while` step
 
 Bajutsu decides every block and rule before the scenario's first step. The condition reads the same
 facts as a hook command, never the screen. To branch on the screen, keep using an `if` step. A block
@@ -3073,7 +3073,7 @@ targets must appear side by side as `targets.<name>` entries there. Merging two 
 supported ([configuration](configuration.md#config-layering-defaults--targets)).
 
 Under two or more `targets` and no `primaryTarget` (below), every step must set its own `target`.
-That includes an `if` / `forEach` / `web` wrapper, not merely a leaf action. Every top-level
+That includes an `if` / `forEach` / `while` / `web` wrapper, not merely a leaf action. Every top-level
 `expect` entry must set one too, each naming one of the declared targets:
 
 ```yaml
@@ -3336,7 +3336,7 @@ to the declared primary, since teardown has to run no matter where the run stopp
 `setPrimaryTarget` belongs among a scenario's top-level `steps` alone. The loader refuses it inside
 these constructs:
 
-- `if` or `forEach`
+- `if`, `forEach`, or `while`
 - a target group, `web:`, or `app:`
 - an `interrupts` entry
 - `setup` or `cleanup`
@@ -4232,6 +4232,45 @@ The element list is snapshotted once at loop start. Each matched element's `iden
 stored as `vars.<as>` for the nested steps. An element with no identifier fails the step.
 Zero matches is a no-op (success). The selector supports `${...}` interpolation. `capture`
 and `extract` modifiers are not allowed on `forEach` steps.
+
+### Repeating while a condition holds (`while`)
+
+A step can repeat a list of steps for as long as an assertion holds. `maxIterations` is mandatory:
+
+```yaml
+steps:
+  - while:
+      condition: { exists: { id: dialog.close } }
+      maxIterations: 5
+      steps:
+        - tap: { id: dialog.close }
+        - wait: { until: settled, timeout: 2 }
+```
+
+`maxIterations` is an integer from 1 to 100, and a `while` without it fails when the file loads.
+`condition` takes the same assertion as `if`. `steps` must not be empty. The runner repeats this
+cycle:
+
+1. It checks the condition against a fresh read of the element tree, the single read that `if`
+   uses. The read does not wait for the screen to settle.
+2. If the condition is false, the step ends and the scenario goes on. The body runs from zero to
+   `maxIterations` times.
+3. If the condition is true and the body has already run `maxIterations` times, the step fails.
+   The message names the condition, the bound, and the number of runs.
+4. Otherwise the body runs once and the cycle starts again.
+
+After the last allowed run, the runner checks the condition once more, and a true result fails
+the step. A bound that runs out never passes. A body whose last action leaves stale state needs its
+own condition `wait`, because the loop adds no pause between iterations.
+
+A selector that matches several elements in a `value` or `label` condition does not fail the
+step. As in `if`, the condition evaluates to false, so the loop ends and the step passes. Make the
+selector unique when that outcome would hide a mistake. `capture` and `extract` modifiers are not
+allowed on `while` steps.
+
+The manifest records the number of body runs (`while_runs`) and the result of every condition
+check (`while_checks`) on the `while` step. The body steps appear as steps of their own. A
+`while` step has no native code generation, like `if` and `forEach`.
 
 ## capture token grammar
 

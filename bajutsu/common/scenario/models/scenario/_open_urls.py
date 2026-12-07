@@ -54,6 +54,8 @@ def _children(step: Step) -> list[tuple[list[Step], bool]]:
         )
     if step.for_each is not None:
         return [(step.for_each.steps, False)]
+    if step.while_ is not None:
+        return [(step.while_.steps, False)]
     if step.web is not None:
         return [(step.web.steps, True)]
     if step.app is not None:

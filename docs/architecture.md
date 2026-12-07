@@ -542,7 +542,7 @@ Each red run spent about half an hour of a runner billed at 10x. BE-0361 measure
   - The `doubleTap` action.
   - File-level and scenario-level `description`.
 - DSL control flow and data capture:
-  - Conditional `if` and `forEach` loops. Both are deterministic, and the condition is a machine assertion.
+  - Conditional `if`, `forEach` loops, and bounded `while` loops (BE-0566). All are deterministic, and the condition is a machine assertion. A `while` must declare `maxIterations`, and a loop still true at the bound fails.
   - `extract`, which captures an element's value, label, or identifier into `${vars.*}`.
 - DSL `totp` and `email` steps (BE-0046):
   - `totp` generates an RFC 6238 one-time password from a shared secret (commonly `${secrets.*}`) into `${vars.*}`. The step is local and deterministic, with no network and no model.

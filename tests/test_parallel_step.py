@@ -347,6 +347,28 @@ def test_every_emitter_labels_parallel(emit: Any) -> None:
     )
 
 
+def test_step_requests_reads_a_while_condition_and_body() -> None:
+    scenario = _scenario(
+        [
+            {
+                "while": {
+                    "condition": {"request": {"method": "GET", "path": "/a"}},
+                    "maxIterations": 2,
+                    "steps": [
+                        {
+                            "wait": {
+                                "until": {"request": {"method": "POST", "path": "/b"}},
+                                "timeout": 5,
+                            }
+                        }
+                    ],
+                }
+            }
+        ]
+    )
+    assert [r.path for r in step_requests(scenario.steps[0])] == ["/a", "/b"]
+
+
 def test_analysis_and_preflight_walk_the_children() -> None:
     scenario = _scenario([_parallel(_http(), _http())])
     assert referenced_ids(scenario) == set()

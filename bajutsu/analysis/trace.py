@@ -305,7 +305,9 @@ def _provenance_by_scenario(run_dir: Path) -> dict[str, list[str | None]]:
     return {
         s.name: [st.from_ for st in s.steps]
         for s in scenarios
-        if not any(st.if_ is not None or st.for_each is not None for st in s.steps)
+        if not any(
+            st.if_ is not None or st.for_each is not None or st.while_ is not None for st in s.steps
+        )
     }
 
 

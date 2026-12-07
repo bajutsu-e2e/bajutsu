@@ -2307,6 +2307,8 @@ def _fill_target(step: Step, target: str) -> None:
         nested += step.if_.then + (step.if_.else_ or [])
     if step.for_each is not None:
         nested += step.for_each.steps
+    if step.while_ is not None:
+        nested += step.while_.steps
     for child in nested:
         _fill_target(child, target)
 

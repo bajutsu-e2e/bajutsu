@@ -806,7 +806,7 @@ bajutsu repl --target <name> [options]
 `step {pinch: {sel: {id: map}, scale: 0.5}}` のように書きます。`run` の一発アクション用ディスパッチャを
 そのまま通るので、対応する動作は `tap`、`type`、`scroll`、`swipe`、`pinch`、`rotate` など、シナリオの
 一発アクション全般です。ターゲットの解決に失敗する場合も、`tap` のターゲットと同じ形で失敗します
-（`ElementNotFound` / `AmbiguousSelector`）。`wait`、`assert`、制御フロー（`if` / `forEach` / `web` /
+（`ElementNotFound` / `AmbiguousSelector`）。`wait`、`assert`、制御フロー（`if` / `forEach` / `while` / `web` /
 `app`）には実行できる一発ハンドラが存在しません。`step` はそれを試すのではなく、そのギャップを名指しで
 報告します。こうしたステップの実行には、シナリオ全体を走らせるループが必要です。
 

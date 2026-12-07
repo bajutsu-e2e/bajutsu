@@ -22,6 +22,7 @@ from ._functions import _run_for_each as _run_for_each
 from ._functions import _run_if as _run_if
 from ._functions import _run_step_body as _run_step_body
 from ._functions import _run_steps as _run_steps
+from ._functions import _run_while as _run_while
 from ._functions import _settle_extract_read as _settle_extract_read
 from ._functions import _tip_poll_hook as _tip_poll_hook
 from ._functions import run_scenario

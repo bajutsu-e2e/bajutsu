@@ -123,7 +123,7 @@ def _expand_bodies(
 ) -> dict[str, object]:
     """The `model_copy` updates that expand every body *step* holds (BE-0446).
 
-    An `if` / `forEach` body carries *body_target* down; a `web:` / `app:` block stops it, since
+    An `if` / `forEach` / `while` body carries *body_target* down; a `web:` / `app:` block stops it, since
     each step there must omit `target` and runs against the block's own device. A `parallel` body
     stops it too, since the step's own `target` already covers its children (BE-0522).
     """
@@ -139,6 +139,10 @@ def _expand_bodies(
     if step.for_each is not None:
         updates["for_each"] = step.for_each.model_copy(
             update={"steps": expand_body(step.for_each.steps, "forEach", body_target)}
+        )
+    if step.while_ is not None:
+        updates["while_"] = step.while_.model_copy(
+            update={"steps": expand_body(step.while_.steps, "while", body_target)}
         )
     if step.parallel is not None:
         updates["parallel"] = step.parallel.model_copy(

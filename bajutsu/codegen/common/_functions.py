@@ -324,6 +324,10 @@ def _reject_runtime_only(step: Step) -> None:
         raise CodegenError(
             f"codegen does not support the `forEach` control-flow step — {_RUNTIME_ONLY_HINT}"
         )
+    if step.while_ is not None:
+        raise CodegenError(
+            f"codegen does not support the `while` control-flow step — {_RUNTIME_ONLY_HINT}"
+        )
     if step.extract is not None:
         raise CodegenError(f"codegen does not support the `extract` capture — {_RUNTIME_ONLY_HINT}")
 

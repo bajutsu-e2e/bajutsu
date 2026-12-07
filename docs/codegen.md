@@ -161,9 +161,9 @@ Automator. Neither backend has a network-interception surface. Playwright is the
 web backend intercepts network traffic, so the emitted test asserts against it for real, never
 falling back to a TODO (see [below](#playwright-web-target)).
 
-One family of constructs is the exception: `if`, `forEach`, and `extract`. Each evaluates against a
-live UI tree at run time: a branch on the current state, a loop over the live match set, or a
-capture of a resolved element's property. A static generated test has no runtime to reproduce any of
+One family of constructs is the exception: `if`, `forEach`, `while`, and `extract`. Each evaluates against a
+live UI tree at run time: a branch on the current state, a loop over the live match set, a loop that
+repeats while the screen matches a condition, or a capture of a resolved element's property. A static generated test has no runtime to reproduce any of
 them. Rather than emit a silent no-op stub, all three targets raise a `CodegenError` at generation
 time and name `bajutsu run` as the faithful path for a scenario that uses them (BE-0297).
 

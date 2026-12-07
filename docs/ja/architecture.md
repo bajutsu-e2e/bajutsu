@@ -532,7 +532,7 @@ iOS 側の対になるジョブ `pool (xcuitest)` は、Simulator を 2 台起�
   - `doubleTap` アクション。
   - ファイル単位とシナリオ単位の `description`。
 - DSL の制御フローとデータ取得：
-  - 条件分岐 `if` とループ `forEach`。どちらも決定的で、条件は機械アサーションです。
+  - 条件分岐 `if`、ループ `forEach`、上限付きループ `while`（BE-0566）。いずれも決定的で、条件は機械アサーションです。`while` は `maxIterations` の宣言が必須で、上限に達しても条件が真なら失敗します。
   - `extract`。要素の value / label / identifier を `${vars.*}` に取り込みます。
 - DSL の `totp` と `email` ステップ（BE-0046）：
   - `totp` は、共有シークレット（多くは `${secrets.*}`）から RFC 6238 のワンタイムパスワードを生成して `${vars.*}` に書き込みます。ネットワークもモデルも使わず、ローカルで決定的です。

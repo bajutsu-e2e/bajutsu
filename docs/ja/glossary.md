@@ -36,7 +36,7 @@
 
 **step（ステップ）**：ちょうど一つのアクション（tap / type / swipe / wait など）に、任意の修飾子
 （`capture` / `extract` / `name` / `from`）を添えたものです。「アクションはちょうど一つ」という規則は
-スキーマが強制します。例外は **制御フローのステップ**（`if` / `forEach`）で、こちらは capture や
+スキーマが強制します。例外は **制御フローのステップ**（`if` / `forEach` / `while`）で、こちらは capture や
 extract の修飾子を持ちません。定義は `bajutsu/scenario/models/steps.py` の `Step` です。
 
 **precondition（前提条件）**：run の前に適用する、シナリオ単位の環境準備です。

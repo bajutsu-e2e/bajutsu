@@ -18,7 +18,7 @@ through the same BajutsuAndroid receiver `run` drives (BE-0233). Constructs a ge
 drive — the rest of the device-control family, multi-touch beyond pinch, and every network
 assertion — emit a labeled `// TODO` naming why, never a wrong guess, so the output is always
 reviewable. A runtime-only
-construct the shared walk cannot translate at all (`if` / `forEach` / `extract`) fails loudly with
+construct the shared walk cannot translate at all (`if` / `forEach` / `while` / `extract`) fails loudly with
 a `CodegenError` instead of a silent no-op stub (BE-0297).
 """
 

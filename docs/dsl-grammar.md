@@ -43,7 +43,7 @@ The **reference graph** below shows which non-terminal references which. It make
 - `RequestMatch` is shared by the `request` assertion, the `until: { request }` wait, and `Mock.match`.
 - `Web`, `App`, `Group`, and `Component` each nest a fresh `Step` list. `App`'s own field is a bare `bundleId` string, not a `Selector`. `App` therefore has no edge into `Selector`, unlike `Web`'s `within`.
 - `ScenarioFile` also reaches `Component` directly, since a file may declare its own components inline (§6.2).
-- The two control-flow steps nest `Step` lists too. `If` nests `then`/`else` under an `Assertion` condition, and `ForEach` nests `steps` under a `Selector`.
+- The three control-flow steps nest `Step` lists too. `If` nests `then`/`else` under an `Assertion` condition, `While` nests `steps` under an `Assertion` condition, and `ForEach` nests `steps` under a `Selector`.
 
 The diagram omits two kinds of element. The first is actions that carry only scalars and reference no shared non-terminal. Examples are `relaunch`, `setLocation`, `push`, `http`, `setClipboard`, `foreground`, and the remaining device / status-bar steps. The second is the `golden` assertion, whose payload is a bare path.
 
@@ -75,6 +75,7 @@ graph LR
   ST -->|capture| CT["CaptureToken"]
   ST -->|if| IF["If"]
   ST -->|forEach| FE["ForEach"]
+  ST -->|while| WH["While"]
   ST -->|setMocks| MK
   CMP -->|steps| ST
   GRP -->|steps| ST
@@ -88,6 +89,8 @@ graph LR
   IF -->|"then·else"| ST
   FE -->|sel| SEL
   FE -->|steps| ST
+  WH -->|condition| AS
+  WH -->|steps| ST
 
   SEL -->|within| SEL
   WT -->|"for · until:gone"| SEL
@@ -312,6 +315,7 @@ Action    ::=
   | { parallel:    <Parallel> }                                         # `http` steps sent at the same time (BE-0522)
   | { if:          <If> }                                               # conditional (no capture/extract)
   | { forEach:     <ForEach> }                                          # loop (no capture/extract)
+  | { while:       <While> }                                            # bounded loop (no capture/extract; BE-0566)
   | { web:         <Web> }                                              # enter a WebView's DOM context (BE-0037; no capture/extract)
   | { app:         <App> }                                              # launch an app the test target never started and drive its UI (iOS/XCUITest and Android/adb; no capture/extract)
   | { manual:      { label: string, bypass?: string } }                # human takeover recorded during `record` (BE-0185); fails loudly at run time — no deterministic equivalent unless `bypass` is wired
@@ -319,6 +323,7 @@ Action    ::=
 Group ::= { name: string, steps: list(<Step>) }   # both required, non-empty; compile-time macro, gone before `run` (§6.2)
 If ::= { condition: <Assertion>, then: list(<Step>), else?: list(<Step>) }
 ForEach ::= { sel: <Selector>, as: string, steps: list(<Step>) }
+While ::= { condition: <Assertion>, maxIterations: integer, steps: list(<Step>) }   # maxIterations 1–100 and required; steps non-empty (BE-0566)
 MultipartPart ::= { name: string, value?: string, file?: string, filename?: string, contentType?: string }   # exactly one of value / file; filename only on a file part (BE-0535)
 Parallel ::= { steps: list(<Step>), statusCounts?: map(integer, integer) }   # 2–32 `http` steps; statusCounts sums to their number (BE-0522)
 Web ::= { within: <Selector>, steps: list(<Step>) }
@@ -569,8 +574,8 @@ error. The table is the **authoritative list of "exactly one", "at least one", a
 | `Scenario.primaryTarget` | omitted, or equal to the first name of `targets` (the first member of the first group); **rejected** when `targets` is empty (BE-0436) | `scenario/models/scenario/_targets.py` |
 | `Scenario.installs` | every entry a declared target, none repeated; a group of ≥ 2 that does not hold the primary lists **≥ 1** of its members (BE-0447) | `scenario/models/scenario/_targets.py` |
 | `installApp` | `from` names a **later member** (neither the primary nor in `installs`, in a group of ≥ 2) of the group holding the step's device; **at most one** top-level `installApp` per member; **rejected** inside `web:` / `app:`, and in an `interrupts` recovery with no explicit device once the scenario contains a `setPrimaryTarget` (BE-0447) | `scenario/models/scenario/_targets.py` |
-| `setPrimaryTarget` | `target` names a declared target; **top-level `steps` only** — rejected inside `if`, `forEach`, a target group, `web:`, `app:`, an `interrupts` entry, `setup`, or `cleanup`; a component's is valid when its `use:` / `group:` call is top-level, and expansion never stamps a caller's `target` onto it (BE-0447) | `scenario/models/scenario/_targets.py`, `scenario/expand.py` |
-| `Step.target` / `Assertion.target` (`expect` only) | omitted or matching the one entry when `len(target_names) ≤ 1`; **required** — including on an `if`/`forEach`/`web` wrapper, not only a leaf action — naming a declared target, when `len(target_names) ≥ 2` and `primaryTarget` is unset; **optional** when `len(target_names) ≥ 2` and `primaryTarget` is set, an omitted one running against the primary at every nesting depth (BE-0436) — the current primary, which a `setPrimaryTarget` step moves (BE-0447); **rejected** on a step nested inside `web:`, and on an `Assertion` reached through an inline `assert:` list, an `if`'s `condition`, or an `interrupts` entry's `condition` (BE-0428) | `scenario/models/scenario/_targets.py` |
+| `setPrimaryTarget` | `target` names a declared target; **top-level `steps` only** — rejected inside `if`, `forEach`, `while`, a target group, `web:`, `app:`, an `interrupts` entry, `setup`, or `cleanup`; a component's is valid when its `use:` / `group:` call is top-level, and expansion never stamps a caller's `target` onto it (BE-0447) | `scenario/models/scenario/_targets.py`, `scenario/expand.py` |
+| `Step.target` / `Assertion.target` (`expect` only) | omitted or matching the one entry when `len(target_names) ≤ 1`; **required** — including on an `if`/`forEach`/`while`/`web` wrapper, not only a leaf action — naming a declared target, when `len(target_names) ≥ 2` and `primaryTarget` is unset; **optional** when `len(target_names) ≥ 2` and `primaryTarget` is set, an omitted one running against the primary at every nesting depth (BE-0436) — the current primary, which a `setPrimaryTarget` step moves (BE-0447); **rejected** on a step nested inside `web:`, and on an `Assertion` reached through an inline `assert:` list, an `if`'s or `while`'s `condition`, or an `interrupts` entry's `condition` (BE-0428) | `scenario/models/scenario/_targets.py` |
 | `Step.target` on a `use:` / `group:` step | **optional** at any `len(target_names)`, even with no `primaryTarget`, and never resolved itself; one that is set must name a declared target. Expansion stamps it onto every step the call produces that omits one, and refuses a produced step naming a different target (BE-0446) | `scenario/models/scenario/_targets.py`, `scenario/expand.py` |
 | `Interrupt.target`, and `Step.target` in an `interrupts` entry's `steps` | **optional** at any `len(target_names)`, regardless of `primaryTarget`: an omitted entry `target` watches the primary target, and an omitted recovery-step `target` runs on the entry's own target (or an enclosing `if`/`forEach` step's when that step names one); a value that is set follows the `Step.target` rule above for naming a declared target (BE-0438) | `scenario/models/scenario/_targets.py` |
 | `Interrupt.target`, and `Step.target` in its `steps`, under `targets.<name>.hooks.interrupts` | **rejected** — the entry already belongs to the target that config block configures (BE-0438) | `config/schema/target_config.py` |
@@ -694,14 +699,14 @@ name, or a reference cycle.
 resolver carries that file's map, the config directory, and the base directory refs resolve against, so `run`
 and every device-free reader expand a file identically.
 
-Expansion descends into every `if` / `else` branch, every `forEach` body, and every `web:` / `app:`
-block. A `use` in a branch the run never takes thus still expands, and a broken one fails the load.
+Expansion descends into every `if` / `else` branch, every `forEach` body, every `while` body, and every
+`web:` / `app:` block. A `use` in a branch the run never takes thus still expands, and a broken one fails the load.
 Because expansion is pure and compile-time, **no `use` survives into the run**, and determinism holds.
 
 A `use` step takes one modifier alone: `target`. The loader refuses a `use` that also sets any of
 `capture` / `extract` / `name` / `from`, because expansion replaces the whole step and would drop those
 fields with no warning. Expansion carries `target` forward instead (BE-0446): it stamps the value onto
-every produced step that omits one. The stamp descends through `if` / `forEach` bodies and nested `use`
+every produced step that omits one. The stamp descends through `if` / `forEach` / `while` bodies and nested `use`
 calls, and stops at a `web:` / `app:` block. The loader accepts a produced step naming the same target.
 A produced step naming a different target fails the load, and the error message names the component
 chain.
@@ -713,7 +718,7 @@ not part of the authored grammar — so `report.html` can fold them back togethe
 ([reporting.md](reporting.md#reporthtml)). `expand()` raises on a `group` reached while it is
 already inside another `group`. This covers an inner `group` written directly, and one arriving
 through a `use` call. A `Scenario`-level validator refuses a directly-nested `group` too — one
-written inside another `group`'s `steps`, or inside an `if` / `forEach` / `web` / `app` step's
+written inside another `group`'s `steps`, or inside an `if` / `forEach` / `while` / `web` / `app` step's
 nested `steps` — at load time. `expand()` also raises on a `group` a component carries into one of
 those bodies. A `group` step's own `target` follows the `use` rule above.
 

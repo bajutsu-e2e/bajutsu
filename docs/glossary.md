@@ -31,7 +31,7 @@ in the finished scenario only as provenance (see `from`). See [recording](record
 
 **step** — Exactly one action (tap / type / swipe / wait / …) plus optional modifiers
 (`capture` / `extract` / `name` / `from`). The "exactly one action" rule is enforced by the
-schema. A **control-flow step** (`if` / `forEach`) is the exception: it carries no capture or
+schema. A **control-flow step** (`if` / `forEach` / `while`) is the exception: it carries no capture or
 extract modifiers. Defined by `Step` in `bajutsu/scenario/models/steps.py`.
 
 **precondition** — Per-scenario environment setup applied before the run. It merges over each

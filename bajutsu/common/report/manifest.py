@@ -138,7 +138,10 @@ def _run_backend(results: list[RunResult]) -> str:
 # v25 (BE-0532): a web target that configures `subject.version` records `app.version` (and
 # `appSource.commit`) under `provenance.targets.<name>`, with the same null-and-`unavailable` gap
 # convention as v19.
-SCHEMA_VERSION = 25
+# v26 (BE-0566): a `while` step carries "while_runs" — how many times its body ran — and
+# "while_checks", the result of every condition check in order. Evidence only. Absent on older runs
+# and null / empty on every other step, which a reader treats as none.
+SCHEMA_VERSION = 26
 
 REDACTION_RULES_KEY = "redactionRules"
 

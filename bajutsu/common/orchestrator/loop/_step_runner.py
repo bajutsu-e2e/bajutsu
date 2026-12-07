@@ -74,6 +74,7 @@ from ._functions import (
     _run_for_each,
     _run_if,
     _run_step_body,
+    _run_while,
     _settle_extract_read,
     _sweep_notification_banner,
     _tip_poll_hook,
@@ -459,6 +460,8 @@ class _StepRunner:
                 return self._handle_if(step, active_driver, idx, kind, outcome, start)
             if kind == "for_each":
                 return self._handle_for_each(step, active_driver, idx, kind, outcome, start)
+            if kind == "while_":
+                return self._handle_while(step, active_driver, idx, kind, outcome, start)
             if kind == "web":
                 return self._handle_web(step, active_driver, idx, kind, outcome, start)
             if kind == "app":
@@ -745,6 +748,31 @@ class _StepRunner:
         assert step.for_each is not None
         outcome.ok, outcome.reason = _run_for_each(
             active_driver, step.for_each, self.state.bindings, self.exec_steps
+        )
+        outcome.duration_s = self.cfg.clock.now() - start
+        self._drain_step_interruptions(active_driver, outcome)
+        self._finish_outcome(active_driver, outcome)
+        return None if outcome.ok else f"step {idx} ({kind}): {outcome.reason}"
+
+    def _handle_while(
+        self,
+        step: Step,
+        active_driver: base.Driver,
+        idx: int,
+        kind: str,
+        outcome: StepOutcome,
+        start: float,
+    ) -> str | None:
+        assert step.while_ is not None
+        outcome.while_checks = []
+        outcome.ok, outcome.reason, outcome.while_runs = _run_while(
+            active_driver,
+            step.while_,
+            self.cfg.network,
+            self.state.bindings,
+            self.exec_steps,
+            self._var_scope(),
+            outcome.while_checks,
         )
         outcome.duration_s = self.cfg.clock.now() - start
         self._drain_step_interruptions(active_driver, outcome)

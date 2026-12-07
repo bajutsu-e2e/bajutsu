@@ -28,6 +28,7 @@ from .step import _UNSAFE_STEP_NAME_CHARS as _UNSAFE_STEP_NAME_CHARS
 from .step import Step
 from .use import Use
 from .web import Web
+from .while_ import While
 
 __all__ = [
     "App",
@@ -44,6 +45,7 @@ __all__ = [
     "TipKitInterrupt",
     "Use",
     "Web",
+    "While",
     "check_interrupt_entries",
     "screen_entries",
     "system_alert_entries",
@@ -53,6 +55,7 @@ __all__ = [
 
 If.model_rebuild()
 ForEach.model_rebuild()
+While.model_rebuild()
 Group.model_rebuild()
 Parallel.model_rebuild()
 Interrupt.model_rebuild()
