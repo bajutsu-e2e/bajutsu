@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0537") |
-| Implementing PR | [#2709](https://github.com/bajutsu-e2e/bajutsu/pull/2709), [#2739](https://github.com/bajutsu-e2e/bajutsu/pull/2739), [#2767](https://github.com/bajutsu-e2e/bajutsu/pull/2767) (unit 1, tooling) |
+| Implementing PR | [#2709](https://github.com/bajutsu-e2e/bajutsu/pull/2709), [#2739](https://github.com/bajutsu-e2e/bajutsu/pull/2739), [#2767](https://github.com/bajutsu-e2e/bajutsu/pull/2767) (unit 1, tooling), [#2825](https://github.com/bajutsu-e2e/bajutsu/pull/2825) (units 1, 4–7) |
 | Topic | Platform support |
 | Related | [BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md), [BE-0245](../BE-0245-adb-resident-uiautomator-server/BE-0245-adb-resident-uiautomator-server.md), [BE-0332](../BE-0332-read-lag-barrier/BE-0332-read-lag-barrier.md), [BE-0355](../BE-0355-native-z-position/BE-0355-native-z-position.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md) |
 <!-- /BE-METADATA -->
@@ -230,7 +230,7 @@ Log:
   200, and both leased emulators lost `system_server` as a result. The box stayed unticked until a
   quiet machine could measure the three variants.
 
-- Units 1 and 4 to 7 of this item. We measured them on an Android 14 Pixel 8 emulator.
+- [#2825](https://github.com/bajutsu-e2e/bajutsu/pull/2825) — Units 1 and 4 to 7. We measured them on an Android 14 Pixel 8 emulator.
   The [`misc/`](misc/README.md) directory holds the setup and the reports. It also holds the script
   that reruns them.
   - Unit 1: the idle wait in front of a read cost 1 to 2 milliseconds. The waits inside the platform dump

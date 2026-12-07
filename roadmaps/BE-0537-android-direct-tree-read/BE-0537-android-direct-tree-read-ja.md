@@ -9,7 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0537") |
-| 実装 PR | [#2709](https://github.com/bajutsu-e2e/bajutsu/pull/2709), [#2739](https://github.com/bajutsu-e2e/bajutsu/pull/2739), [#2767](https://github.com/bajutsu-e2e/bajutsu/pull/2767)（単位 1、ツール） |
+| 実装 PR | [#2709](https://github.com/bajutsu-e2e/bajutsu/pull/2709), [#2739](https://github.com/bajutsu-e2e/bajutsu/pull/2739), [#2767](https://github.com/bajutsu-e2e/bajutsu/pull/2767)（単位 1、ツール）、[#2825](https://github.com/bajutsu-e2e/bajutsu/pull/2825)（単位 1、4〜7） |
 | トピック | プラットフォーム対応 |
 | 関連 | [BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md), [BE-0245](../BE-0245-adb-resident-uiautomator-server/BE-0245-adb-resident-uiautomator-server-ja.md), [BE-0332](../BE-0332-read-lag-barrier/BE-0332-read-lag-barrier-ja.md), [BE-0355](../BE-0355-native-z-position/BE-0355-native-z-position-ja.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md), [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md) |
 <!-- /BE-METADATA -->
@@ -139,7 +139,7 @@ Android の end-to-end ジョブでしかビルドされないため、そのジ
 
 [#2767](https://github.com/bajutsu-e2e/bajutsu/pull/2767) — 単位 1、ツールのみ。サーバーが `idle=0` を受け付け、読み取りのアイドル待ちをすべて0にして `dumpWindowHierarchy` はそのまま使います。ドライバーは `BAJUTSU_ADB_IDLE_WAIT=0` のときにこれを送ります。`scripts/resident_laps.py` は、logcat のダンプから段階ごとの lap を集計します。当時は計測できませんでした。ホストの負荷平均が200近くあり、借りたエミュレーター2台とも `system_server` が落ちたためです。3つの変種（デフォルト、`idle=0`、`read=traverse`）を負荷の低いマシンで計測するまで、チェックは外したままにしていました。
 
-単位 1、4、5、6、7。Android 14 の Pixel 8 エミュレーターで計測しました。計測の条件、レポート、再実行のスクリプトは [`misc/`](misc/README.md) にあります。
+[#2825](https://github.com/bajutsu-e2e/bajutsu/pull/2825) — 単位 1、4〜7。Android 14 の Pixel 8 エミュレーターで計測しました。計測の条件、レポート、再実行のスクリプトは [`misc/`](misc/README.md) にあります。
 
 単位 1 では、読み取りの手前のアイドル待ちは1〜2ミリ秒でした。プラットフォームのダンプ内部の待ちは、`POST /act` が返すツリーに約400ミリ秒をかけていました。走査の読み取りの中央値は、`controls.yaml` では69ミリ秒から150ミリ秒に増えました。動き続ける画面では324ミリ秒から288ミリ秒に減りました。変種ごとに3回の実行なので、粗い目安です。
 
