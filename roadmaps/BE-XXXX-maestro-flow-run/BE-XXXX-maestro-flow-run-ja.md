@@ -17,7 +17,7 @@
 Bajutsuは、Maestroのフローファイルを`bajutsu run --maestro <flow.yaml>`で直接実行できます。
 決定的な変換器が、フローをメモリ上で通常のBajutsuシナリオへ変換します。
 その後は、既存のランナーがシナリオを実行します。
-変換は冪等です。同じフローからは、バイト単位で同じシナリオが得られます。
+変換は冪等です。同じフローと同じオプションからは、バイト単位で同じシナリオが得られます。
 忠実に変換できないフローは、デバイスを起動する前に実行を止めます。
 チームは、Maestroから1フローずつ移行できます。
 互換性の目標は数値で、ドメイン固有言語（Domain Specific Language, DSL）のレベルで測ります。
@@ -59,14 +59,14 @@ Bajutsuは条件でだけ待ち、あいまいなセレクタは失敗させま�
 `--maestro-dump`は、変換後のシナリオを正規形のYAMLで出力して終了します。
 このダンプがMaestroからの出口で、出力は変更なしで通常の`bajutsu run`で動きます。
 
-変換器は、フローのバイト列からシナリオモデルとレポートを得る純粋関数です。
+変換器は、フローのバイト列、取り込むファイル、変換のオプションから、シナリオモデルとレポートを得る純粋関数です。
 時計、環境変数、ネットワーク、言語モデルは読みません。
 `runFlow`が取り込むファイルは、取り込む側のファイルのディレクトリから解決します。
 変換器は、同じ呼び出しの中でそれらを読みます。
 
 冪等性は、2つの部分からなるテスト対象の性質です。
 
-- 1つのフローを2回変換すると、バイト単位で同じ正規形YAMLが得られる。
+- 1つのフローを同じオプションで2回変換すると、バイト単位で同じ正規形YAMLが得られる。
 - ダンプを読み込んで再びダンプすると、同じバイト列が得られる。
 
 ### コマンドの写像
@@ -81,7 +81,7 @@ Bajutsuは条件でだけ待ち、あいまいなセレクタは失敗させま�
 | `tapOn`、`doubleTapOn`、`longPressOn`、`inputText`、`eraseText` | 対応するアクションのステップ |
 | `scroll`、`swipe`、`back`、`pressKey` | 対応するアクションのステップ |
 | `assertVisible`、`assertNotVisible` | `assert: exists`と、消えるまでの`wait` |
-| `extendedWaitUntil`、`scrollUntilVisible` | タイムアウト付きの`wait`と`scroll` |
+| `extendedWaitUntil`、`scrollUntilVisible` | タイムアウト付きの`wait`と、`maxScrolls`で上限を定める`scroll` |
 | `runFlow`、`when`の条件 | コンポーネント（`use`）と`if` |
 | `times`付きの`repeat` | その回数だけステップを展開する |
 | `openLink`、`setLocation`、`setOrientation`、`hideKeyboard`、`takeScreenshot` | 既存のデバイスとキャプチャのステップがあればそれ |

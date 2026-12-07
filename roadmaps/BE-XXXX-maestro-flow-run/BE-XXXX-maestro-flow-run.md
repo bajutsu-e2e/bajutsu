@@ -17,7 +17,8 @@
 Bajutsu can run a Maestro flow file directly with `bajutsu run --maestro <flow.yaml>`.
 A deterministic translator turns the flow into an ordinary Bajutsu scenario in memory.
 The existing runner then runs that scenario.
-The translation is idempotent: the same flow always yields the same scenario, byte for byte.
+The translation is idempotent.
+The same flow and options always yield the same scenario, byte for byte.
 A flow with no faithful translation stops the run before any device starts.
 A team can move off Maestro one flow at a time.
 The compatibility target is numeric and measured at the Domain Specific Language (DSL) level.
@@ -60,14 +61,16 @@ The resulting scenario goes to the same runner as `bajutsu run <scenario.yaml>`.
 `--maestro-dump` prints the translated scenario as canonical YAML and exits.
 The dump is the exit path from Maestro, and plain `bajutsu run` runs its output unchanged.
 
-The translator is a pure function from the bytes of a flow to a scenario model plus a report.
+The translator is a pure function of three inputs.
+The inputs are the flow bytes, the files it includes, and the options.
+Its output is a scenario model plus a report.
 It reads no clock, environment variable, network, or language model.
 Files that `runFlow` includes resolve from the directory of the including file.
 The translator reads them in the same call.
 
 Idempotency is a tested property with two parts:
 
-- Translating one flow twice yields byte-identical canonical YAML.
+- Translating one flow twice with the same options yields byte-identical canonical YAML.
 - Loading a dump and dumping it again yields the same bytes.
 
 ### Command mapping
@@ -83,7 +86,7 @@ The categories stay stable even if single commands move.
 | `tapOn`, `doubleTapOn`, `longPressOn`, `inputText`, `eraseText` | The matching action steps |
 | `scroll`, `swipe`, `back`, `pressKey` | The matching action steps |
 | `assertVisible`, `assertNotVisible` | `assert: exists` and `wait` until gone |
-| `extendedWaitUntil`, `scrollUntilVisible` | `wait` and `scroll` with a timeout |
+| `extendedWaitUntil`, `scrollUntilVisible` | `wait` with a timeout, and `scroll` bounded by `maxScrolls` |
 | `runFlow`, `when` conditions | Components (`use`) and `if` |
 | `repeat` with `times` | The steps unrolled that many times |
 | `openLink`, `setLocation`, `setOrientation`, `hideKeyboard`, `takeScreenshot` | The existing device and capture steps, where one exists |
