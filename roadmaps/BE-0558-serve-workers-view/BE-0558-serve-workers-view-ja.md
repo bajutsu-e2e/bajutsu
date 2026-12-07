@@ -7,7 +7,7 @@
 |---|---|
 | 提案 | [BE-0558](BE-0558-serve-workers-view-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0558") |
 | トピック | Hosting the web UI |
 <!-- /BE-METADATA -->
@@ -197,10 +197,15 @@ admin 以外にはタブが見えないことを確かめます。
 > 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
 > ともに記録します。
 
-- [ ] 単位 1 — repository の `list_live_workers()`
-- [ ] 単位 2 — `GET /api/workers`、admin の制限、`workers` capability
-- [ ] 単位 3 — Workers タブ
-- [ ] 単位 4 — 両言語のドキュメント
+- [x] 単位 1 — repository の `list_live_workers()`
+- [x] 単位 2 — `GET /api/workers`、admin の制限、`workers` capability
+- [x] 単位 3 — Workers タブ
+- [x] 単位 4 — 両言語のドキュメント
+
+ログ：
+
+- 4 単位すべてを実装しました。Workers は、Orgs と同じ Admin 画面の項目にしました。実際のワーカーは 100 を超える
+  トークンを広告するため、8 個を超えるグループは折りたたんで表示します。
 
 ## 参考
 

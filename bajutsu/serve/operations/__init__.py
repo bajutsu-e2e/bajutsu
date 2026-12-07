@@ -157,6 +157,7 @@ from bajutsu.serve.operations.worker_uploads import (
     worker_artifact_urls,
     worker_scenario_url,
 )
+from bajutsu.serve.operations.workers import list_workers_view
 
 __all__ = [
     "PROMETHEUS_CONTENT_TYPE",
@@ -228,6 +229,7 @@ __all__ = [
     "list_scenarios",
     "list_stored_binaries",
     "list_targets_payload",
+    "list_workers_view",
     "login",
     "mark_capture",
     "oauth_callback",

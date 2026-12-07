@@ -12,6 +12,7 @@ from .concurrency_caps import ConcurrencyCaps
 from .group_event_claim import GroupEventClaim
 from .job_metrics import JobMetrics
 from .leased_job import LeasedJob
+from .live_worker import LiveWorker
 from .org_record import OrgRecord
 from .queued_job import QueuedJob
 from .run_record import RunRecord
@@ -393,6 +394,17 @@ class Repository(Protocol):
         """The advertised capability set of every live worker (BE-0467, the submission refusal).
 
         Live means seen within the lease timeout, as for `lacks_live_worker`.
+        """
+
+    @property
+    def lease_timeout_seconds(self) -> float:
+        """How long after its last poll a worker still counts as live."""
+
+    def list_live_workers(self) -> list[LiveWorker]:
+        """Every live worker with the ids of the jobs it holds, in no order (BE-0558).
+
+        Live means seen within the lease timeout, as for `lacks_live_worker`, so a row the sweep
+        has not deleted yet stays out. No job's `spec` or `result` is read.
         """
 
     def retire_stale_route_jobs(self) -> list[str]:

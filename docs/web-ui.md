@@ -356,7 +356,7 @@ An **org** is a tenant of a hosted deployment. Its membership decides two matter
 
 The server admits the Team that may write too. That Team needs no second entry to be able to sign
 in. A deployment that runs against a database keeps that membership there, not in the config file.
-The **Orgs** entry of **Settings** is where an admin edits the membership (BE-0375). The entry
+The **Orgs** entry of **Admin** is where an admin edits the membership (BE-0375). The entry
 appears for an admin on such a deployment and nowhere else. On any other deployment the server
 declines to list orgs, which keeps the entry hidden.
 
@@ -422,14 +422,13 @@ carries a **Back to list** control. The Settings screen opens on **Config**.
 Choosing another tab leaves the screen. The browser's back button returns to the view you came
 from. The address names the screen and the entry, as in `?tab=settings&section=ai`. A link or a reload thus opens that screen on that entry.
 
-The screen lists up to four entries, in this order:
+The screen lists three entries, in this order:
 
 | Entry | What it holds |
 |---|---|
 | **Config** | **Open config**, **View**, and **Compose from artifacts** (see [Choosing the active config](#choosing-the-active-config)). |
 | **AI** | The provider, model, reasoning effort, and output language. |
 | **Secrets** | A write-once field per secret that the bound config declares. |
-| **Orgs** | Org membership, for an admin on a database-backed deployment alone (see [Managing orgs](#managing-orgs)). |
 
 The AI and Secrets entries write nothing to disk. Those settings live in the running server's memory and reset
 when `serve` restarts. For values that survive a restart, set `ANTHROPIC_API_KEY` / `AWS_*` before
@@ -512,13 +511,15 @@ own role gate.
 
 The Admin screen works like the [Settings](#settings) screen, and choosing a tab of the global
 menu leaves it. The screen lists its entries on the left and shows the chosen entry on the right. The address
-names the entry, as in `?tab=admin&section=design` for the Design entry. The screen lists two
+names the entry, as in `?tab=admin&section=design` for the Design entry. The screen lists up to four
 entries, in this order:
 
 | Entry | What it holds |
 |---|---|
 | **Server** | The running server's configuration and version, with no input. |
 | **Design** | The reference page of the design system. |
+| **Orgs** | Org membership, for an admin on a database-backed deployment alone (see [Managing orgs](#managing-orgs)). |
+| **Workers** | The live workers, for an admin on a database-backed deployment alone (see [The Workers entry](#the-workers-entry)). |
 
 ### The Server entry
 
@@ -586,6 +587,29 @@ Hyper Text Markup Language (HTML). The `.bj-*` rules in `serve.components.css` s
 value from a token rather than a literal. A test fails on any hex value, corner size, or font
 size written as a literal in the CSS layers. The same token names also drive the embedded report. A
 second test keeps the standalone report's own palette equal to the token values.
+
+### The Workers entry
+
+**Workers** lists every worker that the server knows, one row per worker (BE-0558). A worker is
+listed while its last poll is newer than the lease timeout. The server routes queued jobs by the
+same rule. The entry appears for an admin on a database-backed deployment and nowhere else, because
+a worker belongs to no org and its capabilities name the machine that runs it.
+
+Each row has four columns:
+
+| Column | Content |
+|---|---|
+| **Worker** | The worker id. |
+| **Capabilities** | The tokens that the worker advertises, grouped by the text before the first colon, such as `platform` or `device`. A group of more than eight tokens starts folded. |
+| **Last seen** | The age of the last poll or heartbeat, such as "4 s ago". |
+| **Jobs** | The ids of the jobs that the worker holds, or "idle". |
+
+The list is fetched when the entry opens and again on the refresh button. The page does not poll, so
+it shows the time of the fetch beside the button. With no live worker, the page says that no worker
+polled within the lease timeout. Queued jobs wait until a worker starts.
+
+A job that stays queued has one of three causes, and this table tells them apart. No worker runs, no
+worker advertises a capability that the job requires, or every worker is busy.
 
 ### How screens are built
 

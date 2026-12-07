@@ -504,6 +504,7 @@ function selectSection(screen,section){
   if(chosen==='config'&&screen==='settings')enterConfigSection();
   if(chosen==='design')hook('loadDesign')();  // BE-0553: the token reference, painted from the live contract
   if(chosen==='orgs')hook('loadOrgs')();      // re-fetch so the page reflects an org another admin just changed
+  if(chosen==='workers')hook('loadWorkers')(); // fetched on open, never polled (BE-0558)
   return chosen;
 }
 // What each screen reads when it opens: the server values it shows can change under it between visits.
@@ -613,6 +614,7 @@ async function loadConfig({skipOpenFs=false}={}){
   // its own lazy init too, so whichever of the two happens first, the other still lands.
   hook('applyCaptureCapability')();
   hook('loadOrgs')();
+  hook('applyWorkersCapability')();
   if(c.hasConfig){await loadShared();}
   else if(!skipOpenFs||CONFIG_VIEWS.has(currentView()))openFs();
 }

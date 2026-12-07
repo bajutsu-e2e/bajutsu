@@ -565,12 +565,15 @@ def role_for(
 # - The composed bind's per-leg shas (the compose picker's resume seed) disclose stored digests.
 # - The server's own Git checkout (BE-0272): the branch name routinely encodes an in-progress BE
 #   slug, so on a shared deployment it leaks what is being worked on. `/api/version` alone stays open.
+# - The worker list (BE-0558) discloses infrastructure no single tenant owns: machine ids and the
+#   device families connected to each.
 _GATED_GETS: dict[str, str] = {
     "/api/config/content": "admin",
     "/api/artifacts/exists": "admin",
     "/api/artifacts/binaries": "editor",
     "/api/compose/current": "admin",
     "/api/version/checkout": "admin",
+    "/api/workers": "admin",
 }
 
 
@@ -580,8 +583,8 @@ def required_role(method: str, path: str) -> str | None:
     """The minimum role a request needs, or None for reads (GET) and the open auth endpoints.
     Cancelling a job or answering its handoff are editor actions (they mutate a running job). The
     gated reads are ``GET /api/config/content``, ``GET /api/artifacts/exists``,
-    ``GET /api/compose/current``, ``GET /api/version/checkout`` and ``GET /api/orgs`` (all admin), a
-    wider disclosure than their paths. ``GET /api/artifacts/binaries`` is the one editor-tier read."""
+    ``GET /api/compose/current``, ``GET /api/version/checkout``, ``GET /api/workers`` and
+    ``GET /api/orgs`` (all admin), a wider disclosure than their paths. ``GET /api/artifacts/binaries`` is the one editor-tier read."""
     # The reads in `_GATED_GETS`: each is a GET that discloses more than its path suggests, so the
     # POST-only `_ADMIN_PATHS` check below could never gate it and it needs this early case.
     if method == "GET" and path in _GATED_GETS:

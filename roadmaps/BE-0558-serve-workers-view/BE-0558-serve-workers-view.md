@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0558](BE-0558-serve-workers-view.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0558") |
 | Topic | Hosting the web UI |
 <!-- /BE-METADATA -->
@@ -201,10 +201,15 @@ list in `docs/architecture.md` and its mirror name the new module and the new ro
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Unit 1 — `list_live_workers()` on the repository
-- [ ] Unit 2 — `GET /api/workers`, the admin gate, and the `workers` capability
-- [ ] Unit 3 — The Workers tab
-- [ ] Unit 4 — Documentation in both languages
+- [x] Unit 1 — `list_live_workers()` on the repository
+- [x] Unit 2 — `GET /api/workers`, the admin gate, and the `workers` capability
+- [x] Unit 3 — The Workers tab
+- [x] Unit 4 — Documentation in both languages
+
+Log:
+
+- Shipped all four units. Workers is an entry of the Admin screen, where Orgs lives. A real worker
+  advertises more than a hundred tokens, so a group of more than eight starts folded.
 
 ## References
 

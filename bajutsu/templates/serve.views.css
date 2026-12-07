@@ -954,6 +954,19 @@ textarea.yaml{flex:1;min-height:0;font-family:ui-monospace,SFMono-Regular,Menlo,
 
 .prj-add .gitsrcrow{gap:.4rem}
 
+/* The admin's worker list (BE-0558): capability tokens grouped by axis, wrapping inside the cell. */
+.wtable{width:100%}
+
+.wtable td{vertical-align:top;overflow-wrap:break-word}
+
+.wtable td:nth-child(3),.wtable th:nth-child(3){white-space:nowrap}
+
+.wtable .wcap{overflow-wrap:anywhere}
+
+.wcapgroup{display:flex;flex-wrap:wrap;gap:var(--sp-2)}
+
+.wcapaxis{color:var(--mut)}
+
 /* Cross-target comparison (BE-0226 unit 3, BE-0404 unit 4): the sortable ranking table + sparkline. */
 .mtable{width:100%;border-collapse:collapse;font-size:var(--fs-sm)}
 
