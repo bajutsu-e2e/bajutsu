@@ -1,10 +1,11 @@
 # CodeQL code scanning (advanced setup). Replaces GitHub's default setup so we can
 # path-filter the heavier per-platform analyses: on pull requests, Swift (BajutsuKit) and
 # Android java-kotlin (the demos/showcase/android Compose + Views app) are each analysed
-# only when their own sources — or this workflow itself — change, while the lightweight
+# only when their own sources — or the workflows that analyse them — change, while the lightweight
 # always-on languages (actions / javascript-typescript / python) run every time. Non-PR
-# events (push to main, merge queue, the weekly schedule) always run the full matrix so the
-# default-branch alert baseline stays complete.
+# events (push to main, merge queue, the weekly schedule) run every language here except Swift,
+# whose default-branch baseline lives in codeql-swift.yml (BE-0561): this workflow's concurrency
+# group cancels the previous run on `main`, which kept the long Swift analysis from finishing.
 #
 # The Android job uses `build-mode: manual` with an explicit Gradle build: CodeQL's buildless
 # extractor sees no Kotlin in an Android Gradle project, and autobuild can't find a build command
@@ -67,6 +68,7 @@ jobs:
               - "Package.swift"
               - "Package.resolved"
               - ".github/workflows/codeql.yml"
+              - ".github/workflows/codeql-swift.yml"
             android:
               - "demos/showcase/android/**"
               - "**/*.kt"
@@ -102,12 +104,12 @@ jobs:
   analyze-swift:
     name: Analyze (swift)
     needs: changes
-    # Skip Swift only on pull requests that touch neither Swift sources nor this workflow.
-    # Every other event (push to main, merge_group, schedule, manual dispatch) runs the
-    # full Swift analysis.
+    # Pull requests that touch Swift, and every merge group: the path filter has no diff there,
+    # and a skipped Swift job would still leave the required `CodeQL` check green. Push, schedule,
+    # and dispatch are codeql-swift.yml's (BE-0561).
     if: >-
       needs.changes.outputs.swift == 'true' ||
-      github.event_name != 'pull_request'
+      github.event_name == 'merge_group'
     runs-on: macos-latest
     # 45, not the 30 the other jobs in this workflow use: this one builds BajutsuKit from a cold
     # SwiftPM checkout under CodeQL tracing, which is slower and far more variable than any of them.
