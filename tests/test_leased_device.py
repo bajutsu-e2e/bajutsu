@@ -7,6 +7,7 @@ import os
 import threading
 from dataclasses import replace
 from pathlib import Path
+from typing import IO
 
 import pytest
 import typer
@@ -313,6 +314,38 @@ def test_a_lease_that_ends_early_is_reported(tmp_path: Path) -> None:
     assert "ended before the run released it" in problem
     assert "revoked" in problem
     borrowed.release()
+
+
+def test_an_early_end_waits_for_the_output_still_being_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The command's exit can be seen before its standard error is read. Holding the reader until
+    # someone joins it makes that order certain instead of a matter of scheduling.
+    joined = threading.Event()
+    keep_tail = broker._keep_tail
+
+    def held(stream: IO[bytes], tail: bytearray) -> None:
+        joined.wait(10)
+        keep_tail(stream, tail)
+
+    class Joinable(threading.Thread):
+        def join(self, timeout: float | None = None) -> None:
+            if self.name == "lease-stderr":
+                joined.set()
+            super().join(timeout)
+
+    monkeypatch.setattr(broker, "_keep_tail", held)
+    monkeypatch.setattr(threading, "Thread", Joinable)
+    command, _ = lease_command(tmp_path, "dies")
+    borrowed = _borrow(command)
+    for _ in range(200):
+        if (problem := borrowed.problem()) is not None:
+            break
+        threading.Event().wait(0.05)
+    joined.set()
+    borrowed.release()
+    assert problem is not None
+    assert "revoked" in problem
 
 
 def test_a_released_lease_has_no_problem(tmp_path: Path) -> None:
