@@ -158,8 +158,8 @@ Android の[ドライバ](../../docs/ja/glossary.md#driver-backend-actuator-plat
   計測用の画面は、Android Compose 版 showcase の起動環境変数 `SHOWCASE_MOTION` が出す。
   ボタンと、動き続けるティッカーが並ぶ画面である。
   シナリオは `tap_with_motion_android.yaml` を使う。
-  `scripts/step_bench.py` が、1 台のエミュレーターで各 6 回実行した。
-  対象は BE-0550 より前のコミットとこのコミットで、交互に実行した。
+  `scripts/step_bench.py` が、BE-0550 より前のコミットとこのコミットを交互に実行した。
+  1 台のエミュレーターで、コミットごとに 6 回実行した。
   次の表は、5 つのタップステップそれぞれの所要時間の中央値（秒）である。
 
   | タップステップ | 1 | 2 | 3 | 4 | 5 |

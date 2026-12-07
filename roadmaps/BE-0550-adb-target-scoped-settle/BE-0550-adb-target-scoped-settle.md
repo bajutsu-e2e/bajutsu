@@ -262,14 +262,14 @@ Log:
 - 2026-12-02 — [#2707](https://github.com/bajutsu-e2e/bajutsu/pull/2707) landed units 1–3.
   Those units are the scoped agreement test in `AdbDriver._settle()` and its unit tests.
   The selector now comes from `_device_act()`'s resolution path alone.
-  The on-device measurement (unit 4) is still open, so the item stays `In progress`.
+  The on-device measurement (unit 4) was still open, so the item stayed `In progress`.
 - 2026-12-06 — [#2777](https://github.com/bajutsu-e2e/bajutsu/pull/2777) added the measurement
   fixture and took the reading. The result came out negative.
   The fixture is the `SHOWCASE_MOTION` launch env of the Android Compose showcase.
   It shows a button plus a ticker that never stops moving.
   The scenario is `tap_with_motion_android.yaml`.
-  `scripts/step_bench.py` ran it six times per variant on one emulator.
-  It alternated the pre-BE-0550 commit and this one.
+  `scripts/step_bench.py` alternated two variants on one emulator: the pre-BE-0550 commit and this one.
+  The script ran the scenario six times per variant.
   The table gives the median duration of each of the five tap steps, in seconds.
 
   | Tap step | 1 | 2 | 3 | 4 | 5 |
@@ -286,7 +286,7 @@ Log:
   The device settles on two agreeing whole-tree dumps (BE-0505).
   A screen with perpetual motion never gives such a pair.
   The exit cannot apply to the case that motivated it.
-  Unit 4 stays unticked, and a stronger device-side settled judgment is separate work.
+  Unit 4 stayed unticked at the time, and a stronger device-side settled judgment is separate work.
 - 2026-12-07 — [#2809](https://github.com/bajutsu-e2e/bajutsu/pull/2809) closed the last unit.
   The unit asked for a measurement and its figures, and the 2026-12-06 entry records both.
   The effect this item predicted did not follow.
