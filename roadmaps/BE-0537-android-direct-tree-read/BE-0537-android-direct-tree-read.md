@@ -202,6 +202,9 @@ as delivered here. The removal of the XML round trip stays with BE-0410. Add rec
     outcome that Motivation names. The default stays the platform dump, and `read=traverse` stays
     an opt-in.
 - [x] Unit 7 — `docs/architecture.md` and its mirror, plus the cross-links to BE-0407 and BE-0410.
+  - One instruction of the unit went undone. It asks to mark the traversal half of the first unit of
+    BE-0410 as delivered here. Without the unit 6 flip, the walk is not the primary read. That half
+    stays open, and BE-0410 carries a note saying so.
 
 Log:
 
@@ -233,10 +236,12 @@ Log:
 - [#2825](https://github.com/bajutsu-e2e/bajutsu/pull/2825) — Units 1 and 4 to 7. We measured them on an Android 14 Pixel 8 emulator.
   The [`misc/`](misc/README.md) directory holds the setup and the reports. It also holds the script
   that reruns them.
-  - Unit 1: the idle wait in front of a read cost 1 to 2 milliseconds. The waits inside the platform dump
-    slowed the act-reply tree by about 400 milliseconds. On `controls.yaml`, the median read of the walk rose
-    from 69 to 150 milliseconds. On the animated screen it fell from 324 to 288 milliseconds. Three runs per variant make
-    these figures a rough look.
+  - Unit 1: the idle wait in front of a read cost 1 to 2 milliseconds. The waits inside the platform
+    dump slowed the act-reply tree by about 400 milliseconds. The read stage differed by screen. Its
+    medians, in milliseconds, were as follows. Three runs per variant give a rough first look, not a
+    confidence interval.
+    - `controls.yaml`: 69 on the dump and 150 on the walk.
+    - The animated screen: 324 on the dump and 288 on the walk.
   - Unit 4: the gate passed. The `scroll` median was 5.530 s on the dump and 5.241 s on the
     traversal. Their intervals overlapped, and the ratio put the traversal slightly ahead.
   - Unit 5: the gate passed on both screens, since the intervals overlapped. The time in

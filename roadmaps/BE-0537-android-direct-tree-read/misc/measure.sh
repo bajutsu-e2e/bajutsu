@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Reproduce the BE-0537 measurements: the per-stage baseline (unit 1) and the read-mark gate
-# (units 4 and 5). Run from the repository root with the resident server and showcase-compose built.
+# (units 4 and 5; unit 5 also needs its server change, see `gate` below). Run from the repository root with the resident server and showcase-compose built.
 #
 #   SERIAL=emulator-5554 OUT=/tmp/be0537 roadmaps/BE-0537-android-direct-tree-read/misc/measure.sh baseline
 #   SERIAL=emulator-5554 OUT=/tmp/be0537 roadmaps/BE-0537-android-direct-tree-read/misc/measure.sh gate
@@ -10,7 +10,7 @@
 set -euo pipefail
 
 mode=${1:?usage: measure.sh baseline|gate}
-: "${SERIAL:?set SERIAL to the emulator's adb serial}"
+: "${SERIAL:?set SERIAL to the adb serial of the emulator}"
 : "${OUT:?set OUT to an output directory}"
 mkdir -p "$OUT"
 config=demos/showcase/showcase.config.yaml
@@ -45,7 +45,10 @@ case $mode in
     ;;
   gate)
     # Units 4 and 5: the two reads interleaved in one run, so both see the same device drift. Unit 5
-    # adds the animated screen, with fewer repetitions because one run takes minutes.
+    # adds the animated screen, with fewer repetitions because one run takes minutes. As checked in,
+    # this mode reproduces unit 4 alone. Unit 5's server change never landed, so apply it by hand
+    # first (skip the idle waits of `GET /source` and `POST /act` on the traversal path). Without it
+    # the numbers are not comparable with the unit 5 reports.
     traverse="traverse=BAJUTSU_ADB_TREE_READ=traverse,$device"
     bench controls 10 2 "$OUT/gate" "dump=$device" "$traverse"
     bench tap_with_motion_android 5 1 "$OUT/motion-gate" "dump=$device" "$traverse"
