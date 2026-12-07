@@ -297,19 +297,24 @@ def test_a_missing_group_table_leaves_the_job_queued_and_says_so(
         key="k1",
         digest="d",
         compat_key=None,
-        jobs=[QueuedJob(id="old", spec={}, capabilities=["cap:android:query"])],
+        jobs=[
+            QueuedJob(id="old", spec={}, capabilities=["cap:android:query"]),
+            QueuedJob(id="old-setting", spec={}, capabilities=["setting:android:erase"]),
+        ],
         fail_fast=True,
     )
-    # A rename rather than a drop: PostgreSQL refuses to drop a table foreign keys still name.
     with engine.begin() as conn:
-        conn.exec_driver_sql("ALTER TABLE job_groups RENAME TO job_groups_absent")
+        conn.exec_driver_sql("DROP TABLE job_groups")
 
     with caplog.at_level("WARNING"):
         assert repo.retire_stale_route_jobs() == []
 
-    assert "could not retire 1 queued Android job(s)" in caplog.text
-    job = repo.get_job("old")
-    assert job is not None and job["status"] == "queued"
+    # One warning for both: the first failure stops the pass and counts every job it leaves.
+    assert caplog.text.count("could not retire") == 1
+    assert "could not retire 2 queued Android job(s)" in caplog.text
+    for job_id in ("old", "old-setting"):
+        job = repo.get_job(job_id)
+        assert job is not None and job["status"] == "queued"
 
 
 def test_retiring_a_job_of_a_fail_fast_group_stops_its_siblings(
