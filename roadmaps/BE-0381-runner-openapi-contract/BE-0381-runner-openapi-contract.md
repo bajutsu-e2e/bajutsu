@@ -203,7 +203,7 @@ candidate happens to require one.
 setting is `platforms: [.iOS(.v15), .macOS(.v11)]`. `BajutsuRunner` stays in the Swift 5 language
 mode. A `5.9` manifest resolves, runs the plugin, and builds against the `6.1`-tools OpenAPI
 packages. A real build verified that, not inference. The OpenAPI tooling forces neither the manifest
-bump nor a floor change. The Hummingbird dependency would force both. It arrives with Unit 5, not
+bump nor a floor change. The Hummingbird dependency would force both. It would have arrived with Unit 5, not
 here (see *Measured result* below). Hence the floor question travels with it.
 
 That ordering is not tidiness. An intermediate revision raised the floor to iOS 18 and declared
@@ -339,14 +339,14 @@ It trades away two assets for that gain:
 That call belongs to the maintainer. This item records it as made, alongside the measurement that
 argued the other way.
 
-**The dependency itself lands in Unit 5, not here**. `swift-openapi-hummingbird` has an iOS 17 floor
+**The dependency itself belonged to Unit 5, not here**. `swift-openapi-hummingbird` has an iOS 17 floor
 of its own. Nothing imports Hummingbird until the *listener* moves onto it, and Unit 4 does not move
 the listener. Unit 4 serves the generated handlers over the socket layer that already exists. An
 earlier declaration would link SwiftNIO into the wheel-bundled runner for uncalled code. It would
 also raise the floor of the package for the same nothing.
 
-Unit 5 adds the dependency and raises the floor to iOS 17 along with it. That is the actual lowest
-version of the adapter, not a release beyond it. Unit 5 pays the 62,272 KB at the point where the
+The plan had Unit 5 add the dependency and raise the floor to iOS 17 along with it. That is the actual lowest
+version of the adapter, not a release beyond it. Unit 5 would have paid the 62,272 KB at the point where the
 runner serves through the adapter. Two consequences follow there, and the version number hides both:
 
 - iOS 18 would not be expressible below `swift-tools-version:6.0`.
@@ -494,8 +494,9 @@ That explains two facts:
 - The counterpart assertion in `RouterConcurrencyTests` passes even without
   `Router.actuationLock`.
 
-Unit 5 has to re-point these assertions at whatever serializes on Hummingbird. It must not
-delete them with the `Router` comparisons.
+These assertions cannot detect a listener swap.
+After one, re-point them at whatever serializes there.
+Do not delete them with the `Router` comparisons.
 
 **The declaration of BE-0362 reaches the one hop that this transport adds**. The task that carries
 each reply declares `.userInitiated` instead of inheriting it. The work inside that task never passes
@@ -503,8 +504,8 @@ through `operations` and its `qos:`. That work is the generated decode of the re
 of the reply. The encode includes the Portable Network Graphics (PNG) image of a screenshot.
 
 A test drives that hop from a `.utility` caller. Inheritance looks identical while `HTTPServer`'s own
-`.userInitiated` queue is the caller. It stops looking identical the moment the event
-loop of Unit 5 is the caller.
+`.userInitiated` queue is the caller. A lower-priority caller, such as an event loop, would
+change that.
 
 **The deliberate wire differences**. The generated serializer sends
 `application/json; charset=utf-8`. `Router` sent a bare `application/json`.
@@ -515,8 +516,8 @@ loop of Unit 5 is the caller.
   does not affect it.
 - A test pins the difference, so it stays a recorded decision instead of a surprise.
 
-Two smaller differences ride along. This section records them because Unit 5 deletes the tests that
-pin them, together with the harness.
+Two smaller differences ride along. This section records them because the tests that
+pin them would go if the harness did.
 
 - A 400 raised by the generated decoder carries the generic reason phrase of the status. `Router`
   used per-route text. A 400 that the handler derives itself keeps that text, which
@@ -533,7 +534,8 @@ The driver sends none of these shapes, and `_decode` reads `status` alone.
 `Router` outlives Unit 4 unused by production, because the migration checks itself *against* it. The
 parity suites compare against the shipped behavior that they read off `Router`. The reply-side half
 of `ContractConformanceTests` does the same. The deletion of `Router` and the deletion of those
-suites are the same change. That change belongs to Unit 5. One test must survive that deletion.
+suites are the same change. The dropped Unit 5 held that change, so both stay.
+One test would have to survive such a deletion.
 
 That test is `testGeneratedRequestTypesDecodeTheDriversBodies` in `ContractConformanceTests`. It
 constructs no `Router` at all. It takes the literal bodies from `bajutsu/drivers/xcuitest.py`. It
@@ -659,8 +661,8 @@ change at any stage.
 - [x] Unit 1 — author `openapi.yaml` for the sixteen existing endpoints. Wire Swift OpenAPI
       Generator's build plugin into `BajutsuKit`. Record the swift-tools-version and language-mode
       decision. Both stay put (tools 5.9, iOS 15, Swift 5 mode), and the OpenAPI tooling forces
-      neither. The Hummingbird dependency alone would force them. Unit 5 is where that dependency
-      lands. The plugin sits on the shipped library. That costs `-skipPackagePluginValidation` on
+      neither. The Hummingbird dependency alone would force them. That dependency belonged to Unit 5, which
+      the project dropped. The plugin sits on the shipped library. That costs `-skipPackagePluginValidation` on
       both runner builds. The `exact:` pins plus a committed `Package.resolved` make that prompt
       suppression defensible.
 - [x] Unit 2 — build the PoC that serves `/health` alone under both Hummingbird and FlyingFox.
