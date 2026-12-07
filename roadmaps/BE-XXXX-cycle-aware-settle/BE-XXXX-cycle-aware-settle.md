@@ -55,13 +55,15 @@ A repetition can. A blink shows state A, then state B, then state A again. A tra
 then B, then C, and never returns. The difference is whether new states keep arriving. The size of
 each change does not decide it.
 
-Once this item ships, a reader can check three outcomes on showcase screens. One screen carries a
-banner that blinks once a second over about a tenth of the screen. Another carries the progress bar.
+Once this item ships, a reader can check four outcomes on showcase screens. One screen carries a
+banner that blinks once a second over about a tenth of the screen. A second carries a button that
+covers more than `quietArea`. It pulses through four fixed opacity levels. A third carries a progress bar.
 
 - `until: renderSettled` passes after the blink has repeated. Today the same wait times out with a
   message that names the changed area.
 - `until: settled` returns about `window` after the second state of the blink first appears. Today it
   spends the whole step timeout.
+- `until: renderSettled` passes on the pulse once its set of states closes, with no overflow.
 - A progress bar fills for longer than `window`. Neither wait returns before the bar stops filling.
 
 ## Detailed design
@@ -75,7 +77,7 @@ The item adds six pieces:
 - the tracker inside `until: renderSettled`
 - the tracker inside `until: settled`
 - the audit finding
-- a blinking screen in the iOS and Android showcase apps
+- three showcase screens in the iOS and Android apps: a blink, a stepped pulse, and a progress bar
 
 The item leaves five areas alone.
 
@@ -144,7 +146,9 @@ order-sensitive and reads every element field. A tree that was stable before sta
 
 **`renderSettled`.** Phase 1, the onset phase, stays unchanged. In phase 2, the wait feeds every
 grid to the tracker and to the quiet window. Phase 2 passes when the quiet window holds or
-the tracker holds. When neither holds at the timeout, the reason gains the tracker's summary:
+the tracker holds. The tracker's pass takes two floors from `renderSettle`. Its window is the longer
+of `window` and `quietWindow`. It also needs `minSamples` observations since the last new state.
+When neither holds at the timeout, the reason gains the tracker's summary:
 
 ```text
 wait timeout: renderSettled (5s): 41% of the screen still changing in (0,88)–(402,760); 9 states seen, last new state 0.8s ago, 1 of 2 recurrences
@@ -173,16 +177,27 @@ The schema caps `window` at 10 seconds, as it caps `onsetTimeout`. A longer wind
 screen look closed. Per-app differences stay in target configuration. The tool, the drivers, and the runner
 stay the same across targets.
 
-The change applies by default. For `renderSettled`, `window` exceeds the quiet window. The
-tracker thus turns a timeout into a pass and nothing else. For `settled`, the wait returns after about
-`window` on a repeating screen, not after the whole timeout. A step that relied on that long wait must
-wait for a selector. A target whose authors want a blink to count as unsettled sets `enabled: false`.
+The change applies by default and fails no wait that passes today. For `renderSettled`, the two floors
+keep one more promise. While every change stays below `quietArea`, the tracker never returns before
+the quiet window does. A target with a long `quietWindow` keeps it. Every existing configuration
+still loads. A larger change back to a seen state restarts the quiet window but not the tracker.
+The tracker can return first there, which is the purpose of this item.
+
+For `settled`, the wait returns after about `window` on a repeating screen, not after the whole
+timeout. A step that relied on that long wait must wait for a selector. A target whose authors want a
+blink to count as unsettled sets `enabled: false`.
 
 ### Determinism
 
 The verdict is arithmetic over captured bytes or element tuples, configured numbers, and a clock.
 No model takes part. Each wait stays a condition wait. It returns when its condition holds, and it
 times out as before. The tracker adds no fixed pause, since it shortens the wait that it joins.
+
+The same observations always give the same verdict. The capture speed of the machine still decides
+which states a wait observes. The quiet window depends on that speed too. A fast machine sees more
+phases of a fade. A `maxStates` that fits a slow machine can then overflow on a fast one. Unit 2 thus
+counts states at more than one capture rate, each over a full step timeout. It sets `maxStates` above
+the largest count of the blink and pulse screens.
 
 The determinism audit in [`analysis/audit/_functions.py`](../../bajutsu/analysis/audit/_functions.py)
 gains a `cycle-settle` finding. The finding names each `settled` and `renderSettled` wait with the
@@ -196,6 +211,13 @@ which condition closed the wait.
 A repeating screen is at rest, not loaded. A spinner is a repeating state. Both waits report a
 spinning screen as settled, as `renderSettled` already does for a small spinner. A scenario that
 needs the content behind a spinner waits for that content with a selector.
+
+### A continuous fade may not close
+
+A stepped blink or pulse has a fixed set of states. A continuous fade does not. A capture in a later
+cycle lands on a new phase, and each new state restarts the window. The set can take a long run of cycles to close,
+or it can overflow. The quiet window then decides as it does today. Unit 2 measures one continuous
+fade and records whether its set closes.
 
 ### A screen that already blinks before the action
 
@@ -211,12 +233,13 @@ phase 1 to the tracker. A change to an already seen state would then not end ons
 ### Work breakdown
 
 1. **Showcase blink screens.** Add three screens to the iOS and Android showcase apps, one region each. One screen holds a banner that switches on and off once a second without a fade. A second
-   holds a button that pulses through a fade. A third holds a progress bar that fills for longer
+   holds a button that pulses through four fixed opacity levels. A third holds a progress bar that fills for longer
    than `window`. The web showcase gets no screen. The web backend has no
    `renderSettled`, and the `settled` path is the same on every backend.
-2. **Measure and set defaults.** Run the screens on both backends. Record the states that each
-   region produces and the length of each cycle. Derive `window`, `minRecurrences`, and `maxStates`
-   from the data. Store the report under this item's `misc/cycle-settle/`.
+2. **Measure and set defaults.** Run the screens on both backends. Use the fastest capture rate and
+   also a slowed one, each for a full step timeout. Also run one continuous fade. Record the states
+   that each region produces and the length of each cycle. Derive `window` and `minRecurrences` from
+   the data. Set `maxStates` above the largest count of the blink and pulse screens. Store the report under this item's `misc/cycle-settle/`.
 3. **The tracker.** Add `recurrence.py`. Test it over synthetic sequences. Cover a two-state blink and a
    three-state cycle. Cover a progression with no return. Cover an overflow and a late new state.
 4. **Configuration.** Add the `cycleSettle` schema and its bounds to the target configuration.
@@ -225,7 +248,7 @@ phase 1 to the tracker. A change to an already seen state would then not end ons
 6. **`settled`.** Feed the tracker from the tree loop. Extend the trace. Test over a fake driver
    that replays trees.
 7. **Audit.** Add the `cycle-settle` finding and test it.
-8. **On-device check.** Add tests of the three outcomes in *Motivation* on both backends.
+8. **On-device check.** Add tests of the four outcomes in *Motivation* on both backends.
 9. **Documentation.** Update the scenario reference and the scenario grammar.
    Update the architecture page and the configuration reference. Keep each `docs/ja/` mirror in
    step. State on each page that settled does not mean loaded.
@@ -240,7 +263,7 @@ phase 1 to the tracker. A change to an already seen state would then not end ons
 | A new wait condition such as `until: steady` | Each author must notice a blink and choose the new condition. Waits that stall today keep stalling for authors who do not |
 | Let a step override `cycleSettle` | Thresholds spread across steps escape the target's single place of record |
 | Apply the tracker to `renderSettled` alone | A blinking label still makes `settled` spend its whole timeout. The same screen settles under one wait and not the other |
-| Leave the tracker off by default | No existing result changes. Authors who hit a blink get no gain until they find the setting |
+| Leave the tracker off by default | No existing result changes, but authors who hit a blink get no gain until they find the setting |
 
 ## Progress
 
