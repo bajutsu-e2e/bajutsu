@@ -116,7 +116,7 @@ so a key another platform takes fails as unknown on this one, with the accepted 
 |---|---|---|---|
 | `subject` | `id`, `path`, `build`, `sourceRoot`, `reinstall`, `launch.env`, `launch.args`, `launch.deeplink`, `startWhen`, `idNamespaces` | `id`, `path`, `build`, `sourceRoot`, `reinstall`, `launch.env`, `launch.deeplink`, `grantPermissions`, `startWhen`, `idNamespaces` | `url`, `launch.env`, `startWhen`, `idNamespaces` |
 | `runsOn` | `ios.model`, `ios.os`, `ios.kind`, `ios.family`, `ios.locale`, `ios.seedPhotos` | `android.avd`, `android.apiLevel`, `android.locale`, `android.seedPhotos` | `browser.kind`, `browser.version`, `browser.emulate`, `browser.viewport`, `browser.deviceScaleFactor` |
-| `driver` | `runner.testRunner`, `runner.build`, `runner.hostAddress` | `nativeZ`, `residentRecovery.readRetries`, `residentRecovery.restart` | `headless`, `idAttributes` |
+| `driver` | `runner.testRunner`, `runner.build`, `runner.hostAddress` | `runner.apkDir`, `nativeZ`, `residentRecovery.readRetries`, `residentRecovery.restart` | `headless`, `idAttributes` |
 
 `runsOn` also takes `ignoredSettings` on every platform. That key names no destination. It lists
 the settings the target's environment cannot apply
@@ -332,7 +332,7 @@ a component file:
   [config directory](scenarios.md#where-a-component-file-may-live).
 - A relative value inside the file resolves against the file's own directory. The value can be a
   nested `extends` entry, a path field, or a component its `hooks` call with `use`. The path fields
-  are `subject.path`, `subject.sourceRoot`, `runsOn.ios.seedPhotos`, `driver.runner.testRunner`, and `paths.*`.
+  are `subject.path`, `subject.sourceRoot`, `runsOn.ios.seedPhotos`, `driver.runner.testRunner`, `driver.runner.apkDir`, and `paths.*`.
 - A build command (`subject.build`, `driver.runner.build`) is not rewritten. It runs in the config
   file's directory, as a target's own does. Keep a build command and the path it produces in the
   same place. Split across files, the build writes to one directory and the path points at another.
@@ -683,6 +683,7 @@ platforms — rather than `effective.bundle_id` directly, which does not exist.
 | `platform_config.grant_permissions` (`AndroidConfig`) | `subject.grantPermissions` | Android only: runtime permissions granted before launch (`pm grant`), so a permission prompt never blocks a scenario |
 | `platform_config.native_z` (`AndroidConfig`) | `driver.nativeZ` | Android only: `nativeZ: true` asks the device for each opted-in view's own `View.getZ()`, which `elements.json` reports as the diagnostic `nativeZ` field ([BE-0355](../roadmaps/BE-0355-native-z-position/BE-0355-native-z-position.md)). Off by default, because the node walk that answers it runs on every screen read — 20-100 ms — and reports nothing at all unless the app under test links `BajutsuAndroid` and opts views in. A target that turns it on also gives up the round trip a confirmed gesture's own reply would otherwise have saved: that reply cannot carry a `nativeZ` reading, so such a target asks the device not to build the tree at all rather than take one whose positions would all read absent ([BE-0407](../roadmaps/BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md) units 18-19). iOS needs no such flag: its responder answers only for an app that linked BajutsuKit |
 | `platform_config.resident_read_retries`, `platform_config.resident_restart` (`AndroidConfig`) | `driver.residentRecovery.readRetries`, `driver.residentRecovery.restart` | Android only: what a timed-out read through the resident UI Automator server tries before the lease falls back to `uiautomator dump`. `readRetries` (0 to 5, default 1) repeats the read on a fresh connection. `restart` (default `true`) then restarts the server, and it also allows a later non-ASCII `type` step to start a lost server again. A refused or closed connection takes neither route, because it shows that the server cannot answer |
+| `platform_config.resident_apk_dir` (`AndroidConfig`) | `driver.runner.apkDir` | Android only: a directory holding a prebuilt resident UI Automator server ([below](#prebuilt-android-runner)) |
 | `platform_config.headless` (`WebConfig`) | `driver.headless` | web only: `true` (default) runs headless; `false` shows a visible (headed) browser, in slow-motion. `bajutsu run --headed / --no-headed` and the Web UI's "show browser" toggle override per run |
 | `platform_config.browser` (`WebConfig`) | `runsOn.browser.kind` | web only: the browser to drive — `chromium` (default), `chrome`, `edge`, `firefox`, or `webkit`. `chrome` and `edge` launch the Google Chrome or Microsoft Edge installed on the host, through Playwright's `chromium` engine on a channel; `webkit` stands in for Safari, which Playwright cannot drive. `bajutsu run/record --browser <kind>` overrides per run (flag > config > default), and `bajutsu run --browsers <list>` runs the cross-browser matrix (below). A missing Playwright engine is installed on demand; a missing Chrome or Edge fails the run, because installing one would change the host's own browser. An unknown value is rejected at config load ([BE-0468](../roadmaps/BE-0468-runson-family-and-any-of/BE-0468-runson-family-and-any-of.md)) ([BE-0076](../roadmaps/BE-0076-web-cross-browser-engines/BE-0076-web-cross-browser-engines.md)) |
 | `platform_config.device_mode` (`WebConfig`) | `runsOn.browser.emulate` | web only: the device mode a browser context is created with — omitted for a desktop context, or a Playwright device preset name (e.g. `iPhone 13`) that emulates its viewport / touch / device scale / user agent, driving the web target as that mobile device. It is desktop-browser emulation (Chrome DevTools' device toolbar), not a real device ([drivers → Playwright](drivers.md#playwright-web)). Resolved **lazily** against `playwright.devices` in the driver, so config load never imports Playwright; an unknown preset fails loudly at driver start, not at config load ([BE-0228](../roadmaps/BE-0228-web-device-mode-emulation/BE-0228-web-device-mode-emulation.md)) |
@@ -1445,6 +1446,33 @@ endpoint as their device. The other targets of the same scenario stay on this ma
 counts as one device, so the run refuses a scenario with two grid targets. `--udid` no longer
 accepts a URL. A Device Farm fan-out names no batch provider, and no target carries the former
 `cloudBatch`. The server routes each fan-out job by its target's platform ([Device Farm](devicefarm.md)).
+
+### Prebuilt Android runner
+
+The adb backend reads the screen faster through the resident UI Automator server
+([drivers](drivers.md#adb-android)). The server ships as two app files in the Android Package Kit
+(APK) format. `driver.runner.apkDir` names a directory that holds a prebuilt pair of them. The
+files are `server-debug.apk` and `server-debug-androidTest.apk`. A relative path resolves against
+the config file.
+
+```yaml
+targets:
+  showcase-android:
+    platform: android
+    subject: { id: com.example.app }
+    driver:
+      runner: { apkDir: runners/bajutsu-runner-android }
+```
+
+| Setting | Behavior |
+|---|---|
+| `apkDir` unset | the build output of a checkout, when present |
+| `apkDir` set, both files present | Bajutsu installs those two files |
+| `apkDir` set, a file missing | the run stops with an error that names the file |
+| `BAJUTSU_ADB_RESIDENT=0` | the resident server stays off, whatever `apkDir` says |
+
+The server must speak the same protocol number as your Bajutsu
+([drivers](drivers.md#runner-protocol-number)).
 
 ### Real-device host address (`driver.runner.hostAddress`)
 

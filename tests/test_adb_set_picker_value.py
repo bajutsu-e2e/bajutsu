@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 from bajutsu.common.backend_cli import adb_resident
+from bajutsu.common.devices.runner_protocol import ANDROID_RUNNER_PROTOCOL
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.adb import (
     ActOutcome,
@@ -422,6 +423,7 @@ def test_the_lease_channel_hands_the_wheel_to_the_picker_probe(tmp_path: Path) -
         run=lambda argv: "4321\n" if "forward" in argv else "",
         spawn=lambda argv: _Proc(),  # type: ignore[arg-type,return-value]
         fetch=lambda port, since: HierarchyRead("<hierarchy/>"),
+        protocol_probe=lambda port: ANDROID_RUNNER_PROTOCOL,
         picker_probe=probe,
         server_apk=server_apk,
         test_apk=test_apk,

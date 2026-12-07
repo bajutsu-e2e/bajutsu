@@ -118,7 +118,13 @@ def test_defaults_are_what_an_omitted_block_means() -> None:
             "runsOn.ios.avd",
             "model, os, kind, family, locale, seedPhotos",
         ),
-        ("android", "driver", {"headless": True}, "driver.headless", "nativeZ, residentRecovery"),
+        (
+            "android",
+            "driver",
+            {"headless": True},
+            "driver.headless",
+            "nativeZ, residentRecovery, runner",
+        ),
         (
             "web",
             "subject",

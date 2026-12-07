@@ -27,6 +27,7 @@ REBASED_PATHS: tuple[tuple[str, ...], ...] = (
     ("runsOn", "ios", "seedPhotos"),
     ("runsOn", "android", "seedPhotos"),
     ("driver", "runner", "testRunner"),
+    ("driver", "runner", "apkDir"),
     ("paths", "scenarios"),
     ("paths", "baselines"),
     ("paths", "schemas"),

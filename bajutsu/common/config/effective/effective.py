@@ -203,7 +203,8 @@ class Effective:
             ),
         )
         if isinstance(self.platform_config, AndroidConfig):
-            # The Android sub-config's rebasable paths are the APK (BE-0007) and the seeded photos.
+            # The Android sub-config's rebasable paths are the APK (BE-0007), the resident
+            # server's directory (BE-0563), and the seeded photos.
             android = self.platform_config
             return replace(
                 common,
@@ -211,6 +212,7 @@ class Effective:
                     android,
                     app_path=at("subject.path", android.app_path),
                     source_root=at("subject.sourceRoot", android.source_root),
+                    resident_apk_dir=at("driver.runner.apkDir", android.resident_apk_dir),
                 ),
                 seed_photos=[
                     at("runsOn.android.seedPhotos", photo) or photo for photo in self.seed_photos
