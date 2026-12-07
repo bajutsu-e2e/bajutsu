@@ -422,13 +422,14 @@ carries a **Back to list** control. The Settings screen opens on **Config**.
 Choosing another tab leaves the screen. The browser's back button returns to the view you came
 from. The address names the screen and the entry, as in `?tab=settings&section=ai`. A link or a reload thus opens that screen on that entry.
 
-The screen lists three entries, in this order:
+The screen lists these entries, in this order:
 
 | Entry | What it holds |
 |---|---|
 | **Config** | **Open config**, **View**, and **Compose from artifacts** (see [Choosing the active config](#choosing-the-active-config)). |
 | **AI** | The provider, model, reasoning effort, and output language. |
 | **Secrets** | A write-once field per secret that the bound config declares. |
+| **Debug** | **Show UI outlines**, which draws a line around every element so the layout's nesting is visible. |
 
 The AI and Secrets entries write nothing to disk. Those settings live in the running server's memory and reset
 when `serve` restarts. For values that survive a restart, set `ANTHROPIC_API_KEY` / `AWS_*` before

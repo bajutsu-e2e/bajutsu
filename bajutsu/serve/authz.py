@@ -566,7 +566,8 @@ def role_for(
 # - The server's own Git checkout (BE-0272): the branch name routinely encodes an in-progress BE
 #   slug, so on a shared deployment it leaks what is being worked on. `/api/version` alone stays open.
 # - The worker list (BE-0558) discloses infrastructure no single tenant owns: machine ids and the
-#   device families connected to each.
+#   device families connected to each. Its `leasedJobs` crosses the tenant boundary too: the read
+#   takes every leased job whatever its org.
 _GATED_GETS: dict[str, str] = {
     "/api/config/content": "admin",
     "/api/artifacts/exists": "admin",
