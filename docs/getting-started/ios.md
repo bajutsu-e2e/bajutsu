@@ -47,7 +47,8 @@ project. The [showcase](../showcase.md) page lists the launch environment variab
 identifier catalog.
 
 The XCUITest backend drives the app through a **prebuilt on-device runner**. The target's
-`driver.runner.testRunner` names that runner. Build the runner once:
+`driver.runner.testRunner` names that runner. Build the runner once, as below. For a target of your
+own, you can [download a prebuilt runner](#download-a-prebuilt-runner) instead.
 
 ```bash
 make -C demos/showcase runner-build
@@ -155,6 +156,63 @@ The recipe passes their tags to `run`:
 
 The `run-swiftui` recipe in [`demos/showcase/Makefile`](../../demos/showcase/Makefile) holds that
 list.
+
+### Download a prebuilt runner
+
+A [runner release](https://github.com/bajutsu-e2e/bajutsu/releases) carries a prebuilt Simulator
+runner, so you can skip the runner build. A runner release is a GitHub Release whose tag starts with
+`runner-`. The iOS runner supports Apple silicon Macs alone.
+
+Download the archive and its checksum file with the GitHub command-line tool, `gh`. First, find the
+newest `runner-` tag:
+
+```bash
+gh release list --repo bajutsu-e2e/bajutsu --limit 100
+```
+
+Then download both iOS files into a `runners` directory beside your config file:
+
+```bash
+gh release download <tag> --repo bajutsu-e2e/bajutsu --pattern 'bajutsu-runner-ios-simulator-*' --dir runners
+```
+
+You can also download the two files from the release page in a browser. Check the archive against
+its checksum. The output ends in `OK` when the archive is intact:
+
+```bash
+(cd runners && shasum -a 256 -c bajutsu-runner-ios-simulator-<date>-<commit>.zip.sha256)
+```
+
+Unpack the archive. When you update a runner, delete the old directory first:
+
+```bash
+ditto -x -k runners/bajutsu-runner-ios-simulator-<date>-<commit>.zip runners
+```
+
+macOS marks a file that a browser downloaded as quarantined. If macOS blocks the runner, remove the
+mark:
+
+```bash
+xattr -dr com.apple.quarantine runners/bajutsu-runner-ios-simulator
+```
+
+Name the unpacked `.xctestrun` file in your target. A relative path resolves against the config
+file:
+
+```yaml
+targets:
+  my-app:
+    platform: ios
+    subject: { id: com.example.app }
+    driver:
+      runner: { testRunner: runners/bajutsu-runner-ios-simulator/BajutsuRunner.xctestrun }
+```
+
+The runner and your Bajutsu must speak the same
+[protocol number](../drivers.md#runner-protocol-number). On a mismatch the run stops. Each release's
+notes state the protocol number of both runners. Pick a release whose number matches, or update
+Bajutsu. The release's `bajutsu-runner-manifest.json` file records the Xcode build
+that produced the runner.
 
 ### Author a scenario with AI
 

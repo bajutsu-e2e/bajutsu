@@ -2,7 +2,7 @@
         lock-check lint-tools lint-sh lint-actions lint-js lint-roadmap lint-pr lint-secrets skills lint-skills \
         lint-coverage-floors coverage-floors \
         check new-roadmap-item \
-        roadmap-status ja-register-check roadmap-dashboard docs docs-serve docs-diagrams runner-bundle runner-source
+        roadmap-status ja-register-check roadmap-dashboard docs docs-serve docs-diagrams runner-bundle runner-source runner-archive-ios runner-archive-android
 
 # One-command bootstrap for a fresh clone (cross-platform; the dev gate needs no
 # Simulator). Installs the Python toolchain, wires the tracked git hooks, and best-effort
@@ -448,6 +448,37 @@ runner-bundle:
 runner-source:
 	rm -rf bajutsu/_runner_source
 	uv run python -c 'from pathlib import Path; from bajutsu.common.platform_lifecycle.environments.device_runner.staging import WHEEL_SOURCE_DIR, copy_runner_sources; copy_runner_sources(Path.cwd(), WHEEL_SOURCE_DIR)'
+
+# One downloadable archive per runner, with its checksum (BE-0563), as the runner release publishes
+# them. Outputs land in $(RUNNER_DIST)/<platform>/. The iOS one starts from clean build products, so
+# no slice or bundle of an earlier build ships, and builds for Apple silicon alone. `ditto` keeps the
+# products' symbolic links and executable bits.
+RUNNER_DIST := build/runner-release
+
+runner-archive-ios:
+	rm -rf BajutsuKit/Runner/build/dd/Build/Products $(RUNNER_DIST)/ios
+	$(MAKE) runner-bundle RUNNER_BUILD_FLAGS=ARCHS=arm64
+	mkdir -p $(RUNNER_DIST)/ios/stage
+	ditto bajutsu/_xcuitest_runner $(RUNNER_DIST)/ios/stage/bajutsu-runner-ios-simulator
+	# Xcode also leaves the macOS-host build tools in Products; nothing in the .xctestrun names them.
+	rm -rf $(RUNNER_DIST)/ios/stage/bajutsu-runner-ios-simulator/Debug \
+		$(RUNNER_DIST)/ios/stage/bajutsu-runner-ios-simulator/PluginExecutables
+	name=$$(uv run python scripts/runner_release.py archive-name --platform ios) && \
+		ditto -c -k --norsrc --noextattr --keepParent $(RUNNER_DIST)/ios/stage/bajutsu-runner-ios-simulator $(RUNNER_DIST)/ios/$$name && \
+		cd $(RUNNER_DIST)/ios && shasum -a 256 $$name > $$name.sha256
+	rm -rf $(RUNNER_DIST)/ios/stage
+
+runner-archive-android:
+	rm -rf $(RUNNER_DIST)/android
+	$(MAKE) -C BajutsuAndroidUIAutomatorServer build
+	mkdir -p $(RUNNER_DIST)/android/stage/bajutsu-runner-android
+	cp BajutsuAndroidUIAutomatorServer/server/build/outputs/apk/debug/server-debug.apk \
+		BajutsuAndroidUIAutomatorServer/server/build/outputs/apk/androidTest/debug/server-debug-androidTest.apk \
+		$(RUNNER_DIST)/android/stage/bajutsu-runner-android/
+	name=$$(uv run python scripts/runner_release.py archive-name --platform android) && \
+		(cd $(RUNNER_DIST)/android/stage && zip -qr ../$$name bajutsu-runner-android) && \
+		cd $(RUNNER_DIST)/android && shasum -a 256 $$name > $$name.sha256
+	rm -rf $(RUNNER_DIST)/android/stage
 
 # Showcase build / on-device targets live with the fixture (demos/showcase/, the single iOS app):
 #   make -C demos/showcase swiftui-build|uikit-build|run-swiftui|doctor|record|ui-test|vrt

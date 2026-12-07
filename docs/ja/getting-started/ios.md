@@ -48,7 +48,8 @@ ls -d demos/showcase/ios/swiftui/build/dd/Build/Products/Debug-iphonesimulator/B
 [showcase](../showcase.md) のページにあります。
 
 XCUITest backend は、**事前にビルドしたオンデバイスの runner** を通してアプリを操作します。runner の
-場所は、ターゲットの `driver.runner.testRunner` が指定します。runner を一度ビルドします。
+場所は、ターゲットの `driver.runner.testRunner` が指定します。次の手順で runner を一度ビルドします。自分の
+ターゲットでは、代わりに[ビルド済みの runner をダウンロード](#ビルド済みの-runner-をダウンロードする)できます。
 
 ```bash
 make -C demos/showcase runner-build
@@ -88,18 +89,18 @@ uv run bajutsu run --scenario demos/showcase/scenarios/smoke.yaml --target showc
 
 各フラグの意味は次のとおりです。
 
-- `--config demos/showcase/showcase.config.yaml` は、showcase の config を読みます。このフラグがないと、
-  `run` はカレントディレクトリの `bajutsu.config.yaml` を読みます。リポジトリのルートにあるこのファイルは、
-  ドキュメントサイト用のターゲットしか定めていません。
-- `--target showcase-swiftui` は、ターゲットの定義 `targets.showcase-swiftui` を選びます。この定義は
-  [`demos/showcase/showcase.config.yaml`](../../../demos/showcase/showcase.config.yaml) にあります。
-  アプリの bundle id、起動時の環境変数、許可する id の名前空間を定めています。ツール自体はどのアプリでも
-  同じで、アプリごとの違いは config に置きます（[configuration](../configuration.md)）。
-- `--backend ios` は backend を確かめます。ターゲットの `platform: ios` が、すでに XCUITest の actuator
-  を選んでいます。`--backend xcuitest` と書けば、同じ actuator を明示できます。ターゲットと食い違う値を
-  渡すと、終了コード 2 で終わります。
-- `--udid booted` は、上で起動した Simulator を対象にします。
-- `--no-erase` は、最初に `simctl erase` をかけず、インストール済みのアプリをそのまま使います。
+- `--config demos/showcase/showcase.config.yaml` は、showcase の config を読む。このフラグがないと、
+  `run` はカレントディレクトリの `bajutsu.config.yaml` を読む。リポジトリのルートにあるこのファイルは、
+  ドキュメントサイト用のターゲットしか定めていない。
+- `--target showcase-swiftui` は、ターゲットの定義 `targets.showcase-swiftui` を選ぶ。この定義は
+  [`demos/showcase/showcase.config.yaml`](../../../demos/showcase/showcase.config.yaml) にある。
+  アプリの bundle id、起動時の環境変数、許可する id の名前空間を定めている。ツール自体はどのアプリでも
+  同じで、アプリごとの違いは config に置く（[configuration](../configuration.md)）。
+- `--backend ios` は backend を確かめる。ターゲットの `platform: ios` が、すでに XCUITest の actuator
+  を選んでいる。`--backend xcuitest` と書けば、同じ actuator を明示できる。ターゲットと食い違う値を
+  渡すと、終了コード 2 で終わる。
+- `--udid booted` は、上で起動した Simulator を対象にする。
+- `--no-erase` は、最初に `simctl erase` をかけず、インストール済みのアプリをそのまま使う。
 
 ### 実行結果を確かめる
 
@@ -151,6 +152,62 @@ make -C demos/showcase run-swiftui
 
 除外するタグの一覧は、[`demos/showcase/Makefile`](../../../demos/showcase/Makefile) の `run-swiftui`
 レシピにあります。
+
+### ビルド済みの runner をダウンロードする
+
+[runner のリリース](https://github.com/bajutsu-e2e/bajutsu/releases)には、ビルド済みの Simulator 用 runner が
+含まれます。ダウンロードすれば、runner のビルドは不要です。runner のリリースは、タグが `runner-` で始まる
+GitHub Release です。iOS の runner が対応するのは、Apple silicon の Mac だけです。
+
+アーカイブとチェックサムのファイルは、GitHub のコマンドラインツール `gh` でダウンロードできます。まず、
+最新の `runner-` タグを調べます。
+
+```bash
+gh release list --repo bajutsu-e2e/bajutsu --limit 100
+```
+
+次に、iOS の 2 つのファイルを、config ファイルと同じ場所の `runners` ディレクトリへダウンロードします。
+
+```bash
+gh release download <tag> --repo bajutsu-e2e/bajutsu --pattern 'bajutsu-runner-ios-simulator-*' --dir runners
+```
+
+2 つのファイルは、ブラウザでリリースのページからもダウンロードできます。アーカイブをチェックサムと照合します。
+出力の末尾が `OK` なら、アーカイブは壊れていません。
+
+```bash
+(cd runners && shasum -a 256 -c bajutsu-runner-ios-simulator-<date>-<commit>.zip.sha256)
+```
+
+アーカイブを展開します。runner を更新するときは、先に古いディレクトリを削除してください。
+
+```bash
+ditto -x -k runners/bajutsu-runner-ios-simulator-<date>-<commit>.zip runners
+```
+
+macOS は、ブラウザでダウンロードしたファイルに検疫（quarantine）の属性を付けます。macOS が runner の実行を
+止める場合は、属性を取り除きます。
+
+```bash
+xattr -dr com.apple.quarantine runners/bajutsu-runner-ios-simulator
+```
+
+展開した `.xctestrun` ファイルを、ターゲットに指定します。相対パスは、config ファイルの場所を起点に
+解決します。
+
+```yaml
+targets:
+  my-app:
+    platform: ios
+    subject: { id: com.example.app }
+    driver:
+      runner: { testRunner: runners/bajutsu-runner-ios-simulator/BajutsuRunner.xctestrun }
+```
+
+runner と Bajutsu は、同じ[プロトコル番号](../drivers.md#ランナーのプロトコル番号)を話す必要があります。
+番号が一致しなければ、実行は停止します。各リリースのノートには、両ランナーのプロトコル番号が載っています。
+番号の一致するリリースを選ぶか、Bajutsu を更新してください。runner を
+ビルドした Xcode のビルド番号は、リリースの `bajutsu-runner-manifest.json` に記録されています。
 
 ### AI でシナリオを書く
 
