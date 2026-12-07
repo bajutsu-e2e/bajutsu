@@ -116,27 +116,39 @@ needs no edit to the list.
 
 ### Building the updated runner alone
 
-The workflow builds a runner when its sources differ from the ones in the previous runner release. It
-copies the other archive from that release without building it. Every release still holds both
+The workflow compares each runner with the previous runner release. It builds a runner whose sources
+or toolchain changed. It copies the other archive without building it. Every release still holds both
 archives.
 
 A new script, `scripts/runner_release.py`, makes the decision:
 
 1. Compute a hash of the runner sources for each platform.
 2. Read `bajutsu-runner-manifest.json` from the newest release whose tag starts with `runner-`.
-3. Build a platform whose hash differs, and copy a platform whose hash matches.
+3. Read the toolchain versions of the current job image.
+4. Build a platform where the hash or a version differs, and copy one where both match.
 
 We compare with the previous release, not with the files in the push. Suppose an iOS build breaks and
 an Android change merges next. The iOS hash still differs, so that run builds iOS again.
 
+The toolchain versions are these:
+
+| Platform | Compared versions |
+|---|---|
+| iOS | Xcode build version, Simulator SDK version |
+| Android | major version of the Java Development Kit (JDK) |
+
+GitHub moves its machine images to a newer Xcode on its own schedule. A copied archive would
+otherwise stay on the old one indefinitely. Gradle and its plugins need no entry, since the sources
+pin them. Each run now starts the macOS job to read the versions, even for an Android change alone.
+
 | Case | Result |
 |---|---|
 | No earlier runner release | both are built |
-| Neither hash differs | no release |
+| No hash and no version differs | no release |
 | The earlier archive is missing or fails its checksum | that platform is built |
 
-A manual `workflow_dispatch` on `main` takes the platforms to rebuild. It covers a toolchain upgrade
-that comes with no source change.
+A manual `workflow_dispatch` on `main` takes the platforms to rebuild. A new machine image starts no
+run by itself. A maintainer who needs a rebuild at once uses this entry.
 
 The fast gate tests the script. One test checks that the path filter matches the source lists in the
 script. Another test derives the iOS list from `HASH_SOURCE_PATHS`. It adds `Package.resolved` and
