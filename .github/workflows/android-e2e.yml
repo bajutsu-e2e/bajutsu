@@ -5,7 +5,7 @@
 # `E2E (android)` check depends on. The non-gating jobs live in android-e2e-signals.yml. Like the iOS
 # and web lanes, the work is split into per-concern jobs so a red check names the capability that
 # broke from the checks list alone, not one bundled pass/fail:
-#   - smoke (adb, compose|views): the functional heart, two parallel shards of one matrix job —
+#   - smoke (adb, compose 1/2|compose 2/2|views): the functional heart, three parallel shard jobs —
 #     run the core scenarios through `bajutsu run`, against both
 #     Android UI toolkits (Compose over the full `E2E_SCENARIOS`, Views over the Stable-tab
 #     `E2E_VIEWS_SCENARIOS` subset; `components`/`modals` stay Compose-only for now), the sets
@@ -118,46 +118,35 @@ jobs:
 
   # The functional heart: run the core scenarios through `bajutsu run` over the adb backend, against
   # both Android UI toolkits (Compose full set + Views Stable-tab subset, BE-0221). This is the "does
-  # bajutsu drive Android?" check — the Android twin of ios-e2e.yml's `smoke (xcuitest)` and web-e2e.yml's
-  # `smoke (playwright)`. Builds both a11y APKs and the resident UI Automator server (BE-0245) so the
-  # reads go over the resident channel by default (bajutsu/platform_lifecycle.py).
+  # bajutsu drive Android?" check — the Android twin of ios-e2e.yml's `run (xcuitest)` and web-e2e.yml's
+  # `smoke (playwright)`. Builds the shard's a11y APK and the resident UI Automator server (BE-0245) so
+  # the reads go over the resident channel by default (bajutsu/platform_lifecycle.py).
   #
-  # Two parallel shards, one per UI toolkit (a matrix over the one `smoke` job id, which the
-  # `E2E (android)` gate keeps naming). Each shard boots its own AVD and
-  # runs `make e2e-<toolkit>`, so wall time is the slower shard rather than the sum: the single job
-  # took 33-39min of its 40min budget (two runs were cut off at the limit on 2026-12-06), the shards
-  # are estimated at 20-25min from that run history (Compose the longer) — not yet measured after the split. Billed
-  # runner time grows only by the second shard's setup (checkout, toolchain, AVD restore, boot).
-  smoke:
-    name: smoke (adb, ${{ matrix.toolkit }})
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - toolkit: compose
-            target: showcase-compose
-            builds: compose-build
-          - toolkit: views
-            target: showcase-views
-            builds: views-build
+  # Three parallel shards, each its own job id on the `E2E (android)` gate's `needs:` (BE-0561): the
+  # two halves of the Compose set (`E2E_COMPOSE_A_SCENARIOS` / `E2E_COMPOSE_B_SCENARIOS` in the Android
+  # Makefile, the first plus the unrooted multitouch rerun) and the Views subset. Each shard boots its
+  # own AVD and runs `make e2e-<shard>`, so wall time is the slowest shard rather than the sum. The
+  # three share one step list (the `smoke-steps` anchor) and differ only in their `env`:
+  # `SMOKE_TOOLKIT` names the APK and the showcase target, `SMOKE_SHARD` the make target and artifact.
+  #
+  # `Cache AVD` saves only on success, so a branch with no green run starts cold on every rerun: a
+  # missed AVD cache, a regenerated snapshot, and a cold Gradle build add ~5min. 30 keeps a cold shard
+  # inside the bound so it can save the cache, and still catches a real hang such as a wedged AVD boot
+  # or adb (#2440).
+  smoke-compose-a:
+    name: smoke (adb, compose 1/2)
     needs: changes
     if: needs.changes.outputs.relevant == 'true'
     runs-on: ubuntu-latest
-    # The shards are asymmetric: Compose runs the larger set plus the unrooted multitouch rerun, so it
-    # keeps most of the old run body (the unsplit job took 25–29min warm and 33-39min in practice) and
-    # is the one to size against; Views is the shorter shard. `Cache AVD` saves only on success, so a
-    # branch with no green run starts cold on every rerun: a missed AVD cache, a regenerated snapshot,
-    # and a cold Gradle build add ~5min. 35 keeps a cold Compose shard inside the bound so it can
-    # save the cache, until post-split run history justifies tightening it, and still catches a real
-    # hang such as a wedged AVD boot or adb (#2440) well inside the old 40min.
-    timeout-minutes: 35
+    timeout-minutes: 30
     # The adb backend itself is pure subprocess, but `webview.yaml`'s `web:` block reaches the page
     # over the Chrome DevTools Protocol (CDP), whose websocket client is the `android` extra
     # (BE-0482), so this job syncs that extra. It skips the dev group (mypy / pytest / ruff), which
     # the Linux `check` gate owns.
     #
-    # The Compose shard runs the largest scenario set in the lane, so it is the one most exposed to a mid-run backend crash (BAJUTSU_CRASH_RETRIES/
-    # BAJUTSU_CRASH_RECOVERY_BUDGET, bajutsu/common/runner/pipeline.py) — unset elsewhere in this workflow,
+    # The smoke shards run the largest scenario sets in the lane, so they are the jobs most exposed to
+    # a mid-run backend crash (BAJUTSU_CRASH_RETRIES/BAJUTSU_CRASH_RECOVERY_BUDGET,
+    # bajutsu/common/runner/pipeline.py) — unset elsewhere in this workflow,
     # falling back to one retry and an unbounded per-scenario budget. These two numbers were sized
     # against a *bare* in-place respawn and, unlike ios-e2e.yml's own knobs (re-derived in 2115b10),
     # were not re-measured once a crash-triggered retry (attempt > 1) started forcing the same `erase`
@@ -173,22 +162,24 @@ jobs:
     # BAJUTSU_RUN_CRASH_RECOVERY_BUDGET (_default_run_crash_recovery_budget) is the run-scoped
     # counterpart: it caps crash-recovery time across every scenario in one `bajutsu run` process, not
     # per scenario. On this lane that scope is narrower than it sounds: `make -C
-    # demos/showcase/android e2e-<toolkit>` shells one `bajutsu run --scenario …` per file, one separate
-    # invocation per entry in E2E_SCENARIOS (Compose) or E2E_VIEWS_SCENARIOS (Views), each getting its own fresh 480s budget — not
+    # demos/showcase/android e2e-<shard>` shells one `bajutsu run --scenario …` per file, one separate
+    # invocation per entry in the shard's scenario list, each getting its own fresh 480s budget — not
     # the single job-wide budget ios-e2e.yml's `run`/`actuation` jobs get by folding many scenarios into
     # one invocation. Most of those files hold one scenario, and a scenario can never observe its own
     # in-progress spend (billed only once its own retry loop ends), so on this lane the budget is inert
     # for the common case rather than a lane-wide backstop: it only bounds a file that itself sequences
     # more than one scenario. Set to keep parity with the per-scenario knobs above and to bound the few
     # multi-scenario files that do exist here, not on a claim that it caps the whole job — a
-    # systemically degrading emulator still runs every one of those invocations to this job's 35min
+    # systemically degrading emulator still runs every one of those invocations to this job's 30min
     # `timeout-minutes` regardless of this knob.
     env:
       UV_NO_DEV: "1"
       BAJUTSU_CRASH_RETRIES: "2"
       BAJUTSU_CRASH_RECOVERY_BUDGET: "180"
       BAJUTSU_RUN_CRASH_RECOVERY_BUDGET: "480"
-    steps:
+      SMOKE_TOOLKIT: compose
+      SMOKE_SHARD: compose-a
+    steps: &smoke-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
       - name: Set up the Android toolchain
@@ -201,8 +192,8 @@ jobs:
       # run itself; bajutsu's launch installs it from the config's subject.path. Views joins Compose
       # (BE-0221): the Stable-tab subset drives both toolkits, whose ids differ only in `.`/`-` vs
       # `_` — each scenario's selectors list both forms. Each shard builds only its own toolkit.
-      - name: Build the ${{ matrix.toolkit }} showcase APK
-        run: make -C demos/showcase/android ${{ matrix.builds }}
+      - name: Build the ${{ env.SMOKE_TOOLKIT }} showcase APK
+        run: make -C demos/showcase/android "$SMOKE_TOOLKIT-build"
 
       # Build the resident UI Automator server APKs (BE-0245) so the adb backend's reads run over the
       # resident channel by default (bajutsu/platform_lifecycle.py).
@@ -271,7 +262,7 @@ jobs:
       # no injected-fake unit test can see. It must run here (not as a plain step) because the
       # environment gate counts attached devices, which only exist while this action holds the
       # emulator up. A ✗ fails the step and this gating job before the scenarios run.
-      - name: Run the ${{ matrix.toolkit }} scenarios (adb)
+      - name: Run the ${{ env.SMOKE_SHARD }} scenarios (adb)
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2.38.0
         env:
           # Only ever "true" on a deliberate `workflow_dispatch` with the input set — `pull_request`
@@ -295,8 +286,8 @@ jobs:
           # The emulator-runner runs each script *line* as its own `/usr/bin/sh -c`, so a `set -e`
           # line and backslash continuations don't carry across lines. Keep it one command joined
           # with `&&` (the folded scalar collapses to a single line), so a ✗ from the doctor gate
-          # short-circuits before `make e2e-<toolkit>` and fails the job — the drift this gate exists to catch,
-          # which a two-statement script would mask by returning only `make e2e`'s exit code.
+          # short-circuits before `make e2e-<shard>` and fails the job — the drift this gate exists to
+          # catch, which a two-statement script would mask by returning only `make`'s exit code.
           #
           # A background `dumpsys cpuinfo` poller can run alongside the scenarios, appending a
           # timestamped snapshot to `runs/cpuinfo.log` every 2s, so a deliberate flake-hunting
@@ -318,9 +309,9 @@ jobs:
             +%Y-%m-%dT%H:%M:%S.%3NZ; adb shell dumpsys cpuinfo; } >>runs/cpuinfo.log 2>&1; sleep 2;
             done & echo $! >/tmp/cpuinfo.pid ); fi
             && uv run --no-sync python scripts/assert_doctor_env.py --expect ok
-            --target ${{ matrix.target }} --backend android
+            --target showcase-${{ env.SMOKE_TOOLKIT }} --backend android
             --config demos/showcase/showcase.config.yaml
-            && make -C demos/showcase/android e2e-${{ matrix.toolkit }}
+            && make -C demos/showcase/android e2e-${{ env.SMOKE_SHARD }}
             ; rc=$?
             ; if [ "$POLL_CPUINFO" = "true" ]; then kill "$(cat /tmp/cpuinfo.pid)" 2>/dev/null; fi
             ; scripts/collect_android_diagnostics.sh "$rc" || true
@@ -336,9 +327,41 @@ jobs:
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
         with:
-          name: android-e2e-smoke-${{ matrix.toolkit }}-run
+          name: android-e2e-smoke-${{ env.SMOKE_SHARD }}-run
           path: runs/
           if-no-files-found: ignore
+
+  smoke-compose-b:
+    name: smoke (adb, compose 2/2)
+    needs: changes
+    if: needs.changes.outputs.relevant == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # The same env as `smoke-compose-a` (see its comment), plus this shard's two values.
+    env:
+      UV_NO_DEV: "1"
+      BAJUTSU_CRASH_RETRIES: "2"
+      BAJUTSU_CRASH_RECOVERY_BUDGET: "180"
+      BAJUTSU_RUN_CRASH_RECOVERY_BUDGET: "480"
+      SMOKE_TOOLKIT: compose
+      SMOKE_SHARD: compose-b
+    steps: *smoke-steps
+
+  smoke-views:
+    name: smoke (adb, views)
+    needs: changes
+    if: needs.changes.outputs.relevant == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # The same env as `smoke-compose-a` (see its comment), plus this shard's two values.
+    env:
+      UV_NO_DEV: "1"
+      BAJUTSU_CRASH_RETRIES: "2"
+      BAJUTSU_CRASH_RECOVERY_BUDGET: "180"
+      BAJUTSU_RUN_CRASH_RECOVERY_BUDGET: "480"
+      SMOKE_TOOLKIT: views
+      SMOKE_SHARD: views
+    steps: *smoke-steps
 
   # On-device network capture (BE-0283): a `request` assertion observes real emulator traffic end to
   # end. The showcase GETs SHOWCASE_API_URL/horses over OkHttp, BajutsuAndroid's interceptor reports
@@ -399,7 +422,7 @@ jobs:
           disable-animations: false
           script: echo "Generated AVD snapshot for caching."
 
-      # Layer 3, bracketing the emulator step — see `smoke`'s own pair for why it can be a step.
+      # Layer 3, bracketing the emulator step — see `smoke-compose-a`'s own pair for why it can be a step.
       - name: Start host telemetry
         uses: ./.github/actions/collect-android-diagnostics
         with:
@@ -417,7 +440,7 @@ jobs:
           force-avd-creation: false
           emulator-options: -memory 8192 -cores 2 -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           disable-animations: true
-          # The device-side sweep runs from inside this step, on the preserved `rc` — see `smoke`'s
+          # The device-side sweep runs from inside this step, on the preserved `rc` — see `smoke-compose-a`'s
           # own `script:` for why it cannot be a later step.
           script: >-
             make -C demos/showcase/android e2e-network
@@ -510,7 +533,7 @@ jobs:
           disable-animations: false
           script: echo "Generated AVD snapshot for caching."
 
-      # Layer 3, bracketing the emulator step — see `smoke`'s own pair for why it can be a step.
+      # Layer 3, bracketing the emulator step — see `smoke-compose-a`'s own pair for why it can be a step.
       - name: Start host telemetry
         uses: ./.github/actions/collect-android-diagnostics
         with:
@@ -531,7 +554,7 @@ jobs:
           force-avd-creation: false
           emulator-options: -memory 8192 -cores 2 -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           disable-animations: true
-          # The device-side sweep runs from inside this step, on the preserved `rc` — see `smoke`'s
+          # The device-side sweep runs from inside this step, on the preserved `rc` — see `smoke-compose-a`'s
           # own `script:` for why it cannot be a later step.
           script: >-
             make -C demos/showcase/android e2e-conformance
@@ -625,7 +648,7 @@ jobs:
           disable-animations: false
           script: echo "Generated AVD snapshot for caching."
 
-      # Layer 3, bracketing the emulator step — see `smoke`'s own pair for why it can be a step.
+      # Layer 3, bracketing the emulator step — see `smoke-compose-a`'s own pair for why it can be a step.
       - name: Start host telemetry
         uses: ./.github/actions/collect-android-diagnostics
         with:
@@ -645,7 +668,7 @@ jobs:
           force-avd-creation: false
           emulator-options: -memory 8192 -cores 2 -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           disable-animations: true
-          # The device-side sweep runs from inside this step, on the preserved `rc` — see `smoke`'s
+          # The device-side sweep runs from inside this step, on the preserved `rc` — see `smoke-compose-a`'s
           # own `script:` for why it cannot be a later step.
           script: >-
             make -C demos/showcase/android e2e-fault-injection
@@ -669,9 +692,9 @@ jobs:
 
   # Single required status check for the Android lane — the Android twin of ios-e2e.yml's `E2E`.
   # Always runs so it reports even when the KVM jobs are skipped (a PR that can't affect the adb
-  # path). `network` sits in `needs:` beside `smoke`/`conformance`: its pass/fail is a deterministic,
-  # host-independent fact (was the exchange observed?), so a regression there must fail the required
-  # check like the other two.
+  # path). `network` sits in `needs:` beside the smoke shards and `conformance`: its pass/fail is a
+  # deterministic, host-independent fact (was the exchange observed?), so a regression there must fail
+  # the required check like the others.
   # `fault-injection` joins them too, completing BE-0305's signal-then-required path: over the same
   # span the iOS lane's promotion is measured against (since 2026-08-13, see that lane's own
   # aggregator) it ran 73 times for one failure, and that failure was the emulator never coming up
@@ -690,7 +713,7 @@ jobs:
   # lane has no scenario narrowing, so no gate job may skip on a relevant change.
   e2e:
     name: E2E (android)
-    needs: [changes, smoke, conformance, network, fault-injection]
+    needs: [changes, smoke-compose-a, smoke-compose-b, smoke-views, conformance, network, fault-injection]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -698,14 +721,16 @@ jobs:
       - name: Check E2E results
         env:
           CHANGES: ${{ needs.changes.result }}
-          SMOKE: ${{ needs.smoke.result }}
+          SMOKE_COMPOSE_A: ${{ needs.smoke-compose-a.result }}
+          SMOKE_COMPOSE_B: ${{ needs.smoke-compose-b.result }}
+          SMOKE_VIEWS: ${{ needs.smoke-views.result }}
           CONFORMANCE: ${{ needs.conformance.result }}
           NETWORK: ${{ needs.network.result }}
           FAULT_INJECTION: ${{ needs.fault-injection.result }}
           RELEVANT: ${{ needs.changes.outputs.relevant }}
         run: |
-          echo "changes=$CHANGES smoke=$SMOKE conformance=$CONFORMANCE network=$NETWORK fault_injection=$FAULT_INJECTION relevant=$RELEVANT"
-          for result in "$CHANGES" "$SMOKE" "$CONFORMANCE" "$NETWORK" "$FAULT_INJECTION"; do
+          echo "changes=$CHANGES smoke_compose_a=$SMOKE_COMPOSE_A smoke_compose_b=$SMOKE_COMPOSE_B smoke_views=$SMOKE_VIEWS conformance=$CONFORMANCE network=$NETWORK fault_injection=$FAULT_INJECTION relevant=$RELEVANT"
+          for result in "$CHANGES" "$SMOKE_COMPOSE_A" "$SMOKE_COMPOSE_B" "$SMOKE_VIEWS" "$CONFORMANCE" "$NETWORK" "$FAULT_INJECTION"; do
             if [ "$result" = "failure" ] || [ "$result" = "cancelled" ]; then
               echo "E2E (android) failed"
               exit 1
@@ -715,7 +740,7 @@ jobs:
             echo "E2E (android) passed (no adb-relevant change)"
             exit 0
           fi
-          for pair in "smoke=$SMOKE" "conformance=$CONFORMANCE" "network=$NETWORK" "fault-injection=$FAULT_INJECTION"; do
+          for pair in "smoke-compose-a=$SMOKE_COMPOSE_A" "smoke-compose-b=$SMOKE_COMPOSE_B" "smoke-views=$SMOKE_VIEWS" "conformance=$CONFORMANCE" "network=$NETWORK" "fault-injection=$FAULT_INJECTION"; do
             if [ "${pair#*=}" != "success" ]; then
               echo "::error::${pair%%=*} should have run on a relevant change but reported '${pair#*=}'"
               exit 1

@@ -4,7 +4,7 @@
 #
 # `run` / `doctor` land with the BE-0007 adb backend; until then these targets only build.
 .PHONY: build-all wrapper \
-	compose-build compose-noax-build compose-previous-build views-build views-noax-build e2e e2e-compose e2e-views e2e-pool e2e-network e2e-golden \
+	compose-build compose-noax-build compose-previous-build views-build views-noax-build e2e e2e-compose e2e-compose-a e2e-compose-b e2e-views e2e-pool e2e-network e2e-golden \
 	e2e-fallback e2e-visual e2e-conformance e2e-fault-injection e2e-app-crash e2e-notification-banner e2e-codegen e2e-device-group \
 	e2e-location-connect clean
 
@@ -158,10 +158,17 @@ SERIAL ?= booted
 #
 # Observed network capture lands in its own `e2e-network` target below (BE-0283); mocked network
 # (deterministic stub responses) stays a follow-up.
-E2E_SCENARIOS := smoke firstlook navigation search data_driven relaunch system components modals \
-	controls notices gestures gestures_multitouch permission device extract foreach interrupts \
-	text_entry_android text_entry_password_android text_selection_android picker_wheel select_photos select_photo_single app_android location_android \
-	webview open_url_android push push_android
+#
+# CI runs the Compose set as two shards on two emulators (BE-0561), so the list is written as its two
+# halves; `E2E_SCENARIOS` is their union and keeps its order. The split is by measured duration, not
+# by count: the first half also carries the unrooted multitouch rerun. A new scenario joins whichever
+# half is shorter.
+E2E_COMPOSE_A_SCENARIOS := smoke firstlook navigation search data_driven relaunch system components \
+	modals controls notices gestures gestures_multitouch
+E2E_COMPOSE_B_SCENARIOS := permission device extract foreach interrupts text_entry_android \
+	text_entry_password_android text_selection_android picker_wheel select_photos select_photo_single \
+	app_android location_android webview open_url_android push push_android
+E2E_SCENARIOS := $(E2E_COMPOSE_A_SCENARIOS) $(E2E_COMPOSE_B_SCENARIOS)
 
 # Raise the condition-wait ceiling for this lane only: the CI x86_64 software-rendered emulator
 # presents sheets/covers slower than the shared scenarios' 5s waits allow. A wait returns as soon as
@@ -281,10 +288,11 @@ ANR_QUIET = $(ADB) shell settings put global hide_error_dialogs 1 && $(ADB) shel
 TOUCH_DEBUG_ON = $(ADB) shell settings put system show_touches 1 && $(ADB) shell settings put system pointer_location 1
 TOUCH_DEBUG_OFF = $(ADB) shell settings put system show_touches 0 && $(ADB) shell settings put system pointer_location 0
 
-# `e2e` is split into two shards that android-e2e.yml runs as parallel jobs (each on its own AVD):
-# `e2e-compose` (the full Compose set, plus the unrooted multitouch run) and `e2e-views` (the Views
-# subset). Both share the same prelude (`adb root`, TOUCH_DEBUG) and the same bounded `adb unroot`
-# teardown, defined once below. `e2e` composes them for a local run, building only what each needs.
+# `e2e` is split into shards that android-e2e.yml runs as parallel jobs, each on its own AVD:
+# `e2e-compose-a` and `e2e-compose-b` (the two halves of the Compose set, the first plus the unrooted
+# multitouch run) and `e2e-views` (the Views subset). `e2e-compose` runs both Compose halves in one
+# session. Every shard shares the same prelude (`adb root`, TOUCH_DEBUG) and the same bounded
+# `adb unroot` teardown, defined once below. `e2e` composes them for a local run.
 define E2E_ROOT
 	adb root && adb wait-for-device
 	$(TOUCH_DEBUG_ON)
@@ -308,9 +316,10 @@ e2e: compose-build views-build
 	$(MAKE) e2e-compose
 	$(MAKE) e2e-views
 
-e2e-compose: compose-build
+# The Compose scenarios named in $(1), rooted, then unrooted again.
+define e2e_compose_run
 	$(E2E_ROOT)
-	cd $(ROOT) && for s in $(E2E_SCENARIOS); do \
+	cd $(ROOT) && for s in $(1); do \
 		echo "=== showcase-compose / $$s ==="; \
 		$(ANR_QUIET) && \
 		$(E2E_ENV) \
@@ -318,11 +327,26 @@ e2e-compose: compose-build
 			--target showcase-compose --udid $(SERIAL) --backend android --config $(CONFIG) || exit 1; \
 	done
 	$(E2E_UNROOT)
+endef
+
+define E2E_COMPOSE_MULTITOUCH_UNROOTED
 	echo "=== showcase-compose / gestures_multitouch (unrooted) ==="
 	$(ANR_QUIET)
 	cd $(ROOT) && $(E2E_ENV) uv run bajutsu run \
 		--scenario demos/showcase/scenarios/gestures_multitouch.yaml \
 		--target showcase-compose --udid $(SERIAL) --backend android --config $(CONFIG)
+endef
+
+e2e-compose: compose-build
+	$(call e2e_compose_run,$(E2E_SCENARIOS))
+	$(E2E_COMPOSE_MULTITOUCH_UNROOTED)
+
+e2e-compose-a: compose-build
+	$(call e2e_compose_run,$(E2E_COMPOSE_A_SCENARIOS))
+	$(E2E_COMPOSE_MULTITOUCH_UNROOTED)
+
+e2e-compose-b: compose-build
+	$(call e2e_compose_run,$(E2E_COMPOSE_B_SCENARIOS))
 
 e2e-views: views-build
 	$(E2E_ROOT)

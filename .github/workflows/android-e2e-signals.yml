@@ -169,7 +169,7 @@ jobs:
           disable-animations: false
           script: echo "Generated AVD snapshot for caching."
 
-      # Layer 3, bracketing the emulator step — see android-e2e.yml's `smoke` for why it can be a step.
+      # Layer 3, bracketing the emulator step — see android-e2e.yml's `smoke-compose-a` for why it can be a step.
       - name: Start host telemetry
         uses: ./.github/actions/collect-android-diagnostics
         with:
@@ -191,7 +191,7 @@ jobs:
           emulator-options: -memory 8192 -cores 2 -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           disable-animations: true
           # The device-side sweep runs from inside this step, on the preserved `rc` — see android-e2e.yml's
-          # `smoke` `script:` for why it cannot be a later step.
+          # `smoke-compose-a` `script:` for why it cannot be a later step.
           script: >-
             make -C demos/showcase/android e2e-golden
             && make -C demos/showcase/android e2e-fallback
@@ -216,7 +216,7 @@ jobs:
   # BE-0481: the in-app `setLocation` route — the one a real device takes — exercised on the emulator.
   # `location_android.yaml` runs again over the emulator reached with `adb connect`, whose serial has
   # no console adb can reach, so the run goes through the `appops` grant and BajutsuAndroid's location
-  # receiver instead of `emu geo fix` (`smoke` covers that console route). Deliberately NOT part of
+  # receiver instead of `emu geo fix` (the smoke shards cover that console route). Deliberately NOT part of
   # `E2E (android)`'s `needs:`: newly-wired on-device coverage lands as a per-PR signal first, the same
   # boundary `golden` / `visual` / `app-crash` sit on, and is promoted after a measured run history.
   location-connect:
@@ -271,7 +271,7 @@ jobs:
           disable-animations: false
           script: echo "Generated AVD snapshot for caching."
 
-      # Layer 3, bracketing the emulator step — see android-e2e.yml's `smoke` for why it can be a step.
+      # Layer 3, bracketing the emulator step — see android-e2e.yml's `smoke-compose-a` for why it can be a step.
       - name: Start host telemetry
         uses: ./.github/actions/collect-android-diagnostics
         with:
@@ -290,7 +290,7 @@ jobs:
           emulator-options: -memory 8192 -cores 2 -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           disable-animations: true
           # The device-side sweep runs from inside this step, on the preserved `rc` — see android-e2e.yml's
-          # `smoke` `script:` for why it cannot be a later step.
+          # `smoke-compose-a` `script:` for why it cannot be a later step.
           script: >-
             make -C demos/showcase/android e2e-location-connect
             ; rc=$?
@@ -334,7 +334,7 @@ jobs:
         uses: ./.github/actions/setup-android-toolchain
 
       # Drives the CLI directly (inside `make e2e-app-crash` below), not pytest — `--no-dev` matches
-      # `smoke`'s own sync, not `conformance`/`fault-injection`'s dev-group one.
+      # the smoke shards' own sync, not `conformance`/`fault-injection`'s dev-group one.
       - name: Install the base package (no dev)
         run: uv sync --no-dev
 
@@ -458,7 +458,7 @@ jobs:
           disable-animations: false
           script: echo "Generated AVD snapshot for caching."
 
-      # Layer 3, bracketing the emulator step — see android-e2e.yml's `smoke` for why it can be a step.
+      # Layer 3, bracketing the emulator step — see android-e2e.yml's `smoke-compose-a` for why it can be a step.
       - name: Start host telemetry
         uses: ./.github/actions/collect-android-diagnostics
         with:
@@ -475,7 +475,7 @@ jobs:
           emulator-options: -memory 8192 -cores 2 -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           disable-animations: true
           # The device-side sweep runs from inside this step, on the preserved `rc` — see android-e2e.yml's
-          # `smoke` `script:` for why it cannot be a later step. Its logcat is what tells a notification
+          # `smoke-compose-a` `script:` for why it cannot be a later step. Its logcat is what tells a notification
           # the app never posted from one the system dropped.
           script: >-
             make -C demos/showcase/android e2e-notification-banner
@@ -640,7 +640,7 @@ jobs:
           disable-animations: false
           script: echo "Generated AVD snapshot for caching."
 
-      # Layer 3, bracketing the emulator step — see android-e2e.yml's `smoke` for why it can be a step.
+      # Layer 3, bracketing the emulator step — see android-e2e.yml's `smoke-compose-a` for why it can be a step.
       - name: Start host telemetry
         uses: ./.github/actions/collect-android-diagnostics
         with:
@@ -659,7 +659,7 @@ jobs:
           emulator-options: -memory 8192 -cores 2 -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           disable-animations: true
           # The device-side sweep runs from inside this step, on the preserved `rc` — see android-e2e.yml's
-          # `smoke` `script:` for why it cannot be a later step.
+          # `smoke-compose-a` `script:` for why it cannot be a later step.
           script: >-
             make -C demos/showcase/android e2e-visual
             ; rc=$?
@@ -738,7 +738,7 @@ jobs:
           disable-animations: false
           script: echo "Generated AVD snapshot for caching."
 
-      # Layer 3, bracketing the emulator step — see android-e2e.yml's `smoke` for why it can be a step.
+      # Layer 3, bracketing the emulator step — see android-e2e.yml's `smoke-compose-a` for why it can be a step.
       - name: Start host telemetry
         uses: ./.github/actions/collect-android-diagnostics
         with:
@@ -764,7 +764,7 @@ jobs:
           emulator-options: -memory 8192 -cores 2 -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           disable-animations: true
           # The device-side sweep runs from inside this step, on the preserved `rc` — see android-e2e.yml's
-          # `smoke` `script:` for why it cannot be a later step. This job needs it more than the six
+          # `smoke-compose-a` `script:` for why it cannot be a later step. This job needs it more than the six
           # `bajutsu run` jobs, not less: every path it uploads below is produced by Gradle *running
           # the test*, so a failure before that point — a wedged AVD boot, a codegen or build error,
           # the job's own `timeout-minutes` — left `if-no-files-found: ignore` to drop the artifact
@@ -824,7 +824,7 @@ jobs:
   # emulator jobs at `-memory 8192 -cores 2`. Both instances therefore run at `-memory 3072 -cores 1`,
   # and with `-read-only`, which is what lets two processes share one AVD at all. That flag also
   # disables snapshot load, so unlike every other job here this one always cold-boots both devices,
-  # and it starts its run inside exactly the settling window `smoke`'s own cache comment documents as
+  # and it starts its run inside exactly the settling window `smoke-compose-a`'s own cache comment documents as
   # a flake source. `E2E_POOL_SCENARIOS` therefore leaves `search` out: that comment names it as the
   # scenario whose app process was seen killed mid-run in this window, and a killed process loses
   # typed input, which no condition-wait ceiling can recover. The 30s floor `e2e-pool` sets covers the
@@ -832,7 +832,7 @@ jobs:
   #
   # It keeps its own AVD cache key because the entry has to hold an AVD named by this job's own
   # `POOL_AVD` — the one place that name is chosen, read by all three sites that need it — which
-  # `smoke`'s does not; the `mem3072-cores1` suffix is now only a record of the options this job runs,
+  # `smoke-compose-a`'s does not; the `mem3072-cores1` suffix is now only a record of the options this job runs,
   # since with snapshot load disabled nothing about the cached entry depends on them.
   #
   # The second emulator is booted from inside the emulator-runner's own step
@@ -877,7 +877,7 @@ jobs:
       - name: Build the resident UI Automator server APKs
         run: make -C BajutsuAndroidUIAutomatorServer build
 
-      # This job's own cache entry — see the header for why it cannot share `smoke`'s. What it buys
+      # This job's own cache entry — see the header for why it cannot share `smoke-compose-a`'s. What it buys
       # here is the AVD *creation*, not a snapshot resume: both instances run `-read-only` (they have
       # to, see the run step below) and that flag disables snapshot load, so neither resumes the
       # `default_boot` this cache carries. The suffix records the options below, so bump it whenever
@@ -909,7 +909,7 @@ jobs:
           api-level: ${{ env.ANDROID_API_LEVEL }}
           arch: ${{ env.ANDROID_ARCH }}
           target: ${{ env.ANDROID_TARGET }}
-          profile: pixel_6  # match the local validation geometry (see `smoke`'s own create step)
+          profile: pixel_6  # match the local validation geometry (see `smoke-compose-a`'s own create step)
           avd-name: ${{ env.POOL_AVD }}
           force-avd-creation: false
           emulator-options: -memory 3072 -cores 1 -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
@@ -917,7 +917,7 @@ jobs:
           script: echo "Generated AVD snapshot for caching."
 
       # Brackets the emulator step from outside, so it still covers a step whose emulators die
-      # outright — the same reason `smoke` places it here (BE-0367 Layer 3). It samples the host, and
+      # outright — the same reason `smoke-compose-a` places it here (BE-0367 Layer 3). It samples the host, and
       # the host is what two emulators contend over, so it is the telemetry this job most needs.
       - name: Start host telemetry
         uses: ./.github/actions/collect-android-diagnostics
@@ -1039,7 +1039,7 @@ jobs:
           disable-animations: false
           script: echo "Generated AVD snapshot for caching."
 
-      # Layer 3, bracketing the emulator step — see `smoke`'s own pair for why it can be a step.
+      # Layer 3, bracketing the emulator step — see `smoke-compose-a`'s own pair for why it can be a step.
       - name: Start host telemetry
         uses: ./.github/actions/collect-android-diagnostics
         with:
@@ -1060,7 +1060,7 @@ jobs:
           force-avd-creation: false
           emulator-options: -memory 8192 -cores 2 -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           disable-animations: true
-          # The device-side sweep runs from inside this step, on the preserved `rc` — see `smoke`'s
+          # The device-side sweep runs from inside this step, on the preserved `rc` — see `smoke-compose-a`'s
           # own `script:` for why it cannot be a later step.
           script: >-
             make -C demos/showcase/android e2e-conformance

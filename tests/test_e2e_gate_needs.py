@@ -70,7 +70,16 @@ GATED = {
         "conformance",
         "fault-injection",
     },
-    "android": {"changes", "smoke", "conformance", "network", "fault-injection"},
+    # The smoke shards are separate job ids, each named here (BE-0561).
+    "android": {
+        "changes",
+        "smoke-compose-a",
+        "smoke-compose-b",
+        "smoke-views",
+        "conformance",
+        "network",
+        "fault-injection",
+    },
     "web": {
         "changes",
         "web-e2e",
@@ -417,3 +426,18 @@ def test_the_android_conformance_contract_covers_every_api_level_once() -> None:
     env = yaml.safe_load((WORKFLOWS / "android-e2e.yml").read_text(encoding="utf-8"))["env"]
     assert sorted([env["ANDROID_API_LEVEL"], *levels], reverse=True) == [34, 33, 32]
     assert older["strategy"]["fail-fast"] is False
+
+
+def test_the_android_smoke_shards_share_one_step_list() -> None:
+    """Each shard differs only in its `env`, so a fix to one shard reaches all three (BE-0561)."""
+    jobs = _jobs("android")
+    shards = {
+        "smoke-compose-a": "compose-a",
+        "smoke-compose-b": "compose-b",
+        "smoke-views": "views",
+    }
+    steps = [jobs[job_id]["steps"] for job_id in shards]
+    assert steps[0] == steps[1] == steps[2]
+    for job_id, shard in shards.items():
+        assert jobs[job_id]["env"]["SMOKE_SHARD"] == shard
+        assert shard.startswith(jobs[job_id]["env"]["SMOKE_TOOLKIT"])
