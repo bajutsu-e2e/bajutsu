@@ -25,6 +25,18 @@ updates:
       python:
         patterns: ["*"]
 
+  # BajutsuKit's Swift packages (the root Package.swift + Package.resolved). The manifest pins
+  # them with `exact:`, so nothing moves them unless a bump PR does.
+  - package-ecosystem: swift
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      swift:
+        patterns: ["*"]
+
   # The npm lockfiles are tooling-only (the textlint runtime the prose skills run, and the web
   # demo's codegen helper) — without these entries their transitive advisories
   # accumulate unwatched, since neither directory is reachable from pyproject.toml.
