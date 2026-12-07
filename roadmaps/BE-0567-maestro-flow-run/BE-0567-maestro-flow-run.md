@@ -9,6 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0567") |
+| Implementing PR | [#2824](https://github.com/bajutsu-e2e/bajutsu/pull/2824) |
 | Topic | Authoring experience |
 <!-- /BE-METADATA -->
 
@@ -198,7 +199,7 @@ Mobile forms get translation checks plus the existing iOS and Android lanes.
 
 Log:
 
-- 2026-12-07 — All eight units landed in one change. Notes on where the build differs from, or settles,
+- 2026-12-07 — [#2824](https://github.com/bajutsu-e2e/bajutsu/pull/2824): all eight units landed in one change. Notes on where the build differs from, or settles,
   the design:
   - **Score.** 66 of 119 command forms translate: 55.5 percent of all forms and 61.7 percent of the
     eligible ones. Both are below the 70 and 90 percent targets in *Motivation*. Most of the rest need

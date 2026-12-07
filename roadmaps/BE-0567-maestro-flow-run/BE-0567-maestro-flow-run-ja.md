@@ -9,6 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0567") |
+| 実装 PR | [#2824](https://github.com/bajutsu-e2e/bajutsu/pull/2824) |
 | トピック | Authoring experience |
 <!-- /BE-METADATA -->
 
@@ -188,7 +189,7 @@ Linuxのマシンで、変換と実行をまとめて検証できます。
 
 ログ：
 
-- 2026-12-07：8 つの単位をすべて 1 つの変更で実装しました。設計と異なる点と、実装時に決めた点は次の
+- 2026-12-07：[#2824](https://github.com/bajutsu-e2e/bajutsu/pull/2824) で 8 つの単位をすべて 1 つの変更で実装しました。設計と異なる点と、実装時に決めた点は次の
   とおりです。
   - **互換率。** 119 のコマンド形のうち 66 が変換できます。全体の 55.5 パーセント、対象内の 61.7 パーセント
     です。どちらも「動機」に掲げた 70 パーセントと 90 パーセントの目標に届いていません。残りの多くは、
