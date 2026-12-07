@@ -73,8 +73,8 @@ Selector resolution ports the host's `resolve_unique` logic ([`bajutsu/common/dr
 - [ ] Replace the XML tree read with a direct `AccessibilityNodeInfo` traversal as the primary read
   path.
   - [BE-0537](../BE-0537-android-direct-tree-read/BE-0537-android-direct-tree-read.md) built the
-    traversal behind the opt-in `read=traverse` and measured it. The walk was no faster than
-    `dumpWindowHierarchy`, and dropping the idle waits stalled the read mark. Making the walk primary
+    traversal behind the opt-in `read=traverse` and measured it. The walk showed no reduction
+    in read time beyond the noise, so the default stayed the platform dump. Making the walk primary
     stays with this unit.
 - [ ] Evaluate `wait` and `settled` from the accessibility-event stream instead of a two-dump
   comparison.

@@ -44,8 +44,11 @@ case $mode in
     done
     ;;
   gate)
-    # Units 4 and 5: the two reads interleaved in one run, so both see the same device drift.
-    bench controls 10 2 "$OUT/gate" "dump=$device" "traverse=BAJUTSU_ADB_TREE_READ=traverse,$device"
+    # Units 4 and 5: the two reads interleaved in one run, so both see the same device drift. Unit 5
+    # adds the animated screen, with fewer repetitions because one run takes minutes.
+    traverse="traverse=BAJUTSU_ADB_TREE_READ=traverse,$device"
+    bench controls 10 2 "$OUT/gate" "dump=$device" "$traverse"
+    bench tap_with_motion_android 5 1 "$OUT/motion-gate" "dump=$device" "$traverse"
     ;;
   *)
     echo "unknown mode: $mode" >&2

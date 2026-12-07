@@ -73,7 +73,7 @@
   で検証する。
 - [ ] XML の木読み取りを、主たる読み取り経路としての `AccessibilityNodeInfo` の
   直接走査に置き換える。
-  - [BE-0537](../BE-0537-android-direct-tree-read/BE-0537-android-direct-tree-read-ja.md) が、オプトインの `read=traverse` の裏に走査を作り、計測した。走査は `dumpWindowHierarchy` より速くなく、アイドル待ちを外すと読み取りマークが止まった。走査を主たる読み取りにする作業は、この単位に残る
+  - [BE-0537](../BE-0537-android-direct-tree-read/BE-0537-android-direct-tree-read-ja.md) が、オプトインの `read=traverse` の裏に走査を作り、計測した。走査はノイズを超える読み取り時間の短縮を示さず、デフォルトはプラットフォームのダンプのままになった。走査を主たる読み取りにする作業は、この単位に残る
 - [ ] `wait` と `settled` を、2 回のダンプ比較ではなくアクセシビリティイベント
   ストリームから評価する。
 - [ ] タップとパンを `UiAutomation.injectInputEvent` で注入し、イベント種別で

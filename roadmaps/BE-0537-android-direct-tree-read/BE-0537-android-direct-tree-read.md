@@ -193,14 +193,14 @@ as delivered here. The removal of the XML round trip stays with BE-0410. Add rec
 - [x] Unit 3 — prefetch flags on API level 33 and later, the cache drop, and the added API levels.
 - [x] Unit 4 — the read-mark gate on the `scroll` step.
 - [x] ~~Unit 5 — the idle waits dropped on the traversal path, behind the same gate.~~
-  - Measured, then not landed. Without the idle waits, the read mark stalled after the scroll.
-    Every traversal read of the next `wait` step ran out the postdate budget. Two `wait` steps came
-    out slower than the dump, and neither interval contained a ratio of one. The idle waits help
-    keep the read mark moving.
+  - Measured, then not landed, by a maintainer decision on 2026-12-07. The gate passed by its
+    rule, since the intervals of the step medians overlapped. The same runs showed no shorter tree
+    read, though, and some `wait` steps came out slower.
 - [x] ~~Unit 6 — the default flip, with `read=dump` kept for one release.~~
-  - Not done. The flip waits on both gates, and unit 5 did not pass its own gate. The walk was
-    also no faster than the dump. A flip would thus have missed the outcome that Motivation names.
-    The default stays the platform dump, and `read=traverse` stays an opt-in.
+  - Not done, by the same decision. This departs from the design, which flips once both gates pass.
+    The walk gave no reduction in read time beyond the noise. A flip would thus have missed the
+    outcome that Motivation names. The default stays the platform dump, and `read=traverse` stays
+    an opt-in.
 - [x] Unit 7 — `docs/architecture.md` and its mirror, plus the cross-links to BE-0407 and BE-0410.
 
 Log:
@@ -233,19 +233,18 @@ Log:
 - Units 1 and 4 to 7 of this item. We measured them on an Android 14 Pixel 8 emulator.
   The [`misc/`](misc/README.md) directory holds the setup and the reports. It also holds the script
   that reruns them.
-  - Unit 1: the idle wait in front of a read cost 1 to 2 ms on both screens measured. One screen was
-    `controls.yaml`, and the other never stops moving. The waits inside the platform dump slowed the
-    act-reply tree by about 400 ms. The walk was not faster than the dump. On `controls.yaml`, the
-    median of `GET /source` rose from 69 to 150 ms. The read mark also stalled on the dump. It ran out
-    its 2-second budget on 18 of 19 reads that carried a mark.
-  - Unit 4: the gate passed, and no step was slower on the traversal. The `scroll` median was
-    5.530 s on the dump and 5.241 s on the traversal. Their intervals overlapped.
-  - Unit 5: the `scroll` step stayed level. The read mark, though, stalled after the scroll on
-    every traversal read. Two `wait` steps came out slower, so the change did not land.
-  - Unit 6 closed without the flip, because unit 5 did not pass. `docs/architecture.md` and its
-    mirror now describe the opt-in read. BE-0407 and BE-0410 now link back to this item. The walk did
-    not become the primary read. The traversal half of the first unit of BE-0410 stays open in that
-    item for that reason.
+  - Unit 1: the idle wait in front of a read cost 1 to 2 milliseconds. The waits inside the platform dump
+    slowed the act-reply tree by about 400 milliseconds. On `controls.yaml`, the median read of the walk rose
+    from 69 to 150 milliseconds. On the animated screen it fell from 324 to 288 milliseconds. Three runs per variant make
+    these figures a rough look.
+  - Unit 4: the gate passed. The `scroll` median was 5.530 s on the dump and 5.241 s on the
+    traversal. Their intervals overlapped, and the ratio put the traversal slightly ahead.
+  - Unit 5: the gate passed on both screens, since the intervals overlapped. The time in
+    `GET /source` did not fall on any step. It grew on the first two steps of `controls.yaml`. The
+    last `wait` of the animated screen went from a median of 1.1 s to 3.5 s.
+  - Unit 6 closed without the flip. `docs/architecture.md` and its mirror now describe the opt-in
+    read. BE-0407 and BE-0410 now link back to this item. The walk did not become the primary read.
+    The traversal half of the first unit of BE-0410 stays open in that item for that reason.
 
 ## References
 
