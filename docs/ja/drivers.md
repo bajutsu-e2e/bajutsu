@@ -370,7 +370,7 @@ worker 能力ファイル自体は、ルーティング用のトークンを宣�
 Simulator の在庫に iPhone か iPad があれば `kind:simulator` を広告します。
 iPhone か iPad が接続されている間は `kind:device` を広告します。
 `realDevices: false` を設定すると、`kind:device` を広告しません。
-ルートのトークン（`route:ios-device`、`route:android-device` など）も、デバイスの状態に従います（[BE-0518](../../roadmaps/BE-0518-android-routes-and-kind-any/BE-0518-android-routes-and-kind-any-ja.md)）。
+ルートのトークン（`route:ios-device`、`route:android-emulator`、`route:android-device`）も、デバイスの状態に従います（[BE-0518](../../roadmaps/BE-0518-android-routes-and-kind-any/BE-0518-android-routes-and-kind-any-ja.md)）。
 ローカルの worker は、リースの前に adb と `devicectl` を読み取り、`androidKinds` と `realDevices` が許す範囲で広告します。
 
 worker の `--capabilities` フラグと `$BAJUTSU_WORKER_CAPABILITIES` は非推奨です。

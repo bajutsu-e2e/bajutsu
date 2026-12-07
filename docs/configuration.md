@@ -1397,7 +1397,8 @@ blank reason fails, and `defaults.platforms.<platform>.runsOn` may not carry it,
 setting belongs to one environment. A stale declaration fails the run preflight. It thus cannot hide
 a regression once a route gains the setting. A declaration is stale when every kind in the target's
 kind set supports or satisfies the setting. Take a target with `kind: [simulator, device]` that
-ignores `erase`. Its Simulator run passes this check too. The real-device kind cannot erase. A route
+ignores `erase`. The real-device kind cannot erase, so the declaration is not stale. Its Simulator run
+thus passes this check too. A route
 with no kind (`web`, `ios-live`, or the managed Simulator) answers from its own table.
 A scenario never declares a setting ignored; it stays one definition of the test for every
 environment.

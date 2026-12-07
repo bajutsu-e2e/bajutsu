@@ -443,7 +443,8 @@ The kind tokens follow the same two reads (BE-0484).
 A worker advertises `kind:simulator` when its Simulator inventory holds an iPhone or iPad.
 It advertises `kind:device` while it drives a connected iPhone or iPad.
 `realDevices: false` turns `kind:device` off.
-The route tokens (`route:ios-device`, `route:android-device`) follow the devices too
+The route tokens (`route:ios-device`, `route:android-emulator`, `route:android-device`) follow the
+devices too
 ([BE-0518](../roadmaps/BE-0518-android-routes-and-kind-any/BE-0518-android-routes-and-kind-any.md)).
 A local worker reads adb and `devicectl` before each lease. `androidKinds` and `realDevices` bound
 what it advertises.
