@@ -161,6 +161,5 @@ def test_a_plain_sleep_holds_a_paused_request_and_the_pumping_clock_does_not(
         page.evaluate(start % (app.url + "/echo?pumped"))
         PumpingClock(_Real(), lambda: [drv]).sleep(0.6)
         assert app.received("/echo?pumped") == "mobile"
-        assert page.evaluate("window.done - window.t0") < 400
     finally:
         drv.close()

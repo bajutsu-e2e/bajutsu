@@ -666,7 +666,10 @@ value that reads a `${hooks.*}` output, as if the command entry set `mask: true`
 
 Some limits remain. A request from a Service Worker or a popup gets the header but never becomes
 an exchange. The WebSocket handshake carries no injected header. A `sleep` step and the email wait
-keep the browser's events flowing. A paused request thus never waits for the pause to end.
+keep the browser's events flowing. A paused request thus never waits for the pause to end. Any
+other call that blocks without touching the browser still holds a matching request until it
+returns. A slow `command` hook is one example, and an `http` step waiting on its timeout is
+another.
 
 #### Android app locale (`runsOn.android.locale`, BE-0478)
 

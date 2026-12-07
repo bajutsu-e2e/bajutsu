@@ -314,18 +314,15 @@ class PlaywrightDriver:
         """Whether a pause must go through `idle`: a paused request waits on this thread's events."""
         return self._headers is not None
 
+    @_wedge_guard
     def idle(self, seconds: float) -> None:
         """Wait *seconds* while still delivering browser events, so paused requests keep moving.
 
         The synchronous Playwright API delivers events only inside one of its calls, so a plain
         sleep would hold every request the header handler has paused for its whole length.
         """
-        try:
-            cast(Any, self._page).wait_for_timeout(seconds * 1000.0)
-        except _playwright_error_types():
-            # A crashed or closed page has no events left to deliver; a pause on it stays harmless,
-            # as it was before the handler existed.
-            time.sleep(seconds)
+        # Reached through `cast`: the `_Page` seam stays as narrow as the fakes that satisfy it.
+        cast(Any, self._page).wait_for_timeout(seconds * 1000.0)
 
     def injected_header_names(self, method: str, url: str) -> list[str]:
         """The header names Bajutsu added to the request, which the page's own view never shows."""
@@ -567,6 +564,8 @@ class PlaywrightDriver:
     @_wedge_guard
     def navigate(self) -> None:
         """Go to the configured base URL — the `launch` equivalent."""
+        if self._headers is not None:
+            self._headers.pop_failures()  # a failure of the previous scenario is not this one's
         self._page.goto(self._base_url)
 
     @_wedge_guard
@@ -1502,6 +1501,7 @@ class PlaywrightDriver:
 
     @_wedge_guard
     def wait_for(self, sel: base.Selector) -> bool:
+        self._raise_header_failures()
         # Single-shot by contract (BE-0118): delegates to the shared base.default_wait_for so the
         # four backends share one body; the deadline poll lives in base.wait_until, so the timeout
         # is honoured on Web exactly as on the other backends (BE-0251).
@@ -1509,6 +1509,7 @@ class PlaywrightDriver:
 
     @_wedge_guard
     def screenshot(self, path: str) -> None:
+        self._raise_header_failures()
         self._shoot(path)
 
     def _shoot(

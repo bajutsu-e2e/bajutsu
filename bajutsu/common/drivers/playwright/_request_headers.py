@@ -56,6 +56,11 @@ class RequestHeaderInjector:
 
     def attach(self, browser: Any) -> None:
         """Open the browser-level connection and start pausing the scoped requests."""
+        # A replacement browser inherits nothing from the one it replaces (BE-0077's relaunch): a
+        # pending failure names a request of a process that is gone, and a record names an exchange
+        # this browser will never report.
+        self._failures.clear()
+        self._injected.clear()
         self._session = browser.new_browser_cdp_session()
         self._session.on("Fetch.requestPaused", self._on_paused)
         self._session.send(

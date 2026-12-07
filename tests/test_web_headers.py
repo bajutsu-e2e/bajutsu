@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import time
 from typing import Any, cast
 
 import pytest
@@ -351,6 +350,9 @@ class _Page:
     def wait_for_timeout(self, ms: float) -> None:
         self.waited.append(ms)
 
+    def goto(self, url: str) -> None:
+        pass
+
     def evaluate(self, expression: str) -> Any:
         return []
 
@@ -414,23 +416,37 @@ def test_the_idle_wait_delivers_events_through_a_playwright_call() -> None:
     assert cast(_Page, drv._page).waited == [250.0]
 
 
-class _PwError(Exception):
-    pass
+def test_an_idle_wait_on_a_dead_page_is_a_browser_fault(monkeypatch: pytest.MonkeyPatch) -> None:
+    from bajutsu.common.drivers.playwright import _functions
 
+    class _PwError(Exception):
+        pass
 
-def test_an_idle_wait_on_a_closed_page_still_pauses(monkeypatch: pytest.MonkeyPatch) -> None:
-    from bajutsu.common.drivers.playwright import playwright_driver
-
-    monkeypatch.setattr(playwright_driver, "_playwright_error_types", lambda: (_PwError,))
+    monkeypatch.setattr(_functions, "_playwright_error_types", lambda: (_PwError,))
     drv = _driver(_Session(), _ctx({"X-A": "1"}))
 
     def closed(_ms: float) -> None:
         raise _PwError("Target page, context or browser has been closed")
 
     cast(Any, drv._page).wait_for_timeout = closed
-    start = time.monotonic()
-    drv.idle(0.05)
-    assert time.monotonic() - start >= 0.04
+    with pytest.raises(simctl.DeviceError):
+        drv.idle(0.05)
+
+
+def test_a_relaunch_forgets_the_failures_and_records_of_the_dead_browser() -> None:
+    session = _Session(fail="protocol error")
+    drv = _driver(session, _ctx({"X-A": "1"}))
+    session.pause(URL + "gone")
+    drv.relaunch()
+    drv.query()  # no failure from the replaced browser's request
+
+
+def test_a_new_scenarios_launch_drops_the_previous_ones_failure() -> None:
+    session = _Session(fail="protocol error")
+    drv = _driver(session, _ctx({"X-A": "1"}))
+    session.pause(URL + "late")
+    drv.navigate()
+    drv.query()
 
 
 def test_a_long_press_idles_instead_of_sleeping_when_headers_are_set() -> None:
