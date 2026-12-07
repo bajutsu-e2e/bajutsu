@@ -4260,8 +4260,9 @@ cycle:
 4. Otherwise the body runs once and the cycle starts again.
 
 After the last allowed run, the runner checks the condition once more, and a true result fails
-the step. A bound that runs out never passes. A body whose last action leaves stale state needs its
-own condition `wait`, because the loop adds no pause between iterations.
+the step, so a bound that runs out with the condition still true never passes. A body whose last
+action leaves stale state needs its own condition `wait`, because the loop adds no pause between
+iterations.
 
 A selector that matches several elements in a `value` or `label` condition does not fail the
 step. As in `if`, the condition evaluates to false, so the loop ends and the step passes. Make the
