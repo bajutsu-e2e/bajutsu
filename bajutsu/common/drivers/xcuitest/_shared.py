@@ -22,6 +22,7 @@ class TouchVerdictSource(Protocol):
 
     def verdict(self, synthesis_id: str) -> TouchVerdict:
         """Whether the touch the runner marked *synthesis_id* reached the app."""
+        ...
 
 
 # Statuses the runner returns for an actuation request. `ok` succeeds; `stale` / `not-found` are test
