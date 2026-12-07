@@ -138,7 +138,7 @@ def newest_release(gh: Gh = _gh) -> str | None:
     runners = [r for r in listed if r["tagName"].startswith(TAG_PREFIX) and not r["isDraft"]]
     if not runners:
         return None
-    return max(runners, key=lambda r: r["publishedAt"])["tagName"]
+    return str(max(runners, key=lambda r: r["publishedAt"])["tagName"])
 
 
 def prepare(
