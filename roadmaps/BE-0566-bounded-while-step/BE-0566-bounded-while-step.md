@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-bounded-while-step-ja.md)
+**English** · [日本語](BE-0566-bounded-while-step-ja.md)
 
-# BE-XXXX — Add a while step with a mandatory iteration bound
+# BE-0566 — Add a while step with a mandatory iteration bound
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-bounded-while-step.md) |
+| Proposal | [BE-0566](BE-0566-bounded-while-step.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0566") |
 | Topic | Scenario authoring features |
 <!-- /BE-METADATA -->
 
