@@ -17,13 +17,13 @@ let package = Package(
     // listener; declaring it before then would link SwiftNIO into the wheel-bundled runner for code
     // nothing calls, and force the package's iOS floor to 17 for the same nothing.
     dependencies: [
-        .package(url: "https://github.com/apple/swift-openapi-generator", exact: "1.13.0"),
-        .package(url: "https://github.com/apple/swift-openapi-runtime", exact: "1.12.0"),
+        .package(url: "https://github.com/apple/swift-openapi-generator", exact: "1.14.4"),
+        .package(url: "https://github.com/apple/swift-openapi-runtime", exact: "1.13.4"),
         // Declared even though the OpenAPI runtime already brings it in: `LegacyBackedTransport`
         // spells the `ServerTransport` signature itself, so the runner's own code imports HTTPTypes
-        // rather than only the generated code doing so. The version matches what the two pins above
-        // already resolve to.
-        .package(url: "https://github.com/apple/swift-http-types", exact: "1.6.0"),
+        // rather than only the generated code doing so. The version must stay at or above the floor
+        // the two pins above require.
+        .package(url: "https://github.com/apple/swift-http-types", exact: "1.8.0"),
     ],
     // Every target's `path:` is explicit and points back into BajutsuKit/: the manifest lives at
     // the repo root so this package resolves over `.package(url:)` from another repo (SPM's
