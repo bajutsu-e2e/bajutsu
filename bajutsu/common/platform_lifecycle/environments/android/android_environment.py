@@ -281,14 +281,19 @@ class AndroidEnvironment:
             raise adb.DeviceError(
                 f"could not run adb ({exc}); is Android platform-tools installed and on PATH?"
             ) from exc
-        # The resident read channel drives whatever app is now on screen (BE-0245); a startup failure
-        # degrades to `uiautomator dump` rather than failing the lease.
-        self._channel = self._begin_resident(
-            apk_dir=android.resident_apk_dir,
-            native_z=android.native_z,
-            read_retries=android.resident_read_retries,
-            restart=android.resident_restart,
-        )
+        # The resident read channel drives whatever app is now on screen (BE-0245); a server that
+        # cannot start degrades to `uiautomator dump` rather than failing the lease. A named
+        # `driver.runner.apkDir` with a missing APK, and a protocol mismatch, do fail it (BE-0563).
+        try:
+            self._channel = self._begin_resident(
+                apk_dir=android.resident_apk_dir,
+                native_z=android.native_z,
+                read_retries=android.resident_read_retries,
+                restart=android.resident_restart,
+            )
+        except BaseException:
+            self._stop_prestarted_video()  # a failed lease must not leak the screenrecord
+            raise
         # A live read, not a value frozen at construction — the same seam `fetch_clock` uses — so a
         # mid-scenario `relaunch` moves the bound the driver compares against (BE-0424).
         driver = self._driver_for(android.package, launched_at=lambda: self._launch_marker)

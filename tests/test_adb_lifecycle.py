@@ -316,6 +316,7 @@ def _eff(
     app_path: str | None = None,
     grant_permissions: list[str] | None = None,
     device_kind: str = "device",
+    resident_apk_dir: str | None = None,
 ) -> Effective:
     # The Android platform sub-config (BE-0126) carries package / app_path / grant_permissions.
     return Effective(
@@ -326,6 +327,7 @@ def _eff(
             grant_permissions=grant_permissions or [],
             # Most tests drive a bare serial, which reads as a physical device (BE-0518).
             device_kind=device_kind,
+            resident_apk_dir=resident_apk_dir,
         ),
         backend=["android"],
         locale="en_US",
@@ -472,6 +474,54 @@ def test_android_environment_stops_the_prestarted_video_when_launch_fails(
     env = AndroidEnvironment("adb", "emulator-5554", adb_run=run, spawn=spawn)
     with pytest.raises(adb.DeviceError):
         env.start(_eff(device_kind="emulator"), ResolvedPreconditions(), record_video_dir=tmp_path)
+
+    assert stopped  # the screenrecord was stopped, not left running
+    assert env.prestarted_intervals() == []
+
+
+def test_android_environment_stops_the_prestarted_video_when_the_runner_is_refused(
+    tmp_path: Path, virtual_time: Callable[..., object], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Nothing here ever grows the recording, so the growth check would wait its whole five seconds.
+    virtual_time(intervals_functions)
+    # BE-0563: a named `apkDir` with no APKs fails the lease after the recording started, so the
+    # recording has to be finalized here too.
+    monkeypatch.delenv("BAJUTSU_ADB_RESIDENT", raising=False)
+    stopped: list[int] = []
+    spawned = False
+
+    def run(args: list[str]) -> str:
+        if "sys.boot_completed" in args:
+            return "1\n"
+        if "resolve-activity" in args:
+            return "com.bajutsu.showcase.android.compose/.MainActivity\n"
+        if "pgrep" in " ".join(args):
+            # Confirms on the first poll (a new pid, absent from the pre-spawn baseline) so this
+            # test's failing launch is reached without burning the real confirm-started timeout,
+            # then reports the process gone once stop() has signalled it, so the pull's
+            # `_await_screenrecord_stopped` doesn't burn `_VIDEO_FINALIZE_TIMEOUT` (120s) instead.
+            return "1234\n" if spawned and not stopped else ""
+        return ""
+
+    class _Proc:
+        def stop(self, sig: int, timeout: float) -> None:
+            stopped.append(sig)
+
+        def await_stderr(self, needle: str, timeout: float) -> float | None:
+            return None
+
+        def await_stdout(self, timeout: float) -> float | None:
+            return None
+
+    def spawn(argv: list[str], out: object) -> _Proc:
+        nonlocal spawned
+        spawned = True
+        return _Proc()
+
+    env = AndroidEnvironment("adb", "emulator-5554", adb_run=run, spawn=spawn)
+    eff = _eff(device_kind="emulator", resident_apk_dir=str(tmp_path / "absent"))
+    with pytest.raises(adb.DeviceError, match=r"server-debug\.apk not found"):
+        env.start(eff, ResolvedPreconditions(), record_video_dir=tmp_path)
 
     assert stopped  # the screenrecord was stopped, not left running
     assert env.prestarted_intervals() == []
