@@ -162,6 +162,7 @@ class _Translator:
         self.launched = False
         self.cleared = False
         self.permissions: dict[str, str] = {}
+        self.default_grant: tuple[Path, int, str] | None = None  # a launch that named none
         self.entry_url = ""  # where a web flow's `launchApp` returns to
         self.conditional = 0
         self.random_count = 0
@@ -215,6 +216,10 @@ class _Translator:
         steps = entry + self._commands(header.get("onFlowStart", []), scope)
         steps += self._commands(flow.commands, scope)
         cleanup = self._commands(header.get("onFlowComplete", []), scope)
+        # Decided after the walk: a `setPermissions` may follow the launch it applies to.
+        if self.default_grant and not self.permissions:
+            self._current = self.default_grant
+            self._narrowed("permissions stay as the target configures them, not all granted")
         if self.findings and any(f.disposition is Disposition.UNSUPPORTED for f in self.findings):
             return Translation(None, list(dict.fromkeys(self.findings)))
         scenario: dict[str, Any] = {"name": str(header.get("name") or flow.path.stem)}
@@ -487,8 +492,8 @@ class _Translator:
         self.cleared = self.cleared or clear
         if "permissions" in own:
             self._grant(own["permissions"])
-        elif not self.permissions and self.options.platform != "web":
-            self._narrowed("permissions stay as the target configures them, not all granted")
+        elif self.options.platform != "web":
+            self.default_grant = self._current
 
     def _set_permissions(self, args: Any) -> list[Step]:
         own = self._params(args, {"appId", "permissions"})

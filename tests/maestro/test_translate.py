@@ -310,10 +310,15 @@ def test_a_unicode_character_class_is_reported_as_narrowed(tmp_path: Path) -> No
     assert any("non-ASCII" in f.reason for f in translation.findings)
 
 
-def test_permissions_set_before_the_launch_are_not_reported_as_dropped(tmp_path: Path) -> None:
-    translation = _translate(
-        tmp_path, "- setPermissions: {permissions: {camera: allow}}\n- launchApp\n- back\n"
-    )
+@pytest.mark.parametrize(
+    "body",
+    [
+        "- setPermissions: {permissions: {camera: allow}}\n- launchApp\n- back\n",
+        "- launchApp\n- setPermissions: {permissions: {camera: allow}}\n- back\n",
+    ],
+)
+def test_set_permissions_are_not_reported_as_dropped(tmp_path: Path, body: str) -> None:
+    translation = _translate(tmp_path, body)
     assert _scenario(translation)["permissions"] == {"camera": "grant"}
     assert not [f for f in translation.findings if "permissions" in f.reason]
 
