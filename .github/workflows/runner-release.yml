@@ -56,6 +56,9 @@ jobs:
     timeout-minutes: 60
     env:
       GH_TOKEN: ${{ github.token }}
+      # A cold XCTest host on a loaded macOS runner can take more than the 120s default to answer
+      # /health, and one failed job withholds the whole release. ios-e2e.yml sets the same ceiling.
+      BAJUTSU_XCUITEST_STARTUP_TIMEOUT: "300"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
