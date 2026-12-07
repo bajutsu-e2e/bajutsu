@@ -56,7 +56,7 @@ The `mcp_wire` marker keeps the suite out of the fast gate (pyproject `addopts` 
 
 ### `web-e2e.yml`: the web (Playwright) backend lane
 
-This workflow is the **web (Playwright) backend** lane (BE-0279). It runs six jobs against headless browsers, Chromium throughout plus WebKit and Firefox for the full-page capture fixture:
+This workflow is the **web (Playwright) backend** lane (BE-0279). It runs six jobs against headless browsers. All use Chromium. The full-page capture fixture adds WebKit and Firefox:
 
 - **smoke (playwright)** runs the `demos/web` scenarios (`make -C demos/web e2e`).
 - **dogfood (serve UI)** drives Bajutsu's own serve web app (BE-0058).
@@ -220,7 +220,7 @@ Every job that boots an AVD installs two packages before its first emulator step
 
 #### Android jobs
 
-- **smoke (adb, compose)** and **smoke (adb, views)** are two parallel shards of one matrix job, one AVD each. Each builds only its own showcase APK. Compose runs the full scenario set (`make -C demos/showcase/android e2e-compose`) and Views runs the Stable-tab subset (`e2e-views`). Both go through `--backend android`. `make e2e` runs the two in turn for a local run. Wall time is the slower shard, not the sum. The scenarios are the core id/tap/type/value flows. A flow that pushes a screen and navigates back joins them.
+- **smoke (adb, compose)** and **smoke (adb, views)** are two parallel shards of one matrix job, one AVD each. Each builds its own showcase APK and no other. Compose runs the full scenario set (`make -C demos/showcase/android e2e-compose`). Views runs the Stable-tab subset (`e2e-views`). Both go through `--backend android`. `make e2e` runs the two in turn for a local run. Wall time is the slower shard, not the sum. The scenarios are the core id/tap/type/value flows. A flow that pushes a screen and navigates back joins them.
 - **golden (adb)** runs the on-device golden element-tree check (BE-0006 / BE-0208 unit 4). The catalog is the Compose Stable catalog. The command is `make -C demos/showcase/android e2e-golden`. The job then re-runs the check with the resident channel forced off (BE-0245). That command is `make -C demos/showcase/android e2e-fallback`. The two reruns prove that both read channels agree.
 - **network (adb)** drives the BE-0283 network-capture assertion. A `request` step observes real emulator traffic. BajutsuAndroid's interceptor reports that traffic over the `adb reverse` collector bridge.
 - **conformance (adb)** runs the driver conformance suite (BE-0114) against the real adb backend. The job is the Android twin of `ios-e2e.yml`'s `conformance (xcuitest)`. It runs on three emulators, one per API level (BE-0537). The levels are 34, 33, and 32. The direct tree read then reaches every branch of its writer. The other jobs stay on level 34.
@@ -292,7 +292,7 @@ The workflow is CI-side glue outside the deterministic core, so no LLM touches t
 
 Authentication is a short-lived AWS credential, `AWS_DEVICEFARM_ROLE_ARN`. It comes from GitHub's OpenID Connect. A `devicefarm` Environment scopes the credential. The project and device-pool ARNs live in repository variables. With any of them unset, the job is a green no-op. It stays dormant until an operator wires up an account.
 
-The `route` input picks what the workflow submits. The default, `android`, is the Linux job described above. `ios-simulator` runs on a macOS runner instead: it builds the unsigned SwiftUI Simulator `.ipa` and the XCUITest runner, and submits them with `--platform ios` to a pool of Device Farm iOS Simulators (BE-0557). That pool comes from a third repository variable, `DEVICEFARM_SIMULATOR_POOL_ARN`, because a Device Farm pool holds physical or virtual devices, never both. With that variable unset, the `ios-simulator` job is a green no-op as well. See [AWS Device Farm](devicefarm.md#an-ios-simulator-target).
+The `route` input picks what the workflow submits. The default, `android`, is the Linux job described above. `ios-simulator` runs on a macOS runner instead. It builds the unsigned SwiftUI Simulator `.ipa` and the XCUITest runner. It then submits both with `--platform ios` to a pool of Device Farm iOS Simulators (BE-0557). A Device Farm pool holds physical or virtual devices, never both. That rule is why the pool comes from a third repository variable, `DEVICEFARM_SIMULATOR_POOL_ARN`. With that variable unset, the `ios-simulator` job is a green no-op as well. See [AWS Device Farm](devicefarm.md#an-ios-simulator-target).
 
 The real-account serial-resolution proof of concept (PoC) is a documented human procedure. See [AWS Device Farm](devicefarm.md). The procedure stays off the deterministic gate on purpose.
 
@@ -531,9 +531,9 @@ ride there.
     `xcodebuild` embeds a Simulator `system.logarchive` in the bundle. We measured that archive at
     163 MB for a single spawn. The targeted extracts below exist to replace that whole-archive
     collection.
-  - A host variable named `BAJUTSU_XCUITEST_RUNNER_PROCESS_ENV_<NAME>` reaches the runner process
-    as `<NAME>`, since `xcodebuild` does not pass its own environment through. A `<NAME>` in the
-    `BAJUTSU_` namespace is ignored with a warning, so the passthrough cannot set or override any of
+  - The variable `BAJUTSU_XCUITEST_RUNNER_PROCESS_ENV_<NAME>` reaches the runner process
+    as `<NAME>`. The prefix exists because `xcodebuild` does not pass its own environment through. A `<NAME>` in the
+    `BAJUTSU_` namespace draws a warning and has no effect, so the passthrough cannot set or override any of
     Bajutsu's own variables. The `fault-injection` and `visual` jobs use it to set
     `PERFC_LOG_REPORTS_TO_STDERR=1`. That switch makes Thread Performance Checker print its
     priority-inversion reports into the captured runner log. A follow-up step counts any report into
@@ -609,7 +609,8 @@ ride there.
     `runningboardd`, through the `bajutsu-e2e` action's `log-predicate` input. Unfiltered,
     `navigation.yaml` alone streamed 455,715 lines in 80 seconds, two thirds of them from one
     system daemon. The other iOS jobs still capture every process.
-  - The `run` and `actuation` jobs turn off Simulator services that no scenario needs, through the
+  - Five jobs turn off Simulator services that no scenario needs: `run`, `actuation`, `golden`,
+    `fault-injection`, and `network`. They use the
     [`reduce-simulator-services`](../.github/actions/reduce-simulator-services/action.yml) action
     ([BE-0517](../roadmaps/BE-0517-ios-ci-simulator-service-reduction/BE-0517-ios-ci-simulator-service-reduction.md)).
     After the boot, the action runs `launchctl disable` for each label in its list and reboots the
@@ -619,7 +620,7 @@ ride there.
     A manual run can also pick `lanes: measure`, which runs the build, `run`, and `actuation` jobs
     alone. Each such run gets its own concurrency group, so two runs in flight do not cancel each
     other. `lanes: extend` does the same for the build, `golden`, `conformance`, `fault-injection`,
-    and `network` jobs, and only on that run do those four jobs turn the services off.
+    and `network` jobs. The `conformance` job turns the services off on that run alone.
 - **Before anything ran**, also from `start`. One bounded `ps aux` plus `vm_stat` land in
   `runs/diagnostics/ps-baseline.txt`. The stall captures snapshot `ps` at a stall. That snapshot
   answers what was resident when the runner broke. It cannot answer whether that state differed from
@@ -915,12 +916,15 @@ neither arm, and an arm may then fall short of twenty.
 
 ### Deciding whether the other lanes keep the reduced Simulator services
 
-The `golden`, `conformance`, `fault-injection`, and `network` jobs may turn the services off too
-(unit 5 of the same roadmap item). They stay on the stock Simulator on every trigger except a
-manual run with `lanes: extend`, so a lane that has not yet earned the change carries neither the
-reboot nor the risk. Two of the four, `conformance` and `fault-injection`, erase their device at the
-start of a test. Each job logs its count of services turned off at the start and the end, and a
-smaller count at the end shows that an erase or a replacement device dropped the list.
+Unit 5 of the same roadmap item measured four more lanes on 2026-12-07. The `golden`,
+`fault-injection`, and `network` jobs adopted the change. They turn the services off on every
+trigger. The `conformance` job stays on the stock Simulator, because one of its five reduced jobs
+did not pass. A manual run with `lanes: extend` still turns the services off there.
+
+The steps below measure the lanes again, for example before changing the `conformance` decision.
+Each job logs its count of services turned off at the start and the end. A smaller count at the end
+shows that an erase or a replacement device dropped the list. The test suites launch with the
+default reinstall mode, which does not erase the device.
 
 1. Start five runs of each arm on `main`, alternating them within the same hours.
 
@@ -938,11 +942,15 @@ smaller count at the end shows that an erase or a replacement device dropped the
    python3 scripts/ci_telemetry.py extension tmp/be-0517 --since 2026-12-01T00:00:00Z
    ```
 
-Each lane gets its own verdict. A lane adopts the change when every reduced job passes and the
-total of recovery reboots and replacement devices is not above the stock arm's. The verdicts mean
-what they do for `adoption`, except that a lane is `incomplete` unless each arm holds exactly five
-jobs. The table also counts the jobs that lost the list. That count is reported and never judged: a
-frequent loss calls for a separate item that applies the list again from configuration.
+Each lane gets its own verdict. A lane adopts the change when it meets both conditions:
+
+- Every reduced job passes.
+- The total of recovery reboots and replacement devices is not above the stock arm's.
+
+The verdicts mean what they do for `adoption`, with one difference. A lane is `incomplete` unless
+each arm holds five jobs, no more and no fewer. The table also counts the jobs that lost the list.
+The report shows that count and never judges it. A frequent loss calls for a separate item that
+applies the list again from configuration.
 
 ## Running bajutsu in your app's CI
 
