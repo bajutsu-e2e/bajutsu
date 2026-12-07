@@ -347,9 +347,13 @@ one line. The default thus favors the safe side.
   A `storageState` path stays inside the suite root.
 - [ ] ~~Scoped header handler with manual redirect following, and the mock handler's switch to
   `fallback()`~~
-  - The spike showed that a fulfilled redirect skips the handler and that a streaming response breaks.
-    The header half returns to design as a follow-up item. This item keeps Cookies and storage state.
-- [ ] Evidence: manifest names, `injectedHeaders`, and default masking
+  - In the spike, a fulfilled redirect skipped the handler. A streaming response broke.
+    The header half moves to a follow-up item. That item is *Send scoped
+    request headers from the web browser on Chromium*. This item keeps Cookies and storage state.
+    That item supersedes the `headers` parts of *Detailed design* above. They include
+    *Scoping the headers*, *Redirects*, and the `headers` rows of the block. The header sentences of
+    *Merging the two levels* and *Evidence and masking* count too. This item no longer plans any of them.
+- [ ] Evidence: manifest names of the injected Cookies, and default masking
 - [ ] Tests, a real-backend scenario with no login step, and the docs in both languages
 
 Log:
