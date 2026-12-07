@@ -204,6 +204,10 @@ wait. It also opens an unauthenticated control port on a browser that holds live
 **Run a local proxy that adds the headers.** A proxy would cover all three engines. It must decrypt encrypted traffic. That needs a certificate that the browser accepts and a new dependency. We did not measure
 it. A later item can take this path when a project needs headers on Firefox or WebKit.
 
+**Drop the headers alone.** A `headers: null` form would keep the Cookies on Firefox and
+WebKit. It would still drop the header on Chromium, so it gives no per-engine choice. We
+accept the limit and add no such form.
+
 ## Progress
 
 > Keep this current as work proceeds. The checklist mirrors the MECE work breakdown in
