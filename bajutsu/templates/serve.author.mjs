@@ -19,6 +19,7 @@ import {initPanels} from './serve.panels.mjs';
 import {initCrawl} from './serve.crawl.mjs';
 import {initMetrics} from './serve.metrics.mjs';
 import {initOrgsView} from './serve.orgs.mjs';
+import {initWorkersView} from './serve.workers.mjs';
 import {initRunSet} from './serve.runset.mjs';
 import {initEvidence, holdShareAddress, followShareLink, setDrilldown, showKind} from './serve.evidence.mjs';
 import {parseGroupQuery, parseScreenQuery, parseShareQuery, parseViewQuery, takeReturnQuery} from './serve.share.mjs';
@@ -40,6 +41,7 @@ initPanels();
 initCrawl();
 initMetrics();
 initOrgsView();
+initWorkersView();
 initRunSet();
 initEvidence();
 

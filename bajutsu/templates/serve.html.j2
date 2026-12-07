@@ -916,7 +916,7 @@
 <!-- ===== Detail sheet: a panel that slides in from the right edge over the content and closes again,
      so a detail view never changes the width of what is beneath it. One sheet serves every detail:
      serve.core.mjs openSheet(name, title) shows the `data-sheet-panel` named `name` and hides the rest.
-     Used by the loaded-config viewer and the server file browser. ===== -->
+     Used by the loaded-config viewer, the server file browser, and the worker detail. ===== -->
 <div class="bj-sheet-host" id="sheet-host">
 <aside class="bj-sheet" id="sheet" data-testid="sheet" aria-labelledby="sheet-title" hidden>
   <div class="bj-sheet-resize" id="sheet-resize" data-testid="sheet.resize" role="separator" aria-orientation="vertical" aria-label="Resize panel" tabindex="0" title="Drag to resize (double-click to reset)"></div>
@@ -937,6 +937,10 @@
       <pre class="cfgview" id="cfgviewbody" data-testid="config.view-content" hidden></pre>
       <div class="gitsrchint">The config is shown verbatim. <code>${secrets.*}</code> placeholders are not resolved (they resolve from the server's environment at run time), but a secret written <b>literally</b> into the file would be shown as-is &mdash; keep secrets in <code>${secrets.*}</code> refs, not in the file.</div>
     </div>
+    <!-- One worker's capabilities, drawn by serve.workers.mjs (BE-0558). -->
+    <div class="bj-sheet-panel" data-sheet-panel="worker" data-testid="workers.detail-panel" hidden>
+      <div class="workerdetail" id="workerdetail" data-testid="workers.detail"></div>
+    </div>
     <!-- The server's file browser, confined to --root (BE-0108). -->
     <div class="bj-sheet-panel" data-sheet-panel="fsbrowse" data-testid="config.fs-panel" hidden>
       <div class="fspath" id="fspath" data-testid="config.path"></div>
@@ -949,7 +953,7 @@
 </main>
 
 <!-- ===== Admin: the running server and the interface itself — the server's configuration, the
-     design-token reference, and (for an admin on a database-backed deployment) the org roster. Every role may open it; the server info withholds host paths on a
+     design-token reference, and (for an admin on a database-backed deployment) the org roster and the live workers. Every role may open it; the server info withholds host paths on a
      hosted deployment. ===== -->
 <main id="view-admin" class="bj-md screen" data-testid="view.admin" hidden>
   <nav class="bj-md-list" role="tablist" aria-orientation="vertical" aria-label="Admin" data-testid="admin.tabs">
@@ -958,6 +962,9 @@
     {#- Orgs (BE-0375): admin-only and database-only. serve.orgs.mjs (loadOrgs) reveals the entry
         on exactly that basis — whether `/api/orgs` answered with a list. #}
     <button class="bj-md-item" type="button" role="tab" aria-selected="false" data-section="orgs" data-testid="admin.tab-orgs" hidden title="Orgs"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="5.5" cy="5.5" r="2"/><circle cx="11" cy="6.5" r="1.7"/><path d="M1.5 13c0-2.3 1.8-4 4-4s4 1.7 4 4M10 9.4c2.2-.3 4.5.9 4.5 3.6"/></svg><span class="lbl">Orgs</span></button>
+    {#- Workers (BE-0558): admin-only and queue-only. serve.workers.mjs (applyWorkersCapability)
+        reveals the entry from the boot read's `workers` capability. #}
+    <button class="bj-md-item" type="button" role="tab" aria-selected="false" data-section="workers" data-testid="admin.tab-workers" hidden title="Workers"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="8" rx="1"/><path d="M5.5 13.5h5M8 11v2.5"/></svg><span class="lbl">Workers</span></button>
   </nav>
   <div class="bj-md-detail">
     <button type="button" class="bj-link bj-md-back" data-testid="admin.back-to-list">Back to list</button>
@@ -1001,6 +1008,17 @@
     <div class="statshost" id="orgs-host" data-testid="orgs.host"><div class="empty" data-testid="orgs.empty">Loading orgs…</div></div>
   </div>
 </div><!-- /setpanel-orgs -->
+<div class="bj-content-narrow" id="setpanel-workers" data-section-panel="workers" data-testid="admin.panel-workers" hidden>
+  <div class="card statscard">
+    <div class="yamlhead">
+      <span class="ttl">Workers</span>
+      <span class="muted" style="font-size:.8em">Every worker that polled within the lease timeout, with what it can run and the jobs it holds. The list does not update on its own.</span>
+      <span class="muted" style="font-size:.8em" id="workers-fetched" data-testid="workers.fetched"></span>
+      <button class="bj-iconbtn" id="workers-refresh" data-testid="workers.refresh" title="refresh">&#8635;</button>
+    </div>
+    <div class="statshost" id="workers-host" data-testid="workers.host"><div class="empty">Loading workers…</div></div>
+  </div>
+</div><!-- /setpanel-workers -->
   </div>
 </main>
 
