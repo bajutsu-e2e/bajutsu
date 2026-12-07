@@ -40,7 +40,7 @@ whatever app is on screen. For that reason it lives in its own Gradle project, n
 ### Window difference reconciled in Python
 
 `dumpWindowHierarchy()` traverses every window. Its XML thus also carries the SystemUI status bar.
-The bar adds 29 nodes of clock, battery, and notification icons. The platform `uiautomator dump` scopes
+The bar adds 29 nodes of clock, Wi-Fi, battery, and notification icons. The platform `uiautomator dump` scopes
 to the active window and omits them. The app content is identical.
 
 `bajutsu.common.backend_cli.adb_resident.narrowed_root` drops each SystemUI decor window. Both paths
@@ -64,9 +64,10 @@ That code lives in
 [`bajutsu/common/backend_cli/adb_resident/`](../bajutsu/common/backend_cli/adb_resident/). The
 Android environment wires it into the device lease (BE-0245).
 
-The adb backend uses the server when it finds both APKs. The APKs come from the checkout's build or
-from `driver.runner.apkDir`. Without them it reads via `uiautomator dump`. Set `BAJUTSU_ADB_RESIDENT=0`
-to keep the server off.
+The adb backend uses the server when it finds both Android Package Kit (APK) files. They come from
+the build in the checkout or from `driver.runner.apkDir`. With no APKs and no `apkDir`, it reads via
+`uiautomator dump`. A named `apkDir` that lacks either APK stops the run. Set
+`BAJUTSU_ADB_RESIDENT=0` to keep the server off.
 
 ## Build
 

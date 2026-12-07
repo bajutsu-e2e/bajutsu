@@ -2,10 +2,9 @@
 
 # BajutsuAndroidUIAutomatorServer — 常駐 UI Automator サーバ
 
-BajutsuAndroidUIAutomatorServer は、自己完結した UI Automator インストルメンテーションです。bajutsu が
-対象デバイスに Android Package Kit（APK）としてインストールします。画面の読み取りには、ローカルソケット越しに
-答えます。実行のあいだ、
-`UiAutomation` セッションを 1 つだけ生かし続けます。
+BajutsuAndroidUIAutomatorServer は、自己完結した UI Automator インストルメンテーションです。bajutsu は、
+このサーバを Android Package Kit（APK）として対象デバイスにインストールします。サーバは、画面の読み取りに
+ローカルソケット越しで答えます。実行のあいだは、`UiAutomation` セッションを 1 つだけ生かし続けます。
 
 このサーバの目的は、`adb exec-out uiautomator dump` が呼び出しのたびに払う起動コスト（毎回およそ 2.4 秒、
 ツリーの大きさによりません）を取り除くことです。このコストのために、Android の adb バックエンドは iOS より
@@ -66,7 +65,8 @@ Python 側は、次の 3 つでこのソケットに届きます。
 あります。Android の環境クラスが、デバイスのリースに配線しています（BE-0245）。
 
 adb バックエンドは、2 つの APK が見つかるとサーバを使います。APK は、チェックアウトでビルドしたものか、
-`driver.runner.apkDir` で指定したものです。APK がなければ、`uiautomator dump` で読み取ります。サーバを
+`driver.runner.apkDir` で指定したものです。`apkDir` を指定せず APK もなければ、`uiautomator dump` で読み取ります。`apkDir` を指定して
+APK が欠けていれば、実行は停止します。サーバを
 使わない場合は、`BAJUTSU_ADB_RESIDENT=0` を設定します。
 
 ## ビルド
