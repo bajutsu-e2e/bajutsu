@@ -564,8 +564,6 @@ class PlaywrightDriver:
     @_wedge_guard
     def navigate(self) -> None:
         """Go to the configured base URL — the `launch` equivalent."""
-        if self._headers is not None:
-            self._headers.pop_failures()  # a failure of the previous scenario is not this one's
         self._page.goto(self._base_url)
 
     @_wedge_guard

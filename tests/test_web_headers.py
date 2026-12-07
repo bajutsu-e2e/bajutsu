@@ -441,12 +441,13 @@ def test_a_relaunch_forgets_the_failures_and_records_of_the_dead_browser() -> No
     drv.query()  # no failure from the replaced browser's request
 
 
-def test_a_new_scenarios_launch_drops_the_previous_ones_failure() -> None:
+def test_a_relaunch_step_keeps_a_failure_the_scenario_has_not_read_yet() -> None:
     session = _Session(fail="protocol error")
     drv = _driver(session, _ctx({"X-A": "1"}))
-    session.pause(URL + "late")
-    drv.navigate()
-    drv.query()
+    session.pause(URL + "pending")
+    drv.navigate()  # the `relaunch` step's body
+    with pytest.raises(RuntimeError, match="pending"):
+        drv.query()
 
 
 def test_a_long_press_idles_instead_of_sleeping_when_headers_are_set() -> None:
