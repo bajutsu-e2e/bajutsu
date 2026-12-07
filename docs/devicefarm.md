@@ -288,7 +288,12 @@ local worker that holds the family. Until one is live, they count in `bajutsu_un
 
 A fan-out job requires its target's `platform:<p>` token and `job:run-intent`. It also requires the
 `route:<route>` token of its target's route, and its scenario's own `cap:` and `setting:` tokens,
-which this worker never advertises, so the server sets them aside for it. An iOS job adds its
+which this worker never advertises, so the server sets them aside for it. A `kind: any` target
+carries one `routeset:` token in their place
+([capability routing](self-hosting.md#capability-routed-queues-be-0166)). An Android `any` target can
+reach this worker through `route:android-device`. An iOS `any` target reaches it through its
+Simulator set alone, on a worker that opts into Simulators. Its real-device set needs
+`runner:resolve`, which local workers advertise and this worker does not. An iOS job adds its
 target's device-family tokens. It
 adds one `kind:<kind>` token per kind its runs take. A listed `runsOn.ios.kind` names those kinds.
 Without one, the target's driver implies the kind. An iOS target meant for Device Farm thus declares
@@ -299,8 +304,8 @@ before BE-0484 lacks `job:run-intent` and leaves the job queued.
 A worker advertising `environment:devicefarm` leases a fan-out job and no other job. Plain runs thus
 never reach a Device Farm worker. A local worker serving the same platform may lease a fan-out job
 as well. Registration alone puts an `environment:` token on a worker. `--capabilities` and
-`$BAJUTSU_WORKER_CAPABILITIES` refuse that prefix at startup. They refuse `platform:` and `kind:` as
-well. A worker given one refuses to start and names the prefix.
+`$BAJUTSU_WORKER_CAPABILITIES` refuse that prefix at startup. They refuse `platform:`, `kind:`,
+`route:`, and `runner:` as well. A worker given one refuses to start and names the prefix.
 
 A fan-out job that no live worker can serve stays queued as unroutable, like any other job. A server
 with no queue has no worker to take the fan-out, so it refuses `POST /api/run-set`.

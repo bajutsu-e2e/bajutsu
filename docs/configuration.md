@@ -115,7 +115,7 @@ so a key another platform takes fails as unknown on this one, with the accepted 
 | Group | iOS | Android | Web |
 |---|---|---|---|
 | `subject` | `id`, `path`, `build`, `sourceRoot`, `reinstall`, `launch.env`, `launch.args`, `launch.deeplink`, `startWhen`, `idNamespaces` | `id`, `path`, `build`, `sourceRoot`, `reinstall`, `launch.env`, `launch.deeplink`, `grantPermissions`, `startWhen`, `idNamespaces` | `url`, `launch.env`, `startWhen`, `idNamespaces` |
-| `runsOn` | `ios.model`, `ios.os`, `ios.kind`, `ios.family`, `ios.locale`, `ios.seedPhotos` | `android.avd`, `android.apiLevel`, `android.locale`, `android.seedPhotos` | `browser.kind`, `browser.version`, `browser.emulate`, `browser.viewport`, `browser.deviceScaleFactor` |
+| `runsOn` | `ios.model`, `ios.os`, `ios.kind`, `ios.family`, `ios.locale`, `ios.seedPhotos` | `android.avd`, `android.apiLevel`, `android.kind`, `android.locale`, `android.seedPhotos` | `browser.kind`, `browser.version`, `browser.emulate`, `browser.viewport`, `browser.deviceScaleFactor` |
 | `driver` | `runner.testRunner`, `runner.build`, `runner.hostAddress` | `runner.apkDir`, `nativeZ`, `residentRecovery.readRetries`, `residentRecovery.restart` | `headless`, `idAttributes` |
 
 `runsOn` also takes `ignoredSettings` on every platform. That key names no destination. It lists
@@ -408,7 +408,7 @@ Some `runsOn` fields are device conditions:
 | Platform | Conditions |
 |---|---|
 | iOS | `ios.model`, `ios.os`, `ios.family`, and a list on `ios.kind` |
-| Android | `android.avd`, `android.apiLevel` |
+| Android | `android.avd`, `android.apiLevel`, and a list on `android.kind` |
 | Web | `browser.version`, and a list on `browser.kind` |
 
 A list on `model` or `avd` counts as a condition too. A version range uses npm's
@@ -1346,8 +1346,9 @@ The design is in
 Some settings reach the device before the first step, and not every environment can apply them. The
 iOS Simulator wipes a device with `simctl erase`, which a real iPhone or a WebDriver endpoint cannot
 run; a browser has no app launch to pass `subject.launch.env` to. One table per environment route (the
-iOS Simulator, an iOS real device, a live WebDriver endpoint, Android, and the web) decides how each
-setting is handled:
+iOS Simulator, a Device Farm managed Simulator, an iOS real device, a live WebDriver endpoint, an
+Android emulator, an Android real device, and the web) decides how each setting is handled. The two
+Android tables hold the same values today. Each table puts a setting in one of three states:
 
 | Support | Meaning | Run behavior |
 |---|---|---|
@@ -1393,9 +1394,13 @@ JUnit testcase, and `ignoredSettings` in the CTRF test's `extra` ([reporting](re
 launch also logs a warning naming it — the only trace for a lease that writes no report, such as
 `record` or `crawl`. The map is checked when the config loads: an unknown key or a
 blank reason fails, and `defaults.platforms.<platform>.runsOn` may not carry it, because an ignored
-setting belongs to one environment. A declaration for a setting the target's route supports or satisfies fails the run
-preflight, so a stale declaration cannot hide a regression once the route gains the setting. A
-scenario never declares a setting ignored; it stays one definition of the test for every environment.
+setting belongs to one environment. A stale declaration fails the run preflight. It thus cannot hide
+a regression once a route gains the setting. A declaration is stale when every kind in the target's
+kind set supports or satisfies the setting. Take a target with `kind: [simulator, device]` that
+ignores `erase`. Its Simulator run passes this check too. The real-device kind cannot erase. A route
+with no kind (`web`, `ios-live`, or the managed Simulator) answers from its own table.
+A scenario never declares a setting ignored; it stays one definition of the test for every
+environment.
 
 The same table answers in two more places, both before any device work. With `--config` and
 `--target`, `bajutsu lint` runs the settings check beside the step check, with no device

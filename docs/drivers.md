@@ -298,7 +298,7 @@ key, driver, or environment, and any number below one.
 | `maxJobConcurrency` | How many jobs the worker may run at once, a positive integer. Omitted means one. A `local` or `leased` worker accepts one alone. |
 | `maxTargetsPerJob` | How many targets one scenario may declare, a positive integer. The count spans every driver and device group, so a Simulator target and a browser target count two. Omitted means unbounded. |
 | `drivers` | The drivers the worker offers, from `xcuitest`, `adb`, `playwright`, and `fake`. A driver the list omits is unavailable. |
-| `realDevices` | Whether a `local` or `leased` worker that offers `xcuitest` also drives real iPhones. A broker that lends Simulators alone needs `false`. With `true`, serve routes real-device jobs to it ([capability routing](self-hosting.md#capability-routed-queues-be-0166), BE-0467). Omitted counts as `true`, as such a worker served real-device jobs before. Set `false` to keep a Simulator-only Mac off them. |
+| `realDevices` | Whether a `local` or `leased` worker that offers `xcuitest` also drives real iPhones. A broker that lends Simulators alone needs `false`. With `true`, serve routes real-device jobs to it while `devicectl` finds a real iPhone or iPad ([capability routing](self-hosting.md#capability-routed-queues-be-0166), BE-0467, [BE-0518](../roadmaps/BE-0518-android-routes-and-kind-any/BE-0518-android-routes-and-kind-any.md)). Omitted counts as `true`, as such a worker served real-device jobs before. Set `false` to keep a Simulator-only Mac off them. |
 | `androidKinds` | The kinds of Android device a worker that offers `adb` may serve: `emulator`, `device`, or both. Omitted allows both. The worker advertises an Android route only while adb lists a device of an allowed kind ([BE-0518](../roadmaps/BE-0518-android-routes-and-kind-any/BE-0518-android-routes-and-kind-any.md)). |
 | `kinds` | The iOS device kinds a worker with `environment: devicefarm` serves: `device`, `simulator`, or both. Valid with that environment alone. Omitted counts as `[device]`, so a worker leases a Simulator fan-out only once it lists `simulator` ([Running on AWS Device Farm](devicefarm.md#an-ios-simulator-target), BE-0557). |
 | `build` | The platforms whose app the worker can build by running a target's `subject.build`, from `ios` and `android`. Omitted counts as both, as a worker built any app before the key existed; `[]` builds none. When a run needs a build — the app at `subject.path` is missing, or `--rebuild` asks for one — and the list omits the target's platform, `run` exits 2 and names the platform rather than start a build the machine has no toolchain for. The worker advertises `build:<platform>` for each listed platform it runs, so serve routes a forced build to it ([capability routing](self-hosting.md#capability-routed-queues-be-0166)). |
@@ -443,6 +443,10 @@ The kind tokens follow the same two reads (BE-0484).
 A worker advertises `kind:simulator` when its Simulator inventory holds an iPhone or iPad.
 It advertises `kind:device` while it drives a connected iPhone or iPad.
 `realDevices: false` turns `kind:device` off.
+The route tokens (`route:ios-device`, `route:android-device`) follow the devices too
+([BE-0518](../roadmaps/BE-0518-android-routes-and-kind-any/BE-0518-android-routes-and-kind-any.md)).
+A local worker reads adb and `devicectl` before each lease. `androidKinds` and `realDevices` bound
+what it advertises.
 
 Two hand-written inputs now log a deprecation notice.
 Each still works for this release:

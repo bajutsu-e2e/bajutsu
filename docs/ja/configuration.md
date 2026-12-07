@@ -99,7 +99,7 @@ targets:
 | グループ | iOS | Android | Web |
 |---|---|---|---|
 | `subject` | `id`、`path`、`build`、`sourceRoot`、`reinstall`、`launch.env`、`launch.args`、`launch.deeplink`、`startWhen`、`idNamespaces` | `id`、`path`、`build`、`sourceRoot`、`reinstall`、`launch.env`、`launch.deeplink`、`grantPermissions`、`startWhen`、`idNamespaces` | `url`、`launch.env`、`startWhen`、`idNamespaces` |
-| `runsOn` | `ios.model`、`ios.os`、`ios.kind`、`ios.family`、`ios.locale`、`ios.seedPhotos` | `android.avd`、`android.apiLevel`、`android.locale`、`android.seedPhotos` | `browser.kind`、`browser.version`、`browser.emulate`、`browser.viewport`、`browser.deviceScaleFactor` |
+| `runsOn` | `ios.model`、`ios.os`、`ios.kind`、`ios.family`、`ios.locale`、`ios.seedPhotos` | `android.avd`、`android.apiLevel`、`android.kind`、`android.locale`、`android.seedPhotos` | `browser.kind`、`browser.version`、`browser.emulate`、`browser.viewport`、`browser.deviceScaleFactor` |
 | `driver` | `runner.testRunner`、`runner.build`、`runner.hostAddress` | `runner.apkDir`、`nativeZ`、`residentRecovery.readRetries`、`residentRecovery.restart` | `headless`、`idAttributes` |
 
 `runsOn` は、どのプラットフォームでも `ignoredSettings` も受け付けます。このキーは宛先を表しません。ターゲットの環境が適用できない設定を列挙します（[後述](#環境ごとの設定runsonignoredsettingsbe-0467)）。
@@ -322,7 +322,7 @@ targets:
 | プラットフォーム | 条件 |
 |---|---|
 | iOS | `ios.model`、`ios.os`、`ios.family` と、`ios.kind` に書いたリスト |
-| Android | `android.avd`、`android.apiLevel` |
+| Android | `android.avd`、`android.apiLevel` と、`android.kind` に書いたリスト |
 | Web | `browser.version` と、`browser.kind` に書いたリスト |
 
 `model` と `avd` に書いたリストも条件になります。バージョンの範囲は npm の [node-semver の範囲の文法](https://github.com/npm/node-semver#ranges)で書きます（`">=17 <19"` など）。形が誤った範囲は、ローダが拒否します。YAML は `18.10` を `18.1` として読むので、小数のバージョンは引用符で囲みます。
@@ -1094,7 +1094,7 @@ Bajutsu は、足されたコマンドをデバイスを扱う前に、直接書
 
 ### 環境ごとの設定（`runsOn.ignoredSettings`、BE-0467）
 
-最初のステップより前にデバイスへ届く設定には、環境によって適用できないものもあります。iOS Simulator は `simctl erase` でデバイスを消去しますが、実機の iPhone や WebDriver のエンドポイントではこのコマンドを実行できません。ブラウザにはアプリの起動がないので、`subject.launch.env` を渡す先もありません。各設定の扱いは、環境のルート（iOS Simulator、iOS 実機、ライブ WebDriver、Android、Web）ごとに 1 つある表で決まります。
+最初のステップより前にデバイスへ届く設定には、環境によって適用できないものもあります。iOS Simulator は `simctl erase` でデバイスを消去しますが、実機の iPhone や WebDriver のエンドポイントではこのコマンドを実行できません。ブラウザにはアプリの起動がないので、`subject.launch.env` を渡す先もありません。各設定の扱いは、環境のルートごとに 1 つある表で決まります。iOS のルートは、Simulator、Device Farm の managed Simulator、実機、ライブ WebDriver です。ほかに Android エミュレーター、Android 実機、Web のルートがあります。2 つの Android の表は、現状では同じ値を持ちます。
 
 | サポート | 意味 | 実行時の動作 |
 |---|---|---|
@@ -1126,7 +1126,7 @@ targets:
         erase: "A real device keeps app data; this lane accepts state from earlier runs"
 ```
 
-無視を宣言した設定は適用されません。run のレポートには、その設定がターゲット名と理由とともに載ります。`manifest.json` では各シナリオの `ignored_settings` に、HTML レポートでは Environment パネルの「ignored settings」表に載ります。JUnit では testcase の `bajutsu.ignoredSettings` プロパティに、CTRF ではテストの `extra` の `ignoredSettings` に入ります（[レポート](reporting.md)）。どれも判定の横に添える情報で、判定には影響しません。起動時にも、その設定を示す警告がログに出ます。`record` や `crawl` のようにレポートを書かない lease では、この警告で無視された設定を確認できます。この宣言は config の読み込み時に検証され、未知のキーや空の理由はエラーになります。無視する設定は 1 つの環境に属するものなので、`defaults.platforms.<platform>.runsOn` には書けません。ターゲットのルートがサポートまたは保証している設定を宣言すると、run の preflight で失敗します。ルートがその設定へ対応したとき、古くなった宣言が退行を隠すのを防ぐためです。シナリオ側では設定の無視を宣言できません。シナリオは、どの環境でも同じテストの定義であり続けます。
+無視を宣言した設定は適用されません。run のレポートには、その設定がターゲット名と理由とともに載ります。`manifest.json` では各シナリオの `ignored_settings` に、HTML レポートでは Environment パネルの「ignored settings」表に載ります。JUnit では testcase の `bajutsu.ignoredSettings` プロパティに、CTRF ではテストの `extra` の `ignoredSettings` に入ります（[レポート](reporting.md)）。どれも判定の横に添える情報で、判定には影響しません。起動時にも、その設定を示す警告がログに出ます。`record` や `crawl` のようにレポートを書かない lease では、この警告で無視された設定を確認できます。この宣言は config の読み込み時に検証され、未知のキーや空の理由はエラーになります。無視する設定は 1 つの環境に属するものなので、`defaults.platforms.<platform>.runsOn` には書けません。古くなった宣言は、run の preflight で失敗します。ルートがその設定へ対応したとき、古い宣言が退行を隠すのを防ぐためです。宣言が古いと判定するのは、ターゲットの kind の集合に含まれるすべての kind が、その設定をサポートまたは保証している場合です。たとえば `kind: [simulator, device]` で `erase` を無視するターゲットは、実機側で消去できないので、Simulator の run でもこの検査を通ります。kind を持たないルート（`web`、`ios-live`、managed Simulator）は、そのルート自身の表で判定します。シナリオ側では設定の無視を宣言できません。シナリオは、どの環境でも同じテストの定義であり続けます。
 
 同じ表は、デバイスを使う前のさらに 2 か所でも判定に使います。`--config` と `--target` を付けた
 `bajutsu lint` は、ステップのチェックと並べて設定のチェックを行い、デバイスを必要としません（[cli](cli.md#lint)）。

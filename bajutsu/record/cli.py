@@ -180,7 +180,8 @@ def record(
         "--kind",
         help="iOS and Android: the one of the target's runsOn.<platform>.kind to author on — "
         "simulator / device on iOS, emulator / device on Android; a kind the target does not "
-        "declare exits 2 (default: the first listed kind)",
+        "declare exits 2 (default: the first listed kind; an any target takes the first candidate "
+        "kind with a fitting device, virtual first)",
     ),
     language: str = typer.Option(
         "",
