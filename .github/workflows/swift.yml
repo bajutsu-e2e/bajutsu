@@ -47,8 +47,8 @@ jobs:
         id: swiftver
         run: echo "v=$(swift --version | head -1 | tr -dc '[:alnum:].')" >> "$GITHUB_OUTPUT"
 
-      # Without this the job compiles the whole dependency graph — Hummingbird, SwiftNIO, and the
-      # OpenAPI generator plugin — from source on every run, which is most of its wall clock. Two
+      # Without this the job compiles the whole dependency graph — the OpenAPI generator plugin and
+      # its dependencies — from source on every run, which is most of its wall clock. Two
       # separate caches, because they invalidate on different things:
       #
       #   * the shared SwiftPM cache holds the resolved dependency *checkouts*, which change only

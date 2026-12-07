@@ -376,8 +376,8 @@ jobs:
       # `runner-build` is incremental too. The key covers the runner's Swift sources and project
       # spec, plus three inputs that are not Swift and so would otherwise restore a stale build:
       # Package.swift (the manifest lives at the repo root, so the BajutsuKit/**/*.swift glob no
-      # longer covers it), Package.resolved (the resolved dependency versions, which now include
-      # Hummingbird and SwiftNIO), and openapi.yaml with its generator config (the build-tool
+      # longer covers it), Package.resolved (the resolved dependency versions),
+      # and openapi.yaml with its generator config (the build-tool
       # plugin's input, from which the server types are generated).
       - name: Cache DerivedData (runner)
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
@@ -1443,8 +1443,8 @@ jobs:
       # `runner-build` is incremental too. The key covers the runner's Swift sources and project
       # spec, plus three inputs that are not Swift and so would otherwise restore a stale build:
       # Package.swift (the manifest lives at the repo root, so the BajutsuKit/**/*.swift glob no
-      # longer covers it), Package.resolved (the resolved dependency versions, which now include
-      # Hummingbird and SwiftNIO), and openapi.yaml with its generator config (the build-tool
+      # longer covers it), Package.resolved (the resolved dependency versions),
+      # and openapi.yaml with its generator config (the build-tool
       # plugin's input, from which the server types are generated).
       - name: Cache DerivedData (runner)
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
