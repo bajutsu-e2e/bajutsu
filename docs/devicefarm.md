@@ -277,6 +277,8 @@ tokens:
   `[device]`; `kinds: [simulator]` thus advertises `kind:simulator` and no `kind:device`
   ([An iOS Simulator target](#an-ios-simulator-target))
 - `platform:android` and `platform:ios`, the platforms Device Farm serves
+- `route:android-device`, plus `route:ios-device` and `route:ios-simulator` for each iOS kind the
+  worker opts into, the routes of the devices it reserves
 
 It advertises no device-family token, since Device Farm picks a device by nothing more than its
 platform and, on iOS, its device type
@@ -284,8 +286,10 @@ platform and, on iOS, its device type
 that names `runsOn.ios.family` thus never routes to a Device Farm worker. Its jobs wait for a
 local worker that holds the family. Until one is live, they count in `bajutsu_unroutable_jobs`.
 
-A fan-out job requires its target's `platform:<p>` token and `job:run-intent`. It also requires its
-scenario's own `cap:` and `setting:` tokens. An iOS job adds its target's device-family tokens. It
+A fan-out job requires its target's `platform:<p>` token and `job:run-intent`. It also requires the
+`route:<route>` token of its target's route, and its scenario's own `cap:` and `setting:` tokens,
+which this worker never advertises, so the server sets them aside for it. An iOS job adds its
+target's device-family tokens. It
 adds one `kind:<kind>` token per kind its runs take. A listed `runsOn.ios.kind` names those kinds.
 Without one, the target's driver implies the kind. An iOS target meant for Device Farm thus declares
 the scalar `kind: device`, or `kind: simulator` for a worker that opts into Simulators. A fan-out
@@ -347,8 +351,9 @@ filter. It needs no device-pool ARN.
 
 > **The device kind.** An Android target sets `runsOn.android.kind: device`
 > ([BE-0518](../roadmaps/BE-0518-android-routes-and-kind-any/BE-0518-android-routes-and-kind-any.md)).
-> Device Farm reserves a real phone, and an Android target runs on an emulator by default. A run
-> without the key stops before any device work, and the message names `runsOn.android.kind`.
+> Device Farm reserves a real phone, and an Android target runs on an emulator by default. A job
+> without the key requires `route:android-emulator`, which a Device Farm worker never advertises, so
+> it waits in the queue for a worker that holds an emulator.
 
 ### An iOS target
 

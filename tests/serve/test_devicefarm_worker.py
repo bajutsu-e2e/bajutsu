@@ -264,6 +264,8 @@ def test_a_device_farm_worker_advertises_its_providers_platforms_and_device_kind
         "kind:device",
         "platform:android",
         "platform:ios",
+        "route:android-device",
+        "route:ios-device",
     ]
 
 
@@ -523,6 +525,7 @@ def _storage_state(
             "targets:\n"
             "  demo:\n"
             "    platform: android\n"
+            "    runsOn: {android: {kind: device}}\n"
             f"    subject: {{id: com.example.demo, path: {app_path}}}\n"
             f"    paths: {{scenarios: scenarios}}\n"
         ),
@@ -593,6 +596,7 @@ def test_a_leased_fan_out_job_runs_on_the_worker_from_its_own_workspace(
     assert [c for c in job.capabilities if not c.startswith(("cap:", "setting:"))] == [
         "job:run-intent",
         "platform:android",
+        "route:android-device",
     ]
     assert spec["batch_app"] == hashlib.sha256(b"APK").hexdigest()
     assert state.object_store is not None
@@ -1143,16 +1147,20 @@ def test_a_package_composed_from_the_source_tree_carries_every_file_its_build_ne
 
 
 @pytest.mark.parametrize(
-    ("kinds", "tokens"),
+    ("kinds", "tokens", "routes"),
     [
-        ((), ["kind:device"]),
-        (("simulator",), ["kind:simulator"]),
-        (("device", "simulator"), ["kind:device", "kind:simulator"]),
+        ((), ["kind:device"], ["route:android-device", "route:ios-device"]),
+        (("simulator",), ["kind:simulator"], ["route:android-device", "route:ios-simulator"]),
+        (
+            ("device", "simulator"),
+            ["kind:device", "kind:simulator"],
+            ["route:android-device", "route:ios-device", "route:ios-simulator"],
+        ),
     ],
     ids=["default", "simulator-only", "both"],
 )
 def test_a_device_farm_worker_advertises_the_kinds_its_worker_yaml_opts_into(
-    kinds: tuple[str, ...], tokens: list[str], monkeypatch: pytest.MonkeyPatch
+    kinds: tuple[str, ...], tokens: list[str], routes: list[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # A Simulator fan-out reaches Device Farm only when the operator opts in (BE-0557).
     monkeypatch.delenv("BAJUTSU_WORKER_CAPABILITIES", raising=False)
@@ -1162,13 +1170,22 @@ def test_a_device_farm_worker_advertises_the_kinds_its_worker_yaml_opts_into(
     )
     caps = worker_mod._advertised_capabilities("", "", cap, "linux")
     assert [c for c in caps if c.startswith("kind:")] == tokens
+    # Android devices are physical; an iOS route follows the kinds it opts into (BE-0518).
+    assert [c for c in caps if c.startswith("route:")] == routes
 
 
 def test_a_simulator_fan_out_routes_to_an_opted_in_device_farm_worker() -> None:
     from bajutsu.serve.capabilities import can_serve
 
-    # The worker advertises no route token, so a fan-out's route tokens do not gate it (BE-0467).
-    job = ["job:run-intent", "platform:ios", "kind:simulator", "cap:ios-simulator:query"]
+    # The worker advertises no `cap:` token, so a fan-out's capability tokens do not gate it
+    # (BE-0467); its route token does (BE-0518).
+    job = [
+        "job:run-intent",
+        "platform:ios",
+        "kind:simulator",
+        "route:ios-simulator",
+        "cap:ios-simulator:query",
+    ]
     opted = [
         "environment:devicefarm",
         "host:linux",
@@ -1176,6 +1193,7 @@ def test_a_simulator_fan_out_routes_to_an_opted_in_device_farm_worker() -> None:
         "kind:device",
         "kind:simulator",
         "platform:ios",
+        "route:ios-simulator",
     ]
     assert can_serve(job, opted)
     assert not can_serve(job, [t for t in opted if t != "kind:simulator"])
