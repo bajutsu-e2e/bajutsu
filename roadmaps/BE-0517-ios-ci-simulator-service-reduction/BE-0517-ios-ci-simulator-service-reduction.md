@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0517") |
-| Implementing PR | [#2584](https://github.com/bajutsu-e2e/bajutsu/pull/2584) (units 1–3), [#2587](https://github.com/bajutsu-e2e/bajutsu/pull/2587) (unit 4, tooling), [#2594](https://github.com/bajutsu-e2e/bajutsu/pull/2594) (unit 4, log fetch fix), [#2617](https://github.com/bajutsu-e2e/bajutsu/pull/2617) (unit 4, verdict), [#2735](https://github.com/bajutsu-e2e/bajutsu/pull/2735) (unit 5, tooling) |
+| Implementing PR | [#2584](https://github.com/bajutsu-e2e/bajutsu/pull/2584) (units 1–3), [#2587](https://github.com/bajutsu-e2e/bajutsu/pull/2587) (unit 4, tooling), [#2594](https://github.com/bajutsu-e2e/bajutsu/pull/2594) (unit 4, log fetch fix), [#2617](https://github.com/bajutsu-e2e/bajutsu/pull/2617) (unit 4, verdict), [#2735](https://github.com/bajutsu-e2e/bajutsu/pull/2735) (unit 5, tooling), [#2796](https://github.com/bajutsu-e2e/bajutsu/pull/2796) (unit 5, verdict) |
 | Topic | CI / build infrastructure |
 | Related | [BE-0494](../BE-0494-simslim-ci-simulator-slimming/BE-0494-simslim-ci-simulator-slimming.md), [BE-0088](../BE-0088-overlap-simulator-boot/BE-0088-overlap-simulator-boot.md) |
 <!-- /BE-METADATA -->
@@ -238,7 +238,7 @@ In progress.
 | Erase | Each job logs its service count at the start and the end, so a lower end count in `conformance` and `fault-injection` shows an erase dropping the list. The count is reported and never judged |
 | One at a time | The design adds the lanes one at a time. One dispatch runs all four, each a separate job on its own runner, and `extension` gives each its own verdict and its own five pairs, so a lane's decision never waits on another's. Each lane is still adopted or left stock on its own |
 
-- Unit 5 measured and closed. Five pairs of `lanes: extend` runs ran on `main` on 2026-12-07, one
+- [#2796](https://github.com/bajutsu-e2e/bajutsu/pull/2796): unit 5 measured and closed. Five pairs of `lanes: extend` runs ran on `main` on 2026-12-07, one
   pair at a time. The table gives what `extension` printed, with reboots and replacements summed.
   Its last row adds median job times from the same records. Each cell reads reduced against stock.
 

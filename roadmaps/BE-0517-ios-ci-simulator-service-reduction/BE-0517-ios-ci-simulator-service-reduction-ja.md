@@ -9,7 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0517") |
-| 実装 PR | [#2584](https://github.com/bajutsu-e2e/bajutsu/pull/2584)（単位 1〜3）、[#2587](https://github.com/bajutsu-e2e/bajutsu/pull/2587)（単位 4 の道具）、[#2594](https://github.com/bajutsu-e2e/bajutsu/pull/2594)（単位 4、ログ取得の修正）、[#2617](https://github.com/bajutsu-e2e/bajutsu/pull/2617)（単位 4、判定）、[#2735](https://github.com/bajutsu-e2e/bajutsu/pull/2735)（単位 5、道具） |
+| 実装 PR | [#2584](https://github.com/bajutsu-e2e/bajutsu/pull/2584)（単位 1〜3）、[#2587](https://github.com/bajutsu-e2e/bajutsu/pull/2587)（単位 4 の道具）、[#2594](https://github.com/bajutsu-e2e/bajutsu/pull/2594)（単位 4、ログ取得の修正）、[#2617](https://github.com/bajutsu-e2e/bajutsu/pull/2617)（単位 4、判定）、[#2735](https://github.com/bajutsu-e2e/bajutsu/pull/2735)（単位 5、道具）、[#2796](https://github.com/bajutsu-e2e/bajutsu/pull/2796)（単位 5、判定） |
 | トピック | CI / build infrastructure |
 | 関連 | [BE-0494](../BE-0494-simslim-ci-simulator-slimming/BE-0494-simslim-ci-simulator-slimming-ja.md), [BE-0088](../BE-0088-overlap-simulator-boot/BE-0088-overlap-simulator-boot-ja.md) |
 <!-- /BE-METADATA -->
@@ -175,7 +175,7 @@ BE-0494 の空きメモリは、アプリのインストール後の 1 回の値
 | erase | 各ジョブが開始時と終了時のサービス数をログに出します。`conformance` と `fault-injection` で終了時の数が少なければ、erase で一覧が落ちたとわかります。この数は報告するだけで、判定には使いません |
 | 1 つずつ | 設計はレーンを 1 つずつ加えるとしています。1 回の dispatch は 4 つのレーンをすべて走らせますが、各レーンは別のランナー上の別のジョブで、`extension` がレーンごとに判定を出し、レーンごとに 5 組を数えます。1 つのレーンの判断が別のレーンを待つことはありません。採用するか stock のままにするかも、レーンごとに決めます |
 
-- 単位 5 を計測して完了。2026-12-07 に `main` で `lanes: extend` の実行を 1 組ずつ、5 組実施。
+- [#2796](https://github.com/bajutsu-e2e/bajutsu/pull/2796)：単位 5 を計測して完了。2026-12-07 に `main` で `lanes: extend` の実行を 1 組ずつ、5 組実施。
   表は `extension` の出力（再起動と交換は合算）に、同じ記録から求めた所要秒数の中央値を加えたもの。
   各欄は削減した群と通常の群の順。
 
