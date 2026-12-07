@@ -9,7 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0563") |
-| 実装 PR | [#2795](https://github.com/bajutsu-e2e/bajutsu/pull/2795)（単位 1、2）、[#2797](https://github.com/bajutsu-e2e/bajutsu/pull/2797)（単位 3、4、5）、[#2801](https://github.com/bajutsu-e2e/bajutsu/pull/2801)（単位 6） |
+| 実装 PR | [#2795](https://github.com/bajutsu-e2e/bajutsu/pull/2795)（単位 1、2）、[#2797](https://github.com/bajutsu-e2e/bajutsu/pull/2797)（単位 3、4、5）、[#2801](https://github.com/bajutsu-e2e/bajutsu/pull/2801)（単位 6）、[#2811](https://github.com/bajutsu-e2e/bajutsu/pull/2811)（iOS の起動期限） |
 | トピック | CI / build infrastructure |
 <!-- /BE-METADATA -->
 
@@ -261,6 +261,8 @@ iOS の導入ページと Android サーバーの README に、ダウンロー�
 - [#2797](https://github.com/bajutsu-e2e/bajutsu/pull/2797)：単位 3 から 5 を実装した。アーカイブはプラットフォームごとの `make` ターゲットで作る。
   `scripts/runner_release.py` がビルドするかコピーするかを決め、`runner-release.yml` が両方を公開する。Release はまだない。
 - [#2801](https://github.com/bajutsu-e2e/bajutsu/pull/2801)：単位 6 のうち、日英のダウンロード手順を書いた。ブラウザからのダウンロードの確認は最初の Release を待つため、この単位は未完了のままにする。
+- [#2811](https://github.com/bajutsu-e2e/bajutsu/pull/2811)：最初の実行は何も公開しなかった。iOS の検証が、コールド起動するランナーを待ちきれなかったためである。
+  iOS のジョブは、`ios-e2e.yml` と同じく最大 300 秒待つようにした。
 
 ## 参考
 
