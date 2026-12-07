@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0362](BE-0362-runner-http-queue-qos.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **In progress** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0362") |
 | Implementing PR | [#1594](https://github.com/bajutsu-e2e/bajutsu/pull/1594), [#1688](https://github.com/bajutsu-e2e/bajutsu/pull/1688), [#2607](https://github.com/bajutsu-e2e/bajutsu/pull/2607) (unit 1) |
 | Topic | Platform support |
@@ -103,7 +103,7 @@ The work has two units. Unit 1 is a measurement that unit 2 does not depend on, 
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Unit 1 — forward `PERFC_LOG_REPORTS_TO_STDERR` into the runner process, search the
+- [x] Unit 1 — forward `PERFC_LOG_REPORTS_TO_STDERR` into the runner process, search the
       fault-injection and visual jobs' runner captures for a Thread Performance Checker report, and
       record the finding here, including a negative one.
 - [x] Unit 2 — pass `qos: .userInitiated` to both of the runner HTTP server's queue constructors, with
@@ -159,6 +159,22 @@ Log:
   to set `PERFC_LOG_REPORTS_TO_STDERR=1`. A step that never fails the job then counts any Thread
   Performance Checker report in the captured runner logs into the job summary. The finding from the
   first run carrying the variable is recorded in the next entry.
+- 2026-12-07: Unit 1 closes with a negative finding: no Thread Performance Checker report appears.
+  The first run carrying the variable is #2607's own pull request run (46028519761), whose
+  `fault-injection` and `visual` jobs both passed. The diagnostic logs of its four runner sessions
+  show `PERFC_LOG_REPORTS_TO_STDERR` set to 1 and `/usr/lib/libRPAC.dylib` inserted, with
+  `PERFC_DISABLE_PRIORITY_INVERSIONS` unset. `PERFC_SUPPRESS_SYSTEM_REPORTS` stays at 1. The
+  uploaded artifacts include the runner process's standard error, and neither
+  `Thread Performance Checker` nor `priority inversion` nor `Higher QoS thread blocked` appears
+  anywhere in them. A sample of seven later runs between 2026-12-03 and 2026-12-07 matches nothing
+  either, across 684 files, 17 runner logs, and 20 session logs showing the variable. Two of those seven
+  carried no `fault-injection` artifact, so only their `visual` capture was searched. The finding has three
+  limits. Every run searched already carried unit 2, so it says nothing about the priorities before
+  the declaration. No run provoked an inversion on purpose, so the silence is not checked against a
+  known positive. `PERFC_SUPPRESS_SYSTEM_REPORTS` stayed at 1, which by its name filters reports
+  attributed to system code, so the silence may not cover those. No report names a waiting or
+  holding thread, so this item takes no further action.
+  The search step stays in both jobs and keeps writing its count to each job summary.
 
 ## References
 
