@@ -207,8 +207,8 @@ meaning after the run that produced it exits
 - `steps[].while_runs` and `steps[].while_checks`: the evidence of a `while` step
   ([BE-0566](../roadmaps/BE-0566-bounded-while-step/BE-0566-bounded-while-step.md)). `while_runs`
   counts how many times the body ran. `while_checks` holds the result of every condition check, in
-  order. The values are evidence and never change `ok`. Both are empty on every other step. Every
-  run recorded before `schemaVersion` 26 lacks them.
+  order. The values are evidence and never change `ok`. On every other step `while_runs` is null
+  and `while_checks` is empty. Every run recorded before `schemaVersion` 26 lacks them.
 - `evidence_prefix`: the subtree of the run directory that holds this scenario's evidence. A
   matrix pass names it `<engine>` or `run-NN`. The value is empty at the top level. Every run
   recorded before `schemaVersion` 24 lacks the field.

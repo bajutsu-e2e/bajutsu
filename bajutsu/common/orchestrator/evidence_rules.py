@@ -159,7 +159,7 @@ def _run_extract(
 def _all_steps(steps: list[Step]) -> Iterator[Step]:
     """Every step, descending into the nested bodies of `if` / `forEach` / `while` / `parallel`.
 
-    An `if` / `forEach` body is walked so a nested step's inline `capture` is seen too. A
+    An `if` / `forEach` / `while` body is walked so a nested step's inline `capture` is seen too. A
     `parallel` child can carry none (BE-0522), so that body is walked only to keep this pass
     uniform with the other nested step lists.
     """

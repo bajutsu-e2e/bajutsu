@@ -431,7 +431,7 @@ class _StepRunner:
     def _run_one(self, step: Step, active_driver: base.Driver) -> str | None:
         """Prepare the step's outcome, then dispatch to the handler for its kind.
 
-        The `if` chain keeps the fall-through of the original loop: `if` / `forEach` / `web` have
+        The `if` chain keeps the fall-through of the original loop: `if` / `forEach` / `while` / `web` have
         dedicated handlers, and every other kind — the actuating steps, `wait`, `assert`, `email`,
         and any future kind — flows to `_handle_action`, so a new step kind needs no wiring here.
         """

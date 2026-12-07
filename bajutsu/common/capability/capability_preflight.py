@@ -95,7 +95,7 @@ class _Requirement:
 
 
 def _walk_steps(steps: list[Step], prefix: str = "") -> Iterator[tuple[str, Step]]:
-    """Every step with its human-readable path, recursing into `if` / `forEach` / `parallel`.
+    """Every step with its human-readable path, recursing into `if` / `forEach` / `while` / `parallel`.
 
     Those blocks run at runtime (only `use` is expanded away before the run), so a construct
     nested inside them must still be seen — otherwise the preflight misses it and the run
@@ -141,7 +141,7 @@ def _walk_scenario(sc: Scenario) -> Iterator[tuple[str, Step]]:
 def _assertions_with_path(scenario: Scenario) -> Iterator[tuple[str, Assertion]]:
     """Every assertion with its path across the whole step tree.
 
-    Covers the scenario `expect`, each step's `assert`, and every `if` condition — in the lifecycle
+    Covers the scenario `expect`, each step's `assert`, and every `if` / `while` condition — in the lifecycle
     phases as well as in `steps`.
     """
     for i, a in enumerate(scenario.expect or []):
