@@ -23,6 +23,7 @@ from bajutsu.common.scenario.models._base import Point
 from bajutsu.common.scenario.models.actions import (
     PRESS_KEYS,
     Background,
+    ChooseFiles,
     ClearClipboard,
     ClearKeychain,
     ClearStatusBar,
@@ -170,6 +171,7 @@ __all__ = [
     "AttributeMatch",
     "Background",
     "CaptureRule",
+    "ChooseFiles",
     "CleanupRule",
     "ClearClipboard",
     "ClearKeychain",

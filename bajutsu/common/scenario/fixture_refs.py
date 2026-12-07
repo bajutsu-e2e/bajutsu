@@ -1,7 +1,7 @@
 """Resolve and contain the fixture files a step sends (BE-0535).
 
-An `http` step's `bodyFile` and its `multipart` file parts name a file by a ref relative to the file
-that holds the step. Every ref is checked when the scenario loads, before any run starts: a step at
+An `http` step's `bodyFile` and its `multipart` file parts, and a `chooseFiles` step's `files`, name
+a file by a ref relative to the file that holds the step. Every ref is checked when the scenario loads, before any run starts: a step at
 run time knows no suite root, so a later check would have nothing to compare against. The resolved
 path lives in a private attribute the serialized step excludes, so the run's `scenario.yaml`, the
 report, and the scenario fingerprint carry the authored ref alone; this module also copies that
@@ -70,6 +70,15 @@ def _resolve_websocket(step: Step, *, root: Path, base: Path) -> None:
 
 
 def _resolve_step(step: Step, *, root: Path, base: Path) -> None:
+    if step.choose_files is not None:
+        choose = step.choose_files
+        resolved: list[Path] = []
+        for ref in choose.files:
+            try:
+                resolved.append(_check_ref(ref, root=root, base=base))
+            except ValueError as e:
+                raise ValueError(f"chooseFiles: {e}") from None
+        choose.set_resolved(resolved)
     _resolve_websocket(step, root=root, base=base)
     http = step.http
     if http is None:
@@ -134,6 +143,8 @@ def copy_fixture_state(source: Step, target: Step) -> None:
     same shape and walk in step; a pair that differs anywhere is left as it is.
     """
     target.set_fixture_base(source.fixture_base)
+    if source.choose_files is not None and target.choose_files is not None:
+        target.choose_files.set_resolved(source.choose_files.resolved_files)
     if source.websocket is not None and target.websocket is not None:
         for ws_src, ws_dst in zip(
             source.websocket.send or [], target.websocket.send or [], strict=False
@@ -180,6 +191,11 @@ def fixture_digests(scenarios: Iterable[Scenario]) -> list[tuple[str, str]]:
     for s in scenarios:
         for steps in scenario_step_lists(s):
             for step in _walk(steps):
+                if step.choose_files is not None:
+                    choose = step.choose_files
+                    resolved = choose.resolved_files
+                    for i, ref in enumerate(choose.files):
+                        out.append((ref, _digest(resolved[i] if i < len(resolved) else None)))
                 if step.websocket is not None:
                     out.extend(
                         (e.file, _digest(e.resolved_file))
@@ -228,4 +244,7 @@ def holds_fixture_ref(scenarios: Iterable[Scenario], *, steps_only: bool = False
                         f"scenario {s.name!r}: the http step {step.http.method} {step.http.url} "
                         f"sends {refs}"
                     )
+                if step.choose_files is not None:
+                    refs = ", ".join(repr(r) for r in step.choose_files.files)
+                    return f"scenario {s.name!r}: the chooseFiles step hands {refs} to a file input"
     return None

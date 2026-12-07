@@ -226,6 +226,8 @@ def _css_selector_locations(sc: Scenario) -> list[str]:
 
 
 _open_url_locations = _deep_step_locations(lambda s: s.open_url is not None)
+# Deep, as `navigate` is: no backend that runs a `web:` / `app:` block can fill a file input (BE-0535).
+_choose_files_locations = _deep_step_locations(lambda s: s.choose_files is not None)
 # Deep for the reason `navigate` is: no backend that runs a `web:` / `app:` block can resize a page.
 _set_viewport_locations = _deep_step_locations(lambda s: s.set_viewport is not None)
 
@@ -404,6 +406,11 @@ _REQUIREMENTS = (
         base.Capability.URL_NAVIGATION,
         "navigate (open a URL; web only, not supported on iOS / Android)",
         _navigate_locations,
+    ),
+    _Requirement(
+        base.Capability.CHOOSE_FILES,
+        "chooseFiles (fill a file input; web only, not supported on iOS / Android)",
+        _choose_files_locations,
     ),
     _Requirement(
         base.Capability.VIEWPORT_RESIZE,

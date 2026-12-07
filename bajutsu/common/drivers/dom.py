@@ -237,6 +237,40 @@ CSS_QUERY_JS = (
 )
 assert f"if (!idAttrs) idAttrs = {ID_ATTRIBUTES_DEFAULT_JS};" in CSS_QUERY_JS
 
+# Every `<input type=file>` the page's own `querySelectorAll` matches (BE-0535), hidden ones included:
+# a page often hides the input behind a styled button, and the ordinary tree skips an element with no
+# box. `index` is the node's position in that same `querySelectorAll` result, which the driver reads
+# again to reach the element handle `set_input_files` needs. A string the browser rejects comes back
+# as `{error}` rather than a thrown error, which the driver would report as a browser fault.
+FILE_INPUT_QUERY_JS = (
+    "(sel, idAttrs) => {\n"
+    "  if (!idAttrs) idAttrs = ['data-testid'];\n"
+    f"  {ID_OF_JS}\n{VALUE_OF_JS}{NAME_OF_JS}{NATIVE_ROLE_JS}"
+    "  let nodes;\n"
+    "  try { nodes = document.querySelectorAll(sel); }\n"
+    "  catch (e) { return {error: String((e && e.message) || e)}; }\n"
+    "  const inputs = [];\n"
+    "  [...nodes].forEach((el, index) => {\n"
+    "    if (!(el instanceof HTMLInputElement) || el.type !== 'file') return;\n"
+    "    const r = el.getBoundingClientRect();\n"
+    "    inputs.push({\n"
+    "      identifier: idOf(el),\n"
+    "      role: el.getAttribute('role') || nativeRole(el),\n"
+    "      label: nameOf(el),\n"
+    "      value: valueOf(el),\n"
+    "      secure: false,\n"
+    "      disabled: el.disabled === true,\n"
+    "      selected: false,\n"
+    "      frame: [r.x, r.y, r.width, r.height],\n"
+    "      multiple: el.multiple === true,\n"
+    "      index: index,\n"
+    "    });\n"
+    "  });\n"
+    "  return {inputs: inputs};\n"
+    "}"
+)
+assert f"if (!idAttrs) idAttrs = {ID_ATTRIBUTES_DEFAULT_JS};" in FILE_INPUT_QUERY_JS
+
 # The trait a plain text element carries — the same name iOS reports for a static label.
 STATIC_TEXT = "staticText"
 

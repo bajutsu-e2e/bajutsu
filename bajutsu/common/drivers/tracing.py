@@ -52,6 +52,7 @@ _TRACED_METHODS = frozenset(
         "paste",
         "press_key",
         "select_option",
+        "choose_files",
         "read_attributes",
         "query_css",
         "select_photos",

@@ -46,6 +46,7 @@ from bajutsu.common.runner.recovery import (
     _default_crash_retries,
     guarded_teardown,
     is_host_fault,
+    is_host_fault_on_wedged_render,
     recovers_by_respawn,
 )
 
@@ -175,7 +176,7 @@ def pytest_runtest_makereport(
         exc = call.excinfo.value
         if recovers_by_respawn(exc):
             setattr(report, _CRASH_ATTR, str(exc))
-        elif is_host_fault(exc):
+        elif is_host_fault(exc) or is_host_fault_on_wedged_render(exc):
             setattr(report, _HOST_FAULT_ATTR, str(exc))
     return report
 

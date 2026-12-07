@@ -292,6 +292,13 @@ class FakeDriver:
         self._log_target("selectOption", base.resolve_unique(self.screen, sel))
         self._record("select_option", (sel, option))
 
+    def choose_files(self, sel: base.Selector, files: Sequence[base.UploadFile]) -> None:
+        # Like a real driver, require a unique match. Only each file's name, type and size reach the
+        # record, never its bytes (BE-0535).
+        base.resolve_unique(self.screen, sel)
+        self._actuations.record(Actuation(gesture="chooseFiles", via="input", unit=_UNIT))
+        self._record("choose_files", (sel, [(f.name, f.mime_type, len(f.data)) for f in files]))
+
     def query_css(self, css: Sequence[str]) -> list[list[base.Element] | base.SelectorError]:
         # The seeded table answers by CSS string; a string nobody seeded matches nothing. Not
         # recorded: a read is no actuation. A string in `invalid_css` fails as the browser would.
@@ -485,6 +492,7 @@ class FakeDriver:
             base.Capability.ELEMENTS,
             base.Capability.MULTI_TOUCH,
             base.Capability.SELECT_OPTION,
+            base.Capability.CHOOSE_FILES,
             base.Capability.URL_NAVIGATION,
             base.Capability.VIEWPORT_RESIZE,
             base.Capability.OPEN_URL,
