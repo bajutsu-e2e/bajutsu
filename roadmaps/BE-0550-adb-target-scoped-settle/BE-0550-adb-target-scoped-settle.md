@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0550") |
-| Implementing PR | [#2707](https://github.com/bajutsu-e2e/bajutsu/pull/2707) (units 1–3), [#2777](https://github.com/bajutsu-e2e/bajutsu/pull/2777) (unit 4 fixture and measurement) |
+| Implementing PR | [#2707](https://github.com/bajutsu-e2e/bajutsu/pull/2707) (units 1–3), [#2777](https://github.com/bajutsu-e2e/bajutsu/pull/2777) (unit 4 fixture and measurement), [#2809](https://github.com/bajutsu-e2e/bajutsu/pull/2809) (closes the item) |
 | Topic | Driver & backend architecture |
 | Related | [BE-0332](../BE-0332-read-lag-barrier/BE-0332-read-lag-barrier.md), [BE-0339](../BE-0339-adb-device-side-actuation/BE-0339-adb-device-side-actuation.md), [BE-0351](../BE-0351-adb-settle-proven-key/BE-0351-adb-settle-proven-key.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md) |
 <!-- /BE-METADATA -->
@@ -287,7 +287,7 @@ Log:
   A screen with perpetual motion never gives such a pair.
   The exit cannot apply to the case that motivated it.
   Unit 4 stays unticked, and a stronger device-side settled judgment is separate work.
-- 2026-12-07 — We closed the last unit.
+- 2026-12-07 — [#2809](https://github.com/bajutsu-e2e/bajutsu/pull/2809) closed the last unit.
   The unit asked for a measurement and its figures, and the 2026-12-06 entry records both.
   The effect this item predicted did not follow.
   Gestures on a screen with off-target motion are no faster.

@@ -9,7 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0550") |
-| 実装 PR | [#2707](https://github.com/bajutsu-e2e/bajutsu/pull/2707)（単位 1〜3）、[#2777](https://github.com/bajutsu-e2e/bajutsu/pull/2777)（単位 4 の計測用画面と計測） |
+| 実装 PR | [#2707](https://github.com/bajutsu-e2e/bajutsu/pull/2707)（単位 1〜3）、[#2777](https://github.com/bajutsu-e2e/bajutsu/pull/2777)（単位 4 の計測用画面と計測）、[#2809](https://github.com/bajutsu-e2e/bajutsu/pull/2809)（項目の完了） |
 | トピック | Driver & backend architecture |
 | 関連 | [BE-0332](../BE-0332-read-lag-barrier/BE-0332-read-lag-barrier-ja.md)、[BE-0339](../BE-0339-adb-device-side-actuation/BE-0339-adb-device-side-actuation-ja.md)、[BE-0351](../BE-0351-adb-settle-proven-key/BE-0351-adb-settle-proven-key-ja.md)、[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md)、[BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md) |
 <!-- /BE-METADATA -->
@@ -177,7 +177,7 @@ Android の[ドライバ](../../docs/ja/glossary.md#driver-backend-actuator-plat
   動き続ける画面では、この一致が起きない。
   そのため、本来の対象であるこの場面で終了条件が働かない。
   単位 4 のチェックは外したままとし、デバイス側の「落ち着いた」判定の強化は別の作業とした。
-- 2026-12-07 — 単位 4 を完了にした。
+- 2026-12-07 — [#2809](https://github.com/bajutsu-e2e/bajutsu/pull/2809) で単位 4 を完了にした。
   単位 4 が求めていたのは計測と数値の記録で、どちらも 2026-12-06 の記録にある。
   本項目が見込んだ効果は得られていない。
   対象以外が動く画面で、ジェスチャーは速くなっていない。
