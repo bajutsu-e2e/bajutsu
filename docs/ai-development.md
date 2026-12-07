@@ -466,7 +466,7 @@ A deliberate rename must be paired with a human admin edit to the ruleset.
 
 ### The per-platform E2E job set
 
-Each backend has one on-device E2E workflow:
+Each backend has one gating on-device E2E workflow:
 
 - [`ios-e2e.yml`](../.github/workflows/ios-e2e.yml) (macOS / XCUITest)
 - [`android-e2e.yml`](../.github/workflows/android-e2e.yml) (Linux+KVM / adb)
@@ -498,11 +498,42 @@ red check names the backend that broke.
 
 **Host-specific or upstream-fragile checks stay off the required gate.** `visual` is a pixel
 compare whose baseline varies by renderer. The element-tree `golden` can drift with an upstream
-on-device dependency out of our control. Both run per PR as signals but are excluded from each
-aggregator's `needs:`, so a drift surfaces without blocking merges. `codegen` follows the same
-signal-then-required path on a per-platform schedule: iOS's and web's codegen jobs already gate
-their aggregator, while Android's (BE-0294) still lands as a per-PR signal and joins `needs:` only
-once it proves stable.
+on-device dependency out of our control. On iOS and Android both run in the signal tier below, so a
+drift surfaces without blocking merges. `codegen` follows the same signal-then-required path on a
+per-platform schedule: iOS's and web's codegen jobs already gate their aggregator, while Android's
+(BE-0294) is still a signal job.
+
+### Gate and signal tiers (BE-0561)
+
+The iOS and Android lanes each split into two workflows. The organization's concurrent-job cap is
+the scarce resource, so a pull request pays for the jobs that can block it and little else.
+
+- **Gate** (`ios-e2e.yml`, `android-e2e.yml`): the jobs the aggregator check requires. They run on
+  every relevant pull request.
+- **Signal** (`ios-e2e-signals.yml`, `android-e2e-signals.yml`): the jobs that block nothing. They
+  run nightly, on a manual dispatch, and on a pull request that changes their own scenarios or the
+  signal workflow.
+
+Add the label `e2e-signals` to a pull request to run every signal job before the merge. Use it when
+a change reaches behavior that only a signal job checks, such as network capture and redaction, app
+crash detection, or the older Android API levels.
+
+A new on-device lane starts in the signal tier. A pull request that promotes a job to the gate
+states the slot minutes (the time the job holds a runner) it adds to each push.
+`python3 scripts/ci_queue_report.py` prints each job's queue wait, run time, and current pass streak.
+
+### Signal job failures
+
+A nightly signal run that fails opens one GitHub Issue per platform, labelled `e2e-signal-failure`.
+Later failures comment on the same Issue, and a run where every signal job passes closes it. The
+Issue names the failed jobs, the run, and the commits since the last green nightly run.
+
+An open Issue means `main` is broken in a way the gate cannot see. Treat it like a red `main`:
+
+1. Find the change in the listed commits, then fix it or revert it.
+2. When the failure is flaky (the same commit passes and fails), record that on the Issue with the
+   evidence, and fix the flake. Don't close the Issue by hand.
+3. Dispatch the signal workflow on `main` to confirm the fix, which closes the Issue.
 
 ## Right-sizing the model and reasoning effort (BE-0103)
 
