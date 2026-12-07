@@ -22,6 +22,7 @@ from urllib.parse import urlparse
 
 from bajutsu.common.assertions import match_request
 from bajutsu.common.evidence.network import NetworkExchange, ScreenTransition
+from bajutsu.common.evidence.redaction import PLACEHOLDER
 
 if TYPE_CHECKING:
     from bajutsu.common.scenario.models.assertions import RequestMatch
@@ -45,11 +46,14 @@ class WebNetworkCollector:
         mocks: list[Mock] | None = None,
         now: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], None] = time.sleep,
+        injected: Callable[[str, str], list[str]] | None = None,
     ) -> None:
         self._items: list[tuple[NetworkExchange, float]] = []
         self._now = now
         self._sleep = sleep
         self._mocks = mocks or []
+        # The header names the driver added to a request, by method and address (BE-0565).
+        self._injected = injected
         # Requests fulfilled from a mock, by identity, so `requestfinished` records them as mocked.
         self._mocked: set[int] = set()
         page.on("requestfinished", self._on_finished)
@@ -98,12 +102,22 @@ class WebNetworkCollector:
                 "request.response() unavailable (target closing?): %s", exc, exc_info=True
             )
             return
+        mocked = id(request) in self._mocked
+        fields = _request_fields(request)
+        # A mocked request never left the browser, so it carries nothing Bajutsu added.
+        names = self._injected(request.method, request.url) if self._injected and not mocked else []
+        if names:
+            fields["requestHeaders"] = {
+                **fields["requestHeaders"],
+                **dict.fromkeys(names, PLACEHOLDER),
+            }
+            fields["injectedHeaders"] = names
         exchange = NetworkExchange(
-            **_request_fields(request),
+            **fields,
             status=response.status if response is not None else None,
             responseHeaders=dict(response.headers or {}) if response is not None else {},
             responseBody=_body(response),
-            mocked=id(request) in self._mocked,
+            mocked=mocked,
         )
         self._items.append((exchange, self._now()))
 

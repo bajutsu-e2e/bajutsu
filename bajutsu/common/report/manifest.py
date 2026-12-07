@@ -307,6 +307,7 @@ def manifest_dict(
     target: str | None = None,
     label: str | None = None,
     not_applicable: list[dict[str, str]] | None = None,
+    request_headers: list[dict[str, object]] | None = None,
 ) -> dict[str, object]:
     """Build the manifest — the run's canonical, versioned render model (BE-0068).
 
@@ -325,7 +326,8 @@ def manifest_dict(
     opaque operator free-text: never parsed, never matched against config, never authorized on.
     `not_applicable` lists the runs no available device fell in an open `runsOn` range for
     (BE-0452); they are neither passes nor failures, but a run with nothing else is not `ok`, so an
-    invocation that executed nothing never reports green.
+    invocation that executed nothing never reports green. `request_headers` names each header the
+    run injected into web requests and its scope, never a value (BE-0565).
     """
     manifest: dict[str, object] = {
         "schemaVersion": SCHEMA_VERSION,
@@ -341,6 +343,8 @@ def manifest_dict(
         manifest["label"] = label
     if provenance:
         manifest["provenance"] = provenance
+    if request_headers:
+        manifest["requestHeaders"] = request_headers
     # The engine x scenario matrix for a `--browsers` run (BE-0076), a pure aggregation of the
     # per-engine verdicts already in `scenarios`. Omitted for a single-engine / iOS run, which keeps
     # the v1 shape; `ok` above already aggregates every engine x scenario verdict (all-must-pass).

@@ -50,6 +50,9 @@ class NetworkExchange(BaseModel):
     source: str | None = None  # "step"; absent means the app's own traffic
     step_index: int | None = Field(default=None, alias="stepIndex")
     phase: str | None = None  # "setup" / "cleanup"; absent for the main steps
+    # Header names Bajutsu added to a web request (BE-0565); the page's own view never shows them.
+    # Absent means none, so an app's ordinary traffic keeps its shape under `exclude_none`.
+    injected_headers: list[str] | None = Field(default=None, alias="injectedHeaders")
     attempts: int | None = None  # set only when a `timeout` wait sent more than one request
     error: str | None = None  # why the request got no response; set only without a `status`
     # The fixture files an `http` step sent (BE-0535), in the order they were sent.

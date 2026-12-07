@@ -109,7 +109,7 @@ scenarios:
 - `subject.launch.env` はキーごとにマージします。
 - `subject.launch.args` はターゲットの引数の後ろに追記します。
 
-web ターゲットは `subject.context` も受け付けます。ブラウザコンテキストが開始時に持つ、Cookie とストレージステートファイルです。シナリオの Cookie は、ターゲットのものと `name`、`domain`、`path` で統合します。シナリオの `storageState` はターゲットのものを置き換え、`context: null` はターゲットのブロックを捨てます（[設定](configuration.md#web-のサインイン状態)）。
+web ターゲットは `subject.context` も受け付けます。ブラウザコンテキストが開始時に持つ Cookie とストレージステートファイルに加え、選んだオリジンへ送るリクエストヘッダーも書けます。シナリオの Cookie は、ターゲットのものと `name`、`domain`、`path` で統合します。シナリオの `storageState` はターゲットのものを置き換えます。ヘッダーは名前ごとに統合し、各ヘッダーは書いた階層のスコープを保ちます。`context: null` はターゲットのブロックを捨てます（[設定](configuration.md#web-のサインイン状態)、[ヘッダー](configuration.md#web-のリクエストヘッダー)）。
 
 システムアラートや TipKit の tip のように、run が自動で答えるものは前提条件ではありません。シナリオは
 それらを自身のトップレベルの `interrupts` のエントリとして宣言し、そのエントリがターゲットの

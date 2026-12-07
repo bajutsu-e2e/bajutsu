@@ -1,4 +1,6 @@
-"""The web browser context's starting state: cookies and a Playwright storage-state file (BE-0529).
+"""The web browser context's starting state: cookies, a storage-state file, and request headers.
+
+Cookies and storage state are BE-0529; the scoped request headers are BE-0565.
 
 One model serves both levels: a web target's `subject.context` and a scenario's
 `preconditions.subject.context`, so a field has one spelling at both (BE-0452). The block is plain
@@ -7,10 +9,11 @@ data the runner applies before the first step; nothing in it waits, branches, or
 
 from __future__ import annotations
 
-from typing import Literal
+import re
+from typing import Any, Literal
 from urllib.parse import urlsplit
 
-from pydantic import Field, field_validator
+from pydantic import Field, PrivateAttr, field_validator
 
 from bajutsu.common.scenario.models._base import _Model
 
@@ -44,12 +47,129 @@ class WebCookie(_Model):
         return (self.name, (self.domain or default_domain).lower(), self.path)
 
 
+# A header name is an RFC 9110 token.
+_TOKEN = re.compile(r"^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$")
+# The Fetch standard's forbidden request-header names: a page cannot set them, so a browser that
+# let Bajutsu set them would no longer behave like one under test. `Cookie` goes in `cookies`.
+_FORBIDDEN_HEADERS = frozenset(
+    {
+        "accept-charset",
+        "accept-encoding",
+        "access-control-request-headers",
+        "access-control-request-method",
+        "connection",
+        "content-length",
+        "cookie",
+        "cookie2",
+        "date",
+        "dnt",
+        "expect",
+        "host",
+        "keep-alive",
+        "origin",
+        "referer",
+        "set-cookie",
+        "te",
+        "trailer",
+        "transfer-encoding",
+        "upgrade",
+        "via",
+    }
+)
+_FORBIDDEN_PREFIXES = ("proxy-", "sec-")
+_DEFAULT_PORTS = {"http": 80, "https": 443}
+
+# The browsers whose CDP `Fetch` domain carries the headers (BE-0565).
+HEADER_BROWSERS = frozenset({"chromium", "chrome", "edge"})
+
+
+def origin_of(url: str) -> str | None:
+    """`scheme://host:port` of *url* with a default port spelled out, or None when it has none."""
+    parts = urlsplit(url)
+    if parts.scheme not in _DEFAULT_PORTS or not parts.hostname:
+        return None
+    try:
+        port = parts.port or _DEFAULT_PORTS[parts.scheme]
+    except ValueError:
+        return None
+    host = parts.hostname
+    return f"{parts.scheme}://{f'[{host}]' if ':' in host else host}:{port}"
+
+
+class WebHeaders(_Model):
+    """`subject.context.headers`: request headers added to the requests of the scoped origins."""
+
+    values: dict[str, str] = Field(default_factory=dict)
+    # `sameOrigin` is the origin of `subject.url`; a list adds each listed origin to it.
+    scope: Literal["sameOrigin", "all"] | list[str] = "sameOrigin"
+
+    @field_validator("values")
+    @classmethod
+    def _names_are_settable(cls, v: dict[str, str]) -> dict[str, str]:
+        seen: set[str] = set()
+        for name, value in v.items():
+            low = name.lower()
+            if not _TOKEN.match(name):
+                raise ValueError(f"header name {name!r} is not a valid header name")
+            if low in _FORBIDDEN_HEADERS or low.startswith(_FORBIDDEN_PREFIXES):
+                hint = "; set a Cookie under `cookies`" if low == "cookie" else ""
+                raise ValueError(f"header {name!r} is forbidden for a browser to set{hint}")
+            if low in seen:
+                raise ValueError(f"header {name!r} is listed twice")
+            seen.add(low)
+            if "\r" in value or "\n" in value:
+                raise ValueError(f"header {name!r} has a line break in its value")
+        return v
+
+    @field_validator("scope", mode="before")
+    @classmethod
+    def _scope_is_origins(cls, v: Any) -> Any:
+        if not isinstance(v, list):
+            return v
+        origins: list[str] = []
+        for entry in v:
+            parts = urlsplit(entry) if isinstance(entry, str) else None
+            origin = origin_of(entry) if parts is not None else None
+            if (
+                parts is None
+                or origin is None
+                or parts.path not in ("", "/")
+                or parts.query
+                or parts.fragment
+                or "@" in parts.netloc
+                or entry.endswith(("?", "#"))
+            ):
+                raise ValueError(
+                    f"scope entry {entry!r} must be an origin URL such as https://api.example.test"
+                )
+            origins.append(origin)
+        return origins
+
+    def without(self, names: set[str]) -> WebHeaders | None:
+        """These headers minus the case-insensitive *names*, or None when none remain."""
+        kept = {k: v for k, v in self.values.items() if k.lower() not in names}
+        return WebHeaders(values=kept, scope=self.scope) if kept else None
+
+    def reaches(self, request_origin: str, base_origin: str | None) -> bool:
+        """Whether a request to *request_origin* gets these headers."""
+        if self.scope == "all":
+            return True
+        if request_origin == base_origin:
+            return True
+        return isinstance(self.scope, list) and request_origin in self.scope
+
+
 class WebContext(_Model):
-    """`subject.context`: cookies and a storage-state file the browser context starts from."""
+    """`subject.context`: cookies, a storage-state file, and request headers for the browser context."""
 
     cookies: list[WebCookie] = Field(default_factory=list)
     # A Playwright storage-state JSON file. The cookies listed above overlay the file's own.
     storage_state: str | None = Field(default=None, alias="storageState")
+    headers: WebHeaders | None = None
+    # The target's headers that survived a merge under a scenario's own. They keep the target's scope
+    # (a scenario cannot widen where a header it never wrote travels), so they stay a group apart
+    # from `headers`. A private attribute: only a merge sets it, and no file can spell it.
+    _inherited_headers: WebHeaders | None = PrivateAttr(default=None)
 
     @field_validator("storage_state")
     @classmethod
@@ -63,7 +183,16 @@ class WebContext(_Model):
         return v
 
     def is_empty(self) -> bool:
-        return not self.cookies and self.storage_state is None
+        return not self.cookies and self.storage_state is None and not self.header_groups()
+
+    def inherit_headers(self, headers: WebHeaders | None) -> None:
+        """Keep *headers*, a lower level's, as a group apart that holds its own scope."""
+        self._inherited_headers = headers
+
+    def header_groups(self) -> list[WebHeaders]:
+        """Each header group with its own scope: the inherited one first, the block's own last."""
+        groups = (self._inherited_headers, self.headers)
+        return [g for g in groups if g is not None and g.values]
 
 
 def merge_web_context(
@@ -77,8 +206,10 @@ def merge_web_context(
 
     Cookies merge by `(name, domain, path)` and the scenario's entry wins, each part taking its
     default first so a scenario that omits `domain` still replaces a target entry that spells out the
-    host. `storageState` replaces the target's whole, as `subject.launch.env`'s siblings do. *dropped*
-    is a scenario's explicit `context: null`, which discards the target's block.
+    host. `storageState` replaces the target's whole, as `subject.launch.env`'s siblings do. Headers
+    merge by name, ignoring case, the scenario's entry winning; a header keeps the scope of the level
+    that wrote it (BE-0565). *dropped* is a scenario's explicit `context: null`, which discards the
+    target's block.
     """
     if dropped:
         return None
@@ -88,7 +219,13 @@ def merge_web_context(
         return override
     merged = {c.key(default_domain): c for c in base.cookies}
     merged.update({c.key(default_domain): c for c in override.cookies})
-    return WebContext(
+    merged_context = WebContext(
         cookies=list(merged.values()),
         storageState=override.storage_state or base.storage_state,
+        headers=override.headers or base.headers,
     )
+    if override.headers is not None and base.headers is not None:
+        merged_context.inherit_headers(
+            base.headers.without({k.lower() for k in override.headers.values})
+        )
+    return merged_context

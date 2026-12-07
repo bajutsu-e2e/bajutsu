@@ -352,6 +352,7 @@ def write_report(
     source_files: list[str | None] | None = None,
     step_lines: list[list[int] | None] | None = None,
     not_applicable: list[dict[str, str]] | None = None,
+    request_headers: list[dict[str, object]] | None = None,
 ) -> Path:
     """Write manifest.json (the versioned render model), junit.xml, and report.html under run_dir.
 
@@ -374,6 +375,7 @@ def write_report(
             target=target,
             label=label,
             not_applicable=not_applicable,
+            request_headers=request_headers,
         )
     )
 

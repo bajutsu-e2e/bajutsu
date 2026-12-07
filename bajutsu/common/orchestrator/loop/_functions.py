@@ -74,6 +74,7 @@ from bajutsu.common.orchestrator.types import (
     scenario_slug,
     undeclared_interruption_note,
 )
+from bajutsu.common.orchestrator.types.pumping_clock import PumpingClock
 from bajutsu.common.orchestrator.waits import (
     ActuationMark,
     ResolvingReads,
@@ -1126,7 +1127,27 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
     exception itself (`crash.partial_artifacts`) before it propagates, so the pipeline's
     exhausted-retry `RunResult` can still show a video that *was* captured on the doomed attempt.
     """
-    clock = clock or RealClock()
+    # Every pause goes through the drivers that must keep delivering browser events (BE-0565), the
+    # roster's later members included.
+    clock = PumpingClock(
+        clock or RealClock(),
+        lambda: list(
+            {
+                id(d): d
+                for d in [
+                    driver,
+                    *(
+                        rt.driver
+                        for rt in (
+                            roster.live(target_runtimes)
+                            if roster is not None
+                            else (target_runtimes or {})
+                        ).values()
+                    ),
+                ]
+            }.values()
+        ),
+    )
     sink = sink or NullSink()
     ctx = ctx or EvalContext()
     sid = scenario_id or scenario_slug(scenario.name)
