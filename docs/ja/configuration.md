@@ -445,7 +445,24 @@ Cookie には `name`、`value`、`domain`、`path`、`secure`、`httpOnly`、`sa
 
 値には `${secrets.<name>}` や `${hooks.<name>.<key>}` を書けます。ランナーは、フックのコマンドが終わった後、ブラウザを起動する前に値を置き換えます。記録されるシナリオには、トークンがそのまま残ります。ランナーが値を用意していないトークンは、最初のステップの前にシナリオを失敗させます。
 
-`storageState` のパスは文字列そのままで、`${...}` のトークンは書けません。相対パスは、設定ファイルのあるディレクトリを基準に解決します。解決したファイルは、そのディレクトリの内側になければなりません。コンテキストのリセットとブラウザの再起動でも、同じブロックを再び適用します。
+`storageState` に直接書いた相対パスは、設定ファイルのあるディレクトリを基準に解決します。解決したファイルは、そのディレクトリの内側になければなりません。コンテキストのリセットとブラウザの再起動でも、同じブロックを再び適用します。
+
+ステートファイルは、コマンドに生成させることもできます。コマンドは、`BAJUTSU_SCRATCH_DIR` が指すディレクトリにファイルを書き、出力ファイルを通じてパスを返します。
+
+```yaml
+subject:
+  url: http://127.0.0.1:8787/
+  context:
+    storageState: "${hooks.login.statePath}"
+hooks:
+  beforeRun:
+    - name: login
+      cmd: "./scripts/sign-in.sh"   # $BAJUTSU_SCRATCH_DIR/state.json と statePath=... を書く
+```
+
+`${hooks.*}` のトークンから組み立てたパスは、スクラッチディレクトリ（run のものか、シナリオのもの）の内側に解決されなければなりません。それ以外の結果になると、起動の前にシナリオが失敗します。パスには、ほかの種類のトークンを書けません。
+
+読み込み時には、デバイスに触れる前の段階で、シナリオへ最終的に適用するブロックの `${hooks.*}` トークンをすべて検査します。トークンは、シナリオが読める `beforeRun` か `beforeScenario` のエントリを指す必要があります。シナリオが上書きしたターゲット側のトークンは、検査の対象外です。`record`、`crawl`、`repl` は `beforeScenario` のエントリを実行しません。これらのコマンドで使うターゲットは、`beforeRun` のエントリを読みます。
 
 シナリオは `preconditions.subject.context` に同じブロックを書けます。Cookie は、ターゲットのものと `name`、`domain`、`path` で統合し、シナリオのエントリが優先されます。シナリオの `storageState` は、ターゲットのものを置き換えます。`context: null` と書くと、ターゲットのブロックを捨てます。web 以外のターゲットがブロックを宣言すると、読み込み時に失敗します。
 
@@ -857,7 +874,10 @@ hook がアプリを判定することはありません。hook の失敗が run
 |---|---|
 | `BAJUTSU_RUN_ID`、`BAJUTSU_RUN_DIR`、`BAJUTSU_TARGET` | どのコマンドでも、すべてのエントリ（`sandbox` では run ディレクトリをマウントしないので `BAJUTSU_RUN_DIR` は未設定です） |
 | `BAJUTSU_SCENARIO`、`BAJUTSU_SCENARIO_FILE`、`BAJUTSU_WORKER` | `beforeScenario` と `afterScenario` |
+| `BAJUTSU_SCRATCH_DIR` | すべてのエントリ（`beforeRun` と `afterRun` には run のスクラッチディレクトリ、`beforeScenario` と `afterScenario` にはシナリオのもの） |
 | `BAJUTSU_VERDICT`（`success` か `failure`） | `afterRun` と `afterScenario` |
+
+スクラッチディレクトリは、生成した認証情報を置く場所です。システムの一時ディレクトリの下にあり、スイートと run ディレクトリのどちらにも含まれません。シナリオのディレクトリは 1 つのシナリオの間だけ存在します。run のディレクトリは、`beforeRun` の前から `afterRun` の後まで存在します。Bajutsu はどちらも削除します。強制終了した run が残したディレクトリは、後の run が削除します。
 
 `BAJUTSU_WORKER` は `run --workers` でのワーカー番号です。シナリオの hooks は、そのシナリオを実行する
 ワーカーの中で動きます。並列に走るシナリオは hooks も並列に実行します。共有状態に触れるスクリプトは、
@@ -909,6 +929,8 @@ hooks:
   worker 上のブラウザやアプリは `127.0.0.1:<port>` でサーバに到達します。
 - **ファイル**：worker が用意した config のディレクトリを読み取り専用でマウントします。出力ファイルを
   置くディレクトリは書き込み可能でマウントし、`BAJUTSU_OUTPUT` をコンテナ内のパスへ書き換えます。
+  スクラッチディレクトリも書き込み可能でマウントし、`BAJUTSU_SCRATCH_DIR` はコンテナ内のパスを指します。
+  そのパス配下の `storageState` は、コンテナの外のファイルへ読み替えます。
   run ディレクトリはマウントしないので、`BAJUTSU_RUN_DIR` はそこでは未設定のままです。
 
 hooks が `sandbox` モードに当たるターゲットは、このブロックを必要とします。ブロックがなければ、デバイスを

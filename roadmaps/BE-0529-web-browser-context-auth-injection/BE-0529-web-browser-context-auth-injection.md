@@ -341,10 +341,9 @@ one line. The default thus favors the safe side.
   A Service Worker's request passes the handler but never reaches the collector.
 - [x] Schema and merge rules for `subject.context` (`cookies` and `storageState`).
   The runner substitutes its tokens before the lease.
-  The static `${hooks.*}` check and the scratch directories stay out of this slice.
-  A token that names nothing fails at the driver.
+  A later slice added the static `${hooks.*}` check and the scratch directories.
 - [x] Context wiring: `storage_state` and `add_cookies`, applied again on `reset_context` and `relaunch`.
-  A `storageState` path stays inside the suite root.
+  A literal `storageState` path stays inside the suite root. A `${hooks.*}`-built one stays inside a scratch directory.
 - [ ] ~~Scoped header handler with manual redirect following, and the mock handler's switch to
   `fallback()`~~
   - The spike showed that a fulfilled redirect skips the handler and that a streaming response breaks.

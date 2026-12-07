@@ -53,6 +53,7 @@ from bajutsu.common.config.schema.hook_command import HookCommand, invalid_hook_
 from bajutsu.common.config.schema.hooks import COMMAND_LISTS
 from bajutsu.common.evidence.sink import RunArtifactWriter
 from bajutsu.common.run_meta.artifact_perms import make_run_dir
+from bajutsu.common.runner.hook_scratch import SCRATCH_ENV, SCRATCH_PREFIX, remove_scratch
 from bajutsu.common.runner.sandbox import (
     SandboxError,
     SandboxRuntime,
@@ -90,6 +91,8 @@ LOGS_SUBDIR = "logs"
 # The file naming the process that owns a raw directory, so a stale sweep never deletes the raw area
 # of a run that is still going — several workers run side by side on one machine.
 _OWNER_FILE = "owner.pid"
+# The file naming this run's scratch parent, in the half no container can reach.
+_SCRATCH_FILE = "scratch.path"
 
 
 def safe_segment(value: str, what: str) -> str:
@@ -187,6 +190,9 @@ class HookContext:
     # The targets whose `hooks` component outputs a scenario-level command reads: the ones the
     # scenario drives (BE-0512). A target's own command reads its own target's alone.
     targets: Sequence[str] = ()
+    # Where this phase's commands may leave a generated file: the run's scratch directory for a
+    # run-level list, the scenario's for a scenario-level one (BE-0529).
+    scratch_dir: Path | None = None
 
     @property
     def output_targets(self) -> Sequence[str]:
@@ -209,6 +215,8 @@ class HookContext:
         out = {"BAJUTSU_RUN_ID": self.run_id, "BAJUTSU_TARGET": self.target}
         if self.run_dir is not None:
             out["BAJUTSU_RUN_DIR"] = str(self.run_dir)
+        if self.scratch_dir is not None:
+            out[SCRATCH_ENV] = str(self.scratch_dir)
         if self.scenario is not None:
             out["BAJUTSU_SCENARIO"] = self.scenario
         if self.scenario_file is not None:
@@ -400,8 +408,25 @@ def _sweep_stale(root: Path, run_id: str) -> None:
             continue
         if _owner_alive(child):
             continue
+        _sweep_scratch(child)
         with contextlib.suppress(OSError):
             shutil.rmtree(child)
+
+
+def record_scratch(raw_dir: Path, scratch_root: Path) -> None:
+    """Note where this run's scratch directories are, so a later sweep can remove them too."""
+    (raw_dir / _SCRATCH_FILE).write_text(str(scratch_root), encoding="utf-8")
+
+
+def _sweep_scratch(raw_dir: Path) -> None:
+    """Remove the scratch directories a dead run left, which may hold live tokens (BE-0529)."""
+    try:
+        scratch = Path((raw_dir / _SCRATCH_FILE).read_text(encoding="utf-8").strip())
+    except OSError:
+        return
+    # Only a directory Bajutsu itself named: the note is not a licence to delete any path.
+    if scratch.name.startswith(SCRATCH_PREFIX) and not scratch.is_symlink():
+        remove_scratch(scratch)
 
 
 def _owner_alive(raw_dir: Path) -> bool:
@@ -975,6 +1000,8 @@ class HookRunner:
                 env["BAJUTSU_OUTPUT"] = str(raw_out)
             else:
                 env.pop("BAJUTSU_OUTPUT", None)  # never a stale value from the worker's own
+            if context.scratch_dir is None:
+                env.pop(SCRATCH_ENV, None)
             return [named.path], env, None, False
         assert entry.cmd is not None  # the schema admits exactly one of `cmd` / `use`
         action = self._gate_for(context, entry).check("command", field_name, entry.cmd)
@@ -993,6 +1020,8 @@ class HookRunner:
                 # A stale value inherited from the worker's own environment would have the command
                 # write its values into another run's file.
                 env.pop("BAJUTSU_OUTPUT", None)
+            if context.scratch_dir is None:
+                env.pop(SCRATCH_ENV, None)
             return argv, env, cwd, False
         if sandbox is None:
             raise SandboxError(

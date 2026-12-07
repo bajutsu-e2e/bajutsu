@@ -162,7 +162,13 @@ def _rebased(block: dict[str, Any], here: Path, config_dir: Path) -> dict[str, A
     """A template file's *block* with its relative paths rewritten from *here* to *config_dir*."""
 
     def rebase(value: object) -> object:
-        if not isinstance(value, str) or not value or Path(value).is_absolute():
+        # A path a `${hooks.*}` token builds has no location until the command ran (BE-0529).
+        if (
+            not isinstance(value, str)
+            or not value
+            or Path(value).is_absolute()
+            or "${hooks." in value
+        ):
             return value
         return os.path.relpath(here / value, config_dir)
 

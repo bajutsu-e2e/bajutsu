@@ -427,7 +427,20 @@ def _decided_body(
             ),
         )
     ]
-    return [own.model_dump(by_alias=True, exclude={"hooks"}), *folded]
+    from bajutsu.common.runner.web_context_tokens import context_tokens
+
+    # Each target's merged context block, in place of the scenario's own: a target token the
+    # scenario overrode is not read, and a component name is scoped to its target (BE-0529).
+    context = [
+        f"${{{token}}}"
+        for name in driven
+        if name in effs
+        for token in sorted(context_tokens(effs[name], s.preconditions))
+    ]
+    body = own.model_dump(
+        by_alias=True, exclude={"hooks": True, "preconditions": {"subject": {"context"}}}
+    )
+    return [body, *folded, context]
 
 
 def _scoped_reads(s: Scenario, driven: Sequence[str], phases: Mapping[str, HookPhases]) -> Scenario:
@@ -1182,6 +1195,13 @@ def _start_hooks_or_exit(
     from bajutsu.common.runner.conditions import condition_context
     from bajutsu.common.runner.hook_session import phases_of, run_tags, start_session
 
+    # The three commands that run no scenario file run no `beforeScenario` entry either, so a
+    # context token naming one can never resolve: refused here, ahead of any command.
+    if teardown_at_exit and (why := _scenarioless_context_error(eff)) is not None:
+        typer.echo(why)
+        if on_error is not None:
+            on_error()
+        raise typer.Exit(2)
     # Nothing at all for a target that declares no hook command — not even a writer. Constructing
     # one creates its run directory, so building it before this check left every `record`, `crawl`
     # and `repl` invocation with an empty `runs/<id>/` it never wrote to.
@@ -1229,6 +1249,56 @@ def _start_hooks_or_exit(
     if on_error is not None:
         on_error()
     raise typer.Exit(2) from None
+
+
+def _scenarioless_context_error(eff: Effective) -> str | None:
+    """Why a `${hooks.*}` token of the target's context cannot resolve without a scenario, or None."""
+    from bajutsu.common.runner.web_context_tokens import context_tokens
+    from bajutsu.common.scenario import Preconditions
+    from bajutsu.common.scenario.models.hook_command import SCOPE_SEP, split_hook_token
+
+    readable = {n for e in eff.hooks.before_run if (n := e.qualified_name) is not None}
+    for token in sorted(context_tokens(eff, Preconditions())):
+        if not token.startswith("hooks."):
+            continue
+        if split_hook_token(token)[0].rpartition(SCOPE_SEP)[2] not in readable:
+            known = ", ".join(sorted(readable)) or "none"
+            return (
+                f"subject.context: ${{{token}}} names no `beforeRun` entry; `record`, `crawl`, "
+                f"and `repl` run no `beforeScenario` entry (known: {known})"
+            )
+    return None
+
+
+def _with_context_hooks_or_exit(eff: Effective, session: HookSession | None) -> Effective:
+    """*eff* with its context block filled from the `beforeRun` outputs, or exit 2 (BE-0529).
+
+    The scenario-less counterpart of what the run does per scenario before its lease.
+    """
+    from bajutsu.common.runner.hook_commands import missing_hook_key
+    from bajutsu.common.runner.hook_scratch import ScratchView
+    from bajutsu.common.runner.web_context_tokens import context_tokens, resolve_context_tokens
+    from bajutsu.common.scenario import Preconditions, Scenario
+
+    if session is None:
+        return eff
+    if why := missing_hook_key(context_tokens(eff, Preconditions()), session.outputs):
+        typer.echo(why)
+        raise typer.Exit(2)
+    area = session.scratch
+    scratch = (
+        ScratchView((area.run_dir,), area.root if session.sandboxes else None)
+        if area is not None
+        else None
+    )
+    try:
+        resolved, _ = resolve_context_tokens(
+            eff, Scenario(name="authoring", steps=[]), session.outputs.bindings(), scratch
+        )
+    except ValueError as e:
+        typer.echo(f"subject.context: {e}")
+        raise typer.Exit(2) from None
+    return resolved
 
 
 def _build_alert_locator(eff: Effective, redactor: Redactor) -> ClaudeAlertLocator | None:

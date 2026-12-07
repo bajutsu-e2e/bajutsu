@@ -91,11 +91,11 @@ def resolve_preconditions(
         deeplink=pre.subject.launch.deeplink or eff.deeplink,
         locale=locale or None,
         seed_photos=seed if seed is not None else list(eff.seed_photos),
-        web_context=_web_context(eff, pre),
+        web_context=merged_web_context(eff, pre),
     )
 
 
-def _web_context(eff: Effective, pre: Preconditions) -> WebContext | None:
+def merged_web_context(eff: Effective, pre: Preconditions) -> WebContext | None:
     """The web context the run starts from: the target's block with the scenario's laid over it."""
     cfg = eff.platform_config
     if not isinstance(cfg, WebConfig):

@@ -284,9 +284,9 @@ scope が守られたかは、宛先の origin を含まない scope のヘッ�
   fetch して fulfill した応答の `Set-Cookie` は、Cookie の保管先に入る。ロングポーリング、チャンク応答、20 MiB の応答は動くが、まとめて届く。
   Web Worker のリクエストは route を通り、ネットワークコレクタにも届く。Service Worker のリクエストは route を通るが、コレクタには届かない。
 - [x] スキーマと統合規則：`subject.context`（`cookies` と `storageState`）の定義と、lease の前のトークン置換。
-  `${hooks.*}` の静的検査と作業ディレクトリは、この範囲に含めない。何も指さないトークンは、ドライバーが適用するときに失敗する。
+  `${hooks.*}` の静的検査とスクラッチディレクトリは、後続の範囲で追加した。
 - [x] コンテキストへの配線：`storage_state` と `add_cookies`、`reset_context` と `relaunch` での再適用。
-  `storageState` のパスは、スイートのルートの内側に限る。
+  直接書いた `storageState` のパスは、スイートのルートの内側に限る。`${hooks.*}` から組み立てたパスは、スクラッチディレクトリの内側に限る。
 - [ ] ~~リダイレクトを自分で追う scope 付きヘッダのハンドラと、モックのハンドラの `fallback()` への切り替え。~~
   - spike で、fulfill したリダイレクトがハンドラを通らないことと、ストリーミング応答が壊れることが分かった。ヘッダの半分は後続のアイテムとして設計に戻し、このアイテムは Cookie とストレージステートを扱う。
 - [ ] 証跡：manifest の名前、`injectedHeaders`、デフォルトのマスク。

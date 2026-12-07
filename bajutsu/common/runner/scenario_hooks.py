@@ -14,6 +14,7 @@ from bajutsu.common.capability.command_gate import CommandGate
 from bajutsu.common.config import Effective, HookPhases
 from bajutsu.common.runner.hook_commands import hook_refusal, unknown_hook_tokens
 from bajutsu.common.runner.hook_session import phases_of
+from bajutsu.common.runner.web_context_tokens import context_tokens
 from bajutsu.common.scenario import Scenario
 from bajutsu.common.scenario.hook_scopes import scope_scenario_tokens
 from bajutsu.common.scenario.interp import find_tokens
@@ -202,6 +203,38 @@ def scenario_hook_error(s: Scenario, effs: Mapping[str, Effective], primary: str
                 f"BAJUTSU_HOOK__{env_name(name)}__{key or '<key>'} instead"
             )
         readable |= {n for e in own.before_scenario if (n := e.qualified_name) is not None}
-    return unknown_hook_tokens(
-        find_tokens(s.model_dump(by_alias=True)), readable, skipped=skipped - readable
-    ) or _component_name_error(s, effs, primary)
+    # The context block is checked per target on its merged form below, so it is left out here.
+    body = s.model_dump(by_alias=True, exclude={"preconditions": {"subject": {"context"}}})
+    return (
+        unknown_hook_tokens(find_tokens(body), readable, skipped=skipped - readable)
+        or _component_name_error(s, effs, primary)
+        or _context_token_error(s, effs, primary, readable, skipped - readable)
+    )
+
+
+def _context_token_error(
+    s: Scenario,
+    effs: Mapping[str, Effective],
+    primary: str,
+    readable: set[str],
+    skipped: set[str],
+) -> str | None:
+    """Why a `${hooks.*}` token of a merged `subject.context` block can never resolve, or None.
+
+    Each target reads its own block, so a component name only another target holds is not readable
+    there (BE-0529).
+    """
+    scopes = component_scopes(s, effs, primary)
+    own = own_phases(s)
+    own_names = own.named().keys() if own is not None else set()
+    for target in driven_targets(s, primary):
+        if (eff := effs.get(target)) is None:
+            continue
+        foreign = {name for name, holders in scopes.items() if target not in holders} - own_names
+        try:
+            tokens = context_tokens(eff, s.preconditions)
+        except ValueError as e:
+            return str(e)
+        if why := unknown_hook_tokens(tokens, readable - foreign, skipped=skipped):
+            return f"subject.context: {why}"
+    return None
