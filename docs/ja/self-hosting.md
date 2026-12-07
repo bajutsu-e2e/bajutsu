@@ -1355,6 +1355,11 @@ org の最新200件に入る run を並べます。利用者による取り消�
 キーで呼べる route を追加する機能が、それぞれその route を許可リストに載せます。現在の許可リストには
 [`POST /api/runs/import`](#完了した-run-の取り込み) だけが載っています。ほかの route には `403` を返します。
 
+管理者は、`curl` を使わずにキーを発行、一覧、失効できます。**Admin → Orgs** で org の行の
+**API keys** ボタンを押すと、その org のパネルが開きます。発行したキーは、**Copy** ボタンと並べて
+一度だけ表示します。一覧にキーが再び表示されることはありません。role の初期値は `editor` です。
+run の取り込みには `editor` が必要で、`viewer` のキーは取り込みで `403` になります。
+
 | リクエスト | 動作 |
 |---|---|
 | `POST /api/orgs/<slug>/keys` | `{"name": "...", "role": "viewer" か "editor", "expiresInDays": 90}` からキーを発行します。`expiresInDays` は省略でき、1 から 365 までです（デフォルトは 90）。応答の `key` にキーが入ります。後からキーを返すリクエストはありません。 |
@@ -1366,8 +1371,11 @@ org の最新200件に入る run を並べます。利用者による取り消�
 ```bash
 # -b: 管理者自身のサインイン済み Cookie です。
 curl -X POST "$BAJUTSU_URL/api/orgs/acme/keys" -b cookies.txt \
-  -H 'Content-Type: application/json' -d '{"name": "laptop", "role": "viewer"}'
+  -H 'Content-Type: application/json' -d '{"name": "laptop", "role": "editor"}'
 ```
+
+この例は、スクリプトが run を取り込めるように `editor` を指定しています。現在、`viewer` のキーで呼べる route は
+許可リストにありません。`viewer` は、今後の機能が許可リストに加える読み取りの route のためのものです。
 
 キーは `bajutsu_<id>_<secret>` という形です。`serve` が保存するのは識別子とシークレットの SHA-256 ハッシュで、
 シークレットそのものは保存しません。そのため、紛失したキーは復元できません。キーが `admin` role を持つことは
