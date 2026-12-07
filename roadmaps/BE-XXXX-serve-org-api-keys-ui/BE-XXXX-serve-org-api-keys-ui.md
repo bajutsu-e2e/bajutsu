@@ -17,8 +17,8 @@
 
 This item adds a key panel to the Orgs page of the `serve` web UI. The keys are application
 programming interface (API) keys. An administrator issues a key for an organization from the page. The same
-panel copies the key once, lists the organization's keys, and revokes one. The panel drives the three
-routes that BE-0509 already ships, so the server does not change.
+panel shows the key once beside a **Copy** button. It also lists the organization's keys and
+revokes any of them. The panel drives the three routes that BE-0509 already ships, so the server does not change.
 
 ## Motivation
 

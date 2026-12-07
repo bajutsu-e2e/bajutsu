@@ -222,7 +222,8 @@ def test_js_wires_the_api_key_routes_and_shows_the_secret_only_from_the_issue_re
     # Pin that the page reads the secret from that reply alone and re-renders the list without it.
     text = _fetch(tmp_path, "/serve.orgs.mjs")
     assert "'/keys'" in text and "'/api/orgs/' + encodeURIComponent(slug)" in text
-    assert "method: 'DELETE'" in text  # per-key revoke
+    revoke = text.split("async function revokeKey")[1].split("\n}")[0]
+    assert "method: 'DELETE'" in revoke  # the per-key revoke, not deleteOrg's DELETE
     issue = text.split("async function issueKey")[1].split("\n}")[0]
     assert "d.key" in issue and "orgs.key-value" in issue
     row = text.split("function keyRow")[1].split("\n}")[0]

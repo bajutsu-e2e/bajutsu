@@ -118,10 +118,11 @@ const keysUrl = slug => '/api/orgs/' + encodeURIComponent(slug) + '/keys';
 async function loadKeys(slug) {
   const host = $('#orgs-host').querySelector('.orgkeys-list');
   if (!host) return;
-  // A reply that lands after the admin opened another org's panel must not draw into it.
-  if (host.closest('.orgkeys').dataset.slug !== slug) return;
   const err = $('#orgs-error');
   const d = await getJSON(keysUrl(slug), {error: 'could not load the API keys'});
+  // A reply that lands after the admin opened another org's panel must not draw into it, nor push
+  // its error into the error line, which the re-render leaves standing.
+  if (!host.isConnected || host.closest('.orgkeys').dataset.slug !== slug) return;
   if (!d || d.error || !Array.isArray(d.keys)) {
     host.innerHTML = '';
     err.textContent = (d && d.error) || 'could not load the API keys';
@@ -182,7 +183,7 @@ async function copyKey(btn) {
 }
 
 async function revokeKey(slug, id) {
-  if (!window.confirm(`Revoke this API key? Any script using it gets 401 from its next request.`)) return;
+  if (!window.confirm(`Revoke the API key ${id}? Any script using it gets 401 from its next request.`)) return;
   const err = $('#orgs-error');
   err.hidden = true;
   let d;
