@@ -480,11 +480,11 @@ iOS と Android のレーンは、それぞれ 2 つのワークフローに分�
 そのため PR では、マージを止められるジョブを中心に実行します。
 
 - **gate**（`ios-e2e.yml`、`android-e2e.yml`）：集約ジョブが必須とするジョブ。関係する PR のたびに走る
-- **signal**（`ios-e2e-signals.yml`、`android-e2e-signals.yml`）：何も止めないジョブ。夜間実行と手動実行で走り、PR では自分のシナリオか signal のワークフローを変える場合に走る
+- **signal**（`ios-e2e-signals.yml`、`android-e2e-signals.yml`）：何も止めないジョブ。夜間実行と手動実行で走り、PR では自分のシナリオ、signal のワークフロー、`scripts/e2e_changes.py` のいずれかを変える場合に走る。2 台同時実行と古い Android の API レベルは、対象のコードを変える PR でも走る
 
 PR にラベル `e2e-signals` を付けると、マージ前にすべての signal ジョブが走ります。
 signal のジョブだけが確認する振る舞いに変更が届くときに使います。
-ネットワークの記録と秘匿、アプリのクラッシュ検出、古い Android の API レベルがその例です。
+ネットワークの記録と秘匿や、アプリのクラッシュ検出がその例です。
 
 新しい実機レーンは、signal 層から始めます。
 ジョブを gate へ昇格させる PR には、push のたびに増えるスロット時間（ジョブが runner を占有する時間）を書きます。

@@ -511,12 +511,13 @@ the scarce resource, so a pull request pays for the jobs that can block it and l
 - **Gate** (`ios-e2e.yml`, `android-e2e.yml`): the jobs the aggregator check requires. They run on
   every relevant pull request.
 - **Signal** (`ios-e2e-signals.yml`, `android-e2e-signals.yml`): the jobs that block nothing. They
-  run nightly, on a manual dispatch, and on a pull request that changes their own scenarios or the
-  signal workflow.
+  run nightly, on a manual dispatch, and on a pull request that changes their own scenarios, the
+  signal workflow, or `scripts/e2e_changes.py`. The two-device job and the older Android API levels
+  also run when a pull request changes the code they cover.
 
 Add the label `e2e-signals` to a pull request to run every signal job before the merge. Use it when
-a change reaches behavior that only a signal job checks, such as network capture and redaction, app
-crash detection, or the older Android API levels.
+a change reaches behavior that only a signal job checks, such as network capture and redaction or
+app crash detection.
 
 A new on-device lane starts in the signal tier. A pull request that promotes a job to the gate
 states the slot minutes (the time the job holds a runner) it adds to each push.
