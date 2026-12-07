@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-web-scoped-request-headers-ja.md)
+**English** · [日本語](BE-0565-web-scoped-request-headers-ja.md)
 
-# BE-XXXX — Send scoped request headers from the web browser on Chromium
+# BE-0565 — Send scoped request headers from the web browser on Chromium
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-web-scoped-request-headers.md) |
+| Proposal | [BE-0565](BE-0565-web-scoped-request-headers.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0565") |
 | Topic | Platform support |
 | Related | [BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md), [BE-0076](../BE-0076-web-cross-browser-engines/BE-0076-web-cross-browser-engines.md), [BE-0130](../BE-0130-default-network-secret-redaction/BE-0130-default-network-secret-redaction.md), [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md), [BE-0529](../BE-0529-web-browser-context-auth-injection/BE-0529-web-browser-context-auth-injection.md) |
 <!-- /BE-METADATA -->
