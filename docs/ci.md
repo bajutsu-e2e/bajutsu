@@ -322,7 +322,7 @@ The lane wires the direct Anthropic API adapter alone. Bedrock needs a live AWS 
 
 ### `runner-release.yml`: the prebuilt runner release
 
-This workflow publishes the prebuilt on-device runners in one GitHub Release (BE-0563). It runs on a push to `main` that touches a runner source. It also runs by hand (`workflow_dispatch`), where the `rebuild` input forces a platform to build. A newer run replaces a waiting one, so send a waiting manual run again if a push replaced it.
+This workflow publishes the prebuilt on-device runners in one GitHub Release (BE-0563). It runs on a push to `main` that touches a runner source. It also runs by hand (`workflow_dispatch`), where the `rebuild` input forces a platform to build. A newer run cancels one that still waits in the same concurrency group. Dispatch your manual run again when a push displaces it.
 
 | Job | Machine | What it does |
 |---|---|---|

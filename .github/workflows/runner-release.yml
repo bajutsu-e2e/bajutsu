@@ -136,6 +136,19 @@ jobs:
           make runner-archive-android
           make -C demos/showcase/android compose-build
 
+      # A warm boot from a snapshot, as android-e2e.yml does: a cold boot keeps settling long enough to
+      # kill the app mid-run, and one failed job withholds the whole release. The key is that lane's,
+      # so it changes together with -memory and -cores below.
+      - name: Cache AVD
+        if: steps.prepare.outputs.build == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        id: avd-cache
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-api34-x86_64-pixel6-mem8192-cores2
+
       - name: Install the emulator SDK packages
         if: steps.prepare.outputs.build == 'true'
         uses: ./.github/actions/install-android-emulator-sdk
@@ -143,6 +156,19 @@ jobs:
           api-level: ${{ env.ANDROID_API_LEVEL }}
           target: ${{ env.ANDROID_TARGET }}
           arch: ${{ env.ANDROID_ARCH }}
+
+      - name: Create AVD and generate snapshot for caching
+        if: steps.prepare.outputs.build == 'true' && steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2.38.0
+        with:
+          api-level: ${{ env.ANDROID_API_LEVEL }}
+          arch: ${{ env.ANDROID_ARCH }}
+          target: ${{ env.ANDROID_TARGET }}
+          profile: pixel_6
+          force-avd-creation: false
+          emulator-options: -memory 8192 -cores 2 -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          disable-animations: false
+          script: echo "Generated AVD snapshot for caching."
 
       - name: Unpack the archive
         if: steps.prepare.outputs.build == 'true'
@@ -164,7 +190,8 @@ jobs:
           arch: ${{ env.ANDROID_ARCH }}
           target: ${{ env.ANDROID_TARGET }}
           profile: pixel_6
-          emulator-options: -memory 8192 -cores 2 -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          force-avd-creation: false
+          emulator-options: -memory 8192 -cores 2 -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           disable-animations: true
           script: >-
             adb shell settings put global hide_error_dialogs 1
