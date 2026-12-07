@@ -9,7 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0529") |
-| 実装 PR | [#2782](https://github.com/bajutsu-e2e/bajutsu/pull/2782)（spike、スキーマ、コンテキストへの配線） |
+| 実装 PR | [#2782](https://github.com/bajutsu-e2e/bajutsu/pull/2782)（spike、スキーマ、コンテキストへの配線）、[#2818](https://github.com/bajutsu-e2e/bajutsu/pull/2818)（スクラッチディレクトリ、トークンの検査） |
 | トピック | プラットフォーム対応 |
 | 関連 | [BE-0031](../BE-0031-data-driven-scenarios/BE-0031-data-driven-scenarios-ja.md)、[BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md)、[BE-0076](../BE-0076-web-cross-browser-engines/BE-0076-web-cross-browser-engines-ja.md)、[BE-0130](../BE-0130-default-network-secret-redaction/BE-0130-default-network-secret-redaction-ja.md)、[BE-0174](../BE-0174-scenario-ref-path-containment/BE-0174-scenario-ref-path-containment-ja.md)、[BE-0228](../BE-0228-web-device-mode-emulation/BE-0228-web-device-mode-emulation-ja.md)、[BE-0452](../BE-0452-target-config-restructure/BE-0452-target-config-restructure-ja.md)、[BE-0464](../BE-0464-web-navigate-step/BE-0464-web-navigate-step-ja.md)、[BE-0468](../BE-0468-runson-family-and-any-of/BE-0468-runson-family-and-any-of-ja.md)、[BE-0469](../BE-0469-runson-destination-blocks/BE-0469-runson-destination-blocks-ja.md)、[BE-0470](../BE-0470-subject-group-rename/BE-0470-subject-group-rename-ja.md)、[BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks-ja.md)、[BE-0501](../BE-0501-scenario-command-hooks/BE-0501-scenario-command-hooks-ja.md) |
 <!-- /BE-METADATA -->
@@ -295,6 +295,7 @@ scope が守られたかは、宛先の origin を含まない scope のヘッ�
 ログ：
 
 - [#2782](https://github.com/bajutsu-e2e/bajutsu/pull/2782) — Chromium で spike を実施した。fulfill したリダイレクトが route ハンドラを通らず、ストリーミング応答も壊れるため、ヘッダの単位は設計に戻す。`subject.context` の Cookie とストレージステートを出荷した。スキーマと統合規則、単一ターゲットと複数ターゲットの両方での lease 前のトークン置換、ドライバーが作るすべてのコンテキストへの適用である。
+- [#2818](https://github.com/bajutsu-e2e/bajutsu/pull/2818) — `storageState` のパスを `${hooks.*}` のトークンから組み立てられるようにした。コマンドは `BAJUTSU_SCRATCH_DIR` を受け取り、読み込み時には統合後のブロックのトークンを検査する。
 
 ## 参考
 
