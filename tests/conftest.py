@@ -52,6 +52,44 @@ def pytest_xdist_make_scheduler(config: pytest.Config, log: object) -> object:
     return WorkStealingScheduling(config, log)
 
 
+class FakeTouchMonitor:
+    """Stands in for the Simulator log stream (BE-0462), which the gate has none of.
+
+    `verdicts` answers each synthesis id; an id it does not name is `delivered`.
+    """
+
+    def __init__(self, command: list[str] | None = None, **verdicts: str) -> None:
+        self.command = command
+        self.verdicts = dict(verdicts)
+        self.asked: list[str] = []
+        self.started = self.stopped = False
+
+    def start(self) -> None:
+        self.started = True
+
+    @property
+    def alive(self) -> bool:
+        return self.started and not self.stopped
+
+    def await_serving(self) -> None:
+        pass
+
+    def verdict(self, synthesis_id: str) -> str:
+        self.asked.append(synthesis_id)
+        return self.verdicts.get(synthesis_id, "delivered")
+
+    def stop(self) -> None:
+        self.stopped = True
+
+
+@pytest.fixture(autouse=True)
+def _no_real_touch_monitor(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep every environment test from spawning a real `log stream`."""
+    from bajutsu.common.platform_lifecycle.environments.xcuitest import xcuitest_environment
+
+    monkeypatch.setattr(xcuitest_environment, "TouchMonitor", FakeTouchMonitor)
+
+
 def pytest_configure(config: pytest.Config) -> None:
     # When pytest runs inside a subprocess whose stdout pipe is in O_NONBLOCK mode (e.g. through
     # Claude Code's Bash tool, which captures output via non-blocking reads), pytest-cov's terminal

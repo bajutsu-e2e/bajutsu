@@ -54,6 +54,7 @@ COMMAND_ERRORS: tuple[type[Exception], ...] = (
     base.SelectorError,
     base.ElementNotTappable,
     base.NotificationBannerBlocking,
+    base.TouchNotDelivered,
     base.UnsupportedAction,
     device_errors.DeviceError,
     subprocess.CalledProcessError,

@@ -171,17 +171,19 @@ synthesis id and the time of each drop line.
 The parser attributes each drop line to the innermost window open at its timestamp. A dropped
 monitor touch therefore never marks the outer actuation as dropped.
 
-The parser classifies three `backboardd` messages as a drop:
+The parser classifies one `backboardd` message as a drop:
 
-- `unknown digitizer`
-- `digitizer event for display <main> from unsupported service`
 - `didn't see a previous touch down or range-in event … skipping event`
+
+Two neighboring messages, `unknown digitizer` and `from unsupported service`, accompany a drop but
+do not prove one. Unit 1 recorded a touch that logged `unknown digitizer` and still reached the app
+in full. Re-issuing that touch would perform its action twice.
 
 ### A verdict for each synthesis
 
 After an in-scope endpoint replies with a `synthesisId`, the driver asks the monitor for the
 verdict on that id. The monitor waits for the id's end marker. The wait is a condition wait with a
-bound, never a fixed sleep. The monitor then answers with one of three verdicts:
+bound of 30 seconds, never a fixed sleep. The monitor then answers with one of three verdicts:
 
 | Verdict | Meaning | Driver response |
 |---|---|---|
@@ -192,7 +194,8 @@ bound, never a fixed sleep. The monitor then answers with one of three verdicts:
 The runner emits a fence marker right after each end marker, so a later-stamped line always follows.
 
 An `unverified` verdict leaves the run behaving as it does today, so a stalled log stream can never
-fail a healthy scenario. Unit 1 sets the bound from measurement.
+fail a healthy scenario. The bound comes from Unit 1, where the fence marker's arrival lag reached
+22 seconds.
 
 A monitor that never worked is a separate case. The runner emits a startup marker when it begins
 serving. If the stream does not deliver that marker within the bound, the run fails naming the
@@ -293,9 +296,9 @@ shows up in the report with its drop, not as an ordinary tap.
 
 - [ ] Unit 1 — measure the marker path on the CI host
 - [x] Unit 2 — runner markers and `synthesisId`
-- [ ] Unit 3 — host log monitor
-- [ ] Unit 4 — driver re-issue and `TouchNotDelivered`
-- [ ] Unit 5 — documentation
+- [x] Unit 3 — host log monitor
+- [x] Unit 4 — driver re-issue and `TouchNotDelivered`
+- [x] Unit 5 — documentation
 - [ ] Unit 6 — verify on CI
 
 Log:
@@ -368,6 +371,27 @@ Log:
       back before Unit 3.
     - The end marker's arrival lag reached 2.3 s at p99. `backboardd` lines lagged 35 s at p95, on
       a host that was evidently starved.
+- Unit 1, measurement over 327 recordings from 30 iOS CI runs, 5,863 synthesis windows. The box
+  stays open, because no drop landed on a continuous gesture and none of the recordings answers
+  whether one can drop mid-drag.
+  - The end marker's arrival lag was 10 ms at p50, 1.2 s at p95, and 22 s at most.
+  - 81 `backboardd` lines arrived behind a later-stamped runner line. No drop line did: all 57 arrived
+    ahead of their window's fence, and 14 of 78,221 other `TouchEvents` lines inside a window did not.
+    The fence stays. A drop line that arrived late would leave the run behaving as it did before.
+  - Eight windows held a line of the design's three kinds. Seven were drops and held `skipping event`.
+    The eighth held `unknown digitizer` alone, and the app received the whole tap. The drop rule now
+    requires `skipping event`.
+- Units 3 to 5. `TouchMonitor` streams the log and `XcuitestDriver` re-issues or raises
+  `TouchNotDelivered`. The code differs from the design in three places:
+  - The stream lives as long as one runner rather than one device session, so a reboot between
+    runners cannot leave a dead stream behind.
+  - A stream that dies mid-run fails the run, as a stream that never showed the startup marker does.
+  - A `handleSystemAlert` step no longer takes an interruption monitor press whose every touch
+    dropped as its own answer.
+- Two limits remain. The startup marker proves that the stream sees the runner, not that it sees
+  `backboardd`, so a renamed message or category would pass every touch as `delivered`. A re-press
+  made after its showing's record was drained is not added to that record, which then stays
+  `unconfirmed`.
 
 ## References
 

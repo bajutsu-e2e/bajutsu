@@ -138,7 +138,10 @@ def _run_backend(results: list[RunResult]) -> str:
 # v25 (BE-0532): a web target that configures `subject.version` records `app.version` (and
 # `appSource.commit`) under `provenance.targets.<name>`, with the same null-and-`unavailable` gap
 # convention as v19.
-SCHEMA_VERSION = 25
+# v26 (BE-0462): an actuation may carry "delivery" — whether its touch reached the app, from the iOS
+#   Simulator's log — and an alert record "unconfirmed", when every touch made for it was dropped.
+#   Absent on every older run, which a reader treats as unchecked.
+SCHEMA_VERSION = 26
 
 REDACTION_RULES_KEY = "redactionRules"
 

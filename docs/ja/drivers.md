@@ -426,6 +426,19 @@ frame 中心の座標に解決することはありません。
     そのためドライバは対象の名前付きの子孫を調べます。到達できるものが**ちょうど 1 つ**なら、そこへタップして `substitution: soleHittableDescendant` を記録します。
     0 個または複数なら、どれかを選ばずに失敗し、候補を名指します
     （[selectors](selectors.md#elementnottappable-解決はしたが到達できない対象)）。
+- **落とされたタッチ**（[BE-0462](../../roadmaps/BE-0462-ios-dropped-touch-retry/BE-0462-ios-dropped-touch-retry-ja.md)）。
+  iOS Simulator は、合成されたタッチをまれに破棄します。XCUITest はその場合も配送済みと報告します。
+  そこで Simulator を使うすべての実行で、環境は runner と並行して Simulator のログを読み続けます。
+  ドライバはタッチごとの判定をログから得ます。設定は要りません。
+  - `delivered`: 破棄はありません。ステップを続けます。
+  - `dropped`: `backboardd` が、タッチのイベントを読み飛ばしたと記録しています。
+    タップ（ダブルタップ、長押し、システムアラートのボタンを含む）は、最大 2 回まで送り直します。
+    3 回目も落ちた場合、ステップは `TouchNotDelivered` で失敗します。
+    swipe、scroll、pinch、rotate、ピッカーの調整は、すぐに失敗します。移動の一部がアプリに届いた可能性があるためです。
+  - `unverified`: 30 秒以内にログから答えを得られませんでした。ステップを続け、記録にその旨を残します。
+
+  runner の起動マーカーがログに現れない場合と、ログの読み取りが実行中に終了した場合は、原因を示して実行が失敗します。
+  実機は検査の対象外です。
 - `wait_for`: runner のネイティブな条件待機を使います。
 - `pinch` / `rotate`: runner がネイティブに実行する 2 本指の multi-touch ジェスチャです。
 - `select` / `copy` / `paste`: ステップが指すフィールドで編集メニューを出し、その「Select All」「Copy」「Paste」をドライバがタップします（[BE-0493](../../roadmaps/BE-0493-ios-edit-menu-text-selection/BE-0493-ios-edit-menu-text-selection-ja.md)）。

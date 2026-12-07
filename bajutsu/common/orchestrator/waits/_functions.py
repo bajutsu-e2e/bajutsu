@@ -380,8 +380,17 @@ def _policy_answered_alert(
         alert = drained.alert_of(index)
         return title_check is None or not alert or title_check(alert)
 
+    def event(index: int, label: str) -> AlertEvent:
+        return AlertEvent(label=label, unconfirmed=index in drained.unconfirmed_taps)
+
     own = [is_own(index, label) for index, label in enumerate(drained.tapped)]
-    matched = [label for label, mine in zip(drained.tapped, own, strict=True) if mine]
+    # A press the Simulator dropped answered nothing, so it is never the step's own verdict: the
+    # alert is still up, and the monitor or the next poll presses it again (BE-0462).
+    matched = [
+        (i, label)
+        for i, (label, mine) in enumerate(zip(drained.tapped, own, strict=True))
+        if mine and i not in drained.unconfirmed_taps
+    ]
     if alerts is not None:
         # A tapped label that is not `sel`'s own is some other declared rule's alert,
         # resolved by the monitor while this step happened to be polling — draining it
@@ -390,14 +399,22 @@ def _policy_answered_alert(
         # notification banner swiped away during the same poll is drained here too, for
         # the identical reason: it can never be `sel`'s own alert (BE-0416), so it always
         # belongs in `unrelated`'s company rather than the matched-alert branch below.
-        unrelated = [label for label, mine in zip(drained.tapped, own, strict=True) if not mine]
-        alerts.extend(AlertEvent(label=label) for label in unrelated)
-        alerts.extend(AlertEvent(label=text, kind="notificationBanner") for text in drained.banners)
+        alerts.extend(
+            event(i, label)
+            for i, label in enumerate(drained.tapped)
+            if not own[i] or i in drained.unconfirmed_taps
+        )
+        alerts.extend(
+            AlertEvent(
+                label=text, kind="notificationBanner", unconfirmed=i in drained.unconfirmed_banners
+            )
+            for i, text in enumerate(drained.banners)
+        )
     if matched:
         if alerts is not None:
-            alerts.append(AlertEvent(label=matched[0]))
+            alerts.append(event(*matched[0]))
         if tapped is not None:
-            tapped.append(matched[0])
+            tapped.append(matched[0][1])
         return True, ""
     if drained.declined:
         # Some other alert interrupted a query during this same wait and nothing

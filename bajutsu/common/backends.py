@@ -40,7 +40,7 @@ if TYPE_CHECKING:
         RenderGridFn,
         TypeFn,
     )
-    from bajutsu.common.drivers.xcuitest import UrlSchemeSource
+    from bajutsu.common.drivers.xcuitest import TouchMonitor, UrlSchemeSource
     from bajutsu.common.drivers.zorder import ZOrderSource
     from bajutsu.common.scenario import Scenario
 
@@ -612,6 +612,7 @@ def make_driver(
     launched_at: Callable[[], tuple[float, str] | None] | None = None,
     zorder: ZOrderSource | None = None,
     url_schemes: UrlSchemeSource | None = None,
+    touch_monitor: TouchMonitor | None = None,
 ) -> base.Driver:
     """Construct the driver for an actuator, wiring up its backend-specific arguments.
 
@@ -685,6 +686,7 @@ def make_driver(
             is_real_device=is_real_device,
             zorder=zorder,
             url_schemes=url_schemes,
+            touch_monitor=touch_monitor,
         )
     if actuator == "playwright":
         # Lazy: keep Playwright (a heavy optional dep) off the default import path.

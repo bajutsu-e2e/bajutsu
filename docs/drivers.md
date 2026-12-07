@@ -524,6 +524,21 @@ It does not resolve through frame-center coordinates.
     Where none or several are
     reachable, it fails and names the candidates rather than choosing between them
     ([selectors](selectors.md#elementnottappable-a-resolved-but-unreachable-target)).
+- **Dropped touches** ([BE-0462](../roadmaps/BE-0462-ios-dropped-touch-retry/BE-0462-ios-dropped-touch-retry.md)).
+  The iOS Simulator now and then discards a synthesized touch that XCUITest still reports as delivered.
+  On every Simulator run, the environment therefore streams the Simulator's log beside the runner.
+  The driver reads one verdict per touch from it, with no configuration:
+  - `delivered`: nothing was discarded. The step continues.
+  - `dropped`: `backboardd` logged that it skipped the touch's events.
+    The driver sends a tap (including a double tap, a long press, and a system-alert button) again,
+    at most twice.
+    A third drop fails the step with `TouchNotDelivered`.
+    A swipe, scroll, pinch, rotate, or picker adjustment fails at once, because part of its travel
+    may already have reached the app.
+  - `unverified`: the log did not answer within 30 seconds. The step continues, and the record says so.
+
+  A log stream that never shows the runner's startup marker, or dies mid-run, fails the run by name.
+  A real device is not checked.
 - `wait_for`: uses the runner's native condition waiting.
 - `pinch` / `rotate`: two-finger multi-touch gestures performed natively by the runner.
 - `select` / `copy` / `paste`: the driver taps the system edit menu's Select All, Copy, and Paste items, raised on the field the step names ([BE-0493](../roadmaps/BE-0493-ios-edit-menu-text-selection/BE-0493-ios-edit-menu-text-selection.md)).

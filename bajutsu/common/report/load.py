@@ -165,6 +165,7 @@ def _actuation(d: dict[str, Any]) -> Actuation | None:
         count=c if isinstance(c := known.get("count"), int) and not isinstance(c, bool) else None,
         substitution=_typed(known.get("substitution"), str),
         at=_scalar(known.get("at")),
+        delivery=_typed(known.get("delivery"), str),
     )
 
 
