@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0462") |
-| Implementing PR | [#2169](https://github.com/bajutsu-e2e/bajutsu/pull/2169) (Unit 2), [#2267](https://github.com/bajutsu-e2e/bajutsu/pull/2267) (Unit 1 instrument) |
+| Implementing PR | [#2169](https://github.com/bajutsu-e2e/bajutsu/pull/2169) (Unit 2), [#2267](https://github.com/bajutsu-e2e/bajutsu/pull/2267) (Unit 1 instrument), [#2827](https://github.com/bajutsu-e2e/bajutsu/pull/2827) (Units 3–5) |
 | Topic | Platform support |
 <!-- /BE-METADATA -->
 
@@ -374,7 +374,7 @@ Log:
       back before Unit 3.
     - The end marker's arrival lag reached 2.3 s at p99. `backboardd` lines lagged 35 s at p95, on
       a host that was evidently starved.
-- Unit 1, measurement over 327 recordings from 30 iOS CI runs, 5,863 synthesis windows. The box
+- [#2827](https://github.com/bajutsu-e2e/bajutsu/pull/2827) — Unit 1, measurement over 327 recordings from 30 iOS CI runs, 5,863 synthesis windows. The box
   stays open, because no drop landed on a continuous gesture and none of the recordings answers
   whether one can drop mid-drag.
   - The end marker's arrival lag was 10 ms at p50, 1.2 s at p95, and 22 s at most.
@@ -384,7 +384,7 @@ Log:
   - Eight windows held a line of the design's three kinds. Seven were drops and held `skipping event`.
     The eighth held `unknown digitizer` alone, and the app received the whole tap. The drop rule now
     requires `skipping event`.
-- Units 3 to 5. `TouchMonitor` streams the log and `XcuitestDriver` re-issues or raises
+- [#2827](https://github.com/bajutsu-e2e/bajutsu/pull/2827) — Units 3 to 5. `TouchMonitor` streams the log and `XcuitestDriver` re-issues or raises
   `TouchNotDelivered`. The code differs from the design in four places:
   - The stream lives as long as one runner rather than one device session, so a reboot between
     runners cannot leave a dead stream behind.

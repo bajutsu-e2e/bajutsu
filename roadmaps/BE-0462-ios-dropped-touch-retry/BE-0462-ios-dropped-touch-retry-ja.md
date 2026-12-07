@@ -9,7 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0462") |
-| 実装 PR | [#2169](https://github.com/bajutsu-e2e/bajutsu/pull/2169)（ユニット 2）、[#2267](https://github.com/bajutsu-e2e/bajutsu/pull/2267)（ユニット 1 の計測の仕組み） |
+| 実装 PR | [#2169](https://github.com/bajutsu-e2e/bajutsu/pull/2169)（ユニット 2）、[#2267](https://github.com/bajutsu-e2e/bajutsu/pull/2267)（ユニット 1 の計測の仕組み）、[#2827](https://github.com/bajutsu-e2e/bajutsu/pull/2827)（ユニット 3 から 5） |
 | トピック | Platform support |
 <!-- /BE-METADATA -->
 
@@ -358,7 +358,7 @@ runner は終了マーカーの直後にフェンスマーカーを出すので�
       場合はユニット 3 の前に設計を見直すとしています。
     - 終了マーカーの到着遅延は p99 で 2.3 秒でした。`backboardd` の行は p95 で 35 秒遅れており、
       ホストは明らかに処理が追いついていませんでした。
-- ユニット 1 の計測。iOS CI の実行 30 回、記録 327 本、合成の区間 5,863 個を集計しました。取りこぼしが
+- [#2827](https://github.com/bajutsu-e2e/bajutsu/pull/2827)：ユニット 1 の計測。iOS CI の実行 30 回、記録 327 本、合成の区間 5,863 個を集計しました。取りこぼしが
   連続的なジェスチャーで起きた例はなく、ドラッグの途中で起きうるかはこの記録からはわかりません。そのため
   箱は開けたままにします。
   - 終了マーカーの到着遅延は、p50 が 10 ミリ秒、p95 が 1.2 秒、最大が 22 秒でした。
@@ -369,7 +369,7 @@ runner は終了マーカーの直後にフェンスマーカーを出すので�
   - 設計の 3 種類のいずれかを含む区間は 8 個でした。7 個は取りこぼしで、`skipping event` を含みました。
     残る 1 個は `unknown digitizer` だけを含み、アプリはタップ全体を受け取っていました。取りこぼしの
     条件は `skipping event` に改めました。
-- ユニット 3 から 5。`TouchMonitor` がログを読み、`XcuitestDriver` が打ち直すか `TouchNotDelivered` を
+- [#2827](https://github.com/bajutsu-e2e/bajutsu/pull/2827)：ユニット 3 から 5。`TouchMonitor` がログを読み、`XcuitestDriver` が打ち直すか `TouchNotDelivered` を
   送出します。コードは設計と次の 4 点で異なります。
   - ログの読み取りは、デバイスのセッションではなく runner 1 つと同じ期間だけ動かします。runner の合間の
     再起動で、止まった読み取りが残ることを防ぎます。
