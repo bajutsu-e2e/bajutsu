@@ -604,3 +604,17 @@ def test_the_db_executor_stores_a_jobs_actor(serve_engine: Callable[..., Engine]
         row = session.get(JobRecord, job.id)
     assert row is not None
     assert (row.actor, row.group_id) == ("alice", None)
+
+
+def test_lookups_and_writes_naming_nothing_stored_answer_empty(
+    serve_engine: Callable[..., Engine],
+) -> None:
+    repo = _repo(serve_engine)
+
+    assert not repo.set_org_membership(
+        "no-such-org", members=[], github_orgs=[], github_teams=[], editor_teams=[]
+    )
+    assert not repo.select_active_org("no-such-user", "no-such-org", role="viewer")
+    assert repo.finished_job_ids([]) == set()
+    assert repo.load_batch_run_arn("no-such-job") is None
+    assert repo.claim_group_events([], now=datetime.now(UTC), hold=timedelta(minutes=1)) == []
