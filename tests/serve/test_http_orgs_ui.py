@@ -213,3 +213,45 @@ def test_js_keeps_the_capability_block_when_a_later_config_read_fails(tmp_path: 
     # treats as available — re-enabling Capture on a deployment that 404s it (#1721).
     text = _fetch(tmp_path, "/serve.core.mjs")
     assert "if(c.capabilities&&typeof c.capabilities==='object')capabilities=c.capabilities" in text
+
+
+def test_js_wires_the_api_key_routes_and_shows_the_secret_only_from_the_issue_reply(
+    tmp_path: Path,
+) -> None:
+    # The list route never returns a key, so the one place the page can show it is the issue reply.
+    # Pin that the page reads the secret from that reply alone and re-renders the list without it.
+    text = _fetch(tmp_path, "/serve.orgs.mjs")
+    assert "'/keys'" in text and "'/api/orgs/' + encodeURIComponent(slug)" in text
+    revoke = text.split("async function revokeKey")[1].split("\n}")[0]
+    assert "method: 'DELETE'" in revoke  # the per-key revoke, not deleteOrg's DELETE
+    issue = text.split("async function issueKey")[1].split("\n}")[0]
+    assert "d.key" in issue and "orgs.key-value" in issue
+    row = text.split("function keyRow")[1].split("\n}")[0]
+    assert "k.key" not in row  # a listed key is never rendered with a secret
+
+
+def test_js_offers_the_key_panel_on_every_row_and_keeps_one_open_at_a_time(tmp_path: Path) -> None:
+    # The sign-in fallback takes keys too (the API allows it), so the button is not gated on
+    # `reserved`. The panel's input ids are singletons, so it re-renders before inserting.
+    text = _fetch(tmp_path, "/serve.orgs.mjs")
+    row = text.split("function orgRow")[1].split("\n}")[0]
+    assert "action: 'keys'" in row
+    body = text.split("function openKeys")[1].split("\n}")[0]
+    assert body.index("renderOrgsView") < body.index("insertAdjacentHTML")
+
+
+def test_js_defaults_a_new_key_to_editor(tmp_path: Path) -> None:
+    # An editor key is the one that can import runs, the only route a key opens today; defaulting to
+    # viewer produced keys whose first import answered 403.
+    text = _fetch(tmp_path, "/serve.orgs.mjs")
+    assert '<option value="editor" selected>' in text
+
+
+def test_js_names_the_key_when_the_panel_closes_before_the_secret_is_shown(tmp_path: Path) -> None:
+    # The issue request is async. If the panel goes away meanwhile, the reveal node is detached and
+    # the only copy of the secret would be lost with the key still live, so the page must say which
+    # key to revoke. The guard must precede the panel lookups, which return null once it is gone.
+    text = _fetch(tmp_path, "/serve.orgs.mjs")
+    body = text.split("async function issueKey")[1].split("\n}")[0]
+    assert "reveal.isConnected" in body and "${d.id}" in body
+    assert body.index("reveal.isConnected") < body.index("$('#orgs-key-name').value = ''")

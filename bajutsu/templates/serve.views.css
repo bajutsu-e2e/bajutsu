@@ -953,6 +953,12 @@ textarea.yaml{flex:1;min-height:0;font-family:ui-monospace,SFMono-Regular,Menlo,
 .prj-add{margin:0 0 .8rem}
 
 .prj-add .gitsrcrow{gap:.4rem}
+/* The API-key panel sits in a flex row of its own: without min-width:0 its form controls and the revealed key overflow the card instead of wrapping. */
+.orgkeys{flex:1;min-width:0}
+.orgkeys .gitsrcrow select{flex:0 1 15rem;min-width:0}
+.orgkey-reveal code{flex:1 1 18rem;min-width:0;overflow-wrap:anywhere;user-select:all}
+.orgkeys li.keyrow{flex-wrap:wrap}
+.orgkeys li.keyrow .prjsrc{white-space:normal}
 
 /* Cross-target comparison (BE-0226 unit 3, BE-0404 unit 4): the sortable ranking table + sparkline. */
 .mtable{width:100%;border-collapse:collapse;font-size:var(--fs-sm)}
