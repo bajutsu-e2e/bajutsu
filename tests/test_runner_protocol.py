@@ -94,9 +94,11 @@ def test_a_mismatched_ios_runner_stops_the_wait(stated: dict[str, object], said:
 
 
 class _FakeProc:
-    def terminate(self) -> None: ...
+    def terminate(self) -> None:
+        pass
 
-    def kill(self) -> None: ...
+    def kill(self) -> None:
+        pass
 
     def poll(self) -> int:
         return 0
@@ -165,7 +167,8 @@ def _answering(status: int, body: bytes) -> Iterator[int]:
             self.end_headers()
             self.wfile.write(body)
 
-        def log_message(self, format: str, *args: object) -> None: ...
+        def log_message(self, format: str, *args: object) -> None:
+            pass
 
     server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
