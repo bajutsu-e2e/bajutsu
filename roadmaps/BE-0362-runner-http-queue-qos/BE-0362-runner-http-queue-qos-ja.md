@@ -7,9 +7,9 @@
 |---|---|
 | 提案 | [BE-0362](BE-0362-runner-http-queue-qos-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **実装中** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0362") |
-| 実装 PR | [#1594](https://github.com/bajutsu-e2e/bajutsu/pull/1594), [#1688](https://github.com/bajutsu-e2e/bajutsu/pull/1688), [#2607](https://github.com/bajutsu-e2e/bajutsu/pull/2607)（単位 1） |
+| 実装 PR | [#1594](https://github.com/bajutsu-e2e/bajutsu/pull/1594), [#1688](https://github.com/bajutsu-e2e/bajutsu/pull/1688), [#2607](https://github.com/bajutsu-e2e/bajutsu/pull/2607)（単位 1）, [#2810](https://github.com/bajutsu-e2e/bajutsu/pull/2810) |
 | トピック | Platform support |
 | 関連 | [BE-0287](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience-ja.md), [BE-0323](../BE-0323-xcuitest-readiness-crash-respawn/BE-0323-xcuitest-readiness-crash-respawn-ja.md), [BE-0292](../BE-0292-xcuitest-bundled-runner/BE-0292-xcuitest-bundled-runner-ja.md) |
 <!-- /BE-METADATA -->
@@ -86,9 +86,9 @@ Bajutsu の iOS のジョブは、GitHub が提供する macOS のランナー�
    `.userInteractive` ではなく `.userInitiated` にする根拠は2つです。
 
    - `.userInteractive` は、メインスレッド自身の階級です。ユーザインタフェースの応答性を保つために、1フレームのうちに完了しなければならない仕事のためのものです。ソケットの読み取りと要求の解析はそれにあたらず、そう名づけることは要件を誤って述べます。
-   - 処理は最大8つが同時に走ります。その処理のブロックしていない仕事は、ソケットからバイトを読んで解析する仕事です。それが、同じ処理がこのあと待つメインスレッドの仕事と、対等な優先度で競合してしまいます。`.userInitiated` は、メインスレッドの階級のすぐ下、既定のすぐ上に位置します。この経路が求める関係は、そちらです。
+   - 処理は最大8つが同時に走ります。その処理のブロックしていない仕事は、ソケットからバイトを読んで解析する仕事です。それが、同じ処理がこのあと待つメインスレッドの仕事と、対等な優先度で競合してしまいます。`.userInitiated` は、メインスレッドの階級のすぐ下、デフォルトのすぐ上に位置します。この経路が求める関係は、そちらです。
 
-   変更は2つのコンストラクタ呼び出しに限られ、要求の処理には触れません。したがって runner の挙動は、スケジューリングを除いて変わりません。Swift のパッケージは、端から端までのジョブがすでに走らせている iOS のツールチェーンの一部としてビルドされます。それらのジョブの最初の段は、runner が `/health` へ応答すること自体に依存しています。ここでの間違いは、わかりにくい形をとらず、即座に大きな音を立てて失敗します。
+   変更は2つのコンストラクタ呼び出しに限られ、要求の処理には触れません。したがって runner の挙動は、スケジューリングを除いて変わりません。Swift のパッケージは、端から端までのジョブがすでに走らせている iOS のツールチェインの一部としてビルドされます。それらのジョブの最初の段は、runner が `/health` へ応答すること自体に依存しています。ここでの間違いは、わかりにくい形をとらず、即座に大きな音を立てて失敗します。
 
 ## 検討した代替案
 
@@ -102,8 +102,8 @@ Bajutsu の iOS のジョブは、GitHub が提供する macOS のランナー�
 > 作業の進行に合わせて最新の状態に保ってください。チェックリストは*詳細設計*の MECE な作業分解を
 > 反映し（作業単位ごとに1つ）、ログには何がいつ変わったかを古い順に記録し、PR へリンクします。
 
-- [ ] 単位1 — `PERFC_LOG_REPORTS_TO_STDERR` を runner のプロセスへ渡したうえで、fault-injection と
-      visual のジョブの runner 捕捉出力から Thread Performance Checker の報告を探す。否定的な結果も
+- [x] 単位1 — `PERFC_LOG_REPORTS_TO_STDERR` を runner のプロセスへ渡す。そのうえで、
+      fault-injection と visual のジョブの runner 捕捉出力から Thread Performance Checker の報告を探す。否定的な結果も
       本項目に記録する。
 - [x] 単位2 — runner の HTTP サーバの2つのキューへ `qos: .userInitiated` を渡す。あわせて、この水準が
       伝播の与えるものを固定するために宣言されていると記すコメントを添える。
@@ -129,7 +129,7 @@ Bajutsu の iOS のジョブは、GitHub が提供する macOS のランナー�
   いるのはスケジューリングではなく報告の経路です。2026年8月18日から8月21日までの9実行分の
   `fault-injection` と `visual` のジョブの成果物を丸ごとダウンロードして探しました。ファイル数は1,144、
   そのうち28本は2つのジョブの result bundle が抱える XCUITest の診断ログであり、2つのジョブが残す
-  記録のうちで最も詳しいものです。`Thread Performance Checker` も `priority inversion` も
+  記録のうちでもっとも詳しいものです。`Thread Performance Checker` も `priority inversion` も
   `Higher QoS thread blocked` も、1,144件のファイルのどれにも現れません。唯一無傷だった result bundle を
   `xcresulttool` で照会しても、fault-injection のジョブが意図して送る `kill` が1件あるだけで、
   runtime issue は記録されていません。この沈黙が映しているのは Checker の設定です。
@@ -141,7 +141,7 @@ Bajutsu の iOS のジョブは、GitHub が提供する macOS のランナー�
   文字列によればどちらも明示的に有効化する種類のスイッチです。したがって報告は、どちらのジョブが上げる
   ファイルにも届きません。この設定は、動機の節が記録している観測も読み替えさせます。以前の調査で、
   失敗したジョブの捕捉出力に Checker の報告が見えた、という観測です。ここで計測した設定のもとでは、
-  その報告が捕捉出力へ届くことはありません。当時のツールチェーンが違ったのか、報告が別の経路を通った
+  その報告が捕捉出力へ届くことはありません。当時のツールチェインが違ったのか、報告が別の経路を通った
   のか、観測そのものの記憶違いなのかは決められませんが、いまのジョブの走り方からその観測を再現する
   ことはできません。この単位を閉じるには、runner のプロセスの環境で
   `PERFC_LOG_REPORTS_TO_STDERR` を1にした計測の実行が1回必要です。渡し先はすでにあります。spawn ごとに
@@ -156,6 +156,25 @@ Bajutsu の iOS のジョブは、GitHub が提供する macOS のランナー�
   `PERFC_LOG_REPORTS_TO_STDERR=1` を設定します。続くステップが、捕捉した runner のログにある
   Thread Performance Checker の報告を数えてジョブのサマリーに書きます。このステップがジョブを失敗させる
   ことはありません。この変数を設定した最初の実行で得られた結果は、次のエントリに記録します。
+- 2026-12-07：単位 1（[#2810](https://github.com/bajutsu-e2e/bajutsu/pull/2810)）を否定的な結果で閉じます。Thread Performance Checker の報告は現れませんでした。
+  変数を設定した最初の実行は、#2607 自身のプルリクエストの実行（46028519761）です。この実行の
+  `fault-injection` ジョブと `visual` ジョブは、どちらも成功しました。runner の 4 つのセッションの
+  診断ログでは、`PERFC_LOG_REPORTS_TO_STDERR` が 1 で、`/usr/lib/libRPAC.dylib` が挿し込まれています。
+  `PERFC_DISABLE_PRIORITY_INVERSIONS` は未設定で、`PERFC_SUPPRESS_SYSTEM_REPORTS` は 1 のままです。
+  アップロードされた成果物には runner のプロセスの標準エラー出力が含まれます。成果物のどこにも
+  `Thread Performance Checker`、`priority inversion`、`Higher QoS thread blocked` は現れません。
+  2026-12-03 から 2026-12-07 までの後続の実行から 7 実行を抽出して探しても、一致はありませんでした。
+  対象はファイル 684 件、runner のログ 17 本、変数が確認できるセッションログ 20 本です。7 実行のうち 2 実行には
+  `fault-injection` の成果物がなく、`visual` の捕捉出力だけを探しました。この結果には限界が 3 つ
+  あります。まず、探した実行はすべて単位 2 を含むため、宣言する前の優先度については何もわかりません。
+  次に、逆転を意図的に起こした実行はないため、報告が出るはずの状況で沈黙しないことは確かめていません。
+  最後に、`PERFC_SUPPRESS_SYSTEM_REPORTS` は 1 のままでした。名前からすると、システムのコードに
+  帰属する報告を抑止する設定なので、そうした報告は今回の結果の対象外である可能性があります。
+  この 3 つ目の限界は、意図して未計測のままにします。単位 1 が求めるのは標準エラー出力の有効化だけで、
+  QoS を宣言する根拠は逆転の検出に依存しないためです。あとで計測する場合は、同じ仕組みで
+  `PERFC_SUPPRESS_SYSTEM_REPORTS` に 0 を渡せば、抑止を解除できます。
+  待つ側や保持する側のスレッドを名指す報告がないので、本項目では追加の対応をしません。探索の
+  ステップは両方のジョブに残り、件数をジョブのサマリーに書き続けます。
 
 ## 参考
 
