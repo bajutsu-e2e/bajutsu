@@ -115,6 +115,14 @@ class ResidentRecovery(_Model):
     restart: bool = True
 
 
+class AndroidRunner(_Model):
+    """`driver.runner` on Android: a prebuilt resident UI Automator server (BE-0563)."""
+
+    # A directory holding `server-debug.apk` and `server-debug-androidTest.apk`, relative to the
+    # config file. Unset = the build output of a checkout, when present.
+    apk_dir: str | None = Field(default=None, min_length=1, alias="apkDir")
+
+
 class AndroidDriver(_Model):
     """`driver` on Android: how Bajutsu drives the device through adb."""
 
@@ -124,3 +132,4 @@ class AndroidDriver(_Model):
     resident_recovery: ResidentRecovery = Field(
         default_factory=ResidentRecovery, alias="residentRecovery"
     )
+    runner: AndroidRunner = Field(default_factory=AndroidRunner)

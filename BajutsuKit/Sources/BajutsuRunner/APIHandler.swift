@@ -133,7 +133,7 @@ final class APIHandler: APIProtocol {
     func health(_ input: Operations.health.Input) async throws -> Operations.health.Output {
         // Deliberately does not touch `operations`: it reports whether the runner is serving, which
         // must stay answerable while a long gesture holds the main thread.
-        .ok(.init(body: .json(.init(status: .ready))))
+        .ok(.init(body: .json(.init(status: .ready, _protocol: RunnerProtocol.version))))
     }
 
     func queryElements(

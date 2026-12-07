@@ -20,6 +20,7 @@ from typing import Any
 
 import pytest
 
+from bajutsu.common.devices.runner_protocol import IOS_RUNNER_PROTOCOL
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.xcuitest import (
     _ACTUATION_TIMEOUT_SECONDS,
@@ -771,7 +772,9 @@ def test_wait_for_is_single_shot() -> None:
 
 
 def test_await_ready_returns_once_the_runner_health_is_ready() -> None:
-    _driver(lambda m, p, b: _Reply(status="ready")).await_ready(timeout=1.0, poll=0.001)
+    _driver(lambda m, p, b: _Reply(status="ready", protocol=IOS_RUNNER_PROTOCOL)).await_ready(
+        timeout=1.0, poll=0.001
+    )
 
 
 def test_await_ready_times_out_loudly_when_the_runner_never_comes_up() -> None:
@@ -782,7 +785,10 @@ def test_await_ready_times_out_loudly_when_the_runner_never_comes_up() -> None:
 def test_health_ready_is_a_single_shot_probe_true_when_ready() -> None:
     # BE-0319 unit 3: one non-blocking probe (unlike await_ready's loop), so the cold-spawn liveness
     # wait owns the timing between probes.
-    assert _driver(lambda m, p, b: _Reply(status="ready")).health_ready() is True
+    assert (
+        _driver(lambda m, p, b: _Reply(status="ready", protocol=IOS_RUNNER_PROTOCOL)).health_ready()
+        is True
+    )
 
 
 def test_health_ready_is_false_before_the_runner_is_up() -> None:
@@ -1804,7 +1810,9 @@ def test_recovery_timeout_is_bounded() -> None:
 
 def test_await_health_reports_ready_once_the_runner_is_ready() -> None:
     outcome = _await_health(
-        lambda m, p, b: _Reply(status="ready"), timeout=1.0, sleep=lambda _s: None
+        lambda m, p, b: _Reply(status="ready", protocol=IOS_RUNNER_PROTOCOL),
+        timeout=1.0,
+        sleep=lambda _s: None,
     )
     assert outcome is _HealthWait.READY
 
@@ -1823,7 +1831,10 @@ def test_await_health_reports_timed_out_when_the_runner_never_becomes_ready() ->
 
 def test_await_health_treats_a_transport_failure_as_not_ready_then_recovers() -> None:
     inner, _calls = _counting(
-        [_TransportFailure("refused", delivered=False), _Reply(status="ready")]
+        [
+            _TransportFailure("refused", delivered=False),
+            _Reply(status="ready", protocol=IOS_RUNNER_PROTOCOL),
+        ]
     )
     assert _await_health(inner, timeout=1.0, poll=0.0, sleep=lambda _s: None) is _HealthWait.READY
 
@@ -1883,7 +1894,7 @@ def test_await_health_prefers_a_ready_runner_over_a_negative_liveness_verdict() 
         raise AssertionError("liveness asked despite the runner answering ready")
 
     outcome = _await_health(
-        lambda m, p, b: _Reply(status="ready"),
+        lambda m, p, b: _Reply(status="ready", protocol=IOS_RUNNER_PROTOCOL),
         timeout=60.0,
         poll=0.0,
         runner_alive=_alive,

@@ -165,6 +165,14 @@ class ResidentServerTest {
                         "text/plain; charset=utf-8",
                         SystemClock.uptimeMillis().toString().toByteArray(StandardCharsets.UTF_8),
                     )
+                "/health" ->
+                    respond(
+                        out,
+                        "200 OK",
+                        "application/json",
+                        """{"status":"ready","protocol":$RUNNER_PROTOCOL}"""
+                            .toByteArray(StandardCharsets.UTF_8),
+                    )
                 else -> respond(out, "404 Not Found", "text/plain", "unknown path\n".toByteArray())
             }
             out.flush()
@@ -1935,6 +1943,11 @@ class ResidentServerTest {
     private companion object {
         const val TAG = "BajutsuResidentServer"
         const val PORT = 6790
+
+        // The number GET /health states (BE-0563). The host requires an exact match with its own
+        // `ANDROID_RUNNER_PROTOCOL` (`bajutsu/common/devices/runner_protocol.py`), so raise both
+        // together when the two sides stop being compatible.
+        const val RUNNER_PROTOCOL = 1
         const val BACKLOG = 16
         const val SO_TIMEOUT_MS = 5_000
 

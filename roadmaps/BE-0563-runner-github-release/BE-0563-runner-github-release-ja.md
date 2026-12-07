@@ -7,7 +7,7 @@
 |---|---|
 | 提案 | [BE-0563](BE-0563-runner-github-release-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装中** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0563") |
 | トピック | CI / build infrastructure |
 <!-- /BE-METADATA -->
@@ -245,13 +245,18 @@ iOS の導入ページと Android サーバーの README に、ダウンロー�
 > 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
 > ともに記録します。
 
-- [ ] 両プラットフォームの互換性チェックとテスト
-- [ ] 設定キー `driver.runner.apkDir` とテスト
+- [x] 両プラットフォームの互換性チェックとテスト
+- [x] 設定キー `driver.runner.apkDir` とテスト
 - [ ] 両プラットフォームのアーカイブ用ターゲット
 - [ ] `scripts/runner_release.py` と高速ゲートのテスト
 - [ ] ワークフロー：起動条件、ビルドと検証の 2 ジョブ、公開ジョブ
 - [ ] 日英のドキュメントと、ブラウザからのダウンロードの確認
 - [ ] 最初の Release を Releases ページで確認
+
+ログ：
+
+- 単位 1 と 2 を実装した。両ランナーは `GET /health` でプロトコル番号 1 を返す。ほかの応答では run が停止する。
+  ビルド済みの Android ランナーは `driver.runner.apkDir` で指定する。
 
 ## 参考
 

@@ -1055,3 +1055,47 @@ def test_webview_source_is_a_cdp_source_for_the_package_with_no_port() -> None:
     assert isinstance(source, CdpDomSource)
     assert device_port is None
     release()  # nothing was opened, so nothing to close
+
+
+# --- driver.runner.apkDir (BE-0563) ---
+
+
+def _apk_dir(tmp_path: Path, *names: str) -> str:
+    for name in names:
+        (tmp_path / name).write_bytes(b"apk")
+    return str(tmp_path)
+
+
+_APK_PAIR = ("server-debug.apk", "server-debug-androidTest.apk")
+
+
+def test_a_named_apk_dir_is_installed_even_with_nothing_built(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.delenv("BAJUTSU_ADB_RESIDENT", raising=False)
+    monkeypatch.setattr(
+        "bajutsu.common.backend_cli.adb_resident.server_apks_built", lambda *a: False
+    )
+    env = AndroidEnvironment("adb", "emulator-5554", adb_run=_resolve_activity_run([]))
+    server = env._make_resident(apk_dir=_apk_dir(tmp_path, *_APK_PAIR))
+    assert server._server_apk == tmp_path / "server-debug.apk"  # type: ignore[union-attr]
+    assert server._test_apk == tmp_path / "server-debug-androidTest.apk"  # type: ignore[union-attr]
+
+
+@pytest.mark.parametrize(("present", "missing"), [_APK_PAIR, _APK_PAIR[::-1]])
+def test_a_named_apk_dir_missing_a_file_stops_the_run_naming_it(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, present: str, missing: str
+) -> None:
+    # No `uiautomator dump` fallback: the user asked for this runner by name.
+    monkeypatch.delenv("BAJUTSU_ADB_RESIDENT", raising=False)
+    env = AndroidEnvironment("adb", "emulator-5554", adb_run=_resolve_activity_run([]))
+    with pytest.raises(adb.DeviceError, match=missing):
+        env._begin_resident(apk_dir=_apk_dir(tmp_path, present))
+
+
+def test_the_opt_out_wins_over_a_named_apk_dir(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("BAJUTSU_ADB_RESIDENT", "0")
+    env = AndroidEnvironment("adb", "emulator-5554", adb_run=_resolve_activity_run([]))
+    assert env._make_resident(apk_dir=str(tmp_path / "absent")) is None

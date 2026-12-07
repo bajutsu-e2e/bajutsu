@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0563](BE-0563-runner-github-release.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0563") |
 | Topic | CI / build infrastructure |
 <!-- /BE-METADATA -->
@@ -252,13 +252,18 @@ command that lifts the quarantine.
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Compatibility check on both platforms, with tests
-- [ ] Config key `driver.runner.apkDir`, with tests
+- [x] Compatibility check on both platforms, with tests
+- [x] Config key `driver.runner.apkDir`, with tests
 - [ ] Archive targets for both platforms
 - [ ] `scripts/runner_release.py` and its fast-gate tests
 - [ ] Workflow: trigger, two build-and-verify jobs, and the release job
 - [ ] Documentation in both languages, including the browser download check
 - [ ] First release confirmed on the Releases page
+
+Log:
+
+- Units 1 and 2: both runners state protocol number 1 in `GET /health`, and a run stops on any other
+  answer. `driver.runner.apkDir` names a prebuilt Android runner.
 
 ## References
 

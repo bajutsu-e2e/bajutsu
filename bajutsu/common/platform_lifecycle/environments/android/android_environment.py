@@ -284,6 +284,7 @@ class AndroidEnvironment:
         # The resident read channel drives whatever app is now on screen (BE-0245); a startup failure
         # degrades to `uiautomator dump` rather than failing the lease.
         self._channel = self._begin_resident(
+            apk_dir=android.resident_apk_dir,
             native_z=android.native_z,
             read_retries=android.resident_read_retries,
             restart=android.resident_restart,
@@ -401,11 +402,18 @@ class AndroidEnvironment:
             return None, None
 
     def _begin_resident(
-        self, *, native_z: bool = False, read_retries: int = 1, restart: bool = True
+        self,
+        *,
+        apk_dir: str | None = None,
+        native_z: bool = False,
+        read_retries: int = 1,
+        restart: bool = True,
     ) -> ResidentChannel | None:
         """Start the resident server for this lease, or None to read via `uiautomator dump`."""
         self._channel_start_failure = None
-        server = self._make_resident(native_z=native_z, read_retries=read_retries, restart=restart)
+        server = self._make_resident(
+            apk_dir=apk_dir, native_z=native_z, read_retries=read_retries, restart=restart
+        )
         if server is None:
             return None
         from bajutsu.common.drivers.adb import AdbResidentError
@@ -424,11 +432,22 @@ class AndroidEnvironment:
         return channel
 
     def _make_resident(
-        self, *, native_z: bool = False, read_retries: int = 1, restart: bool = True
+        self,
+        *,
+        apk_dir: str | None = None,
+        native_z: bool = False,
+        read_retries: int = 1,
+        restart: bool = True,
     ) -> ResidentServerLike | None:
         if self._resident_factory is not None:
             return self._resident_factory()
-        from bajutsu.common.backend_cli.adb_resident import ResidentServer, server_apks_built
+        from bajutsu.common.backend_cli.adb_resident import (
+            SERVER_APK_NAME,
+            TEST_APK_NAME,
+            ResidentServer,
+            server_apks_built,
+        )
+        from bajutsu.common.backend_cli.adb_resident._shared import _SERVER_APK, _TEST_APK
 
         override = os.environ.get(_RESIDENT_ENV, "").strip().lower()
         if override in {"0", "false", "no"}:
@@ -442,10 +461,20 @@ class AndroidEnvironment:
                 override,
             )
             return None
+        # A named directory is a request for that runner, so a missing file stops the run: reading
+        # via `uiautomator dump` instead would hide the mistake (BE-0563).
+        named = apk_dir is not None
+        server_apk, test_apk = _SERVER_APK, _TEST_APK
+        if apk_dir is not None:
+            server_apk = Path(apk_dir) / SERVER_APK_NAME
+            test_apk = Path(apk_dir) / TEST_APK_NAME
+            for apk in (server_apk, test_apk):
+                if not apk.is_file():
+                    raise adb.DeviceError(f"driver.runner.apkDir: {apk} not found")
         # Default-on by APK presence: route reads through the resident server whenever it is built.
         # A truthy override forces it on even before a build (start() then degrades loudly to dump).
         forced_on = override in {"1", "true", "yes"}
-        if not forced_on and not server_apks_built():
+        if not named and not forced_on and not server_apks_built():
             logger.debug(
                 "resident UI Automator server APKs not built; reading via `uiautomator dump`, "
                 "actuating via coordinates (BE-0339 Unit 4)"
@@ -456,7 +485,11 @@ class AndroidEnvironment:
         # onto the resident channel is invisible without inspecting build-output paths.
         logger.debug(
             "resident UI Automator channel selected (%s)",
-            f"{_RESIDENT_ENV} override" if forced_on else "server APKs built",
+            "driver.runner.apkDir"
+            if named
+            else f"{_RESIDENT_ENV} override"
+            if forced_on
+            else "server APKs built",
         )
         # `_installed_resident_apks` outlives the lease this server is built for, so a run's later
         # leases can skip putting the very same APK pair back on the device (BE-0407 unit 22).
@@ -467,6 +500,8 @@ class AndroidEnvironment:
             native_z=native_z,
             read_retries=read_retries,
             restart=restart,
+            server_apk=server_apk,
+            test_apk=test_apk,
         )
 
     def device_catalog(self) -> dict[str, dict[str, str]]:
