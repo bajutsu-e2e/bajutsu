@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0362") |
-| Implementing PR | [#1594](https://github.com/bajutsu-e2e/bajutsu/pull/1594), [#1688](https://github.com/bajutsu-e2e/bajutsu/pull/1688), [#2607](https://github.com/bajutsu-e2e/bajutsu/pull/2607) (unit 1) |
+| Implementing PR | [#1594](https://github.com/bajutsu-e2e/bajutsu/pull/1594), [#1688](https://github.com/bajutsu-e2e/bajutsu/pull/1688), [#2607](https://github.com/bajutsu-e2e/bajutsu/pull/2607) (unit 1), [#2810](https://github.com/bajutsu-e2e/bajutsu/pull/2810) |
 | Topic | Platform support |
 | Related | [BE-0287](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience.md), [BE-0323](../BE-0323-xcuitest-readiness-crash-respawn/BE-0323-xcuitest-readiness-crash-respawn.md), [BE-0292](../BE-0292-xcuitest-bundled-runner/BE-0292-xcuitest-bundled-runner.md) |
 <!-- /BE-METADATA -->
@@ -159,7 +159,7 @@ Log:
   to set `PERFC_LOG_REPORTS_TO_STDERR=1`. A step that never fails the job then counts any Thread
   Performance Checker report in the captured runner logs into the job summary. The finding from the
   first run carrying the variable is recorded in the next entry.
-- 2026-12-07: Unit 1 closes with a negative finding: no Thread Performance Checker report appears.
+- 2026-12-07: Unit 1 ([#2810](https://github.com/bajutsu-e2e/bajutsu/pull/2810)) closes with a negative finding: no Thread Performance Checker report appears.
   The first run carrying the variable is #2607's own pull request run (46028519761), whose
   `fault-injection` and `visual` jobs both passed. The diagnostic logs of its four runner sessions
   show `PERFC_LOG_REPORTS_TO_STDERR` set to 1 and `/usr/lib/libRPAC.dylib` inserted, with

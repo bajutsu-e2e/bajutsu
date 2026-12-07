@@ -9,7 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0362") |
-| 実装 PR | [#1594](https://github.com/bajutsu-e2e/bajutsu/pull/1594), [#1688](https://github.com/bajutsu-e2e/bajutsu/pull/1688), [#2607](https://github.com/bajutsu-e2e/bajutsu/pull/2607)（単位 1） |
+| 実装 PR | [#1594](https://github.com/bajutsu-e2e/bajutsu/pull/1594), [#1688](https://github.com/bajutsu-e2e/bajutsu/pull/1688), [#2607](https://github.com/bajutsu-e2e/bajutsu/pull/2607)（単位 1）, [#2810](https://github.com/bajutsu-e2e/bajutsu/pull/2810) |
 | トピック | Platform support |
 | 関連 | [BE-0287](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience-ja.md), [BE-0323](../BE-0323-xcuitest-readiness-crash-respawn/BE-0323-xcuitest-readiness-crash-respawn-ja.md), [BE-0292](../BE-0292-xcuitest-bundled-runner/BE-0292-xcuitest-bundled-runner-ja.md) |
 <!-- /BE-METADATA -->
@@ -156,7 +156,7 @@ Bajutsu の iOS のジョブは、GitHub が提供する macOS のランナー�
   `PERFC_LOG_REPORTS_TO_STDERR=1` を設定します。続くステップが、捕捉した runner のログにある
   Thread Performance Checker の報告を数えてジョブのサマリーに書きます。このステップがジョブを失敗させる
   ことはありません。この変数を設定した最初の実行で得られた結果は、次のエントリに記録します。
-- 2026-12-07：単位 1 を否定的な結果で閉じます。Thread Performance Checker の報告は現れませんでした。
+- 2026-12-07：単位 1（[#2810](https://github.com/bajutsu-e2e/bajutsu/pull/2810)）を否定的な結果で閉じます。Thread Performance Checker の報告は現れませんでした。
   変数を設定した最初の実行は、#2607 自身のプルリクエストの実行（46028519761）です。この実行の
   `fault-injection` ジョブと `visual` ジョブは、どちらも成功しました。runner の 4 つのセッションの
   診断ログでは、`PERFC_LOG_REPORTS_TO_STDERR` が 1 で、`/usr/lib/libRPAC.dylib` が挿し込まれています。
