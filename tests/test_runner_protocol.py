@@ -15,6 +15,7 @@ import pytest
 
 from bajutsu.common.backend_cli import adb, adb_resident
 from bajutsu.common.config import AndroidConfig, load_config, resolve
+from bajutsu.common.devices import errors as device_errors
 from bajutsu.common.devices.runner_protocol import ANDROID_RUNNER_PROTOCOL, IOS_RUNNER_PROTOCOL
 from bajutsu.common.drivers.adb import AdbResidentError, HierarchyRead
 from bajutsu.common.drivers.xcuitest import (
@@ -88,6 +89,8 @@ def test_a_mismatched_ios_runner_stops_the_wait(stated: dict[str, object], said:
     assert f"expects protocol {IOS_RUNNER_PROTOCOL}" in str(caught.value)
     # Neither the readiness waits nor the warm-reuse probe may swallow it as "not up yet".
     assert not isinstance(caught.value, XcuitestChannelError)
+    # The run paths catch the backend-neutral base to report it and exit 2.
+    assert isinstance(caught.value, device_errors.DeviceError)
 
 
 # --- Android ---
