@@ -136,9 +136,10 @@ during a Playwright call alone. A paused request thus waits while the runner sle
 of a 2-second sleep. An email wait could then hold the request that sends the email. A `sleep` step would hold each
 matching request for its whole length.
 
-The web driver thus offers an idle wait that keeps delivering events. The run loop uses it for
-its sleeps whenever a web driver of the scenario has headers. The duration of each sleep stays the
-same, so no new fixed wait appears.
+The web driver thus offers an idle wait that keeps delivering events. The run loop takes each pause
+through the driver, not through the clock directly. A driver with nothing to deliver pauses as it
+does today. The web driver uses the idle wait when its context carries headers. With more than one target, each such driver keeps delivering. Each pause keeps its duration, so no new fixed wait
+appears.
 
 The idle wait has one limit. Some calls block without touching the browser. Such a call still holds
 a matching request until the call returns.
@@ -155,7 +156,7 @@ The manifest records each injected header name and its scope, and no value.
 
 Each `network.json` exchange gains an `injectedHeaders` list of names. The page's own view of a
 request does not show the added headers. The CDP handler thus records what it added. It keys the
-record on the method and the address. The network collector attaches that record. Two requests with the same address always
+record on the method and the address. The network collector attaches that record to each exchange. Two requests with the same address always
 get the same names. A missing or empty list means none. A mocked exchange lists none.
 
 The collector adds each injected name to the exchange's `requestHeaders` with a masked value. The
@@ -200,6 +201,11 @@ gains nothing.
 
 **Handle the pauses on a separate thread over a remote debugging port.** This design needs no idle
 wait. It also opens an unauthenticated control port on a browser that holds live credentials.
+
+**Intercept through WebDriver BiDi.** BiDi is a newer browser protocol. Firefox implements its
+request interception. Playwright 1.60 offers a public connection for CDP
+and none for BiDi. This path would thus need a second browser connection outside Playwright. We did
+not measure it. A later item should measure it before it takes the proxy path.
 
 **Run a local proxy that adds the headers.** A proxy would cover all three engines. It must decrypt encrypted traffic. That needs a certificate that the browser accepts and a new dependency. We did not measure
 it. A later item can take this path when a project needs headers on Firefox or WebKit.

@@ -350,6 +350,9 @@ one line. The default thus favors the safe side.
   - In the spike, a fulfilled redirect skipped the handler. A streaming response broke.
     The header half moves to a follow-up item. That item is *Send scoped
     request headers from the web browser on Chromium*. This item keeps Cookies and storage state.
+    That item supersedes the `headers` parts of *Detailed design* above. They include
+    *Scoping the headers*, *Redirects*, and the `headers` rows of the block. The header sentences of
+    *Merging the two levels* and *Evidence and masking* count too. This item no longer plans any of them.
 - [ ] Evidence: manifest names of the injected Cookies, and default masking
 - [ ] Tests, a real-backend scenario with no login step, and the docs in both languages
 
