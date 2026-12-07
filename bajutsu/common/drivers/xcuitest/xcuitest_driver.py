@@ -34,10 +34,9 @@ from ._functions import (
 )
 from ._health_wait import _HealthWait
 from ._reply import _Reply
-from ._shared import _OK, _TIPKIT_DISMISS_REGION, TransportFn, UrlSchemeSource
+from ._shared import _OK, _TIPKIT_DISMISS_REGION, TouchVerdictSource, TransportFn, UrlSchemeSource
 from .paste_menu import COPY_MENU_LABELS, PASTE_MENU_LABELS, SELECT_ALL_MENU_LABELS
 from .runner_target import RunnerTarget
-from .touch_monitor import TouchMonitor
 from .xcuitest_channel_error import XcuitestChannelError
 from .xcuitest_route_missing_error import XcuitestRouteMissingError
 
@@ -174,7 +173,7 @@ class XcuitestDriver:
         is_real_device: bool = False,
         zorder: ZOrderSource | None = None,
         url_schemes: UrlSchemeSource | None = None,
-        touch_monitor: TouchMonitor | None = None,
+        touch_monitor: TouchVerdictSource | None = None,
     ) -> None:
         # Whether this drives a real iPhone rather than a Simulator (`runsOn.ios.kind: device`).
         # Read only by `app_crash_signal`, which scopes itself out on one: a real device jetsam-kills
@@ -527,9 +526,7 @@ class XcuitestDriver:
                 f"runner error actuating {path} (status={reply.status}): {sel!r}"
             )
 
-    def _post_touch(
-        self, path: str, body: Mapping[str, Any], *, record: Actuation | None = None
-    ) -> _Reply:
+    def _post_touch(self, path: str, body: Mapping[str, Any], *, record: Actuation) -> _Reply:
         """POST a request that synthesizes a touch, re-issuing one the Simulator dropped (BE-0462).
 
         *record* is the actuation logged once per send, so a re-issue shows beside the drop that
@@ -540,9 +537,8 @@ class XcuitestDriver:
         """
         drops = 0
         while True:
-            if record is not None:
-                # The log stamps the send instant on its own copy, so each send gets its own.
-                self._actuations.record(record)
+            # The log stamps the send instant on its own copy, so each send gets its own.
+            self._actuations.record(record)
             reply = self._transport("POST", path, body)
             if reply.status != _OK or not self._dropped(reply):
                 return reply
@@ -1189,18 +1185,19 @@ class XcuitestDriver:
         """
         carry = self._drain_carry
         carried = carry.drained
-        if carry.is_current:
-            carry.is_current = False
-            carry.drained = base.DrainedInterruptions.empty()
-            return self._confirm(carried)
-        # Cleared only once the wire has answered *and* its fold parsed: a drain that raises must
-        # leave the carry intact, or whatever it held (a genuinely tapped/declined label the fold
-        # already captured) is gone from the driver with nothing left to recover it from — exactly
-        # on the failure path where the eventual report needs it most.
-        reply = self._transport("POST", "/interruptionPolicy/drain", {})
-        fresh = _parse_drain_fold(reply.raw)
+        # Cleared only once the wire has answered, its fold parsed *and* the monitor judged it (a
+        # dead log stream raises there): a drain that raises must leave the carry intact, or whatever
+        # it held (a genuinely tapped/declined label the fold already captured) is gone from the
+        # driver with nothing left to recover it from — exactly on the failure path where the
+        # eventual report needs it most.
+        if not carry.is_current:
+            reply = self._transport("POST", "/interruptionPolicy/drain", {})
+            # Kept on the carry before judging, because the runner has already forgotten it.
+            carry.drained = carried.merged_with(_parse_drain_fold(reply.raw))
+        confirmed = self._confirm(carry.drained)
+        carry.is_current = False
         carry.drained = base.DrainedInterruptions.empty()
-        return self._confirm(carried.merged_with(fresh))
+        return confirmed
 
     def dismiss_blocking_tip(self, tree: list[base.Element] | None = None) -> bool:
         """Dismiss a showing TipKit tip via its dismiss region; False when no tip is up.

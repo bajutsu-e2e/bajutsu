@@ -29,7 +29,7 @@ from bajutsu.common.drivers.xcuitest import (
     _parse_drain_fold,
     _Reply,
 )
-from bajutsu.common.drivers.xcuitest.touch_log import TouchLog
+from bajutsu.common.drivers.xcuitest.touch_log import TouchLog, TouchVerdict
 from bajutsu.common.drivers.xcuitest.touch_monitor import stream_command
 from bajutsu.common.orchestrator.types import AlertEvent, drain_interruptions
 from bajutsu.common.orchestrator.waits import wait_for_system_alert
@@ -261,7 +261,7 @@ class _Runner:
 def _driver(runner: _Runner, **verdicts: str) -> XcuitestDriver:
     monitor = FakeTouchMonitor()
     monitor.verdicts = verdicts
-    return XcuitestDriver(transport=runner, touch_monitor=monitor)  # type: ignore[arg-type]
+    return XcuitestDriver(transport=runner, touch_monitor=monitor)
 
 
 def test_a_dropped_tap_is_sent_again_and_recorded() -> None:
@@ -360,11 +360,42 @@ def test_an_answer_is_unconfirmed_only_when_every_touch_dropped(
 
     monitor = FakeTouchMonitor()
     monitor.verdicts = verdicts
-    driver = XcuitestDriver(transport=transport, touch_monitor=monitor)  # type: ignore[arg-type]
+    driver = XcuitestDriver(transport=transport, touch_monitor=monitor)
     alert, banner = drain_interruptions(driver).alerts
     assert alert.unconfirmed is unconfirmed
     # A banner the runner never swiped names no touch, so there is nothing to disbelieve.
     assert banner.unconfirmed is False
+
+
+@pytest.mark.parametrize("from_carry", [True, False])
+def test_a_drain_the_monitor_cannot_judge_keeps_its_records(from_carry: bool) -> None:
+    held = base.DrainedInterruptions(
+        tapped=["Allow"], declined=[], banners=[], tapped_synthesis_ids=[["n/1"]]
+    )
+    raw = json.dumps({"labels": ["Allow"], "tappedSynthesisIds": [["n/1"]]}).encode()
+
+    class _Dead(FakeTouchMonitor):
+        dead = True
+
+        def verdict(self, synthesis_id: str) -> TouchVerdict:
+            if self.dead:
+                raise TouchMonitorError("the log stream ended")
+            return super().verdict(synthesis_id)
+
+    # The runner forgets what it has drained, so only the first wire read carries the records.
+    replies = iter([raw])
+
+    def transport(method: str, path: str, body: Mapping[str, Any] | None) -> _Reply:
+        return _Reply(status="ok", raw=next(replies, b"{}"))
+
+    monitor = _Dead()
+    driver = XcuitestDriver(transport=transport, touch_monitor=monitor)
+    if from_carry:
+        driver._drain_carry.drained, driver._drain_carry.is_current = held, True
+    with pytest.raises(TouchMonitorError):
+        driver.drain_interruptions()
+    monitor.dead = False
+    assert driver.drain_interruptions().tapped == ["Allow"]
 
 
 def test_merging_drains_keeps_each_record_with_its_touches() -> None:

@@ -57,7 +57,7 @@ from ._health_wait import _HealthWait as _HealthWait
 from ._reply import _Reply as _Reply
 from ._shared import _OK as _OK
 from ._shared import _TIPKIT_DISMISS_REGION as _TIPKIT_DISMISS_REGION
-from ._shared import TransportFn, UrlSchemeSource
+from ._shared import TouchVerdictSource, TransportFn, UrlSchemeSource
 from ._transport_failure import _TransportFailure as _TransportFailure
 from .runner_target import RunnerTarget
 from .touch_monitor import TouchMonitor
@@ -79,6 +79,7 @@ __all__ = [
     "RunnerTarget",
     "TouchMonitor",
     "TouchMonitorError",
+    "TouchVerdictSource",
     "TransportFn",
     "UrlSchemeSource",
     "XcuitestChannelError",

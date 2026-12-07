@@ -15,7 +15,7 @@ import time
 from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 from types import ModuleType
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import pytest
 
@@ -30,6 +30,7 @@ from scripts.build_roadmap_index import tracking_issue_url
 if TYPE_CHECKING:
     from sqlalchemy import Engine
 
+    from bajutsu.common.drivers.xcuitest.touch_log import TouchVerdict
     from bajutsu.serve.artifacts import Artifact
 
 
@@ -74,9 +75,9 @@ class FakeTouchMonitor:
     def await_serving(self) -> None:
         pass
 
-    def verdict(self, synthesis_id: str) -> str:
+    def verdict(self, synthesis_id: str) -> TouchVerdict:
         self.asked.append(synthesis_id)
-        return self.verdicts.get(synthesis_id, "delivered")
+        return cast("TouchVerdict", self.verdicts.get(synthesis_id, "delivered"))
 
     def stop(self) -> None:
         self.stopped = True

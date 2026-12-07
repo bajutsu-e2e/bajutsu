@@ -378,8 +378,9 @@ Log:
   stays open, because no drop landed on a continuous gesture and none of the recordings answers
   whether one can drop mid-drag.
   - The end marker's arrival lag was 10 ms at p50, 1.2 s at p95, and 22 s at most.
-  - 81 `backboardd` lines arrived behind a later-stamped runner line. No drop line did: all 57 arrived
-    ahead of their window's fence, and 14 of 78,221 other `TouchEvents` lines inside a window did not.
+  - 81 `backboardd` lines arrived behind a later-stamped runner line. No drop line was among them:
+    all 57 arrived ahead of their window's fence. Of the other `TouchEvents` lines inside a window,
+    14 of 78,221 arrived after it.
     The fence stays. A drop line that arrived late would leave the run behaving as it did before.
   - Eight windows held a line of the design's three kinds. Seven were drops and held `skipping event`.
     The eighth held `unknown digitizer` alone, and the app received the whole tap. The drop rule now
