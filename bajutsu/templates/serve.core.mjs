@@ -795,6 +795,9 @@ $('#gitcredsave').addEventListener('click',saveGitCred);
 // its width, and it closes by its button, Esc, or any change of screen or section.
 function openSheet(name,title){
   const sh=$('#sheet');
+  // The one host moves to the screen that opens it, so every list-and-detail screen shares the sheet.
+  const screen=activeScreen&&$('#view-'+activeScreen);
+  if(screen&&$('#sheet-host').parentElement!==screen)screen.append($('#sheet-host'));
   sh.querySelectorAll('[data-sheet-panel]').forEach(p=>{p.hidden=p.dataset.sheetPanel!==name});
   $('#sheet-title').textContent=title;
   sh.classList.remove('is-leaving');

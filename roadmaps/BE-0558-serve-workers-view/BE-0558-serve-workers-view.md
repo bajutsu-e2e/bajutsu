@@ -210,7 +210,8 @@ list in `docs/architecture.md` and its mirror name the new module and the new ro
 Log:
 
 - [#2803](https://github.com/bajutsu-e2e/bajutsu/pull/2803): shipped all four units. Workers is an entry of the Admin screen, where Orgs lives. A real worker
-  advertises more than a hundred tokens, so a group of more than eight starts folded.
+  advertises more than a hundred tokens, so the row summarizes platforms and devices, and a side panel shows the tokens: named axes, and a
+  name-by-route table for `cap:` and `setting:`.
 
 ## References
 

@@ -44,4 +44,29 @@ function cfgIsContainer(v){return v!==null&&typeof v==='object'}
 function cfgScalar(v){return v===null?'null':(typeof v==='string'?v:String(v))}
 function cfgScalarClass(v){return v===null?'nul':(typeof v==='boolean'?'bool':(typeof v==='number'?'num':'str'))}
 
-export {esc, FETCH_ERROR, isFetchError, failedJSON, GRADE_CLASS, GRADE_RANK, gradeSummary, DR_GRADE_CLASS, doctorFindings, cfgIsContainer, cfgScalar, cfgScalarClass};
+// A worker's routing tokens, sorted into what the Workers page draws (BE-0558). `cap:<route>:<name>`
+// and `setting:<route>:<name>` form a name-by-route matrix; every other token lists under the text
+// before its first colon, and one with no colon under `bare`. Maps, since a worker chooses the text.
+function parseCapabilities(tokens){
+  const axes=new Map(),bare=[],matrices={cap:new Map(),setting:new Map()};
+  for(const token of tokens){
+    const i=token.indexOf(':');
+    if(i<0){bare.push(token);continue}
+    const axis=token.slice(0,i),rest=token.slice(i+1),j=rest.indexOf(':');
+    if(Object.hasOwn(matrices,axis)&&j>0){
+      const name=rest.slice(j+1);
+      if(!matrices[axis].has(name))matrices[axis].set(name,new Set());
+      matrices[axis].get(name).add(rest.slice(0,j));
+    }else{
+      if(!axes.has(axis))axes.set(axis,[]);
+      axes.get(axis).push(rest);
+    }
+  }
+  const table=names=>({
+    routes:[...new Set([...names.values()].flatMap(routes=>[...routes]))].sort(),
+    rows:[...names].map(([name,routes])=>({name,routes:[...routes].sort()})).sort((a,b)=>a.name.localeCompare(b.name,'en')),
+  });
+  return {axes:[...axes],bare,cap:table(matrices.cap),setting:table(matrices.setting)};
+}
+
+export {parseCapabilities, esc, FETCH_ERROR, isFetchError, failedJSON, GRADE_CLASS, GRADE_RANK, gradeSummary, DR_GRADE_CLASS, doctorFindings, cfgIsContainer, cfgScalar, cfgScalarClass};

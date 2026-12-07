@@ -916,7 +916,7 @@
 <!-- ===== Detail sheet: a panel that slides in from the right edge over the content and closes again,
      so a detail view never changes the width of what is beneath it. One sheet serves every detail:
      serve.core.mjs openSheet(name, title) shows the `data-sheet-panel` named `name` and hides the rest.
-     Used by the loaded-config viewer and the server file browser. ===== -->
+     Used by the loaded-config viewer, the server file browser, and the worker detail. ===== -->
 <div class="bj-sheet-host" id="sheet-host">
 <aside class="bj-sheet" id="sheet" data-testid="sheet" aria-labelledby="sheet-title" hidden>
   <div class="bj-sheet-resize" id="sheet-resize" data-testid="sheet.resize" role="separator" aria-orientation="vertical" aria-label="Resize panel" tabindex="0" title="Drag to resize (double-click to reset)"></div>
@@ -936,6 +936,10 @@
       <div class="cfgtree" id="cfgviewtree" data-testid="config.view-tree"></div>
       <pre class="cfgview" id="cfgviewbody" data-testid="config.view-content" hidden></pre>
       <div class="gitsrchint">The config is shown verbatim. <code>${secrets.*}</code> placeholders are not resolved (they resolve from the server's environment at run time), but a secret written <b>literally</b> into the file would be shown as-is &mdash; keep secrets in <code>${secrets.*}</code> refs, not in the file.</div>
+    </div>
+    <!-- One worker's capabilities, drawn by serve.workers.mjs (BE-0558). -->
+    <div class="bj-sheet-panel" data-sheet-panel="worker" data-testid="workers.detail-panel" hidden>
+      <div class="workerdetail" id="workerdetail" data-testid="workers.detail"></div>
     </div>
     <!-- The server's file browser, confined to --root (BE-0108). -->
     <div class="bj-sheet-panel" data-sheet-panel="fsbrowse" data-testid="config.fs-panel" hidden>

@@ -59,10 +59,20 @@ def test_the_module_never_asks_where_the_list_is_unavailable(tmp_path: Path) -> 
 def test_the_module_escapes_what_a_worker_chose(tmp_path: Path) -> None:
     [module] = _fetch(tmp_path, "/serve.workers.mjs")
     row = _body(module, "workerRow")
-    for value in ("esc(w.id)", "leasedJobs.map(esc)"):
-        assert value in row
-    group = _body(module, "capabilityGroup")
-    assert "esc(axis)" in group and "esc(v)" in group
+    assert "esc(w.id)" in row and "esc(id)" in row
+    assert "esc(v)" in module.split("const chips")[1].split("\n")[0]
+    matrix = _body(module, "capabilityMatrix")
+    for value in ("esc(head)", "esc(r.label)", "esc(route)"):
+        assert value in matrix
+    assert "esc(w.capabilities.join" in _body(module, "workerDetail")
+
+
+def test_a_row_opens_the_shared_sheet(tmp_path: Path) -> None:
+    index, core, module = _fetch(tmp_path, "/", "/serve.core.mjs", "/serve.workers.mjs")
+    assert 'data-sheet-panel="worker"' in index
+    assert "openSheet('worker', id)" in _body(module, "openWorker")
+    # The sheet's host starts on Settings, so opening it from Admin has to move it there.
+    assert "screen.append($('#sheet-host'))" in _body(core, "openSheet")
 
 
 def test_the_empty_state_names_the_server_s_lease_timeout(tmp_path: Path) -> None:

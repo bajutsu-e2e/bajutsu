@@ -595,14 +595,23 @@ listed while its last poll is newer than the lease timeout. The server routes qu
 same rule. The entry appears for an admin on a database-backed deployment and nowhere else, because
 a worker belongs to no org and its capabilities name the machine that runs it.
 
-Each row has four columns:
+Each row summarizes one worker:
 
 | Column | Content |
 |---|---|
-| **Worker** | The worker id. |
-| **Capabilities** | The tokens that the worker advertises, grouped by the text before the first colon, such as `platform` or `device`. A group of more than eight tokens starts folded. |
-| **Last seen** | The age of the last poll or heartbeat, such as "4 s ago". |
+| **Worker** | The worker id, with its host operating system. |
+| **Runs on** | The platforms, then the device kinds and connected devices. |
 | **Jobs** | The ids of the jobs that the worker holds, or "idle". |
+| **Last seen** | The age of the last poll or heartbeat, such as "4 s ago". |
+
+Select a row, or its **Details** button, to open the worker in a panel at the right edge. The panel
+sorts every token that the worker advertises:
+
+- **Runs on**, **Machine**, and **Execution** name each axis, such as the platforms it drives, the
+  platforms it can build, and the config sources whose commands it may run.
+- **Step capabilities** and **Target settings** are tables with one row per name and one column per
+  route. A mark says that the worker serves that name on that route.
+- **Other** holds any axis the page does not know yet, and **All tokens** lists the raw strings.
 
 The list is fetched when the entry opens and again on the refresh button. The page does not poll, so
 it shows the time of the fetch beside the button. With no live worker, the page says that no worker
