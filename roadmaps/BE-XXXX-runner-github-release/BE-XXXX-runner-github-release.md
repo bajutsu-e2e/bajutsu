@@ -34,8 +34,8 @@ build whose input is the same.
 A Bajutsu package can already carry the iOS runner inside it
 ([BE-0292](../BE-0292-xcuitest-bundled-runner/BE-0292-xcuitest-bundled-runner.md)). The repository
 has no release workflow and no GitHub Release, so no such package reaches a user. The Android side is
-narrower still. Bajutsu looks for its two app files, in the Android Package Kit (APK) format, in one place. That
-place is the build output of a checkout.
+narrower still. Its two app files use the Android Package Kit (APK) format. Bajutsu looks for them in one place
+alone — the build output of a checkout.
 
 After this change, a merged runner change shows up as a new entry on the Releases page. A user can
 then run a scenario on either platform without building a runner.
@@ -71,7 +71,8 @@ not fall back to `uiautomator dump`. `BAJUTSU_ADB_RESIDENT=0` still turns the re
 
 The fast gate guards the number in two ways:
 
-- The constants in Python, Swift, and Kotlin must be equal.
+- The Python constant for iOS must equal the Swift one. The Python constant for Android must equal
+  the Kotlin one.
 - A test pins a hash of the iOS contract file, `openapi.yaml`. A contract edit then forces the author
   to decide whether the number rises.
 
@@ -137,8 +138,9 @@ an Android change merges next. The iOS hash still differs, so that run builds iO
 A manual `workflow_dispatch` on `main` takes the platforms to rebuild. It covers a toolchain upgrade
 that comes with no source change.
 
-The fast gate tests the script. One test also checks that the path filter matches the source lists in
-the script.
+The fast gate tests the script. One test checks that the path filter matches the source lists in the
+script. Another test derives the iOS list from `HASH_SOURCE_PATHS`. It adds `Package.resolved` and
+removes `BajutsuKit/Sources/BajutsuKit/`. The two definitions then cannot drift apart.
 
 ### Archives
 
