@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **In progress** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0563") |
-| Implementing PR | [#2795](https://github.com/bajutsu-e2e/bajutsu/pull/2795) (units 1, 2) |
+| Implementing PR | [#2795](https://github.com/bajutsu-e2e/bajutsu/pull/2795) (units 1, 2), [#2797](https://github.com/bajutsu-e2e/bajutsu/pull/2797) (units 3, 4, 5) |
 | Topic | CI / build infrastructure |
 <!-- /BE-METADATA -->
 
@@ -255,9 +255,9 @@ command that lifts the quarantine.
 
 - [x] Compatibility check on both platforms, with tests
 - [x] Config key `driver.runner.apkDir`, with tests
-- [ ] Archive targets for both platforms
-- [ ] `scripts/runner_release.py` and its fast-gate tests
-- [ ] Workflow: trigger, two build-and-verify jobs, and the release job
+- [x] Archive targets for both platforms
+- [x] `scripts/runner_release.py` and its fast-gate tests
+- [x] Workflow: trigger, two build-and-verify jobs, and the release job
 - [ ] Documentation in both languages, including the browser download check
 - [ ] First release confirmed on the Releases page
 
@@ -265,6 +265,9 @@ Log:
 
 - [#2795](https://github.com/bajutsu-e2e/bajutsu/pull/2795) — units 1 and 2: both runners state protocol number 1 in `GET /health`, and a run stops on any other
   answer. `driver.runner.apkDir` names a prebuilt Android runner.
+- [#2797](https://github.com/bajutsu-e2e/bajutsu/pull/2797) — units 3 to 5: one `make` target per platform builds an archive.
+  `scripts/runner_release.py` builds or copies each platform. `runner-release.yml` publishes both.
+  No release exists yet.
 
 ## References
 

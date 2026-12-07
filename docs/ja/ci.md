@@ -22,6 +22,7 @@
 | [`android-e2e.yml`](../../.github/workflows/android-e2e.yml) | Linux | 手動 + 全 PR + マージキュー（必須の `E2E (android)` チェック） |
 | [`devicefarm.yml`](../../.github/workflows/devicefarm.yml) | Linux（`android` のルート）、macOS（`ios-simulator` のルート） | **手動のみ**（`workflow_dispatch`） |
 | [`ai-smoke.yml`](../../.github/workflows/ai-smoke.yml) | Linux | **手動のみ**（`workflow_dispatch`） |
+| [`runner-release.yml`](../../.github/workflows/runner-release.yml) | macOS と Linux | 手動 + ランナーのソースに触れる `main` への push |
 
 ### `ci.yml`：Python のゲート
 
@@ -406,6 +407,27 @@ sheet/cover のフロー（`components`、`modals`）も、このレーンに限
 
 配線したのは、直接 Anthropic API アダプタのみです。Bedrock は稼働中の AWS ロールを、`ant` はサインイン済みの OAuth CLI シートを要します。いずれも現実的には CI の secret にできないためです。それらの `-m live` テストは、ローカルや手動でなら実行できます。
 
+### `runner-release.yml`：ビルド済みランナーのリリース
+
+この workflow は、デバイス上で動くビルド済みランナーを 1 つの GitHub Release で公開します（BE-0563）。ランナーのソースに触れる `main` への push で動きます。手動（`workflow_dispatch`）でも実行でき、`rebuild` の入力で指定したプラットフォームを強制的にビルドします。待機中の実行は、新しい実行に置き換わります。手動実行が push に置き換えられた場合は、もう一度実行してください。
+
+| ジョブ | マシン | 内容 |
+|---|---|---|
+| `ios` | macOS | XCUITest ランナーのビルドと検証、または前回分のコピー |
+| `android` | Linux | 常駐 UI Automator サーバのビルドと検証、または前回分のコピー |
+| `release` | Linux | manifest の書き出しとリリースの作成 |
+
+ビルドするかどうかは [`scripts/runner_release.py`](../../scripts/runner_release.py) が決めます。比較の対象は、ランナーのソースのハッシュとツールチェインのバージョンです。比較先は、最新の `runner-` リリースです。どちらのプラットフォームも変わっていなければ、リリースを作りません。
+
+ビルドしたジョブは自分のアーカイブを展開し、展開したランナーでシナリオを実行します。通らないプラットフォームがあれば、リリース全体が止まります。`contents: write` を持つのは `release` ジョブだけです。
+
+2 つのアーカイブは、手元でも再現できます。
+
+```bash
+make runner-archive-ios
+make runner-archive-android
+```
+
 ### マージを止める E2E チェックはどれか（BE-0279）
 
 各バックエンドのレーンは、常に結果を報告する集約ジョブを 1 つずつ持ちます。iOS は `E2E (iOS)`、Android は `E2E (android)`、web は `E2E (web)` です。この集約ジョブが、そのレーンの必須チェックになります。バックエンドごとに集約ジョブを分けると切り分けが保たれ、赤いチェックが壊れたバックエンドを名指しします。
@@ -479,6 +501,8 @@ GitHub が代わりに当てるデフォルトは 360 分だからです。そ�
 |---|---|
 | AWS Device Farm への投入 | 180 分 |
 | iOS のシナリオジョブ | 60 分 |
+| `runner-release` の iOS ジョブ | 60 分 |
+| `runner-release` の Android ジョブ | 45 分 |
 | Android の `smoke` の各シャード | 35 分 |
 | Android のその他のシナリオジョブ | 25 分 |
 | `claude-review` | 20 分 |
