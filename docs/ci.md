@@ -561,7 +561,8 @@ ride there.
     namespace draws a warning and has no effect. The passthrough thus cannot set or override any of
     Bajutsu's own variables. The `fault-injection` and `visual` jobs use it to set
     `PERFC_LOG_REPORTS_TO_STDERR=1`. That switch makes Thread Performance Checker print its
-    priority-inversion reports into the captured runner log. A follow-up step counts any report into
+    priority-inversion reports into the captured runner log. They also set
+    `PERFC_SUPPRESS_SYSTEM_REPORTS=0`, so reports attributed to system code print too. A follow-up step counts any report into
     the job summary and never fails the job
     ([BE-0362](../roadmaps/BE-0362-runner-http-queue-qos/BE-0362-runner-http-queue-qos.md)).
   - The stall capture triggers the moment the channel declares that the runner stopped mid-run. It
