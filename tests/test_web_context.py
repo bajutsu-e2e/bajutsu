@@ -13,7 +13,7 @@ from bajutsu.common.config import Effective, WebConfig, load_config, resolve
 from bajutsu.common.config.preconditions import resolve_preconditions
 from bajutsu.common.drivers.playwright import PlaywrightDriver, _Started
 from bajutsu.common.platform_lifecycle.environments.web import _resolved_context
-from bajutsu.common.runner.web_context_tokens import resolve_context_tokens
+from bajutsu.common.runner.web_context_tokens import context_hook_names, resolve_context_tokens
 from bajutsu.common.scenario import Scenario, load_scenarios
 from bajutsu.common.scenario.models.web_context import WebContext, WebCookie, merge_web_context
 
@@ -155,6 +155,17 @@ def test_tokens_resolve_into_copies_and_leave_the_originals() -> None:
 def test_no_bindings_returns_the_inputs_untouched() -> None:
     eff, sc = _eff(), _scenario()
     assert resolve_context_tokens(eff, sc, None) == (eff, sc)
+
+
+def test_context_hook_names_gathers_both_levels_and_drops_a_target_scope() -> None:
+    eff = _eff("{cookies: [{name: s, value: '${hooks.login.token}'}]}")
+    scoped = _scenario("context: {cookies: [{name: t, value: '${hooks.web:auth.sso.token}'}]}")
+    assert context_hook_names([eff], [scoped]) == {"login", "auth.sso"}
+
+
+def test_context_hook_names_is_empty_without_hook_tokens() -> None:
+    eff = _eff("{cookies: [{name: s, value: '${secrets.tok}'}]}")
+    assert context_hook_names([eff, _eff()], [_scenario()]) == frozenset()
 
 
 # --- storageState path ---
