@@ -6,7 +6,7 @@
   asks for a build or downloads the previous archive.
 - ``record``: after a build and its verification, writes the platform's manifest entry.
 - ``assemble``: the last job turns the two entries into the manifest, the notes, and the tag.
-- ``publish``: creates the release, unless the tag already exists.
+- ``publish``: creates the release, replacing one that already holds the tag.
 
 ``archive-name`` serves the ``make runner-archive-*`` targets.
 """
@@ -254,13 +254,14 @@ def release_notes(entries: dict[str, dict[str, Any]], built: dict[str, bool]) ->
 
 
 def publish(out: Path, tag: str, target: str, gh: Gh = _gh) -> None:
-    """Create the release, leaving a published one with this tag untouched."""
+    """Create the release, replacing one that already holds this tag.
+
+    `publish` runs only when a platform was built, and the tag names the commit alone. A repeat
+    on the same commit is therefore a forced or toolchain-driven rebuild whose manifest differs
+    from the published one, so it supersedes that release rather than leaving it stale.
+    """
     listed = json.loads(gh(["release", "list", "--limit", "100", "--json", "tagName,isDraft"]))
-    existing = [release for release in listed if release["tagName"] == tag]
-    if any(not release["isDraft"] for release in existing):
-        print(f"{tag} is already published; leaving it as it is")
-        return
-    if existing:
+    if any(release["tagName"] == tag for release in listed):
         # `release create` drafts, uploads, then publishes: an interrupted run leaves the draft.
         gh(["release", "delete", tag, "--yes"])
     assets = sorted(str(path) for path in (out / "assets").iterdir())
