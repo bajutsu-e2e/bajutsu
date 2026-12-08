@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0538") |
-| Implementing PR | [#2729](https://github.com/bajutsu-e2e/bajutsu/pull/2729) (units 1–6), [#2771](https://github.com/bajutsu-e2e/bajutsu/pull/2771) (units 7–8, partial unit 9) |
+| Implementing PR | [#2729](https://github.com/bajutsu-e2e/bajutsu/pull/2729) (units 1–6), [#2771](https://github.com/bajutsu-e2e/bajutsu/pull/2771) (units 7–8, partial unit 9), [#2832](https://github.com/bajutsu-e2e/bajutsu/pull/2832) (unit 9) |
 | Topic | Contributor workflow |
 | Related | [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md), [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md), [BE-0415](../BE-0415-driver-call-trace-per-scenario/BE-0415-driver-call-trace-per-scenario.md), [BE-0548](../BE-0548-android-on-device-key-text-entry/BE-0548-android-on-device-key-text-entry.md) |
 <!-- /BE-METADATA -->
