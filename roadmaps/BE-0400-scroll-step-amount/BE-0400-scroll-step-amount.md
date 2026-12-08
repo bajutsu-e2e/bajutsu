@@ -160,9 +160,9 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
 
 8. **Docs.**
 
-   Document `amount` in [`docs/scenarios.md`](../../docs/reference/scenario/index.md) and its Japanese mirror, beside `direction`, `within`, and `maxScrolls`. State its default and its unit, and cross-reference `swipe` and `drag` for the shared convention.
+   Document `amount` in [`docs/scenarios.md`](../../docs/reference/scenario/README.md) and its Japanese mirror, beside `direction`, `within`, and `maxScrolls`. State its default and its unit, and cross-reference `swipe` and `drag` for the shared convention.
 
-   Add `amount` to the `Scroll ::=` production in [`docs/dsl-grammar.md`](../../docs/reference/scenario/index.md) and its Japanese mirror too. That production enumerates the action's fields, so a reader taking it as the field list would otherwise conclude that `scroll` has no `amount`.
+   Add `amount` to the `Scroll ::=` production in [`docs/dsl-grammar.md`](../../docs/reference/scenario/README.md) and its Japanese mirror too. That production enumerates the action's fields, so a reader taking it as the field list would otherwise conclude that `scroll` has no `amount`.
 
    Document the practical ceiling from *The `amount` field* alongside the range. Record the realized-travel requirement in the driver conformance section of [`docs/architecture.md`](../../docs/internals/architecture.md) and its Japanese mirror, since it becomes part of the `Driver` contract.
 
@@ -304,4 +304,4 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
   the overshoot detection and the halving recovery whose floor this item makes reachable
 - [BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md) — the suite
   that turns a driver contract into a checked property
-- [`docs/scenarios.md`](../../docs/reference/scenario/index.md) — the `scroll` action's authoring documentation
+- [`docs/scenarios.md`](../../docs/reference/scenario/README.md) — the `scroll` action's authoring documentation

@@ -30,7 +30,7 @@ When the first new platform lands (Phase 1, Web), the same change updates four p
 - **[DESIGN §1](../../docs/concepts.md)**, "やること / やらないこと" (what we do / don't do): change iOS-Simulator-only to multi-platform. Move the "実機 / クラウドデバイスファーム" (physical device / cloud device farm) reasoning to where it remains relevant.
 - **[README](../../README.md) and [README.ja](../../README.md)**: the product one-liner and the core-principles section.
 - **[architecture status](../../docs/internals/architecture.md)**: register the new backend in the implementation-status table.
-- **Docs navigation**: both [`docs/README.md`](../../docs/README.md) and [`docs/ja/README.md`](../../docs/index.md).
+- **Docs navigation**: both [`docs/README.md`](../../docs/README.md) and [`docs/ja/README.md`](../../docs/README.md).
 
 ### Keep the prime directives intact
 

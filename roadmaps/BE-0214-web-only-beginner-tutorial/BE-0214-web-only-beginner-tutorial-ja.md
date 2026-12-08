@@ -95,7 +95,7 @@ Bajutsu 自身の中心的な主張は「プラットフォームは backend に
 
 - [#860](https://github.com/bajutsu-e2e/bajutsu/pull/860)：Web 版の導線を、新規の自己完結ページ（`docs/getting-started-web.md` と `docs/ja/` の
   対訳）として追加しました。Playwright backend に対して、インストール → シナリオ → 実行 → レポートの
-  同じループを、Mac なしで辿ります。`docs/overview.md`、`docs/index.md`、`README.md`（セットアップと
+  同じループを、Mac なしで辿ります。`docs/overview.md`、`docs/README.md`、`README.md`（セットアップと
   デモ）、iOS 版の `getting-started.md`、`mkdocs.yml` の nav から、英日の両方で導線を接続しました。
 
 ## 参考

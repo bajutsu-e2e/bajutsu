@@ -165,4 +165,4 @@ The `Agent` already proposes one action per turn, and the provenance is the natu
 - [DESIGN §2](../../docs/concepts.md), [CLAUDE.md](../../AGENTS.md) — AI authors, never judges; determinism first
 - [BE-0002 — AI authoring loop & evidence (M2)](../BE-0002-m2-ai-loop-and-evidence/BE-0002-m2-ai-loop-and-evidence.md) — where provenance was deferred
 - [recording.md](../../docs/guides/ai-authoring.md) — the `record` loop and the `Agent` abstraction
-- [scenarios.md](../../docs/reference/scenario/index.md), `bajutsu/scenario.py` — the scenario schema and load/dump path
+- [scenarios.md](../../docs/reference/scenario/README.md), `bajutsu/scenario.py` — the scenario schema and load/dump path

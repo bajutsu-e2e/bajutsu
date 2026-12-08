@@ -67,7 +67,7 @@ After this item ships, three differences appear:
 - The roadmap dashboard's bucket that used to read "Proposals" reads "Approved".
 
 The rename does not conflict with the "the code decides the Status" principle that
-[`docs/ai-development.md`](../../docs/contributing/index.md) states. That
+[`docs/ai-development.md`](../../docs/contributing/README.md) states. That
 principle's axis is whether an item's implementation exists, not whether the item has been
 reviewed. `Approved` is a new name for the same status (no implementation yet), not a new axis.
 
@@ -88,7 +88,7 @@ is in scope for this item's documentation updates too. A few other surfaces call
 `Proposal` the moment it is *accepted*:
 [`.apm/skills/implement-be/SKILL.md`](../../.apm/skills/implement-be/SKILL.md),
 [`docs/roadmap-workflow.md`](../../docs/contributing/roadmap-items.md), and
-[`docs/contributor-workflow-tutorial.md`](../../docs/contributing/index.md). This item's
+[`docs/contributor-workflow-tutorial.md`](../../docs/contributing/README.md). This item's
 own premise is that acceptance already happened at the two-approval merge. Those surfaces are
 thus reworded to say implementing an `Approved` item **starts** it, not that starting it
 accepts it (see *Detailed design*).
@@ -149,15 +149,15 @@ left untouched.
 The following pages enumerate `Status`'s possible values and are updated to list `Approved` in
 place of `Proposal`: [`CLAUDE.md`](../../AGENTS.md), [`roadmaps/README.md`](../../roadmaps/README.md)
 and its [`README-ja.md`](../../roadmaps/README-ja.md) mirror,
-[`docs/ai-development.md`](../../docs/contributing/index.md) and its
-[`docs/ja/ai-development.md`](../../docs/contributing/index.md) mirror,
+[`docs/ai-development.md`](../../docs/contributing/README.md) and its
+[`docs/ja/ai-development.md`](../../docs/contributing/README.md) mirror,
 [`docs/roadmap-workflow.md`](../../docs/contributing/roadmap-items.md) and its
 [`docs/ja/roadmap-workflow.md`](../../docs/contributing/roadmap-items.md) mirror — body prose, a diagram
 alt text, and a mermaid diagram node; only the node change needs `make docs-diagrams` afterward, to
 regenerate `docs/assets/diagrams/roadmap-workflow-cycle.svg` and
 `docs/ja/assets/diagrams/roadmap-workflow-cycle-ja.svg` from the edited fences —
-[`docs/contributor-workflow-tutorial.md`](../../docs/contributing/index.md) and its
-Japanese mirror, [`docs/overview.md`](../../docs/index.md) and its Japanese mirror,
+[`docs/contributor-workflow-tutorial.md`](../../docs/contributing/README.md) and its
+Japanese mirror, [`docs/overview.md`](../../docs/README.md) and its Japanese mirror,
 `docs/specs/roadmap-dashboard-pagination-and-quick-filters.md`,
 and the [`Makefile`](../../Makefile) help text for `new-roadmap-item` and `roadmap-status`.
 `docs/architecture.md` and `docs/developer-guide.md`, [`docs/recording.md`](../../docs/guides/ai-authoring.md),
@@ -357,7 +357,7 @@ Log:
   — merge-time id allocation is why a freshly scaffolded item reaches review still carrying the
   literal `BE-0443` placeholder, with whatever `Status` the scaffolder set — `Approved` by default,
   once this item ships (see *Motivation*).
-- [`docs/ai-development.md`](../../docs/contributing/index.md) — the
+- [`docs/ai-development.md`](../../docs/contributing/README.md) — the
   roadmap metadata rules and the "the code decides the Status" principle this item's *Motivation*
   addresses.
 - [`roadmaps/README.md`](../../roadmaps/README.md) — the status list this item updates.

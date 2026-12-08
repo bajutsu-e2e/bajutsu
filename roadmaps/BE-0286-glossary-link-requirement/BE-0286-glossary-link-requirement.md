@@ -110,7 +110,7 @@ An item that someone edits for other reasons is a natural place to apply the con
   `docs/glossary.md` and first stated the link-on-first-mention rule this proposal makes standing
 - [`docs/glossary.md`](../../docs/reference/glossary.md) · [`docs/ja/glossary.md`](../../docs/reference/glossary.md)
   — the page every link in this proposal points to
-- [`docs/ai-development.md`](../../docs/contributing/index.md) — *Documentation style* section this
+- [`docs/ai-development.md`](../../docs/contributing/README.md) — *Documentation style* section this
   proposal's convention is added to, next to the bilingual-docs and DESIGN.md-alignment norms
 - [BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment.md) — the
   DESIGN.md-alignment norm this proposal's enforcement status (review-time, not a CI gate) follows

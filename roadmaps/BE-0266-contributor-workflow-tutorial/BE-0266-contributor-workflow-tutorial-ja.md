@@ -18,7 +18,7 @@
 `ideation` から `implement-be` へ続くループを説明するページは、すでに 2 つあります。どちらも、手を動かして辿る形式の文書ではありません。
 
 - [`docs/roadmap-workflow.md`](../../docs/contributing/roadmap-items.md) は、ループが*何であるか*を説明します。
-- [`docs/ai-development.md`](../../docs/contributing/index.md) は、仕組みを詳細に説明します。BE-ID のライフサイクル、モデルの割り当て、`propose-and-build` を含む 3 つのスキルの関係です。
+- [`docs/ai-development.md`](../../docs/contributing/README.md) は、仕組みを詳細に説明します。BE-ID のライフサイクル、モデルの割り当て、`propose-and-build` を含む 3 つのスキルの関係です。
 
 初めてのコントリビュータが、`/ideation` の起票から提案の merge、`/implement-be` の実行から実装 PR の merge まで、一本の道筋で辿れるページは、今のところありません。[`docs/getting-started.md`](../../docs/start/quickstart.md) は、Bajutsu の実行について、そうした案内を一歩ずつ行っています。
 
@@ -96,7 +96,7 @@
   ワークフローに適用するチュートリアルの文体と構成
 - [`docs/roadmap-workflow.md`](../../docs/contributing/roadmap-items.md)：このチュートリアルが重複させず
   リンクする概念解説
-- [`docs/ai-development.md`](../../docs/contributing/index.md)：BE-ID の仕組み、モデルの割り当て、
+- [`docs/ai-development.md`](../../docs/contributing/README.md)：BE-ID の仕組み、モデルの割り当て、
   PR テンプレート、三つのスキルの関係など、このチュートリアルが重複させずリンクする詳細なルール
 - [`CONTRIBUTING.md`](../../CONTRIBUTING.md)：このチュートリアルへの導線元となる、人間のコント
   リビュータ向けの入口

@@ -2,11 +2,15 @@
 
 A worker is a process that leases queued jobs from the control plane. It runs them and uploads the results. Add a Mac worker for the iOS Simulator and a Linux container for web (Playwright) runs. The server never runs a job. A queue with no matching worker waits.
 
+Source: [`bajutsu/serve/cli/worker.py`](../../../bajutsu/serve/cli/worker.py), [`bajutsu/serve/operations/worker.py`](../../../bajutsu/serve/operations/worker.py).
+Also [`bajutsu/serve/capabilities.py`](../../../bajutsu/serve/capabilities.py). Also [`bajutsu/common/capability/worker_capability.py`](../../../bajutsu/common/capability/worker_capability.py). Also [`bajutsu/serve/server/db/`](../../../bajutsu/serve/server/db/), [`deploy/self-host/`](../../../deploy/self-host/).
+
 ## Prerequisites
 
 - A running server. See [the server deployment](server.md) or [single-machine hosting](single-machine.md).
 - The server's operator token (`BAJUTSU_SERVE_TOKEN`).
-- A worker reaches the server's URL alone. It needs no database or object-store credentials: uploads use presigned URLs the server signs.
+- A worker reaches the server's URL alone. It needs no database or object-store credentials.
+  Uploads use presigned URLs the server signs ([`worker.py`](../../../bajutsu/serve/cli/worker.py)).
 
 ## Add a Mac worker
 
@@ -22,7 +26,7 @@ A worker is a process that leases queued jobs from the control plane. It runs th
 
 3. Read the startup output. The worker prints `advertising capabilities:` and its workspace. The control plane leases a job to a worker that advertises every token the job needs.
 
-`--platform` takes a comma list from `ios`, `android`, and `web`. It defaults to `ios`. The worker stops at startup, with the reason, in two cases. Its driver cannot run on the machine. Or the `worker.yaml` omits the platform. The token travels in `BAJUTSU_TOKEN`, not in `argv`, so it stays out of the process list.
+`--platform` takes a comma list from `ios`, `android`, and `web`. It defaults to `ios` ([`worker.py`](../../../bajutsu/serve/cli/worker.py)). The worker stops at startup, with the reason, in two cases. Its driver cannot run on the machine. Or the `worker.yaml` omits the platform. The token travels in `BAJUTSU_TOKEN`, not in `argv`, so it stays out of the process list.
 
 ## Add a Linux web worker
 
@@ -33,7 +37,7 @@ cd deploy/self-host
 docker compose --profile web-worker up -d --build
 ```
 
-The `worker-web` service builds `worker-web.Dockerfile` and installs the `worker-web` extra and Chromium. It runs `bajutsu worker --platform web`. It reads `BAJUTSU_SERVER_URL` and `BAJUTSU_TOKEN` from the environment. The compose file sets them from `BAJUTSU_SERVE_TOKEN`, so set that in `.env`.
+The `worker-web` service builds [`worker-web.Dockerfile`](../../../deploy/self-host/worker-web.Dockerfile) and installs the `worker-web` extra and Chromium. It runs `bajutsu worker --platform web`. It reads `BAJUTSU_SERVER_URL` and `BAJUTSU_TOKEN` from the environment. The compose file sets them from `BAJUTSU_SERVE_TOKEN`, so set that in `.env` ([`docker-compose.yml`](../../../deploy/self-host/docker-compose.yml)).
 
 ## Worker options
 
@@ -50,11 +54,11 @@ The `worker-web` service builds `worker-web.Dockerfile` and installs the `worker
 | `--machine-id`, `--server-state-dir` | none | Join the server machine's identity. Only for a worker on the server's own machine. |
 | `--once` | none | Run one job spec from a JSON file with no server and exit with its exit code. |
 
-The full list is in the CLI docs: [the CLI reference](../../reference/generated/cli.md#bajutsu-worker). `--capabilities` and `BAJUTSU_WORKER_CAPABILITIES` still add tokens, but print a notice. Use `worker.yaml` instead.
+The option defaults come from [`worker.py`](../../../bajutsu/serve/cli/worker.py). The full list is in the CLI docs: [the CLI reference](../../reference/generated/cli.md#bajutsu-worker). `--capabilities` and `BAJUTSU_WORKER_CAPABILITIES` still add tokens, but print a notice. Use `worker.yaml` instead.
 
 ## The worker.yaml file
 
-`--worker-config <path>` names the one capability file in force. The worker does not search the working directory or read an environment variable. The shipped default is `bajutsu/common/capability/worker.yaml`. It sets `environment: local`, every driver, and builds for iOS and Android. An unknown key stops the load. No generated schema covers this file. The table lists the keys.
+`--worker-config <path>` names the one capability file in force. The worker does not search the working directory or read an environment variable. The shipped default is [`bajutsu/common/capability/worker.yaml`](../../../bajutsu/common/capability/worker.yaml). The loader is [`worker_capability.py`](../../../bajutsu/common/capability/worker_capability.py). It sets `environment: local`, every driver, and builds for iOS and Android. An unknown key stops the load. No generated schema covers this file. The table lists the keys.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
@@ -85,6 +89,7 @@ maxTargetsPerJob: 2
 ## How jobs are routed
 
 Every job carries the capability tokens it needs. A worker advertises a token set and leases the oldest queued job whose tokens it covers.
+See [`capabilities.py`](../../../bajutsu/serve/capabilities.py) and [`route_tokens.py`](../../../bajutsu/common/capability/route_tokens.py).
 
 | Token | Means |
 |---|---|
@@ -102,11 +107,13 @@ Every job carries the capability tokens it needs. A worker advertises a token se
 | `command-execution:<source>`, `named-execution:<source>`, `named-command:<name>` | What its command policy and installed scripts allow. |
 | `job:run-intent` | The worker resolves a fan-out job. |
 
-The worker refuses reserved prefixes in hand-written tokens. A forged token could pull a job onto a worker that cannot run it. A worker re-reads its connected real devices every 15 seconds. A plugged-in phone routes within that time.
+The worker refuses reserved prefixes in hand-written tokens. A forged token could pull a job onto a worker that cannot run it. A worker re-reads its connected real devices every 15 seconds. A plugged-in phone routes within that time ([`worker.py`](../../../bajutsu/serve/cli/worker.py)).
 
 The `bajutsu_unroutable_jobs` metric counts a queued job that no live worker can serve. The fix is a worker with the missing token. Check the startup output of each worker for what it advertises.
 
 ## Leases
+
+The server reads the variables in [`_functions.py`](../../../bajutsu/serve/server/db/_functions.py). The defaults live in [`sql_repository.py`](../../../bajutsu/serve/server/db/sql_repository.py).
 
 | Setting | Default | Variable on the server |
 |---|---|---|
@@ -122,6 +129,8 @@ The `bajutsu_unroutable_jobs` metric counts a queued job that no live worker can
 - A cancel reaches the worker as a flag on its next Heartbeat. See [cancel semantics](../web-ui.md#cancel-semantics).
 
 ## Evidence upload
+
+The endpoints live in [`worker_uploads.py`](../../../bajutsu/serve/operations/worker_uploads.py) and [`worker.py`](../../../bajutsu/serve/operations/worker.py).
 
 1. Before it posts the result, the worker asks `POST /api/worker/artifact-urls` for presigned URLs. It then uploads the run tree. An error here ends the job.
 2. The server holds the store credentials and fixes the key prefix per org. The server checks each worker-supplied file path, so a worker cannot write outside its job's prefix.

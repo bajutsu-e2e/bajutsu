@@ -41,7 +41,7 @@ private func coord(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
 この設計は、プライムディレクティブの範囲に収まります。
 
 - **決定性。** シナリオ内の座標は固定された数値なので、生成されるドラッグは再現できます。マッピングは純粋に構造的なままです。生成時に AI を参照せず、run／CI ゲートにも影響しません。
-- **可搬性。** 座標は `withNormalizedOffset` で、アプリウィンドウの左上を基準にします。Bajutsu がすでに用いている原点の取り方と同じです。そのため、生成されたテストは `run` と同じ意味で数値を読みます。座標形式は、引き続きドキュメント上の最終手段です（[scenarios](../../docs/reference/scenario/index.md)）。セレクタ形式が優先されるのは、レイアウトの変更に耐えるからです。
+- **可搬性。** 座標は `withNormalizedOffset` で、アプリウィンドウの左上を基準にします。Bajutsu がすでに用いている原点の取り方と同じです。そのため、生成されたテストは `run` と同じ意味で数値を読みます。座標形式は、引き続きドキュメント上の最終手段です（[scenarios](../../docs/reference/scenario/README.md)）。セレクタ形式が優先されるのは、レイアウトの変更に耐えるからです。
 - **アプリ非依存。** アプリごとの設定は導入しません。出力されるヘルパは、既存の `el`、`byLabel`、`matchingId` のヘルパと同様に、アプリをまたいで同一です。
 
 `// TODO` フォールバック自体は残ります。本当に未対応の構文は、引き続きここで捕捉します（[BE-0026](../BE-0026-shrink-unsupported-syntax/BE-0026-shrink-unsupported-syntax-ja.md) を参照）。本提案が取り除くのは、その集合のうち座標 swipe だけです。

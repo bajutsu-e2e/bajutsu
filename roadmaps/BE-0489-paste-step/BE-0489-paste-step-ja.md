@@ -106,4 +106,4 @@ iOS では、ドライバーは何にも触れる前に、「Paste」ラベル�
 - [BE-0265 — テキスト編集ステップ](../BE-0265-text-editing-steps/BE-0265-text-editing-steps-ja.md)：`select`、`clear`、`delete`、`copy`。このステップは形と capability をこれらと共有します。
 - [BE-0052 — デバイスの状態](../BE-0052-device-state-timezone-clipboard-shake/BE-0052-device-state-timezone-clipboard-shake-ja.md)：`setClipboard` と `clipboard` アサーション。
 - [BE-0369 — 貼り付け同意ダイアログ](../BE-0369-ios-paste-consent-prompt-choice/BE-0369-ios-paste-consent-prompt-choice-ja.md)：編集メニューからの貼り付けで出ることがある iOS のダイアログ。`paste` のシステムアラートの指定で応答します。
-- [`docs/ja/scenarios.md`](../../docs/reference/scenario/index.md)：ステップのリファレンス。
+- [`docs/ja/scenarios.md`](../../docs/reference/scenario/README.md)：ステップのリファレンス。

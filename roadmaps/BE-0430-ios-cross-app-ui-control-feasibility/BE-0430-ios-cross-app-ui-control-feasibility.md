@@ -109,7 +109,7 @@ already-installed app. The rule is not a mere recommendation.
 
 On exit, the driver activates back to whichever app was active before the block. Exit happens when
 the block's last step completes or when a step inside it fails. This mirrors the enter and leave
-contract of [`web: { within, steps }`](../../docs/reference/scenario/index.md) (BE-0037) rather than inventing a
+contract of [`web: { within, steps }`](../../docs/reference/scenario/README.md) (BE-0037) rather than inventing a
 second contract.
 
 Nesting an `app:` block inside another follows the same stack discipline that the spike exercised by

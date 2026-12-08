@@ -88,6 +88,6 @@ The bot's token cannot push to a fork's branch or create refs in this repo. Both
 ## References
 
 - [BE-0043 — Conflict-resistant file flow](../BE-0043-conflict-resistant-file-flow/BE-0043-conflict-resistant-file-flow.md): the sibling that this item extends from files to ids (self-healing hooks, generated indexes, merge drivers).
-- [CLAUDE.md](../../AGENTS.md) and [docs/ai-development.md](../../docs/contributing/index.md): the roadmap ID rules and the allocation and repair flow that this item hardens.
+- [CLAUDE.md](../../AGENTS.md) and [docs/ai-development.md](../../docs/contributing/README.md): the roadmap ID rules and the allocation and repair flow that this item hardens.
 - [`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py) (allocation) and [`tests/test_allocate_roadmap_ids.py`](../../tests/test_allocate_roadmap_ids.py). The claims ledger (`scripts/be_claims.sh`) and the open-PR tiebreaker input (`scripts/open_pr_be_map.sh`) were removed when the reservation layer was retired (see *Progress*).
 - [`.github/workflows/roadmap-id.yml`](../../.github/workflows/roadmap-id.yml): the merge-time allocator. The `roadmap-id-repair` and `roadmap-claims-gc` workflows were removed with the reservation layer.

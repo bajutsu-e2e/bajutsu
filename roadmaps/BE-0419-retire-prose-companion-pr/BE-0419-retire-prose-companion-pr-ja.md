@@ -90,8 +90,8 @@ push として、修正が届きます。
   そのうえで `make skills` を実行し、デプロイ先の `.claude/skills/claude-review/SKILL.md` を同期します。
 - [`CLAUDE.md`](../../AGENTS.md) から、「言い回しだけの指摘は companion PR として届く」という箇条書きを
   削除します。
-- [`docs/ai-development.md`](../../docs/contributing/index.md) と、その対訳である
-  [`docs/ja/ai-development.md`](../../docs/contributing/index.md) からは、「文章表現だけの指摘に対する
+- [`docs/ai-development.md`](../../docs/contributing/README.md) と、その対訳である
+  [`docs/ja/ai-development.md`](../../docs/contributing/README.md) からは、「文章表現だけの指摘に対する
   companion PR（BE-0343）」の節を削除します。代わりに、自動レビューの説明のすぐそばに短い段落を
   置きます。段落の内容は、言い回しだけの指摘も、ほかの指摘と同じく、同じ pull request への通常の push で
   直す、というものです。

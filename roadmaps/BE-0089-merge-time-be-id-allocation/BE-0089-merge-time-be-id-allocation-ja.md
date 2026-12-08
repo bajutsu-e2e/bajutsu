@@ -312,7 +312,7 @@ BE-0061、
   プレースホルダを無視するゲートテストです。
 - [`CLAUDE.md`](../../AGENTS.md) ·
   [`roadmaps/README.md`](../README.md) ·
-  [`docs/ai-development.md`](../../docs/contributing/index.md)：番号を PR オープン時ではなくマージ後の
+  [`docs/ai-development.md`](../../docs/contributing/README.md)：番号を PR オープン時ではなくマージ後の
   `main` で採番し、BE 作成 PR のタイトルに `[BE-NNNN]` 接頭辞を付けない（接頭辞ルールは、採番済みの項目を
   実装する PR には残る）よう更新する作成ルールです。
 - GitHub ドキュメント（*Automatically merging a pull request*（auto-merge）と *Managing a merge queue*）：

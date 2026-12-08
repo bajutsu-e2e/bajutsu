@@ -197,7 +197,7 @@ This stays within the prime directives:
 
 ## References
 
-- [scenarios.md — `swipe`](../../docs/reference/scenario/index.md)
+- [scenarios.md — `swipe`](../../docs/reference/scenario/README.md)
 - [drivers.md](../../docs/internals/drivers.md)
 - [BE-0025 — Coordinate swipe generation](../BE-0025-coordinate-swipe-generation/BE-0025-coordinate-swipe-generation.md)
 - Companion item: **web-device-mode-emulation** (introduces the desktop/mobile browser mode this

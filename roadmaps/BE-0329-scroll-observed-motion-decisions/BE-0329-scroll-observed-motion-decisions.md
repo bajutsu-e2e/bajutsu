@@ -202,7 +202,7 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
 
 9. **Docs.**
 
-   Document in [`docs/scenarios.md`](../../docs/reference/scenario/index.md) and its Japanese mirror what `scroll` reports when the action cannot observe the motion of the region. An author reading the failure then does not read it as a claim that the list ended. Record the overlap requirement in the driver conformance section of [`docs/architecture.md`](../../docs/internals/architecture.md) and its Japanese mirror, since the requirement becomes part of the `Driver` contract.
+   Document in [`docs/scenarios.md`](../../docs/reference/scenario/README.md) and its Japanese mirror what `scroll` reports when the action cannot observe the motion of the region. An author reading the failure then does not read it as a claim that the list ended. Record the overlap requirement in the driver conformance section of [`docs/architecture.md`](../../docs/internals/architecture.md) and its Japanese mirror, since the requirement becomes part of the `Driver` contract.
 
 ### Prime directives preserved
 
@@ -298,7 +298,7 @@ Log:
 - [`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base) — the `Driver` interface, `ViewportProvider`, and the frame helpers the tests use
 - [`bajutsu/drivers/adb.py`](../../bajutsu/common/drivers/adb) — the Android backend whose clipped frames and read lag surfaced both defects
 - [`tests/driver_conformance.py`](../../tests/driver_conformance.py) — the shared scroll cases the overlap check joins
-- [`docs/scenarios.md`](../../docs/reference/scenario/index.md) — the `scroll` action's authoring documentation
+- [`docs/scenarios.md`](../../docs/reference/scenario/README.md) — the `scroll` action's authoring documentation
 - [BE-0326](../BE-0326-scroll-to-element/BE-0326-scroll-to-element.md) — the `scroll` action this item repairs
 - [BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md) — the suite that turns a driver contract into a checked property
 - [BE-0259](../BE-0259-assert-query-snapshot-reuse/BE-0259-assert-query-snapshot-reuse.md) — queried-tree reuse, which the new tests keep

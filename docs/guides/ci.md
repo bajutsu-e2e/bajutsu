@@ -2,12 +2,18 @@
 
 Run your scenarios on every pull request, keep the evidence, and let the exit code gate the merge. This page gives a minimal GitHub Actions workflow for web and for the iOS Simulator. It then covers the composite actions, artifacts, and scenario selection.
 
+Source: [`post-evidence`](../../.github/actions/post-evidence/) and [`bajutsu-e2e`](../../.github/actions/bajutsu-e2e/).
+Also [`bajutsu/run/cli.py`](../../bajutsu/run/cli.py) and [`actions.py`](../../bajutsu/common/github/actions.py).
+Also [`bajutsu/analysis/cli/impact.py`](../../bajutsu/analysis/cli/impact.py), [`bajutsu/common/report/`](../../bajutsu/common/report/).
+
 ## What CI needs
 
 - A config and scenarios in your repository ([onboard your app](../start/onboard-your-app.md)).
 - Bajutsu installed on the runner. Clone it and sync with `uv`, as in the workflows below.
 - Your app running when `run` starts. Start it in an earlier step, or declare `hooks.beforeRun` on the target ([config hooks](../reference/config-hooks.md)).
 - No API key. `run` never calls a model ([concepts](../concepts.md)).
+
+The codes are in the [command reference](../reference/cli.md#exit-codes).
 
 | Exit code | Meaning |
 |---|---|
@@ -85,14 +91,16 @@ Point `targets.myapp.subject.path` at the built `.app`. Pin each `uses:` to a co
 
 ## Parallelism and selection
 
+The flags are in [`bajutsu run`](../reference/generated/cli.md#bajutsu-run).
+
 | Flag | Effect |
 |---|---|
-| `--tag a,b` and `--exclude a,b` | Run or skip scenarios that carry any of these tags. Nothing selected exits 2 |
+| `--tag a,b` and `--exclude a,b` | Run or skip scenarios that carry any of these tags. Nothing selected exits 2 ([`run/cli.py`](../../bajutsu/run/cli.py)) |
 | `--scenario <file>` | Run only these files. Repeat it for several. They share one warm runner |
 | `--workers N` | Run scenarios on N devices or browser contexts at once |
 | `--udid <id>` | Pick the Simulator. The default is `booted` |
 
-To skip scenarios a change cannot affect, run `bajutsu impact` first. It reads the diff and lists the steps that reference a touched id, screen, or endpoint. The result is advisory, and the exit code is 0 whatever it finds.
+To skip scenarios a change cannot affect, run `bajutsu impact` first. It reads the diff and lists the steps that reference a touched id, screen, or endpoint. The result is advisory, and the exit code is 0 whatever it finds ([`impact.py`](../../bajutsu/analysis/cli/impact.py)).
 
 ```bash
 bajutsu impact --target web --config bajutsu.config.yaml --range origin/main...HEAD --json > impact.json
@@ -107,14 +115,14 @@ Run the full suite when `complete` is `false`, because some changed file mapped 
 - Upload `runs/` with `if: always()`. It holds `report.html`, `junit.xml`, `ctrf.json`, and the evidence ([outputs](../reference/outputs.md)).
 - `--zip` writes one file for upload ([reports](reports.md#feed-ci-and-share)).
 - Feed `runs/*/junit.xml` to any JUnit reporter. A failing scenario is a failing test case.
-- Inside Actions, `run` prints an `::error` annotation per scenario that did not pass. It also adds a result table to the job summary.
+- Inside Actions, `run` prints an `::error` annotation per scenario that did not pass. It also adds a result table to the job summary ([`actions.py`](../../bajutsu/common/github/actions.py)).
 - Read the report as in [reports](reports.md).
 
 ## Composite actions
 
 The two actions below live under `.github/actions/` in the Bajutsu repository. Reference them as `bajutsu-e2e/bajutsu/.github/actions/<name>@<ref>`.
 
-**`post-evidence`** posts one sticky comment on the pull request. It lists each scenario that did not pass, with the step and the reason. It also links the uploaded evidence. It installs no Bajutsu and never changes the job result.
+**[`post-evidence`](../../.github/actions/post-evidence/action.yml)** posts one sticky comment on the pull request. It lists each scenario that did not pass, with the step and the reason. It also links the uploaded evidence. It installs no Bajutsu and never changes the job result.
 
 | Input | Default | Meaning |
 |---|---|---|
@@ -127,9 +135,9 @@ The two actions below live under `.github/actions/` in the Bajutsu repository. R
 | `comment-key` | `<workflow>-<job>` | Key of the sticky comment. A matrix job must add its matrix values |
 | `max-failures` | `10` | Scenarios that did not pass, listed in full |
 
-It has one output, `artifact-url`. The remaining inputs are in `.github/actions/post-evidence/action.yml`.
+It has one output, `artifact-url`. The remaining inputs are in [`action.yml`](../../.github/actions/post-evidence/action.yml).
 
-**`bajutsu-e2e`** runs scenarios on an already booted Simulator with XCUITest and uploads `runs/`. It runs `uv sync --no-dev` in the workspace and refers to sibling actions by workspace path. Use it when the Bajutsu repository is the workspace root and in no other layout. In your own repository, call `bajutsu run` as above.
+**[`bajutsu-e2e`](../../.github/actions/bajutsu-e2e/action.yml)** runs scenarios on an already booted Simulator with XCUITest and uploads `runs/`. It runs `uv sync --no-dev` in the workspace and refers to sibling actions by workspace path. Use it when the Bajutsu repository is the workspace root and in no other layout. In your own repository, call `bajutsu run` as above.
 
 | Input | Default | Meaning |
 |---|---|---|

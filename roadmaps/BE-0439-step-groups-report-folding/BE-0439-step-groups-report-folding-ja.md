@@ -386,5 +386,5 @@ JavaScriptは `bajutsu/templates/report.js` に足します。`toggleAll` の定
 - [BE-0030 — Parameterized shared steps](../BE-0030-parameterized-shared-steps/BE-0030-parameterized-shared-steps-ja.md)、
   [BE-0422 — Inline, scenario-local components](../BE-0422-inline-scenario-components/BE-0422-inline-scenario-components-ja.md)：
   `group` があえて再利用しない `use:` / `components:` の仕組み
-- [docs/scenarios.md](../../docs/reference/scenario/index.md)、
+- [docs/scenarios.md](../../docs/reference/scenario/README.md)、
   [docs/reporting.md](../../docs/reference/outputs.md)：この項目が更新するドキュメント

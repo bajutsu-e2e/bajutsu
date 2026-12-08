@@ -48,7 +48,7 @@ Bajutsu には、プラットフォームごとの実機または実環境の E2
 
    週次の `idb-monitor.yml` の golden は残します。その目的は、*最新の* `idb_companion` に対して走らせるという前方視点のものであり、PR ごとのジョブは、その目的を置き換えないからです。
 
-3. **プラットフォームごとの E2E ジョブ構成の規約を書き出します。** この規約は、smoke、golden、visual、conformance、codegen、gestures、fallback のうち、各プラットフォームの実機または実環境ワークフローが、どれを備えるかを記録します。備えない場合は、その理由も記録します。たとえば Web には golden と visual のジョブがなく、Android にはまだ conformance のジョブがありません（単位 4 を参照）。規約は、[`docs/ai-development.md`](../../docs/contributing/index.md)（英語版と `docs/ja/` の対訳）に記載します。将来のバックエンド（`CLAUDE.md` にあるとおり、次に予定されている 4 つ目は Flutter です）は、3 つのファイルから逆算する代わりに、書き出された形に合わせられます。
+3. **プラットフォームごとの E2E ジョブ構成の規約を書き出します。** この規約は、smoke、golden、visual、conformance、codegen、gestures、fallback のうち、各プラットフォームの実機または実環境ワークフローが、どれを備えるかを記録します。備えない場合は、その理由も記録します。たとえば Web には golden と visual のジョブがなく、Android にはまだ conformance のジョブがありません（単位 4 を参照）。規約は、[`docs/ai-development.md`](../../docs/contributing/README.md)（英語版と `docs/ja/` の対訳）に記載します。将来のバックエンド（`CLAUDE.md` にあるとおり、次に予定されている 4 つ目は Flutter です）は、3 つのファイルから逆算する代わりに、書き出された形に合わせられます。
 
 4. **スコープ外とし、フォローアップ項目として切り出します。** Android には、実機上でのドライバ conformance ジョブがありません。`test_driver_conformance_ondevice.py` や `test_driver_conformance_web.py` に対応する adb 版が存在しません。これは実在するカバレッジの欠落です。ただし、新しい conformance スイートを書くことは、ワークフローの再構成ではなくテスト作成の作業なので、この項目のスコープには含めません。
 

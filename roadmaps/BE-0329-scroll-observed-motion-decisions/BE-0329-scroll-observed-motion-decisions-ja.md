@@ -338,7 +338,7 @@ driver conformance suite
 
 9. **ドキュメント**
 
-   [`docs/scenarios.md`](../../docs/reference/scenario/index.md) とその日本語版に、領域の動きを観測できなかったときに
+   [`docs/scenarios.md`](../../docs/reference/scenario/README.md) とその日本語版に、領域の動きを観測できなかったときに
    `scroll` が何を報告するのかを書き、失敗を読んだ作成者がリストが終わったという主張と読まないように
    します。重なりの要求は、[`docs/architecture.md`](../../docs/internals/architecture.md) とその日本語版の driver
    conformance の節に記録します。これが `Driver` の契約の一部になるからです。
@@ -469,7 +469,7 @@ driver conformance suite
 - [`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base)：`Driver` インタフェース、`ViewportProvider`、判定が使う frame のヘルパです。
 - [`bajutsu/drivers/adb.py`](../../bajutsu/common/drivers/adb)：切り取られた frame と読み取り遅延で 2 つの欠陥を露出させた Android バックエンドです。
 - [`tests/driver_conformance.py`](../../tests/driver_conformance.py)：重なりの検査が加わる共有のスクロールケースです。
-- [`docs/scenarios.md`](../../docs/reference/scenario/index.md)：`scroll` アクションの作成者向けドキュメントです。
+- [`docs/scenarios.md`](../../docs/reference/scenario/README.md)：`scroll` アクションの作成者向けドキュメントです。
 - [BE-0326](../BE-0326-scroll-to-element/BE-0326-scroll-to-element-ja.md)：本項目が修理する `scroll` アクションです。
 - [BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md)：driver の契約を検査可能な性質に変える suite です。
 - [BE-0259](../BE-0259-assert-query-snapshot-reuse/BE-0259-assert-query-snapshot-reuse-ja.md)：新しい判定も保つ、取得済みツリーの再利用です。

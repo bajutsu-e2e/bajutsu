@@ -30,7 +30,7 @@
 シナリオ文法の参照資料を一度も開いたことのない開発者は、5 つの文書を同時に頭に置かなければなりません。
 
 - [`configuration.md`](../../docs/reference/config.md) は、config の形を扱います。
-- [`scenarios.md`](../../docs/reference/scenario/index.md) と [`dsl-grammar.md`](../../docs/reference/scenario/index.md) は、ステップ構文を扱います。
+- [`scenarios.md`](../../docs/reference/scenario/README.md) と [`dsl-grammar.md`](../../docs/reference/scenario/README.md) は、ステップ構文を扱います。
 - [`selectors.md`](../../docs/reference/scenario/selectors.md) は、どのセレクタ種別が安定しているかを扱います。
 - [`glossary.md`](../../docs/reference/glossary.md) は、他の 4 つの文書が前提とする用語を扱います。
 
@@ -147,7 +147,7 @@
 ## 参考
 
 - [`docs/configuration.md`](../../docs/reference/config.md)：ターゲットのオンボーディングと識別子の命名規約です。
-- [`docs/scenarios.md`](../../docs/reference/scenario/index.md) と [`docs/dsl-grammar.md`](../../docs/reference/scenario/index.md)：このスキルがドラフトの拠り所とする文法です。
+- [`docs/scenarios.md`](../../docs/reference/scenario/README.md) と [`docs/dsl-grammar.md`](../../docs/reference/scenario/README.md)：このスキルがドラフトの拠り所とする文法です。
 - [`docs/selectors.md`](../../docs/reference/scenario/selectors.md)：安定度のはしごです。
 - [`docs/glossary.md`](../../docs/reference/glossary.md)：他の 4 つの同梱文書が前提とする用語です。
 - [`docs/ai-boundary.md`](../../docs/concepts.md)：Claude 不要と Claude を使う経路の分離です。

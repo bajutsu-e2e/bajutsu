@@ -276,7 +276,7 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
 
 7. **Docs and fixture.**
 
-   Document `scroll` in [`docs/scenarios.md`](../../docs/reference/scenario/index.md) and its ja mirror.
+   Document `scroll` in [`docs/scenarios.md`](../../docs/reference/scenario/README.md) and its ja mirror.
    Place it next to `swipe` and `drag`.
    Guide when to use `scroll` (reveal a target).
    Guide when to use `swipe` (a fixed gesture).

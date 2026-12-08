@@ -48,7 +48,7 @@ without an LLM, so the gate stays deterministic and the flow stays reviewable.
 ## Detailed design
 
 Two new steps produce a value into the existing `${vars.*}` namespace
-([scenarios](../../docs/reference/scenario/index.md)). A later `type` / `assert` step then
+([scenarios](../../docs/reference/scenario/README.md)). A later `type` / `assert` step then
 consumes the value deterministically:
 
 ```yaml
@@ -190,4 +190,4 @@ exception, exactly as `http` is tested.
 ## References
 
 Split out of the [BE-0036 HTTP utility step](../BE-0036-utility-steps/BE-0036-utility-steps.md).
-[scenarios.md](../../docs/reference/scenario/index.md)
+[scenarios.md](../../docs/reference/scenario/README.md)

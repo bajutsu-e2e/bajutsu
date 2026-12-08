@@ -354,7 +354,7 @@ targets:
   # Not a showcase app port: it points at demos/web's own static demo app (its stable data-testid
   # ids, unrelated to the horse catalog), reused here purely as a second, independently driven
   # client for a multi-target scenario (BE-0428) pairing a native target with a web one — the
-  # pairing docs/reference/scenario/index.md's `targets` section illustrates. `make -C demos/showcase
+  # pairing docs/reference/scenario/README.md's `targets` section illustrates. `make -C demos/showcase
   # e2e-multi-target-web` serves it on its own port (distinct from demos/web's own e2e, so the two
   # never collide if run back to back).
   web:

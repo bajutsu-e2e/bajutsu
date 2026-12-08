@@ -4,6 +4,11 @@ This tutorial writes a small scenario against the demo web app. You lint it, run
 the report. You then break one assertion on purpose, read the error, and fix it. Finish the
 [quickstart](quickstart.md) first so the web backend is available.
 
+Source: [`bajutsu/run/cli.py`](../../bajutsu/run/cli.py), [`bajutsu/common/lint.py`](../../bajutsu/common/lint.py).
+Also [`bajutsu/analysis/trace.py`](../../bajutsu/analysis/trace.py), [`bajutsu/common/report/`](../../bajutsu/common/report/).
+Also [`bajutsu/common/drivers/playwright/`](../../bajutsu/common/drivers/playwright/).
+Also [`bajutsu/common/scenario/`](../../bajutsu/common/scenario/).
+
 ## Steps
 
 1. Serve the demo app in a second terminal. Leave it running.
@@ -31,9 +36,9 @@ the report. You then break one assertion on purpose, read the error, and fix it.
     ```
 
     Each `id` is the `data-testid` of an element in the app. The `wait` blocks until the
-    home screen exists, with no fixed pause. See [selectors](../reference/scenario/selectors.md).
+    home screen exists, with no fixed pause ([waits](../reference/scenario/waits.md)). See [selectors](../reference/scenario/selectors.md).
 
-3. Lint it. Lint reads the file and runs nothing.
+3. Lint it. [`lint`](../../bajutsu/common/lint.py) reads the file and runs nothing.
 
     ```bash
     uv run bajutsu lint demos/web/scenarios/my-first.yaml
@@ -57,7 +62,7 @@ the report. You then break one assertion on purpose, read the error, and fix it.
 
 5. Open `runs/<run-id>/report.html` in a browser. The run id is in the `PASS` line.
    The run directory holds one folder per scenario, here `00-my-first/`.
-   Each folder has a `stepN/` folder per step.
+   Each folder has a `stepN/` folder per step ([directory tree](../reference/outputs.md#directory-tree)).
 
 6. Break the assertion. Change `equals: "1"` to `equals: "2"` and run step 4 again.
 
@@ -65,9 +70,9 @@ the report. You then break one assertion on purpose, read the error, and fix it.
     FAIL  /path/to/bajutsu/runs/20261208-124207/manifest.json
     ```
 
-    The exit code is 1. The deterministic runner judged the run, and no model took part.
+    The exit code is 1 ([exit codes](../reference/outputs.md#exit-codes)). The deterministic runner judged the run, and no model took part.
 
-7. Read the error as a timeline. Pass the run directory from the `FAIL` line.
+7. Read the error as a timeline with [`trace`](../../bajutsu/analysis/trace.py). Pass the run directory from the `FAIL` line.
 
     ```bash
     uv run bajutsu trace runs/<run-id>
@@ -89,8 +94,8 @@ the report. You then break one assertion on purpose, read the error, and fix it.
     The steps all passed, and the one assertion shows the expected and the actual value.
 
 8. Look at the evidence. `runs/<run-id>/00-my-first/step5/` holds `before.png`, `after.png`, and
-   `elements.json` for the last step. `after.png` shows the page when the runner judged the assertion.
-   `result.json` in the scenario folder records every step. See
+   `elements.json` for the last step. `after.png` shows the page when the runner judged the assertion ([evidence files](../reference/outputs.md#evidence-files)).
+   `result.json` in the scenario folder records every step ([directory tree](../reference/outputs.md#directory-tree)). See
    [evidence](../guides/evidence.md) and [outputs](../reference/outputs.md).
 
 9. Fix it. Change `equals: "2"` back to `equals: "1"` and run step 4 again. The line starts with

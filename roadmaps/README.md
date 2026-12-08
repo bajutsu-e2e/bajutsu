@@ -30,7 +30,7 @@
 ## Adding a roadmap item — BE IDs
 
 Every roadmap item lives under `roadmaps/`. The single source of truth for the full procedure is
-[`docs/ai-development.md`](../docs/contributing/index.md). The procedure covers
+[`docs/ai-development.md`](../docs/contributing/README.md). The procedure covers
 the directory layout, ID allocation, both language files, and the format.
 
 Once an item exists, its `Status` field alone decides where the item shows up on the

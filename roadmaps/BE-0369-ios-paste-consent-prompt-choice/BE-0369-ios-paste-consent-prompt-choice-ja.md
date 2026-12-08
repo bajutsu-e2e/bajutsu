@@ -123,8 +123,8 @@ BE-0320 が Simulator のシステム言語を固定しているのは、`handle
 
    実機の Simulator がすでに起動しているあいだに、同じセッションは、「他のアプリからのペースト」という設定(後述の「検討した代替案」を参照)を、アプリの外から事前に設定できるかどうかも、コストをかけずに確かめるべきです。たとえば、対象アプリの identifier に対する `defaults write` で試せます。もし事前に設定できるとわかった場合は、その旨を報告してください。そうしなければ、この項目が防止策を退けた判断が、検証されないまま残ります。
 4. **ドキュメント。** ユニット3が文言を確認した時点で、`notifications`、`tracking` と並べて `paste` を、次の2箇所に追加します。
-   - [`docs/scenarios.md`](../../docs/reference/scenario/index.md) の「テキストではなく意図で指定する」節。
-   - [`docs/dsl-grammar.md`](../../docs/reference/scenario/index.md) の `handleSystemAlert` の生成規則。このフィールドを `prompt: notifications|tracking` と書き出しています。
+   - [`docs/scenarios.md`](../../docs/reference/scenario/README.md) の「テキストではなく意図で指定する」節。
+   - [`docs/dsl-grammar.md`](../../docs/reference/scenario/README.md) の `handleSystemAlert` の生成規則。このフィールドを `prompt: notifications|tracking` と書き出しています。
 
    両方の日本語訳も、あわせて更新します。`make check` は、この生成規則をモデルと突き合わせません。`scenarios.md` だけを対象にすると、`paste` を黙って省いたまま、スキーマが受け付けないかのように読めるリファレンスが残ります。
 

@@ -141,5 +141,5 @@ tool loading a directory's `AGENTS.md` on its own.
 | Change the code and need the layers, contracts, or where a change starts | [`docs/internals/architecture.md`](docs/internals/architecture.md) |
 | Change the runner, a step, an assertion, or a wait | [`docs/internals/run-pipeline.md`](docs/internals/run-pipeline.md) |
 | Change a driver or a backend | [`docs/internals/drivers.md`](docs/internals/drivers.md) |
-| Change the scenario DSL or need its exact semantics | [`docs/reference/scenario/index.md`](docs/reference/scenario/index.md) |
+| Change the scenario DSL or need its exact semantics | [`docs/reference/scenario/README.md`](docs/reference/scenario/README.md) |
 | Change the config schema or the CLI | [`docs/reference/config.md`](docs/reference/config.md), [`docs/reference/cli.md`](docs/reference/cli.md) |

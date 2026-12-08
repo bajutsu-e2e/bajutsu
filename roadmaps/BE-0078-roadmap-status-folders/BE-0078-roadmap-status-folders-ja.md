@@ -77,7 +77,7 @@
 - 9 つの実装中項目の組（`状態` の値、両言語）
 - [`tests/test_roadmap_format.py`](../../tests/test_roadmap_format.py) の `STATUS_PAIR`
 - [`scripts/build_roadmap_index.py`](../../scripts/build_roadmap_index.py) の `status_display` 写像。索引はすでに中間の状態を「In progress」/「実装中」と表示しているので、変わるのは生のキーです。
-- 状態の集合を列挙している散文（[`CLAUDE.md`](../../AGENTS.md)、[`docs/ai-development.md`](../../docs/contributing/index.md)、両言語の README 索引ページ）
+- 状態の集合を列挙している散文（[`CLAUDE.md`](../../AGENTS.md)、[`docs/ai-development.md`](../../docs/contributing/README.md)、両言語の README 索引ページ）
 
 ### `状態` を唯一の根拠とし、`トラック` を退役させる
 
@@ -154,7 +154,7 @@
 
 - [`CLAUDE.md`](../../AGENTS.md)：本項目が改める、ロードマップの状態とフォルダの規則です。
 - [`roadmaps/README.md`](../README-ja.md)：4 つになる 2 フォルダモデルの、散文による説明です。
-- [`docs/ai-development.md`](../../docs/contributing/index.md)：コントリビュータガイドの「状態 → トラック」表と、「ディレクトリを移す」ライフサイクルの散文です。どちらも本項目が更新します。
+- [`docs/ai-development.md`](../../docs/contributing/README.md)：コントリビュータガイドの「状態 → トラック」表と、「ディレクトリを移す」ライフサイクルの散文です。どちらも本項目が更新します。
 - [`scripts/build_roadmap_index.py`](../../scripts/build_roadmap_index.py)、`scripts/promote_roadmap_items.py`、[`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py)：2 フォルダ前提をハードコードしている 3 つのスクリプトと、それを守る `tests/test_roadmap_format.py` / `tests/test_roadmap_index.py` / `tests/test_promote_roadmap_items.py` です。
 - [BE-0074：BE 項目テンプレートの標準化](../BE-0074-be-template-standardization/BE-0074-be-template-standardization-ja.md)：本項目が改める `状態` の語彙とメタデータの形（`トラック` を含む）を固定した項目です。
 - [BE-0043：衝突に強いファイルフロー](../BE-0043-conflict-resistant-file-flow/BE-0043-conflict-resistant-file-flow-ja.md)、[BE-0061：衝突しない BE-ID 採番](../BE-0061-be-id-allocation-hardening/BE-0061-be-id-allocation-hardening-ja.md)：「構造に不変条件を担わせる」やり方を、本項目が継ぐコントリビューターワークフローの兄弟項目です。

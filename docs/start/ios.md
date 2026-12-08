@@ -4,17 +4,20 @@ This page lists the extra prerequisites and commands to run the showcase app on 
 It needs macOS. The iOS backend drives the app through an XCUITest runner. The steps build the
 app and the runner before the run. The web path in the [quickstart](quickstart.md) needs none of this.
 
+Source: [`demos/showcase/Makefile`](../../demos/showcase/Makefile), [`Makefile`](../../Makefile), [`bajutsu/common/drivers/xcuitest/`](../../bajutsu/common/drivers/xcuitest/), [`bajutsu/run/cli.py`](../../bajutsu/run/cli.py).
+Also [`demos/showcase/showcase.config.yaml`](../../demos/showcase/showcase.config.yaml), [`bajutsu/cli/commands/skill.py`](../../bajutsu/cli/commands/skill.py).
+
 ## Prerequisites
 
 - macOS with Xcode, which provides `xcodebuild` and `xcrun`.
 - [XcodeGen](https://github.com/yonaskolb/XcodeGen), which generates the showcase `.xcodeproj`.
-- [uv](https://docs.astral.sh/uv/), as in the quickstart. The iOS backend needs no pip extra.
-- A booted iOS Simulator. The demo Makefile reads the booted device from `xcrun simctl list devices booted`.
+- [uv](https://docs.astral.sh/uv/), as in the quickstart. The iOS backend needs no pip extra ([`pyproject.toml`](../../pyproject.toml)).
+- A booted iOS Simulator. The demo Makefile reads the booted device from `xcrun simctl list devices booted` ([`SIM`](../../demos/showcase/Makefile)).
 
 ## Steps
 
 1. Install the tools. `make deps` installs what the iOS backend needs. It then runs
-   `brew bundle` for XcodeGen when Homebrew is present.
+   `brew bundle` for XcodeGen when Homebrew is present ([`deps`](../../Makefile)).
 
     ```bash
     make deps
@@ -22,13 +25,13 @@ app and the runner before the run. The web path in the [quickstart](quickstart.m
     ```
 
 2. Boot a Simulator and leave it running.
-3. Build the XCUITest runner. One app-agnostic runner can drive any installed app.
+3. Build the XCUITest runner ([`runner-build`](../../demos/showcase/Makefile)). One app-agnostic runner can drive any installed app.
 
     ```bash
     make -C demos/showcase runner-build
     ```
 
-4. Build the showcase app. The SwiftUI build lands where the `showcase-swiftui` target's
+4. Build the showcase app. The SwiftUI build lands where the [`showcase-swiftui`](../../demos/showcase/showcase.config.yaml) target's
    `subject.path` expects it.
 
     ```bash
@@ -36,14 +39,14 @@ app and the runner before the run. The web path in the [quickstart](quickstart.m
     ```
 
 5. Run the showcase scenarios on the booted Simulator. This target builds the app and the runner
-   first, so steps 3 and 4 are optional.
+   first ([`run-swiftui`](../../demos/showcase/Makefile)), so steps 3 and 4 are optional.
 
     ```bash
     make -C demos/showcase run-swiftui
     ```
 
     It ends with the same `PASS  <path>/runs/<run-id>/manifest.json` line as the web run, and
-    `FAIL` with exit code 1 on an error.
+    `FAIL` with exit code 1 on an error ([exit codes](../reference/outputs.md#exit-codes)).
 
 6. Run one scenario directly. Always pass the showcase config.
 
@@ -53,7 +56,7 @@ app and the runner before the run. The web path in the [quickstart](quickstart.m
       --config demos/showcase/showcase.config.yaml
     ```
 
-7. Grade the app's accessibility identifiers. The Makefile runs it on the identified app and on
+7. Grade the app's accessibility identifiers. The [Makefile](../../demos/showcase/Makefile) runs it on the identified app and on
    the build with no identifiers. See [onboard your app](onboard-your-app.md#read-the-doctor-score).
 
     ```bash
@@ -61,6 +64,8 @@ app and the runner before the run. The web path in the [quickstart](quickstart.m
     ```
 
 ## Variants
+
+Each target lives in the [showcase Makefile](../../demos/showcase/Makefile).
 
 | Make target | Runs |
 |---|---|
@@ -77,7 +82,7 @@ app and the runner before the run. The web path in the [quickstart](quickstart.m
 uv run bajutsu skill install   # writes .claude/skills/bajutsu-scenario-author/
 ```
 
-The skill reads each `accessibilityIdentifier` value in the Swift source. It drafts from those identifiers alone.
+The [skill](../../bajutsu/scenario_author_skill/SKILL.md) reads each `accessibilityIdentifier` value in the Swift source. It drafts from those identifiers alone.
 When a goal needs an element with no identifier, it reports the one to add. It never guesses a selector.
 It then checks the draft with four commands that need no device.
 They are `lint`, `audit`, `trace --explain`, and `doctor --capabilities-only`.

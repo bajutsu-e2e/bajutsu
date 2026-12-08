@@ -30,7 +30,7 @@ A new `bajutsu skill install` command copies the package into a target project. 
 A developer new to the grammar must hold five documents in mind at once.
 
 - [`configuration.md`](../../docs/reference/config.md) covers the config shape.
-- [`scenarios.md`](../../docs/reference/scenario/index.md) and [`dsl-grammar.md`](../../docs/reference/scenario/index.md) cover step syntax.
+- [`scenarios.md`](../../docs/reference/scenario/README.md) and [`dsl-grammar.md`](../../docs/reference/scenario/README.md) cover step syntax.
 - [`selectors.md`](../../docs/reference/scenario/selectors.md) covers which selector kind stays stable.
 - [`glossary.md`](../../docs/reference/glossary.md) covers the vocabulary that the other four documents assume.
 
@@ -148,8 +148,8 @@ Log:
 
 - [`docs/configuration.md`](../../docs/reference/config.md) — onboarding a target, and the identifier
   naming convention.
-- [`docs/scenarios.md`](../../docs/reference/scenario/index.md) and
-  [`docs/dsl-grammar.md`](../../docs/reference/scenario/index.md) — the grammar this skill drafts against.
+- [`docs/scenarios.md`](../../docs/reference/scenario/README.md) and
+  [`docs/dsl-grammar.md`](../../docs/reference/scenario/README.md) — the grammar this skill drafts against.
 - [`docs/selectors.md`](../../docs/reference/scenario/selectors.md) — the stability ladder.
 - [`docs/glossary.md`](../../docs/reference/glossary.md) — the vocabulary the other four bundled documents
   assume.

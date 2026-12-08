@@ -2,7 +2,8 @@
 
 The `wait` step blocks on a condition: an element, the network, or a settled screen. The `sleep` step is the one fixed pause, capped and justified. This page covers every wait form, its timeout, and what each does when the timeout passes.
 
-Source: [`bajutsu/common/orchestrator/waits/`](../../../bajutsu/common/orchestrator/waits), [`bajutsu/common/scenario/models/assertions/wait.py`](../../../bajutsu/common/scenario/models/assertions/wait.py)
+Source: [`bajutsu/common/orchestrator/waits/`](../../../bajutsu/common/orchestrator/waits/), [`bajutsu/common/scenario/models/assertions/wait.py`](../../../bajutsu/common/scenario/models/assertions/wait.py).
+Also [`render_settle.py`](../../../bajutsu/common/scenario/models/render_settle.py), [`cycle_settle.py`](../../../bajutsu/common/scenario/models/cycle_settle.py), [`sleep.py`](../../../bajutsu/common/scenario/models/actions/sleep.py), [`audit`](../../../bajutsu/analysis/audit/_functions.py).
 
 The generator writes the field tables: [Wait](../generated/scenario-steps.md#wait) and [Sleep](../generated/scenario-steps.md#sleep). Rationale for condition waits is in [concepts](../../concepts.md).
 
@@ -19,11 +20,13 @@ The generator writes the field tables: [Wait](../generated/scenario-steps.md#wai
 | `until` | form below | Wait until the condition holds. |
 | `timeout` | number, required | Seconds to wait. There is no default. |
 
-Write one of `for` and `until`. A wait with both, or with neither, fails to load.
+Write one of `for` and `until`. A wait with both, or with neither, fails to load ([`wait.py`](../../../bajutsu/common/scenario/models/assertions/wait.py)).
 
-A wait returns at the first poll where its condition holds. A large `timeout` never slows a passing run.
+A wait returns at the first poll where its condition holds ([`waits/_functions.py`](../../../bajutsu/common/orchestrator/waits/_functions.py)). A large `timeout` never slows a passing run.
 
 ## Forms
+
+The messages come from [`waits/_functions.py`](../../../bajutsu/common/orchestrator/waits/_functions.py) and [`render_settle.py`](../../../bajutsu/common/orchestrator/waits/render_settle.py).
 
 | Form | Holds when | On timeout |
 |---|---|---|
@@ -34,30 +37,30 @@ A wait returns at the first poll where its condition holds. A large `timeout` ne
 | `until: settled` | The screen has stopped changing, or only repeats states it has shown. | The step passes and proceeds. |
 | `until: renderSettled` | The rendered pixels changed, then stopped changing or only repeated states. | Step fails: `wait timeout: renderSettled (Ns)` plus the area still changing and the states seen. |
 
-`for` and `gone` accept a `css` selector on the web. `for` does not require a unique match, so `for: { idMatches: "row.*" }` is valid.
+`for` and `gone` accept a `css` selector on the web. `for` does not require a unique match, so `for: { idMatches: "row.*" }` is valid ([`wait.py`](../../../bajutsu/common/scenario/models/assertions/wait.py)).
 
 ### `until: request`
 
-The matcher is the `request` assertion matcher, and it needs the run's network collector to be on. `count` is a lower bound here. See [network](network.md) for the matcher fields and the collector.
+The matcher is the `request` assertion matcher, and it needs the run's network collector to be on. `count` is a lower bound here. See [network](network.md) for the matcher fields and the collector ([`wait_request.py`](../../../bajutsu/common/scenario/models/assertions/wait_request.py)).
 
 ### `until: settled`
 
 `settled` is a best-effort stabilization, never a verdict. It ends when any of these holds:
 
 - Two consecutive reads return the same tree and at least one element has an identifier. An empty or id-less tree is never settled.
-- The app reported a screen transition during the wait, then none for 0.3 s.
+- The app reported a screen transition during the wait, then none for 0.3 s (`_TRANSITION_QUIESCENCE`).
 - The screen repeats trees it has shown ([a repeating screen](#a-repeating-screen)).
 
-Reaching `timeout` passes the step. The determinism audit lists `settled` and `screenChanged` as loose conditions.
+Reaching `timeout` passes the step. The determinism audit lists `settled` and `screenChanged` as loose conditions ([`audit`](../../../bajutsu/analysis/audit/_functions.py)).
 
 ### `until: renderSettled`
 
-`renderSettled` compares captured pixels, not the element tree. It needs the `renderGrid` capability: iOS Simulator and Android. A scenario that uses it on another backend stops at preflight.
+`renderSettled` compares captured pixels, not the element tree. It needs the `renderGrid` capability ([`capability_preflight.py`](../../../bajutsu/common/capability/capability_preflight.py)): iOS Simulator and Android. A scenario that uses it on another backend stops at preflight.
 
 1. **Onset.** A change of `onsetArea`, a transition report, or `onsetTimeout` ends it.
 2. **Quiet.** The changed area stays below `quietArea` for `quietWindow` seconds, over `minSamples` comparisons.
 
-The thresholds come from the target's `renderSettle` key in the config. A step cannot override them.
+The thresholds come from the target's `renderSettle` key in the config ([`RenderSettle`](../../../bajutsu/common/scenario/models/render_settle.py)). A step cannot override them.
 
 | `renderSettle` key | Default | Meaning |
 |---|---|---|
@@ -71,7 +74,8 @@ The thresholds come from the target's `renderSettle` key in the config. A step c
 | `regionOnsetArea` | `0.01` | The `scroll` step's onset threshold, as a fraction of the scrolled region. |
 | `regionQuietArea` | `0.01` | The `scroll` step's quiet threshold, as a fraction of the scrolled region. |
 
-`renderSettled` reads no element tree, so the alert guard and `interrupts` do not run during it.
+`renderSettled` reads no element tree ([source](../../../bajutsu/common/orchestrator/waits/render_settle.py)).
+So the alert guard and `interrupts` do not run during it.
 
 A timeout reason also lists the states seen:
 
@@ -89,7 +93,7 @@ A blinking banner or a stepped pulse never stops changing, yet the screen is at 
 - No new state has arrived for `window` seconds.
 - The screen has moved back to an already seen state at least `minRecurrences` times since then.
 
-A transition or a progress bar keeps producing new states, so neither passes this way. The values come from the target's [`cycleSettle`](../config-settle.md#cyclesettle) key.
+A transition or a progress bar keeps producing new states, so neither passes this way. The values come from the target's [`cycleSettle`](../config-settle.md#cyclesettle) key ([`recurrence.py`](../../../bajutsu/common/orchestrator/waits/recurrence.py)).
 
 Settled means at rest, not loaded. A spinner repeats its states, so both waits report it as settled. To reach the content behind a spinner, wait for that content with `for`. `settled` reads element trees. When its reads beat the blink, two unchanged reads end the wait first.
 
@@ -97,13 +101,13 @@ These skip it: the adb driver's own settle, the transition signal path, and `scr
 
 ## Timeout floor
 
-The environment variable `BAJUTSU_MIN_WAIT_TIMEOUT` sets a floor in seconds. Each wait then uses the larger of its own `timeout` and the floor. It lets a slow environment give every wait more time without editing scenarios.
+The environment variable `BAJUTSU_MIN_WAIT_TIMEOUT` ([`diagnostics.py`](../../../bajutsu/common/diagnostics.py)) sets a floor in seconds. Each wait then uses the larger of its own `timeout` and the floor. It lets a slow environment give every wait more time without editing scenarios.
 
 ## Interaction with interrupts
 
 [Interrupts](interrupts.md) clear a blocking screen during `for`, `screenChanged`, and `settled` waits.
 A `for` or `screenChanged` wait stops when the tree stays collapsed past `frozenScreenTimeout`.
-The stop message is `wait stopped: ...`.
+The stop message is `wait stopped: ...` ([`waits/_functions.py`](../../../bajutsu/common/orchestrator/waits/_functions.py)).
 
 ## `sleep`
 
@@ -118,7 +122,7 @@ The stop message is `wait stopped: ...`.
 | `seconds` | number, required | Greater than 0 and at most `30`. Must be a number: `"2"` and `true` fail. |
 | `reason` | string, required | Must not be blank. |
 
-- A `seconds` above 30 fails to load and points at `wait`.
+- A `seconds` above 30 fails to load and points at `wait` ([`sleep.py`](../../../bajutsu/common/scenario/models/actions/sleep.py)).
 - The report shows the `reason`.
 - The determinism audit lists each sleep as a `fixed-sleep` finding. More than 10 s of total sleep stops the scenario grading Stable.
-- A cancelled run interrupts a sleep within 0.25 s.
+- A cancelled run interrupts a sleep within 0.25 s ([`loop/_functions.py`](../../../bajutsu/common/orchestrator/loop/_functions.py)).

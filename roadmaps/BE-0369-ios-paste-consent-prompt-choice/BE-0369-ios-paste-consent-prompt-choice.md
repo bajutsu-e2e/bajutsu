@@ -220,9 +220,9 @@ BE-0052's `setClipboard` triggers the alert like a genuine cross-app paste.
    of a preventive mechanism stays unexamined.
 4. **Docs.** Add `paste` beside `notifications` and `tracking` in two places, once unit 3 confirms the
    labels:
-   - [`docs/scenarios.md`](../../docs/reference/scenario/index.md)'s "Naming the
+   - [`docs/scenarios.md`](../../docs/reference/scenario/README.md)'s "Naming the
      intent instead of the text" section.
-   - [`docs/dsl-grammar.md`](../../docs/reference/scenario/index.md)'s `handleSystemAlert` production, which spells
+   - [`docs/dsl-grammar.md`](../../docs/reference/scenario/README.md)'s `handleSystemAlert` production, which spells
      the field out as `prompt: notifications|tracking`.
 
    Update both files' Japanese mirrors as well. Nothing in `make check` pins that grammar against the

@@ -165,4 +165,4 @@ DESIGN は、「由来を `# from:` コメントか sidecar として残す」�
 - [DESIGN §2](../../docs/concepts.md)、[CLAUDE.md](../../AGENTS.md) — AI は著者であって判定者ではない / 決定性優先
 - [BE-0002 — AI authoring loop & evidence (M2)](../BE-0002-m2-ai-loop-and-evidence/BE-0002-m2-ai-loop-and-evidence-ja.md) — 来歴が先送りされた箇所
 - [recording.md](../../docs/guides/ai-authoring.md) — `record` ループと `Agent` 抽象
-- [scenarios.md](../../docs/reference/scenario/index.md)、`bajutsu/scenario.py` — シナリオスキーマと load/dump 経路
+- [scenarios.md](../../docs/reference/scenario/README.md)、`bajutsu/scenario.py` — シナリオスキーマと load/dump 経路

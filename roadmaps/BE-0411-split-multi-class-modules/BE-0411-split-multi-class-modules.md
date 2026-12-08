@@ -318,4 +318,4 @@ Log:
 
 - [BE-0385 — Coverage floor continuous ratchet](../BE-0385-coverage-floor-continuous-ratchet/BE-0385-coverage-floor-continuous-ratchet.md) — defines `coverage-floors.json`, the per-file mechanism this item's final step regenerates.
 - [BE-0065 — Docstring standard / API reference](../BE-0065-docstring-standard-api-reference/BE-0065-docstring-standard-api-reference.md) — defines the `DOCSTRING_PATHS` migration this item's batches must keep pointing at real paths.
-- [`docs/ai-development.md`](../../docs/contributing/index.md) — the roadmap-item format this proposal follows.
+- [`docs/ai-development.md`](../../docs/contributing/README.md) — the roadmap-item format this proposal follows.

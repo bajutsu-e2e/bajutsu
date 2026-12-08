@@ -105,7 +105,7 @@ Readers treat a run without these keys as an older run, as they do for BE-0506. 
 
 ### Why the version URL shares the origin of the site
 
-A request from the runner to a configured URL is not new. The [`http` step](../../docs/reference/scenario/index.md) already sends requests from the runner. The browser already visits `subject.url`.
+A request from the runner to a configured URL is not new. The [`http` step](../../docs/reference/scenario/README.md) already sends requests from the runner. The browser already visits `subject.url`.
 
 The same-origin rule guarantees that `from: url` adds no reach that the run does not already have. The browser already loads the origin of `subject.url`. The run already records that content as evidence. A version fetched from the same origin exposes nothing new.
 

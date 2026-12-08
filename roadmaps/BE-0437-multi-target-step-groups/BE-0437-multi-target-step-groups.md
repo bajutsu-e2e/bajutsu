@@ -51,7 +51,7 @@ BE-0428 already built all four; this item reuses them unmodified.
 
 Once a scenario declares two or more `targets`, every step must set its own `target`. This includes
 an `if`, `forEach`, `web`, or `app` wrapper, not just a leaf action
-([`docs/scenarios.md:1191-1193`](../../docs/reference/scenario/index.md)). `_check_target_requirements` enforces
+([`docs/scenarios.md:1191-1193`](../../docs/reference/scenario/README.md)). `_check_target_requirements` enforces
 the rule
 ([`bajutsu/common/scenario/models/scenario/_targets.py`](../../bajutsu/common/scenario/models/scenario/_targets.py)).
 
@@ -130,7 +130,7 @@ Every step nested directly inside a target group's own `steps` list must omit `t
 kind of step it is: a leaf action, an `if`, a `forEach`, or a `web`/`app` block. The group already
 fixed the target. BE-0428 already uses this same shape for a step nested inside `web:` or `app:`,
 which must also omit `target` because the enclosing block already resolved one
-([`docs/scenarios.md:1222-1225`](../../docs/reference/scenario/index.md)). A target group extends that omit-inside
+([`docs/scenarios.md:1222-1225`](../../docs/reference/scenario/README.md)). A target group extends that omit-inside
 rule to its own children, rather than inventing a second rule.
 
 A child that sets its own `target` anyway is a load-time error, not a silent override. An override
@@ -150,7 +150,7 @@ keep omitting `target` under the existing BE-0428 rule, unrelated to the group.
 
 A target group is refused outright inside a `web:` or `app:` block's own nested steps. Inside one of
 those blocks, every step already runs against the one target the block itself resolved
-([`docs/scenarios.md:1222-1225`](../../docs/reference/scenario/index.md)). A target group there would either repeat
+([`docs/scenarios.md:1222-1225`](../../docs/reference/scenario/README.md)). A target group there would either repeat
 that same target for no purpose or claim a different one that no driver has open. `if:` and
 `forEach:` carry no such restriction. Nesting a target group inside their `then`, `else`, or body is
 ordinary, since each is an ordinary step list like any other.
@@ -200,7 +200,7 @@ way.
 This ordering also means every existing target rule keeps applying to a group's children, with no
 new code. A `use:` step nested inside a group hits BE-0428's existing refusal of `use:` under two or
 more declared targets once expanded and stamped, the same way a hand-written one would
-([`docs/scenarios.md`](../../docs/reference/scenario/index.md), the *Limits* section).
+([`docs/scenarios.md`](../../docs/reference/scenario/README.md), the *Limits* section).
 
 A group used under a scenario that declares zero or one target hits the existing checks too, on each
 of its stamped children: "target is set but the scenario declares no targets", or "target does not
@@ -219,7 +219,7 @@ changes what they generate, so they keep emitting the flat, per-step `target:` f
 
 ### Docs
 
-[`docs/scenarios.md`](../../docs/reference/scenario/index.md)'s `targets` / `target` section gains the
+[`docs/scenarios.md`](../../docs/reference/scenario/README.md)'s `targets` / `target` section gains the
 target-group syntax, its nesting and omission rules, and a worked example. BE-0428's own second
 example fits best, rewritten as two groups instead of ten repeated lines, to show the saving
 directly. Its `docs/ja/` mirror gets the same addition.
@@ -294,7 +294,7 @@ Log:
 
 ## References
 
-- [`docs/scenarios.md`](../../docs/reference/scenario/index.md) — the scenario file format this item extends.
+- [`docs/scenarios.md`](../../docs/reference/scenario/README.md) — the scenario file format this item extends.
 - [`bajutsu/common/scenario/models/scenario/_targets.py`](../../bajutsu/common/scenario/models/scenario/_targets.py)
   — BE-0428's target-routing rule. This item reuses it unmodified, once expansion runs first.
 - [`bajutsu/common/scenario/expand.py`](../../bajutsu/common/scenario/expand.py) — the existing

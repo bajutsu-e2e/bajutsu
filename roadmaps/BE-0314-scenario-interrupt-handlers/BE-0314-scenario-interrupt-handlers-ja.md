@@ -73,7 +73,7 @@ scenario:
 
 各エントリは、2つの部分からなります。
 
-- `condition`：`if` がすでに使っているアサーション DSL の条件です（[アサーション DSL](../../docs/reference/scenario/index.md) の `exists` や `value` など）。
+- `condition`：`if` がすでに使っているアサーション DSL の条件です（[アサーション DSL](../../docs/reference/scenario/README.md) の `exists` や `value` など）。
 - `steps`：条件が一致したときに実行する手順です。
 
 config レベルの `interrupts` は、アプリ全体の既定です。シナリオ側の `interrupts` は、そこへ追加されます。評価は config 側のエントリが先です。この構造は、`dismissAlerts` が config 側の既定をシナリオ側の値の下に重ねているのと同じです。エントリの `steps` は、`if` の `then`/`else` と同様、シナリオ本体と同じ `vars.*` を共有します。
@@ -97,7 +97,7 @@ config レベルの `interrupts` は、アプリ全体の既定です。シナ�
    エントリの `steps` は、通常、割り込み画面を解消します。`condition` は真から偽に変わります。この通常のケースでは、再開後にそのまま普段どおり進行します。
 4. **再入回数の上限。** あるエントリの `steps` を実行しても、その `condition` が実際には解消されない場合があります。例は、セレクタの誤りと、同じ画面が再描画され続ける場合です。このとき、実行全体が無限ループに陥ってはなりません。同一エントリが1つのステップの解決の中で連続して発火できる回数に、小さな固定上限を設けます。上限に達したら、元のステップの通常の結果（成功、失敗、タイムアウト）にフォールバックします。この上限は、BE-0269 の `_GUARD_MAX_ATTEMPTS` / `_GUARD_COOLDOWN` と同じ形を踏襲します。設定を誤った条件は、実行を止まらせずに、そのステップを明確に失敗させます。
 5. **codegen。** 「このシナリオ全体を通じて、機会をとらえて条件をチェックし続ける」という挙動に対応する、ネイティブな XCUITest、Espresso、Playwright の構文はありません。フィールド名と各 `condition` を明記した、ラベル付きの `// TODO` を出力します。この出力は、[BE-0026](../BE-0026-shrink-unsupported-syntax/BE-0026-shrink-unsupported-syntax-ja.md) と BE-0276 が、アプリレベルの対応物を持たないフィールドに対してすでに行っているのと同じ形です。
-6. **ドキュメントとフィクスチャ。** [`docs/ja/scenarios.md`](../../docs/reference/scenario/index.md) とその英語版に、`dismissAlerts` や `permissions` と並べて `interrupts` を記載します。どの仕組みを使うべきかを対比する表を添えます。
+6. **ドキュメントとフィクスチャ。** [`docs/ja/scenarios.md`](../../docs/reference/scenario/README.md) とその英語版に、`dismissAlerts` や `permissions` と並べて `interrupts` を記載します。どの仕組みを使うべきかを対比する表を添えます。
 
    - `if`：出現地点が既知の場合。
    - `interrupts`：出現地点が読めず、ツリーから見える場合。

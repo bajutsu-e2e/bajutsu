@@ -18,7 +18,7 @@
 Two existing pages describe the `ideation` → `implement-be` loop, and neither is a walkthrough.
 
 - [`docs/roadmap-workflow.md`](../../docs/contributing/roadmap-items.md) explains *what* the loop is.
-- [`docs/ai-development.md`](../../docs/contributing/index.md) explains the mechanics in full: the
+- [`docs/ai-development.md`](../../docs/contributing/README.md) explains the mechanics in full: the
   BE-ID lifecycle, model tiering, and the three-skill triangle that includes `propose-and-build`.
 
 No single page puts a first-time contributor's hands on the keyboard and walks `/ideation` → merged
@@ -150,7 +150,7 @@ human or agent, per this project's working agreement.
   step-by-step structure this proposal follows for the contribution workflow
 - [`docs/roadmap-workflow.md`](../../docs/contributing/roadmap-items.md) — the conceptual overview this
   tutorial links to rather than duplicates
-- [`docs/ai-development.md`](../../docs/contributing/index.md) — the detailed rules (BE-ID mechanics,
+- [`docs/ai-development.md`](../../docs/contributing/README.md) — the detailed rules (BE-ID mechanics,
   model tiers, PR template, the three-skill triangle) this tutorial links to rather than duplicates
 - [`CONTRIBUTING.md`](../../CONTRIBUTING.md) — the human-contributor entry point this tutorial is
   cross-linked from

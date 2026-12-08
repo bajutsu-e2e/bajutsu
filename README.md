@@ -85,11 +85,33 @@ flowchart TD
 Details are in [docs/internals/architecture.md](docs/internals/architecture.md) and
 [docs/concepts.md](docs/concepts.md).
 
+## Drive several environments at once
+
+One scenario can drive more than one target at the same time. Run the web app and the iOS app in
+the same test, and check that they agree. A value read on one target feeds an assertion on another,
+and the run still ends in one verdict.
+
+```yaml
+scenarios:
+  - name: an order placed on the web shows up on iOS
+    targets: [web, ios-app]
+    steps:
+      - target: web
+        tap: { id: order.place }
+      - target: ios-app
+        wait: { for: { id: orders.latest }, timeout: 10 }
+```
+
+Each step names its target. Evidence lands in one folder per target. See
+[the multi-target guide](docs/guides/multi-target.md) and the
+[scenario reference](docs/reference/scenario/multi-target.md).
+
 ## What you get
 
 | Capability | What it gives you | Read |
 |---|---|---|
 | Evidence | Screenshots, element trees, video, and logs, with secrets masked | [evidence](docs/guides/evidence.md) |
+| Multiple targets | Web and iOS driven together, with cross-target checks | [multi-target](docs/guides/multi-target.md) |
 | Reports | `report.html` for people, `junit.xml` for CI | [reports](docs/guides/reports.md) |
 | Code generation | A native XCUITest, Playwright, or UI Automator test with no Bajutsu runtime | [codegen](docs/guides/codegen.md) |
 | Web UI | `serve` runs scenarios, shows reports, and authors new scenarios | [web-ui](docs/guides/web-ui.md) |

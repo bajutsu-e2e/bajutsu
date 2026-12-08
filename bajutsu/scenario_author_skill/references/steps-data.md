@@ -5,16 +5,17 @@ They also cover mail, generated values, and string pipelines. Most write a resul
 steps. The step frame is in [input steps](steps-input.md). Each action links to its key table in
 the [generated step schema](../generated/scenario-steps.md).
 
-Source: `bajutsu/common/scenario/models/actions/` and
-`bajutsu/common/orchestrator/actions/handlers/`.
-Also `bajutsu/common/scenario/json_path.py`.
+Source: [`bajutsu/common/scenario/models/actions/`](../../../bajutsu/common/scenario/models/actions) and
+[`bajutsu/common/orchestrator/actions/handlers/`](../../../bajutsu/common/orchestrator/actions/handlers).
+Also [`bajutsu/common/scenario/json_path.py`](../../../bajutsu/common/scenario/json_path.py) and [`bajutsu/common/mailbox.py`](../../../bajutsu/common/mailbox.py).
+Also [`bajutsu/common/totp.py`](../../../bajutsu/common/totp.py) and [`bajutsu/common/scenario/models/steps/parallel.py`](../../../bajutsu/common/scenario/models/steps/parallel.py).
 
-All steps here except `setMocks` run in the runner process, beside the device, on every backend.
-They need no capability token. Their values accept `${vars.*}` and `${secrets.*}` tokens.
+All steps here except `setMocks` run in the runner process, beside the device, on every [backend](../../../bajutsu/common/orchestrator/actions/handlers).
+They need no capability token ([`capabilities.py`](../../../bajutsu/common/capability/capabilities.py)). Their values accept `${vars.*}` and `${secrets.*}` tokens.
 
 ## http
 
-Form: `http: { url, method?, headers?, body?, status?, saveBody?, saveStatus?, ... }`. Keys:
+Form: `http: { url, method?, headers?, body?, status?, saveBody?, saveStatus?, ... }`. Code: [model](../../../bajutsu/common/scenario/models/actions/http_request.py), [handler](../../../bajutsu/common/orchestrator/actions/handlers/http.py). Keys:
 [HttpRequest](../generated/scenario-steps.md#httprequest).
 
 | Key group | Behavior |
@@ -27,7 +28,7 @@ Form: `http: { url, method?, headers?, body?, status?, saveBody?, saveStatus?, .
 | `timeout` | Turns the step into a condition wait: the request repeats until the status matches and `until` holds. |
 | `stream` | Reads a Server-Sent Events response instead of one body. |
 
-- A fixture ref in `bodyFile`, `multipart`, or `websocket` `send` is a path.
+- A fixture ref ([`fixture_refs.py`](../../../bajutsu/common/scenario/fixture_refs.py)) in `bodyFile`, `multipart`, or `websocket` `send` is a path.
   It resolves against the scenario file's directory and stays inside the root that file loads under.
 - A refused connection, a status mismatch, and a read past the time limit each fail the step.
 - Each step leaves one exchange in the run's network record.
@@ -35,12 +36,12 @@ Form: `http: { url, method?, headers?, body?, status?, saveBody?, saveStatus?, .
 **Wait form.** Add `timeout` (seconds) with `status` or `until`. The request repeats every
 `interval` seconds (0.5 to 60, default 1) until the deadline.
 
-- `until` and `failOn` are body conditions: `{ bodyMatches: <regex> }` or
+- `until` and `failOn` ([`http_condition.py`](../../../bajutsu/common/scenario/models/actions/http_condition.py)) are body conditions: `{ bodyMatches: <regex> }` or
   `{ json: { path, equals | in | matches } }`. They need `timeout` and `method: GET`.
 - `failOn` fails the step at once when it holds, whatever the status.
 - `timeout` needs method `GET` or `HEAD`, and cannot go with `bodyFile` or `multipart`.
 
-**Stream form.** `stream: { kind: sse, timeout, until?, idleTimeout?, maxEvents?, maxBytes? }`.
+**Stream form.** `stream: { kind: sse, timeout, until?, idleTimeout?, maxEvents?, maxBytes? }`. Code: [model](../../../bajutsu/common/scenario/models/actions/http_stream.py), [handler](../../../bajutsu/common/orchestrator/actions/handlers/http_sse.py).
 
 - `timeout` (at most 3600 seconds) bounds the whole step. `idleTimeout` bounds the gap between
   chunks and defaults to `timeout`.
@@ -53,7 +54,7 @@ Form: `http: { url, method?, headers?, body?, status?, saveBody?, saveStatus?, .
 
 ## parallel
 
-Form: `parallel: { steps: [<http>, <http>, ...], statusCounts? }`. Keys:
+Form: `parallel: { steps: [<http>, <http>, ...], statusCounts? }` ([`parallel.py`](../../../bajutsu/common/scenario/models/steps/parallel.py), [`parallel.py`](../../../bajutsu/common/orchestrator/actions/handlers/parallel.py)). Keys:
 [Parallel](../generated/scenario-steps.md#parallel).
 
 - It releases 2 to 32 `http` steps together and waits for every one.
@@ -64,7 +65,7 @@ Form: `parallel: { steps: [<http>, <http>, ...], statusCounts? }`. Keys:
 
 ## websocket
 
-Form: `websocket: { url, until, timeout, send?, headers?, saveMessages?, saveMatched? }`. Keys:
+Form: `websocket: { url, until, timeout, send?, headers?, saveMessages?, saveMatched? }`. Code: [model](../../../bajutsu/common/scenario/models/actions/websocket.py), [handler](../../../bajutsu/common/orchestrator/actions/handlers/websocket.py). Keys:
 [Websocket](../generated/scenario-steps.md#websocket).
 
 - `url` starts with `ws://` or `wss://`. The step requires `timeout`, above 0 and at most 300 seconds.
@@ -80,7 +81,7 @@ Form: `websocket: { url, until, timeout, send?, headers?, saveMessages?, saveMat
 
 ## parseJson
 
-Form: `parseJson: { from, extract: [{ var, path }, ...] }`. Keys:
+Form: `parseJson: { from, extract: [{ var, path }, ...] }` ([model](../../../bajutsu/common/scenario/models/actions/parse_json.py), [handler](../../../bajutsu/common/orchestrator/actions/handlers/parse_json.py), [path](../../../bajutsu/common/scenario/json_path.py)). Keys:
 [ParseJson](../generated/scenario-steps.md#parsejson).
 
 - `path` is object keys and zero-based indexes, as in `data.items[0].id`. The grammar
@@ -98,7 +99,7 @@ and the errors are in [network](network.md#setmocks).
 
 ## totp and otp
 
-Forms: `totp: { secret, into?, name?, minRemaining? }`, `otp: { from, into, minRemaining? }`. Keys:
+Forms: `totp: { secret, into?, name?, minRemaining? }`, `otp: { from, into, minRemaining? }`. Code: [`totp`](../../../bajutsu/common/scenario/models/actions/totp.py), [`otp`](../../../bajutsu/common/scenario/models/actions/otp.py), [handler](../../../bajutsu/common/orchestrator/actions/handlers/totp.py). Keys:
 [Totp](../generated/scenario-steps.md#totp), [Otp](../generated/scenario-steps.md#otp).
 
 - `totp` computes an `RFC 6238` code with a 30-second window from a base32 `secret`, such as
@@ -112,19 +113,19 @@ Forms: `totp: { secret, into?, name?, minRemaining? }`, `otp: { from, into, minR
 
 ## email
 
-Form: `email: { match, extract, timeout }`. Keys: [Email](../generated/scenario-steps.md#email).
+Form: `email: { match, extract, timeout }` ([`email.py`](../../../bajutsu/common/scenario/models/actions/email.py), [`mailbox.py`](../../../bajutsu/common/mailbox.py)). Keys: [Email](../generated/scenario-steps.md#email).
 
-- The mailbox comes from the target's `services.mailbox` config. Without one the step fails.
+- The mailbox comes from the target's `services.mailbox` config ([`services.py`](../../../bajutsu/common/config/schema/services.py)). Without one the step fails.
 - `match` takes `to`, `subject`, and `subjectMatches` (a regex). Every set field must match, and
   the step needs at least one.
 - Mail counts if it arrives after the step starts, and not before. The step polls about once a second until
-  `timeout` seconds pass.
+  `timeout` seconds pass ([`loop/_functions.py`](../../../bajutsu/common/orchestrator/loop/_functions.py)).
 - `extract: { var, bodyMatches }` stores the first capture group of the regex. With no group it
   stores the whole match. A matched message the regex does not hit fails the step.
 
 ## generate
 
-Form: `generate: { random | datetime, into: { var } }`. A single generator. Keys:
+Form: `generate: { random | datetime, into: { var } }` ([`generate.py`](../../../bajutsu/common/scenario/models/actions/generate.py), [`generate.py`](../../../bajutsu/common/orchestrator/actions/handlers/generate.py)). A single generator. Keys:
 [Generate](../generated/scenario-steps.md#generate).
 
 | Generator | Keys | Result |
@@ -142,7 +143,7 @@ Form: `generate: { random | datetime, into: { var } }`. A single generator. Keys
 
 ## eval
 
-Form: `eval: { from, ops, into }`. Keys: [Eval](../generated/scenario-steps.md#eval).
+Form: `eval: { from, ops, into }` ([`eval_step.py`](../../../bajutsu/common/scenario/models/actions/eval_step.py), [`eval_ops.py`](../../../bajutsu/common/scenario/models/actions/eval_ops.py), [`eval_.py`](../../../bajutsu/common/orchestrator/actions/handlers/eval_.py)). Keys: [Eval](../generated/scenario-steps.md#eval).
 
 - It runs a fixed pipeline of operations over `from` and runs no code. The step stores a list result as
   compact JSON array text. It limits `from` and results to 1,048,576 characters.
@@ -167,9 +168,9 @@ Form: `eval: { from, ops, into }`. Keys: [Eval](../generated/scenario-steps.md#e
 
 ## manual
 
-Form: `manual: { label, bypass? }`. Keys: [Manual](../generated/scenario-steps.md#manual).
+Form: `manual: { label, bypass? }` ([`manual.py`](../../../bajutsu/common/scenario/models/actions/manual.py), [`manual.py`](../../../bajutsu/common/orchestrator/actions/handlers/manual.py)). Keys: [Manual](../generated/scenario-steps.md#manual).
 
-`record` writes it when a human performed an operation the AI could not, such as a CAPTCHA. It
+[`record`](../../../bajutsu/record/loop.py) writes it when a human performed an operation the AI could not, such as a CAPTCHA. It
 never passes at `run`: the step fails with `label` and the `bypass` hint. Replace it with a
 deterministic step to make the scenario replayable.
 

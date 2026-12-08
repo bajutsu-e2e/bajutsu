@@ -109,7 +109,7 @@ scenario:
 Each entry has two parts:
 
 - A `condition`, in the same assertion DSL that `if` already uses: `exists`, `value`, and the rest of
-  the [Assertion DSL](../../docs/reference/scenario/index.md).
+  the [Assertion DSL](../../docs/reference/scenario/README.md).
 - A `steps` list to run when the condition matches.
 
 `interrupts` at the config level is an app-wide default. The `interrupts` list of a scenario is
@@ -162,7 +162,7 @@ layers a config-level default under a scenario-level value. The `steps` of an en
    each configured `condition`. The output is consistent with how
    [BE-0026](../BE-0026-shrink-unsupported-syntax/BE-0026-shrink-unsupported-syntax.md) and BE-0276
    already handle a field with no app-level equivalent.
-6. **Docs and fixture.** Document `interrupts` in [`docs/scenarios.md`](../../docs/reference/scenario/index.md) and
+6. **Docs and fixture.** Document `interrupts` in [`docs/scenarios.md`](../../docs/reference/scenario/README.md) and
    its Japanese mirror, alongside `dismissAlerts` and `permissions`. Add a comparison table of when to
    reach for each mechanism:
    - `if`, for a known spot.

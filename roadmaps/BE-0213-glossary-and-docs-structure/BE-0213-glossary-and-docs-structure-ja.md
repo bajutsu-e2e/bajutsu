@@ -21,7 +21,7 @@ Bajutsu のドキュメントには、互いに近い意味を持つ用語がい
 関係を示す場所は、現状のドキュメントにはありません。
 
 この提案では、専用の用語集ページを追加します。あわせて、周辺のドキュメント構成も見直します。
-対象は、[`docs/overview.md`](../../docs/index.md) の読む順序と、読者が各用語に最初に出会う場所です。
+対象は、[`docs/overview.md`](../../docs/README.md) の読む順序と、読者が各用語に最初に出会う場所です。
 初めて読む人が、似た響きの二つの語のどちらを指しているのか迷わずに済むようにするためです。
 
 ## 動機
@@ -34,7 +34,7 @@ Bajutsu のドキュメントには、互いに近い意味を持つ用語がい
 この提案のために各ページを洗い出す過程で、具体的な不整合が一件見つかりました。
 [`docs/getting-started.md:81`](../../docs/start/quickstart.md) は、シナリオファイルを「a list of
 named **tests**」と表現しています。
-一方、[`docs/scenarios.md`](../../docs/reference/scenario/index.md) とスキーマ
+一方、[`docs/scenarios.md`](../../docs/reference/scenario/README.md) とスキーマ
 本体（`bajutsu/scenario/models/scenario.py` の `SCHEMA_VERSION`）は、各エントリを「a **scenario**」
 と呼びます。両方のページを読んだ読者は、同じ対象を指す2 つの呼び名に出会います。それが同じ
 ものだと示す手がかりは、どこにもありません。
@@ -99,12 +99,12 @@ CLAUDE.md 自体のドキュメント執筆規約は、一文ごとに「独自�
 3. **棚卸しで見つかった不整合の修正**：最低限、確認済みの一件を修正します。
    `docs/getting-started.md:81` の「a list of named tests」を、`docs/scenarios.md` 自身の定義に合わせて「a list of named
    scenarios」に直します。棚卸しの勢いが残っているうちに、`getting-started.md` の残り、
-   `docs/index.md`、`docs/overview.md` も、同種のずれがないか点検します。
-4. **読む順序と構成の見直し**：用語集を [`docs/overview.md`](../../docs/index.md) の読む順序の
+   `docs/README.md`、`docs/overview.md` も、同種のずれがないか点検します。
+4. **読む順序と構成の見直し**：用語集を [`docs/overview.md`](../../docs/README.md) の読む順序の
    どこに置くか決めます。候補の一つは `concepts.md` の直前か直後です。設計原則を読む前に、語彙を
    手にしている状態を作れます。あわせて、`concepts.md` の各原則の説明が、用語を再定義する代わりに
    用語集へのリンクで済ませられないかも検討します。決めた順序に合わせて、`README.md` と
-   `docs/index.md` の案内も更新します。
+   `docs/README.md` の案内も更新します。
 5. **日本語版の作成**：`docs/ja/glossary.md` は、[`japanese-tech-writing`](../../.apm/skills/japanese-document-writing)
    スキルに従って自然な日本語で書き、英語の直訳にはしません。DESIGN.md が使う日本語の語彙は、英語
    版用語集の項目と必ずしも一対一に対応しません。たとえば「証跡」は、evidence と trace の両方を指す
@@ -149,7 +149,7 @@ CLAUDE.md 自体のドキュメント執筆規約は、一文ごとに「独自�
 - [x] 2. 新規 `docs/glossary.md`(+ `docs/ja/glossary.md`)の作成、各クラスタの切り分けを含む
 - [x] 3. 確認済みのずれの修正(`getting-started.md` の「named tests」および点検で見つかった同種の
       箇所)
-- [x] 4. 読む順序・構成の見直し(`docs/overview.md`、`README.md`、`docs/index.md` の案内)
+- [x] 4. 読む順序・構成の見直し(`docs/overview.md`、`README.md`、`docs/README.md` の案内)
 - [x] 5. `japanese-tech-writing` スキルに従った日本語版の作成
 
 **ログ**
@@ -159,7 +159,7 @@ CLAUDE.md 自体のドキュメント執筆規約は、一文ごとに「独自�
   scenario と test、`trace` と `triage` の各クラスタには切り分けの表を添えています。正とするのは
   `bajutsu/backends.py` とシナリオモデルであり、あるページの言い回しではありません。このページを
   `mkdocs.yml` の Concepts セクション（`用語集` のナビ訳つき）と `docs/overview.md` の読む順序の 2 番目に
-  組み込み、`docs/index.md` と `docs/README.md` からの案内も足しました。確認済みの
+  組み込み、`docs/README.md` と `docs/README.md` からの案内も足しました。確認済みの
   `getting-started.md` の「a list of named tests」→「scenarios」のずれを修正しました。`concepts.md` の
   §2・§5・§7 を、Tier 1-2、driver/backend/actuator/platform のクラスタ、`capturePolicy` をその場で
   再定義する代わりに用語集へリンクする形に簡約しました（§5 の簡約により、そのページから「Android は
@@ -170,9 +170,9 @@ CLAUDE.md 自体のドキュメント執筆規約は、一文ごとに「独自�
 ## 参考
 
 - [`docs/concepts.md`](../../docs/concepts.md)：用語集がリンクすべき設計の理由であり、再掲はしない
-- [`docs/overview.md`](../../docs/index.md)：この提案が見直す読む順序
+- [`docs/overview.md`](../../docs/README.md)：この提案が見直す読む順序
 - [`docs/getting-started.md`](../../docs/start/quickstart.md)：確認済みの「named tests」のずれがある場所
-- [`docs/scenarios.md`](../../docs/reference/scenario/index.md) ・ [`docs/dsl-grammar.md`](../../docs/reference/scenario/index.md)：用語定義の正となるスキーマ側の情報源
+- [`docs/scenarios.md`](../../docs/reference/scenario/README.md) ・ [`docs/dsl-grammar.md`](../../docs/reference/scenario/README.md)：用語定義の正となるスキーマ側の情報源
 - [`docs/drivers.md`](../../docs/internals/drivers.md) ・ [`docs/cli.md`](../../docs/reference/cli.md)：driver・backend・actuator と trace・triage のクラスタ
 - [BE-0093](../BE-0093-public-docs-site/BE-0093-public-docs-site.md)：この用語集を公開する先の公開ドキュメントサイト
 - [BE-0057](../BE-0057-rename-apps-to-targets/BE-0057-rename-apps-to-targets.md)：この用語集が文書化する、以前の `app` → `target` の config 改称

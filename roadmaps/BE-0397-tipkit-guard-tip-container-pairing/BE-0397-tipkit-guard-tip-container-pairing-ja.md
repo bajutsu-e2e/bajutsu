@@ -128,7 +128,7 @@ TipKit だけのものかどうかを確かめきれませんでした。そし�
    の orchestrator 側のテストは、その両方を渡すようにします。
 
 4. **ドキュメントを修正し、手がかりにすべき条件を明示する。**
-   [`docs/scenarios.md`](../../docs/reference/scenario/index.md) は TipKit の tip を、アプリがセレクタを与えられ
+   [`docs/scenarios.md`](../../docs/reference/scenario/README.md) は TipKit の tip を、アプリがセレクタを与えられ
    ないフレームワーク所有の popover であり、`interrupts` のエントリでは名指しできないものと説明して
    います。この説明は、本提案にとって見過ごせない形で誤っています。tip のノードは安定した識別子を
    持っており、`interrupts` のエントリで名指しできます。そして領域だけを手がかりにしたエントリこそ、

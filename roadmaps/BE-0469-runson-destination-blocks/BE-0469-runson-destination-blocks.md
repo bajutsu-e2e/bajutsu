@@ -168,7 +168,7 @@ preconditions:
 - `bajutsu config schema` emits the destination blocks.
 - [Configuration](../../docs/reference/config.md) and its `docs/ja/` mirror
   take the new shape, the migration table, and the examples.
-- [CLI](../../docs/reference/cli.md) drops the scenario's `runsOn` section. [Scenarios](../../docs/reference/scenario/index.md)
+- [CLI](../../docs/reference/cli.md) drops the scenario's `runsOn` section. [Scenarios](../../docs/reference/scenario/README.md)
   drops the `preconditions.runsOn` group from the scenario schema. Both have `docs/ja/` mirrors that
   change with them. [Architecture](../../docs/internals/architecture.md) updates the `common/config/` row.
 - [run-loop](../../docs/internals/run-pipeline.md) and `demos/showcase/SPEC.md` name

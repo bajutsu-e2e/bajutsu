@@ -2,6 +2,10 @@
 
 Run the control plane for a team. It has an API server. The server brings GitHub sign-in, roles, and organizations. It also has a Postgres database and an object store. Runs happen on [workers](workers.md) that you add separately. For one Mac and one shared token, use [single-machine hosting](single-machine.md) instead.
 
+Source: [`bajutsu/serve/server/`](../../../bajutsu/serve/server/), [`bajutsu/serve/authz.py`](../../../bajutsu/serve/authz.py), [`bajutsu/serve/orgs.py`](../../../bajutsu/serve/orgs.py), [`bajutsu/serve/gate.py`](../../../bajutsu/serve/gate.py).
+Also [`bajutsu/serve/oidc.py`](../../../bajutsu/serve/oidc.py), [`bajutsu/serve/api_keys.py`](../../../bajutsu/serve/api_keys.py), [`bajutsu/common/capability/command_policy.py`](../../../bajutsu/common/capability/command_policy.py).
+Also [`bajutsu/common/config_source/`](../../../bajutsu/common/config_source/), [`deploy/self-host/`](../../../deploy/self-host/).
+
 ## Prerequisites
 
 - A Linux machine with Docker and Docker Compose.
@@ -14,22 +18,22 @@ Run the control plane for a team. It has an API server. The server brings GitHub
 
 | Component | Role | In the compose stack |
 |---|---|---|
-| API server | `bajutsu serve --asgi`: UI, API, auth, queue front end. Runs no job. | `bajutsu` |
-| Database | Postgres: queue, logins, orgs, run history, audit log, encrypted secrets. | `postgres` |
-| Object store | S3-compatible or Google Cloud Storage (GCS): artifacts, scenarios, baselines, evidence. | `minio`, `minio-init` |
-| Schema migration | Alembic, run once to bring the schema to head. | `migrate` |
+| API server | [`bajutsu serve --asgi`](../../../bajutsu/serve/cli/serve.py): UI, API, auth, queue front end. Runs no job. | `bajutsu` |
+| Database | Postgres ([`db/`](../../../bajutsu/serve/server/db/)): queue, logins, orgs, run history, audit log, encrypted secrets. | `postgres` |
+| Object store | S3-compatible or Google Cloud Storage (GCS) ([`object_store.py`](../../../bajutsu/serve/server/object_store.py)): artifacts, scenarios, baselines, evidence. | `minio`, `minio-init` |
+| Schema migration | Alembic ([`migrations/`](../../../bajutsu/serve/server/migrations/)), run once to bring the schema to head. | `migrate` |
 | Workers | Lease jobs, run them, upload results. | Outside the stack, or `worker-web` |
-| Redis | Optional. Shares the live log between server replicas. Set `BAJUTSU_REDIS_URL`. | none |
-| TLS proxy | Optional. Caddy with a public hostname. | profile `caddy` |
+| Redis | Optional. Shares the live log between server replicas. Set `BAJUTSU_REDIS_URL` ([`queue_logbus.py`](../../../bajutsu/serve/server/queue_logbus.py)). | none |
+| TLS proxy | Optional. Caddy with a public hostname ([`Caddyfile`](../../../deploy/self-host/Caddyfile)). | profile `caddy` |
 | Metrics | Optional. Prometheus and Grafana. | profile `metrics` |
 
-Setting `BAJUTSU_SERVER_STORE` makes a deployment hosted. A hosted server hides the server-side file browser. It also refuses device takeover. Override with `BAJUTSU_HOSTED=true|false|1|0`.
+Setting `BAJUTSU_SERVER_STORE` makes a deployment hosted. A hosted server hides the server-side file browser. It also refuses device takeover. Override with `BAJUTSU_HOSTED=true|false|1|0` ([`hosted_from_env`](../../../bajutsu/serve/server/local_start.py)).
 
-The server refuses to start in two cases. One is a bucket without `BAJUTSU_DATABASE_URL`. The other is a database without `BAJUTSU_SECRETS_KEY`.
+The server refuses to start in two cases. One is a bucket without `BAJUTSU_DATABASE_URL`. The other is a database without `BAJUTSU_SECRETS_KEY` ([`__init__.py`](../../../bajutsu/serve/__init__.py), [`local_start.py`](../../../bajutsu/serve/server/local_start.py)).
 
 ## Bring it up
 
-All files are under `deploy/self-host/`.
+All files are under [`deploy/self-host/`](../../../deploy/self-host/). The stack is [`docker-compose.yml`](../../../deploy/self-host/docker-compose.yml).
 
 1. Copy the environment file and edit it:
 
@@ -78,8 +82,8 @@ Keep `BIND_ADDR` on loopback or a tailnet address. MinIO must never be public. T
 
 ## Sign in with GitHub
 
-1. Create a GitHub OAuth app. Set its callback URL to `https://<your-host>/api/oauth/callback`. Bajutsu requests the `read:user` and `read:org` scopes.
-2. Set all three variables. If one is missing, OAuth stays off and the shared-token login stays on.
+1. Create a GitHub OAuth app. Set its callback URL to `https://<your-host>/api/oauth/callback`. Bajutsu requests the `read:user` and `read:org` scopes ([`git_hub_o_auth_client.py`](../../../bajutsu/serve/server/oauth/git_hub_o_auth_client.py)).
+2. Set all three variables. If one is missing, OAuth stays off and the shared-token login stays on ([`__init__.py`](../../../bajutsu/serve/__init__.py)).
 
    | Variable | Value |
    |---|---|
@@ -90,11 +94,15 @@ Keep `BIND_ADDR` on loopback or a tailnet address. MinIO must never be public. T
 
 3. Restart the server and sign in. Check the startup log for `server.startup_warning` events.
 
-With OAuth on, the shared token does not sign a human in. It authorizes worker routes alone. A login that matches no org's membership gets turned away unless the login belongs to an admin Team. An admin Team member can always sign in, so an admin can repair a broken membership list. List a GitHub organization you control, and no other. Anyone who can create a Team there with a matching slug can sign in as admin.
+With OAuth on, the shared token does not sign a human in. It authorizes worker routes alone ([`gate.py`](../../../bajutsu/serve/gate.py)).
+The server turns away a login that matches no org's membership ([`oauth_callback`](../../../bajutsu/serve/authz.py)).
+An admin Team login is the exception. An admin Team member can always sign in, so an admin can repair a broken membership list. List a GitHub organization you control, and no other. Anyone who can create a Team there with a matching slug can sign in as admin.
 
-`BAJUTSU_SESSION_TTL` sets the login lifetime in seconds. The default is 604800 (7 days). The server recomputes roles from Team membership at every sign-in.
+`BAJUTSU_SESSION_TTL` sets the login lifetime in seconds. The default is 604800 (7 days) ([`sessions/_shared.py`](../../../bajutsu/serve/server/sessions/_shared.py)). The server recomputes roles from Team membership at every sign-in ([`role_for`](../../../bajutsu/serve/authz.py)).
 
 ## Roles
+
+The route-to-role map is in [`authz.py`](../../../bajutsu/serve/authz.py).
 
 | Role | How a login gets it | May do |
 |---|---|---|
@@ -104,7 +112,7 @@ With OAuth on, the shared token does not sign a human in. It authorizes worker r
 
 ## Organizations and members
 
-An organization is a tenant with its own runs, artifacts, secrets, and members. One org named `default` always exists and stays out of reach of create and delete.
+An organization is a tenant with its own runs, artifacts, secrets, and members ([`orgs.py`](../../../bajutsu/serve/orgs.py)). One org named `default` always exists and stays out of reach of create and delete.
 
 Membership starts in the launch config's `orgs:` block. On the first start with an empty orgs table the server copies it into the database. After that the database owns membership, and `orgs:` entries keep `targets` alone. Manage membership in Admin, Orgs, or through the API. Changes apply at each member's next sign-in.
 
@@ -128,6 +136,7 @@ orgs:
 A login in more than one org lands in the best match: `members`, then `githubOrgs`, then Teams. The header selector switches among the orgs that admit the login. A target no org claims belongs to `default`.
 
 The admin API needs the admin role throughout. A slug is lowercase letters a to z, digits, `-`, or `_`.
+It has up to 64 characters ([`orgs.py`](../../../bajutsu/serve/operations/orgs.py)).
 
 | Call | Effect |
 |---|---|
@@ -137,18 +146,20 @@ The admin API needs the admin role throughout. A slug is lowercase letters a to 
 
 ## Config sources
 
+The spec parser is [`config_source/`](../../../bajutsu/common/config_source/). The org's bound config comes from [`operations/config.py`](../../../bajutsu/serve/operations/config.py).
+
 | Source | Notes |
 |---|---|
 | Launch `--config` | The compose command passes `/config/bajutsu.config.yaml`. Also accepts `github:<owner>/<repo>[@<ref>][:<path>]`. Also accepts `git+https://<host>/<owner>/<repo>.git[@<ref>][#<path>]`. |
 | Git, bound in the UI | The server resolves the ref to a commit and caches the checkout by that commit. |
-| Upload | A `.zip` of config, scenarios, and binary. Limits: 1 GiB sent, 4 GiB unpacked, 100000 entries. |
+| Upload | A `.zip` of config, scenarios, and binary. Limits: 1 GiB sent, 4 GiB unpacked, 100000 entries ([`bounded_zip_receiver.py`](../../../bajutsu/serve/uploads/bounded_zip_receiver.py), [`uploads/_functions.py`](../../../bajutsu/serve/uploads/_functions.py)). |
 | Artifacts | Config, scenarios, and binary uploaded separately and composed. |
 
 Binding needs the admin role. A run reads the config of its own login, or of the org's last bind.
 
 ### Private repositories
 
-The server picks the first credential that exists, in this order:
+The server picks the first credential that exists, in this order ([`resolve_github_credential`](../../../bajutsu/common/config_source/_functions.py)):
 
 1. A GitHub App installation. Set `BAJUTSU_GITHUB_APP_ID` with a private key. The key is `BAJUTSU_GITHUB_APP_PRIVATE_KEY` or `BAJUTSU_GITHUB_APP_PRIVATE_KEY_FILE`. Add `BAJUTSU_GITHUB_APP_INSTALLATION_ID` to pin an installation. The server mints a token per fetch.
 2. A credential an admin entered in Settings. The server stores it encrypted per org and never shows it again.
@@ -158,7 +169,7 @@ With none, the fetch is anonymous.
 
 ## Command policy
 
-A config can declare commands that run on the worker. They are `hooks` commands, `subject.build`, and `driver.runner.build`. The worker's own `worker.yaml` decides whether each runs, by the source of the config.
+A config can declare commands that run on the worker ([`command_policy.py`](../../../bajutsu/common/capability/command_policy.py)). They are `hooks` commands, `subject.build`, and `driver.runner.build`. The worker's own `worker.yaml` decides whether each runs, by the source of the config.
 
 | Source | The config came from |
 |---|---|
@@ -175,9 +186,9 @@ Set one mode per source under `commandExecution` in `worker.yaml`:
 | `named` | Refused. | Skipped. |
 | `deny` | Refused. | Skipped. |
 
-Defaults: `uploaded: sandbox`, `remote: sandbox`, `operator: allow`. A `named` command is a script the worker's operator installed under `namedCommands` in `worker.yaml`. It runs on the worker's machine in every mode except `deny`. A config reaches it by name and may set the variables the entry lists, and no others. The worker refuses a script inside the config's own directory.
+Defaults: `uploaded: sandbox`, `remote: sandbox`, `operator: allow` ([`CommandExecution`](../../../bajutsu/common/capability/command_policy.py)). A `named` command is a script the worker's operator installed under `namedCommands` in `worker.yaml`. It runs on the worker's machine in every mode except `deny`. A config reaches it by name and may set the variables the entry lists, and no others. The worker refuses a script inside the config's own directory.
 
-A worker that sets `sandbox` itself exits at startup when `docker` is missing from its path. A default `sandbox` without Docker leaves that source unadvertised. Such a job waits for a worker that can run it. A `hooks` component file from a stricter source applies the stricter mode. The run manifest records each decision, and the report prints it.
+A worker that sets `sandbox` itself exits at startup when `docker` is missing from its path ([`worker.py`](../../../bajutsu/serve/cli/worker.py)). A default `sandbox` without Docker leaves that source unadvertised. Such a job waits for a worker that can run it. A `hooks` component file from a stricter source applies the stricter mode. The run manifest records each decision, and the report prints it.
 
 ```yaml
 version: 1
@@ -191,7 +202,7 @@ commandExecution:
 
 ## API keys for scripts
 
-An API key lets a script import a finished run without a browser login. A key belongs to one org.
+An API key lets a script import a finished run without a browser login ([`api_keys.py`](../../../bajutsu/serve/api_keys.py)). A key belongs to one org.
 
 1. As an admin, create it. The reply holds the key once.
 
@@ -209,17 +220,17 @@ An API key lets a script import a finished run without a browser login. A key be
 | `expiresInDays` | 1 to 365. Default 90. |
 | Reach | `POST /api/runs/import`, within the key's role. |
 
-List keys with `GET /api/orgs/{slug}/keys`. Revoke with `DELETE /api/orgs/{slug}/keys/{key_id}`. The script `scripts/upload_run.py` imports a run and reads the key from `BAJUTSU_SERVE_KEY`.
+List keys with `GET /api/orgs/{slug}/keys`. Revoke with `DELETE /api/orgs/{slug}/keys/{key_id}`. The script [`scripts/upload_run.py`](../../../scripts/upload_run.py) imports a run and reads the key from `BAJUTSU_SERVE_KEY`.
 
 ## Authenticate a CI job
 
-A CI job has no browser. It trades its platform's OIDC token for a short-lived machine login.
+A CI job has no browser. It trades its platform's OIDC token for a short-lived machine login ([`oidc.py`](../../../bajutsu/serve/oidc.py), [`operations/oidc.py`](../../../bajutsu/serve/operations/oidc.py)).
 
 1. Set `BAJUTSU_OIDC_AUDIENCE` on the server. Unset turns the exchange off. Optional: `BAJUTSU_OIDC_PROVIDER` (default `github-actions`), `BAJUTSU_OIDC_ISSUER`. Optional: `BAJUTSU_OIDC_MAX_TOKEN_AGE` (300 seconds), `BAJUTSU_OIDC_SESSION_TTL` (900 seconds).
 2. List the repositories an org trusts in `allowedRepositories`. An entry is `owner/repo`. It can also be an object that adds `environment`, `ref`, or `workflowRef` bounds.
 3. In the job, `POST /api/oidc/exchange` with `{"token": "<oidc token>", "org": "<slug>"}`. The reply sets the login Cookie.
 
-The exchange needs the `oauth` extra (it ships `joserfc`), a database, and a configured token. A token is single use. A machine login reaches these calls, scoped to its org, and no others.
+The exchange needs the `oauth` extra (it ships `joserfc`), a database, and a configured token. A token is single use. A machine login reaches these calls, scoped to its org, and no others ([`_MACHINE_PATHS`](../../../bajutsu/serve/gate.py)).
 
 - `POST /api/artifacts/config`, `/scenarios`, `/binary`, and `/bundle`.
 - `GET /api/artifacts/exists`.

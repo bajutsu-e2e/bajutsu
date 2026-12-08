@@ -245,7 +245,7 @@ Verified on a real Simulator (iOS 26.5, Xcode 26):
   values of a future runtime the same way, instead of trusting them.
 
 This item leaves two limits open. Both limits are documented in
-[`docs/scenarios.md`](../../docs/reference/scenario/index.md). Both are worth
+[`docs/scenarios.md`](../../docs/reference/scenario/README.md). Both are worth
 a follow-up item, not a widening of this one:
 
 - **The pin is Simulator-only.** `simctl` cannot write the preferences of a physical device. A target

@@ -264,9 +264,9 @@ Mutually Exclusive, Collectively Exhaustive（`MECE`、互いに排他的かつ�
 
 8. **ドキュメント。**
 
-   [`docs/scenarios.md`](../../docs/reference/scenario/index.md) とその日本語訳に、`direction`、`within`、
+   [`docs/scenarios.md`](../../docs/reference/scenario/README.md) とその日本語訳に、`direction`、`within`、
    `maxScrolls` と並べて `amount` を、そのデフォルト値と単位とともに記載し、共通する規約として `swipe`
-   と `drag` を相互参照します。[`docs/dsl-grammar.md`](../../docs/reference/scenario/index.md) とその日本語訳の
+   と `drag` を相互参照します。[`docs/dsl-grammar.md`](../../docs/reference/scenario/README.md) とその日本語訳の
    `Scroll ::=` の定義にも `amount` を加えます。この定義はアクションのフィールドを列挙しており、
    これをフィールドの一覧として読む読者は、`scroll` に `amount` がないと結論してしまうからです。
    *`amount` フィールド* に記した実質的な上限も、範囲と並べて記載します。実際の移動量に関する要件は
@@ -438,4 +438,4 @@ Mutually Exclusive, Collectively Exhaustive（`MECE`、互いに排他的かつ�
 - [BE-0329](../BE-0329-scroll-observed-motion-decisions/BE-0329-scroll-observed-motion-decisions-ja.md)：通り過ぎの検知と、本項目によって下限まで届くようになる半減のリカバリ
 - [BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md)：driver の
   契約を検査される性質に変えるスイート
-- [`docs/scenarios.md`](../../docs/reference/scenario/index.md)：`scroll` アクションのオーサリングドキュメント
+- [`docs/scenarios.md`](../../docs/reference/scenario/README.md)：`scroll` アクションのオーサリングドキュメント

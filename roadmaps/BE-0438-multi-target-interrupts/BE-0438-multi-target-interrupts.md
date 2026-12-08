@@ -16,7 +16,7 @@
 
 ## Introduction
 
-A scenario's [`interrupts`](../../docs/reference/scenario/index.md)
+A scenario's [`interrupts`](../../docs/reference/scenario/README.md)
 entries gain a `target: str | None = None` field.
 [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md)
 already gave this field to a `Step` and to a top-level `expect` entry. It names which of the
@@ -171,15 +171,15 @@ config's own target. They never run against the scenario's primary target.
 
 ### Unit 6: Documentation
 
-[`docs/scenarios.md`](../../docs/reference/scenario/index.md) carries two sections that need updating, for
+[`docs/scenarios.md`](../../docs/reference/scenario/README.md) carries two sections that need updating, for
 different reasons. The
-[`interrupts`](../../docs/reference/scenario/index.md)
+[`interrupts`](../../docs/reference/scenario/README.md)
 section gains the new `target` field and its primary-target fallback. It says nothing about the
 restriction in place today. That restriction lives in the **Limits** section instead, around lines
 1247–1256. That section says the loader refuses a non-empty `interrupts` outright. The new text
 replaces that sentence and the one after it. The rest of *Limits* stays unchanged. That covers the
 `use:` restriction and the `Assertion.target` rules on `condition` — neither one changes.
-[`docs/ja/scenarios.md`](../../docs/reference/scenario/index.md) carries the matching Japanese update.
+[`docs/ja/scenarios.md`](../../docs/reference/scenario/README.md) carries the matching Japanese update.
 
 ## Alternatives considered
 

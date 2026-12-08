@@ -59,4 +59,4 @@ Control-flow steps carry no `capture`/`extract` modifiers, which keeps them pure
 
 ## References
 
-`bajutsu/interp.py`, [scenarios.md](../../docs/reference/scenario/index.md)
+`bajutsu/interp.py`, [scenarios.md](../../docs/reference/scenario/README.md)

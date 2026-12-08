@@ -2,7 +2,7 @@
 
 > ステータス: 調査完了（結果は[BE-0430](../BE-0430-ios-cross-app-ui-control-feasibility-ja.md)のシナリオ記法の設計の根拠に使う）
 > 対象: `BajutsuKit/Runner/`（XCUITest backend）
-> 関連: [docs/drivers.md](../../../docs/internals/drivers.md)、[docs/architecture.md](../../../docs/internals/architecture.md)、[docs/dsl-grammar.md](../../../docs/reference/scenario/index.md)
+> 関連: [docs/drivers.md](../../../docs/internals/drivers.md)、[docs/architecture.md](../../../docs/internals/architecture.md)、[docs/dsl-grammar.md](../../../docs/reference/scenario/README.md)
 
 BajutsuのXCUITest backendは、テスト対象アプリ以外のアプリを操作できるでしょうか。
 ここでは、Safari.app、Maps.app、Contacts.appを例にとります。

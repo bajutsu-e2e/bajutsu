@@ -5,10 +5,14 @@ whatever language the agent uses. The canonical body form is
 [`.github/PULL_REQUEST_TEMPLATE.md`](../../.github/PULL_REQUEST_TEMPLATE.md). The agent-facing
 short form is [`.github/AGENTS.md`](../../.github/AGENTS.md).
 
+Source: [`scripts/lint_pr.py`](../../scripts/lint_pr.py), [`.github/workflows/pr-title.yml`](../../.github/workflows/pr-title.yml).
+Also [`.github/workflows/claude-review.yml`](../../.github/workflows/claude-review.yml), [`scripts/claude_review_pass.py`](../../scripts/claude_review_pass.py).
+Also [`.github/PULL_REQUEST_TEMPLATE.md`](../../.github/PULL_REQUEST_TEMPLATE.md), [`.github/AGENTS.md`](../../.github/AGENTS.md), [`.apm/skills/`](../../.apm/skills/).
+
 ## Before you open it
 
 1. Rebase on `origin/main` and run `make check`. Both must pass.
-2. Run `make lint-pr` for the advisory title, subject, and test checks.
+2. Run `make lint-pr` for the advisory title, subject, and test checks ([`lint_pr.py`](../../scripts/lint_pr.py)).
 3. Search the GitHub Issues for a match. Write `Closes #N` when the PR resolves the Issue. For
    roadmap work, that means it also moves the item to `Implemented`. Otherwise write `Refs #N`.
    Never close a `roadmap-tracking` Issue while its item stays open.
@@ -20,19 +24,19 @@ Form: `[BE-NNNN] type(scope): summary`.
 
 | Part | Rule |
 |---|---|
-| `type` | `feat`, `fix`, `chore`, `ci`, `refactor`, `test`, `perf`, or `docs` |
+| `type` | `feat`, `fix`, `chore`, `ci`, `refactor`, `test`, `perf`, or `docs` ([`_SUBJECT_RE`](../../scripts/lint_pr.py)) |
 | `(scope)` | Lower-case words, digits, `,`, `_`, `-`. Required for every type except `docs` |
 | summary | Imperative, one line, no trailing full stop |
-| `[BE-NNNN] ` | Present only when the branch name carries `be-NNNN`, as in `claude/be-NNNN-<slug>` (the PR implements a numbered item) |
+| `[BE-NNNN] ` | Present only when the branch name carries `be-NNNN`, as in `claude/be-NNNN-<slug>` (the PR implements a numbered item, [`be_id_from_ref`](../../scripts/lint_pr.py)) |
 
-- A PR that creates a roadmap item has no prefix: CI allocates its id after merge.
-- `pr-title.yml` runs `scripts/lint_pr.py --title-only` on open, edit, reopen, and push.
+- A PR that creates a roadmap item has no prefix: CI allocates its id after merge ([`roadmap-id.yml`](../../.github/workflows/roadmap-id.yml)).
+- [`pr-title.yml`](../../.github/workflows/pr-title.yml) runs `scripts/lint_pr.py --title-only` on open, edit, reopen, and push.
 - It fails a title that is not a scoped conventional subject.
 - It fails a missing or mismatched `[BE-NNNN]` prefix on a `be-NNNN` branch. The branch names the id.
 
 ## Body
 
-Fill the sections that apply, delete the rest, and keep the depth proportional to the diff. Write
+Fill the sections that apply ([template](../../.github/PULL_REQUEST_TEMPLATE.md)). Delete the rest. Keep the depth proportional to the diff. Write
 present-tense prose about what the change is, not how you got there.
 
 | Section | Use |
@@ -47,6 +51,8 @@ present-tense prose about what the change is, not how you got there.
 - Link a PR and its roadmap item both ways ([roadmap items](roadmap-items.md)).
 
 ## Who opens it, and in which state
+
+The agent-facing form of this table is in [`.github/AGENTS.md`](../../.github/AGENTS.md).
 
 | Work | Opened by | State |
 |---|---|---|
@@ -63,7 +69,7 @@ present-tense prose about what the change is, not how you got there.
 - **Claude Code desktop app:** call `mcp__ccd_pr__get_status`. Bind with `mcp__ccd_pr__bind_pr`
   if needed. Then call `mcp__ccd_pr__set_monitor` with `auto_fix: true` and
   `address_comments: true`. Do not also run a `/loop`.
-- **Elsewhere:** follow the PR with a paced `/loop` that delegates to the `pr-followup` skill.
+- **Elsewhere:** follow the PR with a paced `/loop` that delegates to the [`pr-followup`](../../.apm/skills/pr-followup/SKILL.md) skill.
 - Hand a design-change comment or a judgment-call conflict to the human.
 
 ## Review comments
@@ -72,7 +78,7 @@ The PR owner, human or agent, answers each comment individually. A single summar
 enough.
 
 1. Fix the finding, or decline it with a reason. A finding outside the PR's scope becomes an
-   Issue (`record-issue` skill).
+   Issue ([`record-issue`](../../.apm/skills/record-issue/SKILL.md) skill).
 2. Reply on that thread with the grounds. Cite the commit or file and line that resolves it, or
    the reason it does not apply. A bare "done" is not a reply.
 3. Resolve the thread once its question has an answer.
@@ -89,10 +95,12 @@ and never a required check.
 | First | The full diff | Findings from every lens |
 | Later | Changes since the previous pass | Functional defects only |
 
+The pass logic lives in [`claude_review_pass.py`](../../scripts/claude_review_pass.py).
+
 - Fix a real defect (a correctness bug, security hazard, or prime-directive violation).
   Fix or decline the rest with a reason.
-- A comment starting a line with `@claude review full` forces another full pass.
-- `@claude review` requests a pass. The workflow honors it for owners, members, and
+- A comment starting a line with `@claude review full` forces another full pass ([`_FULL_REQUEST`](../../scripts/claude_review_pass.py)).
+- `@claude review` requests a pass. The [workflow](../../.github/workflows/claude-review.yml) honors it for owners, members, and
   collaborators.
 - A request waits for a running review and a later push drops it. Check that the `claude review`
   job was not `skipped`; silence is not a clean review.
@@ -100,7 +108,7 @@ and never a required check.
 ## Model and effort
 
 Right-sizing is advisory and never touches the gate. Each skill sets its default `model:` in its
-`.apm/skills/<name>/SKILL.md` frontmatter.
+[`.apm/skills/<name>/SKILL.md`](../../.apm/skills/) frontmatter.
 
 | Tier | Model | Effort | Work |
 |---|---|---|---|

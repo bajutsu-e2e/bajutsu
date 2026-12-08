@@ -181,4 +181,4 @@ comes first in the file.
   — `setClipboard` and the `clipboard` assertion.
 - [BE-0369 — The paste-consent prompt](../BE-0369-ios-paste-consent-prompt-choice/BE-0369-ios-paste-consent-prompt-choice.md)
   — the iOS prompt the edit-menu paste can raise, answered through the `paste` system-alert entry.
-- [`docs/scenarios.md`](../../docs/reference/scenario/index.md) — the step reference.
+- [`docs/scenarios.md`](../../docs/reference/scenario/README.md) — the step reference.

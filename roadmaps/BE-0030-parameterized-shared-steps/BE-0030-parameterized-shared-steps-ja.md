@@ -53,4 +53,4 @@
 
 ## 参考
 
-`bajutsu/scenario/`（`use`/`expand_components`）、[scenarios.md](../../docs/reference/scenario/index.md)
+`bajutsu/scenario/`（`use`/`expand_components`）、[scenarios.md](../../docs/reference/scenario/README.md)

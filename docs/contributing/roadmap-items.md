@@ -6,7 +6,12 @@ form is [`roadmaps/AGENTS.md`](../../roadmaps/AGENTS.md); the file format is in
 [`roadmaps/README.md`](../../roadmaps/README.md). An item is a proposal, and the implementation follows it as its spec. Work that needs no design
 is a GitHub Issue. The prose rules in [`docs/AGENTS.md`](../AGENTS.md) apply too.
 
-Source: [`scripts/check_roadmap_format.py`](../../scripts/check_roadmap_format.py) and [`scripts/lint_roadmap.py`](../../scripts/lint_roadmap.py). Also [`scripts/new_roadmap_item.py`](../../scripts/new_roadmap_item.py) and [`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py). Also [`scripts/sync_roadmap_tracking_issues.py`](../../scripts/sync_roadmap_tracking_issues.py)
+Source: [`scripts/check_roadmap_format.py`](../../scripts/check_roadmap_format.py) and [`scripts/lint_roadmap.py`](../../scripts/lint_roadmap.py).
+Also [`scripts/new_roadmap_item.py`](../../scripts/new_roadmap_item.py) and [`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py).
+Also [`scripts/sync_roadmap_tracking_issues.py`](../../scripts/sync_roadmap_tracking_issues.py).
+Also [`scripts/check_renumber_diff.py`](../../scripts/check_renumber_diff.py) and [`scripts/roadmap_query.py`](../../scripts/roadmap_query.py).
+Also [`roadmap-id.yml`](../../.github/workflows/roadmap-id.yml) and [`roadmap-tracking-issues.yml`](../../.github/workflows/roadmap-tracking-issues.yml).
+Also [`tests/test_roadmap_format.py`](../../tests/test_roadmap_format.py).
 
 ## Files and directory
 
@@ -23,23 +28,23 @@ Source: [`scripts/check_roadmap_format.py`](../../scripts/check_roadmap_format.p
 make new-roadmap-item SLUG=<slug> TITLE="<title>" [TOPIC="<topic>"] [STATUS=Approved] [HANDLE=<handle>]
 ```
 
-The command writes both files with the literal id `BE-XXXX`. An unknown `TOPIC` prints the list of
+The command ([`new_roadmap_item.py`](../../scripts/new_roadmap_item.py)) writes both files with the literal id `BE-XXXX`. An unknown `TOPIC` prints the list of
 known ones. `HANDLE` defaults to `$GITHUB_ACTOR`, then `git config github.user`. Fill every section and mark unknowns `TBD`.
 
 ## Ids
 
 - A new item keeps `BE-XXXX` through authoring, review, and merge. Never pick a number by hand.
 - A proposal PR has no `[BE-NNNN]` title prefix and a topic-slug branch name.
-- After the PR merges, `roadmap-id.yml` runs `scripts/allocate_roadmap_ids.py` on `main`.
+- After the PR merges, [`roadmap-id.yml`](../../.github/workflows/roadmap-id.yml) runs [`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py) on `main`.
 - It renames each `BE-XXXX-<slug>` directory and its files to the next free `BE-NNNN`.
 - It rewrites the id inside them, commits to `main`, and comments the id on the PR.
-- `scripts/check_renumber_diff.py` stops that job when the commit touches a path outside `roadmaps/`.
+- [`scripts/check_renumber_diff.py`](../../scripts/check_renumber_diff.py) stops that job when the commit touches a path outside `roadmaps/`.
   It also stops the job when the renumbered tree does not pass the format check.
 - The allocator rewrites the item's own directory and nothing else. Never reference a new item
   by `BE-XXXX` from another file.
 - Never write `BE-XXXX-<concrete-slug>` elsewhere.
   Never write a `](…BE-XXXX…)` link target elsewhere either.
-  The format check reports both.
+  The format check reports both ([`check_roadmap_format.py`](../../scripts/check_roadmap_format.py)).
 
 ## File shape
 
@@ -50,7 +55,7 @@ Line order in each file:
 3. The metadata block, fenced by `<!-- BE-METADATA -->` and `<!-- /BE-METADATA -->`.
 4. The six sections.
 
-Metadata is a table that opens with `| Field | Value |` and `|---|---|`. Fields keep this order:
+Metadata is a table that opens with `| Field | Value |` and `|---|---|`. Fields keep this order ([`check_roadmap_format.py`](../../scripts/check_roadmap_format.py)):
 
 ✅ required, ❌ optional.
 
@@ -73,7 +78,7 @@ Sections appear in this order:
 | English | `Introduction`, `Motivation`, `Detailed design`, `Alternatives considered`, `Progress`, `References` |
 | `ja` | `はじめに`, `動機`, `詳細設計`, `検討した代替案`, `進捗`, `参考` |
 
-The `-ja.md` file translates the metadata field names; `make test` checks their order too.
+The `-ja.md` file translates the metadata field names. `make test` checks their order too ([test](../../tests/test_roadmap_format.py)).
 
 - `Detailed design` enumerates the work in mutually exclusive, collectively exhaustive units.
 - `Progress` holds a checklist with one `- [ ]` box per unit, and you tick it `- [x]` as the unit
@@ -83,7 +88,7 @@ The `-ja.md` file translates the metadata field names; `make test` checks their 
 
 ## Status
 
-`Status` decides the dashboard bucket. It never decides the path.
+`Status` decides the dashboard bucket. It never decides the path ([`check_roadmap_format.py`](../../scripts/check_roadmap_format.py)).
 
 | Status | Meaning |
 |---|---|
@@ -115,7 +120,7 @@ The `-ja.md` file translates the metadata field names; `make test` checks their 
   `roadmap-tracking`, with the item's `BE-NNNN` in its title. Its Assignees record who works on the
   item, and nothing else does.
 - Before starting, search `label:roadmap-tracking BE-NNNN in:title` and self-assign it.
-- `roadmap-tracking-issues.yml` runs `scripts/sync_roadmap_tracking_issues.py` on every push to
+- [`roadmap-tracking-issues.yml`](../../.github/workflows/roadmap-tracking-issues.yml) runs [`scripts/sync_roadmap_tracking_issues.py`](../../scripts/sync_roadmap_tracking_issues.py) on every push to
   `main` that touches `roadmaps/**`. It creates the missing issue for an open item and closes the
   issue of an item that is `Implemented`, `Deferred`, or `Rejected`. It skips `BE-XXXX` items.
   Never close a tracking issue by hand.
@@ -124,8 +129,8 @@ The `-ja.md` file translates the metadata field names; `make test` checks their 
 
 | Command | Checks |
 |---|---|
-| `make lint-roadmap` | Every relative link in an item resolves to an existing file; each `Author` is a handle link. `ARGS="--fix"` rewrites broken item links |
-| `make test` | `tests/test_roadmap_format.py` runs `scripts/check_roadmap_format.py`: header, title, metadata block, field set and order, `Status` values and pairing, section order, the rejection banner, dangling `BE-XXXX` references |
-| `make roadmap-find ARGS="--grep <word>"`, `make roadmap-status STATUS="Approved"` | Find items by keyword or list by status |
+| [`make lint-roadmap`](../../scripts/lint_roadmap.py) | Every relative link in an item resolves to an existing file; each `Author` is a handle link. `ARGS="--fix"` rewrites broken item links |
+| `make test` | [`tests/test_roadmap_format.py`](../../tests/test_roadmap_format.py) runs [`scripts/check_roadmap_format.py`](../../scripts/check_roadmap_format.py): header, title, metadata block, field set and order, `Status` values and pairing, section order, the rejection banner, dangling `BE-XXXX` references |
+| `make roadmap-find ARGS="--grep <word>"`, `make roadmap-status STATUS="Approved"` ([`roadmap_query.py`](../../scripts/roadmap_query.py)) | Find items by keyword or list by status |
 
 Review judges whether `Detailed design` is exhaustive and each `Progress` box honest.

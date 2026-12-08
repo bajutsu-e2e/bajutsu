@@ -304,4 +304,4 @@ AI エージェントが 459 クラスを 1 つずつ読んで書き換えると
 
 - [BE-0385 — カバレッジ下限の継続的な引き上げ](../BE-0385-coverage-floor-continuous-ratchet/BE-0385-coverage-floor-continuous-ratchet-ja.md) — `coverage-floors.json`を定義しており、この項目の最終ステップがそのファイル単位の仕組みを再生成します。
 - [BE-0065 — docstring規約とAPIリファレンス](../BE-0065-docstring-standard-api-reference/BE-0065-docstring-standard-api-reference-ja.md) — `DOCSTRING_PATHS`の移行を定義しており、この項目の各バッチはそれが実在するパスを指し続けるようにします。
-- [`docs/ai-development.md`](../../docs/contributing/index.md) — この提案が従うロードマップ項目のフォーマットです。
+- [`docs/ai-development.md`](../../docs/contributing/README.md) — この提案が従うロードマップ項目のフォーマットです。

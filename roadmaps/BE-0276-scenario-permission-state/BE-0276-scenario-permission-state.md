@@ -21,7 +21,7 @@ This item adds a [scenario](../../docs/reference/glossary.md)-level, declarative
 launches**. A scenario grants or revokes a permission up front, so the runtime prompt never appears.
 On iOS the field drives `simctl privacy`, and on Android it drives `pm grant` / `pm revoke`. The
 field is a deterministic, AI-free complement to the existing vision **alert guard**
-([`dismissAlerts`](../../docs/reference/scenario/index.md)). When the scenario pre-sets a permission it knows about,
+([`dismissAlerts`](../../docs/reference/scenario/README.md)). When the scenario pre-sets a permission it knows about,
 no prompt is left to dismiss.
 
 ## Motivation
@@ -130,7 +130,7 @@ The eight units are mutually exclusive and collectively exhaustive (MECE).
 6. **codegen.** XCUITest and Espresso have no app-level equivalent, so codegen emits a labeled
    `// TODO` naming the field, consistent with
    [BE-0026](../BE-0026-shrink-unsupported-syntax/BE-0026-shrink-unsupported-syntax.md) and BE-0052.
-7. **Docs + fixture.** Document the field in [`docs/scenarios.md`](../../docs/reference/scenario/index.md), its
+7. **Docs + fixture.** Document the field in [`docs/scenarios.md`](../../docs/reference/scenario/README.md), its
    Japanese mirror, and the DSL grammar. Add a showcase scenario. It pre-grants a permission the
    Permissions tab would otherwise prompt for.
 8. **Tests.** Cover schema parse and validate; preflight over a backend that advertises a subset
@@ -211,5 +211,5 @@ and the preflight gate from
 [BE-0128 — Preflight-gate device-control steps](../BE-0128-device-step-capability-preflight/BE-0128-device-step-capability-preflight.md).
 The Android side reuses the `grantPermissions` / `pm grant` mechanism from
 [BE-0210 — Android actuation fidelity](../BE-0210-android-actuation-fidelity/BE-0210-android-actuation-fidelity.md).
-Complements the vision alert guard (`bajutsu/alerts.py`, [`dismissAlerts`](../../docs/reference/scenario/index.md)).
+Complements the vision alert guard (`bajutsu/alerts.py`, [`dismissAlerts`](../../docs/reference/scenario/README.md)).
 [DESIGN §6.1](../../docs/concepts.md), `bajutsu/orchestrator/actions/handlers/device.py`

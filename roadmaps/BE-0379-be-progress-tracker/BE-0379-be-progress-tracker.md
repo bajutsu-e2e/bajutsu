@@ -105,7 +105,7 @@ has already made.
     gitignored under `tmp/` and never committed.
 - **Update the roadmap item's own `Progress` section at every step, instead of a separate page.**
   Rejected. `Progress` is a per-PR log of what actually shipped
-  ([`docs/ai-development.md`](../../docs/contributing/index.md)), not a step-by-step session trace.
+  ([`docs/ai-development.md`](../../docs/contributing/README.md)), not a step-by-step session trace.
   Mixing the two would make the roadmap item noisy. It would also touch a product-tracked file at
   every minor step, not only when something ships.
 

@@ -16,7 +16,7 @@
 
 ## Introduction
 
-A [multi-target scenario](../../docs/reference/scenario/index.md)
+A [multi-target scenario](../../docs/reference/scenario/README.md)
 ([BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md))
 gains an optional top-level field, `primaryTarget`. The field names the first entry of the
 scenario's own `targets` list. The runner already treats that entry as primary for leasing and
@@ -63,7 +63,7 @@ The rule fits a scenario that keeps switching targets throughout. It fits a scen
 when the scenario follows one target's flow and checks a second target once. BE-0428's own worked
 example shows this shape. One `tap` runs against `showcase-app`. A `wait` and a `value` assertion
 then run against `showcase-web` to confirm that the tap landed
-([`docs/scenarios.md:1193-1206`](../../docs/reference/scenario/index.md)). In that example, naming
+([`docs/scenarios.md:1193-1206`](../../docs/reference/scenario/README.md)). In that example, naming
 `target: showcase-app` on the one step carries real information, because a reader has no other way
 to know which target the step acts on.
 
@@ -354,7 +354,7 @@ Log:
 - [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md) —
   the `targets` / `target` mechanism this item extends, and the source of the `target`-required rule
   this item narrows.
-- [`docs/scenarios.md#targets--target-multi-target-scenarios-be-0428`](../../docs/reference/scenario/index.md) —
+- [`docs/scenarios.md#targets--target-multi-target-scenarios-be-0428`](../../docs/reference/scenario/README.md) —
   the current, authoritative reference for `targets` / `target` this item's own doc work extends.
 - [`bajutsu/common/scenario/models/scenario/_targets.py`](../../bajutsu/common/scenario/models/scenario/_targets.py) —
   the validator this item's schema unit changes.

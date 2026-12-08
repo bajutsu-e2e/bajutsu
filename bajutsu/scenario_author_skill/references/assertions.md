@@ -2,13 +2,14 @@
 
 An assertion is one machine-checkable condition. This page covers every kind, where assertions may appear, and how they run. It also lists the options of each kind.
 
-Source: `bajutsu/common/scenario/models/assertions/`, `bajutsu/common/assertions/`
+Source: [`bajutsu/common/scenario/models/assertions/`](../../../bajutsu/common/scenario/models/assertions/), [`bajutsu/common/assertions/`](../../../bajutsu/common/assertions/).
+Also [`bajutsu/common/orchestrator/loop/_functions.py`](../../../bajutsu/common/orchestrator/loop/_functions.py).
 
 The docs build generates the field tables: [assertion models](../generated/scenario-assertions.md). Pass or fail comes from assertions alone, never from an AI call. See [concepts](../../concepts.md).
 
 ## Form
 
-An assertion is a map with a single kind key. Two kinds in one map, or none, fail to load.
+An assertion is a map with a single kind key. Two kinds in one map, or none, fail to load ([`assertion.py`](../../../bajutsu/common/scenario/models/assertions/assertion.py)).
 
 | Modifier | Meaning |
 |---|---|
@@ -21,14 +22,14 @@ An assertion is a map with a single kind key. Two kinds in one map, or none, fai
 
 | Position | Shape | Evaluation |
 |---|---|---|
-| `steps[].assert` | List | All entries must pass. The step fails with the reasons of the entries that did not pass, joined by `;`. |
+| `steps[].assert` | List | All entries must pass. The step fails with the reasons of the entries that did not pass, joined by `;` ([`evaluate/`](../../../bajutsu/common/assertions/evaluate/)). |
 | `expect` | List | Run after `steps`. Any entry that does not pass fails the scenario. |
 | `if.condition`, `while.condition` | One assertion | A single read decides the branch or loop. |
 | `interrupts[].condition` | One assertion | Decides whether the interrupt handler runs. |
 
 ### Polling
 
-A step `assert` and the `expect` block re-read the screen until all pass or the budget ends. The budget is the `BAJUTSU_MIN_WAIT_TIMEOUT` floor in seconds. The floor is `0` when unset. The default is one read. Put a [wait](waits.md) before an assertion on a screen still changing.
+A step `assert` and the `expect` block re-read the screen until all pass or the budget ends. The budget is the `BAJUTSU_MIN_WAIT_TIMEOUT` floor in seconds. The floor is `0` when unset. The default is one read ([`_functions.py`](../../../bajutsu/common/orchestrator/loop/_functions.py)). Put a [wait](waits.md) before an assertion on a screen still changing.
 
 A tree re-read cannot change `clipboard` / `visual` / `var` / `streamEvents` / the network kinds. The run reads them once, and polling stops when they alone still do not pass.
 
@@ -54,7 +55,7 @@ A tree re-read cannot change `clipboard` / `visual` / `var` / `streamEvents` / t
 | `visual` | A screenshot against a baseline image. | `screenshot` |
 | `golden` | The element tree against a recorded golden file. | |
 
-A scenario that needs a capability its backend lacks stops at preflight, before any device work.
+A scenario that needs a capability its backend lacks stops at preflight, before any device work. [`capability_preflight.py`](../../../bajutsu/common/capability/capability_preflight.py) does the check. Each kind's model is in [`models/assertions/`](../../../bajutsu/common/scenario/models/assertions/).
 
 ## Element kinds
 
@@ -66,7 +67,7 @@ A scenario that needs a capability its backend lacks stops at preflight, before 
 | `value`, `label`, `attribute` | Under `sel` | Exactly one, by the [uniqueness rule](selectors.md#resolution). |
 | `enabled`, `disabled`, `selected` | The selector itself | Exactly one. |
 
-A kind that needs one element fails with the resolution error on no match or an ambiguous match. A `css` selector follows the same rules over visible matches. A `css` string the browser refuses fails even a negated `exists`.
+A kind that needs one element fails with the resolution error on no match or an ambiguous match. See [`_common.py`](../../../bajutsu/common/assertions/_common.py). A `css` selector follows the same rules over visible matches. A `css` string the browser refuses fails even a negated `exists`.
 
 ### `exists`
 
@@ -75,7 +76,7 @@ A kind that needs one element fails with the resolution error on no match or an 
 - exists: { id: home.spinner, negate: true }
 ```
 
-The selector fields sit beside `negate`, which defaults to `false`. `negate: true` passes when no element matches. `negate` belongs to `exists` alone.
+The selector fields sit beside `negate`, which defaults to `false`. `negate: true` passes when no element matches. `negate` belongs to `exists` alone ([`exists.py`](../../../bajutsu/common/scenario/models/assertions/exists.py)).
 
 ### `value` and `label`
 
@@ -91,11 +92,11 @@ The selector fields sit beside `negate`, which defaults to `false`. `negate: tru
 | `contains` | The text contains the string. |
 | `matches` | A regex found anywhere in the text (`re.search`). |
 
-Write a single operator from `equals`, `contains`, and `matches`. An element with no value or label fails every operator. Values are strings: quote a number.
+Write a single operator from `equals`, `contains`, and `matches`. An element with no value or label fails every operator. Values are strings: quote a number ([`text_match.py`](../../../bajutsu/common/scenario/models/assertions/text_match.py)).
 
 ### `count`
 
-Write `sel` and one of `equals`, `atLeast`, and `atMost`, each an integer. Example: `count: { sel: { idMatches: "list.row.*" }, atLeast: 2 }`.
+Write `sel` and one of `equals`, `atLeast`, and `atMost`, each an integer ([`count_match.py`](../../../bajutsu/common/scenario/models/assertions/count_match.py)). Example: `count: { sel: { idMatches: "list.row.*" }, atLeast: 2 }`.
 
 ### `enabled`, `disabled`, `selected`
 
@@ -114,11 +115,11 @@ The value is the selector itself, with no `sel` key: `enabled: { id: auth.submit
 | `name` | A valid HTML attribute name, passed to the browser as written. |
 | `equals`, `contains`, `matches`, `absent` | Exactly one. `absent` takes only `true`. |
 
-The web backend reads the attribute when the assertion runs. Other backends fail preflight.
+The web backend reads the attribute when the assertion runs. Other backends fail preflight ([`attribute_match.py`](../../../bajutsu/common/scenario/models/assertions/attribute_match.py)).
 
 ## Network kinds
 
-These read the exchanges the run observed. [network](network.md) owns the matcher fields, the collector, and mocks.
+These read the exchanges the run observed. [network](network.md) owns the matcher fields, the collector, and mocks. The kinds come from [`network.py`](../../../bajutsu/common/assertions/network.py) and [`schema.py`](../../../bajutsu/common/assertions/schema.py).
 
 | Kind | Value | Behavior |
 |---|---|---|
@@ -129,8 +130,8 @@ These read the exchanges the run observed. [network](network.md) owns the matche
 
 - In one block, two `request` entries with no `count` need two different exchanges.
 - A `request` or `event` matcher needs at least one criterion. An empty `query` or `body` map fails to load.
-- `responseSchema` resolves `schema` in the schemas directory. A path that leaves it fails. The directory is `--schemas`, else the target's `paths.schemas`, else `schemas/` beside the scenario.
-- Use `responseSchema` in `expect`. In a step-level `assert` it always fails with `no schema context provided`.
+- `responseSchema` resolves `schema` in the schemas directory. A path that leaves it fails. The directory is `--schemas`, else the target's `paths.schemas`, else `schemas/` beside the scenario. See [`paths.py`](../../../bajutsu/common/config/schema/paths.py).
+- Use `responseSchema` in `expect`. In a step-level `assert` it always fails with `no schema context provided` ([`schema.py`](../../../bajutsu/common/assertions/schema.py)).
 - A `query` or `body` value must be a quoted string, an operator map, or a nested map/list (`body` alone).
 
 ## `clipboard`
@@ -140,7 +141,7 @@ These read the exchanges the run observed. [network](network.md) owns the matche
 - clipboard: { matches: "COUPON-\\d+" }
 ```
 
-Write one of `equals` and `matches`. With no device-control channel, it fails with `no clipboard read (device control unavailable)`.
+Write one of `equals` and `matches`. With no device-control channel, it fails with `no clipboard read (device control unavailable)`. See [`_functions.py`](../../../bajutsu/common/assertions/evaluate/_functions.py) and [`clipboard_match.py`](../../../bajutsu/common/scenario/models/assertions/clipboard_match.py).
 
 ## `var`
 
@@ -149,7 +150,7 @@ Write one of `equals` and `matches`. With no device-control channel, it fails wi
 - var: { name: reply, json: { path: answer, equals: "ok" }, normalize: casefold }
 ```
 
-`var` judges a variable an earlier step wrote. It needs no device.
+`var` judges a variable an earlier step wrote ([`var_eval.py`](../../../bajutsu/common/assertions/var_eval.py), [`var_match.py`](../../../bajutsu/common/scenario/models/assertions/var_match.py)). It needs no device.
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -171,7 +172,7 @@ Write one of `equals` and `matches`. With no device-control channel, it fails wi
 - streamEvents: { from: chat, include: [done], order: [start, delta, done] }
 ```
 
-`streamEvents` checks the events an `http` step's stream saved under `saveEvents`. See [data steps](steps-data.md).
+`streamEvents` checks the events an `http` step's stream saved under `saveEvents`. See [`stream_events_eval.py`](../../../bajutsu/common/assertions/stream_events_eval.py) and [`stream_events_match.py`](../../../bajutsu/common/scenario/models/assertions/stream_events_match.py). See [data steps](steps-data.md).
 
 | Field | Meaning |
 |---|---|
@@ -185,6 +186,8 @@ Write one of `equals` and `matches`. With no device-control channel, it fails wi
 Write at least one check. `name` needs `count` or `monotonic`. Every check written must hold.
 
 ## `visual`
+
+The model is [`visual_match.py`](../../../bajutsu/common/scenario/models/assertions/visual_match.py), and the comparison is [`visual/`](../../../bajutsu/common/assertions/visual/).
 
 ```yaml
 - visual: { baseline: home.png, threshold: 0.5, exclude: [{ x: 0, y: 0, w: 1300, h: 130 }] }
@@ -201,8 +204,8 @@ Write at least one check. `name` needs `count` or `monotonic`. Every check writt
 | `antialiasing` | `true` | Discount anti-aliased pixels. `pixelmatch` only. |
 | `exclude` | none | Regions to ignore: `{ x, y, w, h }` in screenshot pixels, or `{ selector: <selector> }`. |
 
-- Baselines come from `--baselines`, else `paths.baselines`, else `baselines/` beside the scenario.
-- A missing baseline fails with `baseline not found` and keeps the captured image. `bajutsu approve` promotes it to a baseline.
+- Baselines come from `--baselines`, else `paths.baselines`, else `baselines/` beside the scenario. See [`paths.py`](../../../bajutsu/common/config/schema/paths.py).
+- A missing baseline fails with `baseline not found` and keeps the captured image ([source](../../../bajutsu/common/assertions/visual/_functions.py)). `bajutsu approve` promotes it to a baseline.
 - Images of different sizes fail with `size mismatch`.
 - `colorTolerance` or `antialiasing` with the `exact` engine fails. Remove them or use `pixelmatch`.
 - A `selector` region follows the element across reflow. A selector that matches nothing masks nothing, and an ambiguous one fails.
@@ -210,6 +213,8 @@ Write at least one check. `name` needs `count` or `monotonic`. Every check writt
 - A step-level `visual` takes its own fresh screenshot.
 
 ## `golden`
+
+The model is [`golden_match.py`](../../../bajutsu/common/scenario/models/assertions/golden_match.py), and the comparison is in [`evaluate/`](../../../bajutsu/common/assertions/evaluate/).
 
 ```yaml
 - golden: { path: home.json }

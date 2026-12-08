@@ -36,7 +36,7 @@ The project's writing rules are real but lopsided. Japanese prose has a deep, de
 - restraint of rhetorical flourish
 
 English prose has a handful of bullets in the *Documentation style* section of
-[`docs/ai-development.md`](../../docs/contributing/index.md). They say no coined terms, no forced
+[`docs/ai-development.md`](../../docs/contributing/README.md). They say no coined terms, no forced
 translation, no omissions, and spell out acronyms. Four questions go unanswered for English:
 
 - how to structure a sentence
@@ -121,7 +121,7 @@ The work breaks down into four independent units.
      dash and punctuation rules, already in that skill.
 3. **Reference wiring, no duplication.** Point the existing homes at the new skill instead of copying
    its contents:
-   - The *Documentation style* section of [`docs/ai-development.md`](../../docs/contributing/index.md)
+   - The *Documentation style* section of [`docs/ai-development.md`](../../docs/contributing/README.md)
      names `tech-writing` as the authoritative prose norm for both languages. The name sits beside
      the current `japanese-tech-writing` pointer.
    - The *Conventions* section of [`CLAUDE.md`](../../AGENTS.md) gains a short-form pointer, beside
@@ -204,7 +204,7 @@ Log:
   source these techniques are distilled from.
 - [`japanese-tech-writing`](../../.apm/skills/japanese-document-writing/SKILL.md) — the Japanese layer
   this skill sits above; the precedent for a dedicated, invoked-before-writing prose norm.
-- [`docs/ai-development.md`](../../docs/contributing/index.md) — the *Documentation style* section this
+- [`docs/ai-development.md`](../../docs/contributing/README.md) — the *Documentation style* section this
   skill becomes the authoritative reference for.
 - [BE-0065](../BE-0065-docstring-standard-api-reference/BE-0065-docstring-standard-api-reference.md)
   — the docstring standard; the companion norm this one deliberately does not touch.

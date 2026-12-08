@@ -164,7 +164,7 @@ preconditions:
 - `bajutsu config schema` は、実行先のブロックを出力します。
 - [設定](../../docs/reference/config.md)と英語版には、新しい形、移行の表、
   例を載せます。[CLI](../../docs/reference/cli.md)からは、シナリオの `runsOn` の節を外します。
-  [シナリオ](../../docs/reference/scenario/index.md)のシナリオのスキーマからは、`preconditions.runsOn` の項目群を
+  [シナリオ](../../docs/reference/scenario/README.md)のシナリオのスキーマからは、`preconditions.runsOn` の項目群を
   外します。どちらも英語版を一緒に変えます。[アーキテクチャ](../../docs/internals/architecture.md)では、
   `common/config/` の行を更新します。
 - [run-loop](../../docs/internals/run-pipeline.md)と `demos/showcase/SPEC.ja.md` は、地の文で

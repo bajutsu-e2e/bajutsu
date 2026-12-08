@@ -260,7 +260,7 @@ already use elsewhere.
 5. **Codegen.** `beforeEach`/`afterEach` (or the per-backend equivalent) emission for `always`
    entries, outcome-aware emission for `success`/`error` where the backend supports it, and the TODO
    fallback elsewhere.
-6. **Docs and fixture.** Document `before`/`after` in [`docs/scenarios.md`](../../docs/reference/scenario/index.md)
+6. **Docs and fixture.** Document `before`/`after` in [`docs/scenarios.md`](../../docs/reference/scenario/README.md)
    and its Japanese mirror. A comparison table sits alongside `preconditions.setup` (an in-`steps`
    prelude) and `capturePolicy` (evidence capture keyed to the same `error` outcome), explaining when
    to reach for each. Add a showcase fixture whose scenario creates a record in `before`, then

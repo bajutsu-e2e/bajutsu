@@ -123,8 +123,8 @@
   - [`scripts/sync_roadmap_topic_labels.py`](../../scripts/sync_roadmap_topic_labels.py) は、トピックラベルの変更対象に残る状態を説明するコメントで、この文字列を名指ししています。
   - [`Makefile`](../../Makefile) の `roadmap-status` ターゲットの使用例コメントは、有効な `STATUS` 値の一覧としてこの文字列を挙げています。`scripts/roadmap_query.py` は有効な状態を `STATUS_TO_BUCKET` から導出しているため、改称後はこのコメントどおりに実行すると終了コードが非ゼロになってしまいます。このコメントにも `Rejected` を追加します。
   - 文字列と並んで、バケット数を述べた記述も2箇所古びます。`roadmap_query.py` のモジュール docstring と `roadmap-filter` の冒頭は、どちらもダッシュボードが「4つの状態バケット」にわたって項目を並べると述べています。この数が5つになります。
-- [`docs/ai-development.md`](../../docs/contributing/index.md) とその
-  [`docs/ja/ai-development.md`](../../docs/contributing/index.md) 対訳：状態→区分の表に `Rejected` の行を追加し、`Deferred` の行から `Proposal (…)` の枠組みを外します。`Proposal (deferred)` を名指ししている周辺の散文も追従します。
+- [`docs/ai-development.md`](../../docs/contributing/README.md) とその
+  [`docs/ja/ai-development.md`](../../docs/contributing/README.md) 対訳：状態→区分の表に `Rejected` の行を追加し、`Deferred` の行から `Proposal (…)` の枠組みを外します。`Proposal (deferred)` を名指ししている周辺の散文も追従します。
 - [`CLAUDE.md`](../../AGENTS.md)：`Status`（`Implemented` / `In progress` / `Proposal` /
   `Proposal (deferred)`）という状態の一覧を5値にします。`Deferred` と `Rejected` は、どちらも単独の値にします。
 - [`roadmaps/README.md`](../README.md) と [`README-ja.md`](../README-ja.md)：
@@ -221,4 +221,4 @@ BE-0078 は、同じ理由で、枠組み付きの `Accepted, in progress` よ�
 - [BE-0154 — ベース SHA から roadmap-promote を実行する](../BE-0154-roadmap-promote-base-sha/BE-0154-roadmap-promote-base-sha-ja.md)は、本項目の移行によって `Rejected` に再分類される保留項目です。
 - [BE-0100 — ロードマップ進捗追跡テンプレート](../BE-0100-roadmap-progress-tracking-template/BE-0100-roadmap-progress-tracking-template-ja.md)は、本項目が「無効化」の引き金として再利用する、相互リンクの `Related` / `Superseded by` フィールドを定義した項目です。
 - [BE-0162 — ロードマップ状態フィルタスキル](../BE-0162-roadmap-status-filter-skill/BE-0162-roadmap-status-filter-skill-ja.md)は、「検討した代替案」で触れた、`状態` を鍵とする `roadmap-filter` スキルです。
-- [`docs/ai-development.md`](../../docs/contributing/index.md)は、本項目が改める状態→区分の表とロードマップメタデータの規則を持つドキュメントです。
+- [`docs/ai-development.md`](../../docs/contributing/README.md)は、本項目が改める状態→区分の表とロードマップメタデータの規則を持つドキュメントです。

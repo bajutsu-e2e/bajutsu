@@ -2,6 +2,11 @@
 
 Keep the [web UI](../web-ui.md) running on one Mac so a team reaches it over a private network. The server and its worker share the Mac's disk, and the iOS Simulator runs on that Mac. For more than one user, a database, or more than one worker, use [the server deployment](server.md).
 
+Source: [`bajutsu/serve/launchagent.py`](../../../bajutsu/serve/launchagent.py), [`bajutsu/serve/gate.py`](../../../bajutsu/serve/gate.py), [`bajutsu/serve/cli/serve.py`](../../../bajutsu/serve/cli/serve.py).
+Also [`bajutsu/serve/cli/worker.py`](../../../bajutsu/serve/cli/worker.py), [`bajutsu/serve/server/local_keys.py`](../../../bajutsu/serve/server/local_keys.py).
+Also [`bajutsu/serve/server/local_start.py`](../../../bajutsu/serve/server/local_start.py).
+Also [`scripts/serve.sh`](../../../scripts/serve.sh), [`bajutsu/serve/handler.py`](../../../bajutsu/serve/handler.py).
+
 ## Prerequisites
 
 - A Mac that stays logged in. The Simulator needs a GUI login.
@@ -10,7 +15,7 @@ Keep the [web UI](../web-ui.md) running on one Mac so a team reaches it over a p
 
 ## The GUI constraint
 
-The Simulator needs a logged-in user's desktop. Run the server as a per-user LaunchAgent, never a LaunchDaemon, and keep that user logged in. A LaunchDaemon starts before login and cannot reach the Simulator.
+The Simulator needs a logged-in user's desktop. Run the server as a per-user LaunchAgent, never a LaunchDaemon, and keep that user logged in. A LaunchDaemon starts before login and cannot reach the Simulator. The plist builder is [`launchagent.py`](../../../bajutsu/serve/launchagent.py).
 
 ## Generate and load the LaunchAgent
 
@@ -36,7 +41,7 @@ The Simulator needs a logged-in user's desktop. Run the server as a per-user Lau
 
 4. Stop it with `launchctl bootout gui/$(id -u)/com.bajutsu.serve`.
 
-What the plist holds:
+What the plist holds ([`launchagent.py`](../../../bajutsu/serve/launchagent.py)):
 
 | Key | Value |
 |---|---|
@@ -51,7 +56,7 @@ The token sits in the plist, not in `ProgramArguments`, so `ps` does not show it
 
 ## Start a worker
 
-The server runs no job itself, and the plist starts no worker. Without a worker every run stays queued. `make serve` starts one for you, but a LaunchAgent runs `bajutsu serve` directly.
+The server runs no job itself, and the plist starts no worker. Without a worker every run stays queued. `make serve` starts one for you ([`scripts/serve.sh`](../../../scripts/serve.sh)), but a LaunchAgent runs `bajutsu serve` directly.
 
 Start a worker from the same logged-in desktop:
 
@@ -63,12 +68,14 @@ uv run bajutsu worker --server-url http://127.0.0.1:8765 \
 
 | Option | Why |
 |---|---|
-| `--platform` | The backends this worker drives. Default: `ios`. List every platform the config's targets need. |
-| `--server-state-dir` | The server's `.bajutsu` directory. The worker reads the machine id there and takes the jobs that name files by their paths on this Mac. |
+| `--platform` | The backends this worker drives. Default: `ios`. List every platform the config's targets need ([`worker.py`](../../../bajutsu/serve/cli/worker.py)). |
+| `--server-state-dir` | The server's `.bajutsu` directory. The worker reads the machine id there and takes the jobs that name files by their paths on this Mac ([`worker.py`](../../../bajutsu/serve/cli/worker.py)). |
 
 `--server-state-dir` is `.bajutsu` beside the server's `--runs` directory. The worker and the server must see the same config, runs, and baselines paths. The repository generates no plist for the worker. Keep it alive with a LaunchAgent you write yourself. Worker options are in [workers](workers.md).
 
 ## Network exposure
+
+The bind rules come from [`serve.py`](../../../bajutsu/serve/cli/serve.py) and [`gate.py`](../../../bajutsu/serve/gate.py).
 
 | Bind | Rule |
 |---|---|
@@ -80,16 +87,16 @@ Bind to the Mac's tailnet address, or keep loopback and front it with `tailscale
 
 ## Token authentication
 
-With a token set, every request must carry it. The index page, the frontend modules, and the login endpoint stay open.
+With a token set, every request must carry it ([`is_authorized`](../../../bajutsu/serve/gate.py)). The index page, the frontend modules, and the login endpoint stay open ([`is_open`](../../../bajutsu/serve/gate.py)).
 
-- A browser opens the UI and enters the token once. It then holds a `cookie` for the login (`SameSite=Strict`).
+- A browser opens the UI and enters the token once. It then holds a `cookie` for the login (`SameSite=Strict`, set in [`handler.py`](../../../bajutsu/serve/handler.py)).
 - A script sends `Authorization: Bearer <token>`.
-- A request with an `Origin` header must match the `Host`. Another site then cannot drive the UI.
+- A request with an `Origin` header must match the `Host`. Another site then cannot drive the UI ([`csrf_ok`](../../../bajutsu/serve/gate.py)).
 - Every holder of the token has full access, including binding configs and setting secrets. Roles and per-user audit need [the server deployment](server.md).
 
 ## Server state
 
-A local start keeps its state in `.bajutsu`, beside the runs directory.
+A local start keeps its state in `.bajutsu`, beside the runs directory ([`local_keys.py`](../../../bajutsu/serve/server/local_keys.py)).
 
 | File | Holds |
 |---|---|

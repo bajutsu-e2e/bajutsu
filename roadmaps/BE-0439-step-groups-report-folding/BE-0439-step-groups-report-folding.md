@@ -412,5 +412,5 @@ this item's scope; a separate GitHub issue tracks it
 - [BE-0030 — Parameterized shared steps](../BE-0030-parameterized-shared-steps/BE-0030-parameterized-shared-steps.md),
   [BE-0422 — Inline, scenario-local components](../BE-0422-inline-scenario-components/BE-0422-inline-scenario-components.md)
   — the `use:` / `components:` machinery `group` does not reuse
-- [docs/scenarios.md](../../docs/reference/scenario/index.md),
+- [docs/scenarios.md](../../docs/reference/scenario/README.md),
   [docs/reporting.md](../../docs/reference/outputs.md) — the docs this item updates

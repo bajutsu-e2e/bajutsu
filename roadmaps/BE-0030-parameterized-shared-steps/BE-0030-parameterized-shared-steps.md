@@ -53,4 +53,4 @@ After expansion, no `use` steps remain. The deterministic runner only ever sees 
 
 ## References
 
-`bajutsu/scenario/` (`use`/`expand_components`), [scenarios.md](../../docs/reference/scenario/index.md)
+`bajutsu/scenario/` (`use`/`expand_components`), [scenarios.md](../../docs/reference/scenario/README.md)

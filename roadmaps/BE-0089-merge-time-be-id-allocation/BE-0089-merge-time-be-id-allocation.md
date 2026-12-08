@@ -329,7 +329,7 @@ and [BE-0078](../BE-0078-roadmap-status-folders/BE-0078-roadmap-status-folders.m
   `^BE-(\d{4})-` and so ignore the placeholder.
 - [`CLAUDE.md`](../../AGENTS.md) ·
   [`roadmaps/README.md`](../README.md) ·
-  [`docs/ai-development.md`](../../docs/contributing/index.md) — the authoring rules updated to say the
+  [`docs/ai-development.md`](../../docs/contributing/README.md) — the authoring rules updated to say the
   number is allocated on `main` after the merge, not at PR-open, and that a BE-creation PR's title
   carries no `[BE-NNNN]` prefix (the prefix rule stays for PRs implementing an already-numbered item).
 - GitHub docs — *Automatically merging a pull request* (auto-merge) and *Managing a merge queue* — the

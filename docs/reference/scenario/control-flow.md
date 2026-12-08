@@ -12,7 +12,7 @@ Also [`bajutsu/common/orchestrator/loop/_functions.py`](../../../bajutsu/common/
 
 ## `use` and `components`
 
-A `use` step is a compile-time macro. Expansion replaces it with the component's steps before the
+A `use` step is a compile-time macro ([`use.py`](../../../bajutsu/common/scenario/models/steps/use.py), [`expand.py`](../../../bajutsu/common/scenario/expand.py)). Expansion replaces it with the component's steps before the
 run, so the run loop never sees a `use`.
 
 | Field | Meaning |
@@ -26,12 +26,12 @@ A ref is a path when it contains `/` or ends in `.yaml` or `.yml`. Any other ref
 - **File-scoped components.** A `components:` map belongs to one scenario file in the
   `{description, scenarios, components}` form. It maps a name to `params` and `steps`. The bare-list
   form has no place for it. No other file sees a name. The loader refuses a key shaped like a path.
-- **Component files.** A file holds `params` and `steps` and nothing else. Its path resolves against the
+- **Component files.** ([`component_file.py`](../../../bajutsu/common/scenario/component_file.py)) A file holds `params` and `steps` and nothing else. Its path resolves against the
   file that names it. Its real path must stay inside the config file's directory with no
   dot-prefixed part. A component file declares no `components:`, so a bare ref inside it fails.
-- **Params.** The loader substitutes `${params.<name>}` in the component's steps. A missing param, an
+- **Params.** The loader ([`interp.py`](../../../bajutsu/common/scenario/interp.py)) substitutes `${params.<name>}` in the component's steps. A missing param, an
   unknown param, or a `${params.*}` token with no declared param fails at load.
-- **Nesting.** A component may `use` another. A cycle fails, and so does a chain deeper than 25.
+- **Nesting.** A component may `use` another ([`expand.py`](../../../bajutsu/common/scenario/expand.py)). A cycle fails, and so does a chain deeper than 25.
 - **Placement.** `use` works in `steps`, `setup`, `cleanup` rules, and `interrupts` recovery steps.
   It also works inside `if`, `forEach`, and `while` bodies. It works inside `web:` and `app:` bodies too.
 
@@ -53,7 +53,7 @@ scenarios:
 
 ## `group`
 
-`group: { name, steps }` names a run of steps. Expansion flattens it into the surrounding list.
+`group: { name, steps }` ([`group.py`](../../../bajutsu/common/scenario/models/steps/group.py)) names a run of steps. Expansion flattens it into the surrounding list.
 It tags each step so the report folds the run under the name. It adds no runtime behavior.
 
 - `name` and `steps` must not be empty.
@@ -65,7 +65,7 @@ It tags each step so the report folds the run under the name. It adds no runtime
 
 ## `if`
 
-`if: { condition, then, else }` reads the screen once and runs one branch.
+[`if: { condition, then, else }`](../../../bajutsu/common/scenario/models/steps/if_.py) reads the screen once and runs one branch.
 
 | Field | Meaning |
 |---|---|
@@ -79,7 +79,7 @@ step fails the `if` step.
 
 ## `forEach`
 
-`forEach: { sel, as, steps }` runs `steps` once per element the selector matches.
+[`forEach: { sel, as, steps }`](../../../bajutsu/common/scenario/models/steps/for_each.py) runs `steps` once per element the selector matches.
 
 - bajutsu resolves the match list once, before the first iteration. A body that re-renders the screen
   does not change which elements it visits.
@@ -99,7 +99,7 @@ step fails the `if` step.
 
 ## `while`
 
-`while: { condition, maxIterations, steps }` repeats `steps` while the condition holds.
+[`while: { condition, maxIterations, steps }`](../../../bajutsu/common/scenario/models/steps/while_.py) repeats `steps` while the condition holds.
 
 | Field | Constraint |
 |---|---|
@@ -115,7 +115,7 @@ step fails the `if` step.
 
 ## `data` and `dataFile`
 
-A scenario with `data` or `dataFile` expands into one scenario per row. Each row runs on its own
+A scenario with `data` or `dataFile` expands into one scenario per row ([`expand.py`](../../../bajutsu/common/scenario/expand.py)). Each row runs on its own
 clean environment, as any scenario does. A `dataFile` is a CSV file.
 
 | Key | Form |
@@ -124,7 +124,7 @@ clean environment, as any scenario does. A `dataFile` is a CSV file.
 | `dataFile` | A CSV path with a header row, resolved against the scenario file. |
 
 - `data` and `dataFile` are mutually exclusive.
-- A `dataFile` path must stay inside the suite root. That is the scenarios directory for a suite run, or the
+- A `dataFile` path must stay inside the suite root ([`load_expanded.py`](../../../bajutsu/common/scenario/load_expanded.py)). That is the scenarios directory for a suite run, or the
   file's own directory for a single file.
 - bajutsu substitutes `${row.<column>}` anywhere in the scenario, including `expect`, `cleanup`, and
   `hooks`. A token naming no column stays as written.
@@ -145,14 +145,14 @@ clean environment, as any scenario does. A `dataFile` is a CSV file.
 
 ## `tags`
 
-`tags` is a list of strings on a scenario. `run --tag a,b` keeps scenarios carrying any listed tag.
+`tags` is a list of strings on a scenario. [`run --tag a,b`](../../../bajutsu/common/scenario/tags.py) keeps scenarios carrying any listed tag.
 `run --exclude c` drops scenarios carrying any listed tag, and wins over `--tag`. Selection keeps
 order and never changes a scenario. A `hooks` entry's `when.tags` uses the same rule
 ([config hooks](../config-hooks.md)).
 
 ## Variables and `${...}` tokens
 
-A token is `${namespace.key}`. A string holding a single token and nothing else takes the bound value. A string
+A token is `${namespace.key}` ([`interp.py`](../../../bajutsu/common/scenario/interp.py), [`substitution.py`](../../../bajutsu/common/orchestrator/substitution.py)). A string holding a single token and nothing else takes the bound value. A string
 holding a token among other text splices the value in. A token whose key is unbound stays as literal
 text. The loader raises no error, so a typo in a name shows up as the token in the failing step.
 
@@ -167,7 +167,7 @@ text. The loader raises no error, so a typo in a name shows up as the token in t
 - **`secrets`.** bajutsu binds a name present in the environment, and no other. It masks the value in evidence,
   and the scenario file keeps the token. Declare names under `evidence.secrets` in the
   [config](../generated/config.md).
-- **`extract`.** A step modifier. `extract: { <var>: { sel, prop } }` stores the matched element's
+- **`extract`.** A step modifier ([`extract.py`](../../../bajutsu/common/scenario/models/steps/extract.py)). `extract: { <var>: { sel, prop } }` stores the matched element's
   `value`, `label`, or `identifier` as `vars.<var>` after the step succeeds. The default is `value`. An
   ambiguous selector fails the step, and so does a null property. Control-flow steps and `group`
   take no `extract` or `capture`.
@@ -183,7 +183,7 @@ text. The loader raises no error, so a typo in a name shows up as the token in t
 
 ## Expansion order
 
-Load time, once per scenario file:
+Load time, once per scenario file ([`load_expanded.py`](../../../bajutsu/common/scenario/load_expanded.py), [`expand.py`](../../../bajutsu/common/scenario/expand.py)):
 
 1. Parse the file and check `schema` against the supported version.
 2. Check each scenario: one action per step, group nesting, target rules, one data source.
@@ -193,7 +193,7 @@ Load time, once per scenario file:
 5. Expand `data` and `dataFile`, substituting `${row.*}` across the whole scenario.
 6. Resolve seed-photo and fixture paths against the scenario file.
 
-Run time, per scenario:
+Run time, per scenario ([`substitution.py`](../../../bajutsu/common/orchestrator/substitution.py)):
 
 1. Bake `mocks` into the launch environment ([network.md](network.md)).
 2. Fold the target config's `hooks.setup` and `hooks.cleanup` in ([phases.md](phases.md)).

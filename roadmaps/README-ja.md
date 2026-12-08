@@ -31,7 +31,7 @@
 ## ロードマップ項目の追加：BE ID
 
 すべてのロードマップ項目は `roadmaps/` の下に置きます。完全な手順の唯一の拠り所は
-[`docs/ai-development.md`](../docs/contributing/index.md) です。手順には、
+[`docs/ai-development.md`](../docs/contributing/README.md) です。手順には、
 ディレクトリ構成、ID の採番、両言語ファイル、書式が含まれます。
 
 項目を作成したあとは、`状態` フィールドだけが、

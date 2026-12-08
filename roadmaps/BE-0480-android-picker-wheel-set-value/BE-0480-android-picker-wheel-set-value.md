@@ -283,4 +283,4 @@ Log:
   `/type` endpoint, an earlier case of the resident server driving a node through an accessibility action.
 - [`docs/platform-parity.md`](../../docs/reference/platform-support.md) — the parity table whose `pickerWheel`
   row this item closes.
-- [`docs/scenarios.md`](../../docs/reference/scenario/index.md) — the `setPickerValue` step reference.
+- [`docs/scenarios.md`](../../docs/reference/scenario/README.md) — the `setPickerValue` step reference.

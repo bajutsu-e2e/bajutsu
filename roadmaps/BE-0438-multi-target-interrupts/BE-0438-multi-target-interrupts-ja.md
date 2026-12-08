@@ -16,7 +16,7 @@
 
 ## はじめに
 
-シナリオの[`interrupts`](../../docs/reference/scenario/index.md)の
+シナリオの[`interrupts`](../../docs/reference/scenario/README.md)の
 各エントリに、`target: str | None = None`フィールドを追加します。この`target`は、
 [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md)が
 `Step`と`expect`のトップレベルエントリにすでに与えているフィールドと同じ形です。どちらも、シナリオが
@@ -171,14 +171,14 @@ config-levelの`targets.<name>.interrupts`エントリを宣言します。そ�
 
 ### 単位6：ドキュメント
 
-[`docs/scenarios.md`](../../docs/reference/scenario/index.md)には、理由の異なる2つの更新が必要です。
-[`interrupts`](../../docs/reference/scenario/index.md)節は、
+[`docs/scenarios.md`](../../docs/reference/scenario/README.md)には、理由の異なる2つの更新が必要です。
+[`interrupts`](../../docs/reference/scenario/README.md)節は、
 新しい`target`フィールドとそのprimary targetへのフォールバックを得ます。この節は、現行の制限について
 今日何も述べていません。その制限自体は、代わりに「Limits」節にあります。だいたい1247〜1256行の
 あたりです。この節は、`interrupts`を一律拒否するという内容を述べています。新しい文章がその一文と
 直後の一文を置き換えます。「Limits」節の残り、つまり`use:`の制限と`condition`に対する
 `Assertion.target`のルールは、どちらも変わらないため、そのまま残します。
-[`docs/ja/scenarios.md`](../../docs/reference/scenario/index.md)にも対応する日本語の更新を反映します。
+[`docs/ja/scenarios.md`](../../docs/reference/scenario/README.md)にも対応する日本語の更新を反映します。
 
 ## 検討した代替案
 

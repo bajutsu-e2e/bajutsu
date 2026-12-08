@@ -131,7 +131,7 @@ per-file のフロアは、BE-0067 が指摘して先送りにしたモジュー
   追加する。
 - [x] カバレッジが上がったときに人が実行してコミットする、別の `make coverage-floors` 書き換え
   ターゲットを追加する。
-- [x] [CLAUDE.md](../../AGENTS.md) のゲート一覧と [docs/ai-development.md](../../docs/contributing/index.md)
+- [x] [CLAUDE.md](../../AGENTS.md) のゲート一覧と [docs/ai-development.md](../../docs/contributing/README.md)
   の両方に、2つのチェックを記載する。
 
 ## 参考

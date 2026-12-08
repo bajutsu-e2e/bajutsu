@@ -112,7 +112,7 @@ separately, so three units remain.
    golden, visual, conformance, codegen, gestures, and fallback each platform's on-device workflow
    carries. It also records why a platform omits one. For example, Web has no golden or visual
    job, and Android has no conformance job yet (unit 4). The convention lives in
-   [`docs/ai-development.md`](../../docs/contributing/index.md), in English and in the `docs/ja/`
+   [`docs/ai-development.md`](../../docs/contributing/README.md), in English and in the `docs/ja/`
    mirror. A future backend (Flutter is the planned fourth, per `CLAUDE.md`) then has a written
    shape to match. It no longer has three files to reverse-engineer.
 

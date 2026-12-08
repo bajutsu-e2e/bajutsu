@@ -94,7 +94,7 @@ introducing yet another ad hoc phrasing of the same terms.
 
 - [#860](https://github.com/bajutsu-e2e/bajutsu/pull/860) — Added the web track as a new self-contained page (`docs/getting-started-web.md` +
   `docs/ja/` mirror): the same install → scenario → run → report loop against the Playwright backend,
-  no Mac required. Cross-linked from `docs/overview.md`, `docs/index.md`, `README.md` (Setup / Demos),
+  no Mac required. Cross-linked from `docs/overview.md`, `docs/README.md`, `README.md` (Setup / Demos),
   the iOS `getting-started.md`, and `mkdocs.yml` nav — in both languages.
 
 ## References

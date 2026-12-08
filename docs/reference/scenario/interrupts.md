@@ -6,14 +6,15 @@ operating-system prompt the run answers by name. One is Apple's TipKit popover. 
 `hooks.interrupts`. Key tables are in [`../generated/scenario.md`](../generated/scenario.md).
 
 Source: [`bajutsu/common/scenario/models/steps/interrupt.py`](../../../bajutsu/common/scenario/models/steps/interrupt.py).
-Also [`bajutsu/common/orchestrator/loop/_interrupt_guard.py`](../../../bajutsu/common/orchestrator/loop/_interrupt_guard.py). Also [`bajutsu/run/cli.py`](../../../bajutsu/run/cli.py).
+Also [`bajutsu/common/orchestrator/loop/_interrupt_guard.py`](../../../bajutsu/common/orchestrator/loop/_interrupt_guard.py).
 Also [`bajutsu/common/config/schema/_merge.py`](../../../bajutsu/common/config/schema/_merge.py).
-Also [`bajutsu/common/orchestrator/types/alert_guard_config.py`](../../../bajutsu/common/orchestrator/types/alert_guard_config.py)
+Also [`bajutsu/common/orchestrator/types/alert_guard_config.py`](../../../bajutsu/common/orchestrator/types/alert_guard_config.py).
+Also [`bajutsu/run/cli.py`](../../../bajutsu/run/cli.py).
 
 ## Forms
 
 An entry's keys decide its form. Mixing the keys of two forms, or writing none of the three
-deciding keys, fails at load.
+deciding keys, fails at load ([source](../../../bajutsu/common/scenario/models/steps/interrupt.py)).
 
 | Form | Deciding key | Other keys | Reacts to |
 |---|---|---|---|
@@ -34,7 +35,8 @@ The entry is deterministic: it runs no model.
 
 ### When an entry triggers
 
-The runner builds a guard for each step. The guard checks every entry against a tree the run already holds.
+The runner builds a guard for each step ([`_InterruptGuard`](../../../bajutsu/common/orchestrator/loop/_interrupt_guard.py)).
+The guard checks every entry against a tree the run already holds.
 
 - **During a `wait`.** Each poll tick checks the entries. A recovery that fails ends the wait at once.
 - **Before an action.** An act step reads the screen first and clears matching entries. It
@@ -42,7 +44,7 @@ The runner builds a guard for each step. The guard checks every entry against a 
 - **In every phase.** `setup`, `steps`, and `cleanup` steps are all guarded.
 - **Not inside a recovery.** The steps of a recovery run with no guard of their own.
 
-An entry that triggers three times in a row within one step goes inert for that step. The step then
+An entry that triggers three times in a row within one step goes inert for that step ([limit](../../../bajutsu/common/orchestrator/loop/_interrupt_guard.py)). The step then
 fails or times out on its own terms. An entry that stops matching resets its count. A failing
 recovery step fails the step it interrupted. A malformed CSS selector in a condition fails the step.
 
@@ -68,8 +70,8 @@ label table covers. A scenario never transcribes button text.
 - `leave` answers nothing. A scenario writes it to turn off the target's answer for that prompt.
   An example is its own `handleSystemAlert` step doing the work.
 - The run leaves alone a prompt that no entry names. It never guesses a button.
-- A list takes one entry per prompt. A second entry for the same prompt fails at load.
-- A scenario entry with `choice: leave` cannot carry `frozenScreenTimeout`.
+- A list takes one entry per prompt. A second entry for the same prompt fails at load ([`check_interrupt_entries`](../../../bajutsu/common/scenario/models/steps/interrupt.py)).
+- A scenario entry with `choice: leave` cannot carry `frozenScreenTimeout` ([`scenario.py`](../../../bajutsu/common/scenario/models/scenario/scenario.py)).
 - The labels come from the scenario's locale ([phases.md](phases.md)). A language the table does not
   cover fails the scenario before any device work.
 - Which backends answer a prompt is in [`../generated/capabilities.md`](../generated/capabilities.md)
@@ -83,12 +85,12 @@ entry answers a prompt after the prompt shows up. The `handleSystemAlert` step a
 `tipKit: dismiss` clears a TipKit tip that blocks a wait or an erroring step. `tipKit: leave` keeps
 tips and is the default. A tip is sometimes what a scenario asserts on. It acts on an iOS
 backend that declares `handleTipkitTip`. A target config with an entry on a non-iOS platform fails at
-load. A list takes at most one `tipKit` entry.
+load. A list takes at most one `tipKit` entry ([`target_config.py`](../../../bajutsu/common/config/schema/target_config.py), [`interrupt.py`](../../../bajutsu/common/scenario/models/steps/interrupt.py)).
 
 ## Layers
 
 The target's `hooks.interrupts` and the scenario's `interrupts` take the same forms. At run time they
-combine form by form:
+combine form by form ([`_merge_interrupts`](../../../bajutsu/common/config/schema/_merge.py), [`pipeline.py`](../../../bajutsu/common/runner/pipeline.py)):
 
 | Form | Rule |
 |---|---|
@@ -100,13 +102,15 @@ combine form by form:
   The value describes the app.
 - A scenario that declares system-alert entries still gets the target's answer for a prompt it omits. The run prints a notice for each such prompt. Write `choice: leave` to override it.
 - `pollInterval` resolves in this order: the scenario, then `--alert-poll-interval`, then the target.
-  Within one layer the smallest value wins. The default is 1 second.
+  Within one layer the smallest value wins. The default is 1 second ([`alert_guard_config.py`](../../../bajutsu/common/orchestrator/types/alert_guard_config.py), [`cli.py`](../../../bajutsu/run/cli.py)).
 - `frozenScreenTimeout` is one value for the guard. The largest value among answering entries wins,
-  and `0` wins over any value. The default is 10 seconds.
+  and `0` wins over any value. The default is 10 seconds ([`alert_guard_config.py`](../../../bajutsu/common/orchestrator/types/alert_guard_config.py)).
 - Inside the config, a layer's `interrupts` replaces the layer below it by form. An empty list clears
   the whole list ([config-hooks.md](../config-hooks.md)).
 
 ## Run flags
+
+The flags belong to [`bajutsu run`](../generated/cli.md#bajutsu-run).
 
 | Flag | Effect |
 |---|---|
@@ -120,7 +124,7 @@ Screen entries have no flag. The guard makes no model call.
 
 An entry watches the target named by `target`, else the primary. A step in its `steps` that omits
 `target` runs on the watched target. After a `setPrimaryTarget`, an entry that omits `target` follows
-the new primary. See [multi-target.md](multi-target.md).
+the new primary ([`target_roster.py`](../../../bajutsu/common/orchestrator/loop/target_roster.py)). See [multi-target.md](multi-target.md).
 
 ## Example
 

@@ -36,7 +36,7 @@ Verdicts still come from the same assertions.
 Bajutsu has two kinds of
 [hooks](../../docs/reference/config.md).
 The step lists, `setup` and `cleanup`, hold scenario steps.
-A step there can already call a [component](../../docs/reference/scenario/index.md)
+A step there can already call a [component](../../docs/reference/scenario/README.md)
 with `use`.
 The command lists hold external commands: `beforeRun`, `beforeScenario`, `afterScenario`, and
 `afterRun`.
@@ -418,5 +418,5 @@ Log:
 ## References
 
 - [Configuration: external commands](../../docs/reference/config.md)
-- [Scenarios: `setup` and `cleanup`](../../docs/reference/scenario/index.md)
-- [Scenarios: components](../../docs/reference/scenario/index.md)
+- [Scenarios: `setup` and `cleanup`](../../docs/reference/scenario/README.md)
+- [Scenarios: components](../../docs/reference/scenario/README.md)

@@ -34,7 +34,7 @@ Bajutsu はファイルの読み込み時にコンポーネントを展開しま
 Bajutsu の
 [フック](../../docs/reference/config.md)には2種類あります。
 ステップのリストである `setup` と `cleanup` には、シナリオのステップを書きます。
-このステップからは、`use` で[コンポーネント](../../docs/reference/scenario/index.md)を呼び出せます。
+このステップからは、`use` で[コンポーネント](../../docs/reference/scenario/README.md)を呼び出せます。
 
 コマンドのリストには外部コマンドを書きます。
 対象は `beforeRun`、`beforeScenario`、`afterScenario`、`afterRun` の4つです。
@@ -407,5 +407,5 @@ Bajutsu は展開時にステップのトークンを書き換えます。
 ## 参考
 
 - [設定: 外部コマンド](../../docs/reference/config.md)
-- [シナリオ: `setup` と `cleanup`](../../docs/reference/scenario/index.md)
-- [シナリオ: コンポーネント](../../docs/reference/scenario/index.md)
+- [シナリオ: `setup` と `cleanup`](../../docs/reference/scenario/README.md)
+- [シナリオ: コンポーネント](../../docs/reference/scenario/README.md)

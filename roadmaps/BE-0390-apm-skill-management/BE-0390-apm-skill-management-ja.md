@@ -133,7 +133,7 @@ APMは、スキル、プロンプト、指示、Model Context Protocol（MCP）�
    同じく、解決後の`make skills`で更新するまでは`make lint-skills`がゲートを落とします。
 6. **ドキュメント**：[`CLAUDE.md`](../../AGENTS.md)の*Agent skill layout*節を、単一ソースの構成に
    書き換えます。[`AGENTS.md`](../../AGENTS.md)、
-   [`docs/ja/ai-development.md`](../../docs/contributing/index.md)と英語版、
+   [`docs/ja/ai-development.md`](../../docs/contributing/README.md)と英語版、
    `docs/contributor-workflow-tutorial.md`と日本語版、
    [`.github/claude-review-prompt.md`](../../.github/claude-review-prompt.md)のスキルへのリンクは、
    新しいパスへ移します。

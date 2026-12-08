@@ -197,7 +197,7 @@ Playwright テストは `run` とまったく同じようにスクロールし�
 
 ## 参考
 
-- [scenarios.md — `swipe`](../../docs/reference/scenario/index.md)
+- [scenarios.md — `swipe`](../../docs/reference/scenario/README.md)
 - [drivers.md](../../docs/internals/drivers.md)
 - [BE-0025 — 座標 swipe の生成](../BE-0025-coordinate-swipe-generation/BE-0025-coordinate-swipe-generation-ja.md)
 - 対になる項目：**web-device-mode-emulation**（この振り分けが分岐する入力モードを設定で導入する）

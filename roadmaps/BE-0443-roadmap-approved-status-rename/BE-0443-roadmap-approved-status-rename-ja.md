@@ -68,7 +68,7 @@
 - `make roadmap-status STATUS="Approved"` は、従来 `Proposal` を持っていた項目を返します。
 - ロードマップダッシュボードの「Proposals」という表示は、「Approved」に変わります。
 
-この改称は、[`docs/ai-development.md`](../../docs/contributing/index.md)
+この改称は、[`docs/ai-development.md`](../../docs/contributing/README.md)
 が定める「コードが状態を決める」という原則と矛盾しません。この原則の軸は、項目の実装が存在するか
 どうかであり、レビューを経たかどうかではないからです。`Approved` は、実装がまだ存在しない同じ
 状態に付け替える新しい名前であって、軸そのものを変えるものではありません。
@@ -92,7 +92,7 @@
 
 - [`.apm/skills/implement-be/SKILL.md`](../../.apm/skills/implement-be/SKILL.md)
 - [`docs/roadmap-workflow.md`](../../docs/contributing/roadmap-items.md)
-- [`docs/contributor-workflow-tutorial.md`](../../docs/contributing/index.md)
+- [`docs/contributor-workflow-tutorial.md`](../../docs/contributing/README.md)
 
 本項目の前提は、受理は2人承認によるマージの時点ですでに完了しているというものです。そのため、
 これらの箇所は「`Approved` の項目を実装することは、それに**着手する**ことだ」という言い方に
@@ -155,15 +155,15 @@ CI ゲートが見るのは1項目につき2ファイルの差分だけなので
 `状態` の取りうる値を列挙している次のページを更新し、`Proposal` を `Approved` に差し替えます。
 [`CLAUDE.md`](../../AGENTS.md)、[`roadmaps/README.md`](../../roadmaps/README.md) と日本語版の
 [`README-ja.md`](../../roadmaps/README-ja.md)、
-[`docs/ai-development.md`](../../docs/contributing/index.md) と
-[`docs/ja/ai-development.md`](../../docs/contributing/index.md)、
+[`docs/ai-development.md`](../../docs/contributing/README.md) と
+[`docs/ja/ai-development.md`](../../docs/contributing/README.md)、
 [`docs/roadmap-workflow.md`](../../docs/contributing/roadmap-items.md) と
 [`docs/ja/roadmap-workflow.md`](../../docs/contributing/roadmap-items.md)（本文、図の alt テキスト、
 mermaid 図のノードの3箇所。このうちノードの書き換えだけが `make docs-diagrams` の再実行を必要と
 し、`docs/assets/diagrams/roadmap-workflow-cycle.svg` と
 `docs/ja/assets/diagrams/roadmap-workflow-cycle-ja.svg` を編集後のフェンスから再生成します）、
-[`docs/contributor-workflow-tutorial.md`](../../docs/contributing/index.md) と日本語版、
-[`docs/overview.md`](../../docs/index.md) と日本語版、
+[`docs/contributor-workflow-tutorial.md`](../../docs/contributing/README.md) と日本語版、
+[`docs/overview.md`](../../docs/README.md) と日本語版、
 `docs/specs/roadmap-dashboard-pagination-and-quick-filters.md`、
 [`Makefile`](../../Makefile) の `new-roadmap-item` と `roadmap-status` のヘルプ文言です。
 `docs/architecture.md`、`docs/developer-guide.md`、
@@ -366,6 +366,6 @@ mermaid 図のノードの3箇所。このうちノードの書き換えだけ�
   — マージ時の ID 割り当てにより、新規に作成した項目は `BE-0443` のまま、スキャフォールドが
   設定した `状態`（本項目の実装後はデフォルトで `Approved`）を持ってレビューに進みます
   （「動機」を参照）。
-- [`docs/ai-development.md`](../../docs/contributing/index.md) — 本項目の
+- [`docs/ai-development.md`](../../docs/contributing/README.md) — 本項目の
   「動機」が扱う、ロードマップのメタデータ規則と「コードが状態を決める」という原則です。
 - [`roadmaps/README.md`](../../roadmaps/README.md) — 本項目が更新する状態一覧です。

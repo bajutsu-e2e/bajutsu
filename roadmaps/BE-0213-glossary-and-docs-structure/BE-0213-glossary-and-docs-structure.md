@@ -21,7 +21,7 @@ Bajutsu's documentation uses a cluster of closely related domain terms: `scenari
 its neighbors.
 
 This proposal adds a dedicated glossary page. It also revisits the surrounding documentation
-structure: the reading order in [`docs/overview.md`](../../docs/index.md), and where a
+structure: the reading order in [`docs/overview.md`](../../docs/README.md), and where a
 first-time reader meets these terms. The aim is that a newcomer is never left guessing which of two
 similar-sounding words is which.
 
@@ -34,7 +34,7 @@ is not a term-by-term reference a reader can look a word up in.
 
 Auditing the docs for this proposal turned up a concrete inconsistency.
 [`docs/getting-started.md:81`](../../docs/start/quickstart.md) calls a scenario file "a list of
-named **tests**". [`docs/scenarios.md`](../../docs/reference/scenario/index.md) and the schema itself
+named **tests**". [`docs/scenarios.md`](../../docs/reference/scenario/README.md) and the schema itself
 (`SCHEMA_VERSION`, `bajutsu/scenario/models/scenario.py`) call each entry "a **scenario**". A
 reader who lands on both pages meets two names for the same object, with no signal that they are
 the same thing.
@@ -102,12 +102,12 @@ The work breaks down into five independent, sequential units:
 3. **Fix the inconsistencies the inventory surfaces.** At minimum, fix the confirmed one:
    `docs/getting-started.md:81`'s "a list of named tests" → "a list of named scenarios", matching
    `docs/scenarios.md`'s own definition. While the inventory is fresh, sweep the rest of
-   `getting-started.md`, `docs/index.md`, and `docs/overview.md` for the same drift.
+   `getting-started.md`, `docs/README.md`, and `docs/overview.md` for the same drift.
 4. **Reading-order and structure review.** Decide where the glossary sits in
    `docs/overview.md`'s numbered reading order. A candidate is directly before or after
    `concepts.md`, so a reader has the vocabulary before the design rationale leans on it. Also
    decide whether `concepts.md`'s per-principle prose should shrink to link glossary entries rather
-   than re-define terms locally. Update `README.md` and `docs/index.md`'s pointers to match
+   than re-define terms locally. Update `README.md` and `docs/README.md`'s pointers to match
    whatever order is chosen.
 5. **Bilingual pass.** Write `docs/ja/glossary.md` as natural Japanese per the
    [`japanese-tech-writing`](../../.apm/skills/japanese-document-writing) skill, not a literal
@@ -154,7 +154,7 @@ this item's own number.
       target-app-device / trace-triage / capturePolicy rule / Tier 1-2 / CLI verbs / provenance)
 - [x] 2. New `docs/glossary.md` (+ `docs/ja/glossary.md`) with disambiguation for each cluster
 - [x] 3. Fix confirmed drift (`getting-started.md`'s "named tests" and any siblings found in the sweep)
-- [x] 4. Reading-order / structure review (`docs/overview.md`, `README.md`, `docs/index.md` pointers)
+- [x] 4. Reading-order / structure review (`docs/overview.md`, `README.md`, `docs/README.md` pointers)
 - [x] 5. Bilingual pass for the new page, per the `japanese-tech-writing` skill
 
 **Log**
@@ -164,7 +164,7 @@ this item's own number.
   `target` / `app` / `device`, scenario-vs-test, and `trace`-vs-`triage` clusters, grounded in
   `bajutsu/backends.py` and the scenario models rather than any doc's phrasing. Wired the page into
   `mkdocs.yml`'s Concepts section (with the `用語集` nav translation) and as item 2 of
-  `docs/overview.md`'s reading order; added pointers from `docs/index.md` and `docs/README.md`.
+  `docs/overview.md`'s reading order; added pointers from `docs/README.md` and `docs/README.md`.
   Fixed the confirmed `getting-started.md` "a list of named tests" → "scenarios" drift. Trimmed
   `concepts.md` §2 / §5 / §7 to link the glossary instead of re-defining Tier 1-2, the
   driver/backend/actuator/platform cluster, and `capturePolicy` inline (the §5 trim also drops the
@@ -176,9 +176,9 @@ this item's own number.
 ## References
 
 - [`docs/concepts.md`](../../docs/concepts.md) — design rationale the glossary should link to, not restate
-- [`docs/overview.md`](../../docs/index.md) — the reading order this proposal revisits
+- [`docs/overview.md`](../../docs/README.md) — the reading order this proposal revisits
 - [`docs/getting-started.md`](../../docs/start/quickstart.md) — site of the confirmed "named tests" drift
-- [`docs/scenarios.md`](../../docs/reference/scenario/index.md) · [`docs/dsl-grammar.md`](../../docs/reference/scenario/index.md) — the schema-level source of truth for term definitions
+- [`docs/scenarios.md`](../../docs/reference/scenario/README.md) · [`docs/dsl-grammar.md`](../../docs/reference/scenario/README.md) — the schema-level source of truth for term definitions
 - [`docs/drivers.md`](../../docs/internals/drivers.md) · [`docs/cli.md`](../../docs/reference/cli.md) — the driver/backend/actuator and trace/triage clusters
 - [BE-0093](../BE-0093-public-docs-site/BE-0093-public-docs-site.md) — the public docs site this glossary will be published on
 - [BE-0057](../BE-0057-rename-apps-to-targets/BE-0057-rename-apps-to-targets.md) — the prior `app` → `target` config rename this glossary documents

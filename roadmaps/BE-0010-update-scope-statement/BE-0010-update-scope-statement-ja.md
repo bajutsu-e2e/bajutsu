@@ -30,7 +30,7 @@
 - **[DESIGN §1](../../docs/concepts.md)** の「やること / やらないこと」：iOS Simulator 限定からマルチプラットフォームへ変えます。「実機 / クラウドデバイスファーム」の論拠は、引き続き当てはまる箇所へ移します。
 - **[README](../../README.md) と [README.ja](../../README.md)**：プロダクトの一文紹介と中核原則のセクションです。
 - **[architecture 実装状況](../../docs/internals/architecture.md)**：実装状況の表に新しいバックエンドを登録します。
-- **docs ナビ**：[`docs/README.md`](../../docs/README.md) と [`docs/ja/README.md`](../../docs/index.md) の両方です。
+- **docs ナビ**：[`docs/README.md`](../../docs/README.md) と [`docs/ja/README.md`](../../docs/README.md) の両方です。
 
 ### Prime directive は不変に保つ
 

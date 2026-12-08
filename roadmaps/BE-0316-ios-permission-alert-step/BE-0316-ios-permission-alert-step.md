@@ -136,7 +136,7 @@ To dismiss the prompt rather than accept it, the same step targets the dismissiv
   differs: bajutsu itself applies that field before launch on every backend. `handleSystemAlert` is a
   mid-flow step, and only the iOS (XCUITest) framework can express the native idiom for it. This
   difference explains the split.
-- **Docs and fixture.** Document the step in [`docs/scenarios.md`](../../docs/reference/scenario/index.md), in the
+- **Docs and fixture.** Document the step in [`docs/scenarios.md`](../../docs/reference/scenario/README.md), in the
   Japanese mirror of that page, and in the DSL grammar.
 
   `docs/scenarios.md` already has a "dismissAlerts (the system-alert guard)" section. The
@@ -192,7 +192,7 @@ To dismiss the prompt rather than accept it, the same step targets the dismissiv
 
 - **Extend `dismissAlerts` to fire on demand, mid-step.** Rejected. The reactive design of
   `dismissAlerts` fires only once a step is already blocked. A passing scenario never calls the model
-  at all ([`docs/scenarios.md`](../../docs/reference/scenario/index.md)), and that invariant is part of the value.
+  at all ([`docs/scenarios.md`](../../docs/reference/scenario/README.md)), and that invariant is part of the value.
   Firing at an author-chosen point would take one of two costs. One cost is to fake a blocked step
   that triggers the guard. The other cost is to break the "never calls the model on a passing
   scenario" guarantee for every scenario that uses the guard. A dedicated step keeps that guarantee

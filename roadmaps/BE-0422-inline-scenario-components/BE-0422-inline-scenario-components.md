@@ -185,6 +185,6 @@ the file-based component this item adds a scenario-local sibling to.
 the containment guarantee a file-scoped component needs no change to, since it never opens a second
 file.
 
-[docs/scenarios.md](../../docs/reference/scenario/index.md),
-[docs/dsl-grammar.md](../../docs/reference/scenario/index.md) — the authoring
+[docs/scenarios.md](../../docs/reference/scenario/README.md),
+[docs/dsl-grammar.md](../../docs/reference/scenario/README.md) — the authoring
 and normative docs this item updates.

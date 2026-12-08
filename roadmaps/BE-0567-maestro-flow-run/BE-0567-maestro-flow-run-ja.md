@@ -212,5 +212,5 @@ Linuxのマシンで、変換と実行をまとめて検証できます。
 - [`DESIGN.md`](../../docs/concepts.md)と[`AGENTS.md`](../../AGENTS.md)：本項目が守る原則。
 - [BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit-ja.md)：暗黙のリトライを退ける決定性の立場。
 - [BE-0083](../BE-0083-codegen-emitter-unification/BE-0083-codegen-emitter-unification-ja.md)：共有のシナリオ走査。逆向きの同じ発想。
-- [`docs/dsl-grammar.md`](../../docs/reference/scenario/index.md)：変換器が目標とする規範的な文法。
+- [`docs/dsl-grammar.md`](../../docs/reference/scenario/README.md)：変換器が目標とする規範的な文法。
 - [Maestroのドキュメント](https://docs.maestro.dev)：コマンド一覧の出典。この一覧はサイトにアクセスできないまま書いたので、再確認が必要。

@@ -77,7 +77,7 @@ The change touches:
 - the nine in-progress item pairs (the `Status` value, both languages)
 - the `STATUS_PAIR` map in [`tests/test_roadmap_format.py`](../../tests/test_roadmap_format.py)
 - the `status_display` maps in [`scripts/build_roadmap_index.py`](../../scripts/build_roadmap_index.py). The index already renders the middle status as "In progress" / "実装中", and the raw key changes.
-- the prose that lists the status set ([`CLAUDE.md`](../../AGENTS.md), [`docs/ai-development.md`](../../docs/contributing/index.md), both README index pages)
+- the prose that lists the status set ([`CLAUDE.md`](../../AGENTS.md), [`docs/ai-development.md`](../../docs/contributing/README.md), both README index pages)
 
 ### Status is the single source of truth — retire `Track`
 
@@ -155,7 +155,7 @@ The change is documentation, two generator/checker scripts, and their gate tests
 - [`CLAUDE.md`](../../AGENTS.md) — the roadmap status/folder rules this item revises.
 - [`roadmaps/README.md`](../README.md#adding-a-roadmap-item--be-ids) — the
   prose description of the two-folder model that becomes four.
-- [`docs/ai-development.md`](../../docs/contributing/index.md) — the contributor guide's Status→Track
+- [`docs/ai-development.md`](../../docs/contributing/README.md) — the contributor guide's Status→Track
   table and the "moves its directory" lifecycle prose, both updated by this item.
 - [`scripts/build_roadmap_index.py`](../../scripts/build_roadmap_index.py),
   `scripts/promote_roadmap_items.py`,

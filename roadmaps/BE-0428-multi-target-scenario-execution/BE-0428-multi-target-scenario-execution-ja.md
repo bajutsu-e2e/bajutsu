@@ -465,7 +465,7 @@ iOS側のステップは、`demos/showcase/scenarios/firstlook.yaml`自身の「
 
 ## 参考
 
-- [`docs/scenarios.md`](../../docs/reference/scenario/index.md)：このアイテムが拡張するシナリオファイルの形式です。
+- [`docs/scenarios.md`](../../docs/reference/scenario/README.md)：このアイテムが拡張するシナリオファイルの形式です。
 - [`docs/run-loop.md`](../../docs/internals/run-pipeline.md)：このアイテムが一般化する、`run_scenario`の単一
   ドライバのステップループです。
 - [`docs/ja/glossary.md#target-app-device`](../../docs/reference/glossary.md)：ターゲットとは

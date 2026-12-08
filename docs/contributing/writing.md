@@ -4,7 +4,8 @@ Reference for the text a contributor writes in code and history. It covers inlin
 and commit subjects. Write them in English. Rules for `docs/` pages, README files, and
 `AGENTS.md` live in [`docs/AGENTS.md`](../AGENTS.md).
 
-Source: [`Makefile`](../../Makefile), [`pyproject.toml`](../../pyproject.toml), [`scripts/lint_pr.py`](../../scripts/lint_pr.py), [`.githooks/commit-msg`](../../.githooks/commit-msg)
+Source: [`Makefile`](../../Makefile), [`pyproject.toml`](../../pyproject.toml).
+Also [`scripts/lint_pr.py`](../../scripts/lint_pr.py), [`.githooks/commit-msg`](../../.githooks/commit-msg).
 
 ## Inline comments
 
@@ -42,7 +43,7 @@ checks below.
 | Dash | An em dash (`—`), not `--` |
 
 Do not reformat an existing file's dividers as a side effect of an unrelated change. `ruff`
-(`RUF100`) and strict `mypy` flag unused suppressions.
+(`RUF100`) and strict `mypy` flag unused suppressions ([`pyproject.toml`](../../pyproject.toml)).
 
 ## Docstrings
 
@@ -65,7 +66,7 @@ def _contains(outer: Frame, inner: Frame) -> bool:
 
 `make lint-docstrings` (part of `make check`) runs `ruff check --select D --ignore D102,D105,D107`.
 It covers the `DOCSTRING_PATHS` list in the [`Makefile`](../../Makefile). The convention is
-`google`, set in `[tool.ruff.lint.pydocstyle]` of `pyproject.toml`.
+`google`, set in `[tool.ruff.lint.pydocstyle]` of [`pyproject.toml`](../../pyproject.toml).
 
 - The list covers the migrated public surface:
   - Drivers, runner, scenario models, and assertions.
@@ -84,13 +85,13 @@ It covers the `DOCSTRING_PATHS` list in the [`Makefile`](../../Makefile). The co
 
 ## Commit messages
 
-- Subject: `type(scope): summary`, imperative, for example `feat(run): add retry budget`.
+- Subject: `type(scope): summary`, imperative, for example `feat(run): add retry budget` ([`lint_pr.py`](../../scripts/lint_pr.py)).
 - Types that need a scope: `feat` / `fix` / `chore` / `ci` / `refactor` / `test` / `perf`.
 - `docs` takes an optional scope.
 - A scope is lower-case words, digits, or one of `,` `_` `-`. `feat(run,record): …` is valid.
 - `.githooks/commit-msg` refuses a non-conforming subject through
   `scripts/lint_pr.py --commit-msg`. Merge, revert, `fixup!`, `squash!`, and `amend!` commits pass,
-  and the script does nothing when `uv` is absent.
-- The same script scans the message body with `gitleaks` ([git workflow](git-workflow.md#secrets)).
+  and `commit-msg` does nothing when `uv` is absent.
+- `commit-msg` first scans the message body with `gitleaks` ([git workflow](git-workflow.md#secrets)).
 - End the message with the attribution lines the agent supplies, when it supplies any.
-- `make lint-pr` checks every commit on the branch against `origin/main`.
+- `make lint-pr` checks every commit on the branch against `origin/main` ([`lint_pr.py`](../../scripts/lint_pr.py)).

@@ -107,7 +107,7 @@ SpringBoard の言語という層で直せば、`handleSystemAlert` に今すぐ
 - この項目とは無関係な挙動として、iOS は、通知許可のプロンプトに一度応答した直後、同じ bundle id への再度のプロンプトを抑制します。そのため、このシナリオを続けて実行すると、プロンプトが現れない場合もあります。単一のロケールで行った対照実験では、*1 番目*のシナリオで再現しました。原因は、ロケールの影響ではなく OS の挙動です。
 - 対応表の値は Apple 自身のものです。Simulator ランタイムが出荷する文字列から読み取りました。通知は、`UserNotificationsServer.framework` の `PERMISSION_ALERT_ALLOW` と `PERMISSION_ALERT_DENY` です。ATT は、`TCC.framework` の `REQUEST_ACCESS_{ALLOW,DENY}_kTCCServiceUserTracking` です。将来のランタイムの値も、信用するのではなく、同じ方法で確認できます。
 
-この項目には、残した制限が 2 つあります。どちらも [`docs/ja/scenarios.md`](../../docs/reference/scenario/index.md) に記載してあります。どちらも、この項目を広げるのではなく、後続の項目で扱うのが妥当です。
+この項目には、残した制限が 2 つあります。どちらも [`docs/ja/scenarios.md`](../../docs/reference/scenario/README.md) に記載してあります。どちらも、この項目を広げるのではなく、後続の項目で扱うのが妥当です。
 
 - **言語の固定は Simulator 専用です。** `simctl` は、実機の設定を書き換えられません。そのため、`xcuitest.deviceType: device` の target（BE-0238）には固定が効きません。`prompt` / `choice` の形は、画面に出ている保証のない label を解決してしまいます。きちんと塞ぐには、どの環境が言語を固定するかをランナーに伝える必要があります。そうすれば、ランナーは locale を渡さず、その理由でステップを失敗させられます。この変更は platform-lifecycle のプロトコルにまたがり、この項目の担当範囲より広くなります。
 - **`systemAlertHandling` の拒否ラベルの初期値は、英語の文字列です。** 英語以外の `locale` を固定すると、`DEFAULT_DISMISSIVE_LABELS` が一致しなくなります。リアクティブなガードのネイティブ経路は `unhandled` を返し、これまでネイティブにタップしていた場面で、視覚ガードへフォールバックします。この初期値を、この項目のロケール別対応表へ通すのが自然な修正です。修正は、この項目ではなく [BE-0315](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling-ja.md) の担当範囲に属します。

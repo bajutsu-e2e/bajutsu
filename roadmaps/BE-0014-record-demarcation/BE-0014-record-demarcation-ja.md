@@ -111,6 +111,6 @@ Tier 分けは、キーの要否という境界で明快に割れます。**AI �
 
 ## 参考
 
-[recording.md](../../docs/guides/ai-authoring.md)、[scenarios.md](../../docs/reference/scenario/index.md)；`bajutsu/record.py`（AI ループ：`record()`、`_plan_goal`、`_settle_step`、スクリーンショットの配管。意図 → ステップ + アサーションの経路で、補強モードもここに同居します）、`bajutsu/serve/scenarios.py`（`ScenarioScope.save()` / `.authored()`。3 つの入り口がすべて通る唯一の著者所有の保存経路）。
+[recording.md](../../docs/guides/ai-authoring.md)、[scenarios.md](../../docs/reference/scenario/README.md)；`bajutsu/record.py`（AI ループ：`record()`、`_plan_goal`、`_settle_step`、スクリーンショットの配管。意図 → ステップ + アサーションの経路で、補強モードもここに同居します）、`bajutsu/serve/scenarios.py`（`ScenarioScope.save()` / `.authored()`。3 つの入り口がすべて通る唯一の著者所有の保存経路）。
 
 **依存 / 関連項目：** [BE-0011](../BE-0011-local-web-ui-serve/BE-0011-local-web-ui-serve.md)（`serve` ホスト、`ScenarioScope`、入り口が共有するスクリーンショットとレポートの配管）、[BE-0012](../BE-0012-action-capture-record/BE-0012-action-capture-record.md)（実演からの著述。出力はステップのみで、棲み分けと補強の向きを本項目に委ねます）、[BE-0013](../BE-0013-scenario-gui-editor/BE-0013-scenario-gui-editor.md)（既存シナリオの編集。要素ピッカーと doctor スコアをキャプチャと共有します）。

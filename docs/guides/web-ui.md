@@ -2,6 +2,9 @@
 
 Launch the browser app that runs scenarios, shows their reports, and authors new scenarios. The UI queues every job for a [worker](self-hosting/workers.md). It never judges a run itself. The verdict comes from the runner on the worker.
 
+Source: [`bajutsu/serve/`](../../bajutsu/serve/), [`bajutsu/templates/`](../../bajutsu/templates/), [`scripts/serve.sh`](../../scripts/serve.sh).
+Also [`bajutsu/serve/cli/serve.py`](../../bajutsu/serve/cli/serve.py) for the flags and [`bajutsu/serve/operations/dispatch.py`](../../bajutsu/serve/operations/dispatch.py) for jobs.
+
 ## Prerequisites
 
 - A checkout with `make setup` done.
@@ -16,9 +19,9 @@ Launch the browser app that runs scenarios, shows their reports, and authors new
    make serve ARGS="--config demos/showcase/showcase.config.yaml --port 8766"
    ```
 
-2. Open `http://127.0.0.1:8765`. The default port is 8765 and the default address is `127.0.0.1`.
+2. Open `http://127.0.0.1:8765`. The default port is 8765 and the default address is `127.0.0.1` ([`serve.py`](../../bajutsu/serve/cli/serve.py)).
 
-`make serve` runs `scripts/serve.sh`. The script installs the dependencies the bound config's backends need. Then it starts `bajutsu serve` and one local `bajutsu worker` beside it. The worker stops when the server stops. Set `SERVE_WORKER=0` to start the server alone and attach workers of your own.
+`make serve` runs [`scripts/serve.sh`](../../scripts/serve.sh). The script installs the dependencies the bound config's backends need. Then it starts `bajutsu serve` and one local `bajutsu worker` beside it. The worker stops when the server stops. Set `SERVE_WORKER=0` to start the server alone and attach workers of your own.
 
 | Flag | Meaning |
 |---|---|
@@ -26,15 +29,15 @@ Launch the browser app that runs scenarios, shows their reports, and authors new
 | `--root` | Directory the UI's file browser may explore. Default: the current directory. |
 | `--scenarios`, `--baselines` | Override the scenarios directory and the visual baselines directory. |
 | `--runs` | Runs root the reports are read from. Default: `runs`. |
-| `--host`, `--port` | Bind address. A non-loopback address requires a token. |
+| `--host`, `--port` | Bind address. A non-loopback address requires a token ([`serve.py`](../../bajutsu/serve/cli/serve.py)). |
 | `--token` | Shared token for every request. Also read from `BAJUTSU_SERVE_TOKEN`. |
-| `--max-concurrent-runs` | Cap on concurrent jobs. Default: 4. A job over the cap answers 429. |
+| `--max-concurrent-runs` | Cap on concurrent jobs. Default: 4. A job over the cap answers 429 ([`dispatch.py`](../../bajutsu/serve/operations/dispatch.py)). |
 
 The full flag list is in the CLI reference, section [bajutsu serve](../reference/generated/cli.md#bajutsu-serve). To run one machine for a team, see [single-machine hosting](self-hosting/single-machine.md).
 
 ## How a config is bound
 
-The bound config decides where a run finds its scenarios, binary, and secrets. Binding needs the admin role when the server has users.
+The bound config decides where a run finds its scenarios, binary, and secrets. Binding needs the admin role when the server has users ([`authz.py`](../../bajutsu/serve/authz.py)). [`bajutsu/serve/uploads/`](../../bajutsu/serve/uploads/) receives uploads.
 
 | Source | How |
 |---|---|
@@ -44,9 +47,11 @@ The bound config decides where a run finds its scenarios, binary, and secrets. B
 | Upload | A `.zip` holding the config, its scenarios, and the built binary. |
 | Artifacts | The config, scenarios, and binary uploaded one at a time. Each part is stored by its sha256, so an unchanged part is not sent again. |
 
-A bind made in the UI belongs to the signed-in browser that made it. A browser with no bind of its own inherits what its organization last bound.
+[`sessions/`](../../bajutsu/serve/sessions/) tracks each browser. A bind made in the UI belongs to the signed-in browser that made it. A browser with no bind of its own inherits what its organization last bound.
 
 ## Tabs
+
+The tab views live in [`bajutsu/templates/`](../../bajutsu/templates/), and each tab calls a handler in [`bajutsu/serve/operations/`](../../bajutsu/serve/operations/). The CLI equivalents are in the [CLI reference](../reference/generated/cli.md).
 
 | Tab | Purpose | CLI equivalent |
 |---|---|---|
@@ -79,7 +84,7 @@ Admin sections:
 
 ## Cancel semantics
 
-Cancel needs the editor role and acts on a job in any state.
+Cancel needs the editor role and acts on a job in any state ([`cancel_job`](../../bajutsu/serve/operations/reads.py), [`authz.py`](../../bajutsu/serve/authz.py)).
 
 | Job state | What cancel does |
 |---|---|
@@ -87,22 +92,22 @@ Cancel needs the editor role and acts on a job in any state.
 | Leased | Flags it. The worker sees the flag on its next `heartbeat`, stops the run, and posts a cancelled result. |
 | Finished | Changes nothing. The reply reports the final status. |
 
-A cancelled run gets a grace window to write its manifest and report. After it, the worker stops the run forcibly. The window is 90 seconds by default. Set `BAJUTSU_CANCEL_GRACE` (seconds) in the worker's environment to change it. A leased job stays `leased` until the worker reports.
+A cancelled run gets a grace window ([`cancellation.py`](../../bajutsu/common/cancellation.py)) to write its manifest and report. After it, the worker stops the run forcibly. The window is 90 seconds by default. Set `BAJUTSU_CANCEL_GRACE` (seconds) in the worker's environment to change it. A leased job stays `leased` until the worker reports.
 
 ## Run-set fan-out
 
-The Fan-out toggle in Replay posts the chosen scenarios to `POST /api/run-set`. The server writes one job per scenario as a group, all or nothing. Any worker serving the target's platform may lease a job.
+The Fan-out toggle in Replay posts the chosen scenarios to `POST /api/run-set`. The server writes one job per scenario as a group, all or nothing. Any worker serving the target's platform may lease a job ([`dispatch.py`](../../bajutsu/serve/operations/dispatch.py)).
 
 - One unknown scenario name makes the server refuse the whole request and dispatches nothing.
 - **Stop all** cancels every unfinished job of the group.
-- The group conclusion is `pending` while any job has not finished. After all jobs finish, `failure` means an uncancelled job ended with a nonzero exit code. Else `cancelled` means somebody cancelled a job, else `success`.
+- The group conclusion ([`group_conclusion`](../../bajutsu/serve/server/db/_shared.py)) is `pending` while any job has not finished. After all jobs finish, `failure` means an uncancelled job ended with a nonzero exit code. Else `cancelled` means somebody cancelled a job, else `success`.
 - `failFast: true` in the request stops the remaining jobs after the first job that does not pass.
 - A `groupKey` makes a retried request idempotent. The same key with a different request answers 409.
-- `notify` names a sink from `--group-notify-config`. See [server operations](self-hosting/operations.md).
+- `notify` names a sink from `--group-notify-config` ([`group_notify/`](../../bajutsu/serve/group_notify/)). See [server operations](self-hosting/operations.md).
 
 ## Share by URL
 
-The address bar always holds a link that reopens the same view.
+The address bar always holds a link that reopens the same view ([`serve.share.mjs`](../../bajutsu/templates/serve.share.mjs)).
 
 | Link | Opens |
 |---|---|
@@ -122,4 +127,4 @@ A link carries the sharer's organization as `org=<slug>`. The UI asks a viewer w
 | Secrets | A masked, write-once field for each `${secrets.X}` the bound config's scenarios declare. |
 | Debug | Layout outlines, a browser-side aid. |
 
-The server stores secrets encrypted per organization and masks them in logs. Setting a key, a token, or a secret needs the admin role.
+The server stores secrets encrypted per organization ([`secrets/`](../../bajutsu/serve/secrets/)) and masks them in logs. Setting a key, a token, or a secret needs the admin role.

@@ -2,11 +2,16 @@
 
 Every `bajutsu run` writes `report.html` for people, plus `junit.xml` and `ctrf.json` for CI. This page covers reading, regenerating, and sharing the report. It also covers the commands that analyse run history.
 
+Source: [`bajutsu/common/report/`](../../bajutsu/common/report/), [`bajutsu/analysis/`](../../bajutsu/analysis/), [`bajutsu/cli/commands/report.py`](../../bajutsu/cli/commands/report.py).
+Also [`scripts/upload_run.py`](../../scripts/upload_run.py), [`.github/actions/post-evidence/`](../../.github/actions/post-evidence/), [`bajutsu/run/cli.py`](../../bajutsu/run/cli.py).
+
 ## Read `report.html`
+
+The tabs come from [`panels.py`](../../bajutsu/common/report/panels.py).
 
 1. Find the run directory. The run prints `PASS <runs>/<runId>/manifest.json`, or `FAIL` with the same path.
 2. Open `report.html` from that directory in a browser. Keep it beside the evidence files, because the video and screenshots load from there.
-3. Open a scenario. Its row shows `PASS` or `FAIL`, the backend, the device, and the duration. The video player sits above the tabs.
+3. Open a scenario ([`html.py`](../../bajutsu/common/report/html.py)). Its row shows `PASS` or `FAIL`, the backend, the device, and the duration. The video player sits above the tabs.
 
 | Tab | Shows | Appears |
 |---|---|---|
@@ -18,7 +23,7 @@ Every `bajutsu run` writes `report.html` for people, plus `junit.xml` and `ctrf.
 
 ## Regenerate a report
 
-`bajutsu report` rebuilds `report.html`, `junit.xml`, and `ctrf.json` from the stored `manifest.json`. Use it when a report is missing or out of date.
+[`bajutsu report`](../reference/generated/cli.md#bajutsu-report) rebuilds `report.html`, `junit.xml`, and `ctrf.json` from the stored `manifest.json`. Use it when a report is missing or out of date.
 
 ```bash
 bajutsu report runs/<runId>
@@ -31,27 +36,27 @@ bajutsu report --all --runs runs
 
 | File or command | Use |
 |---|---|
-| `junit.xml` | One test case per scenario. A failing one carries a `failure`. A cross-browser run names cases by engine |
-| `ctrf.json` | The [Common Test Report Format (CTRF)](https://ctrf.io/) JSON format, for PR-comment and dashboard tools |
-| `bajutsu run --zip` | Also writes `runs/<runId>.zip`, one artifact with the report and evidence |
-| `bajutsu export <runId>` | Zips an existing run. `-o` sets the path and `--force` overwrites |
-| `bajutsu run --evidence-store s3://bucket/prefix` | Uploads the run tree to S3 after the run. `gs://` targets Google Cloud Storage (GCS) |
-| `scripts/upload_run.py <run> --server <url>` | Uploads a run to a `bajutsu serve` and prints its report URL. Uses the standard library alone. The key comes from `--key-file` or `BAJUTSU_SERVE_KEY` |
-| `post-evidence` action | Posts a sticky pull request comment naming each scenario that did not pass, with artifact links |
+| [`junit.xml`](../../bajutsu/common/report/manifest.py) | One test case per scenario. A failing one carries a `failure`. A cross-browser run names cases by engine |
+| [`ctrf.json`](../../bajutsu/common/report/ctrf.py) | The [Common Test Report Format (CTRF)](https://ctrf.io/) JSON format, for PR-comment and dashboard tools |
+| [`bajutsu run --zip`](../reference/generated/cli.md#bajutsu-run) | Also writes `runs/<runId>.zip`, one artifact with the report and evidence |
+| [`bajutsu export <runId>`](../reference/generated/cli.md#bajutsu-export) | Zips an existing run. `-o` sets the path and `--force` overwrites |
+| [`bajutsu run --evidence-store s3://bucket/prefix`](../reference/generated/cli.md#bajutsu-run) | Uploads the run tree to S3 after the run. `gs://` targets Google Cloud Storage (GCS) |
+| [`scripts/upload_run.py <run> --server <url>`](../../scripts/upload_run.py) | Uploads a run to a `bajutsu serve` and prints its report URL. Uses the standard library alone. The key comes from `--key-file` or `BAJUTSU_SERVE_KEY` |
+| [`post-evidence`](../../.github/actions/post-evidence/post_evidence.py) action | Posts a sticky pull request comment naming each scenario that did not pass, with artifact links |
 
 [ci](ci.md) shows the GitHub Actions workflow and its annotations.
 
 ## Analyse many runs
 
-These commands read run history or the scenario files. They never run a scenario, never change a verdict, and exit 0 whatever they find. A missing input exits 2. Flags are in [cli](../reference/generated/cli.md).
+These commands read run history or the scenario files. They never change a verdict and exit 0 whatever they find. The `audit --repeat` command alone runs a scenario. A missing input exits 2. Flags are in [cli](../reference/generated/cli.md).
 
 | Command | Answers | Main flags |
 |---|---|---|
-| `bajutsu stats --runs runs` | Pass rate over time, durations, error hotspots, volume | `--json`, `--html <file>` |
-| `bajutsu flakiness --history runs` | Which scenarios flip verdict at the same content | `--window N`, `--json` |
-| `bajutsu coverage --target <t>` | Which declared id namespaces the suite touches, and which it misses | `--runs`, `--crawl`, `--html`, `--json` |
-| `bajutsu impact --target <t>` | Which steps a source change touches, read from `git diff` | `--range`, `--diff`, `--json` |
-| `bajutsu audit <scenario>` | A determinism score, static by default | `--repeat K`, `--history <runs>` |
-| `bajutsu trace <runDir>` | A text timeline of steps, network, and app trace | `--scenario` |
+| [`bajutsu stats --runs runs`](../reference/generated/cli.md#bajutsu-stats) | Pass rate over time, durations, error hotspots, volume | `--json`, `--html <file>` |
+| [`bajutsu flakiness --history runs`](../reference/generated/cli.md#bajutsu-flakiness) | Which scenarios flip verdict at the same content | `--window N`, `--json` |
+| [`bajutsu coverage --target <t>`](../reference/generated/cli.md#bajutsu-coverage) | Which declared id namespaces the suite touches, and which it misses | `--runs`, `--crawl`, `--html`, `--json` |
+| [`bajutsu impact --target <t>`](../reference/generated/cli.md#bajutsu-impact) | Which steps a source change touches, read from `git diff` | `--range`, `--diff`, `--json` |
+| [`bajutsu audit <scenario>`](../reference/generated/cli.md#bajutsu-audit) | A determinism score, static by default | `--repeat K`, `--history <runs>` |
+| [`bajutsu trace <runDir>`](../reference/generated/cli.md#bajutsu-trace) | A text timeline of steps, network, and app trace | `--scenario` |
 
 `trace --explain <scenario>` previews which `capturePolicy` rules would run, without running anything. `flakiness` without `--history` reads the `bajutsu serve` database.

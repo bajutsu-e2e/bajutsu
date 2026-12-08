@@ -102,7 +102,7 @@
   `docs/glossary.md` を作り、初出箇所をリンクするというルールを最初に述べた項目
 - [`docs/glossary.md`](../../docs/reference/glossary.md) ·
   [`docs/ja/glossary.md`](../../docs/reference/glossary.md)：本提案のすべてのリンクが指す先のページ
-- [`docs/ai-development.md`](../../docs/contributing/index.md)：バイリンガル文書の規約や DESIGN.md
+- [`docs/ai-development.md`](../../docs/contributing/README.md)：バイリンガル文書の規約や DESIGN.md
   整合性の規約と並べて、本提案の規約を追加する「文書の文体」節
 - [BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment.md)：本提案の運用
   区分（CI のゲートではなくレビュー時の規約）が従う DESIGN.md 整合性の規約

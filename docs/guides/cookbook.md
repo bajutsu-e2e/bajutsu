@@ -4,6 +4,13 @@ Each recipe is a complete scenario for one task, checked with `bajutsu lint`. Th
 demo app under `demos/web` and pass there. The others use ids from the showcase app under
 `demos/showcase`. Replace the ids with your app's own.
 
+Source: [`bajutsu/common/scenario/models/`](../../bajutsu/common/scenario/models/), [`bajutsu/common/assertions/`](../../bajutsu/common/assertions/).
+Also [`bajutsu/common/orchestrator/actions/handlers/`](../../bajutsu/common/orchestrator/actions/handlers/).
+Also [`bajutsu/common/orchestrator/waits/`](../../bajutsu/common/orchestrator/waits/).
+Also [`bajutsu/common/scenario/expand.py`](../../bajutsu/common/scenario/expand.py), [`system_alerts/`](../../bajutsu/common/scenario/system_alerts/).
+Also [`bajutsu/common/evidence/network/`](../../bajutsu/common/evidence/network/).
+Also [`demos/web/scenarios/`](../../demos/web/scenarios/), [`demos/showcase/scenarios/`](../../demos/showcase/scenarios/).
+
 ## Fill in a login form
 
 ```yaml
@@ -19,7 +26,7 @@ scenarios:
       - exists: { id: home.title }
 ```
 
-`type` takes the text and the field to type into. See [input steps](../reference/scenario/steps-input.md).
+`type` takes the text and the field to type into ([`TypeText`](../reference/generated/scenario-steps.md#typetext)). See [input steps](../reference/scenario/steps-input.md).
 
 ## Wait for a navigation
 
@@ -36,7 +43,7 @@ scenarios:
       - exists: { id: help.title, negate: true }
 ```
 
-`wait` polls a condition until it holds or the timeout ends, so the scenario needs no fixed pause. See [waits](../reference/scenario/waits.md).
+`wait` polls a condition until it holds or the timeout ends ([`waits/`](../../bajutsu/common/orchestrator/waits/)). The scenario needs no fixed pause. `navigate` loads a URL ([`navigation.py`](../../bajutsu/common/orchestrator/actions/handlers/navigation.py)). See [waits](../reference/scenario/waits.md).
 
 ## Scroll to find an element
 
@@ -51,7 +58,7 @@ scenarios:
       - exists: { id: log.segment.value }
 ```
 
-`scroll` re-reads the screen after each swipe and stops once `to` is visible. It fails after `maxScrolls`. See [input steps](../reference/scenario/steps-input.md).
+`scroll` re-reads the screen after each swipe and stops once `to` is visible. It fails after `maxScrolls` or when the region stops moving ([`scroll.py`](../../bajutsu/common/orchestrator/actions/handlers/scroll.py)). See [input steps](../reference/scenario/steps-input.md).
 
 ## Assert a network request
 
@@ -74,7 +81,7 @@ scenarios:
       - request: { method: POST, pathMatches: "/api/sync$", status: 201, count: 1 }
 ```
 
-The `request` assertion matches captured traffic, so run with `--network`. See [network](../reference/scenario/network.md).
+The `request` assertion matches captured traffic, so run without `--no-network` ([network collection](../reference/scenario/network.md)). See [network](../reference/scenario/network.md).
 
 ## Mock a response
 
@@ -96,7 +103,7 @@ scenarios:
       - value: { sel: { id: sync.status }, equals: "synced" }
 ```
 
-A scenario's `mocks` answer matching requests with a fixed response, so the app needs no backend. See [network](../reference/scenario/network.md).
+A scenario's `mocks` answer matching requests with a fixed response ([`mock.py`](../../bajutsu/common/scenario/models/mocks/mock.py)). The app needs no backend. See [network](../reference/scenario/network.md).
 
 ## Run the same scenario for several rows
 
@@ -118,7 +125,7 @@ scenarios:
       - value: { sel: { id: "list.state.${row.n}" }, equals: "done" }
 ```
 
-`data` runs the scenario once per row, and `${row.<key>}` reads a column. See [control flow](../reference/scenario/control-flow.md).
+`data` runs the scenario once per row, and `${row.<key>}` reads a column ([`expand.py`](../../bajutsu/common/scenario/expand.py)). See [control flow](../reference/scenario/control-flow.md).
 
 ## Reuse steps as a component
 
@@ -141,7 +148,7 @@ scenarios:
       - value: { sel: { id: counter.value }, equals: "1" }
 ```
 
-`use` runs a named component and fills its declared `params` from `with`. See [control flow](../reference/scenario/control-flow.md).
+`use` runs a named component and fills its declared `params` from `with` ([`use.py`](../../bajutsu/common/scenario/models/steps/use.py)). See [control flow](../reference/scenario/control-flow.md).
 
 ## Answer a system permission alert
 
@@ -159,7 +166,7 @@ scenarios:
       - value: { sel: { id: perm.notif.value }, equals: "authorized" }
 ```
 
-A `systemAlert` interrupt answers the OS prompt when it blocks a step, with no model call. See [interrupts](../reference/scenario/interrupts.md).
+A `systemAlert` interrupt answers the OS prompt when it blocks a step ([`system_alerts/`](../../bajutsu/common/scenario/system_alerts/)). It makes no model call. See [interrupts](../reference/scenario/interrupts.md).
 
 ## Check a screen visually
 
@@ -172,7 +179,7 @@ scenarios:
       - visual: { baseline: stable.png, threshold: 4.0 }
 ```
 
-`visual` compares a screenshot with a stored baseline. The first run has none, so approve one with `bajutsu approve`. See [assertions](../reference/scenario/assertions.md).
+`visual` compares a screenshot with a stored baseline ([`visual/`](../../bajutsu/common/assertions/visual/_functions.py)). The first run has none, so approve one with `bajutsu approve` ([`approve`](../reference/generated/cli.md#bajutsu-approve)). See [assertions](../reference/scenario/assertions.md).
 
 ## Open a deep link
 
@@ -187,4 +194,4 @@ scenarios:
       - exists: { id: stable.row.3, negate: true }
 ```
 
-`openUrl` hands an absolute URL to the OS, on iOS and Android. See [app and device steps](../reference/scenario/steps-app-device.md).
+`openUrl` hands an absolute URL to the OS, on iOS and Android ([`navigation.py`](../../bajutsu/common/orchestrator/actions/handlers/navigation.py)). See [app and device steps](../reference/scenario/steps-app-device.md).

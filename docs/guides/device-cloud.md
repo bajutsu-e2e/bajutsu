@@ -2,6 +2,11 @@
 
 Run a target on a physical iPhone or iPad. Or hand a batch of scenarios to AWS Device Farm. The verdict still comes from Bajutsu's own manifest, never from the provider's run result. This page covers the iOS device kind, the signing file, and the Device Farm submit and worker paths.
 
+Source: [`bajutsu/common/platform_lifecycle/environments/device_runner/signing.py`](../../bajutsu/common/platform_lifecycle/environments/device_runner/signing.py).
+Also [`bajutsu/common/cloud/devicefarm/`](../../bajutsu/common/cloud/devicefarm/), [`bajutsu/serve/batch_provider/`](../../bajutsu/serve/batch_provider/), [`scripts/devicefarm_submit.py`](../../scripts/devicefarm_submit.py).
+Also [`bajutsu/serve/batch_bootstrap.py`](../../bajutsu/serve/batch_bootstrap.py).
+Also [`bajutsu/common/config/schema/target_config.py`](../../bajutsu/common/config/schema/target_config.py).
+
 ## Prerequisites
 
 - A target for the platform under test. See [the config reference](../reference/config.md).
@@ -13,7 +18,7 @@ Run a target on a physical iPhone or iPad. Or hand a batch of scenarios to AWS D
 
 ### Choose the kind
 
-`runsOn.ios.kind` decides where a target runs. It takes `simulator` (the default), `device`, `any`, or a list of kinds.
+`runsOn.ios.kind` decides where a target runs. It takes `simulator` (the default), `device`, `any`, or a list of kinds ([`target_config.py`](../../bajutsu/common/config/schema/target_config.py)).
 
 ```yaml
 targets:
@@ -26,15 +31,15 @@ targets:
 ```
 
 - A list runs the target once per kind. `any` runs it once, on whichever kind can.
-- `bajutsu run --kind device` keeps the named kinds of the target and drops the rest. A kind the target does not declare exits 2.
-- A target that can run on a device cannot declare a pool condition (`model`, `os`, `family`). A physical device has no pool to match, so the load stops with an error.
+- `bajutsu run --kind device` keeps the named kinds of the target and drops the rest. A kind the target does not declare exits 2 ([`bajutsu/run/cli.py`](../../bajutsu/run/cli.py)).
+- A target that can run on a device cannot declare a pool condition (`model`, `os`, `family`). A physical device has no pool to match, so the load stops with an error ([`target_config.py`](../../bajutsu/common/config/schema/target_config.py)).
 
 ### Build the signed runner
 
 A device needs the XCUITest runner signed with your team. The signing belongs to the person running Bajutsu, so it lives outside the repository.
 
-1. Write the signing file. Lookup tries `--signing`, then `BAJUTSU_SIGNING_FILE`, then `~/.config/bajutsu/signing.yaml`. The last also lives under `$XDG_CONFIG_HOME`.
-2. Build the runner once with `uv run bajutsu runner build --device`. A target with no `testRunner` then resolves to that build.
+1. Write the signing file. Lookup tries `--signing`, then `BAJUTSU_SIGNING_FILE`, then `~/.config/bajutsu/signing.yaml`. The last also lives under `$XDG_CONFIG_HOME` ([`signing.py`](../../bajutsu/common/platform_lifecycle/environments/device_runner/signing.py)).
+2. Build the runner once with `uv run bajutsu runner build --device`. A target with no `testRunner` then resolves to that build ([`runner.py`](../../bajutsu/cli/commands/runner.py)).
 3. Pass `--force` to rebuild over a matching cached build. Pass `--out <dir>` to also copy the Products directory, for [Device Farm packaging](#package-and-submit-a-batch).
 
 | Key | Meaning |
@@ -44,16 +49,16 @@ A device needs the XCUITest runner signed with your team. The signing belongs to
 | `signing` | `automatic` (default) or `manual`. |
 | `manual` | For `manual`: `identity`, and exactly one of `profile` or `profiles` (`host` and `runner`). |
 
-An unknown key is an error. See [the CLI reference](../reference/generated/cli.md#bajutsu-runner-build) for the build options.
+An unknown key is an error ([`signing.py`](../../bajutsu/common/platform_lifecycle/environments/device_runner/signing.py)). See [the CLI reference](../reference/generated/cli.md#bajutsu-runner-build) for the build options.
 
 ### How the Mac reaches the device
 
 | Channel | How |
 |---|---|
-| Runner and bridges | The Mac dials the device over usbmuxd (`/var/run/usbmuxd`), so no extra tool is needed. It prefers a USB attachment over a network one. |
+| Runner and bridges | The Mac dials the device over usbmuxd (`/var/run/usbmuxd`), so no extra tool is needed. It prefers a USB attachment over a network one. See [`_usbmux.py`](../../bajutsu/common/platform_lifecycle/environments/xcuitest/_usbmux.py). |
 | Network collector | A device cannot reach the Mac's loopback. The app receives a list of Mac addresses and keeps the first that answers. |
 
-Narrow the address list with `driver.runner.hostAddress` (comma separated). The `BAJUTSU_HOST_ADDRESS` variable does the same and wins. `doctor` adds a `real device reachable` check. A device that usbmuxd does not list is not runnable.
+Narrow the address list with `driver.runner.hostAddress` (comma separated). The `BAJUTSU_HOST_ADDRESS` variable does the same and wins ([`_host_address.py`](../../bajutsu/common/platform_lifecycle/environments/xcuitest/_host_address.py)). `doctor` adds a `real device reachable` check ([`doctor.py`](../../bajutsu/serve/operations/doctor.py)). A device that usbmuxd does not list is not runnable.
 
 ### What a device skips
 
@@ -65,11 +70,11 @@ The `ios-device` route declares fewer capabilities than the Simulator. A scenari
 | Launch settings | `erase`, `install`, `seedPhotos`, `permissions.*`. |
 | Kept | `locale`, `launchEnv`, `launchArgs`, `deeplink`. |
 
-A setting the route cannot apply stops the run before device work. To run without it, declare it under `runsOn.ignoredSettings` with a reason. The report shows that reason.
+A setting the route cannot apply stops the run before device work. To run without it, declare it under `runsOn.ignoredSettings` with a reason. The report shows that reason ([`ignored_setting.py`](../../bajutsu/common/orchestrator/types/ignored_setting.py)).
 
 ## Run on AWS Device Farm
 
-A batch submit uploads the app and a test package. It schedules one Device Farm run, polls it, and downloads the artifacts. The test spec runs `bajutsu run` for each scenario on the reserved device. The verdict is Bajutsu's: `submit` exits 0 when every scenario passed and not otherwise.
+A batch submit uploads the app and a test package. It schedules one Device Farm run, polls it, and downloads the artifacts. The test spec runs `bajutsu run` for each scenario on the reserved device. The verdict is Bajutsu's ([`verdict.py`](../../bajutsu/common/cloud/devicefarm/verdict.py)): `submit` exits 0 when every scenario passed and not otherwise.
 
 ### Package and submit a batch
 
@@ -95,9 +100,11 @@ A batch submit uploads the app and a test package. It schedules one Device Farm 
 | `--out`, `--dest` | The package zip, and the artifact download directory. |
 | `--python-version` | The Python version the test spec installs. Default `3.13`. |
 
-For iOS the script reads the target's `runsOn.ios.kind` from the packaged config. So `--config` must be in a `--package` entry. It refuses a pool whose device type disagrees. `device` needs a physical pool and `simulator` a virtual one. It accepts a pool that names no type.
+For iOS the script reads the target's `runsOn.ios.kind` from the packaged config. So `--config` must be in a `--package` entry. It refuses a pool whose device type disagrees. `device` needs a physical pool and `simulator` a virtual one. It accepts a pool that names no type ([`device_pool.py`](../../bajutsu/common/cloud/devicefarm/device_pool.py)).
 
 ### Limits in the code
+
+The values come from [`_functions.py`](../../bajutsu/common/cloud/devicefarm/_functions.py) and [`batch_bootstrap.py`](../../bajutsu/serve/batch_bootstrap.py).
 
 | Limit | Value |
 |---|---|
@@ -109,9 +116,9 @@ For iOS the script reads the target's `runsOn.ios.kind` from the packaged config
 
 ### The test spec and iOS re-signing
 
-The test spec installs Python and Bajutsu from the package. It probes that the reserved device is visible, then runs each scenario. An Android run uses the `APPIUM_PYTHON` test type.
+The test spec installs Python and Bajutsu from the package. It probes that the reserved device is visible, then runs each scenario. An Android run uses the `APPIUM_PYTHON` test type ([`_spec_layout.py`](../../bajutsu/common/cloud/devicefarm/_spec_layout.py)).
 
-An iOS run uses `XCTEST_UI`. Device Farm re-signs that package, so the runner installs on whichever device the run reserves. The runner app sits at the package root. Bajutsu moves under a package directory. Build the runner with `bajutsu runner build --device --out <dir>` and package the Products directory. For a Simulator kind, the spec names the test-host app Device Farm uses.
+An iOS run uses `XCTEST_UI` ([`_functions.py`](../../bajutsu/common/cloud/devicefarm/_functions.py)). Device Farm re-signs that package, so the runner installs on whichever device the run reserves. The runner app sits at the package root. Bajutsu moves under a package directory. Build the runner with `bajutsu runner build --device --out <dir>` and package the Products directory. For a Simulator kind, the spec names the test-host app Device Farm uses.
 
 The demo configs under `demos/showcase/devicefarm/` are working inputs for each platform and kind.
 
@@ -124,9 +131,9 @@ A worker can submit to Device Farm for a run-set instead of running scenarios it
 3. Start the worker with `--worker-config <path>`. It takes no `--platform`.
 4. Post a run-set from the UI. See [run-set fan-out](web-ui.md#run-set-fan-out).
 
-The server registers the provider when `DEVICEFARM_PROJECT_ARN` has a value. When that variable is missing, the worker stops at startup with that reason. Bajutsu must run from a source checkout. Each job's package comes from `pyproject.toml`, `tests/`, and `bajutsu/`. A worker with `environment: devicefarm` advertises `environment:devicefarm`. Jobs route to it by that token. See [how jobs are routed](self-hosting/workers.md#how-jobs-are-routed).
+The server registers the provider ([`batch_bootstrap.py`](../../bajutsu/serve/batch_bootstrap.py)) when `DEVICEFARM_PROJECT_ARN` has a value. When that variable is missing, the worker stops at startup with that reason. Bajutsu must run from a source checkout. Each job's package comes from `pyproject.toml`, `tests/`, and `bajutsu/` ([`_package_layout.py`](../../bajutsu/serve/batch_provider/_package_layout.py)). A worker with `environment: devicefarm` advertises `environment:devicefarm`. Jobs route to it by that token. See [how jobs are routed](self-hosting/workers.md#how-jobs-are-routed).
 
-The worker reserves a Device Farm device and does not read it from a pool. So a target that declares a `runsOn` condition stops the job with an error. `environment: devicefarm-host` names the run inside a package. `bajutsu worker` refuses it.
+The worker reserves a Device Farm device and does not read it from a pool. So a target that declares a `runsOn` condition stops the job with an error. `environment: devicefarm-host` names the run inside a package. `bajutsu worker` refuses it ([`worker.py`](../../bajutsu/serve/cli/worker.py)).
 
 ## Troubleshooting
 

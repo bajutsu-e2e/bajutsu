@@ -2,25 +2,28 @@
 
 Three commands use a model. `record` writes a scenario from a goal and `crawl` maps the screens. `triage` diagnoses a run that did not pass. Each produces a scenario or report for a person to review. `run` never calls a model, so a verdict never depends on AI ([concepts](../concepts.md)).
 
+Source: [`bajutsu/record/`](../../bajutsu/record/), [`bajutsu/crawl/`](../../bajutsu/crawl/), [`bajutsu/triage/`](../../bajutsu/triage/).
+Also [`bajutsu/common/ai/`](../../bajutsu/common/ai/), [`bajutsu/common/agents/`](../../bajutsu/common/agents/).
+
 ## Prerequisites
 
 1. Install the `ai` extra, or `bedrock` for Amazon Bedrock. The base install has no model SDK.
-2. Choose a provider with `ai.provider` under `defaults.ai` or `targets.<name>.ai`. `BAJUTSU_AI_PROVIDER` is the fallback.
+2. Choose a provider with `ai.provider` under `defaults.ai` or `targets.<name>.ai`. `BAJUTSU_AI_PROVIDER` is the fallback ([`ai_config.py`](../../bajutsu/common/agents/ai_config.py)).
 3. Provide the credential the provider needs. A missing credential stops the command with exit 2.
 
 | `ai.provider` | Credential | Notes |
 |---|---|---|
 | `api-key` (default) | The env var named by `ai.keyEnv`, default `ANTHROPIC_API_KEY` | `ai.baseUrl` points the SDK at a gateway |
-| `bedrock` | The AWS credential chain | Needs `ai.model` or `BAJUTSU_BEDROCK_MODEL`, a provider-prefixed model id |
+| `bedrock` | The AWS credential chain | Needs `ai.model` or `BAJUTSU_BEDROCK_MODEL`, a provider-prefixed model id ([`anthropic.py`](../../bajutsu/common/ai/anthropic.py)) |
 | `ant` | The `ant` CLI installed and signed in with `ant auth login` | |
-| `claude-code` | The `claude` CLI on `PATH` | Honors `ai.effort` |
-| `none` | None | Disables every AI path |
+| `claude-code` | The `claude` CLI on `PATH` | Honors `ai.effort` ([`claude_code.py`](../../bajutsu/common/ai/claude_code.py)) |
+| `none` | None | Disables every AI path ([`disabled.py`](../../bajutsu/common/ai/disabled.py)) |
 
-Keys never go in the config. Other `ai` keys are `model`, `language`, `usageLedger`, and `pricing`. [config](../reference/generated/config.md#aisettings) lists them all. `BAJUTSU_AI_MODEL` sets a model by env var.
+Keys never go in the config. Other `ai` keys are `model`, `language`, `usageLedger`, and `pricing`. [config](../reference/generated/config.md#aisettings) lists them all. `BAJUTSU_AI_MODEL` sets a model by env var ([`ai_config.py`](../../bajutsu/common/agents/ai_config.py)). [`registry.py`](../../bajutsu/common/ai/registry.py) resolves the provider.
 
 ## Record a scenario from a goal
 
-`record` drives the app toward a natural-language goal. It proposes one action at a time, runs it, and writes the steps it ran as a scenario.
+`record` ([`cli.py`](../../bajutsu/record/cli.py), [`loop.py`](../../bajutsu/record/loop.py)) drives the app toward a natural-language goal. It proposes one action at a time, runs it, and writes the steps it ran as a scenario.
 
 1. Make the app launchable on the device or browser the target names. `record` erases the device first unless you pass `--no-erase`.
 2. Run the command.
@@ -51,11 +54,11 @@ The scenario name and `from:` carry the goal. The agent finishes by proposing th
 
 **Secrets.** The tool writes a typed value that equals a declared secret as `${secrets.NAME}`.
 
-**Human handoff.** At a CAPTCHA or a one-time code, the agent cannot proceed. A terminal run then pauses and asks you to act on the device. A value you supply becomes a `${vars.*}` or `${secrets.*}` placeholder in a `type` step. An action you take becomes a `manual` step. Each carries a `from:` note on what to wire. With no terminal, `record` exits 3 and writes nothing.
+**Human handoff.** At a CAPTCHA or a one-time code, the agent cannot proceed. A terminal run then pauses and asks you to act on the device. A value you supply becomes a `${vars.*}` or `${secrets.*}` placeholder in a `type` step. An action you take becomes a `manual` step. Each carries a `from:` note on what to wire. With no terminal, `record` exits 3 and writes nothing ([`cli.py`](../../bajutsu/record/cli.py)).
 
 | Flag | Effect |
 |---|---|
-| `--max-steps N` | Caps authoring turns, and so worst-case spend. Default 30 |
+| `--max-steps N` | Caps authoring turns, and so worst-case spend. Default 30 ([`cli.py`](../../bajutsu/record/cli.py)) |
 | `--no-screenshot` | Sends the element tree only. Cheaper, and enough for a fully instrumented app |
 | `--no-system-alert-handling` | Skips the OS-prompt guard, which also uses the model |
 | `--language ja\|en\|auto` | Language of the authored prose |
@@ -65,7 +68,7 @@ Every flag is in [cli](../reference/generated/cli.md#bajutsu-record). On-screen 
 
 ## Crawl the app
 
-`crawl` explores breadth-first and writes a screen map. The engine decides what a screen is. The model merely proposes which actions to try, such as a valid email for a form.
+`crawl` ([`cli.py`](../../bajutsu/crawl/cli.py), [`core/`](../../bajutsu/crawl/core/)) explores breadth-first and writes a screen map. The engine decides what a screen is. The model merely proposes which actions to try, such as a valid email for a form.
 
 ```bash
 bajutsu crawl --target web --backend web --config demos/web/demo.config.yaml \
@@ -79,11 +82,11 @@ bajutsu crawl --target web --backend web --config demos/web/demo.config.yaml \
 | `crashes/crash-NNN.yaml` | A scenario per abnormal exit it can replay |
 | `flows/flow-NNN.yaml` | A candidate scenario per reachable screen |
 
-The limits default to 50 screens and 200 actions. `--workers N` crawls in parallel. `--continue` resumes an existing run named by `--out` and takes its remaining frontier. Crawl output is discovery, never a verdict. Review the generated scenarios before you keep them.
+The limits default to 50 screens and 200 actions ([`cli.py`](../../bajutsu/crawl/cli.py)). `--workers N` crawls in parallel. `--continue` resumes an existing run named by `--out` and takes its remaining frontier. Crawl output is discovery, never a verdict. Review the generated scenarios before you keep them. The output files come from [`serialize.py`](../../bajutsu/crawl/serialize.py), [`flows.py`](../../bajutsu/crawl/flows.py), and [`repro.py`](../../bajutsu/crawl/repro.py).
 
 ## Triage a run that did not pass
 
-`triage` reads a finished run and names the cause of the first scenario that did not pass. It never edits anything unless you ask. With no run argument it takes the newest under `runs/`.
+`triage` ([`cli.py`](../../bajutsu/triage/cli.py)) reads a finished run and names the cause of the first scenario that did not pass. It never edits anything unless you ask. With no run argument it takes the newest under `runs/`.
 
 ✅ needs a model, ❌ needs none.
 
@@ -93,9 +96,9 @@ The limits default to 50 screens and 200 actions. `--workers N` crawls in parall
 | AI | `bajutsu triage runs/<id> --ai --target <name>` | ✅ |
 | Flaky | `bajutsu triage --flaky --scenario <name> --history runs --ai` | ✅ |
 
-The rule-based agent sorts the cause into `selector`, `timing`, `assertion`, or `unknown`. When an id is missing but a similar one is on screen, it suggests the rename. It can also propose three fixes: `renameId`, `addIndex`, and `raiseTimeout`.
+The rule-based agent ([`heuristic/`](../../bajutsu/triage/heuristic/)) sorts the cause into `selector`, `timing`, `assertion`, or `unknown`. When an id is missing but a similar one is on screen, it suggests the rename. It can also propose three fixes: `renameId`, `addIndex`, and `raiseTimeout`.
 
-`--flaky` contrasts the passing and failing runs of one scenario in `--history`. It compares runs of the same scenario content alone. With no passing or no failing run it exits 0 with a note. Without `--ai` it exits 2.
+`--flaky` contrasts the passing and failing runs of one scenario in `--history`. It compares runs of the same scenario content alone. With no passing or no failing run it exits 0 with a note. Without `--ai` it exits 2 ([`cli.py`](../../bajutsu/triage/cli.py)). The AI agents are in [`claude_triage/`](../../bajutsu/common/agents/claude_triage/).
 
 To apply a suggested fix:
 
@@ -103,11 +106,11 @@ To apply a suggested fix:
 2. Add `--write` to write the file.
 3. Add `--rerun --target <name>` to run the patched scenario once.
 
-`--json <path>` also writes the diagnosis as JSON. `triage` exits 2 when it finds no run, and exits 0 when every scenario in the run passed.
+`--json <path>` also writes the diagnosis as JSON. `triage` exits 2 when it finds no run, and exits 0 when every scenario in the run passed ([`cli.py`](../../bajutsu/triage/cli.py)).
 
 ## Draft from source with Claude Code
 
-`record` needs a running app. A coding agent can draft from the app's source before the app runs. Claude Code is Anthropic's coding agent, and it runs inside your repository. Bajutsu ships a skill for it.
+`record` needs a running app. A coding agent can draft from the app's source before the app runs. Claude Code is Anthropic's coding agent, and it runs inside your repository. Bajutsu ships a skill for it ([`skill.py`](../../bajutsu/cli/commands/skill.py), [`scenario_author_skill/`](../../bajutsu/scenario_author_skill/)).
 
 1. Copy the skill into the app's repository. It writes `.claude/skills/bajutsu-scenario-author/`.
 

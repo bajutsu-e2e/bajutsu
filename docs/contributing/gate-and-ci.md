@@ -4,6 +4,9 @@ Reference for the local gate `make check`, the coverage ratchet, and the GitHub 
 workflows. The gate alone decides merges: no model runs in it, and the reviewer bot never
 blocks.
 
+Source: [`Makefile`](../../Makefile), [`.github/workflows/`](../../.github/workflows/), [`.githooks/pre-push`](../../.githooks/pre-push), [`scripts/coverage_floors.py`](../../scripts/coverage_floors.py).
+Also [`scripts/e2e_changes.py`](../../scripts/e2e_changes.py), [`scripts/lint_pr.py`](../../scripts/lint_pr.py), [`scripts/lint_docs.py`](../../scripts/lint_docs.py).
+
 ## The gate: `make check`
 
 Run `make check` before you call a change done and again before you push. It needs no Simulator
@@ -12,42 +15,42 @@ the step list. Each step also runs alone as `make <step>`.
 
 | Step | Verifies |
 |---|---|
-| `hooks` | Wires `core.hooksPath` and the merge drivers; refuses a shared `core.worktree` or `core.bare = true` |
-| `lint-tools` | Installs `gitleaks` and `actionlint` when missing |
+| `hooks` | Wires `core.hooksPath` and the merge drivers; refuses a shared `core.worktree` or `core.bare = true` ([`check_worktree_config.sh`](../../scripts/check_worktree_config.sh)) |
+| `lint-tools` | Installs `gitleaks` and `actionlint` when missing ([`install-lint-tools.sh`](../../scripts/install-lint-tools.sh)) |
 | `format-check` | `ruff format --check .` (fix with `make format`) |
 | `lint` | `ruff check .` |
 | `lint-docstrings` | Google-style docstrings on the `DOCSTRING_PATHS` surface (see [writing](writing.md)) |
-| `lint-imports` | The core, contract, and periphery import boundaries (`import-linter`) |
+| `lint-imports` | The core, contract, and periphery import boundaries (`import-linter`, configured in [`pyproject.toml`](../../pyproject.toml)) |
 | `lint-sh` | `shellcheck` over the scripts listed in `SHELL_SCRIPTS` |
 | `lint-actions` | `actionlint` over the workflows; fails when the tool is absent |
 | `lint-js` | `node --check` over `bajutsu/templates/serve.*.mjs`; skips when Node is absent |
-| `lint-roadmap` | Roadmap item cross-links resolve and each `Author` is a handle link |
-| `lint-skills` | `scripts/audit_skills.py`, Agent Package Manager (APM)'s `apm audit --ci` over the repository's own files: each deployed skill file matches its source |
-| `lint-docs` | The rules in [`docs/AGENTS.md`](../AGENTS.md) and no drift in `docs/reference/generated/` |
-| `lint-maestro-compat` | The Maestro translation corpus meets `maestro-compat-floors.json` |
-| `lint-secrets` | `gitleaks` over the branch's commits; fails when the tool is absent |
-| `lock-check` | `uv lock --check`: `uv.lock` satisfies `pyproject.toml` |
+| `lint-roadmap` | Roadmap item cross-links resolve and each `Author` is a handle link ([`lint_roadmap.py`](../../scripts/lint_roadmap.py)) |
+| `lint-skills` | [`scripts/audit_skills.py`](../../scripts/audit_skills.py), Agent Package Manager (APM)'s `apm audit --ci` over the repository's own files: each deployed skill file matches its source |
+| `lint-docs` | The rules in [`docs/AGENTS.md`](../AGENTS.md) and no drift in `docs/reference/generated/` ([`lint_docs.py`](../../scripts/lint_docs.py), [`build_reference_docs.py`](../../scripts/build_reference_docs.py)) |
+| `lint-maestro-compat` | The Maestro translation corpus meets `maestro-compat-floors.json` ([`maestro_compat.py`](../../scripts/maestro_compat.py)) |
+| `lint-secrets` | `gitleaks` over the branch's commits; fails when the tool is absent ([`lint_secrets.sh`](../../scripts/lint_secrets.sh)) |
+| `lock-check` | `uv lock --check`: `uv.lock` satisfies [`pyproject.toml`](../../pyproject.toml) |
 | `typecheck` | Strict `mypy` over `bajutsu`, `demos`, `scripts`, and the post-evidence action; `tests/` with `--allow-untyped-defs` |
-| `test` | `pytest` with coverage, including the total floor `fail_under` in `pyproject.toml` |
-| `lint-coverage-floors` | No file drops below its entry in `coverage-floors.json` |
+| `test` | `pytest` with coverage, including the total floor `fail_under` in [`pyproject.toml`](../../pyproject.toml) |
+| `lint-coverage-floors` | No file drops below its entry in [`coverage-floors.json`](../../coverage-floors.json) ([`coverage_floors.py`](../../scripts/coverage_floors.py)) |
 
 Steps outside `make check`:
 
 | Command | Use |
 |---|---|
-| `make lint-pr` | Advisory: scoped commit subjects, PR-title prefix, behavior change without a test, coverage drift |
-| `make preflight` | Fetch, rebase on `origin/main`, then the gate and a done checklist |
-| `make docs-reference` | Regenerate `docs/reference/generated/` after a model, capability, or CLI change |
-| `make roadmap-find`, `make roadmap-status` | Find roadmap items |
-| `make repo-map` | Index of docs pages and code modules |
+| `make lint-pr` | Advisory: scoped commit subjects, PR-title prefix, behavior change without a test, coverage drift ([`lint_pr.py`](../../scripts/lint_pr.py), [`coverage_drift.py`](../../scripts/coverage_drift.py)) |
+| `make preflight` | Fetch, rebase on `origin/main`, then the gate and a done checklist ([`preflight.sh`](../../scripts/preflight.sh)) |
+| `make docs-reference` | Regenerate `docs/reference/generated/` after a model, capability, or CLI change ([`build_reference_docs.py`](../../scripts/build_reference_docs.py)) |
+| `make roadmap-find`, `make roadmap-status` | Find roadmap items ([`roadmap_query.py`](../../scripts/roadmap_query.py)) |
+| `make repo-map` | Index of docs pages and code modules ([`repo_map.py`](../../scripts/repo_map.py)) |
 
 ## Never push red
 
-- The tracked `.githooks/pre-push` script runs `make check` and refuses the push on an error.
+- The tracked [`.githooks/pre-push`](../../.githooks/pre-push) script runs `make check` and refuses the push on an error.
 - Never run `git push --no-verify`, with no exception. When the script stops on a suspected false
   positive, fix the cause. Or reproduce the check in a clean worktree.
 - `make setup` (or `make git-guard-install`) installs a shell `git()` wrapper that refuses
-  `push --no-verify` in this repository. The wrapper is a convenience: CI re-runs the gate before
+  `push --no-verify` in this repository ([source](../../scripts/install-no-verify-guard.sh)). The wrapper is a convenience: CI re-runs the gate before
   merge.
 - A behavior change comes with a test change. `make lint-pr` reminds you when `bajutsu/*.py`
   changed and `tests/` did not.
@@ -59,48 +62,48 @@ Two floors ratchet up, and neither moves on its own.
 | Floor | Where | Enforced by |
 |---|---|---|
 | Total | `fail_under` in `[tool.coverage.report]` of `pyproject.toml` | `make test` |
-| Per file | `coverage-floors.json` | `make lint-coverage-floors` |
+| Per file | [`coverage-floors.json`](../../coverage-floors.json) | `make lint-coverage-floors` |
 
-- A file with fewer than 10 statements has no per-file floor.
+- A file with fewer than 10 statements has no per-file floor (`MIN_STATEMENTS` in [`coverage_floors.py`](../../scripts/coverage_floors.py)).
 - A rise passes without touching the snapshot. The check never rewrites it.
 - After coverage rises, run `make coverage-floors` and commit the result. The same command accepts
   a deliberate drop and prints rises and drops separately.
 - Run `make coverage-floors` on a tree rebased onto current `main`, never on a stale one. It
   rewrites every floor it measures, so a stale tree records stale numbers.
 - `make lint-pr` prints a drift reminder when measured coverage exceeds the total floor by two
-  points. Raise `fail_under` then.
+  points. Raise `fail_under` then ([`coverage_drift.py`](../../scripts/coverage_drift.py)).
 
 ## CI workflows
 
-Workflows live in `.github/workflows/`. A required gate blocks merge. A signal reports without
+Workflows live in [`.github/workflows/`](../../.github/workflows/). A required gate blocks merge. A signal reports without
 blocking.
 
 | Workflow | Trigger | Role |
 |---|---|---|
-| `ci.yml` (`check`) | PR, merge queue, push to `main` | Required gate; same steps as `make check` |
-| `codeql.yml` (`CodeQL`) | PR, merge queue, push to `main`, weekly | Required gate |
-| `ios-e2e.yml` (`E2E (iOS)`) | PR, merge queue, dispatch | Required gate; heavy jobs path-gated |
-| `android-e2e.yml` (`E2E (android)`) | PR, merge queue, dispatch | Required gate; heavy jobs path-gated |
-| `web-e2e.yml` (`E2E (web)`) | PR, merge queue, dispatch | Required gate; heavy jobs path-gated |
-| `serve-db.yml` (`serve db (postgres)`) | PR, merge queue, dispatch | Required gate |
-| `ios-e2e-signals.yml` | Nightly, dispatch, PR touching its own scenarios or label `e2e-signals` | Signal |
-| `android-e2e-signals.yml` | Nightly, dispatch, PR touching its own scenarios or label `e2e-signals` | Signal |
-| `swift.yml` | PR and push on Swift paths, dispatch | Signal |
-| `mcp-wire.yml` | PR on Model Context Protocol (MCP) paths, dispatch | Signal |
-| `dependency-audit.yml` | PR and push on dependency paths, weekly | Signal |
-| `codeql-swift.yml` | Push on Swift paths, weekly | Signal |
-| `ai-smoke.yml` | Dispatch | Signal; calls a live model |
-| `devicefarm.yml` | Dispatch | Manual device-cloud submit |
-| `claude-review.yml` | PR open, reopen, push; `@claude review` comment | Advisory review, never required |
-| `pr-title.yml` | PR open, edit, reopen, push | Title lint (`scripts/lint_pr.py --title-only`) |
-| `roadmap-topic-labels.yml` | PR | Syncs topic labels |
-| `roadmap-id.yml` | Push to `main` on `roadmaps/**` | Allocates ids ([roadmap items](roadmap-items.md)) |
-| `roadmap-tracking-issues.yml` | Push to `main` on `roadmaps/**`, dispatch | Syncs tracking Issues |
-| `roadmap-drift-check.yml`, `roadmap-refresh.yml`, `docs-refresh.yml`, `refresh.yml` | Schedule, push on its scripts, dispatch, or `workflow_call` | Maintenance automation |
-| `docs.yml` | Push to `main` on docs paths, dispatch | Builds and deploys the docs site |
-| `runner-release.yml` | Push to `main` on runner paths, dispatch | Publishes the bundled runners |
+| [`ci.yml`](../../.github/workflows/ci.yml) (`check`) | PR, merge queue, push to `main` | Required gate; same steps as `make check` |
+| [`codeql.yml`](../../.github/workflows/codeql.yml) (`CodeQL`) | PR, merge queue, push to `main`, weekly | Required gate |
+| [`ios-e2e.yml`](../../.github/workflows/ios-e2e.yml) (`E2E (iOS)`) | PR, merge queue, dispatch | Required gate; heavy jobs path-gated |
+| [`android-e2e.yml`](../../.github/workflows/android-e2e.yml) (`E2E (android)`) | PR, merge queue, dispatch | Required gate; heavy jobs path-gated |
+| [`web-e2e.yml`](../../.github/workflows/web-e2e.yml) (`E2E (web)`) | PR, merge queue, dispatch | Required gate; heavy jobs path-gated |
+| [`serve-db.yml`](../../.github/workflows/serve-db.yml) (`serve db (postgres)`) | PR, merge queue, dispatch | Required gate |
+| [`ios-e2e-signals.yml`](../../.github/workflows/ios-e2e-signals.yml) | Nightly, dispatch, PR touching its own scenarios or label `e2e-signals` | Signal |
+| [`android-e2e-signals.yml`](../../.github/workflows/android-e2e-signals.yml) | Nightly, dispatch, PR touching its own scenarios or label `e2e-signals` | Signal |
+| [`swift.yml`](../../.github/workflows/swift.yml) | PR and push on Swift paths, dispatch | Signal |
+| [`mcp-wire.yml`](../../.github/workflows/mcp-wire.yml) | PR on Model Context Protocol (MCP) paths, dispatch | Signal |
+| [`dependency-audit.yml`](../../.github/workflows/dependency-audit.yml) | PR and push on dependency paths, weekly | Signal |
+| [`codeql-swift.yml`](../../.github/workflows/codeql-swift.yml) | Push on Swift paths, weekly | Signal |
+| [`ai-smoke.yml`](../../.github/workflows/ai-smoke.yml) | Dispatch | Signal; calls a live model |
+| [`devicefarm.yml`](../../.github/workflows/devicefarm.yml) | Dispatch | Manual device-cloud submit |
+| [`claude-review.yml`](../../.github/workflows/claude-review.yml) | PR open, reopen, push; `@claude review` comment | Advisory review, never required |
+| [`pr-title.yml`](../../.github/workflows/pr-title.yml) | PR open, edit, reopen, push | Title lint ([`lint_pr.py`](../../scripts/lint_pr.py) `--title-only`) |
+| [`roadmap-topic-labels.yml`](../../.github/workflows/roadmap-topic-labels.yml) | PR | Syncs topic labels |
+| [`roadmap-id.yml`](../../.github/workflows/roadmap-id.yml) | Push to `main` on `roadmaps/**` | Allocates ids ([roadmap items](roadmap-items.md)) |
+| [`roadmap-tracking-issues.yml`](../../.github/workflows/roadmap-tracking-issues.yml) | Push to `main` on `roadmaps/**`, dispatch | Syncs tracking Issues |
+| [`roadmap-drift-check.yml`](../../.github/workflows/roadmap-drift-check.yml), [`roadmap-refresh.yml`](../../.github/workflows/roadmap-refresh.yml), [`docs-refresh.yml`](../../.github/workflows/docs-refresh.yml), [`refresh.yml`](../../.github/workflows/refresh.yml) | Schedule, push on its scripts, dispatch, or `workflow_call` | Maintenance automation |
+| [`docs.yml`](../../.github/workflows/docs.yml) | Push to `main` on docs paths, dispatch | Builds and deploys the docs site |
+| [`runner-release.yml`](../../.github/workflows/runner-release.yml) | Push to `main` on runner paths, dispatch | Publishes the bundled runners |
 
-`ci.yml` uses `concurrency` with `cancel-in-progress`, so a newer push cancels the stale run.
+[`ci.yml`](../../.github/workflows/ci.yml) uses `concurrency` with `cancel-in-progress`, so a newer push cancels the stale run.
 
 ### Required checks
 
@@ -117,13 +120,13 @@ Six jobs act as required status checks, matched by job `name:`.
   element-tree `golden` jobs run in the signal tier on iOS and Android.
 - A new on-device lane starts as a signal.
 - A PR that promotes a job to the gate states the runner slot minutes it adds per push.
-  `python3 scripts/ci_queue_report.py` prints queue wait, run time, and pass streak per job.
+  `python3` [`scripts/ci_queue_report.py`](../../scripts/ci_queue_report.py) prints queue wait, run time, and pass streak per job.
 - Name each workflow and job with a plain phrase plus a parenthetical for the tool, such as
   `Web E2E (Playwright)`. Never use a bare word like `build`. Quote a `name:` that holds a colon.
 
 ### E2E lane selection
 
-Each lane's `changes` job runs `scripts/e2e_changes.py`. `E2E_LANE` selects `ios`, `android`, or
+Each lane's `changes` job runs [`scripts/e2e_changes.py`](../../scripts/e2e_changes.py). `E2E_LANE` selects `ios`, `android`, or
 `web`, and `E2E_TIER` selects `gate` or `signals`. The script diffs the PR against its merge base
 and writes `relevant=true|false`.
 

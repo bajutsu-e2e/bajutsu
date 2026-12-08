@@ -8,11 +8,13 @@ phases. Key tables are in [`../generated/scenario.md`](../generated/scenario.md)
 Source: [`bajutsu/common/runner/pipeline.py`](../../../bajutsu/common/runner/pipeline.py), [`bajutsu/common/orchestrator/loop/_functions.py`](../../../bajutsu/common/orchestrator/loop/_functions.py).
 Also [`bajutsu/common/scenario/models/scenario/preconditions.py`](../../../bajutsu/common/scenario/models/scenario/preconditions.py).
 Also [`bajutsu/common/scenario/models/scenario/scenario_hooks.py`](../../../bajutsu/common/scenario/models/scenario/scenario_hooks.py).
-Also [`bajutsu/common/scenario/models/steps/cleanup_rule.py`](../../../bajutsu/common/scenario/models/steps/cleanup_rule.py), [`bajutsu/common/runner/hook_commands.py`](../../../bajutsu/common/runner/hook_commands.py)
+Also [`bajutsu/common/scenario/models/steps/cleanup_rule.py`](../../../bajutsu/common/scenario/models/steps/cleanup_rule.py), [`bajutsu/common/runner/hook_commands.py`](../../../bajutsu/common/runner/hook_commands.py).
+Also [`bajutsu/common/scenario/models/scenario/scenario.py`](../../../bajutsu/common/scenario/models/scenario/scenario.py), [`bajutsu/common/runner/conditions.py`](../../../bajutsu/common/runner/conditions.py).
+Also [`bajutsu/common/runner/scenario_hooks.py`](../../../bajutsu/common/runner/scenario_hooks.py), [`bajutsu/common/drivers/base/_shared.py`](../../../bajutsu/common/drivers/base/_shared.py).
 
 ## Run order
 
-For one scenario in a run, the phases go in this order.
+For one scenario in a run, the phases go in this order ([`pipeline.py`](../../../bajutsu/common/runner/pipeline.py), [`run_scenario`](../../../bajutsu/common/orchestrator/loop/_functions.py)).
 
 1. **`beforeScenario` commands.** Each declared target's `hooks.beforeScenario` runs in declared
    order. The scenario's own `hooks.beforeScenario` follows. The first target with an error stops
@@ -27,7 +29,7 @@ For one scenario in a run, the phases go in this order.
 7. **`afterScenario` commands.** The scenario's own `hooks.afterScenario` runs first. Each target's
    list follows in reverse declared order. Every list runs even after an error.
 
-Run-wide `beforeRun` and `afterRun` commands wrap all scenarios. The keys of a config's `hooks` are in
+Run-wide `beforeRun` and `afterRun` commands wrap all scenarios ([`run/cli.py`](../../../bajutsu/run/cli.py)). The keys of a config's `hooks` are in
 [config-hooks.md](../config-hooks.md).
 
 ✅ shares variables, ❌ does not.
@@ -38,10 +40,12 @@ Run-wide `beforeRun` and `afterRun` commands wrap all scenarios. The keys of a c
 | `steps` | ✅ | From 0 | The main block. |
 | `cleanup` | ✅ | One count across all rules | Its own block, with the rules that ran. |
 
-One variable map spans all phases ([control-flow.md](control-flow.md)). The first step that does not
+One variable map spans all phases ([control-flow.md](control-flow.md)). The step runner is [`_step_runner.py`](../../../bajutsu/common/orchestrator/loop/_step_runner.py). The first step that does not
 pass ends its phase.
 
 ## Verdict and error effects
+
+The phase code is in [`run_scenario`](../../../bajutsu/common/orchestrator/loop/_functions.py). The preflight text comes from [`pipeline.py`](../../../bajutsu/common/runner/pipeline.py).
 
 | Phase with an error | Verdict | Later phases |
 |---|---|---|
@@ -57,11 +61,12 @@ pass ends its phase.
   the original cause.
 - A system prompt can interrupt `expect`. If no `interrupts` entry answers it, the scenario does not
   pass, even when every assertion held.
-- A cancelled run lands as a scenario that did not pass. `cleanup` then gets a bounded time to run.
+- A cancelled run lands as a scenario that did not pass. `cleanup` then gets a bounded time to run ([`cancellation.py`](../../../bajutsu/common/cancellation.py)).
 
 ## `preconditions`
 
 `preconditions` overrides the target's launch settings and device state for one scenario.
+The models are in [`preconditions.py`](../../../bajutsu/common/scenario/models/scenario/preconditions.py).
 
 | Key | Meaning |
 |---|---|
@@ -73,7 +78,7 @@ pass ends its phase.
 | `device.ios.locale` | The app and Simulator language. A value that differs from the target's forces a cold respawn. |
 | `device.android.locale` | The app's per-app language. System dialogs stay on the target's locale. |
 | `device.<platform>.seedPhotos` | Image paths seeded into the photo library. iOS needs an effective `reinstall: erase`. |
-| `inheritSetup` | Default `true`. `false` skips every declared target's `hooks.setup`, `beforeScenario`, and `afterScenario`. Its `cleanup` still runs. |
+| `inheritSetup` | Default `true`. `false` skips every declared target's `hooks.setup`, `beforeScenario`, and `afterScenario`. Its `cleanup` still runs, except rules a `hooks` component added beside its own preparation ([`conditions.py`](../../../bajutsu/common/runner/conditions.py)). |
 
 - On Android, `erase` equals `clean`.
 - `storageState` must be a relative path.
@@ -88,20 +93,20 @@ pass ends its phase.
 
 ## `permissions`
 
-`permissions` maps a service to `grant` or `revoke`. It applies before the app process starts, so the
+`permissions` maps a service to `grant` or `revoke` ([`scenario.py`](../../../bajutsu/common/scenario/models/scenario/scenario.py)). It applies before the app process starts, so the
 runtime prompt never appears. Use `interrupts` to answer a prompt that does appear
 ([interrupts.md](interrupts.md)).
 
-- Services: `location`, `camera`, `microphone`, `contacts`.
+- Services: `location`, `camera`, `microphone`, `contacts` ([`PERMISSION_SERVICES`](../../../bajutsu/common/drivers/base/_shared.py)).
 - More services: `photos`, `calendar`, `notifications`.
 - An unknown service or action is an error at load.
 - The iOS Simulator, a device-farm managed Simulator, and Android apply it.
 - Android supports every service. iOS does not support `notifications`.
-- Web, a physical iOS device, and a live Appium iOS endpoint do not apply it.
+- Web, a physical iOS device, and a live Appium iOS endpoint do not apply it. Support per route is in [`../generated/capabilities.md`](../generated/capabilities.md).
 
 ## `setup`
 
-`setup` is a list of ordinary steps that run before `steps`. An error there skips `steps` and
+`setup` is a list of ordinary steps that run before `steps` ([`run_scenario`](../../../bajutsu/common/orchestrator/loop/_functions.py)). An error there skips `steps` and
 `expect` instead of surfacing as a step error.
 
 - A conditional block, `{ when: { ... }, steps: [...] }`, may stand at the top level of `setup`.
@@ -109,8 +114,8 @@ runtime prompt never appears. Use `interrupts` to answer a prompt that does appe
 - `when` fields are `tags`, `exclude`, `targets`.
 - More `when` fields are `platforms`, `routes`, and `env`.
 - Values in one list combine with "or". Different fields combine with "and".
-- The loader decides `when` before the first step from config facts, never from the screen. Branch
-  on the screen with `if`.
+- The loader decides `when` before the first step ([`conditions.py`](../../../bajutsu/common/runner/conditions.py)).
+  It reads config facts, never the screen. Branch on the screen with `if`.
 - The report lists the blocks and rules a `when` skipped.
 
 ## `steps`
@@ -131,7 +136,7 @@ every entry, and one entry that does not pass fails the scenario.
 
 ## `cleanup`
 
-`cleanup` is a list of rules `{ on, steps, when }`.
+`cleanup` is a list of rules `{ on, steps, when }` ([`CleanupRule`](../../../bajutsu/common/scenario/models/steps/cleanup_rule.py)).
 
 | `on` | Runs when |
 |---|---|
@@ -149,7 +154,7 @@ every entry, and one entry that does not pass fails the scenario.
 
 ## Scenario `hooks`
 
-`hooks` runs external commands around this scenario, outside the app. It nests inside the
+`hooks` runs external commands around this scenario, outside the app ([`scenario_hooks.py`](../../../bajutsu/common/scenario/models/scenario/scenario_hooks.py)). It nests inside the
 target's `beforeScenario` and `afterScenario` lists.
 
 | Key | Meaning |
@@ -158,17 +163,17 @@ target's `beforeScenario` and `afterScenario` lists.
 | `afterScenario` | Commands that run before the targets' own. |
 | `use` | Components to apply. The loader expands them into these lists, `setup`, and `cleanup`. |
 
-- Entries use the keys of a config `hooks` entry. See [config-hooks.md](../config-hooks.md).
+- Entries use the keys of a config `hooks` entry ([`hook_command.py`](../../../bajutsu/common/scenario/models/hook_command.py)). See [config-hooks.md](../config-hooks.md).
 - Keys: `cmd`, `use`, `name`.
 - Keys: `cwd`, `env`, `timeout`.
 - Keys: `on`, `mask`.
 - Keys: `when`, `annotate`, `files`.
 - `on` and `annotate` belong to `afterScenario` entries alone. A `beforeScenario` entry cannot set them.
-- A `name` must be unique across the run, so `${hooks.<name>.<key>}` names one command.
+- A `name` must be unique across the run, so `${hooks.<name>.<key>}` names one command ([`hook_session.py`](../../../bajutsu/common/runner/hook_session.py)).
 - A relative `cwd` resolves against the scenario file's directory.
 - `beforeRun` and `afterRun` do not belong here.
 - `setup`, `cleanup`, `interrupts`, and `sandbox` do not belong here either.
-- A scenario that declares `hooks` errors when the run has no `hook session`.
+- A scenario that declares `hooks` errors when the run has no `hook session` ([`pipeline.py`](../../../bajutsu/common/runner/pipeline.py)).
 - An error in a target-level `beforeScenario` skips the scenario's own `afterScenario` list.
   Its preparation never began.
 

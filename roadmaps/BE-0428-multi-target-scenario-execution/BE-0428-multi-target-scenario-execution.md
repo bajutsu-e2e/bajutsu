@@ -537,7 +537,7 @@ Log:
 
 ## References
 
-- [`docs/scenarios.md`](../../docs/reference/scenario/index.md) — the scenario file format this item extends.
+- [`docs/scenarios.md`](../../docs/reference/scenario/README.md) — the scenario file format this item extends.
 - [`docs/run-loop.md`](../../docs/internals/run-pipeline.md) — `run_scenario`'s single-driver step loop this item
   generalizes.
 - [`docs/glossary.md#target-app-device`](../../docs/reference/glossary.md) — what a target is,

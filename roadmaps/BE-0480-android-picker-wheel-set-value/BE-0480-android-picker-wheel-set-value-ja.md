@@ -271,4 +271,4 @@ Flutter の iOS のレーンを除外します。`picker_wheel` は、`demos/sho
   `/type` エンドポイントです。常駐サーバーがアクセシビリティの操作でノードを動かす、先行する例です。
 - [`docs/ja/platform-parity.md`](../../docs/reference/platform-support.md)：本項目が `pickerWheel` の行を埋める
   パリティ表です。
-- [`docs/ja/scenarios.md`](../../docs/reference/scenario/index.md)：`setPickerValue` ステップのリファレンスです。
+- [`docs/ja/scenarios.md`](../../docs/reference/scenario/README.md)：`setPickerValue` ステップのリファレンスです。

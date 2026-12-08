@@ -246,7 +246,7 @@ scenario:
 5. **codegen。** `always` エントリに対する `beforeEach`/`afterEach`（または各バックエンドの対応する
    構文）の出力、対応可能なバックエンドでの `success`/`error` に応じた出力、それ以外での TODO への
    フォールバックです。
-6. **ドキュメントとフィクスチャ。** [`docs/scenarios.md`](../../docs/reference/scenario/index.md) とその日本語訳に
+6. **ドキュメントとフィクスチャ。** [`docs/scenarios.md`](../../docs/reference/scenario/README.md) とその日本語訳に
    `before`/`after` を記載します。`preconditions.setup`（`steps` 内へ連結する前提シナリオ）と
    `capturePolicy`（同じ `error` という結果に紐付く証跡収集）を並べた比較表で、それぞれの使い分けを
    説明します。`before` でレコードを作成し、`after` の `success` ルールで削除する showcase

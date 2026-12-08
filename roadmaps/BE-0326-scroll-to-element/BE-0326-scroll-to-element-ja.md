@@ -276,7 +276,7 @@ Mutually Exclusive, Collectively Exhaustive（`MECE`）な作業単位は次の�
 
 7. **ドキュメントとフィクスチャ。**
 
-   [`docs/scenarios.md`](../../docs/reference/scenario/index.md) と日本語版に `scroll` を書きます。
+   [`docs/scenarios.md`](../../docs/reference/scenario/README.md) と日本語版に `scroll` を書きます。
    `swipe` と `drag` の隣に置きます。
    `scroll`（対象を引き出す）の使い分けを示します。
    `swipe`（固定ジェスチャ）の使い分けを示します。

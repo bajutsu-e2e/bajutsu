@@ -190,7 +190,7 @@ Log:
 - [BE-0046 — OTP & email side-channel steps](../BE-0046-otp-email-steps/BE-0046-otp-email-steps.md) —
   the `email` step's `bodyMatches` regex extraction, the precedent this item's *Alternatives
   considered* compares `extractBody` against.
-- [`docs/scenarios.md`](../../docs/reference/scenario/index.md), [`docs/dsl-grammar.md`](../../docs/reference/scenario/index.md),
+- [`docs/scenarios.md`](../../docs/reference/scenario/README.md), [`docs/dsl-grammar.md`](../../docs/reference/scenario/README.md),
   `bajutsu/common/scenario/models/actions/http_request.py`,
   `bajutsu/common/orchestrator/actions/handlers/http.py`,
   `bajutsu/common/assertions/evaluate/_functions.py` (`_json_text`, the existing renderer this item

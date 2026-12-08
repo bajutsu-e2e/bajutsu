@@ -4,6 +4,10 @@ This guide adds your own app as a target in `bajutsu.config.yaml`. You give its 
 identifiers, grade them with `bajutsu doctor`, and run a first scenario. Per-app differences live
 in the target block ([concepts](../concepts.md)).
 
+Source: [`bajutsu/common/doctor/`](../../bajutsu/common/doctor/), [`bajutsu/cli/commands/doctor.py`](../../bajutsu/cli/commands/doctor.py).
+Also [`bajutsu/common/config/schema/`](../../bajutsu/common/config/schema/), [`bajutsu/common/drivers/`](../../bajutsu/common/drivers/).
+Also [`IdentifierTool/`](../../IdentifierTool/README.md), [`bajutsu/run/cli.py`](../../bajutsu/run/cli.py).
+
 ## Prerequisites
 
 - The platform setup from the [quickstart](quickstart.md), [iOS](ios.md), or [Android](android.md).
@@ -11,19 +15,19 @@ in the target block ([concepts](../concepts.md)).
 
 ## Give controls an identifier
 
-A selector `id` matches the identifier below. A control without one needs a label selector instead.
+A selector `id` matches the identifier below ([selectors](../reference/scenario/selectors.md)). A control without one needs a label selector instead.
 
 | Platform | App sets | Bajutsu reads |
 |---|---|---|
 | iOS | `accessibilityIdentifier` | the XCUITest element identifier |
-| Android | `resource-id` (Views `android:id`, Compose `testTag`) | `resource-id` with the package prefix stripped |
-| Web | `data-testid` | the attribute named in `driver.idAttributes`, default `data-testid` |
+| Android | `resource-id` (Views `android:id`, Compose `testTag`) | `resource-id` with the package prefix stripped ([`_strip_pkg`](../../bajutsu/common/drivers/adb/_functions.py)) |
+| Web | `data-testid` | the attribute named in [`driver.idAttributes`](../../bajutsu/common/config/schema/platform/web.py), default `data-testid` |
 
 Rules for every platform:
 
-- Name an id `<namespace>.<element>`, for example `auth.email`. The namespace is the text before the first dot.
-- Keep each id unique on one screen. `doctor` grades a screen with a duplicate as `Blocked`.
-- Declare the namespaces in `subject.idNamespaces`. An id outside them lowers the score.
+- Name an id `<namespace>.<element>`, for example `auth.email`. The namespace is the text before the first dot ([`namespace_of`](../../bajutsu/common/doctor/_functions.py)).
+- Keep each id unique on one screen. `doctor` grades a screen with a duplicate as `Blocked` ([`score`](../../bajutsu/common/doctor/_functions.py)).
+- Declare the namespaces in `subject.idNamespaces`. An id outside them lowers the score ([`idNamespaces`](../reference/config.md#subject)).
 
 On Android, add the [`IdentifierTool`](../../IdentifierTool/README.md) library. It sets Compose
 `testTag` as a `resource-id`, including inside modal dialogs, and resolves Views ids. A Views id
@@ -33,7 +37,7 @@ must also exist as an `android:id` resource. On the web, name a different attrib
 ## Add the target
 
 Create `bajutsu.config.yaml` at the repository root of your tests. Relative paths resolve against
-the config file. The config loader accepts each block below.
+the config file ([config reference](../reference/config.md#file-discovery-and-sources)). The config loader accepts each block below.
 
 ```yaml
 targets:
@@ -59,13 +63,13 @@ targets:
     paths: { scenarios: scenarios }
 ```
 
-Set `platform` and `subject.id`, or `subject.url` on the web. Nothing else is mandatory.
+Set `platform` and `subject.id`, or `subject.url` on the web ([subject](../reference/config.md#subject)). Nothing else is mandatory.
 iOS also needs the runner set up as in [iOS](ios.md). The [config reference](../reference/config.md)
 lists the other keys, such as `build`, `runsOn`, and `driver`.
 
 ## Read the doctor score
 
-Run `doctor` with the app running on the screen to grade.
+Run [`doctor`](../reference/generated/cli.md#bajutsu-doctor) with the app running on the screen to grade.
 
 ```bash
 uv run bajutsu doctor --target myapp-web --backend web
@@ -80,19 +84,19 @@ duplicateIds: 0
 
 | Line | Meaning |
 |---|---|
-| `idCoverage` | Actionable elements with an id, over all actionable elements |
+| `idCoverage` | Actionable elements with an id, over all actionable elements ([`score`](../../bajutsu/common/doctor/_functions.py)) |
 | `namespaceConformance` | Ids whose namespace is declared, over all ids |
 | `duplicateIds` | Ids that appear more than once |
 
 | Grade | When |
 |---|---|
-| `Ready` | Coverage is at least 0.9, every id is in a declared namespace, and no id repeats |
+| `Ready` | Coverage is at least 0.9, every id is in a declared namespace, and no id repeats ([`doctor`](../reference/config.md#doctor)) |
 | `Partial` | The screen is neither `Ready` nor `Blocked` |
 | `Blocked` | No actionable element, a duplicate id, or coverage below 0.7 |
 
 Under the grade, `doctor` lists every element missing an id and every off-namespace id. It
-lists every duplicate too. Set the two coverage limits with `doctor.idCoverageOk` and `doctor.idCoverageFail`
-in the config. `--environment-only` checks the tools and skips the screen score.
+lists every duplicate too. Set the two coverage limits with [`doctor.idCoverageOk` and `doctor.idCoverageFail`](../../bajutsu/common/config/schema/doctor_config.py)
+in the config. `--environment-only` checks the tools and skips the screen score ([`doctor.py`](../../bajutsu/cli/commands/doctor.py)).
 
 ## Run the first scenario
 
@@ -116,5 +120,5 @@ in the config. `--environment-only` checks the tools and skips the screen score.
     uv run bajutsu run --target myapp-web --backend web
     ```
 
-Add `--score` to `run` to print the same grade from the run's own first launch.
+Add `--score` to `run` to print the same grade from the run's own first launch ([`run`](../reference/generated/cli.md#bajutsu-run)).
 For the next steps, see the [cookbook](../guides/cookbook.md).

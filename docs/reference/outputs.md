@@ -1,8 +1,10 @@
 # Run outputs
 
-A `bajutsu run` writes one run directory under the runs root, `runs/` by default. This page covers the directory tree and the `manifest.json` fields. It also covers the JUnit, Common Test Report Format (CTRF), and HTML exports and the exit codes. To choose which evidence a step records, see [evidence](../guides/evidence.md).
+A [`bajutsu run`](generated/cli.md#bajutsu-run) writes one run directory under the runs root, `runs/` by default. This page covers the directory tree and the `manifest.json` fields. It also covers the JUnit, Common Test Report Format (CTRF), and HTML exports and the exit codes. To choose which evidence a step records, see [evidence](../guides/evidence.md).
 
-Source: [`bajutsu/common/report/`](../../bajutsu/common/report), [`bajutsu/common/run_meta/`](../../bajutsu/common/run_meta), [`bajutsu/common/evidence/`](../../bajutsu/common/evidence)
+Source: [`bajutsu/common/report/`](../../bajutsu/common/report/), [`bajutsu/common/run_meta/`](../../bajutsu/common/run_meta/), [`bajutsu/common/evidence/`](../../bajutsu/common/evidence/).
+Also [`bajutsu/common/runner/pipeline.py`](../../bajutsu/common/runner/pipeline.py), [`bajutsu/run/cli.py`](../../bajutsu/run/cli.py), [`bajutsu/run/rerun.py`](../../bajutsu/run/rerun.py).
+Also [`bajutsu/common/orchestrator/types/`](../../bajutsu/common/orchestrator/types/).
 
 ## Directory tree
 
@@ -25,17 +27,17 @@ runs/20261208-124150/
 
 | Path | Meaning |
 |---|---|
-| `<runId>` | UTC start time as `YYYYmmdd-HHMMSS`. `bajutsu audit` prefixes it with `audit-`. |
-| `<sid>` | `NN-<stem>`: the zero-padded run-order index, a hyphen, then the scenario file's stem. Characters unsafe in a URL path become `_`. A scenario with no source file uses a slug of its name instead: lowercase `ASCII` letters and digits with `-` between runs. The stem or slug is capped at 60 characters. |
+| `<runId>` | UTC start time as `YYYYmmdd-HHMMSS`. `bajutsu audit` prefixes it with `audit-`. See [`new_run_id`](../../bajutsu/common/run_meta/id.py). |
+| `<sid>` | `NN-<stem>`: the zero-padded run-order index, a hyphen, then the scenario file's stem. Characters unsafe in a URL path become `_`. A scenario with no source file uses a slug of its name instead: lowercase `ASCII` letters and digits with `-` between runs. The stem or slug is capped at 60 characters. See [`scenario_slug`](../../bajutsu/common/orchestrator/types/_functions.py), [`_evidence_sid`](../../bajutsu/common/runner/pipeline.py). |
 | `<sid>/step<N>/` | Evidence of step `N`, counted from 0. |
 | `<engine>/<sid>/` | A `--browsers` pass nests every scenario under its engine. A `runsOn` matrix nests under `run-NN`. The scenario's `evidence_prefix` records which. |
-| `result.json` | `{ "schemaVersion": N, "scenario": {...} }`: the scenario entry of the manifest. A run stopped midway still leaves one per finished scenario. |
+| `result.json` | `{ "schemaVersion": N, "scenario": {...} }`: the scenario entry of the manifest. A run stopped midway still leaves one per finished scenario. See [`_write_result`](../../bajutsu/common/runner/pipeline.py). |
 
-The runs root is a plain directory. `--runs-dir` changes it, and `--zip` also writes `runs/<runId>.zip`.
+The runs root is a plain directory ([`runs_root`](../../bajutsu/common/run_meta/files.py)). `--runs-dir` changes it, and `--zip` also writes `runs/<runId>.zip` ([`bajutsu run`](generated/cli.md#bajutsu-run)).
 
 ## Evidence files
 
-Which of these exist depends on the `capture` tokens in force. A step records `before.png` and `after.png` for `screenshot.before` and `screenshot.after`.
+Which of these exist depends on the `capture` tokens in force ([`evidence_rules.py`](../../bajutsu/common/orchestrator/evidence_rules.py)). A step records `before.png` and `after.png` for `screenshot.before` and `screenshot.after`.
 
 | Kind | File | Scope |
 |---|---|---|
@@ -63,11 +65,11 @@ Which of these exist depends on the `capture` tokens in force. A step records `b
 | `closedBy` | What closed the wait: `quiet` or `cycle`. Null when the wait timed out. |
 | `statesSeen`, `recurrences`, `overflows` | The distinct states, the returns since the last new one, and the restarts at `maxStates`. |
 
-Text files pass the redactor first, so a configured secret never lands on disk.
+Text files pass the redactor first ([`redaction.py`](../../bajutsu/common/evidence/redaction.py)), so a configured secret never lands on disk.
 
 ## manifest.json
 
-`schemaVersion` is the render-model version: 29. A loader skips fields it does not know. An older run stays readable, and a section it lacks reads as not captured.
+`schemaVersion` is the model version ([`SCHEMA_VERSION`](../../bajutsu/common/report/manifest.py)): 29. A loader skips fields it does not know. An older run stays readable, and a section it lacks reads as not captured.
 
 | Key | Meaning |
 |---|---|
@@ -88,9 +90,11 @@ Text files pass the redactor first, so a configured secret never lands on disk.
 | `notFound` | On a rerun alone: the `{ scenario, engine, coordinates }` cells it could not form again |
 | `redactionRules` | How often each `redact.patterns` rule matched, never what it matched |
 
-`provenance` holds `scenarioHash`, `toolVersion`, `gitRevision`, and `configSource` for a Git config. `scenarioHash` is a `SHA-256` digest of the scenario as run plus fixture digests. `targets.<name>` records the build and source each target ran. `toolSource` records Bajutsu's own commit. Equal hashes group runs for flakiness analysis.
+[`provenance`](../../bajutsu/common/run_identity/stamp.py) holds `scenarioHash`, `toolVersion`, `gitRevision`, and `configSource` for a Git config. `scenarioHash` is a `SHA-256` digest of the scenario as run plus fixture digests. `targets.<name>` records the build and source each target ran. `toolSource` records Bajutsu's own commit. Equal hashes group runs for flakiness analysis.
 
 ### Scenario entry
+
+The keys are the fields of [`RunResult`](../../bajutsu/common/orchestrator/types/run_result.py), serialized by [`_scenario_dict`](../../bajutsu/common/report/manifest.py).
 
 | Key | Meaning |
 |---|---|
@@ -114,6 +118,8 @@ Text files pass the redactor first, so a configured secret never lands on disk.
 
 ### Step entry
 
+The keys are the fields of [`StepOutcome`](../../bajutsu/common/orchestrator/types/step_outcome.py).
+
 | Key | Meaning |
 |---|---|
 | `index`, `action`, `target` | Position, action name, and the declared target that ran it |
@@ -133,7 +139,7 @@ The disclosure fields are merely evidence: no verdict reads them.
 
 ## JUnit and CTRF
 
-Both are projections of the same results, rewritten with the manifest.
+Both are projections of the same results, rewritten with the manifest ([`junit_xml`](../../bajutsu/common/report/manifest.py), [`ctrf_json`](../../bajutsu/common/report/ctrf.py)).
 
 | Manifest | `junit.xml` | `ctrf.json` |
 |---|---|---|
@@ -152,7 +158,7 @@ CTRF has `reportFormat: "CTRF"`, `specVersion`, `generatedBy`, and `results`. `r
 
 `run --rerun-failed` writes an ordinary manifest plus `rerunOf` and `notFound`. Both fields start at `schemaVersion` 29. Other runs carry neither. The command is in [cli](cli-rerun-skill.md).
 
-One function computes the verdict, so every output agrees. A `notFound` or `notApplicable` record makes a rerun `ok: false`.
+One function, [`run_ok`](../../bajutsu/common/report/manifest.py), computes the verdict, so every output agrees. A `notFound` or `notApplicable` record makes a rerun `ok: false`.
 
 | Output | A rerun's `notFound` and `notApplicable` records |
 |---|---|
@@ -162,11 +168,11 @@ One function computes the verdict, so every output agrees. A `notFound` or `notA
 | `ctrf.json` | One `failed` test per record, counted in `summary.failed`. |
 | `serve` run history | The run row keeps `rerun_of`. The stats and flakiness panels skip a rerun. |
 
-The history views of the command line skip a rerun by default. `stats`, `flakiness`, and `audit --history` take `--include-reruns` to count it.
+The history views of the command line skip a rerun by default. `stats`, `flakiness`, and `audit --history` take `--include-reruns` to count it ([`bajutsu stats`](generated/cli.md#bajutsu-stats)).
 
 ## report.html and regeneration
 
-`report.html` is one self-contained file. `bajutsu report <runId|path>` rewrites it, `junit.xml`, and `ctrf.json` from the stored run. It uses the current template and needs no device. It never recomputes a verdict. `--all` covers every run under `--runs`.
+`report.html` is one self-contained file ([`html.py`](../../bajutsu/common/report/html.py)). [`bajutsu report <runId|path>`](generated/cli.md#bajutsu-report) rewrites it, `junit.xml`, and `ctrf.json` from the stored run. It uses the current template and needs no device. It never recomputes a verdict. `--all` covers every run under `--runs`.
 
 ## Exit codes
 
