@@ -187,7 +187,7 @@ message.
 The `print` calls stay. Nothing is configured yet when they run. They remain the only way that a
 deployment starting up entirely broken (no store, no database) sees anything at all.
 
-[`docs/self-hosting.md`](../../docs/self-hosting.md) names both `"server.startup_warning"` and
+[`docs/self-hosting.md`](../../docs/guides/self-hosting/server.md) names both `"server.startup_warning"` and
 `"oauth.denied"` next to the admin-Team migration guidance. It does not name them only in the
 *Operational logging* section's event list. An operator reading the migration steps then sees the
 alerting path, instead of only "read the first lines of the log."
@@ -289,7 +289,7 @@ a record. It is recorded at `INFO`, under the same reasoning as the four earlier
 #### The `"oauth.login"` record for successful sign-ins
 
 `oauth_callback` now records every successful sign-in through `oplog.log_event`
-([`bajutsu/serve/oplog.py`](../../bajutsu/serve/oplog.py)). The record uses the already-reserved
+([`bajutsu/serve/oplog.py`](../../bajutsu/serve/oplog)). The record uses the already-reserved
 `"oauth.login"` event, with the login itself as the `actor` correlation field. It is not a bare logging
 call. The record carries the same registered event name, redaction, and correlation fields as every
 other operationally significant record in `serve`. An operator's alert keyed on `event` can then see it.
@@ -407,7 +407,7 @@ BE-0313's own text states that the `default` org "becomes unreachable through OA
 `orgs:` block is declared, because every login that would have landed there is rejected before
 placement is computed. This item makes that statement no longer universally true. A bypassing admin now
 reaches `default` precisely because no other org claims their login. `default` carries no special
-[targets](../../docs/glossary.md#target-app-device) beyond whatever no other org has claimed. The
+[targets](../../docs/reference/glossary.md) beyond whatever no other org has claimed. The
 `_ADMIN_PATHS` enforcement of admin is already instance-wide regardless of org (BE-0313 §"Admin stays
 one server-wide tier"). The placement therefore grants a bypassing admin nothing beyond the admin role
 BE-0313 already made server-wide.
@@ -484,7 +484,7 @@ the existing target-ownership reason to avoid it.
 
 ### The underlying Team fetch keeps failing closed, now sometimes at the cost of sign-in itself
 
-`_fetch_teams` ([`bajutsu/serve/server/oauth.py`](../../bajutsu/serve/server/oauth.py)) already fails
+`_fetch_teams` ([`bajutsu/serve/server/oauth.py`](../../bajutsu/serve/server/oauth)) already fails
 closed to an empty team list on any of three conditions:
 
 - a non-200 response
@@ -665,16 +665,16 @@ sign-in credential now, not only a role mapping.
   `role_for`'s role resolution, both touched by this item.
 - [`bajutsu/serve/orgs.py`](../../bajutsu/serve/orgs.py) — `identity_matches_org` and
   `org_for_identity`, the org-membership checks the admin-Team bypass sits alongside.
-- [`bajutsu/serve/server/oauth.py`](../../bajutsu/serve/server/oauth.py) — `_fetch_orgs` and
+- [`bajutsu/serve/server/oauth.py`](../../bajutsu/serve/server/oauth) — `_fetch_orgs` and
   `_fetch_teams`, whose docstrings this item updates: the same fail-closed behavior on a GitHub API
   failure now sometimes costs sign-in itself, not only a role, for a login the bypass alone admits.
-- [`bajutsu/serve/state.py`](../../bajutsu/serve/state.py) — `SessionManager`, whose
+- [`bajutsu/serve/state.py`](../../bajutsu/serve/state) — `SessionManager`, whose
   `oauth_admin_team` field this item renames to `oauth_admin_teams` and widens to a tuple of Teams;
   `ServeState`, which this item gives a new `startup_warnings` field.
-- [`bajutsu/serve/oplog.py`](../../bajutsu/serve/oplog.py) — `oplog.EVENTS`, into which this item adds
+- [`bajutsu/serve/oplog.py`](../../bajutsu/serve/oplog) — `oplog.EVENTS`, into which this item adds
   `"oauth.denied"` and `"server.startup_warning"`.
 - [`bajutsu/serve/__init__.py`](../../bajutsu/serve/__init__.py) — `_build_server_state`'s four
   startup checks and `serve()`'s post-`_configure_oplog` re-emission of them.
-- [`docs/self-hosting.md`](../../docs/self-hosting.md) — the self-hosting guide's GitHub OAuth
+- [`docs/self-hosting.md`](../../docs/guides/self-hosting/server.md) — the self-hosting guide's GitHub OAuth
   section, which documented the gap this item closes ("An admin still has to clear the sign-in gate
   above first") until this item removed that caveat.

@@ -209,7 +209,7 @@ the retry it earns.
 ### Unit 4 — tests
 
 New `FakeDriver`-backed tests join the existing one-shot coverage in
-[`tests/orchestrator/test_native_alert_guard.py`](../../tests/orchestrator/test_native_alert_guard.py).
+`tests/orchestrator/test_native_alert_guard.py`.
 
 - **A stacked-alert case.** A native-only prompt sits in front of an in-tree-only one. Both events
   land in the caller's `alerts` list from a single `__call__`. The retry of the step then succeeds
@@ -232,8 +232,8 @@ New `FakeDriver`-backed tests join the existing one-shot coverage in
 
 ### Unit 5 — documentation
 
-[`docs/architecture.md`](../../docs/architecture.md) covers `systemAlertHandling` around lines
-705–787. That page and its [`docs/ja/`](../../docs/ja/architecture.md) mirror gain a short account of
+[`docs/architecture.md`](../../docs/internals/architecture.md) covers `systemAlertHandling` around lines
+705–787. That page and its [`docs/ja/`](../../docs/internals/architecture.md) mirror gain a short account of
 the end-of-step and `expect` guard clearing more than one alert per call. The account sits alongside
 the account the mid-wait guard already has of the same behavior.
 

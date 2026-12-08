@@ -1,7 +1,5 @@
 # IdentifierTool
 
-English · [日本語](README.ja.md)
-
 IdentifierTool is the in-app identifier support library for [bajutsu](../) on Android. It is a
 standalone Android library that gives bajutsu a stable `resource-id` or `content-desc`. It covers the
 plumbing Android hides for that purpose: a Compose helper (`testTag` + `testTagsAsResourceId`) and a

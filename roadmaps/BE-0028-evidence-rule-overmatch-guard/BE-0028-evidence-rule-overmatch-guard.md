@@ -19,7 +19,7 @@ Prevent artifacts from bloating when a `capturePolicy` over-matches. The proposa
 
 ## Motivation
 
-A [`capturePolicy`](../../docs/glossary.md#evidence-capturepolicy-trace-triage) rule fires "every time" its trigger matches (DESIGN §9 A, `docs/evidence.md`). That is exactly the point: the evidence is repeatable and deterministic. But it also makes a too-broad rule expensive in a way that stays invisible until after a run.
+A [`capturePolicy`](../../docs/reference/glossary.md) rule fires "every time" its trigger matches (DESIGN §9 A, `docs/evidence.md`). That is exactly the point: the evidence is repeatable and deterministic. But it also makes a too-broad rule expensive in a way that stays invisible until after a run.
 
 A trigger like `{ action: tap, idMatches: "*.submit" }` reads as "the submit button". A loose glob can match far more steps than the author intended, and so can an `event: screenChanged` rule on a busy flow. Attach a heavy capture (`video`, `network`) to such a rule and a run quietly produces gigabytes of artifacts and slows down. It also risks the observer effect that §9 warns about.
 
@@ -48,4 +48,4 @@ The design has two complementary guards. Neither touches pass/fail.
 
 ## References
 
-[DESIGN §11](../../DESIGN.md)
+[DESIGN §11](../../docs/concepts.md)

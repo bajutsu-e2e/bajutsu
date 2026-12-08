@@ -176,7 +176,7 @@ def _fresh_clone_resident_gate(monkeypatch: pytest.MonkeyPatch) -> None:
 def _fresh_checkout_bundled_runner_gate(monkeypatch: pytest.MonkeyPatch) -> None:
     """Pin the xcuitest bundled-runner freshness check to "no BajutsuKit source" for every test.
 
-    `ensure_bundled_runner_fresh` (docs/specs/xcuitest-bundled-runner-auto-refresh.md) checks real
+    `ensure_bundled_runner_fresh` checks real
     ambient state — whether this checkout ships `BajutsuKit/` — before falling back to the
     wheel-bundled runner. On a machine that has it (this repo's own checkout, unlike an installed
     wheel), an unrelated test exercising the bundled tier would have it shell out to a real `make

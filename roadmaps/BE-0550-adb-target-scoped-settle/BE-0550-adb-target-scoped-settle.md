@@ -16,7 +16,7 @@
 
 ## Introduction
 
-Before each gesture aimed at a selector, the Android [driver](../../docs/glossary.md#driver-backend-actuator-platform) waits for the screen to settle. The wait runs on the Python side,
+Before each gesture aimed at a selector, the Android [driver](../../docs/reference/glossary.md) waits for the screen to settle. The wait runs on the Python side,
 the computer that runs Bajutsu, in `AdbDriver._settle()`. It reads the accessibility tree until two
 reads in a row agree on every node's identifier and frame.
 

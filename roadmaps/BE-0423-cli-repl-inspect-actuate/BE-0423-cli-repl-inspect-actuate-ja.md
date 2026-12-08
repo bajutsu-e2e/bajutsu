@@ -17,13 +17,13 @@
 
 `bajutsu repl`は、起動中のターゲットに対して手動で操作する対話シェルです。操作者はまずアプリを1回起動し、そのあとは1コマンドずつ入力します。`tree`は現在の画面の要素ツリーを読み取ります。`tap <id>`は、その要素の1つを操作します。操作者は、毎回の結果を確かめてから次のコマンドを決めます。
 
-このシェルは、`record`(ゴール指向のAIオーサリング)と`crawl`(自律探索)の隣に位置します。両コマンドがすでに使っている[`Driver`](../../docs/ja/glossary.md#driver-backend-actuator-platform)インタフェースを通じて、ターゲットに到達する3つ目の手段です。`record`や`crawl`と異なり、`repl`は大規模言語モデル(LLM)に何も尋ねず、シナリオも書き出しません。
+このシェルは、`record`(ゴール指向のAIオーサリング)と`crawl`(自律探索)の隣に位置します。両コマンドがすでに使っている[`Driver`](../../docs/reference/glossary.md)インタフェースを通じて、ターゲットに到達する3つ目の手段です。`record`や`crawl`と異なり、`repl`は大規模言語モデル(LLM)に何も尋ねず、シナリオも書き出しません。
 
-`repl`は、`query()`と、各[バックエンド](../../docs/ja/glossary.md#driver-backend-actuator-platform)がすでに実装している操作メソッドを呼び出すだけの、薄いループです。そのため、XCUITest、adb、Playwrightは、バックエンド固有の読み取りコードも操作コードもなしに、このシェルを手に入れます。起動と終了の経路だけは、この共通部分を超える分岐を持ちます(詳細設計を参照)。
+`repl`は、`query()`と、各[バックエンド](../../docs/reference/glossary.md)がすでに実装している操作メソッドを呼び出すだけの、薄いループです。そのため、XCUITest、adb、Playwrightは、バックエンド固有の読み取りコードも操作コードもなしに、このシェルを手に入れます。起動と終了の経路だけは、この共通部分を超える分岐を持ちます(詳細設計を参照)。
 
 ## 動機
 
-[セレクタ](../../docs/ja/glossary.md#シナリオのオーサリング)がどの要素に解決されるかを知る作業は、今日、その問い自体の重さに見合わないコストがかかります。操作者は、Xcode の Accessibility Inspector やブラウザの開発者ツールで、ツリーを目で読めます。しかし、その読み取りはバックエンド固有の手段に頼ります。しかも、シナリオのステップが実際に照合する、正規化された`id`・`label`・`traits`フィールドは表示されません。
+[セレクタ](../../docs/reference/glossary.md)がどの要素に解決されるかを知る作業は、今日、その問い自体の重さに見合わないコストがかかります。操作者は、Xcode の Accessibility Inspector やブラウザの開発者ツールで、ツリーを目で読めます。しかし、その読み取りはバックエンド固有の手段に頼ります。しかも、シナリオのステップが実際に照合する、正規化された`id`・`label`・`traits`フィールドは表示されません。
 
 既存のツールには、それぞれ足りない点があります。
 
@@ -71,7 +71,7 @@ read-lagバリア([BE-0332](../../roadmaps/BE-0332-read-lag-barrier/BE-0332-read
 
 `tap`は、`driver.tap()`を直接呼びます。`run`自身が使う`_tap_with_recovery`(`bajutsu/common/orchestrator/actions/handlers/gestures.py`)は経由しません。そのため、別の要素に覆われたターゲットに対して、`repl`は`ElementNotTappable`を送出します。`run`なら、まず範囲を区切ったスクロールを試みて成功します。これは意図したv1の割り切りです。こっそり回避すべき不具合ではありません(検討した代替案を参照)。
 
-`tap`と`type`は、要素を`id`だけで指定します。これは、`run`が受け付ける完全な[セレクタ](../../docs/ja/glossary.md#シナリオのオーサリング)構文(`id`・`idMatches`・`label`・`labelMatches`・`traits`・`value`・`within`・`index`)より、意図的に狭い範囲です。絞り込みの理由は2つあります。1つ目は、v1をレビューしやすい小ささに保てることです。2つ目は、シェルの実際の使い方に合うことです。`tree`はすでに各要素の`label`と`traits`を表示します。操作者は、その行を読んで、idを入力するだけで済みます。
+`tap`と`type`は、要素を`id`だけで指定します。これは、`run`が受け付ける完全な[セレクタ](../../docs/reference/glossary.md)構文(`id`・`idMatches`・`label`・`labelMatches`・`traits`・`value`・`within`・`index`)より、意図的に狭い範囲です。絞り込みの理由は2つあります。1つ目は、v1をレビューしやすい小ささに保てることです。2つ目は、シェルの実際の使い方に合うことです。`tree`はすでに各要素の`label`と`traits`を表示します。操作者は、その行を読んで、idを入力するだけで済みます。
 
 `id`を持たない要素は、完全なセレクタなら`label`や`traits`で指定できます。id単独のv1では、そこまで届きません。ツリーに要素そのものが現れない場合は、別の問題です。典型は、no-idのアプリのタブバーにある個々のタブです。この問題を埋めるのは、`record`のvisionフォールバックの役目です(`docs/recording.md`)。`repl`はそれを行いません。visionを足すと、AI呼び出しを避ける目的で作ったツールに、AI呼び出しを呼び戻すことになるからです。
 
@@ -89,7 +89,7 @@ read-lagバリア([BE-0332](../../roadmaps/BE-0332-read-lag-barrier/BE-0332-read
 
 ## 検討した代替案
 
-- **プラットフォーム固有のツール(Xcode の Accessibility Inspector、ブラウザの開発者ツール)でツリーを読む。** 却下しました。各ツールはバックエンドごとに異なります。その結果は、バックエンドに依存しない唯一の[`Driver`](../../docs/ja/glossary.md#driver-backend-actuator-platform)という接点を通りません。Bajutsuの他の部分は、この接点を通じてツリーを読みます。しかも、どのツールも、Bajutsuのセレクタが実際に照合する、正規化された`id`・`label`・`traits`フィールドを表示しません。そこで読んだidが、`run`が解決するidと一致する保証はありません。
+- **プラットフォーム固有のツール(Xcode の Accessibility Inspector、ブラウザの開発者ツール)でツリーを読む。** 却下しました。各ツールはバックエンドごとに異なります。その結果は、バックエンドに依存しない唯一の[`Driver`](../../docs/reference/glossary.md)という接点を通りません。Bajutsuの他の部分は、この接点を通じてツリーを読みます。しかも、どのツールも、Bajutsuのセレクタが実際に照合する、正規化された`id`・`label`・`traits`フィールドを表示しません。そこで読んだidが、`run`が解決するidと一致する保証はありません。
 - **新しいコマンドの代わりに、`serve`のAuthorライブステップピッカーを使う。** この項目では却下しました。`/api/capture/start`と`/api/capture/resolve`([BE-0262](../../roadmaps/BE-0262-serve-author-live-step-picker/BE-0262-serve-author-live-step-picker-ja.md))は、AI呼び出しなしにライブなドライバを起動します。画面上のクリックをセレクタへ解決する機能も、すでに提供しています。ただし、それはブラウザのピッカーを通してです。このピッカーは、シナリオに足す1ステップを選ぶために作られています。打ったidが解決するかどうかには答えません。端末でidを打ってその場で操作する経路もありません。ブラウザのタブもエディタも開かずに済ませたいという、この項目が動機とする、より狭い需要には答えません。
 - **`repl`の`tap`を、`run`の`_tap_with_recovery`経由にする。** v1では却下しました。ドライバ自身の`ElementNotTappable`をそのまま見せるほうが、セレクタを確かめている最中には、より役立つ答えになります。何を名指しするかは、バックエンドによって異なります。
   - adb、XCUITestのライブ経路、`FakeDriver`は、`base.raise_if_covered`を通じて覆っている要素を名指しします。
@@ -144,9 +144,9 @@ read-lagバリア([BE-0332](../../roadmaps/BE-0332-read-lag-barrier/BE-0332-read
 
 ## 参考
 
-- [`Driver`](../../docs/ja/glossary.md#driver-backend-actuator-platform)プロトコル —
+- [`Driver`](../../docs/reference/glossary.md)プロトコル —
   `bajutsu/common/drivers/base/driver.py`
-- [`Selector`](../../docs/ja/glossary.md#シナリオのオーサリング) —
+- [`Selector`](../../docs/reference/glossary.md) —
   `bajutsu/common/scenario/models/selector.py`
 - `SettledReadProvider` — `bajutsu/common/drivers/base/settled_read_provider.py`
 - `BackendLifecycle` — `bajutsu/common/drivers/base/backend_lifecycle.py`

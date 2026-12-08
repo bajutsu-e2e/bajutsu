@@ -24,8 +24,8 @@ def screen_size(driver: base.Driver, elements: list[base.Element] | None = None)
     A `ViewportProvider` reports it directly (BE-0326). The tree's extent overshoots it wherever the
     tree keeps off-screen or oversized nodes — a lazy list's buffered rows, the web DOM, and
     SpringBoard's pixel-sized containers, which tripled every coordinate tap on the Home Screen
-    (docs/specs/ios-home-screen-widget-feasibility.md). Any other backend falls back to that extent,
-    read from *elements* when the caller already holds a tree.
+    (measured in the BE-0430 misc/ios-home-screen-widget-feasibility.md note). Any other backend
+    falls back to that extent, read from *elements* when the caller already holds a tree.
     """
     if isinstance(driver, base.ViewportProvider):
         return driver.viewport()

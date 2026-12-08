@@ -149,7 +149,7 @@ The work breaks down into six independent pieces:
 6. **Documentation.** The *Agent skill layout* section of [`CLAUDE.md`](../../AGENTS.md) is
    rewritten around the single source. These files move their skill links to the new paths:
    - [`AGENTS.md`](../../AGENTS.md);
-   - [`docs/ai-development.md`](../../docs/ai-development.md) and its Japanese mirror;
+   - [`docs/ai-development.md`](../../docs/contributing/README.md) and its Japanese mirror;
    - `docs/contributor-workflow-tutorial.md` and its Japanese mirror;
    - [`.github/claude-review-prompt.md`](../../.github/claude-review-prompt.md).
 

@@ -8,7 +8,7 @@ import UserNotifications
 // area, so its frame starts close to the physical top — inside the frame Unit 1 measured for the
 // banner on a 6.3-inch device — regardless of a nav bar's own (title-mode-dependent) height.
 //
-// `permissions` cannot pre-grant notification authorization on iOS (docs/scenarios.md), and this
+// `permissions` cannot pre-grant notification authorization on iOS (docs/reference/scenario/index.md), and this
 // flat screen has no Permissions tab to request it from interactively, so the request fires once,
 // automatically, on appear — the scenario answers the resulting SpringBoard prompt with a
 // `handleSystemAlert` step, exactly as `permission_system_alert.yaml` does.

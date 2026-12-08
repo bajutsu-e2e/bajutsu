@@ -307,7 +307,7 @@ class XcuitestDriver:
         # responder, which lives in the test target, goes unasked: its positions
         # describe the wrong tree — and asking them hits a suspended process: the queued requests,
         # answered on resume, killed a backgrounded showcase app with SIGPIPE
-        # (docs/specs/ios-home-screen-widget-feasibility.md).
+        # (measured in the BE-0430 misc/ios-home-screen-widget-feasibility.md note).
         self._entered_apps: list[str] = []
         # What the receiving app's build declares as its URL schemes (BE-0487); None when the
         # environment wired no source, which leaves `open_url` with the runner's verdict alone.

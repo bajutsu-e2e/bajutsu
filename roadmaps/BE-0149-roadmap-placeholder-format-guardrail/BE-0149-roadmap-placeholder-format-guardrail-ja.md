@@ -93,7 +93,7 @@ scaffold、レビュー、テンプレートの変化に取り残されるドリ
   `ITEM_DIR_RE`、`TITLE_RE`という3種類の正規表現を抱えており、しかも`ITEM_DIR_RE`だけが`XXXX`を受け付ける
   というズレが、すでに生じています。
 - [`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py)。
-- [`scripts/promote_roadmap_items.py`](../../scripts/promote_roadmap_items.py)。
+- `scripts/promote_roadmap_items.py`。
 
 `test_roadmap_format.py`だけを直しても、残り3つは独立してズレ続けます。`promote_roadmap_items.py`の
 `misfiled_items()`は、その実例です。同じ理由で`BE-0149`プレースホルダーを除外しています。そのため、未採番の

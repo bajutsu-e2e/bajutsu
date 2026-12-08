@@ -15,7 +15,7 @@
 
 ## Introduction
 
-Milestone 1 (M1) delivers the deterministic [Tier 2](../../docs/glossary.md#the-two-tiers) runner. It wires the environment (simctl), the drivers, scenarios, assertions, lightweight evidence, the manifest, and per-app config behind `run` and `doctor`.
+Milestone 1 (M1) delivers the deterministic [Tier 2](../../docs/reference/glossary.md) runner. It wires the environment (simctl), the drivers, scenarios, assertions, lightweight evidence, the manifest, and per-app config behind `run` and `doctor`.
 
 ## Motivation
 
@@ -35,7 +35,7 @@ An in-memory fake driver exercises the core. The idb backend validates it on a r
 
 ## Alternatives considered
 
-[`DESIGN.md`](../../DESIGN.md) gives the rationale for putting determinism ahead of AI in the execution loop.
+[`DESIGN.md`](../../docs/concepts.md) gives the rationale for putting determinism ahead of AI in the execution loop.
 
 ## Progress
 
@@ -43,4 +43,4 @@ An in-memory fake driver exercises the core. The idb backend validates it on a r
 
 ## References
 
-[DESIGN §2 / §3](../../DESIGN.md), [architecture.md](../../docs/architecture.md), `bajutsu/orchestrator.py`, `bajutsu/drivers/base.py`
+[DESIGN §2 / §3](../../docs/concepts.md), [architecture.md](../../docs/internals/architecture.md), `bajutsu/orchestrator.py`, `bajutsu/drivers/base.py`

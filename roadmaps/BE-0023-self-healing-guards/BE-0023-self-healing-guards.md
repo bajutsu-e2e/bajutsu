@@ -52,4 +52,4 @@ Together these guards limit the worst outcome of a fix: a reviewer reads it and 
 
 ## References
 
-[DESIGN §11](../../DESIGN.md)
+[DESIGN §11](../../docs/concepts.md)

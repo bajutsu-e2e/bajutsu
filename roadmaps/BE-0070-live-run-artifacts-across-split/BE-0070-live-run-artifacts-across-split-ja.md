@@ -73,7 +73,7 @@ Linux ゲートが、in-memory の fake オブジェクトストレージでこ�
 
 ### prime directive への適合
 
-この変更は **Tier-1 の `crawl` と serve の配管**に閉じます。`run` / CI ゲートに LLM は入りません（[DESIGN §2](../../DESIGN.md)）。決定性は保たれます。変えるのは*いつバイトが見えるか*であり、*crawl が何を探索するか*は変えません。crawl の探索は、要素ツリーの純関数のままです。仕組みは app 非依存です。対象アプリに関係なく、ファイルを動かすだけです。
+この変更は **Tier-1 の `crawl` と serve の配管**に閉じます。`run` / CI ゲートに LLM は入りません（[DESIGN §2](../../docs/concepts.md)）。決定性は保たれます。変えるのは*いつバイトが見えるか*であり、*crawl が何を探索するか*は変えません。crawl の探索は、要素ツリーの純関数のままです。仕組みは app 非依存です。対象アプリに関係なく、ファイルを動かすだけです。
 
 ## 検討した代替案
 
@@ -97,10 +97,10 @@ Linux ゲートが、in-memory の fake オブジェクトストレージでこ�
 
 ## 参考
 
-- [DESIGN.md](../../DESIGN.md) §2：決定性優先、AI は `run` / CI ゲートに入れない。本変更は crawl の探索を決定的に保ち、モデル呼び出しを足しません。
+- [DESIGN.md](../../docs/concepts.md) §2：決定性優先、AI は `run` / CI ゲートに入れない。本変更は crawl の探索を決定的に保ち、モデル呼び出しを足しません。
 - [BE-0015 — Web UI の公開ホスティング](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md)：制御プレーンと worker の分割、および本項目が土台にする LogBus とアーティファクトストアのシームを導入した項目です。
 - [BE-0016 — Web UI のセルフホスティング](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting-ja.md)：「job を lease し……ログを返し、`runs/<id>/` ツリーをアップロードする」worker（job 終了時）です。本項目は、その終端アップロードの*前*に live artifact を見えるようにします。
 - [BE-0038 — 自律的な crawl 探索](../BE-0038-autonomous-crawl-exploration/BE-0038-autonomous-crawl-exploration-ja.md)：本項目が分割をまたいで拡張する crawl と、その local モードのライブグラフです。最初の利用者です。
 - [BE-0055 — ホスト型 serve の運用ログ](../BE-0055-operational-logging/BE-0055-operational-logging-ja.md)：同じホスティングのトピックの隣接項目です。LogBus がすでに run の*出力*をライブで運ぶこと、つまりコンソールログがすでに分割を越えていることに触れています。
-- [architecture.md#implementation-status](../../docs/ja/architecture.md#implementation-status)：serve UI の「ライブ job ストリーミング」と crawl のスクリーンマップ。
+- [architecture.md#implementation-status](../../docs/internals/architecture.md)：serve UI の「ライブ job ストリーミング」と crawl のスクリーンマップ。
 - ソースの該当箇所：`bajutsu/serve/server/worker_job.py`（`_upload_runs`、終端アップロード）、`bajutsu/serve/artifacts.py` と `bajutsu/serve/server/artifacts.py`（アーティファクトストアのシーム）、`bajutsu/cli/commands/crawl.py`（`on_event`、逐次の書き込み）、`bajutsu/templates/serve.js`（`loadGraph`、ポーリングして再描画）。

@@ -46,4 +46,4 @@ Expansion is purely load-time and removes the `data`/`dataFile` fields. The dete
 
 ## References
 
-`bajutsu/scenario/` (`expand_data`), [scenarios.md](../../docs/scenarios.md)
+`bajutsu/scenario/` (`expand_data`), [scenarios.md](../../docs/reference/scenario/README.md)

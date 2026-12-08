@@ -21,7 +21,7 @@ tap, yet the control inside it is perfectly reachable. This item teaches the XCU
 notice that shape.
 
 Suppose a uniquely resolved target is refused. The
-[driver](../../docs/glossary.md#driver-backend-actuator-platform) then probes the **named
+[driver](../../docs/reference/glossary.md) then probes the **named
 descendants** of the target. A named descendant is an element that comes after the target in document
 order, lies inside its frame, and carries an identifier.
 
@@ -77,9 +77,9 @@ Leaving the defect costs twice.
 
 ## Detailed design
 
-The fix sits in `tap` on the XCUITest driver ([`xcuitest.py`](../../bajutsu/drivers/xcuitest.py)). It
+The fix sits in `tap` on the XCUITest driver ([`xcuitest.py`](../../bajutsu/common/drivers/xcuitest)). It
 catches the `ElementNotTappable` that `_actuate` raises for a `not-hittable` reply. The candidate
-arithmetic is a pure function in [`base.py`](../../bajutsu/drivers/base.py), beside the shared driver
+arithmetic is a pure function in [`base.py`](../../bajutsu/common/drivers/base), beside the shared driver
 helpers.
 
 **Which elements may be offered.** `redirect_candidates(elements, target)` is the mirror image of
@@ -249,9 +249,9 @@ Log:
 - [BE-0285 — extract real-backend coverage](../BE-0285-scenario-feature-real-backend-coverage/BE-0285-scenario-feature-real-backend-coverage.md):
   owns `extract.yaml`, the scenario whose counter tap surfaced this and whose selector this item
   corrects.
-- [`bajutsu/drivers/base.py`](../../bajutsu/drivers/base.py): `redirect_candidates`,
+- [`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base): `redirect_candidates`,
   `MAX_REDIRECT_CANDIDATES`, and `topmost_at_point`, whose after-target scan this one mirrors.
-- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/drivers/xcuitest.py): `tap` and
+- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest): `tap` and
   `_tap_sole_reachable_descendant`.
-- [`bajutsu/drivers/actuation.py`](../../bajutsu/drivers/actuation.py): `SUBSTITUTIONS` and the
+- [`bajutsu/drivers/actuation.py`](../../bajutsu/common/drivers/actuation): `SUBSTITUTIONS` and the
   record's new field.

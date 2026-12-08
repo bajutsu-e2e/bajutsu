@@ -199,4 +199,4 @@ signal.
 - [BE-0049 — Determinism / flakiness audit](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit.md)
 - [BE-0220 — Flaky-test suggestion and cross-run fix proposals from DB run history](../BE-0220-flaky-suggestion-and-cross-run-fix/BE-0220-flaky-suggestion-and-cross-run-fix.md)
 - [`scripts/ci_telemetry.py`](../../scripts/ci_telemetry.py)
-- [`docs/ci.md`](../../docs/ci.md)
+- [`docs/ci.md`](../../docs/contributing/gate-and-ci.md)

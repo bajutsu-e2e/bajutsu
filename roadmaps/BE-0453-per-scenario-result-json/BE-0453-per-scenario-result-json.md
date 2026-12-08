@@ -117,4 +117,4 @@ Log:
 
 - [BE-0370 — Finish a cancelled run gracefully](../BE-0370-graceful-run-cancel/BE-0370-graceful-run-cancel.md)
 - [BE-0415 — Driver call trace per scenario](../BE-0415-driver-call-trace-per-scenario/BE-0415-driver-call-trace-per-scenario.md)
-- [`docs/reporting.md`](../../docs/reporting.md)
+- [`docs/reporting.md`](../../docs/reference/outputs.md)

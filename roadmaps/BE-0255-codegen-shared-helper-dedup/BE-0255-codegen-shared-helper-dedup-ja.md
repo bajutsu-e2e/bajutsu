@@ -177,11 +177,11 @@ BE-0083 は、`codegen_common.py` を codegen ロジックの共通で target-ag
 
 - [BE-0083 — codegen の emitter を共通のシナリオ走査へ統一する](../BE-0083-codegen-emitter-unification/BE-0083-codegen-emitter-unification-ja.md) —
   本提案が同じ、単に配置を変えるだけでなく揃えるという方針を広げる対象の、共通シナリオ走査です。
-- [`bajutsu/codegen_common.py`](../../bajutsu/codegen_common.py) —
+- `bajutsu/codegen_common.py` —
   本提案が識別子生成、正規表現判定、時間変換のヘルパーを追加する、既存の共通モジュールです。
-- [`bajutsu/codegen_emit.py`](../../bajutsu/codegen_emit.py) —
+- `bajutsu/codegen_emit.py` —
   すべての codegen 呼び出し元がすでに経由している単一のディスパッチャです。本提案の影響を受けません。
-- [`bajutsu/codegen.py`](../../bajutsu/codegen.py)、
-  [`bajutsu/codegen_uiautomator.py`](../../bajutsu/codegen_uiautomator.py)、
-  [`bajutsu/codegen_playwright.py`](../../bajutsu/codegen_playwright.py) —
+- [`bajutsu/codegen.py`](../../bajutsu/codegen)、
+  `bajutsu/codegen_uiautomator.py`、
+  `bajutsu/codegen_playwright.py` —
   現状、重複したヘルパーを抱えている 3 つの per-target emitter です。

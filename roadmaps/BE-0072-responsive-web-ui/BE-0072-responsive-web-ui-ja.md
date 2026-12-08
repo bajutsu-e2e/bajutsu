@@ -124,7 +124,7 @@ BE-0058 のネットをこのように広げれば、決定性ファーストの
 
 ## 参考
 
-* [CLAUDE.md](../../AGENTS.md)、[DESIGN.md](../../DESIGN.md)：この項目が守るプライムディレクティブ。AI は判定しない、決定性ファースト、アプリ非依存。この変更は LLM を足さず合否も計算せず、Tier 1 の補助機能を並べ替えるだけです。
+* [CLAUDE.md](../../AGENTS.md)、[DESIGN.md](../../docs/concepts.md)：この項目が守るプライムディレクティブ。AI は判定しない、決定性ファースト、アプリ非依存。この変更は LLM を足さず合否も計算せず、Tier 1 の補助機能を並べ替えるだけです。
 * [BE-0011 — ローカル Web UI（`bajutsu serve`）](../BE-0011-local-web-ui-serve/BE-0011-local-web-ui-serve.md)：組み替える対象の UI と、設計を縛る制約（標準ライブラリのみ、自己完結 HTML 1 枚、ビルド工程なし）。
 * [BE-0013 — シナリオ GUI エディタ](../BE-0013-scenario-gui-editor/BE-0013-scenario-gui-editor.md)：同じ UI に載る今後の構造化編集の面。これも小さい画面で破綻しない必要があります。
 * [BE-0015 — Web UI の公開ホスティング](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md)、[BE-0016 — Web UI のセルフホスティング](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md)：スマートフォンからのアクセスを現実的で望ましい入り口にするホスティングの方向。

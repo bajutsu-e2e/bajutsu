@@ -295,5 +295,5 @@ Log:
 - [BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch.md) — the device-cloud worker and its `environment:` routing token.
 - [BE-0452](../BE-0452-target-config-restructure/BE-0452-target-config-restructure.md) — the environment as a choice per run rather than a target property.
 - [BE-0449](../BE-0449-server-runs-no-jobs/BE-0449-server-runs-no-jobs.md) — the queue and the no-worker notice.
-- [`docs/devicefarm.md`](../../docs/devicefarm.md) — dispatching from serve.
-- [`docs/web-ui.md`](../../docs/web-ui.md) — the Replay tab.
+- [`docs/devicefarm.md`](../../docs/guides/device-cloud.md) — dispatching from serve.
+- [`docs/web-ui.md`](../../docs/guides/web-ui.md) — the Replay tab.

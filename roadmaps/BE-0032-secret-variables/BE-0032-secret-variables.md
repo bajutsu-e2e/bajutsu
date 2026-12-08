@@ -52,6 +52,6 @@ Throughout, no LLM is involved. Resolution and masking are deterministic, so sec
 
 ## References
 
-`bajutsu/interp.py` · `bajutsu/redaction.py`, [evidence.md](../../docs/evidence.md),
+`bajutsu/interp.py` · `bajutsu/redaction.py`, [evidence.md](../../docs/guides/evidence.md),
 [BE-0055](../BE-0055-operational-logging/BE-0055-operational-logging.md) — which reuses
 this secret-masking machinery for the hosted serve's operational logs.
