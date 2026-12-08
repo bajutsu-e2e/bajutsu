@@ -191,8 +191,8 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
    - A failing scenario with no stall does not.
    - The failing scenario's verdict is byte-identical either way. This regression pins
      verdict-neutrality.
-4. **Docs.** Update [`docs/architecture.md`](../../docs/architecture.md),
-   [`docs/run-loop.md`](../../docs/run-loop.md), and their `docs/ja/` mirrors. Both pages currently
+4. **Docs.** Update [`docs/architecture.md`](../../docs/internals/architecture.md),
+   [`docs/run-loop.md`](../../docs/internals/run-pipeline.md), and their `docs/ja/` mirrors. Both pages currently
    describe the stall as selecting the crash retry's rung. The update states that the stall signal
    also quarantines a device on an ordinary failure, and never re-runs a scenario or alters a
    verdict. It lands in the same change as Unit 1, per the BE-0113 norm.
@@ -215,7 +215,7 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
 - **Re-run the failed scenario on a replacement device.** This change would fix the misattributed
   verdict rather than merely record it, and this proposal refuses it. A scenario that failed on its
   own assertion produced an honest verdict. Re-running it because an infrastructure signal happened
-  to be standing is a path from red to green. [`DESIGN.md`](../../DESIGN.md)'s determinism
+  to be standing is a path from red to green. [`DESIGN.md`](../../docs/concepts.md)'s determinism
   directive rules that path out. The re-run would also mask a genuinely flaky app exactly where the
   tool is supposed to expose one. The proposal leaves it out deliberately, not as a deferral.
 - **Quarantine on a standing stall regardless of the scenario's verdict.** This is simpler to
@@ -283,9 +283,9 @@ Log:
 - [BE-0344](../BE-0344-xcuitest-device-recovery/BE-0344-xcuitest-device-recovery.md) — the
   device-creation machinery the replacement reuses, and its weighing of the residue a created device
   leaves behind
-- [`bajutsu/runner/pipeline.py`](../../bajutsu/runner/pipeline.py) — `run_one`'s crash-recovery loop,
+- [`bajutsu/runner/pipeline.py`](../../bajutsu/common/runner/pipeline.py) — `run_one`'s crash-recovery loop,
   its `except BackendCrashError` escalation, and the ordinary return this proposal adds a check to
-- [`bajutsu/runner/pool.py`](../../bajutsu/runner/pool.py) — `Lease.video_start_stalled()` and the
+- [`bajutsu/runner/pool.py`](../../bajutsu/common/runner/pool.py) — `Lease.video_start_stalled()` and the
   pool's re-keying when an environment follows a replacement
 - [`actuation (xcuitest)` on pull request #1556](https://github.com/bajutsu-e2e/bajutsu/actions/runs/31559685322/job/93999696836) —
   the recorded occurrence this proposal is written against

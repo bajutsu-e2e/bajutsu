@@ -219,7 +219,7 @@
 
 - [`scripts/build_roadmap_index.py`](../../scripts/build_roadmap_index.py) — この項目が
   再利用する正準の `TOPICS` と BE-METADATA のパース処理。
-- [`roadmap-proposal-approvals.yml`](../../.github/workflows/roadmap-proposal-approvals.yml) —
+- `roadmap-proposal-approvals.yml` —
   対象外の PR を無操作にする形を含め、ロードマップ限定の PR ワークフローの前例。
 - [`roadmap-tracking-issues.yml`](../../.github/workflows/roadmap-tracking-issues.yml) —
   この項目が再利用するオープン / `Implemented` の境界の前例（BE-0109）であり、同じパース処理を

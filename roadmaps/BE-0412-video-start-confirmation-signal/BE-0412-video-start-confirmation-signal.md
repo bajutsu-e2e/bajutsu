@@ -56,7 +56,7 @@ A fourth problem is adjacent to these three, not causal. `_measured_start` used 
 
 The work breaks into three units. Unit 2 depends on unit 1 for ordering alone. Landing the window fix first keeps the harvested CI measurements describing shipped behavior.
 
-**Unit 1 — Separate the origin window's far side from the lane's patience.** `_ORIGIN_STARTUP_CEILING = 5.0` joins `_ORIGIN_SLACK` in [`intervals.py`](../../bajutsu/common/evidence/intervals.py). `_measured_start` bounds its origin with the new constant, in place of `_video_start_timeout()`.
+**Unit 1 — Separate the origin window's far side from the lane's patience.** `_ORIGIN_STARTUP_CEILING = 5.0` joins `_ORIGIN_SLACK` in [`intervals.py`](../../bajutsu/common/evidence/intervals). `_measured_start` bounds its origin with the new constant, in place of `_video_start_timeout()`.
 
 The two values answer different questions. How long a *recorder* can take to open its first frame is a property of the recorder. `BAJUTSU_VIDEO_START_TIMEOUT` says how patient a lane chose to be, and nothing more. Android and the web backend are unaffected, since neither overrides the variable.
 
@@ -81,8 +81,8 @@ The one change is that the signal is now true.
 
 Two documents rested on claims that this item corrects. Each correction lands in both languages:
 
-- [`docs/evidence.md`](../../docs/evidence.md) described iOS's proxy as "the output file's first written byte" and as the *stronger* of the two backends' signals, which inverts the truth. It also asserted that raising the ceiling "costs nothing on the healthy path".
-- [`docs/ci.md`](../../docs/ci.md) rested the per-trigger capture budget on the video warning firing every scenario.
+- [`docs/evidence.md`](../../docs/guides/evidence.md) described iOS's proxy as "the output file's first written byte" and as the *stronger* of the two backends' signals, which inverts the truth. It also asserted that raising the ceiling "costs nothing on the healthy path".
+- [`docs/ci.md`](../../docs/contributing/gate-and-ci.md) rested the per-trigger capture budget on the video warning firing every scenario.
 
 Work breakdown (mirrored in *Progress*):
 
@@ -120,4 +120,4 @@ Work breakdown (mirrored in *Progress*):
   recorded that the warning fires on every scenario and deferred the fix here.
 - [BE-0367](../BE-0367-android-ci-emulator-diagnostics/BE-0367-android-ci-emulator-diagnostics.md) —
   the Android growth check, which stays: `screenrecord` does write progressively.
-- [`docs/evidence.md`](../../docs/evidence.md) · [`docs/ci.md`](../../docs/ci.md)
+- [`docs/evidence.md`](../../docs/guides/evidence.md) · [`docs/ci.md`](../../docs/contributing/gate-and-ci.md)

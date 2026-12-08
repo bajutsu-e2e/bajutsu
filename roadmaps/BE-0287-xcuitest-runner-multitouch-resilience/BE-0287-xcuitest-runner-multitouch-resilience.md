@@ -159,5 +159,5 @@ Log:
   the backend whose runner channel this item hardens, and where idb's single-touch `UnsupportedAction` sends multi-touch to the xcuitest and adb lanes.
 - [`demos/showcase/scenarios/gestures_multitouch.yaml`](../../demos/showcase/scenarios/gestures_multitouch.yaml):
   the pinch / rotate scenario that exposes the flake.
-- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/drivers/xcuitest.py): `_with_retry`, `_is_retry_eligible`,
+- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest): `_with_retry`, `_is_retry_eligible`,
   and `await_ready` — the retry seam and health-poll this item builds on.

@@ -15,7 +15,7 @@
 
 ## はじめに
 
-この項目は、[シナリオ](../../docs/ja/glossary.md#シナリオのオーサリング)から、テスト対象アプリが一度も起動していないアプリをバンドルIDで起動し、
+この項目は、[シナリオ](../../docs/reference/glossary.md)から、テスト対象アプリが一度も起動していないアプリをバンドルIDで起動し、
 そのアプリ自身のUIを操作できるようにします。シナリオは、YAML（YAML Ain't Markup Language）で
 記述します。操作の中身は、アクセシビリティツリーの読み取り、タップ、文字入力、アサーションです。
 テスト対象アプリを操作するときと同じ書き方になります。
@@ -39,7 +39,7 @@
   持ちこたえます。テストプロセスは落ちません。
 
 2つの事実と、その裏付けとなる実測値は、
-[`docs/specs/ios-cross-app-ui-control-feasibility.md`](../../docs/specs/ios-cross-app-ui-control-feasibility.md)
+[`misc/ios-cross-app-ui-control-feasibility.md`](misc/ios-cross-app-ui-control-feasibility.md)
 に記録してあります。この項目では繰り返さず、その上に設計を積み重ねます。
 
 ## 動機
@@ -111,7 +111,7 @@ XCUITest backendは、テスト対象アプリ1つを指すハンドルを軸に
 
 ブロックを抜けるとき、ドライバは、ブロックに入る前にアクティブだったアプリへactivateし直します。
 抜けるのは、最後のステップが完了したときと、中のステップが失敗したときです。これは
-[`web: { within, steps }`](../../docs/dsl-grammar.md)（BE-0037）が持つ、入って抜けるという契約を
+[`web: { within, steps }`](../../docs/reference/scenario/README.md)（BE-0037）が持つ、入って抜けるという契約を
 そのまま踏襲したもので、別の契約を新しく発明してはいません。
 
 `app:`ブロックを入れ子にした場合も、スパイクが手作業でなぞったのと同じスタック規律に従います
@@ -139,7 +139,7 @@ XCUITest backendは、テスト対象アプリ1つを指すハンドルを軸に
 ### Unit 1 — 実現可能性のスパイク（完了）
 
 スパイクは実行済みです。設計と実測値は、上の「はじめに」と
-[`docs/specs/ios-cross-app-ui-control-feasibility.md`](../../docs/specs/ios-cross-app-ui-control-feasibility.md)
+[`misc/ios-cross-app-ui-control-feasibility.md`](misc/ios-cross-app-ui-control-feasibility.md)
 にあります。
 
 スパイクからは何も出荷していません。使い捨てのファイルは削除しました。`BajutsuRunner.xcodeproj`は、
@@ -176,7 +176,7 @@ XcodeGenが生成するgitignore対象の成果物です
 ### Unit 3 — capabilityのゲーティング
 
 `app:`はXCUITest限定なので、専用のpreflightトークンが要ります。`handleSystemAlert`や
-`setPickerValue`（[docs/architecture.md](../../docs/architecture.md#implementation-status)）と並ぶ、
+`setPickerValue`（[docs/architecture.md](../../docs/internals/architecture.md)）と並ぶ、
 操作単位の新しいcapabilityです。BE-0212が、古い粗い`deviceControl`ファミリーを操作単位のトークンへ
 分割した前例にならいます。オール・オア・ナッシングのゲートにはしません。
 
@@ -282,7 +282,7 @@ showcaseのシナリオで、実際のシステムアプリに対して`app:`ス
   3つとも`.runningForeground`へ到達し、非空のツリー（それぞれ136/50/127要素）が返りました。前の
   アプリへactivateし直したときも非空のツリー（134/50要素）が返り、常駐テストプロセスは一連の切り替えを
   通じて最後まで落ちませんでした（合計11.288秒、失敗0件）。結果は
-  `docs/specs/ios-cross-app-ui-control-feasibility.md`に記録し、スパイクのファイルと
+  `misc/ios-cross-app-ui-control-feasibility.md`に記録し、スパイクのファイルと
   `project.pbxproj`への配線はそのあと削除しました。
 - 2026-09-18 — Unit 2〜6を実装し、確認しました。Swift側は`XcuitestElementProvider.appStack`と
   `enterApp`/`leaveApp`（スパイクと同じ、境界を持つ`.runningForeground`ポーリング）、常駐ランナーの
@@ -366,7 +366,7 @@ showcaseのシナリオで、実際のシステムアプリに対して`app:`ス
 
 ## 参考
 
-- [`docs/specs/ios-cross-app-ui-control-feasibility.md`](../../docs/specs/ios-cross-app-ui-control-feasibility.md) ——
+- [`misc/ios-cross-app-ui-control-feasibility.md`](misc/ios-cross-app-ui-control-feasibility.md) ——
   実現可能性のスパイクの設計と実測値です（Unit 1）。
 - `BajutsuKit/Runner/Sources/XcuitestElementProvider.swift` —— Unit 2がスタックへ変える、テスト対象
   アプリ1つに固定したハンドルです。既存のSpringBoard・SafariViewServiceの副次ハンドルには、Unit 2は

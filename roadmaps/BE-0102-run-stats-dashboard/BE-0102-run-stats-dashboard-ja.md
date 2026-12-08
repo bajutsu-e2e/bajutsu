@@ -23,7 +23,7 @@
 
 1 つの run が答えるのは「この run は通ったか、どこで失敗したか」です。E2E を継続的に回しているチームには次の問いが生まれます。「スイート全体の傾向はどうなっているか」です。ところが Bajutsu には、それに答える面（surface）がありません。素材はすでに揃っていて、しかも欠落なく残っています。
 
-- すべての run は `manifest.json`（[reporting.md](../../docs/reporting.md)）を書き出し、そこには最上位の判定、各シナリオの `ok` と `failure`、各ステップの `duration_s`、そして（BE-0049 による）`scenarioHash` と `toolVersion` と `gitRevision` を刻んだ `provenance` ブロックが含まれます。したがって `runs/` ディレクトリは、pass 率と所要時間と失敗履歴をすでに符号化しています。ただ集計されていないだけです。
+- すべての run は `manifest.json`（[reporting.md](../../docs/reference/outputs.md)）を書き出し、そこには最上位の判定、各シナリオの `ok` と `failure`、各ステップの `duration_s`、そして（BE-0049 による）`scenarioHash` と `toolVersion` と `gitRevision` を刻んだ `provenance` ブロックが含まれます。したがって `runs/` ディレクトリは、pass 率と所要時間と失敗履歴をすでに符号化しています。ただ集計されていないだけです。
 - serve バックエンドは、終了した run を `runs` テーブル（`status`、`ok`、`created_at`、`summary` の JSONB）へ BE-0015 の 7c-4 のもとで記録します。ホスト構成のインスタンスは、同じ履歴をクエリしやすいストアに蓄積していきます。
 
 足りないのは、この山を 1 枚の絵に変える層です。すなわち pass 率の推移線、もっとも遅いシナリオともっとも flaky なシナリオのランキング、そしてもっとも頻繁に落ちるステップやアサーションの一覧です。このダッシュボードは、Bajutsu がすでに備える 2 つの分析レポートに対する運用面の対になります。カバレッジ（BE-0050）は「どの面をテストしているか」に答え、監査（BE-0049）は「あるシナリオは再現可能か」に答えます。本項目が答えるのは「スイート全体は時間とともにどう推移しているか」です。run 単位の `report.html` と serve の run 一覧に対する自然な相棒でもあります。後者は今日のところ個々の run を見せるだけで、集計を持ちません。
@@ -78,9 +78,9 @@
 
 ## 参考
 
-[`docs/reporting.md`](../../docs/reporting.md)（`manifest.json`、`report.load`、`results_from_manifest`）、`bajutsu/report/`、`bajutsu/serve/helpers.py`（`list_runs`）、
+[`docs/reporting.md`](../../docs/reference/outputs.md)（`manifest.json`、`report.load`、`results_from_manifest`）、`bajutsu/report/`、`bajutsu/serve/helpers.py`（`list_runs`）、
 [BE-0049 — 決定性／flaky 監査](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit-ja.md)（このダッシュボードが消費する `scenarioHash` の provenance と flaky 分類）、
 [BE-0050 — E2E カバレッジマップ](../BE-0050-e2e-coverage-map/BE-0050-e2e-coverage-map-ja.md)（本項目が倣う、自己完結した HTML レポートの姉妹）、
 [BE-0068 — 再生成可能なレポート](../BE-0068-regenerable-reports/BE-0068-regenerable-reports-ja.md)（「再実行せず記録済みの結果を再提示する」規律）、
 [BE-0015 — Web UI の一般公開ホスティング](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md)（7c-4。serve タブが読む DB 永続化の run レコードと、アーティファクトストアへのフォールバック）、
-[DESIGN §2 / §10](../../DESIGN.md)
+[DESIGN §2 / §10](../../docs/concepts.md)

@@ -47,7 +47,7 @@ Rustのエンジンを1つ共有すれば、エンジンの数は独立した3�
 
 ## 詳細設計
 
-**実装順序。** 本項目は、BE-0407→BE-0408→BE-0409→BE-0410という4項目の並びを拡張します。BE-0408は[Implemented](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)（[#1949](https://github.com/bajutsu-e2e/bajutsu/pull/1949)）です。本項目が置き換える手順は、コードとしてではなく、文章としてすでに出荷済みです。それは、[`docs/selectors.md`](../../docs/selectors.md)に新設された「端末側リゾルバの移植契約」節です。
+**実装順序。** 本項目は、BE-0407→BE-0408→BE-0409→BE-0410という4項目の並びを拡張します。BE-0408は[Implemented](../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol-ja.md)（[#1949](https://github.com/bajutsu-e2e/bajutsu/pull/1949)）です。本項目が置き換える手順は、コードとしてではなく、文章としてすでに出荷済みです。それは、[`docs/selectors.md`](../../docs/reference/scenario/selectors.md)に新設された「端末側リゾルバの移植契約」節です。
 
 この節は、フィールドレベルのセレクタ契約を、2つの独立したSwiftとKotlinの実装が一致できるだけ精密に述べています。契約の対象は、`within`、`idMatches`、traitの導出、重複排除のキーです。動機の節が挙げたフィクスチャ一式が、この契約を裏づけています。
 
@@ -77,7 +77,7 @@ FFI（foreign function interface）境界を越えること自体が理由で、
 - `fnmatch.translate`が出す終端アンカーは`\Z`です。`regex`はこれを認識せず、持っているのは`\z`だけです。
 - `fnmatchcase`の先頭アンカーは、パターン自体ではなく`re.match`の呼び出しから来ています。`regex`側の照合は、アンカーなしです。
 
-そのためクレートの`idMatches`は、翻訳済みパターンの`\Z`を`\z`へ書き換え、コンパイル前に全体を`^(?:…)\z`で包みます。これは、[`docs/selectors.md`](../../docs/selectors.md)自身の指示を再現したものです。ポートは、各フィールドについて、ポート先言語自体の既定のアンカリングではなくPythonのアンカリングを再現しなければなりません。アンカリングは、`idMatches`では完全で、`labelMatches`ではなしです。
+そのためクレートの`idMatches`は、翻訳済みパターンの`\Z`を`\z`へ書き換え、コンパイル前に全体を`^(?:…)\z`で包みます。これは、[`docs/selectors.md`](../../docs/reference/scenario/selectors.md)自身の指示を再現したものです。ポートは、各フィールドについて、ポート先言語自体の既定のアンカリングではなくPythonのアンカリングを再現しなければなりません。アンカリングは、`idMatches`では完全で、`labelMatches`ではなしです。
 
 `labelMatches`には、`idMatches`にはない独自のギャップがあります。`regex`は、Pythonの`re`が受け付ける次の構文を拒否します。
 
@@ -264,7 +264,7 @@ BE-0409とBE-0410が実装されたあとは、同じ一式を3回目として�
 - [ ] `rust/selector-core/`向けにRustのCIレーン（`cargo test`、`cargo fmt --check`、`clippy`）を追加し、
   `make check`が直接これを呼ぶか、別のワークフローに任せるかを決めます。
 - [ ] `docs/selectors.md`の「端末側リゾルバの移植契約」節（および
-  [日本語版](../../docs/ja/selectors.md)）を更新し、`find_all`・`resolve_unique`・
+  [日本語版](../../docs/reference/scenario/selectors.md)）を更新し、`find_all`・`resolve_unique`・
   `_collapse_identical_duplicates`が手書きのSwift・Kotlin移植ではなくこのクレートに由来すると述べます。
   「守るべきであり閉じてはならない2つの相違」節はそのまま残します。この2つの相違が説明しているのは
   `resolvableMatchingIndex`であり、本項目はこれに触れないためです。BE-0409・BE-0410の「Swift／Kotlin
@@ -292,7 +292,7 @@ BE-0409とBE-0410が実装されたあとは、同じ一式を3回目として�
 [`bajutsu/common/drivers/base/_functions.py`](../../bajutsu/common/drivers/base/_functions.py)、
 [`bajutsu/common/drivers/adb/_functions.py`](../../bajutsu/common/drivers/adb/_functions.py)、
 [`BajutsuKit/Sources/BajutsuRunner/PositionPath.swift`](../../BajutsuKit/Sources/BajutsuRunner/PositionPath.swift)、
-[`docs/selectors.md`](../../docs/selectors.md)、
+[`docs/selectors.md`](../../docs/reference/scenario/selectors.md)、
 [`tests/fixtures/be0408/`](../../tests/fixtures/be0408/)、
 [`tests/test_selector_fixtures.py`](../../tests/test_selector_fixtures.py)、
 [UniFFI](https://mozilla.github.io/uniffi-rs/)

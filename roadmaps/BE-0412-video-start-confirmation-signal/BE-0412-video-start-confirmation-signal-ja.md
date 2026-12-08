@@ -56,7 +56,7 @@ CI でも同じです。`ios-golden-run` の成果物を見ます。最初のス
 
 作業は 3 つの単位に分かれます。単位 2 が単位 1 に依存するのは、順序の面だけです。範囲の修正を先に着地させると、収集済みの CI の測定値が、出荷済みの挙動を記述したままになります。
 
-**単位 1：原点の範囲の上側を、レーンの我慢強さから切り離す。** [`intervals.py`](../../bajutsu/common/evidence/intervals.py) で、`_ORIGIN_STARTUP_CEILING = 5.0` を `_ORIGIN_SLACK` の隣に置きます。`_measured_start` は、`_video_start_timeout()` の代わりに、この新しい定数で原点を抑えます。
+**単位 1：原点の範囲の上側を、レーンの我慢強さから切り離す。** [`intervals.py`](../../bajutsu/common/evidence/intervals) で、`_ORIGIN_STARTUP_CEILING = 5.0` を `_ORIGIN_SLACK` の隣に置きます。`_measured_start` は、`_video_start_timeout()` の代わりに、この新しい定数で原点を抑えます。
 
 2 つの値は、別の問いに答えます。**レコーダー**が最初のフレームを開くまでにかかりうる時間は、レコーダーの性質です。`BAJUTSU_VIDEO_START_TIMEOUT` が表すのは、レーンがどれだけ待つつもりでいるかだけです。Android と web のバックエンドは、この変数を上書きしないので、影響を受けません。
 
@@ -81,8 +81,8 @@ CI でも同じです。`ios-golden-run` の成果物を見ます。最初のス
 
 次の 2 つのドキュメントが、本項目の修正対象となる主張に立っていました。いずれも両言語で修正します。
 
-- [`docs/evidence.md`](../../docs/evidence.md) は、iOS の代理の信号を「出力ファイルの最初の書き込みバイト」と述べ、しかも 2 つのバックエンドのうち**強いほう**として位置づけていました。事実は逆です。加えて、上限を引き上げても「正常な経路では何のコストもかからない」と主張していました。
-- [`docs/ci.md`](../../docs/ci.md) は、捕捉の上限をトリガーごとに分ける根拠を、映像の警告が全シナリオで発火することに置いていました。
+- [`docs/evidence.md`](../../docs/guides/evidence.md) は、iOS の代理の信号を「出力ファイルの最初の書き込みバイト」と述べ、しかも 2 つのバックエンドのうち**強いほう**として位置づけていました。事実は逆です。加えて、上限を引き上げても「正常な経路では何のコストもかからない」と主張していました。
+- [`docs/ci.md`](../../docs/contributing/gate-and-ci.md) は、捕捉の上限をトリガーごとに分ける根拠を、映像の警告が全シナリオで発火することに置いていました。
 
 作業の分解（*進捗*に対応します）：
 
@@ -119,4 +119,4 @@ CI でも同じです。`ios-golden-run` の成果物を見ます。最初のス
   警告が全シナリオで発火する事実を記録し、修正を本項目へ先送りした項目です。
 - [BE-0367](../BE-0367-android-ci-emulator-diagnostics/BE-0367-android-ci-emulator-diagnostics-ja.md)
   — Android の成長チェックです。`screenrecord`は実際に書き進めるので、こちらは残ります。
-- [`docs/evidence.md`](../../docs/ja/evidence.md) · [`docs/ci.md`](../../docs/ja/ci.md)
+- [`docs/evidence.md`](../../docs/guides/evidence.md) · [`docs/ci.md`](../../docs/contributing/gate-and-ci.md)

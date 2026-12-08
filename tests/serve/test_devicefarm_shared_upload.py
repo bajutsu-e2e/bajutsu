@@ -176,7 +176,7 @@ def _source_tree(root: Path) -> Path:
     """The parts of a source checkout a package takes, so the scenarios sit under `bundle/`."""
     (root / "tests").mkdir(parents=True)
     (root / "bajutsu").mkdir()
-    for name in ("pyproject.toml", "DESIGN.md", "LICENSE", "NOTICE"):
+    for name in ("pyproject.toml", "README.md", "LICENSE", "NOTICE"):
         (root / name).write_text("", encoding="utf-8")
     return root
 

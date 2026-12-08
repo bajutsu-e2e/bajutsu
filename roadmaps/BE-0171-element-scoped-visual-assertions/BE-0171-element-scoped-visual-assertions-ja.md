@@ -44,7 +44,7 @@ expect:
       threshold: 0.1
 ```
 
-セレクタは既存の一意解決ルール（[DESIGN §5](../../DESIGN.md)）で解決します。**曖昧なセレクタは即座に失敗し**（プライムディレクティブ 2）、最初に一致したものを切り出すことは決してしません。要素のフレームはドライバの要素ツリーから読み取ります。撮影したスクリーンショットをそのフレームに切り出し、切り出した画像をベースラインと比較して差分を取ります。つまりベースラインは画面ではなく*要素*そのものになるため、無関係な変化に強くなります。
+セレクタは既存の一意解決ルール（[DESIGN §5](../../docs/concepts.md)）で解決します。**曖昧なセレクタは即座に失敗し**（プライムディレクティブ 2）、最初に一致したものを切り出すことは決してしません。要素のフレームはドライバの要素ツリーから読み取ります。撮影したスクリーンショットをそのフレームに切り出し、切り出した画像をベースラインと比較して差分を取ります。つまりベースラインは画面ではなく*要素*そのものになるため、無関係な変化に強くなります。
 
 **2. セレクタによるマスク：`exclude` の要素に、矩形の代わりにセレクタを指定できるようにする。**
 
@@ -105,5 +105,5 @@ expect:
 
 [BE-0029](../BE-0029-visual-regression-assertions/BE-0029-visual-regression-assertions-ja.md)、
 `bajutsu/visual.py`、`bajutsu/assertions.py`、`bajutsu/scenario/models/assertions.py`、
-`bajutsu/scenario/models/selector.py`、[DESIGN §6.4](../../DESIGN.md)、
-[evidence.md](../../docs/evidence.md)
+`bajutsu/scenario/models/selector.py`、[DESIGN §6.4](../../docs/concepts.md)、
+[evidence.md](../../docs/guides/evidence.md)

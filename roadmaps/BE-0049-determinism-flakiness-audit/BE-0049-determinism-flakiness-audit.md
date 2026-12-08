@@ -80,7 +80,7 @@ observational.
   Classification is `deterministic` vs `flaky`, never a softened pass. This mode reuses the existing
   parallel-run and evidence machinery and introduces no fixed sleep.
 - **Stability score (static).** This part parses the scenario and grades it without a device. It
-  scores each selector on the stability ladder ([selectors.md](../../docs/selectors.md)). It flags
+  scores each selector on the stability ladder ([selectors.md](../../docs/reference/scenario/selectors.md)). It flags
   `wait` steps missing a `timeout` or gated on an over-broad condition. It also flags raw-coordinate
   gestures that a stable `id` could replace. The output is a per-scenario determinism score,
   parallel to `doctor`'s id-coverage score (`bajutsu/doctor.py`).
@@ -126,11 +126,11 @@ choice deferred to adoption. The static half is a close cousin of `doctor` and m
 
 ## References
 
-- `bajutsu/doctor.py`, [selectors.md](../../docs/selectors.md)
+- `bajutsu/doctor.py`, [selectors.md](../../docs/reference/scenario/selectors.md)
 - [BE-0024](../BE-0024-doctor-onboarding/BE-0024-doctor-onboarding.md)
 - [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md): the DB-backed run
   records that the longitudinal view mines (run provenance is stamped onto them)
 - [BE-0044](../BE-0044-scenario-provenance/BE-0044-scenario-provenance.md): a *different* provenance
   axis (step ↔ natural-language origin), not run versioning
 - [roadmap → Not adopting](../README.md#not-adopting-already-covered--out-of-scope), [DESIGN §2 /
-  §10](../../DESIGN.md)
+  §10](../../docs/concepts.md)

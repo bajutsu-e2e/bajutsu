@@ -169,7 +169,7 @@ import しない crawl と agents のモジュールです。PR
 ## 参考
 
 - [`scripts/e2e_changes.py`](../../scripts/e2e_changes.py)：本項目が組み替えるフィルタです。
-- [`docs/ja/ci.md`](../../docs/ja/ci.md)：レーンと `changes` ジョブと必須の集約チェックの関係です。
+- [`docs/ja/ci.md`](../../docs/contributing/gate-and-ci.md)：レーンと `changes` ジョブと必須の集約チェックの関係です。
 - [BE-0279](../BE-0279-crossbackend-e2e-required-gate/BE-0279-crossbackend-e2e-required-gate-ja.md)：
   動かされないまま緑になる必須チェックを、そもそも成立させているクロスバックエンドの必須ゲートです。
 - [BE-0322](../BE-0322-e2e-scenario-scoped-filter/BE-0322-e2e-scenario-scoped-filter-ja.md)：このフィルタの上に作ったシナリオ単位の絞り込みであり、安全側へ過剰選択する前例です。

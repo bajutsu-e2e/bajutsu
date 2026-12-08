@@ -16,7 +16,7 @@
 
 ## はじめに
 
-本項目は、座標ベースのデバイスバックエンドが、[ステップ](../../docs/glossary.md#scenario-authoring)による
+本項目は、座標ベースのデバイスバックエンドが、[ステップ](../../docs/reference/glossary.md)による
 画面の変化を直後に観測する際の、関連する2つの隙間をふさぎます。対象のバックエンドは、idb 経由の
 iOS Simulator と、adb 経由の Android です。
 
@@ -25,7 +25,7 @@ iOS Simulator と、adb 経由の Android です。
 カウンタの値や、編集後のフィールドの文字列がその例です。その場合、1回の読み取りは反映前の値を掴んで
 しまいます。
 
-2つめの隙間は、idb [ドライバ](../../docs/glossary.md#driver-backend-actuator-platform)にあります。
+2つめの隙間は、idb [ドライバ](../../docs/reference/glossary.md)にあります。
 アクション前の settle 待ちが、経過時間ではなく固定回数のポーリングで区切られています。実行機が遅い
 場面や負荷が高い場面では、Android 側の同等の待ちに比べて、猶予がずっと狭くなります。
 
@@ -258,7 +258,7 @@ BE-0245 は、`AdbDriver._settle` 自身のポーリング戦略を、固定回�
 
 [BE-0245 — adb の読み取り向け常駐 UI Automator サーバ](../BE-0245-adb-resident-uiautomator-server/BE-0245-adb-resident-uiautomator-server-ja.md)、
 [BE-0114 — ドライバ conformance スイート](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md)、
-[`bajutsu/orchestrator/loop.py`](../../bajutsu/orchestrator/loop.py)、
-[`bajutsu/drivers/coordinate_tree.py`](../../bajutsu/drivers/coordinate_tree.py)、
-[`bajutsu/drivers/idb.py`](../../bajutsu/drivers/idb.py)、
-[`bajutsu/drivers/adb.py`](../../bajutsu/drivers/adb.py)
+[`bajutsu/orchestrator/loop.py`](../../bajutsu/common/orchestrator/loop)、
+[`bajutsu/drivers/coordinate_tree.py`](../../bajutsu/common/drivers/coordinate_tree.py)、
+`bajutsu/drivers/idb.py`、
+[`bajutsu/drivers/adb.py`](../../bajutsu/common/drivers/adb)

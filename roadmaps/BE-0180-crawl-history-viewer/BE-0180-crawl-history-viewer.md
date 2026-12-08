@@ -44,9 +44,9 @@ from a browser.
 The same gap affects the two artifacts that a crawl produces alongside the map:
 
 - One `crashes/crash-NNN.yaml` per faithfully replayable crash
-  ([`crawl_repro.py`](../../bajutsu/crawl_repro.py)).
+  (`crawl_repro.py`).
 - One `flows/flow-NNN.yaml` per faithfully reachable screen
-  ([`crawl_flows.py`](../../bajutsu/crawl_flows.py)).
+  (`crawl_flows.py`).
 
 Both are directly runnable by `bajutsu run`. Today nothing in the Web UI links to either, and
 finding them means browsing the run directory by hand.
@@ -71,7 +71,7 @@ content, which is how `screenmap.json` and screenshots reach the browser today. 
 `crashes/crash-001.yaml` link is just a path under that existing mount.
 
 **3. A history list in the Crawl tab.** Add a dedicated list to the Crawl view in
-[`bajutsu/templates/serve.js`](../../bajutsu/templates/serve.js) and
+`bajutsu/templates/serve.js` and
 [`serve.html.j2`](../../bajutsu/templates/serve.html.j2), populated from `/api/crawl/runs`. The list
 stays separate from the Replay tab's `#history`. A crawl run's summary (screens, transitions,
 crashes) has no pass/fail shape to share with a scenario report.
@@ -105,7 +105,7 @@ item (see Alternatives).
   fakes that shape, or every consumer of `list_runs()` branches on run kind. A dedicated list in the
   Crawl tab keeps each history list honest about what it summarizes.
 - **Resume a crawl from a loaded historical screen map.** Rejected for this item. Resuming means the
-  crawl engine ([`bajutsu/crawl.py`](../../bajutsu/crawl.py)) accepts an existing map as a starting
+  crawl engine ([`bajutsu/crawl.py`](../../bajutsu/crawl)) accepts an existing map as a starting
   point and picks exploration back up from its frontier. That is a change to the deterministic crawl
   engine itself, not just the report viewer. This proposal stays a read-only viewer. Resume is a
   distinct, larger idea.
@@ -145,10 +145,10 @@ item (see Alternatives).
   this item mirrors for crawl runs.
 - [`bajutsu/serve/operations/reads.py`](../../bajutsu/serve/operations/reads.py) — where
   `/api/runs` lives today, alongside the proposed `/api/crawl/runs`.
-- [`bajutsu/templates/serve.js`](../../bajutsu/templates/serve.js) — `loadGraph`,
+- `bajutsu/templates/serve.js` — `loadGraph`,
   `renderGraph`, `renderPlan`, and the Crawl tab's existing controls.
-- [`bajutsu/crawl_repro.py`](../../bajutsu/crawl_repro.py) and
-  [`bajutsu/crawl_flows.py`](../../bajutsu/crawl_flows.py) — the crash/flow scenario
+- `bajutsu/crawl_repro.py` and
+  `bajutsu/crawl_flows.py` — the crash/flow scenario
   writers whose output this item links to.
 - [BE-0038](../BE-0038-autonomous-crawl-exploration/BE-0038-autonomous-crawl-exploration.md)
   — the crawl engine and screen map this item's viewer reopens, unchanged by this proposal.

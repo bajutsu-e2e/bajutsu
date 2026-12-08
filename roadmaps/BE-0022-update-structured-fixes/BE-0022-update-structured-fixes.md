@@ -51,4 +51,4 @@ Nothing here touches pass or fail. The fix is an edit to the scenario source tha
 
 ## References
 
-[DESIGN §6.5](../../DESIGN.md), `bajutsu triage --apply`
+[DESIGN §6.5](../../docs/concepts.md), `bajutsu triage --apply`

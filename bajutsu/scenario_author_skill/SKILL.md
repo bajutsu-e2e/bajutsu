@@ -17,14 +17,16 @@ orchestrates; it does not restate their rules. Read the reference you need, when
 
 | Reference | Read it for |
 |---|---|
-| `references/configuration.md` | the `targets.<name>` shape, "Onboarding a new target", and the identifier naming convention |
-| `references/scenarios.md` | the scenario file shape, steps, waits, and assertions |
-| `references/dsl-grammar.md` | the step grammar, form by form |
+| `references/onboarding.md` | the identifier naming convention, the `targets.<name>` entry, and the doctor score |
+| `references/config.md` | the config file layers and every `targets.<name>` key |
+| `references/scenario.md` | the scenario file shape and the pages for each step family |
+| `references/steps-input.md`, `references/steps-app-device.md`, `references/steps-data.md` | the step forms, family by family |
+| `references/control-flow.md`, `references/waits.md`, `references/assertions.md` | control flow, waits, and assertions |
 | `references/selectors.md` | the selector fields and their stability ladder |
-| `references/glossary.md` | any term the other four use without defining |
+| `references/glossary.md` | any term the other pages use without defining |
 
 Links inside the references point at Bajutsu's repository layout, so some do not resolve here. Look
-the named page up among the five instead.
+the named page up among these references instead.
 
 The authoritative shapes are those of the `bajutsu` installed in this project. Print them rather
 than guessing: `bajutsu schema` for a scenario file, `bajutsu config schema` for the config.
@@ -41,8 +43,8 @@ When the repository holds several apps, ask which one to target. Never draft for
 
 ## 2. Find the stable identifiers in source
 
-Search the source for the markers that become an element's `id` (see "Centralized regardless of
-backend" in `references/selectors.md`):
+Search the source for the markers that become an element's `id` (see "Resolution" in
+`references/selectors.md`):
 
 - **web**: `data-testid` attributes. A target can name other attributes in `driver.idAttributes`.
 - **ios**: `accessibilityIdentifier` assignments, in UIKit and in SwiftUI's
@@ -55,7 +57,7 @@ Record each identifier with the file and line it came from. An identifier built 
 
 ## 3. Draft the target and the scenarios
 
-Write `targets.<name>` per "Onboarding a new target" in `references/configuration.md`: the
+Write `targets.<name>` per "Add the target" in `references/onboarding.md` and `references/config.md`: the
 `platform`, the `subject` (`id`, or `url` for web), and `subject.idNamespaces` from the namespaces
 the identifiers actually use.
 
@@ -66,7 +68,7 @@ gesture, or a `css` selector. Wait on a concrete condition, never on time.
 When a goal needs an element that carries no identifier, **do not paper over the gap** with a
 label, an index, a coordinate, or a `css` selector. Report the gap instead: name the element, the
 source file and line where it is built, and the identifier to add, spelled per the identifier naming
-convention of `references/configuration.md` (`<namespace>.<element>`, lowercase). Leave the step
+convention of `references/onboarding.md` (`<namespace>.<element>`, lowercase). Leave the step
 out of the draft until the developer adds the identifier.
 
 ## 4. Check the draft, then report

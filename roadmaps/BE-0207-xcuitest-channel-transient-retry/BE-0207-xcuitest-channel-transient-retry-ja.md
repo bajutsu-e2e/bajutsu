@@ -124,8 +124,8 @@ XcuitestChannelError: runner channel GET /screenshot failed: timed out
 
 ## 参考
 
-- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/drivers/xcuitest.py) — `_http_transport`、`_SOCKET_TIMEOUT_SECONDS`、`_decode`、`TransportFn`
+- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest) — `_http_transport`、`_SOCKET_TIMEOUT_SECONDS`、`_decode`、`TransportFn`
 - [`demos/showcase/scenarios/gestures_multitouch.yaml`](../../demos/showcase/scenarios/gestures_multitouch.yaml) — ちらつきを表面化させるシナリオ
-- [`.github/workflows/e2e.yml`](../../.github/workflows/e2e.yml) — 本項目が安定させる `E2E (Simulator)` ゲート
+- `.github/workflows/e2e.yml` — 本項目が安定させる `E2E (Simulator)` ゲート
 - [BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend-ja.md) — このチャネルが属する XCUITest バックエンド
 - [BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit-ja.md) — 本項目が整合を保つ決定性監査の姿勢（トランスポートは許容し、判定は決して許容しない）

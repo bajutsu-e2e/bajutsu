@@ -39,7 +39,7 @@ XCUITest バックエンドは、画面の要素が1つも動いていない状�
 
 新しいスナップショットの唯一のきっかけは、`GET /elements` です。参照を使うステップでは、1回の `GET /elements`（`_resolve_handle` を経由）に続いて、1回の `POST /tap`（`_actuate` を経由）が送られます。ふつうのタイミングでは、探してから操作するまでのあいだに、世代は動きません。世代を動かすのは、余分な `GET /elements` です。
 
-余分な読み取りは、通信のやり直しの仕組みから生まれます。[`bajutsu/drivers/xcuitest.py`](../../bajutsu/drivers/xcuitest.py) の `_is_retry_eligible` は、すべての `GET` に対して真を返します（`return not delivered or method == "GET"`）。読み取りは何度実行しても同じ結果になり、BE-0207 が一瞬の通信のブレを吸収するために、この仕組みを入れたからです。`GET /elements` がクライアント側で時間切れに見えると、`_with_retry` が送り直します。
+余分な読み取りは、通信のやり直しの仕組みから生まれます。[`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest) の `_is_retry_eligible` は、すべての `GET` に対して真を返します（`return not delivered or method == "GET"`）。読み取りは何度実行しても同じ結果になり、BE-0207 が一瞬の通信のブレを吸収するために、この仕組みを入れたからです。`GET /elements` がクライアント側で時間切れに見えると、`_with_retry` が送り直します。
 
 大きな画面遷移の直後は、runner のメインスレッドが、落ち着きかけの画面の情報を取り直すのに忙しくなります。読み取りが遅くなり、ちょうど途切れたように見えます。2つの効果が重なって、古い参照が生まれます。
 
@@ -112,10 +112,10 @@ runner の HTTP ルータは、結果に対する今の3分岐をそのまま保
 
 同じチャネルの Python 側も、旧モデルを説明したままです。コードと一緒に動かす必要があります。BE-0113 が禁じるのは、ファイルをまたいだ食い違いです。
 
-- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/drivers/xcuitest.py) のモジュールの説明は、参照を「per-snapshot handle」と呼びます。そして、「探してから操作するまでに画面が取り直されると古くなりうる」と述べています。
-- [`bajutsu/drivers/xcuitest_live.py`](../../bajutsu/drivers/xcuitest_live.py) は、WebDriver の要素 id を、2箇所で runner の「per-snapshot handle」と呼んでいます。
+- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest) のモジュールの説明は、参照を「per-snapshot handle」と呼びます。そして、「探してから操作するまでに画面が取り直されると古くなりうる」と述べています。
+- [`bajutsu/drivers/xcuitest_live.py`](../../bajutsu/common/drivers/xcuitest_live) は、WebDriver の要素 id を、2箇所で runner の「per-snapshot handle」と呼んでいます。
 
-この3箇所を、同一性から導くモデルに合わせます。このモデルは、変わらない画面の取り直しをまたいで安定しています。[`DESIGN.md`](../../DESIGN.md) と [`docs/architecture.md`](../../docs/architecture.md) が runner の参照の古さの扱いを述べているなら、説明が実際の動きに合うように更新します。
+この3箇所を、同一性から導くモデルに合わせます。このモデルは、変わらない画面の取り直しをまたいで安定しています。[`DESIGN.md`](../../docs/concepts.md) と [`docs/architecture.md`](../../docs/internals/architecture.md) が runner の参照の古さの扱いを述べているなら、説明が実際の動きに合うように更新します。
 
 既知のフォローアップが2つあり、あえて範囲の外に置きます。
 
@@ -176,6 +176,6 @@ runner の HTTP ルータは、結果に対する今の3分岐をそのまま保
   本項目が変える唯一の面である `refreshSnapshot` と `lookup`
 - [`BajutsuKit/Sources/BajutsuRunner/Router.swift`](../../BajutsuKit/Sources/BajutsuRunner/Router.swift)：
   本項目がそのまま保つ、`lookup` の結果に対する3分岐
-- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/drivers/xcuitest.py)：探すことと操作することの部分
+- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest)：探すことと操作することの部分
   （`_resolve_handle`、`_actuate`）と、古い参照を生む相互作用の相手である何度実行しても同じ結果に
   なる読み取りのやり直し（`_is_retry_eligible`）

@@ -27,10 +27,10 @@
 **それぞれをさらに、アクセシビリティの 2 変種**、つまり識別子の有と無で出します。
 そのため、2 つのコードベースから、4 つのインストール可能なプロダクトになります。
 
-画面ごとの完全な契約は、[`demos/showcase/SPEC.md`](../../demos/showcase/SPEC.md)（[ja](../../demos/showcase/SPEC.ja.md)）にあります。
+画面ごとの完全な契約は、[`demos/showcase/SPEC.md`](../../demos/showcase/SPEC.md)（[ja](../../demos/showcase/SPEC.md)）にあります。
 本項目は、根拠とスコープを記録します。
 
-この群は、旧来の単一アプリ `sample` フィクスチャ（[`demos/features/app`](../../demos/features/app)）を置き換えます。
+この群は、旧来の単一アプリ `sample` フィクスチャ（`demos/features/app`）を置き換えます。
 `sample` は、1 つの SwiftUI アプリで機能面を示します。
 しかし、次の 2 つの軸は示せません。
 
@@ -57,9 +57,9 @@ showcase は、操作面のすべてを 1 つの一貫したアプリに収め�
 マップすべき本物のグラフがあるからです。
 
 **2. アクセシビリティの対比は、単なるフィクスチャではなく対照実験**。
-セレクタの安定性こそが、決定性のレバーです（[DESIGN §2](../../DESIGN.md)）。
+セレクタの安定性こそが、決定性のレバーです（[DESIGN §2](../../docs/concepts.md)）。
 id ベースのセレクタは一意に解決し、レイアウトやロケールの変化に耐えます。
-座標や label へのフォールバックは脆いものです（[DESIGN §5](../../DESIGN.md) の stability ladder）。
+座標や label へのフォールバックは脆いものです（[DESIGN §5](../../docs/concepts.md) の stability ladder）。
 
 `-a11y` ↔ `-noax` の双子は、この抽象的な主張を、具体的で測定可能なものにします。
 アプリもフローも同じで、違うのは識別子だけです。
@@ -73,13 +73,13 @@ id ベースのセレクタは一意に解決し、レイアウトやロケー�
 単一変種のフィクスチャには出せないデモです。
 
 **3. ツールキット軸が、要素ツリーの差を早期に捕まえる**。
-idb の要素ツリー正規化は既知のリスク領域で、特に SwiftUI 標準コントロールで顕著です（[DESIGN §11](../../DESIGN.md)、[BE-0006](../BE-0006-idb-element-tree-normalization/BE-0006-idb-element-tree-normalization-ja.md)）。
+idb の要素ツリー正規化は既知のリスク領域で、特に SwiftUI 標準コントロールで顕著です（[DESIGN §11](../../docs/concepts.md)、[BE-0006](../BE-0006-idb-element-tree-normalization/BE-0006-idb-element-tree-normalization-ja.md)）。
 UIKit の双子は、SwiftUI の双子と*同じ*識別子契約を露出します。
 そのため、*同じ*シナリオ集を両方で走らせ、2 つのツールキットの a11y ツリーがどこで食い違うかを表面化できます。
 フィクスチャが存在するだけで得られる、ドライバの回帰ネットです。
 
 **4. 将来機能を実践する安定した土台**。
-アプリ固有の差分は、すべて config に寄ります（[DESIGN §8](../../DESIGN.md)）。
+アプリ固有の差分は、すべて config に寄ります（[DESIGN §8](../../docs/concepts.md)）。
 そのため、showcase は新機能を試す自然な対象であり、毎回使い捨てアプリを作る必要がありません。
 次の機能は、すぐに使える代表的な被験体を持てます。
 
@@ -92,11 +92,11 @@ UIKit の双子は、SwiftUI の双子と*同じ*識別子契約を露出しま�
 この群は、すべてのプライム・ディレクティブ（[CLAUDE.md](../../AGENTS.md)）を尊重します。
 純粋にテスト*対象*と config とシナリオです。
 どのゲートにも LLM 呼び出しを**加えず**、ツールもドライバも実行系も**何も**変えません。
-群全体は、[DESIGN §7.1](../../DESIGN.md) のとおり、`apps.<name>` エントリでオンボーディングされます。
+群全体は、[DESIGN §7.1](../../docs/concepts.md) のとおり、`apps.<name>` エントリでオンボーディングされます。
 
 ## 詳細設計
 
-画面ごとの正式な契約は、[`demos/showcase/SPEC.md`](../../demos/showcase/SPEC.md)（[ja](../../demos/showcase/SPEC.ja.md)）にあります。
+画面ごとの正式な契約は、[`demos/showcase/SPEC.md`](../../demos/showcase/SPEC.md)（[ja](../../demos/showcase/SPEC.md)）にあります。
 契約は、識別子マップ、launch-env フック、deeplink、OS アラートの配置、`ACCESSIBLE` ビルドフラグを扱います。
 形は次のとおりです。
 
@@ -123,7 +123,7 @@ UIKit の双子は、SwiftUI の双子と*同じ*識別子契約を露出しま�
   そこでは、run の vision alert guard と `dismissAlerts` の典型フィクスチャになります。
   showcase 自身の [`permission.yaml`](../../demos/showcase/scenarios/permission.yaml) シナリオが、これを扱います。
 - **通信**は、`sample` アプリの BajutsuKit 連携をそのまま再利用します。
-  そのため、アプリ側を無改変のまま `network` 証跡と `mocks` が効きます（[DESIGN §3.2](../../DESIGN.md)）。
+  そのため、アプリ側を無改変のまま `network` 証跡と `mocks` が効きます（[DESIGN §3.2](../../docs/concepts.md)）。
 
 ### スコープと段階
 
@@ -164,9 +164,9 @@ UIKit の双子は、SwiftUI の双子と*同じ*識別子契約を露出しま�
 
 ## 参考
 
-- [`demos/showcase/SPEC.md`](../../demos/showcase/SPEC.md)（[ja](../../demos/showcase/SPEC.ja.md)）— 画面ごとの契約
-- [DESIGN §2 / §5 / §7.1 / §7.3 / §8 / §11](../../DESIGN.md) — 決定性、stability ladder、per-app オンボーディング、識別子命名、config、リスク
+- [`demos/showcase/SPEC.md`](../../demos/showcase/SPEC.md)（[ja](../../demos/showcase/SPEC.md)）— 画面ごとの契約
+- [DESIGN §2 / §5 / §7.1 / §7.3 / §8 / §11](../../docs/concepts.md) — 決定性、stability ladder、per-app オンボーディング、識別子命名、config、リスク
 - [BE-0038](../BE-0038-autonomous-crawl-exploration/BE-0038-autonomous-crawl-exploration-ja.md) — 自律 crawl 探索（本フィクスチャの先行き対象）
 - [BE-0024](../BE-0024-doctor-onboarding/BE-0024-doctor-onboarding-ja.md) — doctor / onboarding（本フィクスチャのカバレッジを消費）
 - [BE-0006](../BE-0006-idb-element-tree-normalization/BE-0006-idb-element-tree-normalization-ja.md) — idb 要素ツリー正規化（ツールキット軸が負荷をかける）
-- [`demos/features/app`](../../demos/features/app) — 本項目が置き換える `sample` フィクスチャ
+- `demos/features/app` — 本項目が置き換える `sample` フィクスチャ
