@@ -7,12 +7,20 @@ data the runner applies before the first step; nothing in it waits, branches, or
 
 from __future__ import annotations
 
+import re
 from typing import Literal
 from urllib.parse import urlsplit
 
 from pydantic import Field, field_validator
 
 from bajutsu.common.scenario.models._base import _Model
+
+_HOOK_TOKEN = re.compile(r"\$\{\s*hooks\.[^}]+\}")
+
+
+def holds_hook_token(path: str) -> bool:
+    """Whether *path* is built from a `${hooks.*}` token, so it resolves only after the commands."""
+    return _HOOK_TOKEN.search(path) is not None
 
 
 class WebCookie(_Model):
@@ -56,10 +64,11 @@ class WebContext(_Model):
     def _non_empty(cls, v: str | None) -> str | None:
         if v is not None and not v.strip():
             raise ValueError("storageState must name a file")
-        # The path is confined before any token is substituted, so a token could turn a confined
-        # path into one outside the suite. A token-built path waits for the scratch directories.
-        if v is not None and "${" in v:
-            raise ValueError("storageState cannot hold a ${...} token: it must be a literal path")
+        # A literal path is confined to the suite before any substitution, so only a `${hooks.*}`
+        # token is admitted: the path it builds is confined to the scratch directories after the
+        # command ran. Any other token could move a confined path outside the suite unchecked.
+        if v is not None and "${" in _HOOK_TOKEN.sub("", v):
+            raise ValueError("storageState cannot hold a ${...} token other than ${hooks.*}")
         return v
 
     def is_empty(self) -> bool:

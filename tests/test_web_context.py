@@ -361,11 +361,13 @@ def test_rebasing_a_web_target_without_a_storage_state_changes_nothing(tmp_path:
     assert ctx is not None and ctx.storage_state is None
 
 
-def test_a_storage_state_path_cannot_hold_a_token() -> None:
-    # A token substituted after the path was confined could point outside the suite, so a literal only.
-    with pytest.raises(ValidationError, match="literal path"):
-        WebContext(storageState="${hooks.auth.state}")
-    with pytest.raises(ValidationError, match="literal path"):
+def test_a_storage_state_path_holds_no_token_but_a_hooks_one() -> None:
+    # A literal path is confined before substitution, so only a hooks token, confined after, passes.
+    for path in ("${secrets.p}", "${hooks.auth.dir}/${row.name}.json", "${hooks.auth.dir"):
+        with pytest.raises(ValidationError, match="other than"):
+            WebContext(storageState=path)
+    with pytest.raises(ValidationError, match="other than"):
         _scenario("context: {storageState: '${secrets.p}'}")
-    with pytest.raises(ValueError, match="literal path"):
+    with pytest.raises(ValueError, match="other than"):
         _eff("{storageState: '${secrets.p}'}")
+    assert WebContext(storageState="${hooks.auth.state}").storage_state == "${hooks.auth.state}"

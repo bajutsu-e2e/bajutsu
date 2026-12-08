@@ -613,9 +613,30 @@ A value may name `${secrets.<name>}` or `${hooks.<name>.<key>}`. The runner subs
 setup commands finish and before the browser starts. The recorded scenario keeps the token. A token
 that names nothing the run provides fails the scenario before the first step.
 
-The `storageState` path is a literal: it cannot hold a `${...}` token. A relative path resolves against
-the directory of the config file. The resolved file must
-stay inside that directory. A reset context and a relaunched browser apply the same block again.
+A literal `storageState` path resolves against the directory of the config file. The file must stay
+inside that directory. A reset context and a relaunched browser apply the same block again.
+
+A command can also generate the state file. It writes the file into the directory that
+`BAJUTSU_SCRATCH_DIR` names, and reports the path through its output file:
+
+```yaml
+subject:
+  url: http://127.0.0.1:8787/
+  context:
+    storageState: "${hooks.login.statePath}"
+hooks:
+  beforeRun:
+    - name: login
+      cmd: "./scripts/sign-in.sh"   # writes $BAJUTSU_SCRATCH_DIR/state.json and statePath=...
+```
+
+A path built from a `${hooks.*}` token must resolve inside a scratch directory: the run's, or the
+scenario's. Any other result fails the scenario before the launch. The path accepts no other token.
+
+Before any device work, the load checks each `${hooks.*}` token of the block that a scenario ends up
+with. A token must name a `beforeRun` or `beforeScenario` entry the scenario can read. A target token
+that the scenario overrides does not count. The `record`, `crawl`, and `repl` commands run no
+`beforeScenario` entry, so a target they use reads a `beforeRun` entry instead.
 
 A scenario writes the same block under `preconditions.subject.context`. Cookies merge with the
 target's by `name`, `domain`, and `path`, and the scenario's entry wins. A scenario's `storageState`
@@ -1096,7 +1117,13 @@ Every later command in scope reads earlier outputs as environment variables. Eac
 |---|---|
 | `BAJUTSU_RUN_ID`, `BAJUTSU_RUN_DIR`, `BAJUTSU_TARGET` | every entry, under every command (`BAJUTSU_RUN_DIR` is unset under `sandbox`, where the run directory has no mount) |
 | `BAJUTSU_SCENARIO`, `BAJUTSU_SCENARIO_FILE`, `BAJUTSU_WORKER` | `beforeScenario` and `afterScenario` |
+| `BAJUTSU_SCRATCH_DIR` | every entry: the run's scratch directory for `beforeRun` and `afterRun`, the scenario's for `beforeScenario` and `afterScenario` |
 | `BAJUTSU_VERDICT` (`success` or `failure`) | `afterRun` and `afterScenario` |
+
+A scratch directory is a place for generated credentials. It sits under the system temporary
+directory, outside the suite and the run directory. The scenario's directory lasts for one scenario,
+and the run's lasts from before `beforeRun` to after `afterRun`. Bajutsu deletes both. A later run
+also deletes the directories that a killed run left behind.
 
 `BAJUTSU_WORKER` is the worker index under `run --workers`. A scenario's hooks run in the worker
 that runs the scenario itself. Parallel scenarios run their hooks in parallel. A script that
@@ -1149,8 +1176,10 @@ hooks:
   interface. The browser or the app on the worker then reaches the server at `127.0.0.1:<port>`.
 - **Files.** Bajutsu mounts the config's directory read-only, as the worker prepared it. The
   directory holding the output files is mounted writable instead. Bajutsu rewrites
-  `BAJUTSU_OUTPUT` to that file's path inside the container. `BAJUTSU_RUN_DIR` stays unset there:
-  the run directory has no mount.
+  `BAJUTSU_OUTPUT` to that file's path inside the container. The scratch directories are mounted
+  writable too, and `BAJUTSU_SCRATCH_DIR` names the path inside the container. A `storageState` path
+  under it maps back to the file outside. `BAJUTSU_RUN_DIR` stays unset there: the run directory has
+  no mount.
 
 A target whose hooks meet the `sandbox` mode needs that block. Without one the run fails before any
 device work, and the message names the block.

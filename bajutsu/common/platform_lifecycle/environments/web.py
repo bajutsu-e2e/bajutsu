@@ -226,11 +226,11 @@ class WebEnvironment:
 def _resolved_context(context: WebContext | None, base_dir: Path | None) -> WebContext | None:
     """The context block with its `storageState` made an absolute path inside the suite (BE-0529).
 
-    A target's path arrives absolute: `Effective.rebased` resolved and confined it with every other
-    path field. A scenario's path arrives relative, since the scenario schema refuses an absolute one,
-    and resolves against the config's directory here; its real path must stay inside that directory.
-    The schema also refuses a `${...}` token in the path, so substitution can never change where
-    either kind points after the check.
+    A target's literal path arrives absolute: `Effective.rebased` resolved and confined it with every
+    other path field. A scenario's literal path arrives relative, since the scenario schema refuses an
+    absolute one, and resolves against the config's directory here; its real path must stay inside
+    that directory. A `${hooks.*}`-built path arrives absolute too, confined to the scratch
+    directories by the runner (`resolve_state_path`); the schema refuses every other token.
     A missing file fails before the browser starts, naming the field and not the file's contents.
     """
     if context is None or context.storage_state is None:

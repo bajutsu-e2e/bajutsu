@@ -28,6 +28,7 @@ from bajutsu.cli._shared import (
     _select_actuator_or_exit,
     _start_hooks_or_exit,
     _warn_onscreen_secrets,
+    _with_context_hooks_or_exit,
     _with_headed,
     _with_worker_device,
     resolve_system_alert_handling_flag,
@@ -257,15 +258,17 @@ def record(
     # `services.server`, so a web target's own host is serving before the browser opens. The
     # matching `afterRun` runs when this command exits (atexit).
     hook_run_id = new_run_id("record-")
-    _start_hooks_or_exit(
+    session = _start_hooks_or_exit(
         eff,
         run_id=hook_run_id,
         runs_dir=runs_root(),
         run_dir=runs_root() / hook_run_id,
         teardown_at_exit=True,
+        scenarioless=True,
         actuator=actuator,
         udid_spec=udid,
     )
+    eff = _with_context_hooks_or_exit(eff, session)
 
     # Narrate the otherwise-silent device work (reinstall + boot + launch) so the watcher
     # knows what's happening before the agent takes over. Progress goes to stderr, like the

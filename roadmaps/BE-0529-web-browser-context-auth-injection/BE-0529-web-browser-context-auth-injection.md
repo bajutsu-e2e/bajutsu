@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0529") |
-| Implementing PR | [#2782](https://github.com/bajutsu-e2e/bajutsu/pull/2782) (spike, schema, context wiring), [#2804](https://github.com/bajutsu-e2e/bajutsu/pull/2804) (evidence, demo, docs) |
+| Implementing PR | [#2782](https://github.com/bajutsu-e2e/bajutsu/pull/2782) (spike, schema, context wiring), [#2804](https://github.com/bajutsu-e2e/bajutsu/pull/2804) (evidence, demo, docs), [#2818](https://github.com/bajutsu-e2e/bajutsu/pull/2818) (scratch directories, token check) |
 | Topic | Platform support |
 | Related | [BE-0031](../BE-0031-data-driven-scenarios/BE-0031-data-driven-scenarios.md), [BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md), [BE-0076](../BE-0076-web-cross-browser-engines/BE-0076-web-cross-browser-engines.md), [BE-0130](../BE-0130-default-network-secret-redaction/BE-0130-default-network-secret-redaction.md), [BE-0174](../BE-0174-scenario-ref-path-containment/BE-0174-scenario-ref-path-containment.md), [BE-0228](../BE-0228-web-device-mode-emulation/BE-0228-web-device-mode-emulation.md), [BE-0452](../BE-0452-target-config-restructure/BE-0452-target-config-restructure.md), [BE-0464](../BE-0464-web-navigate-step/BE-0464-web-navigate-step.md), [BE-0468](../BE-0468-runson-family-and-any-of/BE-0468-runson-family-and-any-of.md), [BE-0469](../BE-0469-runson-destination-blocks/BE-0469-runson-destination-blocks.md), [BE-0470](../BE-0470-subject-group-rename/BE-0470-subject-group-rename.md), [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md), [BE-0501](../BE-0501-scenario-command-hooks/BE-0501-scenario-command-hooks.md) |
 <!-- /BE-METADATA -->
@@ -341,10 +341,9 @@ one line. The default thus favors the safe side.
   A Service Worker's request passes the handler but never reaches the collector.
 - [x] Schema and merge rules for `subject.context` (`cookies` and `storageState`).
   The runner substitutes its tokens before the lease.
-  The static `${hooks.*}` check and the scratch directories stay out of this slice.
-  A token that names nothing fails at the driver.
+  A later slice added the static `${hooks.*}` check and the scratch directories.
 - [x] Context wiring: `storage_state` and `add_cookies`, applied again on `reset_context` and `relaunch`.
-  A `storageState` path stays inside the suite root.
+  A literal `storageState` path stays inside the suite root. A `${hooks.*}`-built one stays inside a scratch directory.
 - [x] ~~Scoped header handler with manual redirect following, and the mock handler's switch to
   `fallback()`~~
   - In the spike, a fulfilled redirect skipped the handler. A streaming response broke.
@@ -369,6 +368,8 @@ Log:
   parts of the design did not ship: a `storageState` path built from a `${hooks.*}` token (with its
   scratch directories), and the load-time check of the block's `${hooks.*}` tokens.
   [#2805](https://github.com/bajutsu-e2e/bajutsu/issues/2805) tracks both.
+- [#2818](https://github.com/bajutsu-e2e/bajutsu/pull/2818) — A `storageState` path can come from a `${hooks.*}` token. Commands receive
+  `BAJUTSU_SCRATCH_DIR`, and the load checks the tokens of each merged block.
 
 ## References
 
