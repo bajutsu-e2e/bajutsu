@@ -158,13 +158,17 @@ def test_a_plain_sleep_holds_a_paused_request_and_the_pumping_clock_does_not(
 
         # The fetch starts after `evaluate` has returned, inside the sleep: started within it, the
         # pause event can reach the driver before the call's own reply and be continued there.
-        late = start.replace("fetch(", "setTimeout(() => fetch(", 1).replace(
+        late = start.replace(
+            "fetch(", "setTimeout(() => { window.started = performance.now(); fetch(", 1
+        ).replace(
             ".then(() => window.done = performance.now());",
-            ".then(() => window.done = performance.now()), 100);",
+            ".then(() => window.done = performance.now()); }, 100);",
         )
         page.evaluate(late % (app.url + "/echo?held"))
         time.sleep(0.6)  # no Playwright call runs: the paused request is not continued
         assert not app.saw("/echo?held")
+        # The hold above only means something if the request really was in flight by then.
+        assert page.evaluate("window.started !== undefined")
         page.wait_for_function("window.done !== undefined")
 
         class _Real:
