@@ -391,6 +391,7 @@ iOS 側の対になるジョブ `pool (xcuitest)` は、Simulator を 2 台起�
   - actuator を複数持つプラットフォームであれば、**シナリオごと**にコスト順で解決します（BE-0240）。iOS が単一 actuator になった今、どのプラットフォームもコスト順と安定度順が食い違いません。
 - **XCUITest バックエンド**（`common/drivers/xcuitest`）は、iOS の唯一の actuator です（BE-0290）。実機上に常駐する runner（`BajutsuKit`）を loopback HTTP 経由で駆動します。
   - runner は、semantic（identifier）tap、ネイティブの条件待ち、`pinch`/`rotate` の multi-touch ジェスチャを提供します。テキスト選択は、ドライバがその tap を組み合わせ、システムの編集メニューから行います（BE-0493）。
+  - Simulator は、XCUITest が配送済みと報告するタッチを破棄することがあります。環境は runner と並行して Simulator のログを読み（`touch_monitor.py`）、ドライバは落ちたタップを送り直すか、原因を示してステップを失敗させます（[BE-0462](../../roadmaps/BE-0462-ios-dropped-touch-retry/BE-0462-ios-dropped-touch-retry-ja.md)）。
   - runner は XCTest のオートメーションスナップショットを読み取ります。このスナップショットはグループコンテナの内側まで降りるので、座標系 backend と違って完全に展開された要素ツリーを描き出します。
   - 汎用の runner（`XCUIApplication(bundleIdentifier:)`）は、アプリ側の統合なしに任意のアプリを bundle id で駆動します。Xcode の `xcodebuild` を必要とします（BE-0019）。
   - Simulator を対象にした target は、runner の設定を必要としません。`driver.runner.testRunner` と `driver.runner.build` のどちらも指定しないときは、wheel にパッケージデータとして同梱された Simulator 用 runner に解決します。初回利用時に、コンテンツハッシュ鍵の書き込み可能なキャッシュへ展開します。明示的な `testRunner` や `build` は、この既定より優先します（BE-0292）。

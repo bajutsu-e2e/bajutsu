@@ -141,7 +141,10 @@ def _run_backend(results: list[RunResult]) -> str:
 # v26 (BE-0529): a scenario carries "injected_contexts" — per web target, the names of the cookies
 #   its context block injected and whether a storage-state file seeded it, never a value. Absent on
 #   an older run, which a reader treats as nothing injected.
-SCHEMA_VERSION = 26
+# v27 (BE-0462): an actuation may carry "delivery" — whether its touch reached the app, from the iOS
+#   Simulator's log — and an alert record "unconfirmed", when every touch made for it was dropped.
+#   Absent on every older run, which a reader treats as unchecked.
+SCHEMA_VERSION = 27
 
 REDACTION_RULES_KEY = "redactionRules"
 

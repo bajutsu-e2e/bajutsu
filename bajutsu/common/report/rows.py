@@ -279,7 +279,7 @@ def _step_run_row(
 
 def _alert_rows(alerts: list[AlertEvent]) -> list[dict[str, Any]]:
     """One display row per dismissed prompt, including its kind (an alert vs. a notification banner)."""
-    return [{"label": a.label, "kind": a.kind} for a in alerts]
+    return [{"label": a.label, "kind": a.kind, "unconfirmed": a.unconfirmed} for a in alerts]
 
 
 def _actuation_rows(
@@ -331,6 +331,8 @@ def _actuation_rows(
                 # Why this element rather than the one the selector named. Empty on the ordinary
                 # path, so a reader sees the token only where a driver really substituted.
                 "substitution": a.substitution or "",
+                # Only the verdicts a reader must act on: a delivered touch is the ordinary case.
+                "delivery": a.delivery if a.delivery in ("dropped", "unverified") else "",
                 "lag": (
                     f"+{max(0.0, a.at - started_at):.2f}s"
                     if a.at is not None and started_at is not None

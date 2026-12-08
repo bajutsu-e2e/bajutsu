@@ -24,6 +24,8 @@ from bajutsu.common.config.preconditions import ResolvedPreconditions
 from bajutsu.common.devices import os as device_os
 from bajutsu.common.devices.os import DeviceOS
 from bajutsu.common.drivers import base
+from bajutsu.common.drivers.xcuitest.touch_monitor import TouchMonitor, stream_command
+from bajutsu.common.drivers.xcuitest.touch_monitor_error import TouchMonitorError
 from bajutsu.common.drivers.xcuitest.xcuitest_route_missing_error import XcuitestRouteMissingError
 from bajutsu.common.drivers.zorder import ZOrderResponder, ZOrderSource
 from bajutsu.common.orchestrator import DeviceControl, RelaunchFn
@@ -253,6 +255,9 @@ class XcuitestEnvironment(_DeviceEnvironment):
         # The in-app `nativeZ` responder client for the launch this environment last started
         # (BE-0355); None until a `start` sees a port in its launch env.
         self._zorder: ZOrderSource | None = None
+        # The log stream that judges the current Simulator runner's touches (BE-0462). One per
+        # runner, so a reboot between runners never leaves a dead stream behind.
+        self._touch_monitor: TouchMonitor | None = None
         # What the last observed mid-run crash captured, for the failed scenario's own evidence
         # directory (BE-0421): the runner log's tail, read eagerly at the moment of the crash, and the
         # criteria that identify the crashed process's macOS crash report, frozen at that same moment.
@@ -507,6 +512,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
         spawned = _spawn_cold_with_retry(
             spawn, timeout=_runner_startup_timeout(), recover=_no_recovery, attempts=1
         )
+        self._await_touch_monitor()
         self._cold_spawned_before = True
         # Warm reuse terminates and relaunches the app, so an attached runner is never offered to it.
         self._reusable = False
@@ -599,6 +605,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
             if device_type == "device" or self._provision.boot_ready
             else recover,
         )
+        self._await_touch_monitor()
         # A later cold spawn on this same instance is an in-place respawn, so tighten its ceiling too.
         self._cold_spawned_before = True
         # Only the Simulator runner is kept warm; a real-device runner is torn down per lease.
@@ -944,6 +951,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
             # The retry loop discards only an attempt that spawned; one that failed before then
             # would otherwise leave the bridge's listener and accept thread running.
             self._close_forwarder()
+            self._stop_touch_monitor()
             raise
 
     def _spawn_on_port(
@@ -973,6 +981,8 @@ class XcuitestEnvironment(_DeviceEnvironment):
         # the marker (BE-0354).
         self._run_ended = _run_ended_probe(self._runner_log)
         bundle = self._result_bundle_path()
+        # Started before the runner, so the stream already listens when the runner announces itself.
+        self._start_touch_monitor(device_type)
         try:
             proc = subprocess.Popen(
                 [  # noqa: S607 — xcodebuild resolved on PATH; requires Xcode
@@ -1046,6 +1056,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
             is_real_device=self._is_real_device,
             zorder=self._zorder,
             url_schemes=self._url_schemes,
+            touch_monitor=self._touch_monitor,
         )
         # `log_tail` / `discard` reach live environment state (`self._runner_log` / `self._runner_proc`);
         # they are valid only until the next `spawn()` overwrites it, which the strictly sequential
@@ -1060,6 +1071,43 @@ class XcuitestEnvironment(_DeviceEnvironment):
             discard=lambda: self._discard_runner(warn_on_crash=False, keep_log=True),
             run_ended=self._run_ended,
         )
+
+    def _start_touch_monitor(self, device_type: str) -> None:
+        """Stream the Simulator's log for the runner about to spawn (BE-0462).
+
+        A real device gets none: its unified log does not reach the host the same way.
+
+        Raises:
+            DeviceError: The stream could not be started.
+        """
+        self._stop_touch_monitor()
+        if device_type == "device":
+            return
+        monitor = TouchMonitor(stream_command(self._udid))
+        try:
+            monitor.start()
+        except TouchMonitorError as exc:
+            raise simctl.DeviceError(f"Simulator {self._udid}: {exc}") from exc
+        self._touch_monitor = monitor
+
+    def _await_touch_monitor(self) -> None:
+        """Fail a runner whose startup marker the monitor never saw, rather than run unprotected.
+
+        Raises:
+            DeviceError: The marker did not arrive; the runner is discarded first.
+        """
+        if self._touch_monitor is None:
+            return
+        try:
+            self._touch_monitor.await_serving()
+        except TouchMonitorError as exc:
+            self._discard_runner(warn_on_crash=False, keep_log=True)
+            raise simctl.DeviceError(f"Simulator {self._udid}: {exc}") from exc
+
+    def _stop_touch_monitor(self) -> None:
+        if self._touch_monitor is not None:
+            self._touch_monitor.stop()
+            self._touch_monitor = None
 
     def _runner_channel_port(self, device_type: str) -> int:
         """The port the runner binds and the driver dials, bridged to the device when it is real.
@@ -1400,6 +1448,8 @@ class XcuitestEnvironment(_DeviceEnvironment):
         """
         if self._runner_proc is None or self._runner_proc.poll() is not None:
             return None
+        if self._touch_monitor is not None and not self._touch_monitor.alive:
+            return None  # a runner nothing can judge is respawned with a fresh stream (BE-0462)
         from bajutsu.common.drivers.xcuitest import XcuitestChannelError
 
         driver = backends.make_driver(
@@ -1412,6 +1462,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
             is_real_device=self._is_real_device,
             zorder=self._zorder,
             url_schemes=self._url_schemes,
+            touch_monitor=self._touch_monitor,
         )
         try:
             cast(base.BackendLifecycle, driver).await_ready(timeout=_WARM_HEALTH_TIMEOUT)
@@ -1655,6 +1706,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
             # The `nativeZ` responder lives in the lease's own app, never in a member's.
             zorder=None,
             url_schemes=self._url_schemes,
+            touch_monitor=self._touch_monitor,
         )
         _bind_member(driver, ios.bundle_id, group)
         self._member_drivers[ios.bundle_id] = driver
@@ -2045,6 +2097,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
                 self._patched_runner = None
             self._reusable = False
             self._close_forwarder()
+            self._stop_touch_monitor()
 
     def _zorder_channel(
         self, client: ZOrderResponder | None, device_type: str

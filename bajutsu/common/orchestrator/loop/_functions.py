@@ -808,6 +808,7 @@ def _run_step_body(
         base.SelectorError,
         base.ElementNotTappable,
         base.NotificationBannerBlocking,
+        base.TouchNotDelivered,
         base.UnsupportedAction,
         NotImplementedError,
     ) as e:
@@ -1587,7 +1588,7 @@ def _clear_notification_banner(driver: base.Driver, clock: Clock) -> AlertEvent 
     frm, to = points
     try:
         driver.swipe(frm, to)
-    except base.NotificationBannerBlocking as exc:
+    except (base.NotificationBannerBlocking, base.TouchNotDelivered) as exc:
         # A backend that guards its own gestures (BE-0496) can refuse this flick if the banner moved
         # between the reads. The sweep protects a screenshot, so it logs and leaves the banner rather
         # than unwinding the whole run.

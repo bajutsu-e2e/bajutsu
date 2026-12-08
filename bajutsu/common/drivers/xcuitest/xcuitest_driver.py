@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import base64
 import json
+import logging
 import time
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, cast
 from urllib.parse import urlsplit
@@ -32,11 +34,13 @@ from ._functions import (
 )
 from ._health_wait import _HealthWait
 from ._reply import _Reply
-from ._shared import _OK, _TIPKIT_DISMISS_REGION, TransportFn, UrlSchemeSource
+from ._shared import _OK, _TIPKIT_DISMISS_REGION, TouchVerdictSource, TransportFn, UrlSchemeSource
 from .paste_menu import COPY_MENU_LABELS, PASTE_MENU_LABELS, SELECT_ALL_MENU_LABELS
 from .runner_target import RunnerTarget
 from .xcuitest_channel_error import XcuitestChannelError
 from .xcuitest_route_missing_error import XcuitestRouteMissingError
+
+_logger = logging.getLogger(__name__)
 
 # Every status `/systemAlert/resolve` answers with (BE-0461 Unit 3).
 _RESOLVE_STATUSES = frozenset({"answered", "changed", "absent", "unidentified", "pending"})
@@ -56,6 +60,12 @@ _NOT_FOREGROUND = "not-foreground"
 # `reason`; and the system predates `open(_:)` (iOS 16.4).
 _NOT_OPENED = "not-opened"
 _UNSUPPORTED = "unsupported"
+
+# A dropped touch is sent again at most twice (BE-0462).
+_MAX_REISSUES = 2
+# The discrete touches. A drag or a two-finger gesture may have travelled before its drop, so
+# sending it again would add to that travel (BE-0462).
+_REISSUABLE_PATHS = frozenset({"/tap", "/systemAlert/tap"})
 
 # Bounded re-resolution retry for a STALE actuation handle (BE-0289), held separate from BE-0207's
 # transport retry above even though it starts at the same values: the two loops bound different
@@ -163,6 +173,7 @@ class XcuitestDriver:
         is_real_device: bool = False,
         zorder: ZOrderSource | None = None,
         url_schemes: UrlSchemeSource | None = None,
+        touch_monitor: TouchVerdictSource | None = None,
     ) -> None:
         # Whether this drives a real iPhone rather than a Simulator (`runsOn.ios.kind: device`).
         # Read only by `app_crash_signal`, which scopes itself out on one: a real device jetsam-kills
@@ -175,6 +186,9 @@ class XcuitestDriver:
         # to read. Set per construction, not per lease, so it follows a mid-run device replacement
         # instead of going stale.
         self.device_os = device_os
+        # Judges whether each synthesized touch reached the app (BE-0462); None on a real device,
+        # whose log does not reach the host the same way.
+        self._touch_monitor = touch_monitor
         if transport is not None:
             # A test fake serves both roles: it has no BE-0207 retry to distinguish away.
             self._transport = transport
@@ -447,7 +461,9 @@ class XcuitestDriver:
         # (BE-0289). Zero/many matches raise ElementNotFound / AmbiguousSelector out of
         # `_resolve_handle` and fail immediately, spending no further attempts.
         request: dict[str, Any] = dict(body)
-        for attempt in range(1, _STALE_MAX_ATTEMPTS + 1):
+        attempt = 1
+        drops = 0
+        while True:
             # Recorded per attempt, before the transport answers: a step that failed to actuate still
             # shows what it aimed at, and a stale-retried gesture shows both the element that went
             # stale and the one that was finally actuated. `points` stays empty — the runner picks the
@@ -470,7 +486,11 @@ class XcuitestDriver:
             # does not leave several identical records with nothing saying which one landed.
             self._actuations.settle(reply.status == _OK)
             if reply.status == _OK:
-                return
+                if not self._dropped(reply):
+                    return
+                drops += 1
+                self._raise_unless_reissuable(path, drops, request)
+                continue
             if reply.status == _STALE:
                 if attempt == _STALE_MAX_ATTEMPTS:
                     raise base.ElementNotFound(f"element vanished (stale handle): {sel!r}")
@@ -481,6 +501,7 @@ class XcuitestDriver:
                     # stale in a row is different — the same re-query just failed to catch up once
                     # already — so backoff still applies from here on.
                     self._sleep(_STALE_BACKOFF_BASE_SECONDS * 2 ** (attempt - 1))
+                attempt += 1
                 request["handle"], element = self._resolve_handle(sel)
                 continue
             if reply.status == _NOT_FOUND:
@@ -504,6 +525,70 @@ class XcuitestDriver:
             raise XcuitestChannelError(
                 f"runner error actuating {path} (status={reply.status}): {sel!r}"
             )
+
+    def _post_touch(self, path: str, body: Mapping[str, Any], *, record: Actuation) -> _Reply:
+        """POST a request that synthesizes a touch, re-issuing one the Simulator dropped (BE-0462).
+
+        *record* is the actuation logged once per send, so a re-issue shows beside the drop that
+        caused it. A reply that is not `ok` comes back for the caller to read.
+
+        Raises:
+            TouchNotDelivered: The touch was dropped and may not, or may no longer, be re-issued.
+        """
+        drops = 0
+        while True:
+            # The log stamps the send instant on its own copy, so each send gets its own.
+            self._actuations.record(record)
+            reply = self._transport("POST", path, body)
+            if reply.status != _OK or not self._dropped(reply):
+                return reply
+            drops += 1
+            self._raise_unless_reissuable(path, drops, body)
+
+    def _dropped(self, reply: _Reply) -> bool:
+        """Whether the monitor saw this reply's touch dropped, noting the verdict on its record."""
+        if self._touch_monitor is None or reply.synthesis_id is None:
+            return False
+        verdict = self._touch_monitor.verdict(reply.synthesis_id)
+        self._actuations.judge(verdict)
+        return verdict == "dropped"
+
+    def _raise_unless_reissuable(self, path: str, drops: int, body: Mapping[str, Any]) -> None:
+        # The verdict covers a double tap's whole window, so one of its two taps may already have
+        # reached the app, and sending it again would act once more (BE-0462).
+        multi_tap = int(body.get("taps", 1) or 1) > 1
+        if path in _REISSUABLE_PATHS and not multi_tap and drops <= _MAX_REISSUES:
+            _logger.warning("the Simulator dropped the touch of %s; sending it again", path)
+            return
+        if multi_tap:
+            sent = "and a double tap is not sent twice"
+        elif path in _REISSUABLE_PATHS:
+            sent = f"{drops} times in a row"
+        else:
+            sent = "and a continuous gesture is not sent twice"
+        raise base.TouchNotDelivered(
+            f"the iOS Simulator dropped this touch ({path}) {sent}: backboardd discarded it before "
+            "the app received it (BE-0462)"
+        )
+
+    def _confirm(self, drained: base.DrainedInterruptions) -> base.DrainedInterruptions:
+        """Mark each answer whose every touch was dropped, so the run never claims it (BE-0462)."""
+        monitor = self._touch_monitor
+        if monitor is None:
+            return drained
+
+        def lost(ids: list[str]) -> bool:
+            return bool(ids) and all(monitor.verdict(i) == "dropped" for i in ids)
+
+        return replace(
+            drained,
+            unconfirmed_taps=frozenset(
+                i for i in range(len(drained.tapped)) if lost(drained.tapped_ids_of(i))
+            ),
+            unconfirmed_banners=frozenset(
+                i for i in range(len(drained.banners)) if lost(drained.banner_ids_of(i))
+            ),
+        )
 
     # --- Driver Protocol ---
 
@@ -711,8 +796,8 @@ class XcuitestDriver:
 
     def tap_point(self, p: base.Point) -> None:
         # A raw coordinate tap (system alerts and the like), the one path with no element/handle.
-        self._actuations.record(Actuation(gesture="tap", via="coordinate", unit=_UNIT, points=(p,)))
-        reply = self._transport("POST", "/tap", {"point": [p[0], p[1]]})
+        record = Actuation(gesture="tap", via="coordinate", unit=_UNIT, points=(p,))
+        reply = self._post_touch("/tap", {"point": [p[0], p[1]]}, record=record)
         if reply.status != _OK:
             raise XcuitestChannelError(f"coordinate tap failed ({reply.status}) at {p}")
 
@@ -737,10 +822,9 @@ class XcuitestDriver:
         )
 
     def swipe(self, frm: base.Point, to: base.Point) -> None:
-        self._actuations.record(
-            Actuation(gesture="swipe", via="coordinate", unit=_UNIT, points=(frm, to))
-        )
-        reply = self._transport("POST", "/swipe", {"from": [frm[0], frm[1]], "to": [to[0], to[1]]})
+        record = Actuation(gesture="swipe", via="coordinate", unit=_UNIT, points=(frm, to))
+        body = {"from": [frm[0], frm[1]], "to": [to[0], to[1]]}
+        reply = self._post_touch("/swipe", body, record=record)
         if reply.status != _OK:
             raise XcuitestChannelError(f"swipe failed ({reply.status})")
 
@@ -761,10 +845,9 @@ class XcuitestDriver:
         # before lifting, so the scroll view settles where the gesture left it rather than flinging
         # past the target — the contract the `scroll` action's bounded re-query loop relies on. A
         # plain `/swipe` lifts with residual velocity, so iOS carries the content onward.
-        self._actuations.record(
-            Actuation(gesture="scroll", via="coordinate", unit=_UNIT, points=(frm, to))
-        )
-        reply = self._transport("POST", "/scroll", {"from": [frm[0], frm[1]], "to": [to[0], to[1]]})
+        record = Actuation(gesture="scroll", via="coordinate", unit=_UNIT, points=(frm, to))
+        body = {"from": [frm[0], frm[1]], "to": [to[0], to[1]]}
+        reply = self._post_touch("/scroll", body, record=record)
         if reply.status != _OK:
             raise XcuitestChannelError(f"scroll failed ({reply.status})")
 
@@ -833,17 +916,15 @@ class XcuitestDriver:
             sel: base.Selector = {"id": "PXGGridLayout-Info", "index": i}
             el = self._resolve_grid_cell(sel, timeout=timeout)
             p = base.frame_center(el["frame"])
-            self._actuations.record(
-                Actuation(
-                    gesture="tap",
-                    via="coordinate",
-                    unit=_UNIT,
-                    points=(p,),
-                    frame=el["frame"],
-                    target=el["identifier"],
-                )
+            record = Actuation(
+                gesture="tap",
+                via="coordinate",
+                unit=_UNIT,
+                points=(p,),
+                frame=el["frame"],
+                target=el["identifier"],
             )
-            reply = self._transport("POST", "/tap", {"point": [p[0], p[1]]})
+            reply = self._post_touch("/tap", {"point": [p[0], p[1]]}, record=record)
             if reply.status != _OK:
                 raise base.ElementNotFound(
                     f"coordinate tap failed (status={reply.status}) at {p} for {sel!r}"
@@ -934,12 +1015,10 @@ class XcuitestDriver:
                 f"{len(candidates)} non-Cancel candidate(s) in the navigation bar"
             )
         el = candidates[0]
-        self._actuations.record(
-            Actuation(
-                gesture="tap", via="handle", unit=_UNIT, frame=el["frame"], target=el["identifier"]
-            )
+        record = Actuation(
+            gesture="tap", via="handle", unit=_UNIT, frame=el["frame"], target=el["identifier"]
         )
-        reply = self._transport("POST", "/tap", {"handle": handles[id(el)]})
+        reply = self._post_touch("/tap", {"handle": handles[id(el)]}, record=record)
         if reply.status != _OK:
             raise base.ElementNotFound(
                 f"the picker's confirm control vanished before tap (status={reply.status})"
@@ -966,16 +1045,14 @@ class XcuitestDriver:
         # Handle-based like every other actuation here, and out of the app's own coordinate space, so
         # no point. `target` is usually unset: a SpringBoard button is addressed by visible label and
         # generally carries no identifier, and the label is a redaction risk the record won't take.
-        self._actuations.record(
-            Actuation(
-                gesture="systemAlert",
-                via="handle",
-                unit=_UNIT,
-                frame=el["frame"],
-                target=el["identifier"],
-            )
+        record = Actuation(
+            gesture="systemAlert",
+            via="handle",
+            unit=_UNIT,
+            frame=el["frame"],
+            target=el["identifier"],
         )
-        reply = self._transport("POST", "/systemAlert/tap", {"handle": handles[id(el)]})
+        reply = self._post_touch("/systemAlert/tap", {"handle": handles[id(el)]}, record=record)
         if reply.status != _OK:
             # The alert vanished between query and tap (dismissed itself, or the button moved off).
             raise base.ElementNotFound(
@@ -1108,18 +1185,19 @@ class XcuitestDriver:
         """
         carry = self._drain_carry
         carried = carry.drained
-        if carry.is_current:
-            carry.is_current = False
-            carry.drained = base.DrainedInterruptions.empty()
-            return carried
-        # Cleared only once the wire has answered *and* its fold parsed: a drain that raises must
-        # leave the carry intact, or whatever it held (a genuinely tapped/declined label the fold
-        # already captured) is gone from the driver with nothing left to recover it from — exactly
-        # on the failure path where the eventual report needs it most.
-        reply = self._transport("POST", "/interruptionPolicy/drain", {})
-        fresh = _parse_drain_fold(reply.raw)
+        # Cleared only once the wire has answered, its fold parsed *and* the monitor judged it (a
+        # dead log stream raises there): a drain that raises must leave the carry intact, or whatever
+        # it held (a genuinely tapped/declined label the fold already captured) is gone from the
+        # driver with nothing left to recover it from — exactly on the failure path where the
+        # eventual report needs it most.
+        if not carry.is_current:
+            reply = self._transport("POST", "/interruptionPolicy/drain", {})
+            # Kept on the carry before judging, because the runner has already forgotten it.
+            carry.drained = carried.merged_with(_parse_drain_fold(reply.raw))
+        confirmed = self._confirm(carry.drained)
+        carry.is_current = False
         carry.drained = base.DrainedInterruptions.empty()
-        return carried.merged_with(fresh)
+        return confirmed
 
     def dismiss_blocking_tip(self, tree: list[base.Element] | None = None) -> bool:
         """Dismiss a showing TipKit tip via its dismiss region; False when no tip is up.

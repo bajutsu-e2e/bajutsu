@@ -194,6 +194,7 @@ def _decode(path: str, status_code: int, body: bytes) -> _Reply:
         app_state=str(app_state) if app_state is not None else None,
         reason=str(reason) if reason is not None else None,
         protocol=protocol if type(protocol) is int else None,
+        synthesis_id=str(sid) if (sid := data.get("synthesisId")) else None,
         raw=body,
     )
 
@@ -249,7 +250,14 @@ def _drain_fold(body: dict[str, Any]) -> base.DrainedInterruptions:
             else []
         ),
         gave_up=_gave_up_list(body.get("gaveUp")),
+        tapped_synthesis_ids=_id_groups(body.get("tappedSynthesisIds")),
+        banner_synthesis_ids=_id_groups(body.get("bannerSynthesisIds")),
     )
+
+
+def _id_groups(value: object) -> list[list[str]]:
+    """A reply's per-record synthesis id lists (BE-0462), empty from a runner predating them."""
+    return [_string_list(group) for group in value] if isinstance(value, list) else []
 
 
 def _surface(value: str) -> Literal["native", "inTree"]:

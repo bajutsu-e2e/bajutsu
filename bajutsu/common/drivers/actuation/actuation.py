@@ -49,6 +49,9 @@ class Actuation:
             because the recording only changes once the action lands, which on a backend that reads
             the tree first is seconds after the step began. `None` on every run recorded before it
             existed.
+        delivery: Whether the touch reached the app, from the iOS Simulator's own log (BE-0462):
+            `delivered`, `dropped`, or `unverified`. `None` on a backend or an action that does not
+            check, and on every older run.
     """
 
     gesture: str
@@ -65,3 +68,4 @@ class Actuation:
     count: int | None = None
     substitution: str | None = None
     at: float | None = None
+    delivery: str | None = None
