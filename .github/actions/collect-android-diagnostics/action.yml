@@ -1,6 +1,6 @@
 name: Collect Android host diagnostics
 description: >-
-  Sample the Linux runner's own load for the whole of an android-e2e.yml job (BE-0367 Layer 3). A
+  Sample the Linux runner's own load for the whole of an android-e2e.yml or android-e2e-signals.yml job (BE-0367 Layer 3). A
   `start` phase before the job's emulator step launches a background sampler; a `collect` phase after
   it stops the sampler. It reads only the *host* — never the device — which is what lets it be a
   composite action at all: the emulator lives only inside the `reactivecircus/android-emulator-runner`

@@ -291,7 +291,7 @@ backend をこのスイートに加えるには、`ConformanceHarness`（画面�
 - `FakeDriver` は、高速な Linux ゲート（`make check`）で走ります。
 - Playwright は、web CI ジョブで走ります。
 - XCUITest は、iOS のオンデバイス E2E 経路（`ios-e2e.yml`）で走ります。
-- **adb backend** は、起動済みの Android エミュレータ（`android-e2e.yml` の `conformance (adb)` ジョブ、BE-0270。API レベル34、33、32で実行します）で走ります。
+- **adb backend** は、起動済みの Android エミュレータで走ります（BE-0270）。ゲートの `conformance (adb)` ジョブが API レベル 34 で実行します。シグナルの `conformance-older-api` ジョブが、レベル 33 と 32 で実行します。
 
 各 harness は、画面をそれぞれの方法で実体化します。
 
@@ -350,7 +350,7 @@ backend をこのスイートに加えるには、`ConformanceHarness`（画面�
 - デバイスごとに確保されるホストポート。
 - ワーカーのサブディレクトリが存在する前に計算される成果物パス。
 
-**並行デバイスレーン**は、代わりに実際のデバイスを 2 台起動します。`pool (adb)`（`android-e2e.yml`）はエミュレータを 2 台起動し、状態に依存しない showcase のシナリオファイル 4 本を、1 回の `bajutsu run --workers 2` で走らせます。プールは作業を 2 台へ振り分け、両方のワーカーを同時にビジーに保たなければなりません。
+**並行デバイスレーン**は、代わりに実際のデバイスを 2 台起動します。`pool (adb)` ジョブは、`android-e2e-signals.yml` でエミュレータを 2 台起動します。状態に依存しない showcase のシナリオファイル 4 本を、1 回の `bajutsu run --workers 2` の呼び出しで走らせます。プールは作業を 2 台へ振り分け、両方のワーカーを同時にビジーに保たなければなりません。
 
 結果を判定に変えるのは `scripts/assert_pool_isolation.py` です。このスクリプトは、終了した run の `manifest.json` と、run ディレクトリのサブディレクトリ一覧を読みます。次のいずれかを見つけたら、失敗します。
 
@@ -1021,11 +1021,11 @@ iOS 側の対になるジョブ `pool (xcuitest)` は、Simulator を 2 台起�
 - XCUITest バックエンドの常駐 runner（`BajutsuKit`）を実機で検証しています。Xcode の `xcodebuild` に対して確認したのは、次の項目です。XCTest のオートメーションスナップショットの読み取り、スナップショットハンドルによる要素解決、semantic（identifier）tap、text / swipe、`simctl` launch 手順、`simctl io` スクリーンショットです。
   - showcase シナリオの実行、証跡の取得、triage 自己修復ループを、実機で走らせています（`make -C demos/showcase run-swiftui`）。`ios-e2e.yml` CI も smoke 経路を実行します。
   - [BE-0290](../../roadmaps/BE-0290-xcuitest-default-ios-backend/BE-0290-xcuitest-default-ios-backend-ja.md) で idb を撤去して以来、この経路の iOS backend は XCUITest だけです。
-- XCUITest バックエンドの `back` とデバイス制御（`setLocation` / クリップボード / `push`）を、実機上で実行しています。`ios-e2e.yml` が PR ごとに検証します（[BE-0281](../../roadmaps/BE-0281-ios-on-device-actuation-coverage/BE-0281-ios-on-device-actuation-coverage-ja.md)）。
+- XCUITest バックエンドの `back` とデバイス制御（`setLocation` / クリップボード / `push`）を、実機上で実行しています。`ios-e2e-signals.yml` の `actuation` ジョブが検証します（[BE-0281](../../roadmaps/BE-0281-ios-on-device-actuation-coverage/BE-0281-ios-on-device-actuation-coverage-ja.md)）。
 - `pinch`/`rotate` の multi-touch ジェスチャを、`ios-e2e.yml` の `run (xcuitest)` ジョブ（`demos/showcase/scenarios/gestures_multitouch.yaml`、`--backend ios`）で確認済みです。
 - `setPickerValue` を、`ios-e2e.yml` の `run (xcuitest)` ジョブ（`demos/showcase/scenarios/picker_wheel.yaml`、BE-0356）で、実機で確認しています。対象は `UIPickerView` とホイール表示の `UIDatePicker` の両方で、複数コンポーネントの `within` / `traits` / `index` によるアドレス指定も含みます。`android-e2e.yml` のスモークジョブは、同じシナリオを Compose と Views のショーケースアプリで実行し、`NumberPicker` とスピナー表示の `DatePicker` を確認します（BE-0480）。
-- シナリオ作成機能を実機上で実行しています。`ios-e2e.yml` の `actuation (xcuitest)` ジョブが PR ごとに検証するので、どの機能も adb と Playwright だけに依存しなくなりました（[BE-0285](../../roadmaps/BE-0285-scenario-feature-real-backend-coverage/BE-0285-scenario-feature-real-backend-coverage-ja.md)）。機能は、`extract`、反復のあいだにツリーが変化するリストに対する `forEach`、data-driven の行、`relaunch` です。
-- ネットワークの実経路を実機上で動かしています。`ios-e2e.yml` の `network (xcuitest)` ジョブ（`make -C demos/showcase e2e-network`。[BE-0282](../../roadmaps/BE-0282-real-backend-network-coverage/BE-0282-real-backend-network-coverage-ja.md)）が PR ごとに検証します。この経路では、`BajutsuKit` のアプリ内 `URLProtocol` がモックされたリクエストに自前のスタブで応答し、各 exchange をループバック上の collector へ報告します。
+- シナリオ作成機能を実機上で実行しています。`ios-e2e-signals.yml` の `actuation (xcuitest)` ジョブが検証するので、どの機能も adb と Playwright だけに依存しなくなりました（[BE-0285](../../roadmaps/BE-0285-scenario-feature-real-backend-coverage/BE-0285-scenario-feature-real-backend-coverage-ja.md)）。機能は、`extract`、反復のあいだにツリーが変化するリストに対する `forEach`、data-driven の行、`relaunch` です。
+- ネットワークの実経路を実機上で動かしています。`ios-e2e-signals.yml` の `network (xcuitest)` ジョブ（`make -C demos/showcase e2e-network`。[BE-0282](../../roadmaps/BE-0282-real-backend-network-coverage/BE-0282-real-backend-network-coverage-ja.md)）が検証します。この経路では、`BajutsuKit` のアプリ内 `URLProtocol` がモックされたリクエストに自前のスタブで応答し、各 exchange をループバック上の collector へ報告します。
   - ジョブは `network_mock.yaml` を実行します。スタブが 201 で応答する `POST /post` で、実サーバなら 200 を返します。
   - ジョブは `network_live.yaml` を実行します。スタブを介さないカタログの `GET` で、観測されたという事実だけをアサートします。
   - 続いて、永続化された `network.json` を `demos/showcase/network/assert_network_evidence.py` でアサートします。モックされた exchange に `mocked` が立ち、その `Authorization` ヘッダと `password` のフィールドがマスクされていて、生の秘密情報がファイルのどこにも残っていないことを確かめます。スタブを介さない exchange が `mocked` を false として記録されていることも確かめます。マッチ範囲の広すぎるモックが、何もスタブしていない通信を自分のものだと主張できない、ということです。

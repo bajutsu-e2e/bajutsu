@@ -1,0 +1,1063 @@
+# The iOS lane's signal tier (BE-0561): the macOS jobs that never block a merge, split out of
+# ios-e2e.yml so they stop taking the five macOS slots from the gate on every pull request. Each job
+# here is new on-device coverage proving itself before it may gate (BE-0282's precedent, BE-0218's
+# Simulator flakiness history), or one that by its nature never will (a pixel baseline is
+# host-specific):
+#   - actuation (xcuitest): real on-device actuation beyond `tap` (BE-0281) and the scenario-authoring
+#     features on a real backend (BE-0285). Promote a scenario into ios-e2e.yml's `run` once stable.
+#   - golden (xcuitest): the BE-0006 element-tree golden, the iOS twin of android's `golden (adb)`.
+#   - app-crash (xcuitest): a deliberate crash the run must diagnose (BE-0424).
+#   - visual (xcuitest): the pixel VRT of the Stable catalog against the committed baseline.
+#   - network (xcuitest): the real network path over BajutsuKit's transport (BE-0282).
+#   - device-group (xcuitest): two apps on one Simulator (BE-0447).
+# This file carries its own `build`, since a job cannot depend on another workflow's job, and every
+# job installs its products the way ios-e2e.yml's consumers do.
+# A job runs on the nightly schedule, on a dispatch, on a pull request that edits its own scenarios
+# or this file, and on a pull request labelled `e2e-signals`. `scripts/e2e_changes.py` with
+# E2E_TIER=signals decides which, into the `signal_jobs` output every job guards on. Nothing here is
+# a required check: no job may take the `E2E (...)` name the rulesets pin.
+name: iOS E2E signals (Simulator)
+
+on:
+  # An odd minute, because a schedule at the top of the hour starts late, staggered from the Android
+  # signal run so the two lanes do not contend for the same runner pool at once.
+  schedule:
+    - cron: "47 2 * * *"
+  workflow_dispatch:
+    inputs:
+      # BE-0517 measures the jobs that apply the reduced service list with and without it,
+      # alternating arms: `run` and `actuation` in unit 4, and under `lanes: extend` golden,
+      # conformance, fault-injection and network in unit 5. Every other trigger takes the default.
+      # Unit 5 adopted every one of those but conformance, which still applies it only on `extend`.
+      simulator-services:
+        description: Simulator services on the jobs that apply the list (BE-0517)
+        type: choice
+        options: [reduced, stock]
+        default: reduced
+      # The same inputs as ios-e2e.yml, whose jobs the measurement straddles: a measurement dispatches
+      # both files. `measure` runs only the jobs the measurement compares (build, run, actuation), so twenty
+      # dispatches do not pay for every other macOS lane, and gives each dispatch its own concurrency
+      # group so alternating arms in the same hours do not cancel each other.
+      # `extend` is the same idea for BE-0517 unit 5: build, golden, conformance, fault-injection and
+      # network, the lanes unit 5 measured.
+      lanes:
+        description: Jobs to run; 'measure' keeps build and actuation, 'extend' keeps build, golden and network — dispatch ios-e2e.yml too for each arm's other jobs (BE-0517)
+        type: choice
+        options: [all, measure, extend]
+        default: all
+  # Setting `types` replaces the defaults, so `labeled` joins the three default ones. A label cannot
+  # be filtered here, so the `changes` job skips on any label but `e2e-signals`.
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+
+permissions:
+  contents: read
+
+# Its own group, so a signal run never cancels the gate on the same ref. An unrelated `labeled` event
+# gets a group of its own: in the shared group it would cancel the signal run already in flight. A
+# BE-0517 measurement dispatch gets one too, as in ios-e2e.yml.
+concurrency:
+  group: ios-e2e-signals-${{ github.ref }}${{ (github.event.action == 'labeled' && github.event.label.name != 'e2e-signals') && format('-noop-{0}', github.run_id) || '' }}${{ (inputs.lanes == 'measure' || inputs.lanes == 'extend') && format('-{0}', github.run_id) || '' }}
+  cancel-in-progress: true
+
+# The same workflow-level env as ios-e2e.yml, which every macOS job depends on.
+# tests/test_e2e_gate_needs.py pins the two copies equal.
+# Capture the XCUITest runner subprocess's stdout/stderr (folded together) on every on-device job.
+# Without it the runner's output goes to DEVNULL, so a startup timeout ("xcuitest runner did not come
+# up within Ns") is undiagnosable — we can't tell a crash from a hang from a slow XCTest host, and a
+# *mid-run* runner crash (see `_MAX_WARM_REUSES` in `bajutsu/platform_lifecycle/environments/xcuitest.py`
+# for what this repeatedly surfaced on this PR's CI runs) leaves no trace of what the runner did.
+# With capture on, a startup-timeout warning carries the log's tail inline
+# (bajutsu/platform_lifecycle/environments/xcuitest.py), and the file itself is retained for any
+# failure. The directory sits *under* `runs/` on purpose: every on-device job already uploads `runs/`
+# as its artifact, so the runner log rides along and is downloadable after any failure — a mid-run
+# crash included, where there is no startup-timeout to log a tail. `github.workspace` (not
+# `runner.temp`, which is unavailable in workflow-level env) keys it to the checkout.
+#
+# BAJUTSU_XCUITEST_STARTUP_TIMEOUT raises the cold-runner startup ceiling from the 120s default to
+# 300s (5 minutes) for every on-device lane: `xcodebuild test-without-building` boots the XCTest host
+# and launches the app before the runner answers /health, and on a loaded/contended macOS runner that
+# first start can exceed 120s. A warm start still returns the instant /health is ready, so this only
+# raises the ceiling for the cold case (bajutsu/platform_lifecycle/environments/xcuitest.py). The
+# ceiling is shared across the two cold-spawn attempts unless the device was repaired in between, in
+# which case the retry restarts it — see BAJUTSU_XCUITEST_RECOVERY_TIMEOUT below for the worst-case
+# arithmetic this lane's `timeout-minutes` are set against.
+env:
+  BAJUTSU_XCUITEST_RUNNER_LOG: ${{ github.workspace }}/runs/runner-logs
+  # BAJUTSU_XCUITEST_RESULT_BUNDLES puts one `.xcresult` per runner spawn beside that log (BE-0361
+  # unit 1). The captured stdout above paraphrases an XCTest failure; the bundle is what testmanagerd
+  # itself recorded — the precise failure, its timestamps, and any attachments — which is the
+  # difference between knowing the runner reported "Timed out while requesting screenshot" and being
+  # able to read the state around it. Every bundle is kept: the variable is this lane asking for them.
+  #
+  # BAJUTSU_STALL_DIAGNOSTICS arms the in-process capture (BE-0361 unit 2) that fires the moment the
+  # channel declares a mid-run crash or `recordVideo` produces no bytes — the two moments when the
+  # state separating "the render service wedged" from "the host starved the Simulator" still exists.
+  # Bounded on the Python side (a per-capture wall-clock budget, a per-run capture cap), so a
+  # crash-looping job cannot spend its `timeout-minutes` here.
+  BAJUTSU_XCUITEST_RESULT_BUNDLES: ${{ github.workspace }}/runs/runner-logs
+  BAJUTSU_STALL_DIAGNOSTICS: ${{ github.workspace }}/runs/diagnostics/stalls
+  BAJUTSU_XCUITEST_STARTUP_TIMEOUT: "300"
+  # A *respawn* readiness ceiling, tighter than the 300s cold-start one above
+  # (bajutsu/platform_lifecycle/environments/xcuitest.py, _respawn_timeout). The 300s ceiling exists
+  # for the first bring-up — first Simulator boot + app install + the initial `xcodebuild
+  # test-without-building` host spin-up. A mid-run respawn (a crash evicted the warm resident) re-spawns
+  # on an already-booted Simulator with the app installed, so it does not need that budget; waiting the
+  # full 300s again only lets a dead runner hang for minutes inside a single respawn — which the
+  # scenario-level BAJUTSU_CRASH_RECOVERY_BUDGET cannot cut short, because that budget is checked only
+  # *between* attempts, never mid-readiness. 90s is ample for a re-spawn to answer /health on a warm
+  # host, so a runner that will not come back fails loudly in ~90s instead of ~300s. Unset (elsewhere)
+  # keeps the cold ceiling for respawns too, so only this lane opts in.
+  BAJUTSU_XCUITEST_RESPAWN_TIMEOUT: "90"
+  # How long the cold spawn may spend repairing the Simulator between its two attempts
+  # (bajutsu/platform_lifecycle/environments/xcuitest.py, `_recovery_timeout`). The retry used to
+  # re-spawn onto the very device that had just failed it, which is why an app-launch timeout took the
+  # whole lane down: the device was degraded, not merely unlucky. The recovery reboots and re-prepares
+  # it — or creates a replacement when CoreSimulator has stopped listing it at all — and only then is
+  # the second attempt worth spawning, so it earns a fresh readiness ceiling rather than the remains of
+  # the first attempt's. Both repairs that actually change the device earn the same fresh ceiling: a
+  # *reboot* ends with the device booted and about to be reinstalled onto, and a *replacement* has never
+  # run anything — either way the retry's `xcodebuild test-without-building` runs against a device in a
+  # genuine first-boot state, so both take the full 300s regardless of the failing attempt's own ceiling
+  # (a rebooted respawn does not keep this lane's tighter 90s; `_spawn_cold`'s own erase-path precedent
+  # already gives a fresh-boot device the full cold ceiling, and a reboot leaves the device no less
+  # fresh-booted than an erase does). 180s covers the slowest rung (creating a Simulator and waiting out
+  # its first boot) — checked once the rung returns, not preemptively (a rung's `simctl` call carries no
+  # subprocess-level timeout of its own, so a genuinely wedged CoreSimulator falls through to this lane's
+  # own `timeout-minutes` instead). The bound stops at the repair itself: the re-prep that follows
+  # (erase/locale-pin/install, `_finish_repair` in the same file) runs unbounded, matching the policy
+  # the first cold bring-up already gets, so it is in neither the 180s above nor either readiness
+  # ceiling below. Whether the re-prep pays a locale-pin reboot cycle follows the device's actual
+  # system locale, not the cached `_pinned_locale` field — `_finish_repair`'s cold prep resets that
+  # field on every rung, reboot or replacement alike, since it only gates warm-runner reuse; it is
+  # `_pin_system_locale`'s own read of the device's global domain that decides. A *replacement*
+  # device is newly created and inherits the host's own locale, which the read finds does not match
+  # the configured one, so the write runs and pays a reboot cycle on top of the boot already waited
+  # out, plus the install: roughly 100-150s more, going by the ~80s Simulator boot the `golden` job
+  # below prices. A *reboot*'s device is the very one from the original cold bring-up, whose earlier
+  # write survives the reboot, so the read finds it already correct and the re-prep skips the cycle,
+  # leaving only the reinstall. Keeping the worst
+  # case bounded when every rung does return in time: 300s + 180s + 300s ≈ 13min (plus the unbounded
+  # re-prep above, so ~15min) for a failing *first* bring-up, and 90s + 180s + 300s ≈ 9.5min for a
+  # failing respawn, whichever rung repairs it (a rebooted respawn's re-prep only reinstalls — small
+  # enough to leave uncounted — while a respawn whose device had vanished pays the same locale-pin-plus-
+  # install cost as the first-bring-up case above, so ~11-12min there). Only a *failing* spawn pays
+  # recovery at all.
+  #
+  # A caveat the arithmetic above does not cover on its own: this recovery happens inside one lease's
+  # bring-up, so BAJUTSU_CRASH_RECOVERY_BUDGET (below) cannot cut it short, and a job whose scenarios
+  # are *also* burning that scenario-level budget can add both. A run on 2026-08-04 hit
+  # `timeout-minutes` that way — three mid-run crashes plus one reboot rung — and a run on 2026-08-06
+  # hit it again on the `actuation` job: a Simulator whose rendering wedged mid-run kept crashing and
+  # respawning across several scenarios (each paying its own fresh BAJUTSU_CRASH_RECOVERY_BUDGET
+  # against the same still-wedged device — a bare respawn never restarts the Simulator, only the
+  # runner process on it) for the job's full 27 minutes before `timeout-minutes` cancelled it with no
+  # diagnosable cause. BAJUTSU_RUN_CRASH_RECOVERY_BUDGET (below `BAJUTSU_CRASH_RECOVERY_BUDGET`) now
+  # bounds that: it caps crash-recovery time across the *whole run*, not per scenario, so a run whose
+  # device keeps degrading fails loudly well before `timeout-minutes` instead of being cancelled
+  # silently. The arithmetic above was actually re-run only against the `run` and `actuation` jobs'
+  # `timeout-minutes` comments below — `golden`, `bundled-runner`, `codegen`, `conformance`,
+  # `fault-injection`, and `visual` still carry their original headroom claims, unrevisited.
+  # `bundled-runner` is the one this file's per-job budgets do not fully cover on their own: it runs
+  # two separate `bajutsu run` invocations (SwiftUI, then UIKit), each with its own
+  # BAJUTSU_RUN_CRASH_RECOVERY_BUDGET, so a single job can still pay two independent worst cases.
+  BAJUTSU_XCUITEST_RECOVERY_TIMEOUT: "180"
+  # No BAJUTSU_VIDEO_START_TIMEOUT override: this lane raised it to 20s on the belief that
+  # overshooting cost nothing on the healthy path, because the confirmation "returns the instant the
+  # first byte lands". It never landed. `simctl io recordVideo` keeps its mp4 at zero bytes until
+  # finalize, so the file-growth probe that stood here could not succeed and spent the whole 20s on
+  # every scenario — measured at ~14.5 minutes of a full iOS run's macOS time, on green runs
+  # included. The confirmation now waits for simctl's own `Recording started` on stderr, which
+  # arrives in ~0.15s, so the 5s compiled default has three decimal orders of headroom.
+  # Respawn the resident runner cold after a single warm reuse rather than the default 3
+  # (`_MAX_WARM_REUSES`). Folding many scenarios into one `bajutsu run` (the `run` / `actuation` jobs)
+  # lengthens each warm-runner session, and each warm reuse re-attaches the XCTest automation session
+  # to a freshly launched app — a session that can destabilize into a mid-run crash after enough
+  # cycles on a contended CI host (see `_MAX_WARM_REUSES` in
+  # bajutsu/platform_lifecycle/environments/xcuitest.py). Respawning sooner caps that accumulation:
+  # the fourteen-scenario `run` job pays seven cold startups instead of one — three more than the four
+  # pre-consolidation jobs summed to — but the build-once `build` job already removed their per-job
+  # Swift builds, so the lane's net cost still drops even though this cap gives back those extra
+  # cold startups. The run pipeline's scenario-level crash recovery (BackendCrashError retry) is the
+  # primary defense; this cap is a complementary reduction, kept because a smaller warm-runner
+  # session is simply steadier.
+  BAJUTSU_XCUITEST_MAX_WARM_REUSES: "1"
+  # Raise the scenario-level backend-crash retry budget from the default 1 for the metered on-device
+  # lane (`_default_crash_retries`, bajutsu/common/runner/pipeline.py). The resident XCTest host still crashes
+  # more here than on a real Mac even with the runner's re-entrancy serialization (Router.actuationLock)
+  # removing the concurrent-snapshot abort; 2 (three attempts) rides out the residual one-off crash so a
+  # single unlucky scenario does not redden the fourteen-scenario `run` job. A crash on *every* attempt still
+  # fails loudly once the budget is spent (BE-0049) — this only absorbs a genuine one-off, never a
+  # reproducible failure. The pytest-driven `conformance` job consumes these two knobs too (BE-0334):
+  # it does not run through the pipeline, but its crash-recovery plugin reads the same
+  # `_default_crash_retries` / `_default_crash_recovery_budget`, so both lanes share one retry budget
+  # from here rather than pinning their own and drifting apart.
+  BAJUTSU_CRASH_RETRIES: "2"
+  # Cap the *wall-clock* the scenario-level crash recovery may spend respawning, on top of the count
+  # above (bajutsu/common/runner/pipeline.py, _default_crash_recovery_budget). The count alone is unbounded in
+  # time: a runner that crashes and never comes back keeps respawning, and each respawn runs simctl prep
+  # and re-runs the scenario. BAJUTSU_XCUITEST_RESPAWN_TIMEOUT (90s, above) caps a *bare* in-place
+  # respawn's readiness wait, but a crash-triggered retry (attempt > 1) now forces the same `erase`
+  # precondition a scenario already gets from `reinstall: erase` (bajutsu/common/runner/pipeline.py's forced-erase
+  # retry) unless the scenario opts out or the route rejects `erase` outright — and `erase` is exactly
+  # what makes `is_respawn` false (bajutsu/platform_lifecycle/environments/xcuitest.py:661), so that
+  # attempt pays the *full* 300s STARTUP_TIMEOUT ceiling plus the unbounded erase/boot/install prep
+  # (~80-150s going by the `golden` job's own ~80s Simulator-boot estimate below), not the tight 90s one.
+  # Worst case per erase-carrying attempt is therefore ≈450s (150s prep + the full 300s ceiling), not
+  # the ≈90s a bare respawn costs. This budget is what still bounds a scenario to roughly one such
+  # attempt rather than the full BAJUTSU_CRASH_RETRIES=2: the deadline is set at the *first* crash (not
+  # erase-carrying) and checked only between attempts, so a second, erase-carrying attempt that also
+  # crashes lands at ≈450s elapsed — already past this 300s deadline — and the third attempt is never
+  # tried. 300s keeps a never-recovering runner failing loudly in ≈450s wall-clock, well under the 60min
+  # `timeout-minutes`, while still riding out a genuine one-off (the first respawn is never blocked) — a
+  # backstop on top of the per-respawn ceiling, not a substitute for it.
+  BAJUTSU_CRASH_RECOVERY_BUDGET: "300"
+  # The run-level counterpart to BAJUTSU_CRASH_RECOVERY_BUDGET (bajutsu/common/runner/pipeline.py,
+  # _default_run_crash_recovery_budget): a wall-clock cap on crash recovery across the *whole* run,
+  # not reset per scenario — but sized against a *single* scenario's own worst case above (≈450s), not
+  # the ≈90s a bare-respawn-only design would cost. 900s (15min) clears that single-scenario worst case
+  # with real margin, so this cap functions as a genuine multi-scenario backstop (a systemically
+  # degrading device across several scenarios) rather than a tighter version of the per-scenario budget
+  # that could trip on one scenario's own legitimate retry. The 900s is not a hard stop, though: a
+  # scenario's recovery time is billed only once its own retry loop ends, and `exhausted()` is read
+  # at crash time, so a scenario that starts recovering while the total still reads 899s is never
+  # refused — it pays its full ≈450s worst case above, and only the *next* scenario is cut off.
+  # Worst case billed is therefore ≈1350s, which leaves ≈2250s of headroom under the smallest
+  # `timeout-minutes` below (60min = 3600s, raised from 25min) for the nine scenarios' nominal work
+  # (seconds each, not minutes, when nothing crashes) and the artifact upload once recovery gives up —
+  # see the caveat above BAJUTSU_XCUITEST_RECOVERY_TIMEOUT for the incident this closes and the
+  # `bundled-runner` job it does not fully cover (two `bajutsu run` invocations, each billed this budget
+  # independently). This budget also bounds *retry* time only, not the run: `exhausted()` is read
+  # inside `except BackendCrashError`, i.e. after a scenario has already leased and crashed once, so a
+  # scenario is never refused its *first* attempt once the run-level budget is spent — every remaining
+  # scenario still pays one cold-spawn attempt against a still-wedged device before failing loudly on
+  # this budget. That is a deliberate trade-off, not an oversight: latching "the run budget is spent" to
+  # skip leasing entirely for every later scenario would also abandon a device that happens to have
+  # recovered on its own after the erase-carrying retry that spent the budget. With this budget spent,
+  # the job's worst case is therefore ≈900s (the budget) plus one cold-spawn ceiling per remaining
+  # scenario, not a single clean cutoff at 900s.
+  BAJUTSU_RUN_CRASH_RECOVERY_BUDGET: "900"
+
+
+jobs:
+  # Decide which signal jobs this event runs (BE-0561). On a `labeled` event for any other label,
+  # this job skips, and every job below skips with it.
+  changes:
+    name: detect relevant changes
+    if: github.event.action != 'labeled' || github.event.label.name == 'e2e-signals'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      signal_jobs: ${{ steps.filter.outputs.signal_jobs }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          # Full history so the script's merge-base (three-dot) diff can find the PR's fork point.
+          fetch-depth: 0
+      - name: Detect relevant paths
+        id: filter
+        env:
+          E2E_LANE: ios
+          E2E_TIER: signals
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: python3 scripts/e2e_changes.py
+
+  # Build once, fan out — the products of ios-e2e.yml's `build`, plus the previous SwiftUI release
+  # the device-group lane starts on. Compile the two showcase apps (SwiftUI + UIKit), that previous
+  # build, and the resident XCUITest runner, and stage the bundled runner, then tar them into one
+  # artifact every job below downloads. Building here rather than in every consumer trades their cold
+  # Swift builds on 10x-billed macOS runners for one, and rolls the cold-build flake dice once instead
+  # of once per job. A `tar` (not upload-artifact's per-file upload) preserves the .app bundles'
+  # executable bits and symlinks; the runner's .xctestrun uses __TESTROOT__-relative references
+  # (demos/showcase/Makefile) and every macOS runner unpacks to the identical GITHUB_WORKSPACE path,
+  # so the products relocate cleanly across jobs. The `make` lanes (`visual`, `network`,
+  # `device-group`) pass `PREBUILT=1` so their targets install these products instead of rebuilding
+  # (BE-0561).
+  build:
+    name: build (app + runner)
+    needs: changes
+    # Skipped when no signal job is selected, so a pull request that selects none pays no macOS build.
+    if: needs.changes.outputs.signal_jobs != '[]'
+    runs-on: macos-latest
+    # Cap the metered macOS job (10x billing): a hung xcodebuild would otherwise run to the 6h
+    # default. A cold build of the apps + the runner is ~6min, so 60 catches a real hang with
+    # comfortable headroom.
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Set up the iOS toolchain
+        id: toolchain
+        uses: ./.github/actions/setup-ios-toolchain
+        with:
+          # A build needs no Simulator; the consumer jobs boot their own. Skipping the boot frees
+          # this job's CoreSimulator work.
+          boot: "false"
+
+      # Cache the showcase app's DerivedData so `swiftui-build` is incremental across runs. Keyed on
+      # Xcode + the app's Swift sources + project spec; the `-app-` infix keeps this app-scheme cache
+      # from colliding with the codegen job's UITests-scheme cache that writes the same DerivedData
+      # path. restore-keys warm compiled modules on a partial source change; a miss just rebuilds
+      # cold, so the cache only ever speeds the build, never its result.
+      - name: Cache DerivedData (app)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: demos/showcase/ios/swiftui/build/dd
+          key: xcode-dd-app-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.xcode-version }}-${{ hashFiles('Package.swift', 'BajutsuKit/**/*.swift', 'demos/showcase/ios/swiftui/**/*.swift', 'demos/showcase/ios/swiftui/**/project.yml') }}
+          restore-keys: |
+            xcode-dd-app-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.xcode-version }}-
+
+      # The resident XCUITest runner builds into its own DerivedData dir; cache it separately so
+      # `runner-build` is incremental too. The key covers the runner's Swift sources and project
+      # spec, plus three inputs that are not Swift and so would otherwise restore a stale build:
+      # Package.swift (the manifest lives at the repo root, so the BajutsuKit/**/*.swift glob no
+      # longer covers it), Package.resolved (the resolved dependency versions, which now include
+      # Hummingbird and SwiftNIO), and openapi.yaml with its generator config (the build-tool
+      # plugin's input, from which the server types are generated).
+      - name: Cache DerivedData (runner)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: BajutsuKit/Runner/build/dd
+          key: xcode-dd-runner-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.xcode-version }}-${{ hashFiles('Package.swift', 'BajutsuKit/**/*.swift', 'BajutsuKit/Runner/project.yml', 'Package.resolved', 'BajutsuKit/Sources/BajutsuRunner/openapi.yaml', 'BajutsuKit/Sources/BajutsuRunner/openapi-generator-config.yaml') }}
+          restore-keys: |
+            xcode-dd-runner-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.xcode-version }}-
+
+      # The UIKit twin builds into its own DerivedData dir; cache it separately (keyed on the UIKit
+      # app's Swift sources + project spec). Only the bundled-runner job installs it, but building it
+      # here keeps the fan-out artifact complete.
+      - name: Cache DerivedData (uikit)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: demos/showcase/ios/uikit/build/dd
+          key: xcode-dd-uikit-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.xcode-version }}-${{ hashFiles('Package.swift', 'BajutsuKit/**/*.swift', 'demos/showcase/ios/uikit/**/*.swift', 'demos/showcase/ios/uikit/**/project.yml') }}
+          restore-keys: |
+            xcode-dd-uikit-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.xcode-version }}-
+
+      # Build both a11y apps and the resident XCUITest runner. `make runner-bundle` (BE-0292) runs
+      # its own `runner-build` (so the testRunner-config path is populated too) AND stages the runner
+      # into bajutsu/_xcuitest_runner/ for the bundled-runner job — one command covers both runner
+      # consumers.
+      - name: Build the apps + runner
+        run: |
+          make -C demos/showcase swiftui-build
+          make -C demos/showcase swiftui-previous-build
+          make -C demos/showcase uikit-build
+          make runner-bundle
+
+      # Tar the products so the .app bundles keep their executable bits + symlinks (upload-artifact
+      # uploads files individually and would flatten both). The whole runner Products dir travels
+      # together so the .xctestrun's __TESTROOT__-relative bundle references resolve after untar.
+      - name: Package the build products
+        run: |
+          tar -cf ios-build.tar \
+            demos/showcase/ios/swiftui/build/dd/Build/Products/Debug-iphonesimulator/BajutsuShowcaseSwiftUI.app \
+            demos/showcase/ios/swiftui/build/dd/Build/Products/Debug-iphonesimulator/BajutsuShowcaseSwiftUIPrevious.app \
+            demos/showcase/ios/uikit/build/dd/Build/Products/Debug-iphonesimulator/BajutsuShowcaseUIKit.app \
+            BajutsuKit/Runner/build/dd/Build/Products \
+            bajutsu/_xcuitest_runner
+
+      - name: Upload the build products
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+        with:
+          name: ios-build
+          path: ios-build.tar
+          # Throwaway per-run products; no reason to keep them beyond a day of debugging.
+          retention-days: 1
+          if-no-files-found: error
+
+  # The lane's non-gating landing pad: real on-device XCUITest behavior that has not yet earned a place
+  # in ios-e2e.yml's gating `run` job — `back`, device control, and text editing that the `golden` /
+  # `visual` jobs never reach (they only `wait` / `expect` / snapshot), plus the scenario-authoring
+  # features BE-0285 brings to iOS. The gating `run` job already drives the proven `/back`, `/type`,
+  # `/swipe`, and gesture scenarios; here newer behavior earns its stability first, before it is
+  # promoted up into `run`:
+  #   - navigation.yaml: tap a Stable row → push Horse Detail → `back` (the OS back button). `tap` is
+  #     already the conformance job's contract, but `back` end-to-end through the resident runner is not.
+  #   - extract.yaml / foreach.yaml / data_driven.yaml / relaunch.yaml (BE-0285): the scenario-authoring
+  #     features, on the third actuating backend after adb and Playwright. `extract` and `forEach` are
+  #     pure orchestrator logic over `query()` snapshots and are thoroughly unit-tested, but FakeDriver's
+  #     screen is frozen, so what only a device shows is a tree that mutates *during* iteration —
+  #     foreach.yaml pushes and pops a detail inside its loop body — and a value a real accessibility
+  #     tree reports rather than one a test scripted, which extract.yaml captures off the Log tab's live
+  #     counter. data_driven.yaml (three rows, each in its own clean environment) and relaunch.yaml were
+  #     proven on adb and Playwright only, so running them here is what stops either feature from
+  #     resting on one backend. All four are the shared showcase files, unchanged (BE-0221), and are
+  #     listed ahead of device.yaml / push.yaml so neither a delivered notification nor an OS-level
+  #     grant precedes a scenario that only reads and taps the app's own UI.
+  #   - device.yaml / push.yaml: `setLocation`, clipboard round-trip, and a simctl `push` — the
+  #     device-control family, the iOS twin of Android's device control (BE-0210). Both run on the
+  #     launch tab.
+  #   - text_editing.yaml: `select` + `copy` (the edit menu's Select All and Copy, BE-0493), then
+  #     `delete` and `clear` on the Search field, with the copied text read back through the
+  #     `clipboard` assertion — the four text-editing actuators no other scenario drove. It crosses
+  #     to the Search tab, so once stable it can move up into the `run` job beside search.yaml.
+  #   - paste_system_alert.yaml (BE-0369): the lane's only genuine *cross-process* paste —
+  #     `setClipboard` writes the pasteboard from outside the app, so the app's read raises iOS's
+  #     paste-consent prompt, answered natively by `handleSystemAlert: { prompt: paste }` — granted
+  #     and denied, each under the target's locale and again under `locale: ja_JP`. It lands
+  #     here rather than beside permission_system_alert.yaml in `run` for this job's own reason: it
+  #     is new on-device coverage, so it earns its stability as a per-PR signal first.
+  #   - system_alert_handling.yaml: the reactive `systemAlertHandling.rules` counterpart — the guard,
+  #     not a step, answers the notification, tracking, and paste prompts, each by the choice its
+  #     rule names. New on-device coverage too, so it starts here for the same reason.
+  # Deliberately NOT in the `E2E` gate's `needs:` (ios-e2e.yml) (like `golden` / `visual`): the Simulator lane
+  # has a flakiness history (BE-0218), so new coverage lands as a per-PR signal first and is promoted
+  # to the gate only once it proves stable. It installs the prebuilt products from the `build` job and
+  # runs every scenario in one `bajutsu run` (cost discipline: the macOS runner bills at 10x), so the
+  # job's dominant cost — the cold XCTest-host startup — is paid once per two scenario runs rather than
+  # once per run. Folding BE-0285's four files in here rather than into a job of their own follows
+  # the same reasoning: a second non-gating job would differ only in which scenarios it ran, and would
+  # re-pay this lane's boot, install, and cold startup to do it. Promote a scenario into `run` once it
+  # is stable.
+  actuation:
+    name: actuation (xcuitest)
+    needs: [changes, build]
+    # BE-0561: selected by `signal_jobs` — every job on a schedule, a dispatch, or the `e2e-signals`
+    # label, and this one on a pull request that edits one of its scenarios.
+    if: inputs.lanes != 'extend' && contains(fromJSON(needs.changes.outputs.signal_jobs), 'actuation')
+    runs-on: macos-latest
+    # Cap the metered macOS job (10x billing): a hung Simulator/runner would otherwise run to the 6h
+    # default. Install (no build) + the twenty-three scenario runs the twelve files below produce (each
+    # file holds one scenario except: data_driven.yaml's three `${row.*}` rows expand to three,
+    # paste.yaml holds three,
+    # system_alert_handling.yaml holds five, and paste_system_alert.yaml holds four) is ~37min — the
+    # dominant term is twelve cold XCTest-host
+    # startups, one per two runs at this lane's warm-reuse cap — so 60 catches a real hang with
+    # headroom rather than reddening a healthy run. Of those startups only the first carries the 300s
+    # cold ceiling (the rest take the 90s respawn one), and one pays a shutdown-and-boot cycle on top:
+    # the first of paste_system_alert.yaml's two Japanese scenarios re-pins the device's system
+    # language, which only a reboot makes SpringBoard read (BE-0320). Only a *failing*
+    # spawn adds a device recovery plus a second ceiling. The observed signature — an app-launch
+    # timeout ending attempt 1 in ~40s, repaired by a reboot whose re-prep is cheap enough to leave
+    # uncounted — costs ~40s + 180s + 300s ≈ 9min and fits; the worst case the arithmetic block allows
+    # (a first bring-up that burns the full 300s, repaired by a replacement and its re-prep: ~15min)
+    # puts this job at ~48min, which 60 also clears with room to spare — the cap now backs a genuine
+    # hang rather than bounding the recovery arithmetic itself.
+    timeout-minutes: 60
+    # Raise the wait floor so a cold-boot Simulator has budget to render the first Stable row before
+    # each scenario's own 10s first-wait — the same knob ios-e2e.yml's `run` job and the Android lane use.
+    # A condition wait returns the instant the row appears, so this is a ceiling, not a sleep.
+    env:
+      BAJUTSU_MIN_WAIT_TIMEOUT: "20"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Set up the iOS toolchain
+        id: toolchain
+        uses: ./.github/actions/setup-ios-toolchain
+
+      # Install the prebuilt products from the `build` job instead of compiling here (see the build
+      # job's header for the tar / __TESTROOT__ rationale).
+      - name: Download the prebuilt app + runner
+        uses: ./.github/actions/download-ios-build
+
+      - name: Unpack the build products
+        run: tar -xpf ios-build.tar
+
+      - name: Wait for the Simulator
+        run: xcrun simctl bootstatus "${{ steps.toolchain.outputs.udid }}" -b
+
+      # BE-0517: turn off the Simulator services no scenario needs, then reboot so they stay off.
+      - name: Reduce Simulator services
+        uses: ./.github/actions/reduce-simulator-services
+        with:
+          udid: ${{ steps.toolchain.outputs.udid }}
+          mode: ${{ inputs.simulator-services || 'reduced' }}
+
+      - name: Install the app
+        run: xcrun simctl install "${{ steps.toolchain.outputs.udid }}" "demos/showcase/ios/swiftui/build/dd/Build/Products/Debug-iphonesimulator/BajutsuShowcaseSwiftUI.app"
+
+      # Every scenario in one `bajutsu run` so they share a warm runner: the cold XCTest-host startup —
+      # the job's dominant cost — is paid once per two scenario runs (BE-0291's warm reuse spans
+      # leases within one process, capped at 1 on this lane — see the env block) instead of once per
+      # run. This also removes the reason the steps were split: `run` runs every
+      # scenario to its own per-scenario verdict regardless of the others failing, then exits non-zero
+      # if any failed — the exact "run them all independently, redden if any fails" behavior the
+      # continue-on-error steps plus the aggregator hand-rolled, now native to the run loop.
+      #   - navigation.yaml (BE-0281): `tap` + `back` end-to-end, on the Stable launch tab.
+      #   - extract.yaml (BE-0285): capture the Log tab's live counter with `extract` and feed the
+      #     captured value into a later assertion — a value the real accessibility tree reported.
+      #   - foreach.yaml (BE-0285): iterate the five Stable rows, pushing and popping a detail inside the
+      #     loop body so the element tree mutates between iterations, then assert all five survived.
+      #   - data_driven.yaml (BE-0285): three `${row.*}` rows, each in its own clean environment.
+      #   - relaunch.yaml (BE-0285): flip an in-app control, `relaunch`, and assert the state reset.
+      #   - device.yaml (BE-0281): `setLocation` + clipboard round-trip (simctl-backed, launch tab) —
+      #     the iOS twin of android-e2e.yml's device-control coverage (BE-0210).
+      #   - push.yaml (BE-0281): a `push` delivery — simctl here; Android runs the same file through
+      #     BajutsuAndroid's push receiver (BE-0498).
+      #   - push_banner.yaml (BE-0416): a foreground notification banner the interruption monitor clears
+      #     before a tap — iOS-only (SwiftUI delegate + `handleSystemAlert`), split out of push.yaml.
+      #   - paste.yaml (iOS-only): `paste` through the edit menu, of an in-app `copy` and of a
+      #     `setClipboard` seed. Ahead of text_editing.yaml on purpose: a `setClipboard` breaks the
+      #     Simulator's hardware select-all and copy shortcuts until SpringBoard restarts, and the
+      #     driver's edit-menu `select` and `copy` must keep working after it (BE-0493).
+      #   - text_editing.yaml (iOS-only): `select` + `copy` round-trip the Search field's text, then
+      #     `delete` + `clear` — the four editing actuators no other scenario drove (Search tab).
+      #   - system_alert_handling.yaml: the reactive `systemAlertHandling.rules` guard answering each
+      #     covered SpringBoard prompt with no `handleSystemAlert` step — notifications denied, and
+      #     tracking and paste each granted and denied. The deny scenarios are what prove the rule
+      #     answered, since XCUITest's own fallback handler would tap the default button instead.
+      #     Listed before paste_system_alert.yaml so it runs under the target's own locale.
+      #   - paste_system_alert.yaml (BE-0369): `setClipboard` seeds the pasteboard from outside the
+      #     app, so the app's own read raises iOS's cross-process paste-consent prompt, which
+      #     `handleSystemAlert: { prompt: paste }` answers by a native query. Four scenarios: `grant`
+      #     and `deny` under the target's locale, then the same pair under `locale: ja_JP`, which is
+      #     what proves the lookup against a SpringBoard rendering a language the run is not written
+      #     in. Listed last, after the other device-control scenarios, because it leaves the
+      #     pasteboard holding its own string — and because its Japanese pair leaves the device pinned
+      #     to another system language, which only a cold respawn and a reboot change back (BE-0320).
+      #     The gating `run` job does not name it: BE-0218's rule is that new on-device coverage
+      #     earns its stability here first, and this is the lane's first cross-process paste.
+      # The listed order is deliberate — see the job header for why BE-0285's four come first.
+      - name: Run the actuation + authoring scenarios (xcuitest)
+        uses: ./.github/actions/bajutsu-e2e
+        with:
+          scenarios: >-
+            demos/showcase/scenarios/navigation.yaml
+            demos/showcase/scenarios/extract.yaml
+            demos/showcase/scenarios/foreach.yaml
+            demos/showcase/scenarios/data_driven.yaml
+            demos/showcase/scenarios/relaunch.yaml
+            demos/showcase/scenarios/device.yaml
+            demos/showcase/scenarios/push.yaml
+            demos/showcase/scenarios/push_banner.yaml
+            demos/showcase/scenarios/paste.yaml
+            demos/showcase/scenarios/text_editing.yaml
+            demos/showcase/scenarios/system_alert_handling.yaml
+            demos/showcase/scenarios/paste_system_alert.yaml
+          target: showcase-swiftui
+          backend: xcuitest
+          config: demos/showcase/showcase.config.yaml
+          udid: ${{ steps.toolchain.outputs.udid }}
+          # The app, plus the two system processes a failure here needs: SpringBoard, which the alert and
+          # banner scenarios drive, and runningboardd, which logs why an app was terminated. Unfiltered,
+          # the scenarios' `deviceLog` captures streamed the whole Simulator: 455,715 lines in
+          # navigation.yaml's 80s window, two thirds of them from apsd, while the three-core host
+          # already sat at 0% idle.
+          log-predicate: process IN {"BajutsuShowcaseSwiftUI", "SpringBoard", "runningboardd"}
+          artifact-name: actuation-run
+
+      # `bajutsu repl --attach` (BE-0455): launch the app, attach the shell, and compare the app's pid
+      # before and after. Here rather than in `run` for the reason every step in this job is: new
+      # on-device coverage earns its stability first. After the scenarios step, which synced the venv.
+      - name: Attach the REPL to the running app (BE-0455)
+        run: scripts/repl_attach_e2e.sh "${{ steps.toolchain.outputs.udid }}"
+
+      # BE-0517: the end-of-job figures, read beside the start figures the reduce step logged.
+      - name: Log Simulator service counts
+        if: always() && steps.toolchain.outputs.udid != ''
+        run: .github/actions/reduce-simulator-services/counts.sh "${{ steps.toolchain.outputs.udid }}" end
+
+  # The BE-0006 element-tree golden over XCUITest: pins the normalized accessibility tree for the
+  # Stable catalog's list rows, reached on the launch tab. Runs golden.yaml per PR — the iOS twin of
+  # android-e2e.yml's `golden (adb)` job. Deliberately NOT in the `e2e` gate's `needs:` (like
+  # `visual`): the tree golden is deterministic and host-independent, so a golden drift surfaces
+  # here as a per-PR signal without blocking merges.
+  golden:
+    name: golden (xcuitest)
+    needs: [changes, build]
+    # BE-0561: selected by `signal_jobs` (see `actuation`).
+    if: inputs.lanes != 'measure' && contains(fromJSON(needs.changes.outputs.signal_jobs), 'golden')
+    runs-on: macos-latest
+    # Install the prebuilt products (no build) + a fresh Simulator boot (~80s) + the golden run is
+    # well under this; 60 catches a hung Simulator/runner on the metered macOS runner with headroom.
+    timeout-minutes: 60
+    # Raise the wait floor so a cold-boot Simulator has budget to render the first Stable row before
+    # the scenario's own 10s first-wait — the same knob ios-e2e.yml's `run` job and the Android lane use.
+    # A condition wait returns the instant the row appears, so this is a ceiling, not a fixed sleep.
+    env:
+      BAJUTSU_MIN_WAIT_TIMEOUT: "20"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Set up the iOS toolchain
+        id: toolchain
+        uses: ./.github/actions/setup-ios-toolchain
+
+      # Install the prebuilt products from the `build` job instead of compiling here (see the build
+      # job's header for the tar / __TESTROOT__ rationale).
+      - name: Download the prebuilt app + runner
+        uses: ./.github/actions/download-ios-build
+
+      - name: Unpack the build products
+        run: tar -xpf ios-build.tar
+
+      - name: Wait for the Simulator
+        run: xcrun simctl bootstatus "${{ steps.toolchain.outputs.udid }}" -b
+
+      # BE-0517: turn off the Simulator services no scenario needs, then reboot so they stay off. Unit 5
+      # adopted this lane; a manual run with `simulator-services: stock` still gives the control arm.
+      - name: Reduce Simulator services
+        uses: ./.github/actions/reduce-simulator-services
+        with:
+          udid: ${{ steps.toolchain.outputs.udid }}
+          mode: ${{ inputs.simulator-services || 'reduced' }}
+
+      - name: Install the app
+        run: xcrun simctl install "${{ steps.toolchain.outputs.udid }}" "demos/showcase/ios/swiftui/build/dd/Build/Products/Debug-iphonesimulator/BajutsuShowcaseSwiftUI.app"
+
+      # Runs golden.yaml over XCUITest; the scenario compares against its goldens/ baseline, a
+      # field-level tolerant compare (bajutsu/golden.py) that is ABI-stable. golden_xcuitest.yaml
+      # rides the same warm runner (the action passes each file as its own `--scenario`): it pins
+      # the Log tab's Entry controls, and its second scenario is the accessibility-invariance check
+      # for `run --touch-markers` — the same controls.json asserted with the in-app touch markers
+      # on, so a visualization that perturbed the pinned controls fails here.
+      - name: Run golden scenarios (BE-0006)
+        uses: ./.github/actions/bajutsu-e2e
+        with:
+          scenarios: >-
+            demos/showcase/scenarios/golden/golden.yaml
+            demos/showcase/scenarios/golden/golden_xcuitest.yaml
+          target: showcase-swiftui
+          backend: xcuitest
+          config: demos/showcase/showcase.config.yaml
+          udid: ${{ steps.toolchain.outputs.udid }}
+          artifact-name: ios-golden-run
+
+      # BE-0517: the end-of-job figure, read beside the start figure the reduce step logged.
+      # A smaller count than at the start means an erase or a replacement device dropped the list.
+      - name: Log Simulator service counts
+        if: always() && steps.toolchain.outputs.udid != ''
+        run: .github/actions/reduce-simulator-services/counts.sh "${{ steps.toolchain.outputs.udid }}" end
+
+  # BE-0424: the app under test crashes on purpose, and the run must diagnose it rather than report a
+  # missing selector. The fast suite proves the classification and the write against a stubbed
+  # `DiagnosticReports`; only a real fault shows that macOS's `ReportCrash` actually writes the `.ips`
+  # and that `XCUIApplication.state` then answers `notRunning`. The scenario is *expected* to fail, so
+  # the check is the assertion script, not the exit code — the same shape `fault-injection` uses for
+  # its own diagnosed-failure claim. Deliberately NOT part of the `E2E` gate's `needs:`: newly-wired
+  # on-device coverage lands as a per-PR signal first (BE-0282's precedent, the path `actuation` /
+  # `golden` / `network` each took).
+  app-crash:
+    name: app-crash (xcuitest)
+    needs: [changes, build]
+    # BE-0561: selected by `signal_jobs` (see `actuation`). Its scenario is read from the raw
+    # `--scenario` of the run step below, since the run is expected to fail and so cannot go through
+    # the bajutsu-e2e action's `scenarios:` input.
+    if: inputs.lanes != 'measure' && inputs.lanes != 'extend' && contains(fromJSON(needs.changes.outputs.signal_jobs), 'app-crash')
+    runs-on: macos-latest
+    # One cold lease plus a single short scenario, and the `.ips` sweep is bounded to a few seconds;
+    # 60 caps the metered macOS job (10x billing) against a hang, like every other job on this lane.
+    timeout-minutes: 60
+    # Raise the wait floor so a cold-boot Simulator has budget to render the fixture before the
+    # scenario's own 10s first wait — the same knob `run` and `golden` use. A condition wait returns
+    # the instant the trigger appears, so this is a ceiling, not a fixed delay.
+    env:
+      BAJUTSU_MIN_WAIT_TIMEOUT: "20"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Set up the iOS toolchain
+        id: toolchain
+        uses: ./.github/actions/setup-ios-toolchain
+
+      # Install the prebuilt products from the `build` job instead of compiling here (see the build
+      # job's header for the tar / __TESTROOT__ rationale).
+      - name: Download the prebuilt app + runner
+        uses: ./.github/actions/download-ios-build
+
+      - name: Unpack the build products
+        run: tar -xpf ios-build.tar
+
+      # Drives the CLI directly (below), not pytest — `--no-dev` matches `smoke`/`golden`/`network`'s
+      # own sync, not `conformance`/`fault-injection`'s dev-group one.
+      - name: Sync the venv
+        run: uv sync --no-dev
+
+      - name: Wait for the Simulator
+        run: xcrun simctl bootstatus "${{ steps.toolchain.outputs.udid }}" -b
+
+      # As in `visual` below and ios-e2e.yml's `conformance`/`fault-injection`: this job drives a raw `bajutsu run`, not
+      # the `bajutsu-e2e` action, so it wires the BE-0361 diagnostics itself. Without this, a host
+      # render/window-server wedge (the `video-no-bytes` class #9/#11/#12 name in
+      # known-ci-failure-patterns.md) leaves no stall/crash-report evidence behind this job's own
+      # failures — only the bare job log.
+      - name: Start iOS diagnostics
+        # An observer may never decide this job: the step's own shell disables errexit and exits 0, and
+        # this is the outer net for anything that gets past it (BE-0361). A lane that reddens because
+        # its *diagnostics* fell over reports nothing about the software under test.
+        continue-on-error: true
+        uses: ./.github/actions/collect-ios-diagnostics
+        with:
+          phase: start
+          udid: ${{ steps.toolchain.outputs.udid }}
+
+      # `||:` because the scenario is expected to fail: a red exit here is the *expected* outcome, and
+      # the assertion step below is what decides this job. `run` mints its own timestamped run id (no
+      # `--run-id` override exists), so `--runs-dir` points at a directory this step removes and
+      # re-creates fresh every time, so a re-run of this job (or a local invocation of the same
+      # commands) never finds two run directories where the next step expects one. Under `runs/`, like
+      # every sibling job — not the `tmp/showcase-app-crash-runs` this job used before: both `runs/`
+      # and `tmp/` are gitignored, but only a `runs/` subdirectory rides the diagnostics steps above/below and the
+      # upload step's existing `runs/` sweep, the same wiring `demos/showcase/Makefile`'s `NET_RUNS`
+      # keeps under `tmp/` because *that* job has no diagnostics sweep to ride.
+      - name: Run the app-crash scenario (expected to fail)
+        run: |
+          rm -rf runs/app-crash
+          uv run bajutsu run \
+            --config demos/showcase/showcase.config.yaml \
+            --target showcase-swiftui \
+            --backend xcuitest \
+            --udid "${{ steps.toolchain.outputs.udid }}" \
+            --runs-dir runs/app-crash \
+            --scenario demos/showcase/scenarios/app_crash.yaml ||:
+
+      # The real check: the crash was classified, exactly one outcome carries it, and the platform's
+      # own report landed in the scenario's `app-crash/` directory. A green `bajutsu run` would fail
+      # here too — it would mean the fixture never crashed at all. `find | wc -l` (never `echo | wc -l`
+      # on the already-joined string, which reads an empty match as one blank line) so an empty
+      # `runs/app-crash/` is caught by this same guard instead of reaching the assertion script with an
+      # empty path and failing on the unrelated-looking "no manifest at manifest.json".
+      - name: Assert the crash was diagnosed and its report captured
+        id: assert
+        run: |
+          run_dir_count="$(find runs/app-crash -mindepth 1 -maxdepth 1 -type d | wc -l)"
+          if [ "$run_dir_count" -ne 1 ]; then
+            echo "::error::expected exactly one run directory under runs/app-crash/, found $run_dir_count"
+            exit 1
+          fi
+          run_dir="$(find runs/app-crash -mindepth 1 -maxdepth 1 -type d)"
+          uv run python scripts/assert_app_crash_evidence.py "$run_dir"
+
+      # Put the sweep's inputs in the job log itself when the report was not attached: which of the
+      # app's `.ips` reports exist, when each landed, and which device path each names — the facts the
+      # sweep matches on, readable without downloading the artifact.
+      - name: Show the app's crash reports on the host
+        if: failure() && steps.assert.outcome == 'failure'
+        env:
+          UDID: ${{ steps.toolchain.outputs.udid }}
+        run: |
+          echo "device udid: $UDID"
+          echo "now: $(date +%s)"
+          # Every crash-report-shaped file written in the last hour, wherever it landed — the sweep
+          # reads ~/Library/Logs/DiagnosticReports only, and a report elsewhere is the finding.
+          for dir in ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports \
+            ~/Library/Logs/CoreSimulator/"$UDID" ~/Library/Developer/CoreSimulator/Devices/"$UDID"/data/Library/Logs; do
+            [ -d "$dir" ] || { echo "absent: $dir"; continue; }
+            find "$dir" -type f \( -name '*.ips' -o -name '*.crash' \) -mmin -60 2>/dev/null |
+              while read -r f; do
+                echo "$f (mtime $(stat -f %m "$f"))"
+                head -c 300 "$f" | head -1
+                echo
+                grep -o 'procPath"[^,]*' "$f" | head -1 || true
+              done
+          done
+
+      - name: Collect iOS diagnostics
+        if: always()
+        continue-on-error: true
+        uses: ./.github/actions/collect-ios-diagnostics
+        with:
+          phase: collect
+          udid: ${{ steps.toolchain.outputs.udid }}
+          failed: ${{ steps.assert.outcome != 'success' }}
+
+      - name: Upload run artifacts
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4  # v5.0.0
+        with:
+          name: ios-app-crash-run
+          path: runs/
+          if-no-files-found: ignore
+
+  # On-device iOS visual-regression (VRT): the iOS twin of android-e2e.yml's `e2e-visual`. Boots a
+  # Simulator, builds the SwiftUI showcase, and runs the committed pixel VRT
+  # (`make -C demos/showcase e2e-visual`) over the XCUITest backend, comparing the Stable catalog
+  # against the committed baselines_ios/ baseline. Deterministic (a pixel compare, no LLM), so it
+  # stays within the prime directives.
+  #
+  # Gated by the same `changes` job as the other jobs here, but deliberately NOT part of the
+  # `e2e` gate's `needs:` (ios-e2e.yml): a pixel baseline is host-specific — the Simulator renderer varies
+  # by Xcode / device / OS — so a drift should surface as a signal on its own job, not block PRs on
+  # the required check. On a drift the captured screenshot is uploaded to re-record the baseline
+  # from (see demos/showcase/scenarios/visual/baselines_ios/README.md), the same bootstrap the
+  # Android baseline used.
+  visual:
+    name: visual (xcuitest)
+    needs: [changes, build]
+    # BE-0561: selected by `signal_jobs` (see `actuation`). Its scenario (visual/visual_ios.yaml) is
+    # declared in demos/showcase/Makefile's `e2e-visual` target, which scripts/e2e_changes.py reads.
+    if: inputs.lanes != 'measure' && inputs.lanes != 'extend' && contains(fromJSON(needs.changes.outputs.signal_jobs), 'visual')
+    runs-on: macos-latest
+    # An install + a fresh Simulator boot (~80s) + the VRT run is well under this; 60 catches a hung
+    # Simulator/runner on the metered macOS runner with comfortable headroom.
+    timeout-minutes: 60
+    # Raise the wait floor so a cold-boot Simulator has budget to render the first Stable row before
+    # the scenario's own 10s first-wait — the same knob ios-e2e.yml's `run` job and the Android lane use.
+    # A condition wait returns the instant the row appears, so this is a ceiling, not a fixed sleep.
+    env:
+      BAJUTSU_MIN_WAIT_TIMEOUT: "20"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Set up the iOS toolchain
+        id: toolchain
+        uses: ./.github/actions/setup-ios-toolchain
+        with:
+          # Pin the exact model the committed baseline was recorded on (see baselines_ios/README.md),
+          # the iOS twin of android-e2e.yml's `profile: pixel_6`. Unpinned, boot-simulator takes
+          # whichever iPhone the runner's Xcode ships first — a resolution change would drift this
+          # pixel VRT for reasons unrelated to any UI change. A model missing from the runner fails
+          # loudly rather than silently drifting.
+          device-type: iPhone 17
+
+      # Install the prebuilt products from the `build` job instead of compiling here (see the build
+      # job's header).
+      - name: Download the prebuilt apps + runner
+        uses: ./.github/actions/download-ios-build
+
+      - name: Unpack the build products
+        run: tar -xpf ios-build.tar
+
+      # The pixel-compare deps `make e2e-visual` needs.
+      - name: Sync the visual Python extra
+        run: uv sync --extra visual --no-dev
+
+      - name: Wait for the Simulator
+        run: xcrun simctl bootstatus "${{ steps.toolchain.outputs.udid }}" -b
+
+      # As in ios-e2e.yml's two pytest lanes: this job drives `make`, not the bajutsu-e2e action, so it
+      # wires the BE-0361 diagnostics itself.
+      - name: Start iOS diagnostics
+        # An observer may never decide this job: the step's own shell disables errexit and exits 0, and
+        # this is the outer net for anything that gets past it (BE-0361). A lane that reddens because
+        # its *diagnostics* fell over reports nothing about the software under test.
+        continue-on-error: true
+        uses: ./.github/actions/collect-ios-diagnostics
+        with:
+          phase: start
+          udid: ${{ steps.toolchain.outputs.udid }}
+
+      # Run the committed pixel VRT over XCUITest. `make e2e-visual` (demos/showcase/Makefile)
+      # installs the prebuilt app, drives the Stable catalog on the launch tab, and
+      # pixel-compares it against baselines_ios/stable.png with the status bar + tab bar masked.
+      - name: Run the visual regression (VRT, pixel snapshot)
+        id: vrt
+        env:
+          # Makes Thread Performance Checker print its reports into the runner log (BE-0362 unit 1).
+          BAJUTSU_XCUITEST_RUNNER_PROCESS_ENV_PERFC_LOG_REPORTS_TO_STDERR: "1"
+          # The built .xctestrun sets this to 1, which would hide reports attributed to system code.
+          # libRPAC enables the switch only when atoi(value) == 1 (iOS 26.4 runtime), so 0 turns it off.
+          BAJUTSU_XCUITEST_RUNNER_PROCESS_ENV_PERFC_SUPPRESS_SYSTEM_REPORTS: "0"
+        run: make -C demos/showcase e2e-visual PREBUILT=1 SIM=${{ steps.toolchain.outputs.udid }}
+
+      # BE-0362 unit 1: the step above ran the runner with Thread Performance Checker's stderr reporting
+      # on; count any report into the job summary. Observes, never decides.
+      - name: Search the runner log for Thread Performance Checker reports
+        if: always()
+        continue-on-error: true
+        uses: ./.github/actions/search-runner-log-perfc
+
+      - name: Collect iOS diagnostics
+        if: always()
+        continue-on-error: true
+        uses: ./.github/actions/collect-ios-diagnostics
+        with:
+          phase: collect
+          udid: ${{ steps.toolchain.outputs.udid }}
+          failed: ${{ steps.vrt.outcome != 'success' }}
+
+      - name: Upload run artifacts
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+        with:
+          name: ios-e2e-visual-run
+          path: runs/
+          if-no-files-found: ignore
+
+  # The real network path over the iOS transport — the last unit of BE-0282, and the twin of
+  # web-e2e.yml's `network (playwright)` and android-e2e.yml's `network (adb)`. Everything but this
+  # runtime is already unit-tested; see that item's Motivation for the argument. What only a real run
+  # can show is that a secret in a *captured* header and body is masked in the persisted
+  # `network.json` — which the run grammar cannot assert — so `make e2e-network` runs the two network
+  # scenarios into a throwaway runs dir and then checks that file
+  # (demos/showcase/network/assert_network_evidence.py).
+  #
+  # A `build`-artifact consumer that still drives a `make` target: `PREBUILT=1` drops the target's own
+  # `swiftui-build` / `runner-build` prerequisites, which keep it runnable on a developer's Mac.
+  # Deliberately NOT in the `E2E` gate's `needs:` (ios-e2e.yml): new on-device coverage lands as a signal
+  # first and is promoted once stable, the path the web twin took before joining `E2E (web)`.
+  network:
+    name: network (xcuitest)
+    needs: [changes, build]
+    # BE-0561: selected by `signal_jobs` (see `actuation`). Its scenarios are declared in
+    # demos/showcase/Makefile's `e2e-network` target, which scripts/e2e_changes.py reads.
+    if: inputs.lanes != 'measure' && contains(fromJSON(needs.changes.outputs.signal_jobs), 'network')
+    runs-on: macos-latest
+    # Same 60-minute cap as the other Simulator jobs: an install, a fresh boot, and two short scenarios are well under it, so the cap backs a genuine hang on the metered runner.
+    timeout-minutes: 60
+    # Raise the wait floor so a cold-boot Simulator has budget to render the Stable tab before
+    # network_live.yaml's own 10s first wait — the same knob `run`, `visual`, and the Android lane
+    # use. A condition wait returns the instant its target appears, so this is a ceiling, not a
+    # fixed sleep (prime directive 2).
+    env:
+      BAJUTSU_MIN_WAIT_TIMEOUT: "20"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Set up the iOS toolchain
+        id: toolchain
+        uses: ./.github/actions/setup-ios-toolchain
+
+      # Install the prebuilt products from the `build` job instead of compiling here (see the build
+      # job's header).
+      - name: Download the prebuilt apps + runner
+        uses: ./.github/actions/download-ios-build
+
+      - name: Unpack the build products
+        run: tar -xpf ios-build.tar
+
+      # The run path is the base install (the XCUITest backend needs no pip extra), and the redaction
+      # check imports `bajutsu.evidence.redaction` for the placeholder it compares against, so the
+      # same environment serves both.
+      - name: Sync Python deps
+        run: uv sync --no-dev
+
+      - name: Wait for the Simulator
+        run: xcrun simctl bootstatus "${{ steps.toolchain.outputs.udid }}" -b
+
+      # BE-0517: turn off the Simulator services no scenario needs, then reboot so they stay off. Unit 5
+      # adopted this lane; a manual run with `simulator-services: stock` still gives the control arm.
+      - name: Reduce Simulator services
+        uses: ./.github/actions/reduce-simulator-services
+        with:
+          udid: ${{ steps.toolchain.outputs.udid }}
+          mode: ${{ inputs.simulator-services || 'reduced' }}
+
+      # As in `visual` and the two pytest lanes: this job drives `make`, not the bajutsu-e2e action,
+      # so it wires the BE-0361 diagnostics itself.
+      - name: Start iOS diagnostics
+        # An observer may never decide this job — see the `visual` job's own note.
+        continue-on-error: true
+        uses: ./.github/actions/collect-ios-diagnostics
+        with:
+          phase: start
+          udid: ${{ steps.toolchain.outputs.udid }}
+
+      - name: Run the network capture, mock, and redaction lane
+        id: network
+        run: make -C demos/showcase e2e-network PREBUILT=1 SIM=${{ steps.toolchain.outputs.udid }}
+
+      - name: Collect iOS diagnostics
+        if: always()
+        continue-on-error: true
+        uses: ./.github/actions/collect-ios-diagnostics
+        with:
+          phase: collect
+          udid: ${{ steps.toolchain.outputs.udid }}
+          failed: ${{ steps.network.outcome != 'success' }}
+
+      # Both paths: the run itself writes to the target's own throwaway dir (`--runs-dir`), while the
+      # runner logs and the diagnostics still land under `runs/` (the workflow-level
+      # BAJUTSU_XCUITEST_RUNNER_LOG). Uploading only one of the two would drop half of what a failure
+      # here needs — the captured evidence, or the runner's own account of why it never arrived.
+      - name: Upload run artifacts
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+        with:
+          name: ios-e2e-network-run
+          path: |
+            tmp/showcase-network-runs/
+            runs/
+          if-no-files-found: ignore
+
+      # BE-0517: the end-of-job figure, read beside the start figure the reduce step logged.
+      # A smaller count than at the start means an erase or a replacement device dropped the list.
+      - name: Log Simulator service counts
+        if: always() && steps.toolchain.outputs.udid != ''
+        run: .github/actions/reduce-simulator-services/counts.sh "${{ steps.toolchain.outputs.udid }}" end
+
+  # BE-0447's device-group lane (`make -C demos/showcase e2e-device-group`): two apps on one
+  # Simulator. device_group_update.yaml starts on the previous SwiftUI build and installs the current
+  # one over it with its data kept; device_group_companion.yaml runs the SwiftUI and UIKit apps side by
+  # side and switches between them with `foreground`. A `build`-artifact consumer like `network`: the
+  # artifact carries both SwiftUI builds, UIKit, and the runner, and `PREBUILT=1` keeps the `make`
+  # target from rebuilding them. Deliberately NOT in the `E2E` gate's `needs:` (ios-e2e.yml), the
+  # same signal-first path every newly-wired lane takes.
+  device-group:
+    name: device-group (xcuitest)
+    needs: [changes, build]
+    # BE-0561: selected by `signal_jobs` (see `actuation`). Its scenarios are declared in
+    # demos/showcase/Makefile's `e2e-device-group` target, which scripts/e2e_changes.py reads.
+    if: inputs.lanes != 'measure' && inputs.lanes != 'extend' && contains(fromJSON(needs.changes.outputs.signal_jobs), 'device-group')
+    runs-on: macos-latest
+    timeout-minutes: 60
+    # The same cold-boot wait floor `network` raises; a condition wait returns the instant its target
+    # appears, so this is a ceiling, not a fixed sleep (prime directive 2).
+    env:
+      BAJUTSU_MIN_WAIT_TIMEOUT: "20"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Set up the iOS toolchain
+        id: toolchain
+        uses: ./.github/actions/setup-ios-toolchain
+
+      # Install the prebuilt products from the `build` job instead of compiling here (see the build
+      # job's header).
+      - name: Download the prebuilt apps + runner
+        uses: ./.github/actions/download-ios-build
+
+      - name: Unpack the build products
+        run: tar -xpf ios-build.tar
+
+      - name: Sync Python deps
+        run: uv sync --no-dev
+
+      - name: Wait for the Simulator
+        run: xcrun simctl bootstatus "${{ steps.toolchain.outputs.udid }}" -b
+
+      # This job drives `make`, not the bajutsu-e2e action, so it wires the BE-0361 diagnostics itself.
+      - name: Start iOS diagnostics
+        # An observer may never decide this job — see the `visual` job's own note.
+        continue-on-error: true
+        uses: ./.github/actions/collect-ios-diagnostics
+        with:
+          phase: start
+          udid: ${{ steps.toolchain.outputs.udid }}
+
+      - name: Run the device-group lane
+        id: device-group
+        run: make -C demos/showcase e2e-device-group PREBUILT=1 SIM=${{ steps.toolchain.outputs.udid }}
+
+      - name: Collect iOS diagnostics
+        if: always()
+        continue-on-error: true
+        uses: ./.github/actions/collect-ios-diagnostics
+        with:
+          phase: collect
+          udid: ${{ steps.toolchain.outputs.udid }}
+          failed: ${{ steps.device-group.outcome != 'success' }}
+
+      - name: Upload run artifacts
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+        with:
+          name: ios-e2e-device-group-run
+          path: runs/
+          if-no-files-found: ignore
+
+  # Report a red signal job as a GitHub Issue, so a failure no pull request watches still reaches
+  # someone (BE-0561). Nightly and dispatched runs on `main` only: a pull request's own red is seen on
+  # the pull request itself.
+  report-failures:
+    name: report signal failures
+    needs: [changes, build, actuation, golden, app-crash, visual, network, device-group]
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (inputs.lanes || 'all') == 'all' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - name: File or update the signal-failure issue
+        env:
+          LANE: ios
+          WORKFLOW_FILE: ios-e2e-signals.yml
+          NEEDS_JSON: ${{ toJSON(needs) }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci_signal_issue.py

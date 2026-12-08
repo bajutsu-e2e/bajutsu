@@ -647,9 +647,9 @@ class ComponentsUITest {
 いかないからです。例外を黙って飲み込むこともしません。成果物がただ存在しないだけでは、失敗を説明する
 ためのパスで何も説明できないので、ファイル名と理由を logcat に出します。`device.takeScreenshot` は
 失敗を例外ではなく `false` の返り値で伝えるため、生成コードはそれを例外に変えて同じログに載せます。
-このリポジトリでは
-[`android-e2e.yml`](../../.github/workflows/android-e2e.yml) の `uiautomator (codegen)` ジョブが、
-Gradle 自身のレポートとあわせて回収済みのディレクトリをアップロードします。
+このリポジトリでは、回収済みのディレクトリを `uiautomator (codegen)` ジョブがアップロードします。
+このジョブは [`android-e2e-signals.yml`](../../.github/workflows/android-e2e-signals.yml) にあり、
+Gradle 自身のレポートもあわせてアップロードします。
 
 ### UI Automator のセレクタのマッピング
 
