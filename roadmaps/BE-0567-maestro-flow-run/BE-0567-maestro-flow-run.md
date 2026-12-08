@@ -219,8 +219,8 @@ Log:
 
 ## References
 
-- [`DESIGN.md`](../../DESIGN.md) and [`AGENTS.md`](../../AGENTS.md): the prime directives this item must respect.
+- [`DESIGN.md`](../../docs/concepts.md) and [`AGENTS.md`](../../AGENTS.md): the prime directives this item must respect.
 - [BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit.md): the determinism stance that rules out implicit retry.
 - [BE-0083](../BE-0083-codegen-emitter-unification/BE-0083-codegen-emitter-unification.md): the shared scenario walk, the same idea in the opposite direction.
-- [`docs/dsl-grammar.md`](../../docs/dsl-grammar.md): the normative grammar the translator targets.
+- [`docs/dsl-grammar.md`](../../docs/reference/scenario/README.md): the normative grammar the translator targets.
 - [Maestro documentation](https://docs.maestro.dev): the source of the command inventory. We wrote the inventory without access to that site, so it needs re-verification.

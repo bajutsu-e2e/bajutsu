@@ -154,4 +154,4 @@ Log:
 - [BE-0508](../BE-0508-post-run-url-comment/BE-0508-post-run-url-comment.md): the script that posts a run's URL.
 - [BE-0395](../BE-0395-serve-active-org-selection/BE-0395-serve-active-org-selection.md): choosing the active organization.
 - [BE-0068](../BE-0068-regenerable-reports/BE-0068-regenerable-reports.md): rendering a report on view.
-- [`docs/self-hosting.md`](../../docs/self-hosting.md): sign-in and organizations.
+- [`docs/self-hosting.md`](../../docs/guides/self-hosting/server.md): sign-in and organizations.

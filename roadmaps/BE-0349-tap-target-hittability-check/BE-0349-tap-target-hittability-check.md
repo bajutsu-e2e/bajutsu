@@ -327,15 +327,15 @@ case the author did not expect.
 Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
 
 0. **Prerequisite refactor.** Extract `_SWIPE_FRACTION` and `_scroll_gesture` from
-   [`bajutsu/orchestrator/actions/handlers/gestures.py`](../../bajutsu/orchestrator/actions/handlers/gestures.py)
+   [`bajutsu/orchestrator/actions/handlers/gestures.py`](../../bajutsu/common/orchestrator/actions/handlers/gestures.py)
    into a neutral module both it and `scroll.py` import from. No behavior change; unblocks Unit 6.
 1. **The `ElementNotTappable` error.** Add the class to
-   [`bajutsu/drivers/base.py`](../../bajutsu/drivers/base.py) beside `ElementNotFound` /
+   [`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base) beside `ElementNotFound` /
    `AmbiguousSelector`. Add it to the step-execution catch tuple in
-   [`bajutsu/orchestrator/loop.py:399`](../../bajutsu/orchestrator/loop.py).
+   [`bajutsu/orchestrator/loop.py:399`](../../bajutsu/common/orchestrator/loop).
 2. **`Driver.is_tappable` and a pluggable scroll stop condition.** Add `is_tappable(self, sel:
    Selector) -> bool` to the `Driver` protocol in `base.py`. Refactor
-   [`scroll_to_target`](../../bajutsu/orchestrator/actions/handlers/scroll.py) to take its stop
+   [`scroll_to_target`](../../bajutsu/common/orchestrator/actions/handlers/scroll.py) to take its stop
    predicate as a parameter, preserving its existing default and callers. Add
    `scroll_until_tappable`, whose stop predicate is `is_tappable` itself, never a viewport or
    existence check standing in for it.
@@ -345,11 +345,11 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
    `Router.tapResultResponse` mapping. Add a new status constant and branch in `xcuitest.py`'s
    `_actuate`. Realize `is_tappable` as the equivalent non-actuating query.
 4. **Web hit-test.** Add a `document.elementFromPoint`-based ancestor-chain check in
-   [`bajutsu/drivers/playwright.py`](../../bajutsu/drivers/playwright.py), generalizing the
+   [`bajutsu/drivers/playwright.py`](../../bajutsu/common/drivers/playwright), generalizing the
    `select_option` precedent (`playwright.py:764`–`782`) into a shared `_center_checked(sel)` used
    by `tap` / `double_tap` / `long_press`.
 5. **Android hit-test.** Add `topmost_at_point` in
-   [`bajutsu/drivers/base.py`](../../bajutsu/drivers/base.py). Wire it into `adb.py`'s
+   [`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base). Wire it into `adb.py`'s
    `_resolve_frame_and_screen` (`adb.py:892`), after the existing not-found `_scroll_into_view`
    recovery and before the frame returns to the actuator.
 
@@ -370,7 +370,7 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
    `driver.tap` / `driver.double_tap` / `driver.long_press` call site, including the focus-taps
    inside `_do_type` / `_do_clear` / `_do_delete` / `_do_select`. Depends on Units 0 and 2.
 7. **`FakeDriver` support.** `FakeDriver.is_tappable`
-   ([`bajutsu/drivers/fake.py`](../../bajutsu/drivers/fake.py)) reuses `topmost_at_point` directly
+   ([`bajutsu/drivers/fake.py`](../../bajutsu/common/drivers/fake)) reuses `topmost_at_point` directly
    over `self.screen`. This makes the generic recovery loop testable on the fast Linux gate without
    a device or emulator.
 8. **Driver conformance suite.** Add an obstruction case to
@@ -388,7 +388,7 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
    recovery raises `ElementNotTappable` once the bound is exhausted, and succeeds once a scroll
    clears the obstruction. It stays covered generically against `FakeDriver` in Unit 10's
    `tests/orchestrator/test_tap_recovery.py`, not per real backend.
-9. **Docs.** Update the [`docs/drivers.md`](../../docs/drivers.md) note to describe the now-portable
+9. **Docs.** Update the [`docs/drivers.md`](../../docs/internals/drivers.md) note to describe the now-portable
    tappability check and its scroll safety net. The note currently describes adb's not-found scroll
    recovery as adb-only and a robustness net, not the portable idiom. Keep the same framing: the
    explicit `scroll` action is still the answer when an author already knows a target starts
@@ -560,24 +560,24 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
 
 ## References
 
-- [`bajutsu/drivers/base.py`](../../bajutsu/drivers/base.py) — `Element`, the `Driver` protocol,
+- [`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base) — `Element`, the `Driver` protocol,
   `resolve_unique`, `_contains`, `frame_center`, and the `SelectorError` / `ElementNotFound` /
   `AmbiguousSelector` hierarchy this proposal adds `ElementNotTappable` beside
-- [`bajutsu/orchestrator/actions/handlers/scroll.py`](../../bajutsu/orchestrator/actions/handlers/scroll.py) —
+- [`bajutsu/orchestrator/actions/handlers/scroll.py`](../../bajutsu/common/orchestrator/actions/handlers/scroll.py) —
   `scroll_to_target`, the BE-0326/BE-0329 non-inertial stepping and end-of-content machinery this
   proposal generalizes rather than reimplements
-- [`bajutsu/orchestrator/actions/handlers/gestures.py`](../../bajutsu/orchestrator/actions/handlers/gestures.py) —
+- [`bajutsu/orchestrator/actions/handlers/gestures.py`](../../bajutsu/common/orchestrator/actions/handlers/gestures.py) —
   `_do_tap` / `_do_double_tap` / `_do_long_press` and the focus-tap call sites the recovery wrapper
   wires into
-- [`bajutsu/orchestrator/loop.py`](../../bajutsu/orchestrator/loop.py) — the step-execution catch
+- [`bajutsu/orchestrator/loop.py`](../../bajutsu/common/orchestrator/loop) — the step-execution catch
   tuple `ElementNotTappable` joins
 - `bajutsu/drivers/xcuitest.py`,
   `BajutsuKit/Runner/Sources/XcuitestElementProvider.swift`,
   `BajutsuKit/Sources/BajutsuRunner/ElementProviding.swift` / `Router.swift` — the iOS `isHittable`
   wiring
-- [`bajutsu/drivers/playwright.py`](../../bajutsu/drivers/playwright.py) — the `elementFromPoint`
+- [`bajutsu/drivers/playwright.py`](../../bajutsu/common/drivers/playwright) — the `elementFromPoint`
   precedent (`select_option`, lines 764–782) this proposal generalizes
-- [`bajutsu/drivers/adb.py`](../../bajutsu/drivers/adb.py) — `_resolve_frame_and_screen` /
+- [`bajutsu/drivers/adb.py`](../../bajutsu/common/drivers/adb) — `_resolve_frame_and_screen` /
   `_scroll_into_view`, the existing not-found safety net this proposal's obstruction net sits beside
 - [`tests/driver_conformance.py`](../../tests/driver_conformance.py) — the shared conformance
   contract the obstruction case is added to

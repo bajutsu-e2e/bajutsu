@@ -24,7 +24,7 @@
 
 ## 動機
 
-画像のアップロードを試す[シナリオ](../../docs/ja/glossary.md#scenario-authoring)には、画像を選ぶ操作が
+画像のアップロードを試す[シナリオ](../../docs/reference/glossary.md)には、画像を選ぶ操作が
 必要です。iOS では `selectPhotos`
 （[BE-0433](../BE-0433-phpicker-select-photos/BE-0433-phpicker-select-photos-ja.md)）が
 `PHPickerViewController` のグリッドからセルを位置で選びます。Android の adb driver は同じステップに対して

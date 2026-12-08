@@ -43,7 +43,7 @@ Device Streaming と AWS Device Farm で、他の provider が続く可能性も
 
 ロードマップは、デバイスクラウドを禁止ではなく先送りとして扱ってきました。README の「Not adopting」は、
 現在「Cloud device farm / real-device / cloud execution — out of scope」と読めます。しかし
-[DESIGN §1](../../DESIGN.md) は、これが**恒久的な制約ではなく将来課題である**ことを明記しています。
+[DESIGN §1](../../docs/concepts.md) は、これが**恒久的な制約ではなく将来課題である**ことを明記しています。
 最初に iOS Simulator を選んだのは「最初の足場の選択」です。決定的コアが backend 非依存なのは、後で実機
 やクラウドへ届くためでした。
 
@@ -141,7 +141,7 @@ targets:
 
 ### スコープ文の更新
 
-この変更は、明文化されたスコープを変えます。そのため、同じ変更で [DESIGN §1](../../DESIGN.md) と README の
+この変更は、明文化されたスコープを変えます。そのため、同じ変更で [DESIGN §1](../../docs/concepts.md) と README の
 「Not adopting」の記述を更新します。更新後は、デバイスクラウドでの実行が、非対象ではなく、（任意の
 adapter の裏で）対応する方向であることを示します。DESIGN とロードマップを挙動に合わせて保つためです
 （BE-0113）。立場を切り替えるのはこの項目で、兄弟の adapter と submitter の項目は新しい立場の上に築きます。
@@ -230,8 +230,8 @@ adapter の裏で）対応する方向であることを示します。DESIGN �
 
 ## 参考
 
-- [DESIGN.md §1 — 目的とスコープ](../../DESIGN.md)
-- [docs/architecture.md — 実装状況](../../docs/architecture.md)
+- [DESIGN.md §1 — 目的とスコープ](../../docs/concepts.md)
+- [docs/architecture.md — 実装状況](../../docs/internals/architecture.md)
 - [BE-0042 — Platform-aware backend registry & selection](../BE-0042-platform-backend-registry/BE-0042-platform-backend-registry.md)
 - [BE-0186 — mailbox provider registry](../BE-0186-mailbox-provider-registry/BE-0186-mailbox-provider-registry.md)
 - [BE-0110 — evidence store URI](../BE-0110-evidence-store-uri/BE-0110-evidence-store-uri.md)

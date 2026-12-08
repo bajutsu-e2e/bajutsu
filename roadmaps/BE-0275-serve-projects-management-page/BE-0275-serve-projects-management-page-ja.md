@@ -199,7 +199,7 @@ BE-0268）。そのため、アップロードに裏打ちされたプロジェ�
 `bajutsu/templates/serve.metrics.mjs`（兄弟であるトップレベルのハブビュー）、
 `bajutsu/serve/operations/projects.py`（本項目が利用するエンドポイントと `sourceSpec` の正規化）、
 `bajutsu/cli/commands/project.py`（追加フォームが写す CLI の相方）、
-[cli](../../docs/ja/cli.md#serve)、[architecture](../../docs/ja/architecture.md)。
+[cli](../../docs/reference/cli.md#serve)、[architecture](../../docs/internals/architecture.md)。
 [BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub-ja.md)（本項目が移設するハブ）、
 [BE-0226](../BE-0226-cross-project-metrics-dashboard/BE-0226-cross-project-metrics-dashboard-ja.md)
 （同じプロジェクトを扱う兄弟のトップレベルビュー）、

@@ -237,7 +237,7 @@ functionスコープのどのフィクスチャよりも前に、moduleスコー
 
 - [PR #1520](https://github.com/bajutsu-e2e/bajutsu/pull/1520) — このジョブの`conformance (adb)`の
   実行で、診断用のアーティファクトが残らないまま失敗し、本項目のきっかけとなった変更です。
-- [`bajutsu/evidence/intervals.py`](../../bajutsu/evidence/intervals.py) — adb向けの
+- [`bajutsu/evidence/intervals.py`](../../bajutsu/common/evidence/intervals) — adb向けの
   `start_screenrecord`/`start_logcat`と、XCUITest向けの`start_video`/`start_device_log`という、本項目
   がそのまま再利用するプリミティブです。
 - [`demos/showcase/android/screenrecord.py`](../../demos/showcase/android/screenrecord.py) — これらの

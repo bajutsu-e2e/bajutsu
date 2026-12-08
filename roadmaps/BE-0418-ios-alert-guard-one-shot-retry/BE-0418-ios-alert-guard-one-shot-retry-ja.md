@@ -214,7 +214,7 @@
 
 ### ユニット 4 — テスト
 
-[`tests/orchestrator/test_native_alert_guard.py`](../../tests/orchestrator/test_native_alert_guard.py)
+`tests/orchestrator/test_native_alert_guard.py`
 の既存の単発経路のテストに、`FakeDriver` を使った新しいテストを加えます。
 
 - **複数件が重なるケース。** ネイティブ経路でしか解消できないプロンプトの陰に、ツリー内でしか
@@ -241,8 +241,8 @@
 
 ### ユニット 5 — ドキュメント
 
-[`docs/architecture.md`](../../docs/architecture.md) の `systemAlertHandling` を扱う節（705〜787 行目
-付近）と、その [`docs/ja/`](../../docs/ja/architecture.md) の対応箇所に、短い説明を加えます。ステップ
+[`docs/architecture.md`](../../docs/internals/architecture.md) の `systemAlertHandling` を扱う節（705〜787 行目
+付近）と、その [`docs/ja/`](../../docs/internals/architecture.md) の対応箇所に、短い説明を加えます。ステップ
 終了時と `expect` のガードが、1 回の呼び出しで複数件のアラートを解消できるようになった旨です。この説明は、
 `wait` 中のガードについて同じ挙動をすでに説明している箇所と並べて置きます。
 

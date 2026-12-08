@@ -117,25 +117,25 @@ backend ごとの挙動の乖離は、backend 非依存の driver 設計（プ�
 
 ## 参考
 
-- [`bajutsu/drivers/base.py`](../../bajutsu/drivers/base.py) — 本項目が集約したヘルパーを
+- [`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base) — 本項目が集約したヘルパーを
   追加する対象である、共有の selector 解決の中核（`find_all`、`resolve_unique`、
   `wait_until`）。
-- [`bajutsu/drivers/coordinate_tree.py`](../../bajutsu/drivers/coordinate_tree.py)（BE-0254 で
+- [`bajutsu/drivers/coordinate_tree.py`](../../bajutsu/common/drivers/coordinate_tree.py)（BE-0254 で
   idb と adb が継承する共有基底）、
-  [`bajutsu/drivers/xcuitest.py`](../../bajutsu/drivers/xcuitest.py)、
-  [`bajutsu/drivers/playwright.py`](../../bajutsu/drivers/playwright.py) — 本項目が集約する、
+  [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest)、
+  [`bajutsu/drivers/playwright.py`](../../bajutsu/common/drivers/playwright) — 本項目が集約する、
   同一な `wait_for` 本体。
-- [`bajutsu/drivers/idb.py:317-321`](../../bajutsu/drivers/idb.py)、
-  [`bajutsu/drivers/playwright.py:516-518`](../../bajutsu/drivers/playwright.py)、
-  [`bajutsu/drivers/adb.py:338-350`](../../bajutsu/drivers/adb.py) — 本項目が集約する
+- `bajutsu/drivers/idb.py:317-321`、
+  [`bajutsu/drivers/playwright.py:516-518`](../../bajutsu/common/drivers/playwright)、
+  [`bajutsu/drivers/adb.py:338-350`](../../bajutsu/common/drivers/adb) — 本項目が集約する
   フレーム中心座標の計算。
-- [`bajutsu/drivers/playwright.py:601-608`](../../bajutsu/drivers/playwright.py)、
-  [`bajutsu/drivers/adb.py:492-494`](../../bajutsu/drivers/adb.py) — 本項目が集約する
+- [`bajutsu/drivers/playwright.py:601-608`](../../bajutsu/common/drivers/playwright)、
+  [`bajutsu/drivers/adb.py:492-494`](../../bajutsu/common/drivers/adb) — 本項目が集約する
   ジェスチャー基点座標の派生形。
-- [`bajutsu/runner/types.py:66`](../../bajutsu/runner/types.py)、
-  [`bajutsu/orchestrator/types.py:63`](../../bajutsu/orchestrator/types.py) — 本項目が
+- [`bajutsu/runner/types.py:66`](../../bajutsu/common/runner/types.py)、
+  [`bajutsu/orchestrator/types.py:63`](../../bajutsu/common/orchestrator/types) — 本項目が
   統合する、重複した何もしない `NetworkSource`。
-- [`bajutsu/config_source.py:29`](../../bajutsu/config_source.py)、
+- [`bajutsu/config_source.py:29`](../../bajutsu/common/config_source)、
   [`bajutsu/cli/_shared.py:36`](../../bajutsu/cli/_shared.py) — 本項目が統合する、重複した
   `DEFAULT_CONFIG` 定数。
 - [BE-0118 — Unify the wait_for polling contract across drivers](../BE-0118-wait-for-contract-unification/BE-0118-wait-for-contract-unification.md)

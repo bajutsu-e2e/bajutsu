@@ -291,4 +291,4 @@ catch-up barrier's own, already-validated dwell proof.
 - [BE-0345](../BE-0345-actuation-record/BE-0345-actuation-record.md) — the actuation record whose
   `manifest.json` data (frame, `via`, `accepted`) made this diagnosis possible without raised log
   levels.
-- [`docs/evidence.md`](../../docs/evidence.md) — the evidence subsystem the `rawTree` kind joins.
+- [`docs/evidence.md`](../../docs/guides/evidence.md) — the evidence subsystem the `rawTree` kind joins.

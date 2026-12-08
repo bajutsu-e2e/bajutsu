@@ -18,7 +18,7 @@
 The commands `run`, `crawl`, `record`, and `audit` each bring up the same four pieces of device and
 backend plumbing before they do their own work:
 
-- [actuator](../../docs/glossary.md#driver-backend-actuator-platform) selection
+- [actuator](../../docs/reference/glossary.md) selection
 - the target's launch server
 - udid resolution
 - the alert guard, where it applies
@@ -175,12 +175,12 @@ file.
 
 - [`bajutsu/cli/_shared.py`](../../bajutsu/cli/_shared.py) — where the new helpers land, per its
   own "genuinely cross-command pieces" scope
-- [`bajutsu/cli/commands/run.py`](../../bajutsu/cli/commands/run.py) ·
-  [`bajutsu/cli/commands/crawl.py`](../../bajutsu/cli/commands/crawl.py) ·
-  [`bajutsu/cli/commands/record.py`](../../bajutsu/cli/commands/record.py) ·
-  [`bajutsu/cli/commands/audit.py`](../../bajutsu/cli/commands/audit.py) — the four commands
+- `bajutsu/cli/commands/run.py` ·
+  `bajutsu/cli/commands/crawl.py` ·
+  `bajutsu/cli/commands/record.py` ·
+  `bajutsu/cli/commands/audit.py` — the four commands
   carrying the duplicated bring-up
-- [`bajutsu/simctl.py`](../../bajutsu/simctl.py) · [`bajutsu/adb.py`](../../bajutsu/adb.py) — today's
+- [`bajutsu/simctl.py`](../../bajutsu/common/backend_cli/simctl) · `bajutsu/adb.py` — today's
   `DeviceError` hierarchy (`adb.DeviceError` subclasses `simctl.DeviceError`)
 - [BE-0143](../BE-0143-run-command-decomposition/BE-0143-run-command-decomposition.md) — decomposed
   `run`'s god-function into the same bring-up steps this item now consolidates across commands

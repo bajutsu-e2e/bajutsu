@@ -379,6 +379,6 @@ heads-up 通知がツリーに現れるとする対応表の注記を書き換�
 - [Issue #2396](https://github.com/bajutsu-e2e/bajutsu/issues/2396)：本項目が埋める対応差。
 - [BE-0416](../BE-0416-ios-notification-banner-swipe-dismiss/BE-0416-ios-notification-banner-swipe-dismiss-ja.md)：
   iOS の通知バナーのガード、実測したスワイプ距離、レポートの `notificationBanner` の記録。
-- [`docs/ja/platform-parity.md`](../../docs/ja/platform-parity.md)：本項目が更新する対応表。
-- [`BajutsuAndroidUIAutomatorServer/README.ja.md`](../../BajutsuAndroidUIAutomatorServer/README.ja.md)：
+- [`docs/ja/platform-parity.md`](../../docs/reference/platform-support.md)：本項目が更新する対応表。
+- [`BajutsuAndroidUIAutomatorServer/README.ja.md`](../../BajutsuAndroidUIAutomatorServer/README.md)：
   resident のダンプが SystemUI のウィンドウを含む理由と、ホストがそれを捨てる理由。

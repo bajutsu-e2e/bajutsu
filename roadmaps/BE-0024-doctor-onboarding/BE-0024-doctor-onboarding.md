@@ -15,7 +15,7 @@
 
 ## Introduction
 
-Bajutsu already ships the doctor feasibility gate ([architecture.md](../../docs/architecture.md#implementation-status)). The gate consists of the command-line interface (CLI) tool suite plus a check for a booted Simulator.
+Bajutsu already ships the doctor feasibility gate ([architecture.md](../../docs/internals/architecture.md)). The gate consists of the command-line interface (CLI) tool suite plus a check for a booted Simulator.
 
 This item originally ran as a placeholder that absorbed small doctor and onboarding improvements as they came up. That practice has ended. Every new onboarding improvement, of any size, is now proposed as its own BE item. The Progress section below records the candidates that shipped while this item served as the catch-all.
 
@@ -38,7 +38,7 @@ Onboarding is not a one-time feature. It accretes. A new way to get stuck surfac
 
 ## Detailed design
 
-This is a deliberate **placeholder** topic, not a single concrete spec. The implemented onboarding surface is already documented in [architecture.md](../../docs/architecture.md#implementation-status). It has two parts: `preflight.py` (the environment runnability gate) and `doctor.py` (the convention score). The principle for this item is how *new* candidates get added. It is not a feature to build now.
+This is a deliberate **placeholder** topic, not a single concrete spec. The implemented onboarding surface is already documented in [architecture.md](../../docs/internals/architecture.md). It has two parts: `preflight.py` (the environment runnability gate) and `doctor.py` (the convention score). The principle for this item is how *new* candidates get added. It is not a feature to build now.
 
 - A new onboarding or doctor candidate is a small, focused improvement to the diagnose-before-you-run surface. Examples are a new runnability check, a clearer remedy string, a sharper `doctor` signal, and a better first-run default. A candidate too small to justify a standalone BE proposal goes here as a sub-item with its own short rationale.
 - A candidate is **in scope** when it helps a user discover and fix a setup or convention problem *before* a run fails confusingly. It is **out of scope** when it reaches beyond diagnosis: it changes the run loop, adds a driver capability, or the like. An out-of-scope candidate becomes its own BE item.
@@ -94,4 +94,4 @@ While this item served as the catch-all, one rule stood. A candidate that grew l
 
 ## References
 
-[architecture.md](../../docs/architecture.md#implementation-status)
+[architecture.md](../../docs/internals/architecture.md)

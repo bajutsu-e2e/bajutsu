@@ -17,8 +17,8 @@
 ## Introduction
 
 This item adds `runsOn.android.seedPhotos` to an Android
-[target](../../docs/glossary.md#target-app-device), and `preconditions.device.android.seedPhotos` to a
-[scenario](../../docs/glossary.md#scenario-authoring). Before the app launches, the Android environment puts
+[target](../../docs/reference/glossary.md), and `preconditions.device.android.seedPhotos` to a
+[scenario](../../docs/reference/glossary.md). Before the app launches, the Android environment puts
 the listed images, in order, into a directory Bajutsu owns in the device's shared storage, and asks
 the media scanner to publish them. A photo picker opened by the app under test then shows a known set
 of images, the way `runsOn.ios.seedPhotos` already does on the iOS Simulator.
