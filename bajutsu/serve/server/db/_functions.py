@@ -71,6 +71,7 @@ def _to_record(row: Run) -> RunRecord:
         label=row.label,
         target=row.target,
         run_coordinates=row.run_coordinates,
+        rerun_of=row.rerun_of,
         deleted_at=row.deleted_at,
         deleted_by=row.deleted_by,
     )

@@ -26,6 +26,11 @@ def stats(
     html: str = typer.Option(
         "", "--html", help="write a self-contained HTML dashboard to this path"
     ),
+    include_reruns: bool = typer.Option(
+        False,
+        "--include-reruns",
+        help="also count the runs `run --rerun-failed` started (skipped by default)",
+    ),
 ) -> None:
     """Aggregate a directory of runs into the whole-suite trend.
 
@@ -38,7 +43,7 @@ def stats(
         typer.echo(f"runs directory not found: {runs}")
         raise typer.Exit(2)
 
-    report = _stats.aggregate_runs(read_manifests(runs_dir))
+    report = _stats.aggregate_runs(read_manifests(runs_dir, include_reruns=include_reruns))
 
     if html:
         # A confirmation goes to stderr rather than polluting a piped `--json` payload; create the

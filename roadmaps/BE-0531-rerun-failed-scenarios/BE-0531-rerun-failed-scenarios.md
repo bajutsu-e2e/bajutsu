@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0531](BE-0531-rerun-failed-scenarios.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0531") |
 | Topic | Authoring experience |
 | Related | [BE-0370](../BE-0370-graceful-run-cancel/BE-0370-graceful-run-cancel.md), [BE-0021](../BE-0021-ai-triage/BE-0021-ai-triage.md), [BE-0110](../BE-0110-evidence-store-uri/BE-0110-evidence-store-uri.md), [BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit.md), [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md) |
@@ -253,11 +253,11 @@ selection logic. The command line needs to settle that logic first.
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Unit 1: read the earlier run and collect the cells that did not pass or did not apply
-- [ ] Unit 2: name and cell filter, not-found list, snapshot-hash warning
-- [ ] Unit 3: `--rerun-failed` and target check, `rerunOf` and `notFound` in reports, exit-code rule
-- [ ] Unit 4: run record column, and rerun runs skipped by default
-- [ ] Unit 5: docs in both languages
+- [x] Unit 1: read the earlier run and collect the cells that did not pass or did not apply
+- [x] Unit 2: name and cell filter, not-found list, snapshot-hash warning
+- [x] Unit 3: `--rerun-failed` and target check, `rerunOf` and `notFound` in reports, exit-code rule
+- [x] Unit 4: run record column, and rerun runs skipped by default
+- [x] Unit 5: docs in both languages
 
 ## References
 

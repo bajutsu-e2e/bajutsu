@@ -18,6 +18,7 @@ from bajutsu.common.report.html import (
 )
 from bajutsu.common.report.load import load_run, rebake, rerender_html, results_from_manifest
 from bajutsu.common.report.manifest import (
+    RerunRecord,
     git_revision,
     junit_xml,
     manifest_dict,
@@ -26,6 +27,7 @@ from bajutsu.common.report.manifest import (
 )
 
 __all__ = [
+    "RerunRecord",
     "ScenarioPlanSource",
     "ctrf_json",
     "git_revision",

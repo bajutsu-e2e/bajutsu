@@ -42,6 +42,12 @@ def flakiness(
     org: str = typer.Option(
         "default", "--org", help="org whose runs to mine when reading the database"
     ),
+    include_reruns: bool = typer.Option(
+        False,
+        "--include-reruns",
+        help="also count the runs `run --rerun-failed` started (skipped by default, since a "
+        "deliberate rerun after an environment repair reads as a flip)",
+    ),
 ) -> None:
     """Rank scenarios by how much their verdict flips at a constant fingerprint (read-only, advisory).
 
@@ -54,7 +60,9 @@ def flakiness(
         raise typer.Exit(2)
     window_runs = window or None
     report = (
-        _history_flakiness(history, window_runs) if history else _db_flakiness(org, window_runs)
+        _history_flakiness(history, window_runs, include_reruns)
+        if history
+        else _db_flakiness(org, window_runs, include_reruns)
     )
     if as_json:
         typer.echo(json.dumps(dataclasses.asdict(report), indent=2))
@@ -62,17 +70,19 @@ def flakiness(
         typer.echo(render(report))
 
 
-def _history_flakiness(history: str, window_runs: int | None) -> FlakinessReport:
+def _history_flakiness(
+    history: str, window_runs: int | None, include_reruns: bool
+) -> FlakinessReport:
     """Rank a runs directory's manifests — the file-backed source (exits 2 if the dir is missing)."""
     runs_dir = Path(history)
     if not runs_dir.is_dir():
         typer.echo(f"runs directory not found: {history}")
         raise typer.Exit(2)
-    records = records_from_manifests(read_manifests(runs_dir))
-    return rank_flakiness(records, window_runs=window_runs)
+    records = records_from_manifests(read_manifests(runs_dir, include_reruns=include_reruns))
+    return rank_flakiness(records, window_runs=window_runs, include_reruns=include_reruns)
 
 
-def _db_flakiness(org: str, window_runs: int | None) -> FlakinessReport:
+def _db_flakiness(org: str, window_runs: int | None, include_reruns: bool) -> FlakinessReport:
     """Rank the org's serve-database runs — the DB source (exits 2 when none is configured)."""
     from bajutsu.serve.server.db import repository_from_env
 
@@ -81,7 +91,7 @@ def _db_flakiness(org: str, window_runs: int | None) -> FlakinessReport:
         typer.echo("no database configured; set BAJUTSU_DATABASE_URL or pass --history <runs-dir>")
         raise typer.Exit(2)
     records = repo.list_runs(org_id=org, limit=DEFAULT_RUN_LIMIT)
-    return rank_flakiness(records, window_runs=window_runs)
+    return rank_flakiness(records, window_runs=window_runs, include_reruns=include_reruns)
 
 
 def register(app: typer.Typer) -> None:

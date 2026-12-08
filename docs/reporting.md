@@ -733,6 +733,29 @@ condition in the `any device` column.
 A run that no condition formed carries none of these fields. Its outputs keep the shape the sections
 above describe. `runMatrix` appears from `schemaVersion` 15, and the other fields from 14.
 
+## A rerun's report (BE-0531)
+
+`run --rerun-failed` ([CLI](cli.md#rerunning-what-did-not-pass)) writes a manifest like any other
+run, with two more fields. `rerunOf` holds the id of the earlier run, or its store URI.
+`notFound` lists the cells of that run that the rerun could not form again.
+Each entry is a `{ scenario, engine, coordinates }` record. Both fields appear from `schemaVersion` 29, on a
+rerun. A run that is not a rerun keeps its earlier shape.
+
+A rerun differs from an ordinary run in one verdict rule. A `notFound` record or a
+`notApplicable` record makes the run `ok: false`. One function computes the verdict, so every
+output agrees.
+
+| Output | A rerun's `notFound` and `notApplicable` records |
+|---|---|
+| `manifest.json` | `rerunOf` and `notFound`; the top-level `ok` is `false` while either list has an entry |
+| `report.html` | a "rerun of" line under the title, a "not found" section, and a `FAIL` verdict |
+| `junit.xml` | one `<failure>` case per record, in place of an ordinary run's `<skipped>` case |
+| `ctrf.json` | one `failed` test per record, counted in `summary.failed` |
+| `serve` run history | the run row keeps `rerun_of`; the stats and flakiness panels skip a rerun |
+
+The command-line history views skip a rerun by default. A rerun holds the cells that did not
+pass before. `stats`, `flakiness`, and `audit --history` take `--include-reruns` to count it.
+
 ## Write API
 
 ```python

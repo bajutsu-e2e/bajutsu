@@ -57,8 +57,44 @@ web backend が動く Windows では、`run` は BE-0449 以前と同じく run 
 |---|---|
 | 0 | すべてのシナリオが成功した。対象外の記録が並んでいても変わらない |
 | 1 | いずれかのシナリオが失敗した。または、すべての記録が対象外だった（`no run executed`） |
+| 1 | 再実行に、見つからないセルか対象外のセルがある |
 | 2 | 未知のフラグや読み込めない config などの使い方の誤り |
 | 128 + シグナル番号 | `run` が SIGINT（130）、SIGTERM（143）、SIGHUP（129）を受け取った。キャンセルされた run の結果にかかわらずこの値です |
+
+### 合格しなかったものの再実行
+
+`--rerun-failed <run>` は、以前の run が確認できなかったセルだけを、もう一度実行します
+（[BE-0531](../../roadmaps/BE-0531-rerun-failed-scenarios/BE-0531-rerun-failed-scenarios-ja.md)）。
+引数には、`--runs-dir` の下の run id を渡します。`--evidence-store` でアップロードした保存先の URI も使えます。
+再実行は AI を呼ばず、判定の規則も増やしません。対象が小さくなるだけの、通常の run です。
+
+```bash
+bajutsu run scenarios/ --target shop                          # 一部のシナリオが合格しない
+bajutsu run scenarios/ --target shop --rerun-failed <run-id>  # そのセルを実行し直す
+```
+
+- **確認できなかったセルの範囲。** 以前の `manifest.json` で `ok` が `true` でないシナリオの項目を、すべて再実行する。
+  キャンセルされたシナリオ、データ行、マトリックスのセルを含む。マトリックスのセルとは、`--browsers` の 1 エンジンか端末の条件 1 つである。
+  `notApplicable` の記録も対象になる。そのセルを確認した run が、一度もないからである。
+- **以前の run には触れない。** `run` はその `manifest.json` を読むだけで、書き込まない。
+  再実行は、自分の run id とマニフェストを持つ。マニフェストには、以前の run id である `rerunOf` と、次の項目の `notFound` を記録する。
+  レポート、JUnit、CTRF の出力は、再実行であることを表示する。
+- **再実行できないセルがあると、再実行は失敗する。** `notFound` は、現在のスイートが形成しないセルを指す。
+  たとえば、スイートから外れたシナリオや、宣言されなくなった端末の条件である。
+  `notApplicable` は、どの端末にも合わなかったセルである。
+  どちらかがあると `ok: false` と終了コード 1 になり、確認していないセルの上で再実行が緑に見えることはない。
+  何も選ばれなかったときも、`run` はマニフェストを書く。
+- **ターゲットは以前の run から決まる。** マニフェストがターゲットを記録しているので、`--target` は省略できる。
+  別のターゲットを `--target` に渡すと、終了コード 2 で終わる。ターゲットの記録がない以前の run も、終了コード 2 になる。
+  自分でターゲットを宣言するシナリオは、通常の run と同じ方法で決める。
+- **エンジンも以前の run から決まる。** `--browsers` の run は、合格しなかったエンジンを再実行する。
+  そのようなセルがあるときに `--browser` か `--browsers` を足すと、終了コード 2 で終わる。
+- **変更したシナリオは警告する。** シナリオの定義が以前の run の記録と違うと、`run` は stderr に警告し、現在の定義で動く。
+  どのシナリオが変わったかは、2 つのマニフェストの `provenance.scenarioHash` を比べると判別できる。
+- **名前が曖昧なら終了コード 2。** 未確認のセルが挙げる名前を、スイートの 2 つのシナリオが共有していると、
+  以前の run がどちらを指すのか決められない。
+
+`serve` の run 画面に、再実行のボタンはありません。再実行はコマンドラインの手順です。
 
 ### `--target` を省略できる場合
 
@@ -100,6 +136,7 @@ web backend が動く Windows では、`run` は BE-0449 以前と同じく run 
 | `--browser` | ターゲットの `runsOn.browser.kind`（既定 chromium） | web backend: この run で使うブラウザ。`chromium` / `chrome` / `edge` / `firefox` / `webkit` から選びます。省略時はターゲットの `runsOn.browser.kind` config に従います。フラグはこのフィールドを置き換えるので、ターゲットがリストで宣言したブラウザはデバイス条件として数えなくなります。ブラウザをリストで宣言したターゲットでは、そのリストにあるブラウザを指定します。リストにないブラウザを指定すると終了コード 2 で終わります（[configuration](configuration.md)、[BE-0076](../../roadmaps/BE-0076-web-cross-browser-engines/BE-0076-web-cross-browser-engines-ja.md)、[BE-0468](../../roadmaps/BE-0468-runson-family-and-any-of/BE-0468-runson-family-and-any-of-ja.md)） |
 | `--browsers` | "" | web backend: **クロスブラウザマトリクス**を実行します。ブラウザの種類のカンマ区切りリスト（例 `chromium,firefox,webkit`）を指定すると、各シナリオがブラウザごとに1回ずつ走り、全ブラウザが合格して初めて run 全体が緑になります（[configuration](configuration.md#クロスブラウザマトリクス--browsersbe-0076)）。ブラウザをリストで宣言したターゲットでは、指定するブラウザがすべてリストに含まれている必要があり、含まれないものがあると終了コード 2 で終わります。エンジンを1つだけ指定するのは `--browser` と同じです |
 | `--kind` | ターゲットの `runsOn.<platform>.kind` にあるすべての種類 | iOS と Android: 指定した種類だけを実行します。iOS では `simulator` か `device`、Android では `emulator` か `device`、またはそのカンマ区切りリストを指定でき、種類ごとに1回ずつ走ります。指定する種類はターゲットが宣言したものに限ります。`kind` のリストにない種類を指定すると、ターゲットの種類を示して終了コード 2 で終わります。種類を1つだけ宣言したターゲットは、その種類だけを受け付けます。指定した種類は座標に残るので、`--kind device` の run は、リスト全体を実行したときの device の run と同じ履歴にまとまります。`kind` が `any` のターゲットは、指定した種類を1つ受け取り、その種類で動きます。フラグがなければ、シナリオと空いているデバイスから、仮想デバイスを先に、種類を選びます（[BE-0518](../../roadmaps/BE-0518-android-routes-and-kind-any/BE-0518-android-routes-and-kind-any-ja.md)）。このフラグはコマンドの `--target` に適用するので、シナリオが 2 つ目の iOS か Android のターゲットを宣言する run では終了コード 2 で終わります（[BE-0468](../../roadmaps/BE-0468-runson-family-and-any-of/BE-0468-runson-family-and-any-of-ja.md)） |
+| `--rerun-failed` | — | 以前の run で合格しなかったものだけを、もう一度実行します。run id か、保存先の URI（`s3://…` または `gs://…`）で指定します。その run の `manifest.json` を読むだけで、書き換えません。詳しくは[合格しなかったものの再実行](#合格しなかったものの再実行)を参照してください |
 | `--progress / --no-progress` | off | シナリオ / ステップごとの進捗を stderr に流します（`serve` UI が消費します） |
 | `--score / --no-score` | off | アプリの入口画面の規約スコア（doctor の Ready/Partial/Blocked グレード）を、この run 自身の最初の起動から算出して stderr に出力します。2 つめの XCUITest ランナーをコールド起動する別立ての `doctor` を挟まずに、CI がこの目印を読み取れます。診断専用で、pass/fail には一切影響しません |
 | `--trace-driver` | off | シナリオごとに `<sid>/driver_trace.json` を書き出します。呼び出されたドライバーのメソッド、ホストとデバイス間の各ラウンドトリップ、Android ではそのうちどれがサブプロセスにフォールバックしたかといった、Python とドライバー間のすべての呼び出しを、開始時刻と所要時間つきで、発生したステップに紐づけて記録します（[BE-0415](../../roadmaps/BE-0415-driver-call-trace-per-scenario/BE-0415-driver-call-trace-per-scenario-ja.md)）。診断専用で、pass/fail には一切影響しません |
@@ -375,11 +412,14 @@ bajutsu audit <scenario.yaml> [--json] [--config bajutsu.config.yaml]
 
 ```bash
 bajutsu audit <scenario.yaml> --repeat K --target <name>   # K 回実行して結果を差分する（run と同じく --worker-config を受け付ける）
-bajutsu audit --history <runs-dir>                         # 過去の run からフレーキネスを掘り起こす
+bajutsu audit --history <runs-dir> [--include-reruns]      # 過去の run からフレーキネスを掘り起こす
 ```
 
 - `--repeat K` は同一の前提条件でシナリオを `K` 回実行し、結果が変動したものを報告します（`deterministic` か `flaky` か）。変動は直すべき finding であって、赤を緑に変える retry ではありません。
 - `--history <runs-dir>` は**経時ビュー**です。各シナリオの蓄積した run を、その run のシナリオ**フィンガープリント**（各 `manifest.json` が持つ `provenance.scenarioHash`）でグルーピングし、シナリオごとに分類します（`flaky` / `deterministic` / `unproven`）。フィンガープリントが一定のまま verdict がブレていれば、それは*真の*フレーキネスです。シナリオを編集するとハッシュが変わって新しいグループになるため、編集とは区別されます。フィンガープリントに加えてシナリオ名でもキーを引くので、スイートの*どの*シナリオがブレたのかまで特定できます。フィンガープリントを持たない run（provenance 導入前）はグルーピングできず、skip として報告します。他のモードと同様 read-only で、**フレーキネスを検出しても終了 0**（runs ディレクトリが無いときだけ終了 2）です。
+- **再実行はデフォルトで除く。** `run --rerun-failed` が書いた run には、以前合格しなかったセルが並ぶ。
+  数えると、やり直したセルが新しい反転として採点される。`--include-reruns` を渡すと数える。
+  除いた再実行は、スキップした run として報告しない。
 - **履歴は OS バージョンごとに分かれます**（[BE-0358](../../roadmaps/BE-0358-device-os-as-a-first-class-fact/BE-0358-device-os-as-a-first-class-fact-ja.md)）。グループのキーには、その run が動いたデバイスの OS バージョンも入ります。値は、各 `manifest.json` がシナリオごとに記録している `device_runtime` のラベルを解析したものです。1 つのシナリオを iOS 18.6 と iOS 26.5 で走らせれば、履歴は 2 つに分かれます。それぞれが自分の証跡だけで分類されるので、バージョンが違うから判定が違う場合に報告されるのは、フレーキネスではなく、その OS 上で再現する差異です。同じバージョンの 2 通りの綴り（`iOS 18.6` と `iOS 18.6.1`）は同じ OS として扱うため、パッチリリースをまたいで履歴が割れることはありません。ラベルのない run や解釈できない run（web の run と、ラベルを読む前に記録された run）は、どのバージョンの履歴とも合流せず、`unknown OS` としてまとまります。出力は、その履歴が何件あるかを述べます。
 
 ## `coverage`
@@ -427,10 +467,13 @@ bajutsu impact --target <name> [--config ...] [--range HEAD~1..HEAD] [--diff <pa
 複数の run を**横断した傾向**を示す、**集計 run 統計ダッシュボード**です。run ごとの `report.html` を補完します（AI 非依存。[BE-0102](../../roadmaps/BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard-ja.md)）。`coverage` が「どの面をテストしているか」に、`audit` が「シナリオは再現可能か」に答えるのに対し、`stats` は「スイート全体は時間とともにどう推移しているか」に答えます。あるディレクトリ配下のすべての run の `manifest.json` を集計します。デバイスも AI も判定も使いません。
 
 ```bash
-bajutsu stats --runs <dir> [--json] [--html <path>]
+bajutsu stats --runs <dir> [--json] [--html <path>] [--include-reruns]
 ```
 
 - **`--runs <dir>`** は集計する過去の run のディレクトリで、各 run の `manifest.json` を読み込みます（読めない、または壊れたものはスキップします）。ディレクトリが無いときは終了 2 です。
+- **`--include-reruns`** は、`run --rerun-failed` が書いた run も数える。渡さないと `stats` は再実行を除く。
+  再実行は以前合格しなかったセルを集めたもので、どの割合も歪めるからである。
+  `serve` の統計パネルは常に除くので、このオプションはない。
 - テキスト、または `--json` で機械可読に、次を報告します。
   - **合格率の推移**: 全体と日別です（日付は run id のタイムスタンプ接頭辞から取り出します。独自ラベルの run id には日付が無く、`(no date)` にまとめます）。
   - **所要時間 / 性能**: セット全体の合計実時間（各 run の所要時間はそのシナリオの `duration_s` を合算したもの）と、平均所要時間で並べた**遅いシナリオ**です。
@@ -446,7 +489,7 @@ bajutsu stats --runs <dir> [--json] [--html <path>]
 run 履歴を横断してシナリオをフレーキネス順に並べる、**ランク付きのフレーキシナリオ一覧**です。`audit --history` を実際に活かせる形にした対応物にあたります（AI 非依存。[BE-0220](../../roadmaps/BE-0220-flaky-suggestion-and-cross-run-fix/BE-0220-flaky-suggestion-and-cross-run-fix-ja.md)）。`audit --history` が各シナリオを `flaky` / `deterministic` / `unproven` に分類するのに対し、`flakiness` はスイート全体を flaky を先頭に並べ、それぞれがどれだけブレるかを採点します。チームは最も問題のあるシナリオを一目で把握できます。デバイスも AI も判定も使いません。
 
 ```bash
-bajutsu flakiness --history <runs-dir> [--json] [--window N]   # run manifest のディレクトリを掘り起こす
+bajutsu flakiness --history <runs-dir> [--json] [--window N] [--include-reruns]   # run manifest のディレクトリを掘り起こす
 bajutsu flakiness [--org <org>] [--json] [--window N]          # serve のデータベースを読む（BAJUTSU_DATABASE_URL）
 ```
 
@@ -457,6 +500,8 @@ bajutsu flakiness [--org <org>] [--json] [--window N]          # serve のデー
 - 各エントリは最新の合格 run と最新の失敗 run の id を持ちます。`--json` の利用側や serve パネルは、両側の代表的な証跡へ直接リンクできます。
 - **`--window N`** は採点前に、各履歴の最新 N run だけを残します。採点する単位が履歴（シナリオ、OS バージョン、ターゲット、run の座標の組）なので、残す単位もそれに揃えます（既定の 0 は履歴全体です）。シナリオ単位で残すと、最新の run がすべて新しい OS に移った時点で古い OS の履歴が落ち、この grouping が浮かび上がらせるはずのバージョン間の所見が隠れます。**`--org <org>`** はデータベースを読むときに掘り起こす対象のテナントを選びます。
 - `provenance.scenarioHash` を持たない run（provenance 導入前）や、判定が記録されていない run はグルーピングできず、`audit --history` と同様にスキップとして報告します。
+- **再実行はデフォルトで除く。** `audit --history` と同じである。`--include-reruns` を渡すと、`run --rerun-failed` が書いた run を戻す。
+  `serve` のフレーキネスパネルは常に除く。
 - **助言的かつ read-only** です。履歴にすでに記録されたフレーキネスを報告するだけで、何も再実行せず、判定を再計算せず、**CI ゲートにもなりません**。
 
 ## `export`

@@ -105,6 +105,11 @@ def audit(
         "--target",
         help="app/target to run against (for --repeat), or whose renderSettle the static audit reads",
     ),
+    include_reruns: bool = typer.Option(
+        False,
+        "--include-reruns",
+        help="with --history, also count the runs `run --rerun-failed` started (skipped by default)",
+    ),
     backend: str = typer.Option("", "--backend"),
     udid: str = typer.Option("booted", "--udid"),
     config: str = typer.Option(DEFAULT_CONFIG, "--config"),
@@ -131,7 +136,7 @@ def audit(
             # is a usage error rather than silently ignoring the scenario the user passed.
             typer.echo("--history mines past runs and takes no scenario argument; omit it")
             raise typer.Exit(2)
-        _history_audit(history, as_json)
+        _history_audit(history, as_json, include_reruns)
         return
 
     if not scenario:
@@ -189,13 +194,13 @@ def _target_render_settle(config: str, target_name: str) -> RenderSettle | None:
         return None
 
 
-def _history_audit(history: str, as_json: bool) -> None:
+def _history_audit(history: str, as_json: bool, include_reruns: bool = False) -> None:
     """Mine a runs directory for flakiness — group runs by scenario fingerprint and classify each."""
     runs_dir = Path(history)
     if not runs_dir.is_dir():
         typer.echo(f"runs directory not found: {history}")
         raise typer.Exit(2)
-    report = _audit.longitudinal(read_manifests(runs_dir))
+    report = _audit.longitudinal(read_manifests(runs_dir, include_reruns=include_reruns))
     if as_json:
         typer.echo(json.dumps(dataclasses.asdict(report), indent=2))
     else:

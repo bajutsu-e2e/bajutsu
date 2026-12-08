@@ -7,7 +7,7 @@
 |---|---|
 | 提案 | [BE-0531](BE-0531-rerun-failed-scenarios-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0531") |
 | トピック | Authoring experience |
 | 関連 | [BE-0370](../BE-0370-graceful-run-cancel/BE-0370-graceful-run-cancel-ja.md), [BE-0021](../BE-0021-ai-triage/BE-0021-ai-triage-ja.md), [BE-0110](../BE-0110-evidence-store-uri/BE-0110-evidence-store-uri-ja.md), [BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit-ja.md), [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard-ja.md) |
@@ -237,11 +237,11 @@ serve の run 画面に再実行のボタンを置くことは、後の項目に
 > 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
 > ともに記録します。
 
-- [ ] 単位1: 前の run を読み、通らなかったセルと該当端末のなかったセルを集める
-- [ ] 単位2: 名前とセルによるフィルタ、「見つからない」の一覧、snapshot のハッシュによる警告
-- [ ] 単位3: `--rerun-failed`、target の検査、manifest とレポートの `rerunOf` と `notFound`、終了コードの規則
-- [ ] 単位4: run record の列と、再実行の run のデフォルト除外
-- [ ] 単位5: 両言語のドキュメント
+- [x] 単位1: 前の run を読み、通らなかったセルと該当端末のなかったセルを集める
+- [x] 単位2: 名前とセルによるフィルタ、「見つからない」の一覧、snapshot のハッシュによる警告
+- [x] 単位3: `--rerun-failed`、target の検査、manifest とレポートの `rerunOf` と `notFound`、終了コードの規則
+- [x] 単位4: run record の列と、再実行の run のデフォルト除外
+- [x] 単位5: 両言語のドキュメント
 
 ## 参考
 

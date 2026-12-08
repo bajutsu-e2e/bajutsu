@@ -20,6 +20,7 @@ from bajutsu.common.config import Config, load_config_file, resolve, unknown_tar
 from bajutsu.common.devices import os as device_os
 from bajutsu.common.drivers import base as driver_base
 from bajutsu.common.evidence import StepView, step_view
+from bajutsu.common.report.manifest import is_rerun
 from bajutsu.common.scenario import declared_name, load_scenario_file
 from bajutsu.common.scenario.models import STEP_ACTIONS, Scenario, Step
 from bajutsu.serve import jobs
@@ -469,7 +470,7 @@ def _run_manifests(
             rows = [{"id": r.id} for r in state.repository.list_runs(org_id=org, limit=RUN_WINDOW)]
     else:
         rows = apply_label_filter(state, artifacts.list_runs(), label, session, org)[:RUN_WINDOW]
-    return run_set_manifests(artifacts, [r.get("id") for r in rows])
+    return [m for m in run_set_manifests(artifacts, [r.get("id") for r in rows]) if not is_rerun(m)]
 
 
 def run_set_manifests(store: ArtifactStore, run_ids: Iterable[Any]) -> list[dict[str, Any]]:
