@@ -68,3 +68,19 @@ app and the runner before the run. The web path in the [quickstart](quickstart.m
 | `run-uikit` | the UIKit app with identifiers |
 | `run-swiftui-noax` | the SwiftUI app with no identifiers, by visible label |
 | `run-uikit-noax` | the UIKit app with no identifiers, by visible label |
+
+## Draft from source with Claude Code
+
+`record` needs a running app. Before the app runs, a coding agent can draft from its source instead. Copy Bajutsu's Claude Code skill into the app's repository, then ask Claude Code to draft scenarios.
+
+```bash
+uv run bajutsu skill install   # writes .claude/skills/bajutsu-scenario-author/
+```
+
+The skill reads each `accessibilityIdentifier` value in the Swift source. It drafts from those identifiers alone.
+When a goal needs an element with no identifier, it reports the one to add. It never guesses a selector.
+It then checks the draft with four commands that need no device.
+They are `lint`, `audit`, `trace --explain`, and `doctor --capabilities-only`.
+
+A draft that passes is well-formed, not yet passing.
+A `bajutsu doctor` probe and a first `bajutsu run` decide that. See [skill install](../reference/cli-rerun-skill.md#skill-install) and [AI authoring](../guides/ai-authoring.md#draft-from-source-with-claude-code).

@@ -64,3 +64,19 @@ scenarios against the attached emulator. The web path in the [quickstart](quicks
 | `build-all` | all four |
 
 `make -C demos/showcase/android e2e` builds both toolkits and runs the whole lane with `adb root`.
+
+## Draft from source with Claude Code
+
+`record` needs a running app. Before the app runs, a coding agent can draft from its source instead. Copy Bajutsu's Claude Code skill into the app's repository, then ask Claude Code to draft scenarios.
+
+```bash
+uv run bajutsu skill install   # writes .claude/skills/bajutsu-scenario-author/
+```
+
+The skill reads each `android:id` value. It also reads each Compose test tag that the app exposes as a resource id. It drafts from those identifiers alone.
+When a goal needs an element with no identifier, it reports the one to add. It never guesses a selector.
+It then checks the draft with four commands that need no device.
+They are `lint`, `audit`, `trace --explain`, and `doctor --capabilities-only`.
+
+A draft that passes is well-formed, not yet passing.
+A `bajutsu doctor` probe and a first `bajutsu run` decide that. See [skill install](../reference/cli-rerun-skill.md#skill-install) and [AI authoring](../guides/ai-authoring.md#draft-from-source-with-claude-code).

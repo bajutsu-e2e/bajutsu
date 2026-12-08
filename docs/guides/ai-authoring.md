@@ -102,3 +102,20 @@ To apply a suggested fix:
 3. Add `--rerun --target <name>` to run the patched scenario once.
 
 `--json <path>` also writes the diagnosis as JSON. `triage` exits 2 when it finds no run, and exits 0 when every scenario in the run passed.
+
+## Draft from source with Claude Code
+
+`record` needs a running app. A coding agent can draft from the app's source before the app runs. Claude Code is Anthropic's coding agent, and it runs inside your repository. Bajutsu ships a skill for it.
+
+1. Copy the skill into the app's repository. It writes `.claude/skills/bajutsu-scenario-author/`.
+
+    ```bash
+    uv run bajutsu skill install
+    ```
+
+2. Ask Claude Code, in that repository, to draft Bajutsu scenarios for the app. The skill reads the identifiers in the source and drafts from them alone. The draft holds the target entry and the scenarios.
+3. A goal may need an element with no identifier. The skill reports the one to add, not a fragile guess.
+4. The skill checks the draft with `lint`, `audit`, `trace --explain`, and `doctor --capabilities-only`.
+   None needs a device or a model.
+
+A draft that passes is well-formed, not yet passing. A `bajutsu doctor` probe and a first `bajutsu run` against the app decide that. [The skill reference](../reference/cli-rerun-skill.md#skill-install) lists the options and the identifiers each platform reads.

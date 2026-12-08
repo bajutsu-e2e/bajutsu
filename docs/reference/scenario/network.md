@@ -23,6 +23,12 @@ Also `BajutsuKit/Sources/BajutsuKit/` and `BajutsuAndroid/src/main/java/dev/baju
 Collection is on by default. `evidence.collectNetwork` sets it per target, and `--network` or
 `--no-network` on `run` overrides it. With it off, `run` writes no `BAJUTSU_MOCKS` and refuses `setMocks`.
 
+## Web request headers
+
+On a Chromium engine, `subject.context.headers` adds request headers to its scoped origins ([phases](phases.md)). A WebSocket handshake carries no injected header. It makes no difference whether the page or a Web Worker opens the socket. A context-wide header would reach the handshake and every other origin too.
+
+To check how a server answers a header on a socket, use the [`websocket` step](steps-data.md#websocket). It opens a separate socket from the runner and sends its own `headers`. The page's own socket still carries no injected header.
+
 ## The iOS app contract
 
 BajutsuKit is a Swift package for test and debug builds alone. It captures headers and bodies.

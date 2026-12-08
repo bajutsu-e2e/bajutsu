@@ -5,7 +5,8 @@ It names the module behind each stage and the stop and retry rules. It also list
 The path calls no model.
 
 Source: `bajutsu/run/cli.py`, `bajutsu/run/internal.py`. Also `bajutsu/common/runner/pipeline.py`, `bajutsu/common/runner/pool.py`.
-Also `bajutsu/common/orchestrator/loop/`, `bajutsu/common/orchestrator/types/`. Also `bajutsu/common/runner/recovery/`
+Also `bajutsu/common/orchestrator/loop/`, `bajutsu/common/orchestrator/types/`.
+Also `bajutsu/common/orchestrator/waits/recurrence.py`. Also `bajutsu/common/runner/recovery/`
 
 ## Stages
 
@@ -93,6 +94,12 @@ The rules:
 - **Conditions poll to a deadline.** Waits and asserts use `deadline_ticks`.
   It has a monotonic deadline and a capped backoff.
   The one fixed pause is the `sleep` step.
+- **A repeating screen can settle `settled` and `renderSettled`.**
+  `RecurrenceTracker` keeps the distinct states a wait has seen.
+  It asks whether new ones stopped arriving while the screen returned to seen ones.
+  The caller supplies each state, its matching rule, and its clock.
+  It adds a pass and removes none.
+  The rules are in [waits](../reference/scenario/waits.md#a-repeating-screen).
 - **Retry after a guard clears a blocker.** Each step gets at most one tip retry and one alert retry.
   Neither runs for `parallel` or `websocket`, which would resend.
 - **Interrupt entries are bounded.** The same interrupt entry triggers at most 3 times in a row.

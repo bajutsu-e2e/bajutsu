@@ -62,6 +62,22 @@ uv run bajutsu run --target web --backend web --config demos/web/demo.config.yam
   --no-network --scenario demos/web/scenarios/smoke.yaml
 ```
 
+## Draft from source with Claude Code
+
+`record` needs a running app. Before the app runs, a coding agent can draft from its source instead. Copy Bajutsu's Claude Code skill into the app's repository, then ask Claude Code to draft scenarios.
+
+```bash
+uv run bajutsu skill install   # writes .claude/skills/bajutsu-scenario-author/
+```
+
+The skill reads each `data-testid` attribute in the app's source. It drafts from those identifiers alone.
+When a goal needs an element with no identifier, it reports the one to add. It never guesses a selector.
+It then checks the draft with four commands that need no device.
+They are `lint`, `audit`, `trace --explain`, and `doctor --capabilities-only`.
+
+A draft that passes is well-formed, not yet passing.
+A `bajutsu doctor` probe and a first `bajutsu run` decide that. See [skill install](../reference/cli-rerun-skill.md#skill-install) and [AI authoring](../guides/ai-authoring.md#draft-from-source-with-claude-code).
+
 ## Next
 
 [Your first scenario](first-scenario.md) writes one and breaks it on purpose.

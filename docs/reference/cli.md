@@ -26,6 +26,7 @@ Source: `bajutsu/cli/__init__.py`, `bajutsu/cli/_shared.py`. Also `bajutsu/cli/d
 | Analyze | [`trace`](generated/cli.md#bajutsu-trace) | Print a run as a text timeline | no |
 | Analyze | [`report`](generated/cli.md#bajutsu-report) | Re-render a run's report files | no |
 | Analyze | [`export`](generated/cli.md#bajutsu-export) | Archive a run into one `.zip` | no |
+| Author | [`skill install`](cli-rerun-skill.md#skill-install) | Copy the scenario-authoring skill into a project for Claude Code | no |
 | Serve | [`serve`](generated/cli.md#bajutsu-serve) | Start the web UI and job queue | no |
 | Serve | [`worker`](generated/cli.md#bajutsu-worker) | Lease and run queued jobs | no |
 | Serve | [`mcp`](generated/cli.md#bajutsu-mcp) | Start the Model Context Protocol (MCP) server for agents | no |
@@ -57,7 +58,7 @@ which actuators this machine may use. A target with no usable actuator exits 2.
 | Code | Meaning |
 |---|---|
 | 0 | Success. For `run`, every scenario passed. Analysis commands exit 0 even with findings. |
-| 1 | `run` verdict did not pass or no run was applicable. `lint` found errors. `doctor` graded Blocked or an environment check did not pass. `approve` had nothing to approve. |
+| 1 | `run` verdict did not pass, no run was applicable, or a rerun has a not-found or not-applicable cell. `lint` found errors. `doctor` graded Blocked or an environment check did not pass. `approve` had nothing to approve. |
 | 2 | Usage, config, or precondition error: missing file, unknown target, bad flag combination, refused command in `hooks`, device error, or an `afterRun` command that did not pass. |
 | 3 | `record` needs a human and none is available. |
 | 128 + n | `run` was cancelled by signal n (`SIGINT` 130, `SIGTERM` 143, `SIGHUP` 129). |
@@ -93,8 +94,7 @@ A variable already set to a non-empty value in the real environment always wins.
 
 - Reads the config and the scenarios, then writes `runs/<id>/` under `--runs-dir`. [outputs.md](outputs.md) has the layout.
 - The scenarios are the files of `paths.scenarios`, or each `--scenario` file.
-- Prints `PASS  <manifest path>` or `FAIL  <manifest path>` last.
-- `--zip` and `--evidence-store` run after the verdict and cannot change it.
+- Prints `PASS  <manifest path>` or `FAIL  <manifest path>` last. `--zip` and `--evidence-store` run after the verdict and cannot change it.
 - Exits 2 before device work for these causes:
   - the scenarios directory is missing or empty;
   - `--tag` and `--exclude` select nothing;
@@ -102,6 +102,7 @@ A variable already set to a non-empty value in the real environment always wins.
 - Exits 2 after the verdict when `afterRun` fails. Exits 1 when every run record is not applicable.
 - `--erase` and `--no-erase` override the scenario's and the target's `subject.reinstall`.
 - `--no-network` stops collecting network exchanges. `--no-system-alert-handling` turns the alert guard off.
+- `--rerun-failed <run>` reruns what an earlier run left unconfirmed. See [rerun](cli-rerun-skill.md#run---rerun-failed).
 - `--step`, `--break`, and `--break-on-fail` open a terminal prompt. `notify` webhooks never change the verdict.
 
 ### approve
@@ -144,17 +145,15 @@ A variable already set to a non-empty value in the real environment always wins.
 ### repl
 
 - Opens a prompt on the running app. No model call, and the command writes no scenario.
-- `tree` prints the elements with the `id`, `label`, and `traits` a selector matches.
-- `tap <id>` acts on one element.
+- `tree` prints the elements with the `id`, `label`, and `traits` a selector matches. `tap <id>` acts on one.
 - `--attach` joins the app running on the booted Simulator without erasing or reinstalling it.
 
 ### triage
 
 - Reads a run directory (default: the latest under `runs/`) and prints a rule-based diagnosis.
 - `--ai` asks a model instead and needs a credential.
-- `--apply <scenario>` shows a diff of the suggested fix. `--write` applies it.
+- `--apply <scenario>` shows a diff of the suggested fix. `--write` applies it. `--json` also writes the diagnosis.
 - `--rerun` runs the patched scenario with `--no-erase`. It needs `--write` and `--target`.
-- `--json` also writes the diagnosis to a file.
 - `--flaky` contrasts passing and failing runs under `--history`. It needs `--scenario`, `--history`, and `--ai`, else exit 2.
 - Exits 0 when the run has no scenario with verdict `failed`. It never decides a verdict.
 
@@ -162,14 +161,14 @@ A variable already set to a non-empty value in the real environment always wins.
 
 - The static mode scores one scenario file for determinism risks.
 - `--repeat K` (K at least 2) runs the scenario K times on a device and diffs the outcomes.
-- `--history <dir>` groups past runs by scenario fingerprint instead. It takes no scenario.
+- Lists each `settled` or `renderSettled` wait as a `cycle-settle` finding. It shows the effective [`cycleSettle`](config-settle.md#cyclesettle) values and changes no grade.
+- `--history <dir>` groups past runs by scenario fingerprint instead. It takes no scenario. `--include-reruns` counts rerun runs, which it skips otherwise.
 - Exits 0 even with findings. Exits 2 for missing input or for `--repeat` with `--history`.
 
 ### coverage
 
-- Reads the target's scenarios directory and `subject.idNamespaces`. Never runs a scenario.
-- `--runs` adds endpoint and observed-id coverage from run evidence.
-- `--crawl` adds screens-visited coverage.
+- Reads the target's scenarios and `subject.idNamespaces`, and never runs a scenario.
+- `--runs` adds endpoint and observed-id coverage from run evidence. `--crawl` adds screens-visited coverage.
 - Exits 0 even with gaps. Exits 2 for a missing config or scenarios directory.
 
 ### impact
@@ -183,12 +182,13 @@ A variable already set to a non-empty value in the real environment always wins.
 
 - Reads every `manifest.json` under `--runs`. Prints pass rate, durations, hotspots of failing scenarios, and flakiness.
 - `--html` also writes a dashboard. Exits 2 for a missing directory.
+- `--include-reruns` counts the runs that `run --rerun-failed` wrote, which `stats` otherwise skips. The `serve` stats panel always skips them.
 
 ### flakiness
 
 - Ranks scenarios by verdict flips at one fingerprint.
 - The source is `--history`, or the serve database of `--org` when you omit `--history`.
-- `--window N` keeps each scenario's newest N runs.
+- `--window N` keeps each scenario's newest N runs. Rerun runs stay out unless you pass `--include-reruns`. The `serve` panel always skips them.
 - Exits 2 for a missing source or a negative window.
 
 ### trace
@@ -228,13 +228,14 @@ A variable already set to a non-empty value in the real environment always wins.
 ### bundle
 
 - Zips the config's directory deterministically and prints the sha256.
-- `--no-app` leaves out each target's `subject.path`. Exits 2 when it cannot bundle the config.
+- `--no-app` leaves out each target's `subject.path`. Exits 2 when it cannot bundle.
 
 ### doctor
 
 - Prints an `environment:` checklist and an optional Claude section that never changes the exit code.
 - Then grades the current screen as `Ready`, `Partial`, or `Blocked` ([thresholds](config.md#doctor)).
 - `--environment-only` stops after the checklist. `--scenario` adds a capability preflight.
+- `--capabilities-only` (needs `--scenario`, excludes `--environment-only`) stops after that preflight. It acquires no device and skips the environment gate. It exits 0 when the backend supports every construct and 1 otherwise. A target error still exits 2.
 - Exits 2 for a config error. Exits 1 for a check that did not pass or a `Blocked` screen.
 
 ### lint

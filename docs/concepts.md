@@ -47,7 +47,10 @@ The commands below alone reach a model. Every other command, including `run`, ne
 | `serve` UI: Run and everything else | No | Nothing |
 | `mcp` | No: the connected agent calls `bajutsu_run` and `bajutsu_doctor` | Nothing |
 | `doctor` | No: it only reports whether a credential is present | Nothing |
+| `skill install` | No: it copies files into a project | Nothing |
 | `run`, `lint`, `codegen`, `report`, `export`, `audit`, `approve`, `coverage`, `impact`, `flakiness`, `stats`, `trace`, `repl`, `bundle`, `worker` | No | Nothing |
+
+The installed skill drafts scenarios inside Claude Code, an external coding agent. The drafting never runs inside the `bajutsu` process, so the table gives it no row. See [`skill install`](reference/cli-rerun-skill.md#skill-install).
 
 A command that needs a credential and finds none exits 2 before it touches a device. The provider comes from the `ai` block of a target or of `defaults`, or from `BAJUTSU_AI_PROVIDER`.
 

@@ -81,7 +81,7 @@ It refuses `runsOn.ignoredSettings`, which belongs to one target.
 
 ## Target keys
 
-A target accepts these ten keys alone. Any other key fails the load.
+A target accepts these eleven keys alone. Any other key fails the load.
 
 ### platform
 
@@ -194,11 +194,9 @@ Chooses the provider for `record`, `crawl`, and `triage --ai`. The loader reads 
 
 A missing credential exits 2; an AI path never falls back to a hosted default.
 
-### renderSettle
+### renderSettle and cycleSettle
 
-Thresholds for judging that the rendered screen stopped changing, for `wait until: renderSettled`.
-It needs an iOS or Android target. On other platforms, a config interrupt that waits on it fails the load.
-Keys, ranges, and defaults are in [RenderSettle](generated/config.md#rendersettle).
+Both decide when the screen counts as settled. See [settle config](config-settle.md).
 
 ## notify
 

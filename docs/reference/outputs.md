@@ -47,17 +47,27 @@ Which of these exist depends on the `capture` tokens in force. A step records `b
 | `deviceLog` | `device.log` | Scenario |
 | `appTrace` | `appTrace.raw` and `appTrace.json` | Scenario |
 | `network` | `network.json`: observed exchanges, each with `startedAt` | Scenario |
-| wait diagnostics | `wait-timeout.json` on a `for` wait that times out, `render-settle.json` for `renderSettled` | Step |
+| wait diagnostics | `wait-timeout.json` on a `for` wait that times out, `render-settle.json` for `renderSettled`, `settle.json` for `settled` | Step |
 | `visual` | `baseline-<name>` and, on a mismatch, `diff-<name>` | Assertion |
 | `saveEvents` | `events.json`, beside `network.json` | Scenario |
 | `--trace-driver` | `driver_trace.json` | Scenario |
 | abnormal app exit | `app-crash/`: the platform's own report | Run |
 
+`render-settle.json` and `settle.json` hold the wait's trace alone. With `cycleSettle` on, a `settled` wait writes `settle.json` after a repeating screen or a timeout. The screen-transition signal path writes none.
+
+| Field | Meaning |
+|---|---|
+| `timeoutSeconds` | The wait's timeout. |
+| `captures` or `polls` | Grids captured (`render-settle.json`) or trees read (`settle.json`). |
+| `onsetExit`, `quietComparisons`, `maxChangedFraction` | `render-settle.json` alone: how onset ended and the quiet phase's evidence. |
+| `closedBy` | What closed the wait: `quiet` or `cycle`. Null when the wait timed out. |
+| `statesSeen`, `recurrences`, `overflows` | The distinct states, the returns since the last new one, and the restarts at `maxStates`. |
+
 Text files pass the redactor first, so a configured secret never lands on disk.
 
 ## manifest.json
 
-`schemaVersion` is the render-model version: 28. A loader skips fields it does not know. An older run stays readable, and a section it lacks reads as not captured.
+`schemaVersion` is the render-model version: 29. A loader skips fields it does not know. An older run stays readable, and a section it lacks reads as not captured.
 
 | Key | Meaning |
 |---|---|
@@ -74,6 +84,8 @@ Text files pass the redactor first, so a configured secret never lands on disk.
 | `matrix` | Engine by scenario verdict grid, present only on a `--browsers` run |
 | `runMatrix` | Scenario by `runsOn` coordinates grid |
 | `notApplicable` | Runs no available device could satisfy; neither pass nor fail |
+| `rerunOf` | On a rerun alone: the id or store location of the run it reran |
+| `notFound` | On a rerun alone: the `{ scenario, engine, coordinates }` cells it could not form again |
 | `redactionRules` | How often each `redact.patterns` rule matched, never what it matched |
 
 `provenance` holds `scenarioHash`, `toolVersion`, `gitRevision`, and `configSource` for a Git config. `scenarioHash` is a `SHA-256` digest of the scenario as run plus fixture digests. `targets.<name>` records the build and source each target ran. `toolSource` records Bajutsu's own commit. Equal hashes group runs for flakiness analysis.
@@ -135,6 +147,22 @@ Both are projections of the same results, rewritten with the manifest.
 | Provenance | None | `tool.version` and `environment.commit` |
 
 CTRF has `reportFormat: "CTRF"`, `specVersion`, `generatedBy`, and `results`. `results` holds `tool`, `summary`, and `tests`. The summary counts tests by status and gives `start`, `stop`, and `duration`.
+
+## A rerun's report
+
+`run --rerun-failed` writes an ordinary manifest plus `rerunOf` and `notFound`. Both fields start at `schemaVersion` 29. Other runs carry neither. The command is in [cli](cli-rerun-skill.md).
+
+One function computes the verdict, so every output agrees. A `notFound` or `notApplicable` record makes a rerun `ok: false`.
+
+| Output | A rerun's `notFound` and `notApplicable` records |
+|---|---|
+| `manifest.json` | The top-level `ok` is `false` while either list has an entry. |
+| `report.html` | A "rerun of" line under the title, a "not found" section, and a `FAIL` verdict. |
+| `junit.xml` | One `<failure>` case per record, in place of an ordinary run's `<skipped>` case. |
+| `ctrf.json` | One `failed` test per record, counted in `summary.failed`. |
+| `serve` run history | The run row keeps `rerun_of`. The stats and flakiness panels skip a rerun. |
+
+The history views of the command line skip a rerun by default. `stats`, `flakiness`, and `audit --history` take `--include-reruns` to count it.
 
 ## report.html and regeneration
 

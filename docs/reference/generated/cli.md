@@ -32,7 +32,8 @@ Score a scenario's determinism — statically, by repeated execution, or over ru
 | `--json` | flag | `false` | emit the reports as JSON instead of text |
 | `--repeat`, `-k` | integer | `0` | run the scenario K times and diff outcomes (K>=2); 0 = static |
 | `--history` | text | `""` | dir of past runs to mine for flakiness, grouping by scenario fingerprint |
-| `--target` | text | `""` | app/target to run against (for --repeat), or whose renderSettle the static audit reads |
+| `--target` | text | `""` | app/target to run against (for --repeat), or whose settle thresholds the static audit reads |
+| `--include-reruns` | flag | `false` | with --history, also count the runs `run --rerun-failed` started (skipped by default) |
 | `--backend` | text | `""` |  |
 | `--udid` | text | `"booted"` |  |
 | `--config` | text | `"bajutsu.config.yaml"` |  |
@@ -125,6 +126,7 @@ Check the environment is runnable, then score the app's current screen.
 | `--config` | text | `"bajutsu.config.yaml"` |  |
 | `--scenario` | text | `""` |  |
 | `--environment-only` | flag | `false` |  |
+| `--capabilities-only` | flag | `false` |  |
 | `--worker-config` | path |  | the worker capability file (worker.yaml) this machine runs under, used in place of the shipped default; its environment is `local`, or `appium` to drive one platform's targets on the grid it names |
 
 ## bajutsu export
@@ -151,6 +153,7 @@ Rank scenarios by how much their verdict flips at a constant fingerprint (read-o
 | `--json` | flag | `false` | emit the ranking as JSON instead of text |
 | `--window` | integer | `0` | keep only each history's newest N runs, per scenario per OS (0 = the whole history) |
 | `--org` | text | `"default"` | org whose runs to mine when reading the database |
+| `--include-reruns` | flag | `false` | also count the runs `run --rerun-failed` started (skipped by default, since a deliberate rerun after an environment repair reads as a flip) |
 
 ## bajutsu impact
 
@@ -251,6 +254,7 @@ Run a scenario deterministically.
 |---|---|---|---|
 | `--target` | text | `""` | the target to run against; required unless every --scenario file declares its own `targets:`, in which case --scenario is required in its place and the file's own names are resolved from the config |
 | `--scenario` | text, repeatable |  | run only these *.yaml (repeat --scenario to run several in one process, sharing one warm runner); overrides the target's configured scenarios dir |
+| `--rerun-failed` | text | `""` | rerun the scenarios, data rows, and matrix cells that did not pass in an earlier run (a run id under --runs-dir, or an evidence-store URI such as s3://bucket/runs/<runId>), as a new run whose manifest records rerunOf. |
 | `--maestro` | path |  | run a Maestro flow file, translated deterministically into a scenario. |
 | `--maestro-dump` | flag | `false` | print the scenario --maestro translates to, as YAML, and exit without running |
 | `--maestro-timeout` | float |  | seconds each translated auto-wait lasts (default: 7, Maestro's documented wait) |
@@ -332,6 +336,19 @@ Launch a local web UI to run scenarios and view their reports (Tier 1; not for C
 | `--evidence-store` | text | `""` | upload each completed run's evidence to object storage at this URI (s3://bucket/prefix or gs://bucket/prefix); the upload path picks the cloud lifecycle policy. |
 | `--group-notify-config` | text | `""` | file of group-notify sinks a run-set request may select with its notify field, such as a github-check sink that publishes the group as a GitHub check run |
 
+## bajutsu skill
+
+Install Bajutsu's Claude Code skill.
+
+## bajutsu skill install
+
+Copy the scenario-authoring skill into this project's `.claude/skills/`.
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `--dest` | path | `".claude/skills/bajutsu-scenario-author"` | Where to put the skill directory. |
+| `--force` | flag | `false` | Replace a directory not made by install. |
+
 ## bajutsu stats
 
 Aggregate a directory of runs into the whole-suite trend.
@@ -341,6 +358,7 @@ Aggregate a directory of runs into the whole-suite trend.
 | `--runs` | text |  | directory of past runs (each with a manifest.json) to aggregate |
 | `--json` | flag | `false` | emit the stats as JSON instead of text |
 | `--html` | text | `""` | write a self-contained HTML dashboard to this path |
+| `--include-reruns` | flag | `false` | also count the runs `run --rerun-failed` started (skipped by default) |
 
 ## bajutsu trace
 

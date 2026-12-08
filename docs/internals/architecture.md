@@ -31,6 +31,7 @@ flowchart TD
 |---|---|---|
 | Entry | `bajutsu/cli/` | Builds the Typer app lazily. Mounts each feature's `register(app)`. Runs `bootstrap` (loads `.env`, configures logging). |
 | Features | `bajutsu/run/`, `record/`, `crawl/`, `triage/`, `codegen/`, `mcp/`, `repl/`, `serve/`, `analysis/`, `maestro/` | One command family each. `run` resolves inputs and calls the pipeline. `serve` is the control plane (see [serve](serve.md)). |
+| Packaged skill | `bajutsu/scenario_author_skill/` | No code. The Claude Code skill that [`skill install`](../reference/cli-rerun-skill.md#skill-install) copies into a project. `SKILL.md` is the drafting playbook. `references/` holds verbatim copies of eleven `docs/` pages that a test keeps identical to their source. |
 | Periphery | `common/agents/`, `common/ai/`, `common/screenshots.py`, `common/github/actions` | Model-backed authoring and investigation (see [recording-agent](recording-agent.md)). Never reachable from `run`. |
 | Core: contract | `common/scenario/`, `common/config/` | Scenario schema, loading, expansion. Config schema and `resolve()` to `Effective`. |
 | Core: execution | `common/runner/`, `common/orchestrator/` | Device pool and lease, per-scenario pipeline, step loop (see [run-pipeline](run-pipeline.md)). |

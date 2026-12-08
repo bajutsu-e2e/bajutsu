@@ -29,6 +29,8 @@ instead. `make lint-docs` enforces every rule marked **(gate)**.
    [`mkdocs.yml`](../mkdocs.yml) **(gate)**.
 7. Never edit a file under `docs/reference/generated/`. Change the code it comes from, then run
    `make docs-reference` **(gate)**.
+8. A page that `bajutsu/scenario_author_skill/references/` mirrors must be copied there again after
+   every edit. `tests/test_scenario_author_skill.py` names the pairs and fails on drift **(gate)**.
 
 ## Form
 

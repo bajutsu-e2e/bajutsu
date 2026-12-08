@@ -46,6 +46,7 @@ A target of platform `ios`.
 | `paths` | [Paths](#paths) |  |  |  |
 | `ai` | [AiSettings](#aisettings) |  |  |  |
 | `renderSettle` | [RenderSettle](#rendersettle) |  |  |  |
+| `cycleSettle` | [CycleSettle](#cyclesettle) |  |  |  |
 | `extends` | string or list of string |  |  | Templates folded under this block, a name or a file path; later wins. |
 
 ## AndroidTarget
@@ -64,6 +65,7 @@ A target of platform `android`.
 | `paths` | [Paths](#paths) |  |  |  |
 | `ai` | [AiSettings](#aisettings) |  |  |  |
 | `renderSettle` | [RenderSettle](#rendersettle) |  |  |  |
+| `cycleSettle` | [CycleSettle](#cyclesettle) |  |  |  |
 | `extends` | string or list of string |  |  | Templates folded under this block, a name or a file path; later wins. |
 
 ## WebTarget
@@ -82,6 +84,7 @@ A target of platform `web`.
 | `paths` | [Paths](#paths) |  |  |  |
 | `ai` | [AiSettings](#aisettings) |  |  |  |
 | `renderSettle` | [RenderSettle](#rendersettle) |  |  |  |
+| `cycleSettle` | [CycleSettle](#cyclesettle) |  |  |  |
 | `extends` | string or list of string |  |  | Templates folded under this block, a name or a file path; later wins. |
 
 ## FakeTarget
@@ -100,6 +103,7 @@ A target of platform `fake`.
 | `paths` | [Paths](#paths) |  |  |  |
 | `ai` | [AiSettings](#aisettings) |  |  |  |
 | `renderSettle` | [RenderSettle](#rendersettle) |  |  |  |
+| `cycleSettle` | [CycleSettle](#cyclesettle) |  |  |  |
 | `extends` | string or list of string |  |  | Templates folded under this block, a name or a file path; later wins. |
 
 ## IosTemplate
@@ -118,6 +122,7 @@ A template of platform `ios`, every field optional.
 | `paths` | [Paths](#paths) |  |  |  |
 | `ai` | [AiSettings](#aisettings) |  |  |  |
 | `renderSettle` | [RenderSettle](#rendersettle) |  |  |  |
+| `cycleSettle` | [CycleSettle](#cyclesettle) |  |  |  |
 | `extends` | string or list of string |  |  | Templates folded under this block, a name or a file path; later wins. |
 
 ## AndroidTemplate
@@ -136,6 +141,7 @@ A template of platform `android`, every field optional.
 | `paths` | [Paths](#paths) |  |  |  |
 | `ai` | [AiSettings](#aisettings) |  |  |  |
 | `renderSettle` | [RenderSettle](#rendersettle) |  |  |  |
+| `cycleSettle` | [CycleSettle](#cyclesettle) |  |  |  |
 | `extends` | string or list of string |  |  | Templates folded under this block, a name or a file path; later wins. |
 
 ## WebTemplate
@@ -154,6 +160,7 @@ A template of platform `web`, every field optional.
 | `paths` | [Paths](#paths) |  |  |  |
 | `ai` | [AiSettings](#aisettings) |  |  |  |
 | `renderSettle` | [RenderSettle](#rendersettle) |  |  |  |
+| `cycleSettle` | [CycleSettle](#cyclesettle) |  |  |  |
 | `extends` | string or list of string |  |  | Templates folded under this block, a name or a file path; later wins. |
 
 ## FakeTemplate
@@ -172,6 +179,7 @@ A template of platform `fake`, every field optional.
 | `paths` | [Paths](#paths) |  |  |  |
 | `ai` | [AiSettings](#aisettings) |  |  |  |
 | `renderSettle` | [RenderSettle](#rendersettle) |  |  |  |
+| `cycleSettle` | [CycleSettle](#cyclesettle) |  |  |  |
 | `extends` | string or list of string |  |  | Templates folded under this block, a name or a file path; later wins. |
 
 ## PlatformlessTemplate
@@ -189,6 +197,7 @@ A template with no `platform`, which its targets supply.
 | `paths` | [Paths](#paths) |  |  |  |
 | `ai` | [AiSettings](#aisettings) |  |  |  |
 | `renderSettle` | [RenderSettle](#rendersettle) |  |  |  |
+| `cycleSettle` | [CycleSettle](#cyclesettle) |  |  |  |
 | `extends` | string or list of string |  |  | Templates folded under this block, a name or a file path; later wins. |
 
 ## NotifyEndpoint
@@ -443,6 +452,17 @@ Thresholds for judging that the rendered screen has stopped changing.
 | `onsetTimeout` | number |  | `2.0` |  |
 | `regionOnsetArea` | number |  | `0.01` |  |
 | `regionQuietArea` | number |  | `0.01` |  |
+
+## CycleSettle
+
+When a screen that repeats the same states counts as settled.
+
+| Key | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `enabled` | boolean |  | `true` |  |
+| `window` | number |  | `2.0` |  |
+| `minRecurrences` | integer |  | `2` |  |
+| `maxStates` | integer |  | `16` |  |
 
 ## AndroidApp
 

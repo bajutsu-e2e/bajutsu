@@ -127,8 +127,10 @@ nav:
           - Multi-target: reference/scenario/multi-target.md
           - Network: reference/scenario/network.md
       - CLI: reference/cli.md
+      - CLI rerun and skill install: reference/cli-rerun-skill.md
       - Config: reference/config.md
       - Config hooks: reference/config-hooks.md
+      - Settle config: reference/config-settle.md
       - Outputs: reference/outputs.md
       - Platform support: reference/platform-support.md
       - Generated:
