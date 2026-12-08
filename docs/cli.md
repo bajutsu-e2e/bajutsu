@@ -82,7 +82,7 @@ terminal behaviors above apply on macOS and Linux only.
 
 ### Rerunning what did not pass
 
-`--rerun-failed <run>` runs again the cells that an earlier run left unconfirmed
+`--rerun-failed <run>` reruns the cells that an earlier run left unconfirmed
 ([BE-0531](../roadmaps/BE-0531-rerun-failed-scenarios/BE-0531-rerun-failed-scenarios.md)).
 The argument is a run id under `--runs-dir`. It can also be the store URI that
 `--evidence-store` uploaded the run to. A rerun needs no AI call and adds no verdict rule.

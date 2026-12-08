@@ -76,8 +76,6 @@ class Selection:
     """The current suite narrowed to an earlier run's cells."""
 
     scenarios: list[Scenario]
-    # Keyed by scenario name, which the ambiguity check has made unique among `scenarios`.
-    cells: Mapping[str, tuple[RerunCell, ...]]
     not_found: list[RerunCell]
 
 
@@ -109,13 +107,15 @@ def read_earlier_run(
         raise RerunError(f"{ref}: {MANIFEST} is not valid JSON ({e})") from None
     if not isinstance(data, dict) or not isinstance(data.get("scenarios"), list):
         raise RerunError(f"{ref}: {MANIFEST} is not a run manifest")
-    run_id, target = data.get("runId"), data.get("target")
+    target = data.get("target")
     cells = _collect(data)
     if any(c.engine for c in cells) and not all(c.engine for c in cells):
         # A cell without an engine would run in no engine pass, and so drop out of the rerun.
         raise RerunError(f"{ref}: {MANIFEST} records an engine on some scenarios and not others")
     return EarlierRun(
-        run_id=run_id if isinstance(run_id, str) and run_id else name,
+        # The ref actually read, not the manifest's own `runId`: a copied or restored run directory
+        # keeps its old `runId`, and `rerunOf` must name the run whose cells were collected.
+        run_id=name,
         target=target if isinstance(target, str) and target else None,
         cells=cells,
         snapshot=snapshot,
@@ -219,7 +219,6 @@ def select(scenarios: Sequence[Scenario], cells: Sequence[RerunCell]) -> Selecti
         )
     return Selection(
         scenarios=[s for s in scenarios if s.name in wanted],
-        cells={name: tuple(wanted[name]) for name in matches},
         not_found=[cell for cell in cells if cell.scenario not in matches],
     )
 

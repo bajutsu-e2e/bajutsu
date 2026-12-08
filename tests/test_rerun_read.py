@@ -257,3 +257,9 @@ def test_a_missing_or_unreadable_snapshot_skips_the_comparison() -> None:
     assert snapshot_hashes(None) is None
     assert snapshot_hashes("::: not yaml [") is None
     assert snapshot_hashes("42") is None
+
+
+def test_the_run_id_is_the_ref_read_not_the_one_a_copied_manifest_claims(tmp_path: Path) -> None:
+    _write(tmp_path, "copy", {"runId": "original", "scenarios": [_entry("fails", False)]})
+
+    assert read_earlier_run("copy", tmp_path).run_id == "copy"

@@ -301,9 +301,19 @@ def test_the_ci_summary_and_the_webhook_follow_the_rerun_verdict(tmp_path: Path)
     summary = tmp_path / "summary.md"
     env = {"GITHUB_ACTIONS": "true", "GITHUB_STEP_SUMMARY": str(summary)}
 
-    emit(results, tmp_path / "report.html", env=env, echo=lambda _m: None, ok=False)
+    echoed: list[str] = []
+    emit(
+        results,
+        tmp_path / "report.html",
+        env=env,
+        echo=echoed.append,
+        ok=False,
+        unconfirmed=[("gone", "not found in the current suite")],
+    )
 
-    assert "FAIL" in summary.read_text(encoding="utf-8")
+    text = summary.read_text(encoding="utf-8")
+    assert "FAIL (1/2)" in text and "| ❌ | gone |" in text
+    assert any(line.startswith("::error title=bajutsu: gone::") for line in echoed)
     note = build_summary(results, run_id="r", source_name="s", backend="fake", ok=False)
     assert note.ok is False
     assert build_summary(results, run_id="r", source_name="s", backend="fake").ok is True

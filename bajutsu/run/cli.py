@@ -3559,9 +3559,16 @@ def _finish(
         )
         if not results:
             typer.echo("no run executed: every run was not applicable")
+    # Annotations + summary in CI; a rerun's not-found cells annotate as the failures they are.
     github_actions.emit(
-        reported, manifest.parent / "report.html", ok=ok
-    )  # annotations + summary in CI
+        reported,
+        manifest.parent / "report.html",
+        ok=ok,
+        unconfirmed=[
+            (not_found_name(m), NOT_FOUND_MESSAGE)
+            for m in (plan.rerun.not_found if plan.rerun is not None else ())
+        ],
+    )
     # Webhook: post-verdict notification (BE-0099).
     if plan.eff.notify:
         from bajutsu.run import notify
