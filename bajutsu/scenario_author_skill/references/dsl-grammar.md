@@ -402,7 +402,8 @@ PointSelector ::=
 # ── Wait (exactly one of for / until) ──────────────────────────────────
 Wait  ::= { for: <Selector>, timeout: number }
         | { until: <Until>,   timeout: number }
-Until ::= "screenChanged" | "settled" | "renderSettled"
+Until ::= "screenChanged" | "settled" | "renderSettled"   # the last two also pass a repeating
+                                                          # screen, which is not a loaded one
         | { gone: <Selector> }
         | { request: <RequestMatch> }
 
