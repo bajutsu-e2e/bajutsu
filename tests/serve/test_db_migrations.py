@@ -533,7 +533,9 @@ def test_0032_adds_a_null_rerun_of_that_older_runs_keep(migration_db_url: str) -
         with engine.begin() as conn:
             conn.execute(text("INSERT INTO orgs (id, slug, name) VALUES ('o', 'o', 'O')"))
             conn.execute(
-                text("INSERT INTO runs (id, org_id, status, summary) VALUES ('r1', 'o', 'done', '{}')")
+                text(
+                    "INSERT INTO runs (id, org_id, status, summary) VALUES ('r1', 'o', 'done', '{}')"
+                )
             )
         command.upgrade(cfg, "0032")
         with engine.connect() as conn:

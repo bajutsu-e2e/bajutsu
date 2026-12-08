@@ -3559,7 +3559,9 @@ def _finish(
         )
         if not results:
             typer.echo("no run executed: every run was not applicable")
-    github_actions.emit(reported, manifest.parent / "report.html")  # annotations + summary in CI
+    github_actions.emit(
+        reported, manifest.parent / "report.html", ok=ok
+    )  # annotations + summary in CI
     # Webhook: post-verdict notification (BE-0099).
     if plan.eff.notify:
         from bajutsu.run import notify
@@ -3579,6 +3581,7 @@ def _finish(
             bindings=plan.secret_bindings,
             runs_dir=plan.runs_dir,
             not_applicable=not_applicable,
+            ok=ok,
         )
     typer.echo(f"{'PASS' if ok else 'FAIL'}  {manifest}")
     if plan.zip_run:

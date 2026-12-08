@@ -255,3 +255,55 @@ def test_a_browsers_flag_beside_engine_cells_is_refused(tmp_path: Path) -> None:
 
     assert result.exit_code == 2
     assert "engines come from run" in result.output
+
+
+TAGGED = """\
+scenarios:
+  - name: a
+    tags: [slow]
+    steps: []
+  - name: b
+    steps: []
+"""
+
+
+def test_a_tag_excluded_cell_is_skipped_not_reported_as_not_found(tmp_path: Path) -> None:
+    _project(tmp_path, TAGGED)
+    _earlier(tmp_path, [_entry("a", False), _entry("b", False)])
+
+    result = _rerun(tmp_path, "--exclude", "slow")
+
+    assert result.exit_code == 0, result.output
+    manifest = json.loads((_new_run(tmp_path) / "manifest.json").read_text(encoding="utf-8"))
+    assert [s["scenario"] for s in manifest["scenarios"]] == ["b"]
+    assert "notFound" not in manifest
+
+
+def test_a_rerun_that_selects_nothing_still_writes_its_manifest_and_fails(tmp_path: Path) -> None:
+    _project(tmp_path, TAGGED)
+    _earlier(tmp_path, [_entry("a", False), _entry("gone", False)])
+
+    result = _rerun(tmp_path, "--exclude", "slow")
+
+    assert result.exit_code == 1, result.output
+    manifest = json.loads((_new_run(tmp_path) / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["rerunOf"] == "20260101-000000"
+    assert manifest["ok"] is False
+    assert manifest["notFound"] == [{"scenario": "gone"}]
+
+
+def test_the_ci_summary_and_the_webhook_follow_the_rerun_verdict(tmp_path: Path) -> None:
+    from bajutsu.common.github.actions import emit
+    from bajutsu.common.orchestrator.types.run_result import RunResult
+    from bajutsu.run.notify._functions import build_summary
+
+    results = [RunResult(scenario="a", ok=True, steps=[])]
+    summary = tmp_path / "summary.md"
+    env = {"GITHUB_ACTIONS": "true", "GITHUB_STEP_SUMMARY": str(summary)}
+
+    emit(results, tmp_path / "report.html", env=env, echo=lambda _m: None, ok=False)
+
+    assert "FAIL" in summary.read_text(encoding="utf-8")
+    note = build_summary(results, run_id="r", source_name="s", backend="fake", ok=False)
+    assert note.ok is False
+    assert build_summary(results, run_id="r", source_name="s", backend="fake").ok is True

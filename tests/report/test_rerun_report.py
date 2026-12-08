@@ -55,7 +55,7 @@ def test_junit_and_ctrf_count_each_unconfirmed_cell_as_failed() -> None:
     assert 'tests="4"' in junit and 'failures="3"' in junit
     assert 'name="login [firefox]"' in junit and 'name="pay [iPad / iOS 18]"' in junit
     summary = ctrf["results"]["summary"]  # type: ignore[index]
-    assert (summary["tests"], summary["failed"], summary["passed"]) == (4, 3, 1)  # type: ignore[index]
+    assert (summary["tests"], summary["failed"], summary["passed"]) == (4, 3, 1)
 
 
 def test_a_not_applicable_cell_is_a_failure_in_a_rerun_and_a_skip_otherwise() -> None:

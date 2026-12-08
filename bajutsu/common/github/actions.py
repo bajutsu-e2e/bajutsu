@@ -24,8 +24,12 @@ def emit(
     report: Path,
     env: Mapping[str, str] | None = None,
     echo: Callable[[str], None] = print,
+    ok: bool | None = None,
 ) -> bool:
     """Emit annotations + a job summary when running in GitHub Actions.
+
+    *ok* overrides the verdict line when the run's own verdict differs from the scenario counts,
+    as a rerun with a not-found cell does (BE-0531).
 
     Returns whether anything was emitted (False outside Actions, so callers can stay quiet
     locally)."""
@@ -39,7 +43,7 @@ def emit(
             echo(f"::error title=bajutsu: {r.scenario}::{_one_line(r.failure or 'failed')}")
     summary = env.get("GITHUB_STEP_SUMMARY")
     if summary:
-        verdict = "PASS" if passed == total else "FAIL"
+        verdict = "PASS" if (passed == total if ok is None else ok) else "FAIL"
         rows = [
             f"## bajutsu — {verdict} ({passed}/{total})",
             "",
