@@ -3,11 +3,15 @@
 We measured with a scratch build of the iOS runner and did not commit it. In that build, `scroll()`
 reads its speed from a file instead of the `scrollVelocity` constant. For each drag, the build logs
 the request (the drag length) and the travel. Two element-tree reads bracket the drag. The travel is
-the median vertical move of the rows present in both reads. One build served every speed. The item
-names a build per constant, and the result is the same.
+the median vertical move of the rows present in both reads. One build served every speed. That
+departs from the item, which names a build per constant, but the result is the same.
 
-We tried seven speeds, from 100 to 800 points per second. At each speed, one scenario per step size
-ran once. Every run passed. `overshoot_onset.py` builds each table from the raw drags in `unit9/`.
+We tried these seven speeds, in points per second:
+
+| 100 | 200 | 300 | 400 | 500 | 600 | 800 |
+|---|---|---|---|---|---|---|
+
+At each speed, one scenario per step size ran once. Every run passed. `overshoot_onset.py` builds each table from the raw drags in `unit9/`.
 Its second argument is the viewport height:
 
 | Device | Viewport height (points) |
@@ -33,7 +37,10 @@ target there. Add `conformance` to `idNamespaces`, and add `conformance.ready` t
 ## Driver conformance screen
 
 A run stops once the 1400-point tall row is on screen, so a faster speed needs fewer drags. The
-iPhone 16 logged 351 drags and the iPhone 17 Pro 327. Every cell holds at least three drags.
+iPhone 16 logged 351 drags and the iPhone 17 Pro logged 327 drags. Every cell holds at least three drags, with one
+exception. The iPhone 16 cell for the 0.6 step at 800 points per second holds a single drag. The
+overshoot recovery halved the step after that drag. The rest of that run lands in the 0.3
+cell, and one of those drags sets the +310 there.
 
 iPhone 16, iOS 18.6 Simulator:
 
@@ -82,7 +89,8 @@ iPhone 17 Pro, iOS 26.5 Simulator:
 - The 0.125 and 0.3 steps start at 400 and 500 on both devices.
 - The 0.6 step is the one place where the devices differ.
   - The iPhone 17 Pro overshoots first at 500 points per second.
-  - The iPhone 16 overshoots first at 600.
+  - The iPhone 16 overshoots first at 600, on one drag of the four in that cell.
+  - The other three drags came back the usual 10 points short, and that one travelled 681 points.
 - The iPhone 17 Pro travels 133 points too far at 500. BE-0400 reported the same figure.
 - The shipped speed of 200 points per second stays below every onset.
 - The margin at the smallest step is one 100-point increment.
