@@ -13,9 +13,8 @@ repo_url: https://github.com/bajutsu-e2e/bajutsu
 docs_dir: docs
 use_directory_urls: false
 
-# Folder notes for GitHub and for agents, not site pages.
+# Folder notes for agents, not site pages. Each README.md is a folder index and a site page.
 exclude_docs: |
-  README.md
   AGENTS.md
 
 theme:
@@ -24,6 +23,7 @@ theme:
   favicon: assets/logo.png
   features:
     - navigation.sections
+    - navigation.indexes
     - navigation.top
     - content.code.copy
     - search.suggest
@@ -89,15 +89,17 @@ extra:
       link: https://github.com/bajutsu-e2e/bajutsu
 
 nav:
-  - Home: index.md
+  - Home: README.md
   - Concepts: concepts.md
   - Start:
+      - Overview: start/README.md
       - Quickstart: start/quickstart.md
       - First scenario: start/first-scenario.md
       - iOS Simulator: start/ios.md
       - Android emulator: start/android.md
       - Onboard your app: start/onboard-your-app.md
   - Guides:
+      - Overview: guides/README.md
       - Cookbook: guides/cookbook.md
       - AI authoring: guides/ai-authoring.md
       - Evidence: guides/evidence.md
@@ -106,15 +108,19 @@ nav:
       - Codegen: guides/codegen.md
       - Web UI: guides/web-ui.md
       - Device cloud: guides/device-cloud.md
-      - Self-hosting on one machine: guides/self-hosting/single-machine.md
-      - Self-hosting a server: guides/self-hosting/server.md
-      - Self-hosting workers: guides/self-hosting/workers.md
-      - Self-hosting operations: guides/self-hosting/operations.md
+      - Multi-target: guides/multi-target.md
+      - Self-hosting:
+          - Overview: guides/self-hosting/README.md
+          - On one machine: guides/self-hosting/single-machine.md
+          - A server: guides/self-hosting/server.md
+          - Workers: guides/self-hosting/workers.md
+          - Operations: guides/self-hosting/operations.md
   - Reference:
+      - Overview: reference/README.md
       - Cheatsheet: reference/cheatsheet.md
       - Glossary: reference/glossary.md
       - Scenario:
-          - File and keys: reference/scenario/index.md
+          - Overview and file keys: reference/scenario/README.md
           - Selectors: reference/scenario/selectors.md
           - Waits: reference/scenario/waits.md
           - Assertions: reference/scenario/assertions.md
@@ -134,6 +140,7 @@ nav:
       - Outputs: reference/outputs.md
       - Platform support: reference/platform-support.md
       - Generated:
+          - Overview: reference/generated/README.md
           - Scenario schema: reference/generated/scenario.md
           - Step schema: reference/generated/scenario-steps.md
           - Assertion schema: reference/generated/scenario-assertions.md
@@ -141,6 +148,7 @@ nav:
           - CLI options: reference/generated/cli.md
           - Backend capabilities: reference/generated/capabilities.md
   - Internals:
+      - Overview: internals/README.md
       - Architecture: internals/architecture.md
       - Run pipeline: internals/run-pipeline.md
       - Drivers: internals/drivers.md
@@ -148,7 +156,7 @@ nav:
       - Recording agent: internals/recording-agent.md
       - Serve: internals/serve.md
       - Python API:
-          - Overview: api/index.md
+          - Overview: api/README.md
           - Configuration: api/config.md
           - Scenario schema: api/scenario.md
           - Driver & selectors: api/drivers.md
@@ -156,7 +164,7 @@ nav:
           - Assertions: api/assertions.md
           - Network: api/network.md
   - Contributing:
-      - Overview: contributing/index.md
+      - Overview: contributing/README.md
       - Gate and CI: contributing/gate-and-ci.md
       - Git workflow: contributing/git-workflow.md
       - Pull requests: contributing/pull-requests.md

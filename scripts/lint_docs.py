@@ -28,8 +28,8 @@ GENERATED_DIR = Path("docs/reference/generated")
 # Built by `make roadmap-dashboard` and gitignored: absent from a clean checkout, and machine-written
 # when present, so a link to it need not resolve and its content is not checked.
 BUILD_ONLY_PAGES = frozenset({Path("docs/api/roadmap.md")})
-# Folder notes for GitHub and for agents; mkdocs.yml excludes them from the site.
-NON_SITE_NAMES = frozenset({"AGENTS.md", "README.md"})
+# Folder notes for agents; mkdocs.yml excludes them from the site. Every README.md is a site page.
+NON_SITE_NAMES = frozenset({"AGENTS.md"})
 # Page types that must name the code they describe.
 SOURCE_REQUIRED_DIRS = (Path("docs/reference"), Path("docs/internals"))
 
@@ -155,6 +155,8 @@ def check_table_legends(path: Path, text: str) -> list[Finding]:
 def check_source_line(root: Path, path: Path, text: str) -> list[Finding]:
     """A reference or internals page names the code it describes."""
     relative = path.relative_to(root)
+    if path.name == "README.md" and relative.parent != Path("docs/reference/scenario"):
+        return []  # a folder index points at pages, not at code
     if not any(directory in relative.parents for directory in SOURCE_REQUIRED_DIRS):
         return []
     if any(line.startswith("Source:") and "`" in line for _, line in prose_lines(text)):
@@ -230,6 +232,36 @@ def other_documents(root: Path) -> list[Path]:
     )
 
 
+def check_indexes(root: Path, pages: list[Path]) -> list[Finding]:
+    """Every folder with pages has a README.md that links each page and each subfolder index."""
+    findings: list[Finding] = []
+    folders = {page.parent for page in pages if GENERATED_DIR not in page.relative_to(root).parents}
+    for folder in sorted(folders):
+        index = folder / "README.md"
+        if not index.exists():
+            findings.append(Finding(folder, 1, "folder has no README.md index"))
+            continue
+        linked = {
+            (index.parent / match.group(1).split("#", 1)[0]).resolve()
+            for _, line in prose_lines(index.read_text(encoding="utf-8"))
+            for match in _LINK_RE.finditer(line)
+        }
+        listed = [
+            page
+            for page in pages
+            if page.parent == folder
+            and page != index
+            and page.relative_to(root) not in BUILD_ONLY_PAGES
+        ]
+        listed += [sub / "README.md" for sub in folders if sub.parent == folder]
+        findings += [
+            Finding(index, 1, f"index does not link {target.relative_to(folder).as_posix()}")
+            for target in sorted(listed)
+            if target.resolve() not in linked
+        ]
+    return findings
+
+
 def lint(root: Path) -> list[Finding]:
     """Check the documents under one repository root and return every finding."""
     findings: list[Finding] = []
@@ -250,6 +282,8 @@ def lint(root: Path) -> list[Finding]:
         findings += check_table_legends(page, text)
         findings += check_paths(root, page, text)
         findings += check_links(root, page, text)
+
+    findings += check_indexes(root, pages)
 
     for entry in sorted(listed):
         if not (root / "docs" / entry).exists() and Path("docs") / entry not in BUILD_ONLY_PAGES:

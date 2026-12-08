@@ -86,6 +86,7 @@ def test_assign_pages_gives_each_model_to_the_first_root_that_reaches_it() -> No
 def test_the_build_documents_every_model_and_its_links_resolve() -> None:
     files = brd.build()
     assert set(files) == {
+        "README.md",
         "scenario.md",
         "scenario-steps.md",
         "scenario-assertions.md",

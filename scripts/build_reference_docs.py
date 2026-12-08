@@ -291,8 +291,10 @@ def cli_files() -> dict[str, str]:
         "",
         "# CLI options",
         "",
-        "Every `bajutsu` command with its arguments and options, generated from the command "
-        "definitions under `bajutsu/`.",
+        (
+            "Every `bajutsu` command with its arguments and options, generated from the command "
+            "definitions under `bajutsu/`."
+        ),
         "",
     ]
 
@@ -335,10 +337,12 @@ def capability_files() -> dict[str, str]:
         "",
         "# Backend capabilities",
         "",
-        "The capability tokens each backend declares and the launch settings each route applies, "
-        "generated from each driver's `CAPABILITIES` and from "
-        "`bajutsu/common/capability/settings_support.py`. A scenario that needs a token its "
-        "backend does not declare stops at preflight.",
+        (
+            "The capability tokens each backend declares and the launch settings each route "
+            "applies, generated from each driver's `CAPABILITIES` and from "
+            "`bajutsu/common/capability/settings_support.py`. A scenario that needs a token its "
+            "backend does not declare stops at preflight."
+        ),
         "",
         "## Capability tokens",
         "",
@@ -368,10 +372,37 @@ def capability_files() -> dict[str, str]:
     return {"capabilities.md": "\n".join(lines).rstrip() + "\n"}
 
 
+_GENERATED_INDEX = [
+    ("scenario.md", "Scenario file keys and the scenario JSON Schema."),
+    ("scenario-steps.md", "Every step form with its fields."),
+    ("scenario-assertions.md", "Every assertion form with its fields."),
+    ("config.md", "Config file keys and the config JSON Schema."),
+    ("cli.md", "Every command with its arguments and options."),
+    ("capabilities.md", "Backend capabilities and launch-setting support."),
+]
+
+
+def index_files() -> dict[str, str]:
+    """The folder index that lists the generated pages."""
+    lines = [
+        HEADER,
+        "",
+        "# Generated reference",
+        "",
+        "Machine-written tables from the scenario and config models, the command line, and the "
+        "backends. Run `make docs-reference` to regenerate them. Never edit a page by hand.",
+        "",
+        "| Page | Holds |",
+        "|---|---|",
+        *(f"| [{name}]({name}) | {text} |" for name, text in _GENERATED_INDEX),
+    ]
+    return {"README.md": "\n".join(lines) + "\n"}
+
+
 def build() -> dict[str, str]:
     """Every generated file, keyed by its name under ``OUT_DIR``."""
     files: dict[str, str] = {}
-    for part in (scenario_files, config_files, cli_files, capability_files):
+    for part in (scenario_files, config_files, cli_files, capability_files, index_files):
         files.update(part())
     return files
 

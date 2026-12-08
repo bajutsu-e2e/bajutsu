@@ -52,6 +52,10 @@ instead. `make lint-docs` enforces every rule marked **(gate)**.
 - **Name the source (gate).** A reference or internals page puts a `Source:` line under the
   summary, naming the implementing paths in backticks. Every repository path a page writes in
   backticks must exist.
+- **Cite the origin.** Link each claim about behavior to the code or page that owns it, at file
+  level. Never cite line numbers, and never link into `roadmaps/`.
+- **Every folder has an index (gate).** A `docs/` folder with pages holds a `README.md` that links
+  each sibling page and each subfolder `README.md`.
 - **Links resolve (gate).** A relative link points at an existing file.
 - **Examples are minimal and real.** Take an example from `demos/` or `tests/`, and cut it to the
   lines that show the construct.

@@ -434,7 +434,7 @@ rather than a repeat of your investigation.
 
 - [`AGENTS.md`](../../../AGENTS.md) · [`docs/concepts.md`](../../../docs/concepts.md) — the prime
   directives every change must honor.
-- [`docs/contributing/index.md`](../../../docs/contributing/index.md) — parallel-work rules, the
+- [`docs/contributing/README.md`](../../../docs/contributing/README.md) — parallel-work rules, the
   gate, and the strict BE-ID lifecycle (Status ⇒ dashboard bucket, flat one-directory layout, permanent IDs).
 - [`roadmaps/README.md`](../../../roadmaps/README.md) — how to add a roadmap item and the per-item format.
 - [`pr-followup`](../pr-followup/SKILL.md) — the skill steps 11–12 loop over: after this skill

@@ -236,7 +236,7 @@ already-gated `implement-be` end state plus the id-confinement invariant above.
   deterministic counterpart that ships a numbered item.
 - [`AGENTS.md`](../../../AGENTS.md) · [`docs/concepts.md`](../../../docs/concepts.md) — the prime directives
   every change must honor.
-- [`docs/contributing/index.md`](../../../docs/contributing/index.md) — the parallel-work rules and the
+- [`docs/contributing/README.md`](../../../docs/contributing/README.md) — the parallel-work rules and the
   three-skill triangle (`ideation` / `implement-be` / `propose-and-build`) this fits into.
 - [BE-0089 — Merge-time BE-ID allocation on main](../../../roadmaps/BE-0089-merge-time-be-id-allocation/BE-0089-merge-time-be-id-allocation.md)
   — the constraint that lets one PR work: the real id exists only after the PR merges, and the

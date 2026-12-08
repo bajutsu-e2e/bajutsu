@@ -27,6 +27,10 @@ def _repo(tmp_path: Path, pages: dict[str, str], nav: list[str] | None = None) -
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
     entries = pages if nav is None else nav
+    if "README.md" not in pages:
+        index = "# Docs\n\nIndex.\n\n" + "".join(f"- [{n}]({n})\n" for n in pages if "/" not in n)
+        (tmp_path / "docs" / "README.md").write_text(index, encoding="utf-8")
+        entries = [*entries, "README.md"]
     lines = ["site_name: x", "nav:", *(f"  - T: {name}" for name in entries), "extra: {}"]
     (tmp_path / "mkdocs.yml").write_text("\n".join(lines) + "\n", encoding="utf-8")
     return tmp_path
@@ -153,3 +157,18 @@ def test_a_table_with_marks_needs_a_legend_above_it(tmp_path: Path) -> None:
     assert sum("without a legend" in m for m in _messages(bare)) == 2
     legend = _PAGE + "\n✅ yes, ❌ no.\n\n" + table
     assert ld.lint(_repo(tmp_path / "legend", {"index.md": legend})) == []
+
+
+def test_a_folder_without_an_index_is_reported(tmp_path: Path) -> None:
+    root = _repo(
+        tmp_path, {"index.md": _PAGE, "sub/a.md": _PAGE}, nav=["index.md", "README.md", "sub/a.md"]
+    )
+    assert any("folder has no README.md index" in m for m in _messages(root))
+
+
+def test_an_index_missing_a_sibling_page_is_reported(tmp_path: Path) -> None:
+    root = _repo(tmp_path, {"index.md": _PAGE, "other.md": _PAGE})
+    (root / "docs" / "README.md").write_text(
+        "# Docs\n\nIndex.\n\n- [x](index.md)\n", encoding="utf-8"
+    )
+    assert any("index does not link other.md" in m for m in _messages(root))

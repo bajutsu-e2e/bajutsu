@@ -283,7 +283,7 @@ lint-prose:
 		npm --prefix tools/textlint ci --ignore-scripts --no-audit --no-fund >/dev/null || exit 1; \
 	fi; \
 	files=$$(find docs -name '*.md' -not -path 'docs/reference/generated/*' -not -path 'docs/api/*' \
-		-not -name AGENTS.md -not -name README.md | sort); \
+		-not -name AGENTS.md | sort); \
 	npx --prefix tools/textlint textlint --config tools/textlint/.textlintrc.json \
 		$$files README.md CONTRIBUTING.md
 

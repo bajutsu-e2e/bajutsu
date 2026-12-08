@@ -9,7 +9,7 @@ A link is left alone when it resolves to a file that exists inside ``docs/`` (Mk
 and rewritten to ``https://github.com/…/blob/main/<path>`` (``tree`` for a directory) otherwise. The
 decision resolves the link against the page's path and tests the result on disk, never by counting
 ``../`` segments: ``../concepts.md`` from ``docs/reference/cli.md`` stays inside ``docs/`` while
-``../roadmaps/…`` from ``docs/index.md`` escapes it.
+``../roadmaps/…`` from ``docs/README.md`` escapes it.
 
 The rewriting core (:func:`rewrite_links`) is a pure function; :func:`on_page_markdown` is the thin
 MkDocs adapter. No LLM, no network: the only I/O is the existence check against the working tree.

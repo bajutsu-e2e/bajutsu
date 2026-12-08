@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 REFERENCES = {
     "config.md": "reference/config.md",
     "onboarding.md": "start/onboard-your-app.md",
-    "scenario.md": "reference/scenario/index.md",
+    "scenario.md": "reference/scenario/README.md",
     "selectors.md": "reference/scenario/selectors.md",
     "steps-input.md": "reference/scenario/steps-input.md",
     "steps-app-device.md": "reference/scenario/steps-app-device.md",

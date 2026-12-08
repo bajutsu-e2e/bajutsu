@@ -502,7 +502,7 @@ def test_the_primarys_own_target_runtime_reuses_primary_ctx_verbatim() -> None:
     # exact `EvalContext` `run_scenario` itself was given — never rebuilt through
     # `_eval_context_for`. That helper checks the target's own config *before* the run-wide
     # flag/default (`_dir_or(eff.evidence_dirs.schemas, self.schemas_dir)`), which is the right
-    # precedence for every *other* declared target (`docs/reference/scenario/index.md`) but wrong for the primary:
+    # precedence for every *other* declared target (`docs/reference/scenario/README.md`) but wrong for the primary:
     # `self.schemas_dir` already resolved flag > the primary's own config > the scenario-relative
     # default, once, in the CLI, so re-checking the primary's bare config in front of it would let a
     # value the flag already overrode win back.
