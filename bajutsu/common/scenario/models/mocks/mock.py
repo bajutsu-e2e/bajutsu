@@ -21,8 +21,13 @@ class Mock(_Model):
     count do not apply here, and `query` / `body` are refused (see `_no_dictionaries`).
     """
 
-    match: RequestMatch
-    respond: MockResponse = Field(default_factory=MockResponse)
+    match: RequestMatch = Field(
+        description="Which outgoing requests the mock answers, by request-side matcher fields."
+    )
+    respond: MockResponse = Field(
+        default_factory=MockResponse,
+        description="The canned response returned for a matching request.",
+    )
 
     @model_validator(mode="after")
     def _no_dictionaries(self) -> Self:
