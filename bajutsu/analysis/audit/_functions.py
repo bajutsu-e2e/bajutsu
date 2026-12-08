@@ -14,6 +14,7 @@ from bajutsu.common.devices.os import DeviceOS
 from bajutsu.common.drivers import base
 from bajutsu.common.scenario import (
     Assertion,
+    CycleSettle,
     ElementSelector,
     Gone,
     RenderSettle,
@@ -334,6 +335,21 @@ def _render_wait_finding(params: RenderSettle, from_target: bool) -> Finding:
     )
 
 
+def _cycle_settle_finding(until: str, params: CycleSettle, from_target: bool) -> Finding:
+    source = "" if from_target else " (schema defaults: no target resolved)"
+    accepts = (
+        "accepts a repeating screen"
+        if params.enabled
+        else "does not accept a repeating screen (cycleSettle disabled)"
+    )
+    return Finding(
+        "wait",
+        "cycle-settle",
+        f"waits on '{until}', which {accepts}: window {params.window:g}s, "
+        f"minRecurrences {params.min_recurrences}, maxStates {params.max_states}{source}",
+    )
+
+
 def _sleep_finding(sleep: Sleep) -> Finding:
     return Finding(
         "sleep",
@@ -357,7 +373,11 @@ def _selector_finding(where: str, sel: base.Selector, tier: str) -> Finding:
     return Finding(where, "moderate-selector", f"{_describe(sel)} is auxiliary; prefer a unique id")
 
 
-def audit_scenario(scenario: Scenario, render_settle: RenderSettle | None = None) -> AuditReport:
+def audit_scenario(
+    scenario: Scenario,
+    render_settle: RenderSettle | None = None,
+    cycle_settle: CycleSettle | None = None,
+) -> AuditReport:
     """Grade one scenario's determinism, statically. Pure: no device, no model, no side effects.
 
     Args:
@@ -365,6 +385,8 @@ def audit_scenario(scenario: Scenario, render_settle: RenderSettle | None = None
         render_settle: The resolved target's `renderSettle`, whose effective values the
             `render-wait` findings and the fixed-pause total use (BE-0547). None, for a caller with
             no target, reads the schema defaults and says so in each finding.
+        cycle_settle: The resolved target's `cycleSettle` for the `cycle-settle` findings
+            (BE-0562), with the same meaning for None.
     """
     # A `within` scope is itself resolved at runtime, so grade nested selectors too — a fragile
     # `within` (e.g. by index) is a determinism risk that would otherwise slip through. The walk
@@ -378,7 +400,8 @@ def audit_scenario(scenario: Scenario, render_settle: RenderSettle | None = None
     # `forEach` body runs or which `if` branch is taken, and each written pause is one a reviewer
     # has to justify either way.
     sleeps = list(_written(scenario, Sleep))
-    render_waits = [w for w in _written(scenario, Wait) if w.until == "renderSettled"]
+    waits = list(_written(scenario, Wait))
+    render_waits = [w for w in waits if w.until == "renderSettled"]
     params = render_settle or RenderSettle()
     css_found = _css_findings(scenario)
     findings = [
@@ -391,6 +414,13 @@ def audit_scenario(scenario: Scenario, render_settle: RenderSettle | None = None
         *gesture_findings,
         *(_sleep_finding(s) for s in sleeps),
         *(_render_wait_finding(params, render_settle is not None) for _ in render_waits),
+        *(
+            _cycle_settle_finding(
+                str(w.until), cycle_settle or CycleSettle(), cycle_settle is not None
+            )
+            for w in waits
+            if w.until in ("settled", "renderSettled")
+        ),
     ]
     total = len(located)
     # Each `renderSettled` wait can spend its onset cap in full on an action with no visible effect.

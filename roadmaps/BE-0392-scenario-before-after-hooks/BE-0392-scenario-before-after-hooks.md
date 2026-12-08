@@ -36,7 +36,7 @@ Both fields reuse the existing deterministic step and assertion domain-specific 
 
 Bajutsu already has a "before" mechanism, but not an independent one. `preconditions.setup` names a
 reusable prelude scenario file. `apply_setups`
-([`bajutsu/scenario/expand.py:153`](../../bajutsu/scenario/expand.py)) prepends the steps of that
+([`bajutsu/scenario/expand.py:153`](../../bajutsu/common/scenario/expand.py)) prepends the steps of that
 prelude directly onto the scenario's own `steps` list before the run starts.
 
 The prelude's steps then run indistinguishable from the scenario's own. The report lists them in the
@@ -48,7 +48,7 @@ reading the report could tell setup from the scenario under test at a glance.
 The gap on the other side is a missing mechanism, not partial coverage: Bajutsu has no "after" hook
 at all. The only place to put cleanup today is at the tail of `steps`, and that placement fails the
 one case cleanup exists for. The step loop breaks on the first failure
-([run-loop](../../docs/run-loop.md), step 9). Trailing cleanup steps therefore run only when every
+([run-loop](../../docs/internals/run-pipeline.md), step 9). Trailing cleanup steps therefore run only when every
 preceding step already passed, which is exactly the run that needed cleanup least.
 
 Consider a scenario that signs up a test user and then hits a broken button three steps later. The
@@ -68,9 +68,9 @@ distinct phase elsewhere. This item generalizes that shape rather than inventing
 
 - The scenario-level `expect` block runs strictly after `steps` finishes. It can flip an
   all-passing step sequence to a failing run (`run_scenario`,
-  [`bajutsu/orchestrator/loop.py:478`](../../bajutsu/orchestrator/loop.py)).
+  [`bajutsu/orchestrator/loop.py:478`](../../bajutsu/common/orchestrator/loop)).
 - `capturePolicy`'s `Trigger.result: Literal["error"]`
-  ([`bajutsu/scenario/models/evidence.py:22`](../../bajutsu/scenario/models/evidence.py)) already
+  ([`bajutsu/scenario/models/evidence.py:22`](../../bajutsu/common/scenario/models/evidence)) already
   fires a rule when a step fails. It is a per-step trigger evaluated throughout the run, not a
   scenario-wide verdict, but it uses the same "error" word for the same idea.
 
@@ -132,7 +132,7 @@ all.
 Both fields also exist at the target-config level (`TargetConfig.before` and `TargetConfig.after`).
 There they act as an app-wide default that a scenario's own `before`/`after` extends. This is the
 config-then-scenario layering that `interrupts` already established
-([`bajutsu/config/schema.py:403`](../../bajutsu/config/schema.py)).
+([`bajutsu/config/schema.py:403`](../../bajutsu/common/config/schema)).
 
 - `before` merges config-then-scenario, matching `interrupts`: the app-wide prelude runs first, then
   the scenario's own addition.
@@ -146,10 +146,10 @@ order. Pytest's fixture teardown is prior art here, not a mechanism this item de
 
 ### Runner integration
 
-`run_scenario` ([`bajutsu/orchestrator/loop.py:478`](../../bajutsu/orchestrator/loop.py)) gains two
+`run_scenario` ([`bajutsu/orchestrator/loop.py:478`](../../bajutsu/common/orchestrator/loop)) gains two
 phases around its existing `steps`/`expect` sequence. Both phases run through the recursive
 `_ExecSteps` closure, which `if`, `forEach`, and `_InterruptGuard`'s recovery steps already share
-([`bajutsu/orchestrator/loop.py:635`](../../bajutsu/orchestrator/loop.py)). A `before`/`after` step
+([`bajutsu/orchestrator/loop.py:635`](../../bajutsu/common/orchestrator/loop)). A `before`/`after` step
 is thus exactly as capable as any other step. It also shares the run's `live_bindings` (`vars.*`)
 the way those existing users do.
 
@@ -159,17 +159,17 @@ the way those existing users do.
    `before` is a precondition for the scenario, not a step within it. The runner already refuses to
    start a scenario when the target cannot satisfy its `preconditions`: a failed launch step raises
    a `simctl.DeviceError` from `launch_driver`
-   ([`bajutsu/runner/launch.py:27`](../../bajutsu/runner/launch.py)) before `run_scenario` is ever
+   ([`bajutsu/runner/launch.py:27`](../../bajutsu/common/runner/launch.py)) before `run_scenario` is ever
    called.
 
    `apply_setups` prepends a `setup` prelude onto `steps` at expand time
-   ([`bajutsu/scenario/expand.py:176`](../../bajutsu/scenario/expand.py)). A `before` phase running
+   ([`bajutsu/scenario/expand.py:176`](../../bajutsu/common/scenario/expand.py)). A `before` phase running
    ahead of `_run_steps` thus runs ahead of that prelude too. `before` seeds state that the prelude
    and the scenario both then use, and a `before` step must not depend on a screen the prelude
    reaches.
 
    `TargetConfig.before` layers under the same rule. It runs before the app-wide `TargetConfig.setup`
-   prelude ([`bajutsu/config/schema.py:356`](../../bajutsu/config/schema.py)) and does not replace
+   prelude ([`bajutsu/config/schema.py:356`](../../bajutsu/common/config/schema)) and does not replace
    the prelude. The two stay distinct because `before` alone is its own report phase.
 2. **`steps` and `expect` run unchanged.** This item does not touch how their own verdict is
    computed. A `before` failure counts as an `error` outcome of step 3 below, the same as an
@@ -181,7 +181,7 @@ the way those existing users do.
    - `before` failed and skipped them.
    - The run was cancelled (`RunCancelled`, caught where `run_scenario` already sets
      `failure = CANCELLED_FAILURE`,
-     [`bajutsu/orchestrator/loop.py:607`](../../bajutsu/orchestrator/loop.py)).
+     [`bajutsu/orchestrator/loop.py:607`](../../bajutsu/common/orchestrator/loop)).
 
    The phase skips any entry whose `on` matches neither `always` nor that verdict. It runs entries
    interleaved rather than grouped by `on`, so the scenario-then-config order above holds across the
@@ -195,14 +195,14 @@ the way those existing users do.
    still the original cause, not a symptom of cleanup that ran because of it.
 4. **The `after` phase runs under its own deadline on a cancelled run.** The phase cannot reuse the
    `cancelled` source. `CancelSource` is a latched `threading.Event.is_set`
-   ([`bajutsu/cancellation.py:147`](../../bajutsu/cancellation.py)), and a second `SIGTERM` inside
+   ([`bajutsu/cancellation.py:147`](../../bajutsu/common/cancellation.py)), and a second `SIGTERM` inside
    the grace window is a deliberate no-op. On the very path that dispatches `after` as `error`, the
    first cancellation check inside `after` would raise `RunCancelled` again, and no cleanup step
    would run at all.
 
    We bound the phase by time instead. On a cancelled run, `after` stops reading `cancelled` and
    runs under its own deadline carved out of `grace_seconds()`
-   ([`bajutsu/cancellation.py:76`](../../bajutsu/cancellation.py)). It abandons the remaining entries
+   ([`bajutsu/cancellation.py:76`](../../bajutsu/common/cancellation.py)). It abandons the remaining entries
    once that deadline passes. Cleanup thus gets a bounded chance to run, without pushing the
    shutdown tail past the window `serve` waits before an unconditional kill.
 
@@ -214,7 +214,7 @@ the way those existing users do.
 
 ### Report
 
-`RunResult` ([`bajutsu/orchestrator/types.py:171`](../../bajutsu/orchestrator/types.py)) gains
+`RunResult` ([`bajutsu/orchestrator/types.py:171`](../../bajutsu/common/orchestrator/types)) gains
 `before_outcomes: list[StepOutcome]` and `after_outcomes: list[StepOutcome]`. They sit alongside
 `steps` and `expect_results` rather than folded into either, the same separation `expect_results`
 already gets today.
@@ -244,8 +244,8 @@ already use elsewhere.
 
 1. **Schema.** `before: list[Step]` and `after: list[AfterRule]` (`AfterRule = { on: Literal["always",
    "success", "error"], steps: list[Step] }`) on both `Scenario`
-   ([`bajutsu/scenario/models/scenario.py`](../../bajutsu/scenario/models/scenario.py)) and
-   `TargetConfig` ([`bajutsu/config/schema.py`](../../bajutsu/config/schema.py)). Both default to
+   ([`bajutsu/scenario/models/scenario.py`](../../bajutsu/common/scenario/models/scenario)) and
+   `TargetConfig` ([`bajutsu/config/schema.py`](../../bajutsu/common/config/schema)). Both default to
    empty, so an unset field prunes from a dump, matching `interrupts`.
 2. **Merge helpers.** Config-then-scenario for `before`, scenario-then-config for `after`, resolved
    once at the same point `interrupts`' config/scenario merge already resolves.
@@ -254,13 +254,13 @@ already use elsewhere.
 4. **Report.** `before_outcomes` and `after_outcomes` on `RunResult`, and the report renderer's
    distinct "Before" and "After" sections. Two exports read `RunResult.steps` directly and would
    otherwise drop a failure that occurred in `before` or `after` alone: `_details`, the JUnit
-   `<failure>` body ([`bajutsu/report/manifest.py`](../../bajutsu/report/manifest.py)), and the CTRF
-   step list ([`bajutsu/report/ctrf.py`](../../bajutsu/report/ctrf.py)). `asdict` carries the new
+   `<failure>` body ([`bajutsu/report/manifest.py`](../../bajutsu/common/report/manifest.py)), and the CTRF
+   step list ([`bajutsu/report/ctrf.py`](../../bajutsu/common/report/ctrf.py)). `asdict` carries the new
    fields into `manifest.json` unchanged.
 5. **Codegen.** `beforeEach`/`afterEach` (or the per-backend equivalent) emission for `always`
    entries, outcome-aware emission for `success`/`error` where the backend supports it, and the TODO
    fallback elsewhere.
-6. **Docs and fixture.** Document `before`/`after` in [`docs/scenarios.md`](../../docs/scenarios.md)
+6. **Docs and fixture.** Document `before`/`after` in [`docs/scenarios.md`](../../docs/reference/scenario/README.md)
    and its Japanese mirror. A comparison table sits alongside `preconditions.setup` (an in-`steps`
    prelude) and `capturePolicy` (evidence capture keyed to the same `error` outcome), explaining when
    to reach for each. Add a showcase fixture whose scenario creates a record in `before`, then
@@ -349,25 +349,25 @@ building it:
 
 ## References
 
-- [`bajutsu/scenario/expand.py:153`](../../bajutsu/scenario/expand.py) — `apply_setups`, the
+- [`bajutsu/scenario/expand.py:153`](../../bajutsu/common/scenario/expand.py) — `apply_setups`, the
   existing before-only mechanism this item complements, whose steps splice directly into `steps`
   rather than running as their own phase.
-- [`bajutsu/runner/launch.py:27`](../../bajutsu/runner/launch.py) — `launch_driver`, where an
+- [`bajutsu/runner/launch.py:27`](../../bajutsu/common/runner/launch.py) — `launch_driver`, where an
   unsatisfiable `preconditions` value already fails a scenario before `run_scenario` runs at all —
   the precedent `before`'s own gating follows.
-- [`bajutsu/orchestrator/loop.py:478`](../../bajutsu/orchestrator/loop.py) — `run_scenario`, the
+- [`bajutsu/orchestrator/loop.py:478`](../../bajutsu/common/orchestrator/loop) — `run_scenario`, the
   exact seam the new before/after phases slot into.
-- [`bajutsu/orchestrator/loop.py:635`](../../bajutsu/orchestrator/loop.py) — `_ExecSteps`, the
+- [`bajutsu/orchestrator/loop.py:635`](../../bajutsu/common/orchestrator/loop) — `_ExecSteps`, the
   recursive step-execution closure `if`/`forEach`/`interrupts` already share, and that `before`/
   `after` reuse rather than duplicate.
-- [`bajutsu/cancellation.py:147`](../../bajutsu/cancellation.py) — `CancelSource` as a latched
+- [`bajutsu/cancellation.py:147`](../../bajutsu/common/cancellation.py) — `CancelSource` as a latched
   `threading.Event.is_set`, and the `grace_seconds()` budget above it (60s worst-case driver call
   plus a 30s shutdown tail) that leaves no room for an unbounded teardown phase — together the
   reason the `after` phase is bounded by its own deadline rather than by the cancel latch.
-- [`bajutsu/scenario/models/evidence.py:22`](../../bajutsu/scenario/models/evidence.py) —
+- [`bajutsu/scenario/models/evidence.py:22`](../../bajutsu/common/scenario/models/evidence) —
   `Trigger.result: Literal["error"]`, the existing `capturePolicy` outcome word this item's `after`
   rules extend with `success` rather than replace.
-- [`bajutsu/orchestrator/types.py:171`](../../bajutsu/orchestrator/types.py) — `RunResult`, where
+- [`bajutsu/orchestrator/types.py:171`](../../bajutsu/common/orchestrator/types) — `RunResult`, where
   `expect_results` already sits beside `steps` rather than inside it — the precedent
   `before_outcomes`/`after_outcomes` follow.
 - [BE-0030 — Parameterized shared steps](../BE-0030-parameterized-shared-steps/BE-0030-parameterized-shared-steps.md) —

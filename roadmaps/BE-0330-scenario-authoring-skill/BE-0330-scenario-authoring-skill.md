@@ -7,8 +7,9 @@
 |---|---|
 | Proposal | [BE-0330](BE-0330-scenario-authoring-skill.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0330") |
+| Implementing PR | [#2833](https://github.com/bajutsu-e2e/bajutsu/pull/2833) |
 | Topic | Authoring experience |
 <!-- /BE-METADATA -->
 
@@ -24,14 +25,14 @@ A new `bajutsu skill install` command copies the package into a target project. 
 
 ## Motivation
 
-[Onboarding a new target](../../docs/configuration.md#onboarding-a-new-target) today takes five manual steps. A developer applies the target's identifier convention. The developer adds one `targets.<name>` config entry and optionally factors out a `setup:` prelude. The developer verifies the result with `bajutsu doctor`. The developer places scenarios that reference the new identifiers.
+[Onboarding a new target](../../docs/reference/config.md) today takes five manual steps. A developer applies the target's identifier convention. The developer adds one `targets.<name>` config entry and optionally factors out a `setup:` prelude. The developer verifies the result with `bajutsu doctor`. The developer places scenarios that reference the new identifiers.
 
 A developer new to the grammar must hold five documents in mind at once.
 
-- [`configuration.md`](../../docs/configuration.md) covers the config shape.
-- [`scenarios.md`](../../docs/scenarios.md) and [`dsl-grammar.md`](../../docs/dsl-grammar.md) cover step syntax.
-- [`selectors.md`](../../docs/selectors.md) covers which selector kind stays stable.
-- [`glossary.md`](../../docs/glossary.md) covers the vocabulary that the other four documents assume.
+- [`configuration.md`](../../docs/reference/config.md) covers the config shape.
+- [`scenarios.md`](../../docs/reference/scenario/README.md) and [`dsl-grammar.md`](../../docs/reference/scenario/README.md) cover step syntax.
+- [`selectors.md`](../../docs/reference/scenario/selectors.md) covers which selector kind stays stable.
+- [`glossary.md`](../../docs/reference/glossary.md) covers the vocabulary that the other four documents assume.
 
 The developer must also read the target's own source, to find every identifier worth exercising.
 
@@ -48,6 +49,10 @@ Second, the playbook requires the finished draft to pass four read-only tools. T
 The one authoritative confirmation stays the same as today. A developer runs `bajutsu doctor --target <name>`. Or a developer runs a first `bajutsu run` against the running target. Onboarding already asks for this step. Prime directive 1 holds, because nothing here moves that boundary.
 
 ## Detailed design
+
+> **Note (2026-12-08):** The fourth check shipped as `doctor --scenario --capabilities-only`.
+> `--environment-only` exits 1 without a booted device, so a draft written from source alone cannot
+> pass it.
 
 ### 1. Package layout keeps one source of truth for the grammar
 
@@ -80,8 +85,8 @@ The command exits non-zero when the destination already exists. One exception ap
 The playbook walks the skill through four steps.
 
 1. **Identify the backend.** The backend is web, iOS, or Android. The playbook infers the backend from the shape of the target project. A `package.json` with a browser framework signals web. An `.xcodeproj` signals iOS. A Gradle module signals Android.
-2. **Locate existing stable identifiers in source.** The playbook reads per-backend markers. On web, the skill looks for `data-testid` attributes. On iOS, the skill looks for `accessibilityIdentifier` assignments. On Android, the skill looks for `resource-id` / `testTag` values. The `id` row of [`selectors.md`](../../docs/selectors.md#resolution-semantics) states the exact mapping. The skill reads the source tree of the target directly. Any Claude Code invocation already has this access to the repository that it runs in.
-3. **Draft `targets.<name>` and the scenario steps.** Step 2 supplies every identifier that the draft uses. The draft follows the stability ladder of [`selectors.md`](../../docs/selectors.md). An id-based selector always wins over a coordinate gesture or an index. Suppose a goal needs an element that carries no identifier. The skill then reports a gap for the developer to add. The gap report names the identifier per the namespace convention of the target ([`configuration.md`](../../docs/configuration.md#identifier-naming-convention)). The skill never falls back to a fragile selector to paper over the gap. Such a fallback would violate prime directive 2, determinism first.
+2. **Locate existing stable identifiers in source.** The playbook reads per-backend markers. On web, the skill looks for `data-testid` attributes. On iOS, the skill looks for `accessibilityIdentifier` assignments. On Android, the skill looks for `resource-id` / `testTag` values. The `id` row of [`selectors.md`](../../docs/reference/scenario/selectors.md) states the exact mapping. The skill reads the source tree of the target directly. Any Claude Code invocation already has this access to the repository that it runs in.
+3. **Draft `targets.<name>` and the scenario steps.** Step 2 supplies every identifier that the draft uses. The draft follows the stability ladder of [`selectors.md`](../../docs/reference/scenario/selectors.md). An id-based selector always wins over a coordinate gesture or an index. Suppose a goal needs an element that carries no identifier. The skill then reports a gap for the developer to add. The gap report names the identifier per the namespace convention of the target ([`configuration.md`](../../docs/reference/config.md)). The skill never falls back to a fragile selector to paper over the gap. Such a fallback would violate prime directive 2, determinism first.
 4. **Run the self-validation loop.** Design unit 4 below defines the loop. The playbook runs the loop before reporting the draft ready.
 
 ### 4. A device-free self-validation loop stands between the draft and the developer
@@ -96,15 +101,15 @@ Third, `bajutsu trace --explain` flags a broad capture-policy rule. The tool fla
 
 Fourth, the skill runs `bajutsu doctor --target <name> --scenario <file> --environment-only`. This is a capability preflight. It confirms that the chosen backend supports every construct that the draft uses.
 
-All four tools stay read-only, and all four already count as `bajutsu`-Claude-free ([`ai-boundary.md`](../../docs/ai-boundary.md)). Wiring the tools into the playbook adds no new model call anywhere.
+All four tools stay read-only, and all four already count as `bajutsu`-Claude-free ([`ai-boundary.md`](../../docs/concepts.md)). Wiring the tools into the playbook adds no new model call anywhere.
 
 The report of the skill states that the draft is ready once all four tools pass, and not before. The report also names the next step for the developer: the one authoritative confirmation. That step is `bajutsu doctor --target <name>`, or a `bajutsu run` against the running target.
 
 ### 5. Documentation
 
-- [`docs/getting-started/ios.md`](../../docs/getting-started/ios.md) and [`web.md`](../../docs/getting-started/web.md) each carry an existing "Author with AI" section. Each section gains a subsection that introduces `bajutsu skill install`. The subsection presents the new command as a source-grounded alternative to `record`. The alternative serves a developer with no running target yet. An Android getting-started page does not exist yet. Until one exists, [`docs/configuration.md`](../../docs/configuration.md) documents the install step for the Android backend instead.
-- [`docs/cli.md`](../../docs/cli.md) documents the new `skill install` command next to `lint` / `schema`.
-- [`docs/ai-boundary.md`](../../docs/ai-boundary.md) gains a new row for `skill install`, under the Claude-free column. The command itself does nothing but copy files. A companion note places the drafting work of the installed skill elsewhere. That work runs inside Claude Code, an external agent. The agent invokes the existing Claude-free commands of `bajutsu`. The drafting work is not a `bajutsu` code path at all, so the work earns no row of its own.
+- [`docs/getting-started/ios.md`](../../docs/start/ios.md) and [`web.md`](../../docs/start/quickstart.md) each carry an existing "Author with AI" section. Each section gains a subsection that introduces `bajutsu skill install`. The subsection presents the new command as a source-grounded alternative to `record`. The alternative serves a developer with no running target yet. An Android getting-started page does not exist yet. Until one exists, [`docs/configuration.md`](../../docs/reference/config.md) documents the install step for the Android backend instead.
+- [`docs/cli.md`](../../docs/reference/cli.md) documents the new `skill install` command next to `lint` / `schema`.
+- [`docs/ai-boundary.md`](../../docs/concepts.md) gains a new row for `skill install`, under the Claude-free column. The command itself does nothing but copy files. A companion note places the drafting work of the installed skill elsewhere. That work runs inside Claude Code, an external agent. The agent invokes the existing Claude-free commands of `bajutsu`. The drafting work is not a `bajutsu` code path at all, so the work earns no row of its own.
 
 ## Alternatives considered
 
@@ -122,27 +127,35 @@ The report of the skill states that the draft is ready once all four tools pass,
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] **Package layout** — `bajutsu/scenario_author_skill/` with `SKILL.md` and `references/`. The
+- [x] **Package layout** — `bajutsu/scenario_author_skill/` with `SKILL.md` and `references/`. The
   drift check against `docs/` wires into `make check`.
-- [ ] **`bajutsu skill install`** — the new CLI command, wheel packaging, `--dest` / `--force`.
-- [ ] **Playbook** — backend identification. Per-backend identifier lookup. Source-grounded
+- [x] **`bajutsu skill install`** — the new CLI command, wheel packaging, `--dest` / `--force`.
+- [x] **Playbook** — backend identification. Per-backend identifier lookup. Source-grounded
   drafting. The missing-identifier gap report.
-- [ ] **Self-validation loop** — `lint` → `audit` → `trace --explain` → `doctor --scenario
-  --environment-only`. Wired into the playbook, with the redraft-on-Fragile rule.
-- [ ] **Documentation** — `getting-started` subsections, `cli.md`, `ai-boundary.md`.
+- [x] **Self-validation loop** — `lint` → `audit` → `trace --explain` → `doctor --scenario
+  --capabilities-only`. Wired into the playbook, with the redraft-on-Fragile rule.
+- [x] **Documentation** — `getting-started` subsections, `cli.md`, `ai-boundary.md`.
+
+Log:
+
+- [#2833](https://github.com/bajutsu-e2e/bajutsu/pull/2833) — all five units. Added the skill package with its playbook and five verbatim docs pages.
+  The gate now fails when a copy drifts from its page. Added the Claude-free install command, whose
+  marker file lets a re-run refresh a prior install. The environment gate needs a booted
+  device. The fourth check thus got its own mode in `doctor` that needs none. Documented the command in
+  both languages.
 
 ## References
 
-- [`docs/configuration.md`](../../docs/configuration.md) — onboarding a target, and the identifier
+- [`docs/configuration.md`](../../docs/reference/config.md) — onboarding a target, and the identifier
   naming convention.
-- [`docs/scenarios.md`](../../docs/scenarios.md) and
-  [`docs/dsl-grammar.md`](../../docs/dsl-grammar.md) — the grammar this skill drafts against.
-- [`docs/selectors.md`](../../docs/selectors.md) — the stability ladder.
-- [`docs/glossary.md`](../../docs/glossary.md) — the vocabulary the other four bundled documents
+- [`docs/scenarios.md`](../../docs/reference/scenario/README.md) and
+  [`docs/dsl-grammar.md`](../../docs/reference/scenario/README.md) — the grammar this skill drafts against.
+- [`docs/selectors.md`](../../docs/reference/scenario/selectors.md) — the stability ladder.
+- [`docs/glossary.md`](../../docs/reference/glossary.md) — the vocabulary the other four bundled documents
   assume.
-- [`docs/ai-boundary.md`](../../docs/ai-boundary.md) — the Claude-free / Uses-Claude split.
+- [`docs/ai-boundary.md`](../../docs/concepts.md) — the Claude-free / Uses-Claude split.
 - [BE-0012](../BE-0012-action-capture-record/BE-0012-action-capture-record.md) — `record`, the
-  running-target-driven [Tier-1](../../docs/glossary.md#the-two-tiers) authoring path this skill
+  running-target-driven [Tier-1](../../docs/reference/glossary.md) authoring path this skill
   complements.
 - [roadmap → Not adopting](../README.md#not-adopting-already-covered--out-of-scope) — the declined
   "AI decides pass/fail" framing this proposal stays clear of.

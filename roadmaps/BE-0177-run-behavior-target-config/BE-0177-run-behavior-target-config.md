@@ -55,11 +55,11 @@ guard still reaches the AI provider only as a `BlockedHandler`, never on the `ru
 ## Detailed design
 
 1. **Config schema.** Add three fields to `TargetConfig` in
-   [`bajutsu/config.py`](../../bajutsu/config.py):
+   [`bajutsu/config.py`](../../bajutsu/common/config):
    - `dismissAlerts` has the same on-disk shape as the scenario field. It takes the bare-boolean
      shorthand (`false` → `{ enabled: false }`) or the object form `{ enabled, instruction }`. Reuse
      the scenario `DismissAlerts` model
-     ([`bajutsu/scenario/models/scenario.py`](../../bajutsu/scenario/models/scenario.py)), or mirror
+     ([`bajutsu/scenario/models/scenario.py`](../../bajutsu/common/scenario/models/scenario)), or mirror
      a shape-compatible config-side model that avoids a config→scenario import cycle.
    - `erase` (bool) is the per-target default for `preconditions.erase`.
    - `network` (bool) says whether to collect the app's network exchanges. The built-in default is
@@ -71,7 +71,7 @@ guard still reaches the AI provider only as a `BlockedHandler`, never on the `ru
 
    Layer this where the run prepares scenarios and builds the guard, next to `_apply_dismiss_alerts`
    / `_apply_erase` / `_alert_guard_factory` in
-   [`bajutsu/cli/commands/run.py`](../../bajutsu/cli/commands/run.py). It then reads like the
+   `bajutsu/cli/commands/run.py`. It then reads like the
    `--headed` / `headless` precedent in [`bajutsu/cli/_shared.py`](../../bajutsu/cli/_shared.py)
    (`_with_headed`). `network` has no per-scenario boolean today, so it resolves
    `CLI flag > target config > built-in default`.
@@ -82,13 +82,13 @@ guard still reaches the AI provider only as a `BlockedHandler`, never on the `ru
    erase (`#erasedev`) and dismiss-alerts (`#nodismiss`) keep working.
    [`bajutsu/serve/_cli_flags.py`](../../bajutsu/serve/_cli_flags.py) mirrors the flags, and
    [`bajutsu/templates/serve.html.j2`](../../bajutsu/templates/serve.html.j2) /
-   [`serve.js`](../../bajutsu/templates/serve.js) hold the controls.
+   `serve.js` hold the controls.
 
    The target config default now applies *beneath* an unset checkbox. A serve run of a bundle whose
    target sets `dismissAlerts` gets that default without the user toggling anything. Verify that the
    layering holds through serve. Nothing needs deleting.
 5. **Docs.** Document the new config fields (English + `docs/ja/`) and the full precedence order.
-   Update [`DESIGN.md`](../../DESIGN.md) and [`docs/architecture.md`](../../docs/architecture.md)
+   Update [`DESIGN.md`](../../docs/concepts.md) and [`docs/architecture.md`](../../docs/internals/architecture.md)
    where they describe where these settings are sourced. The AI-provider credential rule (BE-0047 /
    BE-0053) stays as it is.
 6. **Tests.** Test config parsing of each new field, including `dismissAlerts`' two on-disk forms.
@@ -141,16 +141,16 @@ guard still reaches the AI provider only as a `BlockedHandler`, never on the `ru
 
 ## References
 
-- Run flags & guard: [`bajutsu/cli/commands/run.py`](../../bajutsu/cli/commands/run.py)
+- Run flags & guard: `bajutsu/cli/commands/run.py`
   (`_apply_dismiss_alerts`, `_apply_erase`, `_alert_guard_factory`).
 - Scenario models:
-  [`bajutsu/scenario/models/scenario.py`](../../bajutsu/scenario/models/scenario.py)
+  [`bajutsu/scenario/models/scenario.py`](../../bajutsu/common/scenario/models/scenario)
   (`DismissAlerts`, `Preconditions`).
-- Config model: [`bajutsu/config.py`](../../bajutsu/config.py) (`TargetConfig`, `Defaults`).
+- Config model: [`bajutsu/config.py`](../../bajutsu/common/config) (`TargetConfig`, `Defaults`).
 - Flag/config precedent: [`bajutsu/cli/_shared.py`](../../bajutsu/cli/_shared.py)
   (`_with_headed`, over `TargetConfig.headless`) — the same layering this item adds.
 - serve surfacing: [`bajutsu/serve/_cli_flags.py`](../../bajutsu/serve/_cli_flags.py) (flag
   mirror), [`bajutsu/templates/serve.html.j2`](../../bajutsu/templates/serve.html.j2) /
-  [`serve.js`](../../bajutsu/templates/serve.js) (the erase / dismiss-alerts checkboxes).
+  `serve.js` (the erase / dismiss-alerts checkboxes).
 - Related: BE-0134 (serve ↔ CLI flag-mirror), BE-0047 (AI data sovereignty / redaction),
   BE-0104 / BE-0053 (vendor-neutral AI provider).

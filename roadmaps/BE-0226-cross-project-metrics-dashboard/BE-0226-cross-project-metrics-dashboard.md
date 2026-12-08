@@ -174,7 +174,7 @@ drill-down.
 
 ## References
 
-`bajutsu/serve/`, [reporting](../../docs/reporting.md), [architecture](../../docs/architecture.md);
+`bajutsu/serve/`, [reporting](../../docs/reference/outputs.md), [architecture](../../docs/internals/architecture.md);
 [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md) (the single-config
 aggregation this reuses and drills down into),
 [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) (the `projects` /

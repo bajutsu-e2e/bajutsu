@@ -15,7 +15,7 @@
 
 ## はじめに
 
-失敗の証跡を AI が読み、原因の要約と修正の提案を出します。結果は人間がレビューする前提です。コマンドは 2 段構成で、`bajutsu triage`（ルールベース）と `--ai`（Claude。失敗時のスクリーンショットも読みます）があります。決定的な [`trace`](../../docs/ja/glossary.md#証跡-capturepolicy-trace-triage) コマンドは、その下の層です。
+失敗の証跡を AI が読み、原因の要約と修正の提案を出します。結果は人間がレビューする前提です。コマンドは 2 段構成で、`bajutsu triage`（ルールベース）と `--ai`（Claude。失敗時のスクリーンショットも読みます）があります。決定的な [`trace`](../../docs/reference/glossary.md) コマンドは、その下の層です。
 
 ## 動機
 
@@ -56,4 +56,4 @@
 
 ## 参考
 
-[DESIGN §3.1 / §12](../../DESIGN.md)、`bajutsu/triage.py`、`bajutsu/claude_triage.py`
+[DESIGN §3.1 / §12](../../docs/concepts.md)、`bajutsu/triage.py`、`bajutsu/claude_triage.py`

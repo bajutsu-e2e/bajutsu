@@ -24,7 +24,7 @@ AI 駆動の `record` ループが途中で一時停止し、人に制御を引�
 
 ## 動機
 
-`record` は AI エージェントを 1 ステップずつ駆動します。画面を観測し、次の操作を提案し、実行する、という流れです（[`bajutsu/record.py`](../../bajutsu/record.py) の `record()` ループ）。エージェントに有効な手が無いとき、`record` は単に停止します。エージェントが操作を提案しないか、提案されたターゲットが実際の画面で解決できないか（`could not resolve that target on the live screen; stopping`）のいずれかです。人に助けを求める経路はありません。
+`record` は AI エージェントを 1 ステップずつ駆動します。画面を観測し、次の操作を提案し、実行する、という流れです（[`bajutsu/record.py`](../../bajutsu/record) の `record()` ループ）。エージェントに有効な手が無いとき、`record` は単に停止します。エージェントが操作を提案しないか、提案されたターゲットが実際の画面で解決できないか（`could not resolve that target on the live screen; stopping`）のいずれかです。人に助けを求める経路はありません。
 
 このため、AI が供給できない何かで塞がれた flow は、端から端まで記録できません。例を挙げます。
 
@@ -99,8 +99,8 @@ AI 駆動の `record` ループが途中で一時停止し、人に制御を引�
 
 **ログ**
 
-- 土台を実装しました。ハンドオフの契約（[`bajutsu/handoff.py`](../../bajutsu/handoff.py)）、record ループの「人が必要」というターン結果と一時停止・再開（[`bajutsu/record.py`](../../bajutsu/record.py)）、CLI の標準入力応答（[`bajutsu/cli/handoff.py`](../../bajutsu/cli/handoff.py)）、そしてローカル `serve` のインターフェース（SSE の `human-request` イベント、record プロセスの標準入力を通す `respond-human` エンドポイント、「人待ち」ジョブ状態、Web UI のハンドオフモーダル）です。非対話的な実行と CI では、明確でラベル付きの失敗を立ち上げます。
-- デモを用意しました。web デモアプリのデバイス検証フロー（[`demos/web/app/index.html`](../../demos/web/app/index.html)）と、オーサリングエージェント（[`bajutsu/claude_agent.py`](../../bajutsu/claude_agent.py)）が知り得ない値（out-of-band のワンタイムコード）に対して出す `ask_human` の結果です。これにより、実際の headed `record` が端から端までハンドオフします（`make -C demos/web record-handoff`）。ツールチェーン向けにキー不要のオフライン版も用意しました。この `ask_human` の指示は最初の最小の一歩で、欄ごとのヒューリスティックと記録される成果物の形は value-prompt / takeover の子項目が受け持ちます。
+- 土台を実装しました。ハンドオフの契約（[`bajutsu/handoff.py`](../../bajutsu/common/handoff/handoff.py)）、record ループの「人が必要」というターン結果と一時停止・再開（[`bajutsu/record.py`](../../bajutsu/record)）、CLI の標準入力応答（[`bajutsu/cli/handoff.py`](../../bajutsu/cli/handoff)）、そしてローカル `serve` のインターフェース（SSE の `human-request` イベント、record プロセスの標準入力を通す `respond-human` エンドポイント、「人待ち」ジョブ状態、Web UI のハンドオフモーダル）です。非対話的な実行と CI では、明確でラベル付きの失敗を立ち上げます。
+- デモを用意しました。web デモアプリのデバイス検証フロー（[`demos/web/app/index.html`](../../demos/web/app/index.html)）と、オーサリングエージェント（[`bajutsu/claude_agent.py`](../../bajutsu/common/agents/claude/claude_agent.py)）が知り得ない値（out-of-band のワンタイムコード）に対して出す `ask_human` の結果です。これにより、実際の headed `record` が端から端までハンドオフします（`make -C demos/web record-handoff`）。ツールチェーン向けにキー不要のオフライン版も用意しました。この `ask_human` の指示は最初の最小の一歩で、欄ごとのヒューリスティックと記録される成果物の形は value-prompt / takeover の子項目が受け持ちます。
 
 ## 参考
 
@@ -115,4 +115,4 @@ AI 駆動の `record` ループが途中で一時停止し、人に制御を引�
 [BE-0014：既存 AI record との棲み分け](../BE-0014-record-demarcation/BE-0014-record-demarcation-ja.md)、
 [BE-0098：serve の統合オーサリングサーフェス](../BE-0098-unified-authoring-surface/BE-0098-unified-authoring-surface-ja.md)、
 [BE-0120：記録された scenario の YAML でシークレットをトークン化する](../BE-0120-recorded-scenario-secret-tokenization/BE-0120-recorded-scenario-secret-tokenization-ja.md)。
-[`bajutsu/record.py`](../../bajutsu/record.py)、[`bajutsu/agent_protocols.py`](../../bajutsu/agent_protocols.py)。
+[`bajutsu/record.py`](../../bajutsu/record)、`bajutsu/agent_protocols.py`。

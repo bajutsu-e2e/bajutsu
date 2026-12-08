@@ -312,9 +312,8 @@ def test_find_candidates_flags_only_non_keitai_japanese_sentences() -> None:
     [
         ("roadmaps/BE-0089-x/BE-0089-x-ja.md", True),
         ("roadmaps/BE-0089-x/BE-0089-x.md", False),
-        ("docs/ja/cli.md", True),
-        ("docs/cli.md", False),
-        ("docs/ja/notes.txt", False),
+        ("docs/reference/cli.md", False),
+        ("roadmaps/BE-0089-x/notes-ja.txt", False),
     ],
 )
 def test_in_scope(path: str, expected: bool) -> None:

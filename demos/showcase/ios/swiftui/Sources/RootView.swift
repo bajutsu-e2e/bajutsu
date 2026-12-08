@@ -10,7 +10,8 @@ struct RootView: View {
         // native sign-in screen; BE-0424: SHOWCASE_CRASH swaps in the flat crash-fixture screen;
         // BE-0416: SHOWCASE_NOTIFICATION_BANNER swaps in the flat notification-banner target screen;
         // BE-0447: SHOWCASE_SAVED_NOTE swaps in the persisted saved-note screen; BE-0482:
-        // SHOWCASE_WEBVIEW swaps in the hybrid WebView screen.
+        // SHOWCASE_WEBVIEW swaps in the hybrid WebView screen; BE-0562: SHOWCASE_CYCLE swaps in one
+        // repeating screen.
         // Otherwise the normal tab app (BE-0079) is untouched.
         if let identifiers = model.conformanceIDs {
             ConformanceView(identifiers: identifiers)
@@ -28,6 +29,8 @@ struct RootView: View {
             SavedNoteView()
         } else if model.webViewMode {
             HybridWebView()
+        } else if let kind = model.cycleKind {
+            CycleView(kind: kind)
         } else {
             MainTabView()
         }

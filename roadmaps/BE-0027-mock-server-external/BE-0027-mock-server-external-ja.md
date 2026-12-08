@@ -52,4 +52,4 @@ config スキーマのみ存在します。宣言的な in-protocol `mocks`（�
 
 ## 参考
 
-[architecture.md](../../docs/ja/architecture.md#実装状況)、`config.py` `MockServer`
+[architecture.md](../../docs/internals/architecture.md)、`config.py` `MockServer`

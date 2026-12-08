@@ -1,0 +1,146 @@
+# Operate a server
+
+Day-two tasks for a server you run, from reading logs to upgrading it. Everything here applies to [the server deployment](server.md). Where noted, it also applies to [single-machine hosting](single-machine.md).
+
+## Logging
+
+The server writes one record per line to standard output ([`oplog`](../../../bajutsu/serve/oplog/_functions.py)).
+
+| Variable | Values | Default |
+|---|---|---|
+| `BAJUTSU_LOG_FORMAT` | `json`, `text` | `json` |
+| `BAJUTSU_LOG_LEVEL` | `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL` | `INFO` |
+
+A bad value stops the server at startup ([`make_handler`](../../../bajutsu/serve/oplog/_functions.py)). A record carries `ts`, `level`, `logger`, `event` and `msg`. It also carries these correlation fields when known: `request_id`, `org`, `actor`, `job_id` and `run_id`.
+
+```json
+{"ts": "2026-12-08T12:47:47+00:00", "level": "INFO", "logger": "bajutsu.serve.operations", "event": "run.dispatched", "msg": "job dispatched", "org": "acme", "actor": "alice", "job_id": "7"}
+```
+
+The logger masks the operator token, the OAuth client secret and `ANTHROPIC_API_KEY` anywhere ([`serve`](../../../bajutsu/serve/__init__.py)).
+
+It also masks any field whose name contains one of these words ([`_SENSITIVE_KEYS`](../../../bajutsu/serve/oplog/_functions.py)):
+
+- `authorization` or `token`.
+- `secret` or `password`.
+- `cookie` or `api_key`.
+
+Alert on the `event` field, not on message text. The names come from [`EVENTS`](../../../bajutsu/serve/oplog/_functions.py).
+
+| Event | Meaning |
+|---|---|
+| `server.startup_warning` | A boot-time misconfiguration. The `check` field names which one. |
+| `oauth.login`, `oauth.denied` | A sign-in, or a turned-away login. `bypass: true` marks admission via an admin Team. |
+| `oauth.store_unavailable` | Sign-in answered 503 because the org database was unreadable. |
+| `oidc.exchange`, `oidc.denied`, `oidc.audit_failed` | A CI token exchange, a refusal with its cause, or a lost audit entry. |
+| `apikey.issue`, `apikey.revoke` | Issuing or revoking an API key |
+| `apikey.use`, `apikey.denied` | An API key used, or turned down. |
+| `org.switch`, `org.membership.ignored` | An org move, or a stale `orgs:` entry. |
+| `org.seed.failed`, `org.machineSessions.revoke` | A seed error, or an admin ending an org's machine sessions |
+| `run.dispatched`, `run.recorded`, `run.imported`, `run.import_purged` | Run lifecycle, first half. |
+| `run.soft_deleted`, `run.restored`, `run.purged`, `runs.rescanned` | Run lifecycle, second half. |
+| `quota.held` | A job held at a concurrency cap until a slot frees. |
+| `quota.rejected` | A job turned away because its org's held queue is full. |
+| `worker.job.started`, `worker.job.finished` | A leased job began or ended on a worker. |
+| `artifact.upload.failed` | A worker upload ended in an error. |
+| `group_event.retry`, `group_event.abandoned`, `group_event.pass_failed`, `group_event.contended` | Run-set notices. |
+
+The `check` values of `server.startup_warning` ([`serve`](../../../bajutsu/serve/__init__.py)) include:
+
+- `oauth_half_configured`, `admin_teams_empty`, `admin_teams_malformed`.
+- `admin_team_retired_name`, `oidc_without_token`, `oidc_without_joserfc`.
+
+Actions by a signed-in user are also written to the `audit_log` table ([`model`](../../../bajutsu/serve/server/models/audit_log.py)), with the user and org. A shared-token request has no identity and writes no audit entry.
+
+## Metrics
+
+`GET /metrics` serves Prometheus text ([`bajutsu/serve/operations/metrics.py`](../../../bajutsu/serve/operations/metrics.py)). It sits behind the same authentication as the rest of the server. A scraper needs the operator token as a bearer credential. The output holds counts, ages, and org or worker names. It never holds a job spec or a secret.
+
+| Series | Meaning |
+|---|---|
+| `bajutsu_queue_depth{org}` | Jobs waiting. |
+| `bajutsu_leased_jobs{org}` | Jobs leased to a worker. |
+| `bajutsu_in_flight_jobs{org}` | Jobs the control plane tracks as running. |
+| `bajutsu_held_jobs{org}` | Jobs held at a concurrency cap, waiting for a slot. |
+| `bajutsu_max_concurrent` | The configured cap. 0 means unlimited. |
+| `bajutsu_worker_heartbeat_age_seconds{worker}` | Seconds since a worker's last `heartbeat`. Past the lease timeout, the worker is gone. |
+| `bajutsu_oldest_in_flight_seconds` | Age of the oldest in-flight job, queue time included. |
+| `bajutsu_unroutable_jobs` | Queued jobs no live worker can serve. Add a worker with the missing token. |
+| `bajutsu_group_events_abandoned_total{format}` | Notifications given up on. |
+
+The queue series need a database. Start Prometheus and Grafana with `docker compose --profile metrics up -d` in [`deploy/self-host`](../../../deploy/self-host/). Grafana listens on `${BIND_ADDR}:3000`. Sign in as `admin` with `GRAFANA_ADMIN_PASSWORD`. A starter dashboard comes with it.
+
+## Quotas
+
+| Cap | Set with | Default |
+|---|---|---|
+| Concurrent jobs, whole server | [`--max-concurrent-runs`](../../../bajutsu/serve/cli/serve.py) | 4 |
+| Concurrent jobs per user | [`BAJUTSU_MAX_CONCURRENT_PER_USER`](../../../bajutsu/serve/__init__.py) | 0, unlimited |
+| Concurrent jobs per org | [`BAJUTSU_MAX_CONCURRENT_PER_ORG`](../../../bajutsu/serve/__init__.py) | 0, unlimited |
+
+A job over a cap waits as `queued` and logs `quota.held`. The job carries a notice that says why it waits. The registry starts held jobs as slots free ([`job_registry.py`](../../../bajutsu/serve/state/job_registry.py)):
+
+- Each org has its own queue. Each freed slot goes to the next org in weighted round-robin order. One org's burst thus cannot keep the others waiting. An org at its own cap sits the turn out.
+- The `weight` key of an org's `orgs:` entry sets its share. An org of weight 3 gets three turns to each turn of an org at weight 1, the default. The server reads weights from the launch config alone. An uploaded bundle thus cannot raise its org's share.
+- Within an org, jobs start in arrival order. A user at their own cap does not block a colleague. A later job of someone under their cap starts first.
+- `BAJUTSU_MAX_PENDING_PER_ORG` bounds the jobs one org may hold. The default is 100, and `0` lifts the bound. A job still held beyond the bound answers 429 and logs `quota.rejected`. A job that can start at once is never refused.
+- Held jobs live in the memory of the replica that took the request, and a restart drops them. That replica starts them when a worker polls it, so point workers at every replica.
+
+A run-set skips this queue. The server takes it whole and holds its jobs back at lease time until a slot opens ([`dispatch.py`](../../../bajutsu/serve/operations/dispatch.py)). A non-number or negative value stops the server at startup.
+
+Soft-deleted runs stay in Trash for 30 days, then a lazy sweep purges them on a history read. Set `BAJUTSU_RUN_RETENTION_DAYS` to change it ([`_run_retention_from_env`](../../../bajutsu/serve/__init__.py)). A value of 0 or less keeps the trash until an admin purges a run.
+
+## What to back up
+
+The volume names come from [`deploy/self-host/docker-compose.yml`](../../../deploy/self-host/docker-compose.yml).
+
+| State | Where | Needed to restore |
+|---|---|---|
+| Database | `pgdata` volume, or the database you named in `BAJUTSU_DATABASE_URL` | Queue, users, orgs, roster, run history, audit log, encrypted secrets. |
+| Object store | `miniodata` volume, or your bucket | Artifacts, scenarios, baselines, evidence. |
+| `BAJUTSU_SECRETS_KEY` | Your `.env` or secret store | Decrypts stored secrets. Without it they are unrecoverable. |
+| Config directory | The `config` folder beside the compose file | The launch config and its `orgs:` block. |
+| `caddydata` volume | Compose | TLS certificates, with the `caddy` profile. |
+
+A local start keeps its state in `.bajutsu` and `runs/` instead: back up both together. See [single-machine hosting](single-machine.md#server-state).
+
+## Import a finished run
+
+A script can hand a run made elsewhere to the server. Use it to publish a CI run's report.
+
+1. Create an API key with the `editor` role. See [API keys](server.md#api-keys-for-scripts).
+2. Run the upload script ([`scripts/upload_run.py`](../../../scripts/upload_run.py)) with the key in the environment:
+
+   ```sh
+   export BAJUTSU_SERVE_KEY=bajutsu_...
+   python3 scripts/upload_run.py runs/<runId> --server https://bajutsu.example.com
+   ```
+
+   `--key-file <path>` reads the key from a file. `--dry-run` prints what the script would send.
+
+3. The script prints the report URL. Its exit status reports whether the import succeeded, never the run's verdict.
+
+The script uses the standard library alone, so you can copy it to any machine. It refuses `http://` to a non-loopback server.
+
+The server accepts at most 2 GiB per run ([`bajutsu/serve/uploads/run_bundle.py`](../../../bajutsu/serve/uploads/run_bundle.py)). It keeps passive file types alone: images and video, JSON and YAML, text and logs. It regenerates `report.html`, `junit.xml`, and `ctrf.json` itself. The verdict comes from the uploaded manifest. The run's provenance records the import. An id already taken answers 409 ([`bajutsu/serve/operations/run_import.py`](../../../bajutsu/serve/operations/run_import.py)). Importing needs the editor role.
+
+An admin can index run trees already under the runs directory with `POST /api/runs/rescan` ([route](../../../bajutsu/serve/routes/_shared.py)). They appear under the `default` org.
+
+## Upgrade
+
+1. Pull the new code and rebuild: `docker compose build`. Set `GIT_COMMIT` to show the commit in the UI.
+2. Run `docker compose up -d`. The `migrate` service in [`docker-compose.yml`](../../../deploy/self-host/docker-compose.yml) runs `alembic upgrade head` first.
+3. Upgrade every worker to the same version. A job requires a `route:` token that an older worker never advertises.
+
+A local start migrates its own SQLite queue at startup. Back up the database before an upgrade.
+
+## References
+
+- [`bajutsu/serve/oplog/`](../../../bajutsu/serve/oplog/)
+- [`bajutsu/serve/operations/metrics.py`](../../../bajutsu/serve/operations/metrics.py)
+- [`bajutsu/serve/operations/dispatch.py`](../../../bajutsu/serve/operations/dispatch.py)
+- [`bajutsu/serve/operations/run_import.py`](../../../bajutsu/serve/operations/run_import.py)
+- [`bajutsu/serve/uploads/run_bundle.py`](../../../bajutsu/serve/uploads/run_bundle.py)
+- [`scripts/upload_run.py`](../../../scripts/upload_run.py)
+- [`bajutsu/serve/__init__.py`](../../../bajutsu/serve/__init__.py)
+- [`deploy/self-host/docker-compose.yml`](../../../deploy/self-host/docker-compose.yml)

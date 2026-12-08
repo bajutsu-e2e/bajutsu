@@ -149,7 +149,7 @@ Bajutsu は、どのアプリにも画面のコードを変えさせることな
   作業単位 1〜4 は実装済みで、高速な Linux ゲートでカバーしています（フェイクの遷移シグナル源が
   シミュレータの代わりを務めます）。この作業単位は経験的なオンデバイス限定の確認であり、Mac と
   シミュレータを持つ人による実行が必要です。手順と XCUITest スキャフォールドは
-  [`demos/showcase/BE-0310-screen-transition-verification.ja.md`](../../demos/showcase/BE-0310-screen-transition-verification.ja.md)
+  [`demos/showcase/BE-0310-screen-transition-verification.ja.md`](../../demos/showcase/BE-0310-screen-transition-verification.md)
   にあります。
 
 ログ（古い順）:
@@ -158,8 +158,8 @@ Bajutsu は、どのアプリにも画面のコードを変えさせることな
 
 ## 参考
 
-- [`bajutsu/platform_lifecycle/readiness.py`](../../bajutsu/platform_lifecycle/readiness.py)：この項目が肯定的なシグナルを与える起動直後の readiness ゲート `_await_ready`。
-- [`bajutsu/orchestrator/waits.py`](../../bajutsu/orchestrator/waits.py)：この項目が肯定的なシグナルを
+- [`bajutsu/platform_lifecycle/readiness.py`](../../bajutsu/common/platform_lifecycle/readiness.py)：この項目が肯定的なシグナルを与える起動直後の readiness ゲート `_await_ready`。
+- [`bajutsu/orchestrator/waits.py`](../../bajutsu/common/orchestrator/waits)：この項目が肯定的なシグナルを
   与える `settled` 待ち `_wait_settled`。
 - [`BajutsuKit`](../../BajutsuKit)：observer が加わるオプトインの iOS SDK。`BajutsuNet` と
   `BajutsuExchangeStore` は、この項目が倣うネットワークキャプチャの前例です。

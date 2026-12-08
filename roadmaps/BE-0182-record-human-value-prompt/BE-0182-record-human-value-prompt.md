@@ -125,13 +125,13 @@ author-initiated takeover trigger the same way.
 
 - Landed the value pattern on the BE-0179 substrate. The agent's `ask_human` tool now addresses the
   field a value goes into and proposes a `classify` (`totp` / `email` / `secret`) and a placeholder
-  `name` ([`bajutsu/agents/claude.py`](../../bajutsu/agents/claude.py)). `Proposal` carries both
-  ([`bajutsu/agents/protocols.py`](../../bajutsu/agents/protocols.py)).
+  `name` ([`bajutsu/agents/claude.py`](../../bajutsu/common/agents/claude)). `Proposal` carries both
+  ([`bajutsu/agents/protocols.py`](../../bajutsu/common/agents/protocols)).
 - On a value response that names a field, the record loop types the real value into the live app
   and records a placeholder `type` step. The placeholder is `${vars.*}` (a `totp` / `email` run-time
   bridge, BE-0046) or `${secrets.*}` (a declared secret), never the literal (BE-0120). The step's
   `from:` provenance (BE-0044) carries a classified TODO
-  ([`bajutsu/record.py`](../../bajutsu/record.py)). A handoff that names no field re-observes as
+  ([`bajutsu/record.py`](../../bajutsu/record)). A handoff that names no field re-observes as
   before.
 - Fast-suite tests cover the placeholder shape, the live type, the no-leak guarantee, and the
   no-field fallback. Docs are updated in both languages.

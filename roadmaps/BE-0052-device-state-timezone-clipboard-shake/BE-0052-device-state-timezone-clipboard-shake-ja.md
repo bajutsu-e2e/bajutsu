@@ -74,4 +74,4 @@
 
 ## 参考
 
-[BE-0035 — デバイス制御ステップ](../BE-0035-device-control-primitives/BE-0035-device-control-primitives-ja.md)から分割しました。`setTimezone` と `shake` は、さらに [BE-0158 — タイムゾーンのデバイスプリミティブ](../BE-0158-timezone-device-primitive/BE-0158-timezone-device-primitive-ja.md)と [BE-0157 — シェイクのデバイスプリミティブ](../BE-0157-shake-device-primitive/BE-0157-shake-device-primitive-ja.md)へ分割しました。あわせて [DESIGN §6.2](../../DESIGN.md) と `bajutsu/orchestrator/actions/handlers/device.py` を参照してください。
+[BE-0035 — デバイス制御ステップ](../BE-0035-device-control-primitives/BE-0035-device-control-primitives-ja.md)から分割しました。`setTimezone` と `shake` は、さらに [BE-0158 — タイムゾーンのデバイスプリミティブ](../BE-0158-timezone-device-primitive/BE-0158-timezone-device-primitive-ja.md)と [BE-0157 — シェイクのデバイスプリミティブ](../BE-0157-shake-device-primitive/BE-0157-shake-device-primitive-ja.md)へ分割しました。あわせて [DESIGN §6.2](../../docs/concepts.md) と `bajutsu/orchestrator/actions/handlers/device.py` を参照してください。

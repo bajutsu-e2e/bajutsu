@@ -106,10 +106,10 @@ Four things follow from this table:
   pre-action evidence, and `after.png` is the step's mandatory evidence.
 - `wait until: settled`'s tree-diff path takes at least 100 ms even when the condition is already
   satisfied — the product of `_SETTLE_POLLS = 2` and `_POLL = 0.05`
-  ([`bajutsu/common/orchestrator/waits.py:31-32`](../../../../bajutsu/common/orchestrator/waits.py)).
+  ([`bajutsu/common/orchestrator/waits.py:31-32`](../../../../bajutsu/common/orchestrator/waits)).
   It reads at least three times.
 - `drain_interruptions` runs on every step. On iOS, this is an HTTP round trip
-  ([`bajutsu/common/drivers/xcuitest.py:1170-1176`](../../../../bajutsu/common/drivers/xcuitest.py)).
+  ([`bajutsu/common/drivers/xcuitest.py:1170-1176`](../../../../bajutsu/common/drivers/xcuitest)).
 
 The same scenario can be reprojected against the per-call averages measured on the Mac (query, tap,
 and screenshot round trips). Using the iOS model (query 67 ms, tap 749 ms, screenshot 90 ms), a `tap`
@@ -142,7 +142,7 @@ iOS, every one of those queries carries a snapshot and an HTTP round trip.
 ### 3.1 The Skeleton Common to Both Backends (Orchestrator)
 
 `_handle_action`
-([`bajutsu/common/orchestrator/loop.py:1249-1730`](../../../../bajutsu/common/orchestrator/loop.py))
+([`bajutsu/common/orchestrator/loop.py:1249-1730`](../../../../bajutsu/common/orchestrator/loop))
 processes every step kind in the same order:
 
 | Order | Step | Round trip to the device | Location |
@@ -163,7 +163,7 @@ The body's round trips vary by kind:
 | `type` (with `into`) | tap 1, type_text 1 | |
 | `wait for` | A query every 50 ms until the condition is met | A guard adds `system_alert_labels` every second |
 | `wait until: settled` (tree diff) | query 3 | 100 ms floor |
-| `wait until: settled` (BE-0310 transition signal) | A query every 50 ms during the 0.3-second post-transition quiet period | The read serves only the guard ([`waits.py:1042-1061`](../../../../bajutsu/common/orchestrator/waits.py)) |
+| `wait until: settled` (BE-0310 transition signal) | A query every 50 ms during the 0.3-second post-transition quiet period | The read serves only the guard ([`waits.py:1042-1061`](../../../../bajutsu/common/orchestrator/waits)) |
 | `assert` | query 1 | |
 
 Evidence is written synchronously. `elements.json` is written twice, before and after, to the same
@@ -194,7 +194,7 @@ writes, seen in [Section 2.1](#21-orchestrator-overhead-and-round-trip-counts).
 There are also these fixed costs:
 
 - A fixed sleep on stale retries: 0.5 s on the first retry, 1.0 s on the second
-  ([`xcuitest.py:141-149`](../../../../bajutsu/common/drivers/xcuitest.py)). The runner maps every
+  ([`xcuitest.py:141-149`](../../../../bajutsu/common/drivers/xcuitest)). The runner maps every
   exception during actuation to `stale`, so even a transient failure mid-animation pays 0.5 s.
 - Text entry via `app.typeText` costs roughly 50 ms per character (est).
 - `system_alert_labels` is a SpringBoard snapshot, 100–500 ms (est); it runs every second during a

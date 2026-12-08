@@ -15,7 +15,7 @@
 
 ## はじめに
 
-[`bajutsu/config.py`](../../bajutsu/config.py) は 882 行あり、性質の異なる 4 つの責務を 1 つのモジュールに抱え込んでいます。
+[`bajutsu/config.py`](../../bajutsu/common/config) は 882 行あり、性質の異なる 4 つの責務を 1 つのモジュールに抱え込んでいます。
 
 - **pydantic による入力スキーマ**（59〜452 行目）：`MockServer`、`LaunchServer`、`Mailbox`、`XcuitestConfig`、`PricingEntry`、`AiSettings`、`DoctorConfig`、`NotifyEndpoint`、`Defaults`、`TargetConfig`、`Config`。
 - **解決済みの出力型**（26〜49 行目および 455〜637 行目）：`AiConfig`、`IosConfig`、`WebConfig`、`AndroidConfig`、`Effective`。
@@ -73,9 +73,9 @@
 
 4. **`bajutsu/config/accessors.py`**：ナローイング用アクセサとソフトなゲッター群（現在の 639〜707 行目）を置きます。対象は `require_ios`、`require_web`、`require_android`、`web_base_url`、`web_engine`、`ios_bundle_id`、`android_package`、`idb_version_pin` です。
 
-5. **`bajutsu/config/__init__.py`** が、4 つのサブモジュールの公開シンボルをすべて再エクスポートします。前例は、[`bajutsu/report/__init__.py`](../../bajutsu/report/__init__.py) の再エクスポートによるファサードです。その docstring は「Public API is re-exported here, so `from bajutsu.report import …` is unchanged」と説明しています。この分割は、前例を踏襲します。これにより、`from bajutsu.config import Effective, resolve, require_ios, …` は変更なく動作し続けます。パッケージの外にあるどの呼び出し側も、変更する必要がありません。
+5. **`bajutsu/config/__init__.py`** が、4 つのサブモジュールの公開シンボルをすべて再エクスポートします。前例は、`bajutsu/report/__init__.py` の再エクスポートによるファサードです。その docstring は「Public API is re-exported here, so `from bajutsu.report import …` is unchanged」と説明しています。この分割は、前例を踏襲します。これにより、`from bajutsu.config import Effective, resolve, require_ios, …` は変更なく動作し続けます。パッケージの外にあるどの呼び出し側も、変更する必要がありません。
 
-6. **`config.py` に言及している箇所について、[`docs/architecture.md`](../../docs/architecture.md)（と日本語版）を更新する。** BE-0113 の慣行は、このドキュメントを、記述対象の振る舞いに合わせて最新に保つことを求めています。
+6. **`config.py` に言及している箇所について、[`docs/architecture.md`](../../docs/internals/architecture.md)（と日本語版）を更新する。** BE-0113 の慣行は、このドキュメントを、記述対象の振る舞いに合わせて最新に保つことを求めています。
 
 ## 検討した代替案
 
@@ -113,8 +113,8 @@
 
 ## 参考
 
-- [`bajutsu/config/`](../../bajutsu/config) — 本項目が `config.py` を分割してできたパッケージ
-- [`bajutsu/report/__init__.py`](../../bajutsu/report/__init__.py) — 本分割が踏襲する
+- `bajutsu/config/` — 本項目が `config.py` を分割してできたパッケージ
+- `bajutsu/report/__init__.py` — 本分割が踏襲する
   再エクスポートによるファサードの前例
 - [BE-0206](../BE-0206-serve-state-module-split/BE-0206-serve-state-module-split-ja.md) —
   「責務どうしが一方向にしか依存しない」という同じ形に沿った、過去のモジュール分割

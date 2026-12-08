@@ -346,7 +346,7 @@ worker を `serve` より先に更新します。本提案より前の worker �
   ジョブをキューに積み、worker が実行します。
 - [BE-0450](../BE-0450-worker-capability/BE-0450-worker-capability-ja.md)：worker の capability
   ファイル。
-- [`bajutsu/common/runner/launch_server.py`](../../bajutsu/common/runner/launch_server.py) と
+- `bajutsu/common/runner/launch_server.py` と
   [`sandbox.py`](../../bajutsu/common/runner/sandbox.py)：現在の統制されたサーバーの起動。
 - [`bajutsu/serve/server/worker_job.py`](../../bajutsu/serve/server/worker_job.py)：worker がジョブの
   intent からランのコマンドを組み立てる箇所。

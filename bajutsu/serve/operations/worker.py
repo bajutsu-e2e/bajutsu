@@ -658,7 +658,7 @@ def _persist_worker_run(
     """Record the run a worker just finished into the system of record (BE-0015 history list).
 
     The run executed on the worker, but the database is the control plane's: the documented worker
-    holds no `BAJUTSU_DATABASE_URL` (docs/self-hosting.md) and its install closure omits the `db`
+    holds no `BAJUTSU_DATABASE_URL` (docs/guides/self-hosting/workers.md) and its install closure omits the `db`
     extra, so a run's history row had no writer at all and the History list stayed empty on a hosted
     deployment. The identity and label come from the job's own spec, resolved at enqueue — never from
     the worker's payload — and the run id is re-validated because it is worker-supplied and becomes

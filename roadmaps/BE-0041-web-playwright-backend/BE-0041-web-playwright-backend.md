@@ -17,7 +17,7 @@
 
 This item adds a driver for the Web (browser) platform, built on **Playwright (Python)**. The driver runs headless and cross-browser. It selects elements by `getByTestId` and `getByRole`, and it **clicks semantically**, with no coordinates.
 
-Adding the driver adds a new triple of [actuator](../../docs/glossary.md#driver-backend-actuator-platform), environment manager, and id convention. The deterministic core stays byte-for-byte the same.
+Adding the driver adds a new triple of [actuator](../../docs/reference/glossary.md), environment manager, and id convention. The deterministic core stays byte-for-byte the same.
 
 This is the **highest-priority platform item**. Web is the recommended first platform for three reasons:
 
@@ -33,7 +33,7 @@ Web is the **lowest-cost place to prove the abstraction is platform-neutral**. T
 
 1. **It needs no macOS and no device emulator**.
    A `BrowserContext` is the whole "device", so the backend runs on Linux.
-   It fits *inside* the current `make check` and CI gate ([ci](../../docs/ci.md)) from day one.
+   It fits *inside* the current `make check` and CI gate ([ci](../../docs/contributing/gate-and-ci.md)) from day one.
    The first real second platform thus avoids the largest source of friction.
    That friction is provisioning a Mac or an emulator.
 2. **It exercises the rich end of the capability model**.
@@ -99,7 +99,7 @@ Web is the **recommended Phase 1** platform: the first real second platform, tak
 
 The rationale is decisive.
 Web alone needs **no macOS and no device emulator**.
-Web thus fits the *existing* Linux `make check` and CI gate ([ci](../../docs/ci.md)) from day one.
+Web thus fits the *existing* Linux `make check` and CI gate ([ci](../../docs/contributing/gate-and-ci.md)) from day one.
 Native network, video, and semantic actions exercise the **rich** end of `capabilities()`.
 Web offers the lowest friction and the broadest reach.
 Web is also the cheapest proof that the core is platform-neutral.
@@ -130,7 +130,7 @@ Android then confirms the lean coordinate path on an already-generalized core.
 
 ## References
 
-[DESIGN](../../DESIGN.md), `bajutsu/drivers/`, `bajutsu/backends.py`,
-[drivers.md](../../docs/drivers.md), [ci.md](../../docs/ci.md), [concepts.md](../../docs/concepts.md),
+[DESIGN](../../docs/concepts.md), `bajutsu/drivers/`, `bajutsu/backends.py`,
+[drivers.md](../../docs/internals/drivers.md), [ci.md](../../docs/contributing/gate-and-ci.md), [concepts.md](../../docs/concepts.md),
 [BE-0007 — Android backend](../BE-0007-android-backend/BE-0007-android-backend.md),
 [BE-0008 — Flutter support](../BE-0008-flutter-support/BE-0008-flutter-support.md)

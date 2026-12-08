@@ -33,7 +33,7 @@
 `write_elements`）。
 
 この挙動を決めている定数 `_BASELINE_INSTANT = ("screenshot.after", "elements")`（`bajutsu/orchestrator/evidence_rules.py:14`）
-は、無条件です。[`capturePolicy`](../../docs/glossary.md#evidence-capturepolicy-trace-triage) の有無
+は、無条件です。[`capturePolicy`](../../docs/reference/glossary.md) の有無
 にかかわらず、どのステップもこの組を受け取ります。つまり、すべてのステップが確実に手にする唯一の証跡
 は、タップが着地した場所の画面です。タップした対象そのものではありません。
 
@@ -46,11 +46,11 @@
 
 「なぜこのシナリオは違う行をタップしたのか」「このアサーションが実行された時点で、画面に何が映ってい
 たのか」を知りたい読者は、1 つ前のステップの証跡を読みます。そのうえで、少しあとに画面がどうなってい
-たかを頭の中で再構成します。証跡サブシステムは、この再構成を不要にするために存在します（[evidence](../../docs/evidence.md)）。
+たかを頭の中で再構成します。証跡サブシステムは、この再構成を不要にするために存在します（[evidence](../../docs/guides/evidence.md)）。
 
 この欠落は、既定の取得タイミングだけの問題ではありません。この問題をすでに解決していると謳う修飾子に
 も、実際の不具合があります。
-[`docs/evidence.md`](../../docs/evidence.md#evidence-kinds-and-acquisition-timing) は、`before` /
+[`docs/evidence.md`](../../docs/guides/evidence.md) は、`before` /
 `after` / `around` を実際の取得タイミング修飾子として文書化しています。シナリオは、すでに
 `capture: [screenshot.before]` と書けます。
 
@@ -250,7 +250,7 @@
 
 4. **`elements` は、ルールが要求する場合に限り、事後でも発火し続けます。** `elements` には、取得タイ
    ミングの修飾子がありません（`docs/evidence.md:44-46`）。ファイルは `elements.json` の 1 つだけで
-   す。`capturePolicy` ルールが `elements` も要求することがあります（[evidence.md](../../docs/evidence.md#a-capturepolicy-rule-based)
+   す。`capturePolicy` ルールが `elements` も要求することがあります（[evidence.md](../../docs/guides/evidence.md)
    にある、エラー時に最大限の証跡を取るパターンなど）。この場合、ルールの事後の書き込みは引き続き発
    火し、ディスク上のステップ前の内容を上書きします。
 
@@ -349,14 +349,14 @@
    - `extract` / `assert` が、引き続き事後の安定したツリーを読んでいることを検証する回帰テストを加え
      ます。
 
-7. **新しい既定値を文書化します。** [`docs/evidence.md`](../../docs/evidence.md) とその日本語版で、
+7. **新しい既定値を文書化します。** [`docs/evidence.md`](../../docs/guides/evidence.md) とその日本語版で、
    「既定の修飾子は … `after` になる」という記述（`docs/evidence.md:44-46`）を改めます。常時発火する
    ベースラインは `screenshot.before` と `elements` で、ステップの動作前に取得される、という記述にし
    ます。明示的なルールやインラインの要求は、従来どおり `after` が既定です。
 
-   [`DESIGN.md`](../../DESIGN.md) は、ディレクトリレイアウト（§9）で、すでに `before.png` を
+   [`DESIGN.md`](../../docs/concepts.md) は、ディレクトリレイアウト（§9）で、すでに `before.png` を
    `after.png` と並べて示しています。取得タイミングの表にも、同じ区別を加えます。
-   [`docs/architecture.md`](../../docs/architecture.md) は、この挙動を記述している箇所がないかを確認
+   [`docs/architecture.md`](../../docs/internals/architecture.md) は、この挙動を記述している箇所がないかを確認
    し、あれば更新します（BE-0113）。
 
 ### 機械的に検証可能な結果
@@ -443,5 +443,5 @@ baseline が残した `before.png` と動作前のツリーの対応をそのま
   事後の安定したツリー読み取り。この項目は意図的に触れません。
 - [BE-0028](../BE-0028-evidence-rule-overmatch-guard/BE-0028-evidence-rule-overmatch-guard.md) —
   この項目のトピックが並ぶ、証跡ルールの過剰発火ガード。
-- [`docs/evidence.md`](../../docs/evidence.md) — この項目が `screenshot` について正直にする、
+- [`docs/evidence.md`](../../docs/guides/evidence.md) — この項目が `screenshot` について正直にする、
   取得タイミングの修飾子（`before` / `after` / `around`）。

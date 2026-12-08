@@ -110,7 +110,7 @@ def partition(changes: list[Change], allowlist: list[str]) -> tuple[list[Change]
     An empty allowlist disallows everything — a misconfigured workflow is fail-safe: it can restore
     every edit and open nothing, never open a PR carrying arbitrary paths. ``fnmatch`` treats ``*`` as
     crossing ``/``, which is exactly right for the configured whole-subtree allowlists (``roadmaps/**``,
-    ``docs/**``, ``DESIGN.md``); a narrower future pattern would need a stricter matcher.
+    ``docs/**``, ``AGENTS.md``); a narrower future pattern would need a stricter matcher.
 
     An ``AGENTS.md`` at any depth is always disallowed: those files are the agents' operating
     contract, and the scoped ones sit inside the ``docs/**`` and ``roadmaps/**`` subtrees.

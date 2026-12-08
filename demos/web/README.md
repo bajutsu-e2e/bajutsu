@@ -1,7 +1,5 @@
 # Web demo on the Playwright backend
 
-[日本語](README.ja.md)
-
 This demo drives a tiny static web app with Bajutsu's **Playwright** backend ([BE-0041](../../roadmaps/BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md)).
 Unlike the iOS demos, it needs **no Mac and no Simulator** and runs on Linux inside the same
 toolchain as `make check`.
@@ -174,4 +172,4 @@ The web app exposes `data-testid` attributes, the web equivalent of iOS accessib
 A scenario's `{ id: counter.increment }` selector resolves through the **same**
 `resolve_unique` / `find_all` determinism core as every other backend. The Playwright driver changes
 only *which* attribute satisfies the selector (`data-testid`) and *how* the tap is delivered
-(coordinate-click the resolved frame center). See [drivers → Playwright](../../docs/drivers.md#playwright-web).
+(coordinate-click the resolved frame center). See [drivers → Playwright](../../docs/internals/drivers.md).

@@ -17,7 +17,7 @@
 
 The Author editor edits scenario YAML by hand, as text, in JavaScript. It does so in two cases:
 
-- Edit's Apply writes a picked [selector](../../docs/glossary.md#scenario-authoring) into a step.
+- Edit's Apply writes a picked [selector](../../docs/reference/glossary.md) into a step.
 - Enrich's Accept inserts proposed assertions and a settle wait.
 
 The Apply click handler (`#au-apply`) and `enrichApply` in `bajutsu/templates/serve.author.js` work

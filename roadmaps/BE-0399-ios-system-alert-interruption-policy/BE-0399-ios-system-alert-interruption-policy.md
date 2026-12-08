@@ -16,7 +16,7 @@
 
 ## Introduction
 
-Bajutsu's reactive system-alert guard clears an operating-system prompt that the application's own accessibility tree cannot see. It taps one of the prompt's buttons under a policy that the [scenario](../../docs/glossary.md#scenario-authoring) sets.
+Bajutsu's reactive system-alert guard clears an operating-system prompt that the application's own accessibility tree cannot see. It taps one of the prompt's buttons under a policy that the [scenario](../../docs/reference/glossary.md) sets.
 
 On iOS, two such prompts can be on screen at once: the "Save Password" alert iOS raises after a sign-in, and the notification authorization request. We measured on iOS 18.6, 26.3, 26.4, and 26.5 Simulators. When both prompts appear together, the guard stops being deterministic, and the cause is not in Bajutsu's own policy at all. XCUITest resolves an alert that interrupts one of its interactions *before* it synthesizes that interaction. With nothing installed, it answers using the alert's own default button.
 
@@ -154,9 +154,9 @@ The runner's own half is Swift and lands outside that gate, so Unit 6's scenario
 
 ## References
 
-- [`bajutsu/orchestrator/waits.py`](../../bajutsu/orchestrator/waits.py) — `_AlertGuardGate`, whose
+- [`bajutsu/orchestrator/waits.py`](../../bajutsu/common/orchestrator/waits) — `_AlertGuardGate`, whose
   `_observe_native` sequences the native probe, the in-tree dismissal, and the collapsed-tree proxy.
-- [`bajutsu/orchestrator/types.py`](../../bajutsu/orchestrator/types.py) — `AlertGuardConfig`,
+- [`bajutsu/orchestrator/types.py`](../../bajutsu/common/orchestrator/types) — `AlertGuardConfig`,
   `push_interruption_policy`, `drain_interruptions`, and the `DEFAULT_DISMISSIVE_LABELS` policy.
 - [`BajutsuKit/Sources/BajutsuRunner/InterruptionPolicy.swift`](../../BajutsuKit/Sources/BajutsuRunner/InterruptionPolicy.swift)
   — the pushed policy and the matching discipline the monitor applies.

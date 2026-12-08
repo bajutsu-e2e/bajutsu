@@ -15,7 +15,7 @@
 
 ## はじめに
 
-本項目は、いまは**散文**として存在するコントリビュータ向けの手順を、**人間が実行できるコマンド**へ昇格させます。散文は、[`CLAUDE.md`](../../AGENTS.md)、`ideation` と `implement-be` の skill、[`docs/ja/ai-development.md`](../../docs/ja/ai-development.md) にあります。コマンドは、小さなスクリプトを背後に持つ `make` ターゲットです。
+本項目は、いまは**散文**として存在するコントリビュータ向けの手順を、**人間が実行できるコマンド**へ昇格させます。散文は、[`CLAUDE.md`](../../AGENTS.md)、`ideation` と `implement-be` の skill、[`docs/ja/ai-development.md`](../../docs/contributing/README.md) にあります。コマンドは、小さなスクリプトを背後に持つ `make` ターゲットです。
 
 そうすれば、1 つの入口を、作業を始める人間と、その人間に代わって作業する AI の双方が使えます。ガードレールは、散文を読んだエージェントだけが確実にたどれる手順ではなくなります。誰でも実行できるコマンドになります。
 
@@ -35,7 +35,7 @@ Bajutsu のガードレールは、人間が実行できるかどうかで、す
 - **実行できるもの。** 人間も AI も同じように叩く 1 つのコマンドです。例は、[`make check`](../../Makefile)（ゲート）、[`make setup` / `make hooks`](../../Makefile)（git 設定の自己修復）、[`make roadmap-index` / `roadmap-promote` / `roadmap-id-repair`](../../Makefile) です。コマンドそのものがガードレールなので、忘れたり、うろ覚えになったりしません。
 - **散文だけのもの。** 読み手が手でたどるために書かれた、複数手順のレシピです。
   - **新しい roadmap 項目の雛形づくり。** 書き手は、ディレクトリと、*両方*の言語のファイルを、決まった Swift-Evolution 形式で作ります。ファイルには、揃ったメタデータブロック、`BE-0069` プレースホルダ、author の GitHub ハンドルが要ります。`ideation` skill は、この手順の説明に大半を割いています。リポジトリの中で最も間違えやすく、最も手数の多い手順ですが、コマンドがありません。
-  - **worktree とブランチの用意。** `git fetch origin && git worktree add … -b … origin/main && make setup` というレシピが、[`docs/ja/ai-development.md`](../../docs/ja/ai-development.md) にあります。
+  - **worktree とブランチの用意。** `git fetch origin && git worktree add … -b … origin/main && make setup` というレシピが、[`docs/ja/ai-development.md`](../../docs/contributing/README.md) にあります。
   - **push 前の手順。** 手順は `git fetch origin && git rebase origin/main && make check` で、「完了の定義」のチェックリストが加わります。チェックリストが問うのは、日英ドキュメントの両方に手を入れたか、振る舞いの変更にテストが伴うか、出荷するなら `Status` を切り替えたか、の 3 点です。
   - **項目が整形式か。** 日英の対が揃っているか、slug がディレクトリ名と一致するか、メタデータブロックが揃っているかを確かめます。author がハンドルのリンクか、`Status` がサブディレクトリと整合するか、参照している `BE-NNNN` が実在するかも確かめます。いまこれを担保しているのは、2 つの狭いテスト（索引のずれ、`Status` とディレクトリの整合）と、レビュアーの目だけです。
 
@@ -78,13 +78,13 @@ Bajutsu のガードレールは、人間が実行できるかどうかで、す
 - 参照している `BE-NNNN` が、実在する項目に解決される。
 - `BE-0069` の項目が、*別の* `BE-0069` 項目を相互参照していない。採番は項目ごとの書き換えなので、これは直せません（すでに知られている制限です）。
 
-いまテストされているのは、索引のずれと `Status` とディレクトリの整合だけです（[`tests/test_roadmap_index.py`](../../tests/test_roadmap_index.py)、[`tests/test_promote_roadmap_items.py`](../../tests/test_promote_roadmap_items.py)）。残りは、レビュアーが気づくかどうかに頼っています。
+いまテストされているのは、索引のずれと `Status` とディレクトリの整合だけです（[`tests/test_roadmap_index.py`](../../tests/test_roadmap_index.py)、`tests/test_promote_roadmap_items.py`）。残りは、レビュアーが気づくかどうかに頼っています。
 
 この検査で、「形式が正しいか」は、実行でき、速く、執筆中に動かせる第一級の検査になります。指摘は具体的で、全テストを回さずに、編集の途中で確かめられます。既存のテストと重なる部分は、不変条件をここに集約し、テストはこの検査を呼びます。
 
 ### C. `make worktree` と `make preflight` による作業場と push 前のヘルパ
 
-この 2 つのターゲットは、[`docs/ja/ai-development.md`](../../docs/ja/ai-development.md) の複数行のレシピを、コマンドにします。
+この 2 つのターゲットは、[`docs/ja/ai-development.md`](../../docs/contributing/README.md) の複数行のレシピを、コマンドにします。
 
 - `make worktree TOPIC=<topic>` は、`git fetch origin` を実行します。続けて、`git worktree add ../bajutsu-<topic> -b claude/<topic> origin/main` を実行します（`<user>/` の接頭は設定できます）。最後に、新しいツリーで `make setup` を実行します。省略できない `git fetch origin` を組み込むので、ドキュメントが警告する「古い `origin/main` から枝を切る」落とし穴は、起こりえません。
 - `make preflight` は、`git fetch origin && git rebase origin/main && make check` を実行します。そのあと、「完了の定義」の確認を表示します。確認するのは、日英ドキュメント、振る舞いの変更に伴うテスト、出荷するなら切り替える `Status` です。このターゲットは、**強制ではなく、人間が起点の助言**です。push 前フックが、すでに `make check` を*強制*しています。`preflight` は、自分が終わったと思う前に人間が早めに走らせる版であり、2 つ目の強制ゲートではありません。
@@ -141,7 +141,7 @@ PR の文脈が要る部分は、強制ではなく任意のままにします�
   CI を `make check` の構造上の写しに（単一の情報源）。`scripts/` を `mypy` の対象に。
 - [BE-0061 — 衝突しない BE ID 採番](../BE-0061-be-id-allocation-hardening/BE-0061-be-id-allocation-hardening-ja.md)：
   雛形が番号ではなく `BE-0069` を書くべき理由。
-- [`docs/ja/ai-development.md`](../../docs/ja/ai-development.md)：C と A が変換する worktree /
+- [`docs/ja/ai-development.md`](../../docs/contributing/README.md)：C と A が変換する worktree /
   preflight / BE-ID のレシピ。
 - [`Makefile`](../../Makefile)、[`scripts/`](../../scripts/)：ターゲットとスクリプトの置き場所。
   拡張する既存の、実行できるガードレール。

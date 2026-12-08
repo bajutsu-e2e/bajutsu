@@ -81,6 +81,7 @@ from bajutsu.common.orchestrator.types import (
 )
 from bajutsu.common.platform_lifecycle.protocols import ReadinessResult
 from bajutsu.common.report import (
+    RerunRecord,
     ScenarioPlanSource,
     git_revision,
     run_provenance,
@@ -1831,7 +1832,7 @@ class _ScenarioRunner:
         a second, differently-resolved context depending on whether a step or an `expect` entry
         reads it. Every *other* declared target has no such pre-resolved value to reuse, so it goes
         through `_eval_context_for`'s own target-config-first path, matching what
-        `docs/scenarios.md` documents for a non-primary target.
+        `docs/reference/scenario/multi-target.md` documents for a non-primary target.
         """
         pool = self.targets[name]
         collector = lz.collector
@@ -1857,6 +1858,7 @@ class _ScenarioRunner:
             # which a `setPrimaryTarget` step can move mid-run (BE-0447).
             interrupts=list(pool.eff.run_defaults.interrupts),
             render_settle=pool.eff.render_settle,
+            cycle_settle=pool.eff.cycle_settle,
             locale=s.preconditions.resolved_locale(pool.eff.locale, pool.eff.platform),
             capture=list(pool.eff.capture),
             channel=collector,
@@ -2023,6 +2025,7 @@ class _ScenarioRunner:
                     # choice resolves to the label SpringBoard is actually rendering (BE-0320).
                     locale=s.preconditions.resolved_locale(self.eff.locale, self.eff.platform),
                     render_settle=self.eff.render_settle,
+                    cycle_settle=self.eff.cycle_settle,
                     # The config's baseline capture guarantee (`defaults.capture`), applied on top of
                     # every step alongside capturePolicy rules and inline `capture:` tokens.
                     capture=self.eff.capture,
@@ -2854,6 +2857,7 @@ def run_and_report(
     conditions: ConditionContext | None = None,
     pattern_counter: PatternCounter | None = None,
     patterns: Sequence[RedactPattern] | None = None,
+    rerun: RerunRecord | None = None,
 ) -> tuple[list[RunResult], Path]:
     """Run the scenarios, then write the run's artifacts under `runs_dir/run_id`.
 
@@ -2950,6 +2954,7 @@ def run_and_report(
             else union_redact_patterns(_effs_of(targets).values() or [eff])
         ),
         pattern_counter=counter,
+        rerun=rerun,
     )
     return results, manifest
 
@@ -2975,6 +2980,8 @@ def run_matrix_and_report(
     hooks: HookSession | None = None,
     conditions: ConditionContext | None = None,
     pattern_counter: PatternCounter | None = None,
+    engine_scenarios: Mapping[str, Sequence[int]] | None = None,
+    rerun: RerunRecord | None = None,
 ) -> tuple[list[RunResult], Path]:
     """Run the scenarios once per engine, then assemble ONE report at `runs_dir/run_id` (BE-0076).
 
@@ -2994,10 +3001,17 @@ def run_matrix_and_report(
     would let a first pass that happened to be green aggregate to a `PASS` for a run that never
     finished.
 
+    `engine_scenarios` names, per engine, the indexes into *scenarios* its pass runs, for a rerun
+    whose cells did not fail on every engine (BE-0531). None keeps every scenario on every engine.
+    The caller's `run_pass` runs the matching subset, and the report pairs each result with its
+    own scenario through `plan_order`, as the `runsOn` matrix does.
+
     Returns:
         The concatenated per-engine results and the path to the written `manifest.json`.
     """
     run_dir = runs_dir / run_id
+    every = list(range(len(scenarios)))
+    plan_order: list[int] = []
     # Owner-only up front (BE-0131): each engine pass writes under run_dir/<engine>, and the sink
     # that creates *that* directory would materialize this one above it at the ambient umask.
     prepare_run_dir(runs_dir, run_id)
@@ -3016,9 +3030,12 @@ def run_matrix_and_report(
                 ", ".join(engines[index:]),
             )
             for skipped in engines[index:]:
-                results.extend(_cancelled_pass(scenarios, skipped, worker_failures))
+                chosen = every if engine_scenarios is None else engine_scenarios[skipped]
+                results.extend(_cancelled_pass(scenarios, skipped, worker_failures, chosen))
+                plan_order.extend(chosen)
             break
         passed = run_pass(engine, run_dir / engine)
+        plan_order.extend(every if engine_scenarios is None else engine_scenarios[engine])
         for r in passed:
             r.engine = engine  # tag each verdict with its rendering engine for the matrix
             _reroot_evidence(r, engine)  # its evidence lives under <engine>/ in the one report
@@ -3057,6 +3074,8 @@ def run_matrix_and_report(
         hook_records=hooks.records if hooks is not None else (),
         patterns=eff.redact.patterns,
         pattern_counter=pattern_counter,
+        plan_order=None if engine_scenarios is None else plan_order,
+        rerun=rerun,
     )
     return results, manifest
 
@@ -3084,6 +3103,7 @@ def report_run_matrix(
     conditions: ConditionContext | None = None,
     cancelled: CancelSource = not_cancelled,
     pattern_counter: PatternCounter | None = None,
+    rerun: RerunRecord | None = None,
 ) -> Path:
     """Write ONE report for the runs `runsOn` conditions formed across *scenarios* (BE-0452).
 
@@ -3135,6 +3155,7 @@ def report_run_matrix(
         hook_records=hooks.records if hooks is not None else (),
         patterns=union_redact_patterns([eff, *(target_effs or {}).values()]),
         pattern_counter=pattern_counter,
+        rerun=rerun,
     )
 
 
@@ -3148,7 +3169,10 @@ def reroot_evidence(r: RunResult, prefix: str) -> None:
 
 
 def _cancelled_pass(
-    scenarios: list[Scenario], engine: str, worker_failures: Mapping[int, str] | None = None
+    scenarios: list[Scenario],
+    engine: str,
+    worker_failures: Mapping[int, str] | None = None,
+    indexes: Sequence[int] | None = None,
 ) -> list[RunResult]:
     """One cancelled result per scenario for an engine pass a cancel stopped from ever starting.
 
@@ -3156,18 +3180,21 @@ def _cancelled_pass(
     lease (BE-0370), so the report needs no notion of an engine that was skipped: it sees one verdict
     per requested engine x scenario, as it does for a run that finished. A scenario the worker
     capability check already failed (BE-0450) keeps that reason: it would never have run anyway.
+    *indexes* picks the scenarios an engine's pass would have run (BE-0531); its sid numbers them
+    by position in that pass, as the pass itself would have.
     """
+    chosen = range(len(scenarios)) if indexes is None else indexes
     return [
         RunResult(
-            scenario=s.name,
+            scenario=scenarios[i].name,
             ok=False,
             steps=[],
             backend="",
             engine=engine,
-            sid=_evidence_sid(i, s),
+            sid=_evidence_sid(position, scenarios[i]),
             failure=(worker_failures or {}).get(i, CANCELLED_FAILURE),
         )
-        for i, s in enumerate(scenarios)
+        for position, i in enumerate(chosen)
     ]
 
 
@@ -3227,6 +3254,7 @@ def _assemble_report(
     patterns: Sequence[RedactPattern] = (),
     pattern_counter: PatternCounter | None = None,
     request_headers: list[dict[str, object]] | None = None,
+    rerun: RerunRecord | None = None,
 ) -> Path:
     """Write the run's report artifacts under `run_dir` from its (possibly engine-tagged) results.
 
@@ -3307,4 +3335,5 @@ def _assemble_report(
         step_lines=step_lines,
         not_applicable=not_applicable,
         request_headers=request_headers,
+        rerun=rerun,
     )

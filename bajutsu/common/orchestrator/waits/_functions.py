@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import operator
 import os
 from collections.abc import Callable, Sequence
 
@@ -21,12 +22,20 @@ from bajutsu.common.orchestrator.types import (
     selector_names_button,
     undeclared_interruption_note,
 )
-from bajutsu.common.scenario import Gone, RenderSettle, SystemAlertRole, Wait, WaitRequest
+from bajutsu.common.scenario import (
+    CycleSettle,
+    Gone,
+    RenderSettle,
+    SystemAlertRole,
+    Wait,
+    WaitRequest,
+)
 from bajutsu.common.scenario.system_alerts import TITLE_MARKER
 
 from ._alert_guard_gate import _AlertGuardGate
 from ._heartbeat import _Heartbeat
 from ._shared import WaitTick, _logger
+from .recurrence import RecurrenceTracker
 from .render_settle import ActuationMark, wait_render_settled
 from .resolving_reads import ResolvingReads
 from .wait_trace import WaitTrace
@@ -541,6 +550,7 @@ def _wait(  # noqa: C901, PLR0911, PLR0912
     resolving: ResolvingReads | None = None,
     render_settle: RenderSettle | None = None,
     actuation_mark: ActuationMark | None = None,
+    cycle_settle: CycleSettle | None = None,
 ) -> tuple[bool, str, list[base.Element] | None]:
     """Condition wait. Polls query() (or the observed network) until satisfied instead
     of a fixed sleep.
@@ -592,6 +602,9 @@ def _wait(  # noqa: C901, PLR0911, PLR0912
     (the target's `renderSettle`; None reads the schema defaults) and the moment the last actuating
     step returned. That branch reads no tree.
 
+    `cycle_settle` (BE-0562) is the target's `cycleSettle` for the `settled` and `renderSettled`
+    branches; None reads the schema defaults.
+
     Returns `(ok, reason, tree)` where `tree` is the last screen the wait queried — the settled
     device state, since nothing actuates in a wait. The caller reuses it as the step's `after`
     snapshot instead of re-querying (BE-0259). It is `None` for the `request` variant, which polls
@@ -618,6 +631,7 @@ def _wait(  # noqa: C901, PLR0911, PLR0912
             cancelled=cancelled,
             hb=hb,
             trace=trace,
+            cycle=cycle_settle or CycleSettle(),
         )
         return ok, reason, None
     driver, gate = _wait_gate(driver, clock, alert_guard, resolving)
@@ -695,7 +709,17 @@ def _wait(  # noqa: C901, PLR0911, PLR0912
             _adaptive_sleep(clock, t0)
     if w.until == "settled":
         return _wait_settled(
-            driver, deadline, clock, gate, hb, transitions, on_interrupt_poll, start, cancelled
+            driver,
+            deadline,
+            clock,
+            gate,
+            hb,
+            transitions,
+            on_interrupt_poll,
+            start,
+            cancelled,
+            cycle=cycle_settle or CycleSettle(),
+            trace=trace,
         )
     # until == "screenChanged"
     before = driver.query()
@@ -741,6 +765,46 @@ def _wait_gate(
     return driver, _AlertGuardGate(clock=clock, guard=alert_guard, reads=resolving)
 
 
+class _TreeCycle:
+    """The recurrence rule of one `settled` wait over the trees it reads (BE-0562)."""
+
+    def __init__(
+        self,
+        params: CycleSettle | None,
+        clock: Clock,
+        trace: WaitTrace | None,
+        *,
+        timeout: float,
+    ) -> None:
+        self._clock = clock
+        self._trace = trace
+        self._timeout = timeout
+        self._polls = 0
+        self._tracker: RecurrenceTracker[list[base.Element]] | None = (
+            RecurrenceTracker(params, operator.eq) if params and params.enabled else None
+        )
+
+    def observe(self, tree: list[base.Element]) -> bool:
+        """Feed one read to the tracker; True once the screen's set of states has closed."""
+        self._polls += 1
+        # Only an identified tree counts, as for the unchanged-polls rule, and only such a read can
+        # close the set: a screen that has since collapsed must not pass on what it showed before.
+        if self._tracker is None or not any(el["identifier"] for el in tree):
+            return False
+        at_ms = int(self._clock.now() * 1000)
+        self._tracker.observe(tree, at_ms)
+        return self._tracker.holds(at_ms)
+
+    def record(self, closed_by: str | None) -> None:
+        if self._trace is None or self._tracker is None:
+            return
+        self._trace.settle = True
+        self._trace.timeout_s = self._timeout
+        self._trace.polls = self._polls
+        self._trace.closed_by = closed_by
+        self._trace.record_cycle(self._tracker.summary())
+
+
 def _wait_settled(
     driver: base.Driver,
     deadline: float,
@@ -751,6 +815,8 @@ def _wait_settled(
     on_interrupt_poll: Callable[[list[base.Element]], bool] | None = None,
     start: float = 0.0,
     cancelled: CancelSource = not_cancelled,
+    cycle: CycleSettle | None = None,
+    trace: WaitTrace | None = None,
 ) -> tuple[bool, str, list[base.Element]]:
     """Wait until a non-empty screen stops changing (transition/animation finished).
 
@@ -780,10 +846,16 @@ def _wait_settled(
     settled would only delay a failure that best-effort settling would otherwise mask. `cancelled`
     raises `RunCancelled` out of the settle the same way it does out of every other wait branch
     (BE-0370): settling is best-effort, but a cancelled run has nothing left to settle *for*.
+
+    `cycle` (BE-0562) adds a second way for the tree-diff path to settle: a screen that keeps
+    repeating the same trees returns once no new one has arrived for its window. None keeps the
+    unchanged-polls rule alone. `trace` records what the tracker saw.
     """
+    seen = _TreeCycle(cycle, clock, trace, timeout=deadline - start)
     previous = driver.query()
     if gate is not None:
         gate.observe(previous)
+    seen.observe(previous)
     stable = 0
     while stable < _SETTLE_POLLS:
         # A qualifying transition can land mid-wait, not only before it: `viewDidAppear`'s
@@ -806,6 +878,7 @@ def _wait_settled(
                 cancelled,
             )
         if clock.now() >= deadline:
+            seen.record(None)
             return True, "", previous
         # After the deadline return, not before it: a settle never fails a step, so that return is a
         # *pass*, and checking first would turn a settle that had already finished into a cancelled
@@ -818,6 +891,9 @@ def _wait_settled(
             gate.observe(current)
         if on_interrupt_poll is not None and on_interrupt_poll(current):
             return False, "interrupt recovery failed", current
+        if seen.observe(current):
+            seen.record("cycle")
+            return True, "", current
         if current == previous and any(el["identifier"] for el in current):
             stable += 1
         else:
@@ -825,6 +901,7 @@ def _wait_settled(
         if hb is not None:
             hb.tick(clock.now())
         _adaptive_sleep(clock, t0)
+    seen.record("quiet")
     return True, "", previous
 
 

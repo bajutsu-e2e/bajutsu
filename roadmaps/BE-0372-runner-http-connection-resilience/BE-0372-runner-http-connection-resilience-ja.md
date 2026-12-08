@@ -19,7 +19,7 @@
 
 Bajutsu は iOS シミュレータを、XCUITest のプロセスが抱える小さな HTTP サーバ経由で操作します。この
 HTTP サーバを **runner** と呼びます。Python 側は
-[driver](../../docs/ja/glossary.md#driver-backend-actuator-platform) です。driver は、Bajutsu で唯一
+[driver](../../docs/reference/glossary.md) です。driver は、Bajutsu で唯一
 プラットフォームに依存するインタフェースを実装します。操作ごとにループバック接続を1本開き、それぞれに
 上限つきのソケットタイムアウトを与えます。読み取りには15秒、操作の実行には30秒です。
 

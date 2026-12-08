@@ -9,7 +9,7 @@ from bajutsu.common.drivers import base
 from bajutsu.common.drivers.webview import DomSource
 from bajutsu.common.evidence import EvidenceSink
 from bajutsu.common.evidence.network import TransitionSource, _no_transitions
-from bajutsu.common.scenario import Interrupt, RenderSettle
+from bajutsu.common.scenario import CycleSettle, Interrupt, RenderSettle
 
 from ._functions import _no_network
 from ._shared import NetworkSource, RelaunchFn
@@ -57,4 +57,5 @@ class TargetRuntime:
     # the evidence layer, which imports back from here; the step loop only ever hands it on.
     channel: object | None = None
     render_settle: RenderSettle = field(default_factory=RenderSettle)
+    cycle_settle: CycleSettle = field(default_factory=CycleSettle)
     caps: frozenset[str] | None = None

@@ -7,8 +7,9 @@
 |---|---|
 | 提案 | [BE-0330](BE-0330-scenario-authoring-skill-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0330") |
+| 実装 PR | [#2833](https://github.com/bajutsu-e2e/bajutsu/pull/2833) |
 | トピック | オーサリング体験 |
 <!-- /BE-METADATA -->
 
@@ -24,14 +25,14 @@
 
 ## 動機
 
-[新しいターゲットのオンボーディング](../../docs/ja/configuration.md#新しいターゲットのオンボーディング)は、現在 5 段階の手作業です。まず、対象の識別子規約を適用します。次に、`targets.<name>` の config エントリを 1 つ追加します。必要なら、`setup:` のプレリュードを切り出します。`bajutsu doctor` で検証します。最後に、新しい識別子を参照するシナリオを配置します。
+[新しいターゲットのオンボーディング](../../docs/reference/config.md)は、現在 5 段階の手作業です。まず、対象の識別子規約を適用します。次に、`targets.<name>` の config エントリを 1 つ追加します。必要なら、`setup:` のプレリュードを切り出します。`bajutsu doctor` で検証します。最後に、新しい識別子を参照するシナリオを配置します。
 
 シナリオ文法の参照資料を一度も開いたことのない開発者は、5 つの文書を同時に頭に置かなければなりません。
 
-- [`configuration.md`](../../docs/ja/configuration.md) は、config の形を扱います。
-- [`scenarios.md`](../../docs/ja/scenarios.md) と [`dsl-grammar.md`](../../docs/ja/dsl-grammar.md) は、ステップ構文を扱います。
-- [`selectors.md`](../../docs/ja/selectors.md) は、どのセレクタ種別が安定しているかを扱います。
-- [`glossary.md`](../../docs/ja/glossary.md) は、他の 4 つの文書が前提とする用語を扱います。
+- [`configuration.md`](../../docs/reference/config.md) は、config の形を扱います。
+- [`scenarios.md`](../../docs/reference/scenario/README.md) と [`dsl-grammar.md`](../../docs/reference/scenario/README.md) は、ステップ構文を扱います。
+- [`selectors.md`](../../docs/reference/scenario/selectors.md) は、どのセレクタ種別が安定しているかを扱います。
+- [`glossary.md`](../../docs/reference/glossary.md) は、他の 4 つの文書が前提とする用語を扱います。
 
 開発者は、対象のソースコードも読まなければなりません。動かす価値のある識別子を、すべて見つけ出すためです。
 
@@ -48,6 +49,10 @@
 唯一の権威ある確認は、今までと変わりません。開発者自身が、稼働中の対象に対して `bajutsu doctor --target <name>` を実行します。あるいは、最初の `bajutsu run` を実行します。オンボーディングは、もともとこの手順を求めています。本項目はこの境界をどこにも動かさないので、プライムディレクティブ 1 は保たれます。
 
 ## 詳細設計
+
+> **注記（2026-12-08）：** 4 つ目の検査は `doctor --scenario --capabilities-only` として実装しました。
+> `--environment-only` は起動済みの端末がないと終了 1 になるため、ソースコードだけから書いた
+> ドラフトは通過できません。
 
 ### 1. パッケージの構成が文法の唯一の正本を守る
 
@@ -80,8 +85,8 @@
 手順書は、スキルを次の 4 つの手順に沿って進めます。
 
 1. **バックエンドを特定します。** バックエンドは、web、iOS、Android のいずれかです。手順書は、対象プロジェクト自身の形から判断します。ブラウザフレームワークを含む `package.json` は web の目印です。`.xcodeproj` は iOS の目印です。Gradle モジュールは Android の目印です。
-2. **既存の安定した識別子を、ソースコードの中から見つけます。** 手順書は、バックエンドごとの目印を読み取ります。web では `data-testid` 属性を探します。iOS では `accessibilityIdentifier` の設定を探します。Android では `resource-id` / `testTag` を探します。対応関係の正本は、[`selectors.md`](../../docs/ja/selectors.md#解決セマンティクス)の `id` の行です。スキルは、対象のソースツリーを直接読み取ります。Claude Code のセッションは、実行しているリポジトリへの読み取りアクセスを、すでに持っています。
-3. **`targets.<name>` とシナリオのステップを起草します。** 手順 2 で見つけた識別子だけを使います。ドラフトは、[`selectors.md`](../../docs/ja/selectors.md) の安定度のはしごに従います。id ベースのセレクタは、座標を使うジェスチャーやインデックスに常に優先します。識別子のない要素がゴールに必要な場合、スキルは不足を報告します。報告では、対象の名前空間規約に沿った名前を示します（[`configuration.md`](../../docs/ja/configuration.md#識別子の命名規約)）。スキルは、不安定なセレクタへ後退して不足を覆い隠しません。後退は、決定論を第一に置くプライムディレクティブ 2 への違反です。
+2. **既存の安定した識別子を、ソースコードの中から見つけます。** 手順書は、バックエンドごとの目印を読み取ります。web では `data-testid` 属性を探します。iOS では `accessibilityIdentifier` の設定を探します。Android では `resource-id` / `testTag` を探します。対応関係の正本は、[`selectors.md`](../../docs/reference/scenario/selectors.md)の `id` の行です。スキルは、対象のソースツリーを直接読み取ります。Claude Code のセッションは、実行しているリポジトリへの読み取りアクセスを、すでに持っています。
+3. **`targets.<name>` とシナリオのステップを起草します。** 手順 2 で見つけた識別子だけを使います。ドラフトは、[`selectors.md`](../../docs/reference/scenario/selectors.md) の安定度のはしごに従います。id ベースのセレクタは、座標を使うジェスチャーやインデックスに常に優先します。識別子のない要素がゴールに必要な場合、スキルは不足を報告します。報告では、対象の名前空間規約に沿った名前を示します（[`configuration.md`](../../docs/reference/config.md)）。スキルは、不安定なセレクタへ後退して不足を覆い隠しません。後退は、決定論を第一に置くプライムディレクティブ 2 への違反です。
 4. **自己検証ループを実行します。** ループは、次の作業単位 4 で定義します。手順書は、ドラフトを準備完了と報告する前に、このループを実行します。
 
 ### 4. デバイス不要の自己検証ループがドラフトと開発者のあいだに立つ
@@ -96,15 +101,15 @@
 
 第四に、スキルは `bajutsu doctor --target <name> --scenario <file> --environment-only` を実行します。これは capability プリフライトです。選択したバックエンドが、ドラフトの使う構文をすべてサポートすることを確認します。
 
-4 つのツールは、いずれも読み取り専用です。いずれも、すでに `bajutsu` の Claude 不要の経路です（[`ai-boundary.md`](../../docs/ja/ai-boundary.md)）。手順書へ組み込んでも、新しいモデル呼び出しはどこにも増えません。
+4 つのツールは、いずれも読み取り専用です。いずれも、すでに `bajutsu` の Claude 不要の経路です（[`ai-boundary.md`](../../docs/concepts.md)）。手順書へ組み込んでも、新しいモデル呼び出しはどこにも増えません。
 
 4 つすべてに通ってはじめて、スキルの報告はドラフトの準備完了を告げます。その前には告げません。報告は、開発者が次に行うべき手順も名指しします。それは、唯一の権威ある確認です。稼働中の対象に対する `bajutsu doctor --target <name>`、または最初の `bajutsu run` です。
 
 ### 5. ドキュメント
 
-- [`docs/getting-started/ios.md`](../../docs/ja/getting-started/ios.md) と [`web.md`](../../docs/ja/getting-started/web.md) には、既存の「AI でオーサリングする」節があります。それぞれの節に、小節を追加します。追加する小節は、対象をまだ稼働させていない開発者向けに、`record` に代わるソースコード接地の選択肢として `bajutsu skill install` を紹介します。Android 向けの getting-started ページは未作成です。それまでの間、Android バックエンドの導入手順は [`docs/configuration.md`](../../docs/ja/configuration.md) に記載します。
-- [`docs/cli.md`](../../docs/ja/cli.md) に、新しい `skill install` コマンドを `lint` / `schema` の隣で記載します。
-- [`docs/ai-boundary.md`](../../docs/ja/ai-boundary.md) に、`skill install` の新しい行を追加します。行は Claude 不要の列に置きます。コマンド自体は、ファイルをコピーするだけです。あわせて、注記を添えます。注記は、インストールしたスキルが行うドラフト作成の位置づけを示します。ドラフト作成は、外部エージェントである Claude Code の内部で実行されます。Claude Code は、`bajutsu` の既存の Claude 不要のコマンドを呼び出します。ドラフト作成そのものは `bajutsu` のコードパスではないので、独自の行は持ちません。
+- [`docs/getting-started/ios.md`](../../docs/start/ios.md) と [`web.md`](../../docs/start/quickstart.md) には、既存の「AI でオーサリングする」節があります。それぞれの節に、小節を追加します。追加する小節は、対象をまだ稼働させていない開発者向けに、`record` に代わるソースコード接地の選択肢として `bajutsu skill install` を紹介します。Android 向けの getting-started ページは未作成です。それまでの間、Android バックエンドの導入手順は [`docs/configuration.md`](../../docs/reference/config.md) に記載します。
+- [`docs/cli.md`](../../docs/reference/cli.md) に、新しい `skill install` コマンドを `lint` / `schema` の隣で記載します。
+- [`docs/ai-boundary.md`](../../docs/concepts.md) に、`skill install` の新しい行を追加します。行は Claude 不要の列に置きます。コマンド自体は、ファイルをコピーするだけです。あわせて、注記を添えます。注記は、インストールしたスキルが行うドラフト作成の位置づけを示します。ドラフト作成は、外部エージェントである Claude Code の内部で実行されます。Claude Code は、`bajutsu` の既存の Claude 不要のコマンドを呼び出します。ドラフト作成そのものは `bajutsu` のコードパスではないので、独自の行は持ちません。
 
 ## 検討した代替案
 
@@ -122,21 +127,29 @@
 > 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
 > ともに記録します。
 
-- [ ] **パッケージの構成** — `bajutsu/scenario_author_skill/` への `SKILL.md` と `references/` の配置。
+- [x] **パッケージの構成** — `bajutsu/scenario_author_skill/` への `SKILL.md` と `references/` の配置。
   `docs/` との乖離チェックの `make check` への組み込み。
-- [ ] **`bajutsu skill install`** — 新しい CLI コマンド、wheel パッケージング、`--dest` / `--force`。
-- [ ] **手順書** — バックエンドの特定、バックエンドごとの識別子の見つけ方、ソースコード接地のドラフト
+- [x] **`bajutsu skill install`** — 新しい CLI コマンド、wheel パッケージング、`--dest` / `--force`。
+- [x] **手順書** — バックエンドの特定、バックエンドごとの識別子の見つけ方、ソースコード接地のドラフト
   作成、識別子不足の報告。
-- [ ] **自己検証ループ** — `lint` → `audit` → `trace --explain` → `doctor --scenario
-  --environment-only` の手順書への組み込み。Fragile 時の書き直しルール付き。
-- [ ] **ドキュメント** — getting-started の小節、`cli.md`、`ai-boundary.md`。
+- [x] **自己検証ループ** — `lint` → `audit` → `trace --explain` → `doctor --scenario
+  --capabilities-only` の手順書への組み込み。Fragile 時の書き直しルール付き。
+- [x] **ドキュメント** — getting-started の小節、`cli.md`、`ai-boundary.md`。
+
+ログ：
+
+- [#2833](https://github.com/bajutsu-e2e/bajutsu/pull/2833) — 5 つの作業単位すべて。手順書と `docs/` の 5 ページの逐語コピーを持つ
+  `bajutsu/scenario_author_skill/` を追加し、コピーが元のページから乖離すると `make check` が失敗する
+  テストを加えました。Claude-free の `bajutsu skill install` を追加し、目印のファイルで前回のインストールを
+  その場で更新できるようにしました。`--environment-only` は起動済みの端末がないと失敗するため、端末不要の
+  4 つ目の検査として `doctor --scenario --capabilities-only` を追加しました。コマンドは両言語で文書化しました。
 
 ## 参考
 
-- [`docs/configuration.md`](../../docs/ja/configuration.md)：ターゲットのオンボーディングと識別子の命名規約です。
-- [`docs/scenarios.md`](../../docs/ja/scenarios.md) と [`docs/dsl-grammar.md`](../../docs/ja/dsl-grammar.md)：このスキルがドラフトの拠り所とする文法です。
-- [`docs/selectors.md`](../../docs/ja/selectors.md)：安定度のはしごです。
-- [`docs/glossary.md`](../../docs/ja/glossary.md)：他の 4 つの同梱文書が前提とする用語です。
-- [`docs/ai-boundary.md`](../../docs/ja/ai-boundary.md)：Claude 不要と Claude を使う経路の分離です。
-- [BE-0012](../BE-0012-action-capture-record/BE-0012-action-capture-record-ja.md)：`record` です。このスキルが補完する、稼働中の対象を操作する [Tier 1](../../docs/ja/glossary.md#2-つの層) のオーサリング経路です。
+- [`docs/configuration.md`](../../docs/reference/config.md)：ターゲットのオンボーディングと識別子の命名規約です。
+- [`docs/scenarios.md`](../../docs/reference/scenario/README.md) と [`docs/dsl-grammar.md`](../../docs/reference/scenario/README.md)：このスキルがドラフトの拠り所とする文法です。
+- [`docs/selectors.md`](../../docs/reference/scenario/selectors.md)：安定度のはしごです。
+- [`docs/glossary.md`](../../docs/reference/glossary.md)：他の 4 つの同梱文書が前提とする用語です。
+- [`docs/ai-boundary.md`](../../docs/concepts.md)：Claude 不要と Claude を使う経路の分離です。
+- [BE-0012](../BE-0012-action-capture-record/BE-0012-action-capture-record-ja.md)：`record` です。このスキルが補完する、稼働中の対象を操作する [Tier 1](../../docs/reference/glossary.md) のオーサリング経路です。
 - [ロードマップ → 取り込まない](../README-ja.md#取り込まない既に充足--スコープ外)：本提案が距離を置く、退けられた「AI が合否を決める」という発想です。

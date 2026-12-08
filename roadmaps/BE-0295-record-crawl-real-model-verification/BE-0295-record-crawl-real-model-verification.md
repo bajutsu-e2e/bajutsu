@@ -40,7 +40,7 @@ never supply a key to test the real proposal path. No CI job runs `record` or `c
 device with a real API key at any point.
 
 This gap matters more here than for a generic AI call. The output of `record` is the
-[scenario file](../../docs/glossary.md#scenario-authoring) itself, the one artifact that the
+[scenario file](../../docs/reference/glossary.md) itself, the one artifact that the
 deterministic `run` gate trusts completely once written (prime directive 1: AI authors, never
 judges). A real model might produce a proposal that the parser drops without notice or maps to the
 wrong action. That would degrade what gets written into the trusted artifact, and nothing in the

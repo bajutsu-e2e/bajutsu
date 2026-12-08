@@ -15,9 +15,9 @@
 
 ## Introduction
 
-Every [step](../../docs/glossary.md#scenario-authoring) in a run's HTML report carries a
+Every [step](../../docs/reference/glossary.md) in a run's HTML report carries a
 timestamp that seeks the scenario's recorded video to the moment that step ran. This item gives
-each scenario-video [interval](../../docs/glossary.md#evidence-capturepolicy-trace-triage) a
+each scenario-video [interval](../../docs/reference/glossary.md) a
 confirmed start time. It then threads one correction from that confirmed time through every place
 a report timestamp is computed, so the seek lands on the moment the clicked row actually shows.
 
@@ -26,7 +26,7 @@ a report timestamp is computed, so the seek lands on the moment the clicked row 
 A step's report timestamp is `clock.now() - scenario_start`. The runner stamps `scenario_start`
 once, right after the scenario's video recording begins. That stamp is not the instant the video's
 first frame exists, and the gap runs in opposite directions on different
-[actuators](../../docs/glossary.md#driver-backend-actuator-platform):
+[actuators](../../docs/reference/glossary.md):
 
 - On the `adb` actuator (Android) and the `playwright` actuator (web), the video starts *before*
   `scenario_start`: during app launch on Android, at browser-context creation on web. The report
@@ -202,9 +202,9 @@ Work breakdown (mirrored in *Progress*):
 
 ## References
 
-- [`docs/evidence.md`](../../docs/evidence.md) — the evidence subsystem this item corrects and
+- [`docs/evidence.md`](../../docs/guides/evidence.md) — the evidence subsystem this item corrects and
   extends (interval capture, the sink's adopt-on-stop shape).
-- [`docs/reporting.md`](../../docs/reporting.md) — the report this item's correction ultimately
+- [`docs/reporting.md`](../../docs/reference/outputs.md) — the report this item's correction ultimately
   serves; documents the manifest fields a scenario's steps and network exchanges populate.
 - [BE-0290 — Make XCUITest the default iOS backend and retire idb](../BE-0290-xcuitest-default-ios-backend/BE-0290-xcuitest-default-ios-backend.md) —
   retired the plain-`simctl` `IosEnvironment` this item's *Alternatives considered* traces the

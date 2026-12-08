@@ -17,7 +17,7 @@
 # run uses showcase.devicefarm.config.yaml, whose showcase-compose target carries no appPath: Device
 # Farm installs the uploaded APK on the device itself, so the adb backend launches the pre-installed
 # app rather than installing a local one. Batch-topology caveats (150-minute hard cap, APK-only,
-# raw-adb as a host-toolchain by-product) are documented in docs/devicefarm.md.
+# raw-adb as a host-toolchain by-product) are documented in docs/guides/device-cloud.md.
 version: 0.1
 phases:
   install:

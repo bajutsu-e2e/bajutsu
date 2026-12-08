@@ -173,5 +173,5 @@ serve を Device Farm へ広げれば、同じ運用者が、隠れた第2の経
   — この項目が広げる batch トポロジとは別の、ライブデバイスのトポロジ。
 - [BE-0198 — serve state and job-registry split](../BE-0198-serve-state-job-registry-split/BE-0198-serve-state-job-registry-split-ja.md)
   — 同時実行キャップがデバイス予算を強制するジョブレジストリ。
-- [`docs/ja/devicefarm.md`](../../docs/ja/devicefarm.md) — この項目が serve からの投入の流れで広げる
+- [`docs/ja/devicefarm.md`](../../docs/guides/device-cloud.md) — この項目が serve からの投入の流れで広げる
   Device Farm の使い方。
