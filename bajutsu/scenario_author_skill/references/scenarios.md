@@ -1386,7 +1386,7 @@ Modifiers (a `use` step takes `target` alone — see the table row above):
 
 ```yaml
 - type: { text: "a@b.com", into: { id: auth.email } }   # focus, then type
-- type: { text: "hello" }
+- type: { text: "hello" }                               # no `into`: types into the current focus
 ```
 
 > Internally, when `into` is given, `_do_action` (`orchestrator/actions/`) `tap`s the target before

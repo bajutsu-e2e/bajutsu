@@ -248,7 +248,7 @@ class Driver(Protocol):
 |---|---|---|
 | `tap` | `tap: <Selector>` | 一意解決を要求（§5 解決セマンティクス） |
 | `longPress` | `longPress: { sel: <Selector>, duration: <sec> }` | |
-| `type` | `type: { text: "...", into?: <Selector>, submit?: <bool> }` | `into` 指定時は先にフォーカス、`submit` で改行 / 確定 |
+| `type` | `type: { text: "...", into?: <Selector> }` | `into` 指定時は先にフォーカス |
 | `clear` / `delete` / `select` / `copy` | `clear: { into: <Selector> }` ほか（BE-0265） | テキスト編集。`clear` は全消去、`delete` は末尾から `count` 文字、`select` は全選択、`copy` は選択内容をクリップボードへ（要 `select` 先行）。`select` / `copy` は web コンテキスト非対応で codegen 経由の XCUITest に誘導。`clear` / `delete` も web コンテキスト非対応 |
 | `swipe` | `swipe: { on: <Selector>, direction: up\|down\|left\|right }` / `swipe: { from: <Point>, to: <Point> }` | セレクタ指定は frame 中心 → 座標へ解決 |
 | `wait` | `wait: { ... }`（§6.3） | 固定 sleep の代替。条件で待つ唯一の手段 |

@@ -1068,7 +1068,7 @@ Web ページには、`id` を付けられない要素があります。サー�
 
 ```yaml
 - type: { text: "a@b.com", into: { id: auth.email } }   # focus, then type
-- type: { text: "hello" }
+- type: { text: "hello" }                               # no `into`: types into the current focus
 ```
 
 > 実装上は、`into` を指定すると内部で対象を `tap` してから `type_text` します（`orchestrator/actions/` の `_do_action`）。
