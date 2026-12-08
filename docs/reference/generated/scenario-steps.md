@@ -86,16 +86,16 @@ A tap / doubleTap / longPress selector: an `ElementSelector` whose `css` may bea
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `id` | string or list of string |  |  |  |
-| `idMatches` | string or list of string |  |  |  |
-| `label` | string |  |  |  |
-| `labelMatches` | string |  |  |  |
-| `traits` | list of string |  |  |  |
-| `value` | string |  |  |  |
-| `within` | [Selector](scenario-assertions.md#selector) |  |  |  |
-| `index` | integer |  |  |  |
-| `css` | string |  |  |  |
-| `timeout` | number |  |  |  |
+| `id` | string or list of string |  |  | Exact element identifier; a list matches an element with any of the candidates, canonical dotted form first. |
+| `idMatches` | string or list of string |  |  | Glob matched against the element identifier; a list matches any candidate. |
+| `label` | string |  |  | Exact element label. |
+| `labelMatches` | string |  |  | Regex matched against the element label. |
+| `traits` | list of string |  |  | Traits the element must have, such as `button`. |
+| `value` | string |  |  | Exact element value. |
+| `within` | [Selector](scenario-assertions.md#selector) |  |  | Scopes matches to elements spatially contained in the container this selector resolves to. |
+| `index` | integer |  |  | Zero-based position among several matches, negative counting from the end; a last resort. |
+| `css` | string |  |  | CSS selector for an element no other field reaches; it stands alone, refuses `index`, and needs a backend with CSS selectors (web). |
+| `timeout` | number |  |  | Seconds to wait for exactly one visible, uncovered match; legal only beside `css`. |
 
 ## TapPoint
 
@@ -716,12 +716,12 @@ Capture a UI element's property into a runtime variable (``vars.*``).
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `tags` | list of string |  |  |  |
-| `exclude` | list of string |  |  |  |
-| `targets` | list of string |  |  |  |
-| `platforms` | list of `"ios"` or `"android"` or `"web"` or `"fake"` |  |  |  |
-| `routes` | list of `"ios-simulator"` or `"ios-managed-simulator"` or `"ios-device"` or `"ios-live"` or `"android-emulator"` or `"android-device"` or `"web"` or `"android"` |  |  |  |
-| `env` | map of string to string |  |  |  |
+| `tags` | list of string |  |  | Scenario tags to run for; any one matches. |
+| `exclude` | list of string |  |  | Scenario tags that skip the entry; any one matches. |
+| `targets` | list of string |  |  | Names of the judged target; any one matches. |
+| `platforms` | list of `"ios"` or `"android"` or `"web"` or `"fake"` |  |  | Platforms of the judged target: `ios`, `android`, `web`, or `fake`. |
+| `routes` | list of `"ios-simulator"` or `"ios-managed-simulator"` or `"ios-device"` or `"ios-live"` or `"android-emulator"` or `"android-device"` or `"web"` or `"android"` |  |  | Routes of the judged target; a route is known only once the run has worked it out. |
+| `env` | map of string to string |  |  | Process environment variables that must hold, each by exact value; a null asks for an unset variable. |
 
 ## Gone
 

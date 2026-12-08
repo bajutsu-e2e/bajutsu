@@ -174,17 +174,17 @@ One entry of a `hooks.beforeRun` / `afterRun` / `beforeScenario` / `afterScenari
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `cmd` | string |  |  |  |
-| `use` | string |  |  |  |
-| `name` | string |  |  |  |
-| `cwd` | string |  |  |  |
-| `env` | map of string to string |  |  |  |
-| `timeout` | number |  | `300.0` |  |
-| `on` | `"always"` or `"success"` or `"failure"` |  | `"always"` |  |
-| `mask` | boolean |  | `false` |  |
-| `when` | [HookWhen](scenario-steps.md#hookwhen) |  |  |  |
-| `annotate` | string |  |  |  |
-| `files` | list of string |  |  |  |
+| `cmd` | string |  |  | Command line to run; exclusive with `use`. |
+| `use` | string |  |  | Name of a script the worker lists in `namedCommands`; exclusive with `cmd`. |
+| `name` | string |  |  | Name under which the entry's outputs are read as `${hooks.<name>.<key>}`; required when something reads them, and unique across a run. |
+| `cwd` | string |  |  | Working directory of the command. |
+| `env` | map of string to string |  |  | Environment variables set for the command. |
+| `timeout` | number |  | `300.0` | Seconds the command may run before it fails. |
+| `on` | `"always"` or `"success"` or `"failure"` |  | `"always"` | Which run outcome an `after` entry runs for: `always`, `success`, or `failure`. |
+| `mask` | boolean |  | `false` | Masks the entry's output values in evidence. |
+| `when` | [HookWhen](scenario-steps.md#hookwhen) |  |  | Runs the entry only where the condition holds; always when omitted. |
+| `annotate` | string |  |  | Name the report's annotation panel shows; an entry that carries it reviews the run without failing it, and only `after` lists accept it. |
+| `files` | list of string |  |  | Files the command wrote, copied into the run directory and linked beside the annotation. |
 
 ## HookUse
 
@@ -194,10 +194,10 @@ One entry of a `hooks.use` list: which component to apply, and how.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `hook` | string | ✅ |  |  |
-| `with` | map of string to string |  |  |  |
-| `as` | string |  |  |  |
-| `when` | [HookWhen](scenario-steps.md#hookwhen) |  |  |  |
+| `hook` | string | ✅ |  | Component file to apply, resolved from the file that holds the entry. |
+| `with` | map of string to string |  |  | Values for the component's params, keyed by param name. |
+| `as` | string |  |  | Alias that tells two applications of one component apart, read as `<as>.<name>`. |
+| `when` | [HookWhen](scenario-steps.md#hookwhen) |  |  | Applies every command and step the component adds only where the condition holds. |
 
 ## Trigger
 
@@ -254,9 +254,9 @@ One user-defined masking rule: text matching `regex` is overwritten with `replac
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `cookies` | list of [WebCookie](#webcookie) |  |  |  |
-| `storageState` | string |  |  |  |
-| `headers` | [WebHeaders](#webheaders) |  |  |  |
+| `cookies` | list of [WebCookie](#webcookie) |  |  | Cookies added to the browser context, overlaying those of the storage-state file. |
+| `storageState` | string |  |  | Path of a Playwright storage-state JSON file. |
+| `headers` | [WebHeaders](#webheaders) |  |  | Request headers added to the scoped origins. |
 
 ## PreconditionsIosDevice
 
@@ -288,14 +288,14 @@ One cookie for Playwright's `add_cookies`; `domain` defaults to the host of `sub
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `name` | string | ✅ |  |  |
-| `value` | string | ✅ |  |  |
-| `domain` | string |  |  |  |
-| `path` | string |  | `"/"` |  |
-| `secure` | boolean |  | `false` |  |
-| `httpOnly` | boolean |  | `false` |  |
-| `sameSite` | `"Strict"` or `"Lax"` or `"None"` |  |  |  |
-| `expires` | number |  |  |  |
+| `name` | string | ✅ |  | Cookie name. |
+| `value` | string | ✅ |  | Cookie value. |
+| `domain` | string |  |  | Cookie domain; the host of `subject.url` when omitted. |
+| `path` | string |  | `"/"` | Cookie path. |
+| `secure` | boolean |  | `false` | Whether the cookie is sent over HTTPS only. |
+| `httpOnly` | boolean |  | `false` | Whether the cookie is hidden from page scripts. |
+| `sameSite` | `"Strict"` or `"Lax"` or `"None"` |  |  | SameSite policy: `Strict`, `Lax`, or `None`. |
+| `expires` | number |  |  | Expiry as a Unix timestamp in seconds. |
 
 ## WebHeaders
 
@@ -305,5 +305,5 @@ One cookie for Playwright's `add_cookies`; `domain` defaults to the host of `sub
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `values` | map of string to string |  |  |  |
-| `scope` | `"sameOrigin"` or `"all"` or list of string |  | `"sameOrigin"` |  |
+| `values` | map of string to string |  |  | Header names and values added to requests. |
+| `scope` | `"sameOrigin"` or `"all"` or list of string |  | `"sameOrigin"` | Which origins get the headers: `sameOrigin` (the origin of `subject.url`), `all`, or a list of origins added to it. |

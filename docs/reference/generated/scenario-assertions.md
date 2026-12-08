@@ -72,15 +72,15 @@ A `Selector`, or a standalone `css`.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `id` | string or list of string |  |  |  |
-| `idMatches` | string or list of string |  |  |  |
-| `label` | string |  |  |  |
-| `labelMatches` | string |  |  |  |
-| `traits` | list of string |  |  |  |
-| `value` | string |  |  |  |
-| `within` | [Selector](#selector) |  |  |  |
-| `index` | integer |  |  |  |
-| `css` | string |  |  |  |
+| `id` | string or list of string |  |  | Exact element identifier; a list matches an element with any of the candidates, canonical dotted form first. |
+| `idMatches` | string or list of string |  |  | Glob matched against the element identifier; a list matches any candidate. |
+| `label` | string |  |  | Exact element label. |
+| `labelMatches` | string |  |  | Regex matched against the element label. |
+| `traits` | list of string |  |  | Traits the element must have, such as `button`. |
+| `value` | string |  |  | Exact element value. |
+| `within` | [Selector](#selector) |  |  | Scopes matches to elements spatially contained in the container this selector resolves to. |
+| `index` | integer |  |  | Zero-based position among several matches, negative counting from the end; a last resort. |
+| `css` | string |  |  | CSS selector for an element no other field reaches; it stands alone, refuses `index`, and needs a backend with CSS selectors (web). |
 
 ## RequestMatch
 
@@ -221,14 +221,14 @@ How to address an element.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `id` | string or list of string |  |  |  |
-| `idMatches` | string or list of string |  |  |  |
-| `label` | string |  |  |  |
-| `labelMatches` | string |  |  |  |
-| `traits` | list of string |  |  |  |
-| `value` | string |  |  |  |
-| `within` | [Selector](#selector) |  |  |  |
-| `index` | integer |  |  |  |
+| `id` | string or list of string |  |  | Exact element identifier; a list matches an element with any of the candidates, canonical dotted form first. |
+| `idMatches` | string or list of string |  |  | Glob matched against the element identifier; a list matches any candidate. |
+| `label` | string |  |  | Exact element label. |
+| `labelMatches` | string |  |  | Regex matched against the element label. |
+| `traits` | list of string |  |  | Traits the element must have, such as `button`. |
+| `value` | string |  |  | Exact element value. |
+| `within` | [Selector](#selector) |  |  | Scopes matches to elements spatially contained in the container this selector resolves to. |
+| `index` | integer |  |  | Zero-based position among several matches, negative counting from the end; a last resort. |
 
 ## CountOp
 

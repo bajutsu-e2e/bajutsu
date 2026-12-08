@@ -447,9 +447,9 @@ The `ai` block — which provider/model/endpoint/key the AI paths use.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `cookies` | list of [WebCookie](#webcookie) |  |  |  |
-| `storageState` | string |  |  |  |
-| `headers` | [WebHeaders](#webheaders) |  |  |  |
+| `cookies` | list of [WebCookie](#webcookie) |  |  | Cookies added to the browser context, overlaying those of the storage-state file. |
+| `storageState` | string |  |  | Path of a Playwright storage-state JSON file. |
+| `headers` | [WebHeaders](#webheaders) |  |  | Request headers added to the scoped origins. |
 
 ## WebBrowser
 
@@ -511,15 +511,15 @@ Thresholds for judging that the rendered screen has stopped changing.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `cellSize` | integer |  | `4` |  |
-| `tolerance` | integer |  | `4` |  |
-| `onsetArea` | number |  | `0.0025` |  |
-| `quietArea` | number |  | `0.01` |  |
-| `quietWindow` | number |  | `0.5` |  |
-| `minSamples` | integer |  | `3` |  |
-| `onsetTimeout` | number |  | `2.0` |  |
-| `regionOnsetArea` | number |  | `0.01` |  |
-| `regionQuietArea` | number |  | `0.01` |  |
+| `cellSize` | integer |  | `4` | Edge of one grid cell, in points on iOS and dp on Android. |
+| `tolerance` | integer |  | `4` | A cell counts as changed when its luminance differs by more than this. |
+| `onsetArea` | number |  | `0.0025` | Changed fraction of the screen that ends the onset phase. |
+| `quietArea` | number |  | `0.01` | Changed fraction of the screen the quiet phase must stay below. |
+| `quietWindow` | number |  | `0.5` | Seconds without such a change that end the quiet phase. |
+| `minSamples` | integer |  | `3` | Grid comparisons the quiet phase needs since the last change. |
+| `onsetTimeout` | number |  | `2.0` | Seconds the onset phase may spend. |
+| `regionOnsetArea` | number |  | `0.01` | Onset fraction for `scroll`, measured over the scrolled region rather than the screen. |
+| `regionQuietArea` | number |  | `0.01` | Quiet fraction for `scroll`, measured over the scrolled region rather than the screen. |
 
 ## CycleSettle
 
@@ -529,10 +529,10 @@ When a screen that repeats the same states counts as settled.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `enabled` | boolean |  | `true` |  |
-| `window` | number |  | `2.0` |  |
-| `minRecurrences` | integer |  | `2` |  |
-| `maxStates` | integer |  | `16` |  |
+| `enabled` | boolean |  | `true` | Whether a screen that repeats the same states counts as settled. |
+| `window` | number |  | `2.0` | Seconds without a new state that close the set of states. |
+| `minRecurrences` | integer |  | `2` | Returns to an already-seen state needed after the last new one. |
+| `maxStates` | integer |  | `16` | Largest set of states kept, at least two. |
 
 ## AndroidApp
 
@@ -785,17 +785,17 @@ One entry of a `hooks.beforeRun` / `afterRun` / `beforeScenario` / `afterScenari
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `cmd` | string |  |  |  |
-| `use` | string |  |  |  |
-| `name` | string |  |  |  |
-| `cwd` | string |  |  |  |
-| `env` | map of string to string |  |  |  |
-| `timeout` | number |  | `300.0` |  |
-| `on` | `"always"` or `"success"` or `"failure"` |  | `"always"` |  |
-| `mask` | boolean |  | `false` |  |
-| `when` | [HookWhen](#hookwhen) |  |  |  |
-| `annotate` | string |  |  |  |
-| `files` | list of string |  |  |  |
+| `cmd` | string |  |  | Command line to run; exclusive with `use`. |
+| `use` | string |  |  | Name of a script the worker lists in `namedCommands`; exclusive with `cmd`. |
+| `name` | string |  |  | Name under which the entry's outputs are read as `${hooks.<name>.<key>}`; required when something reads them, and unique across a run. |
+| `cwd` | string |  |  | Working directory of the command. |
+| `env` | map of string to string |  |  | Environment variables set for the command. |
+| `timeout` | number |  | `300.0` | Seconds the command may run before it fails. |
+| `on` | `"always"` or `"success"` or `"failure"` |  | `"always"` | Which run outcome an `after` entry runs for: `always`, `success`, or `failure`. |
+| `mask` | boolean |  | `false` | Masks the entry's output values in evidence. |
+| `when` | [HookWhen](#hookwhen) |  |  | Runs the entry only where the condition holds; always when omitted. |
+| `annotate` | string |  |  | Name the report's annotation panel shows; an entry that carries it reviews the run without failing it, and only `after` lists accept it. |
+| `files` | list of string |  |  | Files the command wrote, copied into the run directory and linked beside the annotation. |
 
 ## HookUse
 
@@ -805,10 +805,10 @@ One entry of a `hooks.use` list: which component to apply, and how.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `hook` | string | ✅ |  |  |
-| `with` | map of string to string |  |  |  |
-| `as` | string |  |  |  |
-| `when` | [HookWhen](#hookwhen) |  |  |  |
+| `hook` | string | ✅ |  | Component file to apply, resolved from the file that holds the entry. |
+| `with` | map of string to string |  |  | Values for the component's params, keyed by param name. |
+| `as` | string |  |  | Alias that tells two applications of one component apart, read as `<as>.<name>`. |
+| `when` | [HookWhen](#hookwhen) |  |  | Applies every command and step the component adds only where the condition holds. |
 
 ## HookSandbox
 
@@ -865,14 +865,14 @@ One cookie for Playwright's `add_cookies`; `domain` defaults to the host of `sub
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `name` | string | ✅ |  |  |
-| `value` | string | ✅ |  |  |
-| `domain` | string |  |  |  |
-| `path` | string |  | `"/"` |  |
-| `secure` | boolean |  | `false` |  |
-| `httpOnly` | boolean |  | `false` |  |
-| `sameSite` | `"Strict"` or `"Lax"` or `"None"` |  |  |  |
-| `expires` | number |  |  |  |
+| `name` | string | ✅ |  | Cookie name. |
+| `value` | string | ✅ |  | Cookie value. |
+| `domain` | string |  |  | Cookie domain; the host of `subject.url` when omitted. |
+| `path` | string |  | `"/"` | Cookie path. |
+| `secure` | boolean |  | `false` | Whether the cookie is sent over HTTPS only. |
+| `httpOnly` | boolean |  | `false` | Whether the cookie is hidden from page scripts. |
+| `sameSite` | `"Strict"` or `"Lax"` or `"None"` |  |  | SameSite policy: `Strict`, `Lax`, or `None`. |
+| `expires` | number |  |  | Expiry as a Unix timestamp in seconds. |
 
 ## WebHeaders
 
@@ -882,8 +882,8 @@ One cookie for Playwright's `add_cookies`; `domain` defaults to the host of `sub
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `values` | map of string to string |  |  |  |
-| `scope` | `"sameOrigin"` or `"all"` or list of string |  | `"sameOrigin"` |  |
+| `values` | map of string to string |  |  | Header names and values added to requests. |
+| `scope` | `"sameOrigin"` or `"all"` or list of string |  | `"sameOrigin"` | Which origins get the headers: `sameOrigin` (the origin of `subject.url`), `all`, or a list of origins added to it. |
 
 ## WebViewport
 
@@ -904,16 +904,16 @@ A tap / doubleTap / longPress selector: an `ElementSelector` whose `css` may bea
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `id` | string or list of string |  |  |  |
-| `idMatches` | string or list of string |  |  |  |
-| `label` | string |  |  |  |
-| `labelMatches` | string |  |  |  |
-| `traits` | list of string |  |  |  |
-| `value` | string |  |  |  |
-| `within` | [Selector](#selector) |  |  |  |
-| `index` | integer |  |  |  |
-| `css` | string |  |  |  |
-| `timeout` | number |  |  |  |
+| `id` | string or list of string |  |  | Exact element identifier; a list matches an element with any of the candidates, canonical dotted form first. |
+| `idMatches` | string or list of string |  |  | Glob matched against the element identifier; a list matches any candidate. |
+| `label` | string |  |  | Exact element label. |
+| `labelMatches` | string |  |  | Regex matched against the element label. |
+| `traits` | list of string |  |  | Traits the element must have, such as `button`. |
+| `value` | string |  |  | Exact element value. |
+| `within` | [Selector](#selector) |  |  | Scopes matches to elements spatially contained in the container this selector resolves to. |
+| `index` | integer |  |  | Zero-based position among several matches, negative counting from the end; a last resort. |
+| `css` | string |  |  | CSS selector for an element no other field reaches; it stands alone, refuses `index`, and needs a backend with CSS selectors (web). |
+| `timeout` | number |  |  | Seconds to wait for exactly one visible, uncovered match; legal only beside `css`. |
 
 ## TapPoint
 
@@ -1562,12 +1562,12 @@ Capture a UI element's property into a runtime variable (``vars.*``).
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `tags` | list of string |  |  |  |
-| `exclude` | list of string |  |  |  |
-| `targets` | list of string |  |  |  |
-| `platforms` | list of `"ios"` or `"android"` or `"web"` or `"fake"` |  |  |  |
-| `routes` | list of `"ios-simulator"` or `"ios-managed-simulator"` or `"ios-device"` or `"ios-live"` or `"android-emulator"` or `"android-device"` or `"web"` or `"android"` |  |  |  |
-| `env` | map of string to string |  |  |  |
+| `tags` | list of string |  |  | Scenario tags to run for; any one matches. |
+| `exclude` | list of string |  |  | Scenario tags that skip the entry; any one matches. |
+| `targets` | list of string |  |  | Names of the judged target; any one matches. |
+| `platforms` | list of `"ios"` or `"android"` or `"web"` or `"fake"` |  |  | Platforms of the judged target: `ios`, `android`, `web`, or `fake`. |
+| `routes` | list of `"ios-simulator"` or `"ios-managed-simulator"` or `"ios-device"` or `"ios-live"` or `"android-emulator"` or `"android-device"` or `"web"` or `"android"` |  |  | Routes of the judged target; a route is known only once the run has worked it out. |
+| `env` | map of string to string |  |  | Process environment variables that must hold, each by exact value; a null asks for an unset variable. |
 
 ## RedactPattern
 
@@ -1589,14 +1589,14 @@ How to address an element.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `id` | string or list of string |  |  |  |
-| `idMatches` | string or list of string |  |  |  |
-| `label` | string |  |  |  |
-| `labelMatches` | string |  |  |  |
-| `traits` | list of string |  |  |  |
-| `value` | string |  |  |  |
-| `within` | [Selector](#selector) |  |  |  |
-| `index` | integer |  |  |  |
+| `id` | string or list of string |  |  | Exact element identifier; a list matches an element with any of the candidates, canonical dotted form first. |
+| `idMatches` | string or list of string |  |  | Glob matched against the element identifier; a list matches any candidate. |
+| `label` | string |  |  | Exact element label. |
+| `labelMatches` | string |  |  | Regex matched against the element label. |
+| `traits` | list of string |  |  | Traits the element must have, such as `button`. |
+| `value` | string |  |  | Exact element value. |
+| `within` | [Selector](#selector) |  |  | Scopes matches to elements spatially contained in the container this selector resolves to. |
+| `index` | integer |  |  | Zero-based position among several matches, negative counting from the end; a last resort. |
 
 ## ElementSelector
 
@@ -1606,15 +1606,15 @@ A `Selector`, or a standalone `css`.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `id` | string or list of string |  |  |  |
-| `idMatches` | string or list of string |  |  |  |
-| `label` | string |  |  |  |
-| `labelMatches` | string |  |  |  |
-| `traits` | list of string |  |  |  |
-| `value` | string |  |  |  |
-| `within` | [Selector](#selector) |  |  |  |
-| `index` | integer |  |  |  |
-| `css` | string |  |  |  |
+| `id` | string or list of string |  |  | Exact element identifier; a list matches an element with any of the candidates, canonical dotted form first. |
+| `idMatches` | string or list of string |  |  | Glob matched against the element identifier; a list matches any candidate. |
+| `label` | string |  |  | Exact element label. |
+| `labelMatches` | string |  |  | Regex matched against the element label. |
+| `traits` | list of string |  |  | Traits the element must have, such as `button`. |
+| `value` | string |  |  | Exact element value. |
+| `within` | [Selector](#selector) |  |  | Scopes matches to elements spatially contained in the container this selector resolves to. |
+| `index` | integer |  |  | Zero-based position among several matches, negative counting from the end; a last resort. |
+| `css` | string |  |  | CSS selector for an element no other field reaches; it stands alone, refuses `index`, and needs a backend with CSS selectors (web). |
 
 ## Gone
 
