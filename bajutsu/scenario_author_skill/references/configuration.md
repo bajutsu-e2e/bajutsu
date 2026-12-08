@@ -811,7 +811,7 @@ platforms — rather than `effective.bundle_id` directly, which does not exist.
 
 Two targets of one run may not define one name differently. Such a run exits with code 2 before any
 device work and names both targets. Each target's lease evidence uses its own rules. The run-level
-artifacts use every rule. A scenario's `redact` cannot declare `patterns`.
+artifacts use every rule. A scenario's `redact` cannot declare `patterns`, nor any `unmask*` key: a scenario can only add masking.
 
 ### Secrets (`evidence.secrets`)
 
