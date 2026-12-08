@@ -109,7 +109,7 @@ Viewsを使う消費側は、自前の`ids.xml`を書き続けることになり
 - IdentifierToolがクリップボードやネットワークキャプチャのコードを一切含まないこと
 - それらを求める消費側は、`BajutsuAndroid`を別途追加すること
 
-他に2つのドキュメントにも、同じ相互参照を加えます。対象は[`docs/architecture.md`](../../docs/architecture.md)と[`docs/drivers.md`](../../docs/drivers.md)です。どちらも今、ショーケースの`Accessibility.kt`ファイルに触れています。その隣に、IdentifierToolの名前も加えます。3つ目の[`docs/developer-guide.md`](../../docs/developer-guide.md)は、実装の過程で見つかりました。そのリポジトリ最上位のディレクトリ表には、すでに`BajutsuAndroid/`が載っており、その隣にIdentifierToolを加える必要があります。これにより、adbのid規約をたどる読み手は、ライブラリ本体にもたどり着けます。今のところその読み手は、ショーケース自身のコピーにしかたどり着けません。
+他に2つのドキュメントにも、同じ相互参照を加えます。対象は[`docs/architecture.md`](../../docs/internals/architecture.md)と[`docs/drivers.md`](../../docs/internals/drivers.md)です。どちらも今、ショーケースの`Accessibility.kt`ファイルに触れています。その隣に、IdentifierToolの名前も加えます。3つ目の[`docs/developer-guide.md`](../../docs/internals/architecture.md)は、実装の過程で見つかりました。そのリポジトリ最上位のディレクトリ表には、すでに`BajutsuAndroid/`が載っており、その隣にIdentifierToolを加える必要があります。これにより、adbのid規約をたどる読み手は、ライブラリ本体にもたどり着けます。今のところその読み手は、ショーケース自身のコピーにしかたどり着けません。
 
 ### 作業の分解（MECE：相互排他かつ全体網羅）
 
@@ -184,4 +184,4 @@ Viewsを使う消費側は、自前の`ids.xml`を書き続けることになり
 - [`demos/showcase/android/compose/src/main/java/com/bajutsu/showcase/compose/Accessibility.kt`](../../demos/showcase/android/compose/src/main/java/com/bajutsu/showcase/compose/Accessibility.kt)
 - [`demos/showcase/android/views/src/main/java/com/bajutsu/showcase/views/Accessibility.kt`](../../demos/showcase/android/views/src/main/java/com/bajutsu/showcase/views/Accessibility.kt)
 - [`demos/showcase/ios/swiftui/Sources/AccessibilityID.swift`](../../demos/showcase/ios/swiftui/Sources/AccessibilityID.swift)
-- [`docs/drivers.md`](../../docs/drivers.md#adb-android)
+- [`docs/drivers.md`](../../docs/internals/drivers.md#adb-android)

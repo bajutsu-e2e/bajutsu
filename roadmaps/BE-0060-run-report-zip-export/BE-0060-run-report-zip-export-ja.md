@@ -51,7 +51,7 @@ zip には、`runs/<id>/` の下にあるものをすべて入れます。`repor
 
 エントリ名は、**run ディレクトリからの相対にし、最上位に `<id>/` フォルダを 1 つ置きます**。展開すると `<id>/report.html` が現れ、証跡は `serve` が配信するときと同じ配置に並びます。そのため、レポートの相対リンクはそのまま解決します。単体の HTML ではなく、ディレクトリを丸ごと固める理由は、ここにあります。
 
-ディレクトリの走査は**ソート順**で行い、ファイルの mtime を固定値に揃えてもかまいません。そうすれば、同じ run ディレクトリから再現可能な zip が得られます。ただし、バイト単位の一致は、証跡（[DESIGN §2](../../DESIGN.md)）と違って、ここでは契約ではありません。あれば望ましい程度のものです。
+ディレクトリの走査は**ソート順**で行い、ファイルの mtime を固定値に揃えてもかまいません。そうすれば、同じ run ディレクトリから再現可能な zip が得られます。ただし、バイト単位の一致は、証跡（[DESIGN §2](../../docs/concepts.md)）と違って、ここでは契約ではありません。あれば望ましい程度のものです。
 
 ### CLI の提供面
 
@@ -107,9 +107,9 @@ Simulator を要しないテストが、アーカイバとエンドポイント�
 
 ## 参考
 
-* [CLAUDE.md](../../AGENTS.md)、[DESIGN §2](../../DESIGN.md)：AI は判定者にならない、決定性優先。アーカイバは LLM を足さず、合否のあとに走ります。
+* [CLAUDE.md](../../AGENTS.md)、[DESIGN §2](../../docs/concepts.md)：AI は判定者にならない、決定性優先。アーカイバは LLM を足さず、合否のあとに走ります。
 * [BE-0011 — ローカル Web UI（`bajutsu serve`）](../BE-0011-local-web-ui-serve/BE-0011-local-web-ui-serve-ja.md)：本項目が拡張する、埋め込みレポートと相対リンクの証跡配信。ダウンロードボタンの置き場所でもあります。
 * [BE-0015 — Web UI の公開ホスティング](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md)、[BE-0016 — Web UI のセルフホスティング](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting-ja.md)：ブラウザから worker のファイルシステムに触れない状況で、ダウンロード用エンドポイントが重要になる理由。
 * [BE-0032 — Secret 変数](../BE-0032-secret-variables/BE-0032-secret-variables-ja.md)：zip が引き継ぐ、既存の成果物スクラブ。
 * [BE-0018 — 証跡を MCP リソースとして返す](../BE-0018-evidence-as-mcp-resources/BE-0018-evidence-as-mcp-resources-ja.md)：隣接する「run の成果物を外に見せる」面（MCP）。zip は、人間がファイルとしてダウンロードする版にあたります。
-* `bajutsu/report/`（`manifest.py`、`html.py`）、`bajutsu/serve/artifacts.py`、[cli.md](../../docs/ja/cli.md)、[evidence.md](../../docs/ja/evidence.md)：本項目が梱包する、レポートの書き出し、閉じ込められた artifact ストア、run 出力と証跡の配置。
+* `bajutsu/report/`（`manifest.py`、`html.py`）、`bajutsu/serve/artifacts.py`、[cli.md](../../docs/reference/cli.md)、[evidence.md](../../docs/guides/evidence.md)：本項目が梱包する、レポートの書き出し、閉じ込められた artifact ストア、run 出力と証跡の配置。

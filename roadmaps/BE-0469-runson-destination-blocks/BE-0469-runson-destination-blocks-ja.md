@@ -162,14 +162,14 @@ preconditions:
   `runsOn` のモデルを実行先のキーで包みます。`emulate` は `WebRunsOn` から `browser` のブロックへ移ります。
 - シナリオのスキーマから `preconditions.runsOn` を外し、`preconditions.device.ios` を加えます。
 - `bajutsu config schema` は、実行先のブロックを出力します。
-- [設定](../../docs/ja/configuration.md#device-conditions-runson)と英語版には、新しい形、移行の表、
-  例を載せます。[CLI](../../docs/ja/cli.md)からは、シナリオの `runsOn` の節を外します。
-  [シナリオ](../../docs/ja/scenarios.md)のシナリオのスキーマからは、`preconditions.runsOn` の項目群を
-  外します。どちらも英語版を一緒に変えます。[アーキテクチャ](../../docs/ja/architecture.md)では、
+- [設定](../../docs/reference/config.md)と英語版には、新しい形、移行の表、
+  例を載せます。[CLI](../../docs/reference/cli.md)からは、シナリオの `runsOn` の節を外します。
+  [シナリオ](../../docs/reference/scenario/README.md)のシナリオのスキーマからは、`preconditions.runsOn` の項目群を
+  外します。どちらも英語版を一緒に変えます。[アーキテクチャ](../../docs/internals/architecture.md)では、
   `common/config/` の行を更新します。
-- [run-loop](../../docs/ja/run-loop.md)と `demos/showcase/SPEC.ja.md` は、地の文で
+- [run-loop](../../docs/internals/run-pipeline.md)と `demos/showcase/SPEC.ja.md` は、地の文で
   `preconditions.runsOn.ios.locale` か `seedPhotos` を挙げているので、新しいパスに書き換えます。
-  `docs/run-loop.md`、`demos/showcase/SPEC.md`、`docs/specs/ios-home-screen-widget-feasibility.md`
+  `docs/run-loop.md`、`demos/showcase/SPEC.md`、`roadmaps/BE-0430-ios-cross-app-ui-control-feasibility/misc/ios-home-screen-widget-feasibility.md`
   も同様です。
 
 ### 原則との整合

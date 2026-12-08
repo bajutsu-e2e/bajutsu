@@ -115,7 +115,7 @@ request runs and dispatches too.
 A signal job gates nothing, so a failure needs its own way to reach a person. A nightly run, or a
 dispatch on `main`, ends with a job that keeps one GitHub Issue per platform. A failure opens the
 Issue or comments on it. A run where every signal job passes closes it.
-[Signal job failures](../../docs/ai-development.md#signal-job-failures) says how to respond.
+[Signal job failures](../../docs/contributing/README.md) says how to respond.
 
 ### 3. Harden the status jobs
 

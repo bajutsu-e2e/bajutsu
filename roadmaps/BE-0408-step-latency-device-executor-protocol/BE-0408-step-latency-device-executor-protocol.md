@@ -108,8 +108,8 @@ This item defines the protocol and the selector-semantics contract alone. Two ru
 - [x] Port `find_all` / `resolve_unique` selector semantics to a shared design document precise
   enough for two independent (Swift and Kotlin) implementations to agree on edge cases (ambiguous
   matches, trait derivation, the Android derived-label fallback). Shipped as a new *Porting
-  contract for a device-side resolver* section in [`docs/selectors.md`](../../docs/selectors.md)
-  (and its [Japanese mirror](../../docs/ja/selectors.md)), covering every edge case named here plus
+  contract for a device-side resolver* section in [`docs/selectors.md`](../../docs/reference/scenario/selectors.md)
+  (and its [Japanese mirror](../../docs/reference/scenario/selectors.md)), covering every edge case named here plus
   two Swift behaviors a port must deliberately not close (`PositionPath`'s frame tolerance and
   ordered-trait comparison).
 - [x] Extend the driver conformance suite ([BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md))
@@ -151,4 +151,4 @@ Log:
 [`bajutsu/common/drivers/base/_functions.py`](../../bajutsu/common/drivers/base/_functions.py),
 [`bajutsu/common/drivers/adb/_functions.py`](../../bajutsu/common/drivers/adb/_functions.py),
 [`protocol/device-executor.openapi.yaml`](protocol/device-executor.openapi.yaml),
-[`docs/selectors.md`](../../docs/selectors.md)
+[`docs/selectors.md`](../../docs/reference/scenario/selectors.md)

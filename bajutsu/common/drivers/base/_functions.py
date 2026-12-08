@@ -351,7 +351,7 @@ def resolve_unique(elements: list[Element], sel: Selector) -> Element:
         # wrapper. A tie between such a control and a classified sibling sharing its label silently
         # keeps the sibling instead of raising AmbiguousSelector. Only a same-selector tie is
         # affected — an unclassified control resolved on its own (no classified sibling sharing the
-        # selector) is unaffected (docs/selectors.md).
+        # selector) is unaffected (docs/reference/scenario/selectors.md).
         without_other = [c for c in candidates if Trait.OTHER not in c["traits"]]
         if without_other:
             candidates = without_other

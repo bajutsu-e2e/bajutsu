@@ -22,7 +22,7 @@ materializes that subtree and loads the config from it. A **public** repository 
 A **private** one does.
 
 One helper resolves that credential today, `github_token()`
-([`bajutsu/config_source.py:100`](../../bajutsu/config_source.py)). It reads `GITHUB_TOKEN` or
+([`bajutsu/config_source.py:100`](../../bajutsu/common/config_source)). It reads `GITHUB_TOKEN` or
 `GH_TOKEN`, falls back to `gh auth token`, and otherwise stays anonymous. The result is a single,
 process-global token, sent as `Authorization: Bearer` to `api.github.com`.
 
@@ -40,7 +40,7 @@ repository granted to the GitHub config source?* It organizes four things:
 - how a missing or insufficient credential is reported
 
 Only credential acquisition changes. The schema, runner,
-[drivers](../../docs/glossary.md#driver-backend-actuator-platform), and deterministic gate are
+[drivers](../../docs/reference/glossary.md), and deterministic gate are
 untouched, and no large language model (LLM) call is added.
 
 ## Motivation
@@ -68,7 +68,7 @@ way BE-0016 intends.
 
 A fourth, smaller gap makes the other three harder to operate. A private repository the caller
 cannot see returns **404**, not 403. `_get` lets that `HTTPError` propagate raw
-([`config_source.py:126`](../../bajutsu/config_source.py)). "You have not granted access" therefore
+([`config_source.py:126`](../../bajutsu/common/config_source)). "You have not granted access" therefore
 looks like "the repository does not exist".
 
 The web UI sharpens every one of these gaps. serve's "Open config" dialog already offers a **"From a
@@ -143,8 +143,8 @@ This piece is independently shippable.
 
 - **Document the minimal grant** for each type. Fine-grained PATs and App installations need
   Contents: read on the target repositories. The documentation goes in
-  [docs/configuration.md](../../docs/configuration.md) and
-  [docs/self-hosting.md](../../docs/self-hosting.md), bilingually, and steers operators to the narrow
+  [docs/configuration.md](../../docs/reference/config.md) and
+  [docs/self-hosting.md](../../docs/guides/self-hosting/server.md), bilingually, and steers operators to the narrow
   grant.
 - **Make the auth failure legible.** Wrap the transport's `HTTPError` and map it by status *and*
   sub-type. Check the specific cases first, so the message names the real cause rather than always
@@ -248,7 +248,7 @@ BE-0063's "only its acquisition changes", narrowed to the private-access questio
 ## References
 
 - [BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source.md) — the Git config source this
-  extends; [`bajutsu/config_source.py`](../../bajutsu/config_source.py) (`github_token()` at `:100`,
+  extends; [`bajutsu/config_source.py`](../../bajutsu/common/config_source) (`github_token()` at `:100`,
   `_GitHubTransport` bearer header at `:124`, the `api.github.com` requests at `:133,137`, `_get` at
   `:126`).
 - [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md) (self-hosting and its
@@ -266,4 +266,4 @@ BE-0063's "only its acquisition changes", narrowed to the private-access questio
   config's Git-source provenance).
 - GitHub docs: personal access tokens (fine-grained vs classic), GitHub Apps and installation access
   tokens, the `Contents` repository permission.
-- [docs/configuration.md](../../docs/configuration.md), [docs/self-hosting.md](../../docs/self-hosting.md).
+- [docs/configuration.md](../../docs/reference/config.md), [docs/self-hosting.md](../../docs/guides/self-hosting/server.md).

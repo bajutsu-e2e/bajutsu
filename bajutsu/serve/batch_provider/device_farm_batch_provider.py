@@ -58,7 +58,7 @@ BUNDLE_ARCNAME = "bundle"
 # The parts of the source tree a package needs: what the test spec `pip install`s (hatchling refuses
 # to build without the readme and license files pyproject.toml names), and the `tests/` Device Farm's
 # APPIUM_PYTHON_TEST_PACKAGE validation looks for at the root.
-_SOURCE_ENTRIES = ("pyproject.toml", "DESIGN.md", "LICENSE", "NOTICE", "tests", "bajutsu")
+_SOURCE_ENTRIES = ("pyproject.toml", "README.md", "LICENSE", "NOTICE", "tests", "bajutsu")
 # The worker file every run in a package takes (BE-0465). Device Farm installs the app upload before
 # the test spec starts, so a `devicefarm-host` environment has the run launch that build instead of
 # installing `subject.path`, on either platform. Its one driver is the backend the test spec runs.

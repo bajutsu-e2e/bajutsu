@@ -226,7 +226,7 @@ relocation (modal to page), the two lifecycle controls, their small client state
 project-hub section), `bajutsu/templates/serve.metrics.mjs` (the sibling top-level hub view),
 `bajutsu/serve/operations/projects.py` (the endpoints this consumes; the `sourceSpec` normalization),
 `bajutsu/cli/commands/project.py` (the CLI twin the Add form mirrors),
-[cli](../../docs/cli.md#serve), [architecture](../../docs/architecture.md);
+[cli](../../docs/reference/cli.md#serve), [architecture](../../docs/internals/architecture.md);
 [BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub.md) (the hub this re-homes),
 [BE-0226](../BE-0226-cross-project-metrics-dashboard/BE-0226-cross-project-metrics-dashboard.md) (the
 sibling top-level view over the same projects),

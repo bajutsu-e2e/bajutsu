@@ -27,14 +27,14 @@ The web (Playwright) backend has landed ([BE-0041](../BE-0041-web-playwright-bac
 
 The mapping fits for the same reasons the XCUITest mapping does:
 
-- The mapping is **purely structural**. It is a fixed map from scenario constructs to Playwright calls, and no model is consulted at generation time. The `run` / CI gate ([DESIGN §2](../../DESIGN.md)) stays untouched, and no LLM enters anywhere.
+- The mapping is **purely structural**. It is a fixed map from scenario constructs to Playwright calls, and no model is consulted at generation time. The `run` / CI gate ([DESIGN §2](../../docs/concepts.md)) stays untouched, and no LLM enters anywhere.
 - The web id convention (`data-testid`) and the ARIA `role` and name already mirror the `Selector` fields ([BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md)). Each construct therefore has a natural Playwright equivalent. That property lets the XCUITest emitter stay a small, total function.
 
 ## Detailed design
 
 ### Why the emitted test uses Playwright's *semantic* locators
 
-The web `run` driver ([`drivers/playwright.py`](../../bajutsu/drivers/playwright.py)) deliberately does **not** use Playwright's semantic locators. It walks the DOM and normalizes the result to `Element`s. It then coordinate-clicks the center of the resolved frame through the shared `base.resolve_unique`, so matching is byte-for-byte identical to iOS.
+The web `run` driver ([`drivers/playwright.py`](../../bajutsu/common/drivers/playwright)) deliberately does **not** use Playwright's semantic locators. It walks the DOM and normalizes the result to `Element`s. It then coordinate-clicks the center of the resolved frame through the shared `base.resolve_unique`, so matching is byte-for-byte identical to iOS.
 
 The emitted test does the **opposite**. It uses `page.getByTestId(...)`, `getByRole(...)`, and web-first assertions. The two choices do not contradict each other, for two reasons:
 
@@ -116,11 +116,11 @@ All *waiting* uses Playwright's native auto-wait. Web-first assertions retry unt
 
 ### Shape of the change
 
-Add a `to_playwright(scenarios, …)` function beside `to_xcuitest`. It lives in its own module, such as `codegen_playwright.py`, or as a new function in `codegen.py`. The `--emit` flag dispatches in [`cli/commands/codegen.py`](../../bajutsu/cli/commands/codegen.py). The XCUITest path stays byte-for-byte unchanged.
+Add a `to_playwright(scenarios, …)` function beside `to_xcuitest`. It lives in its own module, such as `codegen_playwright.py`, or as a new function in `codegen.py`. The `--emit` flag dispatches in `cli/commands/codegen.py`. The XCUITest path stays byte-for-byte unchanged.
 
 The two emitters share one structural walk: scenarios, then steps, then assertions, with unsupported constructs becoming `// TODO`. One option factors that walk behind a tiny emitter seam. The other keeps two parallel total functions. The choice is an implementation detail, and the parallel-function form comes first to avoid over-abstracting for two targets.
 
-The docs change as well: [codegen.md](../../docs/codegen.md) (and its ja mirror) gains the `--emit playwright` target and its mapping tables.
+The docs change as well: [codegen.md](../../docs/guides/codegen.md) (and its ja mirror) gains the `--emit playwright` target and its mapping tables.
 
 ### Prime-directive compliance
 
@@ -142,8 +142,8 @@ The exact `launchEnv`-to-web mapping is left **TBD**. The candidate channels are
 
 ## References
 
-[codegen.md](../../docs/codegen.md), [`bajutsu/codegen.py`](../../bajutsu/codegen.py),
-[`bajutsu/drivers/playwright.py`](../../bajutsu/drivers/playwright.py),
+[codegen.md](../../docs/guides/codegen.md), [`bajutsu/codegen.py`](../../bajutsu/codegen),
+[`bajutsu/drivers/playwright.py`](../../bajutsu/common/drivers/playwright),
 [BE-0041 — Web (Playwright) backend](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md),
 [BE-0019 — XCUITest backend](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md),
 [BE-0025 — Coordinate swipe generation](../BE-0025-coordinate-swipe-generation/BE-0025-coordinate-swipe-generation.md),

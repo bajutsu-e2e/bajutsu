@@ -40,7 +40,7 @@ The batch route reaches a physical device, and a physical device demands a signe
 
 The work divides into four build-tooling units plus one manual verification unit. Units 1–4 are self-contained and need no cloud account. Unit 5 is an on-hardware proof of concept, deliberately outside the gate.
 
-1. **Device Farm iOS config.** `demos/showcase/devicefarm/showcase.devicefarm.ios.config.yaml` mirrors the local `showcase-swiftui` [target](../../docs/glossary.md#target-app-device). It sets `xcuitest.deviceType: device` and has no `appPath` or `build`. Device Farm installs the uploaded `.ipa`, so the run drives the already-installed build. The `testRunner` of the config points at the device runner inside the uploaded package. The config mirrors the Android Device Farm config that already ships. It also follows the live-route pattern documented in [`docs/ios-device-cloud.md`](../../docs/ios-device-cloud.md).
+1. **Device Farm iOS config.** `demos/showcase/devicefarm/showcase.devicefarm.ios.config.yaml` mirrors the local `showcase-swiftui` [target](../../docs/reference/glossary.md). It sets `xcuitest.deviceType: device` and has no `appPath` or `build`. Device Farm installs the uploaded `.ipa`, so the run drives the already-installed build. The `testRunner` of the config points at the device runner inside the uploaded package. The config mirrors the Android Device Farm config that already ships. It also follows the live-route pattern documented in [`docs/ios-device-cloud.md`](../../docs/guides/device-cloud.md).
 2. **Signed device app build.** Two `demos/showcase/Makefile` targets build the app: `swiftui-archive-device` (`xcodebuild archive` for `generic/platform=iOS`) and `swiftui-ipa-device` (`xcodebuild -exportArchive`). Only these targets turn signing on, through command-line build settings (`CODE_SIGN_STYLE=Automatic`, `DEVELOPMENT_TEAM=…`) and `-allowProvisioningUpdates`. The Simulator recipes above these targets stay untouched.
 3. **Signed device runner build.** `runner-build-device` runs `xcodebuild build-for-testing` for `generic/platform=iOS` with `CODE_SIGNING_ALLOWED=YES`. The command line overrides the Simulator-only default of `NO` in the runner project, and `project.yml` stays unchanged. A separate `derivedData` path keeps the device `.xctestrun` from colliding with the Simulator one under the copy glob.
 4. **Credential hygiene.** Three mechanisms keep credentials out of the tree:
@@ -76,7 +76,7 @@ Log:
   - The credential hygiene around the targets: the `__DEVELOPMENT_TEAM__` `ExportOptions.plist` template and the `require_team` guard.
   - The device command line alone turns signing on, so the Simulator recipes and `make check` stay unsigned and unchanged.
   - Unit 5, the on-hardware Device Farm submission, stays open. It needs an Apple Developer and an AWS account, so it remains a manual proof of concept outside the gate.
-- 2026-07-20 — Documented the manual runbook of Unit 5 ([#1213](https://github.com/bajutsu-e2e/bajutsu/pull/1213)) on the [AWS Device Farm](../../docs/devicefarm.md) page and its Japanese mirror.
+- 2026-07-20 — Documented the manual runbook of Unit 5 ([#1213](https://github.com/bajutsu-e2e/bajutsu/pull/1213)) on the [AWS Device Farm](../../docs/guides/device-cloud.md) page and its Japanese mirror.
   - The new section "iOS device-signing proof of concept (manual)" walks through creating the project and the device pool, building the two device-signed artifacts, and submitting one scenario with `--platform ios`.
   - The box of Unit 5 stays unchecked, because the empirical on-hardware proof still awaits an Apple Developer and an AWS account. The runbook is now in place for whoever runs the proof.
 
@@ -85,4 +85,4 @@ Log:
 - [BE-0238 — iOS device-cloud execution](../BE-0238-ios-device-cloud-execution/BE-0238-ios-device-cloud-execution.md) — the item that deferred this device-signing axis.
 - [BE-0235 — AWS Device Farm submitter](../BE-0235-aws-device-farm-submitter/BE-0235-aws-device-farm-submitter.md) — the batch submitter these artifacts feed.
 - [BE-0019 — XCUITest backend](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md) — the generic runner built here for a real device.
-- [iOS on a real device and in a device cloud](../../docs/ios-device-cloud.md) · [AWS Device Farm](../../docs/devicefarm.md).
+- [iOS on a real device and in a device cloud](../../docs/guides/device-cloud.md) · [AWS Device Farm](../../docs/guides/device-cloud.md).

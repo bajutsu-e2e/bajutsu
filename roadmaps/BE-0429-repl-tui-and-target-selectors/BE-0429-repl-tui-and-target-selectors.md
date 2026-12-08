@@ -245,7 +245,7 @@ Log:
 - [BE-0423 — Interactive REPL for element-tree inspection and id-based actuation](../BE-0423-cli-repl-inspect-actuate/BE-0423-cli-repl-inspect-actuate.md) —
   the item this one extends. Its *Detailed design* and *Alternatives considered* describe the
   original id-only scope cut that this item closes.
-- [`Selector`](../../docs/glossary.md#scenario-authoring) — `bajutsu/common/drivers/base/selector.py`,
+- [`Selector`](../../docs/reference/glossary.md) — `bajutsu/common/drivers/base/selector.py`,
   `bajutsu/common/drivers/base/_functions.py` (`resolve_unique`, `matches`)
 - The scenario `Selector` pydantic model — `bajutsu/common/scenario/models/selector.py`, the
   validator `--sel <yaml>` reuses directly

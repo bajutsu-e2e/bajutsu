@@ -16,7 +16,7 @@
 
 ## Introduction
 
-A [scenario](../../docs/glossary.md#scenario-authoring) can type text but cannot press one key. The
+A [scenario](../../docs/reference/glossary.md) can type text but cannot press one key. The
 `type` step takes `text`, `into`, and `submit`. The steps of
 [BE-0265](../BE-0265-text-editing-steps/BE-0265-text-editing-steps.md) select, clear, delete, and copy.
 No step presses Enter to confirm a suggestion. None presses Escape to close a dialog, Tab to move

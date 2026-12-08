@@ -151,11 +151,11 @@
 
 ## 参考
 
-- [`bajutsu/drivers/idb.py:209-321`](../../bajutsu/drivers/idb.py) — `IdbDriver` の読み取り
+- `bajutsu/drivers/idb.py:209-321` — `IdbDriver` の読み取り
   経路。重複している片方のコピーです。
-- [`bajutsu/drivers/adb.py:194-335`](../../bajutsu/drivers/adb.py) — `AdbDriver` の読み取り
+- [`bajutsu/drivers/adb.py:194-335`](../../bajutsu/common/drivers/adb) — `AdbDriver` の読み取り
   経路。もう片方のコピーです。
-- [`bajutsu/drivers/base.py`](../../bajutsu/drivers/base.py) — `resolve_unique` / `find_all`。
+- [`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base) — `resolve_unique` / `find_all`。
   `_resolve` が呼び出す共有のセレクター解決の中核であり、本項目はここには手を入れません。
 - [BE-0118 — Unify the wait_for polling contract across
   drivers](../BE-0118-wait-for-contract-unification/BE-0118-wait-for-contract-unification.md)

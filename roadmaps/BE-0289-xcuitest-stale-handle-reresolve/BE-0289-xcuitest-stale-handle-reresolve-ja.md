@@ -75,7 +75,7 @@ runner は、ハンドルのひとつひとつを、1 つのスナップショ�
 
 各単位は依存順に並びますが、別々のプルリクエストとして着地できます。
 
-**Unit 1 — `stale` を契機にして再解決する、ドライバチャネルのリトライ。** ハンドルを使う操作の経路（`_resolve_handle` の継ぎ目が供給する `_actuate`）は、[`bajutsu/drivers/xcuitest.py`](../../bajutsu/drivers/xcuitest.py) にあります。この経路で、`stale` という返事を、すぐに要素消失のエラーとせず、問い合わせ直す契機として扱います。`_resolve_handle(sel)` をもう一度実行します。
+**Unit 1 — `stale` を契機にして再解決する、ドライバチャネルのリトライ。** ハンドルを使う操作の経路（`_resolve_handle` の継ぎ目が供給する `_actuate`）は、[`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest) にあります。この経路で、`stale` という返事を、すぐに要素消失のエラーとせず、問い合わせ直す契機として扱います。`_resolve_handle(sel)` をもう一度実行します。
 
 - セレクターが、なお 1 つの要素に解決する場合は、ハンドルを取り直して操作をやり直します。回数は、小さな決まった上限までです。
 - セレクターが 0 個または複数の要素に解決する場合は、`ElementNotFound` か `AmbiguousSelector` が送出されます。ドライバは、その結果ですぐに失敗し、それ以上は試しません。
@@ -113,7 +113,7 @@ runner は、ハンドルのひとつひとつを、1 つのスナップショ�
 
 この 4 つの場合は、ゲートの両面を固定します。スナップショットの競合は回復します。本当の消失とあいまいさは、なお失敗します。こうしておけば、あとの変更が、誠実なゲートをこっそり吸収するゲートに変えることはできません。
 
-**Unit 4 — 文書を実際の動きに合わせる（BE-0113）。** [`bajutsu/drivers/xcuitest.py`](../../bajutsu/drivers/xcuitest.py) のモジュールの説明は、いまの動きを次のように述べています。ハンドルが古くなると、「idb が送出するのと同じ要素消失エラーとして表面化する」というものです。この説明を、再解決のリトライと、古いハンドルがなお失敗する正確な条件を述べるものに更新します。[`DESIGN.md`](../../DESIGN.md) と [`docs/architecture.md`](../../docs/architecture.md) が stale の扱いを述べているなら、散文の説明が実際の動きに合うように更新します。
+**Unit 4 — 文書を実際の動きに合わせる（BE-0113）。** [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest) のモジュールの説明は、いまの動きを次のように述べています。ハンドルが古くなると、「idb が送出するのと同じ要素消失エラーとして表面化する」というものです。この説明を、再解決のリトライと、古いハンドルがなお失敗する正確な条件を述べるものに更新します。[`DESIGN.md`](../../docs/concepts.md) と [`docs/architecture.md`](../../docs/internals/architecture.md) が stale の扱いを述べているなら、散文の説明が実際の動きに合うように更新します。
 
 ## 検討した代替案
 
@@ -158,7 +158,7 @@ runner は、ハンドルのひとつひとつを、1 つのスナップショ�
   吸収しない）
 - [BE-0019 — XCUITest backend](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend-ja.md)：
   「Python 側で解決し、ハンドルで操作する」指定のしかたが、2 回のやり取りのすき間を生むバックエンド
-- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/drivers/xcuitest.py)：本項目が強化する、解決と操作の
+- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest)：本項目が強化する、解決と操作の
   継ぎ目（`_resolve_handle`、`_actuate`、`_with_retry`、`await_ready`）
 - [`BajutsuKit/Sources/BajutsuRunner/Router.swift`](../../BajutsuKit/Sources/BajutsuRunner/Router.swift)：
   操作する前に `stale` を返す `handleTap` と `handleGesture`。`pinch` と `rotate` を含む、操作を

@@ -1,8 +1,6 @@
-**English** · [日本語](README.ja.md)
-
 # Showcase — SwiftUI
 
-This is the SwiftUI half of the Bajutsu showcase dogfood suite. [`../SPEC.md`](../SPEC.md) defines
+This is the SwiftUI half of the Bajutsu showcase dogfood suite. [`../SPEC.md`](../../SPEC.md) defines
 the behavior, identifiers, launch-env hooks, deeplinks, and OS-alert placement once, and this half
 implements them identifier-for-identifier (the UIKit half implements the same spec). A single
 scenario set therefore drives every variant.
@@ -10,7 +8,7 @@ scenario set therefore drives every variant.
 ## Two build variants, one codebase
 
 The variants differ by a single Swift active-compilation condition, `ACCESSIBLE`, so the source
-is not forked. The `aid(_:)` helper ([`Sources/AID.swift`](Sources/AID.swift), SPEC §8) attaches
+is not forked. The `aid(_:)` helper ([`Sources/AccessibilityID.swift`](Sources/AccessibilityID.swift), SPEC §8) attaches
 an identifier, and mirrors state to `accessibilityValue`, only when the flag is set.
 
 | Target | `ACCESSIBLE` | Bundle id | Display name | Deeplink scheme |
@@ -42,4 +40,4 @@ source of truth.
 ## Launch-env hooks & deeplinks
 
 The app reads the hooks once at launch from `ProcessInfo`, using the `SHOWCASE_` prefix. Deeplinks
-use the per-variant scheme above. [`../SPEC.md`](../SPEC.md) §3–§4 specifies both.
+use the per-variant scheme above. [`../SPEC.md`](../../SPEC.md) §3–§4 specifies both.

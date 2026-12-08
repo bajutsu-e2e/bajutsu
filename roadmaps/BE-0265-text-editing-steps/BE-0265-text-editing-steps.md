@@ -15,7 +15,7 @@
 
 ## Introduction
 
-The sole text-entry [step](../../docs/glossary.md#scenario-authoring) today is `type`
+The sole text-entry [step](../../docs/reference/glossary.md) today is `type`
 (`bajutsu/orchestrator/actions/handlers/gestures.py`). It appends characters through
 `driver.type_text()` on every backend. A scenario cannot clear a field, delete part of its content,
 select text, or copy a selection to the clipboard.
@@ -169,7 +169,7 @@ The design preserves the prime directives:
 
 ## References
 
-- [DESIGN.md §5](../../DESIGN.md) — the `Driver` abstraction, `Element`/`Selector` shape, and the
+- [DESIGN.md §5](../../docs/concepts.md) — the `Driver` abstraction, `Element`/`Selector` shape, and the
   selector-resolution determinism contract these steps must stay inside.
 - [BE-0052](../BE-0052-device-state-timezone-clipboard-shake/BE-0052-device-state-timezone-clipboard-shake.md)
   — clipboard seed/read-back this item's `copy` step verifies against, and the precedent for

@@ -1,9 +1,7 @@
 # The Web UI tour — drive a real Simulator, collect every kind of evidence
 
-**English** · [日本語](WEBUI.ja.md)
-
 This is the demo for an **iOS developer evaluating Bajutsu on a real Simulator**. It uses the
-local Web UI ([`bajutsu serve`](../../docs/cli.md)) to boot a Simulator, run scenarios against
+local Web UI ([`bajutsu serve`](../../docs/reference/cli.md)) to boot a Simulator, run scenarios against
 the showcase app, and browse the evidence each run captures: screenshots, video, device logs,
 network exchanges, visual-regression diffs, and system-alert handling. The whole tour runs in a
 browser, with **no AI in the pass/fail decision**.

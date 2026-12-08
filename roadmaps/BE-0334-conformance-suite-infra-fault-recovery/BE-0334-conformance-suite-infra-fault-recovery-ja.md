@@ -124,9 +124,9 @@ lease を module スコープのままにするかを決めます。module ス�
 
 - [`tests/test_driver_conformance_ondevice.py`](../../tests/test_driver_conformance_ondevice.py) —
   本項目が変えるハーネスです。module スコープの fixture から `launch_driver` を呼びます。
-- [`bajutsu/runner/pipeline.py`](../../bajutsu/runner/pipeline.py) — `crash_retries` と既存の復旧が
+- [`bajutsu/runner/pipeline.py`](../../bajutsu/common/runner/pipeline.py) — `crash_retries` と既存の復旧が
   置かれている場所です。
-- [`docs/ja/ci.md`](../../docs/ja/ci.md) — iOS のどのジョブがマージを止め、どれが参考シグナルに
+- [`docs/ja/ci.md`](../../docs/contributing/gate-and-ci.md) — iOS のどのジョブがマージを止め、どれが参考シグナルに
   とどまるかです。
 - [BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md) — スイートが
   強制するドライバ conformance の契約です。

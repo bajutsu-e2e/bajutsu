@@ -30,8 +30,8 @@ Android の読み取りを iOS より 1 桁遅くしている「読み取りご�
 ## 動機
 
 遅さの原因は、デバイスを「操作する」ことにはありません。「読み取る」ことにあります。adb バックエンドの
-画面読み取り（`AdbDriver.query()`、[`bajutsu/drivers/adb.py`](../../bajutsu/drivers/adb.py)）は、毎回
-`adb exec-out uiautomator dump /dev/tty`（[`dump_cmd`](../../bajutsu/adb.py)）を呼び出します。この
+画面読み取り（`AdbDriver.query()`、[`bajutsu/drivers/adb.py`](../../bajutsu/common/drivers/adb)）は、毎回
+`adb exec-out uiautomator dump /dev/tty`（`dump_cmd`）を呼び出します。この
 コマンドには、大きな**呼び出しごとの固定コスト**があります。
 
 計測は、ローカルの arm64 エミュレータ（API 34）で行いました。対象は、ランチャー画面（約 12 KB の
@@ -44,7 +44,7 @@ Android の読み取りを iOS より 1 桁遅くしている「読み取りご�
 | デバイス上のファイルへ dump し `cat` する | 約 2.4〜2.5 秒（改善せず） |
 | `adb shell input tap`（タップそのもの） | 約 0.07 秒 |
 | adb の素の往復（`getprop`） | 約 0.04 秒 |
-| iOS の `idb describe-all`（参考・リポジトリ記載値、[`waits.py`](../../bajutsu/orchestrator/waits.py)） | 約 0.1〜0.3 秒 |
+| iOS の `idb describe-all`（参考・リポジトリ記載値、[`waits.py`](../../bajutsu/common/orchestrator/waits)） | 約 0.1〜0.3 秒 |
 
 この数字から、2 つの事実がわかります。
 
@@ -57,7 +57,7 @@ Android の読み取りを iOS より 1 桁遅くしている「読み取りご�
   差です。
 
 この読み取りごとのコストは、1 ステップが何回読み取るかによって増幅されます。ランナー
-（[`bajutsu/orchestrator/loop.py`](../../bajutsu/orchestrator/loop.py)）の読み取りは次のとおりです。
+（[`bajutsu/orchestrator/loop.py`](../../bajutsu/common/orchestrator/loop)）の読み取りは次のとおりです。
 
 - `after = active_driver.query()` は、**すべてのステップの末尾で無条件に**実行されます。結果が
   使われるかどうかにかかわらず読み取ります。結果は `screenChanged`、`extract`、要素を伴うキャプチャに
@@ -102,8 +102,8 @@ identifier／frame のキーが変わっていなければ、即座に返りま�
 作業は段階に分けます。安価で自己完結した改善を先に入れ、計測の足場を固めます。アーキテクチャの
 変更は、フォールバックの背後で最後に入れます。
 
-対象は、adb ドライバ（[`bajutsu/drivers/adb.py`](../../bajutsu/drivers/adb.py)）と共有ランナー
-（[`bajutsu/orchestrator/loop.py`](../../bajutsu/orchestrator/loop.py)）です。作業単位 3 では、
+対象は、adb ドライバ（[`bajutsu/drivers/adb.py`](../../bajutsu/common/drivers/adb)）と共有ランナー
+（[`bajutsu/orchestrator/loop.py`](../../bajutsu/common/orchestrator/loop)）です。作業単位 3 では、
 常駐サーバという依存も加わります。どの共有シナリオも変えず、どの経路にも LLM を加えません。
 
 各単位は、ドライバ conformance スイート
@@ -120,7 +120,7 @@ Android の e2e レーン（[BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208
    答えます。
 
 2. **結果が使われないときは画面を読まない（ランナー、低リスク）。** 各ステップ末尾の
-   `after = active_driver.query()`（[`loop.py`](../../bajutsu/orchestrator/loop.py)）を
+   `after = active_driver.query()`（[`loop.py`](../../bajutsu/common/orchestrator/loop)）を
    **遅延・条件付き**にします。読み取るのは、結果が実際に消費されるときだけです。シナリオが
    `wants_screen_changed` である、ステップに `extract` がある、発火したキャプチャが `elements` を
    必要とする、のいずれかです。どれにも当たらない単純な `tap`／`assert` ステップは、読み取りを
@@ -128,13 +128,13 @@ Android の e2e レーン（[BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208
    条件待ちも変えないため、決定性はそのままです。
 
    `before` の読み取りには、*より強い*扱いをします。`screenChanged` のキャプチャルールは、
-   ステップにスコープされません。[`evidence_rules.py`](../../bajutsu/orchestrator/evidence_rules.py)
+   ステップにスコープされません。[`evidence_rules.py`](../../bajutsu/common/orchestrator/evidence_rules.py)
    の `_rule_fires` は、`screen_changed` の真偽だけを見ており、ステップの種別や id は見ません。
    シナリオが `wants_screen_changed` であれば、すべてのステップの `before` が本当に必要です。
    ステップごとの条件で省く余地はありません。
 
-   あるステップ末尾の `after`（[`loop.py`](../../bajutsu/orchestrator/loop.py):449）と、次の
-   ステップの `before`（[`loop.py`](../../bajutsu/orchestrator/loop.py):417）のあいだでは、
+   あるステップ末尾の `after`（[`loop.py`](../../bajutsu/common/orchestrator/loop):449）と、次の
+   ステップの `before`（[`loop.py`](../../bajutsu/common/orchestrator/loop):417）のあいだでは、
    デバイスを操作するものが何もありません。両者は*同一の*デバイス状態を観測します。そこで
    `before` を条件付けるのではなく、**直前のステップの `after` をこのステップの `before` として
    再利用**します。`before` の読み取りは、ステップごとに条件付けるのではなく、シナリオ全体で
@@ -144,7 +144,7 @@ Android の e2e レーン（[BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208
    相対的な効果は小さくなります。
 
 3. **遅い読み取りに合わせて `_settle` を調整する（adb、低リスク）。** adb ドライバの settle 定数
-   （`_SETTLE_POLL_S = 0.05`、`_SETTLE_MAX_POLLS = 3`、[`adb.py`](../../bajutsu/drivers/adb.py)）は、
+   （`_SETTLE_POLL_S = 0.05`、`_SETTLE_MAX_POLLS = 3`、[`adb.py`](../../bajutsu/common/drivers/adb)）は、
    idb から受け継いだものです。idb では読み取りが安く、ポーリング間隔が支配的です。adb では読み取り
    自体が約 2.4 秒なので、ポーリング間隔は事実上効きません。本当のレバーは、settle の読み取り**回数**です。
 
@@ -153,8 +153,8 @@ Android の e2e レーン（[BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208
    「ツリーが動かなくなるまで待つ」という意味は保ちます。依然として条件待ちで、固定 sleep は
    ありません。
 
-   単発の余計な読み取りも統合します。対象は、[`gestures.py`](../../bajutsu/orchestrator/actions/handlers/gestures.py)、
-   [`alerts.py`](../../bajutsu/alerts.py)、[`crawl.py`](../../bajutsu/crawl.py) にある
+   単発の余計な読み取りも統合します。対象は、[`gestures.py`](../../bajutsu/common/orchestrator/actions/handlers/gestures.py)、
+   [`alerts.py`](../../bajutsu/common/agents/alerts)、[`crawl.py`](../../bajutsu/crawl) にある
    `screen_size_from_elements(driver.query())` です。すでに読んだツリーがあれば、そこから画面サイズを
    再利用します。
 
@@ -244,7 +244,7 @@ Android の e2e レーン（[BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208
 [BE-0233 — adb クリップボードの実機忠実度](../BE-0233-adb-clipboard-fidelity/BE-0233-adb-clipboard-fidelity-ja.md),
 [BE-0114 — Driver conformance suite](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md),
 [BE-0208 — Android on-device e2e in CI](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci-ja.md),
-[`bajutsu/drivers/adb.py`](../../bajutsu/drivers/adb.py),
-[`bajutsu/adb.py`](../../bajutsu/adb.py),
-[`bajutsu/orchestrator/loop.py`](../../bajutsu/orchestrator/loop.py),
-[`bajutsu/orchestrator/waits.py`](../../bajutsu/orchestrator/waits.py)
+[`bajutsu/drivers/adb.py`](../../bajutsu/common/drivers/adb),
+`bajutsu/adb.py`,
+[`bajutsu/orchestrator/loop.py`](../../bajutsu/common/orchestrator/loop),
+[`bajutsu/orchestrator/waits.py`](../../bajutsu/common/orchestrator/waits)

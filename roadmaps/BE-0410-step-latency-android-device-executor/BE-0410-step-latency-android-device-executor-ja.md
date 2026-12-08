@@ -49,7 +49,7 @@
 3. **タップとパンを `UiAutomation.injectInputEvent` で注入する。** 公開の確認には、注入が生じさせるイベント種別を使います。固定の待ちや後続の読み取りは使いません。
 4. **スクリーンショットを `UiAutomation.takeScreenshot()` で取得する。** ステップの結果と一緒に返します。独立した `adb exec-out screencap` の subprocess 呼び出しは使いません。
 
-セレクタの解決は、ホスト側の `resolve_unique` ロジック（[`bajutsu/common/drivers/base.py`](../../bajutsu/common/drivers/base.py)）を Kotlin に移植します。移植には、Android 固有の derived-label フォールバック（[`drivers/adb.py:251-282`](../../bajutsu/common/drivers/adb.py)）を含めます。BE-0408 が定めるセレクタ意味論の共有契約に沿った移植です。driver conformance suite（[BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md)）が、iOS 実行機の移植と同じ方法で、この移植を検証します。
+セレクタの解決は、ホスト側の `resolve_unique` ロジック（[`bajutsu/common/drivers/base.py`](../../bajutsu/common/drivers/base)）を Kotlin に移植します。移植には、Android 固有の derived-label フォールバック（[`drivers/adb.py:251-282`](../../bajutsu/common/drivers/adb)）を含めます。BE-0408 が定めるセレクタ意味論の共有契約に沿った移植です。driver conformance suite（[BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md)）が、iOS 実行機の移植と同じ方法で、この移植を検証します。
 
 ## 検討した代替案
 
@@ -91,6 +91,6 @@
 [BE-0114 — backend 非依存の挙動を検査する driver conformance suite](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md)、
 [BE-0210 — Android 実機アクチュエーションの忠実度](../BE-0210-android-actuation-fidelity/BE-0210-android-actuation-fidelity-ja.md)、
 [BE-0234 — adb のシナリオ実行を高速化する](../BE-0234-adb-run-performance/BE-0234-adb-run-performance-ja.md)、
-[`bajutsu/common/drivers/base.py`](../../bajutsu/common/drivers/base.py)、
-[`bajutsu/common/drivers/adb.py`](../../bajutsu/common/drivers/adb.py)、
+[`bajutsu/common/drivers/base.py`](../../bajutsu/common/drivers/base)、
+[`bajutsu/common/drivers/adb.py`](../../bajutsu/common/drivers/adb)、
 [`BajutsuAndroidUIAutomatorServer/server/src/androidTest/java/dev/bajutsu/android/server/ResidentServerTest.kt`](../../BajutsuAndroidUIAutomatorServer/server/src/androidTest/java/dev/bajutsu/android/server/ResidentServerTest.kt)

@@ -51,4 +51,4 @@ Lowering may not be possible for a given expectation, when the screen genuinely 
 
 ## References
 
-[DESIGN §2 / §3.1](../../DESIGN.md)
+[DESIGN §2 / §3.1](../../docs/concepts.md)
