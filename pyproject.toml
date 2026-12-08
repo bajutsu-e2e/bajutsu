@@ -359,7 +359,7 @@ ignore_missing_imports = true
 # (part of `make check`) fails when a deterministic-core module imports the periphery, keeping the
 # verdict/evidence path free of the serve, AI and codegen stacks. Static analysis on the import
 # graph — no model, nothing on the run/CI verdict path (prime directives #1 and #3 as a contract).
-# The three layers, and where a new module belongs, are documented in docs/architecture.md.
+# The three layers, and where a new module belongs, are documented in docs/internals/architecture.md.
 [tool.importlinter]
 root_package = "bajutsu"
 # Needed so a `forbidden` contract can name external packages (BE-0129 forbids the db/oauth extras

@@ -79,7 +79,7 @@ A variable already set to a non-empty value in the real environment always wins.
 | `CLAUDE_CODE_OAUTH_TOKEN` | AI commands | Credential for the `claude-code` provider on a headless host. |
 | `BAJUTSU_AI_PROVIDER` | AI commands | Provider when `ai.provider` is unset: `api-key`, `bedrock`, `ant`, `claude-code`, or `none`. |
 | `BAJUTSU_AI_MODEL`, `BAJUTSU_AI_EFFORT`, `BAJUTSU_AI_LANGUAGE`, `BAJUTSU_BEDROCK_MODEL` | AI commands | Fallbacks for `ai.model`, `ai.effort`, `ai.language`, and the Bedrock model id. |
-| `BAJUTSU_LOG_LEVEL` | all | Level for `bajutsu.*` logging to stderr. An unknown name means `WARNING`. Unset, logging is not configured. |
+| `BAJUTSU_LOG_LEVEL` | all | Level for `bajutsu.*` logging to stderr. An unknown name means `WARNING`; unset, logging is not configured. `serve` logs at `INFO` when unset and rejects an unknown name. |
 | `BAJUTSU_GIT_CONFIG_TOKEN`, `GITHUB_TOKEN`, `GH_TOKEN` | Git `--config` | Token for a private repository, tried in this order before `gh auth token`. |
 | `BAJUTSU_SERVE_TOKEN` | `serve` | Same as `--token`. |
 | `BAJUTSU_SERVER_URL`, `BAJUTSU_TOKEN` | `worker` | Control-plane URL (default `http://localhost:8765`) and operator token. |

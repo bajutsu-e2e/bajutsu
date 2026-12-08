@@ -1,7 +1,5 @@
 # The tour: run, modify, diagnose on a real Simulator
 
-**English** · [日本語](README.ja.md)
-
 This tour runs the whole Bajutsu lifecycle in one command on a real iOS Simulator, and it is **fully
 deterministic: no LLM, no API key**. `run` and `triage` never use AI, so all you need is a Mac with
 Xcode and a booted Simulator.

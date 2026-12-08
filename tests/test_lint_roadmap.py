@@ -196,10 +196,10 @@ def test_docs_dangling_link_reported_not_fixed(tmp_path: Path) -> None:
 
 
 def test_top_level_readme_and_claude_md_covered(tmp_path: Path) -> None:
-    # The repo-root README.md / README.ja.md / AGENTS.md link to items too, with no leading ``../``.
+    # The repo-root README.md / AGENTS.md link to items too, with no leading ``../``.
     roadmap = tmp_path / "roadmaps"
     _write_item(roadmap, "BE-9002-target")
-    for name in ("README.md", "README.ja.md", "AGENTS.md"):
+    for name in ("README.md", "AGENTS.md"):
         _write_doc(
             tmp_path,
             name,
@@ -207,9 +207,9 @@ def test_top_level_readme_and_claude_md_covered(tmp_path: Path) -> None:
         )
 
     broken = lr.docs_broken_links(roadmap)
-    assert {b.source.name for b in broken} == {"README.md", "README.ja.md", "AGENTS.md"}
+    assert {b.source.name for b in broken} == {"README.md", "AGENTS.md"}
     assert all(b.suggestion == "roadmaps/BE-9002-target/BE-9002-target.md" for b in broken)
-    assert lr.fix_links(roadmap) == 3
+    assert lr.fix_links(roadmap) == 2
 
 
 def test_generated_dashboard_page_is_excluded_from_the_docs_scan(tmp_path: Path) -> None:

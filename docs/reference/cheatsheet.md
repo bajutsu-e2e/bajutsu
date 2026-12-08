@@ -125,10 +125,4 @@ targets:
 
 ## Exit codes
 
-| Code | Meaning |
-|---|---|
-| 0 | Every scenario passed |
-| 1 | A scenario failed, `lint` found a problem, or `doctor` graded Blocked |
-| 2 | Usage, config, or scenario-load error before any device work |
-
-See [outputs](outputs.md#exit-codes) and [concepts](../concepts.md).
+`0` means success, `1` a verdict or check failure, and `2` a usage or config error. See the [CLI reference](cli.md#exit-codes) for every code.

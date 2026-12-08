@@ -64,7 +64,7 @@ templates:
       # This is not entirely free — a non-`wait` step without a fresh tree pays one extra
       # `driver.query()` for the guard check (bajutsu/common/orchestrator/loop.py) — but a `wait` step rides
       # the guard on its own polling reads at zero extra cost. e2e-fallback (BAJUTSU_ADB_RESIDENT=0,
-      # the ~2.4s-per-read dump path, docs/drivers.md) runs only golden.yaml, whose sole step is such a
+      # the ~2.4s-per-read dump path, docs/internals/drivers.md) runs only golden.yaml, whose sole step is such a
       # `wait`, so that lane's own screen-read counter (BE-0234) measures 0 extra reads with this block
       # present versus absent — it is not the lane that pays for this coverage. No showcase scenario
       # declares a `screenChanged` capture rule at all, so the guard never has a fresh tree to reuse
@@ -305,7 +305,7 @@ targets:
   # for both platforms. It adds NO backend: the native backends read the OS accessibility tree, and
   # Flutter bridges its own semantics tree into that tree, so a `Semantics(identifier: …)` (Flutter
   # 3.19+) surfaces as `accessibilityIdentifier` (iOS) / `resource-id` (Android) and resolves through
-  # the unchanged XCUITest / adb path (see docs/drivers.md). The `--dart-define=ACCESSIBLE` flag is the
+  # the unchanged XCUITest / adb path (see docs/internals/drivers.md). The `--dart-define=ACCESSIBLE` flag is the
   # Flutter analog of the iOS `ACCESSIBLE` condition and the Android flavor flag; the shared
   # `scenarios/` set drives these unchanged, each id listing both its dotted and underscore form
   # (BE-0221). Flutter must be on PATH to build (CI installs it); iOS `noax` awaits Flutter-flavor
@@ -354,7 +354,7 @@ targets:
   # Not a showcase app port: it points at demos/web's own static demo app (its stable data-testid
   # ids, unrelated to the horse catalog), reused here purely as a second, independently driven
   # client for a multi-target scenario (BE-0428) pairing a native target with a web one — the
-  # pairing docs/scenarios.md's `targets` section illustrates. `make -C demos/showcase
+  # pairing docs/reference/scenario/index.md's `targets` section illustrates. `make -C demos/showcase
   # e2e-multi-target-web` serves it on its own port (distinct from demos/web's own e2e, so the two
   # never collide if run back to back).
   web:

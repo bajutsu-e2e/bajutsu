@@ -1,5 +1,3 @@
-**English** · [日本語](README.ja.md)
-
 # Showcase — SwiftUI
 
 This is the SwiftUI half of the Bajutsu showcase dogfood suite. [`../SPEC.md`](../SPEC.md) defines

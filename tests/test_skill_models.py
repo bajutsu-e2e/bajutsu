@@ -26,7 +26,7 @@ SKILLS = _REPO / ".claude" / "skills"
 SOURCES = _REPO / ".apm" / "skills"
 
 # The syntactic allow-list of recognized ``model:`` ids — not the tier → model assignment. Which
-# tier a task uses (heavy → opus, and so on) is guidance documented in docs/ai-development.md, and a
+# tier a task uses (heavy → opus, and so on) is guidance documented in docs/contributing/index.md, and a
 # skill's own frontmatter is what actually selects its model; re-pointing a tier means editing that
 # doc table and the skill, not this set. This set exists only so a typo'd id fails loudly here.
 # Aliases are Claude Code's stable names; ``inherit`` keeps the session's current model; a
@@ -92,7 +92,7 @@ def test_tiered_skills_declare_a_model() -> None:
     always-max.
 
     The set is only the subset BE-0103 and BE-0380 chose to pin here — not every skill that declares
-    a ``model:``, nor every skill docs/ai-development.md lists a tier for. Extend it from a later
+    a ``model:``, nor every skill docs/contributing/index.md lists a tier for. Extend it from a later
     item that wants its own skill's tier guarded the same way.
 
     Each tree is checked on its own rather than over the union of both: a skill's source and its

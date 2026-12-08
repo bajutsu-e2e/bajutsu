@@ -34,7 +34,7 @@ A scenario never names a platform or a backend. Per-app differences live in the 
 
 ## What calls an AI model
 
-Only the commands below reach a model. Every other command, including `run`, never imports the AI provider code.
+Only the commands below reach a model. Every other command, including `run`, never calls a model.
 
 | Command or feature | Calls a model | Needs configured |
 |---|---|---|

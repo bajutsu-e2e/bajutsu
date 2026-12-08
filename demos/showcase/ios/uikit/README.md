@@ -1,5 +1,3 @@
-**English** · [日本語](README.ja.md)
-
 # Showcase — UIKit
 
 This is the UIKit half of the Bajutsu showcase dogfood suite. [`../SPEC.md`](../SPEC.md) defines

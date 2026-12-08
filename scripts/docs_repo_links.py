@@ -1,6 +1,6 @@
 """MkDocs hook: rewrite links that escape ``docs/`` (and cross-language links) at build time.
 
-Most ``docs/*.md`` pages link to files *outside* the published tree — ``../DESIGN.md``,
+Most ``docs/*.md`` pages link to files *outside* the published tree — ``../AGENTS.md``,
 ``../roadmaps/…``, ``../bajutsu/common/drivers/base.py`` — paths that resolve when GitHub renders the
 source but that ``mkdocs build --strict`` rejects as unresolvable internal links. Rewriting those
 links in the source itself would mean a large two-language diff and would replace GitHub-readable

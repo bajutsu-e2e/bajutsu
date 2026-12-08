@@ -47,7 +47,7 @@ hooks:
 # let a config alias override an existing subcommand name — a personal `git()` shell function is
 # the only thing left that can see the flag before git acts on it. Scoped to repos carrying
 # .githooks/no-verify-guard-marker, so it never fires outside this one. See scripts/install-no-
-# verify-guard.sh and docs/ai-development.md#never-push-red for the full reasoning and limits.
+# verify-guard.sh and docs/contributing/gate-and-ci.md for the full reasoning and limits.
 git-guard-install:
 	@./scripts/install-no-verify-guard.sh
 
@@ -85,7 +85,7 @@ serve:
 	@./scripts/serve.sh $(ARGS)
 
 # Create an isolated worktree + branch for a focused session, off the latest origin/main, and
-# bootstrap it (the docs/ai-development.md "worktree" recipe as one command, BE-0069 C). The
+# bootstrap it (the docs/contributing/git-workflow.md worktree recipe as one command, BE-0069 C). The
 # `git fetch origin` is baked in so the "branched off a stale origin/main" foot-gun can't happen.
 # Branch prefix defaults to `claude`; override for a human, e.g. PREFIX=<user>. Usage:
 #   make worktree TOPIC=<topic> [PREFIX=<user>]
@@ -379,7 +379,7 @@ ja-register-check:
 # so `python3 scripts/repo_map.py --docs` runs on any 3.11+ interpreter, with no virtualenv built.
 #   make repo-map ARGS="--docs"
 #   make repo-map ARGS="--code --grep driver"
-#   make repo-map ARGS="--headings docs/cli.md"
+#   make repo-map ARGS="--headings docs/reference/cli.md"
 repo-map:
 	uv run python scripts/repo_map.py $(ARGS)
 

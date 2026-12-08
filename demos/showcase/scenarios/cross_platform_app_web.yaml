@@ -1,5 +1,5 @@
 # A native target and a web target in one interleaved run (BE-0428) — the pairing
-# docs/scenarios.md's `targets` section illustrates directly (an iOS client and a web client of
+# docs/reference/scenario/index.md's `targets` section illustrates directly (an iOS client and a web client of
 # "the same service"). Unlike cross_platform_search.yaml's iOS/Android twins, the showcase app and
 # demos/web's demo app share no backend, so there is no shared value to `extract` and assert across
 # them; each side instead asserts its own deterministic fact, and the run's single verdict is still

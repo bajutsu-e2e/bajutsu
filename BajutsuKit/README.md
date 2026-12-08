@@ -150,4 +150,4 @@ The channel has two gates, and both must open:
 
 The channel addresses bajutsu's own instrumentation alone, never the app's state or navigation. No
 assertion reads from the channel, so the app never takes part in its own verdict. The full
-description is in [the network guide](../docs/network.md#the-in-app-control-channel).
+description is in [the network guide](../docs/reference/scenario/network.md).

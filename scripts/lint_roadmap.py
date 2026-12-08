@@ -36,7 +36,7 @@ from roadmap_ids import is_numbered_dir, iter_item_dirs
 ROADMAP = Path(__file__).resolve().parent.parent / "roadmaps"
 # Markdown outside roadmaps/ that links *into* it and so rots on promotion the same way item bodies
 # do (BE-0096): every page under docs/, plus the repo-root README/CLAUDE files.
-TOP_LEVEL_DOCS = ("README.md", "README.ja.md", "AGENTS.md")
+TOP_LEVEL_DOCS = ("README.md", "AGENTS.md")
 # Excluded from that scan: the generated roadmap dashboard (build_roadmap_dashboard.py). It is a
 # build artifact regenerated from live metadata on every docs build (never committed, so it cannot
 # rot on promotion the way authored prose can), and it deliberately links every item via an absolute

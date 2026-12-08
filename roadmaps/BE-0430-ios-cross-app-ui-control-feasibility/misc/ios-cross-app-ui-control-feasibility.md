@@ -1,6 +1,6 @@
 # iOSで別アプリのUIを操作する可能性調査
 
-> ステータス: 調査完了（結果は[BE-XXXX](../../roadmaps/BE-XXXX-ios-cross-app-ui-control-feasibility/BE-XXXX-ios-cross-app-ui-control-feasibility-ja.md)のシナリオ記法の設計の根拠に使う）
+> ステータス: 調査完了（結果は[BE-0430](../BE-0430-ios-cross-app-ui-control-feasibility-ja.md)のシナリオ記法の設計の根拠に使う）
 > 対象: `BajutsuKit/Runner/`（XCUITest backend）
 > 関連: [docs/drivers.md](../drivers.md#xcuitest-ios)、[docs/architecture.md](../architecture.md#xcuitest-ios)、[docs/dsl-grammar.md](../dsl-grammar.md)
 
@@ -11,7 +11,7 @@ BajutsuのXCUITest backendは、テスト対象アプリ以外のアプリを操
 スパイクは2026-09-18に、iPhone 17 Pro Simulator（iOS 26.5、Xcode 26.6）上で実行し、3つのアプリすべてで成功しました。
 結果は2章にあります。
 スパイクコード自体は、実証後に削除しました。
-記録として残るのは、この文書と[BE-XXXX](../../roadmaps/BE-XXXX-ios-cross-app-ui-control-feasibility/BE-XXXX-ios-cross-app-ui-control-feasibility.md)だけです。
+記録として残るのは、この文書と[BE-0430](../BE-0430-ios-cross-app-ui-control-feasibility.md)だけです。
 
 ## 1. なにをつくったか
 
@@ -23,7 +23,7 @@ BajutsuのXCUITest backendは、テスト対象アプリ以外のアプリを操
 
 ### やらなかったこと
 
-- シナリオを記述する`*.yaml`への、新しいステップの追加はしませんでした。スパイクはSwiftのテストコードのみで完結させ、Pythonにも`*.yaml`の記法にも触れていません。新しいステップの設計は、[BE-XXXX](../../roadmaps/BE-XXXX-ios-cross-app-ui-control-feasibility/BE-XXXX-ios-cross-app-ui-control-feasibility.md)の詳細設計に書きました。
+- シナリオを記述する`*.yaml`への、新しいステップの追加はしませんでした。スパイクはSwiftのテストコードのみで完結させ、Pythonにも`*.yaml`の記法にも触れていません。新しいステップの設計は、[BE-0430](../BE-0430-ios-cross-app-ui-control-feasibility.md)の詳細設計に書きました。
 - テスト対象アプリ（showcase）は関与させませんでした。showcaseには、外部アプリを開く導線が現状ありません。`demos/showcase`に`openURL`や`UIApplication.shared.open`系の呼び出しは見つかりませんでした。確かめたいのはXCUITest自身の`activate()`能力であり、テスト対象アプリ側の導線とは無関係です。
 - 実機とデバイスクラウドでの検証はしませんでした。Simulatorでの検証に限りました。
 
@@ -75,7 +75,7 @@ Safariの2件のずれは、ページの読み込み状況のような一過性�
 ## 3. シナリオの記法へどう活かすか
 
 この調査は、シナリオの`*.yaml`から特定のアプリを起動し、そのAX（アクセシビリティ）ツリーを取得、操作できるようにすることを目指します。
-新しいステップの詳細設計と作業分解は、この調査結果を根拠として、[BE-XXXX: シナリオから指定アプリを起動してUIを操作できるようにする（iOS）](../../roadmaps/BE-XXXX-ios-cross-app-ui-control-feasibility/BE-XXXX-ios-cross-app-ui-control-feasibility-ja.md)に書きました。
+新しいステップの詳細設計と作業分解は、この調査結果を根拠として、[BE-0430: シナリオから指定アプリを起動してUIを操作できるようにする（iOS）](../BE-0430-ios-cross-app-ui-control-feasibility-ja.md)に書きました。
 この文書では繰り返しません。
 
 ## 4. スパイクの実装の記録

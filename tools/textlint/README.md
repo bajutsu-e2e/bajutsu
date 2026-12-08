@@ -114,7 +114,7 @@ All four kanji-range rules are pinned in `package.json` but left disabled (`fals
 bulleted or numbered list in a document to use plain (である) style. It fails the moment even one
 list item ends in です/ます. The writing norms now match that rule.
 `japanese-document-writing` and `AGENTS.md` keep prose in 敬体 (ですます).
-That covers roadmap items and `docs/ja/` pages.
+That covers roadmap items.
 Both assign bulleted and numbered list items to the plain style.
 A plain list item is the documented norm, not register mixing.
 Zero findings is the bar for every file a change writes or edits.
@@ -130,7 +130,7 @@ See `document-writing`'s "Mandatory textlint verification after drafting" sectio
   `Australian Broadcasting Commission`). A lowercase gloss such as
   `MECE (mutually exclusive, collectively exhaustive)` therefore still fires. `ignore_acronyms` in
   `.textlintrc.json` lists three kinds of entries:
-  - `MECE`: BE roadmap items' own jargon, defined once in `docs/ai-development.md` and reused without
+  - `MECE`: BE roadmap items' own jargon, defined once in `docs/contributing/writing.md` and reused without
     re-expansion everywhere else.
   - `XXXX`: the literal `BE-XXXX` placeholder every unallocated roadmap item carries. It is not an
     acronym, so no expansion could ever satisfy the rule.

@@ -59,4 +59,6 @@ instead. `make lint-docs` enforces every rule marked **(gate)**.
 ## Before you finish
 
 Run `make lint-docs`. For prose mechanics, apply the
-[`english-document-writing`](../.apm/skills/english-document-writing/SKILL.md) skill.
+[`english-document-writing`](../.apm/skills/english-document-writing/SKILL.md) skill. Its textlint
+run is advisory on a documentation page: fix sentence-length, comma-count, and wordiness findings
+in prose, and keep a standard technical term that a word-list rule flags.
