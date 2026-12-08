@@ -54,7 +54,6 @@ defaults:                         # 全ターゲット共通の既定
   platforms:                      # プラットフォームで形の変わるグループを、プラットフォームごとに置く
     ios:
       runsOn: { ios: { locale: en_US } }
-reservedNamespaces: [auth, nav]   # チーム共通: 共有フロー / コンポーネントの id 契約（情報用）
 
 targets:
   showcase-swiftui:               # ← --target showcase-swiftui で選択
@@ -197,7 +196,7 @@ targets:
 - ターゲットは、和集合を取るこれらのリストにも、`evidence` と `evidence.redact` にも `null` を書けません。読み込みはそのパスを示して失敗するので、ターゲットがチームのマスクを消すことはありません。
 - `ai` は、[後述](#ai-プロバイダaibe-0047)のとおりフィールドごとにマージします。
 
-`reservedNamespaces` と `doctor` はターゲットごとの設定ではなくチーム共通の設定なので、ファイルのトップレベルに置きます。`notify` もトップレベルに置きます。ターゲットは自分の `notify` を持たないので、結果の送り先はトップレベルのリストだけが決めます（[後述](#webhook-通知notifybe-0099)）。
+`doctor` はターゲットごとの設定ではなくチーム共通の設定なので、ファイルのトップレベルに置きます。`notify` もトップレベルに置きます。ターゲットは自分の `notify` を持たないので、結果の送り先はトップレベルのリストだけが決めます（[後述](#webhook-通知notifybe-0099)）。
 
 ### ターゲット間でブロックを共有する（`x-` キー）
 
@@ -568,7 +567,6 @@ targets:
 | `seed_photos` | `runsOn.ios.seedPhotos` / `runsOn.android.seedPhotos` | 起動前に順に投入する画像です。これで写真ピッカーが既知の画像を表示します。パスは config ファイルを基準に解決します。シナリオの `preconditions.device.<platform>.seedPhotos` がリストを置き換えます。iOS は erase の経路で Simulator の写真ライブラリに投入し、`selectPhotos` が既知のライブラリを指せるようにします。重ね合わせたあとのリストが空でなければ、実効の `subject.reinstall: erase`（シナリオの値、なければターゲットの値に、`--erase` / `--no-erase` を反映したもの）が必要で、なければデバイスを操作する前に終了コード 2 で終わります。Android にはデバイス全体の wipe がないため、Bajutsu 専用のディレクトリ（`/storage/emulated/0/Pictures/Bajutsu`）に投入します。シナリオごとにこのディレクトリを空にし、2037-01-01 から始まる更新時刻を昇順に付けて（これで投入した画像がデバイス自身の画像より前に並びます）画像を送り、メディアスキャナに再スキャンを依頼します。そのため Android では `erase` が要らず、デバイス上のほかの画像にも触れません。リストが空でも、以前の投入が作ったディレクトリは空にします。メディアストアは更新時刻より EXIF の撮影日時を優先するので、この並び順が成り立つのは撮影日時を持たない画像です。スキャンは起動後に終わるので、シナリオは投入した画像が現れるのを待ってから選びます |
 | `start_when` | `subject.startWhen` | 任意の `startWhen: { exists: { id: … } }` です。run を始める前に launch が出現を待つセレクタで、既定の「アプリが 2 要素以上を描画した」判定の代わりになります。`interrupts` のエントリが `condition` に使う形で書き、`negate` は付けません。最初の操作画面が常時表示のクロームの上に出るモーダルであるアプリ向けです（要素数の判定はモーダル提示前に返ってしまうことがあります）。`id` / `idMatches` はシナリオのセレクタと同様に OR 候補のリストを受け付けるので（`startWhen: { exists: { id: [stable.row.1, stable_row_1] } }`。BE-0221）、native な id 構文が異なる target も 1 つの `startWhen` で扱えます。固定 sleep ではなく条件待ちです。指定するのは、その target の**すべて**のシナリオが同じ画面から始まるときに限ります。シナリオごとに最初の画面が異なる場合は、各シナリオの先頭に `wait` ステップを置いてください。readiness の最も強いシグナルは引き続き `startWhen` です。iOS では、`BajutsuKit` の画面遷移 observer（BE-0310）を組み込んだ target が、namespace／要素数のヒューリスティックの上に、起動以降に報告された画面遷移という段を設定不要で得ます。ただし明示的な `startWhen` はそれより上位です。observer のシグナルが判定を担うのは、`startWhen` が設定されていないときだけです |
 | `id_namespaces` | `subject.idNamespaces` | doctor が参照します |
-| `reserved_namespaces` | トップレベルの `reservedNamespaces` | 情報用です（doctor は app の `idNamespaces` のみで採点します） |
 | `evidence_dirs.scenarios` | `paths.scenarios` | このターゲットのシナリオディレクトリです。`run --target` は配下の `*.yaml` を全件読み、`record` は新規をここへ書きます。config ファイル自身のディレクトリ基準の相対パス（`subject.path` や兄弟の `paths.baselines` / `.schemas` / `.goldens` も同様）で、`bajutsu` をどこから実行しても config は同じ挙動になります（BE-0242）。`run --scenario` / `record --out` で上書きします |
 | `capture` | `evidence.capture` | 既定証跡です（[evidence の注記](evidence.md#証跡の指示方法3-つ)） |
 | `redact` | `evidence.redact`（defaults ∪ ターゲット） | マージします（下記） |

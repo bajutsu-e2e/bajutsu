@@ -52,7 +52,6 @@ CONFIG_YAML = (
     "    evidence:\n"
     "      redact:\n"
     "        labels: [カード番号]\n"
-    "reservedNamespaces: [auth, nav]\n"
 )
 
 
@@ -63,7 +62,6 @@ def test_resolve_sample() -> None:
     assert eff.locale == "ja_JP"  # from defaults.platforms.ios
     assert eff.launch_env == {"SAMPLE_UITEST": "1"}
     assert eff.id_namespaces == ["home", "list", "counter", "settings"]
-    assert eff.reserved_namespaces == ["auth", "nav"]
 
 
 def test_redact_is_merged() -> None:

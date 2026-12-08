@@ -292,7 +292,6 @@ def _ai_effective(config: str, target_name: str) -> Effective:
         launch_env={},
         launch_args=[],
         id_namespaces=[],
-        reserved_namespaces=[],
         capture=[],
         redact=Redact(),
     )

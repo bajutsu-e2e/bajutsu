@@ -14,7 +14,6 @@
 # neither '.' nor '-', SPEC §2.1). The shared scenarios run on both unchanged because each selector
 # lists both id forms — `id: [stable.refresh, stable_refresh]` — matching whichever the tree renders
 # (BE-0221); the id convention stays explicit in the scenario, never a hidden driver transform.
-reservedNamespaces: []   # no shared cross-screen ids; the back is the OS BackButton (DESIGN §7.3)
 
 defaults:
   # `video` on top of the schema baseline (`screenshot.after` / `elements` / `actionLog`): nearly

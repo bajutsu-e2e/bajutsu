@@ -16,9 +16,9 @@ Related: [app-agnostic in concepts](concepts.md#6-app-agnostic-push-differences-
 scenario** (the one closer to the test wins). A template is optional. It joins the chain when a
 target names one ([below](#templates-templates-be-0471)).
 
-A target accepts ten keys. Each key groups the settings for one purpose
+A target accepts eleven keys. Each key groups the settings for one purpose
 ([BE-0452](../roadmaps/BE-0452-target-config-restructure/BE-0452-target-config-restructure.md)).
-Every target must name its `platform`. The loader fails on a key outside these ten and lists the
+Every target must name its `platform`. The loader fails on a key outside these eleven and lists the
 keys a target accepts. It never reads the flat keys of earlier releases, such as `bundleId` or
 `appPath`.
 
@@ -53,6 +53,7 @@ the whole edit.
 | `paths` | Where files live | No |
 | `ai` | Which provider backs the AI paths | No |
 | `renderSettle` | Thresholds of the rendered-screen settle signal ([below](#render-settle)) | No |
+| `cycleSettle` | When a repeating screen counts as settled ([below](#cycle-settle)) | No |
 
 `bajutsu config schema` prints the JavaScript Object Notation (JSON) Schema of this file
 ([cli](cli.md#config-schema)). Each target in the schema is a `oneOf` keyed by `platform`. An
@@ -68,7 +69,6 @@ defaults:                         # shared across all targets
   platforms:                      # the platform-shaped groups, per platform
     ios:
       runsOn: { ios: { locale: en_US } }
-reservedNamespaces: [auth, nav]   # team-wide: the id contract for shared flows / components (informational)
 
 targets:
   showcase-swiftui:               # ← selected by --target showcase-swiftui
@@ -235,7 +235,7 @@ The merge follows five rules:
 - A target may not write `null` on those union lists, nor on `evidence` or `evidence.redact`. The load fails and names the path, so a target never wipes the team's masking.
 - `ai` merges field by field, as described [below](#ai-provider-ai-be-0047).
 
-`reservedNamespaces` and `doctor` apply to the whole team, so they sit at the top level of the file.
+`doctor` applies to the whole team, so it sits at the top level of the file.
 `notify` stays at the top level too. A target has no `notify` of its own, so the top-level list
 alone says where results go ([below](#webhook-notifications-notify-be-0099)).
 
@@ -696,11 +696,19 @@ The run records each injected header name and its scope in `manifest.json`. The 
 value that reads a `${hooks.*}` output, as if the command entry set `mask: true`.
 
 Some limits remain. A request from a Service Worker or a popup gets the header but never becomes
-an exchange. The WebSocket handshake carries no injected header. A `sleep` step and the email wait
-keep the browser's events flowing. A paused request thus never waits for the pause to end. Any
+an exchange. A `sleep` step and the email wait keep the browser's events flowing. A paused request thus never waits for the pause to end. Any
 other call that blocks without touching the browser still holds a matching request until it
 returns. A slow `command` hook is one example, and an `http` step waiting on its timeout is
 another.
+
+A WebSocket handshake carries no injected header, whether the page or a Web Worker opens the socket.
+We measured the Chromium mechanisms that could reach the handshake. None adds a header inside the
+scope alone ([BE-0569](../roadmaps/BE-0569-web-headers-websocket-handshake/BE-0569-web-headers-websocket-handshake.md)).
+A context-wide header would reach the handshake, but it would also reach every other origin. A
+scenario can still check how the server answers a header. The `websocket` step opens a separate
+socket from the runner and sends its own `headers`
+([`websocket`](scenarios.md#websocket-send-messages-and-wait-for-a-reply)). The page's socket
+still carries no injected header.
 
 #### Android app locale (`runsOn.android.locale`, BE-0478)
 
@@ -777,7 +785,6 @@ platforms — rather than `effective.bundle_id` directly, which does not exist.
 | `seed_photos` | `runsOn.ios.seedPhotos` / `runsOn.android.seedPhotos` | Images seeded before launch, in order, so a photo picker shows a known set. Paths resolve against the config file, and a scenario's `preconditions.device.<platform>.seedPhotos` replaces the list. iOS seeds the Simulator's photo library on the erase path, so `selectPhotos` addresses a known library; after merging, a non-empty list needs an effective `subject.reinstall: erase` (the scenario's, else the target's, then moved by `--erase` / `--no-erase`), or the run exits 2 before any device work. Android has no device-wide wipe, so it seeds a directory of its own instead (`/storage/emulated/0/Pictures/Bajutsu`): each scenario empties that directory, pushes the images with ascending modification times from 2037-01-01 (so the set sorts ahead of the device's own images), and asks the media scanner to rescan it. Android therefore needs no `erase`, and leaves every other image on the device alone. An empty list still empties a directory an earlier seed created. The media store prefers an image's EXIF capture date to its modification time, so the order holds for images without one. The scan finishes after launch, so a scenario waits for a seeded image before it selects one |
 | `start_when` | `subject.startWhen` | optional `startWhen: { exists: { id: … } }` — a selector the launch waits for before the run starts, instead of the default "the app rendered any 2+ elements". It takes the form an `interrupts` entry uses for its `condition`, without `negate`. Use it for an app whose first interactive screen is a modal over always-present chrome (the element-count heuristic can return before the modal presents). Its `id` / `idMatches` accept an OR candidate list like a scenario selector (`startWhen: { exists: { id: [stable.row.1, stable_row_1] } }`, BE-0221), so one `startWhen` covers a target whose native id syntax differs. A condition wait, never a fixed sleep. Set it only when **every** scenario for the target starts on that same screen; when first screens vary per scenario, lead each scenario with a `wait` step instead. `startWhen` stays the strongest readiness signal: on iOS, a target linking `BajutsuKit`'s screen-transition observer (BE-0310) gets a reported-screen-change rung above the namespace/count heuristics for free, but an explicit `startWhen` still outranks it. The observer signal governs only when no `startWhen` is set |
 | `id_namespaces` | `subject.idNamespaces` | referenced by doctor |
-| `reserved_namespaces` | top-level `reservedNamespaces` | informational (doctor scores against the app's `idNamespaces` only) |
 | `evidence_dirs.scenarios` | `paths.scenarios` | this target's scenarios dir — `run --target` loads every `*.yaml` here; `record` writes new ones here. Relative to the config file's own directory (like `subject.path` and the sibling `paths.baselines` / `.schemas` / `.goldens`), so the config behaves the same wherever `bajutsu` runs from (BE-0242). `run --scenario` / `record --out` override it |
 | `capture` | `evidence.capture` | the default evidence ([the note in evidence](evidence.md#three-ways-to-request-evidence)) |
 | `redact` | `evidence.redact` (defaults ∪ target) | merged (below) |
@@ -1978,6 +1985,37 @@ targets:
 | `onsetTimeout` | 2 | Seconds the onset phase may spend, at most 10 |
 | `regionOnsetArea` | 0.01 | `scroll`: the changed fraction of the scrolled region that counts as motion |
 | `regionQuietArea` | 0.01 | `scroll`: the changed fraction of the region below which it is still |
+
+<a id="cycle-settle"></a>
+
+## Repeating-screen settle (`cycleSettle`, BE-0562)
+
+`targets.<name>.cycleSettle` decides when a screen that repeats the same states counts as settled,
+for `wait until: settled` and `wait until: renderSettled` ([scenarios](scenarios.md#a-repeating-screen)).
+Every key is optional. The defaults come from
+[measurements on the showcase app](../roadmaps/BE-0562-cycle-aware-settle/misc/cycle-settle/README.md).
+
+```yaml
+targets:
+  showcase-swiftui:
+    cycleSettle:
+      enabled: false         # a blink counts as unsettled for this app
+```
+
+| Key | Default | Meaning |
+|---|---|---|
+| `enabled` | `true` | Whether a repeating screen can settle `settled` and `renderSettled` |
+| `window` | 2 | Seconds without a new state, at most 10 |
+| `minRecurrences` | 2 | Returns to another seen state needed after the last new one |
+| `maxStates` | 16 | The largest set of states kept; outgrowing it restarts the count |
+
+Under `renderSettled`, the window is never shorter than `renderSettle.quietWindow`, and the wait
+also needs `renderSettle.minSamples` observations after the last new state. Two grids are the same
+state when they differ by less than `renderSettle.onsetArea`.
+
+A `settled` wait on a repeating screen returns after about `window` rather than spending its whole
+timeout. A step that relied on that long wait must wait for an element instead. A screen at rest is
+not a loaded screen: a spinner settles too.
 
 ## Selecting from the CLI
 

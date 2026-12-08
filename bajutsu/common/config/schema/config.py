@@ -25,8 +25,8 @@ class Config(_Model):
     `defaults` is merged into each target before the target is validated, so a field a target's
     platform requires may come from `defaults.platforms.<platform>`. `templates` are named, partial
     target blocks a target pulls in with `extends`, folded between `defaults` and the target itself
-    (BE-0471); a template is never a target, so it lives outside `targets`. `reservedNamespaces` and
-    `doctor` are team-wide rather than per target, so they sit at the top level.
+    (BE-0471); a template is never a target, so it lives outside `targets`. `doctor` is
+    team-wide rather than per target, so it sits at the top level.
 
     The hosted multi-tenancy `orgs:` block is a `serve` concern the core does not model (BE-0129);
     `parse_config_dict` drops it before validation so a run reading an org-bearing config keeps
@@ -39,7 +39,6 @@ class Config(_Model):
     # nested fields are checked through the targets that extend it (BE-0471).
     templates: dict[str, dict[str, Any]] = Field(default_factory=dict)
     notify: list[NotifyEndpoint] = Field(default_factory=list)
-    reserved_namespaces: list[str] = Field(default_factory=list, alias="reservedNamespaces")
     # Configurable doctor thresholds (BE-0024). Always present; defaults to DoctorConfig() (0.9/0.7).
     doctor: DoctorConfig = Field(default_factory=DoctorConfig)
 
