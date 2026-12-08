@@ -24,9 +24,13 @@ class Press(_Model):
     effect; a later assertion or condition wait observes it, as after a `tap`.
     """
 
-    key: PressKeyName
-    count: int = Field(default=1, ge=1, le=PRESS_MAX_COUNT)
-    into: ElementSelector | None = None
+    key: PressKeyName = Field(description="Key to send, from a fixed vocabulary.")
+    count: int = Field(
+        default=1, ge=1, le=PRESS_MAX_COUNT, description="Number of times the key is sent."
+    )
+    into: ElementSelector | None = Field(
+        default=None, description="Selector tapped first to focus it."
+    )
 
     @model_validator(mode="before")
     @classmethod

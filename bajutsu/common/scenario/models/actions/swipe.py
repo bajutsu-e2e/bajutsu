@@ -18,11 +18,24 @@ class Swipe(_Model):
     small default distance is used — so the caller can dial the scroll to the instruction.
     """
 
-    on: ElementSelector | None = None
-    direction: Literal["up", "down", "left", "right"] | None = None
-    amount: float | None = None
-    from_: Point | None = Field(default=None, alias="from")
-    to: Point | None = None
+    on: ElementSelector | None = Field(
+        default=None, description="Selector of the element to swipe on, with `direction`."
+    )
+    direction: Literal["up", "down", "left", "right"] | None = Field(
+        default=None, description="Direction of the finger: `up`, `down`, `left`, or `right`."
+    )
+    amount: float | None = Field(
+        default=None,
+        description="Distance as a fraction of the screen, above 0 and at most 1; only with `on` and `direction`.",
+    )
+    from_: Point | None = Field(
+        default=None,
+        alias="from",
+        description="Start point of a point-to-point swipe, used with `to`.",
+    )
+    to: Point | None = Field(
+        default=None, description="End point of a point-to-point swipe, used with `from`."
+    )
 
     @model_validator(mode="after")
     def _form(self) -> Self:

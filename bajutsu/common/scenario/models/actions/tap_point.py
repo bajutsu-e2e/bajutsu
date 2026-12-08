@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Self
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 
 from bajutsu.common.scenario.models._base import _Model
 
@@ -21,8 +21,8 @@ class TapPoint(_Model):
     whenever the element is addressable.
     """
 
-    x: float
-    y: float
+    x: float = Field(description="Horizontal position from 0 to 1.")
+    y: float = Field(description="Vertical position from 0 to 1.")
 
     @model_validator(mode="after")
     def _in_unit_square(self) -> Self:

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pydantic import Field
+
 from bajutsu.common.scenario.models._base import _Model
 
 
@@ -13,4 +15,4 @@ class SetPrimaryTarget(_Model):
     the scenario declared.
     """
 
-    target: str
+    target: str = Field(description="Name of the target that becomes the primary.")

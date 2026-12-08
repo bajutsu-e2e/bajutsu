@@ -18,7 +18,7 @@ class SetViewport(_Model):
     """
 
     # Strict, so a YAML `"375"` or `375.5` is refused rather than coerced into another size.
-    width: int = Field(gt=0, strict=True)
-    height: int = Field(gt=0, strict=True)
+    width: int = Field(gt=0, strict=True, description="Page width in CSS pixels.")
+    height: int = Field(gt=0, strict=True, description="Page height in CSS pixels.")
     # Required, as every other condition wait's bound is, so the scenario names the number to raise.
-    timeout: float = Field(gt=0)
+    timeout: float = Field(gt=0, description="Seconds to wait for the page to report the new size.")

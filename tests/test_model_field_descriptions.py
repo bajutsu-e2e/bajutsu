@@ -20,6 +20,7 @@ COVERED = [
     "bajutsu.common.scenario.models.scenario",
     "bajutsu.common.scenario.models.steps",
     "bajutsu.common.scenario.models.assertions",
+    "bajutsu.common.scenario.models.actions",
 ]
 
 

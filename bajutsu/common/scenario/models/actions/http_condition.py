@@ -22,10 +22,17 @@ Operand = str | int | float | bool | None
 class HttpJsonCondition(_Model):
     """`json`: the value at `path` satisfies exactly one of `equals`, `in`, `matches`."""
 
-    path: str
-    equals: Operand = None
-    in_: list[Operand] | None = Field(default=None, alias="in", min_length=1)
-    matches: str | None = None
+    path: str = Field(description="JSON path into the response body.")
+    equals: Operand = Field(
+        default=None, description="The value at the path must equal this scalar."
+    )
+    in_: list[Operand] | None = Field(
+        default=None,
+        alias="in",
+        min_length=1,
+        description="The value at the path must be one of these.",
+    )
+    matches: str | None = Field(default=None, description="Regex the value at the path must match.")
 
     @field_validator("equals", mode="before")
     @classmethod
@@ -70,8 +77,12 @@ def check_pattern(pattern: str) -> None:
 class HttpCondition(_Model):
     """A body condition: `bodyMatches` (a regular expression) or `json` (a path and one operator)."""
 
-    body_matches: str | None = Field(default=None, alias="bodyMatches")
-    json_: HttpJsonCondition | None = Field(default=None, alias="json")
+    body_matches: str | None = Field(
+        default=None, alias="bodyMatches", description="Regex the response body must match."
+    )
+    json_: HttpJsonCondition | None = Field(
+        default=None, alias="json", description="A condition on one JSON path in the response body."
+    )
 
     @model_validator(mode="after")
     def _one_key(self) -> Self:

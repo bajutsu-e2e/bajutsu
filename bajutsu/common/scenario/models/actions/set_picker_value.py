@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pydantic import Field
+
 from bajutsu.common.scenario.models._base import _Model
 from bajutsu.common.scenario.models.selector import Selector
 
@@ -20,5 +22,5 @@ class SetPickerValue(_Model):
     component is set by its own step.
     """
 
-    sel: Selector
-    value: str
+    sel: Selector = Field(description="Selector of the picker.")
+    value: str = Field(description="Value of the row to move the wheel to.")

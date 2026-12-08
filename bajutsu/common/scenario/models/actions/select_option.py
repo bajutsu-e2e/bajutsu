@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pydantic import Field
+
 from bajutsu.common.scenario.models._base import _Model
 from bajutsu.common.scenario.models.element_selector import ElementSelector
 
@@ -16,5 +18,5 @@ class SelectOption(_Model):
     web `<select>` is switched deterministically rather than by a coordinate click.
     """
 
-    sel: ElementSelector
-    option: str
+    sel: ElementSelector = Field(description="Selector of the `<select>` element.")
+    option: str = Field(description="Value of the option to choose.")

@@ -23,12 +23,22 @@ class DatetimeValue(_Model):
     device's own zone must name that zone (pinning the device's zone is BE-0158's concern).
     """
 
-    format: str | None = None
-    offset_seconds: int | None = Field(default=None, alias="offsetSeconds")
-    offset_minutes: int | None = Field(default=None, alias="offsetMinutes")
-    offset_hours: int | None = Field(default=None, alias="offsetHours")
-    offset_days: int | None = Field(default=None, alias="offsetDays")
-    timezone: str | None = None
+    format: str | None = Field(
+        default=None, description="`strftime` pattern for the result; ISO 8601 when omitted."
+    )
+    offset_seconds: int | None = Field(
+        default=None, alias="offsetSeconds", description="Signed seconds added to the current time."
+    )
+    offset_minutes: int | None = Field(
+        default=None, alias="offsetMinutes", description="Signed minutes added to the current time."
+    )
+    offset_hours: int | None = Field(
+        default=None, alias="offsetHours", description="Signed hours added to the current time."
+    )
+    offset_days: int | None = Field(
+        default=None, alias="offsetDays", description="Signed days added to the current time."
+    )
+    timezone: str | None = Field(default=None, description="IANA time zone name; UTC when omitted.")
 
     @field_validator("format")
     @classmethod

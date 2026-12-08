@@ -18,8 +18,11 @@ class EmailExtract(_Model):
     value written to `var`. A matched message whose body the regex does not hit fails the step.
     """
 
-    var: str
-    body_matches: str = Field(alias="bodyMatches")
+    var: str = Field(description="Variable that receives the value, read as `vars.<var>`.")
+    body_matches: str = Field(
+        alias="bodyMatches",
+        description="Regex run over the message body whose match becomes the value.",
+    )
 
     @model_validator(mode="after")
     def _valid_regex(self) -> Self:
