@@ -187,6 +187,17 @@ def _max_concurrent_from_env(raw: str | None, *, var: str) -> int:
     return n
 
 
+_DEFAULT_MAX_PENDING_PER_ORG = 100
+
+
+def _max_pending_from_env(raw: str | None) -> int:
+    """Parse ``BAJUTSU_MAX_PENDING_PER_ORG`` (BE-0170): how many jobs one org may have held at the
+    concurrency caps. Unset or empty keeps the default; 0 lifts the bound."""
+    if not raw:
+        return _DEFAULT_MAX_PENDING_PER_ORG
+    return _max_concurrent_from_env(raw, var="BAJUTSU_MAX_PENDING_PER_ORG")
+
+
 def _launch_org_weights(config: Path | None) -> dict[str, int]:
     """The `orgs.<name>.weight` values of the launch configuration (BE-0170), or none without one.
 
@@ -610,6 +621,7 @@ def _build_server_state(  # noqa: C901
             os.environ.get("BAJUTSU_MAX_CONCURRENT_PER_ORG"),
             var="BAJUTSU_MAX_CONCURRENT_PER_ORG",
         ),
+        max_pending_per_org=_max_pending_from_env(os.environ.get("BAJUTSU_MAX_PENDING_PER_ORG")),
         org_weights=_launch_org_weights(config),
         evidence=evidence,
         # Uploaded bundles (BE-0073) extract under the shared Bajutsu cache root, a sibling of the

@@ -120,8 +120,10 @@ Log:
   - The tiers became a per-org `weight` in the `orgs:` block. The server reads the weights once at
     launch. An uploaded bundle thus cannot raise its own org's share. Like `targets`,
     the weight stays in configuration and gets no database column.
+  - Each org's queue has a bound (`BAJUTSU_MAX_PENDING_PER_ORG`, 100 by default). The next job of
+    a full org gets 429 again, so the backpressure survives past that bound.
   - Held jobs live in memory, so a restart drops them.
-  - The log event for an over-cap job became `quota.held` in place of the retired name. The
+  - A held job logs `quota.held`, and `quota.rejected` now marks a refusal at the bound. The
     metrics endpoint gained a gauge of held jobs per org.
 
 ## References

@@ -150,3 +150,33 @@ def test_cap_releases_a_job_the_jobs_table_finished(
     # The slot goes to the jobs held meanwhile, oldest first, before any later arrival.
     assert not _admitted(state, srv.Job(cmd=[], org="o"))
     assert state.active_jobs() == 1
+
+
+def test_a_full_held_queue_answers_429_on_run_record_and_crawl(tmp_path: Path) -> None:
+    # Every start endpoint shares the bound on held jobs (BE-0170): the first over-cap job waits, and
+    # the next one of the org is refused rather than growing the server without limit.
+    scn_dir, cfg, runs = project(tmp_path)
+    state = srv.ServeState(
+        scenarios_dir=scn_dir,
+        config=cfg,
+        runs_dir=runs,
+        cwd=tmp_path,
+        max_concurrent=1,
+        max_pending_per_org=1,
+    )
+    _running(state, 1)  # at the cap, so every request is held
+    server, port = _serve(state)
+    posts = [
+        ("/api/run", {"scenario": "smoke.yaml", "target": "demo"}),
+        ("/api/record", {"goal": "tap x", "target": "demo"}),
+        ("/api/crawl", {"target": "demo"}),
+    ]
+    try:
+        status, resp = _post(port, *posts[0])
+        assert status == 200 and state.jobs[resp["jobId"]].status == "queued"
+        for path, body in posts:
+            status, resp = _post(port, path, body)
+            assert status == 429 and "too many jobs waiting" in resp["error"], path
+    finally:
+        server.shutdown()
+        server.server_close()

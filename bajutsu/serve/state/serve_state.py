@@ -192,6 +192,11 @@ class ServeState:
     # the launch configuration's `orgs.<name>.weight`, never from a configuration bound later, so no
     # org can raise its own share by uploading one. An org not named here has weight 1.
     org_weights: dict[str, int] = field(default_factory=dict)
+    # How many jobs one org may have held at the caps (BE-0170); a job past it is refused with 429.
+    # Each held job keeps its request text in memory, so this is what stops a caller looping
+    # submissions from growing the server without limit. <= 0 = unlimited; a server backend sets it
+    # from BAJUTSU_MAX_PENDING_PER_ORG.
+    max_pending_per_org: int = 100
     # Authentication cluster (BE-0248): the shared token, the login sessions, and the GitHub OAuth
     # configuration + the "authenticated as whom" methods, carved into `SessionManager` (BE-0051 /
     # BE-0015 7b). `ServeState` holds one and the transport/authz layers read through `state.auth`.
@@ -576,6 +581,7 @@ class ServeState:
             max_concurrent=self.max_concurrent,
             max_concurrent_per_user=self.max_concurrent_per_user,
             max_concurrent_per_org=self.max_concurrent_per_org,
+            max_pending_per_org=self.max_pending_per_org,
             weights=self.org_weights,
         )
 

@@ -2046,6 +2046,7 @@ Web UI のヘッダーは、読み取り専用の org バッジの代わりに�
 - 同じ org の中では、投入した順に始まる。自分の上限に達しているユーザーは、同僚を妨げない。上限に余裕のある別のユーザーの後発ジョブが先に始まる。テナントが1つだけの構成では、単純な先入れ先出しになる。
 - `orgs:` の各 org に書く `weight` キーが、その org の取り分を決める。`orgs.acme.weight: 3` とすると、デフォルトの重み 1 の org が1回の順番を得るあいだに、`acme` は3回の順番を得る。
 - 重みは、サーバーの起動時の構成から読む。あとからバインドした構成からは読まないので、org がバンドルをアップロードして自分の取り分を引き上げることはできない。
+- 1つの org が保留できるジョブは、デフォルトで100件までである。この上限は `BAJUTSU_MAX_PENDING_PER_ORG` で変えられ、超えた org の次のジョブには 429 を返す。値を `0` にすると上限がなくなる。保留中のジョブはリクエストのテキストをメモリに持つので、この上限が、投入を繰り返す呼び出し元によるメモリの増加を防ぐ。
 - 保留中のジョブは、リクエストを受けたレプリカのメモリ上にあり、再起動すると失われる。そのレプリカは、ワーカーからポーリングされたときにジョブを開始する。そのため、どのレプリカにもワーカーを向ける必要がある。メトリクスのエンドポイントの `bajutsu_held_jobs` ゲージが、保留中のジョブを org ごとに数える。
 
 fan-out（`run-set`）はこのキューを通らず、シナリオを直接 jobs テーブルに積みます。
@@ -2095,7 +2096,7 @@ fan-out（`run-set`）はこのキューを通らず、シナリオを直接 job
  "job_id": "…"}
 ```
 
-`event` フィールドは安定したイベント名（`run.dispatched`、`quota.held`、`worker.job.started`、
+`event` フィールドは安定したイベント名（`run.dispatched`、`quota.held`、`quota.rejected`、`worker.job.started`、
 `worker.job.finished`、`artifact.upload.failed`、`group_event.retry`、`group_event.abandoned`、
 `server.startup_warning`、`oauth.login`、
 `oauth.denied` など）を示すので、これを対象に grep やアラートを設定できます。

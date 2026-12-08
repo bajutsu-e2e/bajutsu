@@ -71,7 +71,7 @@ from bajutsu.serve.operations.missing_legs import refusal as missing_leg_refusal
 from bajutsu.serve.operations.upload import _fetch_artifact, artifact_presence, named_bundle
 from bajutsu.serve.scenarios import Runnable, ScenarioScope
 from bajutsu.serve.server.object_store import upload_store_key
-from bajutsu.serve.state import ConfigBinding, Job, ServeState
+from bajutsu.serve.state import ConfigBinding, HoldQueueFull, Job, ServeState
 from bajutsu.serve.state.job import RunIntent
 from bajutsu.serve.upload_artifacts import ArtifactKind, ArtifactOverrides, artifact_store_key
 
@@ -323,6 +323,34 @@ def _register_and_dispatch(
     if job in _dispatch_each(state, admitted):
         raise RuntimeError(f"could not dispatch job {job.id}")
     return job
+
+
+def _register_or_refuse(
+    state: ServeState,
+    job: Job,
+    *,
+    binding: ConfigBinding | None = None,
+    ship_bundle: bool = True,
+) -> tuple[Job | None, tuple[Any, int] | None]:
+    """`_register_and_dispatch`, answering 429 instead of raising when the org's held queue is full.
+
+    The one place that turns the bound into a response, so the four start_* endpoints share it
+    (BE-0170).
+    """
+    try:
+        return _register_and_dispatch(state, job, binding=binding, ship_bundle=ship_bundle), None
+    except HoldQueueFull as full:
+        oplog.log_event(
+            _logger,
+            "quota.rejected",
+            "held-job queue full; job rejected",
+            org=job.org,
+            actor=job.actor,
+        )
+        return None, (
+            {"error": f"too many jobs waiting for this org ({full.limit}); try again shortly"},
+            429,
+        )
 
 
 def dispatch_admitted(state: ServeState) -> None:
@@ -790,7 +818,7 @@ def _start_run(  # noqa: C901, PLR0911, PLR0912
     )
     if route_err:
         return route_err
-    job = _register_and_dispatch(
+    job, full = _register_or_refuse(
         state,
         Job(
             cmd=cmd,
@@ -823,6 +851,9 @@ def _start_run(  # noqa: C901, PLR0911, PLR0912
         ),
         binding=binding,
     )
+    if full:
+        return full
+    assert job is not None
     _record_audit(
         state,
         actor,
@@ -1711,7 +1742,7 @@ def start_record(
         config_source=_source_flag(binding),
     )
     app_path, build = target_build_info(cfg, body["target"])
-    job = _register_and_dispatch(
+    job, full = _register_or_refuse(
         state,
         Job(
             cmd=cmd,
@@ -1733,6 +1764,9 @@ def start_record(
         ),
         binding=binding,
     )
+    if full:
+        return full
+    assert job is not None
     _record_audit(state, actor, org, "record", str(body["target"]), {"goal": str(body["goal"])})
     # Report the saved ref on the server (what the UI loads), else the on-disk path.
     return {"jobId": job.id, "path": authored.save[1] if authored.save else authored.out}, 200
@@ -1808,7 +1842,7 @@ def start_crawl(
     )
     app_path, build = target_build_info(cfg, target)
     # Cap concurrency like run/record: crawl is long and device-heavy (BE-0051 slice 5).
-    job = _register_and_dispatch(
+    job, full = _register_or_refuse(
         state,
         Job(
             cmd=cmd,
@@ -1827,5 +1861,8 @@ def start_crawl(
         ),
         binding=binding,
     )
+    if full:
+        return full
+    assert job is not None
     _record_audit(state, actor, org, "crawl", target, {"runId": run_id})
     return {"jobId": job.id, "runId": run_id}, 200

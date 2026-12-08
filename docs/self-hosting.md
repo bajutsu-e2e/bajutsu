@@ -2139,6 +2139,10 @@ The server holds a request over a cap instead of refusing it (BE-0170):
   `acme` gets three turns to each one of an org at the default weight of 1.
 - The server reads the weights from the configuration it started with, never from one bound later.
   An org thus cannot raise its own share by uploading a bundle.
+- Each org may hold up to 100 jobs, and `BAJUTSU_MAX_PENDING_PER_ORG` changes that bound. The next
+  job of a full org gets a 429. The value `0` lifts the bound.
+- Each held job keeps its request text in memory. The bound stops a looping caller from growing the
+  server without limit.
 - Held jobs live in the memory of the replica that took the request, so a restart drops them.
 - That replica starts them when a worker polls it, so every replica needs workers pointed at it.
 - The `bajutsu_held_jobs` gauge on the metrics endpoint counts them by org.
@@ -2193,7 +2197,7 @@ across processes. A line looks like:
  "job_id": "…"}
 ```
 
-The `event` field names a stable event (`run.dispatched`, `quota.held`, `worker.job.started`,
+The `event` field names a stable event (`run.dispatched`, `quota.held`, `quota.rejected`, `worker.job.started`,
 `worker.job.finished`, `artifact.upload.failed`, `group_event.retry`, `group_event.abandoned`,
 `server.startup_warning`, `oauth.login`,
 `oauth.denied`, …) so you can grep and alert on it.

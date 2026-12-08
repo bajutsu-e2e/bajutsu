@@ -19,7 +19,7 @@ from sqlalchemy import Engine
 from bajutsu import serve as srv
 from bajutsu.serve import operations as ops
 from bajutsu.serve.logbus import InMemoryLogBus
-from bajutsu.serve.operations.dispatch import _register_and_dispatch
+from bajutsu.serve.operations.dispatch import _register_and_dispatch, _register_or_refuse
 from bajutsu.serve.operations.metrics import render_metrics
 from bajutsu.serve.operations.reads import cancel_job, job_view
 from bajutsu.serve.operations.worker import worker_lease
@@ -27,6 +27,7 @@ from bajutsu.serve.orgs import OrgConfig, org_weights, parse_orgs
 from bajutsu.serve.server.db import SqlRepository
 from bajutsu.serve.server.db_executor import DbQueueExecutor
 from bajutsu.serve.server.models import Base
+from bajutsu.serve.state import HoldQueueFull
 from bajutsu.serve.state.job_registry import JobRegistry
 
 
@@ -329,3 +330,60 @@ def test_a_requests_own_failed_dispatch_still_raises_after_the_batch_went_out() 
     with pytest.raises(RuntimeError, match="could not dispatch job"):
         _register_and_dispatch(state, srv.Job(cmd=[], org="acme"))
     assert down.jobs == [*seeds, next_up]
+
+
+# --- the bound on held jobs -----------------------------------------------------------------------
+
+
+def test_an_orgs_held_queue_is_bounded() -> None:
+    pool = _Pool(total=1)
+    seed = pool.submit("acme")
+    held = [srv.Job(cmd=[], org="acme") for _ in range(2)]
+    for job in held:
+        pool.reg.submit(job, max_concurrent=1, max_pending_per_org=2)
+    refused = srv.Job(cmd=[], org="acme")
+    with pytest.raises(HoldQueueFull) as full:
+        pool.reg.submit(refused, max_concurrent=1, max_pending_per_org=2)
+    assert full.value.limit == 2 and full.value.org == "acme"
+    # A refusal leaves no trace: no id, no entry, no queue slot.
+    assert refused.id == "" and pool.reg.pending_by_org() == {"acme": 2}
+    assert [j.id for j in pool.reg.jobs.values()] == [seed[0].id, *(j.id for j in held)]
+
+
+def test_one_orgs_full_queue_does_not_refuse_another_org() -> None:
+    pool = _Pool(total=1)
+    pool.submit("acme")
+    pool.reg.submit(srv.Job(cmd=[], org="acme"), max_concurrent=1, max_pending_per_org=1)
+    pool.reg.submit(srv.Job(cmd=[], org="globex"), max_concurrent=1, max_pending_per_org=1)
+    assert pool.reg.pending_by_org() == {"acme": 1, "globex": 1}
+
+
+def test_a_drain_makes_room_in_a_full_queue() -> None:
+    pool = _Pool(total=1)
+    (running,) = pool.submit("acme")
+    pool.reg.submit(srv.Job(cmd=[], org="acme"), max_concurrent=1, max_pending_per_org=1)
+    _finish(running)
+    assert len(pool.drain()) == 1
+    pool.reg.submit(srv.Job(cmd=[], org="acme"), max_concurrent=1, max_pending_per_org=1)
+
+
+def test_the_bound_answers_429_and_logs_the_rejection() -> None:
+    state, _ = _state(max_concurrent=1, max_pending_per_org=1)
+    job, refusal = _register_or_refuse(state, srv.Job(cmd=[], org="acme"))
+    assert refusal is None and job is not None and job.status == "running"
+    job, refusal = _register_or_refuse(state, srv.Job(cmd=[], org="acme"))
+    assert refusal is None and job is not None and job.status == "queued"
+    job, refusal = _register_or_refuse(state, srv.Job(cmd=[], org="acme"))
+    assert job is None and refusal is not None
+    body, status = refusal
+    assert status == 429 and "too many jobs waiting" in body["error"]
+
+
+def test_the_bound_defaults_to_one_hundred_and_zero_lifts_it() -> None:
+    from bajutsu.serve import _max_pending_from_env
+
+    assert _max_pending_from_env(None) == 100 and _max_pending_from_env("") == 100
+    assert _max_pending_from_env("5") == 5
+    assert _max_pending_from_env("0") == 0
+    with pytest.raises(ValueError, match="BAJUTSU_MAX_PENDING_PER_ORG"):
+        _max_pending_from_env("-1")

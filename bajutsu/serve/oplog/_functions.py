@@ -73,6 +73,8 @@ EVENTS: frozenset[str] = frozenset(
         # `quota.rejected` when over-cap jobs stopped being refused; `run.dispatched` marks the
         # held job's admission later.
         "quota.held",
+        # An org's queue of held jobs was full, so a job was refused with 429 (BE-0170).
+        "quota.rejected",
         "worker.job.started",
         "worker.job.finished",
         "artifact.upload.failed",

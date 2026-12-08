@@ -12,6 +12,15 @@ from bajutsu.serve.logbus import LogBus
 from .job import Job
 
 
+class HoldQueueFull(Exception):
+    """An org's queue of held jobs is at its bound, so one more is refused (BE-0170)."""
+
+    def __init__(self, org: str, limit: int) -> None:
+        super().__init__(f"org {org!r} already has {limit} jobs waiting for a slot")
+        self.org = org
+        self.limit = limit
+
+
 @dataclass
 class JobRegistry:
     """The control-plane job registry (BE-0198): the in-flight ``jobs`` dict, the monotonic id
@@ -133,6 +142,7 @@ class JobRegistry:
         max_concurrent: int = 0,
         max_concurrent_per_user: int = 0,
         max_concurrent_per_org: int = 0,
+        max_pending_per_org: int = 0,
         weights: Mapping[str, int] | None = None,
     ) -> list[Job]:
         """Register *job* as ``queued`` in its org's pending queue, then admit what the caps allow.
@@ -141,8 +151,17 @@ class JobRegistry:
         queue, so a new arrival can never overtake one already waiting. Returns the jobs this call
         admitted, which may include other orgs' held jobs and need not include *job*: the caller
         dispatches each of them.
+
+        Raises:
+            HoldQueueFull: *job*'s org already has *max_pending_per_org* jobs held (``<= 0`` is
+                unlimited). The queue holds each job's request text, so without a bound a caller
+                looping submissions would grow the server without limit. Refused before the job
+                takes an id, so a refusal leaves no trace. An org with a full queue is refused even
+                a job no cap would hold, since only a drain could tell, and the next one frees room.
         """
         with self._lock:
+            if 0 < max_pending_per_org <= len(self._pending.get(job.org, ())):
+                raise HoldQueueFull(job.org, max_pending_per_org)
             self._register(job)
             job.status = "queued"
             self._pending.setdefault(job.org, deque()).append(job)
