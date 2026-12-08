@@ -318,7 +318,7 @@ Log:
   which left mobile deep links to a later item.
 - [BE-0447](../BE-0447-install-app-step/BE-0447-install-app-step.md) — the
   `foreground` step and the app stack the `app:` block relies on.
-- [`docs/platform-parity.md`](../../docs/platform-parity.md) — the parity table this item adds a row
+- [`docs/platform-parity.md`](../../docs/reference/platform-support.md) — the parity table this item adds a row
   to.
 - [`XCUIApplication.open(_:)`](https://developer.apple.com/documentation/xctest/xcuiapplication/open(_:))
   — the XCTest call the runner route uses.

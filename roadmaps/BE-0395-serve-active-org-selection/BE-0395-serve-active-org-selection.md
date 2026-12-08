@@ -16,7 +16,7 @@
 
 ## Introduction
 
-An **org** is the tenant that a hosted `serve` deployment partitions everything by. The partition covers the runs, the evidence, the scenarios, the secrets, the registered projects, and the [targets](../../docs/glossary.md#target-app-device) a signed-in user may reach.
+An **org** is the tenant that a hosted `serve` deployment partitions everything by. The partition covers the runs, the evidence, the scenarios, the secrets, the registered projects, and the [targets](../../docs/reference/glossary.md) a signed-in user may reach.
 
 Today a user belongs to exactly one org. GitHub OAuth sign-in resolves a login to a single org and writes it to that user's `users.org_id` column. Every later request reads that one column through `ServeState.org_of`.
 
@@ -201,5 +201,5 @@ The two items are independent. An active-org selector works whether or not the b
 - [BE-0225 — Config project hub in serve](../BE-0225-config-project-hub/BE-0225-config-project-hub.md)
   — the project switcher this item's selector sits beside in the header.
 - [`bajutsu/serve/orgs.py`](../../bajutsu/serve/orgs.py) · [`bajutsu/serve/authz.py`](../../bajutsu/serve/authz.py)
-  · [`bajutsu/serve/state.py`](../../bajutsu/serve/state.py) — the membership ranking, the OAuth
+  · [`bajutsu/serve/state.py`](../../bajutsu/serve/state) — the membership ranking, the OAuth
   callback, and the `org_of` seam this item changes.

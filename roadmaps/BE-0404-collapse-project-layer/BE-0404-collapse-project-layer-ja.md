@@ -18,7 +18,7 @@
 
 `bajutsu serve` の所有の単位は3階層の入れ子です。**org** が **project** を所有し、project は
 config ファイルを1つ束ねます。その config は1つ以上の
-[target](../../docs/ja/glossary.md#target-app-device) を宣言します。本項目は、この中間の階層を取り除き
+[target](../../docs/reference/glossary.md) を宣言します。本項目は、この中間の階層を取り除き
 ます。org が config を直接所有し、run は実行した target と自由文字列の **label** を持ちます。label は
 運用者が任意に付けられる値です。project レジストリと `projects` テーブル、およびその上に建てられた
 操作面は、すべて削除します。
@@ -60,7 +60,7 @@ project 追加フォームは Projects ビューにありますが、そのビ�
 残された1つの経路で project を登録しても、再起動を越えられません。データベース版のレジストリは
 active project をカラムではなく素の辞書に保持しています。その理由は docstring 自身が述べています。
 「active」は永続的な状態ではなく、セッションの概念として設計されました
-（[`bajutsu/serve/project_registry.py`](../../bajutsu/serve/project_registry.py)）。再起動後は
+（`bajutsu/serve/project_registry.py`）。再起動後は
 active project がふたたび `None` に解決されます。`POST /api/projects/<name>/run` は「アクティブな
 バインディングではない。先に切り替えよ」という `409` を返します。そして、その切り替えを行うピッカーは、
 その org には表示されません。[BE-0393](../BE-0393-per-org-config-memory/BE-0393-per-org-config-memory-ja.md) も、
@@ -204,7 +204,7 @@ run 統計ダッシュボードから切り出したものを、変更せずに�
 
 - `projects` テーブルと `runs.project_id` の外部キー、`ProjectRecord` 境界型、`Repository` の project
   メソッド群
-- [`bajutsu/serve/project_registry.py`](../../bajutsu/serve/project_registry.py) の全体。`ProjectRegistry`
+- `bajutsu/serve/project_registry.py` の全体。`ProjectRegistry`
   プロトコル、`SqlProjectRegistry`、`LocalProjectRegistry`、ディスク上の JSON ストア、`ServeState` の
   `project_registry` フィールド
 - `/api/projects` の各エンドポイント。一覧、登録、登録解除、project 単位の run トリガ、project 単位の
@@ -223,7 +223,7 @@ label も空のままです。実際には、`default` 以外のホスト型 org
 `bajutsu project` の各コマンドと `run --project` フラグは、非推奨として残さず削除します。非推奨期間を
 設けるということは、それらを提供するためにレジストリを生かしておくということです。そのコードこそ、本項目
 が消そうとしているものです。ただし `run --project X` は仕切りではありません。`_resolve_project_config`
-（[`bajutsu/cli/commands/run.py`](../../bajutsu/cli/commands/run.py)）がこれを
+（`bajutsu/cli/commands/run.py`）がこれを
 `run --config <X のソース>` に変換します。状態を持たず、切り替えも要りません。ヘルプはこれを、継続的
 インテグレーションや cron のステップが叩く headless なトリガと呼んでいます。したがって代替は、明示的な
 `run --config <その project のソース指定>` です。呼び出し側はこちらへ移す必要があります。`run --label`
@@ -291,19 +291,19 @@ active project をカラムに永続化し、web UI から project を作れる�
 
 ## 参考
 
-- [`bajutsu/serve/project_registry.py`](../../bajutsu/serve/project_registry.py)：本項目が削除する
+- `bajutsu/serve/project_registry.py`：本項目が削除する
   レジストリ
-- [`bajutsu/serve/operations/projects.py`](../../bajutsu/serve/operations/projects.py)：削除する
+- `bajutsu/serve/operations/projects.py`：削除する
   エンドポイント群
 - [`bajutsu/serve/operations/config.py`](../../bajutsu/serve/operations/config.py)：起動時の自動登録と
   `launch_project_identity`
 - [`bajutsu/serve/operations/dispatch.py`](../../bajutsu/serve/operations/dispatch.py)：target の検証と
   `project_id` の解決
-- [`bajutsu/serve/server/models.py`](../../bajutsu/serve/server/models.py)：`projects` と `runs` の
+- [`bajutsu/serve/server/models.py`](../../bajutsu/serve/server/models)：`projects` と `runs` の
   テーブル定義
-- [`bajutsu/report/manifest.py`](../../bajutsu/report/manifest.py)：target を記録していない manifest
-- [アーキテクチャ](../../docs/ja/architecture.md)、[設定](../../docs/ja/configuration.md)、
-  [レポート](../../docs/ja/reporting.md)、[用語集](../../docs/ja/glossary.md)
+- [`bajutsu/report/manifest.py`](../../bajutsu/common/report/manifest.py)：target を記録していない manifest
+- [アーキテクチャ](../../docs/internals/architecture.md)、[設定](../../docs/reference/config.md)、
+  [レポート](../../docs/reference/outputs.md)、[用語集](../../docs/reference/glossary.md)
 - [BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub-ja.md)：本項目が削除する project
   ハブ
 - [BE-0226](../BE-0226-cross-project-metrics-dashboard/BE-0226-cross-project-metrics-dashboard-ja.md)：本項目が軸を付け替える比較

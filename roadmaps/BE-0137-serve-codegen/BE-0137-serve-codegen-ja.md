@@ -94,5 +94,5 @@
 * [BE-0011：ローカル Web UI（`bajutsu serve`）](../BE-0011-local-web-ui-serve/BE-0011-local-web-ui-serve-ja.md)、
   [BE-0072：serve Web UI のレスポンシブ対応](../BE-0072-responsive-web-ui/BE-0072-responsive-web-ui-ja.md)
   （拡張する UI と、引き継ぐ小さい画面向けレイアウト）。
-* [codegen.md](../../docs/ja/codegen.md)。[CLAUDE.md](../../AGENTS.md)、[DESIGN §2](../../DESIGN.md)
+* [codegen.md](../../docs/guides/codegen.md)。[CLAUDE.md](../../AGENTS.md)、[DESIGN §2](../../docs/concepts.md)
   （codegen は構造的で AI を使わないので、この面も LLM を足さず、合否を計算しません）。

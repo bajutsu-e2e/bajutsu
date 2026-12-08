@@ -67,7 +67,7 @@ Anthropic のルールだけは、単純な追加では済みませんでした�
 - [`bajutsu/serve/launchagent.py`](../../bajutsu/serve/launchagent.py) は、すでに検証済みの `token` 変数から代入しているだけで、リテラル値ではありません。
 - gitleaks 自身の、エントロピーによるヒューリスティックである既定ルール `generic-api-key` は、Android の AVD デバイス名（`.github/workflows/android-e2e.yml`）、JS のメトリクスキーのリテラル（`bajutsu/templates/serve.metrics.mjs`）、TOTP のテストフィクスチャのシークレット（`tests/test_totp.py`、`tests/test_totp_step.py`）にも一致します。どれも API キーではありません。
 
-**E. ドキュメント。** [`docs/ai-development.md`](../../docs/ai-development.md)（および `docs/ja/` の対訳）に、この 2 層のガードを説明する節を追加します。[`SECURITY.md`](../../SECURITY.md)（および日本語版）にも、既存の API キーに関する注意点と並べて記載します。
+**E. ドキュメント。** [`docs/ai-development.md`](../../docs/contributing/README.md)（および `docs/ja/` の対訳）に、この 2 層のガードを説明する節を追加します。[`SECURITY.md`](../../SECURITY.md)（および日本語版）にも、既存の API キーに関する注意点と並べて記載します。
 
 ## 検討した代替案
 
@@ -93,4 +93,4 @@ Anthropic のルールだけは、単純な追加では済みませんでした�
 - [BE-0069 — Executable contributor guardrails](../BE-0069-executable-contributor-guardrails/BE-0069-executable-contributor-guardrails-ja.md)：本項目が継ぐ *Contributor workflow* の先例（文章の手順を自己修復するコマンドに変える）と、本項目が拡張する既存の `commit-msg` フックです。
 - [BE-0043 — Conflict-resistant file flow](../BE-0043-conflict-resistant-file-flow/BE-0043-conflict-resistant-file-flow-ja.md)：本項目の追跡対象の `.gitleaks.toml` 設定が、そもそも必要とせずに済ませている、クローンごとのローカル `git config` を自己修復するパターンです。
 - [`SECURITY.md`](../../SECURITY.md)、[`.env.example`](../../.env.example)：本項目が実行可能なチェックで裏付ける、既存の文章のみのシークレット取り扱い指針です。
-- [`docs/ai-development.md`](../../docs/ai-development.md)：並行開発ガイドです。仕組みは「コミット前にシークレットをブロックする」節を参照してください。
+- [`docs/ai-development.md`](../../docs/contributing/README.md)：並行開発ガイドです。仕組みは「コミット前にシークレットをブロックする」節を参照してください。

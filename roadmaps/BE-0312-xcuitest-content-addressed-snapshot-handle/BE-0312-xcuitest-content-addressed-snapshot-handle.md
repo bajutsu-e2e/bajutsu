@@ -67,7 +67,7 @@ issues one `GET /elements` (through `_resolve_handle`) followed by one `POST /ta
 actuation. A redundant `GET /elements` moves it.
 
 The redundant read comes from the transport-retry seam. `_is_retry_eligible` in
-[`bajutsu/drivers/xcuitest.py`](../../bajutsu/drivers/xcuitest.py) returns true for every `GET`
+[`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest) returns true for every `GET`
 (`return not delivered or method == "GET"`). A read is idempotent, and BE-0207 added the seam to
 smooth a sub-second transport blip. When a `GET /elements` looks like it timed out on the client,
 `_with_retry` re-sends it.
@@ -208,14 +208,14 @@ the condition under which a handle is still stale: its element left the screen o
 The Python side of the same channel narrates the old model too, and it must move with the code.
 Cross-file drift is what BE-0113 forbids:
 
-- The module docstring of [`bajutsu/drivers/xcuitest.py`](../../bajutsu/drivers/xcuitest.py) calls
+- The module docstring of [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest) calls
   the handle a "per-snapshot handle" that "can go stale when the screen re-snapshots between resolve
   and actuate".
-- [`bajutsu/drivers/xcuitest_live.py`](../../bajutsu/drivers/xcuitest_live.py) twice calls the
+- [`bajutsu/drivers/xcuitest_live.py`](../../bajutsu/common/drivers/xcuitest_live) twice calls the
   WebDriver element id the "per-snapshot handle" of the runner.
 
 Realign all three to the identity-derived model, which is stable across a re-snapshot of an unchanged
-screen. Update [`DESIGN.md`](../../DESIGN.md) and [`docs/architecture.md`](../../docs/architecture.md)
+screen. Update [`DESIGN.md`](../../docs/concepts.md) and [`docs/architecture.md`](../../docs/internals/architecture.md)
 if either describes the handle staleness semantics of the runner, so the prose account matches the
 behavior.
 
@@ -309,6 +309,6 @@ for the same reason.
   `refreshSnapshot` and `lookup` — the sole surface this item changes.
 - [`BajutsuKit/Sources/BajutsuRunner/Router.swift`](../../BajutsuKit/Sources/BajutsuRunner/Router.swift):
   the three-way branch over `lookup`'s result that this item keeps unchanged.
-- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/drivers/xcuitest.py): `_resolve_handle`, `_actuate`,
+- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest): `_resolve_handle`, `_actuate`,
   and `_is_retry_eligible` — the resolve/actuate seam and the idempotent-read retry whose interaction
   produces the stale handle.

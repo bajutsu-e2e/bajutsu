@@ -19,13 +19,13 @@ This item drives Flutter apps with the **existing XCUITest / adb backends unchan
 
 Flutter renders its own pixels through Skia / Impeller, but neither native backend reads pixels. XCUITest reads the XCTest automation snapshot, and adb reads the UI Automator tree. Flutter already bridges its own semantics tree into both.
 
-A Flutter widget that sets `SemanticsProperties.identifier` thus surfaces as a resolvable element on both [backends](../../docs/glossary.md#driver-backend-actuator-platform) with no new code.
+A Flutter widget that sets `SemanticsProperties.identifier` thus surfaces as a resolvable element on both [backends](../../docs/reference/glossary.md) with no new code.
 
 The item ships three deliverables: the id convention, an example app, and the on-device verification that the surfacing actually holds. It does not ship a new actuator.
 
 ## Motivation
 
-The native iOS ([XCUITest](../../docs/drivers.md#xcuitest-ios)) and Android ([adb](../../docs/drivers.md#adb-android)) backends resolve [selectors](../../docs/glossary.md#scenario-authoring) by reading an accessibility tree. They never analyze rendered pixels, and this holds for a Flutter app as for a native one.
+The native iOS ([XCUITest](../../docs/internals/drivers.md)) and Android ([adb](../../docs/internals/drivers.md#adb-android)) backends resolve [selectors](../../docs/reference/glossary.md) by reading an accessibility tree. They never analyze rendered pixels, and this holds for a Flutter app as for a native one.
 
 The two backends then actuate differently:
 
@@ -102,7 +102,7 @@ Flutter 3.19 (February 2024) is the stated minimum, because `identifier` surfaci
 
 ### Phasing — the last remaining platform
 
-iOS ([XCUITest](../BE-0290-xcuitest-default-ios-backend/BE-0290-xcuitest-default-ios-backend.md)), [Android](../BE-0007-android-backend/BE-0007-android-backend.md) (adb), and [Web](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md) (Playwright) have all landed and been validated on a device or on the gate. This item no longer waits on a predecessor landing. Flutter is the one remaining platform on the reach axis (see [docs/vision.md §1](../../docs/vision.md#1-reach--more-platforms-and-surfaces)).
+iOS ([XCUITest](../BE-0290-xcuitest-default-ios-backend/BE-0290-xcuitest-default-ios-backend.md)), [Android](../BE-0007-android-backend/BE-0007-android-backend.md) (adb), and [Web](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md) (Playwright) have all landed and been validated on a device or on the gate. This item no longer waits on a predecessor landing. Flutter is the one remaining platform on the reach axis (see [docs/vision.md §1](../../docs/concepts.md)).
 
 The remaining scope is this item's own: a demo, a convention, and the on-device verification above. That is a fraction of a new backend, and it is not a framework-specific bridge.
 
@@ -133,8 +133,8 @@ Log:
 
 ## References
 
-[DESIGN](../../DESIGN.md), `bajutsu/drivers/`, `bajutsu/backends.py`,
-[drivers.md](../../docs/drivers.md), [vision.md](../../docs/vision.md),
+[DESIGN](../../docs/concepts.md), `bajutsu/drivers/`, `bajutsu/backends.py`,
+[drivers.md](../../docs/internals/drivers.md), [vision.md](../../docs/concepts.md),
 [BE-0290 — Make XCUITest the default iOS backend](../BE-0290-xcuitest-default-ios-backend/BE-0290-xcuitest-default-ios-backend.md),
 [BE-0037 — WebView / hybrid support](../BE-0037-webview-hybrid-support/BE-0037-webview-hybrid-support.md),
 [BE-0007 — Android backend](../BE-0007-android-backend/BE-0007-android-backend.md),

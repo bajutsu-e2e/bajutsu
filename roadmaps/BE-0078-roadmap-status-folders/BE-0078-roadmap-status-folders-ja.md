@@ -77,7 +77,7 @@
 - 9 つの実装中項目の組（`状態` の値、両言語）
 - [`tests/test_roadmap_format.py`](../../tests/test_roadmap_format.py) の `STATUS_PAIR`
 - [`scripts/build_roadmap_index.py`](../../scripts/build_roadmap_index.py) の `status_display` 写像。索引はすでに中間の状態を「In progress」/「実装中」と表示しているので、変わるのは生のキーです。
-- 状態の集合を列挙している散文（[`CLAUDE.md`](../../AGENTS.md)、[`docs/ai-development.md`](../../docs/ai-development.md)、両言語の README 索引ページ）
+- 状態の集合を列挙している散文（[`CLAUDE.md`](../../AGENTS.md)、[`docs/ai-development.md`](../../docs/contributing/README.md)、両言語の README 索引ページ）
 
 ### `状態` を唯一の根拠とし、`トラック` を退役させる
 
@@ -125,7 +125,7 @@
 
 ### 触れるスクリプトとテスト
 
-- [`scripts/promote_roadmap_items.py`](../../scripts/promote_roadmap_items.py)：`CATEGORIES` を 4 つに増やし、`expected_category(status)` が 4 分岐の写像を返します。スクリプトの仕事は変わりません（各項目のフォルダを `状態` に合わせて整える）。行き先が 4 つになるだけです。ゲートの対となる `tests/test_promote_roadmap_items.py` も追従します。
+- `scripts/promote_roadmap_items.py`：`CATEGORIES` を 4 つに増やし、`expected_category(status)` が 4 分岐の写像を返します。スクリプトの仕事は変わりません（各項目のフォルダを `状態` に合わせて整える）。行き先が 4 つになるだけです。ゲートの対となる `tests/test_promote_roadmap_items.py` も追従します。
 - [`scripts/build_roadmap_index.py`](../../scripts/build_roadmap_index.py)：`CATEGORIES` を 4 つに増やし、`status_display` のキーを改称し、`SECTIONS` を区分でキーし直し、`トラック` の解釈を除きます（代替案では転用します）。ゲートの対となる `tests/test_roadmap_index.py` も追従します。
 - [`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py)：既存 ID を全フォルダにわたって数えるよう、`CATEGORIES` を 4 つにします。`PLACEHOLDER_CATEGORY` は `proposals` のままです。新規項目は、常にまず生きた提案だからです。
 - [`tests/test_roadmap_format.py`](../../tests/test_roadmap_format.py)：`CATEGORIES` を 4 つにし、`STATUS_PAIR` の中間の対を改称し、`トラック` を必須フィールド集合とフィールド順から外します（推奨設計）。
@@ -154,8 +154,8 @@
 
 - [`CLAUDE.md`](../../AGENTS.md)：本項目が改める、ロードマップの状態とフォルダの規則です。
 - [`roadmaps/README.md`](../README-ja.md)：4 つになる 2 フォルダモデルの、散文による説明です。
-- [`docs/ai-development.md`](../../docs/ai-development.md)：コントリビュータガイドの「状態 → トラック」表と、「ディレクトリを移す」ライフサイクルの散文です。どちらも本項目が更新します。
-- [`scripts/build_roadmap_index.py`](../../scripts/build_roadmap_index.py)、[`scripts/promote_roadmap_items.py`](../../scripts/promote_roadmap_items.py)、[`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py)：2 フォルダ前提をハードコードしている 3 つのスクリプトと、それを守る `tests/test_roadmap_format.py` / `tests/test_roadmap_index.py` / `tests/test_promote_roadmap_items.py` です。
+- [`docs/ai-development.md`](../../docs/contributing/README.md)：コントリビュータガイドの「状態 → トラック」表と、「ディレクトリを移す」ライフサイクルの散文です。どちらも本項目が更新します。
+- [`scripts/build_roadmap_index.py`](../../scripts/build_roadmap_index.py)、`scripts/promote_roadmap_items.py`、[`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py)：2 フォルダ前提をハードコードしている 3 つのスクリプトと、それを守る `tests/test_roadmap_format.py` / `tests/test_roadmap_index.py` / `tests/test_promote_roadmap_items.py` です。
 - [BE-0074：BE 項目テンプレートの標準化](../BE-0074-be-template-standardization/BE-0074-be-template-standardization-ja.md)：本項目が改める `状態` の語彙とメタデータの形（`トラック` を含む）を固定した項目です。
 - [BE-0043：衝突に強いファイルフロー](../BE-0043-conflict-resistant-file-flow/BE-0043-conflict-resistant-file-flow-ja.md)、[BE-0061：衝突しない BE-ID 採番](../BE-0061-be-id-allocation-hardening/BE-0061-be-id-allocation-hardening-ja.md)：「構造に不変条件を担わせる」やり方を、本項目が継ぐコントリビューターワークフローの兄弟項目です。
 - [BE-0069：実行可能なコントリビュータガードレール](../BE-0069-executable-contributor-guardrails/BE-0069-executable-contributor-guardrails-ja.md)：移動後の古い `proposals/…` パスを捕まえる、随意のロードマップリンク検査が収まる先です。

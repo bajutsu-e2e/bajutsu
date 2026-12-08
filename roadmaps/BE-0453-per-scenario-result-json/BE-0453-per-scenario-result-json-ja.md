@@ -112,4 +112,4 @@ JSONのキーをマスクする設定）は適用しません。適用すると�
 
 - [BE-0370 — キャンセルされた run を正常に終了させる](../BE-0370-graceful-run-cancel/BE-0370-graceful-run-cancel-ja.md)
 - [BE-0415 — シナリオ単位のドライバー呼び出しトレース](../BE-0415-driver-call-trace-per-scenario/BE-0415-driver-call-trace-per-scenario-ja.md)
-- [`docs/ja/reporting.md`](../../docs/ja/reporting.md)
+- [`docs/ja/reporting.md`](../../docs/reference/outputs.md)

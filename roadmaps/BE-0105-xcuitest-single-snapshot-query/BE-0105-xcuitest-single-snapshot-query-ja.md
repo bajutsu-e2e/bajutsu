@@ -143,6 +143,6 @@ BE-0019 の保証（Python 側での解決、ハンドルで正にその要素�
 ## 参考
 
 [BE-0019 — XCUITest backend](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend-ja.md)、
-[DESIGN §4](../../DESIGN.md)、`bajutsu/drivers/xcuitest.py`、
+[DESIGN §4](../../docs/concepts.md)、`bajutsu/drivers/xcuitest.py`、
 `BajutsuKit/Sources/BajutsuRunner/SnapshotStore.swift`、
 `BajutsuKit/Sources/BajutsuRunner/ElementProviding.swift`

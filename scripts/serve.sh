@@ -14,8 +14,7 @@
 # a local file) fall back to the iOS backend: serve's historical iOS-first default.
 #
 # On macOS it also stages the wheel-bundled XCUITest Simulator runner (BE-0292) when a source
-# checkout ships none or has drifted from it
-# (docs/specs/xcuitest-bundled-runner-auto-refresh.md), so a serve-launched XCUITest run resolves to
+# checkout ships none or has drifted from it, so a serve-launched XCUITest run resolves to
 # a current one with no per-target `testRunner`. This runs only when the serve actually drives the
 # XCUITest backend (the no-config iOS default, or a config with an iOS target) — a web-only serve
 # stays free of the toolchain build. Set BAJUTSU_SKIP_RUNNER_BUNDLE=1 to skip it regardless.
@@ -93,8 +92,7 @@ PY
 }
 
 # Stage the bundled XCUITest Simulator runner so `make serve` on a Mac makes XCUITest work out of
-# the box (BE-0292), and keeps working as BajutsuKit's own source changes
-# (docs/specs/xcuitest-bundled-runner-auto-refresh.md). Delegates the staleness check and rebuild to
+# the box (BE-0292), and keeps working as BajutsuKit's own source changes. Delegates the staleness check and rebuild to
 # `ensure_bundled_runner_fresh` — the same function every other xcuitest entry point calls through
 # `_resolve_runner` — so the algorithm lives in one place instead of a second, bash copy that could
 # drift from it. That function itself no-ops on a wheel install (no BajutsuKit source to compare

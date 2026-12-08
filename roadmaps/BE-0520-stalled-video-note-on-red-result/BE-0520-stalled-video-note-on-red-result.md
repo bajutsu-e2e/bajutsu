@@ -132,7 +132,7 @@ The units of work below are Mutually Exclusive and Collectively Exhaustive (MECE
    - A passing scenario with the signal standing carries none.
    - A red scenario with no signal carries none.
    - The fields `ok` and `failure` stay byte-identical with and without the note.
-3. **Docs**. Update [`docs/run-loop.md`](../../docs/run-loop.md) and its `docs/ja/` mirror. That
+3. **Docs**. Update [`docs/run-loop.md`](../../docs/internals/run-pipeline.md) and its `docs/ja/` mirror. That
    page now presents the stall signal as an input to the respawn retry alone. The update adds the
    note on a red result. Per the BE-0113 norm, it lands in the same change as unit 1.
 
@@ -153,7 +153,7 @@ The units of work below are Mutually Exclusive and Collectively Exhaustive (MECE
   `device_replacement_supported` past `booted`, which would route the request through the pool. Each
   route needs its own item, and a quarantine proposal could return once one of them lands.
 - **Run the red scenario again on a replacement device**. This would turn red into green on an
-  infrastructure signal. The determinism directive in [`DESIGN.md`](../../DESIGN.md) rules that
+  infrastructure signal. The determinism directive in [`DESIGN.md`](../../docs/concepts.md) rules that
   out. A second run would also hide a flaky app at the point where the tool should expose one.
 - **Raise the wait timeout so a slow device still passes**. A 20-second wait already covers a
   sub-second transition with room to spare. A longer wait buys silence, not information. It would

@@ -25,7 +25,7 @@ Bajutsu の継続的インテグレーション（CI）のジョブのうち 2 �
 で、実装は `LeaseHolder.invalidate()` です。
 
 この破棄は、iOS バックエンドでは runner まで届いていません。破棄が呼ぶのは
-[ドライバ](../../docs/ja/glossary.md#driver-backend-actuator-platform)の `close()` です。XCUITest の
+[ドライバ](../../docs/reference/glossary.md)の `close()` です。XCUITest の
 ドライバは `close()` を持ちません。runner をホストする `xcodebuild` のプロセスは動き続け、XCTest は
 そのプロセスの中で runner を再起動し続けます。次のテストは、同じシミュレータの上に 2 つ目の runner
 を起動します。自動操作セッションは 1 デバイスに 1 つしか存在できないため、2 つの runner は互いからセ

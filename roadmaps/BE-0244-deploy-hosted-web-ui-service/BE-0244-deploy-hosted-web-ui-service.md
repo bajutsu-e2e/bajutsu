@@ -49,7 +49,7 @@ The split mirrors how [BE-0106](../BE-0106-post-completion-worker-model/BE-0106-
 (hosted config-source restriction) were already carved off the BE-0015 umbrella as their own
 numbered items.
 
-Related: [architecture](../../docs/architecture.md) · [ci](../../docs/ci.md) · the self-hosting
+Related: [architecture](../../docs/internals/architecture.md) · [ci](../../docs/contributing/gate-and-ci.md) · the self-hosting
 counterpart [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md).
 
 ## Motivation
@@ -168,8 +168,8 @@ Each numbered unit is independently shippable. *Progress* below mirrors the unit
 
 ## References
 
-`bajutsu/serve/`, [ci](../../docs/ci.md), [architecture](../../docs/architecture.md),
-[reporting](../../docs/reporting.md), [cli](../../docs/cli.md#serve), the design-and-software item
+`bajutsu/serve/`, [ci](../../docs/contributing/gate-and-ci.md), [architecture](../../docs/internals/architecture.md),
+[reporting](../../docs/reference/outputs.md), [cli](../../docs/reference/cli.md#serve), the design-and-software item
 [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md), the self-hosting
 counterpart [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md), and
 [BE-0055](../BE-0055-operational-logging/BE-0055-operational-logging.md) for the operational logging

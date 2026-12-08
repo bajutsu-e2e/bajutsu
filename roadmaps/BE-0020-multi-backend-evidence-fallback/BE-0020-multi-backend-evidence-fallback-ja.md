@@ -159,7 +159,7 @@ lease ごとに、provider の `Collector` を**既存の `lz.collector` スロ�
 
 ## 参考
 
-- ドキュメント：[drivers.md](../../docs/ja/drivers.md)（「まだ配線されていない」の記述）、[evidence.md](../../docs/ja/evidence.md)、[DESIGN §9](../../DESIGN.md)。
+- ドキュメント：[drivers.md](../../docs/internals/drivers.md)（「まだ配線されていない」の記述）、[evidence.md](../../docs/guides/evidence.md)、[DESIGN §9](../../docs/concepts.md)。
 - `bajutsu/backends.py`：`select_actuator`、`resolve_actuators`、`capabilities_for`。
 - `bajutsu/drivers/base.py`：`Capability`、`Driver`、`resolve_unique`。
 - `bajutsu/capability_preflight.py`：idb の `network` の注記。

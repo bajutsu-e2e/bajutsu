@@ -83,7 +83,7 @@ runner-build:
 # The runner is the exception: `runner-build-device` signs from the per-user signing file instead
 # (BE-0456), because its bundle identifiers must belong to the signing team too.
 # The Simulator recipes above are untouched — device signing is turned on only here, via command-line
-# build settings, so `make check` and the Simulator lanes stay unsigned. See docs/ios-device-cloud.md
+# build settings, so `make check` and the Simulator lanes stay unsigned. See docs/guides/device-cloud.md
 # and demos/showcase/devicefarm/showcase.devicefarm.ios.config.yaml.
 SWIFTUI_EXPORT         := $(SWIFTUI)/build/export-device
 RUNNER_DD_DEVICE       := $(RUNNER)/build/dd-device
@@ -123,7 +123,7 @@ swiftui-ipa-device: swiftui-archive-device
 # Farm runbook packages, since the .xctestrun's __TESTROOT__ points beside the built products.
 runner-build-device:
 	@if [ -n "$(DEVELOPMENT_TEAM)" ] && [ -z "$(SIGNING)" ]; then \
-		echo "note: DEVELOPMENT_TEAM does not sign the runner; it reads the signing file (docs/ios-device-cloud.md)"; \
+		echo "note: DEVELOPMENT_TEAM does not sign the runner; it reads the signing file (docs/guides/device-cloud.md)"; \
 	fi
 	rm -rf $(RUNNER_DEVICE_PRODUCTS)
 	cd $(ROOT) && uv run bajutsu runner build --device --out $(RUNNER_DEVICE_PRODUCTS) $(if $(SIGNING),--signing $(SIGNING))
@@ -186,7 +186,7 @@ swiftui-ipa-simulator: swiftui-build
 # has no lane of its own yet. With both devices already up, run it directly — `bajutsu run
 # --scenario demos/showcase/scenarios/cross_platform_search.yaml --config demos/showcase/
 # showcase.config.yaml` (self-declaring `targets`, so no `--target` is needed) — and see `bajutsu
-# run --help` / docs/cli.md for how to point each declared target's own actuator at its own device
+# run --help` / docs/reference/cli.md for how to point each declared target's own actuator at its own device
 # when more than "whatever's already booted / the sole attached adb device" is needed.
 # Prereqs: a booted simulator, `make runner-build`.
 # Extracts the UDID from the parenthesized group immediately before "(Booted)" rather than the
@@ -544,7 +544,7 @@ e2e-savepassword-native: swiftui-build runner-build
 # ---- Flutter (BE-0008) ----------------------------------------------------------------------------
 # The Flutter twin (demos/showcase/flutter), one Dart codebase built for both platforms. It adds no
 # backend: `Semantics(identifier: …)` surfaces into the OS accessibility tree the native backends
-# already read, so the shared scenarios drive it through XCUITest / adb unchanged (docs/drivers.md).
+# already read, so the shared scenarios drive it through XCUITest / adb unchanged (docs/internals/drivers.md).
 # `--dart-define=ACCESSIBLE` is the a11y/noax switch (the analog of the iOS ACCESSIBLE condition).
 # Flutter must be on PATH. NOT part of `make check` — these need a Simulator / emulator.
 flutter-build:
@@ -555,7 +555,7 @@ flutter-android-noax-build:
 	cd $(FLUTTER) && flutter build apk --debug --flavor noax --dart-define=ACCESSIBLE=false
 
 # The shared id-based scenarios against the Flutter app. iOS resolves to XCUITest; `--exclude`
-# drops what a Flutter target does not serve (see docs/drivers.md "Flutter" out-of-scope): `network`
+# drops what a Flutter target does not serve (see docs/internals/drivers.md "Flutter" out-of-scope): `network`
 # (Dart HTTP bypasses the native interceptors, so capture / mocks see nothing), the AI-path
 # `systemalert`, `alert` (scenarios/alert.yaml — no Flutter Log screen has a native-alert affordance
 # yet), `visual` (scenarios/visual.yaml, which needs the `--baselines` directory `vrt` supplies), and
@@ -563,7 +563,7 @@ flutter-android-noax-build:
 # "Permissions" screen, which Flutter has no counterpart for). `textselection` (scenarios/paste.yaml
 # and text_editing.yaml) drops the scenarios that `copy`: the iOS driver copies through UIKit's edit
 # menu, and Flutter's own text-selection toolbar closes after "Select All" with no "Copy" item to tap
-# (BE-0493; docs/drivers.md "Flutter"). `android` drops the scenarios that only
+# (BE-0493; docs/internals/drivers.md "Flutter"). `android` drops the scenarios that only
 # an Android target can run.
 # Prereqs: a booted Simulator, `make runner-build`; an attached emulator for Android.
 run-flutter: flutter-build runner-build
@@ -573,7 +573,7 @@ run-flutter: flutter-build runner-build
 # The same on-device set the native Compose lane runs (demos/showcase/android/Makefile), minus three
 # files. device.yaml's device-control clipboard round-trip and text_selection_android's sentinel /
 # clipboard read-back both go through the in-app BajutsuAndroid receiver, which the plugin-free
-# Flutter app does not link (docs/drivers.md "Flutter" out-of-scope).
+# Flutter app does not link (docs/internals/drivers.md "Flutter" out-of-scope).
 # text_entry_android's non-ASCII text needs ACTION_SET_TEXT, which no one has checked on a Flutter
 # field, so it joins this set only once this lane has run it. `adb root`
 # enables the `sendevent` path the gestures double-tap and multi-touch use, exactly as the native

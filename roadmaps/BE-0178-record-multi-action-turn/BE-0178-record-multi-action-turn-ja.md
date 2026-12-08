@@ -167,7 +167,7 @@ Claude Code バックエンド（`bajutsu/ai/claude_code.py`）は、並列ツ�
 
 ## 参考
 
-[DESIGN §6.5](../../DESIGN.md)、`bajutsu/record.py`（record ループ、`_execute_with_recovery`、
+[DESIGN §6.5](../../docs/concepts.md)、`bajutsu/record.py`（record ループ、`_execute_with_recovery`、
 `_settle_step`、`_screenshot_bytes`）、`bajutsu/agent.py`（`Observation` / `Proposal` / `Agent`
 プロトコル）、`bajutsu/claude_agent.py`（`next_action`、`proposal_from_call`、`_to_proposal`、
 `SYSTEM_PROMPT`、`TOOLS`）、`bajutsu/ai/base.py`（`MessageResponse.content` / `first_tool_use`）、

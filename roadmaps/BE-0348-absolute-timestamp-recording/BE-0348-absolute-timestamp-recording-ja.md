@@ -16,7 +16,7 @@
 
 ## はじめに
 
-[BE-0346](../BE-0346-video-timing-sync/BE-0346-video-timing-sync-ja.md)は、シナリオの動画[インターバル](../../docs/ja/glossary.md#証跡-capturepolicy-trace-triage)ごとに、確認済みの開始時刻（`Interval.true_start`）を持たせました。そのうえで、各ステップと通信ログのレポート用タイムスタンプを、この時刻に紐づけました。紐づけには、一度だけ、プロセス内で`time.monotonic()`をもとに解決した1つのオフセットを使います。
+[BE-0346](../BE-0346-video-timing-sync/BE-0346-video-timing-sync-ja.md)は、シナリオの動画[インターバル](../../docs/reference/glossary.md)ごとに、確認済みの開始時刻（`Interval.true_start`）を持たせました。そのうえで、各ステップと通信ログのレポート用タイムスタンプを、この時刻に紐づけました。紐づけには、一度だけ、プロセス内で`time.monotonic()`をもとに解決した1つのオフセットを使います。
 
 本項目は、このアンカリングの仕組み自体は維持します。変えるのは、実行時に何を記録するかです。現状では、シナリオの実行中に、すでに相対値である「動画開始からの経過秒数」を`StepOutcome.started_at`や`network.json`の`startedAt`へ焼き込んでいます。これをやめ、すべてのイベントが、実際に起きた絶対的な壁時計時刻を記録します。レポートの動画シークバーに必要な相対オフセットは、それらの絶対値から、描画時に一度だけ計算します。
 
@@ -107,7 +107,7 @@ within 5.0s; step/network timestamps stay uncorrected for this scenario's video
 - [BE-0346 — ステップと通信ログのタイムスタンプを、動画の確認済み開始時刻に合わせる](../BE-0346-video-timing-sync/BE-0346-video-timing-sync-ja.md) —
   本項目が基盤とし、保存形式を改訂する対象となる確認/アンカーの仕組みです。置き換えるのではなく、
   その上に築きます。
-- [`docs/evidence.md`](../../docs/evidence.md) — 本項目が壁時計アンカーと設定可能なタイムアウトで
+- [`docs/evidence.md`](../../docs/guides/evidence.md) — 本項目が壁時計アンカーと設定可能なタイムアウトで
   拡張する、確認済み開始時刻の節を持つ証跡サブシステムです。
-- [`docs/reporting.md`](../../docs/reporting.md) — 本項目の絶対タイムスタンプが最終的に役立つ
+- [`docs/reporting.md`](../../docs/reference/outputs.md) — 本項目の絶対タイムスタンプが最終的に役立つ
   レポート機能です。シナリオのステップと通信ログが埋めるマニフェストのフィールドを記載しています。
