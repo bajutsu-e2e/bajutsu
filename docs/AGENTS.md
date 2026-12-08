@@ -49,11 +49,13 @@ instead. `make lint-docs` enforces every rule marked **(gate)**.
   for a procedure and a bullet list for rules. Keep a paragraph to three sentences.
 - **Open with a summary (gate).** Every page starts with one `#` title and one paragraph that says
   what the page covers. `make repo-map` prints that paragraph as the index entry.
-- **Name the source (gate).** A reference or internals page puts a `Source:` line under the
-  summary, naming the implementing paths in backticks. Every repository path a page writes in
-  backticks must exist.
-- **Cite the origin.** Link each claim about behavior to the code or page that owns it, at file
-  level. Never cite line numbers, and never link into `roadmaps/`.
+- **Cite the origin.** Back every explanation and claim with a source: a link to the code or to
+  another page that owns it, so a reader can reach the original. Link at file level, never to a line
+  number, and never into `roadmaps/`. Cite a claim you could not check against the code as unverified,
+  or drop it. When you add citations across many pages, split the pages among sub-agents.
+- **Close with References (gate).** A reference or internals page ends with a `## References`
+  section: a bullet list with one link per source, as the last section. That list does not count
+  toward the 250-line limit. Every repository path a page writes in backticks must exist.
 - **Every folder has an index (gate).** A `docs/` folder with pages holds a `README.md` that links
   each sibling page and each subfolder `README.md`.
 - **Links resolve (gate).** A relative link points at an existing file.
@@ -62,8 +64,10 @@ instead. `make lint-docs` enforces every rule marked **(gate)**.
 - **Yes and no cells use emoji.** A table cell that answers yes or no holds ✅ or ❌ with an optional
   note after it, such as "❌ no keychain". Never repeat the words yes and no down a column. Put a legend line just above every table that
   uses a mark, such as "✅ required, ❌ optional." **(gate)**
-- **Acronyms.** Write a well-known acronym bare (API, HTTP, GPS, CLI). Expand any other acronym on
-  first use in the file. `ignore_acronyms` in `tools/textlint/.textlintrc.json` lists the bare ones.
+- **Acronyms.** Write a well-known acronym bare and never explain it (API, HTTP, GPS, CLI). Expand
+  any other acronym on first use in the file. `ignore_acronyms` in `tools/textlint/.textlintrc.json`
+  lists the bare ones. When you change the rule or that list, update the skills and the linter
+  config together, and rewrite every page the change affects.
 - **English only.** Use plain terms, and link the first use of a term to
   [`reference/glossary.md`](reference/glossary.md) instead of redefining it.
 

@@ -2,8 +2,6 @@
 
 This page describes the control plane behind `bajutsu serve` and `bajutsu worker`. It covers the process model, the HTTP API, and the job queue. It also covers routing, the lease broker, storage, and auth. It ends with how a worker runs a job through the same runner as `bajutsu run`. For setup steps see [self-hosting](../guides/self-hosting/server.md).
 
-Source: [`bajutsu/serve/`](../../bajutsu/serve), [`bajutsu/serve/routes/`](../../bajutsu/serve/routes). Also [`bajutsu/serve/operations/`](../../bajutsu/serve/operations). Also [`bajutsu/serve/server/`](../../bajutsu/serve/server). Also [`bajutsu/serve/cli/serve.py`](../../bajutsu/serve/cli/serve.py). Also [`bajutsu/serve/cli/worker.py`](../../bajutsu/serve/cli/worker.py). Also [`bajutsu/serve/capabilities.py`](../../bajutsu/serve/capabilities.py). Also [`bajutsu/common/runner/device_provider/lease_command.py`](../../bajutsu/common/runner/device_provider/lease_command.py). Also [`bajutsu/serve/gate.py`](../../bajutsu/serve/gate.py), [`bajutsu/serve/authz.py`](../../bajutsu/serve/authz.py). Also [`bajutsu/serve/jobs.py`](../../bajutsu/serve/jobs.py), [`bajutsu/serve/state/`](../../bajutsu/serve/state/). Also [`bajutsu/run/internal.py`](../../bajutsu/run/internal.py).
-
 ## Process model
 
 | Process | Command | Role |
@@ -136,3 +134,19 @@ The server never calls a driver. A worker runs the same code path as `bajutsu ru
 6. The worker posts the result to `/api/worker/result`. A 409 reply to `heartbeat_job` stops the run ([`operations/worker.py`](../../bajutsu/serve/operations/worker.py)).
 
 `record` and `crawl` jobs use [`worker_relay.py`](../../bajutsu/serve/cli/worker_relay.py). `ArtifactStreamer` streams artifacts while the job runs. `HandoffRelay` carries human prompts to the UI and back.
+
+## References
+
+- [`bajutsu/serve/`](../../bajutsu/serve)
+- [`bajutsu/serve/routes/`](../../bajutsu/serve/routes)
+- [`bajutsu/serve/operations/`](../../bajutsu/serve/operations)
+- [`bajutsu/serve/server/`](../../bajutsu/serve/server)
+- [`bajutsu/serve/cli/serve.py`](../../bajutsu/serve/cli/serve.py)
+- [`bajutsu/serve/cli/worker.py`](../../bajutsu/serve/cli/worker.py)
+- [`bajutsu/serve/capabilities.py`](../../bajutsu/serve/capabilities.py)
+- [`bajutsu/common/runner/device_provider/lease_command.py`](../../bajutsu/common/runner/device_provider/lease_command.py)
+- [`bajutsu/serve/gate.py`](../../bajutsu/serve/gate.py)
+- [`bajutsu/serve/authz.py`](../../bajutsu/serve/authz.py)
+- [`bajutsu/serve/jobs.py`](../../bajutsu/serve/jobs.py)
+- [`bajutsu/serve/state/`](../../bajutsu/serve/state/)
+- [`bajutsu/run/internal.py`](../../bajutsu/run/internal.py)

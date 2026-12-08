@@ -2,9 +2,6 @@
 
 A backend, also called an actuator, drives each platform through one driver interface. This page lists the backends and the operating system each needs. It also explains capability preflight and how iOS and Android behave differently. The capability matrix lives in [capabilities](generated/capabilities.md).
 
-Source: [`bajutsu/common/backends.py`](../../bajutsu/common/backends.py), [`bajutsu/common/capability/`](../../bajutsu/common/capability/), [`bajutsu/common/drivers/`](../../bajutsu/common/drivers/).
-Also [`capability_preflight.py`](../../bajutsu/common/capability/capability_preflight.py), [`settings_support.py`](../../bajutsu/common/capability/settings_support.py), [`worker_capability.py`](../../bajutsu/common/capability/worker_capability.py).
-
 ## Backends
 
 | Platform | Backend | Drives | Machine OS | Available when |
@@ -78,3 +75,12 @@ The capability matrix lists what each backend can do. These differences affect h
 | Device state | `clearKeychain` and a status bar override | No keychain; the status bar uses System UI demo mode |
 
 A web target reads ids from `data-testid` by default. `driver.idAttributes` lists other attributes to try in order ([`playwright`](../../bajutsu/common/drivers/playwright/)).
+
+## References
+
+- [`bajutsu/common/backends.py`](../../bajutsu/common/backends.py)
+- [`bajutsu/common/capability/`](../../bajutsu/common/capability/)
+- [`bajutsu/common/drivers/`](../../bajutsu/common/drivers/)
+- [`capability_preflight.py`](../../bajutsu/common/capability/capability_preflight.py)
+- [`settings_support.py`](../../bajutsu/common/capability/settings_support.py)
+- [`worker_capability.py`](../../bajutsu/common/capability/worker_capability.py)

@@ -5,8 +5,6 @@ The key, type, and default tables are in the [generated config schema](generated
 This page covers the behavior those tables cannot state.
 Every per-app difference lives under `targets.<name>`, as [concepts.md](../concepts.md) says.
 
-Source: [`bajutsu/common/config/`](../../bajutsu/common/config/), [`bajutsu/common/config/schema/`](../../bajutsu/common/config/schema/), [`bajutsu/common/config_source/`](../../bajutsu/common/config_source/). Also [`bajutsu/common/devices/version.py`](../../bajutsu/common/devices/version.py), [`bajutsu/common/devices/runs.py`](../../bajutsu/common/devices/runs.py). Also [`bajutsu/common/doctor/`](../../bajutsu/common/doctor/), [`bajutsu/run/notify/`](../../bajutsu/run/notify/), [`bajutsu/common/agents/ai_config.py`](../../bajutsu/common/agents/ai_config.py). Also [`bajutsu.config.yaml`](../../bajutsu.config.yaml), [`demos/showcase/showcase.config.yaml`](../../demos/showcase/showcase.config.yaml).
-
 ## File discovery and sources
 
 - `--config` defaults to `bajutsu.config.yaml` in the working directory ([`_shared.py`](../../bajutsu/cli/_shared.py)).
@@ -248,3 +246,16 @@ notify:
     on: [failure, recovery]
 doctor: { idCoverageOk: 0.95, idCoverageFail: 0.6 }
 ```
+
+## References
+
+- [`bajutsu/common/config/`](../../bajutsu/common/config/)
+- [`bajutsu/common/config/schema/`](../../bajutsu/common/config/schema/)
+- [`bajutsu/common/config_source/`](../../bajutsu/common/config_source/)
+- [`bajutsu/common/devices/version.py`](../../bajutsu/common/devices/version.py)
+- [`bajutsu/common/devices/runs.py`](../../bajutsu/common/devices/runs.py)
+- [`bajutsu/common/doctor/`](../../bajutsu/common/doctor/)
+- [`bajutsu/run/notify/`](../../bajutsu/run/notify/)
+- [`bajutsu/common/agents/ai_config.py`](../../bajutsu/common/agents/ai_config.py)
+- [`bajutsu.config.yaml`](../../bajutsu.config.yaml)
+- [`demos/showcase/showcase.config.yaml`](../../demos/showcase/showcase.config.yaml)

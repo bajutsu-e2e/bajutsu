@@ -2,9 +2,6 @@
 
 A worker is a process that leases queued jobs from the control plane. It runs them and uploads the results. Add a Mac worker for the iOS Simulator and a Linux container for web (Playwright) runs. The server never runs a job. A queue with no matching worker waits.
 
-Source: [`bajutsu/serve/cli/worker.py`](../../../bajutsu/serve/cli/worker.py), [`bajutsu/serve/operations/worker.py`](../../../bajutsu/serve/operations/worker.py).
-Also [`bajutsu/serve/capabilities.py`](../../../bajutsu/serve/capabilities.py). Also [`bajutsu/common/capability/worker_capability.py`](../../../bajutsu/common/capability/worker_capability.py). Also [`bajutsu/serve/server/db/`](../../../bajutsu/serve/server/db/), [`deploy/self-host/`](../../../deploy/self-host/).
-
 ## Prerequisites
 
 - A running server. See [the server deployment](server.md) or [single-machine hosting](single-machine.md).
@@ -137,3 +134,12 @@ The endpoints live in [`worker_uploads.py`](../../../bajutsu/serve/operations/wo
 3. The server may set `--evidence-store` (or `BAJUTSU_EVIDENCE_STORE`). Then the worker uploads a copy after the verdict. It uses `POST /api/runs/{id}/upload-urls`. That copy is best-effort. An error in it goes to the log. It never changes the result.
 
 The worker never uploads symlinks or files outside the run directory. It posts log lines to the server while the job runs. The server caps a post at 500 lines of 8 KiB each. The full console log arrives with the upload.
+
+## References
+
+- [`bajutsu/serve/cli/worker.py`](../../../bajutsu/serve/cli/worker.py)
+- [`bajutsu/serve/operations/worker.py`](../../../bajutsu/serve/operations/worker.py)
+- [`bajutsu/serve/capabilities.py`](../../../bajutsu/serve/capabilities.py)
+- [`bajutsu/common/capability/worker_capability.py`](../../../bajutsu/common/capability/worker_capability.py)
+- [`bajutsu/serve/server/db/`](../../../bajutsu/serve/server/db/)
+- [`deploy/self-host/`](../../../deploy/self-host/)

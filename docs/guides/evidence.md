@@ -2,10 +2,6 @@
 
 Choose which evidence a run keeps. Mask secrets before they reach disk. Evidence covers screenshots, trees, video, and logs. Evidence explains a verdict and never decides one ([concepts](../concepts.md)).
 
-Source: [`bajutsu/common/evidence/`](../../bajutsu/common/evidence/), [`bajutsu/common/config/schema/evidence.py`](../../bajutsu/common/config/schema/evidence.py).
-Also [`bajutsu/common/evidence/redaction.py`](../../bajutsu/common/evidence/redaction.py).
-Also [`bajutsu/common/scenario/models/scenario/scenario.py`](../../bajutsu/common/scenario/models/scenario/scenario.py).
-
 ## Request evidence
 
 Three places request evidence. The run takes the union of all three ([`core/`](../../bajutsu/common/evidence/core/)).
@@ -126,3 +122,10 @@ Run directories are mode `0700`, and sensitive files such as `network.json` and 
 - **Over-masking.** A `fields` name also matches inside longer strings. Naming `app` masks the tail of `com.example.app:id/login`. Name body fields.
 - **The scenario snapshot.** `scenario.yaml` keeps its literals, and a re-render copies them. Write `${secrets.NAME}` instead. The tool masks a literal `totp` seed there.
 - **Crawl output.** A crawl's screen map and `crashes/` and `flows/` scenarios keep the values they replay.
+
+## References
+
+- [`bajutsu/common/evidence/`](../../bajutsu/common/evidence/)
+- [`bajutsu/common/config/schema/evidence.py`](../../bajutsu/common/config/schema/evidence.py)
+- [`bajutsu/common/evidence/redaction.py`](../../bajutsu/common/evidence/redaction.py)
+- [`bajutsu/common/scenario/models/scenario/scenario.py`](../../bajutsu/common/scenario/models/scenario/scenario.py)

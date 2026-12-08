@@ -2,9 +2,6 @@
 
 An assertion is one machine-checkable condition. This page covers every kind, where assertions may appear, and how they run. It also lists the options of each kind.
 
-Source: [`bajutsu/common/scenario/models/assertions/`](../../../bajutsu/common/scenario/models/assertions/), [`bajutsu/common/assertions/`](../../../bajutsu/common/assertions/).
-Also [`bajutsu/common/orchestrator/loop/_functions.py`](../../../bajutsu/common/orchestrator/loop/_functions.py).
-
 The docs build generates the field tables: [assertion models](../generated/scenario-assertions.md). Pass or fail comes from assertions alone, never from an AI call. See [concepts](../../concepts.md).
 
 ## Form
@@ -223,3 +220,9 @@ The model is [`golden_match.py`](../../../bajutsu/common/scenario/models/asserti
 `golden` compares the live element tree with a recorded golden file. Identity and state fields must match. Traits compare as sets. Frames get a loose check.
 
 `path` resolves in the goldens directory: `--goldens`, else `paths.goldens`, else `goldens/` beside it. A missing file or an escaping path fails.
+
+## References
+
+- [`bajutsu/common/scenario/models/assertions/`](../../../bajutsu/common/scenario/models/assertions/)
+- [`bajutsu/common/assertions/`](../../../bajutsu/common/assertions/)
+- [`bajutsu/common/orchestrator/loop/_functions.py`](../../../bajutsu/common/orchestrator/loop/_functions.py)

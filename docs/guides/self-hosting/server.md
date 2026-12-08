@@ -2,10 +2,6 @@
 
 Run the control plane for a team. It has an API server. The server brings GitHub sign-in, roles, and organizations. It also has a Postgres database and an object store. Runs happen on [workers](workers.md) that you add separately. For one Mac and one shared token, use [single-machine hosting](single-machine.md) instead.
 
-Source: [`bajutsu/serve/server/`](../../../bajutsu/serve/server/), [`bajutsu/serve/authz.py`](../../../bajutsu/serve/authz.py), [`bajutsu/serve/orgs.py`](../../../bajutsu/serve/orgs.py), [`bajutsu/serve/gate.py`](../../../bajutsu/serve/gate.py).
-Also [`bajutsu/serve/oidc.py`](../../../bajutsu/serve/oidc.py), [`bajutsu/serve/api_keys.py`](../../../bajutsu/serve/api_keys.py), [`bajutsu/common/capability/command_policy.py`](../../../bajutsu/common/capability/command_policy.py).
-Also [`bajutsu/common/config_source/`](../../../bajutsu/common/config_source/), [`deploy/self-host/`](../../../deploy/self-host/).
-
 ## Prerequisites
 
 - A Linux machine with Docker and Docker Compose.
@@ -238,3 +234,15 @@ The exchange needs the `oauth` extra (it ships `joserfc`), a database, and a con
 - `GET /api/runs`, and the job and group status reads.
 
 To end a pipeline's logins, call `POST /api/orgs/{slug}/machine-sessions/revoke`. Do this after you change an `allowedRepositories` entry. It takes an optional body of the form `{"repository": "owner/repo"}`.
+
+## References
+
+- [`bajutsu/serve/server/`](../../../bajutsu/serve/server/)
+- [`bajutsu/serve/authz.py`](../../../bajutsu/serve/authz.py)
+- [`bajutsu/serve/orgs.py`](../../../bajutsu/serve/orgs.py)
+- [`bajutsu/serve/gate.py`](../../../bajutsu/serve/gate.py)
+- [`bajutsu/serve/oidc.py`](../../../bajutsu/serve/oidc.py)
+- [`bajutsu/serve/api_keys.py`](../../../bajutsu/serve/api_keys.py)
+- [`bajutsu/common/capability/command_policy.py`](../../../bajutsu/common/capability/command_policy.py)
+- [`bajutsu/common/config_source/`](../../../bajutsu/common/config_source/)
+- [`deploy/self-host/`](../../../deploy/self-host/)

@@ -4,11 +4,6 @@ This tutorial writes a small scenario against the demo web app. You lint it, run
 the report. You then break one assertion on purpose, read the error, and fix it. Finish the
 [quickstart](quickstart.md) first so the web backend is available.
 
-Source: [`bajutsu/run/cli.py`](../../bajutsu/run/cli.py), [`bajutsu/common/lint.py`](../../bajutsu/common/lint.py).
-Also [`bajutsu/analysis/trace.py`](../../bajutsu/analysis/trace.py), [`bajutsu/common/report/`](../../bajutsu/common/report/).
-Also [`bajutsu/common/drivers/playwright/`](../../bajutsu/common/drivers/playwright/).
-Also [`bajutsu/common/scenario/`](../../bajutsu/common/scenario/).
-
 ## Steps
 
 1. Serve the demo app in a second terminal. Leave it running.
@@ -105,3 +100,12 @@ Also [`bajutsu/common/scenario/`](../../bajutsu/common/scenario/).
 
 - [Cookbook](../guides/cookbook.md) has recipes for common tasks.
 - [Onboard your app](onboard-your-app.md) points the same flow at your own app.
+
+## References
+
+- [`bajutsu/run/cli.py`](../../bajutsu/run/cli.py)
+- [`bajutsu/common/lint.py`](../../bajutsu/common/lint.py)
+- [`bajutsu/analysis/trace.py`](../../bajutsu/analysis/trace.py)
+- [`bajutsu/common/report/`](../../bajutsu/common/report/)
+- [`bajutsu/common/drivers/playwright/`](../../bajutsu/common/drivers/playwright/)
+- [`bajutsu/common/scenario/`](../../bajutsu/common/scenario/)

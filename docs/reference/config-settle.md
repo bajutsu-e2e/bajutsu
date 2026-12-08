@@ -2,13 +2,6 @@
 
 The target keys `renderSettle` and `cycleSettle` decide when the screen counts as settled. They apply to `until: renderSettled` and `until: settled`. A step cannot override either key. The waits are in [waits](scenario/waits.md).
 
-Source: [`bajutsu/common/scenario/models/cycle_settle.py`](../../bajutsu/common/scenario/models/cycle_settle.py).
-Also [`bajutsu/common/scenario/models/render_settle.py`](../../bajutsu/common/scenario/models/render_settle.py).
-Also [`bajutsu/common/orchestrator/waits/recurrence.py`](../../bajutsu/common/orchestrator/waits/recurrence.py).
-Also [`bajutsu/common/orchestrator/waits/render_settle.py`](../../bajutsu/common/orchestrator/waits/render_settle.py).
-Also [`bajutsu/common/config/schema/target_config.py`](../../bajutsu/common/config/schema/target_config.py).
-Also [`bajutsu/analysis/audit/`](../../bajutsu/analysis/audit/).
-
 ## `renderSettle`
 
 Thresholds for judging that the rendered screen stopped changing. It needs an iOS or Android target. On other platforms, a config interrupt that waits on it fails the load ([`target_config.py`](../../bajutsu/common/config/schema/target_config.py)). Keys and defaults are in [RenderSettle](generated/config.md#rendersettle).
@@ -34,3 +27,12 @@ targets:
     cycleSettle:
       enabled: false         # a blink counts as unsettled for this app
 ```
+
+## References
+
+- [`bajutsu/common/scenario/models/cycle_settle.py`](../../bajutsu/common/scenario/models/cycle_settle.py)
+- [`bajutsu/common/scenario/models/render_settle.py`](../../bajutsu/common/scenario/models/render_settle.py)
+- [`bajutsu/common/orchestrator/waits/recurrence.py`](../../bajutsu/common/orchestrator/waits/recurrence.py)
+- [`bajutsu/common/orchestrator/waits/render_settle.py`](../../bajutsu/common/orchestrator/waits/render_settle.py)
+- [`bajutsu/common/config/schema/target_config.py`](../../bajutsu/common/config/schema/target_config.py)
+- [`bajutsu/analysis/audit/`](../../bajutsu/analysis/audit/)

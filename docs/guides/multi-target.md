@@ -2,11 +2,6 @@
 
 Drive an iOS app and a web page in one scenario, or two apps on two devices. Pass a value from one target to another. Get one verdict for the whole run. This guide is the task walkthrough. [Multi-target scenarios](../reference/scenario/multi-target.md) owns the exact semantics of every key.
 
-Source: [`bajutsu/common/scenario/models/scenario/_targets.py`](../../bajutsu/common/scenario/models/scenario/_targets.py).
-Also [`bajutsu/common/orchestrator/loop/target_roster.py`](../../bajutsu/common/orchestrator/loop/target_roster.py).
-Also [`bajutsu/common/runner/pipeline.py`](../../bajutsu/common/runner/pipeline.py).
-Also [`bajutsu/common/orchestrator/loop/_step_runner.py`](../../bajutsu/common/orchestrator/loop/_step_runner.py) and [`demos/showcase/scenarios/`](../../demos/showcase/scenarios/).
-
 ## Prerequisites
 
 - One config that declares every environment as its own `targets.<name>`. See [config reference](../reference/config.md).
@@ -156,3 +151,11 @@ The Android lane is `make -C demos/showcase/android e2e-device-group`.
 | `target 'x' is not installed yet` | A device-group member was addressed before an `installApp` step installed it, or after a build replaced it. |
 | Both legs pass but the run fails | One verdict covers the scenario. The first failing step ends its phase, whatever its target. |
 | `${vars.x}` fails to resolve | The `extract` step has not run yet. Order the extracting step before the step or `expect` entry that reads it. |
+
+## References
+
+- [`bajutsu/common/scenario/models/scenario/_targets.py`](../../bajutsu/common/scenario/models/scenario/_targets.py)
+- [`bajutsu/common/orchestrator/loop/target_roster.py`](../../bajutsu/common/orchestrator/loop/target_roster.py)
+- [`bajutsu/common/runner/pipeline.py`](../../bajutsu/common/runner/pipeline.py)
+- [`bajutsu/common/orchestrator/loop/_step_runner.py`](../../bajutsu/common/orchestrator/loop/_step_runner.py)
+- [`demos/showcase/scenarios/`](../../demos/showcase/scenarios/)

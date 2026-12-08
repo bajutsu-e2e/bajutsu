@@ -2,11 +2,6 @@
 
 Run a target on a physical iPhone or iPad. Or hand a batch of scenarios to AWS Device Farm. The verdict still comes from Bajutsu's own manifest, never from the provider's run result. This page covers the iOS device kind, the signing file, and the Device Farm submit and worker paths.
 
-Source: [`bajutsu/common/platform_lifecycle/environments/device_runner/signing.py`](../../bajutsu/common/platform_lifecycle/environments/device_runner/signing.py).
-Also [`bajutsu/common/cloud/devicefarm/`](../../bajutsu/common/cloud/devicefarm/), [`bajutsu/serve/batch_provider/`](../../bajutsu/serve/batch_provider/), [`scripts/devicefarm_submit.py`](../../scripts/devicefarm_submit.py).
-Also [`bajutsu/serve/batch_bootstrap.py`](../../bajutsu/serve/batch_bootstrap.py).
-Also [`bajutsu/common/config/schema/target_config.py`](../../bajutsu/common/config/schema/target_config.py).
-
 ## Prerequisites
 
 - A target for the platform under test. See [the config reference](../reference/config.md).
@@ -144,3 +139,12 @@ The worker reserves a Device Farm device and does not read it from a pool. So a 
 | `device pool ... reserves ... devices` | The pool type and `runsOn.ios.kind` disagree. Use a pool of the other type, or change the kind. |
 | `needs boto3` | Install the `aws` extra with `uv sync --extra aws`. |
 | `registered no provider` | Set `DEVICEFARM_PROJECT_ARN` for the worker. |
+
+## References
+
+- [`bajutsu/common/platform_lifecycle/environments/device_runner/signing.py`](../../bajutsu/common/platform_lifecycle/environments/device_runner/signing.py)
+- [`bajutsu/common/cloud/devicefarm/`](../../bajutsu/common/cloud/devicefarm/)
+- [`bajutsu/serve/batch_provider/`](../../bajutsu/serve/batch_provider/)
+- [`scripts/devicefarm_submit.py`](../../scripts/devicefarm_submit.py)
+- [`bajutsu/serve/batch_bootstrap.py`](../../bajutsu/serve/batch_bootstrap.py)
+- [`bajutsu/common/config/schema/target_config.py`](../../bajutsu/common/config/schema/target_config.py)

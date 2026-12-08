@@ -4,9 +4,6 @@ This page lists the extra prerequisites and commands to run the showcase app on 
 emulator. The Android backend drives the device through adb. The steps build an APK. Then they run
 scenarios against the attached emulator. The web path in the [quickstart](quickstart.md) needs none of this.
 
-Source: [`demos/showcase/android/Makefile`](../../demos/showcase/android/Makefile), [`bajutsu/common/drivers/adb/`](../../bajutsu/common/drivers/adb/), [`bajutsu/run/cli.py`](../../bajutsu/run/cli.py).
-Also [`demos/showcase/showcase.config.yaml`](../../demos/showcase/showcase.config.yaml), [`bajutsu/cli/commands/skill.py`](../../bajutsu/cli/commands/skill.py).
-
 ## Prerequisites
 
 - A JDK 17 and the Android SDK ([demo README](../../demos/showcase/android/README.md)). The repository
@@ -85,3 +82,11 @@ They are `lint`, `audit`, `trace --explain`, and `doctor --capabilities-only`.
 
 A draft that passes is well-formed, not yet passing.
 A `bajutsu doctor` probe and a first `bajutsu run` decide that. See [skill install](../reference/cli-rerun-skill.md#skill-install) and [AI authoring](../guides/ai-authoring.md#draft-from-source-with-claude-code).
+
+## References
+
+- [`demos/showcase/android/Makefile`](../../demos/showcase/android/Makefile)
+- [`bajutsu/common/drivers/adb/`](../../bajutsu/common/drivers/adb/)
+- [`bajutsu/run/cli.py`](../../bajutsu/run/cli.py)
+- [`demos/showcase/showcase.config.yaml`](../../demos/showcase/showcase.config.yaml)
+- [`bajutsu/cli/commands/skill.py`](../../bajutsu/cli/commands/skill.py)

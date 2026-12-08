@@ -2,10 +2,6 @@
 
 A [`bajutsu run`](generated/cli.md#bajutsu-run) writes one run directory under the runs root, `runs/` by default. This page covers the directory tree and the `manifest.json` fields. It also covers the JUnit, Common Test Report Format (CTRF), and HTML exports and the exit codes. To choose which evidence a step records, see [evidence](../guides/evidence.md).
 
-Source: [`bajutsu/common/report/`](../../bajutsu/common/report/), [`bajutsu/common/run_meta/`](../../bajutsu/common/run_meta/), [`bajutsu/common/evidence/`](../../bajutsu/common/evidence/).
-Also [`bajutsu/common/runner/pipeline.py`](../../bajutsu/common/runner/pipeline.py), [`bajutsu/run/cli.py`](../../bajutsu/run/cli.py), [`bajutsu/run/rerun.py`](../../bajutsu/run/rerun.py).
-Also [`bajutsu/common/orchestrator/types/`](../../bajutsu/common/orchestrator/types/).
-
 ## Directory tree
 
 A run of `ok.yaml` (two scenarios) on the `fake` backend, with `--runs-dir runs`:
@@ -177,3 +173,13 @@ The history views of the command line skip a rerun by default. `stats`, `flakine
 ## Exit codes
 
 `run` prints `PASS` or `FAIL` and the manifest path as its last line. The codes are in the [command reference](cli.md#exit-codes).
+
+## References
+
+- [`bajutsu/common/report/`](../../bajutsu/common/report/)
+- [`bajutsu/common/run_meta/`](../../bajutsu/common/run_meta/)
+- [`bajutsu/common/evidence/`](../../bajutsu/common/evidence/)
+- [`bajutsu/common/runner/pipeline.py`](../../bajutsu/common/runner/pipeline.py)
+- [`bajutsu/run/cli.py`](../../bajutsu/run/cli.py)
+- [`bajutsu/run/rerun.py`](../../bajutsu/run/rerun.py)
+- [`bajutsu/common/orchestrator/types/`](../../bajutsu/common/orchestrator/types/)

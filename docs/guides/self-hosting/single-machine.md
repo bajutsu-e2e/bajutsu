@@ -2,11 +2,6 @@
 
 Keep the [web UI](../web-ui.md) running on one Mac so a team reaches it over a private network. The server and its worker share the Mac's disk, and the iOS Simulator runs on that Mac. For more than one user, a database, or more than one worker, use [the server deployment](server.md).
 
-Source: [`bajutsu/serve/launchagent.py`](../../../bajutsu/serve/launchagent.py), [`bajutsu/serve/gate.py`](../../../bajutsu/serve/gate.py), [`bajutsu/serve/cli/serve.py`](../../../bajutsu/serve/cli/serve.py).
-Also [`bajutsu/serve/cli/worker.py`](../../../bajutsu/serve/cli/worker.py), [`bajutsu/serve/server/local_keys.py`](../../../bajutsu/serve/server/local_keys.py).
-Also [`bajutsu/serve/server/local_start.py`](../../../bajutsu/serve/server/local_start.py).
-Also [`scripts/serve.sh`](../../../scripts/serve.sh), [`bajutsu/serve/handler.py`](../../../bajutsu/serve/handler.py).
-
 ## Prerequisites
 
 - A Mac that stays logged in. The Simulator needs a GUI login.
@@ -107,3 +102,14 @@ A local start keeps its state in `.bajutsu`, beside the runs directory ([`local_
 | `serve.lock` | Held while a server runs. A second server on the same directory refuses to start. |
 
 The directory is `0700`, readable by its owner alone, and the key files are `0600`. The server refuses a symlink, a foreign owner, or a loose mode rather than repairing it. Back up `.bajutsu` with the runs directory. See [operations](operations.md).
+
+## References
+
+- [`bajutsu/serve/launchagent.py`](../../../bajutsu/serve/launchagent.py)
+- [`bajutsu/serve/gate.py`](../../../bajutsu/serve/gate.py)
+- [`bajutsu/serve/cli/serve.py`](../../../bajutsu/serve/cli/serve.py)
+- [`bajutsu/serve/cli/worker.py`](../../../bajutsu/serve/cli/worker.py)
+- [`bajutsu/serve/server/local_keys.py`](../../../bajutsu/serve/server/local_keys.py)
+- [`bajutsu/serve/server/local_start.py`](../../../bajutsu/serve/server/local_start.py)
+- [`scripts/serve.sh`](../../../scripts/serve.sh)
+- [`bajutsu/serve/handler.py`](../../../bajutsu/serve/handler.py)

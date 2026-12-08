@@ -2,8 +2,6 @@
 
 The Bajutsu CLI, config, and scenario files use these terms. They appear in alphabetical order. Each entry gives a short definition and links to the page that owns the topic.
 
-Source: [`bajutsu/common/config/schema/`](../../bajutsu/common/config/schema/), [`bajutsu/common/scenario/models/`](../../bajutsu/common/scenario/models/), [`bajutsu/cli/commands/`](../../bajutsu/cli/commands/). Also [`bajutsu/common/backends.py`](../../bajutsu/common/backends.py), [`bajutsu/common/capability/`](../../bajutsu/common/capability/), [`bajutsu/serve/cli/worker.py`](../../bajutsu/serve/cli/worker.py). Also [`bajutsu/record/`](../../bajutsu/record/), [`bajutsu/crawl/`](../../bajutsu/crawl/), [`bajutsu/codegen/`](../../bajutsu/codegen/), [`bajutsu/mcp/`](../../bajutsu/mcp/).
-
 - **Actuator**: The concrete driver implementation of a platform: `xcuitest`, `adb`, `playwright`, or `fake`. See [`backends.py`](../../bajutsu/common/backends.py) and [platform support](platform-support.md#backends).
 - **Assertion**: One machine check of the screen, tree, or network log, such as `exists` or `request`. See [assertions](scenario/assertions.md).
 - **Backend**: The `--backend` value that picks the driver of a run: a platform name or an actuator name. Treat it as a synonym of actuator ([`backends.py`](../../bajutsu/common/backends.py)). See [platform support](platform-support.md#backends).
@@ -54,3 +52,16 @@ Source: [`bajutsu/common/config/schema/`](../../bajutsu/common/config/schema/), 
 - **Vars**: The runtime variables `vars.<name>` that `extract`, `generate`, and `parseJson` fill. See [control flow](scenario/control-flow.md).
 - **Worker**: A `bajutsu worker` process that leases queued jobs from a server and runs them ([`worker.py`](../../bajutsu/serve/cli/worker.py)). See [workers](../guides/self-hosting/workers.md).
 - **`worker.yaml`**: A worker's capability file: its environment, drivers, and limits. See [`worker_capability.py`](../../bajutsu/common/capability/worker_capability.py) and [workers](../guides/self-hosting/workers.md).
+
+## References
+
+- [`bajutsu/common/config/schema/`](../../bajutsu/common/config/schema/)
+- [`bajutsu/common/scenario/models/`](../../bajutsu/common/scenario/models/)
+- [`bajutsu/cli/commands/`](../../bajutsu/cli/commands/)
+- [`bajutsu/common/backends.py`](../../bajutsu/common/backends.py)
+- [`bajutsu/common/capability/`](../../bajutsu/common/capability/)
+- [`bajutsu/serve/cli/worker.py`](../../bajutsu/serve/cli/worker.py)
+- [`bajutsu/record/`](../../bajutsu/record/)
+- [`bajutsu/crawl/`](../../bajutsu/crawl/)
+- [`bajutsu/codegen/`](../../bajutsu/codegen/)
+- [`bajutsu/mcp/`](../../bajutsu/mcp/)

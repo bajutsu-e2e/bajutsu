@@ -2,8 +2,6 @@
 
 This page states the algorithm that turns a selector and a screen snapshot into one element. It covers the rules, the errors, the tappability check, and the device-side resolver contract. Every backend shares this code, so a rule here holds on iOS, Android, and web.
 
-Source: [`bajutsu/common/drivers/base/_functions.py`](../../bajutsu/common/drivers/base/_functions.py). Also [`bajutsu/common/drivers/base/selector.py`](../../bajutsu/common/drivers/base/selector.py). Also [`bajutsu/common/drivers/base/selector_error.py`](../../bajutsu/common/drivers/base/selector_error.py). Also [`bajutsu/common/drivers/base/ambiguous_selector.py`](../../bajutsu/common/drivers/base/ambiguous_selector.py). Also [`element_not_found.py`](../../bajutsu/common/drivers/base/element_not_found.py). Also [`element_not_tappable.py`](../../bajutsu/common/drivers/base/element_not_tappable.py). Also [`css_selector_unsupported.py`](../../bajutsu/common/drivers/base/css_selector_unsupported.py). Also [`tests/test_resolve.py`](../../tests/test_resolve.py). Also [`tests/test_selector_fixtures.py`](../../tests/test_selector_fixtures.py). Also [`tests/fixtures/be0408/selector_resolution.json`](../../tests/fixtures/be0408/selector_resolution.json)
-
 Selector fields and their user-facing meaning are in the [selectors reference](../reference/scenario/selectors.md). The `Element` shape is in [drivers](drivers.md#element-and-selector).
 
 ## Entry points
@@ -88,3 +86,16 @@ A resolver on the device must match the Python reference outcome for the same sn
 | [`tests/driver_conformance.py`](../../tests/driver_conformance.py) | Each backend must report ambiguity as `AmbiguousSelector`. See [architecture](architecture.md#tests). |
 
 Every fixture element spells out all five fields, with `null` or `[]` for absence. The fixtures derive from the Python reference tests. No device captured them.
+
+## References
+
+- [`bajutsu/common/drivers/base/_functions.py`](../../bajutsu/common/drivers/base/_functions.py)
+- [`bajutsu/common/drivers/base/selector.py`](../../bajutsu/common/drivers/base/selector.py)
+- [`bajutsu/common/drivers/base/selector_error.py`](../../bajutsu/common/drivers/base/selector_error.py)
+- [`bajutsu/common/drivers/base/ambiguous_selector.py`](../../bajutsu/common/drivers/base/ambiguous_selector.py)
+- [`element_not_found.py`](../../bajutsu/common/drivers/base/element_not_found.py)
+- [`element_not_tappable.py`](../../bajutsu/common/drivers/base/element_not_tappable.py)
+- [`css_selector_unsupported.py`](../../bajutsu/common/drivers/base/css_selector_unsupported.py)
+- [`tests/test_resolve.py`](../../tests/test_resolve.py)
+- [`tests/test_selector_fixtures.py`](../../tests/test_selector_fixtures.py)
+- [`tests/fixtures/be0408/selector_resolution.json`](../../tests/fixtures/be0408/selector_resolution.json)

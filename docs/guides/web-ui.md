@@ -2,9 +2,6 @@
 
 Launch the browser app that runs scenarios, shows their reports, and authors new scenarios. The UI queues every job for a [worker](self-hosting/workers.md). It never judges a run itself. The verdict comes from the runner on the worker.
 
-Source: [`bajutsu/serve/`](../../bajutsu/serve/), [`bajutsu/templates/`](../../bajutsu/templates/), [`scripts/serve.sh`](../../scripts/serve.sh).
-Also [`bajutsu/serve/cli/serve.py`](../../bajutsu/serve/cli/serve.py) for the flags and [`bajutsu/serve/operations/dispatch.py`](../../bajutsu/serve/operations/dispatch.py) for jobs.
-
 ## Prerequisites
 
 - A checkout with `make setup` done.
@@ -128,3 +125,11 @@ A link carries the sharer's organization as `org=<slug>`. The UI asks a viewer w
 | Debug | Layout outlines, a browser-side aid. |
 
 The server stores secrets encrypted per organization ([`secrets/`](../../bajutsu/serve/secrets/)) and masks them in logs. Setting a key, a token, or a secret needs the admin role.
+
+## References
+
+- [`bajutsu/serve/`](../../bajutsu/serve/)
+- [`bajutsu/templates/`](../../bajutsu/templates/)
+- [`scripts/serve.sh`](../../scripts/serve.sh)
+- [`bajutsu/serve/cli/serve.py`](../../bajutsu/serve/cli/serve.py)
+- [`bajutsu/serve/operations/dispatch.py`](../../bajutsu/serve/operations/dispatch.py)

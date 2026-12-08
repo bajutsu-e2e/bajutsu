@@ -2,8 +2,6 @@
 
 Bajutsu is a Python core with thin on-device components. This page names the layers and the import rules that keep the deterministic core isolated. It also places the Swift and Kotlin parts. It lists where to start for each common change. It ends with the test layout. People and agents who change the code are the audience.
 
-Source: [`pyproject.toml`](../../pyproject.toml), [`bajutsu/`](../../bajutsu), [`tests/`](../../tests). Also [`Package.swift`](../../Package.swift), [`Makefile`](../../Makefile). Also [`BajutsuKit/`](../../BajutsuKit), [`BajutsuAndroid/`](../../BajutsuAndroid). Also [`BajutsuAndroidUIAutomatorServer/`](../../BajutsuAndroidUIAutomatorServer), [`IdentifierTool/`](../../IdentifierTool)
-
 ## Layers
 
 Dependencies point downward, never upward. The deterministic core never imports the periphery.
@@ -120,3 +118,15 @@ Generated references under `docs/reference/generated/` come from `make docs-refe
   - `web`, `ondevice` and `live`.
   - `postgres`, `mcp_wire` and `roadmap_dates`.
 - `make check` is the full gate ([`Makefile`](../../Makefile)).
+
+## References
+
+- [`pyproject.toml`](../../pyproject.toml)
+- [`bajutsu/`](../../bajutsu)
+- [`tests/`](../../tests)
+- [`Package.swift`](../../Package.swift)
+- [`Makefile`](../../Makefile)
+- [`BajutsuKit/`](../../BajutsuKit)
+- [`BajutsuAndroid/`](../../BajutsuAndroid)
+- [`BajutsuAndroidUIAutomatorServer/`](../../BajutsuAndroidUIAutomatorServer)
+- [`IdentifierTool/`](../../IdentifierTool)

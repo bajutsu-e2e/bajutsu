@@ -2,9 +2,6 @@
 
 The `wait` step blocks on a condition: an element, the network, or a settled screen. The `sleep` step is the one fixed pause, capped and justified. This page covers every wait form, its timeout, and what each does when the timeout passes.
 
-Source: [`bajutsu/common/orchestrator/waits/`](../../../bajutsu/common/orchestrator/waits/), [`bajutsu/common/scenario/models/assertions/wait.py`](../../../bajutsu/common/scenario/models/assertions/wait.py).
-Also [`render_settle.py`](../../../bajutsu/common/scenario/models/render_settle.py), [`cycle_settle.py`](../../../bajutsu/common/scenario/models/cycle_settle.py), [`sleep.py`](../../../bajutsu/common/scenario/models/actions/sleep.py), [`audit`](../../../bajutsu/analysis/audit/_functions.py).
-
 The generator writes the field tables: [Wait](../generated/scenario-steps.md#wait) and [Sleep](../generated/scenario-steps.md#sleep). Rationale for condition waits is in [concepts](../../concepts.md).
 
 ## `wait`
@@ -126,3 +123,12 @@ The stop message is `wait stopped: ...` ([`waits/_functions.py`](../../../bajuts
 - The report shows the `reason`.
 - The determinism audit lists each sleep as a `fixed-sleep` finding. More than 10 s of total sleep stops the scenario grading Stable.
 - A cancelled run interrupts a sleep within 0.25 s ([`loop/_functions.py`](../../../bajutsu/common/orchestrator/loop/_functions.py)).
+
+## References
+
+- [`bajutsu/common/orchestrator/waits/`](../../../bajutsu/common/orchestrator/waits/)
+- [`bajutsu/common/scenario/models/assertions/wait.py`](../../../bajutsu/common/scenario/models/assertions/wait.py)
+- [`render_settle.py`](../../../bajutsu/common/scenario/models/render_settle.py)
+- [`cycle_settle.py`](../../../bajutsu/common/scenario/models/cycle_settle.py)
+- [`sleep.py`](../../../bajutsu/common/scenario/models/actions/sleep.py)
+- [`audit`](../../../bajutsu/analysis/audit/_functions.py)

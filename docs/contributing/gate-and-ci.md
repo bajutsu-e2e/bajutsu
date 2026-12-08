@@ -4,9 +4,6 @@ Reference for the local gate `make check`, the coverage ratchet, and the GitHub 
 workflows. The gate alone decides merges: no model runs in it, and the reviewer bot never
 blocks.
 
-Source: [`Makefile`](../../Makefile), [`.github/workflows/`](../../.github/workflows/), [`.githooks/pre-push`](../../.githooks/pre-push), [`scripts/coverage_floors.py`](../../scripts/coverage_floors.py).
-Also [`scripts/e2e_changes.py`](../../scripts/e2e_changes.py), [`scripts/lint_pr.py`](../../scripts/lint_pr.py), [`scripts/lint_docs.py`](../../scripts/lint_docs.py).
-
 ## The gate: `make check`
 
 Run `make check` before you call a change done and again before you push. It needs no Simulator
@@ -145,3 +142,13 @@ and writes `relevant=true|false`.
 - Treat an open one like a red `main`. Find the change in the listed commits, then fix or revert it.
 - Record flakiness on the Issue with evidence. Confirm a fix by dispatching the signal workflow on
   `main`. Never close the Issue by hand.
+
+## References
+
+- [`Makefile`](../../Makefile)
+- [`.github/workflows/`](../../.github/workflows/)
+- [`.githooks/pre-push`](../../.githooks/pre-push)
+- [`scripts/coverage_floors.py`](../../scripts/coverage_floors.py)
+- [`scripts/e2e_changes.py`](../../scripts/e2e_changes.py)
+- [`scripts/lint_pr.py`](../../scripts/lint_pr.py)
+- [`scripts/lint_docs.py`](../../scripts/lint_docs.py)

@@ -5,11 +5,6 @@ They also cover mail, generated values, and string pipelines. Most write a resul
 steps. The step frame is in [input steps](steps-input.md). Each action links to its key table in
 the [generated step schema](../generated/scenario-steps.md).
 
-Source: [`bajutsu/common/scenario/models/actions/`](../../../bajutsu/common/scenario/models/actions) and
-[`bajutsu/common/orchestrator/actions/handlers/`](../../../bajutsu/common/orchestrator/actions/handlers).
-Also [`bajutsu/common/scenario/json_path.py`](../../../bajutsu/common/scenario/json_path.py) and [`bajutsu/common/mailbox.py`](../../../bajutsu/common/mailbox.py).
-Also [`bajutsu/common/totp.py`](../../../bajutsu/common/totp.py) and [`bajutsu/common/scenario/models/steps/parallel.py`](../../../bajutsu/common/scenario/models/steps/parallel.py).
-
 All steps here except `setMocks` run in the runner process, beside the device, on every [backend](../../../bajutsu/common/orchestrator/actions/handlers).
 They need no capability token ([`capabilities.py`](../../../bajutsu/common/capability/capabilities.py)). Their values accept `${vars.*}` and `${secrets.*}` tokens.
 
@@ -198,3 +193,12 @@ deterministic step to make the scenario replayable.
     - totp: { secret: "${secrets.otp_seed}", name: login, into: { var: code } }
     - otp: { from: login, into: { var: next } }
 ```
+
+## References
+
+- [`bajutsu/common/scenario/models/actions/`](../../../bajutsu/common/scenario/models/actions)
+- [`bajutsu/common/orchestrator/actions/handlers/`](../../../bajutsu/common/orchestrator/actions/handlers)
+- [`bajutsu/common/scenario/json_path.py`](../../../bajutsu/common/scenario/json_path.py)
+- [`bajutsu/common/mailbox.py`](../../../bajutsu/common/mailbox.py)
+- [`bajutsu/common/totp.py`](../../../bajutsu/common/totp.py)
+- [`bajutsu/common/scenario/models/steps/parallel.py`](../../../bajutsu/common/scenario/models/steps/parallel.py)

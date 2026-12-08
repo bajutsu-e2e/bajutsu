@@ -6,13 +6,6 @@ form is [`roadmaps/AGENTS.md`](../../roadmaps/AGENTS.md); the file format is in
 [`roadmaps/README.md`](../../roadmaps/README.md). An item is a proposal, and the implementation follows it as its spec. Work that needs no design
 is a GitHub Issue. The prose rules in [`docs/AGENTS.md`](../AGENTS.md) apply too.
 
-Source: [`scripts/check_roadmap_format.py`](../../scripts/check_roadmap_format.py) and [`scripts/lint_roadmap.py`](../../scripts/lint_roadmap.py).
-Also [`scripts/new_roadmap_item.py`](../../scripts/new_roadmap_item.py) and [`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py).
-Also [`scripts/sync_roadmap_tracking_issues.py`](../../scripts/sync_roadmap_tracking_issues.py).
-Also [`scripts/check_renumber_diff.py`](../../scripts/check_renumber_diff.py) and [`scripts/roadmap_query.py`](../../scripts/roadmap_query.py).
-Also [`roadmap-id.yml`](../../.github/workflows/roadmap-id.yml) and [`roadmap-tracking-issues.yml`](../../.github/workflows/roadmap-tracking-issues.yml).
-Also [`tests/test_roadmap_format.py`](../../tests/test_roadmap_format.py).
-
 ## Files and directory
 
 - One directory per item: `roadmaps/BE-NNNN-<slug>/`, flat under `roadmaps/`.
@@ -134,3 +127,16 @@ The `-ja.md` file translates the metadata field names. `make test` checks their 
 | `make roadmap-find ARGS="--grep <word>"`, `make roadmap-status STATUS="Approved"` ([`roadmap_query.py`](../../scripts/roadmap_query.py)) | Find items by keyword or list by status |
 
 Review judges whether `Detailed design` is exhaustive and each `Progress` box honest.
+
+## References
+
+- [`scripts/check_roadmap_format.py`](../../scripts/check_roadmap_format.py)
+- [`scripts/lint_roadmap.py`](../../scripts/lint_roadmap.py)
+- [`scripts/new_roadmap_item.py`](../../scripts/new_roadmap_item.py)
+- [`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py)
+- [`scripts/sync_roadmap_tracking_issues.py`](../../scripts/sync_roadmap_tracking_issues.py)
+- [`scripts/check_renumber_diff.py`](../../scripts/check_renumber_diff.py)
+- [`scripts/roadmap_query.py`](../../scripts/roadmap_query.py)
+- [`roadmap-id.yml`](../../.github/workflows/roadmap-id.yml)
+- [`roadmap-tracking-issues.yml`](../../.github/workflows/roadmap-tracking-issues.yml)
+- [`tests/test_roadmap_format.py`](../../tests/test_roadmap_format.py)

@@ -4,13 +4,6 @@ Each recipe is a complete scenario for one task, checked with `bajutsu lint`. Th
 demo app under `demos/web` and pass there. The others use ids from the showcase app under
 `demos/showcase`. Replace the ids with your app's own.
 
-Source: [`bajutsu/common/scenario/models/`](../../bajutsu/common/scenario/models/), [`bajutsu/common/assertions/`](../../bajutsu/common/assertions/).
-Also [`bajutsu/common/orchestrator/actions/handlers/`](../../bajutsu/common/orchestrator/actions/handlers/).
-Also [`bajutsu/common/orchestrator/waits/`](../../bajutsu/common/orchestrator/waits/).
-Also [`bajutsu/common/scenario/expand.py`](../../bajutsu/common/scenario/expand.py), [`system_alerts/`](../../bajutsu/common/scenario/system_alerts/).
-Also [`bajutsu/common/evidence/network/`](../../bajutsu/common/evidence/network/).
-Also [`demos/web/scenarios/`](../../demos/web/scenarios/), [`demos/showcase/scenarios/`](../../demos/showcase/scenarios/).
-
 ## Fill in a login form
 
 ```yaml
@@ -195,3 +188,15 @@ scenarios:
 ```
 
 `openUrl` hands an absolute URL to the OS, on iOS and Android ([`navigation.py`](../../bajutsu/common/orchestrator/actions/handlers/navigation.py)). See [app and device steps](../reference/scenario/steps-app-device.md).
+
+## References
+
+- [`bajutsu/common/scenario/models/`](../../bajutsu/common/scenario/models/)
+- [`bajutsu/common/assertions/`](../../bajutsu/common/assertions/)
+- [`bajutsu/common/orchestrator/actions/handlers/`](../../bajutsu/common/orchestrator/actions/handlers/)
+- [`bajutsu/common/orchestrator/waits/`](../../bajutsu/common/orchestrator/waits/)
+- [`bajutsu/common/scenario/expand.py`](../../bajutsu/common/scenario/expand.py)
+- [`system_alerts/`](../../bajutsu/common/scenario/system_alerts/)
+- [`bajutsu/common/evidence/network/`](../../bajutsu/common/evidence/network/)
+- [`demos/web/scenarios/`](../../demos/web/scenarios/)
+- [`demos/showcase/scenarios/`](../../demos/showcase/scenarios/)

@@ -4,10 +4,6 @@ This guide adds your own app as a target in `bajutsu.config.yaml`. You give its 
 identifiers, grade them with `bajutsu doctor`, and run a first scenario. Per-app differences live
 in the target block ([concepts](../concepts.md)).
 
-Source: [`bajutsu/common/doctor/`](../../bajutsu/common/doctor/), [`bajutsu/cli/commands/doctor.py`](../../bajutsu/cli/commands/doctor.py).
-Also [`bajutsu/common/config/schema/`](../../bajutsu/common/config/schema/), [`bajutsu/common/drivers/`](../../bajutsu/common/drivers/).
-Also [`IdentifierTool/`](../../IdentifierTool/README.md), [`bajutsu/run/cli.py`](../../bajutsu/run/cli.py).
-
 ## Prerequisites
 
 - The platform setup from the [quickstart](quickstart.md), [iOS](ios.md), or [Android](android.md).
@@ -122,3 +118,12 @@ in the config. `--environment-only` checks the tools and skips the screen score 
 
 Add `--score` to `run` to print the same grade from the run's own first launch ([`run`](../reference/generated/cli.md#bajutsu-run)).
 For the next steps, see the [cookbook](../guides/cookbook.md).
+
+## References
+
+- [`bajutsu/common/doctor/`](../../bajutsu/common/doctor/)
+- [`bajutsu/cli/commands/doctor.py`](../../bajutsu/cli/commands/doctor.py)
+- [`bajutsu/common/config/schema/`](../../bajutsu/common/config/schema/)
+- [`bajutsu/common/drivers/`](../../bajutsu/common/drivers/)
+- [`IdentifierTool/`](../../IdentifierTool/README.md)
+- [`bajutsu/run/cli.py`](../../bajutsu/run/cli.py)

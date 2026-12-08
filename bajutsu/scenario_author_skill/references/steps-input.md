@@ -4,9 +4,6 @@ A step sets one action and optional modifiers. This page defines that frame. It 
 input actions: taps, text, keys, and gestures. Each action links to its
 key table in the [generated step schema](../generated/scenario-steps.md).
 
-Source: [`bajutsu/common/scenario/models/`](../../../bajutsu/common/scenario/models/), [`bajutsu/common/orchestrator/actions/handlers/gestures.py`](../../../bajutsu/common/orchestrator/actions/handlers/gestures.py).
-Also [`steps/step.py`](../../../bajutsu/common/scenario/models/steps/step.py), [`handlers/scroll.py`](../../../bajutsu/common/orchestrator/actions/handlers/scroll.py), [`capability_preflight.py`](../../../bajutsu/common/capability/capability_preflight.py).
-
 ## The step frame
 
 A step is one mapping. It holds one action key and any of the modifiers below. Two actions
@@ -157,3 +154,11 @@ Form: `press: <key>` or `press: { key, count?, into? }`. Keys: [Press](../genera
     - scroll: { to: { id: row.20 }, direction: down, maxScrolls: 20 }
     - drag: { on: { id: divider }, direction: right, amount: 0.3 }
 ```
+
+## References
+
+- [`bajutsu/common/scenario/models/`](../../../bajutsu/common/scenario/models/)
+- [`bajutsu/common/orchestrator/actions/handlers/gestures.py`](../../../bajutsu/common/orchestrator/actions/handlers/gestures.py)
+- [`steps/step.py`](../../../bajutsu/common/scenario/models/steps/step.py)
+- [`handlers/scroll.py`](../../../bajutsu/common/orchestrator/actions/handlers/scroll.py)
+- [`capability_preflight.py`](../../../bajutsu/common/capability/capability_preflight.py)

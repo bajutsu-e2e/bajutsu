@@ -2,9 +2,6 @@
 
 A selector addresses one element on screen. This page covers the fields, the uniqueness rule, and what a match that finds nothing does. It also shows how each platform fills the fields.
 
-Source: [`bajutsu/common/scenario/models/selector.py`](../../../bajutsu/common/scenario/models/selector.py), [`bajutsu/common/drivers/base/_functions.py`](../../../bajutsu/common/drivers/base/_functions.py).
-Also [`element_selector.py`](../../../bajutsu/common/scenario/models/element_selector.py), [`point_selector.py`](../../../bajutsu/common/scenario/models/point_selector.py), [`audit/_functions.py`](../../../bajutsu/analysis/audit/_functions.py).
-
 The generator writes the field tables: [Selector](../generated/scenario-assertions.md#selector), [ElementSelector](../generated/scenario-assertions.md#elementselector), and [PointSelector](../generated/scenario-steps.md#pointselector).
 
 ## Fields
@@ -113,3 +110,11 @@ Android view ids cannot hold `.` or `-`, so `stable.refresh` surfaces as `stable
 - tap: { id: row.delete, within: { id: list.main } }
 - tap: { css: ".cal__day[data-day='15']", timeout: 5 }
 ```
+
+## References
+
+- [`bajutsu/common/scenario/models/selector.py`](../../../bajutsu/common/scenario/models/selector.py)
+- [`bajutsu/common/drivers/base/_functions.py`](../../../bajutsu/common/drivers/base/_functions.py)
+- [`element_selector.py`](../../../bajutsu/common/scenario/models/element_selector.py)
+- [`point_selector.py`](../../../bajutsu/common/scenario/models/point_selector.py)
+- [`audit/_functions.py`](../../../bajutsu/analysis/audit/_functions.py)

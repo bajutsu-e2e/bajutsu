@@ -5,12 +5,6 @@ list holds three forms. One is a screen in the app's tree with recovery steps. O
 operating-system prompt the run answers by name. One is Apple's TipKit popover. A scenario's list layers over the target's
 `hooks.interrupts`. Key tables are in [`../generated/scenario.md`](../generated/scenario.md).
 
-Source: [`bajutsu/common/scenario/models/steps/interrupt.py`](../../../bajutsu/common/scenario/models/steps/interrupt.py).
-Also [`bajutsu/common/orchestrator/loop/_interrupt_guard.py`](../../../bajutsu/common/orchestrator/loop/_interrupt_guard.py).
-Also [`bajutsu/common/config/schema/_merge.py`](../../../bajutsu/common/config/schema/_merge.py).
-Also [`bajutsu/common/orchestrator/types/alert_guard_config.py`](../../../bajutsu/common/orchestrator/types/alert_guard_config.py).
-Also [`bajutsu/run/cli.py`](../../../bajutsu/run/cli.py).
-
 ## Forms
 
 An entry's keys decide its form. Mixing the keys of two forms, or writing none of the three
@@ -140,3 +134,11 @@ the new primary ([`target_roster.py`](../../../bajutsu/common/orchestrator/loop/
   steps:
     - tap: { id: stable.row.1 }
 ```
+
+## References
+
+- [`bajutsu/common/scenario/models/steps/interrupt.py`](../../../bajutsu/common/scenario/models/steps/interrupt.py)
+- [`bajutsu/common/orchestrator/loop/_interrupt_guard.py`](../../../bajutsu/common/orchestrator/loop/_interrupt_guard.py)
+- [`bajutsu/common/config/schema/_merge.py`](../../../bajutsu/common/config/schema/_merge.py)
+- [`bajutsu/common/orchestrator/types/alert_guard_config.py`](../../../bajutsu/common/orchestrator/types/alert_guard_config.py)
+- [`bajutsu/run/cli.py`](../../../bajutsu/run/cli.py)

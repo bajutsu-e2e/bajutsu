@@ -7,8 +7,6 @@ The scenario's assertions still decide pass or fail, as [concepts.md](../concept
 [config.md](config.md#hooks) covers the step lists of the same block.
 Scenarios declare their own lists in [phases](scenario/phases.md).
 
-Source: [`bajutsu/common/config/schema/hooks.py`](../../bajutsu/common/config/schema/hooks.py). Also [`bajutsu/common/config/schema/hook_command.py`](../../bajutsu/common/config/schema/hook_command.py). Also [`bajutsu/common/scenario/models/hook_command.py`](../../bajutsu/common/scenario/models/hook_command.py). Also [`bajutsu/common/scenario/models/hook_component.py`](../../bajutsu/common/scenario/models/hook_component.py). Also [`bajutsu/common/scenario/hook_components.py`](../../bajutsu/common/scenario/hook_components.py). Also [`bajutsu/common/runner/hook_commands.py`](../../bajutsu/common/runner/hook_commands.py). Also [`bajutsu/common/runner/hook_session.py`](../../bajutsu/common/runner/hook_session.py). Also [`bajutsu/common/runner/sandbox.py`](../../bajutsu/common/runner/sandbox.py). Also [`bajutsu/common/capability/command_policy.py`](../../bajutsu/common/capability/command_policy.py). Also [`bajutsu/cli/_shared.py`](../../bajutsu/cli/_shared.py).
-
 ## Lifecycle
 
 Key tables: [Hooks](generated/config.md#hooks), [HookCommand](generated/config.md#hookcommand),
@@ -158,3 +156,16 @@ targets:
       afterRun:
         - cmd: "./scripts/stop-server.sh"
 ```
+
+## References
+
+- [`bajutsu/common/config/schema/hooks.py`](../../bajutsu/common/config/schema/hooks.py)
+- [`bajutsu/common/config/schema/hook_command.py`](../../bajutsu/common/config/schema/hook_command.py)
+- [`bajutsu/common/scenario/models/hook_command.py`](../../bajutsu/common/scenario/models/hook_command.py)
+- [`bajutsu/common/scenario/models/hook_component.py`](../../bajutsu/common/scenario/models/hook_component.py)
+- [`bajutsu/common/scenario/hook_components.py`](../../bajutsu/common/scenario/hook_components.py)
+- [`bajutsu/common/runner/hook_commands.py`](../../bajutsu/common/runner/hook_commands.py)
+- [`bajutsu/common/runner/hook_session.py`](../../bajutsu/common/runner/hook_session.py)
+- [`bajutsu/common/runner/sandbox.py`](../../bajutsu/common/runner/sandbox.py)
+- [`bajutsu/common/capability/command_policy.py`](../../bajutsu/common/capability/command_policy.py)
+- [`bajutsu/cli/_shared.py`](../../bajutsu/cli/_shared.py)

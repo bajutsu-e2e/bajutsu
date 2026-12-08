@@ -2,9 +2,6 @@
 
 Every `bajutsu run` writes `report.html` for people, plus `junit.xml` and `ctrf.json` for CI. This page covers reading, regenerating, and sharing the report. It also covers the commands that analyse run history.
 
-Source: [`bajutsu/common/report/`](../../bajutsu/common/report/), [`bajutsu/analysis/`](../../bajutsu/analysis/), [`bajutsu/cli/commands/report.py`](../../bajutsu/cli/commands/report.py).
-Also [`scripts/upload_run.py`](../../scripts/upload_run.py), [`.github/actions/post-evidence/`](../../.github/actions/post-evidence/), [`bajutsu/run/cli.py`](../../bajutsu/run/cli.py).
-
 ## Read `report.html`
 
 The tabs come from [`panels.py`](../../bajutsu/common/report/panels.py).
@@ -60,3 +57,12 @@ These commands read run history or the scenario files. They never change a verdi
 | [`bajutsu trace <runDir>`](../reference/generated/cli.md#bajutsu-trace) | A text timeline of steps, network, and app trace | `--scenario` |
 
 `trace --explain <scenario>` previews which `capturePolicy` rules would run, without running anything. `flakiness` without `--history` reads the `bajutsu serve` database.
+
+## References
+
+- [`bajutsu/common/report/`](../../bajutsu/common/report/)
+- [`bajutsu/analysis/`](../../bajutsu/analysis/)
+- [`bajutsu/cli/commands/report.py`](../../bajutsu/cli/commands/report.py)
+- [`scripts/upload_run.py`](../../scripts/upload_run.py)
+- [`.github/actions/post-evidence/`](../../.github/actions/post-evidence/)
+- [`bajutsu/run/cli.py`](../../bajutsu/run/cli.py)

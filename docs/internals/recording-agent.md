@@ -2,8 +2,6 @@
 
 This page describes the agent protocol behind `bajutsu record` and `bajutsu crawl`. It covers the observation and proposal types, the record loop, and how proposals become steps. It also covers screenshots and the provider seam for a new model backend. The agent authors and nothing more. The deterministic runner judges every recorded scenario.
 
-Source: [`bajutsu/record/loop.py`](../../bajutsu/record/loop.py), [`bajutsu/record/capture.py`](../../bajutsu/record/capture.py), [`bajutsu/common/agents/`](../../bajutsu/common/agents/) for recording. Also [`bajutsu/common/ai/`](../../bajutsu/common/ai/) for model calls. And [`bajutsu/crawl/core/`](../../bajutsu/crawl/core/), [`bajutsu/crawl/guide/`](../../bajutsu/crawl/guide/) for crawling.
-
 ## Agent protocol
 
 [`Agent`](../../bajutsu/common/agents/protocols/agent.py) has two methods.
@@ -126,3 +124,12 @@ To add a provider:
 2. Register an `Adapter` with `register` (built-ins use `_ensure_builtins` in `registry.py`).
 
 The deterministic core must not import this stack. Import contract 1 in [architecture](architecture.md#import-contracts) enforces it.
+
+## References
+
+- [`bajutsu/record/loop.py`](../../bajutsu/record/loop.py)
+- [`bajutsu/record/capture.py`](../../bajutsu/record/capture.py)
+- [`bajutsu/common/agents/`](../../bajutsu/common/agents/)
+- [`bajutsu/common/ai/`](../../bajutsu/common/ai/)
+- [`bajutsu/crawl/core/`](../../bajutsu/crawl/core/)
+- [`bajutsu/crawl/guide/`](../../bajutsu/crawl/guide/)

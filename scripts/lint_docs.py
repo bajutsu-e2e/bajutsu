@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 MAX_LINES = 250
+REFERENCES_HEADING = "## References"
 
 # Repository documents outside docs/ that follow the same content rules.
 ROOT_DOCUMENTS = ("README.md", "CONTRIBUTING.md")
@@ -116,9 +117,12 @@ def check_shape(path: Path, text: str) -> list[Finding]:
     """One title, then a summary paragraph, within the line budget."""
     findings: list[Finding] = []
     lines = text.splitlines()
-    if len(lines) > MAX_LINES:
+    body = len(lines)
+    if REFERENCES_HEADING in lines:
+        body = lines.index(REFERENCES_HEADING)
+    if body > MAX_LINES:
         findings.append(
-            Finding(path, MAX_LINES + 1, f"{len(lines)} lines exceeds {MAX_LINES}: split the page")
+            Finding(path, MAX_LINES + 1, f"{body} lines exceeds {MAX_LINES}: split the page")
         )
     content = [(n, line) for n, line in enumerate(lines, start=1) if line.strip()]
     if not content or not content[0][1].startswith("# "):
@@ -156,16 +160,23 @@ def check_table_legends(path: Path, text: str) -> list[Finding]:
     return findings
 
 
-def check_source_line(root: Path, path: Path, text: str) -> list[Finding]:
-    """A reference or internals page names the code it describes."""
+def check_references(root: Path, path: Path, text: str) -> list[Finding]:
+    """A reference or internals page closes with a list of links to its sources."""
     relative = path.relative_to(root)
     if path.name == "README.md" and relative.parent != Path("docs/reference/scenario"):
         return []  # a folder index points at pages, not at code
     if not any(directory in relative.parents for directory in SOURCE_REQUIRED_DIRS):
         return []
-    if any(line.startswith("Source:") and "`" in line for _, line in prose_lines(text)):
-        return []
-    return [Finding(path, 1, "a reference or internals page needs a `Source:` line")]
+    lines = text.splitlines()
+    if REFERENCES_HEADING in lines:
+        tail = lines[lines.index(REFERENCES_HEADING) + 1 :]
+        if not any(line.startswith("##") for line in tail) and any(
+            line.startswith("- [") for line in tail
+        ):
+            return []
+    return [
+        Finding(path, 1, "a reference or internals page ends with a `## References` list of links")
+    ]
 
 
 def check_paths(root: Path, path: Path, text: str) -> list[Finding]:
@@ -282,7 +293,7 @@ def lint(root: Path) -> list[Finding]:
         text = page.read_text(encoding="utf-8")
         findings += check_history(page, text)
         findings += check_shape(page, text)
-        findings += check_source_line(root, page, text)
+        findings += check_references(root, page, text)
         findings += check_table_legends(page, text)
         findings += check_paths(root, page, text)
         findings += check_links(root, page, text)

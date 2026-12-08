@@ -2,8 +2,6 @@
 
 The `Driver` Protocol is the single seam between the deterministic runner and a device. This page lists its methods and types and the optional provider protocols. It also shows how backends register capabilities. It covers the lifecycle seam, each backend's transport, and a checklist for a new backend.
 
-Source: [`bajutsu/common/drivers/base/`](../../bajutsu/common/drivers/base), [`bajutsu/common/drivers/actuation/`](../../bajutsu/common/drivers/actuation). Also [`bajutsu/common/drivers/xcuitest/`](../../bajutsu/common/drivers/xcuitest). Also [`bajutsu/common/drivers/adb/`](../../bajutsu/common/drivers/adb). Also [`bajutsu/common/drivers/playwright/`](../../bajutsu/common/drivers/playwright). Also [`bajutsu/common/drivers/fake/`](../../bajutsu/common/drivers/fake). Also [`bajutsu/common/drivers/webview/`](../../bajutsu/common/drivers/webview). Also [`bajutsu/common/drivers/xcuitest_live/`](../../bajutsu/common/drivers/xcuitest_live). Also [`bajutsu/common/backends.py`](../../bajutsu/common/backends.py). Also [`bajutsu/common/platform_lifecycle/`](../../bajutsu/common/platform_lifecycle). Also [`tests/driver_conformance.py`](../../tests/driver_conformance.py). Also [`bajutsu/common/capability/`](../../bajutsu/common/capability/). Also [`bajutsu/common/devices/browsers.py`](../../bajutsu/common/devices/browsers.py). Also [`BajutsuKit/Sources/BajutsuRunner/`](../../BajutsuKit/Sources/BajutsuRunner/). Also [`BajutsuAndroidUIAutomatorServer/`](../../BajutsuAndroidUIAutomatorServer/).
-
 ## The Driver Protocol
 
 `Driver` is in [`bajutsu/common/drivers/base/driver.py`](../../bajutsu/common/drivers/base/driver.py). The runner, the assertions, and the evidence code call these methods alone. A method a backend cannot honor raises `UnsupportedAction`. The runner reads the declared capabilities first, so it seldom gets that far ([`UnsupportedAction`](../../bajutsu/common/drivers/base/unsupported_action.py)).
@@ -181,3 +179,21 @@ Inside a web block these actions raise `UnsupportedAction`:
 7. Add the backend's tokens to the capability sources. Run `make docs-reference` so [capabilities](../reference/generated/capabilities.md) updates.
 8. Run `make lint-imports`. The driver must not import the orchestrator or the runner. It must not import assertions, evidence, report, or config (see [architecture](architecture.md#import-contracts)).
 9. Run `make check`.
+
+## References
+
+- [`bajutsu/common/drivers/base/`](../../bajutsu/common/drivers/base)
+- [`bajutsu/common/drivers/actuation/`](../../bajutsu/common/drivers/actuation)
+- [`bajutsu/common/drivers/xcuitest/`](../../bajutsu/common/drivers/xcuitest)
+- [`bajutsu/common/drivers/adb/`](../../bajutsu/common/drivers/adb)
+- [`bajutsu/common/drivers/playwright/`](../../bajutsu/common/drivers/playwright)
+- [`bajutsu/common/drivers/fake/`](../../bajutsu/common/drivers/fake)
+- [`bajutsu/common/drivers/webview/`](../../bajutsu/common/drivers/webview)
+- [`bajutsu/common/drivers/xcuitest_live/`](../../bajutsu/common/drivers/xcuitest_live)
+- [`bajutsu/common/backends.py`](../../bajutsu/common/backends.py)
+- [`bajutsu/common/platform_lifecycle/`](../../bajutsu/common/platform_lifecycle)
+- [`tests/driver_conformance.py`](../../tests/driver_conformance.py)
+- [`bajutsu/common/capability/`](../../bajutsu/common/capability/)
+- [`bajutsu/common/devices/browsers.py`](../../bajutsu/common/devices/browsers.py)
+- [`BajutsuKit/Sources/BajutsuRunner/`](../../BajutsuKit/Sources/BajutsuRunner/)
+- [`BajutsuAndroidUIAutomatorServer/`](../../BajutsuAndroidUIAutomatorServer/)

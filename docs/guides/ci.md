@@ -2,10 +2,6 @@
 
 Run your scenarios on every pull request, keep the evidence, and let the exit code gate the merge. This page gives a minimal GitHub Actions workflow for web and for the iOS Simulator. It then covers the composite actions, artifacts, and scenario selection.
 
-Source: [`post-evidence`](../../.github/actions/post-evidence/) and [`bajutsu-e2e`](../../.github/actions/bajutsu-e2e/).
-Also [`bajutsu/run/cli.py`](../../bajutsu/run/cli.py) and [`actions.py`](../../bajutsu/common/github/actions.py).
-Also [`bajutsu/analysis/cli/impact.py`](../../bajutsu/analysis/cli/impact.py), [`bajutsu/common/report/`](../../bajutsu/common/report/).
-
 ## What CI needs
 
 - A config and scenarios in your repository ([onboard your app](../start/onboard-your-app.md)).
@@ -151,3 +147,12 @@ It has one output, `artifact-url`. The remaining inputs are in [`action.yml`](..
 | `artifact-name` | `bajutsu-run` | Name of the uploaded artifact |
 
 It outputs `artifact-url`, which you can pass to `post-evidence` with `upload: "false"`.
+
+## References
+
+- [`post-evidence`](../../.github/actions/post-evidence/)
+- [`bajutsu-e2e`](../../.github/actions/bajutsu-e2e/)
+- [`bajutsu/run/cli.py`](../../bajutsu/run/cli.py)
+- [`actions.py`](../../bajutsu/common/github/actions.py)
+- [`bajutsu/analysis/cli/impact.py`](../../bajutsu/analysis/cli/impact.py)
+- [`bajutsu/common/report/`](../../bajutsu/common/report/)

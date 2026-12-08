@@ -6,11 +6,6 @@ iOS or Android app must contain for that to work. The scenario keys that use it 
 `request` and `requestSequence` match against. The assertion forms are in
 [assertions.md](assertions.md).
 
-Source: [`bajutsu/common/evidence/network/`](../../../bajutsu/common/evidence/network) and [`bajutsu/common/drivers/web_network.py`](../../../bajutsu/common/drivers/web_network.py).
-Also [`bajutsu/common/assertions/network.py`](../../../bajutsu/common/assertions/network.py) and [`bajutsu/common/orchestrator/control_channel.py`](../../../bajutsu/common/orchestrator/control_channel.py).
-Also [`bajutsu/common/scenario/models/mocks/`](../../../bajutsu/common/scenario/models/mocks) and [`bajutsu/common/scenario/models/evidence/network.py`](../../../bajutsu/common/scenario/models/evidence/network.py).
-Also [`BajutsuKit/Sources/BajutsuKit/`](../../../BajutsuKit/Sources/BajutsuKit) and [`BajutsuAndroid/src/main/java/dev/bajutsu/android/`](../../../BajutsuAndroid/src/main/java/dev/bajutsu/android).
-
 ## How traffic is observed
 
 | Platform | Observation | The app must |
@@ -177,3 +172,14 @@ Both read the exchanges observed so far, as the [matcher](../../../bajutsu/commo
         - { method: POST, path: /post, status: 201 }
         - { method: POST, path: /post, status: 500 }
 ```
+
+## References
+
+- [`bajutsu/common/evidence/network/`](../../../bajutsu/common/evidence/network)
+- [`bajutsu/common/drivers/web_network.py`](../../../bajutsu/common/drivers/web_network.py)
+- [`bajutsu/common/assertions/network.py`](../../../bajutsu/common/assertions/network.py)
+- [`bajutsu/common/orchestrator/control_channel.py`](../../../bajutsu/common/orchestrator/control_channel.py)
+- [`bajutsu/common/scenario/models/mocks/`](../../../bajutsu/common/scenario/models/mocks)
+- [`bajutsu/common/scenario/models/evidence/network.py`](../../../bajutsu/common/scenario/models/evidence/network.py)
+- [`BajutsuKit/Sources/BajutsuKit/`](../../../BajutsuKit/Sources/BajutsuKit)
+- [`BajutsuAndroid/src/main/java/dev/bajutsu/android/`](../../../BajutsuAndroid/src/main/java/dev/bajutsu/android)

@@ -4,10 +4,6 @@ This page follows `bajutsu run` from the command line to the verdict.
 It names the module behind each stage and the stop and retry rules. It also lists what the run injects.
 The path calls no model.
 
-Source: [`bajutsu/run/cli.py`](../../bajutsu/run/cli.py), [`bajutsu/run/internal.py`](../../bajutsu/run/internal.py). Also [`bajutsu/common/runner/pipeline.py`](../../bajutsu/common/runner/pipeline.py), [`bajutsu/common/runner/pool.py`](../../bajutsu/common/runner/pool.py).
-Also [`bajutsu/common/orchestrator/loop/`](../../bajutsu/common/orchestrator/loop), [`bajutsu/common/orchestrator/types/`](../../bajutsu/common/orchestrator/types).
-Also [`bajutsu/common/orchestrator/waits/recurrence.py`](../../bajutsu/common/orchestrator/waits/recurrence.py). Also [`bajutsu/common/runner/recovery/`](../../bajutsu/common/runner/recovery)
-
 ## Stages
 
 ```mermaid
@@ -190,3 +186,14 @@ These fields alone decide a verdict. They are `ok`, `reason`, `assertion_results
 - An `afterRun` command that does not pass leaves verdicts alone but exits 2.
 - Exit codes: 0 all passed, 1 at least one did not pass, 2 a refusal or setup error.
 - A matrix run (`--browsers`, `runsOn` conditions) calls `run_all` once per pass and writes one report. Evidence lands under `<engine>/` or `run-NN/`. A matrix whose every record is not applicable exits 1 with `no run executed`.
+
+## References
+
+- [`bajutsu/run/cli.py`](../../bajutsu/run/cli.py)
+- [`bajutsu/run/internal.py`](../../bajutsu/run/internal.py)
+- [`bajutsu/common/runner/pipeline.py`](../../bajutsu/common/runner/pipeline.py)
+- [`bajutsu/common/runner/pool.py`](../../bajutsu/common/runner/pool.py)
+- [`bajutsu/common/orchestrator/loop/`](../../bajutsu/common/orchestrator/loop)
+- [`bajutsu/common/orchestrator/types/`](../../bajutsu/common/orchestrator/types)
+- [`bajutsu/common/orchestrator/waits/recurrence.py`](../../bajutsu/common/orchestrator/waits/recurrence.py)
+- [`bajutsu/common/runner/recovery/`](../../bajutsu/common/runner/recovery)

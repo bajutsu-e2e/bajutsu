@@ -2,8 +2,6 @@
 
 This page covers two parts of the CLI reference in depth. See [cli.md](cli.md) for the rest. `run --rerun-failed` reruns what an earlier run left unconfirmed. `skill install` copies the scenario-authoring skill into a project for Claude Code.
 
-Source: [`bajutsu/run/rerun.py`](../../bajutsu/run/rerun.py), [`bajutsu/run/cli.py`](../../bajutsu/run/cli.py). Also [`bajutsu/cli/commands/skill.py`](../../bajutsu/cli/commands/skill.py). Also [`bajutsu/scenario_author_skill/`](../../bajutsu/scenario_author_skill). Also [`bajutsu/common/report/manifest.py`](../../bajutsu/common/report/manifest.py).
-
 ## run --rerun-failed
 
 `--rerun-failed <run>` runs again the cells that an earlier run left unconfirmed. The argument is a run id under `--runs-dir`. It can also be the store location that `--evidence-store` uploaded the run to, such as `s3://…`. See [`rerun.py`](../../bajutsu/run/rerun.py). A rerun needs no AI call and adds no verdict rule. The rerun is an ordinary run over a smaller set ([`cli.py`](../../bajutsu/run/cli.py)).
@@ -87,3 +85,11 @@ A passing draft is well-formed, not yet passing.
 A `doctor` probe and a `run` against the running app decide that.
 The [AI-boundary table](../concepts.md#what-calls-an-ai-model) lists the command as Claude-free.
 [AI authoring](../guides/ai-authoring.md#draft-from-source-with-claude-code) walks through the workflow.
+
+## References
+
+- [`bajutsu/run/rerun.py`](../../bajutsu/run/rerun.py)
+- [`bajutsu/run/cli.py`](../../bajutsu/run/cli.py)
+- [`bajutsu/cli/commands/skill.py`](../../bajutsu/cli/commands/skill.py)
+- [`bajutsu/scenario_author_skill/`](../../bajutsu/scenario_author_skill)
+- [`bajutsu/common/report/manifest.py`](../../bajutsu/common/report/manifest.py)

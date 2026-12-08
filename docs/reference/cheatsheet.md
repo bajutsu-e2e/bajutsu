@@ -2,10 +2,6 @@
 
 A one-page summary for readers who know Bajutsu. It holds a scenario skeleton and the common steps, waits, assertions, and selector fields. It also holds the main commands, a config skeleton, and the exit codes. Each table links to the page that owns the full list.
 
-Source: [`bajutsu/common/scenario/models/`](../../bajutsu/common/scenario/models/), [`bajutsu/cli/commands/`](../../bajutsu/cli/commands/), [`bajutsu/run/cli.py`](../../bajutsu/run/cli.py).
-Also [`bajutsu/common/config/`](../../bajutsu/common/config/) and [`selector.py`](../../bajutsu/common/drivers/base/selector.py).
-Also [`bajutsu/common/orchestrator/waits/`](../../bajutsu/common/orchestrator/waits/).
-
 ## Scenario skeleton
 
 A scenario file is a list of scenarios. See the [scenario file](scenario/README.md) and [`Scenario`](../../bajutsu/common/scenario/models/scenario/).
@@ -129,3 +125,12 @@ targets:
 ## Exit codes
 
 `0` means success, `1` a verdict or check error, and `2` a usage or config error. See the [CLI reference](cli.md#exit-codes) for every code.
+
+## References
+
+- [`bajutsu/common/scenario/models/`](../../bajutsu/common/scenario/models/)
+- [`bajutsu/cli/commands/`](../../bajutsu/cli/commands/)
+- [`bajutsu/run/cli.py`](../../bajutsu/run/cli.py)
+- [`bajutsu/common/config/`](../../bajutsu/common/config/)
+- [`selector.py`](../../bajutsu/common/drivers/base/selector.py)
+- [`bajutsu/common/orchestrator/waits/`](../../bajutsu/common/orchestrator/waits/)

@@ -5,10 +5,6 @@ whatever language the agent uses. The canonical body form is
 [`.github/PULL_REQUEST_TEMPLATE.md`](../../.github/PULL_REQUEST_TEMPLATE.md). The agent-facing
 short form is [`.github/AGENTS.md`](../../.github/AGENTS.md).
 
-Source: [`scripts/lint_pr.py`](../../scripts/lint_pr.py), [`.github/workflows/pr-title.yml`](../../.github/workflows/pr-title.yml).
-Also [`.github/workflows/claude-review.yml`](../../.github/workflows/claude-review.yml), [`scripts/claude_review_pass.py`](../../scripts/claude_review_pass.py).
-Also [`.github/PULL_REQUEST_TEMPLATE.md`](../../.github/PULL_REQUEST_TEMPLATE.md), [`.github/AGENTS.md`](../../.github/AGENTS.md), [`.apm/skills/`](../../.apm/skills/).
-
 ## Before you open it
 
 1. Rebase on `origin/main` and run `make check`. Both must pass.
@@ -115,3 +111,13 @@ Right-sizing is advisory and never touches the gate. Each skill sets its default
 | Heavy | `opus` | high | `implement-be`, `fix-issue`, `propose-and-build`, refactors, design, debugging a failing gate |
 | Medium | `sonnet` | moderate | `ideation`, `pr-followup`, `record-issue`, prose writing and review |
 | Light | `haiku` | low | `roadmap-filter`, `git-sync`, `cleanup`, status flips, link fixes, mechanical renames |
+
+## References
+
+- [`scripts/lint_pr.py`](../../scripts/lint_pr.py)
+- [`.github/workflows/pr-title.yml`](../../.github/workflows/pr-title.yml)
+- [`.github/workflows/claude-review.yml`](../../.github/workflows/claude-review.yml)
+- [`scripts/claude_review_pass.py`](../../scripts/claude_review_pass.py)
+- [`.github/PULL_REQUEST_TEMPLATE.md`](../../.github/PULL_REQUEST_TEMPLATE.md)
+- [`.github/AGENTS.md`](../../.github/AGENTS.md)
+- [`.apm/skills/`](../../.apm/skills/)

@@ -6,10 +6,6 @@ This page covers how a scenario reuses and repeats steps. The forms are `use` wi
 [`../generated/scenario.md`](../generated/scenario.md) and
 [`../generated/scenario-steps.md`](../generated/scenario-steps.md).
 
-Source: [`bajutsu/common/scenario/expand.py`](../../../bajutsu/common/scenario/expand.py) and [`bajutsu/common/scenario/interp.py`](../../../bajutsu/common/scenario/interp.py).
-Also [`bajutsu/common/scenario/load_expanded.py`](../../../bajutsu/common/scenario/load_expanded.py) and [`bajutsu/common/scenario/models/steps/`](../../../bajutsu/common/scenario/models/steps).
-Also [`bajutsu/common/orchestrator/loop/_functions.py`](../../../bajutsu/common/orchestrator/loop/_functions.py) and [`bajutsu/common/orchestrator/substitution.py`](../../../bajutsu/common/orchestrator/substitution.py).
-
 ## `use` and `components`
 
 A `use` step is a compile-time macro ([`use.py`](../../../bajutsu/common/scenario/models/steps/use.py), [`expand.py`](../../../bajutsu/common/scenario/expand.py)). Expansion replaces it with the component's steps before the
@@ -203,3 +199,12 @@ Run time, per scenario ([`substitution.py`](../../../bajutsu/common/orchestrator
 
 Because components expand before rows, a component body may use `${row.*}`. A `with` value may hold
 a `${vars.*}` token, which resolves at run time.
+
+## References
+
+- [`bajutsu/common/scenario/expand.py`](../../../bajutsu/common/scenario/expand.py)
+- [`bajutsu/common/scenario/interp.py`](../../../bajutsu/common/scenario/interp.py)
+- [`bajutsu/common/scenario/load_expanded.py`](../../../bajutsu/common/scenario/load_expanded.py)
+- [`bajutsu/common/scenario/models/steps/`](../../../bajutsu/common/scenario/models/steps)
+- [`bajutsu/common/orchestrator/loop/_functions.py`](../../../bajutsu/common/orchestrator/loop/_functions.py)
+- [`bajutsu/common/orchestrator/substitution.py`](../../../bajutsu/common/orchestrator/substitution.py)

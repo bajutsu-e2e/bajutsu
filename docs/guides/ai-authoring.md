@@ -2,9 +2,6 @@
 
 Three commands use a model. `record` writes a scenario from a goal and `crawl` maps the screens. `triage` diagnoses a run that did not pass. Each produces a scenario or report for a person to review. `run` never calls a model, so a verdict never depends on AI ([concepts](../concepts.md)).
 
-Source: [`bajutsu/record/`](../../bajutsu/record/), [`bajutsu/crawl/`](../../bajutsu/crawl/), [`bajutsu/triage/`](../../bajutsu/triage/).
-Also [`bajutsu/common/ai/`](../../bajutsu/common/ai/), [`bajutsu/common/agents/`](../../bajutsu/common/agents/).
-
 ## Prerequisites
 
 1. Install the `ai` extra, or `bedrock` for Amazon Bedrock. The base install has no model SDK.
@@ -124,3 +121,11 @@ To apply a suggested fix:
    None needs a device or a model.
 
 A draft that passes is well-formed, not yet passing. A `bajutsu doctor` probe and a first `bajutsu run` against the app decide that. [The skill reference](../reference/cli-rerun-skill.md#skill-install) lists the options and the identifiers each platform reads.
+
+## References
+
+- [`bajutsu/record/`](../../bajutsu/record/)
+- [`bajutsu/crawl/`](../../bajutsu/crawl/)
+- [`bajutsu/triage/`](../../bajutsu/triage/)
+- [`bajutsu/common/ai/`](../../bajutsu/common/ai/)
+- [`bajutsu/common/agents/`](../../bajutsu/common/agents/)

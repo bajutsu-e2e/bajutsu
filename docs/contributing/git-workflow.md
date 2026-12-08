@@ -3,9 +3,6 @@
 Guide to Git in this repository. It covers a worktree per agent, a topic per branch, rebasing, and secret handling. Humans and agents push in parallel. These
 rules keep their branches independent.
 
-Source: [`Makefile`](../../Makefile), [`scripts/worktree.sh`](../../scripts/worktree.sh), [`scripts/preflight.sh`](../../scripts/preflight.sh), [`scripts/check_worktree_config.sh`](../../scripts/check_worktree_config.sh).
-Also [`.githooks/`](../../.githooks/), [`scripts/lint_secrets.sh`](../../scripts/lint_secrets.sh), [`scripts/worktree_cleanup.sh`](../../scripts/worktree_cleanup.sh), [`.gitleaks.toml`](../../.gitleaks.toml).
-
 ## Start a topic
 
 1. Work in a dedicated worktree on a topic branch. Never edit the shared main checkout.
@@ -92,3 +89,14 @@ Announce a change to one of these surfaces up front, so other sessions can wait 
   See [writing](writing.md#commit-messages) and [`lint_pr.py`](../../scripts/lint_pr.py).
 - Push coherent units. Each push to a PR cancels the running review and starts a new one ([`claude-review.yml`](../../.github/workflows/claude-review.yml)).
 - Never push red and never use `--no-verify` ([gate and CI](gate-and-ci.md#never-push-red)).
+
+## References
+
+- [`Makefile`](../../Makefile)
+- [`scripts/worktree.sh`](../../scripts/worktree.sh)
+- [`scripts/preflight.sh`](../../scripts/preflight.sh)
+- [`scripts/check_worktree_config.sh`](../../scripts/check_worktree_config.sh)
+- [`.githooks/`](../../.githooks/)
+- [`scripts/lint_secrets.sh`](../../scripts/lint_secrets.sh)
+- [`scripts/worktree_cleanup.sh`](../../scripts/worktree_cleanup.sh)
+- [`.gitleaks.toml`](../../.gitleaks.toml)

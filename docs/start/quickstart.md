@@ -4,10 +4,6 @@ This tutorial takes you from a clone to a first `PASS` on the web backend. It ru
 no device, and ends with a report you can open. See [concepts](../concepts.md) for the rules the
 runner follows.
 
-Source: [`demos/web/Makefile`](../../demos/web/Makefile), [`bajutsu/run/cli.py`](../../bajutsu/run/cli.py).
-Also [`bajutsu/cli/commands/skill.py`](../../bajutsu/cli/commands/skill.py), [`bajutsu/scenario_author_skill/`](../../bajutsu/scenario_author_skill/SKILL.md).
-Also [`pyproject.toml`](../../pyproject.toml), [`bajutsu/common/report/`](../../bajutsu/common/report/).
-
 ## Prerequisites
 
 - [git](https://git-scm.com) and [uv](https://docs.astral.sh/uv/). uv installs Python 3.13 on demand ([`pyproject.toml`](../../pyproject.toml)).
@@ -85,3 +81,12 @@ A `bajutsu doctor` probe and a first `bajutsu run` decide that. See [skill insta
 ## Next
 
 [Your first scenario](first-scenario.md) writes one and breaks it on purpose.
+
+## References
+
+- [`demos/web/Makefile`](../../demos/web/Makefile)
+- [`bajutsu/run/cli.py`](../../bajutsu/run/cli.py)
+- [`bajutsu/cli/commands/skill.py`](../../bajutsu/cli/commands/skill.py)
+- [`bajutsu/scenario_author_skill/`](../../bajutsu/scenario_author_skill/SKILL.md)
+- [`pyproject.toml`](../../pyproject.toml)
+- [`bajutsu/common/report/`](../../bajutsu/common/report/)

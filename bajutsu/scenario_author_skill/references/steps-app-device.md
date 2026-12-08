@@ -5,12 +5,6 @@ answer system alerts. The last two switch the UI context to a WebView or another
 [input steps](steps-input.md). Each action links to its key table in the
 [generated step schema](../generated/scenario-steps.md).
 
-Source: [`bajutsu/common/scenario/models/actions/`](../../../bajutsu/common/scenario/models/actions/), [`bajutsu/common/scenario/models/steps/`](../../../bajutsu/common/scenario/models/steps/).
-Also [`bajutsu/common/orchestrator/actions/handlers/`](../../../bajutsu/common/orchestrator/actions/handlers/).
-Also [`bajutsu/common/backends.py`](../../../bajutsu/common/backends.py).
-Also [`bajutsu/common/capability/capability_preflight.py`](../../../bajutsu/common/capability/capability_preflight.py).
-Also [`bajutsu/common/scenario/system_alerts/`](../../../bajutsu/common/scenario/system_alerts/).
-
 ## Platform rules
 
 - A step that needs a capability the backend lacks fails preflight, before any device work. Preflight
@@ -166,3 +160,12 @@ Keys: [Web](../generated/scenario-steps.md#web), [App](../generated/scenario-ste
     - background: {}
     - foreground: {}
 ```
+
+## References
+
+- [`bajutsu/common/scenario/models/actions/`](../../../bajutsu/common/scenario/models/actions/)
+- [`bajutsu/common/scenario/models/steps/`](../../../bajutsu/common/scenario/models/steps/)
+- [`bajutsu/common/orchestrator/actions/handlers/`](../../../bajutsu/common/orchestrator/actions/handlers/)
+- [`bajutsu/common/backends.py`](../../../bajutsu/common/backends.py)
+- [`bajutsu/common/capability/capability_preflight.py`](../../../bajutsu/common/capability/capability_preflight.py)
+- [`bajutsu/common/scenario/system_alerts/`](../../../bajutsu/common/scenario/system_alerts/)

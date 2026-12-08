@@ -2,11 +2,6 @@
 
 Bajutsu is an end-to-end testing tool. A YAML scenario drives one driver interface that has backends for iOS, Android, and the web. AI helps you author scenarios and investigate runs that did not pass. A deterministic runner alone decides pass or fail. Every other page links here for these principles.
 
-Source: [`bajutsu/run/`](../bajutsu/run/), [`bajutsu/common/orchestrator/`](../bajutsu/common/orchestrator/), [`bajutsu/common/backends.py`](../bajutsu/common/backends.py).
-Also [`bajutsu/common/agents/ai_config.py`](../bajutsu/common/agents/ai_config.py), [`bajutsu/common/ai/registry.py`](../bajutsu/common/ai/registry.py).
-Also [`bajutsu/common/config/preconditions.py`](../bajutsu/common/config/preconditions.py).
-Also [`bajutsu/record/`](../bajutsu/record/), [`bajutsu/crawl/`](../bajutsu/crawl/), [`bajutsu/triage/`](../bajutsu/triage/), [`bajutsu/mcp/`](../bajutsu/mcp/).
-
 ## The two tiers
 
 | | Tier 1: authoring and investigation | Tier 2: the deterministic runner |
@@ -79,3 +74,16 @@ Keys never live in config: [`ai.keyEnv`](../bajutsu/common/config/schema/ai_sett
 - Unit testing. Bajutsu drives a running app through its accessibility tree or DOM.
 
 The [glossary](reference/glossary.md) defines the terms.
+
+## References
+
+- [`bajutsu/run/`](../bajutsu/run/)
+- [`bajutsu/common/orchestrator/`](../bajutsu/common/orchestrator/)
+- [`bajutsu/common/backends.py`](../bajutsu/common/backends.py)
+- [`bajutsu/common/agents/ai_config.py`](../bajutsu/common/agents/ai_config.py)
+- [`bajutsu/common/ai/registry.py`](../bajutsu/common/ai/registry.py)
+- [`bajutsu/common/config/preconditions.py`](../bajutsu/common/config/preconditions.py)
+- [`bajutsu/record/`](../bajutsu/record/)
+- [`bajutsu/crawl/`](../bajutsu/crawl/)
+- [`bajutsu/triage/`](../bajutsu/triage/)
+- [`bajutsu/mcp/`](../bajutsu/mcp/)

@@ -4,9 +4,6 @@ Reference for the text a contributor writes in code and history. It covers inlin
 and commit subjects. Write them in English. Rules for `docs/` pages, README files, and
 `AGENTS.md` live in [`docs/AGENTS.md`](../AGENTS.md).
 
-Source: [`Makefile`](../../Makefile), [`pyproject.toml`](../../pyproject.toml).
-Also [`scripts/lint_pr.py`](../../scripts/lint_pr.py), [`.githooks/commit-msg`](../../.githooks/commit-msg).
-
 ## Inline comments
 
 Python `#` lines and Swift `//` lines. Review enforces these rules, apart from the suppression
@@ -95,3 +92,10 @@ It covers the `DOCSTRING_PATHS` list in the [`Makefile`](../../Makefile). The co
 - `commit-msg` first scans the message body with `gitleaks` ([git workflow](git-workflow.md#secrets)).
 - End the message with the attribution lines the agent supplies, when it supplies any.
 - `make lint-pr` checks every commit on the branch against `origin/main` ([`lint_pr.py`](../../scripts/lint_pr.py)).
+
+## References
+
+- [`Makefile`](../../Makefile)
+- [`pyproject.toml`](../../pyproject.toml)
+- [`scripts/lint_pr.py`](../../scripts/lint_pr.py)
+- [`.githooks/commit-msg`](../../.githooks/commit-msg)

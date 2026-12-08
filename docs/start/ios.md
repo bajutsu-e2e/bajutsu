@@ -4,9 +4,6 @@ This page lists the extra prerequisites and commands to run the showcase app on 
 It needs macOS. The iOS backend drives the app through an XCUITest runner. The steps build the
 app and the runner before the run. The web path in the [quickstart](quickstart.md) needs none of this.
 
-Source: [`demos/showcase/Makefile`](../../demos/showcase/Makefile), [`Makefile`](../../Makefile), [`bajutsu/common/drivers/xcuitest/`](../../bajutsu/common/drivers/xcuitest/), [`bajutsu/run/cli.py`](../../bajutsu/run/cli.py).
-Also [`demos/showcase/showcase.config.yaml`](../../demos/showcase/showcase.config.yaml), [`bajutsu/cli/commands/skill.py`](../../bajutsu/cli/commands/skill.py).
-
 ## Prerequisites
 
 - macOS with Xcode, which provides `xcodebuild` and `xcrun`.
@@ -89,3 +86,12 @@ They are `lint`, `audit`, `trace --explain`, and `doctor --capabilities-only`.
 
 A draft that passes is well-formed, not yet passing.
 A `bajutsu doctor` probe and a first `bajutsu run` decide that. See [skill install](../reference/cli-rerun-skill.md#skill-install) and [AI authoring](../guides/ai-authoring.md#draft-from-source-with-claude-code).
+
+## References
+
+- [`demos/showcase/Makefile`](../../demos/showcase/Makefile)
+- [`Makefile`](../../Makefile)
+- [`bajutsu/common/drivers/xcuitest/`](../../bajutsu/common/drivers/xcuitest/)
+- [`bajutsu/run/cli.py`](../../bajutsu/run/cli.py)
+- [`demos/showcase/showcase.config.yaml`](../../demos/showcase/showcase.config.yaml)
+- [`bajutsu/cli/commands/skill.py`](../../bajutsu/cli/commands/skill.py)

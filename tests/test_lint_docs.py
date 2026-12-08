@@ -68,11 +68,11 @@ def test_a_page_needs_a_title_and_a_summary(tmp_path: Path) -> None:
     assert any("summary paragraph" in m for m in messages)
 
 
-def test_reference_and_internals_pages_need_a_source_line(tmp_path: Path) -> None:
+def test_reference_and_internals_pages_need_a_references_list(tmp_path: Path) -> None:
     (tmp_path / "bajutsu").mkdir()
-    with_source = _PAGE + "\nSource: `bajutsu/`\n"
+    with_source = _PAGE + "\n## References\n\n- [code](../../bajutsu)\n"
     root = _repo(tmp_path, {"reference/a.md": _PAGE, "internals/b.md": with_source})
-    findings = [f for f in ld.lint(root) if "Source:" in f.message]
+    findings = [f for f in ld.lint(root) if "References" in f.message]
     assert [f.path.name for f in findings] == ["a.md"]
 
 

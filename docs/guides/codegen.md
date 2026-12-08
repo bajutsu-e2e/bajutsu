@@ -2,9 +2,6 @@
 
 The `bajutsu codegen` command turns a scenario into a native test file. The target is XCUITest, Playwright, or UI Automator ([`EMIT_TARGETS`](../../bajutsu/codegen/emit.py)). The test runs in your own CI with no Bajutsu runtime, driver, or model. The transform is structural and deterministic.
 
-Source: [`bajutsu/codegen/`](../../bajutsu/codegen/), [`bajutsu/codegen/cli.py`](../../bajutsu/codegen/cli.py), [`bajutsu/codegen/emit.py`](../../bajutsu/codegen/emit.py).
-Also [`xcuitest.py`](../../bajutsu/codegen/xcuitest.py), [`playwright.py`](../../bajutsu/codegen/playwright.py), [`uiautomator.py`](../../bajutsu/codegen/uiautomator.py), [`bajutsu/codegen/common/`](../../bajutsu/codegen/common/).
-
 ## Generate a test
 
 1. Pick the target that names the app. The `--emit` format decides what the target must declare.
@@ -93,3 +90,13 @@ The generators map each step as the table shows ([`xcuitest.py`](../../bajutsu/c
 | `when` on a step or cleanup rule, or on a target block that reads the environment or a route | Only a run can decide it ([`_reject_undecidable`](../../bajutsu/codegen/emit.py)) |
 | A command added by a `hooks.use` component | It runs on the suite's machine, not in the native test ([`_fold_hooks`](../../bajutsu/codegen/emit.py)) |
 | A scenario with `targets:` | One `--target` per file. A multi-target scenario would act on the wrong app ([`cli.py`](../../bajutsu/codegen/cli.py)) |
+
+## References
+
+- [`bajutsu/codegen/`](../../bajutsu/codegen/)
+- [`bajutsu/codegen/cli.py`](../../bajutsu/codegen/cli.py)
+- [`bajutsu/codegen/emit.py`](../../bajutsu/codegen/emit.py)
+- [`xcuitest.py`](../../bajutsu/codegen/xcuitest.py)
+- [`playwright.py`](../../bajutsu/codegen/playwright.py)
+- [`uiautomator.py`](../../bajutsu/codegen/uiautomator.py)
+- [`bajutsu/codegen/common/`](../../bajutsu/codegen/common/)

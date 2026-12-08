@@ -4,8 +4,6 @@ Every `bajutsu` CLI command grouped by job. It covers what `--help` leaves out.
 That covers shared flags, exit codes, and environment variables. It also covers what each command reads and writes.
 Option tables are in the [generated CLI options](generated/cli.md).
 
-Source: [`bajutsu/cli/__init__.py`](../../bajutsu/cli/__init__.py), [`bajutsu/cli/_shared.py`](../../bajutsu/cli/_shared.py). Also [`bajutsu/cli/dotenv.py`](../../bajutsu/cli/dotenv.py), [`bajutsu/cli/commands/`](../../bajutsu/cli/commands). Also [`bajutsu/run/cli.py`](../../bajutsu/run/cli.py), [`bajutsu/record/cli.py`](../../bajutsu/record/cli.py). Also [`bajutsu/crawl/cli.py`](../../bajutsu/crawl/cli.py), [`bajutsu/triage/cli.py`](../../bajutsu/triage/cli.py). Also [`bajutsu/analysis/cli/`](../../bajutsu/analysis/cli), [`bajutsu/serve/cli/`](../../bajutsu/serve/cli). Also [`.env.example`](../../.env.example). Also [`bajutsu/mcp/cli.py`](../../bajutsu/mcp/cli.py), [`bajutsu/codegen/cli.py`](../../bajutsu/codegen/cli.py), [`bajutsu/repl/cli.py`](../../bajutsu/repl/cli.py).
-
 ## Commands
 
 ✅ calls an AI model, ❌ calls none.
@@ -248,3 +246,20 @@ A variable already set to a non-empty value in the real environment always wins.
 ### schema and config schema
 
 - Print the JSON Schema for scenario and config files, for editors ([`schema.py`](../../bajutsu/cli/commands/schema.py), [`config.py`](../../bajutsu/cli/commands/config.py)).
+
+## References
+
+- [`bajutsu/cli/__init__.py`](../../bajutsu/cli/__init__.py)
+- [`bajutsu/cli/_shared.py`](../../bajutsu/cli/_shared.py)
+- [`bajutsu/cli/dotenv.py`](../../bajutsu/cli/dotenv.py)
+- [`bajutsu/cli/commands/`](../../bajutsu/cli/commands)
+- [`bajutsu/run/cli.py`](../../bajutsu/run/cli.py)
+- [`bajutsu/record/cli.py`](../../bajutsu/record/cli.py)
+- [`bajutsu/crawl/cli.py`](../../bajutsu/crawl/cli.py)
+- [`bajutsu/triage/cli.py`](../../bajutsu/triage/cli.py)
+- [`bajutsu/analysis/cli/`](../../bajutsu/analysis/cli)
+- [`bajutsu/serve/cli/`](../../bajutsu/serve/cli)
+- [`.env.example`](../../.env.example)
+- [`bajutsu/mcp/cli.py`](../../bajutsu/mcp/cli.py)
+- [`bajutsu/codegen/cli.py`](../../bajutsu/codegen/cli.py)
+- [`bajutsu/repl/cli.py`](../../bajutsu/repl/cli.py)

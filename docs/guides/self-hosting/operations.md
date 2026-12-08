@@ -2,8 +2,6 @@
 
 Day-two tasks for a server you run, from reading logs to upgrading it. Everything here applies to [the server deployment](server.md). Where noted, it also applies to [single-machine hosting](single-machine.md).
 
-Source: [`bajutsu/serve/oplog/`](../../../bajutsu/serve/oplog/). Also [`bajutsu/serve/operations/metrics.py`](../../../bajutsu/serve/operations/metrics.py). Also [`bajutsu/serve/operations/dispatch.py`](../../../bajutsu/serve/operations/dispatch.py). Also [`bajutsu/serve/operations/run_import.py`](../../../bajutsu/serve/operations/run_import.py). Also [`bajutsu/serve/uploads/run_bundle.py`](../../../bajutsu/serve/uploads/run_bundle.py). Also [`scripts/upload_run.py`](../../../scripts/upload_run.py). Also [`bajutsu/serve/__init__.py`](../../../bajutsu/serve/__init__.py). Also [`deploy/self-host/docker-compose.yml`](../../../deploy/self-host/docker-compose.yml).
-
 ## Logging
 
 The server writes one record per line to standard output ([`oplog`](../../../bajutsu/serve/oplog/_functions.py)).
@@ -125,3 +123,14 @@ An admin can index run trees already under the runs directory with `POST /api/ru
 3. Upgrade every worker to the same version. A job requires a `route:` token that an older worker never advertises.
 
 A local start migrates its own SQLite queue at startup. Back up the database before an upgrade.
+
+## References
+
+- [`bajutsu/serve/oplog/`](../../../bajutsu/serve/oplog/)
+- [`bajutsu/serve/operations/metrics.py`](../../../bajutsu/serve/operations/metrics.py)
+- [`bajutsu/serve/operations/dispatch.py`](../../../bajutsu/serve/operations/dispatch.py)
+- [`bajutsu/serve/operations/run_import.py`](../../../bajutsu/serve/operations/run_import.py)
+- [`bajutsu/serve/uploads/run_bundle.py`](../../../bajutsu/serve/uploads/run_bundle.py)
+- [`scripts/upload_run.py`](../../../scripts/upload_run.py)
+- [`bajutsu/serve/__init__.py`](../../../bajutsu/serve/__init__.py)
+- [`deploy/self-host/docker-compose.yml`](../../../deploy/self-host/docker-compose.yml)

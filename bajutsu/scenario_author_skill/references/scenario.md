@@ -2,8 +2,6 @@
 
 A scenario file is YAML that holds one or more scenarios. This page covers the file forms, the version gate, the top-level keys, and the load rules. Linked pages cover the rest.
 
-Source: [`bajutsu/common/scenario/load.py`](../../../bajutsu/common/scenario/load.py), [`bajutsu/common/_yaml.py`](../../../bajutsu/common/_yaml.py). Also [`bajutsu/common/scenario/models/scenario/`](../../../bajutsu/common/scenario/models/scenario).
-
 The generator writes the exhaustive key and type tables: [scenario keys](../generated/scenario.md), [steps](../generated/scenario-steps.md), and [assertions](../generated/scenario-assertions.md).
 
 ## File forms
@@ -106,3 +104,9 @@ Check a file without running it with `bajutsu lint <file>`. See [the command ref
 | [interrupts](interrupts.md) | Screen and OS-prompt handlers. |
 | [multi-target](multi-target.md) | Several targets and device groups in one scenario. |
 | [network](network.md) | Network observation and mocks. |
+
+## References
+
+- [`bajutsu/common/scenario/load.py`](../../../bajutsu/common/scenario/load.py)
+- [`bajutsu/common/_yaml.py`](../../../bajutsu/common/_yaml.py)
+- [`bajutsu/common/scenario/models/scenario/`](../../../bajutsu/common/scenario/models/scenario)

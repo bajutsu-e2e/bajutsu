@@ -4,11 +4,6 @@ Bajutsu is a natural-language-driven E2E testing tool. AI helps author and inves
 deterministic runner decides pass or fail. This page gets you from clone to a green gate. The
 rules for each kind of work live in [`docs/contributing/`](docs/contributing/README.md).
 
-Source: [`Makefile`](Makefile), [`scripts/worktree.sh`](scripts/worktree.sh), [`.githooks/pre-push`](.githooks/pre-push).
-Also [`docs/contributing/git-workflow.md`](docs/contributing/git-workflow.md), [`docs/contributing/gate-and-ci.md`](docs/contributing/gate-and-ci.md).
-Also [`scripts/install-lint-tools.sh`](scripts/install-lint-tools.sh), [`scripts/install-no-verify-guard.sh`](scripts/install-no-verify-guard.sh).
-Also [`AGENTS.md`](AGENTS.md).
-
 ## Set up
 
 ```bash
@@ -39,3 +34,14 @@ same gate.
 | [`docs/AGENTS.md`](docs/AGENTS.md) | Rules for every `docs/` page |
 
 AI agents start from [`AGENTS.md`](AGENTS.md).
+
+## References
+
+- [`Makefile`](Makefile)
+- [`scripts/worktree.sh`](scripts/worktree.sh)
+- [`.githooks/pre-push`](.githooks/pre-push)
+- [`docs/contributing/git-workflow.md`](docs/contributing/git-workflow.md)
+- [`docs/contributing/gate-and-ci.md`](docs/contributing/gate-and-ci.md)
+- [`scripts/install-lint-tools.sh`](scripts/install-lint-tools.sh)
+- [`scripts/install-no-verify-guard.sh`](scripts/install-no-verify-guard.sh)
+- [`AGENTS.md`](AGENTS.md)
