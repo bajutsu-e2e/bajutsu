@@ -231,8 +231,9 @@ def test_type_and_swipe_actions() -> None:
 
 def test_step_level_assert_runs_a_real_visual_comparison(tmp_path: Path) -> None:
     """A step-level `assert` now runs the `visual` kind against a fresh, single-shot capture,
-    instead of dropping the context the way BE-0250 Unit 2 made it drop. `responseSchema` still gets
-    dropped at the same branch — see `test_step_level_assert_drops_schema_context` below.
+    instead of dropping the context the way BE-0250 Unit 2 made it drop. `responseSchema` is
+    forwarded at that same branch now too — see
+    `test_step_level_response_schema_matches_scenario_expect` below.
     """
     from bajutsu.common.assertions import EvalContext, VisualContext
     from bajutsu.common.evidence.redaction import Redactor
@@ -646,8 +647,6 @@ _SCHEMA_ASSERT: dict[str, object] = {
 
 def _schema_run(tmp_path: Path, body: str, *, in_expect: bool) -> RunResult:
     """Run one `responseSchema` assertion either as a step-level assert or as scenario `expect`."""
-    import json
-
     from bajutsu.common.assertions import EvalContext, SchemaContext
     from bajutsu.common.evidence.network import NetworkExchange
 
