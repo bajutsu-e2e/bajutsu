@@ -30,7 +30,7 @@ class RequestMatch(_EndpointMatch):
     )
     count: int | None = Field(
         default=None,
-        description="How many exchanges matched: exact for the `request` assertion, a lower bound for `until: { request: ... }`.",
+        description="How many exchanges matched: exact for the `request` assertion, a lower bound for `until: { request: ... }`, and ignored inside `requestSequence` and `responseSchema.request`.",
     )
 
     @model_validator(mode="after")
