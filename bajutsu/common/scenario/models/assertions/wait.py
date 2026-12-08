@@ -19,11 +19,16 @@ class Wait(_Model):
     Bounded by `timeout`; always a condition wait, never a fixed sleep.
     """
 
-    for_: ElementSelector | None = Field(default=None, alias="for")
+    for_: ElementSelector | None = Field(
+        default=None, alias="for", description="Selector to wait for until it appears."
+    )
     # settled = wait until the screen stops changing (best-effort; for transition settle)
     # renderSettled = wait until the rendered screen stops changing (strict; BE-0547)
-    until: Literal["screenChanged", "settled", "renderSettled"] | Gone | WaitRequest | None = None
-    timeout: float
+    until: Literal["screenChanged", "settled", "renderSettled"] | Gone | WaitRequest | None = Field(
+        default=None,
+        description="Condition to wait for: `screenChanged`, `settled`, `renderSettled`, a `gone` selector, or a `request` matcher.",
+    )
+    timeout: float = Field(description="Seconds to wait before the step fails.")
 
     @model_validator(mode="after")
     def _one(self) -> Self:

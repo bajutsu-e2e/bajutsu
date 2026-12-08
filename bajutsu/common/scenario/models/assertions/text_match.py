@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Self
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 
 from bajutsu.common.scenario.models._base import _Model
 from bajutsu.common.scenario.models.element_selector import ElementSelector
@@ -13,10 +13,10 @@ from bajutsu.common.scenario.models.element_selector import ElementSelector
 class TextMatch(_Model):
     """`value` / `label`: exactly one of equals / contains / matches."""
 
-    sel: ElementSelector
-    equals: str | None = None
-    contains: str | None = None
-    matches: str | None = None
+    sel: ElementSelector = Field(description="Selector of the element whose text is read.")
+    equals: str | None = Field(default=None, description="The text must equal this.")
+    contains: str | None = Field(default=None, description="The text must contain this.")
+    matches: str | None = Field(default=None, description="Regex the text must match.")
 
     @model_validator(mode="after")
     def _one_op(self) -> Self:

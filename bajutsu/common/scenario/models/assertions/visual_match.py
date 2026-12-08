@@ -25,14 +25,39 @@ class VisualMatch(_Model):
     `fullPageScreenshot`.
     """
 
-    baseline: str
-    element: Selector | None = None  # scope the comparison to this element's frame (BE-0171)
-    full_page: bool = Field(default=False, alias="fullPage")
-    compare: Literal["exact", "pixelmatch"] | None = None
-    threshold: float = 0.0  # allowed diff percentage (0.0 = exact match)
-    color_tolerance: float = Field(default=0.1, ge=0.0, le=1.0, alias="colorTolerance")
-    antialiasing: bool = True
-    exclude: list[ExcludeRegion | SelectorRegion] | None = None
+    baseline: str = Field(
+        description="Path of the baseline image to compare the screenshot against."
+    )
+    element: Selector | None = Field(
+        default=None,
+        description="Scopes the comparison to this element's frame, with the baseline being that crop.",
+    )
+    full_page: bool = Field(
+        default=False,
+        alias="fullPage",
+        description="Compares the whole scrollable page instead of the viewport; a web capability.",
+    )
+    compare: Literal["exact", "pixelmatch"] | None = Field(
+        default=None, description="Comparison engine: `exact` or `pixelmatch`."
+    )
+    threshold: float = Field(
+        default=0.0,
+        description="Allowed percentage of changed pixels; 0.0 requires an exact match.",
+    )
+    color_tolerance: float = Field(
+        default=0.1,
+        ge=0.0,
+        le=1.0,
+        alias="colorTolerance",
+        description="Per-pixel perceptual tolerance from 0 to 1; pixelmatch only.",
+    )
+    antialiasing: bool = Field(
+        default=True, description="Discounts anti-aliased pixels from the diff; pixelmatch only."
+    )
+    exclude: list[ExcludeRegion | SelectorRegion] | None = Field(
+        default=None,
+        description="Regions ignored in both images before comparison, as pixel boxes or element selectors.",
+    )
 
     @model_validator(mode="after")
     def _engine_fields(self) -> Self:

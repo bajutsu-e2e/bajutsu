@@ -20,11 +20,18 @@ class RequestMatch(_EndpointMatch):
     match field is required.
     """
 
-    status: int | None = None
+    status: int | None = Field(
+        default=None, description="HTTP status code of the matched exchange."
+    )
     body_matches: str | None = Field(
-        default=None, alias="bodyMatches"
-    )  # regex/substring over request body
-    count: int | None = None
+        default=None,
+        alias="bodyMatches",
+        description="Regex or substring matched against the raw request body.",
+    )
+    count: int | None = Field(
+        default=None,
+        description="How many exchanges matched: exact for the `request` assertion, a lower bound for `until: { request: ... }`.",
+    )
 
     @model_validator(mode="after")
     def _has_criterion(self) -> Self:

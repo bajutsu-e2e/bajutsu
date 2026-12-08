@@ -15,4 +15,7 @@ class GoldenMatch(_Model):
     (sanity only) on frame geometry.
     """
 
-    path: str = Field(min_length=1)
+    path: str = Field(
+        min_length=1,
+        description="Golden file path, resolved against the golden context's base directory.",
+    )

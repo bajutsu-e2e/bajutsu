@@ -13,10 +13,14 @@ from bajutsu.common.scenario.models.element_selector import ElementSelector
 class CountMatch(_Model):
     """`count`: exactly one of equals / atLeast / atMost."""
 
-    sel: ElementSelector
-    equals: int | None = None
-    at_least: int | None = Field(default=None, alias="atLeast")
-    at_most: int | None = Field(default=None, alias="atMost")
+    sel: ElementSelector = Field(description="Selector whose matches are counted.")
+    equals: int | None = Field(default=None, description="The number of matches must equal this.")
+    at_least: int | None = Field(
+        default=None, alias="atLeast", description="The number of matches must be at least this."
+    )
+    at_most: int | None = Field(
+        default=None, alias="atMost", description="The number of matches must be at most this."
+    )
 
     @model_validator(mode="after")
     def _one_op(self) -> Self:
