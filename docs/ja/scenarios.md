@@ -3045,7 +3045,7 @@ baseline は `approve` コマンド（[cli](cli.md#approve)）か `serve` UI で
 
 `mocks` はテストをライブサーバから独立させます。送信リクエストが一致すると、BajutsuKit はネットワークへ行かずに定型レスポンスを返します。各モックは `{ match, respond }` です。
 
-- **`match`** は[リクエストマッチャ](#requestネットワークアサーション)の **リクエスト側**フィールドを再利用します（`method` / `url` / `urlMatches` / `path` / `pathMatches` / `bodyMatches`）。`status` / `count` はモックの `match` には **適用されません**。
+- **`match`** は[リクエストマッチャ](#requestネットワークアサーション)の **リクエスト側**フィールドを再利用します（`method` / `url` / `urlMatches` / `path` / `pathMatches` / `bodyMatches`）。`status` / `count` はモックの `match` には **適用されません**。リクエスト側フィールドを1つも持たない `match` は読み込み時エラーになります。
 - **`respond`** は定型の返答です。`status`（既定 `200`）、`headers`（既定 `{}`）、`body`（文字列）、`delayMs`（人工的な遅延）を指定します。`respond` を省くと空の `200` を返します。
 
 ```yaml

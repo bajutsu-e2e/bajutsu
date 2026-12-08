@@ -3894,7 +3894,8 @@ a canned response instead of hitting the network. Each mock is `{ match, respond
 
 - **`match`** reuses the **request-side** fields of the [request matcher](#request-network-assertion)
   (`method` / `url` / `urlMatches` / `path` / `pathMatches` / `bodyMatches`). `status` / `count` do
-  **not** apply to a mock's `match`.
+  **not** apply to a mock's `match`, and a `match` with none of the request-side fields is a load
+  error.
 - **`respond`** is the canned reply: `status` (default `200`), `headers` (default `{}`), `body` (a
   string), `delayMs` (artificial latency). Omitting `respond` returns an empty `200`.
 
