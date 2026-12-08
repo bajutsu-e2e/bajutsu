@@ -9,6 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0562") |
+| 実装 PR | [#2838](https://github.com/bajutsu-e2e/bajutsu/pull/2838) |
 | トピック | ドライバとバックエンドのアーキテクチャ |
 | 関連 | [BE-0547](../BE-0547-rendered-screen-settle-signal/BE-0547-rendered-screen-settle-signal-ja.md), [BE-0550](../BE-0550-adb-target-scoped-settle/BE-0550-adb-target-scoped-settle-ja.md) |
 <!-- /BE-METADATA -->
@@ -210,7 +211,7 @@ wait timeout: renderSettled (5s): 41% of the screen still changing in (0,88)–(
 
 ログ：
 
-- 2026-12-08：9 つの単位をすべて 1 件の変更で出荷しました。単位 2 の計測の結果、提案どおりのデフォルト値を採用しました（[計測報告](misc/cycle-settle/README.md)）。*動機* に書いた見込みの 1 つは、実機では成り立ちませんでした。showcase の 2 つのバックエンドは、要素ツリーを約 0.01 秒で読みます。そのため `until: settled` は、従来の「2 回の無変化」の規則だけで、1 秒周期の点滅から戻ります。この結果の実機確認では、読み取りの間隔を 0.6 秒に空けています。この間隔なら、従来の規則はタイムアウトまで待ち続けます。
+- 2026-12-08（[#2838](https://github.com/bajutsu-e2e/bajutsu/pull/2838)）：9 つの単位をすべて 1 件の変更で出荷しました。単位 2 の計測の結果、提案どおりのデフォルト値を採用しました（[計測報告](misc/cycle-settle/README.md)）。*動機* に書いた見込みの 1 つは、実機では成り立ちませんでした。showcase の 2 つのバックエンドは、要素ツリーを約 0.01 秒で読みます。そのため `until: settled` は、従来の「2 回の無変化」の規則だけで、1 秒周期の点滅から戻ります。この結果の実機確認では、読み取りの間隔を 0.6 秒に空けています。この間隔なら、従来の規則はタイムアウトまで待ち続けます。
 
 ## 参考
 
