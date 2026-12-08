@@ -3,14 +3,21 @@
 # Both `roadmap-refresh.yml` and `docs-refresh.yml` are thin callers of this one reusable workflow:
 # they differ only in *what* they reconcile and *which* files they may touch (branch, contract,
 # allowlist, the AI's tool set), which they pass in as inputs. Factoring the shared shape here — the
-# two-credential dormancy gate, the App-token checkout, the AI-authoring step, the path-allowlist
-# enforcement, the in-job `make check`, and the rolling clobber-guarded Draft PR — means the two
-# workflows stay in lockstep by construction instead of by remembering to edit both identically.
+# two-credential dormancy gate, the AI-authoring step, the path-allowlist enforcement, the in-job
+# `make check`, and the rolling clobber-guarded Draft PR — means the two workflows stay in lockstep
+# by construction instead of by remembering to edit both identically.
 #
 # The LLM is used purely to *author* edits into the working tree; everything that decides and acts —
 # what the PR may contain, whether to open one at all, and never clobbering a human — is the
 # deterministic `scripts/refresh_pr.py` and the gate. No LLM is added to `run` or any required
 # status check (prime directive 1); the PR is always Draft and only a human merges it.
+#
+# Three jobs keep the high-privilege App token away from the LLM:
+#   gate    — decides dormancy; sees the App secrets but runs no LLM and checks out nothing.
+#   author  — runs the LLM with only the read-only default GITHUB_TOKEN; hands its allowed-only edits
+#             across as a patch artifact. No App token exists in this job or its working tree.
+#   publish — mints the App token, applies the patch, re-enforces the allowlist, and opens the PR.
+#             It runs no LLM and executes only tracked repo code, never anything the LLM authored.
 name: refresh (reusable)
 
 on:
@@ -41,24 +48,19 @@ on:
         required: true
         type: string
 
-# Least privilege for the default GITHUB_TOKEN: this job does every write (push the rolling branch,
-# open/update the PR) through the minted App installation token instead — `actions/checkout`, the
-# Claude Code action, and the publish step's `gh` all authenticate with it — so the default token
-# only needs `contents: read`. The one scope it must carry is `id-token: write`, for the Bedrock OIDC
-# exchange (unused and harmless on the subscription path). The App's own write scopes live on the App.
-permissions:
-  contents: read
-  id-token: write
 
 jobs:
-  refresh:
-    name: ${{ inputs.label }} refresh
+  gate:
+    name: ${{ inputs.label }} refresh gate
     runs-on: ubuntu-latest
-    # Fail fast rather than tie up a runner if a provider call hangs; a live refresh runs in minutes.
-    timeout-minutes: 30
+    timeout-minutes: 5
     # Reuse the `claude-review` Environment so the AI-provider credential (OAuth token / Bedrock role)
     # is scoped exactly as BE-0203 scopes it; the repo-level AUTOMATION_BOT_* secrets layer under it.
     environment: claude-review
+    permissions: {}
+    outputs:
+      enabled: ${{ steps.gate.outputs.enabled }}
+      provider: ${{ steps.gate.outputs.provider }}
     steps:
       - name: Pick the AI provider, and require the automation App (or no-op)
         id: gate
@@ -73,8 +75,8 @@ jobs:
           # All-or-nothing dormancy on BOTH credentials: an AI provider to author the update, AND the
           # automation App so the bot-opened PR actually triggers its own `check` CI (a PR opened with
           # GITHUB_TOKEN does not). Either half missing => a green no-op, never a red scheduled run on
-          # a half-provisioned repo. Combines claude-review.yml's provider gate with roadmap-id.yml's
-          # App gate (this is the first workflow to require the pair).
+          # a half-provisioned repo. This job exists so the App secrets are read here, where no LLM
+          # runs, rather than in the `author` job.
           provider=none
           if [ -n "$OAUTH_TOKEN" ]; then
             provider=oauth
@@ -94,38 +96,43 @@ jobs:
             fi
           fi
 
-      - name: Mint a short-lived installation token for the automation App
-        if: steps.gate.outputs.enabled == 'true'
-        id: app-token
-        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1  # v3.2.0
-        with:
-          app-id: ${{ secrets.AUTOMATION_BOT_APP_ID }}
-          private-key: ${{ secrets.AUTOMATION_BOT_PRIVATE_KEY }}
-
-      # Check out the DEFAULT branch under the App token — the refresh reconciles what has shipped on
-      # `main`, and pushing the rolling branch / opening the PR needs the App identity. fetch-depth: 0
-      # so the AI can read merged-PR history (`git log`) and the clobber guard can inspect the branch.
-      - name: Check out main with the App token
-        if: steps.gate.outputs.enabled == 'true'
+  author:
+    name: ${{ inputs.label }} refresh author
+    needs: gate
+    if: needs.gate.outputs.enabled == 'true'
+    runs-on: ubuntu-latest
+    # Fail fast rather than tie up a runner if a provider call hangs; a live refresh runs in minutes.
+    timeout-minutes: 30
+    environment: claude-review
+    permissions:
+      contents: read
+      id-token: write
+      pull-requests: read
+    outputs:
+      changed: ${{ steps.prep.outputs.changed }}
+      check-result: ${{ steps.check.outputs.result }}
+    steps:
+      # Check out the DEFAULT branch with the read-only default token, and keep no credential in the
+      # working tree: the LLM can read `.git/config`, so a persisted token would be exposed to it.
+      # fetch-depth: 0 so the AI can read merged-PR history (`git log`).
+      - name: Check out main without persisting credentials
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           ref: main
           fetch-depth: 0
-          token: ${{ steps.app-token.outputs.token }}
+          persist-credentials: false
 
       - name: Install uv
-        if: steps.gate.outputs.enabled == 'true'
         uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9  # v9.0.0
         with:
           enable-cache: true
 
       # The in-job gate below runs `make check`, which needs the dev environment present.
       - name: Install dependencies
-        if: steps.gate.outputs.enabled == 'true'
         run: uv sync --group dev
 
       - name: Exchange OIDC token for Bedrock AWS credentials
-        if: steps.gate.outputs.enabled == 'true' && steps.gate.outputs.provider == 'bedrock'
+        if: needs.gate.outputs.provider == 'bedrock'
         uses: aws-actions/configure-aws-credentials@e6de054238d6b7531b4efff3b6587d9aade6a06c  # v6.2.3
         with:
           role-to-assume: ${{ secrets.AWS_BEDROCK_ROLE_ARN }}
@@ -134,18 +141,17 @@ jobs:
       # The AI *authors* the reconciliation: it reads the tracked contract and edits files in the
       # working tree. It is deliberately given no way to commit, push, or open a PR — the allowlisted
       # tools cover reading, editing, and the few read-only `gh`/`git`/`make` commands the contract
-      # needs — so authoring is all it can do; the deterministic step below turns the edits into a PR.
+      # needs — so authoring is all it can do; the `publish` job turns the edits into a PR.
       - name: Author the refresh with the Claude Code action
-        if: steps.gate.outputs.enabled == 'true'
         uses: anthropics/claude-code-action@be7b93b1907a4abad570368f3c74b6fe3807510b  # v1.0.183
         env:
-          ANTHROPIC_MODEL: ${{ steps.gate.outputs.provider == 'bedrock' && vars.BEDROCK_MODEL_ID || '' }}
+          ANTHROPIC_MODEL: ${{ needs.gate.outputs.provider == 'bedrock' && vars.BEDROCK_MODEL_ID || '' }}
         with:
-          use_bedrock: ${{ steps.gate.outputs.provider == 'bedrock' }}
+          use_bedrock: ${{ needs.gate.outputs.provider == 'bedrock' }}
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          # The App token so any read-only `gh` the contract uses (e.g. `gh pr list --state merged`)
-          # runs as the bot; file edits stay in the working tree for the deterministic step to handle.
-          github_token: ${{ steps.app-token.outputs.token }}
+          # The read-only default token, so the read-only `gh` the contract uses (e.g.
+          # `gh pr list --state merged`) works; the App token never reaches this job.
+          github_token: ${{ github.token }}
           # `Edit`/`Write` are granted unscoped on purpose: the path allowlist is enforced by the
           # deterministic `enforce` step below (restore anything outside it), not at the tool layer.
           # That boundary is the authoritative one because it is verifiable and unit-tested, and it
@@ -157,19 +163,15 @@ jobs:
 
       # Enforce the path allowlist FIRST: restore any edit outside it, and report whether anything
       # allowed changed. Doing this before the gate means `make check` (and the PR) see exactly the
-      # allowed-only tree — the surfaced gate result matches what the PR ships. `git config` set here
-      # persists in .git/config for the publish step.
+      # allowed-only tree — the surfaced gate result matches what the PR ships.
       - name: Enforce the path allowlist and detect drift
         id: prep
-        if: steps.gate.outputs.enabled == 'true'
         env:
-          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
           ALLOW: ${{ inputs.allow }}
         run: |
-          git config user.name "${APP_SLUG}[bot]"
-          git config user.email "${APP_SLUG}[bot]@users.noreply.github.com"
+          mkdir -p "$RUNNER_TEMP/handoff"
           uv run --no-sync python scripts/refresh_pr.py enforce \
-            --allow "$ALLOW" --strays-file "$RUNNER_TEMP/refresh-strays.txt"
+            --allow "$ALLOW" --strays-file "$RUNNER_TEMP/handoff/strays.txt"
 
       # Run the deterministic gate only when there is drift to open — no point burning the full suite
       # on a quiet day. It never fails the job (it is an `if` condition, so the Actions default shell's
@@ -177,7 +179,7 @@ jobs:
       # CI is the real gate; this in-job result is only surfaced in the PR body.
       - name: Run the gate on the allowed-only tree
         id: check
-        if: steps.gate.outputs.enabled == 'true' && steps.prep.outputs.changed == 'true'
+        if: steps.prep.outputs.changed == 'true'
         env:
           LABEL: ${{ inputs.label }}
         run: |
@@ -188,11 +190,76 @@ jobs:
             echo "::warning::in-job make check failed for the ${LABEL}-refresh; the Draft PR opens anyway and its own check CI is authoritative."
           fi
 
+      # Hand the allowed-only edits to the `publish` job as a patch. Only allowlisted paths are
+      # bundled, and the publish job re-enforces the allowlist after applying it regardless.
+      - name: Bundle the allowed edits as a patch
+        if: steps.prep.outputs.changed == 'true'
+        env:
+          ALLOW: ${{ inputs.allow }}
+        run: |
+          uv run --no-sync python scripts/refresh_pr.py bundle \
+            --allow "$ALLOW" --patch-file "$RUNNER_TEMP/handoff/refresh.patch"
+
+      - name: Upload the patch
+        if: steps.prep.outputs.changed == 'true'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+        with:
+          name: refresh-handoff-${{ inputs.label }}
+          path: ${{ runner.temp }}/handoff
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: ${{ inputs.label }} refresh publish
+    needs: [gate, author]
+    if: needs.author.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # No LLM runs here, and the only code executed is tracked repo code from `main`; the patch is
+    # applied as data and the allowlist is enforced again before anything is pushed.
+    permissions:
+      contents: read
+    steps:
+      - name: Mint a short-lived installation token for the automation App
+        id: app-token
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1  # v3.2.0
+        with:
+          app-id: ${{ secrets.AUTOMATION_BOT_APP_ID }}
+          private-key: ${{ secrets.AUTOMATION_BOT_PRIVATE_KEY }}
+
+      # Pushing the rolling branch / opening the PR needs the App identity. fetch-depth: 0 so the
+      # clobber guard can inspect the rolling branch.
+      - name: Check out main with the App token
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ steps.app-token.outputs.token }}
+
+      - name: Download the patch
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c  # v8.0.1
+        with:
+          name: refresh-handoff-${{ inputs.label }}
+          path: ${{ runner.temp }}/handoff
+
+      # The script is stdlib-only, so plain `python3` runs it — no dependency install in the job that
+      # holds the App token.
+      - name: Apply the patch and re-enforce the allowlist
+        env:
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+          ALLOW: ${{ inputs.allow }}
+        run: |
+          git config user.name "${APP_SLUG}[bot]"
+          git config user.email "${APP_SLUG}[bot]@users.noreply.github.com"
+          python3 scripts/refresh_pr.py apply --patch-file "$RUNNER_TEMP/handoff/refresh.patch"
+          python3 scripts/refresh_pr.py enforce \
+            --allow "$ALLOW" --strays-file "$RUNNER_TEMP/reenforce-strays.txt"
+          cat "$RUNNER_TEMP/reenforce-strays.txt" >> "$RUNNER_TEMP/handoff/strays.txt"
+
       # Every value the script reads is passed through `env:` and referenced as `"$VAR"` — never
       # interpolated with `${{ }}` into the shell. The strays list in particular is AI-authored path
       # text (read from a file the enforce step wrote), so interpolating it would be an injection sink.
       - name: Open or update the rolling Draft PR
-        if: steps.gate.outputs.enabled == 'true' && steps.prep.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
@@ -200,11 +267,11 @@ jobs:
           BRANCH: ${{ inputs.branch }}
           LABEL: ${{ inputs.label }}
           TITLE: ${{ inputs.title }}
-          CHECK_RESULT: ${{ steps.check.outputs.result }}
+          CHECK_RESULT: ${{ needs.author.outputs.check-result }}
         run: |
-          uv run --no-sync python scripts/refresh_pr.py publish \
+          python3 scripts/refresh_pr.py publish \
             --branch "$BRANCH" --base main --label "$LABEL" --title "$TITLE" \
             --bot-email "${APP_SLUG}[bot]@users.noreply.github.com" \
             --check-result "$CHECK_RESULT" \
-            --strays-file "$RUNNER_TEMP/refresh-strays.txt" \
+            --strays-file "$RUNNER_TEMP/handoff/strays.txt" \
             --allow "$ALLOW"

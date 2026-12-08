@@ -1038,6 +1038,12 @@ The key properties, all consistent with the sibling automations:
   nothing else. A deterministic step then enforces the path allowlist (restoring any stray edit),
   runs `make check` in-job, and opens **one rolling Draft PR** per workflow. No LLM is on the
   `run`/CI verdict path (prime directive 1). A human marks the PR ready and merges it.
+- **The App token never reaches the LLM.** `refresh.yml` runs three jobs. `gate` reads the
+  credentials to decide dormancy and runs no LLM. `author` runs the LLM with only the read-only
+  default token, checks out with `persist-credentials: false`, and hands its allowlisted edits across
+  as a patch artifact. `publish` mints the App token, applies the patch, enforces the allowlist again,
+  and opens the PR; it runs no LLM. A prompt-injected agent therefore finds no write credential in its
+  environment or working tree.
 - **Idempotent and non-clobbering.** A quiet day opens no PR. When drift exists, the run reuses the
   workflow's fixed branch. It force-updates the branch (with `--force-with-lease`) when the bot
   itself committed the remote tip. A reviewer's fixup pushed onto the branch is thus never

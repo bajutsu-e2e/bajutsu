@@ -9,8 +9,15 @@ decision, and the body text's gate line.
 
 from __future__ import annotations
 
+import subprocess
+from pathlib import Path
+
+import pytest
+
 from scripts.refresh_pr import (
     Change,
+    _apply,
+    _bundle,
     is_bot_authored,
     parse_porcelain,
     partition,
@@ -121,3 +128,53 @@ def test_pr_body_surfaces_discarded_strays_to_the_reviewer() -> None:
     assert "attempted edits outside" not in clean
     assert "attempted edits outside" in strayed
     assert "`bajutsu/run.py`" in strayed and "`AGENTS.md`" in strayed
+
+
+def _git(repo: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", "-C", str(repo), *args], check=True, capture_output=True, text=True
+    ).stdout
+
+
+def _seed_repo(root: Path) -> Path:
+    repo = root / "repo"
+    (repo / "docs").mkdir(parents=True)
+    _git(root, "init", "-q", str(repo))
+    _git(repo, "config", "user.email", "t@example.com")
+    _git(repo, "config", "user.name", "t")
+    (repo / "docs" / "a.md").write_text("old\n")
+    (repo / "keep.txt").write_text("keep\n")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "seed")
+    return repo
+
+
+def test_bundle_then_apply_carries_only_allowed_changes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    src = _seed_repo(tmp_path / "src")
+    (src / "docs" / "a.md").write_text("new\n")
+    (src / "docs" / "b.md").write_text("added\n")
+    (src / "keep.txt").write_text("stray\n")
+    patch = tmp_path / "refresh.patch"
+    monkeypatch.chdir(src)
+    assert _bundle(["docs/**"], str(patch)) == 0
+
+    dst = _seed_repo(tmp_path / "dst")
+    monkeypatch.chdir(dst)
+    assert _apply(str(patch)) == 0
+    assert (dst / "docs" / "a.md").read_text() == "new\n"
+    assert (dst / "docs" / "b.md").read_text() == "added\n"
+    assert (dst / "keep.txt").read_text() == "keep\n"
+
+
+def test_bundle_with_no_allowed_changes_writes_an_empty_patch_that_applies_cleanly(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = _seed_repo(tmp_path)
+    (repo / "keep.txt").write_text("stray\n")
+    patch = tmp_path / "refresh.patch"
+    monkeypatch.chdir(repo)
+    assert _bundle(["docs/**"], str(patch)) == 0
+    assert patch.read_text() == ""
+    assert _apply(str(patch)) == 0

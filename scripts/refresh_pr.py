@@ -255,6 +255,29 @@ def _enforce(allowlist: list[str], strays_file: str | None) -> int:
     return 0
 
 
+def _bundle(allowlist: list[str], patch_file: str) -> int:
+    """Write the allowed-only changes as a binary-safe patch for a separate job to apply.
+
+    The job that runs the LLM holds no write credential, so it hands its edits across as an artifact
+    instead of pushing them (the publishing job re-enforces the allowlist after applying).
+    """
+    allowed, _ = _git_status(allowlist)
+    patch = ""
+    if allowed:
+        # Stage (not commit) so new files show up in the diff; -A also records deletions.
+        _git(["add", "-A", "--", *(c.path for c in allowed)])
+        patch = _git(["diff", "--cached", "--binary"], capture=True)
+    Path(patch_file).write_text(patch, encoding="utf-8")
+    return 0
+
+
+def _apply(patch_file: str) -> int:
+    """Apply a patch made by ``bundle`` to the working tree; an empty patch is a no-op."""
+    if Path(patch_file).read_text(encoding="utf-8").strip():
+        _git(["apply", "--binary", patch_file])
+    return 0
+
+
 def _publish(args: argparse.Namespace) -> int:
     """Guard the rolling branch, push the allowed changes, and open/update the Draft PR."""
     allowed, _ = _git_status(args.allow)
@@ -320,6 +343,13 @@ def main(argv: list[str]) -> int:
     )
     enforce.add_argument("--strays-file", help="write discarded paths here (newline-delimited)")
 
+    bundle = sub.add_parser("bundle", help="write the allowed changes as a patch for another job")
+    bundle.add_argument("--allow", action="append", default=[], help="allowlist glob(s)")
+    bundle.add_argument("--patch-file", required=True, help="where to write the patch")
+
+    apply_cmd = sub.add_parser("apply", help="apply a patch written by `bundle`")
+    apply_cmd.add_argument("--patch-file", required=True, help="the patch to apply")
+
     publish = sub.add_parser("publish", help="push the rolling branch and open/update the Draft PR")
     publish.add_argument(
         "--branch", required=True, help="the rolling branch, e.g. chore/roadmap-refresh"
@@ -335,7 +365,11 @@ def main(argv: list[str]) -> int:
     )
 
     args = parser.parse_args(argv)
+    if args.command == "apply":
+        return _apply(args.patch_file)
     args.allow = _split_allow(args.allow)
+    if args.command == "bundle":
+        return _bundle(args.allow, args.patch_file)
     return _enforce(args.allow, args.strays_file) if args.command == "enforce" else _publish(args)
 
 

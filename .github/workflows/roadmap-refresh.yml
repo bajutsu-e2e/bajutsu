@@ -21,11 +21,13 @@ concurrency:
   cancel-in-progress: false
 
 # A reusable workflow's token is capped by the caller's, so the ceiling must be granted here for the
-# called `refresh.yml` to receive it. It needs only `id-token: write` (the Bedrock OIDC exchange) and
-# `contents: read`: every write goes through the App token, not this default GITHUB_TOKEN.
+# called `refresh.yml` to receive it. It needs only `id-token: write` (the Bedrock OIDC exchange),
+# `contents: read`, and `pull-requests: read` (the LLM's read-only `gh pr`): every write goes through the App token,
+# minted in a separate job that runs no LLM, not this default GITHUB_TOKEN.
 permissions:
   contents: read
   id-token: write
+  pull-requests: read
 
 jobs:
   refresh:

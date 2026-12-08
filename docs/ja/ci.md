@@ -549,8 +549,8 @@ GitHub が代わりに当てるデフォルトは 360 分だからです。そ�
 `timeout-minutes` を持たないジョブが 2 つだけあります。[`docs-refresh.yml`](../../.github/workflows/docs-refresh.yml)
 と [`roadmap-refresh.yml`](../../.github/workflows/roadmap-refresh.yml) にある、再利用可能ワークフロー
 [`refresh.yml`](../../.github/workflows/refresh.yml) を呼び出すジョブです。呼び出し側のジョブに
-`timeout-minutes` を書くと、GitHub が受け付けないためです。代わりに `refresh.yml` 自身のジョブが持つ
-30 分の上限が、両方の呼び出し側を覆います。
+`timeout-minutes` を書くと、GitHub が受け付けないためです。代わりに `refresh.yml` の `author` ジョブが持つ
+30 分の上限が、両方の呼び出し側を覆います。`gate` と `publish` の各ジョブには、それぞれより短い上限があります。
 
 ### E2E ジョブが失敗したときに集まる証跡（BE-0361、BE-0367）
 

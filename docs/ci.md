@@ -516,7 +516,8 @@ Two jobs carry no `timeout-minutes` of their own. One lives in
 [`docs-refresh.yml`](../.github/workflows/docs-refresh.yml).
 The other lives in [`roadmap-refresh.yml`](../.github/workflows/roadmap-refresh.yml).
 Both call the reusable [`refresh.yml`](../.github/workflows/refresh.yml) workflow. GitHub does not accept the key on such a
-job at all. The 30-minute bound on the own job of `refresh.yml` covers both callers instead.
+job at all. The 30-minute bound on the `author` job of `refresh.yml` covers both callers instead. Its `gate` and
+`publish` jobs carry shorter bounds of their own.
 
 ### What a failing E2E job collects (BE-0361, BE-0367)
 
