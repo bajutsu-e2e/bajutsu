@@ -830,13 +830,13 @@ Redaction config — element `labels`, network `headers`, and JSON `fields` to s
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `labels` | list of string |  |  |  |
-| `headers` | list of string |  |  |  |
-| `fields` | list of string |  |  |  |
-| `patterns` | list of [RedactPattern](#redactpattern) |  |  |  |
-| `unmaskHeaders` | list of string |  |  |  |
-| `unmaskSecureFields` | boolean |  | `false` |  |
-| `unmaskCredentialNames` | boolean |  | `false` |  |
+| `labels` | list of string |  |  | Element labels whose value is masked in element evidence. |
+| `headers` | list of string |  |  | Header names masked in network evidence, in addition to the built-in credential headers. |
+| `fields` | list of string |  |  | JSON field names whose values are masked in written evidence. |
+| `patterns` | list of [RedactPattern](#redactpattern) |  |  | Shape-based masking rules for values no run knows in advance; accepted in config only. |
+| `unmaskHeaders` | list of string |  |  | Built-in masked header names to leave unmasked. |
+| `unmaskSecureFields` | boolean |  | `false` | Stop masking fields the platform marks as secure text entry. |
+| `unmaskCredentialNames` | boolean |  | `false` | Stop masking fields whose identifier or label names a credential. |
 
 ## PricingEntry
 
@@ -1577,9 +1577,9 @@ One user-defined masking rule: text matching `regex` is overwritten with `replac
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `name` | string | ✅ |  |  |
-| `regex` | string | ✅ |  |  |
-| `replace` | string |  | `""` |  |
+| `name` | string | ✅ |  | Unique name of the rule, shown in diagnostics and used to merge rules across configs. |
+| `regex` | string | ✅ |  | RE2 expression matched against one line at a time; it must not match an empty string. |
+| `replace` | string |  | `""` | Literal text written over each match; defaults to `[masked:<name>]` and cannot be empty when given. |
 
 ## Selector
 
