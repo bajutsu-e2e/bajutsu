@@ -9,6 +9,7 @@
 | Author | [@hirosassa](https://github.com/hirosassa) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0170") |
+| Implementing PR | [#2839](https://github.com/bajutsu-e2e/bajutsu/pull/2839) |
 | Topic | Hosting the web UI |
 | Related | [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md), [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) |
 | Origin | [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md) |
@@ -106,7 +107,7 @@ merges, or coordinate to avoid a conflict.
 
 Log:
 
-- Implemented all four units. The admission seam had moved since this proposal.
+- [#2839](https://github.com/bajutsu-e2e/bajutsu/pull/2839) — implemented all four units. The admission seam had moved since this proposal.
   `try_register` now lives on the job registry (BE-0198), and `_register_and_dispatch` lives in the
   dispatch operations module.
   - Every job enters its org's queue as `queued` through the registry's submit method.
