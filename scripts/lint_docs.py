@@ -25,7 +25,8 @@ ROOT_DOCUMENTS = ("README.md", "CONTRIBUTING.md")
 
 # Machine-written pages: their content is checked by regenerating them, not by these rules.
 GENERATED_DIR = Path("docs/reference/generated")
-# Built by `make roadmap-dashboard` and gitignored, so a link to it cannot resolve in a checkout.
+# Built by `make roadmap-dashboard` and gitignored: absent from a clean checkout, and machine-written
+# when present, so a link to it need not resolve and its content is not checked.
 BUILD_ONLY_PAGES = frozenset({Path("docs/api/roadmap.md")})
 # Folder notes for GitHub and for agents; mkdocs.yml excludes them from the site.
 NON_SITE_NAMES = frozenset({"AGENTS.md", "README.md"})
@@ -168,7 +169,11 @@ def nav_pages(mkdocs: Path) -> set[Path]:
 def site_pages(root: Path) -> list[Path]:
     """Every Markdown file under ``docs/`` that the site publishes."""
     docs = root / "docs"
-    return sorted(p for p in docs.rglob("*.md") if p.name not in NON_SITE_NAMES)
+    return sorted(
+        p
+        for p in docs.rglob("*.md")
+        if p.name not in NON_SITE_NAMES and p.relative_to(root) not in BUILD_ONLY_PAGES
+    )
 
 
 def lint(root: Path) -> list[Finding]:

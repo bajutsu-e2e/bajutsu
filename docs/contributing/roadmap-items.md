@@ -121,7 +121,7 @@ The `-ja.md` file translates the metadata field names; `make test` checks their 
 
 | Command | Checks |
 |---|---|
-| `make lint-roadmap` | Item links resolve; each `Author` is a handle link. `ARGS="--fix"` rewrites broken item links |
+| `make lint-roadmap` | Every relative link in an item resolves to an existing file; each `Author` is a handle link. `ARGS="--fix"` rewrites broken item links |
 | `make test` | `tests/test_roadmap_format.py` runs `scripts/check_roadmap_format.py`: header, title, metadata block, field set and order, `Status` values and pairing, section order, the rejection banner, dangling `BE-XXXX` references |
 | `make roadmap-find ARGS="--grep <word>"`, `make roadmap-status STATUS="Approved"` | Find items by keyword or list by status |
 

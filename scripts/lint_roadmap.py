@@ -10,6 +10,9 @@ item's shape cannot:
   ``roadmaps/BE-NNNN-<slug>/`` path, so promotion no longer moves a file and cannot rot a link; this
   still catches the plain mistakes a fixed layout doesn't prevent — a typo'd slug, a link to a
   renamed item, or a reference to an id that never existed.
+- **Repository links.** Every relative link in an item file must resolve to a file or directory in
+  the checkout, so a moved or deleted page or module cannot leave a dead link behind. Text inside a
+  fenced block or a code span is not a link and is skipped.
 - **Author handle-link.** The ``Author`` (``提案者``) value must be ``[@handle](https://github.com/handle)``.
 
 ``--fix`` rewrites a broken item link to its target's current ``BE-NNNN-slug`` path (located by
@@ -51,6 +54,10 @@ _ITEM_LINK_RE = re.compile(
     r"\]\((?P<target>[^)\s]*BE-\d{4}-[^)/]+/BE-\d{4}-[^)/]+\.md)(?P<frag>#[^)]*)?\)"
 )
 _DIR_RE = re.compile(r"(BE-\d{4}-[^/)]+)/(BE-\d{4}-[^/)]+\.md)$")
+_RELATIVE_LINK_RE = re.compile(r"\]\(<?(?P<target>[^)\s>]+)>?(?:\s+\"[^\"]*\")?\)")
+_SCHEME_RE = re.compile(r"[a-z][a-z0-9+.-]*:")
+_FENCE_RE = re.compile(r"^\s*(```|~~~)")
+_CODE_SPAN_RE = re.compile(r"(`+)(.+?)\1")
 _AUTHOR_RE = re.compile(r"^\|\s*(?:Author|提案者)\s*\|\s*(?P<val>.+?)\s*\|\s*$", re.MULTILINE)
 _HANDLE_RE = re.compile(r"^\[@[^\]]+\]\(https://github\.com/[^)]+\)$")
 
@@ -156,6 +163,37 @@ def docs_broken_links(roadmap: Path, repo: Path | None = None) -> list[BrokenLin
     return _broken_in(_docs_files(repo or roadmap.parent), item_dirs, _dirs_by_id(item_dirs))
 
 
+def _without_code(text: str) -> str:
+    """The text with fenced blocks and code-span contents blanked, so only real links remain."""
+    lines: list[str] = []
+    in_fence = False
+    for line in text.splitlines():
+        if _FENCE_RE.match(line):
+            in_fence = not in_fence
+            lines.append("")
+        elif in_fence:
+            lines.append("")
+        else:
+            lines.append(_CODE_SPAN_RE.sub(lambda m: m.group(1) * 2, line))
+    return "\n".join(lines)
+
+
+def dead_repo_links(roadmap: Path) -> list[str]:
+    """Every relative link in an item file whose target does not exist in the checkout."""
+    problems: list[str] = []
+    for source in sorted(roadmap.rglob("*.md")):
+        text = _without_code(source.read_text(encoding="utf-8"))
+        for number, line in enumerate(text.splitlines(), start=1):
+            for m in _RELATIVE_LINK_RE.finditer(line):
+                target = m.group("target").split("#", 1)[0]
+                if not target or target.startswith("/") or _SCHEME_RE.match(target):
+                    continue
+                if not (source.parent / target).exists():
+                    rel = source.relative_to(roadmap.parent)
+                    problems.append(f"{rel}:{number}: link target does not exist: {target!r}")
+    return problems
+
+
 def author_problems(roadmap: Path) -> list[str]:
     """Items whose ``Author`` value is not a GitHub-handle link."""
     problems: list[str] = []
@@ -199,6 +237,7 @@ def _problems(roadmap: Path) -> list[str]:
             problems.append(f"{rel}: link to a non-existent item: {link.target!r}")
         else:
             problems.append(f"{rel}: broken link {link.target!r} -> should be {link.suggestion!r}")
+    problems.extend(dead_repo_links(roadmap))
     problems.extend(author_problems(roadmap))
     return problems
 

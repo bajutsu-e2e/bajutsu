@@ -123,3 +123,8 @@ def test_main_prints_findings_and_exits_non_zero(tmp_path: Path, capsys) -> None
     assert ld.main(["--root", str(root)]) == 1
     assert "docs/index.md:1:" in capsys.readouterr().out
     assert ld.main(["--root", str(_repo(tmp_path / "ok", {"index.md": _PAGE}))]) == 0
+
+
+def test_the_built_dashboard_page_is_not_checked(tmp_path: Path) -> None:
+    root = _repo(tmp_path, {"index.md": _PAGE, "api/roadmap.md": "BE-0123 was renamed\n"})
+    assert ld.lint(root) == []
