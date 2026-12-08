@@ -287,35 +287,52 @@ def _register_and_dispatch(
     *,
     binding: ConfigBinding | None = None,
     ship_bundle: bool = True,
-) -> tuple[Job | None, tuple[Any, int] | None]:
-    """Register *job* under the concurrency cap and dispatch it, the tail shared by every start_*
-    endpoint. Returns ``(job, None)`` once dispatched, or ``(None, (error, 429))`` when the cap is
-    hit. The atomic count+create in `try_register` is what keeps concurrent dispatches under the cap.
+) -> Job:
+    """Register *job* and dispatch whatever the concurrency caps now admit, the tail shared by every
+    start_* endpoint. Returns *job*, which is ``queued`` while the caps hold it (BE-0170).
+
+    A job over a cap waits in its org's queue instead of being refused with 429, and a later drain
+    (`dispatch_admitted`) dispatches it once a slot frees; the registry picks among the waiting orgs
+    by weighted round-robin, so one org's burst cannot take the whole pool.
 
     *binding* is the configuration the caller resolved for its own session, whose `cwd` the job is
     frozen against (BE-0393 unit 2). Passing it here rather than in each dispatcher keeps the freeze
     at the one tail they all funnel through, and passing it *at all* is what makes the job's working
     directory agree with the `--config` already on its command line: both then come from the session
     that asked. Omitted only by a caller with no session binding of its own, which falls through to
-    the deployment's in `try_register`.
+    the deployment's in `submit`.
 
     *ship_bundle* False keeps an uploaded bundle off a job whose command line names its files by
     absolute path on the server's disk (`triage`, BE-0449), so a worker does not download the whole
     bundle, application binary included, for a job that reads none of it."""
     _prepare_job(state, job, binding=binding, ship_bundle=ship_bundle)
-    registered = state.try_register(job)
-    if registered is None:
+    admitted = state.submit(job)
+    if job.status == "queued":
         oplog.log_event(
             _logger,
-            "quota.rejected",
-            "concurrency cap hit; job rejected",
+            "quota.held",
+            "concurrency cap hit; job held until a slot frees",
+            job_id=job.id,
             org=job.org,
             actor=job.actor,
         )
-        return None, ({"error": "too many concurrent jobs; try again shortly"}, 429)
-    state.executor.dispatch(state, registered)
-    _log_dispatched(registered)
-    return registered, None
+    _dispatch_each(state, admitted)
+    return job
+
+
+def dispatch_admitted(state: ServeState) -> None:
+    """Dispatch the held jobs the concurrency caps now leave room for (BE-0170).
+
+    The server learns that a slot freed only by asking the jobs table, so this runs where a worker
+    asks for work: a worker with a free slot is the event that frees one.
+    """
+    _dispatch_each(state, state.drain_pending())
+
+
+def _dispatch_each(state: ServeState, admitted: list[Job]) -> None:
+    for job in admitted:
+        state.executor.dispatch(state, job)
+        _log_dispatched(job)
 
 
 def _log_dispatched(job: Job) -> None:
@@ -753,7 +770,7 @@ def _start_run(  # noqa: C901, PLR0911, PLR0912
     )
     if route_err:
         return route_err
-    job, capped = _register_and_dispatch(
+    job = _register_and_dispatch(
         state,
         Job(
             cmd=cmd,
@@ -786,9 +803,6 @@ def _start_run(  # noqa: C901, PLR0911, PLR0912
         ),
         binding=binding,
     )
-    if capped:
-        return capped
-    assert job is not None
     _record_audit(
         state,
         actor,
@@ -1677,7 +1691,7 @@ def start_record(
         config_source=_source_flag(binding),
     )
     app_path, build = target_build_info(cfg, body["target"])
-    job, capped = _register_and_dispatch(
+    job = _register_and_dispatch(
         state,
         Job(
             cmd=cmd,
@@ -1699,9 +1713,6 @@ def start_record(
         ),
         binding=binding,
     )
-    if capped:
-        return capped
-    assert job is not None
     _record_audit(state, actor, org, "record", str(body["target"]), {"goal": str(body["goal"])})
     # Report the saved ref on the server (what the UI loads), else the on-disk path.
     return {"jobId": job.id, "path": authored.save[1] if authored.save else authored.out}, 200
@@ -1777,7 +1788,7 @@ def start_crawl(
     )
     app_path, build = target_build_info(cfg, target)
     # Cap concurrency like run/record: crawl is long and device-heavy (BE-0051 slice 5).
-    job, capped = _register_and_dispatch(
+    job = _register_and_dispatch(
         state,
         Job(
             cmd=cmd,
@@ -1796,8 +1807,5 @@ def start_crawl(
         ),
         binding=binding,
     )
-    if capped:
-        return capped
-    assert job is not None
     _record_audit(state, actor, org, "crawl", target, {"runId": run_id})
     return {"jobId": job.id, "runId": run_id}, 200

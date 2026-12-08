@@ -187,6 +187,11 @@ class ServeState:
     # backend sets it from BAJUTSU_MAX_CONCURRENT_PER_ORG. Every job carries an org, so this needs no
     # exemption — an operator opts in only when running multiple orgs.
     max_concurrent_per_org: int = 0
+    # Each org's share of the slots when several have jobs held at the caps (BE-0170): the weighted
+    # round-robin visits an org of weight 3 three times as often as one of weight 1. Read once from
+    # the launch configuration's `orgs.<name>.weight`, never from a configuration bound later, so no
+    # org can raise its own share by uploading one. An org not named here has weight 1.
+    org_weights: dict[str, int] = field(default_factory=dict)
     # Authentication cluster (BE-0248): the shared token, the login sessions, and the GitHub OAuth
     # configuration + the "authenticated as whom" methods, carved into `SessionManager` (BE-0051 /
     # BE-0015 7b). `ServeState` holds one and the transport/authz layers read through `state.auth`.
@@ -318,7 +323,7 @@ class ServeState:
     def jobs(self) -> dict[str, Job]:
         """The in-flight jobs, read through to the registry (BE-0198). Kept so existing lookups
         (`state.jobs.get(id)`) read unchanged now that the registry owns the dict. Treat it as
-        read-only: register a job through `register` / `try_register` so its id assignment and cap
+        read-only: register a job through `register` / `submit` so its id assignment and cap
         check run under the registry's lock — inserting here directly bypasses that enforcement."""
         return self.job_registry.jobs
 
@@ -569,6 +574,37 @@ class ServeState:
             max_concurrent_per_user=self.max_concurrent_per_user,
             max_concurrent_per_org=self.max_concurrent_per_org,
         )
+
+    def submit(self, job: Job) -> list[Job]:
+        """Queue *job* behind any held jobs and admit what the caps allow, fairly across orgs.
+
+        Delegates to the registry (BE-0170). Returns every job the call admitted, *job* or not; the
+        caller dispatches them, and a job not among them stays ``queued`` until a later drain.
+        """
+        return self.job_registry.submit(
+            self._freeze_binding(job),
+            max_concurrent=self.max_concurrent,
+            max_concurrent_per_user=self.max_concurrent_per_user,
+            max_concurrent_per_org=self.max_concurrent_per_org,
+            weights=self.org_weights,
+        )
+
+    def drain_pending(self) -> list[Job]:
+        """Admit the held jobs the caps now leave room for (BE-0170); the caller dispatches them."""
+        return self.job_registry.drain(
+            max_concurrent=self.max_concurrent,
+            max_concurrent_per_user=self.max_concurrent_per_user,
+            max_concurrent_per_org=self.max_concurrent_per_org,
+            weights=self.org_weights,
+        )
+
+    def withdraw(self, job: Job) -> bool:
+        """Remove a held *job* from its queue (a cancel), or False once it was admitted."""
+        return self.job_registry.withdraw(job)
+
+    def pending_by_org(self) -> dict[str, int]:
+        """Held jobs per org, for the ``/metrics`` endpoint (BE-0170). Delegates to the registry."""
+        return self.job_registry.pending_by_org()
 
     def reserve_job_ids(self, count: int) -> list[str]:
         """Draw *count* job ids for a group written to the store before it registers (BE-0484)."""

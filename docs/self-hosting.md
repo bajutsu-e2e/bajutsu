@@ -2121,14 +2121,27 @@ A member of a configured `BAJUTSU_OAUTH_ADMIN_TEAMS` Team clears that gate regar
 orgs exist (see [Add GitHub OAuth](#2-add-github-oauth) above), signs in as admin, and
 creates the first one from the Orgs page.
 
-**Keeping the Mac pool fair across orgs.** Set `BAJUTSU_MAX_CONCURRENT_PER_ORG` to cap how many runs
-one org may have in flight at once, so a busy org can't monopolize the scarce devices even when its
-users each stay under their own `BAJUTSU_MAX_CONCURRENT_PER_USER`. Both default to unlimited (`0`),
-and both sit under the global `--max-concurrent-runs`; an over-cap request is rejected (HTTP 429)
-rather than queued. A fan-out (`run-set`) is the exception: it queues every scenario,
-and the caps apply when a worker leases a job, so the fan-out runs in turns as slots free (BE-0484).
-(Fair *scheduling* across orgs — holding the rejected work in a per-org queue and dispatching it
-round-robin — is still future work; today the cap rejects a plain run.)
+**Keeping the Mac pool fair across orgs.** Two caps keep one busy org from taking every device.
+`BAJUTSU_MAX_CONCURRENT_PER_ORG` bounds the runs one org has in flight at once. It applies even when
+each user stays under the `BAJUTSU_MAX_CONCURRENT_PER_USER` limit. Both default
+to unlimited (`0`), and both sit under the global `--max-concurrent-runs` limit.
+
+The server holds a request over a cap instead of refusing it (BE-0170):
+
+- The request gets its usual answer. The job reads `queued`, with a notice that says why it waits.
+- Held jobs wait in one queue per org. Each freed slot goes to the next org in round-robin order.
+  An org at its own cap sits the turn out. One org's burst thus cannot keep the others waiting.
+- Within an org, jobs start in the order they arrived. A single-tenant deployment stays plain first
+  in, first out.
+- The `weight` key on an org's `orgs:` entry sets its share. With `orgs.acme.weight: 3`, the org
+  `acme` gets three turns to each one of an org at the default weight of 1.
+- The server reads the weights from the configuration it started with, never from one bound later.
+  An org thus cannot raise its own share by uploading a bundle.
+- Held jobs live in the server's memory, so a restart drops them. The `bajutsu_held_jobs` gauge on
+  the metrics endpoint counts them by org.
+
+A fan-out (`run-set`) skips this queue, and its scenarios go straight into the jobs table. The caps
+apply when a worker leases one of its jobs. The fan-out thus runs in turns as slots free (BE-0484).
 
 **Deleting runs, and how long the trash is kept.** The API can delete a run and its report
 (BE-0239):
@@ -2177,7 +2190,7 @@ across processes. A line looks like:
  "job_id": "…"}
 ```
 
-The `event` field names a stable event (`run.dispatched`, `quota.rejected`, `worker.job.started`,
+The `event` field names a stable event (`run.dispatched`, `quota.held`, `worker.job.started`,
 `worker.job.finished`, `artifact.upload.failed`, `group_event.retry`, `group_event.abandoned`,
 `server.startup_warning`, `oauth.login`,
 `oauth.denied`, …) so you can grep and alert on it.

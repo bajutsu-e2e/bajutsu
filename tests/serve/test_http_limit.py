@@ -1,7 +1,7 @@
 """Tests for the run-dispatch concurrency cap (BE-0051 slice 5).
 
 `bajutsu serve` caps how many run/record jobs may run at once so one caller can't monopolize the
-scarce device; over the cap, dispatch returns 429.
+scarce device; over the cap, a job is held until a slot frees (BE-0170).
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ def test_active_jobs_counts_only_running() -> None:
     assert state.active_jobs() == 1
 
 
-def test_run_rejected_at_concurrency_cap(tmp_path: Path) -> None:
+def test_run_held_at_concurrency_cap(tmp_path: Path) -> None:
     scn_dir, cfg, runs = project(tmp_path)
     state = srv.ServeState(
         scenarios_dir=scn_dir,
@@ -54,13 +54,13 @@ def test_run_rejected_at_concurrency_cap(tmp_path: Path) -> None:
 
         _running(state, 1, start=1)  # now at the cap
         status, resp = _post(port, "/api/run", {"scenario": "smoke.yaml", "target": "demo"})
-        assert status == 429 and "too many concurrent jobs" in resp["error"]
+        assert status == 200 and state.jobs[resp["jobId"]].status == "queued"
     finally:
         server.shutdown()
         server.server_close()
 
 
-def test_record_rejected_at_concurrency_cap(tmp_path: Path) -> None:
+def test_record_held_at_concurrency_cap(tmp_path: Path) -> None:
     scn_dir, cfg, runs = project(tmp_path)
     state = srv.ServeState(
         scenarios_dir=scn_dir, config=cfg, runs_dir=runs, cwd=tmp_path, max_concurrent=1
@@ -69,7 +69,7 @@ def test_record_rejected_at_concurrency_cap(tmp_path: Path) -> None:
     server, port = _serve(state)
     try:
         status, resp = _post(port, "/api/record", {"goal": "tap x", "target": "demo"})
-        assert status == 429 and "too many concurrent jobs" in resp["error"]
+        assert status == 200 and state.jobs[resp["jobId"]].status == "queued"
     finally:
         server.shutdown()
         server.server_close()

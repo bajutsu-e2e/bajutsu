@@ -123,6 +123,12 @@ NO_WORKER_NOTICE = (
 )
 
 
+HELD_NOTICE = (
+    "every slot this job may use is taken (the server's concurrency caps): it waits its org's turn "
+    "and starts as soon as one frees"
+)
+
+
 def no_worker_notice(state: ServeState, job: Job) -> str | None:
     """`NO_WORKER_NOTICE` while *job* waits in the queue with no live worker to serve it, else None.
 

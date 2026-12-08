@@ -69,7 +69,10 @@ EVENTS: frozenset[str] = frozenset(
         # reconstructing which tenant an actor was acting as needs the moves as well as the sign-ins.
         "org.switch",
         "server.startup_warning",
-        "quota.rejected",
+        # A job over a concurrency cap waits in its org's queue (BE-0170). It replaced
+        # `quota.rejected` when over-cap jobs stopped being refused; `run.dispatched` marks the
+        # held job's admission later.
+        "quota.held",
         "worker.job.started",
         "worker.job.finished",
         "artifact.upload.failed",

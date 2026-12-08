@@ -1382,8 +1382,11 @@ orgs:
     githubTeams: [acme-gh/qa]                # この Team の直接メンバー（GitHub org 全体は含めない）
     editorTeams: [acme-gh/scenario-maintainers] # これらの Team の直接メンバーは editor になり、サインインもできる
     allowedRepositories: [acme/app]          # これらのリポジトリの CI ジョブがこの org として振る舞える
+    weight: 3                                # 上限でジョブが待つときの、この org のプールの取り分
     targets: [demo, checkout]
 ```
+
+`weight`（整数、デフォルトは 1）は、複数の org のジョブが同時実行数の上限で待っているときに、その org が Mac プールから得る取り分を決めます。重み 3 の org は、重み 1 の org が1回の順番を得るあいだに3回の順番を得ます（[BE-0170](../../roadmaps/BE-0170-weighted-fair-org-dispatch/BE-0170-weighted-fair-org-dispatch-ja.md)）。`weight` は `targets` と同じく、org のメンバーシップをデータベースに置くデプロイメントでも、`serve` の起動時の構成に置きます。待っているジョブの順番の決め方は、[セルフホスティング](self-hosting.md)で説明しています。
 
 `allowedRepositories` は、人間の名簿の隣に並ぶ org の**機械**の名簿です（[BE-0414](../../roadmaps/BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity-ja.md)）。継続的インテグレーション（CI）のジョブが OpenID Connect（OIDC）トークンを交換して、この org として振る舞う短命のセッションを得られるリポジトリを挙げます。ロールは一切付きません。パイプラインを律するのは endpoint の許可リストであって、viewer／editor／admin ではありません。エントリには `"<owner>/<repo>"` という名前だけを書くか、その名前に `environment`、`ref`、`workflowRef` のいずれかの絞り込みを添えたオブジェクトを書きます。設定の手順、operator が指定しなければならない audience、交換の endpoint、名前の再利用とフォークにまつわる注意点は、[セルフホスティング](self-hosting.md#ci-ジョブを認証するbe-0414)にあります。
 

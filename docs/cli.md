@@ -1426,9 +1426,9 @@ bajutsu serve [--port 8765] [--config bajutsu.config.yaml] [--root .] [--runs ru
 
 ### Run limits, evidence, and hosting
 
-- **`--max-concurrent-runs` (default 4)** caps how many run/record jobs may run at once so one
-  caller can't monopolize the scarce device (BE-0051); dispatch over the cap returns **429**. Set
-  `0` for unlimited.
+- **`--max-concurrent-runs` (default 4)** caps the run/record jobs that run at once (BE-0051). One
+  caller thus cannot take the scarce device for itself. A job over the cap waits as `queued` and
+  starts when a slot frees (BE-0170). The value `0` lifts the cap.
 - **`--evidence-store <uri>` (or `$BAJUTSU_EVIDENCE_STORE`) uploads each run's evidence
   ([BE-0110](../roadmaps/BE-0110-evidence-store-uri/BE-0110-evidence-store-uri.md)).** Point it at
   `s3://bucket/prefix` or `gs://bucket/prefix` and every completed run's tree is uploaded there,

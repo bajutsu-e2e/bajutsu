@@ -93,12 +93,9 @@ def start_triage(
         config=str(cfg),
     )
     # Every path in the argv is absolute, so an uploaded bundle would be dead weight on the worker.
-    job, capped = _register_and_dispatch(
+    job = _register_and_dispatch(
         state, Job(cmd=cmd, actor=actor, org=org), binding=binding, ship_bundle=False
     )
-    if capped:
-        return capped
-    assert job is not None
     _record_audit(
         state, actor, org, "triage", f"{target}/{body['scenario']}", {"runId": run_id, "ai": ai}
     )

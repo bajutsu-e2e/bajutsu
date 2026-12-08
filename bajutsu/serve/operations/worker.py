@@ -13,6 +13,7 @@ from bajutsu.serve.capabilities import environment_capability
 from bajutsu.serve.helpers import valid_run_id, valid_sha256
 from bajutsu.serve.jobs import close_cancelled, lease_secret_env, persist_run
 from bajutsu.serve.logbus import ARTIFACT_LINE_PREFIX
+from bajutsu.serve.operations.dispatch import dispatch_admitted
 from bajutsu.serve.orgs import DEFAULT_ORG
 from bajutsu.serve.server.object_store import baseline_prefix, org_prefix, upload_store_key
 from bajutsu.serve.state import Job, ServeState
@@ -144,6 +145,9 @@ def worker_lease(
         return {"error": f"maxJobs must be an integer from 1 to {MAX_LEASE_JOBS}"}, 400
     advertised = _clean_capabilities(capabilities)
     state.repository.register_worker(worker_id, advertised)
+    # A worker asking for work is how a freed slot shows itself, so held jobs the caps now admit
+    # are queued first and this very lease can take one (BE-0170).
+    dispatch_admitted(state)
     leased = state.repository.lease_jobs(
         worker_id,
         advertised,

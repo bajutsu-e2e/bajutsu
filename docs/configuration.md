@@ -1865,8 +1865,17 @@ orgs:
     githubTeams: [acme-gh/qa]                # direct members of these Teams, without the whole GitHub org
     editorTeams: [acme-gh/scenario-maintainers] # direct members of these Teams become editors — and may sign in
     allowedRepositories: [acme/app]          # CI jobs in these repositories may act as this org
+    weight: 3                                # this org's share of the pool when jobs wait at the caps
     targets: [demo, checkout]
 ```
+
+The `weight` key is a whole number with a default of one. It sets the org's share of the Mac pool while
+jobs of two or more orgs wait at the caps. An org of weight three gets three turns to
+each turn of an org of weight one
+([BE-0170](../roadmaps/BE-0170-weighted-fair-org-dispatch/BE-0170-weighted-fair-org-dispatch.md)).
+Like `targets`, the weight stays in the configuration `serve` started with. It does so even on a
+deployment that keeps org membership in the database. [Self-hosting](self-hosting.md) explains how
+the server orders the jobs that wait.
 
 `allowedRepositories` is the org's **machine** roster, beside the human ones
 ([BE-0414](../roadmaps/BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity.md)): the
