@@ -307,8 +307,9 @@ def test_a_gh_failure_shows_the_reason_gh_gave(
 
 def test_the_archive_and_tag_names_carry_the_commit() -> None:
     assert release.archive_name("ios").startswith("bajutsu-runner-ios-simulator-20")
-    assert release.release_tag(7).startswith("runner-20")
-    assert release.release_tag(7).endswith("-7")
+    tag = release.release_tag()
+    assert tag.startswith("runner-20")
+    assert tag.count("-") == 2
 
 
 def test_record_writes_a_built_entry(tmp_path: Path) -> None:

@@ -363,7 +363,7 @@ This workflow publishes the prebuilt on-device runners in one GitHub Release (BE
 | `android` | Linux | builds and verifies the resident UI Automator server, or copies the previous one |
 | `release` | Linux | writes the manifest and creates the release |
 
-[`scripts/runner_release.py`](../scripts/runner_release.py) decides whether to build each platform. It compares a hash of the runner sources and the toolchain versions with the newest `runner-` release. When neither platform changed, the workflow creates no release.
+[`scripts/runner_release.py`](../scripts/runner_release.py) decides whether to build each platform. It compares a hash of the runner sources and the toolchain versions with the newest `runner-` release. When neither platform changed, the workflow creates no release. The tag is `runner-<commit date>-<short commit>`, so a manual run on a commit that already has a release leaves that release as it is. To publish a rebuild, push a new commit.
 
 A job that builds also unpacks its own archive and runs a scenario through it. A platform job that does not pass stops the whole release. The `release` job alone holds `contents: write`.
 

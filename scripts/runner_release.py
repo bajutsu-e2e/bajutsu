@@ -209,9 +209,10 @@ def record(platform: str, out: Path, *, current_hash: str, versions: dict[str, s
     )
 
 
-def release_tag(run_number: int, root: Path = ROOT) -> str:
+def release_tag(root: Path = ROOT) -> str:
+    """`runner-<commit date>-<short commit>`; the commit alone makes the tag unique."""
     date, commit = _commit_stamp(root)
-    return f"{TAG_PREFIX}{date}-{commit}-{run_number}"
+    return f"{TAG_PREFIX}{date}-{commit}"
 
 
 def assemble(dirs: dict[str, Path], out: Path) -> bool:
@@ -302,7 +303,6 @@ def main(argv: list[str] | None = None) -> None:
     for platform in PLATFORMS:
         assembling.add_argument(f"--{platform}", type=Path, required=True)
     assembling.add_argument("--out", type=Path, required=True)
-    assembling.add_argument("--run-number", type=int, required=True)
     publishing = commands.add_parser("publish")
     publishing.add_argument("--out", type=Path, required=True)
     publishing.add_argument("--tag", required=True)
@@ -330,7 +330,7 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "assemble":
         publishing_needed = assemble({"ios": args.ios, "android": args.android}, args.out)
         _set_output("publish", str(publishing_needed).lower())
-        _set_output("tag", release_tag(args.run_number))
+        _set_output("tag", release_tag())
     else:
         publish(args.out, args.tag, args.target)
 
