@@ -5,10 +5,10 @@ come `setup`, `steps`, `expect`, and `cleanup`. The scenario's own `hooks` wrap 
 target's config `hooks`. It also says what an error in each phase does to the verdict and to later
 phases. Key tables are in [`../generated/scenario.md`](../generated/scenario.md).
 
-Source: `bajutsu/common/runner/pipeline.py`, `bajutsu/common/orchestrator/loop/_functions.py`.
-Also `bajutsu/common/scenario/models/scenario/preconditions.py`.
-Also `bajutsu/common/scenario/models/scenario/scenario_hooks.py`.
-Also `bajutsu/common/scenario/models/steps/cleanup_rule.py`, `bajutsu/common/runner/hook_commands.py`
+Source: [`bajutsu/common/runner/pipeline.py`](../../../bajutsu/common/runner/pipeline.py), [`bajutsu/common/orchestrator/loop/_functions.py`](../../../bajutsu/common/orchestrator/loop/_functions.py).
+Also [`bajutsu/common/scenario/models/scenario/preconditions.py`](../../../bajutsu/common/scenario/models/scenario/preconditions.py).
+Also [`bajutsu/common/scenario/models/scenario/scenario_hooks.py`](../../../bajutsu/common/scenario/models/scenario/scenario_hooks.py).
+Also [`bajutsu/common/scenario/models/steps/cleanup_rule.py`](../../../bajutsu/common/scenario/models/steps/cleanup_rule.py), [`bajutsu/common/runner/hook_commands.py`](../../../bajutsu/common/runner/hook_commands.py)
 
 ## Run order
 

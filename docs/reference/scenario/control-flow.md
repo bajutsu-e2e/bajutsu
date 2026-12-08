@@ -6,9 +6,9 @@ This page covers how a scenario reuses and repeats steps. The forms are `use` wi
 [`../generated/scenario.md`](../generated/scenario.md) and
 [`../generated/scenario-steps.md`](../generated/scenario-steps.md).
 
-Source: `bajutsu/common/scenario/expand.py` and `bajutsu/common/scenario/interp.py`.
-Also `bajutsu/common/scenario/load_expanded.py` and `bajutsu/common/scenario/models/steps/`.
-Also `bajutsu/common/orchestrator/loop/_functions.py` and `bajutsu/common/orchestrator/substitution.py`.
+Source: [`bajutsu/common/scenario/expand.py`](../../../bajutsu/common/scenario/expand.py) and [`bajutsu/common/scenario/interp.py`](../../../bajutsu/common/scenario/interp.py).
+Also [`bajutsu/common/scenario/load_expanded.py`](../../../bajutsu/common/scenario/load_expanded.py) and [`bajutsu/common/scenario/models/steps/`](../../../bajutsu/common/scenario/models/steps).
+Also [`bajutsu/common/orchestrator/loop/_functions.py`](../../../bajutsu/common/orchestrator/loop/_functions.py) and [`bajutsu/common/orchestrator/substitution.py`](../../../bajutsu/common/orchestrator/substitution.py).
 
 ## `use` and `components`
 

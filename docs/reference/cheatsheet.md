@@ -2,7 +2,7 @@
 
 A one-page summary for readers who know Bajutsu. It holds a scenario skeleton and the common steps, waits, assertions, and selector fields. It also holds the main commands, a config skeleton, and the exit codes. Each table links to the page that owns the full list.
 
-Source: `bajutsu/common/scenario/models`, `bajutsu/cli/commands`, `bajutsu/run/cli.py`
+Source: [`bajutsu/common/scenario/models`](../../bajutsu/common/scenario/models), [`bajutsu/cli/commands`](../../bajutsu/cli/commands), [`bajutsu/run/cli.py`](../../bajutsu/run/cli.py)
 
 ## Scenario skeleton
 

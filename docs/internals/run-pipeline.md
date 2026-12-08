@@ -4,9 +4,9 @@ This page follows `bajutsu run` from the command line to the verdict.
 It names the module behind each stage and the stop and retry rules. It also lists what the run injects.
 The path calls no model.
 
-Source: `bajutsu/run/cli.py`, `bajutsu/run/internal.py`. Also `bajutsu/common/runner/pipeline.py`, `bajutsu/common/runner/pool.py`.
-Also `bajutsu/common/orchestrator/loop/`, `bajutsu/common/orchestrator/types/`.
-Also `bajutsu/common/orchestrator/waits/recurrence.py`. Also `bajutsu/common/runner/recovery/`
+Source: [`bajutsu/run/cli.py`](../../bajutsu/run/cli.py), [`bajutsu/run/internal.py`](../../bajutsu/run/internal.py). Also [`bajutsu/common/runner/pipeline.py`](../../bajutsu/common/runner/pipeline.py), [`bajutsu/common/runner/pool.py`](../../bajutsu/common/runner/pool.py).
+Also [`bajutsu/common/orchestrator/loop/`](../../bajutsu/common/orchestrator/loop), [`bajutsu/common/orchestrator/types/`](../../bajutsu/common/orchestrator/types).
+Also [`bajutsu/common/orchestrator/waits/recurrence.py`](../../bajutsu/common/orchestrator/waits/recurrence.py). Also [`bajutsu/common/runner/recovery/`](../../bajutsu/common/runner/recovery)
 
 ## Stages
 

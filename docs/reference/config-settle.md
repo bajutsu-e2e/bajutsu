@@ -2,9 +2,9 @@
 
 The target keys `renderSettle` and `cycleSettle` decide when the screen counts as settled. They apply to `until: renderSettled` and `until: settled`. A step cannot override either key. The waits are in [waits](scenario/waits.md).
 
-Source: `bajutsu/common/scenario/models/cycle_settle.py`.
-Also `bajutsu/common/scenario/models/render_settle.py`.
-Also `bajutsu/common/orchestrator/waits/recurrence.py`.
+Source: [`bajutsu/common/scenario/models/cycle_settle.py`](../../bajutsu/common/scenario/models/cycle_settle.py).
+Also [`bajutsu/common/scenario/models/render_settle.py`](../../bajutsu/common/scenario/models/render_settle.py).
+Also [`bajutsu/common/orchestrator/waits/recurrence.py`](../../bajutsu/common/orchestrator/waits/recurrence.py).
 
 ## `renderSettle`
 

@@ -2,7 +2,7 @@
 
 Bajutsu is a Python core with thin on-device components. This page names the layers and the import rules that keep the deterministic core isolated. It also places the Swift and Kotlin parts. It lists where to start for each common change. It ends with the test layout. People and agents who change the code are the audience.
 
-Source: `pyproject.toml`, `bajutsu/`, `tests/`. Also `BajutsuKit/`, `BajutsuAndroid/`. Also `BajutsuAndroidUIAutomatorServer/`, `IdentifierTool/`
+Source: [`pyproject.toml`](../../pyproject.toml), [`bajutsu/`](../../bajutsu), [`tests/`](../../tests). Also [`BajutsuKit/`](../../BajutsuKit), [`BajutsuAndroid/`](../../BajutsuAndroid). Also [`BajutsuAndroidUIAutomatorServer/`](../../BajutsuAndroidUIAutomatorServer), [`IdentifierTool/`](../../IdentifierTool)
 
 ## Layers
 

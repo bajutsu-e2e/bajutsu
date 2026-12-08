@@ -4,7 +4,7 @@ Reference for the text a contributor writes in code and history. It covers inlin
 and commit subjects. Write them in English. Rules for `docs/` pages, README files, and
 `AGENTS.md` live in [`docs/AGENTS.md`](../AGENTS.md).
 
-Source: `Makefile`, `pyproject.toml`, `scripts/lint_pr.py`, `.githooks/commit-msg`
+Source: [`Makefile`](../../Makefile), [`pyproject.toml`](../../pyproject.toml), [`scripts/lint_pr.py`](../../scripts/lint_pr.py), [`.githooks/commit-msg`](../../.githooks/commit-msg)
 
 ## Inline comments
 

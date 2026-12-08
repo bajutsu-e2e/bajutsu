@@ -2,7 +2,7 @@
 
 A selector addresses one element on screen. This page covers the fields, the uniqueness rule, and what a match that finds nothing does. It also shows how each platform fills the fields.
 
-Source: `bajutsu/common/scenario/models/selector.py`, `bajutsu/common/drivers/base/_functions.py`
+Source: [`bajutsu/common/scenario/models/selector.py`](../../../bajutsu/common/scenario/models/selector.py), [`bajutsu/common/drivers/base/_functions.py`](../../../bajutsu/common/drivers/base/_functions.py)
 
 The generator writes the field tables: [Selector](../generated/scenario-assertions.md#selector), [ElementSelector](../generated/scenario-assertions.md#elementselector), and [PointSelector](../generated/scenario-steps.md#pointselector).
 

@@ -5,7 +5,7 @@ The key, type, and default tables are in the [generated config schema](generated
 This page covers the behavior those tables cannot state.
 Every per-app difference lives under `targets.<name>`, as [concepts.md](../concepts.md) says.
 
-Source: `bajutsu/common/config/`, `bajutsu/common/config/schema/` for loading. Also `bajutsu/common/config_source/` for sources. Also `bajutsu/common/devices/version.py`, `bajutsu/common/devices/runs.py` for devices. Also `bajutsu/common/doctor/`, `bajutsu/run/notify/` for checks. Also `bajutsu.config.yaml` and `demos/showcase/showcase.config.yaml` for examples.
+Source: [`bajutsu/common/config/`](../../bajutsu/common/config), [`bajutsu/common/config/schema/`](../../bajutsu/common/config/schema) for loading. Also [`bajutsu/common/config_source/`](../../bajutsu/common/config_source) for sources. Also [`bajutsu/common/devices/version.py`](../../bajutsu/common/devices/version.py), [`bajutsu/common/devices/runs.py`](../../bajutsu/common/devices/runs.py) for devices. Also [`bajutsu/common/doctor/`](../../bajutsu/common/doctor), [`bajutsu/run/notify/`](../../bajutsu/run/notify) for checks. Also [`bajutsu.config.yaml`](../../bajutsu.config.yaml) and [`demos/showcase/showcase.config.yaml`](../../demos/showcase/showcase.config.yaml) for examples.
 
 ## File discovery and sources
 

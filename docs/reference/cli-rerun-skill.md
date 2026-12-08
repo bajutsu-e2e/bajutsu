@@ -2,7 +2,7 @@
 
 This page covers two parts of the CLI reference in depth. See [cli.md](cli.md) for the rest. `run --rerun-failed` reruns what an earlier run left unconfirmed. `skill install` copies the scenario-authoring skill into a project for Claude Code.
 
-Source: `bajutsu/run/rerun.py`, `bajutsu/run/cli.py`. Also `bajutsu/cli/commands/skill.py`. Also `bajutsu/scenario_author_skill/`.
+Source: [`bajutsu/run/rerun.py`](../../bajutsu/run/rerun.py), [`bajutsu/run/cli.py`](../../bajutsu/run/cli.py). Also [`bajutsu/cli/commands/skill.py`](../../bajutsu/cli/commands/skill.py). Also [`bajutsu/scenario_author_skill/`](../../bajutsu/scenario_author_skill).
 
 ## run --rerun-failed
 

@@ -2,7 +2,7 @@
 
 A `bajutsu run` writes one run directory under the runs root, `runs/` by default. This page covers the directory tree and the `manifest.json` fields. It also covers the JUnit, Common Test Report Format (CTRF), and HTML exports and the exit codes. To choose which evidence a step records, see [evidence](../guides/evidence.md).
 
-Source: `bajutsu/common/report/`, `bajutsu/common/run_meta/`, `bajutsu/common/evidence/`
+Source: [`bajutsu/common/report/`](../../bajutsu/common/report), [`bajutsu/common/run_meta/`](../../bajutsu/common/run_meta), [`bajutsu/common/evidence/`](../../bajutsu/common/evidence)
 
 ## Directory tree
 

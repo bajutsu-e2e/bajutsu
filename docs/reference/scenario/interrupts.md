@@ -5,10 +5,10 @@ list holds three forms. One is a screen in the app's tree with recovery steps. O
 operating-system prompt the run answers by name. One is Apple's TipKit popover. A scenario's list layers over the target's
 `hooks.interrupts`. Key tables are in [`../generated/scenario.md`](../generated/scenario.md).
 
-Source: `bajutsu/common/scenario/models/steps/interrupt.py`.
-Also `bajutsu/common/orchestrator/loop/_interrupt_guard.py`. Also `bajutsu/run/cli.py`.
-Also `bajutsu/common/config/schema/_merge.py`.
-Also `bajutsu/common/orchestrator/types/alert_guard_config.py`
+Source: [`bajutsu/common/scenario/models/steps/interrupt.py`](../../../bajutsu/common/scenario/models/steps/interrupt.py).
+Also [`bajutsu/common/orchestrator/loop/_interrupt_guard.py`](../../../bajutsu/common/orchestrator/loop/_interrupt_guard.py). Also [`bajutsu/run/cli.py`](../../../bajutsu/run/cli.py).
+Also [`bajutsu/common/config/schema/_merge.py`](../../../bajutsu/common/config/schema/_merge.py).
+Also [`bajutsu/common/orchestrator/types/alert_guard_config.py`](../../../bajutsu/common/orchestrator/types/alert_guard_config.py)
 
 ## Forms
 

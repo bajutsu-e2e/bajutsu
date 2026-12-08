@@ -6,7 +6,7 @@ form is [`roadmaps/AGENTS.md`](../../roadmaps/AGENTS.md); the file format is in
 [`roadmaps/README.md`](../../roadmaps/README.md). An item is a proposal, and the implementation follows it as its spec. Work that needs no design
 is a GitHub Issue. The prose rules in [`docs/AGENTS.md`](../AGENTS.md) apply too.
 
-Source: `scripts/check_roadmap_format.py` and `scripts/lint_roadmap.py`. Also `scripts/new_roadmap_item.py` and `scripts/allocate_roadmap_ids.py`. Also `scripts/sync_roadmap_tracking_issues.py`
+Source: [`scripts/check_roadmap_format.py`](../../scripts/check_roadmap_format.py) and [`scripts/lint_roadmap.py`](../../scripts/lint_roadmap.py). Also [`scripts/new_roadmap_item.py`](../../scripts/new_roadmap_item.py) and [`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py). Also [`scripts/sync_roadmap_tracking_issues.py`](../../scripts/sync_roadmap_tracking_issues.py)
 
 ## Files and directory
 

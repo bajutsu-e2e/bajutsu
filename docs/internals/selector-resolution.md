@@ -2,7 +2,7 @@
 
 This page states the algorithm that turns a selector and a screen snapshot into one element. It covers the rules, the errors, the tappability check, and the device-side resolver contract. Every backend shares this code, so a rule here holds on iOS, Android, and web.
 
-Source: `bajutsu/common/drivers/base/_functions.py`. Also `bajutsu/common/drivers/base/selector.py`. Also `bajutsu/common/drivers/base/selector_error.py`. Also `tests/test_resolve.py`. Also `tests/test_selector_fixtures.py`. Also `tests/fixtures/be0408/selector_resolution.json`
+Source: [`bajutsu/common/drivers/base/_functions.py`](../../bajutsu/common/drivers/base/_functions.py). Also [`bajutsu/common/drivers/base/selector.py`](../../bajutsu/common/drivers/base/selector.py). Also [`bajutsu/common/drivers/base/selector_error.py`](../../bajutsu/common/drivers/base/selector_error.py). Also [`tests/test_resolve.py`](../../tests/test_resolve.py). Also [`tests/test_selector_fixtures.py`](../../tests/test_selector_fixtures.py). Also [`tests/fixtures/be0408/selector_resolution.json`](../../tests/fixtures/be0408/selector_resolution.json)
 
 Selector fields and their user-facing meaning are in the [selectors reference](../reference/scenario/selectors.md). The `Element` shape is in [drivers](drivers.md#element-and-selector).
 

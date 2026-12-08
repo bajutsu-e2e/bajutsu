@@ -2,7 +2,7 @@
 
 A backend, also called an actuator, drives each platform through one driver interface. This page lists the backends and the operating system each needs. It also explains capability preflight and how iOS and Android behave differently. The capability matrix lives in [capabilities](generated/capabilities.md).
 
-Source: `bajutsu/common/backends.py`, `bajutsu/common/capability/`, `bajutsu/common/drivers/`
+Source: [`bajutsu/common/backends.py`](../../bajutsu/common/backends.py), [`bajutsu/common/capability/`](../../bajutsu/common/capability), [`bajutsu/common/drivers/`](../../bajutsu/common/drivers)
 
 ## Backends
 

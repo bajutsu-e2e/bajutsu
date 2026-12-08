@@ -2,7 +2,7 @@
 
 The `wait` step blocks on a condition: an element, the network, or a settled screen. The `sleep` step is the one fixed pause, capped and justified. This page covers every wait form, its timeout, and what each does when the timeout passes.
 
-Source: `bajutsu/common/orchestrator/waits/`, `bajutsu/common/scenario/models/assertions/wait.py`
+Source: [`bajutsu/common/orchestrator/waits/`](../../../bajutsu/common/orchestrator/waits), [`bajutsu/common/scenario/models/assertions/wait.py`](../../../bajutsu/common/scenario/models/assertions/wait.py)
 
 The generator writes the field tables: [Wait](../generated/scenario-steps.md#wait) and [Sleep](../generated/scenario-steps.md#sleep). Rationale for condition waits is in [concepts](../../concepts.md).
 

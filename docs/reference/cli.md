@@ -4,7 +4,7 @@ Every `bajutsu` CLI command grouped by job. It covers what `--help` leaves out.
 That covers shared flags, exit codes, and environment variables. It also covers what each command reads and writes.
 Option tables are in the [generated CLI options](generated/cli.md).
 
-Source: `bajutsu/cli/__init__.py`, `bajutsu/cli/_shared.py`. Also `bajutsu/cli/dotenv.py`, `bajutsu/cli/commands/`. Also `bajutsu/run/cli.py`, `bajutsu/record/cli.py`. Also `bajutsu/crawl/cli.py`, `bajutsu/triage/cli.py`. Also `bajutsu/analysis/cli/`, `bajutsu/serve/cli/`. Also `.env.example`.
+Source: [`bajutsu/cli/__init__.py`](../../bajutsu/cli/__init__.py), [`bajutsu/cli/_shared.py`](../../bajutsu/cli/_shared.py). Also [`bajutsu/cli/dotenv.py`](../../bajutsu/cli/dotenv.py), [`bajutsu/cli/commands/`](../../bajutsu/cli/commands). Also [`bajutsu/run/cli.py`](../../bajutsu/run/cli.py), [`bajutsu/record/cli.py`](../../bajutsu/record/cli.py). Also [`bajutsu/crawl/cli.py`](../../bajutsu/crawl/cli.py), [`bajutsu/triage/cli.py`](../../bajutsu/triage/cli.py). Also [`bajutsu/analysis/cli/`](../../bajutsu/analysis/cli), [`bajutsu/serve/cli/`](../../bajutsu/serve/cli). Also [`.env.example`](../../.env.example).
 
 ## Commands
 

@@ -4,7 +4,7 @@ A step sets one action and optional modifiers. This page defines that frame. It 
 input actions: taps, text, keys, and gestures. Each action links to its
 key table in the [generated step schema](../generated/scenario-steps.md).
 
-Source: `bajutsu/common/scenario/models/`, `bajutsu/common/orchestrator/actions/handlers/gestures.py`
+Source: [`bajutsu/common/scenario/models/`](../../../bajutsu/common/scenario/models), [`bajutsu/common/orchestrator/actions/handlers/gestures.py`](../../../bajutsu/common/orchestrator/actions/handlers/gestures.py)
 
 ## The step frame
 

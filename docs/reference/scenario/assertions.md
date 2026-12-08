@@ -2,7 +2,7 @@
 
 An assertion is one machine-checkable condition. This page covers every kind, where assertions may appear, and how they run. It also lists the options of each kind.
 
-Source: `bajutsu/common/scenario/models/assertions/`, `bajutsu/common/assertions/`
+Source: [`bajutsu/common/scenario/models/assertions/`](../../../bajutsu/common/scenario/models/assertions), [`bajutsu/common/assertions/`](../../../bajutsu/common/assertions)
 
 The docs build generates the field tables: [assertion models](../generated/scenario-assertions.md). Pass or fail comes from assertions alone, never from an AI call. See [concepts](../../concepts.md).
 

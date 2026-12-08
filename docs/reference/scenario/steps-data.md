@@ -5,7 +5,7 @@ They also cover mail, generated values, and string pipelines. Most write a resul
 steps. The step frame is in [input steps](steps-input.md). Each action links to its key table in
 the [generated step schema](../generated/scenario-steps.md).
 
-Source: `bajutsu/common/scenario/models/actions/` and
+Source: [`bajutsu/common/scenario/models/actions/`](../../../bajutsu/common/scenario/models/actions) and
 `bajutsu/common/orchestrator/actions/handlers/`.
 Also `bajutsu/common/scenario/json_path.py`.
 

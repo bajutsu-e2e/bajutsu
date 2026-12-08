@@ -2,7 +2,7 @@
 
 The Bajutsu CLI, config, and scenario files use these terms. They appear in alphabetical order. Each entry gives a short definition and links to the page that owns the topic.
 
-Source: `bajutsu/common/config/schema`, `bajutsu/common/scenario/models`, `bajutsu/cli/commands`
+Source: [`bajutsu/common/config/schema`](../../bajutsu/common/config/schema), [`bajutsu/common/scenario/models`](../../bajutsu/common/scenario/models), [`bajutsu/cli/commands`](../../bajutsu/cli/commands)
 
 - **Actuator**: The concrete driver implementation of a platform: `xcuitest`, `adb`, `playwright`, or `fake`. See [platform support](platform-support.md#backends).
 - **Assertion**: One machine check of the screen, tree, or network log, such as `exists` or `request`. See [assertions](scenario/assertions.md).

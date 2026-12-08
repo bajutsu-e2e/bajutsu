@@ -5,10 +5,10 @@ builds of one app on one device. This page covers the keys `targets`, `primaryTa
 It also covers `target` per step, `setPrimaryTarget`, `installApp`, and device groups.
 Last, it covers what the targets share. Key tables are in [`../generated/scenario.md`](../generated/scenario.md).
 
-Source: `bajutsu/common/scenario/models/scenario/scenario.py`.
-Also `bajutsu/common/scenario/models/scenario/_targets.py`.
-Also `bajutsu/common/orchestrator/loop/target_roster.py`. Also `bajutsu/common/runner/pipeline.py`.
-Also `bajutsu/common/scenario/expand.py`
+Source: [`bajutsu/common/scenario/models/scenario/scenario.py`](../../../bajutsu/common/scenario/models/scenario/scenario.py).
+Also [`bajutsu/common/scenario/models/scenario/_targets.py`](../../../bajutsu/common/scenario/models/scenario/_targets.py).
+Also [`bajutsu/common/orchestrator/loop/target_roster.py`](../../../bajutsu/common/orchestrator/loop/target_roster.py). Also [`bajutsu/common/runner/pipeline.py`](../../../bajutsu/common/runner/pipeline.py).
+Also [`bajutsu/common/scenario/expand.py`](../../../bajutsu/common/scenario/expand.py)
 
 ## Keys
 

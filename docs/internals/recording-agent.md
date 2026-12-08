@@ -2,7 +2,7 @@
 
 This page describes the agent protocol behind `bajutsu record` and `bajutsu crawl`. It covers the observation and proposal types, the record loop, and how proposals become steps. It also covers screenshots and the provider seam for a new model backend. The agent authors and nothing more. The deterministic runner judges every recorded scenario.
 
-Source: `bajutsu/record/loop.py`, `bajutsu/record/capture.py`, `bajutsu/common/agents/` for recording. Also `bajutsu/common/ai/` for model calls. And `bajutsu/crawl/core/`, `bajutsu/crawl/guide/` for crawling.
+Source: [`bajutsu/record/loop.py`](../../bajutsu/record/loop.py), [`bajutsu/record/capture.py`](../../bajutsu/record/capture.py), [`bajutsu/common/agents/`](../../bajutsu/common/agents) for recording. Also [`bajutsu/common/ai/`](../../bajutsu/common/ai) for model calls. And [`bajutsu/crawl/core/`](../../bajutsu/crawl/core), [`bajutsu/crawl/guide/`](../../bajutsu/crawl/guide) for crawling.
 
 ## Agent protocol
 

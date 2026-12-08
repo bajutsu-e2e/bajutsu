@@ -2,7 +2,7 @@
 
 This page describes the control plane behind `bajutsu serve` and `bajutsu worker`. It covers the process model, the HTTP API, and the job queue. It also covers routing, the lease broker, storage, and auth. It ends with how a worker runs a job through the same runner as `bajutsu run`. For setup steps see [self-hosting](../guides/self-hosting/server.md).
 
-Source: `bajutsu/serve/`, `bajutsu/serve/routes/`. Also `bajutsu/serve/operations/`. Also `bajutsu/serve/server/`. Also `bajutsu/serve/cli/serve.py`. Also `bajutsu/serve/cli/worker.py`. Also `bajutsu/serve/capabilities.py`. Also `bajutsu/common/runner/device_provider/lease_command.py`.
+Source: [`bajutsu/serve/`](../../bajutsu/serve), [`bajutsu/serve/routes/`](../../bajutsu/serve/routes). Also [`bajutsu/serve/operations/`](../../bajutsu/serve/operations). Also [`bajutsu/serve/server/`](../../bajutsu/serve/server). Also [`bajutsu/serve/cli/serve.py`](../../bajutsu/serve/cli/serve.py). Also [`bajutsu/serve/cli/worker.py`](../../bajutsu/serve/cli/worker.py). Also [`bajutsu/serve/capabilities.py`](../../bajutsu/serve/capabilities.py). Also [`bajutsu/common/runner/device_provider/lease_command.py`](../../bajutsu/common/runner/device_provider/lease_command.py).
 
 ## Process model
 

@@ -5,8 +5,8 @@ answer system alerts. The last two switch the UI context to a WebView or another
 [input steps](steps-input.md). Each action links to its key table in the
 [generated step schema](../generated/scenario-steps.md).
 
-Source: `bajutsu/common/scenario/models/`, `bajutsu/common/orchestrator/actions/handlers/`.
-Also `bajutsu/common/backends.py`
+Source: [`bajutsu/common/scenario/models/`](../../../bajutsu/common/scenario/models), [`bajutsu/common/orchestrator/actions/handlers/`](../../../bajutsu/common/orchestrator/actions/handlers).
+Also [`bajutsu/common/backends.py`](../../../bajutsu/common/backends.py)
 
 ## Platform rules
 
