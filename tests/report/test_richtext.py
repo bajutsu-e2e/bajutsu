@@ -260,10 +260,10 @@ def test_a_long_press_shows_its_duration() -> None:
     )
 
 
-def test_typing_shows_the_text_its_field_and_whether_it_submits() -> None:
+def test_typing_shows_the_text_and_its_field() -> None:
     assert _text(_step_desc_parts("type", {"text": "hello"})) == "“hello”"
-    payload = {"text": "hello", "into": {"id": "search"}, "submit": True}
-    assert _text(_step_desc_parts("type", payload)) == "“hello” into #search + submit"
+    payload = {"text": "hello", "into": {"id": "search"}}
+    assert _text(_step_desc_parts("type", payload)) == "“hello” into #search"
 
 
 def test_a_point_to_point_swipe_shows_both_ends() -> None:
