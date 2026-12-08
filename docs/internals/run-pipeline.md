@@ -1,0 +1,151 @@
+# Run pipeline
+
+This page follows `bajutsu run` from the command line to the verdict. It names the module behind each stage, the exact stop and retry rules, and what the run injects. No model is called anywhere on this path.
+
+Source: `bajutsu/run/cli.py`, `bajutsu/run/internal.py`, `bajutsu/common/runner/pipeline.py`, `bajutsu/common/runner/pool.py`, `bajutsu/common/orchestrator/loop/`, `bajutsu/common/orchestrator/types/`, `bajutsu/common/runner/recovery/`
+
+## Stages
+
+```mermaid
+flowchart TD
+  A["bajutsu run (wrapper)"] --> B["python -m bajutsu.run.internal"]
+  B --> C["run_body: config, scenarios, checks, build"]
+  C --> D["acquire devices, open pools"]
+  D --> E["beforeRun hooks"]
+  E --> F["run_all: per scenario"]
+  F --> G["capability preflight"]
+  G --> H["lease, launch, readiness"]
+  H --> I["run_scenario: setup, steps, expect, cleanup"]
+  I --> J["RunResult"]
+  J --> K["manifest.json, junit.xml, report.html"]
+  K --> L["PASS or FAIL line, exit code"]
+```
+
+| # | Stage | Module |
+|---|---|---|
+| 1 | Wrapper spawns the run body in its own process (not on Windows) | `bajutsu/run/cli.py` (`run`), `bajutsu/serve/server/one_shot.py` |
+| 2 | Shared setup (`.env`, logging), then the body | `bajutsu/run/internal.py` (`main`), `bajutsu/cli/__init__.py` (`bootstrap`) |
+| 3 | Config resolution and engine list | `bajutsu/run/cli.py` (`_resolve_config_and_engines`), `bajutsu/common/config/resolve.py` |
+| 4 | Scenario load and expansion | `bajutsu/run/cli.py` (`_load_scenarios`), `bajutsu/common/scenario/expand.py` |
+| 5 | Selection and refusals (tags, worker capability, device groups) | `bajutsu/run/cli.py` (`_filter_scenarios`, `_reject_*`) |
+| 6 | App build when the binary is missing | `bajutsu/common/runner/build.py` |
+| 7 | Device provider, pool, lease | `bajutsu/common/runner/device_provider/`, `bajutsu/common/runner/pool.py` |
+| 8 | Hooks, per-scenario pipeline | `bajutsu/common/runner/pipeline.py` (`run_all`, `_ScenarioRunner`) |
+| 9 | Capability preflight | `bajutsu/common/capability/capability_preflight.py` |
+| 10 | Driver launch and readiness | `bajutsu/common/runner/launch.py`, `bajutsu/common/platform_lifecycle/` |
+| 11 | Step loop | `bajutsu/common/orchestrator/loop/` |
+| 12 | Evidence | `bajutsu/common/evidence/core/` |
+| 13 | Manifest and report | `bajutsu/common/runner/pipeline.py` (`_assemble_report`), `bajutsu/common/report/` |
+| 14 | Verdict and exit code | `bajutsu/run/cli.py` (`_finish`) |
+
+## Before any device work
+
+- `run` is a thin wrapper. It forwards the flags it was given to `python -m bajutsu.run.internal`, which runs `run_body`. A caller that dies without a catchable signal closes a pipe, and the child cancels itself.
+- `run_body` resolves the primary target, loads and expands scenarios, filters by `--tag` and `--exclude`, and checks each scenario against the worker capability. Every refusal here exits 2 before a device is touched.
+- Expansion replaces `use` and data rows. After it, the loop sees no component references.
+- A missing app binary is built from `subject.build`. The worker's command policy decides whether the command may run.
+- Device providers resolve where devices come from (`local`, `appium`, `leased`, `devicefarm-host`). A provider only decides where. It never decides a step.
+- `beforeRun` hooks run once before the first lease. If they fail, no scenario runs and the run fails.
+
+## Per scenario
+
+`run_all` runs each scenario through `_ScenarioRunner.run_one`. With `--workers N` the scenarios run on a thread pool of N. Results keep declaration order.
+
+1. **Preflight.** The scenario's required capabilities are checked against the actuator's static set. An unsupported construct fails the scenario with `unsupported on backend '<actuator>': <reasons>` before any lease.
+2. **Lease.** `lease(eff, scenario)` blocks until a pooled device is free. It launches the app and returns a `Lease` (driver, sink, relaunch, control, collector, release).
+3. **Readiness.** `launch_driver` polls until the UI has rendered. The `startWhen` selector is the strongest signal.
+4. **Phases.** `run_scenario` runs, in order: `setup`, `steps`, `expect`, then `cleanup` dispatched by the verdict. Each phase numbers its steps from zero.
+5. **Release.** The lease terminates the app and returns the device to the pool.
+6. **Result write.** The `RunResult` and evidence are written under `<run>/<NN-slug>/`.
+
+## Step loop
+
+A step has exactly one action. `wait` and `assert` are steps too. The loop runs these in order for an action step.
+
+1. Check the cancel flag and the `--step` gate at the step boundary.
+2. Clear a screen the pre-step read shows blocked (interrupts, entry alert).
+3. Act through the action handler (`bajutsu/common/orchestrator/actions/handlers/`).
+4. Wait for the screen to settle.
+5. Capture evidence by `capturePolicy`, step `capture`, and `defaults.capture`.
+6. Record a `StepOutcome`.
+
+Exact rules:
+
+- **Stop at the first failure.** `exec_steps` returns on the first failing step. The phase ends. A failed `setup` skips `steps`. A failed `steps` skips `expect`.
+- **Cleanup runs after the verdict.** Rules run in declaration order. A rule's `on` is `always`, `success`, or `failure`. A failing rule does not stop the phase. Its reason becomes the failure of a passing run and is appended to an existing failure.
+- **Conditions poll to a deadline.** Waits and asserts use `deadline_ticks` (monotonic deadline, capped backoff). The only fixed pause is the `sleep` step.
+- **Retry after a guard clears a blocker.** At most one tip retry and one alert retry per step. Neither runs for `parallel` or `websocket`, which would resend.
+- **Interrupt entries are bounded.** The same interrupt entry fires at most 3 times in a row within one step, then goes inert.
+- **TipKit dismissals are bounded** at 2 per step inside a wait.
+- **The `expect` phase retries once.** If `expect` fails and the alert guard is on, one recovery pass clears a blocking prompt, and `expect` is re-evaluated once.
+- **Cancel.** A cancel request raises `RunCancelled` at a step boundary or inside a poll. The scenario fails with `failure: "cancelled"`.
+- **`--step` gate.** A scenario that was hand-driven under `--step` gets `failure: "interactive: <action>"` even if all assertions passed.
+
+## Crash recovery
+
+A `BackendCrashError` is infrastructure, not a verdict. `run_one` catches it and re-runs the whole scenario on a fresh lease. A selector error, a refused action, or a failed assertion is never retried this way.
+
+| Knob | Env var | Default | Meaning |
+|---|---|---|---|
+| `crash_retries` | `BAJUTSU_CRASH_RETRIES` | 1 | Re-runs after a crash. Total attempts are retries plus 1. 0 disables recovery. An invalid value reads as the default. |
+| `crash_recovery_budget` | `BAJUTSU_CRASH_RECOVERY_BUDGET` | unbounded | Seconds one scenario may spend respawning, counted from its first crash. Zero, negative, or invalid reads as unbounded. |
+| `run_crash_recovery_budget` | `BAJUTSU_RUN_CRASH_RECOVERY_BUDGET` | unbounded | Cumulative recovery seconds across one `run_all` call. |
+
+- The first respawn is never blocked by a budget.
+- Attempt 2 and later force `reinstall: erase` unless the scenario's merged `reinstall` is `overwrite`, the run passed `--no-erase`, or the route cannot erase.
+- When recovery is abandoned for the run, later scenarios fail fast with `backend crash recovery skipped: <cause>, so this scenario was never leased`.
+- `CrashRecoveryBudget` (`bajutsu/common/runner/recovery/crash_recovery_budget.py`) holds the count and deadline decision. The conformance harness shares it.
+
+## What is injected
+
+| Seam | Type | Real | Test |
+|---|---|---|---|
+| Time | `Clock` (`now`, `sleep`) in `orchestrator/types/clock.py` | `RealClock` (`time.monotonic`) | A fake clock so waits need no real sleep. |
+| Wall clock | `wall_clock` argument to `run_scenario` | `time.time` | Read once, beside `clock.now()`. Decisions never read it. |
+| Evidence | `EvidenceSink` in `common/evidence/core/evidence_sink.py` | `FileSink` | `NullSink` when none is passed. |
+| Driver | `Lease.driver` | Backend driver | `FakeDriver`. |
+| Cancel | `CancelSource` in `common/cancellation.py` | Run's SIGTERM handler | `not_cancelled`. |
+| Device lease | `LeaseFn` | `device_pool` | A stub lease. |
+
+`Clock` is wrapped by `PumpingClock`, which keeps browser events flowing during every pause.
+
+## Result types
+
+`RunResult` (`bajutsu/common/orchestrator/types/run_result.py`) is one scenario's verdict.
+
+| Field | Meaning |
+|---|---|
+| `scenario`, `ok` | Name and verdict. `ok` is true when `failure` is `None`. |
+| `failure` | First failure reason, or `None`. Prefixes: `setup:`, `expect:`, `unsupported:`, `control channel:`. `cancelled` for a cancel. |
+| `steps`, `before_outcomes`, `after_outcomes` | `StepOutcome` lists for the scenario steps, `setup`, and `cleanup`. |
+| `expect_results` | `AssertionResult` list from the scenario-level `expect`. |
+| `after_verdict` | `success` or `failure`, the verdict `cleanup` dispatched on. Empty with no `cleanup`. |
+| `artifacts` | Scenario-level evidence (the screen recording). |
+| `backend`, `engine`, `device`, `device_name`, `device_runtime`, `coordinates` | Where it ran. Empty means not applicable. |
+| `sid`, `evidence_prefix` | Evidence directory slug (`NN-slug`) and matrix subtree. |
+| `duration_s`, `video_anchor_s`, `wall_offset_s` | Timing. Wall values derive from one anchor pair. |
+| `skipped_captures`, `ignored_settings`, `device_notes`, `channel_notes`, `channel_degraded` | Evidence-only disclosures. The verdict never reads them. |
+| `derived_secrets` | In-memory only. Never serialized. |
+
+`StepOutcome` (`bajutsu/common/orchestrator/types/step_outcome.py`) is one step.
+
+| Field | Meaning |
+|---|---|
+| `index`, `action`, `target` | Step number in its phase, action kind, declared target (empty when none). |
+| `ok`, `reason` | Verdict and failure text. |
+| `duration_s`, `started_at` | Seconds taken and wall start (epoch seconds). |
+| `assertion_results` | Results for an `assert` step. |
+| `artifacts` | Evidence written for the step. |
+| `alerts`, `actuations`, `dropped_actuations` | Prompts the guard cleared and what the driver did to the screen. |
+| `warnings`, `generated`, `system_alert`, `parallel_exchanges`, `while_runs`, `while_checks` | Action-specific evidence. |
+| `app_crashed`, `app_crash_artifacts` | Set when a driver confirmed an app crash. At most one outcome per scenario. |
+
+Only `ok`, `reason`, `assertion_results`, and the scenario-level `ok` and `failure` decide a verdict.
+
+## Report and exit
+
+- `_assemble_report` writes `scenario.yaml`, then `manifest.json`, `junit.xml`, and `report.html` through a sink that masks secret values. Layout and fields: [outputs](../reference/outputs.md).
+- `_finish` prints `PASS  <manifest>` or `FAIL  <manifest>`, then runs `--zip` and `--evidence-store`. These can warn but never change the verdict.
+- A failed `afterRun` hook leaves verdicts alone but exits 2.
+- Exit codes: 0 all passed, 1 at least one failed, 2 a refusal or setup error.
+- A matrix run (`--browsers`, `runsOn` conditions) calls `run_all` once per pass and writes one report. Evidence lands under `<engine>/` or `run-NN/`. A matrix whose every record is not applicable exits 1 with `no run executed`.
