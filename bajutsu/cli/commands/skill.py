@@ -61,7 +61,8 @@ def install_bundle(dest: Path, *, force: bool = False) -> None:
     reason = protected_reason(dest)
     if reason is not None:
         raise ProtectedDestinationError(reason)
-    if dest.exists():
+    # `exists()` follows links, so a dangling one needs its own test to be replaceable.
+    if dest.exists() or dest.is_symlink():
         if not (force or (dest / MARKER).is_file()):
             raise FileExistsError(dest)
         if dest.is_dir() and not dest.is_symlink():

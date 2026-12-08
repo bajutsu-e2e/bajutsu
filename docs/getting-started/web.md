@@ -156,10 +156,10 @@ bajutsu skill install   # writes .claude/skills/bajutsu-scenario-author/
 ```
 
 Then ask Claude Code, in that repository, to draft Bajutsu scenarios for the app. The skill reads
-each `data-testid` attribute in the app's source.
-The skill drafts the target entry and the scenarios from those identifiers alone.
-A goal may need an element with no identifier. The skill then reports the `data-testid` to add,
-rather than guessing a fragile selector. The skill then checks the draft with four device-free commands:
+each `data-testid` attribute in the app's source. It drafts from those identifiers alone.
+The draft holds the target entry and the scenarios. A goal may need an element with no identifier.
+The skill then reports the `data-testid` to add, rather than guessing a fragile selector. After drafting, it
+checks the draft with four device-free commands:
 
 1. `lint`
 2. `audit`

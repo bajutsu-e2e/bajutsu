@@ -18,6 +18,7 @@ from bajutsu.cli._shared import (
     _first_run_or_exit,
     _load_device_worker_or_exit,
     _load_effective,
+    _reject_url_udid,
     _with_worker_device,
     _worker_backends,
 )
@@ -461,7 +462,11 @@ def doctor(
     # The device comes through the target's provider, as in `run`: the `--udid` pool, or the grid
     # an `appium` environment names (BE-0452). The capability-only mode never acquires one: a
     # `leased` provider would borrow a device the mode does not use, so the raw spec stands in.
-    if not capabilities_only:
+    # That spec still reaches `capabilities_for_run`, where a URL would narrow the capability set,
+    # so the retired URL form is refused here too.
+    if capabilities_only:
+        _reject_url_udid(udid)
+    else:
         udid = _device_udid_or_exit(eff, udid)
     try:
         actuator = select_actuator(backends)

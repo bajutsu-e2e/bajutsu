@@ -56,9 +56,8 @@ Claude を使わない側のすべては、設定ゼロで動きます。資格�
 
 `skill install` はファイルをコピーするだけなので、Claude-free の列に入ります。インストールされた
 スキルがシナリオを下書きする場所は、`bajutsu` ではなく外部のコーディングエージェントである Claude Code です。
-その下書きの作業は、ほかの利用者と同じように Claude-free のコマンド `lint`、`audit`、
-`trace --explain`、`doctor` を呼びます。下書きの作業は `bajutsu` のコード経路ではないため、
-表に独自の行を持ちません。
+スキルは、利用者と同じように Claude-free のコマンド `lint`、`audit`、`trace --explain`、
+`doctor` を呼びます。この下書きは `bajutsu` のコード経路ではないため、表に独自の行を持ちません。
 
 分類はコマンド名ではなく経路の粒度で行います。`triage` は Claude を使わず、`--ai` フラグ一つで
 Claude の経路に切り替わります。

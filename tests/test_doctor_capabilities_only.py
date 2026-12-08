@@ -110,3 +110,12 @@ def test_a_backend_foreign_to_the_target_exits_2_with_no_device(
         ],
     )
     assert r.exit_code == 2, r.stdout
+
+
+def test_a_url_udid_is_refused_as_every_other_command_refuses_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _no_device(monkeypatch)
+    code, out = _invoke(tmp_path, "    - tap: { id: ok }\n", "--udid", "https://grid:4723")
+    assert code == 2, out
+    assert "no longer takes a URL" in out

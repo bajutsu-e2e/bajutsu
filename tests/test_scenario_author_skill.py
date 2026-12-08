@@ -170,3 +170,13 @@ def test_a_sibling_of_the_current_directory_is_still_replaceable(project: Path) 
 def test_skill_lands_in_the_claude_free_help_panel() -> None:
     panels = {group.name: group.rich_help_panel for group in app.registered_groups}
     assert panels["skill"] == "Claude-free (zero-config)"
+
+
+def test_a_dangling_symlink_destination_is_replaceable_with_force(tmp_path: Path) -> None:
+    dest = tmp_path / "skill"
+    dest.symlink_to(tmp_path / "gone")
+    assert runner.invoke(app, ["skill", "install", "--dest", str(dest)]).exit_code == 1
+    r = runner.invoke(app, ["skill", "install", "--dest", str(dest), "--force"])
+    assert r.exit_code == 0, r.stdout
+    assert not dest.is_symlink()
+    assert (dest / "SKILL.md").is_file()
