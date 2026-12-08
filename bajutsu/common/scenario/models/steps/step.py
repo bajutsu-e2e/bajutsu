@@ -77,6 +77,7 @@ if TYPE_CHECKING:
     from .if_ import If
     from .parallel import Parallel
     from .web import Web
+    from .while_ import While
 
 
 # `name` becomes a filesystem path segment twice over — the run's step_id
@@ -175,6 +176,8 @@ class Step(_Model):
     manual: Manual | None = None
     if_: If | None = Field(default=None, alias="if")
     for_each: ForEach | None = Field(default=None, alias="forEach")
+    # A bounded loop (BE-0566): `maxIterations` is mandatory, so the worst case is in the diff.
+    while_: While | None = Field(default=None, alias="while")
     group: Group | None = None
     # `http` steps released together (BE-0522).
     parallel: Parallel | None = None

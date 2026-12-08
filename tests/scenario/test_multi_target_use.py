@@ -149,7 +149,18 @@ steps:
 """
 )
 
+LOOPY = load_component(
+    """
+steps:
+  - while:
+      condition: { exists: { id: more } }
+      maxIterations: 3
+      steps: [{ use: { component: sign-in, with: { email: a@b.com } } }]
+"""
+)
+
 TABLE: dict[str, Component] = {
+    "loopy": LOOPY,
     "sign-in": SIGN_IN,
     "sign-in-on-web": SIGN_IN_ON_WEB,
     "cross-target": CROSS_TARGET,
@@ -269,6 +280,14 @@ def test_the_stamp_descends_into_if_and_for_each_and_stops_at_web() -> None:
     # The `web:` wrapper itself is stamped; the steps inside it keep omitting `target`.
     assert web_step.target == "app" and web_step.web is not None
     assert _targets(web_step.web.steps) == [None]
+
+
+def test_the_stamp_and_expansion_descend_into_a_while_body() -> None:
+    s = _expanded(targets=TWO, steps=[_use("loopy", target="app")])
+    (loop,) = s.steps
+    assert loop.target == "app" and loop.while_ is not None
+    assert all(st.use is None for st in loop.while_.steps)
+    assert _targets(loop.while_.steps) == ["app", "app"]
 
 
 def test_the_stamp_passes_through_a_nested_use() -> None:

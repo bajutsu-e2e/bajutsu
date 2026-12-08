@@ -227,6 +227,12 @@ label の対応表にない言語でも、何をなぜ押したかがわかり�
 ほかのステップでは空です。
 `schemaVersion` 21 より前に記録された run には存在しません。
 
+**`steps[].while_runs` と `steps[].while_checks`**：`while` ステップ
+（[BE-0566](../../roadmaps/BE-0566-bounded-while-step/BE-0566-bounded-while-step-ja.md)）の証跡です。
+`while_runs` は本体を実行した回数、`while_checks` はすべての条件確認の結果を順に持ちます。
+記録は証跡であり、`ok` を変えません。ほかのステップでは、`while_runs` は null、`while_checks` は空です。
+`schemaVersion` 28 より前に記録された run には存在しません。
+
 **`evidence_prefix`**：マトリックス実行の各パスが、このシナリオのエビデンスを書いた run ディレクトリ内の
 サブツリー（`<engine>` か `run-NN`）です。run ディレクトリ直下の場合は空です。`schemaVersion` 24 より前に
 記録された run には存在しません。

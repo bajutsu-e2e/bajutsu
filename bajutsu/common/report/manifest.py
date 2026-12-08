@@ -144,7 +144,10 @@ def _run_backend(results: list[RunResult]) -> str:
 # v27 (BE-0462): an actuation may carry "delivery" — whether its touch reached the app, from the iOS
 #   Simulator's log — and an alert record "unconfirmed", when every touch made for it was dropped.
 #   Absent on every older run, which a reader treats as unchecked.
-SCHEMA_VERSION = 27
+# v28 (BE-0566): a `while` step carries "while_runs" — how many times its body ran — and
+# "while_checks", the result of every condition check in order. Evidence only. Absent on older runs
+# and null / empty on every other step, which a reader treats as none.
+SCHEMA_VERSION = 28
 
 REDACTION_RULES_KEY = "redactionRules"
 

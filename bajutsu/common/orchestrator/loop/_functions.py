@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
 import time
 from collections.abc import Callable, Mapping, Sequence
@@ -99,6 +100,7 @@ from bajutsu.common.scenario import (
     RenderSettle,
     Scenario,
     Step,
+    While,
     interp,
 )
 from bajutsu.common.scenario.models.actions import Otp, Totp
@@ -1712,6 +1714,31 @@ def _sweep_notification_banner(
     return _clear_notification_banner(driver, clock)
 
 
+def _condition_holds(
+    driver: base.Driver,
+    condition: Assertion,
+    network: NetworkSource,
+    bindings: dict[str, str],
+    scope: VarScope | None,
+    label: str,
+) -> tuple[bool | None, str]:
+    """One fresh read of the screen against *condition*: (holds, "") or (None, why it cannot run).
+
+    The single read `if` and `while` share (BE-0566). An ambiguous selector in a value or label
+    condition does not raise here: it evaluates to false, so a `while` ends the way an `if` takes
+    its `else`.
+    """
+    interp_condition = _interp_asserts([condition], bindings)[0]
+    elements = driver.query()
+    ctx = _with_attributes(EvalContext(vars=scope), driver, [interp_condition])
+    try:
+        raise_on_invalid_css(ctx)
+    except base.SelectorError as e:
+        return None, f"{label}: {e}"
+    results = assertions.evaluate(elements, [interp_condition], network(), ctx=ctx)
+    return assertions.passed(results), ""
+
+
 def _run_if(
     driver: base.Driver,
     if_block: If,
@@ -1721,19 +1748,55 @@ def _run_if(
     scope: VarScope | None = None,
 ) -> tuple[bool, str]:
     """Evaluate the condition (with interpolation) and run the matching branch."""
-    interp_condition = _interp_asserts([if_block.condition], bindings)[0]
-    elements = driver.query()
-    ctx = _with_attributes(EvalContext(vars=scope), driver, [interp_condition])
-    try:
-        raise_on_invalid_css(ctx)
-    except base.SelectorError as e:
-        return False, f"if condition: {e}"
-    results = assertions.evaluate(elements, [interp_condition], network(), ctx=ctx)
-    branch = if_block.then if assertions.passed(results) else (if_block.else_ or [])
+    holds, error = _condition_holds(
+        driver, if_block.condition, network, bindings, scope, "if condition"
+    )
+    if holds is None:
+        return False, error
+    branch = if_block.then if holds else (if_block.else_ or [])
     if not branch:
         return True, ""
     failure = exec_steps(branch, driver)
     return (True, "") if failure is None else (False, failure)
+
+
+def _run_while(
+    driver: base.Driver,
+    loop: While,
+    network: NetworkSource,
+    bindings: dict[str, str],
+    exec_steps: _ExecSteps,
+    scope: VarScope | None,
+    checks: list[bool],
+) -> tuple[bool, str, int]:
+    """Repeat the body while the condition holds, at most `maxIterations` times (BE-0566).
+
+    The condition is read before every run and once more after the last allowed one, so a loop
+    that is still true at the bound fails instead of passing. *checks* receives every read's
+    result in order, so the manifest records what each check saw. Returns (ok, reason, body runs).
+    """
+    runs = 0
+    while True:
+        holds, error = _condition_holds(
+            driver, loop.condition, network, bindings, scope, "while condition"
+        )
+        if holds is None:
+            return False, error, runs
+        checks.append(holds)
+        if not holds:
+            return True, "", runs
+        if runs >= loop.max_iterations:
+            shown = json.dumps(loop.condition.model_dump(by_alias=True, exclude_none=True))
+            return (
+                False,
+                f"while: condition {shown} still held after {runs} runs "
+                f"(maxIterations: {loop.max_iterations})",
+                runs,
+            )
+        runs += 1
+        failure = exec_steps(loop.steps, driver)
+        if failure is not None:
+            return False, failure, runs
 
 
 def _run_for_each(

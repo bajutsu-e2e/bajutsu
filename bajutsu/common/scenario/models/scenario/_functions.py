@@ -23,6 +23,8 @@ def _iter_steps(steps: list[Step]) -> Iterator[Step]:
                 yield from _iter_steps(step.if_.else_)
         elif step.for_each is not None:
             yield from _iter_steps(step.for_each.steps)
+        elif step.while_ is not None:
+            yield from _iter_steps(step.while_.steps)
         elif step.web is not None:
             yield from _iter_steps(step.web.steps)
         elif step.app is not None:

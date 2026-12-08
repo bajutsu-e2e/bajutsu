@@ -59,6 +59,10 @@ class StepOutcome:
     # One record per request of a `parallel` step, in child order (BE-0522). Evidence only. Empty for
     # every other action, and for a `parallel` step that never saw all its requests finish.
     parallel_exchanges: list[ParallelExchange] = field(default_factory=list)
+    # A `while` step's evidence (BE-0566): how many times its body ran, and what each condition
+    # check saw, in order. None and empty on every other action. Evidence only.
+    while_runs: int | None = None
+    while_checks: list[bool] = field(default_factory=list)
     # Set by the step loop's reactive check when a driver positively confirmed the app under test had
     # crashed while settling this step (BE-0424). `pipeline.py` scans every phase's outcomes for it to
     # decide whether to write an `app-crash/` directory. At most one outcome per scenario carries it:

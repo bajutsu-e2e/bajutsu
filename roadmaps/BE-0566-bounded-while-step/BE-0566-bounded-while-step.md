@@ -7,8 +7,9 @@
 |---|---|
 | Proposal | [BE-0566](BE-0566-bounded-while-step.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0566") |
+| Implementing PR | [#2823](https://github.com/bajutsu-e2e/bajutsu/pull/2823) |
 | Topic | Scenario authoring features |
 <!-- /BE-METADATA -->
 
@@ -133,11 +134,16 @@ Four items stay out of scope:
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Grammar and model: the `While` production, `maxIterations`, validation, and body expansion.
-- [ ] Runner: the check-and-run cycle, the error at the bound, and per-check evidence.
-- [ ] Published schema and the DSL grammar and scenario references, with the `docs/ja/` mirrors.
-- [ ] Tests: zero runs, two kinds of exit, an exhausted bound, and load-time rejection.
-- [ ] Code generators: refuse the step with a `CodegenError`, as for `if` and `forEach`.
+- [x] Grammar and model: the `While` production, `maxIterations`, validation, and body expansion.
+- [x] Runner: the check-and-run cycle, the error at the bound, and per-check evidence.
+- [x] Published schema and the DSL grammar and scenario references, with the `docs/ja/` mirrors.
+- [x] Tests: zero runs, two kinds of exit, an exhausted bound, and load-time rejection.
+- [x] Code generators: refuse the step with a `CodegenError`, as for `if` and `forEach`.
+
+Log:
+
+- [#2823](https://github.com/bajutsu-e2e/bajutsu/pull/2823) — adds the `while` step: model, walkers, runner cycle, per-check evidence (manifest schema v28),
+  `CodegenError` refusal, tests, and the English and Japanese docs. Completes every unit.
 
 ## References
 

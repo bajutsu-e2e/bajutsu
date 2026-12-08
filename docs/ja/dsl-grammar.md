@@ -41,7 +41,7 @@ DSL は YAML ノードの木なので、文法は文字列ではなく **抽象�
 - `RequestMatch` は、`request` アサーション、`until: { request }` 待機、`Mock.match` の三箇所が共有します。
 - `Web`、`App`、`Group`、`Component` は、それぞれ新しい `Step` の列を内側に持ちます。`App` 自身のフィールドは素の `bundleId` 文字列であり `Selector` ではないので、`App` は、`Web` の `within` のような `Selector` への辺を持ちません。
 - `Component` へは `ScenarioFile` からも辺が伸びます。シナリオファイルが自分のコンポーネントをインラインで宣言できるためです（§6.2）。
-- 制御フローの 2 つのステップも、`Step` の列を内側に持ちます。`If` は `Assertion` の条件のもとに `then`/`else` を、`ForEach` は `Selector` のもとに `steps` を持ちます。
+- 制御フローの 3 つのステップも、`Step` の列を内側に持ちます。`If` は `Assertion` の条件のもとに `then`/`else` を、`While` は `Assertion` の条件のもとに `steps` を、`ForEach` は `Selector` のもとに `steps` を持ちます。
 
 図は 2 種類の要素を省略しています。1 つめは、スカラのみを持ち共有の非終端を参照しないアクションです（`relaunch`、`setLocation`、`push`、`http`、`setClipboard`、`foreground`、その他デバイス / ステータスバー系のステップ）。2 つめは、ペイロードが単純なパスだけの `golden` アサーションです。
 
@@ -73,6 +73,7 @@ graph LR
   ST -->|capture| CT["CaptureToken"]
   ST -->|if| IF["If"]
   ST -->|forEach| FE["ForEach"]
+  ST -->|while| WH["While"]
   ST -->|setMocks| MK
   CMP -->|steps| ST
   GRP -->|steps| ST
@@ -86,6 +87,8 @@ graph LR
   IF -->|"then·else"| ST
   FE -->|sel| SEL
   FE -->|steps| ST
+  WH -->|condition| AS
+  WH -->|steps| ST
 
   SEL -->|within| SEL
   WT -->|"for · until:gone"| SEL
@@ -309,6 +312,7 @@ Action    ::=
   | { parallel:    <Parallel> }                                         # 同時に送る `http` ステップ（BE-0522）
   | { if:          <If> }                                               # 条件分岐（capture/extract 不可）
   | { forEach:     <ForEach> }                                          # ループ（capture/extract 不可）
+  | { while:       <While> }                                            # 上限付きループ（capture/extract 不可、BE-0566）
   | { web:         <Web> }                                              # WebView の DOM コンテキストに入る（BE-0037。capture/extract 不可）
   | { app:         <App> }                                              # テスト対象アプリが起動していないアプリを起動してUIを操作する（iOS/XCUITest と Android/adb。capture/extract 不可）
   | { manual:      { label: string, bypass?: string } }                # `record` 中に記録される人による操作の引き取り（BE-0185）。決定的な等価物がないため、`bypass` を配線しない限り実行時に明示的に失敗する
@@ -316,6 +320,7 @@ Action    ::=
 Group ::= { name: string, steps: list(<Step>) }   # どちらも必須、空を許さない。コンパイル時マクロで、runの前に消える（§6.2）
 If ::= { condition: <Assertion>, then: list(<Step>), else?: list(<Step>) }
 ForEach ::= { sel: <Selector>, as: string, steps: list(<Step>) }
+While ::= { condition: <Assertion>, maxIterations: integer, steps: list(<Step>) }   # maxIterations は必須で 1〜100、steps は空不可（BE-0566）
 MultipartPart ::= { name: string, value?: string, file?: string, filename?: string, contentType?: string }   # value と file のどちらか一方だけ。filename は file パートだけ（BE-0535）
 Parallel ::= { steps: list(<Step>), statusCounts?: map(integer, integer) }   # `http` ステップ 2〜32 個。statusCounts の合計はその個数（BE-0522）
 Web ::= { within: <Selector>, steps: list(<Step>) }
@@ -558,8 +563,8 @@ MockResponse ::= { status?: integer, headers?: map(string,string), body?: string
 | `Scenario.primaryTarget` | 省略するか、`targets` の最初の名前（最初のグループの最初のメンバー）と一致。`targets` が空なら**拒否**（BE-0436） | `scenario/models/scenario/_targets.py` |
 | `Scenario.installs` | 各エントリは宣言済みのターゲットで、重複不可。プライマリを含まない、2つ以上のメンバーを持つグループは、自分のメンバーを**1つ以上**書く（BE-0447） | `scenario/models/scenario/_targets.py` |
 | `installApp` | `from` は、ステップのデバイスを持つグループの**後から入るメンバー**（プライマリでも `installs` 記載でもない、2つ以上のメンバーを持つグループのメンバー）を指す。トップレベルの `installApp` は1つのメンバーにつき**1つまで**。`web:` / `app:` の中では**拒否**。シナリオが `setPrimaryTarget` を含むとき、デバイスを明示しない `interrupts` の復旧ステップでも**拒否**（BE-0447） | `scenario/models/scenario/_targets.py` |
-| `setPrimaryTarget` | `target` は宣言済みのターゲットを指す。**トップレベルの `steps` だけ**に書ける。`if`、`forEach`、ターゲットグループ、`web:`、`app:`、`interrupts` エントリ、`setup`、`cleanup` の中では拒否。コンポーネント内のものは、呼び出す `use:` / `group:` がトップレベルにあれば有効で、展開は呼び出し側の `target` をこのステップに刻まない（BE-0447） | `scenario/models/scenario/_targets.py`、`scenario/expand.py` |
-| `Step.target` / `Assertion.target`（`expect` のみ） | `len(target_names) ≤ 1` なら省略可、または宣言済みの1つと一致。`len(target_names) ≥ 2` で `primaryTarget` が未設定なら**必須**（`if`/`forEach`/`web` ラッパーも含み、末端のアクションだけではない）で、宣言済みターゲットの1つを名指し。`len(target_names) ≥ 2` で `primaryTarget` を設定していれば**省略可**で、省略したものは入れ子の深さによらず主ターゲットに対して走る（BE-0436）。この主ターゲットは現在のプライマリで、`setPrimaryTarget` ステップが移す（BE-0447）。`web` ブロック内に入れ子になったステップと、インラインの `assert:` リスト・`if` の `condition`・`interrupts` エントリの `condition` を通して届く `Assertion` では**拒否**（BE-0428） | `scenario/models/scenario/_targets.py` |
+| `setPrimaryTarget` | `target` は宣言済みのターゲットを指す。**トップレベルの `steps` だけ**に書ける。`if`、`forEach`、`while`、ターゲットグループ、`web:`、`app:`、`interrupts` エントリ、`setup`、`cleanup` の中では拒否。コンポーネント内のものは、呼び出す `use:` / `group:` がトップレベルにあれば有効で、展開は呼び出し側の `target` をこのステップに刻まない（BE-0447） | `scenario/models/scenario/_targets.py`、`scenario/expand.py` |
+| `Step.target` / `Assertion.target`（`expect` のみ） | `len(target_names) ≤ 1` なら省略可、または宣言済みの1つと一致。`len(target_names) ≥ 2` で `primaryTarget` が未設定なら**必須**（`if`/`forEach`/`while`/`web` ラッパーも含み、末端のアクションだけではない）で、宣言済みターゲットの1つを名指し。`len(target_names) ≥ 2` で `primaryTarget` を設定していれば**省略可**で、省略したものは入れ子の深さによらず主ターゲットに対して走る（BE-0436）。この主ターゲットは現在のプライマリで、`setPrimaryTarget` ステップが移す（BE-0447）。`web` ブロック内に入れ子になったステップと、インラインの `assert:` リスト・`if` と `while` の `condition`・`interrupts` エントリの `condition` を通して届く `Assertion` では**拒否**（BE-0428） | `scenario/models/scenario/_targets.py` |
 | `use:` / `group:` ステップの `Step.target` | `len(target_names)` によらず、`primaryTarget` がなくても**省略可**で、ステップ自身は解決しない。指定した値は宣言済みターゲットを名指しする。展開は、呼び出しが生むステップのうち `target` を省略したものへその値を刻印し、異なるターゲットを名指しするステップを拒否する（BE-0446） | `scenario/models/scenario/_targets.py`、`scenario/expand.py` |
 | `Interrupt.target` と、`interrupts` エントリの `steps` にある `Step.target` | `primaryTarget` の有無にかかわらず、`len(target_names)` にかかわらず**省略可**。エントリの `target` を省略するとプライマリターゲットを監視し、リカバリ用ステップの `target` を省略するとエントリ自身のターゲットで実行する(ただし、`target` を指定した `if`/`forEach` ステップの内側では、そのステップのターゲットで実行する)。指定した値は、宣言済みターゲットの名指しについて上の `Step.target` の規則に従う（BE-0438） | `scenario/models/scenario/_targets.py` |
 | `targets.<name>.hooks.interrupts` の `Interrupt.target` と、その `steps` にある `Step.target` | **拒否**。エントリは、その config ブロックが設定するターゲットにすでに属している（BE-0438） | `config/schema/target_config.py` |
@@ -658,9 +663,9 @@ scenarios:
 
 `ComponentResolver`（`scenario/load_expanded.py`）は、`resolve` を束ねる唯一の場所です。束ねる対象は、ファイルの `components:` と config ディレクトリと基準ディレクトリです。おかげで `run` とデバイス不要のリーダーは、同じファイルを同一に展開します。
 
-展開は `if` / `else` の分岐、`forEach` の本体、`web:` / `app:` ブロックにも降ります。そのため run が通らない分岐の `use` も展開され、壊れていればロードが失敗します。展開は純粋でコンパイル時に行われるため、**`use` は run に残らず**、決定性に影響しません。
+展開は `if` / `else` の分岐、`forEach` の本体、`while` の本体、`web:` / `app:` ブロックにも降ります。そのため run が通らない分岐の `use` も展開され、壊れていればロードが失敗します。展開は純粋でコンパイル時に行われるため、**`use` は run に残らず**、決定性に影響しません。
 
-`use` ステップが取れる修飾子は `target` だけです。展開がステップ全体を置き換えるので、`capture` / `extract` / `name` / `from` を併記した `use` ステップはローダーが拒否します。警告なしに捨てると、これらのフィールドが効いていないことに作成者が気付けないからです。`target` については、展開が捨てずに引き継ぎます（BE-0446）。展開は、生じたステップのうち `target` を省略したものへ値を刻印します。刻印は `if` / `forEach` の本体と入れ子の `use` 呼び出しへ降り、`web:` / `app:` ブロックで止まります。同じターゲットを名指しするステップは受け入れ、異なるターゲットを名指しするステップはロードを失敗させます。エラーメッセージにはコンポーネントの連鎖が入ります。
+`use` ステップが取れる修飾子は `target` だけです。展開がステップ全体を置き換えるので、`capture` / `extract` / `name` / `from` を併記した `use` ステップはローダーが拒否します。警告なしに捨てると、これらのフィールドが効いていないことに作成者が気付けないからです。`target` については、展開が捨てずに引き継ぎます（BE-0446）。展開は、生じたステップのうち `target` を省略したものへ値を刻印します。刻印は `if` / `forEach` / `while` の本体と入れ子の `use` 呼び出しへ降り、`web:` / `app:` ブロックで止まります。同じターゲットを名指しするステップは受け入れ、異なるターゲットを名指しするステップはロードを失敗させます。エラーメッセージにはコンポーネントの連鎖が入ります。
 
 **`group` は `use` の身近な兄弟です。** `Group` は `name` と `steps` だけを持ち、params と
 別ファイルのどちらも持ちません。`expand_components` の同じ `expand()` 再帰が、`group` ステップを
@@ -669,7 +674,7 @@ scenarios:
 1つにまとめて折りたためます（[reporting.md](../reporting.md#reporthtml)）。`expand()` は、すでに別の
 `group` の中にいる状態で `group` に出会うとエラーを送出します。これは、内側の `group` が直接
 書かれた場合も、`use` の呼び出しを経由して届いた場合も同じです。`Scenario` レベルのバリデータも、
-別の `group` の `steps` の中や、`if` / `forEach` / `web` / `app` ステップの入れ子の `steps` の中に
+別の `group` の `steps` の中や、`if` / `forEach` / `while` / `web` / `app` ステップの入れ子の `steps` の中に
 直接書かれた `group` を、ロード時に拒否します。コンポーネントがそれらの本体へ持ち込んだ `group` も、
 `expand()` が拒否します。`group` ステップ自身の `target` は、上の `use` の規則に従います。
 

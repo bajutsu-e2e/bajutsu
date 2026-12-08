@@ -112,6 +112,8 @@ def _interrupt_assertions(entry: Interrupt) -> list[Assertion]:
         conditions.extend(step.assert_ or [])
         if step.if_ is not None:
             conditions.append(step.if_.condition)
+        if step.while_ is not None:
+            conditions.append(step.while_.condition)
     return conditions
 
 
