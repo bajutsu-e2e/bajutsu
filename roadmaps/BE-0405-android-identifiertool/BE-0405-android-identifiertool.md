@@ -185,10 +185,10 @@ They cover:
 - IdentifierTool ships no clipboard or network-capture code
 - a consumer wanting those still adds `BajutsuAndroid` separately
 
-Two other docs gain the same cross-reference: [`docs/architecture.md`](../../docs/architecture.md)
-and [`docs/drivers.md`](../../docs/drivers.md). Each already mentions the showcase's
+Two other docs gain the same cross-reference: [`docs/architecture.md`](../../docs/internals/architecture.md)
+and [`docs/drivers.md`](../../docs/internals/drivers.md). Each already mentions the showcase's
 `Accessibility.kt` files. Each gains a mention of IdentifierTool next to it. A third turns up during
-implementation: [`docs/developer-guide.md`](../../docs/developer-guide.md). Its top-level directory
+implementation: [`docs/developer-guide.md`](../../docs/internals/architecture.md). Its top-level directory
 table already lists `BajutsuAndroid/`, and IdentifierTool joins it there too.
 
 A reader following the adb id convention then also reaches the library. Today that reader reaches
@@ -274,4 +274,4 @@ Log:
 - [`demos/showcase/android/compose/src/main/java/com/bajutsu/showcase/compose/Accessibility.kt`](../../demos/showcase/android/compose/src/main/java/com/bajutsu/showcase/compose/Accessibility.kt)
 - [`demos/showcase/android/views/src/main/java/com/bajutsu/showcase/views/Accessibility.kt`](../../demos/showcase/android/views/src/main/java/com/bajutsu/showcase/views/Accessibility.kt)
 - [`demos/showcase/ios/swiftui/Sources/AccessibilityID.swift`](../../demos/showcase/ios/swiftui/Sources/AccessibilityID.swift)
-- [`docs/drivers.md`](../../docs/drivers.md#adb-android)
+- [`docs/drivers.md`](../../docs/internals/drivers.md#adb-android)

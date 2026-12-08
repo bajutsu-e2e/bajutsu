@@ -1,5 +1,3 @@
-**English** · [日本語](README.ja.md)
-
 # BajutsuAndroidUIAutomatorServer — resident UI Automator server
 
 BajutsuAndroidUIAutomatorServer is a self-contained UI Automator instrumentation. bajutsu installs it
@@ -123,10 +121,10 @@ targets:
 ```
 
 The server and your Bajutsu must speak the same
-[protocol number](../docs/drivers.md#runner-protocol-number). On a mismatch the run stops. Each
+[protocol number](../docs/internals/drivers.md). On a mismatch the run stops. Each
 release's notes state the protocol number of both runners. Pick a release whose number matches, or
 update Bajutsu. The
-[configuration reference](../docs/configuration.md#prebuilt-android-runner) describes `apkDir` in
+[configuration reference](../docs/reference/config.md) describes `apkDir` in
 full.
 
 ## Measuring a slow read

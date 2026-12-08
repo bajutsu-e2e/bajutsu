@@ -189,7 +189,7 @@ admin がいないサーバーと同じくらい直しにくいからです。�
 `print` の呼び出しはそのまま残します。それらが動く時点では、何も構成されていません。store もデータ
 ベースも無い、まったく壊れたデプロイが起動したときに、何かを見る手段は、依然としてそれしかありません。
 
-[`docs/self-hosting.md`](../../docs/self-hosting.md)は、`"server.startup_warning"` と `"oauth.denied"`
+[`docs/self-hosting.md`](../../docs/guides/self-hosting/server.md)は、`"server.startup_warning"` と `"oauth.denied"`
 の両方を、admin Team の移行手順の近くでも名前で挙げます。*運用ログ* 節の event 一覧に挙げるだけでは
 ありません。移行手順を読む運用者が、「ログの最初の数行を読んでください」だけでなく、alert を組める
 経路も見られるようにするためです。
@@ -296,7 +296,7 @@ login-CSRF 攻撃の兆候として監視する価値があります。ただし
 #### 成功したサインインの `"oauth.login"` 記録
 
 サインインが成功するたびに、`oauth_callback` は `oplog.log_event`
-（[`bajutsu/serve/oplog.py`](../../bajutsu/serve/oplog.py)）を通じて記録します。すでに予約済みの
+（[`bajutsu/serve/oplog.py`](../../bajutsu/serve/oplog)）を通じて記録します。すでに予約済みの
 `"oauth.login"` イベントを使い、login 自体を `actor` の correlation フィールドに入れます。素の logging
 呼び出しではありません。この記録は、serve の他のあらゆる運用上重要な記録と同じ、登録されたイベント名、
 redaction、correlation のフィールドを持ちます。`event` で絞り込む運用者の alert からも、実際に見えます。
@@ -420,7 +420,7 @@ BE-0313 自身の記述は、`orgs:` ブロックを宣言すると `default` or
 なる」と述べています。そこへ落ちるはずだった login が、配置が計算される前にすべて拒否されるためです。
 この項目は、その記述を無条件には成り立たなくします。迂回した admin は、他のどの org にも自分の login が
 一致しないからこそ、`default` に到達します。`default` 自体は、他のどの org にも属さない
-[target](../../docs/ja/glossary.md#target-app-device)以上の特別な扱いを持ちません。admin の
+[target](../../docs/reference/glossary.md)以上の特別な扱いを持ちません。admin の
 `_ADMIN_PATHS` による強制は、すでに org を問わずインスタンス全体に及んでいます（BE-0313「admin は
 サーバー全体で1つの階層のまま」）。そのため、この配置は、BE-0313 がすでにサーバー全体のものとした
 admin ロール以上の何かを、迂回した admin に新たに与えるものではありません。
@@ -499,7 +499,7 @@ Team の迂回に頼るデプロイは、org を文字どおり `default` と名
 
 ### 下層の Team 取得は fail closed のままだが、サインインそのものを失う場合がある
 
-`_fetch_teams`（[`bajutsu/serve/server/oauth.py`](../../bajutsu/serve/server/oauth.py)）は、次の3つの
+`_fetch_teams`（[`bajutsu/serve/server/oauth.py`](../../bajutsu/serve/server/oauth)）は、次の3つの
 いずれに対しても、すでに空の Team 一覧へ fail closed します。
 
 - 非200応答
@@ -689,17 +689,17 @@ login（最後のものは、
   `role_for` のロール判定であり、この項目がどちらにも変更を加えます。
 - [`bajutsu/serve/orgs.py`](../../bajutsu/serve/orgs.py)。`identity_matches_org` と
   `org_for_identity` であり、admin Team の迂回はこれらと並んで動きます。
-- [`bajutsu/serve/server/oauth.py`](../../bajutsu/serve/server/oauth.py)。`_fetch_orgs` と
+- [`bajutsu/serve/server/oauth.py`](../../bajutsu/serve/server/oauth)。`_fetch_orgs` と
   `_fetch_teams` であり、この項目はどちらの docstring も更新します。GitHub API 障害時に同じ
   fail closed の挙動が、迂回だけで許可される login にとってはサインインそのものを失わせるように
   なるためです。
-- [`bajutsu/serve/state.py`](../../bajutsu/serve/state.py)。`SessionManager` であり、この項目は
+- [`bajutsu/serve/state.py`](../../bajutsu/serve/state)。`SessionManager` であり、この項目は
   その `oauth_admin_team` フィールドを `oauth_admin_teams` に改名し、Team の tuple へ広げます。
   `ServeState` には、この項目が新しい `startup_warnings` フィールドを追加します。
-- [`bajutsu/serve/oplog.py`](../../bajutsu/serve/oplog.py)。`oplog.EVENTS` であり、この項目は
+- [`bajutsu/serve/oplog.py`](../../bajutsu/serve/oplog)。`oplog.EVENTS` であり、この項目は
   `"oauth.denied"` と `"server.startup_warning"` を追加します。
 - [`bajutsu/serve/__init__.py`](../../bajutsu/serve/__init__.py)。`_build_server_state` の4つの
   起動時チェックと、`serve()` が `_configure_oplog` の後にそれらを再発行する部分です。
-- [`docs/ja/self-hosting.md`](../../docs/ja/self-hosting.md)。self-hosting ガイドの GitHub OAuth の節
+- [`docs/ja/self-hosting.md`](../../docs/guides/self-hosting/server.md)。self-hosting ガイドの GitHub OAuth の節
   です。この項目が塞ぐ隙間は、この項目が取り除くまで、ここに「まず上記のサインインのゲートを
   通過する必要があります」として書かれていました。

@@ -306,18 +306,18 @@ TipKit は特定のベンダーのフレームワークです。その決定的�
 
 ## 参考
 
-- [`bajutsu/drivers/base.py`](../../bajutsu/drivers/base.py)：`Driver` インターフェースと、本提案の
+- [`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base)：`Driver` インターフェースと、本提案の
   `HANDLE_TIPKIT_TIP` が形を踏襲する `Capability` トークン(`HANDLE_SYSTEM_ALERT`、`PICKER_WHEEL`)。
-- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/drivers/xcuitest.py)：`dismiss_blocking_tip()` が追
+- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest)：`dismiss_blocking_tip()` が追
   加される XCUITest ドライバであり、`PopoverDismissRegion` という識別子が現れる唯一のファイル。
-- [`bajutsu/orchestrator/waits.py`](../../bajutsu/orchestrator/waits.py)：`_AlertGuardGate`。作業
+- [`bajutsu/orchestrator/waits.py`](../../bajutsu/common/orchestrator/waits)：`_AlertGuardGate`。作業
   単位 4 が当初手本にした待機中のガードの形と、閉じる操作の成功を `False` として報告させる
   `on_interrupt_poll` の契約。
-- [`bajutsu/orchestrator/loop.py`](../../bajutsu/orchestrator/loop.py)：両方のガード(作業単位 3・4)
+- [`bajutsu/orchestrator/loop.py`](../../bajutsu/common/orchestrator/loop)：両方のガード(作業単位 3・4)
   が入るステップループ。アラートガードが持つ既存のステップ末尾の閉じる操作と再試行の隣。
-- [`bajutsu/orchestrator/actions/handlers/gestures.py`](../../bajutsu/orchestrator/actions/handlers/gestures.py)：`_tap_with_recovery`。BE-0349 の tap 時点の回復であり、作業単位 3 がフックの置き場所として外れる
+- [`bajutsu/orchestrator/actions/handlers/gestures.py`](../../bajutsu/common/orchestrator/actions/handlers/gestures.py)：`_tap_with_recovery`。BE-0349 の tap 時点の回復であり、作業単位 3 がフックの置き場所として外れる
   と説明している対象。捕捉するのは `ElementNotTappable` だけで、tip に覆われた対象はツリーから消える。
-- [`bajutsu/drivers/playwright.py`](../../bajutsu/drivers/playwright.py)：`_on_dialog`。フレームワーク
+- [`bajutsu/drivers/playwright.py`](../../bajutsu/common/drivers/playwright)：`_on_dialog`。フレームワーク
   が所有するオーバーレイを、シナリオの設定や orchestrator ではなくドライバで処理する web バックエンド
   側の既存の前例。
 - [BE-0177](../BE-0177-run-behavior-target-config/BE-0177-run-behavior-target-config-ja.md) —

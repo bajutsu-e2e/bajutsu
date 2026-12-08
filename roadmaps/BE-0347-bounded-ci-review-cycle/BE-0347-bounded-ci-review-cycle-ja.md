@@ -119,7 +119,7 @@
   カルのセルフレビュー工程の両方が適用するレビュー契約。
 - [`.github/workflows/claude-review.yml`][claude-review.yml] ── この項目がトリガーを絞り込むCIワーク
   フロー。
-- [`docs/ai-development.md`](../../docs/ai-development.md#right-sizing-the-model-and-reasoning-effort-be-0103)
+- [`docs/ai-development.md`](../../docs/contributing/README.md)
   ── この項目のモデル選択が従うタスクと能力の対応表。
 - [BE-0203][] ── この項目のローカル工程が再利用するCIレビュアーの契約。
 - [BE-0343](../BE-0343-prose-companion-pr/BE-0343-prose-companion-pr-ja.md) ── 同じ契約が出す文章表現

@@ -79,6 +79,6 @@ BE-0143 後の `run.py` は、目指す形と制約の両方を示していま�
 
 ## 参考
 
-- [`bajutsu/cli/commands/crawl.py`](../../bajutsu/cli/commands/crawl.py)
+- `bajutsu/cli/commands/crawl.py`
 - [BE-0143](../BE-0143-run-command-decomposition/BE-0143-run-command-decomposition-ja.md) — 本項目が crawl に適用する、出荷済みの型
 - [BE-0134](../BE-0134-serve-cli-flag-mirror-drift/BE-0134-serve-cli-flag-mirror-drift-ja.md) — typer オプションシグネチャをインラインに保つ理由

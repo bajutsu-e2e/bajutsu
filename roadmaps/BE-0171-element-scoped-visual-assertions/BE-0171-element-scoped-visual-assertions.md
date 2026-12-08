@@ -62,7 +62,7 @@ expect:
       threshold: 0.1
 ```
 
-The selector is resolved with the existing unique-resolution rules ([DESIGN §5](../../DESIGN.md)).
+The selector is resolved with the existing unique-resolution rules ([DESIGN §5](../../docs/concepts.md)).
 **An ambiguous selector fails immediately** (prime directive 2), and the assertion never crops
 whatever matched first. The element's frame is read from the driver's element tree. The captured
 screenshot is cropped to that frame, and the crop is diffed against the baseline. The baseline is
@@ -156,5 +156,5 @@ directive 2.
 
 [BE-0029](../BE-0029-visual-regression-assertions/BE-0029-visual-regression-assertions.md),
 `bajutsu/visual.py`, `bajutsu/assertions.py`, `bajutsu/scenario/models/assertions.py`,
-`bajutsu/scenario/models/selector.py`, [DESIGN §6.4](../../DESIGN.md),
-[evidence.md](../../docs/evidence.md)
+`bajutsu/scenario/models/selector.py`, [DESIGN §6.4](../../docs/concepts.md),
+[evidence.md](../../docs/guides/evidence.md)

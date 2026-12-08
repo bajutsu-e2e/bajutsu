@@ -186,7 +186,7 @@ Log:
 
 - [`BajutsuKit/README.md`](../../BajutsuKit/README.md) — the in-app package this channel extends. Its
   Safety guidance becomes mandatory under this channel rather than advisory.
-- [`docs/evidence.md`](../../docs/evidence.md) — the evidence kinds a run captures. Its `--touch-markers`
+- [`docs/evidence.md`](../../docs/guides/evidence.md) — the evidence kinds a run captures. Its `--touch-markers`
   section closes with a paragraph that states the limit this item removes.
 - [BE-0371](../BE-0371-visualize-touches-in-app/BE-0371-visualize-touches-in-app.md) — the shipped
   visualization that draws a marker at each touch the app receives. Unit 3 toggles that visualization,

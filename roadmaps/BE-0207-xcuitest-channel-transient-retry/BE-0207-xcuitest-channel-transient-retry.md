@@ -123,8 +123,8 @@ transport blip from masquerading as one.
 
 ## References
 
-- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/drivers/xcuitest.py) — `_http_transport`, `_SOCKET_TIMEOUT_SECONDS`, `_decode`, `TransportFn`
+- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest) — `_http_transport`, `_SOCKET_TIMEOUT_SECONDS`, `_decode`, `TransportFn`
 - [`demos/showcase/scenarios/gestures_multitouch.yaml`](../../demos/showcase/scenarios/gestures_multitouch.yaml) — the scenario that surfaces the flake
-- [`.github/workflows/e2e.yml`](../../.github/workflows/e2e.yml) — the `E2E (Simulator)` gate this stabilizes
+- `.github/workflows/e2e.yml` — the `E2E (Simulator)` gate this stabilizes
 - [BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md) — the XCUITest backend this channel belongs to
 - [BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit.md) — the determinism-audit stance this item stays consistent with (tolerate transport, never a verdict)

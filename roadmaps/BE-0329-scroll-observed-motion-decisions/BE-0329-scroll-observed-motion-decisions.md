@@ -160,7 +160,7 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
 
 1. **Region bounds and the unclipped test.**
 
-   Add two helpers to [`bajutsu/orchestrator/actions/handlers/scroll.py`](../../bajutsu/orchestrator/actions/handlers/scroll.py). The first returns the region bounds (the viewport, or the frame of the `within` container). The second is a predicate for an unclipped element along the scroll axis. Write both as pure functions over the element lists that the loop already holds, so the fast gate can test them without a device.
+   Add two helpers to [`bajutsu/orchestrator/actions/handlers/scroll.py`](../../bajutsu/common/orchestrator/actions/handlers/scroll.py). The first returns the region bounds (the viewport, or the frame of the `within` container). The second is a predicate for an unclipped element along the scroll axis. Write both as pure functions over the element lists that the loop already holds, so the fast gate can test them without a device.
 
 2. **The motion test and the mover set.**
 
@@ -188,7 +188,7 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
 
 8. **Tests.**
 
-   Over `FakeDriver` in [`bajutsu/drivers/fake.py`](../../bajutsu/drivers/fake.py), cover the following cases.
+   Over `FakeDriver` in [`bajutsu/drivers/fake.py`](../../bajutsu/common/drivers/fake), cover the following cases.
 
    - An ordinary stopped list fails at once through the no-clipped-element condition.
    - A region whose sole element is clipped scrolls to `maxScrolls` and fails with the distinct message.
@@ -202,7 +202,7 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
 
 9. **Docs.**
 
-   Document in [`docs/scenarios.md`](../../docs/scenarios.md) and its Japanese mirror what `scroll` reports when the action cannot observe the motion of the region. An author reading the failure then does not read it as a claim that the list ended. Record the overlap requirement in the driver conformance section of [`docs/architecture.md`](../../docs/architecture.md) and its Japanese mirror, since the requirement becomes part of the `Driver` contract.
+   Document in [`docs/scenarios.md`](../../docs/reference/scenario/README.md) and its Japanese mirror what `scroll` reports when the action cannot observe the motion of the region. An author reading the failure then does not read it as a claim that the list ended. Record the overlap requirement in the driver conformance section of [`docs/architecture.md`](../../docs/internals/architecture.md) and its Japanese mirror, since the requirement becomes part of the `Driver` contract.
 
 ### Prime directives preserved
 
@@ -294,11 +294,11 @@ Log:
 
 ## References
 
-- [`bajutsu/orchestrator/actions/handlers/scroll.py`](../../bajutsu/orchestrator/actions/handlers/scroll.py) — the loop, its element comparison, and the step fraction this item changes
-- [`bajutsu/drivers/base.py`](../../bajutsu/drivers/base.py) — the `Driver` interface, `ViewportProvider`, and the frame helpers the tests use
-- [`bajutsu/drivers/adb.py`](../../bajutsu/drivers/adb.py) — the Android backend whose clipped frames and read lag surfaced both defects
+- [`bajutsu/orchestrator/actions/handlers/scroll.py`](../../bajutsu/common/orchestrator/actions/handlers/scroll.py) — the loop, its element comparison, and the step fraction this item changes
+- [`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base) — the `Driver` interface, `ViewportProvider`, and the frame helpers the tests use
+- [`bajutsu/drivers/adb.py`](../../bajutsu/common/drivers/adb) — the Android backend whose clipped frames and read lag surfaced both defects
 - [`tests/driver_conformance.py`](../../tests/driver_conformance.py) — the shared scroll cases the overlap check joins
-- [`docs/scenarios.md`](../../docs/scenarios.md) — the `scroll` action's authoring documentation
+- [`docs/scenarios.md`](../../docs/reference/scenario/README.md) — the `scroll` action's authoring documentation
 - [BE-0326](../BE-0326-scroll-to-element/BE-0326-scroll-to-element.md) — the `scroll` action this item repairs
 - [BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md) — the suite that turns a driver contract into a checked property
 - [BE-0259](../BE-0259-assert-query-snapshot-reuse/BE-0259-assert-query-snapshot-reuse.md) — queried-tree reuse, which the new tests keep

@@ -275,24 +275,24 @@ interface) therefore holds throughout.
 
 ## References
 
-- [`bajutsu/agents/alerts.py`](../../bajutsu/agents/alerts.py): `SystemAlertGuard.dismiss` and
+- [`bajutsu/agents/alerts.py`](../../bajutsu/common/agents/alerts): `SystemAlertGuard.dismiss` and
   `ClaudeAlertLocator`, the vision path that this proposal demotes to a fallback.
-- [`bajutsu/orchestrator/waits.py`](../../bajutsu/orchestrator/waits.py): `_AlertGuardGate`, the
+- [`bajutsu/orchestrator/waits.py`](../../bajutsu/common/orchestrator/waits): `_AlertGuardGate`, the
   mid-wait gate that unit 4 rewires to prefer the native path.
-- [`bajutsu/elements.py`](../../bajutsu/elements.py): `shows_app_ui`, the collapsed-tree proxy that
+- [`bajutsu/elements.py`](../../bajutsu/common/drivers/elements.py): `shows_app_ui`, the collapsed-tree proxy that
   the native presence signal replaces or confirms.
-- [`bajutsu/drivers/base.py`](../../bajutsu/drivers/base.py): the `Driver` interface and capability
+- [`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base): the `Driver` interface and capability
   tokens that the new query and action extend.
-- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/drivers/xcuitest.py): the Python XCUITest driver that
+- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest): the Python XCUITest driver that
   gains the presence and dismiss methods.
 - [`BajutsuKit/Sources/BajutsuRunner/Router.swift`](../../BajutsuKit/Sources/BajutsuRunner/Router.swift):
   the loopback HTTP/JSON command dispatch that the new routes join.
 - [`BajutsuKit/Runner/Sources/XcuitestElementProvider.swift`](../../BajutsuKit/Runner/Sources/XcuitestElementProvider.swift)
   and [`RunnerUITest.swift`](../../BajutsuKit/Runner/Sources/RunnerUITest.swift): the provider that
   holds today's single app-scoped `XCUIApplication` and would hold the second SpringBoard one.
-- [`bajutsu/simctl.py`](../../bajutsu/simctl.py): `apply_permissions`, which rejects `notifications`
+- [`bajutsu/simctl.py`](../../bajutsu/common/backend_cli/simctl): `apply_permissions`, which rejects `notifications`
   as a non-TCC service (the gap this proposal fills reactively).
-- [`bajutsu/scenario/models/scenario.py`](../../bajutsu/scenario/models/scenario.py):
+- [`bajutsu/scenario/models/scenario.py`](../../bajutsu/common/scenario/models/scenario):
   `DismissAlerts.instruction`, the existing vision-interpreted button string that unit 3 evolves into
   a deterministic label.
 - [BE-0177](../BE-0177-run-behavior-target-config/BE-0177-run-behavior-target-config.md): the

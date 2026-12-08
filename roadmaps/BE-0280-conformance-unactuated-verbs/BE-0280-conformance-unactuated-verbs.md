@@ -18,7 +18,7 @@
 
 The **driver conformance contract**
 ([BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md)) is the set of
-behaviors that every [backend](../../docs/glossary.md#driver-backend-actuator-platform) must satisfy
+behaviors that every [backend](../../docs/reference/glossary.md) must satisfy
 alike. The contract is written as one test body (`tests/driver_conformance.py`). The suite does not
 test each backend separately. The one body runs against every backend, so uniform behavior is
 verified and not assumed.

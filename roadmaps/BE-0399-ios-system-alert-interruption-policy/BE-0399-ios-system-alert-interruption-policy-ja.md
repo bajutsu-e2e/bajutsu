@@ -17,7 +17,7 @@
 ## はじめに
 
 Bajutsu の反応的なシステムアラートガードは、アプリ自身のアクセシビリティツリーからは見えない OS の
-プロンプトを片付けます。片付け方は、[シナリオ](../../docs/ja/glossary.md#シナリオのオーサリング)が
+プロンプトを片付けます。片付け方は、[シナリオ](../../docs/reference/glossary.md)が
 定めた方針に沿って、プロンプトのボタンのどれかをタップすることです。iOS では、こうしたプロンプトが
 同時に 2 つ画面に出ることがあります。サインインのあとに iOS が出す「パスワードを保存」のアラートと、
 通知の認可要求です。
@@ -264,9 +264,9 @@ XCUITest は引き取ったと申告された割り込みが解消したかを�
 
 ## 参考
 
-- [`bajutsu/orchestrator/waits.py`](../../bajutsu/orchestrator/waits.py)：`_AlertGuardGate`。ネイティブ
+- [`bajutsu/orchestrator/waits.py`](../../bajutsu/common/orchestrator/waits)：`_AlertGuardGate`。ネイティブ
   探査とツリー内消去、ツリーが潰れたことを手がかりにする経路の順序を決める `_observe_native` の置き場所
-- [`bajutsu/orchestrator/types.py`](../../bajutsu/orchestrator/types.py)：`AlertGuardConfig` と
+- [`bajutsu/orchestrator/types.py`](../../bajutsu/common/orchestrator/types)：`AlertGuardConfig` と
   `push_interruption_policy`、`drain_interruptions`、および `DEFAULT_DISMISSIVE_LABELS` の方針
 - [`BajutsuKit/Sources/BajutsuRunner/InterruptionPolicy.swift`](../../BajutsuKit/Sources/BajutsuRunner/InterruptionPolicy.swift)：渡された方針と、監視が適用する選び方
 - [`BajutsuKit/Runner/Sources/RunnerUITest.swift`](../../BajutsuKit/Runner/Sources/RunnerUITest.swift)：監視を入れる場所

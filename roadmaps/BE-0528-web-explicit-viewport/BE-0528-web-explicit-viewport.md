@@ -15,7 +15,7 @@
 
 ## Introduction
 
-A web [target](../../docs/glossary.md#target-app-device) sets its browser window size by naming a Playwright device preset. A preset also replaces the user agent (UA), the touch input, and the mobile flag. This proposal sets the size without those side effects, in two places.
+A web [target](../../docs/reference/glossary.md) sets its browser window size by naming a Playwright device preset. A preset also replaces the user agent (UA), the touch input, and the mobile flag. This proposal sets the size without those side effects, in two places.
 
 - **Target config.** `runsOn.browser` gains a `viewport` (width and height) and an optional `deviceScaleFactor`. Every scenario on the target starts at that size, with the desktop UA and pointer input.
 - **A `setViewport` step.** A scenario resizes the page mid-run. The step waits until the page reports the new size. The step runs on the web alone, behind a new capability.
@@ -124,5 +124,5 @@ Log:
 - [BE-0228 — Web device mode (desktop / mobile emulation)](../BE-0228-web-device-mode-emulation/BE-0228-web-device-mode-emulation.md)
 - [BE-0076 — Selectable browser engines & cross-browser compatibility matrix (web backend)](../BE-0076-web-cross-browser-engines/BE-0076-web-cross-browser-engines.md)
 - [Playwright — viewport and device scale factor](https://playwright.dev/python/docs/emulation#viewport)
-- [configuration.md](../../docs/configuration.md)
-- [drivers.md](../../docs/drivers.md)
+- [configuration.md](../../docs/reference/config.md)
+- [drivers.md](../../docs/internals/drivers.md)

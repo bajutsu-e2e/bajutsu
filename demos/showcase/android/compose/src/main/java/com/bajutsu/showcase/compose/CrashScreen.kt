@@ -37,7 +37,7 @@ fun CrashScreen() {
         // The scenario taps this, then takes one more step against the now-dead app. It has to: a
         // crash caused by a scenario's *last* step is never probed, because the reactive check only
         // asks a driver once a step has already failed, and the tap itself is delivered before the
-        // app dies (docs/evidence.md, "App-crash evidence").
+        // app dies (docs/guides/evidence.md, "App-crash evidence").
         //
         // Posted to the main looper rather than thrown inline: an exception raised inside a Compose
         // click handler unwinds through the framework's own dispatch, which can swallow it into a

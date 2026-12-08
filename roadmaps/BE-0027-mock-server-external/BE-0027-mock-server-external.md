@@ -75,4 +75,4 @@ a future taker to rediscover its shape. The honest middle ground is to keep the 
 
 ## References
 
-[architecture.md](../../docs/architecture.md#implementation-status), `config.py` `MockServer`
+[architecture.md](../../docs/internals/architecture.md), `config.py` `MockServer`

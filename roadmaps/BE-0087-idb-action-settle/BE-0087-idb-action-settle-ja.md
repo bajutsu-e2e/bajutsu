@@ -85,6 +85,6 @@ SwiftUI の画面遷移中はツリーが動いています。要素は存在し
 
 ## 参考
 
-- [DESIGN §11](../../DESIGN.md)：idb の正規化と過渡的な空ツリーに関する注記
+- [DESIGN §11](../../docs/concepts.md)：idb の正規化と過渡的な空ツリーに関する注記
 - [BE-0006](../BE-0006-idb-element-tree-normalization/BE-0006-idb-element-tree-normalization-ja.md)：定常状態のゴールデン正規化（補完関係）
 - [BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit-ja.md)：決定性 / flaky 監査（前後の計測）

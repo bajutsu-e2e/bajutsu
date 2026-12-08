@@ -165,7 +165,7 @@ serve に**比較ダッシュボード**ビューを設けます。構成は次�
 
 ## 参考
 
-`bajutsu/serve/`、[reporting](../../docs/ja/reporting.md)、[architecture](../../docs/ja/architecture.md)。
+`bajutsu/serve/`、[reporting](../../docs/reference/outputs.md)、[architecture](../../docs/internals/architecture.md)。
 [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard-ja.md)（再利用し、ドリルダウンの
 先にする単一 config の集計）、
 [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md)（プロジェクト単位の

@@ -200,4 +200,4 @@ The first attempt put the targets deep in a Form on the Log tab. A dedicated scr
 
 ## References
 
-[DESIGN §5 / §3](../../DESIGN.md), `bajutsu/backends.py`
+[DESIGN §5 / §3](../../docs/concepts.md), `bajutsu/backends.py`

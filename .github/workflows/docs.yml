@@ -1,4 +1,4 @@
-# Build and publish the public website + bilingual docs portal + generated API reference (BE-0093,
+# Build and publish the public website + docs portal + generated API reference (BE-0093,
 # extending BE-0065) to GitHub Pages. Built by `make docs` (MkDocs + mkdocs-material + mkdocstrings);
 # mkdocstrings reads signatures statically via griffe, so the build imports none of the lazy/optional
 # backends and needs no Simulator. Path-filtered so it runs only when the site's inputs (the docs

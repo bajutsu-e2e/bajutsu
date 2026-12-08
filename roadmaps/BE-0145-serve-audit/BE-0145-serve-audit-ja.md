@@ -110,6 +110,6 @@ GUI エディタ（[BE-0013](../BE-0013-scenario-gui-editor/BE-0013-scenario-gui
 * [BE-0011 — ローカル Web UI（`bajutsu serve`）](../BE-0011-local-web-ui-serve/BE-0011-local-web-ui-serve-ja.md)、
   [BE-0072 — serve Web UI のレスポンシブ対応](../BE-0072-responsive-web-ui/BE-0072-responsive-web-ui-ja.md)：
   本項目が拡張する UI と、引き継ぐ小さい画面向けレイアウト。
-* [selectors.md](../../docs/ja/selectors.md)：監査が採点の基準にする安定性のはしご。
-  [CLAUDE.md](../../AGENTS.md)、[DESIGN §2](../../DESIGN.md)：監査は読み取り専用で AI を使わず、
+* [selectors.md](../../docs/reference/scenario/selectors.md)：監査が採点の基準にする安定性のはしご。
+  [CLAUDE.md](../../AGENTS.md)、[DESIGN §2](../../docs/concepts.md)：監査は読み取り専用で AI を使わず、
   合否にはなりません。

@@ -17,7 +17,7 @@
 
 `bajutsu run` は、シナリオを最初のステップから最後のステップまで実行します。この項目では、`run` にデバッグ用の
 モードを加えます。`--step` は各ステップの前で `step>` プロンプトに停止します。`--break` は指定したステップで停止します。
-`--break-on-fail` は失敗したステップで停止します。停止しているあいだ、オペレーターは [`repl`](../../docs/ja/cli.md#repl)
+`--break-on-fail` は失敗したステップで停止します。停止しているあいだ、オペレーターは [`repl`](../../docs/reference/cli.md#repl)
 のコマンドで動作中のアプリを読み取り、実行を続けるか、`quit` で終えます。停止の判断は、run 自身のステップ番号と名前
 だけにもとづく決定的な処理です。判定は、これまでどおりシナリオのアサーションだけが決めます。
 
@@ -132,6 +132,6 @@ gate はシナリオ自身のステップにだけ働きます。`before` と `a
 
 ## 参考
 
-- [`docs/ja/cli.md`](../../docs/ja/cli.md#シナリオをステップ実行する): 利用者向けのリファレンスです。
+- [`docs/ja/cli.md`](../../docs/reference/cli.md): 利用者向けのリファレンスです。
 - [BE-0423](../BE-0423-cli-repl-inspect-actuate/BE-0423-cli-repl-inspect-actuate-ja.md): このプロンプトが再利用する `repl` のコマンド群です。
 - [BE-0370](../BE-0370-graceful-run-cancel/BE-0370-graceful-run-cancel-ja.md): `quit` が乗るキャンセルの経路です。

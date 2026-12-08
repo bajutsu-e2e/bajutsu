@@ -44,7 +44,7 @@ GitHub 側には、Bajutsu の org に対応するものが何もありません
 - secret
 - audit log
 
-`orgs` テーブル自体はすでに存在します。`org_id` の外部キーを持つのは `projects`・`provider_settings`・`secrets`・`audit_log` です（[`bajutsu/serve/server/models.py`](../../bajutsu/serve/server/models.py)）。しかし今のところ、このテーブルは設定ファイルの受動的な鏡でしかありません。`ensure_org` は、その org での最初のログイン時に、id・slug・name だけを持つ行を作成し、そこで止まります。`members`・`github_orgs`・`editor_team` のいずれも持ちません。
+`orgs` テーブル自体はすでに存在します。`org_id` の外部キーを持つのは `projects`・`provider_settings`・`secrets`・`audit_log` です（[`bajutsu/serve/server/models.py`](../../bajutsu/serve/server/models)）。しかし今のところ、このテーブルは設定ファイルの受動的な鏡でしかありません。`ensure_org` は、その org での最初のログイン時に、id・slug・name だけを持つ行を作成し、そこで止まります。`members`・`github_orgs`・`editor_team` のいずれも持ちません。
 
 データベースを配線したデプロイでテナントを迎え入れるにも、データベースを持たないデプロイとまったく同じファイル編集と再デプロイが要ります。そのデプロイには、まさにこの種の運用データのために置かれた、手つかずのデータベースがすでにあるにもかかわらずです。
 
@@ -69,9 +69,9 @@ GitHub 側には、Bajutsu の org に対応するものが何もありません
 
 ### 1. メンバーシップはデータベースへ、target の所有は config のまま
 
-`OrgConfig`（[`bajutsu/serve/orgs.py`](../../bajutsu/serve/orgs.py)）は、4 つのフィールドを持ちます。`members`・`github_orgs`・`editor_team`、そして `targets` です。`targets` は、このデプロイに設定された [target](../../docs/ja/glossary.md#target-app-device)（テスト対象のアプリケーション）のうち、その org が所有するものを指します。
+`OrgConfig`（[`bajutsu/serve/orgs.py`](../../bajutsu/serve/orgs.py)）は、4 つのフィールドを持ちます。`members`・`github_orgs`・`editor_team`、そして `targets` です。`targets` は、このデプロイに設定された [target](../../docs/reference/glossary.md)（テスト対象のアプリケーション）のうち、その org が所有するものを指します。
 
-この項目は、最初の 3 つを `Org` テーブル（[`bajutsu/serve/server/models.py`](../../bajutsu/serve/server/models.py)）に新設する 3 つのカラムへ移します。3 つをまとめて org の**メンバーシップ**と呼びます。誰がその org としてサインインでき、そのうち誰が書き込めるかを決めるものです。カラムの形は `OrgConfig` 自身の形をそのまま反映します。`members` と `github_orgs` は文字列の配列を持つ JSON カラムにします。`editor_team` は null を許容する文字列カラムにします。
+この項目は、最初の 3 つを `Org` テーブル（[`bajutsu/serve/server/models.py`](../../bajutsu/serve/server/models)）に新設する 3 つのカラムへ移します。3 つをまとめて org の**メンバーシップ**と呼びます。誰がその org としてサインインでき、そのうち誰が書き込めるかを決めるものです。カラムの形は `OrgConfig` 自身の形をそのまま反映します。`members` と `github_orgs` は文字列の配列を持つ JSON カラムにします。`editor_team` は null を許容する文字列カラムにします。
 
 `targets` は config に残します。理由は 2 つあります。
 
@@ -184,7 +184,7 @@ target の所有は config に残しますが（ユニット 1）、その*解�
 
 本当の答えは、複数の org に属する login が、そのどれとして振る舞うかを選べるようにすることです。それには `users.org_id` が単一の列であることをやめる必要があり、別の項目になります。
 
-先に*同一性*を `(org, target)` にしておけば、その次の一歩で「その名前を誰が所有するのか」を決め直さずに済みます。これは BE-0225 の project registry が project にすでに使っている鍵と同じです。その `add` と `get` は `(org_id, name)` を鍵にしています（[`bajutsu/serve/project_registry.py`](../../bajutsu/serve/project_registry.py)）。
+先に*同一性*を `(org, target)` にしておけば、その次の一歩で「その名前を誰が所有するのか」を決め直さずに済みます。これは BE-0225 の project registry が project にすでに使っている鍵と同じです。その `add` と `get` は `(org_id, name)` を鍵にしています（`bajutsu/serve/project_registry.py`）。
 
 `orgs:` ブロックが所有を決めるのは、operator がサーバを**起動したときの** config に対してだけです。API 経由で bind した config は、ある org **として** bind されます。API 経由の config とは、アップロードした bundle、compose した組、Git ソースを指します。`Upload.org` がすでにどの org かを記録しており、bundle 自体もその org 専用のキャッシュ prefix の下に置かれます。したがって、そこで宣言されている target はすべてその org のものであり、ほかのどの org のものでもありません。その config の `orgs:` ブロックは読みません。
 
@@ -218,13 +218,13 @@ target の所有は config に残しますが（ユニット 1）、その*解�
 削除エンドポイントには、次の規則があります。
 
 - **`default` org を拒否する。** `default` は serve がコードにハードコードしたフォールバックの slug（`DEFAULT_ORG`、[`bajutsu/serve/orgs.py`](../../bajutsu/serve/orgs.py)）です。テーブルの状態に関わらず、未マッチの bypass サインインが解決先とし続けます。削除してしまうと、bypass ユーザーが着地し続けるソフトデリート済みの org が残るだけになります。
-- **`default` 以外の空の org はソフトデリートする。** project を持たなくなった org では、`Org` 行を物理的に削除しません。`deleted_at` カラムを立てて削除済みと記録します（run の trash 済み状態がすでに使っている、同じソフトデリートの形です）。物理削除であれば、project をすべて登録解除した後も `users`・`runs`・`secrets`・`provider_settings`・`audit_log` がその org の id への外部キーを保持したままになり、整合性制約に反します（[`bajutsu/serve/server/models.py`](../../bajutsu/serve/server/models.py)）。削除の操作自身が記録する audit log のエントリも、そのときには指す先を失います。行を残すソフトデリートであれば、これらの外部キーはすべて有効なまま保たれます。
-- **セッションを失効させる。** 廃止と同時に、その org の下に記録されている login に紐づくセッションもすべて失効させます。`SessionStore` の seam（[`bajutsu/serve/sessions.py`](../../bajutsu/serve/sessions.py)）に `revoke_identities` を追加し、各実装がこれを備えます。ソフトデリートだけでは*次の*サインインにしか届きません。`users.org_id` は廃止した slug を指したままなので、それ以前に発行された cookie は、期限が切れるまでそのテナントの run を一覧し、新しい run を起こし、secret を読み続けます。
+- **`default` 以外の空の org はソフトデリートする。** project を持たなくなった org では、`Org` 行を物理的に削除しません。`deleted_at` カラムを立てて削除済みと記録します（run の trash 済み状態がすでに使っている、同じソフトデリートの形です）。物理削除であれば、project をすべて登録解除した後も `users`・`runs`・`secrets`・`provider_settings`・`audit_log` がその org の id への外部キーを保持したままになり、整合性制約に反します（[`bajutsu/serve/server/models.py`](../../bajutsu/serve/server/models)）。削除の操作自身が記録する audit log のエントリも、そのときには指す先を失います。行を残すソフトデリートであれば、これらの外部キーはすべて有効なまま保たれます。
+- **セッションを失効させる。** 廃止と同時に、その org の下に記録されている login に紐づくセッションもすべて失効させます。`SessionStore` の seam（[`bajutsu/serve/sessions.py`](../../bajutsu/serve/sessions)）に `revoke_identities` を追加し、各実装がこれを備えます。ソフトデリートだけでは*次の*サインインにしか届きません。`users.org_id` は廃止した slug を指したままなので、それ以前に発行された cookie は、期限が切れるまでそのテナントの run を一覧し、新しい run を起こし、secret を読み続けます。
 - **失効の隙間は、新しく到達可能になった。** テナントの廃止は、これまで設定ファイルの編集と再デプロイを意味しました。その再起動が、副作用としてすべてのセッションを落としていました。プロセス内の admin 操作にすることで、その付随的な失効が失われます。この項目は、失効を意図的に取り戻します。identity を持たないセッション（共有トークンでのログイン）はどの org にも属さないため、対象になりません。
 - **削除済みの org は解決の対象から外れる。** 削除後は、サインインの解決処理と `GET /api/orgs` が、その org を対象から外します。以後、その org としてマッチすることも一覧に出ることもありません。その org の下に残る user・secret・provider の設定は、行として残り参照はできますが、その org としての新規サインインはもう認めません。
 - **履歴は残す。** その org に紐づく run 履歴と audit log のエントリは、削除された org の id のもとに残ります。project の登録解除後も run 履歴が残るのと同じ考え方です（[BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub-ja.md)）。admin の操作が取り去るのは、テナントがサインインして行動する能力です。そのテナントが行ったことの記録は、取り去りません。
 
-ソフトデリート済みの org と同じ slug で org を作り直すことは、この項目の対象外です。`Org.slug` には end-to-end で UNIQUE 制約があります（[`bajutsu/serve/server/models.py`](../../bajutsu/serve/server/models.py)）。ソフトデリート済みの行が、すでにその slug を占有しているからです。そのため `POST /api/orgs` は、その slug を専用の 409 エラーで拒否します。行を復活させることも、再利用することもしません。再有効化が必要になる場合は、将来の項目に委ねる、別の明示的な操作とします。
+ソフトデリート済みの org と同じ slug で org を作り直すことは、この項目の対象外です。`Org.slug` には end-to-end で UNIQUE 制約があります（[`bajutsu/serve/server/models.py`](../../bajutsu/serve/server/models)）。ソフトデリート済みの行が、すでにその slug を占有しているからです。そのため `POST /api/orgs` は、その slug を専用の 409 エラーで拒否します。行を復活させることも、再利用することもしません。再有効化が必要になる場合は、将来の項目に委ねる、別の明示的な操作とします。
 
 ユニット 6 の引き込みも、`deleted_at` が立っている行は対象にしません。ソフトデリート済みの org は未引き込みではなく廃止済みであるため、引き込まず、復活もさせません。
 
@@ -477,20 +477,20 @@ Team の軸は、どちらの resolver でもデフォルト値のない必須�
   は、ユニット1から7では出どころだけが変わり、ユニット8からはユニット8の `_match_org` を共有します。
   その隣の `in_teams` が Team の比較を1箇所で持ちます。`org_for_target` はここで、`org_for_user` は
   ユニット8で、唯一の呼び出し元を失います。
-- [`bajutsu/serve/project_registry.py`](../../bajutsu/serve/project_registry.py) — project がすでに
+- `bajutsu/serve/project_registry.py` — project がすでに
   持つ `(org_id, name)` という鍵。この項目の target の同一性はこれに倣います。
-- [`bajutsu/serve/server/models.py`](../../bajutsu/serve/server/models.py) — この項目がメンバー
+- [`bajutsu/serve/server/models.py`](../../bajutsu/serve/server/models) — この項目がメンバー
   シップ用のカラムを追加する `Org` テーブル。`github_teams` も含みます（ユニット8の
   マイグレーション [`0016`](../../bajutsu/serve/server/migrations/versions/0016_org_github_teams.py)）。
-- [`bajutsu/serve/server/oauth.py`](../../bajutsu/serve/server/oauth.py) — `_fetch_teams`。その
+- [`bajutsu/serve/server/oauth.py`](../../bajutsu/serve/server/oauth) — `_fetch_teams`。その
   fail closed の挙動は、ユニット8以降、ユニット7の admin 迂回だけでなく Team を宣言した org の
   サインインも決めます。
-- [`bajutsu/serve/server/db.py`](../../bajutsu/serve/server/db.py) — `Repository.ensure_org`。
+- [`bajutsu/serve/server/db.py`](../../bajutsu/serve/server/db) — `Repository.ensure_org`。
   この項目はこれを冪等な作成のまま残し、その隣に専用の引き込みメソッドを置きます。および、この
   項目の `OrgRecord` とその作成・削除・メンバーシップ更新の各操作が手本にする
   `ProjectRecord` / `create_project` / `delete_project` の形。
 - [`bajutsu/serve/authz.py`](../../bajutsu/serve/authz.py) — `oauth_callback` のサインインゲート。
   この項目が変えるのはそのデータの出どころであり、位置づけではありません。あわせて、新しい出どころ
   に合わせて読み替える `_unmatched_org_cause` と、org 単位で解決し直す `_target_forbidden`。
-- [`bajutsu/serve/operations/projects.py`](../../bajutsu/serve/operations/projects.py) — この
+- `bajutsu/serve/operations/projects.py` — この
   項目の `/api/orgs…` エンドポイントが手本にするエンドポイントと、その権限判定の形。

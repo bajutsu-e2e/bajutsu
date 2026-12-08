@@ -65,4 +65,4 @@ Once the driver advertises the richer capabilities, AI `record` can already auth
 
 ## References
 
-[BE-0041 — Web (Playwright) backend](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md), [BE-0009 — Cross-platform abstractions](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions.md), [drivers.md](../../docs/drivers.md), [multi-platform.md](../../docs/multi-platform.md), `bajutsu/drivers/playwright.py`, `bajutsu/runner/pool.py`, and `bajutsu/evidence.py`.
+[BE-0041 — Web (Playwright) backend](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md), [BE-0009 — Cross-platform abstractions](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions.md), [drivers.md](../../docs/internals/drivers.md), [multi-platform.md](../../docs/reference/platform-support.md), `bajutsu/drivers/playwright.py`, `bajutsu/runner/pool.py`, and `bajutsu/evidence.py`.

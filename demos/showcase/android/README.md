@@ -1,5 +1,3 @@
-**English** · [日本語](README.ja.md)
-
 # Showcase — Android (Compose + Views)
 
 This is the Android half of the Bajutsu showcase dogfood suite. This half exists ahead of the

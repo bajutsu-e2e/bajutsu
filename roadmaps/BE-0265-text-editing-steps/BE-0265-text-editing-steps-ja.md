@@ -15,7 +15,7 @@
 
 ## はじめに
 
-現状、文字入力を扱う[ステップ](../../docs/ja/glossary.md#シナリオのオーサリング)は、`type`（`bajutsu/orchestrator/actions/handlers/gestures.py`）だけです。`type` は、どのバックエンドでも `driver.type_text()` を通じて文字を追記します。シナリオでは、フィールドをクリアする、一部だけ削除する、テキストを選択する、選択内容をクリップボードへコピーするといった操作を、表現できません。
+現状、文字入力を扱う[ステップ](../../docs/reference/glossary.md)は、`type`（`bajutsu/orchestrator/actions/handlers/gestures.py`）だけです。`type` は、どのバックエンドでも `driver.type_text()` を通じて文字を追記します。シナリオでは、フィールドをクリアする、一部だけ削除する、テキストを選択する、選択内容をクリップボードへコピーするといった操作を、表現できません。
 
 本項目は、この隙間を埋める 4 つのステップ、`select`、`clear`、`delete`、`copy` を追加します。4 つのステップは、既存の決定性モデルの枠内に収まります。
 
@@ -108,7 +108,7 @@
 
 ## 参考
 
-- [DESIGN.md §5](../../DESIGN.md) — `Driver` 抽象、`Element` / `Selector` の形、そしてこれらのステップが
+- [DESIGN.md §5](../../docs/concepts.md) — `Driver` 抽象、`Element` / `Selector` の形、そしてこれらのステップが
   留まるべきセレクタ解決の決定性契約です。
 - [BE-0052](../BE-0052-device-state-timezone-clipboard-shake/BE-0052-device-state-timezone-clipboard-shake-ja.md)
   — この項目の `copy` ステップが検証対象とするクリップボードの seed / 読み戻し、および *詳細設計* で

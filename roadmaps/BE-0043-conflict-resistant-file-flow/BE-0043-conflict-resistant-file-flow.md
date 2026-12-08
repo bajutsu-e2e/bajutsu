@@ -15,7 +15,7 @@
 
 ## Introduction
 
-Many parallel sessions and contributors work in this repository at once (see [ai-development.md](../../docs/ai-development.md)).
+Many parallel sessions and contributors work in this repository at once (see [ai-development.md](../../docs/contributing/README.md)).
 Pull requests conflict far more often than the work semantically overlaps.
 
 This item proposes treating *a merge conflict as a design defect*.
@@ -117,7 +117,7 @@ Mechanisms 2 and 4 are reinforcement.
 
 ## References
 
-- [ai-development.md](../../docs/ai-development.md) — parallel-work guide (worktrees, rebase, lanes)
+- [ai-development.md](../../docs/contributing/README.md) — parallel-work guide (worktrees, rebase, lanes)
 - [`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py) — the existing
   ID-race fix this generalizes
 - [CLAUDE.md](../../AGENTS.md) — "Working in parallel without breaking each other"

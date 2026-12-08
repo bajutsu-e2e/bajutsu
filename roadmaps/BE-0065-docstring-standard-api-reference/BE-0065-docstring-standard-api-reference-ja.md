@@ -41,7 +41,7 @@ Python コアは、すでによくコメントされています。module docstr
 
 構造化した（Google 形式の）docstring は、外部の呼び出し側とエージェントが触れる**公開 API の面**に適用します。
 
-- [`bajutsu/drivers/base.py`](../../bajutsu/drivers/base.py) の `Driver` プロトコルと、共有の型（`Selector`、`Element` など）
+- [`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base) の `Driver` プロトコルと、共有の型（`Selector`、`Element` など）
 - CLI コマンド（[`bajutsu/cli/`](../../bajutsu/cli/)）
 - MCP のツールとリソース（[`bajutsu/mcp/`](../../bajutsu/mcp/)）
 - シナリオスキーマ（ハブとなる成果物）
@@ -51,7 +51,7 @@ Python コアは、すでによくコメントされています。module docstr
 
 ### 規範
 
-- **言語は英語**。すべてのコードコメントと同じです。散文のドキュメントは日英の両方で書きますが、コードは英語だけです（[`docs/ja/README.md`](../../docs/ja/README.md)）。
+- **言語は英語**。すべてのコードコメントと同じです。散文のドキュメントは日英の両方で書きますが、コードは英語だけです（[`docs/ja/README.md`](../../docs/README.md)）。
 - **公開 API は Google 形式**。1 行の要約を書きます。`Args:`、`Returns:`、`Raises:`（および `Yields:` や `Examples:`）は、**情報が増えるときだけ**置きます。
 - **型を書き直さない**。型は注釈にあり、生成ツールがシグネチャから読み取ります。`Args:` と `Returns:` には *意味* を書きます。単位、制約、`None` が何を表すかを書き、型は書きません。
 - **what ではなく why**。理由、不変条件（とりわけ決定性を守るもの）、トレードオフ、境界条件を書きます。挙動の理由は、対応する `BE-NNNN` 項目に結びつけます。
@@ -129,7 +129,7 @@ class Selector(TypedDict, total=False):
 
 ### 規範の置き場所
 
-規範そのものは、[`docs/ai-development.md`](../../docs/ai-development.md)（と `docs/ja/` のミラー）に、*コードのドキュメンテーションコメント（docstring）* の節として書きます。要約は、[`CLAUDE.md`](../../AGENTS.md) の **Conventions** に置きます。既存の *ドキュメントの書き方* の規則も、同じ分け方をしています。
+規範そのものは、[`docs/ai-development.md`](../../docs/contributing/README.md)（と `docs/ja/` のミラー）に、*コードのドキュメンテーションコメント（docstring）* の節として書きます。要約は、[`CLAUDE.md`](../../AGENTS.md) の **Conventions** に置きます。既存の *ドキュメントの書き方* の規則も、同じ分け方をしています。
 
 ### 段階的な移行
 
@@ -158,9 +158,9 @@ class Selector(TypedDict, total=False):
   英語）と、本項目が守る prime directive（ゲートに LLM を入れない）。
 - [BE-0043 — コンフリクトに強いファイル流動](../BE-0043-conflict-resistant-file-flow/BE-0043-conflict-resistant-file-flow-ja.md)：
   *コントリビューターワークフロー* の先例。成果物としての生成ドキュメント、衝突しない小さな PR。
-- [`docs/ja/ai-development.md`](../../docs/ja/ai-development.md)：規範の置き場所。
-  [`docs/ja/README.md`](../../docs/ja/README.md)：「コードコメントと docstring は英語」。
-- [`bajutsu/drivers/base.py`](../../bajutsu/drivers/base.py)、[`bajutsu/cli/`](../../bajutsu/cli/)、
+- [`docs/ja/ai-development.md`](../../docs/contributing/README.md)：規範の置き場所。
+  [`docs/ja/README.md`](../../docs/README.md)：「コードコメントと docstring は英語」。
+- [`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base)、[`bajutsu/cli/`](../../bajutsu/cli/)、
   [`bajutsu/mcp/`](../../bajutsu/mcp/)：規範が最初に扱う公開の面。
 - [`pyproject.toml`](../../pyproject.toml)：`mypy` strict と `ruff` `ANN`。型を docstring ではなく注釈に
   置く理由。

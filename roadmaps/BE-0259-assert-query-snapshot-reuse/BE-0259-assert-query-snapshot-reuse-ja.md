@@ -16,7 +16,7 @@
 
 ## はじめに
 
-ステップループ（`bajutsu/orchestrator/loop.py`）は、画面を変化させない[ステップ](../../docs/ja/glossary.md#シナリオのオーサリング)が必要とする回数を超えて、アクセシビリティツリーを取得することがありました。取得には `driver.query()` を使います。
+ステップループ（`bajutsu/orchestrator/loop.py`）は、画面を変化させない[ステップ](../../docs/reference/glossary.md)が必要とする回数を超えて、アクセシビリティツリーを取得することがありました。取得には `driver.query()` を使います。
 
 BE-0234（Implemented、#987）は、この隙間の大半をすでに解消しています。ループのステップ後の読み取りは遅延実行になりました。`screenChanged` キャプチャ、付随する `extract`、wait タイムアウトの診断のいずれかがツリーを必要とするときだけ、読み取りが走ります。ループは前のステップの `after` を次のステップの `before` としても使い回します（`loop.py` の `BE-0234 Unit 2` コメント）。これらが付随しない素の `assert` は、二重に query しません。
 
@@ -32,7 +32,7 @@ BE-0234（Implemented、#987）は、この隙間の大半をすでに解消し�
 
 同じ構造は、単一の `tap` の内部でも積み重なります。
 
-- idb [ドライバ](../../docs/ja/glossary.md#driver-backend-actuator-platform)（`bajutsu/drivers/idb.py:397`）では、`_center` が `_settle()` を呼びます。このコストは query 1 回分で、ツリーの identifier と frame の組が安定していなければ、さらに複数回かかります。
+- idb [ドライバ](../../docs/reference/glossary.md)（`bajutsu/drivers/idb.py:397`）では、`_center` が `_settle()` を呼びます。このコストは query 1 回分で、ツリーの identifier と frame の組が安定していなければ、さらに複数回かかります。
 - 続けて `_center` は `_resolve`（`idb.py:376`）を呼びます。セレクタが最初の試行で見つからないと、`_resolve` は 3 秒のデッドラインまで、自前のポーリングで再度 query します。
 - `tap` は、`base.wait_until`（`base.py:359`）の内側から呼ばれることが多くあります。`base.wait_until` もデッドラインとポーリングのループです。そのため、不安定な 1 回の tap に、独立した 2 つのデッドライン管理が付き、それぞれ自分のスケジュールで query を重ねます。
 - adb ドライバでは、`_scroll_into_view`（`bajutsu/drivers/adb.py:369`）が、スクロールの試行ごとに `_settle()` をもう 1 回追加します（`adb.py:379`）。画面外の要素までスクロールが必要な tap は、概念上は 1 つの操作です。それでも十数回のツリー全体取得のサブプロセスを発生させることがあります。

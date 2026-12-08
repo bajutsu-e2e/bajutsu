@@ -288,5 +288,5 @@ History の一覧に残ります。サーバー側に run-set の記録を持た
 - [BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch-ja.md)：デバイスクラウド用の worker と、ルーティング用の `environment:` token
 - [BE-0452](../BE-0452-target-config-restructure/BE-0452-target-config-restructure-ja.md)：実行環境を、ターゲットの属性ではなく run ごとの選択とする設計
 - [BE-0449](../BE-0449-server-runs-no-jobs/BE-0449-server-runs-no-jobs-ja.md)：キューと「処理できる worker がいない」という通知
-- [`docs/ja/devicefarm.md`](../../docs/ja/devicefarm.md)：serve からの投入
-- [`docs/ja/web-ui.md`](../../docs/ja/web-ui.md)：Replay タブ
+- [`docs/ja/devicefarm.md`](../../docs/guides/device-cloud.md)：serve からの投入
+- [`docs/ja/web-ui.md`](../../docs/guides/web-ui.md)：Replay タブ

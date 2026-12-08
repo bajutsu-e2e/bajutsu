@@ -16,7 +16,7 @@
 ## はじめに
 
 ホスト版またはセルフホスト版の `serve` は、データベース（DB）上に Run 履歴を蓄積します。この項目は、その履歴を
-採掘して、実際にフラッキーな[シナリオ](../../docs/ja/glossary.md#シナリオのオーサリング)を洗い出します。
+採掘して、実際にフラッキーな[シナリオ](../../docs/reference/glossary.md)を洗い出します。
 フラッキーとは、シナリオ自体は変わっていないのに合否が揺れることです。
 
 洗い出した各シナリオについては、AI の調査役が成功 Run と失敗 Run の**両方**の証跡を読みます。Run 間で何が
@@ -212,4 +212,4 @@ serve のパネル（前半）を主たる提示面とします。CLI 形式に�
 [BE-0023](../BE-0023-self-healing-guards/BE-0023-self-healing-guards-ja.md)：テストを甘くしないためのガード。
 [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md)：採掘対象となる DB 上の Run レコード（provenance のスタンプが載る先）。
 `bajutsu/triage.py` · `bajutsu/claude_triage.py` · `bajutsu/doctor.py`、
-[DESIGN §3.1 / §6.5 / §10 / §11](../../DESIGN.md)
+[DESIGN §3.1 / §6.5 / §10 / §11](../../docs/concepts.md)

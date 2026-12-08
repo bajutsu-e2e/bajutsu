@@ -27,14 +27,14 @@ web（Playwright）バックエンドが入ったので（[BE-0041](../BE-0041-w
 
 この写像が収まりよく成り立つ理由は、XCUITest の場合と同じです。
 
-- 写像は**純粋に構造的**です。シナリオの構成要素から Playwright の呼び出しへの固定的な対応であり、生成時にモデルを参照しません。`run`／CI ゲート（[DESIGN §2](../../DESIGN.md)）には触れず、どこにも LLM を足しません。
+- 写像は**純粋に構造的**です。シナリオの構成要素から Playwright の呼び出しへの固定的な対応であり、生成時にモデルを参照しません。`run`／CI ゲート（[DESIGN §2](../../docs/concepts.md)）には触れず、どこにも LLM を足しません。
 - web の識別子規約（`data-testid`）と ARIA の `role` および名前は、すでに `Selector` の各フィールドに対応づいています（[BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md)）。そのため、各構成要素には自然な Playwright の対応物があります。この性質が、XCUITest の生成器を小さな全域関数に保っています。
 
 ## 詳細設計
 
 ### 生成テストが Playwright の *セマンティックな* locator を使う理由
 
-web の `run` ドライバ（[`drivers/playwright.py`](../../bajutsu/drivers/playwright.py)）は、Playwright のセマンティックな locator を意図的に**使いません**。DOM を走査して `Element` に正規化し、共有の `base.resolve_unique` で解決した frame の中心を座標クリックします。そのため、マッチングは iOS とバイト単位で同一です。
+web の `run` ドライバ（[`drivers/playwright.py`](../../bajutsu/common/drivers/playwright)）は、Playwright のセマンティックな locator を意図的に**使いません**。DOM を走査して `Element` に正規化し、共有の `base.resolve_unique` で解決した frame の中心を座標クリックします。そのため、マッチングは iOS とバイト単位で同一です。
 
 生成されるテストは、その**逆**です。`page.getByTestId(...)`、`getByRole(...)`、web-first アサーション（要素が条件を満たすまで自動で再試行するアサーション）を使います。この 2 つの選択は矛盾しません。理由は 2 つあります。
 
@@ -115,11 +115,11 @@ test.describe('Components', () => {
 
 ### 変更の形
 
-`to_xcuitest` に並べて `to_playwright(scenarios, …)` を追加します。置き場所は、独立したモジュール（例：`codegen_playwright.py`）か、`codegen.py` 内の新しい関数です。`--emit` による振り分けは [`cli/commands/codegen.py`](../../bajutsu/cli/commands/codegen.py) で行います。XCUITest の経路は、バイト単位で変わりません。
+`to_xcuitest` に並べて `to_playwright(scenarios, …)` を追加します。置き場所は、独立したモジュール（例：`codegen_playwright.py`）か、`codegen.py` 内の新しい関数です。`--emit` による振り分けは `cli/commands/codegen.py` で行います。XCUITest の経路は、バイト単位で変わりません。
 
 2 つの生成器は、同じ構造的な走査を共有します。走査はシナリオ、ステップ、アサーションの順に進み、未対応の構成要素は `// TODO` にします。この走査を小さな emitter の継ぎ目の背後にくくり出す案と、2 つの並列な全域関数のまま保つ案があります。どちらにするかは実装の細部です。ターゲットが 2 つの段階で過剰に抽象化することを避けるため、まずは並列関数の形を推奨します。
 
-ドキュメントも変わります。[codegen.md](../../docs/ja/codegen.md)（と英語版）に、`--emit playwright` ターゲットとそのマッピング表を加えます。
+ドキュメントも変わります。[codegen.md](../../docs/guides/codegen.md)（と英語版）に、`--emit playwright` ターゲットとそのマッピング表を加えます。
 
 ### prime directive との整合
 
@@ -141,8 +141,8 @@ test.describe('Components', () => {
 
 ## 参考
 
-[codegen.md](../../docs/ja/codegen.md), [`bajutsu/codegen.py`](../../bajutsu/codegen.py),
-[`bajutsu/drivers/playwright.py`](../../bajutsu/drivers/playwright.py),
+[codegen.md](../../docs/guides/codegen.md), [`bajutsu/codegen.py`](../../bajutsu/codegen),
+[`bajutsu/drivers/playwright.py`](../../bajutsu/common/drivers/playwright),
 [BE-0041 — Web（Playwright）バックエンド](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md),
 [BE-0019 — XCUITest backend](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend-ja.md),
 [BE-0025 — 座標 swipe の生成](../BE-0025-coordinate-swipe-generation/BE-0025-coordinate-swipe-generation-ja.md),

@@ -36,13 +36,13 @@
 いる画面です。
 
 この2枚と1つを、3つの利用者がステップごとに1枚の画像へ解決します。HTML レポートの要素ビューア
-（[`bajutsu/report/rows.py`](../../bajutsu/report/rows.py)）は、カーソルを合わせた要素の枠を画像の上に
+（[`bajutsu/report/rows.py`](../../bajutsu/common/report/rows.py)）は、カーソルを合わせた要素の枠を画像の上に
 描きます。serve の編集画面の要素ピッカー
 （[`bajutsu/serve/operations/reads.py`](../../bajutsu/serve/operations/reads.py)）は、画像上のクリックを
 要素ツリー経由でセレクタへ解決します。トリアージのコンテキスト
-（[`bajutsu/triage.py`](../../bajutsu/triage.py)）は、両方をまとめて失敗の調査役へ渡します。3つとも、
+（[`bajutsu/triage.py`](../../bajutsu/triage)）は、両方をまとめて失敗の調査役へ渡します。3つとも、
 画像は共通のヘルパー `displayed_screenshot`
-（[`bajutsu/evidence/core.py`](../../bajutsu/evidence/core.py)）で決めます。ヘルパーは `after.png` を
+（[`bajutsu/evidence/core.py`](../../bajutsu/common/evidence/core)）で決めます。ヘルパーは `after.png` を
 優先し、なければステップが持つスクリーンショットを選びます。
 要素ツリーのほうは、3つともマニフェストの `elements` 項目から取ります。
 
@@ -54,7 +54,7 @@ provider)`、すなわちファイルの種類と供給元だけです。どの�
 ### 対応が崩れる3つの経路
 
 **`web` ブロックでは、ネイティブの画像と WebView の要素ツリーが並びます。** `web` ブロックの内側で
-セレクタを解決する相手は [`WebContextDriver`](../../bajutsu/webview.py) です。
+セレクタを解決する相手は [`WebContextDriver`](../../bajutsu/common/drivers/webview) です。
 `WebContextDriver` が返す要素ツリーの座標系は WebView 自身のものであり、端末画面のものではありません。スクリーンショットのほうは、同じドライバからは取れません。`WebContextDriver` は
 `screenshot` に対して `UnsupportedAction` を送出するからです。そのためスクリーンショットはネイティブ
 ドライバから取得され、ステータスバーやネイティブの装飾を含む端末画面の全体を写します。要素ビューアは
@@ -154,8 +154,8 @@ WebView の要素ツリーの隣に書きません。対応の取れない成果
    は、そうしたステップから画像を取りません。既存の後方走査は、使えないスクリーンショットを記録した
    ステップでいったん止まるため、前のステップの画像まで遡りません。
 5. **マニフェストのスキーマと文書を更新する。** `SCHEMA_VERSION` を 9 に上げ、ファイルが保持している
-   履歴に注記を足します。[`docs/evidence.md`](../../docs/evidence.md) と
-   [`docs/reporting.md`](../../docs/reporting.md)、および日本語版に、新しいフィールドと、対応が取れない
+   履歴に注記を足します。[`docs/evidence.md`](../../docs/guides/evidence.md) と
+   [`docs/reporting.md`](../../docs/reference/outputs.md)、および日本語版に、新しいフィールドと、対応が取れない
    ときのビューアの挙動を書きます。
 
 ### 機械的に確認できる成果
@@ -215,5 +215,5 @@ WebView の原点と倍率が要ります。ブリッジはどちらも報告し
 - [BE-0341 — ステップの操作前にレポート用の成果物を取得する](../BE-0341-pre-action-evidence-capture/BE-0341-pre-action-evidence-capture-ja.md)：すべてのステップに操作前のベースラインを与えた項目であり、そこで先送りされた注記を本項目が片付け
   ます。
 - [BE-0234 — adb のシナリオ実行を高速化する（uiautomator dump のボトルネック）](../BE-0234-adb-run-performance/BE-0234-adb-run-performance-ja.md)：本項目が変えずに保つ、ステップあたりの読み取り予算。
-- [`docs/evidence.md`](../../docs/evidence.md)：成果物の供給元を含む、成果物取得の仕組み。
-- [`docs/reporting.md`](../../docs/reporting.md)：`manifest.json` と HTML レポートの要素ビューア。
+- [`docs/evidence.md`](../../docs/guides/evidence.md)：成果物の供給元を含む、成果物取得の仕組み。
+- [`docs/reporting.md`](../../docs/reference/outputs.md)：`manifest.json` と HTML レポートの要素ビューア。

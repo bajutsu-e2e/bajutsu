@@ -122,4 +122,4 @@ Log:
 - [BE-0263](../BE-0263-serve-author-tiling-layout/BE-0263-serve-author-tiling-layout.md): the tiling layout. The components must keep working with that layout. The CSS layers must keep working with that layout too.
 - [BE-0072](../BE-0072-responsive-web-ui/BE-0072-responsive-web-ui.md): the responsive layout. The migration preserves that layout.
 - [BE-0247](../BE-0247-serve-frontend-es-modules/BE-0247-serve-frontend-es-modules.md): the move to native ES modules. Units 4 and 6 complete that module structure.
-- [`docs/web-ui.md`](../../docs/web-ui.md): the current screens of the web interface.
+- [`docs/web-ui.md`](../../docs/guides/web-ui.md): the current screens of the web interface.
