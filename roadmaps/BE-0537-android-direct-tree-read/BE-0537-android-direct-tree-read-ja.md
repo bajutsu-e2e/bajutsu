@@ -7,9 +7,9 @@
 |---|---|
 | 提案 | [BE-0537](BE-0537-android-direct-tree-read-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **実装中** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0537") |
-| 実装 PR | [#2709](https://github.com/bajutsu-e2e/bajutsu/pull/2709), [#2739](https://github.com/bajutsu-e2e/bajutsu/pull/2739), [#2767](https://github.com/bajutsu-e2e/bajutsu/pull/2767)（単位 1、ツール） |
+| 実装 PR | [#2709](https://github.com/bajutsu-e2e/bajutsu/pull/2709), [#2739](https://github.com/bajutsu-e2e/bajutsu/pull/2739), [#2767](https://github.com/bajutsu-e2e/bajutsu/pull/2767)（単位 1、ツール）、[#2825](https://github.com/bajutsu-e2e/bajutsu/pull/2825)（単位 1、4〜7） |
 | トピック | プラットフォーム対応 |
 | 関連 | [BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md), [BE-0245](../BE-0245-adb-resident-uiautomator-server/BE-0245-adb-resident-uiautomator-server-ja.md), [BE-0332](../BE-0332-read-lag-barrier/BE-0332-read-lag-barrier-ja.md), [BE-0355](../BE-0355-native-z-position/BE-0355-native-z-position-ja.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md), [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md) |
 <!-- /BE-METADATA -->
@@ -111,13 +111,16 @@ BE-0407 では、以前にセトル段階の2回目の確認用ダンプを省�
 
 > 作業が進むたびに更新してください。チェックリストは「詳細設計」の MECE な作業分解（作業単位ごとに1項目）に対応し、ログには変更内容と時期を（古い順に）PR へのリンク付きで記録します。
 
-- [ ] 単位 1：アイドル待ちの上限を0にする変種を含む、段階ごとの基準値
+- [x] 単位 1：アイドル待ちの上限を0にする変種を含む、段階ごとの基準値
 - [x] 単位 2：2つの経路での走査の書き出し処理、ドライバー側のオプトイン、同等性のテスト
 - [x] 単位 3：API レベル33以降のプリフェッチのフラグ、キャッシュの消去、追加の API レベル
-- [ ] 単位 4：`scroll` ステップでの読み取りマークの関門
-- [ ] 単位 5：走査の経路でアイドル待ちを外すことと、同じ関門
-- [ ] 単位 6：デフォルトの切り替えと、1リリースの間残す `read=dump`
-- [ ] 単位 7：`docs/architecture.md` とそのミラー、BE-0407 と BE-0410 への相互リンク
+- [x] 単位 4：`scroll` ステップでの読み取りマークの関門
+- [x] ~~単位 5：走査の経路でアイドル待ちを外すことと、同じ関門~~
+  - 計測したうえで、2026年12月7日のメンテナーの判断により取り込まなかった。ステップ中央値の区間が重なったため、ルール上の関門は合格だった。ただし同じ計測で、ツリーの読み取りは短くならず、一部の `wait` ステップは遅くなった
+- [x] ~~単位 6：デフォルトの切り替えと、1リリースの間残す `read=dump`~~
+  - 同じ判断で実施しなかった。2つの関門を通れば切り替えるという設計からは外れる。走査はノイズを超える読み取り時間の短縮を示さず、切り替えても「動機」の節が挙げる結果は得られない。デフォルトはプラットフォームのダンプのままで、`read=traverse` はオプトインのまま残す
+- [x] 単位 7：`docs/architecture.md` とそのミラー、BE-0407 と BE-0410 への相互リンク
+  - この単位の指示のうち1つは実施していない。指示は、BE-0410 の最初の作業単位のうち走査の部分を、この項目で達成済みにすることを求めている。単位 6 の切り替えがないため、走査は主たる読み取りではない。走査の部分は未完了のまま残し、BE-0410 にその旨を書き添えた
 
 ログは次のとおりです。
 
@@ -135,7 +138,17 @@ API レベル34未満では何もしません。`conformance (adb)` ジョブは
 これで `read=traverse` での再実行が、書き出し処理の各分岐に届きます。書き出し処理は
 Android の end-to-end ジョブでしかビルドされないため、そのジョブの最初の実行が最初のビルドです。
 
-[#2767](https://github.com/bajutsu-e2e/bajutsu/pull/2767) — 単位 1、ツールのみ。サーバーが `idle=0` を受け付け、読み取りのアイドル待ちをすべて0にして `dumpWindowHierarchy` はそのまま使います。ドライバーは `BAJUTSU_ADB_IDLE_WAIT=0` のときにこれを送ります。`scripts/resident_laps.py` は、logcat のダンプから段階ごとの lap を集計します。計測は実行できませんでした。ホストの負荷平均が200近くあり、借りたエミュレーター2台とも `system_server` が落ちたためです。3つの変種（デフォルト、`idle=0`、`read=traverse`）を負荷の低いマシンで計測するまで、チェックは外したままにします。
+[#2767](https://github.com/bajutsu-e2e/bajutsu/pull/2767) — 単位 1、ツールのみ。サーバーが `idle=0` を受け付け、読み取りのアイドル待ちをすべて0にして `dumpWindowHierarchy` はそのまま使います。ドライバーは `BAJUTSU_ADB_IDLE_WAIT=0` のときにこれを送ります。`scripts/resident_laps.py` は、logcat のダンプから段階ごとの lap を集計します。当時は計測できませんでした。ホストの負荷平均が200近くあり、借りたエミュレーター2台とも `system_server` が落ちたためです。3つの変種（デフォルト、`idle=0`、`read=traverse`）を負荷の低いマシンで計測するまで、チェックは外したままにしていました。
+
+[#2825](https://github.com/bajutsu-e2e/bajutsu/pull/2825) — 単位 1、4〜7。Android 14 の Pixel 8 エミュレーターで計測しました。計測の条件、レポート、再実行のスクリプトは [`misc/`](misc/README.md) にあります。
+
+単位 1 では、読み取りの手前のアイドル待ちは1〜2ミリ秒でした。プラットフォームのダンプ内部の待ちは、`POST /act` が返すツリーに約400ミリ秒をかけていました。読み取り段階の中央値は、`controls.yaml` ではダンプが69ミリ秒、走査が150ミリ秒でした。動き続ける画面では、ダンプが324ミリ秒、走査が288ミリ秒でした。変種ごとに3回の実行なので、信頼区間ではなく粗い目安です。
+
+単位 4 の関門は通りました。`scroll` の中央値は、ダンプで5.530秒、走査で5.241秒でした。区間は重なり、比では走査がわずかに速い結果でした。
+
+単位 5 の関門は、区間が重なったため、2つの画面とも合格でした。`GET /source` にかかる時間は、どのステップでも減りませんでした。`controls.yaml` の最初の2ステップでは増えました。動き続ける画面の最後の `wait` は、中央値が1.1秒から3.5秒になりました。
+
+単位 6 は、切り替えずに閉じました。`docs/architecture.md` とそのミラーは、オプトインの読み取りを説明するようにしました。BE-0407 と BE-0410 からこの項目へのリンクを加えました。走査は主たる読み取りになりませんでした。そのため BE-0410 の最初の作業単位のうち走査の部分は、そちらで未完了のまま残します。
 
 ## 参考
 

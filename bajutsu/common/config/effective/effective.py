@@ -13,6 +13,7 @@ from bajutsu.common.config.schema import (
 )
 from bajutsu.common.drivers import base
 from bajutsu.common.scenario import Redact, RenderSettle
+from bajutsu.common.scenario.models.web_context import holds_hook_token
 
 from .ai_config import AiConfig
 from .android_config import AndroidConfig
@@ -222,7 +223,8 @@ class Effective:
             # A target's `storageState` resolves against the file that declares it and is confined
             # like every other path field here (BE-0529).
             ctx = self.platform_config.context
-            if ctx is None or ctx.storage_state is None:
+            if ctx is None or ctx.storage_state is None or holds_hook_token(ctx.storage_state):
+                # A token-built path has no location yet; the run confines it once it has one.
                 return common
             rebased_ctx = ctx.model_copy(
                 update={"storage_state": at("subject.context.storageState", ctx.storage_state)}

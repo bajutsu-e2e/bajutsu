@@ -138,7 +138,13 @@ def _run_backend(results: list[RunResult]) -> str:
 # v25 (BE-0532): a web target that configures `subject.version` records `app.version` (and
 # `appSource.commit`) under `provenance.targets.<name>`, with the same null-and-`unavailable` gap
 # convention as v19.
-SCHEMA_VERSION = 25
+# v26 (BE-0529): a scenario carries "injected_contexts" — per web target, the names of the cookies
+#   its context block injected and whether a storage-state file seeded it, never a value. Absent on
+#   an older run, which a reader treats as nothing injected.
+# v27 (BE-0462): an actuation may carry "delivery" — whether its touch reached the app, from the iOS
+#   Simulator's log — and an alert record "unconfirmed", when every touch made for it was dropped.
+#   Absent on every older run, which a reader treats as unchecked.
+SCHEMA_VERSION = 27
 
 REDACTION_RULES_KEY = "redactionRules"
 
@@ -521,16 +527,18 @@ def junit_xml(results: list[RunResult], not_applicable: Sequence[Mapping[str, st
         case = ET.SubElement(
             suite, "testcase", name=_junit_name(r.scenario, r.coordinates), classname=classname
         )
-        if r.ignored_settings:
-            # JUnit has no field for a setting the run went without, so it rides a property CI
-            # tooling can read without the manifest (BE-0467); the verdict never reads it.
+        # JUnit has no field for a setting the run went without (BE-0467) or a sign-in it started
+        # with (BE-0529), so each rides a property CI tooling can read without the manifest; the
+        # verdict never reads them.
+        disclosed: list[tuple[str, list[object]]] = [
+            ("bajutsu.ignoredSettings", [asdict(g) for g in r.ignored_settings]),
+            ("bajutsu.injectedContexts", [asdict(c) for c in r.injected_contexts]),
+        ]
+        if any(entries for _, entries in disclosed):
             props = ET.SubElement(case, "properties")
-            ET.SubElement(
-                props,
-                "property",
-                name="bajutsu.ignoredSettings",
-                value=json.dumps([asdict(g) for g in r.ignored_settings]),
-            )
+            for name, entries in disclosed:
+                if entries:
+                    ET.SubElement(props, "property", name=name, value=json.dumps(entries))
         if not r.ok:
             failure = ET.SubElement(case, "failure", message=r.failure or "failed")
             failure.text = _details(r)

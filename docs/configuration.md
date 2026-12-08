@@ -115,7 +115,7 @@ so a key another platform takes fails as unknown on this one, with the accepted 
 | Group | iOS | Android | Web |
 |---|---|---|---|
 | `subject` | `id`, `path`, `build`, `sourceRoot`, `reinstall`, `launch.env`, `launch.args`, `launch.deeplink`, `startWhen`, `idNamespaces` | `id`, `path`, `build`, `sourceRoot`, `reinstall`, `launch.env`, `launch.deeplink`, `grantPermissions`, `startWhen`, `idNamespaces` | `url`, `launch.env`, `startWhen`, `idNamespaces` |
-| `runsOn` | `ios.model`, `ios.os`, `ios.kind`, `ios.family`, `ios.locale`, `ios.seedPhotos` | `android.avd`, `android.apiLevel`, `android.locale`, `android.seedPhotos` | `browser.kind`, `browser.version`, `browser.emulate`, `browser.viewport`, `browser.deviceScaleFactor` |
+| `runsOn` | `ios.model`, `ios.os`, `ios.kind`, `ios.family`, `ios.locale`, `ios.seedPhotos` | `android.avd`, `android.apiLevel`, `android.kind`, `android.locale`, `android.seedPhotos` | `browser.kind`, `browser.version`, `browser.emulate`, `browser.viewport`, `browser.deviceScaleFactor` |
 | `driver` | `runner.testRunner`, `runner.build`, `runner.hostAddress` | `runner.apkDir`, `nativeZ`, `residentRecovery.readRetries`, `residentRecovery.restart` | `headless`, `idAttributes` |
 
 `runsOn` also takes `ignoredSettings` on every platform. That key names no destination. It lists
@@ -407,8 +407,8 @@ Some `runsOn` fields are device conditions:
 
 | Platform | Conditions |
 |---|---|
-| iOS | `ios.model`, `ios.os`, `ios.family`, and a list on `ios.kind` |
-| Android | `android.avd`, `android.apiLevel` |
+| iOS | `ios.model`, `ios.os`, `ios.family`, and a list or `any` on `ios.kind` |
+| Android | `android.avd`, `android.apiLevel`, and a list or `any` on `android.kind` |
 | Web | `browser.version`, and a list on `browser.kind` |
 
 A list on `model` or `avd` counts as a condition too. A version range uses npm's
@@ -613,17 +613,46 @@ A value may name `${secrets.<name>}` or `${hooks.<name>.<key>}`. The runner subs
 setup commands finish and before the browser starts. The recorded scenario keeps the token. A token
 that names nothing the run provides fails the scenario before the first step.
 
-The `storageState` path is a literal: it cannot hold a `${...}` token. A relative path resolves against
-the directory of the config file. The resolved file must
-stay inside that directory. A reset context and a relaunched browser apply the same block again.
+A literal `storageState` path resolves against the directory of the config file. The file must stay
+inside that directory. A reset context and a relaunched browser apply the same block again.
+
+A command can also generate the state file. It writes the file into the directory that
+`BAJUTSU_SCRATCH_DIR` names, and reports the path through its output file:
+
+```yaml
+subject:
+  url: http://127.0.0.1:8787/
+  context:
+    storageState: "${hooks.login.statePath}"
+hooks:
+  beforeRun:
+    - name: login
+      cmd: "./scripts/sign-in.sh"   # writes $BAJUTSU_SCRATCH_DIR/state.json and statePath=...
+```
+
+A path built from a `${hooks.*}` token must resolve inside a scratch directory: the run's, or the
+scenario's. Any other result fails the scenario before the launch. The path accepts no other token.
+
+Before any device work, the load checks each `${hooks.*}` token of the block that a scenario ends up
+with. A token must name a `beforeRun` or `beforeScenario` entry the scenario can read. A target token
+that the scenario overrides does not count. The `record`, `crawl`, and `repl` commands run no
+`beforeScenario` entry, so a target they use reads a `beforeRun` entry instead.
 
 A scenario writes the same block under `preconditions.subject.context`. Cookies merge with the
 target's by `name`, `domain`, and `path`, and the scenario's entry wins. A scenario's `storageState`
 replaces the target's. The value `context: null` drops the target's block. A target of any other
 platform fails at load when it declares the block.
 
-This release applies cookies and storage state. Request headers need a scope that survives
-redirects, and a separate item will cover them.
+The report names what a scenario started with. It lists the Cookie names of each web target. It
+also says whether a storage-state file seeded the context. It records no value
+([reporting](reporting.md)).
+
+A `context` value can read the output of a `hooks` entry. Bajutsu masks the outputs of that entry,
+as if it set `mask: true`. A literal value gets no such masking: the run copies the scenario or
+config text into its evidence. Write a credential as a `${...}` token.
+
+The block holds cookies and storage state. It does not set request headers: a header needs a scope
+that survives redirects ([#2805](https://github.com/bajutsu-e2e/bajutsu/issues/2805)).
 
 #### Android app locale (`runsOn.android.locale`, BE-0478)
 
@@ -1088,7 +1117,13 @@ Every later command in scope reads earlier outputs as environment variables. Eac
 |---|---|
 | `BAJUTSU_RUN_ID`, `BAJUTSU_RUN_DIR`, `BAJUTSU_TARGET` | every entry, under every command (`BAJUTSU_RUN_DIR` is unset under `sandbox`, where the run directory has no mount) |
 | `BAJUTSU_SCENARIO`, `BAJUTSU_SCENARIO_FILE`, `BAJUTSU_WORKER` | `beforeScenario` and `afterScenario` |
+| `BAJUTSU_SCRATCH_DIR` | every entry: the run's scratch directory for `beforeRun` and `afterRun`, the scenario's for `beforeScenario` and `afterScenario` |
 | `BAJUTSU_VERDICT` (`success` or `failure`) | `afterRun` and `afterScenario` |
+
+A scratch directory is a place for generated credentials. It sits under the system temporary
+directory, outside the suite and the run directory. The scenario's directory lasts for one scenario,
+and the run's lasts from before `beforeRun` to after `afterRun`. Bajutsu deletes both. A later run
+also deletes the directories that a killed run left behind.
 
 `BAJUTSU_WORKER` is the worker index under `run --workers`. A scenario's hooks run in the worker
 that runs the scenario itself. Parallel scenarios run their hooks in parallel. A script that
@@ -1141,8 +1176,10 @@ hooks:
   interface. The browser or the app on the worker then reaches the server at `127.0.0.1:<port>`.
 - **Files.** Bajutsu mounts the config's directory read-only, as the worker prepared it. The
   directory holding the output files is mounted writable instead. Bajutsu rewrites
-  `BAJUTSU_OUTPUT` to that file's path inside the container. `BAJUTSU_RUN_DIR` stays unset there:
-  the run directory has no mount.
+  `BAJUTSU_OUTPUT` to that file's path inside the container. The scratch directories are mounted
+  writable too, and `BAJUTSU_SCRATCH_DIR` names the path inside the container. A `storageState` path
+  under it maps back to the file outside. `BAJUTSU_RUN_DIR` stays unset there: the run directory has
+  no mount.
 
 A target whose hooks meet the `sandbox` mode needs that block. Without one the run fails before any
 device work, and the message names the block.
@@ -1346,8 +1383,9 @@ The design is in
 Some settings reach the device before the first step, and not every environment can apply them. The
 iOS Simulator wipes a device with `simctl erase`, which a real iPhone or a WebDriver endpoint cannot
 run; a browser has no app launch to pass `subject.launch.env` to. One table per environment route (the
-iOS Simulator, an iOS real device, a live WebDriver endpoint, Android, and the web) decides how each
-setting is handled:
+iOS Simulator, a Device Farm managed Simulator, an iOS real device, a live WebDriver endpoint, an
+Android emulator, an Android real device, and the web) decides how each setting is handled. The two
+Android tables hold the same values today. Each table puts a setting in one of three states:
 
 | Support | Meaning | Run behavior |
 |---|---|---|
@@ -1393,9 +1431,14 @@ JUnit testcase, and `ignoredSettings` in the CTRF test's `extra` ([reporting](re
 launch also logs a warning naming it — the only trace for a lease that writes no report, such as
 `record` or `crawl`. The map is checked when the config loads: an unknown key or a
 blank reason fails, and `defaults.platforms.<platform>.runsOn` may not carry it, because an ignored
-setting belongs to one environment. A declaration for a setting the target's route supports or satisfies fails the run
-preflight, so a stale declaration cannot hide a regression once the route gains the setting. A
-scenario never declares a setting ignored; it stays one definition of the test for every environment.
+setting belongs to one environment. A stale declaration fails the run preflight. It thus cannot hide
+a regression once a route gains the setting. A declaration is stale when every kind in the target's
+kind set supports or satisfies the setting. Take a target with `kind: [simulator, device]` that
+ignores `erase`. The real-device kind cannot erase, so the declaration is not stale. Its Simulator run
+thus passes this check too. A route
+with no kind (`web`, `ios-live`, or the managed Simulator) answers from its own table.
+A scenario never declares a setting ignored; it stays one definition of the test for every
+environment.
 
 The same table answers in two more places, both before any device work. With `--config` and
 `--target`, `bajutsu lint` runs the settings check beside the step check, with no device

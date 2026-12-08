@@ -31,4 +31,6 @@ class _Reply:
     reason: str | None = None
     # The runner's protocol number from `/health` (BE-0563); None when the reply states none.
     protocol: int | None = None
+    # The id the runner marked this request's touch with (BE-0462); None when it synthesized none.
+    synthesis_id: str | None = None
     raw: bytes | None = field(default=None, repr=False)

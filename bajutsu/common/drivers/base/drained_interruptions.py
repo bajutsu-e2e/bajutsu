@@ -38,6 +38,10 @@ class DrainedInterruptions:
     `unidentified` is the button lists of SpringBoard alerts a resolving read found and no rule
     identified, recorded on every check. Unlike `declined` it fails nothing: it feeds the
     blocked-screen note. `gave_up` is the showings the backend stopped pressing (BE-0461).
+
+    `tapped_synthesis_ids` and `banner_synthesis_ids` list, per tapped label and per banner, the
+    touches the backend made for it (BE-0462). `unconfirmed_taps` and `unconfirmed_banners` hold the
+    positions whose every one of those touches was dropped, so the app never received the answer.
     """
 
     tapped: list[str]
@@ -47,6 +51,20 @@ class DrainedInterruptions:
     tapped_surfaces: list[Literal["native", "inTree"]] = field(default_factory=list)
     unidentified: list[list[str]] = field(default_factory=list)
     gave_up: list[GaveUpAlert] = field(default_factory=list)
+    tapped_synthesis_ids: list[list[str]] = field(default_factory=list)
+    banner_synthesis_ids: list[list[str]] = field(default_factory=list)
+    unconfirmed_taps: frozenset[int] = frozenset()
+    unconfirmed_banners: frozenset[int] = frozenset()
+
+    def tapped_ids_of(self, index: int) -> list[str]:
+        """The touches behind the `index`-th tap, empty when the runner did not say."""
+        ids = self.tapped_synthesis_ids
+        return ids[index] if index < len(ids) else []
+
+    def banner_ids_of(self, index: int) -> list[str]:
+        """The touches behind the `index`-th banner, empty when the runner did not say."""
+        ids = self.banner_synthesis_ids
+        return ids[index] if index < len(ids) else []
 
     def alert_of(self, index: int) -> list[str]:
         """What the monitor matched the `index`-th tap by, or empty when the runner did not say."""
@@ -75,4 +93,12 @@ class DrainedInterruptions:
             + [later.surface_of(i) for i in range(len(later.tapped))],
             unidentified=self.unidentified + later.unidentified,
             gave_up=self.gave_up + later.gave_up,
+            tapped_synthesis_ids=[self.tapped_ids_of(i) for i in range(len(self.tapped))]
+            + [later.tapped_ids_of(i) for i in range(len(later.tapped))],
+            banner_synthesis_ids=[self.banner_ids_of(i) for i in range(len(self.banners))]
+            + [later.banner_ids_of(i) for i in range(len(later.banners))],
+            unconfirmed_taps=self.unconfirmed_taps
+            | {len(self.tapped) + i for i in later.unconfirmed_taps},
+            unconfirmed_banners=self.unconfirmed_banners
+            | {len(self.banners) + i for i in later.unconfirmed_banners},
         )

@@ -1682,11 +1682,13 @@ deterministic `run` verdict.
   driver drives no device
   ([BE-0468](../roadmaps/BE-0468-runson-family-and-any-of/BE-0468-runson-family-and-any-of.md)).
 - **A fan-out job requires no placement.** A job of `POST /api/run-set` requires its target's
-  `platform:<p>`, `job:run-intent`, and the `cap:` and `setting:` tokens of its scenario's route
-  (below). An iOS job adds the family tokens above and one `kind:<kind>` token per kind its runs
+  `platform:<p>`, `job:run-intent`, and the route tokens below: `route:<route>`, `cap:`, and
+  `setting:`, or one `routeset:` token for a `kind: any` target. An iOS job adds the family tokens above and one `kind:<kind>` token per kind its runs
   take. It requires no `host:`, `environment:`, or `machine:` token. A worker serving the platform
   can lease it, local or Device Farm, when it advertises those tokens. A Device Farm worker
-  advertises no family token, so a target naming `runsOn.ios.family` never routes there. A worker that advertises an `environment:` token otherwise
+  advertises no family token, so a target naming `runsOn.ios.family` never routes there. It advertises
+  `route:android-device` and no emulator route, so an Android target needs `kind: device` or `any` to
+  reach it. A worker that advertises an `environment:` token otherwise
   leases only the jobs requiring that token. A fan-out job is the exception, since it names no
   environment ([BE-0484](../roadmaps/BE-0484-job-group-lease/BE-0484-job-group-lease.md)).
 - **A paired device reads as connected.** `devicectl` lists every paired real device, plugged in or
@@ -1695,12 +1697,13 @@ deterministic `run` verdict.
   routed to that worker fails when its run drives the device. The job does not stay queued.
 - **A run job also requires what its steps and settings need on its route
   ([BE-0467](../roadmaps/BE-0467-environment-specific-settings/BE-0467-environment-specific-settings.md)).** Each target resolves to an environment route: `ios-simulator`,
-  `ios-device`, `ios-live` (a WebDriver endpoint), `android-emulator`, `android-device`, or `web`.
-  A platform alone is not enough, since the three iOS routes support different settings. An Android
+  `ios-managed-simulator` (a Device Farm managed Simulator), `ios-device`, `ios-live` (a WebDriver
+  endpoint), `android-emulator`, `android-device`, or `web`.
+  A platform alone is not enough, since the iOS routes support different settings. An Android
   target's `runsOn.android.kind` picks its route
   ([BE-0518](../roadmaps/BE-0518-android-routes-and-kind-any/BE-0518-android-routes-and-kind-any.md)). The job requires three kinds of
   token:
-  - `route:<route>` for every iOS and Android target. A scenario that needs no capability and no
+  - `route:<route>` for every iOS and Android target, except one on the managed Simulator. A scenario that needs no capability and no
     setting still carries it. A `kind: device` Android job thus stays queued while the workers
     hold emulators alone. A fake-driver job needs none;
   - `cap:<route>:<capability>` for each capability the steps routed to that target need;
@@ -1746,8 +1749,10 @@ deterministic `run` verdict.
   when three conditions hold together:
   - a live worker already drives the job's route;
   - no live worker advertises every token the job needs;
-  - no live worker can serve the job at all. A worker from before this item matches on its other
-    tokens, so while one still serves the job, a mixed fleet accepts it.
+  - no live worker can serve the job at all. A worker from before BE-0467 matches on its other
+    tokens. While one still serves the job, a mixed fleet accepts it. The server never sets the
+    `route:` need aside. This case thus covers jobs with no such need. Those are `web` jobs and
+    fake-driver jobs. A job whose scenario the server cannot read is one too.
 
   `POST /api/run` then returns `400`. The error lists each missing token with the
   steps or settings that need it. `POST /api/run-set` checks each of its jobs the same way. One
@@ -1772,8 +1777,8 @@ deterministic `run` verdict.
   one-time notice, and go away in the next release. The inventory and the worker capability file
   now supply what the override was for. An override can also claim a runtime the machine lacks.
   Neither may carry the reserved `environment:`, `host:`, `machine:`, `device:`, `cap:`,
-  `setting:`, `job:`, `platform:`, `kind:`, `command-execution:`, `named-execution:`, or
-  `named-command:` prefix, which the worker fills itself. A worker rejects such a token at startup.
+  `setting:`, `job:`, `platform:`, `kind:`, `route:`, `runner:`, `build:`, `command-execution:`,
+  `named-execution:`, or `named-command:` prefix, which the worker fills itself. A worker rejects such a token at startup.
   An override thus cannot claim a config source that the worker's `commandExecution` block refuses.
 - **A job with a config-declared command needs a worker that runs it.** A job whose config
   declares a `hooks.*` command line requires `command-execution:<source>`, where the source is
@@ -1802,7 +1807,7 @@ deterministic `run` verdict.
 > interpreter, so such a worker fails every `run` it leases.
 >
 > BE-0467 goes the other way. A worker built before it advertises no `cap:` or `setting:` token, and
-> the control plane matches such a worker on the other tokens alone, so an upgrade never strands a
+> the control plane matches such a worker on the other tokens alone, so that upgrade strands no
 > queue. The lease records `workerRouting: unchecked` on each such job's provenance, which reaches
 > the run's `manifest.json`. A report rendered on view, as a local serve renders it, lists that record
 > under *notices*. The report baked at run time does not, since the old worker baked it before the
@@ -1813,6 +1818,13 @@ deterministic `run` verdict.
 > `platform:` token. In both cases the fan-out jobs stay queued and count toward
 > `bajutsu_unroutable_jobs`. A worker started with `--capabilities platform:…` or `kind:…` used to
 > start, and now refuses to start. Remove the token, since the worker fills both prefixes itself.
+>
+> BE-0518 needs the server and every worker upgraded together. Drain the queue first. Every iOS and
+> Android job now requires `route:<route>`, which a worker built before that change never advertises.
+> A managed Simulator job is the one exception.
+> At startup, the upgraded server fails each queued job that still waits on a `cap:android:` or
+> `setting:android:` token. An Android target now defaults to `runsOn.android.kind: emulator`, so add
+> `kind: device` to each target that drives a real device.
 
 ### Borrowing devices from a lease broker (BE-0511)
 

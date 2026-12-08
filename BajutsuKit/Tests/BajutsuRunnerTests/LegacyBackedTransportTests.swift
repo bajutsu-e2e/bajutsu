@@ -48,10 +48,10 @@ final class LegacyBackedTransportTests: XCTestCase {
     ///
     /// The declaration is what a test has to check rather than assume. On this stack the caller is
     /// `HTTPServer`'s `connections` queue, which declares `.userInitiated` itself, so deleting the
-    /// declaration changes nothing observable — and from Unit 5 the caller is a NIO event-loop thread
-    /// at the default QoS, where deleting it silently drops the decode of the request and the encode
-    /// of the reply to a lower band, the "scheduling delay indistinguishable from a dead runner"
-    /// BE-0362 exists for. Driving `blocking` from a `.utility` queue is what tells the two apart.
+    /// declaration changes nothing observable. A caller at a lower band would then silently drop the
+    /// decode of the request and the encode of the reply with it, the "scheduling delay
+    /// indistinguishable from a dead runner" BE-0362 exists for. Driving `blocking` from a `.utility`
+    /// queue is what tells the two apart.
     func testTheReplyTaskDeclaresUserInitiatedRatherThanInheriting() {
         let transport = LegacyBackedTransport()
         final class Box: @unchecked Sendable { var priority: TaskPriority? }

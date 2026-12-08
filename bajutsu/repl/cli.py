@@ -21,6 +21,7 @@ from bajutsu.cli._shared import (
     _resolve_kind,
     _select_actuator_or_exit,
     _start_hooks_or_exit,
+    _with_context_hooks_or_exit,
     _with_headed,
     _with_worker_device,
 )
@@ -121,7 +122,8 @@ def repl(
         "--kind",
         help="iOS and Android: the one of the target's runsOn.<platform>.kind to inspect on — "
         "simulator / device on iOS, emulator / device on Android; a kind the target does not "
-        "declare exits 2 (default: the first listed kind)",
+        "declare exits 2 (default: the first listed kind; an any target takes the first candidate "
+        "kind with a fitting device, virtual first)",
     ),
     attach: bool = typer.Option(
         False,
@@ -177,15 +179,17 @@ def repl(
     # opens the browser on a host that is not listening, and every `tree` reads the error page. The
     # matching `afterRun` runs when this command exits (atexit), as `record` and `crawl` run theirs.
     hook_run_id = new_run_id("repl-")
-    _start_hooks_or_exit(
+    session = _start_hooks_or_exit(
         eff,
         run_id=hook_run_id,
         runs_dir=runs_root(),
         run_dir=runs_root() / hook_run_id,
         teardown_at_exit=True,
+        scenarioless=True,
         actuator=actuator,
         udid_spec=udid,
     )
+    eff = _with_context_hooks_or_exit(eff, session)
 
     # Unlike `record` / `crawl`, which keep stdout for their one final result line and narrate
     # progress to stderr, this shell's output *is* the product: every command's answer goes to

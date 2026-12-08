@@ -235,7 +235,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:0c9ef6c3caa38d503cbd3838e207eaf733345586ca1bc295171d1cbd7f2e52ea
+  content_hash: sha256:a8598e05596c383dd844d7dce8f3fee05a1c46f5df249499a7f83916ad60c902
 - kind: project-relative
   target: claude
   value: .claude/skills/investigate-ci-failure/references/known-ci-failure-patterns.md
@@ -244,7 +244,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:f097a37319d95e9c52824caf18ea49ba213d419d75fd62515e189e6518ee68aa
+  content_hash: sha256:f0b9618cf8b1a5ec46882ac210ea7965f229457d23be7ebad9b4a6bdc2883329
 - kind: project-relative
   target: claude
   value: .claude/skills/investigate-scenario-flakiness
@@ -488,8 +488,8 @@ local_deployed_file_hashes:
   .claude/skills/implement-be/SKILL.md: sha256:321507e5cccc1c9fb74f3e701523bbb64fcb8acaf185aa8b962193d029e0e511
   .claude/skills/implement-be/references/pr-followup-loop.md: sha256:63c02814474bb76847371daaa8f6046a538bec1af680278958d9859c93fb0a26
   .claude/skills/implement-be/references/self-review.md: sha256:f324ce9be4397e623035253643aca81254ff08896d2191d0e1031e2ce02bff4f
-  .claude/skills/investigate-ci-failure/SKILL.md: sha256:0c9ef6c3caa38d503cbd3838e207eaf733345586ca1bc295171d1cbd7f2e52ea
-  .claude/skills/investigate-ci-failure/references/known-ci-failure-patterns.md: sha256:f097a37319d95e9c52824caf18ea49ba213d419d75fd62515e189e6518ee68aa
+  .claude/skills/investigate-ci-failure/SKILL.md: sha256:a8598e05596c383dd844d7dce8f3fee05a1c46f5df249499a7f83916ad60c902
+  .claude/skills/investigate-ci-failure/references/known-ci-failure-patterns.md: sha256:f0b9618cf8b1a5ec46882ac210ea7965f229457d23be7ebad9b4a6bdc2883329
   .claude/skills/investigate-scenario-flakiness/SKILL.md: sha256:7bc61965a17fad81ed516248e966ac64980d0d6a34039477d27dc0320a2f9810
   .claude/skills/japanese-document-writing/SKILL.md: sha256:56d7d54daee3a7826c571e98fccb7dcf2d891499e117feb3acce65544b2f2411
   .claude/skills/japanese-document-writing/references/argument.md: sha256:34a642cd51b155203f6be2342db2b6ae5a96a7a40ee7c400001560f16d89a3cf

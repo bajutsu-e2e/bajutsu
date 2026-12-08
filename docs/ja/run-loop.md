@@ -282,7 +282,7 @@ Command Line Interface (CLI) の `run` はこの `run_and_report` を呼びま�
 
 **デバイスの条件から作る run（BE-0452）。** シナリオを動かすターゲットの `runsOn` は、デバイスの条件を宣言できます。そのときは、シナリオを実行する前に `bajutsu/run/device_matrix.py` が呼び出し全体の計画を、次の順で立てます。
 
-1. 各プールの 1 回だけの読み取り（`common/devices/facts.py`）
+1. 各プールの 1 回だけの読み取り（`common/devices/facts.py`）。`kind: any` のターゲットの候補の種類は、デバイスをリースする前に `common/capability/kind_candidates.py` が求めます（BE-0518）
 2. 各シナリオの run の作成と、run ごとの適格なデバイスの選択（`common/devices/runs.py`）
 3. 同じデバイスを使う run の、1 つのセルへのまとめ
 
