@@ -22,7 +22,10 @@ class Mock(_Model):
     """
 
     match: RequestMatch = Field(
-        description="Which outgoing requests the mock answers, by request-side matcher fields."
+        description=(
+            "Which outgoing requests the mock answers: method / url / urlMatches / path / "
+            "pathMatches / bodyMatches; `query` and `body` dictionaries are refused."
+        )
     )
     respond: MockResponse = Field(
         default_factory=MockResponse,
