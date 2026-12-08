@@ -39,7 +39,7 @@ Bajutsu の決定性の監査は、本物の flake、つまり何も変えてい
 | `20260812-013907` | iOS 18.6 | 成功 | `sha256:c6b97d3d1…` |
 | `20260812-014335` | iOS 26.5 | 失敗 | `sha256:c6b97d3d1…` |
 
-両方の manifest を [`longitudinal`](../../bajutsu/analysis/audit.py) に渡すと、こう報告されます。
+両方の manifest を [`longitudinal`](../../bajutsu/analysis/audit) に渡すと、こう報告されます。
 
 ```
 flaky          runs=2 passed=1  native alert can be tapped
@@ -52,7 +52,7 @@ flaky          runs=2 passed=1  native alert cancel leaves a distinct result
 
 代償は、ラベルの見た目にとどまりません。決定性の監査は、何を追いかけるかをチームが決めるための計器であり、追いかけてほしいからこそ flaky の指摘を先頭に並べています。再現する OS の差を flake として差し出せば、チームは存在しないレースを探しに行きます。本当の指摘、すなわち「このシナリオはその OS では動かない」は、レポートが唯一述べないものになります。
 
-同じ読み違いは、ホスト側にも届きます。[`flakiness.py`](../../bajutsu/serve/flakiness.py) の `rank_flakiness` は、`scenario_hash` だけでグループ化します。1 つのスイートをデバイスの組み合わせにわたって走らせるフリートは、その中の本物の OS 差をすべて flakiness として採点します。デバイスの組み合わせにわたる実行は、フリートがまさにそのために存在する用途です。
+同じ読み違いは、ホスト側にも届きます。`flakiness.py` の `rank_flakiness` は、`scenario_hash` だけでグループ化します。1 つのスイートをデバイスの組み合わせにわたって走らせるフリートは、その中の本物の OS 差をすべて flakiness として採点します。デバイスの組み合わせにわたる実行は、フリートがまさにそのために存在する用途です。
 
 この誤判定の下には、もっと素朴な欠落があります。**レポートより下では、OS バージョンをそもそも読めません。** バージョンは次の順に運ばれます。
 
@@ -69,7 +69,7 @@ flaky          runs=2 passed=1  native alert cancel leaves a distinct result
 
 **解析済みのデバイス OS。** この単位は、小さな凍結 dataclass と解析関数です。dataclass は、プラットフォーム（`ios` / `android`）、`major`、`minor`、由来となった生のラベルを持ちます。解析関数は、`runtime_label` がすでに作るラベル（`"iOS 18.6"`、`"Android 14"`）を読みます。
 
-解析関数は純粋でデバイスを必要としないので、高速なゲートでユニットテストできます。小さなデバイス同一性の補助関数の既存の置き場所は [`device_id.py`](../../bajutsu/device_id.py) なので、その隣へ置きます。
+解析関数は純粋でデバイスを必要としないので、高速なゲートでユニットテストできます。小さなデバイス同一性の補助関数の既存の置き場所は `device_id.py` なので、その隣へ置きます。
 
 **認識できないラベルとラベルの不在は、推測ではなく `None` に解析します。** web バックエンドと WebDriver のグリッドは、今日どちらも空のデバイスカタログを返します。不在は通常の状態なので、下記の消費者はいずれも、すでにそれを扱えなければなりません。
 
@@ -195,11 +195,11 @@ manifest は、シナリオごとの項目に `device_runtime` をすでに持�
   導入済みの OS バージョンが何かに影響する、唯一出荷済みの場所。デバイスカタログから作る `iosNN`
   トークンによるワーカーの*振り分け*で、判定からはあえて隔離されています。同じラベルに対する正規表現が、
   今日もっとも解析に近いものです。
-- [`bajutsu/analysis/audit.py`](../../bajutsu/analysis/audit.py)：`longitudinal` と
+- [`bajutsu/analysis/audit.py`](../../bajutsu/analysis/audit)：`longitudinal` と
   `classify_stability`。本項目が広げるグループ化と、触れない規則です。
-- [`bajutsu/serve/flakiness.py`](../../bajutsu/serve/flakiness.py)：`rank_flakiness`。そのグループ化の
+- `bajutsu/serve/flakiness.py`：`rank_flakiness`。そのグループ化の
   ホスト側の対であり、ファイル側がシナリオごとであるのに対して実行ごとです。
-- [`bajutsu/simctl.py`](../../bajutsu/simctl.py)：`runtime_label` と `device_catalog`。本項目が解析する
-  ラベルが作られる場所です。Android 側の対応物は [`bajutsu/adb.py`](../../bajutsu/adb.py) にあります。
-- [`bajutsu/runner/pool.py`](../../bajutsu/runner/pool.py)：ラベルが `Lease` へ書き込まれる場所であり、
+- [`bajutsu/simctl.py`](../../bajutsu/common/backend_cli/simctl)：`runtime_label` と `device_catalog`。本項目が解析する
+  ラベルが作られる場所です。Android 側の対応物は `bajutsu/adb.py` にあります。
+- [`bajutsu/runner/pool.py`](../../bajutsu/common/runner/pool.py)：ラベルが `Lease` へ書き込まれる場所であり、
   したがってドライバの属性を設定する場所です。

@@ -87,7 +87,7 @@ crawl（`#crawl-go`）のジョブ開始ハンドラは同一の骨格を共有�
 
 ## 参考
 
-- セクション別ファイル: [`serve.core.js`](../../bajutsu/templates/serve.core.js) · [`serve.panels.js`](../../bajutsu/templates/serve.panels.js) · [`serve.crawl.js`](../../bajutsu/templates/serve.crawl.js) · [`serve.author.js`](../../bajutsu/templates/serve.author.js)
+- セクション別ファイル: `serve.core.js` · `serve.panels.js` · `serve.crawl.js` · `serve.author.js`
 - [`bajutsu/serve/handler.py`](../../bajutsu/serve/handler.py) · [`eslint.config.mjs`](../../eslint.config.mjs)
 - [BE-0129](../BE-0129-serve-scope-boundary/BE-0129-serve-scope-boundary-ja.md)：このファイルが調整時の規模を超えたガードレール
 - [BE-0189](../BE-0189-serve-ui-dogfood-ci-gate/BE-0189-serve-ui-dogfood-ci-gate-ja.md)：分割をまたいで UI の挙動を固定する dogfood ゲート

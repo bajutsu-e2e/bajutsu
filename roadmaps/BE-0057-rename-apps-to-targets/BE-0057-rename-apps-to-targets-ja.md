@@ -15,7 +15,7 @@
 
 ## はじめに
 
-Bajutsu は、アプリ固有の設定をすべて `apps.<name>` という 1 つのキーにまとめています。各コマンドは、`--app <name>` でエントリを 1 つ選びます（[DESIGN §8](../../DESIGN.md)、[configuration.md](../../docs/ja/configuration.md)）。
+Bajutsu は、アプリ固有の設定をすべて `apps.<name>` という 1 つのキーにまとめています。各コマンドは、`--app <name>` でエントリを 1 つ選びます（[DESIGN §8](../../docs/concepts.md)、[configuration.md](../../docs/reference/config.md)）。
 
 この名前は、iOS Simulator 限定だった頃の名残です。当時、テスト対象は常に iOS アプリでした。その後、Web（Playwright）バックエンドが着地しました（[BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md)）。web のテスト対象は「アプリ」ではなく URL です。スキーマは、このために `bundleId` と並べて `baseUrl` をすでに持っています。
 
@@ -27,7 +27,7 @@ Bajutsu は、アプリ固有の設定をすべて `apps.<name>` という 1 つ
 
 - エントリのモデル `AppConfig` は、その分岐を自身のコメントで説明しています。「iOS アプリは bundleId で、web アプリは baseUrl でテスト対象を特定する」というものです。バリデータは、不正なエントリを `app needs bundleId (iOS) or baseUrl (web)` で弾きます。キーは `apps` のままなのに、概念を表す語として、コードは **target** を使っています。
 - Android が予定され（[BE-0007](../BE-0007-android-backend/BE-0007-android-backend-ja.md)）、スコープ文自体もマルチプラットフォームへ動かす予定があります（[BE-0010](../BE-0010-update-scope-statement/BE-0010-update-scope-statement-ja.md)）。web サイトや Android パッケージを「アプリ」と呼ぶ無理は、プラットフォームが増えるたびに大きくなります。
-- app-agnostic は prime directive です（[DESIGN §2](../../DESIGN.md)）。テスト対象ごとの差分は config に置き、対象が変わってもツール本体は変えません。`targets.<name>` は、この約束をプラットフォーム非依存の語で述べます。`apps.<name>` は、暗黙に iOS を前提にしています。
+- app-agnostic は prime directive です（[DESIGN §2](../../docs/concepts.md)）。テスト対象ごとの差分は config に置き、対象が変わってもツール本体は変えません。`targets.<name>` は、この約束をプラットフォーム非依存の語で述べます。`apps.<name>` は、暗黙に iOS を前提にしています。
 
 「target」は、テストツールでテスト対象（system under test）を指す慣用語です。プラットフォームに依存せず、コードとドキュメントがすでに使っている語でもあります（"the target app"）。
 
@@ -72,7 +72,7 @@ Bajutsu は、アプリ固有の設定をすべて `apps.<name>` という 1 つ
 - 各コマンドの `--app <name>` → `--target <name>`
 - API を直接叩く利用者は、`/api/apps` → `/api/targets`
 
-更新後の [configuration.md](../../docs/ja/configuration.md) と [cli.md](../../docs/ja/cli.md)、およびリリースノートの 1 行で、移行は足ります。プロジェクトが 1.0 に達しておらず、config の表面が 1 キーであるうちは、影響範囲は小さく収まります。
+更新後の [configuration.md](../../docs/reference/config.md) と [cli.md](../../docs/reference/cli.md)、およびリリースノートの 1 行で、移行は足ります。プロジェクトが 1.0 に達しておらず、config の表面が 1 キーであるうちは、影響範囲は小さく収まります。
 
 ## 検討した代替案
 
@@ -87,7 +87,7 @@ Bajutsu は、アプリ固有の設定をすべて `apps.<name>` という 1 つ
 
 ## 参考
 
-- [DESIGN §8](../../DESIGN.md)（CLI と設定：per-app とマルチアプリ）、[DESIGN §2](../../DESIGN.md)（app-agnostic の prime directive）
-- [configuration.md](../../docs/ja/configuration.md)、[cli.md](../../docs/ja/cli.md)：設定の階層と `--app` フラグ
+- [DESIGN §8](../../docs/concepts.md)（CLI と設定：per-app とマルチアプリ）、[DESIGN §2](../../docs/concepts.md)（app-agnostic の prime directive）
+- [configuration.md](../../docs/reference/config.md)、[cli.md](../../docs/reference/cli.md)：設定の階層と `--app` フラグ
 - `bajutsu/config.py`：`AppConfig`、`Config.apps`、`OrgConfig.apps`、`resolve` / `org_for_app` / `apps_for_org`
 - 関連項目：[BE-0010](../BE-0010-update-scope-statement/BE-0010-update-scope-statement-ja.md)（スコープ文の更新。この改名が相乗りするマルチプラットフォームのドキュメント移行）、[BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions-ja.md)（抽象のクロスプラットフォーム化）、[BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md)（Web Playwright バックエンド。「アプリ」を実態に合わない名前にした、着地済みのプラットフォーム）、[BE-0042](../BE-0042-platform-backend-registry/BE-0042-platform-backend-registry-ja.md)（プラットフォーム対応バックエンドレジストリ）

@@ -311,10 +311,10 @@ when either is already open. This item never opens more than one of the three at
 
 ## References
 
-- [docs/specs/report-video-expand.md](../../docs/specs/report-video-expand.md) — the detailed
+- docs/specs/report-video-expand.md — the detailed
   technical design (Japanese) this item summarizes
 - [BE-0428 — Multi-target scenario execution](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md)
   — the case of two or more recordings in one scenario, which this item's tabs handle
 - [BE-0439 — Group steps into named sections, folded in report.html](../BE-0439-step-groups-report-folding/BE-0439-step-groups-report-folding.md)
   — the fold control this item's cloned step list keeps working around, and how
-- [docs/reporting.md](../../docs/reporting.md#reporthtml) — the doc this item updates
+- [docs/reporting.md](../../docs/reference/outputs.md) — the doc this item updates

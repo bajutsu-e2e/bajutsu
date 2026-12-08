@@ -1,0 +1,131 @@
+# Capture and redact evidence
+
+Choose which evidence a run keeps. Mask secrets before they reach disk. Evidence covers screenshots, trees, video, and logs. Evidence explains a verdict and never decides one ([concepts](../concepts.md)).
+
+## Request evidence
+
+Three places request evidence. The run takes the union of all three ([`core/`](../../bajutsu/common/evidence/core/)).
+
+| Where | Scope | Use it for |
+|---|---|---|
+| Step `capture:` | That step | One screen you want to inspect |
+| Scenario `capturePolicy:` | Steps a rule matches | Capture on an error or a screen change |
+| Config `evidence.capture:` | Every step of every scenario | A team-wide baseline |
+
+A token is `<kind>` or `<kind>.<modifier>`. The scenario [schema](../reference/generated/scenario.md#capturerule) and the config [schema](../reference/generated/config.md#evidence) list the keys.
+
+```yaml
+steps:
+  - tap: { id: auth.submit }
+    capture: [screenshot.before, deviceLog]
+capturePolicy:
+  - on: { result: failure }
+    capture: [rawTree]
+  - on: { action: tap, idMatches: "checkout.*" }
+    capture: [screenshot.before]
+```
+
+`bajutsu trace --explain <scenario>` previews which rules would trigger. It runs nothing ([`trace.py`](../../bajutsu/analysis/trace.py)). Each rule has one trigger:
+
+| `on` key | Triggers when |
+|---|---|
+| `action` | The step's action has this name, for example `tap` or `type` |
+| `action` and `idMatches` | Also the step's primary selector id matches the glob |
+| `event: screenChanged` | The step changed the screen |
+| `result: failure` | The step did not pass |
+
+## Capture kinds
+
+Instant kinds capture at one step. Interval kinds record the whole scenario. They start once when any step, rule, or config entry requests them.
+
+| Kind | Type | Content | Platforms |
+|---|---|---|---|
+| `screenshot` | Instant | `before.png` or `after.png`. A bare token means `after` | All |
+| `elements` | Instant | The element tree, `elements.json` | All |
+| `rawTree` | Instant | The device's own tree reply, untouched | Android and iOS (XCUITest) |
+| `actionLog` | Instant | What each step did to the screen, in the manifest | All |
+| `video` | Interval | The scenario recording | iOS, Android, web |
+| `deviceLog` | Interval | The device log | iOS, Android, web |
+| `appTrace` | Interval | The app's started and finished log markers as timed spans | iOS, Android |
+| `network` | Collector | Request and response exchanges, `network.json` | Web natively. iOS and Android through the in-app helper |
+
+`rawTree` is for diagnosing a wrong coordinate. It writes nothing when you set `redact.labels` ([`_functions.py`](../../bajutsu/common/evidence/core/_functions.py)). The collector is in [`network/`](../../bajutsu/common/evidence/network/), and interval kinds are in [`intervals/`](../../bajutsu/common/evidence/intervals/). Network observation is in [network](../reference/scenario/network.md). Per-backend tokens are in [capabilities](../reference/generated/capabilities.md).
+
+The config default is `capture: [screenshot.after, elements, actionLog]` ([`evidence.py`](../../bajutsu/common/config/schema/evidence.py)). A `capture` list on a target replaces the one from `defaults`.
+
+`evidence.collectNetwork` defaults to `true` ([`evidence.py`](../../bajutsu/common/config/schema/evidence.py)). The run flag `--no-network` turns collection off, and `--network` turns it on ([`cli.py`](../../bajutsu/run/cli.py)).
+
+## What a run always captures
+
+The step loop ([`_step_runner.py`](../../bajutsu/common/orchestrator/loop/_step_runner.py)) and the sink ([`core/`](../../bajutsu/common/evidence/core/)) write these.
+
+- Every action step writes `before.png`, `after.png`, and `elements.json`, passing or failing.
+- A `wait` with `for:` that times out writes `wait-timeout.json`. It holds the element tree, readiness, and poll counts.
+- An abnormal exit of the app under test writes the platform's report under `app-crash/`.
+- An abnormal exit of the backend's own runner writes `crash-diagnostics/`.
+
+Files land in the run directory, one folder per scenario and step. [outputs](../reference/outputs.md) lists every name.
+
+## Redact secrets
+
+Masking happens before the writer saves text ([`redaction.py`](../../bajutsu/common/evidence/redaction.py), [`sink.py`](../../bajutsu/common/evidence/sink.py)). Set it under `evidence.redact` in the config. A target's lists join those from `defaults`, so a target never removes a team rule.
+
+```yaml
+evidence:
+  secrets: [LOGIN_PASSWORD]
+  redact:
+    labels: ["Card Number"]
+    headers: [X-Session]
+    fields: [token, password]
+    patterns:
+      - { name: email, regex: '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}' }
+```
+
+| Key | Masks |
+|---|---|
+| `secrets` | Each named env var's value in any text. Bind one with `${secrets.NAME}` |
+| `labels` | The value of an element with this accessibility label |
+| `headers` | The value of a request or response header, added to the defaults |
+| `fields` | A JSON or form field by name, and the same `name: value` text in logs |
+| `patterns` | Any text that matches a regex, one line at a time |
+| `unmaskHeaders` | Releases a default header, for example `authorization` |
+| `unmaskSecureFields`, `unmaskCredentialNames` | Release the matching default below |
+
+A scenario's `redact:` key is not applied at run time. The run refuses a scenario that declares `redact.patterns` ([`scenario.py`](../../bajutsu/common/scenario/models/scenario/scenario.py)). Put every rule in the config.
+
+**Patterns.** Rules ([`patterns.py`](../../bajutsu/common/evidence/patterns.py)) use RE2 syntax, which has no backreference or lookaround. `replace` is a literal and defaults to `[masked:<name>]`. A rule with a malformed regex, an empty match, or a repeated name stops the load. `manifest.json` counts the matches per rule and never records what matched.
+
+**Default masking**, with no configuration ([`redaction.py`](../../bajutsu/common/evidence/redaction.py)):
+
+- These headers: `authorization`, `proxy-authorization`, `cookie`, `set-cookie`.
+- These headers too: `x-api-key` and `x-auth-token`.
+- The value of a password-type field, and text typed into one.
+- The value of an element whose id or label has one of these words.
+  - `password`, `passwd`, `secret`
+  - `token`, `apikey`, `api_key`
+  - `credential`, `otp`, `pin`
+- Text shaped like one of five credentials:
+  - An Anthropic key or an AWS key id
+  - A GitHub token or a JWT
+  - A Privacy Enhanced Mail (PEM) private key
+
+The run also masks a secret value in its percent-encoded, HTML-escaped, and JSON-escaped forms. It masks a Basic auth token that carries one too.
+
+Run directories are mode `0700`, and sensitive files such as `network.json` and `elements.json` are `0600`. See [`artifact_perms.py`](../../bajutsu/common/run_meta/artifact_perms.py).
+
+### What masking does not cover
+
+- **Images.** Screenshots and video are never masked. A password on screen stays in the pixels, including in an image sent to a model.
+- **Unmarked values.** An undeclared secret in an ordinary field passes through unless a rule matches it.
+- **Other encodings.** A pattern rule sees text as the artifact holds it. It does not decode base64 or percent-encoding.
+- **Unlisted shapes.** A credential format outside the five default shapes passes through.
+- **Over-masking.** A `fields` name also matches inside longer strings. Naming `app` masks the tail of `com.example.app:id/login`. Name body fields.
+- **The scenario snapshot.** `scenario.yaml` keeps its literals, and a re-render copies them. Write `${secrets.NAME}` instead. The tool masks a literal `totp` seed there.
+- **Crawl output.** A crawl's screen map and `crashes/` and `flows/` scenarios keep the values they replay.
+
+## References
+
+- [`bajutsu/common/evidence/`](../../bajutsu/common/evidence/)
+- [`bajutsu/common/config/schema/evidence.py`](../../bajutsu/common/config/schema/evidence.py)
+- [`bajutsu/common/evidence/redaction.py`](../../bajutsu/common/evidence/redaction.py)
+- [`bajutsu/common/scenario/models/scenario/scenario.py`](../../bajutsu/common/scenario/models/scenario/scenario.py)

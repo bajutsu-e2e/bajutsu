@@ -398,7 +398,7 @@ Log:
   job, and workers run them.
 - [BE-0452](../BE-0452-target-config-restructure/BE-0452-target-config-restructure.md): the target
   config groups, and the rule that the loader reads no old name.
-- [`bajutsu/common/runner/launch_server.py`](../../bajutsu/common/runner/launch_server.py): today's
+- `bajutsu/common/runner/launch_server.py`: today's
   server bring-up, probe, and teardown.
 - [`bajutsu/cli/_shared.py`](../../bajutsu/cli/_shared.py): `_start_launch_server_or_exit`, the
   bring-up the command callers share.

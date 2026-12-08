@@ -1,7 +1,5 @@
 # BajutsuAndroid
 
-English · [日本語](README.ja.md)
-
 BajutsuAndroid is the in-app device support library for [bajutsu](../) on Android. It is a test/debug-only
 Android library that lets bajutsu drive capabilities the platform exposes only from inside the app
 process. It backs five capabilities:
@@ -315,7 +313,7 @@ alone. `Application.onCreate` runs in every process, and the call loads WebView.
 takes a data-directory lock per process. Android 9 (API 28) and later refuse to share that lock
 between two processes.
 
-Without the call, bajutsu fails the `web:` block with a reason that names the helper. The scenario side is in [scenarios](../docs/scenarios.md#web-entering-a-webviews-dom).
+Without the call, bajutsu fails the `web:` block with a reason that names the helper. The scenario side is in [scenarios](../docs/reference/scenario/steps-app-device.md).
 
 ## Coverage
 

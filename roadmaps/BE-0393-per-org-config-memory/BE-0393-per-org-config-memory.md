@@ -45,7 +45,7 @@ change.
 
 Signing in as an org today lands the member on an empty configuration. `serve` holds the bound
 configuration in one set of process-global fields
-([`bajutsu/serve/state.py`](../../bajutsu/serve/state.py)):
+([`bajutsu/serve/state.py`](../../bajutsu/serve/state)):
 
 - the configuration file's path;
 - the directory its relative paths resolve against;
@@ -56,7 +56,7 @@ configuration in one set of process-global fields
 
 A deployment started without `--config` has none of them set. The first thing each session asks of a
 member is thus the upload, the Git spec, or the file-browser pick they already did last session. That
-happens before any [target](../../docs/glossary.md#target-app-device) is even listable.
+happens before any [target](../../docs/reference/glossary.md) is even listable.
 
 Bajutsu already has the durable memory this needs, and does not write to it. A **project** is a named
 binding to a configuration source, keyed by org. It holds a locator for a Git source, a local file,
@@ -357,4 +357,4 @@ does not need, and a trigger written against sign-in misses an org change within
   pair of a session and its acting org, so the two meet there: without a session-level org choice
   the acting org is the login's single org and the pair collapses to the session, and with one the
   pair is what keeps a binding made as one org from answering as another.
-- [`docs/architecture.md`](../../docs/architecture.md) — what `serve` holds today.
+- [`docs/architecture.md`](../../docs/internals/architecture.md) — what `serve` holds today.

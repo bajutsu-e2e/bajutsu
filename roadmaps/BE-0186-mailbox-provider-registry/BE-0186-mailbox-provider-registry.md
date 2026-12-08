@@ -184,6 +184,6 @@ targets:
 - [BE-0104 — vendor-neutral AI backend](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend.md)
   — the precedent this mirrors: *a backend behind one interface*, registry keyed by name, config-level
   selection, seam plus one reference adapter.
-- [`bajutsu/mailbox.py`](../../bajutsu/mailbox.py), [`bajutsu/runner/mailbox.py`](../../bajutsu/runner/mailbox.py),
-  [`bajutsu/orchestrator/types.py`](../../bajutsu/orchestrator/types.py) — the pure core, the current
+- `bajutsu/mailbox.py`, [`bajutsu/runner/mailbox.py`](../../bajutsu/common/runner/mailbox.py),
+  [`bajutsu/orchestrator/types.py`](../../bajutsu/common/orchestrator/types) — the pure core, the current
   HTTP reader, and the `MailboxReader` protocol this item registers against.

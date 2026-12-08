@@ -172,6 +172,6 @@ A test pins this isolation. It runs one scenario four times. The first run has n
 
 ## References
 
-- [DESIGN §2 / §3.1](../../DESIGN.md)
+- [DESIGN §2 / §3.1](../../docs/concepts.md)
 - [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks.md): the phases, how an entry fails, and the log capture this item reuses.
 - [BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary.md): the artifact sink that masks the log.

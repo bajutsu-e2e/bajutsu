@@ -16,7 +16,7 @@
 ## Introduction
 
 The self-heal path of `triage --ai` (`agents/claude_triage.py`) sends the
-[evidence](../../docs/glossary.md#evidence-capturepolicy-trace-triage) of a failed run to Claude,
+[evidence](../../docs/reference/glossary.md) of a failed run to Claude,
 including the failure screenshot. The path parses the response into a structured diagnosis and, when
 one applies, a proposed fix (`renameId` / `addIndex` / `raiseTimeout`).
 

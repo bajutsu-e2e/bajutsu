@@ -10,7 +10,7 @@
 #
 # `git push --no-verify` is forbidden in this repository, no exceptions (AGENTS.md, "The gate")
 # — it skips this hook entirely, which git does unconditionally at the flag-parsing
-# level, before any hook or git alias ever runs. See docs/ai-development.md#never-push-red.
+# level, before any hook or git alias ever runs. See docs/contributing/gate-and-ci.md.
 set -euo pipefail
 
 # git feeds ref updates on stdin as: <local ref> <local oid> <remote ref> <remote oid>

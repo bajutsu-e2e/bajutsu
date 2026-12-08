@@ -19,13 +19,13 @@
 
 Flutter は Skia / Impeller で自前のピクセルを描きますが、どちらのネイティブバックエンドもピクセルを読みません。XCUITest は XCTest の自動化スナップショットを読み、adb は UI Automator のツリーを読みます。Flutter は、自身の semantics ツリーをその両方へ橋渡ししています。
 
-したがって、`SemanticsProperties.identifier` を設定した Flutter ウィジェットは、新しいコードなしに、両方の[バックエンド](../../docs/ja/glossary.md#driver-backend-actuator-platform)で解決可能な要素として現れます。
+したがって、`SemanticsProperties.identifier` を設定した Flutter ウィジェットは、新しいコードなしに、両方の[バックエンド](../../docs/reference/glossary.md)で解決可能な要素として現れます。
 
 成果物は 3 つです。id 規約、例となるアプリ、そして公開が実際に成り立つことの実機検証です。新しい actuator は成果物に含めません。
 
 ## 動機
 
-ネイティブの iOS（[XCUITest](../../docs/ja/drivers.md#xcuitestios)）と Android（[adb](../../docs/ja/drivers.md#adbandroid)）のバックエンドは、描画ピクセルを解析するのではなく、アクセシビリティツリーを読んで[セレクタ](../../docs/ja/glossary.md#シナリオのオーサリング)を解決します。これはネイティブアプリでも Flutter アプリでも同じです。
+ネイティブの iOS（[XCUITest](../../docs/internals/drivers.md)）と Android（[adb](../../docs/internals/drivers.md)）のバックエンドは、描画ピクセルを解析するのではなく、アクセシビリティツリーを読んで[セレクタ](../../docs/reference/glossary.md)を解決します。これはネイティブアプリでも Flutter アプリでも同じです。
 
 ただし、actuation の仕方は両者で異なります。
 
@@ -102,7 +102,7 @@ Flutter は UI を、子ビューのない 1 つのネイティブビュー（An
 
 ### 展開順：最後に残るプラットフォーム
 
-iOS（[XCUITest](../BE-0290-xcuitest-default-ios-backend/BE-0290-xcuitest-default-ios-backend-ja.md)）、[Android](../BE-0007-android-backend/BE-0007-android-backend-ja.md)（adb）、[Web](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md)（Playwright）は、すでに実機またはゲート上で着地し、検証も済んでいます。この項目は、もう先行項目の着地を待ちません。Flutter は reach 軸に残る最後の 1 プラットフォームです（[docs/vision.md §1](../../docs/ja/vision.md#1-reachより多くのプラットフォームと面)参照）。
+iOS（[XCUITest](../BE-0290-xcuitest-default-ios-backend/BE-0290-xcuitest-default-ios-backend-ja.md)）、[Android](../BE-0007-android-backend/BE-0007-android-backend-ja.md)（adb）、[Web](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md)（Playwright）は、すでに実機またはゲート上で着地し、検証も済んでいます。この項目は、もう先行項目の着地を待ちません。Flutter は reach 軸に残る最後の 1 プラットフォームです（[docs/vision.md §1](../../docs/concepts.md)参照）。
 
 残っているのは、この項目自身のスコープです。デモと規約と上記の実機検証であり、新しいバックエンドの数分の一で済みます。
 
@@ -133,8 +133,8 @@ iOS（[XCUITest](../BE-0290-xcuitest-default-ios-backend/BE-0290-xcuitest-defaul
 
 ## 参考
 
-[DESIGN](../../DESIGN.md)、`bajutsu/drivers/`、`bajutsu/backends.py`、
-[drivers.md](../../docs/ja/drivers.md)、[vision.md](../../docs/ja/vision.md)、
+[DESIGN](../../docs/concepts.md)、`bajutsu/drivers/`、`bajutsu/backends.py`、
+[drivers.md](../../docs/internals/drivers.md)、[vision.md](../../docs/concepts.md)、
 [BE-0290 — XCUITest を iOS のデフォルトバックエンドにする](../BE-0290-xcuitest-default-ios-backend/BE-0290-xcuitest-default-ios-backend-ja.md)、
 [BE-0037 — WebView / hybrid support](../BE-0037-webview-hybrid-support/BE-0037-webview-hybrid-support-ja.md)、
 [BE-0007 — Android backend](../BE-0007-android-backend/BE-0007-android-backend-ja.md)、

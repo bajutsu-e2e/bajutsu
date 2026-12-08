@@ -1,0 +1,199 @@
+# Drivers
+
+The `Driver` Protocol is the single seam between the deterministic runner and a device. This page lists its methods and types and the optional provider protocols. It also shows how backends register capabilities. It covers the lifecycle seam, each backend's transport, and a checklist for a new backend.
+
+## The Driver Protocol
+
+`Driver` is in [`bajutsu/common/drivers/base/driver.py`](../../bajutsu/common/drivers/base/driver.py). The runner, the assertions, and the evidence code call these methods alone. A method a backend cannot honor raises `UnsupportedAction`. The runner reads the declared capabilities first, so it seldom gets that far ([`UnsupportedAction`](../../bajutsu/common/drivers/base/unsupported_action.py)).
+
+| Purpose | Methods |
+|---|---|
+| Read | `query`, `is_tappable`, `wait_for` (single shot), `screenshot`, `capabilities`, attribute `name` |
+| Tap and gesture | `tap(sel, *, timeout)`, `tap_point`, `double_tap`, `long_press`, `swipe`, `scroll` (non-inertial), `pinch`, `rotate` |
+| Navigation | `back`, `goto`, `open_url`, `set_viewport` |
+| Text input | `type_text`, `delete_text`, `select_all`, `copy_selection`, `paste`, `press_key` |
+| Web only | `select_option`, `choose_files`, `read_attributes`, `query_css` |
+| Mobile only | `set_picker_value`, `select_photos` |
+| Alerts and overlays | `handle_system_alert`, `system_alert_labels`, `dismiss_blocking_tip`, `notification_banner_frame` |
+| App presence | `enter_app`, `leave_app` |
+
+- `query` returns the current `list[Element]`. The selector algorithm needs no other read.
+- `wait_for` is one check. The polling loop and its deadline live in the orchestrator, never in a driver.
+- `scroll` must not coast. The [conformance contract](../../tests/driver_conformance.py) fails a backend whose scroll is inertial.
+- An ambiguous selector raises [`AmbiguousSelector`](../../bajutsu/common/drivers/base/ambiguous_selector.py) from `tap` and every selector-taking method. See [selector resolution](selector-resolution.md).
+
+## Element and Selector
+
+`Element` ([`base/element.py`](../../bajutsu/common/drivers/base/element.py)) is a `TypedDict` that every backend produces from its native tree.
+
+| Key | Meaning |
+|---|---|
+| `identifier` | Stable id (accessibility id, `resource-id`, `data-testid`). Empty when none. |
+| `label` | Visible or accessibility text. |
+| `traits` | List of [`Trait`](../../bajutsu/common/drivers/base/trait.py) names (for example `button`, `other`). |
+| `value` | Current value text. |
+| `frame` | Tuple `(x, y, w, h)` in the backend's point space. |
+| `nativeZ` | Backend paint order, used only to break overlap ties. |
+| `crossOriginFrame` | Optional. Set on an element inside a cross-origin frame. |
+
+`Selector` ([`base/selector.py`](../../bajutsu/common/drivers/base/selector.py)) holds these fields:
+
+- `id` and `idMatches` (a string or an OR list)
+- `label` and `labelMatches`
+- `traits`, `value`, and `within`
+- `index` and `css`
+
+Its meaning is in the [scenario selectors reference](../reference/scenario/selectors.md).
+
+## Optional provider protocols
+
+A backend implements a provider protocol when it has the capability. The runner tests with `isinstance` on a runtime-checkable Protocol. It skips the feature when the check does not pass. All live in [`bajutsu/common/drivers/base/`](../../bajutsu/common/drivers/base/).
+
+| Group | Protocols |
+|---|---|
+| Evidence and capture | `EvidenceProvider`, `BackgroundScreenshotProvider`, `FullPageCaptureProvider`, `RawSourceProvider`, `RenderGridProvider`, `DisplayScaleProvider`, `ViewportProvider` |
+| Read timing | `SettledReadProvider`, `SettledCacheInvalidator`, `ReadLagProvider`, `ReadOrderProvider`, `Queryable` |
+| Interruptions | `AlertResolvingTarget`, `InterruptionPolicyTarget`, `BannerDismissalReporter` |
+| Health and abnormal exit | `BackendLifecycle`, `AppCrashPollResettable`, `AppCrashSignal`, `ChannelHealthReporter` |
+
+Backend errors use `BackendCrashError`, `AppCrashedError`, `TouchNotDelivered`, and `AppNotInFront`. They come from the same package. [`BackendCrashError`](../../bajutsu/common/drivers/base/backend_crash_error.py) alone triggers scenario re-runs (see [run pipeline](run-pipeline.md#crash-recovery)).
+
+## Capability declaration
+
+Each driver class carries two constants.
+
+| Constant | Meaning |
+|---|---|
+| `CAPABILITIES` | Frozen set of capability tokens the backend supports. |
+| `HOST_OS` | Operating systems that can run the backend (`xcuitest` is `{"darwin"}`, see [`xcuitest_driver.py`](../../bajutsu/common/drivers/xcuitest/xcuitest_driver.py)). |
+
+- Preflight compares what a scenario needs against `CAPABILITIES`. It reads [`capability_preflight.py`](../../bajutsu/common/capability/capability_preflight.py) and `KIND_CAPABILITY` in [`backends.py`](../../bajutsu/common/backends.py). A gap stops the scenario before the runner leases any device.
+- [`capabilities_for(actuator)`](../../bajutsu/common/backends.py) returns the static set.
+- [`capabilities_for_run`](../../bajutsu/common/backends.py) narrows it by route:
+  - a live WebDriver endpoint
+  - a real device (`runsOn.ios.kind: device`)
+  - a `devicefarm-host` simulator
+  - a web device preset, which drops `viewportResize`
+  - a browser kind outside [`PlaywrightDriver.FULL_PAGE_SCREENSHOT_KINDS`](../../bajutsu/common/drivers/playwright/playwright_driver.py), which drops `fullPageScreenshot`
+- [`capabilities_for_route`](../../bajutsu/common/backends.py) serves the worker token `cap:<route>:<capability>` (see [`route_tokens.py`](../../bajutsu/common/capability/route_tokens.py)).
+- `make docs-reference` generates the per-backend table of tokens. See [capabilities](../reference/generated/capabilities.md).
+- `Driver.capabilities()` is the runtime answer. The [conformance contract](../../tests/driver_conformance.py) fails a backend whose runtime answer differs from its behavior.
+
+## Backend registry
+
+[`bajutsu/common/backends.py`](../../bajutsu/common/backends.py) maps platforms to actuators and builds drivers.
+
+| Name | Role |
+|---|---|
+| `PLATFORMS` | `ios: (xcuitest,)`, `android: (adb,)`, `web: (playwright,)`, `fake: (fake,)`. |
+| `IMPLEMENTED` | Actuators with a driver: `fake`, `playwright`, `xcuitest`, `adb`. |
+| `default_available` | Availability check per actuator: `xcodebuild` for `xcuitest`, the `adb` executable for `adb`, the package for `playwright`. |
+| `resolve_actuators`, `select_actuator`, `select_actuator_for_scenario`, `backend_override` | Choose the actuator from target config, scenario, and `--backend`. |
+| `ensure_web_runtime` | Imports Playwright on demand so non-web runs never load it. |
+| `make_driver` | Constructs the driver for an actuator. |
+| `capabilities_for`, `capabilities_for_run`, `capabilities_for_route`, `host_os_for` | Capability and operating-system lookups. |
+| `evidence_backends`, `resolve_evidence_providers` | Which evidence providers a backend offers. |
+
+## Lifecycle seam
+
+A driver talks to a screen alone. An `Environment` installs, launches, and tears down the app. It lives in [`platform_lifecycle/protocols/environment.py`](../../bajutsu/common/platform_lifecycle/protocols/environment.py). It combines [`RunEnvironment`](../../bajutsu/common/platform_lifecycle/protocols/run_environment.py) and [`CrawlEnvironment`](../../bajutsu/common/platform_lifecycle/protocols/crawl_environment.py).
+
+- [`factories.environment_for(actuator, udid, ...)`](../../bajutsu/common/platform_lifecycle/factories.py) selects one of these environments:
+  - `WebEnvironment` and `AndroidEnvironment`
+  - `FakeEnvironment` and `XcuitestEnvironment`
+  - `XcuitestLiveEnvironment`, which the factory picks when the udid is an http(s) endpoint
+- `RunEnvironment` includes these methods:
+  - `start`, `start_member`, `install_member`, `end_member`
+  - `resolve_device`, `relauncher`, `controller`, `teardown`
+  - `bridge_collector`, `collector_host`, `reach_device_port`
+  - `webview_source`, `app_crash_artifacts`
+- The runner uses these methods alone. A new platform adds an environment and no runner branch.
+- Implementations live in [`bajutsu/common/platform_lifecycle/environments/`](../../bajutsu/common/platform_lifecycle/environments/). Device-control commands (`simctl`, `adb`) live in [`bajutsu/common/backend_cli/`](../../bajutsu/common/backend_cli/).
+
+## Backends
+
+### xcuitest (iOS Simulator and device)
+
+- **Transport.** HTTP over loopback to a resident XCUITest runner ([`xcuitest/`](../../bajutsu/common/drivers/xcuitest/)). `xcodebuild test-without-building` starts it. A usbmuxd tunnel reaches a real device ([`_usbmux.py`](../../bajutsu/common/platform_lifecycle/environments/xcuitest/_usbmux.py)).
+- **On-device part.** [`BajutsuKit/Sources/BajutsuRunner/Router.swift`](../../BajutsuKit/Sources/BajutsuRunner/Router.swift) serves these routes:
+  - `/health`, `/elements`, `/screen`, `/tap`
+  - `/isHittable`, `/gesture`, `/swipe`, `/scroll`
+  - `/type`, `/deleteText`, `/pressKey`, `/setPickerValue`
+  - `/screenshot`
+  - `/interruptionPolicy`, `/interruptionPolicy/drain`
+  - `/systemAlert/query`, `/systemAlert/tap`, `/notificationBanner/query`
+- **Tree.** `/elements` returns the accessibility tree. Selector resolution runs in Python and hands the runner opaque handles.
+- **Limits.** A `stale` reply triggers one re-query and re-issue ([`xcuitest_driver.py`](../../bajutsu/common/drivers/xcuitest/xcuitest_driver.py)). The selector must still resolve to one element. Needs macOS and `xcodebuild`.
+
+### xcuitest_live (reserved device over WebDriver)
+
+- **Transport.** A W3C WebDriver client ([`web_driver_client.py`](../../bajutsu/common/drivers/xcuitest_live/web_driver_client.py)) against an endpoint given as the udid.
+- **Capabilities.** Declared in [`xcuitest_live_driver.py`](../../bajutsu/common/drivers/xcuitest_live/xcuitest_live_driver.py): query, elements, and screenshot. Also semantic tap, condition wait, and multi-touch. Everything else raises `UnsupportedAction`.
+
+### adb (Android)
+
+- **Transport.** Two read paths. `uiautomator dump` runs per read. The resident UI Automator server serves `GET /source`, `POST /keys`, and `POST /type`. It listens on device port 6790 ([`RESIDENT_DEVICE_PORT`](../../bajutsu/common/backend_cli/adb/_functions.py)), and `adb forward` reaches it.
+- **On-device part.** [`BajutsuAndroidUIAutomatorServer/`](../../BajutsuAndroidUIAutomatorServer/). The controlling machine installs it. It needs no app change.
+- **Tree.** Elements are coordinate based ([`coordinate_tree.py`](../../bajutsu/common/drivers/coordinate_tree.py)); the mapping is in [`adb/__init__.py`](../../bajutsu/common/drivers/adb/__init__.py). `resource-id` becomes `identifier`, `text` becomes `label`, and `content-desc` becomes `value`. Class plus clickable become `traits`.
+- **Limits.** No native `NETWORK` capability. Network observation needs the in-app library.
+
+### playwright (web)
+
+- **Transport.** Playwright in process. The package loads on demand.
+- **Tree.** A DOM walk (`QUERY_JS` in [`drivers/dom.py`](../../bajutsu/common/drivers/dom.py)) emits elements. `data-testid` is the id attribute. Clicks go to coordinates that the shared `resolve_unique` chose.
+- **Browsers.** `runsOn.browser.kind` is `chromium`, `chrome`, or `edge`. It can also be `firefox` or `webkit`. The list lives in [`bajutsu/common/devices/browsers.py`](../../bajutsu/common/devices/browsers.py).
+- **Extras.** Methods exclusive to web work here. They are `select_option`, `choose_files`, `read_attributes`, and `query_css`.
+
+### fake (tests)
+
+- **Transport.** None. [`FakeDriver`](../../bajutsu/common/drivers/fake/fake_driver.py) keeps a screen in memory.
+- **Scripting.** The `react(driver, kind, arg)` callback changes the screen after each action. [`ResolvingFakeDriver`](../../bajutsu/common/drivers/fake/resolving_fake_driver.py) adds `RESOLVE_ALERTS`.
+- **Use.** Runner, orchestrator, and report tests run on it with no device.
+
+### WebView sources
+
+A native app with a WebView exposes its DOM through `WebContextDriver`. The class lives in [`drivers/webview/web_context_driver.py`](../../bajutsu/common/drivers/webview/web_context_driver.py). It resolves selectors against the DOM and maps results into the native frame.
+
+| Source | Platform | Channel |
+|---|---|---|
+| [`WebViewBridge`](../../bajutsu/common/drivers/webview/web_view_bridge.py) | iOS | HTTP client for the BajutsuKit WebView bridge. |
+| [`CdpDomSource`](../../bajutsu/common/drivers/webview/cdp_dom_source.py) | Android | Chrome DevTools Protocol over the `webview_devtools_remote_<pid>` socket ([`cdp_discovery.py`](../../bajutsu/common/drivers/webview/cdp_discovery.py)). Needs the `websockets` package. |
+
+Inside a web block these actions raise `UnsupportedAction`:
+
+- `longPress`, `swipe`, `scroll`, `back`
+- `navigate`, `setViewport`, `openUrl`, `pinch`
+- `rotate`, `delete`, `select`, `copy`
+- `paste`, `press`, `screenshot`
+- `selectOption`, `chooseFiles`, `attribute`, `css`
+- `setPickerValue`, `selectPhotos`, `handleSystemAlert`, `app`
+
+## Adding a backend
+
+1. Create [`bajutsu/common/drivers/`](../../bajutsu/common/drivers/)`<name>/` with a class that implements `Driver`. Set `CAPABILITIES` and `HOST_OS`. Raise `UnsupportedAction` for the rest.
+2. Build `Element` lists from the native tree. Reuse `resolve_unique` and `find_all` from [`base/_functions.py`](../../bajutsu/common/drivers/base/_functions.py). Never write a second resolver.
+3. Add the provider protocols the backend can honor. Skip the rest.
+4. Add an `Environment` in `bajutsu/common/platform_lifecycle/environments/`. Wire it in `factories.environment_for`.
+5. Register the actuator in `bajutsu/common/backends.py`. Update `PLATFORMS` and `IMPLEMENTED`. Update `default_available`, `make_driver`, and the capability lookups.
+6. Add a `ConformanceHarness` in `tests/`. Add `tests/test_driver_conformance_<name>.py`, which subclasses `DriverConformanceContract`.
+7. Add the backend's tokens to the capability sources. Run `make docs-reference` so [capabilities](../reference/generated/capabilities.md) updates.
+8. Run `make lint-imports`. The driver must not import the orchestrator or the runner. It must not import assertions, evidence, report, or config (see [architecture](architecture.md#import-contracts)).
+9. Run `make check`.
+
+## References
+
+- [`bajutsu/common/drivers/base/`](../../bajutsu/common/drivers/base)
+- [`bajutsu/common/drivers/actuation/`](../../bajutsu/common/drivers/actuation)
+- [`bajutsu/common/drivers/xcuitest/`](../../bajutsu/common/drivers/xcuitest)
+- [`bajutsu/common/drivers/adb/`](../../bajutsu/common/drivers/adb)
+- [`bajutsu/common/drivers/playwright/`](../../bajutsu/common/drivers/playwright)
+- [`bajutsu/common/drivers/fake/`](../../bajutsu/common/drivers/fake)
+- [`bajutsu/common/drivers/webview/`](../../bajutsu/common/drivers/webview)
+- [`bajutsu/common/drivers/xcuitest_live/`](../../bajutsu/common/drivers/xcuitest_live)
+- [`bajutsu/common/backends.py`](../../bajutsu/common/backends.py)
+- [`bajutsu/common/platform_lifecycle/`](../../bajutsu/common/platform_lifecycle)
+- [`tests/driver_conformance.py`](../../tests/driver_conformance.py)
+- [`bajutsu/common/capability/`](../../bajutsu/common/capability/)
+- [`bajutsu/common/devices/browsers.py`](../../bajutsu/common/devices/browsers.py)
+- [`BajutsuKit/Sources/BajutsuRunner/`](../../BajutsuKit/Sources/BajutsuRunner/)
+- [`BajutsuAndroidUIAutomatorServer/`](../../BajutsuAndroidUIAutomatorServer/)

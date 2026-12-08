@@ -9,7 +9,7 @@ and the credential gate are reused from `real_model_support` (BE-0295); a forced
 one tool-use block, exactly the shape that harness replays.
 
 Nothing here runs a model; the live callers pass a real backend in. No LLM ever touches the
-`run` / CI verdict (prime directive 1) — triage is advisory (BE-0104 / DESIGN.md M4), and this
+`run` / CI verdict (prime directive 1) — triage is advisory (BE-0104), and this
 verifies only that its output parses.
 """
 

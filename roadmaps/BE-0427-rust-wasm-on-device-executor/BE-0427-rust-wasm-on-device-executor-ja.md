@@ -170,7 +170,7 @@ Androidのresident UI Automatorサーバーには、Java仮想マシン(JVM)上�
 [BE-0409 — iOS端末側ステップ実行機](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor-ja.md)、
 [BE-0410 — Android端末側ステップ実行機](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md)、
 [BE-0114 — ドライバ適合スイート](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md)、
-[`docs/specs/rust-wasm-on-device-executor.md`](../../docs/specs/rust-wasm-on-device-executor.md)：
+[`misc/rust-wasm-on-device-executor.md`](misc/rust-wasm-on-device-executor.md)：
 本項目が要約している設計の詳しい書き起こし、
 [`bajutsu/common/drivers/base/_functions.py`](../../bajutsu/common/drivers/base/_functions.py)、
 [`bajutsu/common/orchestrator/loop/_functions.py`](../../bajutsu/common/orchestrator/loop/_functions.py)

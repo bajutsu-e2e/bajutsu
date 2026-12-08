@@ -15,7 +15,7 @@
 
 ## はじめに
 
-web の[ターゲット](../../docs/ja/glossary.md#target-app-device)は、ブラウザのウィンドウサイズを Playwright のデバイスプリセット名で指定します。プリセットは、user agent（UA）、タッチ入力、モバイルフラグも一緒に置き換えます。この提案は、そうした副作用なしにサイズを指定する手段を、次の 2 か所に加えます。
+web の[ターゲット](../../docs/reference/glossary.md)は、ブラウザのウィンドウサイズを Playwright のデバイスプリセット名で指定します。プリセットは、user agent（UA）、タッチ入力、モバイルフラグも一緒に置き換えます。この提案は、そうした副作用なしにサイズを指定する手段を、次の 2 か所に加えます。
 
 | 場所 | 内容 |
 |---|---|
@@ -130,5 +130,5 @@ steps:
 - [BE-0228 — Web device mode (desktop / mobile emulation)](../BE-0228-web-device-mode-emulation/BE-0228-web-device-mode-emulation-ja.md)
 - [BE-0076 — Selectable browser engines & cross-browser compatibility matrix (web backend)](../BE-0076-web-cross-browser-engines/BE-0076-web-cross-browser-engines-ja.md)
 - [Playwright — viewport と device scale factor](https://playwright.dev/python/docs/emulation#viewport)
-- [configuration.md](../../docs/ja/configuration.md)
-- [drivers.md](../../docs/ja/drivers.md)
+- [configuration.md](../../docs/reference/config.md)
+- [drivers.md](../../docs/internals/drivers.md)

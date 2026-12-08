@@ -59,7 +59,7 @@ BajutsuKit／BajutsuAndroid）。どのターゲットも同一に使う一様�
 ## 詳細設計
 
 変更は、adb ドライバが階層ダンプを**どう取得するか**に限られます。差し替えるのは
-`AdbDriver._describe()`（[`bajutsu/drivers/adb.py`](../../bajutsu/drivers/adb.py)）の内部だけです。
+`AdbDriver._describe()`（[`bajutsu/drivers/adb.py`](../../bajutsu/common/drivers/adb)）の内部だけです。
 パース（`parse_hierarchy`）、Elements への正規化、transient-empty のリトライ、`_settle`、セレクタと解決の
 契約の全体は、いまのままです。
 
@@ -241,5 +241,5 @@ BajutsuKit／BajutsuAndroid）。どのターゲットも同一に使う一様�
 [BE-0233 — adb クリップボードの実機忠実度](../BE-0233-adb-clipboard-fidelity/BE-0233-adb-clipboard-fidelity-ja.md)、
 [BE-0114 — ドライバ conformance スイート](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md)、
 [BE-0208 — CI での Android 実機 e2e](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci-ja.md)、
-[`bajutsu/drivers/adb.py`](../../bajutsu/drivers/adb.py)、
-[`bajutsu/adb.py`](../../bajutsu/adb.py)
+[`bajutsu/drivers/adb.py`](../../bajutsu/common/drivers/adb)、
+`bajutsu/adb.py`

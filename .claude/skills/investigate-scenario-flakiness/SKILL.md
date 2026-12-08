@@ -22,7 +22,7 @@ bounds. Acting on the report is the caller's decision, whether that caller is a 
 
 Nothing here reaches a pass/fail verdict. The classification is read from verdicts already recorded
 by the deterministic runner (`classify_stability` in
-[`bajutsu/analysis/audit.py`](../../../bajutsu/analysis/audit.py)); the optional triage pass is an
+[`bajutsu/analysis/audit`](../../../bajutsu/analysis/audit)); the optional triage pass is an
 advisory diagnosis, never a judgment. Prime directive 1 holds.
 
 ## Inputs
@@ -62,7 +62,7 @@ The command exits 2 on a missing runs directory or an unconfigured database. Tha
 of the inputs, not an empty result — report it and stop rather than continuing with nothing.
 
 Parse the JSON. Its shape is a `FlakinessReport`
-([`bajutsu/analysis/flakiness.py`](../../../bajutsu/analysis/flakiness.py)): a `scenarios` array plus a
+([`bajutsu/analysis/flakiness`](../../../bajutsu/analysis/flakiness)): a `scenarios` array plus a
 `skipped` count of runs that carried no fingerprint or no recorded verdict. Each scenario entry
 carries `name`, `scenario_hash`, `device_os`, `runs`, `passed`, `failed`, `flip_rate`,
 `classification`, `representative_pass_run_id`, and `representative_fail_run_id`.

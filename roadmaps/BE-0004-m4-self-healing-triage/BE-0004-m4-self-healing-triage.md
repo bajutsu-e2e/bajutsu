@@ -15,7 +15,7 @@
 
 ## Introduction
 
-Milestone 4 (M4) delivers self-healing [triage](../../docs/glossary.md#evidence-capturepolicy-trace-triage). `bajutsu triage` assembles the context of a failed run and diagnoses it, returning a root cause and suggested fixes. The diagnosis is **advisory only and never the pass/fail judge**.
+Milestone 4 (M4) delivers self-healing [triage](../../docs/reference/glossary.md). `bajutsu triage` assembles the context of a failed run and diagnoses it, returning a root cause and suggested fixes. The diagnosis is **advisory only and never the pass/fail judge**.
 
 ## Motivation
 
@@ -32,7 +32,7 @@ An agent may propose a structured fix: `renameId`, `addIndex`, or `raiseTimeout`
 
 ## Alternatives considered
 
-Competing tools auto-correct during a run. Bajutsu deliberately rejects implicit in-run correction, to avoid "making tests laxer" ([DESIGN §11](../../DESIGN.md)).
+Competing tools auto-correct during a run. Bajutsu deliberately rejects implicit in-run correction, to avoid "making tests laxer" ([DESIGN §11](../../docs/concepts.md)).
 
 ## Progress
 
@@ -40,4 +40,4 @@ Competing tools auto-correct during a run. Bajutsu deliberately rejects implicit
 
 ## References
 
-[DESIGN §3.1 / §12](../../DESIGN.md), [reporting.md](../../docs/reporting.md), `bajutsu/triage.py`, [Self-healing triage](https://bajutsu-e2e.github.io/bajutsu/api/roadmap.html) (roadmap dashboard)
+[DESIGN §3.1 / §12](../../docs/concepts.md), [reporting.md](../../docs/reference/outputs.md), `bajutsu/triage.py`, [Self-healing triage](https://bajutsu-e2e.github.io/bajutsu/api/roadmap.html) (roadmap dashboard)

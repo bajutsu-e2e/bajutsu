@@ -123,4 +123,4 @@ Web UI は、全部品を全状態で並べた参照ページを配信します�
 - [BE-0263](../BE-0263-serve-author-tiling-layout/BE-0263-serve-author-tiling-layout-ja.md)：部品が適合すべきタイル分割。
 - [BE-0072](../BE-0072-responsive-web-ui/BE-0072-responsive-web-ui-ja.md)：カタログが維持するレスポンシブレイアウト。
 - [BE-0442](../BE-0442-report-video-expand/BE-0442-report-video-expand-ja.md)：共有トークンが対象に含めるべき、`report.html` の最近の変更。
-- [`docs/ja/web-ui.md`](../../docs/ja/web-ui.md)：Web インタフェースの現在のタブ。
+- [`docs/ja/web-ui.md`](../../docs/guides/web-ui.md)：Web インタフェースの現在のタブ。

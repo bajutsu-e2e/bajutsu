@@ -119,4 +119,4 @@ Log:
 - [BE-0239](../BE-0239-deletable-runs-serve/BE-0239-deletable-runs-serve.md): run deletion and Trash.
 - [BE-0241](../BE-0241-stats-run-drilldown/BE-0241-stats-run-drilldown.md): the Stats drill-down into History.
 - [BE-0068](../BE-0068-regenerable-reports/BE-0068-regenerable-reports.md): rendering a report on view.
-- [`docs/web-ui.md`](../../docs/web-ui.md): the current tabs of the web interface.
+- [`docs/web-ui.md`](../../docs/guides/web-ui.md): the current tabs of the web interface.

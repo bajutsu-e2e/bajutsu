@@ -574,6 +574,6 @@ Android ではアプリに BajutsuAndroid ライブラリが必要であるこ�
 ## 参考
 
 - Issue [#2397](https://github.com/bajutsu-e2e/bajutsu/issues/2397)：本項目が埋める、Android で未対応の部分です。
-- [`docs/ja/platform-parity.md`](../../docs/ja/platform-parity.md)（英語版は `docs/platform-parity.md`）：iOS と Android の capability の違いです。
+- [`docs/ja/platform-parity.md`](../../docs/reference/platform-support.md)（英語版は `docs/platform-parity.md`）：iOS と Android の capability の違いです。
 - [`BajutsuAndroid/src/main/java/dev/bajutsu/android/ClipboardReceiver.kt`](../../BajutsuAndroid/src/main/java/dev/bajutsu/android/ClipboardReceiver.kt)：本項目がならうレシーバの形です。
 - [`demos/showcase/scenarios/push.yaml`](../../demos/showcase/scenarios/push.yaml)：本項目が両プラットフォームで動くようにするシナリオです。
