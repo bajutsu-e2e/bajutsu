@@ -115,11 +115,11 @@ Playwright の標準機能だけでは、この差を埋められません。[BE
 
 ログ：
 
-- PRLINK — 単位 1：Firefox 150 と WebKit 26.4 で、2 つの候補を 6 つの性質について計測しました。ローカルの 2 つのオリジンを相手に、HTTP と HTTPS の両方で測っています。
+- [#2841](https://github.com/bajutsu-e2e/bajutsu/pull/2841) — 単位 1：Firefox 150 と WebKit 26.4 で、2 つの候補を 6 つの性質について計測しました。ローカルの 2 つのオリジンを相手に、HTTP と HTTPS の両方で測っています。
   - WebDriver BiDi は Firefox で 6 つすべてを満たし、HTTPS の証明書検査も変えません。条件は 2 つあります。Firefox は、Playwright がイベントを配信し続けている間にしか `session.new` に応答しません。また、セッションが購読した時点で存在していたコンテキストは、Playwright のスクリプト用ワールドを失います。そのためドライバは、セッションを開いた後でシナリオのコンテキストを作ります。BiDi のセッションは 1 つしか開けないので、ほかのローカルプロセスが接続を奪うことはできません。
   - WebKit には BiDi がありません。Playwright の WebKit は、このフラグを付けると起動に失敗します。
   - ローカルプロキシは、平文の HTTP なら両エンジンで 6 つすべてを満たしました。HTTPS では、どちらのエンジンも、システム全体の変更なしには run ごとの認証局を信頼しません。そのためプロキシには、コンテキストですべての証明書エラーを無視させる必要があります。これが WebKit を見送る根拠です。
-- PRLINK — 単位 2〜5：CDP 版と同じインターフェースの `BidiHeaderInjector`（`_bidi_headers.py`）を追加し、ドライバがエンジンごとに選ぶようにしました。Firefox を `HEADER_BROWSERS` に加え、エンジン検査は計測した理由を示して WebKit だけを拒否します。証跡の経路は変更不要でした。ドライバは、持っている側のインジェクタから `injected_header_names` を読むためです。記録した接続を使う単体テスト、`web` マーカー付きテストの Firefox 分、その CI ステップ、両言語のドキュメントを追加しました。`web` extra には `websockets` を加えました。
+- [#2841](https://github.com/bajutsu-e2e/bajutsu/pull/2841) — 単位 2〜5：CDP 版と同じインターフェースの `BidiHeaderInjector`（`_bidi_headers.py`）を追加し、ドライバがエンジンごとに選ぶようにしました。Firefox を `HEADER_BROWSERS` に加え、エンジン検査は計測した理由を示して WebKit だけを拒否します。証跡の経路は変更不要でした。ドライバは、持っている側のインジェクタから `injected_header_names` を読むためです。記録した接続を使う単体テスト、`web` マーカー付きテストの Firefox 分、その CI ステップ、両言語のドキュメントを追加しました。`web` extra には `websockets` を加えました。
 - WebKit は未対応のままです。ヘッダーが要るシナリオは、起動前に失敗します。再開するならプロキシ方式で、run の認証局を信頼するかどうかの判断が要ります。
 
 ## 参考

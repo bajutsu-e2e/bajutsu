@@ -126,7 +126,7 @@ scenarios that need a header.
 
 Log:
 
-- PRLINK — unit 1: measured both candidates on Firefox 150 and WebKit 26.4 against two loopback
+- [#2841](https://github.com/bajutsu-e2e/bajutsu/pull/2841) — unit 1: measured both candidates on Firefox 150 and WebKit 26.4 against two loopback
   origins, over HTTP and over HTTPS, on the six properties.
   - WebDriver BiDi passes all six on Firefox, and keeps the HTTPS certificate checks as they are. Two
     constraints apply. Firefox answers `session.new` only while Playwright keeps delivering events.
@@ -137,7 +137,7 @@ Log:
   - The local proxy passes all six on both engines over plain HTTP. Over HTTPS, neither engine
     trusts a per-run certificate authority without a system-wide change, so the proxy needs the
     context to ignore every certificate error. That is the no-go for WebKit.
-- PRLINK — units 2–5: added `BidiHeaderInjector` (`_bidi_headers.py`) with the interface of the
+- [#2841](https://github.com/bajutsu-e2e/bajutsu/pull/2841) — units 2–5: added `BidiHeaderInjector` (`_bidi_headers.py`) with the interface of the
   CDP one, so the driver picks one per engine. Firefox joined `HEADER_BROWSERS`. The engine check
   now refuses WebKit alone, with the measured reason. The evidence path needed no change: the
   driver reads `injected_header_names` from whichever injector it holds. Added unit tests with a
