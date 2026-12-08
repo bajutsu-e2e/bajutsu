@@ -301,7 +301,7 @@ To add a backend to the suite, implement a `ConformanceHarness` (given a screen,
 - `FakeDriver` runs on the fast Linux gate (`make check`).
 - Playwright runs in the web CI job.
 - XCUITest runs under the iOS on-device E2E path (`ios-e2e.yml`).
-- The **adb backend** runs on a booted Android emulator (`android-e2e.yml`'s `conformance (adb)` job, BE-0270, on API levels 34, 33, and 32).
+- The **adb backend** runs on a booted Android emulator (BE-0270). The gate job `conformance (adb)` runs it on API level 34 alone. The signal job `conformance-older-api` runs it on levels 33 and 32.
 
 Each harness realizes a screen its own way:
 
@@ -361,7 +361,7 @@ The fast suite proves that claim of the pool's own bookkeeping alone. `tests/run
 - A host port allocated per device.
 - An artifact path computed before a worker's subdirectory exists.
 
-The **concurrent-device lane** boots two real devices instead. `pool (adb)` (`android-e2e.yml`) boots two emulators and runs four state-neutral showcase scenario files through one `bajutsu run --workers 2`. The pool has to share the work out and keep both workers busy at once.
+The **concurrent-device lane** boots two real devices instead. The `pool (adb)` job boots two emulators from `android-e2e-signals.yml`. It runs four state-neutral showcase scenario files through one `bajutsu run --workers 2` call. The pool has to share the work out and keep both workers busy at once.
 
 `scripts/assert_pool_isolation.py` turns the outcome into a verdict. The script reads the finished run's `manifest.json` and the run directory's own subdirectory listing. It fails on any of these:
 
@@ -438,6 +438,7 @@ Each red run spent about half an hour of a runner billed at 10x. BE-0361 measure
   - **Tap actuation.** `tap`, `long_press`, and `double_tap` send the resolved element's identity to the resident server's `POST /act`. The server re-resolves the element and injects the gesture device-side, so the gesture lands on the bounds the device holds at inject time. Once retries exhaust, or when the channel has no `/act` endpoint, the driver falls back to a host-computed frame-center coordinate tap (BE-0339).
   - **Resident read recovery.** A resident read that times out retries once on a fresh connection. It then restarts the server before the lease falls back to `uiautomator dump`. `driver.residentRecovery` (`readRetries` / `restart`) bounds the recovery, and `manifest.json` records it per step and per scenario (BE-0477).
   - **Resident settle freshness.** The platform caches accessibility nodes per connection. On Android 14 and later, the resident server drops that cache between settle dumps. Two agreeing dumps are then a re-fetched tree. Without the drop, both could copy a cache that no event invalidated. Android 13 and earlier keep the earlier settle (BE-0490).
+  - **Resident tree read.** The server reads the tree through `UiDevice.dumpWindowHierarchy` by default. Setting `BAJUTSU_ADB_TREE_READ=traverse` makes the server walk the accessibility nodes instead. The walk writes the same XML. Measurements showed no reduction in read time beyond the noise, so the walk stays an opt-in (BE-0537).
   - **Text entry.** The resident server types plain ASCII as key events through `/keys` (BE-0548). Without that endpoint, `type` runs `adb shell input text`. Everything else, such as Japanese and emoji, goes through the server's `/type` endpoint (BE-0476).
   - **Launch, reporting, and evidence.** The `AndroidEnvironment` launch sequence, `doctor` reporting, and interval evidence through the driver-supplied `driver_interval` seam. That evidence is `video` via `screenrecord`, `deviceLog` via `logcat`, and `appTrace` via a tag-filtered `logcat` (BE-0478).
   - **Network capture.** `request` assertions run over an OkHttp interceptor (`BajutsuAndroid`) that reports to the host collector, bridged to the emulator with `adb reverse` (BE-0283). `mocks` stay a follow-up.
@@ -1035,11 +1036,11 @@ Each red run spent about half an hour of a runner billed at 10x. BE-0361 measure
 - The XCUITest backend's resident runner (`BajutsuKit`) is confirmed against Xcode's `xcodebuild`. The confirmed parts are reading the XCTest automation snapshot, element resolution by snapshot handle, semantic (identifier) tap, text and swipe, the simctl launch sequencing, and the `simctl io` screenshot.
   - The confirmation ran the showcase scenarios, evidence capture, and the triage self-heal loop on-device (`make -C demos/showcase run-swiftui`). The `ios-e2e.yml` CI workflow exercises the smoke path.
   - [BE-0290](../roadmaps/BE-0290-xcuitest-default-ios-backend/BE-0290-xcuitest-default-ios-backend.md) retired idb, so XCUITest is the only iOS backend under this path.
-- `back` and device control (`setLocation` / clipboard / `push`) on the XCUITest backend run on-device per PR in `ios-e2e.yml` ([BE-0281](../roadmaps/BE-0281-ios-on-device-actuation-coverage/BE-0281-ios-on-device-actuation-coverage.md)).
+- `back` and device control (`setLocation`, clipboard, and `push`) run on-device over XCUITest. The `actuation` job of `ios-e2e-signals.yml` drives them ([BE-0281](../roadmaps/BE-0281-ios-on-device-actuation-coverage/BE-0281-ios-on-device-actuation-coverage.md)).
 - The `pinch`/`rotate` multi-touch gestures are confirmed on-device by the `ios-e2e.yml` `run (xcuitest)` job (`demos/showcase/scenarios/gestures_multitouch.yaml`, `--backend ios`).
 - `setPickerValue` is confirmed on-device by the `ios-e2e.yml` `run (xcuitest)` job (`demos/showcase/scenarios/picker_wheel.yaml`, BE-0356). It covers a `UIPickerView` and a wheel-mode `UIDatePicker`, including the multi-component `within`/`traits`/`index` addressing. The `android-e2e.yml` smoke job runs the same scenario on the Compose and Views showcase apps (BE-0480). It covers a `NumberPicker` and a spinner-mode `DatePicker`.
-- The scenario-authoring features run on-device per PR in `ios-e2e.yml`'s `actuation (xcuitest)` job, so none of them rests on adb and Playwright alone ([BE-0285](../roadmaps/BE-0285-scenario-feature-real-backend-coverage/BE-0285-scenario-feature-real-backend-coverage.md)). The features are `extract`, `forEach` over a list whose tree mutates between iterations, data-driven rows, and `relaunch`.
-- The network path over the iOS transport runs per PR in `ios-e2e.yml`'s `network (xcuitest)` job (`make -C demos/showcase e2e-network`, [BE-0282](../roadmaps/BE-0282-real-backend-network-coverage/BE-0282-real-backend-network-coverage.md)). In this path, `BajutsuKit`'s in-app `URLProtocol` serves a mocked request from its own stub and reports each exchange to the collector on loopback.
+- The scenario-authoring features run on-device in the `actuation (xcuitest)` signal job. None of them thus rests on adb and Playwright alone ([BE-0285](../roadmaps/BE-0285-scenario-feature-real-backend-coverage/BE-0285-scenario-feature-real-backend-coverage.md)). The features are `extract`, data-driven rows, `relaunch`, and `forEach`. The `forEach` scenario walks a list whose tree changes between iterations.
+- The network path over the iOS transport runs in the `network (xcuitest)` signal job. The job runs `make -C demos/showcase e2e-network` ([BE-0282](../roadmaps/BE-0282-real-backend-network-coverage/BE-0282-real-backend-network-coverage.md)). In this path, the in-app `URLProtocol` of `BajutsuKit` serves a mocked request from its own stub. It reports each exchange to the collector on loopback.
   - The job runs `network_mock.yaml`, a stubbed `POST /post` answered 201 where a live server would answer 200.
   - It runs `network_live.yaml`, an unstubbed catalog `GET` that is asserted merely to have been observed.
   - It then asserts the persisted `network.json` (`demos/showcase/network/assert_network_evidence.py`). The mocked exchange is marked `mocked`, with its `Authorization` header and `password` body field masked and no raw secret anywhere in the file. The unstubbed exchange carries `mocked` false, so an over-broad mock matcher cannot claim traffic that nothing stubbed.

@@ -7,8 +7,9 @@
 |---|---|
 | 提案 | [BE-0561](BE-0561-ci-execution-plan-redesign-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0561") |
+| 実装 PR | [#2807](https://github.com/bajutsu-e2e/bajutsu/pull/2807) |
 | トピック | CI / build infrastructure |
 | 関連 | [BE-0517](../BE-0517-ios-ci-simulator-service-reduction/BE-0517-ios-ci-simulator-service-reduction-ja.md), [BE-0282](../BE-0282-real-backend-network-coverage/BE-0282-real-backend-network-coverage-ja.md), [BE-0305](../BE-0305-driver-resilience-fault-injection/BE-0305-driver-resilience-fault-injection-ja.md) |
 <!-- /BE-METADATA -->
@@ -116,6 +117,11 @@ BE-0282 は、直近 50 回の実行が連続で通ったジョブを昇格し�
 単位 7 のレポートは、4 つのトリガをまたいでジョブごとの実行回数を数えます。
 プルリクエストの実行やディスパッチからも履歴がたまります。
 
+シグナルのジョブは何も止めないので、失敗を人に届ける手段が別に必要です。
+夜間の実行と `main` でのディスパッチは、最後のジョブがプラットフォームごとに 1 件の GitHub Issue を管理します。
+失敗すると Issue を開くか、コメントを足します。すべてのシグナルのジョブが通ると Issue を閉じます。
+対応の手順は [signal ジョブが失敗したとき](../../docs/ja/ai-development.md#signal-ジョブが失敗したとき)にあります。
+
 ### 3. ステータスのジョブを堅くする
 
 ステータスのジョブ（`E2E (iOS)` と `E2E (android)`）は、今は `failure` と `cancelled` を失敗とみなします。
@@ -186,17 +192,26 @@ main での夜間の実行が書き込みを引き継ぎ、プルリクエスト
 > 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
 > ともに記録します。
 
-- [ ] main の CodeQL を安くし、週次のベースラインを保つ
-- [ ] デバイス上のワークフローをゲート層とシグナル層に分ける
-- [ ] ステータスのジョブを堅くする
-- [ ] iOS のシグナルのジョブが build の成果物を使う
-- [ ] Android は 1 プルリクエストにつき 1 つの API レベルで動かす
-- [ ] Gradle のウォームアップをプルリクエストのクリティカルパスから外す
-- [ ] Android の smoke を分割し、キュー時間を報告する
+- [x] main の CodeQL を安くし、週次のベースラインを保つ
+- [x] デバイス上のワークフローをゲート層とシグナル層に分ける
+- [x] ステータスのジョブを堅くする
+- [x] iOS のシグナルのジョブが build の成果物を使う
+- [x] Android は 1 プルリクエストにつき 1 つの API レベルで動かす
+- [x] Gradle のウォームアップをプルリクエストのクリティカルパスから外す
+- [x] Android の smoke を分割し、キュー時間を報告する
 
 ログは次のとおりです。
 
 2026-12-06：直近 150 件の実行で待ち時間とジョブ時間を計測したうえで提案しました。
+
+2026-12-07：[#2807](https://github.com/bajutsu-e2e/bajutsu/pull/2807) で 7 つの単位をすべて実装し、単位 2 にシグナル失敗の Issue を加えました。
+コードが設計と異なっていた点は次のように扱いました。
+iOS は関係する変更でもシナリオ単位で絞り込みます。
+そのためステータスのジョブは、ジョブ自身の実行条件が偽の場合に `skipped` を認めます。
+iOS のシグナルのジョブは、Makefile の指定 `PREBUILT=1` でビルドを再利用します。
+プルリクエストのジョブはすでにキャッシュを書き込まないので、Gradle の変更は書き込み側の移動だけです。
+シグナルのワークフローファイルはシグナル層にだけ関係すると判定し、その編集ではゲートを動かしません。
+待ち時間の目標値は、マージ後に `scripts/ci_queue_report.py` で計測します。
 
 ## 参考
 

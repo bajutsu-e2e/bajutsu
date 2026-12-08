@@ -17,7 +17,9 @@ The table lists each workflow with its runner and its triggers. The sections aft
 | [`dependency-audit.yml`](../.github/workflows/dependency-audit.yml) | Linux | manual + weekly + push to `main` / PRs touching `pyproject.toml` / `uv.lock` |
 | [`swift.yml`](../.github/workflows/swift.yml) | macOS | push to `main` + PRs touching `BajutsuKit/**` |
 | [`ios-e2e.yml`](../.github/workflows/ios-e2e.yml) | macOS | manual + every PR + merge queue (required `E2E (iOS)` check) |
+| [`ios-e2e-signals.yml`](../.github/workflows/ios-e2e-signals.yml) | macOS | manual + nightly + PRs that select a signal job (no required check) |
 | [`android-e2e.yml`](../.github/workflows/android-e2e.yml) | Linux | manual + every PR + merge queue (required `E2E (android)` check) |
+| [`android-e2e-signals.yml`](../.github/workflows/android-e2e-signals.yml) | Linux | manual + nightly + PRs that select a signal job (no required check) |
 | [`devicefarm.yml`](../.github/workflows/devicefarm.yml) | Linux (`android` route), macOS (`ios-simulator` route) | **manual only** (`workflow_dispatch`) |
 | [`ai-smoke.yml`](../.github/workflows/ai-smoke.yml) | Linux | **manual only** (`workflow_dispatch`) |
 | [`runner-release.yml`](../.github/workflows/runner-release.yml) | macOS and Linux | manual + push to `main` touching a runner source |
@@ -82,13 +84,34 @@ The result depends on the lockfile and the database alone. The workflow thus run
 
 This workflow runs `swift build` and `swift test` for [BajutsuKit](../BajutsuKit). It unit-tests the pure-Foundation logic (request matching and mock parsing) with no Simulator. `ios-e2e.yml` covers the on-device interception itself.
 
-### `ios-e2e.yml`: the iOS (XCUITest) backend lane
+### Gate and signal workflows for the on-device lanes
 
-This workflow is the **iOS (XCUITest) backend** lane. It runs ten macOS jobs against the showcase. Every job uses the XCUITest backend (the resident BajutsuRunner).
+Each on-device lane runs from two workflows ([BE-0561](../roadmaps/BE-0561-ci-execution-plan-redesign/BE-0561-ci-execution-plan-redesign.md)):
+
+- The **gate** workflow (`ios-e2e.yml`, `android-e2e.yml`) holds the jobs that a merge waits on. It also holds the lane's required check, `E2E (iOS)` or `E2E (android)`. It runs on every PR and in the merge queue.
+- The **signal** workflow (`ios-e2e-signals.yml`, `android-e2e-signals.yml`) holds the other jobs. None of its jobs is a required check. A PR that needs no signal job leaves the runners to the gate.
+
+A signal job runs in four cases:
+
+- on the nightly schedule, from `main`
+- on a manual run
+- on a PR that edits one of the job's own scenarios, or the signal workflow itself
+- on a PR that carries the `e2e-signals` label
+
+The `changes` job of the signal workflow runs `scripts/e2e_changes.py` with `E2E_TIER=signals`. Its `signal_jobs` output lists the jobs to run, and each signal job's `if:` reads that list. A change to shared code, such as the runner, selects no signal job on the PR. The nightly run covers it instead. Add the `e2e-signals` label to run every signal job on a PR. Adding any other label starts a run whose jobs all report `skipped`. That run can hide earlier signal results in the PR's check list, though the earlier run keeps them in the Actions tab.
+
+Each signal workflow ends with the `report signal failures` job. The job runs nightly and on a manual run from `main`. A `measure` or `extend` dispatch skips it, because that run is a measurement of a few lanes. It files or updates one GitHub Issue per lane. The issue lists the signal jobs that did not pass. A red signal job on a PR shows on the PR instead.
+
+The gate's required check also catches a skip that should not happen. Take a change that is relevant to the lane. A gate job may then skip when its own `if:` is false, and in no other case. A wrong `if:` that skips a job on such a change reddens the gate. The gate does not pass it.
+
+### `ios-e2e.yml` and `ios-e2e-signals.yml`: the iOS (XCUITest) backend lane
+
+These two workflows are the **iOS (XCUITest) backend** lane. They run macOS jobs against the showcase. Every job uses the XCUITest backend (the resident BajutsuRunner).
 
 #### iOS build and setup
 
 - **build (app + runner)** compiles both showcase apps (SwiftUI and UIKit) and the resident runner once. It uploads them as a single `ios-build` artifact.
+- Each of the two workflows has its own `build` job. A job cannot depend on a job of another workflow. The signal `build` also compiles the previous SwiftUI release. The `device-group` job starts on that release.
 - The consumer jobs download and install those products rather than rebuilding. The lane builds Swift cold once rather than once per job.
 - Each consumer fetches the artifact through the [`download-ios-build`](../.github/actions/download-ios-build/action.yml) action. The action retries the download up to twice with a short backoff. One transient network error no longer fails the job before a scenario runs. The error comes from the artifact service.
 - A shared `setup-ios-toolchain` composite action collapses the steps every macOS job repeats. Those steps are Xcode, uv, xcodegen, and Simulator boot. The `build` job passes `boot: false`, since it needs no Simulator.
@@ -112,7 +135,7 @@ The scenarios cover:
 
 `run` runs each scenario to its own verdict. It reddens the gate if any scenario fails. The per-scenario pass/fail thus moves from job names into the run's report.
 
-**actuation (xcuitest)** is the lane's non-gating landing pad. It drives on-device XCUITest actuation that `run` has not absorbed yet (BE-0281):
+**actuation (xcuitest)**, in the signal workflow, is the lane's non-gating landing pad. It drives on-device XCUITest actuation that `run` has not absorbed yet (BE-0281):
 
 - `back` (`navigation.yaml`)
 - device control (`setLocation` / clipboard / `push`, `device.yaml` + `push.yaml`) on the Stable launch tab
@@ -159,7 +182,7 @@ Each case lifts its fault on the channel's own log record that it reached the la
 
 The job landed as a per-PR signal. A defect in the runner's Hypertext Transfer Protocol server had been reddening it. Once the fix for that defect landed, the job joined `E2E (iOS)`'s `needs:`. It has passed 64 runs in a row since.
 
-**visual (xcuitest)** pixel-compares the Stable catalog against the committed `baselines_ios/` baseline. The command is `make -C demos/showcase e2e-visual`. It masks the status bar and the "Liquid Glass" tab bar. Its `e2e-visual` rebuilds the app itself. Like `codegen`, the job is not a `build`-artifact consumer.
+**visual (xcuitest)** pixel-compares the Stable catalog against the committed `baselines_ios/` baseline. The command is `make -C demos/showcase e2e-visual`. It masks the status bar and the "Liquid Glass" tab bar. The job installs the signal `build` job's products. It passes `PREBUILT=1` to `make`, which drops the target's own build prerequisites.
 
 **network (xcuitest)** drives the real network path over the iOS transport (BE-0282). The command is `make -C demos/showcase e2e-network`. The job is the iOS twin of `network (playwright)` in `web-e2e.yml`. The same holds for `network (adb)` in `android-e2e.yml`.
 
@@ -167,7 +190,7 @@ The job landed as a per-PR signal. A defect in the runner's Hypertext Transfer P
 - A second scenario issues an unstubbed catalog `GET`. It asserts that the job observed the exchange, and nothing more.
 - `demos/showcase/network/assert_network_evidence.py` asserts the persisted `network.json`. The mocked exchange's `Authorization` header and `password` body field must show masked values. No raw secret may appear anywhere in the file. The unstubbed exchange must carry `mocked` false. An over-broad mock matcher thus cannot claim traffic that nothing stubbed.
 
-The masking check is the gap BE-0282 exists for. Every pure masking test feeds the algorithm a hand-built exchange. Nothing else on iOS observes a credential captured for real. This check alone sees whether shipped evidence masks it. The job drives a `make` target that builds what it needs. Like `codegen` and `visual`, the job is not a `build`-artifact consumer.
+The masking check is the gap BE-0282 exists for. Every pure masking test feeds the algorithm a hand-built exchange. Nothing else on iOS observes a credential captured for real. This check alone sees whether shipped evidence masks it. Like `visual`, the job installs the signal `build` job's products and passes `PREBUILT=1` to `make`.
 
 The lane carried a two-device **pool (xcuitest)** job (BE-0298) until the job was withdrawn. The job booted a second Simulator. It asserted the device pool's isolation claim across one `bajutsu run --workers 2`. It returned that verdict once in five runs.
 
@@ -181,7 +204,7 @@ Each red run spent about half an hour of a runner billed at 10x. Cutting the vid
 
 #### iOS merge gating
 
-The same `changes` detector path-gates all nine jobs. Six jobs also feed a single always-reporting `E2E (iOS)` job, the required check:
+The gate workflow `ios-e2e.yml` holds six jobs and the `changes` detector. Those six jobs feed a single always-reporting `E2E (iOS)` job, the required check:
 
 - `build`
 - `run`
@@ -190,19 +213,20 @@ The same `changes` detector path-gates all nine jobs. Six jobs also feed a singl
 - `conformance`
 - `fault-injection`
 
-`actuation`, `golden`, `visual`, and `network` run under the same path gate. The `needs:` of `E2E (iOS)` leaves them out on purpose:
+The signal workflow `ios-e2e-signals.yml` holds the rest. It runs its own `build` and six jobs that stay out of the gate on purpose:
 
-- Newly wired XCUITest actuation lands as a per-PR signal first. The Simulator lane has a flakiness history (BE-0218). The actuation job reaches the gate once stable.
-- The element-tree `golden` is deterministic and host-independent. Its drift surfaces as a per-PR signal.
-- A `visual` pixel baseline is host-specific. The Simulator renderer varies by Xcode, device, and OS.
-- `fault-injection` breaks the runner on purpose. It landed as a signal first on the same BE-0282 path.
-- `network` is itself newly wired on-device coverage. It lands as a signal first too, the path its own web twin took before joining `E2E (web)`.
+- `actuation` is newly wired XCUITest actuation. The Simulator lane has a flakiness history (BE-0218). New actuation thus lands as a signal first and reaches the gate once stable.
+- `golden` is deterministic and host-independent. Its drift surfaces as a signal.
+- `app-crash` stops the app on purpose. The run must then diagnose why the app stopped (BE-0424).
+- `visual` compares pixels, and a pixel baseline is host-specific. The Simulator renderer varies by Xcode, device, and OS.
+- `network` is newly wired on-device coverage. It lands as a signal first, the path its own web twin took before joining `E2E (web)`.
+- `device-group` runs two apps on one Simulator (BE-0447). It lands as a signal first too.
 
-Each of these jobs surfaces a drift or a flake as a signal on its own job. None blocks a merge. The `visual` job uploads its captured screenshot as `ios-e2e-visual-run`. The screenshot serves to re-record the baseline.
+The `visual` job uploads its captured screenshot as `ios-e2e-visual-run`. The screenshot serves to re-record the baseline.
 
-### `android-e2e.yml`: the Android (adb) backend lane
+### `android-e2e.yml` and `android-e2e-signals.yml`: the Android (adb) backend lane
 
-This workflow is the **Android (adb) backend** lane (BE-0208). It runs twelve per-concern jobs that mirror the iOS and web lanes' job splits. Each job boots its own Android Virtual Device (AVD) with `reactivecircus/android-emulator-runner`. The AVD runs Application Programming Interface (API) level 34 on an x86_64 image. The Linux Kernel Virtual Machine (KVM) accelerates it. A thirteenth job, **warm gradle cache (adb)**, has no AVD.
+These two workflows are the **Android (adb) backend** lane (BE-0208). Their per-concern jobs mirror the iOS and web lanes' job splits. Each job boots its own Android Virtual Device (AVD) with `reactivecircus/android-emulator-runner`. The AVD runs an x86_64 image. Its Application Programming Interface (API) level is 34, except in `conformance-older-api`. The Linux Kernel Virtual Machine (KVM) accelerates it. One signal job, **warm gradle cache (adb)**, has no AVD.
 
 The lane needs **no Mac / Simulator**. The lane is the third backend's Linux twin of the iOS and web e2e lanes. A `changes` detector path-gates it (`scripts/e2e_changes.py`, `E2E_LANE=android`). The detector feeds the required `E2E (android)` aggregator (BE-0279).
 
@@ -212,21 +236,30 @@ Every job that boots an AVD installs two packages before its first emulator step
 
 #### Android Gradle warm-up
 
-**warm gradle cache (adb)** builds one set of APKs up front. The set is the Compose + resident-server APKs. `smoke`/`golden`/`conformance`/`fault-injection`/`pool` all build them. Those five jobs' own unchanged builds then restore a warm Gradle dependency and build cache. They no longer resolve and compile cold five times over.
+**warm gradle cache (adb)** is a signal job that builds the lane's APKs on `main` alone. It runs nightly and on a manual run from `main`. It writes the Gradle cache with `cache-read-only: false`. It builds these products:
 
-- The job skips Views. The `smoke` Views shard alone needs Views. Warming Views here would make the other four jobs wait on a compile none of them uses. The wait comes from a job-level `needs:`. The Views shard's own build stays cold, the same as before this job existed.
-- `actions/cache` cannot share a still-unsaved cache between concurrent jobs of one run. The warm-up runs first, and those five jobs declare `needs: warm-gradle-cache`. None of them passes `cache-read-only` explicitly. They rely on the composite action's own default. That default is safe: `true`, the mode that reads the cache without writing it. `gradle/actions` documents this multi-job cache-sharing pattern.
-- `network`, `visual`, and `codegen` stay out of that `needs:` on purpose. `codegen` also needs the Compose AndroidTest/instrumentation variant. warm-gradle-cache never builds that variant. A job-level `needs:` would also block their own unrelated AVD-cache step until the build finished. That costs those lighter jobs more than a cache hit could save.
-- A cache miss or an outright red warm-up costs time and never correctness. Every consumer job's `if:` thus uses `!cancelled()`. It does not inherit a hard `needs` dependency on the warm-up's success. It does not use `always()`. That function would survive this file's own `concurrency: cancel-in-progress`. A superseded run's jobs would keep dispatching. The warm-up never joins `E2E (android)`'s `needs:`.
+- the Compose, Views, and previous-release showcase APKs
+- the codegen instrumentation variant
+- the resident server APKs
+
+
+- A cache entry written on `main` sits in the default branch's scope. Every PR and merge-queue ref can restore from that scope. An entry written on a PR ref stays in that ref's scope. The warm-up thus runs on `main`, not on each PR.
+- No job waits on the warm-up. Every other job restores the latest nightly entry. Those jobs keep the composite action's default, `cache-read-only: true`.
+- A cache miss costs time and never correctness. The job then builds cold.
 
 #### Android jobs
 
-- **smoke (adb, compose)** and **smoke (adb, views)** are two parallel shards of one matrix job, one AVD each. Each builds its own showcase APK and no other. Compose runs the full scenario set (`make -C demos/showcase/android e2e-compose`). Views runs the Stable-tab subset (`e2e-views`). Both go through `--backend android`. `make e2e` runs the two in turn for a local run. Wall time is the slower shard, not the sum. The scenarios are the core id/tap/type/value flows. A flow that pushes a screen and navigates back joins them.
+- The **smoke** shards are three parallel gate jobs, each on its own AVD. The three jobs share one step list. Each builds its own showcase APK and no other. All three go through `--backend android`.
+  - `smoke (adb, compose 1/2)` (job id `smoke-compose-a`) runs the first half of the Compose set. Its target is `e2e-compose-a` in the Android showcase Makefile.
+  - `smoke (adb, compose 2/2)` (job id `smoke-compose-b`) runs the second half, with `e2e-compose-b`.
+  - `smoke (adb, views)` (job id `smoke-views`) runs the Stable-tab subset, with `e2e-views`.
+
+  `make e2e` runs the whole set in turn for a local run. Wall time is the slowest shard, not the sum. The scenarios are the core id/tap/type/value flows. A flow that pushes a screen and navigates back joins them.
 - **golden (adb)** runs the on-device golden element-tree check (BE-0006 / BE-0208 unit 4). The catalog is the Compose Stable catalog. The command is `make -C demos/showcase/android e2e-golden`. The job then re-runs the check with the resident channel forced off (BE-0245). That command is `make -C demos/showcase/android e2e-fallback`. The two reruns prove that both read channels agree.
 - **network (adb)** drives the BE-0283 network-capture assertion. A `request` step observes real emulator traffic. BajutsuAndroid's interceptor reports that traffic over the `adb reverse` collector bridge.
-- **conformance (adb)** runs the driver conformance suite (BE-0114) against the real adb backend. The job is the Android twin of `ios-e2e.yml`'s `conformance (xcuitest)`. It runs on three emulators, one per API level (BE-0537). The levels are 34, 33, and 32. The direct tree read then reaches every branch of its writer. The other jobs stay on level 34.
+- **conformance (adb)** runs the driver conformance suite (BE-0114) against the real adb backend. The job is the Android twin of `conformance (xcuitest)` on iOS. The gate job runs on API level 34 alone. The signal job `conformance-older-api` runs the same suite on levels 33 and 32 (BE-0537). The direct tree read then reaches every branch of its writer. That signal job runs nightly. It also runs on a PR that edits the adb driver, the resident server, or the suite itself. The other jobs stay on level 34 alone.
 - **fault-injection (adb)** puts the display to sleep (BE-0305). The command is `make -C demos/showcase/android e2e-fault-injection`. The real read source then serves a genuinely empty accessibility tree. The job checks two points. First, `CoordinateTreeDriver`'s transient-empty retry rides over the real condition. Its fast-suite test cannot do more than fabricate that condition. Second, an empty tree that outlives the retry budget fails with an explicit error. The job now feeds the required check, described below.
-- **visual (adb)** runs the pixel visual-regression test (VRT) described below.
+- **visual (adb)** runs the pixel visual-regression test (VRT) described below. It and the jobs below run in the signal workflow.
 - **pool (adb)** is the lane's sole two-emulator job (BE-0298), described below.
 - **uiautomator (codegen)** is the codegen output path, described below.
 
@@ -257,14 +290,14 @@ The `uiautomator (codegen)` job is the codegen output path (BE-0294). The comman
 
 #### Android merge gating
 
-Four jobs are deterministic and host-independent. They feed the always-reporting `E2E (android)` aggregator, the required check (BE-0279):
+The gate workflow `android-e2e.yml` holds six deterministic, host-independent jobs. They feed the always-reporting `E2E (android)` aggregator, the required check (BE-0279):
 
-- `smoke (adb, compose)` and `smoke (adb, views)`, both shards of the one `smoke` job
-- `conformance (adb)`
+- `smoke (adb, compose 1/2)`, `smoke (adb, compose 2/2)`, and `smoke (adb, views)`
+- `conformance (adb, api 34)`
 - `network (adb)`
 - `fault-injection (adb)`
 
-The aggregator's `needs:` leaves out four jobs on purpose. They are `golden (adb)`, `visual (adb)`, `uiautomator (codegen)`, and `pool (adb)`. They stay per-PR signals:
+The signal workflow `android-e2e-signals.yml` holds the rest. Among them are `golden (adb)`, `visual (adb)`, `uiautomator (codegen)`, and `pool (adb)`. They stay signals for three reasons:
 
 - The element-tree golden can drift with an upstream dependency.
 - A pixel baseline is host-specific.
@@ -561,8 +594,9 @@ ride there.
     namespace draws a warning and has no effect. The passthrough thus cannot set or override any of
     Bajutsu's own variables. The `fault-injection` and `visual` jobs use it to set
     `PERFC_LOG_REPORTS_TO_STDERR=1`. That switch makes Thread Performance Checker print its
-    priority-inversion reports into the captured runner log. A follow-up step counts any report into
-    the job summary and never fails the job
+    priority-inversion reports into the captured runner log. The two jobs also set
+    `PERFC_SUPPRESS_SYSTEM_REPORTS=0`, so reports attributed to system code print too. A follow-up
+    step counts any report into the job summary and never fails the job
     ([BE-0362](../roadmaps/BE-0362-runner-http-queue-qos/BE-0362-runner-http-queue-qos.md)).
   - The stall capture triggers the moment the channel declares that the runner stopped mid-run. It
     also triggers when a `recordVideo` produces no bytes. The capture writes three files into
@@ -844,6 +878,10 @@ needs access to the repository.
    python3 scripts/ci_telemetry.py fetch --workflow ios-e2e.yml --limit 30 --out tmp/ci-telemetry
    ```
 
+   The iOS lane spans two workflows. To read its signal jobs too, fetch the signal workflow as
+   well. Write it to a directory of its own, such as `tmp/ci-telemetry/signals`. The later steps
+   read every `records.jsonl` under the directory they get.
+
    The command prints `N job record(s) → tmp/ci-telemetry/records.jsonl`. A job without a telemetry
    artifact still gets a record from the API alone. A job that stopped before its `collect` step
    thus stays in the count. The command skips a cancelled job. The E2E workflows cancel a
@@ -890,21 +928,29 @@ The roadmap item fixes four criteria for keeping the change, before any measured
 - **stock**: the same reboot with every service left on
 
 1. Start ten runs of each arm on `main`. Alternate the arms within the same hours. Note the time of
-   the first run, since the report counts nothing older.
+   the first run, since the report counts nothing older. The `run` job sits in `ios-e2e.yml` and the
+   `actuation` job in `ios-e2e-signals.yml`, so each arm dispatches both workflows with the same
+   inputs.
 
    ```bash
-   gh workflow run ios-e2e.yml --ref main -f lanes=measure -f simulator-services=reduced
+   for wf in ios-e2e.yml ios-e2e-signals.yml; do
+     gh workflow run "$wf" --ref main -f lanes=measure -f simulator-services=reduced
+   done
    ```
 
    ```bash
-   gh workflow run ios-e2e.yml --ref main -f lanes=measure -f simulator-services=stock
+   for wf in ios-e2e.yml ios-e2e-signals.yml; do
+     gh workflow run "$wf" --ref main -f lanes=measure -f simulator-services=stock
+   done
    ```
 
-2. Fetch the runs once all twenty have completed. The `--event` flag keeps pull-request runs of the
-   same workflow out of the list.
+2. Fetch the runs of both workflows once every run has completed. The `--event` flag keeps
+   pull-request runs out of the list. The later steps read every `records.jsonl` under
+   `tmp/be-0517`.
 
    ```bash
-   python3 scripts/ci_telemetry.py fetch --workflow ios-e2e.yml --event workflow_dispatch --limit 30 --out tmp/be-0517
+   python3 scripts/ci_telemetry.py fetch --workflow ios-e2e.yml --event workflow_dispatch --limit 30 --out tmp/be-0517/gate
+   python3 scripts/ci_telemetry.py fetch --workflow ios-e2e-signals.yml --event workflow_dispatch --limit 30 --out tmp/be-0517/signals
    ```
 
 3. Apply the criteria.
@@ -952,14 +998,19 @@ shows that an erase or a replacement device dropped the list. No suite erases th
 start, since each launches under the default reinstall mode. A crash-triggered retry can still force
 an erase, and a recovery can replace the device.
 
-1. Start five runs of each arm on `main`, alternating them within the same hours.
+1. Start five runs of each arm on `main`, alternating them within the same hours. `golden` and
+   `network` sit in `ios-e2e-signals.yml`, so each arm dispatches both workflows.
 
    ```bash
-   gh workflow run ios-e2e.yml --ref main -f lanes=extend -f simulator-services=reduced
+   for wf in ios-e2e.yml ios-e2e-signals.yml; do
+     gh workflow run "$wf" --ref main -f lanes=extend -f simulator-services=reduced
+   done
    ```
 
    ```bash
-   gh workflow run ios-e2e.yml --ref main -f lanes=extend -f simulator-services=stock
+   for wf in ios-e2e.yml ios-e2e-signals.yml; do
+     gh workflow run "$wf" --ref main -f lanes=extend -f simulator-services=stock
+   done
    ```
 
 2. Fetch the runs as above, then judge each lane by itself.

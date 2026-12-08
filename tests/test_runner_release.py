@@ -12,6 +12,7 @@ import pytest
 import yaml
 
 from bajutsu.common.platform_lifecycle.environments._bundled_runner import HASH_SOURCE_PATHS
+from bajutsu.common.platform_lifecycle.environments.xcuitest import _RUNNER_STARTUP_TIMEOUT_ENV
 from scripts import runner_release as release
 
 _ROOT = Path(__file__).resolve().parents[1]
@@ -60,6 +61,14 @@ def test_the_workflows_path_filter_matches_the_scripts_lists() -> None:
         ]
         expected += [f"!{glob}" for glob in release.EXCLUDED[platform]]
     assert paths == expected
+
+
+def test_the_ios_check_waits_as_long_for_a_cold_runner_as_the_e2e_lane() -> None:
+    def load(name: str) -> Any:
+        return yaml.safe_load((_ROOT / ".github/workflows" / name).read_text(encoding="utf-8"))
+
+    key = _RUNNER_STARTUP_TIMEOUT_ENV
+    assert load("runner-release.yml")["jobs"]["ios"]["env"][key] == load("ios-e2e.yml")["env"][key]
 
 
 def test_the_source_hash_follows_content_and_ignores_excluded_files(tmp_path: Path) -> None:

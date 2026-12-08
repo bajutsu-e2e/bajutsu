@@ -48,6 +48,7 @@ from .derived_secrets import DerivedSecrets, mask_derived_text
 from .device_control import DeviceControl
 from .drained_interruption_events import DrainedInterruptionEvents
 from .ignored_setting import IgnoredSetting
+from .injected_context import InjectedContext
 from .mailbox_reader import MailboxReader, MailboxTimeout
 from .parallel_exchange import ParallelExchange
 from .real_clock import RealClock
@@ -77,6 +78,7 @@ __all__ = [
     "DeviceControl",
     "DrainedInterruptionEvents",
     "IgnoredSetting",
+    "InjectedContext",
     "MailboxReader",
     "MailboxTimeout",
     "MaskingProgress",

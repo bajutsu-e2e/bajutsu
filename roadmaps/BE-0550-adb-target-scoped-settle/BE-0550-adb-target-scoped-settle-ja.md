@@ -7,9 +7,9 @@
 |---|---|
 | 提案 | [BE-0550](BE-0550-adb-target-scoped-settle-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **実装中** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0550") |
-| 実装 PR | [#2707](https://github.com/bajutsu-e2e/bajutsu/pull/2707)（単位 1〜3）、[#2777](https://github.com/bajutsu-e2e/bajutsu/pull/2777)（単位 4 の計測用画面と計測） |
+| 実装 PR | [#2707](https://github.com/bajutsu-e2e/bajutsu/pull/2707)（単位 1〜3）、[#2777](https://github.com/bajutsu-e2e/bajutsu/pull/2777)（単位 4 の計測用画面と計測）、[#2809](https://github.com/bajutsu-e2e/bajutsu/pull/2809)（項目の完了） |
 | トピック | Driver & backend architecture |
 | 関連 | [BE-0332](../BE-0332-read-lag-barrier/BE-0332-read-lag-barrier-ja.md)、[BE-0339](../BE-0339-adb-device-side-actuation/BE-0339-adb-device-side-actuation-ja.md)、[BE-0351](../BE-0351-adb-settle-proven-key/BE-0351-adb-settle-proven-key-ja.md)、[BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md)、[BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md) |
 <!-- /BE-METADATA -->
@@ -145,12 +145,45 @@ Android の[ドライバ](../../docs/ja/glossary.md#driver-backend-actuator-plat
 - [x] `_device_act()` の解決経路からだけ `_settle()` へセレクタを渡す
 - [x] 対象に絞った一致判定を画面全体の比較と並べて加え、狭い終了条件では `_settled_key` を `None` に戻す
 - [x] 「テスト」に挙げたユニットテストを加える
-- [ ] 対象以外が動く画面で、タップステップの settle 部分を変更の前後で計測し、ここに数値を記録する
+- [x] 対象以外が動く画面で、タップステップの settle 部分を変更の前後で計測し、ここに数値を記録する
 
-ログ：
+ログは次のとおりです。
 
-- 2026-12-02 — [#2707](https://github.com/bajutsu-e2e/bajutsu/pull/2707) が単位 1〜3 を実装しました。`AdbDriver._settle()` の対象に絞った一致判定、`_device_act()` の解決経路からだけ渡すセレクタ、ユニットテストです。実機での計測（単位 4）は未実施なので、状態は `実装中` のままです。
-- 2026-12-06 — [#2777](https://github.com/bajutsu-e2e/bajutsu/pull/2777) が計測用の画面を加えて計測しました。結果は、変更の効果が出ないというものでした。計測用の画面は、Android Compose 版 showcase の起動環境変数 `SHOWCASE_MOTION` が出します。ボタンと、動き続けるティッカーが並ぶ画面です。シナリオは `tap_with_motion_android.yaml` です。`scripts/step_bench.py` が、BE-0550 より前のコミットとこのコミットを交互に、1 台のエミュレーターで各 6 回実行しました。5 つのタップステップの所要時間の中央値を挙げます。変更前は 17.2、22.9、22.9、21.0、22.0 秒です。変更後は 18.0、23.8、24.0、23.4、22.5 秒です。変更後÷変更前の比は 1.02〜1.12 で、信頼区間はすべて 1 をまたぎます。差はノイズの範囲です（ホストが別の作業で負荷を受けており、両方の値を押し上げています）。対象に絞った終了の「target and its neighbors at rest」の行はどの実行にも出ませんでした。どのタップも `the tree was still changing after 5 reads` を記録しました。コードを読んだ範囲では、原因は「デバイスが両方の読み取りを落ち着いたと報告した」という前提条件です。デバイスは、画面全体の 2 回のダンプが一致したときに落ち着いたと判定します（BE-0505）。動き続ける画面ではこの一致が起きないので、本来の対象であるこの場面で終了条件が働きません。単位 4 のチェックは外したままにします。デバイス側の「落ち着いた」判定の強化は、別の作業です。
+- 2026-12-02 — [#2707](https://github.com/bajutsu-e2e/bajutsu/pull/2707) が単位 1〜3 を実装した。
+  内容は、`AdbDriver._settle()` の対象に絞った一致判定とそのユニットテストである。
+  セレクタは `_device_act()` の解決経路からだけ渡す。
+  実機での計測（単位 4）は未実施なので、状態は `実装中` のままとした。
+- 2026-12-06 — [#2777](https://github.com/bajutsu-e2e/bajutsu/pull/2777) が計測用の画面を加えて計測した。
+  結果は、変更の効果が出ないというものだった。
+  計測用の画面は、Android Compose 版 showcase の起動環境変数 `SHOWCASE_MOTION` が出す。
+  ボタンと、動き続けるティッカーが並ぶ画面である。
+  シナリオは `tap_with_motion_android.yaml` を使う。
+  `scripts/step_bench.py` が、BE-0550 より前のコミットとこのコミットを交互に実行した。
+  1 台のエミュレーターで、コミットごとに 6 回実行した。
+  次の表は、5 つのタップステップそれぞれの所要時間の中央値（秒）である。
+
+  | タップステップ | 1 | 2 | 3 | 4 | 5 |
+  |---|---|---|---|---|---|
+  | 変更前 | 17.2 | 22.9 | 22.9 | 21.0 | 22.0 |
+  | 変更後 | 18.0 | 23.8 | 24.0 | 23.4 | 22.5 |
+
+  変更後と変更前の比は 1.02〜1.12 だった。
+  信頼区間はすべて 1 をまたぐので、差はノイズの範囲である。
+  同じマシンで動いていた別の作業が、両方の値を押し上げた。
+  「target and its neighbors at rest」の行は、どの実行にも出なかった。
+  どのタップも `the tree was still changing after 5 reads` を記録した。
+  コードを読んだ範囲では、原因は「デバイスが両方の読み取りを落ち着いたと報告した」という前提条件である。
+  デバイスは、画面全体の 2 回のダンプが一致すれば落ち着いたと判定する（BE-0505）。
+  動き続ける画面では、この一致が起きない。
+  そのため、本来の対象であるこの場面で終了条件が働かない。
+  単位 4 のチェックは外したままとし、デバイス側の「落ち着いた」判定の強化は別の作業とした。
+- 2026-12-07 — [#2809](https://github.com/bajutsu-e2e/bajutsu/pull/2809) で単位 4 を完了にした。
+  単位 4 が求めていたのは計測と数値の記録で、どちらも 2026-12-06 の記録にある。
+  本項目が見込んだ効果は得られていない。
+  対象以外が動く画面で、ジェスチャーは速くなっていない。
+  この目標は後続の提案が引き継ぐ。
+  提案の題は「adb の静止していない読み取りで動いた場所を報告し、狭い待ちの条件を成立させる」である。
+  作業分解はすべて終えたので、状態は `実装済み` とする。
 
 ## 参考
 

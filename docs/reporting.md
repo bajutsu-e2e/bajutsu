@@ -207,6 +207,12 @@ meaning after the run that produced it exits
 - `evidence_prefix`: the subtree of the run directory that holds this scenario's evidence. A
   matrix pass names it `<engine>` or `run-NN`. The value is empty at the top level. Every run
   recorded before `schemaVersion` 24 lacks the field.
+- `injected_contexts`: what each web target's `subject.context` put into the browser, as
+  `{target, cookies, storage_state}`
+  ([BE-0529](../roadmaps/BE-0529-web-browser-context-auth-injection/BE-0529-web-browser-context-auth-injection.md),
+  [configuration](configuration.md#web-sign-in-state)). `cookies` lists names alone, and
+  `storage_state` says whether a state file seeded the context. No value appears. The list never
+  changes `ok`. Every run recorded before `schemaVersion` 26 lacks it.
 - `ignored_settings`: the settings a target's route could not apply, as `{target, key, reason}`.
   It lists each setting that the scenario put in effect and the target declared under
   `runsOn.ignoredSettings`
@@ -367,6 +373,8 @@ carries both in `environment.extra`. The serve run history takes an `appVersion`
   Object Notation (`JSON`) array of `{target, key, reason}`
   ([BE-0467](../roadmaps/BE-0467-environment-specific-settings/BE-0467-environment-specific-settings.md)).
   The verdict does not change.
+- A scenario that a `subject.context` block signed in carries a `bajutsu.injectedContexts` property.
+  Its value is a `JSON` array of `{target, cookies, storage_state}`, with names and no values.
 
 ```xml
 <testsuite name="bajutsu" tests="2" failures="1">
@@ -446,7 +454,8 @@ The document has the shape `{ reportFormat: "CTRF", specVersion, generatedBy, ti
   the test `name` and the `browser` field (mirroring JUnit's `classname`). The engine × scenario
   grid lives under `results.extra.matrix`. Bajutsu's other surplus lives under the per-test
   `extra`. That surplus is `sid`, `expect` results, alerts, and
-  `skipped_captures`. The settings the run went without appear there as `ignoredSettings`.
+  `skipped_captures`. The settings the run went without appear there as `ignoredSettings`. The names
+  a web context injected appear as `injectedContexts`.
 - CTRF projects from the already-redacted manifest. It thus inherits the same secret scrubbing
   ([BE-0047](../roadmaps/BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md)). No raw secret
   reaches it.

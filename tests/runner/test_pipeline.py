@@ -14,6 +14,7 @@ from conftest import AlertingDriver, guard_rule
 
 from bajutsu.common.backend_cli import simctl
 from bajutsu.common.config import Effective, XcuitestConfig
+from bajutsu.common.config.effective import WebConfig
 from bajutsu.common.doctor import Score
 from bajutsu.common.drivers import base, tracing
 from bajutsu.common.drivers.fake import FakeDriver
@@ -21,6 +22,7 @@ from bajutsu.common.evidence import NullSink
 from bajutsu.common.evidence.network import NetworkExchange, ScreenTransition
 from bajutsu.common.orchestrator import (
     IgnoredSetting,
+    InjectedContext,
     RunResult,
     sanitize_source_stem,
     scenario_slug,
@@ -31,6 +33,7 @@ from bajutsu.common.runner import Lease, run_all, run_and_report, run_matrix_and
 from bajutsu.common.runner.pipeline import STALLED_VIDEO_NOTE
 from bajutsu.common.runner.types import TargetPool
 from bajutsu.common.scenario import Scenario
+from bajutsu.common.scenario.models.web_context import WebContext, WebCookie
 
 
 def test_run_all() -> None:
@@ -3042,3 +3045,24 @@ def test_the_stall_note_leaves_the_verdict_byte_identical(crash: bool) -> None:
     without = _stall_run(ok=False, stalled=False, crash=crash)
     assert with_note.device_notes and not without.device_notes
     assert (with_note.ok, with_note.failure) == (without.ok, without.failure)
+
+
+def test_run_records_the_names_a_web_context_injected_and_no_value() -> None:
+    # BE-0529: the report shows a scenario started signed in; the value stays in the driver.
+    web = _web_eff()
+    assert isinstance(web.platform_config, WebConfig)
+    context = WebContext(
+        cookies=[WebCookie(name="session", value="hunter2")], storageState="state.json"
+    )
+    web = replace(web, platform_config=replace(web.platform_config, context=context))
+    scenario = Scenario.model_validate({"name": "s", "steps": [{"tap": {"id": "ok"}}]})
+    (result,) = run_all(web, [scenario], _lease)
+    assert result.injected_contexts == [
+        InjectedContext(target=web.target, cookies=["session"], storage_state=True)
+    ]
+
+
+def test_run_records_nothing_injected_without_a_context_block() -> None:
+    scenario = Scenario.model_validate({"name": "s", "steps": [{"tap": {"id": "ok"}}]})
+    (result,) = run_all(_web_eff(), [scenario], _lease)
+    assert result.injected_contexts == []
