@@ -1366,6 +1366,28 @@ def test_codegen_rejects_a_multi_target_scenario(tmp_path: Path) -> None:
     assert "cross-target" in r.output
 
 
+def test_codegen_reports_an_invalid_scenario_without_a_traceback(tmp_path: Path) -> None:
+    cfg = tmp_path / "bajutsu.config.yaml"
+    cfg.write_text(
+        (
+            "targets:\n"
+            "  demo:\n"
+            "    platform: ios\n"
+            "    subject:\n"
+            "      id: com.example.demo\n"
+            "      idNamespaces: [home]\n"
+        ),
+        encoding="utf-8",
+    )
+    scn = tmp_path / "bad.yaml"
+    scn.write_text("steps:\n  - tap: { id: ok, bogus: 1 }\n", encoding="utf-8")
+    r = invoke(runner, app, ["codegen", str(scn), "--target", "demo", "--config", str(cfg)])
+    assert r.exit_code == 2
+    assert "failed to load scenario" in r.output
+    assert "Traceback" not in r.output
+    assert r.exception is None or isinstance(r.exception, SystemExit)
+
+
 def _web_eff(browser: str) -> Effective:
     cfg = load_config(
         "targets:\n"
