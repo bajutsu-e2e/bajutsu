@@ -74,4 +74,4 @@ The work shipped across [#206](https://github.com/bajutsu-e2e/bajutsu/pull/206),
 
 ## References
 
-Split out of [BE-0035 — Device-control steps](../BE-0035-device-control-primitives/BE-0035-device-control-primitives.md). `setTimezone` and `shake` were in turn split out into [BE-0158 — Timezone device primitive](../BE-0158-timezone-device-primitive/BE-0158-timezone-device-primitive.md) and [BE-0157 — Shake device primitive](../BE-0157-shake-device-primitive/BE-0157-shake-device-primitive.md). See also [DESIGN §6.2](../../DESIGN.md) and `bajutsu/orchestrator/actions/handlers/device.py`.
+Split out of [BE-0035 — Device-control steps](../BE-0035-device-control-primitives/BE-0035-device-control-primitives.md). `setTimezone` and `shake` were in turn split out into [BE-0158 — Timezone device primitive](../BE-0158-timezone-device-primitive/BE-0158-timezone-device-primitive.md) and [BE-0157 — Shake device primitive](../BE-0157-shake-device-primitive/BE-0157-shake-device-primitive.md). See also [DESIGN §6.2](../../docs/concepts.md) and `bajutsu/orchestrator/actions/handlers/device.py`.

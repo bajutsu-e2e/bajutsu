@@ -154,8 +154,8 @@ CI の verdict 経路に何も置きません。ディレクティブは構造�
 `runner/`、`assertions`、`evidence`、`report`、`config`、周辺は `serve/`、`mcp/`、codegen の emitter
 と AI 経路）、`tests/serve/test_import_guard.py`（本項目が静的な契約で補う、サブシステムごとの実行時
 import guard）、`Makefile` と [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml)（この検査
-が加わるゲート）、[DESIGN.md](../../DESIGN.md) と
-[architecture.md](../../docs/ja/architecture.md)（本項目が符号化するコア / 契約 / 周辺のモデル）、
+が加わるゲート）、[DESIGN.md](../../docs/concepts.md) と
+[architecture.md](../../docs/internals/architecture.md)（本項目が符号化するコア / 契約 / 周辺のモデル）、
 [BE-0067](../BE-0067-code-quality-gate-hardening/BE-0067-code-quality-gate-hardening-ja.md)
 （本項目が拡張する、これまでのゲート強化）、
 [BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting-ja.md)、

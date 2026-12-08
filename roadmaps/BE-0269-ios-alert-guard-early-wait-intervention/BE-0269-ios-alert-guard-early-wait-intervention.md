@@ -152,17 +152,17 @@ round trip is far too slow and costly at that cadence.
 
 ## References
 
-- [`bajutsu/alerts.py`](../../bajutsu/alerts.py) — `SystemAlertGuard`, `ClaudeAlertLocator`, and
+- [`bajutsu/alerts.py`](../../bajutsu/common/agents/alerts) — `SystemAlertGuard`, `ClaudeAlertLocator`, and
   the module docstring describing the collapsed-tree failure signature.
-- [`bajutsu/orchestrator/waits.py`](../../bajutsu/orchestrator/waits.py) — `_wait`, `_POLL`,
+- [`bajutsu/orchestrator/waits.py`](../../bajutsu/common/orchestrator/waits) — `_wait`, `_POLL`,
   `_adaptive_sleep`, `_wait_settled` (the `_SETTLE_POLLS` debounce precedent).
-- [`bajutsu/elements.py`](../../bajutsu/elements.py) — `shows_app_ui`, the existing collapsed-tree
+- [`bajutsu/elements.py`](../../bajutsu/common/drivers/elements.py) — `shows_app_ui`, the existing collapsed-tree
   detector this proposal reuses (prior art; more careful than a bare "single window node").
-- [`bajutsu/record.py`](../../bajutsu/record.py) — `clear_blocking`, the record-path
+- [`bajutsu/record.py`](../../bajutsu/record) — `clear_blocking`, the record-path
   poll → `not shows_app_ui` → invoke-guard → retry loop whose shape Unit 3 brings to the
   `run`/`wait` path; the crawl path reuses it via
-  [`bajutsu/cli/commands/crawl.py`](../../bajutsu/cli/commands/crawl.py).
-- [`bajutsu/orchestrator/loop.py:550`](../../bajutsu/orchestrator/loop.py) — the current
+  `bajutsu/cli/commands/crawl.py`.
+- [`bajutsu/orchestrator/loop.py:550`](../../bajutsu/common/orchestrator/loop) — the current
   end-of-step-only `on_blocked` wiring this proposal moves earlier for `wait` steps.
 - [BE-0231](../BE-0231-smoke-idb-first-wait-settling/BE-0231-smoke-idb-first-wait-settling.md) —
   the `BAJUTSU_MIN_WAIT_TIMEOUT` floor that makes the current worst case at least ~20s on the

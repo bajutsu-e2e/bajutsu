@@ -1,7 +1,7 @@
 # Pull request rules
 
-Read this before you open, update, or reply on a pull request. Rationale:
-[`docs/ai-development.md`](../docs/ai-development.md#pull-requests-title-and-body).
+Read this before you open, update, or reply on a pull request. The full procedure is in
+[`docs/contributing/pull-requests.md`](../docs/contributing/pull-requests.md).
 
 ## Before you open it
 
@@ -49,4 +49,4 @@ Read this before you open, update, or reply on a pull request. Rationale:
   `@claude review full` to request the whole diff again.
 - Findings are advisory. Fix a real defect. Fix or decline anything else with a stated reason.
 - Reply to each comment with its grounds, then resolve the thread. Ask the human when unsure.
-  Details: [responding to review comments](../docs/ai-development.md#responding-to-pr-review-comments).
+  Details: [`docs/contributing/pull-requests.md`](../docs/contributing/pull-requests.md).

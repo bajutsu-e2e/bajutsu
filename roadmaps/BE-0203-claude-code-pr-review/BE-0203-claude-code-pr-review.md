@@ -105,7 +105,7 @@ runner.
 4. **On-demand re-review (opt-in, additive).** Beyond the auto-trigger, an `issue_comment` /
    `pull_request_review_comment` trigger lets a contributor write `@claude review` (or reply to a
    thread) to request a fresh pass or a follow-up on a specific comment. The
-   [PR-review-comment reply rule](../../docs/ai-development.md#responding-to-pr-review-comments)
+   [PR-review-comment reply rule](../../docs/contributing/README.md)
    already assumes the same affordance for AI reviewers. This path is purely additive to item 1:
    the auto-review is the default and needs no mention.
 
@@ -119,7 +119,7 @@ runner.
      (determinism means fail loudly), type invariants under strict `mypy`, and whether a test
      actually covers new logic;
    - the **house conventions** the gate cannot judge: bilingual docs updated on both language
-     sides, the [docstring standard](../../docs/ai-development.md#code-documentation-comments-docstrings--be-0065),
+     sides, the [docstring standard](../../docs/contributing/README.md),
      a roadmap PR that links its BE item both ways, and a `## Progress` section kept current.
 
    The prompt stays a review *aid*. It shapes what the reviewer looks at and never what merges.
@@ -149,13 +149,13 @@ runner.
      reviewers on forever.
 
 8. **Document the reviewer (bilingual).** Update the *Responding to PR review comments* section of
-   [`docs/ai-development.md`](../../docs/ai-development.md), which already names "GitHub Copilot
+   [`docs/ai-development.md`](../../docs/contributing/README.md), which already names "GitHub Copilot
    and other AI reviewers", to name **Claude Code** as *the* automated reviewer. Add a short
    subsection describing the automated-review workflow: it is advisory (never a required
    check), what it comments on, the `@claude review` on-demand path, the fork limitation, and the
    manual Copilot-disable step from item 7. Mirror the update in
-   [`docs/ja/ai-development.md`](../../docs/ja/ai-development.md) under the
-   [`japanese-tech-writing`](../../.claude/skills/japanese-tech-writing/) skill.
+   [`docs/ja/ai-development.md`](../../docs/contributing/README.md) under the
+   [`japanese-tech-writing`](../../.apm/skills/japanese-document-writing) skill.
 
 9. **Verification.** `actionlint` (already in `make check`) validates the new workflow's YAML, so
    the gate stays green with no new automated test to add. The review *behavior* cannot be

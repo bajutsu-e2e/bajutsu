@@ -511,7 +511,7 @@ def device_pool(  # noqa: C901, PLR0915
                 # evidence survives a rerun-to-green (BE-0231 Unit 1). The `scenarioHash` here
                 # fingerprints this one scenario, without the file-level `description` the run
                 # manifest's hash folds in when present, so it can diverge from the manifest's hash
-                # even for a single-scenario run (see docs/evidence.md).
+                # even for a single-scenario run (see docs/guides/evidence.md).
                 readiness=readiness,
                 provenance=run_provenance(
                     dump_scenario_file([redact_totp_secrets(scenario)]),

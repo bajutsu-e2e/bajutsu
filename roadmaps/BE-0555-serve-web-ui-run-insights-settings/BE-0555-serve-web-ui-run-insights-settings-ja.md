@@ -137,4 +137,4 @@ Author と Trash は、共有の部品へ移り、機能は変えません。Aut
 - [BE-0263](../BE-0263-serve-author-tiling-layout/BE-0263-serve-author-tiling-layout-ja.md)：すべての画面が保つタイル分割。
 - [BE-0195](../BE-0195-ai-usage-cost-dashboard/BE-0195-ai-usage-cost-dashboard-ja.md)：Insights の1節になる利用状況のサマリー。
 - [BE-0191](../BE-0191-pluggable-theme-system-serve-ui/BE-0191-pluggable-theme-system-serve-ui-ja.md)：エディタが Settings に移るテーマ機構。
-- [`docs/ja/web-ui.md`](../../docs/ja/web-ui.md)：Web インタフェースの現在のタブ。
+- [`docs/ja/web-ui.md`](../../docs/guides/web-ui.md)：Web インタフェースの現在のタブ。

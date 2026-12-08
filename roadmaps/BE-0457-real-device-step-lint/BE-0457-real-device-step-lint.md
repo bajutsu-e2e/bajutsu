@@ -30,13 +30,13 @@ A scenario written against the iOS Simulator often holds steps that cannot run o
 `setLocation`, `push`, and the clipboard steps all drive `simctl`, which reaches the Simulator alone.
 Today `bajutsu lint` cannot see that gap, because it never reads the target config.
 
-This item makes `bajutsu lint` report each Simulator-only [step](../../docs/glossary.md#scenario-authoring)
-and precondition. The check fires when the selected [target](../../docs/glossary.md#target-app-device)
+This item makes `bajutsu lint` report each Simulator-only [step](../../docs/reference/glossary.md)
+and precondition. The check fires when the selected [target](../../docs/reference/glossary.md)
 is a real device. The explicit opt-out is `skipOnRealDevice`, always with a written reason:
 
 - As a step modifier, `skipOnRealDevice: "<reason>"`, the runner skips the step on a real device.
 - As a scenario-level map, `skipOnRealDevice: { erase: "<reason>" }`, the runner skips the named
-  [precondition](../../docs/glossary.md#scenario-authoring). The map takes `erase`, `seedPhotos`,
+  [precondition](../../docs/reference/glossary.md). The map takes `erase`, `seedPhotos`,
   and `permissions`.
 
 Anything Simulator-only that carries no opt-out fails the lint, and fails a real-device run before any

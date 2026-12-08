@@ -211,15 +211,15 @@ iOS の XCUITest バックエンドでは、[BE-0382](../BE-0382-system-alert-pe
 
 ## 参考
 
-- [`bajutsu/agents/alerts.py`](../../bajutsu/agents/alerts.py)：vision ロケータ。本提案では変更しません。
-- [`bajutsu/orchestrator/types.py`](../../bajutsu/orchestrator/types.py)：`AlertGuardConfig`、
+- [`bajutsu/agents/alerts.py`](../../bajutsu/common/agents/alerts)：vision ロケータ。本提案では変更しません。
+- [`bajutsu/orchestrator/types.py`](../../bajutsu/common/orchestrator/types)：`AlertGuardConfig`、
   `NativeAlertState`、`pick_alert_label`、`match_alert_rule`。
-- [`bajutsu/orchestrator/waits.py`](../../bajutsu/orchestrator/waits.py)：`_AlertGuardGate`、
+- [`bajutsu/orchestrator/waits.py`](../../bajutsu/common/orchestrator/waits)：`_AlertGuardGate`、
   `_wait`。
-- [`bajutsu/cli/commands/run.py`](../../bajutsu/cli/commands/run.py)：`_alert_guard_factory`、
+- `bajutsu/cli/commands/run.py`：`_alert_guard_factory`、
   `_vision_instruction`。
 - [`bajutsu/cli/_shared.py`](../../bajutsu/cli/_shared.py)：`_build_alert_locator`、
   `_build_alert_guard`（変更しません。`record` / `crawl` が引き続き使います）。
-- [`bajutsu/scenario/models/scenario.py`](../../bajutsu/scenario/models/scenario.py)：
+- [`bajutsu/scenario/models/scenario.py`](../../bajutsu/common/scenario/models/scenario)：
   `SystemAlertHandling`。
-- [`bajutsu/capabilities.py`](../../bajutsu/capabilities.py)：Claude 境界の分類。
+- `bajutsu/capabilities.py`：Claude 境界の分類。

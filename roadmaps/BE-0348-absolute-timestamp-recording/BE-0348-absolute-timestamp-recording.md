@@ -17,7 +17,7 @@
 ## Introduction
 
 [BE-0346](../BE-0346-video-timing-sync/BE-0346-video-timing-sync.md) gave each scenario's video
-[interval](../../docs/glossary.md#evidence-capturepolicy-trace-triage) a confirmed start
+[interval](../../docs/reference/glossary.md) a confirmed start
 (`Interval.true_start`). It anchored every step's and network exchange's report timestamp to that
 start through a single offset, resolved once, in-process, from `time.monotonic()`.
 
@@ -198,7 +198,7 @@ Work breakdown (mirrored in *Progress*):
 - [BE-0346 — Anchor step and network timestamps to the recording's confirmed start](../BE-0346-video-timing-sync/BE-0346-video-timing-sync.md) —
   the confirmation/anchor mechanism this item builds on and revises the storage format of, rather
   than replacing.
-- [`docs/evidence.md`](../../docs/evidence.md) — the evidence subsystem whose confirmed-start
+- [`docs/evidence.md`](../../docs/guides/evidence.md) — the evidence subsystem whose confirmed-start
   section this item extends with the wall-clock anchor and the configurable timeout.
-- [`docs/reporting.md`](../../docs/reporting.md) — the report this item's absolute timestamps
+- [`docs/reporting.md`](../../docs/reference/outputs.md) — the report this item's absolute timestamps
   ultimately serve; documents the manifest fields a scenario's steps and network exchanges populate.

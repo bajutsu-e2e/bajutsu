@@ -32,15 +32,15 @@
 - 常駐 UI Automator サーバの `/act` エンドポイントが、注入の直前に端末側で要素の bounds を読む。
 - そのエンドポイントが使えないときに、ホストがタッチの1往復前に座標を計算する（[BE-0339](../BE-0339-adb-device-side-actuation/BE-0339-adb-device-side-actuation-ja.md)）。
 
-ズレが起こりうるのは、後者の方法だけです。前者を通ったうえで外したのなら、原因はまったく別です。しかし `manifest.json` は、どちらを通ったかを記録していません。[`DESIGN.md`](../../DESIGN.md) の §10 の出荷基準チェックリストには、生の座標へ縮退したステップを manifest に degradation として明示するという項目が、未チェックのまま置かれています（`DESIGN.md:543`）。この項目を所有するロードマップ項目はありません。
+ズレが起こりうるのは、後者の方法だけです。前者を通ったうえで外したのなら、原因はまったく別です。しかし `manifest.json` は、どちらを通ったかを記録していません。[`DESIGN.md`](../../docs/concepts.md) の §10 の出荷基準チェックリストには、生の座標へ縮退したステップを manifest に degradation として明示するという項目が、未チェックのまま置かれています（`DESIGN.md:543`）。この項目を所有するロードマップ項目はありません。
 
-[証跡](../../docs/ja/glossary.md#証跡-capturepolicy-trace-triage)サブシステム自身も、すでにこの記録を約束しています。`actionLog` は、[`docs/ja/evidence.md`](../../docs/ja/evidence.md) と `DESIGN.md` の §9 で宣言されている証跡の種別です。出荷されている既定の取得ポリシーにも入っています（`bajutsu/config/schema.py:258` の `capture: [screenshot.after, elements, actionLog]`）。`DESIGN.md` の §9 の表は、その取得元を「オーケストレータ内部（操作・引数・結果・所要時間）」と書き、常時記録だと明記しています。
+[証跡](../../docs/reference/glossary.md)サブシステム自身も、すでにこの記録を約束しています。`actionLog` は、[`docs/ja/evidence.md`](../../docs/guides/evidence.md) と `DESIGN.md` の §9 で宣言されている証跡の種別です。出荷されている既定の取得ポリシーにも入っています（`bajutsu/config/schema.py:258` の `capture: [screenshot.after, elements, actionLog]`）。`DESIGN.md` の §9 の表は、その取得元を「オーケストレータ内部（操作・引数・結果・所要時間）」と書き、常時記録だと明記しています。
 
 ところが、このトークンに対してコードが行うことは何もありません。`capture()` は「actionLog は manifest に内在する」というコメントを添えて読み飛ばします（`bajutsu/evidence/core.py:179`）。その manifest に内在しているのは、操作種別と所要時間だけです。約束のうち引数の部分は、はじめから実装されていません。この項目はそれを実装し、あわせて2つの文書を実際の記録内容に合わせて改訂します。
 
 ## 詳細設計
 
-設計全体を決める事実が1つあります。具体的な座標を知りうるのはドライバの内部だけであり、ドライバの内部でさえ知りえない場合もあるということです。[actuator](../../docs/ja/glossary.md#driver-backend-actuator-platform) ごとに、ジェスチャの解決と伝達の仕方が違います。
+設計全体を決める事実が1つあります。具体的な座標を知りうるのはドライバの内部だけであり、ドライバの内部でさえ知りえない場合もあるということです。[actuator](../../docs/reference/glossary.md) ごとに、ジェスチャの解決と伝達の仕方が違います。
 
 - Android のドライバは、ピクセル座標を計算して注入するか、要素の identity を端末に渡して座標の選択を端末に委ねます。
 - iOS のドライバは、スナップショット済みの要素への handle を XCUITest に渡し、点を選ぶのは XCUITest です。
@@ -167,17 +167,17 @@
 
    `tests/orchestrator/test_read_count.py` のケースは、drain が read を出さないことを示し、そのモジュールが守るために存在する不変条件を保ちます。往復のテストは、actuation を含む manifest から等しい記録が復元されることを示します。`bajutsu trace` のテストは、タイムラインの行が manifest の dict から描画されることを示します。
 
-7. **文書。** [`docs/evidence.md`](../../docs/evidence.md) と日本語版の [`docs/ja/evidence.md`](../../docs/ja/evidence.md) では、`actionLog` の行を「オーケストレータ内部（操作と所要時間）」から、実際に記録される内容を示す記述へ変えます。あわせて、秘匿情報の境界（入力された文字そのものも、その文字数も、label も記録しない）と、ドライバは自分が選んだ座標だけを記録するという規則を加えます。
+7. **文書。** [`docs/evidence.md`](../../docs/guides/evidence.md) と日本語版の [`docs/ja/evidence.md`](../../docs/guides/evidence.md) では、`actionLog` の行を「オーケストレータ内部（操作と所要時間）」から、実際に記録される内容を示す記述へ変えます。あわせて、秘匿情報の境界（入力された文字そのものも、その文字数も、label も記録しない）と、ドライバは自分が選んだ座標だけを記録するという規則を加えます。
 
-   [`DESIGN.md`](../../DESIGN.md) の §9 の証跡種別の表にある `actionLog` の行も、同じように改訂します。§10 の出荷基準チェックリストにある座標への縮退の明示の項目（`DESIGN.md:543`）には、この項目が閉じた半分だけを、過不足なく書き足します。
+   [`DESIGN.md`](../../docs/concepts.md) の §9 の証跡種別の表にある `actionLog` の行も、同じように改訂します。§10 の出荷基準チェックリストにある座標への縮退の明示の項目（`DESIGN.md:543`）には、この項目が閉じた半分だけを、過不足なく書き足します。
 
    この項目が指す stability ladder の段は、Android のものです。§5（`DESIGN.md:191`）は、常駐エンドポイントが使えないか identity を特定できないために座標へ落ちた `tap` / `longPress` / `doubleTap` に、その縮退を限定しています。記録の `identity` と `coordinate` の対が、それをステップごとに示します。トークンだけを見て縮退と読むことはできません。`coordinate` は、Playwright、WebView のドライバ、fake、iOS の `swipe` / `scroll` / `tap_point` では、通常の縮退していない経路でもあるからです。書き足す文もそのことを述べ、`coordinate` の記録がすべて縮退であるかのようには書きません。`index` セレクタへの縮退は、actuation ではなくセレクタ解決の問題であり、未解決のまま残ります。そのため、項目は残った半分を明記したうえで、未チェックのままにします。
 
-   `actionLog` を瞬時系の証跡種別として挙げている [`docs/architecture.md`](../../docs/architecture.md) と日本語版の [`docs/ja/architecture.md`](../../docs/ja/architecture.md) も確認し、必要に応じて合わせます（BE-0113）。
+   `actionLog` を瞬時系の証跡種別として挙げている [`docs/architecture.md`](../../docs/internals/architecture.md) と日本語版の [`docs/ja/architecture.md`](../../docs/internals/architecture.md) も確認し、必要に応じて合わせます（BE-0113）。
 
    この項目が偽にしてしまう記述を散文で持つページが、さらに4つあります。それぞれ日本語版とあわせて直します。
-   - [`docs/reporting.md`](../../docs/reporting.md) と [`docs/ja/reporting.md`](../../docs/ja/reporting.md) は、`steps[].duration_s` を「`actionLog` 相当の情報」と書いています（`reporting.md:69`）。schema のバージョンも、散文で「現在は `4` です」と固定しています（`reporting.md:80`）。固定はもう1か所あり、「このブロックが出るようになった時点で `schemaVersion` は `4` です」と書いています（`reporting.md:89-90`、`docs/ja/reporting.md:71`）。こちらは下限ではなく厳密な言い方なので、5になると偽になります。
-   - [`docs/run-loop.md`](../../docs/run-loop.md) と [`docs/ja/run-loop.md`](../../docs/ja/run-loop.md) は、同じ `actionLog` 相当という記述を `StepOutcome` のフィールド一覧の中で繰り返しています（`run-loop.md:111`）。その一覧には `actuations` を、`RunResult` の一覧には `expect_actuations` を加えます。
+   - [`docs/reporting.md`](../../docs/reference/outputs.md) と [`docs/ja/reporting.md`](../../docs/reference/outputs.md) は、`steps[].duration_s` を「`actionLog` 相当の情報」と書いています（`reporting.md:69`）。schema のバージョンも、散文で「現在は `4` です」と固定しています（`reporting.md:80`）。固定はもう1か所あり、「このブロックが出るようになった時点で `schemaVersion` は `4` です」と書いています（`reporting.md:89-90`、`docs/ja/reporting.md:71`）。こちらは下限ではなく厳密な言い方なので、5になると偽になります。
+   - [`docs/run-loop.md`](../../docs/internals/run-pipeline.md) と [`docs/ja/run-loop.md`](../../docs/internals/run-pipeline.md) は、同じ `actionLog` 相当という記述を `StepOutcome` のフィールド一覧の中で繰り返しています（`run-loop.md:111`）。その一覧には `actuations` を、`RunResult` の一覧には `expect_actuations` を加えます。
 
 ### 機械的に検証できる結果
 
@@ -222,7 +222,7 @@
 
 ## 参考
 
-- [`docs/ja/evidence.md`](../../docs/ja/evidence.md) — この項目が `actionLog` の種別を完成させる
+- [`docs/ja/evidence.md`](../../docs/guides/evidence.md) — この項目が `actionLog` の種別を完成させる
   対象の証跡サブシステム
 - [BE-0341](../BE-0341-pre-action-evidence-capture/BE-0341-pre-action-evidence-capture-ja.md) —
   ステップごとのベースラインのスクリーンショットと要素ツリーをステップの動作より前へ動かし、

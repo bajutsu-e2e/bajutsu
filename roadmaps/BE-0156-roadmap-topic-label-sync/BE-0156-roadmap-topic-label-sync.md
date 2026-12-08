@@ -213,7 +213,7 @@ Log:
 
 - [`scripts/build_roadmap_index.py`](../../scripts/build_roadmap_index.py) — canonical
   `TOPICS` tuple and BE-METADATA parsing this item reuses.
-- [`.github/workflows/roadmap-proposal-approvals.yml`](../../.github/workflows/roadmap-proposal-approvals.yml) —
+- `.github/workflows/roadmap-proposal-approvals.yml` —
   precedent for a roadmap-scoped PR workflow with the same no-op-when-out-of-scope shape.
 - [`.github/workflows/roadmap-tracking-issues.yml`](../../.github/workflows/roadmap-tracking-issues.yml) —
   precedent (BE-0109) for the open/`Implemented` boundary this item reuses, and for reading

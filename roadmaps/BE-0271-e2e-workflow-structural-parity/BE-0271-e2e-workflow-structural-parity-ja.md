@@ -19,7 +19,7 @@ Bajutsu には、プラットフォームごとの実機または実環境の E2
 対称性に向けた最初の一歩は、すでに入っています。iOS の機能ジョブと必須 `E2E` ゲートを抱えていた独立ワークフロー `e2e.yml` が、`ios-e2e.yml` に統合されました。iOS レーンは、単体で完結する 1 ファイルになりました。`smoke (idb)`、`xcuitest (codegen)`、`xcuitest (multi-touch)`、`conformance (idb + xcuitest)`、`visual (idb)`、必須の `E2E` 集約ジョブを備えています。この 3 ファイルの間には、構造上の非対称がまだ 2 つ残っています。
 
 - `android-e2e.yml` は、いまだに **1 つのジョブ** `smoke + golden + visual + fallback (adb)` を走らせています。このジョブに、機能シナリオの実行、element ツリーの golden 比較、ピクセル単位の visual regression test（VRT）、resident/fallback チャネルの確認が詰め込まれています。`ios-e2e.yml` と `web-e2e.yml` は、作業を名前付きジョブに分けています。
-- iOS には、**PR ごとの element ツリー golden がありません**。`ios-e2e.yml` は smoke、codegen、gestures、conformance、visual を走らせます。idb の golden は [`idb-monitor.yml`](../../.github/workflows/idb-monitor.yml) で週次に実行されるだけです。一方 `android-e2e.yml` は、golden を関連する PR ごとに走らせています。
+- iOS には、**PR ごとの element ツリー golden がありません**。`ios-e2e.yml` は smoke、codegen、gestures、conformance、visual を走らせます。idb の golden は `idb-monitor.yml` で週次に実行されるだけです。一方 `android-e2e.yml` は、golden を関連する PR ごとに走らせています。
 
 3 つのレーンは、1 つの機能面の核を共有しています。「bajutsu は実際にそのプラットフォームを操作できるのか」という問いに答える **smoke** ジョブです。実バックエンド上で showcase のシナリオを `bajutsu run` で回し、決定的に合否を判定します。この項目は、その smoke ジョブとその周辺のチェックを、3 プラットフォームで構造的に対称にします。
 
@@ -48,7 +48,7 @@ Bajutsu には、プラットフォームごとの実機または実環境の E2
 
    週次の `idb-monitor.yml` の golden は残します。その目的は、*最新の* `idb_companion` に対して走らせるという前方視点のものであり、PR ごとのジョブは、その目的を置き換えないからです。
 
-3. **プラットフォームごとの E2E ジョブ構成の規約を書き出します。** この規約は、smoke、golden、visual、conformance、codegen、gestures、fallback のうち、各プラットフォームの実機または実環境ワークフローが、どれを備えるかを記録します。備えない場合は、その理由も記録します。たとえば Web には golden と visual のジョブがなく、Android にはまだ conformance のジョブがありません（単位 4 を参照）。規約は、[`docs/ai-development.md`](../../docs/ai-development.md)（英語版と `docs/ja/` の対訳）に記載します。将来のバックエンド（`CLAUDE.md` にあるとおり、次に予定されている 4 つ目は Flutter です）は、3 つのファイルから逆算する代わりに、書き出された形に合わせられます。
+3. **プラットフォームごとの E2E ジョブ構成の規約を書き出します。** この規約は、smoke、golden、visual、conformance、codegen、gestures、fallback のうち、各プラットフォームの実機または実環境ワークフローが、どれを備えるかを記録します。備えない場合は、その理由も記録します。たとえば Web には golden と visual のジョブがなく、Android にはまだ conformance のジョブがありません（単位 4 を参照）。規約は、[`docs/ai-development.md`](../../docs/contributing/README.md)（英語版と `docs/ja/` の対訳）に記載します。将来のバックエンド（`CLAUDE.md` にあるとおり、次に予定されている 4 つ目は Flutter です）は、3 つのファイルから逆算する代わりに、書き出された形に合わせられます。
 
 4. **スコープ外とし、フォローアップ項目として切り出します。** Android には、実機上でのドライバ conformance ジョブがありません。`test_driver_conformance_ondevice.py` や `test_driver_conformance_web.py` に対応する adb 版が存在しません。これは実在するカバレッジの欠落です。ただし、新しい conformance スイートを書くことは、ワークフローの再構成ではなくテスト作成の作業なので、この項目のスコープには含めません。
 
@@ -82,7 +82,7 @@ Bajutsu には、プラットフォームごとの実機または実環境の E2
 - [`android-e2e.yml`](../../.github/workflows/android-e2e.yml)、
   [`ios-e2e.yml`](../../.github/workflows/ios-e2e.yml)、
   [`web-e2e.yml`](../../.github/workflows/web-e2e.yml)、
-  [`idb-monitor.yml`](../../.github/workflows/idb-monitor.yml)
+  `idb-monitor.yml`
 - [BE-0122](../BE-0122-workflow-name-legibility/BE-0122-workflow-name-legibility.md)：ワークフローとジョブ名の可読性向上。この項目は、その論拠をジョブの粒度と中身の水準まで一段掘り下げて引き継ぎます。
 - [BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci.md)、
   [BE-0221](../BE-0221-android-scenario-portability-guarantee/BE-0221-android-scenario-portability-guarantee.md)、

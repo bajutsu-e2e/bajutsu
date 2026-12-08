@@ -138,7 +138,7 @@ H1 のタイトル行は、両ファイルとも `# BE-NNNN — <タイトル>` 
 メタデータブロックは、2 つのスクリプトが読みます。
 
 - 索引生成器である [`scripts/build_roadmap_index.py`](../../scripts/build_roadmap_index.py) の `parse_metadata` が、全フィールドを読みます。
-- [`scripts/promote_roadmap_items.py`](../../scripts/promote_roadmap_items.py) の `read_status` が、`Status` フィールドを読みます。
+- `scripts/promote_roadmap_items.py` の `read_status` が、`Status` フィールドを読みます。
 
 両者の規約は、次の 3 点です。
 
@@ -195,6 +195,6 @@ H1 のタイトル行は、両ファイルとも `# BE-NNNN — <タイトル>` 
 - [`CLAUDE.md`](../../AGENTS.md)：本項目が機械検査にかけるロードマップ項目の規則です。
 - [`roadmaps/README.md`](../README-ja.md)：BE 書式と ID 規則の散文による説明です。
 - [`.claude/skills/ideation/SKILL.md`](../../.claude/skills/ideation/SKILL.md)：この形から新規項目を起草するスキルです。
-- [`scripts/build_roadmap_index.py`](../../scripts/build_roadmap_index.py)、[`scripts/promote_roadmap_items.py`](../../scripts/promote_roadmap_items.py)、`tests/test_roadmap_index.py`：本項目が囲みブロックを軸に再定義するメタデータパーサと、本体に対して倣う索引への既存の「生成して検査する」扱いです。
+- [`scripts/build_roadmap_index.py`](../../scripts/build_roadmap_index.py)、`scripts/promote_roadmap_items.py`、`tests/test_roadmap_index.py`：本項目が囲みブロックを軸に再定義するメタデータパーサと、本体に対して倣う索引への既存の「生成して検査する」扱いです。
 - [BE-0043：衝突に強いファイルフロー](../BE-0043-conflict-resistant-file-flow/BE-0043-conflict-resistant-file-flow-ja.md)：「不変条件を機械検査にかける」を確立した、コントリビューターワークフローの兄弟項目です。
 - [BE-0069：実行可能なコントリビュータガードレール](../BE-0069-executable-contributor-guardrails/BE-0069-executable-contributor-guardrails-ja.md)：近縁の手続きのコマンド化の項目です。別物として保ちます。

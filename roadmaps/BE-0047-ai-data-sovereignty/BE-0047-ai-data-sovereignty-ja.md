@@ -100,5 +100,5 @@ AI のエントリポイント（`record`、`triage`、`--dismiss-alerts`）は�
 - `bajutsu/anthropic_client.py`（唯一のプロバイダファクトリ。`provider` ／ `make_client` ／ `resolve_model` ／ `credential_gap`）
 - `bajutsu/agent.py`、`bajutsu/claude_agent.py`、`bajutsu/alerts.py`、`bajutsu/redaction.py`
 - `bajutsu/evidence.py`（run スコープの `Redactor` を現在構築している箇所）
-- [recording.md](../../docs/ja/recording.md)、[DESIGN §2 / §3.1](../../DESIGN.md)
+- [recording.md](../../docs/guides/ai-authoring.md)、[DESIGN §2 / §3.1](../../docs/concepts.md)
 - [BE-0055](../BE-0055-operational-logging/BE-0055-operational-logging-ja.md)。同じ redact 経路の思想を、ホスト型 serve の運用ログへ広げます。

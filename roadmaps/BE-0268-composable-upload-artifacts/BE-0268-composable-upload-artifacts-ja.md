@@ -114,7 +114,7 @@ web（Playwright）バックエンドには、アプリバイナリがありま�
 
 ### スコープ外
 
-- **ソースからのアプリのビルド。** BE-0073 と [DESIGN §1](../../DESIGN.md) のとおり、Bajutsu はビルド済み成果物を受け取ります。`binary` 成果物はビルドの成果物を運ぶだけで、ビルドはしません。
+- **ソースからのアプリのビルド。** BE-0073 と [DESIGN §1](../../docs/concepts.md) のとおり、Bajutsu はビルド済み成果物を受け取ります。`binary` 成果物はビルドの成果物を運ぶだけで、ビルドはしません。
 - **成果物のバージョン管理ライブラリや保持ポリシー。** content-addressed な格納は、重複排除と再利用を可能にします。名前つき成果物バージョンのカタログ化とその保持は、Git ソース（[BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source-ja.md)）と [BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub-ja.md) の領分です。本項目は成果物を格納して三つ組を合成するだけで、閲覧できるバージョンレジストリは足しません。
 - **マルチテナントの実行分離。** テナントごとの Simulator や egress 制御は、引き続き [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) と [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting-ja.md) の領分です。
 
@@ -179,7 +179,7 @@ web（Playwright）バックエンドには、アプリバイナリがありま�
 
 ## 参考
 
-- [CLAUDE.md](../../AGENTS.md)、[DESIGN §1](../../DESIGN.md)（Bajutsu はビルド済みアプリを受け取り、ビルドはしない）、[DESIGN §2](../../DESIGN.md)（AI は判定しない。決定論優先。テストごとにクリーンな環境）。
+- [CLAUDE.md](../../AGENTS.md)、[DESIGN §1](../../docs/concepts.md)（Bajutsu はビルド済みアプリを受け取り、ビルドはしない）、[DESIGN §2](../../docs/concepts.md)（AI は判定しない。決定論優先。テストごとにクリーンな環境）。
 - [BE-0073：config、シナリオ、アプリバイナリを zip でまとめてアップロード](../BE-0073-serve-zip-bundle-upload/BE-0073-serve-zip-bundle-upload-ja.md)：本項目が分解する合体バンドル。再利用する相対パスの不変条件と展開・検証のガード。
 - [BE-0243：アップロードした zip の config バンドルをオブジェクトストレージへ永続化](../BE-0243-upload-bundle-durable-storage/BE-0243-upload-bundle-durable-storage-ja.md)：各成果物を格納する content-addressed な `ObjectStore`（`bajutsu/object_store.py`）。
 - [BE-0225：serve の config プロジェクトハブ](../BE-0225-config-project-hub/BE-0225-config-project-hub-ja.md)：`upload` 種別の config-source レコードを 1 本の zip sha から三つ組へ広げる。
@@ -187,4 +187,4 @@ web（Playwright）バックエンドには、アプリバイナリがありま�
 - [BE-0051：ホスティングのための serve ハードニング](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting-ja.md)、[BE-0108：ホスト型 config ソースの制限](../BE-0108-hosted-config-source-restriction/BE-0108-hosted-config-source-restriction-ja.md)：すべてのアップロード経路が背後に置くトークン認証とソース許可リスト。
 - [BE-0060：run レポートを zip でダウンロード/エクスポート](../BE-0060-run-report-zip-export/BE-0060-run-report-zip-export-ja.md)：往復を閉じるエクスポート側。
 - `bajutsu/object_store.py`（content-addressed なストア）、`bajutsu/serve/operations/upload.py`（`bind_upload_config` / `materialize_bundle` / `_validate_bundle_config` / `activate_uploaded_project`。合成ステップはこれらを結ぶ）、`bajutsu/serve/uploads.py`（`materialize_bundle` / `find_bundle_config`）、`bajutsu/serve/server/object_store.py`（`org_prefix` / `upload_prefix`）、`bajutsu/serve/operations/worker_uploads.py` と `presign.py`（`presigned_put_url` のアップロード seam）、`bajutsu/config.py`（`AppConfig.appPath` / `scenarios`）：本項目が触れる面。
-- [docs/ja/configuration.md](../../docs/ja/configuration.md)、[docs/ja/cli.md](../../docs/ja/cli.md#serve)、[docs/ja/architecture.md](../../docs/ja/architecture.md)。
+- [docs/ja/configuration.md](../../docs/reference/config.md)、[docs/ja/cli.md](../../docs/reference/cli.md#serve)、[docs/ja/architecture.md](../../docs/internals/architecture.md)。

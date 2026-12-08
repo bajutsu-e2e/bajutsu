@@ -57,4 +57,4 @@ Nothing here introduces fixed sleeps or non-deterministic selection. The monitor
 
 ## References
 
-[DESIGN §11](../../DESIGN.md)
+[DESIGN §11](../../docs/concepts.md)

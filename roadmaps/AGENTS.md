@@ -2,8 +2,8 @@
 
 Read this before you create or change a roadmap (Bajutsu Evolution, BE) item. The prose rules in
 [`docs/AGENTS.md`](../docs/AGENTS.md) apply too. The file format and metadata fields are in
-[`README.md`](README.md). Rationale:
-[`docs/ai-development.md`](../docs/ai-development.md#roadmap-items-be-ids-strict).
+[`README.md`](README.md). The full procedure is in
+[`docs/contributing/roadmap-items.md`](../docs/contributing/roadmap-items.md).
 
 - **One directory per item.** `roadmaps/BE-NNNN-<slug>/` holds both `BE-NNNN-<slug>.md` and
   `BE-NNNN-<slug>-ja.md`. The path never moves once allocated.

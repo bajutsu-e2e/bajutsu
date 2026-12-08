@@ -321,5 +321,5 @@ whose label pair overlapped another pair would leave the match undefined.
 - [BE-0177 — Per-target config defaults for run-behavior settings](../BE-0177-run-behavior-target-config/BE-0177-run-behavior-target-config.md)
   — the precedence ladder this setting rides, and the shared model that gives rules a
   configuration-level default.
-- [`docs/scenarios.md`](../../docs/scenarios.md) — the `systemAlertHandling` reference, including the
+- [`docs/scenarios.md`](../../docs/reference/scenario/README.md) — the `systemAlertHandling` reference, including the
   recorded limitation that the built-in dismissive labels are English only.

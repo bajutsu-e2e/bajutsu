@@ -302,7 +302,7 @@ preflight からは分かりません。
   モバイルの deeplink は後の項目に回しました。
 - [BE-0447](../BE-0447-install-app-step/BE-0447-install-app-step-ja.md)：`foreground` ステップと、`app:` ブロックが
   頼るアプリのスタックです。
-- [`docs/ja/platform-parity.md`](../../docs/ja/platform-parity.md)：この項目が行を加える parity 表です。
+- [`docs/ja/platform-parity.md`](../../docs/reference/platform-support.md)：この項目が行を加える parity 表です。
 - [`XCUIApplication.open(_:)`](https://developer.apple.com/documentation/xctest/xcuiapplication/open(_:))：
   ランナーのルートが使う XCTest の呼び出しです。
 - [`am` コマンドのリファレンス](https://developer.android.com/tools/adb#am)：`am start` と `-W` オプションです。

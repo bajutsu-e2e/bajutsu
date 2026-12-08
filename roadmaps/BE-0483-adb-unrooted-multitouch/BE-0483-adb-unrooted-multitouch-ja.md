@@ -118,4 +118,4 @@ root なしでダブルタップを提供しているので、この経路が使
 - [BE-0232 — adb ドライバのマルチタッチジェスチャ](../BE-0232-adb-multitouch-gestures/BE-0232-adb-multitouch-gestures-ja.md)
 - [BE-0245 — 常駐 UI Automator サーバー](../BE-0245-adb-resident-uiautomator-server/BE-0245-adb-resident-uiautomator-server-ja.md)
 - [Issue #2391](https://github.com/bajutsu-e2e/bajutsu/issues/2391)：この項目が答える、穴の報告です。
-- [`docs/platform-parity.md`](../../docs/ja/platform-parity.md)
+- [`docs/platform-parity.md`](../../docs/reference/platform-support.md)

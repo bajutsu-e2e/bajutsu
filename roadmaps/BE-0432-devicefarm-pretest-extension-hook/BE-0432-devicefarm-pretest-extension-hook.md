@@ -17,7 +17,7 @@
 ## Introduction
 
 `render_test_spec` renders a Device Farm custom-environment test spec. The spec runs a set of
-[scenarios](../../docs/glossary.md#scenario-authoring) on a reserved device.
+[scenarios](../../docs/reference/glossary.md) on a reserved device.
 [BE-0235](../BE-0235-aws-device-farm-submitter/BE-0235-aws-device-farm-submitter.md)
 introduced the function. It now lives in `bajutsu/common/cloud/devicefarm/_functions.py`.
 `bajutsu.common.cloud.devicefarm` re-exports it.

@@ -62,8 +62,8 @@ The gap is also a portability asymmetry.
 The adb backend already scrolls toward an off-screen action target.
 It re-queries under a retry bound.
 See [BE-0210](../BE-0210-android-actuation-fidelity/BE-0210-android-actuation-fidelity.md).
-The code lives in `_scroll_into_view` in [`bajutsu/drivers/adb.py`](../../bajutsu/drivers/adb.py).
-[`docs/drivers.md`](../../docs/drivers.md) marks that recovery as adb exclusive.
+The code lives in `_scroll_into_view` in [`bajutsu/drivers/adb.py`](../../bajutsu/common/drivers/adb).
+[`docs/drivers.md`](../../docs/internals/drivers.md) marks that recovery as adb exclusive.
 That path is a robustness net, not the portable idiom.
 XCUITest and Playwright still fail a `tap` when the target starts off-screen.
 The same scenario can pass on Android after retries.
@@ -96,7 +96,7 @@ Authors write one deterministic construct and read it the same everywhere.
 The action carries a target selector and a direction.
 It also accepts two optional refinements.
 
-- **`to`** (required): the [selector](../../docs/selectors.md) to reveal.
+- **`to`** (required): the [selector](../../docs/reference/scenario/selectors.md) to reveal.
   This is the loop's stop condition.
   The condition is stricter than mere existence.
   The action returns when `to` resolves and its frame's center point sits inside the viewport.
@@ -107,7 +107,7 @@ It also accepts two optional refinements.
   A `wait: { for: … }` predicate checks existence alone.
   That wait would treat a scrolled-away web element as found and never scroll.
   The center point is the same point `frame_center` resolves for a coordinate-based `tap` ([BE-0251](../BE-0251-driver-base-helper-hoist/BE-0251-driver-base-helper-hoist.md)).
-  See [`bajutsu/drivers/base.py`](../../bajutsu/drivers/base.py) for that helper.
+  See [`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base) for that helper.
   A following `tap` needs that point on-screen, not the whole frame.
   Requiring the whole frame inside the viewport would fail a target taller than the viewport.
   Requiring mere intersection would stop while the tappable center is still clipped.
@@ -141,27 +141,27 @@ It also accepts two optional refinements.
 
 Each step must leave no momentum.
 The three backends meet that bar with different low-level `API`s.
-All sit behind `Driver.scroll` in [`bajutsu/drivers/base.py`](../../bajutsu/drivers/base.py).
+All sit behind `Driver.scroll` in [`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base).
 
 - **web (Playwright)** is already non-inertial.
   `scroll` wheels a desktop context.
   It uses a single-finger touch drag on a mobile context.
   See [BE-0227](../BE-0227-web-swipe-scroll-fidelity/BE-0227-web-swipe-scroll-fidelity.md).
-  Code lives in [`bajutsu/drivers/playwright.py`](../../bajutsu/drivers/playwright.py).
+  Code lives in [`bajutsu/drivers/playwright.py`](../../bajutsu/common/drivers/playwright).
   A wheel delta scrolls by that delta.
   A synthesized touch drag carries no fling.
   Driving it one bounded step at a time is enough.
 
 - **Android (adb)** scrolls with `input swipe`.
   A finite duration sets the gesture speed.
-  See [`bajutsu/drivers/adb.py`](../../bajutsu/drivers/adb.py).
+  See [`bajutsu/drivers/adb.py`](../../bajutsu/common/drivers/adb).
   A short duration flings.
   A longer duration over the same distance is a slow drag.
   The list follows without momentum.
   The action uses a duration long enough that content stops when the gesture ends.
 
 - **iOS (XCUITest)** scrolls with a real drag through the resident runner.
-  See [`bajutsu/drivers/xcuitest.py`](../../bajutsu/drivers/xcuitest.py).
+  See [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest).
   A quick flick imparts momentum.
   A drag that pauses at its end before lift releases near zero velocity.
   The scroll view settles where the drag left it.
@@ -169,7 +169,7 @@ All sit behind `Driver.scroll` in [`bajutsu/drivers/base.py`](../../bajutsu/driv
 The build may add an argument on `Driver.scroll` or a companion method.
 The contract the action needs stays the same: advance a bounded distance and stop.
 Leave no momentum carry.
-The [driver conformance suite](../../docs/architecture.md#driver-conformance-suite-be-0114) pins that contract.
+The [driver conformance suite](../../docs/internals/architecture.md) pins that contract.
 Unit 6 below covers that suite.
 
 ### End-of-content detection
@@ -182,7 +182,7 @@ When a scroll no longer changes the subtree, content has bottomed out.
 The target is not there, so the action fails at once.
 It does not repeat identical scrolls up to the bound.
 adb bounds its scroll-into-view with a fixed retry count today.
-That count is `_SCROLL_RETRIES` in [`bajutsu/drivers/adb.py`](../../bajutsu/drivers/adb.py).
+That count is `_SCROLL_RETRIES` in [`bajutsu/drivers/adb.py`](../../bajutsu/common/drivers/adb).
 `maxScrolls` is the portable analog of that bound.
 Tree-diff fail-fast on a bottomed-out region is new to this action.
 That check does not generalize an existing adb signal.
@@ -196,21 +196,21 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
 
 1. **Scenario schema.**
 
-   Add a `Scroll` model to [`bajutsu/scenario/models/actions.py`](../../bajutsu/scenario/models/actions.py).
+   Add a `Scroll` model to [`bajutsu/scenario/models/actions.py`](../../bajutsu/common/scenario/models/actions).
    Fields: `to: Selector`.
    Fields: `direction: Literal["up","down","left","right"] = "down"`.
    Fields: `within: Selector | None`.
    Fields: `max_scrolls: int = Field(default=15, alias="maxScrolls")`.
    Use a snake_case attribute with a camelCase alias.
    Match `save_body` and `battery_level` in the same module.
-   Wire the model into the `Step` aggregator in [`bajutsu/scenario/models/steps.py`](../../bajutsu/scenario/models/steps.py).
+   Wire the model into the `Step` aggregator in [`bajutsu/scenario/models/steps.py`](../../bajutsu/common/scenario/models/steps).
    Require `max_scrolls > 0`.
    Place the model beside `Swipe` and `Drag`.
    Those models already declare the same direction literals.
 
 2. **Orchestrator handler.**
 
-   Add `_do_scroll` to [`bajutsu/orchestrator/actions/handlers/gestures.py`](../../bajutsu/orchestrator/actions/handlers/gestures.py).
+   Add `_do_scroll` to [`bajutsu/orchestrator/actions/handlers/gestures.py`](../../bajutsu/common/orchestrator/actions/handlers/gestures.py).
    Use a bounded scroll-and-re-query loop.
    Check that `to` resolves and that `frame_center` of its frame sits in the viewport.
    If not, perform one non-inertial scroll step and re-query.
@@ -224,7 +224,7 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
    Fail when the loop spends `maxScrolls` or detects end-of-content.
    Use no fixed `sleep`.
    The loop is a condition wait.
-   It matches the structure of the `for` branch in [`bajutsu/orchestrator/waits.py`](../../bajutsu/orchestrator/waits.py).
+   It matches the structure of the `for` branch in [`bajutsu/orchestrator/waits.py`](../../bajutsu/common/orchestrator/waits).
 
 3. **Non-inertial driver `API` and viewport bounds.**
 
@@ -236,13 +236,13 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
    The in-viewport stop condition also needs true viewport dimensions.
    Those are not uniform from the tree alone.
    On a native backend the queried tree holds on-screen elements.
-   `screen_size_from_elements` in [`bajutsu/elements.py`](../../bajutsu/elements.py) approximates the viewport.
+   `screen_size_from_elements` in [`bajutsu/elements.py`](../../bajutsu/common/drivers/elements.py) approximates the viewport.
    The web backend's tree includes off-screen `DOM` nodes.
    Its content extent overshoots the viewport.
    Playwright must expose the real viewport for the check.
    Use `window.innerWidth` and `window.innerHeight`.
    Do not rely on the content extent.
-   `FakeDriver` in [`bajutsu/drivers/fake.py`](../../bajutsu/drivers/fake.py) gains a minimal scrollable-viewport model.
+   `FakeDriver` in [`bajutsu/drivers/fake.py`](../../bajutsu/common/drivers/fake) gains a minimal scrollable-viewport model.
    That model makes the loop testable without a device.
 
 4. **End-of-content detection.**
@@ -276,12 +276,12 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
 
 7. **Docs and fixture.**
 
-   Document `scroll` in [`docs/scenarios.md`](../../docs/scenarios.md) and its ja mirror.
+   Document `scroll` in [`docs/scenarios.md`](../../docs/reference/scenario/README.md) and its ja mirror.
    Place it next to `swipe` and `drag`.
    Guide when to use `scroll` (reveal a target).
    Guide when to use `swipe` (a fixed gesture).
    Guide when to use `drag` (move a grabbed handle).
-   Update the adb exclusive scroll-into-view note in [`docs/drivers.md`](../../docs/drivers.md).
+   Update the adb exclusive scroll-into-view note in [`docs/drivers.md`](../../docs/internals/drivers.md).
    Point that note at the portable action.
    Call out that `scroll`'s `direction` is scroll direction.
    Call out that `swipe`'s `direction` is finger direction.
@@ -330,7 +330,7 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
   The run loop relies on that.
   `_wait` returns the last queried tree for the caller to reuse as the step's `after` snapshot.
   It does so because nothing actuates in a wait.
-  See [`bajutsu/orchestrator/waits.py`](../../bajutsu/orchestrator/waits.py).
+  See [`bajutsu/orchestrator/waits.py`](../../bajutsu/common/orchestrator/waits).
   See [BE-0259](../BE-0259-assert-query-snapshot-reuse/BE-0259-assert-query-snapshot-reuse.md).
   Folding a gesture into a wait would break that invariant.
   It would blur the line between observing and acting.
@@ -344,7 +344,7 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
   Implicit auto-scroll hides intent.
   The scenario does not say it scrolled.
   The runner must guess a direction.
-  That non-determinism is why [`docs/drivers.md`](../../docs/drivers.md) keeps the adb path a robustness net.
+  That non-determinism is why [`docs/drivers.md`](../../docs/internals/drivers.md) keeps the adb path a robustness net.
   An explicit action states the direction and the target.
   The scenario is self-describing and deterministic.
   Widening the implicit adb net later can still layer on as a safety net.
@@ -436,12 +436,12 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
 
 ## References
 
-- [`bajutsu/scenario/models/actions.py`](../../bajutsu/scenario/models/actions.py) — `Swipe` / `Drag` beside the new `Scroll` model
-- [`bajutsu/orchestrator/actions/handlers/gestures.py`](../../bajutsu/orchestrator/actions/handlers/gestures.py) — `_do_swipe` / `_scroll_gesture` endpoint math
-- [`bajutsu/orchestrator/waits.py`](../../bajutsu/orchestrator/waits.py) — condition-wait loop; `wait` stays observation
-- [`bajutsu/drivers/base.py`](../../bajutsu/drivers/base.py) — `Driver.scroll` for the non-inertial contract
+- [`bajutsu/scenario/models/actions.py`](../../bajutsu/common/scenario/models/actions) — `Swipe` / `Drag` beside the new `Scroll` model
+- [`bajutsu/orchestrator/actions/handlers/gestures.py`](../../bajutsu/common/orchestrator/actions/handlers/gestures.py) — `_do_swipe` / `_scroll_gesture` endpoint math
+- [`bajutsu/orchestrator/waits.py`](../../bajutsu/common/orchestrator/waits) — condition-wait loop; `wait` stays observation
+- [`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base) — `Driver.scroll` for the non-inertial contract
 - [`demos/showcase/scenarios/notices.yaml`](../../demos/showcase/scenarios/notices.yaml) — hand-tuned `swipe` chain that motivates this action
-- [`docs/drivers.md`](../../docs/drivers.md) — scroll-into-view marked adb exclusive
+- [`docs/drivers.md`](../../docs/internals/drivers.md) — scroll-into-view marked adb exclusive
 - [BE-0210](../BE-0210-android-actuation-fidelity/BE-0210-android-actuation-fidelity.md) — adb `_scroll_into_view` this item generalizes
 - [BE-0227](../BE-0227-web-swipe-scroll-fidelity/BE-0227-web-swipe-scroll-fidelity.md) — web non-inertial scroll
 - [BE-0259](../BE-0259-assert-query-snapshot-reuse/BE-0259-assert-query-snapshot-reuse.md) — queried-tree reuse for end-of-content

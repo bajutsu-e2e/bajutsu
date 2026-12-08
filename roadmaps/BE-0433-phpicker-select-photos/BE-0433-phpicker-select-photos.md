@@ -26,7 +26,7 @@ an app's own screens:
   ([BE-0396](../BE-0396-ios-sfsafariviewcontroller-tree/BE-0396-ios-sfsafariviewcontroller-tree.md)).
 
 Bajutsu cannot drive the photo picker at all. No step selects an image. A
-[scenario](../../docs/glossary.md#scenario-authoring) either stops short of that action or
+[scenario](../../docs/reference/glossary.md) either stops short of that action or
 needs the picked state injected from outside.
 
 This item adds two features:

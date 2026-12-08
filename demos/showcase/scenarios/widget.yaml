@@ -3,7 +3,7 @@
 # it and assert its host app came to the front.
 #
 # SpringBoard is just another bundle id to `app:` — no new step and no runner change — so every step
-# below addresses SpringBoard's own accessibility tree (docs/specs/ios-home-screen-widget-feasibility.md
+# below addresses SpringBoard's own accessibility tree (roadmaps/BE-0430-ios-cross-app-ui-control-feasibility/misc/ios-home-screen-widget-feasibility.md
 # records what each screen exposes on iPhone 17 Pro, iOS 26.5, Xcode 27.0). Calendar is the widget
 # because it ships on every Simulator runtime and needs no data or permission to render.
 #

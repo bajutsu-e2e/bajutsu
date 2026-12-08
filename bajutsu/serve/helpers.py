@@ -124,7 +124,7 @@ def warn_unsafe_env_name(name: str, where: str) -> None:
         _warned_env_names.add((name, where))
     logging.getLogger(__name__).warning(
         "%s: ignoring %r — a secret may not set a loader, interpreter, shell, or BAJUTSU_* "
-        "variable (see docs/self-hosting.md)",
+        "variable (see docs/guides/self-hosting/server.md)",
         where,
         name,
     )

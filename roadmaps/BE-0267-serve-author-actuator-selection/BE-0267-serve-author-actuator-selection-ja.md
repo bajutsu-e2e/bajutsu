@@ -15,7 +15,7 @@
 
 ## はじめに
 
-serve の Author タブにある Capture モード（[BE-0012](../BE-0012-action-capture-record/BE-0012-action-capture-record-ja.md)）と Enrich モード（[BE-0014](../BE-0014-record-demarcation/BE-0014-record-demarcation-ja.md)）は、選択した target の `backend` から、実機ドライバを起動します。どちらのモードも、`bajutsu/serve/operations/_common.py` の `_default_driver_factory` というヘルパーを経由します。ヘルパーは、[backend](../../docs/ja/glossary.md#driver-backend-actuator-platform) の解決に `backends.select_actuator` を使います。
+serve の Author タブにある Capture モード（[BE-0012](../BE-0012-action-capture-record/BE-0012-action-capture-record-ja.md)）と Enrich モード（[BE-0014](../BE-0014-record-demarcation/BE-0014-record-demarcation-ja.md)）は、選択した target の `backend` から、実機ドライバを起動します。どちらのモードも、`bajutsu/serve/operations/_common.py` の `_default_driver_factory` というヘルパーを経由します。ヘルパーは、[backend](../../docs/reference/glossary.md) の解決に `backends.select_actuator` を使います。
 
 この関数は、プラットフォームの*エイリアス*順（`PLATFORMS["ios"] = ("xcuitest", "idb")`、BE-0019）をたどります。そのため、`backend: [ios]` の target では、常に XCUITest を先に返します。
 

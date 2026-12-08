@@ -1,17 +1,37 @@
-**English** · [日本語](ja/README.md)
-
 # Bajutsu documentation
 
-This directory is the source for the Bajutsu documentation site. The published, browseable version
-lives at **<https://bajutsu-e2e.github.io/bajutsu/>** and adds search, navigation, and an
-English/日本語 switch.
+Bajutsu is a natural-language-driven end-to-end testing tool for iOS, Android, and the web. A YAML
+scenario drives one driver interface, and a deterministic runner decides pass or fail. Pick the
+entrance that matches what you want to do.
 
-To read the source here on GitHub, start with [overview.md](overview.md), the per-feature reference
-in suggested reading order, or jump straight to the [Getting started tutorial](getting-started/index.md).
-To *contribute*, not just run Bajutsu, follow the
-[Contributor workflow tutorial](contributor-workflow-tutorial.md), which walks through your first
-proposal and first implementation end to end. The [glossary](glossary.md) defines the domain vocabulary term by
-term. The generated Python API reference is under [`api/`](api/index.md).
+| I want to... | Start here |
+|---|---|
+| Use the tool: install it, write scenarios, run them | [Quickstart](start/quickstart.md) |
+| Understand the internals: components, contracts, data flow | [Architecture](internals/architecture.md) |
+| Contribute: set up, pass the gate, open a pull request | [Contributing](contributing/README.md) |
 
-> This page is the GitHub folder index; it is excluded from the built site (see `exclude_docs` in
-> [`mkdocs.yml`](../mkdocs.yml)). The site's landing page is [`index.md`](index.md).
+## Learn
+
+1. [Quickstart](start/quickstart.md) runs the web demo to a first `PASS`.
+2. [Your first scenario](start/first-scenario.md) writes, breaks, and fixes one.
+3. [Onboard your app](start/onboard-your-app.md) adds your own app as a target.
+4. [iOS Simulator](start/ios.md) and [Android emulator](start/android.md) cover the extra setup.
+
+## Look up
+
+| Page | Holds |
+|---|---|
+| [Concepts](concepts.md) | The rules every other page assumes |
+| [Cookbook](guides/cookbook.md) | Task recipes, each a complete scenario |
+| [Cheatsheet](reference/cheatsheet.md) | The grammar on one page |
+
+## All sections
+
+| Section | Holds |
+|---|---|
+| [Start](start/README.md) | Tutorials from install to a first passing scenario |
+| [Guides](guides/README.md) | Task-oriented steps for authoring, reporting, CI, and hosting |
+| [Reference](reference/README.md) | Exact behavior of the scenario language, CLI, config, and outputs |
+| [Internals](internals/README.md) | How the layers, run pipeline, drivers, and server are built |
+| [Contributing](contributing/README.md) | The path from idea to merged change |
+| [Python API](api/README.md) | The public surface of the Python core, built from docstrings |
