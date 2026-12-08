@@ -182,10 +182,7 @@ def _bidi(port: int | None) -> dict[str, Any]:
     """The Firefox launch keywords that open the Remote Agent for the header interceptor (BE-0568)."""
     if port is None:
         return {}
-    return {
-        "args": [f"--remote-debugging-port={port}"],
-        "firefox_user_prefs": {"remote.active-protocols": 1},
-    }
+    return {"args": [f"--remote-debugging-port={port}"]}
 
 
 def _channel(channel: str | None) -> dict[str, str]:

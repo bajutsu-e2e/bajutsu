@@ -48,10 +48,6 @@ class BidiHeaderInjector(RequestHeaderInjector):
         self._replies: dict[int, dict[str, Any]] = {}
         self._send_lock = threading.Lock()
 
-    def launch_args(self) -> list[str]:
-        """The Firefox arguments that open the Remote Agent on this injector's port."""
-        return [f"--remote-debugging-port={self.port}"]
-
     def _call(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
         i = next(self._ids)
         done = threading.Event()
@@ -69,16 +65,21 @@ class BidiHeaderInjector(RequestHeaderInjector):
     def _read_loop(self) -> None:
         try:
             for raw in self._ws:
-                msg = json.loads(raw)
-                if "id" in msg and msg["id"] in self._waiting:
-                    self._replies[msg["id"]] = msg
-                    self._waiting.pop(msg["id"]).set()
-                elif msg.get("method") == "network.beforeRequestSent":
-                    threading.Thread(
-                        target=self._on_blocked, args=(msg["params"],), daemon=True
-                    ).start()
+                try:
+                    self._dispatch(json.loads(raw))
+                except Exception as exc:  # a dispatch defect must not stop the reader
+                    _logger.warning("BiDi message dropped: %s", exc)
         except Exception as exc:  # the connection closed with the browser
             _logger.debug("BiDi reader ended: %s", exc)
+
+    def _dispatch(self, msg: dict[str, Any]) -> None:
+        # `pop` with a default: the caller's timeout removes its own entry on another thread.
+        waiting = self._waiting.pop(msg["id"], None) if "id" in msg else None
+        if waiting is not None:
+            self._replies[msg["id"]] = msg
+            waiting.set()
+        elif msg.get("method") == "network.beforeRequestSent":
+            threading.Thread(target=self._on_blocked, args=(msg["params"],), daemon=True).start()
 
     def _url_patterns(self) -> list[dict[str, str]]:
         if self._patterns == ["*"]:
@@ -88,10 +89,11 @@ class BidiHeaderInjector(RequestHeaderInjector):
             u = urlsplit(p.removesuffix("/*"))
             if u.hostname is None:
                 continue
-            port = u.port or _DEFAULT_PORTS.get(u.scheme)
             entry = {"type": "pattern", "protocol": u.scheme, "hostname": u.hostname}
-            if port is not None:
-                entry["port"] = str(port)
+            # A default port is absent from the request's own URL, so naming it could make the
+            # pattern miss; omitting it matches every port, and `_headers_for` still scopes by origin.
+            if u.port is not None and u.port != _DEFAULT_PORTS.get(u.scheme):
+                entry["port"] = str(u.port)
             if entry not in out:
                 out.append(entry)
         return out
@@ -105,8 +107,7 @@ class BidiHeaderInjector(RequestHeaderInjector):
         from websockets.sync.client import connect
 
         self.close()
-        self._failures.clear()
-        self._injected.clear()
+        self._reset()
         error: list[Exception] = []
 
         def setup() -> None:

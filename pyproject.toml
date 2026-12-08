@@ -33,7 +33,7 @@ ai = ["anthropic>=0.50"]
 # The web backend drives a headless browser via Playwright (BE-0041). Imported lazily, only when
 # a browser is actually started — never on the default path (the import guard locks this). The
 # Chromium binary is a separate `playwright install chromium` (see demos/web), not a pip dep.
-web = ["playwright>=1.49", "websockets>=13"]
+web = ["playwright>=1.49", "bajutsu[websocket]"]
 # The one place the `websockets` version is pinned. The `websocket` step speaks WebSocket from the
 # runner (BE-0533), which the standard library cannot; the Android WebView source needs it too
 # (below). Imported lazily, on the first step or `web:` block that uses it, and checked before a run

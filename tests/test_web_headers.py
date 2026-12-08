@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import threading
+import time
 from typing import Any, cast
 
 import pytest
@@ -664,11 +666,12 @@ def _blocked(url: str, headers: dict[str, str] | None = None) -> dict[str, Any]:
     }
 
 
-def test_bidi_patterns_name_each_scoped_origin_with_its_port() -> None:
+def test_bidi_patterns_name_each_scoped_origin_and_leave_out_a_default_port() -> None:
     inj = _BidiInjector([WebHeaders(values={"X-A": "1"}, scope=[OTHER])])
-    assert {(p["protocol"], p["hostname"], p["port"]) for p in inj._url_patterns()} == {
+    # A default port is left out: the request's own URL carries none.
+    assert {(p["protocol"], p["hostname"], p.get("port")) for p in inj._url_patterns()} == {
         ("http", "127.0.0.1", "8787"),
-        ("https", "api.example.test", "443"),
+        ("https", "api.example.test", None),
     }
 
 
@@ -716,7 +719,29 @@ def test_bidi_stays_quiet_when_the_browser_is_already_gone() -> None:
     assert inj.pop_failures() == []
 
 
-def test_bidi_launch_arguments_open_the_remote_agent_on_its_port() -> None:
-    assert _BidiInjector([WebHeaders(values={"X-A": "1"})]).launch_args() == [
-        "--remote-debugging-port=9999"
-    ]
+def test_bidi_dispatch_resolves_a_waiting_call_and_survives_a_late_reply() -> None:
+    inj = _BidiInjector([WebHeaders(values={"X-A": "1"})])
+    done = threading.Event()
+    inj._waiting[7] = done
+    inj._dispatch({"id": 7, "type": "success", "result": {}})
+    assert done.is_set()
+    # The caller's timeout already removed its entry: a late reply is dropped, never a KeyError.
+    inj._dispatch({"id": 8, "type": "success", "result": {}})
+
+
+def test_bidi_dispatch_hands_a_blocked_request_to_the_handler() -> None:
+    inj = _BidiInjector([WebHeaders(values={"X-A": "1"})])
+    inj._dispatch({"method": "network.beforeRequestSent", "params": _blocked(URL + "page")})
+    deadline = time.monotonic() + 5
+    while not inj.calls and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert [m for m, _ in inj.calls] == ["network.continueRequest"]
+
+
+def test_bidi_attach_forgets_the_previous_browsers_state() -> None:
+    inj = _BidiInjector([WebHeaders(values={"X-A": "1"})])
+    inj._failures.append("http://gone/")
+    inj._injected[("GET", "http://gone/")] = {"X-A"}
+    inj._reset()
+    assert inj.pop_failures() == []
+    assert inj.injected_names("GET", "http://gone/") == []

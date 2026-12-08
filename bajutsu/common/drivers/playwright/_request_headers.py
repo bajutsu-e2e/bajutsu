@@ -62,16 +62,22 @@ class RequestHeaderInjector:
 
     def attach(self, browser: Any, page: Any = None) -> None:  # noqa: ARG002  # the shared signature
         """Open the browser-level connection and start pausing the scoped requests."""
-        # A replacement browser inherits nothing from the one it replaces (BE-0077's relaunch): a
-        # pending failure names a request of a process that is gone, and a record names an exchange
-        # this browser will never report.
-        self._failures.clear()
-        self._injected.clear()
+        self._reset()
         self._session = browser.new_browser_cdp_session()
         self._session.on("Fetch.requestPaused", self._on_paused)
         self._session.send(
             "Fetch.enable", {"patterns": [{"urlPattern": p} for p in self._patterns]}
         )
+
+    def _reset(self) -> None:
+        """Forget what the previous browser left behind.
+
+        A replacement browser inherits nothing from the one it replaces (BE-0077's relaunch): a
+        pending failure names a request of a process that is gone, and a record names an exchange
+        this browser will never report.
+        """
+        self._failures.clear()
+        self._injected.clear()
 
     def injected_names(self, method: str, url: str) -> list[str]:
         """The header names added to the exchange for *method* and *url*, sorted."""
