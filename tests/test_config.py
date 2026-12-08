@@ -188,6 +188,11 @@ def test_ai_block_keys_in_config_are_rejected() -> None:
         )
 
 
+def test_removed_reserved_namespaces_key_names_its_own_removal() -> None:
+    with pytest.raises(ValidationError, match="`reservedNamespaces` was removed"):
+        parse_config_dict({"reservedNamespaces": ["auth"], "targets": {}})
+
+
 def test_backend_is_derived_from_platform() -> None:
     # A target names one platform (BE-0452), so its backend is that platform as a one-entry list.
     cfg = load_config("targets:\n  x:\n    platform: ios\n    subject: {id: com.x}\n")

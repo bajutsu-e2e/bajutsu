@@ -47,6 +47,10 @@ class Config(_Model):
     def _merge_defaults(cls, data: Any, info: ValidationInfo) -> Any:
         if not isinstance(data, dict):
             return data
+        if "reservedNamespaces" in data:
+            raise ValueError(
+                "`reservedNamespaces` was removed because no code read it; delete the line"
+            )
         check_templates(data.get("templates"))
         targets = data.get("targets")
         if not isinstance(targets, dict):
