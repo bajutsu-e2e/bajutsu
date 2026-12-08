@@ -1153,9 +1153,9 @@ Two-finger rotation.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `for` | [ElementSelector](#elementselector) |  |  |  |
-| `until` | `"screenChanged"` or `"settled"` or `"renderSettled"` or [Gone](#gone) or [WaitRequest](#waitrequest) |  |  |  |
-| `timeout` | number | ✅ |  |  |
+| `for` | [ElementSelector](#elementselector) |  |  | Selector to wait for until it appears. |
+| `until` | `"screenChanged"` or `"settled"` or `"renderSettled"` or [Gone](#gone) or [WaitRequest](#waitrequest) |  |  | Condition to wait for: `screenChanged`, `settled`, `renderSettled`, a `gone` selector, or a `request` matcher. |
+| `timeout` | number | ✅ |  | Seconds to wait for the condition; a timeout fails the step, except `until: settled`, which passes with the screen as it stands. |
 
 ## Sleep
 
@@ -1176,25 +1176,25 @@ One machine check.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `exists` | [Exists](#exists) |  |  |  |
-| `value` | [TextMatch](#textmatch) |  |  |  |
-| `label` | [TextMatch](#textmatch) |  |  |  |
-| `count` | [CountMatch](#countmatch) |  |  |  |
-| `enabled` | [ElementSelector](#elementselector) |  |  |  |
-| `disabled` | [ElementSelector](#elementselector) |  |  |  |
-| `selected` | [ElementSelector](#elementselector) |  |  |  |
-| `request` | [RequestMatch](#requestmatch) |  |  |  |
-| `event` | [EventMatch](#eventmatch) |  |  |  |
-| `requestSequence` | list of [RequestMatch](#requestmatch) |  |  |  |
-| `responseSchema` | [ResponseSchemaMatch](#responseschemamatch) |  |  |  |
-| `visual` | [VisualMatch](#visualmatch) |  |  |  |
-| `clipboard` | [ClipboardMatch](#clipboardmatch) |  |  |  |
-| `var` | [VarMatch](#varmatch) |  |  |  |
-| `streamEvents` | [StreamEventsMatch](#streameventsmatch) |  |  |  |
-| `attribute` | [AttributeMatch](#attributematch) |  |  |  |
-| `golden` | [GoldenMatch](#goldenmatch) |  |  |  |
-| `from` | string |  |  |  |
-| `target` | string |  |  |  |
+| `exists` | [Exists](#exists) |  |  | The element the selector names must exist, or not exist with `negate`. |
+| `value` | [TextMatch](#textmatch) |  |  | Checks an element's value text. |
+| `label` | [TextMatch](#textmatch) |  |  | Checks an element's label text. |
+| `count` | [CountMatch](#countmatch) |  |  | Checks how many elements a selector matches. |
+| `enabled` | [ElementSelector](#elementselector) |  |  | The matched element must be enabled. |
+| `disabled` | [ElementSelector](#elementselector) |  |  | The matched element must be disabled. |
+| `selected` | [ElementSelector](#elementselector) |  |  | The matched element must be selected. |
+| `request` | [RequestMatch](#requestmatch) |  |  | A matching network exchange must have been observed. |
+| `event` | [EventMatch](#eventmatch) |  |  | A matching analytics or telemetry event must have been sent. |
+| `requestSequence` | list of [RequestMatch](#requestmatch) |  |  | Matching network exchanges must have been observed in this order. |
+| `responseSchema` | [ResponseSchemaMatch](#responseschemamatch) |  |  | A captured response body must validate against a stored JSON Schema. |
+| `visual` | [VisualMatch](#visualmatch) |  |  | A screenshot must match a baseline image. |
+| `clipboard` | [ClipboardMatch](#clipboardmatch) |  |  | Checks the text the app copied to the pasteboard. |
+| `var` | [VarMatch](#varmatch) |  |  | Checks a variable an earlier step wrote; needs no device or element tree. |
+| `streamEvents` | [StreamEventsMatch](#streameventsmatch) |  |  | Checks the events an `http` step's `stream` block saved. |
+| `attribute` | [AttributeMatch](#attributematch) |  |  | Checks a DOM attribute of an element (web only). |
+| `golden` | [GoldenMatch](#goldenmatch) |  |  | The live element tree must match a recorded golden file. |
+| `from` | string |  |  | The natural-language phrase this check was normalized from; `run` never reads it. |
+| `target` | string |  |  | Which declared target this assertion checks; legal only on a top-level `expect` entry. |
 
 ## Relaunch
 
@@ -1624,7 +1624,7 @@ A `Selector`, or a standalone `css`.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `gone` | [ElementSelector](#elementselector) | ✅ |  |  |
+| `gone` | [ElementSelector](#elementselector) | ✅ |  | Selector that must no longer match any element. |
 
 ## WaitRequest
 
@@ -1634,7 +1634,7 @@ A `Selector`, or a standalone `css`.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `request` | [RequestMatch](#requestmatch) | ✅ |  |  |
+| `request` | [RequestMatch](#requestmatch) | ✅ |  | Matcher for the network exchange to wait for. |
 
 ## TextMatch
 
@@ -1644,10 +1644,10 @@ A `Selector`, or a standalone `css`.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `sel` | [ElementSelector](#elementselector) | ✅ |  |  |
-| `equals` | string |  |  |  |
-| `contains` | string |  |  |  |
-| `matches` | string |  |  |  |
+| `sel` | [ElementSelector](#elementselector) | ✅ |  | Selector of the element whose text is read. |
+| `equals` | string |  |  | The text must equal this. |
+| `contains` | string |  |  | The text must contain this. |
+| `matches` | string |  |  | Regex the text must match. |
 
 ## CountMatch
 
@@ -1657,10 +1657,10 @@ A `Selector`, or a standalone `css`.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `sel` | [ElementSelector](#elementselector) | ✅ |  |  |
-| `equals` | integer |  |  |  |
-| `atLeast` | integer |  |  |  |
-| `atMost` | integer |  |  |  |
+| `sel` | [ElementSelector](#elementselector) | ✅ |  | Selector whose matches are counted. |
+| `equals` | integer |  |  | The number of matches must equal this. |
+| `atLeast` | integer |  |  | The number of matches must be at least this. |
+| `atMost` | integer |  |  | The number of matches must be at most this. |
 
 ## RequestMatch
 
@@ -1670,16 +1670,16 @@ Network-traffic matcher, shared by the `request` assertion and `until: { request
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `method` | string |  |  |  |
-| `url` | string |  |  |  |
-| `urlMatches` | string |  |  |  |
-| `path` | string |  |  |  |
-| `pathMatches` | string |  |  |  |
-| `query` | map |  |  |  |
-| `body` | map |  |  |  |
-| `status` | integer |  |  |  |
-| `bodyMatches` | string |  |  |  |
-| `count` | integer |  |  |  |
+| `method` | string |  |  | HTTP method the request must use. |
+| `url` | string |  |  | Exact full URL the request must have. |
+| `urlMatches` | string |  |  | Regex or substring matched against the URL. |
+| `path` | string |  |  | Exact URL path, ignoring the query string. |
+| `pathMatches` | string |  |  | Regex matched against the URL path. |
+| `query` | map |  |  | Key/value dictionary matched against the URL-decoded query parameters. |
+| `body` | map |  |  | Key/value dictionary matched against fields of the parsed JSON request body. |
+| `status` | integer |  |  | HTTP status code of the matched exchange. |
+| `bodyMatches` | string |  |  | Regex or substring matched against the raw request body. |
+| `count` | integer |  |  | How many exchanges matched: exact for the `request` assertion, a lower bound for `until: { request: ... |
 
 ## EventMatch
 
@@ -1689,14 +1689,14 @@ An analytics / telemetry event the app *sent*.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `method` | string |  |  |  |
-| `url` | string |  |  |  |
-| `urlMatches` | string |  |  |  |
-| `path` | string |  |  |  |
-| `pathMatches` | string |  |  |  |
-| `query` | map |  |  |  |
-| `body` | map |  |  |  |
-| `count` | [CountOp](#countop) |  |  |  |
+| `method` | string |  |  | HTTP method the request must use. |
+| `url` | string |  |  | Exact full URL the request must have. |
+| `urlMatches` | string |  |  | Regex or substring matched against the URL. |
+| `path` | string |  |  | Exact URL path, ignoring the query string. |
+| `pathMatches` | string |  |  | Regex matched against the URL path. |
+| `query` | map |  |  | Key/value dictionary matched against the URL-decoded query parameters. |
+| `body` | map |  |  | Key/value dictionary matched against fields of the parsed JSON request body. |
+| `count` | [CountOp](#countop) |  |  | Expected number of matching events; at least one when omitted. |
 
 ## ResponseSchemaMatch
 
@@ -1706,8 +1706,8 @@ Validate a captured response body against a stored JSON Schema.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `request` | [RequestMatch](#requestmatch) | ✅ |  |  |
-| `schema` | string | ✅ |  |  |
+| `request` | [RequestMatch](#requestmatch) | ✅ |  | Matcher that selects the exchange whose response is checked. |
+| `schema` | string | ✅ |  | JSON Schema file, resolved against the app's schemas directory; written as `schema`. |
 
 ## VisualMatch
 
@@ -1717,14 +1717,14 @@ Visual regression assertion — compare a screenshot to a baseline image.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `baseline` | string | ✅ |  |  |
-| `element` | [Selector](#selector) |  |  |  |
-| `fullPage` | boolean |  | `false` |  |
-| `compare` | `"exact"` or `"pixelmatch"` |  |  |  |
-| `threshold` | number |  | `0.0` |  |
-| `colorTolerance` | number |  | `0.1` |  |
-| `antialiasing` | boolean |  | `true` |  |
-| `exclude` | list of [ExcludeRegion](#excluderegion) or [SelectorRegion](#selectorregion) |  |  |  |
+| `baseline` | string | ✅ |  | Path of the baseline image to compare the screenshot against. |
+| `element` | [Selector](#selector) |  |  | Scopes the comparison to this element's frame, with the baseline being that crop. |
+| `fullPage` | boolean |  | `false` | Compares the whole scrollable page instead of the viewport; a web capability. |
+| `compare` | `"exact"` or `"pixelmatch"` |  |  | Comparison engine: `exact` or `pixelmatch`. |
+| `threshold` | number |  | `0.0` | Allowed percentage of changed pixels; 0.0 requires an exact match. |
+| `colorTolerance` | number |  | `0.1` | Per-pixel perceptual tolerance from 0 to 1; pixelmatch only. |
+| `antialiasing` | boolean |  | `true` | Discounts anti-aliased pixels from the diff; pixelmatch only. |
+| `exclude` | list of [ExcludeRegion](#excluderegion) or [SelectorRegion](#selectorregion) |  |  | Regions ignored in both images before comparison, as pixel boxes or element selectors. |
 
 ## ClipboardMatch
 
@@ -1734,8 +1734,8 @@ Visual regression assertion — compare a screenshot to a baseline image.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `equals` | string |  |  |  |
-| `matches` | string |  |  |  |
+| `equals` | string |  |  | The clipboard text must equal this text. |
+| `matches` | string |  |  | Regex the clipboard text must match. |
 
 ## VarMatch
 
@@ -1745,12 +1745,12 @@ Visual regression assertion — compare a screenshot to a baseline image.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `name` | string | ✅ |  |  |
-| `contains` | list of string |  |  |  |
-| `excludes` | list of string |  |  |  |
-| `matches` | string |  |  |  |
-| `json` | [VarJson](#varjson) |  |  |  |
-| `normalize` | `"none"` or `"casefold"` or `"nfkc"` or list of `"nfkc"` or `"casefold"` |  |  |  |
+| `name` | string | ✅ |  | Literal name of the variable to read. |
+| `contains` | list of string |  |  | Texts the variable must contain. |
+| `excludes` | list of string |  |  | Texts the variable must not contain. |
+| `matches` | string |  |  | Regex the variable text must match. |
+| `json` | [VarJson](#varjson) |  |  | A check on one JSON path inside the variable's text. |
+| `normalize` | `"none"` or `"casefold"` or `"nfkc"` or list of `"nfkc"` or `"casefold"` |  |  | Normalization applied before comparing: `none`, `casefold`, `nfkc`, or a list of the last two. |
 
 ## StreamEventsMatch
 
@@ -1760,13 +1760,13 @@ Checks over the list a `saveEvents` name holds; every check set must hold.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `from` | string | ✅ |  |  |
-| `include` | list of string |  |  |  |
-| `exclude` | list of string |  |  |  |
-| `order` | list of string |  |  |  |
-| `name` | string |  |  |  |
-| `count` | [CountOp](#countop) |  |  |  |
-| `monotonic` | string |  |  |  |
+| `from` | string | ✅ |  | Name of the `saveEvents` list the checks read. |
+| `include` | list of string |  |  | Event names that must all appear. |
+| `exclude` | list of string |  |  | Event names that must not appear. |
+| `order` | list of string |  |  | Event names that must appear as a subsequence, in this order. |
+| `name` | string |  |  | Restricts `count` or `monotonic` to events of this name. |
+| `count` | [CountOp](#countop) |  |  | Expected number of events, all of them or those of `name`. |
+| `monotonic` | string |  |  | JSON path read from each checked event's data, whose number must rise strictly. |
 
 ## AttributeMatch
 
@@ -1776,12 +1776,12 @@ Checks over the list a `saveEvents` name holds; every check set must hold.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `sel` | [ElementSelector](#elementselector) | ✅ |  |  |
-| `name` | string | ✅ |  |  |
-| `equals` | string |  |  |  |
-| `contains` | string |  |  |  |
-| `matches` | string |  |  |  |
-| `absent` | `true` |  |  |  |
+| `sel` | [ElementSelector](#elementselector) | ✅ |  | Selector of the element whose attribute is read. |
+| `name` | string | ✅ |  | Name of the attribute to read. |
+| `equals` | string |  |  | The attribute value must equal this text. |
+| `contains` | string |  |  | The attribute value must contain this text. |
+| `matches` | string |  |  | Regex the attribute value must match. |
+| `absent` | `true` |  |  | When true, the attribute must not be present. |
 
 ## GoldenMatch
 
@@ -1791,7 +1791,7 @@ Checks over the list a `saveEvents` name holds; every check set must hold.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `path` | string | ✅ |  |  |
+| `path` | string | ✅ |  | Golden file path, resolved against the golden context's base directory. |
 
 ## MultipartPart
 
@@ -1972,9 +1972,9 @@ A count comparison with no element selector — exactly one of equals / atLeast 
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `equals` | integer |  |  |  |
-| `atLeast` | integer |  |  |  |
-| `atMost` | integer |  |  |  |
+| `equals` | integer |  |  | The count must equal this. |
+| `atLeast` | integer |  |  | The count must be at least this. |
+| `atMost` | integer |  |  | The count must be at most this. |
 
 ## ExcludeRegion
 
@@ -1984,10 +1984,10 @@ A rectangular region to ignore during visual comparison (e.g.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `x` | number | ✅ |  |  |
-| `y` | number | ✅ |  |  |
-| `w` | number | ✅ |  |  |
-| `h` | number | ✅ |  |  |
+| `x` | number | ✅ |  | Left edge in screenshot pixels. |
+| `y` | number | ✅ |  | Top edge in screenshot pixels. |
+| `w` | number | ✅ |  | Width in screenshot pixels. |
+| `h` | number | ✅ |  | Height in screenshot pixels. |
 
 ## SelectorRegion
 
@@ -1997,7 +1997,7 @@ An element to ignore during visual comparison, addressed by selector.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `selector` | [ElementSelector](#elementselector) | ✅ |  |  |
+| `selector` | [ElementSelector](#elementselector) | ✅ |  | Selector of the element whose frame is masked. |
 
 ## VarJson
 
@@ -2007,11 +2007,11 @@ An element to ignore during visual comparison, addressed by selector.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `path` | string | ✅ |  |  |
-| `equals` | string or integer or number or boolean |  |  |  |
-| `exists` | `true` |  |  |  |
-| `notExists` | `true` |  |  |  |
-| `matches` | string |  |  |  |
+| `path` | string | ✅ |  | JSON path into the variable's text. |
+| `equals` | string or integer or number or boolean |  |  | The value at the path must equal this scalar, compared by its JSON text. |
+| `exists` | `true` |  |  | When true, the path must exist. |
+| `notExists` | `true` |  |  | When true, the path must not exist. |
+| `matches` | string |  |  | Regex the value at the path must match. |
 
 ## HttpJsonCondition
 

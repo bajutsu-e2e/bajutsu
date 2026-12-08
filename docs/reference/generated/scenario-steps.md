@@ -335,9 +335,9 @@ Two-finger rotation.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `for` | [ElementSelector](scenario-assertions.md#elementselector) |  |  |  |
-| `until` | `"screenChanged"` or `"settled"` or `"renderSettled"` or [Gone](#gone) or [WaitRequest](#waitrequest) |  |  |  |
-| `timeout` | number | ✅ |  |  |
+| `for` | [ElementSelector](scenario-assertions.md#elementselector) |  |  | Selector to wait for until it appears. |
+| `until` | `"screenChanged"` or `"settled"` or `"renderSettled"` or [Gone](#gone) or [WaitRequest](#waitrequest) |  |  | Condition to wait for: `screenChanged`, `settled`, `renderSettled`, a `gone` selector, or a `request` matcher. |
+| `timeout` | number | ✅ |  | Seconds to wait for the condition; a timeout fails the step, except `until: settled`, which passes with the screen as it stands. |
 
 ## Sleep
 
@@ -731,7 +731,7 @@ Capture a UI element's property into a runtime variable (``vars.*``).
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `gone` | [ElementSelector](scenario-assertions.md#elementselector) | ✅ |  |  |
+| `gone` | [ElementSelector](scenario-assertions.md#elementselector) | ✅ |  | Selector that must no longer match any element. |
 
 ## WaitRequest
 
@@ -741,7 +741,7 @@ Capture a UI element's property into a runtime variable (``vars.*``).
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `request` | [RequestMatch](scenario-assertions.md#requestmatch) | ✅ |  |  |
+| `request` | [RequestMatch](scenario-assertions.md#requestmatch) | ✅ |  | Matcher for the network exchange to wait for. |
 
 ## MultipartPart
 
