@@ -84,6 +84,7 @@ def _run_fields(run: RunRecord) -> dict[str, Any]:
         "label": run.label,
         "target": run.target,
         "run_coordinates": run.run_coordinates,
+        "rerun_of": run.rerun_of,
     }
     if run.created_at is not None:
         fields["created_at"] = run.created_at

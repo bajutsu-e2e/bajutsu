@@ -10,16 +10,22 @@ break ordering or parsing at another. This module owns the format so it changes 
 Being a pure timestamp helper, it carries no LLM and no verdict — it stays firmly on the
 deterministic side of the run/CI contract.
 
-`valid_run_id` in `serve/helpers.py` is a *different* thing and stays separate: it's a
+`valid_run_id` is a *different* thing and stays separate from the timestamp shape: it's a
 path-safety check that intentionally accepts client-supplied ids that aren't timestamps.
 """
 
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime
 
 # The single source of truth for the run-id timestamp shape. `strftime`/`strptime` compatible.
 RUN_ID_FORMAT = "%Y%m%d-%H%M%S"
+
+# A run id is a single safe path segment (timestamps like 20260610-153045): alphanumeric start,
+# then [A-Za-z0-9._-]. Blocks "..", path separators, and absolute paths, so a client-supplied run
+# id (a resumed crawl, a rerun's source run) can't redirect a path outside runs_dir.
+_RUN_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 
 def new_run_id(prefix: str = "") -> str:
@@ -42,3 +48,9 @@ def parse_run_id_timestamp(run_id: str) -> datetime | None:
         return datetime.strptime(run_id, RUN_ID_FORMAT).replace(tzinfo=UTC)
     except ValueError:
         return None
+
+
+def valid_run_id(run_id: str) -> bool:
+    """Whether `run_id` is a single safe path segment, so ``runs_dir / run_id`` can't escape
+    ``runs_dir`` — a resumed crawl and `run --rerun-failed` take the run id from the caller."""
+    return bool(_RUN_ID_RE.fullmatch(run_id))

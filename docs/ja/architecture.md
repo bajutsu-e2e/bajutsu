@@ -131,6 +131,7 @@ flowchart TB
 | `repl/` | AI を使わない手動シェルです（BE-0423）。`render.py` が要素ツリーを表示します。`session.py` がコマンド集合（`tree` / `find` / `tap` / `type` / `scroll` / `back` / `screenshot` / `step`、さらに完全なセレクタを書けるエスケープハッチ `--sel`）です。`tui.py` は、対話的な端末でデフォルトになる ncurses 風シェルです。`loop.py` は、それ以外の場合に使われる素の `bajutsu>` プロンプトループです（BE-0429）。`cli.py` がその CLI コマンドです。`cli.py` の `--attach`（BE-0455）は、起動済みの Simulator で動いているアプリを再起動せずに操作します。 | [cli](cli.md#repl) |
 | `codegen/` | シナリオ → ネイティブテスト生成です。対象は XCUITest（Swift）、Playwright（TypeScript）、UI Automator（Kotlin）です。CLI コマンドは `cli.py` です。 | [codegen](codegen.md) |
 | `maestro/` | Maestro のフロー → シナリオです。`run --maestro` が使う、決定的で全か無かの変換器です（BE-0567）。 | [cli](cli.md) |
+| `scenario_author_skill/` | コードを持ちません。`bajutsu skill install` がプロジェクトへコピーする Claude Code スキルです（BE-0330）。`SKILL.md` は下書きの手順書です。`references/` には `docs/` の 5 ページの逐語コピーを置き、テストで元のページとバイト単位で一致させます。 | [cli](cli.md#skill-install) |
 | `triage/` | M4 自己修復です。ルールベース `HeuristicTriageAgent` と構造化 fix（`renameId`/`addIndex`/`raiseTimeout`）を持ち、`--apply`/`--write`/`--rerun` を備えます。パッケージの構成は、`heuristic.py` と、その CLI コマンドの `cli.py` です。 | [cli](cli.md) |
 | `common/github/` | GitHub ヘルパです。`actions` は、CI（継続的インテグレーション）のアノテーションとジョブサマリを扱います。`app` は、プライベートリポジトリの config source 向けの App インストールトークンです。`errors` は共有するアクセスエラーです。 | [ci](ci.md) |
 | `common/analytics/` | 役割で分けたトークン/コストの集計です（BE-0257）。`usage` はプロセスグローバルでインメモリのベストエフォートです。`ledger` は、帰属付きで永続化する AI 使用量/コスト台帳です（BE-0196）。`stats` は、serve の使用量ダッシュボード向けに台帳を集計します（BE-0195）。 | [web-ui](web-ui.md#usage-の-ai-トークン利用量とコストのダッシュボード) |
@@ -587,6 +588,12 @@ iOS 側の対になるジョブ `pool (xcuitest)` は、Simulator を 2 台起�
   - phase 2 の条件は、`quietArea` の変化がない `quietWindow` と `minSamples` 回の比較
   - タイムアウトはステップの失敗
   - 閾値は `targets.<name>.renderSettle` に配置し、`audit` がこの待ちをすべて列挙
+- 繰り返す画面でも `wait until: settled` と `renderSettled` が成立（BE-0562）。内訳は次のとおり
+  - `RecurrenceTracker`（`waits/recurrence.py`）が異なる状態を保持し、新しい状態が来なくなったかを判定
+  - 状態と一致規則と時刻は呼び出し側が渡す。グリッドとデバイスの取得時刻か、要素ツリーとランナーの時刻
+  - 通過条件を足すだけで、減らさない。adb ドライバー自身の settle、画面遷移の報告による経路、`scroll`、アラートを閉じた直後の settle は対象外
+  - 値は `targets.<name>.cycleSettle` に配置し、`audit` がこの待ちをすべて `cycle-settle` として列挙
+  - settled は「落ち着いた」であって「読み込み済み」ではない。スピナーも settled
 - DSL の `sleep` ステップ（BE-0451）は、条件待ちのみという原則に対する唯一の正式な例外です。画面にも、ツリーにも、ネットワークログにも、どの条件も観測できない待ちのための固定の一時停止です。サーバー側のスロットルや、`until: settled` より長く続くアニメーションが当たります。
   - `seconds`（strict、`0 < seconds ≤ 30`）と、空でない `reason` の両方が必須です。これより長い、あるいは理由のない一時停止はローダーが拒否し、代わりに `wait` を使うよう示します。
   - run ループは、`wait` と並べてこのステップを実行します。注入された `Clock` を 0.25 秒刻みで呼ぶため、キャンセルされた run は 1 刻み以内で抜けます。fake clock を使うテストは、実際の待ち時間なしに時刻を進められます。ドライバには一切触れず、capability トークンも要りません。

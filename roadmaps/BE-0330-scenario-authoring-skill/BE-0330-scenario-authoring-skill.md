@@ -7,8 +7,9 @@
 |---|---|
 | Proposal | [BE-0330](BE-0330-scenario-authoring-skill.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0330") |
+| Implementing PR | [#2833](https://github.com/bajutsu-e2e/bajutsu/pull/2833) |
 | Topic | Authoring experience |
 <!-- /BE-METADATA -->
 
@@ -48,6 +49,10 @@ Second, the playbook requires the finished draft to pass four read-only tools. T
 The one authoritative confirmation stays the same as today. A developer runs `bajutsu doctor --target <name>`. Or a developer runs a first `bajutsu run` against the running target. Onboarding already asks for this step. Prime directive 1 holds, because nothing here moves that boundary.
 
 ## Detailed design
+
+> **Note (2026-12-08):** The fourth check shipped as `doctor --scenario --capabilities-only`.
+> `--environment-only` exits 1 without a booted device, so a draft written from source alone cannot
+> pass it.
 
 ### 1. Package layout keeps one source of truth for the grammar
 
@@ -122,14 +127,22 @@ The report of the skill states that the draft is ready once all four tools pass,
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] **Package layout** — `bajutsu/scenario_author_skill/` with `SKILL.md` and `references/`. The
+- [x] **Package layout** — `bajutsu/scenario_author_skill/` with `SKILL.md` and `references/`. The
   drift check against `docs/` wires into `make check`.
-- [ ] **`bajutsu skill install`** — the new CLI command, wheel packaging, `--dest` / `--force`.
-- [ ] **Playbook** — backend identification. Per-backend identifier lookup. Source-grounded
+- [x] **`bajutsu skill install`** — the new CLI command, wheel packaging, `--dest` / `--force`.
+- [x] **Playbook** — backend identification. Per-backend identifier lookup. Source-grounded
   drafting. The missing-identifier gap report.
-- [ ] **Self-validation loop** — `lint` → `audit` → `trace --explain` → `doctor --scenario
-  --environment-only`. Wired into the playbook, with the redraft-on-Fragile rule.
-- [ ] **Documentation** — `getting-started` subsections, `cli.md`, `ai-boundary.md`.
+- [x] **Self-validation loop** — `lint` → `audit` → `trace --explain` → `doctor --scenario
+  --capabilities-only`. Wired into the playbook, with the redraft-on-Fragile rule.
+- [x] **Documentation** — `getting-started` subsections, `cli.md`, `ai-boundary.md`.
+
+Log:
+
+- [#2833](https://github.com/bajutsu-e2e/bajutsu/pull/2833) — all five units. Added the skill package with its playbook and five verbatim docs pages.
+  The gate now fails when a copy drifts from its page. Added the Claude-free install command, whose
+  marker file lets a re-run refresh a prior install. The environment gate needs a booted
+  device. The fourth check thus got its own mode in `doctor` that needs none. Documented the command in
+  both languages.
 
 ## References
 

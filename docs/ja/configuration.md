@@ -14,7 +14,7 @@
 
 `bajutsu.config.yaml` は 3 層で構成されています。値の解決順は **既定 < テンプレート < ターゲット < シナリオ** で、テストに近い方が優先されます。テンプレートは省略でき、ターゲットが名前を挙げたときだけ間に入ります（[後述](#テンプレートtemplatesbe-0471)）。
 
-ターゲットが受け付けるキーは 10 個です。各キーは 1 つの目的の設定をまとめます（[BE-0452](../../roadmaps/BE-0452-target-config-restructure/BE-0452-target-config-restructure-ja.md)）。`platform` はすべてのターゲットで必須です。ローダは 10 個以外のキーをエラーにし、ターゲットが受け付けるキーを列挙します。以前のリリースの平坦なキー（`bundleId` や `appPath` など）は読まずに拒否します。
+ターゲットが受け付けるキーは 11 個です。各キーは 1 つの目的の設定をまとめます（[BE-0452](../../roadmaps/BE-0452-target-config-restructure/BE-0452-target-config-restructure-ja.md)）。`platform` はすべてのターゲットで必須です。ローダは 11 個以外のキーをエラーにし、ターゲットが受け付けるキーを列挙します。以前のリリースの平坦なキー（`bundleId` や `appPath` など）は読まずに拒否します。
 
 `run` グループは [BE-0473](../../roadmaps/BE-0473-config-run-group-and-interrupts/BE-0473-config-run-group-and-interrupts-ja.md) で廃止されました。ターゲット、`defaults`、`defaults.platforms.<platform>` のいずれにも書けません。各フィールドは、同じ問いにすでに答えているグループへ移りました。まだ `run` と書いた config は読み込みに失敗し、エラーメッセージが含まれる各フィールドの移行先を示します。
 
@@ -40,6 +40,7 @@
 | `paths` | ファイルの置き場所 | 変わりません |
 | `ai` | AI 経路を担うプロバイダ | 変わりません |
 | `renderSettle` | 描画された画面の静止を判定する閾値（[下記](#render-settle)） | 変わりません |
+| `cycleSettle` | 繰り返す画面を settled とみなす条件（[下記](#cycle-settle)） | 変わりません |
 
 `bajutsu config schema` は、このファイルの JavaScript Object Notation（JSON）Schema を出力します（[cli](cli.md#config-schema)）。スキーマの各ターゲットは、`platform` をキーにした `oneOf` です。そのため、エディタはターゲットが指定したプラットフォームのキーを補完できます。
 
@@ -503,7 +504,12 @@ subject:
 
 run は、足したヘッダーの名前とスコープを、値を除いて `manifest.json` の `requestHeaders` に記録します。`network.json` の各 exchange には、足した名前を `injectedHeaders` に並べ、値はマスクして載せます。名前は run のマスク対象ヘッダーにも加わります。`${hooks.*}` の出力を読む値は、コマンドエントリに `mask: true` を付けたときと同じようにマスクします。
 
-制限が残ります。Service Worker やポップアップのリクエストにはヘッダーが付きますが、exchange にはなりません。WebSocket のハンドシェイクには、足したヘッダーが付きません。`sleep` ステップとメール待ちの間も、ブラウザのイベントは流れ続けます。止まったリクエストが、待ち時間の終わりまで待たされることはありません。ただし、ブラウザに触れずにブロックする呼び出しは、返るまで該当リクエストを止めたままにします。時間のかかる `command` フックや、タイムアウトを待つ `http` ステップが該当します。
+制限が残ります。Service Worker やポップアップのリクエストにはヘッダーが付きますが、exchange にはなりません。`sleep` ステップとメール待ちの間も、ブラウザのイベントは流れ続けます。止まったリクエストが、待ち時間の終わりまで待たされることはありません。ただし、ブラウザに触れずにブロックする呼び出しは、返るまで該当リクエストを止めたままにします。時間のかかる `command` フックや、タイムアウトを待つ `http` ステップが該当します。
+
+WebSocket のハンドシェイクには、足したヘッダーが付きません。ページが開くソケットも、Web Worker が開くソケットも同じです。
+ハンドシェイクに届きうる Chromium の仕組みを計測しましたが、送り先の範囲内だけにヘッダーを足せるものはありませんでした（[BE-0569](../../roadmaps/BE-0569-web-headers-websocket-handshake/BE-0569-web-headers-websocket-handshake-ja.md)）。
+コンテキスト全体へのヘッダー指定ならハンドシェイクに届きますが、ほかのすべてのオリジンにも届きます。
+ヘッダー付きでサーバーの応答を確かめたいシナリオでは、[`websocket` ステップ](scenarios.md#websocketメッセージを送って応答を待つ)でランナーから別のソケットを開きます。このステップは、自前の `headers` を送ります。ページが開くソケットには、引き続きヘッダーが付きません。
 
 #### Android アプリの言語
 
@@ -1434,6 +1440,30 @@ targets:
 | `regionOnsetArea` | 0.01 | `scroll`：移動とみなす、スクロール領域の変化割合 |
 | `regionQuietArea` | 0.01 | `scroll`：静止とみなす、スクロール領域の変化割合の上限 |
 
+<a id="cycle-settle"></a>
+
+## 繰り返し画面の静止判定（`cycleSettle`、BE-0562）
+
+`targets.<name>.cycleSettle` は、同じ状態を繰り返す画面を settled とみなす条件を決めます。対象は `wait until: settled` と `wait until: renderSettled` です（[scenarios](scenarios.md#繰り返す画面)）。キーはすべて省略できます。デフォルト値は [showcase アプリの計測結果](../../roadmaps/BE-0562-cycle-aware-settle/misc/cycle-settle/README.md)に基づきます。
+
+```yaml
+targets:
+  showcase-swiftui:
+    cycleSettle:
+      enabled: false         # a blink counts as unsettled for this app
+```
+
+| キー | デフォルト値 | 意味 |
+|---|---|---|
+| `enabled` | `true` | 繰り返す画面で `settled` と `renderSettled` が成立するか |
+| `window` | 2 | 新しい状態が現れない秒数。上限は 10 |
+| `minRecurrences` | 2 | 最後の新しい状態のあとに必要な、別の既出状態への移動回数 |
+| `maxStates` | 16 | 保持する状態の最大数。超えると数え直す |
+
+`renderSettled` では、判定の窓が `renderSettle.quietWindow` より短くなりません。さらに、最後の新しい状態のあとに `renderSettle.minSamples` 回の観測が必要です。2 つのグリッドの差が `renderSettle.onsetArea` 未満なら、同じ状態とみなします。
+
+繰り返す画面の `settled` は、タイムアウトまで待たず、約 `window` 秒で戻ります。長い待ちに依存していたステップは、要素を待つ形に書き換えます。落ち着いた画面は読み込みが終わった画面ではなく、スピナーも settled になります。
+
 ## CLI からの選択
 
 CLI（コマンドラインインターフェース）のすべてのコマンドは、`--target <name>` で 1 つのターゲットを選択し、`--config`（既定 `bajutsu.config.yaml`）で config を指定します。`--backend` はターゲットのプラットフォームを上書きせず、確認します。受け付けるのは、そのプラットフォーム、その actuator（`xcuitest` など）、`fake` のいずれかで、それ以外の値やカンマ区切りのリストは終了コード 2 で終了します（[cli](cli.md)）。ターゲットが 1 つのプラットフォームを指定するようになったので、[BE-0452](../../roadmaps/BE-0452-target-config-restructure/BE-0452-target-config-restructure-ja.md) は順序付きのフォールバックのリストを取り除きました。
@@ -1475,6 +1505,12 @@ git+https://<host>/<owner>/<repo>.git[@<ref>][#<path>]          # 一般形（�
 3. **（任意）共通のセットアップを用意する**。ログインなどをコンポーネントのファイルに切り出し、ターゲットの `hooks.setup` から `use: { component: <file> }` で呼びます。すると、各シナリオ自身のステップより前に実行されます。シナリオは `preconditions.inheritSetup: false` でこれを外せます。
 4. **`bajutsu doctor --target <name>` で検証する**。規約充足度スコアを見ます（下記）。
 5. **シナリオを配置する**。識別子はそのアプリの名前空間で書きます。
+
+どのバックエンドでも、コーディングエージェントがアプリのソースから手順 2 と手順 5 を下書きできます。
+`bajutsu skill install` は、そのための Claude Code スキルをアプリのリポジトリにコピーします。Android では、
+スキルは `android:id` の値を読みます。Compose の `testTag` を読むのは、アプリが testTag を resource id として
+公開している場合です。スキルは下書きを端末なしで検査し、足りない識別子はセレクタを推測せずに報告します。
+ターゲットが動くかどうかは、引き続き手順 4 で決まります。詳しくは [`skill install`](cli.md#skill-install) を参照してください。
 
 ## 識別子の命名規約
 

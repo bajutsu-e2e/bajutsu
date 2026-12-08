@@ -400,7 +400,8 @@ PointSelector ::=
 # ── Wait（for / until のどちらか一方）──────────────────────────────────
 Wait  ::= { for: <Selector>, timeout: number }
         | { until: <Until>,   timeout: number }
-Until ::= "screenChanged" | "settled" | "renderSettled"
+Until ::= "screenChanged" | "settled" | "renderSettled"   # 後ろの 2 つは繰り返す画面でも成立する
+                                                          # （読み込み完了を意味しない）
         | { gone: <Selector> }
         | { request: <RequestMatch> }
 

@@ -17,6 +17,7 @@ from dataclasses import asdict
 from typing import Any
 
 from bajutsu.analysis.stats import TargetMetrics, target_metrics
+from bajutsu.common.report.manifest import is_rerun
 from bajutsu.serve.helpers import list_targets
 from bajutsu.serve.operations.reads import RUN_WINDOW, run_set_manifests
 from bajutsu.serve.state import ServeState
@@ -54,7 +55,8 @@ def compare_targets(
     rows = []
     for target in declared:
         ids = _target_run_ids(state, org=org, target=target)
-        rows.append(target_metrics(target, run_set_manifests(artifacts, ids)))
+        manifests = [m for m in run_set_manifests(artifacts, ids) if not is_rerun(m)]
+        rows.append(target_metrics(target, manifests))
     return rows
 
 

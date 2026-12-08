@@ -63,6 +63,7 @@ CAPABILITIES: tuple[Capability, ...] = (
     Capability("serve", uses_claude=False),
     Capability("runner", uses_claude=False),
     Capability("bundle", uses_claude=False),
+    Capability("skill", uses_claude=False),
 )
 
 _BY_COMMAND = {c.command: c for c in CAPABILITIES}

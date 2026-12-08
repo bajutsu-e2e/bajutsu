@@ -129,6 +129,7 @@ The `bajutsu/` package (Python 3.13+, pydantic v2 / typer / anthropic / pyyaml /
 | `repl/` | The AI-free manual shell (BE-0423). `render.py` prints an element tree. `session.py` is the command set (`tree` / `find` / `tap` / `type` / `scroll` / `back` / `screenshot` / `step`, plus the `--sel` full-selector escape hatch). `tui.py` is the ncurses-style shell that an interactive terminal gets by default. `loop.py` is the plain `bajutsu>` prompt-loop fallback otherwise (BE-0429). `cli.py` is the CLI command. Its `--attach` option (BE-0455) drives the app already running on a booted Simulator without relaunching it. | [cli](cli.md#repl) |
 | `codegen/` | Scenario → native test generation: XCUITest (Swift), Playwright (TypeScript), and UI Automator (Kotlin). `cli.py` is the CLI command. | [codegen](codegen.md) |
 | `maestro/` | Maestro flow → scenario: a deterministic, all-or-nothing translator behind `run --maestro` (BE-0567). | [cli](cli.md) |
+| `scenario_author_skill/` | No code: the Claude Code skill `bajutsu skill install` copies into a project (BE-0330). `SKILL.md` is the drafting playbook. `references/` holds verbatim copies of five `docs/` pages, which a test keeps byte-identical to their source. | [cli](cli.md#skill-install) |
 | `triage/` | M4 self-heal: rule-based `HeuristicTriageAgent` and structured fixes (`renameId`/`addIndex`/`raiseTimeout`), with `--apply`/`--write`/`--rerun`. Package modules: `heuristic.py` and `cli.py`, the CLI command. | [cli](cli.md) |
 | `common/github/` | GitHub helpers. `actions`: CI (continuous integration) annotations and the job summary. `app`: the App installation token for the private-repo config source. `errors`: the shared access error. | [ci](ci.md) |
 | `common/analytics/` | Token/cost accounting, split by role (BE-0257). `usage`: process-global, in-memory, best-effort. `ledger`: the attributed, persistent AI usage/cost ledger (BE-0196). `stats`: aggregates the ledger for the serve usage dashboard (BE-0195). | [web-ui](web-ui.md#usage--the-ai-token-usage-and-cost-dashboard) |
@@ -597,6 +598,12 @@ Each red run spent about half an hour of a runner billed at 10x. BE-0361 measure
   - Phase 2 needs a `quietWindow` without a change of `quietArea`, across `minSamples` comparisons.
   - A timeout fails the step.
   - The thresholds live in `targets.<name>.renderSettle`. `audit` lists every such wait.
+- A repeating screen settles `wait until: settled` and `renderSettled` too (BE-0562). Its details:
+  - `RecurrenceTracker` (`waits/recurrence.py`) keeps the distinct states and asks whether new ones stopped arriving.
+  - The caller supplies each state, its matching rule, and its clock: grids and the device's capture time, or element trees and the runner's clock.
+  - It adds a pass and removes none. The adb driver's own settle, the transition-signal path, `scroll`, and the post-alert settle leave it out.
+  - The values live in `targets.<name>.cycleSettle`, and `audit` lists every such wait as `cycle-settle`.
+  - Settled means at rest, not loaded: a spinner settles.
 - DSL `sleep` step (BE-0451) is the one sanctioned exception to condition waits. It is a fixed pause for a wait that no condition on the screen, the tree, or the network log can observe, such as a server-side throttle or an animation that outlives `until: settled`.
   - `seconds` (strict, `0 < seconds ≤ 30`) and a non-blank `reason` are both required. The loader rejects a longer or unexplained pause and points at `wait` instead.
   - The run loop executes the step beside `wait`, through the injected `Clock`, in quarter-second slices. A cancelled run leaves promptly, and a fake-clock test advances time with no wall-clock wait. The step touches no driver and needs no capability token.

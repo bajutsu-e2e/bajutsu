@@ -67,6 +67,7 @@ from bajutsu.common.devices.browsers import BROWSER_KINDS
 from bajutsu.common.devices.runs import condition_path
 from bajutsu.common.evidence.redaction import Redactor
 from bajutsu.common.github import GitHubAccessError
+from bajutsu.common.report.manifest import is_rerun
 from bajutsu.common.run_meta.files import is_soft_deleted
 from bajutsu.common.scenario import tip_kit_entry
 from bajutsu.common.scenario.component_file import ConfigDir, MissingConfig
@@ -206,8 +207,11 @@ def resolve_run_dir(run: str, runs_root: str) -> Path:
     return p if p.is_absolute() or len(p.parts) > 1 else Path(runs_root) / run
 
 
-def read_manifests(runs_dir: Path) -> list[dict[str, object]]:
+def read_manifests(runs_dir: Path, *, include_reruns: bool = False) -> list[dict[str, object]]:
     """The parsed `manifest.json` of each run under *runs_dir*; unreadable/malformed ones are skipped.
+
+    A `run --rerun-failed` run is skipped unless *include_reruns*, so a deliberate rerun after an
+    environment repair does not read as a verdict flip (BE-0531); the run it reran stays counted.
 
     Shared by the read-only run-history readers (`audit --history`, `stats`): a run that can't be
     parsed carries no usable outcome, so dropping it here matches those tools' advisory tolerance —
@@ -222,7 +226,7 @@ def read_manifests(runs_dir: Path) -> list[dict[str, object]]:
             data = json.loads(manifest.read_text(encoding="utf-8"))
         except (OSError, UnicodeDecodeError, json.JSONDecodeError):
             continue
-        if isinstance(data, dict):
+        if isinstance(data, dict) and (include_reruns or not is_rerun(data)):
             manifests.append(data)
     return manifests
 

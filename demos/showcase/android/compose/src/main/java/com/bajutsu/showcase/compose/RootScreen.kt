@@ -73,6 +73,12 @@ fun RootScreen(model: AppModel) {
         MotionScreen()
         return
     }
+    // BE-0562: the SHOWCASE_CYCLE launch env swaps the whole five-tab UI for one repeating screen
+    // (mirroring the iOS RootView).
+    model.cycleKind?.let { kind ->
+        CycleScreen(kind)
+        return
+    }
     Scaffold(
         modifier = Modifier
             .fillMaxSize()

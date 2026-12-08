@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-developer-device-platform-lease-ja.md)
+**English** · [日本語](BE-0570-developer-device-platform-lease-ja.md)
 
-# BE-XXXX — Borrow a Developer Device Platform device through the lease command
+# BE-0570 — Borrow a Developer Device Platform device through the lease command
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-developer-device-platform-lease.md) |
+| Proposal | [BE-0570](BE-0570-developer-device-platform-lease.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0570") |
 | Topic | Device-cloud execution |
 | Related | [BE-0237](../BE-0237-firebase-device-streaming-adapter/BE-0237-firebase-device-streaming-adapter.md), [BE-0236](../BE-0236-device-cloud-provider-abstraction/BE-0236-device-cloud-provider-abstraction.md), [BE-0511](../BE-0511-worker-device-lease-broker/BE-0511-worker-device-lease-broker.md) |
 | Origin | [BE-0237](../BE-0237-firebase-device-streaming-adapter/BE-0237-firebase-device-streaming-adapter.md) |

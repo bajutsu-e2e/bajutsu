@@ -28,13 +28,17 @@ from bajutsu.common.report.ctrf import ctrf_json
 from bajutsu.common.report.format import _fmt_duration
 from bajutsu.common.report.identity_view import identity_lines
 from bajutsu.common.report.manifest import (
+    NOT_FOUND_MESSAGE,
     REDACTION_RULES_KEY,
+    RerunRecord,
     _matrix,
     _run_backend,
     junit_xml,
     manifest_dict,
     not_applicable_name,
+    not_found_name,
     run_matrix,
+    run_ok,
 )
 from bajutsu.common.report.panels import _scenario_data
 from bajutsu.common.scenario import Scenario, declared_name, dump_scenarios, scenario_dict
@@ -166,6 +170,7 @@ def html_report(
     hook_phases: Sequence[Mapping[str, Any]] = (),
     identity: Sequence[Mapping[str, object]] = (),
     annotations: Sequence[Mapping[str, Any]] = (),
+    rerun: RerunRecord | None = None,
 ) -> str:
     """A self-contained interactive HTML report (inline CSS + JS, no external assets).
 
@@ -185,9 +190,13 @@ def html_report(
     `cleanup` already are, so a reader can tell preparation and teardown from what was under test.
     `identity` is the header's per-target build line (`identity_lines`, BE-0506). `annotations`
     are the `report_annotations` rows (BE-0546): each shows in its scenario's section, and the rest
-    at run level, in a panel that stays outside every pass and fail count.
+    at run level, in a panel that stays outside every pass and fail count. `rerun` is set for a
+    `run --rerun-failed` run (BE-0531): the report names the run it reran, lists each cell it could
+    not find, and counts those and any not-applicable run as failures, as the manifest's `ok` does.
     """
     passed = sum(1 for r in results if r.ok)
+    # A rerun was asked to confirm every cell it collected, so a cell it did not run fails it.
+    unconfirmed = (len(rerun.not_found) + len(not_applicable)) if rerun is not None else 0
 
     # `definitions` / `sources` carry one entry per scenario, but a cross-browser matrix run's
     # `results` is the per-engine passes concatenated (every engine runs the same scenarios in
@@ -238,8 +247,13 @@ def html_report(
         .render(
             run_id=run_id,
             passed=passed,
-            failed=len(results) - passed,
-            overall=passed == len(results) and bool(results or not not_applicable),
+            failed=len(results) - passed + unconfirmed,
+            overall=run_ok(results, not_applicable, rerun),
+            rerun_of=rerun.of if rerun is not None else "",
+            not_found=[
+                {"name": not_found_name(record), "reason": NOT_FOUND_MESSAGE}
+                for record in (rerun.not_found if rerun is not None else ())
+            ],
             backend=_run_backend(results),
             device_count=len(devices),
             total_duration=total_duration,
@@ -292,6 +306,7 @@ def write_html_and_junit(
     source_files: list[str | None] | None = None,
     step_lines: list[list[int] | None] | None = None,
     not_applicable: Sequence[Mapping[str, str]] = (),
+    rerun: RerunRecord | None = None,
 ) -> None:
     """Write (or rewrite) report.html + junit.xml + ctrf.json under run_dir, leaving manifest.json untouched.
 
@@ -307,14 +322,21 @@ def write_html_and_junit(
     # they are, and each match is counted once.
     sink.write_json(
         "ctrf.json",
-        ctrf_json(run_id, results, provenance=provenance, not_applicable=not_applicable),
+        ctrf_json(
+            run_id, results, provenance=provenance, not_applicable=not_applicable, rerun=rerun
+        ),
     )
     # The two rendered files take the `redact.patterns` rules on every input instead (BE-0539): a
     # rule run over the markup could break the page or the XML.
     red = sink.redactor
     shown = red.mask_tree(results, RUN_DOCUMENT)
     skipped = red.mask_tree(list(not_applicable), RUN_DOCUMENT)
-    sink.write_text("junit.xml", junit_xml(shown, skipped), patterns=False)
+    shown_rerun = (
+        RerunRecord(rerun.of, tuple(red.mask_tree(list(rerun.not_found), RUN_DOCUMENT)))
+        if rerun is not None
+        else None
+    )
+    sink.write_text("junit.xml", junit_xml(shown, skipped, shown_rerun), patterns=False)
     sink.write_text(
         "report.html",
         html_report(
@@ -332,6 +354,7 @@ def write_html_and_junit(
             red.mask_tree(report_hook_phases((provenance or {}).get(HOOKS_KEY)), RUN_DOCUMENT),
             red.mask_tree(identity_lines(provenance), Scope(leaves=frozenset({"target"}))),
             red.mask_tree(report_annotations((provenance or {}).get(HOOKS_KEY)), _ANNOTATIONS),
+            shown_rerun,
         ),
         patterns=False,
     )
@@ -353,6 +376,7 @@ def write_report(
     step_lines: list[list[int] | None] | None = None,
     not_applicable: list[dict[str, str]] | None = None,
     request_headers: list[dict[str, object]] | None = None,
+    rerun: RerunRecord | None = None,
 ) -> Path:
     """Write manifest.json (the versioned render model), junit.xml, and report.html under run_dir.
 
@@ -376,6 +400,7 @@ def write_report(
             label=label,
             not_applicable=not_applicable,
             request_headers=request_headers,
+            rerun=rerun,
         )
     )
 
@@ -402,6 +427,7 @@ def write_report(
         source_files,
         step_lines,
         not_applicable or (),
+        rerun,
     )
     if sink.redactor.pattern_counts is not None:
         write_manifest()

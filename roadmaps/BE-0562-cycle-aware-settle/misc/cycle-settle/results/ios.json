@@ -1,0 +1,290 @@
+{
+  "blink": {
+    "grids": {
+      "pause0": {
+        "reads": 214,
+        "medianReadSeconds": 0.14,
+        "states": 2,
+        "lastNewStateSeconds": 0.38,
+        "longestGapBetweenNewStatesSeconds": 0.24
+      },
+      "pause0.5": {
+        "reads": 46,
+        "medianReadSeconds": 0.655,
+        "states": 2,
+        "lastNewStateSeconds": 0.8,
+        "longestGapBetweenNewStatesSeconds": 0.65
+      }
+    },
+    "trees": {
+      "pause0": {
+        "reads": 2954,
+        "medianReadSeconds": 0.01,
+        "states": 2,
+        "lastNewStateSeconds": 0.24,
+        "longestGapBetweenNewStatesSeconds": 0.23
+      },
+      "pause0.5": {
+        "reads": 59,
+        "medianReadSeconds": 0.517,
+        "states": 2,
+        "lastNewStateSeconds": 0.53,
+        "longestGapBetweenNewStatesSeconds": 0.52
+      }
+    },
+    "waits": {
+      "renderSettled-off": {
+        "ok": false,
+        "seconds": 15.08,
+        "reason": "wait timeout: renderSettled (15s): 10% of the screen still changing in (16,120)\u2013(388,216)",
+        "closedBy": null,
+        "states": 0,
+        "overflows": 0
+      },
+      "settled-off": {
+        "seconds": 0.13,
+        "closedBy": null,
+        "states": 0
+      },
+      "settled-paced-off": {
+        "seconds": 15.17,
+        "closedBy": null,
+        "states": 0
+      },
+      "renderSettled-on": {
+        "ok": true,
+        "seconds": 2.88,
+        "reason": "",
+        "closedBy": "cycle",
+        "states": 2,
+        "overflows": 0
+      },
+      "settled-on": {
+        "seconds": 0.12,
+        "closedBy": "quiet",
+        "states": 1
+      },
+      "settled-paced-on": {
+        "seconds": 3.62,
+        "closedBy": "cycle",
+        "states": 2
+      }
+    }
+  },
+  "pulse": {
+    "grids": {
+      "pause0": {
+        "reads": 202,
+        "medianReadSeconds": 0.149,
+        "states": 4,
+        "lastNewStateSeconds": 0.95,
+        "longestGapBetweenNewStatesSeconds": 0.31
+      },
+      "pause0.5": {
+        "reads": 46,
+        "medianReadSeconds": 0.656,
+        "states": 4,
+        "lastNewStateSeconds": 4.75,
+        "longestGapBetweenNewStatesSeconds": 3.28
+      }
+    },
+    "trees": {
+      "pause0": {
+        "reads": 2893,
+        "medianReadSeconds": 0.01,
+        "states": 1,
+        "lastNewStateSeconds": 0.02,
+        "longestGapBetweenNewStatesSeconds": null
+      },
+      "pause0.5": {
+        "reads": 58,
+        "medianReadSeconds": 0.518,
+        "states": 1,
+        "lastNewStateSeconds": 0.01,
+        "longestGapBetweenNewStatesSeconds": null
+      }
+    },
+    "waits": {
+      "renderSettled-off": {
+        "ok": false,
+        "seconds": 15.02,
+        "reason": "wait timeout: renderSettled (15s): 7.4% of the screen still changing in (60,120)\u2013(344,212)",
+        "closedBy": null,
+        "states": 0,
+        "overflows": 0
+      },
+      "settled-off": {
+        "seconds": 0.12,
+        "closedBy": null,
+        "states": 0
+      },
+      "settled-paced-off": {
+        "seconds": 1.22,
+        "closedBy": null,
+        "states": 0
+      },
+      "renderSettled-on": {
+        "ok": true,
+        "seconds": 3.23,
+        "reason": "",
+        "closedBy": "cycle",
+        "states": 4,
+        "overflows": 0
+      },
+      "settled-on": {
+        "seconds": 0.12,
+        "closedBy": "quiet",
+        "states": 1
+      },
+      "settled-paced-on": {
+        "seconds": 1.22,
+        "closedBy": "quiet",
+        "states": 1
+      }
+    }
+  },
+  "progress": {
+    "grids": {
+      "pause0": {
+        "reads": 209,
+        "medianReadSeconds": 0.141,
+        "states": 50,
+        "lastNewStateSeconds": 8.0,
+        "longestGapBetweenNewStatesSeconds": 0.26
+      },
+      "pause0.5": {
+        "reads": 46,
+        "medianReadSeconds": 0.657,
+        "states": 13,
+        "lastNewStateSeconds": 8.08,
+        "longestGapBetweenNewStatesSeconds": 0.67
+      }
+    },
+    "trees": {
+      "pause0": {
+        "reads": 2998,
+        "medianReadSeconds": 0.01,
+        "states": 390,
+        "lastNewStateSeconds": 7.81,
+        "longestGapBetweenNewStatesSeconds": 0.05
+      },
+      "pause0.5": {
+        "reads": 58,
+        "medianReadSeconds": 0.517,
+        "states": 17,
+        "lastNewStateSeconds": 8.28,
+        "longestGapBetweenNewStatesSeconds": 0.52
+      }
+    },
+    "waits": {
+      "renderSettled-off": {
+        "ok": true,
+        "seconds": 8.59,
+        "reason": "",
+        "closedBy": "quiet",
+        "states": 0,
+        "overflows": 0
+      },
+      "settled-off": {
+        "seconds": 7.99,
+        "closedBy": null,
+        "states": 0
+      },
+      "settled-paced-off": {
+        "seconds": 9.09,
+        "closedBy": null,
+        "states": 0
+      },
+      "renderSettled-on": {
+        "ok": true,
+        "seconds": 8.5,
+        "reason": "",
+        "closedBy": "quiet",
+        "states": 46,
+        "overflows": 2
+      },
+      "settled-on": {
+        "seconds": 7.98,
+        "closedBy": "quiet",
+        "states": 142
+      },
+      "settled-paced-on": {
+        "seconds": 9.09,
+        "closedBy": "quiet",
+        "states": 14
+      }
+    }
+  },
+  "fade": {
+    "grids": {
+      "pause0": {
+        "reads": 223,
+        "medianReadSeconds": 0.146,
+        "states": 17,
+        "lastNewStateSeconds": 6.6,
+        "longestGapBetweenNewStatesSeconds": 2.37
+      },
+      "pause0.5": {
+        "reads": 46,
+        "medianReadSeconds": 0.664,
+        "states": 10,
+        "lastNewStateSeconds": 29.99,
+        "longestGapBetweenNewStatesSeconds": 9.96
+      }
+    },
+    "trees": {
+      "pause0": {
+        "reads": 2777,
+        "medianReadSeconds": 0.011,
+        "states": 1,
+        "lastNewStateSeconds": 0.01,
+        "longestGapBetweenNewStatesSeconds": null
+      },
+      "pause0.5": {
+        "reads": 58,
+        "medianReadSeconds": 0.517,
+        "states": 1,
+        "lastNewStateSeconds": 0.01,
+        "longestGapBetweenNewStatesSeconds": null
+      }
+    },
+    "waits": {
+      "renderSettled-off": {
+        "ok": false,
+        "seconds": 15.0,
+        "reason": "wait timeout: renderSettled (15s): 7.4% of the screen still changing in (60,120)\u2013(344,212)",
+        "closedBy": null,
+        "states": 0,
+        "overflows": 0
+      },
+      "settled-off": {
+        "seconds": 0.12,
+        "closedBy": null,
+        "states": 0
+      },
+      "settled-paced-off": {
+        "seconds": 1.22,
+        "closedBy": null,
+        "states": 0
+      },
+      "renderSettled-on": {
+        "ok": true,
+        "seconds": 7.7,
+        "reason": "",
+        "closedBy": "cycle",
+        "states": 14,
+        "overflows": 0
+      },
+      "settled-on": {
+        "seconds": 0.12,
+        "closedBy": "quiet",
+        "states": 1
+      },
+      "settled-paced-on": {
+        "seconds": 1.23,
+        "closedBy": "quiet",
+        "states": 1
+      }
+    }
+  }
+}
