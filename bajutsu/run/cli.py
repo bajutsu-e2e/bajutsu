@@ -4252,7 +4252,9 @@ def run_body(
                 label=label,
                 gate=gate,
                 target_effs=effs,
-                rerun=rerun_run.record(all_scenarios, None),
+                # No matrix was planned before the refusal, so nothing can be called unformed:
+                # `self.not_found` is all this run knows.
+                rerun=rerun_run.record([], None),
             ),
             refusal,
         )

@@ -343,7 +343,7 @@ def test_a_refused_rerun_still_records_what_it_reruns(tmp_path: Path) -> None:
             {
                 "runId": "20260101-000000",
                 "target": "site",
-                "scenarios": [{"scenario": "smoke", "ok": False}],
+                "scenarios": [{"scenario": "smoke", "coordinates": "iPhone-15", "ok": False}],
             }
         ),
         encoding="utf-8",
@@ -364,3 +364,5 @@ def test_a_refused_rerun_still_records_what_it_reruns(tmp_path: Path) -> None:
     # Without `rerunOf` the history views would count this run as an ordinary one.
     assert data["rerunOf"] == "20260101-000000"
     assert data["ok"] is False
+    # No matrix was planned, so a cell with coordinates is not reported as missing from the suite.
+    assert "notFound" not in data
