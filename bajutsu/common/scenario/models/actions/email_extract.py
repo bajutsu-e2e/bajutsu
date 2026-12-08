@@ -21,7 +21,7 @@ class EmailExtract(_Model):
     var: str = Field(description="Variable that receives the value, read as `vars.<var>`.")
     body_matches: str = Field(
         alias="bodyMatches",
-        description="Regex run over the message body whose match becomes the value.",
+        description="Regex run over the message body; its first capturing group, or the whole match when it has none, becomes the value.",
     )
 
     @model_validator(mode="after")
