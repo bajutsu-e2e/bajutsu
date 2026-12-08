@@ -1,0 +1,165 @@
+# Scenario steps: app and device
+
+These steps move between screens and control the app process. They also change device state and
+answer system alerts. The last two switch the UI context to a WebView or another app. The step frame is in
+[input steps](steps-input.md). Each action links to its key table in the
+[generated step schema](../generated/scenario-steps.md).
+
+Source: `bajutsu/common/scenario/models/`, `bajutsu/common/orchestrator/actions/handlers/`,
+`bajutsu/common/backends.py`
+
+## Platform rules
+
+- A step that needs a capability the backend lacks fails preflight, before any device work. Each
+  unsupported step is named. Tokens are in [backend capabilities](../generated/capabilities.md).
+- The device-control steps need a real device environment. Without one they fail with
+  `requires a real device environment`.
+- A physical iOS device keeps only `setLocation` of the device-control family. A device-farm
+  managed Simulator also loses the clipboard steps, `background`, `foreground`, and
+  `clearKeychain`.
+- A live Appium iOS endpoint declares none of the capability tokens these steps need.
+
+## Navigation
+
+| Form | Behavior | Platforms |
+|---|---|---|
+| `back: {}` | Goes back one level: the system back key on Android, the OS back button on iOS, history on web. | All |
+| `navigate: <url>` | Loads the URL in the current page. It takes `http` or `https`, or a path under the target's `baseUrl`. | Web |
+| `openUrl: <url>` | Hands an absolute URL to the OS for the app being driven. | iOS, Android |
+| `setViewport: { width, height, timeout }` | Resizes the page, then waits until the page reports the new size. | Web |
+
+Keys: [Back](../generated/scenario-steps.md#back), [Navigate](../generated/scenario-steps.md#navigate),
+[OpenUrl](../generated/scenario-steps.md#openurl),
+[SetViewport](../generated/scenario-steps.md#setviewport).
+
+- `navigate` and `openUrl` take a plain string, not a mapping. `${...}` tokens are allowed. An
+  unresolved token or a refused scheme fails the step.
+- `navigate` refuses any scheme other than `http` and `https`.
+- `openUrl` needs a scheme, such as `myapp://orders/42`. It refuses `javascript:`, `data:`, and
+  `file:`, an empty value, and a value with a line break or tab. On iOS it needs iOS 16.4 or later,
+  which preflight cannot check.
+- `setViewport` takes integers above 0 for `width` and `height`, and `timeout` in seconds. The
+  resize lasts until the scenario ends. A target with
+  `runsOn.browser.emulate` does not support it.
+
+## App lifecycle
+
+| Form | Behavior | Platforms |
+|---|---|---|
+| `relaunch: { env?, args? }` | Stops and starts the app process, then waits until it is ready. The device is not reset. | iOS, Android, web |
+| `background: {}` | Sends the app away as the Home button does. The process keeps running. | iOS, Android |
+| `foreground: {}` | Brings the backgrounded app back without restarting it. It adds no wait. | iOS, Android |
+| `installApp: { from, keepData? }` | Installs the build of device-group member `from` on this step's device. | iOS, Android |
+| `setPrimaryTarget: { target }` | Moves the target that steps without `target` run on. | Any multi-target run |
+
+Keys: [Relaunch](../generated/scenario-steps.md#relaunch),
+[InstallApp](../generated/scenario-steps.md#installapp),
+[SetPrimaryTarget](../generated/scenario-steps.md#setprimarytarget).
+`background` and `foreground` take none.
+
+- `relaunch` re-applies the scenario's launch env and args, and `env` and `args` add to them. On
+  Android `args` is ignored. On web the step re-navigates to the base URL and ignores both.
+- `foreground` adds no wait. Follow it with a condition wait.
+- `installApp` takes the build from the config of target `from`, never from a path in the
+  scenario. `keepData` defaults to `true` and installs over the existing build. With `false`, the
+  step uninstalls the identifier first. The step launches nothing; follow it with `foreground`.
+- `setPrimaryTarget` changes routing only. Write `target` as its argument, never as the step
+  modifier. See [multi-target](multi-target.md).
+- `installApp` and `setPrimaryTarget` run only in `bajutsu run`. Elsewhere they fail. A scenario
+  with no declared targets fails them.
+- `from` names a member of the scenario's device group, which needs the `deviceGroup` capability.
+
+## Device state
+
+| Form | Behavior | Platforms |
+|---|---|---|
+| `setLocation: { lat, lon }` | Overrides the GPS location. `lat` is -90 to 90, `lon` is -180 to 180. | iOS, Android |
+| `push: { payload }` | Delivers a simulated push notification to the app. | iOS, Android |
+| `overrideStatusBar: { ... }` | Pins the status bar for stable screenshots. Only the given fields change. | iOS, Android |
+| `clearStatusBar: {}` | Restores the live status bar. | iOS, Android |
+
+Keys: [SetLocation](../generated/scenario-steps.md#setlocation),
+[Push](../generated/scenario-steps.md#push),
+[OverrideStatusBar](../generated/scenario-steps.md#overridestatusbar),
+[ClearStatusBar](../generated/scenario-steps.md#clearstatusbar).
+
+- `push` `payload` is an APNs payload and needs an `aps` object. `aps.alert` is a string or an
+  object whose `title` and `body` are strings. The payload's JSON text is at most 4096
+  characters. A YAML date such as an unquoted `2024-01-01` is not JSON and fails at load; quote
+  it. On Android the app's in-app push receiver gets the title, body, and data map.
+- `overrideStatusBar` sets any of five fields: `time`, `batteryLevel`, `batteryState`,
+  `cellularBars`, and `wifiBars`. On iOS the step fails when the Simulator rejects a value.
+- On Android, preflight rejects a value the demo mode cannot pin: `time` must be `H:MM` or
+  `HH:MM`, `batteryState` one of `charging`, `charged`, or `discharging`, `batteryLevel` 0 to 100,
+  `cellularBars` 0 to 4, and `wifiBars` 0 to 3.
+
+## Clipboard and keychain
+
+| Form | Behavior | Platforms |
+|---|---|---|
+| `setClipboard: { text }` | Seeds the device clipboard, for a later `paste`. | iOS, Android |
+| `clearClipboard: {}` | Empties the clipboard. | iOS, Android |
+| `clearKeychain: {}` | Resets the Simulator keychain: saved passwords and certificates. | iOS Simulator |
+
+Keys: [SetClipboard](../generated/scenario-steps.md#setclipboard),
+[ClearClipboard](../generated/scenario-steps.md#clearclipboard),
+[ClearKeychain](../generated/scenario-steps.md#clearkeychain).
+
+Check the clipboard with the `clipboard` assertion. See [assertions](assertions.md).
+
+## System alerts
+
+Form: `handleSystemAlert: { sel | (prompt, choice), timeout }`. Keys:
+[HandleSystemAlert](../generated/scenario-steps.md#handlesystemalert).
+
+- It waits up to `timeout` seconds for an iOS permission alert, then taps one button. It fails
+  with the wait's reason when no alert appears.
+- Name the button by `sel` or by `prompt` with `choice`. `sel` takes `label`, `labelMatches`, and
+  `index`. A SpringBoard button has no id, trait, or value.
+- `prompt` and `choice` name the intent and are set together. `prompt` is `notifications`,
+  `tracking`, `paste`, or `localNetwork`. `choice` is `grant` or `deny`.
+- The run picks the button from the scenario locale's label table. When the locale has no entry,
+  it picks by position: deny first, grant second.
+- `savePassword` is refused here. Declare it as a `systemAlert` entry of
+  [interrupts](interrupts.md).
+- Permissions a `permissions` setting can pre-answer belong in [phases](phases.md).
+- Platforms: iOS XCUITest. It needs `handleSystemAlert`. Android does not declare it.
+
+## Context steps
+
+| Form | Behavior | Platforms |
+|---|---|---|
+| `web: { within, steps }` | Runs `steps` against the DOM of a native WebView. | iOS, Android |
+| `app: { bundleId, steps }` | Activates another app, runs `steps` on its UI, then returns. | iOS, Android |
+
+Keys: [Web](../generated/scenario-steps.md#web), [App](../generated/scenario-steps.md#app).
+
+- `web.within` resolves natively to exactly one WebView host and must name an `id`. Inner steps
+  address the page's `data-testid` values as ids. After the block, steps address the native tree
+  again. A run with no WebView source fails the step; the web backend has none.
+- `press` inside a `web:` block is refused at preflight.
+- `app.bundleId` names any installed app, and is the package name on Android. It accepts `${...}`
+  tokens. Blocks nest. The runner leaves the app even when an inner step fails.
+- `app` needs the `appContext` capability.
+
+## Example
+
+```yaml
+- name: context steps
+  steps:
+    - setLocation: { lat: 35.681, lon: 139.767 }
+    - openUrl: "showcase://log"
+    - relaunch: { env: { SHOWCASE_UITEST: "1" } }
+    - handleSystemAlert: { prompt: notifications, choice: grant, timeout: 10 }
+    - web:
+        within: { id: [webview.host, webview_host] }
+        steps:
+          - tap: { id: web.greet }
+    - app:
+        bundleId: com.apple.mobilesafari
+        steps:
+          - assert:
+              - exists: { id: TabBarItemTitle }
+    - background: {}
+    - foreground: {}
+```
