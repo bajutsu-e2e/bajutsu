@@ -16,9 +16,9 @@ Related: [app-agnostic in concepts](concepts.md#6-app-agnostic-push-differences-
 scenario** (the one closer to the test wins). A template is optional. It joins the chain when a
 target names one ([below](#templates-templates-be-0471)).
 
-A target accepts ten keys. Each key groups the settings for one purpose
+A target accepts eleven keys. Each key groups the settings for one purpose
 ([BE-0452](../roadmaps/BE-0452-target-config-restructure/BE-0452-target-config-restructure.md)).
-Every target must name its `platform`. The loader fails on a key outside these ten and lists the
+Every target must name its `platform`. The loader fails on a key outside these eleven and lists the
 keys a target accepts. It never reads the flat keys of earlier releases, such as `bundleId` or
 `appPath`.
 
@@ -53,6 +53,7 @@ the whole edit.
 | `paths` | Where files live | No |
 | `ai` | Which provider backs the AI paths | No |
 | `renderSettle` | Thresholds of the rendered-screen settle signal ([below](#render-settle)) | No |
+| `cycleSettle` | When a repeating screen counts as settled ([below](#cycle-settle)) | No |
 
 `bajutsu config schema` prints the JavaScript Object Notation (JSON) Schema of this file
 ([cli](cli.md#config-schema)). Each target in the schema is a `oneOf` keyed by `platform`. An
@@ -1989,6 +1990,37 @@ targets:
 | `onsetTimeout` | 2 | Seconds the onset phase may spend, at most 10 |
 | `regionOnsetArea` | 0.01 | `scroll`: the changed fraction of the scrolled region that counts as motion |
 | `regionQuietArea` | 0.01 | `scroll`: the changed fraction of the region below which it is still |
+
+<a id="cycle-settle"></a>
+
+## Repeating-screen settle (`cycleSettle`, BE-0562)
+
+`targets.<name>.cycleSettle` decides when a screen that repeats the same states counts as settled,
+for `wait until: settled` and `wait until: renderSettled` ([scenarios](scenarios.md#a-repeating-screen)).
+Every key is optional. The defaults come from
+[measurements on the showcase app](../roadmaps/BE-0562-cycle-aware-settle/misc/cycle-settle/README.md).
+
+```yaml
+targets:
+  showcase-swiftui:
+    cycleSettle:
+      enabled: false         # a blink counts as unsettled for this app
+```
+
+| Key | Default | Meaning |
+|---|---|---|
+| `enabled` | `true` | Whether a repeating screen can settle `settled` and `renderSettled` |
+| `window` | 2 | Seconds without a new state, at most 10 |
+| `minRecurrences` | 2 | Returns to another seen state needed after the last new one |
+| `maxStates` | 16 | The largest set of states kept; outgrowing it restarts the count |
+
+Under `renderSettled`, the window is never shorter than `renderSettle.quietWindow`, and the wait
+also needs `renderSettle.minSamples` observations after the last new state. Two grids are the same
+state when they differ by less than `renderSettle.onsetArea`.
+
+A `settled` wait on a repeating screen returns after about `window` rather than spending its whole
+timeout. A step that relied on that long wait must wait for an element instead. A screen at rest is
+not a loaded screen: a spinner settles too.
 
 ## Selecting from the CLI
 
