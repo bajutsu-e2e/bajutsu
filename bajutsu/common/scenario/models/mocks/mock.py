@@ -40,9 +40,7 @@ class Mock(_Model):
     def _has_request_side_field(self) -> Self:
         # Only status/count would match nothing on web (they are dropped, leaving no criterion) but
         # every request on iOS (all request-side fields nil), so it is refused at load.
-        m = self.match
-        request_side = (m.method, m.url, m.url_matches, m.path, m.path_matches, m.body_matches)
-        if all(v is None for v in request_side):
+        if not self.match.has_request_side_criterion():
             raise ValueError(
                 "mock match requires at least one request-side field: "
                 "method/url/urlMatches/path/pathMatches/bodyMatches "
