@@ -9,6 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0330") |
+| 実装 PR | [#2833](https://github.com/bajutsu-e2e/bajutsu/pull/2833) |
 | トピック | オーサリング体験 |
 <!-- /BE-METADATA -->
 
@@ -137,7 +138,7 @@
 
 ログ：
 
-- PRNUM — 5 つの作業単位すべて。手順書と `docs/` の 5 ページの逐語コピーを持つ
+- [#2833](https://github.com/bajutsu-e2e/bajutsu/pull/2833) — 5 つの作業単位すべて。手順書と `docs/` の 5 ページの逐語コピーを持つ
   `bajutsu/scenario_author_skill/` を追加し、コピーが元のページから乖離すると `make check` が失敗する
   テストを加えました。Claude-free の `bajutsu skill install` を追加し、目印のファイルで前回のインストールを
   その場で更新できるようにしました。`--environment-only` は起動済みの端末がないと失敗するため、端末不要の

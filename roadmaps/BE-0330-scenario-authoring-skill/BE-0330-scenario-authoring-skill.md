@@ -9,6 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0330") |
+| Implementing PR | [#2833](https://github.com/bajutsu-e2e/bajutsu/pull/2833) |
 | Topic | Authoring experience |
 <!-- /BE-METADATA -->
 
@@ -137,7 +138,7 @@ The report of the skill states that the draft is ready once all four tools pass,
 
 Log:
 
-- PRNUM — all five units. Added the skill package with its playbook and five verbatim docs pages.
+- [#2833](https://github.com/bajutsu-e2e/bajutsu/pull/2833) — all five units. Added the skill package with its playbook and five verbatim docs pages.
   The gate now fails when a copy drifts from its page. Added the Claude-free install command, whose
   marker file lets a re-run refresh a prior install. The environment gate needs a booted
   device. The fourth check thus got its own mode in `doctor` that needs none. Documented the command in
