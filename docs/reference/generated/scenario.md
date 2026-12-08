@@ -12,27 +12,27 @@ One scenario.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `name` | string | ✅ |  |  |
-| `description` | string |  |  |  |
-| `from` | string |  |  |  |
-| `tags` | list of string |  |  |  |
-| `targets` | list of string or list of string |  |  |  |
-| `primaryTarget` | string |  |  |  |
-| `installs` | list of string |  |  |  |
-| `permissions` | map of string to string |  |  |  |
-| `interrupts` | list of [Interrupt](#interrupt) or [SystemAlertInterrupt](#systemalertinterrupt) or [TipKitInterrupt](#tipkitinterrupt) |  |  |  |
-| `data` | list of map of string to string |  |  |  |
-| `dataFile` | string |  |  |  |
-| `preconditions` | [Preconditions](#preconditions) |  |  |  |
-| `setup` | list of [Step](scenario-steps.md#step) |  |  |  |
-| `steps` | list of [Step](scenario-steps.md#step) | ✅ |  |  |
-| `expect` | list of [Assertion](scenario-assertions.md#assertion) |  |  |  |
-| `cleanup` | list of [CleanupRule](#cleanuprule) |  |  |  |
-| `hooks` | [ScenarioHooks](#scenariohooks) |  |  |  |
-| `capturePolicy` | list of [CaptureRule](#capturerule) |  |  |  |
-| `network` | [Network](#network) |  |  |  |
-| `mocks` | list of [Mock](scenario-steps.md#mock) |  |  |  |
-| `redact` | [Redact](#redact) |  |  |  |
+| `name` | string | ✅ |  | Name that identifies the scenario in reports and listings. |
+| `description` | string |  |  | Free-text note on what the scenario covers, shown in listings. |
+| `from` | string |  |  | The natural-language goal `record` authored this scenario from; `run` never reads it. |
+| `tags` | list of string |  |  | Labels that include or exclude scenarios in a run and that hook conditions can test. |
+| `targets` | list of string or list of string |  |  | Names of the `targets.<name>` config units this scenario drives, launched before the first step; an element may be a list of names that share one device. |
+| `primaryTarget` | string |  |  | The target a step or top-level `expect` entry runs against when it omits `target` under several declared targets. |
+| `installs` | list of string |  |  | Members of a device group, besides the primary, that install and launch before the first step. |
+| `permissions` | map of string to string |  |  | OS permissions granted or revoked before the app starts, keyed by service (`grant` or `revoke`). |
+| `interrupts` | list of [Interrupt](#interrupt) or [SystemAlertInterrupt](#systemalertinterrupt) or [TipKitInterrupt](#tipkitinterrupt) |  |  | Screens, system prompts, and the TipKit popover the run clears on its own when they appear mid-scenario, layered over the target's `hooks.interrupts`. |
+| `data` | list of map of string to string |  |  | Rows of values that expand the scenario into one run per row, substituted as `${row.<column>}`; exclusive with `dataFile`. |
+| `dataFile` | string |  |  | Path to a CSV file whose rows expand the scenario into one run per row; exclusive with `data`. |
+| `preconditions` | [Preconditions](#preconditions) |  |  | Environment setup for this scenario: overrides of the target's launch and install fields, and device state. |
+| `setup` | list of [Step](scenario-steps.md#step) |  |  | Steps that run as their own phase before `steps`; a failure aborts the scenario before `steps` runs. |
+| `steps` | list of [Step](scenario-steps.md#step) | ✅ |  | The steps the scenario runs, in order. |
+| `expect` | list of [Assertion](scenario-assertions.md#assertion) |  |  | Assertions checked after the steps; the scenario passes only when all hold. |
+| `cleanup` | list of [CleanupRule](#cleanuprule) |  |  | Rules that run after `steps` and `expect` on every path out of them, each keyed to the scenario's own outcome. |
+| `hooks` | [ScenarioHooks](#scenariohooks) |  |  | External commands that run around this scenario, outside the app session. |
+| `capturePolicy` | list of [CaptureRule](#capturerule) |  |  | Rules that capture extra evidence when a trigger fires during a step. |
+| `network` | [Network](#network) |  |  | Network evidence settings for this scenario. |
+| `mocks` | list of [Mock](scenario-steps.md#mock) |  |  | Deterministic network stubs the app under test calls instead of the real service. |
+| `redact` | [Redact](#redact) |  |  | Redaction settings declared by the scenario; `patterns` is accepted in config only. |
 
 ## Interrupt
 
@@ -77,9 +77,9 @@ Per-test environment setup: the target's `subject` overridden, and the device st
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `subject` | [PreconditionsApp](#preconditionsapp) |  |  |  |
-| `device` | [PreconditionsDevice](#preconditionsdevice) |  |  |  |
-| `inheritSetup` | boolean |  | `true` |  |
+| `subject` | [PreconditionsApp](#preconditionsapp) |  |  | The scenario's override of the target's launch and install fields. |
+| `device` | [PreconditionsDevice](#preconditionsdevice) |  |  | Device state keyed by destination. |
+| `inheritSetup` | boolean |  | `true` | When false, skips the `hooks.setup` of every target the scenario declares; their cleanup still runs. |
 
 ## CleanupRule
 
@@ -101,9 +101,9 @@ One `cleanup` entry: the teardown ``steps`` to run for one scenario outcome.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `beforeScenario` | list of [HookCommand](#hookcommand) |  |  |  |
-| `afterScenario` | list of [HookCommand](#hookcommand) |  |  |  |
-| `use` | list of [HookUse](#hookuse) |  |  |  |
+| `beforeScenario` | list of [HookCommand](#hookcommand) |  |  | Commands that run before this scenario, nested inside the target's own `beforeScenario` hooks. |
+| `afterScenario` | list of [HookCommand](#hookcommand) |  |  | Commands that run after this scenario, nested inside the target's own `afterScenario` hooks. |
+| `use` | list of [HookUse](#hookuse) |  |  | `hooks` components this scenario applies; the loader expands them into the lists above and the scenario's `setup` / `cleanup`. |
 
 ## CaptureRule
 
@@ -151,9 +151,9 @@ Redaction config — element `labels`, network `headers`, and JSON `fields` to s
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `reinstall` | `"overwrite"` or `"clean"` or `"erase"` |  |  |  |
-| `launch` | [PreconditionsLaunch](#preconditionslaunch) |  |  |  |
-| `context` | [WebContext](#webcontext) |  |  |  |
+| `reinstall` | `"overwrite"` or `"clean"` or `"erase"` |  |  | How much state is wiped before launch: `overwrite` keeps the data container, `clean` uninstalls first, `erase` wipes the device; unset inherits the target's. |
+| `launch` | [PreconditionsLaunch](#preconditionslaunch) |  |  | What the scenario adds to the target's launch. |
+| `context` | [WebContext](#webcontext) |  |  | Web browser context cookies and storage state merged over the target's; an explicit `null` drops the target's block. |
 
 ## PreconditionsDevice
 
@@ -163,8 +163,8 @@ Redaction config — element `labels`, network `headers`, and JSON `fields` to s
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `ios` | [PreconditionsIosDevice](#preconditionsiosdevice) |  |  |  |
-| `android` | [PreconditionsAndroidDevice](#preconditionsandroiddevice) |  |  |  |
+| `ios` | [PreconditionsIosDevice](#preconditionsiosdevice) |  |  | iOS device state applied over the target's. |
+| `android` | [PreconditionsAndroidDevice](#preconditionsandroiddevice) |  |  | Android device state applied over the target's. |
 
 ## HookCommand
 
@@ -242,9 +242,9 @@ One user-defined masking rule: text matching `regex` is overwritten with `replac
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `env` | map of string to string |  |  |  |
-| `args` | list of string |  |  |  |
-| `deeplink` | string |  |  |  |
+| `env` | map of string to string |  |  | Environment variables added to the target's launch environment; a key set here wins over the target's. |
+| `args` | list of string |  |  | Launch arguments the scenario adds to the target's. |
+| `deeplink` | string |  |  | URL the app is opened with at launch. |
 
 ## WebContext
 
@@ -266,8 +266,8 @@ One user-defined masking rule: text matching `regex` is overwritten with `replac
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `locale` | string |  |  |  |
-| `seedPhotos` | list of string |  |  |  |
+| `locale` | string |  |  | App and Simulator language; a value that differs from the target's forces a cold respawn. |
+| `seedPhotos` | list of string |  |  | Images seeded into the photo library on the erase path, resolved relative to the scenario file; unset keeps the target's list. |
 
 ## PreconditionsAndroidDevice
 
@@ -277,8 +277,8 @@ One user-defined masking rule: text matching `regex` is overwritten with `replac
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `locale` | string |  |  |  |
-| `seedPhotos` | list of string |  |  |  |
+| `locale` | string |  |  | Per-app language; it reaches the app only, not system dialogs. |
+| `seedPhotos` | list of string |  |  | Images seeded into the device's shared storage before launch, resolved relative to the scenario file; unset keeps the target's list and `[]` seeds nothing. |
 
 ## WebCookie
 
