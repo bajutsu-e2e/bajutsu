@@ -2060,7 +2060,7 @@ def _apply_touch_markers(
     the channel rides the network collector and the app-side poll loop BajutsuKit runs only there,
     never under `fake` (nothing polls its collector) or a backend with no such collector at all. It
     takes a scenario rather than a run-level bool because the actuator itself is chosen per scenario
-    once `--backend` resolves to more than one candidate (BE-0240, `select_actuator_for_scenario`):
+    once the resolved backends hold more than one candidate (BE-0240, `select_actuator_for_scenario`):
     a run-level answer would arm the channel on a scenario that escalated to a backend whose
     collector deliberately carries none, failing it on a wait no app there will ever answer. The
     caller's own answer has to stay run-aware as well as per-scenario, since the collectors
@@ -2132,7 +2132,8 @@ def _apply_touch_markers(
     needs_channel = [s for s in wants_markers if id(s) not in declines_channel]
     armed = {id(s) for s in needs_channel if channel_available(s)}
     # Both partitions can be non-empty in one run: availability follows the actuator each scenario
-    # resolved to, so a `--backend ios,web` run can arm one scenario and skip the next.
+    # resolved to, so a target whose platform resolves to more than one actuator can arm one scenario and skip
+    # the next.
     channel_less = {id(s) for s in needs_channel if id(s) not in armed}
     # `setdefault` below never overrides a key a scenario already set, so a scenario (or target)
     # that pinned `BAJUTSU_TOUCH_MARKERS: "1"` keeps drawing markers regardless of what this
@@ -2412,15 +2413,14 @@ def _channel_available_for(
     command. That last one is why this selector, rather than the collector's shape, is what keeps
     the channel to `xcuitest` (`_hides_touch_markers`, `orchestrator/loop.py`).
 
-    Both selectors have to answer `xcuitest`, because a multi-candidate `--backend` can disagree
-    with itself in either direction and only one of the two answers provisions a collector.
+    Both selectors have to answer `xcuitest`, because a run whose resolved backends hold more than one
+    candidate can disagree with itself in either direction and only one of the two answers provisions a collector.
     `select_actuator_for_scenario` is the per-scenario one the run loop resolves each actuator with
     (BE-0240), given the requested `backends` rather than the run-level first choice, so a scenario
     escalating *away* from `xcuitest` is not armed for an acknowledgement its collector will never
     send. `select_actuator` is the run-level one `runner/pool.py` pre-starts the collectors from
     (`if network and not pool_env.observes_network_via_driver()`): a scenario escalating *toward*
-    `xcuitest` under a run whose first choice observes network through the driver — `--backend
-    web,ios` — leases a `None` collector out of that never-filled dict, so arming it there would
+    `xcuitest` under a run whose first choice observes network through the driver leases a `None` collector out of that never-filled dict, so arming it there would
     fail the scenario on a channel that structurally cannot exist. The conjunct is deliberately
     stricter than that one condition: requiring `xcuitest` at both levels keeps this predicate from
     having to track a provisioning decision made in another module from another actuator.
