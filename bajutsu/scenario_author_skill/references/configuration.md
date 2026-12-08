@@ -685,10 +685,13 @@ name, ignoring case. The scenario's entry wins. A `scope` governs the headers wr
 level alone. A scenario thus cannot widen where an inherited header travels. The value
 `context: null` drops the whole block, Cookies included.
 
-The group works on `chromium`, `chrome`, and `edge`, because it uses the Chrome DevTools Protocol.
-A run on `firefox` or `webkit` fails before the browser starts and names the field and the browser.
-We measured the group on headless and headed Chromium and on an installed Chrome. We have not
-measured Edge yet.
+The group works on `chromium`, `chrome`, `edge`, and `firefox`. Chromium-based browsers use the Chrome
+DevTools Protocol. Firefox uses a WebDriver BiDi connection that the driver opens on a local debugging
+port ([BE-0568](../roadmaps/BE-0568-web-headers-firefox-webkit/BE-0568-web-headers-firefox-webkit.md)).
+A run on `webkit` fails before the browser starts and names the field and the browser. WebKit has no
+request interception that keeps the scope, and a local proxy there would need the browser to ignore
+certificate errors. We measured the group on headless and headed Chromium, on an installed Chrome,
+and on headless Firefox. We have not measured Edge yet.
 
 The run records each injected header name and its scope in `manifest.json`. The key is
 `requestHeaders`, and a value never appears. Each `network.json` exchange lists the added names under
@@ -696,11 +699,19 @@ The run records each injected header name and its scope in `manifest.json`. The 
 value that reads a `${hooks.*}` output, as if the command entry set `mask: true`.
 
 Some limits remain. A request from a Service Worker or a popup gets the header but never becomes
-an exchange. The WebSocket handshake carries no injected header. A `sleep` step and the email wait
-keep the browser's events flowing. A paused request thus never waits for the pause to end. Any
+an exchange. A `sleep` step and the email wait keep the browser's events flowing. A paused request thus never waits for the pause to end. Any
 other call that blocks without touching the browser still holds a matching request until it
 returns. A slow `command` hook is one example, and an `http` step waiting on its timeout is
 another.
+
+A WebSocket handshake carries no injected header, whether the page or a Web Worker opens the socket.
+We measured the Chromium mechanisms that could reach the handshake. None adds a header inside the
+scope alone ([BE-0569](../roadmaps/BE-0569-web-headers-websocket-handshake/BE-0569-web-headers-websocket-handshake.md)).
+A context-wide header would reach the handshake, but it would also reach every other origin. A
+scenario can still check how the server answers a header. The `websocket` step opens a separate
+socket from the runner and sends its own `headers`
+([`websocket`](scenarios.md#websocket-send-messages-and-wait-for-a-reply)). The page's socket
+still carries no injected header.
 
 #### Android app locale (`runsOn.android.locale`, BE-0478)
 
