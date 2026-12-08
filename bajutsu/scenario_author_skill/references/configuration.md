@@ -2088,6 +2088,12 @@ To add a new app, add **app-side preparation and one config entry**. The tool it
 4. **Verify with `bajutsu doctor --target <name>`** — look at the convention score (below).
 5. **Place scenarios** — write identifiers in the app's namespace.
 
+On any backend, a coding agent can draft steps 2 and 5 from the app's source. The
+`bajutsu skill install` command copies a Claude Code skill into the app's repository. On
+Android the skill reads the value of each `android:id` attribute. The skill also reads each Compose
+test tag when the app exposes tags as resource ids. The skill checks each draft without a device.
+The skill reports every missing identifier instead of guessing a selector. Step 4 still decides whether the target runs. See [`skill install`](cli.md#skill-install).
+
 ## Identifier naming convention
 
 `accessibilityIdentifier` is **dot-separated `<namespace>.<element>`**. All lowercase, each segment

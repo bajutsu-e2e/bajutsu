@@ -140,6 +140,25 @@ make -C demos/web record GOAL="Get started, then increment the counter three tim
 キーもブラウザもない場合は、オフラインの双子が同じ record ループを決定的に再現します
 （`make -C demos/web record-offline`）。オーサリングループの仕組みは [recording](../recording.md) にあります。
 
+### Claude Code でソースから下書きする
+
+`record` は動いているアプリを必要とします。アプリを動かす前なら、コーディングエージェントにアプリの
+ソースから下書きさせる方法があります。Bajutsu はそのための Claude Code スキルを同梱しています。
+Claude Code は Anthropic のコーディングエージェントで、リポジトリの中で動きます。まず、アプリの
+リポジトリにスキルをコピーします。
+
+```bash
+bajutsu skill install   # .claude/skills/bajutsu-scenario-author/ に書く
+```
+
+次に、そのリポジトリの Claude Code に、アプリの Bajutsu シナリオの下書きを頼みます。スキルはアプリの
+ソースから `data-testid` を読み取ります。`targets.<name>` のエントリとシナリオは、
+読み取った識別子だけで書きます。識別子を持たない要素がゴールに必要なときは、壊れやすいセレクタで
+推測せず、追加すべき `data-testid` を報告します。書き終えたら、端末不要の 4 つのコマンド（`lint`、`audit`、
+`trace --explain`、`doctor --capabilities-only`）で下書きを検査します。検査を通った下書きは
+「形式として正しい」段階で、まだ合格ではありません。合否は、アプリに対する `bajutsu doctor` と最初の
+`bajutsu run` で決まります。コマンドのオプションは [`skill install`](../cli.md#skill-install) にあります。
+
 ## 自分の web アプリをオンボーディングする
 
 新しい `targets.<name>` エントリ（`platform: web`）の `subject.url` を自分のアプリの URL に向け、要素に安定した `data-testid` id を

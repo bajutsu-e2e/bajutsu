@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0330](BE-0330-scenario-authoring-skill.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0330") |
 | Topic | Authoring experience |
 <!-- /BE-METADATA -->
@@ -122,14 +122,22 @@ The report of the skill states that the draft is ready once all four tools pass,
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] **Package layout** — `bajutsu/scenario_author_skill/` with `SKILL.md` and `references/`. The
+- [x] **Package layout** — `bajutsu/scenario_author_skill/` with `SKILL.md` and `references/`. The
   drift check against `docs/` wires into `make check`.
-- [ ] **`bajutsu skill install`** — the new CLI command, wheel packaging, `--dest` / `--force`.
-- [ ] **Playbook** — backend identification. Per-backend identifier lookup. Source-grounded
+- [x] **`bajutsu skill install`** — the new CLI command, wheel packaging, `--dest` / `--force`.
+- [x] **Playbook** — backend identification. Per-backend identifier lookup. Source-grounded
   drafting. The missing-identifier gap report.
-- [ ] **Self-validation loop** — `lint` → `audit` → `trace --explain` → `doctor --scenario
+- [x] **Self-validation loop** — `lint` → `audit` → `trace --explain` → `doctor --scenario
   --environment-only`. Wired into the playbook, with the redraft-on-Fragile rule.
-- [ ] **Documentation** — `getting-started` subsections, `cli.md`, `ai-boundary.md`.
+- [x] **Documentation** — `getting-started` subsections, `cli.md`, `ai-boundary.md`.
+
+Log:
+
+- PRNUM — all five units. Added the skill package with its playbook and five verbatim docs pages.
+  The gate now fails when a copy drifts from its page. Added the Claude-free install command, whose
+  marker file lets a re-run refresh a prior install. The environment gate needs a booted
+  device. The fourth check thus got its own mode in `doctor` that needs none. Documented the command in
+  both languages.
 
 ## References
 

@@ -313,7 +313,7 @@ adb -s <serial> logcat -d -s BajutsuResidentServer:D | uv run python scripts/res
 **実行可能ゲート**と、現在画面の **規約充足度スコア**（AI 非依存。[configuration](configuration.md#doctor規約充足度スコア)）。
 
 ```bash
-bajutsu doctor --target <name> [--udid booted] [--backend ...] [--config ...] [--scenario <file.yaml>] [--environment-only] [--worker-config <worker.yaml>]
+bajutsu doctor --target <name> [--udid booted] [--backend ...] [--config ...] [--scenario <file.yaml>] [--environment-only | --capabilities-only] [--worker-config <worker.yaml>]
 ```
 
 - まず env ゲート（`preflight.py`）: actuator が必要とする CLI（XCUITest なら `xcrun` / `xcodebuild`）
@@ -323,6 +323,12 @@ bajutsu doctor --target <name> [--udid booted] [--backend ...] [--config ...] [-
   をスキップします。実機に対して環境ゲートだけを検証したい CI レーン（BE-0304）は、これでプローブ固有の
   失敗要因（ランナー自体の起動の不安定さを含む）を避けられます。
 - `--scenario <file.yaml>` は端末不要の **capability プリフライト**（BE-0024）を実行します。画面プローブの前に、選択したバックエンドが実行できない構文をシナリオが使っていないかを検査し、非対応があれば**終了 1** とします。
+- `--capabilities-only`（`--scenario` と併用）は、この capability プリフライトの直後で止まる
+  （[BE-0330](../../roadmaps/BE-0330-scenario-authoring-skill/BE-0330-scenario-authoring-skill-ja.md)）。
+  端末を取得せず、env ゲートも通らない。シナリオが使う構文をバックエンドがすべて実行できれば終了 0、
+  できなければ終了 1 になる。端末の起動前に書いたシナリオは、このモードで判定する。環境だけを見るモードは
+  端末がないことで失敗するからである。config ゲートは先に実行するので、ターゲットの誤りは終了 2 になる。
+  このフラグにはシナリオのファイルが必要で、環境だけを見るモードとは併用できない
 - `--worker-config` は [`run`](#run) と同じ worker 能力ファイルを受け付けます。`appium` のファイルを
   渡すと、グリッドの platform のターゲットに対する画面プローブはグリッドで動きます。
 - 端末の条件があるとき、`runs:` セクションに条件が作る実行を列挙します。条件とは、iOS の `kind`、`family`、
@@ -1305,6 +1311,32 @@ bajutsu config schema > bajutsu.config.schema.json
 スキーマは、`defaults` を重ねる前の、書かれたままのターゲットを検査します。そのため、デフォルトが
 補いうるグループはスキーマ上で省略可能です。`{ platform: ios }` のようなターゲットはスキーマを通りますが、
 `subject.id` を補うデフォルトがなければ、読み込みの段階で拒否されます。
+
+## `skill install`
+
+Bajutsu のシナリオ執筆スキルを、Claude Code が使えるようにプロジェクトへコピーします
+（[BE-0330](../../roadmaps/BE-0330-scenario-authoring-skill/BE-0330-scenario-authoring-skill-ja.md)）。
+スキルは、プロジェクト自身のソースから `targets.<name>` のエントリと最初のシナリオを下書きします。
+コマンド自体はファイルをコピーするだけで、モデルを呼びません。
+
+```bash
+bajutsu skill install [--dest .claude/skills/bajutsu-scenario-author] [--force]
+```
+
+- コピー元はインストール済みの `bajutsu` パッケージなので、コピーはプロジェクトが使うバージョンと一致する。
+  スキルの中身は、手順書 `SKILL.md` と、5 つのページの逐語コピーである。ページは [scenarios](scenarios.md)、
+  [DSL 文法](dsl-grammar.md)、[configuration](configuration.md)、[selectors](selectors.md)、
+  [用語集](glossary.md) の 5 つ
+- `--dest` はスキルのディレクトリを指定する。デフォルトは作業ディレクトリ配下の
+  `.claude/skills/bajutsu-scenario-author`
+- インストールのたびに、ディレクトリへ `.bajutsu-skill-install` という目印を残す。目印のあるディレクトリは
+  次のインストールで置き換えるので、`bajutsu` を更新したあとに再実行するとスキルも新しくなる
+- それ以外の既存のパスがあると、そのパスに手を触れず**終了 1** になる。`--force` を付けると置き換える
+
+スキルは、下書きの完成を報告する前に、読み取り専用の 4 つのコマンドで下書きを検査します。4 つとは
+`lint`、`audit`、`trace --explain`、`doctor --scenario --capabilities-only` です。4 つとも、端末と
+モデルのどちらも必要としません。スキルの判定は「形式として正しい」までです。合否を決めるのは、動いているアプリに対する
+`doctor` のプローブか `run` です。
 
 ## `runner`
 

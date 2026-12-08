@@ -7,7 +7,7 @@
 |---|---|
 | 提案 | [BE-0330](BE-0330-scenario-authoring-skill-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0330") |
 | トピック | オーサリング体験 |
 <!-- /BE-METADATA -->
@@ -122,14 +122,22 @@
 > 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
 > ともに記録します。
 
-- [ ] **パッケージの構成** — `bajutsu/scenario_author_skill/` への `SKILL.md` と `references/` の配置。
+- [x] **パッケージの構成** — `bajutsu/scenario_author_skill/` への `SKILL.md` と `references/` の配置。
   `docs/` との乖離チェックの `make check` への組み込み。
-- [ ] **`bajutsu skill install`** — 新しい CLI コマンド、wheel パッケージング、`--dest` / `--force`。
-- [ ] **手順書** — バックエンドの特定、バックエンドごとの識別子の見つけ方、ソースコード接地のドラフト
+- [x] **`bajutsu skill install`** — 新しい CLI コマンド、wheel パッケージング、`--dest` / `--force`。
+- [x] **手順書** — バックエンドの特定、バックエンドごとの識別子の見つけ方、ソースコード接地のドラフト
   作成、識別子不足の報告。
-- [ ] **自己検証ループ** — `lint` → `audit` → `trace --explain` → `doctor --scenario
+- [x] **自己検証ループ** — `lint` → `audit` → `trace --explain` → `doctor --scenario
   --environment-only` の手順書への組み込み。Fragile 時の書き直しルール付き。
-- [ ] **ドキュメント** — getting-started の小節、`cli.md`、`ai-boundary.md`。
+- [x] **ドキュメント** — getting-started の小節、`cli.md`、`ai-boundary.md`。
+
+ログ：
+
+- PRNUM — 5 つの作業単位すべて。手順書と `docs/` の 5 ページの逐語コピーを持つ
+  `bajutsu/scenario_author_skill/` を追加し、コピーが元のページから乖離すると `make check` が失敗する
+  テストを加えました。Claude-free の `bajutsu skill install` を追加し、目印のファイルで前回のインストールを
+  その場で更新できるようにしました。`--environment-only` は起動済みの端末がないと失敗するため、端末不要の
+  4 つ目の検査として `doctor --scenario --capabilities-only` を追加しました。コマンドは両言語で文書化しました。
 
 ## 参考
 

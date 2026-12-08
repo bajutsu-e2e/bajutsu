@@ -224,6 +224,31 @@ Claude can explore the showcase app toward a goal and write the scenario for you
 uv run bajutsu record --target showcase-swiftui --goal "log in and increment the counter to 3" --config demos/showcase/showcase.config.yaml   # writes into the app's scenarios dir
 ```
 
+#### Draft from source with Claude Code
+
+`record` needs a running app. Before the app runs at all, a coding agent can draft from the app's
+source instead. Bajutsu ships a Claude Code skill for that work. Claude Code is Anthropic's coding
+agent, which runs inside your repository. Copy the skill into your app's repository:
+
+```bash
+uv run bajutsu skill install   # writes .claude/skills/bajutsu-scenario-author/
+```
+
+Then ask Claude Code, in that repository, to draft Bajutsu scenarios for the app. The skill reads
+each `accessibilityIdentifier` value in the Swift source.
+The skill drafts the target entry and the scenarios from those identifiers alone.
+A goal may need an element with no identifier. The skill then reports the identifier to add,
+rather than guessing a fragile selector. The skill then checks the draft with four device-free commands:
+
+1. `lint`
+2. `audit`
+3. `trace --explain`
+4. `doctor --capabilities-only`
+
+A draft that passes is well-formed, not yet passing. A `bajutsu doctor` probe and a first
+`bajutsu run` against the app decide that. The [`skill install`](../cli.md#skill-install) reference
+covers the command's options.
+
 ### Emit a native XCUITest
 
 `codegen` turns a scenario into a native XCUITest source file:
