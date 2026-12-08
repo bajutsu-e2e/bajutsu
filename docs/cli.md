@@ -411,7 +411,7 @@ A **runnability gate** plus the **convention score** for the current screen (AI-
 [configuration](configuration.md#doctor-the-convention-score)).
 
 ```bash
-bajutsu doctor --target <name> [--udid booted] [--backend ...] [--config ...] [--scenario <file.yaml>] [--environment-only] [--worker-config <worker.yaml>]
+bajutsu doctor --target <name> [--udid booted] [--backend ...] [--config ...] [--scenario <file.yaml>] [--environment-only | --capabilities-only] [--worker-config <worker.yaml>]
 ```
 
 - `doctor` first runs the environment gate (`preflight.py`). The gate checks the required CLIs for the
@@ -425,6 +425,13 @@ bajutsu doctor --target <name> [--udid booted] [--backend ...] [--config ...] [-
 - `--scenario <file.yaml>` runs a device-free **capability preflight** (BE-0024): before the screen
   probe, it checks whether the scenario uses constructs the chosen backend can't perform and **exits
   1** if any are unsupported.
+- `--capabilities-only` (with `--scenario`) stops right after that capability preflight
+  ([BE-0330](../roadmaps/BE-0330-scenario-authoring-skill/BE-0330-scenario-authoring-skill.md)).
+  The mode acquires no device and skips the environment gate. It exits 0 when the backend supports
+  every construct the scenario uses, and 1 when it does not. A scenario drafted before anyone boots a
+  device gets its verdict this way. The environment gate would stop on the missing device instead.
+  The config gate still runs first, so a target error exits 2. The flag needs a scenario file. The
+  flag cannot combine with `--environment-only` either.
 - `--worker-config` takes the same worker capability file as [`run`](#run). An `appium` file sends
   the screen probe of a target on the grid's platform to the grid.
 - A device condition adds a `runs:` section. The conditions are `kind`, `family`, `model`, and `os`
@@ -1726,6 +1733,40 @@ default leaves out.
 The schema checks a target as written, before `defaults` merges into it. A default may supply
 any group, so every group is optional in the schema. A target that names its `platform` alone
 passes the schema. The loader still refuses that target when no default supplies `subject.id`.
+
+## `skill install`
+
+Copies Bajutsu's scenario-authoring skill into a project, for Claude Code to use
+([BE-0330](../roadmaps/BE-0330-scenario-authoring-skill/BE-0330-scenario-authoring-skill.md)).
+The skill drafts a `targets.<name>` entry and the first scenarios from the project's own source. The
+command itself copies files and calls no model.
+
+```bash
+bajutsu skill install [--dest .claude/skills/bajutsu-scenario-author] [--force]
+```
+
+- The source is the installed `bajutsu` package, so the copy matches the version the project runs.
+  The skill holds a playbook, `SKILL.md`, and verbatim copies of five pages: [scenarios](scenarios.md),
+  [DSL grammar](dsl-grammar.md), [configuration](configuration.md), [selectors](selectors.md), and
+  the [glossary](glossary.md).
+- `--dest` names the skill directory. The default is `.claude/skills/bajutsu-scenario-author`
+  under the working directory.
+- Each install leaves a marker file, `.bajutsu-skill-install`, in the directory. A later install
+  replaces a directory that carries the marker. A re-run after an upgrade of `bajutsu` thus
+  refreshes the skill.
+- Any other existing path makes the command **exit 1** and stay untouched. `--force` replaces that
+  path anyway.
+
+The skill checks every draft with four commands before it reports the draft ready. None of the four
+changes a file:
+
+1. `lint`
+2. `audit`
+3. `trace --explain`
+4. `doctor --scenario --capabilities-only`
+
+None of the four needs a device or a model. The skill's verdict stops at "well-formed". A `doctor` probe or a `run` against
+the running app stays the step that decides pass or fail.
 
 ## `runner`
 

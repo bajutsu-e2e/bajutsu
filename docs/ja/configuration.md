@@ -1481,6 +1481,12 @@ git+https://<host>/<owner>/<repo>.git[@<ref>][#<path>]          # 一般形（�
 4. **`bajutsu doctor --target <name>` で検証する**。規約充足度スコアを見ます（下記）。
 5. **シナリオを配置する**。識別子はそのアプリの名前空間で書きます。
 
+どのバックエンドでも、コーディングエージェントがアプリのソースから手順 2 と手順 5 を下書きできます。
+`bajutsu skill install` は、そのための Claude Code スキルをアプリのリポジトリにコピーします。Android では、
+スキルは `android:id` の値を読みます。Compose の `testTag` を読むのは、アプリが testTag を resource id として
+公開している場合です。スキルは下書きを端末なしで検査し、足りない識別子はセレクタを推測せずに報告します。
+ターゲットが動くかどうかは、引き続き手順 4 で決まります。詳しくは [`skill install`](cli.md#skill-install) を参照してください。
+
 ## 識別子の命名規約
 
 `accessibilityIdentifier` は **`<namespace>.<element>` のドット区切り**です。すべて小文字で、各セグメントは `[a-z0-9-]` です。先頭セグメントが名前空間で、`idNamespaces` に宣言した集合のいずれかである必要があります。

@@ -145,6 +145,31 @@ With no key and no browser, the offline twin reproduces the same record loop det
 (`make -C demos/web record-offline`). [recording](../recording.md) explains how the authoring loop
 works.
 
+### Draft from source with Claude Code
+
+`record` needs a running app. Before the app runs at all, a coding agent can draft from the app's
+source instead. Bajutsu ships a Claude Code skill for that work. Claude Code is Anthropic's coding
+agent, which runs inside your repository. Copy the skill into your app's repository:
+
+```bash
+bajutsu skill install   # writes .claude/skills/bajutsu-scenario-author/
+```
+
+Then ask Claude Code, in that repository, to draft Bajutsu scenarios for the app. The skill reads
+each `data-testid` attribute in the app's source. It drafts from those identifiers alone.
+The draft holds the target entry and the scenarios. A goal may need an element with no identifier.
+The skill then reports the `data-testid` to add, rather than guessing a fragile selector. After drafting, it
+checks the draft with four device-free commands:
+
+1. `lint`
+2. `audit`
+3. `trace --explain`
+4. `doctor --capabilities-only`
+
+A draft that passes is well-formed, not yet passing. A `bajutsu doctor` probe and a first
+`bajutsu run` against the app decide that. The [`skill install`](../cli.md#skill-install) reference
+covers the command's options.
+
 ## Onboard your own web app
 
 Add a `targets.<name>` entry with `platform: web` and your app's URL as `subject.url`. Then give the
