@@ -91,6 +91,7 @@ from bajutsu.common.orchestrator.waits import (
 from bajutsu.common.scenario import (
     Assertion,
     CleanupRule,
+    CycleSettle,
     ElementSelector,
     Email,
     Extract,
@@ -622,6 +623,7 @@ def _run_step_body(
     resolving: ResolvingReads | None = None,
     exchanges: list[ParallelExchange] | None = None,
     render_settle: RenderSettle | None = None,
+    cycle_settle: CycleSettle | None = None,
     actuation_mark: ActuationMark | None = None,
     sink: EvidenceSink | None = None,
     artifacts: list[Artifact] | None = None,
@@ -675,6 +677,7 @@ def _run_step_body(
                 cancelled=cancelled,
                 resolving=resolving,
                 render_settle=render_settle,
+                cycle_settle=cycle_settle,
                 actuation_mark=actuation_mark,
             )
             return ok, reason, [], tree
@@ -1063,6 +1066,7 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
     roster: TargetRoster | None = None,
     derived_secrets: DerivedSecrets | None = None,
     render_settle: RenderSettle | None = None,
+    cycle_settle: CycleSettle | None = None,
 ) -> RunResult:
     """Run one scenario deterministically, firing capturePolicy rules into `sink`.
 
@@ -1299,6 +1303,7 @@ def run_scenario(  # noqa: C901, PLR0912, PLR0915
             derived,
             render_settle,
             actuation_marks,
+            cycle_settle,
         )
 
     try:
@@ -1856,6 +1861,7 @@ def _config_for(cfg: _LoopConfig, rt: TargetRuntime) -> _LoopConfig:
         webview_bridge=rt.webview_bridge,
         transitions=rt.transitions,
         render_settle=rt.render_settle,
+        cycle_settle=rt.cycle_settle,
         interrupts=rt.interrupts,
         locale=rt.locale,
         capture=rt.capture,
@@ -1900,6 +1906,7 @@ def _run_steps(
     derived: DerivedSecrets | None = None,
     render_settle: RenderSettle | None = None,
     actuation_marks: dict[str, ActuationMark] | None = None,
+    cycle_settle: CycleSettle | None = None,
 ) -> str | None:
     """Run one phase's step loop, appending outcomes; return the failure string or None.
 
@@ -1962,6 +1969,7 @@ def _run_steps(
         channel=channel,
         hide_markers=hide_markers,
         render_settle=render_settle or RenderSettle(),
+        cycle_settle=cycle_settle or CycleSettle(),
     )
     # Imported in the body, not at module load: `_StepRunner` calls six helpers from this module,
     # so rule 5 breaks the cycle the split creates on the single edge back into it.

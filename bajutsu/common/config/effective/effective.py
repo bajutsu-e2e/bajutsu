@@ -12,7 +12,7 @@ from bajutsu.common.config.schema import (
     NotifyEndpoint,
 )
 from bajutsu.common.drivers import base
-from bajutsu.common.scenario import Redact, RenderSettle
+from bajutsu.common.scenario import CycleSettle, Redact, RenderSettle
 from bajutsu.common.scenario.models.web_context import holds_hook_token
 
 from .ai_config import AiConfig
@@ -93,6 +93,8 @@ class Effective:
     # `targets.<name>.renderSettle` (BE-0547): the `renderSettled` wait, the `scroll` handler on the
     # render grid, and the audit all read these.
     render_settle: RenderSettle = field(default_factory=RenderSettle)
+    # `targets.<name>.cycleSettle` (BE-0562): the `settled` and `renderSettled` waits and the audit.
+    cycle_settle: CycleSettle = field(default_factory=CycleSettle)
     # Per-app run-behavior defaults (BE-0177 / BE-0252): the layer the run consults when neither a
     # CLI flag nor the scenario sets the value.
     run_defaults: RunDefaults = field(default_factory=RunDefaults)

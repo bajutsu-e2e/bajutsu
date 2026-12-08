@@ -8,7 +8,14 @@ from typing import Any
 
 from pydantic import Field, ValidationError, model_validator
 
-from bajutsu.common.scenario import Assertion, Interrupt, RenderSettle, find_css, tip_kit_entry
+from bajutsu.common.scenario import (
+    Assertion,
+    CycleSettle,
+    Interrupt,
+    RenderSettle,
+    find_css,
+    tip_kit_entry,
+)
 from bajutsu.common.scenario.step_walk import nested_steps
 
 from ._model import _Model
@@ -33,6 +40,7 @@ TARGET_KEYS: tuple[str, ...] = (
     "paths",
     "ai",
     "renderSettle",
+    "cycleSettle",
 )
 
 # A key a target no longer accepts, and where its value goes now. The loader reads none of them, so
@@ -138,6 +146,8 @@ class TargetConfig(_Model):
     ai: AiSettings | None = None
     # Thresholds of the rendered-screen settle signal (BE-0547), for this app alone.
     render_settle: RenderSettle = Field(default_factory=RenderSettle, alias="renderSettle")
+    # When a repeating screen counts as settled (BE-0562), for this app alone.
+    cycle_settle: CycleSettle = Field(default_factory=CycleSettle, alias="cycleSettle")
 
     @model_validator(mode="after")
     def _attribute_needs_web(self) -> TargetConfig:

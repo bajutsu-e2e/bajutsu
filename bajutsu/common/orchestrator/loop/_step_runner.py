@@ -1312,6 +1312,7 @@ class _StepRunner:
                     hide_markers=self.cfg.hide_markers,
                     resolving=resolving,
                     render_settle=self.cfg.render_settle,
+                    cycle_settle=self.cfg.cycle_settle,
                     actuation_mark=self._actuation_mark(),
                     sink=self.cfg.sink,
                     artifacts=outcome.artifacts,
@@ -1368,6 +1369,7 @@ class _StepRunner:
                     resolving=resolving,
                     exchanges=outcome.parallel_exchanges,
                     render_settle=self.cfg.render_settle,
+                    cycle_settle=self.cfg.cycle_settle,
                     actuation_mark=self._actuation_mark(),
                     sink=self.cfg.sink,
                     artifacts=outcome.artifacts,
@@ -1618,12 +1620,21 @@ class _StepRunner:
             # `polls > 0` fires only after a `for`-wait ran (only that branch records the trace), so
             # the trigger is a structural fact, not the wording of the timeout message.
             # A `renderSettled` wait is recorded whatever its outcome, so a pass that spent the onset
-            # cap shows too (BE-0547). It reads no tree, so none is read for the record.
+            # cap shows too (BE-0547). It reads no tree, so none is read for the record. A `settled`
+            # wait never fails, so what marks it as worth recording is that holding still did not end
+            # it (BE-0562).
             render_wait = wait_trace is not None and wait_trace.render
-            if wait_trace is not None and (render_wait or not ok) and wait_trace.polls > 0:
+            settle_wait = wait_trace is not None and wait_trace.settle
+            if (
+                wait_trace is not None
+                and wait_trace.polls > 0
+                and (render_wait or (wait_trace.closed_by != "quiet" if settle_wait else not ok))
+            ):
                 try:
                     art = self.cfg.sink.wait_diagnostic(
-                        step_id, trace=wait_trace, elements=[] if render_wait else screen.get()
+                        step_id,
+                        trace=wait_trace,
+                        elements=[] if render_wait or settle_wait else screen.get(),
                     )
                 except (OSError, base.AppNotInFront) as exc:
                     # Best-effort evidence (another device-group member in front leaves no tree of
