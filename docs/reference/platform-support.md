@@ -1,0 +1,75 @@
+# Platform support
+
+A backend, also called an actuator, drives each platform through one driver interface. This page lists the backends and the operating system each needs. It also explains capability preflight and how iOS and Android behave differently. The capability matrix lives in [capabilities](generated/capabilities.md).
+
+Source: `bajutsu/common/backends.py`, `bajutsu/common/capability/`, `bajutsu/common/drivers/`
+
+## Backends
+
+| Platform | Backend | Drives | Host OS | Available when |
+|---|---|---|---|---|
+| `ios` | `xcuitest` | iOS Simulator and real iPhone or iPad, through a resident XCUITest runner | macOS | `xcodebuild` is on `PATH` |
+| `android` | `adb` | Android emulator and device, through `adb` and a resident UI Automator server | Any | `adb` is on `PATH` |
+| `web` | `playwright` | Chromium, Chrome, Edge, Firefox, WebKit | Any | The `playwright` Python package is installed |
+| `fake` | `fake` | An in-memory screen, for tests | Any | Always |
+
+- A web run installs the Playwright package and the requested bundled engine on first use. Chrome and Edge are the host's own installs and are never fetched.
+- `runsOn.<platform>.kind` selects the device kind. iOS takes `simulator`, `device`, or `any`. Android takes `emulator`, `device`, or `any`. `--kind` overrides it per run.
+- Backend selection takes the first implemented and available actuator. With none available, the command fails with `no available actuator among [...]`.
+- `--backend` accepts the target's platform, that platform's actuator name, or `fake`. Anything else is a usage error that lists the accepted values.
+
+## Host OS
+
+Each driver declares `HOST_OS`, the operating systems it runs on. `host_os_for(actuator)` reads it without building a driver. `xcuitest` declares `darwin`. The other backends declare no restriction.
+
+A worker reports its operating system as `linux`, `windows`, or `darwin`. It advertises only actuators whose `HOST_OS` includes that system. A Linux worker serves web and Android jobs, never iOS.
+
+## Capability preflight
+
+Every backend declares capability tokens. Before any device work, preflight compares what a scenario needs with what its backend declares. The check is pure: it reads only the scenario and the capability set.
+
+1. Preflight walks the scenario, including nested blocks and `interrupts`.
+2. Each construct that needs a token the backend lacks adds one reason with its path in the scenario.
+3. The scenario fails with every reason at once.
+
+Gated constructs include these:
+
+| Construct | Needs |
+|---|---|
+| `selectOption` | `selectOption` |
+| `pinch`, `rotate` | `multiTouch` |
+| `setPickerValue` | `pickerWheel` |
+| `press: <Key>` | `pressKey.<Key>` |
+| A device-state step | Its own `deviceControl.*` token |
+| A `css` selector | `cssSelector` |
+
+Every run needs `query` and `elements`.
+
+| Where | What happens |
+|---|---|
+| `bajutsu run` | The scenario fails without leasing a device. Its `failure` reads `unsupported on backend '<actuator>': <reasons>`, and the run exits 1. |
+| `bajutsu lint <file> --config <cfg> --target <name>` | Prints the same reasons with file and line, and exits 1. |
+| `bajutsu serve` and `bajutsu worker` | A job is routed only to a worker that advertises every token the scenario needs. |
+
+Preflight also checks launch settings per route, such as `erase` and `launchArgs`. The [generated table](generated/capabilities.md) marks each as supported or unsupported. An unsupported setting fails the scenario before device work. To run without it, declare it under `runsOn.ignoredSettings` with a reason. Declaring a supported setting is an error.
+
+A capture kind that no eligible backend can supply lands in `skipped_captures`. The scenario does not fail.
+
+## iOS and Android behavior
+
+The capability matrix lists what each backend can do. These differences affect how a scenario behaves.
+
+| Topic | iOS (`xcuitest`) | Android (`adb`) |
+|---|---|---|
+| Element id | The accessibility identifier | The `resource-id` without its `<package>:id/` prefix. A Compose `testTag` has no prefix and passes through unchanged. |
+| Coordinate unit in the action log | `point` | `pixel` |
+| Tap | Actuates a snapshot handle, and XCUITest picks the point | The device resolves the element and picks the point. Without the resident channel, the driver taps the element center by coordinate. |
+| Double tap | One runner call with two taps | No native gesture. The resident server stamps the interval. Without it, two `input` taps can land as two single taps. |
+| `press` keys | `Enter`, `Space`, `Backspace` | A wider set. The generated matrix lists each key. |
+| `subject.reinstall: erase` | Wipes the whole device | Same as `clean`: each app's own uninstall and data clear, because Android has no device-wide wipe |
+| `subject.launch.args` | Supported | Unsupported: `am start` takes none |
+| System prompts | `handleSystemAlert` and the reactive `systemAlert` guard | No `handleSystemAlert` token |
+| Read channel | Resident runner | Resident server, with a `uiautomator dump` fallback. A fallback is recorded in `channel_degraded`. |
+| Device state | `clearKeychain` and a status bar override | No keychain; the status bar uses System UI demo mode |
+
+A web target reads ids from `data-testid` by default. `driver.idAttributes` lists other attributes to try in order.

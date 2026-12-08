@@ -1,0 +1,56 @@
+# Glossary
+
+Terms that the Bajutsu CLI, config, and scenario files use, in alphabetical order. Each entry gives a short definition and links to the page that owns the topic.
+
+Source: `bajutsu/common/config/schema`, `bajutsu/common/scenario/models`, `bajutsu/cli/commands`
+
+- **Actuator**: The concrete driver implementation of a platform: `xcuitest`, `adb`, `playwright`, or `fake`. See [platform support](platform-support.md#backends).
+- **Assertion**: One machine check of the screen, tree, or network log, such as `exists` or `request`. See [assertions](scenario/assertions.md).
+- **Backend**: The `--backend` value that picks how a run is driven: a platform name or an actuator name. Used with actuator as a synonym. See [platform support](platform-support.md#backends).
+- **Capability**: A token such as `multiTouch` or `deviceControl.push` that a backend declares. See [capability matrix](generated/capabilities.md).
+- **Capture policy**: The `capturePolicy` rules that record extra evidence when a trigger fires. See [evidence](../guides/evidence.md).
+- **Cleanup**: The scenario phase that runs after the steps, with rules chosen by the scenario's outcome. See [phases](scenario/phases.md).
+- **Codegen**: `bajutsu codegen`, which maps a scenario to a native test without AI. See [codegen](../guides/codegen.md).
+- **Component**: A reusable step list that a `use` step invokes with `with` parameters. See [control flow](scenario/control-flow.md).
+- **Config**: The `bajutsu.config.yaml` file: team `defaults` plus `targets`. See [config](config.md).
+- **Crawl**: `bajutsu crawl`, an AI-guided breadth-first exploration that writes a screen map. See [AI authoring](../guides/ai-authoring.md).
+- **Doctor**: `bajutsu doctor`, which checks the environment and grades the screen. See [CLI](cli.md).
+- **Driver**: The implementation of the one `Driver` interface for a backend. The `driver:` block of a target holds its settings, such as the iOS runner. See [drivers](../internals/drivers.md).
+- **Erase, clean, overwrite**: The three `subject.reinstall` levels, weakest first. `overwrite` installs over the app, `clean` uninstalls first, and `erase` wipes the device. See [concepts](../concepts.md#determinism-rules).
+- **Evidence**: The artifacts a run captures: screenshots, element trees, video, and network logs. See [evidence](../guides/evidence.md) and [outputs](outputs.md#evidence-files).
+- **Expect**: The scenario-level list of assertions checked after the steps. See [assertions](scenario/assertions.md).
+- **Fake backend**: The in-memory backend for tests, selected with `--backend fake`. See [platform support](platform-support.md#backends).
+- **Hook**: A command or component that runs at `beforeRun`, `afterRun`, `beforeScenario`, or `afterScenario`. See [phases](scenario/phases.md).
+- **Interrupt**: A handler for a screen that can appear at any point, such as a system alert. See [interrupts](scenario/interrupts.md).
+- **Label**: The `--label` free-text tag on a run's history entry. See [outputs](outputs.md#manifestjson).
+- **Lease**: Two meanings. A device lease is the device one scenario holds while it runs. A job lease is the claim a worker takes on a queued job from the server. See [workers](../guides/self-hosting/workers.md).
+- **Lint**: `bajutsu lint` validates a scenario file. With `--config` it also checks the targets. See [CLI](cli.md).
+- **Manifest**: `manifest.json`, the versioned record of a run and the source for every report. See [outputs](outputs.md#manifestjson).
+- **MCP server**: `bajutsu mcp`, which exposes `bajutsu_run` and `bajutsu_doctor` to an AI agent. See [CLI](cli.md).
+- **Multi-target scenario**: A scenario that declares `targets` and drives several apps. See [multi-target](scenario/multi-target.md).
+- **Not applicable**: A run for which no available device qualifies. It neither passes nor fails. See [outputs](outputs.md#manifestjson).
+- **Platform**: The kind of system under test: `ios`, `android`, or `web`. A target names exactly one. See [concepts](../concepts.md#platform-backend-target-subject).
+- **Preconditions**: The scenario block that merges over the target's `subject` before the first step. See [phases](scenario/phases.md).
+- **Preflight**: The check that rejects a scenario needing a capability its backend lacks. See [platform support](platform-support.md#capability-preflight).
+- **Provenance**: The `from:` field that records why a step exists. The manifest's `provenance` block fingerprints the run. See [outputs](outputs.md#manifestjson).
+- **Record**: `bajutsu record`, which explores the app with AI toward a goal and writes a scenario. See [AI authoring](../guides/ai-authoring.md).
+- **Redact**: The rules that mask configured values in evidence before it lands on disk. See [evidence](../guides/evidence.md).
+- **Route**: The environment path a target resolves to, such as `ios-simulator` or `android-device`. See [platform support](platform-support.md#capability-preflight).
+- **Run**: One `bajutsu run` invocation and the directory it writes. See [outputs](outputs.md).
+- **Run id**: The run directory name, the UTC start time as `YYYYmmdd-HHMMSS`. See [outputs](outputs.md#directory-tree).
+- **Run set**: A scenario set that `bajutsu serve` fans out as one request of queued jobs. See [server](../guides/self-hosting/server.md).
+- **`runsOn`**: The target block with the conditions a device or browser must meet. See [config](config.md).
+- **Scenario**: A YAML file entry with a `name`, `steps`, and optional `expect`. See [scenario file](scenario/index.md).
+- **Selector**: The fields that identify one element, such as `id`, `label`, or `index`. See [selectors](scenario/selectors.md).
+- **Setup**: The scenario phase that runs before the steps. See [phases](scenario/phases.md).
+- **Sid**: The scenario's evidence directory name, `NN-<file stem>`. See [outputs](outputs.md#directory-tree).
+- **Sleep**: The one fixed pause: at most 30 seconds, with a required `reason`. See [concepts](../concepts.md#determinism-rules).
+- **Step**: One action of a scenario, such as `tap` or `wait`. See [steps](scenario/steps-input.md).
+- **Subject**: What a target tests: `subject.id`, `subject.url`, the built app path, and how to launch it. See [config](config.md).
+- **Tag**: A scenario label that `--tag` and `--exclude` filter on. See [control flow](scenario/control-flow.md).
+- **Target**: A `targets.<name>` config entry: a platform plus everything specific to one app. See [concepts](../concepts.md#platform-backend-target-subject).
+- **Tier 1 and Tier 2**: Tier 1 is AI authoring and investigation, Tier 2 is the deterministic runner. See [concepts](../concepts.md#the-two-tiers).
+- **Triage**: `bajutsu triage`, which diagnoses a failed run and suggests a fix, by rules or with `--ai`. It never decides pass or fail. See [AI authoring](../guides/ai-authoring.md).
+- **Vars**: The runtime variables `vars.<name>` that `extract`, `generate`, and `parseJson` fill. See [control flow](scenario/control-flow.md).
+- **Worker**: A `bajutsu worker` process that leases queued jobs from a server and runs them. See [workers](../guides/self-hosting/workers.md).
+- **`worker.yaml`**: A worker's capability file: its environment, drivers, and limits. See [workers](../guides/self-hosting/workers.md).
