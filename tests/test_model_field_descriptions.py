@@ -22,8 +22,13 @@ COVERED = [
 def _models(package: str) -> list[type[BaseModel]]:
     root = importlib.import_module(package)
     found: dict[type[BaseModel], None] = {}
-    for info in pkgutil.walk_packages(root.__path__, package + "."):
-        module = importlib.import_module(info.name)
+    # `root` first: `walk_packages` yields submodules only, so a model declared in the package's own
+    # `__init__.py` would otherwise go unchecked and the test would pass.
+    modules = [root] + [
+        importlib.import_module(info.name)
+        for info in pkgutil.walk_packages(root.__path__, package + ".")
+    ]
+    for module in modules:
         for obj in vars(module).values():
             if (
                 isinstance(obj, type)
