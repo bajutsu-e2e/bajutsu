@@ -122,5 +122,5 @@ bajutsu がキューにコマンドを追加します。アプリはコレクタ
 ## 参考
 
 - [`BajutsuKit/README.md`](../../BajutsuKit/README.md)：このチャネルが拡張するアプリ内パッケージ。ここにある Safety の記述のうち、2 つめの選択肢をこの項目が外します。
-- [`docs/ja/evidence.md`](../../docs/ja/evidence.md)：run が取得する証跡の種類。`visualize-touches-in-app` の項目が入ったあと、タッチ可視化が記述される場所でもあります。
+- [`docs/ja/evidence.md`](../../docs/guides/evidence.md)：run が取得する証跡の種類。`visualize-touches-in-app` の項目が入ったあと、タッチ可視化が記述される場所でもあります。
 - [BE-0291 — シナリオをまたいで XCUITest ランナーを再利用し、コールド起動を償却する](../BE-0291-xcuitest-runner-reuse-across-scenarios/BE-0291-xcuitest-runner-reuse-across-scenarios-ja.md)：シナリオ単位の粒度をそのまま与えている再起動の振る舞い。この項目がまだ足すべきものの範囲を定めます。

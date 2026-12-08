@@ -15,7 +15,7 @@
 
 ## はじめに
 
-web（Playwright）[バックエンド](../../docs/ja/glossary.md#driver-backend-actuator-platform)では、`swipe`
+web（Playwright）[バックエンド](../../docs/reference/glossary.md)では、`swipe`
 ステップがページをスクロールしません。このジェスチャーは、本来スクロールを意図したものです。方向指定形式の
 `swipe: { on, direction }` は、画面外のコンテンツを表示させるためのクロスプラットフォーム共通の手段です。
 オーサリングエージェントにも「スクロールして要素を表示させるには swipe を使う」と指示しています。それでも
@@ -197,7 +197,7 @@ Playwright テストは `run` とまったく同じようにスクロールし�
 
 ## 参考
 
-- [scenarios.md — `swipe`](../../docs/ja/scenarios.md)
-- [drivers.md](../../docs/ja/drivers.md)
+- [scenarios.md — `swipe`](../../docs/reference/scenario/index.md)
+- [drivers.md](../../docs/internals/drivers.md)
 - [BE-0025 — 座標 swipe の生成](../BE-0025-coordinate-swipe-generation/BE-0025-coordinate-swipe-generation-ja.md)
 - 対になる項目：**web-device-mode-emulation**（この振り分けが分岐する入力モードを設定で導入する）

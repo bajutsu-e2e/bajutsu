@@ -155,7 +155,7 @@ manifest がこの欄を記録し、HTML レポートがステップの上に表
 2. **待機関数。** `_do_sleep` の隣に `_wait_for_totp_window` を足します。壁時計は差し替えられるようにします。テストでは、`minRemaining: 30`、起床の遅れ、待機中に壁時計が巻き戻る場合と進む場合、中断を扱います。壁時計が動いた 2 つの場合は、待機が上限の内側で終わり、警告が出ることを確かめます。`minRemaining: 30` と起床の遅れでは警告が出ないことを確かめます。中断では `RunCancelled` が送出されることを確かめます。
 3. **ループへの接続とラベル。** `_run_step_body` からハンドラの前に待機を呼び、`actions/_registry.py` の `_step_label` を拡張します。
 4. **ステップ結果の警告。** `StepOutcome.warnings` と、`_run_step_body` の出力引数 `warnings` を足し、ステップの実行側でリストを結果に写します。manifest に記録し、`bajutsu/common/report/manifest.py` の `SCHEMA_VERSION`（現在は 15）を上げます。古い実行のステップに `warnings` がなければ、その実行がこの欄より前のものだという注記を添えます。HTML レポートにも表示します。警告のある成功したステップが、`ok` を真のまま保ち、`reason` が空であることをテストで確かめます。
-5. **ドキュメント。** [`docs/scenarios.md`](../../docs/scenarios.md)、[`docs/dsl-grammar.md`](../../docs/dsl-grammar.md)、`docs/ja/` の対応する文書を更新します。さらに、`totp` ステップを説明している [`docs/architecture.md`](../../docs/architecture.md) の箇所に、短い補足を足します。
+5. **ドキュメント。** [`docs/scenarios.md`](../../docs/reference/scenario/index.md)、[`docs/dsl-grammar.md`](../../docs/reference/scenario/index.md)、`docs/ja/` の対応する文書を更新します。さらに、`totp` ステップを説明している [`docs/architecture.md`](../../docs/internals/architecture.md) の箇所に、短い補足を足します。
 
 ## 検討した代替案
 

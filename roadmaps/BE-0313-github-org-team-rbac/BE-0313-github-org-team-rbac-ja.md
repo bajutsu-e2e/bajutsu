@@ -54,7 +54,7 @@ GitHub の Organization と Team のメンバーシップが権限を決める�
 
 Bajutsu テナントの下には、もう1段細かい単位があります。**project**（[BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub-ja.md)）は、1つのテナントの下に登録される config ソースへのバインディングです。多くの場合、1つの project は1つのリポジトリに対応します。1つのテナントは、複数の project を持てます（`ProjectRecord.org_id`、1対多）。
 
-project 自体は、今日 RBAC を持ちません。どのリクエストも、actor が属する Bajutsu テナントだけからロールを解決します。1つのテナントの中でアクティブな project は、常に1つだけです。アクティブな project の切り替えは、admin 限定です（`activate_project`、[`bajutsu/serve/operations/projects.py`](../../bajutsu/serve/operations/projects.py)）。
+project 自体は、今日 RBAC を持ちません。どのリクエストも、actor が属する Bajutsu テナントだけからロールを解決します。1つのテナントの中でアクティブな project は、常に1つだけです。アクティブな project の切り替えは、admin 限定です（`activate_project`、`bajutsu/serve/operations/projects.py`）。
 
 この項目は、後述する `editorTeam` を、project ではなく Bajutsu テナントに付けます。1つのテナント配下のすべての project が同じ保守担当者の集合を共有するデプロイには、この付け方がそのまま当てはまります。
 
@@ -94,7 +94,7 @@ project 自体は、今日 RBAC を持ちません。どのリクエストも、
 
 新しい org/Team の判定を、そのまま `_org_for_login` の中に折り込むと、`BAJUTSU_OAUTH_ALLOWED_USERS` を廃止した時点で、このデプロイが持つ唯一の判定が消えます。すべての GitHub user が通ってしまいます。そのため拒否は、同じ先頭の位置のまま行います。一致チェックを計算し、許可か拒否かを決めるのは、データベースのブロックより前です。ブロックの中にある `_org_for_login` の呼び出しは、すでに受け入れた login について、どのテナントに永続化するかだけを決めます。拒否するかどうかは決めません。
 
-これにより、サインインそのものが GitHub の `/user/orgs` への呼び出しの成功に依存します。対象は、`members` に明示登録されていない login です（`_fetch_orgs`、[`bajutsu/serve/server/oauth.py`](../../bajutsu/serve/server/oauth.py)）。今日はこの依存がありません。サインインの可否を決めるのは `BAJUTSU_OAUTH_ALLOWED_USERS` だけで、GitHub の API 呼び出しに成功する必要がないからです。
+これにより、サインインそのものが GitHub の `/user/orgs` への呼び出しの成功に依存します。対象は、`members` に明示登録されていない login です（`_fetch_orgs`、[`bajutsu/serve/server/oauth.py`](../../bajutsu/serve/server/oauth)）。今日はこの依存がありません。サインインの可否を決めるのは `BAJUTSU_OAUTH_ALLOWED_USERS` だけで、GitHub の API 呼び出しに成功する必要がないからです。
 
 `_fetch_orgs` は、非200応答や本文のパース失敗の場合に、すでに空の org 一覧へ fail open します。今日、この失敗が送るのは `default` テナントだけです。この項目のもとでは、同じ失敗によって、障害が続くあいだ、`githubOrgs` だけに頼る login のサインインそのものが失敗し続けます。
 
@@ -120,7 +120,7 @@ orgs:
 
 `/user/teams` は、子（ネストした）Team へのメンバーシップを、親とは別のメンバーシップとして返します。この項目は、設定した Team そのものだけを確認し、その下にネストした Team は確認しません。この判定は、ネストなしのフラットな構造になります。この構造は、ネストした Team の解決を最初の対応から外すという、この項目の決定と一致します。
 
-この照会は、org メンバーシップの取得と同じ方法でページングをたどります。`_fetch_orgs` がすでに使っている `Link` ヘッダーのページネーションです（[`bajutsu/serve/server/oauth.py`](../../bajutsu/serve/server/oauth.py)）。対象の Team が、多数の Team を含む一覧の後半のページにあっても、判定は正しく解決します。
+この照会は、org メンバーシップの取得と同じ方法でページングをたどります。`_fetch_orgs` がすでに使っている `Link` ヘッダーのページネーションです（[`bajutsu/serve/server/oauth.py`](../../bajutsu/serve/server/oauth)）。対象の Team が、多数の Team を含む一覧の後半のページにあっても、判定は正しく解決します。
 
 呼び出しが失敗した場合は、実際に一致しなかった場合と同じ扱いにします。失敗には、非200応答、ネットワーク障害、パースできない本文のいずれもが含まれます。login は viewer として解決し、サインイン自体の失敗にはしません。
 
@@ -156,7 +156,7 @@ viewer に該当する範囲を広げても、これらの判定には影響し�
 
 `BAJUTSU_SERVE_TOKEN` には、今日互いに独立した3つの役割があります。2つではありません。
 
-- worker が bearer token として使う認証。対象は、5つの `/api/worker/*` ルートです（`lease`、`heartbeat`、`result`、`artifact-urls`、`scenario-url`、[`bajutsu/serve/routes.py`](../../bajutsu/serve/routes.py)）。この認証は人間とは無関係で、この項目のどちらの場合にも影響を受けません。
+- worker が bearer token として使う認証。対象は、5つの `/api/worker/*` ルートです（`lease`、`heartbeat`、`result`、`artifact-urls`、`scenario-url`、[`bajutsu/serve/routes.py`](../../bajutsu/serve/routes)）。この認証は人間とは無関係で、この項目のどちらの場合にも影響を受けません。
 - 人間のブラウザがトークンをセッション Cookie に交換できる経路。交換は `POST /api/login`（[`bajutsu/serve/authz.py`](../../bajutsu/serve/authz.py) の `login()`）を通じて行います。この経路は、GitHub OAuth と、その上に立つ RBAC を迂回します。
 - 人間か自動化かを問わず、どのクライアントでも使える経路。トークンをそのまま `Authorization: Bearer` ヘッダーとして渡せば、**あらゆる**エンドポイントにアクセスできます。
 
@@ -236,7 +236,7 @@ OAuth を設定していないデプロイでは、トークンが持つ3つの�
   この項目が変更しない、OAuth なしのデプロイ形態です。
 - [BE-0051 — ホスティングに向けた serve の堅牢化](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting-ja.md)。
   この項目が、OAuth を設定した場合に worker 向けの通信へ絞る共有トークンです。
-- [`bajutsu/serve/server/oauth.py`](../../bajutsu/serve/server/oauth.py)。`Identity` と org メンバー
+- [`bajutsu/serve/server/oauth.py`](../../bajutsu/serve/server/oauth)。`Identity` と org メンバー
   シップの取得を担う GitHub OAuth クライアントであり、この項目は Team メンバーシップの取得も加えて
   拡張します。
 - [`bajutsu/serve/authz.py`](../../bajutsu/serve/authz.py)。RBAC のロール判定と admin 限定の `GET`

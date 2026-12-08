@@ -187,5 +187,5 @@ scenarios:
 [BE-0174 — シナリオの component／data 参照をスイートのルート内に封じ込める](../BE-0174-scenario-ref-path-containment/BE-0174-scenario-ref-path-containment-ja.md)。
 ファイル内のコンポーネントは2つ目のファイルを開かないため、この封じ込め保証に変更は要りません。
 
-[docs/scenarios.md](../../docs/ja/scenarios.md)、[docs/dsl-grammar.md](../../docs/ja/dsl-grammar.md)。
+[docs/scenarios.md](../../docs/reference/scenario/index.md)、[docs/dsl-grammar.md](../../docs/reference/scenario/index.md)。
 この項目が更新するオーサリング向け・規範向けのドキュメントです。

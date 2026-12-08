@@ -40,7 +40,7 @@ This proposal pre-empts the risk the three surfaces pose: divergent formats, tri
 
 ### One scenario, three inputs, one save path
 
-The boundary follows the authoring *input*, never the output. All three surfaces produce and consume the identical `Scenario` (steps + `expect`). All three feed the same deterministic `run`, `codegen`, and report. Nothing downstream needs to know which surface produced a scenario, and none of the three sits in the [Tier-2](../../docs/glossary.md#the-two-tiers) / CI gate.
+The boundary follows the authoring *input*, never the output. All three surfaces produce and consume the identical `Scenario` (steps + `expect`). All three feed the same deterministic `run`, `codegen`, and report. Nothing downstream needs to know which surface produced a scenario, and none of the three sits in the [Tier-2](../../docs/reference/glossary.md) / CI gate.
 
 What makes the surfaces interchangeable, instead of three disconnected tools, is that **all three write through one author-owned save path**: `bajutsu/serve/scenarios.py:ScenarioScope.save()` / `.authored()`.
 
@@ -92,7 +92,7 @@ Capture has one architectural departure: a live `Driver` held across requests fo
 
 The arrangement preserves every prime directive:
 
-- **AI authors and investigates, never judges.** The AI loop's involvement is confined to [Tier 1](../../docs/glossary.md#the-two-tiers) authoring (intent → steps + assertions) and to *proposing* the enrichment diff. Capture and the editor never call a model. No surface puts an LLM call into the deterministic `run` / CI gate. Pass/fail stays machine-only.
+- **AI authors and investigates, never judges.** The AI loop's involvement is confined to [Tier 1](../../docs/reference/glossary.md) authoring (intent → steps + assertions) and to *proposing* the enrichment diff. Capture and the editor never call a model. No surface puts an LLM call into the deterministic `run` / CI gate. Pass/fail stays machine-only.
 - **Determinism first.** Every surface selects by stable `id`, down the same stability ladder. Every surface uses condition waits, not fixed sleeps, and surfaces an ambiguous selector instead of guessing. The `resolve_unique` rule is the same everywhere: capture and the editor apply it at authoring time, and the runner applies it at run time.
 - **App-agnostic.** One `Scenario` format and one save path keep the tool target-agnostic. All three surfaces read `targets.<name>` and write the app's scenarios dir the same way, through the same scope. Nothing per-app leaks into the surfaces.
 
@@ -111,6 +111,6 @@ Tiering splits cleanly along the key boundary. The **AI parts need a key**: the 
 
 ## References
 
-[recording.md](../../docs/recording.md), [scenarios.md](../../docs/scenarios.md); `bajutsu/record.py` (the AI loop: `record()`, `_plan_goal`, `_settle_step`, screenshot plumbing — the intent → steps + assertions path that also hosts the enrichment mode), `bajutsu/serve/scenarios.py` (`ScenarioScope.save()` / `.authored()` — the one author-owned save path all three surfaces write through).
+[recording.md](../../docs/guides/ai-authoring.md), [scenarios.md](../../docs/reference/scenario/index.md); `bajutsu/record.py` (the AI loop: `record()`, `_plan_goal`, `_settle_step`, screenshot plumbing — the intent → steps + assertions path that also hosts the enrichment mode), `bajutsu/serve/scenarios.py` (`ScenarioScope.save()` / `.authored()` — the one author-owned save path all three surfaces write through).
 
 **Dependencies / related items:** [BE-0011](../BE-0011-local-web-ui-serve/BE-0011-local-web-ui-serve.md) (the `serve` host, `ScenarioScope`, screenshot + report plumbing the surfaces share), [BE-0012](../BE-0012-action-capture-record/BE-0012-action-capture-record.md) (authoring from demonstration; emits steps only, defers the demarcation and the enrichment direction here), [BE-0013](../BE-0013-scenario-gui-editor/BE-0013-scenario-gui-editor.md) (editing an existing scenario; shares the element picker + doctor score with capture).

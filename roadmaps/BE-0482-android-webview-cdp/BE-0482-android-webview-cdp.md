@@ -304,7 +304,7 @@ Log:
   bridge and `WebContextDriver`.
 - [Issue #2398](https://github.com/bajutsu-e2e/bajutsu/issues/2398) — the Android `webView` gap this
   item closes.
-- [`docs/platform-parity.md`](../../docs/platform-parity.md) — the parity table whose `webView` row
+- [`docs/platform-parity.md`](../../docs/reference/platform-support.md) — the parity table whose `webView` row
   this item changes.
 - [Chrome DevTools Protocol](https://chromedevtools.github.io/devtools-protocol/) — the `Runtime`
   and `Input` domains.

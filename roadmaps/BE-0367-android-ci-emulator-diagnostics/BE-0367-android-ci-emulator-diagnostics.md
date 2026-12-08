@@ -396,12 +396,12 @@ this lane's known flake.
   changing
 - [BE-0350](../BE-0350-ondevice-conformance-evidence-capture/BE-0350-ondevice-conformance-evidence-capture.md) —
   the video/deviceLog evidence that this item's collection supplements for the same on-device suites
-- [`bajutsu/evidence/intervals.py`](../../bajutsu/evidence/intervals.py) — `start_video` (the
+- [`bajutsu/evidence/intervals.py`](../../bajutsu/common/evidence/intervals) — `start_video` (the
   growth-watcher pattern Unit 1 ports) and `start_screenrecord` (the seam Unit 1 extends)
-- [`bajutsu/drivers/adb.py`](../../bajutsu/drivers/adb.py) — the hierarchy-read fallback that is
+- [`bajutsu/drivers/adb.py`](../../bajutsu/common/drivers/adb) — the hierarchy-read fallback that is
   Unit 2's first trigger, and the act-path `AdbActUnsupported` / `AdbActUncertain` subclasses it
   deliberately excludes
-- [`bajutsu/drivers/base.py`](../../bajutsu/drivers/base.py) — `BackendCrashError`, the detection
+- [`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base) — `BackendCrashError`, the detection
   gap this item's Motivation names but leaves for a future item (see *Alternatives considered*)
 - [`.github/actions/bajutsu-e2e/action.yml`](../../.github/actions/bajutsu-e2e/action.yml) — the
   XCUITest lane's `Collect crash diagnostics` step, the precedent this item follows in intent, but
@@ -410,5 +410,5 @@ this lane's known flake.
   jobs opt into every layer, whose `reactivecircus/android-emulator-runner` steps bound where the
   device is reachable, and whose `poll_cpuinfo` sampler is both Unit 3's shape precedent and Layer
   3's neighbour
-- [`docs/ci.md`](../../docs/ci.md) — the CI documentation Unit 5 extends, and the page whose Android
+- [`docs/ci.md`](../../docs/contributing/gate-and-ci.md) — the CI documentation Unit 5 extends, and the page whose Android
   lane already lists the six jobs this item wires

@@ -17,7 +17,7 @@
 
 `run`、`crawl`、`record`、`audit` の各コマンドは、自分の処理へ入る前に、同じ 4 種類のデバイスとバックエンドの起動処理を行っています。
 
-- [アクチュエータ](../../docs/ja/glossary.md#driver-backend-actuator-platform)の選択
+- [アクチュエータ](../../docs/reference/glossary.md)の選択
 - 対象アプリの起動サーバーの立ち上げ
 - UDID の解決
 - アラートガードの構築（該当する場合）
@@ -106,12 +106,12 @@
 
 - [`bajutsu/cli/_shared.py`](../../bajutsu/cli/_shared.py) — 新しいヘルパーの置き場所（「本当に
   コマンドをまたぐ部分だけ」という既存のスコープに沿っています）
-- [`bajutsu/cli/commands/run.py`](../../bajutsu/cli/commands/run.py) ·
-  [`bajutsu/cli/commands/crawl.py`](../../bajutsu/cli/commands/crawl.py) ·
-  [`bajutsu/cli/commands/record.py`](../../bajutsu/cli/commands/record.py) ·
-  [`bajutsu/cli/commands/audit.py`](../../bajutsu/cli/commands/audit.py) — 重複した起動処理を
+- `bajutsu/cli/commands/run.py` ·
+  `bajutsu/cli/commands/crawl.py` ·
+  `bajutsu/cli/commands/record.py` ·
+  `bajutsu/cli/commands/audit.py` — 重複した起動処理を
   抱える 4 つのコマンド
-- [`bajutsu/simctl.py`](../../bajutsu/simctl.py) · [`bajutsu/adb.py`](../../bajutsu/adb.py) — 現在の
+- [`bajutsu/simctl.py`](../../bajutsu/common/backend_cli/simctl) · `bajutsu/adb.py` — 現在の
   `DeviceError` の継承関係（`adb.DeviceError` が `simctl.DeviceError` を継承しています）
 - [BE-0143](../BE-0143-run-command-decomposition/BE-0143-run-command-decomposition-ja.md) — run の
   巨大関数をこれらの起動処理の手順へと分解した項目。本項目はそれをコマンド横断で統合します

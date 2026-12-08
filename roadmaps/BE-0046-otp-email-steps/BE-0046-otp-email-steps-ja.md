@@ -47,7 +47,7 @@ Bajutsu の賭けは、目的特化で監査可能な少数のステップ（`to
 
 ## 詳細設計
 
-既存の `${vars.*}` 名前空間（[scenarios](../../docs/ja/scenarios.md#ランタイム変数-vars)）へ値を
+既存の `${vars.*}` 名前空間（[scenarios](../../docs/reference/scenario/index.md)）へ値を
 生成するステップを 2 つ追加します。後続の `type` / `assert` ステップは、その値を決定的に消費します。
 
 ```yaml
@@ -189,4 +189,4 @@ apps:
 ## 参考
 
 [BE-0036 の HTTP ユーティリティステップ](../BE-0036-utility-steps/BE-0036-utility-steps-ja.md)
-から分割しました。[scenarios.md](../../docs/ja/scenarios.md)
+から分割しました。[scenarios.md](../../docs/reference/scenario/index.md)

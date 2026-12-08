@@ -148,6 +148,6 @@ Log:
 ## References
 
 - [BE-0033](../BE-0033-scenario-variables-control-flow/BE-0033-scenario-variables-control-flow.md): the bounded conditionals and loops that this item extends.
-- [`docs/dsl-grammar.md`](../../docs/dsl-grammar.md): the grammar that gains the `While` production.
-- [`docs/scenarios.md`](../../docs/scenarios.md): the authoring reference for steps such as `if` and `forEach`.
+- [`docs/dsl-grammar.md`](../../docs/reference/scenario/index.md): the grammar that gains the `While` production.
+- [`docs/scenarios.md`](../../docs/reference/scenario/index.md): the authoring reference for steps such as `if` and `forEach`.
 - The Maestro flow run item (slug `maestro-flow-run`): the first consumer of the bounded loop.

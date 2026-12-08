@@ -15,14 +15,14 @@
 
 ## はじめに
 
-[`docs/getting-started.md`](../../docs/getting-started.md) は Bajutsu の「チュートリアル」を
+[`docs/getting-started.md`](../../docs/start/quickstart.md) は Bajutsu の「チュートリアル」を
 名乗っています。ところが Step 4 から Step 6 は、ショーケースアプリのビルド、Simulator 上での
 シナリオ実行、レポートの閲覧という内容で、macOS、Xcode、idb backend を前提にしています。Mac を
 持たない読者は前半しか進められず、実行結果（`run`）まで一度もたどり着けません。
 
 この提案では、同じ「インストール → シナリオ → 実行 → レポート」の流れを完結させるチュートリアルの
 導線を追加します。導線が使うのは Web（Playwright）
-[backend](../../docs/glossary.md#driver-backend-actuator-platform) だけです。この backend は
+[backend](../../docs/reference/glossary.md) だけです。この backend は
 Linux 上でもすでに決定的に動きます。
 
 ## 動機
@@ -60,7 +60,7 @@ Bajutsu 自身の中心的な主張は「プラットフォームは backend に
 3. **導線の接続**：`docs/overview.md` の読む順序と `README.md` のセットアップとデモの節から、Mac を
    持たない読者をこの導線へ案内します。案内は、Xcode 版より先に置くことが望ましいところです。後に置く
    と、プラットフォーム非依存の導線が代替手段のように見えてしまいます。
-4. **日本語版の作成**：[`japanese-tech-writing`](../../.claude/skills/japanese-tech-writing/) スキルに
+4. **日本語版の作成**：[`japanese-tech-writing`](../../.apm/skills/japanese-document-writing) スキルに
    従って自然な日本語で書いた、`docs/ja/` の対訳を用意します。
 
 このチュートリアルの導線は、並行して起票した姉妹提案「用語集とドキュメント構成の見直し」が決着させる
@@ -100,8 +100,8 @@ Bajutsu 自身の中心的な主張は「プラットフォームは backend に
 
 ## 参考
 
-- [`docs/getting-started.md`](../../docs/getting-started.md)：この提案が拡張するチュートリアル
+- [`docs/getting-started.md`](../../docs/start/quickstart.md)：この提案が拡張するチュートリアル
 - [`demos/web/README.md`](../../demos/web/README.md)：このチュートリアルが物語として仕立て直す実行可能な内容
-- [`docs/multi-platform.md`](../../docs/multi-platform.md)：このチュートリアルが体験として示すプラットフォーム非依存の設計
+- [`docs/multi-platform.md`](../../docs/reference/platform-support.md)：このチュートリアルが体験として示すプラットフォーム非依存の設計
 - [BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md)：この導線が使う Playwright backend
 - 「用語集とドキュメント構成の見直し」(並行して起票した姉妹提案)：このチュートリアルが独自に言い換えず流用すべき語彙

@@ -148,4 +148,4 @@ Run 画面は、Run、Record、Crawl のモード切り替えを保ちます。�
 - [BE-0553](../BE-0553-serve-web-ui-design-system/BE-0553-serve-web-ui-design-system-ja.md)：共有の部品を持つデザインシステム。
 - [BE-0544](../BE-0544-serve-evidence-share-url/BE-0544-serve-evidence-share-url-ja.md)：新しいアドレスが解析の規則に倣う共有アドレス。
 - [BE-0191](../BE-0191-pluggable-theme-system-serve-ui/BE-0191-pluggable-theme-system-serve-ui-ja.md)：エディタが Admin に移るテーマ機構。
-- [`docs/ja/web-ui.md`](../../docs/ja/web-ui.md)：Web インタフェースの現在の説明。
+- [`docs/ja/web-ui.md`](../../docs/guides/web-ui.md)：Web インタフェースの現在の説明。

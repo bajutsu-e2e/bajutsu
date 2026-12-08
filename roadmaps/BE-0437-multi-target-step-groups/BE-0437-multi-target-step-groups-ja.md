@@ -53,7 +53,7 @@ steps:
 
 シナリオが2つ以上の`targets`を宣言すると、すべてのステップが自分の`target`を設定しなければなりません。
 これは`if`・`forEach`・`web`・`app`のラッパーにも及びます。単なる葉ノードのアクションだけの話では
-ありません（[`docs/ja/scenarios.md`](../../docs/ja/scenarios.md)の`targets` / `target`節）。
+ありません（[`docs/ja/scenarios.md`](../../docs/reference/scenario/index.md)の`targets` / `target`節）。
 この規則は`_check_target_requirements`が強制します
 （[`bajutsu/common/scenario/models/scenario/_targets.py`](../../bajutsu/common/scenario/models/scenario/_targets.py)）。
 
@@ -139,7 +139,7 @@ BE-0428自身が挙げた2つ目の実例が、この規則の代償をそのま
 `app`ブロックでも同じです。ターゲットはすでにグループが固定しています。BE-0428は、`web:`や`app:`
 の中にネストしたステップにも、すでに同じ形を採用しています。囲むブロックがすでにターゲットを
 解決済みなので、そのステップも`target`を省略しなければなりません
-（[`docs/ja/scenarios.md`](../../docs/ja/scenarios.md)の`targets` / `target`節）。ターゲット
+（[`docs/ja/scenarios.md`](../../docs/reference/scenario/index.md)の`targets` / `target`節）。ターゲット
 グループは、この省略の規則を新たに作るのではなく、自分の子ステップにもそのまま広げます。
 
 子ステップが自分の`target`を設定してしまった場合は、読み込み時エラーになります。静かに上書きされる
@@ -162,7 +162,7 @@ BE-0428自身が挙げた2つ目の実例が、この規則の代償をそのま
 ターゲットグループは、`web:`や`app:`ブロック自身のネストしたステップの中に置くことを、無条件に
 拒否します。それらのブロックの中では、すべてのステップがすでにブロック自身の解決したターゲットに
 対して実行されます
-（[`docs/ja/scenarios.md`](../../docs/ja/scenarios.md)の`targets` / `target`節）。そこにターゲット
+（[`docs/ja/scenarios.md`](../../docs/reference/scenario/index.md)の`targets` / `target`節）。そこにターゲット
 グループを置いても、同じターゲットを無意味に繰り返すか、ドライバの開いていない別のターゲットを
 指すかのどちらかにしかなりません。`if:`・`forEach:`にはこの制限がありません。`then`・`else`・
 本体の中にターゲットグループをネストするのは、ごく普通のことです。それらは、他と変わらない普通の
@@ -213,7 +213,7 @@ BE-0428自身が挙げた2つ目の実例が、この規則の代償をそのま
 コードは1行も足しません。グループにネストした`use:`ステップは、展開されスタンプされたあとで、
 BE-0428の既存の規則にかかります。この規則は、2つ以上のターゲットを宣言した場合に`use:`を拒否する
 もので、手書きの`use:`ステップと同じようにかかります
-（[`docs/ja/scenarios.md`](../../docs/ja/scenarios.md)の「制限」節）。
+（[`docs/ja/scenarios.md`](../../docs/reference/scenario/index.md)の「制限」節）。
 
 宣言したターゲットが0個か1個のシナリオでグループを使った場合も、既存のチェックがそのままかかります。
 「target is set but the scenario declares no targets」、あるいは「target does not match the
@@ -233,7 +233,7 @@ scenario's one declared target」というチェックが、グループのス�
 
 ### ドキュメント
 
-[`docs/scenarios.md`](../../docs/scenarios.md)の`targets` / `target`節に、ターゲットグループの
+[`docs/scenarios.md`](../../docs/reference/scenario/index.md)の`targets` / `target`節に、ターゲットグループの
 構文と、そのネスト・省略の規則、実例を追加します。実例は、BE-0428自身の2つ目の例を、10回の繰り返し
 の代わりに2つのグループへ書き換えたものがふさわしいでしょう。書き換えれば、削減の効果がそのまま
 示せます。`docs/ja/`のミラーにも同じ内容を追加します。
@@ -309,7 +309,7 @@ scenario's one declared target」というチェックが、グループのス�
 
 ## 参考
 
-- [`docs/scenarios.md`](../../docs/scenarios.md) — この提案が拡張するシナリオファイルの形式。
+- [`docs/scenarios.md`](../../docs/reference/scenario/index.md) — この提案が拡張するシナリオファイルの形式。
 - [`bajutsu/common/scenario/models/scenario/_targets.py`](../../bajutsu/common/scenario/models/scenario/_targets.py)
   — BE-0428のターゲットルーティング規則。展開を先に済ませれば、この提案はこれを変更せずそのまま
   再利用します。

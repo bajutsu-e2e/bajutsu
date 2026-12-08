@@ -116,7 +116,7 @@ AI エージェントが 459 クラスを 1 つずつ読んで書き換えると
 
 `bajutsu/common/scenario` は、すでに `models/actions.py` をカバーしています。そのため、40 個の新しいクラス単位モジュールそれぞれに、専用のモジュール docstring が必要で、単純な引き継ぎでは済みません。41 の対象ファイル全体では、275 個の新規モジュール docstring を執筆することになります。これは機械的な引き継ぎではなく、実際に書く文章です。はじめにの枠組みだけでは捉えきれないコストです。`bajutsu/common/scenario` と `bajutsu/common/drivers/`（バッチ 11 と 7）が、このコストの大半を占めます。`actions.py` と `base.py` は、もともとクラス数がもっとも多い 2 ファイルだからです。
 
-**モジュール一覧の表。** [`docs/architecture.md`](../../docs/architecture.md) のモジュール一覧の表も、86 ファイルのうち 15 件を、`.py` 付きの正確なパスで列挙しています。
+**モジュール一覧の表。** [`docs/architecture.md`](../../docs/internals/architecture.md) のモジュール一覧の表も、86 ファイルのうち 15 件を、`.py` 付きの正確なパスで列挙しています。
 
 - `bajutsu/common/drivers/` 配下の全ファイル
 - `config_source.py`、`doctor.py`、`handoff.py`
@@ -304,4 +304,4 @@ AI エージェントが 459 クラスを 1 つずつ読んで書き換えると
 
 - [BE-0385 — カバレッジ下限の継続的な引き上げ](../BE-0385-coverage-floor-continuous-ratchet/BE-0385-coverage-floor-continuous-ratchet-ja.md) — `coverage-floors.json`を定義しており、この項目の最終ステップがそのファイル単位の仕組みを再生成します。
 - [BE-0065 — docstring規約とAPIリファレンス](../BE-0065-docstring-standard-api-reference/BE-0065-docstring-standard-api-reference-ja.md) — `DOCSTRING_PATHS`の移行を定義しており、この項目の各バッチはそれが実在するパスを指し続けるようにします。
-- [`docs/ai-development.md`](../../docs/ai-development.md#roadmap-items-be-ids-strict) — この提案が従うロードマップ項目のフォーマットです。
+- [`docs/ai-development.md`](../../docs/contributing/index.md) — この提案が従うロードマップ項目のフォーマットです。

@@ -18,7 +18,7 @@
 
 `bajutsu/drivers/base.py` の `Element` は、`identifier`、`label`、`traits`、`value`、`frame` の 5 つのフィールドだけを持ちます。どの要素が実際に手前にあるかを示す情報は、どれも持ちません。[BE-0349](../BE-0349-tap-target-hittability-check/BE-0349-tap-target-hittability-check-ja.md) は、タップ時の正しさという観点では、この欠落をすでに解消しています。iOS はプラットフォーム自身の `isHittable` を使います。Android の adb バックエンドは、文書順を描画順の代理として使うヒューリスティックである `topmost_at_point`（`bajutsu/drivers/base.py:830`）にフォールバックします。
 
-しかしどちらも、前後関係そのものを、事後に読める証跡としては残しません。`elements.json` と opt-in の `rawTree` 取得（[docs/evidence.md](../../docs/evidence.md) 参照）は、いずれも各要素の frame を記録します。どの要素が実際にどれを覆っているかは、記録しません。
+しかしどちらも、前後関係そのものを、事後に読める証跡としては残しません。`elements.json` と opt-in の `rawTree` 取得（[docs/evidence.md](../../docs/guides/evidence.md) 参照）は、いずれも各要素の frame を記録します。どの要素が実際にどれを覆っているかは、記録しません。
 
 本提案は、`Element` に `nativeZ` というオプションのフィールドを追加します。対象アプリが Bajutsu 提供の小さな Software Development Kit（SDK）のフックへ opt-in すると、各要素は実際の前後位置を持ちます。この値は、常にアプリ自身の計測結果です。
 
@@ -81,7 +81,7 @@ class Element(TypedDict):
 bajutsu がすでに持つ文書順を組み合わせるしかなく、それこそ本提案の動機が却下した `z_index`
 代替案を批判している導出そのものだからです。加えて、Android の値が順序を超えて運んでいる情報、
 つまりどれだけ手前かという量も捨ててしまいます。Unit 6 がこの選択を
-[`docs/evidence.md`](../../docs/evidence.md)に記録し、読み手が `nativeZ` から見かけ上権威ある
+[`docs/evidence.md`](../../docs/guides/evidence.md)に記録し、読み手が `nativeZ` から見かけ上権威ある
 誤った結論を引き出さないようにします。
 
 ### iOS: BajutsuKit の in-app フックへ新たに同期的な経路を通す
@@ -181,7 +181,7 @@ Unit 0 自身のコスト計測（前述）は、この走査を、常駐チャ�
 3. **Android 側の報告。** app 側の追加データヘルパー。`ResidentServerTest.kt` の `respondSource` が行う、opt-in なノードごとの `refreshWithExtraData` 呼び出しと、それが `XML` 本体と並べて返す側方構造。そして `adb.py` による、その構造から `nativeZ` への読み取りです。Unit 0 の結果でスコープが決まり、Compose がキーを転送しないとわかった場合は、`View` 系のみの最初の一段とします。
 4. **`FakeDriver` 対応。** フィクスチャの要素ごとに設定可能な `nativeZ`（`bajutsu/drivers/fake.py`）を追加し、実機なしで `nativeZ` を読むシナリオレベルのテストを書けるようにします。
 5. **driver conformance suite。** [BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md) の suite（`tests/driver_conformance.py`）に、ケースを追加します。フィクスチャまたはバックエンドが明示的に報告した場合に限り `nativeZ` が入り、それ以外は `None` のままであることを確認します。
-6. **ドキュメント。** [`docs/evidence.md`](../../docs/evidence.md) と [`docs/architecture.md`](../../docs/architecture.md)（その `docs/ja/` 側も含む）に、`nativeZ` が診断専用であり、`is_tappable`、`topmost_at_point`、`isHittable` のいずれも変えないことを明記します。`nativeZ` がバックエンドをまたいで何を意味するかについての、Unit 0 の決定も記録します。
+6. **ドキュメント。** [`docs/evidence.md`](../../docs/guides/evidence.md) と [`docs/architecture.md`](../../docs/internals/architecture.md)（その `docs/ja/` 側も含む）に、`nativeZ` が診断専用であり、`is_tappable`、`topmost_at_point`、`isHittable` のいずれも変えないことを明記します。`nativeZ` がバックエンドをまたいで何を意味するかについての、Unit 0 の決定も記録します。
 7. **テスト。** 新しい報告経路について、各バックエンドのユニットテストを書きます。本提案によって `is_tappable` と `topmost_at_point` の挙動が変わっていないことを固定する、リグレッションテストも加えます。
 
 ### 保たれる大原則
@@ -193,7 +193,7 @@ Unit 0 自身のコスト計測（前述）は、この走査を、常駐チャ�
 ## 検討した代替案
 
 - **`nativeZ` を今すぐ `topmost_at_point` / `is_tappable` に組み込み、診断専用のままにしないこと。** 実際の値があれば、Android の遮蔽判定が `View.elevation` を誤判定しなくなるため、検討しました。本提案の最初の一段では却下します。Compose の追加データ対応がまだ確認できておらず、未検証の機構に、すでに動いている正しさのチェックを賭けるのは早計だからです。Unit 0 でこの機構が動くと確認できた後の、自然な後続作業として残します。
-- **`rawTree` と並ぶ新しい opt-in の capture キーとし、`Element` の常時フィールドにしないこと。** `rawTree` の opt-in の形との対称性から、検討しました。却下します。`rawTree` はパース前の生の応答のスナップショットであり、意図的に `Element` 自体からは外されています（[docs/evidence.md](../../docs/evidence.md) 参照）。一方 `nativeZ` は、`frame` や `traits` と同種の、要素ごとの属性です。読み手が `elements.json` と識別子で突き合わせなければならない第 2 の成果物に持たせるより、`Element` 自身に持たせるべきです。これは、`rawTree` のために `capture()` 自身の kind 順序付けルール（`bajutsu/evidence/core.py:218`）がすでに避けている、まさにその整合性の問題です。
+- **`rawTree` と並ぶ新しい opt-in の capture キーとし、`Element` の常時フィールドにしないこと。** `rawTree` の opt-in の形との対称性から、検討しました。却下します。`rawTree` はパース前の生の応答のスナップショットであり、意図的に `Element` 自体からは外されています（[docs/evidence.md](../../docs/guides/evidence.md) 参照）。一方 `nativeZ` は、`frame` や `traits` と同種の、要素ごとの属性です。読み手が `elements.json` と識別子で突き合わせなければならない第 2 の成果物に持たせるより、`Element` 自身に持たせるべきです。これは、`rawTree` のために `capture()` 自身の kind 順序付けルール（`bajutsu/evidence/core.py:218`）がすでに避けている、まさにその整合性の問題です。
 - **文書順とツールキットごとのヒューリスティックから一律に導出する、計測しない z フィールド。** これは、BE-0349 が却下した `z_index` 代替案そのものの言い換えです。ここでも成り立たない理由は、動機の節に述べたとおりです。
 - **画面全体を覆うシステムダイアログやトーストといった、ウィンドウ間の遮蔽。** BE-0349 自身の見送りのまま対象外とします。`AccessibilityWindowInfo.getLayer()` は、そこでもっとも多い 2 つのケースには不十分だとわかっており、本提案はその問いを再び開きません。
 
@@ -250,15 +250,15 @@ Unit 0 自身のコスト計測（前述）は、この走査を、常駐チャ�
   常駐 `AccessibilityService` チャネル。本提案の Android 側機構がノードごとの往復を追加する対象
 - [BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md) — Unit 5
   が拡張する conformance suite
-- [`bajutsu/drivers/base.py`](../../bajutsu/drivers/base.py) — `Element`、`topmost_at_point`、
+- [`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base) — `Element`、`topmost_at_point`、
   `resolve_unique`
 - [`BajutsuKit/Sources/BajutsuKit/BajutsuScreen.swift`](../../BajutsuKit/Sources/BajutsuKit/BajutsuScreen.swift) —
   本提案の iOS 側レスポンダが隣に置かれる既存の in-app フック
 - [`BajutsuAndroidUIAutomatorServer/server/src/androidTest/java/dev/bajutsu/android/server/ResidentServerTest.kt`](../../BajutsuAndroidUIAutomatorServer/server/src/androidTest/java/dev/bajutsu/android/server/ResidentServerTest.kt) —
   `respondSource`。本提案のノードごとの `refreshWithExtraData` 呼び出しがその内部で走るオンデバイス
   リクエストハンドラ
-- [`bajutsu/adb_resident.py`](../../bajutsu/adb_resident.py)、
-  [`bajutsu/drivers/adb.py`](../../bajutsu/drivers/adb.py) — 変更のない Python 側の階層取得トラン
+- [`bajutsu/adb_resident.py`](../../bajutsu/common/backend_cli/adb_resident)、
+  [`bajutsu/drivers/adb.py`](../../bajutsu/common/drivers/adb) — 変更のない Python 側の階層取得トラン
   スポートと、本提案の Android 側機構が拡張する `Element` の構築
 - [`zPosition` — Apple Developer Documentation](https://developer.apple.com/documentation/quartzcore/calayer/1410884-zposition) —
   このプロパティを兄弟レイヤーの順序決定に使うべきではないと明記している。本提案の iOS 側

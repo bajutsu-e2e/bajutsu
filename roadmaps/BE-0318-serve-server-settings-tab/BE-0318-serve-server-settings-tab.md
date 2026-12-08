@@ -21,7 +21,7 @@ configured:
 
 - the deployment mode
 - the bound config and where the config came from
-- the [backends](../../docs/glossary.md#driver-backend-actuator-platform) the server can run
+- the [backends](../../docs/reference/glossary.md) the server can run
 - the run-storage, retention, and concurrency settings
 
 The tab also shows whether this server ships the bundled iOS XCUITest test runner, which is the most
@@ -39,7 +39,7 @@ the scenario secrets. The server's own configuration has no home there.
 
 The sharpest instance of the gap is the iOS test runner. Since
 [BE-0292](../BE-0292-xcuitest-bundled-runner/BE-0292-xcuitest-bundled-runner.md), an iOS
-[Simulator](../../docs/glossary.md#target-app-device) run that names no `xcuitest.testRunner` falls
+[Simulator](../../docs/reference/glossary.md) run that names no `xcuitest.testRunner` falls
 back to a generic XCUITest runner. The wheel bundles that runner as package data. The fallback works
 when the wheel actually ships a runner. A plain source checkout and every non-macOS wheel do not ship
 one.

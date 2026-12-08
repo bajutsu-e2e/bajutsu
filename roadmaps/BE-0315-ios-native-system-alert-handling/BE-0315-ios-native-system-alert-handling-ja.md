@@ -150,15 +150,15 @@ guard を書いた当時、このギャップは避けられませんでした�
 
 ## 参考
 
-- [`bajutsu/agents/alerts.py`](../../bajutsu/agents/alerts.py)：`SystemAlertGuard.dismiss` と `ClaudeAlertLocator` です。本提案が fallback に降格する vision 経路にあたります。
-- [`bajutsu/orchestrator/waits.py`](../../bajutsu/orchestrator/waits.py)：`_AlertGuardGate` です。ユニット 4 がネイティブ経路を優先するよう配線し直す、wait 途中のゲートにあたります。
-- [`bajutsu/elements.py`](../../bajutsu/elements.py)：`shows_app_ui` です。ネイティブの presence 信号が置き換え、あるいは裏付ける、崩れたツリーの代理にあたります。
-- [`bajutsu/drivers/base.py`](../../bajutsu/drivers/base.py)：新しい照会と操作が拡張する `Driver` インターフェースと capability トークンです。
-- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/drivers/xcuitest.py)：presence と dismiss のメソッドを得る Python の XCUITest driver です。
+- [`bajutsu/agents/alerts.py`](../../bajutsu/common/agents/alerts)：`SystemAlertGuard.dismiss` と `ClaudeAlertLocator` です。本提案が fallback に降格する vision 経路にあたります。
+- [`bajutsu/orchestrator/waits.py`](../../bajutsu/common/orchestrator/waits)：`_AlertGuardGate` です。ユニット 4 がネイティブ経路を優先するよう配線し直す、wait 途中のゲートにあたります。
+- [`bajutsu/elements.py`](../../bajutsu/common/drivers/elements.py)：`shows_app_ui` です。ネイティブの presence 信号が置き換え、あるいは裏付ける、崩れたツリーの代理にあたります。
+- [`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base)：新しい照会と操作が拡張する `Driver` インターフェースと capability トークンです。
+- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest)：presence と dismiss のメソッドを得る Python の XCUITest driver です。
 - [`BajutsuKit/Sources/BajutsuRunner/Router.swift`](../../BajutsuKit/Sources/BajutsuRunner/Router.swift)：新しいルートが加わる、ループバック HTTP/JSON のコマンド分岐です。
 - [`BajutsuKit/Runner/Sources/XcuitestElementProvider.swift`](../../BajutsuKit/Runner/Sources/XcuitestElementProvider.swift) と [`RunnerUITest.swift`](../../BajutsuKit/Runner/Sources/RunnerUITest.swift)：今日は単一のアプリスコープの `XCUIApplication` を保持し、2 つ目の SpringBoard 用も保持することになる provider です。
-- [`bajutsu/simctl.py`](../../bajutsu/simctl.py)：`apply_permissions` です。`notifications` が TCC 外のサービスとして拒否されること（本提案が実行時に反応して埋めるギャップ）を示します。
-- [`bajutsu/scenario/models/scenario.py`](../../bajutsu/scenario/models/scenario.py)：`DismissAlerts.instruction` です。ユニット 3 が決定論的な label へ発展させる、既存の vision 解釈のボタン文字列にあたります。
+- [`bajutsu/simctl.py`](../../bajutsu/common/backend_cli/simctl)：`apply_permissions` です。`notifications` が TCC 外のサービスとして拒否されること（本提案が実行時に反応して埋めるギャップ）を示します。
+- [`bajutsu/scenario/models/scenario.py`](../../bajutsu/common/scenario/models/scenario)：`DismissAlerts.instruction` です。ユニット 3 が決定論的な label へ発展させる、既存の vision 解釈のボタン文字列にあたります。
 - [BE-0177](../BE-0177-run-behavior-target-config/BE-0177-run-behavior-target-config-ja.md)：ポーリング間隔のノブが従う `dismissAlerts` の優先順位（flag > scenario > target > default）です。
 - [BE-0269](../BE-0269-ios-alert-guard-early-wait-intervention/BE-0269-ios-alert-guard-early-wait-intervention-ja.md)：wait 途中の guard です。その「バックエンドに直接尋ねる案（そんな信号は存在しない）」という代替案を、idb がなくなった今、本提案が再び開きます。
 - [BE-0276](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state-ja.md)：TCC に支えられたプロンプトを抑止する、決定論的な権限の事前設定です。通知と ATT を本提案に残します。

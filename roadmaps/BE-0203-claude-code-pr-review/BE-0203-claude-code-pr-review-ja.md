@@ -98,7 +98,7 @@ BE ID のライフサイクルといった、汎用のレビュアーには知�
 4. **手動での再レビュー（任意で、追加のみ）。** 自動起動とは別に、`issue_comment` /
    `pull_request_review_comment` の起動を用意し、コントリビューターが `@claude review` と書く（あるいはスレッドに
    返信する）ことで、新しいレビューや特定コメントへの追随を依頼できるようにします。これは
-   [PR レビューコメントへの返信ルール](../../docs/ai-development.md#responding-to-pr-review-comments)が AI レビュアーに
+   [PR レビューコメントへの返信ルール](../../docs/contributing/index.md)が AI レビュアーに
    すでに想定している作法と同じものです。項目 1 に純粋に足すだけで、既定は自動レビューであり、メンションは
    要りません。
 
@@ -112,7 +112,7 @@ BE ID のライフサイクルといった、汎用のレビュアーには知�
      大きく失敗すること）、strict な `mypy` のもとでの型不変条件、新しいロジックが実際にテストで覆われているか、
      です。
    - ゲートが判定できない**プロジェクトの慣行**。二言語のドキュメントが両方の言語で更新されているか、
-     [docstring 規約](../../docs/ai-development.md#code-documentation-comments-docstrings--be-0065)、ロードマップの PR が
+     [docstring 規約](../../docs/contributing/index.md)、ロードマップの PR が
      BE 項目を双方向にリンクしているか、`## Progress` が最新に保たれているか、です。
 
    このプロンプトはレビューの*補助*にとどまります。レビュアーが何を見るかを形づくるだけで、何がマージされるかは
@@ -140,13 +140,13 @@ BE ID のライフサイクルといった、汎用のレビュアーには知�
      ではなく、明示的にドキュメント化された手動の手順です。切り替えが中途半端に終わらない（両方のレビュアーが
      いつまでも有効なまま残る）よう、ドキュメント（項目 8）に記録します。
 
-8. **レビュアーをドキュメント化する（二言語）。** [`docs/ai-development.md`](../../docs/ai-development.md) の
+8. **レビュアーをドキュメント化する（二言語）。** [`docs/ai-development.md`](../../docs/contributing/index.md) の
    *Responding to PR review comments* 節（すでに「GitHub Copilot and other AI reviewers」に言及している）を更新し、
    **Claude Code** を*その*自動レビュアーとして名指しします。あわせて、自動レビューのワークフローを説明する短い
    小節を追加します。助言であること（必須チェックには決してならない）、何にコメントするか、`@claude review` の
    オンデマンド経路、フォークの制約、そして項目 7 の手動での Copilot 無効化手順です。
-   [`japanese-tech-writing`](../../.claude/skills/japanese-tech-writing/) スキルに従って、
-   [`docs/ja/ai-development.md`](../../docs/ja/ai-development.md) にも反映します。
+   [`japanese-tech-writing`](../../.apm/skills/japanese-document-writing) スキルに従って、
+   [`docs/ja/ai-development.md`](../../docs/contributing/index.md) にも反映します。
 
 9. **検証。** `actionlint`（すでに `make check` に入っている）が新しいワークフローの YAML を検証するので、
    追加の自動テストなしにゲートは緑のままです。レビューの*挙動*はライブの PR とプロバイダー呼び出しを要するため、
@@ -266,7 +266,7 @@ BE ID のライフサイクルといった、汎用のレビュアーには知�
   [`implement-be`](../../.claude/skills/implement-be/SKILL.md) が著者側ですでに使っています（観点や
   pr-review-toolkit を伴うレビュー手順）。CI のワークフローはこのスキルを直接**呼び出しません**。同じリポジトリの
   契約に照らし、action ネイティブの `mcp__github_inline_comment__create_inline_comment` ツールでインライン指摘を投稿します。
-- [`docs/ai-development.md`](../../docs/ai-development.md)：この項目が更新する *Responding to PR review comments*
+- [`docs/ai-development.md`](../../docs/contributing/index.md)：この項目が更新する *Responding to PR review comments*
   のルール（すでに AI レビュアーに言及）と、そこがならう必須ステータスチェック／管理状態の制約。
 - [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml)：唯一のマージ裁定者であり続ける決定論的なゲート。
   このワークフローがならう `concurrency` の形。

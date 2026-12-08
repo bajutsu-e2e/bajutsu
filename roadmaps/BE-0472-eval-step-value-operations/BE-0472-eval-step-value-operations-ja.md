@@ -351,4 +351,4 @@ REPL セッションは、`generate` の後と同様に、`eval` の後で格納
 - [BE-0377 — 乱数と日時の値の生成](../BE-0377-dynamic-value-generation/BE-0377-dynamic-value-generation-ja.md)：この項目が形をならう `generate` ステップ。
 - [BE-0440 — http ステップのレスポンス本文から特定のフィールドを取り出す](../BE-0440-http-step-field-extraction/BE-0440-http-step-field-extraction-ja.md)：`json_text` のレンダリングと、固定の文法という前例。
 - [BE-0032 — 秘密変数](../BE-0032-secret-variables/BE-0032-secret-variables-ja.md)、[BE-0153](../BE-0153-encode-aware-secret-redaction/BE-0153-encode-aware-secret-redaction-ja.md)、[BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary-ja.md)：秘密値のモデルと、この項目が拡張するリダクションの境界。
-- [`docs/scenarios.md`](../../docs/scenarios.md)、[`docs/dsl-grammar.md`](../../docs/dsl-grammar.md)、`bajutsu/common/orchestrator/actions/handlers/generate.py`、`bajutsu/common/evidence/redaction.py`、`bajutsu/common/orchestrator/loop/_step_runner.py`
+- [`docs/scenarios.md`](../../docs/reference/scenario/index.md)、[`docs/dsl-grammar.md`](../../docs/reference/scenario/index.md)、`bajutsu/common/orchestrator/actions/handlers/generate.py`、`bajutsu/common/evidence/redaction.py`、`bajutsu/common/orchestrator/loop/_step_runner.py`

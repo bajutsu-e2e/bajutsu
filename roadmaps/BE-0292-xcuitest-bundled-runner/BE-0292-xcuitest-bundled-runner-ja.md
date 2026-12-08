@@ -71,7 +71,7 @@ Bajutsu は、非 Python の資産をすでに同じ方法で他のサブシス�
 ### ランナー解決に同梱デフォルトの段を加える
 
 現在
-[`bajutsu/platform_lifecycle/environments/xcuitest.py`](../../bajutsu/platform_lifecycle/environments/xcuitest.py)
+[`bajutsu/platform_lifecycle/environments/xcuitest.py`](../../bajutsu/common/platform_lifecycle/environments/xcuitest)
 は `xcuitest.testRunner` を必須とします。ターゲットがランナーを指定しないと、環境は即座に失敗します。
 ランナーのパスが指定されると、そのパスがディスク上にまだ存在しないときに、`xcuitest.build`（設定
 されていれば）がファイルを生成します。つまり `build` は、指定済みだが未生成のランナーを作る手段で
@@ -257,5 +257,5 @@ products を未使用のデータとして運ぶだけです。どこでも走�
   本項目が拡張する `testRunner`/`build` のランナー配布モデル。
 - [BE-0288](../BE-0288-ios-device-signing-batch-build/BE-0288-ios-device-signing-batch-build-ja.md)：
   署名付きの実機ランナー。同梱デフォルトを Simulator 限定にする理由。
-- [DESIGN §1](../../DESIGN.md)：Bajutsu は利用者の環境でビルドするのではなく、ビルド済みの成果物を
+- [DESIGN §1](../../docs/concepts.md)：Bajutsu は利用者の環境でビルドするのではなく、ビルド済みの成果物を
   受け取る。

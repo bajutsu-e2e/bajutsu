@@ -16,7 +16,7 @@
 
 ## はじめに
 
-[複数ターゲットシナリオ](../../docs/ja/scenarios.md)
+[複数ターゲットシナリオ](../../docs/reference/scenario/index.md)
 ([BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md))
 に、任意のトップレベルフィールド `primaryTarget` を追加します。値には、そのシナリオ自身の
 `targets` リストの先頭の名前を指定します。ランナーがすでに primary として扱っている、まさに
@@ -60,7 +60,7 @@ BE-0428 自身のバリデータ `_check_target_requirements`
 自身の流れを軸に組み立てられ、もう1つのターゲットに対して一度だけ確認するシナリオには、あまり
 合いません。BE-0428 自身のワーク例が、まさにこの形を示しています。`showcase-app` に対する `tap`
 が1つあり、その `tap` が届いたことを確かめる `wait` と `value` の検証が、`showcase-web` に対して
-1つずつあります([`docs/scenarios.md:1193-1206`](../../docs/scenarios.md))。この例では、1個の
+1つずつあります([`docs/scenarios.md:1193-1206`](../../docs/reference/scenario/index.md))。この例では、1個の
 `tap` ステップに `target: showcase-app` と書くことに、実際の情報があります。読者には、そのステップが
 どのターゲットに対して動くのかを知る手段がほかにないからです。
 
@@ -360,7 +360,7 @@ BE-0428 は、ネストしたステップが自分を囲むラッパーとは異
 - [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md)：
   この提案が拡張する `targets` / `target` の仕組みであり、この提案が緩める `target` 必須ルールの
   出どころでもあります。
-- [`docs/scenarios.md#targets--target-multi-target-scenarios-be-0428`](../../docs/scenarios.md#targets--target-multi-target-scenarios-be-0428)：
+- [`docs/scenarios.md#targets--target-multi-target-scenarios-be-0428`](../../docs/reference/scenario/index.md)：
   `targets` / `target` の現行の一次情報であり、この提案のドキュメント作業が拡張する対象です。
 - [`bajutsu/common/scenario/models/scenario/_targets.py`](../../bajutsu/common/scenario/models/scenario/_targets.py)：
   この提案のスキーマ作業単位が変更するバリデータです。

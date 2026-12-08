@@ -392,6 +392,6 @@ Log:
 - [Issue #2396](https://github.com/bajutsu-e2e/bajutsu/issues/2396) — the parity gap this item closes.
 - [BE-0416](../BE-0416-ios-notification-banner-swipe-dismiss/BE-0416-ios-notification-banner-swipe-dismiss.md)
   — the iOS banner guard, its measured swipe distances, and the `notificationBanner` report record.
-- [`docs/platform-parity.md`](../../docs/platform-parity.md) — the parity table this item updates.
+- [`docs/platform-parity.md`](../../docs/reference/platform-support.md) — the parity table this item updates.
 - [`BajutsuAndroidUIAutomatorServer/README.md`](../../BajutsuAndroidUIAutomatorServer/README.md) —
   why the resident dump carries SystemUI windows and why the host drops them.

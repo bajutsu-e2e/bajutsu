@@ -25,7 +25,7 @@ Bajutsu の iOS バックエンドは、シミュレータの内側で動く小�
 
 本項目は、その QoS を宣言します。QoS を指定せずに作ったキューは、低い優先度に固定されるわけではありません。Dispatch は、`async` による投入元スレッドの QoS をそうしたキューへ伝播させ、`.userInitiated` を上限として引き継がせます。指定の欠落が失っているのは、優先度ではなく保証です。要求経路全体の優先度は、accept ループを起動した文脈から引き継いだものであり、その投入の連鎖が変わらないあいだだけ正しさを保ちます。
 
-両方のキューに `.userInitiated` を宣言すれば、[ドライバ](../../docs/ja/glossary.md#driver-backend-actuator-platform)の準備完了のプローブと生存確認のプローブが通る通信路の優先度を固定できます。宣言がなければ、サーバの起動位置をのちに動かす人が、優先度を黙って導き直し、違う値にしてしまう余地が残ります。
+両方のキューに `.userInitiated` を宣言すれば、[ドライバ](../../docs/reference/glossary.md)の準備完了のプローブと生存確認のプローブが通る通信路の優先度を固定できます。宣言がなければ、サーバの起動位置をのちに動かす人が、優先度を黙って導き直し、違う値にしてしまう余地が残ります。
 
 ## 動機
 
@@ -116,7 +116,7 @@ Bajutsu の iOS のジョブは、GitHub が提供する macOS のランナー�
   `priority inversion` も現れません。*thread* と *checker* という語自体も現れません。ただし、答えて
   いるのは本項目の問いより弱い問いです。runner の捕捉出力は `runs/runner-logs/` へ入ります。コンソール
   へ届くのは、実行がうまくいかなかったときの末尾20行だけです
-  （[`_RUNNER_LOG_TAIL_LINES`](../../bajutsu/platform_lifecycle/environments/xcuitest.py)）。成功した
+  （[`_RUNNER_LOG_TAIL_LINES`](../../bajutsu/common/platform_lifecycle/environments/xcuitest)）。成功した
   ジョブでは、捕捉出力はアップロードされた成果物の中だけに存在します。この計測には成果物そのものが要る
   ため、ダウンロードできる人に向けて未了のまま残します。
 - 2026年8月12日：単位2（[#1594](https://github.com/bajutsu-e2e/bajutsu/pull/1594)）。両方のキューが
@@ -147,7 +147,7 @@ Bajutsu の iOS のジョブは、GitHub が提供する macOS のランナー�
   `PERFC_LOG_REPORTS_TO_STDERR` を1にした計測の実行が1回必要です。渡し先はすでにあります。spawn ごとに
   `.xctestrun` へ当てるパッチが、渡された環境を runner のプロセス自身の環境である
   `TestingEnvironmentVariables` へ併合しているからです
-  （[`_patch_xctestrun_env`](../../bajutsu/platform_lifecycle/environments/xcuitest.py)）。その実行が
+  （[`_patch_xctestrun_env`](../../bajutsu/common/platform_lifecycle/environments/xcuitest)）。その実行が
   得られるまで、runner が逆転の報告を引き起こすかどうかは未計測のままであり、この単位は未了のままです。
 - 2026-11-28：単位 1（[#2607](https://github.com/bajutsu-e2e/bajutsu/pull/2607)）で、前のエントリが
   求めていた計測の経路を用意しました。ホスト側の `BAJUTSU_XCUITEST_RUNNER_PROCESS_ENV_<NAME>` という

@@ -132,6 +132,6 @@ Prime directives preserved:
 
 ## References
 
-[scenarios.md](../../docs/scenarios.md), [BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps.md)
+[scenarios.md](../../docs/reference/scenario/index.md), [BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps.md)
 (`http`/`totp`, the same run-time-computed-value pattern), [BE-0033](../BE-0033-scenario-variables-control-flow/BE-0033-scenario-variables-control-flow.md)
 (`vars.*`, and the expression-language alternative already rejected there)

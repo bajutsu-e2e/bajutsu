@@ -16,9 +16,9 @@
 
 ## Introduction
 
-A scenario gains two new fields. A top-level `targets` names every [target](../../docs/glossary.md#target-app-device) the scenario drives. A per-step `target` names which one of them runs that particular step.
+A scenario gains two new fields. A top-level `targets` names every [target](../../docs/reference/glossary.md) the scenario drives. A per-step `target` names which one of them runs that particular step.
 
-With both set, one scenario file acts on one target and checks another, freely interleaved. A scenario can tap "like" on an iOS target and assert that the count updated on a web target. It can then edit a comment on the web target and assert that the comment reached the iOS target. The whole sequence is a single deterministic [`bajutsu run`](../../docs/cli.md) invocation with one pass/fail verdict.
+With both set, one scenario file acts on one target and checks another, freely interleaved. A scenario can tap "like" on an iOS target and assert that the count updated on a web target. It can then edit a comment on the web target and assert that the comment reached the iOS target. The whole sequence is a single deterministic [`bajutsu run`](../../docs/reference/cli.md) invocation with one pass/fail verdict.
 
 Every target in `targets` launches before the first step and tears down together after the last. A step that omits `target` keeps behaving precisely as it does today, so an existing single-target scenario needs no change at all.
 
@@ -132,7 +132,7 @@ Running the scenario as written thus needs a config that declares both `showcase
 
 The example is otherwise unchanged: real ids, a real per-step flow from each of the two existing scenario files, and no product-level claim about the two apps sharing data.
 
-`Scenario` gains `targets: list[str] = Field(default_factory=list)`, alongside its existing `before`, `steps`, and `after` fields. See [`bajutsu/common/scenario/models/scenario/scenario.py:45-84`](../../bajutsu/common/scenario/models/scenario/scenario.py). Each entry names a `targets.<name>` config unit, the same [target](../../docs/glossary.md#target-app-device) that `--target` already resolves. Two rules apply to the entries:
+`Scenario` gains `targets: list[str] = Field(default_factory=list)`, alongside its existing `before`, `steps`, and `after` fields. See [`bajutsu/common/scenario/models/scenario/scenario.py:45-84`](../../bajutsu/common/scenario/models/scenario/scenario.py). Each entry names a `targets.<name>` config unit, the same [target](../../docs/reference/glossary.md) that `--target` already resolves. Two rules apply to the entries:
 
 - Every name must already exist in the loaded config. The check works the same way that `--target` is checked today.
 - Repeating the same name twice in `targets` is rejected at load time rather than silently deduplicated.
@@ -537,10 +537,10 @@ Log:
 
 ## References
 
-- [`docs/scenarios.md`](../../docs/scenarios.md) — the scenario file format this item extends.
-- [`docs/run-loop.md`](../../docs/run-loop.md) — `run_scenario`'s single-driver step loop this item
+- [`docs/scenarios.md`](../../docs/reference/scenario/index.md) — the scenario file format this item extends.
+- [`docs/run-loop.md`](../../docs/internals/run-pipeline.md) — `run_scenario`'s single-driver step loop this item
   generalizes.
-- [`docs/glossary.md#target-app-device`](../../docs/glossary.md#target-app-device) — what a target is,
+- [`docs/glossary.md#target-app-device`](../../docs/reference/glossary.md) — what a target is,
   and how it differs from the app and the device it drives.
 - [BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions.md) — the
   backend-agnostic core this item's multi-driver run still depends on: each target keeps driving

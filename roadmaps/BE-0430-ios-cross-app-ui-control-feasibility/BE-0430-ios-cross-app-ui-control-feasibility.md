@@ -15,7 +15,7 @@
 
 ## Introduction
 
-This item lets a [scenario](../../docs/glossary.md#scenario-authoring), written in the YAML (YAML
+This item lets a [scenario](../../docs/reference/glossary.md), written in the YAML (YAML
 Ain't Markup Language) scenario language, launch an app by bundle id that the test target never
 started. The scenario then drives that app's own UI, the same way it already drives the test target.
 Driving means reading the accessibility tree, tapping, typing, and asserting.
@@ -109,7 +109,7 @@ already-installed app. The rule is not a mere recommendation.
 
 On exit, the driver activates back to whichever app was active before the block. Exit happens when
 the block's last step completes or when a step inside it fails. This mirrors the enter and leave
-contract of [`web: { within, steps }`](../../docs/dsl-grammar.md) (BE-0037) rather than inventing a
+contract of [`web: { within, steps }`](../../docs/reference/scenario/index.md) (BE-0037) rather than inventing a
 second contract.
 
 Nesting an `app:` block inside another follows the same stack discipline that the spike exercised by
@@ -182,7 +182,7 @@ rather than assuming it away.
 
 `app:` is XCUITest-only, so it needs its own preflight token: a new per-operation capability alongside
 `handleSystemAlert` and `setPickerValue`
-([docs/architecture.md](../../docs/architecture.md#implementation-status)). BE-0212 split the old
+([docs/architecture.md](../../docs/internals/architecture.md)). BE-0212 split the old
 coarse `deviceControl` family into per-operation tokens rather than an all-or-nothing gate, and this
 token follows that split.
 

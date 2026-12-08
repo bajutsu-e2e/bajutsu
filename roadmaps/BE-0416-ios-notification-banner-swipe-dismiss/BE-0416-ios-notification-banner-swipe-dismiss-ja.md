@@ -39,7 +39,7 @@ Bajutsu はすでに、2種類の iOS の割り込み画面をモデルに頼ら
 
 さらに、通知バナーにはボタンがありません。BE-0315 がシステムアラート向けに組んだ決定論的な dismiss は、label でボタンを解決して押します。しかし、実機で通知バナーを消す操作は、タップではなく上方向へのスワイプです。タップすると通知の送信元アプリが開き、実行中のシナリオから画面ごと離れてしまいます。
 
-本提案に必要なジェスチャーは、Bajutsu にすでにあります。`swipe` です（[`docs/scenarios.md`](../../docs/scenarios.md) に、方向指定形式と座標指定形式の両方が記載済みです）。ただし、通知バナーがどこにあるか、いつ `swipe` を使うべきかを知っている既存の仕組みはありません。
+本提案に必要なジェスチャーは、Bajutsu にすでにあります。`swipe` です（[`docs/scenarios.md`](../../docs/reference/scenario/index.md) に、方向指定形式と座標指定形式の両方が記載済みです）。ただし、通知バナーがどこにあるか、いつ `swipe` を使うべきかを知っている既存の仕組みはありません。
 
 本提案が実現したかどうかは、後から読む人が次の方法で確かめられます。タップの直前に `push` ステップで通知バナーを発生させ、通知バナーの実測された枠がそのタップ先とあらかじめ重なるようにシナリオを組み立てて、実行します。
 
@@ -114,7 +114,7 @@ runner の既存の割り込み監視に、通知バナー用の分岐を足し�
 
 ### Unit 5：showcase の fixture と実機検証
 
-タップ対象の直前に `push` ステップで通知バナーを発生させる showcase シナリオを追加します（[`docs/scenarios.md`](../../docs/scenarios.md)、`simctl push`）。これにより、通知バナーの到着リクエストは、タイミング頼みではなくステップの境界に固定されます。
+タップ対象の直前に `push` ステップで通知バナーを発生させる showcase シナリオを追加します（[`docs/scenarios.md`](../../docs/reference/scenario/index.md)、`simctl push`）。これにより、通知バナーの到着リクエストは、タイミング頼みではなくステップの境界に固定されます。
 
 シナリオは、次の2つの両方をアサートします。
 
@@ -123,7 +123,7 @@ runner の既存の割り込み監視に、通知バナー用の分岐を足し�
 
 `simctl push` は、ペイロードがデバイスに届いた時点で返ります。通知バナーが実際に画面に表示された時点ではありません。そのため、通知バナーが一度も現れなかった実行でも、タップだけのアサートでは何も検証せずに成功してしまいます。識別子をアサートすることで、そのギャップを塞ぎます。
 
-通知バナーを発生させること自体が、この Unit が担うアプリ側の作業です。現在の showcase アプリは、フォアグラウンドで通知バナーを表示しません。[`demos/showcase/scenarios/push.yaml`](../../demos/showcase/scenarios/push.yaml) に、その `push` がフォアグラウンドの UI を変えないと記録されています。そのためこの Unit では、通知バナーの表示に必要な `UNUserNotificationCenterDelegate` のフォアグラウンド表示も追加します。通知の許可プロンプトには、fixture 内の `handleSystemAlert` ステップで答えます。iOS では `permissions` で通知の許可を事前に付与できないためです（[`docs/scenarios.md`](../../docs/scenarios.md)）。
+通知バナーを発生させること自体が、この Unit が担うアプリ側の作業です。現在の showcase アプリは、フォアグラウンドで通知バナーを表示しません。[`demos/showcase/scenarios/push.yaml`](../../demos/showcase/scenarios/push.yaml) に、その `push` がフォアグラウンドの UI を変えないと記録されています。そのためこの Unit では、通知バナーの表示に必要な `UNUserNotificationCenterDelegate` のフォアグラウンド表示も追加します。通知の許可プロンプトには、fixture 内の `handleSystemAlert` ステップで答えます。iOS では `permissions` で通知の許可を事前に付与できないためです（[`docs/scenarios.md`](../../docs/reference/scenario/index.md)）。
 
 テスト対象のタップ先は、Unit 1 が測定した通知バナーの枠の内側に置きます。6.3 インチ端末では `{{8, 58.7}, {386, 78.7}}` です。そうすれば、重なりはタイミング頼みではなく、構成として成立します。該当する showcase のコントロールがなければ、この Unit で追加します。
 
@@ -131,9 +131,9 @@ Simulator を使わないゲートでは、実機の通知バナーに対する�
 
 ### Unit 6：ドキュメント
 
-[`docs/scenarios.md`](../../docs/scenarios.md) に、通知バナーの分岐を `interrupts` や `systemAlertHandling` と並べて記載します。この記載は、どの仕組みを使うべきかという BE-0314 の既存の比較を拡張します。[`docs/ja/scenarios.md`](../../docs/ja/scenarios.md) にも対訳を置きます。
+[`docs/scenarios.md`](../../docs/reference/scenario/index.md) に、通知バナーの分岐を `interrupts` や `systemAlertHandling` と並べて記載します。この記載は、どの仕組みを使うべきかという BE-0314 の既存の比較を拡張します。[`docs/ja/scenarios.md`](../../docs/reference/scenario/index.md) にも対訳を置きます。
 
-分岐そのものと、それを `governs` の判定より前に置いたことは、[`docs/architecture.md`](../../docs/architecture.md) と日本語対訳に記録します。これらのページが記述する挙動を変えるときに BE-0113 が求めるとおりです。
+分岐そのものと、それを `governs` の判定より前に置いたことは、[`docs/architecture.md`](../../docs/internals/architecture.md) と日本語対訳に記録します。これらのページが記述する挙動を変えるときに BE-0113 が求めるとおりです。
 
 Unit 4 はスイッチを追加しないので、記載すべき CLI フラグはありません。
 
@@ -271,7 +271,7 @@ config とシナリオのスイッチが必要になったときの置き場所�
   スイッチはこれより単純です。
 - [BE-0177](../BE-0177-run-behavior-target-config/BE-0177-run-behavior-target-config-ja.md) —
   Unit 4 のスイッチが従う、config からシナリオへ、フラグで上書きできる優先順位。
-- [`docs/scenarios.md`](../../docs/scenarios.md) — Unit 3 が座標計算を再利用する既存の `swipe`
+- [`docs/scenarios.md`](../../docs/reference/scenario/index.md) — Unit 3 が座標計算を再利用する既存の `swipe`
   ステップと、Unit 5 の fixture が通知バナーを決定論的に発生させるために使う `push` ステップ。
 - Apple、[`XCTestCase.addUIInterruptionMonitor(withDescription:handler:)`](https://developer.apple.com/documentation/xctest/xctestcase/adduiinterruptionmonitor(withdescription:handler:)) —
   Unit 4 の interruption 経路が再利用することになる monitor。BE-0314 と BE-0399 も同じ先行事例として

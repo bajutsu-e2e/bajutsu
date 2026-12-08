@@ -90,7 +90,7 @@ The skill lives in `.claude/skills/roadmap-status/` (name TBD), alongside the ex
 - A test over the query asserts two things. Filtering by each status returns exactly the items
   whose metadata carries that status, and an unknown status fails cleanly. The test mirrors the
   existing roadmap-format and index tests, and `tests/test_roadmap_*` is its natural home.
-- A short mention in [`docs/ai-development.md`](../../docs/ai-development.md) tells sessions the
+- A short mention in [`docs/ai-development.md`](../../docs/contributing/index.md) tells sessions the
   skill exists. It sits next to the model/effort-tiering guidance (BE-0103).
 
 **Prime directives.** This is contributor tooling over docs, and no LLM enters the Tier-2

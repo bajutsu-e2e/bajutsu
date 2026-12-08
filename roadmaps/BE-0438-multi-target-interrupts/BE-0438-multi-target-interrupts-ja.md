@@ -16,11 +16,11 @@
 
 ## はじめに
 
-シナリオの[`interrupts`](../../docs/ja/scenarios.md#interrupts-handling-unpredictable-interstitial-screens)の
+シナリオの[`interrupts`](../../docs/reference/scenario/index.md)の
 各エントリに、`target: str | None = None`フィールドを追加します。この`target`は、
 [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md)が
 `Step`と`expect`のトップレベルエントリにすでに与えているフィールドと同じ形です。どちらも、シナリオが
-宣言する[ターゲット](../../docs/ja/glossary.md#target-app-device)のうち、そのエントリがどれを指すかを
+宣言する[ターゲット](../../docs/reference/glossary.md)のうち、そのエントリがどれを指すかを
 名指します。ただし`interrupts`エントリの`target`は、`Step`・`expect`の2つとは1点だけ違います。
 シナリオが2つ以上のターゲットを宣言していても、常に省略できます。
 
@@ -37,7 +37,7 @@
 ## 動機
 
 BE-0428は、`Step`とトップレベルの`expect`エントリに`target`を追加しました。これにより、1つのシナリオが
-Bajutsuの[複数のバックエンド](../../docs/ja/architecture.md#drivers-and-backend-selection)
+Bajutsuの[複数のバックエンド](../../docs/internals/architecture.md)
 (iOS Simulator、web、Android)をまたいでステップを行き来させられるようになりました。`interrupts`は
 わざとその対象から外しました。当時は、監視すべきターゲットの要素ツリーを決める方法が
 ありませんでした。この検証を今日担っているのは`_check_target_requirements`です
@@ -171,14 +171,14 @@ config-levelの`targets.<name>.interrupts`エントリを宣言します。そ�
 
 ### 単位6：ドキュメント
 
-[`docs/scenarios.md`](../../docs/scenarios.md)には、理由の異なる2つの更新が必要です。
-[`interrupts`](../../docs/ja/scenarios.md#interrupts-handling-unpredictable-interstitial-screens)節は、
+[`docs/scenarios.md`](../../docs/reference/scenario/index.md)には、理由の異なる2つの更新が必要です。
+[`interrupts`](../../docs/reference/scenario/index.md)節は、
 新しい`target`フィールドとそのprimary targetへのフォールバックを得ます。この節は、現行の制限について
 今日何も述べていません。その制限自体は、代わりに「Limits」節にあります。だいたい1247〜1256行の
 あたりです。この節は、`interrupts`を一律拒否するという内容を述べています。新しい文章がその一文と
 直後の一文を置き換えます。「Limits」節の残り、つまり`use:`の制限と`condition`に対する
 `Assertion.target`のルールは、どちらも変わらないため、そのまま残します。
-[`docs/ja/scenarios.md`](../../docs/ja/scenarios.md)にも対応する日本語の更新を反映します。
+[`docs/ja/scenarios.md`](../../docs/reference/scenario/index.md)にも対応する日本語の更新を反映します。
 
 ## 検討した代替案
 
@@ -219,7 +219,7 @@ config-levelの`targets.<name>.interrupts`エントリを宣言します。そ�
 
 ## 参考
 
-- [仕様書 — マルチターゲットシナリオにおける interrupts の target 対応](../../docs/specs/multi-target-interrupts.md) —
+- 仕様書 — マルチターゲットシナリオにおける interrupts の target 対応 —
   本項目が正式化する設計の書き起こしです。
 - [BE-0428 — Multi-target scenario execution](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md) —
   `Step.target`と`Assertion.target`を追加し、`interrupts`をわざと対象から外しました。

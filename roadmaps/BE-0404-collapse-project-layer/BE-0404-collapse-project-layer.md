@@ -22,7 +22,7 @@ project registry, the `projects` table, and every surface built on them will be 
 
 `bajutsu serve` nests three units of ownership today. An **org** owns **projects**, and a project
 binds one configuration file, which declares one or more
-[targets](../../docs/glossary.md#target-app-device). This item removes the middle unit.
+[targets](../../docs/reference/glossary.md). This item removes the middle unit.
 
 A **project** today is a named binding to a configuration source, keyed by org. A user adds one
 through `POST /api/projects` or the `bajutsu project` command-line interface (CLI), and switches
@@ -72,7 +72,7 @@ filtered out of it by `orgs.<name>.targets`, a separate mechanism that never con
 Even a project registered through that one remaining path does not survive a restart. The
 database-backed registry holds the active project in a plain dictionary rather than a column. Its own
 docstring states the reason: "active" was designed as a session notion, not durable state
-([`bajutsu/serve/project_registry.py`](../../bajutsu/serve/project_registry.py)).
+(`bajutsu/serve/project_registry.py`).
 
 After a restart, the active project resolves to `None` again. `POST /api/projects/<name>/run` answers
 `409` ("not the active binding; switch to it first"), and the picker that would perform the switch
@@ -279,7 +279,7 @@ place. A deprecation window would mean keeping the registry alive to serve them,
 this item exists to delete.
 
 `run --project X` is not a partition, though. `_resolve_project_config`
-([`bajutsu/cli/commands/run.py`](../../bajutsu/cli/commands/run.py)) turns it into
+(`bajutsu/cli/commands/run.py`) turns it into
 `run --config <X's source>`, statelessly and without a switch. Its help calls it the headless trigger
 a continuous-integration or cron step invokes.
 
@@ -352,14 +352,14 @@ one.
 
 ## References
 
-[`bajutsu/serve/project_registry.py`](../../bajutsu/serve/project_registry.py),
-[`bajutsu/serve/operations/projects.py`](../../bajutsu/serve/operations/projects.py),
+`bajutsu/serve/project_registry.py`,
+`bajutsu/serve/operations/projects.py`,
 [`bajutsu/serve/operations/config.py`](../../bajutsu/serve/operations/config.py),
 [`bajutsu/serve/operations/dispatch.py`](../../bajutsu/serve/operations/dispatch.py),
-[`bajutsu/serve/server/models.py`](../../bajutsu/serve/server/models.py),
-[`bajutsu/report/manifest.py`](../../bajutsu/report/manifest.py);
-[architecture](../../docs/architecture.md), [configuration](../../docs/configuration.md),
-[reporting](../../docs/reporting.md), [glossary](../../docs/glossary.md);
+[`bajutsu/serve/server/models.py`](../../bajutsu/serve/server/models),
+[`bajutsu/report/manifest.py`](../../bajutsu/common/report/manifest.py);
+[architecture](../../docs/internals/architecture.md), [configuration](../../docs/reference/config.md),
+[reporting](../../docs/reference/outputs.md), [glossary](../../docs/reference/glossary.md);
 [BE-0225](../BE-0225-config-project-hub/BE-0225-config-project-hub.md) (the project hub this item
 removes), [BE-0226](../BE-0226-cross-project-metrics-dashboard/BE-0226-cross-project-metrics-dashboard.md)
 (the comparison whose axis this item repoints),

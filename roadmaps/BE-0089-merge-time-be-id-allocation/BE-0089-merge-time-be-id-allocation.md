@@ -184,7 +184,7 @@ Each load-bearing assumption, made concrete:
   `^BE-(\d{4})-` and skip anything else: [`tests/test_roadmap_format.py`](../../tests/test_roadmap_format.py)
   and [`tests/test_roadmap_index.py`](../../tests/test_roadmap_index.py) (through
   [`build_roadmap_index.py`](../../scripts/build_roadmap_index.py), whose `load_items` `continue`s
-  on a non-numbered dir) and [`promote_roadmap_items.py`](../../scripts/promote_roadmap_items.py).
+  on a non-numbered dir) and `promote_roadmap_items.py`.
   So a `BE-XXXX` directory is invisible to the format check, contributes no index row (no drift), and
   is not promoted. Empirically, `make check` passes with this very placeholder item present in the
   tree. There is therefore **no red window** on `main` between the merge commit and the renumber
@@ -319,7 +319,7 @@ and [BE-0078](../BE-0078-roadmap-status-folders/BE-0078-roadmap-status-folders.m
   workflows were in scope too and have since been removed.
 - [`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py) (reused unchanged),
   [`scripts/build_roadmap_index.py`](../../scripts/build_roadmap_index.py),
-  [`scripts/promote_roadmap_items.py`](../../scripts/promote_roadmap_items.py) — the three tools
+  `scripts/promote_roadmap_items.py` — the three tools
   that all skip a `BE-XXXX` directory, which is what keeps `main` green during the transient window.
 - [`actions/create-github-app-token`](https://github.com/actions/create-github-app-token) — mints the
   short-lived installation token for the bypass App in the workflow; pinned to a full commit SHA like
@@ -329,7 +329,7 @@ and [BE-0078](../BE-0078-roadmap-status-folders/BE-0078-roadmap-status-folders.m
   `^BE-(\d{4})-` and so ignore the placeholder.
 - [`CLAUDE.md`](../../AGENTS.md) ·
   [`roadmaps/README.md`](../README.md) ·
-  [`docs/ai-development.md`](../../docs/ai-development.md) — the authoring rules updated to say the
+  [`docs/ai-development.md`](../../docs/contributing/index.md) — the authoring rules updated to say the
   number is allocated on `main` after the merge, not at PR-open, and that a BE-creation PR's title
   carries no `[BE-NNNN]` prefix (the prefix rule stays for PRs implementing an already-numbered item).
 - GitHub docs — *Automatically merging a pull request* (auto-merge) and *Managing a merge queue* — the

@@ -56,7 +56,7 @@ Once this change lands, a reader can tell it worked from a single on-device obse
 
 The work divides into four parts: the driver-side narrowing, an on-device fixture that pins it, the unit tests, and the documentation correction.
 
-1. **Pair the scrim with the tip container in the driver.** `dismiss_blocking_tip()` in [`bajutsu/drivers/xcuitest.py`](../../bajutsu/drivers/xcuitest.py) treats `PopoverDismissRegion` as enough evidence that a tip is up. It will instead require both `PopoverDismissRegion` and `TipView` to be present. When only the scrim is present, it reports `False` with no tap and no error.
+1. **Pair the scrim with the tip container in the driver.** `dismiss_blocking_tip()` in [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest) treats `PopoverDismissRegion` as enough evidence that a tip is up. It will instead require both `PopoverDismissRegion` and `TipView` to be present. When only the scrim is present, it reports `False` with no tap and no error.
 
    What the driver taps does not change. The scrim stays the dismiss target, as BE-0389 established, and the container is a detection signal alone. BE-0389 asserted this without measuring it, so this item measures it. Tapping `TipView` leaves the tip up: the tree stays at 29 elements, with container and scrim both still present. Tapping the close button clears the tip, and the tree returns to 118 elements. The container is usable for recognizing a tip and unusable for closing one.
 
@@ -87,11 +87,11 @@ The work divides into four parts: the driver-side narrowing, an on-device fixtur
    - A tree holding only the scrim does not dismiss and taps nothing.
    - The caller's-tree short-circuit rules a scrim-only tree out without querying.
 
-   The fake driver in [`bajutsu/drivers/fake.py`](../../bajutsu/drivers/fake.py) seeds the identifiers that a test put in its tree, instead of hardcoding iOS names. It grows a second seeded identifier for the container. The orchestrator tests in [`tests/orchestrator/test_tipkit_guard.py`](../../tests/orchestrator/test_tipkit_guard.py) seed both.
+   The fake driver in [`bajutsu/drivers/fake.py`](../../bajutsu/common/drivers/fake) seeds the identifiers that a test put in its tree, instead of hardcoding iOS names. It grows a second seeded identifier for the container. The orchestrator tests in [`tests/orchestrator/test_tipkit_guard.py`](../../tests/orchestrator/test_tipkit_guard.py) seed both.
 
-4. **Correct the documentation, and name the condition to key on.** [`docs/scenarios.md`](../../docs/scenarios.md) states that a TipKit tip is "the framework-owned popover an app cannot give a selector, so no `interrupts` entry can name it". The claim is wrong in a way that matters here. A tip's nodes carry stable identifiers, an `interrupts` entry can name them, and an entry keyed on the scrim alone is the trap this proposal documents.
+4. **Correct the documentation, and name the condition to key on.** [`docs/scenarios.md`](../../docs/reference/scenario/index.md) states that a TipKit tip is "the framework-owned popover an app cannot give a selector, so no `interrupts` entry can name it". The claim is wrong in a way that matters here. A tip's nodes carry stable identifiers, an `interrupts` entry can name them, and an entry keyed on the scrim alone is the trap this proposal documents.
 
-   Replace the claim with what is true. The guard exists so that a scenario need not hand-author the recovery, and an author who does write one keys it on `TipView`, not on `PopoverDismissRegion`. Mirror the correction in `docs/ja/scenarios.md`. Update [`docs/architecture.md`](../../docs/architecture.md) and its Japanese mirror too, because their one-line description of the guard names the scrim as the whole signal.
+   Replace the claim with what is true. The guard exists so that a scenario need not hand-author the recovery, and an author who does write one keys it on `TipView`, not on `PopoverDismissRegion`. Mirror the correction in `docs/ja/scenarios.md`. Update [`docs/architecture.md`](../../docs/internals/architecture.md) and its Japanese mirror too, because their one-line description of the guard names the scrim as the whole signal.
 
 ## Alternatives considered
 
@@ -148,7 +148,7 @@ fold falls.
   narrows, and the source of the follow-up this item carries out.
 - [BE-0314](../BE-0314-scenario-interrupt-handlers/BE-0314-scenario-interrupt-handlers.md) — the
   `interrupts` handlers a hand-written tip condition is expressed in.
-- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/drivers/xcuitest.py) — the only place in
+- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest) — the only place in
   `bajutsu/` the TipKit identifiers appear.
 - [`demos/showcase/scenarios/tipkit.yaml`](../../demos/showcase/scenarios/tipkit.yaml) — the
   on-device scenarios for the guard.

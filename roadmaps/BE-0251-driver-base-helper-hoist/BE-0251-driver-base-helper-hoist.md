@@ -177,24 +177,24 @@ Log:
 
 ## References
 
-- [`bajutsu/drivers/base.py`](../../bajutsu/drivers/base.py) — the shared selector-resolution
+- [`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base) — the shared selector-resolution
   core (`find_all`, `resolve_unique`, `wait_until`) this item extends with the hoisted helpers.
-- [`bajutsu/drivers/coordinate_tree.py`](../../bajutsu/drivers/coordinate_tree.py) (the BE-0254
+- [`bajutsu/drivers/coordinate_tree.py`](../../bajutsu/common/drivers/coordinate_tree.py) (the BE-0254
   shared base idb and adb inherit),
-  [`bajutsu/drivers/xcuitest.py`](../../bajutsu/drivers/xcuitest.py),
-  [`bajutsu/drivers/playwright.py`](../../bajutsu/drivers/playwright.py) — the identical
+  [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest),
+  [`bajutsu/drivers/playwright.py`](../../bajutsu/common/drivers/playwright) — the identical
   `wait_for` bodies this item hoists.
-- [`bajutsu/drivers/idb.py:317-321`](../../bajutsu/drivers/idb.py),
-  [`bajutsu/drivers/playwright.py:516-518`](../../bajutsu/drivers/playwright.py),
-  [`bajutsu/drivers/adb.py:338-350`](../../bajutsu/drivers/adb.py) — the frame-center
+- `bajutsu/drivers/idb.py:317-321`,
+  [`bajutsu/drivers/playwright.py:516-518`](../../bajutsu/common/drivers/playwright),
+  [`bajutsu/drivers/adb.py:338-350`](../../bajutsu/common/drivers/adb) — the frame-center
   computations this item hoists.
-- [`bajutsu/drivers/playwright.py:601-608`](../../bajutsu/drivers/playwright.py),
-  [`bajutsu/drivers/adb.py:492-494`](../../bajutsu/drivers/adb.py) — the gesture-anchor variant
+- [`bajutsu/drivers/playwright.py:601-608`](../../bajutsu/common/drivers/playwright),
+  [`bajutsu/drivers/adb.py:492-494`](../../bajutsu/common/drivers/adb) — the gesture-anchor variant
   this item hoists.
-- [`bajutsu/runner/types.py:66`](../../bajutsu/runner/types.py),
-  [`bajutsu/orchestrator/types.py:63`](../../bajutsu/orchestrator/types.py) — the duplicated
+- [`bajutsu/runner/types.py:66`](../../bajutsu/common/runner/types.py),
+  [`bajutsu/orchestrator/types.py:63`](../../bajutsu/common/orchestrator/types) — the duplicated
   no-op `NetworkSource` this item consolidates.
-- [`bajutsu/config_source.py:29`](../../bajutsu/config_source.py),
+- [`bajutsu/config_source.py:29`](../../bajutsu/common/config_source),
   [`bajutsu/cli/_shared.py:36`](../../bajutsu/cli/_shared.py) — the duplicated `DEFAULT_CONFIG`
   constant this item consolidates.
 - [BE-0118 — Unify the wait_for polling contract across drivers](../BE-0118-wait-for-contract-unification/BE-0118-wait-for-contract-unification.md)

@@ -105,7 +105,7 @@ To dismiss the prompt rather than accept it, the same step targets the dismissiv
   SpringBoard's alert element. The step taps the button through the same native accessibility tap that
   XCUITest already uses for an in-app element. The step uses no screenshot and no vision model.
 - **Fail-fast on zero or multiple matches.** The step follows the rule that an ordinary selector
-  already follows ([selectors](../../docs/selectors.md)), applied to the alert's button instead of an
+  already follows ([selectors](../../docs/reference/scenario/selectors.md)), applied to the alert's button instead of an
   app element:
   - No alert within `timeout` fails the step with a clear message.
   - More than one button matching the label fails as ambiguous, **unless** `index` selects the nth of
@@ -117,7 +117,7 @@ To dismiss the prompt rather than accept it, the same step targets the dismissiv
   per-operation preflight pattern
   ([BE-0128](../BE-0128-device-step-capability-preflight/BE-0128-device-step-capability-preflight.md)).
   Only the iOS (XCUITest)
-  [backend](../../docs/glossary.md#driver-backend-actuator-platform) declares the capability.
+  [backend](../../docs/reference/glossary.md) declares the capability.
 
   The Android (adb) backend already dumps whatever window is topmost, including a system permission
   dialog. An ordinary `tap` step therefore reaches the dialog there today. The web (Playwright)
@@ -136,7 +136,7 @@ To dismiss the prompt rather than accept it, the same step targets the dismissiv
   differs: bajutsu itself applies that field before launch on every backend. `handleSystemAlert` is a
   mid-flow step, and only the iOS (XCUITest) framework can express the native idiom for it. This
   difference explains the split.
-- **Docs and fixture.** Document the step in [`docs/scenarios.md`](../../docs/scenarios.md), in the
+- **Docs and fixture.** Document the step in [`docs/scenarios.md`](../../docs/reference/scenario/index.md), in the
   Japanese mirror of that page, and in the DSL grammar.
 
   `docs/scenarios.md` already has a "dismissAlerts (the system-alert guard)" section. The
@@ -192,7 +192,7 @@ To dismiss the prompt rather than accept it, the same step targets the dismissiv
 
 - **Extend `dismissAlerts` to fire on demand, mid-step.** Rejected. The reactive design of
   `dismissAlerts` fires only once a step is already blocked. A passing scenario never calls the model
-  at all ([`docs/scenarios.md`](../../docs/scenarios.md)), and that invariant is part of the value.
+  at all ([`docs/scenarios.md`](../../docs/reference/scenario/index.md)), and that invariant is part of the value.
   Firing at an author-chosen point would take one of two costs. One cost is to fake a blocked step
   that triggers the guard. The other cost is to break the "never calls the model on a passing
   scenario" guarantee for every scenario that uses the guard. A dedicated step keeps that guarantee

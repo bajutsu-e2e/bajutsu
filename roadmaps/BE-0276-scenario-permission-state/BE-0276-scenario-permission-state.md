@@ -17,11 +17,11 @@
 
 ## Introduction
 
-This item adds a [scenario](../../docs/glossary.md#scenario-authoring)-level, declarative way to set OS permission state **before the app
+This item adds a [scenario](../../docs/reference/glossary.md)-level, declarative way to set OS permission state **before the app
 launches**. A scenario grants or revokes a permission up front, so the runtime prompt never appears.
 On iOS the field drives `simctl privacy`, and on Android it drives `pm grant` / `pm revoke`. The
 field is a deterministic, AI-free complement to the existing vision **alert guard**
-([`dismissAlerts`](../../docs/scenarios.md)). When the scenario pre-sets a permission it knows about,
+([`dismissAlerts`](../../docs/reference/scenario/index.md)). When the scenario pre-sets a permission it knows about,
 no prompt is left to dismiss.
 
 ## Motivation
@@ -29,7 +29,7 @@ no prompt is left to dismiss.
 Permission prompts (location, camera, contacts, and so on) are SpringBoard or system UI. They live
 out of process, so idb's app-scoped query can neither see nor tap them. Today iOS handles them
 **solely** through the vision alert guard. On a blocked step, `run` screenshots the screen, asks
-Claude where to tap, and clears the prompt ([`bajutsu/alerts.py`](../../bajutsu/alerts.py)). That is
+Claude where to tap, and clears the prompt ([`bajutsu/alerts.py`](../../bajutsu/common/agents/alerts)). That is
 the *one* AI path left in `run`, and it is the right tool only when the prompt is unexpected. When a
 scenario knows the permission ahead of time, pre-setting its state is strictly better, for three
 reasons:
@@ -50,7 +50,7 @@ reasons:
 [BE-0052](../BE-0052-device-state-timezone-clipboard-shake/BE-0052-device-state-timezone-clipboard-shake.md)
 already flagged the missing field as a table-stakes parity gap while shipping the rest of the
 device-state family. This item closes the gap, and the differentiator is *how*: a single
-cross-platform declarative field that each [backend](../../docs/glossary.md#driver-backend-actuator-platform) maps to its native mechanism, staying
+cross-platform declarative field that each [backend](../../docs/reference/glossary.md) maps to its native mechanism, staying
 deterministic and app-agnostic.
 
 **Cross-platform footing.** Android already pre-grants runtime permissions through a **config-level**
@@ -130,7 +130,7 @@ The eight units are mutually exclusive and collectively exhaustive (MECE).
 6. **codegen.** XCUITest and Espresso have no app-level equivalent, so codegen emits a labeled
    `// TODO` naming the field, consistent with
    [BE-0026](../BE-0026-shrink-unsupported-syntax/BE-0026-shrink-unsupported-syntax.md) and BE-0052.
-7. **Docs + fixture.** Document the field in [`docs/scenarios.md`](../../docs/scenarios.md), its
+7. **Docs + fixture.** Document the field in [`docs/scenarios.md`](../../docs/reference/scenario/index.md), its
    Japanese mirror, and the DSL grammar. Add a showcase scenario. It pre-grants a permission the
    Permissions tab would otherwise prompt for.
 8. **Tests.** Cover schema parse and validate; preflight over a backend that advertises a subset
@@ -211,5 +211,5 @@ and the preflight gate from
 [BE-0128 — Preflight-gate device-control steps](../BE-0128-device-step-capability-preflight/BE-0128-device-step-capability-preflight.md).
 The Android side reuses the `grantPermissions` / `pm grant` mechanism from
 [BE-0210 — Android actuation fidelity](../BE-0210-android-actuation-fidelity/BE-0210-android-actuation-fidelity.md).
-Complements the vision alert guard (`bajutsu/alerts.py`, [`dismissAlerts`](../../docs/scenarios.md)).
-[DESIGN §6.1](../../DESIGN.md), `bajutsu/orchestrator/actions/handlers/device.py`
+Complements the vision alert guard (`bajutsu/alerts.py`, [`dismissAlerts`](../../docs/reference/scenario/index.md)).
+[DESIGN §6.1](../../docs/concepts.md), `bajutsu/orchestrator/actions/handlers/device.py`

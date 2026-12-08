@@ -146,6 +146,6 @@ While ::= { condition: <Assertion>, maxIterations: integer, steps: list(<Step>) 
 ## 参考
 
 - [BE-0033](../BE-0033-scenario-variables-control-flow/BE-0033-scenario-variables-control-flow-ja.md)：本項目が広げる、上限のある条件分岐とループ。
-- [`docs/dsl-grammar.md`](../../docs/dsl-grammar.md)：`While`の生成規則を加える文法。
-- [`docs/scenarios.md`](../../docs/scenarios.md)：`if`や`forEach`などのステップの作成リファレンス。
+- [`docs/dsl-grammar.md`](../../docs/reference/scenario/index.md)：`While`の生成規則を加える文法。
+- [`docs/scenarios.md`](../../docs/reference/scenario/index.md)：`if`や`forEach`などのステップの作成リファレンス。
 - Maestroフロー実行の項目（スラッグ`maestro-flow-run`）：上限のあるループの最初の利用者。

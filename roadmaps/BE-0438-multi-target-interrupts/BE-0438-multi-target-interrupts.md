@@ -16,11 +16,11 @@
 
 ## Introduction
 
-A scenario's [`interrupts`](../../docs/scenarios.md#interrupts-handling-unpredictable-interstitial-screens)
+A scenario's [`interrupts`](../../docs/reference/scenario/index.md)
 entries gain a `target: str | None = None` field.
 [BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md)
 already gave this field to a `Step` and to a top-level `expect` entry. It names which of the
-scenario's declared [targets](../../docs/glossary.md#target-app-device) that entry concerns. An
+scenario's declared [targets](../../docs/reference/glossary.md) that entry concerns. An
 `interrupts` entry's `target` differs from those two fields in one way. It stays optional even
 once the scenario declares two or more targets.
 
@@ -171,15 +171,15 @@ config's own target. They never run against the scenario's primary target.
 
 ### Unit 6: Documentation
 
-[`docs/scenarios.md`](../../docs/scenarios.md) carries two sections that need updating, for
+[`docs/scenarios.md`](../../docs/reference/scenario/index.md) carries two sections that need updating, for
 different reasons. The
-[`interrupts`](../../docs/scenarios.md#interrupts-handling-unpredictable-interstitial-screens)
+[`interrupts`](../../docs/reference/scenario/index.md)
 section gains the new `target` field and its primary-target fallback. It says nothing about the
 restriction in place today. That restriction lives in the **Limits** section instead, around lines
 1247–1256. That section says the loader refuses a non-empty `interrupts` outright. The new text
 replaces that sentence and the one after it. The rest of *Limits* stays unchanged. That covers the
 `use:` restriction and the `Assertion.target` rules on `condition` — neither one changes.
-[`docs/ja/scenarios.md`](../../docs/ja/scenarios.md) carries the matching Japanese update.
+[`docs/ja/scenarios.md`](../../docs/reference/scenario/index.md) carries the matching Japanese update.
 
 ## Alternatives considered
 
@@ -219,7 +219,7 @@ Log:
 
 ## References
 
-- [Spec — マルチターゲットシナリオにおける interrupts の target 対応](../../docs/specs/multi-target-interrupts.md) —
+- Spec — マルチターゲットシナリオにおける interrupts の target 対応 —
   the design write-up this item formalizes.
 - [BE-0428 — Multi-target scenario execution](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution.md) —
   added `Step.target` and `Assertion.target`. It left `interrupts` out on purpose.

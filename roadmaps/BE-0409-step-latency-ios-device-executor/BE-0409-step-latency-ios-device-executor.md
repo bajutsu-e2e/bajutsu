@@ -109,5 +109,5 @@ order* in *Detailed design*). Do not start the checklist below before then.
 [BE-0114 — Driver conformance suite](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md),
 [BE-0310 — iOS accessibility screen-change readiness](../BE-0310-ios-accessibility-screen-change-readiness/BE-0310-ios-accessibility-screen-change-readiness.md),
 [BE-0396 — iOS SFSafariViewController tree](../BE-0396-ios-sfsafariviewcontroller-tree/BE-0396-ios-sfsafariviewcontroller-tree.md),
-[`bajutsu/common/drivers/base.py`](../../bajutsu/common/drivers/base.py),
+[`bajutsu/common/drivers/base.py`](../../bajutsu/common/drivers/base),
 [`BajutsuKit/Runner/Sources/XcuitestElementProvider.swift`](../../BajutsuKit/Runner/Sources/XcuitestElementProvider.swift)

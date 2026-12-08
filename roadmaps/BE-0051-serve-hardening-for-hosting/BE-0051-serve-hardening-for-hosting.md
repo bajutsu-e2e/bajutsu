@@ -61,4 +61,4 @@ Anything multi-tenant stays in BE-0015 and BE-0016: per-org keys, role-based acc
 
 [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) (public/cloud hosting),
 [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md) (self-hosting),
-`bajutsu/serve/`, [cli.md](../../docs/cli.md#serve)
+`bajutsu/serve/`, [cli.md](../../docs/reference/cli.md#serve)

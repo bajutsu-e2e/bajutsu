@@ -183,7 +183,7 @@ lands a finished item.
      No LLM sits on the `run`/CI verdict path.
      Determinism comes first, and config stays app-agnostic. The skill is a human/agent procedure
      only and adds no automation to CI, so it introduces no new machinery on any gate.
-7. **Docs.** Keep the three-skill triangle in [`docs/ai-development.md`](../../docs/ai-development.md)
+7. **Docs.** Keep the three-skill triangle in [`docs/ai-development.md`](../../docs/contributing/index.md)
    (and its `docs/ja/` mirror) and the contributor tutorial in step with the skill. `ideation` is
    author only, `implement-be` ships a numbered item, and `propose-and-build` does both in one PR.
    Cross-link the `References` of the three SKILL.md files.
@@ -287,5 +287,5 @@ The other is the id-confinement invariant that the SKILL.md encodes.
 - [`scripts/lint_pr.py`](../../scripts/lint_pr.py) · [`.github/workflows/pr-title.yml`](../../.github/workflows/pr-title.yml)
   — the CI check that keeps a BE-creation branch on a plain scoped title; it fires only when a branch
   encodes a real id, which this flow's branch never does.
-- [`CLAUDE.md`](../../AGENTS.md) · [`docs/ai-development.md`](../../docs/ai-development.md) — the
+- [`CLAUDE.md`](../../AGENTS.md) · [`docs/ai-development.md`](../../docs/contributing/index.md) — the
   parallel-work rules and the three-skill triangle this documents.

@@ -171,5 +171,5 @@ Log:
   — the live-device topology, distinct from the batch topology this item extends.
 - [BE-0198 — serve state and job-registry split](../BE-0198-serve-state-job-registry-split/BE-0198-serve-state-job-registry-split.md)
   — the job registry whose concurrency cap enforces the device budget.
-- [`docs/devicefarm.md`](../../docs/devicefarm.md) — the Device Farm how-to this item extends with the
+- [`docs/devicefarm.md`](../../docs/guides/device-cloud.md) — the Device Farm how-to this item extends with the
   serve dispatch flow.

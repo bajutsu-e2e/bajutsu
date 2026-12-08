@@ -166,12 +166,12 @@ preconditions:
   model in its destination key. `emulate` moves from `WebRunsOn` into the `browser` block.
 - The scenario schema drops `preconditions.runsOn` and gains `preconditions.device.ios`.
 - `bajutsu config schema` emits the destination blocks.
-- [Configuration](../../docs/configuration.md#device-conditions-runson) and its `docs/ja/` mirror
+- [Configuration](../../docs/reference/config.md) and its `docs/ja/` mirror
   take the new shape, the migration table, and the examples.
-- [CLI](../../docs/cli.md) drops the scenario's `runsOn` section. [Scenarios](../../docs/scenarios.md)
+- [CLI](../../docs/reference/cli.md) drops the scenario's `runsOn` section. [Scenarios](../../docs/reference/scenario/index.md)
   drops the `preconditions.runsOn` group from the scenario schema. Both have `docs/ja/` mirrors that
-  change with them. [Architecture](../../docs/architecture.md) updates the `common/config/` row.
-- [run-loop](../../docs/run-loop.md) and `demos/showcase/SPEC.md` name
+  change with them. [Architecture](../../docs/internals/architecture.md) updates the `common/config/` row.
+- [run-loop](../../docs/internals/run-pipeline.md) and `demos/showcase/SPEC.md` name
   `preconditions.runsOn.ios.locale` or `seedPhotos` in prose, and take the new path. So do
   `docs/ja/run-loop.md`, `demos/showcase/SPEC.ja.md`, and
   `roadmaps/BE-0430-ios-cross-app-ui-control-feasibility/misc/ios-home-screen-widget-feasibility.md`.

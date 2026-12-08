@@ -151,11 +151,11 @@ test for either backend's read path passes unmodified against the new base class
 
 ## References
 
-- [`bajutsu/drivers/idb.py:209-321`](../../bajutsu/drivers/idb.py) — `IdbDriver`'s read path, the
+- `bajutsu/drivers/idb.py:209-321` — `IdbDriver`'s read path, the
   first copy of the duplicated logic.
-- [`bajutsu/drivers/adb.py:194-335`](../../bajutsu/drivers/adb.py) — `AdbDriver`'s read path, the
+- [`bajutsu/drivers/adb.py:194-335`](../../bajutsu/common/drivers/adb) — `AdbDriver`'s read path, the
   second copy.
-- [`bajutsu/drivers/base.py`](../../bajutsu/drivers/base.py) — `resolve_unique` / `find_all`, the
+- [`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base) — `resolve_unique` / `find_all`, the
   shared selector-resolution core that `_resolve` calls into and that this item leaves unchanged.
 - [BE-0118 — Unify the `wait_for` polling contract across
   drivers](../BE-0118-wait-for-contract-unification/BE-0118-wait-for-contract-unification.md) — a

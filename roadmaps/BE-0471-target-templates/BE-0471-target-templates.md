@@ -16,7 +16,7 @@
 
 ## Introduction
 
-A [target](../../docs/glossary.md#target-app-device) declares every per-app difference in
+A [target](../../docs/reference/glossary.md) declares every per-app difference in
 `bajutsu.config.yaml`. Two layers shape it today: `defaults` for every target, and
 `defaults.platforms.<platform>` for every target of one platform. Nothing sits between "all targets"
 and "this one target". This item adds that middle layer, the **target template**.
@@ -79,7 +79,7 @@ targets:
   itself. A template that extends another template places the base first, so the extending
   template wins over its base.
 - **The merge rules are the existing ones.** The five rules in
-  [Defaults](../../docs/configuration.md#defaults) apply to every layer.
+  [Defaults](../../docs/reference/config.md) apply to every layer.
   - Dictionaries merge key by key, and `null` clears a key.
   - Lists replace.
   - `run.secrets` and each `evidence.redact` list union, and `null` on those union lists or their

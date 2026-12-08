@@ -179,7 +179,7 @@ id 規約と各セレクタ候補を突き合わせます。候補をすでに�
 - [`.github/workflows/android-e2e.yml`](../../.github/workflows/android-e2e.yml)、
   [`demos/showcase/android/Makefile`](../../demos/showcase/android/Makefile) — 本項目が
   `showcase-views` も `showcase-compose` と並べて駆動するよう広げる CI レーン。
-- [`docs/scenarios.md`](../../docs/scenarios.md) — 本項目が追加する候補リストのセレクタ DSL。
+- [`docs/scenarios.md`](../../docs/reference/scenario/index.md) — 本項目が追加する候補リストのセレクタ DSL。
 - [BE-0007](../BE-0007-android-backend/BE-0007-android-backend.md) — 本項目が id の厳密一致を
   そのまま保つ Android バックエンドとドライバ。
 - [BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions.md) —

@@ -15,7 +15,7 @@
 
 ## はじめに
 
-この項目は、[シナリオ](../../docs/ja/glossary.md#シナリオのオーサリング)から、テスト対象アプリが一度も起動していないアプリをバンドルIDで起動し、
+この項目は、[シナリオ](../../docs/reference/glossary.md)から、テスト対象アプリが一度も起動していないアプリをバンドルIDで起動し、
 そのアプリ自身のUIを操作できるようにします。シナリオは、YAML（YAML Ain't Markup Language）で
 記述します。操作の中身は、アクセシビリティツリーの読み取り、タップ、文字入力、アサーションです。
 テスト対象アプリを操作するときと同じ書き方になります。
@@ -111,7 +111,7 @@ XCUITest backendは、テスト対象アプリ1つを指すハンドルを軸に
 
 ブロックを抜けるとき、ドライバは、ブロックに入る前にアクティブだったアプリへactivateし直します。
 抜けるのは、最後のステップが完了したときと、中のステップが失敗したときです。これは
-[`web: { within, steps }`](../../docs/dsl-grammar.md)（BE-0037）が持つ、入って抜けるという契約を
+[`web: { within, steps }`](../../docs/reference/scenario/index.md)（BE-0037）が持つ、入って抜けるという契約を
 そのまま踏襲したもので、別の契約を新しく発明してはいません。
 
 `app:`ブロックを入れ子にした場合も、スパイクが手作業でなぞったのと同じスタック規律に従います
@@ -176,7 +176,7 @@ XcodeGenが生成するgitignore対象の成果物です
 ### Unit 3 — capabilityのゲーティング
 
 `app:`はXCUITest限定なので、専用のpreflightトークンが要ります。`handleSystemAlert`や
-`setPickerValue`（[docs/architecture.md](../../docs/architecture.md#implementation-status)）と並ぶ、
+`setPickerValue`（[docs/architecture.md](../../docs/internals/architecture.md)）と並ぶ、
 操作単位の新しいcapabilityです。BE-0212が、古い粗い`deviceControl`ファミリーを操作単位のトークンへ
 分割した前例にならいます。オール・オア・ナッシングのゲートにはしません。
 

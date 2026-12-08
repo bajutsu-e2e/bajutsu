@@ -38,7 +38,7 @@ Two structural asymmetries remain across the three files:
   `web-e2e.yml` each split their work across named jobs.
 - iOS has **no per-PR element-tree golden**. `ios-e2e.yml` runs smoke, codegen, gestures,
   conformance, and visual. The idb golden runs weekly in
-  [`idb-monitor.yml`](../../.github/workflows/idb-monitor.yml). `android-e2e.yml` runs its golden
+  `idb-monitor.yml`. `android-e2e.yml` runs its golden
   on every relevant PR.
 
 The three lanes share one functional core. It answers the question "does bajutsu actually drive
@@ -112,7 +112,7 @@ separately, so three units remain.
    golden, visual, conformance, codegen, gestures, and fallback each platform's on-device workflow
    carries. It also records why a platform omits one. For example, Web has no golden or visual
    job, and Android has no conformance job yet (unit 4). The convention lives in
-   [`docs/ai-development.md`](../../docs/ai-development.md), in English and in the `docs/ja/`
+   [`docs/ai-development.md`](../../docs/contributing/index.md), in English and in the `docs/ja/`
    mirror. A future backend (Flutter is the planned fourth, per `CLAUDE.md`) then has a written
    shape to match. It no longer has three files to reverse-engineer.
 
@@ -163,7 +163,7 @@ separately, so three units remain.
 - [`android-e2e.yml`](../../.github/workflows/android-e2e.yml),
   [`ios-e2e.yml`](../../.github/workflows/ios-e2e.yml),
   [`web-e2e.yml`](../../.github/workflows/web-e2e.yml),
-  [`idb-monitor.yml`](../../.github/workflows/idb-monitor.yml)
+  `idb-monitor.yml`
 - [BE-0122](../BE-0122-workflow-name-legibility/BE-0122-workflow-name-legibility.md) — legible
   workflow/job names, the precedent this item extends one level down to job granularity/content.
 - [BE-0208](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci.md),

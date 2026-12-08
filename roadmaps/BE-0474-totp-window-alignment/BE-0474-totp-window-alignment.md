@@ -192,9 +192,9 @@ a scenario that never sets the field dumps identically. Evidence snapshots (`red
    that a step without `warnings` on an older run means the run predates the field. Render the field
    in the HTML report. A test checks that a passing step with a warning keeps `ok` true and an empty
    `reason`.
-5. **Documentation.** Update [`docs/scenarios.md`](../../docs/scenarios.md),
-   [`docs/dsl-grammar.md`](../../docs/dsl-grammar.md), and the `docs/ja/` mirrors. Add a short note to
-   [`docs/architecture.md`](../../docs/architecture.md) where the page describes the `totp` step.
+5. **Documentation.** Update [`docs/scenarios.md`](../../docs/reference/scenario/index.md),
+   [`docs/dsl-grammar.md`](../../docs/reference/scenario/index.md), and the `docs/ja/` mirrors. Add a short note to
+   [`docs/architecture.md`](../../docs/internals/architecture.md) where the page describes the `totp` step.
 
 ## Alternatives considered
 

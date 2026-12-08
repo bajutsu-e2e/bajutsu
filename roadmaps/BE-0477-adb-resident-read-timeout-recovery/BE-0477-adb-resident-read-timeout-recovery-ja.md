@@ -165,4 +165,4 @@ dump の経路は読み取りとタップはできますが、非 ASCII の文�
 - [BE-0367](../BE-0367-android-ci-emulator-diagnostics/BE-0367-android-ci-emulator-diagnostics-ja.md)：任意で有効にする停止時の診断。その logcat の末尾に、各段階の所要時間も残ります。
 - [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md)：keepalive 接続。
 - [BE-0476](../BE-0476-android-non-ascii-text-entry/BE-0476-android-non-ascii-text-entry-ja.md)：この切り替えがステップの失敗につながる原因になった `POST /type` の経路。
-- 遅い読み取りを再現する手順は [`BajutsuAndroidUIAutomatorServer/README.ja.md`](../../BajutsuAndroidUIAutomatorServer/README.ja.md#遅い読み取りの測定) にあります。
+- 遅い読み取りを再現する手順は [`BajutsuAndroidUIAutomatorServer/README.ja.md`](../../BajutsuAndroidUIAutomatorServer/README.md) にあります。

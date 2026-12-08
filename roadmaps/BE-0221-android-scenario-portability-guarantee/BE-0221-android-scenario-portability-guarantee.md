@@ -195,7 +195,7 @@ Log:
 - [`.github/workflows/android-e2e.yml`](../../.github/workflows/android-e2e.yml),
   [`demos/showcase/android/Makefile`](../../demos/showcase/android/Makefile) — the CI lane this item
   widens to drive `showcase-views` alongside `showcase-compose`.
-- [`docs/scenarios.md`](../../docs/scenarios.md) — the candidate-list selector DSL this item adds.
+- [`docs/scenarios.md`](../../docs/reference/scenario/index.md) — the candidate-list selector DSL this item adds.
 - [BE-0007](../BE-0007-android-backend/BE-0007-android-backend.md) — the Android backend and driver
   whose exact id matching this item keeps unchanged.
 - [BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions.md) — the

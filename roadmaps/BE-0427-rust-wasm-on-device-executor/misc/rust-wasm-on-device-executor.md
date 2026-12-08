@@ -3,12 +3,12 @@
 > ステータス: ドラフト
 > 対象: `bajutsu/common/orchestrator/`、`bajutsu/common/drivers/base/`、`bajutsu/common/drivers/xcuitest.py`、
 > `bajutsu/common/drivers/adb.py`、`BajutsuKit`、`BajutsuAndroidUIAutomatorServer`
-> 関連: [BE-0407](../../roadmaps/BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md)、
-> [BE-0408](../../roadmaps/BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol.md)、
-> [BE-0409](../../roadmaps/BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor.md)、
-> [BE-0410](../../roadmaps/BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md)、
-> [BE-0365](../../roadmaps/BE-0365-in-app-control-channel/BE-0365-in-app-control-channel.md)、
-> [BE-0114](../../roadmaps/BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md)
+> 関連: [BE-0407](../../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md)、
+> [BE-0408](../../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol.md)、
+> [BE-0409](../../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor.md)、
+> [BE-0410](../../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md)、
+> [BE-0365](../../BE-0365-in-app-control-channel/BE-0365-in-app-control-channel.md)、
+> [BE-0114](../../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md)
 
 シナリオの決定論的な解釈を、1つのRustクレートとして書きます。解釈の対象は、セレクタ解決、待機とアサーションの評価、制御フローです。
 ホスト側のPythonはPyO3経由で、デバイス上のランナー(iOSとAndroid)はWebAssembly(WASM)経由で、同じバイナリの判定ロジックを呼びます。
@@ -59,17 +59,17 @@ BE-0408〜0410が提案する段階的ロールアウトの代替案であり、
 
 ## 2. なぜつくるのか
 
-[BE-0407](../../roadmaps/BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md)は、実機計測の結果を示しました。
+[BE-0407](../../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning.md)は、実機計測の結果を示しました。
 1回の`tap`ステップは、iOSで0.95〜1.07秒、Androidで3.25〜3.32秒かかります。
 目標は250〜500ミリ秒であり、ホストとデバイスの間の往復そのものが支配的なコストでした。
 原因は、ホストが50ミリ秒間隔でポーリングしながら条件を評価し、そのたびにHypertext Transfer Protocol(HTTP)のラウンドトリップを払っていることにあります。
-[BE-0408](../../roadmaps/BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol.md)は、この往復を減らす設計を示しました。
+[BE-0408](../../BE-0408-step-latency-device-executor-protocol/BE-0408-step-latency-device-executor-protocol.md)は、この往復を減らす設計を示しました。
 その設計では、セレクタ解決と、待機およびアサーションの判定ロジックを、SwiftとKotlinへそれぞれ独立に移植します。
 
 BE-0408自身が明言しているとおり、独立移植には意味論的ドリフトのリスクが伴います。
 ホスト側のPython実装、iOS向けのSwift実装、Android向けのKotlin実装は、3つの独立したコードです。
 3つのコードは、同じセレクタに対して常に同じ判定を返し続けなければなりません。
-BE-0408は、[BE-0114](../../roadmaps/BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md)のドライバ適合スイートを拡張して、このズレを検知する計画です。
+BE-0408は、[BE-0114](../../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md)のドライバ適合スイートを拡張して、このズレを検知する計画です。
 しかし適合スイートの拡張は、「ズレを検知するテストを書き足す」対策であって、「ズレがそもそも起こらない」構造ではありません。
 `find_all`と`resolve_unique`の判定基準は、`bajutsu/common/drivers/base/_functions.py:152,274`にあります。
 判定基準を将来変更するとき、変更した人は3つの言語で同じ変更をします。
@@ -134,11 +134,11 @@ PyO3バインディングはネイティブターゲット向けで、WASMバイ
 ターゲットに依存する差が、判定を分けることがあります。
 差の例は、`usize`の幅(64ビットと32ビット)、浮動小数点の丸めと文字列化、`HashMap`の反復順です。
 順序が判定に効く箇所では、この差が非決定性になりえます。
-例えば、`resolve_unique`の重複畳み込み([`bajutsu/common/drivers/base/_functions.py:274`](../../bajutsu/common/drivers/base/_functions.py))です。
+例えば、`resolve_unique`の重複畳み込み([`bajutsu/common/drivers/base/_functions.py:274`](../../../bajutsu/common/drivers/base/_functions.py))です。
 この箇所では、ホストとデバイスが別の要素を選ぶ形になります。
 
 そこでクレートは、順序が判定に効く箇所の型を、`BTreeMap`のような決定的な型に限ります。
-加えて、両ターゲットが[BE-0114](../../roadmaps/BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md)のドライバ適合スイートの同じフィクスチャに対して同一の結果を返すことを、CIで継続的に突き合わせます。
+加えて、両ターゲットが[BE-0114](../../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md)のドライバ適合スイートの同じフィクスチャに対して同一の結果を返すことを、CIで継続的に突き合わせます。
 この差分検査を前提とすることで、BE-0408が抱える3実装間の意味論的ドリフトのリスクを、実装を1つに絞る形で大きく減らします。
 適合スイートの役割は2つです。
 1つは、`FakeDriver`など既存の`Driver`実装と同じフィクスチャに対して、このクレートを検証することです。
@@ -186,7 +186,7 @@ BE-0409が同名で提案している設計と、意図的に同じ名前にし�
 - `operations`という直列キュー
 - `serialized(_:)`内の`DispatchQueue.main.sync`
 
-実装は[`APIHandler.swift:51,354-366`](../../BajutsuKit/Sources/BajutsuRunner/APIHandler.swift)にあります。
+実装は[`APIHandler.swift:51,354-366`](../../../BajutsuKit/Sources/BajutsuRunner/APIHandler.swift)にあります。
 シナリオ全体を実行する`POST /scenario`は、実行中このキューを占有し続けます。
 そのため、`POST /scenario/cancel`や区間証跡の開始および終了を伝えるコマンドを、同じキュー経由で届けると、シナリオが終わるまで処理されません。
 今日`health`と`setInterruptionPolicy`がこのキューを迂回しているのと同じ扱いを、新しい2つのエンドポイントにも与える必要があります。
@@ -230,8 +230,8 @@ CLIのライブ出力とWeb UIのReplayタブの見え方は変えません。
 
 ### 既存機構との整合
 
-- **キャンセル([BE-0370](../../roadmaps/BE-0370-graceful-run-cancel/BE-0370-graceful-run-cancel.md))**：`POST /scenario`と対になる`POST /scenario/cancel`を追加します。同じ認証トークンで保護します。ランナー内のRustループは、ステップの境界ごとにフラグをポーリングし、このエンドポイントがそのフラグを立てます。iOS側は、前述のとおり、このエンドポイントを直列キューの外で処理します。ホストが`SIGTERM`やWeb UIの停止ボタンを受けたら、この認証済みリクエストを送ってから、ストリームの終端を待ちます。シナリオ全体を1回で渡す設計でも、キャンセルの反応点はステップ境界のまま変わりません。
-- **バックエンドのクラッシュ復旧([BE-0291](../../roadmaps/BE-0291-xcuitest-runner-reuse-across-scenarios/BE-0291-xcuitest-runner-reuse-across-scenarios.md)、BE-0407の`recovery.py`)**：ランナープロセスがシナリオの途中で落ちる場合を考えます。ホストは、接続断として、今日と同じ`BackendCrashError`を検出します。既存の再リースとリトライの判断を、そのまま使います。この経路は変更しません。
+- **キャンセル([BE-0370](../../BE-0370-graceful-run-cancel/BE-0370-graceful-run-cancel.md))**：`POST /scenario`と対になる`POST /scenario/cancel`を追加します。同じ認証トークンで保護します。ランナー内のRustループは、ステップの境界ごとにフラグをポーリングし、このエンドポイントがそのフラグを立てます。iOS側は、前述のとおり、このエンドポイントを直列キューの外で処理します。ホストが`SIGTERM`やWeb UIの停止ボタンを受けたら、この認証済みリクエストを送ってから、ストリームの終端を待ちます。シナリオ全体を1回で渡す設計でも、キャンセルの反応点はステップ境界のまま変わりません。
+- **バックエンドのクラッシュ復旧([BE-0291](../../BE-0291-xcuitest-runner-reuse-across-scenarios/BE-0291-xcuitest-runner-reuse-across-scenarios.md)、BE-0407の`recovery.py`)**：ランナープロセスがシナリオの途中で落ちる場合を考えます。ホストは、接続断として、今日と同じ`BackendCrashError`を検出します。既存の再リースとリトライの判断を、そのまま使います。この経路は変更しません。
 - **区間証跡**：「やらないこと」に書いたとおり、開始と終了の判断はホストに残します。この開始と終了のコマンドも、iOS側では前述の直列キューの外で処理する必要があります。
 
 ## 4. 検討した代替案と、採らなかった理由

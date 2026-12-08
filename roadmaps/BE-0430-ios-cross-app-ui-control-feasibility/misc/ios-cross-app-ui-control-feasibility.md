@@ -2,7 +2,7 @@
 
 > ステータス: 調査完了（結果は[BE-0430](../BE-0430-ios-cross-app-ui-control-feasibility-ja.md)のシナリオ記法の設計の根拠に使う）
 > 対象: `BajutsuKit/Runner/`（XCUITest backend）
-> 関連: [docs/drivers.md](../drivers.md#xcuitest-ios)、[docs/architecture.md](../architecture.md#xcuitest-ios)、[docs/dsl-grammar.md](../dsl-grammar.md)
+> 関連: [docs/drivers.md](../../../docs/internals/drivers.md)、[docs/architecture.md](../../../docs/internals/architecture.md)、[docs/dsl-grammar.md](../../../docs/reference/scenario/index.md)
 
 BajutsuのXCUITest backendは、テスト対象アプリ以外のアプリを操作できるでしょうか。
 ここでは、Safari.app、Maps.app、Contacts.appを例にとります。
@@ -30,14 +30,14 @@ BajutsuのXCUITest backendは、テスト対象アプリ以外のアプリを操
 ## 2. なぜつくったか
 
 XCUITest backendは現在、テスト対象アプリ1つを指すハンドルを軸に組まれています（`XcuitestElementProvider.app`）。
-実装は[`XcuitestElementProvider.swift:35`](../../BajutsuKit/Runner/Sources/XcuitestElementProvider.swift)にあります。
+実装は[`XcuitestElementProvider.swift:35`](../../../BajutsuKit/Runner/Sources/XcuitestElementProvider.swift)にあります。
 例外は、SpringBoard（システムアラート）とcom.apple.SafariViewService（`SFSafariViewController`を描画するプロセス）の2つに限ります。
 どちらも、`bundleIdentifier`だけで構築した副次ハンドルを持ちます。
-読み取った結果は、専用実装がテスト対象アプリのツリーへ**マージ**します（[`:38-41`](../../BajutsuKit/Runner/Sources/XcuitestElementProvider.swift)）。
+読み取った結果は、専用実装がテスト対象アプリのツリーへ**マージ**します（[`:38-41`](../../../BajutsuKit/Runner/Sources/XcuitestElementProvider.swift)）。
 この専用実装は、テスト対象アプリと同じ画面に重なって出る場面にしか対応しません。
 
 この2つの副次ハンドルは、`.launch()`を一度も呼ばずに構築されます。
-`.state == .runningForeground`を見てから読み取ります（[`:73-77`](../../BajutsuKit/Runner/Sources/XcuitestElementProvider.swift)）。
+`.state == .runningForeground`を見てから読み取ります（[`:73-77`](../../../BajutsuKit/Runner/Sources/XcuitestElementProvider.swift)）。
 この形は、XCUITestが公式に提供する「マルチアプリUIテスト」機能の一部を使います。
 この機能は、`XCUIApplication(bundleIdentifier:)`と`.activate()`で任意のインストール済みアプリを前面に出し、そのアプリ自身のアクセシビリティツリーを読みます。
 Bajutsuは、この機能をSpringBoardとSafariViewServiceという2つの固定した相手にだけ使っています。
@@ -45,7 +45,7 @@ Bajutsuは、この機能をSpringBoardとSafariViewServiceという2つの固�
 ただし、次の2点は現在のコードを読むだけでは判定できませんでした。
 
 - SpringBoardとSafariViewServiceは、どちらもOS自身が前面に出す相手です。テスト対象アプリ側の操作をきっかけに、OSが自発的にフォアグラウンドを渡します。システムアラートの表示や、SFSafariViewControllerの提示がそれにあたります。Safari.app本体やMaps.app、Contacts.appは、これと違います。ユーザー操作なしには勝手に前面へ出てきません。こうしたアプリを、テスト対象アプリの協力なしに`activate()`だけで前面へ出せるかどうかは、確かめていませんでした。
-- 常駐ランナーは、1つの長寿命テストメソッドが多数の操作を捌く設計です（[`RunnerUITest.swift:15-16`](../../BajutsuKit/Runner/Sources/RunnerUITest.swift)のコメント）。SpringBoardとSafariViewServiceの読み取りは、この設計の中ですでに実証済みです。フォアグラウンドの主が何度も入れ替わる操作でも、同じ前提が保たれるかどうかは、確かめていませんでした。たとえばSafari→Maps→Contacts→元のアプリという切り替えの連続です。
+- 常駐ランナーは、1つの長寿命テストメソッドが多数の操作を捌く設計です（[`RunnerUITest.swift:15-16`](../../../BajutsuKit/Runner/Sources/RunnerUITest.swift)のコメント）。SpringBoardとSafariViewServiceの読み取りは、この設計の中ですでに実証済みです。フォアグラウンドの主が何度も入れ替わる操作でも、同じ前提が保たれるかどうかは、確かめていませんでした。たとえばSafari→Maps→Contacts→元のアプリという切り替えの連続です。
 
 ### 得られた答え
 
@@ -85,9 +85,9 @@ Safariの2件のずれは、ページの読み込み状況のような一過性�
 `BajutsuKit/Runner/Sources/`に一時ファイル`CrossAppFeasibilitySpike.swift`を追加しました。実行は`BajutsuRunnerUITests`ターゲットで行いました。
 **当初、このターゲットへの追加には`project.pbxproj`の手編集が要ると見込んでいましたが、これは誤りでした。**
 
-`BajutsuKit/Runner/project.yml`（[`project.yml:36-37`](../../BajutsuKit/Runner/project.yml)）では、`Sources`ディレクトリが`BajutsuRunnerUITests`の`sources`です。
+`BajutsuKit/Runner/project.yml`（[`project.yml:36-37`](../../../BajutsuKit/Runner/project.yml)）では、`Sources`ディレクトリが`BajutsuRunnerUITests`の`sources`です。
 XcodeGenは、`Sources/`配下の`.swift`ファイルをすべて自動的に拾います。
-`BajutsuRunner.xcodeproj/`は、`.gitignore`（[`.gitignore:63`](../../.gitignore)）でリポジトリから除外されています。
+`BajutsuRunner.xcodeproj/`は、`.gitignore`（[`.gitignore:63`](../../../.gitignore)）でリポジトリから除外されています。
 このディレクトリで`xcodegen generate`を実行するたびに、`project.yml`から生成し直されます。
 新しいSwiftファイルを追加したら、`xcodegen generate`を実行するだけでよく、`project.pbxproj`を手で編集する必要はありません。
 
@@ -105,7 +105,7 @@ xcodebuild test \
 
 `-skipPackagePluginValidation`を付けないと、`xcodebuild`は「プラグインを有効化してから使ってください」というビルドエラーで止まります。
 `BajutsuRunner`が`swift-openapi-generator`のビルドツールプラグインに依存しているため、このフラグが要ります。
-`demos/showcase/Makefile`がXCUITestランナーをビルドする箇所（[`demos/showcase/Makefile:54-62`](../../demos/showcase/Makefile)）も、同じ理由でこのフラグを使っています。
+`demos/showcase/Makefile`がXCUITestランナーをビルドする箇所（[`demos/showcase/Makefile:54-62`](../../../demos/showcase/Makefile)）も、同じ理由でこのフラグを使っています。
 
 ### テストコード
 

@@ -18,7 +18,7 @@
 
 本提案は、次のルールを `CLAUDE.md` と `docs/ai-development.md` の恒常的な規約にします。
 
-> BE ロードマップ項目や `docs/` 配下のページが、[`docs/glossary.md`](../../docs/glossary.md)（日本語版は [`docs/ja/glossary.md`](../../docs/ja/glossary.md)）の用語を Bajutsu 固有の意味で使うとします。そのページで最初に実質的に言及する箇所は、用語の説明をその場で書き直さず、用語集の該当項目へのリンクにします。
+> BE ロードマップ項目や `docs/` 配下のページが、[`docs/glossary.md`](../../docs/reference/glossary.md)（日本語版は [`docs/ja/glossary.md`](../../docs/reference/glossary.md)）の用語を Bajutsu 固有の意味で使うとします。そのページで最初に実質的に言及する箇所は、用語の説明をその場で書き直さず、用語集の該当項目へのリンクにします。
 
 このルール自体は、目新しいものではありません。[BE-0213](../BE-0213-glossary-and-docs-structure/BE-0213-glossary-and-docs-structure-ja.md) が用語集を作った際に、一度だけ文章にしていました。しかし、恒常的な規約としては機能してきませんでした。その理由は、次の「動機」で説明します。
 
@@ -45,7 +45,7 @@
 
 **ロードマップ側。** ロードマップ側の欠落は、さらに徹底しています。BE 項目は英語と日本語それぞれ 277 件あります。用語集を作った BE-0213 自身を除いて、どの項目も用語集を参照していません。driver、backend、actuator、platform のまとまりの用語を使っている項目は、定義へのリンクなしで書かれています。target、app、device のまとまり、`trace` と `triage`、`capturePolicy` についても同様です。
 
-この規約をすでに実践しているページが、1 つだけあります。[`getting-started/web.md`](../../docs/getting-started/web.md) は、語彙の初出で `glossary.md` にリンクしています。本提案が、ほかのすべてのページに求める書き方そのものです。ルールさえ明文化されていれば、従うのは難しくないことを、このページが示しています。
+この規約をすでに実践しているページが、1 つだけあります。[`getting-started/web.md`](../../docs/start/quickstart.md) は、語彙の初出で `glossary.md` にリンクしています。本提案が、ほかのすべてのページに求める書き方そのものです。ルールさえ明文化されていれば、従うのは難しくないことを、このページが示しています。
 
 放置すれば、同じ種類のずれが繰り返されます。BE-0213 自身も、ページを横並びで棚卸しして見つけた、具体的なずれから始まりました。`getting-started.md` はシナリオを「test」と呼び、`scenarios.md` は同じものを「scenario」と呼んでいました。この食い違いを、公開前に止める用語集は、まだありませんでした。
 
@@ -100,11 +100,11 @@
 
 - [BE-0213](../BE-0213-glossary-and-docs-structure/BE-0213-glossary-and-docs-structure-ja.md)：
   `docs/glossary.md` を作り、初出箇所をリンクするというルールを最初に述べた項目
-- [`docs/glossary.md`](../../docs/glossary.md) ·
-  [`docs/ja/glossary.md`](../../docs/ja/glossary.md)：本提案のすべてのリンクが指す先のページ
-- [`docs/ai-development.md`](../../docs/ai-development.md)：バイリンガル文書の規約や DESIGN.md
+- [`docs/glossary.md`](../../docs/reference/glossary.md) ·
+  [`docs/ja/glossary.md`](../../docs/reference/glossary.md)：本提案のすべてのリンクが指す先のページ
+- [`docs/ai-development.md`](../../docs/contributing/index.md)：バイリンガル文書の規約や DESIGN.md
   整合性の規約と並べて、本提案の規約を追加する「文書の文体」節
 - [BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment.md)：本提案の運用
   区分（CI のゲートではなくレビュー時の規約）が従う DESIGN.md 整合性の規約
-- [`docs/getting-started/web.md`](../../docs/getting-started/web.md)：この規約をすでに実践している
+- [`docs/getting-started/web.md`](../../docs/start/quickstart.md)：この規約をすでに実践している
   唯一のページであり、埋め戻し作業の手本

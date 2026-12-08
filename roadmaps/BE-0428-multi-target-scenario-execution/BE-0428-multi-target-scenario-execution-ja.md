@@ -16,9 +16,9 @@
 
 ## はじめに
 
-シナリオに、新しいフィールドを2つ追加します。トップレベルの`targets`は、そのシナリオが操作する[ターゲット](../../docs/ja/glossary.md#target-app-device)をすべて列挙します。ステップごとの`target`は、各ステップがどのターゲットで実行されるかを指定します。
+シナリオに、新しいフィールドを2つ追加します。トップレベルの`targets`は、そのシナリオが操作する[ターゲット](../../docs/reference/glossary.md)をすべて列挙します。ステップごとの`target`は、各ステップがどのターゲットで実行されるかを指定します。
 
-両方を設定すると、1つのシナリオファイルの中で、あるターゲットを操作し、別のターゲットで結果を確認できます。行き来は自由です。iOSターゲットで「いいね」をタップし、Webターゲットでカウントが更新されたことを確認できます。続けてWebターゲットでコメントを編集し、iOSターゲットに届いたことを確認できます。この一連の流れは、決定的な[`bajutsu run`](../../docs/cli.md)の1回の呼び出しとして、1つの合否判定で実行されます。
+両方を設定すると、1つのシナリオファイルの中で、あるターゲットを操作し、別のターゲットで結果を確認できます。行き来は自由です。iOSターゲットで「いいね」をタップし、Webターゲットでカウントが更新されたことを確認できます。続けてWebターゲットでコメントを編集し、iOSターゲットに届いたことを確認できます。この一連の流れは、決定的な[`bajutsu run`](../../docs/reference/cli.md)の1回の呼び出しとして、1つの合否判定で実行されます。
 
 `targets`に列挙したターゲットは、最初のステップの前にまとめて起動し、最後のステップの後にまとめて後片付けします。`target`を省略したステップは、今までと同じ挙動をします。既存の単一ターゲットのシナリオは、変更が要りません。
 
@@ -128,7 +128,7 @@ iOS側のステップは、`demos/showcase/scenarios/firstlook.yaml`自身の「
 
 それ以外の点で、この例は変わりません。実在のid、既存の2つのシナリオファイルそれぞれの実際のステップの流れがあり、2つのアプリがデータを共有しているという製品上の主張はしていません。
 
-`Scenario`は、`targets: list[str] = Field(default_factory=list)`を新たに持ちます。既存の`before`、`steps`、`after`と並ぶ位置です([`bajutsu/common/scenario/models/scenario/scenario.py:45-84`](../../bajutsu/common/scenario/models/scenario/scenario.py))。各要素は`targets.<name>`という設定単位を指します。これは、`--target`が今日解決しているのと同じ[ターゲット](../../docs/ja/glossary.md#target-app-device)です。要素には2つの規則があります。
+`Scenario`は、`targets: list[str] = Field(default_factory=list)`を新たに持ちます。既存の`before`、`steps`、`after`と並ぶ位置です([`bajutsu/common/scenario/models/scenario/scenario.py:45-84`](../../bajutsu/common/scenario/models/scenario/scenario.py))。各要素は`targets.<name>`という設定単位を指します。これは、`--target`が今日解決しているのと同じ[ターゲット](../../docs/reference/glossary.md)です。要素には2つの規則があります。
 
 - 宣言された名前は、読み込んだ設定にすでに存在していなければなりません。チェックの方法は、今日の`--target`と同じです。
 - `targets`の中で同じ名前を2回宣言すると、黙って重複除去されるのではなく、読み込み時に拒否されます。
@@ -465,10 +465,10 @@ iOS側のステップは、`demos/showcase/scenarios/firstlook.yaml`自身の「
 
 ## 参考
 
-- [`docs/scenarios.md`](../../docs/scenarios.md)：このアイテムが拡張するシナリオファイルの形式です。
-- [`docs/run-loop.md`](../../docs/run-loop.md)：このアイテムが一般化する、`run_scenario`の単一
+- [`docs/scenarios.md`](../../docs/reference/scenario/index.md)：このアイテムが拡張するシナリオファイルの形式です。
+- [`docs/run-loop.md`](../../docs/internals/run-pipeline.md)：このアイテムが一般化する、`run_scenario`の単一
   ドライバのステップループです。
-- [`docs/ja/glossary.md#target-app-device`](../../docs/ja/glossary.md#target-app-device)：ターゲットとは
+- [`docs/ja/glossary.md#target-app-device`](../../docs/reference/glossary.md)：ターゲットとは
   何か、それが駆動するアプリやデバイスとどう違うかです。
 - [BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions-ja.md)：
   このアイテムの複数ドライバ実行がなお依存する、バックエンドに依存しない中核です。各ターゲットは、

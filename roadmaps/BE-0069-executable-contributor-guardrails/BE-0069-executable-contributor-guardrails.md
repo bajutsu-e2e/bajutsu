@@ -15,7 +15,7 @@
 
 ## Introduction
 
-This item promotes the contributor procedures that today live only as **prose** into **human-runnable commands**. The prose sits in [`CLAUDE.md`](../../AGENTS.md), in the `ideation` and `implement-be` skills, and in [`docs/ai-development.md`](../../docs/ai-development.md). The commands are `make` targets backed by small scripts.
+This item promotes the contributor procedures that today live only as **prose** into **human-runnable commands**. The prose sits in [`CLAUDE.md`](../../AGENTS.md), in the `ideation` and `implement-be` skills, and in [`docs/ai-development.md`](../../docs/contributing/index.md). The commands are `make` targets backed by small scripts.
 
 One entrypoint then serves both a human who starts a task and an AI that does it on behalf of that human. A guardrail stops being a recipe that only an agent follows reliably from prose. It becomes a command that anyone can run.
 
@@ -35,7 +35,7 @@ The guardrails of Bajutsu already split into two kinds, by whether a human can r
 - **Executable.** One command that a human and an AI invoke identically. Examples are [`make check`](../../Makefile) (the gate), [`make setup` / `make hooks`](../../Makefile) (self-healing git config), and [`make roadmap-index` / `roadmap-promote` / `roadmap-id-repair`](../../Makefile). The command *is* the guardrail, so nobody can forget it or half-remember it.
 - **Prose only.** A multi-step recipe written for a reader to follow by hand:
   - **Scaffolding a new roadmap item.** The author creates the directory and *both* bilingual files in the exact Swift-Evolution format. The files need a complete metadata block, the `BE-0069` placeholder, and the GitHub handle of the author. The `ideation` skill spends most of its text on this procedure. It is the most error-prone, highest-ceremony procedure in the repo, yet it has no command.
-  - **Worktree and branch setup.** The recipe `git fetch origin && git worktree add … -b … origin/main && make setup` lives in [`docs/ai-development.md`](../../docs/ai-development.md).
+  - **Worktree and branch setup.** The recipe `git fetch origin && git worktree add … -b … origin/main && make setup` lives in [`docs/ai-development.md`](../../docs/contributing/index.md).
   - **Pre-push routine.** The routine is `git fetch origin && git rebase origin/main && make check`, plus the "definition of done" checklist. The checklist asks whether the docs of both languages were touched, whether a test changed with the behavior, and whether `Status` flipped if the item ships.
   - **Item well-formedness.** The bilingual pair is present, the slug matches the directory, and the metadata block is complete. The author is a handle link, `Status` is consistent with the subdirectory, and every cross-referenced `BE-NNNN` exists. Today only two narrow tests (index drift and the `Status`-to-directory match) enforce this, plus the eyes of a reviewer.
 
@@ -78,13 +78,13 @@ The command is the human entrypoint to the procedure that the `ideation` skill p
 - every cross-referenced `BE-NNNN` resolves to an item that exists;
 - a `BE-0069` item does not cross-reference *another* `BE-0069` item, because the per-item rewrite of the allocator cannot fix that (a documented limitation).
 
-Today tests cover only index drift and `Status`-to-directory consistency ([`tests/test_roadmap_index.py`](../../tests/test_roadmap_index.py), [`tests/test_promote_roadmap_items.py`](../../tests/test_promote_roadmap_items.py)). The rest relies on a reviewer noticing.
+Today tests cover only index drift and `Status`-to-directory consistency ([`tests/test_roadmap_index.py`](../../tests/test_roadmap_index.py), `tests/test_promote_roadmap_items.py`). The rest relies on a reviewer noticing.
 
 The lint makes well-formedness a first-class, fast, author-time check with actionable messages. An author can run it mid-edit without the full suite. Where the lint overlaps the existing tests, the invariant consolidates here, and the tests call it.
 
 ### C. Workspace & preflight helpers — `make worktree`, `make preflight`
 
-These two targets turn the multi-line recipes in [`docs/ai-development.md`](../../docs/ai-development.md) into commands:
+These two targets turn the multi-line recipes in [`docs/ai-development.md`](../../docs/contributing/index.md) into commands:
 
 - `make worktree TOPIC=<topic>` runs `git fetch origin`. It then runs `git worktree add ../bajutsu-<topic> -b claude/<topic> origin/main`, with a configurable `<user>/` prefix. Last, it runs `make setup` in the new tree. The mandatory `git fetch origin` is baked in. The "branched off a stale `origin/main`" foot-gun that the docs warn about cannot happen.
 - `make preflight` runs `git fetch origin && git rebase origin/main && make check`. It then prints the "definition of done" reminder: docs in both languages, a test with the behavior change, and `Status` flipped if shipping. The target is **advisory and human-initiated**. The pre-push hook already *gates* `make check`. `preflight` is the do-it-early version that a human runs before they think they are done, and it is not a second hard gate.
@@ -142,7 +142,7 @@ Each phase is a small, independent PR, following the parallel-work model of BE-0
   — CI mirrors `make check` by construction (single source of truth); `scripts/` under `mypy`.
 - [BE-0061 — Collision-proof BE-ID allocation](../BE-0061-be-id-allocation-hardening/BE-0061-be-id-allocation-hardening.md)
   — why the scaffolder must emit `BE-0069`, not a number.
-- [`docs/ai-development.md`](../../docs/ai-development.md) — the worktree / preflight / BE-ID
+- [`docs/ai-development.md`](../../docs/contributing/index.md) — the worktree / preflight / BE-ID
   recipes C and A convert.
 - [`Makefile`](../../Makefile), [`scripts/`](../../scripts/) — where the targets and scripts
   land; the existing executable guardrails they extend.

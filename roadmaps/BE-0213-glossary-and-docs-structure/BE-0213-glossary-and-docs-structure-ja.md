@@ -21,7 +21,7 @@ Bajutsu のドキュメントには、互いに近い意味を持つ用語がい
 関係を示す場所は、現状のドキュメントにはありません。
 
 この提案では、専用の用語集ページを追加します。あわせて、周辺のドキュメント構成も見直します。
-対象は、[`docs/overview.md`](../../docs/overview.md) の読む順序と、読者が各用語に最初に出会う場所です。
+対象は、[`docs/overview.md`](../../docs/index.md) の読む順序と、読者が各用語に最初に出会う場所です。
 初めて読む人が、似た響きの二つの語のどちらを指しているのか迷わずに済むようにするためです。
 
 ## 動機
@@ -32,9 +32,9 @@ Bajutsu のドキュメントには、互いに近い意味を持つ用語がい
 語を引く先としての用語リファレンスではありません。
 
 この提案のために各ページを洗い出す過程で、具体的な不整合が一件見つかりました。
-[`docs/getting-started.md:81`](../../docs/getting-started.md) は、シナリオファイルを「a list of
+[`docs/getting-started.md:81`](../../docs/start/quickstart.md) は、シナリオファイルを「a list of
 named **tests**」と表現しています。
-一方、[`docs/scenarios.md`](../../docs/scenarios.md) とスキーマ
+一方、[`docs/scenarios.md`](../../docs/reference/scenario/index.md) とスキーマ
 本体（`bajutsu/scenario/models/scenario.py` の `SCHEMA_VERSION`）は、各エントリを「a **scenario**」
 と呼びます。両方のページを読んだ読者は、同じ対象を指す2 つの呼び名に出会います。それが同じ
 ものだと示す手がかりは、どこにもありません。
@@ -46,7 +46,7 @@ named **tests**」と表現しています。
   `backend` は idb、xcuitest、adb、playwright、fake というその実装で、config の安定順リストも
   指します。`actuator` は、ある実行で実際に選ばれた 1 つの backend です。`platform` は `ios`、
   `android`、`web`、`fake` という、backend に展開されるトークンです。
-  [`docs/drivers.md`](../../docs/drivers.md) と [`docs/concepts.md`](../../docs/concepts.md) の
+  [`docs/drivers.md`](../../docs/internals/drivers.md) と [`docs/concepts.md`](../../docs/concepts.md) の
   第 5 節が、それぞれ一部を説明しています。この関係を一箇所でまとめて述べたページはありません。
   ここでの列挙は、ドキュメントではなく `bajutsu/backends.py` の `IMPLEMENTED` と
   `PLATFORM_ACTUATORS` に従っています。`docs/multi-platform.md` と CLAUDE.md は、Android をいまだ
@@ -54,12 +54,12 @@ named **tests**」と表現しています。
   この棚卸しで拾うべきものです。
 - **`trace` と `triage`**：`trace` は、完了した実行をテキストのタイムラインとして確認します。
   `triage` は、失敗した実行の原因を調べて修正を提案します。綴りが一文字違いの別コマンドで、
-  [`docs/cli.md`](../../docs/cli.md) を最初に読むときに混同しやすい組み合わせです。
+  [`docs/cli.md`](../../docs/reference/cli.md) を最初に読むときに混同しやすい組み合わせです。
 - **`target`／`app`／`device`**：`target` は config の `targets.<name>` エントリです。`app` は検証
   対象のアプリそのもので、`device` は target を駆動する Simulator の実体です。初めて読む人には同じ
   概念に見えます。BE-0057 が config 上の呼び名を `app` から `target` へ改めたのは、アプリそのもの
   と区別するためでした。
-- **`capturePolicy` の「ルール」**：[`docs/evidence.md`](../../docs/evidence.md) 全体を通じて、
+- **`capturePolicy` の「ルール」**：[`docs/evidence.md`](../../docs/guides/evidence.md) 全体を通じて、
   `capturePolicy` の各エントリは「ルール」と呼ばれています。スキーマ側にも `CaptureRule` という型が
   あります（`bajutsu/scenario/models/evidence.py`）。`capturePolicy`、`CaptureRule`、地の文の
   「ルール」という 3 つの呼び名は、まだ一箇所で整理されていません。
@@ -100,12 +100,12 @@ CLAUDE.md 自体のドキュメント執筆規約は、一文ごとに「独自�
    `docs/getting-started.md:81` の「a list of named tests」を、`docs/scenarios.md` 自身の定義に合わせて「a list of named
    scenarios」に直します。棚卸しの勢いが残っているうちに、`getting-started.md` の残り、
    `docs/index.md`、`docs/overview.md` も、同種のずれがないか点検します。
-4. **読む順序と構成の見直し**：用語集を [`docs/overview.md`](../../docs/overview.md) の読む順序の
+4. **読む順序と構成の見直し**：用語集を [`docs/overview.md`](../../docs/index.md) の読む順序の
    どこに置くか決めます。候補の一つは `concepts.md` の直前か直後です。設計原則を読む前に、語彙を
    手にしている状態を作れます。あわせて、`concepts.md` の各原則の説明が、用語を再定義する代わりに
    用語集へのリンクで済ませられないかも検討します。決めた順序に合わせて、`README.md` と
    `docs/index.md` の案内も更新します。
-5. **日本語版の作成**：`docs/ja/glossary.md` は、[`japanese-tech-writing`](../../.claude/skills/japanese-tech-writing/)
+5. **日本語版の作成**：`docs/ja/glossary.md` は、[`japanese-tech-writing`](../../.apm/skills/japanese-document-writing)
    スキルに従って自然な日本語で書き、英語の直訳にはしません。DESIGN.md が使う日本語の語彙は、英語
    版用語集の項目と必ずしも一対一に対応しません。たとえば「証跡」は、evidence と trace の両方を指す
    場面で緩く使われています。日本語版の項目では、対応が一対一でない箇所を明示します。
@@ -170,10 +170,10 @@ CLAUDE.md 自体のドキュメント執筆規約は、一文ごとに「独自�
 ## 参考
 
 - [`docs/concepts.md`](../../docs/concepts.md)：用語集がリンクすべき設計の理由であり、再掲はしない
-- [`docs/overview.md`](../../docs/overview.md)：この提案が見直す読む順序
-- [`docs/getting-started.md`](../../docs/getting-started.md)：確認済みの「named tests」のずれがある場所
-- [`docs/scenarios.md`](../../docs/scenarios.md) ・ [`docs/dsl-grammar.md`](../../docs/dsl-grammar.md)：用語定義の正となるスキーマ側の情報源
-- [`docs/drivers.md`](../../docs/drivers.md) ・ [`docs/cli.md`](../../docs/cli.md)：driver・backend・actuator と trace・triage のクラスタ
+- [`docs/overview.md`](../../docs/index.md)：この提案が見直す読む順序
+- [`docs/getting-started.md`](../../docs/start/quickstart.md)：確認済みの「named tests」のずれがある場所
+- [`docs/scenarios.md`](../../docs/reference/scenario/index.md) ・ [`docs/dsl-grammar.md`](../../docs/reference/scenario/index.md)：用語定義の正となるスキーマ側の情報源
+- [`docs/drivers.md`](../../docs/internals/drivers.md) ・ [`docs/cli.md`](../../docs/reference/cli.md)：driver・backend・actuator と trace・triage のクラスタ
 - [BE-0093](../BE-0093-public-docs-site/BE-0093-public-docs-site.md)：この用語集を公開する先の公開ドキュメントサイト
 - [BE-0057](../BE-0057-rename-apps-to-targets/BE-0057-rename-apps-to-targets.md)：この用語集が文書化する、以前の `app` → `target` の config 改称
 - CLAUDE.md のドキュメント執筆規約(「独自の造語を避ける」「省略しない」)：この提案が構造として満たす、一文単位の基準

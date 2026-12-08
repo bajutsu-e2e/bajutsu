@@ -15,7 +15,7 @@
 
 ## Introduction
 
-Bajutsu groups everything app-specific under a single config key, `apps.<name>`. Every command selects one entry with `--app <name>` ([DESIGN §8](../../DESIGN.md), [configuration.md](../../docs/configuration.md)).
+Bajutsu groups everything app-specific under a single config key, `apps.<name>`. Every command selects one entry with `--app <name>` ([DESIGN §8](../../docs/concepts.md), [configuration.md](../../docs/reference/config.md)).
 
 That naming dates from the iOS-Simulator-only scope, where the thing under test was always an iOS app. The Web (Playwright) backend has since landed ([BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md)). A web target is a URL, not an "app". The schema already carries `baseUrl` beside `bundleId` for exactly that case.
 
@@ -27,7 +27,7 @@ This item renames the grammar from `apps` to `targets`, and `--app` to `--target
 
 - The per-entry model `AppConfig` documents the split in its own comments: *"iOS apps identify the target by bundleId; web apps by baseUrl instead"*. Its validator rejects a malformed entry with *"app needs bundleId (iOS) or baseUrl (web)"*. The code reaches for the word **target** to describe the concept, while the key stays `apps`.
 - Android is planned ([BE-0007](../BE-0007-android-backend/BE-0007-android-backend.md)), and the scope statement is due to move to multi-platform ([BE-0010](../BE-0010-update-scope-statement/BE-0010-update-scope-statement.md)). Calling a website or an Android package an "app" grows more strained with each platform.
-- App-agnosticism is a prime directive ([DESIGN §2](../../DESIGN.md)). Per-target differences live in config, and the tool stays unchanged across them. `targets.<name>` states that contract in platform-neutral terms. `apps.<name>` quietly presumes iOS.
+- App-agnosticism is a prime directive ([DESIGN §2](../../docs/concepts.md)). Per-target differences live in config, and the tool stays unchanged across them. `targets.<name>` states that contract in platform-neutral terms. `apps.<name>` quietly presumes iOS.
 
 "Target" is the conventional word for the unit under test in test tooling (the *system under test*). It is platform-neutral, and the code and docs already use it ("the target app").
 
@@ -72,7 +72,7 @@ There is no `apps:` / `targets:` dual-accept window. The change is mechanical fo
 - `--app <name>` → `--target <name>` on every command
 - `/api/apps` → `/api/targets` for any direct API caller
 
-The updated [configuration.md](../../docs/configuration.md) and [cli.md](../../docs/cli.md), plus a one-line release note, cover the migration. The blast radius is small while the project is pre-1.0 and the config surface is a single key.
+The updated [configuration.md](../../docs/reference/config.md) and [cli.md](../../docs/reference/cli.md), plus a one-line release note, cover the migration. The blast radius is small while the project is pre-1.0 and the config surface is a single key.
 
 ## Alternatives considered
 
@@ -87,7 +87,7 @@ The updated [configuration.md](../../docs/configuration.md) and [cli.md](../../d
 
 ## References
 
-- [DESIGN §8](../../DESIGN.md) (CLI and config: per-app and multi-app) and [DESIGN §2](../../DESIGN.md) (the app-agnostic prime directive)
-- [configuration.md](../../docs/configuration.md) and [cli.md](../../docs/cli.md): the config layering and the `--app` flag
+- [DESIGN §8](../../docs/concepts.md) (CLI and config: per-app and multi-app) and [DESIGN §2](../../docs/concepts.md) (the app-agnostic prime directive)
+- [configuration.md](../../docs/reference/config.md) and [cli.md](../../docs/reference/cli.md): the config layering and the `--app` flag
 - `bajutsu/config.py`: `AppConfig`, `Config.apps`, `OrgConfig.apps`, and `resolve` / `org_for_app` / `apps_for_org`
 - Related items: [BE-0010](../BE-0010-update-scope-statement/BE-0010-update-scope-statement.md) (update the scope statement, the multi-platform doc move that this rename rides with), [BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions.md) (cross-platform abstractions), [BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md) (the web Playwright backend, the landed platform that makes "app" a misnomer), and [BE-0042](../BE-0042-platform-backend-registry/BE-0042-platform-backend-registry.md) (platform-aware backend registry)

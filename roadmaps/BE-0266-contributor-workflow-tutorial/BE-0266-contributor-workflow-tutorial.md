@@ -17,12 +17,12 @@
 
 Two existing pages describe the `ideation` → `implement-be` loop, and neither is a walkthrough.
 
-- [`docs/roadmap-workflow.md`](../../docs/roadmap-workflow.md) explains *what* the loop is.
-- [`docs/ai-development.md`](../../docs/ai-development.md) explains the mechanics in full: the
+- [`docs/roadmap-workflow.md`](../../docs/contributing/roadmap-items.md) explains *what* the loop is.
+- [`docs/ai-development.md`](../../docs/contributing/index.md) explains the mechanics in full: the
   BE-ID lifecycle, model tiering, and the three-skill triangle that includes `propose-and-build`.
 
 No single page puts a first-time contributor's hands on the keyboard and walks `/ideation` → merged
-proposal → `/implement-be` → merged PR end to end. [`docs/getting-started.md`](../../docs/getting-started.md)
+proposal → `/implement-be` → merged PR end to end. [`docs/getting-started.md`](../../docs/start/quickstart.md)
 does this for running Bajutsu itself.
 
 This proposal adds that walkthrough. It also adds two items that a first-timer reaches for.
@@ -45,7 +45,7 @@ across three files. The check surfaced three gaps.
    A newcomer has to assemble the actual sequence themselves: "what do I type, in what order, to
    ship my first change". The three pages were written for different purposes (orientation,
    conceptual overview, reference).
-   [`docs/getting-started.md`](../../docs/getting-started.md) solved this same problem for
+   [`docs/getting-started.md`](../../docs/start/quickstart.md) solved this same problem for
    *running* Bajutsu, on one page and in order: install → scenario → run → report. This proposal does
    the analogous thing for *contributing* to Bajutsu.
 2. **`propose-and-build` is a footnote.**
@@ -104,7 +104,7 @@ human or agent, per this project's working agreement.
    - The reading order in `docs/README.md` and `docs/overview.md`, and the `mkdocs.yml` nav, include
      the new page next to `Getting started`.
 5. **Bilingual pass.** The `docs/ja/` mirror is written as natural Japanese, per the
-   [`japanese-tech-writing`](../../.claude/skills/japanese-tech-writing/) skill. It is not a
+   [`japanese-tech-writing`](../../.apm/skills/japanese-document-writing) skill. It is not a
    mechanical translation of the English walkthrough.
 
 ## Alternatives considered
@@ -146,11 +146,11 @@ human or agent, per this project's working agreement.
 
 ## References
 
-- [`docs/getting-started.md`](../../docs/getting-started.md) — the tutorial register and
+- [`docs/getting-started.md`](../../docs/start/quickstart.md) — the tutorial register and
   step-by-step structure this proposal follows for the contribution workflow
-- [`docs/roadmap-workflow.md`](../../docs/roadmap-workflow.md) — the conceptual overview this
+- [`docs/roadmap-workflow.md`](../../docs/contributing/roadmap-items.md) — the conceptual overview this
   tutorial links to rather than duplicates
-- [`docs/ai-development.md`](../../docs/ai-development.md) — the detailed rules (BE-ID mechanics,
+- [`docs/ai-development.md`](../../docs/contributing/index.md) — the detailed rules (BE-ID mechanics,
   model tiers, PR template, the three-skill triangle) this tutorial links to rather than duplicates
 - [`CONTRIBUTING.md`](../../CONTRIBUTING.md) — the human-contributor entry point this tutorial is
   cross-linked from

@@ -87,14 +87,14 @@ redirects a user who wants to build, not propose, without leaning on a label to 
    codebase. A two-role self-review then checks the diff against
    [`.github/claude-review-prompt.md`](../../.github/claude-review-prompt.md)
    ([BE-0347](../BE-0347-bounded-ci-review-cycle/BE-0347-bounded-ci-review-cycle.md)). `make check`,
-   never an AI call, is the sole verdict on the [Tier-2 gate](../../docs/glossary.md#the-two-tiers).
+   never an AI call, is the sole verdict on the [Tier-2 gate](../../docs/reference/glossary.md).
    These steps need no re-specification here. `fix-issue` points straight at the steps of
    `implement-be`.
 4. **What differs from a BE-item PR.**
    - There is no `Status` field to flip, so the roadmap-promotion step of `implement-be` has no
      counterpart here.
    - The PR title keeps the plain scoped subject with no `[BE-NNNN]` prefix. This matches the shape
-     that [`docs/ai-development.md`](../../docs/ai-development.md) documents for a PR with no roadmap
+     that [`docs/ai-development.md`](../../docs/contributing/index.md) documents for a PR with no roadmap
      item.
    - The PR body adds `Closes #<N>`, so merging the PR closes the source issue.
    - The Draft PR opens on its own once the self-review and the gate both come back clean
@@ -112,7 +112,7 @@ redirects a user who wants to build, not propose, without leaning on a label to 
      every existing skill has today ([`CLAUDE.md`](../../.apm/AGENTS.md)).
    - BE-0390 later folded the three files into the single source `.apm/skills/fix-issue/SKILL.md`.
 6. **Documentation and hand-off wiring.**
-   - [`docs/ai-development.md`](../../docs/ai-development.md) (and its `docs/ja/` mirror) gains a
+   - [`docs/ai-development.md`](../../docs/contributing/index.md) (and its `docs/ja/` mirror) gains a
      `fix-issue` → `opus` (Heavy) line in the per-skill model list. The line sits next to the entry
      for `propose-and-build`, for the same reason. The page also gains a short note beside "Authoring
      and shipping roadmap items: the three skills". The note points at `fix-issue` as the sibling
@@ -187,5 +187,5 @@ redirects a user who wants to build, not propose, without leaning on a label to 
 - [`.github/ISSUE_TEMPLATE/bug_report.yml`](../../.github/ISSUE_TEMPLATE/bug_report.yml) and
   [`feature_request.yml`](../../.github/ISSUE_TEMPLATE/feature_request.yml) — the existing intake
   templates this item ships fixes for, unchanged.
-- [`docs/glossary.md`](../../docs/glossary.md#the-two-tiers) — the Tier-2 gate this item's
+- [`docs/glossary.md`](../../docs/reference/glossary.md) — the Tier-2 gate this item's
   implementation step defers to as the sole pass/fail authority.

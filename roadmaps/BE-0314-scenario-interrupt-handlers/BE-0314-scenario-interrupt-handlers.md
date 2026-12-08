@@ -33,7 +33,7 @@ spot in the scenario to check.
 
 Bajutsu already lets a scenario branch on the current screen. `if`
 ([BE-0033](../BE-0033-scenario-variables-control-flow/BE-0033-scenario-variables-control-flow.md),
-`_run_if`, [`bajutsu/orchestrator/loop.py:472`](../../bajutsu/orchestrator/loop.py)) evaluates a
+`_run_if`, [`bajutsu/orchestrator/loop.py:472`](../../bajutsu/common/orchestrator/loop)) evaluates a
 `condition` against a single `driver.query()` and runs `then` or `else`.
 
 That single check fits well when the author knows exactly which step precedes the screen in question.
@@ -51,7 +51,7 @@ deterministic, pre-launch `permissions` field that grants or revokes an OS permi
 request of the app. BE-0276 documents one permission that its own mechanism cannot reach: iOS
 notification authorization has no `simctl privacy` TCC (Transparency, Consent, and Control) service.
 BE-0276 falls back to `dismissAlerts`, the vision-based alert guard
-([`bajutsu/agents/alerts.py`](../../bajutsu/agents/alerts.py)), as the only path left for that prompt.
+([`bajutsu/agents/alerts.py`](../../bajutsu/common/agents/alerts)), as the only path left for that prompt.
 
 That guard is deliberately the one AI call left in `run` (prime directive 1: AI investigates and
 never judges pass/fail). It fires reactively, after a step has already failed or a wait already looks
@@ -64,8 +64,8 @@ scenario has nowhere to put that handling, because the timing of the screen is n
 Two existing mechanisms already establish the right shape for a fix, applied to a different layer:
 
 - `dismissAlerts` is both a config-level default and a scenario-level override (`dismiss_alerts` in
-  [`bajutsu/config/schema.py:368`](../../bajutsu/config/schema.py) and in
-  [`bajutsu/scenario/models/scenario.py:104`](../../bajutsu/scenario/models/scenario.py)). An
+  [`bajutsu/config/schema.py:368`](../../bajutsu/common/config/schema) and in
+  [`bajutsu/scenario/models/scenario.py:104`](../../bajutsu/common/scenario/models/scenario)). An
   app-wide expectation ("this app always shows X") composes with a per-scenario addition.
 - [BE-0269](../BE-0269-ios-alert-guard-early-wait-intervention/BE-0269-ios-alert-guard-early-wait-intervention.md)
   showed that a screen-collapse check can ride on the already-fetched tree of a poll at zero extra
@@ -109,7 +109,7 @@ scenario:
 Each entry has two parts:
 
 - A `condition`, in the same assertion DSL that `if` already uses: `exists`, `value`, and the rest of
-  the [Assertion DSL](../../docs/scenarios.md#assertion-dsl).
+  the [Assertion DSL](../../docs/reference/scenario/index.md).
 - A `steps` list to run when the condition matches.
 
 `interrupts` at the config level is an app-wide default. The `interrupts` list of a scenario is
@@ -120,29 +120,29 @@ layers a config-level default under a scenario-level value. The `steps` of an en
 ### Work breakdown (MECE)
 
 1. **Scenario and config schema.** Add `interrupts: list[Interrupt]` to both `Config`
-   ([`bajutsu/config/schema.py`](../../bajutsu/config/schema.py)) and `Scenario`
-   ([`bajutsu/scenario/models/scenario.py`](../../bajutsu/scenario/models/scenario.py)). Validate each
+   ([`bajutsu/config/schema.py`](../../bajutsu/common/config/schema)) and `Scenario`
+   ([`bajutsu/scenario/models/scenario.py`](../../bajutsu/common/scenario/models/scenario)). Validate each
    entry as `{ condition: Assertion, steps: list[Step] }`. The entry reuses the existing `Assertion`
    and `Step` models that `If` at
-   [`bajutsu/scenario/models/steps.py:71`](../../bajutsu/scenario/models/steps.py) already validates
+   [`bajutsu/scenario/models/steps.py:71`](../../bajutsu/common/scenario/models/steps) already validates
    against.
 
    At load time, the effective list for a run is the entries of the config followed by the entries of
    the scenario. The precedence is the same config-then-scenario precedence that the `_enabled` helper
    of `_alert_guard_factory` already applies to `dismiss_alerts`
-   ([`bajutsu/cli/commands/run.py:339`](../../bajutsu/cli/commands/run.py)).
+   (`bajutsu/cli/commands/run.py:339`).
 2. **Opportunistic check, reusing already-fetched trees.** Thread the effective `interrupts` list into
-   `_run_steps` ([`bajutsu/orchestrator/loop.py:513`](../../bajutsu/orchestrator/loop.py)). The loop
+   `_run_steps` ([`bajutsu/orchestrator/loop.py:513`](../../bajutsu/common/orchestrator/loop)). The loop
    evaluates the `condition` of each entry against a tree that the loop already holds. Two sources
    qualify: the `before` / `after` query already taken for a `screenChanged`-policy step, and the poll
-   result already fetched inside `_wait` ([`bajutsu/orchestrator/waits.py`](../../bajutsu/orchestrator/waits.py))
+   result already fetched inside `_wait` ([`bajutsu/orchestrator/waits.py`](../../bajutsu/common/orchestrator/waits))
    on every tick.
 
    A step kind that takes no such tree today, such as a bare `tap` or `type` with no capture policy,
    takes one extra `query()` immediately before the act. `if` already pays the same cost for its own
    single check. Only scenarios that declare at least one `interrupts` entry pay the cost.
 3. **On a match, run the entry's `steps`, then resume.** Reuse the `_ExecSteps` callable that `if` and
-   `forEach` already close over ([`bajutsu/orchestrator/loop.py:452`](../../bajutsu/orchestrator/loop.py))
+   `forEach` already close over ([`bajutsu/orchestrator/loop.py:452`](../../bajutsu/common/orchestrator/loop))
    to run the `steps` of the matched entry. After the call returns, resume the interrupted step
    exactly where it left off:
    - A `wait` keeps polling toward its original `deadline`. This is the "resume, don't restart the
@@ -162,7 +162,7 @@ layers a config-level default under a scenario-level value. The `steps` of an en
    each configured `condition`. The output is consistent with how
    [BE-0026](../BE-0026-shrink-unsupported-syntax/BE-0026-shrink-unsupported-syntax.md) and BE-0276
    already handle a field with no app-level equivalent.
-6. **Docs and fixture.** Document `interrupts` in [`docs/scenarios.md`](../../docs/scenarios.md) and
+6. **Docs and fixture.** Document `interrupts` in [`docs/scenarios.md`](../../docs/reference/scenario/index.md) and
    its Japanese mirror, alongside `dismissAlerts` and `permissions`. Add a comparison table of when to
    reach for each mechanism:
    - `if`, for a known spot.
@@ -250,15 +250,15 @@ layers a config-level default under a scenario-level value. The `steps` of an en
 
 ## References
 
-- [`bajutsu/orchestrator/loop.py:472`](../../bajutsu/orchestrator/loop.py) — `_run_if`, the existing
+- [`bajutsu/orchestrator/loop.py:472`](../../bajutsu/common/orchestrator/loop) — `_run_if`, the existing
   single-check conditional this item complements rather than replaces.
-- [`bajutsu/scenario/models/steps.py:71`](../../bajutsu/scenario/models/steps.py) — `If`, the
+- [`bajutsu/scenario/models/steps.py:71`](../../bajutsu/common/scenario/models/steps) — `If`, the
   `condition`/`then`/`else` model whose `condition` shape this item's `interrupts` entries reuse.
-- [`bajutsu/config/schema.py:368`](../../bajutsu/config/schema.py) and
-  [`bajutsu/scenario/models/scenario.py:104`](../../bajutsu/scenario/models/scenario.py) — the
+- [`bajutsu/config/schema.py:368`](../../bajutsu/common/config/schema) and
+  [`bajutsu/scenario/models/scenario.py:104`](../../bajutsu/common/scenario/models/scenario) — the
   existing config-level-default-plus-scenario-level-override shape (`dismiss_alerts`) this item's
   `interrupts` field mirrors.
-- [`bajutsu/agents/alerts.py`](../../bajutsu/agents/alerts.py) — `SystemAlertGuard`, the vision-based, reactive
+- [`bajutsu/agents/alerts.py`](../../bajutsu/common/agents/alerts) — `SystemAlertGuard`, the vision-based, reactive
   guard for out-of-process system alerts that `interrupts` deliberately does not replace.
 - [BE-0033 — Scenario variables + light control flow](../BE-0033-scenario-variables-control-flow/BE-0033-scenario-variables-control-flow.md) —
   introduced `if` / `forEach` and the assertion-DSL-as-condition pattern this item builds on.

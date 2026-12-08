@@ -220,9 +220,9 @@ BE-0052's `setClipboard` triggers the alert like a genuine cross-app paste.
    of a preventive mechanism stays unexamined.
 4. **Docs.** Add `paste` beside `notifications` and `tracking` in two places, once unit 3 confirms the
    labels:
-   - [`docs/scenarios.md`](../../docs/scenarios.md#naming-the-intent-instead-of-the-text)'s "Naming the
+   - [`docs/scenarios.md`](../../docs/reference/scenario/index.md)'s "Naming the
      intent instead of the text" section.
-   - [`docs/dsl-grammar.md`](../../docs/dsl-grammar.md)'s `handleSystemAlert` production, which spells
+   - [`docs/dsl-grammar.md`](../../docs/reference/scenario/index.md)'s `handleSystemAlert` production, which spells
      the field out as `prompt: notifications|tracking`.
 
    Update both files' Japanese mirrors as well. Nothing in `make check` pins that grammar against the
@@ -346,9 +346,9 @@ anticipate.
   for naming a mechanism's feasibility as open rather than assuming it.
 - [BE-0276 — Declarative per-scenario permission state](../BE-0276-scenario-permission-state/BE-0276-scenario-permission-state.md) —
   the pre-launch TCC preset this prompt falls outside, same as notifications and ATT.
-- [`bajutsu/scenario/system_alerts.py`](../../bajutsu/scenario/system_alerts.py) — the locale-keyed
+- [`bajutsu/scenario/system_alerts.py`](../../bajutsu/common/scenario/system_alerts) — the locale-keyed
   lookup this item's unit 1 extends.
-- [`bajutsu/scenario/models/actions.py`](../../bajutsu/scenario/models/actions.py) —
+- [`bajutsu/scenario/models/actions.py`](../../bajutsu/common/scenario/models/actions) —
   `HandleSystemAlert`, whose `prompt` field widens to the new literal.
 - [`demos/showcase/scenarios/permission_system_alert.yaml`](../../demos/showcase/scenarios/permission_system_alert.yaml) —
   the fixture-file and CI-wiring precedent unit 2 follows.

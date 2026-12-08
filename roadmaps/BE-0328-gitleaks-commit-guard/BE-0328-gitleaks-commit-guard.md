@@ -65,7 +65,7 @@ A new `make lint-secrets` target re-scans every tracked file with `gitleaks dir 
 - [`bajutsu/serve/launchagent.py`](../../bajutsu/serve/launchagent.py) assigns from an already-validated `token` variable, not a literal.
 - The `generic-api-key` default rule of gitleaks uses an entropy heuristic. The rule flags an Android AVD device name (`.github/workflows/android-e2e.yml`), a JS metrics key literal (`bajutsu/templates/serve.metrics.mjs`), and a TOTP test fixture secret (`tests/test_totp.py`, `tests/test_totp_step.py`). None of these is an API key.
 
-**E. Documentation.** [`docs/ai-development.md`](../../docs/ai-development.md) (and its `docs/ja/` mirror) gains a section that describes the two-layer guard. [`SECURITY.md`](../../SECURITY.md) (and its Japanese mirror) notes the guard alongside the existing API-key guidance that the guard backs up.
+**E. Documentation.** [`docs/ai-development.md`](../../docs/contributing/index.md) (and its `docs/ja/` mirror) gains a section that describes the two-layer guard. [`SECURITY.md`](../../SECURITY.md) (and its Japanese mirror) notes the guard alongside the existing API-key guidance that the guard backs up.
 
 ## Alternatives considered
 
@@ -100,5 +100,5 @@ A new `make lint-secrets` target re-scans every tracked file with `gitleaks dir 
   config sidesteps needing at all.
 - [`SECURITY.md`](../../SECURITY.md), [`.env.example`](../../.env.example) — the existing
   prose-only secret-handling guidance this item backs with an executable check.
-- [`docs/ai-development.md`](../../docs/ai-development.md) — the parallel-work guide; see
+- [`docs/ai-development.md`](../../docs/contributing/index.md) — the parallel-work guide; see
   "Block a secret before it's committed" for the mechanism.

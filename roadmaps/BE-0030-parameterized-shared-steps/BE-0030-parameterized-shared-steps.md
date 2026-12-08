@@ -28,7 +28,7 @@ Authors need a reusable unit of steps that accepts parameters. One definition th
 
 ## Detailed design
 
-A [*component*](../../docs/glossary.md#scenario-authoring) is a reusable, parameterized sequence of steps defined in its own file as a single mapping. The mapping holds a `params` list that names the arguments a caller must supply. It also holds the `steps` that reference them as `${params.<name>}` (`Component` in `bajutsu/scenario/`). A scenario invokes a component with the `use` step, `use: { component: <file>, with: { <name>: <value>, … } }`, and passes each declared param a value through `with`.
+A [*component*](../../docs/reference/glossary.md) is a reusable, parameterized sequence of steps defined in its own file as a single mapping. The mapping holds a `params` list that names the arguments a caller must supply. It also holds the `steps` that reference them as `${params.<name>}` (`Component` in `bajutsu/scenario/`). A scenario invokes a component with the `use` step, `use: { component: <file>, with: { <name>: <value>, … } }`, and passes each declared param a value through `with`.
 
 Expansion is a pure compile-time macro, not a runtime action. Before the run, `expand_components` walks every scenario and replaces each `use` step in place with the referenced component's steps. It substitutes the `with` values through the shared `${...}` interpolation primitive (`interp.interpolate`, keyed `params.<name>`).
 
@@ -53,4 +53,4 @@ After expansion, no `use` steps remain. The deterministic runner only ever sees 
 
 ## References
 
-`bajutsu/scenario/` (`use`/`expand_components`), [scenarios.md](../../docs/scenarios.md)
+`bajutsu/scenario/` (`use`/`expand_components`), [scenarios.md](../../docs/reference/scenario/index.md)

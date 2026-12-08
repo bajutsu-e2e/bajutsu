@@ -210,9 +210,9 @@ web では、各 run のブラウザの種類が `TargetRun` の既存のエン�
 - `run`、`record`、`crawl`、`repl` に `--kind` を加えます。`--browser` と `--browsers` はブラウザの種類を
   取り、ターゲットのリストと照らし合わせます。
 - `doctor` は、各 run を、その種類、勝ったファミリー、合致したデバイスとともに一覧します。
-- [設定](../../docs/ja/configuration.md#device-conditions-runson)と英語版に、表と例を載せます。
-  [CLI](../../docs/ja/cli.md)には `--kind` と、`--browser` の新しい値を書きます。
-  [アーキテクチャ](../../docs/ja/architecture.md)では、`common/devices/` の `facts.py` と `runs.py` の
+- [設定](../../docs/reference/config.md)と英語版に、表と例を載せます。
+  [CLI](../../docs/reference/cli.md)には `--kind` と、`--browser` の新しい値を書きます。
+  [アーキテクチャ](../../docs/internals/architecture.md)では、`common/devices/` の `facts.py` と `runs.py` の
   行を更新します。
 
 ### 原則との整合

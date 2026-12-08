@@ -32,11 +32,11 @@
 [BE-0326](../BE-0326-scroll-to-element/BE-0326-scroll-to-element-ja.md) は
 `scroll: { to: <selector> }` を追加しました。これは境界付きのループです。1 ステップだけスクロール
 しては UI 要素ツリーを再取得し、対象の
-[selector](../../docs/ja/glossary.md#シナリオのオーサリング) が解決されるまで繰り返します。停止の
+[selector](../../docs/reference/glossary.md) が解決されるまで繰り返します。停止の
 条件は、対象の frame の中心がビューポート内にあることです。
 
 各ステップは、ビューポートの固定された割合だけ進むよう要求します。その割合は
-[`bajutsu/orchestrator/actions/handlers/scroll.py`](../../bajutsu/orchestrator/actions/handlers/scroll.py)
+[`bajutsu/orchestrator/actions/handlers/scroll.py`](../../bajutsu/common/orchestrator/actions/handlers/scroll.py)
 の `_STEP_FRACTION = 0.6` です。この定数がアクションの持つ唯一のステップ幅であり、`scroll`
 シナリオステップのどのフィールドからもここには届きません。
 
@@ -212,7 +212,7 @@ Mutually Exclusive, Collectively Exhaustive（`MECE`、互いに排他的かつ�
 
 3. **`amount` のシナリオスキーマ。**
 
-   [`bajutsu/scenario/models/actions.py`](../../bajutsu/scenario/models/actions.py) の `Scroll`
+   [`bajutsu/scenario/models/actions.py`](../../bajutsu/common/scenario/models/actions) の `Scroll`
    に `amount: float | None = None` を追加します。`Scroll` には今日バリデータがなく、`max_scrolls`
    は `Field(gt=0)` で直接制約されています。`amount` も同じやり方で `Field(gt=0.0, le=1.0)` として
    制約するか、`Swipe` と `Drag` がすでに行っている `0 < amount ≤ 1` の検証にならうバリデータを
@@ -228,7 +228,7 @@ Mutually Exclusive, Collectively Exhaustive（`MECE`、互いに排他的かつ�
 
 4. **ハンドラの配線。**
 
-   [`bajutsu/orchestrator/actions/handlers/scroll.py`](../../bajutsu/orchestrator/actions/handlers/scroll.py)
+   [`bajutsu/orchestrator/actions/handlers/scroll.py`](../../bajutsu/common/orchestrator/actions/handlers/scroll.py)
    の `_do_scroll` から `scroll_to_target` まで `s.amount` を通します。ループの
    `fraction = _STEP_FRACTION` という初期化を
    `fraction = amount if amount is not None else _STEP_FRACTION` に変えます。`fraction` を
@@ -264,13 +264,13 @@ Mutually Exclusive, Collectively Exhaustive（`MECE`、互いに排他的かつ�
 
 8. **ドキュメント。**
 
-   [`docs/scenarios.md`](../../docs/scenarios.md) とその日本語訳に、`direction`、`within`、
+   [`docs/scenarios.md`](../../docs/reference/scenario/index.md) とその日本語訳に、`direction`、`within`、
    `maxScrolls` と並べて `amount` を、そのデフォルト値と単位とともに記載し、共通する規約として `swipe`
-   と `drag` を相互参照します。[`docs/dsl-grammar.md`](../../docs/dsl-grammar.md) とその日本語訳の
+   と `drag` を相互参照します。[`docs/dsl-grammar.md`](../../docs/reference/scenario/index.md) とその日本語訳の
    `Scroll ::=` の定義にも `amount` を加えます。この定義はアクションのフィールドを列挙しており、
    これをフィールドの一覧として読む読者は、`scroll` に `amount` がないと結論してしまうからです。
    *`amount` フィールド* に記した実質的な上限も、範囲と並べて記載します。実際の移動量に関する要件は
-   `Driver` の契約の一部になるため、[`docs/architecture.md`](../../docs/architecture.md) の
+   `Driver` の契約の一部になるため、[`docs/architecture.md`](../../docs/internals/architecture.md) の
    driver conformance の節とその日本語訳に記録します。
 
 ### プライムディレクティブの遵守
@@ -426,8 +426,8 @@ Mutually Exclusive, Collectively Exhaustive（`MECE`、互いに排他的かつ�
 
 ## 参考
 
-- [`bajutsu/orchestrator/actions/handlers/scroll.py`](../../bajutsu/orchestrator/actions/handlers/scroll.py)：`scroll_to_target` のステップ幅ループ、`_STEP_FRACTION`、および通り過ぎのリカバリ
-- [`bajutsu/scenario/models/actions.py`](../../bajutsu/scenario/models/actions.py)：`Swipe` と
+- [`bajutsu/orchestrator/actions/handlers/scroll.py`](../../bajutsu/common/orchestrator/actions/handlers/scroll.py)：`scroll_to_target` のステップ幅ループ、`_STEP_FRACTION`、および通り過ぎのリカバリ
+- [`bajutsu/scenario/models/actions.py`](../../bajutsu/common/scenario/models/actions)：`Swipe` と
   `Drag` が持つ既存の `amount` フィールド、および本項目が拡張する `Scroll` モデル
 - [`BajutsuKit/Runner/Sources/XcuitestElementProvider.swift`](../../BajutsuKit/Runner/Sources/XcuitestElementProvider.swift)：iOS のスクロールジェスチャと、それを非慣性に保つ固定の走査速度（本項目が `withVelocity: .default`
   と静止ホールドを置き換えたもの）
@@ -438,4 +438,4 @@ Mutually Exclusive, Collectively Exhaustive（`MECE`、互いに排他的かつ�
 - [BE-0329](../BE-0329-scroll-observed-motion-decisions/BE-0329-scroll-observed-motion-decisions-ja.md)：通り過ぎの検知と、本項目によって下限まで届くようになる半減のリカバリ
 - [BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md)：driver の
   契約を検査される性質に変えるスイート
-- [`docs/scenarios.md`](../../docs/scenarios.md)：`scroll` アクションのオーサリングドキュメント
+- [`docs/scenarios.md`](../../docs/reference/scenario/index.md)：`scroll` アクションのオーサリングドキュメント

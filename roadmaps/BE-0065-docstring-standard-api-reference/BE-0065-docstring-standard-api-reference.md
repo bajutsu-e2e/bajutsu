@@ -41,7 +41,7 @@ The change covers documentation and tooling only. It adds no LLM anywhere and ne
 
 Structured (Google-style) docstrings apply to the **public API surface**, which outside callers and agents reach for:
 
-- the `Driver` protocol and the shared types (`Selector`, `Element`, …) in [`bajutsu/drivers/base.py`](../../bajutsu/drivers/base.py)
+- the `Driver` protocol and the shared types (`Selector`, `Element`, …) in [`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base)
 - the CLI commands ([`bajutsu/cli/`](../../bajutsu/cli/))
 - the MCP tools and resources ([`bajutsu/mcp/`](../../bajutsu/mcp/))
 - the scenario schema (the hub artifact)
@@ -129,7 +129,7 @@ The alternative is `Sphinx + autodoc + napoleon`, with `myst-parser` for Markdow
 
 ### Where the standard lives
 
-The standard itself is documented in [`docs/ai-development.md`](../../docs/ai-development.md) (and its `docs/ja/` mirror) as a *Code documentation comments (docstrings)* section. A summary goes in the **Conventions** list of [`CLAUDE.md`](../../AGENTS.md). The existing *Documentation style* rule already splits its text the same way.
+The standard itself is documented in [`docs/ai-development.md`](../../docs/contributing/index.md) (and its `docs/ja/` mirror) as a *Code documentation comments (docstrings)* section. A summary goes in the **Conventions** list of [`CLAUDE.md`](../../AGENTS.md). The existing *Documentation style* rule already splits its text the same way.
 
 ### Migration, in phases
 
@@ -158,9 +158,9 @@ The standard itself is documented in [`docs/ai-development.md`](../../docs/ai-de
   comments in English) and the Prime directives this respects (no LLM in the gate).
 - [BE-0043 — Conflict-resistant file flow](../BE-0043-conflict-resistant-file-flow/BE-0043-conflict-resistant-file-flow.md)
   — the *Contributor workflow* precedent: generated docs as artifacts, small conflict-free PRs.
-- [`docs/ai-development.md`](../../docs/ai-development.md) — where the standard will live;
+- [`docs/ai-development.md`](../../docs/contributing/index.md) — where the standard will live;
   [`docs/README.md`](../../docs/README.md) — "code comments / docstrings are in English".
-- [`bajutsu/drivers/base.py`](../../bajutsu/drivers/base.py),
+- [`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base),
   [`bajutsu/cli/`](../../bajutsu/cli/), [`bajutsu/mcp/`](../../bajutsu/mcp/) — the public
   surfaces the standard covers first.
 - [`pyproject.toml`](../../pyproject.toml) — `mypy` strict + `ruff` `ANN`: why types live in

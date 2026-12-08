@@ -40,7 +40,7 @@
 
 ### 単一のシナリオ、3 つの入力、単一の保存経路
 
-境界は、出力ではなく、つねに著述の*入力*で引きます。3 つの入り口はいずれも、同一の `Scenario`（steps + `expect`）を生成し消費します。3 つとも、同じ決定的な `run`、`codegen`、レポートに供給します。下流は、どの入り口が生成したかを知る必要がありません。3 つのいずれも、[Tier 2](../../docs/ja/glossary.md#2-つの層) / CI ゲートには入りません。
+境界は、出力ではなく、つねに著述の*入力*で引きます。3 つの入り口はいずれも、同一の `Scenario`（steps + `expect`）を生成し消費します。3 つとも、同じ決定的な `run`、`codegen`、レポートに供給します。下流は、どの入り口が生成したかを知る必要がありません。3 つのいずれも、[Tier 2](../../docs/reference/glossary.md) / CI ゲートには入りません。
 
 3 つの入り口を、ばらばらな道具にせず互いに置換可能にするものは、**3 つとも単一の著者所有の保存経路を通って書く**ことです。その経路が `bajutsu/serve/scenarios.py:ScenarioScope.save()` / `.authored()` です。
 
@@ -92,7 +92,7 @@
 
 この構えは、すべての prime directive を保ちます。
 
-- **AI は著述し調査するが、決して判定しない。** AI ループの関与は、[Tier 1](../../docs/ja/glossary.md#2-つの層) の著述（意図 → ステップ + アサーション）と、補強差分の*提案*に閉じます。キャプチャとエディタはモデルを呼びません。どの入り口も、決定的な `run` / CI ゲートに LLM 呼び出しを入れず、pass/fail は機械のみのままです。
+- **AI は著述し調査するが、決して判定しない。** AI ループの関与は、[Tier 1](../../docs/reference/glossary.md) の著述（意図 → ステップ + アサーション）と、補強差分の*提案*に閉じます。キャプチャとエディタはモデルを呼びません。どの入り口も、決定的な `run` / CI ゲートに LLM 呼び出しを入れず、pass/fail は機械のみのままです。
 - **まず決定性。** どの入り口も、同じ安定性ラダーを下って、安定 `id` で選択します。どの入り口も、固定 sleep ではなく条件待機を使い、曖昧なセレクタは推測せず提示します。`resolve_unique` のルールはどこでも同じです。キャプチャとエディタは著述時に、ランナーは実行時に適用します。
 - **app-agnostic。** 単一の `Scenario` 形式と単一の保存経路が、ツールをターゲット非依存に保ちます。3 つの入り口はいずれも `targets.<name>` を読み、アプリのシナリオディレクトリへ、同じスコープを通して同じ方法で書きます。アプリ固有のものが入り口へ漏れることはありません。
 
@@ -111,6 +111,6 @@ Tier 分けは、キーの要否という境界で明快に割れます。**AI �
 
 ## 参考
 
-[recording.md](../../docs/ja/recording.md)、[scenarios.md](../../docs/ja/scenarios.md)；`bajutsu/record.py`（AI ループ：`record()`、`_plan_goal`、`_settle_step`、スクリーンショットの配管。意図 → ステップ + アサーションの経路で、補強モードもここに同居します）、`bajutsu/serve/scenarios.py`（`ScenarioScope.save()` / `.authored()`。3 つの入り口がすべて通る唯一の著者所有の保存経路）。
+[recording.md](../../docs/guides/ai-authoring.md)、[scenarios.md](../../docs/reference/scenario/index.md)；`bajutsu/record.py`（AI ループ：`record()`、`_plan_goal`、`_settle_step`、スクリーンショットの配管。意図 → ステップ + アサーションの経路で、補強モードもここに同居します）、`bajutsu/serve/scenarios.py`（`ScenarioScope.save()` / `.authored()`。3 つの入り口がすべて通る唯一の著者所有の保存経路）。
 
 **依存 / 関連項目：** [BE-0011](../BE-0011-local-web-ui-serve/BE-0011-local-web-ui-serve.md)（`serve` ホスト、`ScenarioScope`、入り口が共有するスクリーンショットとレポートの配管）、[BE-0012](../BE-0012-action-capture-record/BE-0012-action-capture-record.md)（実演からの著述。出力はステップのみで、棲み分けと補強の向きを本項目に委ねます）、[BE-0013](../BE-0013-scenario-gui-editor/BE-0013-scenario-gui-editor.md)（既存シナリオの編集。要素ピッカーと doctor スコアをキャプチャと共有します）。

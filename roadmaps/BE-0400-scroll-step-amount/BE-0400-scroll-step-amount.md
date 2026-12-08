@@ -26,9 +26,9 @@ The two halves are one item because neither works alone. Correcting the travel w
 
 ### What a scroll step does today
 
-[BE-0326](../BE-0326-scroll-to-element/BE-0326-scroll-to-element.md) added `scroll: { to: <selector> }`. The action is a bounded loop that scrolls one step, re-queries the element tree, and stops once the target [selector](../../docs/glossary.md#scenario-authoring) resolves with its frame's center inside the viewport.
+[BE-0326](../BE-0326-scroll-to-element/BE-0326-scroll-to-element.md) added `scroll: { to: <selector> }`. The action is a bounded loop that scrolls one step, re-queries the element tree, and stops once the target [selector](../../docs/reference/glossary.md) resolves with its frame's center inside the viewport.
 
-Each step asks to advance a fixed fraction of the viewport: `_STEP_FRACTION = 0.6` in [`bajutsu/orchestrator/actions/handlers/scroll.py`](../../bajutsu/orchestrator/actions/handlers/scroll.py). That constant is the only step size the action has. No field on the `scroll` scenario step reaches it.
+Each step asks to advance a fixed fraction of the viewport: `_STEP_FRACTION = 0.6` in [`bajutsu/orchestrator/actions/handlers/scroll.py`](../../bajutsu/common/orchestrator/actions/handlers/scroll.py). That constant is the only step size the action has. No field on the `scroll` scenario step reaches it.
 
 BE-0326 states the contract that the fraction is meant to honor: each step "advances a fixed screen-relative distance and leaves no momentum", so that "one step never flings the target past the viewport."
 
@@ -130,13 +130,13 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
 
 3. **The `amount` scenario schema.**
 
-   Add `amount: float | None = None` to `Scroll` in [`bajutsu/scenario/models/actions.py`](../../bajutsu/scenario/models/actions.py). `Scroll` has no validator today, and `max_scrolls` is constrained inline with `Field(gt=0)`. Constrain `amount` the same way, with `Field(gt=0.0, le=1.0)`, or add a validator mirroring the `0 < amount ≤ 1` check that `Swipe` and `Drag` already run.
+   Add `amount: float | None = None` to `Scroll` in [`bajutsu/scenario/models/actions.py`](../../bajutsu/common/scenario/models/actions). `Scroll` has no validator today, and `max_scrolls` is constrained inline with `Field(gt=0)`. Constrain `amount` the same way, with `Field(gt=0.0, le=1.0)`, or add a validator mirroring the `0 < amount ≤ 1` check that `Swipe` and `Drag` already run.
 
    codegen emits nothing new for the field. Both scroll emitters delegate to a native scroll into view: `scrollIntoViewIfNeeded` in [`bajutsu/codegen/playwright.py`](../../bajutsu/codegen/playwright.py) and `UiScrollable.scrollIntoView` in [`bajutsu/codegen/uiautomator.py`](../../bajutsu/codegen/uiautomator.py). Each does its own stepping, so neither leaves `amount` a faithful mapping, exactly as neither maps `within` today. Add `amount` to the Playwright emitter's comment enumerating the fields its native scroll subsumes, so the record of that decision does not go stale.
 
 4. **Handler wiring.**
 
-   Thread `s.amount` from `_do_scroll` through to `scroll_to_target` in [`bajutsu/orchestrator/actions/handlers/scroll.py`](../../bajutsu/orchestrator/actions/handlers/scroll.py). The loop's `fraction = _STEP_FRACTION` initializer becomes `fraction = amount if amount is not None else _STEP_FRACTION`. The recovery path that shrinks `fraction` toward `_MIN_STEP_FRACTION` reads the same variable, unchanged.
+   Thread `s.amount` from `_do_scroll` through to `scroll_to_target` in [`bajutsu/orchestrator/actions/handlers/scroll.py`](../../bajutsu/common/orchestrator/actions/handlers/scroll.py). The loop's `fraction = _STEP_FRACTION` initializer becomes `fraction = amount if amount is not None else _STEP_FRACTION`. The recovery path that shrinks `fraction` toward `_MIN_STEP_FRACTION` reads the same variable, unchanged.
 
    One further line does need changing. The overshoot message at the floor names `_MIN_STEP_FRACTION` directly, and an `amount` below that floor never shrinks before hitting it. The message must name the `fraction` that the failing step actually took.
 
@@ -160,11 +160,11 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
 
 8. **Docs.**
 
-   Document `amount` in [`docs/scenarios.md`](../../docs/scenarios.md) and its Japanese mirror, beside `direction`, `within`, and `maxScrolls`. State its default and its unit, and cross-reference `swipe` and `drag` for the shared convention.
+   Document `amount` in [`docs/scenarios.md`](../../docs/reference/scenario/index.md) and its Japanese mirror, beside `direction`, `within`, and `maxScrolls`. State its default and its unit, and cross-reference `swipe` and `drag` for the shared convention.
 
-   Add `amount` to the `Scroll ::=` production in [`docs/dsl-grammar.md`](../../docs/dsl-grammar.md) and its Japanese mirror too. That production enumerates the action's fields, so a reader taking it as the field list would otherwise conclude that `scroll` has no `amount`.
+   Add `amount` to the `Scroll ::=` production in [`docs/dsl-grammar.md`](../../docs/reference/scenario/index.md) and its Japanese mirror too. That production enumerates the action's fields, so a reader taking it as the field list would otherwise conclude that `scroll` has no `amount`.
 
-   Document the practical ceiling from *The `amount` field* alongside the range. Record the realized-travel requirement in the driver conformance section of [`docs/architecture.md`](../../docs/architecture.md) and its Japanese mirror, since it becomes part of the `Driver` contract.
+   Document the practical ceiling from *The `amount` field* alongside the range. Record the realized-travel requirement in the driver conformance section of [`docs/architecture.md`](../../docs/internals/architecture.md) and its Japanese mirror, since it becomes part of the `Driver` contract.
 
 ### Prime directives preserved
 
@@ -289,9 +289,9 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
 
 ## References
 
-- [`bajutsu/orchestrator/actions/handlers/scroll.py`](../../bajutsu/orchestrator/actions/handlers/scroll.py) —
+- [`bajutsu/orchestrator/actions/handlers/scroll.py`](../../bajutsu/common/orchestrator/actions/handlers/scroll.py) —
   `scroll_to_target`'s step-fraction loop, `_STEP_FRACTION`, and the overshoot recovery
-- [`bajutsu/scenario/models/actions.py`](../../bajutsu/scenario/models/actions.py) — `Swipe`'s and
+- [`bajutsu/scenario/models/actions.py`](../../bajutsu/common/scenario/models/actions) — `Swipe`'s and
   `Drag`'s existing `amount` field, and the `Scroll` model this item extends
 - [`BajutsuKit/Runner/Sources/XcuitestElementProvider.swift`](../../BajutsuKit/Runner/Sources/XcuitestElementProvider.swift) —
   the iOS scroll gesture and the fixed traversal velocity that keeps it non-inertial (this item
@@ -304,4 +304,4 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
   the overshoot detection and the halving recovery whose floor this item makes reachable
 - [BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md) — the suite
   that turns a driver contract into a checked property
-- [`docs/scenarios.md`](../../docs/scenarios.md) — the `scroll` action's authoring documentation
+- [`docs/scenarios.md`](../../docs/reference/scenario/index.md) — the `scroll` action's authoring documentation

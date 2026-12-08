@@ -153,7 +153,7 @@ gitによる2つの拒否は、上記のガードの背後に控える最後の�
 - [`.apm/skills/cleanup/SKILL.md`](../../.apm/skills/cleanup/SKILL.md)：本項目が書き直す`cleanup`
   スキルです。投入した当時のワークフローとホストごとのアダプターは、下記のBE-0390が1つのソースに
   まとめました。
-- [`docs/ja/ai-development.md`](../../docs/ja/ai-development.md)：このスキルが後に削除する作業ツリーを
+- [`docs/ja/ai-development.md`](../../docs/contributing/index.md)：このスキルが後に削除する作業ツリーを
   作る手順を説明しています。
 - [BE-0390](../BE-0390-apm-skill-management/BE-0390-apm-skill-management-ja.md)：
   スキルの配置を`.apm/skills/`へ移した項目で、書き直したスキルもいまはそこにあります。

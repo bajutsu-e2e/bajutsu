@@ -52,7 +52,7 @@ resolves a button by its label. A person clears a real banner with an upward swi
 opens the notification's own app and navigates the run away from the scenario it was running.
 
 The gesture this proposal needs already exists in Bajutsu. It is `swipe`, documented in
-[`docs/scenarios.md`](../../docs/scenarios.md) in both a directional and a coordinate form. No existing
+[`docs/scenarios.md`](../../docs/reference/scenario/index.md) in both a directional and a coordinate form. No existing
 mechanism knows where the banner is or when to reach for the gesture.
 
 A later reader can tell whether this proposal arrived by running a scenario that raises the banner
@@ -193,7 +193,7 @@ is where the toggle belongs. The proactive poll is the half that spends time on 
 ### Unit 5 — showcase fixture and on-device verification
 
 Add a showcase scenario that raises the banner with a `push` step
-([`docs/scenarios.md`](../../docs/scenarios.md), `simctl push`). The step sits immediately before the
+([`docs/scenarios.md`](../../docs/reference/scenario/index.md), `simctl push`). The step sits immediately before the
 tap under test, so the banner's arrival is requested at a step boundary, not at wall-clock timing.
 
 The scenario asserts two facts:
@@ -210,7 +210,7 @@ banner today. [`demos/showcase/scenarios/push.yaml`](../../demos/showcase/scenar
 that its `push` leaves the foreground UI unchanged. This unit therefore also adds the
 `UNUserNotificationCenterDelegate` foreground presentation that the banner needs. The fixture answers
 the notification-authorization prompt with a `handleSystemAlert` step, because `permissions` cannot
-pre-grant notification authorization on iOS ([`docs/scenarios.md`](../../docs/scenarios.md)).
+pre-grant notification authorization on iOS ([`docs/scenarios.md`](../../docs/reference/scenario/index.md)).
 
 The tap under test must sit inside the frame that Unit 1 measured, `{{8, 58.7}, {386, 78.7}}` on a
 6.3-inch device. The overlap then holds by construction. If no showcase control sits there, this unit
@@ -221,12 +221,12 @@ exercise the scenario on a booted Simulator.
 
 ### Unit 6 — docs
 
-Document the banner branch in [`docs/scenarios.md`](../../docs/scenarios.md) alongside `interrupts`
+Document the banner branch in [`docs/scenarios.md`](../../docs/reference/scenario/index.md) alongside `interrupts`
 and `systemAlertHandling`. The entry extends BE-0314's existing comparison of when to reach for each
-mechanism. Mirror it in [`docs/ja/scenarios.md`](../../docs/ja/scenarios.md).
+mechanism. Mirror it in [`docs/ja/scenarios.md`](../../docs/reference/scenario/index.md).
 
 Record the branch, and its placement ahead of the `governs` check, in
-[`docs/architecture.md`](../../docs/architecture.md) and its Japanese mirror. BE-0113 requires this of
+[`docs/architecture.md`](../../docs/internals/architecture.md) and its Japanese mirror. BE-0113 requires this of
 a change to behavior those pages describe.
 
 There is no CLI flag to document, since Unit 4 adds no toggle.
@@ -398,7 +398,7 @@ Log:
   distinct prompts to declare.
 - [BE-0177](../BE-0177-run-behavior-target-config/BE-0177-run-behavior-target-config.md) — the
   config-then-scenario, flag-overridable precedence Unit 4's toggle follows.
-- [`docs/scenarios.md`](../../docs/scenarios.md) — the existing `swipe` step whose coordinate machinery
+- [`docs/scenarios.md`](../../docs/reference/scenario/index.md) — the existing `swipe` step whose coordinate machinery
   Unit 3 reuses, and the `push` step Unit 5's fixture uses to raise the banner deterministically.
 - Apple, [`XCTestCase.addUIInterruptionMonitor(withDescription:handler:)`](https://developer.apple.com/documentation/xctest/xctestcase/adduiinterruptionmonitor(withdescription:handler:)) —
   the monitor Unit 4's interruption path would reuse, cited in BE-0314 and BE-0399 as the same prior

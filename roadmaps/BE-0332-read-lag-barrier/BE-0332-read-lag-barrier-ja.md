@@ -39,7 +39,7 @@ Android の常駐リーダーが、自分の見た最後のアクセシビリテ
 この項目を開いた症状は、`extract` ステップの挙動です。このステップは、自分自身のタップより前の値を
 写し取ってしまいます。showcase のシナリオ
 [`extract.yaml`](../../demos/showcase/scenarios/extract.yaml) は、カウンタを 3 回タップし、3 回目の
-タップでカウンタのツリー上の値を捕捉します。次の[ステップ](../../docs/ja/glossary.md#シナリオのオーサリング)
+タップでカウンタのツリー上の値を捕捉します。次の[ステップ](../../docs/reference/glossary.md)
 は、その捕捉値を検証します。Android のレーンでは、`smoke (adb)` ジョブがこのシナリオをおよそ 3 回に
 1 回失敗させ、`step 4 (assert_): expected equals='2' but actual='3'` を報告します。この数字が、
 欠陥をそのまま表しています。カウンタは 3 回のタップを通じて 1、2、3 と進みます。`extract` は、
@@ -142,10 +142,10 @@ Mutually Exclusive, Collectively Exhaustive（`MECE`）な作業単位は、次�
    報告するバックエンドは、現在の 1 回読み取りの挙動を保ちます。予算が尽きたときは、例外ではなく
    最後の読み取りを返します。マークつき読み取りの契約を、実際の各バックエンドに対して確認する
    場所は、適合スイート（BE-0114）です。
-6. **読み取りの契約を、文書化します。** [`docs/architecture.md`](../../docs/architecture.md) と
+6. **読み取りの契約を、文書化します。** [`docs/architecture.md`](../../docs/internals/architecture.md) と
    その日本語版は、読み取り経路を説明しています。歯止めとマークは、そこに記述します
    （[BE-0113](../BE-0113-design-doc-realignment/BE-0113-design-doc-realignment-ja.md)）。
-   [`docs/drivers.md`](../../docs/drivers.md) には、読み取り遅延を申告したバックエンドが何を
+   [`docs/drivers.md`](../../docs/internals/drivers.md) には、読み取り遅延を申告したバックエンドが何を
    引き受けるのかを書き添えます。
 
 ### 検証

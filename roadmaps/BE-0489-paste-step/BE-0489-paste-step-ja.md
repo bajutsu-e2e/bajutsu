@@ -16,7 +16,7 @@
 
 ## はじめに
 
-[シナリオ](../../docs/ja/glossary.md#scenario-authoring)はクリップボードに文字列を入れられますが、貼り付けることはできません。`setClipboard` はクリップボードに値を入れ、`copy` はフィールドの選択範囲をクリップボードにコピーします。どちらの結果も、アプリの外からクリップボードを読む `clipboard` アサーションでしか確かめられません。クリップボードの内容をフィールドに入れるステップはありません。そのため、`setClipboard` を導入した動機の流れを、いまも検証できません。ほかの場所でコピーしたクーポンコードやワンタイムコードを、アプリに貼り付ける操作です。
+[シナリオ](../../docs/reference/glossary.md)はクリップボードに文字列を入れられますが、貼り付けることはできません。`setClipboard` はクリップボードに値を入れ、`copy` はフィールドの選択範囲をクリップボードにコピーします。どちらの結果も、アプリの外からクリップボードを読む `clipboard` アサーションでしか確かめられません。クリップボードの内容をフィールドに入れるステップはありません。そのため、`setClipboard` を導入した動機の流れを、いまも検証できません。ほかの場所でコピーしたクーポンコードやワンタイムコードを、アプリに貼り付ける操作です。
 
 この項目では `paste` ステップを追加します。`paste` はフィールドにフォーカスし、カーソル位置にクリップボードの内容を入れます。選択範囲があれば置き換えます。`select`、`clear`、`delete`、`copy` からなるテキスト編集ステップの組を補い、iOS（XCUITest）、Android（adb）、web（Playwright）で動きます。
 
@@ -106,4 +106,4 @@ iOS では、ドライバーは何にも触れる前に、「Paste」ラベル�
 - [BE-0265 — テキスト編集ステップ](../BE-0265-text-editing-steps/BE-0265-text-editing-steps-ja.md)：`select`、`clear`、`delete`、`copy`。このステップは形と capability をこれらと共有します。
 - [BE-0052 — デバイスの状態](../BE-0052-device-state-timezone-clipboard-shake/BE-0052-device-state-timezone-clipboard-shake-ja.md)：`setClipboard` と `clipboard` アサーション。
 - [BE-0369 — 貼り付け同意ダイアログ](../BE-0369-ios-paste-consent-prompt-choice/BE-0369-ios-paste-consent-prompt-choice-ja.md)：編集メニューからの貼り付けで出ることがある iOS のダイアログ。`paste` のシステムアラートの指定で応答します。
-- [`docs/ja/scenarios.md`](../../docs/ja/scenarios.md)：ステップのリファレンス。
+- [`docs/ja/scenarios.md`](../../docs/reference/scenario/index.md)：ステップのリファレンス。

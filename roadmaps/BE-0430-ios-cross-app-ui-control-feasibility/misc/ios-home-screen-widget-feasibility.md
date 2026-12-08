@@ -2,7 +2,7 @@
 
 > ステータス: 調査完了（`demos/showcase/scenarios/widget.yaml`が`bajutsu run`で成功）
 > 対象: `BajutsuKit/Runner/`（XCUITest backend）、`bajutsu/common/drivers/xcuitest/`、`bajutsu/common/orchestrator/actions/handlers/gestures.py`
-> 関連: [ios-cross-app-ui-control-feasibility.md](ios-cross-app-ui-control-feasibility.md)、[docs/scenarios.md](../scenarios.md#driving-the-home-screen-comapplespringboard)、[docs/dsl-grammar.md](../dsl-grammar.md)
+> 関連: [ios-cross-app-ui-control-feasibility.md](ios-cross-app-ui-control-feasibility.md)、[docs/scenarios.md](../../../docs/reference/scenario/index.md)、[docs/dsl-grammar.md](../../../docs/reference/scenario/index.md)
 
 Bajutsuのシナリオから、iOSのホーム画面にウィジェットを追加できるかを調べました。結論として、既存の`app:`ステップでSpringBoard（ホーム画面を描くプロセス）を名指しすれば、編集モードへの移行からウィジェットの追加とassertまで、意味付きのセレクタで駆動できます。新しいステップは要りませんでした。ただし途中で3つの不足が見つかり、うち2つはBajutsu側の不具合として修正しました。残る1つ（ギャラリーの検索結果の行がツリーに現れないこと）は、座標タップで補います。
 

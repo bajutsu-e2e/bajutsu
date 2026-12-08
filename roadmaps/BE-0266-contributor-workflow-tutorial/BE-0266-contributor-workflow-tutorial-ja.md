@@ -17,10 +17,10 @@
 
 `ideation` から `implement-be` へ続くループを説明するページは、すでに 2 つあります。どちらも、手を動かして辿る形式の文書ではありません。
 
-- [`docs/roadmap-workflow.md`](../../docs/roadmap-workflow.md) は、ループが*何であるか*を説明します。
-- [`docs/ai-development.md`](../../docs/ai-development.md) は、仕組みを詳細に説明します。BE-ID のライフサイクル、モデルの割り当て、`propose-and-build` を含む 3 つのスキルの関係です。
+- [`docs/roadmap-workflow.md`](../../docs/contributing/roadmap-items.md) は、ループが*何であるか*を説明します。
+- [`docs/ai-development.md`](../../docs/contributing/index.md) は、仕組みを詳細に説明します。BE-ID のライフサイクル、モデルの割り当て、`propose-and-build` を含む 3 つのスキルの関係です。
 
-初めてのコントリビュータが、`/ideation` の起票から提案の merge、`/implement-be` の実行から実装 PR の merge まで、一本の道筋で辿れるページは、今のところありません。[`docs/getting-started.md`](../../docs/getting-started.md) は、Bajutsu の実行について、そうした案内を一歩ずつ行っています。
+初めてのコントリビュータが、`/ideation` の起票から提案の merge、`/implement-be` の実行から実装 PR の merge まで、一本の道筋で辿れるページは、今のところありません。[`docs/getting-started.md`](../../docs/start/quickstart.md) は、Bajutsu の実行について、そうした案内を一歩ずつ行っています。
 
 本提案は、コントリビューションについて同じ案内をするチュートリアルを追加します。あわせて、初めてのコントリビュータが求めるのに、現在のリファレンスのページにはない 2 つのものも追加します。
 
@@ -36,7 +36,7 @@
    - `docs/roadmap-workflow.md` は、`ideation` と `implement-be` のループを図解します。
    - `docs/ai-development.md` は、BE-ID の仕組み、モデルの割り当て、PR テンプレートといった、詳細なルールを保持しています。
 
-   「最初の変更を出荷するには、何を、どの順番で入力すればよいか」という実際の手順は、読者自身が組み立てる必要があります。3 つのページは、方向づけ、概念説明、リファレンスという、それぞれ異なる目的で書かれているためです。[`docs/getting-started.md`](../../docs/getting-started.md) は、Bajutsu の*実行*について、同じ問題をすでに解決しています。インストール、シナリオ、実行、レポートを、一本の順序立ったページにしています。本提案は、Bajutsu への*コントリビュート*について、同じことを行います。
+   「最初の変更を出荷するには、何を、どの順番で入力すればよいか」という実際の手順は、読者自身が組み立てる必要があります。3 つのページは、方向づけ、概念説明、リファレンスという、それぞれ異なる目的で書かれているためです。[`docs/getting-started.md`](../../docs/start/quickstart.md) は、Bajutsu の*実行*について、同じ問題をすでに解決しています。インストール、シナリオ、実行、レポートを、一本の順序立ったページにしています。本提案は、Bajutsu への*コントリビュート*について、同じことを行います。
 2. **`propose-and-build` の扱いが手薄なこと。**
    - `docs/roadmap-workflow.md` の図と説明は、`ideation` と `implement-be` の 2 つのスキルによるループだけを扱っています。
    - `propose-and-build` は、`docs/ai-development.md` の「Authoring and shipping roadmap items」節に、一段落あるだけです。
@@ -64,7 +64,7 @@
    - `CONTRIBUTING.md`（日本語版を含む）から、初めてのコントリビュータを、リファレンス文書より先にこのチュートリアルへ案内します。
    - `docs/roadmap-workflow.md` と `docs/ai-development.md` の冒頭に、「初めての方はまずチュートリアルから」という導線を追加します。
    - `docs/README.md` と `docs/overview.md` の読む順序、および `mkdocs.yml` の nav にも、`Getting started` と並ぶ形で、この新しいページを含めます。
-5. **日本語版を作成します。** [`japanese-tech-writing`](../../.claude/skills/japanese-tech-writing/) スキルに従って、自然な日本語で書きます。英語版の手順を機械的に訳したものにはしません。
+5. **日本語版を作成します。** [`japanese-tech-writing`](../../.apm/skills/japanese-document-writing) スキルに従って、自然な日本語で書きます。英語版の手順を機械的に訳したものにはしません。
 
 ## 検討した代替案
 
@@ -92,11 +92,11 @@
 
 ## 参考
 
-- [`docs/getting-started.md`](../../docs/getting-started.md)：この提案がコントリビューション
+- [`docs/getting-started.md`](../../docs/start/quickstart.md)：この提案がコントリビューション
   ワークフローに適用するチュートリアルの文体と構成
-- [`docs/roadmap-workflow.md`](../../docs/roadmap-workflow.md)：このチュートリアルが重複させず
+- [`docs/roadmap-workflow.md`](../../docs/contributing/roadmap-items.md)：このチュートリアルが重複させず
   リンクする概念解説
-- [`docs/ai-development.md`](../../docs/ai-development.md)：BE-ID の仕組み、モデルの割り当て、
+- [`docs/ai-development.md`](../../docs/contributing/index.md)：BE-ID の仕組み、モデルの割り当て、
   PR テンプレート、三つのスキルの関係など、このチュートリアルが重複させずリンクする詳細なルール
 - [`CONTRIBUTING.md`](../../CONTRIBUTING.md)：このチュートリアルへの導線元となる、人間のコント
   リビュータ向けの入口

@@ -16,7 +16,7 @@
 
 ## はじめに
 
-[ターゲット](../../docs/ja/glossary.md#target-app-device)は、アプリごとの差分をすべて
+[ターゲット](../../docs/reference/glossary.md)は、アプリごとの差分をすべて
 `bajutsu.config.yaml` に宣言します。現在、ターゲットの設定は 2 つの層で決まります。全ターゲットに効く
 `defaults` と、1 つのプラットフォームの全ターゲットに効く `defaults.platforms.<platform>` です。
 「全ターゲット」と「この 1 ターゲット」のあいだには、何の層もありません。本項目はその中間の層として、
@@ -77,7 +77,7 @@ targets:
 - **層の順序**：弱い順に `defaults`、`defaults.platforms.<platform>`、`extends` の各項目（列挙順）、
   ターゲット自身です。別のテンプレートを継承するテンプレートでは、継承元が先に来ます。したがって継承する
   側が、継承元に勝ちます。
-- **マージ規則は既存のものを使う**：[Defaults](../../docs/ja/configuration.md#デフォルト値defaults) の 5 つの規則が
+- **マージ規則は既存のものを使う**：[Defaults](../../docs/reference/config.md) の 5 つの規則が
   すべての層に適用されます。
   - 辞書はキーごとにマージし、`null` はキーを消します。
   - リストは置き換えます。

@@ -34,9 +34,9 @@ Verdicts still come from the same assertions.
 ## Motivation
 
 Bajutsu has two kinds of
-[hooks](../../docs/configuration.md#external-commands-around-a-run-and-each-scenario-hooks-be-0491).
+[hooks](../../docs/reference/config.md).
 The step lists, `setup` and `cleanup`, hold scenario steps.
-A step there can already call a [component](../../docs/scenarios.md#components-use--reusable-steps)
+A step there can already call a [component](../../docs/reference/scenario/index.md)
 with `use`.
 The command lists hold external commands: `beforeRun`, `beforeScenario`, `afterScenario`, and
 `afterRun`.
@@ -344,7 +344,7 @@ Components that the scenario applies itself still run.
 A report names the component file beside each command and step it added.
 Bajutsu checks each added command before device work, as it checks direct entries.
 The rules come from the
-[worker command policy](../../docs/self-hosting.md#which-config-commands-a-worker-runs-be-0492).
+[worker command policy](../../docs/guides/self-hosting/server.md).
 Two files bear on a command: the applying file and the component file.
 The policy uses the stricter mode of the two sources.
 Content that a client uploads thus never gains the mode of the config.
@@ -417,6 +417,6 @@ Log:
 
 ## References
 
-- [Configuration: external commands](../../docs/configuration.md#external-commands-around-a-run-and-each-scenario-hooks-be-0491)
-- [Scenarios: `setup` and `cleanup`](../../docs/scenarios.md#setup--cleanup-setup-and-teardown-phases)
-- [Scenarios: components](../../docs/scenarios.md#components-use--reusable-steps)
+- [Configuration: external commands](../../docs/reference/config.md)
+- [Scenarios: `setup` and `cleanup`](../../docs/reference/scenario/index.md)
+- [Scenarios: components](../../docs/reference/scenario/index.md)

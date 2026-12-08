@@ -89,6 +89,6 @@ prime directive の保持：
 
 ## 参考
 
-[scenarios.md](../../docs/ja/scenarios.md)、
+[scenarios.md](../../docs/reference/scenario/index.md)、
 [BE-0036](../BE-0036-utility-steps/BE-0036-utility-steps-ja.md)（`http`／`totp` という、同じ実行時計算値のパターン）、
 [BE-0033](../BE-0033-scenario-variables-control-flow/BE-0033-scenario-variables-control-flow-ja.md)（`vars.*`、そこですでに却下されている式言語という代替案）

@@ -61,7 +61,7 @@ checks 一覧が赤くなったとき、レビュアーは、実行結果を開�
 
    将来、この 3 つのどれかをリネームする作業は、本項目のスコープ外です。その場合は、ルールセットの `required_status_checks` のコンテキストを、管理者が同時に編集する必要があります。この編集は人手の作業です。ルールセットの編集は、リポジトリ外の管理者操作で、通常の PR からは届かないからです。
 
-4. **命名の慣例をドキュメント化します。** [`docs/ai-development.md`](../../docs/ai-development.md)（英語）とその日本語版に、「GitHub Actions のワークフロー名・ジョブ名の付け方」という短い節を追加します。節は、形を示します。短い句であること、ツールや範囲を示す括弧書きを添えること、単語 1 語だけの `name:` を避けることです。模範例として、`e2e.yml` と `swift.yml` を挙げます。さらに、項目 3 の required status check の制約にも触れます。将来のリネームで、項目 3 が防ごうとしている失敗を繰り返さないためです。
+4. **命名の慣例をドキュメント化します。** [`docs/ai-development.md`](../../docs/contributing/index.md)（英語）とその日本語版に、「GitHub Actions のワークフロー名・ジョブ名の付け方」という短い節を追加します。節は、形を示します。短い句であること、ツールや範囲を示す括弧書きを添えること、単語 1 語だけの `name:` を避けることです。模範例として、`e2e.yml` と `swift.yml` を挙げます。さらに、項目 3 の required status check の制約にも触れます。将来のリネームで、項目 3 が防ごうとしている失敗を繰り返さないためです。
 
 5. **手作業で検証します。** `actionlint`（`make check` に組み込み済み）は、ワークフローの構文を検証しますが、命名については何も判断しません。そのため、ここに自動チェックは追加しません。検証は、ブランチを push したうえで、Actions タブと PR の checks 一覧を読んで行います。実行結果を開かなくても、それぞれの名前だけで内容がわかることを確認します。
 
@@ -105,7 +105,7 @@ checks 一覧が赤くなったとき、レビュアーは、実行結果を開�
 ## 参考
 
 - [`.github/workflows/`](../../.github/workflows/) — 本項目がリネームするワークフロー
-- [`docs/ai-development.md`](../../docs/ai-development.md) — 命名の慣例を明文化する先
+- [`docs/ai-development.md`](../../docs/contributing/index.md) — 命名の慣例を明文化する先
 - [BE-0067](../BE-0067-code-quality-gate-hardening/BE-0067-code-quality-gate-hardening-ja.md) —
   本項目が補完する、先行する CI 強化項目（正しさ側 vs. 読みやすさ側）
 - GitHub Actions のドキュメント（required status check がジョブの `name:` をチェックの
