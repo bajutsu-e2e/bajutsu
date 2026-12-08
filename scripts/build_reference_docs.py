@@ -389,8 +389,10 @@ def index_files() -> dict[str, str]:
         "",
         "# Generated reference",
         "",
-        "Machine-written tables from the scenario and config models, the command line, and the "
-        "backends. Run `make docs-reference` to regenerate them. Never edit a page by hand.",
+        (
+            "Machine-written tables from the scenario and config models, the command line, and "
+            "the backends. Run `make docs-reference` to regenerate them. Never edit a page by hand."
+        ),
         "",
         "| Page | Holds |",
         "|---|---|",
