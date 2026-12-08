@@ -34,7 +34,7 @@ import sys
 import tempfile
 import threading
 import time
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from functools import partial
 from pathlib import Path
@@ -582,8 +582,11 @@ class HookRunner:
         named_commands: Mapping[str, object] | None = None,
         log: Callable[[str], None] | None = None,
         runner: SpawnFn | None = None,
+        masked_names: Collection[str] = (),
     ) -> None:
         self._raw = raw_dir
+        # Entries masked whatever their own `mask` says, because a web context reads them (BE-0529).
+        self._masked_names = frozenset(masked_names)
         # Where a relative `cwd` resolves, and the directory a named command may not live inside.
         # Taken as a parameter rather than read off the process, so a caller whose entries belong to
         # another file (a scenario's own, BE-0501) resolves them against that file's directory.
@@ -703,7 +706,7 @@ class HookRunner:
                 result.outputs.values[stored] = values
                 if entry.origin is not None:
                     result.outputs.origins[stored] = entry.origin
-                if entry.mask:
+                if self._masks(entry):
                     # The values themselves were registered with the writer in `_run_entry`, before
                     # this entry's own log was copied; this records which hook asked for it.
                     result.outputs.masked.add(stored)
@@ -721,6 +724,9 @@ class HookRunner:
         result: HookPhaseResult, entry: HookCommand, context: HookContext, record: HookRecord
     ) -> None:
         result.records.append(_annotated(record, entry, context))
+
+    def _masks(self, entry: HookCommand) -> bool:
+        return entry.mask or entry.qualified_name in self._masked_names
 
     def _run_entry(
         self,
@@ -827,7 +833,7 @@ class HookRunner:
                 values, why = parse_outputs(text)
                 if why is not None:
                     broken = broken or f"wrote a malformed $BAJUTSU_OUTPUT file: {why}"
-        if entry.mask:
+        if self._masks(entry):
             # Registered before the log is copied, so this entry's *own* log is masked too. The
             # writer masks every artifact written from that call on, and its log comes next.
             self._mask(values.values())

@@ -1199,6 +1199,7 @@ def _start_hooks_or_exit(
     from bajutsu.common.evidence.sink import RunArtifactWriter
     from bajutsu.common.runner.conditions import condition_context
     from bajutsu.common.runner.hook_session import phases_of, run_tags, start_session
+    from bajutsu.common.runner.web_context_tokens import context_hook_names
 
     # The three commands that run no scenario file run no `beforeScenario` entry either, so a
     # context token naming one can never resolve: refused here, ahead of any command.
@@ -1231,6 +1232,7 @@ def _start_hooks_or_exit(
             base_dir=eff.base_dir,
             scenario_targets=scenario_targets,
             tags=run_tags(scenarios, eff.target),
+            masked_names=context_hook_names([eff], scenarios),
             conditions=condition_context(
                 {eff.target: eff},
                 actuators={eff.target: actuator} if actuator is not None else None,

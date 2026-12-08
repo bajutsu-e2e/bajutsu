@@ -8,7 +8,7 @@ starts, which keeps the driver and the lifecycle free of any binding lookup: the
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import replace
 from pathlib import Path
 
@@ -19,6 +19,7 @@ from bajutsu.common.runner.hook_scratch import ScratchView
 from bajutsu.common.runner.sandbox import SCRATCH_MOUNT
 from bajutsu.common.scenario import Preconditions, Scenario, interp
 from bajutsu.common.scenario.hook_scopes import scope_tokens
+from bajutsu.common.scenario.models.hook_command import SCOPE_SEP, split_hook_token
 from bajutsu.common.scenario.models.web_context import WebContext, holds_hook_token
 
 
@@ -96,6 +97,27 @@ def resolve_state_path(
     if not any(path.is_relative_to(root) for root in scratch.roots):
         raise ValueError(outside)
     return str(path)
+
+
+def context_hook_names(effs: Iterable[Effective], scenarios: Iterable[Scenario]) -> frozenset[str]:
+    """The hook entry names a context block reads, which the run masks as if they set `mask: true`.
+
+    A context value is a credential, and an entry's log and output file are copied into the run
+    (BE-0491). A scenario that overrides or drops the target's token still counts: masking a value no
+    one reads costs nothing, while missing one writes a live session into the evidence.
+    """
+    blocks = [cfg.context for eff in effs if isinstance(cfg := eff.platform_config, WebConfig)]
+    blocks += [s.preconditions.subject.context for s in scenarios if s.preconditions is not None]
+    names: set[str] = set()
+    for block in blocks:
+        if block is None:
+            continue
+        for token in interp.find_tokens(block.model_dump(by_alias=True, exclude_none=True)):
+            if token.startswith("hooks."):
+                name, _ = split_hook_token(token)
+                # A target scope (`<target>:<name>`) is dropped: entries are matched by name.
+                names.add(name.rpartition(SCOPE_SEP)[2])
+    return frozenset(names)
 
 
 def resolve_context_tokens(

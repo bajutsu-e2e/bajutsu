@@ -643,8 +643,16 @@ target's by `name`, `domain`, and `path`, and the scenario's entry wins. A scena
 replaces the target's. The value `context: null` drops the target's block. A target of any other
 platform fails at load when it declares the block.
 
-This release applies cookies and storage state. Request headers need a scope that survives
-redirects, and a separate item will cover them.
+The report names what a scenario started with. It lists the Cookie names of each web target. It
+also says whether a storage-state file seeded the context. It records no value
+([reporting](reporting.md)).
+
+A `context` value can read the output of a `hooks` entry. Bajutsu masks the outputs of that entry,
+as if it set `mask: true`. A literal value gets no such masking: the run copies the scenario or
+config text into its evidence. Write a credential as a `${...}` token.
+
+The block holds cookies and storage state. It does not set request headers: a header needs a scope
+that survives redirects ([#2805](https://github.com/bajutsu-e2e/bajutsu/issues/2805)).
 
 #### Android app locale (`runsOn.android.locale`, BE-0478)
 

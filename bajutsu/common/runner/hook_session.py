@@ -202,6 +202,7 @@ def start_session(
     component_targets: Collection[str] = (),
     tags: Mapping[str, Sequence[Sequence[str]]] | None = None,
     conditions: ConditionContext | None = None,
+    masked_names: Collection[str] = (),
 ) -> HookSession | None:
     """The hook session for this run, or None when neither a target nor a scenario declares one.
 
@@ -210,6 +211,9 @@ def start_session(
     those among them that run a command a `hooks` component added (BE-0512). *conditions* are
     the facts a `when` reads (BE-0513); None builds them from the targets' own config and this
     process's environment, for a command with no `--backend` or `--udid` override.
+
+    *masked_names* are the entries a web context block reads, masked as if they set `mask: true`
+    (BE-0529).
 
     Returns None rather than an empty session, so every call site can tell at a glance that a run
     without hooks does no hook work at all.
@@ -230,6 +234,7 @@ def start_session(
         gate=gate,
         writer=writer,
         named_commands=named_commands,
+        masked_names=masked_names,
     )
     sandboxes = _sandboxes(
         phases,

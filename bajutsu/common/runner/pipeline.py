@@ -73,6 +73,7 @@ from bajutsu.common.orchestrator.step_exchanges import StepExchangeRecorder, rec
 from bajutsu.common.orchestrator.types import (
     DerivedSecrets,
     IgnoredSetting,
+    InjectedContext,
     StepGate,
     StepOutcome,
     _no_network,
@@ -516,6 +517,31 @@ class _ScenarioRunner:
                 for key, reason in check.ignored.items()
             ]
         return ignored
+
+    def _injected_contexts(self, s: Scenario) -> list[InjectedContext]:
+        """The cookie names and storage state each web target of *s* started with (BE-0529).
+
+        Names only, read before token substitution, so nothing here can carry a value.
+        """
+        routed = self._routed(s)
+        effs = (
+            [(name, self.targets[name].eff) for name in routed]
+            if routed
+            else [(self.eff.target, self.eff)]
+        )
+        injected: list[InjectedContext] = []
+        for name, eff in effs:
+            context = resolve_preconditions(eff, s.preconditions).web_context
+            if context is None or context.is_empty():
+                continue
+            injected.append(
+                InjectedContext(
+                    target=name,
+                    cookies=[c.name for c in context.cookies],
+                    storage_state=context.storage_state is not None,
+                )
+            )
+        return injected
 
     def _lease_targets(
         self,
@@ -1520,6 +1546,7 @@ class _ScenarioRunner:
             # Every path here follows at least one crash, and that attempt's launch had already
             # dropped them: `enforce_settings` runs before any launch work (BE-0467).
             ignored_settings=self._ignored_settings(s, actuator),
+            injected_contexts=self._injected_contexts(s),
             # A crash during lease bring-up leaves no lease to ask, so `crashed_lz` is the last one
             # that did answer.
             device_notes=_stall_notes(crashed_lz) if crashed_lz is not None else [],
@@ -2066,6 +2093,7 @@ class _ScenarioRunner:
             # Only a scenario that reached a lease went without them; one the preflight refused
             # ignored nothing.
             result.ignored_settings = self._ignored_settings(s, actuator)
+            result.injected_contexts = self._injected_contexts(s)
             # Still holding the lease this scenario ran on, before the `finally` below releases it —
             # and genuinely after `run_scenario`, so the tombstone layer's `adb root` can no longer
             # break a channel a later step needs. A plain post-return check, not a new `except`

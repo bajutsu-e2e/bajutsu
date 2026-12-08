@@ -7,9 +7,9 @@
 |---|---|
 | Proposal | [BE-0563](BE-0563-runner-github-release.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **In progress** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0563") |
-| Implementing PR | [#2795](https://github.com/bajutsu-e2e/bajutsu/pull/2795) (units 1, 2), [#2797](https://github.com/bajutsu-e2e/bajutsu/pull/2797) (units 3, 4, 5), [#2801](https://github.com/bajutsu-e2e/bajutsu/pull/2801) (unit 6), [#2811](https://github.com/bajutsu-e2e/bajutsu/pull/2811) (iOS startup ceiling) |
+| Implementing PR | [#2795](https://github.com/bajutsu-e2e/bajutsu/pull/2795) (units 1, 2), [#2797](https://github.com/bajutsu-e2e/bajutsu/pull/2797) (units 3, 4, 5), [#2801](https://github.com/bajutsu-e2e/bajutsu/pull/2801) (unit 6), [#2811](https://github.com/bajutsu-e2e/bajutsu/pull/2811) (iOS startup ceiling), [#2816](https://github.com/bajutsu-e2e/bajutsu/pull/2816) (units 6, 7), [#2817](https://github.com/bajutsu-e2e/bajutsu/pull/2817) (download run) |
 | Topic | CI / build infrastructure |
 <!-- /BE-METADATA -->
 
@@ -258,8 +258,8 @@ command that lifts the quarantine.
 - [x] Archive targets for both platforms
 - [x] `scripts/runner_release.py` and its fast-gate tests
 - [x] Workflow: trigger, two build-and-verify jobs, and the release job
-- [ ] Documentation in both languages, including the browser download check
-- [ ] First release confirmed on the Releases page
+- [x] Documentation in both languages, including the browser download check
+- [x] First release confirmed on the Releases page
 
 Log:
 
@@ -272,6 +272,17 @@ Log:
   first release, so the unit stays open.
 - [#2811](https://github.com/bajutsu-e2e/bajutsu/pull/2811): the first run published nothing, because the iOS check timed out waiting for a cold
   runner. The iOS job now waits up to 300 seconds, as the on-device tests do.
+- [#2816](https://github.com/bajutsu-e2e/bajutsu/pull/2816): units 6 and 7. The first release, `runner-20261207-2847d758b-2`, is on the Releases page
+  with both archives. We downloaded the iOS archive with a browser on a Mac that had not built it.
+  macOS quarantined the archive and the unpacked files. With Xcode 27.0 and an iOS 27.0 Simulator,
+  the runner still started and reported protocol number 1. We started it with `xcodebuild
+  test-without-building`, not `bajutsu run`: the leased Simulator was in a device set that Bajutsu
+  cannot address. No `bajutsu run` has therefore used a browser-downloaded runner. The documents keep
+  the command that lifts the quarantine, for a Mac where macOS blocks the runner.
+- [#2817](https://github.com/bajutsu-e2e/bajutsu/pull/2817): a `bajutsu run` has now used a browser-downloaded runner. The showcase smoke
+  scenario passed through the Safari-downloaded iOS archive with the quarantine attribute left in
+  place (Xcode 27.0, iOS 27.0 Simulator). Temporary `xcrun` and `xcodebuild` wrappers, outside the
+  repository, pointed Bajutsu at the leased Simulator's device set.
 
 ## References
 
