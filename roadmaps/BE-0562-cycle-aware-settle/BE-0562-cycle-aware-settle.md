@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0562](BE-0562-cycle-aware-settle.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0562") |
 | Topic | Driver & backend architecture |
 | Related | [BE-0547](../BE-0547-rendered-screen-settle-signal/BE-0547-rendered-screen-settle-signal.md), [BE-0550](../BE-0550-adb-target-scoped-settle/BE-0550-adb-target-scoped-settle.md) |
@@ -272,15 +272,23 @@ phase 1 to the tracker. A change to an already seen state would then not end ons
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Unit 1 — showcase blink screens
-- [ ] Unit 2 — measure and set the defaults
-- [ ] Unit 3 — the recurrence tracker
-- [ ] Unit 4 — `cycleSettle` target configuration
-- [ ] Unit 5 — the tracker in `until: renderSettled`
-- [ ] Unit 6 — the tracker in `until: settled`
-- [ ] Unit 7 — `cycle-settle` audit finding
-- [ ] Unit 8 — on-device check
-- [ ] Unit 9 — documentation, both languages
+- [x] Unit 1 — showcase blink screens
+- [x] Unit 2 — measure and set the defaults
+- [x] Unit 3 — the recurrence tracker
+- [x] Unit 4 — `cycleSettle` target configuration
+- [x] Unit 5 — the tracker in `until: renderSettled`
+- [x] Unit 6 — the tracker in `until: settled`
+- [x] Unit 7 — `cycle-settle` audit finding
+- [x] Unit 8 — on-device check
+- [x] Unit 9 — documentation, both languages
+
+Log:
+
+- 2026-12-08 — All nine units shipped in one change. Unit 2 kept the proposed defaults
+  ([report](misc/cycle-settle/README.md)). One expectation in *Motivation* did not hold on a device.
+  An element tree read takes about 0.01 seconds on both showcase backends, so `until: settled` already
+  returns on a one-second blink by its two-unchanged-polls rule. The on-device check of that outcome
+  therefore spaces the reads 0.6 seconds apart, where the old rule does spend the whole timeout.
 
 ## References
 

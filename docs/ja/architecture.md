@@ -587,6 +587,12 @@ iOS 側の対になるジョブ `pool (xcuitest)` は、Simulator を 2 台起�
   - phase 2 の条件は、`quietArea` の変化がない `quietWindow` と `minSamples` 回の比較
   - タイムアウトはステップの失敗
   - 閾値は `targets.<name>.renderSettle` に配置し、`audit` がこの待ちをすべて列挙
+- 繰り返す画面でも `wait until: settled` と `renderSettled` が成立（BE-0562）。内訳は次のとおり
+  - `RecurrenceTracker`（`waits/recurrence.py`）が異なる状態を保持し、新しい状態が来なくなったかを判定
+  - 状態と一致規則と時刻は呼び出し側が渡す。グリッドとデバイスの取得時刻か、要素ツリーとランナーの時刻
+  - 通過条件を足すだけで、減らさない。adb ドライバー自身の settle、画面遷移の報告による経路、`scroll`、アラートを閉じた直後の settle は対象外
+  - 値は `targets.<name>.cycleSettle` に配置し、`audit` がこの待ちをすべて `cycle-settle` として列挙
+  - settled は「落ち着いた」であって「読み込み済み」ではない。スピナーも settled
 - DSL の `sleep` ステップ（BE-0451）は、条件待ちのみという原則に対する唯一の正式な例外です。画面にも、ツリーにも、ネットワークログにも、どの条件も観測できない待ちのための固定の一時停止です。サーバー側のスロットルや、`until: settled` より長く続くアニメーションが当たります。
   - `seconds`（strict、`0 < seconds ≤ 30`）と、空でない `reason` の両方が必須です。これより長い、あるいは理由のない一時停止はローダーが拒否し、代わりに `wait` を使うよう示します。
   - run ループは、`wait` と並べてこのステップを実行します。注入された `Clock` を 0.25 秒刻みで呼ぶため、キャンセルされた run は 1 刻み以内で抜けます。fake clock を使うテストは、実際の待ち時間なしに時刻を進められます。ドライバには一切触れず、capability トークンも要りません。

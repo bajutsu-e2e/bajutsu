@@ -441,6 +441,9 @@ bajutsu audit <scenario.yaml> [--json] [--config bajutsu.config.yaml]
   `--target` reads
   that target's [`renderSettle`](configuration.md#render-settle). Without it, the finding says the
   schema defaults applied.
+- Lists each `wait until: settled` and `renderSettled` as a `cycle-settle` finding, with the
+  effective [`cycleSettle`](configuration.md#cycle-settle) values, so a reviewer sees which waits
+  accept a repeating screen. The finding changes no grade.
 - Emits a per-scenario `grade` (`Stable` / `Moderate` / `Fragile`), a stability fraction, and the
   located findings, as text or as `--json` for tooling. A scenario with `css` selectors also reports
   their count (`css` in the JSON). A team can track that count and retire them over time.

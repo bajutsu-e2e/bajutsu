@@ -152,8 +152,8 @@ cancelled run stops within one slice. The step reads no tree. The determinism au
 | `for: <sel>` | a matching element appears | **fail** |
 | `until: { gone: <sel> }` | a matching element disappears | **fail** |
 | `until: screenChanged` | `query()` changed from the initial value | **fail** |
-| `until: renderSettled` | the rendered screen changed and then stayed quiet, judged on capture grids ([scenarios](scenarios.md#rendersettled)) | **fail** |
-| `until: settled` | on iOS, when the app has reported a screen-transition event (BE-0310): no further one for a short quiescence window. Otherwise: the screen is stable (two consecutive unchanged `query()`s, and there is an element with an id) | **proceed (does not fail)** |
+| `until: renderSettled` | the rendered screen changed and then stayed quiet, judged on capture grids, or it only repeats seen states ([scenarios](scenarios.md#rendersettled)) | **fail** |
+| `until: settled` | on iOS, when the app has reported a screen-transition event (BE-0310): no further one for a short quiescence window. Otherwise: the screen is stable (two consecutive unchanged `query()`s, and there is an element with an id), or it only repeats seen trees ([scenarios](scenarios.md#a-repeating-screen)) | **proceed (does not fail)** |
 
 > `settled` is a stabilization hint that "waits for a transition / animation to settle," not a
 > correctness assertion. Under the tree-diff path, an empty / collapsed tree (mid-render, or covered

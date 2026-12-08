@@ -7,7 +7,7 @@
 |---|---|
 | 提案 | [BE-0562](BE-0562-cycle-aware-settle-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0562") |
 | トピック | ドライバとバックエンドのアーキテクチャ |
 | 関連 | [BE-0547](../BE-0547-rendered-screen-settle-signal/BE-0547-rendered-screen-settle-signal-ja.md), [BE-0550](../BE-0550-adb-target-scoped-settle/BE-0550-adb-target-scoped-settle-ja.md) |
@@ -198,15 +198,19 @@ wait timeout: renderSettled (5s): 41% of the screen still changing in (0,88)–(
 > 作業分解（作業の単位ごとに 1 つ）に対応し、ログには変更内容と時期（古い順）を PR へのリンクと
 > ともに記録します。
 
-- [ ] 単位 1：ショーケースの点滅画面
-- [ ] 単位 2：計測とデフォルト値の決定
-- [ ] 単位 3：反復トラッカー
-- [ ] 単位 4：`cycleSettle` ターゲット設定
-- [ ] 単位 5：`until: renderSettled` へのトラッカーの組み込み
-- [ ] 単位 6：`until: settled` へのトラッカーの組み込み
-- [ ] 単位 7：`cycle-settle` 監査の指摘
-- [ ] 単位 8：実機の確認
-- [ ] 単位 9：ドキュメント（両言語）
+- [x] 単位 1：ショーケースの点滅画面
+- [x] 単位 2：計測とデフォルト値の決定
+- [x] 単位 3：反復トラッカー
+- [x] 単位 4：`cycleSettle` ターゲット設定
+- [x] 単位 5：`until: renderSettled` へのトラッカーの組み込み
+- [x] 単位 6：`until: settled` へのトラッカーの組み込み
+- [x] 単位 7：`cycle-settle` 監査の指摘
+- [x] 単位 8：実機の確認
+- [x] 単位 9：ドキュメント（両言語）
+
+ログ：
+
+- 2026-12-08：9 つの単位をすべて 1 件の変更で出荷しました。単位 2 の計測の結果、提案どおりのデフォルト値を採用しました（[計測報告](misc/cycle-settle/README.md)）。*動機* に書いた見込みの 1 つは、実機では成り立ちませんでした。showcase の 2 つのバックエンドは、要素ツリーを約 0.01 秒で読みます。そのため `until: settled` は、従来の「2 回の無変化」の規則だけで、1 秒周期の点滅から戻ります。この結果の実機確認では、読み取りの間隔を 0.6 秒に空けています。この間隔なら、従来の規則はタイムアウトまで待ち続けます。
 
 ## 参考
 

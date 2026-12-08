@@ -13,9 +13,7 @@ from bajutsu.common.scenario import CycleSettle, Scenario
 
 
 def _config(block: str) -> str:
-    return (
-        f"targets:\n  app:\n    platform: ios\n    subject: {{id: com.example.app}}\n{block}"
-    )
+    return f"targets:\n  app:\n    platform: ios\n    subject: {{id: com.example.app}}\n{block}"
 
 
 def test_a_target_overrides_the_defaults() -> None:

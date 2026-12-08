@@ -1478,6 +1478,20 @@ Androidでは、`bundleId`にパッケージ名（たとえば`com.android.setti
 
 タイムアウトの扱いは種別で異なります（[run-loop](run-loop.md#待機条件待機)）。`for` / `gone` / `screenChanged` / `request` / `renderSettled` はタイムアウトするとステップ失敗になります。`settled` は安定化のヒントなので、タイムアウトしても現在の画面で続行し、失敗にはなりません。
 
+#### 繰り返す画面
+
+点滅するバナーや段階的に脈動するボタンは、変化が止まりません。それでも画面は落ち着いています。`settled` と `renderSettled` は、どちらもこの画面を受け入れます（[BE-0562](../../roadmaps/BE-0562-cycle-aware-settle/BE-0562-cycle-aware-settle-ja.md)）。待ちは観測した異なる状態を記録し、次の条件がすべて成り立つと戻ります。
+
+- 画面が 2 つ以上の状態を見せた
+- 新しい状態が `window` 秒間現れていない
+- 最後の新しい状態のあと、既出の状態への移動が `minRecurrences` 回以上あった
+
+画面遷移やプログレスバーは新しい状態を出し続けるので、この条件では通りません。値はターゲットの [`cycleSettle`](configuration.md#cycle-settle) から読みます。ステップ単位の上書きはできません。
+
+落ち着いた画面は、読み込みが終わった画面ではありません。スピナーは同じ状態を繰り返すので、どちらの待ちもスピナーが回る画面を settled とみなします。スピナーの先にある内容は、`for` でその内容を待ちます。
+
+判定の材料は観測した状態なので、読み取りの速さが結果に影響します。`settled` は要素ツリーを読みます。読み取りが点滅よりずっと速い場合は、これまでどおり 2 回の無変化で先に待ちが終わります。
+
 #### `renderSettled`
 
 `renderSettled` は、要素ツリーではなく画面に描画された画素で判定します（[BE-0547](../../roadmaps/BE-0547-rendered-screen-settle-signal/BE-0547-rendered-screen-settle-signal-ja.md)）。デバイスは画面を、セルごとに明るさを 1 バイトで表すグリッドに縮めます。Bajutsu はグリッド同士を比べ、変化した面積を画面全体に対する割合として測ります。待ちは 2 段階です。
@@ -1487,16 +1501,17 @@ Androidでは、`bundleId`にパッケージ名（たとえば`com.android.setti
 | onset（変化の開始） | 最初の変化が `onsetArea` に達する。iOS では画面遷移の報告も該当する |
 | onset の上限 | 画面を操作した直前のステップから `onsetTimeout` が経過する |
 | quiet（静止） | `quietArea` 以上の変化がない状態で `quietWindow` が経過し、比較が `minSamples` 回に達する |
+| quiet（繰り返す画面） | 画面が新しい状態を出さなくなる（[上記](#繰り返す画面)） |
 
 見た目が変わらない操作は正当です。そのため onset は上限で終わっても次の段階へ進みます。
 
 タイムアウトするとステップは失敗し、変化し続けた領域を理由に示します。
 
 ```text
-wait timeout: renderSettled (5s): 41% of the screen still changing in (0,88)–(402,760)
+wait timeout: renderSettled (5s): 41% of the screen still changing in (0,88)–(402,760); 9 states seen, last new state 0.8s ago, 1 of 2 recurrences
 ```
 
-閾値はターゲットの [`renderSettle`](configuration.md#render-settle) から読みます。ステップ単位の上書きはできません。ステップの証跡には、phase 1 の終わり方を記録した `render-settle.json` が残ります。
+閾値はターゲットの [`renderSettle`](configuration.md#render-settle) から読みます。ステップ単位の上書きはできません。ステップの証跡には `render-settle.json` が残ります。このファイルには、phase 1 の終わり方、待ちを閉じた条件（`quiet` か `cycle`）、観測した状態と再訪とあふれの回数を記録します。`settled` のステップは、繰り返す画面で終わった場合とタイムアウトした場合に、同じ回数を `settle.json` に書き出します。
 
 `renderSettled` には `renderGrid` ケイパビリティが必要です。iOS Simulator と Android のターゲットが対応します。それ以外のバックエンドは事前検査で失敗します。Android のグリッドは常駐サーバーが返します。事前検査はデバイスを読まないため、常駐サーバーのないリースは、事前検査ではなく待ちのステップで失敗します。この待ちは要素ツリーを読みません。そのため待機中は、システムアラートのガードと `interrupts` が働きません。コード生成は、この待ちを `TODO` として残します。
 
