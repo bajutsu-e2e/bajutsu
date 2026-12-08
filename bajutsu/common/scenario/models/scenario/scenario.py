@@ -46,9 +46,7 @@ _PERMISSION_ACTIONS = ("grant", "revoke")
 class Scenario(_Model):
     """One scenario."""
 
-    name: str = Field(
-        description="Name that identifies the scenario in reports and listings."
-    )
+    name: str = Field(description="Name that identifies the scenario in reports and listings.")
     description: str | None = Field(
         default=None, description="Free-text note on what the scenario covers, shown in listings."
     )
