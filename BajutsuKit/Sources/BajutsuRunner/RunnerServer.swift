@@ -8,8 +8,8 @@ import Foundation
 /// stopped.
 ///
 /// Every route is answered by a handler generated from `openapi.yaml` (BE-0381): `APIHandler`
-/// holds the logic and `LegacyBackedTransport` carries it over `HTTPServer`'s socket layer, which
-/// Unit 5 replaces. The public interface here is what the migration deliberately holds still.
+/// holds the logic and `LegacyBackedTransport` carries it over `HTTPServer`'s socket layer. The
+/// public interface here is what the migration deliberately held still.
 public final class RunnerServer {
     private let httpServer: HTTPServer
     private let handler: APIHandler

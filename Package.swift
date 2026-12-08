@@ -12,10 +12,9 @@ let package = Package(
     // `-skipPackagePluginValidation`, and the runner's .xcodeproj is regenerated and git-ignored, so
     // it carries no resolution of its own — the manifest is the only thing that pins that path.
     //
-    // Hummingbird is *not* here yet, though Unit 2 chose it. Unit 4 serves the generated handlers
-    // over the runner's existing socket layer, so nothing imports Hummingbird until Unit 5 swaps the
-    // listener; declaring it before then would link SwiftNIO into the wheel-bundled runner for code
-    // nothing calls, and force the package's iOS floor to 17 for the same nothing.
+    // No HTTP framework is declared. Unit 4 of BE-0381 serves the generated handlers over the
+    // runner's own socket layer, and Unit 5's cutover to Hummingbird was dropped. Declaring it would
+    // link SwiftNIO into the wheel-bundled runner and force the package's iOS floor to 17.
     dependencies: [
         // Both of these declare `swift-tools-version:6.2`, so building BajutsuKit needs Xcode 26 or
         // later even though this manifest declares 5.9. CI selects `latest-stable` Xcode and never
