@@ -20,6 +20,11 @@ class While(_Model):
     condition still true after the last allowed run fails the step rather than passing.
     """
 
-    condition: Assertion
-    max_iterations: int = Field(alias="maxIterations", ge=1, le=MAX_WHILE_ITERATIONS)
-    steps: list[Step] = Field(min_length=1)
+    condition: Assertion = Field(description="Assertion read fresh before every run of the body.")
+    max_iterations: int = Field(
+        alias="maxIterations",
+        ge=1,
+        le=MAX_WHILE_ITERATIONS,
+        description="Maximum number of runs of the body; a condition still true after the last one fails the step.",
+    )
+    steps: list[Step] = Field(min_length=1, description="Steps repeated while the condition holds.")

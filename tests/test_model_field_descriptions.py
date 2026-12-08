@@ -18,6 +18,7 @@ COVERED = [
     "bajutsu.common.scenario.models.evidence",
     "bajutsu.common.scenario.models.mocks",
     "bajutsu.common.scenario.models.scenario",
+    "bajutsu.common.scenario.models.steps",
 ]
 
 

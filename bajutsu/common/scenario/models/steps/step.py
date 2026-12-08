@@ -92,113 +92,309 @@ class Step(_Model):
     """One action plus optional modifiers (capture / name / extract)."""
 
     # The three point actions take a `PointSelector`: an `ElementSelector` that also bears a `timeout` (BE-0525).
-    tap: PointSelector | None = None
-    tap_point: TapPoint | None = Field(default=None, alias="tapPoint")
-    double_tap: PointSelector | None = Field(default=None, alias="doubleTap")
-    long_press: LongPress | None = Field(default=None, alias="longPress")
-    type: TypeText | None = None
-    select: SelectText | None = None
-    clear: Clear | None = None
-    delete: Delete | None = None
+    tap: PointSelector | None = Field(
+        default=None,
+        description="Tap the element the selector resolves to; the selector may carry a `timeout` for the wait.",
+    )
+    tap_point: TapPoint | None = Field(
+        default=None,
+        alias="tapPoint",
+        description="Tap a screen location given by normalized coordinates (0 to 1) rather than a selector.",
+    )
+    double_tap: PointSelector | None = Field(
+        default=None,
+        alias="doubleTap",
+        description="Double-tap the element the selector resolves to.",
+    )
+    long_press: LongPress | None = Field(
+        default=None,
+        alias="longPress",
+        description="Press and hold an element for a duration in seconds.",
+    )
+    type: TypeText | None = Field(
+        default=None, description="Enter text, optionally into a selector."
+    )
+    select: SelectText | None = Field(
+        default=None,
+        description="Select a field's content before a consuming action such as copy or typing over it.",
+    )
+    clear: Clear | None = Field(
+        default=None, description="Clear the field's entire current content."
+    )
+    delete: Delete | None = Field(
+        default=None, description="Remove a number of characters from the end of the field."
+    )
     # `copy_` (alias `copy`) mirrors `assert_` / `if_` / `from_`: the YAML key is `copy`, but the
     # Python field is suffixed so it doesn't shadow pydantic `BaseModel.copy`.
-    copy_: Copy | None = Field(default=None, alias="copy")
-    paste: Paste | None = None
+    copy_: Copy | None = Field(
+        default=None, alias="copy", description="Copy the active selection to the clipboard."
+    )
+    paste: Paste | None = Field(
+        default=None, description="Focus the field, then paste the clipboard into it."
+    )
     # One key from a fixed vocabulary, gated per key by a `pressKey.<Key>` token (BE-0527).
-    press: Press | None = None
-    select_option: SelectOption | None = Field(default=None, alias="selectOption")
-    select_photos: SelectPhotos | None = Field(default=None, alias="selectPhotos")
-    set_picker_value: SetPickerValue | None = Field(default=None, alias="setPickerValue")
+    press: Press | None = Field(
+        default=None,
+        description="Send a key from a fixed vocabulary to the focused element a number of times.",
+    )
+    select_option: SelectOption | None = Field(
+        default=None,
+        alias="selectOption",
+        description="Set a native `<select>` to the option with the given value (web).",
+    )
+    select_photos: SelectPhotos | None = Field(
+        default=None,
+        alias="selectPhotos",
+        description="Pick one or more images from an open system photo picker grid.",
+    )
+    set_picker_value: SetPickerValue | None = Field(
+        default=None,
+        alias="setPickerValue",
+        description="Move a picker wheel to the row with the given value.",
+    )
     # A web-only step gated by the `chooseFiles` capability (BE-0535): hands fixture files to a
     # file input without opening the OS dialog.
-    choose_files: ChooseFiles | None = Field(default=None, alias="chooseFiles")
-    swipe: Swipe | None = None
-    drag: Drag | None = None
-    scroll: Scroll | None = None
-    back: Back | None = None
+    choose_files: ChooseFiles | None = Field(
+        default=None,
+        alias="chooseFiles",
+        description="Set the files of a web file input without opening the OS dialog.",
+    )
+    swipe: Swipe | None = Field(
+        default=None, description="Swipe on an element in a direction, or between two points."
+    )
+    drag: Drag | None = Field(
+        default=None, description="Drag an element with a real pointer in a direction."
+    )
+    scroll: Scroll | None = Field(
+        default=None,
+        description="Scroll a region until the target is on screen, failing at the scroll bound.",
+    )
+    back: Back | None = Field(
+        default=None, description="Navigate back one level with the platform's own primitive."
+    )
     # A web-only step gated by the `urlNavigation` capability (BE-0464); the YAML value is a plain
     # string, which `Navigate` maps to its `url` field and dumps back.
-    navigate: Navigate | None = None
+    navigate: Navigate | None = Field(
+        default=None,
+        description="Load a URL in the current page, resolved against the target's `baseUrl` (web).",
+    )
     # The mobile counterpart, gated by the `openUrl` capability (BE-0487): hands an absolute URL to
     # the OS for the app the driver addresses. A plain string too, mapped to `OpenUrl.url`.
-    open_url: OpenUrl | None = Field(default=None, alias="openUrl")
+    open_url: OpenUrl | None = Field(
+        default=None,
+        alias="openUrl",
+        description="Hand an absolute URL to the OS for the app the driver addresses.",
+    )
     # A web-only resize gated by the `viewportResize` capability (BE-0528), which waits for the page
     # to report the new size before the next step.
-    set_viewport: SetViewport | None = Field(default=None, alias="setViewport")
-    pinch: Pinch | None = None
-    rotate: Rotate | None = None
-    wait: Wait | None = None
+    set_viewport: SetViewport | None = Field(
+        default=None,
+        alias="setViewport",
+        description="Resize the page to a width and height in CSS pixels, then wait for the page to report the new size (web).",
+    )
+    pinch: Pinch | None = Field(
+        default=None,
+        description="Two-finger magnify: a scale above 1 zooms in, between 0 and 1 zooms out.",
+    )
+    rotate: Rotate | None = Field(
+        default=None,
+        description="Two-finger rotation: a positive angle in radians rotates clockwise.",
+    )
+    wait: Wait | None = Field(
+        default=None,
+        description="Block until a selector appears or a condition holds, or fail at the timeout.",
+    )
     # A fixed pause, the one exception to condition-only waits: capped, with a mandatory reason, and
     # surfaced in the report and the determinism audit (`Sleep`).
-    sleep: Sleep | None = None
-    assert_: list[Assertion] | None = Field(default=None, alias="assert")
-    relaunch: Relaunch | None = None
-    set_location: SetLocation | None = Field(default=None, alias="setLocation")
-    push: Push | None = None
-    use: Use | None = None
-    http: HttpRequest | None = None
+    sleep: Sleep | None = Field(
+        default=None,
+        description="Pause for a capped number of seconds with a mandatory reason; the one fixed pause, listed by the determinism audit.",
+    )
+    assert_: list[Assertion] | None = Field(
+        default=None,
+        alias="assert",
+        description="Assertions checked at this point in the run; the step fails when one does not hold.",
+    )
+    relaunch: Relaunch | None = Field(
+        default=None,
+        description="Restart the app process, optionally overriding its launch environment and arguments.",
+    )
+    set_location: SetLocation | None = Field(
+        default=None, alias="setLocation", description="Override the device's GPS location."
+    )
+    push: Push | None = Field(
+        default=None, description="Deliver a simulated push notification to the app under test."
+    )
+    use: Use | None = Field(
+        default=None,
+        description="Expand a reusable component with its params filled in, before the run.",
+    )
+    http: HttpRequest | None = Field(
+        default=None,
+        description="Issue an HTTP request, for test-data setup, webhook triggers, or API calls.",
+    )
     # A runner-side protocol step beside `http` (BE-0533).
-    websocket: Websocket | None = None
-    totp: Totp | None = None
-    otp: Otp | None = None
-    generate: Generate | None = None
+    websocket: Websocket | None = Field(
+        default=None,
+        description="Open a WebSocket, send frames in order, and receive until a frame satisfies a condition.",
+    )
+    totp: Totp | None = Field(
+        default=None,
+        description="Generate an RFC 6238 time-based one-time password into `${vars.*}`.",
+    )
+    otp: Otp | None = Field(
+        default=None,
+        description="Write the current code of a named TOTP generator into `${vars.*}`.",
+    )
+    generate: Generate | None = Field(
+        default=None, description="Compute a random or current-datetime value into `${vars.*}`."
+    )
     # `eval_` (alias `eval`) for the same reason as `copy_`: the Python name would shadow a builtin.
-    eval_: Eval | None = Field(default=None, alias="eval")
-    parse_json: ParseJson | None = Field(default=None, alias="parseJson")
-    email: Email | None = None
-    clear_keychain: ClearKeychain | None = Field(default=None, alias="clearKeychain")
-    clear_clipboard: ClearClipboard | None = Field(default=None, alias="clearClipboard")
-    set_clipboard: SetClipboard | None = Field(default=None, alias="setClipboard")
+    eval_: Eval | None = Field(
+        default=None,
+        alias="eval",
+        description="Run a list of operations over a string and store the result in `${vars.*}`.",
+    )
+    parse_json: ParseJson | None = Field(
+        default=None,
+        alias="parseJson",
+        description="Read JSON text and copy the values at the given paths into `${vars.*}`.",
+    )
+    email: Email | None = Field(
+        default=None,
+        description="Poll a mailbox until a matching message arrives and extract a value into `${vars.*}`.",
+    )
+    clear_keychain: ClearKeychain | None = Field(
+        default=None, alias="clearKeychain", description="Reset the Simulator's keychain."
+    )
+    clear_clipboard: ClearClipboard | None = Field(
+        default=None, alias="clearClipboard", description="Clear the Simulator's pasteboard."
+    )
+    set_clipboard: SetClipboard | None = Field(
+        default=None,
+        alias="setClipboard",
+        description="Seed the device clipboard with text, for paste flows.",
+    )
     # Replaces the app's whole stub table mid-scenario over the in-app control channel (BE-0365
     # unit 4); `[]` removes every stub. A list rather than a wrapper model, so each entry is exactly
     # a scenario-level `mocks` entry.
-    set_mocks: list[Mock] | None = Field(default=None, alias="setMocks")
-    background: Background | None = None
-    foreground: Foreground | None = None
+    set_mocks: list[Mock] | None = Field(
+        default=None,
+        alias="setMocks",
+        description="Replace the app's whole stub table mid-scenario; `[]` removes every stub.",
+    )
+    background: Background | None = Field(
+        default=None, description="Send the app to the background, as the Home button does."
+    )
+    foreground: Foreground | None = Field(
+        default=None, description="Resume a backgrounded app without terminating it."
+    )
     # Install another device-group member's build on the step's device, and move the target an
     # omitted `target` resolves to (BE-0447). Both answer to a scenario's device groups, which the
     # scenario's own validator checks; `Step` alone cannot see them.
-    install_app: InstallApp | None = Field(default=None, alias="installApp")
-    set_primary_target: SetPrimaryTarget | None = Field(default=None, alias="setPrimaryTarget")
-    override_status_bar: OverrideStatusBar | None = Field(default=None, alias="overrideStatusBar")
-    clear_status_bar: ClearStatusBar | None = Field(default=None, alias="clearStatusBar")
-    handle_system_alert: HandleSystemAlert | None = Field(default=None, alias="handleSystemAlert")
-    web: Web | None = None
-    app: App | None = None
+    install_app: InstallApp | None = Field(
+        default=None,
+        alias="installApp",
+        description="Install the build of another device-group member onto the device this step runs against.",
+    )
+    set_primary_target: SetPrimaryTarget | None = Field(
+        default=None,
+        alias="setPrimaryTarget",
+        description="From this step on, a step, `interrupts` entry, or `expect` entry that omits `target` runs on the named target.",
+    )
+    override_status_bar: OverrideStatusBar | None = Field(
+        default=None,
+        alias="overrideStatusBar",
+        description="Override the Simulator's status bar for deterministic screenshots.",
+    )
+    clear_status_bar: ClearStatusBar | None = Field(
+        default=None, alias="clearStatusBar", description="Remove any status bar overrides."
+    )
+    handle_system_alert: HandleSystemAlert | None = Field(
+        default=None,
+        alias="handleSystemAlert",
+        description="Answer an OS permission prompt by its name and a grant or deny choice.",
+    )
+    web: Web | None = Field(
+        default=None, description="Enter a native WebView and run the inner steps against its DOM."
+    )
+    app: App | None = Field(
+        default=None, description="Activate another app and run the inner steps against its own UI."
+    )
     # A target group (BE-0437): names `target` once for a run of ordinary nested steps, expanded
     # away at load time (`_expand_target_groups`) into the same flat, per-step `target:` form
     # BE-0428 already validates and runs. An action, like `web`/`app`, so it obeys the one-action
     # rule — a step cannot combine `steps` with a leaf action.
-    steps: list[Step] | None = None
+    steps: list[Step] | None = Field(
+        default=None,
+        description="Nested steps that share one `target`, expanded into per-step `target` entries at load time.",
+    )
     # A human-takeover marker (BE-0185): an operation the AI could not perform, recorded during
     # `record` and — because it has no deterministic run-time equivalent — failing loudly at `run`
     # time rather than faking a pass. A leaf action, so it obeys the one-action rule like the rest.
-    manual: Manual | None = None
-    if_: If | None = Field(default=None, alias="if")
-    for_each: ForEach | None = Field(default=None, alias="forEach")
+    manual: Manual | None = Field(
+        default=None,
+        description="Marker for an operation a human performed during `record`; it fails at `run` time because it has no deterministic equivalent.",
+    )
+    if_: If | None = Field(
+        default=None,
+        alias="if",
+        description="Run the `then` steps when a condition holds, otherwise the `else` steps.",
+    )
+    for_each: ForEach | None = Field(
+        default=None,
+        alias="forEach",
+        description="Run the nested steps once per element matching a selector.",
+    )
     # A bounded loop (BE-0566): `maxIterations` is mandatory, so the worst case is in the diff.
-    while_: While | None = Field(default=None, alias="while")
-    group: Group | None = None
+    while_: While | None = Field(
+        default=None,
+        alias="while",
+        description="Repeat the nested steps while a condition holds, up to a mandatory maximum number of iterations.",
+    )
+    group: Group | None = Field(
+        default=None,
+        description="A named run of steps, expanded in place before `run` and folded together in the report.",
+    )
     # `http` steps released together (BE-0522).
-    parallel: Parallel | None = None
-    capture: list[str] | None = None
-    extract: dict[str, Extract] | None = None
-    name: str | None = None
+    parallel: Parallel | None = Field(
+        default=None,
+        description="`http` steps released together; the step waits until every one has finished.",
+    )
+    capture: list[str] | None = Field(
+        default=None,
+        description="Evidence tokens to capture around this step, such as `screenshot.after`.",
+    )
+    extract: dict[str, Extract] | None = Field(
+        default=None,
+        description="Element properties to capture into runtime variables, keyed by variable name.",
+    )
+    name: str | None = Field(default=None, description="Label shown for the step in the report.")
     # Provenance (BE-0044): the natural-language phrase `record` normalized this step from. Pure
     # authoring metadata — `run` never reads it. A modifier, not an action, so it doesn't disturb
     # the one-action rule; allowed on every step but `use`, control-flow included.
-    from_: str | None = Field(default=None, alias="from")
+    from_: str | None = Field(
+        default=None,
+        alias="from",
+        description="The natural-language phrase `record` normalized this step from; `run` never reads it.",
+    )
     # Which of the enclosing scenario's `targets` this step runs against (BE-0428). A modifier, not
     # an action, like `from_` above — required or optional depending on how many names
     # `scenario.target_names` holds, a rule `Step` itself cannot enforce since it cannot see the
     # enclosing scenario
     # (`_check_target_requirements` does, from `Scenario`'s own validator).
-    target: str | None = None
+    target: str | None = Field(
+        default=None,
+        description="Which of the scenario's declared `targets` this step runs against.",
+    )
     # Turns a `steps` group into a conditional block of a `setup` list (BE-0513): its steps run only
     # where the condition holds, decided before the scenario's first step from the same facts a
     # hook command reads, never the screen. `target` is then optional. Allowed only at the top
     # level of a `setup` list, which the scenario and the target's `hooks` check.
-    when: HookWhen | None = None
+    when: HookWhen | None = Field(
+        default=None,
+        description="Condition, decided before the first step from the facts a hook command reads, that makes a `setup` block run; allowed only at the top level of a `setup` list.",
+    )
     # Report-internal: which `group` (and which occurrence of it) `expand()` pulled this step out
     # of, so `report.html` can fold it back together. Never exposed in `bajutsu schema`
     # (`SkipJsonSchema` keeps both off the authoring surface), but not rejected on ordinary
@@ -209,14 +405,22 @@ class Step(_Model):
     # this field did — broke exactly that round trip; see `serialize.py`'s `redact_totp_secrets`
     # docstring for the matching BE-0401 precedent this field now follows instead.
     report_group: Annotated[str | None, SkipJsonSchema()] = Field(
-        default=None, alias="_reportGroup"
+        default=None,
+        alias="_reportGroup",
+        description="Report-internal: the `group` this step was expanded out of; not part of the authoring surface.",
     )
     report_group_id: Annotated[int | None, SkipJsonSchema()] = Field(
-        default=None, alias="_reportGroupId"
+        default=None,
+        alias="_reportGroupId",
+        description="Report-internal: which occurrence of that group the step belongs to; not part of the authoring surface.",
     )
     # Report-internal, like the two above: the `hooks` component file that added this step to a
     # `setup` or `cleanup` list (BE-0512), so the report can name it beside the step.
-    component: Annotated[str | None, SkipJsonSchema()] = Field(default=None, alias="_component")
+    component: Annotated[str | None, SkipJsonSchema()] = Field(
+        default=None,
+        alias="_component",
+        description="Report-internal: the `hooks` component file that added this step to a `setup` or `cleanup` list.",
+    )
     # The scenario's `primaryTarget` an omitted `target` resolved to at load time (BE-0436). Private
     # rather than written back onto `target`, so `model_dump()` — the serve editor's splice and the
     # run's `scenario.yaml` snapshot — keeps the step as terse as the author wrote it.

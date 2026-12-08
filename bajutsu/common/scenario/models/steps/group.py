@@ -16,5 +16,5 @@ class Group(_Model):
     own `steps`, tagging each with `name` for `report.html` to fold. `run` never sees `group`.
     """
 
-    name: str = Field(min_length=1)
-    steps: list[Step] = Field(min_length=1)
+    name: str = Field(min_length=1, description="Name the report shows for the folded group.")
+    steps: list[Step] = Field(min_length=1, description="The steps in the group.")

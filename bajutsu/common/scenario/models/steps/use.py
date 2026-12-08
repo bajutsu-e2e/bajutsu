@@ -14,5 +14,11 @@ class Use(_Model):
     compile-time macro, not a runtime action — determinism is unaffected.
     """
 
-    component: str
-    with_: dict[str, str] = Field(default_factory=dict, alias="with")
+    component: str = Field(
+        description="Component to invoke: a bare name declared in this file, or a path to a component file."
+    )
+    with_: dict[str, str] = Field(
+        default_factory=dict,
+        alias="with",
+        description="Values for the component's declared params, keyed by param name.",
+    )
