@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
+from bajutsu.common.evidence.redaction import Redactor
 from bajutsu.common.scenario import Redact, Scenario
 
 
@@ -21,9 +22,22 @@ def test_extended_by_none_is_identity() -> None:
     assert cfg.extended_by(None) is cfg
 
 
-def test_extended_by_keeps_config_unmask_and_patterns() -> None:
+def test_extended_by_keeps_config_unmask_a_scenario_does_not_name() -> None:
     cfg = Redact(unmaskHeaders=["cookie"])
     assert cfg.extended_by(Redact(labels=["x"])).unmask_headers == ["cookie"]
+
+
+def test_a_header_the_scenario_names_is_masked_despite_the_config_releasing_it() -> None:
+    merged = Redact(unmaskHeaders=["Authorization", "x-b"]).extended_by(
+        Redact(headers=["authorization"])
+    )
+    assert merged.unmask_headers == ["x-b"]
+    assert "authorization" in Redactor(merged)._header_names
+
+
+def test_naming_set_cookie_restores_the_linked_cookie_release() -> None:
+    merged = Redact(unmaskHeaders=["cookie"]).extended_by(Redact(headers=["set-cookie"]))
+    assert merged.unmask_headers == []
 
 
 @pytest.mark.parametrize(

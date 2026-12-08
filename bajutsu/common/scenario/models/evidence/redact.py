@@ -7,6 +7,14 @@ from pydantic import Field, model_validator
 
 from bajutsu.common.scenario.models._base import _Model
 
+# `cookie` and `set-cookie` carry one credential, so releasing or masking either moves both.
+COOKIE_HEADERS = frozenset({"cookie", "set-cookie"})
+
+
+def with_cookie_linkage(names: set[str]) -> set[str]:
+    """`names` with both cookie headers whenever it holds either."""
+    return names | COOKIE_HEADERS if names & COOKIE_HEADERS else names
+
 
 def default_replacement(name: str) -> str:
     """What a pattern writes over a match when its entry declares no `replace` (BE-0539)."""
@@ -84,16 +92,21 @@ class Redact(_Model):
     def extended_by(self, extra: Redact | None) -> Redact:
         """This config with a scenario's `labels` / `headers` / `fields` added, never removed.
 
-        A scenario can only widen what the config masks, so its `unmask*` flags and `patterns` are
-        not read here (the scenario loader refuses them).
+        A scenario can only widen what the config masks. Its `unmask*` flags and `patterns` are
+        not read here (the scenario loader refuses them), and a header the config released
+        through `unmask_headers` returns to the masked set when the scenario names it.
         """
         if extra is None:
             return self
+        # `Redactor` masks `headers - unmask_headers` with cookie / set-cookie tied together, so a
+        # surviving opt-out would let a scenario's widening of that header silently mask nothing.
+        named = with_cookie_linkage({h.lower() for h in extra.headers})
         return self.model_copy(
             update={
                 "labels": list(dict.fromkeys([*self.labels, *extra.labels])),
                 "headers": list(dict.fromkeys([*self.headers, *extra.headers])),
                 "fields": list(dict.fromkeys([*self.fields, *extra.fields])),
+                "unmask_headers": [h for h in self.unmask_headers if h.lower() not in named],
             }
         )
 
