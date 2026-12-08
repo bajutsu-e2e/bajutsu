@@ -216,5 +216,5 @@ Log (oldest first):
 - `.github/workflows/e2e.yml` — the `smoke (idb)` job definition.
 - `bajutsu/platform_lifecycle.py` (`_await_ready`) — the post-launch readiness gate.
 - `bajutsu/drivers/idb.py` — the idb settle / `wait_for` / transient-empty backoff.
-- [DESIGN.md](../../DESIGN.md) §2, §3.1, §5 — determinism-first, the Tier1/Tier2 boundary, the stability ladder.
+- [DESIGN.md](../../docs/concepts.md) §2, §3.1, §5 — determinism-first, the Tier1/Tier2 boundary, the stability ladder.
 - PR #936 — the occurrence that motivated this item (four attempts to green).

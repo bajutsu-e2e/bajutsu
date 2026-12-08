@@ -16,13 +16,13 @@
 
 ## Introduction
 
-A [scenario](../../docs/glossary.md#scenario-authoring) runs in environments that differ. The environments are the iOS Simulator, a real iPhone, a device behind a WebDriver endpoint, an Android emulator, and a web browser.
+A [scenario](../../docs/reference/glossary.md) runs in environments that differ. The environments are the iOS Simulator, a real iPhone, a device behind a WebDriver endpoint, an Android emulator, and a web browser.
 
 Some *settings* apply in one environment alone. `run.erase` drives `simctl erase`, and `seedPhotos` drives `simctl addmedia`. Both reach the Simulator and nothing else.
 
 This item makes those settings behave the same way everywhere, by one rule:
 
-- **A step is never skipped.** A step the routed [target](../../docs/glossary.md#target-app-device)
+- **A step is never skipped.** A step the routed [target](../../docs/reference/glossary.md)
   cannot run is an error, with no opt-out.
 - **A setting the environment cannot apply is an error by default.** The one opt-out is to declare the setting ignored, with a reason. The declaration lives in the target config (`targets.<name>`), never in the scenario.
 - **Both checks run before any device work.** They run in `bajutsu lint --config --target`, and when serve hands a job to a worker. A job reaches only a worker that can run every step and apply every setting it needs.

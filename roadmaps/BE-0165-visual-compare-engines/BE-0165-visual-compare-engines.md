@@ -145,6 +145,6 @@ threshold semantics (similarity score vs. area %) that deserve their own proposa
 
 [BE-0029](../BE-0029-visual-regression-assertions/BE-0029-visual-regression-assertions.md) (the
 existing `visual` assertion this extends), `bajutsu/visual.py`, `bajutsu/assertions.py`,
-`bajutsu/scenario/models/assertions.py`, [DESIGN §6.4](../../DESIGN.md),
-[evidence.md](../../docs/evidence.md), the `pixelmatch` algorithm (perceptual per-pixel diff with
+`bajutsu/scenario/models/assertions.py`, [DESIGN §6.4](../../docs/concepts.md),
+[evidence.md](../../docs/guides/evidence.md), the `pixelmatch` algorithm (perceptual per-pixel diff with
 anti-aliasing detection; used by Playwright's `toHaveScreenshot`)

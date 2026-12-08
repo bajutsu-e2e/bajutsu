@@ -17,13 +17,13 @@
 
 `bajutsu repl` opens a read-eval-print loop (REPL): a manual command shell against a running target. An operator launches the app once, then types one command at a time. `tree` reads the current screen's element tree. `tap <id>` acts on one of its elements. The operator reads each result before choosing the next command.
 
-The shell sits beside `record` (goal-directed AI authoring) and `crawl` (autonomous exploration). It is a third way to reach a target through the same [`Driver`](../../docs/glossary.md#driver-backend-actuator-platform) interface that those two commands already use. Unlike `record` and `crawl`, `repl` asks no large language model (LLM) anything and writes no scenario.
+The shell sits beside `record` (goal-directed AI authoring) and `crawl` (autonomous exploration). It is a third way to reach a target through the same [`Driver`](../../docs/reference/glossary.md) interface that those two commands already use. Unlike `record` and `crawl`, `repl` asks no large language model (LLM) anything and writes no scenario.
 
-`repl` is a thin loop over `query()` and the actuation methods that every [backend](../../docs/glossary.md#driver-backend-actuator-platform) already implements. XCUITest, adb, and Playwright therefore gain the shell for free, with no per-backend read or actuation code. Only the launch and exit paths carry branches beyond that shared surface (see *Detailed design*).
+`repl` is a thin loop over `query()` and the actuation methods that every [backend](../../docs/reference/glossary.md) already implements. XCUITest, adb, and Playwright therefore gain the shell for free, with no per-backend read or actuation code. Only the launch and exit paths carry branches beyond that shared surface (see *Detailed design*).
 
 ## Motivation
 
-Finding out which [selector](../../docs/glossary.md#scenario-authoring) will resolve to which element costs more than the question deserves today. An operator can read the tree by eye in Xcode's Accessibility Inspector or in a browser's devtools. That reading is backend-specific. It also skips the normalized `id` / `label` / `traits` fields that a scenario step actually matches against.
+Finding out which [selector](../../docs/reference/glossary.md) will resolve to which element costs more than the question deserves today. An operator can read the tree by eye in Xcode's Accessibility Inspector or in a browser's devtools. That reading is backend-specific. It also skips the normalized `id` / `label` / `traits` fields that a scenario step actually matches against.
 
 The existing tools each fall short:
 
@@ -71,7 +71,7 @@ The read-lag barrier ([BE-0332](../../roadmaps/BE-0332-read-lag-barrier/BE-0332-
 
 `tap` calls `driver.tap()` directly. It does not call `run`'s own `_tap_with_recovery` (`bajutsu/common/orchestrator/actions/handlers/gestures.py`). A target that another element covers therefore raises `ElementNotTappable` in `repl`. `run` would first retry a bounded scroll and succeed. This is a deliberate v1 gap, not a bug to route around silently (see *Alternatives considered*).
 
-`tap` and `type` address an element by `id` alone. That is narrower than the full [selector](../../docs/glossary.md#scenario-authoring) syntax that `run` accepts (`id`, `idMatches`, `label`, `labelMatches`, `traits`, `value`, `within`, `index`). The narrowing is on purpose, for two reasons. It keeps this first version small enough to review. It also matches how the shell gets used. `tree` already shows every element's `label` and `traits`. An operator reads the row and types its id.
+`tap` and `type` address an element by `id` alone. That is narrower than the full [selector](../../docs/reference/glossary.md) syntax that `run` accepts (`id`, `idMatches`, `label`, `labelMatches`, `traits`, `value`, `within`, `index`). The narrowing is on purpose, for two reasons. It keeps this first version small enough to review. It also matches how the shell gets used. `tree` already shows every element's `label` and `traits`. An operator reads the row and types its id.
 
 A full selector can address an element with no `id` by `label` or `traits`. `repl`'s id-only v1 cannot reach it. A control genuinely absent from the tree is a separate problem. The most common case is an individual tab in a no-id app's tab bar. `record`'s vision fallback exists to close that problem (`docs/recording.md`). `repl` does not attempt it, because adding vision would put an AI call back into a tool built to avoid one.
 
@@ -89,7 +89,7 @@ Gestures (`swipe`, `scroll`, `pinch`, `rotate`) and platform-specific actions (`
 
 ## Alternatives considered
 
-- **Read the tree with a platform-native tool** (Xcode's Accessibility Inspector, browser devtools). Rejected. Each tool is backend-specific. Its answer does not come through the one backend-agnostic [`Driver`](../../docs/glossary.md#driver-backend-actuator-platform) seam. The rest of Bajutsu reads the tree through that seam. None of the tools shows the normalized `id` / `label` / `traits` fields. A Bajutsu selector matches against those fields. An id read there is not guaranteed to be the id that `run` would resolve.
+- **Read the tree with a platform-native tool** (Xcode's Accessibility Inspector, browser devtools). Rejected. Each tool is backend-specific. Its answer does not come through the one backend-agnostic [`Driver`](../../docs/reference/glossary.md) seam. The rest of Bajutsu reads the tree through that seam. None of the tools shows the normalized `id` / `label` / `traits` fields. A Bajutsu selector matches against those fields. An id read there is not guaranteed to be the id that `run` would resolve.
 - **Use `serve`'s Author live step picker instead of a new command.** Rejected for this item. The endpoints `/api/capture/start` and `/api/capture/resolve` ([BE-0262](../../roadmaps/BE-0262-serve-author-live-step-picker/BE-0262-serve-author-live-step-picker.md)) already boot a live, AI-free driver. They turn a click on its screen into a selector, but through a browser picker. The picker is built for choosing one step to add to a scenario. It never answers whether a typed id resolves. It also leaves no path for acting on an id from a terminal, with no browser tab and no editor open. That is the narrower need this item exists for.
 - **Route `repl`'s `tap` through `run`'s `_tap_with_recovery`.** Rejected for v1. Surfacing the driver's own `ElementNotTappable` is the more useful answer while diagnosing a selector. What the error names varies by backend:
   - adb, the live XCUITest route, and `FakeDriver` name the covering element through `base.raise_if_covered`.
@@ -144,9 +144,9 @@ Log:
 
 ## References
 
-- [`Driver`](../../docs/glossary.md#driver-backend-actuator-platform) protocol —
+- [`Driver`](../../docs/reference/glossary.md) protocol —
   `bajutsu/common/drivers/base/driver.py`
-- [`Selector`](../../docs/glossary.md#scenario-authoring) — `bajutsu/common/scenario/models/selector.py`
+- [`Selector`](../../docs/reference/glossary.md) — `bajutsu/common/scenario/models/selector.py`
 - `SettledReadProvider` — `bajutsu/common/drivers/base/settled_read_provider.py`
 - `BackendLifecycle` — `bajutsu/common/drivers/base/backend_lifecycle.py`
 - `_start_launch_server_or_exit` — `bajutsu/cli/_shared.py`

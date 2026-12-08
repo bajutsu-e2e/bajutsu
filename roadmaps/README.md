@@ -23,14 +23,14 @@
 >   bars. This page covers what a roadmap item *is* and how to add one, never a snapshot of who stands
 >   where.
 > - **What exists today**, as prose rather than a per-item list, is in
->   [architecture.md#implementation-status](../docs/architecture.md#implementation-status).
-> - The design rationale is in [`DESIGN.md`](../DESIGN.md).
-> - **The overall strategic direction** is in [vision.md](../docs/vision.md).
+>   [architecture.md#implementation-status](../docs/internals/architecture.md).
+> - The design rationale is in [`DESIGN.md`](../docs/concepts.md).
+> - **The overall strategic direction** is in [vision.md](../docs/concepts.md).
 
 ## Adding a roadmap item — BE IDs
 
 Every roadmap item lives under `roadmaps/`. The single source of truth for the full procedure is
-[`docs/ai-development.md`](../docs/ai-development.md#roadmap-items-be-ids-strict). The procedure covers
+[`docs/ai-development.md`](../docs/contributing/README.md). The procedure covers
 the directory layout, ID allocation, both language files, and the format.
 
 Once an item exists, its `Status` field alone decides where the item shows up on the
@@ -44,7 +44,7 @@ editing to reflect it.
 | Idea | Why we do not adopt it |
 |---|---|
 | **Change history / version management** | Already covered, since scenarios are YAML files under Git. |
-| **Cloud device farm / real-device runs as the *default*** | The deterministic core stays local-first and friendly to continuous integration (CI): Simulator, headless browser, and emulator, not real hardware or device clouds ([DESIGN §1](../DESIGN.md)). Hosted device-cloud runs are not the default. They are no longer flatly out of scope either: opt-in proposals under the device-cloud topic track them. The *Platform support* items likewise hold multi-platform work. |
+| **Cloud device farm / real-device runs as the *default*** | The deterministic core stays local-first and friendly to continuous integration (CI): Simulator, headless browser, and emulator, not real hardware or device clouds ([DESIGN §1](../docs/concepts.md)). Hosted device-cloud runs are not the default. They are no longer flatly out of scope either: opt-in proposals under the device-cloud topic track them. The *Platform support* items likewise hold multi-platform work. |
 | **Per-step screenshots / UI tree on error / device logs** | The evidence subsystem already covers these through `capturePolicy` and the `result:error` safety net. |
 | **Natural-language-to-test generation (Autopilot equivalent)** | Overlaps with the existing `record` command and the *Authoring experience* items. |
 | **Scheduling / Slack / TestRail integration** | Belongs to the CI and notification layer. Low priority, to handle separately if needed. |

@@ -106,4 +106,4 @@ Log:
 
 - [BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source.md) — the Git config source whose
   resolved-commit provenance this would surface.
-- [`docs/web-ui.md`](../../docs/web-ui.md) — the Web UI guide ("Choosing the active config").
+- [`docs/web-ui.md`](../../docs/guides/web-ui.md) — the Web UI guide ("Choosing the active config").

@@ -80,17 +80,17 @@
 
 ## 参考
 
-- [`bajutsu/alerts.py`](../../bajutsu/alerts.py)：`SystemAlertGuard`、`ClaudeAlertLocator`、
+- [`bajutsu/alerts.py`](../../bajutsu/common/agents/alerts)：`SystemAlertGuard`、`ClaudeAlertLocator`、
   および崩れたツリーという失敗の特徴を述べたモジュール docstring。
-- [`bajutsu/orchestrator/waits.py`](../../bajutsu/orchestrator/waits.py)：`_wait`、`_POLL`、
+- [`bajutsu/orchestrator/waits.py`](../../bajutsu/common/orchestrator/waits)：`_wait`、`_POLL`、
   `_adaptive_sleep`、`_wait_settled`（`_SETTLE_POLLS` による確認の前例）。
-- [`bajutsu/elements.py`](../../bajutsu/elements.py)：このアイテムが再利用する既存の崩れたツリー検知器
+- [`bajutsu/elements.py`](../../bajutsu/common/drivers/elements.py)：このアイテムが再利用する既存の崩れたツリー検知器
   `shows_app_ui`（前例。素朴な「単一のウィンドウノード」判定より精緻）。
-- [`bajutsu/record.py`](../../bajutsu/record.py)：record 経路の
+- [`bajutsu/record.py`](../../bajutsu/record)：record 経路の
   ポーリング → `not shows_app_ui` → ガード起動 → リトライのループ `clear_blocking`。ユニット 3 はこの形を
   `run` / `wait` 経路へ持ち込みます。crawl 経路は
-  [`bajutsu/cli/commands/crawl.py`](../../bajutsu/cli/commands/crawl.py) を通じて再利用します。
-- [`bajutsu/orchestrator/loop.py:550`](../../bajutsu/orchestrator/loop.py)：現在ステップ末尾
+  `bajutsu/cli/commands/crawl.py` を通じて再利用します。
+- [`bajutsu/orchestrator/loop.py:550`](../../bajutsu/common/orchestrator/loop)：現在ステップ末尾
   にしかない `on_blocked` の呼び出しを、`wait` ステップについてはこのアイテムで前倒しします。
 - [BE-0231](../BE-0231-smoke-idb-first-wait-settling/BE-0231-smoke-idb-first-wait-settling-ja.md)：
   smoke CI レーンで現在の最悪ケースを少なくとも約 20 秒にしている `BAJUTSU_MIN_WAIT_TIMEOUT` 下限。

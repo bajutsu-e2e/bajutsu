@@ -15,7 +15,7 @@
 
 ## Introduction
 
-`bajutsu serve` is a small browser launcher built on the Python standard library alone. It lists scenarios and apps, runs a scenario with a single click, streams the run log, and displays the report. It is a [Tier 1](../../docs/glossary.md#the-two-tiers) convenience feature and sits outside the CI gate. It also serves as the foundation for a planned GUI editor (visual editing and an element picker).
+`bajutsu serve` is a small browser launcher built on the Python standard library alone. It lists scenarios and apps, runs a scenario with a single click, streams the run log, and displays the report. It is a [Tier 1](../../docs/reference/glossary.md) convenience feature and sits outside the CI gate. It also serves as the foundation for a planned GUI editor (visual editing and an element picker).
 
 ## Motivation
 
@@ -57,4 +57,4 @@ Determinism is preserved because this server never decides pass/fail. The UI onl
 
 ## References
 
-`bajutsu/serve/`, [cli.md](../../docs/cli.md)
+`bajutsu/serve/`, [cli.md](../../docs/reference/cli.md)

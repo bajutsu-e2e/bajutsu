@@ -302,9 +302,9 @@ Log (oldest first):
 
 ## References
 
-- [`bajutsu/platform_lifecycle/readiness.py`](../../bajutsu/platform_lifecycle/readiness.py) —
+- [`bajutsu/platform_lifecycle/readiness.py`](../../bajutsu/common/platform_lifecycle/readiness.py) —
   `_await_ready`, the post-launch readiness gate this item gives a positive signal to.
-- [`bajutsu/orchestrator/waits.py`](../../bajutsu/orchestrator/waits.py) — `_wait_settled`, the
+- [`bajutsu/orchestrator/waits.py`](../../bajutsu/common/orchestrator/waits) — `_wait_settled`, the
   `settled` wait this item gives a positive signal to.
 - [`BajutsuKit`](../../BajutsuKit) — the opt-in iOS SDK the observer joins; `BajutsuNet` and
   `BajutsuExchangeStore` are the network-capture precedents this item mirrors.

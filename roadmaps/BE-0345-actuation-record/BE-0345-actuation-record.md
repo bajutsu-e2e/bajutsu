@@ -62,14 +62,14 @@ actuates a `tap` in one of two ways:
   touch ([BE-0339](../BE-0339-adb-device-side-actuation/BE-0339-adb-device-side-actuation.md)).
 
 Only the second path can drift. A run that took the first path and still missed has a different
-cause entirely, and `manifest.json` records neither path. [`DESIGN.md`](../../DESIGN.md) §10's
+cause entirely, and `manifest.json` records neither path. [`DESIGN.md`](../../docs/concepts.md) §10's
 shipping-criteria checklist carries the requirement as an unticked line: a step that fell back to a
 raw coordinate should be disclosed in the manifest as a degradation (`DESIGN.md:543`). No item owns
 that line.
 
-The [evidence](../../docs/glossary.md#evidence-capturepolicy-trace-triage) subsystem
+The [evidence](../../docs/reference/glossary.md) subsystem
 already promises this record. `actionLog` is a declared evidence kind in
-[`docs/evidence.md`](../../docs/evidence.md), in `DESIGN.md` §9, and in the shipped default capture
+[`docs/evidence.md`](../../docs/guides/evidence.md), in `DESIGN.md` §9, and in the shipped default capture
 policy (`bajutsu/config/schema.py:258`, `capture: [screenshot.after, elements, actionLog]`).
 `DESIGN.md` §9's table describes its source as "the orchestrator's internals (action, arguments,
 result, and duration)" and marks it always-on.
@@ -82,7 +82,7 @@ the two documents to describe what is actually recorded.
 ## Detailed design
 
 One fact shapes the whole design: the concrete coordinate is knowable only inside the driver, and
-sometimes not even there. Each [actuator](../../docs/glossary.md#driver-backend-actuator-platform)
+sometimes not even there. Each [actuator](../../docs/reference/glossary.md)
 resolves and delivers a gesture differently:
 
 - The Android driver computes a pixel coordinate and injects it, or hands an element identity to the
@@ -391,13 +391,13 @@ the report.
    actuations reconstructs to equal records. A `bajutsu trace` case proves the timeline line renders
    from a manifest dict.
 
-7. **Documentation.** [`docs/evidence.md`](../../docs/evidence.md) and its Japanese mirror
+7. **Documentation.** [`docs/evidence.md`](../../docs/guides/evidence.md) and its Japanese mirror
    `docs/ja/evidence.md`: the `actionLog` row changes from "orchestrator internals (action ·
    duration)" to name what is now recorded. It also gains the redaction boundary (never the typed
    text, not even its length, and never a label) and the rule that a driver records only a coordinate
    it chose itself.
 
-   [`DESIGN.md`](../../DESIGN.md) §9's evidence-kind table row for `actionLog` is revised the same
+   [`DESIGN.md`](../../docs/concepts.md) §9's evidence-kind table row for `actionLog` is revised the same
    way. §10's shipping-criteria checklist line about disclosing a coordinate fallback
    (`DESIGN.md:543`) is amended to record precisely which half this item closes, and no more.
 
@@ -411,17 +411,17 @@ the report.
    actuation one, and it stays open. The line stays unticked, with its remaining half
    named.
 
-   [`docs/architecture.md`](../../docs/architecture.md) and its Japanese mirror
+   [`docs/architecture.md`](../../docs/internals/architecture.md) and its Japanese mirror
    `docs/ja/architecture.md` list `actionLog` among the instant evidence kinds. Check and update both
    to match (BE-0113).
 
    Four more pages state, in prose, claims this item falsifies. Each is corrected with its mirror:
-   - [`docs/reporting.md`](../../docs/reporting.md) and `docs/ja/reporting.md` call
+   - [`docs/reporting.md`](../../docs/reference/outputs.md) and `docs/ja/reporting.md` call
      `steps[].duration_s` "the `actionLog`-equivalent information" (`reporting.md:69`). They also pin
      the schema version in prose twice: "it is `4` today" (`reporting.md:80`) and "`schemaVersion` is
      `4` once this block can appear" (`reporting.md:89-90`; `docs/ja/reporting.md:71`). The second is
      stated exactly rather than as a floor, so it becomes false at 5.
-   - [`docs/run-loop.md`](../../docs/run-loop.md) and `docs/ja/run-loop.md` repeat the same
+   - [`docs/run-loop.md`](../../docs/internals/run-pipeline.md) and `docs/ja/run-loop.md` repeat the same
      `actionLog`-equivalent claim inside their `StepOutcome` field listing (`run-loop.md:111`). That
      listing also gains `actuations`, and `RunResult`'s listing gains `expect_actuations`.
 
@@ -496,7 +496,7 @@ would also cost a device read per step, breaking the invariant unit 6 pins.
 
 ## References
 
-- [`docs/evidence.md`](../../docs/evidence.md) — the evidence subsystem this item completes the
+- [`docs/evidence.md`](../../docs/guides/evidence.md) — the evidence subsystem this item completes the
   `actionLog` kind of.
 - [BE-0341](../BE-0341-pre-action-evidence-capture/BE-0341-pre-action-evidence-capture.md) — the
   sibling item that moved each step's baseline screenshot and element tree ahead of the step's

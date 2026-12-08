@@ -29,7 +29,7 @@ ordered list of candidate button labels. Every path that matched against `labels
 living in the application's own process. Making the motivating case declarable means adding iOS's
 save-password alert to the prompt table. It is the first entry there that SpringBoard does not own.
 
-Two paths answer such a prompt today. A [scenario](../../docs/glossary.md#scenario-authoring) places
+Two paths answer such a prompt today. A [scenario](../../docs/reference/glossary.md) places
 a `handleSystemAlert` step at the one point where it expects a prompt, and that step taps a named
 button. Separately, a reactive guard configured by `systemAlertHandling` clears a prompt wherever
 one interrupts the run. The guard taps a button that the scenario's policy names.

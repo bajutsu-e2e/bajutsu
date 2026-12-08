@@ -567,7 +567,7 @@ Log:
 ## References
 
 - Issue [#2397](https://github.com/bajutsu-e2e/bajutsu/issues/2397) — the gap this item closes.
-- [`docs/platform-parity.md`](../../docs/platform-parity.md) (and its [ja mirror](../../docs/ja/platform-parity.md)) — the iOS and Android capability gaps.
+- [`docs/platform-parity.md`](../../docs/reference/platform-support.md) (and its [ja mirror](../../docs/reference/platform-support.md)) — the iOS and Android capability gaps.
 - [`BajutsuAndroid/src/main/java/dev/bajutsu/android/ClipboardReceiver.kt`](../../BajutsuAndroid/src/main/java/dev/bajutsu/android/ClipboardReceiver.kt)
   — the receiver pattern this item follows.
 - [`demos/showcase/scenarios/push.yaml`](../../demos/showcase/scenarios/push.yaml) — the scenario

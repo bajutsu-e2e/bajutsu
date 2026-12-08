@@ -1820,7 +1820,7 @@ def _bundled_tier_eff() -> Effective:
 def test_xcuitest_runner_summary_warns_when_the_bundle_is_stale(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    # docs/specs/xcuitest-bundled-runner-auto-refresh.md step 7: a dev checkout whose staged bundle
+    # A dev checkout whose staged bundle
     # no longer matches BajutsuKit's own source gets a note that it will rebuild on the next run —
     # without doctor rebuilding it itself.
     from bajutsu.cli.commands import doctor

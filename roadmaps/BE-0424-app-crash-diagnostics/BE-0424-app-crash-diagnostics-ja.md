@@ -756,7 +756,7 @@ Unit 11 の Android フィクスチャは、シナリオの途中でトリガー
 
 起動環境変数のフラグなら、ビルド構成についての前提が要りません。シナリオスキーマ自身の `preconditions.launchEnv` に乗ります。`SHOWCASE_CONFORMANCE` がすでに乗っているのと同じ接合部です。仕掛けは、iOS では `fatalError()` を呼び、Android ではメインスレッドで未捕捉の例外を投げます。プラットフォームごとに新しいシナリオを1つ加え、それがこの仕掛けをタップします。
 
-どちらの新しいシナリオも、失敗する*ことが期待されます*。それを包む CI のラッパーは、2点を検証します。失敗が新しいアプリクラッシュの分類を持つこと。`app-crash/` が期待するファイルを持つこと。`fault-injection (xcuitest)` が、グリーンの実行ではなく診断された失敗の形を検証しているのと同じ方法です（[`docs/ci.md`](../../docs/ci.md#the-ios-lane)）。
+どちらの新しいシナリオも、失敗する*ことが期待されます*。それを包む CI のラッパーは、2点を検証します。失敗が新しいアプリクラッシュの分類を持つこと。`app-crash/` が期待するファイルを持つこと。`fault-injection (xcuitest)` が、グリーンの実行ではなく診断された失敗の形を検証しているのと同じ方法です（[`docs/ci.md`](../../docs/contributing/gate-and-ci.md)）。
 
 このシナリオは、`ios-e2e.yml` と `android-e2e.yml` に、ゲートしない PR ごとのシグナルとして着地します。`actuation (xcuitest)` と `golden (adb)` の隣です。どちらも、レーンの必須の集約から意図的に外してあります。新しく配線したデバイス上のカバレッジは、必須の `E2E` チェックに昇格する前に、まずここで安定性を得ます。これらのレーンの他の新しいシグナルは、すべて同じ道をたどってきました。
 
@@ -1310,7 +1310,7 @@ Unit 11 の Android フィクスチャは、シナリオの途中でトリガー
 - [`bajutsu/common/backends.py`](../../bajutsu/common/backends.py) — `make_driver`。adb 分岐が
   既存の `fetch_clock`・`act` キーワードを通している形が、本項目の `package` キーワードの
   先例になっています
-- [`docs/ci.md`](../../docs/ci.md#the-ios-lane) — `actuation (xcuitest)` と `golden (adb)`。本項目の
+- [`docs/ci.md`](../../docs/contributing/gate-and-ci.md) — `actuation (xcuitest)` と `golden (adb)`。本項目の
   showcase シナリオが従う、ゲートしないという配置。`fault-injection (xcuitest)` は、本項目の
   CI ラッパーが従う失敗の形を検証するという振る舞いの方であり、その配置（今日ではすでに
   必須アグリゲータの一部です）ではありません

@@ -72,7 +72,7 @@ compose スタックでも外部のデプロイパイプラインでも、同じ
   「`.git` が無いときのフォールバック」から「唯一の情報源」に変わります。Docker イメージのコミット情報は、
   ビルドコンテキストにたまたま含まれていた何かではなく、明示的に文書化された入力から来る、という
   誠実な契約になります。
-- **ビルドの配線。** [docs/self-hosting.md](../../docs/self-hosting.md)（および日本語版）に、ビルド時に
+- **ビルドの配線。** [docs/self-hosting.md](../../docs/guides/self-hosting/server.md)（および日本語版）に、ビルド時に
   コミットを渡す方法を記載します。たとえば
   `docker build --build-arg GIT_COMMIT=$(git rev-parse HEAD) -f deploy/self-host/Dockerfile .` です。
   同じドキュメントにすでに載っている worker イメージのビルドコマンドと同じ形式です。

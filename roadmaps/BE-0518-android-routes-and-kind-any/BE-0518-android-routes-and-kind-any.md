@@ -17,8 +17,8 @@
 ## Introduction
 
 An environment route names the environment a run lands on. Bajutsu derives the route from the
-[target](../../docs/glossary.md#target-app-device) config and the
-[driver](../../docs/glossary.md#driver-backend-actuator-platform). The route selects the table of settings and capabilities
+[target](../../docs/reference/glossary.md) config and the
+[driver](../../docs/reference/glossary.md). The route selects the table of settings and capabilities
 that a run may use. iOS has separate routes for the Simulator, a real device, and a live WebDriver
 endpoint. Android has one route, `android`, for emulators and real devices alike.
 
@@ -28,7 +28,7 @@ This item makes two changes.
   says which kind a target runs on. The server then hands a job to a worker that holds that kind.
 - Add `kind: any` on iOS and Android. A target then accepts a virtual device or a real device.
   Bajutsu picks among the kinds that can run the whole
-  [scenario](../../docs/glossary.md#scenario-authoring).
+  [scenario](../../docs/reference/glossary.md).
 
 `any` is a config value, never a route. Every run still lands on one concrete route.
 
@@ -102,7 +102,7 @@ Bajutsu computes the candidate kinds for each scenario and target before it leas
 is a candidate when its route meets both conditions.
 
 - The route advertises every capability that the target's steps need. Lifecycle
-  [hooks](../../docs/glossary.md#scenario-authoring) count as steps.
+  [hooks](../../docs/reference/glossary.md) count as steps.
 - The route supports or satisfies every setting in effect. A setting under
   `runsOn.ignoredSettings` does not count against the route.
 
@@ -301,4 +301,4 @@ Log:
 - `bajutsu/common/capability/settings_support.py` — the settings table per route.
 - `bajutsu/common/capability/route_tokens.py` — the tokens per route.
 - `bajutsu/common/devices/facts.py` — the device facts that the kind filter reads.
-- [Self-hosting](../../docs/self-hosting.md) — how the server routes a job.
+- [Self-hosting](../../docs/guides/self-hosting/server.md) — how the server routes a job.

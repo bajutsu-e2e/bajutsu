@@ -245,7 +245,7 @@ Verified on a real Simulator (iOS 26.5, Xcode 26):
   values of a future runtime the same way, instead of trusting them.
 
 This item leaves two limits open. Both limits are documented in
-[`docs/scenarios.md`](../../docs/scenarios.md#naming-the-intent-instead-of-the-text). Both are worth
+[`docs/scenarios.md`](../../docs/reference/scenario/README.md). Both are worth
 a follow-up item, not a widening of this one:
 
 - **The pin is Simulator-only.** `simctl` cannot write the preferences of a physical device. A target
@@ -264,16 +264,16 @@ a follow-up item, not a widening of this one:
 
 ## References
 
-- [`bajutsu/scenario/models/actions.py`](../../bajutsu/scenario/models/actions.py): `HandleSystemAlert`,
+- [`bajutsu/scenario/models/actions.py`](../../bajutsu/common/scenario/models/actions): `HandleSystemAlert`,
   whose `sel` accepts the label-based `Selector` fields alone, which are the fields this item's gap
   affects.
-- [`bajutsu/simctl.py`](../../bajutsu/simctl.py): `locale_args`, the app-scoped launch-argument
+- [`bajutsu/simctl.py`](../../bajutsu/common/backend_cli/simctl): `locale_args`, the app-scoped launch-argument
   mechanism that this item extends to the Simulator's system language.
-- [`bajutsu/scenario/models/scenario.py`](../../bajutsu/scenario/models/scenario.py):
+- [`bajutsu/scenario/models/scenario.py`](../../bajutsu/common/scenario/models/scenario):
   `Preconditions.locale`, the per-scenario override that unit 1 must resolve against the
   target-level `locale` field in `bajutsu/config/schema.py`. The resolution matches the
   `pre.locale or eff.locale` precedence that `_launch_params` already follows.
-- [`bajutsu/platform_lifecycle/environments/xcuitest.py`](../../bajutsu/platform_lifecycle/environments/xcuitest.py):
+- [`bajutsu/platform_lifecycle/environments/xcuitest.py`](../../bajutsu/common/platform_lifecycle/environments/xcuitest):
   the existing `pre.erase` cold-respawn condition in `XcuitestEnvironment.start`, which the
   locale-mismatch gate of unit 1 mirrors. Also `_prepare_simulator`, the device-prep sequence that
   unit 1 extends with the write-and-reboot, and `_launch_params`, the precedence that unit 1 reuses.

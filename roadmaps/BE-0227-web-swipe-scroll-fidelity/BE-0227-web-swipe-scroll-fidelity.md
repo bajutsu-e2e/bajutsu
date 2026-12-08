@@ -15,7 +15,7 @@
 
 ## Introduction
 
-On the web (Playwright) [backend](../../docs/glossary.md#driver-backend-actuator-platform), a `swipe`
+On the web (Playwright) [backend](../../docs/reference/glossary.md), a `swipe`
 step does not scroll the page. The gesture is meant to scroll. The directional form
 `swipe: { on, direction }` is the cross-platform way to reveal off-screen content, and the authoring
 agent is told to "swipe to scroll it into view". On web, however, the step moves nothing.
@@ -197,8 +197,8 @@ This stays within the prime directives:
 
 ## References
 
-- [scenarios.md — `swipe`](../../docs/scenarios.md)
-- [drivers.md](../../docs/drivers.md)
+- [scenarios.md — `swipe`](../../docs/reference/scenario/README.md)
+- [drivers.md](../../docs/internals/drivers.md)
 - [BE-0025 — Coordinate swipe generation](../BE-0025-coordinate-swipe-generation/BE-0025-coordinate-swipe-generation.md)
 - Companion item: **web-device-mode-emulation** (introduces the desktop/mobile browser mode this
   dispatch branches on)

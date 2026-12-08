@@ -109,9 +109,9 @@ Python は、プロトコルを変更した後も、次の3つの役割をホス
 - [x] `find_all` / `resolve_unique` のセレクタ意味論を、Swift と Kotlin という独立
   した 2 つの実装が境界事例について合意できるだけの精度で、共有の設計文書に移す。
   境界事例とは、曖昧な一致や trait の派生、Android の derived-label フォールバック
-  などです。[`docs/ja/selectors.md`](../../docs/ja/selectors.md) に「別言語への
+  などです。[`docs/ja/selectors.md`](../../docs/reference/scenario/selectors.md) に「別言語への
   移植契約」という新しい節として出荷しました。英語版は
-  [`docs/selectors.md`](../../docs/selectors.md) です。ここに挙げた境界事例すべてに
+  [`docs/selectors.md`](../../docs/reference/scenario/selectors.md) です。ここに挙げた境界事例すべてに
   加え、移植先が意図的に揃えてはならない Swift 側の挙動も 2 つ明記しています。
   `PositionPath` の frame の許容誤差と、トレイトの順序つき比較です。
 - [x] driver conformance suite
@@ -158,4 +158,4 @@ Python は、プロトコルを変更した後も、次の3つの役割をホス
 [`bajutsu/common/drivers/base/_functions.py`](../../bajutsu/common/drivers/base/_functions.py)、
 [`bajutsu/common/drivers/adb/_functions.py`](../../bajutsu/common/drivers/adb/_functions.py)、
 [`protocol/device-executor.openapi.yaml`](protocol/device-executor.openapi.yaml)、
-[`docs/ja/selectors.md`](../../docs/ja/selectors.md)
+[`docs/ja/selectors.md`](../../docs/reference/scenario/selectors.md)

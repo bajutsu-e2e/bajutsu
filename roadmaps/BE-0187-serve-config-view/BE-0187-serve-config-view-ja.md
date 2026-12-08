@@ -105,4 +105,4 @@ config を bind したあと、いま実際に何に対して動いているの�
 
 - [BE-0063](../BE-0063-git-config-source/BE-0063-git-config-source-ja.md)：解決されたコミットの由来をこの提案が
   表に出す、Git config source です。
-- [`docs/ja/web-ui.md`](../../docs/ja/web-ui.md) — Web UI ガイド（「アクティブな config を選ぶ」）。
+- [`docs/ja/web-ui.md`](../../docs/guides/web-ui.md) — Web UI ガイド（「アクティブな config を選ぶ」）。

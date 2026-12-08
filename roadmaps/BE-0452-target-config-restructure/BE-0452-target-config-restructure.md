@@ -43,7 +43,7 @@ no longer accepts.
 
 A key that belongs to another platform loads without complaint and does nothing. An iOS target
 with `browser: firefox` passes validation, and the run ignores the setting.
-[`docs/configuration.md`](../../docs/configuration.md) patches over the gap by repeating "iOS
+[`docs/configuration.md`](../../docs/reference/config.md) patches over the gap by repeating "iOS
 ignores it" in its key table. A reader has to look up that table to know whether a key takes effect.
 
 The shared namespace also forces awkward names. `device` in

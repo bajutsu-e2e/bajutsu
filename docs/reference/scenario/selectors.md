@@ -1,0 +1,120 @@
+# Selectors
+
+A selector addresses one element on screen. This page covers the fields, the uniqueness rule, and what a match that finds nothing does. It also shows how each platform fills the fields.
+
+The generator writes the field tables: [Selector](../generated/scenario-assertions.md#selector), [ElementSelector](../generated/scenario-assertions.md#elementselector), and [PointSelector](../generated/scenario-steps.md#pointselector).
+
+## Fields
+
+All fields written in one selector must all match. A selector needs at least one field ([`Selector`](../../../bajutsu/common/scenario/models/selector.py)).
+
+| Field | Matches | Rule |
+|---|---|---|
+| `id` | The element identifier, exactly | A string, or a list of candidates (any one matches). |
+| `idMatches` | The identifier against a glob | Case-sensitive `fnmatch` glob. A string or a list of globs (any one matches). |
+| `label` | The label, exactly | |
+| `labelMatches` | The label against a regex | Regex search, so a plain substring also works. |
+| `traits` | The element's trait set | Every listed trait must be present (subset test). |
+| `value` | The value, exactly | |
+| `within` | A container scope | The element's frame must sit inside a matched container's frame. |
+| `index` | The nth of several matches | Negative counts from the end. Last resort. |
+| `css` | A CSS selector (web) | Stands alone. Only in positions that accept it. |
+| `timeout` | A `css` tap's wait in seconds | Only in a point selector, and only beside `css`. |
+
+Common traits are `button`, `link`, `notEnabled`, and `selected`. Backends map their element types onto them ([`trait.py`](../../../bajutsu/common/drivers/base/trait.py)).
+
+## Id candidate lists
+
+A list in `id` or `idMatches` matches an element whose identifier equals any candidate. One scenario can then carry each platform's spelling of an id:
+
+```yaml
+- tap: { id: [stable.refresh, stable_refresh] }
+```
+
+- Put the dotted form first. A list that has a dotted candidate after a non-dotted first one fails to load.
+- An empty list or a blank candidate fails to load ([`selector.py`](../../../bajutsu/common/scenario/models/selector.py)).
+- Ambiguity stays the same: two matching elements still fail.
+
+## `within`
+
+`within` takes a selector. A candidate qualifies when its frame sits inside the frame of an element that selector matches. The tree is flat, so containment is geometric. `within` nests and never takes `css` ([`find_all`](../../../bajutsu/common/drivers/base/_functions.py)).
+
+## `css`
+
+`css` takes a CSS selector. Use it as the last resort for an element no id or label reaches. The web backend alone, which has the `cssSelector` capability, runs it ([capabilities](../generated/capabilities.md)).
+
+- It stands alone. Any other field beside it fails to load, `index` included.
+- It takes standard CSS alone. Playwright syntax such as `>>`, `:has-text(`, or a `text=` prefix fails to load ([`element_selector.py`](../../../bajutsu/common/scenario/models/element_selector.py)).
+- It resolves against the page, and visible elements alone count.
+- `within` and the `visual` `element` field refuse it.
+
+## Point selectors
+
+`tap`, `doubleTap`, and `longPress` take a point selector: an element selector that may also set `timeout`.
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `timeout` | number, `0 < n <= 60` ([`point_selector.py`](../../../bajutsu/common/scenario/models/point_selector.py)) | 10 ([`CSS_TAP_TIMEOUT_DEFAULT_S`](../../../bajutsu/common/drivers/playwright/playwright_driver.py)) | How long a `css` tap waits for exactly one visible, uncovered match. |
+
+`timeout` without `css` fails to load. A selector without `css` does not wait for its element: see the next section.
+
+## Resolution
+
+A step that acts on an element resolves its selector against the current screen once. It does not wait for the element: put a [wait](waits.md) before the step.
+
+| Matches | Result |
+|---|---|
+| Exactly one | The step acts on it. |
+| None | The step fails with `no match: <selector>`. |
+| Two or more | The step fails with `N elements matched <selector> — add `within` or `index` to disambiguate`. |
+| `index` out of range | The step fails with `index N is out of range for M candidates`. |
+
+An ambiguous selector fails at once ([`resolve_unique`](../../../bajutsu/common/drivers/base/_functions.py)). The runner never acts on the first match.
+
+- **Duplicates collapse.** Candidates that report identical content count as one.
+- **`other` ties drop.** Generic `other` elements leave a tie first, unless `traits` names `other`. `index` counts across the survivors.
+- **A target must be reachable.** A covered unique match fails with `ElementNotTappable`. A tap scrolls to clear it and retries once ([`gestures.py`](../../../bajutsu/common/orchestrator/actions/handlers/gestures.py)).
+
+Assertions resolve the same way, except that `exists` and `count` accept any number of matches. See [assertions](assertions.md#selector-resolution-by-kind).
+
+## Stability ladder
+
+The determinism audit grades each selector by its strongest field ([`audit`](../../../bajutsu/analysis/audit/_functions.py)).
+
+| Grade | Selector |
+|---|---|
+| stable | `id` or `idMatches`, with no `index` |
+| moderate | `label`, `labelMatches`, `traits`, `value`, or `within` alone |
+| fragile | `index` in any selector, or any `css` |
+
+Prefer `id`. Use `label` to disambiguate and `within` to scope. Use `index` or `css` when nothing else works.
+
+## Platform mapping
+
+The mapping lives in [`xcuitest`](../../../bajutsu/common/drivers/xcuitest/), [`adb`](../../../bajutsu/common/drivers/adb/), and [`playwright`](../../../bajutsu/common/drivers/playwright/).
+
+| Field | iOS (XCUITest) | Android (adb) | Web (Playwright) |
+|---|---|---|---|
+| `id` | `accessibilityIdentifier` | `resource-id`, package prefix stripped | First present attribute of the target's `driver.idAttributes`, default `data-testid` |
+| `label` | `accessibilityLabel` | `text` | `aria-label`, an associated `<label>`, or the element's text |
+| `value` | `accessibilityValue` | `content-desc`; for an editable field its `text` | The form value, or `aria-valuetext` / `aria-valuenow` |
+
+Android view ids cannot hold `.` or `-`, so `stable.refresh` surfaces as `stable_refresh`. The id list covers it ([`adb/_functions.py`](../../../bajutsu/common/drivers/adb/_functions.py)). A clickable Android node with no text takes its label from its descendants.
+
+## Example
+
+```yaml
+- tap: { id: login.submit }
+- tap: { label: Search, traits: [button] }
+- tap: { idMatches: "list.row.*", index: 0 }
+- tap: { id: row.delete, within: { id: list.main } }
+- tap: { css: ".cal__day[data-day='15']", timeout: 5 }
+```
+
+## References
+
+- [`bajutsu/common/scenario/models/selector.py`](../../../bajutsu/common/scenario/models/selector.py)
+- [`bajutsu/common/drivers/base/_functions.py`](../../../bajutsu/common/drivers/base/_functions.py)
+- [`element_selector.py`](../../../bajutsu/common/scenario/models/element_selector.py)
+- [`point_selector.py`](../../../bajutsu/common/scenario/models/point_selector.py)
+- [`audit/_functions.py`](../../../bajutsu/analysis/audit/_functions.py)

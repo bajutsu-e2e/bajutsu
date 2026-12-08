@@ -216,12 +216,12 @@ Unit 3 と Unit 4 は、上記 *詳細設計* が除外した `uiautomator (code
   本提案の収集が挙動を変えずに失敗を計測しやすくする、adb ドライバの conformance 契約
 - [BE-0350](../BE-0350-ondevice-conformance-evidence-capture/BE-0350-ondevice-conformance-evidence-capture-ja.md) —
   同じオンデバイススイート向けに、本提案の収集が補う video / deviceLog 証拠
-- [`bajutsu/evidence/intervals.py`](../../bajutsu/evidence/intervals.py) — `start_video`
+- [`bajutsu/evidence/intervals.py`](../../bajutsu/common/evidence/intervals) — `start_video`
   （Unit 1 が移植するバイト増加監視のパターン）と `start_screenrecord`（Unit 1 が拡張する継ぎ目）
-- [`bajutsu/drivers/adb.py`](../../bajutsu/drivers/adb.py) — Unit 2 の第1トリガーである階層
+- [`bajutsu/drivers/adb.py`](../../bajutsu/common/drivers/adb) — Unit 2 の第1トリガーである階層
   読み取りのフォールバックと、意図的に対象外とする操作経路の `AdbActUnsupported` /
   `AdbActUncertain`
-- [`bajutsu/drivers/base.py`](../../bajutsu/drivers/base.py) — `BackendCrashError`。本提案の
+- [`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base) — `BackendCrashError`。本提案の
   「動機」が指摘し、今後の提案に委ねる検知面のギャップです（「検討した代替案」を参照）
 - [`.github/actions/bajutsu-e2e/action.yml`](../../.github/actions/bajutsu-e2e/action.yml) —
   XCUITest レーンの「Collect crash diagnostics」ステップ。本提案が意図の面では踏襲し、機構の面
@@ -230,5 +230,5 @@ Unit 3 と Unit 4 は、上記 *詳細設計* が除外した `uiautomator (code
   オプトインするジョブ群を持ち、`reactivecircus/android-emulator-runner` ステップがデバイスに
   到達できる範囲を区切り、`poll_cpuinfo` サンプラーが Unit 3 の形の先例かつ第3層の隣人である
   レーン
-- [`docs/ci.md`](../../docs/ci.md) — Unit 5 が拡張する CI ドキュメントであり、本提案が配線する
+- [`docs/ci.md`](../../docs/contributing/gate-and-ci.md) — Unit 5 が拡張する CI ドキュメントであり、本提案が配線する
   6ジョブをその Android レーンがすでに挙げているページ

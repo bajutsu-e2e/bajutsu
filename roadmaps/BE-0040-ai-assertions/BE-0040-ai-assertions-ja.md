@@ -51,4 +51,4 @@ MagicPod は AI アサーションを提供します。期待値を自然言語�
 
 ## 参考
 
-[DESIGN §2 / §3.1](../../DESIGN.md)
+[DESIGN §2 / §3.1](../../docs/concepts.md)

@@ -1443,7 +1443,7 @@ class XcuitestEnvironment(_DeviceEnvironment):
 
         A dead process, or a live one that fails a bounded `/health` probe, returns None: the caller
         respawns cold. The known failure is the runner crashing after repeated `app.launch()` cycles
-        (docs/architecture.md), so this stays cheap and never waits the cold ceiling. The probed driver
+        (docs/internals/drivers.md), so this stays cheap and never waits the cold ceiling. The probed driver
         is returned (not rebuilt) so a warm resume reuses this same channel on the runner's port.
         """
         if self._runner_proc is None or self._runner_proc.poll() is not None:

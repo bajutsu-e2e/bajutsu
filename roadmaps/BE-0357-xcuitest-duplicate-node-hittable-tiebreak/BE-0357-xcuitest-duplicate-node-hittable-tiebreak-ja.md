@@ -17,7 +17,7 @@
 
 同一性が一致する重複アクセシビリティノードのペアとは、識別子、ラベル、traits、value、frame がすべて同じ 2 つの要素を、XCUITest が報告する状態です。`UIAlertController` に典型的に現れる既知の挙動です。本項目は、このペアを XCUITest が実際にタップできる要素 1 つだけに絞り込み、runner の `/elements` の返信からもう一方を取り除きます。いまは両方がツリーに残り、runner の要素問い合わせの列挙順でたまたま先だった要素に、参照の割り当てを任せています。
 
-[`bajutsu/drivers/base.py`](../../bajutsu/drivers/base.py) の `resolve_unique` は、この重複を 1 件の代表へすでに畳んでおり、`AmbiguousSelector` による即時失敗を防いでいます。しかし、`resolve_unique` が呼ぶ畳み込みの関数 `_collapse_identical_duplicates` 自身の docstring は、残る代償を「どちらの複製をタップするかは run ごとに入れ替わり、たまたま選ばれなかった複製では参照消失（stale handle）で失敗する」と述べています。
+[`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base) の `resolve_unique` は、この重複を 1 件の代表へすでに畳んでおり、`AmbiguousSelector` による即時失敗を防いでいます。しかし、`resolve_unique` が呼ぶ畳み込みの関数 `_collapse_identical_duplicates` 自身の docstring は、残る代償を「どちらの複製をタップするかは run ごとに入れ替わり、たまたま選ばれなかった複製では参照消失（stale handle）で失敗する」と述べています。
 
 本項目は、この代償を源で取り除きます。重複ペアのうち一方だけが、[`ElementProviding.isHittable`](../../BajutsuKit/Sources/BajutsuRunner/ElementProviding.swift) でタップできると報告したとします。この判定は、バックエンドが、覆われている要素と本当の操作失敗とを見分けるためにすでに使っている、ネイティブな XCUITest の判定です。対象は要素のフレーム中心が画面内にあるときで、画面外かどうかは、この判定ではなく `scroll` の側の問題として、あえて外してあります。このとき runner は、どちらの要素も [`SnapshotStore`](../../BajutsuKit/Sources/BajutsuRunner/SnapshotStore.swift)（BE-0312）の参照の割り当てへ届く前に、もう一方を取り除きます。残る候補は 1 つだけなので、そのあとの解決や参照の割り当てで迷う余地がありません。
 
@@ -36,7 +36,7 @@
 `UIAlertController` のボタンペアは、いったん画面が落ち着いたあとに、run の途中で位置を入れ替えることはありません。そのため、1 つのステップの中で BE-0289 が試す 3 回の再解決は、そのすべてが同じ「最初に列挙された複製」を導き直し、同じ結果を繰り返します。
 
 - それが、XCUITest のネイティブな tap が解決してタップできる複製であれば、その重複の並びで run するかぎり、毎回成功します。
-- それがもう一方の複製であれば、同じ問い合わせは、識別子、ラベル、traits、value、frame を完全に同じ内容で報告します。しかし XCUITest 自身のイベント合成は、この複製を解決できません。毎回のタップの試みが、ネイティブに "No matches found" を発生させ、[`Router.swift`](../../BajutsuKit/Sources/BajutsuRunner/Router.swift) の `onMainCatching` が、それを `stale` として報告します（[`xcuitest.py`](../../bajutsu/drivers/xcuitest.py) の `_actuate` のコメントが挙げる、`stale` を生む 2 つの経路のうち 2 つ目です）。その結果、ステップは、画面から一度も出ていないボタンに対して `element vanished (stale handle)` で失敗します。
+- それがもう一方の複製であれば、同じ問い合わせは、識別子、ラベル、traits、value、frame を完全に同じ内容で報告します。しかし XCUITest 自身のイベント合成は、この複製を解決できません。毎回のタップの試みが、ネイティブに "No matches found" を発生させ、[`Router.swift`](../../BajutsuKit/Sources/BajutsuRunner/Router.swift) の `onMainCatching` が、それを `stale` として報告します（[`xcuitest.py`](../../bajutsu/common/drivers/xcuitest) の `_actuate` のコメントが挙げる、`stale` を生む 2 つの経路のうち 2 つ目です）。その結果、ステップは、画面から一度も出ていないボタンに対して `element vanished (stale handle)` で失敗します。
 
 結果として、このシナリオは run をまたぐと不安定で、1 回の run の中では決定的になります。タップの成否は、XCUITest 自身のツリーの走査が決める並び順に懸かっており、シナリオにも再解決にも、その並び順を動かす手立てがありません。
 
@@ -235,7 +235,7 @@ runner がタップできる要素を告げたあとで、Python 側が候補を
   理由を踏まえていない
 - [BE-0049 — 決定論と不安定さの監査](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit-ja.md)：
   本項目が整合を保つ決定論のスタンス（結果を吸収するのではなく、不安定さの原因を取り除く）
-- [`bajutsu/drivers/base.py`](../../bajutsu/drivers/base.py)：`_collapse_identical_duplicates` と
+- [`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base)：`_collapse_identical_duplicates` と
   `resolve_unique`。その docstring 自身が、本項目が対象とする場合について取り除く残る代償を名指して
   いる Python 側の畳み込みで、*進捗* はその docstring を無条件の記述のままにしないよう更新すると
   約束している
@@ -253,5 +253,5 @@ runner がタップできる要素を告げたあとで、Python 側が候補を
   `isHittable`、`liveElement(for:)`、`centerIsOnScreen`。`ElementProviding.isHittable` の裏にある
   具体的な実装であり、`PositionPathBacking` だけを通す仕組みのために本項目が `SystemAlertButtonBacking`
   へ届かないことと、画面外にある要素が `.notHittable` ではなく `.ok` を返す理由の両方がここにある
-- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/drivers/xcuitest.py)：`_actuate`。そのコメントが、
+- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest)：`_actuate`。そのコメントが、
   `stale` の返事を生む 2 つの経路を名指しており、本項目の *動機* はその 2 つ目の原因を誤った複製だと示す

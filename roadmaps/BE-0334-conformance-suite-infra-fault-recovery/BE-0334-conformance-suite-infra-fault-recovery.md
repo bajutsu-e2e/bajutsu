@@ -95,9 +95,9 @@ Each recovery is emitted into the job log and the uploaded artifacts, and counte
 
 - [`tests/test_driver_conformance_ondevice.py`](../../tests/test_driver_conformance_ondevice.py) — the
   harness this item changes; it calls `launch_driver` from a module-scoped fixture.
-- [`bajutsu/runner/pipeline.py`](../../bajutsu/runner/pipeline.py) — where `crash_retries` and the
+- [`bajutsu/runner/pipeline.py`](../../bajutsu/common/runner/pipeline.py) — where `crash_retries` and the
   existing recovery live.
-- [`docs/ci.md`](../../docs/ci.md) — which iOS jobs gate a merge and which stay signals.
+- [`docs/ci.md`](../../docs/contributing/gate-and-ci.md) — which iOS jobs gate a merge and which stay signals.
 - [BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md) — the driver
   conformance contract the suite enforces.
 - [BE-0323](../BE-0323-xcuitest-readiness-crash-respawn/BE-0323-xcuitest-readiness-crash-respawn.md) —

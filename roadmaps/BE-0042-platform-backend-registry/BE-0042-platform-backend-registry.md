@@ -16,7 +16,7 @@
 ## Introduction
 
 The first slice of the multi-platform direction ([BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions.md)) has already landed.
-Backend selection now keys off a **platform registry**, not a single hard-coded iOS [actuator](../../docs/glossary.md#driver-backend-actuator-platform).
+Backend selection now keys off a **platform registry**, not a single hard-coded iOS [actuator](../../docs/reference/glossary.md).
 
 `--backend` and the config `backend:` field accept two kinds of token:
 
@@ -47,8 +47,8 @@ Landing this slice first keeps later per-platform work additive.
 
 ## Detailed design
 
-The implementation lives in [`bajutsu/backends.py`](../../bajutsu/backends.py).
-See also [drivers → backend selection](../../docs/drivers.md#backend-selection-and-the-actuator).
+The implementation lives in [`bajutsu/backends.py`](../../bajutsu/common/backends.py).
+See also [drivers → backend selection](../../docs/internals/drivers.md).
 
 A platform registry maps each platform token to its actuators, most-stable-first:
 
@@ -129,4 +129,4 @@ It also needs the explicit `platform` config field described above.
 
 ## References
 
-[`bajutsu/backends.py`](../../bajutsu/backends.py), [drivers.md](../../docs/drivers.md#backend-selection-and-the-actuator), [BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions.md), [BE-0007](../BE-0007-android-backend/BE-0007-android-backend.md), [BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md), [BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md)
+[`bajutsu/backends.py`](../../bajutsu/common/backends.py), [drivers.md](../../docs/internals/drivers.md), [BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions.md), [BE-0007](../BE-0007-android-backend/BE-0007-android-backend.md), [BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md), [BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md)

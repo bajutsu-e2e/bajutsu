@@ -4,7 +4,7 @@
 FROM python:3.13-slim
 
 # The commit this image was built at (BE-0277). Passed by the build pipeline (see docker-compose.yml
-# and docs/self-hosting.md); embedded as BAJUTSU_BUILD_COMMIT so serve's version badge can report it
+# and docs/guides/self-hosting/server.md); embedded as BAJUTSU_BUILD_COMMIT so serve's version badge can report it
 # when there's no .git in the image to read. Left unset it stays empty and the badge's Git detection
 # simply finds nothing to fall back to — an unset arg changes nothing.
 ARG GIT_COMMIT=""

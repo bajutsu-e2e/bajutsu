@@ -32,9 +32,9 @@ Bajutsu はファイルの読み込み時にコンポーネントを展開しま
 ## 動機
 
 Bajutsu の
-[フック](../../docs/ja/configuration.md#run-とシナリオの前後で実行する外部コマンドhooksbe-0491)には2種類あります。
+[フック](../../docs/reference/config.md)には2種類あります。
 ステップのリストである `setup` と `cleanup` には、シナリオのステップを書きます。
-このステップからは、`use` で[コンポーネント](../../docs/ja/scenarios.md#コンポーネントuse--再利用ステップ)を呼び出せます。
+このステップからは、`use` で[コンポーネント](../../docs/reference/scenario/README.md)を呼び出せます。
 
 コマンドのリストには外部コマンドを書きます。
 対象は `beforeRun`、`beforeScenario`、`afterScenario`、`afterRun` の4つです。
@@ -332,7 +332,7 @@ Bajutsu は展開時にステップのトークンを書き換えます。
 ### 6. 報告とコマンドの実行方針
 
 報告には、追加したコマンドとステップの横に、コンポーネントファイル名を併記します。
-[worker のコマンド実行方針](../../docs/ja/self-hosting.md#worker-が実行する-config-のコマンドbe-0492)は、
+[worker のコマンド実行方針](../../docs/guides/self-hosting/server.md)は、
 直接書いたエントリと同じく、デバイス操作の前にすべて確認します。
 コマンドには、適用元のファイルとコンポーネントファイルの2つが関わります。
 実行方針は、2つの出どころのうち厳しいほうのモードを使います。
@@ -406,6 +406,6 @@ Bajutsu は展開時にステップのトークンを書き換えます。
 
 ## 参考
 
-- [設定: 外部コマンド](../../docs/ja/configuration.md#run-とシナリオの前後で実行する外部コマンドhooksbe-0491)
-- [シナリオ: `setup` と `cleanup`](../../docs/ja/scenarios.md#setup--cleanupセットアップとティアダウンのフェーズ)
-- [シナリオ: コンポーネント](../../docs/ja/scenarios.md#コンポーネントuse--再利用ステップ)
+- [設定: 外部コマンド](../../docs/reference/config.md)
+- [シナリオ: `setup` と `cleanup`](../../docs/reference/scenario/README.md)
+- [シナリオ: コンポーネント](../../docs/reference/scenario/README.md)

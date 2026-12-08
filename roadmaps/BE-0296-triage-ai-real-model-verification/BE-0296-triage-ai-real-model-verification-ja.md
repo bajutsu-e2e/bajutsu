@@ -16,7 +16,7 @@
 ## はじめに
 
 `triage --ai` の自己修復経路（`agents/claude_triage.py`）は、失敗した run の
-[証跡](../../docs/ja/glossary.md#証跡-capturepolicy-trace-triage)を Claude へ送ります。証跡には失敗時の
+[証跡](../../docs/reference/glossary.md)を Claude へ送ります。証跡には失敗時の
 スクリーンショットが含まれます。経路はレスポンスを、構造化された診断と、該当する場合は提案される修正
 （`renameId` / `addIndex` / `raiseTimeout`）へパースします。
 

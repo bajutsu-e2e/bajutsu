@@ -156,7 +156,7 @@ Ctrl-Cは、打ちかけの行(またはフィルタの入力)を捨てます。
 - [BE-0423 — 要素ツリーを閲覧し id で操作する対話シェル](../BE-0423-cli-repl-inspect-actuate/BE-0423-cli-repl-inspect-actuate-ja.md)：
   本項目が続きとなる元の項目です。id だけに限定した v1 の範囲縮小については、その「詳細設計」と
   「検討した代替案」を参照してください。
-- [`Selector`](../../docs/ja/glossary.md#シナリオのオーサリング)：`bajutsu/common/drivers/base/selector.py`、
+- [`Selector`](../../docs/reference/glossary.md)：`bajutsu/common/drivers/base/selector.py`、
   `bajutsu/common/drivers/base/_functions.py`(`resolve_unique`、`matches`)
 - シナリオの`Selector` pydanticモデル：`bajutsu/common/scenario/models/selector.py`。`--sel <yaml>`
   がそのまま再利用するバリデータです

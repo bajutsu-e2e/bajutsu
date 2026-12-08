@@ -269,5 +269,5 @@ AIの視覚によるガードは、[BE-0315](../BE-0315-ios-native-system-alert-
   コマンドでは事前に答えられません。
 - [BE-0177 — run のテスト動作設定にターゲット config の既定値を持たせる](../BE-0177-run-behavior-target-config/BE-0177-run-behavior-target-config-ja.md)
   — この設定が乗る優先順位の階段と、規則に設定レベルの既定値を与える共用のモデル。
-- [`docs/ja/scenarios.md`](../../docs/ja/scenarios.md) — `systemAlertHandling`のリファレンスと、
+- [`docs/ja/scenarios.md`](../../docs/reference/scenario/README.md) — `systemAlertHandling`のリファレンスと、
   組み込みの否定的なラベルが英語のみであるという記載済みの制限。

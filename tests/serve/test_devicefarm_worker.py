@@ -128,9 +128,9 @@ def _source_tree(root: Path) -> Path:
     (root / "bajutsu").mkdir()
     (root / "bajutsu" / "__init__.py").write_text("", encoding="utf-8")
     (root / "pyproject.toml").write_text("[project]\nname='bajutsu'\n", encoding="utf-8")
-    for name in ("DESIGN.md", "LICENSE", "NOTICE"):
+    for name in ("README.md", "LICENSE", "NOTICE"):
         (root / name).write_text("", encoding="utf-8")
-    (root / "README.md").write_text("not packaged", encoding="utf-8")
+    (root / "CONTRIBUTING.md").write_text("not packaged", encoding="utf-8")
     return root
 
 
@@ -340,7 +340,7 @@ def test_the_package_holds_the_source_parts_and_the_bundle(tmp_path: Path) -> No
     assert {"pyproject.toml", "tests/test_x.py", "bajutsu/__init__.py"} <= names
     assert {"bundle/bajutsu.config.yaml", "bundle/scenarios/one.yaml"} <= names
     # Nothing outside the three source parts, no earlier run, and no second copy of the binary.
-    assert "README.md" not in names
+    assert "CONTRIBUTING.md" not in names
     assert not any(n.startswith("bundle/runs/") for n in names)
     assert "bundle/app.apk" not in names
     # The binary went up as the app upload instead.

@@ -115,4 +115,4 @@ run の一覧、右がレポートです。
 - [BE-0239](../BE-0239-deletable-runs-serve/BE-0239-deletable-runs-serve-ja.md)：run の削除と Trash
 - [BE-0241](../BE-0241-stats-run-drilldown/BE-0241-stats-run-drilldown-ja.md)：Stats から History への絞り込み
 - [BE-0068](../BE-0068-regenerable-reports/BE-0068-regenerable-reports-ja.md)：表示時のレポート生成
-- [`docs/ja/web-ui.md`](../../docs/ja/web-ui.md)：現在の Web UI のタブ構成
+- [`docs/ja/web-ui.md`](../../docs/guides/web-ui.md)：現在の Web UI のタブ構成

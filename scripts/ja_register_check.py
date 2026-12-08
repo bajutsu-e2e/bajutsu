@@ -6,8 +6,7 @@
 # ///
 """Report candidate 敬体 register drift in Japanese docs (BE-0434).
 
-``AGENTS.md`` requires 敬体 (ですます調) for every roadmap ``*-ja.md`` item and every page under
-``docs/ja/``. This script lists each sentence whose final predicate carries no 敬体 marker, grouped
+``AGENTS.md`` requires 敬体 (ですます調) for every roadmap ``*-ja.md`` item. This script lists each sentence whose final predicate carries no 敬体 marker, grouped
 by file and line, so a contributor converting a file can find every line to touch — and confirm
 afterwards that only the candidates they kept on purpose remain.
 
@@ -27,7 +26,7 @@ Usage::
 
     uv run scripts/ja_register_check.py                      # the whole ja corpus
     uv run scripts/ja_register_check.py roadmaps/BE-0089-*/  # one item
-    uv run scripts/ja_register_check.py --summary docs/ja    # per-file counts only
+    uv run scripts/ja_register_check.py --summary roadmaps   # per-file counts only
 """
 
 from __future__ import annotations
@@ -348,10 +347,8 @@ def find_candidates(text: str, tokenize: Tokenizer) -> list[Candidate]:
 
 
 def in_scope(path: Path) -> bool:
-    """A roadmap ``*-ja.md`` item or a page under ``docs/ja/`` — the scope the 敬体 rule names."""
-    parts = path.parts
-    under_docs_ja = any(parts[i : i + 2] == ("docs", "ja") for i in range(len(parts) - 1))
-    return path.suffix == ".md" and (path.name.endswith("-ja.md") or under_docs_ja)
+    """A roadmap ``*-ja.md`` item — the scope the 敬体 rule names."""
+    return path.name.endswith("-ja.md")
 
 
 def collect_paths(args: Iterable[str]) -> list[Path]:
@@ -362,7 +359,7 @@ def collect_paths(args: Iterable[str]) -> list[Path]:
     """
     args = list(args)
     if not args:
-        return sorted(REPO.glob("roadmaps/*/*-ja.md")) + sorted(REPO.glob("docs/ja/**/*.md"))
+        return sorted(REPO.glob("roadmaps/*/*-ja.md"))
     paths: list[Path] = []
     for arg in args:
         path = Path(arg)
