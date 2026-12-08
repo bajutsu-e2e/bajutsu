@@ -57,4 +57,4 @@ idb のバージョンを、暗黙の前提ではなく、run の明示的で記
 
 ## 参考
 
-[DESIGN §11](../../DESIGN.md)
+[DESIGN §11](../../docs/concepts.md)

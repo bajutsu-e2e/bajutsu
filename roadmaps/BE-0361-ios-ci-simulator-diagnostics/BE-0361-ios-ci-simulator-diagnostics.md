@@ -191,11 +191,11 @@ Mutually exclusive, collectively exhaustive (`MECE`) units of work follow.
   correction whose `recordVideo` no-bytes warning is one of this proposal's two stall triggers
 - [BE-0218](../BE-0218-e2e-simulator-flaky-readiness-actuation/BE-0218-e2e-simulator-flaky-readiness-actuation.md) —
   the Simulator lane's flakiness history
-- [`bajutsu/platform_lifecycle/environments/xcuitest.py`](../../bajutsu/platform_lifecycle/environments/xcuitest.py) —
+- [`bajutsu/platform_lifecycle/environments/xcuitest.py`](../../bajutsu/common/platform_lifecycle/environments/xcuitest) —
   `_spawn_runner`, the seam Unit 1 extends
-- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/drivers/xcuitest.py) — the channel whose crash
+- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest) — the channel whose crash
   declaration is Unit 2's first trigger
-- [`bajutsu/evidence/intervals.py`](../../bajutsu/evidence/intervals.py) — the video watcher whose
+- [`bajutsu/evidence/intervals.py`](../../bajutsu/common/evidence/intervals) — the video watcher whose
   no-bytes warning is Unit 2's second trigger
 - [`.github/actions/bajutsu-e2e/action.yml`](../../.github/actions/bajutsu-e2e/action.yml) — the
   crash-diagnostics step Unit 3 replaces

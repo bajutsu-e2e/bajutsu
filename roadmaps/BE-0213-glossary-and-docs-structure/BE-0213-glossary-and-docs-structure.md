@@ -21,7 +21,7 @@ Bajutsu's documentation uses a cluster of closely related domain terms: `scenari
 its neighbors.
 
 This proposal adds a dedicated glossary page. It also revisits the surrounding documentation
-structure: the reading order in [`docs/overview.md`](../../docs/overview.md), and where a
+structure: the reading order in [`docs/overview.md`](../../docs/README.md), and where a
 first-time reader meets these terms. The aim is that a newcomer is never left guessing which of two
 similar-sounding words is which.
 
@@ -33,8 +33,8 @@ explains the design *rationale* (why the two-tier structure exists, why selector
 is not a term-by-term reference a reader can look a word up in.
 
 Auditing the docs for this proposal turned up a concrete inconsistency.
-[`docs/getting-started.md:81`](../../docs/getting-started.md) calls a scenario file "a list of
-named **tests**". [`docs/scenarios.md`](../../docs/scenarios.md) and the schema itself
+[`docs/getting-started.md:81`](../../docs/start/quickstart.md) calls a scenario file "a list of
+named **tests**". [`docs/scenarios.md`](../../docs/reference/scenario/README.md) and the schema itself
 (`SCHEMA_VERSION`, `bajutsu/scenario/models/scenario.py`) call each entry "a **scenario**". A
 reader who lands on both pages meets two names for the same object, with no signal that they are
 the same thing.
@@ -49,19 +49,19 @@ reconstruct them piecemeal:
   - `actuator` is the one backend chosen for a given run.
   - `platform` is a token (`ios` / `android` / `web` / `fake`) that expands to a backend.
 
-  [`docs/drivers.md`](../../docs/drivers.md) and [`docs/concepts.md`](../../docs/concepts.md)`#5`
+  [`docs/drivers.md`](../../docs/internals/drivers.md) and [`docs/concepts.md`](../../docs/concepts.md)`#5`
   each explain part of this. Neither states the full relationship in one place. The enumeration
   here follows the `IMPLEMENTED` set and `PLATFORM_ACTUATORS` in `bajutsu/backends.py`, not the
   docs. `docs/multi-platform.md` and CLAUDE.md still call Android "planned", though `adb` is already
   wired as an actuator. That drift is exactly what this inventory is meant to catch.
 - **`trace` and `triage`.** `trace` inspects a finished run as a text timeline. `triage` diagnoses
   a failed run and proposes a fix. They are two distinct CLI commands one edit apart in spelling,
-  an easy pair to conflate on a first read of [`docs/cli.md`](../../docs/cli.md).
+  an easy pair to conflate on a first read of [`docs/cli.md`](../../docs/reference/cli.md).
 - **`target` / `app` / `device`.** `target` is a `targets.<name>` config entry. `app` is the
   application under test itself. `device` is the Simulator instance a target is driven on. The
   three look interchangeable to a newcomer. BE-0057 deliberately renamed the config concept from
   `app` to `target`, to separate it from the app it describes.
-- **`capturePolicy` "rule".** [`docs/evidence.md`](../../docs/evidence.md) calls a `capturePolicy`
+- **`capturePolicy` "rule".** [`docs/evidence.md`](../../docs/guides/evidence.md) calls a `capturePolicy`
   entry a "rule" throughout. The schema does define a `CaptureRule` type
   (`bajutsu/scenario/models/evidence.py`). Yet nothing reconciles the three names
   `capturePolicy`, `CaptureRule`, and "rule" in prose.
@@ -102,15 +102,15 @@ The work breaks down into five independent, sequential units:
 3. **Fix the inconsistencies the inventory surfaces.** At minimum, fix the confirmed one:
    `docs/getting-started.md:81`'s "a list of named tests" → "a list of named scenarios", matching
    `docs/scenarios.md`'s own definition. While the inventory is fresh, sweep the rest of
-   `getting-started.md`, `docs/index.md`, and `docs/overview.md` for the same drift.
+   `getting-started.md`, `docs/README.md`, and `docs/overview.md` for the same drift.
 4. **Reading-order and structure review.** Decide where the glossary sits in
    `docs/overview.md`'s numbered reading order. A candidate is directly before or after
    `concepts.md`, so a reader has the vocabulary before the design rationale leans on it. Also
    decide whether `concepts.md`'s per-principle prose should shrink to link glossary entries rather
-   than re-define terms locally. Update `README.md` and `docs/index.md`'s pointers to match
+   than re-define terms locally. Update `README.md` and `docs/README.md`'s pointers to match
    whatever order is chosen.
 5. **Bilingual pass.** Write `docs/ja/glossary.md` as natural Japanese per the
-   [`japanese-tech-writing`](../../.claude/skills/japanese-tech-writing/) skill, not a literal
+   [`japanese-tech-writing`](../../.apm/skills/japanese-document-writing) skill, not a literal
    translation. DESIGN.md's own Japanese vocabulary does not always map one-to-one onto the English
    glossary entries. For instance, it uses 証跡 loosely for both "evidence" and "trace". The
    Japanese entry should make that mapping explicit wherever it is not literal.
@@ -154,7 +154,7 @@ this item's own number.
       target-app-device / trace-triage / capturePolicy rule / Tier 1-2 / CLI verbs / provenance)
 - [x] 2. New `docs/glossary.md` (+ `docs/ja/glossary.md`) with disambiguation for each cluster
 - [x] 3. Fix confirmed drift (`getting-started.md`'s "named tests" and any siblings found in the sweep)
-- [x] 4. Reading-order / structure review (`docs/overview.md`, `README.md`, `docs/index.md` pointers)
+- [x] 4. Reading-order / structure review (`docs/overview.md`, `README.md`, `docs/README.md` pointers)
 - [x] 5. Bilingual pass for the new page, per the `japanese-tech-writing` skill
 
 **Log**
@@ -164,7 +164,7 @@ this item's own number.
   `target` / `app` / `device`, scenario-vs-test, and `trace`-vs-`triage` clusters, grounded in
   `bajutsu/backends.py` and the scenario models rather than any doc's phrasing. Wired the page into
   `mkdocs.yml`'s Concepts section (with the `用語集` nav translation) and as item 2 of
-  `docs/overview.md`'s reading order; added pointers from `docs/index.md` and `docs/README.md`.
+  `docs/overview.md`'s reading order; added pointers from `docs/README.md` and `docs/README.md`.
   Fixed the confirmed `getting-started.md` "a list of named tests" → "scenarios" drift. Trimmed
   `concepts.md` §2 / §5 / §7 to link the glossary instead of re-defining Tier 1-2, the
   driver/backend/actuator/platform cluster, and `capturePolicy` inline (the §5 trim also drops the
@@ -176,10 +176,10 @@ this item's own number.
 ## References
 
 - [`docs/concepts.md`](../../docs/concepts.md) — design rationale the glossary should link to, not restate
-- [`docs/overview.md`](../../docs/overview.md) — the reading order this proposal revisits
-- [`docs/getting-started.md`](../../docs/getting-started.md) — site of the confirmed "named tests" drift
-- [`docs/scenarios.md`](../../docs/scenarios.md) · [`docs/dsl-grammar.md`](../../docs/dsl-grammar.md) — the schema-level source of truth for term definitions
-- [`docs/drivers.md`](../../docs/drivers.md) · [`docs/cli.md`](../../docs/cli.md) — the driver/backend/actuator and trace/triage clusters
+- [`docs/overview.md`](../../docs/README.md) — the reading order this proposal revisits
+- [`docs/getting-started.md`](../../docs/start/quickstart.md) — site of the confirmed "named tests" drift
+- [`docs/scenarios.md`](../../docs/reference/scenario/README.md) · [`docs/dsl-grammar.md`](../../docs/reference/scenario/README.md) — the schema-level source of truth for term definitions
+- [`docs/drivers.md`](../../docs/internals/drivers.md) · [`docs/cli.md`](../../docs/reference/cli.md) — the driver/backend/actuator and trace/triage clusters
 - [BE-0093](../BE-0093-public-docs-site/BE-0093-public-docs-site.md) — the public docs site this glossary will be published on
 - [BE-0057](../BE-0057-rename-apps-to-targets/BE-0057-rename-apps-to-targets.md) — the prior `app` → `target` config rename this glossary documents
 - CLAUDE.md's documentation-style rule ("no coined terms", "no omissions") — the per-sentence bar this proposal applies structurally

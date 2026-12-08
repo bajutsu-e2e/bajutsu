@@ -19,7 +19,7 @@ Bajutsu の Tier-1 AI 経路（`record`、`triage`、`--dismiss-alerts`、`crawl
 
 `anthropic` SDK にはすでに `AnthropicBedrock` クライアントがあります。その `.messages.create()` インターフェースはデフォルトの `Anthropic` クライアントと同一なので、呼び出し箇所のプロンプトコードは変わりません。必要なのは、小さな**プロバイダの継ぎ目**（クライアントファクトリ 1 つと設定）と、**プロバイダ別のモデル ID** です。デフォルトは Anthropic のままです。
 
-本項目は、[BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty-ja.md) が掲げる「プロバイダは差し替え可能」という保証を、1 つのプロバイダに限って具体化する最初の実装です。Tier-1 側にとどまります。`run` と CI ゲートはモデルを呼ばないので、影響を受けません（[DESIGN §2 / §3.1](../../DESIGN.md)）。
+本項目は、[BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty-ja.md) が掲げる「プロバイダは差し替え可能」という保証を、1 つのプロバイダに限って具体化する最初の実装です。Tier-1 側にとどまります。`run` と CI ゲートはモデルを呼ばないので、影響を受けません（[DESIGN §2 / §3.1](../../docs/concepts.md)）。
 
 ## 動機
 
@@ -52,7 +52,7 @@ Bajutsu の Tier-1 AI 経路（`record`、`triage`、`--dismiss-alerts`、`crawl
 
 ### 設定：app 非依存のプロバイダ選択
 
-`bajutsu/config.py` の `defaults` と `apps.<name>` の下に、AI プロバイダのブロックを追加します。他の設定と同様に、`defaults < app` で解決します（[DESIGN §8](../../DESIGN.md)）。ブロックに入れるのは次の 3 つです。
+`bajutsu/config.py` の `defaults` と `apps.<name>` の下に、AI プロバイダのブロックを追加します。他の設定と同様に、`defaults < app` で解決します（[DESIGN §8](../../docs/concepts.md)）。ブロックに入れるのは次の 3 つです。
 
 - プロバイダの選択。`anthropic`（デフォルト）または `bedrock`。
 - `bedrock` の場合は、`aws_region`（なければ `AWS_REGION` にフォールバック）と、任意の認証およびエンドポイント設定。
@@ -60,7 +60,7 @@ Bajutsu の Tier-1 AI 経路（`record`、`triage`、`--dismiss-alerts`、`crawl
 
 Anthropic がデフォルトのままなので、既存ユーザーに変化はありません。app 非依存の原則にも沿います。プロバイダの差は設定に寄せ、ツール、ドライバ、実行系は変えません。このブロックは、BE-0047 が求める設定の形式化（「エンドポイント、モデル、キーの取得元を明示的かつ差し替え可能に」）を、1 つのプロバイダについて実現したものです。
 
-> **用語：** この軸は**AI プロバイダ**と呼び、「backend」とは呼びません。Bajutsu では `backend:` がすでに、UI の*actuator*（idb、将来の XCUITest、Web）を指します（[DESIGN §5 / §8](../../DESIGN.md)、[BE-0042](../BE-0042-platform-backend-registry/BE-0042-platform-backend-registry-ja.md) を参照）。LLM プロバイダは直交する別の軸です。`backend` に相乗りさせると、デバイス操作とモデルのルーティングを混同します。
+> **用語：** この軸は**AI プロバイダ**と呼び、「backend」とは呼びません。Bajutsu では `backend:` がすでに、UI の*actuator*（idb、将来の XCUITest、Web）を指します（[DESIGN §5 / §8](../../docs/concepts.md)、[BE-0042](../BE-0042-platform-backend-registry/BE-0042-platform-backend-registry-ja.md) を参照）。LLM プロバイダは直交する別の軸です。`backend` に相乗りさせると、デバイス操作とモデルのルーティングを混同します。
 
 ### モデル ID をプロバイダ別にする
 
@@ -101,7 +101,7 @@ Bedrock が対応しておらず、Bajutsu の AI 経路が現状**使ってい�
 
 ### doctor（任意）
 
-`doctor` に、決定的なチェックを足す余地があります。検査するのは次の 2 点です。1 つ目は、設定したプロバイダの認証情報が解決できることです。AWS の認証情報が存在してリージョンが設定されているか、Anthropic プロバイダなら `ANTHROPIC_API_KEY` が設定されているかを見ます。2 つ目は、設定したモデル ID がそのプロバイダにとって妥当な形式であることです。既存の実行可能ゲート（[DESIGN §7.2](../../DESIGN.md)）に倣う形です。本項目に含めるかどうかは **TBD** です。
+`doctor` に、決定的なチェックを足す余地があります。検査するのは次の 2 点です。1 つ目は、設定したプロバイダの認証情報が解決できることです。AWS の認証情報が存在してリージョンが設定されているか、Anthropic プロバイダなら `ANTHROPIC_API_KEY` が設定されているかを見ます。2 つ目は、設定したモデル ID がそのプロバイダにとって妥当な形式であることです。既存の実行可能ゲート（[DESIGN §7.2](../../docs/concepts.md)）に倣う形です。本項目に含めるかどうかは **TBD** です。
 
 ## 検討した代替案
 
@@ -116,4 +116,4 @@ Bedrock が対応しておらず、Bajutsu の AI 経路が現状**使ってい�
 
 ## 参考
 
-`bajutsu/agents.py`、`bajutsu/claude_agent.py`、`bajutsu/alerts.py`、`bajutsu/claude_triage.py`、`bajutsu/crawl_guide.py`、`bajutsu/crawl_tabs.py`、`bajutsu/config.py`、`bajutsu/usage.py`、`bajutsu/claude_code_agent.py`、[DESIGN §2 / §3.1 / §5 / §8](../../DESIGN.md)、[BE-0047 — AI データ主権](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty-ja.md)、[BE-0042 — プラットフォーム対応バックエンドレジストリ](../BE-0042-platform-backend-registry/BE-0042-platform-backend-registry-ja.md)、Anthropic ドキュメント「Claude on Amazon Bedrock」（`AnthropicBedrock`、`anthropic.` 接頭辞付きモデル ID）。
+`bajutsu/agents.py`、`bajutsu/claude_agent.py`、`bajutsu/alerts.py`、`bajutsu/claude_triage.py`、`bajutsu/crawl_guide.py`、`bajutsu/crawl_tabs.py`、`bajutsu/config.py`、`bajutsu/usage.py`、`bajutsu/claude_code_agent.py`、[DESIGN §2 / §3.1 / §5 / §8](../../docs/concepts.md)、[BE-0047 — AI データ主権](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty-ja.md)、[BE-0042 — プラットフォーム対応バックエンドレジストリ](../BE-0042-platform-backend-registry/BE-0042-platform-backend-registry-ja.md)、Anthropic ドキュメント「Claude on Amazon Bedrock」（`AnthropicBedrock`、`anthropic.` 接頭辞付きモデル ID）。

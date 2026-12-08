@@ -173,19 +173,19 @@ except (base.SelectorError, base.UnsupportedAction, NotImplementedError) as e:
 
 0. **前提となるリファクタリング。**
 
-   [`bajutsu/orchestrator/actions/handlers/gestures.py`](../../bajutsu/orchestrator/actions/handlers/gestures.py) から `_SWIPE_FRACTION` と `_scroll_gesture` を、これと `scroll.py` の両方が import する中立なモジュールへ抽出します。
+   [`bajutsu/orchestrator/actions/handlers/gestures.py`](../../bajutsu/common/orchestrator/actions/handlers/gestures.py) から `_SWIPE_FRACTION` と `_scroll_gesture` を、これと `scroll.py` の両方が import する中立なモジュールへ抽出します。
    挙動は変えません。
    Unit 6 の前提を外します。
 
 1. **`ElementNotTappable` エラー。**
 
-   [`bajutsu/drivers/base.py`](../../bajutsu/drivers/base.py) に、`ElementNotFound` / `AmbiguousSelector` の隣としてこのクラスを追加します。
-   [`bajutsu/orchestrator/loop.py:399`](../../bajutsu/orchestrator/loop.py) のステップ実行 catch タプルにも加えます。
+   [`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base) に、`ElementNotFound` / `AmbiguousSelector` の隣としてこのクラスを追加します。
+   [`bajutsu/orchestrator/loop.py:399`](../../bajutsu/common/orchestrator/loop) のステップ実行 catch タプルにも加えます。
 
 2. **`Driver.is_tappable` と、差し替え可能なスクロール停止条件。**
 
    `Driver` プロトコルに `is_tappable(self, sel: Selector) -> bool` を `base.py` へ追加します。
-   [`scroll_to_target`](../../bajutsu/orchestrator/actions/handlers/scroll.py) をリファクタリングし、停止述語を引数として受け取れるようにします。
+   [`scroll_to_target`](../../bajutsu/common/orchestrator/actions/handlers/scroll.py) をリファクタリングし、停止述語を引数として受け取れるようにします。
    既存のデフォルトと既存の呼び出し元は保ちます。
    `scroll_until_tappable` を追加します。
    その停止述語は `is_tappable` そのものであり、ビューポート確認や存在確認をその代わりに使うことはありません。
@@ -200,12 +200,12 @@ except (base.SelectorError, base.UnsupportedAction, NotImplementedError) as e:
 
 4. **web のヒットテスト。**
 
-   [`bajutsu/drivers/playwright.py`](../../bajutsu/drivers/playwright.py) に、`document.elementFromPoint` に基づく祖先チェインのチェックを追加します。
+   [`bajutsu/drivers/playwright.py`](../../bajutsu/common/drivers/playwright) に、`document.elementFromPoint` に基づく祖先チェインのチェックを追加します。
    `select_option` の前例（`playwright.py:764`–`782`）を一般化し、`tap` / `double_tap` / `long_press` が共有する `_center_checked(sel)` にします。
 
 5. **Android のヒットテスト。**
 
-   [`bajutsu/drivers/base.py`](../../bajutsu/drivers/base.py) に `topmost_at_point` を追加します。
+   [`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base) に `topmost_at_point` を追加します。
    `adb.py` の `_resolve_frame_and_screen`（`adb.py:892`）へ、既存の not-found 時の `_scroll_into_view` 回復のあと、frame をアクチュエータへ返す前に配線します。
    この継ぎ目は二本指の `pinch` / `rotate` ジェスチャ（`adb.py:1295`）とも共有されています。そのため、覆われた対象はそちらでも `ElementNotTappable` を送出しますが、この提案のタップ専用ラッパーが提供するスクロール回復は及びません。この範囲の境界は暗黙のままにせず、明示的に書き残します。
    `is_tappable` の Android での問い合わせは、settle してから `resolve_unique`、そして `topmost_at_point` という独自の経路として実現します。`_resolve_frame_and_screen` の not-found 時 `_scroll_into_view` フォールバックは経由しません。これにより、問い合わせ自体は決してスクロールしません。
@@ -221,7 +221,7 @@ except (base.SelectorError, base.UnsupportedAction, NotImplementedError) as e:
 
 7. **`FakeDriver` 対応。**
 
-   `FakeDriver.is_tappable`（[`bajutsu/drivers/fake.py`](../../bajutsu/drivers/fake.py)）は、`self.screen` に対して直接 `topmost_at_point` を再利用します。
+   `FakeDriver.is_tappable`（[`bajutsu/drivers/fake.py`](../../bajutsu/common/drivers/fake)）は、`self.screen` に対して直接 `topmost_at_point` を再利用します。
    これにより、実機やエミュレータなしに、汎用の回復ループを高速な Linux ゲート上でテストできます。
 
 8. **ドライバ適合スイート。**
@@ -236,7 +236,7 @@ except (base.SelectorError, base.UnsupportedAction, NotImplementedError) as e:
 
 9. **ドキュメント。**
 
-   [`docs/drivers.md`](../../docs/drivers.md) の注記を更新し、いまや移植可能になったタップ可能性チェックとそのスクロール安全網を説明します。この注記は現在、adb の not-found スクロール回復を adb 専用の堅牢化の安全網と記しています。
+   [`docs/drivers.md`](../../docs/internals/drivers.md) の注記を更新し、いまや移植可能になったタップ可能性チェックとそのスクロール安全網を説明します。この注記は現在、adb の not-found スクロール回復を adb 専用の堅牢化の安全網と記しています。
    ただし枠組みは変えません。
    対象が最初から画面外にあると作者がすでに知っているときの答えは、引き続き明示的な `scroll` アクションです。
    この確認は、遮蔽されているがツリーには存在するケース向けの、別の狭い正しさの網です。
@@ -365,13 +365,13 @@ except (base.SelectorError, base.UnsupportedAction, NotImplementedError) as e:
 
 ## 参考
 
-- [`bajutsu/drivers/base.py`](../../bajutsu/drivers/base.py) — `Element`、`Driver` プロトコル、`resolve_unique`、`_contains`、`frame_center`、そして本提案が `ElementNotTappable` を隣に加える `SelectorError` / `ElementNotFound` / `AmbiguousSelector` の階層
-- [`bajutsu/orchestrator/actions/handlers/scroll.py`](../../bajutsu/orchestrator/actions/handlers/scroll.py) — `scroll_to_target`。本提案が再実装ではなく一般化する、BE-0326 / BE-0329 の慣性なしのステップと末尾検出の仕組み
-- [`bajutsu/orchestrator/actions/handlers/gestures.py`](../../bajutsu/orchestrator/actions/handlers/gestures.py) — `_do_tap` / `_do_double_tap` / `_do_long_press` と、回復ラッパーが配線されるフォーカスタップの呼び出し箇所
-- [`bajutsu/orchestrator/loop.py`](../../bajutsu/orchestrator/loop.py) — `ElementNotTappable` が加わるステップ実行の catch タプル
+- [`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base) — `Element`、`Driver` プロトコル、`resolve_unique`、`_contains`、`frame_center`、そして本提案が `ElementNotTappable` を隣に加える `SelectorError` / `ElementNotFound` / `AmbiguousSelector` の階層
+- [`bajutsu/orchestrator/actions/handlers/scroll.py`](../../bajutsu/common/orchestrator/actions/handlers/scroll.py) — `scroll_to_target`。本提案が再実装ではなく一般化する、BE-0326 / BE-0329 の慣性なしのステップと末尾検出の仕組み
+- [`bajutsu/orchestrator/actions/handlers/gestures.py`](../../bajutsu/common/orchestrator/actions/handlers/gestures.py) — `_do_tap` / `_do_double_tap` / `_do_long_press` と、回復ラッパーが配線されるフォーカスタップの呼び出し箇所
+- [`bajutsu/orchestrator/loop.py`](../../bajutsu/common/orchestrator/loop) — `ElementNotTappable` が加わるステップ実行の catch タプル
 - `bajutsu/drivers/xcuitest.py`、`BajutsuKit/Runner/Sources/XcuitestElementProvider.swift`、`BajutsuKit/Sources/BajutsuRunner/ElementProviding.swift` / `Router.swift` — iOS の `isHittable` 配線
-- [`bajutsu/drivers/playwright.py`](../../bajutsu/drivers/playwright.py) — 本提案が一般化する `elementFromPoint` の前例(`select_option`、764〜782 行目)
-- [`bajutsu/drivers/adb.py`](../../bajutsu/drivers/adb.py) — `_resolve_frame_and_screen` / `_scroll_into_view`。本提案の遮蔽向け安全網が隣に並ぶ、既存の not-found 向け安全網
+- [`bajutsu/drivers/playwright.py`](../../bajutsu/common/drivers/playwright) — 本提案が一般化する `elementFromPoint` の前例(`select_option`、764〜782 行目)
+- [`bajutsu/drivers/adb.py`](../../bajutsu/common/drivers/adb) — `_resolve_frame_and_screen` / `_scroll_into_view`。本提案の遮蔽向け安全網が隣に並ぶ、既存の not-found 向け安全網
 - [`tests/driver_conformance.py`](../../tests/driver_conformance.py) — 遮蔽のケースを追加する共有の適合契約
 - [`isHittable` — Apple Developer Documentation](https://developer.apple.com/documentation/xctest/xcuielement/1500561-ishittable) — この値が画面外または遮蔽された要素に対して `false` を返すことを確認するドキュメント
 - [Apple Developer Forums のスレッド 720155](https://developer.apple.com/forums/thread/720155) — `isHittable` が真偽値の代わりに例外を投げることがあるというコミュニティの報告。本提案のスパイクでは再現しなかった

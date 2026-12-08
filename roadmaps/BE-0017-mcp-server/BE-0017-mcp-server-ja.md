@@ -15,7 +15,7 @@
 
 ## はじめに
 
-Bajutsu のコマンドを Model Context Protocol（MCP）のツールとして公開します。Claude Desktop や Claude Code などの AI エージェントが、そのツールを直接呼び出せるようになります。対象は、AI がシナリオを書き失敗を調べる [Tier 1](../../docs/ja/glossary.md#2-つの層) です。決定的ゲートは変更しません。
+Bajutsu のコマンドを Model Context Protocol（MCP）のツールとして公開します。Claude Desktop や Claude Code などの AI エージェントが、そのツールを直接呼び出せるようになります。対象は、AI がシナリオを書き失敗を調べる [Tier 1](../../docs/reference/glossary.md) です。決定的ゲートは変更しません。
 
 ## 動機
 
@@ -51,4 +51,4 @@ MCP サーバは `bajutsu/mcp/` に実装します。オプション依存とし
 
 ## 参考
 
-`bajutsu/mcp/`、[cli.md](../../docs/ja/cli.md)
+`bajutsu/mcp/`、[cli.md](../../docs/reference/cli.md)

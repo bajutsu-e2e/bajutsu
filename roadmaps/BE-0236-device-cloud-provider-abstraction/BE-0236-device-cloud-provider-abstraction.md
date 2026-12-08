@@ -44,7 +44,7 @@ Two forces pull toward device clouds.
 
 The roadmap has treated device clouds as deferred, not forbidden. The README's "Not adopting" list
 currently reads *"Cloud device farm / real-device / cloud execution — out of scope"*.
-[DESIGN §1](../../DESIGN.md) is explicit, however, that this is a **future task, not a permanent
+[DESIGN §1](../../docs/concepts.md) is explicit, however, that this is a **future task, not a permanent
 constraint**. Choosing the iOS Simulator first was "the choice of the first foothold". The
 deterministic core is backend-agnostic precisely so that it can later reach real devices and clouds.
 
@@ -145,7 +145,7 @@ unchanged:
 
 ### Scope statement update
 
-This change alters documented scope. The same change therefore updates [DESIGN §1](../../DESIGN.md)
+This change alters documented scope. The same change therefore updates [DESIGN §1](../../docs/concepts.md)
 and the README "Not adopting" entry. Both then state that device-cloud execution is a supported
 direction (behind optional adapters), not a non-goal. DESIGN and the roadmap stay in step with
 behaviour (BE-0113). This item flips the stance, and the sibling adapter and submitter items build
@@ -237,8 +237,8 @@ on the new stance.
 
 ## References
 
-- [DESIGN.md §1 — purpose and scope](../../DESIGN.md)
-- [docs/architecture.md — implementation status](../../docs/architecture.md)
+- [DESIGN.md §1 — purpose and scope](../../docs/concepts.md)
+- [docs/architecture.md — implementation status](../../docs/internals/architecture.md)
 - [BE-0042 — Platform-aware backend registry & selection](../BE-0042-platform-backend-registry/BE-0042-platform-backend-registry.md)
 - [BE-0186 — mailbox provider registry](../BE-0186-mailbox-provider-registry/BE-0186-mailbox-provider-registry.md)
 - [BE-0110 — evidence store URI](../BE-0110-evidence-store-uri/BE-0110-evidence-store-uri.md)

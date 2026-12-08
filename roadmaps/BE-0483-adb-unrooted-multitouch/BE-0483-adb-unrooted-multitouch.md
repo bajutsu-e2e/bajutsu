@@ -119,4 +119,4 @@ serves a double tap without root, so that path is no longer the common case.
 - [BE-0232 — Multi-touch gestures on the adb driver](../BE-0232-adb-multitouch-gestures/BE-0232-adb-multitouch-gestures.md)
 - [BE-0245 — Resident UI Automator server](../BE-0245-adb-resident-uiautomator-server/BE-0245-adb-resident-uiautomator-server.md)
 - [Issue #2391](https://github.com/bajutsu-e2e/bajutsu/issues/2391) — the gap report this item answers.
-- [`docs/platform-parity.md`](../../docs/platform-parity.md)
+- [`docs/platform-parity.md`](../../docs/reference/platform-support.md)

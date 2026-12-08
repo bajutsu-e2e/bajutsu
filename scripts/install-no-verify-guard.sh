@@ -16,7 +16,7 @@
 # This is a personal safeguard, not a repository-wide guarantee: removing this block, or calling
 # `command git push --no-verify` (or the git binary's full path) directly, still gets through. The
 # actual, unavoidable backstop is CI's independent `make check` re-run before merge
-# (docs/ai-development.md#never-push-red) — this installer only saves the round trip to that gate.
+# (docs/contributing/gate-and-ci.md) — this installer only saves the round trip to that gate.
 set -euo pipefail
 
 MARKER_BEGIN="# >>> bajutsu no-verify guard >>>"
@@ -65,7 +65,7 @@ fi
   cat <<'SNIPPET'
 # Refuses `git push --no-verify` inside any repository whose toplevel carries a
 # `.githooks/no-verify-guard-marker` file. Installed by scripts/install-no-verify-guard.sh
-# (bajutsu); see docs/ai-development.md#never-push-red. Safe to delete this whole block.
+# (bajutsu); see docs/contributing/gate-and-ci.md. Safe to delete this whole block.
 git() {
   # git accepts its global options before the subcommand (`git -c a=b push …`), so resolve the
   # subcommand instead of trusting $1 — otherwise `git -c a=b push --no-verify` slips past.
@@ -87,7 +87,7 @@ git() {
     if [ -n "$__bajutsu_guard_top" ] && [ -f "$__bajutsu_guard_top/.githooks/no-verify-guard-marker" ]; then
       for __bajutsu_guard_arg in "$@"; do
         if [ "$__bajutsu_guard_arg" = "--no-verify" ]; then
-          echo "error: git push --no-verify is forbidden in this repository — see docs/ai-development.md#never-push-red" >&2
+          echo "error: git push --no-verify is forbidden in this repository — see docs/contributing/gate-and-ci.md" >&2
           unset __bajutsu_guard_top __bajutsu_guard_arg __bajutsu_guard_sub __bajutsu_guard_skip
           return 1
         fi

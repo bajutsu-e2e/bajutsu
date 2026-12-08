@@ -85,9 +85,9 @@ targets:
   - Device Farm 向けにまとめる config は、注入する環境変数を `targets.<name>.app.launch.env` に書きます。
 - `IosApp` や `AppCommon` のような内部のクラス名は、同じ変更で追随しても、後回しにしてもかまいません。
   config の表面には現れないからです。
-- [設定](../../docs/ja/configuration.md)と英語版、[CLI](../../docs/ja/cli.md)、
-  [アーキテクチャ](../../docs/ja/architecture.md)のページは、全体で `subject` を使います。
-  [用語集](../../docs/ja/glossary.md)には項目を加えます。
+- [設定](../../docs/reference/config.md)と英語版、[CLI](../../docs/reference/cli.md)、
+  [アーキテクチャ](../../docs/internals/architecture.md)のページは、全体で `subject` を使います。
+  [用語集](../../docs/reference/glossary.md)には項目を加えます。
 
 ### ほかの `runsOn` の提案との関係
 

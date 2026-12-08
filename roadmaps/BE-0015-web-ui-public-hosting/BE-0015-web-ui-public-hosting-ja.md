@@ -26,11 +26,11 @@
 
 このデプロイは、インフラと運用の作業であり、有料かつ macOS 限定のキャパシティに左右されます。そのため、独立した項目「ホスト版 Web UI サービスのデプロイ」として別に追跡します。この項目は、[BE-0106](../BE-0106-post-completion-worker-model/BE-0106-post-completion-worker-model-ja.md) や [BE-0108](../BE-0108-hosted-config-source-restriction/BE-0108-hosted-config-source-restriction-ja.md) がこのアンブレラから切り出されたのと同じやり方で切り出されました。
 
-本提案は、サーバ、DB、ストレージ、デプロイの具体的な技術選定です。この技術選定によって、ローカルの `bajutsu serve`（`bajutsu/serve/`）を**共有の公開サービス**にします。現状の UI は [Tier 1](../../docs/ja/glossary.md#2-つの層) の便利機能です。`127.0.0.1` にバインドし、認証はなく、同一ホスト上で `bajutsu run` を subprocess 起動するだけです（[cli](../../docs/ja/cli.md#serve) · [reporting](../../docs/ja/reporting.md)）。
+本提案は、サーバ、DB、ストレージ、デプロイの具体的な技術選定です。この技術選定によって、ローカルの `bajutsu serve`（`bajutsu/serve/`）を**共有の公開サービス**にします。現状の UI は [Tier 1](../../docs/reference/glossary.md) の便利機能です。`127.0.0.1` にバインドし、認証はなく、同一ホスト上で `bajutsu run` を subprocess 起動するだけです（[cli](../../docs/reference/cli.md#serve) · [reporting](../../docs/reference/outputs.md)）。
 
 公開によって変わるのは、アドレスだけではなく、**システムの形そのもの**です。Web UI は**薄いランチャー**なので、UI をホスティングするとは、**ランナーをホスティングする**ことです。その結果は、Linux のコントロールプレーンと macOS ワーカープールから成る、共有の公開サービスになります。
 
-関連: [architecture](../../docs/ja/architecture.md) · [ci](../../docs/ja/ci.md) · セルフホスト版の対
+関連: [architecture](../../docs/internals/architecture.md) · [ci](../../docs/contributing/gate-and-ci.md) · セルフホスト版の対
 [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting-ja.md)。
 
 ## 動機
@@ -75,7 +75,7 @@ Simulator で実行し、ログを流し、成果物をアップロードする�
 | **macOS ワーカー** | **MacStadium Orka** | macOS VM オーケストレーション専用（「Mac 版 k8s」）。クリーンな Mac の**スケール可能でスケジュール可能なプール**を得られる唯一の選択肢 | AWS EC2 Mac（24h 最小割当で高価）、Scaleway Apple silicon、自前 Mac mini |
 | **シークレット** | クラウドのシークレット管理（**Doppler** / プラットフォーム純正: Fly/AWS Secrets Manager） | 集中ローテーション。org ごとに **`ANTHROPIC_API_KEY` を各自持ち込み（BYO: Bring Your Own）**（`--dismiss-alerts`、`record` のコスト/悪用を org 単位で限定） | Vault（重い）、env ファイル（公開では不可） |
 | **可観測性** | **Sentry**（エラー）+ **Prometheus/Grafana**（メトリクス）+ 構造化 JSON ログ | 標準的で安価、ホステッドあり | OpenTelemetry collector、Datadog（有償） |
-| **IaC（Infrastructure as Code）+ CI/CD（継続的インテグレーション/継続的デリバリ）** | **Terraform** + **GitHub Actions** → **GHCR**（GitHub Container Registry）イメージ | 再現可能なインフラ。リポジトリは既に Actions 上（[ci](../../docs/ja/ci.md)） | Pulumi、手動（不可） |
+| **IaC（Infrastructure as Code）+ CI/CD（継続的インテグレーション/継続的デリバリ）** | **Terraform** + **GitHub Actions** → **GHCR**（GitHub Container Registry）イメージ | 再現可能なインフラ。リポジトリは既に Actions 上（[ci](../../docs/contributing/gate-and-ci.md)） | Pulumi、手動（不可） |
 
 ### 各構成要素の役割
 
@@ -134,7 +134,7 @@ Linux のコントロールプレーン、Postgres、R2 は**安価で弾力的*
 きれいにゼロスケールしません（Orka ノードと EC2 Mac には 24h の最小割当があります）。
 
 この費用構造から、プールの設計が決まります。プールの規模は、**少数のウォームフロアとキュー深さ**で決めます。
-決定的な*ゲート*は、使い捨ての CI（[ci](../../docs/ja/ci.md)）に寄せます。こうすれば、ホステッドプールは
+決定的な*ゲート*は、使い捨ての CI（[ci](../../docs/contributing/gate-and-ci.md)）に寄せます。こうすれば、ホステッドプールは
 回帰テストの物量を負わず、**対話的オーサリング**だけを担います。
 
 ### セキュリティ強化（公開前に必須）
@@ -335,7 +335,7 @@ worker に `db` extra と `BAJUTSU_DATABASE_URL` を与えれば、完了した 
 
 ## 参考
 
-`bajutsu/serve/`、[ci](../../docs/ja/ci.md)、[architecture](../../docs/ja/architecture.md)、
-[reporting](../../docs/ja/reporting.md)、[cli](../../docs/ja/cli.md#serve)、セルフホスト版の対
+`bajutsu/serve/`、[ci](../../docs/contributing/gate-and-ci.md)、[architecture](../../docs/internals/architecture.md)、
+[reporting](../../docs/reference/outputs.md)、[cli](../../docs/reference/cli.md#serve)、セルフホスト版の対
 [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting-ja.md)、そして
 [BE-0055](../BE-0055-operational-logging/BE-0055-operational-logging-ja.md)。BE-0055 は、上記「構造化 JSON ログ」の可観測性行を実体化する運用ログを設計します。

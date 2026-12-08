@@ -1,7 +1,7 @@
 # App-crash detection and capture (BE-0424). **This scenario is expected to fail.** The CI wrapper
 # around it asserts the failure carries the new app-crash classification and that the scenario's own
 # `app-crash/` directory holds the platform's report — the same way `fault-injection (xcuitest)`
-# asserts a diagnosed failure shape rather than a green run (docs/ci.md).
+# asserts a diagnosed failure shape rather than a green run (docs/contributing/gate-and-ci.md).
 #
 # It exists because no unit test can prove what this depends on. A stubbed `DiagnosticReports`, or a
 # fake `logcat` dump, exercises the parsing; only a real fault shows that macOS's `ReportCrash`
@@ -18,7 +18,7 @@
 # The `tap crash.alive` step after the trigger is load-bearing, not filler. The detection is reactive:
 # a driver is asked whether the app crashed only once a step has *already* failed. The trigger tap
 # itself is delivered before the app dies, so it reports success and is never probed — a scenario
-# ending on the trigger would stay green with no evidence at all (docs/evidence.md, "App-crash
+# ending on the trigger would stay green with no evidence at all (docs/guides/evidence.md, "App-crash
 # evidence"). It is the step after it, failing against the now-dead app, that gets probed.
 #
 # One file for both backends: the affordance and its ids are identical on iOS and Android, so the iOS

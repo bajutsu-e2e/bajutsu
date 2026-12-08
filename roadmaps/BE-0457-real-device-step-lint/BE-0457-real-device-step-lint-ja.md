@@ -30,12 +30,12 @@ iOS Simulator 向けに書いたシナリオには、実機の iPhone で動か�
 `setLocation`、`push`、クリップボードの各ステップは `simctl` を使い、`simctl` は Simulator にしか届きません。
 現状の `bajutsu lint` はターゲットの設定を読まないため、この食い違いを検出できません。
 
-この項目では、`bajutsu lint` がシミュレータ専用の[ステップ](../../docs/ja/glossary.md#シナリオのオーサリング)と前提条件を報告するようにします。
-報告するのは、選んだ[ターゲット](../../docs/ja/glossary.md#target-app-device)が実機のときです。
+この項目では、`bajutsu lint` がシミュレータ専用の[ステップ](../../docs/reference/glossary.md)と前提条件を報告するようにします。
+報告するのは、選んだ[ターゲット](../../docs/reference/glossary.md)が実機のときです。
 明示的な除外には `skipOnRealDevice` を使い、必ず理由を書きます。
 
 - ステップ修飾子 `skipOnRealDevice: "<理由>"` を付けると、実機ではランナーがそのステップを飛ばします。
-- シナリオ直下の対応表 `skipOnRealDevice: { erase: "<理由>" }` に書くと、実機ではその[前提条件](../../docs/ja/glossary.md#シナリオのオーサリング)を飛ばします。
+- シナリオ直下の対応表 `skipOnRealDevice: { erase: "<理由>" }` に書くと、実機ではその[前提条件](../../docs/reference/glossary.md)を飛ばします。
   対応表に書けるのは `erase`、`seedPhotos`、`permissions` です。
 
 除外のないシミュレータ専用の記述は lint で失敗し、実機の実行でもデバイスを使う前に失敗します。

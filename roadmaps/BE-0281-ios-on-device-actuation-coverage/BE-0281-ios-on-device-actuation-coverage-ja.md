@@ -20,7 +20,7 @@ iOS E2E レーンの idb シナリオ（smoke、golden、visual）は、画面�
 `wait` と `expect` を使い、`tap`、`type`、`swipe`、`back`、ジェスチャのステップは含みません。
 
 idb が CI で唯一実際にアクチュエートする操作は、conformance ジョブ経由の `tap` です。それ以外の
-[アクチュエータ](../../docs/ja/glossary.md#driver-backend-actuator-platform)は、どの iOS レーンでも
+[アクチュエータ](../../docs/reference/glossary.md)は、どの iOS レーンでも
 アクチュエートされていません。`type_text`、`swipe`、`scroll`、`back`、`long_press`、`double_tap`、
 `tap_point` です。デバイスコントロールの一群も同じです。
 

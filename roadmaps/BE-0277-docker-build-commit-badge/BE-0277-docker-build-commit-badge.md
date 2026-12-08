@@ -73,7 +73,7 @@ image carries a usable `.git`.
   for when `.git` is missing" into "the only source". That is the more honest contract: a Docker
   image's commit identity comes from an explicit, documented input and not from whatever the build
   context happened to contain.
-- **Wiring the build.** Document in [docs/self-hosting.md](../../docs/self-hosting.md) (and its
+- **Wiring the build.** Document in [docs/self-hosting.md](../../docs/guides/self-hosting/server.md) (and its
   Japanese mirror) how to pass the commit at build time, for example
   `docker build --build-arg GIT_COMMIT=$(git rev-parse HEAD) -f deploy/self-host/Dockerfile .`. The
   command mirrors the worker-image build command already documented there.

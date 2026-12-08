@@ -33,18 +33,18 @@ CLI フラグは意図して残します。一度限りの CI 実行、デバッ
 
 ## 詳細設計
 
-1. **config スキーマ**：[`bajutsu/config.py`](../../bajutsu/config.py) の `TargetConfig` に、次の3つを追加します。
-   - `dismissAlerts` は、シナリオ側のフィールドと同じ on-disk の形を持ちます。真偽値の短縮形（`false` → `{ enabled: false }`）か、オブジェクト形 `{ enabled, instruction }` を受け付けます。シナリオの `DismissAlerts` モデル（[`bajutsu/scenario/models/scenario.py`](../../bajutsu/scenario/models/scenario.py)）を再利用するか、形の互換を保った config 側のモデルを別に置きます。後者なら、config から scenario への import 循環を避けられます。
+1. **config スキーマ**：[`bajutsu/config.py`](../../bajutsu/common/config) の `TargetConfig` に、次の3つを追加します。
+   - `dismissAlerts` は、シナリオ側のフィールドと同じ on-disk の形を持ちます。真偽値の短縮形（`false` → `{ enabled: false }`）か、オブジェクト形 `{ enabled, instruction }` を受け付けます。シナリオの `DismissAlerts` モデル（[`bajutsu/scenario/models/scenario.py`](../../bajutsu/common/scenario/models/scenario)）を再利用するか、形の互換を保った config 側のモデルを別に置きます。後者なら、config から scenario への import 循環を避けられます。
    - `erase`（bool）は、`preconditions.erase` のターゲットごとの既定値です。
    - `network`（bool）は、アプリのネットワークのやり取りを収集するかを決めます。ビルトイン既定は on で、現在のフラグの既定と揃えます。
 2. **優先順位（実効値の解決）**：より具体的なものが勝つ順序で解決します。すなわち `CLI フラグ ＞ シナリオ単位 ＞ ターゲット config ＞ ビルトイン既定` です。ターゲット config は、シナリオが何も設定しないときに継承される既定値を与えます。設定したシナリオは自分の値を保ち、CLI フラグは実行全体を上書きします。
 
-   この処理は、run がシナリオを準備してガードを組み立てる箇所に置きます。[`bajutsu/cli/commands/run.py`](../../bajutsu/cli/commands/run.py) の `_apply_dismiss_alerts` / `_apply_erase` / `_alert_guard_factory` の隣です。こうすると、[`bajutsu/cli/_shared.py`](../../bajutsu/cli/_shared.py) の `--headed` / `headless` の前例（`_with_headed`）と同じように読めます。`network` には現在シナリオ単位の真偽値がないので、`CLI フラグ ＞ ターゲット config ＞ ビルトイン既定` で解決します。
+   この処理は、run がシナリオを準備してガードを組み立てる箇所に置きます。`bajutsu/cli/commands/run.py` の `_apply_dismiss_alerts` / `_apply_erase` / `_alert_guard_factory` の隣です。こうすると、[`bajutsu/cli/_shared.py`](../../bajutsu/cli/_shared.py) の `--headed` / `headless` の前例（`_with_headed`）と同じように読めます。`network` には現在シナリオ単位の真偽値がないので、`CLI フラグ ＞ ターゲット config ＞ ビルトイン既定` で解決します。
 3. **instruction の既定値**：ターゲットの `instruction` は、`_alert_guard_factory` の既存の `default_instruction` の連なりに組み込みます。位置は、シナリオ単位の instruction と CLI の `--alert-instruction` の下位です。
-4. **serve Web UI**：削除は不要です。フラグと、erase（`#erasedev`）/ dismiss-alerts（`#nodismiss`）の Replay / Record / Crawl のチェックボックスは、そのまま動きます。[`bajutsu/serve/_cli_flags.py`](../../bajutsu/serve/_cli_flags.py) がフラグを mirror し、[`bajutsu/templates/serve.html.j2`](../../bajutsu/templates/serve.html.j2) / [`serve.js`](../../bajutsu/templates/serve.js) がコントロールを持ちます。
+4. **serve Web UI**：削除は不要です。フラグと、erase（`#erasedev`）/ dismiss-alerts（`#nodismiss`）の Replay / Record / Crawl のチェックボックスは、そのまま動きます。[`bajutsu/serve/_cli_flags.py`](../../bajutsu/serve/_cli_flags.py) がフラグを mirror し、[`bajutsu/templates/serve.html.j2`](../../bajutsu/templates/serve.html.j2) / `serve.js` がコントロールを持ちます。
 
    ターゲット config の既定値は、チェックが入っていないチェックボックスの*下位*に適用されます。`dismissAlerts` を設定したターゲットのバンドルを serve で実行すると、ユーザが何も切り替えなくても、その既定値が効きます。この層が serve を通しても成り立つことを確認します。削除するものはありません。
-5. **ドキュメント**：新しい config フィールド（英語版と `docs/ja/`）と、優先順位の全体を記載します。これらの設定の取得元を説明している箇所があれば、[`DESIGN.md`](../../DESIGN.md) と [`docs/architecture.md`](../../docs/architecture.md) を更新します。AI プロバイダの認証情報の要件（BE-0047 / BE-0053）は変わりません。
+5. **ドキュメント**：新しい config フィールド（英語版と `docs/ja/`）と、優先順位の全体を記載します。これらの設定の取得元を説明している箇所があれば、[`DESIGN.md`](../../docs/concepts.md) と [`docs/architecture.md`](../../docs/internals/architecture.md) を更新します。AI プロバイダの認証情報の要件（BE-0047 / BE-0053）は変わりません。
 6. **テスト**：新しいフィールドそれぞれの config パースをテストします。`dismissAlerts` の2つの on-disk 形も含めます。各設定について `CLI ＞ シナリオ ＞ ターゲット ＞ 既定` の優先順位を検証するテストも追加します。
 
 ## 検討した代替案
@@ -77,9 +77,9 @@ CLI フラグは意図して残します。一度限りの CI 実行、デバッ
 
 ## 参考
 
-- run のフラグとガード：[`bajutsu/cli/commands/run.py`](../../bajutsu/cli/commands/run.py)（`_apply_dismiss_alerts`、`_apply_erase`、`_alert_guard_factory`）。
-- シナリオモデル：[`bajutsu/scenario/models/scenario.py`](../../bajutsu/scenario/models/scenario.py)（`DismissAlerts`、`Preconditions`）。
-- config モデル：[`bajutsu/config.py`](../../bajutsu/config.py)（`TargetConfig`、`Defaults`）。
+- run のフラグとガード：`bajutsu/cli/commands/run.py`（`_apply_dismiss_alerts`、`_apply_erase`、`_alert_guard_factory`）。
+- シナリオモデル：[`bajutsu/scenario/models/scenario.py`](../../bajutsu/common/scenario/models/scenario)（`DismissAlerts`、`Preconditions`）。
+- config モデル：[`bajutsu/config.py`](../../bajutsu/common/config)（`TargetConfig`、`Defaults`）。
 - フラグと config の前例：[`bajutsu/cli/_shared.py`](../../bajutsu/cli/_shared.py)（`_with_headed`、`TargetConfig.headless` に重なります）。この項目が足すのと同じ重ね方です。
-- serve での露出：[`bajutsu/serve/_cli_flags.py`](../../bajutsu/serve/_cli_flags.py)（フラグ mirror）、[`bajutsu/templates/serve.html.j2`](../../bajutsu/templates/serve.html.j2) / [`serve.js`](../../bajutsu/templates/serve.js)（erase / dismiss-alerts のチェックボックス）。
+- serve での露出：[`bajutsu/serve/_cli_flags.py`](../../bajutsu/serve/_cli_flags.py)（フラグ mirror）、[`bajutsu/templates/serve.html.j2`](../../bajutsu/templates/serve.html.j2) / `serve.js`（erase / dismiss-alerts のチェックボックス）。
 - 関連：BE-0134（serve と CLI のフラグ mirror）、BE-0047（AI データ主権 / redaction）、BE-0104 / BE-0053（ベンダー中立の AI プロバイダ）。

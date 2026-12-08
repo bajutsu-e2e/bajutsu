@@ -115,4 +115,4 @@ Log:
 ## References
 
 [BE-0007 — Android backend](../BE-0007-android-backend/BE-0007-android-backend.md),
-[drivers.md](../../docs/drivers.md), `bajutsu/drivers/adb.py`, `bajutsu/adb.py`
+[drivers.md](../../docs/internals/drivers.md), `bajutsu/drivers/adb.py`, `bajutsu/adb.py`

@@ -16,7 +16,7 @@
 
 ## はじめに
 
-Bajutsu は、各シナリオの[証跡](../../docs/ja/glossary.md#証跡-capturepolicy-trace-triage)を
+Bajutsu は、各シナリオの[証跡](../../docs/reference/glossary.md)を
 `runs/<runId>/<sid>/` に書き込みます。`_evidence_sid()`
 （[`bajutsu/common/runner/pipeline.py:82`](../../bajutsu/common/runner/pipeline.py)）が、実行順を
 示す 2 桁のインデックスと、2 種類のスラグのどちらか一方を組み合わせて、`sid` を作ります。
@@ -135,8 +135,8 @@ Bajutsu は、各シナリオの[証跡](../../docs/ja/glossary.md#証跡-captur
 4. **呼び出し箇所の変更はありません。** `_evidence_sid()` の 2 つの分岐も、「やらないこと」に挙げた
    プレフィックスなしの 2 箇所も、すべて `scenario_slug()` か `sanitize_source_stem()` を直接呼んで
    います。上限は、どの呼び出し箇所にも触れずに、そのすべてに届きます。
-5. **ドキュメント。** [`docs/reporting.md`](../../docs/reporting.md) と
-   [`docs/ja/reporting.md`](../../docs/ja/reporting.md) の、既存の `runId` / `stepId` の説明のそばに、
+5. **ドキュメント。** [`docs/reporting.md`](../../docs/reference/outputs.md) と
+   [`docs/ja/reporting.md`](../../docs/reference/outputs.md) の、既存の `runId` / `stepId` の説明のそばに、
    短い段落を追加します。この段落は、`sid` が由来しうる 2 つの由来と、共有の上限を明記します。
 6. **テスト。**
    - `scenario_slug()` のユニットテストを追加します。上限を超える長さの名前が、末尾にハイフンを残さ
@@ -235,4 +235,4 @@ Bajutsu は、各シナリオの[証跡](../../docs/ja/glossary.md#証跡-captur
 - [`bajutsu/common/report/manifest.py`](../../bajutsu/common/report/manifest.py)
 - [`bajutsu/common/orchestrator/loop/_functions.py`](../../bajutsu/common/orchestrator/loop/_functions.py)
 - [`bajutsu/serve/helpers.py`](../../bajutsu/serve/helpers.py)
-- [`docs/reporting.md`](../../docs/reporting.md)
+- [`docs/reporting.md`](../../docs/reference/outputs.md)

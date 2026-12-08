@@ -49,7 +49,7 @@ BE-0180 は安全な暫定策を選びました。漏洩や誤解を招くより
 
 ## 詳細設計
 
-**1. `ArtifactStore` の接続点に crawl 一覧を追加する**。[`ArtifactStore`](../../bajutsu/serve/artifacts.py)
+**1. `ArtifactStore` の接続点に crawl 一覧を追加する**。[`ArtifactStore`](../../bajutsu/serve/artifacts)
 の Protocol に `list_crawl_runs()` を追加します。既存の `list_runs()` に倣いつつ、手がかりを
 `manifest.json` ではなく `screenmap.json` にします。返す要約の形は、BE-0180 のヘルパーがすでに生成している
 `id`・`screens`・`transitions`・`crashes`・`crashFiles`・`flowFiles` と同じです。そのため
@@ -57,7 +57,7 @@ BE-0180 は安全な暫定策を選びました。漏洩や誤解を招くより
 
 **2. 両方のストアに実装する**。
 
-- [`LocalArtifactStore`](../../bajutsu/serve/artifacts.py) は既存の `list_crawl_runs(runs_dir)` ヘルパー
+- [`LocalArtifactStore`](../../bajutsu/serve/artifacts) は既存の `list_crawl_runs(runs_dir)` ヘルパー
   （BE-0180）へ委譲します。ローカルパスは変わらず、すでにテスト済みです。
 - [`ObjectStorageArtifactStore`](../../bajutsu/serve/server/artifacts.py) は、`<runId>/screenmap.json`
   というオブジェクトを含む run の prefix を列挙し、各マップを一度読んで件数を求め、
@@ -124,7 +124,7 @@ CI の判定パスには触れないため、BE-0180 と同じくプライムデ
 - [BE-0180](../BE-0180-crawl-history-viewer/BE-0180-crawl-history-viewer-ja.md)：本項目が拡張する crawl
   履歴ビューア。その `crawl_runs_payload` はサーバーバックエンドで無効化されており、本項目がその無効化を取り除き
   ます。
-- [`bajutsu/serve/artifacts.py`](../../bajutsu/serve/artifacts.py)：`ArtifactStore` Protocol と
+- [`bajutsu/serve/artifacts.py`](../../bajutsu/serve/artifacts)：`ArtifactStore` Protocol と
   `LocalArtifactStore`。`list_runs()` があり、`list_crawl_runs()` を並べる場所です。
 - [`bajutsu/serve/server/artifacts.py`](../../bajutsu/serve/server/artifacts.py)：crawl 一覧を実装する
   対象のオブジェクトストレージ成果物ストア。
