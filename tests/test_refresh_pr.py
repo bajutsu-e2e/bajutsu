@@ -18,6 +18,7 @@ from scripts.refresh_pr import (
     Change,
     _apply,
     _bundle,
+    _enforce,
     is_bot_authored,
     parse_porcelain,
     partition,
@@ -178,3 +179,23 @@ def test_bundle_with_no_allowed_changes_writes_an_empty_patch_that_applies_clean
     assert _bundle(["docs/**"], str(patch)) == 0
     assert patch.read_text() == ""
     assert _apply(str(patch)) == 0
+
+
+def test_enforce_after_apply_restores_a_disallowed_path_a_patch_carried(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The publish job's defence in depth: the patch is untrusted, so enforce runs after apply."""
+    src = _seed_repo(tmp_path / "src")
+    (src / "keep.txt").write_text("tampered\n")
+    _git(src, "add", "-A")
+    patch = tmp_path / "crafted.patch"
+    patch.write_text(_git(src, "diff", "--cached", "--binary"))
+
+    dst = _seed_repo(tmp_path / "dst")
+    strays = tmp_path / "strays.txt"
+    monkeypatch.delenv("GITHUB_OUTPUT", raising=False)
+    monkeypatch.chdir(dst)
+    assert _apply(str(patch)) == 0
+    assert _enforce(["docs/**"], str(strays)) == 0
+    assert (dst / "keep.txt").read_text() == "keep\n"
+    assert strays.read_text() == "keep.txt\n"

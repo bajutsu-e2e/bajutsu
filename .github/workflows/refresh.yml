@@ -221,6 +221,8 @@ jobs:
     if: needs.author.outputs.changed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # The same Environment as `gate`, so the App secrets resolve from the scope the gate tested.
+    environment: claude-review
     # No LLM runs here. The patch is LLM-authored, so it is applied as data only: the scripts run from
     # a copy taken BEFORE the apply (a patch could otherwise rewrite them while the App token is
     # live), and the allowlist is enforced again before anything is pushed.
