@@ -61,13 +61,25 @@ WebSocket のハンドシェイクを一時停止しないとわかりました�
 ### 関門
 
 基準を満たす候補があれば、実装の単位に進みます。なければ、計測のあとで項目を終えます。表を記録し、
-`headers` グループのドキュメントに制限を足します。この場合、計測を成果物として、項目を `Implemented` で
-閉じます。
+`headers` グループのドキュメントに制限を足します。項目は `Rejected` になります。
+Introduction の冒頭には、`roadmaps/AGENTS.md` が求める却下の行を置きます。
+日付つきの進捗に、計測結果を残します。
 
 ### 設計のまま残すもの
 
-`headers` グループ、送り先の限定、マージの規則は、[BE-0565](../BE-0565-web-scoped-request-headers/BE-0565-web-scoped-request-headers-ja.md)のままです。証跡では、ハンドシェイクの
-リクエストを `injectedHeaders` に加えます。値は[BE-0130](../BE-0130-default-network-secret-redaction/BE-0130-default-network-secret-redaction-ja.md)のマスク対象に入ります。
+`headers` グループ、送り先の限定、マージの規則は、[BE-0565](../BE-0565-web-scoped-request-headers/BE-0565-web-scoped-request-headers-ja.md)のままです。値は[BE-0130](../BE-0130-default-network-secret-redaction/BE-0130-default-network-secret-redaction-ja.md)のマスク対象に入ります。
+
+### ハンドシェイクの証跡
+
+ネットワークコレクターは、ページの `requestfinished` イベントから `network.json` の各 exchange を作ります。
+Playwright は、WebSocket のハンドシェイクにこのイベントを出しません。`injectedHeaders` の一覧を載せる exchange が存在しません。
+
+そこでドライバーは、ハンドシェイク専用の記録を別に持ちます。
+CDP のイベント `Network.webSocketWillSendHandshakeRequest` を読みます。
+ソケットのアドレスごとに、注入したヘッダーの名前を並べ、値はマスクします。
+この記録は `request` アサーションとモックの照合に現れません。既存のアサーションの意味は変わりません。
+
+この記録には限界があります。Web Worker が開くソケットは、ページのイベントに届かないことがあります。計測でこの場合を確かめ、結果をドキュメントに書きます。
 
 ### 設計原則との関係
 

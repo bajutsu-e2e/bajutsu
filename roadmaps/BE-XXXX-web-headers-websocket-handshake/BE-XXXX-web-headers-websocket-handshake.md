@@ -64,14 +64,28 @@ and a socket opened from a Web Worker.
 ### The gate
 
 A qualifying candidate gets a build unit. If none qualifies, the item stops after the measurement.
-It records the table and adds the limit to the docs of the `headers` group. This outcome closes the
-item as `Implemented`, with the measurement as its deliverable.
+It records the table and adds the limit to the docs of the `headers` group. The item then becomes
+`Rejected`. Its Introduction opens with the rejection line that `roadmaps/AGENTS.md` requires.
+A dated Progress entry keeps the measurement.
 
 ### What stays as designed
 
-The `headers` group, its scopes, and its merge rules follow BE-0565 unchanged. The evidence adds the
-handshake request to `injectedHeaders`. The values join the masked set of
+The `headers` group, its scopes, and its merge rules follow BE-0565 unchanged. The values join the masked set of
 [BE-0130](../BE-0130-default-network-secret-redaction/BE-0130-default-network-secret-redaction.md).
+
+### Evidence for the handshake
+
+The network collector builds each `network.json` exchange from the page's `requestfinished` event.
+Playwright emits no such event for a WebSocket handshake. No exchange exists to carry the
+`injectedHeaders` list.
+
+The driver thus keeps a separate handshake record. It reads the CDP event
+`Network.webSocketWillSendHandshakeRequest`. For each socket address, it lists the injected header
+names. Each value stays masked. The record stays outside `request` assertions and mock matching.
+No existing assertion changes meaning.
+
+The record has one limit. A socket that a Web Worker opens may not reach the page's events.
+The measurement checks this case. The docs state the result.
 
 ### Prime directives
 

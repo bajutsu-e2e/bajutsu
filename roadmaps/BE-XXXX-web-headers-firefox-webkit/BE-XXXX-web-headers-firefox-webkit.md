@@ -46,7 +46,9 @@ Once this item ships, a reader can observe three differences:
   Today two of them are engine errors.
 
 Suppose the measurement shows that no candidate holds the scope. The item then ends with the
-measured table and no code. The engine check stays, and its message cites the table.
+measured table and no code. The item becomes `Rejected`. It carries the rejection line that
+`roadmaps/AGENTS.md` requires. A dated Progress entry keeps the table. The engine check stays, and
+its message cites the table.
 
 ## Detailed design
 
