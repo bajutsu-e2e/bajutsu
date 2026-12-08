@@ -18,7 +18,7 @@ import yaml
 
 from bajutsu.analysis import audit as _audit
 from bajutsu.common.config import load_config_file, resolve
-from bajutsu.common.scenario import RenderSettle, load_scenario_file
+from bajutsu.common.scenario import CycleSettle, RenderSettle, load_scenario_file
 from bajutsu.serve.authz import _target_forbidden
 from bajutsu.serve.operations.reads import read_scenario
 from bajutsu.serve.state import ServeState
@@ -59,15 +59,19 @@ def audit_scenario(
     except (ValueError, yaml.YAMLError) as e:
         return {"error": f"could not parse scenario: {e}"}, 400
 
-    render_settle = _target_render_settle(state, body.get("target"), actor=actor, session=session)
-    reports = [dataclasses.asdict(_audit.audit_scenario(s, render_settle)) for s in scenarios]
+    render_settle, cycle_settle = _target_settle(
+        state, body.get("target"), actor=actor, session=session
+    )
+    reports = [
+        dataclasses.asdict(_audit.audit_scenario(s, render_settle, cycle_settle)) for s in scenarios
+    ]
     return {"ok": True, "reports": reports}, 200
 
 
-def _target_render_settle(
+def _target_settle(
     state: ServeState, target: object, *, actor: str | None, session: str | None
-) -> RenderSettle | None:
-    """The bound config's `renderSettle` for *target*, or None so the audit says it used defaults.
+) -> tuple[RenderSettle | None, CycleSettle | None]:
+    """The bound config's settle thresholds for *target*, or Nones so the audit says it used defaults.
 
     The audit is advisory, so a config that cannot resolve the target must not fail it.
     """
@@ -75,9 +79,10 @@ def _target_render_settle(
     config = state.binding_for(session, org).config if target else None
     if config is None or _target_forbidden(state, org, str(target), session):
         # Another org's target reads as unresolved, so its settings never reach this one (BE-0015).
-        return None
+        return None, None
     try:
-        return resolve(load_config_file(config), str(target)).render_settle
+        eff = resolve(load_config_file(config), str(target))
     except (OSError, ValueError, KeyError):
-        _logger.debug("audit: cannot resolve target %r for renderSettle", target, exc_info=True)
-        return None
+        _logger.debug("audit: cannot resolve target %r for its settle", target, exc_info=True)
+        return None, None
+    return eff.render_settle, eff.cycle_settle

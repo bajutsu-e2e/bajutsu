@@ -110,6 +110,7 @@ Views のレーンが実行しないシナリオは、ドット形の id だけ�
 | `SHOWCASE_HTTP_BASE` | エコー用 POST/DELETE エンドポイントの base | `https://httpbin.org` |
 | `SHOWCASE_BROWSER_URL` | アプリ内ブラウザが開くページ（§5.4） | `https://example.com` |
 | `SHOWCASE_MOTION` | タブ UI を、操作対象から離れたノードが動き続ける画面に差し替える（§5.4。Android Compose のみ） | 未設定 |
+| `SHOWCASE_CYCLE` | タブ UI を繰り返し画面の 1 つに差し替える。値は `blink`、`pulse`、`progress`、`fade`（§5.4。SwiftUI と Compose のみ） | 未設定 |
 | `SHOWCASE_SAVED_NOTE` | タブ UI を永続化される保存メモ画面に差し替える（§5.6。SwiftUI と Compose のみ） | 未設定 |
 
 > **認証ゲートはありません**。アプリは起動直後からタブ UI に入り、つねに Stable タブに着地します。
@@ -285,6 +286,14 @@ Android 版だけに次の要素を足しています。`text_entry_password_and
 - `motion.count`：タップが届いた回数
 - `motion.ticker`：動き続けるノード
 - `motion.sweeps`：ティッカーが端から端まで動いた回数。ミラーされる値は 2 で頭打ちにし（表示テキストは実際の回数のまま）、`wait` が取りこぼさないようにする。端末のアニメーション倍率ではなくフレームクロックに従うので、アニメーションを無効にした端末でも動きの証拠になる
+
+**Cycle**（`SHOWCASE_CYCLE`、SwiftUI と Compose のみ）：値ごとに、動く領域を 1 つ持つ繰り返し画面を表示します
+（BE-0562）。動きはアニメーションではなくタイマーかフレームクロックに従います。そのため、アニメーションを
+無効にした端末でも止まりません。`tests/test_cycle_settle_ondevice.py` と Android 版がこの画面を操作します。
+- `cycle.title`：画面の静的なタイトル
+- `cycle.banner`：`blink` の画面。フェードせず 1 秒周期で点滅し、`on` / `off` をミラーする
+- `cycle.button`：`pulse` の画面では固定した 4 段階の不透明度を順に切り替え、`fade` の画面では段階なしでフェードする
+- `cycle.start` と `cycle.progress`：`progress` の画面。開始すると背の高いバーが 8 秒かけて伸び、`0` から `1000` をミラーする
 
 **System**：ペーストボードの往復で、バックエンドのアプリ内クエリでは本来観測できない状態をミラーします。
 このアプリ自身が書いた値は黙って読み戻せます。別プロセスが仕込んだペーストボードを読むと iOS のペースト同意
