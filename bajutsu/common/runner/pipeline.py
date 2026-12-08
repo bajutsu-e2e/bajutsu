@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import threading
 import time
-from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -72,6 +73,7 @@ from bajutsu.common.orchestrator.step_exchanges import StepExchangeRecorder, rec
 from bajutsu.common.orchestrator.types import (
     DerivedSecrets,
     IgnoredSetting,
+    InjectedContext,
     StepGate,
     StepOutcome,
     _no_network,
@@ -105,6 +107,7 @@ from bajutsu.common.runner.hook_commands import (
     missing_hook_key,
     run_phase,
 )
+from bajutsu.common.runner.hook_scratch import ScratchView
 from bajutsu.common.runner.hook_session import HookSession
 from bajutsu.common.runner.mailbox import build_mailbox_reader
 from bajutsu.common.runner.recovery import (
@@ -114,14 +117,17 @@ from bajutsu.common.runner.recovery import (
     _default_crash_retries,
     _default_run_crash_recovery_budget,
 )
-from bajutsu.common.runner.sandbox import SandboxRuntime
+from bajutsu.common.runner.sandbox import SandboxError, SandboxRuntime
 from bajutsu.common.runner.scenario_hooks import driven_targets, nested, own_phases
 from bajutsu.common.runner.types import AlertGuardFor, Lease, LeaseFn, TargetPool
 from bajutsu.common.runner.web_context_tokens import (
+    context_tokens,
     hook_header_values,
     injected_header_names,
     request_header_records,
     resolve_context_tokens,
+    resolve_state_path,
+    target_context,
 )
 from bajutsu.common.scenario import (
     CleanupRule,
@@ -141,6 +147,7 @@ from bajutsu.common.scenario import (
 from bajutsu.common.scenario.fixture_refs import fixture_digests
 from bajutsu.common.scenario.interp import find_tokens
 from bajutsu.common.scenario.models.hook_command import SCENARIO_LEVEL
+from bajutsu.common.scenario.models.web_context import holds_hook_token
 
 # Re-exported from `recovery` (BE-0334): the crash-retry count/budget bookkeeping now lives there so
 # the on-device conformance harness drives the same recovery and the two cannot drift. Kept importable
@@ -514,8 +521,37 @@ class _ScenarioRunner:
             ]
         return ignored
 
+    def _injected_contexts(self, s: Scenario) -> list[InjectedContext]:
+        """The cookie names and storage state each web target of *s* started with (BE-0529).
+
+        Names only, read before token substitution, so nothing here can carry a value.
+        """
+        routed = self._routed(s)
+        effs = (
+            [(name, self.targets[name].eff) for name in routed]
+            if routed
+            else [(self.eff.target, self.eff)]
+        )
+        injected: list[InjectedContext] = []
+        for name, eff in effs:
+            context = resolve_preconditions(eff, s.preconditions).web_context
+            if context is None or context.is_empty():
+                continue
+            injected.append(
+                InjectedContext(
+                    target=name,
+                    cookies=[c.name for c in context.cookies],
+                    storage_state=context.storage_state is not None,
+                )
+            )
+        return injected
+
     def _lease_targets(
-        self, s: Scenario, launch_scenario: Scenario, bindings: Mapping[str, str] | None = None
+        self,
+        s: Scenario,
+        launch_scenario: Scenario,
+        bindings: Mapping[str, str] | None = None,
+        scratch: ScratchView | None = None,
     ) -> dict[str, Lease]:
         """One live lease per target *s* declares, brought up before its first step runs.
 
@@ -545,12 +581,12 @@ class _ScenarioRunner:
             for group in sorted(groups, key=lambda g: (self.targets[g[0]].actuator, g[0])):
                 anchor, *joining = reversed(group)
                 pool = self.targets[anchor]
-                eff, launch = resolve_context_tokens(pool.eff, launch_scenario, bindings)
+                eff, launch = resolve_context_tokens(pool.eff, launch_scenario, bindings, scratch)
                 lease = pool.lease(eff, launch)
                 held[anchor] = lease
                 for name in joining:
                     member_eff, member_launch = resolve_context_tokens(
-                        self.targets[name].eff, launch_scenario, bindings
+                        self.targets[name].eff, launch_scenario, bindings, scratch
                     )
                     held[name] = _join(lease, name, member_eff, member_launch)
         except BaseException:
@@ -691,7 +727,57 @@ class _ScenarioRunner:
         """Where the scenario's own entries resolve `cwd`: its file's directory (BE-0501)."""
         return {SCENARIO_LEVEL: s.source_path.parent} if s.source_path is not None else {}
 
-    def _before_scenario(self, s: Scenario, sid: str) -> HookPhaseResult | None:
+    @contextlib.contextmanager
+    def _scenario_scratch(self) -> Iterator[Path | None]:
+        """This scenario's own scratch directory, from `beforeScenario` to after `afterScenario`."""
+        if self.hooks is None or self.hooks.scratch is None:
+            yield None
+            return
+        with self.hooks.scratch.scenario(sandboxed=bool(self.hooks.sandboxes)) as path:
+            yield path
+
+    def _scratch_view(self, scratch_dir: Path | None) -> ScratchView | None:
+        """The directories this scenario's token-built `storageState` may sit in (BE-0529)."""
+        if self.hooks is None or (area := self.hooks.scratch) is None:
+            return None
+        roots = (area.run_dir, *((scratch_dir,) if scratch_dir is not None else ()))
+        return ScratchView(roots, area.root if self.hooks.sandboxes else None)
+
+    def _hook_value_problem(
+        self, s: Scenario, outputs: HookOutputs, scratch: ScratchView | None
+    ) -> str | None:
+        """Why a value the hook commands were to provide is unusable, or None, before any lease.
+
+        The context block is read per target and merged, so a token the scenario overrode needs no
+        value and a `hooks` component name is looked up under its own target (BE-0512, BE-0529).
+        """
+        effs = [self.targets[name].eff for name in self._routed(s)] or [self.eff]
+        referenced = find_tokens(
+            s.model_dump(by_alias=True, exclude={"preconditions": {"subject": {"context"}}})
+        )
+        for eff in effs:
+            referenced |= context_tokens(eff, s.preconditions)
+        if (why := missing_hook_key(referenced, outputs)) is not None:
+            return why
+        for eff in effs:
+            block = target_context(eff, s.preconditions)
+            state = block.storage_state if block is not None else None
+            if state is None or not holds_hook_token(state):
+                continue
+            try:
+                resolve_state_path(
+                    state,
+                    self._bindings_with_hooks(outputs) or {},
+                    base_dir=eff.base_dir,
+                    scratch=scratch,
+                )
+            except ValueError as e:
+                return str(e)
+        return None
+
+    def _before_scenario(
+        self, s: Scenario, sid: str, scratch_dir: Path | None = None
+    ) -> HookPhaseResult | None:
         """Run every declared target's `beforeScenario`, or None when there is nothing to run.
 
         Runs ahead of the device lease and the app launch, so the app reads seeded data at startup.
@@ -703,7 +789,7 @@ class _ScenarioRunner:
             self.hooks.runner,
             "beforeScenario",
             phases,
-            self._hook_context(s, sid),
+            self._hook_context(s, sid, scratch_dir=scratch_dir),
             inherited=self.hooks.outputs,
             sandboxes=self._hook_sandboxes(s),
             cwd_bases=self._hook_cwd_bases(s),
@@ -715,6 +801,7 @@ class _ScenarioRunner:
         sid: str,
         result: RunResult,
         before: HookPhaseResult | None,
+        scratch_dir: Path | None = None,
     ) -> None:
         """Run `afterScenario` for the verdict this scenario reached, and fold in its failures.
 
@@ -734,7 +821,7 @@ class _ScenarioRunner:
             self.hooks.runner,
             "afterScenario",
             phases,
-            self._hook_context(s, sid, verdict=verdict),
+            self._hook_context(s, sid, verdict=verdict, scratch_dir=scratch_dir),
             # What this scenario's own `beforeScenario` wrote, not just the run-level outputs: a
             # teardown script reads the very value its `beforeScenario` counterpart created, which
             # is the shape the item's own example has (delete the user that was just created).
@@ -776,7 +863,34 @@ class _ScenarioRunner:
             )
             self._write_result(s, sid, result)
             return result
-        before = self._before_scenario(s, sid)
+        with contextlib.ExitStack() as stack:
+            try:
+                scratch_dir = stack.enter_context(self._scenario_scratch())
+            except (OSError, SandboxError) as exc:
+                # Preparation for this scenario alone, so it fails this one; raising would discard
+                # every other scenario's verdict. Only the entry is guarded, never the steps.
+                result = RunResult(
+                    scenario=s.name,
+                    ok=False,
+                    steps=[],
+                    backend=self.actuator or "",
+                    sid=sid,
+                    failure=f"the scenario's scratch directory could not be prepared: {exc}",
+                )
+                self._write_result(s, sid, result)
+                return result
+            return self._run_one_hooked(i, s, sid, derived, scratch_dir)
+
+    def _run_one_hooked(
+        self,
+        i: int,
+        s: Scenario,
+        sid: str,
+        derived: DerivedSecrets,
+        scratch_dir: Path | None,
+    ) -> RunResult:
+        """The scenario wrapped in its own hook phases, inside its scratch directory's lifetime."""
+        before = self._before_scenario(s, sid, scratch_dir)
         if before is not None:
             self.hooks.records += before.records  # type: ignore[union-attr]
         if before is not None and not before.ok:
@@ -788,16 +902,16 @@ class _ScenarioRunner:
                 sid=sid,
                 failure=before.reason,
             )
-            self._after_scenario(s, sid, result, before)
+            self._after_scenario(s, sid, result, before, scratch_dir)
             self._write_result(s, sid, result)
             return result
         outputs = (before.outputs if before is not None else None) or (
             self.hooks.outputs if self.hooks is not None else None
         )
+        scratch = self._scratch_view(scratch_dir)
         if (
             outputs is not None
-            and (why := missing_hook_key(find_tokens(s.model_dump(by_alias=True)), outputs))
-            is not None
+            and (why := self._hook_value_problem(s, outputs, scratch)) is not None
         ):
             # Checked once the commands have run, since the command decides which keys it writes.
             # The load-time check already proved the hook *name* is one this scenario can read.
@@ -809,7 +923,7 @@ class _ScenarioRunner:
                 sid=sid,
                 failure=why,
             )
-            self._after_scenario(s, sid, result, before)
+            self._after_scenario(s, sid, result, before, scratch_dir)
             self._write_result(s, sid, result)
             return result
         if outputs is not None:
@@ -827,7 +941,7 @@ class _ScenarioRunner:
                 )
             )
         try:
-            result = self._run_one_impl(i, s, sid, derived, outputs)
+            result = self._run_one_impl(i, s, sid, derived, outputs, scratch)
         except BaseException as exc:
             # A `DeviceError` is re-raised on purpose deeper in, and a crash can escape too. The two
             # scenario lists are a pair, so a `beforeScenario` that already seeded must be undone
@@ -844,9 +958,10 @@ class _ScenarioRunner:
                     failure=f"the scenario raised before it produced a verdict: {exc}",
                 ),
                 before,
+                scratch_dir,
             )
             raise
-        self._after_scenario(s, sid, result, before)
+        self._after_scenario(s, sid, result, before, scratch_dir)
         # Every consumer from here on — result.json, the manifest and reports, CI annotations, a
         # webhook — reads these fields, so masking them once here covers each (BE-0472).
         mask_derived_text(result, Redactor(None).with_values(derived.values))
@@ -913,6 +1028,7 @@ class _ScenarioRunner:
         sid: str,
         derived: DerivedSecrets,
         hook_outputs: HookOutputs | None = None,
+        scratch: ScratchView | None = None,
     ) -> RunResult:
         """`run_one`'s actual body.
 
@@ -1179,7 +1295,7 @@ class _ScenarioRunner:
                 # the retry leases afresh — a cold respawn, since the pool drops the dead warm runner.
                 try:
                     try:
-                        lz, others = self._lease_set(s, retry_scenario, hook_outputs)
+                        lz, others = self._lease_set(s, retry_scenario, hook_outputs, scratch)
                     except device_errors.DeviceError as exc:
                         # A failed forced-erase prep (`simctl.DeviceError`/`adb.DeviceError`, e.g. the
                         # device rejected `erase`/`shutdown`/`boot`) is not a `BackendCrashError`, so it
@@ -1220,7 +1336,7 @@ class _ScenarioRunner:
                             s.name,
                             exc,
                         )
-                        lz, others = self._lease_set(s, s, hook_outputs)
+                        lz, others = self._lease_set(s, s, hook_outputs, scratch)
                     if self.trace_driver:
                         # BE-0415: wraps the `Lease` this attempt just returned, not anything inside
                         # `pool.py` — `device_pool`'s warm-driver cache stores the raw driver
@@ -1442,6 +1558,7 @@ class _ScenarioRunner:
             # Every path here follows at least one crash, and that attempt's launch had already
             # dropped them: `enforce_settings` runs before any launch work (BE-0467).
             ignored_settings=self._ignored_settings(s, actuator),
+            injected_contexts=self._injected_contexts(s),
             # A crash during lease bring-up leaves no lease to ask, so `crashed_lz` is the last one
             # that did answer.
             device_notes=_stall_notes(crashed_lz) if crashed_lz is not None else [],
@@ -1527,7 +1644,11 @@ class _ScenarioRunner:
         return f"; the app's own crash report is in {directory}"
 
     def _lease_set(
-        self, s: Scenario, launch_scenario: Scenario, hook_outputs: HookOutputs | None = None
+        self,
+        s: Scenario,
+        launch_scenario: Scenario,
+        hook_outputs: HookOutputs | None = None,
+        scratch: ScratchView | None = None,
     ) -> tuple[Lease, dict[str, Lease]]:
         """The scenario's primary lease and, for a self-declaring scenario, every other one.
 
@@ -1542,9 +1663,9 @@ class _ScenarioRunner:
         # serves the single-target and the multi-target path.
         bindings = self._bindings_with_hooks(hook_outputs)
         if not routed:
-            eff, launch = resolve_context_tokens(self.eff, launch_scenario, bindings)
+            eff, launch = resolve_context_tokens(self.eff, launch_scenario, bindings, scratch)
             return self.lease(eff, launch), {}
-        held = self._lease_targets(s, launch_scenario, bindings)
+        held = self._lease_targets(s, launch_scenario, bindings, scratch)
         primary = held.pop(routed[0])
         return primary, held
 
@@ -1984,6 +2105,7 @@ class _ScenarioRunner:
             # Only a scenario that reached a lease went without them; one the preflight refused
             # ignored nothing.
             result.ignored_settings = self._ignored_settings(s, actuator)
+            result.injected_contexts = self._injected_contexts(s)
             # Still holding the lease this scenario ran on, before the `finally` below releases it —
             # and genuinely after `run_scenario`, so the tombstone layer's `adb root` can no longer
             # break a channel a later step needs. A plain post-return check, not a new `except`

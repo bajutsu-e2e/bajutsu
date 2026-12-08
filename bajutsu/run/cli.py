@@ -8,7 +8,7 @@ import select
 import sys
 import time
 import typing
-from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any, NoReturn, cast
@@ -123,6 +123,7 @@ from bajutsu.common.runner.scenario_hooks import (
     sandbox_targets,
 )
 from bajutsu.common.runner.types import AlertGuardFor, LeaseFn, TargetPool
+from bajutsu.common.runner.web_context_tokens import context_hook_names
 from bajutsu.common.scenario import (
     ComponentResolver,
     RawScenario,
@@ -2534,6 +2535,7 @@ def _hook_session_or_exit(
     component_targets: set[str],
     tags: Mapping[str, Sequence[Sequence[str]]],
     conditions: ConditionContext,
+    masked_names: Collection[str] = (),
 ) -> tuple[HookSession | None, ConditionContext]:
     """The run's hook session, or None when nothing in this run declares a hook command (BE-0491).
 
@@ -2569,6 +2571,7 @@ def _hook_session_or_exit(
             component_targets=component_targets,
             tags=tags,
             conditions=conditions,
+            masked_names=masked_names,
         )
     except ValueError as e:
         typer.echo(str(e))
@@ -3926,6 +3929,7 @@ def run_body(
             # The whole selection, a scenario the worker's capability check failed included: what a
             # run-level `when` sees depends on the files and the flags, never on the worker.
             tags=run_tags(all_scenarios, target_name),
+            masked_names=context_hook_names([*target_effs.values(), eff], all_scenarios),
             conditions=_run_conditions_or_exit(
                 {**target_effs, target_name: eff}, setups, all_scenarios, target_name
             ),

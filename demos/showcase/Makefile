@@ -30,6 +30,11 @@ define build_scheme
 		-destination 'generic/platform=iOS Simulator' -derivedDataPath build/dd build
 endef
 
+# `PREBUILT=1` drops the build prerequisites of the e2e-visual, e2e-network and e2e-device-group
+# targets, which otherwise always rebuild. CI sets it in the jobs that install the products its
+# `build` job already made (BE-0561); a developer's Mac leaves it unset and builds as before.
+PREBUILT ?=
+
 build-all: swiftui-build swiftui-noax-build uikit-build uikit-noax-build
 
 swiftui-gen:
@@ -308,14 +313,14 @@ vrt-uikit-approve: vrt-uikit
 # Committed iOS pixel VRT (parity with android/Makefile's e2e-visual + baselines_android). Unlike the
 # `vrt` demo above — every screen, XCUITest, local gitignored baselines — this is one screen (the
 # Stable catalog on the launch tab, so no tab navigation is needed), compared to a committed baseline
-# under scenarios/visual/baselines_ios/. It runs on the path-gated, non-required ios-e2e.yml lane (the
-# iOS twin of android-e2e.yml's e2e-visual): a pixel baseline is host-specific (Simulator renderer
-# varies by Xcode / device / OS), so drift surfaces on that lane rather than blocking PRs on the
-# required gate. `e2e-visual-approve` re-records the baseline from the latest run (do this on the
+# under scenarios/visual/baselines_ios/. It runs in the non-required ios-e2e-signals.yml workflow
+# (the iOS twin of android-e2e-signals.yml's e2e-visual): a pixel baseline is host-specific
+# (Simulator renderer varies by Xcode / device / OS), so drift surfaces as a signal rather than
+# blocking PRs on the required gate. `e2e-visual-approve` re-records the baseline from the latest run (do this on the
 # lane's Simulator if it drifts). Needs the `visual` extra (Pillow); status bar + Liquid Glass tab bar
 # are masked in the scenario.
 BASELINES_IOS_VRT = $(HERE)/scenarios/visual/baselines_ios
-e2e-visual: swiftui-build
+e2e-visual: $(if $(PREBUILT),,swiftui-build)
 	cd $(ROOT) && uv run --extra visual bajutsu run \
 		--scenario demos/showcase/scenarios/visual/visual_ios.yaml \
 		--baselines $(BASELINES_IOS_VRT) \
@@ -363,7 +368,7 @@ e2e-visual-approve:
 # tests/test_showcase_network_demo.py::test_the_network_jobs_artifact_uploads_the_makefile_runs_dir
 # pins the two together.
 NET_RUNS ?= $(ROOT)/tmp/showcase-network-runs
-e2e-network: swiftui-build runner-build
+e2e-network: $(if $(PREBUILT),,swiftui-build runner-build)
 	rm -rf $(NET_RUNS)
 	cd $(ROOT) && uv run bajutsu run \
 		--scenario demos/showcase/scenarios/network_mock.yaml \
@@ -445,7 +450,7 @@ e2e-cross-app: swiftui-build uikit-build runner-build
 # SwiftUI and UIKit apps side by side and switches between them with `foreground`. `--tag ios` picks
 # each file's iOS scenario; the Android twins run from android/Makefile's own `e2e-device-group`. Both
 # files declare their own `targets`, so no `--target` is passed, and each group needs one device.
-e2e-device-group: swiftui-build swiftui-previous-build uikit-build runner-build
+e2e-device-group: $(if $(PREBUILT),,swiftui-build swiftui-previous-build uikit-build runner-build)
 	cd $(ROOT) && uv run bajutsu run --scenario demos/showcase/scenarios/device_group_update.yaml \
 		--scenario demos/showcase/scenarios/device_group_companion.yaml \
 		--tag ios --udid $(SIM) --config $(CONFIG)

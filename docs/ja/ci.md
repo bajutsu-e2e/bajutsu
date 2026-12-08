@@ -19,7 +19,9 @@
 | [`dependency-audit.yml`](../../.github/workflows/dependency-audit.yml) | Linux | 手動 + 週次 + `pyproject.toml` / `uv.lock` を触る `main` への push / PR |
 | [`swift.yml`](../../.github/workflows/swift.yml) | macOS | `main` への push + `BajutsuKit/**` を触る PR |
 | [`ios-e2e.yml`](../../.github/workflows/ios-e2e.yml) | macOS | 手動 + 全 PR + マージキュー（必須の `E2E (iOS)` チェック） |
+| [`ios-e2e-signals.yml`](../../.github/workflows/ios-e2e-signals.yml) | macOS | 手動 + 毎晩 + シグナルジョブを選んだ PR（必須チェックなし） |
 | [`android-e2e.yml`](../../.github/workflows/android-e2e.yml) | Linux | 手動 + 全 PR + マージキュー（必須の `E2E (android)` チェック） |
+| [`android-e2e-signals.yml`](../../.github/workflows/android-e2e-signals.yml) | Linux | 手動 + 毎晩 + シグナルジョブを選んだ PR（必須チェックなし） |
 | [`devicefarm.yml`](../../.github/workflows/devicefarm.yml) | Linux（`android` のルート）、macOS（`ios-simulator` のルート） | **手動のみ**（`workflow_dispatch`） |
 | [`ai-smoke.yml`](../../.github/workflows/ai-smoke.yml) | Linux | **手動のみ**（`workflow_dispatch`） |
 | [`runner-release.yml`](../../.github/workflows/runner-release.yml) | macOS と Linux | 手動 + ランナーのソースに触れる `main` への push |
@@ -93,13 +95,36 @@ in-process の `tests/test_mcp.py` が触れない次の 3 点を検証します
 
 この workflow は、[BajutsuKit](../../BajutsuKit) の `swift build` と `swift test` を実行します。純 Foundation のロジック（リクエスト照合 / モック解析）を、シミュレータ無しでユニットテストします。実機でのインターセプトそのものは `ios-e2e.yml` がカバーします。
 
-### `ios-e2e.yml`：iOS（XCUITest）バックエンドのレーン
+### 実機レーンのゲートとシグナルの workflow
 
-この workflow は **iOS（XCUITest）バックエンド**のレーンです。showcase に対する 10 個の macOS ジョブから成ります。いずれも XCUITest バックエンド（常駐の BajutsuRunner）で走ります。
+実機の各レーンは、2 つの workflow から成ります（[BE-0561](../../roadmaps/BE-0561-ci-execution-plan-redesign/BE-0561-ci-execution-plan-redesign.md)）。
+
+- **ゲート**の workflow（`ios-e2e.yml`、`android-e2e.yml`）：マージが待つジョブと、レーンの必須チェック（`E2E (iOS)` または `E2E (android)`）を持つ。全 PR とマージキューで走る
+- **シグナル**の workflow（`ios-e2e-signals.yml`、`android-e2e-signals.yml`）：残りのジョブを持つ。必須チェックは1つもない。シグナルジョブを必要としない PR では、ランナーをゲートに譲る
+
+シグナルジョブが走るのは、次の 4 つの場合です。
+
+- `main` での毎晩のスケジュール実行
+- 手動実行
+- そのジョブ自身のシナリオか、シグナルの workflow 自体を編集した PR
+- `e2e-signals` ラベルを付けた PR
+
+シグナルの workflow の `changes` ジョブは、`scripts/e2e_changes.py` を `E2E_TIER=signals` で実行します。出力の `signal_jobs` が走らせるジョブを列挙し、各シグナルジョブの `if:` がその一覧を読みます。runner のような共有コードの変更では、PR 上のシグナルジョブは1つも選ばれません。その変更は毎晩の実行が確かめます。PR ですべてのシグナルジョブを走らせたいときは、`e2e-signals` ラベルを付けます。
+ほかのラベルを付けると、全ジョブが `skipped` になる実行が始まります。PR のチェック一覧では、その実行が以前のシグナルの結果を隠すことがあります。以前の結果は Actions タブに残ります。
+
+各シグナルの workflow の最後のジョブは `report signal failures` です。毎晩の実行と、`main` での手動実行で走ります。`measure` と `extend` の手動実行は一部のレーンを計測するためのものなので、このジョブを飛ばします。通らなかったシグナルジョブを、レーンごとに1つの GitHub Issue へ記録します。既存の Issue があれば更新します。PR 上で赤くなったシグナルジョブは、その PR に表示されます。
+
+ゲートの必須チェックは、起きてはならないスキップも検出します。レーンに関係する変更では、ゲートのジョブがスキップしてよいのは、そのジョブ自身の `if:` が偽のときに限ります。`if:` の誤りで関係する変更のジョブがスキップされると、ゲートは通らずに赤くなります。
+
+### `ios-e2e.yml` と `ios-e2e-signals.yml`：iOS（XCUITest）バックエンドのレーン
+
+この 2 つの workflow が **iOS（XCUITest）バックエンド**のレーンです。showcase に対して macOS のジョブを走らせます。いずれも XCUITest バックエンド（常駐の BajutsuRunner）で走ります。
 
 #### iOS のビルドとセットアップ
 
 **build (app + runner)** ジョブは、showcase の 2 つのアプリ（SwiftUI + UIKit）と常駐ランナーを一度だけビルドします。ビルド結果は、1 つの `ios-build` アーティファクトとしてアップロードします。
+
+2 つの workflow は、それぞれ自前の `build` ジョブを持ちます。ジョブは別の workflow のジョブに依存できないからです。シグナル側の `build` は、SwiftUI の1つ前のリリースもビルドします。`device-group` ジョブは、そのリリースから始めます。
 
 consumer のジョブは、ビルドし直すのではなく、この成果物をダウンロードしてインストールします。コールドの Swift ビルドは、ジョブごとにではなく一度だけ支払われます。
 
@@ -132,7 +157,7 @@ consumer のジョブは、ビルドし直すのではなく、この成果物�
 
 `run` は各シナリオを個別の verdict まで実行し、どれかが失敗すればゲートを赤くします。シナリオごとの合否は、ジョブ名ではなく run のレポートに移ります。
 
-**actuation (xcuitest)** は、このレーンでゲート対象外の受け皿となるジョブです。まだ `run` に昇格していない実機の XCUITest アクチュエーション（BE-0281）を駆動します。
+**actuation (xcuitest)** は、シグナルの workflow にあり、このレーンでゲート対象外の受け皿となるジョブです。まだ `run` に昇格していない実機の XCUITest アクチュエーション（BE-0281）を駆動します。
 
 - `back`（`navigation.yaml`）
 - デバイス制御（`setLocation` / クリップボード / `push`、`device.yaml` + `push.yaml`）
@@ -184,7 +209,7 @@ consumer のジョブは、ビルドし直すのではなく、この成果物�
 
 各ケースは、検証対象の層に到達したというチャネル自身のログ記録を合図に障害を解除します。推測した待ち時間には頼りません。
 
-**visual (xcuitest)** は、Stable カタログをコミット済みの `baselines_ios/` ベースラインとピクセル比較します。コマンドは `make -C demos/showcase e2e-visual` です。ステータスバーと「Liquid Glass」タブバーはマスクします。`e2e-visual` は自前でアプリをビルドし直します。そのため `codegen` と同様に、`build` アーティファクトの consumer にはなりません。
+**visual (xcuitest)** は、Stable カタログをコミット済みの `baselines_ios/` ベースラインとピクセル比較します。コマンドは `make -C demos/showcase e2e-visual` です。ステータスバーと「Liquid Glass」タブバーはマスクします。このジョブは、シグナル側の `build` ジョブの成果物をインストールします。`make` に `PREBUILT=1` を渡し、ターゲット自身のビルドの前提条件を外します。
 
 **network (xcuitest)** は、iOS の transport の上でネットワークの実経路を動かします（BE-0282）。コマンドは `make -C demos/showcase e2e-network` です。`network (playwright)`（`web-e2e.yml`）と `network (adb)`（`android-e2e.yml`）にあたる iOS 版です。
 
@@ -198,7 +223,7 @@ BajutsuKit のアプリ内 `URLProtocol` が、モックされた `POST /post` �
 
 最後の条件により、マッチ範囲の広すぎるモックが、何もスタブしていない通信を自分のものだと主張できなくなります。
 
-このうちマスクの確認が、BE-0282 が埋めようとしたギャップです。純粋なマスクのテストはすべて、手で組み立てた exchange をアルゴリズムに渡します。そのため、実際にキャプチャした資格情報が出荷される証跡でマスクされるかは、iOS 上ではここ以外で観測できません。このジョブは必要なものを自前でビルドする `make` ターゲットを動かします。そのため `codegen` や `visual` と同様に、`build` アーティファクトの consumer にはなりません。
+このうちマスクの確認が、BE-0282 が埋めようとしたギャップです。純粋なマスクのテストはすべて、手で組み立てた exchange をアルゴリズムに渡します。そのため、実際にキャプチャした資格情報が出荷される証跡でマスクされるかは、iOS 上ではここ以外で観測できません。`visual` と同様に、このジョブはシグナル側の `build` ジョブの成果物をインストールし、`make` に `PREBUILT=1` を渡します。
 
 このレーンには、デバイスを 2 台使う **pool (xcuitest)** ジョブ（BE-0298）がありましたが、取り下げました。2 台目の Simulator を起動し、1 回の `bajutsu run --workers 2` に対してデバイスプールの分離の主張を検証するジョブでした。その判定を返せたのは、5 回のうち 1 回だけです。
 
@@ -212,30 +237,33 @@ BajutsuKit のアプリ内 `URLProtocol` が、モックされた `POST /post` �
 
 #### iOS のマージゲート
 
-10 個のジョブはすべて、同じ `changes` 検出ジョブでパスゲートされます。そのうち次の 5 つは、常に結果を報告する単一の `E2E (iOS)` ジョブ（必須チェック）に集約されます。
+ゲートの workflow `ios-e2e.yml` は、`changes` 検出ジョブと次の 6 つのジョブを持ちます。6 つのジョブは、常に結果を報告する単一の `E2E (iOS)` ジョブ（必須チェック）に集約されます。
 
 - `build`
 - `run`
 - `codegen`
 - `bundled-runner`
 - `conformance`
+- `fault-injection`
 
-`actuation`、`golden`、`visual`、`network` も、同じ検出ジョブでパスゲートされます。ただし `E2E (iOS)` の `needs:` には、意図的に含めていません。理由はジョブごとに異なります。
+シグナルの workflow `ios-e2e-signals.yml` は、残りを持ちます。自前の `build` と、意図的にゲートから外した 6 つのジョブです。理由はジョブごとに異なります。
 
-| ジョブ | `needs:` に含めない理由 |
+| ジョブ | ゲートに含めない理由 |
 |---|---|
-| `actuation` | 新しく配線した XCUITest のアクチュエーションは、まず参考シグナルとして着地させる。Simulator レーンにはフレーキーの実績があるので（BE-0218）、安定を確認してからゲートに昇格させる |
-| `golden` | 要素ツリーの golden は決定論的で実行環境に依存しないので、そのドリフトを参考シグナルとして出す |
-| `visual` | ピクセルのベースラインはホスト依存。Simulator のレンダラが Xcode / デバイス / OS で変わる |
-| `network` | 実機の新しいカバレッジなので、同じくまずシグナルとして着地させる。web 版が `E2E (web)` へ加わる前にたどったのと同じ道筋 |
+| `actuation` | 新しく配線した XCUITest のアクチュエーションは、まずシグナルとして着地させる。Simulator レーンにはフレーキーの実績があるので（BE-0218）、安定を確認してからゲートに昇格させる |
+| `golden` | 要素ツリーの golden は決定論的で実行環境に依存しないので、そのドリフトをシグナルとして出す |
+| `app-crash` | アプリを意図して止め、その原因を run が診断できるかを確かめる（BE-0424） |
+| `visual` | ピクセルのベースラインはホスト依存。Simulator のレンダラが Xcode やデバイスや OS で変わる |
+| `network` | 実機の新しいカバレッジなので、まずシグナルとして着地させる。web 版が `E2E (web)` へ加わる前にたどったのと同じ道筋 |
+| `device-group` | 1 台の Simulator で 2 つのアプリを動かす（BE-0447）。これもまずシグナルとして着地させる |
 
 `fault-injection` は、BE-0282 と同じ道筋をたどりました。まずシグナルとして着地しました。レーンを赤くしていたのは、runner の Hypertext Transfer Protocol サーバの欠陥です。その欠陥が直ったあと、失敗のない 64 回の実行を根拠に `needs:` へ入りました（BE-0305）。
 
-いずれのジョブも、ドリフトやフレーキーを PR のブロックではなく、単独ジョブのシグナルとして出します。`visual` が採取したスクリーンショットは `ios-e2e-visual-run` としてアップロードし、ベースラインの再採取に使います。
+`visual` が採取したスクリーンショットは `ios-e2e-visual-run` としてアップロードし、ベースラインの再採取に使います。
 
-### `android-e2e.yml`：Android（adb）バックエンドのレーン
+### `android-e2e.yml` と `android-e2e-signals.yml`：Android（adb）バックエンドのレーン
 
-この workflow は **Android（adb）バックエンド**のレーンです（BE-0208）。iOS や web のレーンのジョブ分割にならった、観点ごとの 12 ジョブから成ります。各ジョブは、自前の Android Virtual Device（AVD）を起動します。AVD は x86_64 で、Application Programming Interface（API）レベルは 34 です。起動は Kernel Virtual Machine（KVM）のもとで行います。起動には `reactivecircus/android-emulator-runner` を使います。これに加えて、AVD を起動しない13番目の **warm gradle cache (adb)** ジョブがあります。
+この 2 つの workflow が **Android（adb）バックエンド**のレーンです（BE-0208）。iOS や web のレーンのジョブ分割にならい、観点ごとにジョブを分けています。各ジョブは、自前の Android Virtual Device（AVD）を起動します。AVD は x86_64 です。Application Programming Interface（API）レベルは、`conformance-older-api` を除いて 34 です。起動は Kernel Virtual Machine（KVM）のもとで行います。起動には `reactivecircus/android-emulator-runner` を使います。シグナル側には、AVD を起動しない **warm gradle cache (adb)** ジョブもあります。
 
 このレーンは **Mac / Simulator 不要**です。iOS と web の e2e レーンに並ぶ、3 つ目のバックエンドの Linux 版にあたります。`changes` 検出ジョブがパスゲートします（`scripts/e2e_changes.py`、`E2E_LANE=android`）。ジョブは、必須の集約ジョブ `E2E (android)` に集約します（BE-0279）。
 
@@ -247,34 +275,38 @@ AVD を起動する各ジョブは、最初のエミュレータのステップ�
 
 #### Android の Gradle キャッシュ先行ビルド
 
-**warm gradle cache (adb)** ジョブは、Compose と resident server の Android Package Kit（APK）を先に一括でビルドします。`smoke`、`golden`、`conformance`、`fault-injection`、`pool` が、そろってこの APK をビルドするためです。この5つのジョブは、その分だけ依存解決とコンパイルを5回コールドでやり直さずに済みます。温めておいた Gradle の依存キャッシュとビルドキャッシュを復元して、ビルドを走らせます。
+**warm gradle cache (adb)** はシグナル側のジョブで、レーンの Android Package Kit（APK）を `main` でだけビルドします。毎晩の実行と、`main` での手動実行で走ります。`cache-read-only: false` で Gradle のキャッシュを書き込みます。ビルドするのは次のものです。
 
-Views は、ここではビルドしません。Views を必要とするのは `smoke` の Views シャードだけです。ここで温めると、残り4つのジョブが（ジョブレベルの `needs:` のため）使いもしない Views のコンパイルを待つことになります。Views シャード自身のビルドは、このジョブができる前と同じく温めないままです。
+- Compose、Views、1つ前のリリースの showcase APK
+- codegen の計装バリアント
+- resident server の APK
 
-`network`、`visual`、`codegen` は、意図してこの `needs:` から外しています。`codegen` はさらに Compose の AndroidTest（計装）バリアントを必要としますが、warm gradle cache (adb) はこれをビルドしません。ジョブレベルの `needs:` は、Gradle と無関係な AVD キャッシュのステップまで巻き込みます。ビルドが終わるまで、その軽いジョブ自身を丸ごと止めてしまいます。キャッシュヒットで得られる以上の待ち時間を強いることになるからです。
+`main` で書いたキャッシュのエントリは、デフォルトブランチのスコープに入ります。すべての PR とマージキューの ref は、そのスコープから復元できます。PR の ref で書いたエントリは、その ref のスコープにとどまります。そのため、このジョブは PR ごとではなく `main` で走らせます。
 
-同一ラン内で並行実行するジョブどうしは、保存前のキャッシュを `actions/cache` で共有できません。そのため warm gradle cache (adb) を先に走らせ、先ほどの5つが `needs: warm-gradle-cache` を宣言します。`cache-read-only` はどのジョブも明示的には渡さず、composite action 側の安全なデフォルト（`true`、読み取り専用）に任せています。`gradle/actions` が文書化している、マルチジョブでのキャッシュ共有パターンです。
-
-warm gradle cache (adb) が外れる、あるいは失敗しても、失うのは時間だけで、正しさは変わりません。そのため下流の各ジョブの `if:` は、`always()` ではなく `!cancelled()` を使います。`always()` では、`android-e2e.yml` 自身の `concurrency: cancel-in-progress` で打ち切られたはずの実行でも、ジョブが動き続けてしまうためです。
-
-`!cancelled()` は、warm gradle cache (adb) の成功に対する `needs` の暗黙の依存を、明示的な許容条件で吸収します。実行そのものが打ち切られた場合は、そこで止まります。このジョブは `E2E (android)` の `needs:` にも加えていません。
+このジョブを待つジョブはありません。ほかの各ジョブは、直近の毎晩のエントリを復元します。`cache-read-only` は composite action のデフォルトの `true` のままです。キャッシュが外れても失うのは時間だけで、正しさは変わりません。そのときはコールドでビルドします。
 
 #### Android のジョブ
 
-**smoke (adb, compose)** と **smoke (adb, views)** は、1 つのマトリックスジョブを 2 つに分けた並列のシャードで、それぞれ専用の AVD を使います。各シャードがビルドするのは自分の showcase APK だけです。Compose は全シナリオ（`make -C demos/showcase/android e2e-compose`）を実行します。Views は Stable タブのサブセット（`e2e-views`）を実行します。どちらも `--backend android` を使います。ローカルでは `make e2e` が両方を順に走らせます。実行時間は 2 つの合計ではなく、遅いほうのシャードで決まります。シナリオは、コアの id/tap/type/value のフローに、詳細画面へ進んでから戻る back ナビゲーションを加えたものです。
+**smoke** のシャードは、並列に走る 3 つのゲートのジョブで、それぞれ専用の AVD を使います。3 つのジョブは1つのステップ一覧を共有します。各ジョブがビルドするのは自分の showcase APK だけです。どれも `--backend android` で実行します。
+
+- `smoke (adb, compose 1/2)`（ジョブ ID は `smoke-compose-a`）：Compose のシナリオの前半を実行する。ターゲットは Android の showcase の Makefile の `e2e-compose-a`
+- `smoke (adb, compose 2/2)`（ジョブ ID は `smoke-compose-b`）：後半を `e2e-compose-b` で実行する
+- `smoke (adb, views)`（ジョブ ID は `smoke-views`）：Stable タブのサブセットを `e2e-views` で実行する
+
+ローカルでは `make e2e` が全体を順に走らせます。実行時間は合計ではなく、もっとも遅いシャードで決まります。シナリオは、コアの id/tap/type/value のフローに、詳細画面へ進んでから戻る back ナビゲーションを加えたものです。
 
 **golden (adb)** は、Compose の Stable カタログの golden 要素ツリーを実機でチェックします（BE-0006 / BE-0208 ユニット 4）。コマンドは `make -C demos/showcase/android e2e-golden` です。続いて resident チャネルを切って再実行します（BE-0245）。コマンドは `make -C demos/showcase/android e2e-fallback` です。両方の読み取り経路が一致することを確かめます。
 
 **network (adb)** は、BE-0283 のネットワークキャプチャの検証です。`request` ステップが、実際のエミュレータ通信を観測します。通信は、BajutsuAndroid のインターセプタが `adb reverse` の collector ブリッジ越しに報告します。
 
-**conformance (adb)** は、ドライバ conformance スイート（BE-0114）を実 adb バックエンドに対して実行します。`ios-e2e.yml` の `conformance (xcuitest)` の Android 版です。このジョブは、API レベルごとに3つのエミュレーターで動かします（BE-0537）。レベルは34、33、32です。直接のツリー読み取りが、書き出し処理のすべての分岐へ届きます。他のジョブは34のままです。
+**conformance (adb)** は、ドライバ conformance スイート（BE-0114）を実 adb バックエンドに対して実行します。`ios-e2e.yml` の `conformance (xcuitest)` の Android 版です。ゲートのジョブは API レベル 34 だけで動かします。シグナル側の `conformance-older-api` ジョブが、同じスイートをレベル 33 と 32 で動かします（BE-0537）。こうして直接のツリー読み取りが、書き出し処理のすべての分岐へ届きます。`conformance-older-api` は毎晩走ります。adb ドライバ、resident server、スイート自体を編集した PR でも走ります。他のジョブはレベル 34 のままです。
 
 **fault-injection (adb)** は、ディスプレイをスリープさせます（BE-0305）。コマンドは `make -C demos/showcase/android e2e-fault-injection` です。実際の読み取り元が、本当に空の要素ツリーを返す状態になります。このジョブは 2 つを検証します。
 
 - `CoordinateTreeDriver` の transient-empty リトライが、実際の条件を乗り越えること。高速スイートのテストでは、この条件を組み立てるしかありません
 - リトライ予算を超えて空が続いた場合に、明確に失敗すること
 
-**visual (adb)** はピクセルの Visual Regression Testing（VRT）を実行します（後述）。**pool (adb)** は、このレーンで唯一エミュレータを 2 台使うジョブです（BE-0298。後述）。**uiautomator (codegen)** は codegen の出力経路です（後述）。
+**visual (adb)** はピクセルの Visual Regression Testing（VRT）を実行します（後述）。このジョブと続くジョブは、シグナルの workflow で走ります。**pool (adb)** は、このレーンで唯一エミュレータを 2 台使うジョブです（BE-0298。後述）。**uiautomator (codegen)** は codegen の出力経路です（後述）。
 
 **pool (adb)** は、キャッシュした AVD の 2 台目のインスタンスを `-read-only` で起動します。起動は、emulator-runner アクション自身のステップの内側から行います（`scripts/android_pool_e2e.sh`）。スクリプトが必要なのは、このアクションにエミュレータを 2 台使うモードがないからです。アクションが起動するエミュレータは、そのステップのあいだしか生きていません。
 
@@ -334,14 +366,14 @@ sheet/cover のフロー（`components`、`modals`）も、このレーンに限
 
 #### Android のマージゲート
 
-決定論的で実行環境に依存しない次のジョブを、常に結果を報告する集約ジョブ `E2E (android)`（必須チェック、BE-0279）に集約します。
+ゲートの workflow `android-e2e.yml` は、決定論的で実行環境に依存しない 6 つのジョブを持ちます。そのジョブを、常に結果を報告する集約ジョブ `E2E (android)`（必須チェック、BE-0279）に集約します。
 
-- `smoke (adb, compose)` と `smoke (adb, views)`（1 つの `smoke` ジョブの 2 シャード）
-- `conformance (adb)`
+- `smoke (adb, compose 1/2)`、`smoke (adb, compose 2/2)`、`smoke (adb, views)`
+- `conformance (adb, api 34)`
 - `network (adb)`
 - `fault-injection (adb)`
 
-`golden (adb)`、`visual (adb)`、`uiautomator (codegen)`、`pool (adb)` は、その `needs:` から意図的に外し、参考シグナルにとどめます。理由は次の 3 点です。
+シグナルの workflow `android-e2e-signals.yml` は、残りを持ちます。`golden (adb)`、`visual (adb)`、`uiautomator (codegen)`、`pool (adb)` もそこに含まれ、参考シグナルにとどまります。理由は次の 3 点です。
 
 | 対象 | 参考シグナルにとどめる理由 |
 |---|---|
@@ -889,6 +921,10 @@ CoreSimulator、macOS の unified log を読みます。`collect-android-diagnos
 python3 scripts/ci_telemetry.py fetch --workflow ios-e2e.yml --limit 30 --out tmp/ci-telemetry
 ```
 
+iOS のレーンは 2 つの workflow にまたがります。シグナルジョブも読むには、シグナルの workflow も取得します。
+書き込み先は `tmp/ci-telemetry/signals` のような専用のディレクトリにします。以降の手順は、渡された
+ディレクトリの下にあるすべての `records.jsonl` を読みます。
+
 コマンドは `N job record(s) → tmp/ci-telemetry/records.jsonl` と出力します。計測記録の artifact
 を持たないジョブにも API だけから記録を作るので、早い段階で止まったジョブも件数に残ります。
 キャンセルされたジョブは除きます。E2E のワークフローは新しい push が来ると古い実行をキャンセル
@@ -938,21 +974,28 @@ uv run bajutsu flakiness --history tmp/ci-telemetry/manifests
 | stock | 同じ再起動を経て、すべてのサービスが動いている状態 |
 
 手順は 3 段階です。最初に、`main` で各群を 10 回ずつ実行します。2 つの群は同じ時間帯で交互に走らせます。
-最初の実行の時刻を控えておきます。報告はその時刻より古い実行を数えません。
+最初の実行の時刻を控えておきます。報告はその時刻より古い実行を数えません。`run` ジョブは `ios-e2e.yml` に、
+`actuation` ジョブは `ios-e2e-signals.yml` にあります。そのため各群で、同じ入力で両方の workflow を起動します。
 
 ```bash
-gh workflow run ios-e2e.yml --ref main -f lanes=measure -f simulator-services=reduced
+for wf in ios-e2e.yml ios-e2e-signals.yml; do
+  gh workflow run "$wf" --ref main -f lanes=measure -f simulator-services=reduced
+done
 ```
 
 ```bash
-gh workflow run ios-e2e.yml --ref main -f lanes=measure -f simulator-services=stock
+for wf in ios-e2e.yml ios-e2e-signals.yml; do
+  gh workflow run "$wf" --ref main -f lanes=measure -f simulator-services=stock
+done
 ```
 
-次に、20 回の実行がすべて終わってから結果を取得します。`--event` を付けると、同じワークフローの
-pull request の実行が一覧から外れます。
+次に、すべての実行が終わってから、両方の workflow の結果を取得します。`--event` を付けると、
+pull request の実行が一覧から外れます。以降の手順は、`tmp/be-0517` の下にあるすべての
+`records.jsonl` を読みます。
 
 ```bash
-python3 scripts/ci_telemetry.py fetch --workflow ios-e2e.yml --event workflow_dispatch --limit 30 --out tmp/be-0517
+python3 scripts/ci_telemetry.py fetch --workflow ios-e2e.yml --event workflow_dispatch --limit 30 --out tmp/be-0517/gate
+python3 scripts/ci_telemetry.py fetch --workflow ios-e2e-signals.yml --event workflow_dispatch --limit 30 --out tmp/be-0517/signals
 ```
 
 最後に、基準を当てはめます。
@@ -990,14 +1033,19 @@ python3 scripts/ci_telemetry.py adoption tmp/be-0517 --since 2026-12-01T00:00:00
 一覧が落ちたとわかります。どのスイートもデフォルトの再インストール方式で起動するので、開始時にはデバイスを
 erase しません。ただし、クラッシュ後の再試行は erase を強制することがあり、復旧がデバイスを差し替える場合もあります。
 
-手順は 2 段階です。最初に、`main` で各群を 5 回ずつ、同じ時間帯で交互に実行します。
+手順は 2 段階です。最初に、`main` で各群を 5 回ずつ、同じ時間帯で交互に実行します。`golden` と
+`network` は `ios-e2e-signals.yml` にあるので、各群で両方の workflow を起動します。
 
 ```bash
-gh workflow run ios-e2e.yml --ref main -f lanes=extend -f simulator-services=reduced
+for wf in ios-e2e.yml ios-e2e-signals.yml; do
+  gh workflow run "$wf" --ref main -f lanes=extend -f simulator-services=reduced
+done
 ```
 
 ```bash
-gh workflow run ios-e2e.yml --ref main -f lanes=extend -f simulator-services=stock
+for wf in ios-e2e.yml ios-e2e-signals.yml; do
+  gh workflow run "$wf" --ref main -f lanes=extend -f simulator-services=stock
+done
 ```
 
 次に、前節と同じ手順で結果を取得してから、レーンごとに判定します。

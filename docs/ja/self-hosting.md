@@ -1659,11 +1659,14 @@ Linux の web ワーカーに渡って失敗しかねません。その失敗は
   加えません。ターゲットを `fake` ドライバで動かすリクエストも加えません。このドライバはデバイスを操作しない
   からです（[BE-0468](../../roadmaps/BE-0468-runson-family-and-any-of/BE-0468-runson-family-and-any-of-ja.md)）。
 - **fan-out のジョブは、実行場所を要求しません。** `POST /api/run-set` のジョブは、ターゲットの
-  `platform:<p>`、`job:run-intent`、シナリオのルートの `cap:` と `setting:` のトークン（後述）を必要とします。
+  `platform:<p>`、`job:run-intent` と、後述するルートのトークンを必要とします。ルートのトークンは
+  `route:<route>`、`cap:`、`setting:` で、`kind: any` のターゲットでは `routeset:` トークン 1 つになります。
   iOS のジョブは、上のファミリーのトークンと、実行する種類ごとに 1 つの `kind:<kind>` トークンも必要とします。
   `host:`、`environment:`、`machine:` のトークンは必要としません。そのプラットフォームを扱い、これらの
   トークンを広告するワーカーなら、ローカルでも Device Farm でもリースできます。Device Farm のワーカーは
-  ファミリーのトークンを広告しないので、`runsOn.ios.family` を指定したターゲットは Device Farm へ振り分けられません。`environment:` トークンを広告するワーカーは、通常はその
+  ファミリーのトークンを広告しないので、`runsOn.ios.family` を指定したターゲットは Device Farm へ振り分けられません。Android について
+  広告するルートは `route:android-device` で、エミュレーターのルートは広告しません。そのため Android の
+  ターゲットを Device Farm で動かすには、`kind: device` か `any` が必要です。`environment:` トークンを広告するワーカーは、通常はその
   トークンを必要とするジョブだけをリースします。fan-out のジョブは環境を指定しないので、この規則の例外です
   （[BE-0484](../../roadmaps/BE-0484-job-group-lease/BE-0484-job-group-lease-ja.md)）。
 - **ペアリング済みの実機は、接続中として読まれます。** `devicectl` は、ペアリング済みの実機を、差さって
@@ -1672,11 +1675,11 @@ Linux の web ワーカーに渡って失敗しかねません。その失敗は
   実機のファミリーも広告し続けます。そこへ振り分けられたジョブは、キューに残るのではなく、実行がデバイスを
   操作する時点で失敗します。
 - **run のジョブは、ルート上でステップと設定が必要とするものも要求します（[BE-0467](../../roadmaps/BE-0467-environment-specific-settings/BE-0467-environment-specific-settings-ja.md)）。**
-  各ターゲットは環境ルートに解決されます。ルートは `ios-simulator`、`ios-device`、`ios-live`（WebDriver の
-  エンドポイント）、`android-emulator`、`android-device`、`web` のいずれかです。3 つの iOS ルートは対応する
+  各ターゲットは環境ルートに解決されます。ルートは `ios-simulator`、`ios-managed-simulator`（Device Farm の managed Simulator）、
+  `ios-device`、`ios-live`（WebDriver のエンドポイント）、`android-emulator`、`android-device`、`web` のいずれかです。iOS のルートは対応する
   設定が異なるので、プラットフォームだけでは区別できません。Android のターゲットのルートは
   `runsOn.android.kind` で決まります（[BE-0518](../../roadmaps/BE-0518-android-routes-and-kind-any/BE-0518-android-routes-and-kind-any-ja.md)）。ジョブは次の 3 種類のトークンを必要とします。
-  - `route:<route>`：iOS と Android のターゲットごとに 1 つ。シナリオが capability も設定も必要としない
+  - `route:<route>`：iOS と Android のターゲットごとに 1 つ。ただし managed Simulator のターゲットには付きません。シナリオが capability も設定も必要としない
     場合も付きます。そのため、`kind: device` の Android ターゲットのジョブは、ワーカーがエミュレーターしか
     持たない間はキューに残ります。fake ドライバのジョブはデバイスを動かさないので、ルートのトークンを必要と
     しません。
@@ -1722,8 +1725,9 @@ Linux の web ワーカーに渡って失敗しかねません。その失敗は
   拒否するのは、次の 3 つがすべて成り立つ場合です。
   - 稼働中のワーカーが、すでにジョブのルートを動かしています。
   - ジョブが必要とするトークンをすべて広告する、稼働中のワーカーがいません。
-  - ジョブを扱える稼働中のワーカーが 1 台もいません。この項目より前のワーカーはほかのトークンで照合されるので、
-    そうしたワーカーがジョブを扱える間は、混在した構成でもジョブを受け付けます。
+  - ジョブを扱える稼働中のワーカーが 1 台もいません。BE-0467 より前のワーカーはほかのトークンで照合されるので、
+    そうしたワーカーがジョブを扱える間は、混在した構成でもジョブを受け付けます。`route:` の要求は外さないので、
+    これが当てはまるのは、`route:` を必要としないジョブだけです。該当するのは、`web` のジョブ、fake ドライバのジョブ、サーバーがシナリオを読めないジョブです。
 
   このとき `POST /api/run` は `400` を返します。エラーには、
   不足しているトークンと、それを必要とするステップや設定が並びます。`POST /api/run-set` も、各ジョブを
@@ -1749,7 +1753,7 @@ Linux の web ワーカーに渡って失敗しかねません。その失敗は
   で削除します。Simulator 在庫と worker 能力ファイルが、上書きの用途をすでに担っているからです。上書きは、
   マシンにないランタイムを広告できてしまう点でも問題です。どちらも、予約済みの接頭辞を含められません。
   予約済みの接頭辞は `environment:`、`host:`、`machine:`、`device:`、`cap:`、`setting:`、`job:`、`platform:`、
-  `kind:`、`command-execution:`、`named-execution:`、`named-command:` です。ワーカーがいずれも自分で埋めるからです。ワーカーは起動時に、そのトークンを
+  `kind:`、`route:`、`runner:`、`build:`、`command-execution:`、`named-execution:`、`named-command:` です。ワーカーがいずれも自分で埋めるからです。ワーカーは起動時に、そのトークンを
   拒否します。そのため上書きによって、ワーカーの `commandExecution` ブロックが拒む config の出所を名乗ることはできません。
 - **config のコマンドを持つジョブの振り分け。** config が `hooks.*` のコマンドラインを
   宣言するジョブは、`command-execution:<source>` を要求します。出所は `uploaded`、`remote`、`operator`
@@ -1778,7 +1782,7 @@ Linux の web ワーカーに渡って失敗しかねません。その失敗は
 > 置き換えられないため、リースした `run` がすべて失敗します。
 >
 > BE-0467 は逆の向きです。それより前のビルドのワーカーは `cap:` や `setting:` のトークンを広告しません。
-> コントロールプレーンはそのワーカーをほかのトークンだけで照合するので、更新によってキューが止まることは
+> コントロールプレーンはそのワーカーをほかのトークンだけで照合するので、この更新でキューが止まることは
 > ありません。lease は、そうしたジョブの provenance に `workerRouting: unchecked` を記録し、この記録は run の
 > `manifest.json` に届きます。ローカルの serve のように閲覧時に描画するレポートは、その記録を *notices* に
 > 載せます。run の時点で焼き込んだレポートには載りません。古いワーカーは、記録が届く前にレポートを焼き込む
@@ -1789,6 +1793,12 @@ Linux の web ワーカーに渡って失敗しかねません。その失敗は
 > `platform:` のトークンも広告しません。どちらの場合も、fan-out のジョブはキューに残り、`bajutsu_unroutable_jobs`
 > に数えられます。`--capabilities platform:…` や `kind:…` を付けたワーカーは、以前は起動できましたが、今は
 > 起動を拒否します。この 2 つの接頭辞はワーカー自身が埋めるので、トークンを取り除いてください。
+>
+> BE-0518 では、サーバーとすべてのワーカーを同時に更新する必要があります。先にキューを空にしてください。
+> iOS と Android のジョブはすべて `route:<route>` を必要とするようになり、その変更より前のビルドのワーカーは
+> このトークンを広告しません。例外は managed Simulator のジョブだけです。更新後のサーバーは、起動時に、`cap:android:` か `setting:android:` の
+> トークンを待ち続けるキュー内のジョブを失敗させます。Android のターゲットの既定は
+> `runsOn.android.kind: emulator` になったので、実機を操作するターゲットには `kind: device` を追加してください。
 
 ### lease broker からのデバイスの借用（BE-0511）
 

@@ -255,7 +255,7 @@ runner は各シナリオを actuator の能力と照合します（`bajutsu/com
 | `maxJobConcurrency` | worker が同時に実行できる job の数で、正の整数です。省くと 1 になります。`local` と `leased` の worker は 1 しか受け付けません。 |
 | `maxTargetsPerJob` | 1 つのシナリオが宣言できる target の数で、正の整数です。すべてのドライバとデバイスグループをまたいで数えるので、Simulator の target とブラウザの target は合わせて 2 です。省くと上限なしになります。 |
 | `drivers` | worker が提供するドライバを `xcuitest`、`adb`、`playwright`、`fake` から選んで並べます。リストにないドライバは使えません。 |
-| `realDevices` | `xcuitest` を提供する `local` と `leased` の worker が、実機の iPhone も動かすかどうかです。Simulator だけを貸す broker では `false` にします。`true` なら、serve は実機のジョブもその worker に振り分けます。省くと `true` とみなします。そうした worker は、これまでも実機のジョブを受けていたからです。Simulator だけの Mac を実機のジョブから外すには `false` にします（[能力に基づく振り分け](self-hosting.md#能力に基づくキューの振り分けbe-0166)、BE-0467）。 |
+| `realDevices` | `xcuitest` を提供する `local` と `leased` の worker が、実機の iPhone も動かすかどうかです。Simulator だけを貸す broker では `false` にします。`true` なら、serve は、`devicectl` が実機の iPhone か iPad を見つけている間、実機のジョブもその worker に振り分けます（[BE-0518](../../roadmaps/BE-0518-android-routes-and-kind-any/BE-0518-android-routes-and-kind-any-ja.md)）。省くと `true` とみなします。そうした worker は、これまでも実機のジョブを受けていたからです。Simulator だけの Mac を実機のジョブから外すには `false` にします（[能力に基づく振り分け](self-hosting.md#能力に基づくキューの振り分けbe-0166)、BE-0467）。 |
 | `androidKinds` | `adb` を提供する worker が受け持つ Android デバイスの種類です。`emulator`、`device`、またはその両方を指定します。省くと両方を受け持ちます。worker は、許可された種類のデバイスを adb が一覧に挙げている間だけ、Android のルートを広告します（[BE-0518](../../roadmaps/BE-0518-android-routes-and-kind-any/BE-0518-android-routes-and-kind-any-ja.md)）。 |
 | `kinds` | `environment: devicefarm` の worker が受け持つ iOS デバイスの種類です。`device`、`simulator`、またはその両方を指定します。この environment でだけ使え、ほかでは拒否します。省くと `[device]` とみなすので、worker が Simulator の fan-out をリースするのは `simulator` を挙げたときだけです（[AWS Device Farm で実行する](devicefarm.md#ios-simulator-のターゲット)、BE-0557）。 |
 | `build` | target の `subject.build` を実行してアプリをビルドできるプラットフォームを、`ios` と `android` から選んで並べます。省くと両方とみなします。このキーができる前から、worker はどのアプリもビルドしていたからです。`[]` にすると何もビルドしません。run がビルドを必要とするとき（`subject.path` のアプリが存在しないとき、または `--rebuild` を指定したとき）にリストが target のプラットフォームを含まなければ、`run` はツールチェーンのないマシンでビルドを始めずに、プラットフォーム名を示して終了コード 2 で終わります。worker は、リストにあり自身が動かすプラットフォームごとに `build:<platform>` を広告し、serve は強制ビルドのジョブをその worker に振り分けます（[能力に基づく振り分け](self-hosting.md#能力に基づくキューの振り分けbe-0166)）。 |
@@ -370,6 +370,8 @@ worker 能力ファイル自体は、ルーティング用のトークンを宣�
 Simulator の在庫に iPhone か iPad があれば `kind:simulator` を広告します。
 iPhone か iPad が接続されている間は `kind:device` を広告します。
 `realDevices: false` を設定すると、`kind:device` を広告しません。
+ルートのトークン（`route:ios-device`、`route:android-emulator`、`route:android-device`）も、デバイスの状態に従います（[BE-0518](../../roadmaps/BE-0518-android-routes-and-kind-any/BE-0518-android-routes-and-kind-any-ja.md)）。
+ローカルの worker は、リースの前に adb と `devicectl` を読み取り、`androidKinds` と `realDevices` が許す範囲で広告します。
 
 worker の `--capabilities` フラグと `$BAJUTSU_WORKER_CAPABILITIES` は非推奨です。
 どちらも今回のリリースでは、1 回だけの通知とともに引き続き効きます。
@@ -426,6 +428,20 @@ frame 中心の座標に解決することはありません。
     そのためドライバは対象の名前付きの子孫を調べます。到達できるものが**ちょうど 1 つ**なら、そこへタップして `substitution: soleHittableDescendant` を記録します。
     0 個または複数なら、どれかを選ばずに失敗し、候補を名指します
     （[selectors](selectors.md#elementnottappable-解決はしたが到達できない対象)）。
+- **落とされたタッチ**（[BE-0462](../../roadmaps/BE-0462-ios-dropped-touch-retry/BE-0462-ios-dropped-touch-retry-ja.md)）。
+  iOS Simulator は、合成されたタッチをまれに破棄します。XCUITest はその場合も配送済みと報告します。
+  そこで Simulator を使うすべての実行で、環境は runner と並行して Simulator のログを読み続けます。
+  ドライバはタッチごとの判定をログから得ます。設定は要りません。
+  - `delivered`: 破棄はありません。ステップを続けます。
+  - `dropped`: `backboardd` が、タッチのイベントを読み飛ばしたと記録しています。
+    タップ（長押し、システムアラートのボタンを含む）は、最大 2 回まで送り直します。
+    3 回目も落ちた場合、ステップは `TouchNotDelivered` で失敗します。
+    swipe、scroll、pinch、rotate、ピッカーの調整は、すぐに失敗します。移動の一部がアプリに届いた可能性があるためです。
+    ダブルタップもすぐに失敗します。2 回のタップのうち 1 回が、すでにアプリに届いた可能性があるためです。
+  - `unverified`: 30 秒以内にログから答えを得られませんでした。ステップを続け、記録にその旨を残します。
+
+  runner の起動マーカーがログに現れない場合と、ログの読み取りが実行中に終了した場合は、原因を示して実行が失敗します。
+  実機は検査の対象外です。
 - `wait_for`: runner のネイティブな条件待機を使います。
 - `pinch` / `rotate`: runner がネイティブに実行する 2 本指の multi-touch ジェスチャです。
 - `select` / `copy` / `paste`: ステップが指すフィールドで編集メニューを出し、その「Select All」「Copy」「Paste」をドライバがタップします（[BE-0493](../../roadmaps/BE-0493-ios-edit-menu-text-selection/BE-0493-ios-edit-menu-text-selection-ja.md)）。

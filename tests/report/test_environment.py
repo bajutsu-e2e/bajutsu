@@ -8,6 +8,7 @@ from bajutsu.common.drivers.actuation import Actuation
 from bajutsu.common.orchestrator import (
     AlertEvent,
     IgnoredSetting,
+    InjectedContext,
     RunResult,
     SkippedCapture,
     StepOutcome,
@@ -330,6 +331,19 @@ def test_html_environment_no_sim_with_ignored_settings_omits_muted_message() -> 
     r.device = r.device_name = r.device_runtime = r.backend = ""
     r.ignored_settings = [IgnoredSetting(target="site", key="launchEnv", reason="x")]
     assert "no environment details captured" not in html_report("run1", [r])
+
+
+def test_html_environment_lists_injected_sign_in_state() -> None:
+    # BE-0529: cookie names and whether a storage-state file seeded the context, never a value.
+    r = _passing()
+    r.device = r.device_name = r.device_runtime = r.backend = ""
+    r.injected_contexts = [InjectedContext(target="site", cookies=["session"], storage_state=True)]
+    out = html_report("run1", [r])
+    assert "injected sign-in state" in out
+    assert "cookies: session" in out
+    assert "storage-state file" in out
+    assert "no environment details captured" not in out
+    assert "injected sign-in state" not in html_report("run1", [_passing()])
 
 
 def test_html_shows_device_notes_beside_the_red_step() -> None:

@@ -99,7 +99,7 @@ targets:
 | グループ | iOS | Android | Web |
 |---|---|---|---|
 | `subject` | `id`、`path`、`build`、`sourceRoot`、`reinstall`、`launch.env`、`launch.args`、`launch.deeplink`、`startWhen`、`idNamespaces` | `id`、`path`、`build`、`sourceRoot`、`reinstall`、`launch.env`、`launch.deeplink`、`grantPermissions`、`startWhen`、`idNamespaces` | `url`、`launch.env`、`startWhen`、`idNamespaces` |
-| `runsOn` | `ios.model`、`ios.os`、`ios.kind`、`ios.family`、`ios.locale`、`ios.seedPhotos` | `android.avd`、`android.apiLevel`、`android.locale`、`android.seedPhotos` | `browser.kind`、`browser.version`、`browser.emulate`、`browser.viewport`、`browser.deviceScaleFactor` |
+| `runsOn` | `ios.model`、`ios.os`、`ios.kind`、`ios.family`、`ios.locale`、`ios.seedPhotos` | `android.avd`、`android.apiLevel`、`android.kind`、`android.locale`、`android.seedPhotos` | `browser.kind`、`browser.version`、`browser.emulate`、`browser.viewport`、`browser.deviceScaleFactor` |
 | `driver` | `runner.testRunner`、`runner.build`、`runner.hostAddress` | `runner.apkDir`、`nativeZ`、`residentRecovery.readRetries`、`residentRecovery.restart` | `headless`、`idAttributes` |
 
 `runsOn` は、どのプラットフォームでも `ignoredSettings` も受け付けます。このキーは宛先を表しません。ターゲットの環境が適用できない設定を列挙します（[後述](#環境ごとの設定runsonignoredsettingsbe-0467)）。
@@ -321,8 +321,8 @@ targets:
 
 | プラットフォーム | 条件 |
 |---|---|
-| iOS | `ios.model`、`ios.os`、`ios.family` と、`ios.kind` に書いたリスト |
-| Android | `android.avd`、`android.apiLevel` |
+| iOS | `ios.model`、`ios.os`、`ios.family` と、`ios.kind` に書いたリストか `any` |
+| Android | `android.avd`、`android.apiLevel` と、`android.kind` に書いたリストか `any` |
 | Web | `browser.version` と、`browser.kind` に書いたリスト |
 
 `model` と `avd` に書いたリストも条件になります。バージョンの範囲は npm の [node-semver の範囲の文法](https://github.com/npm/node-semver#ranges)で書きます（`">=17 <19"` など）。形が誤った範囲は、ローダが拒否します。YAML は `18.10` を `18.1` として読むので、小数のバージョンは引用符で囲みます。
@@ -445,9 +445,32 @@ Cookie には `name`、`value`、`domain`、`path`、`secure`、`httpOnly`、`sa
 
 値には `${secrets.<name>}` や `${hooks.<name>.<key>}` を書けます。ランナーは、フックのコマンドが終わった後、ブラウザを起動する前に値を置き換えます。記録されるシナリオには、トークンがそのまま残ります。ランナーが値を用意していないトークンは、最初のステップの前にシナリオを失敗させます。
 
-`storageState` のパスは文字列そのままで、`${...}` のトークンは書けません。相対パスは、設定ファイルのあるディレクトリを基準に解決します。解決したファイルは、そのディレクトリの内側になければなりません。コンテキストのリセットとブラウザの再起動でも、同じブロックを再び適用します。
+`storageState` に直接書いた相対パスは、設定ファイルのあるディレクトリを基準に解決します。解決したファイルは、そのディレクトリの内側になければなりません。コンテキストのリセットとブラウザの再起動でも、同じブロックを再び適用します。
+
+ステートファイルは、コマンドに生成させることもできます。コマンドは、`BAJUTSU_SCRATCH_DIR` が指すディレクトリにファイルを書き、出力ファイルを通じてパスを返します。
+
+```yaml
+subject:
+  url: http://127.0.0.1:8787/
+  context:
+    storageState: "${hooks.login.statePath}"
+hooks:
+  beforeRun:
+    - name: login
+      cmd: "./scripts/sign-in.sh"   # $BAJUTSU_SCRATCH_DIR/state.json と statePath=... を書く
+```
+
+`${hooks.*}` のトークンから組み立てたパスは、スクラッチディレクトリ（run のものか、シナリオのもの）の内側に解決されなければなりません。それ以外の結果になると、起動の前にシナリオが失敗します。パスには、ほかの種類のトークンを書けません。
+
+読み込み時には、デバイスに触れる前の段階で、シナリオへ最終的に適用するブロックの `${hooks.*}` トークンをすべて検査します。トークンは、シナリオが読める `beforeRun` か `beforeScenario` のエントリを指す必要があります。シナリオが上書きしたターゲット側のトークンは、検査の対象外です。`record`、`crawl`、`repl` は `beforeScenario` のエントリを実行しません。これらのコマンドで使うターゲットは、`beforeRun` のエントリを読みます。
 
 シナリオは `preconditions.subject.context` に同じブロックを書けます。Cookie は、ターゲットのものと `name`、`domain`、`path` で統合し、シナリオのエントリが優先されます。シナリオの `storageState` は、ターゲットのものを置き換えます。`context: null` と書くと、ターゲットのブロックを捨てます。web 以外のターゲットがブロックを宣言すると、読み込み時に失敗します。
+
+レポートには、シナリオがどの状態で始まったかが残ります。記録するのは、web ターゲットごとの Cookie 名と、ストレージステートファイルを読み込んだかどうかです。値は記録しません（[レポート](reporting.md)）。
+
+`context` の値が読むフックの出力は、`mask: true` を指定した場合と同じようにマスクします。一方、直書きした値はシナリオや設定の本文として run のエビデンスに写ります。認証情報は `${...}` のトークンで書いてください。
+
+リクエストヘッダーは、次の専用グループに書きます。
 
 #### Web のリクエストヘッダー
 
@@ -888,7 +911,10 @@ hook がアプリを判定することはありません。hook の失敗が run
 |---|---|
 | `BAJUTSU_RUN_ID`、`BAJUTSU_RUN_DIR`、`BAJUTSU_TARGET` | どのコマンドでも、すべてのエントリ（`sandbox` では run ディレクトリをマウントしないので `BAJUTSU_RUN_DIR` は未設定です） |
 | `BAJUTSU_SCENARIO`、`BAJUTSU_SCENARIO_FILE`、`BAJUTSU_WORKER` | `beforeScenario` と `afterScenario` |
+| `BAJUTSU_SCRATCH_DIR` | すべてのエントリ（`beforeRun` と `afterRun` には run のスクラッチディレクトリ、`beforeScenario` と `afterScenario` にはシナリオのもの） |
 | `BAJUTSU_VERDICT`（`success` か `failure`） | `afterRun` と `afterScenario` |
+
+スクラッチディレクトリは、生成した認証情報を置く場所です。システムの一時ディレクトリの下にあり、スイートと run ディレクトリのどちらにも含まれません。シナリオのディレクトリは 1 つのシナリオの間だけ存在します。run のディレクトリは、`beforeRun` の前から `afterRun` の後まで存在します。Bajutsu はどちらも削除します。強制終了した run が残したディレクトリは、後の run が削除します。
 
 `BAJUTSU_WORKER` は `run --workers` でのワーカー番号です。シナリオの hooks は、そのシナリオを実行する
 ワーカーの中で動きます。並列に走るシナリオは hooks も並列に実行します。共有状態に触れるスクリプトは、
@@ -940,6 +966,8 @@ hooks:
   worker 上のブラウザやアプリは `127.0.0.1:<port>` でサーバに到達します。
 - **ファイル**：worker が用意した config のディレクトリを読み取り専用でマウントします。出力ファイルを
   置くディレクトリは書き込み可能でマウントし、`BAJUTSU_OUTPUT` をコンテナ内のパスへ書き換えます。
+  スクラッチディレクトリも書き込み可能でマウントし、`BAJUTSU_SCRATCH_DIR` はコンテナ内のパスを指します。
+  そのパス配下の `storageState` は、コンテナの外のファイルへ読み替えます。
   run ディレクトリはマウントしないので、`BAJUTSU_RUN_DIR` はそこでは未設定のままです。
 
 hooks が `sandbox` モードに当たるターゲットは、このブロックを必要とします。ブロックがなければ、デバイスを
@@ -1125,7 +1153,7 @@ Bajutsu は、足されたコマンドをデバイスを扱う前に、直接書
 
 ### 環境ごとの設定（`runsOn.ignoredSettings`、BE-0467）
 
-最初のステップより前にデバイスへ届く設定には、環境によって適用できないものもあります。iOS Simulator は `simctl erase` でデバイスを消去しますが、実機の iPhone や WebDriver のエンドポイントではこのコマンドを実行できません。ブラウザにはアプリの起動がないので、`subject.launch.env` を渡す先もありません。各設定の扱いは、環境のルート（iOS Simulator、iOS 実機、ライブ WebDriver、Android、Web）ごとに 1 つある表で決まります。
+最初のステップより前にデバイスへ届く設定には、環境によって適用できないものもあります。iOS Simulator は `simctl erase` でデバイスを消去しますが、実機の iPhone や WebDriver のエンドポイントではこのコマンドを実行できません。ブラウザにはアプリの起動がないので、`subject.launch.env` を渡す先もありません。各設定の扱いは、環境のルートごとに 1 つある表で決まります。iOS のルートは、Simulator、Device Farm の managed Simulator、実機、ライブ WebDriver です。ほかに Android エミュレーター、Android 実機、Web のルートがあります。2 つの Android の表は、現状では同じ値を持ちます。
 
 | サポート | 意味 | 実行時の動作 |
 |---|---|---|
@@ -1157,7 +1185,7 @@ targets:
         erase: "A real device keeps app data; this lane accepts state from earlier runs"
 ```
 
-無視を宣言した設定は適用されません。run のレポートには、その設定がターゲット名と理由とともに載ります。`manifest.json` では各シナリオの `ignored_settings` に、HTML レポートでは Environment パネルの「ignored settings」表に載ります。JUnit では testcase の `bajutsu.ignoredSettings` プロパティに、CTRF ではテストの `extra` の `ignoredSettings` に入ります（[レポート](reporting.md)）。どれも判定の横に添える情報で、判定には影響しません。起動時にも、その設定を示す警告がログに出ます。`record` や `crawl` のようにレポートを書かない lease では、この警告で無視された設定を確認できます。この宣言は config の読み込み時に検証され、未知のキーや空の理由はエラーになります。無視する設定は 1 つの環境に属するものなので、`defaults.platforms.<platform>.runsOn` には書けません。ターゲットのルートがサポートまたは保証している設定を宣言すると、run の preflight で失敗します。ルートがその設定へ対応したとき、古くなった宣言が退行を隠すのを防ぐためです。シナリオ側では設定の無視を宣言できません。シナリオは、どの環境でも同じテストの定義であり続けます。
+無視を宣言した設定は適用されません。run のレポートには、その設定がターゲット名と理由とともに載ります。`manifest.json` では各シナリオの `ignored_settings` に、HTML レポートでは Environment パネルの「ignored settings」表に載ります。JUnit では testcase の `bajutsu.ignoredSettings` プロパティに、CTRF ではテストの `extra` の `ignoredSettings` に入ります（[レポート](reporting.md)）。どれも判定の横に添える情報で、判定には影響しません。起動時にも、その設定を示す警告がログに出ます。`record` や `crawl` のようにレポートを書かない lease では、この警告で無視された設定を確認できます。この宣言は config の読み込み時に検証され、未知のキーや空の理由はエラーになります。無視する設定は 1 つの環境に属するものなので、`defaults.platforms.<platform>.runsOn` には書けません。古くなった宣言は、run の preflight で失敗します。ルートがその設定へ対応したとき、古い宣言が退行を隠すのを防ぐためです。宣言が古いと判定するのは、ターゲットの kind の集合に含まれるすべての kind が、その設定をサポートまたは保証している場合です。たとえば `kind: [simulator, device]` で `erase` を無視するターゲットは、実機側で消去できないので、Simulator の run でもこの検査を通ります。kind を持たないルート（`web`、`ios-live`、managed Simulator）は、そのルート自身の表で判定します。シナリオ側では設定の無視を宣言できません。シナリオは、どの環境でも同じテストの定義であり続けます。
 
 同じ表は、デバイスを使う前のさらに 2 か所でも判定に使います。`--config` と `--target` を付けた
 `bajutsu lint` は、ステップのチェックと並べて設定のチェックを行い、デバイスを必要としません（[cli](cli.md#lint)）。

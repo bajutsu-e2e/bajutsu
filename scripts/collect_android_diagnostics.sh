@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Collect the emulator's own state at the end of an android-e2e.yml job (BE-0367 Layer 2).
+# Collect the emulator's own state at the end of an android-e2e.yml or android-e2e-signals.yml job (BE-0367 Layer 2).
 #
 # This must run from *inside* each job's `reactivecircus/android-emulator-runner` step. That step
 # boots the emulator, runs its `script:`, and kills it when the step ends, so an ordinary step placed

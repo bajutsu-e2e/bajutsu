@@ -2,14 +2,12 @@ import Foundation
 import HTTPTypes
 import OpenAPIRuntime
 
-/// The transitional `ServerTransport` that serves the generated handlers over the runner's existing
+/// The `ServerTransport` that serves the generated handlers over the runner's existing
 /// socket layer (Unit 4 of BE-0381).
 ///
-/// Both stacks share one port: `HTTPServer` still accepts connections, parses requests, and frames
-/// replies, while every route it dispatches is now a generated handler registered here. That is what
-/// keeps the migration a behavior-preserving port — the socket layer BE-0287, BE-0323, and BE-0362
-/// hardened is untouched, and the Python driver sees the wire contract it always did. Unit 5 deletes
-/// this type along with `HTTPServer` and `Router`, once the listener moves to the chosen framework.
+/// `HTTPServer` accepts connections, parses requests, and frames replies, while every route it
+/// dispatches is a generated handler registered here. The socket layer BE-0287, BE-0323, and BE-0362
+/// hardened is the production one: BE-0381 dropped the move to an HTTP framework (Unit 5).
 ///
 /// The module defines its own `HTTPRequest` and `HTTPResponse` (`HTTPServer.swift`), which shadow
 /// HTTPTypes' inside this file, so every generated-side use below is written `HTTPTypes.`-qualified.
@@ -88,7 +86,7 @@ final class LegacyBackedTransport: ServerTransport {
     ///
     /// Internal rather than `private` so `LegacyBackedTransportTests` can pin the declared priority
     /// below from a lower-QoS caller — the check BE-0362 asks for, since an inherited priority looks
-    /// identical on this stack and stops being identical once a NIO event loop is the caller.
+    /// identical while the caller declares the same one.
     func blocking(_ work: @escaping @Sendable () async -> HTTPResponse) -> HTTPResponse {
         let outcome = Outcome()
         let finished = DispatchSemaphore(value: 0)
@@ -97,8 +95,8 @@ final class LegacyBackedTransport: ServerTransport {
         // `connections` queue, which declares `.userInitiated` itself, so inheriting would look the
         // same — but the work inside this task is the generated decode of the request and the encode
         // of the reply (a screenshot's PNG included), which never touches `operations` and its `qos:`.
-        // From Unit 5 the caller is a NIO event-loop thread at the default QoS, where inheriting is a
-        // silent drop. `LegacyBackedTransportTests` pins it from a `.utility` caller for that reason.
+        // `LegacyBackedTransportTests` pins it from a `.utility` caller, so that a change of caller
+        // cannot silently drop the priority.
         Task(priority: .userInitiated) {
             outcome.response = await work()
             finished.signal()

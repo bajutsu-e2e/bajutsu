@@ -1,93 +1,48 @@
 # On-device Android e2e (Linux + KVM) — the third backend's lane, the Android twin of the iOS
 # `ios-e2e.yml` (macOS / XCUITest) and `web-e2e.yml` (Linux / Playwright). It boots an AVD under KVM on a
 # Linux runner and drives the showcase over `--backend android` (the adb driver, BE-0007), asserting
-# deterministic pass/fail. Like the iOS and web lanes, the work is split into per-concern jobs so a
-# red check names the capability that broke from the checks list alone, not one bundled pass/fail:
-#   - smoke (adb, compose|views): the functional heart, two parallel shards of one matrix job —
+# deterministic pass/fail. This file is the lane's gate tier (BE-0561): the jobs the required
+# `E2E (android)` check depends on. The non-gating jobs live in android-e2e-signals.yml. Like the iOS
+# and web lanes, the work is split into per-concern jobs so a red check names the capability that
+# broke from the checks list alone, not one bundled pass/fail:
+#   - smoke (adb, compose 1/2|compose 2/2|views): the functional heart, three parallel shard jobs —
 #     run the core scenarios through `bajutsu run`, against both
 #     Android UI toolkits (Compose over the full `E2E_SCENARIOS`, Views over the Stable-tab
 #     `E2E_VIEWS_SCENARIOS` subset; `components`/`modals` stay Compose-only for now), the sets
 #     defined in the Android Makefile. Each scenario's selectors list both id forms (BE-0221).
-#   - golden (adb): the BE-0006 element-tree golden over the resident channel, then re-run with the
-#     resident channel forced off (`e2e-fallback`, BAJUTSU_ADB_RESIDENT=0) so both the resident path
-#     (BE-0245) and the `uiautomator dump` fallback are exercised and proven to yield the same tree.
-#     `fallback` is a step in this job, not a fourth job — it is the same golden on the other read
-#     channel, so a separate job would rebuild the APK and reboot the AVD to assert the same tree.
-#   - visual (adb): the pixel VRT against the CI-recorded baseline. A pixel baseline is host-specific,
-#     so — like ios-e2e.yml's `visual` and web-e2e.yml's lanes — it is a non-gating signal.
 #   - network (adb): the BE-0283 network-capture assertion — a `request` observes real emulator
 #     traffic reported through BajutsuAndroid's interceptor over the `adb reverse` collector bridge.
 #   - conformance (adb): the BE-0114 driver conformance contract (tests/driver_conformance.py) run
 #     on-device against the adb driver (BE-0270) — the Android twin of ios-e2e.yml's `conformance
 #     (xcuitest)`. It proves the determinism-core invariants (an ambiguous selector fails, a
 #     zero-match fails, `capabilities()` matches behavior, condition-backed waits) hold on the real
-#     actuator, which smoke/golden/visual cannot cover (they drive unambiguous selectors only). Unlike
-#     the other jobs it runs pytest, not the run CLI, so it keeps the dev group.
+#     actuator, which smoke cannot cover (it drives unambiguous selectors only). Unlike the other
+#     jobs it runs pytest, not the run CLI, so it keeps the dev group.
 #   - fault-injection (adb): real fault injection for the read path (BE-0305). Every job above waits a
 #     screen ready before reading it, so none ever meets the degenerate accessibility tree
 #     `CoordinateTreeDriver`'s transient-empty retry exists for. This one puts the display to sleep, so
 #     the real read really is empty, and checks the retry rides over it instead of raising a false
 #     "element not found". Landed as a non-gating signal and promoted onto the gate once measured
 #     stable (BE-0305) — see the `E2E (android)` job below for the measurement.
-#   - pool (adb): the concurrent-device job (BE-0298) — the only one here that boots TWO emulators
-#     and runs `bajutsu run --workers 2` across them, then asserts the device pool's isolation claim
-#     (per-worker serial, per-worker `run_dir/<sid>` evidence dir) from what the run left on disk.
-#     Every other job boots one emulator, so none of them can observe it; the fast suite proves it
-#     only of the pool's own bookkeeping against fabricated udids. Uniquely keyed on
-#     `changes.outputs.pool`, and non-gating: two emulators on this host is the lane's most
-#     resource-sensitive work, so it lands as a signal first like `codegen` — the path
-#     `fault-injection` has since walked to the end.
-#   - uiautomator (codegen) (adb): the codegen output path (BE-0294) — generate a native UI Automator
-#     (Kotlin) test from a scenario and run it with Gradle's connectedAndroidTest, no bajutsu / adb
-#     driver / AI at test time. The Android twin of ios-e2e.yml's `codegen (xcuitest)`; a non-gating
-#     signal first (the signal-then-required precedent of BE-0282), promoted to the gate once stable.
-#   - warm gradle cache (adb): builds the Compose + resident UI Automator server APKs that `smoke`,
-#     `golden`, `conformance`, `fault-injection`, and `pool` all build, with no AVD, purely so those
-#     five jobs' own unchanged `make ... build` invocations restore a warm Gradle dependency + build
-#     cache instead of resolving/compiling cold five times over. It does NOT build Views: `smoke`
-#     alone needs Views, and warming it here would make `golden`/`conformance`/`fault-injection`/`pool`
-#     wait (`needs:` is a job-level gate) on a Views compile none of the four ever uses — `smoke`'s own
-#     Views build stays cold, unwarmed, exactly as it was before this job existed. `actions/cache`
-#     cannot share a still-unsaved cache between jobs running concurrently in the same run, so this
-#     runs first and the five dependent jobs declare `needs: warm-gradle-cache`; none of them passes
-#     `cache-read-only` explicitly — they rely on the composite action's own safe default ('true',
-#     read-only) — the multi-job cache-sharing pattern gradle/actions documents. It does not replace
-#     each job's own build step or bundle APKs into a shared artifact. `network`, `visual`, and
-#     `codegen` are deliberately NOT gated on it: they build Compose only (`codegen`'s own
-#     `e2e-codegen` additionally needs the Compose AndroidTest/instrumentation variant, which this job
-#     never builds), so — because `needs:` would block even their unrelated AVD-cache step until this
-#     job finishes — waiting for it would cost those three jobs more than any cache hit could save;
-#     the same "different subsets" reasoning above, applied per job rather than used to justify one
-#     shared artifact for the whole lane. A `warm-gradle-cache` miss or outright failure only costs
-#     time, never correctness — each of the four dependent jobs' `if:` uses `!cancelled()` plus an
-#     explicit `changes` check rather than a hard `needs` dependency on its success, so a flake or
-#     genuine failure in the warm-up never blocks the functional job it only exists to speed up, while
-#     a run superseded by this file's own `concurrency: cancel-in-progress` still stands down instead
-#     of being dispatched anyway (which bare `always()` would allow); each falls back to its own cold
-#     build, same as today.
+# Every job restores the Gradle cache `warm gradle cache (adb)` writes nightly from `main`
+# (android-e2e-signals.yml): a cache entry written on the default branch is readable from every pull
+# request and merge-queue ref, so no job here waits on a warm-up (BE-0561). A miss only costs time:
+# each job falls back to its own cold build.
 # It runs no LLM — a deterministic `run` over fixed scenarios — so it stays within the prime
 # directives, and it is kept off the fast `make check` gate exactly as the iOS and web e2e lanes are.
-# The lane now carries a REQUIRED status check like iOS's `E2E`: the `E2E (android)` job below
-# `needs` the deterministic host-independent jobs (`smoke`, `conformance`, `network`, and — since
-# BE-0305's promotion — `fault-injection`) and always reports (a
-# path-skip is a pass), so it — not the KVM jobs, which are path-gated — is what `main`'s
-# branch-protection ruleset pins. `golden`, `visual`, and `codegen` are deliberately NOT part of its
-# `needs:`: a pixel baseline is host-specific (the x86_64 software renderer varies), the element-tree
-# golden can drift with an upstream dependency, and the codegen lane (BE-0294)
-# lands as a per-PR signal first, so each stays a per-PR signal that never blocks a merge — the same
-# deterministic-and-host-independent boundary iOS's `E2E` already draws. Each job boots its
-# own AVD and builds its own APKs; unlike iOS's metered macOS runners (10x billing), Android runs on
-# standard-priced Linux under KVM, so the per-job cost is acceptable for the attribution win a red
-# job's name gives for free. `warm-gradle-cache` (see below) only removes the redundant dependency
-# resolution and compilation underneath those unchanged per-job builds — it does not merge the jobs
-# or their AVDs. Per-job setup is otherwise duplicated the same way ios-e2e.yml duplicates its own —
-# no composite action beyond the shared toolchain prelude.
+# The lane carries a REQUIRED status check like iOS's `E2E`: the `E2E (android)` job below `needs`
+# every job here and always reports, so it — not the KVM jobs, which are path-gated — is what
+# `main`'s branch-protection ruleset pins. Each job boots its own AVD and builds its own APKs; unlike
+# iOS's metered macOS runners (10x billing), Android runs on standard-priced Linux under KVM, so the
+# per-job cost is acceptable for the attribution win a red job's name gives for free. Per-job setup
+# is otherwise duplicated the same way ios-e2e.yml duplicates its own — no composite action beyond
+# the shared toolchain prelude.
 #
 # The AVD is x86_64 API 34, not the arm64 image the local 2026-07-07 validation used: KVM
 # acceleration on the x86_64 GitHub Linux runner needs an x86_64 system image, and a foreign-arch
 # (arm64) image would fall back to slow software emulation and time the job out. The API level (34)
-# matches the local validation, and `conformance` also runs on 33 and 32 (BE-0537); only the ABI
-# tracks the CI host.
+# matches the local validation, and android-e2e-signals.yml's `conformance-older-api` also runs the
+# contract on 33 and 32 (BE-0537); only the ABI tracks the CI host.
 #
 # Because `E2E (android)` is a required check, the lane can't be path-gated at the trigger — a
 # required check skipped by a `paths:` filter stays pending forever and blocks the merge. So it
@@ -128,9 +83,9 @@ concurrency:
 
 # The AVD's system image, written once. Each emulator job passes it to the preinstall step and to both
 # emulator-runner steps; those copies must name the same image, or the preinstall guards the wrong
-# package and the runner downloads the real one unguarded (issue #2519). `conformance` names its level
-# through `matrix.api-level` in all three places instead, so the invariant holds per job there; a job
-# copied from it must do the same, and a job copied from the others must use this value throughout.
+# package and the runner downloads the real one unguarded (issue #2519). Every job here uses this value
+# throughout; android-e2e-signals.yml's `conformance-older-api` is the one job that names its level
+# through `matrix.api-level` instead.
 env:
   ANDROID_API_LEVEL: 34
   ANDROID_TARGET: google_apis
@@ -148,11 +103,6 @@ jobs:
     timeout-minutes: 30
     outputs:
       relevant: ${{ steps.filter.outputs.relevant }}
-      # BE-0298: `pool` is a change to the parallel-run surface — the only thing the two-emulator
-      # `pool (adb)` job below can observe, and the reason that job is keyed on it rather than on the
-      # lane-wide `relevant` signal every other job here uses (it boots two emulators against a host
-      # sized for one). See `touches_pool` in scripts/e2e_changes.py.
-      pool: ${{ steps.filter.outputs.pool }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -166,90 +116,37 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
         run: python3 scripts/e2e_changes.py
 
-  # Warm the shared Gradle cache once, ahead of the five KVM jobs below that depend on it (see the
-  # header comment for why this exists, why `network`/`visual`/`codegen` are excluded, and why it
-  # stays a soft, best-effort dependency rather than a shared build). No AVD here — building the same
-  # APKs those five jobs build, without booting anything, is a few minutes.
-  warm-gradle-cache:
-    name: warm gradle cache (adb)
+  # The functional heart: run the core scenarios through `bajutsu run` over the adb backend, against
+  # both Android UI toolkits (Compose full set + Views Stable-tab subset, BE-0221). This is the "does
+  # bajutsu drive Android?" check — the Android twin of ios-e2e.yml's `run (xcuitest)` and web-e2e.yml's
+  # `smoke (playwright)`. Builds the shard's a11y APK and the resident UI Automator server (BE-0245) so
+  # the reads go over the resident channel by default (bajutsu/platform_lifecycle.py).
+  #
+  # Three parallel shards, each its own job id on the `E2E (android)` gate's `needs:` (BE-0561): the
+  # two halves of the Compose set (`E2E_COMPOSE_A_SCENARIOS` / `E2E_COMPOSE_B_SCENARIOS` in the Android
+  # Makefile, the first plus the unrooted multitouch rerun) and the Views subset. Each shard boots its
+  # own AVD and runs `make e2e-<shard>`, so wall time is the slowest shard rather than the sum. The
+  # three share one step list (the `smoke-steps` anchor) and differ only in their `env`:
+  # `SMOKE_TOOLKIT` names the APK and the showcase target, `SMOKE_SHARD` the make target and artifact.
+  #
+  # `Cache AVD` saves only on success, so a branch with no green run starts cold on every rerun: a
+  # missed AVD cache, a regenerated snapshot, and a cold Gradle build add ~5min. 30 keeps a cold shard
+  # inside the bound so it can save the cache, and still catches a real hang such as a wedged AVD boot
+  # or adb (#2440).
+  smoke-compose-a:
+    name: smoke (adb, compose 1/2)
     needs: changes
     if: needs.changes.outputs.relevant == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-
-      # Explicit 'false' to opt out of this action's own safe default ('true', read-only) and write
-      # the cache on every PR/merge-queue run, not only on `main` (gradle/actions/setup-gradle's own
-      # default).
-      - name: Set up the Android toolchain
-        uses: ./.github/actions/setup-android-toolchain
-        with:
-          cache-read-only: 'false'
-
-      # No `uv sync` here: the two `make` targets below are pure `./gradlew` invocations with no
-      # Python/uv dependency, so a package install would only add wall-clock time nothing consumes.
-
-      # Build the Compose + resident-server APKs the four dependent jobs share (not Views: only
-      # `smoke` needs it, and warming it here would make the other three wait on a compile they never
-      # use — see the header comment), so their own (read-only) `make` invocations hit a warm
-      # dependency + build cache instead of resolving/compiling cold.
-      - name: Build the Compose showcase APK
-        run: make -C demos/showcase/android compose-build
-
-      - name: Build the resident UI Automator server APKs
-        run: make -C BajutsuAndroidUIAutomatorServer build
-
-  # The functional heart: run the core scenarios through `bajutsu run` over the adb backend, against
-  # both Android UI toolkits (Compose full set + Views Stable-tab subset, BE-0221). This is the "does
-  # bajutsu drive Android?" check — the Android twin of ios-e2e.yml's `smoke (xcuitest)` and web-e2e.yml's
-  # `smoke (playwright)`. Builds both a11y APKs and the resident UI Automator server (BE-0245) so the
-  # reads go over the resident channel by default (bajutsu/platform_lifecycle.py).
-  #
-  # Two parallel shards, one per UI toolkit (a matrix over the one `smoke` job id, which the
-  # `E2E (android)` gate and the `needs:` anchors below keep naming). Each shard boots its own AVD and
-  # runs `make e2e-<toolkit>`, so wall time is the slower shard rather than the sum: the single job
-  # took 33-39min of its 40min budget (two runs were cut off at the limit on 2026-12-06), the shards
-  # are estimated at 20-25min from that run history (Compose the longer) — not yet measured after the split. Billed
-  # runner time grows only by the second shard's setup (checkout, toolchain, AVD restore, boot).
-  smoke:
-    name: smoke (adb, ${{ matrix.toolkit }})
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - toolkit: compose
-            target: showcase-compose
-            builds: compose-build
-          - toolkit: views
-            target: showcase-views
-            builds: views-build
-    needs: &warm-cache-consumer-needs [changes, warm-gradle-cache]
-    # `!cancelled()`, not `always()`: it must still tolerate a warm-gradle-cache flake or failure
-    # without blocking this functional job, but `always()` would also re-dispatch it after the run
-    # itself was superseded by this file's own `concurrency: cancel-in-progress` — `!cancelled()`
-    # stands down there instead. `changes` itself must still have succeeded and reported a relevant
-    # change. Anchored here and aliased by golden/conformance/fault-injection below, so editing this
-    # one `if:` keeps all four in sync instead of relying on a hand-kept "keep these together" rule.
-    # `pool` aliases the `needs:` anchor but not this one: its own `if:` adds the `pool` output
-    # conjunct, so it restates the three conditions rather than aliasing them.
-    if: &warm-cache-consumer-if "!cancelled() && needs.changes.result == 'success' && needs.changes.outputs.relevant == 'true'"
-    runs-on: ubuntu-latest
-    # The shards are asymmetric: Compose runs the larger set plus the unrooted multitouch rerun, so it
-    # keeps most of the old run body (the unsplit job took 25–29min warm and 33-39min in practice) and
-    # is the one to size against; Views is the shorter shard. `Cache AVD` saves only on success, so a
-    # branch with no green run starts cold on every rerun: a missed AVD cache, a regenerated snapshot,
-    # and a cold Gradle build add ~5min. 35 keeps a cold Compose shard inside the bound so it can
-    # save the cache, until post-split run history justifies tightening it, and still catches a real
-    # hang such as a wedged AVD boot or adb (#2440) well inside the old 40min.
-    timeout-minutes: 35
+    timeout-minutes: 30
     # The adb backend itself is pure subprocess, but `webview.yaml`'s `web:` block reaches the page
     # over the Chrome DevTools Protocol (CDP), whose websocket client is the `android` extra
     # (BE-0482), so this job syncs that extra. It skips the dev group (mypy / pytest / ruff), which
     # the Linux `check` gate owns.
     #
-    # The Compose shard runs the largest scenario set in the lane, so it is the one most exposed to a mid-run backend crash (BAJUTSU_CRASH_RETRIES/
-    # BAJUTSU_CRASH_RECOVERY_BUDGET, bajutsu/common/runner/pipeline.py) — unset elsewhere in this workflow,
+    # The smoke shards run the largest scenario sets in the lane, so they are the jobs most exposed to
+    # a mid-run backend crash (BAJUTSU_CRASH_RETRIES/BAJUTSU_CRASH_RECOVERY_BUDGET,
+    # bajutsu/common/runner/pipeline.py) — unset elsewhere in this workflow,
     # falling back to one retry and an unbounded per-scenario budget. These two numbers were sized
     # against a *bare* in-place respawn and, unlike ios-e2e.yml's own knobs (re-derived in 2115b10),
     # were not re-measured once a crash-triggered retry (attempt > 1) started forcing the same `erase`
@@ -265,22 +162,24 @@ jobs:
     # BAJUTSU_RUN_CRASH_RECOVERY_BUDGET (_default_run_crash_recovery_budget) is the run-scoped
     # counterpart: it caps crash-recovery time across every scenario in one `bajutsu run` process, not
     # per scenario. On this lane that scope is narrower than it sounds: `make -C
-    # demos/showcase/android e2e-<toolkit>` shells one `bajutsu run --scenario …` per file, one separate
-    # invocation per entry in E2E_SCENARIOS (Compose) or E2E_VIEWS_SCENARIOS (Views), each getting its own fresh 480s budget — not
+    # demos/showcase/android e2e-<shard>` shells one `bajutsu run --scenario …` per file, one separate
+    # invocation per entry in the shard's scenario list, each getting its own fresh 480s budget — not
     # the single job-wide budget ios-e2e.yml's `run`/`actuation` jobs get by folding many scenarios into
     # one invocation. Most of those files hold one scenario, and a scenario can never observe its own
     # in-progress spend (billed only once its own retry loop ends), so on this lane the budget is inert
     # for the common case rather than a lane-wide backstop: it only bounds a file that itself sequences
     # more than one scenario. Set to keep parity with the per-scenario knobs above and to bound the few
     # multi-scenario files that do exist here, not on a claim that it caps the whole job — a
-    # systemically degrading emulator still runs every one of those invocations to this job's 35min
+    # systemically degrading emulator still runs every one of those invocations to this job's 30min
     # `timeout-minutes` regardless of this knob.
     env:
       UV_NO_DEV: "1"
       BAJUTSU_CRASH_RETRIES: "2"
       BAJUTSU_CRASH_RECOVERY_BUDGET: "180"
       BAJUTSU_RUN_CRASH_RECOVERY_BUDGET: "480"
-    steps:
+      SMOKE_TOOLKIT: compose
+      SMOKE_SHARD: compose-a
+    steps: &smoke-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
       - name: Set up the Android toolchain
@@ -293,8 +192,8 @@ jobs:
       # run itself; bajutsu's launch installs it from the config's subject.path. Views joins Compose
       # (BE-0221): the Stable-tab subset drives both toolkits, whose ids differ only in `.`/`-` vs
       # `_` — each scenario's selectors list both forms. Each shard builds only its own toolkit.
-      - name: Build the ${{ matrix.toolkit }} showcase APK
-        run: make -C demos/showcase/android ${{ matrix.builds }}
+      - name: Build the ${{ env.SMOKE_TOOLKIT }} showcase APK
+        run: make -C demos/showcase/android "$SMOKE_TOOLKIT-build"
 
       # Build the resident UI Automator server APKs (BE-0245) so the adb backend's reads run over the
       # resident channel by default (bajutsu/platform_lifecycle.py).
@@ -363,7 +262,7 @@ jobs:
       # no injected-fake unit test can see. It must run here (not as a plain step) because the
       # environment gate counts attached devices, which only exist while this action holds the
       # emulator up. A ✗ fails the step and this gating job before the scenarios run.
-      - name: Run the ${{ matrix.toolkit }} scenarios (adb)
+      - name: Run the ${{ env.SMOKE_SHARD }} scenarios (adb)
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2.38.0
         env:
           # Only ever "true" on a deliberate `workflow_dispatch` with the input set — `pull_request`
@@ -387,8 +286,8 @@ jobs:
           # The emulator-runner runs each script *line* as its own `/usr/bin/sh -c`, so a `set -e`
           # line and backslash continuations don't carry across lines. Keep it one command joined
           # with `&&` (the folded scalar collapses to a single line), so a ✗ from the doctor gate
-          # short-circuits before `make e2e-<toolkit>` and fails the job — the drift this gate exists to catch,
-          # which a two-statement script would mask by returning only `make e2e`'s exit code.
+          # short-circuits before `make e2e-<shard>` and fails the job — the drift this gate exists to
+          # catch, which a two-statement script would mask by returning only `make`'s exit code.
           #
           # A background `dumpsys cpuinfo` poller can run alongside the scenarios, appending a
           # timestamped snapshot to `runs/cpuinfo.log` every 2s, so a deliberate flake-hunting
@@ -410,9 +309,9 @@ jobs:
             +%Y-%m-%dT%H:%M:%S.%3NZ; adb shell dumpsys cpuinfo; } >>runs/cpuinfo.log 2>&1; sleep 2;
             done & echo $! >/tmp/cpuinfo.pid ); fi
             && uv run --no-sync python scripts/assert_doctor_env.py --expect ok
-            --target ${{ matrix.target }} --backend android
+            --target showcase-${{ env.SMOKE_TOOLKIT }} --backend android
             --config demos/showcase/showcase.config.yaml
-            && make -C demos/showcase/android e2e-${{ matrix.toolkit }}
+            && make -C demos/showcase/android e2e-${{ env.SMOKE_SHARD }}
             ; rc=$?
             ; if [ "$POLL_CPUINFO" = "true" ]; then kill "$(cat /tmp/cpuinfo.pid)" 2>/dev/null; fi
             ; scripts/collect_android_diagnostics.sh "$rc" || true
@@ -428,117 +327,41 @@ jobs:
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
         with:
-          name: android-e2e-smoke-${{ matrix.toolkit }}-run
+          name: android-e2e-smoke-${{ env.SMOKE_SHARD }}-run
           path: runs/
           if-no-files-found: ignore
 
-  # The BE-0006 element-tree golden: pins the normalized adb accessibility tree for the Stable
-  # catalog. Runs the golden over the resident channel (server APKs built below, so it is on by
-  # default, BE-0245), then re-runs it with BAJUTSU_ADB_RESIDENT=0 (`e2e-fallback`) so the
-  # `uiautomator dump` fallback is exercised too and the golden proves both channels yield the same
-  # tree. The Android twin of the iOS golden ios-e2e.yml now runs per PR.
-  golden:
-    name: golden (adb)
-    needs: *warm-cache-consumer-needs
-    # Same soft dependency as `smoke` above (aliased) — see its comment for why.
-    if: *warm-cache-consumer-if
+  smoke-compose-b:
+    name: smoke (adb, compose 2/2)
+    needs: changes
+    if: needs.changes.outputs.relevant == 'true'
     runs-on: ubuntu-latest
-    # The golden reruns the Stable-tab scenario twice (resident + dump) against a booted AVD; ~15min
-    # end to end, so 25 catches a real hang with headroom.
-    timeout-minutes: 25
+    timeout-minutes: 30
+    # The same env as `smoke-compose-a` (see its comment), plus this shard's two values.
     env:
       UV_NO_DEV: "1"
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      BAJUTSU_CRASH_RETRIES: "2"
+      BAJUTSU_CRASH_RECOVERY_BUDGET: "180"
+      BAJUTSU_RUN_CRASH_RECOVERY_BUDGET: "480"
+      SMOKE_TOOLKIT: compose
+      SMOKE_SHARD: compose-b
+    steps: *smoke-steps
 
-      - name: Set up the Android toolchain
-        uses: ./.github/actions/setup-android-toolchain
-
-      - name: Install the base package (no dev)
-        run: uv sync --no-dev
-
-      # The golden asserts the Compose a11y tree; the resident server flips reads onto the resident
-      # channel by default so the `e2e-golden` step exercises it, and `e2e-fallback` forces it off.
-      - name: Build the Compose showcase APK
-        run: make -C demos/showcase/android compose-build
-
-      - name: Build the resident UI Automator server APKs
-        run: make -C BajutsuAndroidUIAutomatorServer build
-
-      - name: Cache AVD
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        id: avd-cache
-        with:
-          path: |
-            ~/.android/avd/*
-            ~/.android/adb*
-          key: avd-api34-x86_64-pixel6-mem8192-cores2
-
-      # Install the emulator and system image ourselves, so a damaged download fails here by
-      # package name instead of as a later `adb` `Connection refused` (issue #2519).
-      - name: Install the emulator SDK packages
-        uses: ./.github/actions/install-android-emulator-sdk
-        with:
-          api-level: ${{ env.ANDROID_API_LEVEL }}
-          target: ${{ env.ANDROID_TARGET }}
-          arch: ${{ env.ANDROID_ARCH }}
-
-      - name: Create AVD and generate snapshot for caching
-        if: steps.avd-cache.outputs.cache-hit != 'true'
-        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2.38.0
-        with:
-          api-level: ${{ env.ANDROID_API_LEVEL }}
-          arch: ${{ env.ANDROID_ARCH }}
-          target: ${{ env.ANDROID_TARGET }}
-          profile: pixel_6
-          force-avd-creation: false
-          emulator-options: -memory 8192 -cores 2 -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
-          disable-animations: false
-          script: echo "Generated AVD snapshot for caching."
-
-      # Layer 3, bracketing the emulator step — see `smoke`'s own pair for why it can be a step.
-      - name: Start host telemetry
-        uses: ./.github/actions/collect-android-diagnostics
-        with:
-          phase: start
-
-      # `e2e-golden` reads over the resident channel (server APKs built above); `e2e-fallback`
-      # re-runs the same golden with the channel forced off, so both paths are exercised and the
-      # golden proves they yield the same tree.
-      - name: Run the element-tree golden over both read channels (adb)
-        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2.38.0
-        env:
-          BAJUTSU_STALL_DIAGNOSTICS: ${{ github.workspace }}/runs/diagnostics/stalls
-        with:
-          api-level: ${{ env.ANDROID_API_LEVEL }}
-          arch: ${{ env.ANDROID_ARCH }}
-          target: ${{ env.ANDROID_TARGET }}
-          profile: pixel_6
-          force-avd-creation: false
-          emulator-options: -memory 8192 -cores 2 -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
-          disable-animations: true
-          # The device-side sweep runs from inside this step, on the preserved `rc` — see `smoke`'s
-          # own `script:` for why it cannot be a later step.
-          script: >-
-            make -C demos/showcase/android e2e-golden
-            && make -C demos/showcase/android e2e-fallback
-            ; rc=$?
-            ; scripts/collect_android_diagnostics.sh "$rc" || true
-            ; exit $rc
-
-      - name: Collect host telemetry
-        if: always()
-        uses: ./.github/actions/collect-android-diagnostics
-        with:
-          phase: collect
-
-      - name: Upload run artifacts
-        if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
-        with:
-          name: android-e2e-golden-run
-          path: runs/
-          if-no-files-found: ignore
+  smoke-views:
+    name: smoke (adb, views)
+    needs: changes
+    if: needs.changes.outputs.relevant == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # The same env as `smoke-compose-a` (see its comment), plus this shard's two values.
+    env:
+      UV_NO_DEV: "1"
+      BAJUTSU_CRASH_RETRIES: "2"
+      BAJUTSU_CRASH_RECOVERY_BUDGET: "180"
+      BAJUTSU_RUN_CRASH_RECOVERY_BUDGET: "480"
+      SMOKE_TOOLKIT: views
+      SMOKE_SHARD: views
+    steps: *smoke-steps
 
   # On-device network capture (BE-0283): a `request` assertion observes real emulator traffic end to
   # end. The showcase GETs SHOWCASE_API_URL/horses over OkHttp, BajutsuAndroid's interceptor reports
@@ -548,7 +371,6 @@ jobs:
   # tap, wait status), so — like the visual job — the resident server is not built (dump suffices).
   network:
     name: network (adb)
-    # Not gated on warm-gradle-cache — see the header comment for why.
     needs: changes
     if: needs.changes.outputs.relevant == 'true'
     runs-on: ubuntu-latest
@@ -600,7 +422,7 @@ jobs:
           disable-animations: false
           script: echo "Generated AVD snapshot for caching."
 
-      # Layer 3, bracketing the emulator step — see `smoke`'s own pair for why it can be a step.
+      # Layer 3, bracketing the emulator step — see `smoke-compose-a`'s own pair for why it can be a step.
       - name: Start host telemetry
         uses: ./.github/actions/collect-android-diagnostics
         with:
@@ -618,7 +440,7 @@ jobs:
           force-avd-creation: false
           emulator-options: -memory 8192 -cores 2 -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           disable-animations: true
-          # The device-side sweep runs from inside this step, on the preserved `rc` — see `smoke`'s
+          # The device-side sweep runs from inside this step, on the preserved `rc` — see `smoke-compose-a`'s
           # own `script:` for why it cannot be a later step.
           script: >-
             make -C demos/showcase/android e2e-network
@@ -640,33 +462,45 @@ jobs:
           path: runs/
           if-no-files-found: ignore
 
-  # BE-0481: the in-app `setLocation` route — the one a real device takes — exercised on the emulator.
-  # `location_android.yaml` runs again over the emulator reached with `adb connect`, whose serial has
-  # no console adb can reach, so the run goes through the `appops` grant and BajutsuAndroid's location
-  # receiver instead of `emu geo fix` (`smoke` covers that console route). Deliberately NOT part of
-  # `E2E (android)`'s `needs:`: newly-wired on-device coverage lands as a per-PR signal first, the same
-  # boundary `golden` / `visual` / `app-crash` sit on, and is promoted after a measured run history.
-  location-connect:
-    name: location over adb connect (adb)
-    # Not gated on warm-gradle-cache: it builds Views too, which that job never warms.
+  # The driver conformance suite (BE-0114): one backend-agnostic contract, run on-device against the
+  # adb driver (BE-0270) — the Android twin of ios-e2e.yml's `conformance (xcuitest)`. It proves
+  # the determinism-core invariants (ambiguous selector fails, zero-match fails, capabilities() matches
+  # behavior, condition-backed waits) hold on the real actuator, which smoke/golden/visual cannot cover
+  # (they drive unambiguous selectors only). `launch_driver` boots the showcase straight into
+  # ConformanceScreen and the suite reseeds it over `am start`; the resident server APKs are built so
+  # reads run over the resident channel (BE-0245), the adb-specific read path the contract now pins.
+  #
+  # API 34 only, the lane's level. The older levels the traversal writer also branches on (BE-0537)
+  # run in android-e2e-signals.yml's `conformance-older-api`, nightly and on a pull request that edits
+  # the adb core (BE-0561).
+  conformance:
+    name: conformance (adb, api 34)
     needs: changes
     if: needs.changes.outputs.relevant == 'true'
     runs-on: ubuntu-latest
-    # A cold AVD boot + both showcase builds + two short scenarios per app is ~15min; 30 catches a hang.
-    timeout-minutes: 30
-    env:
-      UV_NO_DEV: "1"
+    # A cold AVD boot + the Compose + resident-server builds + the contract (a handful of reseeds) is
+    # ~15min; 25 catches a real hang (a wedged AVD boot or adb) with headroom.
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
       - name: Set up the Android toolchain
         uses: ./.github/actions/setup-android-toolchain
 
-      - name: Install the base package (no dev)
-        run: uv sync --no-dev
+      # Unlike the smoke / golden / visual jobs, this one drives the contract through pytest, not the
+      # run CLI, so it keeps the dev group (pytest / pytest-xdist / mypy stack). The adb backend itself
+      # needs no extra.
+      - name: Install the package with the dev group
+        run: uv sync
 
-      - name: Build the Compose + Views showcase APKs
-        run: make -C demos/showcase/android compose-build views-build
+      # `launch_driver` installs the a11y APK from the config's subject.path and boots into ConformanceScreen.
+      - name: Build the Compose showcase APK
+        run: make -C demos/showcase/android compose-build
+
+      # Build the resident UI Automator server APKs (BE-0245) so the reads run over the resident channel
+      # by default (bajutsu/platform_lifecycle.py) — the adb-specific read path the contract now pins.
+      - name: Build the resident UI Automator server APKs
+        run: make -C BajutsuAndroidUIAutomatorServer build
 
       - name: Cache AVD
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
@@ -699,122 +533,7 @@ jobs:
           disable-animations: false
           script: echo "Generated AVD snapshot for caching."
 
-      # Layer 3, bracketing the emulator step — see `smoke`'s own pair for why it can be a step.
-      - name: Start host telemetry
-        uses: ./.github/actions/collect-android-diagnostics
-        with:
-          phase: start
-
-      - name: Run the location scenario over adb connect (adb)
-        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2.38.0
-        env:
-          BAJUTSU_STALL_DIAGNOSTICS: ${{ github.workspace }}/runs/diagnostics/stalls
-        with:
-          api-level: ${{ env.ANDROID_API_LEVEL }}
-          arch: ${{ env.ANDROID_ARCH }}
-          target: ${{ env.ANDROID_TARGET }}
-          profile: pixel_6
-          force-avd-creation: false
-          emulator-options: -memory 8192 -cores 2 -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
-          disable-animations: true
-          # The device-side sweep runs from inside this step, on the preserved `rc` — see `smoke`'s
-          # own `script:` for why it cannot be a later step.
-          script: >-
-            make -C demos/showcase/android e2e-location-connect
-            ; rc=$?
-            ; scripts/collect_android_diagnostics.sh "$rc" || true
-            ; exit $rc
-
-      - name: Collect host telemetry
-        if: always()
-        uses: ./.github/actions/collect-android-diagnostics
-        with:
-          phase: collect
-
-      - name: Upload run artifacts
-        if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
-        with:
-          name: android-e2e-location-connect-run
-          path: runs/
-          if-no-files-found: ignore
-
-  # The driver conformance suite (BE-0114): one backend-agnostic contract, run on-device against the
-  # adb driver (BE-0270) — the Android twin of ios-e2e.yml's `conformance (xcuitest)`. It proves
-  # the determinism-core invariants (ambiguous selector fails, zero-match fails, capabilities() matches
-  # behavior, condition-backed waits) hold on the real actuator, which smoke/golden/visual cannot cover
-  # (they drive unambiguous selectors only). `launch_driver` boots the showcase straight into
-  # ConformanceScreen and the suite reseeds it over `am start`; the resident server APKs are built so
-  # reads run over the resident channel (BE-0245), the adb-specific read path the contract now pins.
-  conformance:
-    name: conformance (adb, api ${{ matrix.api-level }})
-    needs: *warm-cache-consumer-needs
-    # Same soft dependency as `smoke` above (aliased) — see its comment for why.
-    if: *warm-cache-consumer-if
-    runs-on: ubuntu-latest
-    # A cold AVD boot + the Compose + resident-server builds + the contract (a handful of reseeds) is
-    # ~15min; 25 catches a real hang (a wedged AVD boot or adb) with headroom.
-    timeout-minutes: 25
-    # The traversal writer (BE-0537) branches on API level: plain getChild below 33, prefetch flags
-    # from 33, and the cache drop from 34. The rerun with `read=traverse` in `e2e-conformance` reaches
-    # each branch only on an emulator of that level. The other jobs stay on the single level.
-    strategy:
-      fail-fast: false
-      matrix:
-        api-level: [34, 33, 32]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-
-      - name: Set up the Android toolchain
-        uses: ./.github/actions/setup-android-toolchain
-
-      # Unlike the smoke / golden / visual jobs, this one drives the contract through pytest, not the
-      # run CLI, so it keeps the dev group (pytest / pytest-xdist / mypy stack). The adb backend itself
-      # needs no extra.
-      - name: Install the package with the dev group
-        run: uv sync
-
-      # `launch_driver` installs the a11y APK from the config's subject.path and boots into ConformanceScreen.
-      - name: Build the Compose showcase APK
-        run: make -C demos/showcase/android compose-build
-
-      # Build the resident UI Automator server APKs (BE-0245) so the reads run over the resident channel
-      # by default (bajutsu/platform_lifecycle.py) — the adb-specific read path the contract now pins.
-      - name: Build the resident UI Automator server APKs
-        run: make -C BajutsuAndroidUIAutomatorServer build
-
-      - name: Cache AVD
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        id: avd-cache
-        with:
-          path: |
-            ~/.android/avd/*
-            ~/.android/adb*
-          key: avd-api${{ matrix.api-level }}-x86_64-pixel6-mem8192-cores2
-
-      # Install the emulator and system image ourselves, so a damaged download fails here by
-      # package name instead of as a later `adb` `Connection refused` (issue #2519).
-      - name: Install the emulator SDK packages
-        uses: ./.github/actions/install-android-emulator-sdk
-        with:
-          api-level: ${{ matrix.api-level }}
-          target: ${{ env.ANDROID_TARGET }}
-          arch: ${{ env.ANDROID_ARCH }}
-
-      - name: Create AVD and generate snapshot for caching
-        if: steps.avd-cache.outputs.cache-hit != 'true'
-        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2.38.0
-        with:
-          api-level: ${{ matrix.api-level }}
-          arch: ${{ env.ANDROID_ARCH }}
-          target: ${{ env.ANDROID_TARGET }}
-          profile: pixel_6
-          force-avd-creation: false
-          emulator-options: -memory 8192 -cores 2 -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
-          disable-animations: false
-          script: echo "Generated AVD snapshot for caching."
-
-      # Layer 3, bracketing the emulator step — see `smoke`'s own pair for why it can be a step.
+      # Layer 3, bracketing the emulator step — see `smoke-compose-a`'s own pair for why it can be a step.
       - name: Start host telemetry
         uses: ./.github/actions/collect-android-diagnostics
         with:
@@ -828,14 +547,14 @@ jobs:
         env:
           BAJUTSU_STALL_DIAGNOSTICS: ${{ github.workspace }}/runs/diagnostics/stalls
         with:
-          api-level: ${{ matrix.api-level }}
+          api-level: ${{ env.ANDROID_API_LEVEL }}
           arch: ${{ env.ANDROID_ARCH }}
           target: ${{ env.ANDROID_TARGET }}
           profile: pixel_6
           force-avd-creation: false
           emulator-options: -memory 8192 -cores 2 -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           disable-animations: true
-          # The device-side sweep runs from inside this step, on the preserved `rc` — see `smoke`'s
+          # The device-side sweep runs from inside this step, on the preserved `rc` — see `smoke-compose-a`'s
           # own `script:` for why it cannot be a later step.
           script: >-
             make -C demos/showcase/android e2e-conformance
@@ -853,7 +572,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
         with:
-          name: android-e2e-conformance-run-api${{ matrix.api-level }}
+          name: android-e2e-conformance-run
           path: runs/
           if-no-files-found: ignore
 
@@ -872,9 +591,8 @@ jobs:
   # for the measurement.
   fault-injection:
     name: fault-injection (adb)
-    needs: *warm-cache-consumer-needs
-    # Same soft dependency as `smoke` above (aliased) — see its comment for why.
-    if: *warm-cache-consumer-if
+    needs: changes
+    if: needs.changes.outputs.relevant == 'true'
     runs-on: ubuntu-latest
     # A cold AVD boot + the Compose + resident-server builds + two short cases (~1min on a local
     # emulator, the slower `uiautomator dump` path bounded by the cases' own budgets) is well under
@@ -930,7 +648,7 @@ jobs:
           disable-animations: false
           script: echo "Generated AVD snapshot for caching."
 
-      # Layer 3, bracketing the emulator step — see `smoke`'s own pair for why it can be a step.
+      # Layer 3, bracketing the emulator step — see `smoke-compose-a`'s own pair for why it can be a step.
       - name: Start host telemetry
         uses: ./.github/actions/collect-android-diagnostics
         with:
@@ -950,7 +668,7 @@ jobs:
           force-avd-creation: false
           emulator-options: -memory 8192 -cores 2 -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           disable-animations: true
-          # The device-side sweep runs from inside this step, on the preserved `rc` — see `smoke`'s
+          # The device-side sweep runs from inside this step, on the preserved `rc` — see `smoke-compose-a`'s
           # own `script:` for why it cannot be a later step.
           script: >-
             make -C demos/showcase/android e2e-fault-injection
@@ -972,677 +690,11 @@ jobs:
           path: runs/
           if-no-files-found: ignore
 
-  # BE-0424: the app under test crashes on purpose, and the run must diagnose it rather than report a
-  # missing selector. The Android twin of ios-e2e.yml's `app-crash (xcuitest)`. The fast suite proves
-  # the parsing against stubbed `adb` output; only a real fault shows that `logcat`'s crash buffer
-  # really carries the `FATAL EXCEPTION` block and that `pidof` plus `dumpsys activity exit-info` then
-  # report it. The scenario is *expected* to fail, so the check is the assertion script inside the
-  # `make` target, not the exit code. Deliberately NOT part of `E2E (android)`'s `needs:`: newly-wired
-  # on-device coverage lands as a per-PR signal first, the same boundary `golden` / `visual` sit on.
-  app-crash:
-    name: app-crash (adb)
-    needs: *warm-cache-consumer-needs
-    # Same soft dependency as `smoke` above (aliased) — see its comment for why.
-    if: *warm-cache-consumer-if
-    runs-on: ubuntu-latest
-    # A cold AVD boot + one short scenario whose `logcat` extraction is bounded to a few seconds; the
-    # Compose build now runs in its own step, outside this window, like every sibling job's. 25 catches
-    # a wedged AVD boot or adb with headroom.
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-
-      - name: Set up the Android toolchain
-        uses: ./.github/actions/setup-android-toolchain
-
-      # Drives the CLI directly (inside `make e2e-app-crash` below), not pytest — `--no-dev` matches
-      # `smoke`'s own sync, not `conformance`/`fault-injection`'s dev-group one.
-      - name: Install the base package (no dev)
-        run: uv sync --no-dev
-
-      # Built outside the emulator session, like every sibling job's own APK build step — so a cold
-      # Gradle cache costs build time, not the booted-emulator window this job's own comment budgets
-      # for AVD boot and adb alone.
-      - name: Build the Compose showcase APK
-        run: make -C demos/showcase/android compose-build
-
-      - name: Cache AVD
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        id: avd-cache
-        with:
-          path: |
-            ~/.android/avd/*
-            ~/.android/adb*
-          key: avd-api34-x86_64-pixel6-mem8192-cores2
-
-      # Install the emulator and system image ourselves, so a damaged download fails here by
-      # package name instead of as a later `adb` `Connection refused` (issue #2519).
-      - name: Install the emulator SDK packages
-        uses: ./.github/actions/install-android-emulator-sdk
-        with:
-          api-level: ${{ env.ANDROID_API_LEVEL }}
-          target: ${{ env.ANDROID_TARGET }}
-          arch: ${{ env.ANDROID_ARCH }}
-
-      - name: Create AVD and generate snapshot for caching
-        if: steps.avd-cache.outputs.cache-hit != 'true'
-        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2.38.0
-        with:
-          api-level: ${{ env.ANDROID_API_LEVEL }}
-          arch: ${{ env.ANDROID_ARCH }}
-          target: ${{ env.ANDROID_TARGET }}
-          profile: pixel_6
-          force-avd-creation: false
-          emulator-options: -memory 8192 -cores 2 -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
-          disable-animations: false
-          script: echo "Generated AVD snapshot for caching."
-
-      - name: Run the app-crash scenario and assert its evidence
-        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2.38.0
-        with:
-          api-level: ${{ env.ANDROID_API_LEVEL }}
-          arch: ${{ env.ANDROID_ARCH }}
-          target: ${{ env.ANDROID_TARGET }}
-          profile: pixel_6
-          force-avd-creation: false
-          emulator-options: -memory 8192 -cores 2 -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
-          disable-animations: true
-          script: make -C demos/showcase/android e2e-app-crash
-
-      - name: Upload run artifacts
-        if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
-        with:
-          name: android-e2e-app-crash-run
-          path: tmp/showcase-android-app-crash-runs
-          if-no-files-found: ignore
-
-  # BE-0496: a heads-up notification over a control. Both showcase apps post one and tap the control
-  # it covers; the adb driver must swipe the banner away first and record the dismissal. The fast
-  # suite proves the extraction against dumps recorded on API 33-35 emulators; only a real device
-  # shows that a swipe dismisses a real heads-up notification. The scenario's tap would pass even if
-  # no notification appeared, so the check is the assertion script inside the `make` target. The
-  # resident server is built here because the guard reads SystemUI's windows from its dump. Deliberately
-  # NOT part of `E2E (android)`'s `needs:`: newly-wired on-device coverage lands as a per-PR signal
-  # first, the same boundary `app-crash` sits on.
-  notification-banner:
-    name: notification-banner (adb)
-    needs: *warm-cache-consumer-needs
-    # Same soft dependency as `smoke` above (aliased) — see its comment for why.
-    if: *warm-cache-consumer-if
-    runs-on: ubuntu-latest
-    # A cold AVD boot + one short scenario on each of the two toolkits; the APK builds run in their own
-    # step, outside this window, like every sibling job's.
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-
-      - name: Set up the Android toolchain
-        uses: ./.github/actions/setup-android-toolchain
-
-      - name: Install the base package (no dev)
-        run: uv sync --no-dev
-
-      # Built outside the emulator session, like every sibling job's own APK build step.
-      - name: Build the showcase and resident UI Automator server APKs
-        run: |
-          make -C demos/showcase/android compose-build
-          make -C demos/showcase/android views-build
-          make -C BajutsuAndroidUIAutomatorServer build
-
-      - name: Cache AVD
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        id: avd-cache
-        with:
-          path: |
-            ~/.android/avd/*
-            ~/.android/adb*
-          key: avd-api34-x86_64-pixel6-mem8192-cores2
-
-      # Install the emulator and system image ourselves, so a damaged download fails here by
-      # package name instead of as a later `adb` `Connection refused` (issue #2519).
-      - name: Install the emulator SDK packages
-        uses: ./.github/actions/install-android-emulator-sdk
-        with:
-          api-level: ${{ env.ANDROID_API_LEVEL }}
-          target: ${{ env.ANDROID_TARGET }}
-          arch: ${{ env.ANDROID_ARCH }}
-
-      - name: Create AVD and generate snapshot for caching
-        if: steps.avd-cache.outputs.cache-hit != 'true'
-        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2.38.0
-        with:
-          api-level: ${{ env.ANDROID_API_LEVEL }}
-          arch: ${{ env.ANDROID_ARCH }}
-          target: ${{ env.ANDROID_TARGET }}
-          profile: pixel_6
-          force-avd-creation: false
-          emulator-options: -memory 8192 -cores 2 -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
-          disable-animations: false
-          script: echo "Generated AVD snapshot for caching."
-
-      # Layer 3, bracketing the emulator step — see `smoke`'s own pair for why it can be a step.
-      - name: Start host telemetry
-        uses: ./.github/actions/collect-android-diagnostics
-        with:
-          phase: start
-
-      - name: Run the heads-up scenario and assert its evidence
-        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2.38.0
-        with:
-          api-level: ${{ env.ANDROID_API_LEVEL }}
-          arch: ${{ env.ANDROID_ARCH }}
-          target: ${{ env.ANDROID_TARGET }}
-          profile: pixel_6
-          force-avd-creation: false
-          emulator-options: -memory 8192 -cores 2 -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
-          disable-animations: true
-          # The device-side sweep runs from inside this step, on the preserved `rc` — see `smoke`'s
-          # own `script:` for why it cannot be a later step. Its logcat is what tells a notification
-          # the app never posted from one the system dropped.
-          script: >-
-            make -C demos/showcase/android e2e-notification-banner
-            ; rc=$?
-            ; scripts/collect_android_diagnostics.sh "$rc" || true
-            ; exit $rc
-
-      - name: Collect host telemetry
-        if: always()
-        uses: ./.github/actions/collect-android-diagnostics
-        with:
-          phase: collect
-
-      - name: Upload run artifacts
-        if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
-        with:
-          name: android-e2e-notification-banner-run
-          path: |
-            tmp/showcase-android-notification-banner-runs
-            runs/
-          if-no-files-found: ignore
-
-  # BE-0447: two apps on one emulator. The Android twin of ios-e2e.yml's `device-group (xcuitest)`:
-  # device_group_update.yaml starts on the `previous` Compose flavor and installs the a11y build over
-  # it with its data kept; device_group_companion.yaml runs Compose and Views side by side and switches
-  # between them with `foreground`. Deliberately NOT part of `E2E (android)`'s `needs:`: newly-wired
-  # on-device coverage lands as a per-PR signal first, the same boundary `app-crash` sits on.
-  device-group:
-    name: device-group (adb)
-    needs: *warm-cache-consumer-needs
-    # Same soft dependency as `smoke` above (aliased) — see its comment for why.
-    if: *warm-cache-consumer-if
-    runs-on: ubuntu-latest
-    # A cold AVD boot + two short scenarios; the three APK builds run in their own step, outside this
-    # window, like every sibling job's.
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-
-      - name: Set up the Android toolchain
-        uses: ./.github/actions/setup-android-toolchain
-
-      - name: Install the base package (no dev)
-        run: uv sync --no-dev
-
-      # Built outside the emulator session, like every sibling job's own APK build step.
-      - name: Build the Compose (current and previous) and Views showcase APKs
-        run: |
-          make -C demos/showcase/android compose-build
-          make -C demos/showcase/android compose-previous-build
-          make -C demos/showcase/android views-build
-
-      - name: Cache AVD
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        id: avd-cache
-        with:
-          path: |
-            ~/.android/avd/*
-            ~/.android/adb*
-          key: avd-api34-x86_64-pixel6-mem8192-cores2
-
-      # Install the emulator and system image ourselves, so a damaged download fails here by
-      # package name instead of as a later `adb` `Connection refused` (issue #2519).
-      - name: Install the emulator SDK packages
-        uses: ./.github/actions/install-android-emulator-sdk
-        with:
-          api-level: ${{ env.ANDROID_API_LEVEL }}
-          target: ${{ env.ANDROID_TARGET }}
-          arch: ${{ env.ANDROID_ARCH }}
-
-      - name: Create AVD and generate snapshot for caching
-        if: steps.avd-cache.outputs.cache-hit != 'true'
-        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2.38.0
-        with:
-          api-level: ${{ env.ANDROID_API_LEVEL }}
-          arch: ${{ env.ANDROID_ARCH }}
-          target: ${{ env.ANDROID_TARGET }}
-          profile: pixel_6
-          force-avd-creation: false
-          emulator-options: -memory 8192 -cores 2 -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
-          disable-animations: false
-          script: echo "Generated AVD snapshot for caching."
-
-      - name: Run the device-group lane
-        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2.38.0
-        with:
-          api-level: ${{ env.ANDROID_API_LEVEL }}
-          arch: ${{ env.ANDROID_ARCH }}
-          target: ${{ env.ANDROID_TARGET }}
-          profile: pixel_6
-          force-avd-creation: false
-          emulator-options: -memory 8192 -cores 2 -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
-          disable-animations: true
-          script: make -C demos/showcase/android e2e-device-group
-
-      - name: Upload run artifacts
-        if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
-        with:
-          name: android-e2e-device-group-run
-          path: runs/
-          if-no-files-found: ignore
-
-  # The pixel VRT (BE-0208 unit 4 visual dimension): pixel-compare the Stable catalog against the
-  # CI-recorded baseline (demos/showcase/scenarios/visual/baselines_android/). A pixel baseline is
-  # host-specific — the CI x86_64 software renderer (swiftshader) and a local arm64 emulator diverge
-  # per pixel — so the baseline is recorded on this lane and committed (see that dir's README); this
-  # job compares against it. Like ios-e2e.yml's `visual`, this is a signal, not a gate.
-  visual:
-    name: visual (adb)
-    # Not gated on warm-gradle-cache — see the header comment for why.
-    needs: changes
-    if: needs.changes.outputs.relevant == 'true'
-    runs-on: ubuntu-latest
-    # A cold AVD boot + the Compose build + one pixel VRT run is ~12min; 25 catches a real hang.
-    timeout-minutes: 25
-    env:
-      UV_NO_DEV: "1"
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-
-      - name: Set up the Android toolchain
-        uses: ./.github/actions/setup-android-toolchain
-
-      # The pixel compare needs Pillow (the `visual` extra); the adb backend itself has none. Sync it
-      # here (still no dev group) so `make e2e-visual` finds it.
-      - name: Install the base package + visual extra (no dev)
-        run: uv sync --no-dev --extra visual
-
-      # The VRT drives the Stable launch tab and screenshots it — an element-tree read channel is not
-      # asserted, so the resident server is not built here (reads fall back to `uiautomator dump`).
-      - name: Build the Compose showcase APK
-        run: make -C demos/showcase/android compose-build
-
-      - name: Cache AVD
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        id: avd-cache
-        with:
-          path: |
-            ~/.android/avd/*
-            ~/.android/adb*
-          key: avd-api34-x86_64-pixel6-mem8192-cores2
-
-      # Install the emulator and system image ourselves, so a damaged download fails here by
-      # package name instead of as a later `adb` `Connection refused` (issue #2519).
-      - name: Install the emulator SDK packages
-        uses: ./.github/actions/install-android-emulator-sdk
-        with:
-          api-level: ${{ env.ANDROID_API_LEVEL }}
-          target: ${{ env.ANDROID_TARGET }}
-          arch: ${{ env.ANDROID_ARCH }}
-
-      - name: Create AVD and generate snapshot for caching
-        if: steps.avd-cache.outputs.cache-hit != 'true'
-        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2.38.0
-        with:
-          api-level: ${{ env.ANDROID_API_LEVEL }}
-          arch: ${{ env.ANDROID_ARCH }}
-          target: ${{ env.ANDROID_TARGET }}
-          profile: pixel_6
-          force-avd-creation: false
-          emulator-options: -memory 8192 -cores 2 -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
-          disable-animations: false
-          script: echo "Generated AVD snapshot for caching."
-
-      # Layer 3, bracketing the emulator step — see `smoke`'s own pair for why it can be a step.
-      - name: Start host telemetry
-        uses: ./.github/actions/collect-android-diagnostics
-        with:
-          phase: start
-
-      - name: Run the visual regression (VRT, pixel snapshot) (adb)
-        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2.38.0
-        env:
-          BAJUTSU_STALL_DIAGNOSTICS: ${{ github.workspace }}/runs/diagnostics/stalls
-        with:
-          api-level: ${{ env.ANDROID_API_LEVEL }}
-          arch: ${{ env.ANDROID_ARCH }}
-          target: ${{ env.ANDROID_TARGET }}
-          profile: pixel_6
-          force-avd-creation: false
-          emulator-options: -memory 8192 -cores 2 -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
-          disable-animations: true
-          # The device-side sweep runs from inside this step, on the preserved `rc` — see `smoke`'s
-          # own `script:` for why it cannot be a later step.
-          script: >-
-            make -C demos/showcase/android e2e-visual
-            ; rc=$?
-            ; scripts/collect_android_diagnostics.sh "$rc" || true
-            ; exit $rc
-
-      - name: Collect host telemetry
-        if: always()
-        uses: ./.github/actions/collect-android-diagnostics
-        with:
-          phase: collect
-
-      - name: Upload run artifacts
-        if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
-        with:
-          name: android-e2e-visual-run
-          path: runs/
-          if-no-files-found: ignore
-
-  # The codegen output path (BE-0294): a scenario -> native UI Automator (Kotlin) test, compiled and
-  # run by Gradle's connectedAndroidTest with no bajutsu / adb driver / AI at test time. This is the
-  # Android twin of ios-e2e.yml's `codegen (xcuitest)` — the claim codegen makes about its UI Automator
-  # target, which the string-only unit suite (tests/test_codegen_uiautomator.py) cannot prove: it
-  # checks the emitted text, never whether the Kotlin parses or the referenced androidx.test.uiautomator
-  # APIs exist at the pinned version. `make e2e-codegen` re-generates the checked-in test, builds the
-  # a11y app + instrumentation APKs, installs both, and runs the generated test against the emulator.
-  codegen:
-    name: uiautomator (codegen)
-    # Not gated on warm-gradle-cache (see the header comment): `e2e-codegen` needs the Compose
-    # AndroidTest/instrumentation variant, which warm-gradle-cache never builds, so `needs:` would
-    # only cost this job the wait (including its unrelated AVD-cache step) for a superset build it
-    # barely benefits from.
-    needs: changes
-    if: needs.changes.outputs.relevant == 'true'
-    runs-on: ubuntu-latest
-    # A cold AVD boot + the Compose app + instrumentation builds + one generated test is ~15min; 25
-    # catches a real hang (a wedged AVD boot or a stuck instrumentation) with headroom.
-    timeout-minutes: 25
-    # `make e2e-codegen` re-generates the test with `uv run bajutsu codegen`, whose auto-sync would
-    # otherwise pull the dev group (mypy / pytest / ruff). Codegen needs only the base package, so skip
-    # dev for every uv invocation here — the Linux `check` gate owns that tooling (mirrors the iOS
-    # `codegen (xcuitest)` job).
-    env:
-      UV_NO_DEV: "1"
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-
-      - name: Set up the Android toolchain
-        uses: ./.github/actions/setup-android-toolchain
-
-      - name: Cache AVD
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        id: avd-cache
-        with:
-          path: |
-            ~/.android/avd/*
-            ~/.android/adb*
-          key: avd-api34-x86_64-pixel6-mem8192-cores2
-
-      # Install the emulator and system image ourselves, so a damaged download fails here by
-      # package name instead of as a later `adb` `Connection refused` (issue #2519).
-      - name: Install the emulator SDK packages
-        uses: ./.github/actions/install-android-emulator-sdk
-        with:
-          api-level: ${{ env.ANDROID_API_LEVEL }}
-          target: ${{ env.ANDROID_TARGET }}
-          arch: ${{ env.ANDROID_ARCH }}
-
-      - name: Create AVD and generate snapshot for caching
-        if: steps.avd-cache.outputs.cache-hit != 'true'
-        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2.38.0
-        with:
-          api-level: ${{ env.ANDROID_API_LEVEL }}
-          arch: ${{ env.ANDROID_ARCH }}
-          target: ${{ env.ANDROID_TARGET }}
-          profile: pixel_6
-          force-avd-creation: false
-          emulator-options: -memory 8192 -cores 2 -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
-          disable-animations: false
-          script: echo "Generated AVD snapshot for caching."
-
-      # Layer 3, bracketing the emulator step — see `smoke`'s own pair for why it can be a step.
-      - name: Start host telemetry
-        uses: ./.github/actions/collect-android-diagnostics
-        with:
-          phase: start
-
-      # `e2e-codegen` regenerates the .kt, then `connectedA11yDebugAndroidTest` builds/installs the app +
-      # instrumentation APKs and runs the generated test against the one booted emulator.
-      - name: Codegen + run native UI Automator test (adb)
-        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2.38.0
-        env:
-          # Reached by exactly one hook on this lane, unlike the six `bajutsu run` jobs: no adb driver
-          # runs at test time, so the resident-read trigger cannot fire, but the host-side recorder
-          # (`demos/showcase/android/screenrecord.py`) confirms its recording is producing bytes and
-          # captures when it is not. That is the case this lane's known flake actually looks like —
-          # an empty tree right after launch, which a black recording and an idle compositor explain.
-          BAJUTSU_STALL_DIAGNOSTICS: ${{ github.workspace }}/runs/diagnostics/stalls
-        with:
-          api-level: ${{ env.ANDROID_API_LEVEL }}
-          arch: ${{ env.ANDROID_ARCH }}
-          target: ${{ env.ANDROID_TARGET }}
-          profile: pixel_6
-          force-avd-creation: false
-          emulator-options: -memory 8192 -cores 2 -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
-          disable-animations: true
-          # The device-side sweep runs from inside this step, on the preserved `rc` — see `smoke`'s
-          # own `script:` for why it cannot be a later step. This job needs it more than the six
-          # `bajutsu run` jobs, not less: every path it uploads below is produced by Gradle *running
-          # the test*, so a failure before that point — a wedged AVD boot, a codegen or build error,
-          # the job's own `timeout-minutes` — left `if-no-files-found: ignore` to drop the artifact
-          # silently, and the job that failed outside its own test uploaded nothing at all.
-          script: >-
-            make -C demos/showcase/android e2e-codegen
-            ; rc=$?
-            ; scripts/collect_android_diagnostics.sh "$rc" || true
-            ; exit $rc
-
-      - name: Collect host telemetry
-        if: always()
-        uses: ./.github/actions/collect-android-diagnostics
-        with:
-          phase: collect
-
-      # `androidTest-results/` carries Gradle's own per-test logcat;
-      # `connected_android_test_additional_output/` carries the `codegen-diagnostics/` the generated
-      # test dumps on failure — the window hierarchy, a screenshot, and the accessibility window list
-      # with the ids the selector could actually be matched against. `screenrecord/` (added for this
-      # lane's known flake: the accessibility tree reporting empty right after launch, or a system
-      # dialog taking the foreground window — which `e2e-codegen` now also suppresses at the source
-      # with `hide_error_dialogs`, so a recurrence is unlikely to still be that dialog) is a full-motion
-      # recording of the install+test window, `adb pull`ed by the Makefile's `e2e-codegen` target
-      # itself — only on a failing test, so a green run leaves this path absent by design (and
-      # best-effort besides: `if-no-files-found: ignore` covers a failed pull the same as the other
-      # paths here). A timed-out wait reports only that nothing matched, so without these a failure
-      # can be investigated only by re-running it until it happens again.
-      - name: Upload androidTest report
-        if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
-        with:
-          name: android-e2e-codegen-report
-          path: |
-            demos/showcase/android/compose/build/reports/androidTests/
-            demos/showcase/android/compose/build/outputs/androidTest-results/
-            demos/showcase/android/compose/build/outputs/connected_android_test_additional_output/
-            demos/showcase/android/compose/build/outputs/screenrecord/
-            runs/
-          if-no-files-found: ignore
-
-  # The concurrent-device lane (BE-0298): the one job here that boots **two** emulators and runs
-  # `bajutsu run --workers 2` across them. Every other job on this lane boots exactly one, so none of
-  # them can observe what the device pool claims for a parallel run — that each worker leases its own
-  # serial and writes evidence only under its own `run_dir/<sid>` subdirectory of the one shared run
-  # directory, sharing no mock port or index with any other worker's scenario (DESIGN.md §3.3).
-  # `tests/runner/test_pool.py` proves that of the pool's own bookkeeping and nothing more: it hands
-  # `FakeDriver` instances fabricated udids, so OS-level contention outside those data structures —
-  # two real `adb` invocations racing, the resident channel's `adb forward tcp:0` host port allocated
-  # per device, an artifact path computed before a worker's subdirectory exists — stays invisible to
-  # it. `scripts/assert_pool_isolation.py` turns the claim into a verdict, read from the finished
-  # run's manifest and the run directory's own listing.
-  #
-  # Keyed on `changes.outputs.pool`, not the lane-wide `relevant` signal every other job here uses —
-  # the surface it guards is narrow and rarely touched (see `touches_pool` in
-  # scripts/e2e_changes.py), and this job boots two emulators against a host that sizes the single-
-  # emulator jobs at `-memory 8192 -cores 2`. Both instances therefore run at `-memory 3072 -cores 1`,
-  # and with `-read-only`, which is what lets two processes share one AVD at all. That flag also
-  # disables snapshot load, so unlike every other job here this one always cold-boots both devices,
-  # and it starts its run inside exactly the settling window `smoke`'s own cache comment documents as
-  # a flake source. `E2E_POOL_SCENARIOS` therefore leaves `search` out: that comment names it as the
-  # scenario whose app process was seen killed mid-run in this window, and a killed process loses
-  # typed input, which no condition-wait ceiling can recover. The 30s floor `e2e-pool` sets covers the
-  # other half — a first row two 1-core emulators draw slowly.
-  #
-  # It keeps its own AVD cache key because the entry has to hold an AVD named by this job's own
-  # `POOL_AVD` — the one place that name is chosen, read by all three sites that need it — which
-  # `smoke`'s does not; the `mem3072-cores1` suffix is now only a record of the options this job runs,
-  # since with snapshot load disabled nothing about the cached entry depends on them.
-  #
-  # The second emulator is booted from inside the emulator-runner's own step
-  # (scripts/android_pool_e2e.sh) because that action has no two-emulator mode and its emulator lives
-  # only for the length of that step — the same constraint scripts/collect_android_diagnostics.sh
-  # already works within. Deliberately NOT in the `E2E (android)` gate's `needs:` below: two
-  # emulators on this host is the most resource-sensitive work on the lane, so it lands as a signal
-  # and is promoted only once stable, the signal-then-required path BE-0282 established.
-  pool:
-    name: pool (adb)
-    # The fifth warm-cache consumer, so it takes the anchor rather than restating it: a dependency
-    # added there has to reach this job too. The `if:` below cannot alias its counterpart, which
-    # carries no `pool` conjunct.
-    needs: *warm-cache-consumer-needs
-    if: >-
-      !cancelled() && needs.changes.result == 'success' &&
-      needs.changes.outputs.relevant == 'true' && needs.changes.outputs.pool == 'true'
-    runs-on: ubuntu-latest
-    # Two cold boots (both instances are `-read-only`, see the run step) + one Compose APK install per
-    # device + four scenarios in one `bajutsu run` is ~25min when healthy; 60 catches a real hang (a
-    # wedged second boot, a stuck adb with two devices attached) while staying clear of the script's
-    # own 10min boot ceiling, which has to trip *first* — a job cancelled at this ceiling prints none
-    # of the diagnostics that ceiling exists to print, and `gh run rerun --failed` skips a cancelled
-    # job.
-    timeout-minutes: 60
-    env:
-      UV_NO_DEV: "1"
-      # The one place the AVD name is chosen. Three sites need it — the create step, the run step, and
-      # the script argument — and the cache entry has to hold an AVD under exactly this name, so a
-      # rename that reached only some of them would silently cold-create the AVD (or hang the boot
-      # wait) with nothing red to say so.
-      POOL_AVD: bajutsu-pool
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-
-      - name: Set up the Android toolchain
-        uses: ./.github/actions/setup-android-toolchain
-
-      - name: Install the base package (no dev)
-        run: uv sync --no-dev
-
-      # Compose only: one toolkit is enough to keep two workers busy, and the Views APK would add a
-      # compile this job never installs.
-      - name: Build the Compose showcase APK
-        run: make -C demos/showcase/android compose-build
-
-      - name: Build the resident UI Automator server APKs
-        run: make -C BajutsuAndroidUIAutomatorServer build
-
-      # This job's own cache entry — see the header for why it cannot share `smoke`'s. What it buys
-      # here is the AVD *creation*, not a snapshot resume: both instances run `-read-only` (they have
-      # to, see the run step below) and that flag disables snapshot load, so neither resumes the
-      # `default_boot` this cache carries. The suffix records the options below, so bump it whenever
-      # they change — that keeps the entry's name honest even though nothing in it depends on them any
-      # more. What must move in lockstep is the *other* option list: scripts/android_pool_e2e.sh boots
-      # the second instance, and the two devices the run leases have to be configured alike.
-      - name: Cache AVD
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        id: avd-cache
-        with:
-          path: |
-            ~/.android/avd/*
-            ~/.android/adb*
-          key: avd-api34-x86_64-pixel6-mem3072-cores1
-
-      # Install the emulator and system image ourselves, so a damaged download fails here by
-      # package name instead of as a later `adb` `Connection refused` (issue #2519).
-      - name: Install the emulator SDK packages
-        uses: ./.github/actions/install-android-emulator-sdk
-        with:
-          api-level: ${{ env.ANDROID_API_LEVEL }}
-          target: ${{ env.ANDROID_TARGET }}
-          arch: ${{ env.ANDROID_ARCH }}
-
-      - name: Create AVD and generate snapshot for caching
-        if: steps.avd-cache.outputs.cache-hit != 'true'
-        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2.38.0
-        with:
-          api-level: ${{ env.ANDROID_API_LEVEL }}
-          arch: ${{ env.ANDROID_ARCH }}
-          target: ${{ env.ANDROID_TARGET }}
-          profile: pixel_6  # match the local validation geometry (see `smoke`'s own create step)
-          avd-name: ${{ env.POOL_AVD }}
-          force-avd-creation: false
-          emulator-options: -memory 3072 -cores 1 -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
-          disable-animations: false
-          script: echo "Generated AVD snapshot for caching."
-
-      # Brackets the emulator step from outside, so it still covers a step whose emulators die
-      # outright — the same reason `smoke` places it here (BE-0367 Layer 3). It samples the host, and
-      # the host is what two emulators contend over, so it is the telemetry this job most needs.
-      - name: Start host telemetry
-        uses: ./.github/actions/collect-android-diagnostics
-        with:
-          phase: start
-
-      - name: Run four scenarios across two emulators (--workers 2)
-        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d  # v2.38.0
-        env:
-          BAJUTSU_STALL_DIAGNOSTICS: ${{ github.workspace }}/runs/diagnostics/stalls
-        with:
-          api-level: ${{ env.ANDROID_API_LEVEL }}
-          arch: ${{ env.ANDROID_ARCH }}
-          target: ${{ env.ANDROID_TARGET }}
-          profile: pixel_6
-          avd-name: ${{ env.POOL_AVD }}
-          force-avd-creation: false
-          # `-read-only` on *this* instance too, not only on the second one the script boots: an
-          # emulator holding the AVD read-write locks it, and a second process is refused with
-          # "Another emulator instance is running. Please close it or run all emulators with
-          # -read-only flag" — measured on this job's first real run, where the second instance never
-          # attached. The flag also disables snapshot load, so both instances cold-boot; see the
-          # `Cache AVD` note above for what the cache still buys and why this lane accepts that.
-          emulator-options: -memory 3072 -cores 1 -read-only -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
-          disable-animations: true
-          # One line, since the emulator-runner runs each script line as its own `/usr/bin/sh -c`:
-          # the script owns the second boot, the run, the isolation assertion, the diagnostics sweep,
-          # and re-raising the run's exit code. The AVD name is passed in rather than assumed, and
-          # comes from the job-level `POOL_AVD` every site here reads, so it is chosen once.
-          script: scripts/android_pool_e2e.sh ${{ env.POOL_AVD }}
-
-      - name: Collect host telemetry
-        if: always()
-        uses: ./.github/actions/collect-android-diagnostics
-        with:
-          phase: collect
-
-      - name: Upload run artifacts
-        if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
-        with:
-          name: android-e2e-pool-run
-          path: runs/
-          if-no-files-found: ignore
-
   # Single required status check for the Android lane — the Android twin of ios-e2e.yml's `E2E`.
   # Always runs so it reports even when the KVM jobs are skipped (a PR that can't affect the adb
-  # path) — a skipped dependency is a pass; only a real failure or cancellation fails the gate.
-  # `network` joins `smoke`/`conformance` in `needs:`: its pass/fail is a deterministic,
-  # host-independent fact (was the exchange observed?), so a regression there must fail the required
-  # check like the other two — it is path-gated the same way, so a skip is still a pass.
+  # path). `network` sits in `needs:` beside the smoke shards and `conformance`: its pass/fail is a
+  # deterministic, host-independent fact (was the exchange observed?), so a regression there must fail
+  # the required check like the others.
   # `fault-injection` joins them too, completing BE-0305's signal-then-required path: over the same
   # span the iOS lane's promotion is measured against (since 2026-08-13, see that lane's own
   # aggregator) it ran 73 times for one failure, and that failure was the emulator never coming up
@@ -1650,21 +702,18 @@ jobs:
   # `conformance`'s four failures in 67 runs, on the gate throughout. A lane that breaks the device on
   # purpose earned its signal-first caution, and the measurement has since retired it; a regression in
   # the retry's detection heuristic is exactly what BE-0305 exists to stop shipping, so it must fail
-  # the gate rather than surface as a signal a merge can ignore. `golden`, `visual`,
-  # `codegen`, and `pool` remain deliberately excluded (see the header): the element-tree golden can
-  # drift with an upstream dependency, a pixel baseline is host-specific, and the codegen (BE-0294)
-  # and two-emulator pool (BE-0298) lanes land as per-PR signals first (the signal-then-required
-  # precedent of BE-0282) — each is promoted into `needs:` only once stable. Make `E2E (android)` the
-  # required check, not the path-gated KVM jobs.
+  # the gate rather than surface as a signal a merge can ignore. Every non-gating job lives in
+  # android-e2e-signals.yml and is promoted into `needs:` only once stable (BE-0282's precedent).
   #
-  # `changes`'s own result is checked too, not just the KVM jobs': `changes` has no `if:`, so it
-  # always runs and never reports `skipped` — but if it *fails* (e.g. a misconfigured `E2E_LANE`,
-  # `scripts/e2e_changes.py` raising on an unrecognized lane), `smoke`/`conformance` are skipped as a
-  # side effect of the failed dependency, not of a genuine path-skip, and a check that only inspected
-  # them would read that as a pass — the required gate reporting green having run nothing.
+  # The verdict has two halves. Any `failure` or `cancelled` result fails the gate, `changes`'s own
+  # included: if `changes` fails, every KVM job skips as a side effect of the failed dependency, and a
+  # check that only read them would pass having run nothing. And a skip passes only when it is
+  # legitimate (BE-0561): with `relevant` true, every gate job must report `success`, so a mistake in
+  # a job's `if:` that skips it on a relevant change reddens the gate instead of passing it. This
+  # lane has no scenario narrowing, so no gate job may skip on a relevant change.
   e2e:
     name: E2E (android)
-    needs: [changes, smoke, conformance, network, fault-injection]
+    needs: [changes, smoke-compose-a, smoke-compose-b, smoke-views, conformance, network, fault-injection]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -1672,16 +721,29 @@ jobs:
       - name: Check E2E results
         env:
           CHANGES: ${{ needs.changes.result }}
-          SMOKE: ${{ needs.smoke.result }}
+          SMOKE_COMPOSE_A: ${{ needs.smoke-compose-a.result }}
+          SMOKE_COMPOSE_B: ${{ needs.smoke-compose-b.result }}
+          SMOKE_VIEWS: ${{ needs.smoke-views.result }}
           CONFORMANCE: ${{ needs.conformance.result }}
           NETWORK: ${{ needs.network.result }}
           FAULT_INJECTION: ${{ needs.fault-injection.result }}
+          RELEVANT: ${{ needs.changes.outputs.relevant }}
         run: |
-          echo "changes=$CHANGES smoke=$SMOKE conformance=$CONFORMANCE network=$NETWORK fault_injection=$FAULT_INJECTION"
-          for result in "$CHANGES" "$SMOKE" "$CONFORMANCE" "$NETWORK" "$FAULT_INJECTION"; do
+          echo "changes=$CHANGES smoke_compose_a=$SMOKE_COMPOSE_A smoke_compose_b=$SMOKE_COMPOSE_B smoke_views=$SMOKE_VIEWS conformance=$CONFORMANCE network=$NETWORK fault_injection=$FAULT_INJECTION relevant=$RELEVANT"
+          for result in "$CHANGES" "$SMOKE_COMPOSE_A" "$SMOKE_COMPOSE_B" "$SMOKE_VIEWS" "$CONFORMANCE" "$NETWORK" "$FAULT_INJECTION"; do
             if [ "$result" = "failure" ] || [ "$result" = "cancelled" ]; then
               echo "E2E (android) failed"
               exit 1
             fi
           done
-          echo "E2E (android) passed (or skipped — no adb-relevant change)"
+          if [ "$RELEVANT" != "true" ]; then
+            echo "E2E (android) passed (no adb-relevant change)"
+            exit 0
+          fi
+          for pair in "smoke-compose-a=$SMOKE_COMPOSE_A" "smoke-compose-b=$SMOKE_COMPOSE_B" "smoke-views=$SMOKE_VIEWS" "conformance=$CONFORMANCE" "network=$NETWORK" "fault-injection=$FAULT_INJECTION"; do
+            if [ "${pair#*=}" != "success" ]; then
+              echo "::error::${pair%%=*} should have run on a relevant change but reported '${pair#*=}'"
+              exit 1
+            fi
+          done
+          echo "E2E (android) passed"
