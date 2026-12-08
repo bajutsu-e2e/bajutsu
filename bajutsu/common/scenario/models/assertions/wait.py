@@ -28,7 +28,9 @@ class Wait(_Model):
         default=None,
         description="Condition to wait for: `screenChanged`, `settled`, `renderSettled`, a `gone` selector, or a `request` matcher.",
     )
-    timeout: float = Field(description="Seconds to wait before the step fails.")
+    timeout: float = Field(
+        description="Seconds to wait for the condition; a timeout fails the step, except `until: settled`, which passes with the screen as it stands."
+    )
 
     @model_validator(mode="after")
     def _one(self) -> Self:

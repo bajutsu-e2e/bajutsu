@@ -43,7 +43,7 @@ class Exists(_Model):
                     "default": False,
                     "title": "Negate",
                     "type": "boolean",
-                    "description": "When true, the element must not exist.",
+                    "description": cls.model_fields["negate"].description,
                 },
             },
             "additionalProperties": False,
