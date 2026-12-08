@@ -7,13 +7,21 @@
 |---|---|
 | Proposal | [BE-0569](BE-0569-web-headers-websocket-handshake.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Rejected** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0569") |
 | Topic | Platform support |
 | Related | [BE-0130](../BE-0130-default-network-secret-redaction/BE-0130-default-network-secret-redaction.md), [BE-0529](../BE-0529-web-browser-context-auth-injection/BE-0529-web-browser-context-auth-injection.md), [BE-0533](../BE-0533-websocket-step/BE-0533-websocket-step.md), [BE-0565](../BE-0565-web-scoped-request-headers/BE-0565-web-scoped-request-headers.md) |
 <!-- /BE-METADATA -->
 
 ## Introduction
+
+> **Rejected — no Chromium mechanism adds a header to a page's WebSocket handshake inside a scope.**
+> We measured six mechanisms on Chromium. The `Fetch` domain never pauses the handshake. The
+> context-wide extra-header call of the Chrome DevTools Protocol (CDP) reaches every origin.
+> Playwright's WebSocket routing takes no header for the real connection. A relay behind that routing
+> sends the handshake from the runner instead of the browser and never sees a Web Worker's socket.
+> We chose `Rejected` over `Deferred` because no browser feature exists that we could wait for. A
+> future handshake-header method in CDP or in Playwright would start a fresh item.
 
 This item lets the scoped headers of `subject.context.headers` reach a WebSocket handshake.
 The page opens the socket on Chromium, and today the handshake carries no injected header.
@@ -70,6 +78,45 @@ It records the table and adds the limit to the docs of the `headers` group. The 
 `Rejected`. Its Introduction opens with the rejection line that `roadmaps/AGENTS.md` requires.
 A dated Progress entry keeps the measurement.
 
+### Measured result
+
+On 2026-12-08, Playwright 1.60 drove headless Chromium, release 158 of Chrome for Testing. A
+local server logged the headers of every handshake. Its addresses were the scoped origin ("in"), a
+second origin ("out"), and a scoped `wss` address. A page opened each
+socket from its main frame and from a dedicated Web Worker. Each cell tells whether the server saw
+the header.
+
+| Candidate | Page, in | Page, out | `wss`, in | Worker, in | Worker, out |
+|---|---|---|---|---|---|
+| `Fetch` domain of BE-0565 | No | No | No | No | No |
+| `Network.setExtraHTTPHeaders` | Yes | Leak | Yes | Yes | Leak |
+| The same call, switched on `Network.webSocketCreated` | No | Leak | No | Yes | Leak |
+| `Network.setRequestInterception` | Removed | Removed | Removed | Removed | Removed |
+| Playwright `route_web_socket` with `connect_to_server` | No | No | No | No | No |
+| A relay behind `route_web_socket` | Yes | No | Yes | No | No |
+
+No candidate qualifies, for these reasons:
+
+- **The context-wide call.** `Network.setExtraHTTPHeaders` sends the value to every origin.
+- **The switched call.** The handshake leaves before the event reaches the runner. Each value thus
+  lands on the next socket, and the outcome depends on timing.
+- **The removed method.** Chromium no longer offers `Network.setRequestInterception` at all.
+- **Playwright's routing.** The page opens the real connection itself. The call that connects
+  it, `connect_to_server`, takes no headers. The route never saw the two Worker sockets.
+- **The relay.** The page got a mock socket, and Python opened the real connection with the header.
+  The scope held for the page's sockets. The handshake lost the browser's `Origin`, cookies, and
+  user agent. The Worker sockets stayed unrouted. This shape is the runner's `websocket` step (see
+  Alternatives considered) placed behind the route.
+
+The three extra cases add no candidate. The browser's WebSocket standard fails a handshake
+answered with a redirect, and Chromium did so. No later handshake exists to carry a header. A `wss` address
+behaved like a `ws` address in every row. Worker sockets got the header in the two
+`Network.setExtraHTTPHeaders` rows alone.
+
+The handshake evidence has nothing to record. The page's CDP connection did report the page's handshakes
+with their headers. The report arrives as `Network.webSocketWillSendHandshakeRequest` events. No
+injected header exists to list there.
+
 ### What stays as designed
 
 The `headers` group, its scopes, and its merge rules follow BE-0565 unchanged. The values join the masked set of
@@ -114,10 +161,19 @@ change the socket that the page opens.
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Measure the candidates on Chromium and record the go/no-go result
-- [ ] The mechanism that qualifies, behind the existing `headers` group
-- [ ] Evidence for the handshake, with masking
-- [ ] Tests, a real-backend scenario, and the docs in both languages
+- [x] Measure the candidates on Chromium and record the go/no-go result
+- [x] ~~The mechanism that qualifies, behind the existing `headers` group~~
+  - Rejected: no candidate qualified (see Measured result).
+- [x] ~~Evidence for the handshake, with masking~~
+  - Rejected: with no injected header, the handshake record has nothing to list.
+- [x] ~~Tests, a real-backend scenario, and the docs in both languages~~
+  - Rejected: no code shipped. The docs of the `headers` group now state the measured limit.
+
+Log:
+
+- 2026-12-08 — unit 1: measured six mechanisms on headless Chromium through Playwright. None added
+  the header inside the scope alone, so the item became `Rejected`. The docs of the `headers` group
+  now state the measured limit in both languages.
 
 ## References
 
