@@ -52,7 +52,9 @@ gh run view <run-id> --json jobs --jq '.jobs[] | select(.conclusion == "failure"
 Sort each failing job into one of three routes:
 
 - the `check` job of `ci.yml` → step 2
-- a job of `ios-e2e.yml` or `android-e2e.yml` → step 3
+- a job of an on-device lane → step 3. Each lane has a gate workflow (`ios-e2e.yml`,
+  `android-e2e.yml`) and a signal workflow (`ios-e2e-signals.yml`, `android-e2e-signals.yml`). A red
+  job of a signal workflow never blocks a merge, so say which workflow it came from (BE-0561).
 - a job of `web-e2e.yml` → the log route, not step 3. That workflow uploads no `runs/` artifact and
   has no diagnostic layer, so there is nothing for step 3 to download and no web table in the
   pattern reference. Read `--log-failed` and classify as `code-defect` — a Playwright traceback is
@@ -83,7 +85,8 @@ Download the failing job's own artifact. Its `path: runs/` carries `runs/diagnos
 one download brings all three diagnostic layers.
 
 **Artifact names follow no single pattern — list them rather than guessing.** The Android lane is
-uniform (`android-e2e-<job>-run`), but the iOS lane is not: the jobs that upload through the
+nearly uniform (`android-e2e-<job>-run`, except `conformance-older-api`, which uploads one
+`android-e2e-conformance-run-api<level>` per level), but the iOS lane is not: the jobs that upload through the
 `bajutsu-e2e` composite action pass a bare name, so `run` uploads as `run`, `actuation` as
 `actuation-run`, `golden` as `ios-golden-run`, and `bundled-runner` as two names of its own. Only
 `conformance`, `fault-injection`, `visual`, and `network` match `ios-e2e-<job>-run`. Guessing the

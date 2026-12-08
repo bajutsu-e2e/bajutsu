@@ -331,7 +331,9 @@ The Command Line Interface (CLI) command `run` calls `run_and_report` ([cli](cli
 Each target a scenario runs against has a `runsOn`, which may declare a condition.
 `bajutsu/run/device_matrix.py` then plans the invocation before any scenario runs:
 
-1. It reads each pool once, through `common/devices/facts.py`.
+1. It reads each pool once, through `common/devices/facts.py`. For a `kind: any` target,
+   `common/capability/kind_candidates.py` lists the candidate kinds. This happens before the
+   run leases a device (BE-0518).
 2. It forms each scenario's runs and picks each run's eligible devices, through
    `common/devices/runs.py`.
 3. It groups the runs that take the same devices into a cell.

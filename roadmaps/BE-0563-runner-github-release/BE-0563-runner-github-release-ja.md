@@ -9,7 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0563") |
-| 実装 PR | [#2795](https://github.com/bajutsu-e2e/bajutsu/pull/2795)（単位 1、2）、[#2797](https://github.com/bajutsu-e2e/bajutsu/pull/2797)（単位 3、4、5）、[#2801](https://github.com/bajutsu-e2e/bajutsu/pull/2801)（単位 6）、[#2811](https://github.com/bajutsu-e2e/bajutsu/pull/2811)（iOS の起動期限）、[#2816](https://github.com/bajutsu-e2e/bajutsu/pull/2816)（単位 6、7） |
+| 実装 PR | [#2795](https://github.com/bajutsu-e2e/bajutsu/pull/2795)（単位 1、2）、[#2797](https://github.com/bajutsu-e2e/bajutsu/pull/2797)（単位 3、4、5）、[#2801](https://github.com/bajutsu-e2e/bajutsu/pull/2801)（単位 6）、[#2811](https://github.com/bajutsu-e2e/bajutsu/pull/2811)（iOS の起動期限）、[#2816](https://github.com/bajutsu-e2e/bajutsu/pull/2816)（単位 6、7）、[#2817](https://github.com/bajutsu-e2e/bajutsu/pull/2817)（ダウンロード版の実行） |
 | トピック | CI / build infrastructure |
 <!-- /BE-METADATA -->
 
@@ -269,6 +269,8 @@ iOS の導入ページと Android サーバーの README に、ダウンロー�
   起動には `bajutsu run` ではなく `xcodebuild test-without-building` を使った。借りた Simulator は、Bajutsu が指定できないデバイスセットにあったためである。
   したがって、ブラウザでダウンロードしたランナーを `bajutsu run` で使う経路は未確認である。
   macOS がランナーの実行を止める Mac に備えて、検疫を解除するコマンドの記載は残す。
+- [#2817](https://github.com/bajutsu-e2e/bajutsu/pull/2817)：ブラウザでダウンロードしたランナーを使う `bajutsu run` を実行した。Safari でダウンロードした iOS のアーカイブで、検疫の属性を残したまま smoke シナリオが成功した（Xcode 27.0、iOS 27.0 の Simulator）。
+  借りた Simulator のデバイスセットを Bajutsu から扱うため、リポジトリ外の一時的な `xcrun` と `xcodebuild` のラッパーを使った。
 
 ## 参考
 

@@ -33,10 +33,10 @@
 {%- endmacro -%}
 
 {%- macro actuation(a) -%}
-<span class="actn{% if a.refused %} actn-no{% endif %}"><span class="actn-g">{{ a.gesture }}</span>{% if a.points %} <span class="actn-p">{{ a.points }}</span>{% elif a.frame %} <span class="actn-f">{{ a.frame }}</span>{% endif %}{% if a.unit %} <span class="actn-u">{{ a.unit }}</span>{% endif %}{% if a.target %} on <span class="tk id">{{ a.target }}</span>{% endif %}{% if a.params %} <span class="actn-x">{{ a.params }}</span>{% endif %} <span class="actn-v">via {{ a.via }}</span>{% if a.substitution %} <span class="actn-s" title="the driver actuated a different element than the selector named, for this reason">{{ a.substitution }}</span>{% endif %}{% if a.refused %} <span class="actn-r">refused</span>{% endif %}{% if a.lag %} <span class="actn-t" title="how long after the step began this action was sent">{{ a.lag }}</span>{% endif %}</span>
+<span class="actn{% if a.refused %} actn-no{% endif %}"><span class="actn-g">{{ a.gesture }}</span>{% if a.points %} <span class="actn-p">{{ a.points }}</span>{% elif a.frame %} <span class="actn-f">{{ a.frame }}</span>{% endif %}{% if a.unit %} <span class="actn-u">{{ a.unit }}</span>{% endif %}{% if a.target %} on <span class="tk id">{{ a.target }}</span>{% endif %}{% if a.params %} <span class="actn-x">{{ a.params }}</span>{% endif %} <span class="actn-v">via {{ a.via }}</span>{% if a.substitution %} <span class="actn-s" title="the driver actuated a different element than the selector named, for this reason">{{ a.substitution }}</span>{% endif %}{% if a.refused %} <span class="actn-r">refused</span>{% endif %}{% if a.delivery %} <span class="actn-r" title="what the iOS Simulator's log says about whether this touch reached the app">{{ a.delivery }}</span>{% endif %}{% if a.lag %} <span class="actn-t" title="how long after the step began this action was sent">{{ a.lag }}</span>{% endif %}</span>
 {%- endmacro -%}
 {%- macro alertline(a, suffix='') -%}
-{% if a.kind == 'notificationBanner' %}<span class="act act-alert">notification banner</span> swiped away{% else %}<span class="act act-alert">system alert</span> dismissed{% endif %}{{ suffix }}{% if a.label %} <span class="tk str">“{{ a.label }}”</span>{% endif %}
+{% if a.kind == 'notificationBanner' %}<span class="act act-alert">notification banner</span> swiped away{% else %}<span class="act act-alert">system alert</span> dismissed{% endif %}{{ suffix }}{% if a.label %} <span class="tk str">“{{ a.label }}”</span>{% endif %}{% if a.unconfirmed %} <span class="actn-r" title="the iOS Simulator dropped every touch made for this, so the app never received it">unconfirmed</span>{% endif %}
 {%- endmacro -%}
 {%- macro steprow(row, phase=none) -%}
 {%- if row.heading -%}
@@ -113,8 +113,9 @@
 
 {%- macro env_panel(p) -%}
 {%- if p.sim %}<div class="envsec"><span class="deflbl">target</span>{% for g in p.sim %}{% if g.name %}<span class="tgtlbl">{{ g.name }}</span>{% endif %}<table class="pretbl"><tbody>{% for k, v in g.rows %}<tr><td class="pk">{{ k }}</td><td>{{ v }}</td></tr>{% endfor %}</tbody></table>{% endfor %}</div>
-{%- elif not p.skips and not p.ignored %}<div class="muted">no environment details captured</div>{% endif -%}
+{%- elif not p.skips and not p.ignored and not p.injected %}<div class="muted">no environment details captured</div>{% endif -%}
 {%- if p.ignored %}<div class="envsec ignset"><span class="deflbl">ignored settings</span><table class="pretbl"><tbody>{% for g in p.ignored %}<tr><td class="pk">{{ g.target }}</td><td class="pk">{{ g.key }}</td><td class="muted">{{ g.reason }}</td></tr>{% endfor %}</tbody></table></div>{% endif -%}
+{%- if p.injected %}<div class="envsec injctx"><span class="deflbl">injected sign-in state</span><table class="pretbl"><tbody>{% for c in p.injected %}<tr><td class="pk">{{ c.target }}</td><td class="pk">{% if c.cookies %}cookies: {{ c.cookies }}{% endif %}</td><td class="muted">{% if c.storage_state %}storage-state file{% endif %}</td></tr>{% endfor %}</tbody></table></div>{% endif -%}
 {%- if p.skips %}<div class="envsec skipcap"><span class="deflbl">skipped evidence</span><table class="pretbl"><tbody>{% for s in p.skips %}<tr><td class="pk">{{ s.kind }}</td><td class="muted">{{ s.reason }}</td></tr>{% endfor %}</tbody></table></div>{% endif -%}
 {%- endmacro -%}
 

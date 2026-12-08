@@ -236,6 +236,9 @@ def _actuation_summary(step: dict[str, Any]) -> str:
         # Guarded like the loader's `_typed`: a damaged token degrades to no segment rather than
         # printing whatever the manifest held.
         sub = f" ↷{token}" if isinstance(token := a.get("substitution"), str) and token else ""
+        # A dropped or unjudged touch changes what the record means too (BE-0462).
+        if (delivery := a.get("delivery")) in ("dropped", "unverified"):
+            refused += f" ✗{delivery}"
         # A `press` record's key and count say which key went out (BE-0527); guarded the same way.
         if isinstance(key := a.get("key"), str) and key:
             count = a.get("count")

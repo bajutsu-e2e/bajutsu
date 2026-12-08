@@ -231,11 +231,19 @@ label の対応表にない言語でも、何をなぜ押したかがわかり�
 （[BE-0566](../../roadmaps/BE-0566-bounded-while-step/BE-0566-bounded-while-step-ja.md)）の証跡です。
 `while_runs` は本体を実行した回数、`while_checks` はすべての条件確認の結果を順に持ちます。
 記録は証跡であり、`ok` を変えません。ほかのステップでは、`while_runs` は null、`while_checks` は空です。
-`schemaVersion` 26 より前に記録された run には存在しません。
+`schemaVersion` 28 より前に記録された run には存在しません。
 
 **`evidence_prefix`**：マトリックス実行の各パスが、このシナリオのエビデンスを書いた run ディレクトリ内の
 サブツリー（`<engine>` か `run-NN`）です。run ディレクトリ直下の場合は空です。`schemaVersion` 24 より前に
 記録された run には存在しません。
+
+**`injected_contexts`**：`subject.context` がブラウザへ注入した内容です。
+web ターゲットごとに `{target, cookies, storage_state}` の組を並べます。
+詳細は [BE-0529](../../roadmaps/BE-0529-web-browser-context-auth-injection/BE-0529-web-browser-context-auth-injection-ja.md) と
+[設定](configuration.md#web-のサインイン状態) にあります。
+`cookies` は Cookie 名だけの一覧で、`storage_state` はステートファイルを読み込んだかどうかです。
+値は記録しません。一覧は `ok` を変えません。
+`schemaVersion` 26 より前の run には一覧がありません。
 
 **`ignored_settings`**：ターゲットのルートが適用できなかった設定を、
 `{target, key, reason}` の組で並べます。
@@ -422,6 +430,9 @@ serve の実行履歴では、`GET /api/runs` の `appVersion` クエリで絞�
 （[BE-0467](../../roadmaps/BE-0467-environment-specific-settings/BE-0467-environment-specific-settings-ja.md)）。
 判定は変わりません。
 
+`subject.context` でサインインしたシナリオには、`bajutsu.injectedContexts` プロパティが付きます。
+値は `{target, cookies, storage_state}` の `JSON` 配列です。名前を並べ、値は含みません。
+
 ```xml
 <testsuite name="bajutsu" tests="2" failures="1">
   <testcase name="..." classname="bajutsu"/>
@@ -517,7 +528,7 @@ simctl / adb の録画が使う `video/mp4` とは別物だからです。詳し
 エンジンはテストの `name` と `browser` フィールドに入れます（JUnit の `classname` に倣います）。
 エンジン × シナリオのグリッドは `results.extra.matrix` に持ちます。
 Bajutsu のその他の余剰は、テストごとの `extra` に入ります。
-対象は `sid`、`expect` の結果、アラート、`skipped_captures`、`ignoredSettings` です。
+対象は `sid`、`expect` の結果、アラート、`skipped_captures`、`ignoredSettings`、`injectedContexts` です。
 
 CTRF は秘匿処理済みの manifest から射影されるので、同じ秘匿処理を継承します
 （[BE-0047](../../roadmaps/BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty-ja.md)）。

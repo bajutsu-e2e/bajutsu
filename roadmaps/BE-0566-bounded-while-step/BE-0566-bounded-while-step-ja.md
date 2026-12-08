@@ -141,7 +141,7 @@ While ::= { condition: <Assertion>, maxIterations: integer, steps: list(<Step>) 
 ログ：
 
 - [#2823](https://github.com/bajutsu-e2e/bajutsu/pull/2823) — `while` ステップを追加しました。モデル、ウォーカー、ランナーの周期、確認ごとの証跡（マニフェスト
-  スキーマ v26）、`CodegenError` での拒否、テスト、英日のドキュメントを含み、すべての単位を完了します。
+  スキーマ v28）、`CodegenError` での拒否、テスト、英日のドキュメントを含み、すべての単位を完了します。
 
 ## 参考
 

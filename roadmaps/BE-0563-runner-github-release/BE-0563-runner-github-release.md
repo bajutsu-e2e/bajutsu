@@ -9,7 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0563") |
-| Implementing PR | [#2795](https://github.com/bajutsu-e2e/bajutsu/pull/2795) (units 1, 2), [#2797](https://github.com/bajutsu-e2e/bajutsu/pull/2797) (units 3, 4, 5), [#2801](https://github.com/bajutsu-e2e/bajutsu/pull/2801) (unit 6), [#2811](https://github.com/bajutsu-e2e/bajutsu/pull/2811) (iOS startup ceiling), [#2816](https://github.com/bajutsu-e2e/bajutsu/pull/2816) (units 6, 7) |
+| Implementing PR | [#2795](https://github.com/bajutsu-e2e/bajutsu/pull/2795) (units 1, 2), [#2797](https://github.com/bajutsu-e2e/bajutsu/pull/2797) (units 3, 4, 5), [#2801](https://github.com/bajutsu-e2e/bajutsu/pull/2801) (unit 6), [#2811](https://github.com/bajutsu-e2e/bajutsu/pull/2811) (iOS startup ceiling), [#2816](https://github.com/bajutsu-e2e/bajutsu/pull/2816) (units 6, 7), [#2817](https://github.com/bajutsu-e2e/bajutsu/pull/2817) (download run) |
 | Topic | CI / build infrastructure |
 <!-- /BE-METADATA -->
 
@@ -279,6 +279,10 @@ Log:
   test-without-building`, not `bajutsu run`: the leased Simulator was in a device set that Bajutsu
   cannot address. No `bajutsu run` has therefore used a browser-downloaded runner. The documents keep
   the command that lifts the quarantine, for a Mac where macOS blocks the runner.
+- [#2817](https://github.com/bajutsu-e2e/bajutsu/pull/2817): a `bajutsu run` has now used a browser-downloaded runner. The showcase smoke
+  scenario passed through the Safari-downloaded iOS archive with the quarantine attribute left in
+  place (Xcode 27.0, iOS 27.0 Simulator). Temporary `xcrun` and `xcodebuild` wrappers, outside the
+  repository, pointed Bajutsu at the leased Simulator's device set.
 
 ## References
 

@@ -253,6 +253,11 @@ def wait_for_system_alert(  # noqa: C901  # the step's one wait state machine (B
     ambiguous = False
     # Whether the latest read offered `sel`'s button under another prompt's title (`title_check`).
     other_prompt = False
+    # The step's own presses the monitor made and the Simulator dropped, from an earlier drain
+    # (BE-0462). XCUITest's monitor presses the still-showing alert again on a later query, and the
+    # runner records no new entry for a showing already drained, so no drain will ever report the
+    # answer: the alert going away is the only evidence it landed.
+    dropped_own: list[str] = []
     while True:
         t0 = clock.now()
         if last_read is None or t0 - last_read >= _SYSTEM_ALERT_POLL:
@@ -262,6 +267,11 @@ def wait_for_system_alert(  # noqa: C901  # the step's one wait state machine (B
                 if title_check is not None
                 else driver.system_alert_labels()
             )
+            # Only a read taken in this poll, after the drain that recorded the dropped press, counts:
+            # a throttled poll reads nothing, and a failed read raises out of the wait rather than
+            # answering an empty list. While the alert is still up, the step answers it as before.
+            if _dropped_press_landed(dropped_own, observed, tapped):
+                return True, ""
             seen = [label for label in observed if not label.startswith(TITLE_MARKER)]
             ambiguous = False
             picked: str | None = None
@@ -320,7 +330,9 @@ def wait_for_system_alert(  # noqa: C901  # the step's one wait state machine (B
                     last_resolve = t0
                     resolution = resolving.target.resolve_system_alert(seen)
                     gate.note_records(resolution.drained)
-                answered = _policy_answered_alert(driver, sel, alerts, tapped, title_check)
+                answered = _policy_answered_alert(
+                    driver, sel, alerts, tapped, title_check, dropped_own
+                )
                 if answered is not None:
                     return answered
         if gate is not None:
@@ -335,6 +347,17 @@ def wait_for_system_alert(  # noqa: C901  # the step's one wait state machine (B
                 gate,
             )
         _adaptive_sleep(clock, t0)
+
+
+def _dropped_press_landed(
+    dropped_own: Sequence[str], observed: Sequence[str], tapped: list[str] | None
+) -> bool:
+    """Whether a dropped press of the step's own button was answered by a later, unrecorded press."""
+    if not dropped_own or observed:
+        return False
+    if tapped is not None:
+        tapped.append(dropped_own[0])
+    return True
 
 
 def _require_system_alert_capability(driver: base.Driver, sel: base.Selector) -> None:
@@ -357,6 +380,7 @@ def _policy_answered_alert(
     alerts: list[AlertEvent] | None,
     tapped: list[str] | None = None,
     title_check: AlertTitleCheck | None = None,
+    dropped_own: list[str] | None = None,
 ) -> tuple[bool, str] | None:
     """Drain what a governing policy's monitor answered between polls; the verdict it settles, if any.
 
@@ -364,7 +388,8 @@ def _policy_answered_alert(
     its one call site. A tap counts as the step's own only when it pressed `sel`'s button on an
     alert `title_check` accepts: a rule answering a look-alike prompt with the same button (Local
     Network under a notifications step) is that rule's dismissal, not the step's verdict. A tap whose
-    alert the runner did not report keeps the label-only match an older runner allows.
+    alert the runner did not report keeps the label-only match an older runner allows. `dropped_own`
+    receives the label of each press that would have been the step's own but was dropped.
     """
     drained = driver.drain_interruptions()
 
@@ -380,8 +405,25 @@ def _policy_answered_alert(
         alert = drained.alert_of(index)
         return title_check is None or not alert or title_check(alert)
 
+    def event(index: int, label: str) -> AlertEvent:
+        return AlertEvent(label=label, unconfirmed=index in drained.unconfirmed_taps)
+
     own = [is_own(index, label) for index, label in enumerate(drained.tapped)]
-    matched = [label for label, mine in zip(drained.tapped, own, strict=True) if mine]
+    # A press the Simulator dropped answered nothing, so it is never the step's own verdict: the
+    # alert is still up, and the next poll presses it. XCUITest's monitor may press it again first,
+    # on any later query, and the runner records no new entry for a showing already drained, so the
+    # caller keeps the label and passes once a later read finds the alert gone (BE-0462).
+    if dropped_own is not None:
+        dropped_own.extend(
+            label
+            for i, label in enumerate(drained.tapped)
+            if own[i] and i in drained.unconfirmed_taps
+        )
+    matched = [
+        (i, label)
+        for i, (label, mine) in enumerate(zip(drained.tapped, own, strict=True))
+        if mine and i not in drained.unconfirmed_taps
+    ]
     if alerts is not None:
         # A tapped label that is not `sel`'s own is some other declared rule's alert,
         # resolved by the monitor while this step happened to be polling — draining it
@@ -390,14 +432,22 @@ def _policy_answered_alert(
         # notification banner swiped away during the same poll is drained here too, for
         # the identical reason: it can never be `sel`'s own alert (BE-0416), so it always
         # belongs in `unrelated`'s company rather than the matched-alert branch below.
-        unrelated = [label for label, mine in zip(drained.tapped, own, strict=True) if not mine]
-        alerts.extend(AlertEvent(label=label) for label in unrelated)
-        alerts.extend(AlertEvent(label=text, kind="notificationBanner") for text in drained.banners)
+        alerts.extend(
+            event(i, label)
+            for i, label in enumerate(drained.tapped)
+            if not own[i] or i in drained.unconfirmed_taps
+        )
+        alerts.extend(
+            AlertEvent(
+                label=text, kind="notificationBanner", unconfirmed=i in drained.unconfirmed_banners
+            )
+            for i, text in enumerate(drained.banners)
+        )
     if matched:
         if alerts is not None:
-            alerts.append(AlertEvent(label=matched[0]))
+            alerts.append(event(*matched[0]))
         if tapped is not None:
-            tapped.append(matched[0])
+            tapped.append(matched[0][1])
         return True, ""
     if drained.declined:
         # Some other alert interrupted a query during this same wait and nothing

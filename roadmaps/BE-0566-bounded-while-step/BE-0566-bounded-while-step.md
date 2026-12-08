@@ -142,7 +142,7 @@ Four items stay out of scope:
 
 Log:
 
-- [#2823](https://github.com/bajutsu-e2e/bajutsu/pull/2823) — adds the `while` step: model, walkers, runner cycle, per-check evidence (manifest schema v26),
+- [#2823](https://github.com/bajutsu-e2e/bajutsu/pull/2823) — adds the `while` step: model, walkers, runner cycle, per-check evidence (manifest schema v28),
   `CodegenError` refusal, tests, and the English and Japanese docs. Completes every unit.
 
 ## References

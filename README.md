@@ -185,7 +185,7 @@ for the full implemented-vs-unwired table.
   the whole gate run anywhere, Linux included
 - **For iOS:** macOS with Xcode (the iOS Simulator and `xcodebuild`) — the XCUITest runner builds from the repo
 - **For web:** any OS with Playwright's Chromium (`playwright install chromium`) — no Mac needed
-- **For Android:** any OS with `adb` and a booted device or emulator — no Mac needed (CI validates on API 34)
+- **For Android:** any OS with `adb` and a booted emulator or a real device (which needs `runsOn.android.kind: device` or `any`) — no Mac needed (CI validates on API 34)
 - **For the hosted server backend:** a Linux node for the control plane (Postgres, S3-compatible
   storage) plus Mac or Linux workers, or both — see [`docs/self-hosting.md`](docs/self-hosting.md).
   Optional: the local `bajutsu serve` needs none of it

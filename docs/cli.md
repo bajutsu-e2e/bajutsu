@@ -343,7 +343,7 @@ bajutsu doctor --target <name> [--udid booted] [--backend ...] [--config ...] [-
 - `--worker-config` takes the same worker capability file as [`run`](#run). An `appium` file sends
   the screen probe of a target on the grid's platform to the grid.
 - A device condition adds a `runs:` section. The conditions are `kind`, `family`, `model`, and `os`
-  on iOS, `avd` and `apiLevel` on Android, and `browser.*` on the web.
+  on iOS, `kind`, `avd`, and `apiLevel` on Android, and `browser.*` on the web.
   The conditions come from the target's `runsOn`. The section lists the runs they form, for each
   scenario of the `--scenario` file, or for the target itself without `--scenario`.
   `doctor` reads the `--udid` pool the way `run` does and forms the same runs. Each line names the
@@ -611,6 +611,9 @@ bajutsu flakiness [--org <org>] [--json] [--window N]          # read the serve 
   ([BE-0452](../roadmaps/BE-0452-target-config-restructure/BE-0452-target-config-restructure.md)).
   Device conditions can split a scenario into runs, such as one per listed model. Each run's
   coordinates then join the key. A layout bug on one model thus never reads as a flaky scenario.
+  A run of a `kind: any` target adds the kind it chose
+  ([BE-0518](../roadmaps/BE-0518-android-routes-and-kind-any/BE-0518-android-routes-and-kind-any.md)).
+  Virtual and real devices thus keep separate histories.
   The target joins the key as well, so a scenario run against two targets keeps two histories. The
   text output names the coordinates in brackets after the OS. A run with no condition keeps empty
   coordinates. A history recorded before BE-0452 thus continues. One run can hold results on two or
@@ -1520,7 +1523,7 @@ bajutsu worker --once <spec.json> [--worker-config <worker.yaml>]
 | `--server-url` | `$BAJUTSU_SERVER_URL` or `http://localhost:8765` | the control plane's URL |
 | `--token` | "" | operator token for auth (the control plane's `--token` / `$BAJUTSU_SERVE_TOKEN`) |
 | `--platform` | `ios` | comma list of backends this worker can drive (`ios` / `web` / `android`) — the axis the control plane routes jobs on. A local worker exits at startup, naming the driver, when its worker capability file omits a listed platform's driver or its host cannot run that driver, so `--platform ios` stops a Linux worker ([BE-0450](../roadmaps/BE-0450-worker-capability/BE-0450-worker-capability.md)). A device-cloud or `appium` worker takes none |
-| `--capabilities` | "" (also `$BAJUTSU_WORKER_CAPABILITIES`) | **deprecated** ([BE-0450](../roadmaps/BE-0450-worker-capability/BE-0450-worker-capability.md)): extra capability tokens to advertise beyond the platform, the host, and the Simulator inventory (for example `ios18,ipad`). Still honored for this release, with a one-time notice, and removed in the next; the inventory and the worker capability file now supply these tokens. A token with the reserved `environment:`, `host:`, `machine:`, `device:`, `cap:`, `setting:`, `job:`, `platform:`, or `kind:` prefix stops the worker at startup |
+| `--capabilities` | "" (also `$BAJUTSU_WORKER_CAPABILITIES`) | **deprecated** ([BE-0450](../roadmaps/BE-0450-worker-capability/BE-0450-worker-capability.md)): extra capability tokens to advertise beyond the platform, the host, and the Simulator inventory (for example `ios18,ipad`). Still honored for this release, with a one-time notice, and removed in the next; the inventory and the worker capability file now supply these tokens. A token with the reserved `environment:`, `host:`, `machine:`, `device:`, `cap:`, `setting:`, `job:`, `platform:`, `kind:`, `route:`, `runner:`, `build:`, `command-execution:`, `named-execution:`, or `named-command:` prefix stops the worker at startup |
 | `--poll-interval` | `2.0` | seconds between lease attempts while idle |
 | `--heartbeat-interval` | `30.0` | seconds between lease heartbeats during a run (kept under the control plane's lease timeout, so a long run is never mistaken for a dead worker and reclaimed) |
 | `--worker-id` | "" (auto) | worker identifier |

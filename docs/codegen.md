@@ -677,7 +677,7 @@ the screenshot. A throw does not pass silently either: an artifact that is simpl
 nothing on the one path meant to explain a failure, so the file and the reason go to logcat.
 `device.takeScreenshot` reports failure by returning `false` rather than throwing, so the generated
 code turns that into a throw to reach the same log. In this repository the `uiautomator (codegen)`
-job of [`android-e2e.yml`](../.github/workflows/android-e2e.yml) uploads the collected directory
+job of [`android-e2e-signals.yml`](../.github/workflows/android-e2e-signals.yml) uploads the collected directory
 alongside Gradle's own report.
 
 ### Selector mapping (UI Automator)

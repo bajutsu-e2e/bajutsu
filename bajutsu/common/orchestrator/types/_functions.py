@@ -286,8 +286,16 @@ def drain_interruptions(driver: base.Driver) -> DrainedInterruptionEvents:
     if not isinstance(driver, base.InterruptionPolicyTarget):
         return DrainedInterruptionEvents(alerts=[], undeclared=[])
     drained = driver.drain_interruptions()
-    tapped = [AlertEvent(label=label) for label in drained.tapped]
-    swiped = [AlertEvent(label=text, kind="notificationBanner") for text in drained.banners]
+    tapped = [
+        AlertEvent(label=label, unconfirmed=i in drained.unconfirmed_taps)
+        for i, label in enumerate(drained.tapped)
+    ]
+    swiped = [
+        AlertEvent(
+            label=text, kind="notificationBanner", unconfirmed=i in drained.unconfirmed_banners
+        )
+        for i, text in enumerate(drained.banners)
+    ]
     return DrainedInterruptionEvents(
         alerts=tapped + swiped,
         undeclared=[UndeclaredInterruption(buttons=buttons) for buttons in drained.declined],
