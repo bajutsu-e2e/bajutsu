@@ -2,7 +2,7 @@
 
 The deterministic counterpart to flakiness tolerance (BE-0049): instead of absorbing instability,
 this *grades* it. It walks a scenario without a device and scores each selector on the stability
-ladder ([selectors.md](../docs/selectors.md)) — a unique `id` beats `label`/`traits`, which beat
+ladder (`docs/reference/scenario/selectors.md`) — a unique `id` beats `label`/`traits`, which beat
 `index`/raw coordinates — flags `wait`s gated on an over-loose condition, and flags coordinate
 gestures a stable `id` could replace. It is purely observational: no model is consulted, the
 scenario is never run, and the verdict / CI gate is never touched.

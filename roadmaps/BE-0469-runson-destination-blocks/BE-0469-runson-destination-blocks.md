@@ -174,7 +174,7 @@ preconditions:
 - [run-loop](../../docs/run-loop.md) and `demos/showcase/SPEC.md` name
   `preconditions.runsOn.ios.locale` or `seedPhotos` in prose, and take the new path. So do
   `docs/ja/run-loop.md`, `demos/showcase/SPEC.ja.md`, and
-  `docs/specs/ios-home-screen-widget-feasibility.md`.
+  `roadmaps/BE-0430-ios-cross-app-ui-control-feasibility/misc/ios-home-screen-widget-feasibility.md`.
 
 ### Prime-directive compliance
 

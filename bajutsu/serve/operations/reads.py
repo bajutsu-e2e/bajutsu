@@ -851,7 +851,7 @@ def _artifact_names(
     survives the step: the pre-step baseline records no tree at all (BE-0407), so only the post-step
     `elements` write is ever there for the picker to resolve against. The picker writes its resolved
     selector back into the same step, so a step that navigates offers the screen it reached rather
-    than the one it targets — `docs/web-ui.md` (Author → Edit) sends an author to a live session for
+    than the one it targets — `docs/guides/web-ui.md` (Author → Edit) sends an author to a live session for
     that case.
 
     A `StepView` reporting `paired=False` is why the caller withholds the image: the picker resolves

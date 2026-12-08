@@ -39,7 +39,7 @@
   持ちこたえます。テストプロセスは落ちません。
 
 2つの事実と、その裏付けとなる実測値は、
-[`docs/specs/ios-cross-app-ui-control-feasibility.md`](../../docs/specs/ios-cross-app-ui-control-feasibility.md)
+[`misc/ios-cross-app-ui-control-feasibility.md`](misc/ios-cross-app-ui-control-feasibility.md)
 に記録してあります。この項目では繰り返さず、その上に設計を積み重ねます。
 
 ## 動機
@@ -139,7 +139,7 @@ XCUITest backendは、テスト対象アプリ1つを指すハンドルを軸に
 ### Unit 1 — 実現可能性のスパイク（完了）
 
 スパイクは実行済みです。設計と実測値は、上の「はじめに」と
-[`docs/specs/ios-cross-app-ui-control-feasibility.md`](../../docs/specs/ios-cross-app-ui-control-feasibility.md)
+[`misc/ios-cross-app-ui-control-feasibility.md`](misc/ios-cross-app-ui-control-feasibility.md)
 にあります。
 
 スパイクからは何も出荷していません。使い捨てのファイルは削除しました。`BajutsuRunner.xcodeproj`は、
@@ -282,7 +282,7 @@ showcaseのシナリオで、実際のシステムアプリに対して`app:`ス
   3つとも`.runningForeground`へ到達し、非空のツリー（それぞれ136/50/127要素）が返りました。前の
   アプリへactivateし直したときも非空のツリー（134/50要素）が返り、常駐テストプロセスは一連の切り替えを
   通じて最後まで落ちませんでした（合計11.288秒、失敗0件）。結果は
-  `docs/specs/ios-cross-app-ui-control-feasibility.md`に記録し、スパイクのファイルと
+  `misc/ios-cross-app-ui-control-feasibility.md`に記録し、スパイクのファイルと
   `project.pbxproj`への配線はそのあと削除しました。
 - 2026-09-18 — Unit 2〜6を実装し、確認しました。Swift側は`XcuitestElementProvider.appStack`と
   `enterApp`/`leaveApp`（スパイクと同じ、境界を持つ`.runningForeground`ポーリング）、常駐ランナーの
@@ -366,7 +366,7 @@ showcaseのシナリオで、実際のシステムアプリに対して`app:`ス
 
 ## 参考
 
-- [`docs/specs/ios-cross-app-ui-control-feasibility.md`](../../docs/specs/ios-cross-app-ui-control-feasibility.md) ——
+- [`misc/ios-cross-app-ui-control-feasibility.md`](misc/ios-cross-app-ui-control-feasibility.md) ——
   実現可能性のスパイクの設計と実測値です（Unit 1）。
 - `BajutsuKit/Runner/Sources/XcuitestElementProvider.swift` —— Unit 2がスタックへ変える、テスト対象
   アプリ1つに固定したハンドルです。既存のSpringBoard・SafariViewServiceの副次ハンドルには、Unit 2は

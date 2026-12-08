@@ -12,7 +12,7 @@
   *introduces* a new item carries no prefix (the id is allocated on `main` after merge).
 
   Body and title are ALWAYS English, whatever language the work happened in.
-  Full rule: docs/ai-development.md#pull-requests-title-and-body
+  Full rule: docs/contributing/pull-requests.md
 -->
 
 ## Summary

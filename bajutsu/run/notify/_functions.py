@@ -232,7 +232,7 @@ def _mask_endpoint(ep_url: str) -> str:
     """Mask an endpoint's *un-interpolated* URL template for safe, distinguishing log labels.
 
     The documented config shape puts the whole URL inside a secret token
-    (``url: "${secrets.SLACK_WEBHOOK_URL}"``, docs/configuration.md), so ``ep_url`` alone can
+    (``url: "${secrets.SLACK_WEBHOOK_URL}"``, docs/reference/config.md), so ``ep_url`` alone can
     carry no ``://`` for `_mask_url` to find a host in — it would degrade every such endpoint to
     the same "://None/***" label. Falling back to the template string itself keeps endpoints
     distinguishable; it only ever names a secret, never holds one.

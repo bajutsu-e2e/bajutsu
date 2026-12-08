@@ -169,7 +169,7 @@ preconditions:
   `common/config/` の行を更新します。
 - [run-loop](../../docs/ja/run-loop.md)と `demos/showcase/SPEC.ja.md` は、地の文で
   `preconditions.runsOn.ios.locale` か `seedPhotos` を挙げているので、新しいパスに書き換えます。
-  `docs/run-loop.md`、`demos/showcase/SPEC.md`、`docs/specs/ios-home-screen-widget-feasibility.md`
+  `docs/run-loop.md`、`demos/showcase/SPEC.md`、`roadmaps/BE-0430-ios-cross-app-ui-control-feasibility/misc/ios-home-screen-widget-feasibility.md`
   も同様です。
 
 ### 原則との整合

@@ -1809,7 +1809,7 @@ def _apply_touch_markers(
     themselves are provisioned from the run-level actuator — see `_channel_available_for`.
     Where the channel cannot be carried, this reverts to the pre-BE-0365 behavior instead: that
     scenario's markers stay off, at the same per-scenario granularity
-    ([`docs/evidence.md`](../../docs/evidence.md) — a relaunched process is unaffected by another
+    (`docs/guides/evidence.md` — a relaunched process is unaffected by another
     scenario's own launch env either way).
 
     Where these partitions read a launch env they read `target_launch_env` merged with the

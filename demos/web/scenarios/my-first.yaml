@@ -1,0 +1,13 @@
+description: My first scenario — sign in and count one tap.
+scenarios:
+  - name: sign in and tap once
+    steps:
+      - tap: { id: onboarding.start }
+      - type: { text: "a@b.com", into: { id: auth.email } }
+      - type: { text: "pw", into: { id: auth.password } }
+      - tap: { id: auth.submit }
+      - wait: { for: { id: home.title }, timeout: 5 }
+      - tap: { id: counter.increment }
+    expect:
+      - exists: { id: home.title }
+      - value: { sel: { id: counter.value }, equals: "1" }

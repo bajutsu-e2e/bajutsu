@@ -1,7 +1,7 @@
 ---
 name: document-writing
 model: sonnet
-description: Apply Bajutsu's language-independent prose rules when writing or revising roadmap items or documentation. Use it with the matching English or Japanese writing skill.
+description: Apply Bajutsu's language-independent prose rules when writing or revising roadmap items. For a docs/ page, docs/AGENTS.md governs and this skill adds sentence technique. Use it with the matching English or Japanese writing skill.
 ---
 
 <!--
@@ -12,10 +12,16 @@ mechanics from the same source now live in the `english-document-writing` skill.
 
 # Technical-writing norm
 
-Bajutsu's writing is argued prose: BE items and the documents under `docs/` make a case a reader
-must be able to follow. This skill is the authoritative norm for that prose, in both languages.
-Invoke it **before** you write or revise, not after — it shapes the draft, it is not a proofreading
-pass.
+A BE roadmap item is argued prose: it makes a case a reader must be able to follow. This skill is
+the authoritative norm for that prose, in both languages. Invoke it **before** you write or revise,
+not after — it shapes the draft, it is not a proofreading pass.
+
+**A page under `docs/`, `README.md`, and `CONTRIBUTING.md` are not argued prose.** They state
+current facts in a structured form, and [`docs/AGENTS.md`](../../../docs/AGENTS.md) governs their
+content, form, and how to change them. Where that file and this skill disagree, that file wins: a
+documentation page links to the page that owns a fact instead of restating it, and gives no
+motivation. From this skill, a documentation page takes the sentence-level technique, the anaphora
+rule, and the textlint limits.
 
 **Load every file under [`references/`](references/) before drafting, together with this file.**
 Apply this norm in full, not step by step: a session that loads references on demand could apply a
@@ -25,8 +31,8 @@ subset and still believe it followed the norm.
   and opening, heading order, the units of a procedure step, how terms relate, the main path versus
   the extras, and visual versus semantic breaks.
 
-- **Scope.** Every BE roadmap item (`roadmaps/BE-*/*.md` and its `*-ja.md` mirror) and every
-  document under `docs/` (and the `docs/ja/` mirror), in both languages. It does **not** govern
+- **Scope.** Every BE roadmap item (`roadmaps/BE-*/*.md` and its `*-ja.md` mirror), in both
+  languages. It does **not** govern
   code docstrings, which keep their own standard ([BE-0065](../../../roadmaps/BE-0065-docstring-standard-api-reference/BE-0065-docstring-standard-api-reference.md)).
 - **An umbrella above two language layers.** The *language-agnostic principles* below hold for both
   languages. On top of them, apply the layer for the language you are writing: for **English**,
@@ -39,9 +45,7 @@ subset and still believe it followed the norm.
   for its language.
 - **Enforcement stays a review-time norm, not a CI gate.** Judging clarity, emphasis, and argument order
   needs semantic judgment; putting that on the gate would put an LLM on the `run` / CI verdict path,
-  which prime directive 1 forbids. It holds the same way the bilingual-docs and DESIGN.md-alignment
-  ([BE-0113](../../../roadmaps/BE-0113-design-doc-realignment/BE-0113-design-doc-realignment.md))
-  norms hold: a contributor and reviewer expectation, checked by people.
+  which prime directive 1 forbids. It is a contributor and reviewer expectation, checked by people.
 
 ## Language-agnostic principles (both languages)
 
@@ -215,7 +219,7 @@ for the norms above, so clearing it does not mean the piece satisfies them.
   [`.textlintrc.json`](../../../tools/textlint/.textlintrc.json), raise a threshold, or add a
   disable comment to reach zero.
 - **Japanese prose keeps 敬体; list items take the plain style.** The prose rule sits in
-  [`AGENTS.md`](../../../AGENTS.md) and covers every `*-ja.md` and every `docs/ja/` page.
+  [`AGENTS.md`](../../../AGENTS.md) and covers every `*-ja.md`.
   Bulleted and numbered list items take the plain style instead, which is what
   `no-mix-dearu-desumasu` requires of a list, so a plain list item is the norm rather than
   register mixing. Writing each register in its own place reaches zero without restructuring a
@@ -275,5 +279,4 @@ dodge a finding on prose you have written; per the priority above, fix the prose
   this norm.
 - [`japanese-document-writing`](../../../.apm/skills/japanese-document-writing/SKILL.md) — the Japanese layer beneath this
   norm.
-- [`docs/ai-development.md`](../../../docs/ai-development.md) — the *Documentation style* section
-  this skill is the authoritative reference for.
+- [`docs/AGENTS.md`](../../../docs/AGENTS.md) — the rules for documentation pages.

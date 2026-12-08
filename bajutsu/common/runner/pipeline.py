@@ -1831,7 +1831,7 @@ class _ScenarioRunner:
         a second, differently-resolved context depending on whether a step or an `expect` entry
         reads it. Every *other* declared target has no such pre-resolved value to reuse, so it goes
         through `_eval_context_for`'s own target-config-first path, matching what
-        `docs/scenarios.md` documents for a non-primary target.
+        `docs/reference/scenario/multi-target.md` documents for a non-primary target.
         """
         pool = self.targets[name]
         collector = lz.collector

@@ -1,0 +1,227 @@
+#!/usr/bin/env python3
+"""Enforce the mechanical documentation rules of ``docs/AGENTS.md``.
+
+Documentation drifts in two ways a reviewer rarely catches: text accretes (history, status, a
+second explanation beside the first) and facts go stale (a path that moved, a link that died, a
+page nobody registered). The rules that guard against both are deterministic string and filesystem
+checks, so they belong on the gate rather than in review.
+
+Run it with ``make lint-docs`` (in ``make check``). Pure and offline: it reads Markdown files, the
+tree, and ``mkdocs.yml``.
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+MAX_LINES = 250
+
+# Repository documents outside docs/ that follow the same content rules.
+ROOT_DOCUMENTS = ("README.md", "CONTRIBUTING.md")
+
+# Machine-written pages: their content is checked by regenerating them, not by these rules.
+GENERATED_DIR = Path("docs/reference/generated")
+# Built by `make roadmap-dashboard` and gitignored, so a link to it cannot resolve in a checkout.
+BUILD_ONLY_PAGES = frozenset({Path("docs/api/roadmap.md")})
+# Folder notes for GitHub and for agents; mkdocs.yml excludes them from the site.
+NON_SITE_NAMES = frozenset({"AGENTS.md", "README.md"})
+# Page types that must name the code they describe.
+SOURCE_REQUIRED_DIRS = (Path("docs/reference"), Path("docs/internals"))
+
+_ROADMAP_ID_RE = re.compile(r"\bBE-\d{4}\b")
+_HISTORY_RE = re.compile(
+    r"\b(previously|formerly|no longer|used to be|originally|historically"
+    r"|(?:was|were|has been|have been) (?:renamed|removed|replaced|retired|deprecated)"
+    r"|in earlier versions|prior to version|as of version"
+    r"|not yet (?:implemented|supported|wired)|coming soon|work in progress|to be implemented)\b",
+    re.IGNORECASE,
+)
+_FENCE_RE = re.compile(r"^\s*(```|~~~)")
+_INLINE_CODE_RE = re.compile(r"`([^`\n]+)`")
+_LINK_RE = re.compile(r"\[[^\]\n]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
+_REPO_PATH_RE = re.compile(
+    r"(?:bajutsu|scripts|tests|demos|docs|tools|deploy|roadmaps|scenarios"
+    r"|BajutsuKit|BajutsuAndroid\w*|IdentifierTool|\.github|\.apm)/[\w./-]*"
+)
+_NAV_ENTRY_RE = re.compile(r"([\w./-]+\.md)\s*$")
+
+
+@dataclass(frozen=True)
+class Finding:
+    """One rule violation, addressed the way an editor jumps to it."""
+
+    path: Path
+    line: int
+    message: str
+
+    def render(self) -> str:
+        """The ``path:line: message`` form compilers and editors share."""
+        return f"{self.path}:{self.line}: {self.message}"
+
+
+def prose_lines(text: str) -> list[tuple[int, str]]:
+    """The numbered lines outside fenced code blocks, where the prose rules apply."""
+    lines: list[tuple[int, str]] = []
+    in_fence = False
+    for number, line in enumerate(text.splitlines(), start=1):
+        if _FENCE_RE.match(line):
+            in_fence = not in_fence
+            continue
+        if not in_fence:
+            lines.append((number, line))
+    return lines
+
+
+def check_history(path: Path, text: str) -> list[Finding]:
+    """Roadmap ids anywhere, and history or status wording in prose."""
+    findings = [
+        Finding(path, number, f"roadmap id {match.group(0)}: a page states current facts only")
+        for number, line in enumerate(text.splitlines(), start=1)
+        for match in _ROADMAP_ID_RE.finditer(line)
+    ]
+    findings += [
+        Finding(path, number, f"history or status wording: {match.group(0)!r}")
+        for number, line in prose_lines(text)
+        for match in _HISTORY_RE.finditer(line)
+    ]
+    return findings
+
+
+def check_shape(path: Path, text: str) -> list[Finding]:
+    """One title, then a summary paragraph, within the line budget."""
+    findings: list[Finding] = []
+    lines = text.splitlines()
+    if len(lines) > MAX_LINES:
+        findings.append(
+            Finding(path, MAX_LINES + 1, f"{len(lines)} lines exceeds {MAX_LINES}: split the page")
+        )
+    content = [(n, line) for n, line in enumerate(lines, start=1) if line.strip()]
+    if not content or not content[0][1].startswith("# "):
+        findings.append(Finding(path, 1, "the page must open with one `# ` title"))
+        return findings
+    if len(content) < 2 or content[1][1].lstrip().startswith(("#", "|", "-", "*", "`", ">", "<")):
+        findings.append(Finding(path, content[0][0], "the title needs a summary paragraph"))
+    return findings
+
+
+def check_source_line(root: Path, path: Path, text: str) -> list[Finding]:
+    """A reference or internals page names the code it describes."""
+    relative = path.relative_to(root)
+    if not any(directory in relative.parents for directory in SOURCE_REQUIRED_DIRS):
+        return []
+    if any(line.startswith("Source:") and "`" in line for _, line in prose_lines(text)):
+        return []
+    return [Finding(path, 1, "a reference or internals page needs a `Source:` line")]
+
+
+def check_paths(root: Path, path: Path, text: str) -> list[Finding]:
+    """Every repository path written in backticks exists."""
+    findings: list[Finding] = []
+    for number, line in prose_lines(text):
+        for match in _INLINE_CODE_RE.finditer(line):
+            token = match.group(1).strip()
+            if _REPO_PATH_RE.fullmatch(token) and not (root / token).exists():
+                findings.append(Finding(path, number, f"path does not exist: {token}"))
+    return findings
+
+
+def check_links(root: Path, path: Path, text: str) -> list[Finding]:
+    """Every relative link points at an existing file."""
+    findings: list[Finding] = []
+    for number, line in prose_lines(text):
+        for match in _LINK_RE.finditer(line):
+            target = match.group(1).split("#", 1)[0]
+            if not target or re.match(r"[a-z][a-z0-9+.-]*:", target):
+                continue
+            resolved = (path.parent / target).resolve()
+            if resolved.exists():
+                continue
+            if resolved.is_relative_to(root) and resolved.relative_to(root) in BUILD_ONLY_PAGES:
+                continue
+            findings.append(Finding(path, number, f"link target does not exist: {target}"))
+    return findings
+
+
+def nav_pages(mkdocs: Path) -> set[Path]:
+    """The pages ``mkdocs.yml`` lists under ``nav``, relative to ``docs/``.
+
+    The file carries Python-object tags that a safe YAML load rejects, so the entries are read by
+    line instead of by parsing.
+    """
+    pages: set[Path] = set()
+    in_nav = False
+    for line in mkdocs.read_text(encoding="utf-8").splitlines():
+        if line.startswith("nav:"):
+            in_nav = True
+            continue
+        if in_nav and line and not line.startswith((" ", "#")):
+            break
+        if in_nav and (match := _NAV_ENTRY_RE.search(line)):
+            pages.add(Path(match.group(1)))
+    return pages
+
+
+def site_pages(root: Path) -> list[Path]:
+    """Every Markdown file under ``docs/`` that the site publishes."""
+    docs = root / "docs"
+    return sorted(p for p in docs.rglob("*.md") if p.name not in NON_SITE_NAMES)
+
+
+def lint(root: Path) -> list[Finding]:
+    """Check the documents under one repository root and return every finding."""
+    findings: list[Finding] = []
+    generated = root / GENERATED_DIR
+    pages = site_pages(root)
+    listed = nav_pages(root / "mkdocs.yml")
+
+    for page in pages:
+        relative = page.relative_to(root / "docs")
+        if relative not in listed:
+            findings.append(Finding(page, 1, "page is not in the mkdocs.yml nav"))
+        if generated in page.parents:
+            continue
+        text = page.read_text(encoding="utf-8")
+        findings += check_history(page, text)
+        findings += check_shape(page, text)
+        findings += check_source_line(root, page, text)
+        findings += check_paths(root, page, text)
+        findings += check_links(root, page, text)
+
+    for entry in sorted(listed):
+        if not (root / "docs" / entry).exists() and Path("docs") / entry not in BUILD_ONLY_PAGES:
+            findings.append(Finding(root / "mkdocs.yml", 1, f"nav entry has no page: {entry}"))
+
+    for name in ROOT_DOCUMENTS:
+        document = root / name
+        if not document.exists():
+            continue
+        text = document.read_text(encoding="utf-8")
+        findings += check_history(document, text)
+        findings += check_paths(root, document, text)
+        findings += check_links(root, document, text)
+
+    return findings
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Print every finding and exit non-zero when there is one."""
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--root", type=Path, default=Path.cwd(), help="repository root")
+    args = parser.parse_args(argv)
+    root = args.root.resolve()
+    findings = lint(root)
+    for finding in findings:
+        relative = Finding(finding.path.relative_to(root), finding.line, finding.message)
+        print(relative.render())
+    if findings:
+        print(f"\n{len(findings)} documentation finding(s). Rules: docs/AGENTS.md", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

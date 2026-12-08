@@ -128,7 +128,7 @@ def _source_tree(root: Path) -> Path:
     (root / "bajutsu").mkdir()
     (root / "bajutsu" / "__init__.py").write_text("", encoding="utf-8")
     (root / "pyproject.toml").write_text("[project]\nname='bajutsu'\n", encoding="utf-8")
-    for name in ("DESIGN.md", "LICENSE", "NOTICE"):
+    for name in ("README.md", "LICENSE", "NOTICE"):
         (root / name).write_text("", encoding="utf-8")
     (root / "README.md").write_text("not packaged", encoding="utf-8")
     return root

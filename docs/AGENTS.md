@@ -1,30 +1,62 @@
-# Prose rules
+# Documentation rules
 
-Read this before you write or revise any prose: a `docs/` page, a roadmap item, `README*`,
-`CONTRIBUTING*`, or an `AGENTS.md`. These are review-time norms, not CI gates, because judging
-prose needs semantic judgment that prime directive 1 keeps off the CI path. Full rules:
-[`ai-development.md`](ai-development.md#documentation-style-every-document-both-languages).
+Read this before you write or change a `docs/` page, `README.md`, `CONTRIBUTING.md`, or an
+`AGENTS.md`. These rules outrank any existing page layout: when a page or a directory does not
+fit them, change the page. Roadmap items follow [`roadmaps/AGENTS.md`](../roadmaps/AGENTS.md)
+instead. `make lint-docs` enforces every rule marked **(gate)**.
 
-## Before the first sentence
+## Content
 
-- Invoke the writing skills first, not after drafting. Always use
-  [`document-writing`](../.apm/skills/document-writing/SKILL.md), plus
-  [`english-document-writing`](../.apm/skills/english-document-writing/SKILL.md) for English or
-  [`japanese-document-writing`](../.apm/skills/japanese-document-writing/SKILL.md) for Japanese.
-- The Japanese skill binds every piece of Japanese you produce: new prose, translations, and
-  revisions.
+| Rule | Detail |
+|---|---|
+| Current facts only | State what the tool does now, in the present tense. |
+| No history **(gate)** | Never write a roadmap id, what the tool did before, when or why a feature arrived, or a migration step from removed behavior. That record lives in the roadmap item and the commit message. |
+| No status and no plans | A page never says what is unfinished, planned, or experimental. A feature is documented when it works. |
+| One fact, one place | Run `make repo-map ARGS="--docs --grep <word>"` first. When another page owns the fact, link to that page and do not restate the fact. |
+| Verified against the code | Check every statement against the implementation before you write it. Never carry a sentence over from older text unchecked. |
+| Rationale is one sentence | Give a reason only where a reader would otherwise misuse the feature. |
 
-## While writing
+## Changing a page
 
-- **Bilingual.** English lives in `docs/`, with a Japanese mirror in `docs/ja/`. Update both when
-  a documented behavior changes.
-- **Japanese register.** Prose in `docs/ja/` and roadmap `*-ja.md` uses 敬体 (ですます調). List
-  items use the plain style, as textlint's `no-mix-dearu-desumasu` expects.
-- **Plain technical prose.** Use no coined terms. Keep an original term (`selector`, `actuator`,
-  `backend`) when a translation reads unnaturally. Keep each document self-contained, and spell
-  out an acronym in full on first use.
-- **Glossary links.** Link the first substantive use of a term defined in
-  [`glossary.md`](glossary.md) to its entry (`ja/glossary.md` on the Japanese side) instead of
-  re-explaining it.
-- **Keep design docs current.** A change to behavior described in [`DESIGN.md`](../DESIGN.md) or
-  [`architecture.md`](architecture.md) updates that document in the same change.
+1. Change the page in the same commit as the code that changes the behavior.
+2. Rewrite the sentence or table row that states the old behavior. Never append a note, an
+   "update" paragraph, or a second explanation beside the first.
+3. Delete the text for a removed feature. A loader error message tells users about a removed key.
+4. Reread the whole page after the edit. It must read as if written today in one pass, with no
+   repeated statement.
+5. Split a page by topic when the edit takes it past 250 lines **(gate)**.
+6. Create a page only when no existing page owns the topic, and add it to the `nav` in
+   [`mkdocs.yml`](../mkdocs.yml) **(gate)**.
+7. Never edit a file under `docs/reference/generated/`. Change the code it comes from, then run
+   `make docs-reference` **(gate)**.
+
+## Form
+
+- **One type per page.** Each page is exactly one of the types below.
+
+  | Type | Answers | Shape |
+  |---|---|---|
+  | Tutorial | How do I get a first result? | Numbered steps, one path, each step with its expected output. |
+  | Guide | How do I do one task? | Numbered steps, prerequisites first. |
+  | Reference | What exactly does a construct do? | One entry per construct, in a fixed order. |
+  | Internals | How is the tool built? | Components, contracts, and data flow. |
+
+- **Reference entries keep one order:** form, fields, behavior, failure, platform support,
+  example. Omit a part that does not apply.
+- **Structure before prose.** Use a table for fields, options, and defaults. Use a numbered list
+  for a procedure and a bullet list for rules. Keep a paragraph to three sentences.
+- **Open with a summary (gate).** Every page starts with one `#` title and one paragraph that says
+  what the page covers. `make repo-map` prints that paragraph as the index entry.
+- **Name the source (gate).** A reference or internals page puts a `Source:` line under the
+  summary, naming the implementing paths in backticks. Every repository path a page writes in
+  backticks must exist.
+- **Links resolve (gate).** A relative link points at an existing file.
+- **Examples are minimal and real.** Take an example from `demos/` or `tests/`, and cut it to the
+  lines that show the construct.
+- **English only.** Use plain terms, and link the first use of a term to
+  [`reference/glossary.md`](reference/glossary.md) instead of redefining it.
+
+## Before you finish
+
+Run `make lint-docs`. For prose mechanics, apply the
+[`english-document-writing`](../.apm/skills/english-document-writing/SKILL.md) skill.
