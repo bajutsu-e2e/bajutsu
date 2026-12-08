@@ -182,7 +182,7 @@ Bajutsu 側の欠落ではありません）。完全な「実装済み vs 未�
   ビルドします
 - **web の場合:** Playwright の Chromium（`playwright install chromium`）が入った任意の OS。Mac は
   不要です
-- **Android の場合:** `adb` と、起動済みのデバイスまたはエミュレータが入った任意の OS。Mac は
+- **Android の場合:** `adb` と、起動済みのエミュレータまたは実機（実機には `runsOn.android.kind` の `device` か `any` の指定が必要）が使える任意の OS。Mac は
   不要です（CI は API 34 のエミュレータで検証しています）
 - **ホスティング可能なサーバ backend の場合:** 制御プレーン向けの Linux ノード（Postgres、S3 互換
   ストレージ）に加えて、Mac ワーカーか Linux ワーカー、あるいはその両方が要ります。詳細は

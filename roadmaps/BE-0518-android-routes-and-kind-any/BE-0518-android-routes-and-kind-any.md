@@ -7,9 +7,9 @@
 |---|---|
 | Proposal | [BE-0518](BE-0518-android-routes-and-kind-any.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **In progress** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0518") |
-| Implementing PR | [#2611](https://github.com/bajutsu-e2e/bajutsu/pull/2611) (units 1–2), [#2736](https://github.com/bajutsu-e2e/bajutsu/pull/2736) (unit 3), [#2741](https://github.com/bajutsu-e2e/bajutsu/pull/2741) (unit 5), [#2772](https://github.com/bajutsu-e2e/bajutsu/pull/2772) (unit 4) |
+| Implementing PR | [#2611](https://github.com/bajutsu-e2e/bajutsu/pull/2611) (units 1–2), [#2736](https://github.com/bajutsu-e2e/bajutsu/pull/2736) (unit 3), [#2741](https://github.com/bajutsu-e2e/bajutsu/pull/2741) (unit 5), [#2772](https://github.com/bajutsu-e2e/bajutsu/pull/2772) (unit 4), [#2806](https://github.com/bajutsu-e2e/bajutsu/pull/2806) (unit 6) |
 | Topic | Platform support |
 | Related | [BE-0467](../BE-0467-environment-specific-settings/BE-0467-environment-specific-settings.md), [BE-0468](../BE-0468-runson-family-and-any-of/BE-0468-runson-family-and-any-of.md), [BE-0481](../BE-0481-android-device-set-location/BE-0481-android-device-set-location.md) |
 <!-- /BE-METADATA -->
@@ -235,7 +235,7 @@ first reason still holds, and this item accepts it: the preference stays virtual
 - [x] Unit 3 — Candidate selection under `any`
 - [x] Unit 4 — Dispatch tokens
 - [x] Unit 5 — Worker declaration and detection
-- [ ] Unit 6 — Documents and demos
+- [x] Unit 6 — Documents and demos
 
 Log:
 
@@ -288,6 +288,13 @@ Log:
   target. Known limits: a job with no scenario text routes by its base tokens alone, and a `kind: any` one then also
   lacks its family tokens. The
   members of one device group each pick their own route set rather than the kinds they share.
+
+- 2026-12-07 — Unit 6 landed ([#2806](https://github.com/bajutsu-e2e/bajutsu/pull/2806)). The pages in both languages now cover the two Android routes,
+  `runsOn.android.kind`, `kind: any`, the stale-declaration rule over a target's kind set, the
+  route tokens, the workers' device reads, and the upgrade order. The `--kind` help of `record`,
+  `crawl`, and `repl` names the `any` behavior. The demo configs needed no change: the Device Farm
+  config already declares `kind: device`, and every other Android target runs on an emulator. The
+  known limits above stay open.
 
 ## References
 
