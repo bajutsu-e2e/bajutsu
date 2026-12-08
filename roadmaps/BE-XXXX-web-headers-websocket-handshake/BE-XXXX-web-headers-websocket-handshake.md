@@ -28,7 +28,7 @@ not pause a WebSocket handshake. The handshake thus leaves the browser with no i
 
 An app that selects a variant, a tenant, or a feature flag by header gets inconsistent behavior. The
 page's HTTP requests carry the header. Its live-update socket does not. The scenario then reaches
-the right screen and receives the wrong data. The scenario then fails on an assertion, far from
+the right screen and receives the wrong data. The run then fails on an assertion far from
 the cause.
 
 The `websocket` step of
@@ -55,11 +55,13 @@ The first unit measures each candidate against a local server that logs the hand
 |---|---|---|
 | Playwright's WebSocket routing | Per socket address | Whether the handshake to the real server can take extra headers |
 | A context-wide extra-header call of CDP | None | It would leak to every origin, so it qualifies only with a way to scope it |
-| A browser-launch setting | None | It would need a scope that the browser lacks |
 
 A candidate qualifies when it adds the header to a handshake inside the scope and to none outside.
-The measurement also checks three cases. They are a handshake after a redirect, a `wss` address,
-and a socket opened from a Web Worker.
+The measurement also checks three cases:
+
+- A handshake after a redirect
+- A `wss` address
+- A socket opened from a Web Worker
 
 ### The gate
 
@@ -99,6 +101,9 @@ page's HTTP requests and its socket.
 
 **Send the header on every handshake.** A context-wide call would reach the handshake. It would also
 send the value to every origin, which is the leak that the scope exists to prevent.
+
+**A browser-launch setting.** A launch flag reaches every handshake.
+The browser offers no scope for it.
 
 **Use the runner's `websocket` step.** The step covers a socket that the runner opens. It cannot
 change the socket that the page opens.

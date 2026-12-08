@@ -61,8 +61,8 @@ Neither candidate has a measurement, so the first unit measures both on Firefox 
 | WebDriver BiDi request interception | Firefox | A second browser connection outside Playwright, because Playwright 1.60 exposes no public BiDi connection |
 | A local proxy that adds the headers | Firefox and WebKit | A certificate that the browser accepts for encrypted traffic, and a new dependency |
 
-WebKit implements no BiDi interception that we know of. The measurement confirms this before the
-item relies on it.
+WebKit implements no BiDi interception that we know of. The measurement confirms that absence
+before the item relies on BiDi.
 
 ### The measurement and its gate
 
