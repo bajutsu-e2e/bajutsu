@@ -40,7 +40,7 @@ _SOCKET_TIMEOUT_SECONDS = 15
 _ACTUATION_TIMEOUT_SECONDS = 30
 
 # Socket timeout for an app switch (`/app/enter`, `/app/leave`). The runner calls XCTest's
-# `activate()`, which does not return until the app has launched and gone idle, then polls up to 10 s
+# `activate()`, which does not return until the app has launched and gone idle, then waits up to 10 s
 # for the foreground. A cold launch on a loaded CI Simulator outlived the 30-second write window, and
 # the host read the slow switch as a mid-run crash. It then respawned the runner while `activate()`
 # was still launching the app, and that respawn's own device calls wedged CoreSimulator in the
