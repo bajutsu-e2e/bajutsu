@@ -4245,6 +4245,7 @@ def run_body(
                 label=label,
                 gate=gate,
                 target_effs=effs,
+                rerun=rerun_run.record(all_scenarios, None),
             ),
             refusal,
         )

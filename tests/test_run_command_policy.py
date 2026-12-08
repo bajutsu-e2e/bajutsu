@@ -332,3 +332,35 @@ def test_a_component_at_the_common_root_of_two_uploaded_scenarios_is_theirs(
     result = invoke(runner, app, argv)
     assert result.exit_code == 2, result.output
     assert "uploaded: deny" in result.output
+
+
+def test_a_refused_rerun_still_records_what_it_reruns(tmp_path: Path) -> None:
+    cfg, scenario, worker = _project(tmp_path, "{uploaded: deny}")
+    earlier = tmp_path / "runs" / "20260101-000000"
+    earlier.mkdir(parents=True)
+    (earlier / "manifest.json").write_text(
+        json.dumps(
+            {
+                "runId": "20260101-000000",
+                "target": "site",
+                "scenarios": [{"scenario": "smoke", "ok": False}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    result = invoke(
+        runner,
+        app,
+        [
+            *("run", "--rerun-failed", "20260101-000000", "--scenario", str(scenario)),
+            *("--backend", "fake", "--config", str(cfg), "--worker-config", str(worker)),
+            *("--config-source", "uploaded", "--runs-dir", str(tmp_path / "runs")),
+        ],
+    )
+
+    assert result.exit_code == 2, result.output
+    [manifest] = [m for m in (tmp_path / "runs").glob("*/manifest.json") if m.parent != earlier]
+    data = json.loads(manifest.read_text(encoding="utf-8"))
+    # Without `rerunOf` the history views would count this run as an ordinary one.
+    assert data["rerunOf"] == "20260101-000000"
+    assert data["ok"] is False
