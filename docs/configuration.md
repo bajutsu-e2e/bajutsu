@@ -699,11 +699,19 @@ The run records each injected header name and its scope in `manifest.json`. The 
 value that reads a `${hooks.*}` output, as if the command entry set `mask: true`.
 
 Some limits remain. A request from a Service Worker or a popup gets the header but never becomes
-an exchange. The WebSocket handshake carries no injected header. A `sleep` step and the email wait
-keep the browser's events flowing. A paused request thus never waits for the pause to end. Any
+an exchange. A `sleep` step and the email wait keep the browser's events flowing. A paused request thus never waits for the pause to end. Any
 other call that blocks without touching the browser still holds a matching request until it
 returns. A slow `command` hook is one example, and an `http` step waiting on its timeout is
 another.
+
+A WebSocket handshake carries no injected header, whether the page or a Web Worker opens the socket.
+We measured the Chromium mechanisms that could reach the handshake. None adds a header inside the
+scope alone ([BE-0569](../roadmaps/BE-0569-web-headers-websocket-handshake/BE-0569-web-headers-websocket-handshake.md)).
+A context-wide header would reach the handshake, but it would also reach every other origin. A
+scenario can still check how the server answers a header. The `websocket` step opens a separate
+socket from the runner and sends its own `headers`
+([`websocket`](scenarios.md#websocket-send-messages-and-wait-for-a-reply)). The page's socket
+still carries no injected header.
 
 #### Android app locale (`runsOn.android.locale`, BE-0478)
 
@@ -2090,6 +2098,13 @@ To add a new app, add **app-side preparation and one config entry**. The tool it
    steps; a scenario opts out with `preconditions.inheritSetup: false`.
 4. **Verify with `bajutsu doctor --target <name>`** — look at the convention score (below).
 5. **Place scenarios** — write identifiers in the app's namespace.
+
+On any backend, a coding agent can draft steps 2 and 5 from the app's source. The
+`bajutsu skill install` command copies a Claude Code skill into the app's repository. On Android
+that skill reads each `android:id` value. It also reads each Compose test tag, when the app exposes
+tags as resource ids. It checks every draft without a device. It reports each missing identifier instead of
+guessing a selector. Step 4 still decides whether the target runs. See
+[`skill install`](cli.md#skill-install).
 
 ## Identifier naming convention
 

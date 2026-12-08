@@ -1,0 +1,13 @@
+# BE-0538 unit 9: scroll the driver conformance scroll screen at step size 0.05 of the viewport. Its
+# content runs far beyond one step, so the end of the list clamps no drag. The target's startWhen
+# and idNamespaces must accept `conformance.ready`; see unit9-overshoot.md.
+- name: conformance-scroll-0.05
+  preconditions:
+    subject:
+      launch:
+        env: { SHOWCASE_UITEST: "1", SHOWCASE_CONFORMANCE: "conformance.scroll" }
+  steps:
+    - wait: { for: { id: conformance.ready }, timeout: 10 }
+    - scroll: { to: { id: conformance.scroll.tall }, direction: down, amount: 0.05, maxScrolls: 120 }
+  expect:
+    - exists: { id: conformance.scroll.tall }

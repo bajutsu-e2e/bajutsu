@@ -49,6 +49,7 @@ no login, no AI runtime. Clone the repo and it works immediately.
 | | `mcp` / `worker` | serve run/doctor as MCP tools / run a background job worker |
 | | `serve` | the local web UI — boots with nothing configured; its Claude tabs degrade gracefully |
 | | `triage` | diagnose a failed run with the rule-based agent (no `--ai`) |
+| | `skill install` | copy the scenario-authoring skill into a project for Claude Code |
 | **Uses Claude** | `record` | author a scenario by driving the app with Claude |
 | | `crawl` | explore an app autonomously with Claude to build a screen map |
 | | `triage --ai` | diagnose a failed run with Claude instead of the rule-based agent |
@@ -63,6 +64,11 @@ Since
 not name a prompt, the guard read a screenshot with a model and tapped where the model directed. That
 fallback is gone from `run`, so the guard needs no credential and consults none. It leaves a
 prompt it cannot name alone, and names the prompt in the blocked step's own failure instead.
+
+The `skill install` command copies files and nothing more, so it sits in the Claude-free column.
+The installed skill drafts scenarios inside Claude Code, an external coding agent. That drafting
+never runs inside the `bajutsu` process. The skill calls the Claude-free commands as a user would.
+That drafting is no `bajutsu` code path, so the table gives it no row of its own.
 
 The split makes the [Tier-1 / Tier-2 boundary](concepts.md) visible. Nothing here puts a model on
 the `run` / CI gate.

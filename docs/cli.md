@@ -76,8 +76,50 @@ terminal behaviors above apply on macOS and Linux only.
 |---|---|
 | 0 | every scenario passed; a not-applicable record beside them does not change this |
 | 1 | a scenario failed, or every record was not applicable (`no run executed`) |
+| 1 | a rerun has a not-found or not-applicable cell |
 | 2 | a usage error, such as an unknown flag or an unloadable config |
 | 128 + the signal number | `run` received SIGINT (130), SIGTERM (143), or SIGHUP (129), whatever the cancelled run reported |
+
+### Rerunning what did not pass
+
+`--rerun-failed <run>` reruns the cells that an earlier run left unconfirmed
+([BE-0531](../roadmaps/BE-0531-rerun-failed-scenarios/BE-0531-rerun-failed-scenarios.md)).
+The argument is a run id under `--runs-dir`. It can also be the store URI that
+`--evidence-store` uploaded the run to. A rerun needs no AI call and adds no verdict rule.
+The rerun is an ordinary run over a smaller set.
+
+```bash
+bajutsu run scenarios/ --target shop                          # some scenarios do not pass
+bajutsu run scenarios/ --target shop --rerun-failed <run-id>  # run those cells again
+```
+
+- **What counts as unconfirmed.**
+  An entry whose `ok` is not `true` in the earlier manifest runs again. That covers a cancelled scenario, a data row, and a matrix cell.
+  A matrix cell means one `--browsers` engine, or one device condition.
+  A `notApplicable` record counts too, because nothing ever confirmed that cell.
+- **The earlier run stays untouched.** `run` reads its `manifest.json` and writes nothing there.
+  The rerun gets its own run id and manifest. The manifest records `rerunOf`, the earlier run id.
+  It also records `notFound`, described next.
+  The report, JUnit, and CTRF outputs label the run as a rerun.
+- **A cell that cannot rerun fails the run.**
+  A `notFound` entry names a cell the suite does not form now.
+  A scenario that left the suite is one example.
+  A device condition that the suite stopped declaring is another.
+  A `notApplicable` cell is one that no device matched.
+  Either kind sets `ok: false` and exit code 1. A rerun never reads green over an unconfirmed cell.
+  When the selection comes up empty, `run` still writes the manifest.
+- **The target comes from the earlier run.** The manifest records the target, so `--target` is
+  optional. A `--target` that names another target exits 2. So does an earlier run with no
+  recorded target. A scenario that declares its own target resolves it as an ordinary run does.
+- **The engines come from the earlier run.**
+  A `--browsers` run reruns the engines that did not pass. Adding `--browser` or `--browsers` next to such cells exits 2.
+- **A changed scenario triggers a warning.**
+  A definition may differ from the earlier run's record. Then `run` warns on stderr and uses the current definition.
+  Compare `provenance.scenarioHash` in the two manifests to see which scenarios changed.
+- **An ambiguous name exits 2.** Two scenarios in the suite may share the name of an unconfirmed
+  cell. Then `run` cannot tell which scenario the earlier run meant.
+
+The `serve` run view has no rerun button. Rerunning is a command-line step.
 
 ### When `--target` is optional
 
@@ -119,6 +161,7 @@ uses it as always. Each self-declaring file has it checked for membership instea
 | `--browser` | target `runsOn.browser.kind` (chromium) | web backend: the browser to drive for this run — `chromium` / `chrome` / `edge` / `firefox` / `webkit`; omit to use the target's `runsOn.browser.kind` config. The flag replaces that field, so a browser list the target declares stops counting as a device condition. On a target that lists its browsers, the flag names one of them, and any other browser exits 2 ([configuration](configuration.md), [BE-0076](../roadmaps/BE-0076-web-cross-browser-engines/BE-0076-web-cross-browser-engines.md), [BE-0468](../roadmaps/BE-0468-runson-family-and-any-of/BE-0468-runson-family-and-any-of.md)) |
 | `--browsers` | "" | web backend: run the **cross-browser matrix** — a comma list of browser kinds (e.g. `chromium,firefox,webkit`); each scenario runs once per browser and the run is green only if every browser passes ([configuration](configuration.md#cross-browser-matrix---browsers-be-0076)). On a target that lists its browsers, every named browser must be listed, or the flag exits 2. A single engine is exactly `--browser` |
 | `--kind` | every kind in the target's `runsOn.<platform>.kind` | iOS and Android: run these kinds alone — `simulator` or `device` on iOS, `emulator` or `device` on Android, or a comma list; one run per named kind. Each must be a kind the target declares: a kind its `kind` list leaves out exits 2 and names the target's kinds, and a target with a single kind accepts that kind alone. A named kind keeps its coordinate, so `--kind device` keys the same history as the device run of the full list. A target whose kind is `any` takes one named kind and runs on it; without the flag, the run picks the kind from the scenario and the free devices, virtual first ([BE-0518](../roadmaps/BE-0518-android-routes-and-kind-any/BE-0518-android-routes-and-kind-any.md)). The flag applies to the command's `--target`, so a run whose scenarios declare a second iOS or Android target exits 2 ([BE-0468](../roadmaps/BE-0468-runson-family-and-any-of/BE-0468-runson-family-and-any-of.md)) |
+| `--rerun-failed` | — | rerun only what did not pass in an earlier run, named by its run id or its store URI (`s3://…` or `gs://…`). Reads that run's `manifest.json` and never writes to it. See [Rerunning what did not pass](#rerunning-what-did-not-pass) |
 | `--progress / --no-progress` | off | stream per-scenario / per-step progress lines to stderr (the `serve` UI consumes these) |
 | `--score / --no-score` | off | print the app's entry-screen convention score (doctor's Ready/Partial/Blocked grade) to stderr, computed from this run's own first launch — so CI reads the tell without a separate `doctor` step that cold-spawns a second runner. Diagnostic only; never affects pass/fail |
 | `--trace-driver` | off | write `<sid>/driver_trace.json` per scenario, recording every Python↔driver call — the driver method invoked, its host-device round trips, and (on Android) which of those fell back to a subprocess — with a start time and an elapsed duration, attributed to the step it happened during ([BE-0415](../roadmaps/BE-0415-driver-call-trace-per-scenario/BE-0415-driver-call-trace-per-scenario.md)). Diagnostic only; never affects pass/fail |
@@ -368,7 +411,7 @@ A **runnability gate** plus the **convention score** for the current screen (AI-
 [configuration](configuration.md#doctor-the-convention-score)).
 
 ```bash
-bajutsu doctor --target <name> [--udid booted] [--backend ...] [--config ...] [--scenario <file.yaml>] [--environment-only] [--worker-config <worker.yaml>]
+bajutsu doctor --target <name> [--udid booted] [--backend ...] [--config ...] [--scenario <file.yaml>] [--environment-only | --capabilities-only] [--worker-config <worker.yaml>]
 ```
 
 - `doctor` first runs the environment gate (`preflight.py`). The gate checks the required CLIs for the
@@ -382,6 +425,13 @@ bajutsu doctor --target <name> [--udid booted] [--backend ...] [--config ...] [-
 - `--scenario <file.yaml>` runs a device-free **capability preflight** (BE-0024): before the screen
   probe, it checks whether the scenario uses constructs the chosen backend can't perform and **exits
   1** if any are unsupported.
+- `--capabilities-only` (with `--scenario`) stops right after that capability preflight
+  ([BE-0330](../roadmaps/BE-0330-scenario-authoring-skill/BE-0330-scenario-authoring-skill.md)).
+  The mode acquires no device and skips the environment gate. It exits 0 when the backend supports
+  every construct the scenario uses, and 1 when it does not. A scenario drafted before anyone boots a
+  device gets its verdict this way. The environment gate would stop on the missing device instead.
+  The config gate still runs first, so a target error exits 2. The flag needs a scenario file. The
+  flag cannot combine with `--environment-only` either.
 - `--worker-config` takes the same worker capability file as [`run`](#run). An `appium` file sends
   the screen probe of a target on the grid's platform to the grid.
 - A device condition adds a `runs:` section. The conditions are `kind`, `family`, `model`, and `os`
@@ -453,7 +503,7 @@ Two further modes prove determinism by *observation* instead of static grading:
 
 ```bash
 bajutsu audit <scenario.yaml> --repeat K --target <name>   # run K times, diff the outcomes (takes --worker-config, like run)
-bajutsu audit --history <runs-dir>                         # mine past runs for flakiness
+bajutsu audit --history <runs-dir> [--include-reruns]      # mine past runs for flakiness
 ```
 
 - `--repeat K` runs the scenario `K` times under identical preconditions and reports anything whose
@@ -467,6 +517,9 @@ bajutsu audit --history <runs-dir>                         # mine past runs for 
   in a suite flaked. Runs with no fingerprint (pre-provenance) can't be grouped and are reported as
   skipped. Like the other modes it is read-only and **exits 0 even when it finds flakiness** (only a
   missing runs dir exits 2).
+- **Reruns stay out by default.** A rerun holds the cells that did not pass before. Counting it
+  would score a retried cell as a new flip. `--include-reruns` counts reruns anyway.
+  The command does not report a skipped rerun as a skipped run.
 - **A history is per OS version**
   ([BE-0358](../roadmaps/BE-0358-device-os-as-a-first-class-fact/BE-0358-device-os-as-a-first-class-fact.md)).
   The group key also carries the device operating-system (OS) version the run happened on, parsed
@@ -586,11 +639,14 @@ answers *"how is the whole suite doing over time?"* It aggregates the `manifest.
 under a directory, with no device, no AI, and no verdict.
 
 ```bash
-bajutsu stats --runs <dir> [--json] [--html <path>]
+bajutsu stats --runs <dir> [--json] [--html <path>] [--include-reruns]
 ```
 
 - **`--runs <dir>`** is the directory of past runs to aggregate. `stats` reads each run's `manifest.json`
   and skips an unreadable or malformed one. A missing directory exits 2.
+- **`--include-reruns`** counts the runs that `run --rerun-failed` wrote. Without it, `stats`
+  skips them. A rerun holds the cells that did not pass before and would skew every rate.
+  The `serve` stats panel always skips them and has no such option.
 - Reports, as text or `--json` for tooling:
   - **Pass-rate over time** — overall and per day (the day is parsed from the run id's timestamp
     prefix; a custom-labelled run id has no day and buckets under `(no date)`).
@@ -627,7 +683,7 @@ sorts the whole suite flaky-first and scores how badly each one flips, so a team
 offenders at a glance, with no device, no AI, and no verdict.
 
 ```bash
-bajutsu flakiness --history <runs-dir> [--json] [--window N]   # mine a directory of run manifests
+bajutsu flakiness --history <runs-dir> [--json] [--window N] [--include-reruns]   # mine a directory of run manifests
 bajutsu flakiness [--org <org>] [--json] [--window N]          # read the serve database (BAJUTSU_DATABASE_URL)
 ```
 
@@ -670,6 +726,8 @@ bajutsu flakiness [--org <org>] [--json] [--window N]          # read the serve 
   <org>`** picks the tenant whose runs the database read mines.
 - A run with no `provenance.scenarioHash` (a pre-provenance run) or no recorded verdict can't be
   grouped and is reported as skipped, exactly as in `audit --history`.
+- **Reruns stay out by default**, as in `audit --history`. **`--include-reruns`** brings back the
+  runs that `run --rerun-failed` wrote. The `serve` flakiness panel always skips them.
 - **Advisory and read-only**: the command only reports flakiness already recorded in history. It re-runs
   nothing, recomputes no verdict, and **never gates CI**.
 
@@ -1675,6 +1733,40 @@ default leaves out.
 The schema checks a target as written, before `defaults` merges into it. A default may supply
 any group, so every group is optional in the schema. A target that names its `platform` alone
 passes the schema. The loader still refuses that target when no default supplies `subject.id`.
+
+## `skill install`
+
+Copies Bajutsu's scenario-authoring skill into a project, for Claude Code to use
+([BE-0330](../roadmaps/BE-0330-scenario-authoring-skill/BE-0330-scenario-authoring-skill.md)).
+The skill drafts a `targets.<name>` entry and the first scenarios from the project's own source. The
+command itself copies files and calls no model.
+
+```bash
+bajutsu skill install [--dest .claude/skills/bajutsu-scenario-author] [--force]
+```
+
+- The source is the installed `bajutsu` package, so the copy matches the version the project runs.
+  The skill holds a playbook, `SKILL.md`, and verbatim copies of five pages: [scenarios](scenarios.md),
+  [DSL grammar](dsl-grammar.md), [configuration](configuration.md), [selectors](selectors.md), and
+  the [glossary](glossary.md).
+- `--dest` names the skill directory. The default is `.claude/skills/bajutsu-scenario-author`
+  under the working directory.
+- Each install leaves a marker file, `.bajutsu-skill-install`, in the directory. A later install
+  replaces a directory that carries the marker. A re-run after an upgrade of `bajutsu` thus
+  refreshes the skill.
+- Any other existing path makes the command **exit 1** and stay untouched. `--force` replaces that
+  path anyway.
+
+The skill checks every draft with four commands before it reports the draft ready. None of the four
+changes a file:
+
+1. `lint`
+2. `audit`
+3. `trace --explain`
+4. `doctor --scenario --capabilities-only`
+
+None of the four needs a device or a model. The skill's verdict stops at "well-formed". A `doctor` probe or a `run` against
+the running app stays the step that decides pass or fail.
 
 ## `runner`
 

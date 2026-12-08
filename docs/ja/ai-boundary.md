@@ -49,9 +49,15 @@ Claude を使わない側のすべては、設定ゼロで動きます。資格�
 | | `mcp` / `worker` | run / doctor を MCP ツールとして提供する、またはバックグラウンドのジョブワーカーを動かす |
 | | `serve` | ローカルの Web UI。何も設定せずに起動し、Claude のタブは無理なく縮退する |
 | | `triage` | ルールベースのエージェントで失敗した実行を診断する（`--ai` なし） |
+| | `skill install` | シナリオ執筆スキルを Claude Code 用にプロジェクトへコピーする |
 | **Claude を使う** | `record` | Claude でアプリを操作しながらシナリオを作成する |
 | | `crawl` | Claude で自律的にアプリを探索し、画面マップを作る |
 | | `triage --ai` | ルールベースの代わりに Claude で失敗した実行を診断する |
+
+`skill install` はファイルをコピーするだけなので、Claude-free の列に入ります。インストールされた
+スキルがシナリオを下書きする場所は、`bajutsu` ではなく外部のコーディングエージェントである Claude Code です。
+スキルは、利用者と同じように Claude-free のコマンド `lint`、`audit`、`trace --explain`、
+`doctor` を呼びます。この下書きは `bajutsu` のコード経路ではないため、表に独自の行を持ちません。
 
 分類はコマンド名ではなく経路の粒度で行います。`triage` は Claude を使わず、`--ai` フラグ一つで
 Claude の経路に切り替わります。
