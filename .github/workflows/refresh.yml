@@ -111,6 +111,7 @@ jobs:
     outputs:
       changed: ${{ steps.prep.outputs.changed }}
       check-result: ${{ steps.check.outputs.result }}
+      base-sha: ${{ steps.base.outputs.sha }}
     steps:
       # Check out the DEFAULT branch with the read-only default token, and keep no credential in the
       # working tree: the LLM can read `.git/config`, so a persisted token would be exposed to it.
@@ -121,6 +122,11 @@ jobs:
           ref: main
           fetch-depth: 0
           persist-credentials: false
+
+      # `publish` checks out this exact commit so the patch applies even if `main` moves meanwhile.
+      - name: Record the base commit
+        id: base
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Install uv
         uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9  # v9.0.0
@@ -215,8 +221,9 @@ jobs:
     if: needs.author.outputs.changed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # No LLM runs here, and the only code executed is tracked repo code from `main`; the patch is
-    # applied as data and the allowlist is enforced again before anything is pushed.
+    # No LLM runs here. The patch is LLM-authored, so it is applied as data only: the scripts run from
+    # a copy taken BEFORE the apply (a patch could otherwise rewrite them while the App token is
+    # live), and the allowlist is enforced again before anything is pushed.
     permissions:
       contents: read
     steps:
@@ -232,7 +239,7 @@ jobs:
       - name: Check out main with the App token
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
-          ref: main
+          ref: ${{ needs.author.outputs.base-sha }}
           fetch-depth: 0
           token: ${{ steps.app-token.outputs.token }}
 
@@ -242,8 +249,8 @@ jobs:
           name: refresh-handoff-${{ inputs.label }}
           path: ${{ runner.temp }}/handoff
 
-      # The script is stdlib-only, so plain `python3` runs it — no dependency install in the job that
-      # holds the App token.
+      # The scripts are stdlib-only, so plain `python3` runs them — no dependency install in the job
+      # that holds the App token. Run the pre-apply copy, never the working-tree one.
       - name: Apply the patch and re-enforce the allowlist
         env:
           APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
@@ -251,8 +258,11 @@ jobs:
         run: |
           git config user.name "${APP_SLUG}[bot]"
           git config user.email "${APP_SLUG}[bot]@users.noreply.github.com"
-          python3 scripts/refresh_pr.py apply --patch-file "$RUNNER_TEMP/handoff/refresh.patch"
-          python3 scripts/refresh_pr.py enforce \
+          mkdir "$RUNNER_TEMP/trusted"
+          cp scripts/refresh_pr.py scripts/gh_cli.py "$RUNNER_TEMP/trusted/"
+          python3 "$RUNNER_TEMP/trusted/refresh_pr.py" apply \
+            --patch-file "$RUNNER_TEMP/handoff/refresh.patch"
+          python3 "$RUNNER_TEMP/trusted/refresh_pr.py" enforce \
             --allow "$ALLOW" --strays-file "$RUNNER_TEMP/reenforce-strays.txt"
           cat "$RUNNER_TEMP/reenforce-strays.txt" >> "$RUNNER_TEMP/handoff/strays.txt"
 
@@ -269,7 +279,7 @@ jobs:
           TITLE: ${{ inputs.title }}
           CHECK_RESULT: ${{ needs.author.outputs.check-result }}
         run: |
-          python3 scripts/refresh_pr.py publish \
+          python3 "$RUNNER_TEMP/trusted/refresh_pr.py" publish \
             --branch "$BRANCH" --base main --label "$LABEL" --title "$TITLE" \
             --bot-email "${APP_SLUG}[bot]@users.noreply.github.com" \
             --check-result "$CHECK_RESULT" \
