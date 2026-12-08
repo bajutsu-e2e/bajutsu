@@ -155,6 +155,7 @@ nav:
       - Selector resolution: internals/selector-resolution.md
       - Recording agent: internals/recording-agent.md
       - Serve: internals/serve.md
+      - Serve and workers: internals/serve-and-workers.md
       - Python API:
           - Overview: api/README.md
           - Configuration: api/config.md

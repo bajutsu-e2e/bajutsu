@@ -1,6 +1,6 @@
 # Add workers
 
-A worker is a process that leases queued jobs from the control plane. It runs them and uploads the results. Add a Mac worker for the iOS Simulator and a Linux container for web (Playwright) runs. The server never runs a job. A queue with no matching worker waits.
+A worker is a process that leases queued jobs from the control plane. It runs them and uploads the results. Add a Mac worker for the iOS Simulator and a Linux container for web (Playwright) runs. The server never runs a job. A queue with no matching worker waits. For how the server and a worker split a job, see [serve and workers](../../internals/serve-and-workers.md).
 
 ## Prerequisites
 

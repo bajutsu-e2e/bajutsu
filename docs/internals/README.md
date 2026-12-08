@@ -9,4 +9,5 @@ How Bajutsu works inside: layers, the run pipeline, the drivers, and the server.
 | [Drivers](drivers.md) | The `Driver` protocol, optional provider protocols, capability registration, and a checklist for a new backend. |
 | [Selector resolution](selector-resolution.md) | The algorithm that turns a selector and a screen snapshot into one element. |
 | [Recording agent](recording-agent.md) | The agent protocol behind `bajutsu record` and `bajutsu crawl`. |
+| [Serve and workers](serve-and-workers.md) | How the server and a worker split one job: roles, layouts, job states, leases, and what happens when a worker stops. |
 | [Serve](serve.md) | The control plane behind `bajutsu serve` and `bajutsu worker`: processes, HTTP API, queue, leases, storage, and auth. |

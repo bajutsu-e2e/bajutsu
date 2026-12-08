@@ -7,4 +7,5 @@ Run the web UI, a server, and workers on your own machines. Pick single-machine 
 | [Single machine](single-machine.md) | Keeping the web UI running on one Mac so a team reaches it over a private network. |
 | [Server](server.md) | The control plane for a team, with GitHub sign-in, roles, organizations, a database, and an object store. |
 | [Workers](workers.md) | Adding Mac and Linux workers that lease queued jobs and upload results. |
+| [Serve and workers](../../internals/serve-and-workers.md) | How the server and its workers share one job, for readers who want the model before the setup. |
 | [Operations](operations.md) | Day-two tasks for a server you run, from reading logs to upgrading it. |
