@@ -40,8 +40,8 @@ Every step needs the baseline `query` and `elements` capabilities. Preflight rej
 needs a token the backend lacks. It runs before any device work and names each such step. The
 tokens are in [backend capabilities](../generated/capabilities.md).
 
-A live Appium iOS endpoint declares only `query`, `elements`, `screenshot`, and `semanticTap`.
-It adds `conditionWait` and `multiTouch`.
+A live Appium iOS endpoint declares only `query`, `elements`, `screenshot`, `semanticTap`,
+`conditionWait`, and `multiTouch`.
 
 ## Taps
 

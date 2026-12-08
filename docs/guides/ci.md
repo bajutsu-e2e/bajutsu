@@ -105,14 +105,14 @@ Run the full suite when `complete` is `false`, because some changed file mapped 
 ## Artifacts and annotations
 
 - Upload `runs/` with `if: always()`. It holds `report.html`, `junit.xml`, `ctrf.json`, and the evidence ([outputs](../reference/outputs.md)).
-- `--zip` also writes `runs/<runId>.zip`, one file for upload.
+- `--zip` writes one file for upload ([reports](reports.md#feed-ci-and-share)).
 - Feed `runs/*/junit.xml` to any JUnit reporter. A failing scenario is a failing test case.
 - Inside Actions, `run` prints an `::error` annotation per failed scenario. It also adds a result table to the job summary.
 - Read the report as in [reports](reports.md).
 
 ## Composite actions
 
-Both actions live under `.github/actions/` in the Bajutsu repository. Reference them as `bajutsu-e2e/bajutsu/.github/actions/<name>@<ref>`.
+The two actions below live under `.github/actions/` in the Bajutsu repository. Reference them as `bajutsu-e2e/bajutsu/.github/actions/<name>@<ref>`.
 
 **`post-evidence`** posts one sticky comment on the pull request. It lists each failed scenario with its failing step and reason, and links the evidence it uploads. It installs no Bajutsu and never changes the job result.
 
@@ -139,6 +139,7 @@ It has one output, `artifact-url`. The remaining inputs are in `.github/actions/
 | `udid` | `booted` | Simulator UDID |
 | `backend` | `xcuitest` | Actuator backend |
 | `config` | `bajutsu.config.yaml` | Config path |
+| `log-predicate` | empty | `NSPredicate` that narrows every `deviceLog` capture, passed as `run --log-predicate` |
 | `artifact-name` | `bajutsu-run` | Name of the uploaded artifact |
 
 It outputs `artifact-url`, which you can pass to `post-evidence` with `upload: "false"`.

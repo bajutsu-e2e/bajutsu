@@ -10,9 +10,9 @@ Source: `bajutsu/run/cli.py`, `bajutsu/run/internal.py`, `bajutsu/common/runner/
 flowchart TD
   A["bajutsu run (wrapper)"] --> B["python -m bajutsu.run.internal"]
   B --> C["run_body: config, scenarios, checks, build"]
-  C --> D["acquire devices, open pools"]
+  C --> D["acquire devices"]
   D --> E["beforeRun hooks"]
-  E --> F["run_all: per scenario"]
+  E --> F["open pools, run_all: per scenario"]
   F --> G["capability preflight"]
   G --> H["lease, launch, readiness"]
   H --> I["run_scenario: setup, steps, expect, cleanup"]
@@ -29,8 +29,8 @@ flowchart TD
 | 4 | Scenario load and expansion | `bajutsu/run/cli.py` (`_load_scenarios`), `bajutsu/common/scenario/expand.py` |
 | 5 | Selection and refusals (tags, worker capability, device groups) | `bajutsu/run/cli.py` (`_filter_scenarios`, `_reject_*`) |
 | 6 | App build when the binary is missing | `bajutsu/common/runner/build.py` |
-| 7 | Device provider, pool, lease | `bajutsu/common/runner/device_provider/`, `bajutsu/common/runner/pool.py` |
-| 8 | Hooks, per-scenario pipeline | `bajutsu/common/runner/pipeline.py` (`run_all`, `_ScenarioRunner`) |
+| 7 | Device provider, device acquisition, pool, lease | `bajutsu/common/runner/device_provider/`, `bajutsu/common/runner/pool.py` |
+| 8 | `beforeRun` hooks, then the per-scenario pipeline | `bajutsu/run/cli.py` (`_dispatch`), `bajutsu/common/runner/pipeline.py` (`run_all`, `_ScenarioRunner`) |
 | 9 | Capability preflight | `bajutsu/common/capability/capability_preflight.py` |
 | 10 | Driver launch and readiness | `bajutsu/common/runner/launch.py`, `bajutsu/common/platform_lifecycle/` |
 | 11 | Step loop | `bajutsu/common/orchestrator/loop/` |
@@ -45,13 +45,13 @@ flowchart TD
 - Expansion replaces `use` and data rows. After it, the loop sees no component references.
 - A missing app binary is built from `subject.build`. The worker's command policy decides whether the command may run.
 - Device providers resolve where devices come from (`local`, `appium`, `leased`, `devicefarm-host`). A provider only decides where. It never decides a step.
-- `beforeRun` hooks run once before the first lease. If they fail, no scenario runs and the run fails.
+- `beforeRun` hooks run once before the first lease. If they fail, no scenario runs and the run exits 2.
 
 ## Per scenario
 
 `run_all` runs each scenario through `_ScenarioRunner.run_one`. With `--workers N` the scenarios run on a thread pool of N. Results keep declaration order.
 
-1. **Preflight.** The scenario's required capabilities are checked against the actuator's static set. An unsupported construct fails the scenario with `unsupported on backend '<actuator>': <reasons>` before any lease.
+1. **Preflight.** The scenario's required capabilities are checked against `capabilities_for_run`, the actuator's set narrowed to the run's route. An unsupported construct fails the scenario with `unsupported on backend '<actuator>' (target '<name>'): <reasons>` before any lease.
 2. **Lease.** `lease(eff, scenario)` blocks until a pooled device is free. It launches the app and returns a `Lease` (driver, sink, relaunch, control, collector, release).
 3. **Readiness.** `launch_driver` polls until the UI has rendered. The `startWhen` selector is the strongest signal.
 4. **Phases.** `run_scenario` runs, in order: `setup`, `steps`, `expect`, then `cleanup` dispatched by the verdict. Each phase numbers its steps from zero.
@@ -87,7 +87,7 @@ A `BackendCrashError` is infrastructure, not a verdict. `run_one` catches it and
 
 | Knob | Env var | Default | Meaning |
 |---|---|---|---|
-| `crash_retries` | `BAJUTSU_CRASH_RETRIES` | 1 | Re-runs after a crash. Total attempts are retries plus 1. 0 disables recovery. An invalid value reads as the default. |
+| `crash_retries` | `BAJUTSU_CRASH_RETRIES` | 1 | Re-runs after a crash. Total attempts are retries plus 1. 0 or a negative value disables recovery. An unparseable value reads as the default. |
 | `crash_recovery_budget` | `BAJUTSU_CRASH_RECOVERY_BUDGET` | unbounded | Seconds one scenario may spend respawning, counted from its first crash. Zero, negative, or invalid reads as unbounded. |
 | `run_crash_recovery_budget` | `BAJUTSU_RUN_CRASH_RECOVERY_BUDGET` | unbounded | Cumulative recovery seconds across one `run_all` call. |
 

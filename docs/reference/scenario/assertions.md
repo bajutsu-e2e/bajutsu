@@ -130,7 +130,7 @@ These read the exchanges the run observed. [network](network.md) owns the matche
 - In one block, two `request` entries with no `count` need two different exchanges.
 - A `request` or `event` matcher needs at least one criterion. An empty `query` or `body` map fails to load.
 - `responseSchema` resolves `schema` in the schemas directory. A path that leaves it fails. The directory is `--schemas`, else the target's `paths.schemas`, else `schemas/` beside the scenario.
-- Use `responseSchema` in `expect`. A step-level `assert` has no schema context.
+- Use `responseSchema` in `expect`. In a step-level `assert` it always fails with `no schema context provided`.
 - A `query` or `body` value must be a quoted string, an operator map, or a nested map or list (`body` only).
 
 ## `clipboard`

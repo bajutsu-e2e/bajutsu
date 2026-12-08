@@ -87,4 +87,4 @@ A resolver that runs on the device must give the same outcome as the Python refe
 | `tests/fixtures/be0408/selector_resolution.json` | Language-neutral cases: `name`, `note`, `elements`, `selector`, `findAll`, `resolveUnique`. |
 | `tests/driver_conformance.py` | Each backend must report ambiguity as `AmbiguousSelector`. See [architecture](architecture.md#tests). |
 
-Every fixture element spells out all five fields, with `null` or `[]` for absence. Fixtures are authored by hand, not captured from a device.
+Every fixture element spells out all five fields, with `null` or `[]` for absence. The fixtures are ported from the Python reference tests, not captured from a device.

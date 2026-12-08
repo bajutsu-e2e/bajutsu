@@ -70,7 +70,7 @@ its phase.
 | `device.ios.locale` | The app and Simulator language. A value that differs from the target's forces a cold respawn. |
 | `device.android.locale` | The app's per-app language. System dialogs stay on the target's locale. |
 | `device.<platform>.seedPhotos` | Image paths seeded into the photo library, relative to the scenario file. iOS needs an effective `reinstall: erase`. |
-| `inheritSetup` | Default `true`. `false` skips every declared target's `hooks.setup`. Its `cleanup` still runs. |
+| `inheritSetup` | Default `true`. `false` skips every declared target's `hooks.setup`, `beforeScenario`, and `afterScenario`. Its `cleanup` still runs. |
 
 - A scenario cannot set `id`, `path`, `build`, `startWhen`, or `idNamespaces`. The target owns them.
 - A `device` block for a platform the run does not drive has no effect.
@@ -87,8 +87,9 @@ runtime prompt never appears. Use `interrupts` to answer a prompt that does appe
 
 - Services: `location`, `camera`, `microphone`, `contacts`, `photos`, `calendar`, `notifications`.
 - An unknown service or action fails at load.
-- iOS Simulator and Android apply it. Android supports every service. iOS does not support
-  `notifications`. Web and the device routes do not apply it.
+- The iOS Simulator, a device-farm managed Simulator, and Android apply it. Android supports every
+  service. iOS does not support `notifications`. Web, a physical iOS device, and a live Appium iOS
+  endpoint do not apply it.
 
 ## `setup`
 

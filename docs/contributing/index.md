@@ -19,7 +19,7 @@ page that owns its rules. The prime directives in [`AGENTS.md`](../../AGENTS.md)
    [pull requests](pull-requests.md).
 8. **Answer review and CI** until every check is green and no thread is open. See
    [pull requests](pull-requests.md) and [gate and CI](gate-and-ci.md).
-9. **Merge.** The ruleset requires six checks, one approval, and resolved threads. See
+9. **Merge** once the required checks are green. See
    [required checks](gate-and-ci.md#required-checks).
 
 ## Agent skills

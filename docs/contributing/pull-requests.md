@@ -23,7 +23,7 @@ Form: `[BE-NNNN] type(scope): summary`.
 | `type` | `feat`, `fix`, `chore`, `ci`, `refactor`, `test`, `perf`, or `docs` |
 | `(scope)` | Lower-case words, digits, `,`, `_`, `-`. Required for every type except `docs` |
 | summary | Imperative, one line, no trailing period |
-| `[BE-NNNN] ` | Present only when the branch is `claude/be-NNNN-<slug>` (the PR implements a numbered item) |
+| `[BE-NNNN] ` | Present only when the branch name carries `be-NNNN`, as in `claude/be-NNNN-<slug>` (the PR implements a numbered item) |
 
 - A PR that creates a roadmap item has no prefix: CI allocates its id after merge.
 - `pr-title.yml` runs `scripts/lint_pr.py --title-only` on open, edit, reopen, and push.
@@ -56,8 +56,7 @@ present-tense prose about what the change is, not how you got there.
 | Anything else | The human, unless asked | Draft |
 
 - Never mark a Draft ready while a check fails or a thread stays open. The human decides.
-- Merge needs six checks, one approval of the latest push, and resolved threads
-  ([gate and CI](gate-and-ci.md#required-checks)).
+- Merge needs the required checks green ([gate and CI](gate-and-ci.md#required-checks)).
 
 ## After you open it
 

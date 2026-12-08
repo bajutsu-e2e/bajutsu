@@ -68,7 +68,7 @@ A step that acts on an element resolves its selector against the current screen 
 |---|---|
 | Exactly one | The step acts on it. |
 | None | The step fails with `no match: <selector>`. |
-| Two or more | The step fails with `N elements matched <selector> - add within or index to disambiguate`. |
+| Two or more | The step fails with `N elements matched <selector> — add `within` or `index` to disambiguate`. |
 | `index` out of range | The step fails with `index N is out of range for M candidates`. |
 
 An ambiguous selector fails at once. The runner never acts on the first match.

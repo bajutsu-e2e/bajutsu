@@ -80,7 +80,7 @@ Practical consequences:
 |---|---|---|
 | New step action | `bajutsu/common/scenario/models/actions/<name>.py`, field on `Step` in `models/steps/step.py` | Handler `@_handler("<field>")` in `bajutsu/common/orchestrator/actions/handlers/`. Capability needs in `bajutsu/common/capability/capability_preflight.py`. Run `make docs-reference`. |
 | New assertion kind | `bajutsu/common/scenario/models/assertions/<name>.py`, field on `Assertion` in `assertion.py` | `@_evaluator` in `bajutsu/common/assertions/evaluate/_functions.py`. Run `make docs-reference`. |
-| New CLI command (feature) | `bajutsu/<feature>/cli.py` with `register(app)` | Add the module to `_FEATURE_MODULE_NAMES` in `bajutsu/cli/__init__.py`. |
+| New CLI command (feature) | `bajutsu/<feature>/cli.py` (or a `cli/` package) with `register(app)` | Add the module to `_FEATURE_MODULE_NAMES` in `bajutsu/cli/__init__.py`. |
 | New CLI command (no feature) | `bajutsu/cli/commands/<name>.py` | Picked up by directory scan. Tests in `tests/`. |
 | New backend | `bajutsu/common/drivers/<name>/` and `bajutsu/common/platform_lifecycle/environments/` | Checklist in [drivers](drivers.md#adding-a-backend). |
 | New config key | `bajutsu/common/config/schema/` (`target_config.py`, `defaults.py`, or `platform/`) | Expose it in `bajutsu/common/config/effective/`. Run `make docs-reference`. |

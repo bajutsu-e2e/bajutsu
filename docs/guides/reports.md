@@ -39,7 +39,7 @@ bajutsu report --all --runs runs
 | `scripts/upload_run.py <run> --server <url>` | Uploads a run to a `bajutsu serve` and prints its report URL. Uses the standard library only. The key comes from `--key-file` or `BAJUTSU_SERVE_KEY` |
 | `post-evidence` action | Posts a sticky pull request comment naming each failed scenario, with artifact links |
 
-Inside GitHub Actions, `run` prints an `::error` annotation per failed scenario. It also adds a result table to the job summary. [ci](ci.md) shows the workflow.
+[ci](ci.md) shows the GitHub Actions workflow and its annotations.
 
 ## Analyse many runs
 

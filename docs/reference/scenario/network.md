@@ -107,7 +107,7 @@ timeline. A host matches a domain when it equals it or ends with `.` and it, so 
 
 | Key | Meaning |
 |---|---|
-| `match` | `method`, `url`, `urlMatches`, `path`, `pathMatches`, `bodyMatches`, AND-ed. Set at least one. |
+| `match` | `method`, `url`, `urlMatches`, `path`, `pathMatches`, `bodyMatches`, AND-ed. Set at least one: a `match` with none of them loads, then stubs every request on iOS and none on web. |
 | `respond.status` | Default `200`. |
 | `respond.headers` | A map of strings. |
 | `respond.body` | A string. |

@@ -49,7 +49,7 @@ A backend implements a provider protocol only when it has the capability. The ru
 | Evidence and capture | `EvidenceProvider`, `BackgroundScreenshotProvider`, `FullPageCaptureProvider`, `RawSourceProvider`, `RenderGridProvider`, `DisplayScaleProvider`, `ViewportProvider` |
 | Read timing | `SettledReadProvider`, `SettledCacheInvalidator`, `ReadLagProvider`, `ReadOrderProvider`, `Queryable` |
 | Interruptions | `AlertResolvingTarget`, `InterruptionPolicyTarget`, `BannerDismissalReporter` |
-| Health and crash | `BackendLifecycle`, `AppCrashPollResettable`, `ChannelHealthReporter` |
+| Health and crash | `BackendLifecycle`, `AppCrashPollResettable`, `AppCrashSignal`, `ChannelHealthReporter` |
 
 Backend failures use `BackendCrashError`, `AppCrashedError`, `TouchNotDelivered`, and `AppNotInFront` from the same package. Only `BackendCrashError` triggers scenario re-runs (see [run pipeline](run-pipeline.md#crash-recovery)).
 
@@ -63,7 +63,7 @@ Each driver class carries two constants.
 | `HOST_OS` | Host operating systems that can run the backend (`xcuitest` is `{"darwin"}`). |
 
 - Preflight compares what a scenario needs (`bajutsu/common/capability/capability_preflight.py`, `KIND_CAPABILITY` in `backends.py`) against `CAPABILITIES`. A gap fails the scenario before any device is leased.
-- `capabilities_for(actuator)` returns the static set. `capabilities_for_run` narrows it by route: a live WebDriver endpoint, a real device (`runsOn.ios.kind: device`), a `devicefarm-host` simulator, and a web `emulate` preset (which drops `viewportResize`). `capabilities_for_route` serves the worker token `cap:<route>:<capability>`.
+- `capabilities_for(actuator)` returns the static set. `capabilities_for_run` narrows it by route: a live WebDriver endpoint, a real device (`runsOn.ios.kind: device`), a `devicefarm-host` simulator, a web device preset (drops `viewportResize`), and a web browser kind outside `PlaywrightDriver.FULL_PAGE_SCREENSHOT_KINDS` (drops `fullPageScreenshot`). `capabilities_for_route` serves the worker token `cap:<route>:<capability>`.
 - The per-backend table of tokens is generated. See [capabilities](../reference/generated/capabilities.md).
 - `Driver.capabilities()` is the runtime answer. The conformance contract fails a backend whose runtime answer differs from its behavior.
 
@@ -87,7 +87,7 @@ Each driver class carries two constants.
 A driver only talks to a screen. Installing, launching, and tearing down the app belongs to an `Environment` (`platform_lifecycle/protocols/environment.py`). It combines `RunEnvironment` and `CrawlEnvironment`.
 
 - `factories.environment_for(actuator, udid, ...)` selects `WebEnvironment`, `AndroidEnvironment`, `FakeEnvironment`, `XcuitestEnvironment`, or `XcuitestLiveEnvironment`. The last is chosen when the udid is an http(s) endpoint.
-- `RunEnvironment` covers `start`, `start_member`, `install_member`, `end_member`, `resolve_device`, `relauncher`, `controller`, `teardown`, `bridge_collector`, `collector_host`, `reach_device_port`, `webview_source`, and `app_crash_artifacts`.
+- `RunEnvironment` includes `start`, `start_member`, `install_member`, `end_member`, `resolve_device`, `relauncher`, `controller`, `teardown`, `bridge_collector`, `collector_host`, `reach_device_port`, `webview_source`, and `app_crash_artifacts`.
 - The runner uses only these methods, so a new platform adds an environment and no runner branch.
 - Implementations live in `bajutsu/common/platform_lifecycle/environments/`. Device-control commands (`simctl`, `adb`) live in `bajutsu/common/backend_cli/`.
 
@@ -134,7 +134,7 @@ A native app with a WebView exposes its DOM through `WebContextDriver` (`drivers
 | `WebViewBridge` | iOS | HTTP client for the BajutsuKit WebView bridge. |
 | `CdpDomSource` | Android | Chrome DevTools Protocol over the `webview_devtools_remote_<pid>` socket. Needs the `websockets` package. |
 
-Inside a web block these actions are unsupported: swipe, scroll, back, navigate, pinch, rotate, delete, select, copy, paste, press, `selectOption`, `chooseFiles`, `attribute`, and `css`.
+Inside a web block these actions raise `UnsupportedAction`: longPress, swipe, scroll, back, navigate, setViewport, openUrl, pinch, rotate, delete, select, copy, paste, press, screenshot, `selectOption`, `chooseFiles`, `attribute`, `css`, `setPickerValue`, `selectPhotos`, `handleSystemAlert`, and `app`.
 
 ## Adding a backend
 

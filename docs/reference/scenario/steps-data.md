@@ -90,15 +90,10 @@ Form: `parseJson: { from, extract: [{ var, path }, ...] }`. Keys:
 
 ## setMocks
 
-Form: `setMocks: [<mock>, ...]`. Keys: [Mock](../generated/scenario-steps.md#mock). Match and
-response keys are in [network](network.md).
+Form: `setMocks: [<mock>, ...]`. Keys: [Mock](../generated/scenario-steps.md#mock).
 
-- It replaces the app's whole stub table, so `[]` removes every stub. The step waits for the app to
-  confirm.
-- It fails when the run has no in-app control channel, or when the app never confirms.
-- A `mock` `match` takes the request-side fields only. `query` and `body` dictionaries are refused;
-  use `urlMatches` or `bodyMatches`.
-- Config `hooks` steps refuse it. Put it in a scenario's own steps.
+It replaces the app's whole stub table mid-scenario. The match fields, the control-channel requirement,
+and the failures are in [network](network.md#setmocks).
 
 ## totp and otp
 

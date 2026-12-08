@@ -32,7 +32,8 @@ runner follows.
     ```
 
     The recipe first installs Chromium and serves the demo app locally.
-    It runs every demo scenario on two parallel browser contexts, then stops the server.
+    It runs the demo scenarios, except those tagged `network` or `stream`, on two parallel browser
+    contexts, then stops the server.
     The last line reads as follows.
 
     ```text

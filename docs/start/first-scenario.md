@@ -12,7 +12,7 @@ the report. You then break one assertion on purpose, read the failure, and fix i
     cd demos/web/app && python3 -m http.server 8787
     ```
 
-2. Create `demos/web/scenarios/my-first.yaml` in the repository root.
+2. Create a file named `my-first.yaml` in `demos/web/scenarios/`.
 
     ```yaml
     description: My first scenario — sign in and count one tap.

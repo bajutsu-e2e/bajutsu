@@ -95,6 +95,8 @@ Every job carries the capability tokens it needs. A worker advertises a token se
 | `cap:<route>:<capability>` | The route supports a step capability. See [capabilities](../../reference/generated/capabilities.md). |
 | `setting:<route>:<key>` | The route applies a launch setting. |
 | `device:<family>` | A real iPhone or iPad of that family is connected. |
+| `kind:<kind>` | The device kind, `simulator` or `device`, that the worker serves an iOS run-set job on. |
+| `runner:resolve` | The worker resolves the XCUITest runner itself, which a real-device job with no pinned `testRunner` needs. |
 | `environment:<name>` | The worker submits to that device cloud. |
 | `build:<platform>` | The worker can build that platform's app. |
 | `command-execution:<source>`, `named-execution:<source>`, `named-command:<name>` | What its command policy and installed scripts allow. |

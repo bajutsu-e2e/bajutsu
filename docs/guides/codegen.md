@@ -34,7 +34,7 @@ Each scenario becomes one test. XCUITest and UI Automator emit a method, and Pla
 
 The stem is the `--out` file name without its last extension, or the scenario file's stem on stdout. So `-o smoke.spec.ts` gives the group `Smoke Spec`. A leading digit gets a `_` prefix. Test names keep only letters, digits, and `_`. An empty stem gives the class `Generated<Suffix>`, and an empty scenario name gives `test_scenario`.
 
-An excerpt of the Playwright output for `smoke.yaml`:
+An excerpt of the Playwright output for `smoke.yaml` on stdout, where the stem is `smoke`:
 
 ```ts
 test.describe('Smoke', () => {

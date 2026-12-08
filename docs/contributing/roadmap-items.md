@@ -25,7 +25,7 @@ make new-roadmap-item SLUG=<slug> TITLE="<title>" [TOPIC="<topic>"] [STATUS=Appr
 ```
 
 The command writes both files with the literal id `BE-XXXX`. An unknown `TOPIC` prints the list of
-known ones. `HANDLE` defaults to your git config. Fill every section and mark unknowns `TBD`.
+known ones. `HANDLE` defaults to `$GITHUB_ACTOR`, then `git config github.user`. Fill every section and mark unknowns `TBD`.
 
 ## Ids
 
@@ -34,7 +34,7 @@ known ones. `HANDLE` defaults to your git config. Fill every section and mark un
 - After the PR merges, `roadmap-id.yml` runs `scripts/allocate_roadmap_ids.py` on `main`.
 - It renames each `BE-XXXX-<slug>` directory and its files to the next free `BE-NNNN`.
 - It rewrites the id inside them, commits to `main`, and comments the id on the PR.
-- `scripts/check_renumber_diff.py` fails that job if the commit touches a path outside `roadmaps/`.
+- `scripts/check_renumber_diff.py` fails that job if the commit touches a path outside `roadmaps/` or the renumbered tree fails the format check.
 - The allocator rewrites the item's own directory and nothing else. Never reference a new item
   by `BE-XXXX` from another file.
 - Never write `BE-XXXX-<concrete-slug>` or a `](…BE-XXXX…)` link target elsewhere: the format

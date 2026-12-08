@@ -78,7 +78,7 @@ The environment variable `BAJUTSU_MIN_WAIT_TIMEOUT` sets a floor in seconds. Eac
 
 ## Interaction with interrupts
 
-These waits let [interrupts](interrupts.md) clear a blocking screen. A `for` or `screenChanged` wait stops with `wait stopped: ...` if the tree stays collapsed past `frozenScreenTimeout`.
+`for`, `screenChanged`, and `settled` waits let [interrupts](interrupts.md) clear a blocking screen. A `for` or `screenChanged` wait stops with `wait stopped: ...` if the tree stays collapsed past `frozenScreenTimeout`.
 
 ## `sleep`
 

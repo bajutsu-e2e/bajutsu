@@ -24,9 +24,9 @@ Source: `bajutsu/serve/`, `bajutsu/serve/routes/`, `bajutsu/serve/operations/`, 
 | Transport | Module | Used when |
 |---|---|---|
 | Standard library `ThreadingHTTPServer` | `bajutsu/serve/handler.py` | Local default. |
-| FastAPI (ASGI) | `bajutsu/serve/server/app.py` | `--asgi`, hosted mode, or a local file object store (which forces `--asgi`). |
+| FastAPI (ASGI) | `bajutsu/serve/server/app.py` | `--asgi`, which a local file object store forces. |
 
-`Route` (`routes/route.py`) fields: `method`, `path`, `handle`, `off_loop` (run on a thread), `local_only`, `content_type`, `max_body` (32 MiB).
+`Route` (`routes/route.py`) fields: `method`, `path`, `handle`, `off_loop` (the route writes its own response, so each transport dispatches it itself), `local_only`, `content_type`, `max_body` (32 MiB).
 
 ## HTTP API by area
 
@@ -52,7 +52,7 @@ To add an endpoint, add a `Route`, put the logic in `operations/`, and set its r
 
 | Method | Meaning |
 |---|---|
-| `enqueue_job` | `DbExecutor` inserts a `queued` row. |
+| `enqueue_job` | `DbQueueExecutor` inserts a `queued` row. |
 | `lease_jobs` | Atomic. Returns the oldest servable job, plus its run-set group's followers. Applies concurrency caps. |
 | `heartbeat_job` | Extends the lease. A 409 reply tells the worker to stop. |
 | `reclaim_expired_leases` | Returns jobs of silent workers to the queue. |
@@ -107,8 +107,8 @@ Checks run in this order for each request (`bajutsu/serve/gate.py`, `authz.py`).
 4. **Session cookie.** The principal kind is `human`, `machine`, or `api-key` (`sessions/principal.py`).
 5. **Role check.** Roles are viewer, editor, and admin, taken from GitHub Team membership. `authz.required_role` maps each route to a role.
 
-- A machine principal may reach only an allowlist (`_MACHINE_PATHS` plus job and group polls).
-- API keys look like `bajutsu_<id>_<secret>`. The server stores a SHA-256 hash and limits keys to `_API_KEY_PATHS` (`bajutsu/serve/api_keys.py`).
+- A machine principal may reach only an allowlist (`_MACHINE_PATHS` in `bajutsu/serve/gate.py`, plus job and group polls).
+- API keys look like `bajutsu_<id>_<secret>`. The server stores a SHA-256 hash and limits keys to `_API_KEY_PATHS` (`bajutsu/serve/gate.py`).
 - OIDC and OAuth are configured through `BAJUTSU_OIDC_*` and `BAJUTSU_OAUTH_*`.
 
 ## How a worker runs a job

@@ -26,8 +26,8 @@ The logger masks the operator token, the OAuth client secret, and `ANTHROPIC_API
 | `oauth.store_unavailable` | Sign-in answered 503 because the org database was unreadable. |
 | `oidc.exchange`, `oidc.denied`, `oidc.audit_failed` | A CI job's token exchange, a refusal with its real cause, or a lost audit entry. |
 | `apikey.issue`, `apikey.revoke`, `apikey.use`, `apikey.denied` | The API-key lifecycle and each use. |
-| `org.switch`, `org.membership.ignored`, `org.seed.failed` | An org move, a stale `orgs:` entry, a failed seed. |
-| `run.dispatched`, `run.recorded`, `run.imported`, `run.soft_deleted`, `run.restored`, `run.purged`, `runs.rescanned` | Run lifecycle. |
+| `org.switch`, `org.membership.ignored`, `org.seed.failed`, `org.machineSessions.revoke` | An org move, a stale `orgs:` entry, a failed seed, an admin ending an org's machine sessions. |
+| `run.dispatched`, `run.recorded`, `run.imported`, `run.import_purged`, `run.soft_deleted`, `run.restored`, `run.purged`, `runs.rescanned` | Run lifecycle. |
 | `quota.rejected` | A job turned away at a concurrency cap. |
 | `worker.job.started`, `worker.job.finished` | A leased job began or ended on a worker. |
 | `artifact.upload.failed` | A worker upload failed. |

@@ -22,7 +22,7 @@ the step list. Each step also runs alone as `make <step>`.
 | `lint-actions` | `actionlint` over the workflows; fails when the tool is absent |
 | `lint-js` | `node --check` over `bajutsu/templates/serve.*.mjs`; skips when Node is absent |
 | `lint-roadmap` | Roadmap item cross-links resolve and each `Author` is a handle link |
-| `lint-skills` | `apm audit --ci`: each deployed skill file matches its source |
+| `lint-skills` | `scripts/audit_skills.py`, APM's `apm audit --ci` over the repository's own files: each deployed skill file matches its source |
 | `lint-docs` | The rules in [`docs/AGENTS.md`](../AGENTS.md) and no drift in `docs/reference/generated/` |
 | `lint-maestro-compat` | The Maestro translation corpus meets `maestro-compat-floors.json` |
 | `lint-secrets` | `gitleaks` over the branch's commits; fails when the tool is absent |
@@ -96,7 +96,7 @@ blocking.
 | `roadmap-topic-labels.yml` | PR | Syncs topic labels |
 | `roadmap-id.yml` | Push to `main` on `roadmaps/**` | Allocates ids ([roadmap items](roadmap-items.md)) |
 | `roadmap-tracking-issues.yml` | Push to `main` on `roadmaps/**`, dispatch | Syncs tracking Issues |
-| `roadmap-drift-check.yml`, `roadmap-refresh.yml`, `docs-refresh.yml`, `refresh.yml` | Schedule, push, dispatch | Maintenance automation |
+| `roadmap-drift-check.yml`, `roadmap-refresh.yml`, `docs-refresh.yml`, `refresh.yml` | Schedule, push on its scripts, dispatch, or `workflow_call` | Maintenance automation |
 | `docs.yml` | Push to `main` on docs paths, dispatch | Builds and deploys the docs site |
 | `runner-release.yml` | Push to `main` on runner paths, dispatch | Publishes the bundled runners |
 
@@ -104,15 +104,10 @@ blocking.
 
 ### Required checks
 
-The `main` ruleset "Needs all green" pins six status checks by job `name:`.
+Six jobs are required status checks, matched by job `name:`: `check`, `CodeQL`, `E2E (android)`,
+`E2E (web)`, `E2E (iOS)`, and `serve db (postgres)`.
 
-- The six are `check`, `CodeQL`, `E2E (android)`, `E2E (web)`, `E2E (iOS)`, and
-  `serve db (postgres)`.
-- The ruleset "Needs all resolved" adds one approval of the last push.
-- It also requires every review thread resolved.
-
-- Renaming a required job strands every open PR on a check that never reports. Keep the six names.
-  A deliberate rename needs an admin to edit the ruleset in the same step.
+- Renaming a required job strands every open PR on a check that never reports. Keep these names.
 - Require a check if it always reports. Each E2E lane and `serve-db.yml` triggers on every PR.
 - An aggregator job reports even when path gating skips the heavy jobs.
 - A host-specific or upstream-fragile check stays a signal. Pixel comparison (`visual`) and

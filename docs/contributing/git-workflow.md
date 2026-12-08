@@ -41,8 +41,8 @@ That script refuses until the work landed on `origin/main`. Git ignores generate
   - `core.hooksPath` set to `.githooks`.
   - Merge drivers for `uv.lock` and the generated skill output. They regenerate the file
     instead of line-merging it.
-  - After a skill conflict, resolve `.apm/skills/`, run `make skills`, and commit its output.
-  - If `pyproject.toml` itself conflicts, resolve it first, then re-merge.
+    - After a skill conflict, resolve `.apm/skills/`, run `make skills`, and commit its output.
+    - If `pyproject.toml` itself conflicts, resolve it first, then re-merge.
   - `rerere`, which replays a conflict resolution you made once.
 
 ## Shared surfaces

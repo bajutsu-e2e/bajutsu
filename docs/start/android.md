@@ -6,10 +6,9 @@ scenarios against the attached emulator. The web path in the [quickstart](quicks
 
 ## Prerequisites
 
-- A JDK, version 17 or newer, and the Android SDK. The Gradle wrapper is committed, so no separate
+- A JDK 17 and the Android SDK. The Gradle wrapper is committed, so no separate
   Gradle install is needed.
-- `adb` on `PATH`, and a running emulator. Use an API 33 or newer image so the notification
-  permission prompt appears.
+- `adb` on `PATH`, and a running emulator.
 - [uv](https://docs.astral.sh/uv/), as in the quickstart.
 
 ## Steps
