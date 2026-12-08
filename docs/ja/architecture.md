@@ -390,6 +390,8 @@ iOS 側の対になるジョブ `pool (xcuitest)` は、Simulator を 2 台起�
   - `ios` は `xcuitest` に解決します。BE-0290 で idb を撤去して以来、XCUITest が iOS の唯一の actuator です。
   - `--backend` はフォールバックのリストではなく検査です。受け付けるのは、target のプラットフォーム、その actuator、`fake` のいずれかです。それ以外の値では終了コード 2 で終了します（BE-0452）。
   - actuator を複数持つプラットフォームであれば、**シナリオごと**にコスト順で解決します（BE-0240）。iOS が単一 actuator になった今、どのプラットフォームもコスト順と安定度順が食い違いません。
+- **Android の environment route**（BE-0518）：Android は、従来の単一の `android` route を分割した `android-emulator` または `android-device` で動きます。target の `runsOn.android.kind`（`emulator` / `device` / 両方のリスト。既定は `emulator`）が route を決めます。`kind` に `device` を含む target は、リストでも次の項目の `any` でも、`avd` を宣言できません。実機には対応する AVD がないためです。
+- **`kind: any`**（BE-0518）は、iOS でも Android でも、target が仮想デバイスと実機のどちらも受け入れられるようにします。デバイスを借りる前に、Bajutsu は候補となる各 kind の route を、シナリオのステップが必要とする能力と設定に照らして判定します。複数の候補 kind に空きデバイスを持つプールは、仮想デバイスを選びます。
 - **XCUITest バックエンド**（`common/drivers/xcuitest`）は、iOS の唯一の actuator です（BE-0290）。実機上に常駐する runner（`BajutsuKit`）を loopback HTTP 経由で駆動します。
   - runner は、semantic（identifier）tap、ネイティブの条件待ち、`pinch`/`rotate` の multi-touch ジェスチャを提供します。テキスト選択は、ドライバがその tap を組み合わせ、システムの編集メニューから行います（BE-0493）。
   - Simulator は、XCUITest が配送済みと報告するタッチを破棄することがあります。環境は runner と並行して Simulator のログを読み（`touch_monitor.py`）、ドライバは落ちたタップを送り直すか、原因を示してステップを失敗させます（[BE-0462](../../roadmaps/BE-0462-ios-dropped-touch-retry/BE-0462-ios-dropped-touch-retry-ja.md)）。
@@ -416,6 +418,7 @@ iOS 側の対になるジョブ `pool (xcuitest)` は、Simulator を 2 台起�
   - ターゲット単位の `runsOn.browser.viewport` と `deviceScaleFactor`。デスクトップのユーザーエージェントのままサイズを決めます。プリセットとの併用は拒否します（BE-0528）。
   - `navigate` ステップ（`Driver.goto`）を支える `URL_NAVIGATION` 能力。driver が相対参照をターゲットの `baseUrl` を基準に解決します（BE-0464）。この `URL_NAVIGATION` を申告する実バックエンドは Playwright だけです。
   - ターゲット単位の `driver.idAttributes`。要素の `id` として読む HTML 属性を優先順位付きで列挙し、最初に一致したものを使います。既定は `[data-testid]` のみです（BE-0543）。
+  - ターゲット単位の `subject.context`。Cookie と Playwright のストレージステートファイルを、最初のステップより前にブラウザコンテキストへ適用し、UI のログイン操作なしにサインイン済みの状態でシナリオを始められます（BE-0529）。シナリオ自身の `preconditions.subject.context` は、Cookie を `name`/`domain`/`path` でターゲットのものと統合し、`storageState` は置き換えます。`context: null` はターゲットのブロックを捨てます。リクエストヘッダーは設定しません。レポートには、どの Cookie 名を使ったか、ストレージステートファイルがコンテキストに反映されたかどうかだけを記録し、値は記録しません。
   - web には `appTrace` がありません。流すアプリのログがないためです。iOS は `os_log` を、Android はタグで絞った `logcat` を流します（BE-0478）。
   - Playwright の `query()` は、`value` を各タグ自身の値の出所から埋めます。
     - `<a>` には `href`、`<img>` には `src`、`<time>` には `datetime` を使います。
@@ -888,6 +891,7 @@ iOS 側の対になるジョブ `pool (xcuitest)` は、Simulator を 2 台起�
   - `record` と `crawl` が Tier 1 の AI オーサリング経路で、alert guard を伴います。
   - `repl` は、その隣に並ぶ、AI を使わない手動シェルです（BE-0423）。
   - `repl --attach`（BE-0455、ローカルの iOS Simulator 限定）は、この手動シェルを、すでに動いている target アプリへ erase もインストールも再起動もせずに接続します。オペレータは、すでに見ていたその画面をそのまま調べられます。動いていないアプリは起動しますが、そのときも erase やインストールはしません。
+- **オンデバイス runner のビルド済み版を 1 つの GitHub Release として配布**（BE-0563、`runner-release.yml`）。runner のソースに触れる `main` への push は、iOS の XCUITest テストバンドルと Android の常駐 UI Automator サーバーの APK 2 点を、`runner-` で始まるタグの 1 つのリリースにまとめて公開します。どちらのプラットフォームもソースとツールチェーンに変更がなければ、このワークフローはリリースを作りません。`driver.runner.testRunner`（iOS）と `driver.runner.apkDir`（Android）を使うと、target はチェックアウト自身のビルド出力の代わりに、ダウンロードしたリリースのファイルを指定できます。
 - **オンデマンドビルドと強制ビルド**（BE-0495）。`run` は、target のアプリがなければ、インストール前にビルドします。iOS と Android のどちらの target でも、ローカルの config と Git 由来の config のどちらでも、同じように働きます。この変更より前は、オンデマンドビルドが効くのは Git 由来の iOS target だけでした。`--rebuild` は、アプリがすでにあってもビルドを強制します。`serve` では、Replay の「rebuild the app first」チェックボックスが同じことをします。ただし対象は、`serve` がホストでビルドしてよい config だけです。アップロード済みの bundle と、`--allow-remote-build` なしで API から bind した Git config は対象外です。この 2 つでは、`serve` は `subject.build` を実行せず、強制ビルドの要求を 400 で拒みます（[self-hosting](self-hosting.md#リモート-config-のコマンド実行be-0121)）。worker の `worker.yaml` にある `build` キーは、その worker がビルドできるプラットフォームを名指しします。run がビルドを必要とし、worker にその能力がないときは、そのプラットフォームを名乗って終了します。`serve` は、強制ビルドを、それができる worker へ振り分けます（[drivers](drivers.md#worker-の能力検査be-0450)）。
 - **解析済みのデバイス OS**（`common/devices/os.py`、BE-0358）は、デバイスの OS バージョンを、プラットフォーム、メジャー、マイナーからなる小さな解析済みの事実として持ちます。値は、run がシナリオごとにすでに記録している `device_runtime` のラベルから読みます。
   - ラベルがないか解釈できないときは、推測したバージョンではなく「不明」として解析します。
