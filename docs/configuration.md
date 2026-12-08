@@ -696,11 +696,19 @@ The run records each injected header name and its scope in `manifest.json`. The 
 value that reads a `${hooks.*}` output, as if the command entry set `mask: true`.
 
 Some limits remain. A request from a Service Worker or a popup gets the header but never becomes
-an exchange. The WebSocket handshake carries no injected header. A `sleep` step and the email wait
-keep the browser's events flowing. A paused request thus never waits for the pause to end. Any
+an exchange. A `sleep` step and the email wait keep the browser's events flowing. A paused request thus never waits for the pause to end. Any
 other call that blocks without touching the browser still holds a matching request until it
 returns. A slow `command` hook is one example, and an `http` step waiting on its timeout is
 another.
+
+A WebSocket handshake carries no injected header, whether the page or a Web Worker opens the socket.
+We measured the Chromium mechanisms that could reach the handshake. None adds a header inside the
+scope alone ([BE-0569](../roadmaps/BE-0569-web-headers-websocket-handshake/BE-0569-web-headers-websocket-handshake.md)).
+A context-wide header would reach the handshake, but it would also reach every other origin. A
+scenario can still check how the server answers a header. The `websocket` step opens a separate
+socket from the runner and sends its own `headers`
+([`websocket`](scenarios.md#websocket-send-messages-and-wait-for-a-reply)). The page's socket
+still carries no injected header.
 
 #### Android app locale (`runsOn.android.locale`, BE-0478)
 
