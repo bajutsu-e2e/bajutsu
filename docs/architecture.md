@@ -598,6 +598,12 @@ Each red run spent about half an hour of a runner billed at 10x. BE-0361 measure
   - Phase 2 needs a `quietWindow` without a change of `quietArea`, across `minSamples` comparisons.
   - A timeout fails the step.
   - The thresholds live in `targets.<name>.renderSettle`. `audit` lists every such wait.
+- A repeating screen settles `wait until: settled` and `renderSettled` too (BE-0562). Its details:
+  - `RecurrenceTracker` (`waits/recurrence.py`) keeps the distinct states and asks whether new ones stopped arriving.
+  - The caller supplies each state, its matching rule, and its clock: grids and the device's capture time, or element trees and the runner's clock.
+  - It adds a pass and removes none. The adb driver's own settle, the transition-signal path, `scroll`, and the post-alert settle leave it out.
+  - The values live in `targets.<name>.cycleSettle`, and `audit` lists every such wait as `cycle-settle`.
+  - Settled means at rest, not loaded: a spinner settles.
 - DSL `sleep` step (BE-0451) is the one sanctioned exception to condition waits. It is a fixed pause for a wait that no condition on the screen, the tree, or the network log can observe, such as a server-side throttle or an animation that outlives `until: settled`.
   - `seconds` (strict, `0 < seconds ≤ 30`) and a non-blank `reason` are both required. The loader rejects a longer or unexplained pause and points at `wait` instead.
   - The run loop executes the step beside `wait`, through the injected `Clock`, in quarter-second slices. A cancelled run leaves promptly, and a fake-clock test advances time with no wall-clock wait. The step touches no driver and needs no capability token.

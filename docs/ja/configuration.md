@@ -14,7 +14,7 @@
 
 `bajutsu.config.yaml` は 3 層で構成されています。値の解決順は **既定 < テンプレート < ターゲット < シナリオ** で、テストに近い方が優先されます。テンプレートは省略でき、ターゲットが名前を挙げたときだけ間に入ります（[後述](#テンプレートtemplatesbe-0471)）。
 
-ターゲットが受け付けるキーは 10 個です。各キーは 1 つの目的の設定をまとめます（[BE-0452](../../roadmaps/BE-0452-target-config-restructure/BE-0452-target-config-restructure-ja.md)）。`platform` はすべてのターゲットで必須です。ローダは 10 個以外のキーをエラーにし、ターゲットが受け付けるキーを列挙します。以前のリリースの平坦なキー（`bundleId` や `appPath` など）は読まずに拒否します。
+ターゲットが受け付けるキーは 11 個です。各キーは 1 つの目的の設定をまとめます（[BE-0452](../../roadmaps/BE-0452-target-config-restructure/BE-0452-target-config-restructure-ja.md)）。`platform` はすべてのターゲットで必須です。ローダは 11 個以外のキーをエラーにし、ターゲットが受け付けるキーを列挙します。以前のリリースの平坦なキー（`bundleId` や `appPath` など）は読まずに拒否します。
 
 `run` グループは [BE-0473](../../roadmaps/BE-0473-config-run-group-and-interrupts/BE-0473-config-run-group-and-interrupts-ja.md) で廃止されました。ターゲット、`defaults`、`defaults.platforms.<platform>` のいずれにも書けません。各フィールドは、同じ問いにすでに答えているグループへ移りました。まだ `run` と書いた config は読み込みに失敗し、エラーメッセージが含まれる各フィールドの移行先を示します。
 
@@ -40,6 +40,7 @@
 | `paths` | ファイルの置き場所 | 変わりません |
 | `ai` | AI 経路を担うプロバイダ | 変わりません |
 | `renderSettle` | 描画された画面の静止を判定する閾値（[下記](#render-settle)） | 変わりません |
+| `cycleSettle` | 繰り返す画面を settled とみなす条件（[下記](#cycle-settle)） | 変わりません |
 
 `bajutsu config schema` は、このファイルの JavaScript Object Notation（JSON）Schema を出力します（[cli](cli.md#config-schema)）。スキーマの各ターゲットは、`platform` をキーにした `oneOf` です。そのため、エディタはターゲットが指定したプラットフォームのキーを補完できます。
 
@@ -1438,6 +1439,30 @@ targets:
 | `onsetTimeout` | 2 | onset の段階に使える秒数。上限は 10 |
 | `regionOnsetArea` | 0.01 | `scroll`：移動とみなす、スクロール領域の変化割合 |
 | `regionQuietArea` | 0.01 | `scroll`：静止とみなす、スクロール領域の変化割合の上限 |
+
+<a id="cycle-settle"></a>
+
+## 繰り返し画面の静止判定（`cycleSettle`、BE-0562）
+
+`targets.<name>.cycleSettle` は、同じ状態を繰り返す画面を settled とみなす条件を決めます。対象は `wait until: settled` と `wait until: renderSettled` です（[scenarios](scenarios.md#繰り返す画面)）。キーはすべて省略できます。デフォルト値は [showcase アプリの計測結果](../../roadmaps/BE-0562-cycle-aware-settle/misc/cycle-settle/README.md)に基づきます。
+
+```yaml
+targets:
+  showcase-swiftui:
+    cycleSettle:
+      enabled: false         # a blink counts as unsettled for this app
+```
+
+| キー | デフォルト値 | 意味 |
+|---|---|---|
+| `enabled` | `true` | 繰り返す画面で `settled` と `renderSettled` が成立するか |
+| `window` | 2 | 新しい状態が現れない秒数。上限は 10 |
+| `minRecurrences` | 2 | 最後の新しい状態のあとに必要な、別の既出状態への移動回数 |
+| `maxStates` | 16 | 保持する状態の最大数。超えると数え直す |
+
+`renderSettled` では、判定の窓が `renderSettle.quietWindow` より短くなりません。さらに、最後の新しい状態のあとに `renderSettle.minSamples` 回の観測が必要です。2 つのグリッドの差が `renderSettle.onsetArea` 未満なら、同じ状態とみなします。
+
+繰り返す画面の `settled` は、タイムアウトまで待たず、約 `window` 秒で戻ります。長い待ちに依存していたステップは、要素を待つ形に書き換えます。落ち着いた画面は読み込みが終わった画面ではなく、スピナーも settled になります。
 
 ## CLI からの選択
 

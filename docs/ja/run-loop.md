@@ -137,8 +137,8 @@ def run_scenario(driver, scenario, clock=None, sink=None, alert_guard=None, ...)
 | `for: <sel>` | 一致要素が現れる | **失敗** |
 | `until: { gone: <sel> }` | 一致要素が消える | **失敗** |
 | `until: screenChanged` | `query()` が初期値から変化 | **失敗** |
-| `until: renderSettled` | 描画された画面が変化したあと静止する。取得したグリッドで判定する（[scenarios](scenarios.md#rendersettled)） | **失敗** |
-| `until: settled` | iOS でアプリが画面遷移イベントを報告している場合（BE-0310）：短い静止の窓のあいだ、それ以上の遷移が報告されない。それ以外：画面が安定（連続 2 回 `query()` 不変、かつ id を持つ要素がある） | **続行（失敗にしない）** |
+| `until: renderSettled` | 描画された画面が変化したあと静止する。取得したグリッドで判定する（[scenarios](scenarios.md#rendersettled)）。または既出の状態を繰り返すだけになる（[scenarios](scenarios.md#繰り返す画面)） | **失敗** |
+| `until: settled` | iOS でアプリが画面遷移イベントを報告している場合（BE-0310）：短い静止の窓のあいだ、それ以上の遷移が報告されない。それ以外：画面が安定（連続 2 回 `query()` 不変、かつ id を持つ要素がある）。または既出のツリーを繰り返すだけになる（[scenarios](scenarios.md#繰り返す画面)） | **続行（失敗にしない）** |
 
 > `settled` は「遷移 / アニメーションが落ち着くのを待つ」安定化ヒントであり、正しさのアサーションではありません。空 / 崩壊したツリー（描画途中やシステムアラートで覆われた状態）は、ツリー差分の経路では settled と見なしません。タイムアウトしても現在画面で先に進みます。
 >

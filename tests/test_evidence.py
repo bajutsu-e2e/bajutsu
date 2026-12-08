@@ -349,6 +349,26 @@ def test_file_sink_wait_diagnostic_writes_a_render_waits_trace_alone(tmp_path: P
     assert doc["captures"] == 7
 
 
+def test_file_sink_wait_diagnostic_writes_a_settle_waits_counts(tmp_path: Path) -> None:
+    # BE-0562: a `settled` wait never fails, so its record is what the recurrence rule saw.
+    from bajutsu.common.orchestrator.waits import WaitTrace
+
+    trace = WaitTrace(
+        settle=True, timeout_s=5.0, polls=9, closed_by="cycle", cycle_states=2, cycle_recurrences=3
+    )
+    art = FileSink(tmp_path).wait_diagnostic("00-x/step0", trace=trace, elements=[])
+
+    assert art is not None
+    assert art.name == "00-x/step0/settle.json"
+    doc = json.loads((tmp_path / art.name).read_text(encoding="utf-8"))
+    assert (doc["closedBy"], doc["statesSeen"], doc["recurrences"], doc["overflows"]) == (
+        "cycle",
+        2,
+        3,
+        0,
+    )
+
+
 def test_file_sink_wait_diagnostic_survives_missing_readiness_and_provenance(
     tmp_path: Path,
 ) -> None:

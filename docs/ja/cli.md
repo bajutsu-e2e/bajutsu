@@ -411,6 +411,8 @@ bajutsu audit <scenario.yaml> [--json] [--config bajutsu.config.yaml]
   - onset の上限は、`sleep` と同じ固定の待機の合計に加算
   - `--target` の指定時は、そのターゲットの [`renderSettle`](configuration.md#render-settle) を参照
   - 指定がなければ、スキーマのデフォルト値を使ったことを finding に明記
+- `wait until: settled` と `renderSettled`：すべて `cycle-settle` の finding として列挙（適用される [`cycleSettle`](configuration.md#cycle-settle) の値を表示）
+  - どの待ちが繰り返す画面を受け入れるかをレビューで確認する材料。grade は変わらない
 - シナリオごとに `grade`（`Stable` / `Moderate` / `Fragile`）、安定度の割合、位置付きの findings を出力します。テキスト、または `--json` で機械可読に出せます。`css` セレクタを使うシナリオでは、その使用数（JSON では `css`）も出力。この数は、チームが時間をかけて置き換えていく目安。
 - **助言的かつ read-only** です。シナリオを実行も編集もせず、**CI ゲートにもなりません**。成功した監査は **finding があっても終了 0**（シナリオファイルが無い/読めないときだけ終了 2）です。finding は直すべき箇所であって判定ではありません。flake を隠す retry-to-pass の逆の発想です。
 
