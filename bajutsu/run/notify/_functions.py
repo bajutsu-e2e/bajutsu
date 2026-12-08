@@ -41,19 +41,23 @@ def build_summary(
     report_url: str | None = None,
     max_failures: int = 5,
     not_applicable: int = 0,
+    ok: bool | None = None,
 ) -> RunNotification:
     """Project run results into a bounded, format-neutral summary.
 
     A failure names its run's coordinates as test reports do (BE-0452), so one scenario's runs read
     apart. *not_applicable* counts the records no device fell in range for; an invocation with
-    nothing but them executed nothing, so it is not ok.
+    nothing but them executed nothing, so it is not ok. *ok*, when given, is the run's own verdict,
+    which a rerun's not-found cells can make false while every scenario that ran passed (BE-0531).
     """
     passed = sum(1 for r in results if r.ok)
     failed_results = [r for r in results if not r.ok]
     capped = failed_results[:max_failures]
     return RunNotification(
         run_id=run_id,
-        ok=all(r.ok for r in results) and bool(results or not not_applicable),
+        ok=(all(r.ok for r in results) and bool(results or not not_applicable))
+        if ok is None
+        else ok,
         total=len(results),
         passed=passed,
         failed=len(failed_results),
@@ -293,6 +297,7 @@ def emit(
     runs_dir: Path,
     report_url: str | None = None,
     not_applicable: Sequence[Mapping[str, str]] = (),
+    ok: bool | None = None,
 ) -> bool:
     """Post run notifications to all matching endpoints. Returns whether any fired.
 
@@ -311,6 +316,7 @@ def emit(
         backend=backend,
         report_url=report_url,
         not_applicable=len(not_applicable),
+        ok=ok,
     )
 
     for ep in endpoints:

@@ -3066,3 +3066,64 @@ def test_run_records_nothing_injected_without_a_context_block() -> None:
     scenario = Scenario.model_validate({"name": "s", "steps": [{"tap": {"id": "ok"}}]})
     (result,) = run_all(_web_eff(), [scenario], _lease)
     assert result.injected_contexts == []
+
+
+def test_run_matrix_and_report_runs_each_engine_its_own_scenarios(tmp_path: Path) -> None:
+    # A rerun replays a scenario that failed on webkit alone (BE-0531): each engine runs only its
+    # own subset, and the report still pairs every result with the scenario that produced it.
+    scenarios = [
+        Scenario.model_validate({"name": "login", "steps": [{"tap": {"id": "ok"}}]}),
+        Scenario.model_validate({"name": "search", "steps": [{"tap": {"id": "ok"}}]}),
+    ]
+    ran: dict[str, list[str]] = {}
+
+    def run_pass(engine: str, run_dir: Path) -> list[RunResult]:
+        chosen = [scenarios[i] for i in {"chromium": [0], "webkit": [1, 0]}[engine]]
+        ran[engine] = [s.name for s in chosen]
+        return run_all(_eff(), chosen, _lease, run_dir=run_dir)
+
+    results, manifest = run_matrix_and_report(
+        _eff(),
+        scenarios,
+        ["chromium", "webkit"],
+        run_pass,
+        tmp_path / "runs",
+        "run1",
+        engine_scenarios={"chromium": [0], "webkit": [1, 0]},
+    )
+
+    assert ran == {"chromium": ["login"], "webkit": ["search", "login"]}
+    assert [(r.scenario, r.engine) for r in results] == [
+        ("login", "chromium"),
+        ("search", "webkit"),
+        ("login", "webkit"),
+    ]
+    data = json.loads(manifest.read_text(encoding="utf-8"))
+    assert data["matrix"]["cells"]["search"].keys() == {"webkit"}
+    assert data["matrix"]["cells"]["login"].keys() == {"chromium", "webkit"}
+    # The report's definitions follow `plan_order`, so each result sits beside its own scenario.
+    assert [s["scenario"] for s in data["scenarios"]] == ["login", "search", "login"]
+
+
+def test_a_cancelled_engine_pass_fails_only_the_scenarios_it_would_have_run(
+    tmp_path: Path,
+) -> None:
+    scenarios = [
+        Scenario.model_validate({"name": n, "steps": [{"tap": {"id": "ok"}}]}) for n in ("a", "b")
+    ]
+
+    results, _ = run_matrix_and_report(
+        _eff(),
+        scenarios,
+        ["chromium", "webkit"],
+        lambda engine, run_dir: [],
+        tmp_path / "runs",
+        "run1",
+        cancelled=lambda: True,
+        engine_scenarios={"chromium": [1], "webkit": [0]},
+    )
+
+    assert [(r.scenario, r.engine, r.sid, r.ok) for r in results] == [
+        ("b", "chromium", "00-b", False),
+        ("a", "webkit", "00-a", False),
+    ]

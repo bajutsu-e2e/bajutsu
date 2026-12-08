@@ -58,6 +58,8 @@ def test_run_flag_surface_is_fully_classified() -> None:
         # scenarios, and `--maestro-dump` turns a flow into one.
         "maestro",
         "maestro_dump",
+        # --rerun-failed (BE-0531) is a command-line step: the serve run view has no rerun button.
+        "rerun_failed",
         "maestro_timeout",
         "maestro_while_max",
     }

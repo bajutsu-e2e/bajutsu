@@ -834,6 +834,27 @@ run matrix は、条件のないシナリオを `any device` の列に置きま�
 どの条件も実行を作らなかった run は、これらのフィールドを持ちません。そのため出力の形は、上の各節で説明した
 ものから変わりません。`runMatrix` は `schemaVersion` 15 から、ほかのフィールドは 14 から現れます。
 
+## 再実行のレポート（BE-0531）
+
+`run --rerun-failed`（[CLI](cli.md#合格しなかったものの再実行)）は、通常の run と同じ形のマニフェストを書きます。
+フィールドが2つ増えます。`rerunOf` は、以前の run の id（または保存先のアドレス）です。`notFound` は、その run のセルのうち、
+再実行で形成できなかったものを `{ scenario, engine, coordinates }` の記録で並べたものです。
+どちらも `schemaVersion` 29 から現れ、再実行のときだけ書かれます。再実行でない run の形は変わりません。
+
+再実行の判定は、通常の run と規則が1つだけ違います。`notFound` の記録か `notApplicable` の記録があると、run は `ok: false` になります。
+判定は1つの関数が出すので、どの出力も同じ結果になります。
+
+| 出力 | 再実行の `notFound` と `notApplicable` の記録 |
+|---|---|
+| `manifest.json` | `rerunOf` と `notFound` を持ちます。どちらかの一覧が空でない間、最上位の `ok` は `false` です |
+| `report.html` | タイトルの下に「rerun of」の行、「not found」の節、`FAIL` の判定を表示します |
+| `junit.xml` | 通常の run が書く `<skipped>` のケースの代わりに、記録ごとに `<failure>` のケースを1つ書きます |
+| `ctrf.json` | 記録ごとに `failed` のテストを1つ書き、`summary.failed` で数えます |
+| `serve` の run 履歴 | run の行が `rerun_of` を持ちます。統計とフレーキネスのパネルは、再実行を除きます |
+
+コマンドラインの履歴ビューは、再実行をデフォルトで除きます。再実行には以前失敗したセルしかないからです。
+`stats`、`flakiness`、`audit --history` は、`--include-reruns` を渡すと再実行も数えます。
+
 ## 書き出し API
 
 ```python

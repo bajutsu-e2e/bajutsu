@@ -41,6 +41,9 @@ class RunRecord:
     # ran on different coordinates; None for a row recorded before the column existed, which the
     # flakiness score reads as `""` because no such run could carry a condition.
     run_coordinates: str | None = None
+    # The run this one reran (BE-0531), mirrored from the manifest's `rerunOf`. None for an ordinary
+    # run and for a row recorded before the column existed, both of which stay counted.
+    rerun_of: str | None = None
     # The deployed version each web target of the run exercised, by target name (BE-0532): the rows
     # the history filter reads. Write-only: `record_run` stores these in `run_app_versions`, and a
     # record read back from the database always carries `{}`, which `record_run` in turn reads as

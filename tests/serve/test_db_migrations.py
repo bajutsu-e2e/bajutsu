@@ -519,3 +519,28 @@ def test_0028_adds_the_api_keys_table_and_drops_it_again(migration_db_url: str) 
         assert "api_keys" not in inspect(engine).get_table_names()
     finally:
         engine.dispose()
+
+
+@pytest.mark.parametrize("migration_db_url", _DIALECTS, indirect=True)
+def test_0032_adds_a_null_rerun_of_that_older_runs_keep(migration_db_url: str) -> None:
+    """0032 adds one nullable column; a run recorded before it reads as an ordinary run (BE-0531)."""
+    from alembic import command
+
+    cfg = _alembic_config()
+    command.upgrade(cfg, "0031")
+    engine = create_engine(migration_db_url)
+    try:
+        with engine.begin() as conn:
+            conn.execute(text("INSERT INTO orgs (id, slug, name) VALUES ('o', 'o', 'O')"))
+            conn.execute(
+                text(
+                    "INSERT INTO runs (id, org_id, status, summary) VALUES ('r1', 'o', 'done', '{}')"
+                )
+            )
+        command.upgrade(cfg, "0032")
+        with engine.connect() as conn:
+            assert conn.execute(text("SELECT rerun_of FROM runs")).scalar_one() is None
+        command.downgrade(cfg, "0031")
+        assert "rerun_of" not in {c["name"] for c in inspect(engine).get_columns("runs")}
+    finally:
+        engine.dispose()
