@@ -107,7 +107,7 @@ class BidiHeaderInjector(RequestHeaderInjector):
         self.close()
         self._failures.clear()
         self._injected.clear()
-        error: list[BaseException] = []
+        error: list[Exception] = []
 
         def setup() -> None:
             try:
@@ -121,7 +121,7 @@ class BidiHeaderInjector(RequestHeaderInjector):
                     "network.addIntercept",
                     {"phases": ["beforeRequestSent"], "urlPatterns": self._url_patterns()},
                 )
-            except BaseException as exc:  # reported on the caller's thread
+            except Exception as exc:  # reported on the caller's thread
                 error.append(exc)
 
         worker = threading.Thread(target=setup, daemon=True)
