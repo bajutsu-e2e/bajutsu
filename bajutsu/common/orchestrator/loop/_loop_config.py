@@ -21,7 +21,7 @@ from bajutsu.common.orchestrator.types import (
     RelaunchFn,
     StepGate,
 )
-from bajutsu.common.scenario import Interrupt, RenderSettle, Scenario
+from bajutsu.common.scenario import CycleSettle, Interrupt, RenderSettle, Scenario
 
 
 @dataclass(frozen=True)
@@ -85,3 +85,5 @@ class _LoopConfig:
     step_gate: StepGate | None = None
     # The target's `renderSettle` thresholds (BE-0547), replaced per target in `_config_for`.
     render_settle: RenderSettle = field(default_factory=RenderSettle)
+    # The target's `cycleSettle` (BE-0562), replaced per target the same way.
+    cycle_settle: CycleSettle = field(default_factory=CycleSettle)

@@ -110,6 +110,7 @@ The scenario sets these variables via `launchEnv` ([the design](../../docs/conce
 | `SHOWCASE_HTTP_BASE` | base for the echo POST/DELETE endpoints | `https://httpbin.org` |
 | `SHOWCASE_BROWSER_URL` | page the in-app browser opens (§5.4) | `https://example.com` |
 | `SHOWCASE_MOTION` | swap the tab UI for a screen whose off-target node never stops moving (§5.4; Android Compose only) | unset |
+| `SHOWCASE_CYCLE` | swap the tab UI for one repeating screen: `blink`, `pulse`, `progress`, or `fade` (§5.4; SwiftUI and Compose only) | unset |
 | `SHOWCASE_SAVED_NOTE` | swap the tab UI for the persisted saved-note screen (§5.6; SwiftUI and Compose only) | unset |
 
 > The app has **no auth gate**: it launches straight into the tab UI, always on the Stable tab.
@@ -291,6 +292,15 @@ moves. Driven by `tap_with_motion_android.yaml`:
 - `motion.sweeps` — how many end-to-end sweeps the ticker has made, saturating at 2 in the mirrored value
   (the visible text keeps the true count), so a `wait` for it is a latch. It follows the frame clock, not
   the device animation scale, so it proves the motion even with animations disabled
+
+**Cycle** (`SHOWCASE_CYCLE`, SwiftUI and Compose only) — one repeating screen per value, each with one
+moving region (BE-0562). The motion follows a timer or the frame clock, not an animation, so disabled
+animations cannot freeze it. `tests/test_cycle_settle_ondevice.py` and its Android twin drive these:
+- `cycle.title` — the screen's static title
+- `cycle.banner` — `blink`: switches on and off once a second without a fade, mirrored as `on` / `off`
+- `cycle.button` — `pulse`: steps through four fixed opacity levels; `fade`: fades without steps
+- `cycle.start` and `cycle.progress` — `progress`: a tall bar that fills for eight seconds once
+  started, mirrored as `0` to `1000`
 
 **System** — a pasteboard round-trip, mirroring state the backend's app-scoped query cannot
 otherwise observe. A value this app itself wrote reads back silently; a pasteboard seeded by another

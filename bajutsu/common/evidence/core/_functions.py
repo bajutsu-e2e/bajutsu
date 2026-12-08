@@ -277,6 +277,15 @@ def write_raw_tree(driver: base.Driver, writer: RunArtifactWriter, prefix: str) 
     return out
 
 
+def _cycle_fields(trace: WaitTrace) -> dict[str, object]:
+    return {
+        "closedBy": trace.closed_by,
+        "statesSeen": trace.cycle_states,
+        "recurrences": trace.cycle_recurrences,
+        "overflows": trace.cycle_overflows,
+    }
+
+
 def write_wait_diagnostic(
     writer: RunArtifactWriter,
     prefix: str,
@@ -294,7 +303,8 @@ def write_wait_diagnostic(
     queryable across the recorded polls. Pure diagnosis — never a verdict input (prime directive 1).
 
     A `renderSettled` wait (BE-0547) reads no tree, so its `render-settle.json` holds the trace
-    alone, and is written whatever the outcome.
+    alone, and is written whatever the outcome. A `settled` wait's `settle.json` (BE-0562) holds
+    its trace alone too.
 
     Returns:
         The artifact name, relative to the run dir.
@@ -309,7 +319,15 @@ def write_wait_diagnostic(
                 "onsetExit": trace.onset_exit,
                 "quietComparisons": trace.quiet_comparisons,
                 "maxChangedFraction": trace.max_changed_fraction,
+                **_cycle_fields(trace),
             },
+        )
+        return name
+    if trace.settle:
+        name = f"{prefix}/settle.json"
+        writer.write_json(
+            name,
+            {"timeoutSeconds": trace.timeout_s, "polls": trace.polls, **_cycle_fields(trace)},
         )
         return name
     # The tree is masked structurally here rather than by the sink's free-text pass, because it is

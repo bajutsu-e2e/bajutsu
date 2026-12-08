@@ -34,6 +34,7 @@ from bajutsu.common.devices.id import is_valid_device_id
 from bajutsu.common.report.library import library_summary
 from bajutsu.common.report.manifest import history_summary
 from bajutsu.common.run_meta.files import is_soft_deleted
+from bajutsu.common.run_meta.id import valid_run_id as valid_run_id
 from bajutsu.common.scenario import Scenario, load_scenario_file
 from bajutsu.serve.capabilities import (
     device_requirements,
@@ -46,10 +47,6 @@ from bajutsu.serve.orgs import OrgConfig, load_serve_config
 
 # Tokens a `--backend` may name: a platform (ios/android/web/fake) or a known actuator (xcuitest/…).
 _VALID_BACKENDS = frozenset(PLATFORMS) | frozenset(KNOWN_ACTUATORS)
-# A run id is a single safe path segment (timestamps like 20260610-153045): alphanumeric start,
-# then [A-Za-z0-9._-]. Blocks "..", path separators, and absolute paths, so a client-supplied run
-# id (a resumed crawl) can't redirect a run's --out dir outside runs_dir.
-_RUN_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 # A content-addressed upload's identity (see `valid_sha256`): exactly 64 lowercase hex characters.
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 
@@ -914,12 +911,6 @@ def valid_udid(udid: str) -> bool:
     run argv — in particular a leading `-` that xcrun/adb would read as an option."""
     tokens = [t.strip() for t in udid.split(",") if t.strip()]
     return bool(tokens) and all(is_valid_device_id(t) for t in tokens)
-
-
-def valid_run_id(run_id: str) -> bool:
-    """Whether `run_id` is a single safe path segment, so ``runs_dir / run_id`` can't escape
-    ``runs_dir`` — a resumed crawl takes the run id from the client."""
-    return bool(_RUN_ID_RE.fullmatch(run_id))
 
 
 def valid_sha256(value: object) -> TypeGuard[str]:

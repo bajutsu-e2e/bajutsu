@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from .recurrence import CycleSummary
+
 
 @dataclass
 class WaitTrace:
@@ -16,7 +18,8 @@ class WaitTrace:
     cold-boot render. Pure diagnosis — it never enters a verdict (prime directive 1).
 
     A `renderSettled` wait fills the render fields instead, and is written whatever its outcome, so
-    a pass that spent the onset cap is visible too.
+    a pass that spent the onset cap is visible too. A `settled` wait fills the cycle fields, and is
+    written when the repeating-screen rule closed it or it ran out of time (BE-0562).
     """
 
     target: str = ""
@@ -31,3 +34,17 @@ class WaitTrace:
     onset_exit: str | None = None
     quiet_comparisons: int = 0
     max_changed_fraction: float | None = None
+    # A `settled` wait's tree-diff path with the recurrence tracker on.
+    settle: bool = False
+    # What ended a settling wait: `quiet` (the screen held still), `cycle` (its set of states
+    # closed), or None when neither did.
+    closed_by: str | None = None
+    cycle_states: int = 0
+    cycle_recurrences: int = 0
+    cycle_overflows: int = 0
+
+    def record_cycle(self, seen: CycleSummary) -> None:
+        """Copy the recurrence tracker's counts."""
+        self.cycle_states = seen.states
+        self.cycle_recurrences = seen.recurrences
+        self.cycle_overflows = seen.overflows

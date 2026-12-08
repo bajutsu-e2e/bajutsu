@@ -2,7 +2,8 @@
 
 Two phases, both timed on the device's own clock (`RenderGrid.captured_at`), so a slow capture
 counts by when its pixels were taken rather than by when they arrived. The verdict is arithmetic
-over captured bytes and the target's `renderSettle` numbers (prime directive 1).
+over captured bytes and the target's `renderSettle` numbers (prime directive 1). Phase 2 also passes
+once a repeating screen has closed its set of states (BE-0562).
 """
 
 from __future__ import annotations
@@ -14,9 +15,10 @@ from bajutsu.common.cancellation import CancelSource, RunCancelled, not_cancelle
 from bajutsu.common.drivers import base
 from bajutsu.common.evidence.network import TransitionSource, _no_transitions
 from bajutsu.common.orchestrator.types import Clock
-from bajutsu.common.scenario import RenderSettle
+from bajutsu.common.scenario import CycleSettle, RenderSettle
 
 from ._heartbeat import _Heartbeat
+from .recurrence import RecurrenceTracker
 from .wait_trace import WaitTrace
 
 # The floor between two captures. A capture itself usually takes longer, so this only keeps a fake or
@@ -95,8 +97,9 @@ def wait_render_settled(
     cancelled: CancelSource = not_cancelled,
     hb: _Heartbeat | None = None,
     trace: WaitTrace | None = None,
+    cycle: CycleSettle | None = None,
 ) -> tuple[bool, str]:
-    """Wait for a first change on screen (onset), then for no large change (quiet).
+    """Wait for a first change on screen (onset), then for no large change (quiet) or no new state.
 
     Reads no element tree, so the alert guard and a scenario's `interrupts` do not run during it.
 
@@ -106,9 +109,11 @@ def wait_render_settled(
         mark: The last actuation of an earlier step, which opens the onset window; None opens it at
             the first capture of this wait.
         transitions: The screen-transition reports that also end phase 1, where a platform has them.
+        cycle: The target's `cycleSettle`; None (or disabled) leaves the quiet window alone to pass.
 
     Returns:
-        `(ok, reason)`. A failure names the largest changed area of the last quiet window.
+        `(ok, reason)`. A failure names the largest changed area of the last quiet window, and what
+        the recurrence tracker had seen.
 
     Raises:
         base.UnsupportedAction: The backend cannot capture the rendered screen, or a capture failed.
@@ -127,22 +132,27 @@ def wait_render_settled(
     else:
         opened_ms, opened_host = first.captured_at, start
     quiet = _QuietWindow(params, anchor=first, latest=first)
+    tracker = _tracker(params, cycle)
     # A window that ran past the cap before this wait began leaves phase 1 nothing to do.
     onset = _onset_exit(params, first, first, False, opened_ms)
+    _observe(tracker, onset, first)
+    newest = first
     captures = 1
     while True:
-        if onset is not None and quiet.holds():
-            _record(trace, onset, captures, quiet)
+        closed = _closed_by(onset, quiet, tracker, newest.captured_at)
+        if closed is not None:
+            _record(trace, onset, captures, quiet, tracker, closed)
             return True, ""
         if cancelled():
             raise RunCancelled
         if clock.now() >= deadline:
-            _record(trace, onset, captures, quiet)
-            return False, _timeout_reason(driver, params, timeout, onset, quiet)
+            _record(trace, onset, captures, quiet, tracker, None)
+            reason = _timeout_reason(driver, params, timeout, onset, quiet)
+            return False, reason + _cycle_note(tracker, newest.captured_at)
         if hb is not None:
             hb.tick(clock.now())
         before = clock.now()
-        grid = driver.render_grid(params.cell_size)
+        grid = newest = driver.render_grid(params.cell_size)
         captures += 1
         ended = None
         if onset is None:
@@ -155,9 +165,62 @@ def wait_render_settled(
             quiet.recent.clear()
         else:
             quiet.add(grid)
+        _observe(tracker, onset, grid)
         remaining = _POLL - (clock.now() - before)
         if remaining > 0:
             clock.sleep(remaining)
+
+
+def _tracker(
+    params: RenderSettle, cycle: CycleSettle | None
+) -> RecurrenceTracker[base.RenderGrid] | None:
+    if cycle is None or not cycle.enabled:
+        return None
+
+    def same(a: base.RenderGrid, b: base.RenderGrid) -> bool:
+        return base.changed_area(a, b, params.tolerance).fraction < params.onset_area
+
+    return RecurrenceTracker(
+        cycle, same, window_floor_s=params.quiet_window, min_samples=params.min_samples
+    )
+
+
+def _observe(
+    tracker: RecurrenceTracker[base.RenderGrid] | None, onset: str | None, grid: base.RenderGrid
+) -> None:
+    # Phase 2 alone: a grid from before the action's effect must not count toward its set.
+    if tracker is not None and onset is not None:
+        tracker.observe(grid, grid.captured_at)
+
+
+def _closed_by(
+    onset: str | None,
+    quiet: _QuietWindow,
+    tracker: RecurrenceTracker[base.RenderGrid] | None,
+    now_ms: int,
+) -> str | None:
+    if onset is None:
+        return None
+    if quiet.holds():
+        return "quiet"
+    if tracker is not None and tracker.holds(now_ms):
+        return "cycle"
+    return None
+
+
+def _cycle_note(tracker: RecurrenceTracker[base.RenderGrid] | None, now_ms: int) -> str:
+    if tracker is None:
+        return ""
+    seen = tracker.summary()
+    if seen.last_new_ms is None:
+        return ""
+    note = (
+        f"; {seen.states} states seen, last new state {(now_ms - seen.last_new_ms) / 1000:.1f}s ago, "
+        f"{seen.recurrences} of {tracker.params.min_recurrences} recurrences"
+    )
+    if seen.overflows:
+        note += f", maxStates ({tracker.params.max_states}) overflowed {seen.overflows}x"
+    return note
 
 
 def _onset_exit(
@@ -177,7 +240,14 @@ def _onset_exit(
     return None
 
 
-def _record(trace: WaitTrace | None, onset: str | None, captures: int, quiet: _QuietWindow) -> None:
+def _record(
+    trace: WaitTrace | None,
+    onset: str | None,
+    captures: int,
+    quiet: _QuietWindow,
+    tracker: RecurrenceTracker[base.RenderGrid] | None,
+    closed_by: str | None,
+) -> None:
     if trace is None:
         return
     worst = quiet.worst()
@@ -186,6 +256,9 @@ def _record(trace: WaitTrace | None, onset: str | None, captures: int, quiet: _Q
     trace.onset_exit = onset
     trace.quiet_comparisons = quiet.comparisons
     trace.max_changed_fraction = None if worst is None else worst.fraction
+    trace.closed_by = closed_by
+    if tracker is not None:
+        trace.record_cycle(tracker.summary())
 
 
 def _timeout_reason(

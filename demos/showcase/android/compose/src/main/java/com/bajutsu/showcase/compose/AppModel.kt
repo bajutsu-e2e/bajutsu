@@ -70,6 +70,10 @@ class AppModel(env: Map<String, String>) {
     // target-scoped exit has a screen to be measured on. Android Compose only.
     val motionMode: Boolean = env["SHOWCASE_MOTION"] != null
 
+    // Cycle mode (BE-0562): SHOWCASE_CYCLE=blink|pulse|progress|fade swaps the whole five-tab UI for
+    // one repeating screen, mirroring the iOS AppModel.
+    val cycleKind: String? = env["SHOWCASE_CYCLE"]
+
     // Driver-conformance mode (BE-0114 / BE-0270): a test-only affordance gated on the
     // SHOWCASE_CONFORMANCE launch env, mirroring the iOS AppModel. null (env absent) = the normal
     // observe-only app (BE-0079, untouched); non-null = render exactly these identifiers (duplicates

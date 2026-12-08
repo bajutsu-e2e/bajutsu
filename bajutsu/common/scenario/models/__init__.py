@@ -101,6 +101,7 @@ from bajutsu.common.scenario.models.assertions import (
     Wait,
     WaitRequest,
 )
+from bajutsu.common.scenario.models.cycle_settle import CycleSettle
 from bajutsu.common.scenario.models.element_selector import ElementSelector, find_css
 from bajutsu.common.scenario.models.evidence import (
     CaptureRule,
@@ -181,6 +182,7 @@ __all__ = [
     "Component",
     "CountMatch",
     "CountOp",
+    "CycleSettle",
     "DatetimeValue",
     "Drag",
     "ElementSelector",
