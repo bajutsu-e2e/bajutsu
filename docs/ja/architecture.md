@@ -390,7 +390,7 @@ iOS 側の対になるジョブ `pool (xcuitest)` は、Simulator を 2 台起�
   - `ios` は `xcuitest` に解決します。BE-0290 で idb を撤去して以来、XCUITest が iOS の唯一の actuator です。
   - `--backend` はフォールバックのリストではなく検査です。受け付けるのは、target のプラットフォーム、その actuator、`fake` のいずれかです。それ以外の値では終了コード 2 で終了します（BE-0452）。
   - actuator を複数持つプラットフォームであれば、**シナリオごと**にコスト順で解決します（BE-0240）。iOS が単一 actuator になった今、どのプラットフォームもコスト順と安定度順が食い違いません。
-- **Android の environment route**（BE-0518）：Android は、従来の単一の `android` route を分割した `android-emulator` または `android-device` で動きます。target の `runsOn.android.kind`（`emulator` / `device` / 両方のリスト。既定は `emulator`）が route を決めます。`device` の target は `avd` を宣言できません。実機には対応する AVD がないためです。
+- **Android の environment route**（BE-0518）：Android は、従来の単一の `android` route を分割した `android-emulator` または `android-device` で動きます。target の `runsOn.android.kind`（`emulator` / `device` / 両方のリスト。既定は `emulator`）が route を決めます。`kind` に `device` を含む target は、リストでも次の項目の `any` でも、`avd` を宣言できません。実機には対応する AVD がないためです。
 - **`kind: any`**（BE-0518）は、iOS でも Android でも、target が仮想デバイスと実機のどちらも受け入れられるようにします。デバイスを借りる前に、Bajutsu は候補となる各 kind の route を、シナリオのステップが必要とする能力と設定に照らして判定します。複数の候補 kind に空きデバイスを持つプールは、仮想デバイスを選びます。
 - **XCUITest バックエンド**（`common/drivers/xcuitest`）は、iOS の唯一の actuator です（BE-0290）。実機上に常駐する runner（`BajutsuKit`）を loopback HTTP 経由で駆動します。
   - runner は、semantic（identifier）tap、ネイティブの条件待ち、`pinch`/`rotate` の multi-touch ジェスチャを提供します。テキスト選択は、ドライバがその tap を組み合わせ、システムの編集メニューから行います（BE-0493）。
