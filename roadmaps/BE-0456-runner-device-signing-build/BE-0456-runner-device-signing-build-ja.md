@@ -309,6 +309,6 @@ bajutsu runner build --device [--signing PATH] [--out DIR] [--force]
   用ランナーと、実機での `testRunner` 明示の規則。
 - [BE-0238](../BE-0238-ios-device-cloud-execution/BE-0238-ios-device-cloud-execution-ja.md)：実機を対象にする
   XCUITest。
-- [iOS を実機とデバイスクラウドで動かす](../../docs/ja/ios-device-cloud.md)
+- [iOS を実機とデバイスクラウドで動かす](../../docs/guides/device-cloud.md)
 - `BajutsuKit/Runner/project.yml`、`Package.swift`、`demos/showcase/Makefile`、
   `bajutsu/common/platform_lifecycle/environments/_bundled_runner.py`

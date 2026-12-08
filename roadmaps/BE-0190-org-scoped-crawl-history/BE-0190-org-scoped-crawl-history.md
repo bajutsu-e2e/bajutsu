@@ -49,13 +49,13 @@ the history works on every backend without a special case.
 ## Detailed design
 
 **1. Extend the `ArtifactStore` seam with a crawl listing.** Add `list_crawl_runs()` to the
-[`ArtifactStore`](../../bajutsu/serve/artifacts.py) Protocol, mirroring the existing `list_runs()`
+[`ArtifactStore`](../../bajutsu/serve/artifacts) Protocol, mirroring the existing `list_runs()`
 but keyed on `screenmap.json` instead of `manifest.json`. It returns the summary shape BE-0180's
 helper already produces (`id`, `screens`, `transitions`, `crashes`, `crashFiles`, `flowFiles`), so
 the `/api/crawl/runs` payload and the Crawl-tab JS are unchanged.
 
 **2. Implement it for both stores.**
-- [`LocalArtifactStore`](../../bajutsu/serve/artifacts.py) delegates to the existing
+- [`LocalArtifactStore`](../../bajutsu/serve/artifacts) delegates to the existing
   `list_crawl_runs(runs_dir)` helper (BE-0180), so the local path is unchanged and already tested.
 - [`ObjectStorageArtifactStore`](../../bajutsu/serve/server/artifacts.py) enumerates run prefixes that
   contain a `<runId>/screenmap.json` object, reads each map once for the counts, and lists the
@@ -122,7 +122,7 @@ Log:
 - [BE-0180](../BE-0180-crawl-history-viewer/BE-0180-crawl-history-viewer.md) — the crawl history
   viewer this item extends. Its `crawl_runs_payload` gates off on the server backend, and this
   item removes that gate.
-- [`bajutsu/serve/artifacts.py`](../../bajutsu/serve/artifacts.py) — the `ArtifactStore` Protocol and
+- [`bajutsu/serve/artifacts.py`](../../bajutsu/serve/artifacts) — the `ArtifactStore` Protocol and
   `LocalArtifactStore`, where `list_runs()` lives and `list_crawl_runs()` would join it.
 - [`bajutsu/serve/server/artifacts.py`](../../bajutsu/serve/server/artifacts.py) — the object-storage
   artifact store to implement the crawl listing for.

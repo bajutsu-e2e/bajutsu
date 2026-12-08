@@ -179,7 +179,7 @@ BE-0078 の問題意識自体は正当でした。`proposals/` は、状態が�
 - [BE-0154：roadmap-promote をベース SHA から実行する](../BE-0154-roadmap-promote-base-sha/BE-0154-roadmap-promote-base-sha-ja.md)：
   本項目が廃止するスクリプトを対象にした提案です。本項目が着地した段階で見直すか終了するべきです。
 - [`scripts/sync_roadmap_tracking_issues.py`](../../scripts/sync_roadmap_tracking_issues.py)、
-  [`scripts/promote_roadmap_items.py`](../../scripts/promote_roadmap_items.py)、
+  `scripts/promote_roadmap_items.py`、
   [`scripts/build_roadmap_index.py`](../../scripts/build_roadmap_index.py)、
   [`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py)、
   [`scripts/new_roadmap_item.py`](../../scripts/new_roadmap_item.py)、

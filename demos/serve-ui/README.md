@@ -1,7 +1,5 @@
 # Dogfooding the serve Web UI with the Playwright backend
 
-[日本語](README.ja.md)
-
 This demo has Bajutsu test **its own** `serve` Web UI. The app under test is the serve single-page
 app, driven by the **Playwright** backend ([BE-0041](../../roadmaps/BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md)).
 Like [demos/web](../web), it needs **no Mac and no Simulator** and runs on Linux inside the same
@@ -84,13 +82,13 @@ which is host state, so the scenarios assert its presence and never its enabled 
 
 ## Feature coverage map
 
-The feature list is [docs/web-ui.md](../../docs/web-ui.md), which documents every user-facing behavior
+The feature list is [docs/guides/web-ui.md](../../docs/guides/web-ui.md), which documents every user-facing behavior
 of the serve Web UI. The table below maps each behavior to its dogfood scenario. Features the
 dogfood cannot exercise are listed with the reason, so none is silently uncovered: the server side of
 every one has deterministic pytest coverage in `tests/` (the `make check` gate), and the AI-driven
 flows are excluded from any deterministic gate **by design** (prime directive 1).
 
-| Web-UI feature (docs/web-ui.md) | Scenario |
+| Web-UI feature (docs/guides/web-ui.md) | Scenario |
 |---|---|
 | The sidebar switches the screens | `shell-navigation.yaml` |
 | Appearance menu (OS-following default, switch and return) | `appearance.yaml` |

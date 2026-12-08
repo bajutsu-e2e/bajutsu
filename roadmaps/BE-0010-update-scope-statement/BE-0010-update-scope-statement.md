@@ -15,7 +15,7 @@
 
 ## Introduction
 
-Going multi-platform changes Bajutsu's strategic scope, and the code is only part of that change. The documentation today scopes Bajutsu to the iOS Simulator alone ([DESIGN §1](../../DESIGN.md), [README](../../README.md)). The first real second platform will be Web, then Android. [BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions.md) covers the cross-cutting abstraction work. When that platform lands, the project's stated scope has to move with it. This item tracks the documentation and positioning changes as one deliberate, coordinated step, so the product description never lags the code.
+Going multi-platform changes Bajutsu's strategic scope, and the code is only part of that change. The documentation today scopes Bajutsu to the iOS Simulator alone ([DESIGN §1](../../docs/concepts.md), [README](../../README.md)). The first real second platform will be Web, then Android. [BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions.md) covers the cross-cutting abstraction work. When that platform lands, the project's stated scope has to move with it. This item tracks the documentation and positioning changes as one deliberate, coordinated step, so the product description never lags the code.
 
 ## Motivation
 
@@ -27,10 +27,10 @@ The scope statement sets reader expectations, frames the design rationale, and t
 
 When the first new platform lands (Phase 1, Web), the same change updates four places:
 
-- **[DESIGN §1](../../DESIGN.md)**, "やること / やらないこと" (what we do / don't do): change iOS-Simulator-only to multi-platform. Move the "実機 / クラウドデバイスファーム" (physical device / cloud device farm) reasoning to where it remains relevant.
-- **[README](../../README.md) and [README.ja](../../README.ja.md)**: the product one-liner and the core-principles section.
-- **[architecture status](../../docs/architecture.md)**: register the new backend in the implementation-status table.
-- **Docs navigation**: both [`docs/README.md`](../../docs/README.md) and [`docs/ja/README.md`](../../docs/ja/README.md).
+- **[DESIGN §1](../../docs/concepts.md)**, "やること / やらないこと" (what we do / don't do): change iOS-Simulator-only to multi-platform. Move the "実機 / クラウドデバイスファーム" (physical device / cloud device farm) reasoning to where it remains relevant.
+- **[README](../../README.md) and [README.ja](../../README.md)**: the product one-liner and the core-principles section.
+- **[architecture status](../../docs/internals/architecture.md)**: register the new backend in the implementation-status table.
+- **Docs navigation**: both [`docs/README.md`](../../docs/README.md) and [`docs/ja/README.md`](../../docs/README.md).
 
 ### Keep the prime directives intact
 
@@ -47,7 +47,7 @@ The scope widens, but the prime directives do not change. Determinism-first, app
 
 ## References
 
-- [DESIGN §1](../../DESIGN.md) (scope: what we do / don't do)
-- [README](../../README.md), [README.ja](../../README.ja.md)
-- [architecture.md](../../docs/architecture.md) (implementation status)
+- [DESIGN §1](../../docs/concepts.md) (scope: what we do / don't do)
+- [README](../../README.md), [README.ja](../../README.md)
+- [architecture.md](../../docs/internals/architecture.md) (implementation status)
 - Related items: [BE-0009](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions.md) (cross-platform abstractions), [BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md) (web Playwright backend), [BE-0007](../BE-0007-android-backend/BE-0007-android-backend.md) (Android backend)

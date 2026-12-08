@@ -81,7 +81,7 @@ def failure_report(
     lines += [
         "",
         "How to respond: [signal job failures]"
-        f"({repo_url}/blob/main/docs/ai-development.md#signal-job-failures).",
+        f"({repo_url}/blob/main/docs/contributing/gate-and-ci.md).",
     ]
     return "\n".join(lines)
 

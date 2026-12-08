@@ -136,4 +136,4 @@ The Action item currently places its script in the Action's directory. The two i
 - [BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary.md): redaction at the artifact boundary.
 - [BE-0336](../BE-0336-serve-device-farm-bounded-fan-out/BE-0336-serve-device-farm-bounded-fan-out.md): the precedent for moving a script's core into `bajutsu/` to measure its coverage.
 - [BE-0500](../BE-0500-run-set-github-check/BE-0500-run-set-github-check.md): publishes a run-set group as a GitHub check run.
-- [`docs/reporting.md`](../../docs/reporting.md): the `manifest.json` schema the script reads.
+- [`docs/reporting.md`](../../docs/reference/outputs.md): the `manifest.json` schema the script reads.

@@ -24,12 +24,12 @@ issue has none of — skip them.
 
 ## Prime directives (these bound every line you write)
 
-Re-read [`AGENTS.md`](../../../AGENTS.md) and [`DESIGN.md`](../../../DESIGN.md) before you touch code.
+Re-read [`AGENTS.md`](../../../AGENTS.md) and [`docs/concepts.md`](../../../docs/concepts.md) before you touch code.
 The fix must honor all three directives, and a fix that brushes any of them is an escalation (step
 3), never something to work around quietly:
 
 1. **AI authors and investigates, never judges.** Never add an LLM call to the Tier-2 `run` / CI
-   gate ([`docs/glossary.md`](../../../docs/glossary.md#the-two-tiers)). Pass/fail comes only from
+   gate ([`docs/concepts.md`](../../../docs/concepts.md)). Pass/fail comes only from
    machine-checkable assertions.
 2. **Determinism first.** Condition waits only (the one fixed pause is the capped, reasoned `sleep`
    step); an ambiguous selector fails
@@ -149,7 +149,7 @@ make check
 
 It must be green; **never push red** (the tracked pre-push hook runs the gate for you). `make check`
 — never an AI call — is the sole verdict on the
-[Tier-2 gate](../../../docs/glossary.md#the-two-tiers). On-device end-to-end (E2E) runs are a separate,
+[Tier-2 gate](../../../docs/concepts.md). On-device end-to-end (E2E) runs are a separate,
 heavier path outside this gate; drive one only when the fix's correctness genuinely depends on it,
 rather than claiming the fix works untested.
 
@@ -166,7 +166,7 @@ Three things differ from a BE-item PR, all of them because the fix carries no ro
   change; there is no roadmap file here, so that step has no counterpart. Touch no file under
   `roadmaps/`.
 - **A plain scoped title, with no `[BE-NNNN]` prefix** — the shape
-  [`docs/ai-development.md`](../../../docs/ai-development.md#pull-requests-title-and-body) already
+  [`docs/contributing/pull-requests.md`](../../../docs/contributing/pull-requests.md) already
   documents for a PR with no roadmap item. The title and body are in English, always.
 - **`Closes #<N>` in the body**, so merging the PR closes the source issue on its own. That line is
   what closes the loop here, in place of the `Implementing PR` row a BE item records.
@@ -197,7 +197,7 @@ quiet-and-green and report it — marking the PR ready is the human's sign-off, 
 - [`pr-followup`](../../../.apm/skills/pr-followup/SKILL.md) — the skill step 8's loop runs each iteration.
 - [`task-select`](../../../.apm/skills/task-select/SKILL.md) — the read-only survey that ranks plain issues as
   candidates and hands the chosen one to this skill.
-- [`AGENTS.md`](../../../AGENTS.md) · [`DESIGN.md`](../../../DESIGN.md) — the prime directives every
+- [`AGENTS.md`](../../../AGENTS.md) · [`docs/concepts.md`](../../../docs/concepts.md) — the prime directives every
   change must honor.
 - [`.github/claude-review-prompt.md`](../../../.github/claude-review-prompt.md) — the review contract
   step 5 applies to the diff. It advises the author; only `make check` judges.

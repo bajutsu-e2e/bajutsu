@@ -19,7 +19,7 @@ make check
 cat >&2 <<'EOF'
 
 preflight: gate green. Before you call it done, confirm the definition of done:
-  - Did a documented behavior change touch BOTH language docs (docs/ + docs/ja/)?
+  - Did a documented behavior change update its page under docs/?
   - Did a behavior change carry a test that changes with it?
   - If this PR ships a roadmap item, is its Status flipped (and the directory/index moved)?
 EOF

@@ -67,7 +67,7 @@ per-org data already lives in the database once one is wired:
 
 The `orgs` table itself already exists. `org_id` is a foreign key on the `projects`,
 `provider_settings`, `secrets`, and `audit_log` tables
-([`bajutsu/serve/server/models.py`](../../bajutsu/serve/server/models.py)). Today the table is a
+([`bajutsu/serve/server/models.py`](../../bajutsu/serve/server/models)). Today the table is a
 passive mirror of configuration. `ensure_org` creates a row with an id, a slug, and a name the first
 time a login for that org signs in, and stops there. The row carries none of `members`,
 `github_orgs`, or `editor_team`. Onboarding a tenant on a database-backed deployment still needs the
@@ -107,10 +107,10 @@ organization it maps to and the project it holds stay unchanged.
 
 `OrgConfig` ([`bajutsu/serve/orgs.py`](../../bajutsu/serve/orgs.py)) has four fields: `members`,
 `github_orgs`, `editor_team`, and `targets`. The `targets` field lists which of the deployment's
-configured [targets](../../docs/glossary.md#target-app-device) (its apps under test) this org owns.
+configured [targets](../../docs/reference/glossary.md) (its apps under test) this org owns.
 
 This item moves the first three fields into three new columns on the `Org` table
-([`bajutsu/serve/server/models.py`](../../bajutsu/serve/server/models.py)). Together the three
+([`bajutsu/serve/server/models.py`](../../bajutsu/serve/server/models)). Together the three
 fields are an org's **membership**: who can sign in as this org, and who among them can write. The
 columns mirror `OrgConfig`'s own shape: `members` and `github_orgs` are JSON arrays of strings, and
 `editor_team` is a nullable string.
@@ -312,7 +312,7 @@ The real answer is to let a login that belongs to several orgs choose between th
 Making the *identity* `(org, target)` first keeps that later step from having to re-decide who owns
 a name. BE-0225's project registry already uses the same key for a project: its `add` and `get` are
 keyed by `(org_id, name)`
-([`bajutsu/serve/project_registry.py`](../../bajutsu/serve/project_registry.py)).
+(`bajutsu/serve/project_registry.py`).
 
 The `orgs:` block decides ownership only for the configuration the operator **launched** the server
 with. A configuration bound through the API (an uploaded bundle, a composed triple, or a Git
@@ -405,12 +405,12 @@ The delete endpoint also has these rules:
   run. The row is kept.
   - A hard delete would violate the foreign key that `users`, `runs`, `secrets`,
     `provider_settings`, and `audit_log` still hold on the org's id. That holds even once every
-    project is deregistered ([`bajutsu/serve/server/models.py`](../../bajutsu/serve/server/models.py)).
+    project is deregistered ([`bajutsu/serve/server/models.py`](../../bajutsu/serve/server/models)).
   - The delete's own audit-log entry would then have nothing left to point at.
   - Soft-deleting the row leaves every one of those foreign keys intact.
 - **Retiring revokes sessions.** The endpoint revokes every session bound to a login recorded
   under that org. It does so through a `revoke_identities` method. The method is added to the
-  `SessionStore` seam ([`bajutsu/serve/sessions.py`](../../bajutsu/serve/sessions.py)) and
+  `SessionStore` seam ([`bajutsu/serve/sessions.py`](../../bajutsu/serve/sessions)) and
   implemented by each store. The soft delete alone reaches no further than the *next* sign-in. `users.org_id` still
   names the retired slug. A cookie issued beforehand would keep three abilities until it
   expired: listing that tenant's runs, triggering new ones, and reading its secrets.
@@ -428,7 +428,7 @@ The delete endpoint also has these rules:
   a tenant's ability to sign in and act. It does not remove the record of what the tenant did.
 
 Re-creating an org at a slug that was soft-deleted is out of this item's scope. `Org.slug` carries a
-UNIQUE constraint end-to-end ([`bajutsu/serve/server/models.py`](../../bajutsu/serve/server/models.py)).
+UNIQUE constraint end-to-end ([`bajutsu/serve/server/models.py`](../../bajutsu/serve/server/models)).
 A soft-deleted row still occupies the slug. `POST /api/orgs` refuses that slug with a
 dedicated 409 error. It neither reactivates nor reuses the row. Reactivation is a separate, explicit
 operation left to a future item.
@@ -849,15 +849,15 @@ from the state that this unit makes reachable.
   changed only their source in units 1–7 and now share unit 8's `_match_org`, beside which
   `in_teams` holds the one Team comparison; `org_for_target` loses its only caller here, and
   `org_for_user` in unit 8.
-- [`bajutsu/serve/project_registry.py`](../../bajutsu/serve/project_registry.py) — the `(org_id,
+- `bajutsu/serve/project_registry.py` — the `(org_id,
   name)` key a project already carries, which this item's target identity follows.
-- [`bajutsu/serve/server/models.py`](../../bajutsu/serve/server/models.py) — the `Org` table this
+- [`bajutsu/serve/server/models.py`](../../bajutsu/serve/server/models) — the `Org` table this
   item adds membership columns to, `github_teams` among them (unit 8's migration
   [`0016`](../../bajutsu/serve/server/migrations/versions/0016_org_github_teams.py)).
-- [`bajutsu/serve/server/oauth.py`](../../bajutsu/serve/server/oauth.py) — `_fetch_teams`, whose
+- [`bajutsu/serve/server/oauth.py`](../../bajutsu/serve/server/oauth) — `_fetch_teams`, whose
   fail-closed behavior decides sign-in for a Team-declared org from unit 8 on, not only for unit 7's
   admin bypass.
-- [`bajutsu/serve/server/db.py`](../../bajutsu/serve/server/db.py) — `Repository.ensure_org`, which
+- [`bajutsu/serve/server/db.py`](../../bajutsu/serve/server/db) — `Repository.ensure_org`, which
   this item leaves an idempotent create and adds a separate seeding method beside, and the
   `ProjectRecord`/`create_project`/`delete_project`
   shape this item's `OrgRecord` and its create/delete/membership-update operations mirror.
@@ -865,5 +865,5 @@ from the state that this unit makes reachable.
   data source (not placement) this item changes when a repository is wired; `_unmatched_org_cause`,
   whose causes this item re-reads for that source; and `_target_forbidden`, which this item
   re-resolves per org.
-- [`bajutsu/serve/operations/projects.py`](../../bajutsu/serve/operations/projects.py) — the
+- `bajutsu/serve/operations/projects.py` — the
   endpoint and RBAC shape this item's `/api/orgs…` endpoints follow.

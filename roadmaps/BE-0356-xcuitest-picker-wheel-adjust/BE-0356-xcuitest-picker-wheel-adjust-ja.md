@@ -158,7 +158,7 @@ XCUITest 自身は、この問題を `XCUIElement.adjust(toPickerWheelValue:)` �
 
 ## 参考
 
-- [DESIGN.md §5](../../DESIGN.md) — `Driver` 抽象、`Element` / `Selector` の形、そしてこのステップが
+- [DESIGN.md §5](../../docs/concepts.md) — `Driver` 抽象、`Element` / `Selector` の形、そしてこのステップが
   留まるべきセレクタ解決の決定性契約です。
 - [BE-0191（`selectOption`、Unit 5）](../BE-0191-pluggable-theme-system-serve-ui/BE-0191-pluggable-theme-system-serve-ui-ja.md)
   — プラットフォーム固有アクションの最も近い前例です。1つの DSL アクション、1つの `Driver`
@@ -167,7 +167,7 @@ XCUITest 自身は、この問題を `XCUIElement.adjust(toPickerWheelValue:)` �
   スキーマ、ハンドラレジストリ、`Driver` プロトコル、`fake.py` へ新しいステップを配線する形として
   踏襲した前例であり、バックエンドごとの actuation の細部を実装時のトリアージへ委ねるという前例でも
   あります。
-- [`docs/selectors.md`](../../docs/selectors.md) — この項目のアドレス指定モデルが、閉じる必要のないまま
+- [`docs/selectors.md`](../../docs/reference/scenario/selectors.md) — この項目のアドレス指定モデルが、閉じる必要のないまま
   回避する `datePicker` → `other` の `typeName` 分類のトレードオフを記述しています。
 - `bajutsu/drivers/xcuitest.py`（`XcuitestDriver.tap`、`_resolve_handle`、`_actuate`） —
   `set_picker_value` が踏襲するハンドルベースの actuation の流れです。

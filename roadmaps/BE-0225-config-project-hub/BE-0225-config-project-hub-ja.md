@@ -281,8 +281,8 @@ CI や cron が Web UI なしにハブをヘッドレスで駆動できるよう
 ## 参考
 
 `bajutsu/serve/`、`bajutsu/serve/server/db.py`（`projects` / `runs` テーブル）、
-[architecture](../../docs/ja/architecture.md)、[cli](../../docs/ja/cli.md#serve)、
-[reporting](../../docs/ja/reporting.md)。
+[architecture](../../docs/internals/architecture.md)、[cli](../../docs/reference/cli.md#serve)、
+[reporting](../../docs/reference/outputs.md)。
 [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md)（再利用する
 ホスト版スキーマ）、[BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard-ja.md)
 （スイッチャーが切り替える config 単位のダッシュボード）、

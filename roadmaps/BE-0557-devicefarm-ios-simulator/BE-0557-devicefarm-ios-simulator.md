@@ -20,7 +20,7 @@ a Simulator through the same APIs, test types, and test spec as a physical devic
 Device Farm route for iOS reserves physical iPhones alone. That route needs a signed XCUITest
 runner. It also needs an `.ipa` that Device Farm re-signs for the reserved device.
 
-This item lets an iOS [target](../../docs/glossary.md#target-app-device) run on a Device Farm
+This item lets an iOS [target](../../docs/reference/glossary.md) run on a Device Farm
 Simulator when its `runsOn.ios.kind` is `simulator`. Both entry points gain the route:
 
 - the submitter script, `scripts/devicefarm_submit.py`
@@ -221,7 +221,7 @@ Two questions stay open:
 The proof of concept pinned the host, so it left the first question open. An iOS run cannot answer
 the second.
 
-This unit records the findings in [`docs/devicefarm.md`](../../docs/devicefarm.md), beside its two
+This unit records the findings in [`docs/devicefarm.md`](../../docs/guides/device-cloud.md), beside its two
 existing manual proofs of concept.
 
 ### 7. A worker opts into Simulator jobs
@@ -253,7 +253,7 @@ fan-out on Device Farm runs no local Simulator worker for that platform.
 
 ### 8. Documentation and the workflow
 
-[`docs/devicefarm.md`](../../docs/devicefarm.md) gains an iOS Simulator section beside its iOS
+[`docs/devicefarm.md`](../../docs/guides/device-cloud.md) gains an iOS Simulator section beside its iOS
 target section. Its mirror under `docs/ja/` gains the same section. Device Farm bills an
 iOS Simulator by the metered device minute alone. The section notes that billing beside the job
 budget. The routing paragraph that says a Device Farm worker advertises `kind:device` gains the

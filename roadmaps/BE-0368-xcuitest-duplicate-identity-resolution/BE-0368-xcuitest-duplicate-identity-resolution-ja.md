@@ -90,7 +90,7 @@ frame を判定材料に使えるのは、[BE-0287](../BE-0287-xcuitest-runner-m
 
 そこで frame は、厳密な一致ではなく **1 ポイント以内の一致**とします。この許容幅は、本当に画面上の 2 か所にあるコントロールを隔てる距離よりはるかに小さいものです。あいまいさを失敗として報告する分岐を、犠牲にしません。
 
-**ホストと同じフィールドを判定材料にします。** [`bajutsu/drivers/base.py`](../../bajutsu/drivers/base.py) の `_collapse_identical_duplicates` は、`/elements` の応答の中で、この重複をすでに解消しています。判定材料は、識別子・ラベル・traits・値・frame です。
+**ホストと同じフィールドを判定材料にします。** [`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base) の `_collapse_identical_duplicates` は、`/elements` の応答の中で、この重複をすでに解消しています。判定材料は、識別子・ラベル・traits・値・frame です。
 
 本項目の規則は、その runner 側の対になるものです。*記録した*参照を操作時に再解決する際に働きます。対象は、`/elements` のどの応答も絞り込んでいない候補集合です。同じフィールドを判定材料にし、互いの docstring から相手を参照します。
 
@@ -196,7 +196,7 @@ provider は、`uniqueMatchingIndex` の呼び出しをこの新しい関数へ�
 - [BE-0287 — 多点タッチ操作下での XCUITest runner チャネルの耐障害性](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience-ja.md)：
   `attributesMatch` から frame を外した項目（Unit 5）。記録した値とライブの値の比較であり、本項目が
   加える候補どうしの比較とは矛盾しない。
-- [`bajutsu/drivers/base.py`](../../bajutsu/drivers/base.py)：`_collapse_identical_duplicates`。
+- [`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base)：`_collapse_identical_duplicates`。
   本項目の規則のホスト側の対で、`/elements` の応答に対して同じフィールドを判定材料にする。
 - [BE-0312 — 画面が変わっていなければ参照が有効なままになるよう、XCUITest の操作参照を要素の同一性から導く](../BE-0312-xcuitest-content-addressed-snapshot-handle/BE-0312-xcuitest-content-addressed-snapshot-handle-ja.md)：
   本項目が手を付けない参照の仕組み。重複ペアの両方の要素はそれぞれの参照を保ち、本項目のあとはどちらも

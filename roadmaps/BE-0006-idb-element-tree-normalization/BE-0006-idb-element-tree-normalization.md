@@ -66,7 +66,7 @@ without walking the UI:
 
 These ids come from the app's own namespace: the `ctrl` and `lists` prefixes that the existing
 `ControlsView` and `ListsNavView` scenarios already use. Today the `idNamespaces` list in
-[`demos/features/demo.config.yaml`](../../demos/features/demo.config.yaml) holds `home`, `list`,
+`demos/features/demo.config.yaml` holds `home`, `list`,
 `comp`, and others, but **not** `ctrl` or `lists`. Wiring the catalogue therefore also adds those two
 prefixes there. The change is one line of config, stated here so the proposal stays grounded in the
 repo's current state.
@@ -168,7 +168,7 @@ changed" from a vague smoke failure into the specific field that moved.
 
 The golden assertion runs on the heavier on-device path, never on the fast per-PR gate. It uses the
 same macOS and Simulator surface as `make -C demos/features e2e` and the `smoke` job in
-[`.github/workflows/e2e.yml`](../../.github/workflows/e2e.yml). That surface already builds and
+`.github/workflows/e2e.yml`. That surface already builds and
 boots the Simulator, installs the sample app, and runs scenarios through real idb.
 
 The catalogue golden is added there as a scenario. It is also a natural addition to BE-0005's
@@ -204,4 +204,4 @@ The validation plan, then, has three steps:
 
 ## References
 
-[DESIGN §11](../../DESIGN.md)
+[DESIGN §11](../../docs/concepts.md)

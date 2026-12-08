@@ -16,9 +16,9 @@
 
 ## Introduction
 
-Every backend Bajutsu drives implements one interface, the [driver](../../docs/glossary.md#driver-backend-actuator-platform). The driver is the single platform-specific seam in an otherwise platform-neutral core. A conformance suite checks that each implementation honours the same contract. On iOS the suite is a pytest harness that drives a real Simulator. It gates a merge: the required `E2E (iOS)` check waits on `conformance (xcuitest)`.
+Every backend Bajutsu drives implements one interface, the [driver](../../docs/reference/glossary.md). The driver is the single platform-specific seam in an otherwise platform-neutral core. A conformance suite checks that each implementation honours the same contract. On iOS the suite is a pytest harness that drives a real Simulator. It gates a merge: the required `E2E (iOS)` check waits on `conformance (xcuitest)`.
 
-BE-0334 gave that harness the recovery that `bajutsu run` already had. A resident-runner crash mid-suite is infrastructure, not a verdict. The harness therefore discards the dead lease, leases a fresh [device](../../docs/glossary.md#target-app-device), and re-runs the affected test. A single line decides what earns that treatment: `isinstance(exc, base.BackendCrashError)`.
+BE-0334 gave that harness the recovery that `bajutsu run` already had. A resident-runner crash mid-suite is infrastructure, not a verdict. The harness therefore discards the dead lease, leases a fresh [device](../../docs/reference/glossary.md), and re-runs the affected test. A single line decides what earns that treatment: `isinstance(exc, base.BackendCrashError)`.
 
 A wedged CoreSimulator raises a different type. CoreSimulator is the macOS service that owns Simulator devices. BE-0363 bounded every `simctl` call with a deadline and named the exceeded deadline `simctl.DeviceTimeout`, a subclass of `DeviceError` introduced for exactly this fault. The recovery predicate reads a statement about the host as a statement about the code under test. A wedge that lands inside the conformance harness fails a required check outright.
 
@@ -144,9 +144,9 @@ How `bajutsu run` handles a device timeout raised while leasing is BE-0374's sub
 
 ## References
 
-- [`bajutsu/runner/recovery.py`](../../bajutsu/runner/recovery.py) — `is_infrastructure_fault`, the
+- [`bajutsu/runner/recovery.py`](../../bajutsu/common/runner/recovery) — `is_infrastructure_fault`, the
   one-line classifier this item splits in two.
-- [`bajutsu/simctl.py`](../../bajutsu/simctl.py) — `DeviceTimeout` and the deadline that raises it.
+- [`bajutsu/simctl.py`](../../bajutsu/common/backend_cli/simctl) — `DeviceTimeout` and the deadline that raises it.
 - [`tests/test_driver_conformance_ondevice.py`](../../tests/test_driver_conformance_ondevice.py) —
   the harness whose function-scoped `harness` fixture resolves the data container through the
   `_spec_path` helper once per test.

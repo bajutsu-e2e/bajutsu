@@ -219,7 +219,7 @@ def test_is_tappable_true_for_a_below_the_fold_target_not_actually_covered(chrom
     occlusion (`query()`'s frames are viewport-relative, so a below-the-fold element is still
     resolvable with a center past `window.innerHeight`). Reading that `null` as "covered" would
     make `tap` implicitly scroll a below-the-fold target into view through the occlusion check —
-    behavior `docs/drivers.md` documents as adb-only. This target has nothing drawn over it at
+    behavior `docs/internals/drivers.md` documents as adb-only. This target has nothing drawn over it at
     all; it is merely past the bottom of a deliberately short viewport.
     """
     page = chromium.new_page()

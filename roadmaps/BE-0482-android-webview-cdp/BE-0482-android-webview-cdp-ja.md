@@ -307,7 +307,7 @@ BajutsuAndroid に `Bajutsu.enableWebViewDebugging()` を追加します。こ�
   ブリッジと `WebContextDriver` を追加した項目です。
 - [Issue #2398](https://github.com/bajutsu-e2e/bajutsu/issues/2398)：この項目が埋める Android の
   `webView` の差分を記録した Issue です。
-- [`docs/ja/platform-parity.md`](../../docs/ja/platform-parity.md)：この項目が `webView` 行を変える
+- [`docs/ja/platform-parity.md`](../../docs/reference/platform-support.md)：この項目が `webView` 行を変える
   パリティ表です。
 - [Chrome DevTools Protocol](https://chromedevtools.github.io/devtools-protocol/)：`Runtime` と `Input`
   のドメインです。

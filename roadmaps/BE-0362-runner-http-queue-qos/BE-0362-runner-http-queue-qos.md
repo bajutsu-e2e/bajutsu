@@ -25,7 +25,7 @@ Neither queue declares a quality of service (QoS). QoS is the priority class tha
 
 This item declares one. A queue built without a QoS does not run at a fixed low priority. Dispatch propagates the submitting thread's QoS through `async` onto such a queue, capped at `.userInitiated`. The omission costs a guarantee, not priority. The priority of the whole request path is inherited from whichever context happened to start the accept loop. It stays correct only as long as that submission chain does.
 
-Declaring `.userInitiated` on both queues pins the priority of the channel that the [driver](../../docs/glossary.md#driver-backend-actuator-platform)'s readiness and health probes travel. Without the declaration, anyone who later moves where the server is started would silently re-derive the priority, possibly to a different value.
+Declaring `.userInitiated` on both queues pins the priority of the channel that the [driver](../../docs/reference/glossary.md)'s readiness and health probes travel. Without the declaration, anyone who later moves where the server is started would silently re-derive the priority, possibly to a different value.
 
 ## Motivation
 
@@ -117,7 +117,7 @@ Log:
   bare words *thread* and *checker* never appear either. That answers a weaker question than the
   item's, because the runner's captured output goes to `runs/runner-logs/`, and the console sees only
   a 20-line tail of it — set by
-  [`_RUNNER_LOG_TAIL_LINES`](../../bajutsu/platform_lifecycle/environments/xcuitest.py) — and only
+  [`_RUNNER_LOG_TAIL_LINES`](../../bajutsu/common/platform_lifecycle/environments/xcuitest) — and only
   when a run goes wrong. On a passing job the capture lives inside the uploaded artifact and nowhere
   else, so the measurement needs that artifact, and this unit stays open for whoever can download
   one.
@@ -149,7 +149,7 @@ Log:
   `PERFC_LOG_REPORTS_TO_STDERR=1` in the runner process's environment. The per-spawn `.xctestrun`
   patch already has a place for it: the patch merges a forwarded environment into
   `TestingEnvironmentVariables`, the runner process's own environment
-  ([`_patch_xctestrun_env`](../../bajutsu/platform_lifecycle/environments/xcuitest.py)). Until such
+  ([`_patch_xctestrun_env`](../../bajutsu/common/platform_lifecycle/environments/xcuitest)). Until such
   a run exists, whether the runner provokes an inversion report stays unmeasured, and this unit
   stays open.
 - 2026-11-28: Unit 1 ([#2607](https://github.com/bajutsu-e2e/bajutsu/pull/2607)) adds the

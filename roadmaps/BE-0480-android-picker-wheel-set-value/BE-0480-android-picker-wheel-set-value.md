@@ -281,6 +281,6 @@ Log:
   resident UI Automator server that gains the `/setPickerValue` endpoint.
 - [BE-0476](../BE-0476-android-non-ascii-text-entry/BE-0476-android-non-ascii-text-entry.md) — the
   `/type` endpoint, an earlier case of the resident server driving a node through an accessibility action.
-- [`docs/platform-parity.md`](../../docs/platform-parity.md) — the parity table whose `pickerWheel`
+- [`docs/platform-parity.md`](../../docs/reference/platform-support.md) — the parity table whose `pickerWheel`
   row this item closes.
-- [`docs/scenarios.md`](../../docs/scenarios.md#setpickervalue) — the `setPickerValue` step reference.
+- [`docs/scenarios.md`](../../docs/reference/scenario/README.md) — the `setPickerValue` step reference.
