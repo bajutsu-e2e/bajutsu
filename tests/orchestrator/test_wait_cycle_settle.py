@@ -3,13 +3,17 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
-from _orch import FakeClock
+import pytest
+from _orch import FakeClock, _scenario
 from test_wait_render_settled import IDLE, MOVED, GridDriver, _params
 
 from bajutsu.common.drivers import base
 from bajutsu.common.drivers.fake import FakeDriver
+from bajutsu.common.evidence import FileSink
+from bajutsu.common.orchestrator import run_scenario
 from bajutsu.common.orchestrator.waits import (
     WaitTrace,
     _wait,
@@ -103,6 +107,7 @@ def _element(label: str, identifier: str = "banner") -> base.Element:
         "value": "",
         "traits": [],
         "frame": (0.0, 0.0, 10.0, 10.0),
+        "nativeZ": None,
     }
 
 
@@ -181,3 +186,24 @@ def test_the_post_alert_settle_keeps_the_tree_rule_alone() -> None:
 
     # `_DISMISS_SETTLE_TIMEOUT` is 1 s: the blink spends it and no longer.
     assert clock.now() < 2
+
+
+@pytest.mark.parametrize(("enabled", "recorded"), [(True, True), (False, False)])
+def test_a_run_hands_the_targets_values_to_the_wait_and_records_the_cycle(
+    tmp_path: Path, enabled: bool, recorded: bool
+) -> None:
+    clock = FakeClock()
+    scenario = _scenario(
+        {"name": "s", "steps": [{"wait": {"until": "settled", "timeout": 10}}]},
+    )
+
+    result = run_scenario(
+        TreeDriver(clock, _blinking_tree),
+        scenario,
+        clock=clock,
+        sink=FileSink(tmp_path),
+        cycle_settle=CycleSettle(enabled=enabled),
+    )
+
+    assert result.ok, result.failure
+    assert [p.name for p in tmp_path.rglob("settle.json")] == (["settle.json"] if recorded else [])
