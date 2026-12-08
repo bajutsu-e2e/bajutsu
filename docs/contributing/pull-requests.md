@@ -1,0 +1,110 @@
+# Pull requests
+
+Guide to opening, following, and answering a pull request. Write the title and body in English,
+whatever language the session uses. The canonical body form is
+[`.github/PULL_REQUEST_TEMPLATE.md`](../../.github/PULL_REQUEST_TEMPLATE.md). The agent-facing
+short form is [`.github/AGENTS.md`](../../.github/AGENTS.md).
+
+## Before you open it
+
+1. Rebase on `origin/main` and run `make check`. Both must pass.
+2. Run `make lint-pr` for the advisory title, subject, and test checks.
+3. Search the GitHub Issues for a match. Write `Closes #N` when the PR resolves the Issue. For
+   roadmap work, that means it also moves the item to `Implemented`. Otherwise write `Refs #N`.
+   Never close a `roadmap-tracking` Issue while its item stays open.
+4. Fill the template; never write a free-form body.
+
+## Title
+
+Form: `[BE-NNNN] type(scope): summary`.
+
+| Part | Rule |
+|---|---|
+| `type` | `feat`, `fix`, `chore`, `ci`, `refactor`, `test`, `perf`, or `docs` |
+| `(scope)` | Lower-case words, digits, `,`, `_`, `-`. Required for every type except `docs` |
+| summary | Imperative, one line, no trailing period |
+| `[BE-NNNN] ` | Present only when the branch is `claude/be-NNNN-<slug>` (the PR implements a numbered item) |
+
+- A PR that creates a roadmap item has no prefix: CI allocates its id after merge.
+- `pr-title.yml` runs `scripts/lint_pr.py --title-only` on open, edit, reopen, and push.
+- It fails a title that is not a scoped conventional subject.
+- It fails a missing or mismatched `[BE-NNNN]` prefix on a `be-NNNN` branch. The branch names the id.
+
+## Body
+
+Fill the sections that apply, delete the rest, and keep the depth proportional to the diff. Write
+present-tense prose about what the change is, not how you got there.
+
+| Section | Use |
+|---|---|
+| `## Summary` | Required. What the PR does and why. For one slice of a roadmap item, name the slice and the status change |
+| `## What changed` | One bullet per file or component: path in bold, then what it does and why. Mark new files `(new)` |
+| `## Scope` | What the PR leaves out, and what later slices still owe |
+| `## Prime-directive compliance` | Keep only the lines the change bears on. A docs-only PR replaces the block with one sentence |
+| `## Verification` | Required in some form. Paste the `make check` result with the numbers it printed. Say what the gate cannot exercise |
+| `## Notes`, `## Files`, `## BE ID allocation` | Optional caveats; the last two for a roadmap proposal PR only |
+
+- Link a PR and its roadmap item both ways ([roadmap items](roadmap-items.md)).
+
+## Who opens it, and in which state
+
+| Work | Opened by | State |
+|---|---|---|
+| Roadmap proposal (`ideation`, proposal phase of `propose-and-build`) | The human; the agent only pushes | Ready for review |
+| Implementation (`implement-be`, `fix-issue`) | The agent, right after the gate passes | Draft |
+| Documentation or prose only | The agent, when asked | Ready for review, with `--reviewer bajutsu-e2e/steering-committee` |
+| Anything else | The human, unless asked | Draft |
+
+- Never mark a Draft ready while a check fails or a thread stays open. The human decides.
+- Merge needs six checks, one approval of the latest push, and resolved threads
+  ([gate and CI](gate-and-ci.md#required-checks)).
+
+## After you open it
+
+- **Claude Code desktop app:** call `mcp__ccd_pr__get_status`. Bind with `mcp__ccd_pr__bind_pr`
+  if needed. Then call `mcp__ccd_pr__set_monitor` with `auto_fix: true` and
+  `address_comments: true`. Do not also run a `/loop`.
+- **Elsewhere:** follow the PR with a paced `/loop` that delegates to the `pr-followup` skill.
+- Hand a design-change comment or a judgment-call conflict to the human.
+
+## Review comments
+
+The PR owner, human or agent, answers each comment individually. A single summary reply is not
+enough.
+
+1. Fix the finding, or decline it with a reason. A finding outside the PR's scope becomes an
+   Issue (`record-issue` skill).
+2. Reply on that thread with the grounds. Cite the commit or file and line that resolves it, or
+   the reason it does not apply. A bare "done" is not a reply.
+3. Resolve the thread once its question has an answer.
+4. When unsure, ask the human driving you (or the reviewer) and leave the thread open.
+
+### The automated reviewer
+
+`claude-review.yml` reviews same-repository branches against
+[`.github/claude-review-prompt.md`](../../.github/claude-review-prompt.md). The review is advisory
+and never a required check.
+
+| Pass | Reads | Posts |
+|---|---|---|
+| First | The full diff | Findings from every lens |
+| Later | Changes since the previous pass | Functional defects only |
+
+- Fix a real defect (a correctness bug, security hazard, or prime-directive violation).
+  Fix or decline the rest with a reason.
+- A comment starting a line with `@claude review full` forces another full pass.
+- `@claude review` requests a pass. The workflow honors it for owners, members, and
+  collaborators.
+- A request waits for a running review and a later push drops it. Check that the `claude review`
+  job was not `skipped`; silence is not a clean review.
+
+## Model and effort
+
+Right-sizing is advisory and never touches the gate. Each skill sets its default `model:` in its
+`.apm/skills/<name>/SKILL.md` frontmatter.
+
+| Tier | Model | Effort | Work |
+|---|---|---|---|
+| Heavy | `opus` | high | `implement-be`, `fix-issue`, `propose-and-build`, refactors, design, debugging a failing gate |
+| Medium | `sonnet` | moderate | `ideation`, `pr-followup`, `record-issue`, prose writing and review |
+| Light | `haiku` | low | `roadmap-filter`, `git-sync`, `cleanup`, status flips, link fixes, mechanical renames |
