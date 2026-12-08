@@ -2049,9 +2049,9 @@ shows, use `sleep`. Typical cases are a server-side retry throttle, or an animat
 `assert` verifies mid-step. The DSL is the same as `expect` (next section), `visual` included. A
 step's own `assert` can carry a `visual` entry, which takes its own fresh, single-shot screenshot
 right there. The capture is scoped to that step's own evidence directory, so it never collides with
-the scenario's `expect`-phase capture or with another step's. `responseSchema` is the one kind a
-step's `assert` cannot evaluate: it always fails there with "no schema context", so keep it in
-`expect`.
+the scenario's `expect`-phase capture or with another step's. `responseSchema` works here too: it
+reads the run's own schemas directory and the traffic observed so far, so the same assertion gives
+the same verdict in a step's `assert` and in `expect`.
 
 ```yaml
 - assert:
