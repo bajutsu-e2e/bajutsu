@@ -345,7 +345,7 @@ def test_an_orgs_held_queue_is_bounded() -> None:
     with pytest.raises(HoldQueueFull) as full:
         pool.reg.submit(refused, max_concurrent=1, max_pending_per_org=2)
     assert full.value.limit == 2 and full.value.org == "acme"
-    # A refusal leaves no trace: no id, no entry, no queue slot.
+    # A refusal leaves no entry and no queue slot.
     assert refused.id == "" and pool.reg.pending_by_org() == {"acme": 2}
     assert [j.id for j in pool.reg.jobs.values()] == [seed[0].id, *(j.id for j in held)]
 
@@ -387,3 +387,16 @@ def test_the_bound_defaults_to_one_hundred_and_zero_lifts_it() -> None:
     assert _max_pending_from_env("0") == 0
     with pytest.raises(ValueError, match="BAJUTSU_MAX_PENDING_PER_ORG"):
         _max_pending_from_env("-1")
+
+
+def test_a_full_queue_does_not_refuse_a_job_the_caps_start_at_once() -> None:
+    pool = _Pool(per_user=1)
+    for _ in range(3):
+        pool.reg.submit(
+            srv.Job(cmd=[], org="acme", actor="alice"),
+            max_concurrent_per_user=1,
+            max_pending_per_org=2,
+        )
+    bob = srv.Job(cmd=[], org="acme", actor="bob")
+    admitted = pool.reg.submit(bob, max_concurrent_per_user=1, max_pending_per_org=2)
+    assert admitted == [bob] and bob.status == "running"

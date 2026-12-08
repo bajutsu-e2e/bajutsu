@@ -307,7 +307,12 @@ def _register_and_dispatch(
     absolute path on the server's disk (`triage`, BE-0449), so a worker does not download the whole
     bundle, application binary included, for a job that reads none of it."""
     _prepare_job(state, job, binding=binding, ship_bundle=ship_bundle)
-    admitted = state.submit(job)
+    try:
+        admitted = state.submit(job)
+    except HoldQueueFull as full:
+        # The refused call's drain may have started other orgs' jobs; they still need dispatching.
+        _dispatch_each(state, full.admitted)
+        raise
     if job.status == "queued":
         oplog.log_event(
             _logger,

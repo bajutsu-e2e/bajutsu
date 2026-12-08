@@ -2139,8 +2139,8 @@ The server holds a request over a cap instead of refusing it (BE-0170):
   `acme` gets three turns to each one of an org at the default weight of 1.
 - The server reads the weights from the configuration it started with, never from one bound later.
   An org thus cannot raise its own share by uploading a bundle.
-- Each org may hold up to 100 jobs, and `BAJUTSU_MAX_PENDING_PER_ORG` changes that bound. The next
-  job of a full org gets a 429. The value `0` lifts the bound.
+- Each org may hold up to 100 jobs, and `BAJUTSU_MAX_PENDING_PER_ORG` changes that bound. A job
+  that the caps would hold beyond that bound gets a 429. A job that can start at once is never refused. The value `0` lifts the bound.
 - Each held job keeps its request text in memory. The bound stops a looping caller from growing the
   server without limit.
 - Held jobs live in the memory of the replica that took the request, so a restart drops them.

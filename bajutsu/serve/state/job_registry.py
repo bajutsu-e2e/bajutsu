@@ -15,10 +15,12 @@ from .job import Job
 class HoldQueueFull(Exception):
     """An org's queue of held jobs is at its bound, so one more is refused (BE-0170)."""
 
-    def __init__(self, org: str, limit: int) -> None:
+    def __init__(self, org: str, limit: int, admitted: list[Job] | None = None) -> None:
         super().__init__(f"org {org!r} already has {limit} jobs waiting for a slot")
         self.org = org
         self.limit = limit
+        # Jobs the refused call's drain admitted for other orgs: the caller must still dispatch them.
+        self.admitted = admitted or []
 
 
 @dataclass
@@ -154,23 +156,30 @@ class JobRegistry:
 
         Raises:
             HoldQueueFull: *job*'s org already has *max_pending_per_org* jobs held (``<= 0`` is
-                unlimited). The queue holds each job's request text, so without a bound a caller
-                looping submissions would grow the server without limit. Refused before the job
-                takes an id, so a refusal leaves no trace. An org with a full queue is refused even
-                a job no cap would hold, since only a drain could tell, and the next one frees room.
+                unlimited) after the drain, so a job still held beyond the bound is refused. The queue
+                holds each job's request text, so without a bound a caller looping submissions
+                would grow the server without limit. A job the caps start on the spot is never
+                refused. The refusal withdraws the job and its entry, and carries in `admitted`
+                the other jobs the drain started, which the caller must still dispatch.
         """
         with self._lock:
-            if 0 < max_pending_per_org <= len(self._pending.get(job.org, ())):
-                raise HoldQueueFull(job.org, max_pending_per_org)
             self._register(job)
             job.status = "queued"
             self._pending.setdefault(job.org, deque()).append(job)
-        return self.drain(
+        admitted = self.drain(
             max_concurrent=max_concurrent,
             max_concurrent_per_user=max_concurrent_per_user,
             max_concurrent_per_org=max_concurrent_per_org,
             weights=weights,
         )
+        # Bounded after the drain, so a job the caps start on the spot is never refused for the
+        # queue's sake: one user filling the queue cannot lock a colleague under their cap out.
+        if 0 < max_pending_per_org < len(self._pending.get(job.org, ())) and self.withdraw(job):
+            with self._lock:
+                self.jobs.pop(job.id, None)
+            job.id = ""
+            raise HoldQueueFull(job.org, max_pending_per_org, admitted)
+        return admitted
 
     def drain(
         self,
