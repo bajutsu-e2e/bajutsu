@@ -28,11 +28,22 @@ class ScenarioHooks(_Model):
     `beforeScenario` and ahead of the launch, then ahead of the target's `afterScenario`.
     """
 
-    before_scenario: list[HookCommand] = Field(default_factory=list, alias="beforeScenario")
-    after_scenario: list[HookCommand] = Field(default_factory=list, alias="afterScenario")
+    before_scenario: list[HookCommand] = Field(
+        default_factory=list,
+        alias="beforeScenario",
+        description="Commands that run before this scenario, nested inside the target's own `beforeScenario` hooks.",
+    )
+    after_scenario: list[HookCommand] = Field(
+        default_factory=list,
+        alias="afterScenario",
+        description="Commands that run after this scenario, nested inside the target's own `afterScenario` hooks.",
+    )
     # `hooks` components this scenario applies (BE-0512). The scenario loader expands them into the
     # two lists above and the scenario's own `setup` / `cleanup`, then empties this list.
-    use: list[HookUse] = Field(default_factory=list)
+    use: list[HookUse] = Field(
+        default_factory=list,
+        description="`hooks` components this scenario applies; the loader expands them into the lists above and the scenario's `setup` / `cleanup`.",
+    )
 
     @property
     def lists(self) -> dict[str, list[HookCommand]]:
