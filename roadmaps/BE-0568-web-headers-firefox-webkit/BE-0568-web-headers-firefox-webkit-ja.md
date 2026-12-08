@@ -1,14 +1,14 @@
-[English](BE-XXXX-web-headers-firefox-webkit.md) · **日本語**
+[English](BE-0568-web-headers-firefox-webkit.md) · **日本語**
 
-# BE-XXXX — Firefox と WebKit から、送り先を限ったリクエストヘッダーを送る
+# BE-0568 — Firefox と WebKit から、送り先を限ったリクエストヘッダーを送る
 
 <!-- BE-METADATA -->
 | 項目 | 値 |
 |---|---|
-| 提案 | [BE-XXXX](BE-XXXX-web-headers-firefox-webkit-ja.md) |
+| 提案 | [BE-0568](BE-0568-web-headers-firefox-webkit-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **承認済み** |
-| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0568") |
 | トピック | プラットフォーム対応 |
 | 関連 | [BE-0076](../BE-0076-web-cross-browser-engines/BE-0076-web-cross-browser-engines-ja.md), [BE-0130](../BE-0130-default-network-secret-redaction/BE-0130-default-network-secret-redaction-ja.md), [BE-0529](../BE-0529-web-browser-context-auth-injection/BE-0529-web-browser-context-auth-injection-ja.md), [BE-0565](../BE-0565-web-scoped-request-headers/BE-0565-web-scoped-request-headers-ja.md) |
 <!-- /BE-METADATA -->

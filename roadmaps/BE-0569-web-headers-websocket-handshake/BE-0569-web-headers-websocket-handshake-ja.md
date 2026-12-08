@@ -1,14 +1,14 @@
-[English](BE-XXXX-web-headers-websocket-handshake.md) · **日本語**
+[English](BE-0569-web-headers-websocket-handshake.md) · **日本語**
 
-# BE-XXXX — WebSocket のハンドシェイクに、送り先を限ったリクエストヘッダーを付ける
+# BE-0569 — WebSocket のハンドシェイクに、送り先を限ったリクエストヘッダーを付ける
 
 <!-- BE-METADATA -->
 | 項目 | 値 |
 |---|---|
-| 提案 | [BE-XXXX](BE-XXXX-web-headers-websocket-handshake-ja.md) |
+| 提案 | [BE-0569](BE-0569-web-headers-websocket-handshake-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **承認済み** |
-| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0569") |
 | トピック | プラットフォーム対応 |
 | 関連 | [BE-0130](../BE-0130-default-network-secret-redaction/BE-0130-default-network-secret-redaction-ja.md), [BE-0529](../BE-0529-web-browser-context-auth-injection/BE-0529-web-browser-context-auth-injection-ja.md), [BE-0533](../BE-0533-websocket-step/BE-0533-websocket-step-ja.md), [BE-0565](../BE-0565-web-scoped-request-headers/BE-0565-web-scoped-request-headers-ja.md) |
 <!-- /BE-METADATA -->

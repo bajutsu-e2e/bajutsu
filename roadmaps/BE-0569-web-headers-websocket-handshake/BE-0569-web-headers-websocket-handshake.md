@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-web-headers-websocket-handshake-ja.md)
+**English** · [日本語](BE-0569-web-headers-websocket-handshake-ja.md)
 
-# BE-XXXX — Send scoped request headers on the WebSocket handshake
+# BE-0569 — Send scoped request headers on the WebSocket handshake
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-web-headers-websocket-handshake.md) |
+| Proposal | [BE-0569](BE-0569-web-headers-websocket-handshake.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0569") |
 | Topic | Platform support |
 | Related | [BE-0130](../BE-0130-default-network-secret-redaction/BE-0130-default-network-secret-redaction.md), [BE-0529](../BE-0529-web-browser-context-auth-injection/BE-0529-web-browser-context-auth-injection.md), [BE-0533](../BE-0533-websocket-step/BE-0533-websocket-step.md), [BE-0565](../BE-0565-web-scoped-request-headers/BE-0565-web-scoped-request-headers.md) |
 <!-- /BE-METADATA -->

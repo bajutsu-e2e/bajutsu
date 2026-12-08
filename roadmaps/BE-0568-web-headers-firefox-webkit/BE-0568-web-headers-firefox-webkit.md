@@ -1,14 +1,14 @@
-**English** · [日本語](BE-XXXX-web-headers-firefox-webkit-ja.md)
+**English** · [日本語](BE-0568-web-headers-firefox-webkit-ja.md)
 
-# BE-XXXX — Send scoped request headers from Firefox and WebKit
+# BE-0568 — Send scoped request headers from Firefox and WebKit
 
 <!-- BE-METADATA -->
 | Field | Value |
 |---|---|
-| Proposal | [BE-XXXX](BE-XXXX-web-headers-firefox-webkit.md) |
+| Proposal | [BE-0568](BE-0568-web-headers-firefox-webkit.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Approved** |
-| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-XXXX") |
+| Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0568") |
 | Topic | Platform support |
 | Related | [BE-0076](../BE-0076-web-cross-browser-engines/BE-0076-web-cross-browser-engines.md), [BE-0130](../BE-0130-default-network-secret-redaction/BE-0130-default-network-secret-redaction.md), [BE-0529](../BE-0529-web-browser-context-auth-injection/BE-0529-web-browser-context-auth-injection.md), [BE-0565](../BE-0565-web-scoped-request-headers/BE-0565-web-scoped-request-headers.md) |
 <!-- /BE-METADATA -->
