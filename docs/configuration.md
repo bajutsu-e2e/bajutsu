@@ -651,8 +651,56 @@ A `context` value can read the output of a `hooks` entry. Bajutsu masks the outp
 as if it set `mask: true`. A literal value gets no such masking: the run copies the scenario or
 config text into its evidence. Write a credential as a `${...}` token.
 
-The block holds cookies and storage state. It does not set request headers: a header needs a scope
-that survives redirects ([#2805](https://github.com/bajutsu-e2e/bajutsu/issues/2805)).
+Request headers have their own group, described next.
+
+#### Web request headers
+
+The `headers` group of `subject.context` adds request headers to chosen origins
+([BE-0565](../roadmaps/BE-0565-web-scoped-request-headers/BE-0565-web-scoped-request-headers.md)).
+Use it when a header switches the app's behavior. Examples are a feature flag, an A/B bucket, and a tenant.
+
+```yaml
+subject:
+  url: http://127.0.0.1:8787/
+  context:
+    headers:
+      values: { X-Feature-Variant: mobile }
+      scope: sameOrigin        # sameOrigin (default) | all | ["https://api.example.test"]
+```
+
+| Scope | Requests that get the headers |
+|---|---|
+| `sameOrigin` | Requests to the origin of `subject.url` |
+| `all` | Every request |
+| A list | The `sameOrigin` requests, plus the requests to each listed origin |
+
+- An origin is a protocol, a hostname, and a port. A list entry is the URL of an origin. An entry with a path or a query fails at load.
+- The scope tests the address of each request, not the page that sends it. A redirect from the app to another origin carries no injected header.
+- A name that a browser never lets a page set, such as `Cookie` or `Host`, fails at load. Set a Cookie under `cookies`.
+- A value takes the same tokens as a Cookie value: `${secrets.*}`, `${hooks.*}`, and `${row.*}`.
+- A listed origin gets the header even when its server never allowed that header name. The scope is the single barrier.
+
+A scenario writes the same group under `preconditions.subject.context`. The `values` map merges by
+name, ignoring case. The scenario's entry wins. A `scope` governs the headers written at its own
+level alone. A scenario thus cannot widen where an inherited header travels. The value
+`context: null` drops the whole block, Cookies included.
+
+The group works on `chromium`, `chrome`, and `edge`, because it uses the Chrome DevTools Protocol.
+A run on `firefox` or `webkit` fails before the browser starts and names the field and the browser.
+We measured the group on headless and headed Chromium and on an installed Chrome. We have not
+measured Edge yet.
+
+The run records each injected header name and its scope in `manifest.json`. The key is
+`requestHeaders`, and a value never appears. Each `network.json` exchange lists the added names under
+`injectedHeaders`, with a masked value. The names join the run's masked-header set. Bajutsu masks a
+value that reads a `${hooks.*}` output, as if the command entry set `mask: true`.
+
+Some limits remain. A request from a Service Worker or a popup gets the header but never becomes
+an exchange. The WebSocket handshake carries no injected header. A `sleep` step and the email wait
+keep the browser's events flowing. A paused request thus never waits for the pause to end. Any
+other call that blocks without touching the browser still holds a matching request until it
+returns. A slow `command` hook is one example, and an `http` step waiting on its timeout is
+another.
 
 #### Android app locale (`runsOn.android.locale`, BE-0478)
 

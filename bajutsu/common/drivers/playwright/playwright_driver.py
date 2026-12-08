@@ -56,6 +56,7 @@ from ._functions import (
 )
 from ._hit_result import _HitResult
 from ._page import _HandlePage, _Page
+from ._request_headers import RequestHeaderInjector
 from ._shared import Starter
 
 if TYPE_CHECKING:
@@ -233,6 +234,10 @@ class PlaywrightDriver:
         # The cookies and storage state every context starts from (BE-0529), kept so a reset or a
         # relaunch re-applies them: a fresh context keeps the identity of the one it replaces.
         self._web_context = web_context
+        # The scoped request headers (BE-0565): a CDP handler on the browser, re-attached to every
+        # browser this driver starts. None when the context carries no headers.
+        groups = web_context.header_groups() if web_context is not None else []
+        self._headers = RequestHeaderInjector(groups, base_url) if groups else None
         # Kept so a wedged browser can be relaunched in place (BE-0077): the same starter + headless
         # mode build the replacement process. An explicit `starter` (the test seam) wins; otherwise
         # build one for the requested engine so relaunch() rebuilds the *same* engine (BE-0076) and
@@ -283,6 +288,7 @@ class PlaywrightDriver:
         self._page: _Page
         if page is None:  # not a test injection: start a real browser process
             self._pw, self._browser, self._context, page = self._starter(headless)
+            self._attach_headers()
             # The starter's context has no recording; if a video dir is configured, swap it for a
             # recording context so the very first scenario is filmed too.
             if self._record_video_dir is not None and self._browser is not None:
@@ -292,6 +298,35 @@ class PlaywrightDriver:
                 page = self._context.new_page()
                 self._video_true_start = time.monotonic()
         self._bind(page)
+
+    def _attach_headers(self) -> None:
+        """Connect the header handler to the browser just started, before its first page loads."""
+        if self._headers is not None and self._browser is not None:
+            self._headers.attach(self._browser)
+
+    def _raise_header_failures(self) -> None:
+        """Fail the scenario for a request the header handler could not send with its headers."""
+        failed = self._headers.pop_failures() if self._headers is not None else []
+        if failed:
+            raise RuntimeError(f"could not add subject.context.headers to {failed[0]}")
+
+    def pumps_events(self) -> bool:
+        """Whether a pause must go through `idle`: a paused request waits on this thread's events."""
+        return self._headers is not None
+
+    @_wedge_guard
+    def idle(self, seconds: float) -> None:
+        """Wait *seconds* while still delivering browser events, so paused requests keep moving.
+
+        The synchronous Playwright API delivers events only inside one of its calls, so a plain
+        sleep would hold every request the header handler has paused for its whole length.
+        """
+        # Reached through `cast`: the `_Page` seam stays as narrow as the fakes that satisfy it.
+        cast(Any, self._page).wait_for_timeout(seconds * 1000.0)
+
+    def injected_header_names(self, method: str, url: str) -> list[str]:
+        """The header names Bajutsu added to the request, which the page's own view never shows."""
+        return self._headers.injected_names(method, url) if self._headers is not None else []
 
     def _new_context(self) -> Any:
         """Open a BrowserContext, recording video into `record_video_dir` when one is configured.
@@ -578,6 +613,7 @@ class PlaywrightDriver:
                     closer()
         self._pw = self._browser = self._context = None
         self._pw, self._browser, self._context, page = self._starter(self._headless)
+        self._attach_headers()
         self._bind(page)
 
     def close(self) -> None:
@@ -606,6 +642,7 @@ class PlaywrightDriver:
 
     @_wedge_guard
     def query(self) -> list[base.Element]:
+        self._raise_header_failures()
         return [el for el, _ in self._scoped_query()]
 
     def _scoped_query(
@@ -1028,7 +1065,11 @@ class PlaywrightDriver:
         self._log_coordinate("longPress", (x, y), el, duration_s=duration, via_label=via_label)
         self._page.mouse.move(x, y)
         self._page.mouse.down()
-        time.sleep(duration)
+        # A press that triggers a request must not hold it paused for the whole press (BE-0565).
+        if self.pumps_events():
+            self.idle(duration)
+        else:
+            time.sleep(duration)
         self._page.mouse.up()
 
     @_wedge_guard
@@ -1458,6 +1499,7 @@ class PlaywrightDriver:
 
     @_wedge_guard
     def wait_for(self, sel: base.Selector) -> bool:
+        self._raise_header_failures()
         # Single-shot by contract (BE-0118): delegates to the shared base.default_wait_for so the
         # four backends share one body; the deadline poll lives in base.wait_until, so the timeout
         # is honoured on Web exactly as on the other backends (BE-0251).
@@ -1465,6 +1507,7 @@ class PlaywrightDriver:
 
     @_wedge_guard
     def screenshot(self, path: str) -> None:
+        self._raise_header_failures()
         self._shoot(path)
 
     def _shoot(
@@ -1582,7 +1625,7 @@ class PlaywrightDriver:
         """
         from bajutsu.common.drivers.web_network import WebNetworkCollector
 
-        return WebNetworkCollector(self._page, mocks)
+        return WebNetworkCollector(self._page, mocks, injected=self.injected_header_names)
 
     # Runs anywhere Bajutsu runs (BE-0450): None means no host restriction.
     HOST_OS: frozenset[str] | None = None

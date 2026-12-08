@@ -7,8 +7,9 @@
 |---|---|
 | 提案 | [BE-0565](BE-0565-web-scoped-request-headers-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **承認済み** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0565") |
+| 実装 PR | [#2826](https://github.com/bajutsu-e2e/bajutsu/pull/2826) |
 | トピック | プラットフォーム対応 |
 | 関連 | [BE-0041](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md), [BE-0076](../BE-0076-web-cross-browser-engines/BE-0076-web-cross-browser-engines-ja.md), [BE-0130](../BE-0130-default-network-secret-redaction/BE-0130-default-network-secret-redaction-ja.md), [BE-0491](../BE-0491-target-command-hooks/BE-0491-target-command-hooks-ja.md), [BE-0529](../BE-0529-web-browser-context-auth-injection/BE-0529-web-browser-context-auth-injection-ja.md) |
 <!-- /BE-METADATA -->
@@ -157,12 +158,18 @@ manifest は、追加したヘッダーの名前とスコープを記録し、�
 > 作業の進行に合わせて更新する。チェックリストは「詳細設計」の MECE な作業分解（1 単位につき 1 項目）に
 > 対応し、ログは変更内容と時期（古い順）を PR へのリンクとともに記録する。
 
-- [ ] ヘッドありの実行と、インストール済みの`chrome`と`edge`の測定
-- [ ] `subject.context.headers`のスキーマ、マージ規則、エンジンの判定
-- [ ] Web ドライバーの CDP 接続とヘッダー追加ハンドラー
-- [ ] Web ドライバーと run のループの待機
-- [ ] 証跡：manifest の名前、`injectedHeaders`、マスク
-- [ ] テスト、実バックエンドのシナリオ、両言語のドキュメント
+- [x] ヘッドありの実行と、インストール済みの`chrome`と`edge`の測定
+- [x] `subject.context.headers`のスキーマ、マージ規則、エンジンの判定
+- [x] Web ドライバーの CDP 接続とヘッダー追加ハンドラー
+- [x] Web ドライバーと run のループの待機
+- [x] 証跡：manifest の名前、`injectedHeaders`、マスク
+- [x] テスト、実バックエンドのシナリオ、両言語のドキュメント
+
+ログ：
+
+- [#2826](https://github.com/bajutsu-e2e/bajutsu/pull/2826) — 単位 1：Playwright 1.60 で、CDP の`Fetch`ハンドラーを測った。対象は、ヘッドレスの Chromium、Xvfb 上のヘッド付き Chromium、インストール済みの Chrome（Chrome for Testing 158）である。どれも、ヘッダーをアプリのオリジンに限り、別オリジンへのリダイレクトの hop には付けなかった。どれも、`time.sleep`の間は止めたリクエストを待たせ続けた。ビルド環境に Edge のバイナリはない。そのため Edge は、Chromium エンジンであることを根拠に対応リストへ入れ、ドキュメントには未計測と書いた。
+- [#2826](https://github.com/bajutsu-e2e/bajutsu/pull/2826) — 単位 2〜5：`subject.context`に`WebHeaders`とそのマージを足した。`WebEnvironment.start`にはエンジンの判定を足し、ブラウザ単位の CDP 接続には`RequestHeaderInjector`を足した。run のループの待機には`PumpingClock`を足した。証跡には、manifest の`requestHeaders`、各 exchange の`injectedHeaders`、マスクする名前とフックの値を足した。
+- [#2826](https://github.com/bajutsu-e2e/bajutsu/pull/2826) — 単位 6：ユニットテストと、実 Chromium と 2 つのループバックオリジンを使う`web`マーカー付きのテストを足した。両言語のドキュメントも更新した。実バックエンドの確認は、デモのシナリオではなくこの pytest で行う。デモの静的サーバーが、受け取ったヘッダーを返せないためである。
 
 ## 参考
 

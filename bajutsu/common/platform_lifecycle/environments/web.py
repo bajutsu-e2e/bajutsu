@@ -20,7 +20,7 @@ from bajutsu.common.platform_lifecycle.protocols import CollectorHost
 from bajutsu.common.platform_lifecycle.relaunchers import _web_relauncher
 from bajutsu.common.platform_lifecycle.webview_source import NO_WEBVIEW_SOURCE, WebViewSource
 from bajutsu.common.scenario import Scenario
-from bajutsu.common.scenario.models.web_context import WebContext
+from bajutsu.common.scenario.models.web_context import HEADER_BROWSERS, WebContext
 from bajutsu.crawl import AliveCheck, ClearBlocking, Recover, Reset
 
 
@@ -60,6 +60,7 @@ class WebEnvironment:
                 "web backend requires baseUrl (set targets.<name>.subject.url)"
             )
         context = _resolved_context(pre.web_context, eff.base_dir)
+        _check_header_browser(context, web.browser)
         context_kwargs: dict[str, Any] = {"web_context": context} if context is not None else {}
         driver = backends.make_driver(
             self._actuator,
@@ -221,6 +222,19 @@ class WebEnvironment:
             return cast(PlaywrightDriver, driver).pop_dialogs()
 
         return clear
+
+
+def _check_header_browser(context: WebContext | None, browser: str) -> None:
+    """Refuse request headers on an engine without CDP, before the browser starts (BE-0565).
+
+    A request sent without its header would fail later on an assertion and hide the cause.
+    """
+    if context is None or not context.header_groups() or browser in HEADER_BROWSERS:
+        return
+    raise simctl.DeviceError(
+        f"subject.context.headers needs a Chromium-based browser (chromium, chrome, edge), "
+        f"but this run uses {browser!r}"
+    )
 
 
 def _resolved_context(context: WebContext | None, base_dir: Path | None) -> WebContext | None:

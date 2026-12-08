@@ -122,6 +122,9 @@ from bajutsu.common.runner.scenario_hooks import driven_targets, nested, own_pha
 from bajutsu.common.runner.types import AlertGuardFor, Lease, LeaseFn, TargetPool
 from bajutsu.common.runner.web_context_tokens import (
     context_tokens,
+    hook_header_values,
+    injected_header_names,
+    request_header_records,
     resolve_context_tokens,
     resolve_state_path,
     target_context,
@@ -928,6 +931,15 @@ class _ScenarioRunner:
             # here masks it in every artifact the scenario writes from now on, and in the finished
             # result, not only in the hook's own log (BE-0472's seam).
             derived.register(outputs.secret_values())
+            # So is a header value that reads a hook's output, whether or not the entry set `mask`
+            # (BE-0565): the page's own view never shows it, and no artifact should either.
+            derived.register(
+                hook_header_values(
+                    [t.eff for t in self.targets.values()] if self.targets else [self.eff],
+                    [s],
+                    self._bindings_with_hooks(outputs) or {},
+                )
+            )
         try:
             result = self._run_one_impl(i, s, sid, derived, outputs, scratch)
         except BaseException as exc:
@@ -2716,6 +2728,12 @@ def run_all(
     # redaction set here (a scenario's own join its `DerivedSecrets`, per scenario).
     masked_by_hooks = hooks.outputs.secret_values() if hooks is not None else []
     redact = _union_redact(target_effs.values() if target_effs else [eff])
+    # An injected header's name is masked wherever it appears, the app's own traffic included.
+    injected = injected_header_names(target_effs.values() if target_effs else [eff], scenarios)
+    if injected:
+        redact = redact.model_copy(
+            update={"headers": list(dict.fromkeys([*redact.headers, *injected]))}
+        )
     if patterns is not None:
         redact = redact.model_copy(update={"patterns": list(patterns)})
     redactor = Redactor(
@@ -2922,6 +2940,7 @@ def run_and_report(
         command_executions=command_executions,
         target=eff.target,
         label=label,
+        request_headers=request_header_records(_effs_of(targets).values() or [eff], scenarios),
         hook_records=hooks.records if hooks is not None else (),
         patterns=(
             patterns
@@ -3032,6 +3051,7 @@ def run_matrix_and_report(
         command_executions=command_executions,
         target=eff.target,
         label=label,
+        request_headers=request_header_records([eff], scenarios),
         hook_records=hooks.records if hooks is not None else (),
         patterns=eff.redact.patterns,
         pattern_counter=pattern_counter,
@@ -3107,6 +3127,7 @@ def report_run_matrix(
         command_executions=command_executions,
         target=eff.target,
         label=label,
+        request_headers=request_header_records([eff, *(target_effs or {}).values()], scenarios),
         plan_order=plan_order,
         not_applicable=not_applicable,
         hook_records=hooks.records if hooks is not None else (),
@@ -3203,6 +3224,7 @@ def _assemble_report(
     hook_records: Sequence[HookRecord] = (),
     patterns: Sequence[RedactPattern] = (),
     pattern_counter: PatternCounter | None = None,
+    request_headers: list[dict[str, object]] | None = None,
 ) -> Path:
     """Write the run's report artifacts under `run_dir` from its (possibly engine-tagged) results.
 
@@ -3282,4 +3304,5 @@ def _assemble_report(
         source_files=source_files,
         step_lines=step_lines,
         not_applicable=not_applicable,
+        request_headers=request_headers,
     )
