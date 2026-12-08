@@ -156,7 +156,7 @@ Log:
 - [`.apm/skills/cleanup/SKILL.md`](../../.apm/skills/cleanup/SKILL.md) — the `cleanup` skill this
   item rewrites. It shipped as a workflow with one adapter per host, which BE-0390 below folded
   into this single source.
-- [`docs/ai-development.md`](../../docs/ai-development.md#isolate-concurrent-sessions-with-worktrees)
+- [`docs/ai-development.md`](../../docs/contributing/README.md)
   — the worktree recipe that creates the checkouts this skill later removes.
 - [BE-0390](../BE-0390-apm-skill-management/BE-0390-apm-skill-management.md) — moved the skill
   layout to `.apm/skills/`, which now carries the rewritten skill.

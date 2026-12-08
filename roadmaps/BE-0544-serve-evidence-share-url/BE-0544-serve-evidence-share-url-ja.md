@@ -157,4 +157,4 @@ URL が変えるのは、画面に表示する内容だけです。Large Languag
 - [BE-0508](../BE-0508-post-run-url-comment/BE-0508-post-run-url-comment-ja.md)：run の URL を投稿するスクリプト
 - [BE-0395](../BE-0395-serve-active-org-selection/BE-0395-serve-active-org-selection-ja.md)：操作中の organization の選択
 - [BE-0068](../BE-0068-regenerable-reports/BE-0068-regenerable-reports-ja.md)：表示時のレポート生成
-- [`docs/ja/self-hosting.md`](../../docs/ja/self-hosting.md)：ログインと organization
+- [`docs/ja/self-hosting.md`](../../docs/guides/self-hosting/server.md)：ログインと organization

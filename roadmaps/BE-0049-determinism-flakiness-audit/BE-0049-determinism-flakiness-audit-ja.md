@@ -47,7 +47,7 @@ Bajutsu が競合に対して掲げる中心的な主張は、ゲートが吸収
 この節は提案粒度で書きます。設計上の制約は、監査が純粋に観測に徹することです。
 
 - **繰り返して差分を取る（動的）。** `--audit` モード（または `bajutsu audit` サブコマンド）が、同一の前提条件下でシナリオを `K` 回実行し、結果を比較します。比較するのは、ステップごとの pass/fail、解決されたセレクタの対象、アサーション結果です。run をまたいでばらつくものは、非決定的として報告します。このとき、ばらついた証跡（要素ツリー／スクリーンショット／ネットワーク）を添えます。分類は `deterministic` と `flaky` の二値で、緩めた通過には決してなりません。このモードは既存の並列実行と証跡の機構を再利用し、固定 sleep は導入しません。
-- **安定性スコア（静的）。** この部分は、シナリオをパースし、デバイスなしで採点します。各セレクタを、安定性のはしご（[selectors.md](../../docs/ja/selectors.md)）で採点します。`timeout` のない `wait` ステップや、広すぎる条件でゲートされた待機を指摘します。安定した `id` で置き換えられる生座標ジェスチャも指摘します。出力は、`doctor` の id カバレッジスコア（`bajutsu/doctor.py`）と並ぶ、シナリオごとの決定性スコアです。
+- **安定性スコア（静的）。** この部分は、シナリオをパースし、デバイスなしで採点します。各セレクタを、安定性のはしご（[selectors.md](../../docs/reference/scenario/selectors.md)）で採点します。`timeout` のない `wait` ステップや、広すぎる条件でゲートされた待機を指摘します。安定した `id` で置き換えられる生座標ジェスチャも指摘します。出力は、`doctor` の id カバレッジスコア（`bajutsu/doctor.py`）と並ぶ、シナリオごとの決定性スコアです。
 - **run の provenance ／バージョンスタンプ（経時分析の前提）。** 各 run に、次のスタンプを付けます。付ける先は、`manifest.json` と serve の run 記録（[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) 7c-4）の両方です。
   - **シナリオの content hash**。すでに本文を保存している実行済み `scenario.yaml` の、安定した指紋です。
   - **ツールのバージョン**（`bajutsu.__version__`）。
@@ -73,8 +73,8 @@ Bajutsu が競合に対して掲げる中心的な主張は、ゲートが吸収
 
 ## 参考
 
-- `bajutsu/doctor.py`、[selectors.md](../../docs/ja/selectors.md)
+- `bajutsu/doctor.py`、[selectors.md](../../docs/reference/scenario/selectors.md)
 - [BE-0024](../BE-0024-doctor-onboarding/BE-0024-doctor-onboarding-ja.md)
 - [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md)。経時ビューが掘る DB 記録の run で、run の provenance はそこにスタンプします。
 - [BE-0044](../BE-0044-scenario-provenance/BE-0044-scenario-provenance-ja.md)。*別軸*の provenance（ステップ↔自然言語の出自）で、run のバージョン付けではありません。
-- [ロードマップ → 取り込まない](../README-ja.md#取り込まない既に充足--スコープ外)、[DESIGN §2 / §10](../../DESIGN.md)
+- [ロードマップ → 取り込まない](../README-ja.md#取り込まない既に充足--スコープ外)、[DESIGN §2 / §10](../../docs/concepts.md)

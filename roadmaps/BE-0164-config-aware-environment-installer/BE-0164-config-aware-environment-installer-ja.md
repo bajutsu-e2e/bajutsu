@@ -169,9 +169,9 @@ Flutter（[BE-0008](../BE-0008-flutter-support/BE-0008-flutter-support-ja.md)）
 
 ## 参考
 
-- [`docs/ja/architecture.md`](../../docs/ja/architecture.md)：モジュール一覧と実装状況
+- [`docs/ja/architecture.md`](../../docs/internals/architecture.md)：モジュール一覧と実装状況
 - [`README.md`](../../README.md#setup)：現行の Setup / Requirements セクション
-- [`Brewfile`](../../Brewfile) · [`scripts/serve.sh`](../../scripts/serve.sh) · [`bajutsu/preflight.py`](../../bajutsu/preflight.py)
+- [`Brewfile`](../../Brewfile) · [`scripts/serve.sh`](../../scripts/serve.sh) · [`bajutsu/preflight.py`](../../bajutsu/common/capability/preflight.py)
 - [BE-0024](../BE-0024-doctor-onboarding/BE-0024-doctor-onboarding-ja.md)：doctor / オンボーディング
 - [BE-0090](../BE-0090-uploaded-config-command-execution/BE-0090-uploaded-config-command-execution-ja.md)：アップロードされたバンドル config からのコマンド実行を統制し、サンドボックス化する
 - [BE-0111](../BE-0111-ai-sdk-optional-dependency/BE-0111-ai-sdk-optional-dependency-ja.md)：AI SDK を extra へ降ろし、決定的ゲートを AI 非依存でインストールできるようにする

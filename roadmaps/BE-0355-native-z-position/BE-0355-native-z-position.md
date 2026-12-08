@@ -26,7 +26,7 @@ That function is a document-order proxy for paint order.
 Neither exposes the underlying front-to-back relationship as evidence.
 A scenario author cannot read it after the fact.
 Neither can an agent that investigates a failure. `elements.json` and the opt-in `rawTree` capture both show the frame of every element.
-See [docs/evidence.md](../../docs/evidence.md).
+See [docs/evidence.md](../../docs/guides/evidence.md).
 Neither shows which element covers which.
 
 This proposal adds an optional `nativeZ` field to `Element`. The field holds the real front-to-back
@@ -130,7 +130,7 @@ app with the document order that bajutsu already has.
 That is the derivation that the Motivation faults in the rejected `z_index` alternative.
 Normalizing would also discard what the Android reading carries beyond order: how far in front.
 
-Unit 6 records the choice in [`docs/evidence.md`](../../docs/evidence.md).
+Unit 6 records the choice in [`docs/evidence.md`](../../docs/guides/evidence.md).
 A reader then cannot draw the same falsely authoritative conclusion from `nativeZ`.
 
 ### iOS: a new synchronous channel into BajutsuKit's in-app hook
@@ -398,8 +398,8 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
    [BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md)
    (`tests/driver_conformance.py`) with a case. The case asserts that `nativeZ` is populated when a
    fixture or backend explicitly reports it, and stays `None` otherwise.
-6. **Docs.** [`docs/evidence.md`](../../docs/evidence.md) and
-   [`docs/architecture.md`](../../docs/architecture.md), with their `docs/ja/` mirrors. They state
+6. **Docs.** [`docs/evidence.md`](../../docs/guides/evidence.md) and
+   [`docs/architecture.md`](../../docs/internals/architecture.md), with their `docs/ja/` mirrors. They state
    plainly that `nativeZ` is diagnostic and does not change `is_tappable`, `topmost_at_point`, or
    `isHittable`. They also record the choice of Unit 0 on what `nativeZ` means across backends.
 7. **Tests.** Unit tests per backend for the new reporting path, plus a regression that pins
@@ -427,7 +427,7 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
 - **A new opt-in capture kind alongside `rawTree`, instead of a routine `Element` field.**
   Considered, for symmetry with the own opt-in shape of `rawTree`. Rejected. `rawTree` is a snapshot
   of the pre-parse device reply, deliberately kept out of `Element` itself (see
-  [docs/evidence.md](../../docs/evidence.md)). `nativeZ` is a per-element property of the same kind
+  [docs/evidence.md](../../docs/guides/evidence.md)). `nativeZ` is a per-element property of the same kind
   as `frame` and `traits`. It belongs on `Element` directly, and not in a second artifact that a
   reader would have to reconcile with `elements.json` by identity. That is the alignment problem that
   the kind-ordering rule of `capture()` (`bajutsu/evidence/core.py:218`) already exists to avoid for
@@ -538,15 +538,15 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
   trip to
 - [BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md) — the
   conformance suite Unit 5 extends
-- [`bajutsu/drivers/base.py`](../../bajutsu/drivers/base.py) — `Element`, `topmost_at_point`,
+- [`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base) — `Element`, `topmost_at_point`,
   `resolve_unique`
 - [`BajutsuKit/Sources/BajutsuKit/BajutsuScreen.swift`](../../BajutsuKit/Sources/BajutsuKit/BajutsuScreen.swift) —
   the existing in-app hook this proposal's iOS responder sits beside
 - [`BajutsuAndroidUIAutomatorServer/server/src/androidTest/java/dev/bajutsu/android/server/ResidentServerTest.kt`](../../BajutsuAndroidUIAutomatorServer/server/src/androidTest/java/dev/bajutsu/android/server/ResidentServerTest.kt) —
   `respondSource`, the on-device request handler this proposal's per-node `refreshWithExtraData`
   calls run inside
-- [`bajutsu/adb_resident.py`](../../bajutsu/adb_resident.py),
-  [`bajutsu/drivers/adb.py`](../../bajutsu/drivers/adb.py) — the unchanged Python-side hierarchy
+- [`bajutsu/adb_resident.py`](../../bajutsu/common/backend_cli/adb_resident),
+  [`bajutsu/drivers/adb.py`](../../bajutsu/common/drivers/adb) — the unchanged Python-side hierarchy
   fetch transport and the `Element` construction this proposal's Android mechanism extends
 - [`zPosition` — Apple Developer Documentation](https://developer.apple.com/documentation/quartzcore/calayer/1410884-zposition) —
   states that the property should not be used to determine sibling layer order, the reason this

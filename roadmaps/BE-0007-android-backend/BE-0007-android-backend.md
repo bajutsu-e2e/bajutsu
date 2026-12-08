@@ -24,7 +24,7 @@ Adding it means adding a new triple of actuator, environment manager, and id con
 
 ## Motivation
 
-Android is the **architectural twin of idb**. Both are subprocess-driven, both actuate by coordinates, and both return a transiently empty tree during transitions. Android can thus reuse idb's *resolve-with-retry, fail-ambiguity-fast* pattern almost unchanged (see [drivers](../../docs/drivers.md)).
+Android is the **architectural twin of idb**. Both are subprocess-driven, both actuate by coordinates, and both return a transiently empty tree during transitions. Android can thus reuse idb's *resolve-with-retry, fail-ambiguity-fast* pattern almost unchanged (see [drivers](../../docs/internals/drivers.md)).
 
 Building the backend validates that the iOS-specific parts were isolated to three seams: the actuator, the environment manager, and the stable-id convention. The "unchanged" core receives almost no new shape.
 
@@ -58,7 +58,7 @@ The actuator and the environment are the Android instances of the same two seams
 
 ### The architectural twin of idb
 
-Android is the **architectural twin of idb**. Both are subprocess-driven, both actuate by coordinates, and both return a transiently empty tree during screen transitions. Android therefore reuses idb's *resolve-with-retry, fail-ambiguity-fast* pattern (see [drivers](../../docs/drivers.md)). The pattern has three rules:
+Android is the **architectural twin of idb**. Both are subprocess-driven, both actuate by coordinates, and both return a transiently empty tree during screen transitions. Android therefore reuses idb's *resolve-with-retry, fail-ambiguity-fast* pattern (see [drivers](../../docs/internals/drivers.md)). The pattern has three rules:
 
 - Poll the tree.
 - Retry on a transiently empty result.
@@ -247,7 +247,7 @@ Log:
 
 ## References
 
-[DESIGN](../../DESIGN.md), `bajutsu/drivers/`, `bajutsu/backends.py`,
-[drivers.md](../../docs/drivers.md),
+[DESIGN](../../docs/concepts.md), `bajutsu/drivers/`, `bajutsu/backends.py`,
+[drivers.md](../../docs/internals/drivers.md),
 [BE-0041 — Web (Playwright) backend](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend.md),
 [BE-0008 — Flutter support](../BE-0008-flutter-support/BE-0008-flutter-support.md)

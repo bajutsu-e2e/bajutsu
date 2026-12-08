@@ -26,11 +26,11 @@ What remains is the **operational deployment** onto real infrastructure:
 
 That deployment is infrastructure and operations work, gated on paid macOS-only capacity. It is tracked separately in its own item, *Deploy the hosted web UI service*. The item was carved off this umbrella the same way [BE-0106](../BE-0106-post-completion-worker-model/BE-0106-post-completion-worker-model.md) and [BE-0108](../BE-0108-hosted-config-source-restriction/BE-0108-hosted-config-source-restriction.md) were.
 
-This proposal selects a concrete server, database, storage, and deployment stack. The stack turns the local `bajutsu serve` (`bajutsu/serve/`) into a **shared, publicly hosted** service. The local UI today is a [Tier 1](../../docs/glossary.md#the-two-tiers) convenience. It binds `127.0.0.1`, has no auth, and shells out to `bajutsu run` on the same host ([cli](../../docs/cli.md#serve) · [reporting](../../docs/reporting.md)).
+This proposal selects a concrete server, database, storage, and deployment stack. The stack turns the local `bajutsu serve` (`bajutsu/serve/`) into a **shared, publicly hosted** service. The local UI today is a [Tier 1](../../docs/reference/glossary.md) convenience. It binds `127.0.0.1`, has no auth, and shells out to `bajutsu run` on the same host ([cli](../../docs/reference/cli.md#serve) · [reporting](../../docs/reference/outputs.md)).
 
 Going public changes the shape of the system, not just its address. The web UI is a **thin launcher**, so hosting the UI means hosting the **runner**. The result is a shared public service built from a Linux control plane and a macOS worker pool.
 
-Related: [architecture](../../docs/architecture.md) · [ci](../../docs/ci.md) · the self-hosting counterpart
+Related: [architecture](../../docs/internals/architecture.md) · [ci](../../docs/contributing/gate-and-ci.md) · the self-hosting counterpart
 [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md).
 
 ## Motivation
@@ -75,7 +75,7 @@ consumed by remote workers.**
 | **macOS workers** | **MacStadium Orka** | Purpose-built macOS-VM orchestration ("k8s for Mac") — the only option that gives a **scalable, schedulable pool** of clean Macs | AWS EC2 Mac (24h min allocation, pricey), Scaleway Apple silicon, self-hosted Mac minis |
 | **Secrets** | Cloud secret manager (**Doppler** or platform-native: Fly/AWS Secrets Manager) | Centralized rotation; per-org **BYO (bring-your-own) `ANTHROPIC_API_KEY`** (bounds cost/abuse for `--dismiss-alerts` and `record`) | Vault (heavier), env files (don't, for public) |
 | **Observability** | **Sentry** (errors) + **Prometheus/Grafana** (metrics) + structured JSON logs | Standard, cheap, hosted tiers exist | OpenTelemetry collector, Datadog (paid) |
-| **IaC (infrastructure as code) + CI/CD** (continuous integration / continuous delivery) | **Terraform** + **GitHub Actions** → **GHCR** (GitHub Container Registry) images | Reproducible infra; the repo already lives in Actions ([ci](../../docs/ci.md)) | Pulumi, manual (don't) |
+| **IaC (infrastructure as code) + CI/CD** (continuous integration / continuous delivery) | **Terraform** + **GitHub Actions** → **GHCR** (GitHub Container Registry) images | Reproducible infra; the repo already lives in Actions ([ci](../../docs/contributing/gate-and-ci.md)) | Pulumi, manual (don't) |
 
 ### What each piece does
 
@@ -137,7 +137,7 @@ The Linux control plane, Postgres, and R2 are **cheap and elastic**. The **Macs 
 bill**, and they don't scale to zero cleanly (Orka nodes and EC2 Mac have 24 h minimums).
 
 The pool design follows from that cost. Size the pool by **queue depth with a small warm floor**.
-Push the deterministic *gate* to ephemeral CI ([ci](../../docs/ci.md)), so the hosted pool carries
+Push the deterministic *gate* to ephemeral CI ([ci](../../docs/contributing/gate-and-ci.md)), so the hosted pool carries
 **interactive authoring** alone and no regression volume.
 
 ### Security hardening (mandatory before any public exposure)
@@ -355,8 +355,8 @@ scale, and live-environment security hardening.
 
 ## References
 
-`bajutsu/serve/`, [ci](../../docs/ci.md), [architecture](../../docs/architecture.md),
-[reporting](../../docs/reporting.md), [cli](../../docs/cli.md#serve), the self-hosting counterpart
+`bajutsu/serve/`, [ci](../../docs/contributing/gate-and-ci.md), [architecture](../../docs/internals/architecture.md),
+[reporting](../../docs/reference/outputs.md), [cli](../../docs/reference/cli.md#serve), the self-hosting counterpart
 [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md), and
 [BE-0055](../BE-0055-operational-logging/BE-0055-operational-logging.md). BE-0055 designs
 the operational logging that realizes the "structured JSON logs" observability row above.

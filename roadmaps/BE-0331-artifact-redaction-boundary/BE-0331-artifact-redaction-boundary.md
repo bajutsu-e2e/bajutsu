@@ -17,7 +17,7 @@
 ## Introduction
 
 Bajutsu redacts secrets per writer. The `Redactor` in
-[`bajutsu/evidence/redaction.py`](../../bajutsu/evidence/redaction.py) masks configured keys, labels,
+[`bajutsu/evidence/redaction.py`](../../bajutsu/common/evidence/redaction.py) masks configured keys, labels,
 and known secret values. The evidence subsystem calls the `Redactor` on the element tree, the device
 log, and each network exchange before writing them. Every other writer is on its honor to do the same,
 and `crawl`'s artifact writers do not.
@@ -70,7 +70,7 @@ target configuration and the environment's secret values, at
 guide so an outbound prompt is scrubbed, and the guide is the only recipient. The same module then
 writes the screen map without passing the redactor it just built. The two modules that render `crawl`'s
 artifacts, [`bajutsu/crawl/serialize.py`](../../bajutsu/crawl/serialize.py) and
-[`bajutsu/crawl/report.py`](../../bajutsu/crawl/report.py), contain no reference to redaction at all.
+[`bajutsu/crawl/report.py`](../../bajutsu/crawl/report), contain no reference to redaction at all.
 BE-0097 protected what `crawl` sends to a model and left what `crawl` writes to disk unprotected. The
 report that `crawl` writes is a self-contained HTML file meant to be shared.
 
@@ -83,7 +83,7 @@ author which path they chose.
 
 The redactor masks a value in three ways: after a configured key, when an element's label is
 configured, and when the value matches a known secret literal. A crawl action defeats all three.
-[`bajutsu/crawl/core.py:145`](../../bajutsu/crawl/core.py) builds an action's human-readable label as
+[`bajutsu/crawl/core.py:145`](../../bajutsu/crawl/core) builds an action's human-readable label as
 `f"type {what}={self.value!r}"`, so the typed text is interpolated into a free-text string and
 serialized as the `action` field of every screen-map node and edge.
 
@@ -120,7 +120,7 @@ The sink takes content *before* serialization, which its entry points make expli
 this item makes default-on are structural rather than textual. The masked-input trait keys on an
 element's trait. The credential-named default keys on an element's identifier or label to mask that
 element's value. `Redactor` already separates the three shapes accordingly:
-[`bajutsu/evidence/redaction.py`](../../bajutsu/evidence/redaction.py) has `redact_elements` for an
+[`bajutsu/evidence/redaction.py`](../../bajutsu/common/evidence/redaction.py) has `redact_elements` for an
 element tree, `redact_exchange` for a network exchange, and `redact_text` for free text. Once an
 element tree is a `JSON` string, the identifier-to-value pairing is gone. A sink that scanned
 serialized text alone could not apply either default, and moving the network writer onto such a sink
@@ -214,9 +214,9 @@ already stated the field's secrecy; a configuration file should not have to rest
 
 That default needs a normalized trait before it can hold everywhere, because no such trait exists
 today. `secureTextField` is a raw XCUITest type rather than one of the normalized tokens in
-[`bajutsu/drivers/base.py`](../../bajutsu/drivers/base.py), which carries `button`, `link`,
+[`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base), which carries `button`, `link`,
 `notEnabled`, and `selected` alone. The web backend maps every `input` to `textField`
-([`bajutsu/dom.py`](../../bajutsu/dom.py)), so a password input arrives indistinguishable from a plain
+([`bajutsu/dom.py`](../../bajutsu/common/drivers/dom.py)), so a password input arrives indistinguishable from a plain
 input. The adb backend never emits a secret-input trait at all. Keying the default on `secureTextField`
 as it stands would protect iOS and silently leave web and Android unprotected. Prime directive 3 does
 not allow that outcome: one construct must mean the same thing on every backend.
@@ -306,8 +306,8 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
 
    Convert the direct writes in the command modules, the crawl package, the report renderers, and
    `serve`'s artifact store. The known sites include
-   [`bajutsu/cli/commands/crawl.py`](../../bajutsu/cli/commands/crawl.py),
-   [`bajutsu/crawl/report.py`](../../bajutsu/crawl/report.py),
+   `bajutsu/cli/commands/crawl.py`,
+   [`bajutsu/crawl/report.py`](../../bajutsu/crawl/report),
    [`bajutsu/crawl/flows.py`](../../bajutsu/crawl/flows.py), the run archive writers, and the local
    artifact store in [`bajutsu/serve/`](../../bajutsu/serve/) that receives a remote worker's upload.
    Behavior for the evidence subsystem is unchanged, since it already redacts; it moves to the sink so
@@ -341,7 +341,7 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
 
 6. **Stop interpolating a value into an action description.**
 
-   Change [`bajutsu/crawl/core.py`](../../bajutsu/crawl/core.py) so `Action.describe` names the target
+   Change [`bajutsu/crawl/core.py`](../../bajutsu/crawl/core) so `Action.describe` names the target
    without the value, and keep the value in the action's own field. Confirm replay is unaffected,
    since `perform` reads the field rather than the description.
 
@@ -360,7 +360,7 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
 9. **Docs.**
 
    Document the two new defaults, their opt-out, the backstop, and the three residues in
-   [`docs/evidence.md`](../../docs/evidence.md) and its Japanese mirror, next to BE-0130's header
+   [`docs/evidence.md`](../../docs/guides/evidence.md) and its Japanese mirror, next to BE-0130's header
    default. State plainly what is and is not protected, since an operator decides whether to share a
    report on the strength of that statement.
 
@@ -443,11 +443,11 @@ Mutually Exclusive, Collectively Exhaustive (`MECE`) units of work follow.
 
 ## References
 
-- [`bajutsu/evidence/redaction.py`](../../bajutsu/evidence/redaction.py) — the `Redactor` this item makes unavoidable
-- [`bajutsu/evidence/core.py`](../../bajutsu/evidence/core.py) — the evidence writers that already redact
-- [`bajutsu/crawl/core.py`](../../bajutsu/crawl/core.py) — `Action.describe`, which interpolates a typed value into free text
+- [`bajutsu/evidence/redaction.py`](../../bajutsu/common/evidence/redaction.py) — the `Redactor` this item makes unavoidable
+- [`bajutsu/evidence/core.py`](../../bajutsu/common/evidence/core) — the evidence writers that already redact
+- [`bajutsu/crawl/core.py`](../../bajutsu/crawl/core) — `Action.describe`, which interpolates a typed value into free text
 - [`bajutsu/crawl/serialize.py`](../../bajutsu/crawl/serialize.py) — screen-map serialization that carries the action string
-- [`bajutsu/crawl/report.py`](../../bajutsu/crawl/report.py) — the self-contained screen-map report
+- [`bajutsu/crawl/report.py`](../../bajutsu/crawl/report) — the self-contained screen-map report
 - [`bajutsu/cli/_shared.py`](../../bajutsu/cli/_shared.py) — where a run's redactor is built today
 - [BE-0130](../BE-0130-default-network-secret-redaction/BE-0130-default-network-secret-redaction.md) — the default-on header masking this item follows
 - [BE-0097](../BE-0097-crawl-ai-data-sovereignty/BE-0097-crawl-ai-data-sovereignty.md) — crawl's outbound AI redaction, whose written-artifact counterpart is missing

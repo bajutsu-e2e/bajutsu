@@ -18,7 +18,7 @@
 
 A hosted `bajutsu serve` runs each job against two inputs:
 
-- The `appPath` of the [target](../../docs/glossary.md#target-app-device). This is the prebuilt app
+- The `appPath` of the [target](../../docs/reference/glossary.md). This is the prebuilt app
   binary that the config names.
 - The scenarios in the directory that the same config names.
 

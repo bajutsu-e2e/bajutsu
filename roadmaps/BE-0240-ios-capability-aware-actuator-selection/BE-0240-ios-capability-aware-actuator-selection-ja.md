@@ -48,7 +48,7 @@ defaults:
 2. 対応するディレクトリへ、シナリオを振り分ける。
 3. 対応するフラグで、起動する。
 
-「プラットフォームは 1 つのインターフェースの背後にある backend である」という原則（[DESIGN §1](../../DESIGN.md)）は、この backend への意識を作者の手から遠ざけるためのものです。意識は、実行時の CLI フラグから、ディレクトリ単位・ターゲット単位の config の慣習へ、居場所を変えただけです。透過性は少しも増していません。
+「プラットフォームは 1 つのインターフェースの背後にある backend である」という原則（[DESIGN §1](../../docs/concepts.md)）は、この backend への意識を作者の手から遠ざけるためのものです。意識は、実行時の CLI フラグから、ディレクトリ単位・ターゲット単位の config の慣習へ、居場所を変えただけです。透過性は少しも増していません。
 
 ### idb の能力は xcuitest の完全な部分集合であり、その優先理由は能力ではなくコストです
 
@@ -161,6 +161,6 @@ BE-0019 / BE-0020 の「actuator は 1 度確定し、run の間じゅう固定�
 
 ## 参考
 
-[DESIGN §1 / §3.3 / §5](../../DESIGN.md)、`docs/ja/drivers.md`、`docs/ja/multi-platform.md`。`bajutsu/backends.py`(`PLATFORMS`、`select_actuator`、`capabilities_for`)、`bajutsu/capability_preflight.py`(`unsupported`)、`bajutsu/runner/pool.py`(`device_pool`、`lease`)、`bajutsu/runner/pipeline.py`(`_ScenarioRunner.actuator`)、`bajutsu/report/manifest.py`(`_run_backend`)、`bajutsu/drivers/idb.py` / `bajutsu/drivers/xcuitest.py`(`CAPABILITIES`)、`demos/showcase/showcase.config.yaml`。
+[DESIGN §1 / §3.3 / §5](../../docs/concepts.md)、`docs/ja/drivers.md`、`docs/ja/multi-platform.md`。`bajutsu/backends.py`(`PLATFORMS`、`select_actuator`、`capabilities_for`)、`bajutsu/capability_preflight.py`(`unsupported`)、`bajutsu/runner/pool.py`(`device_pool`、`lease`)、`bajutsu/runner/pipeline.py`(`_ScenarioRunner.actuator`)、`bajutsu/report/manifest.py`(`_run_backend`)、`bajutsu/drivers/idb.py` / `bajutsu/drivers/xcuitest.py`(`CAPABILITIES`)、`demos/showcase/showcase.config.yaml`。
 
 **依存・関連項目：** [BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend-ja.md)(本提案が手を伸ばせるようになる actuator そのもの)、[BE-0020](../BE-0020-multi-backend-evidence-fallback/BE-0020-multi-backend-evidence-fallback-ja.md)(本提案があえて手を触れない姉妹の仕組み。証跡フォールバックは read-only のまま、操作は単一のままです)、[BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check-ja.md)(本提案が解決器の入力としてそのまま再利用する関数を供給しています)、[BE-0107](../BE-0107-showcase-tab-navigation-no-launch-shortcut/BE-0107-showcase-tab-navigation-no-launch-shortcut-ja.md)(本提案が自動的に迂回する idb のタブバーの穴を記録しています)、[BE-0223](../BE-0223-adb-tab-bar-navigation/BE-0223-adb-tab-bar-navigation-ja.md)(同種の穴を backend の切り替えではなく単一 actuator の強化で直した Android 側の先例。iOS にとって競合ではなく補完の方向です)。

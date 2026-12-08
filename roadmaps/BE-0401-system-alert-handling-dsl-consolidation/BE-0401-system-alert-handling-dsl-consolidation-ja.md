@@ -378,5 +378,5 @@ Web UIは、コマンドライン自身のオプションのメタデータか�
 - [BE-0317 — dismissAlerts ガードを、却下も許可も表す alertHandling に改名する](../BE-0317-rename-dismiss-alerts-to-alert-handling/BE-0317-rename-dismiss-alerts-to-alert-handling-ja.md)：1度目の改名と、本提案が削除する`dismissAlerts`エイリアス。
 - [BE-0327 — alertHandling ガードを、扱う対象を表す systemAlertHandling に改名する](../BE-0327-rename-alert-handling-to-system-alert-handling/BE-0327-rename-alert-handling-to-system-alert-handling-ja.md)：2度目の改名と、本提案が削除する`alertHandling`エイリアス。
 - [BE-0134 — serve と CLI のフラグ二重管理による drift をなくす](../BE-0134-serve-cli-flag-mirror-drift/BE-0134-serve-cli-flag-mirror-drift-ja.md)：追加と削除のたびにWeb UIを追従させる取り決め。
-- [`docs/ja/scenarios.md`](../../docs/ja/scenarios.md)：本提案が書き換える`systemAlertHandling`の
+- [`docs/ja/scenarios.md`](../../docs/reference/scenario/README.md)：本提案が書き換える`systemAlertHandling`の
   リファレンス。

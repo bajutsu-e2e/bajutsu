@@ -29,7 +29,7 @@
 
 どちらの待ちも、独立したシミュレータ間できれいに重なります。実時間は、AI のレート上限やコーディネータの競合が支配的になるまで、おおよそ台数に反比例して減ります。
 
-`run` は、すでにシミュレータプールで並列化されています（[`runner/pool.py`](../../bajutsu/runner/pool.py)）。WebUI でも、Replay は複数台のプールを選べます。クロールは、いまだに 1 台に固定された唯一の Tier-1 経路です。そのため、`record` の入口として使うときも、全画面のカバレッジ計測として実行するときも、時間がかかります（[DESIGN §7.2](../../DESIGN.md)、[BE-0038](../BE-0038-autonomous-crawl-exploration/BE-0038-autonomous-crawl-exploration-ja.md) の動機 #2）。
+`run` は、すでにシミュレータプールで並列化されています（[`runner/pool.py`](../../bajutsu/common/runner/pool.py)）。WebUI でも、Replay は複数台のプールを選べます。クロールは、いまだに 1 台に固定された唯一の Tier-1 経路です。そのため、`record` の入口として使うときも、全画面のカバレッジ計測として実行するときも、時間がかかります（[DESIGN §7.2](../../docs/concepts.md)、[BE-0038](../BE-0038-autonomous-crawl-exploration/BE-0038-autonomous-crawl-exploration-ja.md) の動機 #2）。
 
 ## 詳細設計
 
@@ -80,6 +80,6 @@
 ## 参考
 
 - [BE-0038 — 自律クロール探索](../BE-0038-autonomous-crawl-exploration/BE-0038-autonomous-crawl-exploration-ja.md)：本項目が拡張するエンジン。
-- [`bajutsu/runner/pool.py`](../../bajutsu/runner/pool.py)：`run` のシミュレータプール。倣うべき既存の並行モデル。
+- [`bajutsu/runner/pool.py`](../../bajutsu/common/runner/pool.py)：`run` のシミュレータプール。倣うべき既存の並行モデル。
 - [CLAUDE.md](../../AGENTS.md)：prime directive #1（AI は判定しない）と #2（決定性優先）。
-- [DESIGN §7.2](../../DESIGN.md)：クロールのダンプから全画面カバレッジを得ます。クロールが速くなれば実用的になります。
+- [DESIGN §7.2](../../docs/concepts.md)：クロールのダンプから全画面カバレッジを得ます。クロールが速くなれば実用的になります。

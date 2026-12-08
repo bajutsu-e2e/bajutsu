@@ -64,8 +64,8 @@ prime directive 2 は、同じ理由で固定の `sleep` を禁じています�
 adb バックエンドは、画面外のアクション対象へ向けてすでに内部スクロールします。
 リトライ回数の上限のもとで再取得します。
 詳細は [BE-0210](../BE-0210-android-actuation-fidelity/BE-0210-android-actuation-fidelity-ja.md) です。
-実装は [`bajutsu/drivers/adb.py`](../../bajutsu/drivers/adb.py) の `_scroll_into_view` にあります。
-[`docs/drivers.md`](../../docs/drivers.md) は、この回復を adb 専用と記しています。
+実装は [`bajutsu/drivers/adb.py`](../../bajutsu/common/drivers/adb) の `_scroll_into_view` にあります。
+[`docs/drivers.md`](../../docs/internals/drivers.md) は、この回復を adb 専用と記しています。
 堅牢化の安全網であり、移植可能な書き方ではありません。
 XCUITest と Playwright は、対象が最初から画面外だと `tap` を即座に失敗させます。
 同じシナリオが Android ではリトライののちに通ることがあります。
@@ -98,7 +98,7 @@ iOS と web では失敗することがあります。
 このアクションは対象セレクタと方向を持ちます。
 加えて 2 つの任意指定を取ります。
 
-- **`to`**（必須）：引き出す[セレクタ](../../docs/selectors.md)です。
+- **`to`**（必須）：引き出す[セレクタ](../../docs/reference/scenario/selectors.md)です。
   ループの停止条件になります。
   単なる存在より厳しい条件です。
   `to` が解決し、かつその frame の中心点がビューポート内にある瞬間に、アクションは戻ります。
@@ -109,7 +109,7 @@ iOS と web では失敗することがあります。
   `wait: { for: … }` の述語は存在だけを見ます。
   その wait は、流れ去った web 要素を「見つかった」とみなし、スクロールしません。
   中心点は、`frame_center` が座標ベースの `tap` に対して解決する点と同じです（[BE-0251](../BE-0251-driver-base-helper-hoist/BE-0251-driver-base-helper-hoist-ja.md)）。
-  そのヘルパーは [`bajutsu/drivers/base.py`](../../bajutsu/drivers/base.py) にあります。
+  そのヘルパーは [`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base) にあります。
   後続の `tap` が画面内に必要とするのは、frame 全体ではなくその点です。
   frame 全体をビューポート内に要求すると、ビューポートより高い対象で失敗します。
   単なる交差を要求すると、タップ対象の中心がまだ隠れたまま停止します。
@@ -143,26 +143,26 @@ iOS と web では失敗することがあります。
 
 1 ステップのスクロールは勢いを残してはなりません。
 3 つのバックエンドは、それぞれ別の低レベル手段でこの条件を満たします。
-いずれも [`bajutsu/drivers/base.py`](../../bajutsu/drivers/base.py) の `Driver.scroll` の背後にあります。
+いずれも [`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base) の `Driver.scroll` の背後にあります。
 
 - **web（Playwright）**：すでに慣性がありません。
   デスクトップでは wheel を使い、モバイルでは 1 本指のタッチドラッグを使います。
   参照は [BE-0227](../BE-0227-web-swipe-scroll-fidelity/BE-0227-web-swipe-scroll-fidelity-ja.md) です。
-  実装は [`bajutsu/drivers/playwright.py`](../../bajutsu/drivers/playwright.py) にあります。
+  実装は [`bajutsu/drivers/playwright.py`](../../bajutsu/common/drivers/playwright) にあります。
   wheel のデルタは、その大きさだけ動きます。
   合成タッチドラッグは fling を残しません。
   区切ったステップで駆動すれば足ります。
 
 - **Android（adb）**：`input swipe` でスクロールします。
   有限の持続時間が、ジェスチャの速さを決めます。
-  実装は [`bajutsu/drivers/adb.py`](../../bajutsu/drivers/adb.py) にあります。
+  実装は [`bajutsu/drivers/adb.py`](../../bajutsu/common/drivers/adb) にあります。
   短い持続時間は fling を起こします。
   同じ距離でも長い持続時間なら、ゆっくりしたドラッグになります。
   リストは勢いなく追従します。
   アクションは、ジェスチャの終了と同時にコンテンツが止まる長さを使います。
 
 - **iOS（XCUITest）**：常駐ランナー経由の実ドラッグでスクロールします。
-  実装は [`bajutsu/drivers/xcuitest.py`](../../bajutsu/drivers/xcuitest.py) にあります。
+  実装は [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest) にあります。
   素早いフリックは勢いを与えます。
   終点で少し止まってから離すドラッグは、ほぼゼロ速度で離れます。
   スクロールビューは、ドラッグが残した位置に収まります。
@@ -170,7 +170,7 @@ iOS と web では失敗することがあります。
 実装では、`Driver.scroll` の引数を足しても、別メソッドを置いても構いません。
 アクションが必要とする契約は変わりません。
 区切られた距離だけ進み、勢いは持ち越しません。
-[ドライバ適合スイート](../../docs/ja/architecture.md#driver-conformance-suitebe-0114) がこの契約を固定します。
+[ドライバ適合スイート](../../docs/internals/architecture.md) がこの契約を固定します。
 Unit 6 がこのスイートを扱います。
 
 ### コンテンツ末尾の検出
@@ -183,7 +183,7 @@ Unit 6 がこのスイートを扱います。
 対象はないので、アクションはただちに失敗します。
 同一スクロールを上限まで繰り返しません。
 adb はいま、固定のリトライ回数で scroll-into-view を区切っています。
-その定数は [`bajutsu/drivers/adb.py`](../../bajutsu/drivers/adb.py) の `_SCROLL_RETRIES` です。
+その定数は [`bajutsu/drivers/adb.py`](../../bajutsu/common/drivers/adb) の `_SCROLL_RETRIES` です。
 `maxScrolls` は、その区切りの移植版です。
 底打ち領域でのツリー差分による即時失敗は、このアクションの新機能です。
 既存 adb 信号の一般化ではありません。
@@ -197,21 +197,21 @@ Mutually Exclusive, Collectively Exhaustive（`MECE`）な作業単位は次の�
 
 1. **シナリオスキーマ。**
 
-   [`bajutsu/scenario/models/actions.py`](../../bajutsu/scenario/models/actions.py) に `Scroll` を追加します。
+   [`bajutsu/scenario/models/actions.py`](../../bajutsu/common/scenario/models/actions) に `Scroll` を追加します。
    フィールドは `to: Selector` です。
    フィールドは `direction: Literal["up","down","left","right"] = "down"` です。
    フィールドは `within: Selector | None` です。
    フィールドは `max_scrolls: int = Field(default=15, alias="maxScrolls")` です。
    snake_case の属性に camelCase の alias を付けます。
    同じモジュールの `save_body` と `battery_level` に合わせます。
-   [`bajutsu/scenario/models/steps.py`](../../bajutsu/scenario/models/steps.py) の `Step` に配線します。
+   [`bajutsu/scenario/models/steps.py`](../../bajutsu/common/scenario/models/steps) の `Step` に配線します。
    `max_scrolls > 0` を要求します。
    モデルは `Swipe` と `Drag` の隣に置きます。
    これらのモデルは、同じ方向リテラルをすでに持っています。
 
 2. **オーケストレータのハンドラ。**
 
-   [`bajutsu/orchestrator/actions/handlers/gestures.py`](../../bajutsu/orchestrator/actions/handlers/gestures.py) に `_do_scroll` を追加します。
+   [`bajutsu/orchestrator/actions/handlers/gestures.py`](../../bajutsu/common/orchestrator/actions/handlers/gestures.py) に `_do_scroll` を追加します。
    回数を区切ったスクロールと再取得のループにします。
    `to` が解決し、その frame の `frame_center` がビューポート内かを確認します。
    そうでなければ、慣性なしの 1 ステップを行い、再取得します。
@@ -225,7 +225,7 @@ Mutually Exclusive, Collectively Exhaustive（`MECE`）な作業単位は次の�
    `maxScrolls` を使い切るか、末尾を検出したら失敗します。
    固定の `sleep` は使いません。
    ループは条件待ちです。
-   [`bajutsu/orchestrator/waits.py`](../../bajutsu/orchestrator/waits.py) の `for` 分岐と同じ構造です。
+   [`bajutsu/orchestrator/waits.py`](../../bajutsu/common/orchestrator/waits) の `for` 分岐と同じ構造です。
 
 3. **慣性なしのドライバ `API` とビューポート範囲。**
 
@@ -236,13 +236,13 @@ Mutually Exclusive, Collectively Exhaustive（`MECE`）な作業単位は次の�
    XCUITest は、指を離す前に止めるドラッグを使います。
    ビューポート内かの停止条件には、真のビューポート寸法も要ります。
    ツリーだけから一様には導けません。
-   native では取得ツリーが画面内要素だけなので、[`bajutsu/elements.py`](../../bajutsu/elements.py) の `screen_size_from_elements` が近似になります。
+   native では取得ツリーが画面内要素だけなので、[`bajutsu/elements.py`](../../bajutsu/common/drivers/elements.py) の `screen_size_from_elements` が近似になります。
    web のツリーは、画面外の `DOM` ノードを含みます。
    コンテンツの extent は、ビューポートを超えます。
    Playwright は、確認用に真のビューポートを露出します。
    `window.innerWidth` と `window.innerHeight` を使います。
    コンテンツ extent には頼りません。
-   [`bajutsu/drivers/fake.py`](../../bajutsu/drivers/fake.py) の `FakeDriver` に、最小のビューポートモデルを持たせます。
+   [`bajutsu/drivers/fake.py`](../../bajutsu/common/drivers/fake) の `FakeDriver` に、最小のビューポートモデルを持たせます。
    端末なしでループを試せるようにします。
 
 4. **コンテンツ末尾の検出。**
@@ -276,12 +276,12 @@ Mutually Exclusive, Collectively Exhaustive（`MECE`）な作業単位は次の�
 
 7. **ドキュメントとフィクスチャ。**
 
-   [`docs/scenarios.md`](../../docs/scenarios.md) と日本語版に `scroll` を書きます。
+   [`docs/scenarios.md`](../../docs/reference/scenario/README.md) と日本語版に `scroll` を書きます。
    `swipe` と `drag` の隣に置きます。
    `scroll`（対象を引き出す）の使い分けを示します。
    `swipe`（固定ジェスチャ）の使い分けを示します。
    `drag`（つかんだハンドルを動かす）の使い分けを示します。
-   [`docs/drivers.md`](../../docs/drivers.md) の adb 専用注記を更新します。
+   [`docs/drivers.md`](../../docs/internals/drivers.md) の adb 専用注記を更新します。
    移植可能なアクションを指すようにします。
    `scroll` の `direction` はスクロール方向だと明示します。
    `swipe` の `direction` は指の方向だと明示します。
@@ -331,7 +331,7 @@ Mutually Exclusive, Collectively Exhaustive（`MECE`）な作業単位は次の�
   run ループはそれに依存しています。
   `_wait` は最後に取得したツリーを返し、呼び出し側が `after` に再利用します。
   wait では何も actuate しないからです。
-  参照は [`bajutsu/orchestrator/waits.py`](../../bajutsu/orchestrator/waits.py) です。
+  参照は [`bajutsu/orchestrator/waits.py`](../../bajutsu/common/orchestrator/waits) です。
   参照は [BE-0259](../BE-0259-assert-query-snapshot-reuse/BE-0259-assert-query-snapshot-reuse-ja.md) です。
   ジェスチャを wait に畳み込むと、その不変条件が壊れます。
   観測と操作の境界がぼやけます。
@@ -345,7 +345,7 @@ Mutually Exclusive, Collectively Exhaustive（`MECE`）な作業単位は次の�
   暗黙の自動スクロールは、意図を隠します。
   シナリオは、スクロールしたと述べません。
   ランナーは、方向を推測しなければなりません。
-  その非決定性こそ、[`docs/drivers.md`](../../docs/drivers.md) が adb 経路を安全網に留めている理由です。
+  その非決定性こそ、[`docs/drivers.md`](../../docs/internals/drivers.md) が adb 経路を安全網に留めている理由です。
   明示アクションは、方向と対象を述べます。
   シナリオは自己記述的で決定的になります。
   暗黙の adb 網をあとから安全網として重ねることはできます。
@@ -438,12 +438,12 @@ Mutually Exclusive, Collectively Exhaustive（`MECE`）な作業単位は次の�
 
 ## 参考
 
-- [`bajutsu/scenario/models/actions.py`](../../bajutsu/scenario/models/actions.py)：新しい `Scroll` の隣の `Swipe` / `Drag`
-- [`bajutsu/orchestrator/actions/handlers/gestures.py`](../../bajutsu/orchestrator/actions/handlers/gestures.py)：`_do_swipe` / `_scroll_gesture`
-- [`bajutsu/orchestrator/waits.py`](../../bajutsu/orchestrator/waits.py)：条件待ちループ。`wait` は観測専用
-- [`bajutsu/drivers/base.py`](../../bajutsu/drivers/base.py)：慣性なし契約の `Driver.scroll`
+- [`bajutsu/scenario/models/actions.py`](../../bajutsu/common/scenario/models/actions)：新しい `Scroll` の隣の `Swipe` / `Drag`
+- [`bajutsu/orchestrator/actions/handlers/gestures.py`](../../bajutsu/common/orchestrator/actions/handlers/gestures.py)：`_do_swipe` / `_scroll_gesture`
+- [`bajutsu/orchestrator/waits.py`](../../bajutsu/common/orchestrator/waits)：条件待ちループ。`wait` は観測専用
+- [`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base)：慣性なし契約の `Driver.scroll`
 - [`demos/showcase/scenarios/notices.yaml`](../../demos/showcase/scenarios/notices.yaml)：動機となる手調整の `swipe` 連なり
-- [`docs/drivers.md`](../../docs/drivers.md)：scroll-into-view を adb 専用と記す注記
+- [`docs/drivers.md`](../../docs/internals/drivers.md)：scroll-into-view を adb 専用と記す注記
 - [BE-0210](../BE-0210-android-actuation-fidelity/BE-0210-android-actuation-fidelity-ja.md)：一般化する adb の `_scroll_into_view`
 - [BE-0227](../BE-0227-web-swipe-scroll-fidelity/BE-0227-web-swipe-scroll-fidelity-ja.md)：web の慣性なしスクロール
 - [BE-0259](../BE-0259-assert-query-snapshot-reuse/BE-0259-assert-query-snapshot-reuse-ja.md)：末尾検出のツリー再利用

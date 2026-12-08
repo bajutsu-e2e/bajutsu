@@ -410,7 +410,7 @@ hooks:
   ジョブをキューに積み、worker が実行します。
 - [BE-0452](../BE-0452-target-config-restructure/BE-0452-target-config-restructure-ja.md)：
   ターゲット設定のグループと、ローダーが古い名前を読まない規則。
-- [`bajutsu/common/runner/launch_server.py`](../../bajutsu/common/runner/launch_server.py)：
+- `bajutsu/common/runner/launch_server.py`：
   現在のサーバーの起動、確認、後始末。
 - [`bajutsu/cli/_shared.py`](../../bajutsu/cli/_shared.py)：各コマンドが共有する起動処理
   `_start_launch_server_or_exit`。

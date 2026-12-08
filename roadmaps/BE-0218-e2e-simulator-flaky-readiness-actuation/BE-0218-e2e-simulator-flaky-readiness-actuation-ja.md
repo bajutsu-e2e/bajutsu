@@ -145,9 +145,9 @@ XcuitestChannelError: runner channel POST /gesture failed: timed out
 
 ## 参考
 
-- [`bajutsu/platform_lifecycle.py`](../../bajutsu/platform_lifecycle.py)：`_await_ready`、起動後の準備完了ゲート
-- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/drivers/xcuitest.py)：`_timeout_for`、`_SOCKET_TIMEOUT_SECONDS`、`_ACTUATION_TIMEOUT_SECONDS`、`_raw_http_transport`
-- [`bajutsu/doctor.py`](../../bajutsu/doctor.py)：`namespace_of`、準備完了ゲートが再利用する id から名前空間への切り分け
-- [`.github/workflows/e2e.yml`](../../.github/workflows/e2e.yml)：この項目が安定化させる `E2E (Simulator)` ゲート
+- [`bajutsu/platform_lifecycle.py`](../../bajutsu/common/platform_lifecycle)：`_await_ready`、起動後の準備完了ゲート
+- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest)：`_timeout_for`、`_SOCKET_TIMEOUT_SECONDS`、`_ACTUATION_TIMEOUT_SECONDS`、`_raw_http_transport`
+- [`bajutsu/doctor.py`](../../bajutsu/common/doctor)：`namespace_of`、準備完了ゲートが再利用する id から名前空間への切り分け
+- `.github/workflows/e2e.yml`：この項目が安定化させる `E2E (Simulator)` ゲート
 - [BE-0207](../BE-0207-xcuitest-channel-transient-retry/BE-0207-xcuitest-channel-transient-retry-ja.md)：このタイムアウトの分割が補完する、一時的な失敗の再試行方針
 - [BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit-ja.md)：両方の変更が整合する決定性の立場（通信とタイミングは許容し、判定は決して許容しない）

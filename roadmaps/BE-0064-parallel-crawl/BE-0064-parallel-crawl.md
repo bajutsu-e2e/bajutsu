@@ -29,7 +29,7 @@ A crawl is serial today: it explores one screen at a time on one device. Two lat
 
 Both waits overlap cleanly across independent simulators. Wall-clock time falls roughly with the number of devices, until AI rate limits or coordinator contention dominate.
 
-`run` already scales across a simulator pool ([`runner/pool.py`](../../bajutsu/runner/pool.py)), and the WebUI already lets Replay pick a multi-device pool. Crawl is the one Tier-1 path still pinned to a single device. That makes it slow to use as the front end to `record` and as the whole-app coverage-measurement run ([DESIGN §7.2](../../DESIGN.md); [BE-0038](../BE-0038-autonomous-crawl-exploration/BE-0038-autonomous-crawl-exploration.md) motivation #2).
+`run` already scales across a simulator pool ([`runner/pool.py`](../../bajutsu/common/runner/pool.py)), and the WebUI already lets Replay pick a multi-device pool. Crawl is the one Tier-1 path still pinned to a single device. That makes it slow to use as the front end to `record` and as the whole-app coverage-measurement run ([DESIGN §7.2](../../docs/concepts.md); [BE-0038](../BE-0038-autonomous-crawl-exploration/BE-0038-autonomous-crawl-exploration.md) motivation #2).
 
 ## Detailed design
 
@@ -80,6 +80,6 @@ The relaxation is acceptable because crawl is **Tier 1 and emits a discovery art
 ## References
 
 - [BE-0038 — Autonomous crawl exploration](../BE-0038-autonomous-crawl-exploration/BE-0038-autonomous-crawl-exploration.md) — the engine this extends.
-- [`bajutsu/runner/pool.py`](../../bajutsu/runner/pool.py) — `run`'s simulator pool, the existing concurrency model to mirror.
+- [`bajutsu/runner/pool.py`](../../bajutsu/common/runner/pool.py) — `run`'s simulator pool, the existing concurrency model to mirror.
 - [CLAUDE.md](../../AGENTS.md) — prime directive #1 (AI never judges) and #2 (determinism first).
-- [DESIGN §7.2](../../DESIGN.md) — whole-app coverage from crawl dumps; a faster crawl makes it practical.
+- [DESIGN §7.2](../../docs/concepts.md) — whole-app coverage from crawl dumps; a faster crawl makes it practical.

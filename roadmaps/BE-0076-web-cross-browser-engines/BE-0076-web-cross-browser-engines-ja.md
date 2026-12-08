@@ -181,9 +181,9 @@ AI の役割は、従来どおり助言にとどまります。`triage`（[BE-00
 
 ## 参考
 
-* [CLAUDE.md](../../AGENTS.md)、[DESIGN.md](../../DESIGN.md)：本提案が守る prime directive。AI は判定しない（マトリクスは決定論的判定の集計）、決定論優先（エンジンごとの条件待ち run）、アプリ非依存（エンジンは実行軸でありシナリオの内容ではない）。
+* [CLAUDE.md](../../AGENTS.md)、[DESIGN.md](../../docs/concepts.md)：本提案が守る prime directive。AI は判定しない（マトリクスは決定論的判定の集計）、決定論優先（エンジンごとの条件待ち run）、アプリ非依存（エンジンは実行軸でありシナリオの内容ではない）。
 * [BE-0041 — Web (Playwright) backend](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md)：本項目が拡張する backend と、その「クロスブラウザ」という seam の約束。
 * [BE-0054 — Web backend completion](../BE-0054-web-backend-completion/BE-0054-web-backend-completion-ja.md)：このファンアウトが再利用する並列レーンのプール。スコープ（単一エンジンの rich 機能）としては別物。
 * [BE-0021 — AI triage](../BE-0021-ai-triage/BE-0021-ai-triage-ja.md)：エンジン固有の失敗の助言的調査。
 * [BE-0029 — Visual-regression assertions](../BE-0029-visual-regression-assertions/BE-0029-visual-regression-assertions-ja.md)、[BE-0062 — Playwright codegen](../BE-0062-playwright-codegen/BE-0062-playwright-codegen-ja.md)：隣接する範囲外の後続。
-* 本項目が変える seam：`bajutsu/drivers/playwright.py`（`_start_chromium`、`Starter` 型、`PlaywrightDriver.__init__`）、`bajutsu/backends.py`（`make_driver`、`ensure_web_runtime`、`capabilities_for`）、`bajutsu/runner/launch.py`（`launch_driver`）、`bajutsu/runner/pool.py`（web レーンの分岐と `_resolve_lanes` の `web-{i}` レーン）、`bajutsu/config.py`（`browser` フィールドが倣う雛形である `TargetConfig.headless` → `Effective.headless` → `resolve`）、`bajutsu/cli/commands/run.py` / `record.py`（`--browser` フラグが倣う `--headed` の上書き）、`bajutsu/report/manifest.py`（`manifest_dict`、`junit_xml`）、`.github/workflows/web-e2e.yml`。[drivers.md](../../docs/drivers.md)、[multi-platform.md](../../docs/multi-platform.md)。
+* 本項目が変える seam：`bajutsu/drivers/playwright.py`（`_start_chromium`、`Starter` 型、`PlaywrightDriver.__init__`）、`bajutsu/backends.py`（`make_driver`、`ensure_web_runtime`、`capabilities_for`）、`bajutsu/runner/launch.py`（`launch_driver`）、`bajutsu/runner/pool.py`（web レーンの分岐と `_resolve_lanes` の `web-{i}` レーン）、`bajutsu/config.py`（`browser` フィールドが倣う雛形である `TargetConfig.headless` → `Effective.headless` → `resolve`）、`bajutsu/cli/commands/run.py` / `record.py`（`--browser` フラグが倣う `--headed` の上書き）、`bajutsu/report/manifest.py`（`manifest_dict`、`junit_xml`）、`.github/workflows/web-e2e.yml`。[drivers.md](../../docs/internals/drivers.md)、[multi-platform.md](../../docs/reference/platform-support.md)。

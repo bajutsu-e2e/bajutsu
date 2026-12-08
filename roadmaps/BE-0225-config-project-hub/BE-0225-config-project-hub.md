@@ -273,8 +273,8 @@ A thin CLI mirror lets CI and cron drive the hub headlessly, without the Web UI:
 ## References
 
 `bajutsu/serve/`, `bajutsu/serve/server/db.py` (the `projects` / `runs` tables),
-[architecture](../../docs/architecture.md), [cli](../../docs/cli.md#serve),
-[reporting](../../docs/reporting.md);
+[architecture](../../docs/internals/architecture.md), [cli](../../docs/reference/cli.md#serve),
+[reporting](../../docs/reference/outputs.md);
 [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) (the hosted schema
 this reuses), [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard.md) (the
 per-config dashboard the switcher rebinds),

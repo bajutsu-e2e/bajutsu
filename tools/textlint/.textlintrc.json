@@ -51,7 +51,13 @@
     "write-good": true,
     "stop-words": true,
     "unexpanded-acronym": {
-      "ignore_acronyms": ["MECE", "XXXX", "HTML", "HTTP", "JSON", "UTC", "XML", "YAML"]
+      "ignore_acronyms": [
+        "MECE", "XXXX",
+        "HTML", "HTTP", "HTTPS", "JSON", "UTC", "XML", "YAML", "CSV", "PNG", "ASCII", "UUID", "EOF",
+        "API", "CLI", "SDK", "CI", "URL", "URI", "CSS", "DOM", "SQL", "TLS", "SSE", "CSRF", "JWT",
+        "OIDC", "SHA", "REST", "RPC", "SSH", "TCP", "DNS", "IP",
+        "OS", "GPS", "GUI", "USB", "CPU", "RAM", "IDE", "JDK", "APK", "AWS", "USD"
+      ]
     },
     "abbr-within-parentheses": true,
     "alex": true,

@@ -143,9 +143,9 @@ removes.
 
 ## References
 
-- [`bajutsu/platform_lifecycle.py`](../../bajutsu/platform_lifecycle.py) — `_await_ready`, the post-launch readiness gate
-- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/drivers/xcuitest.py) — `_timeout_for`, `_SOCKET_TIMEOUT_SECONDS`, `_ACTUATION_TIMEOUT_SECONDS`, `_raw_http_transport`
-- [`bajutsu/doctor.py`](../../bajutsu/doctor.py) — `namespace_of`, the id→namespace split reused by the readiness gate
-- [`.github/workflows/e2e.yml`](../../.github/workflows/e2e.yml) — the `E2E (Simulator)` gate this stabilizes
+- [`bajutsu/platform_lifecycle.py`](../../bajutsu/common/platform_lifecycle) — `_await_ready`, the post-launch readiness gate
+- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest) — `_timeout_for`, `_SOCKET_TIMEOUT_SECONDS`, `_ACTUATION_TIMEOUT_SECONDS`, `_raw_http_transport`
+- [`bajutsu/doctor.py`](../../bajutsu/common/doctor) — `namespace_of`, the id→namespace split reused by the readiness gate
+- `.github/workflows/e2e.yml` — the `E2E (Simulator)` gate this stabilizes
 - [BE-0207](../BE-0207-xcuitest-channel-transient-retry/BE-0207-xcuitest-channel-transient-retry.md) — the transient-retry policy this timeout split complements
 - [BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit.md) — the determinism stance both changes stay consistent with (tolerate transport/timing, never a verdict)
