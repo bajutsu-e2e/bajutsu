@@ -7,12 +7,16 @@
 |---|---|
 | 提案 | [BE-0237](BE-0237-firebase-device-streaming-adapter-ja.md) |
 | 提案者 | [@hirosassa](https://github.com/hirosassa) |
-| 状態 | **承認済み** |
+| 状態 | **却下** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0237") |
 | トピック | デバイスクラウド実行 |
 <!-- /BE-METADATA -->
 
 ## はじめに
+
+> **却下。Firebase Test Lab は2027年9月30日に終了します。**
+> 新しい項目「貸し出しコマンドによる Developer Device Platform の端末の借用」が、この項目を置き換えます。
+> Firebase を前提にしたアダプターを再開する予定がないため、「保留」ではなく「却下」にします。
 
 この項目は、*device-cloud-provider-abstraction* の継ぎ目の上に、最初の具体的な **device provider** を
 足します。**Firebase の Android Device Streaming** を通じて、Google がホストする実機に対し、Bajutsu の
@@ -122,6 +126,11 @@ foundation 項目が定義するクラウド差異のフックが、ここに効
 - [ ] config（provider のフィールドを検証、未知や欠落で明快に失敗）
 - [ ] テスト（CLI とトンネルの境界を fake に）
 - [ ] ドキュメント（Device Streaming の手順、Test Lab の制約の明記）
+
+- 2026-12-08：未実装のまま却下。Google は Firebase Test Lab を非推奨とし、後継に
+  Developer Device Platform を示した。Device Streaming は後継の中で継続する。置き換え先の
+  項目は、[BE-0511](../BE-0511-worker-device-lease-broker/BE-0511-worker-device-lease-broker-ja.md)
+  の貸し出しコマンドを通じて Device Streaming を使う。
 
 ## 参考
 
