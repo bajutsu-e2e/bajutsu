@@ -16,8 +16,8 @@
 
 ## はじめに
 
-本項目は、Android の[ターゲット](../../docs/ja/glossary.md#target-app-device)に
-`runsOn.android.seedPhotos` を、[シナリオ](../../docs/ja/glossary.md#シナリオのオーサリング)に
+本項目は、Android の[ターゲット](../../docs/reference/glossary.md)に
+`runsOn.android.seedPhotos` を、[シナリオ](../../docs/reference/glossary.md)に
 `preconditions.device.android.seedPhotos` を追加します。アプリを起動する前に、Android の環境は
 並べた画像を順に、デバイスの共有ストレージにある Bajutsu 専用のディレクトリへ置きます。続けて、
 メディアスキャナに画像の公開を依頼します。これで、テスト対象のアプリが開く写真ピッカーに既知の画像が

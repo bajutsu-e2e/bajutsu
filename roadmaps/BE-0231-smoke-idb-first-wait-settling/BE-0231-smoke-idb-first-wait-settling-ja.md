@@ -206,5 +206,5 @@ CI Simulator の settling に対して待機そのものを堅牢にすること
 - `.github/workflows/e2e.yml`：`smoke (idb)` ジョブの定義。
 - `bajutsu/platform_lifecycle.py`（`_await_ready`）：起動後の準備完了判定。
 - `bajutsu/drivers/idb.py`：idb の settle、`wait_for`、一時的な空ツリーへのバックオフ。
-- [DESIGN.md](../../DESIGN.md) §2、§3.1、§5：決定性優先、Tier1 と Tier2 の境界、安定性ラダー。
+- [DESIGN.md](../../docs/concepts.md) §2、§3.1、§5：決定性優先、Tier1 と Tier2 の境界、安定性ラダー。
 - PR #936：このアイテムの契機となった発生事例（緑まで 4 回）。

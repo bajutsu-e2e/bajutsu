@@ -24,7 +24,7 @@ step then run unchanged on iOS and Android.
 
 ## Motivation
 
-A [scenario](../../docs/glossary.md#scenario-authoring) that tests an image upload needs to pick
+A [scenario](../../docs/reference/glossary.md) that tests an image upload needs to pick
 an image. On iOS, `selectPhotos`
 ([BE-0433](../BE-0433-phpicker-select-photos/BE-0433-phpicker-select-photos.md)) picks cells from
 the `PHPickerViewController` grid by position. On Android, the adb driver raises `UnsupportedAction`

@@ -15,7 +15,7 @@
 
 ## はじめに
 
-web（Playwright）[バックエンド](../../docs/ja/glossary.md#driver-backend-actuator-platform)は、常にデスクトップの
+web（Playwright）[バックエンド](../../docs/reference/glossary.md)は、常にデスクトップの
 ブラウザを駆動します。どのコンテキストも、素の `browser.new_context(reduced_motion="reduce")` です。
 既定のデスクトップ viewport を使い、タッチ入力はなく、`is_mobile` は false です。そのため、テスト対象の
 web アプリが目にするのは、デスクトップのレイアウトとデスクトップの入力だけです。チームがテストしたい挙動が
@@ -23,7 +23,7 @@ web アプリが目にするのは、デスクトップのレイアウトとデ�
 
 本提案は、ターゲット単位の**デバイスモード**を追加します。viewport、`is_mobile`、`has_touch`、デバイス
 スケール、ユーザーエージェントによる、デスクトップまたはモバイルのエミュレーションです。web
-[ターゲット](../../docs/ja/glossary.md#target-app-device)を、どちらとしても駆動できるようになります。
+[ターゲット](../../docs/reference/glossary.md)を、どちらとしても駆動できるようになります。
 Playwright に組み込まれたデバイスエミュレーションを使います。
 
 ## 動機
@@ -50,7 +50,7 @@ viewport、`device_scale_factor`、`is_mobile`、`has_touch`、`user_agent` を�
 先に述べておくべきスコープの境界があります。本項目は、デスクトップ級のブラウザ（Chromium、Firefox、
 WebKit）で、モバイルの viewport とタッチ入力を用いるエミュレーションです。Chrome DevTools のデバイス
 ツールバーが行うのと同じものです。実機のモバイルブラウザやデバイスクラウドでは**ありません**。それらは
-[DESIGN §1](../../DESIGN.md) とロードマップの「クラウドデバイスファーム」の非対象方針のとおり、スコープの
+[DESIGN §1](../../docs/concepts.md) とロードマップの「クラウドデバイスファーム」の非対象方針のとおり、スコープの
 外にとどまります。本物のモバイル OS が必要な場合の経路は、Android バックエンド（BE-0007）です。本項目は
 あくまで、web ターゲットのレンダリングと入力のモードに関するものです。
 
@@ -162,7 +162,7 @@ web ターゲットの設定に**デバイスモード**を追加し、Playwrigh
 ## 参考
 
 - [Playwright — device emulation](https://playwright.dev/python/docs/emulation)
-- [configuration.md](../../docs/ja/configuration.md)
-- [drivers.md](../../docs/ja/drivers.md)
+- [configuration.md](../../docs/reference/config.md)
+- [drivers.md](../../docs/internals/drivers.md)
 - [BE-0076 — ブラウザエンジンの選択とクロスブラウザ互換マトリクス（web backend）](../BE-0076-web-cross-browser-engines/BE-0076-web-cross-browser-engines-ja.md)
 - 対になる項目：**web-swipe-scroll-fidelity**（本項目が設定する入力モードで `swipe` を分岐する）

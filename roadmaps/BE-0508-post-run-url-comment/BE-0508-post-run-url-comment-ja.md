@@ -168,4 +168,4 @@ run 由来の文字列は、1つにつき 500 文字で切り、省略記号を�
 |---|---|
 | [BE-0504](../BE-0504-pr-evidence-comment-action/BE-0504-pr-evidence-comment-action-ja.md) | CI から証跡を投稿する Action です |
 | [BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary-ja.md) | アーティファクトの境界でのマスク処理です |
-| [`docs/ja/reporting.md`](../../docs/ja/reporting.md) | スクリプトが読む `manifest.json` のスキーマです |
+| [`docs/ja/reporting.md`](../../docs/reference/outputs.md) | スクリプトが読む `manifest.json` のスキーマです |

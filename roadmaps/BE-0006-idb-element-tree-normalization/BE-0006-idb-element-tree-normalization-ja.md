@@ -50,7 +50,7 @@ DESIGN §11 はすでに、2 つの具体的な症状を記録しています。
 - **`ControlsView`（`SAMPLE_TAB=controls`）** は値コントロールの一群です。`Toggle`（`ctrl.toggle`、要素を素のスイッチにするための `.labelsHidden()`）、`Stepper`（`ctrl.stepper`）、刻みを付けた `Slider`（`ctrl.slider`）、セグメントごとの `Button` で組んだ単一選択セグメント（`ctrl.segment.one` から `ctrl.segment.three`）、`Menu`（`ctrl.menu`、その項目はシステムのポップオーバーからラベルで指定します）、そして有効と恒久的に無効の `Button` の対（`ctrl.button` と `ctrl.buttonDisabled`）が並びます。各コントロールは自身の状態を兄弟の `ctrl.<name>.value` 結果ラベルへ写します。
 - **`ListsNavView`（`SAMPLE_TAB=lists`）** は動機で名指しされたコンテナ系コントロールです。`NavigationStack`、`.searchable` 相当の `TextField`（`lists.search`）、データ由来の id を持つ `NavigationLink` 行（`lists.row.<id>`）からなる `List`（`lists.list`）、そして `EditButton`（`lists.edit`）です。「コンテナが子要素を呑み込む」や「`.searchable` が誤った識別子を報告する」という症状が実際に現れるのはここです。
 
-これらの id は、アプリ自身の名前空間に由来します。既存の `ControlsView` と `ListsNavView` のシナリオがすでに使っている、`ctrl` と `lists` の接頭辞です。現在、[`demos/features/demo.config.yaml`](../../demos/features/demo.config.yaml) の `idNamespaces` には `home`、`list`、`comp` などが並んでいますが、`ctrl` と `lists` は**含まれていません**。したがって、カタログを配線するには、その 2 つの接頭辞をそこへ足します。変更は一行の設定です。提案がリポジトリの現状に即すよう、ここに明記しておきます。
+これらの id は、アプリ自身の名前空間に由来します。既存の `ControlsView` と `ListsNavView` のシナリオがすでに使っている、`ctrl` と `lists` の接頭辞です。現在、`demos/features/demo.config.yaml` の `idNamespaces` には `home`、`list`、`comp` などが並んでいますが、`ctrl` と `lists` は**含まれていません**。したがって、カタログを配線するには、その 2 つの接頭辞をそこへ足します。変更は一行の設定です。提案がリポジトリの現状に即すよう、ここに明記しておきます。
 
 カタログが動かすのは、idb が `Toggle` や `List` をどう `Element` へ正規化するかです。特定のアプリが選んだ名前は対象外です。
 
@@ -102,7 +102,7 @@ BE-0005 の毎週の `idb-monitor.yml` は、すでに smoke シナリオを最�
 
 ### 実行場所と検証計画
 
-golden アサーションは、重めのオンデバイス経路で走り、高速な PR 単位ゲートでは決して走りません。`make -C demos/features e2e` や [`.github/workflows/e2e.yml`](../../.github/workflows/e2e.yml) の `smoke` ジョブと同じ、macOS と Simulator の面を使います。この面は、すでにサンプルアプリをビルドして Simulator を起動し、アプリをインストールし、実際の idb を通してシナリオを走らせています。
+golden アサーションは、重めのオンデバイス経路で走り、高速な PR 単位ゲートでは決して走りません。`make -C demos/features e2e` や `.github/workflows/e2e.yml` の `smoke` ジョブと同じ、macOS と Simulator の面を使います。この面は、すでにサンプルアプリをビルドして Simulator を起動し、アプリをインストールし、実際の idb を通してシナリオを走らせています。
 
 カタログ golden は、そこにシナリオとして追加します。BE-0005 の毎週の監視へ加えるのも自然です。metered な macOS 分を消費するのは、デバイスに関係する PR と所定の間隔のときだけで、`make check` は手つかずのままです。
 
@@ -128,4 +128,4 @@ golden アサーションは、重めのオンデバイス経路で走り、高�
 
 ## 参考
 
-[DESIGN §11](../../DESIGN.md)
+[DESIGN §11](../../docs/concepts.md)

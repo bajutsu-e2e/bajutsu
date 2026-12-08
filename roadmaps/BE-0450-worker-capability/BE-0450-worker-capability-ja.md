@@ -17,7 +17,7 @@
 
 **worker capability** は、1 台の worker が何を実行できるかを表します。worker は、シナリオを実行するマシンまたはプロセスです。開発者のマシン、server の worker、デバイスクラウドへ投入する worker が含まれます。worker capability は、`worker.yaml` という小さな YAML ファイルに置きます。ファイルには、worker の環境、worker が同時に進行できるジョブの数、1 回のジョブが持てる target の数、worker が提供するドライバーを書きます。Bajutsu は、デバイスに触れる前にシナリオの要求をこのファイルと突き合わせます。この worker で動かせないシナリオは、満たされない行を理由に名指しして、その場で失敗します。worker capability は、server がジョブを worker へ振り分けるために使っている語彙（[BE-0166](../BE-0166-capability-routed-queues/BE-0166-capability-routed-queues-ja.md)）を拡張します。
 
-現状、実行可否を決める事実は二つあり、どちらにも宣言がありません。一つは、worker のホストがそのプラットフォームを操作できるかどうかです。iOS のシナリオには macOS が必要で、Linux の worker では動きません。もう一つは、1 回のジョブが同時に操作できる target の数です。target は、`bajutsu.config.yaml` の `targets` の 1 項目です（[用語集](../../docs/ja/glossary.md#target-app-device)）。シナリオの実行中、各 target はデバイスを 1 台保持します。デバイスは、Simulator、エミュレーター、実機、ブラウザのコンテキストのいずれかです。AWS Device Farm の 1 回の実行が確保する物理端末は 1 台なので、2 つの target を操作するシナリオは動きません。ホストは、ドライバーとマシンの事実なので、本項目はドライバーとマシンから得ます。target の上限は、worker の環境の事実なので、運用者が `worker.yaml` に書きます。
+現状、実行可否を決める事実は二つあり、どちらにも宣言がありません。一つは、worker のホストがそのプラットフォームを操作できるかどうかです。iOS のシナリオには macOS が必要で、Linux の worker では動きません。もう一つは、1 回のジョブが同時に操作できる target の数です。target は、`bajutsu.config.yaml` の `targets` の 1 項目です（[用語集](../../docs/reference/glossary.md)）。シナリオの実行中、各 target はデバイスを 1 台保持します。デバイスは、Simulator、エミュレーター、実機、ブラウザのコンテキストのいずれかです。AWS Device Farm の 1 回の実行が確保する物理端末は 1 台なので、2 つの target を操作するシナリオは動きません。ホストは、ドライバーとマシンの事実なので、本項目はドライバーとマシンから得ます。target の上限は、worker の環境の事実なので、運用者が `worker.yaml` に書きます。
 
 ## 動機
 

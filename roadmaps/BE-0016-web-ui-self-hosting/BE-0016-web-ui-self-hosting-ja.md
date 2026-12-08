@@ -18,7 +18,7 @@
 
 本提案は、Web UI を**自前の Mac で立ち上げて稼働させる**方法を扱います。[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) のマネージドなマルチテナント公開スタックに対する、セルフホスト版の対です。2 段階を文書化します。
 
-- **段階 A（今日すぐ使える）。** 段階 A は、既存の stdlib `bajutsu serve`（`bajutsu/serve/`）で*今日*動きます。この serve は [BE-0011](../BE-0011-local-web-ui-serve/BE-0011-local-web-ui-serve-ja.md) として実装済みで、[BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting-ja.md) のハードニング（トークン認証と入力検証）によって、安全に公開できるようになりました。段階 A は運用設定（LaunchAgent、自動ログイン、Tailscale）を加えます。追加する小さなコードは、LaunchAgent plist を出力する `serve --emit-launchagent` だけです。手順書は [docs/ja/self-hosting.md](../../docs/ja/self-hosting.md) にあります。
+- **段階 A（今日すぐ使える）。** 段階 A は、既存の stdlib `bajutsu serve`（`bajutsu/serve/`）で*今日*動きます。この serve は [BE-0011](../BE-0011-local-web-ui-serve/BE-0011-local-web-ui-serve-ja.md) として実装済みで、[BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting-ja.md) のハードニング（トークン認証と入力検証）によって、安全に公開できるようになりました。段階 A は運用設定（LaunchAgent、自動ログイン、Tailscale）を加えます。追加する小さなコードは、LaunchAgent plist を出力する `serve --emit-launchagent` だけです。手順書は [docs/ja/self-hosting.md](../../docs/guides/self-hosting/server.md) にあります。
 - **段階 B（サーバ backend と Mac ワーカープール）。** 段階 B は、[BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md) のサーバ backend を、各マネージドサービスをセルフホストの OSS（オープンソースソフトウェア）に置き換えて自前化したものです。その単一ノード版は、**複数 org の隔離を含めて**すでに出荷済みで、今日動かせます（[`deploy/self-host/`](../../deploy/self-host/)）。残るのは、そのノードを障害に強く org 間で公平な*プール*へ育てることです。フルマネージドな公開クラウドは、BE-0015 の領分のままです。
 
 本項目は、**出荷済みのセルフホストのベースライン**を記録します。ベースラインは、段階 A と、単一ノードの段階 B です（複数 org の隔離、org 単位の同時実行上限、ワーカー死活監視による再投入を含みます）。その単一ノードを、障害に強く org 間で公平な*プール*へ育てる先の作業は、五つの焦点を絞ったロードマップ項目に分割しました。それぞれを個別に追跡します（後述の「1 ノードからプールへ：別項目として追跡」を参照してください）。本項目は、それらを束ねるアンブレラです。
@@ -57,7 +57,7 @@ Aqua セッション）が必要で、ヘッドレスな daemon では**動き�
 [BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting-ja.md)
 で公開向けにハードニング済みです。段階 A は、既存の `bajutsu serve` を、**ほぼコード変更なし**
 （`--emit-launchagent` ヘルパーだけ）で、チームから安全に到達できるようにします。段階 A は**今日すぐ
-動かせます**。手順は [docs/ja/self-hosting.md](../../docs/ja/self-hosting.md) を参照してください。
+動かせます**。手順は [docs/ja/self-hosting.md](../../docs/guides/self-hosting/server.md) を参照してください。
 
 ```
             チーム端末
@@ -118,7 +118,7 @@ Tailscale tailnet 越しにジョブを lease する Mac ワーカーのプー�
 
 単一ノードのサーバ backend は、今日動かせます。docker-compose 一式、手順、複数 org の設定は
 [`deploy/self-host/`](../../deploy/self-host/) と
-[docs/ja/self-hosting.md](../../docs/ja/self-hosting.md) にあります。backend は、次の 6 つを出荷済みです。
+[docs/ja/self-hosting.md](../../docs/guides/self-hosting/server.md) にあります。backend は、次の 6 つを出荷済みです。
 
 - **コントロールプレーンのスタック**：`docker-compose.yml` が、`postgres`、`minio`（S3 互換ストレージ）、
   一度きりの `migrate`（Alembic を head まで適用）、`bajutsu` アプリ（`serve --asgi --backend=server`）、
@@ -305,9 +305,9 @@ org 間で公平なプールへ育てる作業は、五つの個別のロード�
 
 ## 参考
 
-`bajutsu/serve/`、[docs/ja/self-hosting.md](../../docs/ja/self-hosting.md)（段階 A と段階 B の手順書）、
+`bajutsu/serve/`、[docs/ja/self-hosting.md](../../docs/guides/self-hosting/server.md)（段階 A と段階 B の手順書）、
 [`deploy/self-host/`](../../deploy/self-host/)（動かせる単一ノードの compose 一式）、
-[cli.md](../../docs/ja/cli.md#serve)、[ci.md](../../docs/ja/ci.md)、
+[cli.md](../../docs/reference/cli.md#serve)、[ci.md](../../docs/contributing/gate-and-ci.md)、
 [BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting-ja.md)
 （公開を安全にするハードニング）、
 [BE-0055](../BE-0055-operational-logging/BE-0055-operational-logging-ja.md)（可観測性の作業が

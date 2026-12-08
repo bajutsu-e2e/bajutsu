@@ -178,7 +178,7 @@ bypass する ID は専用の GitHub App とし、admin 権限を持つメンテ
   [`tests/test_roadmap_index.py`](../../tests/test_roadmap_index.py)
   （後者は [`build_roadmap_index.py`](../../scripts/build_roadmap_index.py) 経由で、`load_items` が
   番号なしディレクトリで `continue` する）、そして
-  [`promote_roadmap_items.py`](../../scripts/promote_roadmap_items.py) です。したがって `BE-XXXX`
+  `promote_roadmap_items.py` です。したがって `BE-XXXX`
   ディレクトリは format チェックから見えず、索引の行を生まず（差分なし）、移動もされません。実地でも、
   このプレースホルダ項目をツリーに置いたまま `make check` が通ります。よってマージコミットと採番コミットの間、
   `main` に赤くなる窓は生じません。
@@ -302,7 +302,7 @@ BE-0061、
   ワークフローも対象でしたが、その後削除しました。
 - [`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py)（そのまま再利用）、
   [`scripts/build_roadmap_index.py`](../../scripts/build_roadmap_index.py)、
-  [`scripts/promote_roadmap_items.py`](../../scripts/promote_roadmap_items.py)：いずれも `BE-XXXX`
+  `scripts/promote_roadmap_items.py`：いずれも `BE-XXXX`
   ディレクトリを読み飛ばすツールです。この 3 つが、一時的な窓の間 `main` を緑に保ちます。
 - [`actions/create-github-app-token`](https://github.com/actions/create-github-app-token)：ワークフロー
   内で bypass する App の短命なインストールトークンを発行する action です。ほかの third-party action と
@@ -312,7 +312,7 @@ BE-0061、
   プレースホルダを無視するゲートテストです。
 - [`CLAUDE.md`](../../AGENTS.md) ·
   [`roadmaps/README.md`](../README.md) ·
-  [`docs/ai-development.md`](../../docs/ai-development.md)：番号を PR オープン時ではなくマージ後の
+  [`docs/ai-development.md`](../../docs/contributing/README.md)：番号を PR オープン時ではなくマージ後の
   `main` で採番し、BE 作成 PR のタイトルに `[BE-NNNN]` 接頭辞を付けない（接頭辞ルールは、採番済みの項目を
   実装する PR には残る）よう更新する作成ルールです。
 - GitHub ドキュメント（*Automatically merging a pull request*（auto-merge）と *Managing a merge queue*）：

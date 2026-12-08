@@ -128,8 +128,8 @@ It writes its evidence directory. So does a scenario with no source file and a l
 4. **No call site changes.** The two branches of `_evidence_sid()` and the two bare-fallback call
    sites in *Not doing* all call `scenario_slug()` or `sanitize_source_stem()` directly. The cap
    reaches every one of them without touching a single call site.
-5. **Docs.** [`docs/reporting.md`](../../docs/reporting.md) and
-   [`docs/ja/reporting.md`](../../docs/ja/reporting.md) gain a short paragraph beside the existing
+5. **Docs.** [`docs/reporting.md`](../../docs/reference/outputs.md) and
+   [`docs/ja/reporting.md`](../../docs/reference/outputs.md) gain a short paragraph beside the existing
    `runId` / `stepId` line. The paragraph names the two possible sources of `sid` and the shared cap.
 6. **Tests.**
    - A unit test for `scenario_slug()`: an overlong name comes back capped, with no trailing hyphen.
@@ -225,4 +225,4 @@ Log:
 - [`bajutsu/common/report/manifest.py`](../../bajutsu/common/report/manifest.py)
 - [`bajutsu/common/orchestrator/loop/_functions.py`](../../bajutsu/common/orchestrator/loop/_functions.py)
 - [`bajutsu/serve/helpers.py`](../../bajutsu/serve/helpers.py)
-- [`docs/reporting.md`](../../docs/reporting.md)
+- [`docs/reporting.md`](../../docs/reference/outputs.md)

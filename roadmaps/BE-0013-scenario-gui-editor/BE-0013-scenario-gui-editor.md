@@ -76,7 +76,7 @@ Unlike capture, the editor holds **no live driver across requests**. It reads ca
 
 ### Determinism, app-agnosticism, and the gate
 
-The editor stays [Tier 1](../../docs/glossary.md#the-two-tiers) and app-agnostic. It reads `targets.<name>` (the app, its scenarios dir, and the identifier namespaces that feed the `doctor` score) and the artifacts a run already produces. Selection is structural (point-in-frame plus the `doctor` heuristic), with **no LLM and no `ANTHROPIC_API_KEY`**. Nothing here touches the deterministic `run` / CI gate. The editor lowers the cost of the human-owned edit loop, and does nothing more.
+The editor stays [Tier 1](../../docs/reference/glossary.md) and app-agnostic. It reads `targets.<name>` (the app, its scenarios dir, and the identifier namespaces that feed the `doctor` score) and the artifacts a run already produces. Selection is structural (point-in-frame plus the `doctor` heuristic), with **no LLM and no `ANTHROPIC_API_KEY`**. Nothing here touches the deterministic `run` / CI gate. The editor lowers the cost of the human-owned edit loop, and does nothing more.
 
 ### Dependency and ordering
 
@@ -117,6 +117,6 @@ The fast gate does not cover the two-pane overlay rendering in `serve.js`. That 
 
 ## References
 
-[scenarios.md](../../docs/scenarios.md), [selectors.md](../../docs/selectors.md); `bajutsu/drivers/base.py` (`_contains`, `resolve_unique`, `Selector` / `Element`), `bajutsu/doctor.py` (`score`, `ACTIONABLE_TRAITS`), `bajutsu/evidence.py` (`write_elements` → per-step `elements.json`, the `screenshot` kind → `after.png`), `bajutsu/serve/scenarios.py` (`ScenarioScope.save`), `bajutsu/scenario/load.py` (`load_scenario_file`), `bajutsu/serve/` (`handler.py` routing, `operations.py`), `bajutsu/templates/serve.js` + the crawl report's screenshot-overlay precedent.
+[scenarios.md](../../docs/reference/scenario/README.md), [selectors.md](../../docs/reference/scenario/selectors.md); `bajutsu/drivers/base.py` (`_contains`, `resolve_unique`, `Selector` / `Element`), `bajutsu/doctor.py` (`score`, `ACTIONABLE_TRAITS`), `bajutsu/evidence.py` (`write_elements` → per-step `elements.json`, the `screenshot` kind → `after.png`), `bajutsu/serve/scenarios.py` (`ScenarioScope.save`), `bajutsu/scenario/load.py` (`load_scenario_file`), `bajutsu/serve/` (`handler.py` routing, `operations.py`), `bajutsu/templates/serve.js` + the crawl report's screenshot-overlay precedent.
 
 **Dependencies / related items:** [BE-0011](../BE-0011-local-web-ui-serve/BE-0011-local-web-ui-serve.md) (the `serve` host, `ScenarioScope`, screenshot plumbing this extends), [BE-0012](../BE-0012-action-capture-record/BE-0012-action-capture-record.md) (**shares the point → element picker + doctor score — one resolver, two sources**: the editor reads captured artifacts, capture reads a live driver), [BE-0014](../BE-0014-record-demarcation/BE-0014-record-demarcation.md) (the role demarcation across the authoring surfaces).

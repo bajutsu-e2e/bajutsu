@@ -300,7 +300,7 @@ Log:
 - [BE-0154 — Run roadmap-promote from the base SHA](../BE-0154-roadmap-promote-base-sha/BE-0154-roadmap-promote-base-sha.md)
   — a proposal whose target script this item retires; should be revised or closed once this lands.
 - [`scripts/sync_roadmap_tracking_issues.py`](../../scripts/sync_roadmap_tracking_issues.py),
-  [`scripts/promote_roadmap_items.py`](../../scripts/promote_roadmap_items.py),
+  `scripts/promote_roadmap_items.py`,
   [`scripts/build_roadmap_index.py`](../../scripts/build_roadmap_index.py),
   [`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py),
   [`scripts/new_roadmap_item.py`](../../scripts/new_roadmap_item.py),

@@ -65,7 +65,7 @@ while the job runs. Each line reaches the browser over a long-lived event stream
 in-memory bus, a browser misses the lines a worker posted to another replica.
 
 The Redis bus closes that gap. Each replica reads `BAJUTSU_REDIS_URL` to find the shared Redis.
-[`docs/self-hosting.md`](../../docs/self-hosting.md) already documents that setting for a multi-replica deployment. The compose stack has no Redis
+[`docs/self-hosting.md`](../../docs/guides/self-hosting/server.md) already documents that setting for a multi-replica deployment. The compose stack has no Redis
 service yet.
 
 Some state stays per replica by design, and none of it needs affinity:
@@ -138,7 +138,7 @@ has no gate contract.
 
 - `deploy/self-host/`: the single-node compose stack this item extends.
 - `bajutsu/serve/`: the control plane.
-- [`docs/self-hosting.md`](../../docs/self-hosting.md): the self-hosting guide, which documents `BAJUTSU_REDIS_URL`.
+- [`docs/self-hosting.md`](../../docs/guides/self-hosting/server.md): the self-hosting guide, which documents `BAJUTSU_REDIS_URL`.
 - [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md): the self-hosting umbrella this item comes from.
 - [BE-0106](../BE-0106-post-completion-worker-model/BE-0106-post-completion-worker-model.md): the worker model and the database store for sign-in state.
 - [BE-0449](../BE-0449-server-runs-no-jobs/BE-0449-server-runs-no-jobs.md): the jobs table every replica reads, and the live log bus.

@@ -77,5 +77,5 @@ This item finishes the same consolidation for the two remaining pairs in the sam
 
 ## References
 
-- [`bajutsu/record.py`](../../bajutsu/record.py) · [`bajutsu/enrich.py`](../../bajutsu/enrich.py)
+- [`bajutsu/record.py`](../../bajutsu/record) · `bajutsu/enrich.py`
 - [BE-0132](../BE-0132-dedupe-crawl-screenshot-helpers/BE-0132-dedupe-crawl-screenshot-helpers.md) — the precedent consolidation this completes for the same file pair

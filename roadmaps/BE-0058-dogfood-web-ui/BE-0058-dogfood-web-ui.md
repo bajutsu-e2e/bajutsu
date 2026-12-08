@@ -35,7 +35,7 @@ The first slice ships three things:
 
 **2. It is the cheapest, most honest proof of the web backend.** `demos/web` proves the Playwright backend on a tiny static page written to be easy. The Web UI is a real, evolving app that we own, so it is a far better witness that the web backend drives genuine UI. It costs nothing extra to provision. It runs on Linux, headless, inside the same toolchain as `make check`, with no Mac, Simulator, or model. Dogfooding the backend on our own product is the strongest signal that the backend holds up.
 
-**3. It models the id discipline we ask of users.** Selector stability is *the* determinism lever ([DESIGN §2/§5](../../DESIGN.md)). The Web UI gets `data-testid` ids, the web equivalent of an iOS `accessibilityIdentifier`. They make it a well-behaved subject, and they demonstrate on our own code the practice that the tool exists to reward. The spirit is the same controlled experiment as BE-0045, on the web side.
+**3. It models the id discipline we ask of users.** Selector stability is *the* determinism lever ([DESIGN §2/§5](../../docs/concepts.md)). The Web UI gets `data-testid` ids, the web equivalent of an iOS `accessibilityIdentifier`. They make it a well-behaved subject, and they demonstrate on our own code the practice that the tool exists to reward. The spirit is the same controlled experiment as BE-0045, on the web side.
 
 **4. It respects every prime directive** ([CLAUDE.md](../../AGENTS.md)). The scenarios are pure Tier-2. Pass/fail comes only from machine assertions: which view or modal is present, a button's enabled or disabled state, and a field's value. No model takes part. The Web UI is just another app behind a `baseUrl`, onboarded through one `apps.<name>` entry. It stays app-agnostic, with per-app differences in config.
 
@@ -45,7 +45,7 @@ The first slice ships three things:
 
 The controls in [`bajutsu/templates/serve.html.j2`](../../bajutsu/templates/serve.html.j2) carry `data-testid` ids, namespaced by area: `nav.*` (top tabs, Open config, Settings, theme), `view.*` (the three `<main>` views), `record.*`, `replay.*`, `crawl.*`, `settings.*`, and `config.*`.
 
-The web backend resolves a scenario's `{ id: nav.replay }` selector to `data-testid`. It uses the **same** `resolve_unique` and `find_all` core that resolves `accessibilityIdentifier` on iOS. Only the attribute that the driver reads differs ([drivers.md](../../docs/drivers.md)).
+The web backend resolves a scenario's `{ id: nav.replay }` selector to `data-testid`. It uses the **same** `resolve_unique` and `find_all` core that resolves `accessibilityIdentifier` on iOS. Only the attribute that the driver reads differs ([drivers.md](../../docs/internals/drivers.md)).
 
 ### Harness: `demos/serve-ui/`
 
@@ -88,7 +88,7 @@ Driving a `<select>` needs a semantic `selectOption` capability on the web drive
 - **Test the Web UI with a JavaScript stack (Playwright Test or Jest) instead of Bajutsu.** Rejected. The point is dogfooding: Bajutsu tests its own UI through its own determinism core. A separate JS test stack would duplicate the selector and assertion model. It would prove nothing about the web backend, which the project must harden.
 - **Fold this into BE-0041 or BE-0045.** Rejected. BE-0041 is the backend, the enabler. BE-0045 covers the iOS *subjects*. This item is a distinct web *subject* and regression net. It is the sibling of BE-0045, not a part of it.
 - **Add `selectOption` to the web driver as part of this item.** Rejected for scope. It is a Driver-protocol and scenario-schema change that belongs with the web-backend completion work (BE-0054). The dogfood is already valuable without it, because the page auto-loads the default selection.
-- **Skip `data-testid` and select by visible text or role.** Rejected. Many controls are icon-only (theme, refresh, zoom) or share labels, so text and role selectors would be ambiguous. Ambiguous selectors fail by design ([DESIGN §2](../../DESIGN.md)). Stable ids are the honest fix, and they are the practice that the tool rewards.
+- **Skip `data-testid` and select by visible text or role.** Rejected. Many controls are icon-only (theme, refresh, zoom) or share labels, so text and role selectors would be ambiguous. Ambiguous selectors fail by design ([DESIGN §2](../../docs/concepts.md)). Stable ids are the honest fix, and they are the practice that the tool rewards.
 
 ## Progress
 
@@ -110,4 +110,4 @@ Driving a `<select>` needs a semantic `selectOption` capability on the web drive
 - [BE-0011 — Local web UI (`bajutsu serve`)](../BE-0011-local-web-ui-serve/BE-0011-local-web-ui-serve.md): the subject under test
 - [BE-0054 — Web backend completion](../BE-0054-web-backend-completion/BE-0054-web-backend-completion.md): where `<select>` operation belongs
 - [`demos/serve-ui`](../../demos/serve-ui): the harness. [`demos/web`](../../demos/web): the pattern that the harness mirrors
-- [DESIGN §2 / §5 / §7.1](../../DESIGN.md): determinism, the stability ladder, and per-app onboarding. [drivers.md](../../docs/drivers.md): the Playwright backend
+- [DESIGN §2 / §5 / §7.1](../../docs/concepts.md): determinism, the stability ladder, and per-app onboarding. [drivers.md](../../docs/internals/drivers.md): the Playwright backend

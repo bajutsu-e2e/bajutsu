@@ -279,4 +279,4 @@ Log:
 - [BE-0492](../BE-0492-worker-command-execution-policy/BE-0492-worker-command-execution-policy.md) — the worker's command policy for an uploaded config.
 - [BE-0484](../BE-0484-job-group-lease/BE-0484-job-group-lease.md) — groups, `groupKey`, and the request digest.
 - [BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch.md) — the Device Farm worker dispatch, which left the `run-set` overrides refused.
-- [`docs/self-hosting.md`](../../docs/self-hosting.md) — the CI dispatch guide this item extends.
+- [`docs/self-hosting.md`](../../docs/guides/self-hosting/server.md) — the CI dispatch guide this item extends.

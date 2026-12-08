@@ -71,8 +71,8 @@ jobs:
       - name: Lint agent skills (apm audit)
         run: make lint-skills
 
-      - name: Lint module map (architecture table vs the package tree)
-        run: make lint-module-map
+      - name: Lint docs (rules in docs/AGENTS.md, generated reference drift)
+        run: make lint-docs
 
       - name: Maestro compatibility ratchet
         run: make lint-maestro-compat

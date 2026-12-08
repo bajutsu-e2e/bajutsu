@@ -1,5 +1,3 @@
-**English** · [日本語](BE-0310-screen-transition-verification.ja.md)
-
 # BE-0310: on-device verification of the screen-transition signal
 
 This file describes the on-device confirmation procedure that

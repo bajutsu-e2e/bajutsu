@@ -58,4 +58,4 @@ Selection happens entirely before the deterministic run loop, so it has no effec
 
 ## References
 
-`bajutsu/scenario/` (`select_scenarios`), [cli.md](../../docs/cli.md)
+`bajutsu/scenario/` (`select_scenarios`), [cli.md](../../docs/reference/cli.md)

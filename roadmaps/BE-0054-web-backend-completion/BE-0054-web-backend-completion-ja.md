@@ -65,4 +65,4 @@ driver がリッチな capability を広告すれば、AI の `record` で Web �
 
 ## 参考
 
-[BE-0041 — Web（Playwright）backend](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md)、[BE-0009 — クロスプラットフォーム抽象](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions-ja.md)、[multi-platform.md](../../docs/multi-platform.md)、`bajutsu/drivers/playwright.py`、`bajutsu/runner/pool.py`、`bajutsu/evidence.py`。
+[BE-0041 — Web（Playwright）backend](../BE-0041-web-playwright-backend/BE-0041-web-playwright-backend-ja.md)、[BE-0009 — クロスプラットフォーム抽象](../BE-0009-cross-platform-abstractions/BE-0009-cross-platform-abstractions-ja.md)、[multi-platform.md](../../docs/reference/platform-support.md)、`bajutsu/drivers/playwright.py`、`bajutsu/runner/pool.py`、`bajutsu/evidence.py`。
