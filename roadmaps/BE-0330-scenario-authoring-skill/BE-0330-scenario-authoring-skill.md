@@ -49,6 +49,10 @@ The one authoritative confirmation stays the same as today. A developer runs `ba
 
 ## Detailed design
 
+> **Note (2026-12-08):** The fourth check shipped as `doctor --scenario --capabilities-only`.
+> `--environment-only` exits 1 without a booted device, so a draft written from source alone cannot
+> pass it.
+
 ### 1. Package layout keeps one source of truth for the grammar
 
 The package source lives at `bajutsu/scenario_author_skill/` in this repository. The package holds two kinds of file.
@@ -128,7 +132,7 @@ The report of the skill states that the draft is ready once all four tools pass,
 - [x] **Playbook** — backend identification. Per-backend identifier lookup. Source-grounded
   drafting. The missing-identifier gap report.
 - [x] **Self-validation loop** — `lint` → `audit` → `trace --explain` → `doctor --scenario
-  --environment-only`. Wired into the playbook, with the redraft-on-Fragile rule.
+  --capabilities-only`. Wired into the playbook, with the redraft-on-Fragile rule.
 - [x] **Documentation** — `getting-started` subsections, `cli.md`, `ai-boundary.md`.
 
 Log:

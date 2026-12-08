@@ -6,7 +6,7 @@ import re
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, NoReturn
 
 import typer
 
@@ -405,6 +405,24 @@ def runs_summary(
     return lines
 
 
+def _check_mode_args(scenario: str, *, environment_only: bool, capabilities_only: bool) -> None:
+    """Exit 2 on a caller's own input error, before any config or worker check could mask it."""
+    if capabilities_only and (not scenario or environment_only):
+        typer.echo("--capabilities-only needs --scenario and excludes --environment-only")
+        raise typer.Exit(2)
+    if scenario and not Path(scenario).is_file():
+        typer.echo(f"scenario not found: {scenario}")
+        raise typer.Exit(2)
+
+
+def _exit_on_capabilities(cap_failed: bool, actuator: str, scenario: str) -> NoReturn:
+    """End the capability-only mode (BE-0330) on the preflight's verdict alone."""
+    if not cap_failed:
+        typer.echo("capability preflight:")
+        typer.echo(f"  ✓ {actuator} supports every construct in {scenario}")
+    raise typer.Exit(1 if cap_failed else 0)
+
+
 def doctor(
     target_name: str = typer.Option(..., "--target"),
     udid: str = typer.Option("booted"),
@@ -432,12 +450,9 @@ def doctor(
     """
     # Argument validation first: a `--scenario` that names no file is the caller's own input error,
     # reported before the worker capability check could refuse the target on this host.
-    if capabilities_only and (not scenario or environment_only):
-        typer.echo("--capabilities-only needs --scenario and excludes --environment-only")
-        raise typer.Exit(2)
-    if scenario and not Path(scenario).is_file():
-        typer.echo(f"scenario not found: {scenario}")
-        raise typer.Exit(2)
+    _check_mode_args(
+        scenario, environment_only=environment_only, capabilities_only=capabilities_only
+    )
     eff = _load_effective(config, target_name)
     worker = _load_device_worker_or_exit(worker_config)
     eff = _with_worker_device(eff, worker)
@@ -472,10 +487,7 @@ def doctor(
 
     cap_failed = _capability_preflight(scenario, actuator, eff, udid)
     if capabilities_only:
-        if not cap_failed:
-            typer.echo("capability preflight:")
-            typer.echo(f"  ✓ {actuator} supports every construct in {scenario}")
-        raise typer.Exit(1 if cap_failed else 0)
+        _exit_on_capabilities(cap_failed, actuator, scenario)
     _print_disclosures(eff, backends, udid, actuator, scenario)
 
     # Runnability gate: the CLIs (+ a booted Simulator) the actuator needs. Fail fast here

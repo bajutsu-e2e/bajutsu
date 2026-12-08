@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import shutil
 from pathlib import Path
+from typing import Annotated
 
 import typer
 
@@ -19,6 +20,31 @@ DEFAULT_DEST = Path(".claude/skills/bajutsu-scenario-author")
 MARKER = ".bajutsu-skill-install"
 
 
+class ProtectedDestinationError(Exception):
+    """The destination is a directory that replacing would wipe out far more than a skill."""
+
+
+def protected_reason(dest: Path) -> str | None:
+    """Name why *dest* must never be replaced, or return None when replacing it is safe."""
+    # A symlink is unlinked rather than emptied, so only a real directory can take its tree with it.
+    if not dest.is_dir() or dest.is_symlink():
+        return None
+    target = dest.resolve()
+    cwd = Path.cwd().resolve()
+    if target.parent == target:
+        return "a filesystem root"
+    try:
+        if target == Path.home().resolve():
+            return "the home directory"
+    except RuntimeError:
+        pass  # No resolvable home means no home directory to protect.
+    if target == cwd:
+        return "the current directory"
+    if target in cwd.parents:
+        return "an ancestor of the current directory"
+    return None
+
+
 def install_bundle(dest: Path, *, force: bool = False) -> None:
     """Copy the skill bundle to *dest*, replacing a prior install of it.
 
@@ -27,8 +53,14 @@ def install_bundle(dest: Path, *, force: bool = False) -> None:
         force: Replace *dest* even when no prior install produced it.
 
     Raises:
+        ProtectedDestinationError: *dest* is a root, the home directory, the current directory, or
+            an ancestor of it. Even *force* does not override this.
         FileExistsError: *dest* exists, no prior install produced it, and *force* is not set.
     """
+    # Checked before the marker too: a planted marker file must not make `$HOME` look replaceable.
+    reason = protected_reason(dest)
+    if reason is not None:
+        raise ProtectedDestinationError(reason)
     if dest.exists():
         if not (force or (dest / MARKER).is_file()):
             raise FileExistsError(dest)
@@ -42,18 +74,26 @@ def install_bundle(dest: Path, *, force: bool = False) -> None:
 
 @skill_app.command("install")
 def install(
-    dest: Path = typer.Option(DEFAULT_DEST, "--dest", help="Where to put the skill directory."),
-    force: bool = typer.Option(False, "--force", help="Replace a directory not made by install."),
+    dest: Annotated[
+        Path, typer.Option("--dest", help="Where to put the skill directory.")
+    ] = DEFAULT_DEST,
+    force: Annotated[
+        bool, typer.Option("--force", help="Replace a directory not made by install.")
+    ] = False,
 ) -> None:
     """Copy the scenario-authoring skill into this project's `.claude/skills/`.
 
     The skill drafts a target and scenarios from the project's source and checks them with
     Bajutsu's device-free tools. This command only copies files; it calls no model. A destination a
     previous install produced is refreshed in place; any other existing path exits 1 unless
-    `--force` is given.
+    `--force` is given. The current directory, its ancestors, the home directory, and a filesystem
+    root are refused even with `--force`.
     """
     try:
         install_bundle(dest, force=force)
+    except ProtectedDestinationError as exc:
+        typer.echo(f"refusing to replace {dest}: it is {exc}, even with --force")
+        raise typer.Exit(1) from None
     except FileExistsError:
         typer.echo(f"{dest} already exists and was not made by `bajutsu skill install`;")
         typer.echo("pass --force to replace it")

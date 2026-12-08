@@ -74,7 +74,9 @@ out of the draft until the developer adds the identifier.
 Run these four commands, in this order, on every drafted scenario file. All four are read-only, need
 no device, and call no model.
 
-1. `bajutsu lint <scenario> --config <config>` must exit 0. Fix every finding and run it again.
+1. `bajutsu lint <scenario> --config <config> --target <name>` must exit 0. Fix every finding and
+   run it again. An exit 2 is a config or target error, not a lint finding: fix the config or the
+   target name.
 2. `bajutsu audit <scenario> --config <config>` must grade no scenario `Fragile`. `audit` exits 0
    even with findings, so read the grade. On a `Fragile` grade, redraft the offending step yourself,
    from a stable identifier or as a reported gap. Never hand a `Fragile` finding to the developer.

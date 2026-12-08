@@ -14,7 +14,7 @@ from typer.testing import CliRunner
 
 from bajutsu import __version__
 from bajutsu.cli import app
-from bajutsu.cli.commands.skill import BUNDLE, MARKER, install_bundle
+from bajutsu.cli.commands.skill import BUNDLE, MARKER, install_bundle, protected_reason
 
 ROOT = Path(__file__).resolve().parent.parent
 REFERENCES = ("scenarios.md", "dsl-grammar.md", "configuration.md", "selectors.md", "glossary.md")
@@ -93,6 +93,78 @@ def test_force_replaces_an_unrelated_destination(tmp_path: Path) -> None:
     r = runner.invoke(app, ["skill", "install", "--dest", str(dest), "--force"])
     assert r.exit_code == 0, r.stdout
     assert (dest / "SKILL.md").is_file()
+
+
+@pytest.fixture
+def no_deletion(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make any removal a test failure, so a broken guard cannot delete a real directory."""
+
+    def boom(*_a: object, **_k: object) -> None:
+        raise AssertionError("a protected destination reached deletion")
+
+    monkeypatch.setattr("bajutsu.cli.commands.skill.shutil.rmtree", boom)
+    monkeypatch.setattr("bajutsu.cli.commands.skill.shutil.copytree", boom)
+
+
+@pytest.fixture
+def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A cwd two levels under tmp_path, with home pointed inside tmp_path too."""
+    cwd = tmp_path / "work" / "proj"
+    cwd.mkdir(parents=True)
+    (cwd / "keep.txt").write_text("project file", encoding="utf-8")
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setattr(Path, "home", classmethod(lambda _cls: home))
+    monkeypatch.chdir(cwd)
+    return cwd
+
+
+@pytest.mark.usefixtures("no_deletion")
+@pytest.mark.parametrize(
+    ("dest", "reason"),
+    [
+        (".", "the current directory"),
+        ("..", "an ancestor of the current directory"),
+        ("../..", "an ancestor of the current directory"),
+        ("../../home", "the home directory"),
+    ],
+)
+def test_force_refuses_a_destination_that_would_wipe_more_than_a_skill(
+    project: Path, dest: str, reason: str
+) -> None:
+    r = runner.invoke(app, ["skill", "install", "--dest", dest, "--force"])
+    assert r.exit_code == 1
+    assert f"it is {reason}, even with --force" in r.stdout
+    assert (project / "keep.txt").read_text(encoding="utf-8") == "project file"
+
+
+@pytest.mark.usefixtures("no_deletion")
+def test_a_planted_marker_does_not_unlock_the_current_directory(project: Path) -> None:
+    (project / MARKER).write_text("bajutsu 0\n", encoding="utf-8")
+    r = runner.invoke(app, ["skill", "install", "--dest", "."])
+    assert r.exit_code == 1
+    assert "the current directory" in r.stdout
+    assert (project / "keep.txt").is_file()
+
+
+@pytest.mark.usefixtures("no_deletion")
+def test_a_filesystem_root_is_refused(project: Path) -> None:
+    """Only the guard is exercised: `no_deletion` turns any removal into a failure first."""
+    root = Path(project.anchor)
+    assert protected_reason(root) == "a filesystem root"
+    r = runner.invoke(app, ["skill", "install", "--dest", str(root), "--force"])
+    assert r.exit_code == 1
+    assert "a filesystem root" in r.stdout
+
+
+def test_a_sibling_of_the_current_directory_is_still_replaceable(project: Path) -> None:
+    sibling = project.parent / "other"
+    sibling.mkdir()
+    assert protected_reason(sibling) is None
+    r = runner.invoke(app, ["skill", "install", "--dest", str(sibling), "--force"])
+    assert r.exit_code == 0, r.stdout
+    assert (sibling / "SKILL.md").is_file()
 
 
 def test_skill_lands_in_the_claude_free_help_panel() -> None:

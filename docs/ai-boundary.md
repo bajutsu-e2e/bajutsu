@@ -66,9 +66,9 @@ fallback is gone from `run`, so the guard needs no credential and consults none.
 prompt it cannot name alone, and names the prompt in the blocked step's own failure instead.
 
 The `skill install` command copies files and nothing more, so it sits in the Claude-free column.
-The installed skill drafts scenarios inside Claude Code, an external coding agent. The drafting
-never runs inside the `bajutsu` process. The drafting calls the Claude-free commands as any user
-would. The drafting is no code path of `bajutsu`, so it has no row of its own.
+The installed skill drafts scenarios inside Claude Code, an external coding agent. It never drafts
+inside the `bajutsu` process. It calls the Claude-free commands as any user would. It is therefore
+not a `bajutsu` code path and has no row of its own.
 
 The split makes the [Tier-1 / Tier-2 boundary](concepts.md) visible. Nothing here puts a model on
 the `run` / CI gate.

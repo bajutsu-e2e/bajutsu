@@ -91,3 +91,22 @@ def test_the_mode_excludes_environment_only(
     code, out = _invoke(tmp_path, "    - tap: { id: ok }\n", "--environment-only")
     assert code == 2
     assert "excludes --environment-only" in out
+
+
+def test_a_backend_foreign_to_the_target_exits_2_with_no_device(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The config gate runs before the capability check, so a web backend on Android is a 2."""
+    _no_device(monkeypatch)
+    cfg = tmp_path / "bajutsu.config.yaml"
+    cfg.write_text(_ANDROID, encoding="utf-8")
+    scenario = tmp_path / "draft.yaml"
+    scenario.write_text("- name: draft\n  steps:\n    - tap: { id: ok }\n", encoding="utf-8")
+    r = runner.invoke(
+        app,
+        [
+            *("doctor", "--target", "demo", "--backend", "web", "--config", str(cfg)),
+            *("--scenario", str(scenario), "--capabilities-only"),
+        ],
+    )
+    assert r.exit_code == 2, r.stdout

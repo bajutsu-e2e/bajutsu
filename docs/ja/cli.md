@@ -326,9 +326,9 @@ bajutsu doctor --target <name> [--udid booted] [--backend ...] [--config ...] [-
 - `--capabilities-only`（`--scenario` と併用）は、この capability プリフライトの直後で止まる
   （[BE-0330](../../roadmaps/BE-0330-scenario-authoring-skill/BE-0330-scenario-authoring-skill-ja.md)）。
   端末を取得せず、env ゲートも通らない。シナリオが使う構文をバックエンドがすべて実行できれば終了 0、
-  できなければ終了 1 になる。端末の起動前に書いたシナリオは、このモードで判定する。環境だけを見るモードは
+  できなければ終了 1 になる。端末の起動前に書いたシナリオは、このモードで判定する。env ゲートは
   端末がないことで失敗するからである。config ゲートは先に実行するので、ターゲットの誤りは終了 2 になる。
-  このフラグにはシナリオのファイルが必要で、環境だけを見るモードとは併用できない
+  このフラグにはシナリオのファイルが必要で、`--environment-only` とは併用できない
 - `--worker-config` は [`run`](#run) と同じ worker 能力ファイルを受け付けます。`appium` のファイルを
   渡すと、グリッドの platform のターゲットに対する画面プローブはグリッドで動きます。
 - 端末の条件があるとき、`runs:` セクションに条件が作る実行を列挙します。条件とは、iOS の `kind`、`family`、

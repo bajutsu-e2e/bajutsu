@@ -49,6 +49,10 @@
 
 ## 詳細設計
 
+> **注記（2026-12-08）：** 4 つ目の検査は `doctor --scenario --capabilities-only` として実装しました。
+> `--environment-only` は起動済みの端末がないと終了 1 になるため、ソースコードだけから書いた
+> ドラフトは通過できません。
+
 ### 1. パッケージの構成が文法の唯一の正本を守る
 
 パッケージのソースは、本リポジトリの `bajutsu/scenario_author_skill/` に置きます。パッケージには、2 種類のファイルを持たせます。
@@ -128,7 +132,7 @@
 - [x] **手順書** — バックエンドの特定、バックエンドごとの識別子の見つけ方、ソースコード接地のドラフト
   作成、識別子不足の報告。
 - [x] **自己検証ループ** — `lint` → `audit` → `trace --explain` → `doctor --scenario
-  --environment-only` の手順書への組み込み。Fragile 時の書き直しルール付き。
+  --capabilities-only` の手順書への組み込み。Fragile 時の書き直しルール付き。
 - [x] **ドキュメント** — getting-started の小節、`cli.md`、`ai-boundary.md`。
 
 ログ：
