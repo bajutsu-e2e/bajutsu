@@ -84,8 +84,8 @@ The driver thus keeps a separate handshake record. It reads the CDP event
 names. Each value stays masked. The record stays outside `request` assertions and mock matching.
 No existing assertion changes meaning.
 
-The record has one limit. A socket that a Web Worker opens may not reach the page's events.
-The measurement checks this case. The docs state the result.
+The record has one limit. A socket that a Web Worker opens may not reach the CDP target that the
+record listens on. The measurement checks this case. The docs state the result.
 
 ### Prime directives
 
