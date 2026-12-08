@@ -1316,7 +1316,7 @@ or more actions fails validation (`scenario/models/steps.py` `_one_action`).
 | `tapPoint` | `tapPoint: { x: <frac>, y: <frac> }` | tap a normalized screen coordinate (0..1, top-left origin) instead of a selector — the bottom rung of the stability ladder, for a control the accessibility tree exposes as no addressable element (for example, a no-id tab-bar tab); `record`'s vision path emits it, and `run` replays it against the current screen size |
 | `doubleTap` | `doubleTap: <Selector>` | two quick taps on the resolved element |
 | `longPress` | `longPress: { sel: <Selector>, duration: <sec> }` | long press |
-| `type` | `type: { text: "...", into?: <Selector>, submit?: <bool> }` | with `into`, focuses first |
+| `type` | `type: { text: "...", into?: <Selector> }` | with `into`, focuses first |
 | `clear` | `clear: { into: <Selector> }` | focus the field and remove its entire current content; web context raises |
 | `delete` | `delete: { into: <Selector>, count: <int> }` | focus the field and delete `count` characters from the end (`count > 0`); web context raises |
 | `select` | `select: { into: <Selector>, mode?: "all" }` | focus the field and select its content (`mode` default `all`); the web context raises — the iOS (XCUITest) backend supports it natively, and codegen emits the native equivalent |
@@ -1386,7 +1386,7 @@ Modifiers (a `use` step takes `target` alone — see the table row above):
 
 ```yaml
 - type: { text: "a@b.com", into: { id: auth.email } }   # focus, then type
-- type: { text: "hello", submit: true }                 # submit appends a newline / confirm (uses current focus)
+- type: { text: "hello" }
 ```
 
 > Internally, when `into` is given, `_do_action` (`orchestrator/actions/`) `tap`s the target before
@@ -1964,6 +1964,29 @@ Timeout handling differs by kind ([run-loop](run-loop.md#waits-condition-waits-o
 `for`, `gone`, `screenChanged`, `request`, and `renderSettled`, a timeout fails the step.
 `settled` is a stabilization hint. Its timeout merely proceeds with the current screen.
 
+#### A repeating screen
+
+A blinking banner or a stepped pulse never stops changing, yet it is at rest. `settled` and
+`renderSettled` both accept such a screen
+([BE-0562](../roadmaps/BE-0562-cycle-aware-settle/BE-0562-cycle-aware-settle.md)).
+Each wait records the distinct states it observes. It returns once all of these hold:
+
+- the screen has shown at least two states
+- no new state has arrived for `window` seconds
+- the screen has moved back to an already seen state at least `minRecurrences` times since then
+
+A transition or a progress bar keeps producing new states, so neither passes this way. The values
+come from the target's [`cycleSettle`](configuration.md#cycle-settle) block, and a step cannot
+override them.
+
+A screen at rest is not a loaded screen. A spinner repeats its states, so both waits report a
+spinning screen as settled. To reach the content behind a spinner, wait for that content with
+`for`.
+
+Both waits judge from the states they observe, so the speed of the reads matters. `settled` reads
+element trees. When the reads are much faster than the blink, two unchanged polls end the wait
+first, as before.
+
 #### `renderSettled`
 
 `renderSettled` judges the pixels on screen rather than the element tree
@@ -1976,6 +1999,7 @@ and measures the changed area as a fraction of the screen. The wait has two phas
 | Onset | A first change reaches `onsetArea`. On iOS, a screen-transition report also counts. |
 | Onset, at the latest | `onsetTimeout` has run since the last step that acted on the screen. |
 | Quiet | No change of `quietArea` occurred for `quietWindow`, over `minSamples` comparisons. |
+| Quiet, on a repeating screen | The screen stopped producing new states ([above](#a-repeating-screen)). |
 
 An action with no visible effect is legitimate. A wait whose onset phase ends at the cap thus
 moves on to the quiet phase rather than failing.
@@ -1983,12 +2007,15 @@ moves on to the quiet phase rather than failing.
 A timeout fails the step and names the area that kept changing:
 
 ```text
-wait timeout: renderSettled (5s): 41% of the screen still changing in (0,88)–(402,760)
+wait timeout: renderSettled (5s): 41% of the screen still changing in (0,88)–(402,760); 9 states seen, last new state 0.8s ago, 1 of 2 recurrences
 ```
 
 The thresholds come from the target's [`renderSettle`](configuration.md#render-settle) block. A step
 cannot override them. The step's evidence includes `render-settle.json`, which records how phase 1
-ended.
+ended, what closed the wait (`quiet` or `cycle`), and the states, recurrences, and overflows seen.
+With `cycleSettle` enabled, a `settled` step also writes `settle.json` with the same counts, when
+comparing element trees ended in a repeating screen or in a timeout. A wait that switched to the
+screen-transition signal writes none.
 
 `renderSettled` needs the `renderGrid` capability. An iOS Simulator and an Android target have it.
 Any other backend fails in preflight. On Android the grid comes from the resident server. Preflight
@@ -3967,7 +3994,7 @@ components:
   search:
     params: [query]
     steps:
-      - type: { text: "${params.query}", into: { id: home.search }, submit: true }
+      - type: { text: "${params.query}", into: { id: home.search } }
 
 scenarios:
   - name: search returns dogs
@@ -4103,7 +4130,7 @@ A scenario with `data` (inline rows) or `dataFile` (a CSV path — the two are *
     - { q: dog, expect: "1 result" }
     - { q: cat, expect: "2 results" }
   steps:
-    - type: { text: "${row.q}", into: { id: search.field }, submit: true }
+    - type: { text: "${row.q}", into: { id: search.field } }
   expect:
     - label: { sel: { id: home.status }, equals: "${row.expect}" }
 ```

@@ -265,7 +265,7 @@ Action    ::=
   | { tapPoint:    { x: number, y: number } }   # normalized 0..1 (top-left origin); vision fallback for a control absent from the tree (e.g. a no-id tab-bar tab)
   | { doubleTap:   <PointSelector> }
   | { longPress:   { sel: <PointSelector>, duration: number } }
-  | { type:        { text: string, into?: <Selector>, submit?: boolean } }   # submit default false
+  | { type:        { text: string, into?: <Selector> } }
   | { clear:       { into: <Selector> } }                  # focus the field and remove its entire current content (web-context raises)
   | { delete:      { into: <Selector>, count: integer } }  # focus the field and delete count characters from the end (count > 0; web-context raises)
   | { select:      { into: <Selector>, mode?: "all" } }    # focus the field and select its content (mode default "all"; web-context raises; codegen emits the native XCUITest equivalent)
@@ -603,7 +603,6 @@ Omitted optional keys take the values below, so a minimal scenario is just `name
 | `Preconditions.subject.launch.env` | `{}` |
 | `systemAlert` entries | none (the guard is on but answers no prompt; an alert it meets is named on the blocked step's failure) |
 | `tipKit` entry | none (the target's entry, else off — a tip is sometimes the assertion; iOS only) |
-| `TypeText.submit` | `false` |
 | `Exists.negate` | `false` |
 | `MockResponse.status` | `200` |
 | `MockResponse.headers` | `{}` |
@@ -737,7 +736,7 @@ keys are mutually exclusive. Each derived scenario is renamed `"<name> [row N: c
     - { q: apple,  expect: "1 result" }
     - { q: banana, expect: "2 results" }
   steps:
-    - type: { text: "${row.q}", into: { id: home.search }, submit: true }
+    - type: { text: "${row.q}", into: { id: home.search } }
   expect:
     - label: { sel: { id: home.status }, equals: "${row.expect}" }
 ```

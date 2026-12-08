@@ -262,7 +262,7 @@ Action    ::=
   | { tapPoint:    { x: number, y: number } }   # 正規化座標 0..1（左上原点）。ツリーに現れない要素（ID なしアプリのタブバーのタブなど）への画像フォールバック
   | { doubleTap:   <PointSelector> }
   | { longPress:   { sel: <PointSelector>, duration: number } }
-  | { type:        { text: string, into?: <Selector>, submit?: boolean } }   # submit 既定 false
+  | { type:        { text: string, into?: <Selector> } }
   | { clear:       { into: <Selector> } }                  # フィールドをフォーカスして現在の内容をすべて削除（web コンテキストは非対応）
   | { delete:      { into: <Selector>, count: integer } }  # フィールドをフォーカスして末尾から count 文字削除（count > 0。web コンテキストは非対応）
   | { select:      { into: <Selector>, mode?: "all" } }    # フィールドをフォーカスして内容を選択（mode 既定 "all"。web コンテキストは非対応。codegen は XCUITest の同等コードを出力）
@@ -590,7 +590,6 @@ MockResponse ::= { status?: integer, headers?: map(string,string), body?: string
 | `Preconditions.subject.launch.env` | `{}` |
 | `systemAlert` エントリ | なし（ガードは ON ですが、どのプロンプトにも答えません。出会ったアラートはブロックされたステップの失敗理由に書き出します） |
 | `tipKit` エントリ | なし（ターゲットのエントリ、なければ OFF。tip 自体が検証対象になる場合があるためです。iOS のみ） |
-| `TypeText.submit` | `false` |
 | `Exists.negate` | `false` |
 | `MockResponse.status` | `200` |
 | `MockResponse.headers` | `{}` |
@@ -689,7 +688,7 @@ scenarios:
     - { q: apple,  expect: "1 result" }
     - { q: banana, expect: "2 results" }
   steps:
-    - type: { text: "${row.q}", into: { id: home.search }, submit: true }
+    - type: { text: "${row.q}", into: { id: home.search } }
   expect:
     - label: { sel: { id: home.status }, equals: "${row.expect}" }
 ```

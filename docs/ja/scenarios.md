@@ -998,7 +998,7 @@ Web ページには、`id` を付けられない要素があります。サー�
 | `tapPoint` | `tapPoint: { x: <frac>, y: <frac> }` | セレクタではなく正規化座標（0..1、左上原点）でタップします。アクセシビリティツリーが要素として公開しない操作対象（id のないタブバーのタブなど）に使う、安定性の梯子の最下段です。`record` の vision 経路がこれを出力し、`run` はそのときの画面サイズに合わせて再生します |
 | `doubleTap` | `doubleTap: <Selector>` | 解決した要素を 2 回素早くタップする |
 | `longPress` | `longPress: { sel: <Selector>, duration: <sec> }` | 長押し |
-| `type` | `type: { text: "...", into?: <Selector>, submit?: <bool> }` | `into` 指定時は先にフォーカスする |
+| `type` | `type: { text: "...", into?: <Selector> }` | `into` 指定時は先にフォーカスする |
 | `clear` | `clear: { into: <Selector> }` | フィールドをフォーカスして現在の内容をすべて削除する。web コンテキストは非対応 |
 | `delete` | `delete: { into: <Selector>, count: <int> }` | フィールドをフォーカスして末尾から `count` 文字削除する（`count > 0`）。web コンテキストは非対応 |
 | `select` | `select: { into: <Selector>, mode?: "all" }` | フィールドをフォーカスして内容を選択する（`mode` 既定 `all`）。web コンテキストは非対応。iOS（XCUITest）バックエンドはネイティブに対応し、codegen もネイティブの等価物を出力する |
@@ -1068,7 +1068,7 @@ Web ページには、`id` を付けられない要素があります。サー�
 
 ```yaml
 - type: { text: "a@b.com", into: { id: auth.email } }   # focus, then type
-- type: { text: "hello", submit: true }                 # submit appends a newline / confirm (uses current focus)
+- type: { text: "hello" }
 ```
 
 > 実装上は、`into` を指定すると内部で対象を `tap` してから `type_text` します（`orchestrator/actions/` の `_do_action`）。
@@ -3134,7 +3134,7 @@ components:
   search:
     params: [query]
     steps:
-      - type: { text: "${params.query}", into: { id: home.search }, submit: true }
+      - type: { text: "${params.query}", into: { id: home.search } }
 
 scenarios:
   - name: search returns dogs
@@ -3272,7 +3272,7 @@ report内で複数の折りたたみに分かれることがあります。そ�
     - { q: dog, expect: "1 result" }
     - { q: cat, expect: "2 results" }
   steps:
-    - type: { text: "${row.q}", into: { id: search.field }, submit: true }
+    - type: { text: "${row.q}", into: { id: search.field } }
   expect:
     - label: { sel: { id: home.status }, equals: "${row.expect}" }
 ```

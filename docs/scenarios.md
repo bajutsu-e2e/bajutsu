@@ -1316,7 +1316,7 @@ or more actions fails validation (`scenario/models/steps.py` `_one_action`).
 | `tapPoint` | `tapPoint: { x: <frac>, y: <frac> }` | tap a normalized screen coordinate (0..1, top-left origin) instead of a selector — the bottom rung of the stability ladder, for a control the accessibility tree exposes as no addressable element (for example, a no-id tab-bar tab); `record`'s vision path emits it, and `run` replays it against the current screen size |
 | `doubleTap` | `doubleTap: <Selector>` | two quick taps on the resolved element |
 | `longPress` | `longPress: { sel: <Selector>, duration: <sec> }` | long press |
-| `type` | `type: { text: "...", into?: <Selector>, submit?: <bool> }` | with `into`, focuses first |
+| `type` | `type: { text: "...", into?: <Selector> }` | with `into`, focuses first |
 | `clear` | `clear: { into: <Selector> }` | focus the field and remove its entire current content; web context raises |
 | `delete` | `delete: { into: <Selector>, count: <int> }` | focus the field and delete `count` characters from the end (`count > 0`); web context raises |
 | `select` | `select: { into: <Selector>, mode?: "all" }` | focus the field and select its content (`mode` default `all`); the web context raises — the iOS (XCUITest) backend supports it natively, and codegen emits the native equivalent |
@@ -1386,7 +1386,7 @@ Modifiers (a `use` step takes `target` alone — see the table row above):
 
 ```yaml
 - type: { text: "a@b.com", into: { id: auth.email } }   # focus, then type
-- type: { text: "hello", submit: true }                 # submit appends a newline / confirm (uses current focus)
+- type: { text: "hello" }
 ```
 
 > Internally, when `into` is given, `_do_action` (`orchestrator/actions/`) `tap`s the target before
@@ -3994,7 +3994,7 @@ components:
   search:
     params: [query]
     steps:
-      - type: { text: "${params.query}", into: { id: home.search }, submit: true }
+      - type: { text: "${params.query}", into: { id: home.search } }
 
 scenarios:
   - name: search returns dogs
@@ -4130,7 +4130,7 @@ A scenario with `data` (inline rows) or `dataFile` (a CSV path — the two are *
     - { q: dog, expect: "1 result" }
     - { q: cat, expect: "2 results" }
   steps:
-    - type: { text: "${row.q}", into: { id: search.field }, submit: true }
+    - type: { text: "${row.q}", into: { id: search.field } }
   expect:
     - label: { sel: { id: home.status }, equals: "${row.expect}" }
 ```
