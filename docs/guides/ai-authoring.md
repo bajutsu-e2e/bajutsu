@@ -85,6 +85,8 @@ The limits default to 50 screens and 200 actions. `--workers N` crawls in parall
 
 `triage` reads a finished run and names the cause of the first scenario that did not pass. It never edits anything unless you ask. With no run argument it takes the newest under `runs/`.
 
+✅ needs a model, ❌ needs none.
+
 | Mode | Command | Needs a model |
 |---|---|---|
 | Rule-based | `bajutsu triage runs/<id>` | ❌ |

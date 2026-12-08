@@ -8,6 +8,8 @@ Every `bajutsu` command with its arguments and options, generated from the comma
 
 Promote a run's captured screenshots to `visual` baselines.
 
+✅ required.
+
 | Argument | Type | Required |
 |---|---|---|
 | `RUN_DIR` | text |  |
@@ -22,6 +24,8 @@ Promote a run's captured screenshots to `visual` baselines.
 ## bajutsu audit
 
 Score a scenario's determinism — statically, by repeated execution, or over run history.
+
+✅ required.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -43,6 +47,8 @@ Score a scenario's determinism — statically, by repeated execution, or over ru
 
 Write a reproducible project bundle for a CI dispatch and print its sha256.
 
+✅ required.
+
 | Argument | Type | Required |
 |---|---|---|
 | `CONFIG` | path | ✅ |
@@ -55,6 +61,8 @@ Write a reproducible project bundle for a CI dispatch and print its sha256.
 ## bajutsu codegen
 
 Generate a native test from a scenario (no AI; structural mapping).
+
+✅ required.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -133,6 +141,8 @@ Check the environment is runnable, then score the app's current screen.
 
 Archive an existing run into a single `.zip` for sharing / CI / offline viewing.
 
+✅ required.
+
 | Argument | Type | Required |
 |---|---|---|
 | `RUN` | text | ✅ |
@@ -171,6 +181,8 @@ Report which scenario steps a source change is likely to affect (read-only, advi
 ## bajutsu lint
 
 Validate a scenario file without running it.
+
+✅ required.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -236,6 +248,8 @@ Open a manual shell against the running app: read the element tree, act on an id
 ## bajutsu report
 
 Re-render a finished run's report.html + junit.xml + ctrf.json from its stored data.
+
+✅ required.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -364,6 +378,8 @@ Aggregate a directory of runs into the whole-suite trend.
 
 Inspect a finished run as a text timeline (steps + network + appTrace).
 
+✅ required.
+
 | Argument | Type | Required |
 |---|---|---|
 | `RUN_DIR` | text |  |
@@ -378,6 +394,8 @@ Inspect a finished run as a text timeline (steps + network + appTrace).
 ## bajutsu triage
 
 Diagnose a failed run and suggest a minimal fix (advisory — never the pass/fail judge).
+
+✅ required.
 
 | Argument | Type | Required |
 |---|---|---|

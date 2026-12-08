@@ -8,6 +8,8 @@ Every key of a scenario file outside steps and assertions, generated from the mo
 
 One scenario.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `name` | string | ✅ |  |  |
@@ -36,6 +38,8 @@ One scenario.
 
 A handler for an interstitial screen that can appear at an unpredictable point.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `condition` | [Assertion](scenario-assertions.md#assertion) | ✅ |  |  |
@@ -45,6 +49,8 @@ A handler for an interstitial screen that can appear at an unpredictable point.
 ## SystemAlertInterrupt
 
 An operating-system prompt the reactive guard answers, by name.
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -57,6 +63,8 @@ An operating-system prompt the reactive guard answers, by name.
 
 Apple's TipKit popover: ``dismiss`` clears a blocking tip, ``leave`` keeps it.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `tipKit` | `"dismiss"` or `"leave"` | ✅ |  |  |
@@ -64,6 +72,8 @@ Apple's TipKit popover: ``dismiss`` clears a blocking tip, ``leave`` keeps it.
 ## Preconditions
 
 Per-test environment setup: the target's `subject` overridden, and the device state.
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -75,6 +85,8 @@ Per-test environment setup: the target's `subject` overridden, and the device st
 
 One `cleanup` entry: the teardown ``steps`` to run for one scenario outcome.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `on` | `"always"` or `"success"` or `"failure"` | ✅ |  |  |
@@ -84,6 +96,8 @@ One `cleanup` entry: the teardown ``steps`` to run for one scenario outcome.
 ## ScenarioHooks
 
 `hooks` of a scenario: the commands that run around that one scenario.
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -95,6 +109,8 @@ One `cleanup` entry: the teardown ``steps`` to run for one scenario outcome.
 
 A `capturePolicy` rule — capture the artifacts in `capture` when its `on` trigger fires.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `on` | [Trigger](#trigger) | ✅ |  |  |
@@ -105,6 +121,8 @@ A `capturePolicy` rule — capture the artifacts in `capture` when its `on` trig
 
 Per-scenario network settings.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `filter` | [NetworkFilter](#networkfilter) |  |  |  |
@@ -112,6 +130,8 @@ Per-scenario network settings.
 ## Redact
 
 Redaction config — element `labels`, network `headers`, and JSON `fields` to scrub from evidence.
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -127,6 +147,8 @@ Redaction config — element `labels`, network `headers`, and JSON `fields` to s
 
 `preconditions.subject`: the scenario's override of the target's launch and install fields.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `reinstall` | `"overwrite"` or `"clean"` or `"erase"` |  |  |  |
@@ -137,6 +159,8 @@ Redaction config — element `labels`, network `headers`, and JSON `fields` to s
 
 `preconditions.device`: device state keyed by destination.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `ios` | [PreconditionsIosDevice](#preconditionsiosdevice) |  |  |  |
@@ -145,6 +169,8 @@ Redaction config — element `labels`, network `headers`, and JSON `fields` to s
 ## HookCommand
 
 One entry of a `hooks.beforeRun` / `afterRun` / `beforeScenario` / `afterScenario` list.
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -164,6 +190,8 @@ One entry of a `hooks.beforeRun` / `afterRun` / `beforeScenario` / `afterScenari
 
 One entry of a `hooks.use` list: which component to apply, and how.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `hook` | string | ✅ |  |  |
@@ -174,6 +202,8 @@ One entry of a `hooks.use` list: which component to apply, and how.
 ## Trigger
 
 A `capturePolicy` trigger that fires its `CaptureRule` when a condition holds.
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -186,6 +216,8 @@ A `capturePolicy` trigger that fires its `CaptureRule` when a condition holds.
 
 Which observed requests to interleave into the report's Steps timeline.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `domains` | list of string |  |  |  |
@@ -193,6 +225,8 @@ Which observed requests to interleave into the report's Steps timeline.
 ## RedactPattern
 
 One user-defined masking rule: text matching `regex` is overwritten with `replace`.
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -204,6 +238,8 @@ One user-defined masking rule: text matching `regex` is overwritten with `replac
 
 `preconditions.subject.launch`: what the scenario adds to the target's launch.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `env` | map of string to string |  |  |  |
@@ -213,6 +249,8 @@ One user-defined masking rule: text matching `regex` is overwritten with `replac
 ## WebContext
 
 `subject.context`: cookies, a storage-state file, and request headers for the browser context.
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -224,6 +262,8 @@ One user-defined masking rule: text matching `regex` is overwritten with `replac
 
 `preconditions.device.ios`: the iOS device state a scenario applies over its target's.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `locale` | string |  |  |  |
@@ -233,6 +273,8 @@ One user-defined masking rule: text matching `regex` is overwritten with `replac
 
 `preconditions.device.android`: the Android device state a scenario applies over its target's.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `locale` | string |  |  |  |
@@ -241,6 +283,8 @@ One user-defined masking rule: text matching `regex` is overwritten with `replac
 ## WebCookie
 
 One cookie for Playwright's `add_cookies`; `domain` defaults to the host of `subject.url`.
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -256,6 +300,8 @@ One cookie for Playwright's `add_cookies`; `domain` defaults to the host of `sub
 ## WebHeaders
 
 `subject.context.headers`: request headers added to the requests of the scoped origins.
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|

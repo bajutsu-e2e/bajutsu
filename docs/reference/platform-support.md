@@ -59,6 +59,8 @@ A capture kind that no eligible backend can supply lands in `skipped_captures`. 
 
 The capability matrix lists what each backend can do. These differences affect how a scenario behaves.
 
+✅ supported, ❌ unsupported.
+
 | Topic | iOS (`xcuitest`) | Android (`adb`) |
 |---|---|---|
 | Element id | The accessibility identifier | The `resource-id` without its `<package>:id/` prefix. A Compose `testTag` has no prefix and passes through unchanged. |

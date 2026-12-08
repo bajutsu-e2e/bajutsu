@@ -8,6 +8,8 @@ Source: `bajutsu/cli/__init__.py`, `bajutsu/cli/_shared.py`. Also `bajutsu/cli/d
 
 ## Commands
 
+✅ calls an AI model, ❌ calls none.
+
 | Job | Command | Purpose | AI model |
 |---|---|---|---|
 | Run | [`run`](generated/cli.md#bajutsu-run) | Run scenarios deterministically and write the run tree | ❌ |
@@ -63,8 +65,7 @@ which actuators this machine may use. A target with no usable actuator exits 2.
 | 3 | `record` needs a human and none is available. |
 | 128 + n | `run` was cancelled by signal n (`SIGINT` 130, `SIGTERM` 143, `SIGHUP` 129). |
 
-Each command section lists the codes it adds. A cancelled `run` stops at the next safe point.
-It still writes its manifest and report.
+Each command section lists the codes it adds. A cancelled `run` stops at the next safe point and still writes its manifest and report.
 
 ## Environment variables and `.env`
 
@@ -240,8 +241,7 @@ A variable already set to a non-empty value in the real environment always wins.
 
 ### lint
 
-- Validates a scenario file offline.
-- `--config` also checks each step against the target's capabilities and preconditions.
+- Validates a scenario file offline. `--config` also checks each step against the target's capabilities and preconditions.
 - `--target` picks the target for a scenario that declares none. It needs `--config`.
 - Exits 1 on any finding or a missing file. Exits 2 when it cannot check the config.
 

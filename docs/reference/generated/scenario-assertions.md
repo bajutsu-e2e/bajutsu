@@ -8,6 +8,8 @@ Every assertion kind and its keys, generated from the models in `bajutsu/common/
 
 One machine check.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `exists` | [Exists](#exists) |  |  |  |
@@ -40,6 +42,8 @@ Type: map
 
 `value` / `label`: exactly one of equals / contains / matches.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `sel` | [ElementSelector](#elementselector) | ✅ |  |  |
@@ -51,6 +55,8 @@ Type: map
 
 `count`: exactly one of equals / atLeast / atMost.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `sel` | [ElementSelector](#elementselector) | ✅ |  |  |
@@ -61,6 +67,8 @@ Type: map
 ## ElementSelector
 
 A `Selector`, or a standalone `css`.
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -77,6 +85,8 @@ A `Selector`, or a standalone `css`.
 ## RequestMatch
 
 Network-traffic matcher, shared by the `request` assertion and `until: { request: ...
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -95,6 +105,8 @@ Network-traffic matcher, shared by the `request` assertion and `until: { request
 
 An analytics / telemetry event the app *sent*.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `method` | string |  |  |  |
@@ -110,6 +122,8 @@ An analytics / telemetry event the app *sent*.
 
 Validate a captured response body against a stored JSON Schema.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `request` | [RequestMatch](#requestmatch) | ✅ |  |  |
@@ -118,6 +132,8 @@ Validate a captured response body against a stored JSON Schema.
 ## VisualMatch
 
 Visual regression assertion — compare a screenshot to a baseline image.
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -134,6 +150,8 @@ Visual regression assertion — compare a screenshot to a baseline image.
 
 `clipboard`: verify what the app copied to the pasteboard — exactly one of equals / matches.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `equals` | string |  |  |  |
@@ -142,6 +160,8 @@ Visual regression assertion — compare a screenshot to a baseline image.
 ## VarMatch
 
 `var`: check a variable's text.
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -155,6 +175,8 @@ Visual regression assertion — compare a screenshot to a baseline image.
 ## StreamEventsMatch
 
 Checks over the list a `saveEvents` name holds; every check set must hold.
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -170,6 +192,8 @@ Checks over the list a `saveEvents` name holds; every check set must hold.
 
 `attribute`: exactly one of equals / contains / matches / `absent: true`, on attribute `name`.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `sel` | [ElementSelector](#elementselector) | ✅ |  |  |
@@ -183,6 +207,8 @@ Checks over the list a `saveEvents` name holds; every check set must hold.
 
 `golden`: compare the live element tree against a recorded golden file.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `path` | string | ✅ |  |  |
@@ -190,6 +216,8 @@ Checks over the list a `saveEvents` name holds; every check set must hold.
 ## Selector
 
 How to address an element.
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -206,6 +234,8 @@ How to address an element.
 
 A count comparison with no element selector — exactly one of equals / atLeast / atMost.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `equals` | integer |  |  |  |
@@ -215,6 +245,8 @@ A count comparison with no element selector — exactly one of equals / atLeast 
 ## ExcludeRegion
 
 A rectangular region to ignore during visual comparison (e.g.
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -227,6 +259,8 @@ A rectangular region to ignore during visual comparison (e.g.
 
 An element to ignore during visual comparison, addressed by selector.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `selector` | [ElementSelector](#elementselector) | ✅ |  |  |
@@ -234,6 +268,8 @@ An element to ignore during visual comparison, addressed by selector.
 ## VarJson
 
 `var.json`: one JSON path, with exactly one of equals / exists / notExists / matches.
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -246,6 +282,8 @@ An element to ignore during visual comparison, addressed by selector.
 ## Component
 
 A reusable, parameterized sequence of steps.
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|

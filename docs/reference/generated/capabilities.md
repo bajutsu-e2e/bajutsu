@@ -6,6 +6,8 @@ The capability tokens each backend declares and the launch settings each route a
 
 ## Capability tokens
 
+✅ declared, ❌ not declared.
+
 | Token | xcuitest | adb | playwright | fake |
 |---|---|---|---|---|
 | `appContext` | ✅ | ✅ | ❌ | ✅ |
@@ -68,19 +70,21 @@ The capability tokens each backend declares and the launch settings each route a
 
 ## Launch settings by route
 
+✅ supported, ❌ unsupported, ☑️ satisfied: the route already guarantees what the setting asks for.
+
 | Setting | ios-simulator | ios-managed-simulator | ios-device | ios-live | android-emulator | android-device | web |
 |---|---|---|---|---|---|---|---|
-| `erase` | supported | unsupported | unsupported | unsupported | supported | supported | satisfied |
-| `install` | supported | unsupported | unsupported | unsupported | supported | supported | unsupported |
-| `permissions.location` | supported | supported | unsupported | unsupported | supported | supported | unsupported |
-| `permissions.camera` | supported | supported | unsupported | unsupported | supported | supported | unsupported |
-| `permissions.microphone` | supported | supported | unsupported | unsupported | supported | supported | unsupported |
-| `permissions.contacts` | supported | supported | unsupported | unsupported | supported | supported | unsupported |
-| `permissions.photos` | supported | supported | unsupported | unsupported | supported | supported | unsupported |
-| `permissions.calendar` | supported | supported | unsupported | unsupported | supported | supported | unsupported |
-| `permissions.notifications` | unsupported | unsupported | unsupported | unsupported | supported | supported | unsupported |
-| `seedPhotos` | supported | unsupported | unsupported | unsupported | supported | supported | unsupported |
-| `locale` | supported | supported | supported | unsupported | supported | supported | unsupported |
-| `launchEnv` | supported | supported | supported | unsupported | supported | supported | unsupported |
-| `launchArgs` | supported | supported | supported | unsupported | unsupported | unsupported | unsupported |
-| `deeplink` | supported | supported | supported | unsupported | supported | supported | unsupported |
+| `erase` | ✅ | ❌ | ❌ | ❌ | ✅ | ✅ | ☑️ |
+| `install` | ✅ | ❌ | ❌ | ❌ | ✅ | ✅ | ❌ |
+| `permissions.location` | ✅ | ✅ | ❌ | ❌ | ✅ | ✅ | ❌ |
+| `permissions.camera` | ✅ | ✅ | ❌ | ❌ | ✅ | ✅ | ❌ |
+| `permissions.microphone` | ✅ | ✅ | ❌ | ❌ | ✅ | ✅ | ❌ |
+| `permissions.contacts` | ✅ | ✅ | ❌ | ❌ | ✅ | ✅ | ❌ |
+| `permissions.photos` | ✅ | ✅ | ❌ | ❌ | ✅ | ✅ | ❌ |
+| `permissions.calendar` | ✅ | ✅ | ❌ | ❌ | ✅ | ✅ | ❌ |
+| `permissions.notifications` | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | ❌ |
+| `seedPhotos` | ✅ | ❌ | ❌ | ❌ | ✅ | ✅ | ❌ |
+| `locale` | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ |
+| `launchEnv` | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ |
+| `launchArgs` | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
+| `deeplink` | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ |

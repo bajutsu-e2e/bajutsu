@@ -52,6 +52,8 @@ Line order in each file:
 
 Metadata is a table that opens with `| Field | Value |` and `|---|---|`. Fields keep this order:
 
+✅ required, ❌ optional.
+
 | Field | Required | Value |
 |---|---|---|
 | `Proposal` | ✅ | Link to the item's own file |

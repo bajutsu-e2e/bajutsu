@@ -66,6 +66,8 @@ _REPO_PATH_RE = re.compile(
     r"(?:bajutsu|scripts|tests|demos|docs|tools|deploy|roadmaps|scenarios"
     r"|BajutsuKit|BajutsuAndroid\w*|IdentifierTool|\.github|\.apm)/[\w./-]*"
 )
+_MARKS = "✅❌☑"
+_TABLE_ROW_RE = re.compile(r"^\s*\|")
 _NAV_ENTRY_RE = re.compile(r"([\w./-]+\.md)\s*$")
 
 
@@ -124,6 +126,29 @@ def check_shape(path: Path, text: str) -> list[Finding]:
         return findings
     if len(content) < 2 or content[1][1].lstrip().startswith(("#", "|", "-", "*", "`", ">", "<")):
         findings.append(Finding(path, content[0][0], "the title needs a summary paragraph"))
+    return findings
+
+
+def check_table_legends(path: Path, text: str) -> list[Finding]:
+    """A table that uses a mark (✅ ❌ ☑) has a legend naming that mark just above it."""
+    findings: list[Finding] = []
+    lines = prose_lines(text)
+    index = 0
+    while index < len(lines):
+        if not _TABLE_ROW_RE.match(lines[index][1]):
+            index += 1
+            continue
+        end = index
+        while end < len(lines) and _TABLE_ROW_RE.match(lines[end][1]):
+            end += 1
+        used = {mark for _, row in lines[index:end] for mark in _MARKS if mark in row}
+        above = " ".join(line for _, line in lines[max(0, index - 3) : index] if line.strip())
+        findings += [
+            Finding(path, lines[index][0], f"table uses {mark} without a legend above it")
+            for mark in sorted(used)
+            if mark not in above
+        ]
+        index = end
     return findings
 
 
@@ -222,6 +247,7 @@ def lint(root: Path) -> list[Finding]:
         findings += check_history(page, text)
         findings += check_shape(page, text)
         findings += check_source_line(root, page, text)
+        findings += check_table_legends(page, text)
         findings += check_paths(root, page, text)
         findings += check_links(root, page, text)
 

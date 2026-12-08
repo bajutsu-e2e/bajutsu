@@ -100,7 +100,12 @@ def render_model(name: str, schema: Schema, pages: Mapping[str, str], page: str)
         lines += [f"Type: {render_type(schema, pages, page)}", ""]
         return lines
     required = set(schema.get("required", ()))
-    lines += ["| Key | Type | Required | Default | Description |", "|---|---|---|---|---|"]
+    lines += [
+        "✅ required.",
+        "",
+        "| Key | Type | Required | Default | Description |",
+        "|---|---|---|---|---|",
+    ]
     for key, field in properties.items():
         cells = (
             f"`{key}`",
@@ -255,7 +260,7 @@ def _render_command(path: str, command: Any) -> list[str]:
     arguments = [p for p in command.params if p.param_type_name == "argument"]
     options = [p for p in command.params if p.param_type_name == "option" and not p.hidden]
     if arguments:
-        lines += ["| Argument | Type | Required |", "|---|---|---|"]
+        lines += ["✅ required.", "", "| Argument | Type | Required |", "|---|---|---|"]
         for param in arguments:
             required = "✅" if param.required else ""
             lines.append(f"| `{param.human_readable_name}` | {_type_cell(param)} | {required} |")
@@ -315,6 +320,9 @@ def _capability_tokens() -> list[str]:
     return sorted(named | permissions | set(base.PRESS_KEY_CAPABILITIES))
 
 
+_SETTING_MARKS = {"supported": "✅", "unsupported": "❌", "satisfied": "☑️"}
+
+
 def capability_files() -> dict[str, str]:
     """What each backend declares it can do, and which launch settings each route applies."""
     from bajutsu.common import backends
@@ -334,6 +342,8 @@ def capability_files() -> dict[str, str]:
         "",
         "## Capability tokens",
         "",
+        "✅ declared, ❌ not declared.",
+        "",
         "| Token | " + " | ".join(actuators) + " |",
         "|---|" + "---|" * len(actuators),
     ]
@@ -347,11 +357,13 @@ def capability_files() -> dict[str, str]:
         "",
         "## Launch settings by route",
         "",
+        "✅ supported, ❌ unsupported, ☑️ satisfied: the route already guarantees what the setting asks for.",
+        "",
         "| Setting | " + " | ".join(routes) + " |",
         "|---|" + "---|" * len(routes),
     ]
     for key in settings_support.SETTING_KEYS:
-        cells = (str(tables[route][key]) for route in routes)
+        cells = (_SETTING_MARKS[tables[route][key]] for route in routes)
         lines.append(f"| `{key}` | " + " | ".join(cells) + " |")
     return {"capabilities.md": "\n".join(lines).rstrip() + "\n"}
 

@@ -8,6 +8,8 @@ Every step action and its keys, generated from the models in `bajutsu/common/sce
 
 One action plus optional modifiers (capture / name / extract).
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `tap` | [PointSelector](#pointselector) |  |  |  |
@@ -80,6 +82,8 @@ One action plus optional modifiers (capture / name / extract).
 
 A tap / doubleTap / longPress selector: an `ElementSelector` whose `css` may bear a `timeout`.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `id` | string or list of string |  |  |  |
@@ -97,6 +101,8 @@ A tap / doubleTap / longPress selector: an `ElementSelector` whose `css` may bea
 
 `tapPoint` action — tap a screen location by normalized coordinates (0..1), not a selector.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `x` | number | ✅ |  |  |
@@ -106,6 +112,8 @@ A tap / doubleTap / longPress selector: an `ElementSelector` whose `css` may bea
 
 `longPress` action — press and hold a selector for `duration` seconds.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `sel` | [PointSelector](#pointselector) | ✅ |  |  |
@@ -114,6 +122,8 @@ A tap / doubleTap / longPress selector: an `ElementSelector` whose `css` may bea
 ## TypeText
 
 `type` action — enter text, optionally into a selector and optionally submitting after.
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -125,6 +135,8 @@ A tap / doubleTap / longPress selector: an `ElementSelector` whose `css` may bea
 
 `select` action — select a field's content before a consuming action (copy / type-over).
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `into` | [ElementSelector](scenario-assertions.md#elementselector) | ✅ |  |  |
@@ -134,6 +146,8 @@ A tap / doubleTap / longPress selector: an `ElementSelector` whose `css` may bea
 
 `clear` action — clear the field's entire current content.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `into` | [ElementSelector](scenario-assertions.md#elementselector) | ✅ |  |  |
@@ -141,6 +155,8 @@ A tap / doubleTap / longPress selector: an `ElementSelector` whose `css` may bea
 ## Delete
 
 `delete` action — remove `count` characters from the end of the field.
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -157,6 +173,8 @@ Type: map
 
 `paste` action — focus the field, then trigger the platform paste of the clipboard.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `into` | [ElementSelector](scenario-assertions.md#elementselector) | ✅ |  |  |
@@ -164,6 +182,8 @@ Type: map
 ## Press
 
 `press` action — send `key` `count` times to the focused element, tapping `into` first.
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -175,6 +195,8 @@ Type: map
 
 `selectOption` action — set a native `<select>` to the option with the given value.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `sel` | [ElementSelector](scenario-assertions.md#elementselector) | ✅ |  |  |
@@ -183,6 +205,8 @@ Type: map
 ## SelectPhotos
 
 `selectPhotos` action — pick one or more images from an open system photo picker grid.
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -193,6 +217,8 @@ Type: map
 
 `setPickerValue` action — move a picker wheel to the row whose value is `value`.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `sel` | [Selector](scenario-assertions.md#selector) | ✅ |  |  |
@@ -202,6 +228,8 @@ Type: map
 
 `chooseFiles` action — set the files of a web file input, without opening the OS dialog.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `into` | [ElementSelector](scenario-assertions.md#elementselector) | ✅ |  |  |
@@ -210,6 +238,8 @@ Type: map
 ## Swipe
 
 `swipe` action — by `direction` on an element (`on`), or between two points (`from`/`to`).
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -223,6 +253,8 @@ Type: map
 
 `drag` action — a real pointer drag of an element (`on`) in a `direction`.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `on` | [ElementSelector](scenario-assertions.md#elementselector) | ✅ |  |  |
@@ -232,6 +264,8 @@ Type: map
 ## Scroll
 
 `scroll` action — scroll a region until `to` is on-screen, or fail at a bound.
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -263,6 +297,8 @@ Type: string
 
 `setViewport` action — resize the page to `width` x `height` CSS pixels, then wait for it.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `width` | integer | ✅ |  |  |
@@ -273,6 +309,8 @@ Type: string
 
 Two-finger magnify.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `sel` | [ElementSelector](scenario-assertions.md#elementselector) | ✅ |  |  |
@@ -282,6 +320,8 @@ Two-finger magnify.
 
 Two-finger rotation.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `sel` | [ElementSelector](scenario-assertions.md#elementselector) | ✅ |  |  |
@@ -290,6 +330,8 @@ Two-finger rotation.
 ## Wait
 
 `wait` step — block until a selector appears (`for`) or a condition holds (`until`).
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -301,6 +343,8 @@ Two-finger rotation.
 
 `sleep` action — pause for `seconds`, the one sanctioned exception to "condition waits only".
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `seconds` | number | ✅ |  |  |
@@ -309,6 +353,8 @@ Two-finger rotation.
 ## Relaunch
 
 `relaunch` action — restart the app process, optionally overriding its launch env/args.
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -319,6 +365,8 @@ Two-finger rotation.
 
 Override the device's GPS location.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `lat` | number | ✅ |  |  |
@@ -328,6 +376,8 @@ Override the device's GPS location.
 
 Deliver a simulated push notification to the app under test.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `payload` | map | ✅ |  |  |
@@ -335,6 +385,8 @@ Deliver a simulated push notification to the app under test.
 ## Use
 
 Invoke a reusable component, substituting its declared params with `with`.
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -344,6 +396,8 @@ Invoke a reusable component, substituting its declared params with `with`.
 ## HttpRequest
 
 Issue an HTTP request (for test-data setup, webhook triggers, API calls).
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -369,6 +423,8 @@ Issue an HTTP request (for test-data setup, webhook triggers, API calls).
 
 Open a WebSocket, send `send` in order, and receive until a frame satisfies `until`.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `url` | string | ✅ |  |  |
@@ -383,6 +439,8 @@ Open a WebSocket, send `send` in order, and receive until a frame satisfies `unt
 
 `totp` — generate an RFC 6238 time-based one-time password into `${vars.*}`.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `secret` | string | ✅ |  |  |
@@ -394,6 +452,8 @@ Open a WebSocket, send `send` in order, and receive until a frame satisfies `unt
 
 `otp` — write the current code of a named TOTP generator into `${vars.*}`.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `from` | string | ✅ |  |  |
@@ -403,6 +463,8 @@ Open a WebSocket, send `send` in order, and receive until a frame satisfies `unt
 ## Generate
 
 `generate` — compute a random or current-datetime value into `${vars.*}`.
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -414,6 +476,8 @@ Open a WebSocket, send `send` in order, and receive until a frame satisfies `unt
 
 `eval` — run a list of operations over a string and store the result in `${vars.*}`.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `from` | string | ✅ |  |  |
@@ -424,6 +488,8 @@ Open a WebSocket, send `send` in order, and receive until a frame satisfies `unt
 
 `parseJson` — read JSON text and copy the values at the given paths into `${vars.*}`.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `from` | string | ✅ |  |  |
@@ -432,6 +498,8 @@ Open a WebSocket, send `send` in order, and receive until a frame satisfies `unt
 ## Email
 
 `email` — poll a mailbox until a matching message arrives, extract a value into `${vars.*}`.
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -455,6 +523,8 @@ Type: map
 
 Seed the device clipboard with text, for paste flows.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `text` | string | ✅ |  |  |
@@ -462,6 +532,8 @@ Seed the device clipboard with text, for paste flows.
 ## Mock
 
 A deterministic network stub.
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -484,6 +556,8 @@ Type: map
 
 Install the build of the device-group member `from` onto the device the step runs against.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `from` | string | ✅ |  |  |
@@ -493,6 +567,8 @@ Install the build of the device-group member `from` onto the device the step run
 
 From this step on, a step, `interrupts` entry, or `expect` entry omitting `target` runs on `target`.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `target` | string | ✅ |  |  |
@@ -500,6 +576,8 @@ From this step on, a step, `interrupts` entry, or `expect` entry omitting `targe
 ## OverrideStatusBar
 
 Override the Simulator's status bar for deterministic screenshots.
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -519,6 +597,8 @@ Type: map
 
 `handleSystemAlert` action — tap a button on an iOS SpringBoard permission prompt.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `sel` | [Selector](scenario-assertions.md#selector) |  |  |  |
@@ -530,6 +610,8 @@ Type: map
 
 Enter the web context: resolve a native WebView host, then run inner steps against its DOM.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `within` | [Selector](scenario-assertions.md#selector) | ✅ |  |  |
@@ -538,6 +620,8 @@ Enter the web context: resolve a native WebView host, then run inner steps again
 ## App
 
 Activate an app and run inner steps against its own UI (iOS XCUITest and Android adb).
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -548,6 +632,8 @@ Activate an app and run inner steps against its own UI (iOS XCUITest and Android
 
 `manual` action — a human-takeover marker recorded during `record`.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `label` | string | ✅ |  |  |
@@ -556,6 +642,8 @@ Activate an app and run inner steps against its own UI (iOS XCUITest and Android
 ## If
 
 Conditional execution.
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -567,6 +655,8 @@ Conditional execution.
 
 Iterate over elements matching a selector.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `sel` | [ElementSelector](scenario-assertions.md#elementselector) | ✅ |  |  |
@@ -576,6 +666,8 @@ Iterate over elements matching a selector.
 ## While
 
 Repeat ``steps`` while ``condition`` holds, at most ``maxIterations`` times.
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -587,6 +679,8 @@ Repeat ``steps`` while ``condition`` holds, at most ``maxIterations`` times.
 
 A named run of steps, expanded in place before `run`.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `name` | string | ✅ |  |  |
@@ -595,6 +689,8 @@ A named run of steps, expanded in place before `run`.
 ## Parallel
 
 `http` steps released together; the step waits until every one has finished.
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -605,6 +701,8 @@ A named run of steps, expanded in place before `run`.
 
 Capture a UI element's property into a runtime variable (``vars.*``).
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `sel` | [ElementSelector](scenario-assertions.md#elementselector) | ✅ |  |  |
@@ -613,6 +711,8 @@ Capture a UI element's property into a runtime variable (``vars.*``).
 ## HookWhen
 
 `when`: where and for which scenarios a hook entry or block runs.
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -627,6 +727,8 @@ Capture a UI element's property into a runtime variable (``vars.*``).
 
 `until: { gone: <ElementSelector> }` — wait until a selector no longer matches any element.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `gone` | [ElementSelector](scenario-assertions.md#elementselector) | ✅ |  |  |
@@ -635,6 +737,8 @@ Capture a UI element's property into a runtime variable (``vars.*``).
 
 `until: { request: <RequestMatch> }` — wait until a matching network exchange has been observed.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `request` | [RequestMatch](scenario-assertions.md#requestmatch) | ✅ |  |  |
@@ -642,6 +746,8 @@ Capture a UI element's property into a runtime variable (``vars.*``).
 ## MultipartPart
 
 One part of an `http` step's `multipart` body: a text `value` or a fixture `file`.
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -655,6 +761,8 @@ One part of an `http` step's `multipart` body: a text `value` or a fixture `file
 
 A body condition: `bodyMatches` (a regular expression) or `json` (a path and one operator).
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `bodyMatches` | string |  |  |  |
@@ -663,6 +771,8 @@ A body condition: `bodyMatches` (a regular expression) or `json` (a path and one
 ## HttpStream
 
 Read the response as a stream of events instead of one body.
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -677,6 +787,8 @@ Read the response as a stream of events instead of one body.
 
 Store the `data` of one matching event in ``vars.<var>``; ``which`` picks first or last.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `event` | string | ✅ |  |  |
@@ -686,6 +798,8 @@ Store the `data` of one matching event in ``vars.<var>``; ``which`` picks first 
 ## WebsocketSend
 
 One frame to send: `text`, `json` (compact text), or `file` (a binary frame).
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -697,6 +811,8 @@ One frame to send: `text`, `json` (compact text), or `file` (a binary frame).
 
 The condition that ends the wait: `json` (every condition holds) or `text`.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `json` | list of [WebsocketJsonCondition](#websocketjsoncondition) |  |  |  |
@@ -706,6 +822,8 @@ The condition that ends the wait: `json` (every condition holds) or `text`.
 
 `into: { var: <name> }` — the `${vars.<name>}` slot a step writes its produced value to.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `var` | string | ✅ |  |  |
@@ -713,6 +831,8 @@ The condition that ends the wait: `json` (every condition holds) or `text`.
 ## RandomValue
 
 `generate: { random: … }` — exactly one generator kind.
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -724,6 +844,8 @@ The condition that ends the wait: `json` (every condition holds) or `text`.
 ## DatetimeValue
 
 `generate: { datetime: … }` — the current time as text, optionally shifted and zoned.
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -738,6 +860,8 @@ The condition that ends the wait: `json` (every condition holds) or `text`.
 
 `into` of an `eval` step: one `${vars.*}` slot, or one slot per list element.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `var` | string |  |  |  |
@@ -747,6 +871,8 @@ The condition that ends the wait: `json` (every condition holds) or `text`.
 
 One `parseJson.extract` entry: the value at `path`, stored as `vars.<var>`.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `var` | string | ✅ |  |  |
@@ -755,6 +881,8 @@ One `parseJson.extract` entry: the value at `path`, stored as `vars.<var>`.
 ## EmailMatch
 
 Which message `email` waits for: recipient and/or subject, AND-ed.
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -766,6 +894,8 @@ Which message `email` waits for: recipient and/or subject, AND-ed.
 
 Pull a value from the matched message body into `${vars.<var>}` via a regex.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `var` | string | ✅ |  |  |
@@ -774,6 +904,8 @@ Pull a value from the matched message body into `${vars.<var>}` via a regex.
 ## MockResponse
 
 The canned response a mock returns (defaults to an empty 200).
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -786,6 +918,8 @@ The canned response a mock returns (defaults to an empty 200).
 
 `json`: the value at `path` satisfies exactly one of `equals`, `in`, `matches`.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `path` | string | ✅ |  |  |
@@ -797,6 +931,8 @@ The canned response a mock returns (defaults to an empty 200).
 
 The event that ends the read: by its name, its whole `data`, or both (both must match).
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `event` | string |  |  |  |
@@ -805,6 +941,8 @@ The event that ends the read: by its name, its whole `data`, or both (both must 
 ## WebsocketJsonCondition
 
 One `until.json` condition: the value at `path` equals `equals` or is one of `in`.
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -816,6 +954,8 @@ One `until.json` condition: the value at `path` equals `equals` or is one of `in
 
 `until.text`: the frame holds `contains`, or matches the regular expression `matches`.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `contains` | string |  |  |  |
@@ -824,6 +964,8 @@ One `until.json` condition: the value at `path` equals `equals` or is one of `in
 ## RandomString
 
 `random: { string: … }` — `length` characters drawn from `charset`.
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -834,6 +976,8 @@ One `until.json` condition: the value at `path` equals `equals` or is one of `in
 
 `random: { int: … }` — an integer in the inclusive range `[min, max]`.
 
+✅ required.
+
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `min` | integer | ✅ |  |  |
@@ -842,6 +986,8 @@ One `until.json` condition: the value at `path` equals `equals` or is one of `in
 ## RandomFloat
 
 `random: { float: … }` — a number in `[min, max]`, rounded to `precision` decimal places.
+
+✅ required.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|

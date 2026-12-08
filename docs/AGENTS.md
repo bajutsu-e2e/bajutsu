@@ -56,7 +56,8 @@ instead. `make lint-docs` enforces every rule marked **(gate)**.
 - **Examples are minimal and real.** Take an example from `demos/` or `tests/`, and cut it to the
   lines that show the construct.
 - **Yes and no cells use emoji.** A table cell that answers yes or no holds ✅ or ❌ with an optional
-  note after it, such as "❌ no keychain". Never repeat the words yes and no down a column.
+  note after it, such as "❌ no keychain". Never repeat the words yes and no down a column. Put a legend line just above every table that
+  uses a mark, such as "✅ required, ❌ optional." **(gate)**
 - **Acronyms.** Write a well-known acronym bare (API, HTTP, GPS, CLI). Expand any other acronym on
   first use in the file. `ignore_acronyms` in `tools/textlint/.textlintrc.json` lists the bare ones.
 - **English only.** Use plain terms, and link the first use of a term to

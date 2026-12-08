@@ -30,6 +30,8 @@ For one scenario in a run, the phases go in this order.
 Run-wide `beforeRun` and `afterRun` commands wrap all scenarios. The keys of a config's `hooks` are in
 [config-hooks.md](../config-hooks.md).
 
+✅ shares variables, ❌ does not.
+
 | Phase | Shares variables | Step numbering | Report |
 |---|---|---|---|
 | `setup` | ✅ | From 0 | Its own block. |

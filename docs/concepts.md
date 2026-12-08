@@ -36,6 +36,8 @@ A scenario never names a platform or a backend. Per-app differences live in the 
 
 The commands below alone reach a model. Every other command, including `run`, never calls a model.
 
+✅ calls a model, ❌ calls none.
+
 | Command or feature | Calls a model | Needs configured |
 |---|---|---|
 | `record` | ✅ authoring agent, plus the system-alert guard unless `--no-system-alert-handling` | A provider credential |

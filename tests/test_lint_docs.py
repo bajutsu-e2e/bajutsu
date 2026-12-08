@@ -145,3 +145,11 @@ def test_a_dead_link_in_other_markdown_is_reported(tmp_path: Path) -> None:
 def test_link_syntax_inside_a_code_span_is_not_a_link(tmp_path: Path) -> None:
     page = _PAGE + "\nWrite `[text](../missing.md)` to link.\n"
     assert ld.lint(_repo(tmp_path, {"index.md": page})) == []
+
+
+def test_a_table_with_marks_needs_a_legend_above_it(tmp_path: Path) -> None:
+    table = "| A | B |\n|---|---|\n| x | ✅ |\n| y | ❌ |\n"
+    bare = _repo(tmp_path / "bare", {"index.md": _PAGE + "\n" + table})
+    assert sum("without a legend" in m for m in _messages(bare)) == 2
+    legend = _PAGE + "\n✅ yes, ❌ no.\n\n" + table
+    assert ld.lint(_repo(tmp_path / "legend", {"index.md": legend})) == []
