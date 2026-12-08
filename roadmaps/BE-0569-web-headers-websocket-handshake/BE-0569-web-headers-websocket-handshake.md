@@ -85,7 +85,8 @@ On 2026-12-08, Playwright 1.60 drove headless Chromium, release 158 of Chrome fo
 local server logged the headers of every handshake. Its addresses were the scoped origin ("in"), a
 second origin ("out"), and a scoped `wss` address. A page opened each
 socket from its main frame and from a dedicated Web Worker. Each cell tells whether the server saw
-the header.
+the header. A cell reading `Leak` marks a header that arrived outside the scope. A cell reading
+`Removed` marks a method that Chromium no longer offers.
 
 | Candidate | Page, in | Page, out | `wss`, in | Worker, in | Worker, out |
 |---|---|---|---|---|---|
@@ -105,8 +106,9 @@ No candidate qualifies, for these reasons:
 - **Playwright's routing.** The page opens the real connection itself. The call that connects
   it, `connect_to_server`, takes no headers. The route never saw the two Worker sockets.
 - **The relay.** The page got a mock socket, and Python opened the real connection with the header.
-  The scope held for the page's sockets. The handshake lost the browser's `Origin`, cookies, and
-  user agent. The Worker sockets stayed unrouted. This shape is the runner's `websocket` step (see
+  The scope held for the page's sockets. The Worker sockets stayed unrouted, and an in-scope
+  handshake thus carried no header. That gap alone fails the gate. The handshake also lost the
+  browser's `Origin`, cookies, and user agent. This shape is the runner's `websocket` step (see
   Alternatives considered) placed behind the route.
 
 The three extra cases add no candidate. The browser's WebSocket standard fails a handshake
