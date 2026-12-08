@@ -187,8 +187,8 @@ prime directive の保持：
 - [BE-0046 — OTP・メールの側方チャネルステップ](../BE-0046-otp-email-steps/BE-0046-otp-email-steps-ja.md)：
   `email` ステップの `bodyMatches` 正規表現による抽出です。この項目の*検討した代替案*が
   `extractBody` と比較する前例です。
-- [`docs/ja/scenarios.md`](../../docs/ja/scenarios.md)、
-  [`docs/ja/dsl-grammar.md`](../../docs/ja/dsl-grammar.md)、
+- [`docs/ja/scenarios.md`](../../docs/reference/scenario/README.md)、
+  [`docs/ja/dsl-grammar.md`](../../docs/reference/scenario/README.md)、
   `bajutsu/common/scenario/models/actions/http_request.py`、
   `bajutsu/common/orchestrator/actions/handlers/http.py`、
   `bajutsu/common/assertions/evaluate/_functions.py`（この項目が再利用する既存の文字列化ヘルパー

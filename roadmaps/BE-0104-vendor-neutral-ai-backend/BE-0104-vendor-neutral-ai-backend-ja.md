@@ -226,7 +226,7 @@ Claude を使わない経路のゼロ設定保証と整合します）。プロ�
 `bajutsu/claude_triage.py` · `bajutsu/alerts.py` · `bajutsu/claude_enrich_agent.py` ·
 `bajutsu/crawl_guide.py` · `bajutsu/crawl_tabs.py`（今日 Anthropic Messages API を話している経路）、
 `bajutsu/config.py`（`AiSettings` / `Effective.ai`。設定のサーフェス）、`bajutsu/redaction.py`
-（中立シームが一律に強制することになる保証）、[DESIGN.md](../../DESIGN.md)（本項目が AI 側で映し取る
+（中立シームが一律に強制することになる保証）、[DESIGN.md](../../docs/concepts.md)（本項目が AI 側で映し取る
 バックエンド非依存の Driver 思想）、[BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty-ja.md)
 （強制されるプロバイダ非依存かつリダクション済みの AI 経路）、[BE-0053](../BE-0053-bedrock-ai-provider/BE-0053-bedrock-ai-provider-ja.md)
 （最初の差し替え可能なプロバイダである Bedrock。ここでは Anthropic アダプタに包含されます）、

@@ -16,7 +16,7 @@
 
 ## はじめに
 
-Bajutsu のシナリオは、2つ以上の[ターゲット](../../docs/ja/glossary.md#target-app-device)を宣言し、
+Bajutsu のシナリオは、2つ以上の[ターゲット](../../docs/reference/glossary.md)を宣言し、
 ステップをターゲットのあいだで交互に実行できます
 （[BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md)）。
 ただし、そうしたシナリオでは現在ステップを再利用できません。ローダーは、再利用可能なコンポーネントを
@@ -93,7 +93,7 @@ Command Line Interface（CLI）には変更が要りません。
 - 経路を正しく指定して `use:` や `group:` を呼ぶ2ターゲットのシナリオが、問題なく読み込めます。
   `use: is not yet supported when the scenario declares 2 targets` で失敗しなくなります。ターゲットの
   欠落や衝突は引き続き失敗しますが、構文そのものを理由に拒否されることはなくなります。
-- [`docs/ja/scenarios.md`](../../docs/ja/scenarios.md) の制限事項の節と `group:` の段落のどちらも、
+- [`docs/ja/scenarios.md`](../../docs/reference/scenario/README.md) の制限事項の節と `group:` の段落のどちらも、
   マルチターゲットのシナリオで拒否される構文として `use:` と `group:` を挙げなくなります。
 
 ## 詳細設計
@@ -284,12 +284,12 @@ use: web-login > step 'submit': target 'showcase-swiftui' conflicts with the cal
 
 ### ドキュメント
 
-- [`docs/ja/scenarios.md`](../../docs/ja/scenarios.md) と英語版の
-  [`docs/scenarios.md`](../../docs/scenarios.md)：
+- [`docs/ja/scenarios.md`](../../docs/reference/scenario/README.md) と英語版の
+  [`docs/scenarios.md`](../../docs/reference/scenario/README.md)：
   - ステップ一覧の `use` の行で `target` を許可します。
   - 制限事項の節と `group:` の段落から拒否の記述を外します。
   - 再利用の節に、上の表の各行に対応する2ターゲットの例を足します。
-- [`docs/architecture.md`](../../docs/architecture.md) と `DESIGN.md` のうち、コンポーネントの展開や
+- [`docs/architecture.md`](../../docs/internals/architecture.md) と `DESIGN.md` のうち、コンポーネントの展開や
   ターゲットの規則を説明している箇所。
 - showcase のシナリオ `cross_platform_app_web.yaml` で、Web サインインをコンポーネント経由で
   呼び出します。

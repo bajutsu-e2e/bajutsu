@@ -28,7 +28,7 @@
 
 record の詰まりのすべてが値の欠落とは限りません。AI が実行できない操作もあります。CAPTCHA を解く、
 生体認証のプロンプトを通す、あるいはエージェントの提案が繰り返しターゲットの解決に失敗するジェスチャ
-を行う、などです（[`bajutsu/record.py`](../../bajutsu/record.py) の
+を行う、などです（[`bajutsu/record.py`](../../bajutsu/record) の
 `could not resolve that target on the live screen; stopping`）。現状の `record` はそこで停止し、著者は記録を諦めます。
 
 対処の骨子は値のケースと同じ精神です。一時停止し、人が操作し、再開する、という流れです。ただし難所は
@@ -141,4 +141,4 @@ record の詰まりのすべてが値の欠落とは限りません。AI が実�
 [BE-0035 — デバイス制御ステップ](../BE-0035-device-control-primitives/BE-0035-device-control-primitives-ja.md)、
 [BE-0052 — デバイス状態プリミティブ: タイムゾーン・クリップボード・シェイク](../BE-0052-device-state-timezone-clipboard-shake/BE-0052-device-state-timezone-clipboard-shake-ja.md)、
 [BE-0012 — 操作キャプチャ record](../BE-0012-action-capture-record/BE-0012-action-capture-record-ja.md)。
-[`bajutsu/record.py`](../../bajutsu/record.py)。
+[`bajutsu/record.py`](../../bajutsu/record)。

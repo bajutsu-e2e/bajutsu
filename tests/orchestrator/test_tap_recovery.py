@@ -273,7 +273,7 @@ def test_focus_tap_also_recovers_through_the_same_wrapper(
 ) -> None:
     # `_do_type` / `_do_clear` / `_do_delete` / `_do_select` all route their focus-tap through
     # `_tap_with_recovery` too — the same wrapper `_do_tap` / `_do_double_tap` / `_do_long_press`
-    # use above, not four more copies of the bare `driver.tap(sel)` call. `docs/selectors.md`
+    # use above, not four more copies of the bare `driver.tap(sel)` call. `docs/internals/selector-resolution.md`
     # promises the check and the recovery for these focus-taps explicitly, so a regression here
     # (reverting any of the four to a bare `driver.tap(sel)`) would silently drop advertised
     # behavior without `make check` ever noticing.

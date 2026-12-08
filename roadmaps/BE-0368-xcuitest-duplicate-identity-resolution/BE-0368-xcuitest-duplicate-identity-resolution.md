@@ -155,7 +155,7 @@ distance separating two controls that genuinely stand at two places on screen. I
 loud-failure branch nothing.
 
 **Key on the same fields the host does.** `_collapse_identical_duplicates` in
-[`bajutsu/drivers/base.py`](../../bajutsu/drivers/base.py) already collapses this artifact in an
+[`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base) already collapses this artifact in an
 `/elements` reply. It keys on identifier, label, traits, value, and frame.
 
 This item's rule is the runner-side twin. It is reached when a *recorded* handle is re-resolved at
@@ -322,7 +322,7 @@ Log:
 - [BE-0287 — XCUITest runner-channel resilience under multi-touch actuation](../BE-0287-xcuitest-runner-multitouch-resilience/BE-0287-xcuitest-runner-multitouch-resilience.md):
   excluded frame from `attributesMatch` (Unit 5). That is a recorded-against-live comparison, which
   this item's candidate-against-candidate comparison does not contradict.
-- [`bajutsu/drivers/base.py`](../../bajutsu/drivers/base.py): `_collapse_identical_duplicates`, the
+- [`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base): `_collapse_identical_duplicates`, the
   host-side twin of this item's rule. It keys on the same fields over an `/elements` reply.
 - [BE-0312 — Derive XCUITest actuation handles from element identity so an unchanged screen keeps its handles valid](../BE-0312-xcuitest-content-addressed-snapshot-handle/BE-0312-xcuitest-content-addressed-snapshot-handle.md):
   the handle design this item leaves unchanged. Both members of a duplicate pair keep their own

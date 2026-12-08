@@ -208,4 +208,4 @@ Log:
   whose v1 shortcut this shape descends from) and
   [BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md) (the XCUITest environment on the
   device-style base)
-- [docs/architecture.md](../../docs/architecture.md) (kept in step with the seam per BE-0113)
+- [docs/architecture.md](../../docs/internals/architecture.md) (kept in step with the seam per BE-0113)

@@ -79,5 +79,5 @@ serve のパネル（`bajutsu/serve/operations/doctor.py:86-100`）にはどち�
 
 ## 参考
 
-- [`bajutsu/cli/commands/doctor.py`](../../bajutsu/cli/commands/doctor.py) · [`bajutsu/serve/operations/doctor.py`](../../bajutsu/serve/operations/doctor.py) · [`bajutsu/doctor.py`](../../bajutsu/doctor.py)
+- [`bajutsu/cli/commands/doctor.py`](../../bajutsu/cli/commands/doctor.py) · [`bajutsu/serve/operations/doctor.py`](../../bajutsu/serve/operations/doctor.py) · [`bajutsu/doctor.py`](../../bajutsu/common/doctor)
 - [BE-0148](../BE-0148-serve-doctor/BE-0148-serve-doctor-ja.md)：本項目が統合するプローブ複製を持つ serve の doctor パネル

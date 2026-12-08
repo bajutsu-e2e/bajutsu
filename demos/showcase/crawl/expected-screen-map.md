@@ -1,5 +1,3 @@
-**English** · [日本語](expected-screen-map.ja.md)
-
 # Showcase crawl — the screen map it should produce
 
 > `crawl` ([BE-0038](../../../roadmaps/BE-0038-autonomous-crawl-exploration/BE-0038-autonomous-crawl-exploration.md))

@@ -1,6 +1,6 @@
 """Tests for the bundled scenario-authoring skill and `bajutsu skill install` (BE-0330).
 
-The bundle keeps verbatim copies of five docs pages so an installed skill reads the grammar with no
+The bundle keeps verbatim copies of the docs pages it reads so an installed skill reads the grammar with no
 network and no repository. Those copies are a mirror, not a fork: `docs/` stays the one source of
 truth, so a copy that drifts from its page fails here and, through `make check`, blocks the change.
 """
@@ -17,17 +17,31 @@ from bajutsu.cli import app
 from bajutsu.cli.commands.skill import BUNDLE, MARKER, install_bundle, protected_reason
 
 ROOT = Path(__file__).resolve().parent.parent
-REFERENCES = ("scenarios.md", "dsl-grammar.md", "configuration.md", "selectors.md", "glossary.md")
+# bundle name -> the docs page it mirrors
+REFERENCES = {
+    "config.md": "reference/config.md",
+    "onboarding.md": "start/onboard-your-app.md",
+    "scenario.md": "reference/scenario/README.md",
+    "selectors.md": "reference/scenario/selectors.md",
+    "steps-input.md": "reference/scenario/steps-input.md",
+    "steps-app-device.md": "reference/scenario/steps-app-device.md",
+    "steps-data.md": "reference/scenario/steps-data.md",
+    "control-flow.md": "reference/scenario/control-flow.md",
+    "waits.md": "reference/scenario/waits.md",
+    "assertions.md": "reference/scenario/assertions.md",
+    "glossary.md": "reference/glossary.md",
+}
 
 runner = CliRunner()
 
 
 @pytest.mark.parametrize("name", REFERENCES)
 def test_each_reference_is_a_byte_for_byte_copy_of_its_docs_page(name: str) -> None:
+    page = REFERENCES[name]
     copy = (BUNDLE / "references" / name).read_bytes()
-    assert copy == (ROOT / "docs" / name).read_bytes(), (
-        f"bajutsu/scenario_author_skill/references/{name} drifted from docs/{name}; "
-        f"re-copy it: cp docs/{name} bajutsu/scenario_author_skill/references/{name}"
+    assert copy == (ROOT / "docs" / page).read_bytes(), (
+        f"bajutsu/scenario_author_skill/references/{name} drifted from docs/{page}; "
+        f"re-copy it: cp docs/{page} bajutsu/scenario_author_skill/references/{name}"
     )
 
 

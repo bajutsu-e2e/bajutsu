@@ -18,7 +18,7 @@
 
 テスト対象アプリへの変更を受け取り、その変更が影響を与えそうなシナリオのステップを報告します。開発者は、リスクのあるステップだけを見直して修正できます。継続的インテグレーション（CI）のパイプラインは、影響を受けるステップを先に実行できます。
 
-報告は決定論的に導きます。突き合わせるのは、2 つの[安定した id](../../docs/ja/glossary.md#シナリオのオーサリング)の集合です。各シナリオのステップが参照する id と、変更が触れた id です。大規模言語モデル（LLM）は経路に置かず、報告はいずれの run の合否判定にも影響しません。
+報告は決定論的に導きます。突き合わせるのは、2 つの[安定した id](../../docs/reference/glossary.md)の集合です。各シナリオのステップが参照する id と、変更が触れた id です。大規模言語モデル（LLM）は経路に置かず、報告はいずれの run の合否判定にも影響しません。
 
 変更は `git` の diff から直接読み取ります。開発者は、変更内容を手で列挙する代わりに、コミット範囲を指定します。この報告は、新しい `bajutsu impact` コマンドが提供します。
 
@@ -83,7 +83,7 @@ Bajutsu は、この答えの素材をすでに持っています。静的シナ
 - [x] 逆インデックス — BE-0050 の静的シナリオ解析を `id / 画面 / エンドポイント → [(シナリオ, ステップ)]` へ反転する（`bajutsu/analysis/impact.py` の `reverse_index`。共有した `audit.step_matchable_ids` / `coverage.step_requests` のステップごとの走査を再利用）。
 - [x] 変更抽出 — `git` diff の変更行を、参照される安定 id で走査し、触れた集合と帰属不能変更の信号を生成する（`parse_diff` + `impact`。どの参照リテラルにも一致しない変更ファイルはレポートを不完全と印付けます）。
 - [x] 出力 — 影響を受ける `(シナリオ, ステップ)` の組へ結合し、名指しした id を各ステップに添えて JSON と人間が読める一覧を出力する（`bajutsu impact --json` / `render` によるテキスト）。
-- [x] CI 連携 — 消費可能な選択の成果物（`complete` 信号つきの `--json`）と、安全なポリシー（保守的なフォールバック、全スイートのカデンス、additive なデフォルト）の文書化を [cli.md](../../docs/ja/cli.md#impact) と [ci.md](../../docs/ja/ci.md) に置きました。
+- [x] CI 連携 — 消費可能な選択の成果物（`complete` 信号つきの `--json`）と、安全なポリシー（保守的なフォールバック、全スイートのカデンス、additive なデフォルト）の文書化を [cli.md](../../docs/reference/cli.md#impact) と [ci.md](../../docs/contributing/gate-and-ci.md) に置きました。
 
 **ログ**
 
@@ -94,5 +94,5 @@ Bajutsu は、この答えの素材をすでに持っています。静的シナ
 - [BE-0050](../BE-0050-e2e-coverage-map/BE-0050-e2e-coverage-map-ja.md)：この項目が反転する、順方向のカバレッジマップです。
 - [BE-0021](../BE-0021-ai-triage/BE-0021-ai-triage-ja.md)：調査側の AI の位置づけです。
 - [BE-0257](../BE-0257-layer-package-topology/BE-0257-layer-package-topology-ja.md)：この項目が加わる、読み取り専用の解析パッケージです。
-- [cli.md](../../docs/cli.md)：実装時に `bajutsu impact` コマンドを記載する先です。
-- [DESIGN §2 / §7](../../DESIGN.md)
+- [cli.md](../../docs/reference/cli.md)：実装時に `bajutsu impact` コマンドを記載する先です。
+- [DESIGN §2 / §7](../../docs/concepts.md)

@@ -48,4 +48,4 @@ codegen は、シナリオを構造的に等価な XCUITest（Swift）へ変換�
 
 ## 参考
 
-[codegen.md](../../docs/ja/codegen.md)、[ci.md](../../docs/ja/ci.md)、`bajutsu/codegen.py`
+[codegen.md](../../docs/guides/codegen.md)、[ci.md](../../docs/contributing/gate-and-ci.md)、`bajutsu/codegen.py`

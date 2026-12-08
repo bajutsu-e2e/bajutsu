@@ -1,8 +1,7 @@
 # Agent skill rules
 
 Read this before you create or change an agent skill. Skills are managed with the Agent Package
-Manager (APM, BE-0390). Rationale:
-[`docs/ai-development.md`](../docs/ai-development.md#agent-skills-one-source-one-deployment-be-0390).
+Manager (APM).
 
 - **Edit only the source.** A skill is `.apm/skills/<name>/SKILL.md`. Its frontmatter (`name`,
   `description`, `model`) and its whole procedure live there.

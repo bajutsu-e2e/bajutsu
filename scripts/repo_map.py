@@ -8,7 +8,7 @@ neither carries an index a session can read instead::
     python3 scripts/repo_map.py --docs                    # every docs page, one line each
     python3 scripts/repo_map.py --code                    # every package and top-level module
     python3 scripts/repo_map.py --docs --grep driver      # just the rows naming a driver
-    python3 scripts/repo_map.py --headings docs/cli.md    # where to Read inside one file
+    python3 scripts/repo_map.py --headings docs/reference/cli.md    # where to Read inside one file
     python3 scripts/repo_map.py --methods bajutsu/drivers  # every class/method in one package
 
 Nothing is written: the map goes to standard output and is never committed. A committed index
@@ -421,7 +421,7 @@ def iter_headings(path: Path) -> list[Row]:
 
     The span is the number of lines until the next heading, or the end of the file — the size of
     the range to read once a heading looks like the right one. A ``#`` inside a fenced block is a
-    shell comment, not a heading: ``docs/cli.md`` alone holds four of them, and counting one as a
+    shell comment, not a heading: ``docs/reference/cli.md`` alone holds four of them, and counting one as a
     heading would report a span that starts in the middle of an example.
     """
     lines = path.read_text(encoding="utf-8").splitlines()

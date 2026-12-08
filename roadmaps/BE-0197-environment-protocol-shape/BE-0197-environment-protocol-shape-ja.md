@@ -188,4 +188,4 @@ LLM は入りません（seam は決定的なコアのコードです）。
   v1 の近道を採った web backend）と
   [BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md)（デバイス型の基底の上の XCUITest
   environment）も参照してください
-- [docs/architecture.md](../../docs/architecture.md)（BE-0113 に従い seam と歩調を合わせて保つ）
+- [docs/architecture.md](../../docs/internals/architecture.md)（BE-0113 に従い seam と歩調を合わせて保つ）

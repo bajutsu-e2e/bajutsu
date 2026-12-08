@@ -136,4 +136,4 @@ Action の項目は、現状、スクリプトを Action のディレクトリ�
 - [BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary-ja.md)：artifact 境界での伏せ字処理。
 - [BE-0336](../BE-0336-serve-device-farm-bounded-fan-out/BE-0336-serve-device-farm-bounded-fan-out-ja.md)：計測のために、スクリプトの中核を `bajutsu/` へ移した先例。
 - [BE-0500](../BE-0500-run-set-github-check/BE-0500-run-set-github-check-ja.md)：run-set グループの GitHub check run としての公開。
-- [`docs/ja/reporting.md`](../../docs/ja/reporting.md)：スクリプトが読む `manifest.json` のスキーマ。
+- [`docs/ja/reporting.md`](../../docs/reference/outputs.md)：スクリプトが読む `manifest.json` のスキーマ。

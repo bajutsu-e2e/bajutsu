@@ -297,20 +297,20 @@ Each guard path is therefore load-bearing, not incidentally passing.
 
 ## References
 
-- [`bajutsu/drivers/base.py`](../../bajutsu/drivers/base.py) — the `Driver` interface and the
+- [`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base) — the `Driver` interface and the
   `Capability` tokens (`HANDLE_SYSTEM_ALERT`, `PICKER_WHEEL`) this proposal's `HANDLE_TIPKIT_TIP`
   follows the shape of.
-- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/drivers/xcuitest.py) — the XCUITest driver that gains
+- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest) — the XCUITest driver that gains
   `dismiss_blocking_tip()`, and the one file the `PopoverDismissRegion` identifier appears in.
-- [`bajutsu/orchestrator/waits.py`](../../bajutsu/orchestrator/waits.py) — `_AlertGuardGate`, the
+- [`bajutsu/orchestrator/waits.py`](../../bajutsu/common/orchestrator/waits) — `_AlertGuardGate`, the
   mid-wait guard whose shape unit 4 was modelled on before it reused BE-0314's poll hook instead, and
   the `on_interrupt_poll` contract that makes a successful dismiss report `False`.
-- [`bajutsu/orchestrator/loop.py`](../../bajutsu/orchestrator/loop.py) — the step loop that gains
+- [`bajutsu/orchestrator/loop.py`](../../bajutsu/common/orchestrator/loop) — the step loop that gains
   both guards (units 3 and 4), beside the alert guard's existing end-of-step dismiss-and-retry.
-- [`bajutsu/orchestrator/actions/handlers/gestures.py`](../../bajutsu/orchestrator/actions/handlers/gestures.py)
+- [`bajutsu/orchestrator/actions/handlers/gestures.py`](../../bajutsu/common/orchestrator/actions/handlers/gestures.py)
   — `_tap_with_recovery`, BE-0349's tap-time recovery, which unit 3 explains is the wrong hook: it
   catches only `ElementNotTappable`, and a tip-covered target leaves the tree instead.
-- [`bajutsu/drivers/playwright.py`](../../bajutsu/drivers/playwright.py) — `_on_dialog`, the web
+- [`bajutsu/drivers/playwright.py`](../../bajutsu/common/drivers/playwright) — `_on_dialog`, the web
   backend's existing precedent for a framework-owned overlay handled in the driver rather than through
   scenario config or the orchestrator.
 - [BE-0177](../BE-0177-run-behavior-target-config/BE-0177-run-behavior-target-config.md) — the

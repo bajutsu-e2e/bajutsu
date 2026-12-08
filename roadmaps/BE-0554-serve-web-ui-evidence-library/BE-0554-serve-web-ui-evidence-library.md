@@ -132,4 +132,4 @@ choices differ from the design text:
 - [BE-0239](../BE-0239-deletable-runs-serve/BE-0239-deletable-runs-serve.md): run deletion and Trash.
 - [BE-0180](../BE-0180-crawl-history-viewer/BE-0180-crawl-history-viewer.md): the crawl history this item folds into the library.
 - [BE-0442](../BE-0442-report-video-expand/BE-0442-report-video-expand.md): the video and step panel sync in `report.html`.
-- [`docs/reporting.md`](../../docs/reporting.md): what each part of `report.html` contains.
+- [`docs/reporting.md`](../../docs/reference/outputs.md): what each part of `report.html` contains.

@@ -95,7 +95,7 @@ resolver と emitter は、小さなインターフェースの背後に置き�
 
 ### 決定性・app 非依存・ゲート
 
-上記のすべての段は、構造的です（点-in-frame、安定度ラダー、`resolve_unique`、`doctor.score`）。**モデル呼び出しも `ANTHROPIC_API_KEY` もありません**。これは、`record.py` の `agent.next_action` / `_plan_goal` との鋭い対比です。キャプチャは厳密に [Tier 1](../../docs/ja/glossary.md#2-つの層) です。AI ループと同じく、シナリオを著述するものであり、決定的な `run` / CI ゲートに**いかなる経路も持ち込みません**。キャプチャは、既存コマンドと全く同様に `targets.<name>`（対象アプリ、シナリオディレクトリ、redaction）を読み、同じ方法で著述済みの YAML を書き出します。したがって、app と backend に依存しないままです。
+上記のすべての段は、構造的です（点-in-frame、安定度ラダー、`resolve_unique`、`doctor.score`）。**モデル呼び出しも `ANTHROPIC_API_KEY` もありません**。これは、`record.py` の `agent.next_action` / `_plan_goal` との鋭い対比です。キャプチャは厳密に [Tier 1](../../docs/reference/glossary.md) です。AI ループと同じく、シナリオを著述するものであり、決定的な `run` / CI ゲートに**いかなる経路も持ち込みません**。キャプチャは、既存コマンドと全く同様に `targets.<name>`（対象アプリ、シナリオディレクトリ、redaction）を読み、同じ方法で著述済みの YAML を書き出します。したがって、app と backend に依存しないままです。
 
 ### テスト戦略
 
@@ -158,6 +158,6 @@ resolver と emitter は、小さなインターフェースの背後に置き�
 
 ## 参考
 
-[DESIGN §6.5](../../DESIGN.md)。`bajutsu/record.py`（AI ループ、`_settle_step`、スクリーンショットの配管）、`bajutsu/drivers/base.py`（`_contains`、`resolve_unique`、`Selector` / `Element`）、`bajutsu/crawl.py`（`Action.as_selector` / `Action.perform` / `_screen_size`、正規化された `Node.targets`）、`bajutsu/crawl_repro.py`（`_selector`、「忠実に再現できないなら出さない」方針）、`bajutsu/doctor.py`（`score`、`ACTIONABLE_TRAITS`）、`bajutsu/scenario/models`（`Step` / `TypeText` / `Swipe`）と `bajutsu/scenario/serialize.py`（`dump_scenario_file`）、`bajutsu/serve/`（`handler.py` のルーティング、`operations.py`、`scenarios.py` の `ScenarioScope`）、`bajutsu/templates/serve.js` と `crawl.html.j2`（スクリーンショット + オーバーレイの先例）。
+[DESIGN §6.5](../../docs/concepts.md)。`bajutsu/record.py`（AI ループ、`_settle_step`、スクリーンショットの配管）、`bajutsu/drivers/base.py`（`_contains`、`resolve_unique`、`Selector` / `Element`）、`bajutsu/crawl.py`（`Action.as_selector` / `Action.perform` / `_screen_size`、正規化された `Node.targets`）、`bajutsu/crawl_repro.py`（`_selector`、「忠実に再現できないなら出さない」方針）、`bajutsu/doctor.py`（`score`、`ACTIONABLE_TRAITS`）、`bajutsu/scenario/models`（`Step` / `TypeText` / `Swipe`）と `bajutsu/scenario/serialize.py`（`dump_scenario_file`）、`bajutsu/serve/`（`handler.py` のルーティング、`operations.py`、`scenarios.py` の `ScenarioScope`）、`bajutsu/templates/serve.js` と `crawl.html.j2`（スクリーンショット + オーバーレイの先例）。
 
 **依存 / 関連項目**：[BE-0011](../BE-0011-local-web-ui-serve/BE-0011-local-web-ui-serve-ja.md)（本提案が拡張する `serve` のホスト、`ScenarioScope`、スクリーンショットの配管）、[BE-0013](../BE-0013-scenario-gui-editor/BE-0013-scenario-gui-editor-ja.md)（点 → 要素のピッカーと doctor スコアを共有します。ピッカーは 1 つの共有部品にすべきです）、[BE-0014](../BE-0014-record-demarcation/BE-0014-record-demarcation-ja.md)（AI ループとの役割分担と、キャプチャ → アサーションの enrichment）、[BE-0019](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend-ja.md)（同じ resolver / emitter インターフェースの背後に入る、将来の本物のイベントソース）。

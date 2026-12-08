@@ -277,4 +277,4 @@ Issue [#2646](https://github.com/bajutsu-e2e/bajutsu/issues/2646)は、Gitを取
 - [BE-0492](../BE-0492-worker-command-execution-policy/BE-0492-worker-command-execution-policy-ja.md) — アップロードしたconfigに対するworkerのコマンドポリシー。
 - [BE-0484](../BE-0484-job-group-lease/BE-0484-job-group-lease-ja.md) — グループ、`groupKey`、リクエストダイジェスト。
 - [BE-0448](../BE-0448-devicefarm-worker-dispatch/BE-0448-devicefarm-worker-dispatch-ja.md) — `run-set`の上書きを拒否のまま残した、Device Farmのworkerのdispatch。
-- [`docs/ja/self-hosting.md`](../../docs/ja/self-hosting.md) — 本項目が拡張する、CIからのdispatchの手引き。
+- [`docs/ja/self-hosting.md`](../../docs/guides/self-hosting/server.md) — 本項目が拡張する、CIからのdispatchの手引き。

@@ -29,8 +29,8 @@ Web UI にはすでに run の履歴があります。Replay タブの History �
 
 同じギャップは、クロールがマップと一緒に生成する二つの成果物にも及びます。
 
-- 忠実に再現できるクラッシュ一件につき一つの `crashes/crash-NNN.yaml`（[`crawl_repro.py`](../../bajutsu/crawl_repro.py)）。
-- 忠実に到達できる画面一件につき一つの `flows/flow-NNN.yaml`（[`crawl_flows.py`](../../bajutsu/crawl_flows.py)）。
+- 忠実に再現できるクラッシュ一件につき一つの `crashes/crash-NNN.yaml`（`crawl_repro.py`）。
+- 忠実に到達できる画面一件につき一つの `flows/flow-NNN.yaml`（`crawl_flows.py`）。
 
 どちらも `bajutsu run` でそのまま実行できます。現状、どちらも Web UI のどこからもリンクされていません。見つけるには run ディレクトリを手動でたどるしかありません。
 
@@ -42,7 +42,7 @@ Web UI にはすでに run の履歴があります。Replay タブの History �
 
 **2. Read エンドポイント。** この一覧を `/api/crawl/runs` として公開します。既存の `/api/runs` と並べて、[`bajutsu/serve/operations/reads.py`](../../bajutsu/serve/operations/reads.py) に置きます。クラッシュとフローのファイル自体には、新規の配信経路は不要です。`/runs/<id>/...` は run ディレクトリの静的な内容をすでに配信しています。`screenmap.json` やスクリーンショットがブラウザに届くのも、この経路によるものです。`crashes/crash-001.yaml` へのリンクは、この既存マウント下の一パスにすぎません。
 
-**3. Crawl タブ内の履歴リスト。** [`bajutsu/templates/serve.js`](../../bajutsu/templates/serve.js) と [`serve.html.j2`](../../bajutsu/templates/serve.html.j2) の Crawl ビューに、`/api/crawl/runs` から値を取る専用のリストを追加します。Replay タブの `#history` とは別に用意します。クロール run の要約（画面数、遷移数、クラッシュ数）が、シナリオレポートの pass/fail という形状と共有できないためです。
+**3. Crawl タブ内の履歴リスト。** `bajutsu/templates/serve.js` と [`serve.html.j2`](../../bajutsu/templates/serve.html.j2) の Crawl ビューに、`/api/crawl/runs` から値を取る専用のリストを追加します。Replay タブの `#history` とは別に用意します。クロール run の要約（画面数、遷移数、クラッシュ数）が、シナリオレポートの pass/fail という形状と共有できないためです。
 
 項目を選ぶと、既存の `loadGraph(runId)` を呼び出します。`loadGraph` はすでに `/runs/<runId>/screenmap.json` を取得し、`renderGraph` と `renderPlan` で描画しています。描画の経路自体には変更を加えません。
 
@@ -59,7 +59,7 @@ Web UI にはすでに run の履歴があります。Replay タブの History �
 ## 検討した代替案
 
 - **クロール run を Replay タブの既存 History リストに統合する。** 見送りました。`list_runs()` とそのリスト項目は、pass/fail のシナリオレポート（`ok`、`passed`/`total`、`scenarios`）を前提にした形状です。クロール run はそのいずれも持ちません。同じリストを使い回すと、次の二つのどちらかになります。クロール項目にその形状を偽装させるか、`list_runs()` の利用側すべてに run の種別分岐を持たせるかです。Crawl タブ専用のリストにすれば、それぞれの履歴リストが何を要約しているかを正直に保てます。
-- **読み込んだ過去の画面マップからクロールを再開する。** 本項目では見送りました。再開するには、クロールエンジン（[`bajutsu/crawl.py`](../../bajutsu/crawl.py)）が既存のマップを出発点として受け取り、その探索フロンティアから探索を続けられなければなりません。これはレポートビューアだけでなく、決定的なクロールエンジン自体への変更です。本提案は読み取り専用のビューアの範囲にとどめ、再開は別の、より大きなアイデアとして扱います。
+- **読み込んだ過去の画面マップからクロールを再開する。** 本項目では見送りました。再開するには、クロールエンジン（[`bajutsu/crawl.py`](../../bajutsu/crawl)）が既存のマップを出発点として受け取り、その探索フロンティアから探索を続けられなければなりません。これはレポートビューアだけでなく、決定的なクロールエンジン自体への変更です。本提案は読み取り専用のビューアの範囲にとどめ、再開は別の、より大きなアイデアとして扱います。
 - **クラッシュ/フローのシナリオをターゲットの `scenarios/` ディレクトリへワンクリックで取り込み、Author タブへそのまま開く。** 本項目では見送りました。変更をビューア自体の範囲にとどめるためです。既存の静的ファイルへの単純なリンクだけでも、利用者はシナリオを読んでコピーできます。案内付きの取り込みは、履歴リストができたあとの自然な発展であり、その前提条件ではありません。
 
 ## 進捗
@@ -90,10 +90,10 @@ Web UI にはすでに run の履歴があります。Replay タブの History �
   向けに写し取る `list_runs()` のパターン。
 - [`bajutsu/serve/operations/reads.py`](../../bajutsu/serve/operations/reads.py)：現在
   `/api/runs` が置かれている場所で、提案する `/api/crawl/runs` もここに並びます。
-- [`bajutsu/templates/serve.js`](../../bajutsu/templates/serve.js)：`loadGraph`、
+- `bajutsu/templates/serve.js`：`loadGraph`、
   `renderGraph`、`renderPlan`、および Crawl タブの既存コントロール。
-- [`bajutsu/crawl_repro.py`](../../bajutsu/crawl_repro.py) と
-  [`bajutsu/crawl_flows.py`](../../bajutsu/crawl_flows.py)：本項目がリンクする
+- `bajutsu/crawl_repro.py` と
+  `bajutsu/crawl_flows.py`：本項目がリンクする
   クラッシュ/フローシナリオの書き込み処理。
 - [BE-0038](../BE-0038-autonomous-crawl-exploration/BE-0038-autonomous-crawl-exploration-ja.md)：
   本項目のビューアが再表示するクロールエンジンと画面マップで、本提案では変更しません。

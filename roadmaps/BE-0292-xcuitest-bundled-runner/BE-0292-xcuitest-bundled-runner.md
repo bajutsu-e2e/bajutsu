@@ -71,7 +71,7 @@ unchanged.
 
 ### Runner resolution gains a bundled default tier
 
-Today [`bajutsu/platform_lifecycle/environments/xcuitest.py`](../../bajutsu/platform_lifecycle/environments/xcuitest.py)
+Today [`bajutsu/platform_lifecycle/environments/xcuitest.py`](../../bajutsu/common/platform_lifecycle/environments/xcuitest)
 requires `xcuitest.testRunner`. The environment fails immediately when the target names no runner.
 Once a runner path is named, `xcuitest.build`, when present, runs to produce the file if that path
 does not yet exist on disk. So `build` today generates a named-but-missing runner. It does not stand
@@ -258,5 +258,5 @@ Log:
   `testRunner` / `build` runner-delivery model this item extends.
 - [BE-0288](../BE-0288-ios-device-signing-batch-build/BE-0288-ios-device-signing-batch-build.md) —
   the signed device runner, which is why the bundled default is Simulator-only.
-- [DESIGN §1](../../DESIGN.md) — Bajutsu receives a prebuilt artifact rather than building one at the
+- [DESIGN §1](../../docs/concepts.md) — Bajutsu receives a prebuilt artifact rather than building one at the
   user's site.

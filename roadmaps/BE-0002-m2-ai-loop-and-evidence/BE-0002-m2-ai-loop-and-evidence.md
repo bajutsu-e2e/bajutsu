@@ -15,7 +15,7 @@
 
 ## Introduction
 
-Milestone 2 (M2) delivers the [Tier 1](../../docs/glossary.md#the-two-tiers) AI authoring loop (`record`) and the [evidence](../../docs/glossary.md#evidence-capturepolicy-trace-triage) subsystem. The subsystem has three parts: `capturePolicy` rules, `video` and `deviceLog` interval captures, and the reporter (JUnit and HTML).
+Milestone 2 (M2) delivers the [Tier 1](../../docs/reference/glossary.md) AI authoring loop (`record`) and the [evidence](../../docs/reference/glossary.md) subsystem. The subsystem has three parts: `capturePolicy` rules, `video` and `deviceLog` interval captures, and the reporter (JUnit and HTML).
 
 ## Motivation
 
@@ -41,4 +41,4 @@ Idempotent normalization and provenance comments remain lightweight. They are a 
 
 ## References
 
-[recording.md](../../docs/recording.md), [evidence.md](../../docs/evidence.md), [reporting.md](../../docs/reporting.md), `bajutsu/record.py`
+[recording.md](../../docs/guides/ai-authoring.md), [evidence.md](../../docs/guides/evidence.md), [reporting.md](../../docs/reference/outputs.md), `bajutsu/record.py`

@@ -1,5 +1,3 @@
-**English** · [日本語](SECURITY.ja.md)
-
 # Security Policy
 
 ## Supported versions
@@ -30,7 +28,7 @@ a few project-specific points in mind:
   deterministic `run`/CI gate needs no secrets. A tracked pre-commit hook and a CI re-scan, both
   backed by [gitleaks](https://github.com/gitleaks/gitleaks), catch a secret before and after it
   lands on a branch (see
-  [`docs/ai-development.md`](docs/ai-development.md#block-a-secret-before-its-committed)).
+  [`docs/contributing/git-workflow.md`](docs/contributing/git-workflow.md)).
   Treat these checks as a backstop, not a reason to paste a secret in.
 - **`setClipboard` writes to a device-wide clipboard.** The `setClipboard` scenario step (used
   for paste flows) seeds the target's clipboard. On the iOS Simulator it uses `simctl pbcopy`. On Android it sends

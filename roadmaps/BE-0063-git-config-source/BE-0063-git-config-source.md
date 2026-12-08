@@ -26,13 +26,13 @@ Related items: the hosting counterparts [BE-0015](../BE-0015-web-ui-public-hosti
 
 ## Motivation
 
-A team's config and scenarios already live in a Git repository. [DESIGN §6.5](../../DESIGN.md) fixes this on purpose: "scenarios are just files in the repo, git holds the history, and Bajutsu has no store of its own." Yet running them requires checking that repository out locally and running from inside it. For continuous integration (CI) and for a hosted or self-hosted `serve`, the local checkout is friction or is impossible:
+A team's config and scenarios already live in a Git repository. [DESIGN §6.5](../../docs/concepts.md) fixes this on purpose: "scenarios are just files in the repo, git holds the history, and Bajutsu has no store of its own." Yet running them requires checking that repository out locally and running from inside it. For continuous integration (CI) and for a hosted or self-hosted `serve`, the local checkout is friction or is impossible:
 
 - **Self-hosted serve.** The web UI is a thin launcher. Today the operator of a self-hosted serve ([BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md) Tier A) has to place the team's config and scenarios on the Mac and keep them in sync by hand. Pointing serve at `github:acme/mobile-tests@main` makes the UI pull the test repository directly. Switching branches then becomes a field in the UI rather than a redeploy.
 - **Hosted control plane.** The multi-tenant service ([BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md)) needs an answer to the question behind the `ScenarioStore` seam: "where does a project's config and scenarios come from?" A Git-backed source answers it today, alongside the object-store path.
 - **CI without a checkout.** `bajutsu run --config github:acme/mobile-tests@<sha>:e2e/bajutsu.config.yaml --app sample` lets a generic runner execute the suite of a separate test repository. The runner keeps no working copy of that repository.
 
-The crux that shapes the whole design is that **the config alone is not enough.** [`demos/features/demo.config.yaml`](../../demos/features/demo.config.yaml) sets `scenarios: demos/features/app/scenarios`, an `appPath:`, and `build: make -C demos/features sample-build`. All three are relative to the working directory of the run. Fetching only the YAML would leave those paths dangling. "Load the config from Git" must therefore mean "materialize the repo subtree that holds the config, at a chosen ref, and load from there."
+The crux that shapes the whole design is that **the config alone is not enough.** `demos/features/demo.config.yaml` sets `scenarios: demos/features/app/scenarios`, an `appPath:`, and `build: make -C demos/features sample-build`. All three are relative to the working directory of the run. Fetching only the YAML would leave those paths dangling. "Load the config from Git" must therefore mean "materialize the repo subtree that holds the config, at a chosen ref, and load from there."
 
 ## Detailed design
 
@@ -76,7 +76,7 @@ The resolver is a small, testable seam. It consists of a `ConfigSource` Protocol
 
 ### Determinism and the mutable-ref boundary
 
-This design brushes against [DESIGN §2](../../DESIGN.md) (determinism first), so we state the boundary plainly. A bare branch ref is **mutable**: `…@main` resolved today and a week from now can name different commits. Bajutsu allows a bare branch for authoring convenience, but bounds the mutability so that it is never hidden:
+This design brushes against [DESIGN §2](../../docs/concepts.md) (determinism first), so we state the boundary plainly. A bare branch ref is **mutable**: `…@main` resolved today and a week from now can name different commits. Bajutsu allows a bare branch for authoring convenience, but bounds the mutability so that it is never hidden:
 
 - Bajutsu resolves the branch to a concrete commit SHA **at load** and **records that SHA**. The run is then reproducible after the fact, because re-running against the recorded SHA replays the same tree.
 - The resolver runs **no model call** and is fully deterministic given a SHA. Nothing here enters the Tier-2 judge path, because config acquisition is not a pass/fail decision.
@@ -98,7 +98,7 @@ Bajutsu never logs the token. It adds the token to the defaults of redaction so 
 
 ### What stays unchanged (app-agnostic, schema-stable)
 
-The config schema (`bajutsu/config.py`), `resolve()`, the runner, the drivers, the assertion evaluator, and the deterministic gate are untouched. A Git source is a new way to **acquire** the same config and tree, and nothing more. It matches the principle of [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) that "only its invocation and plumbing move," and the principle of [DESIGN §6.5](../../DESIGN.md) that "git holds the history." Per-app differences stay in the config, and the tool does not branch per repository.
+The config schema (`bajutsu/config.py`), `resolve()`, the runner, the drivers, the assertion evaluator, and the deterministic gate are untouched. A Git source is a new way to **acquire** the same config and tree, and nothing more. It matches the principle of [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) that "only its invocation and plumbing move," and the principle of [DESIGN §6.5](../../docs/concepts.md) that "git holds the history." Per-app differences stay in the config, and the tool does not branch per repository.
 
 ### CLI surface (run / doctor / record / crawl)
 
@@ -108,7 +108,7 @@ The resolver lives behind `_load_effective`, so every command that takes `--conf
   - `bajutsu run --config github:acme/mobile-tests@v1.4.0:e2e/bajutsu.config.yaml --app checkout`
   - `bajutsu doctor --config github:acme/mobile-tests@main:e2e/bajutsu.config.yaml --app checkout`
   - `--app <name>` selects an entry from the `apps:` of the *fetched* config, exactly as with a local config. `--backend`, `--udid`, `--workers`, and `--scenario` are unchanged.
-- **Authoring: `record` and `crawl`.** These *produce* new files, such as a scenario or a `screenmap.json`. The read-only, SHA-keyed cache cannot receive such files, so a Git source is **read-only input** for them. They may resolve the app config and existing scenarios from it as context for the agent. They write the generated artifact to a **local path** (`--out`, defaulting under the current directory) and never into the cache. The author reviews that file and commits it to the repository through normal git. This is the principle of [DESIGN §6.5](../../DESIGN.md), "AI output is a reviewable diff the human commits," unchanged. For a tight local authoring loop, point `--config` at a local checkout as today.
+- **Authoring: `record` and `crawl`.** These *produce* new files, such as a scenario or a `screenmap.json`. The read-only, SHA-keyed cache cannot receive such files, so a Git source is **read-only input** for them. They may resolve the app config and existing scenarios from it as context for the agent. They write the generated artifact to a **local path** (`--out`, defaulting under the current directory) and never into the cache. The author reviews that file and commits it to the repository through normal git. This is the principle of [DESIGN §6.5](../../docs/concepts.md), "AI output is a reviewable diff the human commits," unchanged. For a tight local authoring loop, point `--config` at a local checkout as today.
 
 Two switches ride along on every command. `--config-offline` uses the cache and never touches the network. `--require-pinned-config` fails rather than warns on a bare branch, for a gate (see *Determinism* above).
 
@@ -124,7 +124,7 @@ This is the [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting
 - **`git clone` instead of the tarball endpoint.** A `git clone --depth 1 --branch <ref>` (or a partial clone with `--filter=blob:none`) is the obvious mechanism. It needs the `git` binary on the host, and `--branch` does not accept an arbitrary commit SHA. Shallow-fetching a SHA needs the server's `uploadpack.allowReachableSHA1InWant`, which is not universally enabled. The tarball endpoint takes one HTTP request, needs no `git`, and accepts a branch, tag, or SHA uniformly. A shallow clone stays as the fallback for a non-GitHub Git host.
 - **Per-file Contents API fetch.** Rejected. Enumerating and fetching a scenarios *directory* file by file is chatty and racy. A single tarball at a SHA is atomic and complete.
 - **Branch-only (always latest), or pinned-only (reject branches).** Rejected in favor of "any ref, record the resolved SHA." Branch tracking is convenient for authoring, and pinning is required for a reproducible gate. Recording the SHA reconciles the two.
-- **A bespoke Bajutsu config store (upload configs to a service).** Rejected. The store contradicts [DESIGN §6.5](../../DESIGN.md) (no store of its own), and Git already is the versioned source of truth.
+- **A bespoke Bajutsu config store (upload configs to a service).** Rejected. The store contradicts [DESIGN §6.5](../../docs/concepts.md) (no store of its own), and Git already is the versioned source of truth.
 - **Resolve relative paths against the current directory of the caller even for a Git source.** Rejected. The directory of the caller has nothing to do with the fetched tree. Paths must resolve against the materialized checkout root, which is why the path base is made explicit.
 - **Let `record` and `crawl` write back into the Git source.** Rejected. The cache is content-addressed by an immutable commit SHA, so a write into it would break that invariant. The change would also be ephemeral, because a later prune could drop it. Authoring instead emits to a local path that the human commits through git. That is the same review-then-commit flow as today, and it stays consistent with treating a Git source as read-only input.
 
@@ -140,15 +140,15 @@ This is the [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting
 
 ## References
 
-- [DESIGN §6.5](../../DESIGN.md) (scenarios are git-tracked files; no store of its own),
-  [DESIGN §8](../../DESIGN.md) (CLI and per-app config).
+- [DESIGN §6.5](../../docs/concepts.md) (scenarios are git-tracked files; no store of its own),
+  [DESIGN §8](../../docs/concepts.md) (CLI and per-app config).
 - `bajutsu/cli/_shared.py` (`_load_effective`), `bajutsu/config.py` (the relative-path fields),
   `bajutsu/cli/commands/serve.py` (the config picker), `bajutsu/github.py`.
-- [`demos/features/demo.config.yaml`](../../demos/features/demo.config.yaml) — a config whose
+- `demos/features/demo.config.yaml` — a config whose
   `scenarios` / `appPath` / `build` are relative to the working directory (the crux).
 - [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) (the `ScenarioStore`
   seam a Git source implements), [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting.md)
   (self-hosting; serve-from-repo is the Tier-A win),
   [BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting.md)
   (serve hardening — token auth and path confinement the Git source honors).
-- [docs/configuration.md](../../docs/configuration.md).
+- [docs/configuration.md](../../docs/reference/config.md).

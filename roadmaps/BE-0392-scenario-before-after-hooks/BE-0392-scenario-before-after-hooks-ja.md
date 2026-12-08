@@ -34,7 +34,7 @@
 
 Bajutsu にはすでに「前」の仕組みがありますが、独立してはいません。`preconditions.setup` は、再利用できる
 前提シナリオファイルを指定するフィールドです。`apply_setups`
-（[`bajutsu/scenario/expand.py:153`](../../bajutsu/scenario/expand.py)）が、実行の開始前に、前提シナリオの
+（[`bajutsu/scenario/expand.py:153`](../../bajutsu/common/scenario/expand.py)）が、実行の開始前に、前提シナリオの
 手順をシナリオ本体の `steps` の先頭へそのまま連結します。
 
 連結された手順は、以降シナリオ本体の手順と見分けが付きません。レポートは同じ通し番号の列として並べます。
@@ -45,7 +45,7 @@ Bajutsu にはすでに「前」の仕組みがありますが、独立しては
 一方「後」の側にあるギャップは、部分的な不足ではなく仕組みそのものの不在です。Bajutsu には「後」の
 フックが一切ありません。後片付けを置ける場所は今のところ `steps` の末尾しかなく、その置き方は、後片付けが
 本来必要な場面でこそ機能しません。ステップループは最初の失敗で打ち切られます
-（[run-loop](../../docs/run-loop.md) の手順9）。そのため、末尾の後片付け手順が実行されるのは、手前の手順が
+（[run-loop](../../docs/internals/run-pipeline.md) の手順9）。そのため、末尾の後片付け手順が実行されるのは、手前の手順が
 すべて成功したときだけです。つまり後片付けがもっとも要らない実行でしか動きません。
 
 テストユーザーを登録したシナリオが、3手順後に壊れたボタンに当たって失敗したとします。そのユーザーは
@@ -63,10 +63,10 @@ CI 側のスクリプトや別スケジュールの後片付けジョブのよ�
 
 シナリオレベルの `expect` ブロックは、`steps` が終わったあとに厳密に実行されます。手順がすべて成功した
 シナリオでも、その結果を失敗へ反転させることがあります（`run_scenario`、
-[`bajutsu/orchestrator/loop.py:478`](../../bajutsu/orchestrator/loop.py)）。
+[`bajutsu/orchestrator/loop.py:478`](../../bajutsu/common/orchestrator/loop)）。
 
 `capturePolicy` の `Trigger.result: Literal["error"]`
-（[`bajutsu/scenario/models/evidence.py:22`](../../bajutsu/scenario/models/evidence.py)）は、手順が
+（[`bajutsu/scenario/models/evidence.py:22`](../../bajutsu/common/scenario/models/evidence)）は、手順が
 失敗したときに特定のルールを発火させる仕組みです。判定の対象は、実行を通してとらえた1手順の結果で
 あり、シナリオ全体の判定ではありません。ただし、同じ `error` という結果の語に紐付いています。
 
@@ -126,7 +126,7 @@ scenario:
 `before` と `after` はどちらも target-config レベルにも存在します（`TargetConfig.before` /
 `TargetConfig.after`）。シナリオ側の `before`/`after` がその上に積み重なる、アプリ全体のデフォルト値です。
 `interrupts` がすでに確立した、config を先に置きシナリオを追加する階層と同じです
-（[`bajutsu/config/schema.py:403`](../../bajutsu/config/schema.py)）。
+（[`bajutsu/config/schema.py:403`](../../bajutsu/common/config/schema)）。
 
 `before` は config・シナリオの順で合成します。アプリ全体の前処理が先に走り、そのあとにこのシナリオ
 固有の追加が続きます。`interrupts` と同じ順序です。`after` は逆に、シナリオ・config の順で合成します。
@@ -140,10 +140,10 @@ scenario:
 
 ### ランナーへの組み込み
 
-`run_scenario`（[`bajutsu/orchestrator/loop.py:478`](../../bajutsu/orchestrator/loop.py)）に、既存の
+`run_scenario`（[`bajutsu/orchestrator/loop.py:478`](../../bajutsu/common/orchestrator/loop)）に、既存の
 `steps`/`expect` の前後を挟む2つの段階を追加します。どちらの段階も、`if` や `forEach`、
 `_InterruptGuard` の復旧手順がすでに共有している再帰的な `_ExecSteps` クロージャ
-（[`bajutsu/orchestrator/loop.py:635`](../../bajutsu/orchestrator/loop.py)）を使って動きます。そのため
+（[`bajutsu/orchestrator/loop.py:635`](../../bajutsu/common/orchestrator/loop)）を使って動きます。そのため
 `before`/`after` の手順は、他のどの手順とも同じ能力を持ちます。それらの既存の利用箇所と同じ形で、
 実行の `live_bindings`（`vars.*`）も共有します。
 
@@ -153,17 +153,17 @@ scenario:
    `before` は、シナリオの中の1手順ではなく、シナリオを実行するための前提条件です。ランナーは、対象が
    満たせない `preconditions` の値がある場合も、そもそもシナリオを開始しません。起動段階で
    `simctl.DeviceError` が送出され（`launch_driver`、
-   [`bajutsu/runner/launch.py:27`](../../bajutsu/runner/launch.py)）、`run_scenario` が呼ばれる前に
+   [`bajutsu/runner/launch.py:27`](../../bajutsu/common/runner/launch.py)）、`run_scenario` が呼ばれる前に
    失敗します。`before` は、それと同じ扱いです。
 
    `apply_setups` は、`setup` 前提シナリオを展開時に `steps` の先頭へ連結します
-   （[`bajutsu/scenario/expand.py:176`](../../bajutsu/scenario/expand.py)）。そのため、`_run_steps` より
+   （[`bajutsu/scenario/expand.py:176`](../../bajutsu/common/scenario/expand.py)）。そのため、`_run_steps` より
    前に走る `before` 段階は、その前提シナリオよりも前に走ります。つまり `before` は、前提シナリオと
    シナリオ本体の両方がその後で使う状態を用意する場所です。`before` の手順が、前提シナリオの到達する
    画面に依存してはいけません。
 
    `TargetConfig.before` も同じ規則に従います。アプリ全体の `TargetConfig.setup` 前提シナリオを
-   置き換えず、その前に走ります（[`bajutsu/config/schema.py:356`](../../bajutsu/config/schema.py)）。
+   置き換えず、その前に走ります（[`bajutsu/config/schema.py:356`](../../bajutsu/common/config/schema)）。
    独立したレポートの区画を持つのは `before` だけなので、2つは別の仕組みのまま残ります。
 2. **`steps` と `expect` は変更なく実行されます。** この項目は、両者の結果判定そのものには手を加えません。
    `before` の失敗は、後述する手順3にとって `error` という結果として扱います。`steps`/`expect` が
@@ -172,7 +172,7 @@ scenario:
    `steps`/`expect` が最後まで実行された場合、`before` が失敗して両者を飛ばした場合、実行がキャンセル
    された場合のいずれかです。キャンセルは `RunCancelled` で表し、`run_scenario` がすでに
    `failure = CANCELLED_FAILURE` を設定する箇所で捕捉します
-   （[`bajutsu/orchestrator/loop.py:607`](../../bajutsu/orchestrator/loop.py)）。
+   （[`bajutsu/orchestrator/loop.py:607`](../../bajutsu/common/orchestrator/loop)）。
 
    この段階は、`on` が `always` にもその判定にも一致しないエントリを飛ばします。`on` でグループに
    まとめず交互に並べたまま実行するので、前述のシナリオ・config の順序は、1つの `on` グループの内側に
@@ -186,12 +186,12 @@ scenario:
    ままであるようにするためです。
 4. **キャンセルされた実行では、`after` 段階は独自の期限のもとで動きます。** `after` 段階は、`cancelled` を
    そのまま読むわけにはいきません。`CancelSource` はラッチされた `threading.Event.is_set` であり
-   （[`bajutsu/cancellation.py:147`](../../bajutsu/cancellation.py)）、猶予時間内の2回目の `SIGTERM` は
+   （[`bajutsu/cancellation.py:147`](../../bajutsu/common/cancellation.py)）、猶予時間内の2回目の `SIGTERM` は
    意図的に何もしないためです。`after` を `error` としてディスパッチするまさにその経路で、`after` の
    内側の最初のキャンセル判定がふたたび `RunCancelled` を送出し、後片付けの手順が1つも実行されません。
 
    代わりに、この段階は時間で区切ります。キャンセルされた実行では、`after` は `cancelled` を読むのを
-   やめ、`grace_seconds()`（[`bajutsu/cancellation.py:76`](../../bajutsu/cancellation.py)）から切り出した
+   やめ、`grace_seconds()`（[`bajutsu/cancellation.py:76`](../../bajutsu/common/cancellation.py)）から切り出した
    独自の期限のもとで実行します。その期限を過ぎた時点で、残りのエントリを放棄します。こうすれば、
    `serve` が無条件の強制終了までに待つ猶予時間を終了処理がはみ出すことなく、後片付けに時間を区切った
    実行機会を与えられます。
@@ -203,7 +203,7 @@ scenario:
 
 ### レポート
 
-`RunResult`（[`bajutsu/orchestrator/types.py:171`](../../bajutsu/orchestrator/types.py)）に、
+`RunResult`（[`bajutsu/orchestrator/types.py:171`](../../bajutsu/common/orchestrator/types)）に、
 `before_outcomes: list[StepOutcome]` と `after_outcomes: list[StepOutcome]` を追加します。どちらも
 `steps` や `expect_results` に畳み込まず、その隣に置きます。`expect_results` がすでに受けているのと
 同じ切り分けです。
@@ -228,8 +228,8 @@ scenario:
 ### 作業分解(MECE)
 
 1. **スキーマ。** `Scenario`
-   （[`bajutsu/scenario/models/scenario.py`](../../bajutsu/scenario/models/scenario.py)）と
-   `TargetConfig`（[`bajutsu/config/schema.py`](../../bajutsu/config/schema.py)）の両方に
+   （[`bajutsu/scenario/models/scenario.py`](../../bajutsu/common/scenario/models/scenario)）と
+   `TargetConfig`（[`bajutsu/config/schema.py`](../../bajutsu/common/config/schema)）の両方に
    `before: list[Step]` と `after: list[AfterRule]`（`AfterRule = { on: Literal["always", "success",
    "error"], steps: list[Step] }`）を追加します。どちらもデフォルト値を空リストとし、未設定のフィールドが
    dump から消えるようにします。`interrupts` と同じ扱いです。
@@ -240,13 +240,13 @@ scenario:
 4. **レポート。** `RunResult` への `before_outcomes` / `after_outcomes` の追加と、レポートレンダラーの
    独立した「Before」/「After」区画です。あわせて、`RunResult.steps` を直接読むために、before/after
    だけの失敗を取りこぼす2つの出力も対象にします。JUnit の `<failure>` 本文を作る `_details`
-   （[`bajutsu/report/manifest.py`](../../bajutsu/report/manifest.py)）と、CTRF の手順リスト
-   （[`bajutsu/report/ctrf.py`](../../bajutsu/report/ctrf.py)）です。`manifest.json` へは `asdict` が
+   （[`bajutsu/report/manifest.py`](../../bajutsu/common/report/manifest.py)）と、CTRF の手順リスト
+   （[`bajutsu/report/ctrf.py`](../../bajutsu/common/report/ctrf.py)）です。`manifest.json` へは `asdict` が
    新しいフィールドをそのまま運ぶため、対応は不要です。
 5. **codegen。** `always` エントリに対する `beforeEach`/`afterEach`（または各バックエンドの対応する
    構文）の出力、対応可能なバックエンドでの `success`/`error` に応じた出力、それ以外での TODO への
    フォールバックです。
-6. **ドキュメントとフィクスチャ。** [`docs/scenarios.md`](../../docs/scenarios.md) とその日本語訳に
+6. **ドキュメントとフィクスチャ。** [`docs/scenarios.md`](../../docs/reference/scenario/README.md) とその日本語訳に
    `before`/`after` を記載します。`preconditions.setup`（`steps` 内へ連結する前提シナリオ）と
    `capturePolicy`（同じ `error` という結果に紐付く証跡収集）を並べた比較表で、それぞれの使い分けを
    説明します。`before` でレコードを作成し、`after` の `success` ルールで削除する showcase
@@ -331,24 +331,24 @@ scenario:
 
 ## 参考
 
-- [`bajutsu/scenario/expand.py:153`](../../bajutsu/scenario/expand.py)：`apply_setups`。この項目が
+- [`bajutsu/scenario/expand.py:153`](../../bajutsu/common/scenario/expand.py)：`apply_setups`。この項目が
   補う既存の「前」だけの仕組みで、その手順は独立した段階としてではなく `steps` へ直接連結されます。
-- [`bajutsu/runner/launch.py:27`](../../bajutsu/runner/launch.py)：`launch_driver`。満たせない
+- [`bajutsu/runner/launch.py:27`](../../bajutsu/common/runner/launch.py)：`launch_driver`。満たせない
   `preconditions` の値が、`run_scenario` が呼ばれるより前にすでにシナリオを失敗させている先例で、
   `before` 自身のゲート判定はこれを踏襲します。
-- [`bajutsu/orchestrator/loop.py:478`](../../bajutsu/orchestrator/loop.py)：`run_scenario`。新しい
+- [`bajutsu/orchestrator/loop.py:478`](../../bajutsu/common/orchestrator/loop)：`run_scenario`。新しい
   before/after の段階がまさに組み込まれる場所です。
-- [`bajutsu/orchestrator/loop.py:635`](../../bajutsu/orchestrator/loop.py)：`_ExecSteps`。
+- [`bajutsu/orchestrator/loop.py:635`](../../bajutsu/common/orchestrator/loop)：`_ExecSteps`。
   `if`/`forEach`/`interrupts` がすでに共有している再帰的な手順実行クロージャで、`before`/`after` は
   これを複製せずそのまま再利用します。
-- [`bajutsu/cancellation.py:147`](../../bajutsu/cancellation.py)：ラッチされた
+- [`bajutsu/cancellation.py:147`](../../bajutsu/common/cancellation.py)：ラッチされた
   `threading.Event.is_set` としての `CancelSource` と、その上にある `grace_seconds()` の見積もり
   (最悪 60 秒の driver 呼び出しと 30 秒の終了処理)。時間の余裕がない後処理の段階を許さないこの2つが、
   `after` 段階をキャンセルのラッチではなく独自の期限で区切る理由です。
-- [`bajutsu/scenario/models/evidence.py:22`](../../bajutsu/scenario/models/evidence.py)：
+- [`bajutsu/scenario/models/evidence.py:22`](../../bajutsu/common/scenario/models/evidence)：
   `Trigger.result: Literal["error"]`。既存の `capturePolicy` の結果語で、この項目の `after` ルールは
   これを置き換えるのではなく `success` を加えて拡張します。
-- [`bajutsu/orchestrator/types.py:171`](../../bajutsu/orchestrator/types.py)：`RunResult`。
+- [`bajutsu/orchestrator/types.py:171`](../../bajutsu/common/orchestrator/types)：`RunResult`。
   `expect_results` がすでに `steps` の中ではなくその隣に置かれている先例で、`before_outcomes`/
   `after_outcomes` はこれに倣います。
 - [BE-0030 — パラメータ化された共有ステップ](../BE-0030-parameterized-shared-steps/BE-0030-parameterized-shared-steps-ja.md)：
