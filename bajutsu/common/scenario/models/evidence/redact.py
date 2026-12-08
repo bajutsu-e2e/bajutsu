@@ -81,6 +81,22 @@ class Redact(_Model):
     unmask_secure_fields: bool = Field(default=False, alias="unmaskSecureFields")
     unmask_credential_names: bool = Field(default=False, alias="unmaskCredentialNames")
 
+    def extended_by(self, extra: Redact | None) -> Redact:
+        """This config with a scenario's `labels` / `headers` / `fields` added, never removed.
+
+        A scenario can only widen what the config masks, so its `unmask*` flags and `patterns` are
+        not read here (the scenario loader refuses them).
+        """
+        if extra is None:
+            return self
+        return self.model_copy(
+            update={
+                "labels": list(dict.fromkeys([*self.labels, *extra.labels])),
+                "headers": list(dict.fromkeys([*self.headers, *extra.headers])),
+                "fields": list(dict.fromkeys([*self.fields, *extra.fields])),
+            }
+        )
+
     @model_validator(mode="after")
     def _unique_pattern_names(self) -> Redact:
         seen: set[str] = set()

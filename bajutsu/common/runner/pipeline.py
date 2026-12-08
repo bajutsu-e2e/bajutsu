@@ -2733,6 +2733,10 @@ def run_all(
     # redaction set here (a scenario's own join its `DerivedSecrets`, per scenario).
     masked_by_hooks = hooks.outputs.secret_values() if hooks is not None else []
     redact = _union_redact(target_effs.values() if target_effs else [eff])
+    # A scenario's own `redact` joins the run-level set too: its values can surface in run-wide
+    # artifacts (the report, the manifest), not only in that scenario's sink.
+    for scenario_redact in (sc.redact for sc in scenarios):
+        redact = redact.extended_by(scenario_redact)
     # An injected header's name is masked wherever it appears, the app's own traffic included.
     injected = injected_header_names(target_effs.values() if target_effs else [eff], scenarios)
     if injected:

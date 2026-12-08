@@ -503,7 +503,7 @@ Trigger ::=                                    # action / event / result のど�
 
 # ── Network / mocks / redact ───────────────────────────────────────────
 Network ::= { filter?: { domains?: list(string) } }
-Redact  ::= { labels?: list(string), headers?: list(string), fields?: list(string), unmaskHeaders?: list(string) }
+Redact  ::= { labels?: list(string), headers?: list(string), fields?: list(string), unmaskHeaders?: list(string) }   # a scenario may not set unmask*|patterns
     # unmaskHeaders: 既定でマスクされる認証情報系ヘッダ（authorization、cookie、set-cookie など）の
     # うち1つを明示的に解除する opt-out（BE-0130）
 Mock    ::= { match: <RequestMatch>, respond?: <MockResponse> }   # match はリクエスト側フィールドのみ

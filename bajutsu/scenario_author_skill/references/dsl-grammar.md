@@ -402,7 +402,8 @@ PointSelector ::=
 # ── Wait (exactly one of for / until) ──────────────────────────────────
 Wait  ::= { for: <Selector>, timeout: number }
         | { until: <Until>,   timeout: number }
-Until ::= "screenChanged" | "settled" | "renderSettled"
+Until ::= "screenChanged" | "settled" | "renderSettled"   # the last two also pass a repeating
+                                                          # screen, which is not a loaded one
         | { gone: <Selector> }
         | { request: <RequestMatch> }
 
@@ -504,7 +505,7 @@ Trigger ::=                                    # exactly one of action / event /
 
 # ── Network / mocks / redact ───────────────────────────────────────────
 Network ::= { filter?: { domains?: list(string) } }
-Redact  ::= { labels?: list(string), headers?: list(string), fields?: list(string), unmaskHeaders?: list(string) }
+Redact  ::= { labels?: list(string), headers?: list(string), fields?: list(string), unmaskHeaders?: list(string) }   # a scenario may not set unmask*|patterns
     # unmaskHeaders: an explicit, visible opt-out releasing one of the credential-bearing headers
     # (authorization, cookie, set-cookie, …) masked by default (BE-0130)
 Mock    ::= { match: <RequestMatch>, respond?: <MockResponse> }   # match: request-side fields only
