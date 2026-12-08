@@ -447,6 +447,11 @@ def test_an_advisory_lock_key_fits_a_signed_32_bit_integer(name: str) -> None:
     assert -(2**31) <= _lock_key(name) < 2**31
 
 
+def _admitted(target: Any, job: srv.Job, **caps: int) -> srv.Job | None:
+    """*job* when submitting it admits it, None when the caps hold it (BE-0170)."""
+    return job if job in target.submit(job, **caps) else None
+
+
 def test_the_state_counts_a_leased_group_job_against_a_plain_run(
     serve_engine: Callable[..., Engine], tmp_path: Path
 ) -> None:
@@ -458,7 +463,7 @@ def test_the_state_counts_a_leased_group_job_against_a_plain_run(
     assert state.active_jobs() == 0
     assert state.repository.lease_job("w1", _WORKER) is not None
     assert state.active_jobs() == 1
-    assert state.try_register(srv.Job(cmd=[])) is None
+    assert not _admitted(state, srv.Job(cmd=[]))
 
 
 def test_a_full_scope_is_counted_once_per_lease_not_once_per_group(

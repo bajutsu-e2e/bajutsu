@@ -106,13 +106,26 @@ def test_an_org_never_exceeds_its_cap() -> None:
     assert pool.reg.pending_by_org() == {}
 
 
-def test_a_blocked_actor_holds_its_orgs_queue_in_order() -> None:
+def test_a_user_at_their_cap_does_not_block_a_colleague() -> None:
     pool = _Pool(per_user=1)
     assert len(pool.submit(actor="alice")) == 1
     assert pool.submit(actor="alice") == []
-    # bob's job is in the same (default) org, behind alice's held one, which keeps its place.
-    assert pool.submit(actor="bob") == []
-    assert pool.reg.pending_by_org() == {"default": 2}
+    assert pool.submit(actor="alice") == []
+    # bob shares alice's org, yet his job runs at once past her two held jobs.
+    (bob,) = pool.submit(actor="bob")
+    assert bob.actor == "bob" and pool.reg.pending_by_org() == {"default": 2}
+
+
+def test_held_jobs_of_one_user_keep_their_submission_order() -> None:
+    pool = _Pool(per_user=1)
+    (first,) = pool.submit(actor="alice")
+    second, third = srv.Job(cmd=[], actor="alice"), srv.Job(cmd=[], actor="alice")
+    for job in (second, third):
+        pool.reg.submit(job, **pool._caps(), weights=pool.weights)
+    _finish(first)
+    assert pool.drain() == [second]
+    _finish(second)
+    assert pool.drain() == [third]
 
 
 @pytest.mark.parametrize("total", [0, 1])
@@ -255,3 +268,41 @@ def test_the_launch_config_sets_the_weights(tmp_path: Path) -> None:
     cfg.write_text("targets: {}\norgs:\n  acme:\n    weight: 2\n")
     assert _launch_org_weights(cfg) == {"acme": 2}
     assert _launch_org_weights(None) == {}
+
+
+def test_a_held_jobs_event_stream_opens_with_the_held_notice_and_clears_it() -> None:
+    state, _ = _state(max_concurrent=1)
+    first = _register_and_dispatch(state, srv.Job(cmd=[]))
+    held = _register_and_dispatch(state, srv.Job(cmd=[]))
+    frames = ops.job_sse(state, held.id, keepalive=0.01)
+    assert frames is not None
+    opened = next(frames)
+    assert opened.startswith("event: notice\n") and "concurrency caps" in opened
+    first.status = "done"
+    ops.dispatch.dispatch_admitted(state)  # the freed slot admits the held job
+    cleared = next(f for f in frames if f.startswith("event: notice"))
+    assert '"notice": null' in cleared
+    frames.close()
+
+
+def test_a_dispatch_that_raises_does_not_strand_the_rest_of_the_batch() -> None:
+    class _Flaky:
+        def __init__(self) -> None:
+            self.jobs: list[srv.Job] = []
+
+        def dispatch(self, _state: srv.ServeState, job: srv.Job) -> None:
+            if job.org == "acme":
+                raise RuntimeError("database is down")
+            self.jobs.append(job)
+
+    flaky = _Flaky()
+    state = srv.ServeState(runs_dir=Path("runs"), executor=flaky, max_concurrent=1)
+    running = _register_and_dispatch(state, srv.Job(cmd=[], org="seed"))
+    broken = _register_and_dispatch(state, srv.Job(cmd=[], org="acme"))
+    next_up = _register_and_dispatch(state, srv.Job(cmd=[], org="globex"))
+    running.status = "done"
+    ops.dispatch.dispatch_admitted(state)
+    # The failed job ends and gives its slot up, so the next org's job is admitted in its place.
+    assert broken.status == "done" and broken.exit_code != 0
+    ops.dispatch.dispatch_admitted(state)
+    assert next_up in flaky.jobs and next_up.status == "running"

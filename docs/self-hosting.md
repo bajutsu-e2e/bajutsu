@@ -2131,14 +2131,17 @@ The server holds a request over a cap instead of refusing it (BE-0170):
 - The request gets its usual answer. The job reads `queued`, with a notice that says why it waits.
 - Held jobs wait in one queue per org. Each freed slot goes to the next org in round-robin order.
   An org at its own cap sits the turn out. One org's burst thus cannot keep the others waiting.
-- Within an org, jobs start in the order they arrived. A single-tenant deployment stays plain first
-  in, first out.
+- Within an org, jobs start in the order they arrived.
+- A user at their own cap does not block a colleague. A later job of someone under their cap starts
+  first.
+- A single-tenant deployment stays plain first in, first out.
 - The `weight` key on an org's `orgs:` entry sets its share. With `orgs.acme.weight: 3`, the org
   `acme` gets three turns to each one of an org at the default weight of 1.
 - The server reads the weights from the configuration it started with, never from one bound later.
   An org thus cannot raise its own share by uploading a bundle.
-- Held jobs live in the server's memory, so a restart drops them. The `bajutsu_held_jobs` gauge on
-  the metrics endpoint counts them by org.
+- Held jobs live in the memory of the replica that took the request, so a restart drops them.
+- That replica starts them when a worker polls it, so every replica needs workers pointed at it.
+- The `bajutsu_held_jobs` gauge on the metrics endpoint counts them by org.
 
 A fan-out (`run-set`) skips this queue, and its scenarios go straight into the jobs table. The caps
 apply when a worker leases one of its jobs. The fan-out thus runs in turns as slots free (BE-0484).
@@ -2232,6 +2235,7 @@ state it already tracks (the jobs table and lease/heartbeat records) — so it a
 | Metric | Type | Meaning |
 |---|---|---|
 | `bajutsu_in_flight_jobs{org}` | gauge | Jobs the control plane is running itself, by org (local serve). |
+| `bajutsu_held_jobs{org}` | gauge | Jobs held at the concurrency caps, waiting for a slot, by org. |
 | `bajutsu_queue_depth{org}` | gauge | Jobs waiting in the queue, by org (server backend). |
 | `bajutsu_leased_jobs{org}` | gauge | Jobs leased to a worker — in flight — by org (server backend). |
 | `bajutsu_worker_heartbeat_age_seconds{worker}` | gauge | Seconds since a worker's last heartbeat; rising past the lease timeout means a dead worker. |

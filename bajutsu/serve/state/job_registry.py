@@ -20,7 +20,7 @@ class JobRegistry:
     prose on a docstring of the shared state. The registry is the sole owner of the id counter and of
     its own lock; ``logbus`` — the live-log channel wired onto each registered job (BE-0015) — is its
     only external dependency. The concurrency caps are configuration, not registry state, so
-    `try_register` receives them per call rather than holding them."""
+    `submit` and `drain` receive them per call rather than holding them."""
 
     logbus: LogBus
     # Which of the given job ids finished off this process, asked before every count so a cap check
@@ -104,7 +104,7 @@ class JobRegistry:
         control plane's `Job` (BE-0015 W2), so its slot would be held until serve restarts.
 
         Run by the counting entry points themselves rather than asked of their callers, the way
-        `_freeze_binding` sits inside `register`/`try_register`: a count a caller had to remember to
+        `_freeze_binding` sits inside `register`/`submit`: a count a caller had to remember to
         precede with a sweep is a count a later caller answers stale — this bug rediscovered.
 
         The probe runs outside the lock: it is a database read, and holding the registry lock across
@@ -124,32 +124,6 @@ class JobRegistry:
 
     def register(self, job: Job) -> Job:
         with self._lock:
-            return self._register(job)
-
-    def try_register(
-        self,
-        job: Job,
-        *,
-        max_concurrent: int = 0,
-        max_concurrent_per_user: int = 0,
-        max_concurrent_per_org: int = 0,
-    ) -> Job | None:
-        """Register *job* only if under the concurrency caps, counting and inserting atomically under
-        the lock so two concurrent dispatches can't both slip past a cap (BE-0051). Returns None at
-        the global cap, at the per-user cap for an identified ``job.actor`` (BE-0015 7c-3), or at the
-        per-org cap for ``job.org`` (BE-0016 Tier B pool fairness). Each cap ``<= 0`` is unlimited.
-        A Device Farm batch has no cap of its own here: the worker that reserves the device bounds
-        its jobs in flight with its ``maxJobConcurrency`` (BE-0448)."""
-        self._release_finished()
-        leased = self._leased_groups()
-        with self._lock:
-            holding = Counter((j.org, j.actor) for j in self._running()) + Counter(leased)
-            if max_concurrent > 0 and holding.total() >= max_concurrent:
-                return None
-            if _blocked(
-                job, holding, per_user=max_concurrent_per_user, per_org=max_concurrent_per_org
-            ):
-                return None
             return self._register(job)
 
     def submit(
@@ -189,35 +163,52 @@ class JobRegistry:
     ) -> list[Job]:
         """Admit held jobs while the caps leave room, choosing the org by weighted round-robin.
 
-        Each round considers the orgs whose oldest held job no cap blocks, and an org at its cap
-        sits the round out; within an org, jobs keep their submission order (BE-0170). Counting and
-        admitting share one hold of the lock, as in `try_register`, so concurrent drains cannot
+        Each round considers the orgs holding a job no cap blocks, and an org at its cap sits the
+        round out. Within an org, jobs keep their submission order, except that a job held back by
+        its user's own cap lets a colleague's later job go first (BE-0170). Counting and
+        admitting share one hold of the lock, as `submit` does, so concurrent drains cannot
         overshoot a cap. Returns the admitted jobs, now ``running``, in admission order.
 
         Args:
             weights: Each org's share of the rounds; an org not named, or named with a weight below
                 1, has weight 1.
         """
+        with self._lock:
+            if not self._pending:
+                return []
         self._release_finished()
         leased = self._leased_groups()
         admitted: list[Job] = []
         with self._lock:
             holding = Counter((j.org, j.actor) for j in self._running()) + Counter(leased)
             while not (max_concurrent > 0 and holding.total() >= max_concurrent):
-                ready = [
-                    org
+                # Each org offers its oldest job no cap blocks, so a user at their own cap does not
+                # keep a colleague's job behind it; FIFO holds among the jobs that can run.
+                offers = {
+                    org: job
                     for org, queue in self._pending.items()
-                    if not _blocked(
-                        queue[0],
-                        holding,
-                        per_user=max_concurrent_per_user,
-                        per_org=max_concurrent_per_org,
+                    if (
+                        job := next(
+                            (
+                                j
+                                for j in queue
+                                if not _blocked(
+                                    j,
+                                    holding,
+                                    per_user=max_concurrent_per_user,
+                                    per_org=max_concurrent_per_org,
+                                )
+                            ),
+                            None,
+                        )
                     )
-                ]
-                if not ready:
+                    is not None
+                }
+                if not offers:
                     break
-                org = self._pick(ready, weights or {})
-                job = self._pending[org].popleft()
+                org = self._pick(list(offers), weights or {})
+                job = offers[org]
+                self._pending[org].remove(job)
                 self._forget_if_empty(org)
                 job.status = "running"
                 holding[job.org, job.actor] += 1

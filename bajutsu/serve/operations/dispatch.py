@@ -63,6 +63,7 @@ from bajutsu.serve.helpers import (
     valid_scenario_ref,
     valid_sha256,
 )
+from bajutsu.serve.jobs import fail_unrun_job
 from bajutsu.serve.operations._common import _device_args, _resolve_org_or_forbid
 from bajutsu.serve.operations.composition import scenarios_zip_strays
 from bajutsu.serve.operations.config import launch_label, resolve_provider_env
@@ -329,9 +330,19 @@ def dispatch_admitted(state: ServeState) -> None:
     _dispatch_each(state, state.drain_pending())
 
 
+DISPATCH_FAILED_LINE = "error: the server could not queue this job for a worker; see the server log"
+
+
 def _dispatch_each(state: ServeState, admitted: list[Job]) -> None:
     for job in admitted:
-        state.executor.dispatch(state, job)
+        # The drain already marked every admitted job running, so one whose dispatch raised would
+        # hold a cap slot forever and strand the rest of the batch, which may be other orgs' jobs.
+        try:
+            state.executor.dispatch(state, job)
+        except Exception:
+            _logger.exception("could not dispatch job %s", job.id)
+            fail_unrun_job(state, job, DISPATCH_FAILED_LINE)
+            continue
         _log_dispatched(job)
 
 
@@ -1556,7 +1567,7 @@ def _register_group(
 ) -> tuple[Any, int]:
     """Write *jobs* to the queue as one group, all or nothing, and admit them once written (BE-0484).
 
-    The jobs bypass `try_register`: the caps apply when a worker leases them, so none cuts a group
+    The jobs bypass `submit`: the caps apply when a worker leases them, so none cuts a group
     short, and a retry of the key never meets a half-written fan-out.
     """
     from bajutsu.serve.server.db import QueuedJob

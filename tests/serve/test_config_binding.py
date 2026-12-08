@@ -11,6 +11,7 @@ from __future__ import annotations
 import dataclasses
 from functools import partial
 from pathlib import Path
+from typing import Any
 
 import pytest
 from _shared import fake_popen, project
@@ -155,11 +156,16 @@ def test_a_registered_job_keeps_the_directory_it_was_accepted_against(tmp_path: 
     assert job.cwd == at_enqueue  # the accepted job did not
 
 
+def _admitted(target: Any, job: srv.Job, **caps: int) -> srv.Job | None:
+    """*job* when submitting it admits it, None when the caps hold it (BE-0170)."""
+    return job if job in target.submit(job, **caps) else None
+
+
 def test_the_capped_registration_path_freezes_it_too(tmp_path: Path) -> None:
-    # `try_register` is the path every dispatcher actually takes; a job accepted under the caps must
+    # `submit` is the path every dispatcher actually takes; a job accepted under the caps must
     # carry the same frozen directory as one registered directly.
     state = _state(tmp_path)
-    job = state.try_register(srv.Job(cmd=["bajutsu", "run"]))
+    job = _admitted(state, srv.Job(cmd=["bajutsu", "run"]))
     assert job is not None and job.cwd == state.binding.cwd
 
 

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from _shared import _post, _serve, fake_popen, project
 from sqlalchemy import Engine
@@ -116,6 +117,11 @@ def test_unlimited_when_cap_is_zero(tmp_path: Path) -> None:
         server.server_close()
 
 
+def _admitted(target: Any, job: srv.Job, **caps: int) -> srv.Job | None:
+    """*job* when submitting it admits it, None when the caps hold it (BE-0170)."""
+    return job if job in target.submit(job, **caps) else None
+
+
 def test_cap_releases_a_job_the_jobs_table_finished(
     tmp_path: Path, serve_engine: Callable[..., Engine]
 ) -> None:
@@ -133,13 +139,13 @@ def test_cap_releases_a_job_the_jobs_table_finished(
         repository=repo,
         max_concurrent=1,
     )
-    first = state.try_register(srv.Job(cmd=[], org="o"))
+    first = _admitted(state, srv.Job(cmd=[], org="o"))
     assert first is not None
     # No row yet: a job is registered before the executor enqueues it, so a missing row must read as
     # still running — else every dispatch in that window slips past the cap instead of being capped.
-    assert state.try_register(srv.Job(cmd=[], org="o")) is None
+    assert not _admitted(state, srv.Job(cmd=[], org="o"))
     repo.enqueue_job(first.id, "o", {})
-    assert state.try_register(srv.Job(cmd=[], org="o")) is None  # at the cap
+    assert not _admitted(state, srv.Job(cmd=[], org="o"))  # at the cap
     assert state.active_jobs() == 1
 
     leased = repo.lease_job("w")
@@ -147,4 +153,6 @@ def test_cap_releases_a_job_the_jobs_table_finished(
     assert repo.fail_job(first.id, error="boom", worker_id="w")
 
     assert state.active_jobs() == 0
-    assert state.try_register(srv.Job(cmd=[], org="o")) is not None
+    # The slot goes to the jobs held meanwhile, oldest first, before any later arrival.
+    assert not _admitted(state, srv.Job(cmd=[], org="o"))
+    assert state.active_jobs() == 1

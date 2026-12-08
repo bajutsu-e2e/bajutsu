@@ -34,7 +34,6 @@ from bajutsu.serve.helpers import (
     valid_scenario_ref,
 )
 from bajutsu.serve.operations._common import (
-    HELD_NOTICE,
     _resolve_org_or_forbid,
     awaiting_human,
     no_worker_notice,
@@ -963,10 +962,7 @@ def job_view(
     if job is None or (machine_org is not None and job.org != machine_org):
         return {"error": "no such job"}, 404
     view = job.view(include_lines=include_lines)
-    if view["status"] == "queued":
-        # Held at the concurrency caps, it has no row and no bus result yet (BE-0170).
-        view["notice"] = HELD_NOTICE
-        return view, 200
+
     # A job that ended on this process's own `Job` (one failed at dispatch) has an authoritative
     # view. A job that ran on a worker leaves the control-plane Job "running"; fall back to the
     # bus's terminal status then (BE-0015 W2).

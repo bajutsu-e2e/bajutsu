@@ -130,11 +130,14 @@ HELD_NOTICE = (
 
 
 def no_worker_notice(state: ServeState, job: Job) -> str | None:
-    """`NO_WORKER_NOTICE` while *job* waits in the queue with no live worker to serve it, else None.
+    """The notice a waiting *job* carries, else None.
 
-    Decided by the queue's own lease and liveness data (`Repository.lacks_live_worker`), with no
-    timer of its own, so the answer is the same on every read.
+    `HELD_NOTICE` while the concurrency caps hold it (BE-0170), `NO_WORKER_NOTICE` while it waits in
+    the queue with no live worker to serve it. Both come from state read now, with no timer of its
+    own, so the answer is the same on every read, and the job page and its event stream agree.
     """
+    if job.status == "queued":
+        return HELD_NOTICE
     if state.repository is None or job.status == "done" or job.kind is None:
         return None
     return NO_WORKER_NOTICE if state.repository.lacks_live_worker(job.id) else None

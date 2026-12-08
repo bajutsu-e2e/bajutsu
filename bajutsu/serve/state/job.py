@@ -61,7 +61,7 @@ class RunIntent:
 
 @dataclass
 class Job:
-    # `id` is assigned by `ServeState.register`/`try_register` (from the job sequence); a caller
+    # `id` is assigned by `ServeState.register`/`submit` (from the job sequence); a caller
     # builds a Job without one. The worker rebuilds a Job with the control-plane id passed in.
     id: str = ""
     cmd: list[str] = field(default_factory=list)
