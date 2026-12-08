@@ -1,14 +1,14 @@
 # Multi-target scenarios
 
-A scenario can drive more than one app in one run, such as an iOS app beside a web page, or two
-builds of one app on one device. This page covers `targets`, `primaryTarget`, `installs`, the
-per-step `target`, `setPrimaryTarget`, `installApp`, and device groups. It also covers what the
-targets share. Key tables are in [`../generated/scenario.md`](../generated/scenario.md).
+A scenario can drive more than one app in one run. For example, an iOS app beside a web page, or two
+builds of one app on one device. This page covers the keys `targets`, `primaryTarget`, and `installs`.
+It also covers `target` per step, `setPrimaryTarget`, `installApp`, and device groups.
+Last, it covers what the targets share. Key tables are in [`../generated/scenario.md`](../generated/scenario.md).
 
-Source: `bajutsu/common/scenario/models/scenario/scenario.py`,
-`bajutsu/common/scenario/models/scenario/_targets.py`,
-`bajutsu/common/orchestrator/loop/target_roster.py`, `bajutsu/common/runner/pipeline.py`,
-`bajutsu/common/scenario/expand.py`
+Source: `bajutsu/common/scenario/models/scenario/scenario.py`.
+Also `bajutsu/common/scenario/models/scenario/_targets.py`.
+Also `bajutsu/common/orchestrator/loop/target_roster.py`. Also `bajutsu/common/runner/pipeline.py`.
+Also `bajutsu/common/scenario/expand.py`
 
 ## Keys
 
@@ -27,38 +27,40 @@ A name appears once in `targets`. A group holds at least two names, so one targe
 
 | `targets` holds | A step's `target` |
 |---|---|
-| No names | Not allowed. The run uses the CLI's `--target`. |
+| No names | Not allowed. The run uses `--target` from the command line. |
 | One name | Optional. If set, it must be that name. |
 | Two or more | Required, unless `primaryTarget` is set. A named target must be declared. |
 
-The same rule covers a top-level `expect` entry, and `target` is allowed on no other assertion. An
+The same rule covers a top-level `expect` entry. No other assertion takes `target`. An
 `interrupts` entry may always omit it and then watches the primary. A step inside a `web:` or `app:`
 block must omit `target`, since the block's own device runs it.
 
 ## Setting a target for many steps
 
 - **Per step.** `target: web` beside the action.
-- **Target group.** A step holding `target` and `steps`, with no action, names the target once for
-  its run of steps. The nested steps must omit `target`. It cannot nest directly in another target group, sit in a `web:` or
-  `app:` block, or hold `setPrimaryTarget`.
-- **`use` and `group`.** A `target` on either is stamped on every step they yield that omits its own.
+- **Target group.** A step with `target` and `steps` but no action names the target once.
+  The name covers its run of steps. The nested steps must omit `target`. It cannot nest directly in another target group.
+  It cannot sit in a `web:` or `app:` block or hold `setPrimaryTarget`.
+- **`use` and `group`.** A `target` on either stamps every step they yield that omits its own.
   A step that names a different target fails at load.
 
 ## Launch and teardown
 
 Every bare-name target leases a device and launches before the first step. A device group's primary,
 and its `installs` members, launch before the first step. All targets tear down together after the
-last phase. A scenario with no `targets` uses the one target the CLI names.
+last phase. A scenario with no `targets` uses the one target that the Command Line Interface (CLI) names.
 
 ## `setPrimaryTarget`
 
-`setPrimaryTarget: { target }` changes the default for later steps. From that step on, a step, an
-`expect` entry, or an `interrupts` entry that omits `target` runs on the new target.
+`setPrimaryTarget: { target }` changes the default for later steps. Afterward, any step, `expect` entry, or `interrupts` entry
+that omits `target` runs on the new one.
 
-- It is allowed among a scenario's top-level `steps` only: not in `if`, `forEach`, `while`, a target
-  group, `web:`, `app:`, `setup`, `cleanup`, or `interrupts`.
+- A scenario's top-level `steps` may hold it. These places may not hold it:
+  - `if`, `forEach` and `while`.
+  - A target group, `web:` and `app:`.
+  - `setup`, `cleanup` and `interrupts`.
 - It takes its target as the argument, never as a `target` modifier.
-- It changes routing only. Leasing, evidence, and crash recovery stay with the declared primary.
+- It changes routing alone. Leasing, evidence, and recovery from an abnormal exit stay with the declared primary.
 - A retired member cannot become the primary.
 
 ## Device groups
@@ -67,21 +69,25 @@ last phase. A scenario with no `targets` uses the one target the CLI names.
 The backend must declare `deviceGroup` ([`../generated/capabilities.md`](../generated/capabilities.md)).
 
 - The first name in `targets` is the primary. It always installs and launches.
-- A group after the first must list at least one member in `installs`. `installs` names only declared
-  targets, with no repeats.
+- A group after the first must list at least one member in `installs`. `installs` names declared
+  targets alone, with no repeats.
 - A member that is neither the primary nor in `installs` is a later member. It starts with nothing
   installed.
-- `installApp: { from: <member>, keepData: true }` installs a later member's build on the device the
-  step runs against. The build path stays in that target's config. `keepData: false` uninstalls the
+- `installApp: { from: <member>, keepData: true }` installs a later member's build.
+  It installs on the step's device. The build path stays in that target's config. `keepData: false` uninstalls the
   same identifier first. The step launches nothing.
 - A `foreground` step addressed to the member launches it.
 - A later member installs once per scenario. `installApp` is not allowed in a `web:` or `app:` block.
 - A member's status moves from not installed, to installed, to running. It becomes retired when another
   member's build with the same identifier replaces its app.
 
-A step that names a member out of order fails with the cause, for example `target 'x' is not installed
-yet: an installApp step must install it before any other step addresses it`. A retired target and a
-target that has not launched fail the same way.
+A step that names a member out of order fails with the cause, for example:
+
+```text
+target 'x' is not installed yet: an installApp step must install it before any other step addresses it
+```
+
+A retired target and a target that has not launched fail the same way.
 
 ## State across targets
 
@@ -90,19 +96,18 @@ target that has not launched fail the same way.
 | Step numbering | One counter per phase across every target. |
 | Variables | One `vars` map, so a value one target's `extract` stored reaches an assertion on another. |
 | Verdict | One verdict per scenario. The first failing step ends its phase, whatever its target. |
-| Config hooks | Each declared target's `hooks.setup` folds in declared order. Its `hooks.cleanup` folds in reverse. Each hook step is stamped with its own target. |
+| Config `hooks` | Each declared target's `hooks.setup` folds in declared order. Its `hooks.cleanup` folds in reverse. Each `hooks` step carries its own target. |
 | Network capture | A group's members share one collector, so its traffic is written once. See [network.md](network.md). |
 
-Each target keeps its own driver, evidence sink, alert guard, collector, and config. A scenario-wide
-recording, such as video, starts for every declared target. Redaction uses the union of every
+Each target keeps its own driver, evidence sink, alert guard and collector, plus its config. A scenario-wide
+recording, such as video, starts for every declared target. Masking uses the union of every
 target's `redact`.
 
 ## Evidence layout
 
-With two or more targets, every target's evidence nests in a subdirectory named for the target inside
-the scenario's directory, the primary included. A scenario with one target keeps its files directly
-in the scenario's directory. The files are listed
-in [outputs.md](../outputs.md).
+With two or more targets, every target's evidence nests in a subdirectory named for the target.
+The subdirectory sits in the scenario's directory, and the primary gets one too. A scenario with one target keeps its files directly
+in the scenario's directory. [outputs.md](../outputs.md) lists the files.
 
 ## Example
 

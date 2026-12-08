@@ -1,34 +1,34 @@
-# Config hooks reference
+# Config `hooks` reference
 
 External commands that a target's `hooks` block runs around a run and around each scenario.
 It also covers the policy that decides whether they run at all.
-A hook is an exit code and an output file, never a verdict.
+A `hooks` entry is an exit code and an output file, never a verdict.
 The scenario's assertions still decide pass or fail, as [concepts.md](../concepts.md) says.
 [config.md](config.md#hooks) covers the step lists of the same block.
 Scenarios declare their own lists in [phases](scenario/phases.md).
 
-Source: `bajutsu/common/config/schema/hooks.py`, `bajutsu/common/scenario/models/hook_command.py`, `bajutsu/common/scenario/models/hook_component.py`, `bajutsu/common/runner/hook_commands.py`, `bajutsu/common/runner/hook_session.py`, `bajutsu/common/capability/command_policy.py`
+Source: `bajutsu/common/config/schema/hooks.py`. Also `bajutsu/common/scenario/models/hook_command.py`. Also `bajutsu/common/scenario/models/hook_component.py`. Also `bajutsu/common/runner/hook_commands.py`. Also `bajutsu/common/runner/hook_session.py`. Also `bajutsu/common/capability/command_policy.py`
 
 ## Lifecycle
 
 Key tables: [Hooks](generated/config.md#hooks), [HookCommand](generated/config.md#hookcommand),
 [HookUse](generated/config.md#hookuse), [HookSandbox](generated/config.md#hooksandbox).
 
-| List | Runs | Failure effect |
+| List | Runs | Effect of an error |
 |---|---|---|
 | `beforeRun` | Once, before the first device lease. | Later `beforeRun` entries are skipped and `afterRun` runs. Every scenario fails with the reason, the report is written, and the run exits 2. |
 | `beforeScenario` | Before each scenario, ahead of its device lease and app launch. | Later entries are skipped. The scenario's launch and steps are skipped and it fails. |
-| `afterScenario` | After each scenario's verdict exists. | The scenario's verdict becomes a failure, with the reason appended. Later entries still run. |
+| `afterScenario` | After each scenario's verdict exists. | The scenario does not pass, with the reason appended. Later entries still run. |
 | `afterRun` | Once, after the last scenario. | Verdicts stay as they were. The run prints `afterRun failed: <reason>` and exits 2. Later entries still run. |
 
 - Entries run in declaration order and each runs to completion before the next starts.
-- With several targets, `before` lists run in declared target order and `after` lists in reverse.
+- With more than one target, `before` lists run in declared target order and `after` lists in reverse.
 - A scenario's `beforeScenario` outputs reach its `afterScenario`. A teardown can undo what the setup made.
-- `record`, `crawl`, and `repl` run `beforeRun` and `afterRun` only. A `${hooks.*}` token in `subject.context` that names a `beforeScenario` entry exits 2.
+- `record`, `crawl`, and `repl` run `beforeRun` and `afterRun` lists alone. A `${hooks.*}` token in `subject.context` that names a `beforeScenario` entry exits 2.
 
 ## Entry fields
 
-An entry names exactly one of `cmd` or `use`. Names, `when`, and `on` are checked when the config loads.
+An entry names one of `cmd` or `use`, never both. The loader checks names, `when`, and `on` when the config loads.
 
 | Field | Behavior |
 |---|---|
@@ -36,19 +36,19 @@ An entry names exactly one of `cmd` or `use`. Names, `when`, and `on` are checke
 | `use` | The name of a script the worker lists under `namedCommands`. `cwd` is ignored and `env` may set only the variables that entry lists. |
 | `name` | Required when a scenario or a later command reads the entry's outputs. Starts with a letter, holds letters, digits, and `_`, and never contains `__`. Unique across all four lists of every target the run drives; a clash exits 2. |
 | `cwd` | Resolved from the config file's directory. |
-| `env` | Extra variables, laid over the worker's environment and the `BAJUTSU_*` ones below. |
+| `env` | Extra variables, added on top of the worker's environment and the `BAJUTSU_*` ones below. |
 | `timeout` | Seconds, default 300, above 0. On expiry the command's process group gets `SIGTERM`, then `SIGKILL` after 5 seconds, and the entry fails with `timed out`. |
 | `on` | `always` (default), `success`, or `failure`: the verdict an `after` entry answers. Not allowed on `before` lists. |
 | `mask` | `true` masks the entry's output values in evidence as a `${secrets.*}` value is. |
 | `when` | Runs the entry only where the condition holds. See [when](#when). |
 | `annotate`, `files` | Turns the entry into a review outside the verdict. See [Annotations](#annotations). |
 
-## Execution
+## Running a command
 
 The runner starts each command in its own process group and waits for it. Output goes to files, never
 to a pipe, so a server a script leaves running cannot hold the run open.
-Each command's log is copied into the run's evidence under `hooks/`.
-Secrets and masked values are replaced in the copy.
+The runner copies each command's log into the run's evidence under `hooks/`.
+It replaces secrets and masked values in the copy.
 
 A readiness check belongs to the command. A script that starts a server exits once the server answers.
 The command receives these variables on top of the worker's own:
@@ -64,9 +64,9 @@ The command receives these variables on top of the worker's own:
 | `BAJUTSU_OUTPUT` | Path of the file the command writes its values to. |
 | `BAJUTSU_HOOK__<name>__<key>` | A value an earlier entry wrote. |
 
-An entry writes one `key=value` per line to `$BAJUTSU_OUTPUT`. Blank lines are skipped, and a value
+An entry writes one `key=value` per line to `$BAJUTSU_OUTPUT`. The runner skips blank lines, and a value
 keeps everything after the first `=`. A line without `=`, a key that breaks the name rule, or a
-repeated key fails the entry. Values from a failed entry are kept.
+repeated key fails the entry. The runner keeps values from an entry that did not pass.
 A teardown can then read what a half-finished setup created.
 
 A scenario reads a value as `${hooks.<name>.<key>}`.
@@ -89,9 +89,9 @@ entry appears in the report with its condition.
 
 An `after` entry with `annotate: <name>` reviews the run from outside the verdict. Its exit code and
 timeout fail nothing, and the report's annotation panel shows it under that name. A malformed
-`$BAJUTSU_OUTPUT` or a command that cannot start still counts as a failure. `files` lists paths the
-command wrote. They are copied into the run directory and linked beside the annotation.
-The copy needs a policy that runs the entry on the host. Else the report says why.
+`$BAJUTSU_OUTPUT` or a command that cannot start still counts as an error. `files` lists paths the
+command wrote. The runner copies them into the run directory and links them beside the annotation.
+The copy needs a policy that runs the entry on the worker machine. Else the report says why.
 
 ## Components
 
@@ -107,9 +107,9 @@ The copy needs a policy that runs the entry on the host. Else the report says wh
 A component holds `params` and any of the four command lists, `setup`, and `cleanup`.
 It needs at least one entry. It cannot hold `use`, `interrupts`, or `sandbox`.
 The loader expands it into the target's lists and empties `hooks.use`.
-Entry names are scoped to the target. A command reads its own application's outputs by local names.
+A target scopes its entry names. A command reads its own application's outputs by local names.
 
-## Execution policy
+## Run policy
 
 The worker decides whether a config's commands run, by where the config came from. `commandExecution`
 in `worker.yaml` sets one mode per source. See [self-hosting workers](../guides/self-hosting/workers.md).
@@ -122,19 +122,19 @@ in `worker.yaml` sets one mode per source. See [self-hosting workers](../guides/
 
 | Mode | `cmd` entries | `use` entries |
 |---|---|---|
-| `allow` | Run on the host. | Run on the host. |
-| `sandbox` | Run in a container. | Run on the host. |
-| `named` | Refused. | Run on the host. |
+| `allow` | Run on the worker. | Run on the worker. |
+| `sandbox` | Run in a container. | Run on the worker. |
+| `named` | Refused. | Run on the worker. |
 | `deny` | Refused. | Refused. |
 
-A refused entry exits 2 before any device work. A component file is judged by the stricter of its own
-source and the config's.
+A refused entry exits 2 before any device work. The stricter of a component file's own
+source and the config's source governs the file.
 
 Under `sandbox` the target must declare `hooks.sandbox`, else the run exits 2 naming the block.
-Give exactly one of `dockerImage` or `dockerfile`, a path inside the config's directory.
-`ports` (1 to 65535) are published on the worker's loopback interface.
+Give one of `dockerImage` or `dockerfile`, not both and not neither. `dockerfile` is a path inside the config's directory.
+The worker publishes `ports` (1 to 65535) on its loopback interface.
 One container per target lives from before `beforeRun` to after `afterRun`.
-A server the first script starts keeps serving. It mounts only the config's directory.
+A server the first script starts keeps serving. It mounts the config's directory alone.
 
 ## Example
 

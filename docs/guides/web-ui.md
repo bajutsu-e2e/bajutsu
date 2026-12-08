@@ -1,6 +1,6 @@
 # Web UI
 
-Launch the browser app that runs scenarios, shows their reports, and authors new scenarios. The UI queues every job for a [worker](self-hosting/workers.md) and never judges a run itself: the verdict comes from the runner on the worker.
+Launch the browser app that runs scenarios, shows their reports, and authors new scenarios. The UI queues every job for a [worker](self-hosting/workers.md). It never judges a run itself. The verdict comes from the runner on the worker.
 
 ## Prerequisites
 
@@ -16,9 +16,9 @@ Launch the browser app that runs scenarios, shows their reports, and authors new
    make serve ARGS="--config demos/showcase/showcase.config.yaml --port 8766"
    ```
 
-2. Open `http://127.0.0.1:8765`. The default port is 8765 and the default host is `127.0.0.1`.
+2. Open `http://127.0.0.1:8765`. The default port is 8765 and the default address is `127.0.0.1`.
 
-`make serve` runs `scripts/serve.sh`. The script installs the dependencies the bound config's backends need, then starts `bajutsu serve` and one local `bajutsu worker` beside it. The worker stops when the server stops. Set `SERVE_WORKER=0` to start the server alone and attach workers of your own.
+`make serve` runs `scripts/serve.sh`. The script installs the dependencies the bound config's backends need. Then it starts `bajutsu serve` and one local `bajutsu worker` beside it. The worker stops when the server stops. Set `SERVE_WORKER=0` to start the server alone and attach workers of your own.
 
 | Flag | Meaning |
 |---|---|
@@ -26,11 +26,11 @@ Launch the browser app that runs scenarios, shows their reports, and authors new
 | `--root` | Directory the UI's file browser may explore. Default: the current directory. |
 | `--scenarios`, `--baselines` | Override the scenarios directory and the visual baselines directory. |
 | `--runs` | Runs root the reports are read from. Default: `runs`. |
-| `--host`, `--port` | Bind address. A non-loopback host requires a token. |
+| `--host`, `--port` | Bind address. A non-loopback address requires a token. |
 | `--token` | Shared token for every request. Also read from `BAJUTSU_SERVE_TOKEN`. |
 | `--max-concurrent-runs` | Cap on concurrent jobs. Default: 4. A job over the cap answers 429. |
 
-The full flag list is in [the CLI reference](../reference/generated/cli.md#bajutsu-serve). To run one machine for a team, see [single-machine hosting](self-hosting/single-machine.md).
+The full flag list is in the Command Line Interface (CLI) reference, section [bajutsu serve](../reference/generated/cli.md#bajutsu-serve). To run one machine for a team, see [single-machine hosting](self-hosting/single-machine.md).
 
 ## How a config is bound
 
@@ -44,7 +44,7 @@ The bound config decides where a run finds its scenarios, binary, and secrets. B
 | Upload | A `.zip` holding the config, its scenarios, and the built binary. |
 | Artifacts | The config, scenarios, and binary uploaded one at a time. Each part is stored by its sha256, so an unchanged part is not sent again. |
 
-A bind made in the UI belongs to the browser session that made it. A session with no bind of its own inherits what its organization last bound.
+A bind made in the UI belongs to the signed-in browser that made it. A browser with no bind of its own inherits what its organization last bound.
 
 ## Tabs
 
@@ -52,13 +52,13 @@ A bind made in the UI belongs to the browser session that made it. A session wit
 |---|---|---|
 | Evidence, Runs | List stored runs. Open a report, filter, compare two runs, delete. | `bajutsu report`, `bajutsu trace`, `bajutsu export` |
 | Evidence, Crawls | List stored crawl maps. | `bajutsu crawl` output |
-| Evidence, review mode | Triage a failed run. Approve screenshots as visual baselines. Editor role. | `bajutsu triage`, `bajutsu approve` |
+| Evidence, review mode | Triage a run that did not pass. Approve screenshots as visual baselines. Editor role. | `bajutsu triage`, `bajutsu approve` |
 | Run, Replay | Run scenarios and stream the log. Fan-out sends each scenario as its own job. | `bajutsu run` |
 | Run, Record | Author a scenario from a goal. The AI may pause to ask you. | `bajutsu record` |
 | Run, Crawl | Explore the app and draw the screen graph live. | `bajutsu crawl` |
 | Authoring, Capture | Tap the live screen to append steps. | none |
 | Authoring, Edit | Pick a selector from the screen. Live lint and code generation. | `bajutsu lint`, `bajutsu codegen` |
-| Authoring, Enrich | Propose assertions for a scenario. Uses AI. You accept or reject each. | none |
+| Authoring, Enrich | Propose assertions for a scenario. Uses AI. You accept or turn down each. | none |
 | Insights, Stats | Pass rate and duration trend over stored runs. | `bajutsu stats` |
 | Insights, Flaky | Scenarios ranked by verdict flips. | `bajutsu flakiness` |
 | Insights, Coverage | Which declared id namespaces the scenarios touch. | `bajutsu coverage` |
@@ -72,7 +72,7 @@ Admin sections:
 
 | Section | Shows |
 |---|---|
-| Server | How the running server is configured, read-only. Host paths are withheld on a hosted server. |
+| Server | How the running server is configured, read-only. Machine paths are withheld on a hosted server. |
 | Design | Every design token and the component catalog. |
 | Orgs | Organizations and members. Present only when the server has a database. See [the server guide](self-hosting/server.md). |
 | Workers | Connected workers and the jobs they hold. Present only when the server has a queue. See [workers](self-hosting/workers.md). |
@@ -84,23 +84,23 @@ Cancel needs the editor role and acts on a job in any state.
 | Job state | What cancel does |
 |---|---|
 | Queued | Marks it cancelled. No worker ever leases it. |
-| Leased | Flags it. The worker sees the flag on its next heartbeat, stops the run, and posts a cancelled result. |
+| Leased | Flags it. The worker sees the flag on its next `heartbeat`, stops the run, and posts a cancelled result. |
 | Finished | Changes nothing. The reply reports the final status. |
 
-A cancelled run gets a grace window to write its manifest and report before the worker kills it. The window is 90 seconds by default. Set `BAJUTSU_CANCEL_GRACE` (seconds) in the worker's environment to change it. A leased job stays `leased` until the worker reports.
+A cancelled run gets a grace window to write its manifest and report. After it, the worker stops the run forcibly. The window is 90 seconds by default. Set `BAJUTSU_CANCEL_GRACE` (seconds) in the worker's environment to change it. A leased job stays `leased` until the worker reports.
 
 ## Run-set fan-out
 
-The Fan-out toggle in Replay posts the chosen scenarios to `POST /api/run-set`. The server writes one job per scenario as a group, all or nothing, and any worker serving the target's platform may lease a job.
+The Fan-out toggle in Replay posts the chosen scenarios to `POST /api/run-set`. The server writes one job per scenario as a group, all or nothing. Any worker serving the target's platform may lease a job.
 
-- One unknown scenario name fails the whole request and dispatches nothing.
+- One unknown scenario name makes the server refuse the whole request and dispatches nothing.
 - **Stop all** cancels every unfinished job of the group.
-- The group conclusion is `pending` while any job is unfinished. It becomes `failure` when a job that was not cancelled did not end with exit code 0, then `cancelled` when any job was cancelled, else `success`.
-- `failFast: true` in the request stops the remaining jobs after the first failure.
+- The group conclusion is `pending` while any job has not finished. After all jobs finish, `failure` means an uncancelled job ended with a nonzero exit code. Else `cancelled` means somebody cancelled a job, else `success`.
+- `failFast: true` in the request stops the remaining jobs after the first job that does not pass.
 - A `groupKey` makes a retried request idempotent. The same key with a different request answers 409.
 - `notify` names a sink from `--group-notify-config`. See [server operations](self-hosting/operations.md).
 
-## Share by URL
+## Share by Uniform Resource Locator (URL)
 
 The address bar always holds a link that reopens the same view.
 
@@ -111,15 +111,15 @@ The address bar always holds a link that reopens the same view.
 | `?tab=run&section=crawl` | A view. Also `insights`, `authoring`, and `trash`. |
 | `?tab=settings&section=ai` | A Settings or Admin section. |
 
-A link carries the sharer's organization as `org=<slug>`. A viewer who belongs to that organization is asked to switch to it. A sign-in round trip keeps the link.
+A link carries the sharer's organization as `org=<slug>`. The UI asks a viewer who belongs to that organization to switch to it. A sign-in round trip keeps the link.
 
 ## Settings
 
 | Section | Holds |
 |---|---|
 | Config | The bound config and its source. |
-| AI | The AI provider, model, effort, and the write-once API key or token. Only the AI paths need them. |
+| AI | The AI provider, model, effort, and the write-once Application Programming Interface (API) key or token. Only the AI paths need them. |
 | Secrets | A masked, write-once field for each `${secrets.X}` the bound config's scenarios declare. |
 | Debug | Layout outlines, a browser-side aid. |
 
-Secrets are stored encrypted per organization and are masked in logs. Setting a key, a token, or a secret needs the admin role.
+The server stores secrets encrypted per organization and masks them in logs. Setting a key, a token, or a secret needs the admin role.

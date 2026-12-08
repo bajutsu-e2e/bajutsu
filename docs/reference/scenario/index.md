@@ -2,9 +2,9 @@
 
 A scenario file is YAML that holds one or more scenarios. This page covers the file forms, the version gate, the top-level keys, and the load rules. Linked pages cover the rest.
 
-Source: `bajutsu/common/scenario/load.py`, `bajutsu/common/scenario/models/scenario/`, `bajutsu/common/_yaml.py`
+Source: `bajutsu/common/scenario/load.py`, `bajutsu/common/_yaml.py`. Also `bajutsu/common/scenario/models/scenario/`.
 
-The exhaustive key and type tables are generated: [scenario keys](../generated/scenario.md), [steps](../generated/scenario-steps.md), and [assertions](../generated/scenario-assertions.md).
+The generator writes the exhaustive key and type tables: [scenario keys](../generated/scenario.md), [steps](../generated/scenario-steps.md), and [assertions](../generated/scenario-assertions.md).
 
 ## File forms
 
@@ -20,7 +20,7 @@ The exhaustive key and type tables are generated: [scenario keys](../generated/s
 | `components` | map of name to component | `{}` | Components that only this file's `use` steps can name. |
 | `scenarios` | list | required | The scenarios of the file. |
 
-A `components` key must be a bare name. A key with a `/` or a `.yaml` / `.yml` suffix is refused, because `use` reads that as a file path. See [control flow](control-flow.md).
+A `components` key must be a bare name. The loader refuses a key with a `/` or a `.yaml` / `.yml` suffix, because `use` reads that as a file path. See [control flow](control-flow.md).
 
 ## Schema version gate
 
@@ -32,7 +32,7 @@ The current version is `1`. A file with no `schema` key is version 1.
 
 ## Scenario keys
 
-Defaults are the value when the key is omitted. "none" means the key is unset.
+A default is the value when the key is absent. "none" means the key is unset.
 
 | Key | Default | Meaning | Page |
 |---|---|---|---|
@@ -48,17 +48,17 @@ Defaults are the value when the key is omitted. "none" means the key is unset.
 | `data` | none | Inline data rows. The scenario runs once per row. | [control flow](control-flow.md) |
 | `dataFile` | none | Comma-separated file of data rows. Mutually exclusive with `data`. | [control flow](control-flow.md) |
 | `preconditions` | `{}` | Per-scenario `subject` launch overrides, `device` state, and `inheritSetup` (default `true`). | [phases](phases.md) |
-| `setup` | `[]` | Steps that run before `steps`. A failure aborts the scenario before `steps` starts. | [phases](phases.md) |
+| `setup` | `[]` | Steps that run before `steps`. A setup step that errors aborts the scenario before `steps` starts. | [phases](phases.md) |
 | `steps` | required | The step list. | step pages below |
 | `expect` | `[]` | Assertions evaluated after `steps`. | [assertions](assertions.md) |
 | `cleanup` | `[]` | Teardown rules keyed to the scenario outcome. | [phases](phases.md) |
 | `hooks` | none | External commands that run around this scenario. | [phases](phases.md) |
-| `capturePolicy` | `[]` | Rules that capture extra evidence when a trigger fires. | [evidence](../../guides/evidence.md) |
-| `network` | none | Per-scenario network settings, currently `filter.domains`. | [network](network.md) |
+| `capturePolicy` | `[]` | Rules that capture extra evidence when a trigger runs. | [evidence](../../guides/evidence.md) |
+| `network` | none | Per-scenario network settings, namely `filter.domains`. | [network](network.md) |
 | `mocks` | `[]` | Network stubs for the whole scenario. | [network](network.md) |
 | `redact` | none | Accepted by the loader and never applied at run time. | [evidence](../../guides/evidence.md) |
 
-Declare every redaction rule in the config under `evidence.redact`. A scenario's `redact.patterns` is refused.
+Declare every masking rule in the config under `evidence.redact`. The loader refuses a scenario's `redact.patterns`.
 
 ## Load rules
 
@@ -70,7 +70,7 @@ Declare every redaction rule in the config under `evidence.redact`. A scenario's
 
 ### YAML booleans and strings
 
-Only `true` and `false` load as booleans, in lower, title, or upper case. The words `yes`, `no`, `on`, and `off` stay strings. So `on:` in a `capturePolicy` rule is a key, and `equals: on` compares the text `on`.
+`true` and `false` alone load as booleans, in lower, title, or upper case. The words `yes`, `no`, `on`, and `off` stay strings. So `on:` in a `capturePolicy` rule is a key, and `equals: on` compares the text `on`.
 
 Text fields never accept a bare number. `equals: 5` fails with `Input should be a valid string`. Quote it as `equals: "5"`.
 
@@ -102,7 +102,7 @@ Check a file without running it with `bajutsu lint <file>`. See [the command ref
 | [app and device steps](steps-app-device.md) | Navigation, app control, device state, and system alerts. |
 | [data steps](steps-data.md) | `http`, `websocket`, `parseJson`, mocks, `totp`, `otp`, `email`, `generate`, `eval`, and `manual`. |
 | [control flow](control-flow.md) | `use`, `group`, `if`, `forEach`, `while`, components, data rows, tags, and templating. |
-| [phases](phases.md) | Preconditions, permissions, setup, cleanup, and hooks. |
+| [phases](phases.md) | Preconditions, permissions, setup, cleanup, and `hooks`. |
 | [interrupts](interrupts.md) | Screen and OS-prompt handlers. |
 | [multi-target](multi-target.md) | Several targets and device groups in one scenario. |
 | [network](network.md) | Network observation and mocks. |

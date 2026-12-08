@@ -1,8 +1,7 @@
 # Git workflow
 
-Guide to git in this repository: one isolated worktree per session, one topic per branch,
-frequent rebasing, and secret handling. Humans and agents push in parallel, so these rules keep
-their branches independent.
+Guide to Git in this repository. It covers a worktree per agent, a topic per branch, rebasing, and secret handling. Humans and agents push in parallel. These
+rules keep their branches independent.
 
 ## Start a topic
 
@@ -36,7 +35,7 @@ That script refuses until the work landed on `origin/main`. Git ignores generate
 
 - Start from the latest main: `git fetch origin && git rebase origin/main`.
 - Rebase often so conflicts stay a line or two. `make preflight` fetches, rebases, runs
-  `make check`, and prints a done checklist. The command is advisory; the pre-push hook is the gate.
+  `make check`, and prints a done checklist. The command is advisory; the pre-push script is the gate.
 - `make hooks` (run by `make setup` and `make check`) wires three local settings:
   - `core.hooksPath` set to `.githooks`.
   - Merge drivers for `uv.lock` and the generated skill output. They regenerate the file
@@ -51,37 +50,41 @@ Announce a change to one of these surfaces up front, so other sessions can wait 
 
 | Surface | Path |
 |---|---|
-| Driver API | `bajutsu/common/drivers/base/` |
+| Driver Application Programming Interface (API) | `bajutsu/common/drivers/base/` |
 | Scenario schema | `bajutsu/common/scenario/models/` |
 | Config shape | `bajutsu/common/config/` |
 
-## Forbidden git config keys
+## Forbidden Git config keys
 
 - Never set `core.worktree` or `core.bare = true` in the shared `.git/config`. They describe one
   working tree and misdirect every worktree at once.
-- `make hooks` runs `scripts/check_worktree_config.sh`. It fails when either key sits in the
-  shared config with `extensions.worktreeConfig` on, and it prints the remedy without repairing.
+- `make hooks` runs `scripts/check_worktree_config.sh`.
+  The script stops with an error when either key sits in the shared config.
+  That check applies with `extensions.worktreeConfig` on.
+  It prints the remedy and repairs nothing.
 - When a single worktree needs one of them, set it with `git config --worktree`.
-- To clear a shared value, run `GIT_WORK_TREE=. git config --unset-all core.worktree` from the
-  affected worktree. Do the same for `core.bare`. Keep the `GIT_WORK_TREE=.` prefix: without it
-  the command fails when the setting names a removed worktree.
+- To clear a shared value, run this in the affected worktree:
+  `GIT_WORK_TREE=. git config --unset-all core.worktree`.
+  Do the same for `core.bare`.
+  Keep the `GIT_WORK_TREE=.` prefix.
+  Without it the command errors when the setting names a removed worktree.
 
 ## Secrets
 
 - Never commit a secret. `gitleaks` with the tracked `.gitleaks.toml` blocks it in four places.
-- The pre-commit hook scans staged files.
-- The prepare-commit-msg hook scans merges, and the commit-msg hook scans the message body.
+- The pre-commit script scans staged files.
+- The prepare-commit-msg script scans merges, and the commit-msg script scans the message body.
 - `make lint-secrets` runs in `make check` and CI.
-- No hook or gate skips when `gitleaks` is missing. Run `make lint-tools` to install it.
+- No commit script or gate skips when `gitleaks` is missing. Run `make lint-tools` to install it.
 - Locally `make lint-secrets` scans each commit in `origin/main..HEAD`. CI scans every tracked
   file. `LINT_SECRETS_FULL=1` forces a full local sweep.
 - A legitimate match, such as a fixture or placeholder, gets a scoped `[[allowlists]]` entry in
   `.gitleaks.toml`. Never loosen a pattern.
-- Keys for the AI paths (`ANTHROPIC_API_KEY`) go in `.env`, which git ignores.
+- Keys for the AI paths (`ANTHROPIC_API_KEY`) go in `.env`, which Git ignores.
 
 ## Commits and pushes
 
-- Write scoped, imperative commit subjects; the commit-msg hook enforces them
+- Write scoped, imperative commit subjects; the commit-msg script enforces them
   ([writing](writing.md#commit-messages)).
 - Push coherent units. Each push to a PR cancels the running review and starts a new one.
 - Never push red and never use `--no-verify` ([gate and CI](gate-and-ci.md#never-push-red)).

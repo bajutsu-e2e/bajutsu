@@ -1,6 +1,6 @@
 # Run outputs
 
-A `bajutsu run` writes one run directory under the runs root, `runs/` by default. This page covers the directory tree and the `manifest.json` fields. It also covers the JUnit, CTRF, and HTML exports and the exit codes. To choose which evidence a step records, see [evidence](../guides/evidence.md).
+A `bajutsu run` writes one run directory under the runs root, `runs/` by default. This page covers the directory tree and the `manifest.json` fields. It also covers the JUnit, Common Test Report Format (CTRF), and HTML exports and the exit codes. To choose which evidence a step records, see [evidence](../guides/evidence.md).
 
 Source: `bajutsu/common/report/`, `bajutsu/common/run_meta/`, `bajutsu/common/evidence/`
 
@@ -14,7 +14,7 @@ runs/20261208-124150/
   report.html            self-contained report
   junit.xml
   ctrf.json
-  scenario.yaml          the executed scenarios, as normalized YAML
+  scenario.yaml          the scenarios that ran, as normalized YAML
   00-ok/                 scenario sid: index, then the source file stem
     result.json          this scenario's entry, written when it ends
     step0/elements.json  per-step evidence
@@ -26,10 +26,10 @@ runs/20261208-124150/
 | Path | Meaning |
 |---|---|
 | `<runId>` | UTC start time as `YYYYmmdd-HHMMSS`. `bajutsu audit` prefixes it with `audit-`. |
-| `<sid>` | `NN-<stem>`: the zero-padded run-order index, a hyphen, then the scenario file's stem. Characters unsafe in a URL path become `_`. A scenario with no source file uses a slug of its name instead: lowercase ASCII letters and digits with `-` between runs. The stem or slug is capped at 60 characters. |
+| `<sid>` | `NN-<stem>`: the zero-padded run-order index, a hyphen, then the scenario file's stem. Characters unsafe in a Uniform Resource Locator (URL) path become `_`. A scenario with no source file uses a slug of its name instead: lowercase `ASCII` letters and digits with `-` between runs. The stem or slug is capped at 60 characters. |
 | `<sid>/step<N>/` | Evidence of step `N`, counted from 0. |
 | `<engine>/<sid>/` | A `--browsers` pass nests every scenario under its engine. A `runsOn` matrix nests under `run-NN`. The scenario's `evidence_prefix` records which. |
-| `result.json` | `{ "schemaVersion": N, "scenario": {...} }`: the scenario entry of the manifest. A run killed midway still leaves one per finished scenario. |
+| `result.json` | `{ "schemaVersion": N, "scenario": {...} }`: the scenario entry of the manifest. A run stopped midway still leaves one per finished scenario. |
 
 The runs root is a plain directory. `--runs-dir` changes it, and `--zip` also writes `runs/<runId>.zip`.
 
@@ -51,13 +51,13 @@ Which of these exist depends on the `capture` tokens in force. A step records `b
 | `visual` | `baseline-<name>` and, on a mismatch, `diff-<name>` | Assertion |
 | `saveEvents` | `events.json`, beside `network.json` | Scenario |
 | `--trace-driver` | `driver_trace.json` | Scenario |
-| app crash | `app-crash/`: the platform's own crash report | Run |
+| abnormal app exit | `app-crash/`: the platform's own report | Run |
 
 Text files pass the redactor first, so a configured secret never lands on disk.
 
 ## manifest.json
 
-`schemaVersion` is the render-model version: 28. A loader reads only the fields it knows. An older run stays readable, and a section it lacks reads as not captured.
+`schemaVersion` is the render-model version: 28. A loader skips fields it does not know. An older run stays readable, and a section it lacks reads as not captured.
 
 | Key | Meaning |
 |---|---|
@@ -76,13 +76,13 @@ Text files pass the redactor first, so a configured secret never lands on disk.
 | `notApplicable` | Runs no available device could satisfy; neither pass nor fail |
 | `redactionRules` | How often each `redact.patterns` rule matched, never what it matched |
 
-`provenance` holds `scenarioHash`, `toolVersion`, `gitRevision`, and `configSource` for a Git config. `scenarioHash` is a SHA-256 of the executed scenario plus fixture digests. `targets.<name>` records the build and source each target ran. `toolSource` records Bajutsu's own commit. Equal hashes group runs for flakiness analysis.
+`provenance` holds `scenarioHash`, `toolVersion`, `gitRevision`, and `configSource` for a Git config. `scenarioHash` is a `SHA-256` digest of the scenario as run plus fixture digests. `targets.<name>` records the build and source each target ran. `toolSource` records Bajutsu's own commit. Equal hashes group runs for flakiness analysis.
 
 ### Scenario entry
 
 | Key | Meaning |
 |---|---|
-| `scenario`, `ok`, `failure` | Name, verdict, and the first failure as `step N (action): reason` |
+| `scenario`, `ok`, `failure` | Name, verdict, and the first error as `step N (action): reason` |
 | `sid`, `evidence_prefix` | Directory name and the subtree a matrix pass wrote under |
 | `steps` | Step entries, below |
 | `expect_results` | One result per scenario-level `expect`: `ok`, `kind`, `detail`, `reason` |
@@ -105,7 +105,7 @@ Text files pass the redactor first, so a configured secret never lands on disk.
 | Key | Meaning |
 |---|---|
 | `index`, `action`, `target` | Position, action name, and the declared target that ran it |
-| `ok`, `reason` | Verdict and failure reason |
+| `ok`, `reason` | Verdict and reason it did not pass |
 | `duration_s`, `started_at` | Seconds taken; absolute epoch start |
 | `assertion_results` | Results of an inline `assert` |
 | `artifacts` | Entries of `name`, `kind`, `provider`, `depicts`, and `target`. `depicts` is `<driver>:<moment>`; equal values mean the same screen. |
@@ -117,7 +117,7 @@ Text files pass the redactor first, so a configured secret never lands on disk.
 | `while_runs`, `while_checks` | Body run count and every condition check of a `while` step |
 | `app_crashed` | `true` when the driver confirmed the app crashed |
 
-The disclosure fields are evidence only: no verdict reads them.
+The disclosure fields are merely evidence: no verdict reads them.
 
 ## JUnit and CTRF
 
@@ -126,8 +126,8 @@ Both are projections of the same results, rewritten with the manifest.
 | Manifest | `junit.xml` | `ctrf.json` |
 |---|---|---|
 | Scenario | `<testcase name classname="bajutsu">`; with an engine `classname="bajutsu.<engine>"` | `results.tests[]` with `name`, `status`, `duration` in ms |
-| Failed scenario | `<failure message>` with one line per step, `expect`, `setup`, and `cleanup` | `message`, and `trace` with the same lines |
-| Step | Inside the failure text | `steps[]`: `name`, `status`, and `extra` with `index`, `duration`, `reason`, `artifacts` |
+| Scenario that did not pass | `<failure message>` with one line per step, `expect`, `setup`, and `cleanup` | `message`, and `trace` with the same lines |
+| Step | Inside the `<failure>` text | `steps[]`: `name`, `status`, and `extra` with `index`, `duration`, `reason`, `artifacts` |
 | Engine and coordinates | Suffix in the name: `login [webkit]` | The same suffix, plus `browser` |
 | Not applicable | `<skipped message="not applicable: ...">` | `status: skipped` |
 | Artifacts | None | `attachments[]` with `name`, `contentType`, `path` |
@@ -142,4 +142,4 @@ CTRF has `reportFormat: "CTRF"`, `specVersion`, `generatedBy`, and `results`. `r
 
 ## Exit codes
 
-`run` prints `PASS` or `FAIL` and the manifest path as its last line. The codes are in [CLI reference](cli.md#exit-codes).
+`run` prints `PASS` or `FAIL` and the manifest path as its last line. The codes are in the [command reference](cli.md#exit-codes).

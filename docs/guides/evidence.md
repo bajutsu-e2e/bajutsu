@@ -9,7 +9,7 @@ Three places request evidence. The run takes the union of all three.
 | Where | Scope | Use it for |
 |---|---|---|
 | Step `capture:` | That step | One screen you want to inspect |
-| Scenario `capturePolicy:` | Steps a rule matches | Capture on a failure or a screen change |
+| Scenario `capturePolicy:` | Steps a rule matches | Capture on an error or a screen change |
 | Config `evidence.capture:` | Every step of every scenario | A team-wide baseline |
 
 A token is `<kind>` or `<kind>.<modifier>`. The scenario [schema](../reference/generated/scenario.md#capturerule) and the config [schema](../reference/generated/config.md#evidence) list the keys.
@@ -25,14 +25,14 @@ capturePolicy:
     capture: [screenshot.before]
 ```
 
-`bajutsu trace --explain <scenario>` previews which rules would fire, without running anything. A rule fires on one trigger:
+`bajutsu trace --explain <scenario>` previews which rules would trigger, without running anything. Each rule has one trigger:
 
-| `on` key | Fires when |
+| `on` key | Triggers when |
 |---|---|
 | `action` | The step's action has this name, for example `tap` or `type` |
 | `action` and `idMatches` | Also the step's primary selector id matches the glob |
 | `event: screenChanged` | The step changed the screen |
-| `result: failure` | The step failed |
+| `result: failure` | The step did not pass |
 
 ## Capture kinds
 
@@ -49,7 +49,7 @@ Instant kinds capture at one step. Interval kinds record the whole scenario. The
 | `appTrace` | Interval | The app's started and finished log markers as timed spans | iOS, Android |
 | `network` | Collector | Request and response exchanges, `network.json` | Web natively. iOS and Android through the in-app helper |
 
-`rawTree` is for diagnosing a wrong coordinate. It writes nothing when `redact.labels` is set. Network observation is in [network](../reference/scenario/network.md). Per-backend tokens are in [capabilities](../reference/generated/capabilities.md).
+`rawTree` is for diagnosing a wrong coordinate. It writes nothing when you set `redact.labels`. Network observation is in [network](../reference/scenario/network.md). Per-backend tokens are in [capabilities](../reference/generated/capabilities.md).
 
 The config default is `capture: [screenshot.after, elements, actionLog]`. A `capture` list on a target replaces the one from `defaults`.
 
@@ -59,8 +59,8 @@ The config default is `capture: [screenshot.after, elements, actionLog]`. A `cap
 
 - Every action step writes `before.png`, `after.png`, and `elements.json`, passing or failing.
 - A `wait` with `for:` that times out writes `wait-timeout.json`. It holds the element tree, readiness, and poll counts.
-- A crash of the app under test writes the platform crash report under `app-crash/`.
-- A crash of the backend's own runner writes `crash-diagnostics/`.
+- An abnormal exit of the app under test writes the platform's report under `app-crash/`.
+- An abnormal exit of the backend's own runner writes `crash-diagnostics/`.
 
 Files land in the run directory, one folder per scenario and step. [outputs](../reference/outputs.md) lists every name.
 
@@ -89,9 +89,9 @@ evidence:
 | `unmaskHeaders` | Releases a default header, for example `authorization` |
 | `unmaskSecureFields`, `unmaskCredentialNames` | Release the matching default below |
 
-A scenario's `redact:` key is not applied at run time. A scenario that declares `redact.patterns` is refused. Put every rule in the config.
+A scenario's `redact:` key is not applied at run time. The run refuses a scenario that declares `redact.patterns`. Put every rule in the config.
 
-**Patterns.** Rules use RE2 syntax, which has no backreference or lookaround. `replace` is a literal and defaults to `[masked:<name>]`. A rule with an invalid regex, an empty match, or a repeated name stops the load. `manifest.json` counts the matches per rule and never records what matched.
+**Patterns.** Rules use RE2 syntax, which has no backreference or lookaround. `replace` is a literal and defaults to `[masked:<name>]`. A rule with a malformed regex, an empty match, or a repeated name stops the load. `manifest.json` counts the matches per rule and never records what matched.
 
 **Default masking**, with no configuration:
 
@@ -103,11 +103,11 @@ A scenario's `redact:` key is not applied at run time. A scenario that declares 
   - `token`, `apikey`, `api_key`
   - `credential`, `otp`, `pin`
 - Text shaped like one of five credentials:
-  - An Anthropic key or an AWS key id
-  - A GitHub token or a JWT
-  - A PEM private key
+  - An Anthropic key or an Amazon Web Services (AWS) key id
+  - A GitHub token or a Json Web Token (JWT)
+  - A Privacy Enhanced Mail (PEM) private key
 
-A secret value is also masked in its percent-encoded, HTML-escaped, and JSON-escaped forms. A Basic auth token that carries one is masked too.
+The run also masks a secret value in its percent-encoded, HTML-escaped, and JSON-escaped forms. It masks a Basic auth token that carries one too.
 
 Run directories are mode `0700`, and sensitive files such as `network.json` and `elements.json` are `0600`.
 
@@ -118,5 +118,5 @@ Run directories are mode `0700`, and sensitive files such as `network.json` and 
 - **Other encodings.** A pattern rule sees text as the artifact holds it. It does not decode base64 or percent-encoding.
 - **Unlisted shapes.** A credential format outside the five default shapes passes through.
 - **Over-masking.** A `fields` name also matches inside longer strings. Naming `app` masks the tail of `com.example.app:id/login`. Name body fields.
-- **The scenario snapshot.** `scenario.yaml` keeps its literals, and a re-render copies them. Write `${secrets.NAME}` instead. A literal `totp` seed is masked there.
+- **The scenario snapshot.** `scenario.yaml` keeps its literals, and a re-render copies them. Write `${secrets.NAME}` instead. The tool masks a literal `totp` seed there.
 - **Crawl output.** A crawl's screen map and `crashes/` and `flows/` scenarios keep the values they replay.

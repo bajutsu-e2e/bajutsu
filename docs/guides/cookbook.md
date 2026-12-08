@@ -36,7 +36,7 @@ scenarios:
       - exists: { id: help.title, negate: true }
 ```
 
-`wait` polls a condition until it holds or the timeout ends, so no fixed pause is needed. See [waits](../reference/scenario/waits.md).
+`wait` polls a condition until it holds or the timeout ends, so the scenario needs no fixed pause. See [waits](../reference/scenario/waits.md).
 
 ## Scroll to find an element
 
@@ -187,4 +187,4 @@ scenarios:
       - exists: { id: stable.row.3, negate: true }
 ```
 
-`openUrl` hands an absolute URL to the OS, on iOS and Android. See [app and device steps](../reference/scenario/steps-app-device.md).
+`openUrl` hands an absolute Uniform Resource Locator (URL) to the OS, on iOS and Android. See [app and device steps](../reference/scenario/steps-app-device.md).

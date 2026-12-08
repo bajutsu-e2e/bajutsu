@@ -1,8 +1,8 @@
 # Serve
 
-This page describes the control plane behind `bajutsu serve` and `bajutsu worker`. It covers the process model, the HTTP API, the job queue, routing, the lease broker, storage, and auth. It ends with how a worker runs a job through the same runner as `bajutsu run`. For setup steps see [self-hosting](../guides/self-hosting/server.md).
+This page describes the control plane behind `bajutsu serve` and `bajutsu worker`. It covers the process model, the HTTP Application Programming Interface (API), and the job queue. It also covers routing, the lease broker, storage, and auth. It ends with how a worker runs a job through the same runner as `bajutsu run`. For setup steps see [self-hosting](../guides/self-hosting/server.md).
 
-Source: `bajutsu/serve/`, `bajutsu/serve/routes/`, `bajutsu/serve/operations/`, `bajutsu/serve/server/`, `bajutsu/serve/cli/serve.py`, `bajutsu/serve/cli/worker.py`, `bajutsu/serve/capabilities.py`, `bajutsu/common/runner/device_provider/lease_command.py`
+Source: `bajutsu/serve/`, `bajutsu/serve/routes/`. Also `bajutsu/serve/operations/`. Also `bajutsu/serve/server/`. Also `bajutsu/serve/cli/serve.py`. Also `bajutsu/serve/cli/worker.py`. Also `bajutsu/serve/capabilities.py`. Also `bajutsu/common/runner/device_provider/lease_command.py`.
 
 ## Process model
 
@@ -11,11 +11,12 @@ Source: `bajutsu/serve/`, `bajutsu/serve/routes/`, `bajutsu/serve/operations/`, 
 | Server | `bajutsu serve` | HTTP API, web UI, job queue, run storage. Runs no job itself. |
 | Worker | `bajutsu worker` | Leases a job, runs it on a device, uploads results. |
 
-- Every job is queued for a worker. `make serve` starts a worker beside the server.
+- Every job waits in the queue for a worker. `make serve` starts a worker beside the server.
 - A non-loopback `--host` requires a token.
-- Server defaults: `--port` 8765, `--max-concurrent-runs` 4. Worker defaults: `--poll-interval` 2.0 seconds, `--heartbeat-interval` 30.0 seconds.
+- Server defaults: `--port` 8765 and `--max-concurrent-runs` 4.
+- Worker defaults: `--poll-interval` 2.0 seconds and `--heartbeat-interval` 30.0 seconds.
 - `bajutsu worker --once <spec>` runs one job spec with no server. The public `bajutsu run` uses the same path (`bajutsu/serve/server/one_shot.py`).
-- The CLI flags are generated. See [cli](../reference/generated/cli.md).
+- `make docs-reference` generates the Command Line Interface (CLI) flag reference. See [cli](../reference/generated/cli.md).
 
 ## Two transports, one route table
 
@@ -24,15 +25,20 @@ Source: `bajutsu/serve/`, `bajutsu/serve/routes/`, `bajutsu/serve/operations/`, 
 | Transport | Module | Used when |
 |---|---|---|
 | Standard library `ThreadingHTTPServer` | `bajutsu/serve/handler.py` | Local default. |
-| FastAPI (ASGI) | `bajutsu/serve/server/app.py` | `--asgi`, which a local file object store forces. |
+| FastAPI on Asynchronous Server Gateway Interface (ASGI) | `bajutsu/serve/server/app.py` | `--asgi`, which a local file object store forces. |
 
-`Route` (`routes/route.py`) fields: `method`, `path`, `handle`, `off_loop` (the route writes its own response, so each transport dispatches it itself), `local_only`, `content_type`, `max_body` (32 MiB).
+`Route` (`routes/route.py`) has these fields:
+
+- `method`, `path`, and `handle`
+- `off_loop`, where the route writes its own response, so each transport dispatches it itself
+- `local_only` and `content_type`
+- `max_body` (32 MiB)
 
 ## HTTP API by area
 
 | Area | Paths |
 |---|---|
-| Reads | `/api/scenarios`, `/api/targets`, `/api/config*`, `/api/runs`, `/api/jobs/{id}`, `/api/jobs/{id}/events` (SSE), `/runs/{rel}`, `/runs/{id}/archive.zip` |
+| Reads | `/api/scenarios`, `/api/targets`, `/api/config*`, `/api/runs`, `/api/jobs/{id}`, `/api/jobs/{id}/events` (Server Sent Events (SSE)), `/runs/{rel}`, `/runs/{id}/archive.zip` |
 | Dispatch | `POST /api/run`, `/api/run-set`, `/api/record`, `/api/crawl`, `/api/triage` |
 | Authoring | `/api/scenario`, `/api/lint`, `/api/enrich`, `/api/codegen`, `/api/approve`, `/api/doctor`, `/api/coverage`, `/api/audit` |
 | Capture | `/api/capture/*` (`local_only`) |
@@ -44,11 +50,11 @@ Source: `bajutsu/serve/`, `bajutsu/serve/routes/`, `bajutsu/serve/operations/`, 
 | Worker | `/api/worker/{lease,decline,heartbeat,log,artifact,handoff,handoff-response,batch-run,result,artifact-urls,scenario-url}` |
 | Metrics | `/metrics`, `/stats`, `/flakiness`, `/usage` |
 
-To add an endpoint, add a `Route`, put the logic in `operations/`, and set its role in `authz.required_role`.
+To add an endpoint, add a `Route` and put the logic in `operations/`. Then set its role in `authz.required_role`.
 
 ## Job queue
 
-`JobKind` is `run`, `run-set`, `record`, `crawl`, or `triage`. The `Repository` Protocol (`bajutsu/serve/server/db/repository.py`) is the queue.
+`JobKind` is `run`, `run-set`, or `record`. It can also be `crawl` or `triage`. The `Repository` Protocol (`bajutsu/serve/server/db/repository.py`) is the queue.
 
 | Method | Meaning |
 |---|---|
@@ -59,13 +65,13 @@ To add an endpoint, add a `Route`, put the logic in `operations/`, and set its r
 | `complete_job`, `fail_job`, `cancel_job`, `decline_job` | Terminal and release transitions. |
 | `register_worker`, `touch_worker`, `lacks_live_worker`, `retire_stale_route_jobs` | Worker liveness. A queued job no live worker can serve is retired. |
 
-- `DEFAULT_LEASE_TIMEOUT_SECONDS` is 120.0. `DEFAULT_LEASE_MAX_ATTEMPTS` is 3. A job past the attempt cap is failed.
+- `DEFAULT_LEASE_TIMEOUT_SECONDS` is 120.0. `DEFAULT_LEASE_MAX_ATTEMPTS` is 3. The queue marks a job past the attempt cap as `failed`.
 - The local default is a SQLite queue under `.bajutsu/`. `BAJUTSU_DATABASE_URL` selects a hosted database.
 - Handoff methods carry the human prompts of `record` and `crawl` between the worker and the UI.
 
 ## Capability-token routing
 
-A job requires a set of tokens. A worker may lease it only when that set is a subset of the tokens the worker advertises (`bajutsu/serve/capabilities.py`, `can_serve`). An `anyof:` group is met by any one member.
+A job requires a set of tokens. A worker cannot lease it unless that set is a subset of the tokens the worker advertises. The check is `can_serve` in `bajutsu/serve/capabilities.py`. Any one member satisfies an `anyof:` group.
 
 | Family | Meaning |
 |---|---|
@@ -74,14 +80,14 @@ A job requires a set of tokens. A worker may lease it only when that set is a su
 | `cap:<route>:<capability>`, `setting:<route>:<key>`, `route:<route>` | From `bajutsu/common/capability/route_tokens.py`. |
 
 - `worker_capabilities`, `simctl_capabilities`, and `devicectl_capabilities` build the advertised set. `route_refusal` explains a mismatch.
-- `worker.yaml` is the worker capability file with `version`, `environment`, `drivers`, `build`, and `commandExecution`. The default is `bajutsu/common/capability/worker.yaml`. Pass another with `--worker-config`.
+- `worker.yaml` is the worker capability file. It has `version`, `environment`, and `drivers`. It also has `build` and `commandExecution`. The default is `bajutsu/common/capability/worker.yaml`. Pass another with `--worker-config`.
 
 ## Lease broker
 
-A worker may borrow a device from a broker instead of owning one. `DeviceProvider` kinds are `local`, `appium`, `leased`, and `devicefarm-host` (`bajutsu/common/runner/device_provider/`).
+A worker may borrow a device from a broker instead of owning one. `DeviceProvider` kinds are `local`, `appium`, `leased`, and `devicefarm-host`. They live in `bajutsu/common/runner/device_provider/`.
 
-- `lease_command.py` runs the broker command. The command stays running while the device is held and prints one line naming the device. It ends the lease on terminate or on stdin EOF.
-- `JobDevices.prepare` and `release` (`bajutsu/serve/cli/worker_devices.py`) borrow after the worker claims a job. A job that needs several devices gets all or none.
+- `lease_command.py` runs the broker command. The command keeps running while it holds the device and prints one line naming the device. It ends the lease when told to stop or on stdin End Of File (EOF).
+- `JobDevices.prepare` and `release` borrow after the worker claims a job. They live in `bajutsu/serve/cli/worker_devices.py`. A job that needs more than one device gets all or none.
 - When a borrow fails, the worker calls `worker_decline` and the job returns to the queue.
 
 ## Storage seams
@@ -90,26 +96,33 @@ A worker may borrow a device from a broker instead of owning one. `DeviceProvide
 
 | Seam | Local | Hosted |
 |---|---|---|
-| `ArtifactStore` | Files under the run root | `ObjectStorageArtifactStore` (S3 or GCS, `BAJUTSU_SERVER_STORE`) |
+| `ArtifactStore` | Files under the run root | `ObjectStorageArtifactStore` (S3 or Google Cloud Storage, `BAJUTSU_SERVER_STORE`) |
 | `ScenarioStore`, `BaselineStore` | Files | Object storage |
 | `SecretStore` | Env-based store | `DbSecretStore`, Fernet, key in `BAJUTSU_SECRETS_KEY` |
 | `ProviderSettingsStore` | File | `DbProviderSettingsStore` |
 
-Other seams: `SessionStore` (in memory, SQL, or Redis), `LogBus` (in memory, or Redis through `BAJUTSU_REDIS_URL`), `ObjectStore`, and `FileObjectStore` (signed `file://` routes). `BAJUTSU_HOSTED` switches the defaults to the hosted set. Setup is in [self-hosting](../guides/self-hosting/server.md).
+Other seams:
+
+- `SessionStore` (in memory, Structured Query Language (SQL), or Redis)
+- `LogBus` (in memory, or Redis through `BAJUTSU_REDIS_URL`)
+- `ObjectStore`
+- `FileObjectStore` (signed `file://` routes)
+
+ `BAJUTSU_HOSTED` switches the defaults to the hosted set. Setup is in [self-hosting](../guides/self-hosting/server.md).
 
 ## Auth layers
 
 Checks run in this order for each request (`bajutsu/serve/gate.py`, `authz.py`).
 
-1. **Transport hardening.** A `Host` allowlist (off on a wildcard bind), a CSRF check that `Origin` equals `Host`, and security headers.
-2. **Open routes.** The index, OAuth login and callback, `/api/login`, frontend modules, and `/api/oidc/exchange` when OIDC is configured.
-3. **Bearer token.** `BAJUTSU_SERVE_TOKEN` reaches everything. With GitHub OAuth configured it reaches only worker routes.
-4. **Session cookie.** The principal kind is `human`, `machine`, or `api-key` (`sessions/principal.py`).
+1. **Transport hardening.** A `Host` allowlist (off on a wildcard bind). A Cross Site Request Forgery (CSRF) check that `Origin` equals `Host`. Security headers.
+2. **Open routes.** The index, `/api/login`, and frontend modules. Also OAuth login and callback. Also `/api/oidc/exchange` when OpenID Connect settings exist.
+3. **Bearer token.** `BAJUTSU_SERVE_TOKEN` reaches everything. With GitHub OAuth configured it reaches worker routes alone.
+4. **`_SESSION_COOKIE`.** The identity kind is `human`, `machine`, or `api-key` (`sessions/principal.py`).
 5. **Role check.** Roles are viewer, editor, and admin, taken from GitHub Team membership. `authz.required_role` maps each route to a role.
 
-- A machine principal may reach only an allowlist (`_MACHINE_PATHS` in `bajutsu/serve/gate.py`, plus job and group polls).
-- API keys look like `bajutsu_<id>_<secret>`. The server stores a SHA-256 hash and limits keys to `_API_KEY_PATHS` (`bajutsu/serve/gate.py`).
-- OIDC and OAuth are configured through `BAJUTSU_OIDC_*` and `BAJUTSU_OAUTH_*`.
+- A machine identity may reach an allowlist alone. The list is `_MACHINE_PATHS` in `bajutsu/serve/gate.py`, plus job and group polls.
+- API keys look like `bajutsu_<id>_<secret>`. The server stores a Secure Hash Algorithm (SHA)-256 hash. It limits keys to `_API_KEY_PATHS` (`bajutsu/serve/gate.py`).
+- `BAJUTSU_OIDC_*` and `BAJUTSU_OAUTH_*` configure OpenID Connect and OAuth.
 
 ## How a worker runs a job
 
@@ -117,9 +130,9 @@ The server never calls a driver. A worker runs the same code path as `bajutsu ru
 
 1. `lease_jobs` hands the worker a job spec.
 2. `execute_job_spec` (`bajutsu/serve/server/worker_job.py`) calls `run_job` (`bajutsu/serve/jobs.py`).
-3. `run_job` boots devices, builds the app, and spawns `job.cmd` in its own session. For a run, `cmd` is `python -m bajutsu.run.internal`, so the verdict comes from the [run pipeline](run-pipeline.md).
-4. A pipe named by `PARENT_FD_ENV` lets the child cancel itself when the caller dies.
+3. `run_job` boots devices, builds the app, and spawns `job.cmd` in its own process group. For a run, `cmd` is `python -m bajutsu.run.internal`, so the verdict comes from the [run pipeline](run-pipeline.md).
+4. A pipe named by `PARENT_FD_ENV` lets the child cancel itself when the caller exits.
 5. Log lines go to `/api/worker/log`. The worker uploads the run tree through presigned URLs, so it holds no cloud credentials.
-6. The worker posts the result to `/api/worker/result`. A heartbeat 409 stops the run.
+6. The worker posts the result to `/api/worker/result`. A 409 reply to `heartbeat_job` stops the run.
 
 `record` and `crawl` jobs use `bajutsu/serve/cli/worker_relay.py`. `ArtifactStreamer` streams artifacts while the job runs. `HandoffRelay` carries human prompts to the UI and back.

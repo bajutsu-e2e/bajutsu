@@ -43,7 +43,7 @@ app and the runner before the run. The web path in the [quickstart](quickstart.m
     ```
 
     It ends with the same `PASS  <path>/runs/<run-id>/manifest.json` line as the web run, and
-    `FAIL` with exit code 1 on a failure.
+    `FAIL` with exit code 1 on an error.
 
 6. Run one scenario directly. Always pass the showcase config.
 

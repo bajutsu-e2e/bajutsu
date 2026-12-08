@@ -12,13 +12,13 @@ cd ../bajutsu-<topic>
 make check                    # the gate; `make setup` already ran inside the new worktree
 ```
 
-`make setup` wires the git hooks and runs `uv sync --group dev` (Python 3.13 via
+`make setup` wires the Git commit scripts and runs `uv sync --group dev` (Python 3.13 via
 [uv](https://docs.astral.sh/uv/)). It also installs `gitleaks`, `actionlint`, and the
 `--no-verify` guard in your shell rc. Running it twice is safe.
 
 ## Before you push
 
-Run `make check`. Never push red, and never use `git push --no-verify`. The pre-push hook runs the
+Run `make check`. Never push red, and never use `git push --no-verify`. The pre-push script runs the
 same gate.
 
 ## Where the rules live

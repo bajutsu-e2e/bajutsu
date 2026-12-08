@@ -1,13 +1,14 @@
 # Interrupts
 
-The `interrupts` key declares what a run clears on its own when something unplanned surfaces mid-scenario. A
-list holds three forms: a screen in the app's tree with recovery steps, an operating-system prompt
-the run answers by name, and Apple's TipKit popover. A scenario's list layers over the target's
+The `interrupts` key declares what a run clears when something unplanned appears mid-scenario. A
+list holds three forms. One is a screen in the app's tree with recovery steps. One is an
+operating-system prompt the run answers by name. One is Apple's TipKit popover. A scenario's list layers over the target's
 `hooks.interrupts`. Key tables are in [`../generated/scenario.md`](../generated/scenario.md).
 
-Source: `bajutsu/common/scenario/models/steps/interrupt.py`,
-`bajutsu/common/orchestrator/loop/_interrupt_guard.py`, `bajutsu/run/cli.py`,
-`bajutsu/common/config/schema/_merge.py`, `bajutsu/common/orchestrator/types/alert_guard_config.py`
+Source: `bajutsu/common/scenario/models/steps/interrupt.py`.
+Also `bajutsu/common/orchestrator/loop/_interrupt_guard.py`. Also `bajutsu/run/cli.py`.
+Also `bajutsu/common/config/schema/_merge.py`.
+Also `bajutsu/common/orchestrator/types/alert_guard_config.py`
 
 ## Forms
 
@@ -31,9 +32,9 @@ The entry is deterministic: it runs no model.
 | `steps` | Recovery steps. They share the scenario's variables. |
 | `target` | The declared target the entry watches. It defaults to the primary. |
 
-### When an entry fires
+### When an entry triggers
 
-A guard is built for each step and checks every entry against a tree the run already holds.
+The runner builds a guard for each step. The guard checks every entry against a tree the run already holds.
 
 - **During a `wait`.** Each poll tick checks the entries. A recovery that fails ends the wait at once.
 - **Before an action.** An act step reads the screen first and clears matching entries. It
@@ -41,9 +42,9 @@ A guard is built for each step and checks every entry against a tree the run alr
 - **In every phase.** `setup`, `steps`, and `cleanup` steps are all guarded.
 - **Not inside a recovery.** The steps of a recovery run with no guard of their own.
 
-An entry that fires three times in a row within one step goes inert for that step, and the step then
+An entry that triggers three times in a row within one step goes inert for that step. The step then
 fails or times out on its own terms. An entry that stops matching resets its count. A failing
-recovery step fails the step it interrupted. An invalid CSS selector in a condition fails the step.
+recovery step fails the step it interrupted. A malformed Cascading Style Sheets (CSS) selector in a condition fails the step.
 
 ```yaml
 interrupts:
@@ -55,7 +56,7 @@ interrupts:
 ## System alert entries
 
 `systemAlert` names a prompt and `choice` answers it. The same entry works under any language the
-label table covers, so a scenario never transcribes button text.
+label table covers. A scenario never transcribes button text.
 
 | Key | Values |
 |---|---|
@@ -64,9 +65,9 @@ label table covers, so a scenario never transcribes button text.
 | `pollInterval` | Seconds between checks while a wait is pending. It must be positive. |
 | `frozenScreenTimeout` | Seconds a guarded wait tolerates a frozen screen. It applies only to `savePassword`. `0` turns the stop off. It must not be negative. |
 
-- `leave` answers nothing. A scenario writes it to turn off the target's answer for that prompt, for
-  example when its own `handleSystemAlert` step does the work.
-- A prompt no entry names is left alone. The run never guesses a button.
+- `leave` answers nothing. A scenario writes it to turn off the target's answer for that prompt.
+  An example is its own `handleSystemAlert` step doing the work.
+- The run leaves alone a prompt that no entry names. It never guesses a button.
 - A list takes one entry per prompt. A second entry for the same prompt fails at load.
 - A scenario entry with `choice: leave` cannot carry `frozenScreenTimeout`.
 - The labels come from the scenario's locale ([phases.md](phases.md)). A language the table does not
@@ -75,12 +76,12 @@ label table covers, so a scenario never transcribes button text.
   under `handleSystemAlert` and `resolveAlerts`.
 
 `permissions` grants or revokes a service before launch, so the prompt never appears. A `systemAlert`
-entry answers a prompt after it appears. The `handleSystemAlert` step answers one at a chosen point.
+entry answers a prompt after the prompt shows up. The `handleSystemAlert` step answers one at a chosen point.
 
 ## TipKit entries
 
-`tipKit: dismiss` clears a TipKit tip that blocks a wait or a failed step. `tipKit: leave` keeps
-tips, which is the default, because a tip is sometimes what a scenario asserts on. It acts on an iOS
+`tipKit: dismiss` clears a TipKit tip that blocks a wait or an erroring step. `tipKit: leave` keeps
+tips and is the default. A tip is sometimes what a scenario asserts on. It acts on an iOS
 backend that declares `handleTipkitTip`. A target config with an entry on a non-iOS platform fails at
 load. A list takes at most one `tipKit` entry.
 
@@ -95,10 +96,9 @@ combine form by form:
 | System alert | A scenario entry replaces the target's for the same prompt. A target entry for another prompt still answers. |
 | TipKit | A scenario entry replaces the target's. |
 
-- A scenario entry inherits an omitted `frozenScreenTimeout` from the target's entry for its prompt,
-  since the value describes the app.
-- A scenario that declares system-alert entries still gets the target's answer for a prompt it does not
-  name. The run prints a notice for each such prompt. Write `choice: leave` to override it.
+- A scenario entry inherits an omitted `frozenScreenTimeout` from the target's entry for its prompt.
+  The value describes the app.
+- A scenario that declares system-alert entries still gets the target's answer for a prompt it omits. The run prints a notice for each such prompt. Write `choice: leave` to override it.
 - `pollInterval` resolves in this order: the scenario, then `--alert-poll-interval`, then the target.
   Within one layer the smallest value wins. The default is 1 second.
 - `frozenScreenTimeout` is one value for the guard. The largest value among answering entries wins,

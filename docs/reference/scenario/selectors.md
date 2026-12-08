@@ -1,10 +1,10 @@
 # Selectors
 
-A selector addresses one element on screen. This page covers the fields, the uniqueness rule, and what a failed match does. It also shows how each platform fills the fields.
+A selector addresses one element on screen. This page covers the fields, the uniqueness rule, and what a match that finds nothing does. It also shows how each platform fills the fields.
 
 Source: `bajutsu/common/scenario/models/selector.py`, `bajutsu/common/drivers/base/_functions.py`
 
-Field tables are generated: [Selector](../generated/scenario-assertions.md#selector), [ElementSelector](../generated/scenario-assertions.md#elementselector), and [PointSelector](../generated/scenario-steps.md#pointselector).
+The generator writes the field tables: [Selector](../generated/scenario-assertions.md#selector), [ElementSelector](../generated/scenario-assertions.md#elementselector), and [PointSelector](../generated/scenario-steps.md#pointselector).
 
 ## Fields
 
@@ -35,19 +35,19 @@ A list in `id` or `idMatches` matches an element whose identifier equals any can
 
 - Put the dotted form first. A list that has a dotted candidate after a non-dotted first one fails to load.
 - An empty list or a blank candidate fails to load.
-- Ambiguity is unchanged: two matching elements still fail.
+- Ambiguity stays the same: two matching elements still fail.
 
 ## `within`
 
-`within` takes a selector. A candidate qualifies when its frame lies inside the frame of an element that selector matches. The tree is flat, so containment is geometric. `within` nests and never takes `css`.
+`within` takes a selector. A candidate qualifies when its frame sits inside the frame of an element that selector matches. The tree is flat, so containment is geometric. `within` nests and never takes `css`.
 
 ## `css`
 
-`css` takes a Cascading Style Sheets (CSS) selector. It is the last resort for an element no id or label reaches. Only the web backend, which has the `cssSelector` capability, runs it.
+`css` takes a Cascading Style Sheets (CSS) selector. Use it as the last resort for an element no id or label reaches. The web backend alone, which has the `cssSelector` capability, runs it.
 
 - It stands alone. Any other field beside it fails to load, `index` included.
-- It takes standard CSS only. Playwright syntax such as `>>`, `:has-text(`, or a `text=` prefix fails to load.
-- It resolves against the page, and only visible elements count.
+- It takes standard CSS alone. Playwright syntax such as `>>`, `:has-text(`, or a `text=` prefix fails to load.
+- It resolves against the page, and visible elements alone count.
 - `within` and the `visual` `element` field refuse it.
 
 ## Point selectors
@@ -74,7 +74,7 @@ A step that acts on an element resolves its selector against the current screen 
 An ambiguous selector fails at once. The runner never acts on the first match.
 
 - **Duplicates collapse.** Candidates that report identical content count as one.
-- **`other` ties drop.** Generic `other` elements leave a tie first, unless `traits` names `other`. `index` counts in what remains.
+- **`other` ties drop.** Generic `other` elements leave a tie first, unless `traits` names `other`. `index` counts across the survivors.
 - **A target must be reachable.** A covered unique match fails with `ElementNotTappable`. A tap scrolls to clear it and retries once.
 
 Assertions resolve the same way, except that `exists` and `count` accept any number of matches. See [assertions](assertions.md#selector-resolution-by-kind).

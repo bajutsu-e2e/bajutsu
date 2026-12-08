@@ -30,7 +30,7 @@ Skills live in `.apm/skills/<name>/SKILL.md`. `make skills` generates the deploy
 | Skill | Step it covers |
 |---|---|
 | `git-sync` | 1, 6: fetch, rebase on `origin/main`, prepare a topic worktree |
-| `cloud-fit`, `local-fit` | 1: decide whether the session runs in the cloud or locally |
+| `cloud-fit`, `local-fit` | 1: decide whether the work runs in the cloud or locally |
 | `task-select` | 2: rank candidate Issues and roadmap items |
 | `roadmap-filter` | 2: find roadmap items by status, keyword, topic, or id |
 | `record-issue` | 2: file a bounded finding as a GitHub Issue |
@@ -41,7 +41,7 @@ Skills live in `.apm/skills/<name>/SKILL.md`. `make skills` generates the deploy
 | `document-writing`, `english-document-writing`, `japanese-document-writing` | 5: prose mechanics |
 | `be-progress-tracker` | 4: per-item status Artifact, called by the three skills above |
 | `claude-review` | 6: judge a working diff against the CI review contract |
-| `pr-followup` | 8: fix CI failures, address review, reply, resolve threads |
+| `pr-followup` | 8: fix CI errors, address review, reply, resolve threads |
 | `investigate-ci-failure` | 8: classify a failing check |
 | `investigate-scenario-flakiness` | Rank scenarios by cross-run flakiness |
 | `cleanup` | After merge: remove stale worktrees and merged branches |

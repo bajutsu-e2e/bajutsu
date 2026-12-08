@@ -1,6 +1,6 @@
 # Quickstart
 
-This tutorial takes you from a clone to a first PASS on the web backend. It runs on any OS, needs
+This tutorial takes you from a clone to a first `PASS` on the web backend. It runs on any OS, needs
 no device, and ends with a report you can open. See [concepts](../concepts.md) for the rules the
 runner follows.
 
@@ -32,15 +32,15 @@ runner follows.
     ```
 
     The recipe first installs Chromium and serves the demo app locally.
-    It runs the demo scenarios, except those tagged `network` or `stream`, on two parallel browser
-    contexts, then stops the server.
+    It runs the demo scenarios on two parallel browser contexts, except those tagged `network` or
+    `stream`. Then it stops the server.
     The last line reads as follows.
 
     ```text
     PASS  /path/to/bajutsu/runs/20261208-124137/manifest.json
     ```
 
-    The exit code is 0 on PASS and 1 on FAIL.
+    The exit code is 0 on `PASS` and 1 on `FAIL`.
 
 4. Open `runs/<run-id>/report.html` in a browser, using the run id printed above.
 

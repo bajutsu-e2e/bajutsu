@@ -1,18 +1,18 @@
 # Author and investigate with AI
 
-Three commands use a model. `record` writes a scenario from a goal, `crawl` maps the screens, and `triage` diagnoses a failed run. Each produces a scenario or report for a person to review. `run` never calls a model, so a verdict never depends on AI ([concepts](../concepts.md)).
+Three commands use a model. `record` writes a scenario from a goal and `crawl` maps the screens. `triage` diagnoses a run that did not pass. Each produces a scenario or report for a person to review. `run` never calls a model, so a verdict never depends on AI ([concepts](../concepts.md)).
 
 ## Prerequisites
 
-1. Install the `ai` extra, or `bedrock` for Amazon Bedrock. The base install has no model SDK.
+1. Install the `ai` extra, or `bedrock` for Amazon Bedrock. The base install has no model Software Development Kit (SDK).
 2. Choose a provider with `ai.provider` under `defaults.ai` or `targets.<name>.ai`. `BAJUTSU_AI_PROVIDER` is the fallback.
 3. Provide the credential the provider needs. A missing credential stops the command with exit 2.
 
 | `ai.provider` | Credential | Notes |
 |---|---|---|
 | `api-key` (default) | The env var named by `ai.keyEnv`, default `ANTHROPIC_API_KEY` | `ai.baseUrl` points the SDK at a gateway |
-| `bedrock` | The AWS credential chain | Needs `ai.model` or `BAJUTSU_BEDROCK_MODEL`, a provider-prefixed model id |
-| `ant` | The `ant` CLI installed and signed in with `ant auth login` | |
+| `bedrock` | The Amazon Web Services (AWS) credential chain | Needs `ai.model` or `BAJUTSU_BEDROCK_MODEL`, a provider-prefixed model id |
+| `ant` | The `ant` Command Line Interface (CLI) installed and signed in with `ant auth login` | |
 | `claude-code` | The `claude` CLI on `PATH` | Honors `ai.effort` |
 | `none` | None | Disables every AI path |
 
@@ -20,7 +20,7 @@ Keys never go in the config. Other `ai` keys are `model`, `language`, `usageLedg
 
 ## Record a scenario from a goal
 
-`record` drives the app toward a natural-language goal. It proposes one action at a time, runs it, and writes the executed steps as a scenario.
+`record` drives the app toward a natural-language goal. It proposes one action at a time, runs it, and writes the steps it ran as a scenario.
 
 1. Make the app launchable on the device or browser the target names. `record` erases the device first unless you pass `--no-erase`.
 2. Run the command.
@@ -34,7 +34,7 @@ bajutsu record --target web --backend web --config demos/web/demo.config.yaml \
 3. Read the file. `recorded N steps -> <path>` names it and token use goes to stderr.
 4. Run `bajutsu lint <file>`, edit the steps, then replay with `bajutsu run --scenario <file>`.
 
-Without `--out`, the file is named from the goal under `paths.scenarios`. It never overwrites a file. A read-only Git `--config` writes under the current directory. The file looks like this:
+Without `--out`, the tool names the file from the goal under `paths.scenarios`. It never overwrites a file. A write-protected Git `--config` writes under the current directory. The file looks like this:
 
 ```yaml
 - name: Get started, sign in, increment twice, check the counter shows 2
@@ -49,9 +49,9 @@ Without `--out`, the file is named from the goal under `paths.scenarios`. It nev
 
 The scenario name and `from:` carry the goal. The agent finishes by proposing the `expect` assertions.
 
-**Secrets.** A typed value that equals a declared secret is written as `${secrets.NAME}`.
+**Secrets.** The tool writes a typed value that equals a declared secret as `${secrets.NAME}`.
 
-**Human handoff.** At a CAPTCHA or a one-time code, the agent cannot proceed. A terminal session then pauses and asks you to act on the device. A value you supply becomes a `${vars.*}` or `${secrets.*}` placeholder in a `type` step. An action you take becomes a `manual` step. Each carries a `from:` note on what to wire. With no terminal, `record` exits 3 and writes nothing.
+**Human handoff.** At a CAPTCHA or a one-time code, the agent cannot proceed. A terminal run then pauses and asks you to act on the device. A value you supply becomes a `${vars.*}` or `${secrets.*}` placeholder in a `type` step. An action you take becomes a `manual` step. Each carries a `from:` note on what to wire. With no terminal, `record` exits 3 and writes nothing.
 
 | Flag | Effect |
 |---|---|
@@ -65,7 +65,7 @@ Every flag is in [cli](../reference/generated/cli.md#bajutsu-record). On-screen 
 
 ## Crawl the app
 
-`crawl` explores breadth-first and writes a screen map. The engine decides what a screen is. The model only proposes which actions to try, such as a valid email for a form.
+`crawl` explores breadth-first and writes a screen map. The engine decides what a screen is. The model merely proposes which actions to try, such as a valid email for a form.
 
 ```bash
 bajutsu crawl --target web --backend web --config demos/web/demo.config.yaml \
@@ -74,16 +74,16 @@ bajutsu crawl --target web --backend web --config demos/web/demo.config.yaml \
 
 | Output under `--out` | Content |
 |---|---|
-| `screenmap.json` | Screens, transitions, crashes, and dismissed alerts |
+| `screenmap.json` | Screens, transitions, abnormal exits, and dismissed alerts |
 | `screenmap.html` | Self-contained report of the map |
-| `crashes/crash-NNN.yaml` | A scenario per crash it can replay |
+| `crashes/crash-NNN.yaml` | A scenario per abnormal exit it can replay |
 | `flows/flow-NNN.yaml` | A candidate scenario per reachable screen |
 
 The limits default to 50 screens and 200 actions. `--workers N` crawls in parallel. `--continue` resumes an existing run named by `--out` and takes its remaining frontier. Crawl output is discovery, never a verdict. Review the generated scenarios before you keep them.
 
-## Triage a failed run
+## Triage a run that did not pass
 
-`triage` reads a finished run and names the cause of the first failed scenario. It never edits anything unless you ask. With no run argument it takes the newest under `runs/`.
+`triage` reads a finished run and names the cause of the first scenario that did not pass. It never edits anything unless you ask. With no run argument it takes the newest under `runs/`.
 
 | Mode | Command | Needs a model |
 |---|---|---|
@@ -91,14 +91,14 @@ The limits default to 50 screens and 200 actions. `--workers N` crawls in parall
 | AI | `bajutsu triage runs/<id> --ai --target <name>` | Yes |
 | Flaky | `bajutsu triage --flaky --scenario <name> --history runs --ai` | Yes |
 
-The rule-based agent sorts a failure into `selector`, `timing`, `assertion`, or `unknown`. When an id is missing but a similar one is on screen, it suggests the rename. It can also propose three fixes: `renameId`, `addIndex`, and `raiseTimeout`.
+The rule-based agent sorts the cause into `selector`, `timing`, `assertion`, or `unknown`. When an id is missing but a similar one is on screen, it suggests the rename. It can also propose three fixes: `renameId`, `addIndex`, and `raiseTimeout`.
 
-`--flaky` contrasts the passing and failing runs of one scenario in `--history`. It compares only runs of the same scenario content. With no passing or no failing run it exits 0 with a note. Without `--ai` it exits 2.
+`--flaky` contrasts the passing and failing runs of one scenario in `--history`. It compares runs of the same scenario content alone. With no passing or no failing run it exits 0 with a note. Without `--ai` it exits 2.
 
 To apply a suggested fix:
 
-1. Run with `--apply <scenario.yaml>` to print the diff. Nothing is written.
+1. Run with `--apply <scenario.yaml>` to print the diff. It writes nothing.
 2. Add `--write` to write the file.
 3. Add `--rerun --target <name>` to run the patched scenario once.
 
-`--json <path>` also writes the diagnosis as JSON. `triage` exits 2 when it finds no run, and exits 0 when the run has no failure.
+`--json <path>` also writes the diagnosis as JSON. `triage` exits 2 when it finds no run, and exits 0 when every scenario in the run passed.

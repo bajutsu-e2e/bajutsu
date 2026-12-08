@@ -8,7 +8,7 @@ Source: `bajutsu/common/scenario/models/`, `bajutsu/common/orchestrator/actions/
 
 ## The step frame
 
-A step is one mapping. It holds exactly one action key and any of the modifiers below. Two actions
+A step is one mapping. It holds one action key and any of the modifiers below. Two actions
 in one step, or none, fail at load.
 
 | Modifier | Meaning |
@@ -22,9 +22,9 @@ in one step, or none, fail at load.
 - `extract` reads the screen after the step succeeds and stores each value as `${vars.<name>}`.
   A selector that is ambiguous or missing, or a property that is empty, fails the step.
 - `capture` and `extract` fail at load on control-flow steps and on `web`, `app`, and `group`.
-- `use` takes `target` only. See [control flow](control-flow.md).
+- `use` takes `target` alone. See [control flow](control-flow.md).
 - A `steps` list with a `target` is a target group. See [multi-target](multi-target.md).
-- Selector fields are defined in [selectors](selectors.md). An ambiguous or missing selector fails
+- [Selectors](selectors.md) define the selector fields. An ambiguous or missing selector fails
   the step at once.
 - A tap on a covered element scrolls down by up to 3 steps, then up by up to 6 steps. Once the
   element is tappable, the tap runs again. If neither direction helps, the step fails and names
@@ -36,12 +36,15 @@ Other pages define these actions:
 - [`assert`](assertions.md)
 - [Control flow](control-flow.md): `use`, `group`, and the branch and loop steps
 
-Every step needs the baseline `query` and `elements` capabilities. Preflight rejects a step that
+Every step needs the baseline `query` and `elements` capabilities. Preflight turns down a step that
 needs a token the backend lacks. It runs before any device work and names each such step. The
 tokens are in [backend capabilities](../generated/capabilities.md).
 
-A live Appium iOS endpoint declares only `query`, `elements`, `screenshot`, `semanticTap`,
-`conditionWait`, and `multiTouch`.
+A live Appium iOS endpoint declares these tokens and no others:
+
+- `query`, `elements`, and `screenshot`
+- `semanticTap`
+- `conditionWait` and `multiTouch`
 
 ## Taps
 
@@ -55,11 +58,11 @@ A live Appium iOS endpoint declares only `query`, `elements`, `screenshot`, `sem
 - `tap`, `doubleTap`, and `longPress` resolve one element and act on its center. `duration` is in
   seconds.
 - A `css` selector adds `timeout` (seconds, above 0 and at most 60). The driver waits that long
-  for exactly one visible, uncovered match. `timeout` without `css` fails at load.
+  for one visible, uncovered match. `timeout` without `css` fails at load.
 - `tapPoint` takes fractions of the app window, from 0 to 1 with a top-left origin. A value
-  outside that range fails at load. Use it only for a control the accessibility tree does not
+  outside that range fails at load. Use it for a control the accessibility tree does not
   expose.
-- Platforms: all backends. `css` needs the `cssSelector` capability, so it runs on web only.
+- Platforms: all backends. `css` needs the `cssSelector` capability, so it runs on web alone.
 
 ## Text entry
 
@@ -74,8 +77,8 @@ A live Appium iOS endpoint declares only `query`, `elements`, `screenshot`, `sem
 
 - `type` taps `into` to focus it, then types `text`. Without `into` it types into the focused
   element. The runner does not read `submit`; send a [`press: Enter`](#keys) step instead.
-- `select` selects the whole content of the field (`mode: all` is the only mode).
-- `copy` copies the active selection. It fails when no `select` step immediately precedes it. Any
+- `select` selects the whole content of the field (`mode: all` is the sole mode).
+- `copy` copies the active selection. It fails when no `select` step directly precedes it. Any
   action other than `select` or `copy` clears the selection.
 - `paste` focuses the field and pastes the clipboard over any selection. Seed the clipboard with
   [`setClipboard`](steps-app-device.md#clipboard-and-keychain).
@@ -101,7 +104,7 @@ Form: `press: <key>` or `press: { key, count?, into? }`. Keys: [Press](../genera
   the key named.
 - Platforms: web and Android send every key. iOS XCUITest on the Simulator sends `Backspace`,
   `Enter`, and `Space`. A physical iOS device sends none.
-- `press` inside a `web:` block is refused. Move it out of the block.
+- A `press` inside a `web:` block is an error. Move it out of the block.
 
 ## Pickers and files
 

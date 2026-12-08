@@ -6,17 +6,16 @@ form is [`roadmaps/AGENTS.md`](../../roadmaps/AGENTS.md); the file format is in
 [`roadmaps/README.md`](../../roadmaps/README.md). An item is a proposal, and the implementation follows it as its spec. Work that needs no design
 is a GitHub Issue. The prose rules in [`docs/AGENTS.md`](../AGENTS.md) apply too.
 
-Source: `scripts/check_roadmap_format.py`, `scripts/lint_roadmap.py`, `scripts/new_roadmap_item.py`,
-`scripts/allocate_roadmap_ids.py`, `scripts/sync_roadmap_tracking_issues.py`
+Source: `scripts/check_roadmap_format.py` and `scripts/lint_roadmap.py`. Also `scripts/new_roadmap_item.py` and `scripts/allocate_roadmap_ids.py`. Also `scripts/sync_roadmap_tracking_issues.py`
 
 ## Files and directory
 
 - One directory per item: `roadmaps/BE-NNNN-<slug>/`, flat under `roadmaps/`.
-- It holds the English file `BE-NNNN-<slug>.md` and the Japanese mirror `BE-NNNN-<slug>-ja.md`.
+- It holds the English file `BE-NNNN-<slug>.md` and the `ja` mirror `BE-NNNN-<slug>-ja.md`.
   Both share one id and slug. Write both in the same change.
 - The path never changes after allocation, whatever the `Status`.
 - `NNNN` is a zero-padded four-digit number. Ids are permanent and never renumbered or reused.
-- Write the `-ja.md` title heading in Japanese, not as a copy of the English one.
+- Write the `-ja.md` title heading in `ja`, not as a copy of the English one.
 
 ## Create an item
 
@@ -34,11 +33,13 @@ known ones. `HANDLE` defaults to `$GITHUB_ACTOR`, then `git config github.user`.
 - After the PR merges, `roadmap-id.yml` runs `scripts/allocate_roadmap_ids.py` on `main`.
 - It renames each `BE-XXXX-<slug>` directory and its files to the next free `BE-NNNN`.
 - It rewrites the id inside them, commits to `main`, and comments the id on the PR.
-- `scripts/check_renumber_diff.py` fails that job if the commit touches a path outside `roadmaps/` or the renumbered tree fails the format check.
+- `scripts/check_renumber_diff.py` stops that job when the commit touches a path outside `roadmaps/`.
+  It also stops the job when the renumbered tree does not pass the format check.
 - The allocator rewrites the item's own directory and nothing else. Never reference a new item
   by `BE-XXXX` from another file.
-- Never write `BE-XXXX-<concrete-slug>` or a `](…BE-XXXX…)` link target elsewhere: the format
-  check reports it.
+- Never write `BE-XXXX-<concrete-slug>` elsewhere.
+  Never write a `](…BE-XXXX…)` link target elsewhere either.
+  The format check reports both.
 
 ## File shape
 
@@ -68,7 +69,7 @@ Sections appear in this order:
 | Language | Headings |
 |---|---|
 | English | `Introduction`, `Motivation`, `Detailed design`, `Alternatives considered`, `Progress`, `References` |
-| Japanese | `はじめに`, `動機`, `詳細設計`, `検討した代替案`, `進捗`, `参考` |
+| `ja` | `はじめに`, `動機`, `詳細設計`, `検討した代替案`, `進捗`, `参考` |
 
 The `-ja.md` file translates the metadata field names; `make test` checks their order too.
 
@@ -98,7 +99,7 @@ The `-ja.md` file translates the metadata field names; `make test` checks their 
   `> **Rejected — <reason>.**` (`> **却下。<理由>。**` in the `-ja.md` file), and the blockquote
   continues on the next line with why `Rejected` fits better than `Deferred`. Add a dated
   `Progress` entry, link any replacing item, and add its `Superseded by` row.
-- The English and Japanese `Status` values must agree.
+- The English and `ja` `Status` values must agree.
 
 ## Links
 

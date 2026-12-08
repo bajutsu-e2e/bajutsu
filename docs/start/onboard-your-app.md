@@ -27,13 +27,13 @@ Rules for every platform:
 
 On Android, add the [`IdentifierTool`](../../IdentifierTool/README.md) library. It sets Compose
 `testTag` as a `resource-id`, including inside modal dialogs, and resolves Views ids. A Views id
-must also be declared as an `android:id` resource. On the web, name a different attribute with
+must also exist as an `android:id` resource. On the web, name a different attribute with
 `driver.idAttributes: [data-testid, id]`.
 
 ## Add the target
 
 Create `bajutsu.config.yaml` at the repository root of your tests. Relative paths resolve against
-the config file. Each block below is accepted by the config loader.
+the config file. The config loader accepts each block below.
 
 ```yaml
 targets:
@@ -59,7 +59,7 @@ targets:
     paths: { scenarios: scenarios }
 ```
 
-Set `platform` and `subject.id`, or `subject.url` on the web. Nothing else is required.
+Set `platform` and `subject.id`, or `subject.url` on the web. Nothing else is mandatory.
 iOS also needs the runner set up as in [iOS](ios.md). The [config reference](../reference/config.md)
 lists the other keys, such as `build`, `runsOn`, and `driver`.
 
@@ -96,7 +96,7 @@ in the config. `--environment-only` checks the tools and skips the screen score.
 
 ## Run the first scenario
 
-1. Write `first.yaml` in the scenarios directory with a few steps and one assertion.
+1. Write `first.yaml` in the scenarios directory with a short list of steps and one assertion.
 
     ```yaml
     scenarios:

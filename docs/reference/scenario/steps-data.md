@@ -5,11 +5,12 @@ They also cover mail, generated values, and string pipelines. Most write a resul
 steps. The step frame is in [input steps](steps-input.md). Each action links to its key table in
 the [generated step schema](../generated/scenario-steps.md).
 
-Source: `bajutsu/common/scenario/models/actions/`, `bajutsu/common/orchestrator/actions/handlers/`,
-`bajutsu/common/scenario/json_path.py`
+Source: `bajutsu/common/scenario/models/actions/` and
+`bajutsu/common/orchestrator/actions/handlers/`.
+Also `bajutsu/common/scenario/json_path.py`.
 
 All steps here except `setMocks` run in the runner process, beside the device, on every backend.
-They need no capability token. `${vars.*}` and `${secrets.*}` tokens are allowed in their values.
+They need no capability token. Their values accept `${vars.*}` and `${secrets.*}` tokens.
 
 ## http
 
@@ -26,8 +27,8 @@ Form: `http: { url, method?, headers?, body?, status?, saveBody?, saveStatus?, .
 | `timeout` | Turns the step into a condition wait: the request repeats until the status matches and `until` holds. |
 | `stream` | Reads a Server-Sent Events response instead of one body. |
 
-- A fixture ref in `bodyFile`, `multipart`, or a `websocket` `send` entry resolves against the
-  scenario file's directory. It stays inside the root that file loads under.
+- A fixture ref in `bodyFile`, `multipart`, or `websocket` `send` is a path.
+  It resolves against the scenario file's directory and stays inside the root that file loads under.
 - A refused connection, a status mismatch, and a read past the time limit each fail the step.
 - Each step leaves one exchange in the run's network record.
 
@@ -46,9 +47,9 @@ Form: `http: { url, method?, headers?, body?, status?, saveBody?, saveStatus?, .
 - `until` is `{ event?, data? }` and needs at least one. The read stops at the first matching event.
 - `maxEvents` defaults to 10000 and `maxBytes` to 16 MiB. Crossing either fails the step.
 - `saveEvents: <name>` keeps the parsed events for the `streamEvents` assertion and `events.json`.
-  A name can be saved once per run.
+  A run accepts a name for `saveEvents` once.
 - `saveEventData: { event, which: first | last, var }` stores one event's `data`.
-- A stream accepts only 2xx `status` values, and rejects `timeout`, `requestTimeout`, and `saveBody`.
+- A stream accepts 2xx `status` values alone. It turns down `timeout`, `requestTimeout`, and `saveBody`.
 
 ## parallel
 
@@ -56,9 +57,9 @@ Form: `parallel: { steps: [<http>, <http>, ...], statusCounts? }`. Keys:
 [Parallel](../generated/scenario-steps.md#parallel).
 
 - It releases 2 to 32 `http` steps together and waits for every one.
-- `statusCounts` maps a status to how many responses must carry it, for example `{ 201: 1, 409: 1 }`.
+- `statusCounts` maps a status to the count of responses that carry it, for example `{ 201: 1, 409: 1 }`.
   The counts must sum to the number of steps. The server decides which request gets which status.
-- A child takes only `name` and `from` as modifiers. A child cannot use `status`, `timeout`,
+- A child takes `name` and `from` as its sole modifiers. A child cannot use `status`, `timeout`,
   `requestTimeout`, or `stream`, and two children cannot save into one variable.
 
 ## websocket
@@ -66,10 +67,10 @@ Form: `parallel: { steps: [<http>, <http>, ...], statusCounts? }`. Keys:
 Form: `websocket: { url, until, timeout, send?, headers?, saveMessages?, saveMatched? }`. Keys:
 [Websocket](../generated/scenario-steps.md#websocket).
 
-- `url` starts with `ws://` or `wss://`. `timeout` is required, above 0 and at most 300 seconds.
-- `send` frames go out in order. Each entry holds exactly one of `text`, `json`, or `file`. A
+- `url` starts with `ws://` or `wss://`. The step requires `timeout`, above 0 and at most 300 seconds.
+- `send` frames go out in order. Each entry holds a single key from `text`, `json`, or `file`. A
   `file` entry is a binary frame.
-- `until` holds exactly one of `json` or `text`. `json` is a non-empty list of `{ path, equals | in }`
+- `until` holds a single key, `json` or `text`. `json` is a non-empty list of `{ path, equals | in }`
   that must all hold on one frame. `text` is `{ contains | matches }`.
 - `saveMessages` stores every received frame as a JSON array. `saveMatched` stores the matching
   frame.
@@ -82,48 +83,48 @@ Form: `websocket: { url, until, timeout, send?, headers?, saveMessages?, saveMat
 Form: `parseJson: { from, extract: [{ var, path }, ...] }`. Keys:
 [ParseJson](../generated/scenario-steps.md#parsejson).
 
-- `path` is object keys and zero-based indexes, as in `data.items[0].id`. The grammar is
-  fixed, not a query language.
-- A string value is stored as is. Any other value is stored as compact JSON text.
-- All entries resolve together, or none is written. A bad path or an unresolved path fails the
-  step. So does text over 1,048,576 characters. Each `var` appears once.
+- `path` is object keys and zero-based indexes, as in `data.items[0].id`. The grammar
+  stays fixed, not a query language.
+- The step stores a string value as is. It stores any other value as compact JSON text.
+- All entries resolve together, or the step writes none. A bad path or an unresolved path fails the
+  step. Text over 1,048,576 characters fails it too. Each `var` appears once.
 
 ## setMocks
 
 Form: `setMocks: [<mock>, ...]`. Keys: [Mock](../generated/scenario-steps.md#mock).
 
-It replaces the app's whole stub table mid-scenario. The match fields, the control-channel requirement,
-and the failures are in [network](network.md#setmocks).
+It replaces the app's whole stub table mid-scenario. The match fields, the control-channel need,
+and the errors are in [network](network.md#setmocks).
 
 ## totp and otp
 
 Forms: `totp: { secret, into?, name?, minRemaining? }`, `otp: { from, into, minRemaining? }`. Keys:
 [Totp](../generated/scenario-steps.md#totp), [Otp](../generated/scenario-steps.md#otp).
 
-- `totp` computes an RFC 6238 code with a 30-second window from a base32 `secret`, usually
-  `${secrets.<name>}`. An invalid secret fails the step.
+- `totp` computes an `RFC 6238` code with a 30-second window from a base32 `secret`, such as
+  `${secrets.<name>}`. A malformed secret fails the step.
 - Give `into: { var }`, `name`, or both. `name` registers the secret as a generator, so a later
   `otp` step reads a fresh code with `from: <name>` and no secret. Reusing a name with a different
   secret fails.
-- `otp` fails when its generator has not run yet in execution order.
+- `otp` fails when its generator has not run yet in run order.
 - `minRemaining` (1 to 30) waits for the next window when the current one has fewer seconds left.
-  `totp` allows it only with `into`.
+  `totp` allows it with `into` alone.
 
 ## email
 
 Form: `email: { match, extract, timeout }`. Keys: [Email](../generated/scenario-steps.md#email).
 
 - The mailbox comes from the target's `services.mailbox` config. Without one the step fails.
-- `match` takes `to`, `subject`, and `subjectMatches` (a regex), combined with AND. At least one
-  is required.
-- Only mail that arrives after the step starts counts. The step polls about once a second until
+- `match` takes `to`, `subject`, and `subjectMatches` (a regex). Every set field must match, and
+  the step needs at least one.
+- Mail counts if it arrives after the step starts, and not before. The step polls about once a second until
   `timeout` seconds pass.
 - `extract: { var, bodyMatches }` stores the first capture group of the regex. With no group it
   stores the whole match. A matched message the regex does not hit fails the step.
 
 ## generate
 
-Form: `generate: { random | datetime, into: { var } }`. Exactly one generator. Keys:
+Form: `generate: { random | datetime, into: { var } }`. A single generator. Keys:
 [Generate](../generated/scenario-steps.md#generate).
 
 | Generator | Keys | Result |
@@ -131,22 +132,22 @@ Form: `generate: { random | datetime, into: { var } }`. Exactly one generator. K
 | `random.string` | `length` (above 0), `charset`: `alnum` (default), `alpha`, `numeric`, `hex` | Random text. |
 | `random.int` | `min`, `max` | An integer in the inclusive range. |
 | `random.float` | `min`, `max`, `precision?` | A number in the range, rounded to `precision` places. |
-| `random.uuid` | `{}` | A version 4 UUID. |
+| `random.uuid` | `{}` | A version 4 `UUID`. |
 | `datetime` | `format?`, `offsetSeconds?`, `offsetMinutes?`, `offsetHours?`, `offsetDays?`, `timezone?` | The current time. |
 
-- `random` holds exactly one generator, and `min` must not exceed `max`.
-- `datetime` formats with a `strftime` pattern and defaults to ISO 8601.
-- The offsets are signed and combine. `timezone` is an IANA name and defaults to UTC.
+- `random` holds a single generator, and `min` must not exceed `max`.
+- `datetime` formats with a `strftime` pattern and defaults to `ISO 8601`.
+- Offsets take a sign and combine. `timezone` is an Internet Assigned Numbers Authority (IANA) name and defaults to UTC.
 - A bad pattern or zone fails at load.
 
 ## eval
 
 Form: `eval: { from, ops, into }`. Keys: [Eval](../generated/scenario-steps.md#eval).
 
-- It runs a fixed pipeline of operations over `from` and runs no code. A list result is stored as
-  compact JSON array text. `from` and results are limited to 1,048,576 characters.
+- It runs a fixed pipeline of operations over `from` and runs no code. The step stores a list result as
+  compact JSON array text. It limits `from` and results to 1,048,576 characters.
 - `into` is `{ var }`, or `{ vars: [a, b] }` to spread a list over names in order. `vars` needs a
-  list result, and a shorter list fails the step. A failed pipeline writes nothing.
+  list result, and a shorter list fails the step. A pipeline that errors writes nothing.
 - The loader checks every operation, its argument, and the string-or-list type flow before the run.
 
 | Operation | Argument | In, out |

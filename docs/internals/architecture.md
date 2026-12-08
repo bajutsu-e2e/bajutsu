@@ -1,12 +1,12 @@
 # Architecture
 
-Bajutsu is a Python core with thin on-device components. This page names the layers, the import rules that keep the deterministic core isolated, where the Swift and Kotlin parts sit, where to start for each common change, and how the tests are laid out. It is for people and agents who change the code.
+Bajutsu is a Python core with thin on-device components. This page names the layers and the import rules that keep the deterministic core isolated. It also places the Swift and Kotlin parts. It lists where to start for each common change. It ends with the test layout. People and agents who change the code are the audience.
 
-Source: `pyproject.toml`, `bajutsu/`, `tests/`, `BajutsuKit/`, `BajutsuAndroid/`, `BajutsuAndroidUIAutomatorServer/`, `IdentifierTool/`
+Source: `pyproject.toml`, `bajutsu/`, `tests/`. Also `BajutsuKit/`, `BajutsuAndroid/`. Also `BajutsuAndroidUIAutomatorServer/`, `IdentifierTool/`
 
 ## Layers
 
-Dependencies point downward only. The deterministic core never imports the periphery.
+Dependencies point downward, never upward. The deterministic core never imports the periphery.
 
 ```mermaid
 flowchart TD
@@ -34,7 +34,7 @@ flowchart TD
 | Periphery | `common/agents/`, `common/ai/`, `common/screenshots.py`, `common/github/actions` | Model-backed authoring and investigation (see [recording-agent](recording-agent.md)). Never reachable from `run`. |
 | Core: contract | `common/scenario/`, `common/config/` | Scenario schema, loading, expansion. Config schema and `resolve()` to `Effective`. |
 | Core: execution | `common/runner/`, `common/orchestrator/` | Device pool and lease, per-scenario pipeline, step loop (see [run-pipeline](run-pipeline.md)). |
-| Core: judgment and output | `common/assertions/`, `common/evidence/`, `common/report/`, `common/run_meta/` | Assertion evaluation, evidence capture and redaction, manifest, JUnit, HTML. |
+| Core: judgment and output | `common/assertions/`, `common/evidence/`, `common/report/`, `common/run_meta/` | Assertion evaluation, evidence capture and masking, manifest, JUnit, HTML. |
 | Core: gates | `common/capability/`, `common/doctor/`, `common/lint.py`, `common/target_lint.py` | Capability preflight, worker capability, command policy, readiness score, lint. |
 | Driver seam | `common/drivers/base/`, `common/drivers/actuation/` | The `Driver` Protocol, `Element`, `Selector`, errors (see [drivers](drivers.md)). |
 | Backends | `common/drivers/{xcuitest,adb,playwright,fake,webview,xcuitest_live}/`, `common/platform_lifecycle/`, `common/backend_cli/`, `common/backends.py` | One driver and one lifecycle environment per actuator. Backend registry. |
@@ -49,30 +49,41 @@ List the modules of any package with `make repo-map ARGS="--code"`. Add `--grep 
 | # | Name | Type | Rule |
 |---|---|---|---|
 | 1 | Deterministic core is independent of the periphery | forbidden | The sources below must not import `bajutsu.serve`, `bajutsu.mcp`, `bajutsu.codegen`, `bajutsu.common.agents`, `bajutsu.triage`, `bajutsu.record`, `bajutsu.common.screenshots`, `bajutsu.crawl.guide`, `bajutsu.common.github.actions`, `bajutsu.run`, or `bajutsu.repl`. |
-| 2 | Deterministic core stays free of the db/oauth hosting extras | forbidden | `bajutsu.common.config`, `bajutsu.common.drivers`, `bajutsu.common.runner`, and `bajutsu.common.scenario` must not import `sqlalchemy`, `alembic`, `psycopg`, `authlib`, `joserfc`, or `cryptography`. |
+| 2 | Deterministic core stays free of the `db/oauth` hosting extras | forbidden | `bajutsu.common.config`, `bajutsu.common.drivers`, `bajutsu.common.runner`, and `bajutsu.common.scenario` must not import `sqlalchemy`, `alembic`, `psycopg`, `authlib`, `joserfc`, or `cryptography`. |
 | 3 | Scenario schema and Driver Protocol stay a portable inner contract | forbidden | `bajutsu.common.scenario`, `bajutsu.common.drivers.base`, and `bajutsu.common.drivers.actuation` must not import the orchestrator, runner, assertions, evidence, report, config, `capability.preflight`, doctor, or lint modules. |
 | 4 | Only the artifact sink can derive a writable run directory | protected | Only `bajutsu.common.evidence.sink` may import `bajutsu.common.run_meta.root`. |
 
-Contract 1 sources: `common.orchestrator`, `common.runner`, `common.drivers.base`, `common.drivers.actuation`, `common.assertions`, `common.evidence`, `common.report`, `common.run_identity`, `common.config`, `common.scenario`, `common.capability.{preflight, capability_preflight, capabilities, worker_capability, settings_support, route_tokens}`, `common.doctor`, `common.lint`, `common.target_lint`.
+Contract 1 sources:
 
-Contract 3 has one exception: `bajutsu.common.drivers.base.evidence_provider -> bajutsu.common.evidence.network` (a type-only reference).
+```text
+common.orchestrator, common.runner, common.drivers.base, common.drivers.actuation,
+common.assertions, common.evidence, common.report, common.run_identity, common.config,
+common.scenario, common.doctor, common.lint, common.target_lint,
+common.capability.{preflight, capability_preflight, capabilities, worker_capability, settings_support, route_tokens}
+```
+
+Contract 3 has one exception, a reference that exists for types:
+
+```text
+bajutsu.common.drivers.base.evidence_provider -> bajutsu.common.evidence.network
+```
 
 Practical consequences:
 
-- A new model call, HTTP server, or database import belongs in a feature package or `common/agents`, never in the core.
-- Run-directory writes go through the evidence sink so redaction applies. Reading goes through `common/run_meta/files.py`.
+- A model call, HTTP server, or database import belongs in a feature or `common/agents`, never the core.
+- Run-directory writes go through the evidence sink so masking applies. Reading goes through `common/run_meta/files.py`.
 
 ## On-device components
 
 | Directory | Language | Role |
 |---|---|---|
 | `BajutsuKit/` (`Sources/BajutsuKit`) | Swift | In-app library for test builds: network capture (`URLProtocol`), mocks, control channel, touch markers, WebView bridge, z-order responder. |
-| `BajutsuKit/` (`Sources/BajutsuRunner`, `Runner/`) | Swift | The resident XCUITest runner. Serves the loopback HTTP API the iOS driver calls. `Runner/project.yml` is the generic runner project. |
+| `BajutsuKit/` (`Sources/BajutsuRunner`, `Runner/`) | Swift | The resident XCUITest runner. Serves the loopback HTTP Application Programming Interface (API) the iOS driver calls. `Runner/project.yml` is the generic runner project. |
 | `BajutsuAndroid/` | Kotlin | In-app library for debug builds: clipboard, location, push, network capture, WebView debugging. |
-| `BajutsuAndroidUIAutomatorServer/` | Kotlin | App-independent instrumentation the host installs. Serves screen reads over a loopback socket. |
+| `BajutsuAndroidUIAutomatorServer/` | Kotlin | App-independent instrumentation that the Python side installs. Serves screen reads over a loopback socket. |
 | `IdentifierTool/` | Kotlin | Standalone Android library giving stable `resource-id` or `content-desc` (Compose `testTag`, Views `android:id`). |
 
-`Package.swift` at the repository root exports the `BajutsuKit` and `BajutsuRunner` libraries. The Python side of each channel lives under `bajutsu/common/drivers/` and `bajutsu/common/evidence/network/`.
+`Package.swift` at the repository root exports the `BajutsuKit` and `BajutsuRunner` libraries. Each channel's Python side sits under `bajutsu/common/drivers/` and `bajutsu/common/evidence/network/`.
 
 ## To change X, start in Y
 
@@ -80,7 +91,7 @@ Practical consequences:
 |---|---|---|
 | New step action | `bajutsu/common/scenario/models/actions/<name>.py`, field on `Step` in `models/steps/step.py` | Handler `@_handler("<field>")` in `bajutsu/common/orchestrator/actions/handlers/`. Capability needs in `bajutsu/common/capability/capability_preflight.py`. Run `make docs-reference`. |
 | New assertion kind | `bajutsu/common/scenario/models/assertions/<name>.py`, field on `Assertion` in `assertion.py` | `@_evaluator` in `bajutsu/common/assertions/evaluate/_functions.py`. Run `make docs-reference`. |
-| New CLI command (feature) | `bajutsu/<feature>/cli.py` (or a `cli/` package) with `register(app)` | Add the module to `_FEATURE_MODULE_NAMES` in `bajutsu/cli/__init__.py`. |
+| New Command Line Interface (CLI) command (feature) | `bajutsu/<feature>/cli.py` (or a `cli/` package) with `register(app)` | Add the module to `_FEATURE_MODULE_NAMES` in `bajutsu/cli/__init__.py`. |
 | New CLI command (no feature) | `bajutsu/cli/commands/<name>.py` | Picked up by directory scan. Tests in `tests/`. |
 | New backend | `bajutsu/common/drivers/<name>/` and `bajutsu/common/platform_lifecycle/environments/` | Checklist in [drivers](drivers.md#adding-a-backend). |
 | New config key | `bajutsu/common/config/schema/` (`target_config.py`, `defaults.py`, or `platform/`) | Expose it in `bajutsu/common/config/effective/`. Run `make docs-reference`. |
@@ -92,7 +103,7 @@ Generated references under `docs/reference/generated/` come from `make docs-refe
 
 ## Tests
 
-`tests/` mirrors the packages loosely.
+`tests/` follows the package tree without matching it one to one.
 
 | Path | Holds |
 |---|---|
@@ -103,5 +114,8 @@ Generated references under `docs/reference/generated/` come from `make docs-refe
 | `tests/test_driver_conformance*.py` | The contract run per backend. |
 
 - The fake driver (`bajutsu/common/drivers/fake/fake_driver.py`) is an in-memory `Driver`. Its `react` callback scripts how the screen changes after an action. The runner's tests run on it with no device.
-- `DriverConformanceContract` states the invariants every backend meets (ambiguity fails, capabilities match behavior, scroll is non-inertial). A backend implements `ConformanceHarness`, subclasses the contract, and pytest collects the inherited bodies.
-- `make test` runs the default selection. Default `addopts` exclude the markers `web`, `ondevice`, `live`, `postgres`, `mcp_wire`, and `roadmap_dates`. `make check` is the full gate.
+- `DriverConformanceContract` states the invariants every backend meets. They are: ambiguity fails, capabilities match behavior, scroll is non-inertial. A backend implements `ConformanceHarness` and subclasses the contract. Pytest collects the inherited bodies.
+- `make test` runs the default selection. Default `addopts` exclude these markers:
+  - `web`, `ondevice` and `live`.
+  - `postgres`, `mcp_wire` and `roadmap_dates`.
+- `make check` is the full gate.

@@ -4,11 +4,11 @@ An assertion is one machine-checkable condition. This page covers every kind, wh
 
 Source: `bajutsu/common/scenario/models/assertions/`, `bajutsu/common/assertions/`
 
-Field tables are generated: [assertion models](../generated/scenario-assertions.md). Pass or fail comes only from assertions, never from an AI call. See [concepts](../../concepts.md).
+The docs build generates the field tables: [assertion models](../generated/scenario-assertions.md). Pass or fail comes from assertions alone, never from an AI call. See [concepts](../../concepts.md).
 
 ## Form
 
-An assertion is a map with exactly one kind key. Two kinds in one map, or none, fail to load.
+An assertion is a map with a single kind key. Two kinds in one map, or none, fail to load.
 
 | Modifier | Meaning |
 |---|---|
@@ -21,16 +21,16 @@ An assertion is a map with exactly one kind key. Two kinds in one map, or none, 
 
 | Position | Shape | Evaluation |
 |---|---|---|
-| `steps[].assert` | List | All entries must pass. The step fails with the failed reasons joined by `;`. |
-| `expect` | List | Run after `steps`. Any failure fails the scenario. |
+| `steps[].assert` | List | All entries must pass. The step fails with the reasons of the entries that did not pass, joined by `;`. |
+| `expect` | List | Run after `steps`. Any entry that does not pass fails the scenario. |
 | `if.condition`, `while.condition` | One assertion | A single read decides the branch or loop. |
 | `interrupts[].condition` | One assertion | Decides whether the interrupt handler runs. |
 
 ### Polling
 
-A step `assert` and the `expect` block re-read the screen until all pass or the budget ends. The budget is the `BAJUTSU_MIN_WAIT_TIMEOUT` floor in seconds. It is `0` when unset, so the default is one read. Put a [wait](waits.md) before an assertion on a screen still changing.
+A step `assert` and the `expect` block re-read the screen until all pass or the budget ends. The budget is the `BAJUTSU_MIN_WAIT_TIMEOUT` floor in seconds. The floor is `0` when unset. The default is one read. Put a [wait](waits.md) before an assertion on a screen still changing.
 
-A tree re-read cannot change `clipboard`, `visual`, `var`, `streamEvents`, or the network kinds. They are read once, and polling stops when only they still fail.
+A tree re-read cannot change `clipboard` / `visual` / `var` / `streamEvents` / the network kinds. The run reads them once, and polling stops when they alone still do not pass.
 
 ## Kinds
 
@@ -66,7 +66,7 @@ A scenario that needs a capability its backend lacks stops at preflight, before 
 | `value`, `label`, `attribute` | Under `sel` | Exactly one, by the [uniqueness rule](selectors.md#resolution). |
 | `enabled`, `disabled`, `selected` | The selector itself | Exactly one. |
 
-A kind that needs one element fails with the resolution error on none or many matches. A `css` selector follows the same rules over visible matches. A `css` string the browser rejects fails even a negated `exists`.
+A kind that needs one element fails with the resolution error on no match or an ambiguous match. A `css` selector follows the same rules over visible matches. A `css` string the browser refuses fails even a negated `exists`.
 
 ### `exists`
 
@@ -91,11 +91,11 @@ The selector fields sit beside `negate`, which defaults to `false`. `negate: tru
 | `contains` | The text contains the string. |
 | `matches` | A regex found anywhere in the text (`re.search`). |
 
-Write exactly one of `equals`, `contains`, and `matches`. An element with no value or label fails every operator. Values are strings: quote a number.
+Write a single operator from `equals`, `contains`, and `matches`. An element with no value or label fails every operator. Values are strings: quote a number.
 
 ### `count`
 
-Write `sel` and one of `equals`, `atLeast`, and `atMost`, each an integer: `count: { sel: { idMatches: "list.row.*" }, atLeast: 2 }`.
+Write `sel` and one of `equals`, `atLeast`, and `atMost`, each an integer. Example: `count: { sel: { idMatches: "list.row.*" }, atLeast: 2 }`.
 
 ### `enabled`, `disabled`, `selected`
 
@@ -131,7 +131,7 @@ These read the exchanges the run observed. [network](network.md) owns the matche
 - A `request` or `event` matcher needs at least one criterion. An empty `query` or `body` map fails to load.
 - `responseSchema` resolves `schema` in the schemas directory. A path that leaves it fails. The directory is `--schemas`, else the target's `paths.schemas`, else `schemas/` beside the scenario.
 - Use `responseSchema` in `expect`. In a step-level `assert` it always fails with `no schema context provided`.
-- A `query` or `body` value must be a quoted string, an operator map, or a nested map or list (`body` only).
+- A `query` or `body` value must be a quoted string, an operator map, or a nested map/list (`body` alone).
 
 ## `clipboard`
 
@@ -140,7 +140,7 @@ These read the exchanges the run observed. [network](network.md) owns the matche
 - clipboard: { matches: "COUPON-\\d+" }
 ```
 
-Write one of `equals` and `matches`. Without a device-control channel the assertion fails with `no clipboard read (device control unavailable)`.
+Write one of `equals` and `matches`. With no device-control channel, it fails with `no clipboard read (device control unavailable)`.
 
 ## `var`
 
@@ -162,7 +162,7 @@ Write one of `equals` and `matches`. Without a device-control channel the assert
 
 - Write at least one of `contains`, `excludes`, `matches`, and `json`. Every one written must hold.
 - A string list holds no empty string.
-- `${vars.*}` and `${secrets.*}` tokens in the arguments are substituted at evaluation. A failure reason never quotes a secret value.
+- `${vars.*}` and `${secrets.*}` tokens in the arguments get substituted at evaluation. The reason an assertion does not pass never quotes a secret value.
 - `json` takes a `path` and one operator: `equals`, `exists: true`, `notExists: true`, or `matches`. `equals` takes a scalar and compares its JSON text. The path syntax is in [data steps](steps-data.md).
 
 ## `streamEvents`

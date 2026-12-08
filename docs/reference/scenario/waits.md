@@ -4,7 +4,7 @@ The `wait` step blocks on a condition: an element, the network, or a settled scr
 
 Source: `bajutsu/common/orchestrator/waits/`, `bajutsu/common/scenario/models/assertions/wait.py`
 
-Field tables are generated: [Wait](../generated/scenario-steps.md#wait) and [Sleep](../generated/scenario-steps.md#sleep). Rationale for condition waits is in [concepts](../../concepts.md).
+The generator writes the field tables: [Wait](../generated/scenario-steps.md#wait) and [Sleep](../generated/scenario-steps.md#sleep). Rationale for condition waits is in [concepts](../../concepts.md).
 
 ## `wait`
 
@@ -19,7 +19,7 @@ Field tables are generated: [Wait](../generated/scenario-steps.md#wait) and [Sle
 | `until` | form below | Wait until the condition holds. |
 | `timeout` | number, required | Seconds to wait. There is no default. |
 
-Write exactly one of `for` and `until`. A wait with both, or with neither, fails to load.
+Write one of `for` and `until`. A wait with both, or with neither, fails to load.
 
 A wait returns at the first poll where its condition holds. A large `timeout` never slows a passing run.
 
@@ -78,7 +78,9 @@ The environment variable `BAJUTSU_MIN_WAIT_TIMEOUT` sets a floor in seconds. Eac
 
 ## Interaction with interrupts
 
-`for`, `screenChanged`, and `settled` waits let [interrupts](interrupts.md) clear a blocking screen. A `for` or `screenChanged` wait stops with `wait stopped: ...` if the tree stays collapsed past `frozenScreenTimeout`.
+[Interrupts](interrupts.md) clear a blocking screen during `for`, `screenChanged`, and `settled` waits.
+A `for` or `screenChanged` wait stops when the tree stays collapsed past `frozenScreenTimeout`.
+The stop message is `wait stopped: ...`.
 
 ## `sleep`
 

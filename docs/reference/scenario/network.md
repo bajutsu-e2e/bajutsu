@@ -1,30 +1,31 @@
 # Network observation and mocks
 
-This page covers how bajutsu observes an app's HTTP traffic on each platform, what an iOS or Android
-app must contain for that to work, and the scenario keys that use it: `network`, `mocks`, and the
-`setMocks` step. It also covers how an observed exchange is recorded and what `request` and
-`requestSequence` match against. The assertion forms are in [assertions.md](assertions.md).
+This page covers how bajutsu observes an app's HTTP traffic on each platform. It also covers what an
+iOS or Android app must contain for that to work. The scenario keys that use it are `network`,
+`mocks`, and the `setMocks` step. Last, it covers how bajutsu records an observed exchange. It also covers what
+`request` and `requestSequence` match against. The assertion forms are in
+[assertions.md](assertions.md).
 
-Source: `bajutsu/common/evidence/network/`, `bajutsu/common/drivers/web_network.py`,
-`bajutsu/common/assertions/network.py`, `bajutsu/common/orchestrator/control_channel.py`,
-`bajutsu/common/scenario/models/mocks/`, `bajutsu/common/scenario/models/evidence/network.py`,
-`BajutsuKit/Sources/BajutsuKit/`, `BajutsuAndroid/src/main/java/dev/bajutsu/android/`
+Source: `bajutsu/common/evidence/network/` and `bajutsu/common/drivers/web_network.py`.
+Also `bajutsu/common/assertions/network.py` and `bajutsu/common/orchestrator/control_channel.py`.
+Also `bajutsu/common/scenario/models/mocks/` and `bajutsu/common/scenario/models/evidence/network.py`.
+Also `BajutsuKit/Sources/BajutsuKit/` and `BajutsuAndroid/src/main/java/dev/bajutsu/android/`.
 
 ## How traffic is observed
 
 | Platform | Observation | The app must |
 |---|---|---|
-| Web | The run hooks the page's `requestfinished` event in Playwright. | Nothing. |
-| iOS Simulator | The app POSTs each exchange to a collector bajutsu runs on `127.0.0.1`. | Link BajutsuKit and call `BajutsuNet.startIfEnabled()`. |
+| Web | The run subscribes to the page's `requestfinished` event in Playwright. | Nothing. |
+| iOS Simulator | The app sends each exchange by `POST` to a collector bajutsu runs on `127.0.0.1`. | Link BajutsuKit and call `BajutsuNet.startIfEnabled()`. |
 | iOS device | The same, with the collector bound to every interface. Requests are signed. | The same. |
-| Android | An OkHttp interceptor POSTs to the collector, tunneled with `adb reverse`. | Add the BajutsuAndroid interceptor. |
+| Android | An OkHttp interceptor sends a `POST` to the collector, tunneled with `adb reverse`. | Add the BajutsuAndroid interceptor. |
 
 Collection is on by default. `evidence.collectNetwork` sets it per target, and `--network` or
 `--no-network` on `run` overrides it. With it off, `run` writes no `BAJUTSU_MOCKS` and refuses `setMocks`.
 
 ## The iOS app contract
 
-BajutsuKit is a Swift package for test and debug builds only. It captures headers and bodies.
+BajutsuKit is a Swift package for test and debug builds alone. It captures headers and bodies.
 
 1. Add the package and call `BajutsuNet.startIfEnabled()` once at launch. It does nothing unless the
    launch environment asks for a feature.
@@ -34,7 +35,7 @@ BajutsuKit is a Swift package for test and debug builds only. It captures header
 
 | Key | Purpose |
 |---|---|
-| `BAJUTSU_COLLECTOR` | The collector URL. A device gets one URL per host address, and the app keeps the first that answers. |
+| `BAJUTSU_COLLECTOR` | The collector Uniform Resource Locator (URL). A device gets one per machine address, and the app keeps the first that answers. |
 | `BAJUTSU_COLLECTOR_TOKEN` | A per-run token the collector requires on every request. |
 | `BAJUTSU_COLLECTOR_AUTH` | `hmac`: the app signs each request with the token instead of sending it. |
 | `BAJUTSU_MOCKS` | The scenario's `mocks`, as JSON. A value the scenario sets in `launch.env` wins. |
@@ -42,33 +43,33 @@ BajutsuKit is a Swift package for test and debug builds only. It captures header
 
 - Capture is a `URLProtocol` on `URLSession.shared` and on app-built sessions. It misses raw sockets,
   `WKWebView`, `Network.framework`, and SDKs that bypass `URLSession`.
-- Bodies are reported whole.
-- Beyond the loopback, the collector accepts only signed requests. A BajutsuKit that predates signing
+- The app reports bodies whole.
+- Beyond the loopback, the collector accepts signed requests alone. A BajutsuKit that predates signing
   records nothing on a device until the app is rebuilt.
 - The collector also receives screen-transition reports on `/transitions`. They feed the readiness
   gate and the `settled` wait, never an assertion.
 
 ## The Android app contract
 
-BajutsuAndroid is a test and debug library. Android has no single HTTP hook, so the app adds one.
+BajutsuAndroid is a test and debug library. Android has no single HTTP interception point, so the app adds one.
 
 1. Call `BajutsuNet.configure(launchEnv)` once at launch. The launch environment arrives as intent
    extras. It does nothing without `BAJUTSU_COLLECTOR`.
 2. Add `.addInterceptor(BajutsuNet.interceptor())` to the `OkHttpClient.Builder`.
-3. Allow cleartext HTTP to `127.0.0.1` with a `network_security_config`. Without it the report POST
+3. Allow cleartext HTTP to `127.0.0.1` with a `network_security_config`. Without it the report `POST`
    fails, and no exchange arrives.
 
-- Only OkHttp traffic is seen, not `HttpURLConnection`, other clients, or a `WebView`.
-- A response body is copied up to 64 KiB. A request body is skipped when it is one-shot, duplex,
+- bajutsu sees OkHttp traffic alone, not `HttpURLConnection`, other clients, or a `WebView`.
+- The library copies a response body up to 64 KiB. It skips a request body that is one-shot, duplex,
   of unknown length, or over that limit.
-- A transport failure is reported with no `status`, as iOS does.
-- The library reads no `BAJUTSU_MOCKS` and has no control channel, so `mocks` and `setMocks` stub no
+- The app reports a transport error with no `status`, as iOS does.
+- The library reads no `BAJUTSU_MOCKS` and has no control channel. `mocks` and `setMocks` stub no
   Android traffic.
 
 ## Recorded exchanges
 
 An app reports one record per completed exchange, holding the request and the response together.
-No request is paired with a response afterwards.
+bajutsu never pairs a request with a response afterwards.
 
 | Field | Meaning |
 |---|---|
@@ -80,26 +81,26 @@ No request is paired with a response afterwards.
 | `mocked` | `true` when a mock served it. |
 | `error` | Why no response arrived. Set only without a `status`. |
 
-- **Order.** Exchanges are kept in arrival order, which is completion order. A request that finishes
+- **Order.** The collector keeps exchanges in arrival order, which is completion order. A request that finishes
   second is second, whatever its start time.
-- **Scope.** The collector is cleared before each scenario. An assertion reads what has been reported
-  so far, so wait for the exchange before asserting. A `wait: { until: { request: ... } }` is the
+- **Scope.** bajutsu clears the collector before each scenario. Wait for the exchange before asserting.
+  An assertion reads what the app has reported so far. A `wait: { until: { request: ... } }` is the
   condition wait.
-- **Timing.** The collector stamps the receive time. `network.json` stores `startedAt`, the receive
-  time minus `durationMs`, on the same wall clock as a step's start.
-- **Web.** An exchange is recorded when Playwright reports the request finished. A body that is
+- **Timing.** The collector stamps the receive time. `network.json` stores `startedAt` on the same wall
+  clock as a step's start. The value is the receive time minus `durationMs`.
+- **Web.** Playwright reports the request finished, and bajutsu records the exchange then. A body that is
   binary or unavailable is absent.
-- **Step traffic.** An `http` step's own request is written to `network.json` with `source: step`, its
-  step index, and its phase. A `request` assertion never matches it, since it reads the app's traffic.
+- **Step traffic.** An `http` step's request goes to `network.json`. It carries `source: step`, a
+  step index, and a phase. A `request` assertion never matches it. It reads the app's traffic.
 
-`network.json` is written per scenario, redacted, in the scenario's evidence directory. Its path
-and the redaction rules are in [outputs.md](../outputs.md).
+bajutsu writes `network.json` per scenario, with masking applied, in the evidence directory.
+Its path and the masking rules are in [outputs.md](../outputs.md).
 
 ## `network`
 
 `network.filter.domains` is a list of domains. It limits which exchanges appear in the report's Steps
-timeline. A host matches a domain when it equals it or ends with `.` and it, so `example.com` covers
-`api.example.com`. An empty list shows all. The Network tab always lists every exchange.
+timeline. A server name matches a domain when it equals the domain or ends with `.` plus the domain. For
+example, `example.com` covers `api.example.com`. An empty list shows all. The Network tab always lists every exchange.
 
 ## `mocks`
 
@@ -107,17 +108,17 @@ timeline. A host matches a domain when it equals it or ends with `.` and it, so 
 
 | Key | Meaning |
 |---|---|
-| `match` | `method`, `url`, `urlMatches`, `path`, `pathMatches`, `bodyMatches`, AND-ed. Set at least one: a `match` with none of them loads, then stubs every request on iOS and none on web. |
+| `match` | `method`, `url`, `urlMatches`, `path`, `pathMatches`, `bodyMatches`, each must match. Set at least one: a `match` with none of them loads, then stubs every request on iOS and none on web. |
 | `respond.status` | Default `200`. |
 | `respond.headers` | A map of strings. |
 | `respond.body` | A string. |
 | `respond.delayMs` | An artificial latency, applied by the stub. |
 
 - `match` is the request matcher of the assertions, minus `status` and `count`, which a mock ignores.
-  `query` and `body` dictionaries are refused in a mock.
+  A mock refuses `query` and `body` dictionaries.
 - The first stub in declared order that matches wins.
 - `urlMatches`, `pathMatches`, and `bodyMatches` search the text, so they match unanchored. iOS
-  evaluates them as ICU regular expressions and web as Python ones.
+  evaluates them as International Components for Unicode (ICU) regular expressions. Web uses Python ones.
 - A mocked request still appears in the observed exchanges, with `mocked: true`.
 - Web fulfills a stub in the browser with `page.route`. iOS reads the table from `BAJUTSU_MOCKS`.
 
@@ -140,13 +141,13 @@ Both read the exchanges observed so far, as the matcher above sees them.
 
 - **`request`.** Every set field must match: `method` (case-insensitive), `url` (exact), `urlMatches`,
   `path` (exact), `pathMatches`, `status`, `bodyMatches`, and the `query` and `body` dictionaries.
-  Without `count` it passes when at least one exchange matches. With `count` it needs exactly that
-  many.
-- **One-to-one.** Several `request` entries without `count`, in one list, each need a distinct
-  exchange. A broad matcher never takes the only exchange a narrower one needs.
-- **`requestSequence`.** Each matcher takes a distinct exchange at a later position than the one
-  before it. Unrelated traffic may sit between them. `count` is ignored.
-- **Failure.** A failure reports how many exchanges were observed. A one-candidate `query` or `body`
+  Without `count` it passes when at least one exchange matches. With `count` the number of matching
+  exchanges must equal it.
+- **One-to-one.** Each `request` entry without `count`, in one list, needs a distinct
+  exchange. A broad matcher never takes the sole exchange a narrower one needs.
+- **`requestSequence`.** Each matcher takes a distinct exchange at a later position than the previous
+  one. Unrelated traffic may sit between them. `requestSequence` ignores `count`.
+- **Mismatch.** A mismatch reports the number of exchanges seen. A one-candidate `query` or `body`
   mismatch names the first key that differs.
 
 ## Example

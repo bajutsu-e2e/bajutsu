@@ -17,14 +17,14 @@ bajutsu codegen demos/web/scenarios/smoke.yaml --target web \
 | `--emit` | Suggested file name | The target must declare |
 |---|---|---|
 | `xcuitest` (default) | `<Name>UITests.swift` | Nothing beyond the target. The launch environment comes from `subject.launch.env` |
-| `playwright` | `<stem>.spec.ts` | `subject.url`, the base URL for the test |
+| `playwright` | `<stem>.spec.ts` | `subject.url`, the base Uniform Resource Locator (URL) for the test |
 | `uiautomator` | `<Name>UITest.kt` | `subject.id`, the Android package |
 
 The command exits 2 for an unknown `--emit`, a missing scenario file, or a target without that field. [cli](../reference/generated/cli.md#bajutsu-codegen) lists every option.
 
 ## Output
 
-Each scenario becomes one test. XCUITest and UI Automator emit a method, and Playwright emits a `test(...)` block. The test launches the app and runs `setup` and the steps. The `expect` block follows under an `// expect` comment, then `cleanup`. The target's launch environment and its setup and cleanup blocks are included.
+Each scenario becomes one test. XCUITest and UI Automator emit a method, and Playwright emits a `test(...)` block. The test launches the app and runs `setup` and the steps. The `expect` block follows under an `// expect` comment, then `cleanup`. The target's launch environment and its setup and cleanup blocks appear in the test.
 
 | Format | Class or group | Test name |
 |---|---|---|
@@ -32,7 +32,7 @@ Each scenario becomes one test. XCUITest and UI Automator emit a method, and Pla
 | UI Automator | `<Stem>UITest`, built the same way | `test_<scenario_name>` |
 | Playwright | `test.describe('<Stem>')`, spaced and title-cased | The scenario name as written |
 
-The stem is the `--out` file name without its last extension, or the scenario file's stem on stdout. So `-o smoke.spec.ts` gives the group `Smoke Spec`. A leading digit gets a `_` prefix. Test names keep only letters, digits, and `_`. An empty stem gives the class `Generated<Suffix>`, and an empty scenario name gives `test_scenario`.
+The stem is the `--out` file name without its last extension, or the scenario file's stem on stdout. So `-o smoke.spec.ts` gives the group `Smoke Spec`. A leading digit gets a `_` prefix. Test names keep letters, digits, and `_`. An empty stem gives the class `Generated<Suffix>`, and an empty scenario name gives `test_scenario`.
 
 An excerpt of the Playwright output for `smoke.yaml` on stdout, where the stem is `smoke`:
 
@@ -79,7 +79,7 @@ A `label` selector becomes a label match (`byLabel`, `getByText`, `By.text`). An
 ## Steps without a mapping
 
 - **A comment.** A step with no faithful native call becomes `// TODO: <step> — <reason>; not generated`. That step does not run. Search for `TODO` before you rely on the file.
-- **A refusal.** A construct only a run can decide stops the command with exit 2, and nothing is written. The message names `bajutsu run` as the faithful path.
+- **A refusal.** A construct that a run alone can decide stops the command with exit 2. It writes nothing. The message names `bajutsu run` as the faithful path.
 
 | Refused | Why |
 |---|---|

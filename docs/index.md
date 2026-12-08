@@ -12,7 +12,7 @@ entrance that matches what you want to do.
 
 ## Learn
 
-1. [Quickstart](start/quickstart.md) runs the web demo to a first PASS.
+1. [Quickstart](start/quickstart.md) runs the web demo to a first `PASS`.
 2. [Your first scenario](start/first-scenario.md) writes, breaks, and fixes one.
 3. [Onboard your app](start/onboard-your-app.md) adds your own app as a target.
 4. [iOS Simulator](start/ios.md) and [Android emulator](start/android.md) cover the extra setup.

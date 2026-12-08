@@ -6,27 +6,27 @@ Source: `bajutsu/common/backends.py`, `bajutsu/common/capability/`, `bajutsu/com
 
 ## Backends
 
-| Platform | Backend | Drives | Host OS | Available when |
+| Platform | Backend | Drives | Machine OS | Available when |
 |---|---|---|---|---|
 | `ios` | `xcuitest` | iOS Simulator and real iPhone or iPad, through a resident XCUITest runner | macOS | `xcodebuild` is on `PATH` |
 | `android` | `adb` | Android emulator and device, through `adb` and a resident UI Automator server | Any | `adb` is on `PATH` |
 | `web` | `playwright` | Chromium, Chrome, Edge, Firefox, WebKit | Any | The `playwright` Python package is installed |
 | `fake` | `fake` | An in-memory screen, for tests | Any | Always |
 
-- A web run installs the Playwright package and the requested bundled engine on first use. Chrome and Edge are the host's own installs and are never fetched.
+- A web run installs the Playwright package and the requested bundled engine on first use. Chrome and Edge are the machine's own installs and are never fetched.
 - `runsOn.<platform>.kind` selects the device kind. iOS takes `simulator`, `device`, or `any`. Android takes `emulator`, `device`, or `any`. `--kind` overrides it per run.
 - Backend selection takes the first implemented and available actuator. With none available, the command fails with `no available actuator among [...]`.
 - `--backend` accepts the target's platform, that platform's actuator name, or `fake`. Anything else is a usage error that lists the accepted values.
 
-## Host OS
+## Machine OS
 
 Each driver declares `HOST_OS`, the operating systems it runs on. `host_os_for(actuator)` reads it without building a driver. `xcuitest` declares `darwin`. The other backends declare no restriction.
 
-A worker reports its operating system as `linux`, `windows`, or `darwin`. It advertises only actuators whose `HOST_OS` includes that system. A Linux worker serves web and Android jobs, never iOS.
+A worker reports its operating system as `linux`, `windows`, or `darwin`. It advertises actuators whose `HOST_OS` includes that system. A Linux worker serves web and Android jobs, never iOS.
 
 ## Capability preflight
 
-Every backend declares capability tokens. Before any device work, preflight compares what a scenario needs with what its backend declares. The check is pure: it reads only the scenario and the capability set.
+Every backend declares capability tokens. Before any device work, preflight compares what a scenario needs with what its backend declares. The check is pure: it reads purely the scenario and the capability set.
 
 1. Preflight walks the scenario, including nested blocks and `interrupts`.
 2. Each construct that needs a token the backend lacks adds one reason with its path in the scenario.

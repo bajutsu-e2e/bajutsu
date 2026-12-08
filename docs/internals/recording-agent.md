@@ -1,8 +1,8 @@
 # Recording agent
 
-This page describes the agent protocol behind `bajutsu record` and `bajutsu crawl`. It covers the observation and proposal types, the record loop, and how proposals become steps. It also covers screenshots and the provider seam for a new model backend. The agent only authors. The deterministic runner judges every recorded scenario.
+This page describes the agent protocol behind `bajutsu record` and `bajutsu crawl`. It covers the observation and proposal types, the record loop, and how proposals become steps. It also covers screenshots and the provider seam for a new model backend. The agent authors and nothing more. The deterministic runner judges every recorded scenario.
 
-Source: `bajutsu/record/loop.py`, `bajutsu/record/capture.py`, `bajutsu/common/agents/`, `bajutsu/common/ai/`, `bajutsu/crawl/core/`, `bajutsu/crawl/guide/`
+Source: `bajutsu/record/loop.py`, `bajutsu/record/capture.py`, `bajutsu/common/agents/` for recording. Also `bajutsu/common/ai/` for model calls. And `bajutsu/crawl/core/`, `bajutsu/crawl/guide/` for crawling.
 
 ## Agent protocol
 
@@ -20,7 +20,7 @@ Source: `bajutsu/record/loop.py`, `bajutsu/record/capture.py`, `bajutsu/common/a
 | `goal` | The natural-language goal. |
 | `screen` | The current `list[Element]`. |
 | `history` | The `Step` list recorded so far. |
-| `screenshot` | PNG bytes of the screen, or `None` on a text-only turn. |
+| `screenshot` | Portable Network Graphics (PNG) bytes of the screen, or `None` on a text-only turn. |
 | `plan` | The goal's ordered steps. |
 | `vision_available` | False when the driver cannot take screenshots. |
 
@@ -38,46 +38,67 @@ Source: `bajutsu/record/loop.py`, `bajutsu/record/capture.py`, `bajutsu/common/a
 
 ## Record loop
 
-`record(driver, goal, agent, *, name, max_steps=30, clock, with_screenshot=True, alert_guard, secret_tokens, capture_video, report, handoff)` returns a `Scenario` whose `from` is the goal. Each turn:
+`record` returns a `Scenario` whose `from` is the goal. Its signature:
 
-1. Clear a blocking prompt through `alert_guard` so the agent never acts on a dead screen.
+```python
+record(driver, goal, agent, *, name, max_steps=30, clock, with_screenshot=True,
+       alert_guard, secret_tokens, capture_video, report, handoff)
+```
+
+Each turn:
+
+1. Clear a blocking prompt through `alert_guard`. The agent never acts on a stale screen.
 2. Read the tree and decide whether to attach a screenshot (below).
-3. Ask the agent. A `need_screenshot` reply is re-issued once with an image. A second request is ignored.
-4. Execute the batch in order through `execute`. Abort the rest of a batch when `screen_identity` changes.
-5. Append each executed step to the history.
-6. Stop on `done`, on `max_steps`, on a stuck pattern, or on a handoff failure.
+3. Ask the agent. A `need_screenshot` reply is re-issued once with an image. The loop ignores a second request.
+4. Run the batch in order through `execute`. Abort the rest of a batch when `screen_identity` changes.
+5. Append each step that ran to the history.
+6. Stop on `done`, on `max_steps`, on a stuck pattern, or on a handoff error.
 
 Rules:
 
-- **Stuck detection.** The loop stops when the same action repeats three times, or when two actions alternate A, B, A, B. No model decides this.
+- **Stuck detection.** The loop stops when the same action repeats three times. It also stops when two actions alternate (A, B, A, B). No model decides this.
 - **Handoff.** `needs_human` raises a request to the `Handoff` channel. With none, the loop fails with `HumanHandoffUnavailable`. It never hangs and never guesses.
-- **Secrets.** Values matching `secret_tokens` are replaced by `${secrets.X}` in the recorded steps.
-- **Settling.** `settle_step` appends a wait on the first final assertion's target, so replay waits for a slow screen.
+- **Secrets.** The loop replaces values matching `secret_tokens` with `${secrets.X}` in the recorded steps.
+- **Settling.** `settle_step` appends a wait on the first final assertion's target. Replay then waits for a slow screen.
 
 ## From proposal to steps
 
-- The agent returns `Step` objects, not text. The Claude agent's tools (`tap`, `tap_point`, `swipe`, `type_text`, `wait_for`, `finish`, `need_screenshot`, `ask_human`) build steps through the argument helpers in `bajutsu/common/agents/claude/`.
-- A proposed selector resolves at execution time by the algorithm in [selector resolution](selector-resolution.md).
-- `finish` carries the `expect` assertions. They are the scenario's `expect` and are judged at run time, not by the agent.
-- `bajutsu/record/capture.py` is the no-AI path. It hit-tests a point against the tree and emits a step with the selector ladder `id`, then `label` plus `index`.
+- The agent returns `Step` objects, not text.
+- The Claude agent's tools build steps through the argument helpers in `bajutsu/common/agents/claude/`. The tools:
+  - `tap`, `tap_point`, `swipe`, `type_text`
+  - `wait_for`, `finish`
+  - `need_screenshot`, `ask_human`
+- A proposed selector resolves when the step runs, by the algorithm in [selector resolution](selector-resolution.md).
+- `finish` carries the `expect` assertions. They are the scenario's `expect`. The runner judges them at run time, not the agent.
+- `bajutsu/record/capture.py` is the no-AI path. It hit-tests a point against the tree. It emits a step with the selector ladder `id`, then `label` plus `index`.
 - `enrich` (`bajutsu/common/agents/enrich.py`) replays authored steps on a device. Its `EnrichmentAgent` proposes the assertions the scenario lacks.
 
 ## Vision
 
-- A screenshot is attached when the screen identity differs from the previous turn, or when the tree is degenerate (the identity falls back to structure).
-- A text-only turn skips the screenshot call entirely. The agent can escalate once with `need_screenshot`.
-- `with_screenshot=False` keeps every turn text-only for drivers with no screenshot capability.
+- The loop attaches a screenshot when the screen identity differs from the previous turn. It also attaches one when the tree is degenerate (the identity falls back to structure).
+- A turn with no image skips the screenshot call. The agent can escalate one time with `need_screenshot`.
+- `with_screenshot=False` keeps every turn free of images, for drivers with no screenshot capability.
 
 ## Crawl
 
-`crawl(driver, reset, *, max_screens=50, max_steps=200, ..., guide, ...)` in `bajutsu/crawl/core/_functions.py` is deterministic. It walks the app, resets and replays to backtrack, and returns a `ScreenMap`.
+`crawl` in `bajutsu/crawl/core/_functions.py` is deterministic. Its signature:
+
+```python
+crawl(driver, reset, *, max_screens=50, max_steps=200, ..., guide, ...)
+```
+
+ It walks the app and returns a `ScreenMap`. It resets and replays to backtrack.
 
 - `Guide` is `Callable[[Driver, list[Element], GuideContext], list[Action]]`. The core runs with no guide and no model.
-- `ActionProposer.propose(elements, screenshot, candidates, dismissed) -> Proposal(actions, thought, tokens)` is the model-backed guide. `ClaudeActionProposer` implements it.
+- The model-backed guide is `ActionProposer`. `ClaudeActionProposer` implements it.
+
+  ```python
+  ActionProposer.propose(elements, screenshot, candidates, dismissed) -> Proposal(actions, thought, tokens)
+  ```
 
 ## Provider seam
 
-All model calls go through `AiBackend.create_message(MessageRequest) -> MessageResponse` (`bajutsu/common/ai/base/`).
+All model calls go through `AiBackend.create_message` in `bajutsu/common/ai/base/`. It maps `MessageRequest` to `MessageResponse`.
 
 | Type | Fields |
 |---|---|
@@ -88,14 +109,14 @@ All model calls go through `AiBackend.create_message(MessageRequest) -> MessageR
 
 | Name | Backend |
 |---|---|
-| `api-key` | The direct Anthropic API, through the shared Anthropic adapter. |
+| `api-key` | The direct Anthropic Application Programming Interface (API), through the shared Anthropic adapter. |
 | `bedrock` | Anthropic models on Amazon Bedrock, through the same adapter. |
-| `ant` | The Anthropic CLI as an authentication variant of the same adapter. |
+| `ant` | The Anthropic Command Line Interface (CLI) as an authentication variant of the same adapter. |
 | `claude-code` | The `claude -p` CLI. Images pass as files. |
 | `none` | Fail-closed `DISABLED_PROVIDER`. Not selectable. |
 
-- `Adapter(factory, credential_gap, announce)` is what a provider registers with `register(name, adapter)`. Built-ins register lazily on first use.
-- `create_backend(ai)` is the only construction seam. `credential_gap` and `announcement` read the same adapter.
+- A provider registers an `Adapter(factory, credential_gap, announce)` with `register(name, adapter)`. Built-ins register on first use.
+- `create_backend(ai)` is the sole construction seam. `credential_gap` and `announcement` read the same adapter.
 - An unknown provider raises `ValueError` at first resolution, not at config load.
 - `make_agent` in `bajutsu/common/agents/factory.py` builds `ClaudeAgent` from the resolved `ai` config.
 

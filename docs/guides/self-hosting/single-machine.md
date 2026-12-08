@@ -1,16 +1,16 @@
-# Host the web UI on one Mac
+# Run the web UI on one Mac
 
-Keep the [web UI](../web-ui.md) running on one Mac so a team reaches it over a private network. The server and its worker share the Mac's disk, and the iOS Simulator runs on that Mac. For several users, a database, or several workers, use [the server deployment](server.md).
+Keep the [web UI](../web-ui.md) running on one Mac so a team reaches it over a private network. The server and its worker share the Mac's disk, and the iOS Simulator runs on that Mac. For more than one user, a database, or more than one worker, use [the server deployment](server.md).
 
 ## Prerequisites
 
-- A Mac that stays logged in. The Simulator needs a GUI login session.
+- A Mac that stays logged in. The Simulator needs a Graphical User Interface (GUI) login.
 - A checkout with `make setup` done, and a config file for the app under test.
 - A private network path to the Mac, such as a tailnet. The UI has no user accounts in this mode.
 
-## The GUI-session constraint
+## The GUI constraint
 
-The Simulator runs only inside a logged-in user session. Run the server as a per-user LaunchAgent, never a LaunchDaemon, and keep that user logged in. A LaunchDaemon starts before login and cannot reach the Simulator.
+The Simulator needs a logged-in user's desktop. Run the server as a per-user LaunchAgent, never a LaunchDaemon, and keep that user logged in. A LaunchDaemon starts before login and cannot reach the Simulator.
 
 ## Generate and load the LaunchAgent
 
@@ -53,7 +53,7 @@ The token sits in the plist, not in `ProgramArguments`, so `ps` does not show it
 
 The server runs no job itself, and the plist starts no worker. Without a worker every run stays queued. `make serve` starts one for you, but a LaunchAgent runs `bajutsu serve` directly.
 
-Start a worker from the same logged-in session:
+Start a worker from the same logged-in desktop:
 
 ```sh
 export BAJUTSU_TOKEN="$BAJUTSU_SERVE_TOKEN"
@@ -66,25 +66,25 @@ uv run bajutsu worker --server-url http://127.0.0.1:8765 \
 | `--platform` | The backends this worker drives. Default: `ios`. List every platform the config's targets need. |
 | `--server-state-dir` | The server's `.bajutsu` directory. The worker reads the machine id there and takes the jobs that name files by their paths on this Mac. |
 
-`--server-state-dir` is `.bajutsu` beside the server's `--runs` directory. The worker and the server must see the same config, runs, and baselines paths. The repository generates no plist for the worker, so keep it alive with a LaunchAgent you write yourself. Worker options are in [workers](workers.md).
+`--server-state-dir` is `.bajutsu` beside the server's `--runs` directory. The worker and the server must see the same config, runs, and baselines paths. The repository generates no plist for the worker. Keep it alive with a LaunchAgent you write yourself. Worker options are in [workers](workers.md).
 
 ## Network exposure
 
 | Bind | Rule |
 |---|---|
 | `127.0.0.1` (default) | Reachable from this Mac only. No token needed. |
-| Any other host | The server refuses to start without a token (exit 2). |
+| Any other address | The server refuses to start without a token (exit 2). |
 | `0.0.0.0` or `::` | Host-header checking is off, so a proxy may use any name. Cross-origin requests stay blocked. |
 
 Bind to the Mac's tailnet address, or keep loopback and front it with `tailscale serve --bg 8765`. Never expose the port to the public internet: this mode has one shared token and no roles.
 
 ## Token authentication
 
-With a token set, every request must carry it. Only the index page, the frontend modules, and the login endpoint are open.
+With a token set, every request must carry it. The index page, the frontend modules, and the login endpoint stay open.
 
-- A browser opens the UI, enters the token once, and receives a session cookie (`SameSite=Strict`).
+- A browser opens the UI and enters the token once. It then holds a `cookie` for the login (`SameSite=Strict`).
 - A script sends `Authorization: Bearer <token>`.
-- A request with an `Origin` header must match the `Host`, so another site cannot drive the UI from the browser.
+- A request with an `Origin` header must match the `Host`. Another site then cannot drive the UI.
 - Every holder of the token has full access, including binding configs and setting secrets. Roles and per-user audit need [the server deployment](server.md).
 
 ## Server state
@@ -99,4 +99,4 @@ A local start keeps its state in `.bajutsu`, beside the runs directory.
 | `machine-id` | The server machine's identity, used to route jobs to a worker on this Mac. |
 | `serve.lock` | Held while a server runs. A second server on the same directory refuses to start. |
 
-The directory is owner-only (`0700`) and the key files are `0600`. A symlink, a foreign owner, or a loose mode is refused rather than repaired. Back up `.bajutsu` with the runs directory. See [operations](operations.md).
+The directory is `0700`, readable by its owner alone, and the key files are `0600`. The server refuses a symlink, a foreign owner, or a loose mode rather than repairing it. Back up `.bajutsu` with the runs directory. See [operations](operations.md).

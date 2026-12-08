@@ -1,13 +1,13 @@
 # Android emulator
 
 This page lists the extra prerequisites and commands to run the showcase app on an Android
-emulator. The Android backend drives the device through adb. The steps build an APK and run
+emulator. The Android backend drives the device through adb. The steps build an Android Package Kit (APK). Then they run
 scenarios against the attached emulator. The web path in the [quickstart](quickstart.md) needs none of this.
 
 ## Prerequisites
 
-- A JDK 17 and the Android SDK. The Gradle wrapper is committed, so no separate
-  Gradle install is needed.
+- A Java Development Kit (JDK) 17 and the Android Software Development Kit (SDK). The repository
+  commits the Gradle wrapper, so you need no separate Gradle install.
 - `adb` on `PATH`, and a running emulator.
 - [uv](https://docs.astral.sh/uv/), as in the quickstart.
 
@@ -25,7 +25,7 @@ scenarios against the attached emulator. The web path in the [quickstart](quicks
     make -C demos/showcase/android compose-build
     ```
 
-    The APK is named `compose-a11y-debug.apk`. Its Gradle output folder is the `subject.path` of
+    The APK file is `compose-a11y-debug.apk`. Its Gradle output folder is the `subject.path` of
     the `showcase-compose` target.
 
 3. Start an emulator and check that `adb` sees it.
@@ -43,7 +43,7 @@ scenarios against the attached emulator. The web path in the [quickstart](quicks
     ```
 
     It ends with the same `PASS  <path>/runs/<run-id>/manifest.json` line as the web run, and
-    `FAIL` with exit code 1 on a failure.
+    `FAIL` with exit code 1 on an error.
 
 5. Grade the app's accessibility identifiers. See
    [onboard your app](onboard-your-app.md#read-the-doctor-score).

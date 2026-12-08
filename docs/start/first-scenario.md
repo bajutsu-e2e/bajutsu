@@ -1,8 +1,8 @@
 # Your first scenario
 
 This tutorial writes a small scenario against the demo web app. You lint it, run it, and read
-the report. You then break one assertion on purpose, read the failure, and fix it. Finish the
-[quickstart](quickstart.md) first so the web backend is installed.
+the report. You then break one assertion on purpose, read the error, and fix it. Finish the
+[quickstart](quickstart.md) first so the web backend is available.
 
 ## Steps
 
@@ -55,7 +55,7 @@ the report. You then break one assertion on purpose, read the failure, and fix i
     PASS  /path/to/bajutsu/runs/20261208-124203/manifest.json
     ```
 
-5. Open `runs/<run-id>/report.html` in a browser. The run id is in the PASS line.
+5. Open `runs/<run-id>/report.html` in a browser. The run id is in the `PASS` line.
    The run directory holds one folder per scenario, here `00-my-first/`.
    Each folder has a `stepN/` folder per step.
 
@@ -65,9 +65,9 @@ the report. You then break one assertion on purpose, read the failure, and fix i
     FAIL  /path/to/bajutsu/runs/20261208-124207/manifest.json
     ```
 
-    The exit code is 1. The deterministic runner judged the run, and no model was involved.
+    The exit code is 1. The deterministic runner judged the run, and no model took part.
 
-7. Read the failure as a timeline. Pass the run directory from the FAIL line.
+7. Read the error as a timeline. Pass the run directory from the `FAIL` line.
 
     ```bash
     uv run bajutsu trace runs/<run-id>
@@ -89,7 +89,7 @@ the report. You then break one assertion on purpose, read the failure, and fix i
     The steps all passed, and the one assertion shows the expected and the actual value.
 
 8. Look at the evidence. `runs/<run-id>/00-my-first/step5/` holds `before.png`, `after.png`, and
-   `elements.json` for the last step. `after.png` shows the page when the assertion was judged.
+   `elements.json` for the last step. `after.png` shows the page when the runner judged the assertion.
    `result.json` in the scenario folder records every step. See
    [evidence](../guides/evidence.md) and [outputs](../reference/outputs.md).
 

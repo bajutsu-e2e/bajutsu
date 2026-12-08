@@ -22,7 +22,7 @@ the step list. Each step also runs alone as `make <step>`.
 | `lint-actions` | `actionlint` over the workflows; fails when the tool is absent |
 | `lint-js` | `node --check` over `bajutsu/templates/serve.*.mjs`; skips when Node is absent |
 | `lint-roadmap` | Roadmap item cross-links resolve and each `Author` is a handle link |
-| `lint-skills` | `scripts/audit_skills.py`, APM's `apm audit --ci` over the repository's own files: each deployed skill file matches its source |
+| `lint-skills` | `scripts/audit_skills.py`, Agent Package Manager (APM)'s `apm audit --ci` over the repository's own files: each deployed skill file matches its source |
 | `lint-docs` | The rules in [`docs/AGENTS.md`](../AGENTS.md) and no drift in `docs/reference/generated/` |
 | `lint-maestro-compat` | The Maestro translation corpus meets `maestro-compat-floors.json` |
 | `lint-secrets` | `gitleaks` over the branch's commits; fails when the tool is absent |
@@ -37,14 +37,14 @@ Steps outside `make check`:
 |---|---|
 | `make lint-pr` | Advisory: scoped commit subjects, PR-title prefix, behavior change without a test, coverage drift |
 | `make preflight` | Fetch, rebase on `origin/main`, then the gate and a done checklist |
-| `make docs-reference` | Regenerate `docs/reference/generated/` after a model, CLI, or capability change |
+| `make docs-reference` | Regenerate `docs/reference/generated/` after a model, capability, or Command Line Interface (CLI) change |
 | `make roadmap-find`, `make roadmap-status` | Find roadmap items |
 | `make repo-map` | Index of docs pages and code modules |
 
 ## Never push red
 
-- The tracked `.githooks/pre-push` hook runs `make check` and refuses the push on failure.
-- Never run `git push --no-verify`, with no exception. When the hook fails on a suspected false
+- The tracked `.githooks/pre-push` script runs `make check` and refuses the push on an error.
+- Never run `git push --no-verify`, with no exception. When the script stops on a suspected false
   positive, fix the cause. Or reproduce the check in a clean worktree.
 - `make setup` (or `make git-guard-install`) installs a shell `git()` wrapper that refuses
   `push --no-verify` in this repository. The wrapper is a convenience: CI re-runs the gate before
@@ -86,7 +86,7 @@ blocking.
 | `ios-e2e-signals.yml` | Nightly, dispatch, PR touching its own scenarios or label `e2e-signals` | Signal |
 | `android-e2e-signals.yml` | Nightly, dispatch, PR touching its own scenarios or label `e2e-signals` | Signal |
 | `swift.yml` | PR and push on Swift paths, dispatch | Signal |
-| `mcp-wire.yml` | PR on MCP paths, dispatch | Signal |
+| `mcp-wire.yml` | PR on Model Context Protocol (MCP) paths, dispatch | Signal |
 | `dependency-audit.yml` | PR and push on dependency paths, weekly | Signal |
 | `codeql-swift.yml` | Push on Swift paths, weekly | Signal |
 | `ai-smoke.yml` | Dispatch | Signal; calls a live model |
@@ -104,8 +104,11 @@ blocking.
 
 ### Required checks
 
-Six jobs are required status checks, matched by job `name:`: `check`, `CodeQL`, `E2E (android)`,
-`E2E (web)`, `E2E (iOS)`, and `serve db (postgres)`.
+Six jobs act as required status checks, matched by job `name:`.
+
+- `check` and `CodeQL`
+- `E2E (android)`, `E2E (web)`, and `E2E (iOS)`
+- `serve db (postgres)`
 
 - Renaming a required job strands every open PR on a check that never reports. Keep these names.
 - Require a check if it always reports. Each E2E lane and `serve-db.yml` triggers on every PR.
@@ -124,15 +127,18 @@ Each lane's `changes` job runs `scripts/e2e_changes.py`. `E2E_LANE` selects `ios
 `web`, and `E2E_TIER` selects `gate` or `signals`. The script diffs the PR against its merge base
 and writes `relevant=true|false`.
 
-- The shared run, codegen, and record surface under `bajutsu/` fires every lane. Periphery paths
-  no lane exercises fire none. A path in neither list fires all lanes.
-- Each lane also fires on its own driver, environment, app, scenarios, and workflow.
+- The shared run, codegen, and record surface under `bajutsu/` triggers every lane.
+  Periphery paths no lane exercises trigger none. A path in neither list triggers all lanes.
+- Each lane also triggers on changes to its own files:
+  - driver and environment
+  - app and scenarios
+  - workflow
 - A manual dispatch has no base commit and always counts as relevant.
-- The signal tier runs every signal job on a schedule, a dispatch, or the `e2e-signals` label.
-  Otherwise it runs the signal jobs whose own scenarios the PR touched.
+- The signal tier runs every signal job on a schedule or a dispatch, or with the `e2e-signals` label.
+  Without those, it runs the signal jobs whose own scenarios the PR touched.
 - Add the `e2e-signals` label to run all signal jobs before merge. Use it when a change reaches
-  network capture, secret masking, or crash detection.
-- A failing nightly signal run opens one Issue per platform labelled `e2e-signal-failure`.
+  network capture, secret masking, or abnormal-exit detection.
+- A nightly signal run with an error opens one Issue per platform labelled `e2e-signal-failure`.
 - Treat an open one like a red `main`. Find the change in the listed commits, then fix or revert it.
 - Record flakiness on the Issue with evidence. Confirm a fix by dispatching the signal workflow on
   `main`. Never close the Issue by hand.

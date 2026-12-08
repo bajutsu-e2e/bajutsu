@@ -23,7 +23,7 @@ A scenario file is a list of scenarios. See the [scenario file](scenario/index.m
 
 ## Selector fields
 
-A selector that matches several elements fails. Narrow it with `within` or `index`. See [selectors](scenario/selectors.md).
+A selector that matches more than one element does not pass. Narrow it with `within` or `index`. See [selectors](scenario/selectors.md).
 
 | Field | Matches |
 |---|---|
@@ -34,7 +34,7 @@ A selector that matches several elements fails. Narrow it with `within` or `inde
 | `value` | Element value |
 | `within` | A selector that scopes the search to one container |
 | `index` | Position among the matches |
-| `css` | A CSS selector (web only) |
+| `css` | A Cascading Style Sheets (CSS) selector (web only) |
 
 ## Steps
 
@@ -71,7 +71,7 @@ Any step also takes `capture: [...]` and `name`. `extract: { var: { sel: ..., pr
 | `until: { gone: <selector> }` | No element matches |
 | `until: { request: <match> }` | A matching network exchange was observed |
 
-`timeout` is required, in seconds. See [waits](scenario/waits.md).
+`timeout` is mandatory, in seconds. See [waits](scenario/waits.md).
 
 ## Assertions
 
@@ -98,11 +98,11 @@ See [assertions](scenario/assertions.md) and the generated [assertion schema](ge
 | `bajutsu doctor --target T --config C` | Checks the environment and grades the current screen |
 | `bajutsu record --target T --goal "..."` | Authors a scenario with AI |
 | `bajutsu crawl --target T` | Explores the app with AI and writes `screenmap.json` |
-| `bajutsu triage RUN_DIR [--ai]` | Diagnoses a failed run |
+| `bajutsu triage RUN_DIR [--ai]` | Diagnoses a run that did not pass |
 | `bajutsu report RUN` | Re-renders `report.html`, `junit.xml`, and `ctrf.json` |
 | `bajutsu codegen F --emit xcuitest` | Generates a native test; `playwright` and `uiautomator` also work |
 
-Every option is in the [CLI reference](cli.md).
+Every option is in the Command Line Interface (CLI) reference. See [cli.md](cli.md).
 
 ## Config skeleton
 
@@ -125,4 +125,4 @@ targets:
 
 ## Exit codes
 
-`0` means success, `1` a verdict or check failure, and `2` a usage or config error. See the [CLI reference](cli.md#exit-codes) for every code.
+`0` means success, `1` a verdict or check error, and `2` a usage or config error. See the [CLI reference](cli.md#exit-codes) for every code.

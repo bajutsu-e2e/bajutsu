@@ -6,7 +6,7 @@
 
 Bajutsu (馬術) is a natural-language-driven end-to-end testing tool. A scenario is a YAML file.
 It drives one backend-agnostic driver interface on iOS, Android, and the web. AI helps you author
-scenarios and investigate problems. A deterministic runner alone decides pass or fail.
+scenarios and investigate problems. A deterministic runner alone decides `pass` or `fail`.
 
 ```yaml
 scenarios:

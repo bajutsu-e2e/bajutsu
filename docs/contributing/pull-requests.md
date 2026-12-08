@@ -1,7 +1,7 @@
 # Pull requests
 
 Guide to opening, following, and answering a pull request. Write the title and body in English,
-whatever language the session uses. The canonical body form is
+whatever language the agent uses. The canonical body form is
 [`.github/PULL_REQUEST_TEMPLATE.md`](../../.github/PULL_REQUEST_TEMPLATE.md). The agent-facing
 short form is [`.github/AGENTS.md`](../../.github/AGENTS.md).
 
@@ -22,7 +22,7 @@ Form: `[BE-NNNN] type(scope): summary`.
 |---|---|
 | `type` | `feat`, `fix`, `chore`, `ci`, `refactor`, `test`, `perf`, or `docs` |
 | `(scope)` | Lower-case words, digits, `,`, `_`, `-`. Required for every type except `docs` |
-| summary | Imperative, one line, no trailing period |
+| summary | Imperative, one line, no trailing full stop |
 | `[BE-NNNN] ` | Present only when the branch name carries `be-NNNN`, as in `claude/be-NNNN-<slug>` (the PR implements a numbered item) |
 
 - A PR that creates a roadmap item has no prefix: CI allocates its id after merge.

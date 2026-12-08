@@ -1,11 +1,11 @@
 # Config reference
 
-How `bajutsu.config.yaml` is found, layered, and validated, and what each group of a target means.
+How Bajutsu finds, layers, and validates `bajutsu.config.yaml`, and what each group of a target means.
 The key, type, and default tables are in the [generated config schema](generated/config.md).
 This page covers the behavior those tables cannot state.
 Every per-app difference lives under `targets.<name>`, as [concepts.md](../concepts.md) says.
 
-Source: `bajutsu/common/config/`, `bajutsu/common/config/schema/`, `bajutsu/common/config_source/`, `bajutsu/common/devices/version.py`, `bajutsu/common/devices/runs.py`, `bajutsu/common/doctor/`, `bajutsu/run/notify/`, `bajutsu.config.yaml`, `demos/showcase/showcase.config.yaml`
+Source: `bajutsu/common/config/`, `bajutsu/common/config/schema/` for loading. Also `bajutsu/common/config_source/` for sources. Also `bajutsu/common/devices/version.py`, `bajutsu/common/devices/runs.py` for devices. Also `bajutsu/common/doctor/`, `bajutsu/run/notify/` for checks. Also `bajutsu.config.yaml` and `demos/showcase/showcase.config.yaml` for examples.
 
 ## File discovery and sources
 
@@ -13,23 +13,23 @@ Source: `bajutsu/common/config/`, `bajutsu/common/config/schema/`, `bajutsu/comm
 - It does not search up the tree. A missing file exits 2 with `config not found`.
 - Relative paths in the file resolve against the config file's directory, not the working directory.
 - A Git source replaces the path: `github:<owner>/<repo>[@<ref>][:<path>]`. The path defaults to `bajutsu.config.yaml`.
-- The form `git+https://<host>/<owner>/<repo>.git[@<ref>][#<path>]` parses, but only `github.com` works.
-- A Git source is fetched once per commit into `$XDG_CACHE_HOME/bajutsu/gitsrc` (else `~/.cache/`).
-- Relative paths then resolve inside that checkout. The checkout is read-only: `record` refuses an `--out` inside it.
+- The form `git+https://<host>/<owner>/<repo>.git[@<ref>][#<path>]` parses, but `github.com` alone works.
+- Bajutsu fetches a Git source once per commit into `$XDG_CACHE_HOME/bajutsu/gitsrc` (else `~/.cache/`).
+- Relative paths then resolve inside that checkout. Nothing writes to the checkout: `record` refuses an `--out` inside it.
 - A branch or tag resolves to a commit at each run.
-- `run --require-pinned-config` fails unless the ref is a full 40-hex SHA.
-- `run --config-offline` uses the cache only and needs a pinned SHA that is cached.
+- `run --require-pinned-config` fails unless the ref is a full 40-hex Secure Hash Algorithm (SHA) value.
+- `run --config-offline` uses the cache alone and needs a pinned SHA in the cache.
 - A private repository takes the first credential found. The order is:
   1. a GitHub App (`BAJUTSU_GITHUB_APP_ID` with an installation id and a private key);
   2. `BAJUTSU_GIT_CONFIG_TOKEN`, `GITHUB_TOKEN`, or `GH_TOKEN`;
-  3. `gh auth token`. An access failure exits 2.
+  3. `gh auth token`. An access error exits 2.
 - `serve` started without `--config` binds one from its file browser.
 - Unknown keys fail the load, except top-level `orgs`, `ui`, and `x-` keys.
 - An `x-` key holds a YAML anchor that targets merge with `<<`.
 
 ## Layering
 
-A target's effective config is built from layers, weakest first:
+Bajutsu builds a target's effective config from layers, weakest first:
 
 1. `defaults`: the shared groups, then `defaults.platforms.<platform>` for the target's platform.
 2. `templates` named in `extends`, bases first, in the order listed.
@@ -49,7 +49,7 @@ Layers 1 to 3 merge before validation. A required field such as `subject.id` may
 | `hooks.use` | Joined. The same component and alias in a stronger layer replaces the earlier entry. |
 | `ai` | Merged field by field, the target winning over `defaults.ai`. |
 
-A template takes any target key plus `extends`, and none are required.
+A template takes any target key plus `extends`. It needs none of them.
 `extends` is a template name, a file path, or a list of them.
 A path contains `/` or ends in `.yaml` or `.yml`. It stays inside the config's directory or the checkout.
 Every layer that sets `platform` must agree. A cycle or an unknown name fails the load.
@@ -81,7 +81,7 @@ It refuses `runsOn.ignoredSettings`, which belongs to one target.
 
 ## Target keys
 
-A target accepts only these ten keys. Any other key fails the load.
+A target accepts these ten keys alone. Any other key fails the load.
 
 ### platform
 
@@ -116,7 +116,7 @@ The names are the rows of the launch-settings table in [capabilities](generated/
 | Platform | Condition fields | State fields |
 |---|---|---|
 | iOS | `kind`, `model`, `os`, `family` | `locale` (default `en_US`), `seedPhotos` |
-| Android | `kind`, `avd`, `apiLevel` | `locale` (API 33 and later), `seedPhotos` |
+| Android | `kind`, `avd`, `apiLevel` | `locale` (`apiLevel` 33 and later), `seedPhotos` |
 | Web | `browser.kind`, `browser.version` | `browser.emulate`, `browser.viewport`, `browser.deviceScaleFactor` |
 
 `kind` is `simulator` or `device` on iOS and `emulator` or `device` on Android.
@@ -125,9 +125,9 @@ On the web, `browser.kind` names a browser engine, such as `chromium` or `webkit
 - A list on `kind`, `model`, or `avd` makes one run per value. `any` makes one run on whichever kind can run the scenario, and stands alone.
 - A range bounded on both sides, such as `>=17 <19`, makes one run per major version. A run with no device fails.
 - A range open on a side, such as `>=18`, says where the scenario applies. A pool with no device in it records the run as not applicable.
-- `family` (`iphone`, `ipad`) is a priority list: one run on the first family a device has. It cannot be combined with `model`.
+- `family` (`iphone`, `ipad`) is a priority list: one run on the first family a device has. It conflicts with `model`.
 - A target that may run on a physical device cannot declare `ios.model`, `ios.os`, or `android.avd`.
-- `browser.version` cannot be combined with a list of kinds. A device preset in `browser.emulate` cannot be combined with `viewport` or `deviceScaleFactor`.
+- `browser.version` conflicts with a list of kinds. A device preset in `browser.emulate` conflicts with `viewport` and `deviceScaleFactor`.
 
 Version ranges use npm's node-semver grammar.
 Examples: `>=17 <19`, `^17`, `33 - 35`, `18.x`. A `||` joins alternatives.
@@ -147,16 +147,16 @@ Versions compare on three components, padded with zeros or cut.
 
 ### services
 
-Only `services.mailbox`, the inbox an `email` step reads. See [steps-data](scenario/steps-data.md).
-`kind` is `imap` or `pop3`. `security` is `tls` (default) or `starttls`. `folder` applies to IMAP only.
-The connection always verifies the server's TLS certificate.
+`services.mailbox` is the sole entry: the inbox an `email` step reads. See [steps-data](scenario/steps-data.md).
+`kind` is `imap` or `pop3`. `security` is `tls` (default) or `starttls`. `folder` applies to Internet Message Access Protocol (IMAP) alone.
+The connection always verifies the server's Transport Layer Security (TLS) certificate.
 `host`, `username`, `password`, and `folder` may be `${secrets.*}` tokens.
 
-### hooks
+### `hooks`
 
 The block holds the step lists `setup`, `cleanup`, and `interrupts`, and four command lists.
 `setup` runs ahead of each scenario's own setup, and `cleanup` runs behind its own.
-[config-hooks.md](config-hooks.md) covers the command lists and their failure rules.
+[config-hooks.md](config-hooks.md) covers the command lists and their error rules.
 [interrupts](scenario/interrupts.md) covers the handlers.
 
 ### evidence
@@ -179,7 +179,7 @@ The `run` flags of the same names override them.
 
 ### ai
 
-Chooses the provider for `record`, `crawl`, and `triage --ai`. Config is read first and the environment second. See [ai-authoring](../guides/ai-authoring.md).
+Chooses the provider for `record`, `crawl`, and `triage --ai`. The loader reads config first and the environment second. See [ai-authoring](../guides/ai-authoring.md).
 
 | Key | Behavior |
 |---|---|
@@ -188,9 +188,9 @@ Chooses the provider for `record`, `crawl`, and `triage --ai`. Config is read fi
 | `baseUrl` | A self-hosted gateway or proxy. |
 | `keyEnv` | The name of the environment variable holding the key. Never the key itself: an `apiKey` field is rejected. |
 | `effort` | `low`, `medium`, `high`, `xhigh`, or `max`. Other values are ignored. |
-| `language` | `ja`, `en`, or `auto`. It sets the language of generated prose only. |
-| `usageLedger` | JSONL path for token and cost records. Unset uses a default under `runs/`; an empty string disables it. |
-| `pricing` | Per `provider/model` rates in USD per million tokens: `input`, `output`, `cacheWrite`, `cacheRead`. |
+| `language` | `ja`, `en`, or `auto`. It sets the language of generated prose alone. |
+| `usageLedger` | Path for token and cost records, one JSON object per line. Unset uses a default under `runs/`; an empty string disables it. |
+| `pricing` | Per `provider/model` rates in United States Dollars (USD) per million tokens: `input`, `output`, `cacheWrite`, `cacheRead`. |
 
 A missing credential exits 2; an AI path never falls back to a hosted default.
 
@@ -202,14 +202,14 @@ Keys, ranges, and defaults are in [RenderSettle](generated/config.md#rendersettl
 
 ## notify
 
-A top-level list of webhook sinks, fired after the verdict is fixed. A delivery failure logs a warning and never changes the verdict or exit code.
+A top-level list of webhook sinks. Each runs after the verdict is final. A delivery error logs a warning and never changes the verdict or exit code.
 
 | Key | Behavior |
 |---|---|
 | `format` | `slack` (the only value, and the default). |
 | `url` | The endpoint. `${secrets.<NAME>}` tokens resolve from declared secrets; an unresolved token skips the sink with a warning. |
-| `on` | A list of `failure` (default), `change`, `recovery`, `always`, and `start`. `change` and `recovery` compare with the previous run of the same source. `start` fires when the run begins, and a sink listing only `start` stays quiet at the end. |
-| `targets` | Scenario names. The sink counts only those scenarios. |
+| `on` | A list of `failure` (default), `change`, `recovery`, `always`, and `start`. `change` and `recovery` compare with the previous run of the same source. `start` triggers when the run begins. A sink that lists `start` alone stays quiet at the end. |
+| `targets` | Scenario names. The sink counts those scenarios alone. |
 
 ## doctor
 
@@ -224,7 +224,7 @@ The first must be at least the second. `bajutsu doctor` grades the current scree
 
 - `evidence.secrets` lists names, never values. A name absent from the environment stays unbound.
 - At run time each name set in the environment binds `${secrets.<NAME>}`. The token works in scenarios, `notify.url`, and mailbox fields.
-- Bound values are masked in text evidence: network exchanges, element trees, and logs.
+- The runner masks bound values in text evidence: network exchanges, element trees, and logs.
   Images are not masked, so a secret shown on screen stays in the screenshot.
 - `record` and `triage --ai` warn about this, because they send screenshots to the model.
 - `.env` is a gitignored fallback for local values. See [cli.md](cli.md#environment-variables-and-env).

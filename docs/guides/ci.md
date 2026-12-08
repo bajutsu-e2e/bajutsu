@@ -7,12 +7,12 @@ Run your scenarios on every pull request, keep the evidence, and let the exit co
 - A config and scenarios in your repository ([onboard your app](../start/onboard-your-app.md)).
 - Bajutsu installed on the runner. Clone it and sync with `uv`, as in the workflows below.
 - Your app running when `run` starts. Start it in an earlier step, or declare `hooks.beforeRun` on the target ([config hooks](../reference/config-hooks.md)).
-- No API key. `run` never calls a model ([concepts](../concepts.md)).
+- No Application Programming Interface (API) key. `run` never calls a model ([concepts](../concepts.md)).
 
 | Exit code | Meaning |
 |---|---|
 | `0` | Every scenario passed |
-| `1` | A scenario failed |
+| `1` | A scenario did not pass |
 | `2` | The run could not start, for example a bad config, a bad flag, or no device |
 
 ## Web on Linux
@@ -81,7 +81,7 @@ jobs:
           if-no-files-found: ignore
 ```
 
-Point `targets.myapp.subject.path` at the built `.app`. Pin each `uses:` to a commit SHA for a stable pipeline. [iOS](../start/ios.md) covers the target and runner settings. Android runs on `--backend adb` against an emulator you boot, and [android](../start/android.md) covers it.
+Point `targets.myapp.subject.path` at the built `.app`. Pin each `uses:` to a commit Secure Hash Algorithm (SHA) for a stable pipeline. [iOS](../start/ios.md) covers the target and runner settings. Android runs on `--backend adb` against an emulator you boot, and [android](../start/android.md) covers it.
 
 ## Parallelism and selection
 
@@ -107,14 +107,14 @@ Run the full suite when `complete` is `false`, because some changed file mapped 
 - Upload `runs/` with `if: always()`. It holds `report.html`, `junit.xml`, `ctrf.json`, and the evidence ([outputs](../reference/outputs.md)).
 - `--zip` writes one file for upload ([reports](reports.md#feed-ci-and-share)).
 - Feed `runs/*/junit.xml` to any JUnit reporter. A failing scenario is a failing test case.
-- Inside Actions, `run` prints an `::error` annotation per failed scenario. It also adds a result table to the job summary.
+- Inside Actions, `run` prints an `::error` annotation per scenario that did not pass. It also adds a result table to the job summary.
 - Read the report as in [reports](reports.md).
 
 ## Composite actions
 
 The two actions below live under `.github/actions/` in the Bajutsu repository. Reference them as `bajutsu-e2e/bajutsu/.github/actions/<name>@<ref>`.
 
-**`post-evidence`** posts one sticky comment on the pull request. It lists each failed scenario with its failing step and reason, and links the evidence it uploads. It installs no Bajutsu and never changes the job result.
+**`post-evidence`** posts one sticky comment on the pull request. It lists each scenario that did not pass, with the step and the reason. It also links the uploaded evidence. It installs no Bajutsu and never changes the job result.
 
 | Input | Default | Meaning |
 |---|---|---|
@@ -125,18 +125,18 @@ The two actions below live under `.github/actions/` in the Bajutsu repository. R
 | `artifact-url` | empty | An artifact you already uploaded, linked when `upload` is `false` |
 | `issue-number` | The event's pull request | Without one, the action writes the job summary only |
 | `comment-key` | `<workflow>-<job>` | Key of the sticky comment. A matrix job must add its matrix values |
-| `max-failures` | `10` | Failed scenarios listed in full |
+| `max-failures` | `10` | Scenarios that did not pass, listed in full |
 
 It has one output, `artifact-url`. The remaining inputs are in `.github/actions/post-evidence/action.yml`.
 
-**`bajutsu-e2e`** runs scenarios on an already booted Simulator with XCUITest and uploads `runs/`. It runs `uv sync --no-dev` in the workspace and refers to sibling actions by workspace path. Use it only when the Bajutsu repository is the workspace root. In your own repository, call `bajutsu run` as above.
+**`bajutsu-e2e`** runs scenarios on an already booted Simulator with XCUITest and uploads `runs/`. It runs `uv sync --no-dev` in the workspace and refers to sibling actions by workspace path. Use it when the Bajutsu repository is the workspace root and in no other layout. In your own repository, call `bajutsu run` as above.
 
 | Input | Default | Meaning |
 |---|---|---|
 | `scenarios` | required | Whitespace-separated scenario files. They run in one process |
 | `target` | required | Target key in the config |
 | `exclude` | empty | Tags to skip |
-| `udid` | `booted` | Simulator UDID |
+| `udid` | `booted` | Simulator device identifier |
 | `backend` | `xcuitest` | Actuator backend |
 | `config` | `bajutsu.config.yaml` | Config path |
 | `log-predicate` | empty | `NSPredicate` that narrows every `deviceLog` capture, passed as `run --log-predicate` |
