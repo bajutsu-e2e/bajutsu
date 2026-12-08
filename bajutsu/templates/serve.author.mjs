@@ -936,9 +936,12 @@ NARROW_MQ.addEventListener('change',applyLayoutTier);
     if(auSchemaKeyMap)return auSchemaKeyMap;
     if(!auSchema)return {};
     const out={};
+    // The map is keyed by bare property name, so a name several defs declare (`headers`, `name`)
+    // would show whichever def the walk reached first. A name whose descriptions differ is blanked
+    // instead, so hover shows nothing rather than another model's meaning.
     (function walk(node){
       if(!node||typeof node!=='object')return;
-      if(node.properties){for(const k in node.properties){const v=node.properties[k];if(!(k in out))out[k]=(v&&v.description)||'';}}
+      if(node.properties){for(const k in node.properties){const v=node.properties[k];const d=(v&&v.description)||'';if(!(k in out))out[k]=d;else if(out[k]!==d)out[k]='';}}
       for(const key in node){const v=node[key];if(v&&typeof v==='object')walk(v);}
     })(auSchema);
     auSchemaKeyMap=out;
