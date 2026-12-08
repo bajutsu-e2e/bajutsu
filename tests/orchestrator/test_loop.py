@@ -639,38 +639,51 @@ def test_a_visual_capture_hides_the_markers_on_the_post_alert_dismiss_retry_too(
     assert [arg for k, arg in driver.actions if k == "command"] == [False, True, False, True]
 
 
-def test_step_level_assert_drops_schema_context() -> None:
-    """A step-level `responseSchema` assert stays context-less, unlike `visual` (BE-0250 Unit 2).
+_SCHEMA_ASSERT: dict[str, object] = {
+    "responseSchema": {"schema": "items.json", "request": {"path": "/api/items"}}
+}
 
-    `visual` now runs at step level (see `test_step_level_assert_runs_a_real_visual_comparison`
-    above), but `responseSchema` still does not: a run carrying a schema context does not forward it
-    to step asserts. Were it forwarded, the empty timeline would fail with "no matching exchange";
-    dropped, it fails earlier with "no schema context" — so this pins the `schema=None` half of the
-    drop that BE-0250 Unit 2 introduced for both kinds.
-    """
-    from pathlib import Path
+
+def _schema_run(tmp_path: Path, body: str, *, in_expect: bool) -> RunResult:
+    """Run one `responseSchema` assertion either as a step-level assert or as scenario `expect`."""
+    import json
 
     from bajutsu.common.assertions import EvalContext, SchemaContext
+    from bajutsu.common.evidence.network import NetworkExchange
 
-    result = run_scenario(
-        FakeDriver([el("home.title", "ホーム")]),
-        _scenario(
-            {
-                "name": "step schema",
-                "steps": [
-                    {
-                        "assert": [
-                            {"responseSchema": {"schema": "x.json", "request": {"path": "/api"}}}
-                        ]
-                    }
-                ],
-            }
+    schemas = tmp_path / "schemas"
+    schemas.mkdir(parents=True)
+    (schemas / "items.json").write_text(
+        json.dumps(
+            {"type": "object", "required": ["id"], "properties": {"id": {"type": "integer"}}}
         ),
-        clock=FakeClock(),
-        ctx=EvalContext(schema=SchemaContext(schemas_dir=Path("/nonexistent/schemas"))),
+        encoding="utf-8",
     )
-    assert not result.ok
-    assert result.failure is not None and "no schema context" in result.failure
+    exchange = NetworkExchange(method="GET", path="/api/items", status=200, responseBody=body)
+    raw: dict[str, object] = {"name": "schema", "steps": []}
+    if in_expect:
+        raw["expect"] = [_SCHEMA_ASSERT]
+    else:
+        raw["steps"] = [{"assert": [_SCHEMA_ASSERT]}]
+    return run_scenario(
+        FakeDriver([el("home.title", "ホーム")]),
+        _scenario(raw),
+        clock=FakeClock(),
+        network=lambda: [exchange],
+        ctx=EvalContext(schema=SchemaContext(schemas_dir=schemas)),
+    )
+
+
+@pytest.mark.parametrize(("body", "ok"), [('{"id":1}', True), ('{"id":"x"}', False)])
+def test_step_level_response_schema_matches_scenario_expect(
+    tmp_path: Path, body: str, ok: bool
+) -> None:
+    """A step-level `responseSchema` gets the same verdict as in scenario `expect`."""
+    step = _schema_run(tmp_path / "step", body, in_expect=False)
+    expect = _schema_run(tmp_path / "expect", body, in_expect=True)
+    assert step.ok is expect.ok is ok
+    if not ok:
+        assert step.failure is not None and "no schema context" not in step.failure
 
 
 # --- pre-step report evidence capture (BE-0341) --------------------------------------------------
