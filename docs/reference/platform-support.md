@@ -67,7 +67,7 @@ The capability matrix lists what each backend can do. These differences affect h
 | Double tap | One runner call with two taps | No native gesture. The resident server stamps the interval. Without it, two `input` taps can land as two single taps. |
 | `press` keys | `Enter`, `Space`, `Backspace` | A wider set. The generated matrix lists each key. |
 | `subject.reinstall: erase` | Wipes the whole device | Same as `clean`: each app's own uninstall and data clear, because Android has no device-wide wipe |
-| `subject.launch.args` | Supported | Unsupported: `am start` takes none |
+| `subject.launch.args` | ✅ | ❌ `am start` takes none |
 | System prompts | `handleSystemAlert` and the reactive `systemAlert` guard | No `handleSystemAlert` token |
 | Read channel | Resident runner | Resident server, with a `uiautomator dump` fallback. A fallback is recorded in `channel_degraded`. |
 | Device state | `clearKeychain` and a status bar override | No keychain; the status bar uses System UI demo mode |

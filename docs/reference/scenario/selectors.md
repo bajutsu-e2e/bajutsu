@@ -43,7 +43,7 @@ A list in `id` or `idMatches` matches an element whose identifier equals any can
 
 ## `css`
 
-`css` takes a Cascading Style Sheets (CSS) selector. Use it as the last resort for an element no id or label reaches. The web backend alone, which has the `cssSelector` capability, runs it.
+`css` takes a CSS selector. Use it as the last resort for an element no id or label reaches. The web backend alone, which has the `cssSelector` capability, runs it.
 
 - It stands alone. Any other field beside it fails to load, `index` included.
 - It takes standard CSS alone. Playwright syntax such as `>>`, `:has-text(`, or a `text=` prefix fails to load.

@@ -36,7 +36,7 @@ bajutsu report --all --runs runs
 | `bajutsu run --zip` | Also writes `runs/<runId>.zip`, one artifact with the report and evidence |
 | `bajutsu export <runId>` | Zips an existing run. `-o` sets the path and `--force` overwrites |
 | `bajutsu run --evidence-store s3://bucket/prefix` | Uploads the run tree to S3 after the run. `gs://` targets Google Cloud Storage (GCS) |
-| `scripts/upload_run.py <run> --server <url>` | Uploads a run to a `bajutsu serve` and prints its report Uniform Resource Locator (URL). Uses the standard library alone. The key comes from `--key-file` or `BAJUTSU_SERVE_KEY` |
+| `scripts/upload_run.py <run> --server <url>` | Uploads a run to a `bajutsu serve` and prints its report URL. Uses the standard library alone. The key comes from `--key-file` or `BAJUTSU_SERVE_KEY` |
 | `post-evidence` action | Posts a sticky pull request comment naming each scenario that did not pass, with artifact links |
 
 [ci](ci.md) shows the GitHub Actions workflow and its annotations.

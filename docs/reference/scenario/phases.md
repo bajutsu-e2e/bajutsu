@@ -32,9 +32,9 @@ Run-wide `beforeRun` and `afterRun` commands wrap all scenarios. The keys of a c
 
 | Phase | Shares variables | Step numbering | Report |
 |---|---|---|---|
-| `setup` | Yes | From 0 | Its own block. |
-| `steps` | Yes | From 0 | The main block. |
-| `cleanup` | Yes | One count across all rules | Its own block, with the rules that ran. |
+| `setup` | ✅ | From 0 | Its own block. |
+| `steps` | ✅ | From 0 | The main block. |
+| `cleanup` | ✅ | One count across all rules | Its own block, with the rules that ran. |
 
 One variable map spans all phases ([control-flow.md](control-flow.md)). The first step that does not
 pass ends its phase.

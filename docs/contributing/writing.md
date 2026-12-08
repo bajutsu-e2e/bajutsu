@@ -46,7 +46,7 @@ Do not reformat an existing file's dividers as a side effect of an unrelated cha
 
 ## Docstrings
 
-The public Application Programming Interface (API) uses Google-style docstrings.
+The public API uses Google-style docstrings.
 
 - Open with a one-line summary.
 - Add `Args:` / `Returns:` / `Raises:` / `Yields:` / `Examples:` sections where they add meaning.
@@ -69,7 +69,7 @@ It covers the `DOCSTRING_PATHS` list in the [`Makefile`](../../Makefile). The co
 
 - The list covers the migrated public surface:
   - Drivers, runner, scenario models, and assertions.
-  - The Command Line Interface (CLI) and Model Context Protocol (MCP) tools.
+  - The CLI and Model Context Protocol (MCP) tools.
   - Config, evidence, and report.
   - Codegen and agents.
 - Code outside the list keeps prose docstrings.

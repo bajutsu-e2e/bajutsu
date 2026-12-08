@@ -7,7 +7,7 @@ Run your scenarios on every pull request, keep the evidence, and let the exit co
 - A config and scenarios in your repository ([onboard your app](../start/onboard-your-app.md)).
 - Bajutsu installed on the runner. Clone it and sync with `uv`, as in the workflows below.
 - Your app running when `run` starts. Start it in an earlier step, or declare `hooks.beforeRun` on the target ([config hooks](../reference/config-hooks.md)).
-- No Application Programming Interface (API) key. `run` never calls a model ([concepts](../concepts.md)).
+- No API key. `run` never calls a model ([concepts](../concepts.md)).
 
 | Exit code | Meaning |
 |---|---|
@@ -81,7 +81,7 @@ jobs:
           if-no-files-found: ignore
 ```
 
-Point `targets.myapp.subject.path` at the built `.app`. Pin each `uses:` to a commit Secure Hash Algorithm (SHA) for a stable pipeline. [iOS](../start/ios.md) covers the target and runner settings. Android runs on `--backend adb` against an emulator you boot, and [android](../start/android.md) covers it.
+Point `targets.myapp.subject.path` at the built `.app`. Pin each `uses:` to a commit SHA for a stable pipeline. [iOS](../start/ios.md) covers the target and runner settings. Android runs on `--backend adb` against an emulator you boot, and [android](../start/android.md) covers it.
 
 ## Parallelism and selection
 

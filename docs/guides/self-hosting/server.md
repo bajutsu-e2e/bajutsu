@@ -1,6 +1,6 @@
 # Deploy the multi-user server
 
-Run the control plane for a team. It has an Application Programming Interface (API) server. The server brings GitHub sign-in, roles, and organizations. It also has a Postgres database and an object store. Runs happen on [workers](workers.md) that you add separately. For one Mac and one shared token, use [single-machine hosting](single-machine.md) instead.
+Run the control plane for a team. It has an API server. The server brings GitHub sign-in, roles, and organizations. It also has a Postgres database and an object store. Runs happen on [workers](workers.md) that you add separately. For one Mac and one shared token, use [single-machine hosting](single-machine.md) instead.
 
 ## Prerequisites
 
@@ -20,7 +20,7 @@ Run the control plane for a team. It has an Application Programming Interface (A
 | Schema migration | Alembic, run once to bring the schema to head. | `migrate` |
 | Workers | Lease jobs, run them, upload results. | Outside the stack, or `worker-web` |
 | Redis | Optional. Shares the live log between server replicas. Set `BAJUTSU_REDIS_URL`. | none |
-| Transport Layer Security (TLS) proxy | Optional. Caddy with a public hostname. | profile `caddy` |
+| TLS proxy | Optional. Caddy with a public hostname. | profile `caddy` |
 | Metrics | Optional. Prometheus and Grafana. | profile `metrics` |
 
 Setting `BAJUTSU_SERVER_STORE` makes a deployment hosted. A hosted server hides the server-side file browser. It also refuses device takeover. Override with `BAJUTSU_HOSTED=true|false|1|0`.
@@ -45,7 +45,7 @@ All files are under `deploy/self-host/`.
    | `BAJUTSU_SERVE_TOKEN` | Operator token. Workers use it. Every request needs it when OAuth is off. |
    | `POSTGRES_PASSWORD` | Database password. Compose derives `BAJUTSU_DATABASE_URL` from it. |
    | `BAJUTSU_SECRETS_KEY` | Fernet key that encrypts stored secrets. Without it they cannot be recovered. |
-   | `BAJUTSU_SERVER_STORE` | Bucket Uniform Resource Identifier (URI), either `s3://bucket` or `gs://bucket`, with an optional `/prefix`. |
+   | `BAJUTSU_SERVER_STORE` | Bucket URI, either `s3://bucket` or `gs://bucket`, with an optional `/prefix`. |
    | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Object-store credentials. MinIO uses them as its root user. |
    | `BAJUTSU_S3_ENDPOINT`, `BAJUTSU_S3_REGION` | S3 endpoint and region. The compose default points at MinIO. |
    | `BIND_ADDR` | Network interface for published ports. Default `127.0.0.1`. |
@@ -78,7 +78,7 @@ Keep `BIND_ADDR` on loopback or a tailnet address. MinIO must never be public. T
 
 ## Sign in with GitHub
 
-1. Create a GitHub OAuth app. Set its callback Uniform Resource Locator (URL) to `https://<your-host>/api/oauth/callback`. Bajutsu requests the `read:user` and `read:org` scopes.
+1. Create a GitHub OAuth app. Set its callback URL to `https://<your-host>/api/oauth/callback`. Bajutsu requests the `read:user` and `read:org` scopes.
 2. Set all three variables. If one is missing, OAuth stays off and the shared-token login stays on.
 
    | Variable | Value |
@@ -213,7 +213,7 @@ List keys with `GET /api/orgs/{slug}/keys`. Revoke with `DELETE /api/orgs/{slug}
 
 ## Authenticate a CI job
 
-A CI job has no browser. It trades its platform's `OIDC` token for a short-lived machine login.
+A CI job has no browser. It trades its platform's OIDC token for a short-lived machine login.
 
 1. Set `BAJUTSU_OIDC_AUDIENCE` on the server. Unset turns the exchange off. Optional: `BAJUTSU_OIDC_PROVIDER` (default `github-actions`), `BAJUTSU_OIDC_ISSUER`. Optional: `BAJUTSU_OIDC_MAX_TOKEN_AGE` (300 seconds), `BAJUTSU_OIDC_SESSION_TTL` (900 seconds).
 2. List the repositories an org trusts in `allowedRepositories`. An entry is `owner/repo`. It can also be an object that adds `environment`, `ref`, or `workflowRef` bounds.

@@ -99,8 +99,8 @@ A tap / doubleTap / longPress selector: an `ElementSelector` whose `css` may bea
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `x` | number | yes |  |  |
-| `y` | number | yes |  |  |
+| `x` | number | ✅ |  |  |
+| `y` | number | ✅ |  |  |
 
 ## LongPress
 
@@ -108,8 +108,8 @@ A tap / doubleTap / longPress selector: an `ElementSelector` whose `css` may bea
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `sel` | [PointSelector](#pointselector) | yes |  |  |
-| `duration` | number | yes |  |  |
+| `sel` | [PointSelector](#pointselector) | ✅ |  |  |
+| `duration` | number | ✅ |  |  |
 
 ## TypeText
 
@@ -117,7 +117,7 @@ A tap / doubleTap / longPress selector: an `ElementSelector` whose `css` may bea
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `text` | string | yes |  |  |
+| `text` | string | ✅ |  |  |
 | `into` | [ElementSelector](scenario-assertions.md#elementselector) |  |  |  |
 | `submit` | boolean |  | `false` |  |
 
@@ -127,7 +127,7 @@ A tap / doubleTap / longPress selector: an `ElementSelector` whose `css` may bea
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `into` | [ElementSelector](scenario-assertions.md#elementselector) | yes |  |  |
+| `into` | [ElementSelector](scenario-assertions.md#elementselector) | ✅ |  |  |
 | `mode` | `"all"` |  | `"all"` |  |
 
 ## Clear
@@ -136,7 +136,7 @@ A tap / doubleTap / longPress selector: an `ElementSelector` whose `css` may bea
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `into` | [ElementSelector](scenario-assertions.md#elementselector) | yes |  |  |
+| `into` | [ElementSelector](scenario-assertions.md#elementselector) | ✅ |  |  |
 
 ## Delete
 
@@ -144,8 +144,8 @@ A tap / doubleTap / longPress selector: an `ElementSelector` whose `css` may bea
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `into` | [ElementSelector](scenario-assertions.md#elementselector) | yes |  |  |
-| `count` | integer | yes |  |  |
+| `into` | [ElementSelector](scenario-assertions.md#elementselector) | ✅ |  |  |
+| `count` | integer | ✅ |  |  |
 
 ## Copy
 
@@ -159,7 +159,7 @@ Type: map
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `into` | [ElementSelector](scenario-assertions.md#elementselector) | yes |  |  |
+| `into` | [ElementSelector](scenario-assertions.md#elementselector) | ✅ |  |  |
 
 ## Press
 
@@ -167,7 +167,7 @@ Type: map
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `key` | `"Enter"` or `"Escape"` or `"Tab"` or `"Space"` or `"Backspace"` or `"Delete"` or `"ArrowUp"` or `"ArrowDown"` or `"ArrowLeft"` or `"ArrowRight"` or `"Home"` or `"End"` or `"PageUp"` or `"PageDown"` | yes |  |  |
+| `key` | `"Enter"` or `"Escape"` or `"Tab"` or `"Space"` or `"Backspace"` or `"Delete"` or `"ArrowUp"` or `"ArrowDown"` or `"ArrowLeft"` or `"ArrowRight"` or `"Home"` or `"End"` or `"PageUp"` or `"PageDown"` | ✅ |  |  |
 | `count` | integer |  | `1` |  |
 | `into` | [ElementSelector](scenario-assertions.md#elementselector) |  |  |  |
 
@@ -177,8 +177,8 @@ Type: map
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `sel` | [ElementSelector](scenario-assertions.md#elementselector) | yes |  |  |
-| `option` | string | yes |  |  |
+| `sel` | [ElementSelector](scenario-assertions.md#elementselector) | ✅ |  |  |
+| `option` | string | ✅ |  |  |
 
 ## SelectPhotos
 
@@ -186,8 +186,8 @@ Type: map
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `indices` | list of integer | yes |  |  |
-| `timeout` | number | yes |  |  |
+| `indices` | list of integer | ✅ |  |  |
+| `timeout` | number | ✅ |  |  |
 
 ## SetPickerValue
 
@@ -195,8 +195,8 @@ Type: map
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `sel` | [Selector](scenario-assertions.md#selector) | yes |  |  |
-| `value` | string | yes |  |  |
+| `sel` | [Selector](scenario-assertions.md#selector) | ✅ |  |  |
+| `value` | string | ✅ |  |  |
 
 ## ChooseFiles
 
@@ -204,8 +204,8 @@ Type: map
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `into` | [ElementSelector](scenario-assertions.md#elementselector) | yes |  |  |
-| `files` | list of string | yes |  |  |
+| `into` | [ElementSelector](scenario-assertions.md#elementselector) | ✅ |  |  |
+| `files` | list of string | ✅ |  |  |
 
 ## Swipe
 
@@ -225,8 +225,8 @@ Type: map
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `on` | [ElementSelector](scenario-assertions.md#elementselector) | yes |  |  |
-| `direction` | `"up"` or `"down"` or `"left"` or `"right"` | yes |  |  |
+| `on` | [ElementSelector](scenario-assertions.md#elementselector) | ✅ |  |  |
+| `direction` | `"up"` or `"down"` or `"left"` or `"right"` | ✅ |  |  |
 | `amount` | number |  |  |  |
 
 ## Scroll
@@ -235,7 +235,7 @@ Type: map
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `to` | [ElementSelector](scenario-assertions.md#elementselector) | yes |  |  |
+| `to` | [ElementSelector](scenario-assertions.md#elementselector) | ✅ |  |  |
 | `direction` | `"up"` or `"down"` or `"left"` or `"right"` |  | `"down"` |  |
 | `within` | [ElementSelector](scenario-assertions.md#elementselector) |  |  |  |
 | `amount` | number |  |  |  |
@@ -265,9 +265,9 @@ Type: string
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `width` | integer | yes |  |  |
-| `height` | integer | yes |  |  |
-| `timeout` | number | yes |  |  |
+| `width` | integer | ✅ |  |  |
+| `height` | integer | ✅ |  |  |
+| `timeout` | number | ✅ |  |  |
 
 ## Pinch
 
@@ -275,8 +275,8 @@ Two-finger magnify.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `sel` | [ElementSelector](scenario-assertions.md#elementselector) | yes |  |  |
-| `scale` | number | yes |  |  |
+| `sel` | [ElementSelector](scenario-assertions.md#elementselector) | ✅ |  |  |
+| `scale` | number | ✅ |  |  |
 
 ## Rotate
 
@@ -284,8 +284,8 @@ Two-finger rotation.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `sel` | [ElementSelector](scenario-assertions.md#elementselector) | yes |  |  |
-| `radians` | number | yes |  |  |
+| `sel` | [ElementSelector](scenario-assertions.md#elementselector) | ✅ |  |  |
+| `radians` | number | ✅ |  |  |
 
 ## Wait
 
@@ -295,7 +295,7 @@ Two-finger rotation.
 |---|---|---|---|---|
 | `for` | [ElementSelector](scenario-assertions.md#elementselector) |  |  |  |
 | `until` | `"screenChanged"` or `"settled"` or `"renderSettled"` or [Gone](#gone) or [WaitRequest](#waitrequest) |  |  |  |
-| `timeout` | number | yes |  |  |
+| `timeout` | number | ✅ |  |  |
 
 ## Sleep
 
@@ -303,8 +303,8 @@ Two-finger rotation.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `seconds` | number | yes |  |  |
-| `reason` | string | yes |  |  |
+| `seconds` | number | ✅ |  |  |
+| `reason` | string | ✅ |  |  |
 
 ## Relaunch
 
@@ -321,8 +321,8 @@ Override the device's GPS location.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `lat` | number | yes |  |  |
-| `lon` | number | yes |  |  |
+| `lat` | number | ✅ |  |  |
+| `lon` | number | ✅ |  |  |
 
 ## Push
 
@@ -330,7 +330,7 @@ Deliver a simulated push notification to the app under test.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `payload` | map | yes |  |  |
+| `payload` | map | ✅ |  |  |
 
 ## Use
 
@@ -338,7 +338,7 @@ Invoke a reusable component, substituting its declared params with `with`.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `component` | string | yes |  |  |
+| `component` | string | ✅ |  |  |
 | `with` | map of string to string |  |  |  |
 
 ## HttpRequest
@@ -348,7 +348,7 @@ Issue an HTTP request (for test-data setup, webhook triggers, API calls).
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `method` | string |  | `"GET"` |  |
-| `url` | string | yes |  |  |
+| `url` | string | ✅ |  |  |
 | `headers` | map of string to string |  |  |  |
 | `body` | string |  |  |  |
 | `bodyFile` | string |  |  |  |
@@ -371,11 +371,11 @@ Open a WebSocket, send `send` in order, and receive until a frame satisfies `unt
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `url` | string | yes |  |  |
+| `url` | string | ✅ |  |  |
 | `headers` | map of string to string |  |  |  |
 | `send` | list of [WebsocketSend](#websocketsend) |  |  |  |
-| `until` | [WebsocketUntil](#websocketuntil) | yes |  |  |
-| `timeout` | number | yes |  |  |
+| `until` | [WebsocketUntil](#websocketuntil) | ✅ |  |  |
+| `timeout` | number | ✅ |  |  |
 | `saveMessages` | string |  |  |  |
 | `saveMatched` | string |  |  |  |
 
@@ -385,7 +385,7 @@ Open a WebSocket, send `send` in order, and receive until a frame satisfies `unt
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `secret` | string | yes |  |  |
+| `secret` | string | ✅ |  |  |
 | `into` | [VarTarget](#vartarget) |  |  |  |
 | `name` | string |  |  |  |
 | `minRemaining` | integer |  |  |  |
@@ -396,8 +396,8 @@ Open a WebSocket, send `send` in order, and receive until a frame satisfies `unt
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `from` | string | yes |  |  |
-| `into` | [VarTarget](#vartarget) | yes |  |  |
+| `from` | string | ✅ |  |  |
+| `into` | [VarTarget](#vartarget) | ✅ |  |  |
 | `minRemaining` | integer |  |  |  |
 
 ## Generate
@@ -408,7 +408,7 @@ Open a WebSocket, send `send` in order, and receive until a frame satisfies `unt
 |---|---|---|---|---|
 | `random` | [RandomValue](#randomvalue) |  |  |  |
 | `datetime` | [DatetimeValue](#datetimevalue) |  |  |  |
-| `into` | [VarTarget](#vartarget) | yes |  |  |
+| `into` | [VarTarget](#vartarget) | ✅ |  |  |
 
 ## Eval
 
@@ -416,9 +416,9 @@ Open a WebSocket, send `send` in order, and receive until a frame satisfies `unt
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `from` | string | yes |  |  |
-| `ops` | list of string or map | yes |  |  |
-| `into` | [EvalTarget](#evaltarget) | yes |  |  |
+| `from` | string | ✅ |  |  |
+| `ops` | list of string or map | ✅ |  |  |
+| `into` | [EvalTarget](#evaltarget) | ✅ |  |  |
 
 ## ParseJson
 
@@ -426,8 +426,8 @@ Open a WebSocket, send `send` in order, and receive until a frame satisfies `unt
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `from` | string | yes |  |  |
-| `extract` | list of [ParseJsonField](#parsejsonfield) | yes |  |  |
+| `from` | string | ✅ |  |  |
+| `extract` | list of [ParseJsonField](#parsejsonfield) | ✅ |  |  |
 
 ## Email
 
@@ -435,9 +435,9 @@ Open a WebSocket, send `send` in order, and receive until a frame satisfies `unt
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `match` | [EmailMatch](#emailmatch) | yes |  |  |
-| `extract` | [EmailExtract](#emailextract) | yes |  |  |
-| `timeout` | number | yes |  |  |
+| `match` | [EmailMatch](#emailmatch) | ✅ |  |  |
+| `extract` | [EmailExtract](#emailextract) | ✅ |  |  |
+| `timeout` | number | ✅ |  |  |
 
 ## ClearKeychain
 
@@ -457,7 +457,7 @@ Seed the device clipboard with text, for paste flows.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `text` | string | yes |  |  |
+| `text` | string | ✅ |  |  |
 
 ## Mock
 
@@ -465,7 +465,7 @@ A deterministic network stub.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `match` | [RequestMatch](scenario-assertions.md#requestmatch) | yes |  |  |
+| `match` | [RequestMatch](scenario-assertions.md#requestmatch) | ✅ |  |  |
 | `respond` | [MockResponse](#mockresponse) |  |  |  |
 
 ## Background
@@ -486,7 +486,7 @@ Install the build of the device-group member `from` onto the device the step run
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `from` | string | yes |  |  |
+| `from` | string | ✅ |  |  |
 | `keepData` | boolean |  | `true` |  |
 
 ## SetPrimaryTarget
@@ -495,7 +495,7 @@ From this step on, a step, `interrupts` entry, or `expect` entry omitting `targe
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `target` | string | yes |  |  |
+| `target` | string | ✅ |  |  |
 
 ## OverrideStatusBar
 
@@ -524,7 +524,7 @@ Type: map
 | `sel` | [Selector](scenario-assertions.md#selector) |  |  |  |
 | `prompt` | `"notifications"` or `"tracking"` or `"paste"` or `"savePassword"` or `"localNetwork"` |  |  |  |
 | `choice` | `"grant"` or `"deny"` |  |  |  |
-| `timeout` | number | yes |  |  |
+| `timeout` | number | ✅ |  |  |
 
 ## Web
 
@@ -532,8 +532,8 @@ Enter the web context: resolve a native WebView host, then run inner steps again
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `within` | [Selector](scenario-assertions.md#selector) | yes |  |  |
-| `steps` | list of [Step](#step) | yes |  |  |
+| `within` | [Selector](scenario-assertions.md#selector) | ✅ |  |  |
+| `steps` | list of [Step](#step) | ✅ |  |  |
 
 ## App
 
@@ -541,8 +541,8 @@ Activate an app and run inner steps against its own UI (iOS XCUITest and Android
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `bundleId` | string | yes |  |  |
-| `steps` | list of [Step](#step) | yes |  |  |
+| `bundleId` | string | ✅ |  |  |
+| `steps` | list of [Step](#step) | ✅ |  |  |
 
 ## Manual
 
@@ -550,7 +550,7 @@ Activate an app and run inner steps against its own UI (iOS XCUITest and Android
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `label` | string | yes |  |  |
+| `label` | string | ✅ |  |  |
 | `bypass` | string |  |  |  |
 
 ## If
@@ -559,7 +559,7 @@ Conditional execution.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `condition` | [Assertion](scenario-assertions.md#assertion) | yes |  |  |
+| `condition` | [Assertion](scenario-assertions.md#assertion) | ✅ |  |  |
 | `then` | list of [Step](#step) |  |  |  |
 | `else` | list of [Step](#step) |  |  |  |
 
@@ -569,8 +569,8 @@ Iterate over elements matching a selector.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `sel` | [ElementSelector](scenario-assertions.md#elementselector) | yes |  |  |
-| `as` | string | yes |  |  |
+| `sel` | [ElementSelector](scenario-assertions.md#elementselector) | ✅ |  |  |
+| `as` | string | ✅ |  |  |
 | `steps` | list of [Step](#step) |  |  |  |
 
 ## While
@@ -579,9 +579,9 @@ Repeat ``steps`` while ``condition`` holds, at most ``maxIterations`` times.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `condition` | [Assertion](scenario-assertions.md#assertion) | yes |  |  |
-| `maxIterations` | integer | yes |  |  |
-| `steps` | list of [Step](#step) | yes |  |  |
+| `condition` | [Assertion](scenario-assertions.md#assertion) | ✅ |  |  |
+| `maxIterations` | integer | ✅ |  |  |
+| `steps` | list of [Step](#step) | ✅ |  |  |
 
 ## Group
 
@@ -589,8 +589,8 @@ A named run of steps, expanded in place before `run`.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `name` | string | yes |  |  |
-| `steps` | list of [Step](#step) | yes |  |  |
+| `name` | string | ✅ |  |  |
+| `steps` | list of [Step](#step) | ✅ |  |  |
 
 ## Parallel
 
@@ -598,7 +598,7 @@ A named run of steps, expanded in place before `run`.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `steps` | list of [Step](#step) | yes |  |  |
+| `steps` | list of [Step](#step) | ✅ |  |  |
 | `statusCounts` | map of string to integer |  |  |  |
 
 ## Extract
@@ -607,7 +607,7 @@ Capture a UI element's property into a runtime variable (``vars.*``).
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `sel` | [ElementSelector](scenario-assertions.md#elementselector) | yes |  |  |
+| `sel` | [ElementSelector](scenario-assertions.md#elementselector) | ✅ |  |  |
 | `prop` | `"value"` or `"label"` or `"identifier"` |  | `"value"` |  |
 
 ## HookWhen
@@ -629,7 +629,7 @@ Capture a UI element's property into a runtime variable (``vars.*``).
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `gone` | [ElementSelector](scenario-assertions.md#elementselector) | yes |  |  |
+| `gone` | [ElementSelector](scenario-assertions.md#elementselector) | ✅ |  |  |
 
 ## WaitRequest
 
@@ -637,7 +637,7 @@ Capture a UI element's property into a runtime variable (``vars.*``).
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `request` | [RequestMatch](scenario-assertions.md#requestmatch) | yes |  |  |
+| `request` | [RequestMatch](scenario-assertions.md#requestmatch) | ✅ |  |  |
 
 ## MultipartPart
 
@@ -645,7 +645,7 @@ One part of an `http` step's `multipart` body: a text `value` or a fixture `file
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `name` | string | yes |  |  |
+| `name` | string | ✅ |  |  |
 | `value` | string |  |  |  |
 | `file` | string |  |  |  |
 | `filename` | string |  |  |  |
@@ -666,9 +666,9 @@ Read the response as a stream of events instead of one body.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `kind` | `"sse"` | yes |  |  |
+| `kind` | `"sse"` | ✅ |  |  |
 | `until` | [StreamUntil](#streamuntil) |  |  |  |
-| `timeout` | number | yes |  |  |
+| `timeout` | number | ✅ |  |  |
 | `idleTimeout` | number |  |  |  |
 | `maxEvents` | integer |  | `10000` |  |
 | `maxBytes` | integer |  | `16777216` |  |
@@ -679,9 +679,9 @@ Store the `data` of one matching event in ``vars.<var>``; ``which`` picks first 
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `event` | string | yes |  |  |
-| `which` | `"first"` or `"last"` | yes |  |  |
-| `var` | string | yes |  |  |
+| `event` | string | ✅ |  |  |
+| `which` | `"first"` or `"last"` | ✅ |  |  |
+| `var` | string | ✅ |  |  |
 
 ## WebsocketSend
 
@@ -708,7 +708,7 @@ The condition that ends the wait: `json` (every condition holds) or `text`.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `var` | string | yes |  |  |
+| `var` | string | ✅ |  |  |
 
 ## RandomValue
 
@@ -749,8 +749,8 @@ One `parseJson.extract` entry: the value at `path`, stored as `vars.<var>`.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `var` | string | yes |  |  |
-| `path` | string | yes |  |  |
+| `var` | string | ✅ |  |  |
+| `path` | string | ✅ |  |  |
 
 ## EmailMatch
 
@@ -768,8 +768,8 @@ Pull a value from the matched message body into `${vars.<var>}` via a regex.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `var` | string | yes |  |  |
-| `bodyMatches` | string | yes |  |  |
+| `var` | string | ✅ |  |  |
+| `bodyMatches` | string | ✅ |  |  |
 
 ## MockResponse
 
@@ -788,7 +788,7 @@ The canned response a mock returns (defaults to an empty 200).
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `path` | string | yes |  |  |
+| `path` | string | ✅ |  |  |
 | `equals` | string or integer or number or boolean |  |  |  |
 | `in` | list of string or integer or number or boolean |  |  |  |
 | `matches` | string |  |  |  |
@@ -808,7 +808,7 @@ One `until.json` condition: the value at `path` equals `equals` or is one of `in
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `path` | string | yes |  |  |
+| `path` | string | ✅ |  |  |
 | `equals` | string or integer or number or boolean |  |  |  |
 | `in` | list of string or integer or number or boolean |  |  |  |
 
@@ -827,7 +827,7 @@ One `until.json` condition: the value at `path` equals `equals` or is one of `in
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `length` | integer | yes |  |  |
+| `length` | integer | ✅ |  |  |
 | `charset` | `"alnum"` or `"alpha"` or `"numeric"` or `"hex"` |  | `"alnum"` |  |
 
 ## RandomInt
@@ -836,8 +836,8 @@ One `until.json` condition: the value at `path` equals `equals` or is one of `in
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `min` | integer | yes |  |  |
-| `max` | integer | yes |  |  |
+| `min` | integer | ✅ |  |  |
+| `max` | integer | ✅ |  |  |
 
 ## RandomFloat
 
@@ -845,8 +845,8 @@ One `until.json` condition: the value at `path` equals `equals` or is one of `in
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `min` | number | yes |  |  |
-| `max` | number | yes |  |  |
+| `min` | number | ✅ |  |  |
+| `max` | number | ✅ |  |  |
 | `precision` | integer |  |  |  |
 
 ## RandomUuid

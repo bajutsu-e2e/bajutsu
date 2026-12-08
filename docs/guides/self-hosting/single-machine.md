@@ -4,7 +4,7 @@ Keep the [web UI](../web-ui.md) running on one Mac so a team reaches it over a p
 
 ## Prerequisites
 
-- A Mac that stays logged in. The Simulator needs a Graphical User Interface (GUI) login.
+- A Mac that stays logged in. The Simulator needs a GUI login.
 - A checkout with `make setup` done, and a config file for the app under test.
 - A private network path to the Mac, such as a tailnet. The UI has no user accounts in this mode.
 

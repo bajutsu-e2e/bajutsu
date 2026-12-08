@@ -26,7 +26,7 @@ runs/20261208-124150/
 | Path | Meaning |
 |---|---|
 | `<runId>` | UTC start time as `YYYYmmdd-HHMMSS`. `bajutsu audit` prefixes it with `audit-`. |
-| `<sid>` | `NN-<stem>`: the zero-padded run-order index, a hyphen, then the scenario file's stem. Characters unsafe in a Uniform Resource Locator (URL) path become `_`. A scenario with no source file uses a slug of its name instead: lowercase `ASCII` letters and digits with `-` between runs. The stem or slug is capped at 60 characters. |
+| `<sid>` | `NN-<stem>`: the zero-padded run-order index, a hyphen, then the scenario file's stem. Characters unsafe in a URL path become `_`. A scenario with no source file uses a slug of its name instead: lowercase `ASCII` letters and digits with `-` between runs. The stem or slug is capped at 60 characters. |
 | `<sid>/step<N>/` | Evidence of step `N`, counted from 0. |
 | `<engine>/<sid>/` | A `--browsers` pass nests every scenario under its engine. A `runsOn` matrix nests under `run-NN`. The scenario's `evidence_prefix` records which. |
 | `result.json` | `{ "schemaVersion": N, "scenario": {...} }`: the scenario entry of the manifest. A run stopped midway still leaves one per finished scenario. |

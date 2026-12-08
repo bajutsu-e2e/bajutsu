@@ -24,7 +24,7 @@ Also `bajutsu/common/backends.py`
 | Form | Behavior | Platforms |
 |---|---|---|
 | `back: {}` | Goes back one level: the system back key on Android, the OS back button on iOS, history on web. | All |
-| `navigate: <url>` | Loads the Uniform Resource Locator (URL) in the current page. It takes `http` or `https`, or a path under the target's `baseUrl`. | Web |
+| `navigate: <url>` | Loads the URL in the current page. It takes `http` or `https`, or a path under the target's `baseUrl`. | Web |
 | `openUrl: <url>` | Hands an absolute URL to the OS for the app being driven. | iOS, Android |
 | `setViewport: { width, height, timeout }` | Resizes the page, then waits until the page reports the new size. | Web |
 
@@ -73,7 +73,7 @@ Keys: [Relaunch](../generated/scenario-steps.md#relaunch),
 
 | Form | Behavior | Platforms |
 |---|---|---|
-| `setLocation: { lat, lon }` | Overrides the Global Positioning System (GPS) location. `lat` is -90 to 90, `lon` is -180 to 180. | iOS, Android |
+| `setLocation: { lat, lon }` | Overrides the GPS location. `lat` is -90 to 90, `lon` is -180 to 180. | iOS, Android |
 | `push: { payload }` | Delivers a simulated push notification to the app. | iOS, Android |
 | `overrideStatusBar: { ... }` | Pins the status bar for stable screenshots. Fields you omit stay unchanged. | iOS, Android |
 | `clearStatusBar: {}` | Restores the live status bar. | iOS, Android |
@@ -129,7 +129,7 @@ Form: `handleSystemAlert: { sel | (prompt, choice), timeout }`. Keys:
 
 | Form | Behavior | Platforms |
 |---|---|---|
-| `web: { within, steps }` | Runs `steps` against the Document Object Model (DOM) of a native WebView. | iOS, Android |
+| `web: { within, steps }` | Runs `steps` against the DOM of a native WebView. | iOS, Android |
 | `app: { bundleId, steps }` | Activates another app, runs `steps` on its UI, then returns. | iOS, Android |
 
 Keys: [Web](../generated/scenario-steps.md#web), [App](../generated/scenario-steps.md#app).

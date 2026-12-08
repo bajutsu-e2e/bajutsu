@@ -37,7 +37,7 @@ Steps outside `make check`:
 |---|---|
 | `make lint-pr` | Advisory: scoped commit subjects, PR-title prefix, behavior change without a test, coverage drift |
 | `make preflight` | Fetch, rebase on `origin/main`, then the gate and a done checklist |
-| `make docs-reference` | Regenerate `docs/reference/generated/` after a model, capability, or Command Line Interface (CLI) change |
+| `make docs-reference` | Regenerate `docs/reference/generated/` after a model, capability, or CLI change |
 | `make roadmap-find`, `make roadmap-status` | Find roadmap items |
 | `make repo-map` | Index of docs pages and code modules |
 

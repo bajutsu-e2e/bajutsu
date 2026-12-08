@@ -30,7 +30,7 @@ Launch the browser app that runs scenarios, shows their reports, and authors new
 | `--token` | Shared token for every request. Also read from `BAJUTSU_SERVE_TOKEN`. |
 | `--max-concurrent-runs` | Cap on concurrent jobs. Default: 4. A job over the cap answers 429. |
 
-The full flag list is in the Command Line Interface (CLI) reference, section [bajutsu serve](../reference/generated/cli.md#bajutsu-serve). To run one machine for a team, see [single-machine hosting](self-hosting/single-machine.md).
+The full flag list is in the CLI reference, section [bajutsu serve](../reference/generated/cli.md#bajutsu-serve). To run one machine for a team, see [single-machine hosting](self-hosting/single-machine.md).
 
 ## How a config is bound
 
@@ -100,7 +100,7 @@ The Fan-out toggle in Replay posts the chosen scenarios to `POST /api/run-set`. 
 - A `groupKey` makes a retried request idempotent. The same key with a different request answers 409.
 - `notify` names a sink from `--group-notify-config`. See [server operations](self-hosting/operations.md).
 
-## Share by Uniform Resource Locator (URL)
+## Share by URL
 
 The address bar always holds a link that reopens the same view.
 
@@ -118,7 +118,7 @@ A link carries the sharer's organization as `org=<slug>`. The UI asks a viewer w
 | Section | Holds |
 |---|---|
 | Config | The bound config and its source. |
-| AI | The AI provider, model, effort, and the write-once Application Programming Interface (API) key or token. Only the AI paths need them. |
+| AI | The AI provider, model, effort, and the write-once API key or token. Only the AI paths need them. |
 | Secrets | A masked, write-once field for each `${secrets.X}` the bound config's scenarios declare. |
 | Debug | Layout outlines, a browser-side aid. |
 

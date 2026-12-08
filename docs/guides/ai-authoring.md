@@ -4,15 +4,15 @@ Three commands use a model. `record` writes a scenario from a goal and `crawl` m
 
 ## Prerequisites
 
-1. Install the `ai` extra, or `bedrock` for Amazon Bedrock. The base install has no model Software Development Kit (SDK).
+1. Install the `ai` extra, or `bedrock` for Amazon Bedrock. The base install has no model SDK.
 2. Choose a provider with `ai.provider` under `defaults.ai` or `targets.<name>.ai`. `BAJUTSU_AI_PROVIDER` is the fallback.
 3. Provide the credential the provider needs. A missing credential stops the command with exit 2.
 
 | `ai.provider` | Credential | Notes |
 |---|---|---|
 | `api-key` (default) | The env var named by `ai.keyEnv`, default `ANTHROPIC_API_KEY` | `ai.baseUrl` points the SDK at a gateway |
-| `bedrock` | The Amazon Web Services (AWS) credential chain | Needs `ai.model` or `BAJUTSU_BEDROCK_MODEL`, a provider-prefixed model id |
-| `ant` | The `ant` Command Line Interface (CLI) installed and signed in with `ant auth login` | |
+| `bedrock` | The AWS credential chain | Needs `ai.model` or `BAJUTSU_BEDROCK_MODEL`, a provider-prefixed model id |
+| `ant` | The `ant` CLI installed and signed in with `ant auth login` | |
 | `claude-code` | The `claude` CLI on `PATH` | Honors `ai.effort` |
 | `none` | None | Disables every AI path |
 
@@ -87,9 +87,9 @@ The limits default to 50 screens and 200 actions. `--workers N` crawls in parall
 
 | Mode | Command | Needs a model |
 |---|---|---|
-| Rule-based | `bajutsu triage runs/<id>` | No |
-| AI | `bajutsu triage runs/<id> --ai --target <name>` | Yes |
-| Flaky | `bajutsu triage --flaky --scenario <name> --history runs --ai` | Yes |
+| Rule-based | `bajutsu triage runs/<id>` | ❌ |
+| AI | `bajutsu triage runs/<id> --ai --target <name>` | ✅ |
+| Flaky | `bajutsu triage --flaky --scenario <name> --history runs --ai` | ✅ |
 
 The rule-based agent sorts the cause into `selector`, `timing`, `assertion`, or `unknown`. When an id is missing but a similar one is on screen, it suggests the rename. It can also propose three fixes: `renameId`, `addIndex`, and `raiseTimeout`.
 

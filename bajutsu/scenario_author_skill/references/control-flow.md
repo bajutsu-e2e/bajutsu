@@ -74,7 +74,7 @@ It tags each step so the report folds the run under the name. It adds no runtime
 | `else` | Optional steps to run otherwise. |
 
 A condition that is false takes `else`, or does nothing when there is none. An ambiguous selector in
-a value or label condition reads as false. A malformed Cascading Style Sheets (CSS) selector fails the step. A failing branch
+a value or label condition reads as false. A malformed CSS selector fails the step. A failing branch
 step fails the `if` step.
 
 ## `forEach`
@@ -116,7 +116,7 @@ step fails the `if` step.
 ## `data` and `dataFile`
 
 A scenario with `data` or `dataFile` expands into one scenario per row. Each row runs on its own
-clean environment, as any scenario does. A `dataFile` is a Comma Separated Values (CSV) file.
+clean environment, as any scenario does. A `dataFile` is a CSV file.
 
 | Key | Form |
 |---|---|

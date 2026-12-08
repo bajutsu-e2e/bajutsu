@@ -45,7 +45,7 @@ Write a reproducible project bundle for a CI dispatch and print its sha256.
 
 | Argument | Type | Required |
 |---|---|---|
-| `CONFIG` | path | yes |
+| `CONFIG` | path | ✅ |
 
 | Option | Type | Default | Description |
 |---|---|---|---|
@@ -58,7 +58,7 @@ Generate a native test from a scenario (no AI; structural mapping).
 
 | Argument | Type | Required |
 |---|---|---|
-| `SCENARIO` | text | yes |
+| `SCENARIO` | text | ✅ |
 
 | Option | Type | Default | Description |
 |---|---|---|---|
@@ -135,7 +135,7 @@ Archive an existing run into a single `.zip` for sharing / CI / offline viewing.
 
 | Argument | Type | Required |
 |---|---|---|
-| `RUN` | text | yes |
+| `RUN` | text | ✅ |
 
 | Option | Type | Default | Description |
 |---|---|---|---|
@@ -174,7 +174,7 @@ Validate a scenario file without running it.
 
 | Argument | Type | Required |
 |---|---|---|
-| `SCENARIO` | text | yes |
+| `SCENARIO` | text | ✅ |
 
 | Option | Type | Default | Description |
 |---|---|---|---|

@@ -41,7 +41,7 @@ BajutsuKit is a Swift package for test and debug builds alone. It captures heade
 
 | Key | Purpose |
 |---|---|
-| `BAJUTSU_COLLECTOR` | The collector Uniform Resource Locator (URL). A device gets one per machine address, and the app keeps the first that answers. |
+| `BAJUTSU_COLLECTOR` | The collector URL. A device gets one per machine address, and the app keeps the first that answers. |
 | `BAJUTSU_COLLECTOR_TOKEN` | A per-run token the collector requires on every request. |
 | `BAJUTSU_COLLECTOR_AUTH` | `hmac`: the app signs each request with the token instead of sending it. |
 | `BAJUTSU_MOCKS` | The scenario's `mocks`, as JSON. A value the scenario sets in `launch.env` wins. |

@@ -1,6 +1,6 @@
 # Serve
 
-This page describes the control plane behind `bajutsu serve` and `bajutsu worker`. It covers the process model, the HTTP Application Programming Interface (API), and the job queue. It also covers routing, the lease broker, storage, and auth. It ends with how a worker runs a job through the same runner as `bajutsu run`. For setup steps see [self-hosting](../guides/self-hosting/server.md).
+This page describes the control plane behind `bajutsu serve` and `bajutsu worker`. It covers the process model, the HTTP API, and the job queue. It also covers routing, the lease broker, storage, and auth. It ends with how a worker runs a job through the same runner as `bajutsu run`. For setup steps see [self-hosting](../guides/self-hosting/server.md).
 
 Source: `bajutsu/serve/`, `bajutsu/serve/routes/`. Also `bajutsu/serve/operations/`. Also `bajutsu/serve/server/`. Also `bajutsu/serve/cli/serve.py`. Also `bajutsu/serve/cli/worker.py`. Also `bajutsu/serve/capabilities.py`. Also `bajutsu/common/runner/device_provider/lease_command.py`.
 
@@ -16,7 +16,7 @@ Source: `bajutsu/serve/`, `bajutsu/serve/routes/`. Also `bajutsu/serve/operation
 - Server defaults: `--port` 8765 and `--max-concurrent-runs` 4.
 - Worker defaults: `--poll-interval` 2.0 seconds and `--heartbeat-interval` 30.0 seconds.
 - `bajutsu worker --once <spec>` runs one job spec with no server. The public `bajutsu run` uses the same path (`bajutsu/serve/server/one_shot.py`).
-- `make docs-reference` generates the Command Line Interface (CLI) flag reference. See [cli](../reference/generated/cli.md).
+- `make docs-reference` generates the CLI flag reference. See [cli](../reference/generated/cli.md).
 
 ## Two transports, one route table
 
@@ -38,7 +38,7 @@ Source: `bajutsu/serve/`, `bajutsu/serve/routes/`. Also `bajutsu/serve/operation
 
 | Area | Paths |
 |---|---|
-| Reads | `/api/scenarios`, `/api/targets`, `/api/config*`, `/api/runs`, `/api/jobs/{id}`, `/api/jobs/{id}/events` (Server Sent Events (SSE)), `/runs/{rel}`, `/runs/{id}/archive.zip` |
+| Reads | `/api/scenarios`, `/api/targets`, `/api/config*`, `/api/runs`, `/api/jobs/{id}`, `/api/jobs/{id}/events` (SSE), `/runs/{rel}`, `/runs/{id}/archive.zip` |
 | Dispatch | `POST /api/run`, `/api/run-set`, `/api/record`, `/api/crawl`, `/api/triage` |
 | Authoring | `/api/scenario`, `/api/lint`, `/api/enrich`, `/api/codegen`, `/api/approve`, `/api/doctor`, `/api/coverage`, `/api/audit` |
 | Capture | `/api/capture/*` (`local_only`) |
@@ -86,7 +86,7 @@ A job requires a set of tokens. A worker cannot lease it unless that set is a su
 
 A worker may borrow a device from a broker instead of owning one. `DeviceProvider` kinds are `local`, `appium`, `leased`, and `devicefarm-host`. They live in `bajutsu/common/runner/device_provider/`.
 
-- `lease_command.py` runs the broker command. The command keeps running while it holds the device and prints one line naming the device. It ends the lease when told to stop or on stdin End Of File (EOF).
+- `lease_command.py` runs the broker command. The command keeps running while it holds the device and prints one line naming the device. It ends the lease when told to stop or on stdin EOF.
 - `JobDevices.prepare` and `release` borrow after the worker claims a job. They live in `bajutsu/serve/cli/worker_devices.py`. A job that needs more than one device gets all or none.
 - When a borrow fails, the worker calls `worker_decline` and the job returns to the queue.
 
@@ -103,7 +103,7 @@ A worker may borrow a device from a broker instead of owning one. `DeviceProvide
 
 Other seams:
 
-- `SessionStore` (in memory, Structured Query Language (SQL), or Redis)
+- `SessionStore` (in memory, SQL, or Redis)
 - `LogBus` (in memory, or Redis through `BAJUTSU_REDIS_URL`)
 - `ObjectStore`
 - `FileObjectStore` (signed `file://` routes)
@@ -114,15 +114,15 @@ Other seams:
 
 Checks run in this order for each request (`bajutsu/serve/gate.py`, `authz.py`).
 
-1. **Transport hardening.** A `Host` allowlist (off on a wildcard bind). A Cross Site Request Forgery (CSRF) check that `Origin` equals `Host`. Security headers.
-2. **Open routes.** The index, `/api/login`, and frontend modules. Also OAuth login and callback. Also `/api/oidc/exchange` when OpenID Connect settings exist.
+1. **Transport hardening.** A `Host` allowlist (off on a wildcard bind). A CSRF check that `Origin` equals `Host`. Security headers.
+2. **Open routes.** The index, `/api/login`, and frontend modules. Also OAuth login and callback. Also `/api/oidc/exchange` when OIDC settings exist.
 3. **Bearer token.** `BAJUTSU_SERVE_TOKEN` reaches everything. With GitHub OAuth configured it reaches worker routes alone.
 4. **`_SESSION_COOKIE`.** The identity kind is `human`, `machine`, or `api-key` (`sessions/principal.py`).
 5. **Role check.** Roles are viewer, editor, and admin, taken from GitHub Team membership. `authz.required_role` maps each route to a role.
 
 - A machine identity may reach an allowlist alone. The list is `_MACHINE_PATHS` in `bajutsu/serve/gate.py`, plus job and group polls.
-- API keys look like `bajutsu_<id>_<secret>`. The server stores a Secure Hash Algorithm (SHA)-256 hash. It limits keys to `_API_KEY_PATHS` (`bajutsu/serve/gate.py`).
-- `BAJUTSU_OIDC_*` and `BAJUTSU_OAUTH_*` configure OpenID Connect and OAuth.
+- API keys look like `bajutsu_<id>_<secret>`. The server stores a SHA-256 hash. It limits keys to `_API_KEY_PATHS` (`bajutsu/serve/gate.py`).
+- `BAJUTSU_OIDC_*` and `BAJUTSU_OAUTH_*` configure OIDC and OAuth.
 
 ## How a worker runs a job
 

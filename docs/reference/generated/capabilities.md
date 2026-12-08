@@ -8,63 +8,63 @@ The capability tokens each backend declares and the launch settings each route a
 
 | Token | xcuitest | adb | playwright | fake |
 |---|---|---|---|---|
-| `appContext` | yes | yes |  | yes |
-| `appTrace` | yes | yes |  |  |
-| `chooseFiles` |  |  | yes | yes |
-| `conditionWait` | yes |  | yes | yes |
-| `cssSelector` |  |  | yes |  |
-| `deviceControl.background` | yes | yes |  |  |
-| `deviceControl.clearKeychain` | yes |  |  |  |
-| `deviceControl.clipboard` | yes | yes |  |  |
-| `deviceControl.foreground` | yes | yes |  |  |
-| `deviceControl.permissions.calendar` | yes | yes |  |  |
-| `deviceControl.permissions.camera` | yes | yes |  |  |
-| `deviceControl.permissions.contacts` | yes | yes |  |  |
-| `deviceControl.permissions.location` | yes | yes |  |  |
-| `deviceControl.permissions.microphone` | yes | yes |  |  |
-| `deviceControl.permissions.notifications` |  | yes |  |  |
-| `deviceControl.permissions.photos` | yes | yes |  |  |
-| `deviceControl.push` | yes | yes |  |  |
-| `deviceControl.setLocation` | yes | yes |  |  |
-| `deviceControl.statusBar` | yes | yes |  |  |
-| `deviceGroup` | yes | yes |  | yes |
-| `deviceLog` | yes | yes | yes |  |
-| `elementAttribute` |  |  | yes | yes |
-| `elements` | yes | yes | yes | yes |
-| `fullPageScreenshot` |  |  | yes |  |
-| `handleNotificationBanner` | yes | yes |  | yes |
-| `handleSystemAlert` | yes |  |  | yes |
-| `handleTipkitTip` | yes |  |  | yes |
-| `multiTouch` | yes | yes | yes | yes |
-| `network` |  |  | yes |  |
-| `openUrl` | yes | yes |  | yes |
-| `pickerWheel` | yes | yes |  | yes |
-| `pressKey.ArrowDown` |  | yes | yes | yes |
-| `pressKey.ArrowLeft` |  | yes | yes | yes |
-| `pressKey.ArrowRight` |  | yes | yes | yes |
-| `pressKey.ArrowUp` |  | yes | yes | yes |
-| `pressKey.Backspace` | yes | yes | yes | yes |
-| `pressKey.Delete` |  | yes | yes | yes |
-| `pressKey.End` |  | yes | yes | yes |
-| `pressKey.Enter` | yes | yes | yes | yes |
-| `pressKey.Escape` |  | yes | yes | yes |
-| `pressKey.Home` |  | yes | yes | yes |
-| `pressKey.PageDown` |  | yes | yes | yes |
-| `pressKey.PageUp` |  | yes | yes | yes |
-| `pressKey.Space` | yes | yes | yes | yes |
-| `pressKey.Tab` |  | yes | yes | yes |
-| `query` | yes | yes | yes | yes |
-| `renderGrid` | yes | yes |  |  |
-| `resolveAlerts` | yes |  |  |  |
-| `screenshot` | yes | yes | yes | yes |
-| `selectOption` |  |  | yes | yes |
-| `selectPhotos` | yes | yes |  | yes |
-| `semanticTap` | yes |  | yes | yes |
-| `textSelection` | yes | yes | yes | yes |
-| `urlNavigation` |  |  | yes | yes |
-| `video` | yes | yes | yes |  |
-| `viewportResize` |  |  | yes | yes |
-| `webView` |  |  |  |  |
+| `appContext` | ✅ | ✅ | ❌ | ✅ |
+| `appTrace` | ✅ | ✅ | ❌ | ❌ |
+| `chooseFiles` | ❌ | ❌ | ✅ | ✅ |
+| `conditionWait` | ✅ | ❌ | ✅ | ✅ |
+| `cssSelector` | ❌ | ❌ | ✅ | ❌ |
+| `deviceControl.background` | ✅ | ✅ | ❌ | ❌ |
+| `deviceControl.clearKeychain` | ✅ | ❌ | ❌ | ❌ |
+| `deviceControl.clipboard` | ✅ | ✅ | ❌ | ❌ |
+| `deviceControl.foreground` | ✅ | ✅ | ❌ | ❌ |
+| `deviceControl.permissions.calendar` | ✅ | ✅ | ❌ | ❌ |
+| `deviceControl.permissions.camera` | ✅ | ✅ | ❌ | ❌ |
+| `deviceControl.permissions.contacts` | ✅ | ✅ | ❌ | ❌ |
+| `deviceControl.permissions.location` | ✅ | ✅ | ❌ | ❌ |
+| `deviceControl.permissions.microphone` | ✅ | ✅ | ❌ | ❌ |
+| `deviceControl.permissions.notifications` | ❌ | ✅ | ❌ | ❌ |
+| `deviceControl.permissions.photos` | ✅ | ✅ | ❌ | ❌ |
+| `deviceControl.push` | ✅ | ✅ | ❌ | ❌ |
+| `deviceControl.setLocation` | ✅ | ✅ | ❌ | ❌ |
+| `deviceControl.statusBar` | ✅ | ✅ | ❌ | ❌ |
+| `deviceGroup` | ✅ | ✅ | ❌ | ✅ |
+| `deviceLog` | ✅ | ✅ | ✅ | ❌ |
+| `elementAttribute` | ❌ | ❌ | ✅ | ✅ |
+| `elements` | ✅ | ✅ | ✅ | ✅ |
+| `fullPageScreenshot` | ❌ | ❌ | ✅ | ❌ |
+| `handleNotificationBanner` | ✅ | ✅ | ❌ | ✅ |
+| `handleSystemAlert` | ✅ | ❌ | ❌ | ✅ |
+| `handleTipkitTip` | ✅ | ❌ | ❌ | ✅ |
+| `multiTouch` | ✅ | ✅ | ✅ | ✅ |
+| `network` | ❌ | ❌ | ✅ | ❌ |
+| `openUrl` | ✅ | ✅ | ❌ | ✅ |
+| `pickerWheel` | ✅ | ✅ | ❌ | ✅ |
+| `pressKey.ArrowDown` | ❌ | ✅ | ✅ | ✅ |
+| `pressKey.ArrowLeft` | ❌ | ✅ | ✅ | ✅ |
+| `pressKey.ArrowRight` | ❌ | ✅ | ✅ | ✅ |
+| `pressKey.ArrowUp` | ❌ | ✅ | ✅ | ✅ |
+| `pressKey.Backspace` | ✅ | ✅ | ✅ | ✅ |
+| `pressKey.Delete` | ❌ | ✅ | ✅ | ✅ |
+| `pressKey.End` | ❌ | ✅ | ✅ | ✅ |
+| `pressKey.Enter` | ✅ | ✅ | ✅ | ✅ |
+| `pressKey.Escape` | ❌ | ✅ | ✅ | ✅ |
+| `pressKey.Home` | ❌ | ✅ | ✅ | ✅ |
+| `pressKey.PageDown` | ❌ | ✅ | ✅ | ✅ |
+| `pressKey.PageUp` | ❌ | ✅ | ✅ | ✅ |
+| `pressKey.Space` | ✅ | ✅ | ✅ | ✅ |
+| `pressKey.Tab` | ❌ | ✅ | ✅ | ✅ |
+| `query` | ✅ | ✅ | ✅ | ✅ |
+| `renderGrid` | ✅ | ✅ | ❌ | ❌ |
+| `resolveAlerts` | ✅ | ❌ | ❌ | ❌ |
+| `screenshot` | ✅ | ✅ | ✅ | ✅ |
+| `selectOption` | ❌ | ❌ | ✅ | ✅ |
+| `selectPhotos` | ✅ | ✅ | ❌ | ✅ |
+| `semanticTap` | ✅ | ❌ | ✅ | ✅ |
+| `textSelection` | ✅ | ✅ | ✅ | ✅ |
+| `urlNavigation` | ❌ | ❌ | ✅ | ✅ |
+| `video` | ✅ | ✅ | ✅ | ❌ |
+| `viewportResize` | ❌ | ❌ | ✅ | ✅ |
+| `webView` | ❌ | ❌ | ❌ | ❌ |
 
 ## Launch settings by route
 

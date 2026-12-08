@@ -17,7 +17,7 @@ bajutsu codegen demos/web/scenarios/smoke.yaml --target web \
 | `--emit` | Suggested file name | The target must declare |
 |---|---|---|
 | `xcuitest` (default) | `<Name>UITests.swift` | Nothing beyond the target. The launch environment comes from `subject.launch.env` |
-| `playwright` | `<stem>.spec.ts` | `subject.url`, the base Uniform Resource Locator (URL) for the test |
+| `playwright` | `<stem>.spec.ts` | `subject.url`, the base URL for the test |
 | `uiautomator` | `<Name>UITest.kt` | `subject.id`, the Android package |
 
 The command exits 2 for an unknown `--emit`, a missing scenario file, or a target without that field. [cli](../reference/generated/cli.md#bajutsu-codegen) lists every option.

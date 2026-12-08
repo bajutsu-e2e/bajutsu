@@ -90,11 +90,11 @@ Details are in [docs/internals/architecture.md](docs/internals/architecture.md) 
 | Capability | What it gives you | Read |
 |---|---|---|
 | Evidence | Screenshots, element trees, video, and logs, with secrets masked | [evidence](docs/guides/evidence.md) |
-| Reports | `report.html` for people, `junit.xml` for Continuous Integration (CI) | [reports](docs/guides/reports.md) |
+| Reports | `report.html` for people, `junit.xml` for CI | [reports](docs/guides/reports.md) |
 | Code generation | A native XCUITest, Playwright, or UI Automator test with no Bajutsu runtime | [codegen](docs/guides/codegen.md) |
 | Web UI | `serve` runs scenarios, shows reports, and authors new scenarios | [web-ui](docs/guides/web-ui.md) |
 | Agents | A Model Context Protocol (MCP) server lets an agent run scenarios | [cli](docs/reference/cli.md#mcp) |
-| Device cloud | Physical devices and Amazon Web Services (AWS) Device Farm | [device-cloud](docs/guides/device-cloud.md) |
+| Device cloud | Physical devices and AWS Device Farm | [device-cloud](docs/guides/device-cloud.md) |
 
 ## Try it
 

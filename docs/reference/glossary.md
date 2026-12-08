@@ -1,6 +1,6 @@
 # Glossary
 
-The Bajutsu Command Line Interface (CLI), config, and scenario files use these terms. They appear in alphabetical order. Each entry gives a short definition and links to the page that owns the topic.
+The Bajutsu CLI, config, and scenario files use these terms. They appear in alphabetical order. Each entry gives a short definition and links to the page that owns the topic.
 
 Source: `bajutsu/common/config/schema`, `bajutsu/common/scenario/models`, `bajutsu/cli/commands`
 

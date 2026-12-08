@@ -33,7 +33,7 @@ Alert on the `event` field, not on message text.
 | `oauth.login`, `oauth.denied` | A sign-in, or a turned-away login. `bypass: true` marks admission via an admin Team. |
 | `oauth.store_unavailable` | Sign-in answered 503 because the org database was unreadable. |
 | `oidc.exchange`, `oidc.denied`, `oidc.audit_failed` | A CI token exchange, a refusal with its cause, or a lost audit entry. |
-| `apikey.issue`, `apikey.revoke` | Issuing or revoking an Application Programming Interface (API) key |
+| `apikey.issue`, `apikey.revoke` | Issuing or revoking an API key |
 | `apikey.use`, `apikey.denied` | An API key used, or turned down. |
 | `org.switch`, `org.membership.ignored` | An org move, or a stale `orgs:` entry. |
 | `org.seed.failed`, `org.machineSessions.revoke` | A seed error, or an admin ending an org's machine sessions |
@@ -88,7 +88,7 @@ Soft-deleted runs stay in Trash for 30 days, then a lazy sweep purges them on a 
 | Object store | `miniodata` volume, or your bucket | Artifacts, scenarios, baselines, evidence. |
 | `BAJUTSU_SECRETS_KEY` | Your `.env` or secret store | Decrypts stored secrets. Without it they are unrecoverable. |
 | Config directory | The `config` folder beside the compose file | The launch config and its `orgs:` block. |
-| `caddydata` volume | Compose | Transport Layer Security (TLS) certificates, with the `caddy` profile. |
+| `caddydata` volume | Compose | TLS certificates, with the `caddy` profile. |
 
 A local start keeps its state in `.bajutsu` and `runs/` instead: back up both together. See [single-machine hosting](single-machine.md#server-state).
 
@@ -106,7 +106,7 @@ A script can hand a run made elsewhere to the server. Use it to publish a CI run
 
    `--key-file <path>` reads the key from a file. `--dry-run` prints what the script would send.
 
-3. The script prints the report Uniform Resource Locator (URL). Its exit status reports whether the import succeeded, never the run's verdict.
+3. The script prints the report URL. Its exit status reports whether the import succeeded, never the run's verdict.
 
 The script uses the standard library alone, so you can copy it to any machine. It refuses `http://` to a non-loopback server.
 

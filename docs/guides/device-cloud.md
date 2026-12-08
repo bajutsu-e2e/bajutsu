@@ -1,6 +1,6 @@
 # Run on real devices and Device Farm
 
-Run a target on a physical iPhone or iPad. Or hand a batch of scenarios to Amazon Web Services (AWS) Device Farm. The verdict still comes from Bajutsu's own manifest, never from the provider's run result. This page covers the iOS device kind, the signing file, and the Device Farm submit and worker paths.
+Run a target on a physical iPhone or iPad. Or hand a batch of scenarios to AWS Device Farm. The verdict still comes from Bajutsu's own manifest, never from the provider's run result. This page covers the iOS device kind, the signing file, and the Device Farm submit and worker paths.
 
 ## Prerequisites
 
@@ -44,13 +44,13 @@ A device needs the XCUITest runner signed with your team. The signing belongs to
 | `signing` | `automatic` (default) or `manual`. |
 | `manual` | For `manual`: `identity`, and exactly one of `profile` or `profiles` (`host` and `runner`). |
 
-An unknown key is an error. See [the Command Line Interface (CLI) reference](../reference/generated/cli.md#bajutsu-runner-build) for the build options.
+An unknown key is an error. See [the CLI reference](../reference/generated/cli.md#bajutsu-runner-build) for the build options.
 
 ### How the Mac reaches the device
 
 | Channel | How |
 |---|---|
-| Runner and bridges | The Mac dials the device over usbmuxd (`/var/run/usbmuxd`), so no extra tool is needed. It prefers a Universal Serial Bus (USB) attachment over a network one. |
+| Runner and bridges | The Mac dials the device over usbmuxd (`/var/run/usbmuxd`), so no extra tool is needed. It prefers a USB attachment over a network one. |
 | Network collector | A device cannot reach the Mac's loopback. The app receives a list of Mac addresses and keeps the first that answers. |
 
 Narrow the address list with `driver.runner.hostAddress` (comma separated). The `BAJUTSU_HOST_ADDRESS` variable does the same and wins. `doctor` adds a `real device reachable` check. A device that usbmuxd does not list is not runnable.

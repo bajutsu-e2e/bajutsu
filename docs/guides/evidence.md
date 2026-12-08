@@ -103,8 +103,8 @@ A scenario's `redact:` key is not applied at run time. The run refuses a scenari
   - `token`, `apikey`, `api_key`
   - `credential`, `otp`, `pin`
 - Text shaped like one of five credentials:
-  - An Anthropic key or an Amazon Web Services (AWS) key id
-  - A GitHub token or a Json Web Token (JWT)
+  - An Anthropic key or an AWS key id
+  - A GitHub token or a JWT
   - A Privacy Enhanced Mail (PEM) private key
 
 The run also masks a secret value in its percent-encoded, HTML-escaped, and JSON-escaped forms. It masks a Basic auth token that carries one too.

@@ -54,15 +54,15 @@ Metadata is a table that opens with `| Field | Value |` and `|---|---|`. Fields 
 
 | Field | Required | Value |
 |---|---|---|
-| `Proposal` | yes | Link to the item's own file |
-| `Author` | yes | `[@handle](https://github.com/handle)` of whoever first authored it |
-| `Status` | yes | One of the values below, in bold |
-| `Tracking issue` | yes | A search link derived from the id; `make new-roadmap-item` writes it |
-| `Implementing PR` | no | Every PR that delivers the item |
-| `Topic` | yes | A known topic; groups the item on the dashboard |
-| `Related` | no | Links to related items |
-| `Superseded by` | no | Link to the replacing item |
-| `Origin` | no | Link to the item it came from |
+| `Proposal` | ✅ | Link to the item's own file |
+| `Author` | ✅ | `[@handle](https://github.com/handle)` of whoever first authored it |
+| `Status` | ✅ | One of the values below, in bold |
+| `Tracking issue` | ✅ | A search link derived from the id; `make new-roadmap-item` writes it |
+| `Implementing PR` | ❌ | Every PR that delivers the item |
+| `Topic` | ✅ | A known topic; groups the item on the dashboard |
+| `Related` | ❌ | Links to related items |
+| `Superseded by` | ❌ | Link to the replacing item |
+| `Origin` | ❌ | Link to the item it came from |
 
 Sections appear in this order:
 

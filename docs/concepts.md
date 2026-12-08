@@ -28,7 +28,7 @@ Tier 1 output is a proposal. A scenario that AI wrote is an ordinary YAML file. 
 | Platform | The kind of system under test | `ios`, `android`, `web` |
 | Backend (actuator) | The driver implementation for a platform | `xcuitest`, `adb`, `playwright`, `fake` |
 | Target | One `targets.<name>` config entry: a platform plus everything specific to one app | `targets.shop` |
-| Subject | What the target tests: bundle or package id, built app path, or page Uniform Resource Locator (URL) | `subject.id`, `subject.url` |
+| Subject | What the target tests: bundle or package id, built app path, or page URL | `subject.id`, `subject.url` |
 
 A scenario never names a platform or a backend. Per-app differences live in the target: ids, build commands, and evidence settings. The tool, the drivers, and the runner stay the same across apps. `--backend` accepts the target's platform, its actuator name, or `fake`.
 
@@ -38,17 +38,17 @@ The commands below alone reach a model. Every other command, including `run`, ne
 
 | Command or feature | Calls a model | Needs configured |
 |---|---|---|
-| `record` | Yes: authoring agent, plus the system-alert guard unless `--no-system-alert-handling` | A provider credential |
-| `crawl` | Yes: action proposer, tab locator, and the system-alert guard unless turned off | A provider credential |
-| `triage` | No: rule-based agent | Nothing |
-| `triage --ai` | Yes: diagnosis agent | A provider credential |
-| `triage --flaky` | Yes: cross-run diagnosis agent | A provider credential |
-| `serve` UI: Record, Crawl, Triage, assertion enrichment | Yes, when you start one of those jobs | A provider credential for the target |
-| `serve` UI: Run and everything else | No | Nothing |
-| `mcp` | No: the connected agent calls `bajutsu_run` and `bajutsu_doctor` | Nothing |
-| `doctor` | No: it only reports whether a credential is present | Nothing |
-| `skill install` | No: it copies files into a project | Nothing |
-| `run`, `lint`, `codegen`, `report`, `export`, `audit`, `approve`, `coverage`, `impact`, `flakiness`, `stats`, `trace`, `repl`, `bundle`, `worker` | No | Nothing |
+| `record` | ✅ authoring agent, plus the system-alert guard unless `--no-system-alert-handling` | A provider credential |
+| `crawl` | ✅ action proposer, tab locator, and the system-alert guard unless turned off | A provider credential |
+| `triage` | ❌ rule-based agent | Nothing |
+| `triage --ai` | ✅ diagnosis agent | A provider credential |
+| `triage --flaky` | ✅ cross-run diagnosis agent | A provider credential |
+| `serve` UI: Record, Crawl, Triage, assertion enrichment | ✅ when you start one of those jobs | A provider credential for the target |
+| `serve` UI: Run and everything else | ❌ | Nothing |
+| `mcp` | ❌ the connected agent calls `bajutsu_run` and `bajutsu_doctor` | Nothing |
+| `doctor` | ❌ it only reports whether a credential is present | Nothing |
+| `skill install` | ❌ it copies files into a project | Nothing |
+| `run`, `lint`, `codegen`, `report`, `export`, `audit`, `approve`, `coverage`, `impact`, `flakiness`, `stats`, `trace`, `repl`, `bundle`, `worker` | ❌ | Nothing |
 
 The installed skill drafts scenarios inside Claude Code, an external coding agent. The drafting never runs inside the `bajutsu` process, so the table gives it no row. See [`skill install`](reference/cli-rerun-skill.md#skill-install).
 
@@ -57,8 +57,8 @@ A command that needs a credential and finds none exits 2 before it touches a dev
 | `ai.provider` | Authenticates with |
 |---|---|
 | `api-key` (default) | The key in the environment variable named by `ai.keyEnv`, default `ANTHROPIC_API_KEY` |
-| `bedrock` | The Amazon Web Services (AWS) credential chain, plus a provider-prefixed model id in `ai.model` or `BAJUTSU_BEDROCK_MODEL` |
-| `ant` | The Anthropic Command Line Interface (CLI), signed in with `ant auth login` |
+| `bedrock` | The AWS credential chain, plus a provider-prefixed model id in `ai.model` or `BAJUTSU_BEDROCK_MODEL` |
+| `ant` | The Anthropic CLI, signed in with `ant auth login` |
 | `claude-code` | The `claude` CLI, signed in |
 | `none` | Nothing: every AI path is refused |
 
@@ -69,6 +69,6 @@ Keys never live in config: `ai.keyEnv` holds a variable name alone. See [config]
 - Judging a run with a model.
 - Fixed waits beyond the capped `sleep` step.
 - Running iOS targets on a non-macOS machine: the `xcuitest` backend needs macOS.
-- Unit testing. Bajutsu drives a running app through its accessibility tree or Document Object Model (DOM).
+- Unit testing. Bajutsu drives a running app through its accessibility tree or DOM.
 
 The [glossary](reference/glossary.md) defines the terms.

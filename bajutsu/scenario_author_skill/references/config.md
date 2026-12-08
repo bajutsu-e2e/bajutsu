@@ -17,7 +17,7 @@ Source: `bajutsu/common/config/`, `bajutsu/common/config/schema/` for loading. A
 - Bajutsu fetches a Git source once per commit into `$XDG_CACHE_HOME/bajutsu/gitsrc` (else `~/.cache/`).
 - Relative paths then resolve inside that checkout. Nothing writes to the checkout: `record` refuses an `--out` inside it.
 - A branch or tag resolves to a commit at each run.
-- `run --require-pinned-config` fails unless the ref is a full 40-hex Secure Hash Algorithm (SHA) value.
+- `run --require-pinned-config` fails unless the ref is a full 40-hex SHA value.
 - `run --config-offline` uses the cache alone and needs a pinned SHA in the cache.
 - A private repository takes the first credential found. The order is:
   1. a GitHub App (`BAJUTSU_GITHUB_APP_ID` with an installation id and a private key);
@@ -149,7 +149,7 @@ Versions compare on three components, padded with zeros or cut.
 
 `services.mailbox` is the sole entry: the inbox an `email` step reads. See [steps-data](scenario/steps-data.md).
 `kind` is `imap` or `pop3`. `security` is `tls` (default) or `starttls`. `folder` applies to Internet Message Access Protocol (IMAP) alone.
-The connection always verifies the server's Transport Layer Security (TLS) certificate.
+The connection always verifies the server's TLS certificate.
 `host`, `username`, `password`, and `folder` may be `${secrets.*}` tokens.
 
 ### `hooks`
@@ -190,7 +190,7 @@ Chooses the provider for `record`, `crawl`, and `triage --ai`. The loader reads 
 | `effort` | `low`, `medium`, `high`, `xhigh`, or `max`. Other values are ignored. |
 | `language` | `ja`, `en`, or `auto`. It sets the language of generated prose alone. |
 | `usageLedger` | Path for token and cost records, one JSON object per line. Unset uses a default under `runs/`; an empty string disables it. |
-| `pricing` | Per `provider/model` rates in United States Dollars (USD) per million tokens: `input`, `output`, `cacheWrite`, `cacheRead`. |
+| `pricing` | Per `provider/model` rates in USD per million tokens: `input`, `output`, `cacheWrite`, `cacheRead`. |
 
 A missing credential exits 2; an AI path never falls back to a hosted default.
 

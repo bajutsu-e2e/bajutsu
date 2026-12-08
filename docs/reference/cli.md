@@ -1,6 +1,6 @@
 # CLI reference
 
-Every `bajutsu` Command Line Interface (CLI) command grouped by job. It covers what `--help` leaves out.
+Every `bajutsu` CLI command grouped by job. It covers what `--help` leaves out.
 That covers shared flags, exit codes, and environment variables. It also covers what each command reads and writes.
 Option tables are in the [generated CLI options](generated/cli.md).
 
@@ -10,31 +10,31 @@ Source: `bajutsu/cli/__init__.py`, `bajutsu/cli/_shared.py`. Also `bajutsu/cli/d
 
 | Job | Command | Purpose | AI model |
 |---|---|---|---|
-| Run | [`run`](generated/cli.md#bajutsu-run) | Run scenarios deterministically and write the run tree | no |
-| Run | [`approve`](generated/cli.md#bajutsu-approve) | Promote a run's screenshots to `visual` baselines | no |
-| Run | [`runner build`](generated/cli.md#bajutsu-runner-build) | Build the signed XCUITest runner for a real device | no |
-| Author | [`record`](generated/cli.md#bajutsu-record) | Explore the app toward a goal and write a scenario | yes |
-| Author | [`crawl`](generated/cli.md#bajutsu-crawl) | Explore breadth-first and write a screen map | yes |
-| Author | [`codegen`](generated/cli.md#bajutsu-codegen) | Emit a native test from a scenario | no |
-| Author | [`repl`](generated/cli.md#bajutsu-repl) | Read the element tree and act on an id by hand | no |
+| Run | [`run`](generated/cli.md#bajutsu-run) | Run scenarios deterministically and write the run tree | ❌ |
+| Run | [`approve`](generated/cli.md#bajutsu-approve) | Promote a run's screenshots to `visual` baselines | ❌ |
+| Run | [`runner build`](generated/cli.md#bajutsu-runner-build) | Build the signed XCUITest runner for a real device | ❌ |
+| Author | [`record`](generated/cli.md#bajutsu-record) | Explore the app toward a goal and write a scenario | ✅ |
+| Author | [`crawl`](generated/cli.md#bajutsu-crawl) | Explore breadth-first and write a screen map | ✅ |
+| Author | [`codegen`](generated/cli.md#bajutsu-codegen) | Emit a native test from a scenario | ❌ |
+| Author | [`repl`](generated/cli.md#bajutsu-repl) | Read the element tree and act on an id by hand | ❌ |
 | Analyze | [`triage`](generated/cli.md#bajutsu-triage) | Diagnose a run that did not pass and suggest a fix | with `--ai` |
-| Analyze | [`audit`](generated/cli.md#bajutsu-audit) | Score a scenario's determinism | no |
-| Analyze | [`coverage`](generated/cli.md#bajutsu-coverage) | Map which id namespaces the suite touches | no |
-| Analyze | [`impact`](generated/cli.md#bajutsu-impact) | Map a source diff to the steps it may affect | no |
-| Analyze | [`stats`](generated/cli.md#bajutsu-stats) | Aggregate a runs directory into a trend | no |
-| Analyze | [`flakiness`](generated/cli.md#bajutsu-flakiness) | Rank scenarios by verdict flips | no |
-| Analyze | [`trace`](generated/cli.md#bajutsu-trace) | Print a run as a text timeline | no |
-| Analyze | [`report`](generated/cli.md#bajutsu-report) | Re-render a run's report files | no |
-| Analyze | [`export`](generated/cli.md#bajutsu-export) | Archive a run into one `.zip` | no |
-| Author | [`skill install`](cli-rerun-skill.md#skill-install) | Copy the scenario-authoring skill into a project for Claude Code | no |
-| Serve | [`serve`](generated/cli.md#bajutsu-serve) | Start the web UI and job queue | no |
-| Serve | [`worker`](generated/cli.md#bajutsu-worker) | Lease and run queued jobs | no |
-| Serve | [`mcp`](generated/cli.md#bajutsu-mcp) | Start the Model Context Protocol (MCP) server for agents | no |
-| Serve | [`bundle`](generated/cli.md#bajutsu-bundle) | Zip a project for a CI dispatch | no |
-| Utility | [`doctor`](generated/cli.md#bajutsu-doctor) | Check the environment, then score the screen | no |
-| Utility | [`lint`](generated/cli.md#bajutsu-lint) | Validate a scenario file | no |
-| Utility | [`schema`](generated/cli.md#bajutsu-schema) | Print the scenario JSON Schema | no |
-| Utility | [`config schema`](generated/cli.md#bajutsu-config-schema) | Print the config JSON Schema | no |
+| Analyze | [`audit`](generated/cli.md#bajutsu-audit) | Score a scenario's determinism | ❌ |
+| Analyze | [`coverage`](generated/cli.md#bajutsu-coverage) | Map which id namespaces the suite touches | ❌ |
+| Analyze | [`impact`](generated/cli.md#bajutsu-impact) | Map a source diff to the steps it may affect | ❌ |
+| Analyze | [`stats`](generated/cli.md#bajutsu-stats) | Aggregate a runs directory into a trend | ❌ |
+| Analyze | [`flakiness`](generated/cli.md#bajutsu-flakiness) | Rank scenarios by verdict flips | ❌ |
+| Analyze | [`trace`](generated/cli.md#bajutsu-trace) | Print a run as a text timeline | ❌ |
+| Analyze | [`report`](generated/cli.md#bajutsu-report) | Re-render a run's report files | ❌ |
+| Analyze | [`export`](generated/cli.md#bajutsu-export) | Archive a run into one `.zip` | ❌ |
+| Author | [`skill install`](cli-rerun-skill.md#skill-install) | Copy the scenario-authoring skill into a project for Claude Code | ❌ |
+| Serve | [`serve`](generated/cli.md#bajutsu-serve) | Start the web UI and job queue | ❌ |
+| Serve | [`worker`](generated/cli.md#bajutsu-worker) | Lease and run queued jobs | ❌ |
+| Serve | [`mcp`](generated/cli.md#bajutsu-mcp) | Start the Model Context Protocol (MCP) server for agents | ❌ |
+| Serve | [`bundle`](generated/cli.md#bajutsu-bundle) | Zip a project for a CI dispatch | ❌ |
+| Utility | [`doctor`](generated/cli.md#bajutsu-doctor) | Check the environment, then score the screen | ❌ |
+| Utility | [`lint`](generated/cli.md#bajutsu-lint) | Validate a scenario file | ❌ |
+| Utility | [`schema`](generated/cli.md#bajutsu-schema) | Print the scenario JSON Schema | ❌ |
+| Utility | [`config schema`](generated/cli.md#bajutsu-config-schema) | Print the config JSON Schema | ❌ |
 
 `bajutsu --help` shows two panels, Claude-free and Uses Claude. [`concepts.md`](../concepts.md)
 explains why `run` never calls a model.
@@ -83,7 +83,7 @@ A variable already set to a non-empty value in the real environment always wins.
 | `BAJUTSU_LOG_LEVEL` | all | Level for `bajutsu.*` logging to stderr. An unknown name means `WARNING`; unset, logging is not configured. `serve` logs at `INFO` when unset and refuses an unknown name. |
 | `BAJUTSU_GIT_CONFIG_TOKEN`, `GITHUB_TOKEN`, `GH_TOKEN` | Git `--config` | Token for a private repository, tried in this order before `gh auth token`. |
 | `BAJUTSU_SERVE_TOKEN` | `serve` | Same as `--token`. |
-| `BAJUTSU_SERVER_URL`, `BAJUTSU_TOKEN` | `worker` | Control-plane Uniform Resource Locator (URL) (default `http://localhost:8765`) and operator token. |
+| `BAJUTSU_SERVER_URL`, `BAJUTSU_TOKEN` | `worker` | Control-plane URL (default `http://localhost:8765`) and operator token. |
 | `BAJUTSU_EVIDENCE_STORE` | `serve` | Same as `--evidence-store`. |
 | `BAJUTSU_SIGNING_FILE` | `runner build` | Signing file, else `~/.config/bajutsu/signing.yaml`. |
 | Names under `evidence.secrets` | `run` | Each present variable binds `${secrets.<NAME>}` and is masked in evidence. |
@@ -208,7 +208,7 @@ A variable already set to a non-empty value in the real environment always wins.
 
 ### serve
 
-- Starts the UI and the Application Programming Interface (API).
+- Starts the UI and the API.
 - It binds `--host` (default `127.0.0.1`) and `--port` (default 8765).
 - Every job waits in the queue for a `bajutsu worker`. `make serve` starts one beside the server.
 - A non-loopback address needs `--token` or `BAJUTSU_SERVE_TOKEN`, else exit 2.

@@ -59,7 +59,7 @@ def test_render_model_lists_keys_with_required_and_default() -> None:
     }
     lines = brd.render_model("Tap", schema, {}, "steps")
     assert lines[:3] == ["## Tap", "", "A step."]
-    assert "| `on` | string | yes |  |  |" in lines
+    assert "| `on` | string | ✅ |  |  |" in lines
     assert "| `times` | integer |  | `2` |  |" in lines
     assert "| `note` | string |  |  |  |" in lines
 

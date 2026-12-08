@@ -44,7 +44,7 @@ The runner builds a guard for each step. The guard checks every entry against a 
 
 An entry that triggers three times in a row within one step goes inert for that step. The step then
 fails or times out on its own terms. An entry that stops matching resets its count. A failing
-recovery step fails the step it interrupted. A malformed Cascading Style Sheets (CSS) selector in a condition fails the step.
+recovery step fails the step it interrupted. A malformed CSS selector in a condition fails the step.
 
 ```yaml
 interrupts:

@@ -34,7 +34,7 @@ A selector that matches more than one element does not pass. Narrow it with `wit
 | `value` | Element value |
 | `within` | A selector that scopes the search to one container |
 | `index` | Position among the matches |
-| `css` | A Cascading Style Sheets (CSS) selector (web only) |
+| `css` | A CSS selector (web only) |
 
 ## Steps
 
@@ -102,7 +102,7 @@ See [assertions](scenario/assertions.md) and the generated [assertion schema](ge
 | `bajutsu report RUN` | Re-renders `report.html`, `junit.xml`, and `ctrf.json` |
 | `bajutsu codegen F --emit xcuitest` | Generates a native test; `playwright` and `uiautomator` also work |
 
-Every option is in the Command Line Interface (CLI) reference. See [cli.md](cli.md).
+Every option is in the CLI reference. See [cli.md](cli.md).
 
 ## Config skeleton
 

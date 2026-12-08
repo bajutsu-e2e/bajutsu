@@ -120,10 +120,14 @@ to follow it start to finish.
 - **Never assume prior reading.** Do not write as though the reader already read a linked document, an
   earlier roadmap item, or an earlier section of the same document. Give each piece the background it
   needs in place.
-- **Spell out an abbreviation or acronym on first use.** Write the full term, with the acronym in
-  parentheses right after — "role-based access control (RBAC)" — then the acronym alone for the rest
-  of the piece. This holds everywhere a term appears, in a roadmap item as much as in `docs/`.
-  Re-expand the acronym if a long document's later section could plausibly be read on its own.
+- **Spell out an unfamiliar abbreviation or acronym on first use.** Write the full term, with the
+  acronym in parentheses right after — "role-based access control (RBAC)" — then the acronym alone
+  for the rest of the piece. Use a well-known acronym bare: HTTP, API, GPS, and CLI need no
+  expansion for a developer reader. Well-known means a developer meets it daily outside this
+  project. Bajutsu's own jargon never qualifies. The list lives in `ignore_acronyms` of
+  [`.textlintrc.json`](../../../tools/textlint/.textlintrc.json). Add a term there instead of
+  expanding it when a typical reader knows it. Re-expand an unfamiliar acronym if a long
+  document's later section could plausibly be read on its own.
 - **Define a term where you introduce it, and let a cross-reference only send the reader further.**
   A link is a supplement for a reader who wants depth — for elaboration, the canonical wording of a
   cross-cutting rule, or the record — never a substitute for the context this document needs at
@@ -164,7 +168,7 @@ Reread again against paragraph structure: does every paragraph carry exactly one
 its first sentence, and does the argument move in one direction without restating its conclusion?
 
 Reread a third time against self-containment: could a reader who has not read anything else in the
-repository follow this piece start to finish, with every acronym expanded and every term defined
+repository follow this piece start to finish, with every unfamiliar acronym expanded and every term defined
 where it is first used?
 
 Reread a fourth time against anaphora: does every pronoun or demonstrative resolve to a single,
@@ -217,7 +221,8 @@ for the norms above, so clearing it does not mean the piece satisfies them.
   items.
 - **Clear a finding by revising the prose.** Never loosen
   [`.textlintrc.json`](../../../tools/textlint/.textlintrc.json), raise a threshold, or add a
-  disable comment to reach zero.
+  disable comment to reach zero. One exception: a well-known acronym belongs in `ignore_acronyms`
+  rather than in an expansion.
 - **Japanese prose keeps 敬体; list items take the plain style.** The prose rule sits in
   [`AGENTS.md`](../../../AGENTS.md) and covers every `*-ja.md`.
   Bulleted and numbered list items take the plain style instead, which is what
@@ -233,8 +238,10 @@ Practical lessons that save reruns:
   word, and keep table rows short.
 - **`alex` flags words such as "dirty", "failed", and "executed".** Reword them ("stale", "did not
   pass", "ran"). When the word is a key or a field name, rename the key if you own it.
-- **Expand an acronym on first use in each file**, in title case: "Large Language Model (LLM)". A
-  later section of a long file re-expands it only when it could be read alone.
+- **Expand an unfamiliar acronym on first use in each file**, in title case: "Model Context Protocol
+  (MCP)". Skip the expansion for a well-known acronym: it sits in `ignore_acronyms`, so write `API`
+  or `GPS` bare. A later section of a long file re-expands an acronym only when it could be read
+  alone.
 
 ### Running it
 

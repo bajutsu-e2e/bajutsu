@@ -6,11 +6,11 @@ A worker is a process that leases queued jobs from the control plane. It runs th
 
 - A running server. See [the server deployment](server.md) or [single-machine hosting](single-machine.md).
 - The server's operator token (`BAJUTSU_SERVE_TOKEN`).
-- A worker reaches the server's Uniform Resource Locator (URL) alone. It needs no database or object-store credentials: uploads use presigned URLs the server signs.
+- A worker reaches the server's URL alone. It needs no database or object-store credentials: uploads use presigned URLs the server signs.
 
 ## Add a Mac worker
 
-1. Install the project on the Mac with `make setup`. The Mac must stay logged in, because the Simulator needs a Graphical User Interface (GUI) login.
+1. Install the project on the Mac with `make setup`. The Mac must stay logged in, because the Simulator needs a GUI login.
 2. Set the server address and the token, then start the worker:
 
    ```sh
@@ -50,7 +50,7 @@ The `worker-web` service builds `worker-web.Dockerfile` and installs the `worker
 | `--machine-id`, `--server-state-dir` | none | Join the server machine's identity. Only for a worker on the server's own machine. |
 | `--once` | none | Run one job spec from a JSON file with no server and exit with its exit code. |
 
-The full list is in the Command Line Interface (CLI) docs: [the CLI reference](../../reference/generated/cli.md#bajutsu-worker). `--capabilities` and `BAJUTSU_WORKER_CAPABILITIES` still add tokens, but print a notice. Use `worker.yaml` instead.
+The full list is in the CLI docs: [the CLI reference](../../reference/generated/cli.md#bajutsu-worker). `--capabilities` and `BAJUTSU_WORKER_CAPABILITIES` still add tokens, but print a notice. Use `worker.yaml` instead.
 
 ## The worker.yaml file
 

@@ -10,7 +10,7 @@ One scenario.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `name` | string | yes |  |  |
+| `name` | string | ✅ |  |  |
 | `description` | string |  |  |  |
 | `from` | string |  |  |  |
 | `tags` | list of string |  |  |  |
@@ -23,7 +23,7 @@ One scenario.
 | `dataFile` | string |  |  |  |
 | `preconditions` | [Preconditions](#preconditions) |  |  |  |
 | `setup` | list of [Step](scenario-steps.md#step) |  |  |  |
-| `steps` | list of [Step](scenario-steps.md#step) | yes |  |  |
+| `steps` | list of [Step](scenario-steps.md#step) | ✅ |  |  |
 | `expect` | list of [Assertion](scenario-assertions.md#assertion) |  |  |  |
 | `cleanup` | list of [CleanupRule](#cleanuprule) |  |  |  |
 | `hooks` | [ScenarioHooks](#scenariohooks) |  |  |  |
@@ -38,7 +38,7 @@ A handler for an interstitial screen that can appear at an unpredictable point.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `condition` | [Assertion](scenario-assertions.md#assertion) | yes |  |  |
+| `condition` | [Assertion](scenario-assertions.md#assertion) | ✅ |  |  |
 | `steps` | list of [Step](scenario-steps.md#step) |  |  |  |
 | `target` | string |  |  |  |
 
@@ -48,8 +48,8 @@ An operating-system prompt the reactive guard answers, by name.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `systemAlert` | `"notifications"` or `"tracking"` or `"paste"` or `"savePassword"` or `"localNetwork"` | yes |  |  |
-| `choice` | `"grant"` or `"deny"` or `"leave"` | yes |  |  |
+| `systemAlert` | `"notifications"` or `"tracking"` or `"paste"` or `"savePassword"` or `"localNetwork"` | ✅ |  |  |
+| `choice` | `"grant"` or `"deny"` or `"leave"` | ✅ |  |  |
 | `pollInterval` | number |  |  |  |
 | `frozenScreenTimeout` | number |  |  |  |
 
@@ -59,7 +59,7 @@ Apple's TipKit popover: ``dismiss`` clears a blocking tip, ``leave`` keeps it.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `tipKit` | `"dismiss"` or `"leave"` | yes |  |  |
+| `tipKit` | `"dismiss"` or `"leave"` | ✅ |  |  |
 
 ## Preconditions
 
@@ -77,7 +77,7 @@ One `cleanup` entry: the teardown ``steps`` to run for one scenario outcome.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `on` | `"always"` or `"success"` or `"failure"` | yes |  |  |
+| `on` | `"always"` or `"success"` or `"failure"` | ✅ |  |  |
 | `steps` | list of [Step](scenario-steps.md#step) |  |  |  |
 | `when` | [HookWhen](scenario-steps.md#hookwhen) |  |  |  |
 
@@ -97,8 +97,8 @@ A `capturePolicy` rule — capture the artifacts in `capture` when its `on` trig
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `on` | [Trigger](#trigger) | yes |  |  |
-| `capture` | list of string | yes |  |  |
+| `on` | [Trigger](#trigger) | ✅ |  |  |
+| `capture` | list of string | ✅ |  |  |
 | `from` | string |  |  |  |
 
 ## Network
@@ -166,7 +166,7 @@ One entry of a `hooks.use` list: which component to apply, and how.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `hook` | string | yes |  |  |
+| `hook` | string | ✅ |  |  |
 | `with` | map of string to string |  |  |  |
 | `as` | string |  |  |  |
 | `when` | [HookWhen](scenario-steps.md#hookwhen) |  |  |  |
@@ -196,8 +196,8 @@ One user-defined masking rule: text matching `regex` is overwritten with `replac
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `name` | string | yes |  |  |
-| `regex` | string | yes |  |  |
+| `name` | string | ✅ |  |  |
+| `regex` | string | ✅ |  |  |
 | `replace` | string |  | `""` |  |
 
 ## PreconditionsLaunch
@@ -244,8 +244,8 @@ One cookie for Playwright's `add_cookies`; `domain` defaults to the host of `sub
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `name` | string | yes |  |  |
-| `value` | string | yes |  |  |
+| `name` | string | ✅ |  |  |
+| `value` | string | ✅ |  |  |
 | `domain` | string |  |  |  |
 | `path` | string |  | `"/"` |  |
 | `secure` | boolean |  | `false` |  |

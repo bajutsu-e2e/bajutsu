@@ -42,7 +42,7 @@ Type: map
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `sel` | [ElementSelector](#elementselector) | yes |  |  |
+| `sel` | [ElementSelector](#elementselector) | ✅ |  |  |
 | `equals` | string |  |  |  |
 | `contains` | string |  |  |  |
 | `matches` | string |  |  |  |
@@ -53,7 +53,7 @@ Type: map
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `sel` | [ElementSelector](#elementselector) | yes |  |  |
+| `sel` | [ElementSelector](#elementselector) | ✅ |  |  |
 | `equals` | integer |  |  |  |
 | `atLeast` | integer |  |  |  |
 | `atMost` | integer |  |  |  |
@@ -112,8 +112,8 @@ Validate a captured response body against a stored JSON Schema.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `request` | [RequestMatch](#requestmatch) | yes |  |  |
-| `schema` | string | yes |  |  |
+| `request` | [RequestMatch](#requestmatch) | ✅ |  |  |
+| `schema` | string | ✅ |  |  |
 
 ## VisualMatch
 
@@ -121,7 +121,7 @@ Visual regression assertion — compare a screenshot to a baseline image.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `baseline` | string | yes |  |  |
+| `baseline` | string | ✅ |  |  |
 | `element` | [Selector](#selector) |  |  |  |
 | `fullPage` | boolean |  | `false` |  |
 | `compare` | `"exact"` or `"pixelmatch"` |  |  |  |
@@ -145,7 +145,7 @@ Visual regression assertion — compare a screenshot to a baseline image.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `name` | string | yes |  |  |
+| `name` | string | ✅ |  |  |
 | `contains` | list of string |  |  |  |
 | `excludes` | list of string |  |  |  |
 | `matches` | string |  |  |  |
@@ -158,7 +158,7 @@ Checks over the list a `saveEvents` name holds; every check set must hold.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `from` | string | yes |  |  |
+| `from` | string | ✅ |  |  |
 | `include` | list of string |  |  |  |
 | `exclude` | list of string |  |  |  |
 | `order` | list of string |  |  |  |
@@ -172,8 +172,8 @@ Checks over the list a `saveEvents` name holds; every check set must hold.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `sel` | [ElementSelector](#elementselector) | yes |  |  |
-| `name` | string | yes |  |  |
+| `sel` | [ElementSelector](#elementselector) | ✅ |  |  |
+| `name` | string | ✅ |  |  |
 | `equals` | string |  |  |  |
 | `contains` | string |  |  |  |
 | `matches` | string |  |  |  |
@@ -185,7 +185,7 @@ Checks over the list a `saveEvents` name holds; every check set must hold.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `path` | string | yes |  |  |
+| `path` | string | ✅ |  |  |
 
 ## Selector
 
@@ -218,10 +218,10 @@ A rectangular region to ignore during visual comparison (e.g.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `x` | number | yes |  |  |
-| `y` | number | yes |  |  |
-| `w` | number | yes |  |  |
-| `h` | number | yes |  |  |
+| `x` | number | ✅ |  |  |
+| `y` | number | ✅ |  |  |
+| `w` | number | ✅ |  |  |
+| `h` | number | ✅ |  |  |
 
 ## SelectorRegion
 
@@ -229,7 +229,7 @@ An element to ignore during visual comparison, addressed by selector.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `selector` | [ElementSelector](#elementselector) | yes |  |  |
+| `selector` | [ElementSelector](#elementselector) | ✅ |  |  |
 
 ## VarJson
 
@@ -237,7 +237,7 @@ An element to ignore during visual comparison, addressed by selector.
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `path` | string | yes |  |  |
+| `path` | string | ✅ |  |  |
 | `equals` | string or integer or number or boolean |  |  |  |
 | `exists` | `true` |  |  |  |
 | `notExists` | `true` |  |  |  |
@@ -250,4 +250,4 @@ A reusable, parameterized sequence of steps.
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `params` | list of string |  |  |  |
-| `steps` | list of [Step](scenario-steps.md#step) | yes |  |  |
+| `steps` | list of [Step](scenario-steps.md#step) | ✅ |  |  |

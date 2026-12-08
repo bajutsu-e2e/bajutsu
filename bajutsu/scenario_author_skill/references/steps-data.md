@@ -132,7 +132,7 @@ Form: `generate: { random | datetime, into: { var } }`. A single generator. Keys
 | `random.string` | `length` (above 0), `charset`: `alnum` (default), `alpha`, `numeric`, `hex` | Random text. |
 | `random.int` | `min`, `max` | An integer in the inclusive range. |
 | `random.float` | `min`, `max`, `precision?` | A number in the range, rounded to `precision` places. |
-| `random.uuid` | `{}` | A version 4 `UUID`. |
+| `random.uuid` | `{}` | A version 4 UUID. |
 | `datetime` | `format?`, `offsetSeconds?`, `offsetMinutes?`, `offsetHours?`, `offsetDays?`, `timezone?` | The current time. |
 
 - `random` holds a single generator, and `min` must not exceed `max`.

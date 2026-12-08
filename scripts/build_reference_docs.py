@@ -105,7 +105,7 @@ def render_model(name: str, schema: Schema, pages: Mapping[str, str], page: str)
         cells = (
             f"`{key}`",
             render_type(field, pages, page).replace("|", "\\|"),
-            "yes" if key in required else "",
+            "✅" if key in required else "",
             render_default(field),
             summary(field.get("description")),
         )
@@ -257,7 +257,7 @@ def _render_command(path: str, command: Any) -> list[str]:
     if arguments:
         lines += ["| Argument | Type | Required |", "|---|---|---|"]
         for param in arguments:
-            required = "yes" if param.required else ""
+            required = "✅" if param.required else ""
             lines.append(f"| `{param.human_readable_name}` | {_type_cell(param)} | {required} |")
         lines.append("")
     if options:
@@ -338,7 +338,7 @@ def capability_files() -> dict[str, str]:
         "|---|" + "---|" * len(actuators),
     ]
     for token in _capability_tokens():
-        marks = ("yes" if token in declared[actuator] else "" for actuator in actuators)
+        marks = ("✅" if token in declared[actuator] else "❌" for actuator in actuators)
         lines.append(f"| `{token}` | " + " | ".join(marks) + " |")
 
     routes = typing.get_args(settings_support.Route)

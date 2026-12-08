@@ -48,7 +48,7 @@ block must omit `target`, since the block's own device runs it.
 
 Every bare-name target leases a device and launches before the first step. A device group's primary,
 and its `installs` members, launch before the first step. All targets tear down together after the
-last phase. A scenario with no `targets` uses the one target that the Command Line Interface (CLI) names.
+last phase. A scenario with no `targets` uses the one target that the CLI names.
 
 ## `setPrimaryTarget`
 

@@ -142,7 +142,7 @@ A driver talks to a screen alone. An `Environment` installs, launches, and tears
 ### playwright (web)
 
 - **Transport.** Playwright in process. The package loads on demand.
-- **Tree.** A Document Object Model (DOM) walk (`QUERY_JS` in `drivers/dom.py`) emits elements. `data-testid` is the id attribute. Clicks go to coordinates that the shared `resolve_unique` chose.
+- **Tree.** A DOM walk (`QUERY_JS` in `drivers/dom.py`) emits elements. `data-testid` is the id attribute. Clicks go to coordinates that the shared `resolve_unique` chose.
 - **Browsers.** `runsOn.browser.kind` is `chromium`, `chrome`, or `edge`. It can also be `firefox` or `webkit`. The list lives in `bajutsu/common/devices/browsers.py`.
 - **Extras.** Methods exclusive to web work here. They are `select_option`, `choose_files`, `read_attributes`, and `query_css`.
 

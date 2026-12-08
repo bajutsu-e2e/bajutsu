@@ -1,12 +1,12 @@
 # Android emulator
 
 This page lists the extra prerequisites and commands to run the showcase app on an Android
-emulator. The Android backend drives the device through adb. The steps build an Android Package Kit (APK). Then they run
+emulator. The Android backend drives the device through adb. The steps build an APK. Then they run
 scenarios against the attached emulator. The web path in the [quickstart](quickstart.md) needs none of this.
 
 ## Prerequisites
 
-- A Java Development Kit (JDK) 17 and the Android Software Development Kit (SDK). The repository
+- A JDK 17 and the Android SDK. The repository
   commits the Gradle wrapper, so you need no separate Gradle install.
 - `adb` on `PATH`, and a running emulator.
 - [uv](https://docs.astral.sh/uv/), as in the quickstart.

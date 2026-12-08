@@ -20,7 +20,7 @@ Source: `bajutsu/record/loop.py`, `bajutsu/record/capture.py`, `bajutsu/common/a
 | `goal` | The natural-language goal. |
 | `screen` | The current `list[Element]`. |
 | `history` | The `Step` list recorded so far. |
-| `screenshot` | Portable Network Graphics (PNG) bytes of the screen, or `None` on a text-only turn. |
+| `screenshot` | PNG bytes of the screen, or `None` on a text-only turn. |
 | `plan` | The goal's ordered steps. |
 | `vision_available` | False when the driver cannot take screenshots. |
 
@@ -109,9 +109,9 @@ All model calls go through `AiBackend.create_message` in `bajutsu/common/ai/base
 
 | Name | Backend |
 |---|---|
-| `api-key` | The direct Anthropic Application Programming Interface (API), through the shared Anthropic adapter. |
+| `api-key` | The direct Anthropic API, through the shared Anthropic adapter. |
 | `bedrock` | Anthropic models on Amazon Bedrock, through the same adapter. |
-| `ant` | The Anthropic Command Line Interface (CLI) as an authentication variant of the same adapter. |
+| `ant` | The Anthropic CLI as an authentication variant of the same adapter. |
 | `claude-code` | The `claude -p` CLI. Images pass as files. |
 | `none` | Fail-closed `DISABLED_PROVIDER`. Not selectable. |
 

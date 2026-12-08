@@ -187,4 +187,4 @@ scenarios:
       - exists: { id: stable.row.3, negate: true }
 ```
 
-`openUrl` hands an absolute Uniform Resource Locator (URL) to the OS, on iOS and Android. See [app and device steps](../reference/scenario/steps-app-device.md).
+`openUrl` hands an absolute URL to the OS, on iOS and Android. See [app and device steps](../reference/scenario/steps-app-device.md).

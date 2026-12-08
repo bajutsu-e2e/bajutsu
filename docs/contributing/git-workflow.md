@@ -50,7 +50,7 @@ Announce a change to one of these surfaces up front, so other sessions can wait 
 
 | Surface | Path |
 |---|---|
-| Driver Application Programming Interface (API) | `bajutsu/common/drivers/base/` |
+| Driver API | `bajutsu/common/drivers/base/` |
 | Scenario schema | `bajutsu/common/scenario/models/` |
 | Config shape | `bajutsu/common/config/` |
 
