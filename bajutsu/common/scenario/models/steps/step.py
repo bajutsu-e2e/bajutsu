@@ -202,7 +202,7 @@ class Step(_Model):
     )
     wait: Wait | None = Field(
         default=None,
-        description="Block until a selector appears or a condition holds, or fail at the timeout.",
+        description="Block until a selector appears or a condition holds, bounded by `timeout`; a timeout fails the step, except `until: settled`, which proceeds with the current screen.",
     )
     # A fixed pause, the one exception to condition-only waits: capped, with a mandatory reason, and
     # surfaced in the report and the determinism audit (`Sleep`).
@@ -240,7 +240,7 @@ class Step(_Model):
     )
     totp: Totp | None = Field(
         default=None,
-        description="Generate an RFC 6238 time-based one-time password into `${vars.*}`.",
+        description="Generate an RFC 6238 time-based one-time password into `${vars.*}`, or register a named generator a later `otp` step reads.",
     )
     otp: Otp | None = Field(
         default=None,
@@ -313,7 +313,7 @@ class Step(_Model):
     handle_system_alert: HandleSystemAlert | None = Field(
         default=None,
         alias="handleSystemAlert",
-        description="Answer an OS permission prompt by its name and a grant or deny choice.",
+        description="Tap a button on an OS permission prompt, named either by a label selector or by a covered prompt plus a `grant`/`deny` choice.",
     )
     web: Web | None = Field(
         default=None, description="Enter a native WebView and run the inner steps against its DOM."
