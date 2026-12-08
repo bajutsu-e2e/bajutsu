@@ -7,9 +7,9 @@
 |---|---|
 | 提案 | [BE-0538](BE-0538-step-latency-benchmark-ja.md) |
 | 提案者 | [@0x0c](https://github.com/0x0c) |
-| 状態 | **実装中** |
+| 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0538") |
-| 実装 PR | [#2729](https://github.com/bajutsu-e2e/bajutsu/pull/2729) (単位 1〜6)、[#2771](https://github.com/bajutsu-e2e/bajutsu/pull/2771) (単位 7〜8、単位 9 は一部) |
+| 実装 PR | [#2729](https://github.com/bajutsu-e2e/bajutsu/pull/2729) (単位 1〜6)、[#2771](https://github.com/bajutsu-e2e/bajutsu/pull/2771) (単位 7〜8、単位 9 は一部)、[#2832](https://github.com/bajutsu-e2e/bajutsu/pull/2832) (単位 9) |
 | トピック | コントリビューターワークフロー |
 | 関連 | [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard-ja.md), [BE-0407](../BE-0407-step-latency-driver-internal-tuning/BE-0407-step-latency-driver-internal-tuning-ja.md), [BE-0410](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor-ja.md), [BE-0415](../BE-0415-driver-call-trace-per-scenario/BE-0415-driver-call-trace-per-scenario-ja.md), [BE-0548](../BE-0548-android-on-device-key-text-entry/BE-0548-android-on-device-key-text-entry-ja.md) |
 <!-- /BE-METADATA -->
@@ -172,13 +172,49 @@ BE-0407 の作業単位 9 は、別のプロセスへの呼び出しを省こう
 - [x] 単位 6：固定ファイルを使うユニットテストと、`docs/cli.md` と `docs/ja/cli.md` の節
 - [x] 単位 7：表示領域の0.05、0.125、0.3、0.6での iOS の `POST /scroll` の所要時間
 - [x] 単位 8：iOS の `GET /elements` の所要時間を、3つの部分に分けて計測
-- [ ] 単位 9（任意）：ドラッグの速さと行き過ぎが始まる境目を、複数の端末か iOS のバージョンで計測
+- [x] 単位 9（任意）：ドラッグの速さと行き過ぎが始まる境目を、複数の端末か iOS のバージョンで計測
 - [x] `roadmap-id` ワークフローが `main` でこの項目の ID を割り当てたら、BE-0407、BE-0410、BE-0415 に相互の「関連」リンクを追記する
 
-ログ：
+ログは次のとおりです。
 
-- [#2729](https://github.com/bajutsu-e2e/bajutsu/pull/2729) — 単位 1〜6。`scripts/step_bench.py` と `make step-bench` を追加しました。ウォームアップと変種の交互実行を持つ繰り返しのループ、変種の事前検査、`manifest.json` と `driver_trace.json` からの収集、固定シードのブートストラップ信頼区間つきの中央値、計測条件を含む `bench.json` と `bench.md` です。固定ファイルを使うテストで収集と統計を検証し、`docs/cli.md` とそのミラーにコマンドの説明を加えました。単位 7〜9 は iOS の計測で、未着手のままです。
-- [#2771](https://github.com/bajutsu-e2e/bajutsu/pull/2771) — 単位 7、単位 8、相互リンクの追記、そして単位 9 の一部。単位 7：iPhone 17 Pro（iOS 26.5）での `POST /scroll` の中央値は、ステップの大きさ 0.05、0.125、0.3、0.6 の順に 0.86、1.16、2.30、3.58 秒でした（各30回、計120回すべて成功）。どの大きさでも、行き過ぎを戻す処理は動きませんでした。単位 8：59.0 ミリ秒の `GET /elements` のうち、`app.snapshot()` の中央値は 51.7 ミリ秒です。`safariViewService.state` の読み取りはほぼ 0 ミリ秒、`/zorder` の往復は 1.5 ミリ秒でした。単位 9 は未完了です。計測した1台では、行き過ぎが始まる速さがステップの大きさ 0.05、0.125、0.3 でそれぞれ毎秒 300、400、500 ポイントでした。0.6 のドラッグは Notices リストの端で止まるため判定できていません。2台目のシミュレータは、負荷平均が 131〜200 の間、起動のたびにタイムアウトしました。シナリオ、スクリプト、レポート、結果の表は `misc/` にあります。BE-0407、BE-0410、BE-0415 の「関連」に、この項目を追記しました。
+- [#2729](https://github.com/bajutsu-e2e/bajutsu/pull/2729)：単位 1〜6
+  - `scripts/step_bench.py` と `make step-bench` を追加した。
+  - ウォームアップと変種の交互実行を持つ繰り返しのループを実装した。
+  - 変種は事前に検査し、値は `manifest.json` と `driver_trace.json` から集める。
+  - 固定シードのブートストラップ信頼区間つきの中央値を出す。
+  - 計測条件を含む `bench.json` と `bench.md` を書き出す。
+  - 固定ファイルを使うテストで、収集と統計を検証した。
+  - `docs/cli.md` とそのミラーに、コマンドの説明を加えた。
+  - 単位 7〜9 は iOS の計測で、この時点では未着手だった。
+- [#2771](https://github.com/bajutsu-e2e/bajutsu/pull/2771)：単位 7、単位 8、相互リンクの追記、単位 9 の一部
+  - 単位 7 は、iPhone 17 Pro（iOS 26.5）で `POST /scroll` を計測した。
+
+    | ステップの大きさ | 0.05 | 0.125 | 0.3 | 0.6 |
+    |---|---|---|---|---|
+    | 中央値（秒） | 0.86 | 1.16 | 2.30 | 3.58 |
+
+  - 各30回、計120回すべて成功し、行き過ぎを戻す処理は動かなかった。
+  - 単位 8 では、`app.snapshot()` の中央値が 51.7 ミリ秒だった。
+  - `GET /elements` 全体は 59.0 ミリ秒である。
+  - `safariViewService.state` の読み取りはほぼ 0 ミリ秒だった。
+  - `/zorder` の往復は 1.5 ミリ秒だった。
+  - 単位 9 は、1台の計測にとどまり未完了だった。
+  - この1台では、0.05 のステップが毎秒 300 ポイントから行き過ぎた。
+  - 0.125 と 0.3 のステップは、毎秒 400 と 500 ポイントから行き過ぎた。
+  - 0.6 のドラッグは Notices リストの端で止まり、判定できなかった。
+  - 2台目のシミュレータは、負荷平均 131〜200 の間は起動できなかった。
+  - BE-0407、BE-0410、BE-0415 の「関連」に、この項目を追記した。
+- 2026-12-08：単位 9 の完了
+  - iPhone 16（iOS 18.6）と iPhone 17 Pro（iOS 26.5）のシミュレータで計測した。
+  - 画面には driver conformance のスクロール画面を使った。
+
+    | ステップの大きさ | 0.05 | 0.125 | 0.3 | 0.6 |
+    |---|---|---|---|---|
+    | iPhone 16 の境目（ポイント毎秒） | 300 | 400 | 500 | 600 |
+    | iPhone 17 Pro の境目（ポイント毎秒） | 300 | 400 | 500 | 500 |
+
+  - 出荷時の毎秒 200 ポイントは、どの境目よりも下である。
+  - 表と生のドラッグの記録は `misc/` にある。
 
 ## 参考
 
