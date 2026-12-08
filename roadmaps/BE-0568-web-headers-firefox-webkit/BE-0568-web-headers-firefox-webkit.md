@@ -7,7 +7,7 @@
 |---|---|
 | Proposal | [BE-0568](BE-0568-web-headers-firefox-webkit.md) |
 | Author | [@0x0c](https://github.com/0x0c) |
-| Status | **Approved** |
+| Status | **Implemented** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0568") |
 | Topic | Platform support |
 | Related | [BE-0076](../BE-0076-web-cross-browser-engines/BE-0076-web-cross-browser-engines.md), [BE-0130](../BE-0130-default-network-secret-redaction/BE-0130-default-network-secret-redaction.md), [BE-0529](../BE-0529-web-browser-context-auth-injection/BE-0529-web-browser-context-auth-injection.md), [BE-0565](../BE-0565-web-scoped-request-headers/BE-0565-web-scoped-request-headers.md) |
@@ -118,11 +118,34 @@ scenarios that need a header.
 > *Detailed design* (one box per unit of work); the log records what changed and when
 > (oldest first), linking the PRs.
 
-- [ ] Measure both candidates on Firefox and WebKit, and record the go/no-go result
-- [ ] Interception for each engine that passes, behind the existing `headers` group
-- [ ] Engine check that follows the measured list
-- [ ] Evidence on every supported engine
-- [ ] Tests, a real-backend scenario, and the docs in both languages
+- [x] Measure both candidates on Firefox and WebKit, and record the go/no-go result
+- [x] Interception for each engine that passes, behind the existing `headers` group
+- [x] Engine check that follows the measured list
+- [x] Evidence on every supported engine
+- [x] Tests, a real-backend scenario, and the docs in both languages
+
+Log:
+
+- PRLINK — unit 1: measured both candidates on Firefox 150 and WebKit 26.4 against two loopback
+  origins, over HTTP and over HTTPS, on the six properties.
+  - WebDriver BiDi passes all six on Firefox, and keeps the HTTPS certificate checks as they are. Two
+    constraints apply. Firefox answers `session.new` only while Playwright keeps delivering events.
+    A context that existed when the session subscribed loses Playwright's script world, so the
+    driver opens its scenario context after the session. Firefox allows one BiDi session, so no
+    other local process can take the connection over.
+  - WebKit has no BiDi: Playwright's WebKit fails to start with the flag.
+  - The local proxy passes all six on both engines over plain HTTP. Over HTTPS, neither engine
+    trusts a per-run certificate authority without a system-wide change, so the proxy needs the
+    context to ignore every certificate error. That is the no-go for WebKit.
+- PRLINK — units 2–5: added `BidiHeaderInjector` (`_bidi_headers.py`) with the interface of the
+  CDP one, so the driver picks one per engine. Firefox joined `HEADER_BROWSERS`. The engine check
+  now refuses WebKit alone, with the measured reason. The evidence path needed no change: the
+  driver reads `injected_header_names` from whichever injector it holds. Added unit tests with a
+  recorded connection, the Firefox runs of the `web`-marked test, a CI step for it, and the docs in
+  both languages. The `web` extra gained `websockets`.
+- WebKit stays unsupported. A scenario that needs the header there fails before launch. The
+  proxy form is the revival path, and it needs a decision on trusting the run's certificate
+  authority.
 
 ## References
 

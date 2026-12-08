@@ -685,10 +685,13 @@ name, ignoring case. The scenario's entry wins. A `scope` governs the headers wr
 level alone. A scenario thus cannot widen where an inherited header travels. The value
 `context: null` drops the whole block, Cookies included.
 
-The group works on `chromium`, `chrome`, and `edge`, because it uses the Chrome DevTools Protocol.
-A run on `firefox` or `webkit` fails before the browser starts and names the field and the browser.
-We measured the group on headless and headed Chromium and on an installed Chrome. We have not
-measured Edge yet.
+The group works on `chromium`, `chrome`, `edge`, and `firefox`. Chromium-based browsers use the Chrome
+DevTools Protocol. Firefox uses a WebDriver BiDi connection that the driver opens on a local debugging
+port ([BE-0568](../roadmaps/BE-0568-web-headers-firefox-webkit/BE-0568-web-headers-firefox-webkit.md)).
+A run on `webkit` fails before the browser starts and names the field and the browser. WebKit has no
+request interception that keeps the scope, and a local proxy there would need the browser to ignore
+certificate errors. We measured the group on headless and headed Chromium, on an installed Chrome,
+and on headless Firefox. We have not measured Edge yet.
 
 The run records each injected header name and its scope in `manifest.json`. The key is
 `requestHeaders`, and a value never appears. Each `network.json` exchange lists the added names under

@@ -29,6 +29,7 @@ from bajutsu.common.evidence import intervals
 from bajutsu.common.scenario.models.web_context import WebContext
 
 from . import _full_page
+from ._bidi_headers import BidiHeaderInjector, free_port
 from ._frame_scope import _FrameScope
 from ._functions import (
     _add_cookies,
@@ -237,7 +238,16 @@ class PlaywrightDriver:
         # The scoped request headers (BE-0565): a CDP handler on the browser, re-attached to every
         # browser this driver starts. None when the context carries no headers.
         groups = web_context.header_groups() if web_context is not None else []
-        self._headers = RequestHeaderInjector(groups, base_url) if groups else None
+        # Firefox has no CDP, so it takes a BiDi connection on a debugging port (BE-0568).
+        self._headers: RequestHeaderInjector | None
+        bidi_port: int | None = None
+        if not groups:
+            self._headers = None
+        elif browser == "firefox":
+            bidi_port = free_port()
+            self._headers = BidiHeaderInjector(groups, base_url, bidi_port)
+        else:
+            self._headers = RequestHeaderInjector(groups, base_url)
         # Kept so a wedged browser can be relaunched in place (BE-0077): the same starter + headless
         # mode build the replacement process. An explicit `starter` (the test seam) wins; otherwise
         # build one for the requested engine so relaunch() rebuilds the *same* engine (BE-0076) and
@@ -257,7 +267,9 @@ class PlaywrightDriver:
         self._starter = (
             starter
             if starter is not None
-            else _start_browser(browser, device_mode, viewport, device_scale_factor, web_context)
+            else _start_browser(
+                browser, device_mode, viewport, device_scale_factor, web_context, bidi_port
+            )
         )
         # When set, contexts are created with Playwright's record_video_dir so the whole scenario is
         # filmed (BE-0054); the `video` interval finalizes and collects it. None = no recording.
@@ -288,7 +300,7 @@ class PlaywrightDriver:
         self._page: _Page
         if page is None:  # not a test injection: start a real browser process
             self._pw, self._browser, self._context, page = self._starter(headless)
-            self._attach_headers()
+            page = self._attach_headers(page)
             # The starter's context has no recording; if a video dir is configured, swap it for a
             # recording context so the very first scenario is filmed too.
             if self._record_video_dir is not None and self._browser is not None:
@@ -299,10 +311,21 @@ class PlaywrightDriver:
                 self._video_true_start = time.monotonic()
         self._bind(page)
 
-    def _attach_headers(self) -> None:
-        """Connect the header handler to the browser just started, before its first page loads."""
-        if self._headers is not None and self._browser is not None:
-            self._headers.attach(self._browser)
+    def _attach_headers(self, page: _Page) -> _Page:
+        """Connect the header handler to the browser just started, before its first page loads.
+
+        Returns the page to bind: the starter's own, or a new one when the handler needs the
+        scenario's context opened after it (Firefox).
+        """
+        if self._headers is None or self._browser is None:
+            return page
+        self._headers.attach(self._browser, page)
+        if not self._headers.replaces_context:
+            return page
+        with contextlib.suppress(*_playwright_error_types()):
+            self._context.close()
+        self._context = self._new_context()
+        return cast(_Page, self._context.new_page())
 
     def _raise_header_failures(self) -> None:
         """Fail the scenario for a request the header handler could not send with its headers."""
@@ -613,7 +636,7 @@ class PlaywrightDriver:
                     closer()
         self._pw = self._browser = self._context = None
         self._pw, self._browser, self._context, page = self._starter(self._headless)
-        self._attach_headers()
+        page = self._attach_headers(page)
         self._bind(page)
 
     def close(self) -> None:

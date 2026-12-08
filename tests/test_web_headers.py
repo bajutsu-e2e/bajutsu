@@ -11,6 +11,7 @@ from bajutsu.common.backend_cli import simctl
 from bajutsu.common.config import Effective, load_config, resolve
 from bajutsu.common.config.preconditions import resolve_preconditions
 from bajutsu.common.drivers.playwright import PlaywrightDriver, _Started
+from bajutsu.common.drivers.playwright._bidi_headers import BidiHeaderInjector
 from bajutsu.common.drivers.playwright._request_headers import RequestHeaderInjector, _patterns
 from bajutsu.common.drivers.web_network import WebNetworkCollector
 from bajutsu.common.orchestrator.types.pumping_clock import PumpingClock
@@ -201,15 +202,14 @@ def test_the_merge_survives_the_default_domain_copy() -> None:
 # --- Engine check ---
 
 
-@pytest.mark.parametrize("browser", ["chromium", "chrome", "edge"])
-def test_a_chromium_engine_keeps_the_headers(browser: str) -> None:
+@pytest.mark.parametrize("browser", ["chromium", "chrome", "edge", "firefox"])
+def test_a_supported_engine_keeps_the_headers(browser: str) -> None:
     _check_header_browser(_ctx({"X-A": "1"}), browser)
 
 
-@pytest.mark.parametrize("browser", ["firefox", "webkit"])
-def test_firefox_and_webkit_fail_before_the_browser_starts(browser: str) -> None:
-    with pytest.raises(simctl.DeviceError, match=rf"subject\.context\.headers.*{browser}"):
-        _check_header_browser(_ctx({"X-A": "1"}), browser)
+def test_webkit_fails_before_the_browser_starts() -> None:
+    with pytest.raises(simctl.DeviceError, match=r"subject\.context\.headers.*webkit"):
+        _check_header_browser(_ctx({"X-A": "1"}), "webkit")
 
 
 def test_a_context_without_headers_runs_on_any_engine() -> None:
@@ -628,3 +628,95 @@ def test_a_header_that_reads_a_hook_output_is_masked_as_if_the_hook_set_mask() -
     values = hook_header_values([eff], [_scenario()], {"hooks.login.token": "s3cret"})
     assert values == ["s3cret"]
     assert hook_header_values([eff], [_scenario()], {}) == []
+
+
+# --- Firefox: WebDriver BiDi ---
+
+
+class _BidiInjector(BidiHeaderInjector):
+    """The BiDi handler with its connection replaced by a recorder."""
+
+    def __init__(self, groups: list[WebHeaders], fail: bool = False) -> None:
+        super().__init__(groups, URL, 9999)
+        self.calls: list[tuple[str, dict[str, Any]]] = []
+        self._fail = fail
+        self._ws = object()
+
+    def _call(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
+        self.calls.append((method, params))
+        if self._fail and method == "network.continueRequest":
+            raise RuntimeError("boom")
+        return {}
+
+
+def _blocked(url: str, headers: dict[str, str] | None = None) -> dict[str, Any]:
+    return {
+        "isBlocked": True,
+        "request": {
+            "request": "r1",
+            "url": url,
+            "method": "GET",
+            "headers": [
+                {"name": k, "value": {"type": "string", "value": v}}
+                for k, v in (headers or {}).items()
+            ],
+        },
+    }
+
+
+def test_bidi_patterns_name_each_scoped_origin_with_its_port() -> None:
+    inj = _BidiInjector([WebHeaders(values={"X-A": "1"}, scope=[OTHER])])
+    assert {(p["protocol"], p["hostname"], p["port"]) for p in inj._url_patterns()} == {
+        ("http", "127.0.0.1", "8787"),
+        ("https", "api.example.test", "443"),
+    }
+
+
+def test_bidi_scope_all_intercepts_every_request() -> None:
+    assert _BidiInjector([WebHeaders(values={"X-A": "1"}, scope="all")])._url_patterns() == []
+
+
+def test_bidi_adds_the_header_and_replaces_one_of_the_same_name() -> None:
+    inj = _BidiInjector([WebHeaders(values={"X-Variant": "mobile"})])
+    inj._on_blocked(_blocked(URL + "page", {"Accept": "text/html", "x-variant": "old"}))
+    [(method, params)] = inj.calls
+    assert method == "network.continueRequest"
+    assert {h["name"]: h["value"]["value"] for h in params["headers"]} == {
+        "Accept": "text/html",
+        "X-Variant": "mobile",
+    }
+    assert inj.injected_names("get", URL + "page") == ["X-Variant"]
+
+
+def test_bidi_continues_a_request_outside_the_scope_unchanged() -> None:
+    inj = _BidiInjector([WebHeaders(values={"X-Variant": "mobile"})])
+    inj._on_blocked(_blocked(OTHER + "/redirected", {"Accept": "*/*"}))
+    [(_, params)] = inj.calls
+    assert [h["name"] for h in params["headers"]] == ["Accept"]
+    assert inj.injected_names("GET", OTHER + "/redirected") == []
+
+
+def test_bidi_ignores_a_request_it_did_not_block() -> None:
+    inj = _BidiInjector([WebHeaders(values={"X-A": "1"})])
+    inj._on_blocked({**_blocked(URL), "isBlocked": False})
+    assert inj.calls == []
+
+
+def test_bidi_fails_a_request_it_could_not_give_its_header() -> None:
+    inj = _BidiInjector([WebHeaders(values={"X-A": "1"})], fail=True)
+    inj._on_blocked(_blocked(URL + "page"))
+    assert [m for m, _ in inj.calls] == ["network.continueRequest", "network.failRequest"]
+    assert inj.pop_failures() == [URL + "page"]
+
+
+def test_bidi_stays_quiet_when_the_browser_is_already_gone() -> None:
+    inj = _BidiInjector([WebHeaders(values={"X-A": "1"})], fail=True)
+    inj._ws = None
+    inj._on_blocked(_blocked(URL + "page"))
+    assert inj.pop_failures() == []
+
+
+def test_bidi_launch_arguments_open_the_remote_agent_on_its_port() -> None:
+    assert _BidiInjector([WebHeaders(values={"X-A": "1"})]).launch_args() == [
+        "--remote-debugging-port=9999"
+    ]

@@ -465,6 +465,7 @@ visual = [
 ]
 web = [
     { name = "playwright" },
+    { name = "websockets" },
 ]
 websocket = [
     { name = "websockets" },
@@ -532,6 +533,7 @@ requires-dist = [
     { name = "sqlalchemy", specifier = ">=2.0" },
     { name = "typer", specifier = ">=0.12" },
     { name = "uvicorn", specifier = ">=0.27" },
+    { name = "websockets", marker = "extra == 'web'", specifier = ">=13" },
     { name = "websockets", marker = "extra == 'websocket'", specifier = ">=13" },
 ]
 provides-extras = ["ai", "web", "websocket", "android", "visual", "mcp", "bedrock", "worker", "worker-web", "worker-ios", "server", "db", "oauth", "schema", "githubapp", "s3", "gcs", "cloud", "aws", "docs"]

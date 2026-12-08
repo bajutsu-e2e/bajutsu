@@ -1,4 +1,4 @@
-"""Scoped request headers against a real Chromium and two loopback origins (BE-0565).
+"""Scoped request headers against a real Chromium and Firefox and two loopback origins (BE-0565, BE-0568).
 
 The handler, the scope, the redirect hop, the idle wait, and a relaunch only mean something against
 a browser that really pauses requests, so the `web` marker keeps this out of `make check` and
@@ -73,9 +73,17 @@ def origins() -> Iterator[tuple[_Origin, _Origin]]:
     third.server.shutdown()
 
 
-def _driver(app: _Origin, **kwargs: Any) -> PlaywrightDriver:
+@pytest.fixture(params=["chromium", "firefox"])
+def engine(request: pytest.FixtureRequest) -> str:
+    """The engines that carry the headers: CDP on Chromium, WebDriver BiDi on Firefox (BE-0568)."""
+    return str(request.param)
+
+
+def _driver(app: _Origin, browser: str = "chromium", **kwargs: Any) -> PlaywrightDriver:
     headers = WebHeaders(values={"X-Variant": "mobile"}, **kwargs)
-    return PlaywrightDriver(app.url + "/echo", web_context=WebContext(headers=headers))
+    return PlaywrightDriver(
+        app.url + "/echo", browser=browser, web_context=WebContext(headers=headers)
+    )
 
 
 def _fetch(drv: PlaywrightDriver, url: str) -> str:
@@ -84,10 +92,10 @@ def _fetch(drv: PlaywrightDriver, url: str) -> str:
 
 
 def test_the_header_reaches_the_app_but_not_another_origin(
-    origins: tuple[_Origin, _Origin],
+    origins: tuple[_Origin, _Origin], engine: str
 ) -> None:
     app, third = origins
-    drv = _driver(app)
+    drv = _driver(app, engine)
     try:
         drv.navigate()
         assert _fetch(drv, app.url + "/echo?same") == "mobile"
@@ -99,10 +107,10 @@ def test_the_header_reaches_the_app_but_not_another_origin(
 
 
 def test_a_redirect_to_another_origin_carries_no_header(
-    origins: tuple[_Origin, _Origin],
+    origins: tuple[_Origin, _Origin], engine: str
 ) -> None:
     app, third = origins
-    drv = _driver(app)
+    drv = _driver(app, engine)
     try:
         drv.navigate()
         drv.goto(app.url + "/redir")
@@ -113,9 +121,9 @@ def test_a_redirect_to_another_origin_carries_no_header(
         drv.close()
 
 
-def test_a_listed_origin_gets_the_header(origins: tuple[_Origin, _Origin]) -> None:
+def test_a_listed_origin_gets_the_header(origins: tuple[_Origin, _Origin], engine: str) -> None:
     app, third = origins
-    drv = _driver(app, scope=[third.url])
+    drv = _driver(app, engine, scope=[third.url])
     try:
         drv.navigate()
         assert _fetch(drv, third.url + "/echo?listed") == "mobile"
@@ -123,9 +131,11 @@ def test_a_listed_origin_gets_the_header(origins: tuple[_Origin, _Origin]) -> No
         drv.close()
 
 
-def test_a_relaunched_browser_still_sends_the_header(origins: tuple[_Origin, _Origin]) -> None:
+def test_a_relaunched_browser_still_sends_the_header(
+    origins: tuple[_Origin, _Origin], engine: str
+) -> None:
     app, _ = origins
-    drv = _driver(app)
+    drv = _driver(app, engine)
     try:
         drv.relaunch()
         drv.navigate()

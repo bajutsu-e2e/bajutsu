@@ -499,7 +499,7 @@ subject:
 
 シナリオは `preconditions.subject.context` に同じグループを書けます。`values` は大文字小文字を区別せず、名前ごとに統合し、シナリオのエントリが優先されます。`scope` は、同じ階層で書いたヘッダーにだけ効きます。そのため、シナリオが継承したヘッダーの届く先を広げることはできません。`context: null` は、Cookie も含めてブロック全体を捨てます。
 
-このグループは、Chrome DevTools Protocol を使うので、`chromium`、`chrome`、`edge` で動きます。`firefox` と `webkit` の run は、ブラウザを起動する前に、フィールドとブラウザの名前を示して失敗します。計測済みなのは、ヘッドレスとヘッド付きの Chromium、およびインストール済みの Chrome です。Edge はまだ計測していません。
+このグループは `chromium`、`chrome`、`edge`、`firefox` で動きます。Chromium 系のブラウザは Chrome DevTools Protocol を使います。Firefox は、ドライバがローカルのデバッグポートに開く WebDriver BiDi 接続を使います（BE-0568）。`webkit` の run は、ブラウザを起動する前に、フィールドとブラウザの名前を示して失敗します。WebKit には、スコープを守れるリクエスト介入の手段がありません。ローカルプロキシで代用するには、ブラウザに証明書エラーを無視させる必要があります。計測済みなのは、ヘッドレスとヘッド付きの Chromium、インストール済みの Chrome、ヘッドレスの Firefox です。Edge はまだ計測していません。
 
 run は、足したヘッダーの名前とスコープを、値を除いて `manifest.json` の `requestHeaders` に記録します。`network.json` の各 exchange には、足した名前を `injectedHeaders` に並べ、値はマスクして載せます。名前は run のマスク対象ヘッダーにも加わります。`${hooks.*}` の出力を読む値は、コマンドエントリに `mask: true` を付けたときと同じようにマスクします。
 
