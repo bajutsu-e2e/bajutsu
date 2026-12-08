@@ -4,7 +4,7 @@ An assertion is one machine-checkable condition. This page covers every kind, wh
 
 Source: `bajutsu/common/scenario/models/assertions/`, `bajutsu/common/assertions/`
 
-Field tables are generated: [assertion models](../generated/scenario-assertions.md). Pass or fail comes only from assertions, never from an AI call. See [concepts](../concepts.md).
+Field tables are generated: [assertion models](../generated/scenario-assertions.md). Pass or fail comes only from assertions, never from an AI call. See [concepts](../../concepts.md).
 
 ## Form
 

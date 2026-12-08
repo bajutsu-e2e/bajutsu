@@ -53,10 +53,10 @@ Defaults are the value when the key is omitted. "none" means the key is unset.
 | `expect` | `[]` | Assertions evaluated after `steps`. | [assertions](assertions.md) |
 | `cleanup` | `[]` | Teardown rules keyed to the scenario outcome. | [phases](phases.md) |
 | `hooks` | none | External commands that run around this scenario. | [phases](phases.md) |
-| `capturePolicy` | `[]` | Rules that capture extra evidence when a trigger fires. | [evidence](../guides/evidence.md) |
+| `capturePolicy` | `[]` | Rules that capture extra evidence when a trigger fires. | [evidence](../../guides/evidence.md) |
 | `network` | none | Per-scenario network settings, currently `filter.domains`. | [network](network.md) |
 | `mocks` | `[]` | Network stubs for the whole scenario. | [network](network.md) |
-| `redact` | none | Element `labels`, `headers`, and JSON `fields` to scrub from evidence. | [evidence](../guides/evidence.md) |
+| `redact` | none | Element `labels`, `headers`, and JSON `fields` to scrub from evidence. | [evidence](../../guides/evidence.md) |
 
 `redact.patterns` is refused in a scenario. Declare it in the config under `evidence.redact.patterns`.
 

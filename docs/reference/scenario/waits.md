@@ -4,7 +4,7 @@ The `wait` step blocks on a condition: an element, the network, or a settled scr
 
 Source: `bajutsu/common/orchestrator/waits/`, `bajutsu/common/scenario/models/assertions/wait.py`
 
-Field tables are generated: [Wait](../generated/scenario-steps.md#wait) and [Sleep](../generated/scenario-steps.md#sleep). Rationale for condition waits is in [concepts](../concepts.md).
+Field tables are generated: [Wait](../generated/scenario-steps.md#wait) and [Sleep](../generated/scenario-steps.md#sleep). Rationale for condition waits is in [concepts](../../concepts.md).
 
 ## `wait`
 
