@@ -58,7 +58,13 @@ instead. `make lint-docs` enforces every rule marked **(gate)**.
 
 ## Before you finish
 
-Run `make lint-docs`. For prose mechanics, apply the
-[`english-document-writing`](../.apm/skills/english-document-writing/SKILL.md) skill. Its textlint
-run is advisory on a documentation page: fix sentence-length, comma-count, and wordiness findings
-in prose, and keep a standard technical term that a word-list rule flags.
+1. Run `make lint-docs`.
+2. Run `make lint-prose` on every page you wrote or edited. It must print nothing. Never stop at
+   "fewer findings than before", and clear the findings a file already carried.
+3. Clear a finding by rewriting the prose. Never loosen
+   [`tools/textlint/.textlintrc.json`](../tools/textlint/.textlintrc.json), raise a threshold, or add
+   a disable comment.
+4. Apply the [`english-document-writing`](../.apm/skills/english-document-writing/SKILL.md) skill
+   for the mechanics textlint cannot see. Inline code and fenced blocks are exempt from textlint, so
+   put identifiers, keys, and literal values there, and never an ordinary word to dodge a rule.
+5. Rerun steps 1 and 2 after the last edit.

@@ -33,6 +33,12 @@ NON_SITE_NAMES = frozenset({"AGENTS.md", "README.md"})
 # Page types that must name the code they describe.
 SOURCE_REQUIRED_DIRS = (Path("docs/reference"), Path("docs/internals"))
 
+# Markdown elsewhere in the repository (demos, skills, folder notes) must still link to real files.
+# Roadmap items are checked by scripts/lint_roadmap.py; the rest are vendored or scratch trees.
+LINK_ONLY_SKIP_DIRS = frozenset(
+    {"roadmaps", "docs", "node_modules", ".venv", ".git", "tmp", "site", "worktrees", "__pycache__"}
+)
+
 _ROADMAP_ID_RE = re.compile(r"\bBE-\d{4}\b")
 _HISTORY_RE = re.compile(
     r"\b(previously|formerly|no longer|used to be|originally|historically"
@@ -134,7 +140,8 @@ def check_links(root: Path, path: Path, text: str) -> list[Finding]:
     """Every relative link points at an existing file."""
     findings: list[Finding] = []
     for number, line in prose_lines(text):
-        for match in _LINK_RE.finditer(line):
+        # A link written inside a code span is an example of syntax, not a link.
+        for match in _LINK_RE.finditer(_INLINE_CODE_RE.sub("", line)):
             target = match.group(1).split("#", 1)[0]
             if not target or re.match(r"[a-z][a-z0-9+.-]*:", target):
                 continue
@@ -176,6 +183,16 @@ def site_pages(root: Path) -> list[Path]:
     )
 
 
+def other_documents(root: Path) -> list[Path]:
+    """Every Markdown file outside ``docs/`` and ``roadmaps/`` that is not a vendored tree."""
+    return sorted(
+        p
+        for p in root.rglob("*.md")
+        if not LINK_ONLY_SKIP_DIRS.intersection(p.relative_to(root).parts[:-1])
+        and p.relative_to(root).as_posix() not in ROOT_DOCUMENTS
+    )
+
+
 def lint(root: Path) -> list[Finding]:
     """Check the documents under one repository root and return every finding."""
     findings: list[Finding] = []
@@ -208,6 +225,9 @@ def lint(root: Path) -> list[Finding]:
         findings += check_history(document, text)
         findings += check_paths(root, document, text)
         findings += check_links(root, document, text)
+
+    for document in other_documents(root):
+        findings += check_links(root, document, document.read_text(encoding="utf-8"))
 
     return findings
 

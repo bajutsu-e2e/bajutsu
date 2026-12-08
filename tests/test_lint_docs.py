@@ -128,3 +128,20 @@ def test_main_prints_findings_and_exits_non_zero(tmp_path: Path, capsys) -> None
 def test_the_built_dashboard_page_is_not_checked(tmp_path: Path) -> None:
     root = _repo(tmp_path, {"index.md": _PAGE, "api/roadmap.md": "BE-0123 was renamed\n"})
     assert ld.lint(root) == []
+
+
+def test_a_dead_link_in_other_markdown_is_reported(tmp_path: Path) -> None:
+    root = _repo(tmp_path, {"index.md": _PAGE})
+    note = root / "demos" / "tour" / "README.md"
+    note.parent.mkdir(parents=True)
+    note.write_text("[gone](../missing.py) [ok](../tour)\n", encoding="utf-8")
+    skipped = root / "node_modules" / "pkg" / "README.md"
+    skipped.parent.mkdir(parents=True)
+    skipped.write_text("[gone](missing.md)\n", encoding="utf-8")
+    messages = _messages(root)
+    assert messages == ["link target does not exist: ../missing.py"]
+
+
+def test_link_syntax_inside_a_code_span_is_not_a_link(tmp_path: Path) -> None:
+    page = _PAGE + "\nWrite `[text](../missing.md)` to link.\n"
+    assert ld.lint(_repo(tmp_path, {"index.md": page})) == []

@@ -1,6 +1,6 @@
 .PHONY: step-bench setup hooks git-guard-install install deps deps-check serve worktree preflight test lint lint-docstrings lint-imports format format-check typecheck typecheck-tests \
         lock-check lint-tools lint-sh lint-actions lint-js lint-roadmap lint-pr lint-secrets skills lint-skills \
-        lint-docs docs-reference \
+        lint-docs lint-prose docs-reference \
         lint-coverage-floors coverage-floors lint-maestro-compat maestro-compat \
         check new-roadmap-item \
         roadmap-status ja-register-check roadmap-dashboard docs docs-serve docs-diagrams runner-bundle runner-source runner-archive-ios runner-archive-android
@@ -272,6 +272,21 @@ lint-docs:
 	uv run python scripts/build_reference_docs.py --check
 	uv run python scripts/lint_docs.py
 
+# Run textlint over every hand-written documentation page, README.md and CONTRIBUTING.md. The bar is
+# zero findings (docs/AGENTS.md). The generated reference pages are machine-written and skipped.
+# Installs the pinned textlint runtime on first use; skips only when node is absent.
+lint-prose:
+	@if ! command -v npm >/dev/null 2>&1; then \
+		echo "lint-prose: node not installed — skipping"; exit 0; \
+	fi; \
+	if [ ! -d tools/textlint/node_modules/.bin ]; then \
+		npm --prefix tools/textlint ci --ignore-scripts --no-audit --no-fund >/dev/null || exit 1; \
+	fi; \
+	files=$$(find docs -name '*.md' -not -path 'docs/reference/generated/*' -not -path 'docs/api/*' \
+		-not -name AGENTS.md -not -name README.md | sort); \
+	npx --prefix tools/textlint textlint --config tools/textlint/.textlintrc.json \
+		$$files README.md CONTRIBUTING.md
+
 # Regenerate docs/reference/generated/ from the scenario and config models, the CLI commands, and
 # the drivers' declared capabilities. Run it after changing any of those; `lint-docs` fails on drift.
 docs-reference:
@@ -406,7 +421,7 @@ coverage-floors: test
 # predicts "green in CI". The uv-native checks run identically everywhere; actionlint and gitleaks
 # are the exceptions — CI installs each one, and locally `make lint-tools` does. Both steps fail
 # when the tool is absent (see lint-actions / lint-secrets above).
-check: hooks lint-tools format-check lint lint-docstrings lint-imports lint-sh lint-actions lint-js lint-roadmap lint-skills lint-docs lint-maestro-compat lint-secrets lock-check typecheck test lint-coverage-floors
+check: hooks lint-tools format-check lint lint-docstrings lint-imports lint-sh lint-actions lint-js lint-roadmap lint-skills lint-docs lint-prose lint-maestro-compat lint-secrets lock-check typecheck test lint-coverage-floors
 
 # Generated API reference (BE-0065). Deliberately NOT in `check`: like on-device E2E, the
 # reference build is a separate, heavier path (it pulls the `docs` extra) and must not slow the
