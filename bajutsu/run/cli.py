@@ -3795,7 +3795,8 @@ def run_body(
     ] = None,
     backend: str = typer.Option(
         "",
-        help="comma list of platforms (ios/android/web/fake) or actuators (idb); first available wins",
+        help="a check against the target's platform: the platform, its actuator name, or fake; "
+        "one value, not a list",
     ),
     worker_config: Annotated[
         Path | None,
