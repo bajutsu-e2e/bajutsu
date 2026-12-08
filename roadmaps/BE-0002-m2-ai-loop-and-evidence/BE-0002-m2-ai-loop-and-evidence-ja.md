@@ -15,7 +15,7 @@
 
 ## はじめに
 
-マイルストーン 2（M2）では、[Tier 1](../../docs/ja/glossary.md#2-つの層) の AI オーサリングループ（`record`）と、[証跡](../../docs/ja/glossary.md#証跡-capturepolicy-trace-triage)サブシステムを提供します。サブシステムは 3 つで構成します。`capturePolicy` ルール、`video` と `deviceLog` のインターバル取得、レポータ（JUnit と HTML）です。
+マイルストーン 2（M2）では、[Tier 1](../../docs/reference/glossary.md) の AI オーサリングループ（`record`）と、[証跡](../../docs/reference/glossary.md)サブシステムを提供します。サブシステムは 3 つで構成します。`capturePolicy` ルール、`video` と `deviceLog` のインターバル取得、レポータ（JUnit と HTML）です。
 
 ## 動機
 
@@ -41,4 +41,4 @@ M2 は、次の 3 つを中心に構築しています。
 
 ## 参考
 
-[recording.md](../../docs/ja/recording.md)、[evidence.md](../../docs/ja/evidence.md)、[reporting.md](../../docs/ja/reporting.md)、`bajutsu/record.py`
+[recording.md](../../docs/guides/ai-authoring.md)、[evidence.md](../../docs/guides/evidence.md)、[reporting.md](../../docs/reference/outputs.md)、`bajutsu/record.py`

@@ -90,8 +90,8 @@ request.
   `make skills` then syncs the deployed `.claude/skills/claude-review/SKILL.md` copy.
 - [`CLAUDE.md`](../../AGENTS.md) drops the bullet "a wording-only review finding arrives as a
   companion PR".
-- [`docs/ai-development.md`](../../docs/ai-development.md) and its
-  [`docs/ja/ai-development.md`](../../docs/ja/ai-development.md) mirror drop the section "The
+- [`docs/ai-development.md`](../../docs/contributing/README.md) and its
+  [`docs/ja/ai-development.md`](../../docs/contributing/README.md) mirror drop the section "The
   companion PR for wording-only findings (BE-0343)". A short paragraph replaces it, next to the
   description of the advisory reviewer. The paragraph says that a wording-only finding is fixed like
   any other, with a normal push to the same pull request.

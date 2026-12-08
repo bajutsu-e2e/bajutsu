@@ -872,7 +872,7 @@ class PlaywrightDriver:
         `elementFromPoint` returns `null` there regardless of occlusion (`query()`'s frames are
         viewport-relative, BE-0326, so a below-the-fold `el` is resolvable with a point past
         `window.innerHeight`), and treating that `null` as "covered" would make `tap` implicitly
-        scroll a below-the-fold target into view — exactly the behavior `docs/drivers.md` documents
+        scroll a below-the-fold target into view — exactly the behavior `docs/internals/drivers.md` documents
         as adb-only. So an off-viewport point is reported as hit here, leaving that case to the
         explicit `scroll` action rather than this occlusion check.
         """

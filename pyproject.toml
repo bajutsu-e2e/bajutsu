@@ -2,7 +2,7 @@
 name = "bajutsu"
 version = "0.0.0"
 description = "自然言語駆動の E2E テストツール"
-readme = "DESIGN.md"
+readme = "README.md"
 requires-python = ">=3.13"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
@@ -103,8 +103,8 @@ cloud = ["bajutsu[s3,gcs]"]
 # unit-tested against an in-memory fake).
 aws = ["boto3>=1.34"]
 # The public website + docs portal and the generated API reference (BE-0093, BE-0065): MkDocs +
-# mkdocs-material render the landing page and the bilingual `docs/` tree; mkdocstrings renders the
-# Python surface from its docstrings + typed signatures; mkdocs-static-i18n drives the EN/JA switch.
+# mkdocs-material render the landing page and the `docs/` tree; mkdocstrings renders the
+# Python surface from its docstrings + typed signatures.
 # `make docs` only — a separate, heavier path kept out of the deterministic `make check` gate, like
 # on-device E2E. mkdocstrings reads signatures statically (via griffe), so it never imports the
 # lazy/optional backends. The `imaging` extra (Cairo/Pillow) backs Material's social cards, which are
@@ -113,7 +113,6 @@ aws = ["boto3>=1.34"]
 docs = [
     "mkdocs-material[imaging]>=9.5",
     "mkdocstrings[python]>=0.26",
-    "mkdocs-static-i18n>=1.2",
 ]
 
 [dependency-groups]
@@ -364,7 +363,7 @@ ignore_missing_imports = true
 # (part of `make check`) fails when a deterministic-core module imports the periphery, keeping the
 # verdict/evidence path free of the serve, AI and codegen stacks. Static analysis on the import
 # graph — no model, nothing on the run/CI verdict path (prime directives #1 and #3 as a contract).
-# The three layers, and where a new module belongs, are documented in docs/architecture.md.
+# The three layers, and where a new module belongs, are documented in docs/internals/architecture.md.
 [tool.importlinter]
 root_package = "bajutsu"
 # Needed so a `forbidden` contract can name external packages (BE-0129 forbids the db/oauth extras

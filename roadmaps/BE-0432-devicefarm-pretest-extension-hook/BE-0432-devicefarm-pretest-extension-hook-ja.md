@@ -17,7 +17,7 @@
 ## はじめに
 
 `render_test_spec`は、Device Farmカスタム環境テストスペックをレンダリングします。レンダリングされた
-スペックは、予約済みデバイス上で一連の[シナリオ](../../docs/ja/glossary.md#シナリオのオーサリング)を実行します。
+スペックは、予約済みデバイス上で一連の[シナリオ](../../docs/reference/glossary.md)を実行します。
 この関数は[BE-0235](../BE-0235-aws-device-farm-submitter/BE-0235-aws-device-farm-submitter-ja.md)が導入し、
 現在は`bajutsu/common/cloud/devicefarm/_functions.py`にあります。`bajutsu.common.cloud.devicefarm`が
 再エクスポートしています。

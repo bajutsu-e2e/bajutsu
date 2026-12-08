@@ -19,7 +19,7 @@ Bajutsu's Tier-1 AI paths (`record`, `triage`, `--dismiss-alerts`, and `crawl`) 
 
 The `anthropic` SDK already ships an `AnthropicBedrock` client. Its `.messages.create()` surface is identical to the default `Anthropic` client, so the prompt code at the call sites does not change. The work needs a small **provider seam** (one client factory plus config) and **per-provider model IDs**. Anthropic stays the default.
 
-This item is the first concrete realization of the "provider is pluggable" guarantee in [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md), scoped to one provider. It stays on the Tier-1 side. `run` and the CI gate call no model and are unaffected ([DESIGN §2 / §3.1](../../DESIGN.md)).
+This item is the first concrete realization of the "provider is pluggable" guarantee in [BE-0047](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md), scoped to one provider. It stays on the Tier-1 side. `run` and the CI gate call no model and are unaffected ([DESIGN §2 / §3.1](../../docs/concepts.md)).
 
 ## Motivation
 
@@ -52,7 +52,7 @@ Both clients expose the same `.messages.create()`. Bedrock supports prompt cachi
 
 ### Config — app-agnostic provider selection
 
-We add an AI-provider block under `defaults` and `apps.<name>` in `bajutsu/config.py`. It resolves `defaults < app` like the rest of the config ([DESIGN §8](../../DESIGN.md)). The block holds three things:
+We add an AI-provider block under `defaults` and `apps.<name>` in `bajutsu/config.py`. It resolves `defaults < app` like the rest of the config ([DESIGN §8](../../docs/concepts.md)). The block holds three things:
 
 - a provider selector, `anthropic` (default) or `bedrock`;
 - for `bedrock`, `aws_region` (falling back to `AWS_REGION`) and optional credential and endpoint knobs;
@@ -60,7 +60,7 @@ We add an AI-provider block under `defaults` and `apps.<name>` in `bajutsu/confi
 
 Anthropic stays the default, so existing users see no change. The block also matches the app-agnostic principle: per-provider differences live in config, and the tool, drivers, and runner stay unchanged. It formalizes the config that BE-0047 calls for ("endpoint, model, key source explicit and swappable") for one provider.
 
-> **Naming:** call this axis the **AI provider**, never "backend". In Bajutsu, `backend:` already means the UI *actuator* (idb, a future XCUITest, or Web — [DESIGN §5 / §8](../../DESIGN.md), [BE-0042](../BE-0042-platform-backend-registry/BE-0042-platform-backend-registry.md)). The LLM provider is an orthogonal axis. Overloading `backend` would conflate device actuation with model routing.
+> **Naming:** call this axis the **AI provider**, never "backend". In Bajutsu, `backend:` already means the UI *actuator* (idb, a future XCUITest, or Web — [DESIGN §5 / §8](../../docs/concepts.md), [BE-0042](../BE-0042-platform-backend-registry/BE-0042-platform-backend-registry.md)). The LLM provider is an orthogonal axis. Overloading `backend` would conflate device actuation with model routing.
 
 ### Model IDs become provider-scoped
 
@@ -101,7 +101,7 @@ Implementation time must confirm two points against the target region's enabled 
 
 ### doctor (optional)
 
-`doctor` could gain a deterministic check of two things. First, the configured provider's credentials resolve: AWS credentials are present and the region is set, or `ANTHROPIC_API_KEY` is set for the Anthropic provider. Second, the configured model ID is well-formed for the provider. The check would mirror the existing executability gate ([DESIGN §7.2](../../DESIGN.md)). Whether to include it in this item is **TBD**.
+`doctor` could gain a deterministic check of two things. First, the configured provider's credentials resolve: AWS credentials are present and the region is set, or `ANTHROPIC_API_KEY` is set for the Anthropic provider. Second, the configured model ID is well-formed for the provider. The check would mirror the existing executability gate ([DESIGN §7.2](../../docs/concepts.md)). Whether to include it in this item is **TBD**.
 
 ## Alternatives considered
 
@@ -116,4 +116,4 @@ Implementation time must confirm two points against the target region's enabled 
 
 ## References
 
-`bajutsu/agents.py`, `bajutsu/claude_agent.py`, `bajutsu/alerts.py`, `bajutsu/claude_triage.py`, `bajutsu/crawl_guide.py`, `bajutsu/crawl_tabs.py`, `bajutsu/config.py`, `bajutsu/usage.py`, `bajutsu/claude_code_agent.py`, [DESIGN §2 / §3.1 / §5 / §8](../../DESIGN.md), [BE-0047 — AI data sovereignty](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md), [BE-0042 — Platform-aware backend registry](../BE-0042-platform-backend-registry/BE-0042-platform-backend-registry.md), and the Anthropic docs "Claude on Amazon Bedrock" (`AnthropicBedrock`, `anthropic.`-prefixed model IDs).
+`bajutsu/agents.py`, `bajutsu/claude_agent.py`, `bajutsu/alerts.py`, `bajutsu/claude_triage.py`, `bajutsu/crawl_guide.py`, `bajutsu/crawl_tabs.py`, `bajutsu/config.py`, `bajutsu/usage.py`, `bajutsu/claude_code_agent.py`, [DESIGN §2 / §3.1 / §5 / §8](../../docs/concepts.md), [BE-0047 — AI data sovereignty](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty.md), [BE-0042 — Platform-aware backend registry](../BE-0042-platform-backend-registry/BE-0042-platform-backend-registry.md), and the Anthropic docs "Claude on Amazon Bedrock" (`AnthropicBedrock`, `anthropic.`-prefixed model IDs).

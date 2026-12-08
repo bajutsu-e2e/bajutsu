@@ -17,7 +17,7 @@
 
 この項目は、**Playwright（Python）** を基盤とする Web（ブラウザ）プラットフォーム向けの driver を追加します。driver はヘッドレスでクロスブラウザに動きます。`getByTestId` と `getByRole` で要素を選択し、座標を使わずに**意味的にクリック**します。
 
-driver を追加すると、[actuator](../../docs/ja/glossary.md#driver-backend-actuator-platform)、環境マネージャ、id 規約の新しい三つ組が加わります。決定的コアは 1 バイトも変わりません。
+driver を追加すると、[actuator](../../docs/reference/glossary.md)、環境マネージャ、id 規約の新しい三つ組が加わります。決定的コアは 1 バイトも変わりません。
 
 これは**最優先のプラットフォーム項目**です。Web を最初のプラットフォームとして推奨する理由は 3 つあります。
 
@@ -31,7 +31,7 @@ driver を追加すると、[actuator](../../docs/ja/glossary.md#driver-backend-
 
 Web は、**抽象がプラットフォーム中立であることを最小のコストで証明できる場所**です。次の 2 つの理由が同時に成り立つプラットフォームは、他にありません。
 
-1. **macOS とデバイスエミュレータのどちらも不要です。** `BrowserContext` がそのまま「デバイス」なので、バックエンドは Linux 上で動きます。動いた日から、現行の `make check` と CI ゲート（[ci](../../docs/ja/ci.md)）の*内側*に収まります。したがって、最初の本物の 2 つ目のプラットフォームは、最大の摩擦要因である Mac やエミュレータの用意を避けられます。
+1. **macOS とデバイスエミュレータのどちらも不要です。** `BrowserContext` がそのまま「デバイス」なので、バックエンドは Linux 上で動きます。動いた日から、現行の `make check` と CI ゲート（[ci](../../docs/contributing/gate-and-ci.md)）の*内側*に収まります。したがって、最初の本物の 2 つ目のプラットフォームは、最大の摩擦要因である Mac やエミュレータの用意を避けられます。
 2. **能力モデルの大きい端を行使します**。
    Playwright は `semanticTap`、ネイティブ `conditionWait`（自動待機）、エミュレートの `multiTouch` を提供します。
    ネイティブ `network` も提供します。ネイティブ `network` は、リクエストのスタブ化**と**観測を 1 つの API で扱えます。Playwright を相手に作ると、`capabilities()` の上限が上がります。あわせて、無改造の能力モデルが、小さい端の座標バックエンドから大きい端の意味的な端まで及ぶことも実証できます。
@@ -83,7 +83,7 @@ idb と Android は小さい端に位置し、座標 actuation とモックネ�
 
 Web は**推奨される第 1 段階**のプラットフォームです。最初の本物の 2 つ目のプラットフォームとして、Android より先に着手します。
 
-理由は決定的です。Web は、**macOS とデバイスエミュレータのどちらも不要**な唯一のプラットフォームです。そのため、*既存の* Linux `make check` と CI ゲート（[ci](../../docs/ja/ci.md)）に、動いた日から収まります。ネイティブ network、video、意味的操作が、`capabilities()` の**大きい端**を行使します。Web は、摩擦が最小で、到達範囲が最大で、コアがプラットフォーム中立であることを最小のコストで証明できます。
+理由は決定的です。Web は、**macOS とデバイスエミュレータのどちらも不要**な唯一のプラットフォームです。そのため、*既存の* Linux `make check` と CI ゲート（[ci](../../docs/contributing/gate-and-ci.md)）に、動いた日から収まります。ネイティブ network、video、意味的操作が、`capabilities()` の**大きい端**を行使します。Web は、摩擦が最小で、到達範囲が最大で、コアがプラットフォーム中立であることを最小のコストで証明できます。
 
 Android（[BE-0007](../BE-0007-android-backend/BE-0007-android-backend-ja.md)）は第 2 段階で続きます。すでに一般化されたコアの上で、小さい端の座標経路を確認します。
 
@@ -100,7 +100,7 @@ Android（[BE-0007](../BE-0007-android-backend/BE-0007-android-backend-ja.md)）
 
 ## 参考
 
-[DESIGN](../../DESIGN.md)、`bajutsu/drivers/`、`bajutsu/backends.py`、
-[drivers.md](../../docs/ja/drivers.md)、[ci.md](../../docs/ja/ci.md)、[concepts.md](../../docs/ja/concepts.md)、
+[DESIGN](../../docs/concepts.md)、`bajutsu/drivers/`、`bajutsu/backends.py`、
+[drivers.md](../../docs/internals/drivers.md)、[ci.md](../../docs/contributing/gate-and-ci.md)、[concepts.md](../../docs/concepts.md)、
 [BE-0007 — Android backend](../BE-0007-android-backend/BE-0007-android-backend-ja.md)、
 [BE-0008 — Flutter support](../BE-0008-flutter-support/BE-0008-flutter-support-ja.md)

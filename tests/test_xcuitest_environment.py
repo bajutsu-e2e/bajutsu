@@ -1211,7 +1211,7 @@ def test_start_respawns_cold_before_the_app_launch_cycle_crash(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     # BE-0287: the resident runner crashes after a handful of app.launch() cycles
-    # (docs/architecture.md). The BE-0291 warm probe only detects an *already*-crashed runner, so the
+    # (docs/internals/architecture.md). The BE-0291 warm probe only detects an *already*-crashed runner, so the
     # crash still lands mid-scenario. Bounding the reuse count respawns the runner cold *before* the
     # crash threshold: after `_MAX_WARM_REUSES` warm reuses (the runner stays healthy throughout), the
     # next lease spawns a fresh runner rather than tipping the live one over.
@@ -3732,7 +3732,7 @@ def test_a_runner_that_lingers_past_its_ended_test_run_is_captured_too(
     # The dominant CI shape, and the one a process check alone cannot see: XCTest ends the run and
     # `xcodebuild` lives on, so `poll()` keeps answering None while `_runner_alive` has already
     # declared the crash off the capture's own marker. Capturing only the exited case would miss
-    # exactly the failure `docs/ci.md` opens by describing.
+    # exactly the failure `docs/contributing/gate-and-ci.md` opens by describing.
     env, _reports = _crashed_runner(monkeypatch, tmp_path)
     assert env._runner_proc is not None and env._runner_log is not None
     env._runner_proc.alive = True  # type: ignore[attr-defined]  # the leader outlives its test run

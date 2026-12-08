@@ -32,12 +32,12 @@ anything seeded from a saved map, so parallel workers for the continuation come 
 
 [BE-0038](../BE-0038-autonomous-crawl-exploration/BE-0038-autonomous-crawl-exploration.md) shipped
 crawl resume for exactly one case: a **pruned global control**
-([`Pruned`](../../bajutsu/crawl.py)), meaning a tab or nav skipped because another screen already
+([`Pruned`](../../bajutsu/crawl)), meaning a tab or nav skipped because another screen already
 claimed it. `bajutsu crawl --resume-src <fp> --resume-key <key> --out <existing run>` replays to
 that screen and explores the one skipped operation
-([`bajutsu/cli/commands/crawl.py`](../../bajutsu/cli/commands/crawl.py)). The Web UI's crawl graph
+(`bajutsu/cli/commands/crawl.py`). The Web UI's crawl graph
 shows every pruned op struck through, and tapping one fires the same request
-([`bajutsu/templates/serve.js`](../../bajutsu/templates/serve.js), `resumePruned`).
+(`bajutsu/templates/serve.js`, `resumePruned`).
 
 Two real gaps remain once you try to use this after the fact.
 
@@ -49,7 +49,7 @@ the Crawl tab, load a run that finished five minutes or five days ago from
 tap fails with "no active run to resume".
 
 The Replay tab already solves the analogous problem for scenario runs, with a run picker fed by
-`history` ([`serve.js`](../../bajutsu/templates/serve.js), `loadHistory`). The Crawl tab has no
+`history` (`serve.js`, `loadHistory`). The Crawl tab has no
 equivalent for reopening a past screen map.
 
 **2. A crawl that stops on a budget cannot keep exploring.** On any app past toy size, `stop_reason`
@@ -89,12 +89,12 @@ steps:
    existing backtrack path already does for a live crawl.
 2. Call `driver.query()`.
 3. Compute the deterministic candidates with `candidate_actions(elements)`
-   ([`bajutsu/crawl.py`](../../bajutsu/crawl.py)).
+   ([`bajutsu/crawl.py`](../../bajutsu/crawl)).
 4. Keep the candidates whose `.describe()` matches an entry still listed in `plan[fp]`.
 
 The kept set is exactly what the original crawl had not yet tried when it stopped. Screen identity
 and candidate ordering are pure functions of the element tree
-([`crawl.py`](../../bajutsu/crawl.py) module docstring). Re-deriving them on resume reproduces the
+([`crawl.py`](../../bajutsu/crawl) module docstring). Re-deriving them on resume reproduces the
 candidates the first run would have tried next, with no risk of drifting from what `plan` promised.
 
 ### Engine: a full-frontier continuation mode
@@ -131,7 +131,7 @@ continuation the single-branch resume never supported.
 
 - **Reopen a past run into the Crawl tab.** Add a run picker to the Crawl panel, mirroring the
   Replay tab's `history`-fed picker (`loadHistory` in
-  [`serve.js`](../../bajutsu/templates/serve.js)). Choosing a run loads its `screenmap.json` via
+  `serve.js`). Choosing a run loads its `screenmap.json` via
   the existing `loadGraph(runId)` and sets `crawlRunId = runId`. The pruned-branch "tap to resume"
   affordance then works on any past run, not just the tab that produced it.
 - **A "continue exploring" control.** Next to the pruned-branch rows in the plan tree, add a
@@ -178,12 +178,12 @@ continuation the single-branch resume never supported.
 Log:
 
 - Implemented the full-frontier continuation end to end: engine reconstruction + continuation path
-  and parallel-continuation support in [`crawl.py`](../../bajutsu/crawl.py); the `--continue` flag
+  and parallel-continuation support in [`crawl.py`](../../bajutsu/crawl); the `--continue` flag
   (mutually exclusive with `--resume-src`/`--resume-key`) in
-  [`cli/commands/crawl.py`](../../bajutsu/cli/commands/crawl.py); the `continue` branch through
+  `cli/commands/crawl.py`; the `continue` branch through
   [`dispatch.py`](../../bajutsu/serve/operations/dispatch.py) / `crawl_command`; and a Web UI
   "continue exploring" control plus pruned-branch resume that consciously leave BE-0180's read-only
-  history view ([`serve.js`](../../bajutsu/templates/serve.js)). Reconciles with
+  history view (`serve.js`). Reconciles with
   [BE-0180](../BE-0180-crawl-history-viewer/BE-0180-crawl-history-viewer.md), which had already
   added the Crawl-tab run picker (deliberately read-only), so gap #1 became an explicit un-lock
   rather than arming the picker on selection.
@@ -195,12 +195,12 @@ Log:
 
 ## References
 
-- [`bajutsu/crawl.py`](../../bajutsu/crawl.py) — `ScreenMap` (`paths`, `plan`, `pruned`),
+- [`bajutsu/crawl.py`](../../bajutsu/crawl) — `ScreenMap` (`paths`, `plan`, `pruned`),
   `candidate_actions`, `_Coordinator.select_next_work`, `crawl()`.
-- [`bajutsu/cli/commands/crawl.py`](../../bajutsu/cli/commands/crawl.py) — the existing
+- `bajutsu/cli/commands/crawl.py` — the existing
   `--resume-src`/`--resume-key` single-branch resume this proposal extends.
 - [`bajutsu/serve/operations/dispatch.py`](../../bajutsu/serve/operations/dispatch.py),
-  [`bajutsu/templates/serve.js`](../../bajutsu/templates/serve.js) — `start_crawl`,
+  `bajutsu/templates/serve.js` — `start_crawl`,
   `resumePruned`, `loadHistory` (the run-picker precedent from the Replay tab).
 - [BE-0038 — Autonomous crawl exploration](../BE-0038-autonomous-crawl-exploration/BE-0038-autonomous-crawl-exploration.md)
   — introduced pruned-branch resume, which this item generalizes.

@@ -118,4 +118,4 @@ iOS のジョブは、シナリオと 1 対 1 ではなく、機能と次元で�
 - [BE-0069](../BE-0069-executable-contributor-guardrails/BE-0069-executable-contributor-guardrails-ja.md)：本項目が高速化する、コントリビューターワークフローのガードレールです。
 - [`scripts/e2e_changes.py`](../../scripts/e2e_changes.py)：本項目が拡張するフィルタです。
 - [CLAUDE.md](../../AGENTS.md)：CI と並行作業の取り決めです。
-- [docs/ai-development.md](../../docs/ai-development.md)：本項目が待ち時間を減らす、コントリビューターワークフローです。
+- [docs/ai-development.md](../../docs/contributing/README.md)：本項目が待ち時間を減らす、コントリビューターワークフローです。

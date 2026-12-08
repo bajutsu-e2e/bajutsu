@@ -114,7 +114,7 @@ All four kanji-range rules are pinned in `package.json` but left disabled (`fals
 bulleted or numbered list in a document to use plain (である) style. It fails the moment even one
 list item ends in です/ます. The writing norms now match that rule.
 `japanese-document-writing` and `AGENTS.md` keep prose in 敬体 (ですます).
-That covers roadmap items and `docs/ja/` pages.
+That covers roadmap items.
 Both assign bulleted and numbered list items to the plain style.
 A plain list item is the documented norm, not register mixing.
 Zero findings is the bar for every file a change writes or edits.
@@ -130,15 +130,18 @@ See `document-writing`'s "Mandatory textlint verification after drafting" sectio
   `Australian Broadcasting Commission`). A lowercase gloss such as
   `MECE (mutually exclusive, collectively exhaustive)` therefore still fires. `ignore_acronyms` in
   `.textlintrc.json` lists three kinds of entries:
-  - `MECE`: BE roadmap items' own jargon, defined once in `docs/ai-development.md` and reused without
+  - `MECE`: BE roadmap items' own jargon, defined once in `docs/contributing/writing.md` and reused without
     re-expansion everywhere else.
   - `XXXX`: the literal `BE-XXXX` placeholder every unallocated roadmap item carries. It is not an
     acronym, so no expansion could ever satisfy the rule.
-  - `HTML` / `HTTP` / `JSON` / `UTC` / `XML` / `YAML`: well-known acronyms. The rule can't
-    match their usual expansion. Take `Coordinated Universal Time (UTC)` as one case. Its words
-    do not spell the letters in order. Clearing the finding would mean bending the prose (issue
-    #2572). To pass, `HTML` and `HTTP` need the split spelling `Hyper Text`. `YAML` needs its
-    retired name, `Yet Another Markup Language`.
+  - Well-known acronyms that a developer reader knows without a gloss: web and data formats
+    (`HTML`, `HTTP`, `HTTPS`, `JSON`, `XML`, `YAML`, `CSV`, `PNG`, `ASCII`, `UUID`), protocols and
+    web terms (`API`, `URL`, `URI`, `CSS`, `DOM`, `TLS`, `SSE`, `CSRF`, `JWT`, `OIDC`, `REST`, `RPC`,
+    `SSH`, `TCP`, `DNS`, `IP`), and tooling and hardware (`CLI`, `SDK`, `CI`, `SQL`, `SHA`, `UTC`,
+    `EOF`, `OS`, `GPS`, `GUI`, `USB`, `CPU`, `RAM`, `IDE`, `JDK`, `APK`, `AWS`, `USD`). The rule
+    can't match some usual expansions anyway, such as `Coordinated Universal Time (UTC)`, whose
+    words do not spell the letters in order. Add a term here when a typical developer knows it.
+    Never add Bajutsu's own jargon or a niche protocol: expand those on first use.
 - `abbr-within-parentheses` — abbreviation-in-parentheses form
 - `alex` — gender-, race-, or religion-insensitive phrasing
 - `ukraine` — Ukrainian place and person names spelled the Russian way

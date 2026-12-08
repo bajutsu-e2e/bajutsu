@@ -1,7 +1,5 @@
 # Bajutsu demos
 
-**English** · [日本語](README.ja.md)
-
 The demos here are runnable. The `make -C demos` set below drives a real iOS Simulator, and a separate
 web demo drives a browser on Linux. Each demo tells the same core story at a different depth:
 **a scenario is the deterministic hub, and a run decides pass/fail with machine assertions only,

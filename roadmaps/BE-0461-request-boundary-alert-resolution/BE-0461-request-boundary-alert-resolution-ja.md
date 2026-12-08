@@ -15,7 +15,7 @@
 
 ## はじめに
 
-Bajutsu の反応型システムアラートガードは、[シナリオ](../../docs/ja/glossary.md#シナリオのオーサリング)
+Bajutsu の反応型システムアラートガードは、[シナリオ](../../docs/reference/glossary.md)
 を止めるプロンプトを片付けます。対象は、通知の許可要求と、iOS の「パスワードを保存」シートです。
 現在、そのプロンプトを見張っているのは Python のオーケストレータで、デバイスの外から見張っています。
 待機のたびに、一定の間隔で SpringBoard（iOS のシステムシェル）へ問い合わせます。さらに 50 ms ごとに
@@ -79,7 +79,7 @@ runner のメインスレッドは 1 本で、この制約も問い合わせの�
 
 作業は順に進めます。まず測り、次に runner 側を作り、そのあとで Python 側を作ります。旧来の経路は実機
 での検証のあとで削除し、文書の更新もそれと同じ変更で行います。runner の変更はすべて、XCUITest の
-[backend](../../docs/ja/glossary.md#driver-backend-actuator-platform) が通知する capability トークンの
+[backend](../../docs/reference/glossary.md) が通知する capability トークンの
 内側に置きます。adb と Playwright の backend は今のゲートを使い続けるので、基本原則 3 は保たれます。
 
 ### Unit 1：作る前に測る（関門）
@@ -453,7 +453,7 @@ Save Password のシートのようなアプリ側のアラートは、ステッ
 - この規則は、`screenChanged` を含むガード付きのすべての待機に及ぶので、画面の凍結による停止も働き
   続けます。
 
-[証跡](../../docs/ja/glossary.md#証跡-capturepolicy-trace-triage)のスクリーンショットとツリーの
+[証跡](../../docs/reference/glossary.md)のスクリーンショットとツリーの
 ダンプはフラグを立てないので、証跡には実際の画面が写ります。ガードを切ったシナリオは `Driver.query` を
 呼び続けるので、片付ける読み取りを送りません。
 

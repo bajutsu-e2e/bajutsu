@@ -125,7 +125,7 @@ The units below are mutually exclusive and collectively exhaustive.
 
 - [`BajutsuKit/README.md`](../../BajutsuKit/README.md) — the in-app package this channel extends, and
   the Safety guidance whose second option this item removes.
-- [`docs/evidence.md`](../../docs/evidence.md) — the evidence kinds a run captures, and where the
+- [`docs/evidence.md`](../../docs/guides/evidence.md) — the evidence kinds a run captures, and where the
   touch visualization is documented once the `visualize-touches-in-app` item lands.
 - [BE-0291 — Reuse the XCUITest runner across scenarios to amortize cold startup](../BE-0291-xcuitest-runner-reuse-across-scenarios/BE-0291-xcuitest-runner-reuse-across-scenarios.md)
   — the relaunch behaviour that gives per-scenario granularity at no cost, which bounds what this item

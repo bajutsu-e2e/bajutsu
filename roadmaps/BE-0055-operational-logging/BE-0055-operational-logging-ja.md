@@ -21,11 +21,11 @@
 
 契約の対象は、ツール**自身**の診断の軌跡です。すでに存在する 3 つのログ面とは、意図的に切り分けます。
 
-- **証跡。** **テスト対象**の軌跡（`deviceLog`、`appTrace`、network、actionLog）です。evidence サブシステムが取得し、機密をスクラブします（[evidence.md](../../docs/ja/evidence.md)）。本提案の対象ではありません。
+- **証跡。** **テスト対象**の軌跡（`deviceLog`、`appTrace`、network、actionLog）です。evidence サブシステムが取得し、機密をスクラブします（[evidence.md](../../docs/guides/evidence.md)）。本提案の対象ではありません。
 - **run 出力。** `--progress` の scenario と step のストリームです。serve の LogBus がライブで配信し、保存します（BE-0015）。本提案の対象ではありません。
 - **監査ログ。** 誰が何をしたかを、`audit_log` テーブルに記録します（BE-0015）。隣接しますが別物で、その閲覧手段は別の関心事です。
 
-設計は、prime directive（[CLAUDE.md](../../AGENTS.md)、[DESIGN.md](../../DESIGN.md)）に従います。決定的な `run` / CI ゲートは、軽量に保ちます。stdlib のみで、静かで、人間が読める形です。**機密は、ログ行に絶対に出しません。**
+設計は、prime directive（[CLAUDE.md](../../AGENTS.md)、[DESIGN.md](../../docs/concepts.md)）に従います。決定的な `run` / CI ゲートは、軽量に保ちます。stdlib のみで、静かで、人間が読める形です。**機密は、ログ行に絶対に出しません。**
 
 ## 動機
 
@@ -51,11 +51,11 @@
 - **新規 `bajutsu/serve/oplog.py`** が、契約一式を持ちます。stdlib の `logging` を隠さないように、この名前にします。`configure(format, level)` が、ルートのフォーマッタと、redact と相関のフィルタを据えます。`contextvars`、event 名のレジストリ、JSON フォーマッタも、このモジュールに置きます。`serve` が起動時に呼びます。CLI と `run` の経路は import しないので、ゲートは stdlib のみで静かなままです。
 - **HTTP surface は 2 つ、フィルタは 1 枚。** フィルタは**ルートロガー**に座るので、2 つのサーバを両方覆います。1 つは、hosted の FastAPI アプリ（[`serve/server/app.py`](../../bajutsu/serve/server/app.py)）です。リクエスト境界に `@app.middleware("http")` がすでにあり、`request_id` を採番して contextvar に bind する自然な場所です。もう 1 つは、ローカルの stdlib サーバ（[`serve/handler.py`](../../bajutsu/serve/handler.py) の `do_GET` と `do_POST`）です。JSON は serve モードで有効にし、ローカル CLI は text のままです。
 - **worker の境界。** [`serve/server/worker_job.py`](../../bajutsu/serve/server/worker_job.py) の `execute_job_spec(spec, …)` が、ジョブの id を bind する場所です。job spec は **`job_id`、`org`、`actor`** を運びます。`worker_job.py` が組み立てます。**`run_id` は、worker が run を始めるときに採番**します。spec には含まれないので、worker がそこで bind します。これは下の不変条件を訂正するものです。したがって、プロセスをまたぐ相関は、両側にすでにある**共有 id の値**で行います。context オブジェクトは伝播しません。
-- **redaction の再利用。** フィルタは、既存の `Redactor`（[`redaction.py`](../../bajutsu/redaction.py) の `redact_text`）を値マスクに使います。新しいキーベースのマスクを足します。
+- **redaction の再利用。** フィルタは、既存の `Redactor`（[`redaction.py`](../../bajutsu/common/evidence/redaction.py) の `redact_text`）を値マスクに使います。新しいキーベースのマスクを足します。
 
 ### 契約（機械でチェックできる不変条件）
 
-運用ログは、タイムスタンプと順序が変わるので**非決定的**です。証跡（[DESIGN §2](../../DESIGN.md)）と違って、バイト一致は求めません。代わりに、**スキーマと不変条件の束**を定めます。それぞれをゲートのテストで検証します。
+運用ログは、タイムスタンプと順序が変わるので**非決定的**です。証跡（[DESIGN §2](../../docs/concepts.md)）と違って、バイト一致は求めません。代わりに、**スキーマと不変条件の束**を定めます。それぞれをゲートのテストで検証します。
 
 1. **機密ゼロ（redaction）。** redact するフィルタまたはフォーマッタを、**ルートロガー**に 1 枚かませます。サードパーティのものを含む**すべての record** がスクラブされるので、正しさを各呼び出し側のふるまいに依存させません。マスクは 2 系統です。
    - **値ベース。** 既知の機密値をマスクします。解決済みの `${secrets.X}`、`BAJUTSU_SERVE_TOKEN`、OAuth の session id と client secret、`ANTHROPIC_API_KEY` です。既存の仕組み（`redaction.py`）を再利用します。
@@ -111,9 +111,9 @@
 
 ## 参考
 
-- [DESIGN.md](../../DESIGN.md) §2：決定性優先と機密マスク。
+- [DESIGN.md](../../docs/concepts.md) §2：決定性優先と機密マスク。
 - [BE-0015 — Web UI の公開ホスティング](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md)：ホスト型トポロジと、本項目が実体化する「構造化 JSON ログ」の可観測性の行。
 - [BE-0032 — Secret 変数](../BE-0032-secret-variables/BE-0032-secret-variables-ja.md)：本項目と共有する機密マスクの仕組み。
 - [BE-0047 — AI データ主権](../BE-0047-ai-data-sovereignty/BE-0047-ai-data-sovereignty-ja.md)：本項目が運用ログへ広げる「redact された経路」の思想。
 - [BE-0011 — ローカル Web UI（`bajutsu serve`）](../BE-0011-local-web-ui-serve/BE-0011-local-web-ui-serve-ja.md)と [BE-0051 — serve のハードニング](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting-ja.md)：本ログが計装する serve。
-- [evidence.md](../../docs/ja/evidence.md)：本項目が意図的に切り分ける証跡サブシステム。
+- [evidence.md](../../docs/guides/evidence.md)：本項目が意図的に切り分ける証跡サブシステム。

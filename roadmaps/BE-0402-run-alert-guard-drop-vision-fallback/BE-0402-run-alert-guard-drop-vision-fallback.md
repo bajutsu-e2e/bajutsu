@@ -361,15 +361,15 @@ leaving an implementer to reach for the nearer precedent.
 
 ## References
 
-- [`bajutsu/agents/alerts.py`](../../bajutsu/agents/alerts.py) — the vision locator, unchanged by
+- [`bajutsu/agents/alerts.py`](../../bajutsu/common/agents/alerts) — the vision locator, unchanged by
   this proposal.
-- [`bajutsu/orchestrator/types.py`](../../bajutsu/orchestrator/types.py) — `AlertGuardConfig`,
+- [`bajutsu/orchestrator/types.py`](../../bajutsu/common/orchestrator/types) — `AlertGuardConfig`,
   `NativeAlertState`, `pick_alert_label`, `match_alert_rule`.
-- [`bajutsu/orchestrator/waits.py`](../../bajutsu/orchestrator/waits.py) — `_AlertGuardGate`, `_wait`.
-- [`bajutsu/cli/commands/run.py`](../../bajutsu/cli/commands/run.py) — `_alert_guard_factory`,
+- [`bajutsu/orchestrator/waits.py`](../../bajutsu/common/orchestrator/waits) — `_AlertGuardGate`, `_wait`.
+- `bajutsu/cli/commands/run.py` — `_alert_guard_factory`,
   `_vision_instruction`.
 - [`bajutsu/cli/_shared.py`](../../bajutsu/cli/_shared.py) — `_build_alert_locator`,
   `_build_alert_guard` (unchanged; still serve `record` / `crawl`).
-- [`bajutsu/scenario/models/scenario.py`](../../bajutsu/scenario/models/scenario.py) —
+- [`bajutsu/scenario/models/scenario.py`](../../bajutsu/common/scenario/models/scenario) —
   `SystemAlertHandling`.
-- [`bajutsu/capabilities.py`](../../bajutsu/capabilities.py) — the Claude-boundary classification.
+- `bajutsu/capabilities.py` — the Claude-boundary classification.

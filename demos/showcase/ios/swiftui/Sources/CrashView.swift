@@ -23,7 +23,7 @@ struct CrashView: View {
             // The scenario taps this, then takes one more step against the now-dead app. It has to:
             // a crash caused by a scenario's *last* step is never probed, because the reactive check
             // only asks a driver once a step has already failed, and the tap itself is delivered
-            // before the app dies (docs/evidence.md, "App-crash evidence").
+            // before the app dies (docs/guides/evidence.md, "App-crash evidence").
             Button("Crash now") {
                 fatalError("SHOWCASE_CRASH: deliberate crash for the BE-0424 app-crash fixture")
             }

@@ -15,7 +15,7 @@
 
 ## はじめに
 
-このリポジトリでは、多数のセッションとコントリビュータが同時に作業しています（[ai-development.md](../../docs/ja/ai-development.md) を参照）。
+このリポジトリでは、多数のセッションとコントリビュータが同時に作業しています（[ai-development.md](../../docs/contributing/README.md) を参照）。
 プルリクエストは、作業が意味的に重なる頻度よりも、はるかに頻繁にコンフリクトします。
 
 本項目は、*マージコンフリクトを設計上の欠陥*として扱うことを提案します。
@@ -118,7 +118,7 @@ BE ID の採番レースは、すでに解決済みです。
 
 ## 参考
 
-- [ai-development.md](../../docs/ja/ai-development.md) — 並行作業ガイド（worktree、rebase、レーン分け）
+- [ai-development.md](../../docs/contributing/README.md) — 並行作業ガイド（worktree、rebase、レーン分け）
 - [`scripts/allocate_roadmap_ids.py`](../../scripts/allocate_roadmap_ids.py) — 本提案が一般化する
   既存の ID レース対策
 - [CLAUDE.md](../../AGENTS.md) — 「Working in parallel without breaking each other」

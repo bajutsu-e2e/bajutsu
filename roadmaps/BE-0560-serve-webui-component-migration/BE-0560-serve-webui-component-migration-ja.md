@@ -122,4 +122,4 @@
 - [BE-0263](../BE-0263-serve-author-tiling-layout/BE-0263-serve-author-tiling-layout-ja.md)：コンポーネントとCSSの層が動作を維持すべきタイリングレイアウトである。
 - [BE-0072](../BE-0072-responsive-web-ui/BE-0072-responsive-web-ui-ja.md)：移行が保存するレスポンシブレイアウトである。
 - [BE-0247](../BE-0247-serve-frontend-es-modules/BE-0247-serve-frontend-es-modules-ja.md)：単位4と単位6がモジュール構造を完成させる、素のES Modulesへの移行である。
-- [`docs/web-ui.md`](../../docs/ja/web-ui.md)：Webインタフェースの現在の画面である。
+- [`docs/web-ui.md`](../../docs/guides/web-ui.md)：Webインタフェースの現在の画面である。
