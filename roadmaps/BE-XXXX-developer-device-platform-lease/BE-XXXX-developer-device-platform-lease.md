@@ -102,9 +102,10 @@ The command releases the device on each of these exit paths:
 - an error of its own
 
 When a step before the answer breaks, the command writes its reason to standard error. It then exits
-non-zero, and Bajutsu treats the borrow as declined. An unsuccessful extension after the answer ends the
-lease. Bajutsu then reports that the lease ended before the run released it. Output that the command cannot parse counts as an error too. A guessed
-serial would drive the wrong device.
+non-zero, and Bajutsu treats the borrow as declined. The lease ends on an unsuccessful extension
+after the answer. Bajutsu then reports that the lease ended before the run gave the device back.
+Output that the command cannot parse counts as an error too. A guessed serial would drive the wrong
+device.
 
 A process that the system stops by force cannot release anything. The command keeps the end time of
 the reservation close to the present. It extends the reservation again and again while it runs. An
@@ -134,11 +135,16 @@ The budget grows with the number of devices that the job requires. The new value
 - 90 seconds
 - the `acquireTimeout` of the broker, times the number of required devices
 
+A ceiling caps that value, since the schema puts no upper bound on `acquireTimeout`. Unit 1 sets
+the ceiling from the measured time to a ready device. The ceiling fits at least two such
+reservations. A worker that spends the whole budget declines the job, as it does today.
+
 Extra lanes for `--workers` still borrow from the remaining time. The rule applies to every lease
 broker.
 
-A code comment bounds the budget below the job-lease timeout of the server. The worker borrows on a
-thread that keeps renewing the job lease. A longer budget thus does not lose the job. The same change
+A code comment bounds the budget below the job-lease timeout of the server. The worker borrows on
+the run thread, while another thread keeps renewing the job lease. A longer budget thus does not
+lose the job. The same change
 corrects that comment.
 
 ### Cost and access
@@ -172,7 +178,7 @@ command.
    comment.
 5. **Tests.** Fake the `android` and `adb` processes, and assert these:
    - the answer line
-   - the borrow budget for jobs of one device and of two
+   - the borrow budget for jobs of one device and of two, and its ceiling
    - the release on each exit path
    - the extension while the command holds the device
    - the loud error on unparsable output
