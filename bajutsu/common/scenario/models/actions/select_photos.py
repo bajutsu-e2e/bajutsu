@@ -23,7 +23,9 @@ class SelectPhotos(_Model):
     confirm control that follows the last tap.
     """
 
-    indices: list[int] = Field(description="Positions in the picker grid of the images to pick.")
+    indices: list[int] = Field(
+        description="Zero-based positions in the picker grid of the images to pick."
+    )
     timeout: float = Field(description="Seconds to wait for the picker.")
 
     @model_validator(mode="after")

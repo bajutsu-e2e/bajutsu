@@ -39,7 +39,7 @@ class MultipartPart(_Model):
     )
     file: str | None = Field(
         default=None,
-        description="Fixture file sent as the part, resolved against the scenario file; exclusive with `value`.",
+        description="Fixture file sent as the part, resolved against the file that holds the step; exclusive with `value`.",
     )
     filename: str | None = Field(
         default=None,
