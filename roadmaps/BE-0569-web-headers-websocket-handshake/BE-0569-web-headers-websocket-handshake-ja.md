@@ -9,6 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **却下** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0569") |
+| 実装 PR | [#2840](https://github.com/bajutsu-e2e/bajutsu/pull/2840) |
 | トピック | プラットフォーム対応 |
 | 関連 | [BE-0130](../BE-0130-default-network-secret-redaction/BE-0130-default-network-secret-redaction-ja.md), [BE-0529](../BE-0529-web-browser-context-auth-injection/BE-0529-web-browser-context-auth-injection-ja.md), [BE-0533](../BE-0533-websocket-step/BE-0533-websocket-step-ja.md), [BE-0565](../BE-0565-web-scoped-request-headers/BE-0565-web-scoped-request-headers-ja.md) |
 <!-- /BE-METADATA -->
@@ -159,7 +160,7 @@ CDP のイベント `Network.webSocketWillSendHandshakeRequest` を読みます�
 
 ログ：
 
-- 2026-12-08 — 単位 1：Playwright 1.60 とヘッドレスの Chromium で、6 つの仕組みを計測した。範囲内だけにヘッダーを足せた仕組みはなく、項目は `Rejected` になった。両言語の `headers` グループのドキュメントに、計測した制限を書いた
+- [#2840](https://github.com/bajutsu-e2e/bajutsu/pull/2840) — 2026-12-08、単位 1：Playwright 1.60 とヘッドレスの Chromium で、6 つの仕組みを計測した。範囲内だけにヘッダーを足せた仕組みはなく、項目は `Rejected` になった。両言語の `headers` グループのドキュメントに、計測した制限を書いた
 
 ## 参考
 

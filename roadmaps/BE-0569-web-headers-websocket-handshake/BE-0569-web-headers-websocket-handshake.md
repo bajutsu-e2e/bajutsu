@@ -9,6 +9,7 @@
 | Author | [@0x0c](https://github.com/0x0c) |
 | Status | **Rejected** |
 | Tracking issue | [Search](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0569") |
+| Implementing PR | [#2840](https://github.com/bajutsu-e2e/bajutsu/pull/2840) |
 | Topic | Platform support |
 | Related | [BE-0130](../BE-0130-default-network-secret-redaction/BE-0130-default-network-secret-redaction.md), [BE-0529](../BE-0529-web-browser-context-auth-injection/BE-0529-web-browser-context-auth-injection.md), [BE-0533](../BE-0533-websocket-step/BE-0533-websocket-step.md), [BE-0565](../BE-0565-web-scoped-request-headers/BE-0565-web-scoped-request-headers.md) |
 <!-- /BE-METADATA -->
@@ -171,7 +172,7 @@ change the socket that the page opens.
 
 Log:
 
-- 2026-12-08 — unit 1: measured six mechanisms on headless Chromium through Playwright. None added
+- [#2840](https://github.com/bajutsu-e2e/bajutsu/pull/2840) — 2026-12-08, unit 1: measured six mechanisms on headless Chromium through Playwright. None added
   the header inside the scope alone, so the item became `Rejected`. The docs of the `headers` group
   now state the measured limit in both languages.
 
