@@ -16,9 +16,9 @@ Related: [app-agnostic in concepts](concepts.md#6-app-agnostic-push-differences-
 scenario** (the one closer to the test wins). A template is optional. It joins the chain when a
 target names one ([below](#templates-templates-be-0471)).
 
-A target accepts ten keys. Each key groups the settings for one purpose
+A target accepts eleven keys. Each key groups the settings for one purpose
 ([BE-0452](../roadmaps/BE-0452-target-config-restructure/BE-0452-target-config-restructure.md)).
-Every target must name its `platform`. The loader fails on a key outside these ten and lists the
+Every target must name its `platform`. The loader fails on a key outside these eleven and lists the
 keys a target accepts. It never reads the flat keys of earlier releases, such as `bundleId` or
 `appPath`.
 

@@ -28,7 +28,7 @@ from .platform.ios import IosDriver, IosRunsOn
 from .platform.registry import schema_for, validate_group
 from .services import Services
 
-# The ten keys a target accepts, in the order the documentation lists them.
+# The eleven keys a target accepts, in the order the documentation lists them.
 TARGET_KEYS: tuple[str, ...] = (
     "platform",
     "subject",

@@ -1983,8 +1983,9 @@ A screen at rest is not a loaded screen. A spinner repeats its states, so both w
 spinning screen as settled. To reach the content behind a spinner, wait for that content with
 `for`.
 
-Both waits feed what they observe, so the speed of the reads matters. `settled` reads element trees.
-When the reads are much faster than the blink, two unchanged polls end the wait first, as before.
+Both waits judge from the states they observe, so the speed of the reads matters. `settled` reads
+element trees. When the reads are much faster than the blink, two unchanged polls end the wait
+first, as before.
 
 #### `renderSettled`
 
