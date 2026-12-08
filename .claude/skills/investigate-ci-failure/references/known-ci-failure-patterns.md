@@ -42,7 +42,7 @@ of them — so check which side moved before running it.
    it — the shape that first surfaced it here.
 
 Every other step of the gate — `make lint`, `make typecheck`, `make test`, `make lint-roadmap`,
-`make lint-module-map`, `make lint-imports`, `make lint-docstrings`, `make lint-secrets` — points at
+`make lint-docs`, `make lint-imports`, `make lint-docstrings`, `make lint-secrets` — points at
 something in the change itself. Those are `code-defect`, not mechanical.
 
 ## `e2e-known-flake` — the on-device lanes
@@ -110,7 +110,7 @@ this repository's control even though the step itself is ours.
 **Pixel visual-regression drift** (the `visual` jobs) and **element-tree golden drift** (the `golden`
 jobs) are neither flakes nor regressions in the ordinary sense. A pixel baseline is host-specific and
 a golden can drift with an upstream on-device dependency, which is exactly why neither job feeds a
-required aggregator ([docs/ci.md](../../../../docs/ci.md), "Which E2E checks gate a merge"). A red
+required aggregator ([`docs/contributing/gate-and-ci.md`](../../../../docs/contributing/gate-and-ci.md)). A red
 `visual` or `golden` is a signal to re-record or to investigate the upstream, and a human decides
 which. Report it as `e2e-unclassified` and say the job is a non-gating signal, rather than
 recommending a re-run that would change nothing.

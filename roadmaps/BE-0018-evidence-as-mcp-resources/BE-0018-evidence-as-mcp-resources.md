@@ -27,7 +27,7 @@ Today the tool's reply gives the agent only the manifest's filesystem path. The 
 - The agent must know the run layout (`runs/<runId>/manifest.json`).
 - The host running the MCP server may not share a filesystem with the agent at all.
 
-Exposing the [evidence](../../docs/glossary.md#evidence-capturepolicy-trace-triage) as MCP resources closes that gap. A resource is the protocol's own way to hand a document to an agent. A URI addresses it, and the agent fetches it through the same channel as everything else. An agent that has just started a run can read the manifest back without leaving the protocol. That is what makes the "author with AI, investigate with AI" loop work over MCP, not only at a local shell.
+Exposing the [evidence](../../docs/reference/glossary.md) as MCP resources closes that gap. A resource is the protocol's own way to hand a document to an agent. A URI addresses it, and the agent fetches it through the same channel as everything else. An agent that has just started a run can read the manifest back without leaving the protocol. That is what makes the "author with AI, investigate with AI" loop work over MCP, not only at a local shell.
 
 ## Detailed design
 
@@ -61,4 +61,4 @@ Resources are addressable and fetched on demand.
 
 ## References
 
-[reporting.md](../../docs/reporting.md)
+[reporting.md](../../docs/reference/outputs.md)

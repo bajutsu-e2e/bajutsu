@@ -195,4 +195,4 @@
 - [BE-0049 — 決定性／フレーキネス監査](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit-ja.md)
 - [BE-0220 — DB の Run 履歴からフラッキーテストをサジェストし、Run 横断で修正を提案する](../BE-0220-flaky-suggestion-and-cross-run-fix/BE-0220-flaky-suggestion-and-cross-run-fix-ja.md)
 - [`scripts/ci_telemetry.py`](../../scripts/ci_telemetry.py)
-- [`docs/ja/ci.md`](../../docs/ja/ci.md)
+- [`docs/ja/ci.md`](../../docs/contributing/gate-and-ci.md)

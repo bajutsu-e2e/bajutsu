@@ -137,7 +137,7 @@ Worker は、リースが署名したものをダウンロードし、Control pl
 | バイナリを `materials` に入れる | `materials` はパスからテキストへの写像であり、Mach-O バイナリはテキストではありません |
 | 合成ツリーを zip 化して 1 つのオブジェクトを署名する | 合成 1 通りごとにアプリバイナリを保存し、BE-0268 の重複排除を打ち消します |
 | Worker にオブジェクトストレージの認証情報を渡す | 認証情報を持たない Worker という BE-0160 の主眼を覆します |
-| ホスティング対象の全 [target](../../docs/ja/glossary.md#target-app-device) に `build:` を必須にする | ビルド済みバイナリを前提とするアップロードの筋書きが壊れます |
+| ホスティング対象の全 [target](../../docs/reference/glossary.md) に `build:` を必須にする | ビルド済みバイナリを前提とするアップロードの筋書きが壊れます |
 | 分割の両側で共有ストレージをマウントする | HTTP だけで足りている現在の Worker に、インフラ要件を増やします |
 
 成果物を個別に署名すると、Worker が扱う形は 1 つではなく 2 つになります。とはいえ負担は小さく、どちらの形も新しいコードではありません。`materialize_bundle` と `materialize_composition` は Control plane 自身の関数で、Worker は、ジョブの `Upload.worker_ref` が名指しするほうを呼びます。

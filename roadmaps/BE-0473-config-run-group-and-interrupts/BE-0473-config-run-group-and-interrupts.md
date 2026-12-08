@@ -448,13 +448,13 @@ Log:
 
 ## References
 
-- [`bajutsu/common/config/schema/run_policy.py`](../../bajutsu/common/config/schema/run_policy.py):
+- `bajutsu/common/config/schema/run_policy.py`:
   the group this item removes.
 - [`bajutsu/common/config/schema/hooks.py`](../../bajutsu/common/config/schema/hooks.py) and
   [`bajutsu/common/scenario/models/steps/interrupt.py`](../../bajutsu/common/scenario/models/steps/interrupt.py):
   the interrupt list this item extends.
-- [`bajutsu/common/scenario/models/scenario/system_alert_handling.py`](../../bajutsu/common/scenario/models/scenario/system_alert_handling.py):
+- `bajutsu/common/scenario/models/scenario/system_alert_handling.py`:
   the declaration that becomes interrupt entries.
 - [`bajutsu/common/config/schema/_merge.py`](../../bajutsu/common/config/schema/_merge.py): the
   union and no-null rules.
-- [`docs/configuration.md`](../../docs/configuration.md): the target's keys as documented today.
+- [`docs/configuration.md`](../../docs/reference/config.md): the target's keys as documented today.

@@ -163,7 +163,7 @@ Log:
 the codegen emitters and AI paths for the periphery), `tests/serve/test_import_guard.py` (the
 per-subsystem runtime import guards this item complements with a static contract), `Makefile` and
 [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) (the gate this check joins),
-[DESIGN.md](../../DESIGN.md) and [docs/architecture.md](../../docs/architecture.md) (the core
+[DESIGN.md](../../docs/concepts.md) and [docs/architecture.md](../../docs/internals/architecture.md) (the core
 / contract / periphery model this encodes),
 [BE-0067](../BE-0067-code-quality-gate-hardening/BE-0067-code-quality-gate-hardening.md)
 (prior gate-hardening this extends),

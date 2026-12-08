@@ -21,7 +21,7 @@ progress. Today the cancellation kills the underlying process outright, before i
 The cancelled run then leaves no trace in the run history, as if it had never started.
 
 This item makes cancellation cooperative instead of abrupt. The run pipeline notices the cancel
-request at a safe boundary. It closes out every [scenario](../../docs/glossary.md#scenario-authoring)
+request at a safe boundary. It closes out every [scenario](../../docs/reference/glossary.md)
 that did not finish as failed with reason `"cancelled"`. It then writes the same `manifest.json`,
 `report.html`, and database record an ordinary failing run would write. A run cancelled after it
 began executing scenarios always lands in history as a failed run, never as a silent gap.
@@ -83,16 +83,16 @@ short grace period. It replaces a `SIGTERM` that ends the process wherever it st
     be clean, or it may come from the grace-period escalation below. A driver child that outlived the
     teardown is reaped, not left orphaned on the serve host.
   - Routing a cancel to the right path needs a discriminator that `Job` does not carry today. `Job`
-    has no job-kind field ([`state.py:54`](../../bajutsu/serve/state.py)). And `job.proc` holds
+    has no job-kind field ([`state.py:54`](../../bajutsu/serve/state)). And `job.proc` holds
     *either* the on-demand build subprocess or the spawned run
-    ([`state.py:71`](../../bajutsu/serve/state.py), [`jobs.py:192`](../../bajutsu/serve/jobs.py)).
+    ([`state.py:71`](../../bajutsu/serve/state), [`jobs.py:192`](../../bajutsu/serve/jobs.py)).
     This item adds a discriminator. The leader-only path applies only while `job.proc` is the run
     itself.
   - The group-wide `killpg` in `_terminate` stays as it is today for `record` and `crawl`
     jobs, and for the build phase of a `run` job. This item leaves those unaffected.
 - **Check the event at safe boundaries.** The runner reads the event at three places. The first is
   the top of each scenario in the dispatch loop of `run_all`
-  ([`pipeline.py:822`](../../bajutsu/runner/pipeline.py)). The second is between steps within a
+  ([`pipeline.py:822`](../../bajutsu/common/runner/pipeline.py)). The second is between steps within a
   scenario. The third is inside the poll loops that already back every condition wait.
   - A scenario waiting on a condition notices cancellation within one polling tick.
   - A scenario blocked inside a single driver call notices only once that call returns. Such calls
@@ -103,7 +103,7 @@ short grace period. It replaces a `SIGTERM` that ends the process wherever it st
 - **A cancelled scenario is a failed scenario.** A scenario interrupted this way becomes a
   `RunResult(ok=False, failure="cancelled", ...)`. So does a scenario that never started because the
   event was already set. `pipeline.py` already builds the same shape for a crash or a preflight
-  failure ([`pipeline.py:271,281,313,545`](../../bajutsu/runner/pipeline.py)).
+  failure ([`pipeline.py:271,281,313,545`](../../bajutsu/common/runner/pipeline.py)).
   - `run_all` still returns exactly one result per scenario, in declaration order. Nothing
     downstream needs to know that cancellation happened.
   - An operator who cancels early in a long suite sees every unrun scenario counted as a failure.
@@ -113,9 +113,9 @@ short grace period. It replaces a `SIGTERM` that ends the process wherever it st
 - **Downstream of `run_all`, nothing changes.** `run_and_report` receives a complete, ordinary-looking
   `results` list. `_assemble_report` writes `manifest.json`, `report.html`, and the JUnit
   XML as it does for any other run.
-  - `manifest["ok"]` is already `False` ([`manifest.py:145`](../../bajutsu/report/manifest.py)),
+  - `manifest["ok"]` is already `False` ([`manifest.py:145`](../../bajutsu/common/report/manifest.py)),
     because at least one scenario carries `ok=False`.
-  - `_finish` ([`run.py:746`](../../bajutsu/cli/commands/run.py)) prints the `FAIL <manifest>` line
+  - `_finish` (`run.py:746`) prints the `FAIL <manifest>` line
     and exits 1, as it would for any other failed run.
   - `_RUN_ID_RE` then matches, and `_persist_run` records the run as it would any other failure.
     The database write path needs no change.
@@ -128,7 +128,7 @@ short grace period. It replaces a `SIGTERM` that ends the process wherever it st
     group-wide `killpg`. The human handoff in `record` already gives the same guarantee
     ([BE-0179](../BE-0179-record-human-handoff/BE-0179-record-human-handoff.md)).
   - **The window cannot block the request.** `POST /api/jobs/{job_id}/cancel` calls `cancel_job`
-    synchronously ([`routes.py:492`](../../bajutsu/serve/routes.py),
+    synchronously ([`routes.py:492`](../../bajutsu/serve/routes),
     [`reads.py:636`](../../bajutsu/serve/operations/reads.py)). The window must exceed the longest
     driver call (the previous bullet), which takes tens of seconds for an `xcuitest` HTTP timeout
     or an `xcodebuild test`. Blocking the response that long would leave the Cancel button
@@ -157,11 +157,11 @@ short grace period. It replaces a `SIGTERM` that ends the process wherever it st
 - **Scope: `run` jobs only.** This covers `run` jobs and the per-engine passes of a cross-browser
   matrix. `run_matrix_and_report` calls `run_all` once per engine, and each pass returns the same
   `RunResult` shape.
-  - The engine loop ([`pipeline.py:938`](../../bajutsu/runner/pipeline.py)) checks the event too,
+  - The engine loop ([`pipeline.py:938`](../../bajutsu/common/runner/pipeline.py)) checks the event too,
     before starting the next pass.
   - Each pass first builds a whole `device_pool`. It resolves the environment, reads the device
     catalog, and starts the per-device collectors
-    ([`run.py:653`](../../bajutsu/cli/commands/run.py), [`pool.py:128`](../../bajutsu/runner/pool.py)).
+    (`run.py:653`, [`pool.py:128`](../../bajutsu/common/runner/pool.py)).
   - Without the check, a cancel during the first engine would still pay the bring-up and teardown of
     every remaining engine. The run could not finish before then. A matrix run would overrun the
     grace period.

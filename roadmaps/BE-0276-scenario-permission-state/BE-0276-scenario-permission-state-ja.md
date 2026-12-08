@@ -17,9 +17,9 @@
 
 ## はじめに
 
-OS の権限状態を、アプリの起動前に[シナリオ](../../docs/ja/glossary.md#シナリオのオーサリング)単位で宣言的に設定する仕組みです。あらかじめ権限を許可
+OS の権限状態を、アプリの起動前に[シナリオ](../../docs/reference/glossary.md)単位で宣言的に設定する仕組みです。あらかじめ権限を許可
 または拒否しておけば、実行時のプロンプトそのものが出ません。iOS では `simctl privacy` を、Android では
-`pm grant` / `pm revoke` を駆動します。既存の視覚ベースの**アラートガード**（[`dismissAlerts`](../../docs/ja/scenarios.md)）
+`pm grant` / `pm revoke` を駆動します。既存の視覚ベースの**アラートガード**（[`dismissAlerts`](../../docs/reference/scenario/README.md)）
 に対して、決定論的で AI を使わない補完手段になります。事前に分かっている権限を設定しておけば、消すべき
 プロンプトが最初から現れません。
 
@@ -28,7 +28,7 @@ OS の権限状態を、アプリの起動前に[シナリオ](../../docs/ja/glo
 権限プロンプト（位置情報、カメラ、連絡先など）は SpringBoard やシステム UI に属します。プロセスの外に
 あるため、idb のアプリスコープな query からは見えず、タップもできません。現在 iOS でこれを捌く手段は
 「アラートガード」だけです。ステップがブロックされると、`run` は画面のスクリーンショットを撮り、どこを
-タップするかを Claude に尋ねてプロンプトを消します（[`bajutsu/alerts.py`](../../bajutsu/alerts.py)）。これは
+タップするかを Claude に尋ねてプロンプトを消します（[`bajutsu/alerts.py`](../../bajutsu/common/agents/alerts)）。これは
 `run` に残る唯一の AI 経路であり、プロンプトが想定外のときにこそ適した道具です。権限があらかじめ分かって
 いる場合は、その状態を先に設定するほうが優れています。理由は 3 つあります。
 
@@ -46,7 +46,7 @@ OS の権限状態を、アプリの起動前に[シナリオ](../../docs/ja/glo
 [BE-0052](../BE-0052-device-state-timezone-clipboard-shake/BE-0052-device-state-timezone-clipboard-shake-ja.md)
 は device-state ファミリの残りを出荷する際、これを table-stakes のギャップとしてすでに記していました。
 本項目はそのギャップを埋めます。差別化はその実現方法にあります。単一の宣言的なクロスプラットフォームの
-フィールドを、各 [backend](../../docs/ja/glossary.md#driver-backend-actuator-platform) が自分のネイティブな機構へマッピングし、決定論性とアプリ非依存性を保ちます。
+フィールドを、各 [backend](../../docs/reference/glossary.md) が自分のネイティブな機構へマッピングし、決定論性とアプリ非依存性を保ちます。
 
 **クロスプラットフォームの土台。** Android は lease 時に適用する config レベルの
 `grantPermissions` リストで、実行時権限を事前付与しています
@@ -123,7 +123,7 @@ scenario:
 6. **codegen**：アプリレベルの XCUITest / Espresso に相当物がないため、codegen はフィールド名を記した
    `// TODO` を出します。
    [BE-0026](../BE-0026-shrink-unsupported-syntax/BE-0026-shrink-unsupported-syntax-ja.md) や BE-0052 と同じ扱いです。
-7. **ドキュメントとフィクスチャ**：[`docs/scenarios.md`](../../docs/scenarios.md) と日本語ミラー、DSL 文法に
+7. **ドキュメントとフィクスチャ**：[`docs/scenarios.md`](../../docs/reference/scenario/README.md) と日本語ミラー、DSL 文法に
    フィールドを記載し、Permissions タブが本来プロンプトを出す権限を事前付与する showcase シナリオを追加します。
 8. **テスト**：スキーマの parse と検証、部分対応の backend に対する preflight（対応する権限項目は通り、
    非対応は名指しで即座に失敗する）、fake `RunFn` に対するコマンドビルダーの検証、未知の権限項目での
@@ -187,5 +187,5 @@ scenario:
 の preflight ゲートの上に築きます。Android 側は
 [BE-0210 — Android actuation fidelity](../BE-0210-android-actuation-fidelity/BE-0210-android-actuation-fidelity-ja.md)
 の `grantPermissions` / `pm grant` の機構を再利用します。視覚ベースの「アラートガード」（`bajutsu/alerts.py`、
-[`dismissAlerts`](../../docs/ja/scenarios.md)）を補完します。
-[DESIGN §6.1](../../DESIGN.md)、`bajutsu/orchestrator/actions/handlers/device.py`
+[`dismissAlerts`](../../docs/reference/scenario/README.md)）を補完します。
+[DESIGN §6.1](../../docs/concepts.md)、`bajutsu/orchestrator/actions/handlers/device.py`

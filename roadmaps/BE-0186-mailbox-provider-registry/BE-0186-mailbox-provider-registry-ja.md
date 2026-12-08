@@ -120,4 +120,4 @@ targets:
 
 - [BE-0046 — `totp` / `email` ステップ](../BE-0046-otp-email-steps/BE-0046-otp-email-steps-ja.md)：由来。`email` ステップ、汎用 HTTP メールボックス、そして本項目が seam を用意する対象である先送りされた IMAP の選択肢を導入した項目です。
 - [BE-0104 — ベンダー中立な AI バックエンド](../BE-0104-vendor-neutral-ai-backend/BE-0104-vendor-neutral-ai-backend-ja.md)：本項目が倣う先例。*1 つのインターフェースの裏側のバックエンド*、名前でキーづけたレジストリ、config での選択、seam とリファレンスアダプタ 1 つ、という形です。
-- [`bajutsu/mailbox.py`](../../bajutsu/mailbox.py)、[`bajutsu/runner/mailbox.py`](../../bajutsu/runner/mailbox.py)、[`bajutsu/orchestrator/types.py`](../../bajutsu/orchestrator/types.py)：純粋なコア、現在の HTTP リーダー、そして本項目が登録先とする `MailboxReader` protocol。
+- `bajutsu/mailbox.py`、[`bajutsu/runner/mailbox.py`](../../bajutsu/common/runner/mailbox.py)、[`bajutsu/orchestrator/types.py`](../../bajutsu/common/orchestrator/types)：純粋なコア、現在の HTTP リーダー、そして本項目が登録先とする `MailboxReader` protocol。

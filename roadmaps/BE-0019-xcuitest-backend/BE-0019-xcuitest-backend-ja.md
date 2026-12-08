@@ -200,4 +200,4 @@ runner も LLM も、`run` ／ CI ゲートには載せません。
 
 ## 参考
 
-[DESIGN §5 / §3](../../DESIGN.md)、`bajutsu/backends.py`
+[DESIGN §5 / §3](../../docs/concepts.md)、`bajutsu/backends.py`

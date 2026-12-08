@@ -1,7 +1,5 @@
 # Showcase — the dogfood app suite
 
-**English** · [日本語](README.ja.md)
-
 The showcase is Bajutsu's next-generation dogfood target. It is **the same app written twice**
 (UIKit and SwiftUI), **each in two accessibility variants** (identifiers on or off), which yields
 four installable products from two codebases. The app packs the interaction surface a real app has:
@@ -11,7 +9,7 @@ app that still exercises `record`, `crawl`, and `run` together.
 
 - **The screens:** a 10-screen inventory (5 tabs, pushes, and 3 modals) is in
   [`SPEC.md` §5](SPEC.md#screen-inventory). The tabs are **Stable · Search · Log · Notices · Permissions**.
-- **The contract:** [`SPEC.md`](SPEC.md) ([ja](SPEC.ja.md)) covers every screen, identifier,
+- **The contract:** [`SPEC.md`](SPEC.md) covers every screen, identifier,
   launch-env hook, deeplink, and the OS-alert placement. The two `-a11y` apps expose an
   identical identifier contract, so the one [`scenarios/`](scenarios) set drives both.
 - **The roadmap items:** [BE-0045](../../roadmaps/BE-0045-dogfood-showcase-apps/BE-0045-dogfood-showcase-apps.md)
@@ -41,7 +39,7 @@ each in the same a11y/noax flavor pair (four more products, built with
 one Dart codebase reproduces the same contract for **both** platforms and adds no backend. A
 widget's `Semantics(identifier: …)` surfaces into the OS accessibility tree, so the same
 `scenarios/` set drives the twin through XCUITest / adb unchanged (see
-[`docs/drivers.md`](../../docs/drivers.md) "Flutter").
+[`docs/internals/drivers.md`](../../docs/internals/drivers.md) "Flutter").
 
 One exception remains: the Log tab's native alert (SPEC §2.1, §5.3), which no Flutter
 screen implements yet. The alert's scenario (`scenarios/alert.yaml`) is tagged `alert` and excluded from

@@ -67,4 +67,4 @@ prime directive は次のように保たれます。
 
 残りのデバイス状態プリミティブ（タイムゾーン、クリップボードへの値の仕込み、シェイク、アプリのレジューム）は、[デバイス状態プリミティブ: タイムゾーン・クリップボード・シェイク](../BE-0052-device-state-timezone-clipboard-shake/BE-0052-device-state-timezone-clipboard-shake-ja.md)で別途扱います。
 
-[DESIGN §6.2](../../DESIGN.md)、`bajutsu/orchestrator/actions/handlers/device.py`
+[DESIGN §6.2](../../docs/concepts.md)、`bajutsu/orchestrator/actions/handlers/device.py`

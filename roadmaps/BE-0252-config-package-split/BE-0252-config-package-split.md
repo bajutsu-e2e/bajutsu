@@ -15,7 +15,7 @@
 
 ## Introduction
 
-[`bajutsu/config.py`](../../bajutsu/config.py) is 882 lines long and mixes four distinct jobs in
+[`bajutsu/config.py`](../../bajutsu/common/config) is 882 lines long and mixes four distinct jobs in
 one module:
 
 - **The pydantic input schema** (lines 59–452): `MockServer`, `LaunchServer`, `Mailbox`,
@@ -127,7 +127,7 @@ symbol in today's `config.py` falls into exactly one of them.
    `from bajutsu.config import Effective, resolve, require_ios, …` keeps working unchanged. No call
    site outside the new package is touched.
 
-6. **Update [`docs/architecture.md`](../../docs/architecture.md)** (and the Japanese mirror) where
+6. **Update [`docs/architecture.md`](../../docs/internals/architecture.md)** (and the Japanese mirror) where
    the module list names `config.py`. The BE-0113 norm requires that document to stay in step with
    the code it describes.
 
@@ -177,8 +177,8 @@ symbol in today's `config.py` falls into exactly one of them.
 
 ## References
 
-- [`bajutsu/config/`](../../bajutsu/config) — the package this item splits `config.py` into
-- [`bajutsu/report/__init__.py`](../../bajutsu/report/__init__.py) — the re-export façade
+- `bajutsu/config/` — the package this item splits `config.py` into
+- `bajutsu/report/__init__.py` — the re-export façade
   precedent this split follows
 - [BE-0206](../BE-0206-serve-state-module-split/BE-0206-serve-state-module-split.md) — a prior
   module split along the same "one-directional dependency between responsibilities" shape

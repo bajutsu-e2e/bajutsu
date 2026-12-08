@@ -33,13 +33,13 @@
 
 [BE-0038](../BE-0038-autonomous-crawl-exploration/BE-0038-autonomous-crawl-exploration-ja.md) が実装した
 クロールの再開は、ただ一つの用途に限られています。**枝刈りされたグローバルコントロール**
-（[`Pruned`](../../bajutsu/crawl.py)）の再開です。これは、タブやナビゲーションのように複数画面に共通する
+（[`Pruned`](../../bajutsu/crawl)）の再開です。これは、タブやナビゲーションのように複数画面に共通する
 操作を、すでに他の画面が探索済みとして省略したものを指します。
 
 `bajutsu crawl --resume-src <fp> --resume-key <key> --out <既存の run>` は、その画面までリプレイして、
-省略された一つの操作を探索します（[`bajutsu/cli/commands/crawl.py`](../../bajutsu/cli/commands/crawl.py)）。
+省略された一つの操作を探索します（`bajutsu/cli/commands/crawl.py`）。
 Web UI のクロールグラフでは、枝刈りされた操作がすべて取り消し線付きで表示されます。タップすると同じ
-リクエストが送られます（[`bajutsu/templates/serve.js`](../../bajutsu/templates/serve.js) の
+リクエストが送られます（`bajutsu/templates/serve.js` の
 `resumePruned`）。
 
 実際に「後から」使おうとすると、二つの課題が残ります。
@@ -52,7 +52,7 @@ Web UI のクロールグラフでは、枝刈りされた操作がすべて取�
 失敗になります。
 
 Replay タブは、シナリオ実行について同じ課題をすでに解決しています。`history` から run 一覧を組み立てる
-run ピッカーを持っているからです（[`serve.js`](../../bajutsu/templates/serve.js) の `loadHistory`）。
+run ピッカーを持っているからです（`serve.js` の `loadHistory`）。
 Crawl タブには、過去の screen map を開き直す手段が、これに相当するものとしてありません。
 
 **二つ目は、予算切れで止まったクロールを、その先まで探索する手段がないことです。** ある程度の規模の
@@ -88,11 +88,11 @@ Web UI には、任意の過去の run を、再開系の機能が前提とし�
 1. `paths[fp]` を、クリーンな `reset()` の直後からリプレイします。ライブクロール中に `select_next_work` の
    既存のバックトラック処理がすでに行っている手順と同じです。
 2. `driver.query()` を呼びます。
-3. `candidate_actions(elements)`（[`bajutsu/crawl.py`](../../bajutsu/crawl.py)）で、決定的に候補を計算します。
+3. `candidate_actions(elements)`（[`bajutsu/crawl.py`](../../bajutsu/crawl)）で、決定的に候補を計算します。
 4. `.describe()` が `plan[fp]` にまだ残っている操作と一致する候補だけを残します。
 
 残った集合は、元のクロールが止まった時点でまだ試していなかった操作そのものです。画面の同一性と候補の
-順序は、要素ツリーの純粋な関数として決まります（[`crawl.py`](../../bajutsu/crawl.py) のモジュール
+順序は、要素ツリーの純粋な関数として決まります（[`crawl.py`](../../bajutsu/crawl) のモジュール
 docstring）。再開時に再導出しても、最初の run が次に試したはずの候補と一致します。`plan` が約束していた
 内容からずれる心配はありません。
 
@@ -128,7 +128,7 @@ docstring）。再開時に再導出しても、最初の run が次に試した
 ### Web UI
 
 - **過去の run を Crawl タブに読み込み直す。** Replay タブの `history` 由来のピッカー
-  （[`serve.js`](../../bajutsu/templates/serve.js) の `loadHistory`）にならい、Crawl パネルに run ピッカーを
+  （`serve.js` の `loadHistory`）にならい、Crawl パネルに run ピッカーを
   追加します。run を選ぶと、既存の `loadGraph(runId)` でその `screenmap.json` を読み込み、
   `crawlRunId = runId` を設定します。これにより、枝刈りされたブランチの「タップして再開」機能が、
   それを生成したタブに限らず、任意の過去の run で使えるようになります。
@@ -178,11 +178,11 @@ docstring）。再開時に再導出しても、最初の run が次に試した
 ログ：
 
 - フロンティア全体の継続探索を、一通り実装しました。変更は次のとおりです。
-  - [`crawl.py`](../../bajutsu/crawl.py)：エンジンの再構築と継続探索の経路、および並列継続探索のサポート。
-  - [`cli/commands/crawl.py`](../../bajutsu/cli/commands/crawl.py)：`--continue` フラグ
+  - [`crawl.py`](../../bajutsu/crawl)：エンジンの再構築と継続探索の経路、および並列継続探索のサポート。
+  - `cli/commands/crawl.py`：`--continue` フラグ
     （`--resume-src`/`--resume-key` とは同時指定不可）。
   - [`dispatch.py`](../../bajutsu/serve/operations/dispatch.py) と `crawl_command`：`continue` の分岐。
-  - [`serve.js`](../../bajutsu/templates/serve.js)：「続きを探索する」操作と、BE-0180 の読み取り専用の
+  - `serve.js`：「続きを探索する」操作と、BE-0180 の読み取り専用の
     履歴表示を意図的に抜ける枝刈りブランチの再開。
 - [BE-0180](../BE-0180-crawl-history-viewer/BE-0180-crawl-history-viewer-ja.md) は、Crawl タブの run
   ピッカー（意図的に読み取り専用）をすでに出荷していました。これと整合させ、gap #1 は、選択時にピッカーを
@@ -196,12 +196,12 @@ docstring）。再開時に再導出しても、最初の run が次に試した
 
 ## 参考
 
-- [`bajutsu/crawl.py`](../../bajutsu/crawl.py)：`ScreenMap`（`paths`、`plan`、`pruned`）、
+- [`bajutsu/crawl.py`](../../bajutsu/crawl)：`ScreenMap`（`paths`、`plan`、`pruned`）、
   `candidate_actions`、`_Coordinator.select_next_work`、`crawl()`。
-- [`bajutsu/cli/commands/crawl.py`](../../bajutsu/cli/commands/crawl.py)：この提案が拡張する、既存の
+- `bajutsu/cli/commands/crawl.py`：この提案が拡張する、既存の
   `--resume-src`/`--resume-key` による単一ブランチの再開。
 - [`bajutsu/serve/operations/dispatch.py`](../../bajutsu/serve/operations/dispatch.py)、
-  [`bajutsu/templates/serve.js`](../../bajutsu/templates/serve.js)：`start_crawl`、`resumePruned`、
+  `bajutsu/templates/serve.js`：`start_crawl`、`resumePruned`、
   `loadHistory`（Replay タブにある run ピッカーの先例）。
 - [BE-0038 — 自律クロール探索（App Explorer 風）](../BE-0038-autonomous-crawl-exploration/BE-0038-autonomous-crawl-exploration-ja.md)：
   枝刈りブランチの再開を導入した項目。本提案はこれを一般化します。

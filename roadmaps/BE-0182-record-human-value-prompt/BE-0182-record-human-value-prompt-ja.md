@@ -116,13 +116,13 @@ prime directive 1 に沿い、AI はもっともらしい分類を「提案」�
 
 - BE-0179 の土台の上に値パターンを実装しました。エージェントの `ask_human` ツールは、値の入る先の
   フィールドを名指しし、`classify`（`totp` / `email` / `secret`）とプレースホルダの `name` を提案する
-  ようになりました（[`bajutsu/agents/claude.py`](../../bajutsu/agents/claude.py)）。両者は `Proposal`
-  （[`bajutsu/agents/protocols.py`](../../bajutsu/agents/protocols.py)）が運びます。
+  ようになりました（[`bajutsu/agents/claude.py`](../../bajutsu/common/agents/claude)）。両者は `Proposal`
+  （[`bajutsu/agents/protocols.py`](../../bajutsu/common/agents/protocols)）が運びます。
 - フィールドを名指しした値応答では、record ループが実際の値をライブのアプリに入力し、プレースホルダの
   `type` ステップを記録します。プレースホルダは `${vars.*}`（実行時の橋渡しである `totp` / `email`、
   BE-0046）か `${secrets.*}`（宣言済みの secret）で、リテラルではありません（BE-0120）。そのステップの
   `from:` 来歴（BE-0044）には、分類済みの TODO を載せます
-  （[`bajutsu/record.py`](../../bajutsu/record.py)）。フィールドを名指ししないハンドオフは、これまでどおり
+  （[`bajutsu/record.py`](../../bajutsu/record)）。フィールドを名指ししないハンドオフは、これまでどおり
   観測し直します。
 - 高速スイートのテストが、プレースホルダの形、ライブ入力、漏らさない保証、フィールド無しの退避を網羅します。
   ドキュメントは両言語で更新しました。

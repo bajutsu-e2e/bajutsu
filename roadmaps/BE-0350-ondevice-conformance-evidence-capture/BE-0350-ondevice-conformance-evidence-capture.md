@@ -237,7 +237,7 @@ workflow would never pick the directory up.
 
 - [PR #1520](https://github.com/bajutsu-e2e/bajutsu/pull/1520) — the change whose `conformance
   (adb)` run motivated this item, failing with no artifact to diagnose it.
-- [`bajutsu/evidence/intervals.py`](../../bajutsu/evidence/intervals.py) — `start_screenrecord`/
+- [`bajutsu/evidence/intervals.py`](../../bajutsu/common/evidence/intervals) — `start_screenrecord`/
   `start_logcat` (adb) and `start_video`/`start_device_log` (XCUITest), the primitives this item
   reuses directly.
 - [`demos/showcase/android/screenrecord.py`](../../demos/showcase/android/screenrecord.py) — the

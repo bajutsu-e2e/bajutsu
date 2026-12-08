@@ -275,7 +275,7 @@ fallback that `selectOption` already hits on those two generators today.
 
 ## References
 
-- [DESIGN.md §5](../../DESIGN.md) — the `Driver` abstraction, `Element` / `Selector` shape, and the
+- [DESIGN.md §5](../../docs/concepts.md) — the `Driver` abstraction, `Element` / `Selector` shape, and the
   selector-resolution determinism contract this step stays inside.
 - [BE-0191 (`selectOption`, Unit 5)](../BE-0191-pluggable-theme-system-serve-ui/BE-0191-pluggable-theme-system-serve-ui.md)
   — the closest existing precedent for a platform-specific action: one DSL action, one `Driver`
@@ -284,7 +284,7 @@ fallback that `selectOption` already hits on those two generators today.
   *Detailed design* follows for wiring a new step through the schema, the handler registry, the
   `Driver` protocol, and `fake.py`, and the precedent for leaving a per-backend actuation wrinkle
   to build-time triage.
-- [`docs/selectors.md`](../../docs/selectors.md) — documents the `datePicker` → `other` `typeName`
+- [`docs/selectors.md`](../../docs/reference/scenario/selectors.md) — documents the `datePicker` → `other` `typeName`
   classification trade-off this item's addressing model works around without needing to close it.
 - `bajutsu/drivers/xcuitest.py` (`XcuitestDriver.tap`, `_resolve_handle`, `_actuate`) — the
   handle-based actuation flow `set_picker_value` follows.

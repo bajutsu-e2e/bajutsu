@@ -17,7 +17,7 @@
 ## はじめに
 
 Bajutsu の遮蔽は、書き出す側ごとの実装に委ねられています。
-[`bajutsu/evidence/redaction.py`](../../bajutsu/evidence/redaction.py) の `Redactor` は、設定された
+[`bajutsu/evidence/redaction.py`](../../bajutsu/common/evidence/redaction.py) の `Redactor` は、設定された
 キー、ラベル、既知の秘匿値を隠します。evidence のサブシステムは、要素ツリー、デバイスログ、各
 ネットワーク交換を書き出す前に `Redactor` を呼びます。しかし他の書き出し経路が同じことをするかは、
 それぞれの実装者の心がけ次第です。そして `crawl` の成果物を書く経路は、`Redactor` を呼んでいません。
@@ -71,7 +71,7 @@ redactor を組み立て（[`bajutsu/cli/_shared.py:137`](../../bajutsu/cli/_sha
 送信するプロンプトを洗っています。受け取るのは guide だけです。同じモジュールはそのあと、組み立てた
 ばかりの redactor を渡さずにスクリーンマップを書きます。そして `crawl` の成果物を描く 2 つのモジュール
 （[`bajutsu/crawl/serialize.py`](../../bajutsu/crawl/serialize.py) と
-[`bajutsu/crawl/report.py`](../../bajutsu/crawl/report.py)）には、遮蔽への参照が 1 つもありません。
+[`bajutsu/crawl/report.py`](../../bajutsu/crawl/report)）には、遮蔽への参照が 1 つもありません。
 つまり BE-0097 は、`crawl` がモデルへ送るものを守り、`crawl` がディスクへ書くものを未保護のまま
 残しました。しかも `crawl` が書き出すレポートは、共有を前提とした自己完結の HTML ファイルです。
 
@@ -84,7 +84,7 @@ redactor を組み立て（[`bajutsu/cli/_shared.py:137`](../../bajutsu/cli/_sha
 
 redactor が値を隠す方法は 3 つあります。設定されたキーの後ろ、要素のラベルが設定されている場合、値が
 既知の秘匿直値と一致する場合です。crawl のアクションは 3 つすべてをすり抜けます。
-[`bajutsu/crawl/core.py:145`](../../bajutsu/crawl/core.py) はアクションの表示名を
+[`bajutsu/crawl/core.py:145`](../../bajutsu/crawl/core) はアクションの表示名を
 `f"type {what}={self.value!r}"` として組み立てるので、入力したテキストが自由文へ埋め込まれ、スクリーン
 マップの各ノードと各エッジの `action` フィールドとして直列化されます。
 
@@ -118,7 +118,7 @@ run ディレクトリへの書き出しを 1 つの出口が所有します。�
 出口は内容を直列化の**前**に受け取ります。入口の形がそれを明示します。本項目が既定で有効にするルールの
 うち 2 つは、テキストではなく構造に依存します。マスク入力の trait は、要素の trait を鍵にします。資格情報を
 名指す既定は、要素の識別子またはラベルを鍵にして、その要素の値を隠します。`Redactor` はすでに 3 つの形を
-分けています。[`bajutsu/evidence/redaction.py`](../../bajutsu/evidence/redaction.py) には、要素ツリー用の
+分けています。[`bajutsu/evidence/redaction.py`](../../bajutsu/common/evidence/redaction.py) には、要素ツリー用の
 `redact_elements`、ネットワーク交換用の `redact_exchange`、自由文用の `redact_text` があります。要素
 ツリーが `JSON` の文字列になった時点で、識別子と値の対応は失われます。直列化されたテキストだけを走査
 する出口では、どちらの既定も適用できません。そのような出口へネットワークの書き出しを移せば、BE-0130 が
@@ -208,10 +208,10 @@ BE-0130 のヘッダ集合に 2 つの既定が加わります。どちらも `r
 プラットフォームがすでに述べているので、設定ファイルが言い直す必要はありません。
 
 ただしこの既定がどこでも成り立つには、正規化された trait が先に必要です。今はその trait が存在しません。
-`secureTextField` は XCUITest の生の型であり、[`bajutsu/drivers/base.py`](../../bajutsu/drivers/base.py)
+`secureTextField` は XCUITest の生の型であり、[`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base)
 が持つ正規化されたトークンではありません。`base.py` にあるのは `button`、`link`、`notEnabled`、
 `selected` だけです。web のバックエンドはすべての `input` を `textField` へ写すので
-（[`bajutsu/dom.py`](../../bajutsu/dom.py)）、パスワード入力はふつうの入力と区別できない形で届きます。
+（[`bajutsu/dom.py`](../../bajutsu/common/drivers/dom.py)）、パスワード入力はふつうの入力と区別できない形で届きます。
 adb のバックエンドは、秘匿入力の trait をそもそも出しません。現状の `secureTextField` を鍵にすれば、
 iOS だけが守られ、web と Android は黙って未保護になります。プライムディレクティブ 3 は、その結果を
 許しません。1 つの構成要素は、どのバックエンドでも同じ意味を持たなければなりません。
@@ -300,8 +300,8 @@ driver conformance suite
 
    コマンドの各モジュール、crawl のパッケージ、レポートの描画、`serve` の artifact store にある直接の
    書き出しを変換します。既知の箇所には
-   [`bajutsu/cli/commands/crawl.py`](../../bajutsu/cli/commands/crawl.py)、
-   [`bajutsu/crawl/report.py`](../../bajutsu/crawl/report.py)、
+   `bajutsu/cli/commands/crawl.py`、
+   [`bajutsu/crawl/report.py`](../../bajutsu/crawl/report)、
    [`bajutsu/crawl/flows.py`](../../bajutsu/crawl/flows.py)、run のアーカイブ書き出し、そして遠隔の
    worker のアップロードを受ける [`bajutsu/serve/`](../../bajutsu/serve/) のローカル artifact store が
    含まれます。evidence のサブシステムの挙動は変わりません。evidence はすでに遮蔽しており、1 つのルールで
@@ -333,7 +333,7 @@ driver conformance suite
 
 6. **アクションの表示名から値を外す**
 
-   [`bajutsu/crawl/core.py`](../../bajutsu/crawl/core.py) を変更し、`Action.describe` が値を含めずに
+   [`bajutsu/crawl/core.py`](../../bajutsu/crawl/core) を変更し、`Action.describe` が値を含めずに
    対象だけを述べるようにします。値は、アクション自身のフィールドに残します。再実行に影響がないことを
    確かめます。`perform` は、表示名ではなくフィールドを読んでいます。
 
@@ -351,7 +351,7 @@ driver conformance suite
 
 9. **ドキュメント**
 
-   2 つの新しい既定、その解除、網、4 つの残余を [`docs/evidence.md`](../../docs/evidence.md) とその
+   2 つの新しい既定、その解除、網、4 つの残余を [`docs/evidence.md`](../../docs/guides/evidence.md) とその
    日本語版に、BE-0130 のヘッダの既定の隣へ書きます。何を守り何を守らないのかを明確に述べます。
    運用者はその記述をもとにレポートを共有するかを決めるからです。
 
@@ -431,11 +431,11 @@ driver conformance suite
 
 ## 参考
 
-- [`bajutsu/evidence/redaction.py`](../../bajutsu/evidence/redaction.py) — 本項目が回避不能にする `Redactor`
-- [`bajutsu/evidence/core.py`](../../bajutsu/evidence/core.py) — すでに遮蔽している evidence の書き出し
-- [`bajutsu/crawl/core.py`](../../bajutsu/crawl/core.py) — 入力値を自由文へ埋め込む `Action.describe`
+- [`bajutsu/evidence/redaction.py`](../../bajutsu/common/evidence/redaction.py) — 本項目が回避不能にする `Redactor`
+- [`bajutsu/evidence/core.py`](../../bajutsu/common/evidence/core) — すでに遮蔽している evidence の書き出し
+- [`bajutsu/crawl/core.py`](../../bajutsu/crawl/core) — 入力値を自由文へ埋め込む `Action.describe`
 - [`bajutsu/crawl/serialize.py`](../../bajutsu/crawl/serialize.py) — アクション文字列を運ぶスクリーンマップの直列化
-- [`bajutsu/crawl/report.py`](../../bajutsu/crawl/report.py) — 自己完結のスクリーンマップレポート
+- [`bajutsu/crawl/report.py`](../../bajutsu/crawl/report) — 自己完結のスクリーンマップレポート
 - [`bajutsu/cli/_shared.py`](../../bajutsu/cli/_shared.py) — 現在 run の redactor を組み立てている場所
 - [BE-0130](../BE-0130-default-network-secret-redaction/BE-0130-default-network-secret-redaction-ja.md)：本項目が手本にした既定有効のヘッダ遮蔽
 - [BE-0097](../BE-0097-crawl-ai-data-sovereignty/BE-0097-crawl-ai-data-sovereignty-ja.md)：crawl の送信側の遮蔽。書き出し側の対応物が欠けている

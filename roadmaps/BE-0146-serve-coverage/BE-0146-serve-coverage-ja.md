@@ -136,6 +136,6 @@ Tier 1 の読み取り専用です。UI は既存の集計を起動するだけ�
 * [BE-0011 — ローカル Web UI（`bajutsu serve`）](../BE-0011-local-web-ui-serve/BE-0011-local-web-ui-serve-ja.md)、
   [BE-0072 — serve Web UI のレスポンシブ対応](../BE-0072-responsive-web-ui/BE-0072-responsive-web-ui-ja.md)
   （拡張する UI と、引き継ぐ小さい画面向けレイアウト）。
-* [evidence.md](../../docs/ja/evidence.md)、[configuration.md](../../docs/ja/configuration.md)
+* [evidence.md](../../docs/guides/evidence.md)、[configuration.md](../../docs/reference/config.md)
   （マップが集計する、捕捉したアーティファクトと宣言済みの名前空間）。[CLAUDE.md](../../AGENTS.md)、
-  [DESIGN §2](../../DESIGN.md)（どの数字も決定的な数え上げで、合否ではありません）。
+  [DESIGN §2](../../docs/concepts.md)（どの数字も決定的な数え上げで、合否ではありません）。

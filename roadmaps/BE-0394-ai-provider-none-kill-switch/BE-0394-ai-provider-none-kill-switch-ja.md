@@ -261,5 +261,5 @@ triage は到達可能なまま残ります。スクリーンショットを送�
 - [BE-0315：ネイティブなリアクティブアラート処理](../BE-0315-ios-native-system-alert-handling/BE-0315-ios-native-system-alert-handling-ja.md)：AI を切っても動き続ける決定的な経路。
 - [BE-0382：システムアラートガードのプロンプト別ルール](../BE-0382-system-alert-per-prompt-rules/BE-0382-system-alert-per-prompt-rules-ja.md)：ネイティブ経路がプロンプトに答えるためのルール。
 - [BE-0196：AI のトークン使用量と費用の記録](../BE-0196-ai-usage-cost-ledger/BE-0196-ai-usage-cost-ledger-ja.md)：検証可能な成果が読む台帳。
-- [`docs/ja/configuration.md`](../../docs/ja/configuration.md)：`ai:` ブロックとその解決順序。
-- [`docs/ja/ai-boundary.md`](../../docs/ja/ai-boundary.md)：どの経路がモデルに到達してよく、どの経路が到達してはならないか。
+- [`docs/ja/configuration.md`](../../docs/reference/config.md)：`ai:` ブロックとその解決順序。
+- [`docs/ja/ai-boundary.md`](../../docs/concepts.md)：どの経路がモデルに到達してよく、どの経路が到達してはならないか。

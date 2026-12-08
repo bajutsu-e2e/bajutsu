@@ -16,7 +16,7 @@
 
 ## はじめに
 
-Bajutsu は、iOS シミュレータを常駐型の runner を通して操作します。runner は、`xcodebuild test-without-building` がデバイス上で起動する XCUITest のプロセスです。runner は、HTTP のループバックポートを介して、[ドライバ](../../docs/ja/glossary.md#driver-backend-actuator-platform)からの要求に応えます。
+Bajutsu は、iOS シミュレータを常駐型の runner を通して操作します。runner は、`xcodebuild test-without-building` がデバイス上で起動する XCUITest のプロセスです。runner は、HTTP のループバックポートを介して、[ドライバ](../../docs/reference/glossary.md)からの要求に応えます。
 
 runner がシナリオの途中でクラッシュしても、ドライバはすぐに実行を失敗させるわけではありません。runner が再びポートに応答するまで最大60秒待ちます。runner が戻ってくれば、呼び出しを出し直します。
 

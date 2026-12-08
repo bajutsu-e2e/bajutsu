@@ -276,7 +276,7 @@ Nothing here is app-specific. The change reads no new config, and the driver int
 
 ## References
 
-[DESIGN §6.5](../../DESIGN.md); `bajutsu/record.py` (the record loop, `_execute_with_recovery`,
+[DESIGN §6.5](../../docs/concepts.md); `bajutsu/record.py` (the record loop, `_execute_with_recovery`,
 `_settle_step`, `_screenshot_bytes`), `bajutsu/agent.py` (`Observation` / `Proposal` / the `Agent`
 protocol), `bajutsu/claude_agent.py` (`next_action`, `proposal_from_call`, `_to_proposal`,
 `SYSTEM_PROMPT`,

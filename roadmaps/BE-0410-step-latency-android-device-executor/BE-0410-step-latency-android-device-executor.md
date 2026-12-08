@@ -49,7 +49,7 @@ The resident server already has what an executor needs: a live `UiAutomation` se
 3. **Inject taps and pans with `UiAutomation.injectInputEvent`**, confirming publication by the event type the injection produces. A fixed wait or a follow-up read no longer confirms it.
 4. **Capture screenshots with `UiAutomation.takeScreenshot()`**, returned alongside the step's result. A separate `adb exec-out screencap` subprocess call no longer captures them.
 
-Selector resolution ports the host's `resolve_unique` logic ([`bajutsu/common/drivers/base.py`](../../bajutsu/common/drivers/base.py)) to Kotlin. The port includes the Android-specific derived-label fallback ([`drivers/adb.py:251-282`](../../bajutsu/common/drivers/adb.py)), per BE-0408's shared selector-semantics contract. The driver conformance suite ([BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md)) verifies the port, the same way it verifies the iOS executor's port.
+Selector resolution ports the host's `resolve_unique` logic ([`bajutsu/common/drivers/base.py`](../../bajutsu/common/drivers/base)) to Kotlin. The port includes the Android-specific derived-label fallback ([`drivers/adb.py:251-282`](../../bajutsu/common/drivers/adb)), per BE-0408's shared selector-semantics contract. The driver conformance suite ([BE-0114](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md)) verifies the port, the same way it verifies the iOS executor's port.
 
 ## Alternatives considered
 
@@ -90,6 +90,6 @@ Selector resolution ports the host's `resolve_unique` logic ([`bajutsu/common/dr
 [BE-0114 — Driver conformance suite](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md),
 [BE-0210 — Android on-device actuation fidelity](../BE-0210-android-actuation-fidelity/BE-0210-android-actuation-fidelity.md),
 [BE-0234 — Speed up adb scenario runs](../BE-0234-adb-run-performance/BE-0234-adb-run-performance.md),
-[`bajutsu/common/drivers/base.py`](../../bajutsu/common/drivers/base.py),
-[`bajutsu/common/drivers/adb.py`](../../bajutsu/common/drivers/adb.py),
+[`bajutsu/common/drivers/base.py`](../../bajutsu/common/drivers/base),
+[`bajutsu/common/drivers/adb.py`](../../bajutsu/common/drivers/adb),
 [`BajutsuAndroidUIAutomatorServer/server/src/androidTest/java/dev/bajutsu/android/server/ResidentServerTest.kt`](../../BajutsuAndroidUIAutomatorServer/server/src/androidTest/java/dev/bajutsu/android/server/ResidentServerTest.kt)
