@@ -2050,8 +2050,9 @@ shows, use `sleep`. Typical cases are a server-side retry throttle, or an animat
 step's own `assert` can carry a `visual` entry, which takes its own fresh, single-shot screenshot
 right there. The capture is scoped to that step's own evidence directory, so it never collides with
 the scenario's `expect`-phase capture or with another step's. `responseSchema` works here too: it
-reads the run's own schemas directory and the traffic observed so far, so the same assertion gives
-the same verdict in a step's `assert` and in `expect`.
+reads the run's own schemas directory and the exchanges observed up to that step. An exchange the
+app has not made yet is absent there, so an assertion placed before the request fails with "no
+matching exchange", while the same entry in `expect` sees the whole timeline and passes.
 
 ```yaml
 - assert:
