@@ -24,13 +24,23 @@ class Mailbox(_Model):
     `INBOX`), because POP3 has a single inbox.
     """
 
-    kind: str
-    host: str
-    port: int | None = Field(default=None, ge=1, le=65535)
-    security: Literal["tls", "starttls"] = "tls"
-    username: str
-    password: str
-    folder: str | None = None
+    kind: str = Field(description="Mailbox adapter: `imap` or `pop3`.")
+    host: str = Field(description="Mail server host.")
+    port: int | None = Field(
+        default=None,
+        ge=1,
+        le=65535,
+        description="Mail server port; defaulted from `kind` and `security`.",
+    )
+    security: Literal["tls", "starttls"] = Field(
+        default="tls",
+        description="Connection security: `tls` or `starttls`; both verify the certificate and server name.",
+    )
+    username: str = Field(description="Login name.")
+    password: str = Field(description="Login password, commonly a `${secrets.*}` reference.")
+    folder: str | None = Field(
+        default=None, description="IMAP folder to read; `INBOX` when unset, and ignored by POP3."
+    )
 
     @model_validator(mode="before")
     @classmethod

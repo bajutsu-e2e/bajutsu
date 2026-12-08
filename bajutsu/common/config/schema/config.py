@@ -33,15 +33,32 @@ class Config(_Model):
     working, and `bajutsu.serve.orgs` owns the org model.
     """
 
-    defaults: Defaults = Field(default_factory=Defaults)
-    targets: dict[str, TargetConfig] = Field(default_factory=dict)
+    defaults: Defaults = Field(
+        default_factory=Defaults,
+        description="Team-wide defaults merged into each target before it is validated.",
+    )
+    targets: dict[str, TargetConfig] = Field(
+        default_factory=dict, description="Per-app config, keyed by target name."
+    )
     # Kept as written: `check_templates` checks each template's top-level keys at load, and its
     # nested fields are checked through the targets that extend it (BE-0471).
-    templates: dict[str, dict[str, Any]] = Field(default_factory=dict)
-    notify: list[NotifyEndpoint] = Field(default_factory=list)
-    reserved_namespaces: list[str] = Field(default_factory=list, alias="reservedNamespaces")
+    templates: dict[str, dict[str, Any]] = Field(
+        default_factory=dict,
+        description="Named partial target blocks that a target pulls in with `extends`; a template is never a target.",
+    )
+    notify: list[NotifyEndpoint] = Field(
+        default_factory=list, description="Webhook notification sinks."
+    )
+    reserved_namespaces: list[str] = Field(
+        default_factory=list,
+        alias="reservedNamespaces",
+        description="Identifier namespaces reserved team-wide; the value is carried onto the effective config, which no check reads today.",
+    )
     # Configurable doctor thresholds (BE-0024). Always present; defaults to DoctorConfig() (0.9/0.7).
-    doctor: DoctorConfig = Field(default_factory=DoctorConfig)
+    doctor: DoctorConfig = Field(
+        default_factory=DoctorConfig,
+        description="Thresholds for `bajutsu doctor`'s identifier-coverage grading.",
+    )
 
     @model_validator(mode="before")
     @classmethod

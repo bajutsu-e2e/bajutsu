@@ -12,13 +12,28 @@ from ._model import _Model
 class XcuitestConfig(_Model):
     """Per-target XCUITest runner config (`targets.<name>.xcuitest`, BE-0019)."""
 
-    test_runner: str | None = Field(default=None, alias="testRunner")
-    build: str | None = None
+    test_runner: str | None = Field(
+        default=None,
+        alias="testRunner",
+        description="Prebuilt XCUITest runner, taken from `driver.runner.testRunner`.",
+    )
+    build: str | None = Field(
+        default=None,
+        description="Command that builds the runner, taken from `driver.runner.build`.",
+    )
     # Which iOS target the same `xcodebuild` driving layer runs against (BE-0238): `simulator`
     # (the BE-0019 default) or a real `device`. It only selects the `-destination` platform and
     # whether simctl device-prep applies; an unknown value fails closed here at config load.
-    device_type: Literal["simulator", "device"] = Field(default="simulator", alias="deviceType")
+    device_type: Literal["simulator", "device"] = Field(
+        default="simulator",
+        alias="deviceType",
+        description="Whether the runner drives a `simulator` or a real `device`.",
+    )
     # The host address(es) a real device reaches the network collector on, comma-separated. Unset,
     # the run offers every routable address of the host's interfaces and the app keeps the one that
     # answers; `BAJUTSU_HOST_ADDRESS` overrides this for a host whose address changes per run.
-    host_address: str | None = Field(default=None, alias="hostAddress")
+    host_address: str | None = Field(
+        default=None,
+        alias="hostAddress",
+        description="Comma-separated host addresses a real device reaches the network collector on; every routable address when unset.",
+    )

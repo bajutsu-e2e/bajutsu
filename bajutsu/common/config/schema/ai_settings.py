@@ -22,17 +22,41 @@ class AiSettings(_Model):
     # here: the deterministic core must not import the AI provider stack (BE-0112), and the registry
     # that owns the valid names lives in the periphery (`bajutsu.common.ai`). An unknown name fails closed
     # in that registry the first time an AI path resolves the provider, not at config load.
-    provider: str | None = None
-    model: str | None = None  # override the path's default model
-    base_url: str | None = Field(default=None, alias="baseUrl")  # self-hosted gateway / proxy
-    key_env: str | None = Field(default=None, alias="keyEnv")  # NAME of the env var (never the key)
-    effort: str | None = None  # reasoning-effort level: low/medium/high/xhigh/max (claude-code)
+    provider: str | None = Field(
+        default=None,
+        description="Registered AI provider name; `anthropic` when unset. An unknown name fails when an AI path first resolves the provider.",
+    )
+    model: str | None = Field(
+        default=None, description="Model that overrides the AI path's default."
+    )
+    base_url: str | None = Field(
+        default=None, alias="baseUrl", description="Endpoint of a self-hosted gateway or proxy."
+    )
+    key_env: str | None = Field(
+        default=None,
+        alias="keyEnv",
+        description="Name of the environment variable that holds the API key, read at call time; never the key itself.",
+    )
+    effort: str | None = Field(
+        default=None,
+        description="Reasoning-effort level: `low`, `medium`, `high`, `xhigh`, or `max`.",
+    )
     # AI output language for the model's generated prose (BE-0188): ja | en | auto. `auto` (the
     # default) keeps today's behavior — `record` follows the goal's language, `crawl` stays English.
     # Governs authoring/investigation prose only; never the deterministic run/CI verdict.
-    language: str | None = None
+    language: str | None = Field(
+        default=None,
+        description="Language of the model's generated prose: `ja`, `en`, or `auto`; it never affects the run verdict.",
+    )
     # AI usage/cost ledger (BE-0196), reporting only — never on the run/CI verdict. `usageLedger` is
     # the JSONL ledger path (unset = default under runs/, empty = disabled); `pricing` overrides the
     # shipped per-token rates, keyed by "provider/model" (e.g. "api-key/sonnet").
-    usage_ledger: str | None = Field(default=None, alias="usageLedger")
-    pricing: dict[str, PricingEntry] | None = None
+    usage_ledger: str | None = Field(
+        default=None,
+        alias="usageLedger",
+        description="Path of the JSONL usage ledger; the default under `runs/` when unset, disabled when empty.",
+    )
+    pricing: dict[str, PricingEntry] | None = Field(
+        default=None,
+        description="Per-token rates that override the shipped ones, keyed by `provider/model`.",
+    )

@@ -14,12 +14,14 @@ import pkgutil
 import pytest
 from pydantic import BaseModel
 
-COVERED = [
-    "bajutsu.common.scenario.models",
+# (package, sub-packages still without descriptions). The skip list empties as each slice lands.
+COVERED: list[tuple[str, tuple[str, ...]]] = [
+    ("bajutsu.common.scenario.models", ()),
+    ("bajutsu.common.config.schema", ("platform",)),
 ]
 
 
-def _models(package: str) -> list[type[BaseModel]]:
+def _models(package: str, skip: tuple[str, ...]) -> list[type[BaseModel]]:
     root = importlib.import_module(package)
     found: dict[type[BaseModel], None] = {}
     # `root` first: `walk_packages` yields submodules only, so a model declared in the package's own
@@ -28,20 +30,24 @@ def _models(package: str) -> list[type[BaseModel]]:
         importlib.import_module(info.name)
         for info in pkgutil.walk_packages(root.__path__, package + ".")
     ]
+    skipped = tuple(f"{package}.{name}" for name in skip)
     for module in modules:
+        if module.__name__.startswith(skipped):
+            continue
         for obj in vars(module).values():
             if (
                 isinstance(obj, type)
                 and issubclass(obj, BaseModel)
                 and obj.__module__.startswith(package)
+                and not obj.__module__.startswith(skipped)
             ):
                 found[obj] = None
     return list(found)
 
 
-@pytest.mark.parametrize("package", COVERED)
-def test_every_field_has_a_description(package: str) -> None:
-    models = _models(package)
+@pytest.mark.parametrize(("package", "skip"), COVERED)
+def test_every_field_has_a_description(package: str, skip: tuple[str, ...]) -> None:
+    models = _models(package, skip)
     assert models, f"no models found under {package}"
     missing = [
         f"{m.__module__}.{m.__name__}.{name}"

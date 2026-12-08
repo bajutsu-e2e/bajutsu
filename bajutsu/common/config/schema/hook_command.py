@@ -44,11 +44,21 @@ class HookSandbox(_Model):
     reaches them.
     """
 
-    docker_image: str | None = Field(default=None, alias="dockerImage")
+    docker_image: str | None = Field(
+        default=None,
+        alias="dockerImage",
+        description="Image the hook container is built from; exclusive with `dockerfile`.",
+    )
     # A path inside the config's own directory, so an uploaded bundle cannot build from elsewhere on
     # the host; checked where the container is started, against the directory the worker prepared.
-    dockerfile: str | None = None
-    ports: list[int] = Field(default_factory=list)
+    dockerfile: str | None = Field(
+        default=None,
+        description="Dockerfile inside the config's own directory the container is built from; exclusive with `dockerImage`.",
+    )
+    ports: list[int] = Field(
+        default_factory=list,
+        description="Container ports published to the worker's loopback interface.",
+    )
 
     @model_validator(mode="after")
     def _one_image_source(self) -> Self:
