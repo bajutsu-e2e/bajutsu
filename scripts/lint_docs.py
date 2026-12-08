@@ -119,7 +119,9 @@ def check_shape(path: Path, text: str) -> list[Finding]:
     lines = text.splitlines()
     body = len(lines)
     if REFERENCES_HEADING in lines:
-        body = lines.index(REFERENCES_HEADING)
+        start = lines.index(REFERENCES_HEADING)
+        if not any(line.startswith("##") for line in lines[start + 1 :]):
+            body = start
     if body > MAX_LINES:
         findings.append(
             Finding(path, MAX_LINES + 1, f"{body} lines exceeds {MAX_LINES}: split the page")

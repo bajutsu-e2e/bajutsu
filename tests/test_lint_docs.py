@@ -177,3 +177,11 @@ def test_an_index_missing_a_sibling_page_is_reported(tmp_path: Path) -> None:
 def test_a_previous_tables_rows_are_not_a_legend(tmp_path: Path) -> None:
     page = _PAGE + "\n✅ yes.\n\n| a |\n|---|\n| ✅ |\n\n| b |\n|---|\n| ✅ |\n"
     assert any("without a legend" in m for m in _messages(_repo(tmp_path, {"index.md": page})))
+
+
+def test_only_a_closing_references_section_leaves_the_line_budget(tmp_path: Path) -> None:
+    refs = "\n## References\n\n- [x](index.md)\n"
+    closing = _PAGE + refs + "- [y](index.md)\n" * ld.MAX_LINES
+    trailing = _PAGE + refs + "\n## More\n\n" + "- item\n" * ld.MAX_LINES
+    assert not any("exceeds" in m for m in _messages(_repo(tmp_path / "a", {"index.md": closing})))
+    assert any("exceeds" in m for m in _messages(_repo(tmp_path / "b", {"index.md": trailing})))
