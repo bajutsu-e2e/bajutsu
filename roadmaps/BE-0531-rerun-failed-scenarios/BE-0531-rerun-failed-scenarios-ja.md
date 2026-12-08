@@ -9,6 +9,7 @@
 | 提案者 | [@0x0c](https://github.com/0x0c) |
 | 状態 | **実装済み** |
 | トラッキング Issue | [検索](https://github.com/bajutsu-e2e/bajutsu/issues?q=is%3Aissue+label%3Aroadmap-tracking+in%3Atitle+"BE-0531") |
+| 実装 PR | [#2834](https://github.com/bajutsu-e2e/bajutsu/pull/2834) |
 | トピック | Authoring experience |
 | 関連 | [BE-0370](../BE-0370-graceful-run-cancel/BE-0370-graceful-run-cancel-ja.md), [BE-0021](../BE-0021-ai-triage/BE-0021-ai-triage-ja.md), [BE-0110](../BE-0110-evidence-store-uri/BE-0110-evidence-store-uri-ja.md), [BE-0049](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit-ja.md), [BE-0102](../BE-0102-run-stats-dashboard/BE-0102-run-stats-dashboard-ja.md) |
 <!-- /BE-METADATA -->
@@ -242,6 +243,10 @@ serve の run 画面に再実行のボタンを置くことは、後の項目に
 - [x] 単位3: `--rerun-failed`、target の検査、manifest とレポートの `rerunOf` と `notFound`、終了コードの規則
 - [x] 単位4: run record の列と、再実行の run のデフォルト除外
 - [x] 単位5: 両言語のドキュメント
+
+ログは次のとおりです。
+
+2026-12-08：5 つの単位をまとめて実装しました（[#2834](https://github.com/bajutsu-e2e/bajutsu/pull/2834)）。`bajutsu run --rerun-failed <run>` は、前の manifest を読み取り専用で読み、通らなかったシナリオ、data 行、マトリックスのセルだけを再実行します。新しい manifest には `rerunOf` と `notFound` を記録します（スキーマ 29）。見つからないセルや対象外のセルがあると、再実行は `ok: false` で終了コード 1 になります。どのレポートにも、CI のサマリーと Webhook にも、この判定が届きます。`flakiness`、`audit --history`、`stats`、serve のパネルは、`--include-reruns` を渡さない限り再実行を除きます。`serve` の run 画面に再実行のボタンはありません。
 
 ## 参考
 
