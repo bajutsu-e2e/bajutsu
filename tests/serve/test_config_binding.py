@@ -11,10 +11,9 @@ from __future__ import annotations
 import dataclasses
 from functools import partial
 from pathlib import Path
-from typing import Any
 
 import pytest
-from _shared import fake_popen, project
+from _shared import _admitted, fake_popen, project
 
 from bajutsu import serve as srv
 from bajutsu.serve import operations as ops
@@ -154,11 +153,6 @@ def test_a_registered_job_keeps_the_directory_it_was_accepted_against(tmp_path: 
 
     assert state.binding.cwd != at_enqueue  # the live binding did move
     assert job.cwd == at_enqueue  # the accepted job did not
-
-
-def _admitted(target: Any, job: srv.Job, **caps: int) -> srv.Job | None:
-    """*job* when submitting it admits it, None when the caps hold it (BE-0170)."""
-    return job if job in target.submit(job, **caps) else None
 
 
 def test_the_capped_registration_path_freezes_it_too(tmp_path: Path) -> None:

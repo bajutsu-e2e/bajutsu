@@ -8,9 +8,8 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
 
-from _shared import _post, _serve, fake_popen, project
+from _shared import _admitted, _post, _serve, fake_popen, project
 from sqlalchemy import Engine
 
 from bajutsu import serve as srv
@@ -115,11 +114,6 @@ def test_unlimited_when_cap_is_zero(tmp_path: Path) -> None:
     finally:
         server.shutdown()
         server.server_close()
-
-
-def _admitted(target: Any, job: srv.Job, **caps: int) -> srv.Job | None:
-    """*job* when submitting it admits it, None when the caps hold it (BE-0170)."""
-    return job if job in target.submit(job, **caps) else None
 
 
 def test_cap_releases_a_job_the_jobs_table_finished(

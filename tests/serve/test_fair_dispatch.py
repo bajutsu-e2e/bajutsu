@@ -306,3 +306,26 @@ def test_a_dispatch_that_raises_does_not_strand_the_rest_of_the_batch() -> None:
     assert broken.status == "done" and broken.exit_code != 0
     ops.dispatch.dispatch_admitted(state)
     assert next_up in flaky.jobs and next_up.status == "running"
+
+
+def test_a_requests_own_failed_dispatch_still_raises_after_the_batch_went_out() -> None:
+    class _Down:
+        def __init__(self) -> None:
+            self.jobs: list[srv.Job] = []
+
+        def dispatch(self, _state: srv.ServeState, job: srv.Job) -> None:
+            if job.org == "acme":
+                raise RuntimeError("database is down")
+            self.jobs.append(job)
+
+    down = _Down()
+    state = srv.ServeState(runs_dir=Path("runs"), executor=down, max_concurrent=2)
+    seeds = [_register_and_dispatch(state, srv.Job(cmd=[], org="seed")) for _ in range(2)]
+    next_up = _register_and_dispatch(state, srv.Job(cmd=[], org="globex"))
+    assert next_up.status == "queued"
+    _finish(*seeds)
+    # Two slots free: acme's request admits globex's held job and its own, in one batch. Its own
+    # dispatch fails, so the caller gets the error (a 500), yet globex's job still went out.
+    with pytest.raises(RuntimeError, match="could not dispatch job"):
+        _register_and_dispatch(state, srv.Job(cmd=[], org="acme"))
+    assert down.jobs == [*seeds, next_up]

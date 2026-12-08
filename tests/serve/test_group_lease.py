@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from _shared import _admitted
 from sqlalchemy import Engine, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -445,11 +446,6 @@ def test_an_advisory_lock_key_fits_a_signed_32_bit_integer(name: str) -> None:
     from bajutsu.serve.server.db.sql_repository import _lock_key
 
     assert -(2**31) <= _lock_key(name) < 2**31
-
-
-def _admitted(target: Any, job: srv.Job, **caps: int) -> srv.Job | None:
-    """*job* when submitting it admits it, None when the caps hold it (BE-0170)."""
-    return job if job in target.submit(job, **caps) else None
 
 
 def test_the_state_counts_a_leased_group_job_against_a_plain_run(

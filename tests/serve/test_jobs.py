@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from _shared import FakeProc, fake_popen, project
+from _shared import FakeProc, _admitted, fake_popen, project
 
 from bajutsu import serve as srv
 from bajutsu.common.backend_cli import simctl as simctl_mod
@@ -700,11 +700,6 @@ def test_register_does_not_alias_caller_collections(tmp_path: Path) -> None:
     materials["b.yaml"] = "y"
     assert job.udids == ["U1"]
     assert job.materials == {"a.yaml": "x"}
-
-
-def _admitted(target: Any, job: srv.Job, **caps: int) -> srv.Job | None:
-    """*job* when submitting it admits it, None when the caps hold it (BE-0170)."""
-    return job if job in target.submit(job, **caps) else None
 
 
 def test_try_new_job_caps_concurrency_per_user(tmp_path: Path) -> None:

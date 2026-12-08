@@ -317,7 +317,11 @@ def _register_and_dispatch(
             org=job.org,
             actor=job.actor,
         )
-    _dispatch_each(state, admitted)
+    # The rest of the batch goes out first: they are other requests' jobs, and this request's own
+    # failure must not strand them. Raising afterwards keeps the answer a 500, so a caller can tell
+    # "the server could not queue this" from "the test failed".
+    if job in _dispatch_each(state, admitted):
+        raise RuntimeError(f"could not dispatch job {job.id}")
     return job
 
 
@@ -333,7 +337,10 @@ def dispatch_admitted(state: ServeState) -> None:
 DISPATCH_FAILED_LINE = "error: the server could not queue this job for a worker; see the server log"
 
 
-def _dispatch_each(state: ServeState, admitted: list[Job]) -> None:
+def _dispatch_each(state: ServeState, admitted: list[Job]) -> list[Job]:
+    """Dispatch every admitted job. Returns the ones whose dispatch raised, already failed and with
+    their slots freed."""
+    failed: list[Job] = []
     for job in admitted:
         # The drain already marked every admitted job running, so one whose dispatch raised would
         # hold a cap slot forever and strand the rest of the batch, which may be other orgs' jobs.
@@ -342,8 +349,10 @@ def _dispatch_each(state: ServeState, admitted: list[Job]) -> None:
         except Exception:
             _logger.exception("could not dispatch job %s", job.id)
             fail_unrun_job(state, job, DISPATCH_FAILED_LINE)
+            failed.append(job)
             continue
         _log_dispatched(job)
+    return failed
 
 
 def _log_dispatched(job: Job) -> None:

@@ -93,7 +93,8 @@ class Job:
     # Worker-side only: the `commandExecutions` records of commands the worker ran for the job before
     # spawning it (its `subject.build`), merged into the run's manifest afterwards (BE-0492).
     command_records: list[dict[str, Any]] = field(default_factory=list)
-    status: str = "running"  # running | done
+    # queued (held at the caps, holding no slot: BE-0170) | running | done
+    status: str = "running"
     # Whether this job has given up its concurrency-cap slot. Separate from `status` because a job
     # that ran on a remote worker keeps `status == "running"` on the control plane by design
     # (BE-0015 W2) — its terminal state lives in the jobs table, and `job_view` falls back to the

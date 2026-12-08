@@ -1869,13 +1869,14 @@ orgs:
     targets: [demo, checkout]
 ```
 
-The `weight` key is a whole number with a default of one. It sets the org's share of the Mac pool while
-jobs of two or more orgs wait at the caps. An org of weight three gets three turns to
-each turn of an org of weight one
+The `weight` key takes a whole number, and 1 is the default. It sets the org's share of the Mac pool
+while jobs of two or more orgs wait at the caps. An org of weight 3 gets three turns to each turn
+of an org of weight 1, the default
 ([BE-0170](../roadmaps/BE-0170-weighted-fair-org-dispatch/BE-0170-weighted-fair-org-dispatch.md)).
-Like `targets`, the weight stays in the configuration `serve` started with. It does so even on a
-deployment that keeps org membership in the database. [Self-hosting](self-hosting.md) explains how
-the server orders the jobs that wait.
+
+Like `targets`, the weight stays in the configuration `serve` started with. That holds even when the
+database keeps org membership. [Self-hosting](self-hosting.md) explains how the server orders the
+jobs that wait.
 
 `allowedRepositories` is the org's **machine** roster, beside the human ones
 ([BE-0414](../roadmaps/BE-0414-ci-oidc-machine-identity/BE-0414-ci-oidc-machine-identity.md)): the
