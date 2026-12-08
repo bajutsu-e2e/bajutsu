@@ -48,12 +48,12 @@ Five states exist in the queue ([`sql_repository.py`](../../bajutsu/serve/server
 | State | Meaning | Left by |
 |---|---|---|
 | `queued` | Waits for a worker whose tokens cover the job. | A lease or a cancel. |
-| `leased` | One worker holds it, while it runs and uploads. | A result, a lapsed lease, a decline, or a cancel. |
+| `leased` | One worker holds it while it runs. | A result, a lapsed lease, a decline, or a cancel. |
 | `done` | The worker posted a result with no error. | Terminal. |
 | `failed` | The worker posted an error, or the attempts ran out. | Terminal. |
 | `cancelled` | A cancel reached the job. | Terminal. |
 
-Running and uploading are phases of `leased`, not states ([`repository.py`](../../bajutsu/serve/server/db/repository.py)). The state `done` means the worker finished the job. The run's own pass or fail lives in its manifest.
+Running is a phase of `leased`, not a state ([`repository.py`](../../bajutsu/serve/server/db/repository.py)). Uploading is not a phase of `leased` either. The worker posts the result first, so the job is already `done` or `failed` while its evidence uploads. The state `done` means the worker finished the job. The run's own pass or fail lives in its manifest.
 
 ## One job, end to end
 
