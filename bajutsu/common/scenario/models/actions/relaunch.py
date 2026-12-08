@@ -11,8 +11,9 @@ class Relaunch(_Model):
     """`relaunch` action — restart the app process, optionally overriding its launch env/args."""
 
     env: dict[str, str] | None = Field(
-        default=None, description="Environment variables overriding the launch environment."
+        default=None,
+        description="Environment variables merged over the launch environment, key by key.",
     )
     args: list[str] | None = Field(
-        default=None, description="Launch arguments overriding the target's."
+        default=None, description="Launch arguments appended to the target's for this launch."
     )

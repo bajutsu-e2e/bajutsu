@@ -23,7 +23,7 @@ class ChooseFiles(_Model):
 
     into: ElementSelector = Field(description="Selector of the file input to fill.")
     files: list[str] = Field(
-        description="Fixture files to hand to the input, resolved against the scenario file."
+        description="Fixture files to hand to the input, resolved against the file that holds the step."
     )
     # Set by the fixture resolver at load (`scenario/fixture_refs.py`); never serialized.
     _resolved: list[Path] = PrivateAttr(default_factory=list)
