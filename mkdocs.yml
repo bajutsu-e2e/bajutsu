@@ -1,13 +1,11 @@
-# Public website + bilingual docs portal + generated API reference (BE-0093, extending BE-0065).
-# Built by `make docs` (`mkdocs build --strict`) — a separate, heavier path kept out of the
-# deterministic `make check` gate, like on-device E2E. mkdocstrings reads each public symbol's typed
-# signature and docstring statically (via griffe), so the build imports none of the lazy/optional
-# backends (playwright, fastapi, redis, boto3) — no mocking needed.
+# Public documentation site and generated API reference. Built by `make docs`
+# (`mkdocs build --strict`), a heavier path kept out of the deterministic `make check` gate.
+# mkdocstrings reads each public symbol's typed signature and docstring statically (via griffe),
+# so the build imports none of the lazy/optional backends.
 #
-# Links that escape docs/ (../DESIGN.md, ../roadmaps/…) are rewritten to absolute GitHub URLs at
-# build time by the scripts/docs_repo_links.py hook, so the in-repo source keeps its GitHub-readable
-# relative links while --strict stays green. The English/日本語 switch is driven by
-# mkdocs-static-i18n's folder mode: English at docs/*.md, the Japanese mirror under docs/ja/.
+# Links that escape docs/ (../README.md, ../roadmaps/…) are rewritten to absolute GitHub URLs at
+# build time by the scripts/docs_repo_links.py hook, so the in-repo source keeps its
+# GitHub-readable relative links while --strict stays green.
 site_name: Bajutsu
 site_url: https://bajutsu-e2e.github.io/bajutsu/
 site_description: Natural-language-driven, determinism-first E2E testing — a platform-neutral core behind one Driver backend.
@@ -15,21 +13,17 @@ repo_url: https://github.com/bajutsu-e2e/bajutsu
 docs_dir: docs
 use_directory_urls: false
 
-# The slim docs/README.md files are the GitHub folder index, not site pages; the site's landing page
-# is docs/index.md. Excluding them avoids a README.md↔index.md output collision and keeps their
-# repo-relative links out of the --strict link check.
+# Folder notes for agents, not site pages. Each README.md is a folder index and a site page.
 exclude_docs: |
-  README.md
-  ja/README.md
   AGENTS.md
 
 theme:
   name: material
-  custom_dir: overrides
   logo: assets/logo.png
   favicon: assets/logo.png
   features:
     - navigation.sections
+    - navigation.indexes
     - navigation.top
     - content.code.copy
     - search.suggest
@@ -45,11 +39,8 @@ theme:
         icon: material/weather-sunny
         name: Switch to light mode
 
-# The docs were authored to render on GitHub, so headings carry GitHub-style anchors (Unicode
-# preserved, spaces → hyphens). pymdownx's slugify reproduces those, so the in-page `#anchor` links
-# resolve under --strict; the default toc slugify strips non-ASCII and would break every Japanese
-# anchor. The rest is the mkdocs-material baseline the pages assume (tables, admonitions, fenced
-# code, footnotes).
+# Headings carry GitHub-style anchors, so an in-page `#anchor` link resolves the same way on
+# GitHub and under --strict.
 markdown_extensions:
   - toc:
       permalink: true
@@ -62,10 +53,7 @@ markdown_extensions:
   - admonition
   - footnotes
   - pymdownx.highlight
-  # The `mermaid` custom fence lets mkdocs-material render ```mermaid blocks client-side (the
-  # theme bundles the JS), matching how GitHub already renders the same fences natively — so a
-  # diagram's mermaid source (kept in the page for editability) looks the same in both places. A
-  # follow-up will pair each diagram with a checked-in SVG render behind a collapsed <details>.
+  # Render ```mermaid blocks client-side, as GitHub does natively.
   - pymdownx.superfences:
       custom_fences:
         - name: mermaid
@@ -79,65 +67,7 @@ hooks:
 
 plugins:
   - search
-  # English is the default (docs/*.md); Japanese is the docs/ja/ mirror. A page with no ja sibling
-  # (the generated api/ reference) falls back to English on the Japanese site.
-  - i18n:
-      docs_structure: folder
-      reconfigure_material: true
-      reconfigure_search: true
-      languages:
-        - locale: en
-          name: English
-          default: true
-          build: true
-        - locale: ja
-          name: 日本語
-          build: true
-          nav_translations:
-            Home: ホーム
-            Roadmap status: ロードマップの状況
-            Getting started: はじめに
-            Getting started (iOS): はじめに（iOS）
-            Getting started (web track): はじめに（web トラック）
-            Overview: 概要
-            Showcase app: ショーケースアプリ
-            Concepts: コンセプト
-            Glossary: 用語集
-            Architecture: アーキテクチャ
-            Developer guide: 開発者ガイド
-            Vision: ビジョン
-            Run loop: 実行ループ
-            Authoring scenarios: シナリオの作成
-            Scenarios: シナリオ
-            Cookbook: クックブック
-            Selectors: セレクタ
-            DSL grammar: DSL 文法
-            Recording: 記録
-            Codegen: コード生成
-            Drivers & platforms: ドライバとプラットフォーム
-            Drivers: ドライバ
-            iOS and Android parity: iOS と Android の機能差
-            Network: ネットワーク
-            iOS on a real device and in a device cloud: iOS を実機とデバイスクラウドで動かす
-            Evidence & reporting: evidence とレポート
-            Evidence: evidence
-            Reporting: レポート
-            Operating: 運用
-            Web UI: Web UI
-            Configuration: 設定
-            Self-hosting: セルフホスティング
-            AI development: AI 開発
-            Contributor workflow tutorial: コントリビューターワークフローチュートリアル
-            API reference: API リファレンス
-            Scenario schema: シナリオスキーマ
-            Driver & selectors: ドライバとセレクタ
-            Runner: ランナー
-            Assertions: アサーション
-  # The English-only API reference is built into the Japanese site too (fallback), so every Python
-  # object is documented at both api/… and ja/api/…. resolve_closest points each cross-reference at
-  # the same-language copy instead of logging an ambiguous-URL warning that --strict would fail on.
-  - autorefs:
-      resolve_closest: true
+  - autorefs
   - mkdocstrings:
       handlers:
         python:
@@ -159,54 +89,88 @@ extra:
       link: https://github.com/bajutsu-e2e/bajutsu
 
 nav:
-  - Home: index.md
-  # Generated from live BE metadata by scripts/build_roadmap_dashboard.py (BE-0094) into
-  # docs/api/roadmap.md (gitignored); `make docs` regenerates it before the build.
+  - Home: README.md
+  - Concepts: concepts.md
+  - Start:
+      - Overview: start/README.md
+      - Quickstart: start/quickstart.md
+      - First scenario: start/first-scenario.md
+      - iOS Simulator: start/ios.md
+      - Android emulator: start/android.md
+      - Onboard your app: start/onboard-your-app.md
+  - Guides:
+      - Overview: guides/README.md
+      - Cookbook: guides/cookbook.md
+      - AI authoring: guides/ai-authoring.md
+      - Evidence: guides/evidence.md
+      - Reports: guides/reports.md
+      - CI: guides/ci.md
+      - Codegen: guides/codegen.md
+      - Web UI: guides/web-ui.md
+      - Device cloud: guides/device-cloud.md
+      - Multi-target: guides/multi-target.md
+      - Self-hosting:
+          - Overview: guides/self-hosting/README.md
+          - On one machine: guides/self-hosting/single-machine.md
+          - A server: guides/self-hosting/server.md
+          - Workers: guides/self-hosting/workers.md
+          - Operations: guides/self-hosting/operations.md
+  - Reference:
+      - Overview: reference/README.md
+      - Cheatsheet: reference/cheatsheet.md
+      - Glossary: reference/glossary.md
+      - Scenario:
+          - Overview and file keys: reference/scenario/README.md
+          - Selectors: reference/scenario/selectors.md
+          - Waits: reference/scenario/waits.md
+          - Assertions: reference/scenario/assertions.md
+          - Input steps: reference/scenario/steps-input.md
+          - App and device steps: reference/scenario/steps-app-device.md
+          - Data steps: reference/scenario/steps-data.md
+          - Control flow: reference/scenario/control-flow.md
+          - Phases: reference/scenario/phases.md
+          - Interrupts: reference/scenario/interrupts.md
+          - Multi-target: reference/scenario/multi-target.md
+          - Network: reference/scenario/network.md
+      - CLI: reference/cli.md
+      - CLI rerun and skill install: reference/cli-rerun-skill.md
+      - Config: reference/config.md
+      - Config hooks: reference/config-hooks.md
+      - Settle config: reference/config-settle.md
+      - Outputs: reference/outputs.md
+      - Platform support: reference/platform-support.md
+      - Generated:
+          - Overview: reference/generated/README.md
+          - Scenario schema: reference/generated/scenario.md
+          - Step schema: reference/generated/scenario-steps.md
+          - Assertion schema: reference/generated/scenario-assertions.md
+          - Config schema: reference/generated/config.md
+          - CLI options: reference/generated/cli.md
+          - Backend capabilities: reference/generated/capabilities.md
+  - Internals:
+      - Overview: internals/README.md
+      - Architecture: internals/architecture.md
+      - Run pipeline: internals/run-pipeline.md
+      - Drivers: internals/drivers.md
+      - Selector resolution: internals/selector-resolution.md
+      - Recording agent: internals/recording-agent.md
+      - Serve: internals/serve.md
+      - Serve and workers: internals/serve-and-workers.md
+      - Python API:
+          - Overview: api/README.md
+          - Configuration: api/config.md
+          - Scenario schema: api/scenario.md
+          - Driver & selectors: api/drivers.md
+          - Runner: api/runner.md
+          - Assertions: api/assertions.md
+          - Network: api/network.md
+  - Contributing:
+      - Overview: contributing/README.md
+      - Gate and CI: contributing/gate-and-ci.md
+      - Git workflow: contributing/git-workflow.md
+      - Pull requests: contributing/pull-requests.md
+      - Roadmap items: contributing/roadmap-items.md
+      - Writing: contributing/writing.md
+  # Generated from roadmap metadata by scripts/build_roadmap_dashboard.py into a gitignored page;
+  # `make docs` regenerates it before the build.
   - Roadmap status: api/roadmap.md
-  - Getting started:
-      - Overview: overview.md
-      - Getting started: getting-started/index.md
-      - Getting started (iOS): getting-started/ios.md
-      - Getting started (web track): getting-started/web.md
-      - Showcase app: showcase.md
-  - Concepts:
-      - Concepts: concepts.md
-      - Glossary: glossary.md
-      - Architecture: architecture.md
-      - Developer guide: developer-guide.md
-      - Vision: vision.md
-      - Run loop: run-loop.md
-  - Authoring scenarios:
-      - Scenarios: scenarios.md
-      - Cookbook: cookbook.md
-      - Selectors: selectors.md
-      - DSL grammar: dsl-grammar.md
-      - Recording: recording.md
-      - Codegen: codegen.md
-  - Drivers & platforms:
-      - Drivers: drivers.md
-      - iOS and Android parity: platform-parity.md
-      - Network: network.md
-      - iOS on a real device and in a device cloud: ios-device-cloud.md
-  - Evidence & reporting:
-      - Evidence: evidence.md
-      - Reporting: reporting.md
-  - Operating:
-      - CLI: cli.md
-      - Web UI: web-ui.md
-      - What uses Claude: ai-boundary.md
-      - Configuration: configuration.md
-      - CI: ci.md
-      - AWS Device Farm: devicefarm.md
-      - Self-hosting: self-hosting.md
-      - AI development: ai-development.md
-      - Roadmap workflow: roadmap-workflow.md
-      - Contributor workflow tutorial: contributor-workflow-tutorial.md
-  - API reference:
-      - Overview: api/index.md
-      - Configuration: api/config.md
-      - Scenario schema: api/scenario.md
-      - Driver & selectors: api/drivers.md
-      - Runner: api/runner.md
-      - Assertions: api/assertions.md
-      - Network: api/network.md

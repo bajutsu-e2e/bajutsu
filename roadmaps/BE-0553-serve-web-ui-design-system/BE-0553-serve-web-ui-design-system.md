@@ -122,4 +122,4 @@ Log:
 - [BE-0263](../BE-0263-serve-author-tiling-layout/BE-0263-serve-author-tiling-layout.md): the tiling layout the components must fit.
 - [BE-0072](../BE-0072-responsive-web-ui/BE-0072-responsive-web-ui.md): the responsive layout the catalog keeps.
 - [BE-0442](../BE-0442-report-video-expand/BE-0442-report-video-expand.md): a recent change to `report.html` that the shared tokens must cover.
-- [`docs/web-ui.md`](../../docs/web-ui.md): the current tabs of the web interface.
+- [`docs/web-ui.md`](../../docs/guides/web-ui.md): the current tabs of the web interface.

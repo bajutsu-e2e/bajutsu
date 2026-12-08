@@ -17,8 +17,8 @@
 ## はじめに
 
 **環境ルート**は、実行が乗る環境の名前です。Bajutsu は
-[ターゲット](../../docs/ja/glossary.md#target-app-device)の config と
-[ドライバ](../../docs/ja/glossary.md#driver-backend-actuator-platform)から、ルートを導出します。ルートごとに、使える設定と能力の表が決まります。
+[ターゲット](../../docs/reference/glossary.md)の config と
+[ドライバ](../../docs/reference/glossary.md)から、ルートを導出します。ルートごとに、使える設定と能力の表が決まります。
 iOS には、Simulator、実機、WebDriver の接続先という別々のルートがあります。Android のルートは
 `android` の 1 つで、エミュレータと実機を区別しません。
 
@@ -30,7 +30,7 @@ iOS には、Simulator、実機、WebDriver の接続先という別々のルー
 | `kind: any` の追加 | iOS と Android のターゲットは、仮想端末と実機のどちらでも実行できます。 |
 
 分割に合わせて、種類を指定する新しいキー `runsOn.android.kind` を加えます。サーバーは、その種類の端末を持つ worker にジョブを渡します。
-`any` のターゲットでは、Bajutsu が[シナリオ](../../docs/ja/glossary.md#scenario-authoring)全体を実行できる種類の中から選びます。
+`any` のターゲットでは、Bajutsu が[シナリオ](../../docs/reference/glossary.md)全体を実行できる種類の中から選びます。
 
 `any` は config の値であり、ルートではありません。どの実行も、具体的なルートの 1 つに乗ります。
 
@@ -260,4 +260,4 @@ iOS と Android の全ジョブがキューに残るためです。
 - `bajutsu/common/capability/settings_support.py`：ルートごとの設定の表。
 - `bajutsu/common/capability/route_tokens.py`：ルートごとのトークン。
 - `bajutsu/common/devices/facts.py`：種類のフィルタが読む端末情報。
-- [セルフホスト](../../docs/ja/self-hosting.md)：サーバーがジョブを振り分ける仕組み。
+- [セルフホスト](../../docs/guides/self-hosting/server.md)：サーバーがジョブを振り分ける仕組み。

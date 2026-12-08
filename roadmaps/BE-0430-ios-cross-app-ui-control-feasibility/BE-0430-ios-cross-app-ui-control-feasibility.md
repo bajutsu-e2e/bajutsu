@@ -15,7 +15,7 @@
 
 ## Introduction
 
-This item lets a [scenario](../../docs/glossary.md#scenario-authoring), written in the YAML (YAML
+This item lets a [scenario](../../docs/reference/glossary.md), written in the YAML (YAML
 Ain't Markup Language) scenario language, launch an app by bundle id that the test target never
 started. The scenario then drives that app's own UI, the same way it already drives the test target.
 Driving means reading the accessibility tree, tapping, typing, and asserting.
@@ -37,7 +37,7 @@ Before this design was written, a throwaway XCTest spike confirmed the two facts
 - The resident runner's design of one long-lived test method survives repeated handoffs between
   unrelated apps. The test process does not go down.
 
-[`docs/specs/ios-cross-app-ui-control-feasibility.md`](../../docs/specs/ios-cross-app-ui-control-feasibility.md)
+[`misc/ios-cross-app-ui-control-feasibility.md`](misc/ios-cross-app-ui-control-feasibility.md)
 records both facts and the measurements behind them. This item builds on them and does not restate
 them.
 
@@ -109,7 +109,7 @@ already-installed app. The rule is not a mere recommendation.
 
 On exit, the driver activates back to whichever app was active before the block. Exit happens when
 the block's last step completes or when a step inside it fails. This mirrors the enter and leave
-contract of [`web: { within, steps }`](../../docs/dsl-grammar.md) (BE-0037) rather than inventing a
+contract of [`web: { within, steps }`](../../docs/reference/scenario/README.md) (BE-0037) rather than inventing a
 second contract.
 
 Nesting an `app:` block inside another follows the same stack discipline that the spike exercised by
@@ -137,7 +137,7 @@ new guarding for either of the two gaps below.
 ### Unit 1 — Feasibility spike (complete)
 
 The spike has already run. The Introduction and
-[`docs/specs/ios-cross-app-ui-control-feasibility.md`](../../docs/specs/ios-cross-app-ui-control-feasibility.md)
+[`misc/ios-cross-app-ui-control-feasibility.md`](misc/ios-cross-app-ui-control-feasibility.md)
 give the design and the measurements.
 
 Nothing from the spike ships. Its throwaway file was deleted. `BajutsuRunner.xcodeproj` is an
@@ -182,7 +182,7 @@ rather than assuming it away.
 
 `app:` is XCUITest-only, so it needs its own preflight token: a new per-operation capability alongside
 `handleSystemAlert` and `setPickerValue`
-([docs/architecture.md](../../docs/architecture.md#implementation-status)). BE-0212 split the old
+([docs/architecture.md](../../docs/internals/architecture.md)). BE-0212 split the old
 coarse `deviceControl` family into per-operation tokens rather than an all-or-nothing gate, and this
 token follows that split.
 
@@ -271,7 +271,7 @@ exclude the scenario's tag for the same reason.
 > (oldest first), linking the PRs.
 
 - [x] Unit 1 — feasibility spike (Safari/Maps/Contacts, cross-app `activate()` and resident-runner
-  survival confirmed; see `docs/specs/ios-cross-app-ui-control-feasibility.md`)
+  survival confirmed; see `misc/ios-cross-app-ui-control-feasibility.md`)
 - [x] Unit 2 — query/actuation target stack in `XcuitestElementProvider`
 - [x] Unit 3 — `app:`'s preflight capability token
 - [x] Unit 4 — scenario model (`App` step type) and `Driver` interface enter/leave pair
@@ -286,7 +286,7 @@ Log:
   `.runningForeground` with a non-empty tree (136/50/127 elements respectively), and activating back
   to a previous app also returned a non-empty tree (134/50 elements) with the resident test process
   never going down across the sequence (11.288s total, 0 failures). Findings recorded in
-  `docs/specs/ios-cross-app-ui-control-feasibility.md`; the spike file and its
+  `misc/ios-cross-app-ui-control-feasibility.md`; the spike file and its
   `project.pbxproj` wiring were removed afterward.
 - 2026-09-18 — Units 2–6 implemented and verified. Swift: `XcuitestElementProvider.appStack` plus
   `enterApp`/`leaveApp` (bounded `.runningForeground` poll, matching the spike's own bound), two new
@@ -367,7 +367,7 @@ Log:
 
 ## References
 
-- [`docs/specs/ios-cross-app-ui-control-feasibility.md`](../../docs/specs/ios-cross-app-ui-control-feasibility.md) —
+- [`misc/ios-cross-app-ui-control-feasibility.md`](misc/ios-cross-app-ui-control-feasibility.md) —
   the feasibility spike's design and measured results (Unit 1).
 - `BajutsuKit/Runner/Sources/XcuitestElementProvider.swift` — the single-test-target handle Unit 2
   turns into a stack, and the existing SpringBoard/SafariViewService companion handles Unit 2 leaves

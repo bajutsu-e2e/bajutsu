@@ -11,7 +11,7 @@ The stack is the bridge between BE-0016 Tier A (single Mac, no control plane) an
 multi-tenant Tier B. **One team = one org**; multi-tenant isolation is not implemented yet.
 
 The step-by-step guide covers the macOS worker, OAuth setup, and exposure. It is
-[docs/self-hosting.md](../../docs/self-hosting.md) ("Tier B — single-team self-hosting").
+[docs/guides/self-hosting/server.md](../../docs/guides/self-hosting/server.md) ("Tier B — single-team self-hosting").
 
 ## Quick start
 
@@ -80,7 +80,7 @@ targets one scenario may hold. Pass it with `bajutsu worker --worker-config <wor
 
 BE-0452 removed a target's `requires:` list, so no job can pin an iOS runtime or a device class yet.
 The worker's `--capabilities` logs a deprecation notice and goes away in the next release. See
-[capability-routed queues](../../docs/self-hosting.md#capability-routed-queues-be-0166).
+[capability-routed queues](../../docs/guides/self-hosting/workers.md).
 
 ## Verification
 

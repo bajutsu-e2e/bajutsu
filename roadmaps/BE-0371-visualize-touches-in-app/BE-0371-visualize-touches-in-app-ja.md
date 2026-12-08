@@ -43,7 +43,7 @@ iOS の run は Simulator の画面を録画します。録画にはジェスチ
 
 より深い欠落は、座標の記録では、失敗したタップが投げかける問いに答えられないことです。
 [BE-0345](../BE-0345-actuation-record/BE-0345-actuation-record-ja.md) が記録するのは、
-[driver](../../docs/ja/glossary.md#driver-backend-actuator-platform) がプラットフォームへ手渡した値です。
+[driver](../../docs/reference/glossary.md) がプラットフォームへ手渡した値です。
 それが Bajutsu 自身に観測できる最後の地点です。
 
 タップが実行され、成功と報告され、しかし画面が何も変わらなかったとします。run が生成するどの成果物と
@@ -97,7 +97,7 @@ first responder を失っていた run も同じです。
 
 ### マーカーは `CALayer` で描き、`UIView` では描かない
 
-Bajutsu はすべての[セレクタ](../../docs/ja/glossary.md#シナリオのオーサリング)を、`app.snapshot()` が
+Bajutsu はすべての[セレクタ](../../docs/reference/glossary.md)を、`app.snapshot()` が
 返すアクセシビリティ階層に対して解決します（`BajutsuKit/Runner/Sources/XcuitestElementProvider.swift:44`）。
 プライム原則 2 は、あいまいなセレクタが最初に一致したものを操作せず、即座に失敗することを求めます。
 
@@ -281,7 +281,7 @@ Xcode 自身も、`libXCTestBundleInject.dylib` を同じ方法で注入して�
   ：ドライバ側の座標記録。この項目は、アプリ側の記録でそれを補います。
 - [BE-0346 — ステップと通信ログのタイムスタンプを、動画の確認済み開始時刻に合わせる](../BE-0346-video-timing-sync/BE-0346-video-timing-sync-ja.md)
   ：ステップから動画のフレームを指定できるようにした時刻補正。
-- [`docs/ja/evidence.md`](../../docs/ja/evidence.md)：run が取得する証跡の種類。この項目が描き込む
+- [`docs/ja/evidence.md`](../../docs/guides/evidence.md)：run が取得する証跡の種類。この項目が描き込む
   動画も含みます。
 - [Visualizing Touches in iOS Apps](https://medium.com/@zzeynalov/visualizing-touches-in-ios-apps-90e048be54c2)
   ：`UIWindow.sendEvent(_:)` という割り込み地点の出典。導入方法と描画方法は、この項目で置き換えます。

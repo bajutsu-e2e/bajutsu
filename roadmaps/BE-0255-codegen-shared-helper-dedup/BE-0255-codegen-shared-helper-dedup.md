@@ -178,11 +178,11 @@ than designing an abstraction ahead of its second concrete need.
 
 - [BE-0083 — Unify the codegen emitters behind a shared scenario walk](../BE-0083-codegen-emitter-unification/BE-0083-codegen-emitter-unification.md) —
   the shared scenario walk this item extends the same "unify, don't just relocate" approach to.
-- [`bajutsu/codegen_common.py`](../../bajutsu/codegen_common.py) — the existing shared module this
+- `bajutsu/codegen_common.py` — the existing shared module this
   proposal adds the identifier/regex/duration helpers to.
-- [`bajutsu/codegen_emit.py`](../../bajutsu/codegen_emit.py) — the single dispatcher every codegen
+- `bajutsu/codegen_emit.py` — the single dispatcher every codegen
   caller already goes through; unaffected by this item.
-- [`bajutsu/codegen.py`](../../bajutsu/codegen.py),
-  [`bajutsu/codegen_uiautomator.py`](../../bajutsu/codegen_uiautomator.py),
-  [`bajutsu/codegen_playwright.py`](../../bajutsu/codegen_playwright.py) — the three per-target
+- [`bajutsu/codegen.py`](../../bajutsu/codegen),
+  `bajutsu/codegen_uiautomator.py`,
+  `bajutsu/codegen_playwright.py` — the three per-target
   emitters holding the duplicated helpers today.

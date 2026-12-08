@@ -8,7 +8,7 @@ defaults:
   evidence: { capture: [screenshot.after, elements, actionLog] }
 targets:
   showcase-swiftui:
-    platform: ios   # the XCUITest actuator (see docs/drivers.md)
+    platform: ios   # the XCUITest actuator (see docs/internals/drivers.md)
     subject:
       id: com.bajutsu.showcase.ios.swiftui
       # path and build are both relative to this config's directory (demos/), not the run's cwd

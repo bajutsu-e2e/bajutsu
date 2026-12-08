@@ -293,7 +293,7 @@ BE-0407's `recovery.py`).
 [BE-0409 — iOS on-device step executor](../BE-0409-step-latency-ios-device-executor/BE-0409-step-latency-ios-device-executor.md),
 [BE-0410 — Android on-device step executor](../BE-0410-step-latency-android-device-executor/BE-0410-step-latency-android-device-executor.md),
 [BE-0114 — Driver conformance suite](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md),
-[`docs/specs/rust-wasm-on-device-executor.md`](../../docs/specs/rust-wasm-on-device-executor.md) — the
+[`misc/rust-wasm-on-device-executor.md`](misc/rust-wasm-on-device-executor.md) — the
 full design write-up this item summarizes,
 [`bajutsu/common/drivers/base/_functions.py`](../../bajutsu/common/drivers/base/_functions.py),
 [`bajutsu/common/orchestrator/loop/_functions.py`](../../bajutsu/common/orchestrator/loop/_functions.py)

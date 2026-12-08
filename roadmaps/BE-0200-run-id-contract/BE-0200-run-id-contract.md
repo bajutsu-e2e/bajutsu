@@ -80,4 +80,4 @@ format change in one place.
 
 ## References
 
-- [`bajutsu/cli/commands/run.py`](../../bajutsu/cli/commands/run.py) · [`bajutsu/cli/commands/crawl.py`](../../bajutsu/cli/commands/crawl.py) · [`bajutsu/cli/commands/audit.py`](../../bajutsu/cli/commands/audit.py) · [`bajutsu/serve/operations/dispatch.py`](../../bajutsu/serve/operations/dispatch.py) · [`bajutsu/serve/jobs.py`](../../bajutsu/serve/jobs.py) · [`bajutsu/report/ctrf.py`](../../bajutsu/report/ctrf.py) · [`bajutsu/serve/helpers.py`](../../bajutsu/serve/helpers.py)
+- `bajutsu/cli/commands/run.py` · `bajutsu/cli/commands/crawl.py` · `bajutsu/cli/commands/audit.py` · [`bajutsu/serve/operations/dispatch.py`](../../bajutsu/serve/operations/dispatch.py) · [`bajutsu/serve/jobs.py`](../../bajutsu/serve/jobs.py) · [`bajutsu/report/ctrf.py`](../../bajutsu/common/report/ctrf.py) · [`bajutsu/serve/helpers.py`](../../bajutsu/serve/helpers.py)

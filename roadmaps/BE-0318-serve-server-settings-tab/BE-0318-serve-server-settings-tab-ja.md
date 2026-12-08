@@ -20,7 +20,7 @@
 
 - デプロイ形態
 - 束縛している config とその由来
-- 実行できる[バックエンド](../../docs/ja/glossary.md#driver-backend-actuator-platform)
+- 実行できる[バックエンド](../../docs/reference/glossary.md)
 - 実行結果の保存先、保持期間、同時実行数の設定
 
 最も有用な情報として、このサーバが同梱の iOS XCUITest テストランナーを備えているかどうかも示します。表示する値はすべて、起動時に解決済みのサーバ状態と、ファイルシステムの探索 1 回から得られます。そのためこのタブは、Tier-1 で読み取り専用であり、AI を一切使いません。タブが表示するものは、`run` の判定に関与しません。
@@ -29,7 +29,7 @@
 
 `serve` は起動時に、コマンドラインフラグ、環境変数、束縛した config から、多くの設定を解決します。しかしブラウザ側は、そのほとんどを見せていません。UI を見ているだけでは、「このサーバは結局どんな設定で動いているのか」に、起動コマンドを見直さないかぎり答えられません。Settings モーダルは、すでに公開している 2 つの運用者向けの関心事（AI プロバイダとシナリオシークレット）をまとめています。サーバ自身の設定には、そこに置き場所がありません。
 
-この欠落が最も鋭く現れるのが、iOS テストランナーです。[BE-0292](../BE-0292-xcuitest-bundled-runner/BE-0292-xcuitest-bundled-runner-ja.md) 以降、`xcuitest.testRunner` を指定しない iOS [シミュレータ](../../docs/ja/glossary.md#target-app-device)実行は、汎用 XCUITest ランナーへフォールバックします。このランナーは、wheel が package data として同梱します。フォールバックが働くのは、wheel が実際にランナーを同梱している場合です。素のソースチェックアウトと、macOS 以外向けの wheel は、ランナーを同梱しません。
+この欠落が最も鋭く現れるのが、iOS テストランナーです。[BE-0292](../BE-0292-xcuitest-bundled-runner/BE-0292-xcuitest-bundled-runner-ja.md) 以降、`xcuitest.testRunner` を指定しない iOS [シミュレータ](../../docs/reference/glossary.md)実行は、汎用 XCUITest ランナーへフォールバックします。このランナーは、wheel が package data として同梱します。フォールバックが働くのは、wheel が実際にランナーを同梱している場合です。素のソースチェックアウトと、macOS 以外向けの wheel は、ランナーを同梱しません。
 
 XCUITest は、iOS の唯一のバックエンドになりました（[BE-0290](../BE-0290-xcuitest-default-ios-backend/BE-0290-xcuitest-default-ios-backend-ja.md)）。そのため、ランナーが配置されているかどうかが、iOS シミュレータ実行を開始できるかどうかそのものを左右します。今のところ、ランナーが配置済みかを知る唯一の手段は、実行を始めて結果を見ることです。
 

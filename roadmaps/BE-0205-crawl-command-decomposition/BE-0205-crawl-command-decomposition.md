@@ -78,6 +78,6 @@ moving, not redesign.
 
 ## References
 
-- [`bajutsu/cli/commands/crawl.py`](../../bajutsu/cli/commands/crawl.py)
+- `bajutsu/cli/commands/crawl.py`
 - [BE-0143](../BE-0143-run-command-decomposition/BE-0143-run-command-decomposition.md) — the shipped pattern this item applies to crawl
 - [BE-0134](../BE-0134-serve-cli-flag-mirror-drift/BE-0134-serve-cli-flag-mirror-drift.md) — why the typer option signature must stay inline

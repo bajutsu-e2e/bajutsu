@@ -160,5 +160,5 @@ runner はタップ時に、記録した位置パスから live な `XCUIElement
   多点タッチを xcuitest と adb のレーンへ送る場所
 - [`demos/showcase/scenarios/gestures_multitouch.yaml`](../../demos/showcase/scenarios/gestures_multitouch.yaml)：
   不安定さを露呈するピンチと回転のシナリオ
-- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/drivers/xcuitest.py)：本項目が土台とするリトライの
+- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest)：本項目が土台とするリトライの
   継ぎ目（`_with_retry`、`_is_retry_eligible`）とヘルスポーリング（`await_ready`）

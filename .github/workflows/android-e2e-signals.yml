@@ -810,7 +810,7 @@ jobs:
   # `bajutsu run --workers 2` across them. Every other job on this lane boots exactly one, so none of
   # them can observe what the device pool claims for a parallel run — that each worker leases its own
   # serial and writes evidence only under its own `run_dir/<sid>` subdirectory of the one shared run
-  # directory, sharing no mock port or index with any other worker's scenario (DESIGN.md §3.3).
+  # directory, sharing no mock port or index with any other worker's scenario.
   # `tests/runner/test_pool.py` proves that of the pool's own bookkeeping and nothing more: it hands
   # `FakeDriver` instances fabricated udids, so OS-level contention outside those data structures —
   # two real `adb` invocations racing, the resident channel's `adb forward tcp:0` host port allocated

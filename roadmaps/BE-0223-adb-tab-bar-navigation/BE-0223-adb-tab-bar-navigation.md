@@ -44,7 +44,7 @@ driver resolves a selector to an element frame and taps its centre. The *resolut
 `uiautomator dump` surfaces the Compose `NavigationBarItem` with its visible text as the `label`
 channel, so "Log" matches. Compose renders the bar as a `NavigationBarItem`, not an
 `android.widget.Button`. On that evidence, the widget `class` of the item is expected not to be one
-that the driver's class-to-trait mapping ([`_norm_class`](../../bajutsu/drivers/adb.py)) renders as the
+that the driver's class-to-trait mapping ([`_norm_class`](../../bajutsu/common/drivers/adb)) renders as the
 `button` trait the shared selector requires.
 
 If so, the driver never emits the trait. It finds the element by label and then rejects it by trait.
@@ -170,5 +170,5 @@ which is the point, and adds no LLM to any path.
 [BE-0208 — Android on-device e2e in CI](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci.md),
 [BE-0107 — Reach every showcase tab by navigation](../BE-0107-showcase-tab-navigation-no-launch-shortcut/BE-0107-showcase-tab-navigation-no-launch-shortcut.md),
 [BE-0114 — Driver conformance suite](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md),
-[`bajutsu/drivers/adb.py`](../../bajutsu/drivers/adb.py),
+[`bajutsu/drivers/adb.py`](../../bajutsu/common/drivers/adb),
 [`demos/showcase/android/compose/.../RootScreen.kt`](../../demos/showcase/android/compose/src/main/java/com/bajutsu/showcase/compose/RootScreen.kt)

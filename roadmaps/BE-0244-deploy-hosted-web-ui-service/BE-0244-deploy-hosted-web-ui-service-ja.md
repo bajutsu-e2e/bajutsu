@@ -49,7 +49,7 @@ Implemented として閉じられます。ソフトウェアが完成してい�
 （ホスト時の config source 制限）が、すでに BE-0015 というアンブレラから独立した採番項目として
 切り出されたのと同じやり方です。
 
-関連：[architecture](../../docs/ja/architecture.md)、[ci](../../docs/ja/ci.md)、セルフホスト版の対
+関連：[architecture](../../docs/internals/architecture.md)、[ci](../../docs/contributing/gate-and-ci.md)、セルフホスト版の対
 [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting-ja.md)。
 
 ## 動機
@@ -172,8 +172,8 @@ BE-0015 のソフトウェア基盤は、どこかで動くまでは休眠状態
 
 ## 参考
 
-`bajutsu/serve/`、[ci](../../docs/ja/ci.md)、[architecture](../../docs/ja/architecture.md)、
-[reporting](../../docs/ja/reporting.md)、[cli](../../docs/ja/cli.md#serve)、設計とソフトウェアの項目
+`bajutsu/serve/`、[ci](../../docs/contributing/gate-and-ci.md)、[architecture](../../docs/internals/architecture.md)、
+[reporting](../../docs/reference/outputs.md)、[cli](../../docs/reference/cli.md#serve)、設計とソフトウェアの項目
 [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting-ja.md)、セルフホスト版の対
 [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting-ja.md)、そして上記の可観測性行を
 実体化する運用ログを設計する

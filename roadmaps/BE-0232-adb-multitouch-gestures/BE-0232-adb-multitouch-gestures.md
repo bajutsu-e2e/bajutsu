@@ -17,8 +17,8 @@
 ## Introduction
 
 The multi-touch abstraction already exists across the tool. `Driver.pinch` and `Driver.rotate` are
-part of the [driver](../../docs/glossary.md#driver-backend-actuator-platform) protocol
-([`bajutsu/drivers/base.py`](../../bajutsu/drivers/base.py)). The `multiTouch` capability guards
+part of the [driver](../../docs/reference/glossary.md) protocol
+([`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base)). The `multiTouch` capability guards
 them. The preflight check
 ([BE-0082](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md)) rejects a
 pinch or rotate on a single-touch backend before any device work.
@@ -90,7 +90,7 @@ BE-0208 wiring. It changes no shared scenario and adds no LLM to any path.
 ### Work breakdown (MECE)
 
 1. **Two-contact `sendevent` sequences in the command builders.** Add protocol-B pinch and rotate
-   sequences to [`bajutsu/adb.py`](../../bajutsu/adb.py), alongside the existing
+   sequences to `bajutsu/adb.py`, alongside the existing
    `sendevent_double_tap_cmd`. Both drive two tracking slots (slot 0 and slot 1). The slots move
    together across a series of interleaved `SYN_REPORT` frames, so the gesture animates rather than
    teleporting. The platform's `GestureDetector` needs the motion to classify a scale or a rotation.
@@ -101,7 +101,7 @@ BE-0208 wiring. It changes no shared scenario and adds no LLM to any path.
    Both reuse the raw-coordinate scaling and touch-node discovery from the double-tap path. They are
    pure command-builder functions, unit-testable without a device.
 2. **Implement `pinch` / `rotate` in the adb driver.** Replace the `UnsupportedAction` stubs in
-   [`bajutsu/drivers/adb.py`](../../bajutsu/drivers/adb.py). The new implementations resolve `sel` to
+   [`bajutsu/drivers/adb.py`](../../bajutsu/common/drivers/adb). The new implementations resolve `sel` to
    its element frame, take the centre, and emit the two-contact sequence via the existing `_run`
    seam. A rooted device is required. Reuse `_rooted()` and, when it is false, raise a clear
    `UnsupportedAction` naming the root precondition. A two-finger gesture has no single-touch
@@ -125,7 +125,7 @@ BE-0208 wiring. It changes no shared scenario and adds no LLM to any path.
 5. **Fold `gestures_multitouch` into the e2e lane.** Add it to
    [`demos/showcase/android/Makefile`](../../demos/showcase/android/Makefile)'s `E2E_SCENARIOS`. The
    `e2e` target already runs `adb root`, so the rooted precondition is met. Update the CI docs
-   ([`docs/ci.md`](../../docs/ci.md) and its Japanese mirror). This discharges the last scenario
+   ([`docs/ci.md`](../../docs/contributing/gate-and-ci.md) and its Japanese mirror). This discharges the last scenario
    BE-0208 holds out.
 6. **Tests.** Unit-test two things, following the existing double-tap tests:
    - the command builders (the two-slot protocol-B frame shape for a given centre, scale, and
@@ -188,8 +188,8 @@ BE-0208 wiring. It changes no shared scenario and adds no LLM to any path.
 [BE-0082 — Preflight capability check](../BE-0082-capability-preflight-check/BE-0082-capability-preflight-check.md),
 [BE-0223 — Reach every Android tab over adb](../BE-0223-adb-tab-bar-navigation/BE-0223-adb-tab-bar-navigation.md),
 [BE-0114 — Driver conformance suite](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite.md),
-[`bajutsu/adb.py`](../../bajutsu/adb.py),
-[`bajutsu/drivers/adb.py`](../../bajutsu/drivers/adb.py),
-[`bajutsu/orchestrator/actions/handlers/gestures.py`](../../bajutsu/orchestrator/actions/handlers/gestures.py),
+`bajutsu/adb.py`,
+[`bajutsu/drivers/adb.py`](../../bajutsu/common/drivers/adb),
+[`bajutsu/orchestrator/actions/handlers/gestures.py`](../../bajutsu/common/orchestrator/actions/handlers/gestures.py),
 [`demos/showcase/scenarios/gestures_multitouch.yaml`](../../demos/showcase/scenarios/gestures_multitouch.yaml),
 [`demos/showcase/ios/swiftui/Sources/GestureView.swift`](../../demos/showcase/ios/swiftui/Sources/GestureView.swift)

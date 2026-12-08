@@ -18,7 +18,7 @@
 
 This proposal describes how to **stand up and operate** the web UI on **your own Mac(s)**. It is the self-hosted counterpart to the managed, multi-tenant public stack in [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md). It documents two tiers:
 
-- **Tier A — today-ready.** Tier A runs *today* on the existing stdlib `bajutsu serve` (`bajutsu/serve/`). That server shipped as [BE-0011](../BE-0011-local-web-ui-serve/BE-0011-local-web-ui-serve.md), and the hardening in [BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting.md) (token auth and input validation) made it safe to expose. Tier A adds operational configuration: a LaunchAgent, auto-login, and Tailscale. The one small piece of code it adds is `serve --emit-launchagent`, which prints the LaunchAgent plist. The step-by-step operator guide is [docs/self-hosting.md](../../docs/self-hosting.md).
+- **Tier A — today-ready.** Tier A runs *today* on the existing stdlib `bajutsu serve` (`bajutsu/serve/`). That server shipped as [BE-0011](../BE-0011-local-web-ui-serve/BE-0011-local-web-ui-serve.md), and the hardening in [BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting.md) (token auth and input validation) made it safe to expose. Tier A adds operational configuration: a LaunchAgent, auto-login, and Tailscale. The one small piece of code it adds is `serve --emit-launchagent`, which prints the LaunchAgent plist. The step-by-step operator guide is [docs/self-hosting.md](../../docs/guides/self-hosting/server.md).
 - **Tier B — the server backend with a Mac worker pool.** Tier B is a self-hosted version of the server backend from [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md), with every managed service replaced by self-hosted open-source software (OSS). Its single-node form, **including multi-org isolation**, has shipped and is runnable today ([`deploy/self-host/`](../../deploy/self-host/)). What remains is growing that node into a fault-tolerant, org-fair *pool*. The fully managed public cloud stays with BE-0015.
 
 This item now records the **shipped self-hosting baselines**: Tier A and the single-node Tier B. Tier B includes multi-org isolation, the per-org concurrency cap, and worker-liveness re-queue.
@@ -58,7 +58,7 @@ Tier A runs the stdlib `bajutsu serve` plus the CLI. [BE-0011](../BE-0011-local-
 shipped both, and [BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting.md)
 hardened them for exposure. Tier A makes the existing `bajutsu serve` safely reachable for a team
 with **near-zero code change**, which amounts to the `--emit-launchagent` helper. Tier A is
-**runnable today**. See [docs/self-hosting.md](../../docs/self-hosting.md) for the full
+**runnable today**. See [docs/self-hosting.md](../../docs/guides/self-hosting/server.md) for the full
 walkthrough.
 
 ```
@@ -120,7 +120,7 @@ infrastructure-as-code. That piece belongs to
 
 The single-node server backend is runnable now. The compose stack, walkthrough, and multi-org setup
 are in [`deploy/self-host/`](../../deploy/self-host/) and
-[docs/self-hosting.md](../../docs/self-hosting.md#tier-b--self-hosting-the-server-backend). The
+[docs/self-hosting.md](../../docs/guides/self-hosting/server.md). The
 backend ships six pieces:
 
 - **The control-plane stack.** A `docker-compose.yml` wires `postgres`, `minio` (S3-compatible
@@ -321,9 +321,9 @@ The single node is runnable now ([#103](https://github.com/bajutsu-e2e/bajutsu/p
 
 ## References
 
-`bajutsu/serve/`, [docs/self-hosting.md](../../docs/self-hosting.md) (the Tier A and Tier B
+`bajutsu/serve/`, [docs/self-hosting.md](../../docs/guides/self-hosting/server.md) (the Tier A and Tier B
 operator guide), [`deploy/self-host/`](../../deploy/self-host/) (the runnable single-node compose
-stack), [cli.md](../../docs/cli.md#serve), [ci.md](../../docs/ci.md),
+stack), [cli.md](../../docs/reference/cli.md#serve), [ci.md](../../docs/contributing/gate-and-ci.md),
 [BE-0051](../BE-0051-serve-hardening-for-hosting/BE-0051-serve-hardening-for-hosting.md)
 (the hardening that makes exposure safe),
 [BE-0055](../BE-0055-operational-logging/BE-0055-operational-logging.md) (the structured

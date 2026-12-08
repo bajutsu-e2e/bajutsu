@@ -165,7 +165,7 @@ Log (oldest first):
 ## References
 
 - [`scripts/e2e_changes.py`](../../scripts/e2e_changes.py) — the filter this item restructures.
-- [`docs/ci.md`](../../docs/ci.md) — how the lanes, the `changes` job, and the required aggregators fit
+- [`docs/ci.md`](../../docs/contributing/gate-and-ci.md) — how the lanes, the `changes` job, and the required aggregators fit
   together.
 - [BE-0279](../BE-0279-crossbackend-e2e-required-gate/BE-0279-crossbackend-e2e-required-gate.md) — the
   cross-backend required gate that makes an unexercised green check possible in the first place.

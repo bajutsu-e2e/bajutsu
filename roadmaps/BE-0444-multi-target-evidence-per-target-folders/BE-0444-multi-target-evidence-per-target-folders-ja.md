@@ -15,7 +15,7 @@
 
 ## はじめに
 
-本項目は、[ターゲット](../../docs/ja/glossary.md#target-app-device)を2つ以上宣言するシナリオ（[BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md)）について、宣言済みの各ターゲットの証跡を、そのターゲットの名前を冠したフォルダにまとめます。フォルダはシナリオ自身の証跡ディレクトリの中に、`runs/<runId>/<sid>/<target>/…` という形で並びます。
+本項目は、[ターゲット](../../docs/reference/glossary.md)を2つ以上宣言するシナリオ（[BE-0428](../BE-0428-multi-target-scenario-execution/BE-0428-multi-target-scenario-execution-ja.md)）について、宣言済みの各ターゲットの証跡を、そのターゲットの名前を冠したフォルダにまとめます。フォルダはシナリオ自身の証跡ディレクトリの中に、`runs/<runId>/<sid>/<target>/…` という形で並びます。
 
 今日のレイアウトは一貫していません。最初に宣言したターゲット（「primary」）だけが `<sid>/` 直下に書き込みます。それ以外の宣言済みターゲットは、すでに `<sid>/<target>/` へ書き込んでいます。ステップごとのスクリーンショットと要素ダンプは、どのターゲットが生成したかによらず、同じ平坦な `<sid>/<stepId>/` フォルダに置かれます。
 
@@ -163,7 +163,7 @@ primary自身のパスも同じ扱いに広げます。今のように裸の`sid
 2. **読み取り側。** `bajutsu/serve/operations/reads.py`の`_step_artifacts()`。
    `bajutsu/analysis/coverage/_functions.py`と`bajutsu/analysis/cli/coverage.py`にある
    2つのカバレッジ用グロブ。
-3. **ドキュメント。** [`docs/reporting.md`](../../docs/reporting.md)の出力レイアウトの節に、
+3. **ドキュメント。** [`docs/reporting.md`](../../docs/reference/outputs.md)の出力レイアウトの節に、
    ターゲットを2つ以上宣言したシナリオ向けの`<target>/`の段を加えます。`docs/ja/`の対訳も
    同様に更新します。
 4. **テスト。** テストは次の5点を確かめます。
@@ -233,7 +233,7 @@ primary自身のパスも同じ扱いに広げます。今のように裸の`sid
 - [BE-0013 — シナリオGUIエディタ](../BE-0013-scenario-gui-editor/BE-0013-scenario-gui-editor-ja.md) — このアイテムがステップidの組み立て直しを直す、Author→Editのステップピッカー。
 - [BE-0262 — Authorエディタでのライブなステップピッキングとターゲット限定実行](../BE-0262-serve-author-live-step-picker/BE-0262-serve-author-live-step-picker-ja.md) — このアイテムのserve側の修正が変更せずに残す、実行前提のないステップ一覧。
 - [BE-0417 — シナリオの証跡ディレクトリをソースファイルにちなんで名付ける](../BE-0417-scenario-result-folder-naming/BE-0417-scenario-result-folder-naming-ja.md) — 同じディレクトリの慣習に対する直近の変更であり、このアイテムがターゲット名にまでは広げないサニタイズの前例です。
-- [`docs/reporting.md`](../../docs/reporting.md) — このアイテムが更新する出力レイアウトの節。
-- [`docs/glossary.md#target-app-device`](../../docs/glossary.md#target-app-device) — ターゲットとは何かを説明する用語集の項目。
+- [`docs/reporting.md`](../../docs/reference/outputs.md) — このアイテムが更新する出力レイアウトの節。
+- [`docs/glossary.md#target-app-device`](../../docs/reference/glossary.md) — ターゲットとは何かを説明する用語集の項目。
 - [`bajutsu/common/runner/pipeline.py`](../../bajutsu/common/runner/pipeline.py)・[`bajutsu/common/orchestrator/loop/_functions.py`](../../bajutsu/common/orchestrator/loop/_functions.py)・[`bajutsu/common/orchestrator/loop/_step_runner.py`](../../bajutsu/common/orchestrator/loop/_step_runner.py) — このアイテムが変更する書き込み側。
 - [`bajutsu/serve/operations/reads.py`](../../bajutsu/serve/operations/reads.py)・[`bajutsu/analysis/coverage/_functions.py`](../../bajutsu/analysis/coverage/_functions.py)・[`bajutsu/analysis/cli/coverage.py`](../../bajutsu/analysis/cli/coverage.py) — このアイテムが変更する読み取り側。

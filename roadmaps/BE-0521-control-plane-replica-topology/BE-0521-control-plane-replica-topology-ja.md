@@ -64,7 +64,7 @@ BE-0167 は、いまは成り立たない前提に立っていました。BE-016
 ワーカーが別のレプリカへ送った行をブラウザは受け取れません。
 
 Redis のバスが、この欠落を埋めます。各レプリカは `BAJUTSU_REDIS_URL` から共有の Redis を見つけます。
-[`docs/ja/self-hosting.md`](../../docs/ja/self-hosting.md) は、複数レプリカの構成向けにこの設定をすでに説明しています。ただし、compose スタックにはまだ
+[`docs/ja/self-hosting.md`](../../docs/guides/self-hosting/server.md) は、複数レプリカの構成向けにこの設定をすでに説明しています。ただし、compose スタックにはまだ
 Redis のサービスがありません。
 
 一部の状態は、設計どおりレプリカごとに残ります。表の2行に示すとおり、どちらもアフィニティを必要としません。
@@ -140,7 +140,7 @@ Redis がなくても、アップロードされた `console.log` は最後に�
 |---|---|
 | `deploy/self-host/` | この項目が拡張する単一ノードの compose スタック |
 | `bajutsu/serve/` | 制御プレーン |
-| [`docs/ja/self-hosting.md`](../../docs/ja/self-hosting.md) | `BAJUTSU_REDIS_URL` を説明するセルフホストのガイド |
+| [`docs/ja/self-hosting.md`](../../docs/guides/self-hosting/server.md) | `BAJUTSU_REDIS_URL` を説明するセルフホストのガイド |
 | [BE-0016](../BE-0016-web-ui-self-hosting/BE-0016-web-ui-self-hosting-ja.md) | この項目の由来であるセルフホストのアンブレラ |
 | [BE-0106](../BE-0106-post-completion-worker-model/BE-0106-post-completion-worker-model-ja.md) | ワーカーモデルと、データベースに置くログイン状態 |
 | [BE-0449](../BE-0449-server-runs-no-jobs/BE-0449-server-runs-no-jobs-ja.md) | すべてのレプリカが読む jobs テーブルと、実行中のログのバス |

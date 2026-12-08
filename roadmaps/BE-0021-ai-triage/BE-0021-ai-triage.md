@@ -15,7 +15,7 @@
 
 ## Introduction
 
-AI reads the failure evidence and produces a root-cause summary and fix suggestions. A human reviews the result. The command has two modes: `bajutsu triage` (rule-based) and `--ai` (Claude, which also reads the failure screenshot). The deterministic [`trace`](../../docs/glossary.md#evidence-capturepolicy-trace-triage) command is the layer beneath.
+AI reads the failure evidence and produces a root-cause summary and fix suggestions. A human reviews the result. The command has two modes: `bajutsu triage` (rule-based) and `--ai` (Claude, which also reads the failure screenshot). The deterministic [`trace`](../../docs/reference/glossary.md) command is the layer beneath.
 
 ## Motivation
 
@@ -56,4 +56,4 @@ The deterministic `trace` command is the layer beneath triage. `trace` lays out 
 
 ## References
 
-[DESIGN §3.1 / §12](../../DESIGN.md), `bajutsu/triage.py` · `bajutsu/claude_triage.py`
+[DESIGN §3.1 / §12](../../docs/concepts.md), `bajutsu/triage.py` · `bajutsu/claude_triage.py`
