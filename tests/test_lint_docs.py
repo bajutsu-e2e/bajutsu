@@ -172,3 +172,8 @@ def test_an_index_missing_a_sibling_page_is_reported(tmp_path: Path) -> None:
         "# Docs\n\nIndex.\n\n- [x](index.md)\n", encoding="utf-8"
     )
     assert any("index does not link other.md" in m for m in _messages(root))
+
+
+def test_a_previous_tables_rows_are_not_a_legend(tmp_path: Path) -> None:
+    page = _PAGE + "\n✅ yes.\n\n| a |\n|---|\n| ✅ |\n\n| b |\n|---|\n| ✅ |\n"
+    assert any("without a legend" in m for m in _messages(_repo(tmp_path, {"index.md": page})))

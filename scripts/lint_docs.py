@@ -142,7 +142,11 @@ def check_table_legends(path: Path, text: str) -> list[Finding]:
         while end < len(lines) and _TABLE_ROW_RE.match(lines[end][1]):
             end += 1
         used = {mark for _, row in lines[index:end] for mark in _MARKS if mark in row}
-        above = " ".join(line for _, line in lines[max(0, index - 3) : index] if line.strip())
+        above = " ".join(
+            line
+            for _, line in lines[max(0, index - 3) : index]
+            if line.strip() and not _TABLE_ROW_RE.match(line)
+        )
         findings += [
             Finding(path, lines[index][0], f"table uses {mark} without a legend above it")
             for mark in sorted(used)
