@@ -36,7 +36,7 @@ A finished run is already **self-describing**. The deterministic runner writes t
 
 The report is a *view* over exactly this data. Yet the run produces that view **only at the moment of execution**. `bajutsu/runner/pipeline.py` calls `write_report`, which renders `bajutsu/templates/report.html.j2` once and writes `runs/<id>/report.html`. From then on, the HTML is a fixed artifact. Data and presentation are coupled where they should be separable, and the coupling bites in several concrete ways:
 
-1. **Report improvements never reach past runs.** Every change to the report only affects runs executed *after* the change. Such changes include a new evidence tab, a better step table, a rendering bug fix, and a summary computed from data the run already captured. A two-week-old failure report keeps the old presentation. The single hub artifact of the whole tool cannot be re-presented ([DESIGN §9](../../DESIGN.md): `manifest.json` is "the single source of truth for the report and CI").
+1. **Report improvements never reach past runs.** Every change to the report only affects runs executed *after* the change. Such changes include a new evidence tab, a better step table, a rendering bug fix, and a summary computed from data the run already captured. A two-week-old failure report keeps the old presentation. The single hub artifact of the whole tool cannot be re-presented ([DESIGN §9](../../docs/concepts.md): `manifest.json` is "the single source of truth for the report and CI").
 2. **"Re-run to refresh" is wasteful, and often impossible.** Re-executing a scenario just to pick up a template change spends a Simulator, minutes, and (on AI paths) tokens. It recomputes a result that is already on disk. Worse, re-running is frequently *not an option*: the failure was a one-off, the app build or backend state has moved on, or the run is a release record that must not change. Refreshing the presentation should not require re-execution.
 3. **A hosted or shared `serve` shows stale reports.** When `serve` ([BE-0011](../BE-0011-local-web-ui-serve/BE-0011-local-web-ui-serve.md)) is upgraded, every report it serves is still the HTML baked by whichever version ran that scenario. A browser user who compares two runs sees two different report layouts for one reason: *when* each run happened.
 
@@ -83,11 +83,11 @@ Re-rendering reflects **presentation, and any view derivable from already-captur
 
 It **cannot** retroactively populate **data a past run never captured**, such as a new evidence kind or a field added to the model later. For such a run, the renderer reads the older `schemaVersion` and shows the absent section as "not captured for this run". It neither fails nor invents a value.
 
-The promise stays precise: re-rendering reflects template and feature changes *that derive from data the run already captured*. A genuinely new capture still needs a fresh run. The explicit marking of what is absent follows the honesty that the runner already practices for skipped evidence ([DESIGN §10](../../DESIGN.md)).
+The promise stays precise: re-rendering reflects template and feature changes *that derive from data the run already captured*. A genuinely new capture still needs a fresh run. The explicit marking of what is absent follows the honesty that the runner already practices for skipped evidence ([DESIGN §10](../../docs/concepts.md)).
 
 ### Determinism, the gate, and the verdict
 
-- **No LLM, no effect on pass/fail.** Rendering re-presents outcomes that the deterministic `run` already recorded, and it never re-evaluates an assertion. The verdict of a run is read from the stored model and never recomputed, so re-rendering cannot change it. Prime directives 1 and 2 ([CLAUDE.md](../../AGENTS.md)) hold by construction. The result strengthens determinism, because the report becomes a reproducible function of stored evidence ([DESIGN §2](../../DESIGN.md)).
+- **No LLM, no effect on pass/fail.** Rendering re-presents outcomes that the deterministic `run` already recorded, and it never re-evaluates an assertion. The verdict of a run is read from the stored model and never recomputed, so re-rendering cannot change it. Prime directives 1 and 2 ([CLAUDE.md](../../AGENTS.md)) hold by construction. The result strengthens determinism, because the report becomes a reproducible function of stored evidence ([DESIGN §2](../../docs/concepts.md)).
 - **App-agnostic.** Rendering depends on the run model and on no app. Nothing here touches the `apps.<name>` config, the drivers, or the runner.
 - **Linux-testable.** Re-rendering needs no Simulator, because it reads files and renders. The loader, the renderer, and the command are unit-tested on the existing Linux gate against a fixture run directory.
 
@@ -104,7 +104,7 @@ Tests that need no Simulator pin four properties:
 
 Three topics stay out of scope:
 
-- Adding *new* evidence kinds or capturing more during a run (the evidence subsystem, [DESIGN §9](../../DESIGN.md)).
+- Adding *new* evidence kinds or capturing more during a run (the evidence subsystem, [DESIGN §9](../../docs/concepts.md)).
 - Cross-run report diffing or a multi-run dashboard. The data contract enables both as a natural follow-on, but they form a separate item.
 - Any change to what `run` decides or captures.
 
@@ -124,12 +124,12 @@ Three topics stay out of scope:
 
 ## References
 
-- [CLAUDE.md](../../AGENTS.md), [DESIGN §2](../../DESIGN.md) — AI never judges; determinism
+- [CLAUDE.md](../../AGENTS.md), [DESIGN §2](../../docs/concepts.md) — AI never judges; determinism
   first. Re-rendering adds no LLM and never recomputes a verdict; it makes the report a
   reproducible function of stored data.
-- [DESIGN §9](../../DESIGN.md) — `manifest.json` as the single source of truth for the report
+- [DESIGN §9](../../docs/concepts.md) — `manifest.json` as the single source of truth for the report
   and CI; this proposal makes it literally the render input.
-- [DESIGN §10](../../DESIGN.md) — being explicit about skipped / absent evidence; the model for
+- [DESIGN §10](../../docs/concepts.md) — being explicit about skipped / absent evidence; the model for
   the graceful-degradation boundary above.
 - [BE-0011 — Local web UI (`bajutsu serve`)](../BE-0011-local-web-ui-serve/BE-0011-local-web-ui-serve.md)
   — the embedded report this makes render-on-view, and the relative-link, self-contained report it
@@ -138,6 +138,6 @@ Three topics stay out of scope:
   — complementary: BE-0060 packages a run dir; regeneration keeps the report inside it current, and
   a bundled versioned model keeps an exported zip re-renderable later.
 - `bajutsu/report/` (`html.py`, `manifest.py`, `panels.py`, `templates/report.html.j2`),
-  `bajutsu/runner/pipeline.py`, `bajutsu/serve/`, [reporting.md](../../docs/reporting.md) — the
+  `bajutsu/runner/pipeline.py`, `bajutsu/serve/`, [reporting.md](../../docs/reference/outputs.md) — the
   renderer, the manifest writer, the run pipeline that bakes the report, and the serve surface this
   re-renders through.

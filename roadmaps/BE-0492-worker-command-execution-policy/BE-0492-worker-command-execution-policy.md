@@ -334,7 +334,7 @@ Log:
 - [BE-0449](../BE-0449-server-runs-no-jobs/BE-0449-server-runs-no-jobs.md): `serve` queues every
   job, and workers run them.
 - [BE-0450](../BE-0450-worker-capability/BE-0450-worker-capability.md): the worker capability file.
-- [`bajutsu/common/runner/launch_server.py`](../../bajutsu/common/runner/launch_server.py) and
+- `bajutsu/common/runner/launch_server.py` and
   [`sandbox.py`](../../bajutsu/common/runner/sandbox.py): today's governed server start.
 - [`bajutsu/serve/server/worker_job.py`](../../bajutsu/serve/server/worker_job.py): where the
   worker builds the run command from a job's intent.

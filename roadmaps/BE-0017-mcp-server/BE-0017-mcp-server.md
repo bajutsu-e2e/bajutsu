@@ -15,7 +15,7 @@
 
 ## Introduction
 
-Bajutsu commands become Model Context Protocol (MCP) tools that AI agents such as Claude Desktop and Claude Code call directly. This serves [Tier 1](../../docs/glossary.md#the-two-tiers), where AI authors scenarios and investigates failures. The deterministic gate stays unchanged.
+Bajutsu commands become Model Context Protocol (MCP) tools that AI agents such as Claude Desktop and Claude Code call directly. This serves [Tier 1](../../docs/reference/glossary.md), where AI authors scenarios and investigates failures. The deterministic gate stays unchanged.
 
 ## Motivation
 
@@ -51,4 +51,4 @@ Install: `uv pip install bajutsu[mcp]`
 
 ## References
 
-`bajutsu/mcp/`, [cli.md](../../docs/cli.md)
+`bajutsu/mcp/`, [cli.md](../../docs/reference/cli.md)

@@ -16,7 +16,7 @@
 
 ## Introduction
 
-This item ports `request` / `requestSequence` network-capture assertions to the adb [backend](../../docs/glossary.md#driver-backend-actuator-platform). It makes
+This item ports `request` / `requestSequence` network-capture assertions to the adb [backend](../../docs/reference/glossary.md). It makes
 two changes.
 
 - It gives `BajutsuAndroid` an OkHttp interceptor. `BajutsuAndroid` is the Android peer of

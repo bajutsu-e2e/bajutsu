@@ -38,16 +38,16 @@ run keeps holds the post-action tree, which is the screen `after.png` shows.
 
 Three consumers turn that into one image per step:
 
-- The HTML report's element viewer ([`bajutsu/report/rows.py`](../../bajutsu/report/rows.py)) draws a
+- The HTML report's element viewer ([`bajutsu/report/rows.py`](../../bajutsu/common/report/rows.py)) draws a
   hovered element's frame onto the image.
 - The serve editor's element picker
   ([`bajutsu/serve/operations/reads.py`](../../bajutsu/serve/operations/reads.py)) resolves a click on
   the image into a selector through the tree.
-- The triage context ([`bajutsu/triage.py`](../../bajutsu/triage.py)) hands both to a failure
+- The triage context ([`bajutsu/triage.py`](../../bajutsu/triage)) hands both to a failure
   investigator.
 
 All three resolve the image through one shared helper, `displayed_screenshot`
-([`bajutsu/evidence/core.py`](../../bajutsu/evidence/core.py)). The helper prefers `after.png` and
+([`bajutsu/evidence/core.py`](../../bajutsu/common/evidence/core)). The helper prefers `after.png` and
 falls back to whichever screenshot the step has. All three take the tree from the manifest's
 `elements` entry.
 
@@ -59,7 +59,7 @@ The guess is right on the ordinary path, and wrong in the three situations below
 ### Three ways the pair comes apart
 
 **A `web` block pairs a native image with a WebView tree.** Inside a `web` block, the run loop
-resolves selectors against a `WebContextDriver` ([`bajutsu/webview.py`](../../bajutsu/webview.py)).
+resolves selectors against a `WebContextDriver` ([`bajutsu/webview.py`](../../bajutsu/common/drivers/webview)).
 Its tree carries frames in the WebView's own coordinate space rather than the device screen's.
 
 The screenshot cannot come from that driver, because a `WebContextDriver` raises `UnsupportedAction`
@@ -183,8 +183,8 @@ pair as unpaired. The caller keeps an image to show and knows not to draw on it.
      stops at a step that recorded screenshots it cannot use, so it does not reach back for an
      earlier step's image.
 5. **Bump the manifest schema and the documentation.** `SCHEMA_VERSION` rises to 9 with the note the
-   file's history keeps. [`docs/evidence.md`](../../docs/evidence.md) and
-   [`docs/reporting.md`](../../docs/reporting.md), with their Japanese mirrors, describe the new
+   file's history keeps. [`docs/evidence.md`](../../docs/guides/evidence.md) and
+   [`docs/reporting.md`](../../docs/reference/outputs.md), with their Japanese mirrors, describe the new
    field and what a viewer does when a pair does not match.
 
 ### Machine-checkable outcome
@@ -252,7 +252,7 @@ Refusing to draw is honest and needs no new device data. A projection is a featu
   — the item that gave every step a pre-action baseline, and whose deferred note this item settles.
 - [BE-0234 — Speed up adb scenario runs (uiautomator dump bottleneck)](../BE-0234-adb-run-performance/BE-0234-adb-run-performance.md)
   — the per-step read budget this item leaves untouched.
-- [`docs/evidence.md`](../../docs/evidence.md) — the evidence subsystem, including artifact
+- [`docs/evidence.md`](../../docs/guides/evidence.md) — the evidence subsystem, including artifact
   provenance.
-- [`docs/reporting.md`](../../docs/reporting.md) — `manifest.json` and the HTML report's element
+- [`docs/reporting.md`](../../docs/reference/outputs.md) — `manifest.json` and the HTML report's element
   viewer.

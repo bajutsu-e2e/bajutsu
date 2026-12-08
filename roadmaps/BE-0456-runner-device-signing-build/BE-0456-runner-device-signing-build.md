@@ -319,6 +319,6 @@ Log:
   Simulator runner and the explicit-`testRunner` rule for devices.
 - [BE-0238](../BE-0238-ios-device-cloud-execution/BE-0238-ios-device-cloud-execution.md): real-device
   XCUITest targeting.
-- [iOS on a real device and in a device cloud](../../docs/ios-device-cloud.md).
+- [iOS on a real device and in a device cloud](../../docs/guides/device-cloud.md).
 - `BajutsuKit/Runner/project.yml`, `Package.swift`, `demos/showcase/Makefile`,
   `bajutsu/common/platform_lifecycle/environments/_bundled_runner.py`.

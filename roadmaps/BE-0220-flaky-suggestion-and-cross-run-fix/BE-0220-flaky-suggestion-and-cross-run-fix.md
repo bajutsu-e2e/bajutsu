@@ -18,7 +18,7 @@
 A hosted or self-hosted `serve` accumulates a database (DB) of run history. This item mines that
 history in two steps.
 
-1. **Surface** the [scenarios](../../docs/glossary.md#scenario-authoring) that are actually flaky,
+1. **Surface** the [scenarios](../../docs/reference/glossary.md) that are actually flaky,
    meaning their verdict flips while the scenario itself is unchanged.
 2. **Investigate** each surfaced scenario. The AI investigator reads the evidence across *both* the
    passing and the failing runs and explains what varies between them. It then proposes a concrete
@@ -252,4 +252,4 @@ making tests laxer;
 [BE-0015](../BE-0015-web-ui-public-hosting/BE-0015-web-ui-public-hosting.md) — the DB-backed
 run records this mines (and where the provenance stamp lands);
 `bajutsu/triage.py` · `bajutsu/claude_triage.py` · `bajutsu/doctor.py`,
-[DESIGN §3.1 / §6.5 / §10 / §11](../../DESIGN.md)
+[DESIGN §3.1 / §6.5 / §10 / §11](../../docs/concepts.md)

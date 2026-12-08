@@ -5,7 +5,7 @@ red check most of a day late — `web-e2e.yml`'s `conformance (playwright)` and 
 were cancelled at nearly four hours apiece before this invariant landed. `actionlint` cannot catch a
 regression here: it validates the key once written and has no rule for a missing one, so a newly
 added job would silently inherit the default again. This test is what holds the invariant instead;
-the convention it pins is documented in `docs/ci.md` ("Every job declares a timeout").
+the convention it pins is documented in `docs/contributing/gate-and-ci.md` ("Every job declares a timeout").
 """
 
 from __future__ import annotations

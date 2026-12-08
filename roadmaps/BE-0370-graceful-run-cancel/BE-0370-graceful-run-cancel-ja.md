@@ -21,7 +21,7 @@
 キャンセルされた run は実行履歴に何も残さず、最初から実行されなかったかのように消えます。
 
 本項目は、この終了を強制的なものから協調的なものに変えます。run のパイプラインは安全な境界で
-キャンセル要求に気付きます。完了していなかった[シナリオ](../../docs/ja/glossary.md#シナリオのオーサリング)
+キャンセル要求に気付きます。完了していなかった[シナリオ](../../docs/reference/glossary.md)
 をすべて、理由 `"cancelled"` の失敗として確定させます。そのうえで、通常の失敗した run と同じ
 `manifest.json`、`report.html`、データベースの記録を書き出します。シナリオの実行を開始した後に
 キャンセルされた run は、こうして必ず失敗した run として履歴に残り、記録の空白を作りません。
@@ -82,15 +82,15 @@ run 履歴一覧にも、フレーキネスのランキングにも、triage ビ
     正常な終了でも、後述する猶予期間切れのエスカレーションでも構いません。後始末より長く生き残った
     ドライバーの子プロセスは、孤立させられるのではなく回収されます。
   - どちらの経路を使うべきかを判断するには、今の `Job` に無い判別材料が必要です。`Job` には job の
-    種別を表すフィールドがありません（[`state.py:54`](../../bajutsu/serve/state.py)）。また
+    種別を表すフィールドがありません（[`state.py:54`](../../bajutsu/serve/state)）。また
     `job.proc` は、オンデマンドビルドのサブプロセスと起動された run のどちらか一方を保持します
-    （[`state.py:71`](../../bajutsu/serve/state.py)、[`jobs.py:192`](../../bajutsu/serve/jobs.py)）。
+    （[`state.py:71`](../../bajutsu/serve/state)、[`jobs.py:192`](../../bajutsu/serve/jobs.py)）。
     本項目はこの判別材料を新たに追加します。リーダーだけにシグナルを送る経路は、`job.proc` が run
     自身であるときにだけ適用します。
   - `_terminate` のグループ全体への `killpg` は、`record` job、`crawl` job、`run` job のビルド段階に
     ついて、今のまま残ります。本項目はこれらを変更しません。
 - **安全な境界でイベントを確認する。** ランナーは3つの場所でイベントを確認します。1つ目は、`run_all`
-  のディスパッチループ（[`pipeline.py:822`](../../bajutsu/runner/pipeline.py)）における各シナリオの
+  のディスパッチループ（[`pipeline.py:822`](../../bajutsu/common/runner/pipeline.py)）における各シナリオの
   先頭です。2つ目は、シナリオ内の各ステップの間です。3つ目は、既存のすべての条件待ちを支える
   ポーリングループの中です。
   - 条件待ちをしているシナリオは、次のポーリングの間隔でキャンセルに気付きます。
@@ -102,7 +102,7 @@ run 履歴一覧にも、フレーキネスのランキングにも、triage ビ
 - **キャンセルされたシナリオは、失敗したシナリオとして扱う。** こうして中断されたシナリオは、
   `RunResult(ok=False, failure="cancelled", ...)` になります。イベントがすでにセットされていたために
   一度も開始しなかったシナリオも同じです。`pipeline.py` は、クラッシュやプリフライトの失敗に対して
-  すでにこの形を作っています（[`pipeline.py:271,281,313,545`](../../bajutsu/runner/pipeline.py)）。
+  すでにこの形を作っています（[`pipeline.py:271,281,313,545`](../../bajutsu/common/runner/pipeline.py)）。
   - `run_all` はこれまでと変わらず、宣言順にシナリオ1つにつき1つの結果を返します。後段の処理は、
     キャンセルが起きたことを知る必要がありません。
   - 長いシナリオ一式の早い段階でキャンセルした操作者には、一度も実行されなかったシナリオもすべて、
@@ -113,8 +113,8 @@ run 履歴一覧にも、フレーキネスのランキングにも、triage ビ
   `results` のリストを受け取ります。`_assemble_report` は、`manifest.json`、`report.html`、JUnit の XML
   を通常の run と同じ手順で書き出します。
   - 少なくとも1つのシナリオが `ok=False` を持つため、`manifest["ok"]` はすでに `False` になります
-    （[`manifest.py:145`](../../bajutsu/report/manifest.py)）。
-  - `_finish`（[`run.py:746`](../../bajutsu/cli/commands/run.py)）は、他の失敗した run と同じく
+    （[`manifest.py:145`](../../bajutsu/common/report/manifest.py)）。
+  - `_finish`（`run.py:746`）は、他の失敗した run と同じく
     `FAIL <manifest>` の行を出力して、終了コード1で終わります。
   - したがって `_RUN_ID_RE` はマッチし、`_persist_run` は他の失敗と同じように run を記録します。
     データベースへの書き込み処理そのものに変更は要りません。
@@ -127,7 +127,7 @@ run 履歴一覧にも、フレーキネスのランキングにも、triage ビ
     エスカレーションします。`record` の human-in-the-loop ハンドオフが、同じ保証をすでに守っています
     （[BE-0179](../BE-0179-record-human-handoff/BE-0179-record-human-handoff-ja.md)）。
   - **猶予期間はリクエストをブロックできません。** `POST /api/jobs/{job_id}/cancel` は `cancel_job` を
-    同期的に呼び出します（[`routes.py:492`](../../bajutsu/serve/routes.py)、
+    同期的に呼び出します（[`routes.py:492`](../../bajutsu/serve/routes)、
     [`reads.py:636`](../../bajutsu/serve/operations/reads.py)）。猶予期間は前項の単一のドライバー
     呼び出しより長く取る必要があり、`xcuitest` の HTTP タイムアウトや `xcodebuild test` では数十秒に
     及びます。その間レスポンスをブロックすると、Cancel ボタンは応答がないまま止まって見えます。
@@ -153,11 +153,11 @@ run 履歴一覧にも、フレーキネスのランキングにも、triage ビ
 - **対象は `run` job のみ。** 本項目が対象とするのは、`run` job と、クロスブラウザのマトリクス実行に
   おける各エンジンのパスです。`run_matrix_and_report` はエンジンごとに `run_all` を1回呼び、各パスは
   同じ `RunResult` の形を返します。
-  - エンジンのループ（[`pipeline.py:938`](../../bajutsu/runner/pipeline.py)）も、次のパスを始める前に
+  - エンジンのループ（[`pipeline.py:938`](../../bajutsu/common/runner/pipeline.py)）も、次のパスを始める前に
     イベントを確認します。
   - 各パスはまず `device_pool` をまるごと1つ組み立てます。環境の解決、デバイスカタログの読み込み、
     デバイスごとのコレクターの起動までを事前に行います
-    （[`run.py:653`](../../bajutsu/cli/commands/run.py)、[`pool.py:128`](../../bajutsu/runner/pool.py)）。
+    （`run.py:653`、[`pool.py:128`](../../bajutsu/common/runner/pool.py)）。
   - この確認がなければ、最初のエンジンの途中でキャンセルしても、run が終わるまでに残りのすべての
     エンジンの立ち上げと後始末を待たされます。マトリクス実行では猶予期間を超えてしまいます。
   - `record` job と `crawl` job には、保存すべき pass/fail の判定がありません。`record.py` は

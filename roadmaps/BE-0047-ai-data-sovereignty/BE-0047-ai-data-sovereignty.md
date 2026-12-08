@@ -163,6 +163,6 @@ already injectable (`make_client(client=…)`). No test puts an LLM on the `run`
   (`provider` / `make_client` / `resolve_model` / `credential_gap`)
 - `bajutsu/agent.py`, `bajutsu/claude_agent.py`, `bajutsu/alerts.py`, `bajutsu/redaction.py`
 - `bajutsu/evidence.py` (where the run-scoped `Redactor` is built today)
-- [recording.md](../../docs/recording.md), [DESIGN §2 / §3.1](../../DESIGN.md)
+- [recording.md](../../docs/guides/ai-authoring.md), [DESIGN §2 / §3.1](../../docs/concepts.md)
 - [BE-0055](../BE-0055-operational-logging/BE-0055-operational-logging.md), which extends the same
   redacted-path philosophy to the hosted serve's operational logs

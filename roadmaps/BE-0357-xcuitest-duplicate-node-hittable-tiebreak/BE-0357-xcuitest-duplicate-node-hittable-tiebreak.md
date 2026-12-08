@@ -21,7 +21,7 @@ XCUITest reports them with the same identifier, label, traits, value, and frame.
 It drops the other element from the `/elements` reply of the runner. Today
 both stay in the tree, and the query order of the runner binds a handle to one of them arbitrarily.
 
-`resolve_unique` in [`bajutsu/drivers/base.py`](../../bajutsu/drivers/base.py) already collapses such a pair to one representative.
+`resolve_unique` in [`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base) already collapses such a pair to one representative.
 A tap then does not fail outright with `AmbiguousSelector`. The
 collapse helper that it calls, `_collapse_identical_duplicates`, names the residual cost in its own
 docstring: "which of the two a run actually taps swaps between runs, stale-handle-failing whichever
@@ -71,7 +71,7 @@ The step then passes every time it runs against that duplicate order.
   "No matches found" natively. The `onMainCatching` function of
   [`Router.swift`](../../BajutsuKit/Sources/BajutsuRunner/Router.swift) reports that as `stale` (the
   second of the two paths that the `_actuate` comment in
-  [`xcuitest.py`](../../bajutsu/drivers/xcuitest.py) names for that reply). The step fails with
+  [`xcuitest.py`](../../bajutsu/common/drivers/xcuitest) names for that reply). The step fails with
   `element vanished (stale handle)` on a button that never left the screen.
 
 The result is a scenario that is flaky across runs and deterministic within one. The outcome of the tap step hinges on an ordering that the tree walk of XCUITest decides.
@@ -431,7 +431,7 @@ Log:
 - [BE-0049 — Determinism and flakiness audit](../BE-0049-determinism-flakiness-audit/BE-0049-determinism-flakiness-audit.md):
   the determinism stance this item stays consistent with — remove the cause of a flake rather than
   absorb an outcome.
-- [`bajutsu/drivers/base.py`](../../bajutsu/drivers/base.py): `_collapse_identical_duplicates` and
+- [`bajutsu/drivers/base.py`](../../bajutsu/common/drivers/base): `_collapse_identical_duplicates` and
   `resolve_unique` — the Python-side collapse whose own docstring names the residual cost this item
   removes for its target case, and whose docstring Progress commits to updating so it no longer reads
   as unconditional.
@@ -449,6 +449,6 @@ Log:
   `isHittable`, `liveElement(for:)`, `centerIsOnScreen` — the concrete implementation behind
   `ElementProviding.isHittable`, whose `PositionPathBacking`-only guard is why this item cannot reach
   `SystemAlertButtonBacking` and why an off-screen member reports `.ok` rather than `.notHittable`.
-- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/drivers/xcuitest.py): `_actuate` — whose comment names
+- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest): `_actuate` — whose comment names
   the two paths that produce a `stale` reply, the second of which this item's *Motivation* traces to
   the wrong twin.

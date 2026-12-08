@@ -363,6 +363,6 @@ Log:
   [BE-0153](../BE-0153-encode-aware-secret-redaction/BE-0153-encode-aware-secret-redaction.md), and
   [BE-0331](../BE-0331-artifact-redaction-boundary/BE-0331-artifact-redaction-boundary.md) — the
   secret model and the redaction boundary that the secret rule extends.
-- [`docs/scenarios.md`](../../docs/scenarios.md), [`docs/dsl-grammar.md`](../../docs/dsl-grammar.md),
+- [`docs/scenarios.md`](../../docs/reference/scenario/README.md), [`docs/dsl-grammar.md`](../../docs/reference/scenario/README.md),
   `bajutsu/common/orchestrator/actions/handlers/generate.py`,
   `bajutsu/common/evidence/redaction.py`, `bajutsu/common/orchestrator/loop/_step_runner.py`

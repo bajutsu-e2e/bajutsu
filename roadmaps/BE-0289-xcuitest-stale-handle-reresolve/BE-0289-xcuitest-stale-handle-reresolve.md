@@ -75,7 +75,7 @@ The work splits into four units:
 
 The units are ordered by dependency, but they can land as separate pull requests.
 
-**Unit 1 — A stale-gated re-resolution retry in the driver channel.** The handle-based actuation path (`_actuate`, fed by the `_resolve_handle` seam) lives in [`bajutsu/drivers/xcuitest.py`](../../bajutsu/drivers/xcuitest.py). In that path, treat a `stale` reply as a trigger to re-query, not as an immediate vanished-element error. Re-run `_resolve_handle(sel)`:
+**Unit 1 — A stale-gated re-resolution retry in the driver channel.** The handle-based actuation path (`_actuate`, fed by the `_resolve_handle` seam) lives in [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest). In that path, treat a `stale` reply as a trigger to re-query, not as an immediate vanished-element error. Re-run `_resolve_handle(sel)`:
 
 - The selector may still resolve to a single element. The driver then re-mints the handle and re-issues the actuation, up to a small bounded number of attempts.
 - The selector may resolve to zero or to many elements, which raises `ElementNotFound` or `AmbiguousSelector`. The driver then fails with that outcome immediately and spends no further attempts.
@@ -113,7 +113,7 @@ Determinism is otherwise untouched:
 
 The four cases pin both halves of the gate: a snapshot race recovers, while a real disappearance or an ambiguity still fails. A later change then cannot quietly turn the honest gate into an absorbing one.
 
-**Unit 4 — Keep the documentation in step (BE-0113).** The module docstring in [`bajutsu/drivers/xcuitest.py`](../../bajutsu/drivers/xcuitest.py) today states that a stale handle "surfaces as the same vanished-element error idb would raise". Update the docstring to describe the re-resolution retry and the exact condition under which a stale handle still fails. Update [`DESIGN.md`](../../DESIGN.md) and [`docs/architecture.md`](../../docs/architecture.md) if either describes the stale semantics, so that the prose account matches the behavior.
+**Unit 4 — Keep the documentation in step (BE-0113).** The module docstring in [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest) today states that a stale handle "surfaces as the same vanished-element error idb would raise". Update the docstring to describe the re-resolution retry and the exact condition under which a stale handle still fails. Update [`DESIGN.md`](../../docs/concepts.md) and [`docs/architecture.md`](../../docs/internals/architecture.md) if either describes the stale semantics, so that the prose account matches the behavior.
 
 ## Alternatives considered
 
@@ -158,7 +158,7 @@ The four cases pin both halves of the gate: a snapshot race recovers, while a re
   absorb a real outcome).
 - [BE-0019 — XCUITest backend](../BE-0019-xcuitest-backend/BE-0019-xcuitest-backend.md):
   the backend whose resolve-Python-side / actuate-by-handle addressing produces the two-round-trip gap.
-- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/drivers/xcuitest.py): `_resolve_handle`, `_actuate`,
+- [`bajutsu/drivers/xcuitest.py`](../../bajutsu/common/drivers/xcuitest): `_resolve_handle`, `_actuate`,
   `_with_retry`, and `await_ready` — the resolve/actuate seam this item hardens.
 - [`BajutsuKit/Sources/BajutsuRunner/Router.swift`](../../BajutsuKit/Sources/BajutsuRunner/Router.swift):
   `handleTap` and `handleGesture`, both of which return `stale` before actuating — the anchor for the

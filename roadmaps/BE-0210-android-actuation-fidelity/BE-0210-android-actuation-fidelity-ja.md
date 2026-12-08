@@ -115,4 +115,4 @@ e2e レーンで検証します。アクチュエーションのロジックそ�
 ## 参考
 
 [BE-0007 — Android バックエンド](../BE-0007-android-backend/BE-0007-android-backend-ja.md)、
-[drivers.md](../../docs/ja/drivers.md)、`bajutsu/drivers/adb.py`、`bajutsu/adb.py`
+[drivers.md](../../docs/internals/drivers.md)、`bajutsu/drivers/adb.py`、`bajutsu/adb.py`

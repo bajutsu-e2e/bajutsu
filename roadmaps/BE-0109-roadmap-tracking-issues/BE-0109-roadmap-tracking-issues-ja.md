@@ -181,7 +181,7 @@ main への push が必要とする bypass 用 App も要りません。デフ�
 ## 参考
 
 - [`roadmaps/README-ja.md`](../README-ja.md)：この項目が拡張する BE ID・メタデータの規約。
-- [`scripts/promote_roadmap_items.py`](../../scripts/promote_roadmap_items.py)：この項目の同期スクリプトが
+- `scripts/promote_roadmap_items.py`：この項目の同期スクリプトが
   踏襲する、現在の状態だけを見る関数という設計。
 - [`.github/workflows/roadmap-id.yml`](../../.github/workflows/roadmap-id.yml)：この新しいワークフローが
   隣に並ぶ、`push: main` のロードマップワークフロー。割り当てはここで実行されるので、同期処理の

@@ -19,7 +19,7 @@
 device-cloud route against Appium. The route speaks the World Wide Web Consortium (W3C) WebDriver
 protocol and serves the
 [BE-0236](../BE-0236-device-cloud-provider-abstraction/BE-0236-device-cloud-provider-abstraction.md)
-device provider seam. The [driver](../../docs/glossary.md#driver-backend-actuator-platform) module's
+device provider seam. The [driver](../../docs/reference/glossary.md) module's
 own docstring says both classes are "faked at the network boundary so no grid is needed on the gate".
 Every test therefore drives a synthetic transport and never a real Appium grid.
 

@@ -20,7 +20,7 @@ Simulator は、実機と同じ Application Programming Interface (API)、テス
 Device Farm ルートは、実機の iPhone だけを予約します。このルートには、署名済みの XCUITest runner と、
 Device Farm が予約したデバイス向けに再署名する `.ipa` が必要です。
 
-本項目は、`runsOn.ios.kind` が `simulator` の iOS [ターゲット](../../docs/ja/glossary.md#target-app-device)を、
+本項目は、`runsOn.ios.kind` が `simulator` の iOS [ターゲット](../../docs/reference/glossary.md)を、
 Device Farm の Simulator で実行できるようにします。対象の入口は次の2つです。
 
 - submitter スクリプト `scripts/devicefarm_submit.py`
@@ -221,7 +221,7 @@ Simulator で `firstlook.yaml` に合格しました。判定は、Bajutsu が�
 概念実証は host を固定していたので、1つ目の問いには答えていません。2つ目は iOS の run では
 答えられません。
 
-この単位では、結果を [`docs/ja/devicefarm.md`](../../docs/ja/devicefarm.md) に、既存の2つの手動の
+この単位では、結果を [`docs/ja/devicefarm.md`](../../docs/guides/device-cloud.md) に、既存の2つの手動の
 概念実証と並べて記録します。
 
 ### 7. worker が Simulator のジョブを受けると宣言する
@@ -253,7 +253,7 @@ Device Farm で走らせたいオペレーターは、そのプラットフォ�
 
 ### 8. ドキュメントと workflow
 
-[`docs/devicefarm.md`](../../docs/devicefarm.md) には、iOS ターゲットの節の隣に iOS Simulator の節を
+[`docs/devicefarm.md`](../../docs/guides/device-cloud.md) には、iOS ターゲットの節の隣に iOS Simulator の節を
 加えます。`docs/ja/` の対訳にも同じ節を加えます。Device Farm は iOS Simulator を従量制の
 デバイス分単位でのみ課金します。新しい節は、この課金をジョブの予算の説明の横に記します。Device Farm worker が `kind:device` を名乗ると述べた
 ルーティングの段落には、`kinds` による宣言を加えます。

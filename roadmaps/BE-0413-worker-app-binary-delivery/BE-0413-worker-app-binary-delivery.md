@@ -137,7 +137,7 @@ The gate covers each seam without a network or a Simulator:
 | Ship the binary inside `materials` | `materials` maps a path to text, and a Mach-O binary is not text |
 | Zip the composed tree and sign that one object | Stores the app binary once per composition, undoing BE-0268's per-leg dedup |
 | Give the worker object-store credentials | Reverses BE-0160, whose whole point is a credential-free worker |
-| Require a `build:` command on every hosted [target](../../docs/glossary.md#target-app-device) | Breaks the upload story, whose premise is a prebuilt binary |
+| Require a `build:` command on every hosted [target](../../docs/reference/glossary.md) | Breaks the upload story, whose premise is a prebuilt binary |
 | Mount shared storage across the split | Adds an infrastructure requirement the HTTP-only worker avoids today |
 
 Signing the legs does leave the worker with two shapes to handle, not one. The cost is small because neither shape is new code. `materialize_bundle` and `materialize_composition` are the control plane's own functions, and the worker calls whichever one the job's `Upload.worker_ref` names.

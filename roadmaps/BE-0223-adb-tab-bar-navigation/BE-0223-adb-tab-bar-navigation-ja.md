@@ -43,7 +43,7 @@ BE-0107 が `SHOWCASE_TAB` を廃止したことで、Stable 以外のタブへ�
 `uiautomator dump` は、Compose の `NavigationBarItem` を、可視テキストを `label` チャネルに載せて出力します。
 そのため「Log」は一致します。Compose は tab bar を `NavigationBarItem` として描画し、`android.widget.Button` では
 ありません。この描画から見て、項目の widget `class` は、ドライバーの class から trait へのマッピング
-（[`_norm_class`](../../bajutsu/drivers/adb.py)）が `button` trait を割り当てるものではないと見込まれます。
+（[`_norm_class`](../../bajutsu/common/drivers/adb)）が `button` trait を割り当てるものではないと見込まれます。
 
 そうであれば、共有セレクタの要求する `button` trait は生成されません。要素は label では見つかるものの、trait で
 棄却されます。決定性の原則のとおり、中途半端に一致しただけの要素をタップするのではなく、run が失敗します。
@@ -165,5 +165,5 @@ LLM を追加しません。
 [BE-0208 — CI での Android 実機 e2e](../BE-0208-android-emulator-e2e-ci/BE-0208-android-emulator-e2e-ci-ja.md)、
 [BE-0107 — showcase の全タブへナビゲーションで到達する](../BE-0107-showcase-tab-navigation-no-launch-shortcut/BE-0107-showcase-tab-navigation-no-launch-shortcut-ja.md)、
 [BE-0114 — ドライバー適合スイート](../BE-0114-driver-conformance-suite/BE-0114-driver-conformance-suite-ja.md)、
-[`bajutsu/drivers/adb.py`](../../bajutsu/drivers/adb.py)、
+[`bajutsu/drivers/adb.py`](../../bajutsu/common/drivers/adb)、
 [`demos/showcase/android/compose/.../RootScreen.kt`](../../demos/showcase/android/compose/src/main/java/com/bajutsu/showcase/compose/RootScreen.kt)

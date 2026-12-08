@@ -178,8 +178,8 @@ Rejecting it after the fact would misstate what happened.
     *Alternatives considered* below rests on exactly that guard.
   - [`.apm/skills/roadmap-filter/SKILL.md`](../../.apm/skills/roadmap-filter/SKILL.md) lists the
     string as a valid `STATUS` filter value. The list also gains `Rejected`.
-  - [`docs/roadmap-workflow.md`](../../docs/roadmap-workflow.md) and its
-    [`docs/ja/roadmap-workflow.md`](../../docs/ja/roadmap-workflow.md) mirror name the string in the
+  - [`docs/roadmap-workflow.md`](../../docs/contributing/roadmap-items.md) and its
+    [`docs/ja/roadmap-workflow.md`](../../docs/contributing/roadmap-items.md) mirror name the string in the
     `implement-be` walkthrough.
   - [`scripts/sync_roadmap_topic_labels.py`](../../scripts/sync_roadmap_topic_labels.py) names the
     string in a comment that explains which statuses stay eligible for a topic-label change.
@@ -190,8 +190,8 @@ Rejecting it after the fact would misstate what happened.
   - Two bucket counts go stale alongside the literal. The module docstring of `roadmap_query.py` and
     the opening paragraph of `roadmap-filter` both describe the dashboard as listing items across
     "four status buckets". The count becomes five.
-- [`docs/ai-development.md`](../../docs/ai-development.md) and its
-  [`docs/ja/ai-development.md`](../../docs/ja/ai-development.md) mirror: the Status→bucket table
+- [`docs/ai-development.md`](../../docs/contributing/README.md) and its
+  [`docs/ja/ai-development.md`](../../docs/contributing/README.md) mirror: the Status→bucket table
   gains the `Rejected` row, and the `Deferred` row loses its `Proposal (…)` wrapper. The surrounding
   prose that names `Proposal (deferred)` follows.
 - [`CLAUDE.md`](../../AGENTS.md): the status list `Status` (`Implemented` / `In progress` /
@@ -352,5 +352,5 @@ Log:
   trigger.
 - [BE-0162 — Roadmap status-filter skill](../BE-0162-roadmap-status-filter-skill/BE-0162-roadmap-status-filter-skill.md)
   is the `roadmap-filter` skill that keys on `Status`, cited under *Alternatives considered*.
-- [`docs/ai-development.md`](../../docs/ai-development.md#roadmap-items-be-ids-strict) holds the
+- [`docs/ai-development.md`](../../docs/contributing/README.md) holds the
   Status→bucket table and the roadmap metadata rules that this item revises.

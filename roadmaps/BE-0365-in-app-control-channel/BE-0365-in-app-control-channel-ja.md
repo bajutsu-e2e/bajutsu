@@ -200,7 +200,7 @@ BE-0436 は、先頭以外の要素を指す `primaryTarget` を拒否します�
 | 文書 | この項目との関係 |
 |---|---|
 | [`BajutsuKit/README.md`](../../BajutsuKit/README.md) | この経路が拡張するアプリ内パッケージの文書です。Safety の記述は、この経路によって助言から必須の前提へ変わります。 |
-| [`docs/ja/evidence.md`](../../docs/ja/evidence.md) | run が取得する証跡の種類を説明しています。`--touch-markers` の節の末尾の段落が、この項目の取り除く制約を述べています。 |
+| [`docs/ja/evidence.md`](../../docs/guides/evidence.md) | run が取得する証跡の種類を説明しています。`--touch-markers` の節の末尾の段落が、この項目の取り除く制約を述べています。 |
 | [BE-0371 — アプリが受け取ったタッチの位置にマーカーを描き、ジェスチャがどこに落ちたかを録画に残す](../BE-0371-visualize-touches-in-app/BE-0371-visualize-touches-in-app-ja.md) | 単位 3 が切り替える対象です。すでに出荷済みのため、単位 3 の順序依存も解消しています。 |
 | [BE-0291 — シナリオをまたいで XCUITest ランナーを再利用し、コールド起動を償却する](../BE-0291-xcuitest-runner-reuse-across-scenarios/BE-0291-xcuitest-runner-reuse-across-scenarios-ja.md) | シナリオ単位の粒度を無償で与えている再起動の振る舞いです。この項目がまだ足すべきものの範囲は、この振る舞いが決めます。 |
 | [BE-0364 — 撮影 1 回だけタッチ可視化を隠せるように制御チャネルを足す](../BE-0364-in-app-control-channel/BE-0364-in-app-control-channel-ja.md) | 同じ経路を並行して提案し、この項目を採ったために却下した項目です。BE-0364 のほうが精密に論じていた 2 点は、上の作業分解に取り込みました。 |

@@ -17,7 +17,7 @@
 ## Introduction
 
 The step loop (`bajutsu/orchestrator/loop.py`) can fetch the accessibility tree with
-`driver.query()` more often than a single non-mutating [step](../../docs/glossary.md#scenario-authoring) needs.
+`driver.query()` more often than a single non-mutating [step](../../docs/reference/glossary.md) needs.
 
 BE-0234 (Implemented, #987) already closed most of that gap. The loop's post-step read is now lazy:
 it runs only when a `screenChanged` capture, an attached `extract`, or a wait-timeout diagnostic
@@ -47,7 +47,7 @@ call and the loop's own post-step `query()`.
 
 The same pattern compounds beneath a single `tap`:
 
-- On the idb [driver](../../docs/glossary.md#driver-backend-actuator-platform) (`bajutsu/drivers/idb.py:397`), `_center` calls `_settle()`. That costs one
+- On the idb [driver](../../docs/reference/glossary.md) (`bajutsu/drivers/idb.py:397`), `_center` calls `_settle()`. That costs one
   `query()`, and more if the tree's identifier-frame projection has not stabilized.
 - `_center` then calls `_resolve` (`idb.py:376`). If the selector is not found on the first try,
   `_resolve` runs its own bounded, polling re-query loop with a 3-second deadline.

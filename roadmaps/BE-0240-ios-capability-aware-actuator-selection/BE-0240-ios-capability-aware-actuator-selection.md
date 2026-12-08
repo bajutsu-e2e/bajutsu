@@ -62,7 +62,7 @@ Today, the scenario author or the config author must do three things:
 2. Split the scenario into the matching directory.
 3. Invoke it with the matching flag.
 
-The principle "a platform is a backend behind one interface" ([DESIGN §1](../../DESIGN.md)) is meant
+The principle "a platform is a backend behind one interface" ([DESIGN §1](../../docs/concepts.md)) is meant
 to keep this backend-awareness out of the author's hands. The awareness has merely moved from a per-run CLI flag into a per-directory, per-target config convention, which
 is no more transparent.
 
@@ -282,7 +282,7 @@ concrete, dogfooded proof that the gap described in *Motivation* is closed.
 
 ## References
 
-[DESIGN §1 / §3.3 / §5](../../DESIGN.md), `docs/drivers.md`, `docs/multi-platform.md`;
+[DESIGN §1 / §3.3 / §5](../../docs/concepts.md), `docs/drivers.md`, `docs/multi-platform.md`;
 `bajutsu/backends.py` (`PLATFORMS`, `select_actuator`, `capabilities_for`),
 `bajutsu/capability_preflight.py` (`unsupported`), `bajutsu/runner/pool.py` (`device_pool`,
 `lease`), `bajutsu/runner/pipeline.py` (`_ScenarioRunner.actuator`), `bajutsu/report/manifest.py`
