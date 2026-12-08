@@ -9,15 +9,20 @@ describes its last field, so the set only grows.
 from __future__ import annotations
 
 import importlib
+import json
 import pkgutil
+from typing import Any
 
 import pytest
 from pydantic import BaseModel
 
+from bajutsu.common.config.json_schema import config_json_schema
+from bajutsu.common.lint import scenario_json_schema
+
 # (package, sub-packages still without descriptions). The skip list empties as each slice lands.
 COVERED: list[tuple[str, tuple[str, ...]]] = [
     ("bajutsu.common.scenario.models", ()),
-    ("bajutsu.common.config.schema", ("platform",)),
+    ("bajutsu.common.config.schema", ()),
 ]
 
 
@@ -56,3 +61,39 @@ def test_every_field_has_a_description(package: str, skip: tuple[str, ...]) -> N
         if not (info.description or "").strip()
     ]
     assert not missing, "fields without a Field(description=...):\n" + "\n".join(sorted(missing))
+
+
+def _described(node: Any) -> bool:
+    if not isinstance(node, dict):
+        return False
+    variants = [*node.get("anyOf", []), *node.get("allOf", []), *node.get("oneOf", [])]
+    return bool(node.get("description")) or any(_described(v) for v in variants)
+
+
+def _undescribed(node: Any, path: str = "") -> list[str]:
+    """Every property of a JSON Schema, wherever it nests, that carries no description."""
+    out: list[str] = []
+    if isinstance(node, dict):
+        for name, prop in (node.get("properties") or {}).items():
+            if not _described(prop):
+                out.append(f"{path}/{name}")
+        for key, value in node.items():
+            out.extend(_undescribed(value, f"{path}/{key}"))
+    elif isinstance(node, list):
+        for i, value in enumerate(node):
+            out.extend(_undescribed(value, f"{path}[{i}]"))
+    return out
+
+
+@pytest.mark.parametrize(
+    "schema",
+    [
+        pytest.param(config_json_schema, id="config"),
+        pytest.param(lambda: json.loads(scenario_json_schema()), id="scenario"),
+    ],
+)
+def test_every_generated_schema_property_has_a_description(schema: Any) -> None:
+    """The models alone are not enough: the schemas also hold properties written by hand or built per
+    platform, which a model walk never reaches."""
+    missing = _undescribed(schema())
+    assert not missing, "schema properties without a description:\n" + "\n".join(sorted(missing))

@@ -39,7 +39,12 @@ class Exists(_Model):
             "type": "object",
             "properties": {
                 **selector.get("properties", {}),
-                "negate": {"default": False, "title": "Negate", "type": "boolean"},
+                "negate": {
+                    "default": False,
+                    "title": "Negate",
+                    "type": "boolean",
+                    "description": "When true, the element must not exist.",
+                },
             },
             "additionalProperties": False,
         }

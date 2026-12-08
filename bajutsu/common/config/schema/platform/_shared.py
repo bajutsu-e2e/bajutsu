@@ -30,7 +30,9 @@ class StartWhen(_Model):
     what the readiness gate evaluates today; any other assertion kind fails as an unknown field.
     """
 
-    exists: Exists
+    exists: Exists = Field(
+        description="The element that must exist; only `exists`, without `negate`, is accepted."
+    )
 
     @model_validator(mode="after")
     def _no_negate(self) -> Self:
@@ -44,14 +46,25 @@ class StartWhen(_Model):
 class AppCommon(_Model):
     """The `subject` fields every platform has: readiness and the identifier contract."""
 
-    start_when: StartWhen | None = Field(default=None, alias="startWhen")
-    id_namespaces: list[str] = Field(default_factory=list, alias="idNamespaces")
+    start_when: StartWhen | None = Field(
+        default=None,
+        alias="startWhen",
+        description="Condition the run waits for before the first step: an `exists` check on screen.",
+    )
+    id_namespaces: list[str] = Field(
+        default_factory=list,
+        alias="idNamespaces",
+        description="Identifier namespaces of the app, the prefixes `doctor` and the coverage report grade identifiers against.",
+    )
 
 
 class LaunchEnv(_Model):
     """`subject.launch` on a platform that reads only environment variables (the web)."""
 
-    env: dict[str, str] = Field(default_factory=dict)
+    env: dict[str, str] = Field(
+        default_factory=dict,
+        description="Environment variables read by Playwright code generation; the web run itself passes them nowhere.",
+    )
 
 
 # How much state a run wipes before launch (BE-0452, BE-0473), weakest first: `overwrite` installs
@@ -162,7 +175,11 @@ class RunsOnGroup(_Model):
     # Environment-specific settings this target's route cannot apply and runs without, each with the
     # reason the report shows (BE-0467). Target-only: `defaults` refuses it, since an ignored setting
     # belongs to one environment.
-    ignored_settings: dict[str, str] = Field(default_factory=dict, alias="ignoredSettings")
+    ignored_settings: dict[str, str] = Field(
+        default_factory=dict,
+        alias="ignoredSettings",
+        description="Settings this target's environment cannot apply and runs without, each with the reason the report shows; accepted on a target only.",
+    )
 
     @field_validator("ignored_settings")
     @classmethod
