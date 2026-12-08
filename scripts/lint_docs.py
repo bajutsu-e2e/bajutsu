@@ -34,9 +34,21 @@ NON_SITE_NAMES = frozenset({"AGENTS.md", "README.md"})
 SOURCE_REQUIRED_DIRS = (Path("docs/reference"), Path("docs/internals"))
 
 # Markdown elsewhere in the repository (demos, skills, folder notes) must still link to real files.
-# Roadmap items are checked by scripts/lint_roadmap.py; the rest are vendored or scratch trees.
+# Roadmap items are checked by scripts/lint_roadmap.py; the rest are vendored or scratch trees. The
+# skill bundle holds copies of docs pages whose relative links resolve only inside docs/.
 LINK_ONLY_SKIP_DIRS = frozenset(
-    {"roadmaps", "docs", "node_modules", ".venv", ".git", "tmp", "site", "worktrees", "__pycache__"}
+    {
+        "roadmaps",
+        "docs",
+        "node_modules",
+        ".venv",
+        ".git",
+        "tmp",
+        "site",
+        "worktrees",
+        "__pycache__",
+        "scenario_author_skill",
+    }
 )
 
 _ROADMAP_ID_RE = re.compile(r"\bBE-\d{4}\b")
